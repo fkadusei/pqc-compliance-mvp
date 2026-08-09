@@ -9,14 +9,63 @@ import (
 	"crypto/x509/pkix"
 	"encoding/json"
 	"encoding/pem"
-	"github.com/example/pqcscan/internal/model"
 	"math/big"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/example/pqcscan/internal/model"
 )
+
+func TestSQLiteHistoryRoundTrip(t *testing.T) {
+	target := t.TempDir()
+	if err := os.WriteFile(filepath.Join(target, "main.py"), []byte("rsa.generate_private_key(key_size=2048)\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	database := filepath.Join(t.TempDir(), "history", "pqcscan.db")
+	output := filepath.Join(t.TempDir(), "out")
+	var stdout, stderr bytes.Buffer
+	args := []string{"scan", "--database", database, "--output", output, "--asset-id", "payments-api", "--asset-name", "Payments API", "--platform", "Go", "--owner-name", "Alex Morgan", "--owner-email", "alex@example.com", "--owner-team", "Payments", target}
+	if err := Run(context.Background(), args, &stdout, &stderr); err != nil {
+		t.Fatalf("scan: %v (%s)", err, stderr.String())
+	}
+	marker := "History scan ID: "
+	start := strings.Index(stdout.String(), marker)
+	if start < 0 {
+		t.Fatalf("missing scan ID: %s", stdout.String())
+	}
+	scanID := strings.TrimSpace(strings.SplitN(stdout.String()[start+len(marker):], "\n", 2)[0])
+
+	stdout.Reset()
+	if err := Run(context.Background(), []string{"history", "list", "--database", database, "--asset-id", "payments-api"}, &stdout, &stderr); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(stdout.String(), `"scan_id": "`+scanID+`"`) || !strings.Contains(stdout.String(), `"owner_email": "alex@example.com"`) {
+		t.Fatalf("unexpected history list: %s", stdout.String())
+	}
+
+	stdout.Reset()
+	if err := Run(context.Background(), []string{"history", "show", "--database", database, "--scan-id", scanID}, &stdout, &stderr); err != nil {
+		t.Fatal(err)
+	}
+	var stored model.Report
+	if err := json.Unmarshal(stdout.Bytes(), &stored); err != nil {
+		t.Fatal(err)
+	}
+	if stored.Asset.ID != "payments-api" || stored.Asset.Owner == nil || stored.Asset.Owner.Email != "alex@example.com" || stored.Status != model.Red {
+		t.Fatalf("unexpected stored report: %+v", stored)
+	}
+}
+
+func TestHistoryPruneRequiresRetentionPolicy(t *testing.T) {
+	var output bytes.Buffer
+	err := Run(context.Background(), []string{"history", "prune", "--database", filepath.Join(t.TempDir(), "history.db")}, &output, &output)
+	if err == nil || !strings.Contains(err.Error(), "provide --keep") {
+		t.Fatalf("expected retention policy error, got %v", err)
+	}
+}
 
 func TestAssetOwnerMetadata(t *testing.T) {
 	target := t.TempDir()

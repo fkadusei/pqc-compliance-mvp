@@ -1,6 +1,6 @@
 # PQC Compliance MVP
 
-`pqcscan` is a deliberately small, local-first cryptographic inventory and post-quantum readiness scanner. Version 0.14.1 adds negotiated TLS posture, governed asset metadata, and offline HTML reports with saved light/dark theme selection.
+`pqcscan` is a deliberately small, local-first cryptographic inventory and post-quantum readiness scanner. Version 0.15.0 adds optional local SQLite scan history with immutable report snapshots and explicit retention controls.
 
 ## Status model
 
@@ -13,7 +13,7 @@ These are inventory/readiness signals, not a certification of compliance.
 
 ## Setup and use
 
-Requires Go 1.23+.
+Requires Go 1.25+ (the SQLite driver sets the current minimum).
 
 For Tree-sitter-backed Python analysis on Apple Silicon macOS:
 
@@ -52,6 +52,25 @@ Attach optional asset ownership metadata for later dashboard workflows:
 ```
 
 The CLI records ownership only. It does not send email or make network calls.
+
+### Optional local scan history
+
+Pass `--database` to either scanner to save the same normalized report in a local SQLite database:
+
+```sh
+./bin/pqcscan scan --database .pqcscan/history.db --output pqcscan-output /path/to/repository
+./bin/pqcscan history list --database .pqcscan/history.db --limit 20
+./bin/pqcscan history show --database .pqcscan/history.db --scan-id SCAN_ID
+```
+
+History is opt-in. Each scan stores an immutable report and owner/platform snapshot while the asset table tracks the latest metadata. Apply retention deliberately:
+
+```sh
+# Keep the newest 25 scans per asset and delete scans older than 180 days.
+./bin/pqcscan history prune --database .pqcscan/history.db --keep 25 --older-than 4320h
+```
+
+The database is created with mode `0600`; new parent directories are `0700`. Store it in a private directory, exclude it from source control, back it up only under an approved data policy, and remember that owner email is personal data. SQLite history contains findings and evidence already present in JSON reports, never private-key bodies.
 
 Outputs are `report.json` and `report.html`. The scanner reads supported source files and public certificates (`.pem`, `.crt`, `.cer`, and `.der`); it skips `.git`, dependencies, and build directories. It does not execute target code or make network calls.
 
@@ -119,6 +138,6 @@ Suppressed findings remain in JSON and HTML with `suppressed` and `suppression_i
 
 ## Project map
 
-`cmd/pqcscan` is the CLI; `internal/scanner` holds plugin contracts and implementations; `internal/cryptodb` contains detection data; `internal/policy` evaluates status; `internal/report` renders artifacts; `testdata/repositories` contains synthetic fixtures; `scripts/test-portfolio.sh` runs external acceptance tests; `docs/schema` contains the report JSON Schema; and `docs` contains HLD, LLD, ADRs, backlog, and threat model.
+`cmd/pqcscan` is the CLI; `internal/scanner` holds plugin contracts and implementations; `internal/cryptodb` contains detection data; `internal/policy` evaluates status; `internal/report` renders artifacts; `internal/storage/sqlite` provides optional local history; `testdata/repositories` contains synthetic fixtures; `scripts/test-portfolio.sh` runs external acceptance tests; `docs/schema` contains the report JSON Schema; and `docs` contains HLD, LLD, ADRs, backlog, and threat model.
 
 See [TODOS.md](TODOS.md), [ROADMAP.md](ROADMAP.md), [High-Level Design](docs/HLD.md), and [Low-Level Design](docs/LLD.md).

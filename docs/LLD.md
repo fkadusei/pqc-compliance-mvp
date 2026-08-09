@@ -97,4 +97,4 @@ Supported files larger than 2 MiB and targets whose accepted files exceed 50 MiB
 
 ## Extension points
 
-AST detectors implement the repository detector layer; new target collectors implement `Scanner`; reporters consume `model.Report`; storage implements a future repository interface; policy profiles consume findings without changing collectors. TLS accepts structured endpoint targets rather than arbitrary URLs. SQLite will use migrations and store normalized facts separately from rendered reports.
+AST detectors implement the repository detector layer; new target collectors implement `Scanner`; reporters consume `model.Report`; policy profiles consume findings without changing collectors. TLS accepts structured endpoint targets rather than arbitrary URLs. `internal/storage/sqlite` embeds ordered migrations and stores assets, immutable scans, normalized findings/components, and the original report JSON in one transaction. Historical scan rows snapshot owner and platform metadata so later asset updates cannot rewrite audit context. `history prune` requires an explicit age or per-asset count policy; foreign-key cascades remove child facts.

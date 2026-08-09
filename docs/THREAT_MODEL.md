@@ -14,5 +14,8 @@ Primary assets are source code, cryptographic inventory, paths/snippets, policy 
 | SSRF from TLS scanner | Separate explicit command, exact host allowlist, pinned DNS, prohibited-range rejection, raw TLS with no redirects | Egress firewall and authorized target registry |
 | Private key parsed as certificate input | Certificate scanner only parses `CERTIFICATE` PEM blocks and rejects marker-bearing DER fallback | PEM/DER safety suite and report canaries |
 | Rule supply-chain compromise | Rules embedded in binary | Signed bundles and audit trail |
+| SQLite history disclosure | Opt-in local database, `0600` database mode, newly created directories use `0700`, private-key bodies are never stored | OS encryption, managed secrets classification, backup policy, service-layer authorization |
+| History silently rewritten | Immutable scan rows include full report and point-in-time owner/platform snapshot; duplicate scan IDs are rejected | Signed reports and append-only centralized audit storage |
+| Unbounded history retention | No background collection; explicit `history prune` accepts age and per-asset count controls | Organization retention schedules and automated audited deletion |
 
 Security review is required before enabling network scans or accepting untrusted repositories in a shared service.

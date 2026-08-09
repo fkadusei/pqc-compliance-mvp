@@ -34,6 +34,7 @@
 - TLS multi-address retry and asset-aware incomplete-scan reporting (complete in v0.13.1)
 - Negotiated TLS key-exchange posture, chain roles, assessment conclusions, and governed asset metadata (complete in v0.14)
 - Accessible offline HTML light/dark theme selection (complete in v0.14.1)
+- Optional local SQLite history with immutable snapshots and retention controls (complete in v0.15)
 - Tree-sitter adapters for supported languages and context-aware detectors
 - Dependency/manifest and crypto-library inventory
 - Suppression file with owner, reason, and expiry
@@ -49,7 +50,7 @@
 
 ## M3 — team MVP
 
-- SQLite persistence and scan history
+- SQLite persistence and scan history (complete in v0.15)
 - Container image and CI/CD scanners
 - Diff/baseline workflows and CI exit-code policy
 - Authenticated API/UI separation

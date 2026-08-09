@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -19,10 +20,11 @@ import (
 	"github.com/example/pqcscan/internal/scanner/certificate"
 	"github.com/example/pqcscan/internal/scanner/repository"
 	tlsscanner "github.com/example/pqcscan/internal/scanner/tls"
+	storage "github.com/example/pqcscan/internal/storage/sqlite"
 	"github.com/example/pqcscan/internal/suppression"
 )
 
-const Version = "0.14.1"
+const Version = "0.15.0"
 
 func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 	if len(args) == 0 || args[0] == "help" || args[0] == "--help" {
@@ -35,6 +37,9 @@ func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 	}
 	if args[0] == "tls" {
 		return runTLS(ctx, args[1:], out, errOut)
+	}
+	if args[0] == "history" {
+		return runHistory(ctx, args[1:], out, errOut)
 	}
 	if args[0] != "scan" {
 		usage(errOut)
@@ -49,6 +54,7 @@ func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 	ownerName := fs.String("owner-name", "", "asset owner name")
 	ownerEmail := fs.String("owner-email", "", "asset owner email")
 	ownerTeam := fs.String("owner-team", "", "asset owner team")
+	database := fs.String("database", "", "optional SQLite scan-history database")
 	if err := fs.Parse(args[1:]); err != nil {
 		return err
 	}
@@ -122,6 +128,9 @@ func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 		return err
 	}
 	fmt.Fprintf(out, "PQC readiness: %s\nFindings: %d\nJSON: %s\nHTML: %s\n", status, len(findings), jp, hp)
+	if err := persistReport(ctx, *database, r, out); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -146,6 +155,7 @@ func runTLS(ctx context.Context, args []string, out, errOut io.Writer) error {
 	ownerName := fs.String("owner-name", "", "asset owner name")
 	ownerEmail := fs.String("owner-email", "", "asset owner email")
 	ownerTeam := fs.String("owner-team", "", "asset owner team")
+	database := fs.String("database", "", "optional SQLite scan-history database")
 	var allowHosts stringList
 	fs.Var(&allowHosts, "allow-host", "exact permitted hostname; repeat for multiple hosts")
 	if err := fs.Parse(args); err != nil {
@@ -191,7 +201,117 @@ func runTLS(ctx context.Context, args []string, out, errOut io.Writer) error {
 		return err
 	}
 	fmt.Fprintf(out, "PQC readiness: %s\nFindings: %d\nJSON: %s\nHTML: %s\n", status, len(result.Findings), jsonPath, htmlPath)
+	if err := persistReport(ctx, *database, reportValue, out); err != nil {
+		return err
+	}
 	return nil
+}
+
+func persistReport(ctx context.Context, database string, reportValue model.Report, out io.Writer) error {
+	if database == "" {
+		return nil
+	}
+	store, err := storage.Open(database)
+	if err != nil {
+		return err
+	}
+	defer store.Close()
+	scanID, err := store.SaveReport(ctx, reportValue)
+	if err != nil {
+		return fmt.Errorf("save scan history: %w", err)
+	}
+	fmt.Fprintf(out, "History scan ID: %s\nDatabase: %s\n", scanID, store.Path())
+	return nil
+}
+
+func runHistory(ctx context.Context, args []string, out, errOut io.Writer) error {
+	if len(args) == 0 {
+		return errors.New("usage: pqcscan history <list|show|prune> --database FILE")
+	}
+	switch args[0] {
+	case "list":
+		fs := flag.NewFlagSet("history list", flag.ContinueOnError)
+		fs.SetOutput(errOut)
+		database := fs.String("database", "", "SQLite scan-history database")
+		assetID := fs.String("asset-id", "", "filter by asset identifier")
+		limit := fs.Int("limit", 20, "maximum scans to return (1-1000)")
+		if err := fs.Parse(args[1:]); err != nil {
+			return err
+		}
+		if fs.NArg() != 0 || *database == "" {
+			return errors.New("usage: pqcscan history list --database FILE [--asset-id ID] [--limit N]")
+		}
+		store, err := storage.Open(*database)
+		if err != nil {
+			return err
+		}
+		defer store.Close()
+		scans, err := store.ListScans(ctx, *assetID, *limit)
+		if err != nil {
+			return err
+		}
+		encoder := json.NewEncoder(out)
+		encoder.SetIndent("", "  ")
+		return encoder.Encode(scans)
+	case "show":
+		fs := flag.NewFlagSet("history show", flag.ContinueOnError)
+		fs.SetOutput(errOut)
+		database := fs.String("database", "", "SQLite scan-history database")
+		scanID := fs.String("scan-id", "", "stored scan identifier")
+		if err := fs.Parse(args[1:]); err != nil {
+			return err
+		}
+		if fs.NArg() != 0 || *database == "" || *scanID == "" {
+			return errors.New("usage: pqcscan history show --database FILE --scan-id ID")
+		}
+		store, err := storage.Open(*database)
+		if err != nil {
+			return err
+		}
+		defer store.Close()
+		reportValue, err := store.GetReport(ctx, *scanID)
+		if err != nil {
+			return err
+		}
+		encoder := json.NewEncoder(out)
+		encoder.SetIndent("", "  ")
+		return encoder.Encode(reportValue)
+	case "prune":
+		fs := flag.NewFlagSet("history prune", flag.ContinueOnError)
+		fs.SetOutput(errOut)
+		database := fs.String("database", "", "SQLite scan-history database")
+		keep := fs.Int("keep", 0, "retain newest N scans per asset; 0 disables")
+		olderThan := fs.Duration("older-than", 0, "delete scans older than this duration; 0 disables")
+		if err := fs.Parse(args[1:]); err != nil {
+			return err
+		}
+		if fs.NArg() != 0 || *database == "" {
+			return errors.New("usage: pqcscan history prune --database FILE [--keep N] [--older-than DURATION]")
+		}
+		if *keep < 0 || *olderThan < 0 {
+			return errors.New("retention values must not be negative")
+		}
+		if *keep == 0 && *olderThan == 0 {
+			return errors.New("provide --keep, --older-than, or both")
+		}
+		retention := storage.Retention{MaxScansPerAsset: *keep}
+		if *olderThan > 0 {
+			retention.OlderThan = time.Now().UTC().Add(-*olderThan)
+		}
+		store, err := storage.Open(*database)
+		if err != nil {
+			return err
+		}
+		defer store.Close()
+		deleted, err := store.Prune(ctx, retention)
+		if err != nil {
+			return err
+		}
+		fmt.Fprintf(out, "Deleted scans: %d\n", deleted)
+		return nil
+	default:
+		return fmt.Errorf("unknown history command %q", args[0])
+	}
 }
 
 func validateOwner(name, email string, required bool) error {
@@ -259,5 +379,5 @@ func mergeCoverage(total, next model.Coverage) model.Coverage {
 }
 
 func usage(w io.Writer) {
-	fmt.Fprintln(w, "pqcscan - deterministic post-quantum readiness inventory\n\nUsage:\n  pqcscan scan [--output DIR] [--asset-id ID] [--asset-name NAME] [--platform PLATFORM] [--owner-name NAME --owner-email EMAIL] [--owner-team TEAM] <path>\n  pqcscan tls --endpoint host:port --allow-host host --platform PLATFORM --owner-name NAME --owner-email EMAIL [--server-name name] [--timeout 5s] [--output DIR]\n  pqcscan version")
+	fmt.Fprintln(w, "pqcscan - deterministic post-quantum readiness inventory\n\nUsage:\n  pqcscan scan [--output DIR] [--database FILE] [asset options] <path>\n  pqcscan tls --endpoint host:port --allow-host host --platform PLATFORM --owner-name NAME --owner-email EMAIL [--database FILE] [options]\n  pqcscan history list --database FILE [--asset-id ID] [--limit N]\n  pqcscan history show --database FILE --scan-id ID\n  pqcscan history prune --database FILE [--keep N] [--older-than DURATION]\n  pqcscan version")
 }

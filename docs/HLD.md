@@ -21,7 +21,7 @@ flowchart LR
   N --> P["Deterministic policy engine"]
   P --> J["JSON report"]
   P --> H["Standalone HTML report"]
-  P -. future .-> S["SQLite history"]
+  P --> S["Optional SQLite history"]
   P -. authorized event .-> NTF["Notification service (future)"]
   NTF -. templated email .-> AO["Verified asset owner"]
 ```
@@ -52,7 +52,7 @@ TLS validates the exact host allowlist, resolves once, rejects any prohibited ad
 
 ## Deployment assumptions
 
-The MVP is a single static-ish Go CLI on a trusted analyst workstation or ephemeral CI runner. Results stay on local disk. There is no server, identity layer, multi-tenancy, remote database, or background agent. SQLite is the intended next persistence step, but is not required for the first executable slice.
+The MVP is a single static-ish Go CLI on a trusted analyst workstation or ephemeral CI runner. Results stay on local disk. There is no server, identity layer, multi-tenancy, remote database, or background agent. SQLite history is explicit and optional: JSON/HTML remain the default, while `--database` transactionally stores normalized facts and the immutable report snapshot.
 
 ## Security principles
 

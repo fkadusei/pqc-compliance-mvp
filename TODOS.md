@@ -31,10 +31,10 @@ This is the maintained execution queue. `BACKLOG.md` contains the longer product
 - [x] **P1: TLS network controls.** Exact allowlist, pinned resolution, IP classification, redirect-free raw TLS, SSRF tests, and egress documentation.
 - [x] **P1: TLS posture detail.** Negotiated group classification, ML-KEM hybrid transition logic, certificate chain roles, and plain-language assessment.
 - [x] **P1: Asset governance metadata.** Person owner/email, platform, and system-generated last-scanned timestamp for TLS assets.
+- [x] **P1: SQLite scan history.** Opt-in persistence, versioned migrations, immutable report/asset snapshots, list/show commands, and explicit age/count retention.
 
 ## Later MVP capabilities
 
-- [ ] SQLite scan history with migrations and retention controls
 - [ ] Dependency/manifest crypto-library inventory
 - [ ] SARIF output and configurable CI exit policy
 - [ ] Container image and CI/CD scanners
