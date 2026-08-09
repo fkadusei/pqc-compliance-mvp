@@ -12,7 +12,7 @@ flowchart LR
   A["Asset owner directory (future)"] -. ownership .-> CLI
   CLI --> O["Scan orchestrator"]
   O --> R["Repository scanner"]
-  O -. opt-in .-> C["Certificate scanner"]
+  O --> C["Public certificate scanner"]
   O -. opt-in .-> T["TLS scanner"]
   DB["Versioned CryptoDB"] --> R
   R --> N["Normalized findings + CBOM"]
@@ -31,7 +31,7 @@ The orchestrator selects scanners by target capability. Scanners produce observa
 ## Data flow
 
 1. The user explicitly supplies a local repository path.
-2. The repository scanner walks supported source files and skips dependencies/build metadata.
+2. The repository scanner walks supported source files and skips dependencies/build metadata; the certificate scanner separately parses only public PEM/DER certificates.
 3. The scanner records discovered, scanned, deliberately skipped, unsupported, and failed file counts.
 4. Versioned CryptoDB rules produce bounded evidence and normalized findings.
 5. A marker-only pre-reader reports private-key containers without collecting key bodies.

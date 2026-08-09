@@ -30,7 +30,7 @@ func (s Scanner) Supports(t scanner.Target) bool {
 var extensions = map[string]bool{".go": true, ".py": true, ".java": true, ".c": true, ".cc": true, ".cpp": true, ".h": true, ".hpp": true, ".cs": true, ".js": true, ".ts": true, ".rb": true, ".rs": true, ".conf": true, ".cnf": true, ".yaml": true, ".yml": true, ".json": true, ".toml": true, ".ini": true, ".properties": true, ".xml": true, ".txt": true, ".mod": true, ".sum": true, ".csproj": true, ".sh": true}
 var keyExtensions = map[string]bool{".pem": true, ".key": true}
 var keyContainerExtensions = map[string]bool{".p12": true, ".pfx": true, ".pkcs12": true, ".jks": true, ".keystore": true}
-var ignoredExtensions = map[string]bool{".md": true, ".gitignore": true, ".pyc": true, ".sample": true}
+var ignoredExtensions = map[string]bool{".md": true, ".gitignore": true, ".pyc": true, ".sample": true, ".crt": true, ".cer": true, ".der": true}
 var ignoredFiles = map[string]bool{"LICENSE": true, "Makefile": true, ".pqcscan-suppressions.json": true}
 var skipped = map[string]bool{".git": true, "node_modules": true, "vendor": true, "dist": true, "build": true, "__pycache__": true, ".venv": true, "venv": true}
 

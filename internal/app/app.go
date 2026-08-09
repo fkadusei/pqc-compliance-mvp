@@ -16,11 +16,12 @@ import (
 	"github.com/example/pqcscan/internal/policy"
 	"github.com/example/pqcscan/internal/report"
 	"github.com/example/pqcscan/internal/scanner"
+	"github.com/example/pqcscan/internal/scanner/certificate"
 	"github.com/example/pqcscan/internal/scanner/repository"
 	"github.com/example/pqcscan/internal/suppression"
 )
 
-const Version = "0.11.0"
+const Version = "0.12.0"
 
 func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 	if len(args) == 0 || args[0] == "help" || args[0] == "--help" {
@@ -75,7 +76,7 @@ func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 	if err != nil {
 		return err
 	}
-	scanners := []scanner.Scanner{repository.Scanner{DB: db}}
+	scanners := []scanner.Scanner{repository.Scanner{DB: db}, certificate.Scanner{}}
 	var findings []model.Finding
 	var components []model.Component
 	var scanErrors []model.ScanError
@@ -89,7 +90,7 @@ func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 		findings = append(findings, r.Findings...)
 		components = append(components, r.Components...)
 		scanErrors = append(scanErrors, r.Errors...)
-		coverage = r.Coverage
+		coverage = mergeCoverage(coverage, r.Coverage)
 	}
 	generatedAt := time.Now().UTC()
 	suppressions, err := suppression.Load(target, generatedAt)
@@ -119,6 +120,26 @@ func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 	fmt.Fprintf(out, "PQC readiness: %s\nFindings: %d\nJSON: %s\nHTML: %s\n", status, len(findings), jp, hp)
 	return nil
 }
+
+func mergeCoverage(total, next model.Coverage) model.Coverage {
+	total.FilesDiscovered += next.FilesDiscovered
+	total.FilesScanned += next.FilesScanned
+	total.FilesSkipped += next.FilesSkipped
+	total.FilesUnsupported += next.FilesUnsupported
+	total.FilesFailed += next.FilesFailed
+	seen := map[string]bool{}
+	for _, extension := range total.UnsupportedExtensions {
+		seen[extension] = true
+	}
+	for _, extension := range next.UnsupportedExtensions {
+		if !seen[extension] {
+			total.UnsupportedExtensions = append(total.UnsupportedExtensions, extension)
+			seen[extension] = true
+		}
+	}
+	return total
+}
+
 func usage(w io.Writer) {
 	fmt.Fprintln(w, "pqcscan - deterministic post-quantum readiness inventory\n\nUsage:\n  pqcscan scan [--output DIR] [--asset-id ID] [--asset-name NAME] [--owner-name NAME] [--owner-email EMAIL] [--owner-team TEAM] <path>\n  pqcscan version")
 }

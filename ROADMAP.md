@@ -29,6 +29,7 @@
 - Cross-language comment-only false-positive suppression for C-family and common configuration formats (complete in v0.9.1)
 - Deterministic finding deduplication with semantic evidence preference and grouped locations (complete in v0.10)
 - Governed, expiring, auditable repository suppressions with private-key exclusions (complete in v0.11)
+- Public PEM/DER X.509 inventory with private-key parser exclusion and safety tests (complete in v0.12)
 - Tree-sitter adapters for supported languages and context-aware detectors
 - Dependency/manifest and crypto-library inventory
 - Suppression file with owner, reason, and expiry
@@ -37,7 +38,7 @@
 
 ## M2 — public-key infrastructure
 
-- Opt-in PEM/DER public certificate parsing with key/signature metadata
+- Opt-in PEM/DER public certificate parsing with key/signature metadata (complete in v0.12)
 - Explicit TLS endpoint input, bounded timeouts, SNI, chain and negotiated-parameter inventory
 - Network allowlist and SSRF defenses
 - Signed CryptoDB releases and policy profiles

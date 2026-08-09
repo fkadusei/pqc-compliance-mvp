@@ -6,7 +6,8 @@
 - `internal/app`: CLI parsing and scan orchestration.
 - `internal/scanner`: `Scanner`, `Target`, and `Result` contracts.
 - `internal/scanner/repository`: bounded source walk and rule matching.
-- `internal/scanner/certificate`, `tls`: secure extension scaffolding.
+- `internal/scanner/certificate`: bounded public PEM/DER X.509 parsing and normalized certificate inventory.
+- `internal/scanner/tls`: disabled secure extension scaffolding.
 - `internal/cryptodb`: embedded, versioned JSON rules.
 - `internal/detector`: per-file analyzers that classify searchable evidence and expose detector provenance.
 - `internal/model`: normalized finding, component, error, and report schemas.
@@ -28,6 +29,8 @@ Plugins honor cancellation, return partial results with structured errors, avoid
 ## Schemas
 
 A finding has stable ID, rule ID/version, scanner, category, algorithm, cryptographic use, quantum-risk boolean, per-observation status, confidence, detector ID, evidence kind, optional semantic facts, source location, bounded evidence, and remediation. A CBOM component groups unique algorithms by source file. Report schema `1.4.0` also carries asset identity and optional owner name/email/team. Its JSON Schema is `docs/schema/report.schema.json`.
+
+Certificate findings use detector `x509-parser-v1` and evidence kind `public-metadata`. The scanner accepts `.pem`, `.crt`, `.cer`, and `.der`, enforces a 2 MiB per-file bound, canonical-root containment, and passes only PEM blocks whose type is exactly `CERTIFICATE` to `crypto/x509`. DER input containing a private-key marker is never attempted as a certificate. Reports retain subject, issuer, validity dates, public-key type/size or curve, and signature algorithm; they never retain raw certificate or key bytes.
 
 Schema changes are additive within a major version. M1 will use a canonical CBOM interchange profile (CycloneDX cryptographic assets where compatible).
 

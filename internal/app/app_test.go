@@ -3,11 +3,18 @@ package app
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/x509"
+	"crypto/x509/pkix"
 	"encoding/json"
+	"encoding/pem"
 	"github.com/example/pqcscan/internal/model"
+	"math/big"
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 func TestAssetOwnerMetadata(t *testing.T) {
@@ -31,6 +38,39 @@ func TestAssetOwnerMetadata(t *testing.T) {
 	}
 	if report.Asset.ID != "payments-api" || report.Asset.Owner == nil || report.Asset.Owner.Email != "owner@example.com" {
 		t.Fatalf("unexpected asset: %+v", report.Asset)
+	}
+}
+
+func TestRunIncludesPublicCertificateInventory(t *testing.T) {
+	target := t.TempDir()
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	template := x509.Certificate{SerialNumber: big.NewInt(7), Subject: pkix.Name{CommonName: "cli.fixture"}, Issuer: pkix.Name{CommonName: "Fixture CA"}, NotBefore: now, NotAfter: now.AddDate(1, 0, 0), KeyUsage: x509.KeyUsageDigitalSignature}
+	der, err := x509.CreateCertificate(rand.Reader, &template, &template, &key.PublicKey, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(target, "service.crt"), pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	output := filepath.Join(t.TempDir(), "out")
+	var stdout, stderr bytes.Buffer
+	if err := Run(context.Background(), []string{"scan", "--output", output, target}, &stdout, &stderr); err != nil {
+		t.Fatal(err)
+	}
+	body, err := os.ReadFile(filepath.Join(output, "report.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var report model.Report
+	if err := json.Unmarshal(body, &report); err != nil {
+		t.Fatal(err)
+	}
+	if report.Status != model.Red || len(report.Findings) != 1 || report.Findings[0].Scanner != "certificate" || len(report.CBOM) != 1 || report.CBOM[0].Type != "x509-certificate" || report.Coverage.FilesDiscovered != 1 || report.Coverage.FilesSkipped != 1 {
+		t.Fatalf("certificate scanner not integrated: %+v", report)
 	}
 }
 

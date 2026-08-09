@@ -1,6 +1,6 @@
 # PQC Compliance MVP
 
-`pqcscan` is a deliberately small, local-first cryptographic inventory and post-quantum readiness scanner. Version 0.11 adds governed, expiring repository suppressions while retaining suppressed findings for audit.
+`pqcscan` is a deliberately small, local-first cryptographic inventory and post-quantum readiness scanner. Version 0.12 adds public X.509 certificate inventory for PEM and DER files while preserving the private-key no-ingestion boundary.
 
 ## Status model
 
@@ -53,7 +53,9 @@ Attach optional asset ownership metadata for later dashboard workflows:
 
 The CLI records ownership only. It does not send email or make network calls.
 
-Outputs are `report.json` and `report.html`. The scanner reads supported source files; it skips `.git`, dependencies, and build directories. It does not execute target code or make network calls.
+Outputs are `report.json` and `report.html`. The scanner reads supported source files and public certificates (`.pem`, `.crt`, `.cer`, and `.der`); it skips `.git`, dependencies, and build directories. It does not execute target code or make network calls.
+
+Public certificate findings include public-key algorithm and size/curve, signature algorithm, subject, issuer, and validity dates. Only PEM blocks named `CERTIFICATE` are handed to the X.509 parser. Private-key PEM blocks are ignored by the certificate scanner, and repository key findings remain marker-only: key bodies, fingerprints, and private parameters are never included in reports.
 
 ## Governed suppressions
 
@@ -93,7 +95,7 @@ Suppressed findings remain in JSON and HTML with `suppressed` and `suppression_i
 - Suppressions are deterministic policy inputs, not deletion rules. They exclude matched findings from readiness and active summary counts but preserve the full observation and governance record.
 - AES-GCM is inventoried as GREEN in the basic quantum-readiness dimension, but configuration, key size, implementation, and organizational policy still require validation.
 - Coverage reports discovered, scanned, skipped, unsupported, and failed files. Incomplete coverage prevents GREEN but does not mask known RED/YELLOW risk.
-- Certificate and TLS packages currently define safe plugin boundaries only; public-certificate parsing and opt-in probing are on the roadmap.
+- The certificate package inventories local public PEM/DER certificates. TLS remains disabled scaffolding until explicit endpoint input and network safety controls are implemented.
 - The embedded CryptoDB is versioned and reviewable. AI is not in the compliance decision path.
 
 ## Project map
