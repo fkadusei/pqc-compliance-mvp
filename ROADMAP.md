@@ -1,0 +1,50 @@
+# Roadmap
+
+## M0 — foundation (this repository)
+
+- Go CLI and stable scanner interface
+- Embedded, versioned CryptoDB rules
+- Repository pattern scanner and synthetic fixtures
+- Normalized findings, CBOM, JSON/HTML output
+- Deterministic RED/YELLOW/GREEN/GRAY evaluation
+- Certificate and TLS plugin scaffolding
+
+## M0.2 — portfolio hardening (complete)
+
+- Python, JavaScript, Java, C, .NET, Go, and TLS-configuration rule expansion
+- Coverage-aware readiness and report schema 1.1.0
+- Marker-only private-key findings with JSON/HTML canary verification
+- Five-repository acceptance harness
+- Rule provenance and HTML coverage presentation
+
+## M1 — trustworthy repository inventory
+
+- Detector adapter and Python lexical classification (complete in v0.3)
+- Tree-sitter Python syntax filtering with portable lexical fallback (complete in v0.4)
+- Python alias facts and canonical-root/symlink enforcement (complete in v0.5)
+- Tree-sitter call facts, ownership metadata, and bounded/binary-safe scans (complete in v0.6)
+- Enforced report schema, fuzz canaries, and Go AST facts (complete in v0.7)
+- Tree-sitter adapters for supported languages and context-aware detectors
+- Dependency/manifest and crypto-library inventory
+- Suppression file with owner, reason, and expiry
+- SARIF output, automated schema validation, semantic coverage metrics, golden report tests
+- Entropy-aware evidence redaction, symlink/root enforcement, and fuzz tests
+
+## M2 — public-key infrastructure
+
+- Opt-in PEM/DER public certificate parsing with key/signature metadata
+- Explicit TLS endpoint input, bounded timeouts, SNI, chain and negotiated-parameter inventory
+- Network allowlist and SSRF defenses
+- Signed CryptoDB releases and policy profiles
+
+## M3 — team MVP
+
+- SQLite persistence and scan history
+- Container image and CI/CD scanners
+- Diff/baseline workflows and CI exit-code policy
+- Authenticated API/UI separation
+- Asset ownership directory and authorized, auditable notification service
+
+## Enterprise evolution
+
+Agents, queues, RBAC/SSO, tenant isolation, audit logs, KMS-backed secrets, Kubernetes/cloud collectors, signed attestations, fleet policy, HA storage, and governed rule distribution.

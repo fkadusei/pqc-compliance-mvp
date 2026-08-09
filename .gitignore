@@ -1,0 +1,8 @@
+/bin/
+/.DS_Store
+.DS_Store
+/pqcscan-output/
+/examples/output/
+/.cache/
+/test-results/
+*.db

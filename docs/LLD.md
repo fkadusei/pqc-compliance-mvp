@@ -1,0 +1,83 @@
+# Low-Level Design
+
+## Package structure
+
+- `cmd/pqcscan`: process entrypoint.
+- `internal/app`: CLI parsing and scan orchestration.
+- `internal/scanner`: `Scanner`, `Target`, and `Result` contracts.
+- `internal/scanner/repository`: bounded source walk and rule matching.
+- `internal/scanner/certificate`, `tls`: secure extension scaffolding.
+- `internal/cryptodb`: embedded, versioned JSON rules.
+- `internal/detector`: per-file analyzers that classify searchable evidence and expose detector provenance.
+- `internal/model`: normalized finding, component, error, and report schemas.
+- `internal/policy`: pure readiness function.
+- `internal/report`: JSON and auto-escaped HTML serialization.
+
+## Plugin contract
+
+```go
+type Scanner interface {
+    Name() string
+    Supports(Target) bool
+    Scan(context.Context, Target) Result
+}
+```
+
+Plugins honor cancellation, return partial results with structured errors, avoid side effects, and must not expose secrets. A future capability descriptor will declare filesystem/network needs, supported target kinds, and rule/schema versions.
+
+## Schemas
+
+A finding has stable ID, rule ID/version, scanner, category, algorithm, cryptographic use, quantum-risk boolean, per-observation status, confidence, detector ID, evidence kind, optional semantic facts, source location, bounded evidence, and remediation. A CBOM component groups unique algorithms by source file. Report schema `1.4.0` also carries asset identity and optional owner name/email/team. Its JSON Schema is `docs/schema/report.schema.json`.
+
+Schema changes are additive within a major version. M1 will use a canonical CBOM interchange profile (CycloneDX cryptographic assets where compatible).
+
+The report package embeds schema 1.4.0 and validates the marshaled instance before any JSON file write using a Draft 2020-12 validator. Tests reject incomplete reports and compare the embedded schema structurally with the documented copy to prevent drift.
+
+## CryptoDB format
+
+`rules.json` is embedded at build time and contains a semantic version and ordered rules. The detector layer supplies searchable text, evidence kind, confidence, detector ID, and optional normalized facts. Python Tree-sitter blanks comment/docstring nodes without changing offsets, canonicalizes common `as` aliases, and emits normalized multiline call/argument facts at the call's starting line. Evidence retains the exact source spelling. Parse errors, non-cgo, and non-macOS builds use `python-lexical-v1`; other formats use `pattern-fallback`.
+
+Go uses the standard `go/parser`, `go/ast`, and `go/printer` packages. Comment spans are blanked while preserving line offsets; import aliases are resolved to package names; each call expression becomes a whitespace-normalized semantic fact at its starting line. Invalid/incomplete Go source falls back to `pattern-fallback` at MEDIUM confidence.
+
+## Policy logic
+
+Evaluation is a pure function:
+
+1. No recognized findings → GRAY.
+2. Vulnerable asymmetric and PQC findings → YELLOW.
+3. Any vulnerable asymmetric finding without PQC → RED.
+4. Unknown/GRAY findings, scan errors, failed files, or unsupported candidate files with otherwise safe inventory → GRAY.
+5. Only recognized non-vulnerable/PQC inventory with complete candidate-file coverage and no errors → GREEN.
+
+Risk precedence is intentional: incomplete coverage does not downgrade a known RED or YELLOW target to GRAY.
+
+Per-finding colors describe algorithm posture; report status describes the target. Future policy profiles may refine key sizes and approved algorithms, but evaluation remains deterministic and versioned.
+
+## Error handling and privacy
+
+Invalid CLI input and output failures are fatal. Individual unreadable files become structured scan errors so partial inventory survives, while the policy prevents GREEN. Evidence is trimmed to 160 characters and HTML-escaped. For `.pem`, `.key`, and inline source canaries, scanning stops at the first `BEGIN … PRIVATE KEY` header. Only the relative path, line, normalized type, and a constant evidence message are emitted. Encoded key bodies and fingerprints do not enter the result model or reports.
+
+## Testing strategy
+
+- Table tests for policy precedence and error behavior.
+- Synthetic cross-language fixtures for RSA, ECC/ECDSA/ECDH, AES-GCM, ML-KEM, and ML-DSA.
+- Repository integration test asserting every fixture algorithm is found.
+- External five-repository acceptance harness validates status, Python/config coverage, two key-marker findings, and JSON/HTML canary safety.
+- Next: golden JSON/HTML, recurring CI fuzz budgets, race tests, memory instrumentation, and end-to-end CLI tests.
+- Native Go fuzz targets seed Python analyzer robustness and marker-first private-key body exclusion. Short local campaigns supplement deterministic corpus replays; CI should add recurring bounded fuzz jobs.
+
+## Coverage accounting
+
+The repository walker counts every non-skipped file as discovered. Documentation, compiled Python artifacts, samples, licenses, and Makefiles are deliberately skipped. Known code, configuration, manifest, shell, and key-container extensions are scanned. Other extensions are reported as unsupported. Directory exclusions include dependency/build folders, virtual environments, and Python caches. This is file-level coverage, not proof that every semantic crypto construct was understood.
+
+Before opening any candidate file, the scanner resolves both the repository root and candidate through the filesystem and computes the candidate's relative location under the canonical root. A path equal to `..` or beginning with `../` is rejected as a structured failure. Directory symlinks are not followed by `WalkDir`; file symlinks are permitted only when their resolved targets remain inside the authorized root.
+
+Supported files larger than 2 MiB and targets whose accepted files exceed 50 MiB fail closed. NUL-containing input is classified as binary. These failures prevent GREEN; future configuration may lower limits but must retain hard server-side maxima.
+
+## Asset ownership and notifications
+
+`Asset` has a stable ID, name, type, and optional `Owner` with name, email, and team. Ownership is target context, never changes readiness, and the CLI only validates/serializes it. The future dashboard must resolve owners through an authoritative directory and model notification requests as separate audited commands. Delivery records should include asset/scan IDs, recipient, initiating actor, template version, policy decision, timestamps, provider ID, state, and failure reason. Messages should link to an authorized dashboard view rather than attach source evidence.
+
+## Extension points
+
+AST detectors implement the repository detector layer; new target collectors implement `Scanner`; reporters consume `model.Report`; storage implements a future repository interface; policy profiles consume findings without changing collectors. TLS will accept structured endpoint targets rather than parsing arbitrary URLs. SQLite will use migrations and store normalized facts separately from rendered reports.

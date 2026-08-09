@@ -1,0 +1,49 @@
+# Changelog
+
+## 0.7.0 — 2026-08-09
+
+- Validates every JSON report against embedded Draft 2020-12 schema 1.4.0 before writing.
+- Added a drift test ensuring the embedded and documented schemas are identical.
+- Added seeded Python parser and private-key body fuzz targets; short campaigns completed over 400,000 executions without a scanner failure or secret leak.
+- Added a Go standard-library AST detector with comment suppression, import-alias normalization, and call/argument facts.
+- Added the locally cached `github.com/google/jsonschema-go` validator dependency and raised the minimum Go version to 1.23.
+
+## 0.6.0 — 2026-08-09
+
+- Added Tree-sitter-derived Python call spans, normalized multiline call/argument facts, and alias-aware matching.
+- Added optional asset ID, name, owner name, owner email, and owner team metadata; the CLI sends no notifications.
+- Added 2 MiB per-file and 50 MiB aggregate scan limits plus binary NUL detection.
+- Added owner validation, multiline fact, binary/limit, and existing security regression coverage.
+- Upgraded the report schema to 1.4.0.
+
+## 0.5.0 — 2026-08-09
+
+- Added canonical Python import-alias facts without rewriting source evidence.
+- Added `semantic_facts` to report schema 1.3.0.
+- Canonically resolves every candidate file and rejects symlinks escaping the authorized repository root.
+- Added end-to-end alias detection and symlink-escape regression tests.
+
+## 0.4.0 — 2026-08-09
+
+- Integrated Tree-sitter runtime 0.26.12 and Python grammar 0.25.0 through the detector boundary.
+- Added syntax-tree filtering for Python comments and standalone docstrings while preserving line offsets.
+- Added lexical fallback for parse failures, non-cgo builds, and non-macOS platforms.
+- Added multiline parsing tests and verified both cgo and `CGO_ENABLED=0` test builds.
+- Updated portfolio acceptance to require `python-tree-sitter-v1` provenance.
+
+## 0.3.0 — 2026-08-08
+
+- Added a language detector adapter with stable provenance fields.
+- Added Python syntax-aware lexical classification that suppresses comments and module/function docstrings.
+- Added `detector` and `evidence_kind` to report schema 1.2.0 and HTML output.
+- Added detector unit tests and portfolio assertions preventing Python descriptive-comment regressions.
+- Added a maintained development TODO queue and ADR 0006.
+
+## 0.2.0 — 2026-08-08
+
+- Corrected false GREEN behavior with coverage-aware policy evaluation.
+- Expanded classical and PQC patterns across Python, Go, Java, JavaScript, C/OpenSSL, .NET, and TLS configuration.
+- Added common configuration, manifest, shell, and key-container handling.
+- Added safe marker-only private-key findings; key bodies are not included in JSON or HTML.
+- Added rule ID/version provenance, coverage schema, report JSON Schema, and HTML coverage metrics.
+- Added a five-repository acceptance harness and verified target statuses and canary checks.

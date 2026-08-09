@@ -1,0 +1,244 @@
+package repository
+
+import (
+	"bufio"
+	"context"
+	"crypto/sha256"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+
+	"github.com/example/pqcscan/internal/cryptodb"
+	"github.com/example/pqcscan/internal/detector"
+	"github.com/example/pqcscan/internal/model"
+	"github.com/example/pqcscan/internal/scanner"
+)
+
+type Scanner struct{ DB cryptodb.Database }
+
+func (s Scanner) Name() string { return "repository" }
+func (s Scanner) Supports(t scanner.Target) bool {
+	i, err := os.Stat(t.Path)
+	return err == nil && i.IsDir()
+}
+
+var extensions = map[string]bool{".go": true, ".py": true, ".java": true, ".c": true, ".cc": true, ".cpp": true, ".h": true, ".hpp": true, ".cs": true, ".js": true, ".ts": true, ".rb": true, ".rs": true, ".conf": true, ".cnf": true, ".yaml": true, ".yml": true, ".json": true, ".toml": true, ".ini": true, ".properties": true, ".xml": true, ".txt": true, ".mod": true, ".sum": true, ".csproj": true, ".sh": true}
+var keyExtensions = map[string]bool{".pem": true, ".key": true}
+var ignoredExtensions = map[string]bool{".md": true, ".gitignore": true, ".pyc": true, ".sample": true}
+var ignoredFiles = map[string]bool{"LICENSE": true, "Makefile": true}
+var skipped = map[string]bool{".git": true, "node_modules": true, "vendor": true, "dist": true, "build": true, "__pycache__": true, ".venv": true, "venv": true}
+
+const maxFileBytes int64 = 2 * 1024 * 1024
+const maxScanBytes int64 = 50 * 1024 * 1024
+
+func (s Scanner) Scan(ctx context.Context, target scanner.Target) scanner.Result {
+	var out scanner.Result
+	canonicalRoot, err := filepath.EvalSymlinks(target.Path)
+	if err != nil {
+		out.Errors = append(out.Errors, model.ScanError{Scanner: s.Name(), Target: target.Path, Message: "resolve root: " + err.Error()})
+		out.Coverage.FilesFailed++
+		return out
+	}
+	canonicalRoot, err = filepath.Abs(canonicalRoot)
+	if err != nil {
+		out.Errors = append(out.Errors, model.ScanError{Scanner: s.Name(), Target: target.Path, Message: "absolute root: " + err.Error()})
+		out.Coverage.FilesFailed++
+		return out
+	}
+	unsupportedExtensions := map[string]bool{}
+	var scannedBytes int64
+	err = filepath.WalkDir(target.Path, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			out.Errors = append(out.Errors, model.ScanError{Scanner: s.Name(), Target: path, Message: err.Error()})
+			return nil
+		}
+		if d.IsDir() && skipped[d.Name()] && path != target.Path {
+			return filepath.SkipDir
+		}
+		if d.IsDir() {
+			return nil
+		}
+		out.Coverage.FilesDiscovered++
+		resolved, resolveErr := filepath.EvalSymlinks(path)
+		if resolveErr != nil {
+			out.Coverage.FilesFailed++
+			out.Errors = append(out.Errors, model.ScanError{Scanner: s.Name(), Target: path, Message: "resolve path: " + resolveErr.Error()})
+			return nil
+		}
+		resolved, resolveErr = filepath.Abs(resolved)
+		if resolveErr != nil {
+			out.Coverage.FilesFailed++
+			out.Errors = append(out.Errors, model.ScanError{Scanner: s.Name(), Target: path, Message: "absolute path: " + resolveErr.Error()})
+			return nil
+		}
+		if !withinRoot(canonicalRoot, resolved) {
+			out.Coverage.FilesFailed++
+			out.Errors = append(out.Errors, model.ScanError{Scanner: s.Name(), Target: path, Message: "resolved path escapes authorized repository root"})
+			return nil
+		}
+		ext := strings.ToLower(filepath.Ext(path))
+		if ignoredExtensions[ext] || ignoredFiles[d.Name()] {
+			out.Coverage.FilesSkipped++
+			return nil
+		}
+		if !extensions[ext] && !keyExtensions[ext] {
+			out.Coverage.FilesUnsupported++
+			if ext == "" {
+				ext = "[none]"
+			}
+			unsupportedExtensions[ext] = true
+			return nil
+		}
+		info, infoErr := os.Stat(resolved)
+		if infoErr != nil {
+			out.Coverage.FilesFailed++
+			out.Errors = append(out.Errors, model.ScanError{Scanner: s.Name(), Target: path, Message: "stat resolved path: " + infoErr.Error()})
+			return nil
+		}
+		if info.Size() > maxFileBytes {
+			out.Coverage.FilesFailed++
+			out.Errors = append(out.Errors, model.ScanError{Scanner: s.Name(), Target: path, Message: fmt.Sprintf("file exceeds %d-byte scan limit", maxFileBytes)})
+			return nil
+		}
+		if scannedBytes+info.Size() > maxScanBytes {
+			out.Coverage.FilesFailed++
+			out.Errors = append(out.Errors, model.ScanError{Scanner: s.Name(), Target: path, Message: fmt.Sprintf("target exceeds %d-byte scan limit", maxScanBytes)})
+			return nil
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		default:
+		}
+		f, err := os.Open(path)
+		if err != nil {
+			out.Coverage.FilesFailed++
+			out.Errors = append(out.Errors, model.ScanError{Scanner: s.Name(), Target: path, Message: err.Error()})
+			return nil
+		}
+		findings, scanErr := s.scanFile(target.Path, path, f, keyExtensions[ext])
+		closeErr := f.Close()
+		if scanErr != nil {
+			out.Coverage.FilesFailed++
+			out.Errors = append(out.Errors, model.ScanError{Scanner: s.Name(), Target: path, Message: scanErr.Error()})
+			return nil
+		}
+		if closeErr != nil {
+			out.Coverage.FilesFailed++
+			out.Errors = append(out.Errors, model.ScanError{Scanner: s.Name(), Target: path, Message: "close: " + closeErr.Error()})
+			return nil
+		}
+		scannedBytes += info.Size()
+		out.Coverage.FilesScanned++
+		out.Findings = append(out.Findings, findings...)
+		return nil
+	})
+	if err != nil {
+		out.Errors = append(out.Errors, model.ScanError{Scanner: s.Name(), Target: target.Path, Message: err.Error()})
+	}
+	for ext := range unsupportedExtensions {
+		out.Coverage.UnsupportedExtensions = append(out.Coverage.UnsupportedExtensions, ext)
+	}
+	sort.Strings(out.Coverage.UnsupportedExtensions)
+	sort.Slice(out.Findings, func(i, j int) bool {
+		a, b := out.Findings[i], out.Findings[j]
+		if a.Location.File == b.Location.File {
+			return a.Location.Line < b.Location.Line
+		}
+		return a.Location.File < b.Location.File
+	})
+	byFile := map[string]map[string]bool{}
+	for _, f := range out.Findings {
+		if byFile[f.Location.File] == nil {
+			byFile[f.Location.File] = map[string]bool{}
+		}
+		byFile[f.Location.File][f.Algorithm] = true
+	}
+	for p, algs := range byFile {
+		var a []string
+		for v := range algs {
+			a = append(a, v)
+		}
+		sort.Strings(a)
+		out.Components = append(out.Components, model.Component{Name: filepath.Base(p), Type: "source-file", Path: p, Algorithms: a})
+	}
+	sort.Slice(out.Components, func(i, j int) bool { return out.Components[i].Path < out.Components[j].Path })
+	return out
+}
+
+func (s Scanner) scanFile(root, path string, r io.Reader, keyFile bool) ([]model.Finding, error) {
+	var findings []model.Finding
+	scan := bufio.NewScanner(r)
+	scan.Buffer(make([]byte, 64*1024), 1024*1024)
+	line := 0
+	var lines []string
+	for scan.Scan() {
+		line++
+		text := scan.Text()
+		if strings.ContainsRune(text, '\x00') {
+			return findings, errors.New("binary content detected")
+		}
+		upper := strings.ToUpper(text)
+		if strings.Contains(upper, "BEGIN ") && strings.Contains(upper, "PRIVATE KEY") {
+			return append(findings, s.keyMarkerFinding(root, path, line, upper)), nil
+		}
+		if keyFile {
+			continue
+		}
+		lines = append(lines, text)
+	}
+	if scan.Err() != nil {
+		return findings, fmt.Errorf("read file: %w", scan.Err())
+	}
+	analyzer := detector.ForSource(path, []byte(strings.Join(lines, "\n")))
+	for i, text := range lines {
+		line = i + 1
+		analyzed := analyzer.Analyze(line, text)
+		if analyzed.Searchable == "" {
+			continue
+		}
+		matchText := analyzed.Searchable
+		if len(analyzed.Facts) > 0 {
+			matchText += " " + strings.Join(analyzed.Facts, " ")
+		}
+		for _, rule := range s.DB.Rules {
+			if !rule.Matches(matchText) {
+				continue
+			}
+			rel, _ := filepath.Rel(root, path)
+			sum := sha256.Sum256([]byte(fmt.Sprintf("%s:%d:%s", rel, line, rule.ID)))
+			evidence := strings.TrimSpace(analyzed.Searchable)
+			if len(evidence) > 160 {
+				evidence = evidence[:160] + "…"
+			}
+			findings = append(findings, model.Finding{ID: fmt.Sprintf("%x", sum[:8]), RuleID: rule.ID, RuleVersion: s.DB.Version, Scanner: s.Name(), Category: rule.Category, Algorithm: rule.Algorithm, Use: rule.Use, QuantumRisk: rule.QuantumRisk, Status: rule.Status, Confidence: analyzed.Confidence, Detector: analyzed.Detector, EvidenceKind: analyzed.Kind, SemanticFacts: analyzed.Facts, Location: model.Location{File: filepath.ToSlash(rel), Line: line}, Evidence: evidence, Remediation: remediation(rule)})
+		}
+	}
+	return findings, nil
+}
+
+func withinRoot(root, path string) bool {
+	rel, err := filepath.Rel(root, path)
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+}
+
+func (s Scanner) keyMarkerFinding(root, path string, line int, marker string) model.Finding {
+	rel, _ := filepath.Rel(root, path)
+	ruleID, algorithm, status, risk := "private-key-marker", "Unknown private key", model.Gray, false
+	if strings.Contains(marker, "RSA PRIVATE KEY") {
+		ruleID, algorithm, status, risk = "rsa-private-key-marker", "RSA private key", model.Red, true
+	}
+	sum := sha256.Sum256([]byte(fmt.Sprintf("%s:%d:%s", rel, line, ruleID)))
+	return model.Finding{ID: fmt.Sprintf("%x", sum[:8]), RuleID: ruleID, RuleVersion: s.DB.Version, Scanner: s.Name(), Category: "sensitive-key-material", Algorithm: algorithm, Use: "private-key-storage", QuantumRisk: risk, Status: status, Confidence: "HIGH", Detector: "private-key-header-v1", EvidenceKind: "marker", Location: model.Location{File: filepath.ToSlash(rel), Line: line}, Evidence: "Private-key header marker detected; key body was not collected.", Remediation: "Remove private keys from repositories and rotate any non-synthetic exposed key."}
+}
+func remediation(r cryptodb.Rule) string {
+	if r.QuantumRisk {
+		return "Inventory the use, confirm protocol context, and plan migration to an approved PQC or hybrid construction."
+	}
+	return "Retain in the CBOM and validate key size, mode, and implementation policy."
+}

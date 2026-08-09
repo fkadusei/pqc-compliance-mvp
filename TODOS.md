@@ -1,0 +1,40 @@
+# Development TODOs
+
+This is the maintained execution queue. `BACKLOG.md` contains the longer product backlog; this file records the intended build order and acceptance gates.
+
+## Completed baseline
+
+- [x] v0.1 executable Go CLI, repository scanner, CryptoDB, CBOM, JSON/HTML reports
+- [x] v0.2 coverage-aware status, expanded polyglot/config rules, safe key markers
+- [x] Five-repository acceptance suite with JSON/HTML private-key canaries
+- [x] v0.3 detector adapter, Python syntax-aware lexical classification, detector provenance
+- [x] v0.4 Tree-sitter Python parsing for syntax filtering, with lexical fallback
+- [x] v0.5 Python alias canonicalization and repository symlink containment
+- [x] v0.6 Tree-sitter call/argument facts, owner metadata, and bounded scanning
+- [x] v0.7 enforced JSON Schema, fuzz canaries, and Go AST semantic detection
+
+## Next — trustworthy semantic inventory
+
+- [ ] **P0: Evidence safety hardening.** Add persistent CI fuzz budgets, memory instrumentation, and additional encoded/private-key container canaries.
+- [ ] **P1: Java and JavaScript Tree-sitter adapters.** Resolve JCA/Node crypto calls and algorithm strings.
+- [ ] **P1: C/C++ and C# adapters.** Cover OpenSSL EVP and .NET cryptography APIs.
+- [ ] **P1: Finding deduplication.** Collapse repeated line-level signals into distinct cryptographic uses without losing locations.
+- [ ] **P1: Suppressions.** Versioned suppression file with owner, justification, and expiry.
+
+## Then — certificates and network inventory
+
+- [ ] **P0: Public certificate scanner.** Parse PEM/DER certificates only; inventory public-key type/size, signature algorithm, validity, issuer/subject, and chain position.
+- [ ] **P0: Certificate safety suite.** Ensure encrypted/unencrypted private keys are marker-only and never parsed as certificates.
+- [ ] **P1: Opt-in TLS endpoint scanner.** Explicit `host:port`, SNI, bounded timeout, chain/negotiation inventory, and no implicit probing.
+- [ ] **P1: TLS network controls.** Allowlist, IP classification, redirect prohibition, SSRF tests, and egress documentation.
+
+## Later MVP capabilities
+
+- [ ] SQLite scan history with migrations and retention controls
+- [ ] Dependency/manifest crypto-library inventory
+- [ ] SARIF output and configurable CI exit policy
+- [ ] Container image and CI/CD scanners
+- [ ] Signed CryptoDB bundles and policy profiles
+- [ ] Authenticated API/UI separation
+- [ ] Owner directory integration with verified identities and delegated ownership
+- [ ] Authorized notification service with templates, opt-in policy, rate limits, delivery status, and immutable audit events

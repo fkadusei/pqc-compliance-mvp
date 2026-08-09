@@ -1,0 +1,77 @@
+# PQC Compliance MVP
+
+`pqcscan` is a deliberately small, local-first cryptographic inventory and post-quantum readiness scanner. Version 0.7 adds enforced Draft 2020-12 report validation, seeded parser/secret fuzzing, and Go AST semantic detection.
+
+## Status model
+
+- **RED**: recognized quantum-vulnerable asymmetric cryptography is present.
+- **YELLOW**: vulnerable and post-quantum algorithms coexist (a transition/hybrid signal requiring review).
+- **GREEN**: all recognized inventory is non-vulnerable/PQC, all discovered candidate files are supported, and the scan completed without errors.
+- **GRAY**: no recognized crypto, incomplete coverage, or scan errors. GRAY prevents false assurance.
+
+These are inventory/readiness signals, not a certification of compliance.
+
+## Setup and use
+
+Requires Go 1.23+.
+
+For Tree-sitter-backed Python analysis on Apple Silicon macOS:
+
+```sh
+brew install tree-sitter tree-sitter-cli tree-sitter-python
+```
+
+The current cgo adapter links the Homebrew libraries under `/opt/homebrew/opt`. Builds without cgo or on other operating systems compile with the `python-lexical-v1` fallback.
+
+```sh
+make test
+make build
+./bin/pqcscan scan --output examples/output testdata/repositories
+open examples/output/report.html
+```
+
+Run the external five-repository acceptance portfolio:
+
+```sh
+make portfolio-test PORTFOLIO=/path/to/pqc-test-portfolio
+```
+
+Or without Make:
+
+```sh
+go run ./cmd/pqcscan scan --output pqcscan-output /path/to/repository
+```
+
+Attach optional asset ownership metadata for later dashboard workflows:
+
+```sh
+./bin/pqcscan scan --asset-id payments-api --asset-name "Payments API" \
+  --owner-name "Application Owner" --owner-email owner@example.com \
+  --owner-team Platform --output pqcscan-output /path/to/repository
+```
+
+The CLI records ownership only. It does not send email or make network calls.
+
+Outputs are `report.json` and `report.html`. The scanner reads supported source files; it skips `.git`, dependencies, and build directories. It does not execute target code or make network calls.
+
+## Safety and limitations
+
+- Private-key files are inspected only until a PEM header marker is found. Findings contain the path, line, normalized marker type, and a constant message; encoded bodies are not retained or rendered.
+- Pattern detection is intentionally conservative and can produce false positives/negatives. Findings carry `MEDIUM` confidence until AST-backed detectors are added.
+- Python source is parsed by `python-tree-sitter-v1`; syntax-tree comment nodes and standalone string-expression docstrings are removed before rule evaluation.
+- Common Python `rsa`, `ec`, `padding`, and `x25519` import aliases are canonicalized for rule matching while displayed evidence remains unchanged. Full node-derived call and argument extraction remains in progress.
+- Every candidate file is canonically resolved before opening. Symlinks resolving outside the authorized repository root become structured scan failures and prevent GREEN.
+- Candidate files are limited to 2 MiB and the aggregate target to 50 MiB. NUL-containing binary inputs fail closed. Limits are intentionally compile-time constants for the MVP.
+- Owner email is report metadata and should be treated as personal data. A future notification service requires authenticated authorization, verified identities, opt-in policy, audit logging, and rate limiting.
+- Every JSON report is validated against the embedded schema before being written. A test guarantees the embedded schema matches `docs/schema/report.schema.json`.
+- Go source uses `go/parser`/AST to suppress comments, normalize import aliases, and emit full call facts with arguments. Parse failures fall back to MEDIUM-confidence patterns.
+- AES-GCM is inventoried as GREEN in the basic quantum-readiness dimension, but configuration, key size, implementation, and organizational policy still require validation.
+- Coverage reports discovered, scanned, skipped, unsupported, and failed files. Incomplete coverage prevents GREEN but does not mask known RED/YELLOW risk.
+- Certificate and TLS packages currently define safe plugin boundaries only; public-certificate parsing and opt-in probing are on the roadmap.
+- The embedded CryptoDB is versioned and reviewable. AI is not in the compliance decision path.
+
+## Project map
+
+`cmd/pqcscan` is the CLI; `internal/scanner` holds plugin contracts and implementations; `internal/cryptodb` contains detection data; `internal/policy` evaluates status; `internal/report` renders artifacts; `testdata/repositories` contains synthetic fixtures; `scripts/test-portfolio.sh` runs external acceptance tests; `docs/schema` contains the report JSON Schema; and `docs` contains HLD, LLD, ADRs, backlog, and threat model.
+
+See [TODOS.md](TODOS.md), [ROADMAP.md](ROADMAP.md), [High-Level Design](docs/HLD.md), and [Low-Level Design](docs/LLD.md).

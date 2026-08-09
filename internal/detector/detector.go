@@ -1,0 +1,187 @@
+package detector
+
+import (
+	"path/filepath"
+	"regexp"
+	"strings"
+)
+
+type Line struct {
+	Number     int
+	Raw        string
+	Searchable string
+	Kind       string
+	Confidence string
+	Detector   string
+	Facts      []string
+}
+
+type Analyzer interface {
+	Analyze(number int, raw string) Line
+}
+
+func ForPath(path string) Analyzer { return ForSource(path, nil) }
+
+func ForSource(path string, source []byte) Analyzer {
+	if strings.EqualFold(filepath.Ext(path), ".py") {
+		if sanitized, ok := sanitizePython(source); ok {
+			return newTreeSitterPythonAnalyzer(source, sanitized)
+		}
+		return &pythonAnalyzer{aliases: pythonAliases(string(source))}
+	}
+	if strings.EqualFold(filepath.Ext(path), ".go") {
+		if analyzer, ok := newGoASTAnalyzer(source); ok {
+			return analyzer
+		}
+	}
+	return fallbackAnalyzer{}
+}
+
+type treeSitterPythonAnalyzer struct {
+	lines     []string
+	aliases   map[string]string
+	callFacts map[int][]string
+}
+
+func newTreeSitterPythonAnalyzer(source, sanitized []byte) Analyzer {
+	text := string(sanitized)
+	aliases := pythonAliases(text)
+	return &treeSitterPythonAnalyzer{lines: strings.Split(text, "\n"), aliases: aliases, callFacts: extractPythonCallFacts(source, sanitized, aliases)}
+}
+
+func (a *treeSitterPythonAnalyzer) Analyze(number int, raw string) Line {
+	searchable := raw
+	if number > 0 && number <= len(a.lines) {
+		searchable = a.lines[number-1]
+	}
+	kind := "code"
+	if strings.TrimSpace(searchable) == "" {
+		kind = "syntax-filtered"
+		searchable = ""
+	}
+	facts := canonicalFacts(searchable, a.aliases)
+	facts = appendUnique(facts, a.callFacts[number]...)
+	return Line{Number: number, Raw: raw, Searchable: searchable, Kind: kind, Confidence: "HIGH", Detector: "python-tree-sitter-v1", Facts: facts}
+}
+
+func appendUnique(existing []string, values ...string) []string {
+	seen := map[string]bool{}
+	for _, v := range existing {
+		seen[v] = true
+	}
+	for _, v := range values {
+		if v != "" && !seen[v] {
+			existing = append(existing, v)
+			seen[v] = true
+		}
+	}
+	return existing
+}
+
+func canonicalFacts(searchable string, aliases map[string]string) []string {
+	if searchable == "" {
+		return nil
+	}
+	canonical := searchable
+	for alias, target := range aliases {
+		re := regexp.MustCompile(`\b` + regexp.QuoteMeta(alias) + `\s*\.`)
+		canonical = re.ReplaceAllString(canonical, target+".")
+	}
+	if canonical != searchable {
+		return []string{strings.TrimSpace(canonical)}
+	}
+	return nil
+}
+
+func pythonAliases(source string) map[string]string {
+	aliases := map[string]string{}
+	patterns := []*regexp.Regexp{
+		regexp.MustCompile(`(?m)^\s*from\s+[A-Za-z0-9_.]+\s+import\s+(rsa|ec|padding|x25519)\s+as\s+([A-Za-z_][A-Za-z0-9_]*)`),
+		regexp.MustCompile(`(?m)^\s*import\s+[A-Za-z0-9_.]+\.(rsa|ec|padding|x25519)\s+as\s+([A-Za-z_][A-Za-z0-9_]*)`),
+	}
+	for _, re := range patterns {
+		for _, match := range re.FindAllStringSubmatch(source, -1) {
+			aliases[match[2]] = match[1]
+		}
+	}
+	return aliases
+}
+
+type fallbackAnalyzer struct{}
+
+func (fallbackAnalyzer) Analyze(number int, raw string) Line {
+	return Line{Number: number, Raw: raw, Searchable: raw, Kind: "text", Confidence: "MEDIUM", Detector: "pattern-fallback"}
+}
+
+type pythonAnalyzer struct {
+	docQuote string
+	aliases  map[string]string
+}
+
+func (a *pythonAnalyzer) Analyze(number int, raw string) Line {
+	line := Line{Number: number, Raw: raw, Kind: "code", Confidence: "HIGH", Detector: "python-lexical-v1"}
+	remaining := raw
+	if a.docQuote != "" {
+		end := strings.Index(remaining, a.docQuote)
+		if end < 0 {
+			line.Kind = "docstring"
+			return line
+		}
+		remaining = remaining[end+len(a.docQuote):]
+		a.docQuote = ""
+		if strings.TrimSpace(remaining) == "" {
+			line.Kind = "docstring"
+			return line
+		}
+	}
+	trimmed := strings.TrimSpace(remaining)
+	if strings.HasPrefix(trimmed, "#") || trimmed == "" {
+		line.Kind = "comment"
+		return line
+	}
+	for _, quote := range []string{"\"\"\"", "'''"} {
+		if strings.HasPrefix(trimmed, quote) {
+			rest := strings.TrimPrefix(trimmed, quote)
+			if !strings.Contains(rest, quote) {
+				a.docQuote = quote
+			}
+			line.Kind = "docstring"
+			return line
+		}
+	}
+	line.Searchable = stripPythonComment(remaining)
+	line.Facts = canonicalFacts(line.Searchable, a.aliases)
+	if strings.TrimSpace(line.Searchable) == "" {
+		line.Kind = "comment"
+	}
+	return line
+}
+
+func stripPythonComment(line string) string {
+	var quote rune
+	escaped := false
+	for i, r := range line {
+		if escaped {
+			escaped = false
+			continue
+		}
+		if r == '\\' && quote != 0 {
+			escaped = true
+			continue
+		}
+		if quote != 0 {
+			if r == quote {
+				quote = 0
+			}
+			continue
+		}
+		if r == '\'' || r == '"' {
+			quote = r
+			continue
+		}
+		if r == '#' {
+			return line[:i]
+		}
+	}
+	return line
+}

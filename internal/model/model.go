@@ -1,0 +1,89 @@
+package model
+
+import "time"
+
+type Status string
+
+const (
+	Red    Status = "RED"
+	Yellow Status = "YELLOW"
+	Green  Status = "GREEN"
+	Gray   Status = "GRAY"
+)
+
+type Location struct {
+	File string `json:"file"`
+	Line int    `json:"line,omitempty"`
+}
+
+type Owner struct {
+	Name  string `json:"name,omitempty"`
+	Email string `json:"email,omitempty"`
+	Team  string `json:"team,omitempty"`
+}
+
+type Asset struct {
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Type  string `json:"type"`
+	Owner *Owner `json:"owner,omitempty"`
+}
+
+type Finding struct {
+	ID            string   `json:"id"`
+	RuleID        string   `json:"rule_id"`
+	RuleVersion   string   `json:"rule_version"`
+	Scanner       string   `json:"scanner"`
+	Category      string   `json:"category"`
+	Algorithm     string   `json:"algorithm"`
+	Use           string   `json:"use,omitempty"`
+	QuantumRisk   bool     `json:"quantum_risk"`
+	Status        Status   `json:"status"`
+	Confidence    string   `json:"confidence"`
+	Detector      string   `json:"detector"`
+	EvidenceKind  string   `json:"evidence_kind"`
+	SemanticFacts []string `json:"semantic_facts,omitempty"`
+	Location      Location `json:"location"`
+	Evidence      string   `json:"evidence,omitempty"`
+	Remediation   string   `json:"remediation,omitempty"`
+}
+
+type Coverage struct {
+	FilesDiscovered       int      `json:"files_discovered"`
+	FilesScanned          int      `json:"files_scanned"`
+	FilesSkipped          int      `json:"files_skipped"`
+	FilesUnsupported      int      `json:"files_unsupported"`
+	FilesFailed           int      `json:"files_failed"`
+	UnsupportedExtensions []string `json:"unsupported_extensions,omitempty"`
+}
+
+func (c Coverage) Complete() bool {
+	return c.FilesScanned > 0 && c.FilesUnsupported == 0 && c.FilesFailed == 0
+}
+
+type Component struct {
+	Name       string   `json:"name"`
+	Type       string   `json:"type"`
+	Path       string   `json:"path"`
+	Algorithms []string `json:"algorithms"`
+}
+
+type ScanError struct {
+	Scanner string `json:"scanner"`
+	Target  string `json:"target"`
+	Message string `json:"message"`
+}
+
+type Report struct {
+	SchemaVersion string         `json:"schema_version"`
+	ToolVersion   string         `json:"tool_version"`
+	GeneratedAt   time.Time      `json:"generated_at"`
+	Target        string         `json:"target"`
+	Asset         Asset          `json:"asset"`
+	Status        Status         `json:"readiness_status"`
+	Summary       map[Status]int `json:"summary"`
+	Findings      []Finding      `json:"findings"`
+	CBOM          []Component    `json:"cbom"`
+	Coverage      Coverage       `json:"coverage"`
+	Errors        []ScanError    `json:"errors,omitempty"`
+}
