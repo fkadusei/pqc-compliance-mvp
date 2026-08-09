@@ -59,6 +59,7 @@ The MVP is a single static-ish Go CLI on a trusted analyst workstation or epheme
 - Bound file sizes, evidence size, recursion scope, timeouts, and future network destinations.
 - Default to GRAY when coverage is absent or incomplete; known vulnerable findings still resolve RED, while mixed classical/PQC inventory resolves YELLOW.
 - Keep collection separate from policy and AI. Decisions must be reproducible and auditable.
+- Treat suppressions as governed policy inputs with owner, justification, and expiry; preserve suppressed evidence and never suppress private-key findings.
 - Minimize stored evidence, escape report content, and make rule versions visible.
 - Keep notification delivery outside the scanner. Sending requires an authenticated actor, verified recipient, policy check, rate limit, approved template, delivery status, and immutable audit event.
 

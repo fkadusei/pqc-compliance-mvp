@@ -17,9 +17,10 @@ import (
 	"github.com/example/pqcscan/internal/report"
 	"github.com/example/pqcscan/internal/scanner"
 	"github.com/example/pqcscan/internal/scanner/repository"
+	"github.com/example/pqcscan/internal/suppression"
 )
 
-const Version = "0.10.0"
+const Version = "0.11.0"
 
 func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 	if len(args) == 0 || args[0] == "help" || args[0] == "--help" {
@@ -90,12 +91,21 @@ func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 		scanErrors = append(scanErrors, r.Errors...)
 		coverage = r.Coverage
 	}
+	generatedAt := time.Now().UTC()
+	suppressions, err := suppression.Load(target, generatedAt)
+	if err != nil {
+		return err
+	}
+	findings, suppressions = suppression.Apply(findings, suppressions)
 	status := policy.Evaluate(findings, coverage, len(scanErrors))
 	summary := map[model.Status]int{model.Red: 0, model.Yellow: 0, model.Green: 0, model.Gray: 0}
 	for _, f := range findings {
+		if f.Suppressed {
+			continue
+		}
 		summary[f.Status]++
 	}
-	r := model.Report{SchemaVersion: "1.4.0", ToolVersion: Version, GeneratedAt: time.Now().UTC(), Target: target, Asset: asset, Status: status, Summary: summary, Findings: findings, CBOM: components, Coverage: coverage, Errors: scanErrors}
+	r := model.Report{SchemaVersion: "1.4.0", ToolVersion: Version, GeneratedAt: generatedAt, Target: target, Asset: asset, Status: status, Summary: summary, Findings: findings, CBOM: components, Coverage: coverage, Suppressions: suppressions, Errors: scanErrors}
 	if err := report.EnsureDir(*output); err != nil {
 		return err
 	}

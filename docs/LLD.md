@@ -35,6 +35,8 @@ The report package embeds schema 1.4.0 and validates the marshaled instance befo
 
 After repository collection, findings are deterministically ordered by file, rule, and line. A line-level observation is merged into a semantic-call finding only when it has the same file, rule, and cryptographic use and its normalized evidence occurs inside that call fact. Semantic evidence remains primary, all supporting locations are de-duplicated and sorted, and distinct semantic calls are never collapsed. Readiness evaluation therefore counts distinct cryptographic uses rather than repeated observations.
 
+Repository suppressions are loaded from a strict version-1 `.pqcscan-suppressions.json` document after detection and before policy evaluation. Entries match exact rule ID and normalized relative path, with an optional primary line. Owner, justification, and expiry are mandatory; unknown fields, duplicate IDs, expired dates, absolute paths, and root escapes are rejected. Suppressed findings remain in the report, active summary and readiness calculations exclude them, unused entries are exposed, and sensitive-key-material findings bypass suppression matching entirely.
+
 ## CryptoDB format
 
 `rules.json` is embedded at build time and contains a semantic version and ordered rules. The detector layer supplies searchable text, evidence kind, confidence, detector ID, and optional normalized facts. Python Tree-sitter blanks comment/docstring nodes without changing offsets, canonicalizes common `as` aliases, and emits normalized multiline call/argument facts at the call's starting line. Evidence retains the exact source spelling. Parse errors, non-cgo, and non-macOS builds use `python-lexical-v1`; other formats use `pattern-fallback`.

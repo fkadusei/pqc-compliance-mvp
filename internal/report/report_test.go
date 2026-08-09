@@ -24,3 +24,23 @@ func TestHTMLRendersGroupedLocations(t *testing.T) {
 		}
 	}
 }
+
+func TestHTMLRendersSuppressionGovernance(t *testing.T) {
+	path := t.TempDir() + "/report.html"
+	r := model.Report{
+		Findings:     []model.Finding{{RuleID: "rsa", Suppressed: true, SuppressionID: "metadata-rsa", Location: model.Location{File: "package.json", Line: 2}}},
+		Suppressions: []model.Suppression{{ID: "metadata-rsa", RuleID: "rsa", Path: "package.json", Owner: "Security", Justification: "Description only", Expires: "2030-01-01", Used: true}},
+	}
+	if err := HTML(path, r); err != nil {
+		t.Fatal(err)
+	}
+	body, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, value := range []string{"SUPPRESSED", "metadata-rsa", "Security", "Description only", "2030-01-01"} {
+		if !strings.Contains(string(body), value) {
+			t.Fatalf("HTML omitted suppression value %q", value)
+		}
+	}
+}

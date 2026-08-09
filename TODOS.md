@@ -21,7 +21,7 @@ This is the maintained execution queue. `BACKLOG.md` contains the longer product
 - [ ] **P1: Java and JavaScript Tree-sitter adapters.** Portable lexical-semantic adapters now resolve JCA/Node crypto calls, multiline arguments, comments, and common aliases; native grammar integration remains.
 - [ ] **P1: C/C++ and C# adapters.** Cover OpenSSL EVP and .NET cryptography APIs.
 - [x] **P1: Finding deduplication.** Collapse repeated line-level signals into distinct cryptographic uses without losing locations.
-- [ ] **P1: Suppressions.** Versioned suppression file with owner, justification, and expiry.
+- [x] **P1: Suppressions.** Versioned suppression file with owner, justification, expiry, unused tracking, and non-suppressible key markers.
 
 ## Then — certificates and network inventory
 

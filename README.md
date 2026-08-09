@@ -1,6 +1,6 @@
 # PQC Compliance MVP
 
-`pqcscan` is a deliberately small, local-first cryptographic inventory and post-quantum readiness scanner. Version 0.10 groups repeated line-level observations into distinct cryptographic uses while retaining every relevant source location.
+`pqcscan` is a deliberately small, local-first cryptographic inventory and post-quantum readiness scanner. Version 0.11 adds governed, expiring repository suppressions while retaining suppressed findings for audit.
 
 ## Status model
 
@@ -55,6 +55,26 @@ The CLI records ownership only. It does not send email or make network calls.
 
 Outputs are `report.json` and `report.html`. The scanner reads supported source files; it skips `.git`, dependencies, and build directories. It does not execute target code or make network calls.
 
+## Governed suppressions
+
+Place `.pqcscan-suppressions.json` at the repository root when a reviewed finding should not affect readiness. Each entry requires a unique ID, rule ID, relative path, owner, justification, and `YYYY-MM-DD` expiry. An optional line narrows the match. Expired, malformed, duplicate, absolute, or escaping entries reject the scan. Private-key findings are never suppressible.
+
+```json
+{
+  "version": 1,
+  "suppressions": [{
+    "id": "package-description-rsa",
+    "rule_id": "rsa",
+    "path": "node/package.json",
+    "owner": "Security Engineering",
+    "justification": "Package description only; no active RSA operation",
+    "expires": "2030-01-01"
+  }]
+}
+```
+
+Suppressed findings remain in JSON and HTML with `suppressed` and `suppression_id`. The report records every configured suppression and whether it was used; unused entries should be reviewed and removed.
+
 ## Safety and limitations
 
 - Private-key files are inspected only until a PEM header marker is found. Findings contain the path, line, normalized marker type, and a constant message; encoded bodies are not retained or rendered.
@@ -70,6 +90,7 @@ Outputs are `report.json` and `report.html`. The scanner reads supported source 
 - Java and JavaScript/TypeScript adapters suppress line/block comments, preserve algorithm strings, extract bounded multiline call facts, and canonicalize Java static imports and common Node `crypto` aliases. They report MEDIUM confidence until native Tree-sitter grammars replace the lexical parser.
 - C, C++, C#, and Rust line/block comments and shell, Ruby, YAML, TOML, INI, properties, and OpenSSL-style configuration comments are removed before rule matching. Quoted `#` characters and active configuration directives remain searchable.
 - Findings prefer semantic-call evidence and retain a backward-compatible primary `location`. When multiple lines support the same cryptographic use, ordered `locations` are included in JSON and rendered together in HTML. Separate calls remain separate findings.
+- Suppressions are deterministic policy inputs, not deletion rules. They exclude matched findings from readiness and active summary counts but preserve the full observation and governance record.
 - AES-GCM is inventoried as GREEN in the basic quantum-readiness dimension, but configuration, key size, implementation, and organizational policy still require validation.
 - Coverage reports discovered, scanned, skipped, unsupported, and failed files. Incomplete coverage prevents GREEN but does not mask known RED/YELLOW risk.
 - Certificate and TLS packages currently define safe plugin boundaries only; public-certificate parsing and opt-in probing are on the roadmap.

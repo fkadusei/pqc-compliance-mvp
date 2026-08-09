@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "suppressions": [
+    {
+      "id": "package-description-rsa",
+      "rule_id": "rsa",
+      "path": "node/package.json",
+      "owner": "Security Engineering",
+      "justification": "Package description only; no active RSA operation",
+      "expires": "2030-01-01"
+    }
+  ]
+}

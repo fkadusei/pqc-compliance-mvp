@@ -31,7 +31,7 @@ var extensions = map[string]bool{".go": true, ".py": true, ".java": true, ".c": 
 var keyExtensions = map[string]bool{".pem": true, ".key": true}
 var keyContainerExtensions = map[string]bool{".p12": true, ".pfx": true, ".pkcs12": true, ".jks": true, ".keystore": true}
 var ignoredExtensions = map[string]bool{".md": true, ".gitignore": true, ".pyc": true, ".sample": true}
-var ignoredFiles = map[string]bool{"LICENSE": true, "Makefile": true}
+var ignoredFiles = map[string]bool{"LICENSE": true, "Makefile": true, ".pqcscan-suppressions.json": true}
 var skipped = map[string]bool{".git": true, "node_modules": true, "vendor": true, "dist": true, "build": true, "__pycache__": true, ".venv": true, "venv": true}
 
 const maxFileBytes int64 = 2 * 1024 * 1024

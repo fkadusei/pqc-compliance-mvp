@@ -45,8 +45,21 @@ type Finding struct {
 	SemanticFacts []string   `json:"semantic_facts,omitempty"`
 	Location      Location   `json:"location"`
 	Locations     []Location `json:"locations,omitempty"`
+	Suppressed    bool       `json:"suppressed,omitempty"`
+	SuppressionID string     `json:"suppression_id,omitempty"`
 	Evidence      string     `json:"evidence,omitempty"`
 	Remediation   string     `json:"remediation,omitempty"`
+}
+
+type Suppression struct {
+	ID            string `json:"id"`
+	RuleID        string `json:"rule_id"`
+	Path          string `json:"path"`
+	Line          int    `json:"line,omitempty"`
+	Owner         string `json:"owner"`
+	Justification string `json:"justification"`
+	Expires       string `json:"expires"`
+	Used          bool   `json:"used"`
 }
 
 type Coverage struct {
@@ -86,5 +99,6 @@ type Report struct {
 	Findings      []Finding      `json:"findings"`
 	CBOM          []Component    `json:"cbom"`
 	Coverage      Coverage       `json:"coverage"`
+	Suppressions  []Suppression  `json:"suppressions,omitempty"`
 	Errors        []ScanError    `json:"errors,omitempty"`
 }
