@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"encoding/json"
 	"github.com/example/pqcscan/internal/cryptodb"
 	"github.com/example/pqcscan/internal/scanner"
 	"os"
@@ -9,6 +10,36 @@ import (
 	"strings"
 	"testing"
 )
+
+func TestPrivateKeyContainersAreMarkerOnly(t *testing.T) {
+	db, err := cryptodb.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+	canary := "PQC-CONTAINER-CANARY-RSA-PRIVATE-CONTENT"
+	for _, name := range []string{"identity.p12", "signing.pfx", "service.pkcs12", "trust.jks", "legacy.keystore"} {
+		if err := os.WriteFile(filepath.Join(root, name), []byte(canary+"\x00\xff"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r := Scanner{DB: db}.Scan(context.Background(), scanner.Target{Path: root})
+	if len(r.Errors) != 0 || len(r.Findings) != 5 || r.Coverage.FilesScanned != 5 {
+		t.Fatalf("unexpected container result: %+v", r)
+	}
+	encoded, err := json.Marshal(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(encoded), canary) {
+		t.Fatal("private-key container content leaked into result")
+	}
+	for _, finding := range r.Findings {
+		if finding.Detector != "key-container-extension-v1" || finding.EvidenceKind != "marker" || finding.Location.Line != 0 {
+			t.Fatalf("unexpected container finding: %+v", finding)
+		}
+	}
+}
 
 func TestFixtures(t *testing.T) {
 	db, err := cryptodb.Load()
@@ -82,6 +113,57 @@ func TestAliasedPythonCallProducesSemanticFinding(t *testing.T) {
 	}
 }
 
+func TestJavaAndJavaScriptSemanticFindings(t *testing.T) {
+	db, err := cryptodb.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+	java := "class A { Object k() throws Exception { return KeyPairGenerator.getInstance(\n\"RSA\"); } }\n"
+	javascript := "import { generateKeyPairSync as makePair } from \"node:crypto\";\nconst pair = makePair(\n\"rsa\", { modulusLength: 2048 });\n"
+	if err := os.WriteFile(filepath.Join(root, "Service.java"), []byte(java), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "service.js"), []byte(javascript), 0644); err != nil {
+		t.Fatal(err)
+	}
+	r := Scanner{DB: db}.Scan(context.Background(), scanner.Target{Path: root})
+	want := map[string]bool{"java-lexical-v1": false, "javascript-lexical-v1": false}
+	for _, finding := range r.Findings {
+		if finding.Algorithm == "RSA" {
+			want[finding.Detector] = true
+		}
+	}
+	for detector, found := range want {
+		if !found {
+			t.Fatalf("missing RSA finding from %s: %+v", detector, r.Findings)
+		}
+	}
+}
+
+func TestCommentOnlyCryptoProducesNoFindings(t *testing.T) {
+	db, err := cryptodb.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+	files := map[string]string{
+		"openssl.cnf": "# X25519MLKEM768 is planned, not configured\n",
+		"legacy.c":    "/* EVP_PKEY_RSA migration note */\nint main(void) { return 0; }\n",
+		"Service.cs":  "// RSA.Create() example only\nclass Service {}\n",
+		"future.rs":   "// Kyber and Dilithium are roadmap notes\nfn main() {}\n",
+	}
+	for name, content := range files {
+		if err := os.WriteFile(filepath.Join(root, name), []byte(content), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r := Scanner{DB: db}.Scan(context.Background(), scanner.Target{Path: root})
+	if len(r.Findings) != 0 {
+		t.Fatalf("comment-only crypto produced findings: %+v", r.Findings)
+	}
+}
+
 func sliceContains(values []string, part string) bool {
 	for _, v := range values {
 		if strings.Contains(v, part) {
@@ -110,5 +192,37 @@ func TestBinaryAndOversizedFilesFailClosed(t *testing.T) {
 	joined := r.Errors[0].Message + " " + r.Errors[1].Message
 	if !strings.Contains(joined, "binary content") || !strings.Contains(joined, "exceeds") {
 		t.Fatalf("missing limit errors: %+v", r.Errors)
+	}
+}
+
+func TestScanFileAllocationBudget(t *testing.T) {
+	db, err := cryptodb.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	source := strings.Repeat("value = 1\n", 4096)
+	allocs := testing.AllocsPerRun(5, func() {
+		findings, scanErr := (Scanner{DB: db}).scanFile(".", "fixture.py", strings.NewReader(source), false)
+		if scanErr != nil || len(findings) != 0 {
+			panic("unexpected allocation-budget scan result")
+		}
+	})
+	if allocs > 100000 {
+		t.Fatalf("scan allocation budget exceeded: %.0f allocations", allocs)
+	}
+}
+
+func BenchmarkScanFileMemory(b *testing.B) {
+	db, err := cryptodb.Load()
+	if err != nil {
+		b.Fatal(err)
+	}
+	source := strings.Repeat("value = 1\n", 4096)
+	b.ReportAllocs()
+	b.SetBytes(int64(len(source)))
+	for i := 0; i < b.N; i++ {
+		if _, err := (Scanner{DB: db}).scanFile(".", "fixture.py", strings.NewReader(source), false); err != nil {
+			b.Fatal(err)
+		}
 	}
 }

@@ -39,6 +39,10 @@ The report package embeds schema 1.4.0 and validates the marshaled instance befo
 
 Go uses the standard `go/parser`, `go/ast`, and `go/printer` packages. Comment spans are blanked while preserving line offsets; import aliases are resolved to package names; each call expression becomes a whitespace-normalized semantic fact at its starting line. Invalid/incomplete Go source falls back to `pattern-fallback` at MEDIUM confidence.
 
+Java and JavaScript/TypeScript currently use a portable C-style lexical-semantic adapter. It blanks line and block comments while preserving offsets and string literals, extracts bounded balanced multiline calls, and normalizes Java static imports plus default, named, and CommonJS Node `crypto` aliases. Findings remain MEDIUM confidence because this adapter does not construct a language grammar tree. Unterminated comments or strings fail back to `pattern-fallback`. Native Tree-sitter Java and JavaScript grammars are the next detector upgrade.
+
+The same offset-preserving comment filter covers C, C++, C#, and Rust before rule matching. A quote-aware line filter handles `#`, `;`, and `!` comment conventions for supported shell, Ruby, YAML, TOML, INI, properties, and OpenSSL-style configuration files. This layer intentionally preserves quoted markers and active directives; repository integration tests assert that comment-only crypto produces no findings.
+
 ## Policy logic
 
 Evaluation is a pure function:
@@ -55,7 +59,7 @@ Per-finding colors describe algorithm posture; report status describes the targe
 
 ## Error handling and privacy
 
-Invalid CLI input and output failures are fatal. Individual unreadable files become structured scan errors so partial inventory survives, while the policy prevents GREEN. Evidence is trimmed to 160 characters and HTML-escaped. For `.pem`, `.key`, and inline source canaries, scanning stops at the first `BEGIN … PRIVATE KEY` header. Only the relative path, line, normalized type, and a constant evidence message are emitted. Encoded key bodies and fingerprints do not enter the result model or reports.
+Invalid CLI input and output failures are fatal. Individual unreadable files become structured scan errors so partial inventory survives, while the policy prevents GREEN. Evidence is trimmed to 160 characters and HTML-escaped. For `.pem`, `.key`, and inline source canaries, scanning stops at the first `BEGIN … PRIVATE KEY` header. Only the relative path, line, normalized type, and a constant evidence message are emitted. Opaque PKCS#12 and Java keystore extensions are classified before opening and generate marker-only findings. Encoded key bodies, container bytes, and fingerprints do not enter the result model or reports.
 
 ## Testing strategy
 
@@ -63,8 +67,8 @@ Invalid CLI input and output failures are fatal. Individual unreadable files bec
 - Synthetic cross-language fixtures for RSA, ECC/ECDSA/ECDH, AES-GCM, ML-KEM, and ML-DSA.
 - Repository integration test asserting every fixture algorithm is found.
 - External five-repository acceptance harness validates status, Python/config coverage, two key-marker findings, and JSON/HTML canary safety.
-- Next: golden JSON/HTML, recurring CI fuzz budgets, race tests, memory instrumentation, and end-to-end CLI tests.
-- Native Go fuzz targets seed Python analyzer robustness and marker-first private-key body exclusion. Short local campaigns supplement deterministic corpus replays; CI should add recurring bounded fuzz jobs.
+- Next: golden JSON/HTML and end-to-end CLI tests.
+- Native Go fuzz targets seed Python analyzer robustness and marker-first private-key body exclusion. Short local campaigns supplement deterministic corpus replays; scheduled CI runs bounded 60-second campaigns and race tests. A stable allocation-budget test and benchmark report allocations for a fixed-size source input.
 
 ## Coverage accounting
 

@@ -12,11 +12,13 @@ This is the maintained execution queue. `BACKLOG.md` contains the longer product
 - [x] v0.5 Python alias canonicalization and repository symlink containment
 - [x] v0.6 Tree-sitter call/argument facts, owner metadata, and bounded scanning
 - [x] v0.7 enforced JSON Schema, fuzz canaries, and Go AST semantic detection
+- [x] v0.8 evidence-safety CI budgets and opaque key-container handling
+- [x] v0.9.1 Java/JavaScript semantic groundwork and cross-language comment suppression
 
 ## Next — trustworthy semantic inventory
 
-- [ ] **P0: Evidence safety hardening.** Add persistent CI fuzz budgets, memory instrumentation, and additional encoded/private-key container canaries.
-- [ ] **P1: Java and JavaScript Tree-sitter adapters.** Resolve JCA/Node crypto calls and algorithm strings.
+- [x] **P0: Evidence safety hardening.** Added persistent CI fuzz budgets, allocation instrumentation, and marker-only PKCS#12/JKS container canaries.
+- [ ] **P1: Java and JavaScript Tree-sitter adapters.** Portable lexical-semantic adapters now resolve JCA/Node crypto calls, multiline arguments, comments, and common aliases; native grammar integration remains.
 - [ ] **P1: C/C++ and C# adapters.** Cover OpenSSL EVP and .NET cryptography APIs.
 - [ ] **P1: Finding deduplication.** Collapse repeated line-level signals into distinct cryptographic uses without losing locations.
 - [ ] **P1: Suppressions.** Versioned suppression file with owner, justification, and expiry.

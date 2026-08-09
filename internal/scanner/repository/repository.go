@@ -29,6 +29,7 @@ func (s Scanner) Supports(t scanner.Target) bool {
 
 var extensions = map[string]bool{".go": true, ".py": true, ".java": true, ".c": true, ".cc": true, ".cpp": true, ".h": true, ".hpp": true, ".cs": true, ".js": true, ".ts": true, ".rb": true, ".rs": true, ".conf": true, ".cnf": true, ".yaml": true, ".yml": true, ".json": true, ".toml": true, ".ini": true, ".properties": true, ".xml": true, ".txt": true, ".mod": true, ".sum": true, ".csproj": true, ".sh": true}
 var keyExtensions = map[string]bool{".pem": true, ".key": true}
+var keyContainerExtensions = map[string]bool{".p12": true, ".pfx": true, ".pkcs12": true, ".jks": true, ".keystore": true}
 var ignoredExtensions = map[string]bool{".md": true, ".gitignore": true, ".pyc": true, ".sample": true}
 var ignoredFiles = map[string]bool{"LICENSE": true, "Makefile": true}
 var skipped = map[string]bool{".git": true, "node_modules": true, "vendor": true, "dist": true, "build": true, "__pycache__": true, ".venv": true, "venv": true}
@@ -86,7 +87,7 @@ func (s Scanner) Scan(ctx context.Context, target scanner.Target) scanner.Result
 			out.Coverage.FilesSkipped++
 			return nil
 		}
-		if !extensions[ext] && !keyExtensions[ext] {
+		if !extensions[ext] && !keyExtensions[ext] && !keyContainerExtensions[ext] {
 			out.Coverage.FilesUnsupported++
 			if ext == "" {
 				ext = "[none]"
@@ -108,6 +109,12 @@ func (s Scanner) Scan(ctx context.Context, target scanner.Target) scanner.Result
 		if scannedBytes+info.Size() > maxScanBytes {
 			out.Coverage.FilesFailed++
 			out.Errors = append(out.Errors, model.ScanError{Scanner: s.Name(), Target: path, Message: fmt.Sprintf("target exceeds %d-byte scan limit", maxScanBytes)})
+			return nil
+		}
+		if keyContainerExtensions[ext] {
+			scannedBytes += info.Size()
+			out.Coverage.FilesScanned++
+			out.Findings = append(out.Findings, s.keyContainerFinding(target.Path, path))
 			return nil
 		}
 		select {
@@ -169,6 +176,27 @@ func (s Scanner) Scan(ctx context.Context, target scanner.Target) scanner.Result
 	}
 	sort.Slice(out.Components, func(i, j int) bool { return out.Components[i].Path < out.Components[j].Path })
 	return out
+}
+
+func (s Scanner) keyContainerFinding(root, path string) model.Finding {
+	rel, _ := filepath.Rel(root, path)
+	sum := sha256.Sum256([]byte(fmt.Sprintf("%s:%s", rel, "private-key-container-marker")))
+	return model.Finding{
+		ID:           fmt.Sprintf("%x", sum[:8]),
+		RuleID:       "private-key-container-marker",
+		RuleVersion:  s.DB.Version,
+		Scanner:      s.Name(),
+		Category:     "sensitive-key-material",
+		Algorithm:    "Potential private-key container",
+		Use:          "private-key-storage",
+		Status:       model.Gray,
+		Confidence:   "MEDIUM",
+		Detector:     "key-container-extension-v1",
+		EvidenceKind: "marker",
+		Location:     model.Location{File: filepath.ToSlash(rel)},
+		Evidence:     "Potential private-key container detected by file type; file content was not collected.",
+		Remediation:  "Confirm the container contains only authorized material; remove repository-held private keys and rotate exposed credentials.",
+	}
 }
 
 func (s Scanner) scanFile(root, path string, r io.Reader, keyFile bool) ([]model.Finding, error) {

@@ -24,6 +24,9 @@
 - Python alias facts and canonical-root/symlink enforcement (complete in v0.5)
 - Tree-sitter call facts, ownership metadata, and bounded/binary-safe scans (complete in v0.6)
 - Enforced report schema, fuzz canaries, and Go AST facts (complete in v0.7)
+- CI fuzz budgets, allocation regression instrumentation, and opaque key-container handling (complete in v0.8)
+- Portable Java and JavaScript semantic adapters with comment filtering, alias normalization, and multiline calls (complete in v0.9); native Tree-sitter grammars remain
+- Cross-language comment-only false-positive suppression for C-family and common configuration formats (complete in v0.9.1)
 - Tree-sitter adapters for supported languages and context-aware detectors
 - Dependency/manifest and crypto-library inventory
 - Suppression file with owner, reason, and expiry

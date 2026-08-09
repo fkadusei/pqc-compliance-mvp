@@ -1,6 +1,6 @@
 # PQC Compliance MVP
 
-`pqcscan` is a deliberately small, local-first cryptographic inventory and post-quantum readiness scanner. Version 0.7 adds enforced Draft 2020-12 report validation, seeded parser/secret fuzzing, and Go AST semantic detection.
+`pqcscan` is a deliberately small, local-first cryptographic inventory and post-quantum readiness scanner. Version 0.9.1 adds portable Java and JavaScript/TypeScript lexical-semantic adapters and suppresses comment-only matches across C-family and common configuration formats.
 
 ## Status model
 
@@ -25,6 +25,7 @@ The current cgo adapter links the Homebrew libraries under `/opt/homebrew/opt`. 
 
 ```sh
 make test
+make fuzz
 make build
 ./bin/pqcscan scan --output examples/output testdata/repositories
 open examples/output/report.html
@@ -57,6 +58,7 @@ Outputs are `report.json` and `report.html`. The scanner reads supported source 
 ## Safety and limitations
 
 - Private-key files are inspected only until a PEM header marker is found. Findings contain the path, line, normalized marker type, and a constant message; encoded bodies are not retained or rendered.
+- Opaque `.p12`, `.pfx`, `.pkcs12`, `.jks`, and `.keystore` files are never opened. They produce a marker-only GRAY finding based on file type, without parsing or retaining container bytes.
 - Pattern detection is intentionally conservative and can produce false positives/negatives. Findings carry `MEDIUM` confidence until AST-backed detectors are added.
 - Python source is parsed by `python-tree-sitter-v1`; syntax-tree comment nodes and standalone string-expression docstrings are removed before rule evaluation.
 - Common Python `rsa`, `ec`, `padding`, and `x25519` import aliases are canonicalized for rule matching while displayed evidence remains unchanged. Full node-derived call and argument extraction remains in progress.
@@ -65,6 +67,8 @@ Outputs are `report.json` and `report.html`. The scanner reads supported source 
 - Owner email is report metadata and should be treated as personal data. A future notification service requires authenticated authorization, verified identities, opt-in policy, audit logging, and rate limiting.
 - Every JSON report is validated against the embedded schema before being written. A test guarantees the embedded schema matches `docs/schema/report.schema.json`.
 - Go source uses `go/parser`/AST to suppress comments, normalize import aliases, and emit full call facts with arguments. Parse failures fall back to MEDIUM-confidence patterns.
+- Java and JavaScript/TypeScript adapters suppress line/block comments, preserve algorithm strings, extract bounded multiline call facts, and canonicalize Java static imports and common Node `crypto` aliases. They report MEDIUM confidence until native Tree-sitter grammars replace the lexical parser.
+- C, C++, C#, and Rust line/block comments and shell, Ruby, YAML, TOML, INI, properties, and OpenSSL-style configuration comments are removed before rule matching. Quoted `#` characters and active configuration directives remain searchable.
 - AES-GCM is inventoried as GREEN in the basic quantum-readiness dimension, but configuration, key size, implementation, and organizational policy still require validation.
 - Coverage reports discovered, scanned, skipped, unsupported, and failed files. Incomplete coverage prevents GREEN but does not mask known RED/YELLOW risk.
 - Certificate and TLS packages currently define safe plugin boundaries only; public-certificate parsing and opt-in probing are on the roadmap.
