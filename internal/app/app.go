@@ -22,7 +22,7 @@ import (
 	"github.com/example/pqcscan/internal/suppression"
 )
 
-const Version = "0.13.1"
+const Version = "0.14.0"
 
 func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 	if len(args) == 0 || args[0] == "help" || args[0] == "--help" {
@@ -45,6 +45,7 @@ func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 	output := fs.String("output", "pqcscan-output", "report directory")
 	assetID := fs.String("asset-id", "", "stable asset identifier")
 	assetName := fs.String("asset-name", "", "human-readable asset name")
+	platform := fs.String("platform", "", "asset platform or runtime")
 	ownerName := fs.String("owner-name", "", "asset owner name")
 	ownerEmail := fs.String("owner-email", "", "asset owner email")
 	ownerTeam := fs.String("owner-team", "", "asset owner team")
@@ -61,10 +62,8 @@ func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 	if _, err = os.Stat(target); err != nil {
 		return fmt.Errorf("target: %w", err)
 	}
-	if *ownerEmail != "" {
-		if _, err := mail.ParseAddress(*ownerEmail); err != nil {
-			return fmt.Errorf("owner-email: %w", err)
-		}
+	if err := validateOwner(*ownerName, *ownerEmail, false); err != nil {
+		return err
 	}
 	if *assetID == "" {
 		*assetID = filepath.Base(target)
@@ -72,7 +71,7 @@ func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 	if *assetName == "" {
 		*assetName = filepath.Base(target)
 	}
-	asset := model.Asset{ID: *assetID, Name: *assetName, Type: "repository"}
+	asset := model.Asset{ID: *assetID, Name: *assetName, Type: "repository", Platform: *platform}
 	if *ownerName != "" || *ownerEmail != "" || *ownerTeam != "" {
 		asset.Owner = &model.Owner{Name: *ownerName, Email: *ownerEmail, Team: *ownerTeam}
 	}
@@ -97,6 +96,7 @@ func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 		coverage = mergeCoverage(coverage, r.Coverage)
 	}
 	generatedAt := time.Now().UTC()
+	asset.LastScanned = generatedAt
 	suppressions, err := suppression.Load(target, generatedAt)
 	if err != nil {
 		return err
@@ -110,7 +110,7 @@ func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 		}
 		summary[f.Status]++
 	}
-	r := model.Report{SchemaVersion: "1.4.0", ToolVersion: Version, GeneratedAt: generatedAt, Target: target, Asset: asset, Status: status, Summary: summary, Findings: findings, CBOM: components, Coverage: coverage, Suppressions: suppressions, Errors: scanErrors}
+	r := model.Report{SchemaVersion: "1.4.0", ToolVersion: Version, GeneratedAt: generatedAt, Target: target, Asset: asset, Status: status, Conclusion: conclusion("repository", findings, scanErrors), Summary: summary, Findings: findings, CBOM: components, Coverage: coverage, Suppressions: suppressions, Errors: scanErrors}
 	if err := report.EnsureDir(*output); err != nil {
 		return err
 	}
@@ -142,6 +142,7 @@ func runTLS(ctx context.Context, args []string, out, errOut io.Writer) error {
 	timeout := fs.Duration("timeout", 5*time.Second, "network timeout, maximum 30s")
 	assetID := fs.String("asset-id", "", "stable asset identifier")
 	assetName := fs.String("asset-name", "", "human-readable asset name")
+	platform := fs.String("platform", "", "asset platform or runtime")
 	ownerName := fs.String("owner-name", "", "asset owner name")
 	ownerEmail := fs.String("owner-email", "", "asset owner email")
 	ownerTeam := fs.String("owner-team", "", "asset owner team")
@@ -153,10 +154,11 @@ func runTLS(ctx context.Context, args []string, out, errOut io.Writer) error {
 	if fs.NArg() != 0 || *endpoint == "" {
 		return errors.New("usage: pqcscan tls --endpoint host:port --allow-host host [options]")
 	}
-	if *ownerEmail != "" {
-		if _, err := mail.ParseAddress(*ownerEmail); err != nil {
-			return fmt.Errorf("owner-email: %w", err)
-		}
+	if err := validateOwner(*ownerName, *ownerEmail, true); err != nil {
+		return err
+	}
+	if *platform == "" {
+		return errors.New("platform is required for TLS assets; use --platform")
 	}
 	if *assetID == "" {
 		*assetID = *endpoint
@@ -164,7 +166,7 @@ func runTLS(ctx context.Context, args []string, out, errOut io.Writer) error {
 	if *assetName == "" {
 		*assetName = *endpoint
 	}
-	asset := model.Asset{ID: *assetID, Name: *assetName, Type: "tls-endpoint"}
+	asset := model.Asset{ID: *assetID, Name: *assetName, Type: "tls-endpoint", Platform: *platform}
 	if *ownerName != "" || *ownerEmail != "" || *ownerTeam != "" {
 		asset.Owner = &model.Owner{Name: *ownerName, Email: *ownerEmail, Team: *ownerTeam}
 	}
@@ -176,7 +178,8 @@ func runTLS(ctx context.Context, args []string, out, errOut io.Writer) error {
 		summary[finding.Status]++
 	}
 	generatedAt := time.Now().UTC()
-	reportValue := model.Report{SchemaVersion: "1.4.0", ToolVersion: Version, GeneratedAt: generatedAt, Target: *endpoint, Asset: asset, Status: status, Summary: summary, Findings: result.Findings, CBOM: result.Components, Coverage: result.Coverage, Errors: result.Errors}
+	asset.LastScanned = generatedAt
+	reportValue := model.Report{SchemaVersion: "1.4.0", ToolVersion: Version, GeneratedAt: generatedAt, Target: *endpoint, Asset: asset, Status: status, Conclusion: conclusion("tls-endpoint", result.Findings, result.Errors), Summary: summary, Findings: result.Findings, CBOM: result.Components, Coverage: result.Coverage, Errors: result.Errors}
 	if err := report.EnsureDir(*output); err != nil {
 		return err
 	}
@@ -189,6 +192,51 @@ func runTLS(ctx context.Context, args []string, out, errOut io.Writer) error {
 	}
 	fmt.Fprintf(out, "PQC readiness: %s\nFindings: %d\nJSON: %s\nHTML: %s\n", status, len(result.Findings), jsonPath, htmlPath)
 	return nil
+}
+
+func validateOwner(name, email string, required bool) error {
+	if required && (name == "" || email == "") {
+		return errors.New("asset owner is required; provide both --owner-name and --owner-email")
+	}
+	if (name == "") != (email == "") {
+		return errors.New("asset owner must include both --owner-name and --owner-email")
+	}
+	if email != "" {
+		if _, err := mail.ParseAddress(email); err != nil {
+			return fmt.Errorf("owner-email: %w", err)
+		}
+	}
+	return nil
+}
+
+func conclusion(assetType string, findings []model.Finding, scanErrors []model.ScanError) string {
+	if len(scanErrors) > 0 {
+		return "Scan incomplete. Collection errors prevent a readiness conclusion."
+	}
+	if assetType != "tls-endpoint" {
+		return "Readiness is determined from the recognized cryptographic inventory and measured coverage."
+	}
+	hasCertificateRisk, hasKeyExchangeRisk, hasHybrid := false, false, false
+	for _, finding := range findings {
+		switch {
+		case finding.RuleID == "tls-peer-certificate" && finding.QuantumRisk:
+			hasCertificateRisk = true
+		case finding.RuleID == "tls-key-exchange" && finding.QuantumRisk:
+			hasKeyExchangeRisk = true
+		case finding.RuleID == "tls-key-exchange" && finding.Category == "post-quantum":
+			hasHybrid = true
+		}
+	}
+	if hasHybrid && hasCertificateRisk {
+		return "Hybrid post-quantum key establishment was negotiated, but the certificate chain still uses quantum-vulnerable public-key algorithms. This is a transitional posture."
+	}
+	if hasHybrid {
+		return "Hybrid post-quantum key establishment was negotiated and no quantum-vulnerable certificate finding was observed."
+	}
+	if hasKeyExchangeRisk || hasCertificateRisk {
+		return "The TLS connection relies on quantum-vulnerable key establishment or certificate public-key algorithms."
+	}
+	return "The TLS handshake completed, but no recognized key-establishment posture was identified."
 }
 
 func mergeCoverage(total, next model.Coverage) model.Coverage {
@@ -211,5 +259,5 @@ func mergeCoverage(total, next model.Coverage) model.Coverage {
 }
 
 func usage(w io.Writer) {
-	fmt.Fprintln(w, "pqcscan - deterministic post-quantum readiness inventory\n\nUsage:\n  pqcscan scan [--output DIR] [--asset-id ID] [--asset-name NAME] [--owner-name NAME] [--owner-email EMAIL] [--owner-team TEAM] <path>\n  pqcscan tls --endpoint host:port --allow-host host [--server-name name] [--timeout 5s] [--output DIR]\n  pqcscan version")
+	fmt.Fprintln(w, "pqcscan - deterministic post-quantum readiness inventory\n\nUsage:\n  pqcscan scan [--output DIR] [--asset-id ID] [--asset-name NAME] [--platform PLATFORM] [--owner-name NAME --owner-email EMAIL] [--owner-team TEAM] <path>\n  pqcscan tls --endpoint host:port --allow-host host --platform PLATFORM --owner-name NAME --owner-email EMAIL [--server-name name] [--timeout 5s] [--output DIR]\n  pqcscan version")
 }

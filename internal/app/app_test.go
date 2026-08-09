@@ -13,6 +13,7 @@ import (
 	"math/big"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -85,7 +86,7 @@ func TestInvalidOwnerEmail(t *testing.T) {
 func TestTLSCommandRequiresExactAllowlistAndWritesAuditReport(t *testing.T) {
 	output := filepath.Join(t.TempDir(), "out")
 	var stdout, stderr bytes.Buffer
-	err := Run(context.Background(), []string{"tls", "--endpoint", "example.com:443", "--allow-host", "other.example", "--output", output}, &stdout, &stderr)
+	err := Run(context.Background(), []string{"tls", "--endpoint", "example.com:443", "--allow-host", "other.example", "--platform", "Google Cloud", "--owner-name", "Felix Adusei", "--owner-email", "felix@example.com", "--output", output}, &stdout, &stderr)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,11 +98,34 @@ func TestTLSCommandRequiresExactAllowlistAndWritesAuditReport(t *testing.T) {
 	if err := json.Unmarshal(body, &report); err != nil {
 		t.Fatal(err)
 	}
-	if report.Asset.Type != "tls-endpoint" || report.Status != model.Gray || len(report.Errors) != 1 || report.Errors[0].Scanner != "tls" {
+	if report.Asset.Type != "tls-endpoint" || report.Asset.Platform != "Google Cloud" || report.Asset.Owner == nil || report.Asset.Owner.Name != "Felix Adusei" || report.Asset.Owner.Email != "felix@example.com" || report.Asset.LastScanned.IsZero() || report.Status != model.Gray || len(report.Errors) != 1 || report.Errors[0].Scanner != "tls" || report.Conclusion == "" {
 		t.Fatalf("unexpected denied TLS report: %+v", report)
 	}
 	if !bytes.Contains(body, []byte(`"findings": []`)) || !bytes.Contains(body, []byte(`"cbom": []`)) {
 		t.Fatalf("empty collections must serialize as arrays: %s", body)
+	}
+}
+
+func TestTLSCommandRequiresPersonOwnerAndPlatform(t *testing.T) {
+	var output bytes.Buffer
+	err := Run(context.Background(), []string{"tls", "--endpoint", "example.com:443", "--allow-host", "example.com"}, &output, &output)
+	if err == nil || !strings.Contains(err.Error(), "asset owner is required") {
+		t.Fatalf("expected required owner error, got %v", err)
+	}
+	err = Run(context.Background(), []string{"tls", "--endpoint", "example.com:443", "--allow-host", "example.com", "--owner-name", "Felix", "--owner-email", "felix@example.com"}, &output, &output)
+	if err == nil || !strings.Contains(err.Error(), "platform is required") {
+		t.Fatalf("expected required platform error, got %v", err)
+	}
+}
+
+func TestTLSConclusionExplainsHybridTransition(t *testing.T) {
+	findings := []model.Finding{
+		{RuleID: "tls-key-exchange", Category: "post-quantum", Status: model.Green},
+		{RuleID: "tls-peer-certificate", QuantumRisk: true, Status: model.Red},
+	}
+	got := conclusion("tls-endpoint", findings, nil)
+	if !strings.Contains(got, "Hybrid post-quantum") || !strings.Contains(got, "transitional posture") {
+		t.Fatalf("unexpected hybrid conclusion: %q", got)
 	}
 }
 

@@ -1,6 +1,6 @@
 # PQC Compliance MVP
 
-`pqcscan` is a deliberately small, local-first cryptographic inventory and post-quantum readiness scanner. Version 0.13.1 adds explicit, allowlisted TLS endpoint inventory with deny-first network controls, multi-address retry, and unmistakable incomplete-scan reporting.
+`pqcscan` is a deliberately small, local-first cryptographic inventory and post-quantum readiness scanner. Version 0.14 adds negotiated TLS key-establishment posture plus governed asset owner, email, platform, and last-scanned metadata.
 
 ## Status model
 
@@ -65,11 +65,16 @@ Public certificate findings include public-key algorithm and size/curve, signatu
   --allow-host example.com \
   --server-name example.com \
   --timeout 5s \
+  --owner-name "Alex Morgan" \
+  --owner-email "alex.morgan@example.com" \
   --owner-team "Platform Security" \
+  --platform "Google Cloud" \
   --output pqcscan-output/example-tls
 ```
 
 TLS probing never runs as part of `pqcscan scan`. The endpoint must include a port and its normalized host must exactly match a repeated `--allow-host` value. Resolution is pinned before dialing, all returned addresses are validated, non-public/reserved ranges are rejected, TLS 1.2 is the minimum, certificate verification remains enabled, and the timeout cannot exceed 30 seconds. See `docs/TLS_NETWORK_SECURITY.md`.
+
+TLS assets require a named person and valid email plus a platform. `last_scanned` is generated automatically when collection completes; callers cannot override it. Reports separate negotiated key establishment from certificate-chain authentication. Hybrid ML-KEM negotiation with a classical certificate chain resolves YELLOW as a transitional posture.
 
 ## Governed suppressions
 

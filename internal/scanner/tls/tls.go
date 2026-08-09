@@ -2,6 +2,7 @@
 package tls
 
 import (
+	"bytes"
 	"context"
 	"crypto/ecdsa"
 	"crypto/ed25519"
@@ -88,21 +89,63 @@ func (s Scanner) Scan(ctx context.Context, target scanner.Target) scanner.Result
 		return failure(target.Endpoint, "TLS handshake: "+err.Error())
 	}
 	state := client.ConnectionState()
+	keyExchange := state.CurveID.String()
+	if state.CurveID == 0 {
+		keyExchange = "unknown"
+	}
 	out.Coverage = model.Coverage{FilesDiscovered: 1, FilesScanned: 1}
-	out.Components = append(out.Components, model.Component{Name: host, Type: "tls-endpoint", Path: target.Endpoint, Algorithms: []string{tlsVersion(state.Version), cryptotls.CipherSuiteName(state.CipherSuite)}})
+	out.Components = append(out.Components, model.Component{Name: host, Type: "tls-endpoint", Path: target.Endpoint, Algorithms: []string{tlsVersion(state.Version), cryptotls.CipherSuiteName(state.CipherSuite), keyExchange}})
+	out.Findings = append(out.Findings, keyExchangeFinding(target.Endpoint, state.CurveID))
 	for index, cert := range state.PeerCertificates {
 		algorithm, detail := publicKey(cert)
+		role := chainRole(cert, index)
 		fingerprint := sha256.Sum256([]byte(fmt.Sprintf("%s:%d:%x", target.Endpoint, index, cert.Raw)))
 		out.Findings = append(out.Findings, model.Finding{
 			ID: fmt.Sprintf("%x", fingerprint[:8]), RuleID: "tls-peer-certificate", RuleVersion: "1.0.0",
 			Scanner: s.Name(), Category: "certificate", Algorithm: algorithm, Use: "identity/signature", QuantumRisk: true,
 			Status: model.Red, Confidence: "HIGH", Detector: "tls-handshake-v1", EvidenceKind: "public-metadata",
-			Location: model.Location{File: target.Endpoint}, SemanticFacts: []string{detail, "protocol=" + tlsVersion(state.Version), "cipher=" + cryptotls.CipherSuiteName(state.CipherSuite), fmt.Sprintf("chain-position=%d", index)},
-			Evidence:    fmt.Sprintf("TLS peer certificate: subject=%q; issuer=%q; valid=%s..%s", cert.Subject.String(), cert.Issuer.String(), cert.NotBefore.UTC().Format("2006-01-02"), cert.NotAfter.UTC().Format("2006-01-02")),
-			Remediation: "Plan an approved PQC or hybrid certificate and key-establishment migration for this endpoint.",
+			Location: model.Location{File: target.Endpoint}, SemanticFacts: []string{detail, "certificate-role=" + role, fmt.Sprintf("chain-position=%d", index), "signature=" + cert.SignatureAlgorithm.String()},
+			Evidence:    fmt.Sprintf("TLS %s certificate: subject=%q; issuer=%q; valid=%s..%s", role, cert.Subject.String(), cert.Issuer.String(), cert.NotBefore.UTC().Format("2006-01-02"), cert.NotAfter.UTC().Format("2006-01-02")),
+			Remediation: "Plan migration of this certificate dependency to an approved PQC or hybrid authentication strategy.",
 		})
 	}
 	return out
+}
+
+func keyExchangeFinding(endpoint string, curveID cryptotls.CurveID) model.Finding {
+	group := curveID.String()
+	if curveID == 0 {
+		group = "unknown"
+	}
+	upper := strings.ToUpper(group)
+	hybrid := strings.Contains(upper, "MLKEM") || strings.Contains(upper, "ML-KEM")
+	category, status, risk := "asymmetric", model.Red, true
+	remediation := "Migrate TLS key establishment to an approved ML-KEM hybrid or post-quantum group."
+	if hybrid {
+		category, status, risk = "post-quantum", model.Green, false
+		remediation = "Retain hybrid key establishment and validate it against the approved TLS policy profile."
+	}
+	if group == "unknown" {
+		category, status, risk = "unknown", model.Gray, false
+		remediation = "Confirm the negotiated TLS key-establishment group."
+	}
+	sum := sha256.Sum256([]byte(endpoint + ":key-exchange:" + group))
+	return model.Finding{
+		ID: fmt.Sprintf("%x", sum[:8]), RuleID: "tls-key-exchange", RuleVersion: "1.0.0", Scanner: "tls",
+		Category: category, Algorithm: group, Use: "key-establishment", QuantumRisk: risk, Status: status,
+		Confidence: "HIGH", Detector: "tls-handshake-v1", EvidenceKind: "public-metadata", Location: model.Location{File: endpoint},
+		SemanticFacts: []string{"negotiated-group=" + group}, Evidence: "Negotiated TLS key-establishment group: " + group + ".", Remediation: remediation,
+	}
+}
+
+func chainRole(cert *x509.Certificate, index int) string {
+	if index == 0 {
+		return "leaf"
+	}
+	if bytes.Equal(cert.RawSubject, cert.RawIssuer) {
+		return "root"
+	}
+	return "intermediate"
 }
 
 func dialApproved(ctx context.Context, dial func(context.Context, string, string) (net.Conn, error), addresses []net.IP, port string) (net.Conn, error) {

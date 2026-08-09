@@ -82,14 +82,24 @@ func TestExplicitTLSProbeInventoriesNegotiationAndCertificate(t *testing.T) {
 	result := probe.Scan(context.Background(), scanner.Target{
 		Endpoint: "127.0.0.1:443", ServerName: "localhost", AllowHosts: []string{"127.0.0.1"}, Timeout: 2 * time.Second,
 	})
-	if len(result.Errors) != 0 || len(result.Findings) != 1 || len(result.Components) != 1 {
+	if len(result.Errors) != 0 || len(result.Findings) != 2 || len(result.Components) != 1 {
 		t.Fatalf("unexpected TLS inventory: %+v", result)
 	}
-	if result.Findings[0].Algorithm != "RSA" || !contains(result.Findings[0].SemanticFacts, "chain-position=0") {
-		t.Fatalf("missing TLS facts: %+v", result.Findings[0])
+	if result.Findings[1].Algorithm != "RSA" || !contains(result.Findings[1].SemanticFacts, "chain-position=0") || !contains(result.Findings[1].SemanticFacts, "certificate-role=leaf") {
+		t.Fatalf("missing TLS certificate facts: %+v", result.Findings)
+	}
+	if result.Findings[0].RuleID != "tls-key-exchange" {
+		t.Fatalf("missing negotiated key exchange: %+v", result.Findings)
 	}
 	if err := <-done; err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestHybridKeyExchangeFindingIsPostQuantum(t *testing.T) {
+	finding := keyExchangeFinding("example.com:443", cryptotls.X25519MLKEM768)
+	if finding.Category != "post-quantum" || finding.Status != "GREEN" || finding.QuantumRisk {
+		t.Fatalf("hybrid group was not classified as PQC: %+v", finding)
 	}
 }
 

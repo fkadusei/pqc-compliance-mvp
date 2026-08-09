@@ -23,10 +23,12 @@ type Owner struct {
 }
 
 type Asset struct {
-	ID    string `json:"id"`
-	Name  string `json:"name"`
-	Type  string `json:"type"`
-	Owner *Owner `json:"owner,omitempty"`
+	ID          string    `json:"id"`
+	Name        string    `json:"name"`
+	Type        string    `json:"type"`
+	Platform    string    `json:"platform,omitempty"`
+	LastScanned time.Time `json:"last_scanned"`
+	Owner       *Owner    `json:"owner,omitempty"`
 }
 
 type Finding struct {
@@ -95,6 +97,7 @@ type Report struct {
 	Target        string         `json:"target"`
 	Asset         Asset          `json:"asset"`
 	Status        Status         `json:"readiness_status"`
+	Conclusion    string         `json:"conclusion,omitempty"`
 	Summary       map[Status]int `json:"summary"`
 	Findings      []Finding      `json:"findings"`
 	CBOM          []Component    `json:"cbom"`

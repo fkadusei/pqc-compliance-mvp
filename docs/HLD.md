@@ -64,6 +64,7 @@ The MVP is a single static-ish Go CLI on a trusted analyst workstation or epheme
 - Treat suppressions as governed policy inputs with owner, justification, and expiry; preserve suppressed evidence and never suppress private-key findings.
 - Minimize stored evidence, escape report content, and make rule versions visible.
 - Keep notification delivery outside the scanner. Sending requires an authenticated actor, verified recipient, policy check, rate limit, approved template, delivery status, and immutable audit event.
+- Model an assigned owner as a named person with a validated email. Record platform context and generate last-scanned timestamps inside the scanner rather than trusting caller-provided scan dates.
 
 ## MVP to enterprise
 

@@ -37,9 +37,12 @@ table{width:100%;border-collapse:collapse;margin-top:1rem}th,td{padding:.65rem;t
 </style></head><body><main>
 <h1>PQC readiness: <span class="badge {{.Status}}">{{.Status}}</span></h1>
 <p><strong>Target:</strong> {{.Target}}<br>
-<strong>Asset:</strong> {{.Asset.Name}} ({{.Asset.Type}})
+<strong>Asset:</strong> {{.Asset.Name}} ({{.Asset.Type}}){{if .Asset.Platform}}<br><strong>Platform:</strong> {{.Asset.Platform}}{{end}}
 {{with .Asset.Owner}}<br><strong>Owner:</strong> {{if .Name}}{{.Name}}{{end}}{{if .Team}}{{if .Name}} · {{end}}{{.Team}}{{end}}{{if .Email}} · {{.Email}}{{end}}{{end}}<br>
-<small>Generated {{.GeneratedAt.Format "2006-01-02 15:04:05 UTC"}} · schema {{.SchemaVersion}} · pqcscan {{.ToolVersion}}</small></p>
+<strong>Last scanned:</strong> {{.Asset.LastScanned.Format "2006-01-02 15:04:05 UTC"}}<br>
+<small>Schema {{.SchemaVersion}} · pqcscan {{.ToolVersion}}</small></p>
+
+{{if .Conclusion}}<section><h2>Assessment</h2><p>{{.Conclusion}}</p></section>{{end}}
 
 {{if .Errors}}<section class="alert"><h2>Scan incomplete</h2>
 <p>No readiness conclusion can be made for portions of this target because collection failed.</p>
@@ -57,9 +60,9 @@ table{width:100%;border-collapse:collapse;margin-top:1rem}th,td{padding:.65rem;t
 {{if .Coverage.UnsupportedExtensions}}<p><small>Unsupported extensions: {{range .Coverage.UnsupportedExtensions}}{{.}} {{end}}</small></p>{{end}}
 
 <h2>Findings ({{len .Findings}})</h2>
-<table><thead><tr><th>Status</th><th>Algorithm</th><th>Rule and detector</th><th>Location</th><th>Evidence</th></tr></thead><tbody>
-{{range .Findings}}<tr><td>{{if .Suppressed}}<span class="badge SUPPRESSED">SUPPRESSED</span><br><small>{{.SuppressionID}}</small>{{else}}<span class="badge {{.Status}}">{{.Status}}</span>{{end}}</td><td>{{.Algorithm}}<br><small>{{.Use}}</small></td><td><code>{{.RuleID}}@{{.RuleVersion}}</code><br><small>{{.Detector}} · {{.EvidenceKind}} · {{.Confidence}}</small></td><td>{{if .Locations}}{{range .Locations}}<code>{{.File}}:{{.Line}}</code><br>{{end}}{{else}}<code>{{.Location.File}}{{if .Location.Line}}:{{.Location.Line}}{{end}}</code>{{end}}</td><td><code>{{.Evidence}}</code></td></tr>
-{{else}}<tr><td colspan="5">{{if .Errors}}No findings are shown because collection did not complete.{{else}}No recognized cryptography was found; absence of evidence is not evidence of readiness.{{end}}</td></tr>{{end}}
+<table><thead><tr><th>Status</th><th>Algorithm</th><th>Rule and detector</th><th>Location</th><th>Evidence and facts</th><th>Remediation</th></tr></thead><tbody>
+{{range .Findings}}<tr><td>{{if .Suppressed}}<span class="badge SUPPRESSED">SUPPRESSED</span><br><small>{{.SuppressionID}}</small>{{else}}<span class="badge {{.Status}}">{{.Status}}</span>{{end}}</td><td>{{.Algorithm}}<br><small>{{.Use}}</small></td><td><code>{{.RuleID}}@{{.RuleVersion}}</code><br><small>{{.Detector}} · {{.EvidenceKind}} · {{.Confidence}}</small></td><td>{{if .Locations}}{{range .Locations}}<code>{{.File}}:{{.Line}}</code><br>{{end}}{{else}}<code>{{.Location.File}}{{if .Location.Line}}:{{.Location.Line}}{{end}}</code>{{end}}</td><td><code>{{.Evidence}}</code>{{if .SemanticFacts}}<br>{{range .SemanticFacts}}<small><code>{{.}}</code></small><br>{{end}}{{end}}</td><td>{{.Remediation}}</td></tr>
+{{else}}<tr><td colspan="6">{{if .Errors}}No findings are shown because collection did not complete.{{else}}No recognized cryptography was found; absence of evidence is not evidence of readiness.{{end}}</td></tr>{{end}}
 </tbody></table>
 
 {{if .Suppressions}}<h2>Suppressions ({{len .Suppressions}})</h2><table><tr><th>State</th><th>ID / rule</th><th>Target</th><th>Governance</th></tr>{{range .Suppressions}}<tr><td>{{if .Used}}Used{{else}}Unused{{end}}</td><td><code>{{.ID}}</code><br><small>{{.RuleID}}</small></td><td><code>{{.Path}}{{if .Line}}:{{.Line}}{{end}}</code></td><td>{{.Owner}}<br>{{.Justification}}<br><small>Expires {{.Expires}}</small></td></tr>{{end}}</table>{{end}}
