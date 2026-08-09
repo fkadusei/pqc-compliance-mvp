@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"github.com/example/pqcscan/internal/cryptodb"
+	"github.com/example/pqcscan/internal/model"
 	"github.com/example/pqcscan/internal/scanner"
 	"os"
 	"path/filepath"
@@ -161,6 +162,55 @@ func TestCommentOnlyCryptoProducesNoFindings(t *testing.T) {
 	r := Scanner{DB: db}.Scan(context.Background(), scanner.Target{Path: root})
 	if len(r.Findings) != 0 {
 		t.Fatalf("comment-only crypto produced findings: %+v", r.Findings)
+	}
+}
+
+func TestMultilineSemanticCallDeduplicatesLiteralObservation(t *testing.T) {
+	db, err := cryptodb.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+	source := "class Service { Object cipher() throws Exception { return Cipher.getInstance(\n\"AES/GCM/NoPadding\"\n); } }\n"
+	if err := os.WriteFile(filepath.Join(root, "Service.java"), []byte(source), 0644); err != nil {
+		t.Fatal(err)
+	}
+	r := Scanner{DB: db}.Scan(context.Background(), scanner.Target{Path: root})
+	if len(r.Findings) != 1 {
+		t.Fatalf("expected one distinct crypto use, got %+v", r.Findings)
+	}
+	finding := r.Findings[0]
+	if finding.Location.Line != 1 || len(finding.Locations) != 2 || finding.Locations[0].Line != 1 || finding.Locations[1].Line != 2 {
+		t.Fatalf("expected semantic primary and both locations, got %+v", finding)
+	}
+	if len(finding.SemanticFacts) == 0 || finding.EvidenceKind != "code" {
+		t.Fatalf("semantic evidence was not preferred: %+v", finding)
+	}
+}
+
+func TestSeparateSemanticCallsRemainSeparate(t *testing.T) {
+	db, err := cryptodb.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+	source := "class Service { void c() throws Exception {\nCipher.getInstance(\"AES/GCM/NoPadding\");\nCipher.getInstance(\"AES/GCM/NoPadding\");\n} }\n"
+	if err := os.WriteFile(filepath.Join(root, "Service.java"), []byte(source), 0644); err != nil {
+		t.Fatal(err)
+	}
+	r := Scanner{DB: db}.Scan(context.Background(), scanner.Target{Path: root})
+	if len(r.Findings) != 2 || r.Findings[0].Location.Line == r.Findings[1].Location.Line {
+		t.Fatalf("separate calls were collapsed: %+v", r.Findings)
+	}
+}
+
+func TestDeduplicationStableAcrossInputOrder(t *testing.T) {
+	semantic := model.Finding{ID: "semantic", RuleID: "aes-gcm", Use: "encryption", Location: model.Location{File: "a.java", Line: 4}, Evidence: "Cipher.getInstance(", SemanticFacts: []string{`Cipher.getInstance("AES/GCM/NoPadding")`}}
+	literal := model.Finding{ID: "literal", RuleID: "aes-gcm", Use: "encryption", Location: model.Location{File: "a.java", Line: 5}, Evidence: `"AES/GCM/NoPadding"`}
+	forward := deduplicateFindings([]model.Finding{semantic, literal})
+	reverse := deduplicateFindings([]model.Finding{literal, semantic})
+	if len(forward) != 1 || len(reverse) != 1 || forward[0].ID != reverse[0].ID || forward[0].Location != reverse[0].Location {
+		t.Fatalf("deduplication depends on input order: forward=%+v reverse=%+v", forward, reverse)
 	}
 }
 

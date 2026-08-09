@@ -27,6 +27,7 @@
 - CI fuzz budgets, allocation regression instrumentation, and opaque key-container handling (complete in v0.8)
 - Portable Java and JavaScript semantic adapters with comment filtering, alias normalization, and multiline calls (complete in v0.9); native Tree-sitter grammars remain
 - Cross-language comment-only false-positive suppression for C-family and common configuration formats (complete in v0.9.1)
+- Deterministic finding deduplication with semantic evidence preference and grouped locations (complete in v0.10)
 - Tree-sitter adapters for supported languages and context-aware detectors
 - Dependency/manifest and crypto-library inventory
 - Suppression file with owner, reason, and expiry

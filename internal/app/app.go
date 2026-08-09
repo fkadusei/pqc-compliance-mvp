@@ -19,7 +19,7 @@ import (
 	"github.com/example/pqcscan/internal/scanner/repository"
 )
 
-const Version = "0.9.1"
+const Version = "0.10.0"
 
 func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 	if len(args) == 0 || args[0] == "help" || args[0] == "--help" {

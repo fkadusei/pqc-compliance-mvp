@@ -20,7 +20,7 @@ This is the maintained execution queue. `BACKLOG.md` contains the longer product
 - [x] **P0: Evidence safety hardening.** Added persistent CI fuzz budgets, allocation instrumentation, and marker-only PKCS#12/JKS container canaries.
 - [ ] **P1: Java and JavaScript Tree-sitter adapters.** Portable lexical-semantic adapters now resolve JCA/Node crypto calls, multiline arguments, comments, and common aliases; native grammar integration remains.
 - [ ] **P1: C/C++ and C# adapters.** Cover OpenSSL EVP and .NET cryptography APIs.
-- [ ] **P1: Finding deduplication.** Collapse repeated line-level signals into distinct cryptographic uses without losing locations.
+- [x] **P1: Finding deduplication.** Collapse repeated line-level signals into distinct cryptographic uses without losing locations.
 - [ ] **P1: Suppressions.** Versioned suppression file with owner, justification, and expiry.
 
 ## Then — certificates and network inventory

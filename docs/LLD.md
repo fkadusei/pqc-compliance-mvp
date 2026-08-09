@@ -31,7 +31,9 @@ A finding has stable ID, rule ID/version, scanner, category, algorithm, cryptogr
 
 Schema changes are additive within a major version. M1 will use a canonical CBOM interchange profile (CycloneDX cryptographic assets where compatible).
 
-The report package embeds schema 1.4.0 and validates the marshaled instance before any JSON file write using a Draft 2020-12 validator. Tests reject incomplete reports and compare the embedded schema structurally with the documented copy to prevent drift.
+The report package embeds schema 1.4.0 and validates the marshaled instance before any JSON file write using a Draft 2020-12 validator. Tests reject incomplete reports and compare the embedded schema structurally with the documented copy to prevent drift. Version 0.10 adds an optional `locations` array while retaining the primary `location`, making the change backward-compatible within schema 1.4.0.
+
+After repository collection, findings are deterministically ordered by file, rule, and line. A line-level observation is merged into a semantic-call finding only when it has the same file, rule, and cryptographic use and its normalized evidence occurs inside that call fact. Semantic evidence remains primary, all supporting locations are de-duplicated and sorted, and distinct semantic calls are never collapsed. Readiness evaluation therefore counts distinct cryptographic uses rather than repeated observations.
 
 ## CryptoDB format
 

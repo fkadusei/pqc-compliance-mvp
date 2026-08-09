@@ -1,6 +1,6 @@
 # PQC Compliance MVP
 
-`pqcscan` is a deliberately small, local-first cryptographic inventory and post-quantum readiness scanner. Version 0.9.1 adds portable Java and JavaScript/TypeScript lexical-semantic adapters and suppresses comment-only matches across C-family and common configuration formats.
+`pqcscan` is a deliberately small, local-first cryptographic inventory and post-quantum readiness scanner. Version 0.10 groups repeated line-level observations into distinct cryptographic uses while retaining every relevant source location.
 
 ## Status model
 
@@ -69,6 +69,7 @@ Outputs are `report.json` and `report.html`. The scanner reads supported source 
 - Go source uses `go/parser`/AST to suppress comments, normalize import aliases, and emit full call facts with arguments. Parse failures fall back to MEDIUM-confidence patterns.
 - Java and JavaScript/TypeScript adapters suppress line/block comments, preserve algorithm strings, extract bounded multiline call facts, and canonicalize Java static imports and common Node `crypto` aliases. They report MEDIUM confidence until native Tree-sitter grammars replace the lexical parser.
 - C, C++, C#, and Rust line/block comments and shell, Ruby, YAML, TOML, INI, properties, and OpenSSL-style configuration comments are removed before rule matching. Quoted `#` characters and active configuration directives remain searchable.
+- Findings prefer semantic-call evidence and retain a backward-compatible primary `location`. When multiple lines support the same cryptographic use, ordered `locations` are included in JSON and rendered together in HTML. Separate calls remain separate findings.
 - AES-GCM is inventoried as GREEN in the basic quantum-readiness dimension, but configuration, key size, implementation, and organizational policy still require validation.
 - Coverage reports discovered, scanned, skipped, unsupported, and failed files. Incomplete coverage prevents GREEN but does not mask known RED/YELLOW risk.
 - Certificate and TLS packages currently define safe plugin boundaries only; public-certificate parsing and opt-in probing are on the roadmap.

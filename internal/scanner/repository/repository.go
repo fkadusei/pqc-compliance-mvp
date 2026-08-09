@@ -148,6 +148,7 @@ func (s Scanner) Scan(ctx context.Context, target scanner.Target) scanner.Result
 	if err != nil {
 		out.Errors = append(out.Errors, model.ScanError{Scanner: s.Name(), Target: target.Path, Message: err.Error()})
 	}
+	out.Findings = deduplicateFindings(out.Findings)
 	for ext := range unsupportedExtensions {
 		out.Coverage.UnsupportedExtensions = append(out.Coverage.UnsupportedExtensions, ext)
 	}
@@ -197,6 +198,118 @@ func (s Scanner) keyContainerFinding(root, path string) model.Finding {
 		Evidence:     "Potential private-key container detected by file type; file content was not collected.",
 		Remediation:  "Confirm the container contains only authorized material; remove repository-held private keys and rotate exposed credentials.",
 	}
+}
+
+func deduplicateFindings(findings []model.Finding) []model.Finding {
+	sort.SliceStable(findings, func(i, j int) bool {
+		a, b := findings[i], findings[j]
+		if a.Location.File != b.Location.File {
+			return a.Location.File < b.Location.File
+		}
+		if a.RuleID != b.RuleID {
+			return a.RuleID < b.RuleID
+		}
+		return a.Location.Line < b.Location.Line
+	})
+
+	var out []model.Finding
+	for _, finding := range findings {
+		merged := false
+		for i := len(out) - 1; i >= 0; i-- {
+			candidate := &out[i]
+			if candidate.Location.File != finding.Location.File || candidate.RuleID != finding.RuleID || candidate.Use != finding.Use {
+				continue
+			}
+			if sameObservation(*candidate, finding) || observationBelongsToSemanticCall(*candidate, finding) {
+				mergeFinding(candidate, finding)
+				merged = true
+				break
+			}
+		}
+		if !merged {
+			out = append(out, finding)
+		}
+	}
+	for i := range out {
+		sort.Slice(out[i].Locations, func(a, b int) bool {
+			if out[i].Locations[a].File == out[i].Locations[b].File {
+				return out[i].Locations[a].Line < out[i].Locations[b].Line
+			}
+			return out[i].Locations[a].File < out[i].Locations[b].File
+		})
+		if len(out[i].Locations) < 2 {
+			out[i].Locations = nil
+		}
+	}
+	return out
+}
+
+func sameObservation(a, b model.Finding) bool {
+	return a.Location == b.Location && normalizedEvidence(a.Evidence) == normalizedEvidence(b.Evidence)
+}
+
+func observationBelongsToSemanticCall(a, b model.Finding) bool {
+	semantic, observation := a, b
+	if len(semantic.SemanticFacts) == 0 && len(observation.SemanticFacts) > 0 {
+		semantic, observation = observation, semantic
+	}
+	if len(semantic.SemanticFacts) == 0 || len(observation.SemanticFacts) > 0 || observation.Location.Line < semantic.Location.Line {
+		return false
+	}
+	evidence := normalizedEvidence(observation.Evidence)
+	if evidence == "" {
+		return false
+	}
+	for _, fact := range semantic.SemanticFacts {
+		if strings.Contains(normalizedEvidence(fact), evidence) {
+			return true
+		}
+	}
+	return false
+}
+
+func normalizedEvidence(value string) string {
+	return strings.ToLower(strings.Join(strings.Fields(strings.TrimSpace(value)), " "))
+}
+
+func mergeFinding(target *model.Finding, observation model.Finding) {
+	locations := append([]model.Location{target.Location}, target.Locations...)
+	locations = append(locations, observation.Location)
+	locations = append(locations, observation.Locations...)
+	locations = uniqueLocations(locations)
+	if len(target.SemanticFacts) == 0 && len(observation.SemanticFacts) > 0 {
+		observation.Locations = locations
+		*target = observation
+		return
+	}
+	target.Locations = locations
+	target.SemanticFacts = appendUniqueStrings(target.SemanticFacts, observation.SemanticFacts...)
+}
+
+func uniqueLocations(locations []model.Location) []model.Location {
+	var out []model.Location
+	seen := map[model.Location]bool{}
+	for _, location := range locations {
+		if !seen[location] {
+			out = append(out, location)
+			seen[location] = true
+		}
+	}
+	return out
+}
+
+func appendUniqueStrings(existing []string, values ...string) []string {
+	seen := map[string]bool{}
+	for _, value := range existing {
+		seen[value] = true
+	}
+	for _, value := range values {
+		if value != "" && !seen[value] {
+			existing = append(existing, value)
+			seen[value] = true
+		}
+	}
+	return existing
 }
 
 func (s Scanner) scanFile(root, path string, r io.Reader, keyFile bool) ([]model.Finding, error) {
