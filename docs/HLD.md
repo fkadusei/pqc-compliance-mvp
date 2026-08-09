@@ -2,7 +2,7 @@
 
 ## Purpose and scope
 
-The MVP inventories cryptography and produces explainable readiness signals. Repository scanning is the first trustable vertical slice. Certificate/TLS, containers, CI/CD, cloud, and Kubernetes are later collectors sharing the same normalized model.
+The MVP inventories cryptography and produces explainable readiness signals. Repository, public-certificate, and explicit public TLS scanning are the first trustable vertical slices. Containers, CI/CD, cloud, and Kubernetes are later collectors sharing the same normalized model.
 
 ## System context and components
 
@@ -13,7 +13,7 @@ flowchart LR
   CLI --> O["Scan orchestrator"]
   O --> R["Repository scanner"]
   O --> C["Public certificate scanner"]
-  O -. opt-in .-> T["TLS scanner"]
+  O -. explicit command .-> T["TLS endpoint scanner"]
   DB["Versioned CryptoDB"] --> R
   R --> N["Normalized findings + CBOM"]
   C --> N
@@ -30,21 +30,23 @@ The orchestrator selects scanners by target capability. Scanners produce observa
 
 ## Data flow
 
-1. The user explicitly supplies a local repository path.
+1. The user explicitly supplies either a local repository path or an authorized TLS `host:port` target.
 2. The repository scanner walks supported source files and skips dependencies/build metadata; the certificate scanner separately parses only public PEM/DER certificates.
 3. The scanner records discovered, scanned, deliberately skipped, unsupported, and failed file counts.
 4. Versioned CryptoDB rules produce bounded evidence and normalized findings.
 5. A marker-only pre-reader reports private-key containers without collecting key bodies.
 6. Findings are grouped into a component-level CBOM.
 7. The policy engine evaluates RED/YELLOW/GREEN/GRAY with coverage as an input.
-8. JSON and offline HTML are written locally. No telemetry or network connection occurs.
+8. JSON and offline HTML are written locally. No telemetry occurs; network access exists only for the explicit TLS command.
+
+TLS validates the exact host allowlist, resolves once, rejects any prohibited address, dials the validated address directly, and uses the requested name for SNI and certificate verification. Repository scans never invoke it.
 
 ## Trust boundaries
 
 - **Untrusted target content:** file names and content cannot drive execution; HTML uses contextual escaping.
 - **Scanner process / host:** the local process inherits user read access and must be run least-privileged.
 - **Rules supply chain:** embedded rules are trusted build inputs; future remote bundles require signatures and rollback protection.
-- **Network boundary:** no repository scan connects externally. TLS collection must be explicit and protected from SSRF.
+- **Network boundary:** no repository scan connects externally. TLS collection is a separate explicit command with exact allowlisting, pinned DNS, address classification, and bounded deadlines.
 - **Output boundary:** reports can contain source snippets and paths and must be treated as sensitive security artifacts.
 - **Ownership boundary:** owner names, teams, and emails are personal/directory data. The scanner only records them; future synchronization and email delivery require separate authorization and retention controls.
 

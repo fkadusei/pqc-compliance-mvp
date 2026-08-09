@@ -1,6 +1,6 @@
 # PQC Compliance MVP
 
-`pqcscan` is a deliberately small, local-first cryptographic inventory and post-quantum readiness scanner. Version 0.12 adds public X.509 certificate inventory for PEM and DER files while preserving the private-key no-ingestion boundary.
+`pqcscan` is a deliberately small, local-first cryptographic inventory and post-quantum readiness scanner. Version 0.13 adds explicit, allowlisted TLS endpoint inventory with deny-first network controls.
 
 ## Status model
 
@@ -57,6 +57,20 @@ Outputs are `report.json` and `report.html`. The scanner reads supported source 
 
 Public certificate findings include public-key algorithm and size/curve, signature algorithm, subject, issuer, and validity dates. Only PEM blocks named `CERTIFICATE` are handed to the X.509 parser. Private-key PEM blocks are ignored by the certificate scanner, and repository key findings remain marker-only: key bodies, fingerprints, and private parameters are never included in reports.
 
+### Scan an explicitly authorized TLS endpoint
+
+```bash
+./bin/pqcscan tls \
+  --endpoint example.com:443 \
+  --allow-host example.com \
+  --server-name example.com \
+  --timeout 5s \
+  --owner-team "Platform Security" \
+  --output pqcscan-output/example-tls
+```
+
+TLS probing never runs as part of `pqcscan scan`. The endpoint must include a port and its normalized host must exactly match a repeated `--allow-host` value. Resolution is pinned before dialing, all returned addresses are validated, non-public/reserved ranges are rejected, TLS 1.2 is the minimum, certificate verification remains enabled, and the timeout cannot exceed 30 seconds. See `docs/TLS_NETWORK_SECURITY.md`.
+
 ## Governed suppressions
 
 Place `.pqcscan-suppressions.json` at the repository root when a reviewed finding should not affect readiness. Each entry requires a unique ID, rule ID, relative path, owner, justification, and `YYYY-MM-DD` expiry. An optional line narrows the match. Expired, malformed, duplicate, absolute, or escaping entries reject the scan. Private-key findings are never suppressible.
@@ -95,7 +109,7 @@ Suppressed findings remain in JSON and HTML with `suppressed` and `suppression_i
 - Suppressions are deterministic policy inputs, not deletion rules. They exclude matched findings from readiness and active summary counts but preserve the full observation and governance record.
 - AES-GCM is inventoried as GREEN in the basic quantum-readiness dimension, but configuration, key size, implementation, and organizational policy still require validation.
 - Coverage reports discovered, scanned, skipped, unsupported, and failed files. Incomplete coverage prevents GREEN but does not mask known RED/YELLOW risk.
-- The certificate package inventories local public PEM/DER certificates. TLS remains disabled scaffolding until explicit endpoint input and network safety controls are implemented.
+- The certificate package inventories local public PEM/DER certificates. The TLS package runs only through the explicit `pqcscan tls` command and enforces allowlist, address, timeout, SNI, and certificate-verification controls.
 - The embedded CryptoDB is versioned and reviewable. AI is not in the compliance decision path.
 
 ## Project map

@@ -82,6 +82,26 @@ func TestInvalidOwnerEmail(t *testing.T) {
 	}
 }
 
+func TestTLSCommandRequiresExactAllowlistAndWritesAuditReport(t *testing.T) {
+	output := filepath.Join(t.TempDir(), "out")
+	var stdout, stderr bytes.Buffer
+	err := Run(context.Background(), []string{"tls", "--endpoint", "example.com:443", "--allow-host", "other.example", "--output", output}, &stdout, &stderr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err := os.ReadFile(filepath.Join(output, "report.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var report model.Report
+	if err := json.Unmarshal(body, &report); err != nil {
+		t.Fatal(err)
+	}
+	if report.Asset.Type != "tls-endpoint" || report.Status != model.Gray || len(report.Errors) != 1 || report.Errors[0].Scanner != "tls" {
+		t.Fatalf("unexpected denied TLS report: %+v", report)
+	}
+}
+
 func TestRepositorySuppressionChangesPolicyButRetainsFinding(t *testing.T) {
 	target := t.TempDir()
 	if err := os.WriteFile(filepath.Join(target, "main.py"), []byte("rsa.generate_private_key(key_size=2048)\n"), 0644); err != nil {

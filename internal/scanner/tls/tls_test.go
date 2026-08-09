@@ -1,0 +1,108 @@
+package tls
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/rsa"
+	cryptotls "crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/pem"
+	"math/big"
+	"net"
+	"testing"
+	"time"
+
+	"github.com/example/pqcscan/internal/scanner"
+)
+
+func TestRequiresExactAllowlistBeforeNetworkAccess(t *testing.T) {
+	result := (Scanner{}).Scan(context.Background(), scanner.Target{Endpoint: "example.com:443", AllowHosts: []string{"other.example"}})
+	if len(result.Errors) != 1 || result.Errors[0].Message != "endpoint host is not present in the exact allowlist" {
+		t.Fatalf("allowlist was not enforced: %+v", result)
+	}
+}
+
+func TestRejectsNonPublicAddress(t *testing.T) {
+	result := (Scanner{}).Scan(context.Background(), scanner.Target{Endpoint: "127.0.0.1:443", AllowHosts: []string{"127.0.0.1"}})
+	if len(result.Errors) != 1 || result.Errors[0].Message != "resolved address is non-public or reserved and prohibited" {
+		t.Fatalf("non-public address was not rejected: %+v", result)
+	}
+}
+
+func TestPublicIPClassification(t *testing.T) {
+	tests := map[string]bool{
+		"8.8.8.8": true, "1.1.1.1": true,
+		"127.0.0.1": false, "10.1.2.3": false, "100.64.1.2": false,
+		"169.254.1.1": false, "192.0.2.1": false, "198.51.100.1": false,
+		"203.0.113.1": false, "::1": false, "fc00::1": false, "2001:db8::1": false,
+	}
+	for value, expected := range tests {
+		if got := publicIP(net.ParseIP(value)); got != expected {
+			t.Errorf("publicIP(%s)=%v, want %v", value, got, expected)
+		}
+	}
+}
+
+func TestExplicitTLSProbeInventoriesNegotiationAndCertificate(t *testing.T) {
+	serverCertificate, roots := localCertificate(t)
+	clientConnection, serverConnection := net.Pipe()
+	done := make(chan error, 1)
+	go func() {
+		server := cryptotls.Server(serverConnection, &cryptotls.Config{Certificates: []cryptotls.Certificate{serverCertificate}, MinVersion: cryptotls.VersionTLS12})
+		defer server.Close()
+		done <- server.Handshake()
+	}()
+
+	probe := Scanner{
+		RootCAs: roots, AllowNonPublic: true,
+		LookupIP: func(context.Context, string, string) ([]net.IP, error) {
+			return []net.IP{net.ParseIP("127.0.0.1")}, nil
+		},
+		DialContext: func(context.Context, string, string) (net.Conn, error) { return clientConnection, nil },
+	}
+	result := probe.Scan(context.Background(), scanner.Target{
+		Endpoint: "127.0.0.1:443", ServerName: "localhost", AllowHosts: []string{"127.0.0.1"}, Timeout: 2 * time.Second,
+	})
+	if len(result.Errors) != 0 || len(result.Findings) != 1 || len(result.Components) != 1 {
+		t.Fatalf("unexpected TLS inventory: %+v", result)
+	}
+	if result.Findings[0].Algorithm != "RSA" || !contains(result.Findings[0].SemanticFacts, "chain-position=0") {
+		t.Fatalf("missing TLS facts: %+v", result.Findings[0])
+	}
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+}
+
+func localCertificate(t *testing.T) (cryptotls.Certificate, *x509.CertPool) {
+	t.Helper()
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().Add(-time.Hour)
+	template := x509.Certificate{SerialNumber: big.NewInt(99), Subject: pkix.Name{CommonName: "localhost"}, Issuer: pkix.Name{CommonName: "localhost"}, DNSNames: []string{"localhost"}, NotBefore: now, NotAfter: now.Add(24 * time.Hour), KeyUsage: x509.KeyUsageDigitalSignature | x509.KeyUsageKeyEncipherment, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}, IsCA: true, BasicConstraintsValid: true}
+	der, err := x509.CreateCertificate(rand.Reader, &template, &template, &key.PublicKey, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	certPEM := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})
+	keyPEM := pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key)})
+	certificate, err := cryptotls.X509KeyPair(certPEM, keyPEM)
+	if err != nil {
+		t.Fatal(err)
+	}
+	roots := x509.NewCertPool()
+	roots.AppendCertsFromPEM(certPEM)
+	return certificate, roots
+}
+
+func contains(values []string, expected string) bool {
+	for _, value := range values {
+		if value == expected {
+			return true
+		}
+	}
+	return false
+}

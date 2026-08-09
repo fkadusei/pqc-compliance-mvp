@@ -27,8 +27,8 @@ This is the maintained execution queue. `BACKLOG.md` contains the longer product
 
 - [x] **P0: Public certificate scanner.** Parse PEM/DER certificates only; inventory public-key type/size, signature algorithm, validity, and issuer/subject. Chain position remains a TLS concern.
 - [x] **P0: Certificate safety suite.** Encrypted/unencrypted private-key blocks are never passed to the X.509 parser; repository findings remain marker-only.
-- [ ] **P1: Opt-in TLS endpoint scanner.** Explicit `host:port`, SNI, bounded timeout, chain/negotiation inventory, and no implicit probing.
-- [ ] **P1: TLS network controls.** Allowlist, IP classification, redirect prohibition, SSRF tests, and egress documentation.
+- [x] **P1: Opt-in TLS endpoint scanner.** Explicit `host:port`, SNI, bounded timeout, chain/negotiation inventory, and no implicit probing.
+- [x] **P1: TLS network controls.** Exact allowlist, pinned resolution, IP classification, redirect-free raw TLS, SSRF tests, and egress documentation.
 
 ## Later MVP capabilities
 

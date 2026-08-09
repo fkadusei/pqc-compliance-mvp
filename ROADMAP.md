@@ -30,6 +30,7 @@
 - Deterministic finding deduplication with semantic evidence preference and grouped locations (complete in v0.10)
 - Governed, expiring, auditable repository suppressions with private-key exclusions (complete in v0.11)
 - Public PEM/DER X.509 inventory with private-key parser exclusion and safety tests (complete in v0.12)
+- Explicit TLS endpoint inventory with SNI, chain metadata, pinned DNS, exact allowlisting, and SSRF controls (complete in v0.13)
 - Tree-sitter adapters for supported languages and context-aware detectors
 - Dependency/manifest and crypto-library inventory
 - Suppression file with owner, reason, and expiry
@@ -39,8 +40,8 @@
 ## M2 — public-key infrastructure
 
 - Opt-in PEM/DER public certificate parsing with key/signature metadata (complete in v0.12)
-- Explicit TLS endpoint input, bounded timeouts, SNI, chain and negotiated-parameter inventory
-- Network allowlist and SSRF defenses
+- Explicit TLS endpoint input, bounded timeouts, SNI, chain and negotiated-parameter inventory (complete in v0.13)
+- Network allowlist and SSRF defenses (complete in v0.13)
 - Signed CryptoDB releases and policy profiles
 
 ## M3 — team MVP

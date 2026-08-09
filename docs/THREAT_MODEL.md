@@ -11,7 +11,7 @@ Primary assets are source code, cryptographic inventory, paths/snippets, policy 
 | Resource exhaustion | File/target byte caps, binary rejection, allocation regression test, bounded CI fuzzing | Worker memory/time quotas |
 | False assurance | No findings/errors resolve GRAY | Coverage metrics and signed policy |
 | Permanent or abusive exception | Strict versioned suppressions require owner, justification, and non-expired date; private-key findings bypass suppression | Authenticated approval workflow and immutable audit log |
-| SSRF from TLS scanner | Network scanner disabled | Allowlist, IP classification, egress policy |
+| SSRF from TLS scanner | Separate explicit command, exact host allowlist, pinned DNS, prohibited-range rejection, raw TLS with no redirects | Egress firewall and authorized target registry |
 | Private key parsed as certificate input | Certificate scanner only parses `CERTIFICATE` PEM blocks and rejects marker-bearing DER fallback | PEM/DER safety suite and report canaries |
 | Rule supply-chain compromise | Rules embedded in binary | Signed bundles and audit trail |
 

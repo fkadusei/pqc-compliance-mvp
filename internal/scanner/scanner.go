@@ -3,9 +3,16 @@ package scanner
 import (
 	"context"
 	"github.com/example/pqcscan/internal/model"
+	"time"
 )
 
-type Target struct{ Path string }
+type Target struct {
+	Path       string
+	Endpoint   string
+	ServerName string
+	AllowHosts []string
+	Timeout    time.Duration
+}
 type Result struct {
 	Findings   []model.Finding
 	Components []model.Component
