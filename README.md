@@ -1,6 +1,6 @@
 # PQC Compliance MVP
 
-`pqcscan` is a deliberately small, local-first cryptographic inventory and post-quantum readiness scanner. Version 0.14 adds negotiated TLS key-establishment posture plus governed asset owner, email, platform, and last-scanned metadata.
+`pqcscan` is a deliberately small, local-first cryptographic inventory and post-quantum readiness scanner. Version 0.14.1 adds negotiated TLS posture, governed asset metadata, and offline HTML reports with saved light/dark theme selection.
 
 ## Status model
 

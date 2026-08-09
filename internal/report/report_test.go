@@ -92,3 +92,19 @@ func TestHTMLRendersTLSFactsAndRemediation(t *testing.T) {
 		}
 	}
 }
+
+func TestHTMLIncludesOfflineDarkModeControl(t *testing.T) {
+	path := t.TempDir() + "/report.html"
+	if err := HTML(path, model.Report{}); err != nil {
+		t.Fatal(err)
+	}
+	body, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, value := range []string{`id="theme-toggle"`, `data-theme`, `prefers-color-scheme: dark`, `pqcscan-theme`, `aria-pressed`} {
+		if !strings.Contains(string(body), value) {
+			t.Fatalf("HTML omitted dark-mode control %q", value)
+		}
+	}
+}

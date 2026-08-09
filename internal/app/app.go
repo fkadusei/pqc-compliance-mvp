@@ -22,7 +22,7 @@ import (
 	"github.com/example/pqcscan/internal/suppression"
 )
 
-const Version = "0.14.0"
+const Version = "0.14.1"
 
 func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 	if len(args) == 0 || args[0] == "help" || args[0] == "--help" {

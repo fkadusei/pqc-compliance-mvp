@@ -36,6 +36,8 @@ TLS targets carry an explicit endpoint, SNI name, exact allowlist, and timeout t
 
 Approved addresses are attempted sequentially within one total deadline, with the remaining time divided across remaining candidates. HTML renders collection errors before findings, labels TLS coverage as endpoint attempts and completed handshakes, includes asset ownership, and never describes a failed collection as a successful no-findings result. Required empty JSON collections serialize as arrays rather than `null`.
 
+The standalone HTML report embeds an accessible light/dark theme control. On first load it follows `prefers-color-scheme`; later selections are stored locally under `pqcscan-theme`. The script is constant report code, performs no network access, and all report-supplied values remain rendered through Go's context-aware `html/template` escaping.
+
 Schema changes are additive within a major version. M1 will use a canonical CBOM interchange profile (CycloneDX cryptographic assets where compatible).
 
 The report package embeds schema 1.4.0 and validates the marshaled instance before any JSON file write using a Draft 2020-12 validator. Tests reject incomplete reports and compare the embedded schema structurally with the documented copy to prevent drift. Version 0.10 adds an optional `locations` array while retaining the primary `location`, making the change backward-compatible within schema 1.4.0.
