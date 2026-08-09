@@ -44,3 +44,28 @@ func TestHTMLRendersSuppressionGovernance(t *testing.T) {
 		}
 	}
 }
+
+func TestHTMLMakesIncompleteTLSScanExplicit(t *testing.T) {
+	path := t.TempDir() + "/report.html"
+	report := model.Report{
+		Asset:  model.Asset{Name: "google.com:443", Type: "tls-endpoint", Owner: &model.Owner{Team: "Platform Security"}},
+		Target: "google.com:443", Status: model.Gray,
+		Coverage: model.Coverage{FilesDiscovered: 1, FilesFailed: 1},
+		Errors:   []model.ScanError{{Scanner: "tls", Target: "google.com:443", Message: "connect timeout"}},
+	}
+	if err := HTML(path, report); err != nil {
+		t.Fatal(err)
+	}
+	body, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, value := range []string{"Scan incomplete", "No readiness conclusion", "connect timeout", "Platform Security", "Endpoints attempted", "Handshakes completed", "No findings are shown because collection did not complete"} {
+		if !strings.Contains(string(body), value) {
+			t.Fatalf("HTML omitted incomplete-scan value %q", value)
+		}
+	}
+	if strings.Contains(string(body), "No recognized cryptography was found") {
+		t.Fatal("failed scan was presented as a successful no-findings scan")
+	}
+}

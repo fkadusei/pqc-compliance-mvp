@@ -74,9 +74,9 @@ func (s Scanner) Scan(ctx context.Context, target scanner.Target) scanner.Result
 	if dialContext == nil {
 		dialContext = (&net.Dialer{}).DialContext
 	}
-	connection, err := dialContext(probeCtx, "tcp", net.JoinHostPort(addresses[0].String(), port))
+	connection, err := dialApproved(probeCtx, dialContext, addresses, port)
 	if err != nil {
-		return failure(target.Endpoint, "connect: "+err.Error())
+		return failure(target.Endpoint, "connect: all approved addresses failed; last error: "+err.Error())
 	}
 	defer connection.Close()
 	serverName := normalizeHost(target.ServerName)
@@ -103,6 +103,32 @@ func (s Scanner) Scan(ctx context.Context, target scanner.Target) scanner.Result
 		})
 	}
 	return out
+}
+
+func dialApproved(ctx context.Context, dial func(context.Context, string, string) (net.Conn, error), addresses []net.IP, port string) (net.Conn, error) {
+	var lastErr error
+	for index, address := range addresses {
+		attemptCtx := ctx
+		cancel := func() {}
+		if deadline, ok := ctx.Deadline(); ok {
+			remaining := time.Until(deadline)
+			if remaining <= 0 {
+				break
+			}
+			attemptBudget := remaining / time.Duration(len(addresses)-index)
+			attemptCtx, cancel = context.WithTimeout(ctx, attemptBudget)
+		}
+		connection, err := dial(attemptCtx, "tcp", net.JoinHostPort(address.String(), port))
+		cancel()
+		if err == nil {
+			return connection, nil
+		}
+		lastErr = err
+	}
+	if lastErr == nil {
+		lastErr = context.DeadlineExceeded
+	}
+	return nil, lastErr
 }
 
 func normalizeHost(host string) string {

@@ -100,6 +100,9 @@ func TestTLSCommandRequiresExactAllowlistAndWritesAuditReport(t *testing.T) {
 	if report.Asset.Type != "tls-endpoint" || report.Status != model.Gray || len(report.Errors) != 1 || report.Errors[0].Scanner != "tls" {
 		t.Fatalf("unexpected denied TLS report: %+v", report)
 	}
+	if !bytes.Contains(body, []byte(`"findings": []`)) || !bytes.Contains(body, []byte(`"cbom": []`)) {
+		t.Fatalf("empty collections must serialize as arrays: %s", body)
+	}
 }
 
 func TestRepositorySuppressionChangesPolicyButRetainsFinding(t *testing.T) {

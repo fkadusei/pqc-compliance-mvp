@@ -31,6 +31,7 @@
 - Governed, expiring, auditable repository suppressions with private-key exclusions (complete in v0.11)
 - Public PEM/DER X.509 inventory with private-key parser exclusion and safety tests (complete in v0.12)
 - Explicit TLS endpoint inventory with SNI, chain metadata, pinned DNS, exact allowlisting, and SSRF controls (complete in v0.13)
+- TLS multi-address retry and asset-aware incomplete-scan reporting (complete in v0.13.1)
 - Tree-sitter adapters for supported languages and context-aware detectors
 - Dependency/manifest and crypto-library inventory
 - Suppression file with owner, reason, and expiry

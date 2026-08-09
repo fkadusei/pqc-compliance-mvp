@@ -1,6 +1,6 @@
 # PQC Compliance MVP
 
-`pqcscan` is a deliberately small, local-first cryptographic inventory and post-quantum readiness scanner. Version 0.13 adds explicit, allowlisted TLS endpoint inventory with deny-first network controls.
+`pqcscan` is a deliberately small, local-first cryptographic inventory and post-quantum readiness scanner. Version 0.13.1 adds explicit, allowlisted TLS endpoint inventory with deny-first network controls, multi-address retry, and unmistakable incomplete-scan reporting.
 
 ## Status model
 

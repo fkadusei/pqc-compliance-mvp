@@ -8,6 +8,7 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/pem"
+	"errors"
 	"math/big"
 	"net"
 	"testing"
@@ -21,6 +22,23 @@ func TestRequiresExactAllowlistBeforeNetworkAccess(t *testing.T) {
 	if len(result.Errors) != 1 || result.Errors[0].Message != "endpoint host is not present in the exact allowlist" {
 		t.Fatalf("allowlist was not enforced: %+v", result)
 	}
+}
+
+func TestRetriesApprovedAddressesWithinDeadline(t *testing.T) {
+	clientConnection, serverConnection := net.Pipe()
+	defer serverConnection.Close()
+	var attempts []string
+	connection, err := dialApproved(context.Background(), func(_ context.Context, _, address string) (net.Conn, error) {
+		attempts = append(attempts, address)
+		if len(attempts) == 1 {
+			return nil, errors.New("first address unavailable")
+		}
+		return clientConnection, nil
+	}, []net.IP{net.ParseIP("8.8.8.8"), net.ParseIP("8.8.4.4")}, "443")
+	if err != nil || connection == nil || len(attempts) != 2 {
+		t.Fatalf("approved addresses were not retried: attempts=%v err=%v", attempts, err)
+	}
+	connection.Close()
 }
 
 func TestRejectsNonPublicAddress(t *testing.T) {

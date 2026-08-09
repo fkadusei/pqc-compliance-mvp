@@ -5,7 +5,7 @@
 
 ## Decision
 
-TLS inventory uses a separate `pqcscan tls` command requiring an explicit `host:port` and exact hostname allowlist. The scanner resolves once, rejects prohibited addresses, dials a validated IP directly, enables SNI and certificate verification, and applies a maximum 30-second deadline. Repository scans cannot trigger this scanner.
+TLS inventory uses a separate `pqcscan tls` command requiring an explicit `host:port` and exact hostname allowlist. The scanner resolves once, rejects prohibited addresses, attempts validated IPs directly within one shared deadline, enables SNI and certificate verification, and applies a maximum 30-second deadline. Repository scans cannot trigger this scanner.
 
 ## Rationale
 

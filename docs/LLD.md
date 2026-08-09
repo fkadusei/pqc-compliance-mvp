@@ -34,6 +34,8 @@ Certificate findings use detector `x509-parser-v1` and evidence kind `public-met
 
 TLS targets carry an explicit endpoint, SNI name, exact allowlist, and timeout through the scanner contract. The implementation resolves the allowlisted host once, rejects the full request if any returned IP is non-public or reserved, sorts approved addresses deterministically, and dials the approved IP rather than resolving again. It requires certificate verification and TLS 1.2 or newer. Findings record public certificate metadata, chain position, negotiated protocol, and cipher suite. Scanner errors become GRAY audit reports rather than hidden failures.
 
+Approved addresses are attempted sequentially within one total deadline, with the remaining time divided across remaining candidates. HTML renders collection errors before findings, labels TLS coverage as endpoint attempts and completed handshakes, includes asset ownership, and never describes a failed collection as a successful no-findings result. Required empty JSON collections serialize as arrays rather than `null`.
+
 Schema changes are additive within a major version. M1 will use a canonical CBOM interchange profile (CycloneDX cryptographic assets where compatible).
 
 The report package embeds schema 1.4.0 and validates the marshaled instance before any JSON file write using a Draft 2020-12 validator. Tests reject incomplete reports and compare the embedded schema structurally with the documented copy to prevent drift. Version 0.10 adds an optional `locations` array while retaining the primary `location`, making the change backward-compatible within schema 1.4.0.
