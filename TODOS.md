@@ -32,6 +32,7 @@ This is the maintained execution queue. `BACKLOG.md` contains the longer product
 - [x] **P1: TLS posture detail.** Negotiated group classification, ML-KEM hybrid transition logic, certificate chain roles, and plain-language assessment.
 - [x] **P1: Asset governance metadata.** Person owner/email, platform, and system-generated last-scanned timestamp for TLS assets.
 - [x] **P1: SQLite scan history.** Opt-in persistence, versioned migrations, immutable report/asset snapshots, list/show commands, and explicit age/count retention.
+- [x] **P1: Deterministic scan comparison.** Compare two immutable scans for the same asset, including readiness, metadata, added/resolved/changed findings, and unchanged counts.
 
 ## Later MVP capabilities
 

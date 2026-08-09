@@ -67,6 +67,48 @@ func TestHistoryPruneRequiresRetentionPolicy(t *testing.T) {
 	}
 }
 
+func TestHistoryCompareReportsAddedAndResolvedFindings(t *testing.T) {
+	target := t.TempDir()
+	source := filepath.Join(target, "main.py")
+	if err := os.WriteFile(source, []byte("rsa.generate_private_key(key_size=2048)\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	database := filepath.Join(t.TempDir(), "history.db")
+	var stdout, stderr bytes.Buffer
+	scan := func(output string) string {
+		stdout.Reset()
+		args := []string{"scan", "--database", database, "--output", output, "--asset-id", "compare-api", target}
+		if err := Run(context.Background(), args, &stdout, &stderr); err != nil {
+			t.Fatalf("scan: %v (%s)", err, stderr.String())
+		}
+		const marker = "History scan ID: "
+		start := strings.Index(stdout.String(), marker)
+		if start < 0 {
+			t.Fatalf("missing history ID: %s", stdout.String())
+		}
+		return strings.TrimSpace(strings.SplitN(stdout.String()[start+len(marker):], "\n", 2)[0])
+	}
+	baselineID := scan(filepath.Join(t.TempDir(), "baseline"))
+	if err := os.WriteFile(source, []byte("AESGCM(key)\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	currentID := scan(filepath.Join(t.TempDir(), "current"))
+	stdout.Reset()
+	if err := Run(context.Background(), []string{"history", "compare", "--database", database, "--baseline", baselineID, "--current", currentID}, &stdout, &stderr); err != nil {
+		t.Fatal(err)
+	}
+	var result struct {
+		Added    []model.Finding `json:"added_findings"`
+		Resolved []model.Finding `json:"resolved_findings"`
+	}
+	if err := json.Unmarshal(stdout.Bytes(), &result); err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Added) != 1 || result.Added[0].RuleID != "aes-gcm" || len(result.Resolved) != 1 || result.Resolved[0].RuleID != "rsa" {
+		t.Fatalf("unexpected comparison: %s", stdout.String())
+	}
+}
+
 func TestAssetOwnerMetadata(t *testing.T) {
 	target := t.TempDir()
 	if err := os.WriteFile(filepath.Join(target, "main.py"), []byte("rsa.generate_private_key(key_size=2048)\n"), 0644); err != nil {

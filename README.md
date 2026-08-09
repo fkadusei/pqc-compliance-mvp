@@ -1,6 +1,6 @@
 # PQC Compliance MVP
 
-`pqcscan` is a deliberately small, local-first cryptographic inventory and post-quantum readiness scanner. Version 0.15.0 adds optional local SQLite scan history with immutable report snapshots and explicit retention controls.
+`pqcscan` is a deliberately small, local-first cryptographic inventory and post-quantum readiness scanner. Version 0.16.0 adds deterministic comparison between immutable SQLite scan snapshots.
 
 ## Status model
 
@@ -62,6 +62,15 @@ Pass `--database` to either scanner to save the same normalized report in a loca
 ./bin/pqcscan history list --database .pqcscan/history.db --limit 20
 ./bin/pqcscan history show --database .pqcscan/history.db --scan-id SCAN_ID
 ```
+
+Compare two scans of the same asset:
+
+```sh
+./bin/pqcscan history compare --database .pqcscan/history.db \
+  --baseline BASELINE_SCAN_ID --current CURRENT_SCAN_ID
+```
+
+The JSON comparison reports readiness and asset-metadata changes, added and resolved findings, changed findings sharing the same stable finding ID, and the unchanged count. A finding moved to a different source line receives a different ID and therefore appears as one resolved plus one added finding. See `docs/SCAN_COMPARISON.md`.
 
 History is opt-in. Each scan stores an immutable report and owner/platform snapshot while the asset table tracks the latest metadata. Apply retention deliberately:
 

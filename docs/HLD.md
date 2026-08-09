@@ -52,7 +52,7 @@ TLS validates the exact host allowlist, resolves once, rejects any prohibited ad
 
 ## Deployment assumptions
 
-The MVP is a single static-ish Go CLI on a trusted analyst workstation or ephemeral CI runner. Results stay on local disk. There is no server, identity layer, multi-tenancy, remote database, or background agent. SQLite history is explicit and optional: JSON/HTML remain the default, while `--database` transactionally stores normalized facts and the immutable report snapshot.
+The MVP is a single static-ish Go CLI on a trusted analyst workstation or ephemeral CI runner. Results stay on local disk. There is no server, identity layer, multi-tenancy, remote database, or background agent. SQLite history is explicit and optional: JSON/HTML remain the default, while `--database` transactionally stores normalized facts and the immutable report snapshot. The comparison component reads two snapshots for the same asset and produces a derived JSON delta without mutating history.
 
 ## Security principles
 

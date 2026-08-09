@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/example/pqcscan/internal/comparison"
 	"github.com/example/pqcscan/internal/cryptodb"
 	"github.com/example/pqcscan/internal/model"
 	"github.com/example/pqcscan/internal/policy"
@@ -24,7 +25,7 @@ import (
 	"github.com/example/pqcscan/internal/suppression"
 )
 
-const Version = "0.15.0"
+const Version = "0.16.0"
 
 func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 	if len(args) == 0 || args[0] == "help" || args[0] == "--help" {
@@ -309,6 +310,41 @@ func runHistory(ctx context.Context, args []string, out, errOut io.Writer) error
 		}
 		fmt.Fprintf(out, "Deleted scans: %d\n", deleted)
 		return nil
+	case "compare":
+		fs := flag.NewFlagSet("history compare", flag.ContinueOnError)
+		fs.SetOutput(errOut)
+		database := fs.String("database", "", "SQLite scan-history database")
+		baselineID := fs.String("baseline", "", "baseline scan identifier")
+		currentID := fs.String("current", "", "current scan identifier")
+		if err := fs.Parse(args[1:]); err != nil {
+			return err
+		}
+		if fs.NArg() != 0 || *database == "" || *baselineID == "" || *currentID == "" {
+			return errors.New("usage: pqcscan history compare --database FILE --baseline SCAN_ID --current SCAN_ID")
+		}
+		if *baselineID == *currentID {
+			return errors.New("baseline and current scan IDs must differ")
+		}
+		store, err := storage.Open(*database)
+		if err != nil {
+			return err
+		}
+		defer store.Close()
+		baseline, err := store.GetReport(ctx, *baselineID)
+		if err != nil {
+			return fmt.Errorf("baseline: %w", err)
+		}
+		current, err := store.GetReport(ctx, *currentID)
+		if err != nil {
+			return fmt.Errorf("current: %w", err)
+		}
+		result, err := comparison.Reports(*baselineID, baseline, *currentID, current)
+		if err != nil {
+			return err
+		}
+		encoder := json.NewEncoder(out)
+		encoder.SetIndent("", "  ")
+		return encoder.Encode(result)
 	default:
 		return fmt.Errorf("unknown history command %q", args[0])
 	}
@@ -379,5 +415,5 @@ func mergeCoverage(total, next model.Coverage) model.Coverage {
 }
 
 func usage(w io.Writer) {
-	fmt.Fprintln(w, "pqcscan - deterministic post-quantum readiness inventory\n\nUsage:\n  pqcscan scan [--output DIR] [--database FILE] [asset options] <path>\n  pqcscan tls --endpoint host:port --allow-host host --platform PLATFORM --owner-name NAME --owner-email EMAIL [--database FILE] [options]\n  pqcscan history list --database FILE [--asset-id ID] [--limit N]\n  pqcscan history show --database FILE --scan-id ID\n  pqcscan history prune --database FILE [--keep N] [--older-than DURATION]\n  pqcscan version")
+	fmt.Fprintln(w, "pqcscan - deterministic post-quantum readiness inventory\n\nUsage:\n  pqcscan scan [--output DIR] [--database FILE] [asset options] <path>\n  pqcscan tls --endpoint host:port --allow-host host --platform PLATFORM --owner-name NAME --owner-email EMAIL [--database FILE] [options]\n  pqcscan history list --database FILE [--asset-id ID] [--limit N]\n  pqcscan history show --database FILE --scan-id ID\n  pqcscan history compare --database FILE --baseline SCAN_ID --current SCAN_ID\n  pqcscan history prune --database FILE [--keep N] [--older-than DURATION]\n  pqcscan version")
 }
