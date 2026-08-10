@@ -1,5 +1,15 @@
 # Validation Record
 
+## Scanner v0.21.0 reusable engine extraction — 2026-08-10
+
+Repository and TLS orchestration now run through `internal/engine`, while CLI validation, local JSON/HTML publication, and SQLite persistence remain in `internal/app`. Contract tests use injected scanners, suppression loader, and clock to compare the complete normalized repository report; they also cover unsupported scanner routing, ordered aggregation, coverage/extension merging, caller asset/owner immutability, hybrid TLS conclusions, structured collection failures, terminal cancellation, malformed engine requests, missing dependencies, and suppression-load failures.
+
+Post-change verification passed `go test ./...`, `go test -race ./...`, `go vet ./...`, `go mod tidy -diff`, and `git diff --check`. The cgo-disabled detector, repository, engine, execution, and app suites passed, confirming the portable lexical fallback path still composes through the engine.
+
+The external five-repository portfolio remained RED, YELLOW, RED, GRAY, and RED, and both JSON and HTML private-key canary checks remained clean. The independent `pqc_test` portfolio remained YELLOW with 36 findings, 46 discovered files, 30 source files analyzed, four manifests analyzed, 12 intentionally ignored files, zero unsupported files, and zero source failures. Its generated report identifies tool version 0.21.0 and retains report schema 1.4.0.
+
+This release creates the local execution seam required by managed, connector, and CI workers. It does not yet bind `ScanJob` to repository acquisition or authenticate `ScanResultEnvelope`; lease, replay, workload identity, and compatibility design remain the next architecture item.
+
 ## Scanner v0.20.0 native C/C++ OpenSSL and C#/.NET semantics — 2026-08-09
 
 The full package suite, full race-enabled suite, `go vet ./...`, and `CGO_ENABLED=0` detector/repository/execution suites passed with pinned C 0.23.4, C++ 0.23.4, and C# 0.23.5 grammars. Native regression tests cover OpenSSL EVP key generation, provider AES-GCM, SSL/TLS cipher and group configuration, C/C++ headers, C# factory calls, object construction, typed and inferred locals, `using` aliases, active sign/derive operations, interpolated calls, unrelated lookalikes, invalid syntax, parser budgets, non-cgo fallback, and secret-canary redaction.

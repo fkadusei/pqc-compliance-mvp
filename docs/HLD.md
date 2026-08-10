@@ -10,7 +10,7 @@ The MVP inventories cryptography and produces explainable readiness signals. Rep
 flowchart LR
   U["Developer / Security analyst"] --> CLI["pqcscan CLI"]
   A["Asset owner directory (future)"] -. ownership .-> CLI
-  CLI --> O["Scan orchestrator"]
+  CLI --> O["Reusable scan engine"]
   O --> R["Repository scanner"]
   O --> C["Public certificate scanner"]
   O -. explicit command .-> T["TLS endpoint scanner"]
@@ -26,7 +26,7 @@ flowchart LR
   NTF -. templated email .-> AO["Verified asset owner"]
 ```
 
-The orchestrator selects scanners by target capability. Scanners produce observations, never final compliance claims. The policy engine maps normalized facts to status. Reporters are presentation-only.
+The reusable engine selects scanners by target capability, aggregates coverage and errors, applies governed suppressions, invokes deterministic policy, and constructs the normalized report. Scanners produce observations, never final compliance claims. CLI, future worker, persistence, and presentation adapters remain outside the engine.
 
 ## Enterprise execution context
 
@@ -58,8 +58,8 @@ Managed SaaS, dedicated managed, customer-cloud/BYOC, on-premises, air-gapped, h
 5. The manifest collector separately inventories recognized declared cryptographic libraries as CBOM components; declarations never become algorithm-use findings.
 6. A marker-only pre-reader reports private-key containers without collecting key bodies.
 7. Findings are grouped into a component-level CBOM.
-8. The policy engine evaluates RED/YELLOW/GREEN/GRAY with coverage as an input.
-9. JSON and offline HTML are written locally. No telemetry occurs; network access exists only for the explicit TLS command.
+8. The reusable engine applies governed suppressions, evaluates RED/YELLOW/GREEN/GRAY with coverage as an input, and constructs report schema 1.4.0.
+9. The CLI adapter writes JSON and offline HTML and optionally persists SQLite history. No telemetry occurs; network access exists only for the explicit TLS command.
 
 For future hosted execution, the control plane resolves a governed repository integration/ref to an immutable commit, selects content-addressed rules and policy plus an evidence mode, and enqueues a versioned `ScanJob`. A compatible worker returns a `ScanResultEnvelope` binding the validated report to organization, job, asset, immutable target, runner, rules, policy, evidence mode, and chronology. The server supplies receipt time and owns job state; failed jobs never masquerade as successful empty reports.
 
@@ -99,8 +99,8 @@ The hosted target is a portable modular control plane, separate worker, PostgreS
 
 ## MVP to enterprise
 
-The CLI packages become reusable workers behind an authenticated control plane. `ScanJob` and `ScanResultEnvelope` provide the first versioned seam without changing current CLI behavior. Local orchestration evolves to queued jobs; embedded rules to signed governed bundles; JSON artifacts to SQLite and then a tenant-isolated PostgreSQL service; local outputs to signed attestations and APIs. New scanners remain plugins against the normalized contract. Enterprise capabilities add RBAC/SSO, audit, tenant isolation, KMS, collectors, scheduling, observability, and HA without moving compliance logic into generative AI.
+The reusable engine is the shared collection/report core for CLI and future authenticated workers. `ScanJob` and `ScanResultEnvelope` provide the versioned control-plane seam without changing current CLI behavior. Local invocation evolves to queued jobs; embedded rules to signed governed bundles; JSON artifacts to SQLite and then a tenant-isolated PostgreSQL service; local outputs to signed attestations and APIs. New scanners remain plugins against the normalized contract. Enterprise capabilities add RBAC/SSO, audit, tenant isolation, KMS, collectors, scheduling, observability, and HA without moving compliance logic into generative AI.
 
 ## Current validation boundary
 
-The v0.20 acceptance boundary covers Python, native Java/JavaScript/TypeScript, native C/C++ OpenSSL, native C#/.NET, Go AST analysis, TLS configuration, classical/PQC coexistence, a no-crypto negative control, and private-key canaries. Native findings are restricted to reviewed crypto-relevant calls and suppress comments, descriptive strings, imports, declarations, unrelated calls, and unvalidated string propagation. Portfolio success establishes regression coverage for these fixtures; it does not prove whole-program data-flow completeness, dynamic runtime use, function-pointer/reflection resolution, or correctness of every unsupported-language fallback.
+The v0.21 acceptance boundary adds a shared, publication-independent orchestration layer with injected clock and scanner dependencies to the v0.20 semantic inventory boundary. Engine tests cover deterministic repository/TLS report construction, scanner ordering, coverage merge, suppressions, cancellation, and collection failures. Portfolio success establishes regression coverage for these fixtures; it does not prove whole-program data-flow completeness, dynamic runtime use, function-pointer/reflection resolution, or correctness of every unsupported-language fallback.

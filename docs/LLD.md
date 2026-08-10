@@ -3,7 +3,8 @@
 ## Package structure
 
 - `cmd/pqcscan`: process entrypoint.
-- `internal/app`: CLI parsing and scan orchestration.
+- `internal/app`: CLI parsing, local target/output validation, JSON/HTML publication, and optional SQLite history persistence.
+- `internal/engine`: reusable repository/TLS orchestration, scanner aggregation, suppression application, policy evaluation, summary/conclusion logic, and normalized report construction.
 - `internal/scanner`: `Scanner`, `Target`, and `Result` contracts.
 - `internal/scanner/repository`: bounded source walk and rule matching.
 - `internal/scanner/certificate`: bounded streaming public-PEM X.509 parsing and normalized certificate inventory; automatic DER fails closed.
@@ -26,6 +27,14 @@ type Scanner interface {
 ```
 
 Plugins honor cancellation, return partial results with structured errors, avoid side effects, and must not expose secrets. A future capability descriptor will declare filesystem/network needs, supported target kinds, and rule/schema versions.
+
+## Engine contract
+
+`engine.NewDefault(toolVersion)` loads the embedded CryptoDB and production repository, manifest, certificate, and TLS collectors. `engine.New(toolVersion, Dependencies)` injects a clock, scanner implementations, and repository suppression loader for deterministic tests and future workers. `ScanRepository` and `ScanTLS` accept validated worker-local targets plus normalized asset metadata and return `model.Report`; they do not parse CLI flags, clone repositories, authorize targets, write files, persist history, send results, or notify owners.
+
+The engine copies the caller's asset, sets one UTC completion timestamp for both `generated_at` and `asset.last_scanned`, preserves scanner order, merges collector coverage, retains structured collection errors, applies suppressions only to repository findings, invokes the pure readiness policy, excludes suppressed observations from summary counts, and constructs report schema 1.4.0. Context cancellation is terminal and does not publish a partial success report. Collection failures returned inside `scanner.Result` remain auditable GRAY reports.
+
+CLI and future worker adapters resolve their respective authority boundaries before calling the engine. The CLI validates local paths, owner email, output replacement, and optional SQLite identity. A managed worker will resolve an authorized integration and immutable commit from `ScanJob`, create an isolated local workspace, invoke the same engine, apply evidence transport policy, and bind the report into `ScanResultEnvelope`.
 
 ## Schemas
 
@@ -94,7 +103,7 @@ Hosted jobs default to `metadata-only`, whose maximum snippet length is zero. An
 - Native Java, JavaScript, JSX, TypeScript, TSX, C, C++, and C# tests cover aliases, typed receivers, multiline calls, descriptive-string suppression, template/interpolated calls, OpenSSL TLS constants, lookalike rejection, call budgets, secret-canary redaction, invalid syntax, and non-cgo fallback.
 - Repository integration test asserting every fixture algorithm is found.
 - External five-repository acceptance harness validates status, Python/config coverage, two key-marker findings, and JSON/HTML canary safety.
-- Next: golden JSON/HTML and end-to-end CLI tests.
+- Engine contract tests compare complete deterministic report values and cover repository/TLS routing, scanner ordering, coverage merging, suppression policy, ownership immutability, cancellation, invalid requests, and collection/suppression failures. Existing end-to-end CLI tests verify report and SQLite adapter behavior.
 - Native Go fuzz targets seed Python and C-style analyzer robustness, marker-first private-key body exclusion, public-PEM parsing, and manifest parsing. Short local campaigns supplement deterministic corpus replays; scheduled CI runs bounded campaigns and race tests. A stable allocation-budget test and benchmark report allocations for a fixed-size source input.
 - Execution contract tests validate schemas and documented copies, immutable commit requirements, forbidden clone/path fields, evidence bounds, result/report binding, chronology, strict JSON, and all legal/illegal job transitions.
 
@@ -120,4 +129,4 @@ AST detectors implement the repository detector layer; new target collectors imp
 
 `internal/scanner/manifest` walks only recognized manifest names under the same canonical-root and skipped-directory policy as source collection. Files are capped at 2 MiB. JSON and XML formats use standard-library parsers; line-oriented Go, requirements, TOML, and Gradle parsing is deliberately bounded. A curated ecosystem/name catalog filters general dependencies. Matches emit `model.Component` records with type `crypto-library-dependency`, version, ecosystem, dependency scope, and manifest path. The repository detector skips manifest files so descriptive dependency metadata cannot create algorithm-use findings. SQLite migration 002 adds queryable dependency metadata columns while retaining the full component JSON.
 
-A future control plane extracts orchestration from `internal/app` into a reusable engine and wraps it with `internal/execution`. PostgreSQL is the first hosted system of record and leased-job queue; object, queue, secrets, identity, notification, and observability providers remain deploy-time adapters. The offline report remains tenant neutral, while every hosted record and artifact is organization scoped through the envelope and authorization context.
+A future control plane wraps `internal/engine` with `internal/execution`; the reusable extraction is complete, while authenticated job acquisition/result submission remains separate work. PostgreSQL is the first hosted system of record and leased-job queue; object, queue, secrets, identity, notification, and observability providers remain deploy-time adapters. The offline report remains tenant neutral, while every hosted record and artifact is organization scoped through the envelope and authorization context.

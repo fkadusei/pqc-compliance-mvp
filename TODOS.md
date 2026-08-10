@@ -18,13 +18,14 @@ This is the maintained execution queue. `BACKLOG.md` contains the longer product
 - [x] v0.18 native Java/JavaScript/TypeScript Tree-sitter adapters with bounded, redacted semantic facts and lexical fallback
 - [x] v0.19 foundation: non-drift product principles, portable deployment architecture, strict scan job/result envelopes, and state-machine/schema tests
 - [x] v0.20 native C/C++ OpenSSL and C#/.NET Tree-sitter adapters with bounded redaction, safe constant propagation, and lexical fallback
+- [x] v0.21 reusable repository/TLS engine with injected collection dependencies and clock, while preserving CLI/report/history behavior
 
 ## Architecture guardrail — completed foundation only
 
 - [x] **P0: Preserve the original product order.** Q-Discover and deterministic Q-Policy remain authoritative; AI, graph infrastructure, and dashboard work cannot bypass evidence and coverage gates.
 - [x] **P0: Portable deployment decision.** One codebase supports future SaaS, dedicated, BYOC, on-premises, air-gapped, hybrid connector, and CI profiles with separate control and scan planes.
 - [x] **P0: Versioned execution boundary.** Strict `ScanJob` and `ScanResultEnvelope` 1.0.0 schemas bind organization, immutable target, runner, policy/rules, and evidence mode while forbidding clone URLs, credentials, and local paths.
-- [ ] **P1: Reusable engine extraction.** Move repository/TLS orchestration out of `internal/app` without changing CLI output or deterministic policy behavior.
+- [x] **P1: Reusable engine extraction.** Repository/TLS collection, suppression, policy, summaries, conclusions, and normalized report construction now run through `internal/engine`; CLI output and SQLite remain adapters.
 - [ ] **P1: Result authentication and replay design.** Define runner identity, leases, idempotency, signatures, receipt time, and compatibility negotiation before accepting remote results.
 
 ## Next — trustworthy semantic inventory

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.21.0 — 2026-08-10
+
+- Extracted repository and TLS orchestration from the CLI into a reusable, publication-independent engine shared with future workers.
+- Added injected clock, scanner, and suppression dependencies for deterministic execution and testing.
+- Kept local path/output validation, JSON/HTML publication, and optional SQLite persistence in the CLI adapter.
+- Added engine contract tests for report equivalence, scanner routing/order, coverage merge, suppressions, ownership immutability, hybrid TLS conclusions, cancellation, and failure paths.
+- Preserved report schema 1.4.0 and deterministic RED/YELLOW/GREEN/GRAY policy behavior.
+
 ## 0.20.0 — 2026-08-09
 
 - Added pinned native Tree-sitter adapters for C, C++, headers, and C# with portable lexical fallback.

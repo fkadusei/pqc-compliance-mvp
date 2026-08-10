@@ -285,17 +285,6 @@ func TestTLSCommandRequiresPersonOwnerAndPlatform(t *testing.T) {
 	}
 }
 
-func TestTLSConclusionExplainsHybridTransition(t *testing.T) {
-	findings := []model.Finding{
-		{RuleID: "tls-key-exchange", Category: "post-quantum", Status: model.Green},
-		{RuleID: "tls-peer-certificate", QuantumRisk: true, Status: model.Red},
-	}
-	got := conclusion("tls-endpoint", findings, nil)
-	if !strings.Contains(got, "Hybrid post-quantum") || !strings.Contains(got, "transitional posture") {
-		t.Fatalf("unexpected hybrid conclusion: %q", got)
-	}
-}
-
 func TestRepositorySuppressionChangesPolicyButRetainsFinding(t *testing.T) {
 	target := t.TempDir()
 	if err := os.WriteFile(filepath.Join(target, "main.py"), []byte("rsa.generate_private_key(key_size=2048)\n"), 0644); err != nil {

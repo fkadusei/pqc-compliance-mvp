@@ -14,20 +14,14 @@ import (
 	"time"
 
 	"github.com/example/pqcscan/internal/comparison"
-	"github.com/example/pqcscan/internal/cryptodb"
+	"github.com/example/pqcscan/internal/engine"
 	"github.com/example/pqcscan/internal/model"
-	"github.com/example/pqcscan/internal/policy"
 	"github.com/example/pqcscan/internal/report"
 	"github.com/example/pqcscan/internal/scanner"
-	"github.com/example/pqcscan/internal/scanner/certificate"
-	"github.com/example/pqcscan/internal/scanner/manifest"
-	"github.com/example/pqcscan/internal/scanner/repository"
-	tlsscanner "github.com/example/pqcscan/internal/scanner/tls"
 	storage "github.com/example/pqcscan/internal/storage/sqlite"
-	"github.com/example/pqcscan/internal/suppression"
 )
 
-const Version = "0.20.0"
+const Version = "0.21.0"
 
 func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 	if len(args) == 0 || args[0] == "help" || args[0] == "--help" {
@@ -101,49 +95,21 @@ func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 	if historyStore != nil {
 		defer historyStore.Close()
 	}
-	db, err := cryptodb.Load()
+	scanEngine, err := engine.NewDefault(Version)
 	if err != nil {
 		return err
 	}
-	scanners := []scanner.Scanner{repository.Scanner{DB: db}, manifest.Scanner{}, certificate.Scanner{}}
-	var findings []model.Finding
-	var components []model.Component
-	var scanErrors []model.ScanError
-	var coverage model.Coverage
-	for _, s := range scanners {
-		t := scanner.Target{Path: target}
-		if !s.Supports(t) {
-			continue
-		}
-		r := s.Scan(ctx, t)
-		findings = append(findings, r.Findings...)
-		components = append(components, r.Components...)
-		scanErrors = append(scanErrors, r.Errors...)
-		coverage = mergeCoverage(coverage, r.Coverage)
-	}
-	generatedAt := time.Now().UTC()
-	asset.LastScanned = generatedAt
-	suppressions, err := suppression.Load(target, generatedAt)
+	r, err := scanEngine.ScanRepository(ctx, engine.RepositoryRequest{Target: target, Asset: asset})
 	if err != nil {
 		return err
 	}
-	findings, suppressions = suppression.Apply(findings, suppressions)
-	status := policy.Evaluate(findings, coverage, len(scanErrors))
-	summary := map[model.Status]int{model.Red: 0, model.Yellow: 0, model.Green: 0, model.Gray: 0}
-	for _, f := range findings {
-		if f.Suppressed {
-			continue
-		}
-		summary[f.Status]++
-	}
-	r := model.Report{SchemaVersion: "1.4.0", ToolVersion: Version, GeneratedAt: generatedAt, Target: target, Asset: asset, Status: status, Conclusion: conclusion("repository", findings, scanErrors), Summary: summary, Findings: findings, CBOM: components, Coverage: coverage, Suppressions: suppressions, Errors: scanErrors}
 	if err := report.JSON(jp, r); err != nil {
 		return err
 	}
 	if err := report.HTML(hp, r); err != nil {
 		return err
 	}
-	fmt.Fprintf(out, "PQC readiness: %s\nFindings: %d\nJSON: %s\nHTML: %s\n", status, len(findings), jp, hp)
+	fmt.Fprintf(out, "PQC readiness: %s\nFindings: %d\nJSON: %s\nHTML: %s\n", r.Status, len(r.Findings), jp, hp)
 	if err := persistReport(ctx, historyStore, r, out); err != nil {
 		return err
 	}
@@ -211,22 +177,21 @@ func runTLS(ctx context.Context, args []string, out, errOut io.Writer) error {
 		defer historyStore.Close()
 	}
 	target := scanner.Target{Endpoint: *endpoint, ServerName: *serverName, AllowHosts: allowHosts, Timeout: *timeout}
-	result := (tlsscanner.Scanner{}).Scan(ctx, target)
-	status := policy.Evaluate(result.Findings, result.Coverage, len(result.Errors))
-	summary := map[model.Status]int{model.Red: 0, model.Yellow: 0, model.Green: 0, model.Gray: 0}
-	for _, finding := range result.Findings {
-		summary[finding.Status]++
+	scanEngine, err := engine.NewDefault(Version)
+	if err != nil {
+		return err
 	}
-	generatedAt := time.Now().UTC()
-	asset.LastScanned = generatedAt
-	reportValue := model.Report{SchemaVersion: "1.4.0", ToolVersion: Version, GeneratedAt: generatedAt, Target: *endpoint, Asset: asset, Status: status, Conclusion: conclusion("tls-endpoint", result.Findings, result.Errors), Summary: summary, Findings: result.Findings, CBOM: result.Components, Coverage: result.Coverage, Errors: result.Errors}
+	reportValue, err := scanEngine.ScanTLS(ctx, engine.TLSRequest{Target: target, Asset: asset})
+	if err != nil {
+		return err
+	}
 	if err := report.JSON(jsonPath, reportValue); err != nil {
 		return err
 	}
 	if err := report.HTML(htmlPath, reportValue); err != nil {
 		return err
 	}
-	fmt.Fprintf(out, "PQC readiness: %s\nFindings: %d\nJSON: %s\nHTML: %s\n", status, len(result.Findings), jsonPath, htmlPath)
+	fmt.Fprintf(out, "PQC readiness: %s\nFindings: %d\nJSON: %s\nHTML: %s\n", reportValue.Status, len(reportValue.Findings), jsonPath, htmlPath)
 	if err := persistReport(ctx, historyStore, reportValue, out); err != nil {
 		return err
 	}
@@ -416,63 +381,6 @@ func validateOwner(name, email string, required bool) error {
 		}
 	}
 	return nil
-}
-
-func conclusion(assetType string, findings []model.Finding, scanErrors []model.ScanError) string {
-	if len(scanErrors) > 0 {
-		return "Scan incomplete. Collection errors prevent a readiness conclusion."
-	}
-	if assetType != "tls-endpoint" {
-		return "Readiness is determined from the recognized cryptographic inventory and measured coverage."
-	}
-	hasCertificateRisk, hasKeyExchangeRisk, hasHybrid := false, false, false
-	for _, finding := range findings {
-		switch {
-		case finding.RuleID == "tls-peer-certificate" && finding.QuantumRisk:
-			hasCertificateRisk = true
-		case finding.RuleID == "tls-key-exchange" && finding.QuantumRisk:
-			hasKeyExchangeRisk = true
-		case finding.RuleID == "tls-key-exchange" && finding.Category == "post-quantum":
-			hasHybrid = true
-		}
-	}
-	if hasHybrid && hasCertificateRisk {
-		return "Hybrid post-quantum key establishment was negotiated, but the certificate chain still uses quantum-vulnerable public-key algorithms. This is a transitional posture."
-	}
-	if hasHybrid {
-		return "Hybrid post-quantum key establishment was negotiated and no quantum-vulnerable certificate finding was observed."
-	}
-	if hasKeyExchangeRisk || hasCertificateRisk {
-		return "The TLS connection relies on quantum-vulnerable key establishment or certificate public-key algorithms."
-	}
-	return "The TLS handshake completed, but no recognized key-establishment posture was identified."
-}
-
-func mergeCoverage(total, next model.Coverage) model.Coverage {
-	total.FilesDiscovered += next.FilesDiscovered
-	total.FilesScanned += next.FilesScanned
-	total.FilesSkipped += next.FilesSkipped
-	total.FilesIgnored += next.FilesIgnored
-	total.ManifestsDiscovered += next.ManifestsDiscovered
-	total.ManifestsAnalyzed += next.ManifestsAnalyzed
-	total.ManifestsFailed += next.ManifestsFailed
-	total.CertificatesDiscovered += next.CertificatesDiscovered
-	total.CertificatesAnalyzed += next.CertificatesAnalyzed
-	total.CertificatesIgnored += next.CertificatesIgnored
-	total.CertificatesFailed += next.CertificatesFailed
-	total.FilesUnsupported += next.FilesUnsupported
-	total.FilesFailed += next.FilesFailed
-	seen := map[string]bool{}
-	for _, extension := range total.UnsupportedExtensions {
-		seen[extension] = true
-	}
-	for _, extension := range next.UnsupportedExtensions {
-		if !seen[extension] {
-			total.UnsupportedExtensions = append(total.UnsupportedExtensions, extension)
-			seen[extension] = true
-		}
-	}
-	return total
 }
 
 func usage(w io.Writer) {
