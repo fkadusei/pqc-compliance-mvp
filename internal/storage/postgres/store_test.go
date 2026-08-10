@@ -39,7 +39,7 @@ func TestControlPlaneInputValidationFailsBeforeDatabaseAccess(t *testing.T) {
 		}, "organization id"},
 		{"organization name", func() error { return store.UpsertOrganization(t.Context(), Organization{ID: "org-001"}) }, "organization name"},
 		{"asset owner", func() error {
-			return store.UpsertAsset(t.Context(), "org-001", execution.AssetContext{ID: "asset-001", Name: "Service", Type: "repository", Platform: "GitHub"})
+			return store.UpsertAsset(t.Context(), "org-001", "user-001", execution.AssetContext{ID: "asset-001", Name: "Service", Type: "repository", Platform: "GitHub"})
 		}, "owner"},
 		{"runner id", func() error {
 			_, err := store.LeaseNextJob(t.Context(), "org-001", "bad runner", "0.23.0", execution.ExecutionManaged, now, time.Minute, policy)
@@ -59,6 +59,9 @@ func TestControlPlaneInputValidationFailsBeforeDatabaseAccess(t *testing.T) {
 			err := test.run()
 			if err == nil || !strings.Contains(err.Error(), test.want) {
 				t.Fatalf("expected %q, got %v", test.want, err)
+			}
+			if !errors.Is(err, ErrInvalidInput) {
+				t.Fatalf("validation error is not typed: %v", err)
 			}
 		})
 	}

@@ -50,7 +50,7 @@ func TestPostgresControlPlaneLifecycle(t *testing.T) {
 	if err := store.UpsertOrganization(ctx, Organization{ID: organizationID, Name: "PostgreSQL Integration"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.UpsertAsset(ctx, organizationID, job.Asset); err != nil {
+	if err := store.UpsertAsset(ctx, organizationID, "user-001", job.Asset); err != nil {
 		t.Fatal(err)
 	}
 	privateKey := ed25519.NewKeyFromSeed(bytes.Repeat([]byte{0x31}, ed25519.SeedSize))
@@ -63,7 +63,7 @@ func TestPostgresControlPlaneLifecycle(t *testing.T) {
 		ValidFrom:      inputTime.Add(-time.Hour),
 		ValidUntil:     inputTime.Add(time.Hour),
 	}
-	if err := store.RegisterRunnerKey(ctx, verificationKey); err != nil {
+	if err := store.RegisterRunnerKey(ctx, "user-001", verificationKey); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.CreateJob(ctx, job); err != nil {
@@ -117,6 +117,9 @@ func TestPostgresControlPlaneLifecycle(t *testing.T) {
 	if retry.Status != execution.AcceptanceDuplicate || retry.Receipt != decision.Receipt {
 		t.Fatalf("exact retry did not return original receipt: %+v", retry)
 	}
+	assertAuditActions(t, ctx, appDB, organizationID, []string{
+		"organization.provisioned", "asset.upserted", "runner_key.registered", "scan_job.created", "scan_job.leased", "scan_result.accepted",
+	})
 	assertTenantDefaultDeny(t, ctx, appDB, organizationID)
 
 	secondJob := job
@@ -226,6 +229,37 @@ func assertTenantDefaultDeny(t *testing.T, ctx context.Context, db *sql.DB, orga
 	}
 	if count != 0 {
 		t.Fatalf("RLS exposed %d rows without a tenant transaction", count)
+	}
+}
+
+func assertAuditActions(t *testing.T, ctx context.Context, db *sql.DB, organizationID string, want []string) {
+	t.Helper()
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `SELECT set_config('app.organization_id',$1,true)`, organizationID); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := tx.QueryContext(ctx, `SELECT action FROM audit_events WHERE organization_id=$1 ORDER BY sequence`, organizationID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	var got []string
+	for rows.Next() {
+		var action string
+		if err := rows.Scan(&action); err != nil {
+			t.Fatal(err)
+		}
+		got = append(got, action)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Fatalf("audit actions=%v want=%v", got, want)
 	}
 }
 

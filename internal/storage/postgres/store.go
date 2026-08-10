@@ -20,10 +20,12 @@ var (
 	ErrNoJobAvailable = errors.New("postgres control plane: no compatible job available")
 	ErrNotFound       = errors.New("postgres control plane: record not found")
 	ErrRunnerNotReady = errors.New("postgres control plane: runner has no active registered verification key")
+	ErrInvalidInput   = errors.New("postgres control plane: invalid input")
 
 	organizationIDPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`)
 	assetIDPattern        = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`)
 	runnerIDPattern       = organizationIDPattern
+	actorIDPattern        = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:@-]{0,127}$`)
 )
 
 // Store persists hosted control-plane state. The supplied database handle must
@@ -57,11 +59,11 @@ func New(db *sql.DB) (*Store, error) {
 // enforce organization-administrator authorization before invoking it.
 func (s *Store) UpsertOrganization(ctx context.Context, organization Organization) error {
 	if err := validateOrganizationID(organization.ID); err != nil {
-		return err
+		return invalidInput(err)
 	}
 	organization.Name = strings.TrimSpace(organization.Name)
 	if len(organization.Name) == 0 || len(organization.Name) > 256 {
-		return errors.New("postgres control plane: organization name must be 1-256 characters")
+		return invalidInput(errors.New("postgres control plane: organization name must be 1-256 characters"))
 	}
 	return s.withTenantTx(ctx, organization.ID, sql.LevelSerializable, func(tx *sql.Tx) error {
 		_, err := tx.ExecContext(ctx, `INSERT INTO organizations(id,name)
@@ -70,18 +72,22 @@ func (s *Store) UpsertOrganization(ctx context.Context, organization Organizatio
 		if err != nil {
 			return fmt.Errorf("upsert organization: %w", err)
 		}
-		return nil
+		return insertAudit(ctx, tx, organization.ID, "system", "pqcscan-db", "organization.provisioned", "organization", organization.ID,
+			map[string]any{"name": organization.Name})
 	})
 }
 
 // UpsertAsset records governed metadata. Jobs retain their own immutable owner
 // snapshot; this row represents the current directory-backed asset record.
-func (s *Store) UpsertAsset(ctx context.Context, organizationID string, asset execution.AssetContext) error {
+func (s *Store) UpsertAsset(ctx context.Context, organizationID, actorID string, asset execution.AssetContext) error {
 	if err := validateOrganizationID(organizationID); err != nil {
-		return err
+		return invalidInput(err)
+	}
+	if !actorIDPattern.MatchString(actorID) {
+		return invalidInput(errors.New("postgres control plane: invalid actor id"))
 	}
 	if err := validateAsset(asset); err != nil {
-		return err
+		return invalidInput(err)
 	}
 	return s.withTenantTx(ctx, organizationID, sql.LevelSerializable, func(tx *sql.Tx) error {
 		var canonicalID string
@@ -104,15 +110,46 @@ func (s *Store) UpsertAsset(ctx context.Context, organizationID string, asset ex
 		if err != nil {
 			return fmt.Errorf("upsert asset: %w", err)
 		}
+		return insertAudit(ctx, tx, organizationID, "user", actorID, "asset.upserted", "asset", asset.ID,
+			map[string]any{"asset_type": asset.Type, "platform": asset.Platform, "owner_directory_id": asset.Owner.DirectoryID})
+	})
+}
+
+// GetAsset returns the current governed asset metadata for a tenant. API job
+// creation uses this value to build the immutable asset/owner snapshot instead
+// of trusting a caller-supplied snapshot.
+func (s *Store) GetAsset(ctx context.Context, organizationID, assetID string) (execution.AssetContext, error) {
+	if err := validateOrganizationID(organizationID); err != nil {
+		return execution.AssetContext{}, invalidInput(err)
+	}
+	if !assetIDPattern.MatchString(assetID) {
+		return execution.AssetContext{}, invalidInput(errors.New("postgres control plane: invalid asset id"))
+	}
+	var asset execution.AssetContext
+	err := s.withTenantTx(ctx, organizationID, sql.LevelReadCommitted, func(tx *sql.Tx) error {
+		err := tx.QueryRowContext(ctx, `SELECT id,name,type,platform,owner_directory_id,owner_name,owner_email,owner_team
+			FROM assets WHERE organization_id=$1 AND id=$2`, organizationID, assetID).Scan(
+			&asset.ID, &asset.Name, &asset.Type, &asset.Platform, &asset.Owner.DirectoryID,
+			&asset.Owner.Name, &asset.Owner.Email, &asset.Owner.Team)
+		if errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("get asset %q: %w", assetID, ErrNotFound)
+		}
+		if err != nil {
+			return fmt.Errorf("get asset %q: %w", assetID, err)
+		}
 		return nil
 	})
+	if err != nil {
+		return execution.AssetContext{}, err
+	}
+	return asset, nil
 }
 
 // CreateJob persists a validated immutable job only when its asset snapshot
 // matches the current governed asset record.
 func (s *Store) CreateJob(ctx context.Context, job execution.ScanJob) error {
 	if err := execution.ValidateJob(job); err != nil {
-		return err
+		return invalidInput(err)
 	}
 	body, err := json.Marshal(job)
 	if err != nil {
@@ -141,15 +178,19 @@ func (s *Store) CreateJob(ctx context.Context, job execution.ScanJob) error {
 		if err != nil {
 			return fmt.Errorf("create scan job: %w", err)
 		}
-		return nil
+		return insertAudit(ctx, tx, job.OrganizationID, "user", job.RequestedBy, "scan_job.created", "scan_job", job.JobID,
+			map[string]any{"asset_id": job.Asset.ID, "execution_mode": job.ExecutionMode, "deadline": job.Deadline})
 	})
 }
 
 // RegisterRunnerKey stores only a public verification key. Private runner keys
 // must remain in the runner's platform keystore or KMS.
-func (s *Store) RegisterRunnerKey(ctx context.Context, key execution.RunnerVerificationKey) error {
+func (s *Store) RegisterRunnerKey(ctx context.Context, actorID string, key execution.RunnerVerificationKey) error {
 	if err := validateRunnerKey(key); err != nil {
-		return err
+		return invalidInput(err)
+	}
+	if !actorIDPattern.MatchString(actorID) {
+		return invalidInput(errors.New("postgres control plane: invalid actor id"))
 	}
 	return s.withTenantTx(ctx, key.OrganizationID, sql.LevelSerializable, func(tx *sql.Tx) error {
 		_, err := tx.ExecContext(ctx, `INSERT INTO runner_keys(
@@ -159,7 +200,9 @@ func (s *Store) RegisterRunnerKey(ctx context.Context, key execution.RunnerVerif
 		if err != nil {
 			return fmt.Errorf("register runner key: %w", err)
 		}
-		return nil
+		return insertAudit(ctx, tx, key.OrganizationID, "user", actorID, "runner_key.registered", "runner_key", key.RunnerID+":"+key.KeyID,
+			map[string]any{"runner_id": key.RunnerID, "key_id": key.KeyID, "algorithm": key.Algorithm,
+				"valid_from": key.ValidFrom, "valid_until": key.ValidUntil})
 	})
 }
 
@@ -167,22 +210,22 @@ func (s *Store) RegisterRunnerKey(ctx context.Context, key execution.RunnerVerif
 // queued job. SKIP LOCKED allows several workers to lease without duplication.
 func (s *Store) LeaseNextJob(ctx context.Context, organizationID, runnerID, runnerVersion string, mode execution.ExecutionMode, now time.Time, ttl time.Duration, compatibility execution.CompatibilityPolicy) (LeasedJob, error) {
 	if err := validateOrganizationID(organizationID); err != nil {
-		return LeasedJob{}, err
+		return LeasedJob{}, invalidInput(err)
 	}
 	if !runnerIDPattern.MatchString(runnerID) {
-		return LeasedJob{}, errors.New("postgres control plane: invalid runner id")
+		return LeasedJob{}, invalidInput(errors.New("postgres control plane: invalid runner id"))
 	}
 	if mode != execution.ExecutionManaged && mode != execution.ExecutionConnector && mode != execution.ExecutionCI {
-		return LeasedJob{}, errors.New("postgres control plane: invalid execution mode")
+		return LeasedJob{}, invalidInput(errors.New("postgres control plane: invalid execution mode"))
 	}
 	if strings.TrimSpace(runnerVersion) == "" || !versionAllowed(compatibility.RunnerVersions, runnerVersion) {
-		return LeasedJob{}, errors.New("postgres control plane: runner version is not compatible")
+		return LeasedJob{}, invalidInput(errors.New("postgres control plane: runner version is not compatible"))
 	}
 	if now.IsZero() || !isUTC(now) {
-		return LeasedJob{}, errors.New("postgres control plane: lease time must be a non-zero UTC timestamp")
+		return LeasedJob{}, invalidInput(errors.New("postgres control plane: lease time must be a non-zero UTC timestamp"))
 	}
 	if ttl < 30*time.Second || ttl > time.Hour {
-		return LeasedJob{}, errors.New("postgres control plane: lease duration must be between 30 seconds and 1 hour")
+		return LeasedJob{}, invalidInput(errors.New("postgres control plane: lease duration must be between 30 seconds and 1 hour"))
 	}
 	var leased LeasedJob
 	err := s.withTenantTx(ctx, organizationID, sql.LevelSerializable, func(tx *sql.Tx) error {
@@ -269,13 +312,13 @@ func (s *Store) LeaseNextJob(ctx context.Context, organizationID, runnerID, runn
 // transaction, so an API response can never outrun durable acceptance.
 func (s *Store) AcceptResult(ctx context.Context, organizationID string, submission execution.ResultSubmission, receivedAt time.Time, compatibility execution.CompatibilityPolicy) (execution.AcceptanceDecision, error) {
 	if err := validateOrganizationID(organizationID); err != nil {
-		return execution.AcceptanceDecision{}, err
+		return execution.AcceptanceDecision{}, invalidInput(err)
 	}
 	if submission.Envelope.OrganizationID != organizationID {
-		return execution.AcceptanceDecision{}, errors.New("accept result: authenticated organization does not match submission")
+		return execution.AcceptanceDecision{}, invalidInput(errors.New("accept result: authenticated organization does not match submission"))
 	}
 	if receivedAt.IsZero() || !isUTC(receivedAt) {
-		return execution.AcceptanceDecision{}, errors.New("accept result: received time must be a non-zero UTC timestamp")
+		return execution.AcceptanceDecision{}, invalidInput(errors.New("accept result: received time must be a non-zero UTC timestamp"))
 	}
 	var decision execution.AcceptanceDecision
 	err := s.withTenantTx(ctx, organizationID, sql.LevelSerializable, func(tx *sql.Tx) error {
@@ -311,7 +354,7 @@ func (s *Store) AcceptResult(ctx context.Context, organizationID string, submiss
 			Compatibility: compatibility, ExistingReceipt: receipt,
 		}, submission)
 		if err != nil {
-			return err
+			return invalidInput(err)
 		}
 		if decision.Status == execution.AcceptanceDuplicate {
 			return nil
@@ -518,6 +561,10 @@ func requireOneRow(result sql.Result, message string) error {
 		return fmt.Errorf("%s: expected one row, updated %d", message, rows)
 	}
 	return nil
+}
+
+func invalidInput(err error) error {
+	return fmt.Errorf("%w: %v", ErrInvalidInput, err)
 }
 
 func validateOrganizationID(value string) error {

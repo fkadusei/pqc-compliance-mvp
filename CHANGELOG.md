@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.24.0 — 2026-08-10
+
+- Added an executable standard-library HTTP control-plane service over the PostgreSQL repository with explicit admin and runner route boundaries.
+- Added an authentication interface plus a permission-checked, hashed static-bearer adapter for local evaluation; documented OIDC and workload-identity/mTLS production adapters as required follow-up.
+- Derived organization, requesting actor, and runner identity from authenticated principals; job IDs/timestamps and governed asset-owner snapshots are server-authored.
+- Added strict bounded JSON, explicit stable response DTOs, generic error envelopes, request IDs, no-store/security headers, server timeouts, and loopback-only default binding.
+- Added organization provisioning to `pqcscan-db`, a public-key-only runner registration route, leased job delivery, and signed result acceptance routes.
+- Added atomic actor-bound audit events for provisioning, asset governance, job creation, runner-key registration, leasing, and result acceptance.
+- Added adversarial authorization/body-limit tests and an opt-in live authenticated HTTP-to-PostgreSQL lifecycle test, plus API operations documentation and ADR 0029.
+
 ## 0.23.0 — 2026-08-10
 
 - Added the organization-scoped PostgreSQL hosted schema for organizations, governed assets, jobs, leases, runner public keys, signed results, idempotency receipts, and audit events.

@@ -1,5 +1,13 @@
 # Validation Record
 
+## Scanner v0.24.0 authenticated control-plane HTTP boundary — 2026-08-10
+
+The new standard-library HTTP service is covered by deterministic tests for credential-file permissions and schema, hashed static-token authentication, missing/invalid credentials, admin-versus-runner role confusion, untrusted tenant-field rejection, server-authored organization/actor/job fields, governed asset snapshots, runner identity binding, cross-tenant and cross-runner result rejection before storage, strict content type/JSON/trailing-value handling, body limits, stable snake_case response DTOs, and empty queue behavior.
+
+The opt-in PostgreSQL test target now also runs a complete authenticated HTTP lifecycle: organization provisioning, asset governance, public runner-key registration, server-authored job creation, authenticated leasing, signed result acceptance, exact duplicate receipt, and ordered actor-bound audit actions. Static bearer tokens remain explicitly local-only; successful tests do not satisfy production OIDC, mTLS/workload identity, rate limiting, secrets rotation, observability, or deployment TLS requirements.
+
+Post-change verification includes the full package, race, vet, CGO-disabled, formatting, module, build, and live PostgreSQL gates listed below. The local scanner/report schema/readiness behavior remains unchanged.
+
 ## Scanner v0.23.0 PostgreSQL control-plane persistence — 2026-08-10
 
 `internal/storage/postgres` now provides the hosted persistence boundary for organizations, governed assets and owner snapshots, immutable scan jobs, registered runner public keys, versioned leases, full signed submissions, immutable result/report documents, idempotency receipts, and audit events. Every business table has forced row-level security based on transaction-local organization context, and composite keys prevent cross-organization relationships. The restricted runtime role receives only explicit DML/sequence grants and cannot access migration history or inherit future-table permissions.

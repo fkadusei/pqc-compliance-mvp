@@ -1,0 +1,401 @@
+package controlplane
+
+import (
+	"bytes"
+	"context"
+	"crypto/ed25519"
+	"crypto/rand"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"mime"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/example/pqcscan/internal/execution"
+	"github.com/example/pqcscan/internal/storage/postgres"
+)
+
+const defaultMaxBodyBytes int64 = 2 << 20
+
+type Store interface {
+	UpsertAsset(context.Context, string, string, execution.AssetContext) error
+	GetAsset(context.Context, string, string) (execution.AssetContext, error)
+	CreateJob(context.Context, execution.ScanJob) error
+	RegisterRunnerKey(context.Context, string, execution.RunnerVerificationKey) error
+	LeaseNextJob(context.Context, string, string, string, execution.ExecutionMode, time.Time, time.Duration, execution.CompatibilityPolicy) (postgres.LeasedJob, error)
+	AcceptResult(context.Context, string, execution.ResultSubmission, time.Time, execution.CompatibilityPolicy) (execution.AcceptanceDecision, error)
+}
+
+type Config struct {
+	Authenticator Authenticator
+	Store         Store
+	Compatibility execution.CompatibilityPolicy
+	Clock         func() time.Time
+	MaxBodyBytes  int64
+}
+
+type Server struct {
+	authenticator Authenticator
+	store         Store
+	compatibility execution.CompatibilityPolicy
+	clock         func() time.Time
+	maxBodyBytes  int64
+	handler       http.Handler
+}
+
+func NewServer(config Config) (*Server, error) {
+	if config.Authenticator == nil || config.Store == nil {
+		return nil, errors.New("control plane: authenticator and store are required")
+	}
+	if len(config.Compatibility.ResultSchemaVersions) == 0 || len(config.Compatibility.ReportSchemaVersions) == 0 || len(config.Compatibility.RunnerVersions) == 0 || config.Compatibility.MaxClockSkew < 0 || config.Compatibility.MaxClockSkew > 5*time.Minute {
+		return nil, errors.New("control plane: valid compatibility policy is required")
+	}
+	if config.Clock == nil {
+		config.Clock = func() time.Time { return time.Now().UTC() }
+	}
+	if config.MaxBodyBytes == 0 {
+		config.MaxBodyBytes = defaultMaxBodyBytes
+	}
+	if config.MaxBodyBytes < 1024 || config.MaxBodyBytes > 16<<20 {
+		return nil, errors.New("control plane: request body limit must be between 1 KiB and 16 MiB")
+	}
+	server := &Server{authenticator: config.Authenticator, store: config.Store, compatibility: config.Compatibility, clock: config.Clock, maxBodyBytes: config.MaxBodyBytes}
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /healthz", server.health)
+	mux.Handle("PUT /v1/assets/{asset_id}", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.upsertAsset)))
+	mux.Handle("POST /v1/scan-jobs", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.createJob)))
+	mux.Handle("POST /v1/runners/{runner_id}/keys", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.registerRunnerKey)))
+	mux.Handle("POST /v1/runner/leases", server.authorize(RoleRunner, PrincipalRunner, http.HandlerFunc(server.leaseJob)))
+	mux.Handle("POST /v1/runner/results", server.authorize(RoleRunner, PrincipalRunner, http.HandlerFunc(server.acceptResult)))
+	server.handler = server.securityHeaders(server.requestID(mux))
+	return server, nil
+}
+
+func (s *Server) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
+	s.handler.ServeHTTP(writer, request)
+}
+
+type principalContextKey struct{}
+type requestIDContextKey struct{}
+
+func (s *Server) authorize(role string, principalType PrincipalType, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		token, ok := bearerToken(request.Header.Get("Authorization"))
+		if !ok {
+			writer.Header().Set("WWW-Authenticate", "Bearer")
+			writeAPIError(writer, request, http.StatusUnauthorized, "unauthenticated", "valid bearer authentication is required")
+			return
+		}
+		principal, err := s.authenticator.Authenticate(request.Context(), token)
+		if err != nil {
+			writer.Header().Set("WWW-Authenticate", "Bearer")
+			writeAPIError(writer, request, http.StatusUnauthorized, "unauthenticated", "valid bearer authentication is required")
+			return
+		}
+		if principal.Type != principalType || !principal.HasRole(role) {
+			writeAPIError(writer, request, http.StatusForbidden, "forbidden", "the authenticated principal cannot perform this operation")
+			return
+		}
+		next.ServeHTTP(writer, request.WithContext(context.WithValue(request.Context(), principalContextKey{}, principal)))
+	})
+}
+
+func bearerToken(header string) (string, bool) {
+	if len(header) < 8 || len(header) > 4103 || !strings.EqualFold(header[:7], "Bearer ") {
+		return "", false
+	}
+	token := header[7:]
+	if token == "" || strings.TrimSpace(token) != token || strings.ContainsAny(token, " \t\r\n") {
+		return "", false
+	}
+	return token, true
+}
+
+func principalFrom(request *http.Request) Principal {
+	principal, _ := request.Context().Value(principalContextKey{}).(Principal)
+	return principal
+}
+
+func (s *Server) health(writer http.ResponseWriter, request *http.Request) {
+	writeJSON(writer, http.StatusOK, map[string]string{"status": "ok"})
+}
+
+func (s *Server) upsertAsset(writer http.ResponseWriter, request *http.Request) {
+	principal := principalFrom(request)
+	assetID := request.PathValue("asset_id")
+	var body struct {
+		Name     string                  `json:"name"`
+		Type     string                  `json:"type"`
+		Platform string                  `json:"platform"`
+		Owner    execution.OwnerSnapshot `json:"owner"`
+	}
+	if err := s.decodeJSON(writer, request, &body); err != nil {
+		return
+	}
+	asset := execution.AssetContext{ID: assetID, Name: body.Name, Type: body.Type, Platform: body.Platform, Owner: body.Owner}
+	if err := s.store.UpsertAsset(request.Context(), principal.OrganizationID, principal.Subject, asset); err != nil {
+		s.writeStoreError(writer, request, err)
+		return
+	}
+	writeJSON(writer, http.StatusOK, asset)
+}
+
+type createJobRequest struct {
+	AssetID       string                   `json:"asset_id"`
+	Deadline      time.Time                `json:"deadline"`
+	ExecutionMode execution.ExecutionMode  `json:"execution_mode"`
+	Target        execution.Target         `json:"target"`
+	Ruleset       execution.RulesetRef     `json:"ruleset"`
+	Policy        execution.PolicyRef      `json:"policy"`
+	Evidence      execution.EvidencePolicy `json:"evidence"`
+}
+
+type leaseResponse struct {
+	Job   execution.ScanJob `json:"job"`
+	Lease leaseView         `json:"lease"`
+}
+
+type leaseView struct {
+	ID             string    `json:"id"`
+	Attempt        uint64    `json:"attempt"`
+	JobID          string    `json:"job_id"`
+	OrganizationID string    `json:"organization_id"`
+	RunnerID       string    `json:"runner_id"`
+	AcquiredAt     time.Time `json:"acquired_at"`
+	ExpiresAt      time.Time `json:"expires_at"`
+}
+
+type acceptanceResponse struct {
+	Status  execution.AcceptanceStatus `json:"status"`
+	Receipt receiptView                `json:"receipt"`
+}
+
+type receiptView struct {
+	JobID            string                  `json:"job_id"`
+	OrganizationID   string                  `json:"organization_id"`
+	RunnerID         string                  `json:"runner_id"`
+	LeaseID          string                  `json:"lease_id"`
+	LeaseAttempt     uint64                  `json:"lease_attempt"`
+	IdempotencyKey   string                  `json:"idempotency_key"`
+	SubmissionDigest string                  `json:"submission_digest"`
+	EnvelopeDigest   string                  `json:"envelope_digest"`
+	Outcome          execution.ResultOutcome `json:"outcome"`
+	KeyID            string                  `json:"key_id"`
+	AcceptedAt       time.Time               `json:"accepted_at"`
+}
+
+func (s *Server) createJob(writer http.ResponseWriter, request *http.Request) {
+	principal := principalFrom(request)
+	var body createJobRequest
+	if err := s.decodeJSON(writer, request, &body); err != nil {
+		return
+	}
+	asset, err := s.store.GetAsset(request.Context(), principal.OrganizationID, body.AssetID)
+	if err != nil {
+		s.writeStoreError(writer, request, err)
+		return
+	}
+	jobID, err := randomID("job-")
+	if err != nil {
+		writeAPIError(writer, request, http.StatusInternalServerError, "internal_error", "the request could not be completed")
+		return
+	}
+	job := execution.ScanJob{SchemaVersion: execution.JobSchemaVersion, JobID: jobID, OrganizationID: principal.OrganizationID,
+		RequestedAt: s.clock().UTC(), RequestedBy: principal.Subject, Deadline: body.Deadline, ExecutionMode: body.ExecutionMode,
+		Asset: asset, Target: body.Target, Ruleset: body.Ruleset, Policy: body.Policy, Evidence: body.Evidence}
+	if err := s.store.CreateJob(request.Context(), job); err != nil {
+		s.writeStoreError(writer, request, err)
+		return
+	}
+	writeJSON(writer, http.StatusCreated, job)
+}
+
+func (s *Server) registerRunnerKey(writer http.ResponseWriter, request *http.Request) {
+	principal := principalFrom(request)
+	runnerID := request.PathValue("runner_id")
+	var body struct {
+		KeyID      string    `json:"key_id"`
+		Algorithm  string    `json:"algorithm"`
+		PublicKey  string    `json:"public_key_base64"`
+		ValidFrom  time.Time `json:"valid_from"`
+		ValidUntil time.Time `json:"valid_until"`
+	}
+	if err := s.decodeJSON(writer, request, &body); err != nil {
+		return
+	}
+	publicKey, err := base64.StdEncoding.Strict().DecodeString(body.PublicKey)
+	if err != nil || len(publicKey) != ed25519.PublicKeySize {
+		writeAPIError(writer, request, http.StatusBadRequest, "invalid_request", "public_key_base64 must contain one Ed25519 public key")
+		return
+	}
+	key := execution.RunnerVerificationKey{OrganizationID: principal.OrganizationID, RunnerID: runnerID, KeyID: body.KeyID,
+		Algorithm: body.Algorithm, PublicKey: ed25519.PublicKey(publicKey), ValidFrom: body.ValidFrom, ValidUntil: body.ValidUntil}
+	if err := s.store.RegisterRunnerKey(request.Context(), principal.Subject, key); err != nil {
+		s.writeStoreError(writer, request, err)
+		return
+	}
+	writeJSON(writer, http.StatusCreated, map[string]any{"runner_id": runnerID, "key_id": body.KeyID, "algorithm": body.Algorithm, "valid_from": body.ValidFrom, "valid_until": body.ValidUntil})
+}
+
+func (s *Server) leaseJob(writer http.ResponseWriter, request *http.Request) {
+	principal := principalFrom(request)
+	var body struct {
+		RunnerVersion string                  `json:"runner_version"`
+		ExecutionMode execution.ExecutionMode `json:"execution_mode"`
+		TTLSeconds    int                     `json:"ttl_seconds"`
+	}
+	if err := s.decodeJSON(writer, request, &body); err != nil {
+		return
+	}
+	if body.TTLSeconds < 30 || body.TTLSeconds > 3600 {
+		writeAPIError(writer, request, http.StatusBadRequest, "invalid_request", "ttl_seconds must be between 30 and 3600")
+		return
+	}
+	leased, err := s.store.LeaseNextJob(request.Context(), principal.OrganizationID, principal.Subject, body.RunnerVersion,
+		body.ExecutionMode, s.clock().UTC(), time.Duration(body.TTLSeconds)*time.Second, s.compatibility)
+	if errors.Is(err, postgres.ErrNoJobAvailable) {
+		writer.WriteHeader(http.StatusNoContent)
+		return
+	}
+	if err != nil {
+		s.writeStoreError(writer, request, err)
+		return
+	}
+	writeJSON(writer, http.StatusOK, leaseResponse{Job: leased.Job, Lease: leaseView{
+		ID: leased.Lease.ID, Attempt: leased.Lease.Attempt, JobID: leased.Lease.JobID,
+		OrganizationID: leased.Lease.OrganizationID, RunnerID: leased.Lease.RunnerID,
+		AcquiredAt: leased.Lease.AcquiredAt, ExpiresAt: leased.Lease.ExpiresAt,
+	}})
+}
+
+func (s *Server) acceptResult(writer http.ResponseWriter, request *http.Request) {
+	principal := principalFrom(request)
+	body, err := s.readBody(writer, request)
+	if err != nil {
+		return
+	}
+	submission, err := execution.ParseResultSubmission(body)
+	if err != nil {
+		writeAPIError(writer, request, http.StatusBadRequest, "invalid_request", "result submission is invalid")
+		return
+	}
+	if submission.Envelope.OrganizationID != principal.OrganizationID || submission.Envelope.Runner.ID != principal.Subject {
+		writeAPIError(writer, request, http.StatusForbidden, "forbidden", "result tenant or runner does not match the authenticated principal")
+		return
+	}
+	decision, err := s.store.AcceptResult(request.Context(), principal.OrganizationID, submission, s.clock().UTC(), s.compatibility)
+	if err != nil {
+		s.writeStoreError(writer, request, err)
+		return
+	}
+	receipt := decision.Receipt
+	writeJSON(writer, http.StatusOK, acceptanceResponse{Status: decision.Status, Receipt: receiptView{
+		JobID: receipt.JobID, OrganizationID: receipt.OrganizationID, RunnerID: receipt.RunnerID,
+		LeaseID: receipt.LeaseID, LeaseAttempt: receipt.LeaseAttempt, IdempotencyKey: receipt.IdempotencyKey,
+		SubmissionDigest: receipt.SubmissionDigest, EnvelopeDigest: receipt.EnvelopeDigest, Outcome: receipt.Outcome,
+		KeyID: receipt.KeyID, AcceptedAt: receipt.AcceptedAt,
+	}})
+}
+
+func (s *Server) decodeJSON(writer http.ResponseWriter, request *http.Request, target any) error {
+	body, err := s.readBody(writer, request)
+	if err != nil {
+		return err
+	}
+	decoder := json.NewDecoder(bytes.NewReader(body))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(target); err != nil {
+		writeAPIError(writer, request, http.StatusBadRequest, "invalid_request", "request body must be valid JSON with only documented fields")
+		return err
+	}
+	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
+		writeAPIError(writer, request, http.StatusBadRequest, "invalid_request", "request body must contain exactly one JSON value")
+		return errors.New("multiple JSON values")
+	}
+	return nil
+}
+
+func (s *Server) readBody(writer http.ResponseWriter, request *http.Request) ([]byte, error) {
+	mediaType, _, err := mime.ParseMediaType(request.Header.Get("Content-Type"))
+	if err != nil || mediaType != "application/json" {
+		writeAPIError(writer, request, http.StatusUnsupportedMediaType, "unsupported_media_type", "Content-Type must be application/json")
+		return nil, errors.New("unsupported media type")
+	}
+	limited := http.MaxBytesReader(writer, request.Body, s.maxBodyBytes)
+	body, err := io.ReadAll(limited)
+	if err != nil {
+		var sizeError *http.MaxBytesError
+		if errors.As(err, &sizeError) {
+			writeAPIError(writer, request, http.StatusRequestEntityTooLarge, "request_too_large", "request body exceeds the configured limit")
+		} else {
+			writeAPIError(writer, request, http.StatusBadRequest, "invalid_request", "request body could not be read")
+		}
+		return nil, err
+	}
+	if len(body) == 0 {
+		writeAPIError(writer, request, http.StatusBadRequest, "invalid_request", "request body is required")
+		return nil, errors.New("empty request body")
+	}
+	return body, nil
+}
+
+func (s *Server) writeStoreError(writer http.ResponseWriter, request *http.Request, err error) {
+	switch {
+	case errors.Is(err, postgres.ErrNotFound):
+		writeAPIError(writer, request, http.StatusNotFound, "not_found", "the requested resource was not found")
+	case errors.Is(err, postgres.ErrRunnerNotReady):
+		writeAPIError(writer, request, http.StatusConflict, "runner_not_ready", "runner has no active registered verification key")
+	case errors.Is(err, postgres.ErrInvalidInput):
+		writeAPIError(writer, request, http.StatusBadRequest, "invalid_request", "the request failed deterministic validation")
+	case errors.Is(err, context.DeadlineExceeded):
+		writeAPIError(writer, request, http.StatusGatewayTimeout, "deadline_exceeded", "the request deadline was exceeded")
+	default:
+		writeAPIError(writer, request, http.StatusInternalServerError, "internal_error", "the request could not be completed")
+	}
+}
+
+func (s *Server) requestID(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		requestID, err := randomID("req-")
+		if err != nil {
+			http.Error(writer, "internal error", http.StatusInternalServerError)
+			return
+		}
+		writer.Header().Set("X-Request-ID", requestID)
+		next.ServeHTTP(writer, request.WithContext(context.WithValue(request.Context(), requestIDContextKey{}, requestID)))
+	})
+}
+
+func (s *Server) securityHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		writer.Header().Set("Cache-Control", "no-store")
+		writer.Header().Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
+		writer.Header().Set("Referrer-Policy", "no-referrer")
+		writer.Header().Set("X-Content-Type-Options", "nosniff")
+		next.ServeHTTP(writer, request)
+	})
+}
+
+func writeJSON(writer http.ResponseWriter, status int, value any) {
+	writer.Header().Set("Content-Type", "application/json")
+	writer.WriteHeader(status)
+	_ = json.NewEncoder(writer).Encode(value)
+}
+
+func writeAPIError(writer http.ResponseWriter, request *http.Request, status int, code, message string) {
+	requestID, _ := request.Context().Value(requestIDContextKey{}).(string)
+	writeJSON(writer, status, map[string]any{"error": map[string]string{"code": code, "message": message}, "request_id": requestID})
+}
+
+func randomID(prefix string) (string, error) {
+	var value [16]byte
+	if _, err := rand.Read(value[:]); err != nil {
+		return "", fmt.Errorf("control plane: generate identifier: %w", err)
+	}
+	return prefix + hex.EncodeToString(value[:]), nil
+}

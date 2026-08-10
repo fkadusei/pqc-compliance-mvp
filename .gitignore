@@ -7,5 +7,6 @@
 /test-results/
 *.db
 .env
+.api-credentials.json
 .env.*
 !.env.example

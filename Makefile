@@ -1,8 +1,10 @@
-.PHONY: build build-db test fuzz demo portfolio-test postgres-config postgres-up postgres-stop postgres-migrate postgres-test
+.PHONY: build build-db build-api test fuzz demo portfolio-test postgres-config postgres-up postgres-stop postgres-migrate postgres-test
 build:
 	env GOCACHE=$(CURDIR)/.cache/go-build go build -o bin/pqcscan ./cmd/pqcscan
 build-db:
 	env GOCACHE=$(CURDIR)/.cache/go-build go build -o bin/pqcscan-db ./cmd/pqcscan-db
+build-api:
+	env GOCACHE=$(CURDIR)/.cache/go-build go build -o bin/pqcscan-api ./cmd/pqcscan-api
 test:
 	env GOCACHE=$(CURDIR)/.cache/go-build go test ./...
 fuzz:
@@ -24,4 +26,4 @@ postgres-stop:
 postgres-migrate: build-db
 	./bin/pqcscan-db migrate
 postgres-test:
-	env GOCACHE=$(CURDIR)/.cache/go-build go test -tags=postgres_integration ./internal/storage/postgres -run TestPostgresControlPlaneLifecycle -v
+	env GOCACHE=$(CURDIR)/.cache/go-build go test -tags=postgres_integration ./internal/storage/postgres ./internal/controlplane -run 'Test(PostgresControlPlaneLifecycle|AuthenticatedPostgresLifecycle)' -v
