@@ -43,6 +43,8 @@ Start with a modular control-plane service, a separate scanner worker, PostgreSQ
 
 Development and evaluation can use Docker Compose. Production packaging should use signed OCI images and a Helm chart supporting Kubernetes and OpenShift. Stateful services may be external customer-managed or cloud-managed endpoints.
 
+The development PostgreSQL profile binds only to localhost and separates administrative migration credentials from the restricted application role. Forced row-level security and organization-bearing composite keys protect normal runtime queries from missing tenant predicates; the authenticated API must still derive the tenant context and is the authorization boundary. See `POSTGRES_DEVELOPMENT.md` and ADR 0028.
+
 Provider interfaces should cover:
 
 - SQL persistence: PostgreSQL.

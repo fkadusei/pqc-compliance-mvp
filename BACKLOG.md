@@ -19,5 +19,5 @@
 | PQC-015 | P0 | Version ScanJob and ScanResultEnvelope | Strict schemas bind organization, immutable target, rules/policy, evidence, runner, and report; credentials/paths are rejected |
 | PQC-016 | P1 | Extract reusable scan engine (complete in v0.21) | CLI and future workers call the same orchestration package with equivalent normalized report semantics |
 | PQC-017 | P1 | Authenticate remote results and prevent replay (contract complete in v0.22) | Leases, workload identity, compatibility, idempotency, server receipt time, and signed result design are tested |
-| PQC-018 | P1 | Add organization-scoped PostgreSQL control plane | Single-tenant-first API persists authorized assets, immutable jobs/results, policy, owners, and audit events with tenant constraints |
+| PQC-018 | P1 | Add organization-scoped PostgreSQL control plane (storage foundation complete in v0.23) | Authenticated single-tenant-first API uses the implemented tenant-scoped assets, jobs, leases, keys, results, receipts, and audit repository without exposing PostgreSQL directly |
 | PQC-019 | P2 | Package portable deployment | Docker Compose evaluation and signed OCI/Helm/OpenShift paths support external Postgres/object storage and disconnected mirroring |

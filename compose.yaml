@@ -1,0 +1,30 @@
+name: pqcscan-development
+
+services:
+  postgres:
+    image: postgres:17-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${PQC_POSTGRES_ADMIN_USER:?set PQC_POSTGRES_ADMIN_USER in .env}
+      POSTGRES_PASSWORD: ${PQC_POSTGRES_ADMIN_PASSWORD:?set PQC_POSTGRES_ADMIN_PASSWORD in .env}
+      POSTGRES_DB: ${PQC_POSTGRES_DB:?set PQC_POSTGRES_DB in .env}
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256 --data-checksums
+      PQC_POSTGRES_APP_PASSWORD: ${PQC_POSTGRES_APP_PASSWORD:?set PQC_POSTGRES_APP_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:${PQC_POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pqcscan-postgres-data:/var/lib/postgresql/data
+      - ./deploy/postgres/init:/docker-entrypoint-initdb.d:ro
+      - ./internal/storage/postgres/migrations:/pqcscan-migrations:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+    security_opt:
+      - no-new-privileges:true
+    shm_size: 128mb
+
+volumes:
+  pqcscan-postgres-data:

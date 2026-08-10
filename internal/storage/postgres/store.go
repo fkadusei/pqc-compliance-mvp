@@ -1,0 +1,592 @@
+package postgres
+
+import (
+	"context"
+	"crypto/ed25519"
+	"crypto/rand"
+	"database/sql"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/example/pqcscan/internal/execution"
+)
+
+var (
+	ErrNoJobAvailable = errors.New("postgres control plane: no compatible job available")
+	ErrNotFound       = errors.New("postgres control plane: record not found")
+	ErrRunnerNotReady = errors.New("postgres control plane: runner has no active registered verification key")
+
+	organizationIDPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`)
+	assetIDPattern        = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`)
+	runnerIDPattern       = organizationIDPattern
+)
+
+// Store persists hosted control-plane state. The supplied database handle must
+// use the restricted pqcscan_app role for runtime operations; migrations use a
+// separate administrative handle.
+type Store struct {
+	db *sql.DB
+}
+
+const maxTransactionAttempts = 4
+
+type Organization struct {
+	ID   string
+	Name string
+}
+
+type LeasedJob struct {
+	Job        execution.ScanJob
+	Lease      execution.ResultLease
+	JobVersion int64
+}
+
+func New(db *sql.DB) (*Store, error) {
+	if db == nil {
+		return nil, errors.New("postgres control plane: database is required")
+	}
+	return &Store{db: db}, nil
+}
+
+// UpsertOrganization is an explicit provisioning operation. Its caller must
+// enforce organization-administrator authorization before invoking it.
+func (s *Store) UpsertOrganization(ctx context.Context, organization Organization) error {
+	if err := validateOrganizationID(organization.ID); err != nil {
+		return err
+	}
+	organization.Name = strings.TrimSpace(organization.Name)
+	if len(organization.Name) == 0 || len(organization.Name) > 256 {
+		return errors.New("postgres control plane: organization name must be 1-256 characters")
+	}
+	return s.withTenantTx(ctx, organization.ID, sql.LevelSerializable, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, `INSERT INTO organizations(id,name)
+			VALUES($1,$2)
+			ON CONFLICT(id) DO UPDATE SET name=EXCLUDED.name,updated_at=now()`, organization.ID, organization.Name)
+		if err != nil {
+			return fmt.Errorf("upsert organization: %w", err)
+		}
+		return nil
+	})
+}
+
+// UpsertAsset records governed metadata. Jobs retain their own immutable owner
+// snapshot; this row represents the current directory-backed asset record.
+func (s *Store) UpsertAsset(ctx context.Context, organizationID string, asset execution.AssetContext) error {
+	if err := validateOrganizationID(organizationID); err != nil {
+		return err
+	}
+	if err := validateAsset(asset); err != nil {
+		return err
+	}
+	return s.withTenantTx(ctx, organizationID, sql.LevelSerializable, func(tx *sql.Tx) error {
+		var canonicalID string
+		err := tx.QueryRowContext(ctx, `SELECT id FROM assets WHERE organization_id=$1 AND lower(id)=lower($2)`, organizationID, asset.ID).Scan(&canonicalID)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("upsert asset: inspect identity: %w", err)
+		}
+		if canonicalID != "" && canonicalID != asset.ID {
+			return fmt.Errorf("postgres control plane: asset id conflicts by case with existing asset %q", canonicalID)
+		}
+		_, err = tx.ExecContext(ctx, `INSERT INTO assets(
+			organization_id,id,name,type,platform,owner_directory_id,owner_name,owner_email,owner_team
+		) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)
+		ON CONFLICT(organization_id,id) DO UPDATE SET
+			name=EXCLUDED.name,type=EXCLUDED.type,platform=EXCLUDED.platform,
+			owner_directory_id=EXCLUDED.owner_directory_id,owner_name=EXCLUDED.owner_name,
+			owner_email=EXCLUDED.owner_email,owner_team=EXCLUDED.owner_team,updated_at=now()`,
+			organizationID, asset.ID, asset.Name, asset.Type, asset.Platform, asset.Owner.DirectoryID,
+			asset.Owner.Name, asset.Owner.Email, asset.Owner.Team)
+		if err != nil {
+			return fmt.Errorf("upsert asset: %w", err)
+		}
+		return nil
+	})
+}
+
+// CreateJob persists a validated immutable job only when its asset snapshot
+// matches the current governed asset record.
+func (s *Store) CreateJob(ctx context.Context, job execution.ScanJob) error {
+	if err := execution.ValidateJob(job); err != nil {
+		return err
+	}
+	body, err := json.Marshal(job)
+	if err != nil {
+		return fmt.Errorf("create scan job: encode job: %w", err)
+	}
+	return s.withTenantTx(ctx, job.OrganizationID, sql.LevelSerializable, func(tx *sql.Tx) error {
+		var current execution.AssetContext
+		err := tx.QueryRowContext(ctx, `SELECT id,name,type,platform,owner_directory_id,owner_name,owner_email,owner_team
+			FROM assets WHERE organization_id=$1 AND id=$2`, job.OrganizationID, job.Asset.ID).Scan(
+			&current.ID, &current.Name, &current.Type, &current.Platform, &current.Owner.DirectoryID,
+			&current.Owner.Name, &current.Owner.Email, &current.Owner.Team)
+		if errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("create scan job: asset %q: %w", job.Asset.ID, ErrNotFound)
+		}
+		if err != nil {
+			return fmt.Errorf("create scan job: load asset: %w", err)
+		}
+		if current != job.Asset {
+			return errors.New("create scan job: asset or owner snapshot does not match governed asset record")
+		}
+		_, err = tx.ExecContext(ctx, `INSERT INTO scan_jobs(
+			organization_id,id,asset_id,state,execution_mode,requested_at,deadline,requested_by,job_schema_version,job_json
+		) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+			job.OrganizationID, job.JobID, job.Asset.ID, execution.JobQueued, job.ExecutionMode,
+			job.RequestedAt, job.Deadline, job.RequestedBy, job.SchemaVersion, body)
+		if err != nil {
+			return fmt.Errorf("create scan job: %w", err)
+		}
+		return nil
+	})
+}
+
+// RegisterRunnerKey stores only a public verification key. Private runner keys
+// must remain in the runner's platform keystore or KMS.
+func (s *Store) RegisterRunnerKey(ctx context.Context, key execution.RunnerVerificationKey) error {
+	if err := validateRunnerKey(key); err != nil {
+		return err
+	}
+	return s.withTenantTx(ctx, key.OrganizationID, sql.LevelSerializable, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, `INSERT INTO runner_keys(
+			organization_id,runner_id,key_id,algorithm,public_key,valid_from,valid_until,revoked_at
+		) VALUES($1,$2,$3,$4,$5,$6,$7,$8)`, key.OrganizationID, key.RunnerID, key.KeyID,
+			key.Algorithm, []byte(key.PublicKey), key.ValidFrom, key.ValidUntil, nullableTime(key.RevokedAt))
+		if err != nil {
+			return fmt.Errorf("register runner key: %w", err)
+		}
+		return nil
+	})
+}
+
+// LeaseNextJob expires stale work and atomically acquires the oldest compatible
+// queued job. SKIP LOCKED allows several workers to lease without duplication.
+func (s *Store) LeaseNextJob(ctx context.Context, organizationID, runnerID, runnerVersion string, mode execution.ExecutionMode, now time.Time, ttl time.Duration, compatibility execution.CompatibilityPolicy) (LeasedJob, error) {
+	if err := validateOrganizationID(organizationID); err != nil {
+		return LeasedJob{}, err
+	}
+	if !runnerIDPattern.MatchString(runnerID) {
+		return LeasedJob{}, errors.New("postgres control plane: invalid runner id")
+	}
+	if mode != execution.ExecutionManaged && mode != execution.ExecutionConnector && mode != execution.ExecutionCI {
+		return LeasedJob{}, errors.New("postgres control plane: invalid execution mode")
+	}
+	if strings.TrimSpace(runnerVersion) == "" || !versionAllowed(compatibility.RunnerVersions, runnerVersion) {
+		return LeasedJob{}, errors.New("postgres control plane: runner version is not compatible")
+	}
+	if now.IsZero() || !isUTC(now) {
+		return LeasedJob{}, errors.New("postgres control plane: lease time must be a non-zero UTC timestamp")
+	}
+	if ttl < 30*time.Second || ttl > time.Hour {
+		return LeasedJob{}, errors.New("postgres control plane: lease duration must be between 30 seconds and 1 hour")
+	}
+	var leased LeasedJob
+	err := s.withTenantTx(ctx, organizationID, sql.LevelSerializable, func(tx *sql.Tx) error {
+		var runnerReady bool
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(
+			SELECT 1 FROM runner_keys WHERE organization_id=$1 AND runner_id=$2
+			AND valid_from <= $3 AND valid_until >= $3 AND (revoked_at IS NULL OR revoked_at > $3)
+		)`, organizationID, runnerID, now).Scan(&runnerReady); err != nil {
+			return fmt.Errorf("lease scan job: verify runner registration: %w", err)
+		}
+		if !runnerReady {
+			return ErrRunnerNotReady
+		}
+		if _, err := tx.ExecContext(ctx, `WITH expired AS (
+			UPDATE scan_leases SET active=false,version=version+1
+			WHERE organization_id=$1 AND active AND expires_at < $2
+			RETURNING job_id
+		) UPDATE scan_jobs AS jobs SET
+			state=CASE WHEN jobs.deadline > $2 THEN 'QUEUED' ELSE 'FAILED' END,
+			version=jobs.version+1,updated_at=$2
+		FROM expired WHERE jobs.organization_id=$1 AND jobs.id=expired.job_id AND jobs.state='RUNNING'`, organizationID, now); err != nil {
+			return fmt.Errorf("lease scan job: expire stale leases: %w", err)
+		}
+
+		var jobJSON []byte
+		var jobID string
+		err := tx.QueryRowContext(ctx, `SELECT id,job_json,version FROM scan_jobs
+			WHERE organization_id=$1 AND state='QUEUED' AND execution_mode=$2 AND deadline>$3
+			ORDER BY requested_at,id FOR UPDATE SKIP LOCKED LIMIT 1`, organizationID, mode, now).Scan(&jobID, &jobJSON, &leased.JobVersion)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrNoJobAvailable
+		}
+		if err != nil {
+			return fmt.Errorf("lease scan job: select candidate: %w", err)
+		}
+		job, err := execution.ParseJob(jobJSON)
+		if err != nil {
+			return fmt.Errorf("lease scan job: invalid stored job %q: %w", jobID, err)
+		}
+		var attempt uint64
+		if err := tx.QueryRowContext(ctx, `SELECT COALESCE(MAX(attempt),0)+1 FROM scan_leases WHERE organization_id=$1 AND job_id=$2`, organizationID, jobID).Scan(&attempt); err != nil {
+			return fmt.Errorf("lease scan job: determine attempt: %w", err)
+		}
+		leaseID, err := randomID("lease-")
+		if err != nil {
+			return err
+		}
+		expiresAt := now.Add(ttl)
+		if expiresAt.After(job.Deadline) {
+			expiresAt = job.Deadline
+		}
+		if !expiresAt.After(now) {
+			return ErrNoJobAvailable
+		}
+		_, err = tx.ExecContext(ctx, `INSERT INTO scan_leases(
+			organization_id,id,job_id,runner_id,attempt,acquired_at,expires_at
+		) VALUES($1,$2,$3,$4,$5,$6,$7)`, organizationID, leaseID, jobID, runnerID, attempt, now, expiresAt)
+		if err != nil {
+			return fmt.Errorf("lease scan job: create lease: %w", err)
+		}
+		result, err := tx.ExecContext(ctx, `UPDATE scan_jobs SET state='RUNNING',version=version+1,updated_at=$1
+			WHERE organization_id=$2 AND id=$3 AND state='QUEUED' AND version=$4`, now, organizationID, jobID, leased.JobVersion)
+		if err != nil {
+			return fmt.Errorf("lease scan job: transition job: %w", err)
+		}
+		if err := requireOneRow(result, "lease scan job: concurrent job transition"); err != nil {
+			return err
+		}
+		leased.Job = job
+		leased.JobVersion++
+		leased.Lease = execution.ResultLease{ID: leaseID, Attempt: attempt, JobID: jobID,
+			OrganizationID: organizationID, RunnerID: runnerID, AcquiredAt: now, ExpiresAt: expiresAt, Active: true}
+		return insertAudit(ctx, tx, organizationID, "runner", runnerID, "scan_job.leased", "scan_job", jobID,
+			map[string]any{"lease_id": leaseID, "attempt": attempt, "expires_at": expiresAt})
+	})
+	if err != nil {
+		return LeasedJob{}, err
+	}
+	return leased, nil
+}
+
+// AcceptResult verifies and commits a signed submission while holding the job
+// row lock. The result, receipt, inactive lease, and terminal state are one
+// transaction, so an API response can never outrun durable acceptance.
+func (s *Store) AcceptResult(ctx context.Context, organizationID string, submission execution.ResultSubmission, receivedAt time.Time, compatibility execution.CompatibilityPolicy) (execution.AcceptanceDecision, error) {
+	if err := validateOrganizationID(organizationID); err != nil {
+		return execution.AcceptanceDecision{}, err
+	}
+	if submission.Envelope.OrganizationID != organizationID {
+		return execution.AcceptanceDecision{}, errors.New("accept result: authenticated organization does not match submission")
+	}
+	if receivedAt.IsZero() || !isUTC(receivedAt) {
+		return execution.AcceptanceDecision{}, errors.New("accept result: received time must be a non-zero UTC timestamp")
+	}
+	var decision execution.AcceptanceDecision
+	err := s.withTenantTx(ctx, organizationID, sql.LevelSerializable, func(tx *sql.Tx) error {
+		var state execution.JobState
+		var jobJSON []byte
+		var jobVersion int64
+		err := tx.QueryRowContext(ctx, `SELECT state,job_json,version FROM scan_jobs
+			WHERE organization_id=$1 AND id=$2 FOR UPDATE`, organizationID, submission.Envelope.JobID).Scan(&state, &jobJSON, &jobVersion)
+		if errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("accept result: job: %w", ErrNotFound)
+		}
+		if err != nil {
+			return fmt.Errorf("accept result: load job: %w", err)
+		}
+		job, err := execution.ParseJob(jobJSON)
+		if err != nil {
+			return fmt.Errorf("accept result: invalid stored job: %w", err)
+		}
+		lease, leaseVersion, err := loadLease(ctx, tx, organizationID, submission.LeaseID)
+		if err != nil {
+			return err
+		}
+		key, err := loadRunnerKey(ctx, tx, organizationID, submission.Envelope.Runner.ID, submission.KeyID)
+		if err != nil {
+			return err
+		}
+		receipt, err := loadReceipt(ctx, tx, organizationID, submission.Envelope.JobID, submission.IdempotencyKey)
+		if err != nil {
+			return err
+		}
+		decision, err = execution.AcceptResultSubmission(execution.AcceptanceInput{
+			ReceivedAt: receivedAt, JobState: state, Job: job, Lease: lease, Key: key,
+			Compatibility: compatibility, ExistingReceipt: receipt,
+		}, submission)
+		if err != nil {
+			return err
+		}
+		if decision.Status == execution.AcceptanceDuplicate {
+			return nil
+		}
+		submissionJSON, err := json.Marshal(submission)
+		if err != nil {
+			return fmt.Errorf("accept result: encode submission: %w", err)
+		}
+		envelopeJSON, err := json.Marshal(submission.Envelope)
+		if err != nil {
+			return fmt.Errorf("accept result: encode envelope: %w", err)
+		}
+		reportJSON, err := json.Marshal(submission.Envelope.Report)
+		if err != nil {
+			return fmt.Errorf("accept result: encode report: %w", err)
+		}
+		receiptValue := decision.Receipt
+		_, err = tx.ExecContext(ctx, `INSERT INTO scan_results(
+			organization_id,job_id,outcome,result_schema_version,report_schema_version,runner_id,key_id,
+			envelope_digest,submission_json,envelope_json,report_json,accepted_at
+		) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`, organizationID, receiptValue.JobID,
+			receiptValue.Outcome, submission.Envelope.SchemaVersion, submission.Envelope.Report.SchemaVersion,
+			receiptValue.RunnerID, receiptValue.KeyID, receiptValue.EnvelopeDigest, submissionJSON, envelopeJSON,
+			reportJSON, receiptValue.AcceptedAt)
+		if err != nil {
+			return fmt.Errorf("accept result: persist result: %w", err)
+		}
+		_, err = tx.ExecContext(ctx, `INSERT INTO result_receipts(
+			organization_id,job_id,idempotency_key,runner_id,lease_id,lease_attempt,key_id,
+			submission_digest,envelope_digest,outcome,accepted_at
+		) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`, organizationID, receiptValue.JobID,
+			receiptValue.IdempotencyKey, receiptValue.RunnerID, receiptValue.LeaseID, receiptValue.LeaseAttempt,
+			receiptValue.KeyID, receiptValue.SubmissionDigest, receiptValue.EnvelopeDigest, receiptValue.Outcome,
+			receiptValue.AcceptedAt)
+		if err != nil {
+			return fmt.Errorf("accept result: persist receipt: %w", err)
+		}
+		leaseResult, err := tx.ExecContext(ctx, `UPDATE scan_leases SET active=false,version=version+1
+			WHERE organization_id=$1 AND id=$2 AND active AND version=$3`, organizationID, lease.ID, leaseVersion)
+		if err != nil {
+			return fmt.Errorf("accept result: close lease: %w", err)
+		}
+		if err := requireOneRow(leaseResult, "accept result: concurrent lease transition"); err != nil {
+			return err
+		}
+		jobResult, err := tx.ExecContext(ctx, `UPDATE scan_jobs SET state=$1,version=version+1,updated_at=$2
+			WHERE organization_id=$3 AND id=$4 AND state='RUNNING' AND version=$5`, receiptValue.Outcome,
+			receiptValue.AcceptedAt, organizationID, receiptValue.JobID, jobVersion)
+		if err != nil {
+			return fmt.Errorf("accept result: transition job: %w", err)
+		}
+		if err := requireOneRow(jobResult, "accept result: concurrent job transition"); err != nil {
+			return err
+		}
+		return insertAudit(ctx, tx, organizationID, "runner", receiptValue.RunnerID, "scan_result.accepted", "scan_job", receiptValue.JobID,
+			map[string]any{"lease_id": receiptValue.LeaseID, "attempt": receiptValue.LeaseAttempt,
+				"outcome": receiptValue.Outcome, "envelope_digest": receiptValue.EnvelopeDigest})
+	})
+	if err != nil {
+		return execution.AcceptanceDecision{}, err
+	}
+	return decision, nil
+}
+
+func (s *Store) withTenantTx(ctx context.Context, organizationID string, isolation sql.IsolationLevel, fn func(*sql.Tx) error) error {
+	for attempt := 1; attempt <= maxTransactionAttempts; attempt++ {
+		err := s.runTenantTx(ctx, organizationID, isolation, fn)
+		if err == nil {
+			return nil
+		}
+		if !isRetryableTransactionError(err) || attempt == maxTransactionAttempts {
+			return err
+		}
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+	}
+	return errors.New("postgres control plane: transaction retry limit exhausted")
+}
+
+func (s *Store) runTenantTx(ctx context.Context, organizationID string, isolation sql.IsolationLevel, fn func(*sql.Tx) error) error {
+	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{Isolation: isolation})
+	if err != nil {
+		return fmt.Errorf("postgres control plane: begin tenant transaction: %w", err)
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `SELECT set_config('app.organization_id',$1,true)`, organizationID); err != nil {
+		return fmt.Errorf("postgres control plane: set tenant context: %w", err)
+	}
+	if err := fn(tx); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("postgres control plane: commit tenant transaction: %w", err)
+	}
+	return nil
+}
+
+type sqlStateError interface {
+	SQLState() string
+}
+
+func isRetryableTransactionError(err error) bool {
+	var state sqlStateError
+	if !errors.As(err, &state) {
+		return false
+	}
+	switch state.SQLState() {
+	case "40001", "40P01":
+		return true
+	default:
+		return false
+	}
+}
+
+func loadLease(ctx context.Context, tx *sql.Tx, organizationID, leaseID string) (execution.ResultLease, int64, error) {
+	var lease execution.ResultLease
+	var attempt int64
+	var version int64
+	err := tx.QueryRowContext(ctx, `SELECT id,attempt,job_id,organization_id,runner_id,acquired_at,expires_at,active,version
+		FROM scan_leases WHERE organization_id=$1 AND id=$2 FOR UPDATE`, organizationID, leaseID).Scan(
+		&lease.ID, &attempt, &lease.JobID, &lease.OrganizationID, &lease.RunnerID, &lease.AcquiredAt,
+		&lease.ExpiresAt, &lease.Active, &version)
+	if errors.Is(err, sql.ErrNoRows) {
+		return execution.ResultLease{}, 0, fmt.Errorf("accept result: lease: %w", ErrNotFound)
+	}
+	if err != nil {
+		return execution.ResultLease{}, 0, fmt.Errorf("accept result: load lease: %w", err)
+	}
+	if attempt <= 0 {
+		return execution.ResultLease{}, 0, errors.New("accept result: stored lease attempt is invalid")
+	}
+	lease.Attempt = uint64(attempt)
+	lease.AcquiredAt = lease.AcquiredAt.UTC()
+	lease.ExpiresAt = lease.ExpiresAt.UTC()
+	return lease, version, nil
+}
+
+func loadRunnerKey(ctx context.Context, tx *sql.Tx, organizationID, runnerID, keyID string) (execution.RunnerVerificationKey, error) {
+	var key execution.RunnerVerificationKey
+	var publicKey []byte
+	var revokedAt sql.NullTime
+	err := tx.QueryRowContext(ctx, `SELECT organization_id,runner_id,key_id,algorithm,public_key,valid_from,valid_until,revoked_at
+		FROM runner_keys WHERE organization_id=$1 AND runner_id=$2 AND key_id=$3`, organizationID, runnerID, keyID).Scan(
+		&key.OrganizationID, &key.RunnerID, &key.KeyID, &key.Algorithm, &publicKey, &key.ValidFrom, &key.ValidUntil, &revokedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return execution.RunnerVerificationKey{}, fmt.Errorf("accept result: runner key: %w", ErrNotFound)
+	}
+	if err != nil {
+		return execution.RunnerVerificationKey{}, fmt.Errorf("accept result: load runner key: %w", err)
+	}
+	key.PublicKey = ed25519.PublicKey(append([]byte(nil), publicKey...))
+	key.ValidFrom = key.ValidFrom.UTC()
+	key.ValidUntil = key.ValidUntil.UTC()
+	if revokedAt.Valid {
+		key.RevokedAt = revokedAt.Time.UTC()
+	}
+	return key, nil
+}
+
+func loadReceipt(ctx context.Context, tx *sql.Tx, organizationID, jobID, idempotencyKey string) (*execution.ResultReceipt, error) {
+	var receipt execution.ResultReceipt
+	var attempt int64
+	err := tx.QueryRowContext(ctx, `SELECT job_id,organization_id,runner_id,lease_id,lease_attempt,idempotency_key,
+		submission_digest,envelope_digest,outcome,key_id,accepted_at FROM result_receipts
+		WHERE organization_id=$1 AND job_id=$2 AND idempotency_key=$3`, organizationID, jobID, idempotencyKey).Scan(
+		&receipt.JobID, &receipt.OrganizationID, &receipt.RunnerID, &receipt.LeaseID, &attempt,
+		&receipt.IdempotencyKey, &receipt.SubmissionDigest, &receipt.EnvelopeDigest, &receipt.Outcome,
+		&receipt.KeyID, &receipt.AcceptedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("accept result: load receipt: %w", err)
+	}
+	if attempt <= 0 {
+		return nil, errors.New("accept result: stored receipt attempt is invalid")
+	}
+	receipt.LeaseAttempt = uint64(attempt)
+	receipt.AcceptedAt = receipt.AcceptedAt.UTC()
+	return &receipt, nil
+}
+
+func insertAudit(ctx context.Context, tx *sql.Tx, organizationID, actorType, actorID, action, objectType, objectID string, details any) error {
+	body, err := json.Marshal(details)
+	if err != nil {
+		return fmt.Errorf("write audit event: encode details: %w", err)
+	}
+	_, err = tx.ExecContext(ctx, `INSERT INTO audit_events(
+		organization_id,actor_type,actor_id,action,object_type,object_id,details
+	) VALUES($1,$2,$3,$4,$5,$6,$7)`, organizationID, actorType, actorID, action, objectType, objectID, body)
+	if err != nil {
+		return fmt.Errorf("write audit event: %w", err)
+	}
+	return nil
+}
+
+func requireOneRow(result sql.Result, message string) error {
+	rows, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("%s: inspect update: %w", message, err)
+	}
+	if rows != 1 {
+		return fmt.Errorf("%s: expected one row, updated %d", message, rows)
+	}
+	return nil
+}
+
+func validateOrganizationID(value string) error {
+	if !organizationIDPattern.MatchString(value) {
+		return errors.New("postgres control plane: invalid organization id")
+	}
+	return nil
+}
+
+func validateAsset(asset execution.AssetContext) error {
+	if !assetIDPattern.MatchString(asset.ID) {
+		return errors.New("postgres control plane: invalid asset id")
+	}
+	if len(strings.TrimSpace(asset.Name)) == 0 || len(asset.Name) > 256 || len(strings.TrimSpace(asset.Platform)) == 0 || len(asset.Platform) > 128 {
+		return errors.New("postgres control plane: asset name and platform are required and bounded")
+	}
+	if asset.Type != "repository" && asset.Type != "tls-endpoint" {
+		return errors.New("postgres control plane: unsupported asset type")
+	}
+	if strings.TrimSpace(asset.Owner.DirectoryID) == "" || strings.TrimSpace(asset.Owner.Name) == "" || len(asset.Owner.Name) > 256 || len(asset.Owner.Email) < 3 || len(asset.Owner.Email) > 320 || !strings.Contains(asset.Owner.Email, "@") {
+		return errors.New("postgres control plane: governed owner directory id, name, and email are required")
+	}
+	return nil
+}
+
+func validateRunnerKey(key execution.RunnerVerificationKey) error {
+	if err := validateOrganizationID(key.OrganizationID); err != nil {
+		return err
+	}
+	if !runnerIDPattern.MatchString(key.RunnerID) || !runnerIDPattern.MatchString(key.KeyID) {
+		return errors.New("postgres control plane: invalid runner or key id")
+	}
+	if key.Algorithm != execution.SignatureEd25519 || len(key.PublicKey) != ed25519.PublicKeySize {
+		return errors.New("postgres control plane: runner key must be an Ed25519 public key")
+	}
+	if key.ValidFrom.IsZero() || key.ValidUntil.IsZero() || !isUTC(key.ValidFrom) || !isUTC(key.ValidUntil) || !key.ValidUntil.After(key.ValidFrom) {
+		return errors.New("postgres control plane: runner key validity must use ordered non-zero UTC timestamps")
+	}
+	if !key.RevokedAt.IsZero() && !isUTC(key.RevokedAt) {
+		return errors.New("postgres control plane: runner key revocation time must be UTC")
+	}
+	return nil
+}
+
+func nullableTime(value time.Time) any {
+	if value.IsZero() {
+		return nil
+	}
+	return value
+}
+
+func randomID(prefix string) (string, error) {
+	buffer := make([]byte, 16)
+	if _, err := rand.Read(buffer); err != nil {
+		return "", fmt.Errorf("postgres control plane: generate id: %w", err)
+	}
+	return prefix + hex.EncodeToString(buffer), nil
+}
+
+func isUTC(value time.Time) bool {
+	_, offset := value.Zone()
+	return offset == 0
+}
+
+func versionAllowed(allowed []string, version string) bool {
+	for _, candidate := range allowed {
+		if strings.TrimSpace(candidate) == version {
+			return true
+		}
+	}
+	return false
+}

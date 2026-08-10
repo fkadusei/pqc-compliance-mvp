@@ -1,0 +1,81 @@
+# PostgreSQL control-plane development
+
+The PostgreSQL slice is the hosted system-of-record foundation. It does not replace the local SQLite history used by `pqcscan scan`; it supports future authenticated web/API job creation, isolated runners, and durable result acceptance.
+
+## Local prerequisites
+
+- Docker Desktop with the engine running.
+- Go 1.25 or newer.
+- The pgx `database/sql` driver in `go.mod`.
+
+Create the local environment file and replace both example passwords with different random development-only values:
+
+```sh
+cp .env.example .env
+chmod 600 .env
+```
+
+The Compose port binds only to `127.0.0.1`. `.env` is ignored by Git. Never reuse these credentials outside local development, commit them, paste them into issues, or place them in report output.
+
+Validate and start PostgreSQL:
+
+```sh
+docker compose config --quiet
+docker compose up -d postgres
+docker compose ps
+docker compose logs --tail 50 postgres
+```
+
+The first empty-volume startup creates a SCRAM-authenticated administrative role from `.env`, a separate restricted `pqcscan_app` runtime role, and applies every ordered migration. A dedicated migration grants the application role only explicit DML access and revokes access to migration history. It cannot create database objects or automatically inherit access to tables added later.
+
+## Migration model
+
+SQL migrations live in `internal/storage/postgres/migrations` and are embedded in the Go binary. `ApplyMigrations` acquires a session-level PostgreSQL advisory lock, applies each new migration in a serializable transaction, records its SHA-256 checksum, and refuses a changed migration that was already recorded. Apply migrations with the administrative connection; never grant migration privileges to the runtime application role.
+
+The initial Docker entrypoint is only bootstrap convenience for a new local volume. Existing volumes must use the migration runner. Production deployments must run the same migration artifact as a controlled pre-deployment job with backup, rollback, and compatibility procedures.
+
+Build and run the migration utility with an administrative DSN supplied through the environment, never a command-line argument:
+
+```sh
+make build-db
+export PQC_POSTGRES_ADMIN_DSN="host=127.0.0.1 port=5432 dbname=pqcscan user=pqcscan_admin password=YOUR_ADMIN_PASSWORD sslmode=disable"
+./bin/pqcscan-db migrate
+```
+
+`sslmode=disable` is acceptable only for the localhost development container. Managed, dedicated, BYOC, and on-premises production connections must verify TLS according to the customer deployment policy.
+
+## Runtime transaction boundary
+
+Every runtime operation starts a transaction and sets `app.organization_id` locally for that transaction. Row-level security is enabled and forced on all hosted business tables. Composite primary/foreign keys also carry `organization_id`, so result, receipt, lease, key, job, and asset relationships cannot cross an organization.
+
+The runtime role is a defense-in-depth database identity, not a replacement for API authorization. The future API must derive the organization from its authenticated session and must never accept an arbitrary tenant ID from a browser body or query parameter.
+
+Job leasing uses `FOR UPDATE SKIP LOCKED`, one active-lease uniqueness, monotonically increasing attempts, a registered active runner key, a compatible runner version, and optimistic job/lease versions. The shared transaction boundary retries PostgreSQL serialization failures (`40001`) and deadlock victims (`40P01`) at most three times after the first attempt; other errors fail immediately. Signed result acceptance locks the job, reloads the authoritative job, lease, runner key, and prior receipt, invokes the deterministic validator, then writes the signed submission, immutable report/envelope, unique receipt, closed lease, terminal job state, and audit event in one serializable transaction.
+
+Private runner keys are never accepted or stored. `runner_keys.public_key` contains only a 32-byte Ed25519 public verification key. Production runners must keep private signing keys in an approved platform keystore, Vault, HSM, or KMS integration.
+
+## Live integration test
+
+The tagged integration suite is opt-in so ordinary `go test ./...` never requires a database. It creates a random organization and removes it afterward. It verifies default-deny RLS without tenant context, governed asset/job/key creation, tampered-signature rollback, atomic signed-result persistence, retained signature evidence, exact idempotent retries, and two-runner lease contention.
+
+```sh
+export PQC_POSTGRES_ADMIN_TEST_DSN="$PQC_POSTGRES_ADMIN_DSN"
+export PQC_POSTGRES_APP_TEST_DSN="host=127.0.0.1 port=5432 dbname=pqcscan user=pqcscan_app password=YOUR_APP_PASSWORD sslmode=disable"
+make postgres-test
+```
+
+Do not point the integration test at production. Although it uses a randomized organization and scoped cleanup, it performs real writes and concurrency operations.
+
+## Stop and reset
+
+Stop the service without removing data:
+
+```sh
+docker compose stop postgres
+```
+
+`docker compose down -v` deletes the local PostgreSQL volume and all control-plane data. Use it only when intentionally resetting a disposable development database.
+
+## Production differences
+
+The Compose topology is for evaluation only. Production requires managed or customer-operated PostgreSQL with encrypted transport, managed secrets, backups and point-in-time recovery, monitored capacity, least-privileged migration/runtime identities, HA as required, private networking, audit export, and a pinned/signed image supply chain. Application connections must use bounded pools and TLS verification. Direct database access by browsers, scanners, or customer repository code is prohibited.

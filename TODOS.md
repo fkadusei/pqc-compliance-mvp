@@ -20,6 +20,7 @@ This is the maintained execution queue. `BACKLOG.md` contains the longer product
 - [x] v0.20 native C/C++ OpenSSL and C#/.NET Tree-sitter adapters with bounded redaction, safe constant propagation, and lexical fallback
 - [x] v0.21 reusable repository/TLS engine with injected collection dependencies and clock, while preserving CLI/report/history behavior
 - [x] v0.22 signed result submissions with tenant-scoped leases, registered runner keys, compatibility gates, server receipts, and deterministic replay/idempotency decisions
+- [x] v0.23 PostgreSQL control-plane persistence with schema/RLS, checksummed migrations, registered-runner leasing, atomic result/receipt transitions, runtime grants, transaction retries, and live integration coverage
 
 ## Architecture guardrail — completed foundation only
 
@@ -27,7 +28,7 @@ This is the maintained execution queue. `BACKLOG.md` contains the longer product
 - [x] **P0: Portable deployment decision.** One codebase supports future SaaS, dedicated, BYOC, on-premises, air-gapped, hybrid connector, and CI profiles with separate control and scan planes.
 - [x] **P0: Versioned execution boundary.** Strict `ScanJob` and `ScanResultEnvelope` 1.0.0 schemas bind organization, immutable target, runner, policy/rules, and evidence mode while forbidding clone URLs, credentials, and local paths.
 - [x] **P1: Reusable engine extraction.** Repository/TLS collection, suppression, policy, summaries, conclusions, and normalized report construction now run through `internal/engine`; CLI output and SQLite remain adapters.
-- [x] **P1: Result authentication and replay design.** Signed submissions bind the envelope to the current lease attempt and runner key; acceptance checks compatibility, server time, revocation, deadlines, and exact idempotent retries before a future transactional persistence layer.
+- [x] **P1: Result authentication and replay design.** Signed submissions bind the envelope to the current lease attempt and runner key; acceptance checks compatibility, server time, revocation, deadlines, and exact idempotent retries, while PostgreSQL now persists acceptance atomically.
 
 ## Next — trustworthy semantic inventory
 
@@ -55,7 +56,7 @@ This is the maintained execution queue. `BACKLOG.md` contains the longer product
 - [ ] SARIF output and configurable CI exit policy
 - [ ] Container image and CI/CD scanners
 - [ ] Signed CryptoDB bundles and policy profiles
-- [ ] Single-tenant-first, organization-scoped PostgreSQL control plane with authenticated API/UI separation
+- [ ] Authenticated organization-scoped control-plane API/UI on the completed PostgreSQL storage foundation
 - [ ] Managed worker, outbound customer connector, and CI result upload using the execution contracts
 - [ ] Docker Compose evaluation topology, then signed OCI and Helm/OpenShift packaging
 - [ ] Air-gap installation/update design with signed offline rules and image mirroring
