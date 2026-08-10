@@ -298,7 +298,7 @@ func validResult() ScanResultEnvelope {
 	completed := started.Add(time.Minute)
 	report := model.Report{
 		SchemaVersion: "1.4.0",
-		ToolVersion:   "0.19.0",
+		ToolVersion:   "0.20.0",
 		GeneratedAt:   completed,
 		Target:        "example/payments-api@0123456789abcdef0123456789abcdef01234567",
 		Asset: model.Asset{
@@ -317,7 +317,7 @@ func validResult() ScanResultEnvelope {
 		OrganizationID: "organization-001",
 		AssetID:        "payments-api",
 		Outcome:        OutcomeCompleted,
-		Runner:         RunnerIdentity{ID: "runner-001", Version: "0.19.0", Mode: ExecutionManaged},
+		Runner:         RunnerIdentity{ID: "runner-001", Version: "0.20.0", Mode: ExecutionManaged},
 		StartedAt:      started,
 		CompletedAt:    completed,
 		Target: TargetIdentity{

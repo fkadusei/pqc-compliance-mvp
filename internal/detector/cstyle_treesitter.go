@@ -3,11 +3,13 @@
 package detector
 
 import (
-	"regexp"
 	"sort"
 	"strings"
 
 	tree_sitter "github.com/tree-sitter/go-tree-sitter"
+	tree_sitter_c_sharp "github.com/tree-sitter/tree-sitter-c-sharp/bindings/go"
+	tree_sitter_c "github.com/tree-sitter/tree-sitter-c/bindings/go"
+	tree_sitter_cpp "github.com/tree-sitter/tree-sitter-cpp/bindings/go"
 	tree_sitter_java "github.com/tree-sitter/tree-sitter-java/bindings/go"
 	tree_sitter_javascript "github.com/tree-sitter/tree-sitter-javascript/bindings/go"
 	tree_sitter_typescript "github.com/tree-sitter/tree-sitter-typescript/bindings/go"
@@ -60,10 +62,15 @@ func newNativeCStyleAnalyzer(extension string, source []byte) (Analyzer, bool) {
 		aliasSource = sanitized
 	}
 	aliases := map[string]string{}
-	if extension == ".java" {
+	switch {
+	case extension == ".java":
 		aliases = javaAliases(string(aliasSource))
-	} else {
+	case nativeJavaScriptExtension(extension):
 		aliases = javaScriptAliases(string(aliasSource))
+	case extension == ".cs":
+		aliases = csharpAliases(string(aliasSource))
+	case nativeCFamilyExtension(extension):
+		aliases = cFamilyAliases(string(aliasSource))
 	}
 
 	facts := map[int][]string{}
@@ -132,7 +139,7 @@ func nativeCallFact(node *tree_sitter.Node, source []byte, aliases map[string]st
 	for len(stack) > 0 {
 		current := stack[len(stack)-1]
 		stack = stack[:len(stack)-1]
-		if nativeStringNode(extension, current.Kind()) {
+		if nativeFactStringNode(extension, current.Kind()) {
 			value := nativeNodeText(current, source)
 			if !safeCryptoLiteral(value) {
 				start, end := int(current.StartByte())-callStart, int(current.EndByte())-callStart
@@ -159,19 +166,14 @@ func nativeCallFact(node *tree_sitter.Node, source []byte, aliases map[string]st
 	return normalizeCStyleCallFact(string(fact), aliases)
 }
 
-func safeCryptoLiteral(raw string) bool {
-	value := strings.TrimSpace(raw)
-	value = strings.Trim(value, "'\"`")
-	if value == "" || len(value) > 96 {
-		return false
-	}
-	return safeCryptoLiteralPattern.MatchString(value)
-}
-
-var safeCryptoLiteralPattern = regexp.MustCompile(`(?i)^(?:rsa|ec|dh|ecdh|ecdsa|x25519|ed25519|p-(?:256|384|521)|prime256v1|secp[0-9a-z]+|nistp\d+|aes(?:-\d+)?-gcm|aes/gcm/nopadding|chacha20-poly1305|sha-?\d+|hmacsha\d+|sha\d+withrsa|rsa/ecb/oaepwithsha-\d+andmgf1padding|rsa-(?:oaep|pss)|ecdhe-(?:rsa|ecdsa)|ml[-_]?(?:kem|dsa)(?:[-_]?\d+)?|x25519mlkem\d+|kyber\d*|dilithium\d*|sphincs[0-9a-z_+.-]*|rs(?:256|384|512)|es(?:256|384|512)|eddsa|pkcs\d+)$`)
-
 func nativeLanguage(extension string) (*tree_sitter.Language, string, bool) {
 	switch extension {
+	case ".c", ".h":
+		return tree_sitter.NewLanguage(tree_sitter_c.Language()), "c-tree-sitter-v1", true
+	case ".cc", ".cpp", ".hpp":
+		return tree_sitter.NewLanguage(tree_sitter_cpp.Language()), "cpp-tree-sitter-v1", true
+	case ".cs":
+		return tree_sitter.NewLanguage(tree_sitter_c_sharp.Language()), "csharp-tree-sitter-v1", true
 	case ".java":
 		return tree_sitter.NewLanguage(tree_sitter_java.Language()), "java-tree-sitter-v1", true
 	case ".js", ".jsx":
@@ -215,10 +217,21 @@ func nativeCommentNode(kind string) bool {
 }
 
 func nativeStringNode(extension, kind string) bool {
-	if extension == ".java" {
+	switch {
+	case extension == ".java":
 		return kind == "string_literal" || kind == "character_literal"
+	case nativeCFamilyExtension(extension):
+		return kind == "string_literal" || kind == "char_literal" || kind == "concatenated_string"
+	case extension == ".cs":
+		return kind == "string_literal" || kind == "verbatim_string_literal" || kind == "raw_string_literal" || kind == "character_literal" ||
+			kind == "string_content" || kind == "interpolation_quote" || kind == "interpolation_start" || kind == "escape_sequence"
+	default:
+		return kind == "string" || kind == "string_fragment" || kind == "regex"
 	}
-	return kind == "string" || kind == "string_fragment" || kind == "regex"
+}
+
+func nativeFactStringNode(extension, kind string) bool {
+	return nativeStringNode(extension, kind) || extension == ".cs" && kind == "interpolated_string_expression"
 }
 
 func blankNativeNode(output []byte, node *tree_sitter.Node) {
@@ -237,10 +250,16 @@ func blankNativeNode(output []byte, node *tree_sitter.Node) {
 }
 
 func nativeCallNode(extension, kind string) bool {
-	if extension == ".java" {
+	switch {
+	case extension == ".java":
 		return kind == "method_invocation" || kind == "object_creation_expression"
+	case nativeCFamilyExtension(extension):
+		return kind == "call_expression"
+	case extension == ".cs":
+		return kind == "invocation_expression" || kind == "object_creation_expression"
+	default:
+		return kind == "call_expression" || kind == "new_expression"
 	}
-	return kind == "call_expression" || kind == "new_expression"
 }
 
 func nativeCallCallee(extension string, node *tree_sitter.Node, source []byte) string {
@@ -254,6 +273,15 @@ func nativeCallCallee(extension string, node *tree_sitter.Node, source []byte) s
 			return object + "." + name
 		}
 		return name
+	}
+	if nativeCFamilyExtension(extension) {
+		return nativeNodeText(node.ChildByFieldName("function"), source)
+	}
+	if extension == ".cs" {
+		if node.Kind() == "object_creation_expression" {
+			return "new " + nativeNodeText(node.ChildByFieldName("type"), source)
+		}
+		return nativeNodeText(node.ChildByFieldName("function"), source)
 	}
 	if node.Kind() == "new_expression" {
 		return "new " + nativeNodeText(node.ChildByFieldName("constructor"), source)
@@ -273,7 +301,8 @@ func nativeNodeText(node *tree_sitter.Node, source []byte) string {
 }
 
 func nativeCryptoCallee(extension, callee string) bool {
-	lower := strings.ToLower(strings.TrimSpace(strings.TrimPrefix(callee, "new ")))
+	canonical := strings.TrimSpace(strings.TrimPrefix(callee, "new "))
+	lower := strings.ToLower(canonical)
 	if lower == "" {
 		return false
 	}
@@ -295,6 +324,12 @@ func nativeCryptoCallee(extension, callee string) bool {
 			}
 		}
 		return false
+	}
+	if nativeCFamilyExtension(extension) {
+		return nativeCFamilyCryptoCallee(lower)
+	}
+	if extension == ".cs" {
+		return nativeCSharpCryptoCallee(canonical)
 	}
 	if strings.HasPrefix(lower, "crypto.") || strings.Contains(lower, ".crypto.") || strings.Contains(lower, "subtle.") || strings.HasPrefix(lower, "jsonwebtoken.") || strings.HasPrefix(lower, "jose.") {
 		return true
@@ -318,4 +353,54 @@ func nativeCryptoCallee(extension, callee string) bool {
 		"compactsign": true, "flattensign": true,
 	}
 	return javascriptAPIs[last]
+}
+
+func nativeJavaScriptExtension(extension string) bool {
+	switch extension {
+	case ".js", ".jsx", ".ts", ".tsx":
+		return true
+	default:
+		return false
+	}
+}
+
+func nativeCFamilyExtension(extension string) bool {
+	switch extension {
+	case ".c", ".cc", ".cpp", ".h", ".hpp":
+		return true
+	default:
+		return false
+	}
+}
+
+func nativeCFamilyCryptoCallee(callee string) bool {
+	name := strings.TrimSpace(callee)
+	for _, separator := range []string{"->", "::", "."} {
+		if index := strings.LastIndex(name, separator); index >= 0 {
+			name = name[index+len(separator):]
+		}
+	}
+	for _, prefix := range []string{
+		"evp_", "ssl_", "tls_", "rsa_", "ec_", "ecdsa_", "ecdh_", "dh_", "aes_", "oqs_",
+		"mlkem_", "ml_kem_", "mldsa_", "ml_dsa_", "kyber_", "dilithium_", "sphincs_",
+	} {
+		if strings.HasPrefix(name, prefix) {
+			return true
+		}
+	}
+	return false
+}
+
+func nativeCSharpCryptoCallee(callee string) bool {
+	segments := strings.FieldsFunc(callee, func(r rune) bool { return r == '.' || r == ':' || r == '?' })
+	for _, segment := range segments {
+		name := segment
+		if generic := strings.IndexByte(name, '<'); generic >= 0 {
+			name = name[:generic]
+		}
+		if csharpCryptoType(name) {
+			return true
+		}
+	}
+	return false
 }

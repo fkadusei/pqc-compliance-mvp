@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.20.0 — 2026-08-09
+
+- Added pinned native Tree-sitter adapters for C, C++, headers, and C# with portable lexical fallback.
+- Added reviewed OpenSSL EVP/SSL/TLS and .NET RSA/ECDSA/ECDH/AES-GCM call extraction, plus named PQC call support.
+- Added bounded C# alias/local canonicalization and privacy-safe C `const char*` cipher/group propagation.
+- Upgraded CryptoDB to 1.3.0 with OpenSSL provider/cipher and active .NET operation patterns.
+- Added synthetic fixtures, invalid-source/non-cgo cases, lookalike and secret-canary regressions, expanded fuzz seeds, and external portfolio differentials.
+
 ## 0.7.0 — 2026-08-09
 
 - Validates every JSON report against embedded Draft 2020-12 schema 1.4.0 before writing.

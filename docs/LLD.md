@@ -63,7 +63,9 @@ Go uses the standard `go/parser`, `go/ast`, and `go/printer` packages. Comment s
 
 Java, JavaScript/JSX, and TypeScript/TSX use pinned official grammars through `go-tree-sitter` when cgo is enabled. A complete syntax tree is required; timeouts and error trees fall back to the portable lexical-semantic adapter. Parsing has a size-scaled 250 ms–3 s deadline. The native walk is iterative, accepts at most 200,000 syntax nodes, 1,024 crypto-relevant calls, and 16 KiB per call fact, and emits facts only for recognized JCA/JCE, Node `crypto`, `jsonwebtoken`, `jose`, or named PQC APIs. Java typed receiver/static-import aliases and JavaScript module aliases are canonicalized. Comment and descriptive-string nodes never become searchable observations. Algorithm-like literals remain in facts for deterministic CryptoDB matching; other string arguments are replaced with `<redacted>`. `CGO_ENABLED=0` retains the MEDIUM-confidence lexical implementation.
 
-The same offset-preserving comment filter covers C, C++, C#, and Rust before rule matching. A quote-aware line filter handles `#`, `;`, and `!` comment conventions for supported shell, Ruby, YAML, TOML, INI, properties, and OpenSSL-style configuration files. This layer intentionally preserves quoted markers and active directives; repository integration tests assert that comment-only crypto produces no findings.
+C, C++, and C# use pinned official grammars through the same bounded native walker. C/C++ accepts call expressions only from reviewed OpenSSL EVP/SSL/TLS, RSA, EC/ECDSA/ECDH, AES, OQS, and named PQC families. C# accepts invocations and object construction for reviewed `System.Security.Cryptography` types and named PQC APIs. C# `using` aliases, typed locals, and directly inferred crypto locals are canonicalized. C/C++ may propagate a `const char*` into a call only when the complete concatenated value is at most 512 bytes and every cipher/group token matches a strict allowlist; arbitrary values are not propagated. String arguments otherwise use the same redaction policy. Function pointers, macros that hide calls, reflection, complex reassignments, arbitrary wrappers, and dynamic algorithm construction are intentionally outside this local semantic pass.
+
+The offset-preserving lexical comment filter remains the fallback for C, C++, C#, and Rust. A quote-aware line filter handles `#`, `;`, and `!` comment conventions for supported shell, Ruby, YAML, TOML, INI, properties, and OpenSSL-style configuration files. This layer intentionally preserves quoted markers and active directives; repository integration tests assert that comment-only crypto produces no findings.
 
 ## Policy logic
 
@@ -89,7 +91,7 @@ Hosted jobs default to `metadata-only`, whose maximum snippet length is zero. An
 
 - Table tests for policy precedence and error behavior.
 - Synthetic cross-language fixtures for RSA, ECC/ECDSA/ECDH, AES-GCM, ML-KEM, and ML-DSA.
-- Native Java, JavaScript, JSX, TypeScript, and TSX tests cover aliases, typed receivers, multiline calls, descriptive-string suppression, template interpolation, JWT bindings, call budgets, secret-canary redaction, and non-cgo fallback.
+- Native Java, JavaScript, JSX, TypeScript, TSX, C, C++, and C# tests cover aliases, typed receivers, multiline calls, descriptive-string suppression, template/interpolated calls, OpenSSL TLS constants, lookalike rejection, call budgets, secret-canary redaction, invalid syntax, and non-cgo fallback.
 - Repository integration test asserting every fixture algorithm is found.
 - External five-repository acceptance harness validates status, Python/config coverage, two key-marker findings, and JSON/HTML canary safety.
 - Next: golden JSON/HTML and end-to-end CLI tests.

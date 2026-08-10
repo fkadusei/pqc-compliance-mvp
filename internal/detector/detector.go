@@ -64,7 +64,7 @@ func cStyleExtension(ext string) bool {
 
 func nativeCStyleExtension(ext string) bool {
 	switch ext {
-	case ".java", ".js", ".jsx", ".ts", ".tsx":
+	case ".java", ".js", ".jsx", ".ts", ".tsx", ".c", ".cc", ".cpp", ".h", ".hpp", ".cs":
 		return true
 	default:
 		return false

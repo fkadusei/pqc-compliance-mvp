@@ -21,7 +21,7 @@ jobs:
           go-version: "1.25.x"
           cache: true
       - run: go test -race ./...
-      - run: CGO_ENABLED=0 go test ./internal/detector ./internal/scanner/repository
+      - run: CGO_ENABLED=0 go test ./internal/detector ./internal/scanner/repository ./internal/execution
       - run: go test -run '^TestScanFileAllocationBudget$' -bench '^BenchmarkScanFileMemory$' -benchmem ./internal/scanner/repository
 
   fuzz:

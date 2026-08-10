@@ -17,6 +17,7 @@ This is the maintained execution queue. `BACKLOG.md` contains the longer product
 - [x] v0.10–v0.17 deduplication, suppressions, certificate/TLS posture, dark mode, SQLite history, comparisons, manifest inventory, and decision-trust hardening
 - [x] v0.18 native Java/JavaScript/TypeScript Tree-sitter adapters with bounded, redacted semantic facts and lexical fallback
 - [x] v0.19 foundation: non-drift product principles, portable deployment architecture, strict scan job/result envelopes, and state-machine/schema tests
+- [x] v0.20 native C/C++ OpenSSL and C#/.NET Tree-sitter adapters with bounded redaction, safe constant propagation, and lexical fallback
 
 ## Architecture guardrail — completed foundation only
 
@@ -30,7 +31,7 @@ This is the maintained execution queue. `BACKLOG.md` contains the longer product
 
 - [x] **P0: Evidence safety hardening.** Added persistent CI fuzz budgets, allocation instrumentation, and marker-only PKCS#12/JKS container canaries.
 - [x] **P1: Java, JavaScript, and TypeScript Tree-sitter adapters.** Native grammar adapters resolve crypto-relevant calls, typed/import aliases, multiline arguments, comments, descriptive strings, JSX/TSX, and bounded redacted facts; cgo-disabled and invalid-source builds retain lexical fallback.
-- [ ] **P1: C/C++ and C# adapters.** Cover OpenSSL EVP and .NET cryptography APIs.
+- [x] **P1: C/C++ and C# adapters.** Native grammars cover reviewed OpenSSL EVP/SSL/TLS and .NET RSA/ECDSA/ECDH/AES-GCM calls, with validated C cipher/group constant propagation, C# alias/type normalization, redaction, budgets, and non-cgo fallback.
 - [x] **P1: Finding deduplication.** Collapse repeated line-level signals into distinct cryptographic uses without losing locations.
 - [x] **P1: Suppressions.** Versioned suppression file with owner, justification, expiry, unused tracking, and non-suppressible key markers.
 

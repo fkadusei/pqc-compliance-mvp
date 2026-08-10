@@ -52,7 +52,7 @@ Managed SaaS, dedicated managed, customer-cloud/BYOC, on-premises, air-gapped, h
 ## Data flow
 
 1. The user explicitly supplies either a local repository path or an authorized TLS `host:port` target.
-2. The repository scanner walks supported source files and skips dependencies/build metadata. Native syntax adapters extract crypto-relevant call facts for supported languages while bounded lexical adapters remain as an explicit fallback. The certificate scanner separately buffers only public PEM `CERTIFICATE` blocks and rejects ambiguous DER automatically.
+2. The repository scanner walks supported source files and skips dependencies/build metadata. Native syntax adapters extract crypto-relevant call facts for Python, Java, JavaScript/TypeScript, C/C++, and C# while Go uses its standard AST; bounded lexical adapters remain an explicit fallback. The certificate scanner separately buffers only public PEM `CERTIFICATE` blocks and rejects ambiguous DER automatically.
 3. The scanner records discovered, scanned, deliberately skipped, unsupported, and failed file counts.
 4. Versioned CryptoDB rules evaluate bounded searchable evidence and normalized semantic facts. Native semantic facts redact non-algorithm string arguments before entering the result model.
 5. The manifest collector separately inventories recognized declared cryptographic libraries as CBOM components; declarations never become algorithm-use findings.
@@ -103,4 +103,4 @@ The CLI packages become reusable workers behind an authenticated control plane. 
 
 ## Current validation boundary
 
-The v0.18 acceptance boundary covers Python and native Java/JavaScript/TypeScript parsing, Go AST analysis, lexical C/OpenSSL and .NET analysis, TLS configuration, classical/PQC coexistence, a no-crypto negative control, and private-key canaries. Native Java/JavaScript/TypeScript findings are restricted to crypto-relevant calls and suppress comments, descriptive strings, imports, and unrelated calls. Portfolio success establishes regression coverage for these fixtures; it does not prove data-flow completeness, dynamic runtime use, or correctness of every unsupported-language fallback.
+The v0.20 acceptance boundary covers Python, native Java/JavaScript/TypeScript, native C/C++ OpenSSL, native C#/.NET, Go AST analysis, TLS configuration, classical/PQC coexistence, a no-crypto negative control, and private-key canaries. Native findings are restricted to reviewed crypto-relevant calls and suppress comments, descriptive strings, imports, declarations, unrelated calls, and unvalidated string propagation. Portfolio success establishes regression coverage for these fixtures; it does not prove whole-program data-flow completeness, dynamic runtime use, function-pointer/reflection resolution, or correctness of every unsupported-language fallback.

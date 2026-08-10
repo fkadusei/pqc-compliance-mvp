@@ -1,5 +1,15 @@
 # Validation Record
 
+## Scanner v0.20.0 native C/C++ OpenSSL and C#/.NET semantics — 2026-08-09
+
+The full package suite, full race-enabled suite, `go vet ./...`, and `CGO_ENABLED=0` detector/repository/execution suites passed with pinned C 0.23.4, C++ 0.23.4, and C# 0.23.5 grammars. Native regression tests cover OpenSSL EVP key generation, provider AES-GCM, SSL/TLS cipher and group configuration, C/C++ headers, C# factory calls, object construction, typed and inferred locals, `using` aliases, active sign/derive operations, interpolated calls, unrelated lookalikes, invalid syntax, parser budgets, non-cgo fallback, and secret-canary redaction.
+
+The C-style fuzz campaign now seeds C, C++, headers, and C# alongside Java/JavaScript/TypeScript. A 10-second run completed approximately 202,000 executions without a crash or invariant failure. Strict algorithm-list tests retain bounded colon-separated cipher/group values but reject a mixed list containing a secret canary. C constant propagation accepts only complete concatenated `const char*` values that pass this allowlist; arbitrary strings remain unresolved and do not enter semantic facts.
+
+The external five-repository portfolio remained RED, YELLOW, RED, GRAY, and RED with finding totals 16, 30, 22, 0, and 2. The repo3 differential from v0.18 replaced lexical C/.NET provenance with native HIGH-confidence facts and added exactly three previously unreported active operations: C# RSA signing, ECDSA signing, and ECDH key derivation. No comments, declarations, or descriptive strings were added. JSON and HTML private-key canaries remained clean.
+
+The independent `pqc_test` portfolio remained YELLOW with complete candidate-file coverage and 36 findings. Its detector mix included four native C and eight native C# findings. A previous five-line standalone TLS cipher-string cluster became two call-bound facts on the actual `SSL_CTX_set_cipher_list` invocation, while newly recognized C# sign/derive operations remained distinct. Coverage stayed at 46 discovered files, 30 source files analyzed, four manifests analyzed, 12 intentionally ignored files, zero unsupported/source/manifest/certificate failures, and three safely ignored non-certificate PEM candidates.
+
 ## Scanner v0.19.0 web-ready execution foundation — 2026-08-09
 
 The scanner-first product principles, portable SaaS/dedicated/BYOC/on-premises/air-gapped deployment architecture, and ADRs 0023–0024 were reviewed against the original design brief. The resulting boundary retains the standalone CLI, normalized CBOM/report, deterministic readiness engine, private-key prohibition, PostgreSQL-before-graph strategy, and the rule that AI cannot set or override readiness.

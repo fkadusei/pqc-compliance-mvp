@@ -3,6 +3,7 @@ package detector
 import (
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -32,6 +33,9 @@ func newCStyleAnalyzer(extension string, source []byte) (Analyzer, bool) {
 		detector = "csharp-lexical-v1"
 	case ".rs":
 		detector = "rust-lexical-v1"
+	case ".c", ".cc", ".cpp", ".h", ".hpp":
+		detector = "c-family-lexical-v1"
+		aliases = cFamilyAliases(string(sanitized))
 	default:
 		detector = "c-family-lexical-v1"
 	}
@@ -231,6 +235,102 @@ func javaScriptAliases(source string) map[string]string {
 	addJavaScriptLibraryAliases(aliases, source)
 	return aliases
 }
+
+func csharpAliases(source string) map[string]string {
+	aliases := map[string]string{}
+	usingAlias := regexp.MustCompile(`(?m)^\s*using\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(?:global::)?(?:System\.Security\.Cryptography\.)?([A-Za-z_][A-Za-z0-9_.]*)\s*;`)
+	for _, match := range usingAlias.FindAllStringSubmatch(source, -1) {
+		target := match[2]
+		if dot := strings.LastIndex(target, "."); dot >= 0 {
+			target = target[dot+1:]
+		}
+		if csharpCryptoType(target) {
+			aliases[match[1]] = target
+		}
+	}
+	typedVariable := regexp.MustCompile(`\b([A-Za-z_][A-Za-z0-9_]*)\s+([A-Za-z_][A-Za-z0-9_]*)\s*=`)
+	for _, match := range typedVariable.FindAllStringSubmatch(source, -1) {
+		if target, ok := csharpAliasTarget(match[1], aliases); ok {
+			aliases[match[2]] = target
+		}
+	}
+	inferredVariable := regexp.MustCompile(`\bvar\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(?:new\s+)?([A-Za-z_][A-Za-z0-9_]*)(?:\s*\.|\s*\()`)
+	for _, match := range inferredVariable.FindAllStringSubmatch(source, -1) {
+		if target, ok := csharpAliasTarget(match[2], aliases); ok {
+			aliases[match[1]] = target
+		}
+	}
+	return aliases
+}
+
+func csharpAliasTarget(value string, aliases map[string]string) (string, bool) {
+	if target, ok := aliases[value]; ok && csharpCryptoType(target) {
+		return target, true
+	}
+	return value, csharpCryptoType(value)
+}
+
+func csharpCryptoType(value string) bool {
+	switch value {
+	case "RSA", "ECDsa", "ECDiffieHellman", "ECDiffieHellmanCng", "AesGcm", "RSACng", "RSACryptoServiceProvider", "ECDsaCng":
+		return true
+	default:
+		lower := strings.ToLower(value)
+		return strings.Contains(lower, "mlkem") || strings.Contains(lower, "ml_kem") || strings.Contains(lower, "mldsa") || strings.Contains(lower, "ml_dsa")
+	}
+}
+
+var (
+	cStringAssignment = regexp.MustCompile(`(?ms)\b(?:static\s+)?(?:const\s+)?char\s*\*\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*((?:"(?:\\.|[^"\\])*"\s*)+);`)
+	cStringLiteral    = regexp.MustCompile(`"(?:\\.|[^"\\])*"`)
+)
+
+func cFamilyAliases(source string) map[string]string {
+	aliases := map[string]string{}
+	for _, match := range cStringAssignment.FindAllStringSubmatch(source, -1) {
+		if len(match[2]) > 4*1024 {
+			continue
+		}
+		var value strings.Builder
+		valid := true
+		for _, literal := range cStringLiteral.FindAllString(match[2], -1) {
+			decoded, err := strconv.Unquote(literal)
+			if err != nil {
+				valid = false
+				break
+			}
+			value.WriteString(decoded)
+		}
+		if valid && safeCryptoLiteral(value.String()) {
+			aliases[match[1]] = strconv.Quote(value.String())
+		}
+	}
+	return aliases
+}
+
+func safeCryptoLiteral(raw string) bool {
+	value := strings.TrimSpace(raw)
+	value = strings.Trim(value, "'\"`")
+	if value == "" || len(value) > 512 {
+		return false
+	}
+	if len(value) <= 96 && safeCryptoLiteralPattern.MatchString(value) {
+		return true
+	}
+	parts := strings.Split(value, ":")
+	if len(parts) < 2 || len(parts) > 32 {
+		return false
+	}
+	for _, part := range parts {
+		if !safeCryptoLiteralPattern.MatchString(part) && !safeTLSCipherTokenPattern.MatchString(part) {
+			return false
+		}
+	}
+	return true
+}
+
+var safeCryptoLiteralPattern = regexp.MustCompile(`(?i)^(?:rsa|ec|dh|ecdh|ecdsa|x25519|ed25519|p-(?:256|384|521)|prime256v1|secp[0-9a-z]+|nistp\d+|aes(?:-\d+)?-gcm|aes/gcm/nopadding|chacha20-poly1305|sha-?\d+|hmacsha\d+|sha\d+withrsa|rsa/ecb/oaepwithsha-\d+andmgf1padding|rsa-(?:oaep|pss)|ecdhe-(?:rsa|ecdsa)|ml[-_]?(?:kem|dsa)(?:[-_]?\d+)?|x25519mlkem\d+|kyber\d*|dilithium\d*|sphincs[0-9a-z_+.-]*|rs(?:256|384|512)|es(?:256|384|512)|eddsa|pkcs\d+)$`)
+var safeTLSCipherTokenPattern = regexp.MustCompile(`(?i)^(?:tls_)?(?:(?:ecdhe|dhe)-(?:rsa|ecdsa)-)?(?:aes(?:128|256)-(?:gcm|cbc)-sha(?:256|384)|chacha20-poly1305-sha256)$`)
 
 func addJavaScriptLibraryAliases(aliases map[string]string, source string) {
 	defaultOrNamespace := regexp.MustCompile(`(?m)\bimport\s+(?:\*\s+as\s+)?([A-Za-z_$][A-Za-z0-9_$]*)\s+from\s+["'](jsonwebtoken|jose)["']`)

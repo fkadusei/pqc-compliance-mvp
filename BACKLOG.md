@@ -4,7 +4,7 @@
 |---|---:|---|---|
 | PQC-001 | P0 | Extend schema validation into recurring CI artifacts | Every generated fixture/portfolio report validates and schema drift fails CI |
 | PQC-002 | P0 | Harden private-key pre-reader | Fuzz/canary tests prove bodies never enter result evidence |
-| PQC-003 | P0 | Add AST/Tree-sitter Go, Python, Java, JavaScript, and TypeScript adapters (complete through v0.18) | Calls resolved with file/line and fewer fixture false positives; C/C++ and C# remain |
+| PQC-003 | P0 | Add AST/Tree-sitter semantic adapters (complete through C/C++ and C# in v0.20) | Calls resolve with file/line, reviewed aliases/constants, explicit confidence, and portable fallback |
 | PQC-004 | P0 | Implement public certificate scanner | Bounded public PEM certificate metadata only; private-key blocks discarded and ambiguous DER rejected |
 | PQC-005 | P1 | Implement opt-in TLS scanner | Bounded probes, allowlist, SNI, no implicit network access |
 | PQC-006 | P1 | Add semantic coverage and confidence | Reports distinguish parsed calls, strings, comments, and fallback matches |

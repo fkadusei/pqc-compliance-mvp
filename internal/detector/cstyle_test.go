@@ -56,3 +56,33 @@ func TestInvalidCStyleSourceFallsBack(t *testing.T) {
 		t.Fatalf("expected fallback for unterminated source: %+v", got)
 	}
 }
+
+func TestCAndCSharpDetectorsHavePortableFallbacks(t *testing.T) {
+	tests := []struct {
+		path      string
+		source    string
+		detectors map[string]bool
+	}{
+		{"keys.c", "int main(void) { return EVP_PKEY_CTX_new_id(EVP_PKEY_RSA, NULL); }\n", map[string]bool{"c-tree-sitter-v1": true, "c-family-lexical-v1": true}},
+		{"keys.cpp", "auto key() { return EVP_PKEY_CTX_new_id(EVP_PKEY_RSA, nullptr); }\n", map[string]bool{"cpp-tree-sitter-v1": true, "c-family-lexical-v1": true}},
+		{"Service.cs", "class S { object Key() { return RSA.Create(); } }\n", map[string]bool{"csharp-tree-sitter-v1": true, "csharp-lexical-v1": true}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.path, func(t *testing.T) {
+			a := ForSource(tc.path, []byte(tc.source))
+			got := a.Analyze(1, tc.source)
+			if !tc.detectors[got.Detector] || len(got.Facts) == 0 {
+				t.Fatalf("unexpected detector or missing portable fact: %+v", got)
+			}
+		})
+	}
+}
+
+func TestInvalidCSharpSyntaxUsesLexicalFallback(t *testing.T) {
+	source := []byte("class S { object Key() { return RSA.Create();\n")
+	a := ForSource("Service.cs", source)
+	got := a.Analyze(1, string(source))
+	if got.Detector != "csharp-lexical-v1" || len(got.Facts) == 0 {
+		t.Fatalf("expected C# lexical fallback for incomplete syntax: %+v", got)
+	}
+}

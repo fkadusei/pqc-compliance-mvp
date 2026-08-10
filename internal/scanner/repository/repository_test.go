@@ -148,6 +148,80 @@ func TestJavaAndJavaScriptSemanticFindings(t *testing.T) {
 	}
 }
 
+func TestCAndCppOpenSSLSemanticFindings(t *testing.T) {
+	db, err := cryptodb.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+	cSource := `#include <openssl/evp.h>
+EVP_PKEY_CTX *ctx(void) { return EVP_PKEY_CTX_new_id(EVP_PKEY_RSA, NULL); }
+`
+	cppSource := `#include <openssl/evp.h>
+EVP_CIPHER *cipher() { return EVP_CIPHER_fetch(nullptr, "AES-256-GCM", nullptr); }
+`
+	if err := os.WriteFile(filepath.Join(root, "keys.c"), []byte(cSource), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "cipher.cpp"), []byte(cppSource), 0644); err != nil {
+		t.Fatal(err)
+	}
+	r := Scanner{DB: db}.Scan(context.Background(), scanner.Target{Path: root})
+	want := map[string]bool{"RSA": false, "AES-GCM": false}
+	for _, finding := range r.Findings {
+		if _, tracked := want[finding.Algorithm]; tracked {
+			want[finding.Algorithm] = true
+			native := finding.Confidence == "HIGH" && (finding.Detector == "c-tree-sitter-v1" || finding.Detector == "cpp-tree-sitter-v1")
+			fallback := finding.Confidence == "MEDIUM" && finding.Detector == "c-family-lexical-v1"
+			if !native && !fallback {
+				t.Fatalf("OpenSSL finding has unexpected detector provenance: %+v", finding)
+			}
+		}
+	}
+	for algorithm, found := range want {
+		if !found {
+			t.Fatalf("missing %s OpenSSL finding: %+v", algorithm, r.Findings)
+		}
+	}
+}
+
+func TestCSharpSemanticFindings(t *testing.T) {
+	db, err := cryptodb.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+	source := `using System.Security.Cryptography;
+class Service {
+  byte[] Sign(byte[] data) {
+    using var rsa = RSA.Create();
+    return rsa.SignData(data, HashAlgorithmName.SHA256, RSASignaturePadding.Pss);
+  }
+  object Cipher(byte[] key) { return new AesGcm(key); }
+}
+`
+	if err := os.WriteFile(filepath.Join(root, "Service.cs"), []byte(source), 0644); err != nil {
+		t.Fatal(err)
+	}
+	r := Scanner{DB: db}.Scan(context.Background(), scanner.Target{Path: root})
+	want := map[string]bool{"RSA": false, "AES-GCM": false}
+	for _, finding := range r.Findings {
+		if _, tracked := want[finding.Algorithm]; tracked {
+			want[finding.Algorithm] = true
+			native := finding.Detector == "csharp-tree-sitter-v1" && finding.Confidence == "HIGH"
+			fallback := finding.Detector == "csharp-lexical-v1" && finding.Confidence == "MEDIUM"
+			if !native && !fallback {
+				t.Fatalf("C# finding has unexpected detector provenance: %+v", finding)
+			}
+		}
+	}
+	for algorithm, found := range want {
+		if !found {
+			t.Fatalf("missing %s C# finding: %+v", algorithm, r.Findings)
+		}
+	}
+}
+
 func TestCommentOnlyCryptoProducesNoFindings(t *testing.T) {
 	db, err := cryptodb.Load()
 	if err != nil {

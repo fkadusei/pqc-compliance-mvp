@@ -40,7 +40,7 @@
 - Decision-trust hardening for private artifacts, certificate ingestion, coverage, history reads, and comparisons (complete in v0.17)
 - Native Java, JavaScript/JSX, and TypeScript/TSX Tree-sitter adapters with context-aware crypto-call filtering, alias/type normalization, bounded redacted facts, and portable fallback (complete in v0.18)
 - Product non-drift principles, portable enterprise deployment architecture, and strict tenant-neutral scan job/result envelopes (v0.19 foundation complete; not yet wired to CLI/API)
-- Native semantic adapters for C/C++ and C#
+- Native C/C++ OpenSSL and C#/.NET semantic adapters with reviewed call families, safe local aliases/constants, bounded redaction, and portable fallback (complete in v0.20)
 - Dependency/manifest and crypto-library inventory (direct declarations complete in v0.17; lockfiles/transitives remain)
 - Suppression file with owner, reason, and expiry
 - SARIF output, automated schema validation, semantic coverage metrics, golden report tests

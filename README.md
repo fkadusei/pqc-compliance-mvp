@@ -1,6 +1,6 @@
 # PQC Compliance MVP
 
-`pqcscan` is a deliberately small, local-first cryptographic inventory and post-quantum readiness scanner. Version 0.19.0 preserves the v0.18 native Java/JavaScript/TypeScript semantic work and adds strict, tenant-neutral execution contracts plus portable enterprise deployment guardrails without changing local scan behavior.
+`pqcscan` is a deliberately small, local-first cryptographic inventory and post-quantum readiness scanner. Version 0.20.0 adds native C/C++ OpenSSL and C#/.NET semantic scanning to the portable execution and deployment foundation established in v0.19.
 
 ## Status model
 
@@ -23,7 +23,7 @@ brew install tree-sitter tree-sitter-cli tree-sitter-python
 
 The current cgo adapter links the Homebrew libraries under `/opt/homebrew/opt`. Builds without cgo or on other operating systems compile with the `python-lexical-v1` fallback.
 
-Java, JavaScript/JSX, and TypeScript/TSX grammars are pinned Go module dependencies and compile with the official Go Tree-sitter binding when cgo is enabled. They do not require separate Homebrew grammar packages. `CGO_ENABLED=0` builds remain supported and use the portable lexical-semantic adapters for these languages.
+Java, JavaScript/JSX, TypeScript/TSX, C, C++, and C# grammars are pinned Go module dependencies and compile with the official Go Tree-sitter binding when cgo is enabled. They do not require separate Homebrew grammar packages. `CGO_ENABLED=0` builds remain supported and use the portable lexical-semantic adapters for these languages.
 
 ```sh
 make test
@@ -161,8 +161,9 @@ Suppressed findings remain in JSON and HTML with `suppressed` and `suppression_i
 - Owner email is report metadata and should be treated as personal data. A future notification service requires authenticated authorization, verified identities, opt-in policy, audit logging, and rate limiting.
 - Every JSON report is validated against the embedded schema before being written. A test guarantees the embedded schema matches `docs/schema/report.schema.json`.
 - Go source uses `go/parser`/AST to suppress comments, normalize import aliases, and emit full call facts with arguments. Parse failures fall back to MEDIUM-confidence patterns.
-- Java, JavaScript/JSX, and TypeScript/TSX use native Tree-sitter grammars when cgo is enabled. Only recognized crypto-relevant calls become HIGH-confidence semantic facts; comments, descriptive strings, imports, and unrelated calls do not create findings. Java typed receivers and static imports plus Node `crypto`, `jsonwebtoken`, and `jose` imports are canonicalized. Non-algorithm strings inside native facts are replaced with `<redacted>`. Invalid syntax, parser budgets, or non-cgo builds fall back to the MEDIUM-confidence lexical adapter.
-- C, C++, C#, and Rust line/block comments and shell, Ruby, YAML, TOML, INI, properties, and OpenSSL-style configuration comments are removed before rule matching. Quoted `#` characters and active configuration directives remain searchable.
+- Java, JavaScript/JSX, TypeScript/TSX, C/C++, and C# use native Tree-sitter grammars when cgo is enabled. Only recognized crypto-relevant calls become HIGH-confidence semantic facts; comments, descriptive strings, imports, declarations, and unrelated calls do not create findings. Java typed receivers and static imports, Node `crypto`/JWT imports, C# type/using/local aliases, and a bounded set of validated C `const char*` cipher/group lists are canonicalized. Non-algorithm strings inside native facts are replaced with `<redacted>`. Invalid syntax, parser budgets, or non-cgo builds fall back to the MEDIUM-confidence lexical adapter.
+- C/C++ native detection covers reviewed OpenSSL EVP, SSL/TLS, RSA, EC/ECDSA/ECDH, AES, OQS, and named PQC call families. C# native detection covers reviewed `System.Security.Cryptography` RSA, ECDSA/ECDH, and AES-GCM types plus named PQC APIs. It is local semantic extraction, not whole-program data flow: function pointers, reflection, arbitrary wrappers, complex reassignment, and dynamically constructed algorithm names can remain unknown.
+- Rust line/block comments and shell, Ruby, YAML, TOML, INI, properties, and OpenSSL-style configuration comments are removed before rule matching. Quoted `#` characters and active configuration directives remain searchable.
 - Findings prefer semantic-call evidence and retain a backward-compatible primary `location`. When multiple lines support the same cryptographic use, ordered `locations` are included in JSON and rendered together in HTML. Calls on different lines remain separate; multiple same-rule calls beginning on one line share the MVP's line-level identity.
 - Suppressions are deterministic policy inputs, not deletion rules. They exclude matched findings from readiness and active summary counts but preserve the full observation and governance record.
 - AES-GCM is inventoried as GREEN in the basic quantum-readiness dimension, but configuration, key size, implementation, and organizational policy still require validation.
