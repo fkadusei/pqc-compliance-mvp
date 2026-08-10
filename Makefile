@@ -1,6 +1,8 @@
-.PHONY: build test fuzz demo portfolio-test
+.PHONY: build build-db test fuzz demo portfolio-test postgres-config postgres-up postgres-stop postgres-migrate postgres-test
 build:
 	env GOCACHE=$(CURDIR)/.cache/go-build go build -o bin/pqcscan ./cmd/pqcscan
+build-db:
+	env GOCACHE=$(CURDIR)/.cache/go-build go build -o bin/pqcscan-db ./cmd/pqcscan-db
 test:
 	env GOCACHE=$(CURDIR)/.cache/go-build go test ./...
 fuzz:
@@ -13,3 +15,13 @@ demo: build
 	./bin/pqcscan scan --overwrite --output examples/output testdata/repositories
 portfolio-test: build
 	./scripts/test-portfolio.sh $(PORTFOLIO)
+postgres-config:
+	docker compose config --quiet
+postgres-up:
+	docker compose up -d postgres
+postgres-stop:
+	docker compose stop postgres
+postgres-migrate: build-db
+	./bin/pqcscan-db migrate
+postgres-test:
+	env GOCACHE=$(CURDIR)/.cache/go-build go test -tags=postgres_integration ./internal/storage/postgres -run TestPostgresControlPlaneLifecycle -v

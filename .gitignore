@@ -6,3 +6,6 @@
 /.cache/
 /test-results/
 *.db
+.env
+.env.*
+!.env.example

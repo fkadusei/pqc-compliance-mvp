@@ -1,0 +1,128 @@
+package postgres
+
+import (
+	"crypto/ed25519"
+	"database/sql"
+	"errors"
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/example/pqcscan/internal/execution"
+)
+
+func TestNewRequiresDatabase(t *testing.T) {
+	if _, err := New(nil); err == nil {
+		t.Fatal("nil database unexpectedly accepted")
+	}
+	if _, err := New(&sql.DB{}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestControlPlaneInputValidationFailsBeforeDatabaseAccess(t *testing.T) {
+	store, err := New(&sql.DB{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 8, 10, 12, 0, 0, 0, time.UTC)
+	policy := execution.CompatibilityPolicy{RunnerVersions: []string{"0.23.0"}}
+
+	tests := []struct {
+		name string
+		run  func() error
+		want string
+	}{
+		{"organization", func() error {
+			return store.UpsertOrganization(t.Context(), Organization{ID: "bad id", Name: "Example"})
+		}, "organization id"},
+		{"organization name", func() error { return store.UpsertOrganization(t.Context(), Organization{ID: "org-001"}) }, "organization name"},
+		{"asset owner", func() error {
+			return store.UpsertAsset(t.Context(), "org-001", execution.AssetContext{ID: "asset-001", Name: "Service", Type: "repository", Platform: "GitHub"})
+		}, "owner"},
+		{"runner id", func() error {
+			_, err := store.LeaseNextJob(t.Context(), "org-001", "bad runner", "0.23.0", execution.ExecutionManaged, now, time.Minute, policy)
+			return err
+		}, "runner id"},
+		{"runner version", func() error {
+			_, err := store.LeaseNextJob(t.Context(), "org-001", "runner-001", "9.9.9", execution.ExecutionManaged, now, time.Minute, policy)
+			return err
+		}, "not compatible"},
+		{"lease duration", func() error {
+			_, err := store.LeaseNextJob(t.Context(), "org-001", "runner-001", "0.23.0", execution.ExecutionManaged, now, time.Second, policy)
+			return err
+		}, "lease duration"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			err := test.run()
+			if err == nil || !strings.Contains(err.Error(), test.want) {
+				t.Fatalf("expected %q, got %v", test.want, err)
+			}
+		})
+	}
+}
+
+func TestRunnerKeyValidation(t *testing.T) {
+	now := time.Date(2026, 8, 10, 12, 0, 0, 0, time.UTC)
+	valid := execution.RunnerVerificationKey{
+		OrganizationID: "org-001",
+		RunnerID:       "runner-001",
+		KeyID:          "key-001",
+		Algorithm:      execution.SignatureEd25519,
+		PublicKey:      make(ed25519.PublicKey, ed25519.PublicKeySize),
+		ValidFrom:      now,
+		ValidUntil:     now.Add(time.Hour),
+	}
+	if err := validateRunnerKey(valid); err != nil {
+		t.Fatal(err)
+	}
+	invalid := valid
+	invalid.PublicKey = invalid.PublicKey[:10]
+	if err := validateRunnerKey(invalid); err == nil || !strings.Contains(err.Error(), "Ed25519") {
+		t.Fatalf("invalid public key unexpectedly accepted: %v", err)
+	}
+	invalid = valid
+	invalid.ValidUntil = invalid.ValidFrom
+	if err := validateRunnerKey(invalid); err == nil || !strings.Contains(err.Error(), "validity") {
+		t.Fatalf("invalid key chronology unexpectedly accepted: %v", err)
+	}
+}
+
+func TestHelperContracts(t *testing.T) {
+	first, err := randomID("lease-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := randomID("lease-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(first) != len("lease-")+32 || first == second {
+		t.Fatalf("unexpected generated ids %q and %q", first, second)
+	}
+	if !isUTC(time.Date(2026, 1, 1, 0, 0, 0, 0, time.FixedZone("UTC-compatible", 0))) {
+		t.Fatal("zero-offset UTC-compatible timestamp rejected")
+	}
+	if !errors.Is(ErrNoJobAvailable, ErrNoJobAvailable) || versionAllowed(nil, "0.23.0") || !versionAllowed([]string{" 0.23.0 "}, "0.23.0") {
+		t.Fatal("helper contract failed")
+	}
+}
+
+type testSQLStateError string
+
+func (err testSQLStateError) Error() string    { return "database transaction failed" }
+func (err testSQLStateError) SQLState() string { return string(err) }
+
+func TestRetryableTransactionErrors(t *testing.T) {
+	for _, state := range []string{"40001", "40P01"} {
+		err := fmt.Errorf("wrapped: %w", testSQLStateError(state))
+		if !isRetryableTransactionError(err) {
+			t.Errorf("SQLSTATE %s should be retryable", state)
+		}
+	}
+	if isRetryableTransactionError(testSQLStateError("23505")) || isRetryableTransactionError(errors.New("plain error")) {
+		t.Fatal("non-transaction error was marked retryable")
+	}
+}

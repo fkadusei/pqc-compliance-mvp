@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.23.0 — 2026-08-10
+
+- Added the organization-scoped PostgreSQL hosted schema for organizations, governed assets, jobs, leases, runner public keys, signed results, idempotency receipts, and audit events.
+- Added forced row-level security and organization-bearing composite relationships that prevent cross-tenant asset/job/lease/key/result linkage.
+- Added embedded, advisory-lock-serialized, SHA-256-checksummed migrations plus separate administrative and restricted runtime roles and a `pqcscan-db migrate` utility.
+- Added registered-runner, version-compatible job leasing with one active lease, monotonic attempts, `FOR UPDATE SKIP LOCKED`, deadline bounds, and bounded retries for serialization/deadlock aborts.
+- Added atomic signed-result persistence that locks authoritative state and commits the full signed submission, immutable report/envelope, receipt, closed lease, terminal job transition, and audit event together.
+- Added a localhost-only PostgreSQL 17 Compose evaluation profile, operator documentation, ADR 0028, unit/race tests, and an opt-in live integration test for RLS, tamper rollback, exact retry, cleanup, and concurrent leasing.
+
 ## 0.22.0 — 2026-08-10
 
 - Added strict signed `ResultSubmission` schema 1.0.0 around the existing result envelope.

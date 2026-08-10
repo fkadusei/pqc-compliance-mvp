@@ -1,6 +1,6 @@
 # PQC Compliance MVP
 
-`pqcscan` is a deliberately small, local-first cryptographic inventory and post-quantum readiness scanner. Version 0.22.0 adds the signed, lease-bound, replay-resistant result-acceptance contract required before future isolated workers can submit reports to a control plane. Local CLI behavior, report schema 1.4.0, and readiness policy remain unchanged.
+`pqcscan` is a deliberately small, local-first cryptographic inventory and post-quantum readiness scanner. Version 0.23.0 adds the organization-scoped PostgreSQL persistence foundation for future authenticated control-plane services: checksummed migrations, forced row-level security, governed assets and runner public keys, concurrent job leasing, and atomic signed-result acceptance. Local CLI behavior, report schema 1.4.0, and deterministic readiness policy remain unchanged.
 
 ## Status model
 
@@ -86,6 +86,22 @@ History is opt-in. Each scan stores an immutable report and owner/platform snaps
 ```
 
 The database and SQLite WAL/shared-memory sidecars are created with mode `0600`; new parent directories are `0700`. Store them in a private directory, exclude them from source control, back them up only under an approved data policy, and remember that owner email is personal data. SQLite history contains findings and evidence already present in JSON reports, never private-key bodies.
+
+### PostgreSQL control-plane development
+
+PostgreSQL is a separate hosted-control-plane foundation; it does not replace optional local SQLite history. The repository includes a localhost-only PostgreSQL 17 Compose profile, separate administrative and restricted runtime roles, embedded checksummed migrations, a migration utility, and an opt-in live integration suite:
+
+```sh
+cp .env.example .env
+# Replace both example passwords, then:
+docker compose up -d postgres
+make build-db
+# Export the administrative/test DSNs as documented below, then:
+make postgres-migrate
+make postgres-test
+```
+
+The live test requires the administrative and application DSNs documented in [`docs/POSTGRES_DEVELOPMENT.md`](docs/POSTGRES_DEVELOPMENT.md). It verifies RLS default-deny behavior, governed job/key creation, tamper rollback, atomic acceptance, exact retry, retained signatures, and concurrent leasing. Do not point it at production. Browsers and scanner workers never connect directly to PostgreSQL; an authenticated API and deployable worker remain future work.
 
 Outputs are `report.json` and `report.html`, created atomically with mode `0600` inside a `0700` output directory. Existing report files are not replaced unless `--overwrite` is explicit. The scanner reads supported source files and public certificates from PEM `CERTIFICATE` blocks in `.pem`, `.crt`, and `.cer`; ambiguous `.der` input fails closed without being read. It skips `.git`, dependency trees, and build directories. It does not execute target code or make network calls.
 
@@ -173,6 +189,6 @@ Suppressed findings remain in JSON and HTML with `suppressed` and `suppression_i
 
 ## Project map
 
-`cmd/pqcscan` is the CLI; `internal/app` validates CLI inputs and owns local report/history side effects; `internal/engine` orchestrates collection, suppressions, policy, and normalized report construction; `internal/scanner` holds plugin contracts and implementations, including `manifest`; `internal/cryptodb` contains detection data; `internal/policy` evaluates status; `internal/report` renders artifacts; `internal/execution` contains versioned jobs, result envelopes, signed submissions, and replay-resistant acceptance logic for the future control plane; `internal/storage/sqlite` provides optional local history; `testdata/repositories` contains synthetic fixtures; `scripts/test-portfolio.sh` runs external acceptance tests; `docs/schema` contains versioned JSON Schemas; and `docs` contains HLD, LLD, ADRs, backlog, and threat model.
+`cmd/pqcscan` is the CLI; `cmd/pqcscan-db` applies hosted database migrations; `internal/app` validates CLI inputs and owns local report/history side effects; `internal/engine` orchestrates collection, suppressions, policy, and normalized report construction; `internal/scanner` holds plugin contracts and implementations, including `manifest`; `internal/cryptodb` contains detection data; `internal/policy` evaluates status; `internal/report` renders artifacts; `internal/execution` contains versioned jobs, result envelopes, signed submissions, and replay-resistant acceptance logic; `internal/storage/postgres` provides organization-scoped job/result persistence; `internal/storage/sqlite` provides optional local history; `testdata/repositories` contains synthetic fixtures; `scripts/test-portfolio.sh` runs external acceptance tests; `docs/schema` contains versioned JSON Schemas; and `docs` contains HLD, LLD, ADRs, backlog, and threat model.
 
-The enterprise direction deliberately preserves the original scanner-first design: deterministic discovery and policy precede dashboards, knowledge-graph infrastructure, and AI remediation. See [Product principles](docs/PRODUCT_PRINCIPLES.md), [Deployment architecture](docs/DEPLOYMENT_ARCHITECTURE.md), [TODOS.md](TODOS.md), [ROADMAP.md](ROADMAP.md), [High-Level Design](docs/HLD.md), and [Low-Level Design](docs/LLD.md).
+The enterprise direction deliberately preserves the original scanner-first design: deterministic discovery and policy precede dashboards, knowledge-graph infrastructure, and AI remediation. See [Product principles](docs/PRODUCT_PRINCIPLES.md), [Deployment architecture](docs/DEPLOYMENT_ARCHITECTURE.md), [PostgreSQL development](docs/POSTGRES_DEVELOPMENT.md), [TODOS.md](TODOS.md), [ROADMAP.md](ROADMAP.md), [High-Level Design](docs/HLD.md), and [Low-Level Design](docs/LLD.md).

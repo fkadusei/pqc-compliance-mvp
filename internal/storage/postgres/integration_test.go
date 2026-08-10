@@ -1,0 +1,291 @@
+//go:build postgres_integration
+
+package postgres
+
+import (
+	"bytes"
+	"context"
+	"crypto/ed25519"
+	"database/sql"
+	"errors"
+	"os"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/example/pqcscan/internal/execution"
+	"github.com/example/pqcscan/internal/model"
+	_ "github.com/jackc/pgx/v5/stdlib"
+)
+
+const integrationDigest = "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+
+func TestPostgresControlPlaneLifecycle(t *testing.T) {
+	adminDSN := strings.TrimSpace(os.Getenv("PQC_POSTGRES_ADMIN_TEST_DSN"))
+	appDSN := strings.TrimSpace(os.Getenv("PQC_POSTGRES_APP_TEST_DSN"))
+	if adminDSN == "" || appDSN == "" {
+		t.Skip("set PQC_POSTGRES_ADMIN_TEST_DSN and PQC_POSTGRES_APP_TEST_DSN to run PostgreSQL integration tests")
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	adminDB := openIntegrationDB(t, ctx, adminDSN)
+	t.Cleanup(func() { adminDB.Close() })
+	if err := ApplyMigrations(ctx, adminDB); err != nil {
+		t.Fatal(err)
+	}
+	appDB := openIntegrationDB(t, ctx, appDSN)
+	t.Cleanup(func() { appDB.Close() })
+	store, err := New(appDB)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	organizationID, err := randomID("integration-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { cleanupIntegrationOrganization(t, adminDB, organizationID) })
+	job, envelope, inputTime := integrationFixture(organizationID)
+	if err := store.UpsertOrganization(ctx, Organization{ID: organizationID, Name: "PostgreSQL Integration"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.UpsertAsset(ctx, organizationID, job.Asset); err != nil {
+		t.Fatal(err)
+	}
+	privateKey := ed25519.NewKeyFromSeed(bytes.Repeat([]byte{0x31}, ed25519.SeedSize))
+	verificationKey := execution.RunnerVerificationKey{
+		OrganizationID: organizationID,
+		RunnerID:       envelope.Runner.ID,
+		KeyID:          "integration-key-001",
+		Algorithm:      execution.SignatureEd25519,
+		PublicKey:      privateKey.Public().(ed25519.PublicKey),
+		ValidFrom:      inputTime.Add(-time.Hour),
+		ValidUntil:     inputTime.Add(time.Hour),
+	}
+	if err := store.RegisterRunnerKey(ctx, verificationKey); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.CreateJob(ctx, job); err != nil {
+		t.Fatal(err)
+	}
+	compatibility := execution.CompatibilityPolicy{
+		ResultSchemaVersions: []string{execution.ResultSchemaVersion},
+		ReportSchemaVersions: []string{"1.4.0"},
+		RunnerVersions:       []string{envelope.Runner.Version},
+		MaxClockSkew:         30 * time.Second,
+	}
+	leased, err := store.LeaseNextJob(ctx, organizationID, envelope.Runner.ID, envelope.Runner.Version,
+		execution.ExecutionManaged, inputTime, 5*time.Minute, compatibility)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if leased.Job.JobID != job.JobID || leased.Lease.Attempt != 1 || !leased.Lease.Active {
+		t.Fatalf("unexpected lease: %+v", leased)
+	}
+
+	envelope.StartedAt = inputTime.Add(time.Second)
+	envelope.CompletedAt = inputTime.Add(time.Minute)
+	envelope.Report.GeneratedAt = envelope.CompletedAt
+	envelope.Report.Asset.LastScanned = envelope.CompletedAt
+	submission, err := execution.SignResultSubmission(privateKey, leased.Lease.ID, leased.Lease.Attempt,
+		strings.Repeat("a", 32), verificationKey.KeyID, envelope.CompletedAt.Add(time.Second), envelope)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	tampered := submission
+	tampered.Envelope.Report.Conclusion = "tampered without resigning"
+	if _, err := store.AcceptResult(ctx, organizationID, tampered, inputTime.Add(2*time.Minute), compatibility); err == nil {
+		t.Fatal("tampered result unexpectedly accepted")
+	}
+	assertJobPersistence(t, ctx, appDB, organizationID, job.JobID, execution.JobRunning, true, 0)
+
+	decision, err := store.AcceptResult(ctx, organizationID, submission, inputTime.Add(2*time.Minute), compatibility)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if decision.Status != execution.AcceptanceNew || !decision.Receipt.AcceptedAt.Equal(inputTime.Add(2*time.Minute)) {
+		t.Fatalf("unexpected acceptance: %+v", decision)
+	}
+	assertJobPersistence(t, ctx, appDB, organizationID, job.JobID, execution.JobCompleted, false, 1)
+
+	retry, err := store.AcceptResult(ctx, organizationID, submission, inputTime.Add(20*time.Minute), compatibility)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if retry.Status != execution.AcceptanceDuplicate || retry.Receipt != decision.Receipt {
+		t.Fatalf("exact retry did not return original receipt: %+v", retry)
+	}
+	assertTenantDefaultDeny(t, ctx, appDB, organizationID)
+
+	secondJob := job
+	secondJob.JobID = "job-002"
+	secondJob.RequestedAt = job.RequestedAt.Add(time.Second)
+	secondJob.Deadline = job.Deadline.Add(time.Second)
+	if err := store.CreateJob(ctx, secondJob); err != nil {
+		t.Fatal(err)
+	}
+	testConcurrentLease(t, store, organizationID, envelope.Runner.ID, envelope.Runner.Version, inputTime.Add(3*time.Minute), compatibility)
+}
+
+func openIntegrationDB(t *testing.T, ctx context.Context, dsn string) *sql.DB {
+	t.Helper()
+	db, err := sql.Open("pgx", dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	db.SetMaxOpenConns(8)
+	db.SetMaxIdleConns(2)
+	if err := db.PingContext(ctx); err != nil {
+		db.Close()
+		t.Fatalf("connect to PostgreSQL integration database: %v", err)
+	}
+	return db
+}
+
+func integrationFixture(organizationID string) (execution.ScanJob, execution.ScanResultEnvelope, time.Time) {
+	now := time.Date(2026, time.August, 10, 14, 0, 0, 0, time.UTC)
+	asset := execution.AssetContext{
+		ID: "payments-api", Name: "Payments API", Type: "repository", Platform: "Kubernetes",
+		Owner: execution.OwnerSnapshot{DirectoryID: "user-002", Name: "Alex Morgan", Email: "alex@example.com", Team: "Payments"},
+	}
+	job := execution.ScanJob{
+		SchemaVersion: execution.JobSchemaVersion, JobID: "job-001", OrganizationID: organizationID,
+		RequestedAt: now.Add(-time.Minute), RequestedBy: "user-001", Deadline: now.Add(15 * time.Minute),
+		ExecutionMode: execution.ExecutionManaged, Asset: asset,
+		Target: execution.Target{Kind: "repository", Repository: &execution.RepositoryTarget{
+			IntegrationID: "github-app-001", RepositoryID: "example/payments-api", Ref: "refs/heads/main",
+			CommitSHA: "0123456789abcdef0123456789abcdef01234567",
+		}},
+		Ruleset:  execution.RulesetRef{Name: "pqcscan-default", Version: "1.0.0", Digest: integrationDigest},
+		Policy:   execution.PolicyRef{Name: "pqc-readiness", Version: "1.0.0", Digest: integrationDigest},
+		Evidence: execution.EvidencePolicy{Mode: execution.EvidenceMetadataOnly},
+	}
+	report := model.Report{
+		SchemaVersion: "1.4.0", ToolVersion: "0.23.0", GeneratedAt: now.Add(time.Minute),
+		Target: "example/payments-api@0123456789abcdef0123456789abcdef01234567",
+		Asset: model.Asset{ID: asset.ID, Name: asset.Name, Type: asset.Type, Platform: asset.Platform,
+			LastScanned: now.Add(time.Minute), Owner: &model.Owner{Name: asset.Owner.Name, Email: asset.Owner.Email, Team: asset.Owner.Team}},
+		Status: model.Gray, Summary: map[model.Status]int{model.Gray: 0}, Findings: []model.Finding{},
+		CBOM: []model.Component{}, Coverage: model.Coverage{FilesDiscovered: 1, FilesScanned: 1},
+	}
+	envelope := execution.ScanResultEnvelope{
+		SchemaVersion: execution.ResultSchemaVersion, JobID: job.JobID, OrganizationID: organizationID,
+		AssetID: asset.ID, Outcome: execution.OutcomeCompleted,
+		Runner:    execution.RunnerIdentity{ID: "runner-001", Version: "0.23.0", Mode: execution.ExecutionManaged},
+		StartedAt: now.Add(time.Second), CompletedAt: now.Add(time.Minute),
+		Target:  execution.TargetIdentity{Kind: "repository", RepositoryID: job.Target.Repository.RepositoryID, CommitSHA: job.Target.Repository.CommitSHA},
+		Ruleset: job.Ruleset, Policy: job.Policy, Evidence: job.Evidence, Report: report,
+	}
+	return job, envelope, now
+}
+
+func assertJobPersistence(t *testing.T, ctx context.Context, db *sql.DB, organizationID, jobID string, wantState execution.JobState, wantLeaseActive bool, wantResults int) {
+	t.Helper()
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `SELECT set_config('app.organization_id',$1,true)`, organizationID); err != nil {
+		t.Fatal(err)
+	}
+	var state execution.JobState
+	if err := tx.QueryRowContext(ctx, `SELECT state FROM scan_jobs WHERE organization_id=$1 AND id=$2`, organizationID, jobID).Scan(&state); err != nil {
+		t.Fatal(err)
+	}
+	var active bool
+	if err := tx.QueryRowContext(ctx, `SELECT active FROM scan_leases WHERE organization_id=$1 AND job_id=$2 ORDER BY attempt DESC LIMIT 1`, organizationID, jobID).Scan(&active); err != nil {
+		t.Fatal(err)
+	}
+	var resultCount int
+	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM scan_results WHERE organization_id=$1 AND job_id=$2`, organizationID, jobID).Scan(&resultCount); err != nil {
+		t.Fatal(err)
+	}
+	if state != wantState || active != wantLeaseActive || resultCount != wantResults {
+		t.Fatalf("persistence mismatch: state=%s active=%v results=%d", state, active, resultCount)
+	}
+	if wantResults == 1 {
+		var retainsSignature bool
+		if err := tx.QueryRowContext(ctx, `SELECT submission_json ? 'signature' FROM scan_results
+			WHERE organization_id=$1 AND job_id=$2`, organizationID, jobID).Scan(&retainsSignature); err != nil {
+			t.Fatal(err)
+		}
+		if !retainsSignature {
+			t.Fatal("stored signed submission does not retain signature")
+		}
+	}
+}
+
+func assertTenantDefaultDeny(t *testing.T, ctx context.Context, db *sql.DB, organizationID string) {
+	t.Helper()
+	var count int
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM scan_jobs WHERE organization_id=$1`, organizationID).Scan(&count); err != nil {
+		t.Fatal(err)
+	}
+	if count != 0 {
+		t.Fatalf("RLS exposed %d rows without a tenant transaction", count)
+	}
+}
+
+func testConcurrentLease(t *testing.T, store *Store, organizationID, runnerID, runnerVersion string, now time.Time, compatibility execution.CompatibilityPolicy) {
+	t.Helper()
+	var wg sync.WaitGroup
+	results := make(chan error, 2)
+	for range 2 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_, err := store.LeaseNextJob(t.Context(), organizationID, runnerID, runnerVersion,
+				execution.ExecutionManaged, now, 5*time.Minute, compatibility)
+			results <- err
+		}()
+	}
+	wg.Wait()
+	close(results)
+	var leased, empty int
+	for err := range results {
+		switch {
+		case err == nil:
+			leased++
+		case errors.Is(err, ErrNoJobAvailable):
+			empty++
+		default:
+			t.Fatalf("unexpected concurrent lease error: %v", err)
+		}
+	}
+	if leased != 1 || empty != 1 {
+		t.Fatalf("expected one lease and one empty queue, got leased=%d empty=%d", leased, empty)
+	}
+}
+
+func cleanupIntegrationOrganization(t *testing.T, db *sql.DB, organizationID string) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		t.Logf("integration cleanup begin: %v", err)
+		return
+	}
+	defer tx.Rollback()
+	for _, statement := range []string{
+		`DELETE FROM result_receipts WHERE organization_id=$1`,
+		`DELETE FROM scan_results WHERE organization_id=$1`,
+		`DELETE FROM scan_leases WHERE organization_id=$1`,
+		`DELETE FROM scan_jobs WHERE organization_id=$1`,
+		`DELETE FROM runner_keys WHERE organization_id=$1`,
+		`DELETE FROM assets WHERE organization_id=$1`,
+		`DELETE FROM audit_events WHERE organization_id=$1`,
+		`DELETE FROM organizations WHERE id=$1`,
+	} {
+		if _, err := tx.ExecContext(ctx, statement, organizationID); err != nil {
+			t.Logf("integration cleanup: %v", err)
+			return
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		t.Logf("integration cleanup commit: %v", err)
+	}
+}
