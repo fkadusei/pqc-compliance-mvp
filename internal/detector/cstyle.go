@@ -2,6 +2,7 @@ package detector
 
 import (
 	"regexp"
+	"sort"
 	"strings"
 )
 
@@ -25,7 +26,7 @@ func newCStyleAnalyzer(extension string, source []byte) (Analyzer, bool) {
 	case ".java":
 		detector = "java-lexical-v1"
 		aliases = javaAliases(string(sanitized))
-	case ".js", ".ts":
+	case ".js", ".jsx", ".ts", ".tsx":
 		aliases = javaScriptAliases(string(sanitized))
 	case ".cs":
 		detector = "csharp-lexical-v1"
@@ -122,18 +123,44 @@ func extractCStyleCallFacts(source []byte, aliases map[string]string) map[int][]
 		if !ok || end-start > 16*1024 {
 			continue
 		}
-		fact := strings.Join(strings.Fields(string(source[start:end])), " ")
-		for alias, target := range aliases {
-			re := regexp.MustCompile(`\b` + regexp.QuoteMeta(alias) + `\b`)
-			fact = re.ReplaceAllString(fact, target)
-		}
-		fact = regexp.MustCompile(`\(\s+`).ReplaceAllString(fact, "(")
-		fact = regexp.MustCompile(`\s+\)`).ReplaceAllString(fact, ")")
-		fact = regexp.MustCompile(`\s*\.\s*`).ReplaceAllString(fact, ".")
+		fact := normalizeCStyleCallFact(string(source[start:end]), aliases)
 		line := 1 + strings.Count(string(source[:start]), "\n")
 		facts[line] = appendUnique(facts[line], fact)
 	}
 	return facts
+}
+
+var (
+	spaceAfterOpenParen   = regexp.MustCompile(`\(\s+`)
+	spaceBeforeCloseParen = regexp.MustCompile(`\s+\)`)
+	spaceAroundDot        = regexp.MustCompile(`\s*\.\s*`)
+)
+
+func normalizeCStyleCallFact(source string, aliases map[string]string) string {
+	fact := strings.Join(strings.Fields(source), " ")
+	fact = replaceAliases(fact, aliases)
+	fact = spaceAfterOpenParen.ReplaceAllString(fact, "(")
+	fact = spaceBeforeCloseParen.ReplaceAllString(fact, ")")
+	fact = spaceAroundDot.ReplaceAllString(fact, ".")
+	return fact
+}
+
+func replaceAliases(value string, aliases map[string]string) string {
+	keys := make([]string, 0, len(aliases))
+	for alias := range aliases {
+		keys = append(keys, alias)
+	}
+	sort.Slice(keys, func(i, j int) bool {
+		if len(keys[i]) == len(keys[j]) {
+			return keys[i] < keys[j]
+		}
+		return len(keys[i]) > len(keys[j])
+	})
+	for _, alias := range keys {
+		re := regexp.MustCompile(`\b` + regexp.QuoteMeta(alias) + `\b`)
+		value = re.ReplaceAllString(value, aliases[alias])
+	}
+	return value
 }
 
 func balancedCallEnd(source []byte, open int) (int, bool) {
@@ -172,9 +199,13 @@ func balancedCallEnd(source []byte, open int) (int, bool) {
 
 func javaAliases(source string) map[string]string {
 	aliases := map[string]string{}
-	re := regexp.MustCompile(`(?m)^\s*import\s+static\s+[A-Za-z0-9_.]+\.([A-Za-z_$][A-Za-z0-9_$]*)\.([A-Za-z_$][A-Za-z0-9_$]*)\s*;`)
-	for _, match := range re.FindAllStringSubmatch(source, -1) {
+	staticImport := regexp.MustCompile(`(?m)^\s*import\s+static\s+[A-Za-z0-9_.]+\.([A-Za-z_$][A-Za-z0-9_$]*)\.([A-Za-z_$][A-Za-z0-9_$]*)\s*;`)
+	for _, match := range staticImport.FindAllStringSubmatch(source, -1) {
 		aliases[match[2]] = match[1] + "." + match[2]
+	}
+	typedVariable := regexp.MustCompile(`\b(KeyPairGenerator|KeyAgreement|Cipher|Signature|MessageDigest|Mac|KeyFactory|SecretKeyFactory|AlgorithmParameters|KeyStore|SecureRandom)\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=`)
+	for _, match := range typedVariable.FindAllStringSubmatch(source, -1) {
+		aliases[match[2]] = match[1]
 	}
 	return aliases
 }
@@ -182,18 +213,70 @@ func javaAliases(source string) map[string]string {
 func javaScriptAliases(source string) map[string]string {
 	aliases := map[string]string{}
 	defaultImport := regexp.MustCompile(`(?m)\bimport\s+([A-Za-z_$][A-Za-z0-9_$]*)\s+from\s+["'](?:node:)?crypto["']`)
+	namespaceImport := regexp.MustCompile(`(?m)\bimport\s+\*\s+as\s+([A-Za-z_$][A-Za-z0-9_$]*)\s+from\s+["'](?:node:)?crypto["']`)
 	requireImport := regexp.MustCompile(`(?m)\b(?:const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*require\(\s*["'](?:node:)?crypto["']\s*\)`)
 	namedImports := regexp.MustCompile(`(?ms)\bimport\s*\{([^}]*)\}\s*from\s*["'](?:node:)?crypto["']`)
-	namedAlias := regexp.MustCompile(`\b([A-Za-z_$][A-Za-z0-9_$]*)\s+as\s+([A-Za-z_$][A-Za-z0-9_$]*)`)
-	for _, re := range []*regexp.Regexp{defaultImport, requireImport} {
+	destructuredRequire := regexp.MustCompile(`(?ms)\b(?:const|let|var)\s*\{([^}]*)\}\s*=\s*require\(\s*["'](?:node:)?crypto["']\s*\)`)
+	for _, re := range []*regexp.Regexp{defaultImport, namespaceImport, requireImport} {
 		for _, match := range re.FindAllStringSubmatch(source, -1) {
 			aliases[match[1]] = "crypto"
 		}
 	}
 	for _, block := range namedImports.FindAllStringSubmatch(source, -1) {
-		for _, match := range namedAlias.FindAllStringSubmatch(block[1], -1) {
-			aliases[match[2]] = "crypto." + match[1]
-		}
+		addJavaScriptNamedAliases(aliases, block[1], "as")
 	}
+	for _, block := range destructuredRequire.FindAllStringSubmatch(source, -1) {
+		addJavaScriptNamedAliases(aliases, block[1], ":")
+	}
+	addJavaScriptLibraryAliases(aliases, source)
 	return aliases
 }
+
+func addJavaScriptLibraryAliases(aliases map[string]string, source string) {
+	defaultOrNamespace := regexp.MustCompile(`(?m)\bimport\s+(?:\*\s+as\s+)?([A-Za-z_$][A-Za-z0-9_$]*)\s+from\s+["'](jsonwebtoken|jose)["']`)
+	requireImport := regexp.MustCompile(`(?m)\b(?:const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*require\(\s*["'](jsonwebtoken|jose)["']\s*\)`)
+	for _, re := range []*regexp.Regexp{defaultOrNamespace, requireImport} {
+		for _, match := range re.FindAllStringSubmatch(source, -1) {
+			aliases[match[1]] = match[2]
+		}
+	}
+	namedImports := regexp.MustCompile(`(?ms)\bimport\s*\{([^}]*)\}\s*from\s*["']jose["']`)
+	for _, block := range namedImports.FindAllStringSubmatch(source, -1) {
+		for _, item := range strings.Split(block[1], ",") {
+			fields := strings.Fields(strings.TrimSpace(item))
+			switch {
+			case len(fields) == 1 && validCStyleIdentifier(fields[0]):
+				aliases[fields[0]] = "jose." + fields[0]
+			case len(fields) == 3 && fields[1] == "as" && validCStyleIdentifier(fields[0]) && validCStyleIdentifier(fields[2]):
+				aliases[fields[2]] = "jose." + fields[0]
+			}
+		}
+	}
+}
+
+func addJavaScriptNamedAliases(aliases map[string]string, block, separator string) {
+	for _, item := range strings.Split(block, ",") {
+		fields := strings.Fields(strings.TrimSpace(item))
+		if len(fields) == 1 && validCStyleIdentifier(fields[0]) {
+			aliases[fields[0]] = "crypto." + fields[0]
+			continue
+		}
+		if separator == "as" && len(fields) == 3 && fields[1] == "as" && validCStyleIdentifier(fields[0]) && validCStyleIdentifier(fields[2]) {
+			aliases[fields[2]] = "crypto." + fields[0]
+			continue
+		}
+		if separator == ":" {
+			parts := strings.Split(strings.TrimSpace(item), ":")
+			if len(parts) == 2 {
+				name, alias := strings.TrimSpace(parts[0]), strings.TrimSpace(parts[1])
+				if validCStyleIdentifier(name) && validCStyleIdentifier(alias) {
+					aliases[alias] = "crypto." + name
+				}
+			}
+		}
+	}
+}
+
+var cStyleIdentifier = regexp.MustCompile(`^[A-Za-z_$][A-Za-z0-9_$]*$`)
+
+func validCStyleIdentifier(value string) bool { return cStyleIdentifier.MatchString(value) }

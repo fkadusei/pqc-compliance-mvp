@@ -1,6 +1,6 @@
 # PQC Compliance MVP
 
-`pqcscan` is a deliberately small, local-first cryptographic inventory and post-quantum readiness scanner. Version 0.17.0 adds declared cryptographic-library inventory from common dependency manifests.
+`pqcscan` is a deliberately small, local-first cryptographic inventory and post-quantum readiness scanner. Version 0.19.0 preserves the v0.18 native Java/JavaScript/TypeScript semantic work and adds strict, tenant-neutral execution contracts plus portable enterprise deployment guardrails without changing local scan behavior.
 
 ## Status model
 
@@ -22,6 +22,8 @@ brew install tree-sitter tree-sitter-cli tree-sitter-python
 ```
 
 The current cgo adapter links the Homebrew libraries under `/opt/homebrew/opt`. Builds without cgo or on other operating systems compile with the `python-lexical-v1` fallback.
+
+Java, JavaScript/JSX, and TypeScript/TSX grammars are pinned Go module dependencies and compile with the official Go Tree-sitter binding when cgo is enabled. They do not require separate Homebrew grammar packages. `CGO_ENABLED=0` builds remain supported and use the portable lexical-semantic adapters for these languages.
 
 ```sh
 make test
@@ -47,6 +49,7 @@ Attach optional asset ownership metadata for later dashboard workflows:
 
 ```sh
 ./bin/pqcscan scan --asset-id payments-api --asset-name "Payments API" \
+  --platform Kubernetes \
   --owner-name "Application Owner" --owner-email owner@example.com \
   --owner-team Platform --output pqcscan-output /path/to/repository
 ```
@@ -150,17 +153,17 @@ Suppressed findings remain in JSON and HTML with `suppressed` and `suppression_i
 
 - Private-key files are inspected only until a PEM header marker is found. Findings contain the path, line, normalized marker type, and a constant message; encoded bodies are not retained or rendered.
 - Opaque `.p12`, `.pfx`, `.pkcs12`, `.jks`, and `.keystore` files are never opened. They produce a marker-only GRAY finding based on file type, without parsing or retaining container bytes.
-- Pattern detection is intentionally conservative and can produce false positives/negatives. Findings carry `MEDIUM` confidence until AST-backed detectors are added.
+- Pattern and lexical fallback detection is intentionally conservative and can produce false positives/negatives. Findings expose detector provenance and confidence so native semantic evidence can be distinguished from fallback observations.
 - Python source is parsed by `python-tree-sitter-v1`; syntax-tree comment nodes and standalone string-expression docstrings are removed before rule evaluation.
-- Common Python `rsa`, `ec`, `padding`, and `x25519` import aliases are canonicalized for rule matching while displayed evidence remains unchanged. Full node-derived call and argument extraction remains in progress.
+- Common Python `rsa`, `ec`, `padding`, and `x25519` import aliases are canonicalized for rule matching while displayed evidence remains unchanged. Node-derived multiline call and argument facts are attached to the call's starting line.
 - Every candidate file is canonically resolved before opening. Symlinks resolving outside the authorized repository root become structured scan failures and prevent GREEN.
 - Candidate files are limited to 2 MiB and the aggregate target to 50 MiB. NUL-containing binary inputs fail closed. Limits are intentionally compile-time constants for the MVP.
 - Owner email is report metadata and should be treated as personal data. A future notification service requires authenticated authorization, verified identities, opt-in policy, audit logging, and rate limiting.
 - Every JSON report is validated against the embedded schema before being written. A test guarantees the embedded schema matches `docs/schema/report.schema.json`.
 - Go source uses `go/parser`/AST to suppress comments, normalize import aliases, and emit full call facts with arguments. Parse failures fall back to MEDIUM-confidence patterns.
-- Java and JavaScript/TypeScript adapters suppress line/block comments, preserve algorithm strings, extract bounded multiline call facts, and canonicalize Java static imports and common Node `crypto` aliases. They report MEDIUM confidence until native Tree-sitter grammars replace the lexical parser.
+- Java, JavaScript/JSX, and TypeScript/TSX use native Tree-sitter grammars when cgo is enabled. Only recognized crypto-relevant calls become HIGH-confidence semantic facts; comments, descriptive strings, imports, and unrelated calls do not create findings. Java typed receivers and static imports plus Node `crypto`, `jsonwebtoken`, and `jose` imports are canonicalized. Non-algorithm strings inside native facts are replaced with `<redacted>`. Invalid syntax, parser budgets, or non-cgo builds fall back to the MEDIUM-confidence lexical adapter.
 - C, C++, C#, and Rust line/block comments and shell, Ruby, YAML, TOML, INI, properties, and OpenSSL-style configuration comments are removed before rule matching. Quoted `#` characters and active configuration directives remain searchable.
-- Findings prefer semantic-call evidence and retain a backward-compatible primary `location`. When multiple lines support the same cryptographic use, ordered `locations` are included in JSON and rendered together in HTML. Separate calls remain separate findings.
+- Findings prefer semantic-call evidence and retain a backward-compatible primary `location`. When multiple lines support the same cryptographic use, ordered `locations` are included in JSON and rendered together in HTML. Calls on different lines remain separate; multiple same-rule calls beginning on one line share the MVP's line-level identity.
 - Suppressions are deterministic policy inputs, not deletion rules. They exclude matched findings from readiness and active summary counts but preserve the full observation and governance record.
 - AES-GCM is inventoried as GREEN in the basic quantum-readiness dimension, but configuration, key size, implementation, and organizational policy still require validation.
 - Coverage reports discovered, scanned, skipped, unsupported, and failed files. Incomplete coverage prevents GREEN but does not mask known RED/YELLOW risk.
@@ -169,6 +172,6 @@ Suppressed findings remain in JSON and HTML with `suppressed` and `suppression_i
 
 ## Project map
 
-`cmd/pqcscan` is the CLI; `internal/scanner` holds plugin contracts and implementations, including `manifest`; `internal/cryptodb` contains detection data; `internal/policy` evaluates status; `internal/report` renders artifacts; `internal/storage/sqlite` provides optional local history; `testdata/repositories` contains synthetic fixtures; `scripts/test-portfolio.sh` runs external acceptance tests; `docs/schema` contains the report JSON Schema; and `docs` contains HLD, LLD, ADRs, backlog, and threat model.
+`cmd/pqcscan` is the CLI; `internal/scanner` holds plugin contracts and implementations, including `manifest`; `internal/cryptodb` contains detection data; `internal/policy` evaluates status; `internal/report` renders artifacts; `internal/execution` contains the future control-plane job/result boundary without changing CLI behavior; `internal/storage/sqlite` provides optional local history; `testdata/repositories` contains synthetic fixtures; `scripts/test-portfolio.sh` runs external acceptance tests; `docs/schema` contains versioned JSON Schemas; and `docs` contains HLD, LLD, ADRs, backlog, and threat model.
 
-See [TODOS.md](TODOS.md), [ROADMAP.md](ROADMAP.md), [High-Level Design](docs/HLD.md), and [Low-Level Design](docs/LLD.md).
+The enterprise direction deliberately preserves the original scanner-first design: deterministic discovery and policy precede dashboards, knowledge-graph infrastructure, and AI remediation. See [Product principles](docs/PRODUCT_PRINCIPLES.md), [Deployment architecture](docs/DEPLOYMENT_ARCHITECTURE.md), [TODOS.md](TODOS.md), [ROADMAP.md](ROADMAP.md), [High-Level Design](docs/HLD.md), and [Low-Level Design](docs/LLD.md).

@@ -18,3 +18,25 @@ func FuzzPythonAnalyzer(f *testing.F) {
 		}
 	})
 }
+
+func FuzzCStyleAnalyzers(f *testing.F) {
+	f.Add("f.java", `class F { Object k() throws Exception { return KeyPairGenerator.getInstance("RSA"); } }`)
+	f.Add("f.js", `const crypto = require("crypto"); crypto.generateKeyPairSync("rsa");`)
+	f.Add("f.ts", `const value: string = "RSA documentation";`)
+	f.Fuzz(func(t *testing.T, path, source string) {
+		if len(path) > 256 || len(source) > 64*1024 {
+			t.Skip()
+		}
+		ext := ".js"
+		for _, candidate := range []string{".java", ".js", ".jsx", ".ts", ".tsx"} {
+			if strings.HasSuffix(strings.ToLower(path), candidate) {
+				ext = candidate
+				break
+			}
+		}
+		a := ForSource("f"+ext, []byte(source))
+		for i, line := range strings.Split(source, "\n") {
+			_ = a.Analyze(i+1, line)
+		}
+	})
+}

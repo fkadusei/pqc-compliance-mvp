@@ -35,6 +35,11 @@ func ForSource(path string, source []byte) Analyzer {
 			return analyzer
 		}
 	}
+	if nativeCStyleExtension(ext) {
+		if analyzer, ok := newNativeCStyleAnalyzer(ext, source); ok {
+			return analyzer
+		}
+	}
 	if cStyleExtension(ext) {
 		if analyzer, ok := newCStyleAnalyzer(ext, source); ok {
 			return analyzer
@@ -50,7 +55,16 @@ func ForSource(path string, source []byte) Analyzer {
 
 func cStyleExtension(ext string) bool {
 	switch ext {
-	case ".java", ".js", ".ts", ".c", ".cc", ".cpp", ".h", ".hpp", ".cs", ".rs":
+	case ".java", ".js", ".jsx", ".ts", ".tsx", ".c", ".cc", ".cpp", ".h", ".hpp", ".cs", ".rs":
+		return true
+	default:
+		return false
+	}
+}
+
+func nativeCStyleExtension(ext string) bool {
+	switch ext {
+	case ".java", ".js", ".jsx", ".ts", ".tsx":
 		return true
 	default:
 		return false

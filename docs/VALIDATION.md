@@ -1,5 +1,21 @@
 # Validation Record
 
+## Scanner v0.19.0 web-ready execution foundation — 2026-08-09
+
+The scanner-first product principles, portable SaaS/dedicated/BYOC/on-premises/air-gapped deployment architecture, and ADRs 0023–0024 were reviewed against the original design brief. The resulting boundary retains the standalone CLI, normalized CBOM/report, deterministic readiness engine, private-key prohibition, PostgreSQL-before-graph strategy, and the rule that AI cannot set or override readiness.
+
+`ScanJob` and `ScanResultEnvelope` schema 1.0.0 tests passed for managed, connector, CI, repository, and TLS contract shapes. Negative tests reject mutable/non-hex repository targets, unknown clone URL/local-path fields, mismatched asset/target kinds, invalid deadlines, non-allowlisted TLS endpoints, excess evidence, mismatched job/organization/asset/owner/platform/runner/rules/policy/commit bindings, invalid chronology, report schema violations, illegal job-state transitions, and documented/embedded schema drift. Metadata-only results reject source evidence; bounded mode enforces the requested maximum through the hard 160-byte ceiling.
+
+Post-change verification passed the full package suite, the full race-enabled package suite, `CGO_ENABLED=0` detector/repository/execution tests, `go vet ./...`, `go mod tidy -diff`, and `git diff --check`. The contracts are intentionally not wired to the CLI or a remote API yet; reusable engine extraction and authenticated/replay-safe result transport remain explicit follow-up work.
+
+## Scanner v0.18.0 native Java/JavaScript/TypeScript semantics — 2026-08-09
+
+The full package suite, full race-enabled suite, `CGO_ENABLED=0` detector/repository suite, and `go vet ./...` passed with pinned Java, JavaScript/JSX, and TypeScript/TSX grammars. Native regression tests cover JCA/JCE typed receivers and static imports, ES-module and CommonJS Node `crypto` aliases, `jsonwebtoken` binding, TypeScript types, JSX/TSX, template interpolation, descriptive strings and unrelated-call suppression, invalid-source fallback, AST/call/fact budgets, size-scaled parse deadlines, and non-algorithm secret-canary redaction.
+
+Five 10-second fuzz campaigns completed without failures: approximately 239,000 Python analyzer executions, 224,000 C-style/native analyzer executions, 871,000 repository private-key executions, 229,000 public-PEM executions, and 1.54 million manifest-parser executions. The initial native campaign exposed workers spending several seconds on pathological 64 KiB syntax; the adapter now applies a source-size-scaled 250 ms–3 s parser deadline, and the repeated campaign sustained progress through roughly 224,000 executions.
+
+The external portfolio remained RED, YELLOW, RED, GRAY, and RED with finding totals 16, 30, 19, 0, and 2. JSON and HTML private-key canaries remained clean. A v0.17 differential proved active JCA/JCE, Node crypto, and JWT operations were retained. Removed observations were imports, method declarations, PQC enum declarations, and a descriptive stub return; simple Java receiver typing restored active parameter-initialization facts. The independent `pqc_test` portfolio remained YELLOW and moved from 39 to 35 findings, with JWT scope and expiry strings rendered as `<redacted>` while `RS256` remained available for deterministic matching. Its coverage remained 46 discovered files, 30 source files analyzed, four manifests analyzed, 12 intentionally ignored files, zero unsupported/source/manifest/certificate failures, and three non-certificate PEM candidates safely ignored. Output directory and artifact modes were reverified as `0700` and `0600`.
+
 ## Scanner v0.17.0 manifest inventory and decision-trust hardening — 2026-08-09
 
 The full package suite, full race-enabled suite, and `go vet ./...` passed after manifest inventory and hardening. Dedicated regression tests cover bounded manifest reads, malformed structured manifests, escaping symlinks, exact catalog matching, streaming public-PEM parsing, malformed public certificates, automatic DER rejection, private-key canaries, private atomic report modes, overwrite refusal, SQLite database/WAL/shared-memory permissions, typo history paths, case-conflicting asset IDs, governed persisted repositories, and comparison target, chronology, and finding-ID validation.

@@ -18,7 +18,7 @@ class Service {
 	if comment.Searchable != "" || comment.Kind != "syntax-filtered" {
 		t.Fatalf("comment was searchable: %+v", comment)
 	}
-	if call.Detector != "java-lexical-v1" || !containsFact(call.Facts, `KeyPairGenerator.getInstance("RSA")`) {
+	if !isJavaDetector(call.Detector) || !containsFact(call.Facts, `KeyPairGenerator.getInstance("RSA")`) {
 		t.Fatalf("missing Java call fact: %+v", call)
 	}
 }
@@ -36,9 +36,17 @@ const pair = makePair(
 	if comment.Searchable != "" {
 		t.Fatalf("comment was searchable: %+v", comment)
 	}
-	if call.Detector != "javascript-lexical-v1" || !containsFact(call.Facts, `crypto.generateKeyPairSync("rsa"`, "modulusLength") {
+	if !isJavaScriptDetector(call.Detector) || !containsFact(call.Facts, `crypto.generateKeyPairSync("rsa"`, "modulusLength") {
 		t.Fatalf("missing JavaScript canonical call fact: %+v", call)
 	}
+}
+
+func isJavaDetector(value string) bool {
+	return value == "java-tree-sitter-v1" || value == "java-lexical-v1"
+}
+
+func isJavaScriptDetector(value string) bool {
+	return value == "javascript-tree-sitter-v1" || value == "javascript-lexical-v1"
 }
 
 func TestInvalidCStyleSourceFallsBack(t *testing.T) {

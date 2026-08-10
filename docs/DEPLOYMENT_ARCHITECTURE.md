@@ -1,0 +1,111 @@
+# Portable enterprise deployment architecture
+
+## Objective
+
+Use one product codebase and one set of versioned contracts across managed SaaS, dedicated managed service, customer-cloud, self-managed/on-premises, air-gapped, hybrid connector, and CI execution. Deployment boundaries may change; scanner semantics and deterministic policy behavior must not.
+
+## Logical architecture
+
+```mermaid
+flowchart LR
+  A["Organization administrator"] --> CP["Control plane: UI, API, auth, policy, scheduler, audit"]
+  CP --> Q["Leased scan-job queue"]
+  Q --> MW["Managed ephemeral worker"]
+  Q --> CC["Customer-hosted connector"]
+  CI["Customer CI runner"] --> SE["pqcscan engine"]
+  MW --> SE
+  CC --> SE
+  SE --> RE["Authenticated result envelope"]
+  RE --> CP
+  CP --> PG["PostgreSQL"]
+  CP --> OS["S3-compatible object storage"]
+  CP --> NT["Audited notification service"]
+```
+
+The browser creates authorized scan requests; it never receives repository credentials, clones source, probes arbitrary targets, or executes the scanner. The API process does not scan untrusted content. Workers run the same Go engine used by the local CLI.
+
+## Deployment profiles
+
+| Profile | Control plane | Worker location | Source location | Result location |
+|---|---|---|---|---|
+| Multi-tenant SaaS | Vendor cloud, tenant isolated | Managed or connector/CI | Ephemeral managed workspace or customer environment | Selected SaaS region |
+| Dedicated managed | Dedicated vendor-managed environment | Dedicated workers | Dedicated environment or connector | Dedicated storage |
+| Customer cloud / BYOC | Customer AWS, Azure, or GCP account | Customer account | Customer account | Customer account |
+| Self-managed / on-premises | Customer infrastructure | Customer infrastructure | Customer infrastructure | Customer infrastructure |
+| Air-gapped | Disconnected customer infrastructure | Disconnected environment | Disconnected environment | Disconnected environment |
+| Hybrid | Vendor SaaS | Connector or CI | Customer environment | Governed normalized results in SaaS |
+
+The application remains logically organization-scoped in every profile. A self-managed installation begins with one organization but does not use a separate schema or product fork.
+
+## Minimal deployable product topology
+
+Start with a modular control-plane service, a separate scanner worker, PostgreSQL, and optional S3-compatible object storage. Use a PostgreSQL job table with leases and idempotency before introducing a dedicated broker. Do not require Redis, Kafka, OpenSearch, or a graph database for the first hosted release.
+
+Development and evaluation can use Docker Compose. Production packaging should use signed OCI images and a Helm chart supporting Kubernetes and OpenShift. Stateful services may be external customer-managed or cloud-managed endpoints.
+
+Provider interfaces should cover:
+
+- SQL persistence: PostgreSQL.
+- Artifact storage: S3-compatible first, with Azure Blob/GCS adapters when demanded.
+- Job leasing: PostgreSQL first; cloud queue or NATS adapters later.
+- Secrets and encryption: cloud KMS or customer Vault/HSM integration; no scanner private keys.
+- Identity: OIDC first, then SAML/SCIM provisioning.
+- Notifications: SMTP/provider adapter outside the scanner.
+- Observability: OpenTelemetry with tenant-safe logs and optional export.
+
+## Control-plane responsibilities
+
+- Authenticate users and service identities and enforce organization-scoped RBAC.
+- Synchronize authorized assets from source-control/cloud integrations.
+- Resolve mutable repository refs to immutable commit SHAs before enqueueing.
+- Select a signed ruleset, named policy profile, execution mode, evidence policy, deadline, and owner snapshot.
+- Persist immutable job requests and legal state transitions.
+- Lease jobs to compatible runners and reject stale, duplicate, or incompatible results.
+- Record server receipt time independently of runner timestamps.
+- Validate result envelope and embedded report before persistence or policy display.
+- Maintain asset history, suppressions, comparisons, retention, notifications, and audit events.
+
+The control plane must not accept an arbitrary repository clone URL, worker filesystem path, credential, or unregistered TLS destination in a scan request.
+
+## Scan-plane responsibilities
+
+- Authenticate as a runner and accept only authorized, leased jobs.
+- Acquire short-lived, least-privileged source credentials or use connector-local credentials.
+- Materialize the authorized commit into an ephemeral private workspace.
+- Run with non-root identity, read-only base filesystem, resource/time limits, no container socket, and restricted egress.
+- Apply the requested evidence policy before data leaves the worker.
+- Delete the workspace after completion and upload only a validated result envelope.
+- Honor cancellation and deadlines; report partial collection rather than manufacturing success.
+
+Managed repository workers may access the source provider and result endpoint only. Customer connectors initiate outbound authenticated connections; they require no inbound public listener. CI mode runs the engine in the customer's existing pipeline and uploads the same envelope.
+
+## Versioned execution contracts
+
+`ScanJob` schema 1.0.0 carries organization/job IDs, authenticated actor, deadline, execution mode, governed asset/owner context, immutable target, content-addressed ruleset and policy, and evidence mode. Repository jobs identify an authorized integration/repository/ref/commit; clone URLs, credentials, and local paths are forbidden.
+
+`ScanResultEnvelope` schema 1.0.0 binds a deterministic report to the job, organization, asset, runner, execution mode, immutable target, rule/policy digests, evidence mode, and start/completion times. Failures are job-state events and do not masquerade as report envelopes. The server supplies receipt/acceptance time.
+
+Legal job transitions are:
+
+```text
+QUEUED -> RUNNING | CANCELLED
+RUNNING -> COMPLETED | PARTIAL | FAILED | CANCELLED
+```
+
+Terminal states cannot transition. Leases and idempotency keys must make repeated delivery safe.
+
+## Data and tenant boundaries
+
+Every hosted row, object key, queue lease, authorization decision, audit event, metric, and log must carry an organization boundary. The portable report remains tenant-neutral so it can be generated and validated offline; the result envelope supplies tenant and job binding.
+
+Metadata-only evidence is the hosted default. Bounded evidence is an explicit organization policy with a hard maximum of 160 bytes in the initial contract. Private-key bodies remain prohibited in every mode regardless of policy.
+
+Self-managed customers control storage, backup, encryption, retention, and data residency. Managed deployments offer explicit region and retention choices. Dedicated physical isolation supplements—not replaces—logical organization controls.
+
+## Disconnected operation
+
+Air-gapped releases require immutable image digests, signed scanner/ruleset bundles, local-registry mirroring, offline installation and license material, disabled mandatory telemetry, local identity/SMTP/storage integration, exportable support diagnostics with redaction, and documented upgrade/rollback. No correctness or startup path may depend on a public service.
+
+## Evolution without drift
+
+PostgreSQL relationship tables remain the initial cryptographic inventory and future knowledge-graph source. A separate graph store is justified only by measured transitive-query workloads. AI agents are added after evidence and policy contracts mature; they use explicit tools and cannot write readiness status, alter evidence, or execute arbitrary shell commands. See [Product principles](PRODUCT_PRINCIPLES.md).

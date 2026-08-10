@@ -38,7 +38,9 @@
 - Deterministic same-asset scan comparison and baseline deltas (complete in v0.16)
 - Direct cryptographic-library manifest inventory across seven ecosystems (complete in v0.17)
 - Decision-trust hardening for private artifacts, certificate ingestion, coverage, history reads, and comparisons (complete in v0.17)
-- Tree-sitter adapters for supported languages and context-aware detectors
+- Native Java, JavaScript/JSX, and TypeScript/TSX Tree-sitter adapters with context-aware crypto-call filtering, alias/type normalization, bounded redacted facts, and portable fallback (complete in v0.18)
+- Product non-drift principles, portable enterprise deployment architecture, and strict tenant-neutral scan job/result envelopes (v0.19 foundation complete; not yet wired to CLI/API)
+- Native semantic adapters for C/C++ and C#
 - Dependency/manifest and crypto-library inventory (direct declarations complete in v0.17; lockfiles/transitives remain)
 - Suppression file with owner, reason, and expiry
 - SARIF output, automated schema validation, semantic coverage metrics, golden report tests
@@ -55,6 +57,10 @@
 
 - SQLite persistence and scan history (complete in v0.15)
 - Diff/baseline workflows (comparison complete in v0.16; CI exit policy remains)
+- Extract CLI orchestration into a reusable scan engine behind the versioned execution contracts
+- Single-tenant-first, organization-scoped PostgreSQL control plane with leased asynchronous jobs
+- Managed, outbound connector, and CI execution using the same report and result envelope
+- Docker Compose evaluation topology; signed OCI images and Helm/OpenShift packaging later
 - Container image and CI/CD scanners
 - CI exit-code policy
 - Authenticated API/UI separation
@@ -62,4 +68,4 @@
 
 ## Enterprise evolution
 
-Agents, queues, RBAC/SSO, tenant isolation, audit logs, KMS-backed secrets, Kubernetes/cloud collectors, signed attestations, fleet policy, HA storage, and governed rule distribution.
+Managed SaaS, dedicated, customer-cloud/BYOC, on-premises, air-gapped, and hybrid profiles share one codebase. Add RBAC/SSO, tenant isolation, audit logs, KMS-backed secrets, Kubernetes/cloud collectors, signed attestations, fleet policy, HA storage, governed rule distribution, and later explicit-tool AI agents without moving final readiness into generative logic.

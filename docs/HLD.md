@@ -28,17 +28,40 @@ flowchart LR
 
 The orchestrator selects scanners by target capability. Scanners produce observations, never final compliance claims. The policy engine maps normalized facts to status. Reporters are presentation-only.
 
+## Enterprise execution context
+
+The local CLI remains the reference execution path. A future web application adds a control plane around the same engine rather than moving scanning into the browser or API process.
+
+```mermaid
+flowchart LR
+  OA["Organization administrator"] --> CP["Control plane: UI, API, auth, policy, scheduler, audit"]
+  CP --> Q["Leased job queue"]
+  Q --> MW["Managed ephemeral worker"]
+  Q --> CC["Customer connector"]
+  CI["Customer CI"] --> E["pqcscan engine"]
+  MW --> E
+  CC --> E
+  E --> V["Validated result envelope"]
+  V --> CP
+  CP --> DB["PostgreSQL"]
+  CP --> OS["Object storage"]
+```
+
+Managed SaaS, dedicated managed, customer-cloud/BYOC, on-premises, air-gapped, hybrid connector, and CI modes share the same scanner, report, job, and result contracts. The browser creates authorized jobs; isolated workers acquire an immutable target and run the engine. See [Portable deployment architecture](DEPLOYMENT_ARCHITECTURE.md) and [Product principles](PRODUCT_PRINCIPLES.md).
+
 ## Data flow
 
 1. The user explicitly supplies either a local repository path or an authorized TLS `host:port` target.
-2. The repository scanner walks supported source files and skips dependencies/build metadata; the certificate scanner separately buffers only public PEM `CERTIFICATE` blocks and rejects ambiguous DER automatically.
+2. The repository scanner walks supported source files and skips dependencies/build metadata. Native syntax adapters extract crypto-relevant call facts for supported languages while bounded lexical adapters remain as an explicit fallback. The certificate scanner separately buffers only public PEM `CERTIFICATE` blocks and rejects ambiguous DER automatically.
 3. The scanner records discovered, scanned, deliberately skipped, unsupported, and failed file counts.
-4. Versioned CryptoDB rules produce bounded evidence and normalized findings.
+4. Versioned CryptoDB rules evaluate bounded searchable evidence and normalized semantic facts. Native semantic facts redact non-algorithm string arguments before entering the result model.
 5. The manifest collector separately inventories recognized declared cryptographic libraries as CBOM components; declarations never become algorithm-use findings.
 6. A marker-only pre-reader reports private-key containers without collecting key bodies.
 7. Findings are grouped into a component-level CBOM.
 8. The policy engine evaluates RED/YELLOW/GREEN/GRAY with coverage as an input.
 9. JSON and offline HTML are written locally. No telemetry occurs; network access exists only for the explicit TLS command.
+
+For future hosted execution, the control plane resolves a governed repository integration/ref to an immutable commit, selects content-addressed rules and policy plus an evidence mode, and enqueues a versioned `ScanJob`. A compatible worker returns a `ScanResultEnvelope` binding the validated report to organization, job, asset, immutable target, runner, rules, policy, evidence mode, and chronology. The server supplies receipt time and owns job state; failed jobs never masquerade as successful empty reports.
 
 TLS validates the exact host allowlist, resolves once, rejects any prohibited address, dials the validated address directly, and uses the requested name for SNI and certificate verification. Repository scans never invoke it.
 
@@ -50,10 +73,15 @@ TLS validates the exact host allowlist, resolves once, rejects any prohibited ad
 - **Network boundary:** no repository scan connects externally. TLS collection is a separate explicit command with exact allowlisting, pinned DNS, address classification, and bounded deadlines.
 - **Output boundary:** reports can contain source snippets, paths, and owner data. Local artifacts use private permissions and atomic per-file publication; encrypted centralized storage remains an enterprise concern.
 - **Ownership boundary:** owner names, teams, and emails are personal/directory data. The scanner only records them; future synchronization and email delivery require separate authorization and retention controls.
+- **Control/scan boundary:** the API never scans untrusted content. Workers run separately with non-root identity, private ephemeral workspaces, resource limits, restricted egress, and no container socket.
+- **Organization boundary:** every hosted authorization, row, object, queue lease, audit event, metric, and log is tenant scoped. The portable report stays tenant neutral; the result envelope binds it to an organization.
+- **Job authority boundary:** hosted jobs reference authorized integrations and immutable commits. Clone URLs, credentials, local paths, and arbitrary TLS destinations are not accepted from the browser.
 
 ## Deployment assumptions
 
-The MVP is a single static-ish Go CLI on a trusted analyst workstation or ephemeral CI runner. Results stay on local disk. There is no server, identity layer, multi-tenancy, remote database, or background agent. SQLite history is explicit and optional: JSON/HTML remain the default, while `--database` transactionally stores normalized facts and the immutable report snapshot. The comparison component reads two snapshots for the same asset and produces a derived JSON delta without mutating history.
+The current MVP is a single static-ish Go CLI on a trusted analyst workstation or ephemeral CI runner. Results stay on local disk. There is no deployed server, identity layer, multi-tenancy, remote database, or background agent. SQLite history is explicit and optional: JSON/HTML remain the default, while `--database` transactionally stores normalized facts and the immutable report snapshot. The comparison component reads two snapshots for the same asset and produces a derived JSON delta without mutating history.
+
+The hosted target is a portable modular control plane, separate worker, PostgreSQL, and optional S3-compatible object storage. A PostgreSQL leased-job table precedes a dedicated broker; Docker Compose supports evaluation and signed OCI/Helm packaging supports production. The logical data model is organization scoped even when a deployment contains one customer. Provider-specific managed services remain adapters, and correctness cannot require public internet access.
 
 ## Security principles
 
@@ -66,11 +94,13 @@ The MVP is a single static-ish Go CLI on a trusted analyst workstation or epheme
 - Minimize stored evidence, escape report content, and make rule versions visible.
 - Keep notification delivery outside the scanner. Sending requires an authenticated actor, verified recipient, policy check, rate limit, approved template, delivery status, and immutable audit event.
 - Model an assigned owner as a named person with a validated email. Record platform context and generate last-scanned timestamps inside the scanner rather than trusting caller-provided scan dates.
+- Default hosted evidence to metadata only. Bounded snippets require explicit policy and remain capped; private-key bodies are prohibited in every mode.
+- Resolve mutable repository refs before enqueueing and evaluate only an immutable commit with versioned rule and policy digests.
 
 ## MVP to enterprise
 
-The CLI packages become reusable workers behind an authenticated control plane. Local orchestration evolves to queued jobs; embedded rules to signed governed bundles; JSON artifacts to SQLite and then a tenant-isolated service database; local outputs to signed attestations and APIs. New scanners remain plugins against the normalized contract. Enterprise capabilities add RBAC/SSO, audit, tenant isolation, KMS, collectors, scheduling, observability, and HA without moving compliance logic into generative AI.
+The CLI packages become reusable workers behind an authenticated control plane. `ScanJob` and `ScanResultEnvelope` provide the first versioned seam without changing current CLI behavior. Local orchestration evolves to queued jobs; embedded rules to signed governed bundles; JSON artifacts to SQLite and then a tenant-isolated PostgreSQL service; local outputs to signed attestations and APIs. New scanners remain plugins against the normalized contract. Enterprise capabilities add RBAC/SSO, audit, tenant isolation, KMS, collectors, scheduling, observability, and HA without moving compliance logic into generative AI.
 
 ## Current validation boundary
 
-The v0.2 acceptance portfolio covers Python, Go, Java, JavaScript, C/OpenSSL, .NET, TLS configuration, classical/PQC coexistence, a no-crypto negative control, and private-key canaries. Pattern findings remain MEDIUM confidence and may include comments or descriptive strings. Portfolio success establishes regression coverage for these fixtures, not general semantic completeness.
+The v0.18 acceptance boundary covers Python and native Java/JavaScript/TypeScript parsing, Go AST analysis, lexical C/OpenSSL and .NET analysis, TLS configuration, classical/PQC coexistence, a no-crypto negative control, and private-key canaries. Native Java/JavaScript/TypeScript findings are restricted to crypto-relevant calls and suppress comments, descriptive strings, imports, and unrelated calls. Portfolio success establishes regression coverage for these fixtures; it does not prove data-flow completeness, dynamic runtime use, or correctness of every unsupported-language fallback.

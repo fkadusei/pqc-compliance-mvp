@@ -27,7 +27,7 @@ func (s Scanner) Supports(t scanner.Target) bool {
 	return err == nil && i.IsDir()
 }
 
-var extensions = map[string]bool{".go": true, ".py": true, ".java": true, ".c": true, ".cc": true, ".cpp": true, ".h": true, ".hpp": true, ".cs": true, ".js": true, ".ts": true, ".rb": true, ".rs": true, ".conf": true, ".cnf": true, ".yaml": true, ".yml": true, ".json": true, ".toml": true, ".ini": true, ".properties": true, ".xml": true, ".txt": true, ".mod": true, ".sum": true, ".csproj": true, ".sh": true}
+var extensions = map[string]bool{".go": true, ".py": true, ".java": true, ".c": true, ".cc": true, ".cpp": true, ".h": true, ".hpp": true, ".cs": true, ".js": true, ".jsx": true, ".ts": true, ".tsx": true, ".rb": true, ".rs": true, ".conf": true, ".cnf": true, ".yaml": true, ".yml": true, ".json": true, ".toml": true, ".ini": true, ".properties": true, ".xml": true, ".txt": true, ".mod": true, ".sum": true, ".csproj": true, ".sh": true}
 var keyExtensions = map[string]bool{".pem": true, ".key": true}
 var keyContainerExtensions = map[string]bool{".p12": true, ".pfx": true, ".pkcs12": true, ".jks": true, ".keystore": true}
 var ignoredExtensions = map[string]bool{".md": true, ".gitignore": true, ".pyc": true, ".sample": true, ".crt": true, ".cer": true, ".der": true}

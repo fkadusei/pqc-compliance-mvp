@@ -18,9 +18,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version: "1.23.x"
+          go-version: "1.25.x"
           cache: true
       - run: go test -race ./...
+      - run: CGO_ENABLED=0 go test ./internal/detector ./internal/scanner/repository
       - run: go test -run '^TestScanFileAllocationBudget$' -bench '^BenchmarkScanFileMemory$' -benchmem ./internal/scanner/repository
 
   fuzz:
@@ -31,7 +32,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version: "1.23.x"
+          go-version: "1.25.x"
           cache: true
       - run: go test ./internal/detector -run '^$' -fuzz FuzzPythonAnalyzer -fuzztime 60s
+      - run: go test ./internal/detector -run '^$' -fuzz FuzzCStyleAnalyzers -fuzztime 60s
       - run: go test ./internal/scanner/repository -run '^$' -fuzz FuzzPrivateKeyBodyNeverReported -fuzztime 60s
+      - run: go test ./internal/scanner/certificate -run '^$' -fuzz FuzzPublicPEMParser -fuzztime 30s
+      - run: go test ./internal/scanner/manifest -run '^$' -fuzz FuzzManifestParsers -fuzztime 30s

@@ -129,10 +129,16 @@ func TestJavaAndJavaScriptSemanticFindings(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := Scanner{DB: db}.Scan(context.Background(), scanner.Target{Path: root})
-	want := map[string]bool{"java-lexical-v1": false, "javascript-lexical-v1": false}
+	want := map[string]bool{"java": false, "javascript": false}
 	for _, finding := range r.Findings {
-		if finding.Algorithm == "RSA" {
-			want[finding.Detector] = true
+		if finding.Algorithm != "RSA" {
+			continue
+		}
+		switch finding.Detector {
+		case "java-tree-sitter-v1", "java-lexical-v1":
+			want["java"] = true
+		case "javascript-tree-sitter-v1", "javascript-lexical-v1":
+			want["javascript"] = true
 		}
 	}
 	for detector, found := range want {
@@ -180,8 +186,14 @@ func TestMultilineSemanticCallDeduplicatesLiteralObservation(t *testing.T) {
 		t.Fatalf("expected one distinct crypto use, got %+v", r.Findings)
 	}
 	finding := r.Findings[0]
-	if finding.Location.Line != 1 || len(finding.Locations) != 2 || finding.Locations[0].Line != 1 || finding.Locations[1].Line != 2 {
-		t.Fatalf("expected semantic primary and both locations, got %+v", finding)
+	if finding.Location.Line != 1 {
+		t.Fatalf("expected semantic call as the primary observation, got %+v", finding)
+	}
+	if finding.Detector == "java-tree-sitter-v1" && len(finding.Locations) != 0 {
+		t.Fatalf("native semantic parsing should not emit a duplicate literal observation: %+v", finding)
+	}
+	if finding.Detector == "java-lexical-v1" && (len(finding.Locations) != 2 || finding.Locations[0].Line != 1 || finding.Locations[1].Line != 2) {
+		t.Fatalf("lexical fallback should retain both grouped locations: %+v", finding)
 	}
 	if len(finding.SemanticFacts) == 0 || finding.EvidenceKind != "code" {
 		t.Fatalf("semantic evidence was not preferred: %+v", finding)

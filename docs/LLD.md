@@ -9,10 +9,11 @@
 - `internal/scanner/certificate`: bounded streaming public-PEM X.509 parsing and normalized certificate inventory; automatic DER fails closed.
 - `internal/scanner/tls`: explicit TLS handshake inventory, pinned resolution, and network policy enforcement.
 - `internal/cryptodb`: embedded, versioned JSON rules.
-- `internal/detector`: per-file analyzers that classify searchable evidence and expose detector provenance.
+- `internal/detector`: per-file AST/Tree-sitter and bounded lexical analyzers that classify searchable evidence, normalize semantic facts, redact non-algorithm arguments, and expose detector provenance.
 - `internal/model`: normalized finding, component, error, and report schemas.
 - `internal/policy`: pure readiness function.
 - `internal/report`: JSON and auto-escaped HTML serialization.
+- `internal/execution`: strict control-plane `ScanJob` and `ScanResultEnvelope` contracts, evidence policy, job state machine, and embedded schema validation. This package is a transport boundary and does not decide readiness.
 
 ## Plugin contract
 
@@ -40,9 +41,17 @@ The standalone HTML report embeds an accessible light/dark theme control. On fir
 
 Schema changes are additive within a major version. M1 will use a canonical CBOM interchange profile (CycloneDX cryptographic assets where compatible).
 
+### Execution schemas
+
+`ScanJob` 1.0.0 is an immutable request for a managed, connector, or CI runner. It carries organization/job/actor IDs, request/deadline times, governed asset and directory-owner snapshot, execution mode, immutable target, SHA-256-addressed ruleset and policy, and evidence policy. Repository jobs identify an authorized integration/repository/ref and require a 40- or 64-character hexadecimal commit. They deliberately cannot carry clone URLs, credentials, or worker-local paths. TLS jobs carry endpoint, SNI, exact allowlist, and a 1–30 second timeout.
+
+`ScanResultEnvelope` 1.0.0 binds the existing report schema to job, organization, asset, runner identity/version/mode, immutable repository commit or TLS endpoint, ruleset and policy digests, evidence policy, and runner start/completion times. Asset, owner, platform, canonical target, last-scanned time, and runner/tool version must match the authorized job and embedded report, which is independently validated against report schema 1.4.0. Server receipt/acceptance time is not runner supplied. Failed and cancelled jobs are state events, not empty result envelopes.
+
+Both JSON boundaries reject unknown properties and trailing values. Job transitions are `QUEUED -> RUNNING|CANCELLED` and `RUNNING -> COMPLETED|PARTIAL|FAILED|CANCELLED`; terminal states cannot transition. The current CLI does not yet consume these contracts.
+
 The report package embeds schema 1.4.0 and validates the marshaled instance before any JSON file write using a Draft 2020-12 validator. Tests reject incomplete reports and compare the embedded schema structurally with the documented copy to prevent drift. Version 0.10 adds an optional `locations` array while retaining the primary `location`, making the change backward-compatible within schema 1.4.0.
 
-After repository collection, findings are deterministically ordered by file, rule, and line. A line-level observation is merged into a semantic-call finding only when it has the same file, rule, and cryptographic use and its normalized evidence occurs inside that call fact. Semantic evidence remains primary, all supporting locations are de-duplicated and sorted, and distinct semantic calls are never collapsed. Readiness evaluation therefore counts distinct cryptographic uses rather than repeated observations.
+After repository collection, findings are deterministically ordered by file, rule, and line. A line-level observation is merged into a semantic-call finding only when it has the same file, rule, and cryptographic use and its normalized evidence occurs inside that call fact. Semantic evidence remains primary and all supporting locations are de-duplicated and sorted. Calls beginning on different lines remain distinct; multiple same-rule calls beginning on one line still share the line-level finding identity in schema 1.4.0.
 
 Repository suppressions are loaded from a strict version-1 `.pqcscan-suppressions.json` document after detection and before policy evaluation. Entries match exact rule ID and normalized relative path, with an optional primary line. Owner, justification, and expiry are mandatory; unknown fields, duplicate IDs, expired dates, absolute paths, and root escapes are rejected. Suppressed findings remain in the report, active summary and readiness calculations exclude them, unused entries are exposed, and sensitive-key-material findings bypass suppression matching entirely.
 
@@ -52,7 +61,7 @@ Repository suppressions are loaded from a strict version-1 `.pqcscan-suppression
 
 Go uses the standard `go/parser`, `go/ast`, and `go/printer` packages. Comment spans are blanked while preserving line offsets; import aliases are resolved to package names; each call expression becomes a whitespace-normalized semantic fact at its starting line. Invalid/incomplete Go source falls back to `pattern-fallback` at MEDIUM confidence.
 
-Java and JavaScript/TypeScript currently use a portable C-style lexical-semantic adapter. It blanks line and block comments while preserving offsets and string literals, extracts bounded balanced multiline calls, and normalizes Java static imports plus default, named, and CommonJS Node `crypto` aliases. Findings remain MEDIUM confidence because this adapter does not construct a language grammar tree. Unterminated comments or strings fail back to `pattern-fallback`. Native Tree-sitter Java and JavaScript grammars are the next detector upgrade.
+Java, JavaScript/JSX, and TypeScript/TSX use pinned official grammars through `go-tree-sitter` when cgo is enabled. A complete syntax tree is required; timeouts and error trees fall back to the portable lexical-semantic adapter. Parsing has a size-scaled 250 ms–3 s deadline. The native walk is iterative, accepts at most 200,000 syntax nodes, 1,024 crypto-relevant calls, and 16 KiB per call fact, and emits facts only for recognized JCA/JCE, Node `crypto`, `jsonwebtoken`, `jose`, or named PQC APIs. Java typed receiver/static-import aliases and JavaScript module aliases are canonicalized. Comment and descriptive-string nodes never become searchable observations. Algorithm-like literals remain in facts for deterministic CryptoDB matching; other string arguments are replaced with `<redacted>`. `CGO_ENABLED=0` retains the MEDIUM-confidence lexical implementation.
 
 The same offset-preserving comment filter covers C, C++, C#, and Rust before rule matching. A quote-aware line filter handles `#`, `;`, and `!` comment conventions for supported shell, Ruby, YAML, TOML, INI, properties, and OpenSSL-style configuration files. This layer intentionally preserves quoted markers and active directives; repository integration tests assert that comment-only crypto produces no findings.
 
@@ -74,14 +83,18 @@ Per-finding colors describe algorithm posture; report status describes the targe
 
 Invalid CLI input and output failures are fatal. Individual unreadable files become structured scan errors so partial inventory survives, while the policy prevents GREEN. Evidence is trimmed to 160 characters and HTML-escaped. For `.pem`, `.key`, and inline source canaries, scanning stops at the first `BEGIN … PRIVATE KEY` header. Only the relative path, line, normalized type, and a constant evidence message are emitted. Opaque PKCS#12 and Java keystore extensions are classified before opening and generate marker-only findings. Encoded key bodies, container bytes, and fingerprints do not enter the result model or reports.
 
+Hosted jobs default to `metadata-only`, whose maximum snippet length is zero. An explicit `bounded` policy permits 1–160 bytes after detector redaction. This transport policy can reduce evidence further but can never authorize private-key material. Workers must apply it before upload.
+
 ## Testing strategy
 
 - Table tests for policy precedence and error behavior.
 - Synthetic cross-language fixtures for RSA, ECC/ECDSA/ECDH, AES-GCM, ML-KEM, and ML-DSA.
+- Native Java, JavaScript, JSX, TypeScript, and TSX tests cover aliases, typed receivers, multiline calls, descriptive-string suppression, template interpolation, JWT bindings, call budgets, secret-canary redaction, and non-cgo fallback.
 - Repository integration test asserting every fixture algorithm is found.
 - External five-repository acceptance harness validates status, Python/config coverage, two key-marker findings, and JSON/HTML canary safety.
 - Next: golden JSON/HTML and end-to-end CLI tests.
-- Native Go fuzz targets seed Python analyzer robustness and marker-first private-key body exclusion. Short local campaigns supplement deterministic corpus replays; scheduled CI runs bounded 60-second campaigns and race tests. A stable allocation-budget test and benchmark report allocations for a fixed-size source input.
+- Native Go fuzz targets seed Python and C-style analyzer robustness, marker-first private-key body exclusion, public-PEM parsing, and manifest parsing. Short local campaigns supplement deterministic corpus replays; scheduled CI runs bounded campaigns and race tests. A stable allocation-budget test and benchmark report allocations for a fixed-size source input.
+- Execution contract tests validate schemas and documented copies, immutable commit requirements, forbidden clone/path fields, evidence bounds, result/report binding, chronology, strict JSON, and all legal/illegal job transitions.
 
 ## Coverage accounting
 
@@ -104,3 +117,5 @@ Supported files larger than 2 MiB and targets whose accepted files exceed 50 MiB
 AST detectors implement the repository detector layer; new target collectors implement `Scanner`; reporters consume `model.Report`; policy profiles consume findings without changing collectors. TLS accepts structured endpoint targets rather than arbitrary URLs. `internal/storage/sqlite` embeds ordered migrations and stores assets, immutable scans, normalized findings/components, and the original report JSON in one transaction. Historical scan rows snapshot owner and platform metadata so later asset updates cannot rewrite audit context. `history prune` requires an explicit age or per-asset count policy; foreign-key cascades remove child facts. `internal/comparison` is a pure function over two reports: it rejects cross-asset comparisons, matches findings by deterministic ID, classifies exact matches as unchanged, same-ID content changes as changed, and one-sided IDs as added or resolved.
 
 `internal/scanner/manifest` walks only recognized manifest names under the same canonical-root and skipped-directory policy as source collection. Files are capped at 2 MiB. JSON and XML formats use standard-library parsers; line-oriented Go, requirements, TOML, and Gradle parsing is deliberately bounded. A curated ecosystem/name catalog filters general dependencies. Matches emit `model.Component` records with type `crypto-library-dependency`, version, ecosystem, dependency scope, and manifest path. The repository detector skips manifest files so descriptive dependency metadata cannot create algorithm-use findings. SQLite migration 002 adds queryable dependency metadata columns while retaining the full component JSON.
+
+A future control plane extracts orchestration from `internal/app` into a reusable engine and wraps it with `internal/execution`. PostgreSQL is the first hosted system of record and leased-job queue; object, queue, secrets, identity, notification, and observability providers remain deploy-time adapters. The offline report remains tenant neutral, while every hosted record and artifact is organization scoped through the envelope and authorization context.

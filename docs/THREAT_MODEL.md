@@ -6,9 +6,10 @@ Primary assets are source code, cryptographic inventory, paths/snippets, policy 
 |---|---|---|
 | Code execution from target | Read-only text scanning; no builds/imports | Sandbox workers |
 | Secret/private-key exposure | PEM marker-first scanning; opaque key containers classified without opening; bounded evidence and canary tests | Entropy-aware redaction and centralized secret policy |
+| Secret literal copied through semantic call facts | Native Java/JavaScript/TypeScript facts retain only algorithm-like string literals and replace other strings with `<redacted>`; canary regression tests | Apply equivalent structured redaction to every AST and lexical fallback |
 | HTML/script injection | `html/template` contextual escaping | CSP for hosted UI |
 | Path/symlink escape | Explicit root and skipped dirs | Canonical-root enforcement |
-| Resource exhaustion | File/target byte caps, binary rejection, allocation regression test, bounded CI fuzzing | Worker memory/time quotas |
+| Resource exhaustion | File/target byte caps, binary rejection, size-scaled native parse deadline, AST node/call/fact limits, allocation regression test, bounded CI fuzzing | Worker memory/time quotas |
 | False assurance | No findings/errors resolve GRAY | Coverage metrics and signed policy |
 | Permanent or abusive exception | Strict versioned suppressions require owner, justification, and non-expired date; private-key findings bypass suppression | Authenticated approval workflow and immutable audit log |
 | SSRF from TLS scanner | Separate explicit command, exact host allowlist, pinned DNS, prohibited-range rejection, raw TLS with no redirects | Egress firewall and authorized target registry |
@@ -20,5 +21,14 @@ Primary assets are source code, cryptographic inventory, paths/snippets, policy 
 | Malicious or misleading manifest | Canonical-root enforcement, 2 MiB cap, no dependency installation/resolution, structured parse errors fail closed; declarations are CBOM-only | Sandboxed lockfile resolver and signed package intelligence |
 | Private-key body read by certificate inventory | Bounded streaming PEM collector accumulates and decodes only `CERTIFICATE` blocks; DER fails closed without reads | Dedicated authorized DER certificate command if operationally required |
 | Report disclosure or partial replacement | `0700` output directory, `0600` artifacts, temporary-file sync and atomic rename, explicit overwrite permission | Encrypted artifact store and signed report bundles |
+| Browser submits arbitrary repository, credential, or path | Strict `ScanJob` references a governed integration, repository, ref, and immutable commit; unknown fields, clone URLs, credentials, and local paths are absent/rejected | Integration-specific authorization and short-lived token broker |
+| Untrusted scan compromises control plane | API and scanner are separate processes; execution contract is data-only | Ephemeral non-root worker sandbox, read-only filesystem, seccomp, quotas, restricted egress, no container socket |
+| Cross-organization report injection | Result envelope binds organization, job, asset, runner, target, rules, policy, and report identity | mTLS/workload identity, signed envelopes, tenant-scoped leases and storage constraints |
+| Mutable branch produces irreproducible evidence | Repository jobs require immutable commit SHA | Control plane resolves refs and records provider audit metadata before enqueueing |
+| Runner falsifies completion time | Runner chronology is retained but server owns receipt/acceptance and job transitions | Signed time evidence where an assurance profile requires it |
+| Source snippet leaves customer boundary unexpectedly | Hosted default is metadata-only; bounded mode has explicit 160-byte maximum and existing detector redaction | Organization evidence classification, DLP canaries, region/retention controls |
+| Duplicate, stale, or reordered job delivery | Explicit state machine rejects terminal transitions | Leases, idempotency keys, optimistic version checks, and replay protection |
+| Tenant data appears in logs or metrics | Portable report is tenant neutral and envelope boundary is explicit | Structured tenant-safe logging, redaction tests, per-tenant storage/audit controls |
+| Disconnected install depends on public service or unsigned update | Deployment architecture prohibits mandatory network dependencies | Signed offline image/rule bundles, local mirrors, offline upgrade/rollback testing |
 
 Security review is required before enabling network scans or accepting untrusted repositories in a shared service.

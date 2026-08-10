@@ -14,11 +14,22 @@ This is the maintained execution queue. `BACKLOG.md` contains the longer product
 - [x] v0.7 enforced JSON Schema, fuzz canaries, and Go AST semantic detection
 - [x] v0.8 evidence-safety CI budgets and opaque key-container handling
 - [x] v0.9.1 Java/JavaScript semantic groundwork and cross-language comment suppression
+- [x] v0.10–v0.17 deduplication, suppressions, certificate/TLS posture, dark mode, SQLite history, comparisons, manifest inventory, and decision-trust hardening
+- [x] v0.18 native Java/JavaScript/TypeScript Tree-sitter adapters with bounded, redacted semantic facts and lexical fallback
+- [x] v0.19 foundation: non-drift product principles, portable deployment architecture, strict scan job/result envelopes, and state-machine/schema tests
+
+## Architecture guardrail — completed foundation only
+
+- [x] **P0: Preserve the original product order.** Q-Discover and deterministic Q-Policy remain authoritative; AI, graph infrastructure, and dashboard work cannot bypass evidence and coverage gates.
+- [x] **P0: Portable deployment decision.** One codebase supports future SaaS, dedicated, BYOC, on-premises, air-gapped, hybrid connector, and CI profiles with separate control and scan planes.
+- [x] **P0: Versioned execution boundary.** Strict `ScanJob` and `ScanResultEnvelope` 1.0.0 schemas bind organization, immutable target, runner, policy/rules, and evidence mode while forbidding clone URLs, credentials, and local paths.
+- [ ] **P1: Reusable engine extraction.** Move repository/TLS orchestration out of `internal/app` without changing CLI output or deterministic policy behavior.
+- [ ] **P1: Result authentication and replay design.** Define runner identity, leases, idempotency, signatures, receipt time, and compatibility negotiation before accepting remote results.
 
 ## Next — trustworthy semantic inventory
 
 - [x] **P0: Evidence safety hardening.** Added persistent CI fuzz budgets, allocation instrumentation, and marker-only PKCS#12/JKS container canaries.
-- [ ] **P1: Java and JavaScript Tree-sitter adapters.** Portable lexical-semantic adapters now resolve JCA/Node crypto calls, multiline arguments, comments, and common aliases; native grammar integration remains.
+- [x] **P1: Java, JavaScript, and TypeScript Tree-sitter adapters.** Native grammar adapters resolve crypto-relevant calls, typed/import aliases, multiline arguments, comments, descriptive strings, JSX/TSX, and bounded redacted facts; cgo-disabled and invalid-source builds retain lexical fallback.
 - [ ] **P1: C/C++ and C# adapters.** Cover OpenSSL EVP and .NET cryptography APIs.
 - [x] **P1: Finding deduplication.** Collapse repeated line-level signals into distinct cryptographic uses without losing locations.
 - [x] **P1: Suppressions.** Versioned suppression file with owner, justification, expiry, unused tracking, and non-suppressible key markers.
@@ -41,6 +52,9 @@ This is the maintained execution queue. `BACKLOG.md` contains the longer product
 - [ ] SARIF output and configurable CI exit policy
 - [ ] Container image and CI/CD scanners
 - [ ] Signed CryptoDB bundles and policy profiles
-- [ ] Authenticated API/UI separation
+- [ ] Single-tenant-first, organization-scoped PostgreSQL control plane with authenticated API/UI separation
+- [ ] Managed worker, outbound customer connector, and CI result upload using the execution contracts
+- [ ] Docker Compose evaluation topology, then signed OCI and Helm/OpenShift packaging
+- [ ] Air-gap installation/update design with signed offline rules and image mirroring
 - [ ] Owner directory integration with verified identities and delegated ownership
 - [ ] Authorized notification service with templates, opt-in policy, rate limits, delivery status, and immutable audit events
