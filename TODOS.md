@@ -56,7 +56,9 @@ This is the maintained execution queue. `BACKLOG.md` contains the longer product
 - [ ] SARIF output and configurable CI exit policy
 - [ ] Container image and CI/CD scanners
 - [ ] Signed CryptoDB bundles and policy profiles
-- [ ] Authenticated organization-scoped control-plane API/UI on the completed PostgreSQL storage foundation
+- [x] Authenticated organization-scoped control-plane API foundation with separated admin/runner principals, server-authored tenant/actor fields, strict HTTP limits, and live PostgreSQL lifecycle coverage
+- [ ] Production OIDC plus runner workload identity/mTLS, credential lifecycle, rate limiting, and API observability
+- [ ] Organization dashboard UI over the authenticated API (never direct PostgreSQL access)
 - [ ] Managed worker, outbound customer connector, and CI result upload using the execution contracts
 - [ ] Docker Compose evaluation topology, then signed OCI and Helm/OpenShift packaging
 - [ ] Air-gap installation/update design with signed offline rules and image mirroring

@@ -48,7 +48,7 @@ export PQC_POSTGRES_ADMIN_DSN="host=127.0.0.1 port=5432 dbname=pqcscan user=pqcs
 
 Every runtime operation starts a transaction and sets `app.organization_id` locally for that transaction. Row-level security is enabled and forced on all hosted business tables. Composite primary/foreign keys also carry `organization_id`, so result, receipt, lease, key, job, and asset relationships cannot cross an organization.
 
-The runtime role is a defense-in-depth database identity, not a replacement for API authorization. The future API must derive the organization from its authenticated session and must never accept an arbitrary tenant ID from a browser body or query parameter.
+The runtime role is a defense-in-depth database identity, not a replacement for API authorization. The v0.24 API derives the organization from its authenticated principal and does not expose tenant selection in browser/runner bodies or query parameters. Production identity adapters remain required; see `CONTROL_PLANE_API.md`.
 
 Job leasing uses `FOR UPDATE SKIP LOCKED`, one active-lease uniqueness, monotonically increasing attempts, a registered active runner key, a compatible runner version, and optimistic job/lease versions. The shared transaction boundary retries PostgreSQL serialization failures (`40001`) and deadlock victims (`40P01`) at most three times after the first attempt; other errors fail immediately. Signed result acceptance locks the job, reloads the authoritative job, lease, runner key, and prior receipt, invokes the deterministic validator, then writes the signed submission, immutable report/envelope, unique receipt, closed lease, terminal job state, and audit event in one serializable transaction.
 
@@ -56,7 +56,7 @@ Private runner keys are never accepted or stored. `runner_keys.public_key` conta
 
 ## Live integration test
 
-The tagged integration suite is opt-in so ordinary `go test ./...` never requires a database. It creates a random organization and removes it afterward. It verifies default-deny RLS without tenant context, governed asset/job/key creation, tampered-signature rollback, atomic signed-result persistence, retained signature evidence, exact idempotent retries, and two-runner lease contention.
+The tagged integration suites are opt-in so ordinary `go test ./...` never requires a database. They create random organizations and remove them afterward. They verify default-deny RLS without tenant context, governed asset/job/key creation, authenticated HTTP role/tenant binding, tampered-signature rollback, atomic signed-result persistence, retained signature evidence, exact idempotent retries, and two-runner lease contention.
 
 ```sh
 export PQC_POSTGRES_ADMIN_TEST_DSN="$PQC_POSTGRES_ADMIN_DSN"

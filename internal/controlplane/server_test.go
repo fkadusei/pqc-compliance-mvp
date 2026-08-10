@@ -1,0 +1,281 @@
+package controlplane
+
+import (
+	"bytes"
+	"context"
+	"crypto/ed25519"
+	"encoding/base64"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/example/pqcscan/internal/execution"
+	"github.com/example/pqcscan/internal/model"
+	"github.com/example/pqcscan/internal/storage/postgres"
+)
+
+const testDigest = "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+
+type fakeStore struct {
+	asset              execution.AssetContext
+	upsertOrganization string
+	upsertActor        string
+	upsertAsset        execution.AssetContext
+	getAssetOrg        string
+	createdJob         execution.ScanJob
+	registeredActor    string
+	registeredKey      execution.RunnerVerificationKey
+	leaseOrg           string
+	leaseRunner        string
+	leaseVersion       string
+	leaseMode          execution.ExecutionMode
+	leaseTTL           time.Duration
+	leaseResult        postgres.LeasedJob
+	leaseErr           error
+	acceptedOrg        string
+	acceptedSubmission execution.ResultSubmission
+	acceptDecision     execution.AcceptanceDecision
+	acceptErr          error
+}
+
+func (f *fakeStore) UpsertAsset(_ context.Context, organizationID, actorID string, asset execution.AssetContext) error {
+	f.upsertOrganization, f.upsertActor, f.upsertAsset = organizationID, actorID, asset
+	return nil
+}
+func (f *fakeStore) GetAsset(_ context.Context, organizationID, _ string) (execution.AssetContext, error) {
+	f.getAssetOrg = organizationID
+	if f.asset.ID == "" {
+		return execution.AssetContext{}, postgres.ErrNotFound
+	}
+	return f.asset, nil
+}
+func (f *fakeStore) CreateJob(_ context.Context, job execution.ScanJob) error {
+	f.createdJob = job
+	return nil
+}
+func (f *fakeStore) RegisterRunnerKey(_ context.Context, actorID string, key execution.RunnerVerificationKey) error {
+	f.registeredActor, f.registeredKey = actorID, key
+	return nil
+}
+func (f *fakeStore) LeaseNextJob(_ context.Context, organizationID, runnerID, runnerVersion string, mode execution.ExecutionMode, _ time.Time, ttl time.Duration, _ execution.CompatibilityPolicy) (postgres.LeasedJob, error) {
+	f.leaseOrg, f.leaseRunner, f.leaseVersion, f.leaseMode, f.leaseTTL = organizationID, runnerID, runnerVersion, mode, ttl
+	return f.leaseResult, f.leaseErr
+}
+func (f *fakeStore) AcceptResult(_ context.Context, organizationID string, submission execution.ResultSubmission, _ time.Time, _ execution.CompatibilityPolicy) (execution.AcceptanceDecision, error) {
+	f.acceptedOrg, f.acceptedSubmission = organizationID, submission
+	return f.acceptDecision, f.acceptErr
+}
+
+type testAPI struct {
+	server      *Server
+	store       *fakeStore
+	adminToken  string
+	runnerToken string
+	now         time.Time
+}
+
+func newTestAPI(t *testing.T) testAPI {
+	t.Helper()
+	adminToken := strings.Repeat("a", 32)
+	runnerToken := strings.Repeat("r", 32)
+	authenticator, err := NewStaticAuthenticator([]StaticCredential{
+		{Token: adminToken, Principal: Principal{OrganizationID: "org-001", Subject: "user-001", Type: PrincipalUser, Roles: []string{RoleOrganizationAdmin}}},
+		{Token: runnerToken, Principal: Principal{OrganizationID: "org-001", Subject: "runner-001", Type: PrincipalRunner, Roles: []string{RoleRunner}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, time.August, 10, 16, 0, 0, 0, time.UTC)
+	store := &fakeStore{asset: testAsset()}
+	server, err := NewServer(Config{Authenticator: authenticator, Store: store, Clock: func() time.Time { return now }, Compatibility: execution.CompatibilityPolicy{
+		ResultSchemaVersions: []string{execution.ResultSchemaVersion}, ReportSchemaVersions: []string{"1.4.0"}, RunnerVersions: []string{"0.24.0"}, MaxClockSkew: 30 * time.Second,
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return testAPI{server: server, store: store, adminToken: adminToken, runnerToken: runnerToken, now: now}
+}
+
+func TestAuthenticationAndAuthorizationBoundaries(t *testing.T) {
+	api := newTestAPI(t)
+	body := `{"name":"Payments","type":"repository","platform":"GitHub","owner":{"directory_id":"user-002","name":"Alex","email":"alex@example.com"}}`
+	tests := []struct {
+		name   string
+		token  string
+		status int
+	}{
+		{"missing", "", http.StatusUnauthorized},
+		{"invalid", strings.Repeat("x", 32), http.StatusUnauthorized},
+		{"runner cannot administer", api.runnerToken, http.StatusForbidden},
+		{"admin", api.adminToken, http.StatusOK},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			request := httptest.NewRequest(http.MethodPut, "/v1/assets/payments", strings.NewReader(body))
+			request.Header.Set("Content-Type", "application/json")
+			if test.token != "" {
+				request.Header.Set("Authorization", "Bearer "+test.token)
+			}
+			response := httptest.NewRecorder()
+			api.server.ServeHTTP(response, request)
+			if response.Code != test.status {
+				t.Fatalf("status=%d body=%s", response.Code, response.Body.String())
+			}
+			if response.Header().Get("X-Request-ID") == "" || response.Header().Get("Cache-Control") != "no-store" {
+				t.Fatal("security/request headers missing")
+			}
+		})
+	}
+	if api.store.upsertOrganization != "org-001" || api.store.upsertActor != "user-001" || api.store.upsertAsset.ID != "payments" {
+		t.Fatalf("asset was not tenant-bound: org=%q asset=%+v", api.store.upsertOrganization, api.store.upsertAsset)
+	}
+}
+
+func TestCreateJobUsesAuthenticatedTenantActorAndGovernedAsset(t *testing.T) {
+	api := newTestAPI(t)
+	requestBody := map[string]any{
+		"asset_id": "payments", "deadline": api.now.Add(15 * time.Minute), "execution_mode": "managed",
+		"target":   map[string]any{"kind": "repository", "repository": map[string]any{"integration_id": "github-001", "repository_id": "example/payments", "ref": "refs/heads/main", "commit_sha": "0123456789abcdef0123456789abcdef01234567"}},
+		"ruleset":  map[string]any{"name": "default", "version": "1.0.0", "digest": testDigest},
+		"policy":   map[string]any{"name": "readiness", "version": "1.0.0", "digest": testDigest},
+		"evidence": map[string]any{"mode": "metadata-only", "max_snippet_bytes": 0},
+	}
+	response := performJSON(t, api.server, http.MethodPost, "/v1/scan-jobs", api.adminToken, requestBody)
+	if response.Code != http.StatusCreated {
+		t.Fatalf("status=%d body=%s", response.Code, response.Body.String())
+	}
+	job := api.store.createdJob
+	if api.store.getAssetOrg != "org-001" || job.OrganizationID != "org-001" || job.RequestedBy != "user-001" || job.Asset != testAsset() || !strings.HasPrefix(job.JobID, "job-") || !job.RequestedAt.Equal(api.now) {
+		t.Fatalf("job authority fields were not server-authored: %+v", job)
+	}
+
+	requestBody["organization_id"] = "org-evil"
+	response = performJSON(t, api.server, http.MethodPost, "/v1/scan-jobs", api.adminToken, requestBody)
+	if response.Code != http.StatusBadRequest {
+		t.Fatalf("untrusted organization_id accepted: status=%d body=%s", response.Code, response.Body.String())
+	}
+}
+
+func TestRunnerLeaseIdentityComesFromAuthentication(t *testing.T) {
+	api := newTestAPI(t)
+	api.store.leaseResult = postgres.LeasedJob{Job: execution.ScanJob{JobID: "job-001"}, Lease: execution.ResultLease{
+		ID: "lease-001", Attempt: 1, JobID: "job-001", OrganizationID: "org-001", RunnerID: "runner-001",
+		AcquiredAt: api.now, ExpiresAt: api.now.Add(5 * time.Minute), Active: true,
+	}}
+	response := performJSON(t, api.server, http.MethodPost, "/v1/runner/leases", api.runnerToken,
+		map[string]any{"runner_version": "0.24.0", "execution_mode": "managed", "ttl_seconds": 300})
+	if response.Code != http.StatusOK {
+		t.Fatalf("status=%d body=%s", response.Code, response.Body.String())
+	}
+	if api.store.leaseOrg != "org-001" || api.store.leaseRunner != "runner-001" || api.store.leaseVersion != "0.24.0" || api.store.leaseMode != execution.ExecutionManaged || api.store.leaseTTL != 5*time.Minute {
+		t.Fatalf("lease not bound to authenticated runner: %+v", api.store)
+	}
+	if strings.Contains(response.Body.String(), `"Job"`) || !strings.Contains(response.Body.String(), `"organization_id":"org-001"`) {
+		t.Fatalf("unstable lease response schema: %s", response.Body.String())
+	}
+	api.store.leaseErr = postgres.ErrNoJobAvailable
+	response = performJSON(t, api.server, http.MethodPost, "/v1/runner/leases", api.runnerToken,
+		map[string]any{"runner_version": "0.24.0", "execution_mode": "managed", "ttl_seconds": 300})
+	if response.Code != http.StatusNoContent {
+		t.Fatalf("empty queue status=%d", response.Code)
+	}
+}
+
+func TestRunnerKeyRegistrationIsPublicOnlyAndBoundToAdminActor(t *testing.T) {
+	api := newTestAPI(t)
+	publicKey := ed25519.NewKeyFromSeed(bytes.Repeat([]byte{0x21}, ed25519.SeedSize)).Public().(ed25519.PublicKey)
+	response := performJSON(t, api.server, http.MethodPost, "/v1/runners/runner-001/keys", api.adminToken, map[string]any{
+		"key_id": "key-001", "algorithm": execution.SignatureEd25519,
+		"public_key_base64": base64.StdEncoding.EncodeToString(publicKey),
+		"valid_from":        api.now.Add(-time.Hour), "valid_until": api.now.Add(time.Hour),
+	})
+	if response.Code != http.StatusCreated {
+		t.Fatalf("status=%d body=%s", response.Code, response.Body.String())
+	}
+	if api.store.registeredActor != "user-001" || api.store.registeredKey.OrganizationID != "org-001" || api.store.registeredKey.RunnerID != "runner-001" || !bytes.Equal(api.store.registeredKey.PublicKey, publicKey) {
+		t.Fatalf("runner key registration was not authority-bound: actor=%q key=%+v", api.store.registeredActor, api.store.registeredKey)
+	}
+	if strings.Contains(response.Body.String(), "public_key") || strings.Contains(response.Body.String(), "private") {
+		t.Fatalf("key material appeared in response: %s", response.Body.String())
+	}
+}
+
+func TestResultRejectsCrossTenantAndRunnerBeforeStore(t *testing.T) {
+	api := newTestAPI(t)
+	submission := testSubmission(t, "org-evil", "runner-001", api.now)
+	response := performRawJSON(t, api.server, "/v1/runner/results", api.runnerToken, submission)
+	if response.Code != http.StatusForbidden || api.store.acceptedOrg != "" {
+		t.Fatalf("cross-tenant result reached store: status=%d org=%q body=%s", response.Code, api.store.acceptedOrg, response.Body.String())
+	}
+	submission = testSubmission(t, "org-001", "runner-evil", api.now)
+	response = performRawJSON(t, api.server, "/v1/runner/results", api.runnerToken, submission)
+	if response.Code != http.StatusForbidden || api.store.acceptedOrg != "" {
+		t.Fatalf("cross-runner result reached store: status=%d org=%q body=%s", response.Code, api.store.acceptedOrg, response.Body.String())
+	}
+}
+
+func TestJSONBoundary(t *testing.T) {
+	api := newTestAPI(t)
+	request := httptest.NewRequest(http.MethodPost, "/v1/runner/leases", strings.NewReader(`{}`))
+	request.Header.Set("Authorization", "Bearer "+api.runnerToken)
+	response := httptest.NewRecorder()
+	api.server.ServeHTTP(response, request)
+	if response.Code != http.StatusUnsupportedMediaType {
+		t.Fatalf("missing JSON content type status=%d", response.Code)
+	}
+
+	request = httptest.NewRequest(http.MethodPost, "/v1/runner/leases", bytes.NewReader(bytes.Repeat([]byte("x"), int(defaultMaxBodyBytes+1))))
+	request.Header.Set("Authorization", "Bearer "+api.runnerToken)
+	request.Header.Set("Content-Type", "application/json")
+	response = httptest.NewRecorder()
+	api.server.ServeHTTP(response, request)
+	if response.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("oversize status=%d", response.Code)
+	}
+}
+
+func performJSON(t *testing.T, server http.Handler, method, path, token string, value any) *httptest.ResponseRecorder {
+	t.Helper()
+	body, err := json.Marshal(value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := httptest.NewRequest(method, path, bytes.NewReader(body))
+	request.Header.Set("Authorization", "Bearer "+token)
+	request.Header.Set("Content-Type", "application/json")
+	response := httptest.NewRecorder()
+	server.ServeHTTP(response, request)
+	return response
+}
+
+func performRawJSON(t *testing.T, server http.Handler, path, token string, value any) *httptest.ResponseRecorder {
+	return performJSON(t, server, http.MethodPost, path, token, value)
+}
+
+func testAsset() execution.AssetContext {
+	return execution.AssetContext{ID: "payments", Name: "Payments", Type: "repository", Platform: "GitHub",
+		Owner: execution.OwnerSnapshot{DirectoryID: "user-002", Name: "Alex", Email: "alex@example.com", Team: "Payments"}}
+}
+
+func testSubmission(t *testing.T, organizationID, runnerID string, now time.Time) execution.ResultSubmission {
+	t.Helper()
+	privateKey := ed25519.NewKeyFromSeed(bytes.Repeat([]byte{0x42}, ed25519.SeedSize))
+	report := model.Report{SchemaVersion: "1.4.0", ToolVersion: "0.24.0", GeneratedAt: now,
+		Target: "example/payments@0123456789abcdef0123456789abcdef01234567",
+		Asset: model.Asset{ID: "payments", Name: "Payments", Type: "repository", Platform: "GitHub", LastScanned: now,
+			Owner: &model.Owner{Name: "Alex", Email: "alex@example.com", Team: "Payments"}},
+		Status: model.Gray, Summary: map[model.Status]int{model.Gray: 0}, Findings: []model.Finding{}, CBOM: []model.Component{}, Coverage: model.Coverage{FilesDiscovered: 1, FilesScanned: 1}}
+	envelope := execution.ScanResultEnvelope{SchemaVersion: execution.ResultSchemaVersion, JobID: "job-001", OrganizationID: organizationID,
+		AssetID: "payments", Outcome: execution.OutcomeCompleted, Runner: execution.RunnerIdentity{ID: runnerID, Version: "0.24.0", Mode: execution.ExecutionManaged},
+		StartedAt: now.Add(-time.Minute), CompletedAt: now, Target: execution.TargetIdentity{Kind: "repository", RepositoryID: "example/payments", CommitSHA: "0123456789abcdef0123456789abcdef01234567"},
+		Ruleset: execution.RulesetRef{Name: "default", Version: "1.0.0", Digest: testDigest}, Policy: execution.PolicyRef{Name: "readiness", Version: "1.0.0", Digest: testDigest},
+		Evidence: execution.EvidencePolicy{Mode: execution.EvidenceMetadataOnly}, Report: report}
+	submission, err := execution.SignResultSubmission(privateKey, "lease-001", 1, strings.Repeat("i", 32), "key-001", now, envelope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return submission
+}

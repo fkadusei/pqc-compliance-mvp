@@ -1,0 +1,168 @@
+//go:build postgres_integration
+
+package controlplane
+
+import (
+	"bytes"
+	"context"
+	"crypto/ed25519"
+	"database/sql"
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/example/pqcscan/internal/execution"
+	"github.com/example/pqcscan/internal/model"
+	"github.com/example/pqcscan/internal/storage/postgres"
+	_ "github.com/jackc/pgx/v5/stdlib"
+)
+
+func TestAuthenticatedPostgresLifecycle(t *testing.T) {
+	adminDSN := strings.TrimSpace(os.Getenv("PQC_POSTGRES_ADMIN_TEST_DSN"))
+	appDSN := strings.TrimSpace(os.Getenv("PQC_POSTGRES_APP_TEST_DSN"))
+	if adminDSN == "" || appDSN == "" {
+		t.Skip("set PQC_POSTGRES_ADMIN_TEST_DSN and PQC_POSTGRES_APP_TEST_DSN to run API integration tests")
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	adminDB := openAPIIntegrationDB(t, ctx, adminDSN)
+	t.Cleanup(func() { adminDB.Close() })
+	if err := postgres.ApplyMigrations(ctx, adminDB); err != nil {
+		t.Fatal(err)
+	}
+	appDB := openAPIIntegrationDB(t, ctx, appDSN)
+	t.Cleanup(func() { appDB.Close() })
+	store, err := postgres.New(appDB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	organizationID := fmt.Sprintf("api-integration-%d", time.Now().UnixNano())
+	t.Cleanup(func() { cleanupAPIOrganization(t, adminDB, organizationID) })
+	if err := store.UpsertOrganization(ctx, postgres.Organization{ID: organizationID, Name: "API Integration"}); err != nil {
+		t.Fatal(err)
+	}
+
+	adminToken, runnerToken := strings.Repeat("a", 40), strings.Repeat("r", 40)
+	authenticator, err := NewStaticAuthenticator([]StaticCredential{
+		{Token: adminToken, Principal: Principal{OrganizationID: organizationID, Subject: "admin-001", Type: PrincipalUser, Roles: []string{RoleOrganizationAdmin}}},
+		{Token: runnerToken, Principal: Principal{OrganizationID: organizationID, Subject: "runner-001", Type: PrincipalRunner, Roles: []string{RoleRunner}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC().Truncate(time.Millisecond)
+	server, err := NewServer(Config{Authenticator: authenticator, Store: store, Clock: func() time.Time { return now }, Compatibility: execution.CompatibilityPolicy{
+		ResultSchemaVersions: []string{execution.ResultSchemaVersion}, ReportSchemaVersions: []string{"1.4.0"}, RunnerVersions: []string{"0.24.0"}, MaxClockSkew: 30 * time.Second,
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	assetResponse := performJSON(t, server, http.MethodPut, "/v1/assets/payments", adminToken, map[string]any{
+		"name": "Payments", "type": "repository", "platform": "GitHub",
+		"owner": map[string]any{"directory_id": "user-002", "name": "Alex Morgan", "email": "alex@example.com", "team": "Payments"},
+	})
+	assertAPIStatus(t, assetResponse.Code, http.StatusOK, assetResponse.Body.String())
+
+	privateKey := ed25519.NewKeyFromSeed(bytes.Repeat([]byte{0x51}, ed25519.SeedSize))
+	keyResponse := performJSON(t, server, http.MethodPost, "/v1/runners/runner-001/keys", adminToken, map[string]any{
+		"key_id": "key-001", "algorithm": execution.SignatureEd25519,
+		"public_key_base64": base64.StdEncoding.EncodeToString(privateKey.Public().(ed25519.PublicKey)),
+		"valid_from":        now.Add(-time.Hour), "valid_until": now.Add(time.Hour),
+	})
+	assertAPIStatus(t, keyResponse.Code, http.StatusCreated, keyResponse.Body.String())
+
+	jobResponse := performJSON(t, server, http.MethodPost, "/v1/scan-jobs", adminToken, map[string]any{
+		"asset_id": "payments", "deadline": now.Add(15 * time.Minute), "execution_mode": "managed",
+		"target":   map[string]any{"kind": "repository", "repository": map[string]any{"integration_id": "github-001", "repository_id": "example/payments", "ref": "refs/heads/main", "commit_sha": "0123456789abcdef0123456789abcdef01234567"}},
+		"ruleset":  map[string]any{"name": "default", "version": "1.0.0", "digest": testDigest},
+		"policy":   map[string]any{"name": "readiness", "version": "1.0.0", "digest": testDigest},
+		"evidence": map[string]any{"mode": "metadata-only", "max_snippet_bytes": 0},
+	})
+	assertAPIStatus(t, jobResponse.Code, http.StatusCreated, jobResponse.Body.String())
+	var job execution.ScanJob
+	if err := json.Unmarshal(jobResponse.Body.Bytes(), &job); err != nil {
+		t.Fatal(err)
+	}
+
+	leaseResponse := performJSON(t, server, http.MethodPost, "/v1/runner/leases", runnerToken,
+		map[string]any{"runner_version": "0.24.0", "execution_mode": "managed", "ttl_seconds": 300})
+	assertAPIStatus(t, leaseResponse.Code, http.StatusOK, leaseResponse.Body.String())
+	var leased struct {
+		Job   execution.ScanJob `json:"job"`
+		Lease leaseView         `json:"lease"`
+	}
+	if err := json.Unmarshal(leaseResponse.Body.Bytes(), &leased); err != nil {
+		t.Fatal(err)
+	}
+	if leased.Job.JobID != job.JobID || leased.Lease.RunnerID != "runner-001" || leased.Lease.OrganizationID != organizationID {
+		t.Fatalf("unexpected lease response: %+v", leased)
+	}
+
+	completedAt := now.Add(time.Minute)
+	report := model.Report{SchemaVersion: "1.4.0", ToolVersion: "0.24.0", GeneratedAt: completedAt,
+		Target: "example/payments@0123456789abcdef0123456789abcdef01234567",
+		Asset: model.Asset{ID: "payments", Name: "Payments", Type: "repository", Platform: "GitHub", LastScanned: completedAt,
+			Owner: &model.Owner{Name: "Alex Morgan", Email: "alex@example.com", Team: "Payments"}},
+		Status: model.Gray, Summary: map[model.Status]int{model.Gray: 0}, Findings: []model.Finding{}, CBOM: []model.Component{}, Coverage: model.Coverage{FilesDiscovered: 1, FilesScanned: 1}}
+	envelope := execution.ScanResultEnvelope{SchemaVersion: execution.ResultSchemaVersion, JobID: job.JobID, OrganizationID: organizationID,
+		AssetID: "payments", Outcome: execution.OutcomeCompleted, Runner: execution.RunnerIdentity{ID: "runner-001", Version: "0.24.0", Mode: execution.ExecutionManaged},
+		StartedAt: now.Add(time.Second), CompletedAt: completedAt,
+		Target:  execution.TargetIdentity{Kind: "repository", RepositoryID: "example/payments", CommitSHA: "0123456789abcdef0123456789abcdef01234567"},
+		Ruleset: job.Ruleset, Policy: job.Policy, Evidence: job.Evidence, Report: report}
+	submission, err := execution.SignResultSubmission(privateKey, leased.Lease.ID, leased.Lease.Attempt, strings.Repeat("i", 32), "key-001", completedAt.Add(time.Second), envelope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	acceptedAt := now.Add(2 * time.Minute)
+	server.clock = func() time.Time { return acceptedAt }
+	resultResponse := performRawJSON(t, server, "/v1/runner/results", runnerToken, submission)
+	assertAPIStatus(t, resultResponse.Code, http.StatusOK, resultResponse.Body.String())
+	if !strings.Contains(resultResponse.Body.String(), `"status":"ACCEPTED"`) || strings.Contains(resultResponse.Body.String(), `"Status"`) {
+		t.Fatalf("unexpected acceptance response: %s", resultResponse.Body.String())
+	}
+	retryResponse := performRawJSON(t, server, "/v1/runner/results", runnerToken, submission)
+	assertAPIStatus(t, retryResponse.Code, http.StatusOK, retryResponse.Body.String())
+	if !strings.Contains(retryResponse.Body.String(), `"status":"DUPLICATE"`) {
+		t.Fatalf("exact retry did not return duplicate receipt: %s", retryResponse.Body.String())
+	}
+}
+
+func openAPIIntegrationDB(t *testing.T, ctx context.Context, dsn string) *sql.DB {
+	t.Helper()
+	database, err := sql.Open("pgx", dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := database.PingContext(ctx); err != nil {
+		database.Close()
+		t.Fatal(err)
+	}
+	return database
+}
+
+func cleanupAPIOrganization(t *testing.T, database *sql.DB, organizationID string) {
+	t.Helper()
+	for _, statement := range []string{
+		`DELETE FROM result_receipts WHERE organization_id=$1`, `DELETE FROM scan_results WHERE organization_id=$1`,
+		`DELETE FROM scan_leases WHERE organization_id=$1`, `DELETE FROM scan_jobs WHERE organization_id=$1`,
+		`DELETE FROM runner_keys WHERE organization_id=$1`, `DELETE FROM assets WHERE organization_id=$1`,
+		`DELETE FROM audit_events WHERE organization_id=$1`, `DELETE FROM organizations WHERE id=$1`,
+	} {
+		if _, err := database.Exec(statement, organizationID); err != nil {
+			t.Errorf("integration cleanup: %v", err)
+		}
+	}
+}
+
+func assertAPIStatus(t *testing.T, got, want int, body string) {
+	t.Helper()
+	if got != want {
+		t.Fatalf("status=%d want=%d body=%s", got, want, body)
+	}
+}

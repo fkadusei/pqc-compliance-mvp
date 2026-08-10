@@ -39,7 +39,7 @@
 - Direct cryptographic-library manifest inventory across seven ecosystems (complete in v0.17)
 - Decision-trust hardening for private artifacts, certificate ingestion, coverage, history reads, and comparisons (complete in v0.17)
 - Native Java, JavaScript/JSX, and TypeScript/TSX Tree-sitter adapters with context-aware crypto-call filtering, alias/type normalization, bounded redacted facts, and portable fallback (complete in v0.18)
-- Product non-drift principles, portable enterprise deployment architecture, and strict tenant-neutral scan job/result envelopes (v0.19 foundation complete; not yet wired to CLI/API)
+- Product non-drift principles, portable enterprise deployment architecture, and strict tenant-neutral scan job/result envelopes (v0.19 foundation; API boundary wired in v0.24, CLI remains local)
 - Native C/C++ OpenSSL and C#/.NET semantic adapters with reviewed call families, safe local aliases/constants, bounded redaction, and portable fallback (complete in v0.20)
 - Dependency/manifest and crypto-library inventory (direct declarations complete in v0.17; lockfiles/transitives remain)
 - Suppression file with owner, reason, and expiry
@@ -59,12 +59,12 @@
 - Diff/baseline workflows (comparison complete in v0.16; CI exit policy remains)
 - Reusable repository/TLS scan engine behind CLI adapters (complete in v0.21; execution-envelope worker adapter remains)
 - Signed, lease-bound result submission and replay/idempotency acceptance contract (complete in v0.22; transactionally persisted in v0.23)
-- Single-tenant-first, organization-scoped PostgreSQL control-plane storage with leased asynchronous jobs (schema, RLS, checksummed migrations, runtime grants, transactional repository, and live integration complete in v0.23; authenticated service integration remains)
+- Single-tenant-first, organization-scoped PostgreSQL control plane with leased asynchronous jobs (storage complete in v0.23; authenticated admin/runner HTTP foundation and live lifecycle complete in v0.24; production identity/observability remains)
 - Managed, outbound connector, and CI execution using the same report and result envelope
 - Docker Compose evaluation topology; signed OCI images and Helm/OpenShift packaging later
 - Container image and CI/CD scanners
 - CI exit-code policy
-- Authenticated API/UI separation
+- Authenticated API/UI separation (API foundation complete in v0.24; OIDC/workload identity and UI remain)
 - Asset ownership directory and authorized, auditable notification service
 
 ## Enterprise evolution
