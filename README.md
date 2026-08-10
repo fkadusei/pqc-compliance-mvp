@@ -1,6 +1,6 @@
 # PQC Compliance MVP
 
-`pqcscan` is a deliberately small, local-first cryptographic inventory and post-quantum readiness scanner. Version 0.21.0 extracts repository and TLS orchestration into a reusable engine shared by the CLI and future isolated workers, without changing report schema 1.4.0 or policy semantics.
+`pqcscan` is a deliberately small, local-first cryptographic inventory and post-quantum readiness scanner. Version 0.22.0 adds the signed, lease-bound, replay-resistant result-acceptance contract required before future isolated workers can submit reports to a control plane. Local CLI behavior, report schema 1.4.0, and readiness policy remain unchanged.
 
 ## Status model
 
@@ -173,6 +173,6 @@ Suppressed findings remain in JSON and HTML with `suppressed` and `suppression_i
 
 ## Project map
 
-`cmd/pqcscan` is the CLI; `internal/app` validates CLI inputs and owns local report/history side effects; `internal/engine` orchestrates collection, suppressions, policy, and normalized report construction; `internal/scanner` holds plugin contracts and implementations, including `manifest`; `internal/cryptodb` contains detection data; `internal/policy` evaluates status; `internal/report` renders artifacts; `internal/execution` contains the future control-plane job/result boundary; `internal/storage/sqlite` provides optional local history; `testdata/repositories` contains synthetic fixtures; `scripts/test-portfolio.sh` runs external acceptance tests; `docs/schema` contains versioned JSON Schemas; and `docs` contains HLD, LLD, ADRs, backlog, and threat model.
+`cmd/pqcscan` is the CLI; `internal/app` validates CLI inputs and owns local report/history side effects; `internal/engine` orchestrates collection, suppressions, policy, and normalized report construction; `internal/scanner` holds plugin contracts and implementations, including `manifest`; `internal/cryptodb` contains detection data; `internal/policy` evaluates status; `internal/report` renders artifacts; `internal/execution` contains versioned jobs, result envelopes, signed submissions, and replay-resistant acceptance logic for the future control plane; `internal/storage/sqlite` provides optional local history; `testdata/repositories` contains synthetic fixtures; `scripts/test-portfolio.sh` runs external acceptance tests; `docs/schema` contains versioned JSON Schemas; and `docs` contains HLD, LLD, ADRs, backlog, and threat model.
 
 The enterprise direction deliberately preserves the original scanner-first design: deterministic discovery and policy precede dashboards, knowledge-graph infrastructure, and AI remediation. See [Product principles](docs/PRODUCT_PRINCIPLES.md), [Deployment architecture](docs/DEPLOYMENT_ARCHITECTURE.md), [TODOS.md](TODOS.md), [ROADMAP.md](ROADMAP.md), [High-Level Design](docs/HLD.md), and [Low-Level Design](docs/LLD.md).

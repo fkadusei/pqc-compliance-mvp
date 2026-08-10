@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.22.0 — 2026-08-10
+
+- Added strict signed `ResultSubmission` schema 1.0.0 around the existing result envelope.
+- Added Ed25519 claim signing over lease identity/attempt, idempotency key, key ID, signature time, and canonical envelope digest.
+- Added fail-closed acceptance checks for tenant/job/runner/key binding, active lease and deadline chronology, registered-key validity/revocation, schema and runner compatibility, and server-authored receipt time.
+- Added exact-retry handling that returns the original receipt while rejecting idempotency-key content changes and new deliveries to terminal jobs.
+- Documented the required atomic receipt/job transition and the planned crypto-agile path to ML-DSA or hybrid workload signatures.
+
 ## 0.21.0 — 2026-08-10
 
 - Extracted repository and TLS orchestration from the CLI into a reusable, publication-independent engine shared with future workers.

@@ -19,6 +19,7 @@ This is the maintained execution queue. `BACKLOG.md` contains the longer product
 - [x] v0.19 foundation: non-drift product principles, portable deployment architecture, strict scan job/result envelopes, and state-machine/schema tests
 - [x] v0.20 native C/C++ OpenSSL and C#/.NET Tree-sitter adapters with bounded redaction, safe constant propagation, and lexical fallback
 - [x] v0.21 reusable repository/TLS engine with injected collection dependencies and clock, while preserving CLI/report/history behavior
+- [x] v0.22 signed result submissions with tenant-scoped leases, registered runner keys, compatibility gates, server receipts, and deterministic replay/idempotency decisions
 
 ## Architecture guardrail — completed foundation only
 
@@ -26,7 +27,7 @@ This is the maintained execution queue. `BACKLOG.md` contains the longer product
 - [x] **P0: Portable deployment decision.** One codebase supports future SaaS, dedicated, BYOC, on-premises, air-gapped, hybrid connector, and CI profiles with separate control and scan planes.
 - [x] **P0: Versioned execution boundary.** Strict `ScanJob` and `ScanResultEnvelope` 1.0.0 schemas bind organization, immutable target, runner, policy/rules, and evidence mode while forbidding clone URLs, credentials, and local paths.
 - [x] **P1: Reusable engine extraction.** Repository/TLS collection, suppression, policy, summaries, conclusions, and normalized report construction now run through `internal/engine`; CLI output and SQLite remain adapters.
-- [ ] **P1: Result authentication and replay design.** Define runner identity, leases, idempotency, signatures, receipt time, and compatibility negotiation before accepting remote results.
+- [x] **P1: Result authentication and replay design.** Signed submissions bind the envelope to the current lease attempt and runner key; acceptance checks compatibility, server time, revocation, deadlines, and exact idempotent retries before a future transactional persistence layer.
 
 ## Next — trustworthy semantic inventory
 

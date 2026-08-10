@@ -1,5 +1,15 @@
 # Validation Record
 
+## Scanner v0.22.0 signed result acceptance — 2026-08-10
+
+`internal/execution` now includes strict `ResultSubmission` schema 1.0.0, deterministic Ed25519 claim signing, and a pure acceptance decision over authoritative job, lease, runner-key, compatibility, server-time, and prior-receipt state. Documented and embedded submission schemas match structurally. Tests prove signature coverage of envelope and idempotency claims; reject unknown credential fields, wrong public keys, cross-organization key bindings, wrong runner/lease identity, superseded attempts, inactive/expired leases, revoked keys, incompatible result/report/runner versions, terminal jobs, and chronology beyond the lease or job deadline; and return the original server receipt for exact retries while rejecting changed content under the same idempotency key.
+
+Post-change verification passed `go test ./...`, `go test -race ./...`, `go vet ./...`, `go mod tidy -diff`, and `git diff --check`. The cgo-disabled detector, repository, engine, execution, and app suites passed. No new runtime dependency was introduced; signing and verification use the Go standard library.
+
+The external five-repository portfolio remained RED, YELLOW, RED, GRAY, and RED, with both JSON and HTML private-key canary checks clean. The independent `pqc_test` portfolio remained YELLOW with 36 findings, 46 discovered files, 30 source files analyzed, four manifests analyzed, 12 intentionally ignored files, zero unsupported files, and zero source failures. Its report identifies tool version 0.22.0 and retains report schema 1.4.0.
+
+This validation covers deterministic acceptance semantics, not a deployed ingestion service. Remote submission remains disabled until the PostgreSQL control plane atomically persists the unique idempotency receipt, immutable result, and terminal transition under the current lease/job version; runner enrollment, workload identity/mTLS, KMS-backed private keys, and revocation distribution are also required. Ed25519 is explicitly an initial authentication profile rather than a quantum-resistant claim; ADR 0027 records the ML-DSA/hybrid migration requirement.
+
 ## Scanner v0.21.0 reusable engine extraction — 2026-08-10
 
 Repository and TLS orchestration now run through `internal/engine`, while CLI validation, local JSON/HTML publication, and SQLite persistence remain in `internal/app`. Contract tests use injected scanners, suppression loader, and clock to compare the complete normalized repository report; they also cover unsupported scanner routing, ordered aggregation, coverage/extension merging, caller asset/owner immutability, hybrid TLS conclusions, structured collection failures, terminal cancellation, malformed engine requests, missing dependencies, and suppression-load failures.

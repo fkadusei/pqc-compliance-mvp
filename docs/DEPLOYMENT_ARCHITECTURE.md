@@ -60,9 +60,9 @@ Provider interfaces should cover:
 - Resolve mutable repository refs to immutable commit SHAs before enqueueing.
 - Select a signed ruleset, named policy profile, execution mode, evidence policy, deadline, and owner snapshot.
 - Persist immutable job requests and legal state transitions.
-- Lease jobs to compatible runners and reject stale, duplicate, or incompatible results.
-- Record server receipt time independently of runner timestamps.
-- Validate result envelope and embedded report before persistence or policy display.
+- Lease jobs only to compatible registered runners and reject stale lease attempts, incompatible results, revoked keys, and altered signed content.
+- Verify the signed submission and record server receipt time independently of runner timestamps.
+- Atomically insert the idempotency receipt, immutable result, and terminal job transition before policy display.
 - Maintain asset history, suppressions, comparisons, retention, notifications, and audit events.
 
 The control plane must not accept an arbitrary repository clone URL, worker filesystem path, credential, or unregistered TLS destination in a scan request.
@@ -74,7 +74,7 @@ The control plane must not accept an arbitrary repository clone URL, worker file
 - Materialize the authorized commit into an ephemeral private workspace.
 - Run with non-root identity, read-only base filesystem, resource/time limits, no container socket, and restricted egress.
 - Apply the requested evidence policy before data leaves the worker.
-- Delete the workspace after completion and upload only a validated result envelope.
+- Delete the workspace after completion and upload only a validated result envelope inside a signed, lease-bound submission.
 - Honor cancellation and deadlines; report partial collection rather than manufacturing success.
 
 Managed repository workers may access the source provider and result endpoint only. Customer connectors initiate outbound authenticated connections; they require no inbound public listener. CI mode runs the engine in the customer's existing pipeline and uploads the same envelope.
@@ -85,6 +85,8 @@ Managed repository workers may access the source provider and result endpoint on
 
 `ScanResultEnvelope` schema 1.0.0 binds a deterministic report to the job, organization, asset, runner, execution mode, immutable target, rule/policy digests, evidence mode, and start/completion times. Failures are job-state events and do not masquerade as report envelopes. The server supplies receipt/acceptance time.
 
+`ResultSubmission` schema 1.0.0 signs the result-envelope digest together with lease ID/attempt, idempotency key, registered key ID, algorithm, and signature time. The acceptance policy independently loads the current lease, key, job, compatibility allowlists, state, and server time. Exact retries receive the original receipt; different content under the same idempotency key and new submissions after a terminal transition are rejected. Ed25519 is the initial interoperable algorithm, not a claim of PQC security; the explicit algorithm/key fields allow an approved ML-DSA or hybrid profile without changing the portable report.
+
 Legal job transitions are:
 
 ```text
@@ -92,7 +94,7 @@ QUEUED -> RUNNING | CANCELLED
 RUNNING -> COMPLETED | PARTIAL | FAILED | CANCELLED
 ```
 
-Terminal states cannot transition. Leases and idempotency keys must make repeated delivery safe.
+Terminal states cannot transition. New acceptance must insert the unique tenant/job/idempotency receipt and terminal state in one PostgreSQL transaction guarded by the current lease attempt. Signature verification outside that transaction is necessary but not sufficient.
 
 ## Data and tenant boundaries
 

@@ -240,6 +240,7 @@ func TestDocumentedExecutionSchemasMatchEmbedded(t *testing.T) {
 	}{
 		{"../../docs/schema/scan-job.schema.json", jobSchemaBytes},
 		{"../../docs/schema/scan-result-envelope.schema.json", resultSchemaBytes},
+		{"../../docs/schema/scan-result-submission.schema.json", submissionSchemaBytes},
 	}
 	for _, test := range tests {
 		documented, err := os.ReadFile(test.path)

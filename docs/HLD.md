@@ -61,7 +61,7 @@ Managed SaaS, dedicated managed, customer-cloud/BYOC, on-premises, air-gapped, h
 8. The reusable engine applies governed suppressions, evaluates RED/YELLOW/GREEN/GRAY with coverage as an input, and constructs report schema 1.4.0.
 9. The CLI adapter writes JSON and offline HTML and optionally persists SQLite history. No telemetry occurs; network access exists only for the explicit TLS command.
 
-For future hosted execution, the control plane resolves a governed repository integration/ref to an immutable commit, selects content-addressed rules and policy plus an evidence mode, and enqueues a versioned `ScanJob`. A compatible worker returns a `ScanResultEnvelope` binding the validated report to organization, job, asset, immutable target, runner, rules, policy, evidence mode, and chronology. The server supplies receipt time and owns job state; failed jobs never masquerade as successful empty reports.
+For future hosted execution, the control plane resolves a governed repository integration/ref to an immutable commit, selects content-addressed rules and policy plus an evidence mode, and enqueues a versioned `ScanJob`. A compatible worker wraps `ScanResultEnvelope` in a signed `ResultSubmission` bound to its tenant-scoped lease attempt, idempotency key, and registered runner key. The control plane verifies signature, immutable job/result bindings, compatibility, key validity, lease/deadline chronology, and replay state before atomically recording its own receipt time and terminal transition. Failed jobs never masquerade as successful empty reports.
 
 TLS validates the exact host allowlist, resolves once, rejects any prohibited address, dials the validated address directly, and uses the requested name for SNI and certificate verification. Repository scans never invoke it.
 
@@ -76,6 +76,7 @@ TLS validates the exact host allowlist, resolves once, rejects any prohibited ad
 - **Control/scan boundary:** the API never scans untrusted content. Workers run separately with non-root identity, private ephemeral workspaces, resource limits, restricted egress, and no container socket.
 - **Organization boundary:** every hosted authorization, row, object, queue lease, audit event, metric, and log is tenant scoped. The portable report stays tenant neutral; the result envelope binds it to an organization.
 - **Job authority boundary:** hosted jobs reference authorized integrations and immutable commits. Clone URLs, credentials, local paths, and arbitrary TLS destinations are not accepted from the browser.
+- **Result authority boundary:** a report is not trusted merely because its JSON is valid. Acceptance requires a registered organization-scoped runner key, current lease attempt, compatible versions, valid signature, server receipt within the lease, and one atomic idempotency/terminal-state transaction.
 
 ## Deployment assumptions
 

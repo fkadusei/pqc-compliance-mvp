@@ -58,6 +58,7 @@
 - SQLite persistence and scan history (complete in v0.15)
 - Diff/baseline workflows (comparison complete in v0.16; CI exit policy remains)
 - Reusable repository/TLS scan engine behind CLI adapters (complete in v0.21; execution-envelope worker adapter remains)
+- Signed, lease-bound result submission and replay/idempotency acceptance contract (complete in v0.22; transactional control-plane persistence remains)
 - Single-tenant-first, organization-scoped PostgreSQL control plane with leased asynchronous jobs
 - Managed, outbound connector, and CI execution using the same report and result envelope
 - Docker Compose evaluation topology; signed OCI images and Helm/OpenShift packaging later
