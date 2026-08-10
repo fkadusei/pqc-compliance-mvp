@@ -2,7 +2,9 @@ package report
 
 import (
 	"encoding/json"
+	"fmt"
 	"html/template"
+	"io"
 	"os"
 	"path/filepath"
 
@@ -23,7 +25,10 @@ func JSON(path string, report model.Report) error {
 	if err = ValidateJSON(body); err != nil {
 		return err
 	}
-	return os.WriteFile(path, append(body, '\n'), 0o644)
+	return writeAtomic(path, func(writer io.Writer) error {
+		_, err := writer.Write(append(body, '\n'))
+		return err
+	})
 }
 
 var page = template.Must(template.New("report").Parse(`<!doctype html>
@@ -58,9 +63,10 @@ table{width:100%;border-collapse:collapse;margin-top:1rem}th,td{padding:.65rem;t
 {{if eq .Asset.Type "tls-endpoint"}}
 <span class="metric">Endpoints attempted: {{.Coverage.FilesDiscovered}}</span><span class="metric">Handshakes completed: {{.Coverage.FilesScanned}}</span><span class="metric">Failed: {{.Coverage.FilesFailed}}</span>
 {{else}}
-<span class="metric">Discovered: {{.Coverage.FilesDiscovered}}</span><span class="metric">Scanned: {{.Coverage.FilesScanned}}</span><span class="metric">Skipped: {{.Coverage.FilesSkipped}}</span><span class="metric">Unsupported: {{.Coverage.FilesUnsupported}}</span><span class="metric">Failed: {{.Coverage.FilesFailed}}</span>
+<span class="metric">Files discovered: {{.Coverage.FilesDiscovered}}</span><span class="metric">Source files analyzed: {{.Coverage.FilesScanned}}</span><span class="metric">Manifests analyzed: {{.Coverage.ManifestsAnalyzed}}</span><span class="metric">Certificates analyzed: {{.Coverage.CertificatesAnalyzed}}</span><span class="metric">Intentionally ignored: {{.Coverage.FilesIgnored}}</span><span class="metric">Unsupported: {{.Coverage.FilesUnsupported}}</span><span class="metric">Source analysis failures: {{.Coverage.FilesFailed}}</span><span class="metric">Manifest failures: {{.Coverage.ManifestsFailed}}</span><span class="metric">Certificate failures: {{.Coverage.CertificatesFailed}}</span><span class="metric">Certificate candidates not parsed: {{.Coverage.CertificatesIgnored}}</span>
 {{end}}
 </div>
+{{if ne .Asset.Type "tls-endpoint"}}<p class="muted"><small>Files discovered counts files outside excluded dependency, build, and version-control directories. Source, dependency-manifest, and public-certificate analysis are reported separately; collector counts can overlap and must not be added together. Intentionally ignored documentation and build metadata do not affect readiness; unsupported files, unparsed certificate candidates, or analysis failures prevent complete coverage.</small></p>{{end}}
 {{if .Coverage.UnsupportedExtensions}}<p><small>Unsupported extensions: {{range .Coverage.UnsupportedExtensions}}{{.}} {{end}}</small></p>{{end}}
 
 <h2>Findings ({{len .Findings}})</h2>
@@ -71,7 +77,7 @@ table{width:100%;border-collapse:collapse;margin-top:1rem}th,td{padding:.65rem;t
 
 {{if .Suppressions}}<h2>Suppressions ({{len .Suppressions}})</h2><table><tr><th>State</th><th>ID / rule</th><th>Target</th><th>Governance</th></tr>{{range .Suppressions}}<tr><td>{{if .Used}}Used{{else}}Unused{{end}}</td><td><code>{{.ID}}</code><br><small>{{.RuleID}}</small></td><td><code>{{.Path}}{{if .Line}}:{{.Line}}{{end}}</code></td><td>{{.Owner}}<br>{{.Justification}}<br><small>Expires {{.Expires}}</small></td></tr>{{end}}</table>{{end}}
 
-{{if .CBOM}}<h2>CBOM ({{len .CBOM}})</h2><table><tr><th>Component</th><th>Algorithms</th></tr>{{range .CBOM}}<tr><td><code>{{.Path}}</code></td><td>{{range .Algorithms}}<span>{{.}} </span>{{end}}</td></tr>{{end}}</table>{{end}}
+{{if .CBOM}}<h2>CBOM ({{len .CBOM}})</h2><table><tr><th>Component</th><th>Type</th><th>Version / scope</th><th>Algorithms</th></tr>{{range .CBOM}}<tr><td><strong>{{.Name}}</strong><br><code>{{.Path}}</code></td><td>{{.Type}}{{if .Ecosystem}}<br><small>{{.Ecosystem}}</small>{{end}}</td><td>{{.Version}}{{if .DependencyType}}<br><small>{{.DependencyType}}</small>{{end}}</td><td>{{range .Algorithms}}<span>{{.}} </span>{{else}}<span class="muted">Declared library; usage not inferred</span>{{end}}</td></tr>{{end}}</table>{{end}}
 </main><script>
 (function(){
   var root=document.documentElement,button=document.getElementById('theme-toggle'),stored='';
@@ -84,12 +90,50 @@ table{width:100%;border-collapse:collapse;margin-top:1rem}th,td{padding:.65rem;t
 </script></body></html>`))
 
 func HTML(path string, report model.Report) error {
-	file, err := os.Create(path)
+	return writeAtomic(path, func(writer io.Writer) error { return page.Execute(writer, report) })
+}
+
+func EnsureDir(path string) error {
+	clean := filepath.Clean(path)
+	if info, err := os.Lstat(clean); err == nil && info.Mode()&os.ModeSymlink != 0 {
+		return fmt.Errorf("output directory must not be a symbolic link")
+	}
+	if err := os.MkdirAll(clean, 0o700); err != nil {
+		return err
+	}
+	return os.Chmod(clean, 0o700)
+}
+
+func RefuseExisting(paths ...string) error {
+	for _, path := range paths {
+		if _, err := os.Lstat(path); err == nil {
+			return fmt.Errorf("report output already exists: %s; choose a new --output directory or use --overwrite", path)
+		} else if !os.IsNotExist(err) {
+			return err
+		}
+	}
+	return nil
+}
+
+func writeAtomic(path string, write func(io.Writer) error) (err error) {
+	directory := filepath.Dir(path)
+	temporary, err := os.CreateTemp(directory, ".pqcscan-report-*")
 	if err != nil {
 		return err
 	}
-	defer file.Close()
-	return page.Execute(file, report)
+	temporaryPath := temporary.Name()
+	defer func() { temporary.Close(); os.Remove(temporaryPath) }()
+	if err = temporary.Chmod(0o600); err != nil {
+		return err
+	}
+	if err = write(temporary); err != nil {
+		return err
+	}
+	if err = temporary.Sync(); err != nil {
+		return err
+	}
+	if err = temporary.Close(); err != nil {
+		return err
+	}
+	return os.Rename(temporaryPath, path)
 }
-
-func EnsureDir(path string) error { return os.MkdirAll(filepath.Clean(path), 0o755) }

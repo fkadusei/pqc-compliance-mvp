@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -20,6 +21,7 @@ import (
 
 //go:embed migrations/*.sql
 var migrationFiles embed.FS
+var governedAssetID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`)
 
 type Store struct {
 	db   *sql.DB
@@ -75,15 +77,56 @@ func Open(path string) (*Store, error) {
 	db.SetMaxOpenConns(1)
 	db.SetMaxIdleConns(1)
 	store := &Store{db: db, path: absolute}
-	if err := store.configureAndMigrate(context.Background()); err != nil {
+	if err := db.PingContext(context.Background()); err != nil {
 		db.Close()
-		return nil, err
+		return nil, fmt.Errorf("initialize sqlite: %w", err)
 	}
 	if err := os.Chmod(absolute, 0o600); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("secure database permissions: %w", err)
 	}
+	if err := store.configureAndMigrate(context.Background()); err != nil {
+		db.Close()
+		return nil, err
+	}
+	if err := secureSQLiteFiles(absolute); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("secure database permissions: %w", err)
+	}
 	return store, nil
+}
+
+func secureSQLiteFiles(path string) error {
+	for _, candidate := range []string{path, path + "-wal", path + "-shm"} {
+		if err := os.Chmod(candidate, 0o600); err != nil && !os.IsNotExist(err) {
+			return fmt.Errorf("secure SQLite file %s: %w", candidate, err)
+		}
+	}
+	return nil
+}
+
+func OpenExisting(path string) (*Store, error) {
+	if strings.TrimSpace(path) == "" {
+		return nil, errors.New("database path is required")
+	}
+	absolute, err := filepath.Abs(filepath.Clean(path))
+	if err != nil {
+		return nil, fmt.Errorf("database path: %w", err)
+	}
+	info, err := os.Lstat(absolute)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, fmt.Errorf("history database does not exist: %s", absolute)
+		}
+		return nil, fmt.Errorf("database path: %w", err)
+	}
+	if info.Mode()&os.ModeSymlink != 0 {
+		return nil, errors.New("database path must not be a symbolic link")
+	}
+	if info.IsDir() {
+		return nil, errors.New("database path is a directory")
+	}
+	return Open(absolute)
 }
 
 func (s *Store) Close() error { return s.db.Close() }
@@ -138,6 +181,9 @@ func (s *Store) SaveReport(ctx context.Context, report model.Report) (string, er
 	if report.Asset.ID == "" || report.Asset.Name == "" || report.Asset.Type == "" {
 		return "", errors.New("report asset id, name, and type are required")
 	}
+	if err := s.ValidateAssetIdentity(ctx, report.Asset.ID); err != nil {
+		return "", err
+	}
 	body, err := json.Marshal(report)
 	if err != nil {
 		return "", fmt.Errorf("marshal report: %w", err)
@@ -186,7 +232,7 @@ func (s *Store) SaveReport(ctx context.Context, report model.Report) (string, er
 		if err != nil {
 			return "", fmt.Errorf("marshal component: %w", err)
 		}
-		if _, err = tx.ExecContext(ctx, `INSERT INTO components(scan_id,ordinal,name,type,path,component_json) VALUES(?,?,?,?,?,?)`, scanID, index, component.Name, component.Type, component.Path, componentJSON); err != nil {
+		if _, err = tx.ExecContext(ctx, `INSERT INTO components(scan_id,ordinal,name,type,path,version,ecosystem,dependency_type,component_json) VALUES(?,?,?,?,?,?,?,?,?)`, scanID, index, component.Name, component.Type, component.Path, component.Version, component.Ecosystem, component.DependencyType, componentJSON); err != nil {
 			return "", fmt.Errorf("insert component: %w", err)
 		}
 	}
@@ -194,6 +240,21 @@ func (s *Store) SaveReport(ctx context.Context, report model.Report) (string, er
 		return "", fmt.Errorf("commit scan: %w", err)
 	}
 	return scanID, nil
+}
+
+func (s *Store) ValidateAssetIdentity(ctx context.Context, assetID string) error {
+	if !governedAssetID.MatchString(assetID) {
+		return errors.New("asset id must be 1-128 letters, numbers, dots, underscores, or hyphens")
+	}
+	var existingID string
+	err := s.db.QueryRowContext(ctx, `SELECT id FROM assets WHERE id=? COLLATE NOCASE`, assetID).Scan(&existingID)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return fmt.Errorf("check asset identity: %w", err)
+	}
+	if existingID != "" && existingID != assetID {
+		return fmt.Errorf("asset id conflicts by case with existing asset %q; use the existing canonical ID", existingID)
+	}
+	return nil
 }
 
 func (s *Store) ListScans(ctx context.Context, assetID string, limit int) ([]ScanSummary, error) {

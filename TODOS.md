@@ -25,7 +25,7 @@ This is the maintained execution queue. `BACKLOG.md` contains the longer product
 
 ## Then — certificates and network inventory
 
-- [x] **P0: Public certificate scanner.** Parse PEM/DER certificates only; inventory public-key type/size, signature algorithm, validity, and issuer/subject. Chain position remains a TLS concern.
+- [x] **P0: Public certificate scanner.** Parse bounded public PEM certificates only; inventory public-key type/size, signature algorithm, validity, and issuer/subject. Ambiguous DER fails closed, and chain position remains a TLS concern.
 - [x] **P0: Certificate safety suite.** Encrypted/unencrypted private-key blocks are never passed to the X.509 parser; repository findings remain marker-only.
 - [x] **P1: Opt-in TLS endpoint scanner.** Explicit `host:port`, SNI, bounded timeout, chain/negotiation inventory, and no implicit probing.
 - [x] **P1: TLS network controls.** Exact allowlist, pinned resolution, IP classification, redirect-free raw TLS, SSRF tests, and egress documentation.
@@ -33,10 +33,11 @@ This is the maintained execution queue. `BACKLOG.md` contains the longer product
 - [x] **P1: Asset governance metadata.** Person owner/email, platform, and system-generated last-scanned timestamp for TLS assets.
 - [x] **P1: SQLite scan history.** Opt-in persistence, versioned migrations, immutable report/asset snapshots, list/show commands, and explicit age/count retention.
 - [x] **P1: Deterministic scan comparison.** Compare two immutable scans for the same asset, including readiness, metadata, added/resolved/changed findings, and unchanged counts.
+- [x] **P1: Dependency/manifest crypto-library inventory.** Inventory recognized direct declarations across Go, Node, Python, Maven/Gradle, NuGet, and Cargo without treating declarations as active crypto use.
+- [x] **P0: Decision-trust hardening.** Streaming public-certificate ingestion, private atomic reports, read-time limits, collector-specific coverage, safe history reads, governed persistence, and strict comparison identity.
 
 ## Later MVP capabilities
 
-- [ ] Dependency/manifest crypto-library inventory
 - [ ] SARIF output and configurable CI exit policy
 - [ ] Container image and CI/CD scanners
 - [ ] Signed CryptoDB bundles and policy profiles

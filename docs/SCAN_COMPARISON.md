@@ -8,7 +8,7 @@
   --baseline BASELINE_SCAN_ID --current CURRENT_SCAN_ID
 ```
 
-Both scans must use the same asset ID. The command never updates either report. Output includes the two readiness states, a `status_changed` flag, owner/name/type/platform changes, added findings, resolved findings, changed findings, an unchanged count, and a top-level `has_changes` signal.
+Both scans must use the same asset ID, asset type, and target. The current scan cannot predate the baseline, and duplicate or missing finding IDs reject comparison instead of being silently collapsed. The command never updates either report. Output includes the two readiness states, a `status_changed` flag, owner/name/type/platform changes, added findings, resolved findings, changed findings, an unchanged count, and a top-level `has_changes` signal.
 
 ## Finding identity
 

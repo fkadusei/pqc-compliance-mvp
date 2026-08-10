@@ -1,13 +1,54 @@
 package report
 
 import (
+	"bytes"
+	"errors"
+	"io"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/example/pqcscan/internal/model"
 )
+
+func TestReportArtifactsArePrivateAndAtomicFailurePreservesExisting(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "reports")
+	if err := EnsureDir(dir); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != 0o700 {
+		t.Fatalf("directory mode=%o, want 700", info.Mode().Perm())
+	}
+	path := filepath.Join(dir, "report.json")
+	if err := JSON(path, model.Report{SchemaVersion: "1.4.0", ToolVersion: "test", GeneratedAt: time.Now().UTC(), Target: "target", Asset: model.Asset{ID: "a", Name: "A", Type: "repository"}, Status: model.Gray, Summary: map[model.Status]int{}, Coverage: model.Coverage{}}); err != nil {
+		t.Fatal(err)
+	}
+	info, err = os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != 0o600 {
+		t.Fatalf("report mode=%o, want 600", info.Mode().Perm())
+	}
+	original, _ := os.ReadFile(path)
+	err = writeAtomic(path, func(io.Writer) error { return errors.New("render failed") })
+	if err == nil {
+		t.Fatal("expected atomic render failure")
+	}
+	after, _ := os.ReadFile(path)
+	if !bytes.Equal(original, after) {
+		t.Fatal("failed atomic write changed existing report")
+	}
+	if err := RefuseExisting(path); err == nil || !strings.Contains(err.Error(), "--overwrite") {
+		t.Fatalf("expected overwrite guidance, got %v", err)
+	}
+}
 
 func TestHTMLRendersGroupedLocations(t *testing.T) {
 	path := t.TempDir() + "/report.html"
@@ -43,6 +84,26 @@ func TestHTMLRendersSuppressionGovernance(t *testing.T) {
 		if !strings.Contains(string(body), value) {
 			t.Fatalf("HTML omitted suppression value %q", value)
 		}
+	}
+}
+
+func TestHTMLSeparatesDecisionGradeCoverageCategories(t *testing.T) {
+	path := t.TempDir() + "/report.html"
+	report := model.Report{Asset: model.Asset{Type: "repository"}, Coverage: model.Coverage{FilesDiscovered: 46, FilesScanned: 30, FilesSkipped: 16, FilesIgnored: 12, ManifestsDiscovered: 4, ManifestsAnalyzed: 4}}
+	if err := HTML(path, report); err != nil {
+		t.Fatal(err)
+	}
+	body, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, value := range []string{"Files discovered: 46", "Source files analyzed: 30", "Manifests analyzed: 4", "Certificates analyzed: 0", "Intentionally ignored: 12", "Source, dependency-manifest, and public-certificate analysis are reported separately"} {
+		if !strings.Contains(string(body), value) {
+			t.Fatalf("HTML omitted coverage wording %q", value)
+		}
+	}
+	if strings.Contains(string(body), "Skipped: 16") {
+		t.Fatal("ambiguous skipped wording remains in HTML")
 	}
 }
 

@@ -29,22 +29,24 @@
 - Cross-language comment-only false-positive suppression for C-family and common configuration formats (complete in v0.9.1)
 - Deterministic finding deduplication with semantic evidence preference and grouped locations (complete in v0.10)
 - Governed, expiring, auditable repository suppressions with private-key exclusions (complete in v0.11)
-- Public PEM/DER X.509 inventory with private-key parser exclusion and safety tests (complete in v0.12)
+- Public PEM X.509 inventory with private-key parser exclusion and safety tests (complete in v0.12; bounded streaming and automatic DER rejection hardened in v0.17)
 - Explicit TLS endpoint inventory with SNI, chain metadata, pinned DNS, exact allowlisting, and SSRF controls (complete in v0.13)
 - TLS multi-address retry and asset-aware incomplete-scan reporting (complete in v0.13.1)
 - Negotiated TLS key-exchange posture, chain roles, assessment conclusions, and governed asset metadata (complete in v0.14)
 - Accessible offline HTML light/dark theme selection (complete in v0.14.1)
 - Optional local SQLite history with immutable snapshots and retention controls (complete in v0.15)
 - Deterministic same-asset scan comparison and baseline deltas (complete in v0.16)
+- Direct cryptographic-library manifest inventory across seven ecosystems (complete in v0.17)
+- Decision-trust hardening for private artifacts, certificate ingestion, coverage, history reads, and comparisons (complete in v0.17)
 - Tree-sitter adapters for supported languages and context-aware detectors
-- Dependency/manifest and crypto-library inventory
+- Dependency/manifest and crypto-library inventory (direct declarations complete in v0.17; lockfiles/transitives remain)
 - Suppression file with owner, reason, and expiry
 - SARIF output, automated schema validation, semantic coverage metrics, golden report tests
 - Entropy-aware evidence redaction, symlink/root enforcement, and fuzz tests
 
 ## M2 — public-key infrastructure
 
-- Opt-in PEM/DER public certificate parsing with key/signature metadata (complete in v0.12)
+- Opt-in bounded PEM public-certificate parsing with key/signature metadata (complete in v0.12; automatic DER rejected since v0.17)
 - Explicit TLS endpoint input, bounded timeouts, SNI, chain and negotiated-parameter inventory (complete in v0.13)
 - Network allowlist and SSRF defenses (complete in v0.13)
 - Signed CryptoDB releases and policy profiles

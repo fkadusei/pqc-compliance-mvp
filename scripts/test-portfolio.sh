@@ -13,7 +13,7 @@ result_root=${PQCSCAN_RESULTS:-test-results/portfolio-acceptance}
 scan_and_assert() {
   repo=$1
   expected=$2
-  "$scanner_bin" scan --output "$result_root/$repo" "$portfolio_root/$repo" >/dev/null
+  "$scanner_bin" scan --overwrite --output "$result_root/$repo" "$portfolio_root/$repo" >/dev/null
   actual=$(jq -r .readiness_status "$result_root/$repo/report.json")
   if [ "$actual" != "$expected" ]; then
     echo "FAIL $repo: got $actual, expected $expected" >&2

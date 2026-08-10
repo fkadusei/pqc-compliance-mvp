@@ -1,0 +1,419 @@
+package manifest
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"encoding/json"
+	"encoding/xml"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+
+	"github.com/example/pqcscan/internal/model"
+	"github.com/example/pqcscan/internal/scanner"
+)
+
+const maxManifestBytes int64 = 2 * 1024 * 1024
+
+var skippedDirectories = map[string]bool{".git": true, "node_modules": true, "vendor": true, "dist": true, "build": true, "__pycache__": true, ".venv": true, "venv": true}
+
+type Scanner struct{}
+
+func (Scanner) Name() string { return "manifest" }
+func (Scanner) Supports(target scanner.Target) bool {
+	info, err := os.Stat(target.Path)
+	return err == nil && info.IsDir()
+}
+
+type dependency struct{ Name, Version, Ecosystem, Scope string }
+
+func (s Scanner) Scan(ctx context.Context, target scanner.Target) scanner.Result {
+	result := scanner.Result{Components: []model.Component{}, Errors: []model.ScanError{}}
+	root, err := filepath.EvalSymlinks(target.Path)
+	if err != nil {
+		result.Errors = append(result.Errors, model.ScanError{Scanner: s.Name(), Target: target.Path, Message: "resolve root: " + err.Error()})
+		return result
+	}
+	root, err = filepath.Abs(root)
+	if err != nil {
+		result.Errors = append(result.Errors, model.ScanError{Scanner: s.Name(), Target: target.Path, Message: "absolute root: " + err.Error()})
+		return result
+	}
+	err = filepath.WalkDir(target.Path, func(path string, entry fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			result.Errors = append(result.Errors, model.ScanError{Scanner: s.Name(), Target: path, Message: walkErr.Error()})
+			return nil
+		}
+		if entry.IsDir() && skippedDirectories[entry.Name()] && path != target.Path {
+			return filepath.SkipDir
+		}
+		if entry.IsDir() || !isManifest(entry.Name()) {
+			return nil
+		}
+		result.Coverage.ManifestsDiscovered++
+		select {
+		case <-ctx.Done():
+			result.Coverage.ManifestsFailed++
+			return ctx.Err()
+		default:
+		}
+		resolved, resolveErr := filepath.EvalSymlinks(path)
+		if resolveErr != nil {
+			result.Coverage.ManifestsFailed++
+			result.Errors = append(result.Errors, model.ScanError{Scanner: s.Name(), Target: path, Message: "resolve path: " + resolveErr.Error()})
+			return nil
+		}
+		resolved, resolveErr = filepath.Abs(resolved)
+		if resolveErr != nil || !withinRoot(root, resolved) {
+			result.Coverage.ManifestsFailed++
+			result.Errors = append(result.Errors, model.ScanError{Scanner: s.Name(), Target: path, Message: "resolved path escapes authorized repository root"})
+			return nil
+		}
+		info, statErr := os.Stat(resolved)
+		if statErr != nil {
+			result.Coverage.ManifestsFailed++
+			result.Errors = append(result.Errors, model.ScanError{Scanner: s.Name(), Target: path, Message: statErr.Error()})
+			return nil
+		}
+		if info.Size() > maxManifestBytes {
+			result.Coverage.ManifestsFailed++
+			result.Errors = append(result.Errors, model.ScanError{Scanner: s.Name(), Target: path, Message: fmt.Sprintf("manifest exceeds %d-byte limit", maxManifestBytes)})
+			return nil
+		}
+		file, openErr := os.Open(resolved)
+		if openErr != nil {
+			result.Coverage.ManifestsFailed++
+			result.Errors = append(result.Errors, model.ScanError{Scanner: s.Name(), Target: path, Message: openErr.Error()})
+			return nil
+		}
+		openedInfo, openedErr := file.Stat()
+		if openedErr != nil || !openedInfo.Mode().IsRegular() || !os.SameFile(info, openedInfo) {
+			file.Close()
+			result.Coverage.ManifestsFailed++
+			result.Errors = append(result.Errors, model.ScanError{Scanner: s.Name(), Target: path, Message: "manifest changed between validation and open"})
+			return nil
+		}
+		limited := &io.LimitedReader{R: file, N: maxManifestBytes + 1}
+		body, readErr := io.ReadAll(limited)
+		closeErr := file.Close()
+		if readErr != nil || int64(len(body)) > maxManifestBytes {
+			result.Coverage.ManifestsFailed++
+			if readErr == nil {
+				readErr = fmt.Errorf("manifest exceeds %d-byte read limit", maxManifestBytes)
+			}
+			result.Errors = append(result.Errors, model.ScanError{Scanner: s.Name(), Target: path, Message: readErr.Error()})
+			return nil
+		}
+		if closeErr != nil {
+			result.Coverage.ManifestsFailed++
+			result.Errors = append(result.Errors, model.ScanError{Scanner: s.Name(), Target: path, Message: closeErr.Error()})
+			return nil
+		}
+		deps, parseErr := parse(entry.Name(), bytes.NewReader(body))
+		if parseErr != nil {
+			result.Coverage.ManifestsFailed++
+			result.Errors = append(result.Errors, model.ScanError{Scanner: s.Name(), Target: path, Message: parseErr.Error()})
+			return nil
+		}
+		rel, _ := filepath.Rel(target.Path, path)
+		for _, dep := range deps {
+			if !recognized(dep.Ecosystem, dep.Name) {
+				continue
+			}
+			result.Components = append(result.Components, model.Component{Name: dep.Name, Version: dep.Version, Type: "crypto-library-dependency", Path: filepath.ToSlash(rel), Ecosystem: dep.Ecosystem, DependencyType: dep.Scope, Algorithms: []string{}})
+		}
+		result.Coverage.ManifestsAnalyzed++
+		return nil
+	})
+	if err != nil {
+		result.Errors = append(result.Errors, model.ScanError{Scanner: s.Name(), Target: target.Path, Message: err.Error()})
+	}
+	result.Components = deduplicate(result.Components)
+	return result
+}
+
+func isManifest(name string) bool {
+	lower := strings.ToLower(name)
+	return lower == "go.mod" || lower == "package.json" || lower == "pyproject.toml" || lower == "pom.xml" || lower == "build.gradle" || lower == "build.gradle.kts" || lower == "cargo.toml" || strings.HasPrefix(lower, "requirements") && strings.HasSuffix(lower, ".txt") || strings.HasSuffix(lower, ".csproj")
+}
+
+func parse(name string, reader io.Reader) ([]dependency, error) {
+	lower := strings.ToLower(name)
+	switch {
+	case lower == "package.json":
+		return parsePackageJSON(reader)
+	case lower == "pom.xml":
+		return parseMaven(reader)
+	case strings.HasSuffix(lower, ".csproj"):
+		return parseNuGet(reader)
+	case lower == "go.mod":
+		return parseGoMod(reader)
+	case strings.HasPrefix(lower, "requirements"):
+		return parseRequirements(reader)
+	case lower == "pyproject.toml":
+		return parseTOML(reader, "pypi")
+	case lower == "cargo.toml":
+		return parseTOML(reader, "cargo")
+	case strings.HasPrefix(lower, "build.gradle"):
+		return parseGradle(reader)
+	default:
+		return nil, nil
+	}
+}
+
+func parsePackageJSON(reader io.Reader) ([]dependency, error) {
+	var manifest struct{ Dependencies, DevDependencies, OptionalDependencies map[string]string }
+	decoder := json.NewDecoder(reader)
+	if err := decoder.Decode(&manifest); err != nil {
+		return nil, fmt.Errorf("parse package.json: %w", err)
+	}
+	var trailing any
+	if err := decoder.Decode(&trailing); err != io.EOF {
+		return nil, errors.New("parse package.json: trailing content after document")
+	}
+	var out []dependency
+	add := func(values map[string]string, scope string) {
+		for name, version := range values {
+			out = append(out, dependency{Name: name, Version: version, Ecosystem: "npm", Scope: scope})
+		}
+	}
+	add(manifest.Dependencies, "runtime")
+	add(manifest.DevDependencies, "development")
+	add(manifest.OptionalDependencies, "optional")
+	return out, nil
+}
+
+func parseGoMod(reader io.Reader) ([]dependency, error) {
+	var out []dependency
+	scanner := bufio.NewScanner(reader)
+	scanner.Buffer(make([]byte, 64*1024), int(maxManifestBytes))
+	inRequire := false
+	for scanner.Scan() {
+		line := strings.TrimSpace(strings.SplitN(scanner.Text(), "//", 2)[0])
+		if line == "require (" {
+			inRequire = true
+			continue
+		}
+		if inRequire && line == ")" {
+			inRequire = false
+			continue
+		}
+		if strings.HasPrefix(line, "require ") {
+			line = strings.TrimSpace(strings.TrimPrefix(line, "require "))
+		} else if !inRequire {
+			continue
+		}
+		fields := strings.Fields(line)
+		if len(fields) >= 2 {
+			out = append(out, dependency{Name: fields[0], Version: fields[1], Ecosystem: "go", Scope: "runtime"})
+		}
+	}
+	return out, scanner.Err()
+}
+
+func parseRequirements(reader io.Reader) ([]dependency, error) {
+	var out []dependency
+	scanner := bufio.NewScanner(reader)
+	scanner.Buffer(make([]byte, 64*1024), int(maxManifestBytes))
+	for scanner.Scan() {
+		line := strings.TrimSpace(strings.SplitN(scanner.Text(), "#", 2)[0])
+		if line == "" || strings.HasPrefix(line, "-") {
+			continue
+		}
+		name, version := splitPythonRequirement(line)
+		out = append(out, dependency{Name: name, Version: version, Ecosystem: "pypi", Scope: "runtime"})
+	}
+	return out, scanner.Err()
+}
+
+var pythonSeparator = regexp.MustCompile(`\s*(===|==|~=|>=|<=|!=|>|<)\s*`)
+
+func splitPythonRequirement(value string) (string, string) {
+	value = strings.TrimSpace(strings.SplitN(value, ";", 2)[0])
+	index := pythonSeparator.FindStringIndex(value)
+	if index == nil {
+		return strings.TrimSpace(strings.SplitN(value, "[", 2)[0]), ""
+	}
+	return strings.TrimSpace(strings.SplitN(value[:index[0]], "[", 2)[0]), strings.TrimSpace(value[index[0]:])
+}
+
+func parseTOML(reader io.Reader, ecosystem string) ([]dependency, error) {
+	var out []dependency
+	scanner := bufio.NewScanner(reader)
+	scanner.Buffer(make([]byte, 64*1024), int(maxManifestBytes))
+	section := ""
+	inProjectDependencies := false
+	for scanner.Scan() {
+		line := strings.TrimSpace(strings.SplitN(scanner.Text(), "#", 2)[0])
+		if line == "" {
+			continue
+		}
+		if strings.HasPrefix(line, "[") {
+			section = strings.ToLower(strings.Trim(line, "[] "))
+			inProjectDependencies = false
+			continue
+		}
+		if ecosystem == "pypi" && section == "project" {
+			if strings.HasPrefix(line, "dependencies") && strings.Contains(line, "[") {
+				inProjectDependencies = true
+				line = strings.TrimSpace(strings.SplitN(line, "[", 2)[1])
+			}
+			if inProjectDependencies {
+				if strings.Contains(line, "]") {
+					inProjectDependencies = false
+					line = strings.SplitN(line, "]", 2)[0]
+				}
+				value := strings.Trim(strings.TrimSpace(line), `"', `)
+				if value != "" {
+					name, version := splitPythonRequirement(value)
+					out = append(out, dependency{Name: name, Version: version, Ecosystem: ecosystem, Scope: "runtime"})
+				}
+				continue
+			}
+		}
+		if !strings.Contains(section, "dependenc") {
+			continue
+		}
+		parts := strings.SplitN(line, "=", 2)
+		if len(parts) != 2 {
+			continue
+		}
+		name := strings.Trim(strings.TrimSpace(parts[0]), `"'`)
+		version := strings.Trim(strings.TrimSpace(parts[1]), `"', `)
+		if ecosystem == "pypi" && name == "python" {
+			continue
+		}
+		out = append(out, dependency{Name: name, Version: version, Ecosystem: ecosystem, Scope: scopeFromSection(section)})
+	}
+	return out, scanner.Err()
+}
+
+func scopeFromSection(section string) string {
+	if strings.Contains(section, "dev") {
+		return "development"
+	}
+	return "runtime"
+}
+
+type mavenProject struct {
+	Dependencies []struct {
+		GroupID    string `xml:"groupId"`
+		ArtifactID string `xml:"artifactId"`
+		Version    string `xml:"version"`
+		Scope      string `xml:"scope"`
+	} `xml:"dependencies>dependency"`
+}
+
+func parseMaven(reader io.Reader) ([]dependency, error) {
+	var project mavenProject
+	if err := xml.NewDecoder(reader).Decode(&project); err != nil {
+		return nil, fmt.Errorf("parse pom.xml: %w", err)
+	}
+	out := make([]dependency, 0, len(project.Dependencies))
+	for _, item := range project.Dependencies {
+		scope := item.Scope
+		if scope == "" {
+			scope = "runtime"
+		}
+		out = append(out, dependency{Name: strings.Trim(item.GroupID+":"+item.ArtifactID, ":"), Version: item.Version, Ecosystem: "maven", Scope: scope})
+	}
+	return out, nil
+}
+
+type nugetProject struct {
+	References []struct {
+		Include        string `xml:"Include,attr"`
+		Version        string `xml:"Version,attr"`
+		VersionElement string `xml:"Version"`
+	} `xml:"ItemGroup>PackageReference"`
+}
+
+func parseNuGet(reader io.Reader) ([]dependency, error) {
+	var project nugetProject
+	if err := xml.NewDecoder(reader).Decode(&project); err != nil {
+		return nil, fmt.Errorf("parse csproj: %w", err)
+	}
+	out := make([]dependency, 0, len(project.References))
+	for _, item := range project.References {
+		version := item.Version
+		if version == "" {
+			version = item.VersionElement
+		}
+		out = append(out, dependency{Name: item.Include, Version: version, Ecosystem: "nuget", Scope: "runtime"})
+	}
+	return out, nil
+}
+
+var gradleCoordinate = regexp.MustCompile(`["']([^:"']+):([^:"']+):([^"']+)["']`)
+
+func parseGradle(reader io.Reader) ([]dependency, error) {
+	var out []dependency
+	scanner := bufio.NewScanner(reader)
+	scanner.Buffer(make([]byte, 64*1024), int(maxManifestBytes))
+	for scanner.Scan() {
+		line := scanner.Text()
+		match := gradleCoordinate.FindStringSubmatch(line)
+		if len(match) != 4 {
+			continue
+		}
+		scope := "runtime"
+		if strings.Contains(strings.ToLower(line), "test") {
+			scope = "development"
+		}
+		out = append(out, dependency{Name: match[1] + ":" + match[2], Version: match[3], Ecosystem: "maven", Scope: scope})
+	}
+	return out, scanner.Err()
+}
+
+var catalog = map[string][]string{
+	"go":    {"golang.org/x/crypto", "github.com/cloudflare/circl", "github.com/open-quantum-safe/liboqs-go"},
+	"npm":   {"crypto-js", "node-forge", "jose", "libsodium-wrappers", "openpgp", "@noble/*"},
+	"pypi":  {"cryptography", "pycryptodome", "pycryptodomex", "pynacl", "pyopenssl", "pqcrypto", "liboqs-python"},
+	"maven": {"org.bouncycastle:*", "com.google.crypto.tink:*", "org.signal:*"},
+	"nuget": {"bouncycastle.cryptography", "nsec.cryptography", "sodium.core"},
+	"cargo": {"ring", "rustls", "openssl", "rsa", "p256", "p384", "ed25519-dalek", "pqcrypto-*", "oqs"},
+}
+
+func recognized(ecosystem, name string) bool {
+	value := strings.ToLower(strings.TrimSpace(name))
+	for _, candidate := range catalog[ecosystem] {
+		if (strings.HasSuffix(candidate, "*") && strings.HasPrefix(value, strings.TrimSuffix(candidate, "*"))) || value == candidate {
+			return true
+		}
+	}
+	return false
+}
+
+func deduplicate(components []model.Component) []model.Component {
+	byKey := map[string]model.Component{}
+	for _, component := range components {
+		key := strings.Join([]string{component.Path, component.Ecosystem, strings.ToLower(component.Name), component.Version, component.DependencyType}, "\x00")
+		byKey[key] = component
+	}
+	out := make([]model.Component, 0, len(byKey))
+	for _, component := range byKey {
+		out = append(out, component)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Path != out[j].Path {
+			return out[i].Path < out[j].Path
+		}
+		if out[i].Ecosystem != out[j].Ecosystem {
+			return out[i].Ecosystem < out[j].Ecosystem
+		}
+		return out[i].Name < out[j].Name
+	})
+	return out
+}
+
+func withinRoot(root, path string) bool {
+	relative, err := filepath.Rel(root, path)
+	return err == nil && relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator))
+}

@@ -77,7 +77,7 @@ func TestHistoryCompareReportsAddedAndResolvedFindings(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	scan := func(output string) string {
 		stdout.Reset()
-		args := []string{"scan", "--database", database, "--output", output, "--asset-id", "compare-api", target}
+		args := []string{"scan", "--database", database, "--output", output, "--asset-id", "compare-api", "--platform", "Go", "--owner-name", "Test Owner", "--owner-email", "owner@example.com", target}
 		if err := Run(context.Background(), args, &stdout, &stderr); err != nil {
 			t.Fatalf("scan: %v (%s)", err, stderr.String())
 		}
@@ -171,6 +171,82 @@ func TestInvalidOwnerEmail(t *testing.T) {
 	err := Run(context.Background(), []string{"scan", "--owner-email", "not-an-email", t.TempDir()}, &out, &out)
 	if err == nil {
 		t.Fatal("expected invalid owner email error")
+	}
+}
+
+func TestOwnerEmailMustNotContainDisplayName(t *testing.T) {
+	var output bytes.Buffer
+	err := Run(context.Background(), []string{"scan", "--owner-name", "Felix", "--owner-email", "Felix <felix@example.com>", t.TempDir()}, &output, &output)
+	if err == nil || !strings.Contains(err.Error(), "plain email") {
+		t.Fatalf("expected plain-email error, got %v", err)
+	}
+}
+
+func TestPersistedRepositoryRequiresGovernedOwnerAndPlatform(t *testing.T) {
+	var output bytes.Buffer
+	database := filepath.Join(t.TempDir(), "history.db")
+	err := Run(context.Background(), []string{"scan", "--database", database, t.TempDir()}, &output, &output)
+	if err == nil || !strings.Contains(err.Error(), "asset owner is required") {
+		t.Fatalf("expected governed owner error, got %v", err)
+	}
+	err = Run(context.Background(), []string{"scan", "--database", database, "--owner-name", "Owner", "--owner-email", "owner@example.com", t.TempDir()}, &output, &output)
+	if err == nil || !strings.Contains(err.Error(), "platform is required") {
+		t.Fatalf("expected platform error, got %v", err)
+	}
+}
+
+func TestScanRefusesReportOverwriteUnlessExplicit(t *testing.T) {
+	target, output := t.TempDir(), filepath.Join(t.TempDir(), "out")
+	var stdout, stderr bytes.Buffer
+	if err := Run(context.Background(), []string{"scan", "--output", output, target}, &stdout, &stderr); err != nil {
+		t.Fatal(err)
+	}
+	stdout.Reset()
+	if err := Run(context.Background(), []string{"scan", "--output", output, target}, &stdout, &stderr); err == nil || !strings.Contains(err.Error(), "--overwrite") {
+		t.Fatalf("expected overwrite refusal, got %v", err)
+	}
+	if err := Run(context.Background(), []string{"scan", "--overwrite", "--output", output, target}, &stdout, &stderr); err != nil {
+		t.Fatalf("explicit overwrite failed: %v", err)
+	}
+}
+
+func TestTLSRefusesExistingOutputBeforeCollection(t *testing.T) {
+	output := filepath.Join(t.TempDir(), "out")
+	if err := os.MkdirAll(output, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(output, "report.json"), []byte("existing"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr bytes.Buffer
+	args := []string{"tls", "--endpoint", "127.0.0.1:443", "--allow-host", "127.0.0.1", "--platform", "test", "--owner-name", "Owner", "--owner-email", "owner@example.com", "--output", output}
+	err := Run(context.Background(), args, &stdout, &stderr)
+	if err == nil || !strings.Contains(err.Error(), "--overwrite") {
+		t.Fatalf("expected output preflight error, got %v", err)
+	}
+}
+
+func TestManifestDependenciesEnterCBOMWithoutCreatingUsageFindings(t *testing.T) {
+	target := t.TempDir()
+	body := `{"description":"RSA ECDSA documentation only","dependencies":{"jose":"^6.0.0","express":"^5.0.0"}}`
+	if err := os.WriteFile(filepath.Join(target, "package.json"), []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	output := filepath.Join(t.TempDir(), "out")
+	var stdout, stderr bytes.Buffer
+	if err := Run(context.Background(), []string{"scan", "--output", output, target}, &stdout, &stderr); err != nil {
+		t.Fatal(err)
+	}
+	reportBody, err := os.ReadFile(filepath.Join(output, "report.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var report model.Report
+	if err := json.Unmarshal(reportBody, &report); err != nil {
+		t.Fatal(err)
+	}
+	if len(report.Findings) != 0 || len(report.CBOM) != 1 || report.CBOM[0].Name != "jose" || report.CBOM[0].Ecosystem != "npm" || report.CBOM[0].Version != "^6.0.0" || report.Coverage.ManifestsDiscovered != 1 || report.Coverage.ManifestsAnalyzed != 1 || report.Coverage.FilesIgnored != 0 {
+		t.Fatalf("unexpected manifest inventory: %+v", report)
 	}
 }
 

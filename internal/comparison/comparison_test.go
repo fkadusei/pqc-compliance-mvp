@@ -2,6 +2,7 @@ package comparison
 
 import (
 	"testing"
+	"time"
 
 	"github.com/example/pqcscan/internal/model"
 )
@@ -27,5 +28,23 @@ func TestReportsRejectsDifferentAssets(t *testing.T) {
 	_, err := Reports("base", model.Report{Asset: model.Asset{ID: "one"}}, "current", model.Report{Asset: model.Asset{ID: "two"}})
 	if err == nil {
 		t.Fatal("expected different-asset error")
+	}
+}
+
+func TestReportsRejectsDifferentTargetsReversedTimeAndDuplicateIDs(t *testing.T) {
+	now := time.Now().UTC()
+	base := model.Report{GeneratedAt: now, Target: "/one", Asset: model.Asset{ID: "asset", Type: "repository"}}
+	current := model.Report{GeneratedAt: now.Add(time.Second), Target: "/two", Asset: model.Asset{ID: "asset", Type: "repository"}}
+	if _, err := Reports("base", base, "current", current); err == nil {
+		t.Fatal("different targets were compared")
+	}
+	current.Target, current.GeneratedAt = base.Target, now.Add(-time.Second)
+	if _, err := Reports("base", base, "current", current); err == nil {
+		t.Fatal("reversed chronology was accepted")
+	}
+	current.GeneratedAt = now.Add(time.Second)
+	current.Findings = []model.Finding{{ID: "duplicate"}, {ID: "duplicate"}}
+	if _, err := Reports("base", base, "current", current); err == nil {
+		t.Fatal("duplicate finding IDs were silently overwritten")
 	}
 }

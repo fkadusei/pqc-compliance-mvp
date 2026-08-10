@@ -2,6 +2,7 @@ package comparison
 
 import (
 	"errors"
+	"fmt"
 	"reflect"
 	"sort"
 	"time"
@@ -44,6 +45,12 @@ func Reports(baselineID string, baseline model.Report, currentID string, current
 	if baseline.Asset.ID == "" || baseline.Asset.ID != current.Asset.ID {
 		return Result{}, errors.New("scans must belong to the same asset")
 	}
+	if baseline.Asset.Type != current.Asset.Type || baseline.Target != current.Target {
+		return Result{}, errors.New("scans must have the same asset type and target")
+	}
+	if current.GeneratedAt.Before(baseline.GeneratedAt) {
+		return Result{}, errors.New("current scan must not be older than baseline scan")
+	}
 	result := Result{
 		BaselineScanID: baselineID, CurrentScanID: currentID, AssetID: baseline.Asset.ID,
 		BaselineTime: baseline.GeneratedAt, CurrentTime: current.GeneratedAt,
@@ -51,8 +58,14 @@ func Reports(baselineID string, baseline model.Report, currentID string, current
 		MetadataChanges: metadataChanges(baseline.Asset, current.Asset),
 		Added:           make([]model.Finding, 0), Resolved: make([]model.Finding, 0), Changed: make([]FindingChange, 0),
 	}
-	before := indexFindings(baseline.Findings)
-	after := indexFindings(current.Findings)
+	before, err := indexFindings(baseline.Findings)
+	if err != nil {
+		return Result{}, fmt.Errorf("baseline: %w", err)
+	}
+	after, err := indexFindings(current.Findings)
+	if err != nil {
+		return Result{}, fmt.Errorf("current: %w", err)
+	}
 	for id, finding := range before {
 		currentFinding, exists := after[id]
 		if !exists {
@@ -77,12 +90,18 @@ func Reports(baselineID string, baseline model.Report, currentID string, current
 	return result, nil
 }
 
-func indexFindings(findings []model.Finding) map[string]model.Finding {
+func indexFindings(findings []model.Finding) (map[string]model.Finding, error) {
 	indexed := make(map[string]model.Finding, len(findings))
 	for _, finding := range findings {
+		if finding.ID == "" {
+			return nil, errors.New("finding ID is required")
+		}
+		if _, exists := indexed[finding.ID]; exists {
+			return nil, fmt.Errorf("duplicate finding ID %q", finding.ID)
+		}
 		indexed[finding.ID] = finding
 	}
-	return indexed
+	return indexed, nil
 }
 
 func sortFindings(findings []model.Finding) {

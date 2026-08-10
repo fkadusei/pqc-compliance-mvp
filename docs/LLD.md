@@ -6,7 +6,7 @@
 - `internal/app`: CLI parsing and scan orchestration.
 - `internal/scanner`: `Scanner`, `Target`, and `Result` contracts.
 - `internal/scanner/repository`: bounded source walk and rule matching.
-- `internal/scanner/certificate`: bounded public PEM/DER X.509 parsing and normalized certificate inventory.
+- `internal/scanner/certificate`: bounded streaming public-PEM X.509 parsing and normalized certificate inventory; automatic DER fails closed.
 - `internal/scanner/tls`: explicit TLS handshake inventory, pinned resolution, and network policy enforcement.
 - `internal/cryptodb`: embedded, versioned JSON rules.
 - `internal/detector`: per-file analyzers that classify searchable evidence and expose detector provenance.
@@ -30,7 +30,7 @@ Plugins honor cancellation, return partial results with structured errors, avoid
 
 A finding has stable ID, rule ID/version, scanner, category, algorithm, cryptographic use, quantum-risk boolean, per-observation status, confidence, detector ID, evidence kind, optional semantic facts, source location, bounded evidence, and remediation. A CBOM component groups unique algorithms by source file. Report schema `1.4.0` also carries asset identity and optional owner name/email/team. Its JSON Schema is `docs/schema/report.schema.json`.
 
-Certificate findings use detector `x509-parser-v1` and evidence kind `public-metadata`. The scanner accepts `.pem`, `.crt`, `.cer`, and `.der`, enforces a 2 MiB per-file bound, canonical-root containment, and passes only PEM blocks whose type is exactly `CERTIFICATE` to `crypto/x509`. DER input containing a private-key marker is never attempted as a certificate. Reports retain subject, issuer, validity dates, public-key type/size or curve, and signature algorithm; they never retain raw certificate or key bytes.
+Certificate findings use detector `x509-parser-v1` and evidence kind `public-metadata`. The scanner recognizes `.pem`, `.crt`, `.cer`, and `.der`, but automatic inventory accepts only bounded PEM blocks whose type is exactly `CERTIFICATE`. A streaming line reader accumulates only those public blocks; private-key bodies are discarded without decoding or accumulation. Ambiguous DER fails closed without content reads. Coverage separately records certificate candidates analyzed, ignored, and failed. Reports retain subject, issuer, validity dates, public-key type/size or curve, and signature algorithm; they never retain raw certificate or key bytes.
 
 TLS targets carry an explicit endpoint, SNI name, exact allowlist, and timeout through the scanner contract. The implementation resolves the allowlisted host once, rejects the full request if any returned IP is non-public or reserved, sorts approved addresses deterministically, and dials the approved IP rather than resolving again. It requires certificate verification and TLS 1.2 or newer. Findings record public certificate metadata, visible chain role/position, negotiated protocol, cipher suite, and `ConnectionState.CurveID`. ML-KEM hybrid groups are post-quantum key-establishment findings; classical groups remain quantum-risk findings. Scanner errors become GRAY audit reports rather than hidden failures.
 
@@ -85,7 +85,11 @@ Invalid CLI input and output failures are fatal. Individual unreadable files bec
 
 ## Coverage accounting
 
-The repository walker counts every non-skipped file as discovered. Documentation, compiled Python artifacts, samples, licenses, and Makefiles are deliberately skipped. Known code, configuration, manifest, shell, and key-container extensions are scanned. Other extensions are reported as unsupported. Directory exclusions include dependency/build folders, virtual environments, and Python caches. This is file-level coverage, not proof that every semantic crypto construct was understood.
+The repository walker counts every non-skipped file as discovered. Documentation, compiled Python artifacts, samples, licenses, Makefiles, and dependency manifests are deliberately skipped by source detection. The separate manifest collector processes recognized dependency files. Known code, configuration, shell, and key-container extensions are scanned. Other extensions are reported as unsupported. Directory exclusions include dependency/build folders, virtual environments, and Python caches. This is file-level coverage, not proof that every semantic crypto construct was understood.
+
+Coverage retains `files_skipped` for report compatibility but does not present that ambiguous aggregate in HTML. `files_scanned` means source files analyzed; `manifests_*` describe dependency collection; `certificates_*` describe public-certificate collection; `files_intentionally_ignored` covers documentation/build metadata. Unsupported, failed, or unparsed certificate candidates prevent complete coverage. Intentionally ignored inputs do not.
+
+Report JSON and HTML are rendered to private temporary files, synced, and atomically renamed with mode `0600`; output directories use `0700`. Existing reports require `--overwrite`. Atomicity is per artifact, so callers should still treat a complete command exit as the publication boundary.
 
 Before opening any candidate file, the scanner resolves both the repository root and candidate through the filesystem and computes the candidate's relative location under the canonical root. A path equal to `..` or beginning with `../` is rejected as a structured failure. Directory symlinks are not followed by `WalkDir`; file symlinks are permitted only when their resolved targets remain inside the authorized root.
 
@@ -98,3 +102,5 @@ Supported files larger than 2 MiB and targets whose accepted files exceed 50 MiB
 ## Extension points
 
 AST detectors implement the repository detector layer; new target collectors implement `Scanner`; reporters consume `model.Report`; policy profiles consume findings without changing collectors. TLS accepts structured endpoint targets rather than arbitrary URLs. `internal/storage/sqlite` embeds ordered migrations and stores assets, immutable scans, normalized findings/components, and the original report JSON in one transaction. Historical scan rows snapshot owner and platform metadata so later asset updates cannot rewrite audit context. `history prune` requires an explicit age or per-asset count policy; foreign-key cascades remove child facts. `internal/comparison` is a pure function over two reports: it rejects cross-asset comparisons, matches findings by deterministic ID, classifies exact matches as unchanged, same-ID content changes as changed, and one-sided IDs as added or resolved.
+
+`internal/scanner/manifest` walks only recognized manifest names under the same canonical-root and skipped-directory policy as source collection. Files are capped at 2 MiB. JSON and XML formats use standard-library parsers; line-oriented Go, requirements, TOML, and Gradle parsing is deliberately bounded. A curated ecosystem/name catalog filters general dependencies. Matches emit `model.Component` records with type `crypto-library-dependency`, version, ecosystem, dependency scope, and manifest path. The repository detector skips manifest files so descriptive dependency metadata cannot create algorithm-use findings. SQLite migration 002 adds queryable dependency metadata columns while retaining the full component JSON.

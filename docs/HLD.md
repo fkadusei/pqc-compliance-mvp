@@ -31,13 +31,14 @@ The orchestrator selects scanners by target capability. Scanners produce observa
 ## Data flow
 
 1. The user explicitly supplies either a local repository path or an authorized TLS `host:port` target.
-2. The repository scanner walks supported source files and skips dependencies/build metadata; the certificate scanner separately parses only public PEM/DER certificates.
+2. The repository scanner walks supported source files and skips dependencies/build metadata; the certificate scanner separately buffers only public PEM `CERTIFICATE` blocks and rejects ambiguous DER automatically.
 3. The scanner records discovered, scanned, deliberately skipped, unsupported, and failed file counts.
 4. Versioned CryptoDB rules produce bounded evidence and normalized findings.
-5. A marker-only pre-reader reports private-key containers without collecting key bodies.
-6. Findings are grouped into a component-level CBOM.
-7. The policy engine evaluates RED/YELLOW/GREEN/GRAY with coverage as an input.
-8. JSON and offline HTML are written locally. No telemetry occurs; network access exists only for the explicit TLS command.
+5. The manifest collector separately inventories recognized declared cryptographic libraries as CBOM components; declarations never become algorithm-use findings.
+6. A marker-only pre-reader reports private-key containers without collecting key bodies.
+7. Findings are grouped into a component-level CBOM.
+8. The policy engine evaluates RED/YELLOW/GREEN/GRAY with coverage as an input.
+9. JSON and offline HTML are written locally. No telemetry occurs; network access exists only for the explicit TLS command.
 
 TLS validates the exact host allowlist, resolves once, rejects any prohibited address, dials the validated address directly, and uses the requested name for SNI and certificate verification. Repository scans never invoke it.
 
@@ -47,7 +48,7 @@ TLS validates the exact host allowlist, resolves once, rejects any prohibited ad
 - **Scanner process / host:** the local process inherits user read access and must be run least-privileged.
 - **Rules supply chain:** embedded rules are trusted build inputs; future remote bundles require signatures and rollback protection.
 - **Network boundary:** no repository scan connects externally. TLS collection is a separate explicit command with exact allowlisting, pinned DNS, address classification, and bounded deadlines.
-- **Output boundary:** reports can contain source snippets and paths and must be treated as sensitive security artifacts.
+- **Output boundary:** reports can contain source snippets, paths, and owner data. Local artifacts use private permissions and atomic per-file publication; encrypted centralized storage remains an enterprise concern.
 - **Ownership boundary:** owner names, teams, and emails are personal/directory data. The scanner only records them; future synchronization and email delivery require separate authorization and retention controls.
 
 ## Deployment assumptions

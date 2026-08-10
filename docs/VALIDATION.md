@@ -1,5 +1,13 @@
 # Validation Record
 
+## Scanner v0.17.0 manifest inventory and decision-trust hardening — 2026-08-09
+
+The full package suite, full race-enabled suite, and `go vet ./...` passed after manifest inventory and hardening. Dedicated regression tests cover bounded manifest reads, malformed structured manifests, escaping symlinks, exact catalog matching, streaming public-PEM parsing, malformed public certificates, automatic DER rejection, private-key canaries, private atomic report modes, overwrite refusal, SQLite database/WAL/shared-memory permissions, typo history paths, case-conflicting asset IDs, governed persisted repositories, and comparison target, chronology, and finding-ID validation.
+
+Four 10-second fuzz campaigns exercised Python detection, repository private-key evidence, public-PEM parsing, and every manifest parser entry point. The run completed approximately 88,000 detector, 121,000 repository, 288,000 certificate, and 186,000 manifest executions without a failure.
+
+The five-repository external portfolio continued to produce RED, YELLOW, RED, GRAY, and RED respectively, and its JSON/HTML canaries contained no private-key material. The independent `pqc_test` portfolio produced YELLOW with 39 findings, 46 discovered files, 30 source files analyzed, four manifests analyzed, 12 intentionally ignored files, zero unsupported/source/manifest/certificate failures, and three non-certificate PEM candidates safely ignored. Output directory and artifact modes were verified as `0700` and `0600`.
+
 ## Scanner v0.7.0 schema, fuzzing, and Go AST — 2026-08-09
 
 All packages and the five-repository portfolio passed after enabling pre-write Draft 2020-12 validation. A negative schema test rejected a report containing only `schema_version`, and the documented/embedded schema equality test passed. The Python analyzer fuzz campaign executed 169,814 cases in approximately four seconds. The initial private-key fuzz oracle produced a false alarm for minimized body `"0"` because that character occurs naturally in IDs/versions; the oracle was corrected to inject a SHA-256-derived unique canary. The minimized regression then passed, followed by 235,405 private-key fuzz executions without canary leakage. Go AST tests verified comment suppression, aliased `crypto/rsa` normalization, and argument-bearing call facts. Non-cgo fallback tests and JSON/HTML key-canary checks remained clean.

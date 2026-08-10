@@ -33,6 +33,11 @@ func TestMigrateSaveListAndReadReport(t *testing.T) {
 	if len(scanID) != 24 {
 		t.Fatalf("unexpected scan id %q", scanID)
 	}
+	for _, suffix := range []string{"-wal", "-shm"} {
+		if sidecar, statErr := os.Stat(path + suffix); statErr == nil && sidecar.Mode().Perm()&0o077 != 0 {
+			t.Fatalf("SQLite sidecar %s mode=%o, want private", suffix, sidecar.Mode().Perm())
+		}
+	}
 	summaries, err := store.ListScans(context.Background(), "asset-1", 20)
 	if err != nil {
 		t.Fatal(err)
@@ -48,7 +53,7 @@ func TestMigrateSaveListAndReadReport(t *testing.T) {
 		t.Fatalf("stored report changed: %+v", stored)
 	}
 	var migrations int
-	if err := store.db.QueryRow(`SELECT COUNT(*) FROM schema_migrations`).Scan(&migrations); err != nil || migrations != 1 {
+	if err := store.db.QueryRow(`SELECT COUNT(*) FROM schema_migrations`).Scan(&migrations); err != nil || migrations != 3 {
 		t.Fatalf("migrations=%d err=%v", migrations, err)
 	}
 }
@@ -123,6 +128,32 @@ func TestRejectsSymlinkDatabasePath(t *testing.T) {
 	}
 	if _, err := Open(linkPath); err == nil {
 		t.Fatal("symlink database path was accepted")
+	}
+}
+
+func TestOpenExistingDoesNotCreateMistypedDatabase(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "missing.db")
+	if _, err := OpenExisting(path); err == nil {
+		t.Fatal("missing history database was created")
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("missing path changed: %v", err)
+	}
+}
+
+func TestAssetIDsCannotDifferOnlyByCase(t *testing.T) {
+	store, err := Open(filepath.Join(t.TempDir(), "history.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	first := testReport("Identity-service", time.Now().UTC(), model.Red)
+	if _, err := store.SaveReport(context.Background(), first); err != nil {
+		t.Fatal(err)
+	}
+	second := testReport("identity-service", first.GeneratedAt.Add(time.Second), model.Red)
+	if _, err := store.SaveReport(context.Background(), second); err == nil {
+		t.Fatal("case-conflicting asset ID was accepted")
 	}
 }
 

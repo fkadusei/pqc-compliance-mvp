@@ -65,23 +65,34 @@ type Suppression struct {
 }
 
 type Coverage struct {
-	FilesDiscovered       int      `json:"files_discovered"`
-	FilesScanned          int      `json:"files_scanned"`
-	FilesSkipped          int      `json:"files_skipped"`
-	FilesUnsupported      int      `json:"files_unsupported"`
-	FilesFailed           int      `json:"files_failed"`
-	UnsupportedExtensions []string `json:"unsupported_extensions,omitempty"`
+	FilesDiscovered        int      `json:"files_discovered"`
+	FilesScanned           int      `json:"files_scanned"`
+	FilesSkipped           int      `json:"files_skipped"`
+	FilesIgnored           int      `json:"files_intentionally_ignored"`
+	ManifestsDiscovered    int      `json:"manifests_discovered"`
+	ManifestsAnalyzed      int      `json:"manifests_analyzed"`
+	ManifestsFailed        int      `json:"manifests_failed"`
+	CertificatesDiscovered int      `json:"certificates_discovered"`
+	CertificatesAnalyzed   int      `json:"certificates_analyzed"`
+	CertificatesIgnored    int      `json:"certificates_ignored"`
+	CertificatesFailed     int      `json:"certificates_failed"`
+	FilesUnsupported       int      `json:"files_unsupported"`
+	FilesFailed            int      `json:"files_failed"`
+	UnsupportedExtensions  []string `json:"unsupported_extensions,omitempty"`
 }
 
 func (c Coverage) Complete() bool {
-	return c.FilesScanned > 0 && c.FilesUnsupported == 0 && c.FilesFailed == 0
+	return c.FilesScanned > 0 && c.FilesUnsupported == 0 && c.FilesFailed == 0 && c.ManifestsFailed == 0 && c.CertificatesIgnored == 0 && c.CertificatesFailed == 0
 }
 
 type Component struct {
-	Name       string   `json:"name"`
-	Type       string   `json:"type"`
-	Path       string   `json:"path"`
-	Algorithms []string `json:"algorithms"`
+	Name           string   `json:"name"`
+	Type           string   `json:"type"`
+	Path           string   `json:"path"`
+	Algorithms     []string `json:"algorithms"`
+	Version        string   `json:"version,omitempty"`
+	Ecosystem      string   `json:"ecosystem,omitempty"`
+	DependencyType string   `json:"dependency_type,omitempty"`
 }
 
 type ScanError struct {

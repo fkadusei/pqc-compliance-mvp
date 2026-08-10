@@ -65,6 +65,10 @@ func (s Scanner) Scan(ctx context.Context, target scanner.Target) scanner.Result
 			return nil
 		}
 		out.Coverage.FilesDiscovered++
+		if isDependencyManifest(d.Name()) {
+			out.Coverage.FilesSkipped++
+			return nil
+		}
 		resolved, resolveErr := filepath.EvalSymlinks(path)
 		if resolveErr != nil {
 			out.Coverage.FilesFailed++
@@ -85,6 +89,9 @@ func (s Scanner) Scan(ctx context.Context, target scanner.Target) scanner.Result
 		ext := strings.ToLower(filepath.Ext(path))
 		if ignoredExtensions[ext] || ignoredFiles[d.Name()] {
 			out.Coverage.FilesSkipped++
+			if !certificateExtensions[ext] {
+				out.Coverage.FilesIgnored++
+			}
 			return nil
 		}
 		if !extensions[ext] && !keyExtensions[ext] && !keyContainerExtensions[ext] {
@@ -122,10 +129,17 @@ func (s Scanner) Scan(ctx context.Context, target scanner.Target) scanner.Result
 			return ctx.Err()
 		default:
 		}
-		f, err := os.Open(path)
+		f, err := os.Open(resolved)
 		if err != nil {
 			out.Coverage.FilesFailed++
 			out.Errors = append(out.Errors, model.ScanError{Scanner: s.Name(), Target: path, Message: err.Error()})
+			return nil
+		}
+		openedInfo, openedErr := f.Stat()
+		if openedErr != nil || !openedInfo.Mode().IsRegular() || !os.SameFile(info, openedInfo) {
+			f.Close()
+			out.Coverage.FilesFailed++
+			out.Errors = append(out.Errors, model.ScanError{Scanner: s.Name(), Target: path, Message: "file changed between validation and open"})
 			return nil
 		}
 		findings, scanErr := s.scanFile(target.Path, path, f, keyExtensions[ext])
@@ -177,6 +191,13 @@ func (s Scanner) Scan(ctx context.Context, target scanner.Target) scanner.Result
 	}
 	sort.Slice(out.Components, func(i, j int) bool { return out.Components[i].Path < out.Components[j].Path })
 	return out
+}
+
+var certificateExtensions = map[string]bool{".crt": true, ".cer": true, ".der": true}
+
+func isDependencyManifest(name string) bool {
+	lower := strings.ToLower(name)
+	return lower == "go.mod" || lower == "package.json" || lower == "pyproject.toml" || lower == "pom.xml" || lower == "build.gradle" || lower == "build.gradle.kts" || lower == "cargo.toml" || strings.HasPrefix(lower, "requirements") && strings.HasSuffix(lower, ".txt") || strings.HasSuffix(lower, ".csproj")
 }
 
 func (s Scanner) keyContainerFinding(root, path string) model.Finding {

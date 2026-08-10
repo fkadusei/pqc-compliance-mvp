@@ -1,6 +1,6 @@
 # ADR 0016: Parse only public certificates
 
-- Status: accepted
+- Status: superseded in v0.17.0 by ADR 0021; the original DER fallback below is retained as historical context and is no longer implemented
 - Date: 2026-08-09
 
 ## Decision

@@ -1,6 +1,6 @@
 # PQC Compliance MVP
 
-`pqcscan` is a deliberately small, local-first cryptographic inventory and post-quantum readiness scanner. Version 0.16.0 adds deterministic comparison between immutable SQLite scan snapshots.
+`pqcscan` is a deliberately small, local-first cryptographic inventory and post-quantum readiness scanner. Version 0.17.0 adds declared cryptographic-library inventory from common dependency manifests.
 
 ## Status model
 
@@ -58,7 +58,10 @@ The CLI records ownership only. It does not send email or make network calls.
 Pass `--database` to either scanner to save the same normalized report in a local SQLite database:
 
 ```sh
-./bin/pqcscan scan --database .pqcscan/history.db --output pqcscan-output /path/to/repository
+./bin/pqcscan scan --database .pqcscan/history.db --output pqcscan-output \
+  --asset-id payments-api --platform Kubernetes \
+  --owner-name "Alex Morgan" --owner-email alex.morgan@example.com \
+  /path/to/repository
 ./bin/pqcscan history list --database .pqcscan/history.db --limit 20
 ./bin/pqcscan history show --database .pqcscan/history.db --scan-id SCAN_ID
 ```
@@ -79,9 +82,28 @@ History is opt-in. Each scan stores an immutable report and owner/platform snaps
 ./bin/pqcscan history prune --database .pqcscan/history.db --keep 25 --older-than 4320h
 ```
 
-The database is created with mode `0600`; new parent directories are `0700`. Store it in a private directory, exclude it from source control, back it up only under an approved data policy, and remember that owner email is personal data. SQLite history contains findings and evidence already present in JSON reports, never private-key bodies.
+The database and SQLite WAL/shared-memory sidecars are created with mode `0600`; new parent directories are `0700`. Store them in a private directory, exclude them from source control, back them up only under an approved data policy, and remember that owner email is personal data. SQLite history contains findings and evidence already present in JSON reports, never private-key bodies.
 
-Outputs are `report.json` and `report.html`. The scanner reads supported source files and public certificates (`.pem`, `.crt`, `.cer`, and `.der`); it skips `.git`, dependencies, and build directories. It does not execute target code or make network calls.
+Outputs are `report.json` and `report.html`, created atomically with mode `0600` inside a `0700` output directory. Existing report files are not replaced unless `--overwrite` is explicit. The scanner reads supported source files and public certificates from PEM `CERTIFICATE` blocks in `.pem`, `.crt`, and `.cer`; ambiguous `.der` input fails closed without being read. It skips `.git`, dependency trees, and build directories. It does not execute target code or make network calls.
+
+When `--database` is used for a repository, `--owner-name`, a plain `--owner-email`, and `--platform` are required. Governed asset IDs are 1–128 letters, numbers, dots, underscores, or hyphens and cannot differ only by case inside one history database.
+
+### Dependency and manifest inventory
+
+Repository scans inspect these manifests without installing or resolving dependencies:
+
+- Go: `go.mod`
+- Node.js: `package.json`
+- Python: `requirements*.txt` and `pyproject.toml`
+- Java: `pom.xml` and `build.gradle[.kts]`
+- .NET: `*.csproj`
+- Rust: `Cargo.toml`
+
+Recognized cryptographic libraries are added to the CBOM as `crypto-library-dependency` components with their declared ecosystem, version constraint, scope, and manifest path. Examples include Go `x/crypto`/CIRCL, npm `jose`/`node-forge`, Python `cryptography`/PyNaCl/PQCrypto, Bouncy Castle/Tink, NSec/Sodium, and RustCrypto/ring/rustls families.
+
+A declaration does not create a readiness finding and does not prove an algorithm is used. Source/TLS/certificate evidence continues to drive RED/YELLOW/GREEN decisions. Structured manifest parse failures are reported as scan errors and prevent false assurance. Lockfile/transitive resolution and vulnerability intelligence are not yet included.
+
+Coverage separates source files analyzed, dependency manifests analyzed, public certificates analyzed, intentionally ignored documentation/build metadata, unsupported files, unparsed certificate candidates, and failures. Collector counts can overlap—for example, a PEM can be checked for both a private-key marker and a public certificate—so they must not be summed. The legacy JSON `files_skipped` total remains for compatibility, but decision-making should use the explicit collector fields.
 
 Public certificate findings include public-key algorithm and size/curve, signature algorithm, subject, issuer, and validity dates. Only PEM blocks named `CERTIFICATE` are handed to the X.509 parser. Private-key PEM blocks are ignored by the certificate scanner, and repository key findings remain marker-only: key bodies, fingerprints, and private parameters are never included in reports.
 
@@ -142,11 +164,11 @@ Suppressed findings remain in JSON and HTML with `suppressed` and `suppression_i
 - Suppressions are deterministic policy inputs, not deletion rules. They exclude matched findings from readiness and active summary counts but preserve the full observation and governance record.
 - AES-GCM is inventoried as GREEN in the basic quantum-readiness dimension, but configuration, key size, implementation, and organizational policy still require validation.
 - Coverage reports discovered, scanned, skipped, unsupported, and failed files. Incomplete coverage prevents GREEN but does not mask known RED/YELLOW risk.
-- The certificate package inventories local public PEM/DER certificates. The TLS package runs only through the explicit `pqcscan tls` command and enforces allowlist, address, timeout, SNI, and certificate-verification controls.
+- The certificate package buffers only public PEM `CERTIFICATE` blocks. Private-key PEM bodies are discarded without decoding or accumulation. Automatic DER input is rejected as ambiguous. The TLS package runs only through the explicit `pqcscan tls` command and enforces allowlist, address, timeout, SNI, and certificate-verification controls.
 - The embedded CryptoDB is versioned and reviewable. AI is not in the compliance decision path.
 
 ## Project map
 
-`cmd/pqcscan` is the CLI; `internal/scanner` holds plugin contracts and implementations; `internal/cryptodb` contains detection data; `internal/policy` evaluates status; `internal/report` renders artifacts; `internal/storage/sqlite` provides optional local history; `testdata/repositories` contains synthetic fixtures; `scripts/test-portfolio.sh` runs external acceptance tests; `docs/schema` contains the report JSON Schema; and `docs` contains HLD, LLD, ADRs, backlog, and threat model.
+`cmd/pqcscan` is the CLI; `internal/scanner` holds plugin contracts and implementations, including `manifest`; `internal/cryptodb` contains detection data; `internal/policy` evaluates status; `internal/report` renders artifacts; `internal/storage/sqlite` provides optional local history; `testdata/repositories` contains synthetic fixtures; `scripts/test-portfolio.sh` runs external acceptance tests; `docs/schema` contains the report JSON Schema; and `docs` contains HLD, LLD, ADRs, backlog, and threat model.
 
 See [TODOS.md](TODOS.md), [ROADMAP.md](ROADMAP.md), [High-Level Design](docs/HLD.md), and [Low-Level Design](docs/LLD.md).

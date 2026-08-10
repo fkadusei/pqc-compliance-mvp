@@ -10,6 +10,7 @@ import (
 	"net/mail"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/example/pqcscan/internal/comparison"
@@ -19,13 +20,14 @@ import (
 	"github.com/example/pqcscan/internal/report"
 	"github.com/example/pqcscan/internal/scanner"
 	"github.com/example/pqcscan/internal/scanner/certificate"
+	"github.com/example/pqcscan/internal/scanner/manifest"
 	"github.com/example/pqcscan/internal/scanner/repository"
 	tlsscanner "github.com/example/pqcscan/internal/scanner/tls"
 	storage "github.com/example/pqcscan/internal/storage/sqlite"
 	"github.com/example/pqcscan/internal/suppression"
 )
 
-const Version = "0.16.0"
+const Version = "0.17.0"
 
 func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 	if len(args) == 0 || args[0] == "help" || args[0] == "--help" {
@@ -56,12 +58,15 @@ func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 	ownerEmail := fs.String("owner-email", "", "asset owner email")
 	ownerTeam := fs.String("owner-team", "", "asset owner team")
 	database := fs.String("database", "", "optional SQLite scan-history database")
+	overwrite := fs.Bool("overwrite", false, "atomically replace existing report files")
 	if err := fs.Parse(args[1:]); err != nil {
 		return err
 	}
 	if fs.NArg() != 1 {
 		return errors.New("usage: pqcscan scan [--output DIR] <path>")
 	}
+	*assetID, *assetName, *platform = strings.TrimSpace(*assetID), strings.TrimSpace(*assetName), strings.TrimSpace(*platform)
+	*ownerName, *ownerEmail, *ownerTeam = strings.TrimSpace(*ownerName), strings.TrimSpace(*ownerEmail), strings.TrimSpace(*ownerTeam)
 	target, err := filepath.Abs(fs.Arg(0))
 	if err != nil {
 		return err
@@ -69,8 +74,11 @@ func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 	if _, err = os.Stat(target); err != nil {
 		return fmt.Errorf("target: %w", err)
 	}
-	if err := validateOwner(*ownerName, *ownerEmail, false); err != nil {
+	if err := validateOwner(*ownerName, *ownerEmail, *database != ""); err != nil {
 		return err
+	}
+	if *database != "" && *platform == "" {
+		return errors.New("platform is required when persisting repository assets; use --platform")
 	}
 	if *assetID == "" {
 		*assetID = filepath.Base(target)
@@ -82,11 +90,22 @@ func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 	if *ownerName != "" || *ownerEmail != "" || *ownerTeam != "" {
 		asset.Owner = &model.Owner{Name: *ownerName, Email: *ownerEmail, Team: *ownerTeam}
 	}
+	jp, hp, err := prepareReportOutput(*output, *overwrite)
+	if err != nil {
+		return err
+	}
+	historyStore, err := openHistoryStore(ctx, *database, asset.ID)
+	if err != nil {
+		return err
+	}
+	if historyStore != nil {
+		defer historyStore.Close()
+	}
 	db, err := cryptodb.Load()
 	if err != nil {
 		return err
 	}
-	scanners := []scanner.Scanner{repository.Scanner{DB: db}, certificate.Scanner{}}
+	scanners := []scanner.Scanner{repository.Scanner{DB: db}, manifest.Scanner{}, certificate.Scanner{}}
 	var findings []model.Finding
 	var components []model.Component
 	var scanErrors []model.ScanError
@@ -118,10 +137,6 @@ func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 		summary[f.Status]++
 	}
 	r := model.Report{SchemaVersion: "1.4.0", ToolVersion: Version, GeneratedAt: generatedAt, Target: target, Asset: asset, Status: status, Conclusion: conclusion("repository", findings, scanErrors), Summary: summary, Findings: findings, CBOM: components, Coverage: coverage, Suppressions: suppressions, Errors: scanErrors}
-	if err := report.EnsureDir(*output); err != nil {
-		return err
-	}
-	jp, hp := filepath.Join(*output, "report.json"), filepath.Join(*output, "report.html")
 	if err := report.JSON(jp, r); err != nil {
 		return err
 	}
@@ -129,7 +144,7 @@ func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 		return err
 	}
 	fmt.Fprintf(out, "PQC readiness: %s\nFindings: %d\nJSON: %s\nHTML: %s\n", status, len(findings), jp, hp)
-	if err := persistReport(ctx, *database, r, out); err != nil {
+	if err := persistReport(ctx, historyStore, r, out); err != nil {
 		return err
 	}
 	return nil
@@ -157,6 +172,7 @@ func runTLS(ctx context.Context, args []string, out, errOut io.Writer) error {
 	ownerEmail := fs.String("owner-email", "", "asset owner email")
 	ownerTeam := fs.String("owner-team", "", "asset owner team")
 	database := fs.String("database", "", "optional SQLite scan-history database")
+	overwrite := fs.Bool("overwrite", false, "atomically replace existing report files")
 	var allowHosts stringList
 	fs.Var(&allowHosts, "allow-host", "exact permitted hostname; repeat for multiple hosts")
 	if err := fs.Parse(args); err != nil {
@@ -165,6 +181,8 @@ func runTLS(ctx context.Context, args []string, out, errOut io.Writer) error {
 	if fs.NArg() != 0 || *endpoint == "" {
 		return errors.New("usage: pqcscan tls --endpoint host:port --allow-host host [options]")
 	}
+	*assetID, *assetName, *platform = strings.TrimSpace(*assetID), strings.TrimSpace(*assetName), strings.TrimSpace(*platform)
+	*ownerName, *ownerEmail, *ownerTeam = strings.TrimSpace(*ownerName), strings.TrimSpace(*ownerEmail), strings.TrimSpace(*ownerTeam)
 	if err := validateOwner(*ownerName, *ownerEmail, true); err != nil {
 		return err
 	}
@@ -181,6 +199,17 @@ func runTLS(ctx context.Context, args []string, out, errOut io.Writer) error {
 	if *ownerName != "" || *ownerEmail != "" || *ownerTeam != "" {
 		asset.Owner = &model.Owner{Name: *ownerName, Email: *ownerEmail, Team: *ownerTeam}
 	}
+	jsonPath, htmlPath, err := prepareReportOutput(*output, *overwrite)
+	if err != nil {
+		return err
+	}
+	historyStore, err := openHistoryStore(ctx, *database, asset.ID)
+	if err != nil {
+		return err
+	}
+	if historyStore != nil {
+		defer historyStore.Close()
+	}
 	target := scanner.Target{Endpoint: *endpoint, ServerName: *serverName, AllowHosts: allowHosts, Timeout: *timeout}
 	result := (tlsscanner.Scanner{}).Scan(ctx, target)
 	status := policy.Evaluate(result.Findings, result.Coverage, len(result.Errors))
@@ -191,10 +220,6 @@ func runTLS(ctx context.Context, args []string, out, errOut io.Writer) error {
 	generatedAt := time.Now().UTC()
 	asset.LastScanned = generatedAt
 	reportValue := model.Report{SchemaVersion: "1.4.0", ToolVersion: Version, GeneratedAt: generatedAt, Target: *endpoint, Asset: asset, Status: status, Conclusion: conclusion("tls-endpoint", result.Findings, result.Errors), Summary: summary, Findings: result.Findings, CBOM: result.Components, Coverage: result.Coverage, Errors: result.Errors}
-	if err := report.EnsureDir(*output); err != nil {
-		return err
-	}
-	jsonPath, htmlPath := filepath.Join(*output, "report.json"), filepath.Join(*output, "report.html")
 	if err := report.JSON(jsonPath, reportValue); err != nil {
 		return err
 	}
@@ -202,27 +227,50 @@ func runTLS(ctx context.Context, args []string, out, errOut io.Writer) error {
 		return err
 	}
 	fmt.Fprintf(out, "PQC readiness: %s\nFindings: %d\nJSON: %s\nHTML: %s\n", status, len(result.Findings), jsonPath, htmlPath)
-	if err := persistReport(ctx, *database, reportValue, out); err != nil {
+	if err := persistReport(ctx, historyStore, reportValue, out); err != nil {
 		return err
 	}
 	return nil
 }
 
-func persistReport(ctx context.Context, database string, reportValue model.Report, out io.Writer) error {
-	if database == "" {
+func persistReport(ctx context.Context, store *storage.Store, reportValue model.Report, out io.Writer) error {
+	if store == nil {
 		return nil
 	}
-	store, err := storage.Open(database)
-	if err != nil {
-		return err
-	}
-	defer store.Close()
 	scanID, err := store.SaveReport(ctx, reportValue)
 	if err != nil {
 		return fmt.Errorf("save scan history: %w", err)
 	}
 	fmt.Fprintf(out, "History scan ID: %s\nDatabase: %s\n", scanID, store.Path())
 	return nil
+}
+
+func prepareReportOutput(output string, overwrite bool) (string, string, error) {
+	if err := report.EnsureDir(output); err != nil {
+		return "", "", err
+	}
+	jsonPath, htmlPath := filepath.Join(output, "report.json"), filepath.Join(output, "report.html")
+	if !overwrite {
+		if err := report.RefuseExisting(jsonPath, htmlPath); err != nil {
+			return "", "", err
+		}
+	}
+	return jsonPath, htmlPath, nil
+}
+
+func openHistoryStore(ctx context.Context, database, assetID string) (*storage.Store, error) {
+	if database == "" {
+		return nil, nil
+	}
+	store, err := storage.Open(database)
+	if err != nil {
+		return nil, err
+	}
+	if err := store.ValidateAssetIdentity(ctx, assetID); err != nil {
+		store.Close()
+		return nil, err
+	}
+	return store, nil
 }
 
 func runHistory(ctx context.Context, args []string, out, errOut io.Writer) error {
@@ -242,7 +290,7 @@ func runHistory(ctx context.Context, args []string, out, errOut io.Writer) error
 		if fs.NArg() != 0 || *database == "" {
 			return errors.New("usage: pqcscan history list --database FILE [--asset-id ID] [--limit N]")
 		}
-		store, err := storage.Open(*database)
+		store, err := storage.OpenExisting(*database)
 		if err != nil {
 			return err
 		}
@@ -265,7 +313,7 @@ func runHistory(ctx context.Context, args []string, out, errOut io.Writer) error
 		if fs.NArg() != 0 || *database == "" || *scanID == "" {
 			return errors.New("usage: pqcscan history show --database FILE --scan-id ID")
 		}
-		store, err := storage.Open(*database)
+		store, err := storage.OpenExisting(*database)
 		if err != nil {
 			return err
 		}
@@ -299,7 +347,7 @@ func runHistory(ctx context.Context, args []string, out, errOut io.Writer) error
 		if *olderThan > 0 {
 			retention.OlderThan = time.Now().UTC().Add(-*olderThan)
 		}
-		store, err := storage.Open(*database)
+		store, err := storage.OpenExisting(*database)
 		if err != nil {
 			return err
 		}
@@ -325,7 +373,7 @@ func runHistory(ctx context.Context, args []string, out, errOut io.Writer) error
 		if *baselineID == *currentID {
 			return errors.New("baseline and current scan IDs must differ")
 		}
-		store, err := storage.Open(*database)
+		store, err := storage.OpenExisting(*database)
 		if err != nil {
 			return err
 		}
@@ -351,6 +399,7 @@ func runHistory(ctx context.Context, args []string, out, errOut io.Writer) error
 }
 
 func validateOwner(name, email string, required bool) error {
+	name, email = strings.TrimSpace(name), strings.TrimSpace(email)
 	if required && (name == "" || email == "") {
 		return errors.New("asset owner is required; provide both --owner-name and --owner-email")
 	}
@@ -358,8 +407,12 @@ func validateOwner(name, email string, required bool) error {
 		return errors.New("asset owner must include both --owner-name and --owner-email")
 	}
 	if email != "" {
-		if _, err := mail.ParseAddress(email); err != nil {
+		address, err := mail.ParseAddress(email)
+		if err != nil {
 			return fmt.Errorf("owner-email: %w", err)
+		}
+		if address.Address != email || address.Name != "" {
+			return errors.New("owner-email must be a plain email address without a display name")
 		}
 	}
 	return nil
@@ -399,6 +452,14 @@ func mergeCoverage(total, next model.Coverage) model.Coverage {
 	total.FilesDiscovered += next.FilesDiscovered
 	total.FilesScanned += next.FilesScanned
 	total.FilesSkipped += next.FilesSkipped
+	total.FilesIgnored += next.FilesIgnored
+	total.ManifestsDiscovered += next.ManifestsDiscovered
+	total.ManifestsAnalyzed += next.ManifestsAnalyzed
+	total.ManifestsFailed += next.ManifestsFailed
+	total.CertificatesDiscovered += next.CertificatesDiscovered
+	total.CertificatesAnalyzed += next.CertificatesAnalyzed
+	total.CertificatesIgnored += next.CertificatesIgnored
+	total.CertificatesFailed += next.CertificatesFailed
 	total.FilesUnsupported += next.FilesUnsupported
 	total.FilesFailed += next.FilesFailed
 	seen := map[string]bool{}
@@ -415,5 +476,5 @@ func mergeCoverage(total, next model.Coverage) model.Coverage {
 }
 
 func usage(w io.Writer) {
-	fmt.Fprintln(w, "pqcscan - deterministic post-quantum readiness inventory\n\nUsage:\n  pqcscan scan [--output DIR] [--database FILE] [asset options] <path>\n  pqcscan tls --endpoint host:port --allow-host host --platform PLATFORM --owner-name NAME --owner-email EMAIL [--database FILE] [options]\n  pqcscan history list --database FILE [--asset-id ID] [--limit N]\n  pqcscan history show --database FILE --scan-id ID\n  pqcscan history compare --database FILE --baseline SCAN_ID --current SCAN_ID\n  pqcscan history prune --database FILE [--keep N] [--older-than DURATION]\n  pqcscan version")
+	fmt.Fprintln(w, "pqcscan - deterministic post-quantum readiness inventory\n\nUsage:\n  pqcscan scan [--output DIR] [--overwrite] [--database FILE] [asset options] <path>\n  pqcscan tls --endpoint host:port --allow-host host --platform PLATFORM --owner-name NAME --owner-email EMAIL [--database FILE] [--overwrite] [options]\n  pqcscan history list --database FILE [--asset-id ID] [--limit N]\n  pqcscan history show --database FILE --scan-id ID\n  pqcscan history compare --database FILE --baseline SCAN_ID --current SCAN_ID\n  pqcscan history prune --database FILE [--keep N] [--older-than DURATION]\n  pqcscan version")
 }
