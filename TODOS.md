@@ -12,29 +12,52 @@ This is the maintained execution queue. `BACKLOG.md` contains the longer product
 - [x] v0.5 Python alias canonicalization and repository symlink containment
 - [x] v0.6 Tree-sitter call/argument facts, owner metadata, and bounded scanning
 - [x] v0.7 enforced JSON Schema, fuzz canaries, and Go AST semantic detection
+- [x] v0.8 evidence-safety CI budgets and opaque key-container handling
+- [x] v0.9.1 Java/JavaScript semantic groundwork and cross-language comment suppression
+- [x] v0.10–v0.17 deduplication, suppressions, certificate/TLS posture, dark mode, SQLite history, comparisons, manifest inventory, and decision-trust hardening
+- [x] v0.18 native Java/JavaScript/TypeScript Tree-sitter adapters with bounded, redacted semantic facts and lexical fallback
+- [x] v0.19 foundation: non-drift product principles, portable deployment architecture, strict scan job/result envelopes, and state-machine/schema tests
+- [x] v0.20 native C/C++ OpenSSL and C#/.NET Tree-sitter adapters with bounded redaction, safe constant propagation, and lexical fallback
+- [x] v0.21 reusable repository/TLS engine with injected collection dependencies and clock, while preserving CLI/report/history behavior
+- [x] v0.22 signed result submissions with tenant-scoped leases, registered runner keys, compatibility gates, server receipts, and deterministic replay/idempotency decisions
+
+## Architecture guardrail — completed foundation only
+
+- [x] **P0: Preserve the original product order.** Q-Discover and deterministic Q-Policy remain authoritative; AI, graph infrastructure, and dashboard work cannot bypass evidence and coverage gates.
+- [x] **P0: Portable deployment decision.** One codebase supports future SaaS, dedicated, BYOC, on-premises, air-gapped, hybrid connector, and CI profiles with separate control and scan planes.
+- [x] **P0: Versioned execution boundary.** Strict `ScanJob` and `ScanResultEnvelope` 1.0.0 schemas bind organization, immutable target, runner, policy/rules, and evidence mode while forbidding clone URLs, credentials, and local paths.
+- [x] **P1: Reusable engine extraction.** Repository/TLS collection, suppression, policy, summaries, conclusions, and normalized report construction now run through `internal/engine`; CLI output and SQLite remain adapters.
+- [x] **P1: Result authentication and replay design.** Signed submissions bind the envelope to the current lease attempt and runner key; acceptance checks compatibility, server time, revocation, deadlines, and exact idempotent retries before a future transactional persistence layer.
 
 ## Next — trustworthy semantic inventory
 
-- [ ] **P0: Evidence safety hardening.** Add persistent CI fuzz budgets, memory instrumentation, and additional encoded/private-key container canaries.
-- [ ] **P1: Java and JavaScript Tree-sitter adapters.** Resolve JCA/Node crypto calls and algorithm strings.
-- [ ] **P1: C/C++ and C# adapters.** Cover OpenSSL EVP and .NET cryptography APIs.
-- [ ] **P1: Finding deduplication.** Collapse repeated line-level signals into distinct cryptographic uses without losing locations.
-- [ ] **P1: Suppressions.** Versioned suppression file with owner, justification, and expiry.
+- [x] **P0: Evidence safety hardening.** Added persistent CI fuzz budgets, allocation instrumentation, and marker-only PKCS#12/JKS container canaries.
+- [x] **P1: Java, JavaScript, and TypeScript Tree-sitter adapters.** Native grammar adapters resolve crypto-relevant calls, typed/import aliases, multiline arguments, comments, descriptive strings, JSX/TSX, and bounded redacted facts; cgo-disabled and invalid-source builds retain lexical fallback.
+- [x] **P1: C/C++ and C# adapters.** Native grammars cover reviewed OpenSSL EVP/SSL/TLS and .NET RSA/ECDSA/ECDH/AES-GCM calls, with validated C cipher/group constant propagation, C# alias/type normalization, redaction, budgets, and non-cgo fallback.
+- [x] **P1: Finding deduplication.** Collapse repeated line-level signals into distinct cryptographic uses without losing locations.
+- [x] **P1: Suppressions.** Versioned suppression file with owner, justification, expiry, unused tracking, and non-suppressible key markers.
 
 ## Then — certificates and network inventory
 
-- [ ] **P0: Public certificate scanner.** Parse PEM/DER certificates only; inventory public-key type/size, signature algorithm, validity, issuer/subject, and chain position.
-- [ ] **P0: Certificate safety suite.** Ensure encrypted/unencrypted private keys are marker-only and never parsed as certificates.
-- [ ] **P1: Opt-in TLS endpoint scanner.** Explicit `host:port`, SNI, bounded timeout, chain/negotiation inventory, and no implicit probing.
-- [ ] **P1: TLS network controls.** Allowlist, IP classification, redirect prohibition, SSRF tests, and egress documentation.
+- [x] **P0: Public certificate scanner.** Parse bounded public PEM certificates only; inventory public-key type/size, signature algorithm, validity, and issuer/subject. Ambiguous DER fails closed, and chain position remains a TLS concern.
+- [x] **P0: Certificate safety suite.** Encrypted/unencrypted private-key blocks are never passed to the X.509 parser; repository findings remain marker-only.
+- [x] **P1: Opt-in TLS endpoint scanner.** Explicit `host:port`, SNI, bounded timeout, chain/negotiation inventory, and no implicit probing.
+- [x] **P1: TLS network controls.** Exact allowlist, pinned resolution, IP classification, redirect-free raw TLS, SSRF tests, and egress documentation.
+- [x] **P1: TLS posture detail.** Negotiated group classification, ML-KEM hybrid transition logic, certificate chain roles, and plain-language assessment.
+- [x] **P1: Asset governance metadata.** Person owner/email, platform, and system-generated last-scanned timestamp for TLS assets.
+- [x] **P1: SQLite scan history.** Opt-in persistence, versioned migrations, immutable report/asset snapshots, list/show commands, and explicit age/count retention.
+- [x] **P1: Deterministic scan comparison.** Compare two immutable scans for the same asset, including readiness, metadata, added/resolved/changed findings, and unchanged counts.
+- [x] **P1: Dependency/manifest crypto-library inventory.** Inventory recognized direct declarations across Go, Node, Python, Maven/Gradle, NuGet, and Cargo without treating declarations as active crypto use.
+- [x] **P0: Decision-trust hardening.** Streaming public-certificate ingestion, private atomic reports, read-time limits, collector-specific coverage, safe history reads, governed persistence, and strict comparison identity.
 
 ## Later MVP capabilities
 
-- [ ] SQLite scan history with migrations and retention controls
-- [ ] Dependency/manifest crypto-library inventory
 - [ ] SARIF output and configurable CI exit policy
 - [ ] Container image and CI/CD scanners
 - [ ] Signed CryptoDB bundles and policy profiles
-- [ ] Authenticated API/UI separation
+- [ ] Single-tenant-first, organization-scoped PostgreSQL control plane with authenticated API/UI separation
+- [ ] Managed worker, outbound customer connector, and CI result upload using the execution contracts
+- [ ] Docker Compose evaluation topology, then signed OCI and Helm/OpenShift packaging
+- [ ] Air-gap installation/update design with signed offline rules and image mirroring
 - [ ] Owner directory integration with verified identities and delegated ownership
 - [ ] Authorized notification service with templates, opt-in policy, rate limits, delivery status, and immutable audit events

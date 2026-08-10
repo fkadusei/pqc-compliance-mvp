@@ -27,10 +27,11 @@ func (s Scanner) Supports(t scanner.Target) bool {
 	return err == nil && i.IsDir()
 }
 
-var extensions = map[string]bool{".go": true, ".py": true, ".java": true, ".c": true, ".cc": true, ".cpp": true, ".h": true, ".hpp": true, ".cs": true, ".js": true, ".ts": true, ".rb": true, ".rs": true, ".conf": true, ".cnf": true, ".yaml": true, ".yml": true, ".json": true, ".toml": true, ".ini": true, ".properties": true, ".xml": true, ".txt": true, ".mod": true, ".sum": true, ".csproj": true, ".sh": true}
+var extensions = map[string]bool{".go": true, ".py": true, ".java": true, ".c": true, ".cc": true, ".cpp": true, ".h": true, ".hpp": true, ".cs": true, ".js": true, ".jsx": true, ".ts": true, ".tsx": true, ".rb": true, ".rs": true, ".conf": true, ".cnf": true, ".yaml": true, ".yml": true, ".json": true, ".toml": true, ".ini": true, ".properties": true, ".xml": true, ".txt": true, ".mod": true, ".sum": true, ".csproj": true, ".sh": true}
 var keyExtensions = map[string]bool{".pem": true, ".key": true}
-var ignoredExtensions = map[string]bool{".md": true, ".gitignore": true, ".pyc": true, ".sample": true}
-var ignoredFiles = map[string]bool{"LICENSE": true, "Makefile": true}
+var keyContainerExtensions = map[string]bool{".p12": true, ".pfx": true, ".pkcs12": true, ".jks": true, ".keystore": true}
+var ignoredExtensions = map[string]bool{".md": true, ".gitignore": true, ".pyc": true, ".sample": true, ".crt": true, ".cer": true, ".der": true}
+var ignoredFiles = map[string]bool{"LICENSE": true, "Makefile": true, ".pqcscan-suppressions.json": true}
 var skipped = map[string]bool{".git": true, "node_modules": true, "vendor": true, "dist": true, "build": true, "__pycache__": true, ".venv": true, "venv": true}
 
 const maxFileBytes int64 = 2 * 1024 * 1024
@@ -64,6 +65,10 @@ func (s Scanner) Scan(ctx context.Context, target scanner.Target) scanner.Result
 			return nil
 		}
 		out.Coverage.FilesDiscovered++
+		if isDependencyManifest(d.Name()) {
+			out.Coverage.FilesSkipped++
+			return nil
+		}
 		resolved, resolveErr := filepath.EvalSymlinks(path)
 		if resolveErr != nil {
 			out.Coverage.FilesFailed++
@@ -84,9 +89,12 @@ func (s Scanner) Scan(ctx context.Context, target scanner.Target) scanner.Result
 		ext := strings.ToLower(filepath.Ext(path))
 		if ignoredExtensions[ext] || ignoredFiles[d.Name()] {
 			out.Coverage.FilesSkipped++
+			if !certificateExtensions[ext] {
+				out.Coverage.FilesIgnored++
+			}
 			return nil
 		}
-		if !extensions[ext] && !keyExtensions[ext] {
+		if !extensions[ext] && !keyExtensions[ext] && !keyContainerExtensions[ext] {
 			out.Coverage.FilesUnsupported++
 			if ext == "" {
 				ext = "[none]"
@@ -110,15 +118,28 @@ func (s Scanner) Scan(ctx context.Context, target scanner.Target) scanner.Result
 			out.Errors = append(out.Errors, model.ScanError{Scanner: s.Name(), Target: path, Message: fmt.Sprintf("target exceeds %d-byte scan limit", maxScanBytes)})
 			return nil
 		}
+		if keyContainerExtensions[ext] {
+			scannedBytes += info.Size()
+			out.Coverage.FilesScanned++
+			out.Findings = append(out.Findings, s.keyContainerFinding(target.Path, path))
+			return nil
+		}
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
 		default:
 		}
-		f, err := os.Open(path)
+		f, err := os.Open(resolved)
 		if err != nil {
 			out.Coverage.FilesFailed++
 			out.Errors = append(out.Errors, model.ScanError{Scanner: s.Name(), Target: path, Message: err.Error()})
+			return nil
+		}
+		openedInfo, openedErr := f.Stat()
+		if openedErr != nil || !openedInfo.Mode().IsRegular() || !os.SameFile(info, openedInfo) {
+			f.Close()
+			out.Coverage.FilesFailed++
+			out.Errors = append(out.Errors, model.ScanError{Scanner: s.Name(), Target: path, Message: "file changed between validation and open"})
 			return nil
 		}
 		findings, scanErr := s.scanFile(target.Path, path, f, keyExtensions[ext])
@@ -141,6 +162,7 @@ func (s Scanner) Scan(ctx context.Context, target scanner.Target) scanner.Result
 	if err != nil {
 		out.Errors = append(out.Errors, model.ScanError{Scanner: s.Name(), Target: target.Path, Message: err.Error()})
 	}
+	out.Findings = deduplicateFindings(out.Findings)
 	for ext := range unsupportedExtensions {
 		out.Coverage.UnsupportedExtensions = append(out.Coverage.UnsupportedExtensions, ext)
 	}
@@ -169,6 +191,146 @@ func (s Scanner) Scan(ctx context.Context, target scanner.Target) scanner.Result
 	}
 	sort.Slice(out.Components, func(i, j int) bool { return out.Components[i].Path < out.Components[j].Path })
 	return out
+}
+
+var certificateExtensions = map[string]bool{".crt": true, ".cer": true, ".der": true}
+
+func isDependencyManifest(name string) bool {
+	lower := strings.ToLower(name)
+	return lower == "go.mod" || lower == "package.json" || lower == "pyproject.toml" || lower == "pom.xml" || lower == "build.gradle" || lower == "build.gradle.kts" || lower == "cargo.toml" || strings.HasPrefix(lower, "requirements") && strings.HasSuffix(lower, ".txt") || strings.HasSuffix(lower, ".csproj")
+}
+
+func (s Scanner) keyContainerFinding(root, path string) model.Finding {
+	rel, _ := filepath.Rel(root, path)
+	sum := sha256.Sum256([]byte(fmt.Sprintf("%s:%s", rel, "private-key-container-marker")))
+	return model.Finding{
+		ID:           fmt.Sprintf("%x", sum[:8]),
+		RuleID:       "private-key-container-marker",
+		RuleVersion:  s.DB.Version,
+		Scanner:      s.Name(),
+		Category:     "sensitive-key-material",
+		Algorithm:    "Potential private-key container",
+		Use:          "private-key-storage",
+		Status:       model.Gray,
+		Confidence:   "MEDIUM",
+		Detector:     "key-container-extension-v1",
+		EvidenceKind: "marker",
+		Location:     model.Location{File: filepath.ToSlash(rel)},
+		Evidence:     "Potential private-key container detected by file type; file content was not collected.",
+		Remediation:  "Confirm the container contains only authorized material; remove repository-held private keys and rotate exposed credentials.",
+	}
+}
+
+func deduplicateFindings(findings []model.Finding) []model.Finding {
+	sort.SliceStable(findings, func(i, j int) bool {
+		a, b := findings[i], findings[j]
+		if a.Location.File != b.Location.File {
+			return a.Location.File < b.Location.File
+		}
+		if a.RuleID != b.RuleID {
+			return a.RuleID < b.RuleID
+		}
+		return a.Location.Line < b.Location.Line
+	})
+
+	var out []model.Finding
+	for _, finding := range findings {
+		merged := false
+		for i := len(out) - 1; i >= 0; i-- {
+			candidate := &out[i]
+			if candidate.Location.File != finding.Location.File || candidate.RuleID != finding.RuleID || candidate.Use != finding.Use {
+				continue
+			}
+			if sameObservation(*candidate, finding) || observationBelongsToSemanticCall(*candidate, finding) {
+				mergeFinding(candidate, finding)
+				merged = true
+				break
+			}
+		}
+		if !merged {
+			out = append(out, finding)
+		}
+	}
+	for i := range out {
+		sort.Slice(out[i].Locations, func(a, b int) bool {
+			if out[i].Locations[a].File == out[i].Locations[b].File {
+				return out[i].Locations[a].Line < out[i].Locations[b].Line
+			}
+			return out[i].Locations[a].File < out[i].Locations[b].File
+		})
+		if len(out[i].Locations) < 2 {
+			out[i].Locations = nil
+		}
+	}
+	return out
+}
+
+func sameObservation(a, b model.Finding) bool {
+	return a.Location == b.Location && normalizedEvidence(a.Evidence) == normalizedEvidence(b.Evidence)
+}
+
+func observationBelongsToSemanticCall(a, b model.Finding) bool {
+	semantic, observation := a, b
+	if len(semantic.SemanticFacts) == 0 && len(observation.SemanticFacts) > 0 {
+		semantic, observation = observation, semantic
+	}
+	if len(semantic.SemanticFacts) == 0 || len(observation.SemanticFacts) > 0 || observation.Location.Line < semantic.Location.Line {
+		return false
+	}
+	evidence := normalizedEvidence(observation.Evidence)
+	if evidence == "" {
+		return false
+	}
+	for _, fact := range semantic.SemanticFacts {
+		if strings.Contains(normalizedEvidence(fact), evidence) {
+			return true
+		}
+	}
+	return false
+}
+
+func normalizedEvidence(value string) string {
+	return strings.ToLower(strings.Join(strings.Fields(strings.TrimSpace(value)), " "))
+}
+
+func mergeFinding(target *model.Finding, observation model.Finding) {
+	locations := append([]model.Location{target.Location}, target.Locations...)
+	locations = append(locations, observation.Location)
+	locations = append(locations, observation.Locations...)
+	locations = uniqueLocations(locations)
+	if len(target.SemanticFacts) == 0 && len(observation.SemanticFacts) > 0 {
+		observation.Locations = locations
+		*target = observation
+		return
+	}
+	target.Locations = locations
+	target.SemanticFacts = appendUniqueStrings(target.SemanticFacts, observation.SemanticFacts...)
+}
+
+func uniqueLocations(locations []model.Location) []model.Location {
+	var out []model.Location
+	seen := map[model.Location]bool{}
+	for _, location := range locations {
+		if !seen[location] {
+			out = append(out, location)
+			seen[location] = true
+		}
+	}
+	return out
+}
+
+func appendUniqueStrings(existing []string, values ...string) []string {
+	seen := map[string]bool{}
+	for _, value := range existing {
+		seen[value] = true
+	}
+	for _, value := range values {
+		if value != "" && !seen[value] {
+			existing = append(existing, value)
+			seen[value] = true
+		}
+	}
+	return existing
 }
 
 func (s Scanner) scanFile(root, path string, r io.Reader, keyFile bool) ([]model.Finding, error) {

@@ -24,27 +24,49 @@
 - Python alias facts and canonical-root/symlink enforcement (complete in v0.5)
 - Tree-sitter call facts, ownership metadata, and bounded/binary-safe scans (complete in v0.6)
 - Enforced report schema, fuzz canaries, and Go AST facts (complete in v0.7)
-- Tree-sitter adapters for supported languages and context-aware detectors
-- Dependency/manifest and crypto-library inventory
+- CI fuzz budgets, allocation regression instrumentation, and opaque key-container handling (complete in v0.8)
+- Portable Java and JavaScript semantic adapters with comment filtering, alias normalization, and multiline calls (complete in v0.9); native Tree-sitter grammars remain
+- Cross-language comment-only false-positive suppression for C-family and common configuration formats (complete in v0.9.1)
+- Deterministic finding deduplication with semantic evidence preference and grouped locations (complete in v0.10)
+- Governed, expiring, auditable repository suppressions with private-key exclusions (complete in v0.11)
+- Public PEM X.509 inventory with private-key parser exclusion and safety tests (complete in v0.12; bounded streaming and automatic DER rejection hardened in v0.17)
+- Explicit TLS endpoint inventory with SNI, chain metadata, pinned DNS, exact allowlisting, and SSRF controls (complete in v0.13)
+- TLS multi-address retry and asset-aware incomplete-scan reporting (complete in v0.13.1)
+- Negotiated TLS key-exchange posture, chain roles, assessment conclusions, and governed asset metadata (complete in v0.14)
+- Accessible offline HTML light/dark theme selection (complete in v0.14.1)
+- Optional local SQLite history with immutable snapshots and retention controls (complete in v0.15)
+- Deterministic same-asset scan comparison and baseline deltas (complete in v0.16)
+- Direct cryptographic-library manifest inventory across seven ecosystems (complete in v0.17)
+- Decision-trust hardening for private artifacts, certificate ingestion, coverage, history reads, and comparisons (complete in v0.17)
+- Native Java, JavaScript/JSX, and TypeScript/TSX Tree-sitter adapters with context-aware crypto-call filtering, alias/type normalization, bounded redacted facts, and portable fallback (complete in v0.18)
+- Product non-drift principles, portable enterprise deployment architecture, and strict tenant-neutral scan job/result envelopes (v0.19 foundation complete; not yet wired to CLI/API)
+- Native C/C++ OpenSSL and C#/.NET semantic adapters with reviewed call families, safe local aliases/constants, bounded redaction, and portable fallback (complete in v0.20)
+- Dependency/manifest and crypto-library inventory (direct declarations complete in v0.17; lockfiles/transitives remain)
 - Suppression file with owner, reason, and expiry
 - SARIF output, automated schema validation, semantic coverage metrics, golden report tests
 - Entropy-aware evidence redaction, symlink/root enforcement, and fuzz tests
 
 ## M2 — public-key infrastructure
 
-- Opt-in PEM/DER public certificate parsing with key/signature metadata
-- Explicit TLS endpoint input, bounded timeouts, SNI, chain and negotiated-parameter inventory
-- Network allowlist and SSRF defenses
+- Opt-in bounded PEM public-certificate parsing with key/signature metadata (complete in v0.12; automatic DER rejected since v0.17)
+- Explicit TLS endpoint input, bounded timeouts, SNI, chain and negotiated-parameter inventory (complete in v0.13)
+- Network allowlist and SSRF defenses (complete in v0.13)
 - Signed CryptoDB releases and policy profiles
 
 ## M3 — team MVP
 
-- SQLite persistence and scan history
+- SQLite persistence and scan history (complete in v0.15)
+- Diff/baseline workflows (comparison complete in v0.16; CI exit policy remains)
+- Reusable repository/TLS scan engine behind CLI adapters (complete in v0.21; execution-envelope worker adapter remains)
+- Signed, lease-bound result submission and replay/idempotency acceptance contract (complete in v0.22; transactional control-plane persistence remains)
+- Single-tenant-first, organization-scoped PostgreSQL control plane with leased asynchronous jobs
+- Managed, outbound connector, and CI execution using the same report and result envelope
+- Docker Compose evaluation topology; signed OCI images and Helm/OpenShift packaging later
 - Container image and CI/CD scanners
-- Diff/baseline workflows and CI exit-code policy
+- CI exit-code policy
 - Authenticated API/UI separation
 - Asset ownership directory and authorized, auditable notification service
 
 ## Enterprise evolution
 
-Agents, queues, RBAC/SSO, tenant isolation, audit logs, KMS-backed secrets, Kubernetes/cloud collectors, signed attestations, fleet policy, HA storage, and governed rule distribution.
+Managed SaaS, dedicated, customer-cloud/BYOC, on-premises, air-gapped, and hybrid profiles share one codebase. Add RBAC/SSO, tenant isolation, audit logs, KMS-backed secrets, Kubernetes/cloud collectors, signed attestations, fleet policy, HA storage, governed rule distribution, and later explicit-tool AI agents without moving final readiness into generative logic.

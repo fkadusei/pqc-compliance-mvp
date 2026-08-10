@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.22.0 — 2026-08-10
+
+- Added strict signed `ResultSubmission` schema 1.0.0 around the existing result envelope.
+- Added Ed25519 claim signing over lease identity/attempt, idempotency key, key ID, signature time, and canonical envelope digest.
+- Added fail-closed acceptance checks for tenant/job/runner/key binding, active lease and deadline chronology, registered-key validity/revocation, schema and runner compatibility, and server-authored receipt time.
+- Added exact-retry handling that returns the original receipt while rejecting idempotency-key content changes and new deliveries to terminal jobs.
+- Documented the required atomic receipt/job transition and the planned crypto-agile path to ML-DSA or hybrid workload signatures.
+
+## 0.21.0 — 2026-08-10
+
+- Extracted repository and TLS orchestration from the CLI into a reusable, publication-independent engine shared with future workers.
+- Added injected clock, scanner, and suppression dependencies for deterministic execution and testing.
+- Kept local path/output validation, JSON/HTML publication, and optional SQLite persistence in the CLI adapter.
+- Added engine contract tests for report equivalence, scanner routing/order, coverage merge, suppressions, ownership immutability, hybrid TLS conclusions, cancellation, and failure paths.
+- Preserved report schema 1.4.0 and deterministic RED/YELLOW/GREEN/GRAY policy behavior.
+
+## 0.20.0 — 2026-08-09
+
+- Added pinned native Tree-sitter adapters for C, C++, headers, and C# with portable lexical fallback.
+- Added reviewed OpenSSL EVP/SSL/TLS and .NET RSA/ECDSA/ECDH/AES-GCM call extraction, plus named PQC call support.
+- Added bounded C# alias/local canonicalization and privacy-safe C `const char*` cipher/group propagation.
+- Upgraded CryptoDB to 1.3.0 with OpenSSL provider/cipher and active .NET operation patterns.
+- Added synthetic fixtures, invalid-source/non-cgo cases, lookalike and secret-canary regressions, expanded fuzz seeds, and external portfolio differentials.
+
 ## 0.7.0 — 2026-08-09
 
 - Validates every JSON report against embedded Draft 2020-12 schema 1.4.0 before writing.

@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pqcscan.local/schema/scan-result-envelope-1.0.0.json",
+  "title": "pqcscan scan result envelope",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "job_id", "organization_id", "asset_id", "outcome", "runner", "started_at", "completed_at", "target", "ruleset", "policy", "evidence", "report"],
+  "properties": {
+    "schema_version": {"const": "1.0.0"},
+    "job_id": {"$ref": "#/$defs/id"},
+    "organization_id": {"$ref": "#/$defs/id"},
+    "asset_id": {"$ref": "#/$defs/id"},
+    "outcome": {"enum": ["COMPLETED", "PARTIAL"]},
+    "runner": {"$ref": "#/$defs/runner"},
+    "started_at": {"type": "string", "format": "date-time"},
+    "completed_at": {"type": "string", "format": "date-time"},
+    "target": {"$ref": "#/$defs/target_identity"},
+    "ruleset": {"$ref": "#/$defs/versioned_ref"},
+    "policy": {"$ref": "#/$defs/versioned_ref"},
+    "evidence": {"$ref": "#/$defs/evidence"},
+    "report": {"type": "object"}
+  },
+  "$defs": {
+    "id": {"type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"},
+    "execution_mode": {"enum": ["managed", "connector", "ci"]},
+    "runner": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "version", "mode"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "version": {"type": "string", "minLength": 1, "maxLength": 64},
+        "mode": {"$ref": "#/$defs/execution_mode"}
+      }
+    },
+    "versioned_ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version", "digest"],
+      "properties": {
+        "name": {"type": "string", "minLength": 1, "maxLength": 128},
+        "version": {"type": "string", "minLength": 1, "maxLength": 64},
+        "digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"}
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mode", "max_snippet_bytes"],
+      "properties": {
+        "mode": {"enum": ["metadata-only", "bounded"]},
+        "max_snippet_bytes": {"type": "integer", "minimum": 0, "maximum": 160}
+      }
+    },
+    "target_identity": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "repository_id", "commit_sha"],
+          "properties": {
+            "kind": {"const": "repository"},
+            "repository_id": {"type": "string", "minLength": 1, "maxLength": 512},
+            "commit_sha": {"type": "string", "pattern": "^([0-9a-fA-F]{40}|[0-9a-fA-F]{64})$"}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "endpoint"],
+          "properties": {
+            "kind": {"const": "tls-endpoint"},
+            "endpoint": {"type": "string", "minLength": 3, "maxLength": 512}
+          }
+        }
+      ]
+    }
+  }
+}

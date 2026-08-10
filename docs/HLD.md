@@ -2,7 +2,7 @@
 
 ## Purpose and scope
 
-The MVP inventories cryptography and produces explainable readiness signals. Repository scanning is the first trustable vertical slice. Certificate/TLS, containers, CI/CD, cloud, and Kubernetes are later collectors sharing the same normalized model.
+The MVP inventories cryptography and produces explainable readiness signals. Repository, public-certificate, and explicit public TLS scanning are the first trustable vertical slices. Containers, CI/CD, cloud, and Kubernetes are later collectors sharing the same normalized model.
 
 ## System context and components
 
@@ -10,10 +10,10 @@ The MVP inventories cryptography and produces explainable readiness signals. Rep
 flowchart LR
   U["Developer / Security analyst"] --> CLI["pqcscan CLI"]
   A["Asset owner directory (future)"] -. ownership .-> CLI
-  CLI --> O["Scan orchestrator"]
+  CLI --> O["Reusable scan engine"]
   O --> R["Repository scanner"]
-  O -. opt-in .-> C["Certificate scanner"]
-  O -. opt-in .-> T["TLS scanner"]
+  O --> C["Public certificate scanner"]
+  O -. explicit command .-> T["TLS endpoint scanner"]
   DB["Versioned CryptoDB"] --> R
   R --> N["Normalized findings + CBOM"]
   C --> N
@@ -21,36 +21,68 @@ flowchart LR
   N --> P["Deterministic policy engine"]
   P --> J["JSON report"]
   P --> H["Standalone HTML report"]
-  P -. future .-> S["SQLite history"]
+  P --> S["Optional SQLite history"]
   P -. authorized event .-> NTF["Notification service (future)"]
   NTF -. templated email .-> AO["Verified asset owner"]
 ```
 
-The orchestrator selects scanners by target capability. Scanners produce observations, never final compliance claims. The policy engine maps normalized facts to status. Reporters are presentation-only.
+The reusable engine selects scanners by target capability, aggregates coverage and errors, applies governed suppressions, invokes deterministic policy, and constructs the normalized report. Scanners produce observations, never final compliance claims. CLI, future worker, persistence, and presentation adapters remain outside the engine.
+
+## Enterprise execution context
+
+The local CLI remains the reference execution path. A future web application adds a control plane around the same engine rather than moving scanning into the browser or API process.
+
+```mermaid
+flowchart LR
+  OA["Organization administrator"] --> CP["Control plane: UI, API, auth, policy, scheduler, audit"]
+  CP --> Q["Leased job queue"]
+  Q --> MW["Managed ephemeral worker"]
+  Q --> CC["Customer connector"]
+  CI["Customer CI"] --> E["pqcscan engine"]
+  MW --> E
+  CC --> E
+  E --> V["Validated result envelope"]
+  V --> CP
+  CP --> DB["PostgreSQL"]
+  CP --> OS["Object storage"]
+```
+
+Managed SaaS, dedicated managed, customer-cloud/BYOC, on-premises, air-gapped, hybrid connector, and CI modes share the same scanner, report, job, and result contracts. The browser creates authorized jobs; isolated workers acquire an immutable target and run the engine. See [Portable deployment architecture](DEPLOYMENT_ARCHITECTURE.md) and [Product principles](PRODUCT_PRINCIPLES.md).
 
 ## Data flow
 
-1. The user explicitly supplies a local repository path.
-2. The repository scanner walks supported source files and skips dependencies/build metadata.
+1. The user explicitly supplies either a local repository path or an authorized TLS `host:port` target.
+2. The repository scanner walks supported source files and skips dependencies/build metadata. Native syntax adapters extract crypto-relevant call facts for Python, Java, JavaScript/TypeScript, C/C++, and C# while Go uses its standard AST; bounded lexical adapters remain an explicit fallback. The certificate scanner separately buffers only public PEM `CERTIFICATE` blocks and rejects ambiguous DER automatically.
 3. The scanner records discovered, scanned, deliberately skipped, unsupported, and failed file counts.
-4. Versioned CryptoDB rules produce bounded evidence and normalized findings.
-5. A marker-only pre-reader reports private-key containers without collecting key bodies.
-6. Findings are grouped into a component-level CBOM.
-7. The policy engine evaluates RED/YELLOW/GREEN/GRAY with coverage as an input.
-8. JSON and offline HTML are written locally. No telemetry or network connection occurs.
+4. Versioned CryptoDB rules evaluate bounded searchable evidence and normalized semantic facts. Native semantic facts redact non-algorithm string arguments before entering the result model.
+5. The manifest collector separately inventories recognized declared cryptographic libraries as CBOM components; declarations never become algorithm-use findings.
+6. A marker-only pre-reader reports private-key containers without collecting key bodies.
+7. Findings are grouped into a component-level CBOM.
+8. The reusable engine applies governed suppressions, evaluates RED/YELLOW/GREEN/GRAY with coverage as an input, and constructs report schema 1.4.0.
+9. The CLI adapter writes JSON and offline HTML and optionally persists SQLite history. No telemetry occurs; network access exists only for the explicit TLS command.
+
+For future hosted execution, the control plane resolves a governed repository integration/ref to an immutable commit, selects content-addressed rules and policy plus an evidence mode, and enqueues a versioned `ScanJob`. A compatible worker wraps `ScanResultEnvelope` in a signed `ResultSubmission` bound to its tenant-scoped lease attempt, idempotency key, and registered runner key. The control plane verifies signature, immutable job/result bindings, compatibility, key validity, lease/deadline chronology, and replay state before atomically recording its own receipt time and terminal transition. Failed jobs never masquerade as successful empty reports.
+
+TLS validates the exact host allowlist, resolves once, rejects any prohibited address, dials the validated address directly, and uses the requested name for SNI and certificate verification. Repository scans never invoke it.
 
 ## Trust boundaries
 
 - **Untrusted target content:** file names and content cannot drive execution; HTML uses contextual escaping.
 - **Scanner process / host:** the local process inherits user read access and must be run least-privileged.
 - **Rules supply chain:** embedded rules are trusted build inputs; future remote bundles require signatures and rollback protection.
-- **Network boundary:** no repository scan connects externally. TLS collection must be explicit and protected from SSRF.
-- **Output boundary:** reports can contain source snippets and paths and must be treated as sensitive security artifacts.
+- **Network boundary:** no repository scan connects externally. TLS collection is a separate explicit command with exact allowlisting, pinned DNS, address classification, and bounded deadlines.
+- **Output boundary:** reports can contain source snippets, paths, and owner data. Local artifacts use private permissions and atomic per-file publication; encrypted centralized storage remains an enterprise concern.
 - **Ownership boundary:** owner names, teams, and emails are personal/directory data. The scanner only records them; future synchronization and email delivery require separate authorization and retention controls.
+- **Control/scan boundary:** the API never scans untrusted content. Workers run separately with non-root identity, private ephemeral workspaces, resource limits, restricted egress, and no container socket.
+- **Organization boundary:** every hosted authorization, row, object, queue lease, audit event, metric, and log is tenant scoped. The portable report stays tenant neutral; the result envelope binds it to an organization.
+- **Job authority boundary:** hosted jobs reference authorized integrations and immutable commits. Clone URLs, credentials, local paths, and arbitrary TLS destinations are not accepted from the browser.
+- **Result authority boundary:** a report is not trusted merely because its JSON is valid. Acceptance requires a registered organization-scoped runner key, current lease attempt, compatible versions, valid signature, server receipt within the lease, and one atomic idempotency/terminal-state transaction.
 
 ## Deployment assumptions
 
-The MVP is a single static-ish Go CLI on a trusted analyst workstation or ephemeral CI runner. Results stay on local disk. There is no server, identity layer, multi-tenancy, remote database, or background agent. SQLite is the intended next persistence step, but is not required for the first executable slice.
+The current MVP is a single static-ish Go CLI on a trusted analyst workstation or ephemeral CI runner. Results stay on local disk. There is no deployed server, identity layer, multi-tenancy, remote database, or background agent. SQLite history is explicit and optional: JSON/HTML remain the default, while `--database` transactionally stores normalized facts and the immutable report snapshot. The comparison component reads two snapshots for the same asset and produces a derived JSON delta without mutating history.
+
+The hosted target is a portable modular control plane, separate worker, PostgreSQL, and optional S3-compatible object storage. A PostgreSQL leased-job table precedes a dedicated broker; Docker Compose supports evaluation and signed OCI/Helm packaging supports production. The logical data model is organization scoped even when a deployment contains one customer. Provider-specific managed services remain adapters, and correctness cannot require public internet access.
 
 ## Security principles
 
@@ -59,13 +91,17 @@ The MVP is a single static-ish Go CLI on a trusted analyst workstation or epheme
 - Bound file sizes, evidence size, recursion scope, timeouts, and future network destinations.
 - Default to GRAY when coverage is absent or incomplete; known vulnerable findings still resolve RED, while mixed classical/PQC inventory resolves YELLOW.
 - Keep collection separate from policy and AI. Decisions must be reproducible and auditable.
+- Treat suppressions as governed policy inputs with owner, justification, and expiry; preserve suppressed evidence and never suppress private-key findings.
 - Minimize stored evidence, escape report content, and make rule versions visible.
 - Keep notification delivery outside the scanner. Sending requires an authenticated actor, verified recipient, policy check, rate limit, approved template, delivery status, and immutable audit event.
+- Model an assigned owner as a named person with a validated email. Record platform context and generate last-scanned timestamps inside the scanner rather than trusting caller-provided scan dates.
+- Default hosted evidence to metadata only. Bounded snippets require explicit policy and remain capped; private-key bodies are prohibited in every mode.
+- Resolve mutable repository refs before enqueueing and evaluate only an immutable commit with versioned rule and policy digests.
 
 ## MVP to enterprise
 
-The CLI packages become reusable workers behind an authenticated control plane. Local orchestration evolves to queued jobs; embedded rules to signed governed bundles; JSON artifacts to SQLite and then a tenant-isolated service database; local outputs to signed attestations and APIs. New scanners remain plugins against the normalized contract. Enterprise capabilities add RBAC/SSO, audit, tenant isolation, KMS, collectors, scheduling, observability, and HA without moving compliance logic into generative AI.
+The reusable engine is the shared collection/report core for CLI and future authenticated workers. `ScanJob` and `ScanResultEnvelope` provide the versioned control-plane seam without changing current CLI behavior. Local invocation evolves to queued jobs; embedded rules to signed governed bundles; JSON artifacts to SQLite and then a tenant-isolated PostgreSQL service; local outputs to signed attestations and APIs. New scanners remain plugins against the normalized contract. Enterprise capabilities add RBAC/SSO, audit, tenant isolation, KMS, collectors, scheduling, observability, and HA without moving compliance logic into generative AI.
 
 ## Current validation boundary
 
-The v0.2 acceptance portfolio covers Python, Go, Java, JavaScript, C/OpenSSL, .NET, TLS configuration, classical/PQC coexistence, a no-crypto negative control, and private-key canaries. Pattern findings remain MEDIUM confidence and may include comments or descriptive strings. Portfolio success establishes regression coverage for these fixtures, not general semantic completeness.
+The v0.21 acceptance boundary adds a shared, publication-independent orchestration layer with injected clock and scanner dependencies to the v0.20 semantic inventory boundary. Engine tests cover deterministic repository/TLS report construction, scanner ordering, coverage merge, suppressions, cancellation, and collection failures. Portfolio success establishes regression coverage for these fixtures; it does not prove whole-program data-flow completeness, dynamic runtime use, function-pointer/reflection resolution, or correctness of every unsupported-language fallback.

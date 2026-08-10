@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pqcscan.local/schema/scan-result-submission-1.0.0.json",
+  "title": "pqcscan signed scan result submission",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "lease_id", "lease_attempt", "idempotency_key", "key_id", "algorithm", "signed_at", "envelope", "signature"],
+  "properties": {
+    "schema_version": {"const": "1.0.0"},
+    "lease_id": {"$ref": "#/$defs/id"},
+    "lease_attempt": {"type": "integer", "minimum": 1},
+    "idempotency_key": {"type": "string", "minLength": 32, "maxLength": 128, "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"},
+    "key_id": {"$ref": "#/$defs/id"},
+    "algorithm": {"const": "Ed25519"},
+    "signed_at": {"type": "string", "format": "date-time"},
+    "envelope": {"type": "object"},
+    "signature": {"type": "string", "minLength": 88, "maxLength": 88, "pattern": "^[A-Za-z0-9+/]{86}==$"}
+  },
+  "$defs": {
+    "id": {"type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"}
+  }
+}

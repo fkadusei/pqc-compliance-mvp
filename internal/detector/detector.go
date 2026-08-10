@@ -23,18 +23,61 @@ type Analyzer interface {
 func ForPath(path string) Analyzer { return ForSource(path, nil) }
 
 func ForSource(path string, source []byte) Analyzer {
-	if strings.EqualFold(filepath.Ext(path), ".py") {
+	ext := strings.ToLower(filepath.Ext(path))
+	if ext == ".py" {
 		if sanitized, ok := sanitizePython(source); ok {
 			return newTreeSitterPythonAnalyzer(source, sanitized)
 		}
 		return &pythonAnalyzer{aliases: pythonAliases(string(source))}
 	}
-	if strings.EqualFold(filepath.Ext(path), ".go") {
+	if ext == ".go" {
 		if analyzer, ok := newGoASTAnalyzer(source); ok {
 			return analyzer
 		}
 	}
+	if nativeCStyleExtension(ext) {
+		if analyzer, ok := newNativeCStyleAnalyzer(ext, source); ok {
+			return analyzer
+		}
+	}
+	if cStyleExtension(ext) {
+		if analyzer, ok := newCStyleAnalyzer(ext, source); ok {
+			return analyzer
+		}
+	}
+	if lineCommentExtension(ext) {
+		if analyzer, ok := newLineCommentAnalyzer(ext, source); ok {
+			return analyzer
+		}
+	}
 	return fallbackAnalyzer{}
+}
+
+func cStyleExtension(ext string) bool {
+	switch ext {
+	case ".java", ".js", ".jsx", ".ts", ".tsx", ".c", ".cc", ".cpp", ".h", ".hpp", ".cs", ".rs":
+		return true
+	default:
+		return false
+	}
+}
+
+func nativeCStyleExtension(ext string) bool {
+	switch ext {
+	case ".java", ".js", ".jsx", ".ts", ".tsx", ".c", ".cc", ".cpp", ".h", ".hpp", ".cs":
+		return true
+	default:
+		return false
+	}
+}
+
+func lineCommentExtension(ext string) bool {
+	switch ext {
+	case ".conf", ".cnf", ".yaml", ".yml", ".toml", ".ini", ".properties", ".sh", ".rb":
+		return true
+	default:
+		return false
+	}
 }
 
 type treeSitterPythonAnalyzer struct {

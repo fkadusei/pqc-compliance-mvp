@@ -9,8 +9,12 @@ func Evaluate(findings []model.Finding, coverage model.Coverage, scanErrors int)
 	if len(findings) == 0 {
 		return model.Gray
 	}
-	hasRisk, hasPQC, hasUnknown := false, false, false
+	hasRisk, hasPQC, hasUnknown, active := false, false, false, 0
 	for _, f := range findings {
+		if f.Suppressed {
+			continue
+		}
+		active++
 		if f.QuantumRisk {
 			hasRisk = true
 		}
@@ -20,6 +24,9 @@ func Evaluate(findings []model.Finding, coverage model.Coverage, scanErrors int)
 		if f.Status == model.Gray {
 			hasUnknown = true
 		}
+	}
+	if active == 0 {
+		return model.Gray
 	}
 	if hasRisk && hasPQC {
 		return model.Yellow

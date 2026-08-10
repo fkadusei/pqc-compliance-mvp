@@ -1,0 +1,3 @@
+ALTER TABLE components ADD COLUMN version TEXT NOT NULL DEFAULT '';
+ALTER TABLE components ADD COLUMN ecosystem TEXT NOT NULL DEFAULT '';
+ALTER TABLE components ADD COLUMN dependency_type TEXT NOT NULL DEFAULT '';

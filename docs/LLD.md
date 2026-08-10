@@ -3,15 +3,18 @@
 ## Package structure
 
 - `cmd/pqcscan`: process entrypoint.
-- `internal/app`: CLI parsing and scan orchestration.
+- `internal/app`: CLI parsing, local target/output validation, JSON/HTML publication, and optional SQLite history persistence.
+- `internal/engine`: reusable repository/TLS orchestration, scanner aggregation, suppression application, policy evaluation, summary/conclusion logic, and normalized report construction.
 - `internal/scanner`: `Scanner`, `Target`, and `Result` contracts.
 - `internal/scanner/repository`: bounded source walk and rule matching.
-- `internal/scanner/certificate`, `tls`: secure extension scaffolding.
+- `internal/scanner/certificate`: bounded streaming public-PEM X.509 parsing and normalized certificate inventory; automatic DER fails closed.
+- `internal/scanner/tls`: explicit TLS handshake inventory, pinned resolution, and network policy enforcement.
 - `internal/cryptodb`: embedded, versioned JSON rules.
-- `internal/detector`: per-file analyzers that classify searchable evidence and expose detector provenance.
+- `internal/detector`: per-file AST/Tree-sitter and bounded lexical analyzers that classify searchable evidence, normalize semantic facts, redact non-algorithm arguments, and expose detector provenance.
 - `internal/model`: normalized finding, component, error, and report schemas.
 - `internal/policy`: pure readiness function.
 - `internal/report`: JSON and auto-escaped HTML serialization.
+- `internal/execution`: strict control-plane `ScanJob` and `ScanResultEnvelope` contracts, evidence policy, job state machine, and embedded schema validation. This package is a transport boundary and does not decide readiness.
 
 ## Plugin contract
 
@@ -25,19 +28,59 @@ type Scanner interface {
 
 Plugins honor cancellation, return partial results with structured errors, avoid side effects, and must not expose secrets. A future capability descriptor will declare filesystem/network needs, supported target kinds, and rule/schema versions.
 
+## Engine contract
+
+`engine.NewDefault(toolVersion)` loads the embedded CryptoDB and production repository, manifest, certificate, and TLS collectors. `engine.New(toolVersion, Dependencies)` injects a clock, scanner implementations, and repository suppression loader for deterministic tests and future workers. `ScanRepository` and `ScanTLS` accept validated worker-local targets plus normalized asset metadata and return `model.Report`; they do not parse CLI flags, clone repositories, authorize targets, write files, persist history, send results, or notify owners.
+
+The engine copies the caller's asset, sets one UTC completion timestamp for both `generated_at` and `asset.last_scanned`, preserves scanner order, merges collector coverage, retains structured collection errors, applies suppressions only to repository findings, invokes the pure readiness policy, excludes suppressed observations from summary counts, and constructs report schema 1.4.0. Context cancellation is terminal and does not publish a partial success report. Collection failures returned inside `scanner.Result` remain auditable GRAY reports.
+
+CLI and future worker adapters resolve their respective authority boundaries before calling the engine. The CLI validates local paths, owner email, output replacement, and optional SQLite identity. A managed worker will resolve an authorized integration and immutable commit from `ScanJob`, create an isolated local workspace, invoke the same engine, apply evidence transport policy, and bind the report into `ScanResultEnvelope`.
+
 ## Schemas
 
 A finding has stable ID, rule ID/version, scanner, category, algorithm, cryptographic use, quantum-risk boolean, per-observation status, confidence, detector ID, evidence kind, optional semantic facts, source location, bounded evidence, and remediation. A CBOM component groups unique algorithms by source file. Report schema `1.4.0` also carries asset identity and optional owner name/email/team. Its JSON Schema is `docs/schema/report.schema.json`.
 
+Certificate findings use detector `x509-parser-v1` and evidence kind `public-metadata`. The scanner recognizes `.pem`, `.crt`, `.cer`, and `.der`, but automatic inventory accepts only bounded PEM blocks whose type is exactly `CERTIFICATE`. A streaming line reader accumulates only those public blocks; private-key bodies are discarded without decoding or accumulation. Ambiguous DER fails closed without content reads. Coverage separately records certificate candidates analyzed, ignored, and failed. Reports retain subject, issuer, validity dates, public-key type/size or curve, and signature algorithm; they never retain raw certificate or key bytes.
+
+TLS targets carry an explicit endpoint, SNI name, exact allowlist, and timeout through the scanner contract. The implementation resolves the allowlisted host once, rejects the full request if any returned IP is non-public or reserved, sorts approved addresses deterministically, and dials the approved IP rather than resolving again. It requires certificate verification and TLS 1.2 or newer. Findings record public certificate metadata, visible chain role/position, negotiated protocol, cipher suite, and `ConnectionState.CurveID`. ML-KEM hybrid groups are post-quantum key-establishment findings; classical groups remain quantum-risk findings. Scanner errors become GRAY audit reports rather than hidden failures.
+
+Approved addresses are attempted sequentially within one total deadline, with the remaining time divided across remaining candidates. HTML renders collection errors before findings, labels TLS coverage as endpoint attempts and completed handshakes, includes asset ownership, and never describes a failed collection as a successful no-findings result. Required empty JSON collections serialize as arrays rather than `null`.
+
+The standalone HTML report embeds an accessible light/dark theme control. On first load it follows `prefers-color-scheme`; later selections are stored locally under `pqcscan-theme`. The script is constant report code, performs no network access, and all report-supplied values remain rendered through Go's context-aware `html/template` escaping.
+
 Schema changes are additive within a major version. M1 will use a canonical CBOM interchange profile (CycloneDX cryptographic assets where compatible).
 
-The report package embeds schema 1.4.0 and validates the marshaled instance before any JSON file write using a Draft 2020-12 validator. Tests reject incomplete reports and compare the embedded schema structurally with the documented copy to prevent drift.
+### Execution schemas
+
+`ScanJob` 1.0.0 is an immutable request for a managed, connector, or CI runner. It carries organization/job/actor IDs, request/deadline times, governed asset and directory-owner snapshot, execution mode, immutable target, SHA-256-addressed ruleset and policy, and evidence policy. Repository jobs identify an authorized integration/repository/ref and require a 40- or 64-character hexadecimal commit. They deliberately cannot carry clone URLs, credentials, or worker-local paths. TLS jobs carry endpoint, SNI, exact allowlist, and a 1–30 second timeout.
+
+`ScanResultEnvelope` 1.0.0 binds the existing report schema to job, organization, asset, runner identity/version/mode, immutable repository commit or TLS endpoint, ruleset and policy digests, evidence policy, and runner start/completion times. Asset, owner, platform, canonical target, last-scanned time, and runner/tool version must match the authorized job and embedded report, which is independently validated against report schema 1.4.0. Server receipt/acceptance time is not runner supplied. Failed and cancelled jobs are state events, not empty result envelopes.
+
+`ResultSubmission` 1.0.0 is the runner transport wrapper. It carries lease ID and monotonically increasing attempt, a 32–128 character high-entropy idempotency key, registered key ID, algorithm, UTC signature time, the result envelope, and signature. The current signer uses Ed25519 over a canonical struct containing those claims and a SHA-256 digest of the deterministically encoded envelope. The algorithm and key ID are explicit for rotation and future ML-DSA or hybrid profiles; Ed25519 is not represented as post-quantum protection.
+
+Acceptance receives authoritative server state: UTC receipt time, immutable job, current job state, active tenant/job/runner lease, registered organization-scoped verification key, compatibility allowlists, and any existing receipt for the idempotency key. It revalidates job/report binding, signature and key lifetime, lease identity/attempt, runner/tenant binding, accepted result/report/runner versions, scan/signature chronology, job deadline, and server receipt within the lease. An identical retry returns the original server receipt even after the job becomes terminal; reuse of its key for different signed content fails. A new key cannot reopen a terminal job.
+
+The pure validator does not by itself prevent races. PostgreSQL must lock or compare the current job/lease version, insert a unique `(organization_id, job_id, idempotency_key)` receipt, persist the immutable result, and transition `RUNNING` to `COMPLETED|PARTIAL` in one transaction. Only then may the API return acceptance. Workload identity or mTLS authenticates the transport in addition to the content signature; runner private keys belong in a platform keystore/KMS and never in jobs, reports, or logs.
+
+All three JSON boundaries reject unknown properties and trailing values. Job transitions are `QUEUED -> RUNNING|CANCELLED` and `RUNNING -> COMPLETED|PARTIAL|FAILED|CANCELLED`; terminal states cannot transition. The current CLI does not yet consume these contracts.
+
+The report package embeds schema 1.4.0 and validates the marshaled instance before any JSON file write using a Draft 2020-12 validator. Tests reject incomplete reports and compare the embedded schema structurally with the documented copy to prevent drift. Version 0.10 adds an optional `locations` array while retaining the primary `location`, making the change backward-compatible within schema 1.4.0.
+
+After repository collection, findings are deterministically ordered by file, rule, and line. A line-level observation is merged into a semantic-call finding only when it has the same file, rule, and cryptographic use and its normalized evidence occurs inside that call fact. Semantic evidence remains primary and all supporting locations are de-duplicated and sorted. Calls beginning on different lines remain distinct; multiple same-rule calls beginning on one line still share the line-level finding identity in schema 1.4.0.
+
+Repository suppressions are loaded from a strict version-1 `.pqcscan-suppressions.json` document after detection and before policy evaluation. Entries match exact rule ID and normalized relative path, with an optional primary line. Owner, justification, and expiry are mandatory; unknown fields, duplicate IDs, expired dates, absolute paths, and root escapes are rejected. Suppressed findings remain in the report, active summary and readiness calculations exclude them, unused entries are exposed, and sensitive-key-material findings bypass suppression matching entirely.
 
 ## CryptoDB format
 
 `rules.json` is embedded at build time and contains a semantic version and ordered rules. The detector layer supplies searchable text, evidence kind, confidence, detector ID, and optional normalized facts. Python Tree-sitter blanks comment/docstring nodes without changing offsets, canonicalizes common `as` aliases, and emits normalized multiline call/argument facts at the call's starting line. Evidence retains the exact source spelling. Parse errors, non-cgo, and non-macOS builds use `python-lexical-v1`; other formats use `pattern-fallback`.
 
 Go uses the standard `go/parser`, `go/ast`, and `go/printer` packages. Comment spans are blanked while preserving line offsets; import aliases are resolved to package names; each call expression becomes a whitespace-normalized semantic fact at its starting line. Invalid/incomplete Go source falls back to `pattern-fallback` at MEDIUM confidence.
+
+Java, JavaScript/JSX, and TypeScript/TSX use pinned official grammars through `go-tree-sitter` when cgo is enabled. A complete syntax tree is required; timeouts and error trees fall back to the portable lexical-semantic adapter. Parsing has a size-scaled 250 ms–3 s deadline. The native walk is iterative, accepts at most 200,000 syntax nodes, 1,024 crypto-relevant calls, and 16 KiB per call fact, and emits facts only for recognized JCA/JCE, Node `crypto`, `jsonwebtoken`, `jose`, or named PQC APIs. Java typed receiver/static-import aliases and JavaScript module aliases are canonicalized. Comment and descriptive-string nodes never become searchable observations. Algorithm-like literals remain in facts for deterministic CryptoDB matching; other string arguments are replaced with `<redacted>`. `CGO_ENABLED=0` retains the MEDIUM-confidence lexical implementation.
+
+C, C++, and C# use pinned official grammars through the same bounded native walker. C/C++ accepts call expressions only from reviewed OpenSSL EVP/SSL/TLS, RSA, EC/ECDSA/ECDH, AES, OQS, and named PQC families. C# accepts invocations and object construction for reviewed `System.Security.Cryptography` types and named PQC APIs. C# `using` aliases, typed locals, and directly inferred crypto locals are canonicalized. C/C++ may propagate a `const char*` into a call only when the complete concatenated value is at most 512 bytes and every cipher/group token matches a strict allowlist; arbitrary values are not propagated. String arguments otherwise use the same redaction policy. Function pointers, macros that hide calls, reflection, complex reassignments, arbitrary wrappers, and dynamic algorithm construction are intentionally outside this local semantic pass.
+
+The offset-preserving lexical comment filter remains the fallback for C, C++, C#, and Rust. A quote-aware line filter handles `#`, `;`, and `!` comment conventions for supported shell, Ruby, YAML, TOML, INI, properties, and OpenSSL-style configuration files. This layer intentionally preserves quoted markers and active directives; repository integration tests assert that comment-only crypto produces no findings.
 
 ## Policy logic
 
@@ -55,20 +98,28 @@ Per-finding colors describe algorithm posture; report status describes the targe
 
 ## Error handling and privacy
 
-Invalid CLI input and output failures are fatal. Individual unreadable files become structured scan errors so partial inventory survives, while the policy prevents GREEN. Evidence is trimmed to 160 characters and HTML-escaped. For `.pem`, `.key`, and inline source canaries, scanning stops at the first `BEGIN … PRIVATE KEY` header. Only the relative path, line, normalized type, and a constant evidence message are emitted. Encoded key bodies and fingerprints do not enter the result model or reports.
+Invalid CLI input and output failures are fatal. Individual unreadable files become structured scan errors so partial inventory survives, while the policy prevents GREEN. Evidence is trimmed to 160 characters and HTML-escaped. For `.pem`, `.key`, and inline source canaries, scanning stops at the first `BEGIN … PRIVATE KEY` header. Only the relative path, line, normalized type, and a constant evidence message are emitted. Opaque PKCS#12 and Java keystore extensions are classified before opening and generate marker-only findings. Encoded key bodies, container bytes, and fingerprints do not enter the result model or reports.
+
+Hosted jobs default to `metadata-only`, whose maximum snippet length is zero. An explicit `bounded` policy permits 1–160 bytes after detector redaction. This transport policy can reduce evidence further but can never authorize private-key material. Workers must apply it before upload.
 
 ## Testing strategy
 
 - Table tests for policy precedence and error behavior.
 - Synthetic cross-language fixtures for RSA, ECC/ECDSA/ECDH, AES-GCM, ML-KEM, and ML-DSA.
+- Native Java, JavaScript, JSX, TypeScript, TSX, C, C++, and C# tests cover aliases, typed receivers, multiline calls, descriptive-string suppression, template/interpolated calls, OpenSSL TLS constants, lookalike rejection, call budgets, secret-canary redaction, invalid syntax, and non-cgo fallback.
 - Repository integration test asserting every fixture algorithm is found.
 - External five-repository acceptance harness validates status, Python/config coverage, two key-marker findings, and JSON/HTML canary safety.
-- Next: golden JSON/HTML, recurring CI fuzz budgets, race tests, memory instrumentation, and end-to-end CLI tests.
-- Native Go fuzz targets seed Python analyzer robustness and marker-first private-key body exclusion. Short local campaigns supplement deterministic corpus replays; CI should add recurring bounded fuzz jobs.
+- Engine contract tests compare complete deterministic report values and cover repository/TLS routing, scanner ordering, coverage merging, suppression policy, ownership immutability, cancellation, invalid requests, and collection/suppression failures. Existing end-to-end CLI tests verify report and SQLite adapter behavior.
+- Native Go fuzz targets seed Python and C-style analyzer robustness, marker-first private-key body exclusion, public-PEM parsing, and manifest parsing. Short local campaigns supplement deterministic corpus replays; scheduled CI runs bounded campaigns and race tests. A stable allocation-budget test and benchmark report allocations for a fixed-size source input.
+- Execution contract tests validate schemas and documented copies, immutable commit requirements, forbidden clone/path fields, evidence bounds, result/report binding, chronology, strict JSON, and all legal/illegal job transitions. Signed-submission tests additionally cover tampering, wrong keys and tenant/runner bindings, stale lease attempts, inactive/expired leases, revocation, compatibility rejection, deadline enforcement, exact idempotent retry, content conflicts, and terminal-state replay.
 
 ## Coverage accounting
 
-The repository walker counts every non-skipped file as discovered. Documentation, compiled Python artifacts, samples, licenses, and Makefiles are deliberately skipped. Known code, configuration, manifest, shell, and key-container extensions are scanned. Other extensions are reported as unsupported. Directory exclusions include dependency/build folders, virtual environments, and Python caches. This is file-level coverage, not proof that every semantic crypto construct was understood.
+The repository walker counts every non-skipped file as discovered. Documentation, compiled Python artifacts, samples, licenses, Makefiles, and dependency manifests are deliberately skipped by source detection. The separate manifest collector processes recognized dependency files. Known code, configuration, shell, and key-container extensions are scanned. Other extensions are reported as unsupported. Directory exclusions include dependency/build folders, virtual environments, and Python caches. This is file-level coverage, not proof that every semantic crypto construct was understood.
+
+Coverage retains `files_skipped` for report compatibility but does not present that ambiguous aggregate in HTML. `files_scanned` means source files analyzed; `manifests_*` describe dependency collection; `certificates_*` describe public-certificate collection; `files_intentionally_ignored` covers documentation/build metadata. Unsupported, failed, or unparsed certificate candidates prevent complete coverage. Intentionally ignored inputs do not.
+
+Report JSON and HTML are rendered to private temporary files, synced, and atomically renamed with mode `0600`; output directories use `0700`. Existing reports require `--overwrite`. Atomicity is per artifact, so callers should still treat a complete command exit as the publication boundary.
 
 Before opening any candidate file, the scanner resolves both the repository root and candidate through the filesystem and computes the candidate's relative location under the canonical root. A path equal to `..` or beginning with `../` is rejected as a structured failure. Directory symlinks are not followed by `WalkDir`; file symlinks are permitted only when their resolved targets remain inside the authorized root.
 
@@ -76,8 +127,12 @@ Supported files larger than 2 MiB and targets whose accepted files exceed 50 MiB
 
 ## Asset ownership and notifications
 
-`Asset` has a stable ID, name, type, and optional `Owner` with name, email, and team. Ownership is target context, never changes readiness, and the CLI only validates/serializes it. The future dashboard must resolve owners through an authoritative directory and model notification requests as separate audited commands. Delivery records should include asset/scan IDs, recipient, initiating actor, template version, policy decision, timestamps, provider ID, state, and failure reason. Messages should link to an authorized dashboard view rather than attach source evidence.
+`Asset` has a stable ID, name, type, platform, system-generated last-scanned timestamp, and optional `Owner` with name, email, and team. When an owner is assigned, name and valid email are a pair; TLS assets require both plus platform. Ownership is target context and never changes readiness. The future dashboard must resolve owners through an authoritative directory and model notification requests as separate audited commands. Delivery records should include asset/scan IDs, recipient, initiating actor, template version, policy decision, timestamps, provider ID, state, and failure reason. Messages should link to an authorized dashboard view rather than attach source evidence.
 
 ## Extension points
 
-AST detectors implement the repository detector layer; new target collectors implement `Scanner`; reporters consume `model.Report`; storage implements a future repository interface; policy profiles consume findings without changing collectors. TLS will accept structured endpoint targets rather than parsing arbitrary URLs. SQLite will use migrations and store normalized facts separately from rendered reports.
+AST detectors implement the repository detector layer; new target collectors implement `Scanner`; reporters consume `model.Report`; policy profiles consume findings without changing collectors. TLS accepts structured endpoint targets rather than arbitrary URLs. `internal/storage/sqlite` embeds ordered migrations and stores assets, immutable scans, normalized findings/components, and the original report JSON in one transaction. Historical scan rows snapshot owner and platform metadata so later asset updates cannot rewrite audit context. `history prune` requires an explicit age or per-asset count policy; foreign-key cascades remove child facts. `internal/comparison` is a pure function over two reports: it rejects cross-asset comparisons, matches findings by deterministic ID, classifies exact matches as unchanged, same-ID content changes as changed, and one-sided IDs as added or resolved.
+
+`internal/scanner/manifest` walks only recognized manifest names under the same canonical-root and skipped-directory policy as source collection. Files are capped at 2 MiB. JSON and XML formats use standard-library parsers; line-oriented Go, requirements, TOML, and Gradle parsing is deliberately bounded. A curated ecosystem/name catalog filters general dependencies. Matches emit `model.Component` records with type `crypto-library-dependency`, version, ecosystem, dependency scope, and manifest path. The repository detector skips manifest files so descriptive dependency metadata cannot create algorithm-use findings. SQLite migration 002 adds queryable dependency metadata columns while retaining the full component JSON.
+
+A future control plane wraps `internal/engine` with `internal/execution`; reusable extraction and result-acceptance contracts are complete, while job acquisition APIs and transactional persistence remain separate work. PostgreSQL is the first hosted system of record and leased-job queue; object, queue, secrets, identity, notification, and observability providers remain deploy-time adapters. The offline report remains tenant neutral, while every hosted record and artifact is organization scoped through the signed submission, envelope, and authorization context.
