@@ -19,6 +19,9 @@ func (function sourceFunc) Materialize(ctx context.Context, target execution.Rep
 
 func TestWorkspaceAcquirerMaterializesExactTargetAndCleans(t *testing.T) {
 	root := t.TempDir()
+	if err := os.Chmod(root, 0o700); err != nil {
+		t.Fatal(err)
+	}
 	target := execution.RepositoryTarget{IntegrationID: "github-001", RepositoryID: "example/payments", Ref: "refs/heads/main", CommitSHA: strings.Repeat("a", 40)}
 	acquirer, err := NewWorkspaceAcquirer(root, sourceFunc(func(_ context.Context, received execution.RepositoryTarget, destination string) (string, string, error) {
 		if received != target || filepath.Dir(destination) == root {
@@ -53,6 +56,9 @@ func TestWorkspaceAcquirerMaterializesExactTargetAndCleans(t *testing.T) {
 
 func TestWorkspaceAcquirerRejectsProviderIdentityAndUnsafePath(t *testing.T) {
 	root := t.TempDir()
+	if err := os.Chmod(root, 0o700); err != nil {
+		t.Fatal(err)
+	}
 	target := execution.RepositoryTarget{IntegrationID: "github-001", RepositoryID: "example/payments", CommitSHA: strings.Repeat("a", 40)}
 	t.Run("identity", func(t *testing.T) {
 		acquirer, err := NewWorkspaceAcquirer(root, sourceFunc(func(_ context.Context, _ execution.RepositoryTarget, _ string) (string, string, error) {

@@ -1,5 +1,17 @@
 # Validation Record
 
+## Unreleased supervised worker process — 2026-08-14
+
+`pqcscan-worker` now assembles the existing worker library as a separate controlled-evaluation process. Supervisor tests prove one active cycle, successful/empty-queue behavior, capped exponential error backoff, a consecutive-failure exit gate, bounded jitter, graceful active-cycle completion, cancellation after grace, and a final timeout for an uncooperative dependency. An authenticated loopback integration test builds the complete runtime from strict configuration, rotating private token, development hybrid signer, private workspace/outbox, local repository mapping, HTTP client, and reusable engine, then observes one authenticated empty-queue poll and clean shutdown.
+
+Local-Git tests create real repositories and verify exact immutable commit identity, `0600` extracted files, absent `.git` metadata, unknown mapping/object rejection, symlink rejection, safe path rules, executable resolution, and duplicate configuration rejection. A committed `.gitattributes` rule using `export-ignore` cannot hide its file because materialization reads the NUL-delimited Git tree and exact blobs directly rather than using `git archive`. Ambient Git configuration/environment is removed; links, submodules, special entries, invalid names, traversal, oversized fields, more than 200,000 entries, files over 100 MiB, and more than 1 GiB total fail closed.
+
+Credential/configuration tests cover no-overwrite development bootstrap, exact private modes, loadable ML-DSA-65 and Ed25519 seeds, public-only registration output, rotating bearer-token reads, whitespace/length rejection, unknown JSON fields, unsafe permissions, bounded files, explicit adapter names, secret-free structured lifecycle output, and unsupported-adapter failure. Workspace roots are now required to be private.
+
+Post-change verification passed `go test ./...`, race-enabled worker/command tests, `CGO_ENABLED=0` worker/command tests, `go vet ./...`, `go mod tidy`, builds of `pqcscan`, `pqcscan-api`, `pqcscan-db`, and `pqcscan-worker`, example JSON parsing, and `git diff --check`. No database migration, report schema, scanner rule, or readiness-policy behavior changed.
+
+This proves a deployable local integration slice, not production remote-scanning readiness. Heartbeat/lease renewal, server cancellation, explicit failure/dead-letter states, provider-specific short-lived credentials, workload identity/mTLS, non-exportable KMS/HSM/Vault keys, process/outbox locking, container sandbox quotas, metrics, and signed packaging remain P0. See `WORKER_OPERATIONS.md` and ADR 0038.
+
 ## Unreleased immutable asset context and relationship catalog — 2026-08-14
 
 Schema 1.0.0 validation covers immutable versioned asset attribute sets and directed relationships, the 30-type reviewed catalog, deterministic SHA3-384 identity, schema/documentation drift, source/target identity, UTC validity, manual/import provenance, bounded organization-namespaced values, and strict unknown-field rejection. Adversarial tests reject unknown types, self-edges, actor impersonation, reserved or credential-oriented namespaces, private-key markers, nested/executable fields, credential/query-bearing references, multiple JSON values, invalid chronology, and oversized records. API tests prove administrator-only catalog/registration/read boundaries, path/body binding, server-derived tenant/actor authority, and stable `REGISTERED` responses.

@@ -8,5 +8,9 @@
 *.db
 .env
 .api-credentials.json
+.worker-config.json
+.worker-token
+.worker-signing-keys.json
+.worker-public-keys.json
 .env.*
 !.env.example

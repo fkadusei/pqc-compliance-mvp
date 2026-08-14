@@ -1,0 +1,409 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"crypto/ed25519"
+	cryptorand "crypto/rand"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"math/big"
+	"net/http"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"strings"
+	"sync"
+	"syscall"
+	"time"
+
+	"github.com/cloudflare/circl/sign/mldsa/mldsa65"
+	"github.com/example/pqcscan/internal/app"
+	"github.com/example/pqcscan/internal/engine"
+	"github.com/example/pqcscan/internal/execution"
+	"github.com/example/pqcscan/internal/worker"
+)
+
+const maxWorkerConfigBytes int64 = 1 << 20
+
+func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	if err := run(ctx, os.Args[1:], os.Stdout, os.Stderr); err != nil {
+		fmt.Fprintln(os.Stderr, "error:", err)
+		os.Exit(1)
+	}
+}
+
+func run(ctx context.Context, args []string, output, errorOutput io.Writer) error {
+	if len(args) == 1 && args[0] == "version" {
+		fmt.Fprintln(output, app.Version)
+		return nil
+	}
+	if len(args) > 0 && args[0] == "init-development" {
+		return initDevelopment(args[1:], output, errorOutput)
+	}
+	if len(args) == 0 || args[0] != "run" {
+		return errors.New("usage: pqcscan-worker run --config FILE | pqcscan-worker init-development --token-file FILE --signing-file FILE | pqcscan-worker version")
+	}
+	flags := flag.NewFlagSet("run", flag.ContinueOnError)
+	flags.SetOutput(errorOutput)
+	configPath := flags.String("config", "", "worker configuration file")
+	if err := flags.Parse(args[1:]); err != nil || flags.NArg() != 0 || strings.TrimSpace(*configPath) == "" {
+		return errors.New("usage: pqcscan-worker run --config FILE")
+	}
+	config, err := loadWorkerConfig(*configPath)
+	if err != nil {
+		return err
+	}
+	supervisor, err := buildSupervisor(config, newJSONObserver(output))
+	if err != nil {
+		return err
+	}
+	return supervisor.Serve(ctx)
+}
+
+func initDevelopment(args []string, output, errorOutput io.Writer) error {
+	flags := flag.NewFlagSet("init-development", flag.ContinueOnError)
+	flags.SetOutput(errorOutput)
+	tokenPath := flags.String("token-file", "", "new private token file")
+	signingPath := flags.String("signing-file", "", "new private development signing file")
+	mlKeyID := flags.String("ml-key-id", "ml-dev-001", "registered ML-DSA-65 key ID")
+	edKeyID := flags.String("ed-key-id", "ed-dev-001", "registered Ed25519 key ID")
+	if err := flags.Parse(args); err != nil || flags.NArg() != 0 || strings.TrimSpace(*tokenPath) == "" || strings.TrimSpace(*signingPath) == "" {
+		return errors.New("usage: pqcscan-worker init-development --token-file FILE --signing-file FILE [--ml-key-id ID] [--ed-key-id ID]")
+	}
+	if !validKeyID(*mlKeyID) || !validKeyID(*edKeyID) || *mlKeyID == *edKeyID {
+		return errors.New("worker development setup: key IDs must be distinct bounded identifiers")
+	}
+	tokenBytes := make([]byte, 32)
+	mlSeed := make([]byte, mldsa65.SeedSize)
+	edSeed := make([]byte, ed25519.SeedSize)
+	defer zero(tokenBytes)
+	defer zero(mlSeed)
+	defer zero(edSeed)
+	if _, err := io.ReadFull(cryptorand.Reader, tokenBytes); err != nil {
+		return errors.New("worker development setup: generate token")
+	}
+	if _, err := io.ReadFull(cryptorand.Reader, mlSeed); err != nil {
+		return errors.New("worker development setup: generate ML-DSA seed")
+	}
+	if _, err := io.ReadFull(cryptorand.Reader, edSeed); err != nil {
+		return errors.New("worker development setup: generate Ed25519 seed")
+	}
+	token := base64.RawURLEncoding.EncodeToString(tokenBytes) + "\n"
+	document := map[string]any{
+		"schema_version": "1.0.0",
+		"ml_dsa_65":      map[string]string{"key_id": *mlKeyID, "seed_base64": base64.StdEncoding.EncodeToString(mlSeed)},
+		"ed25519":        map[string]string{"key_id": *edKeyID, "seed_base64": base64.StdEncoding.EncodeToString(edSeed)},
+	}
+	signingBody, err := json.Marshal(document)
+	if err != nil {
+		return errors.New("worker development setup: encode signing keys")
+	}
+	defer zero(signingBody)
+	if err := writeTwoPrivateFiles(*tokenPath, []byte(token), *signingPath, append(signingBody, '\n')); err != nil {
+		return err
+	}
+	var mlSeedArray [mldsa65.SeedSize]byte
+	copy(mlSeedArray[:], mlSeed)
+	mlPublic, _ := mldsa65.NewKeyFromSeed(&mlSeedArray)
+	edPublic := ed25519.NewKeyFromSeed(edSeed).Public().(ed25519.PublicKey)
+	publicKeys := struct {
+		Message string `json:"message"`
+		Keys    []struct {
+			KeyID           string `json:"key_id"`
+			Algorithm       string `json:"algorithm"`
+			PublicKeyBase64 string `json:"public_key_base64"`
+		} `json:"public_keys_to_register"`
+	}{Message: "Development worker credentials created"}
+	publicKeys.Keys = append(publicKeys.Keys,
+		struct {
+			KeyID           string `json:"key_id"`
+			Algorithm       string `json:"algorithm"`
+			PublicKeyBase64 string `json:"public_key_base64"`
+		}{*mlKeyID, execution.SignatureMLDSA65, base64.StdEncoding.EncodeToString(mlPublic.Bytes())},
+		struct {
+			KeyID           string `json:"key_id"`
+			Algorithm       string `json:"algorithm"`
+			PublicKeyBase64 string `json:"public_key_base64"`
+		}{*edKeyID, execution.SignatureEd25519, base64.StdEncoding.EncodeToString(edPublic)},
+	)
+	if err := json.NewEncoder(output).Encode(publicKeys); err != nil {
+		return errors.New("worker development setup: write public registration material")
+	}
+	return nil
+}
+
+func validKeyID(value string) bool {
+	if len(value) < 1 || len(value) > 128 {
+		return false
+	}
+	for index, character := range value {
+		allowed := character >= 'a' && character <= 'z' || character >= 'A' && character <= 'Z' || character >= '0' && character <= '9' || index > 0 && strings.ContainsRune("._:/-", character)
+		if !allowed {
+			return false
+		}
+	}
+	return true
+}
+
+func writeTwoPrivateFiles(firstPath string, firstBody []byte, secondPath string, secondBody []byte) error {
+	firstAbsolute, err := filepath.Abs(strings.TrimSpace(firstPath))
+	if err != nil {
+		return errors.New("worker development setup: resolve token path")
+	}
+	secondAbsolute, err := filepath.Abs(strings.TrimSpace(secondPath))
+	if err != nil || firstAbsolute == secondAbsolute {
+		return errors.New("worker development setup: signing path must be distinct")
+	}
+	first, err := os.OpenFile(firstAbsolute, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if err != nil {
+		return errors.New("worker development setup: token file must not already exist")
+	}
+	second, err := os.OpenFile(secondAbsolute, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if err != nil {
+		_ = first.Close()
+		_ = os.Remove(firstAbsolute)
+		return errors.New("worker development setup: signing file must not already exist")
+	}
+	failed := func() {
+		_ = first.Close()
+		_ = second.Close()
+		_ = os.Remove(firstAbsolute)
+		_ = os.Remove(secondAbsolute)
+	}
+	if _, err := first.Write(firstBody); err != nil {
+		failed()
+		return errors.New("worker development setup: write token file")
+	}
+	if _, err := second.Write(secondBody); err != nil {
+		failed()
+		return errors.New("worker development setup: write signing file")
+	}
+	if err := first.Sync(); err != nil {
+		failed()
+		return errors.New("worker development setup: sync token file")
+	}
+	if err := second.Sync(); err != nil {
+		failed()
+		return errors.New("worker development setup: sync signing file")
+	}
+	if err := first.Close(); err != nil {
+		_ = second.Close()
+		return errors.New("worker development setup: close token file")
+	}
+	if err := second.Close(); err != nil {
+		return errors.New("worker development setup: close signing file")
+	}
+	return nil
+}
+
+func zero(value []byte) {
+	for index := range value {
+		value[index] = 0
+	}
+}
+
+type workerFileConfig struct {
+	SchemaVersion    string                 `json:"schema_version"`
+	ControlPlane     controlPlaneFileConfig `json:"control_plane"`
+	Runner           runnerFileConfig       `json:"runner"`
+	Storage          storageFileConfig      `json:"storage"`
+	Signing          signingFileConfig      `json:"signing"`
+	RepositorySource repositorySourceConfig `json:"repository_source"`
+}
+
+type controlPlaneFileConfig struct {
+	BaseURL                string `json:"base_url"`
+	AllowPlaintextLoopback bool   `json:"allow_plaintext_loopback"`
+	TokenFile              string `json:"token_file"`
+	RequestTimeoutSeconds  int    `json:"request_timeout_seconds"`
+	MaxResponseBytes       int64  `json:"max_response_bytes"`
+}
+
+type runnerFileConfig struct {
+	ID                              string                  `json:"id"`
+	Mode                            execution.ExecutionMode `json:"mode"`
+	LeaseTTLSeconds                 int                     `json:"lease_ttl_seconds"`
+	PollIntervalMilliseconds        int                     `json:"poll_interval_milliseconds"`
+	InitialErrorBackoffMilliseconds int                     `json:"initial_error_backoff_milliseconds"`
+	MaximumErrorBackoffMilliseconds int                     `json:"maximum_error_backoff_milliseconds"`
+	ShutdownGraceSeconds            int                     `json:"shutdown_grace_seconds"`
+	ShutdownAbortWaitSeconds        int                     `json:"shutdown_abort_wait_seconds"`
+	MaxConsecutiveErrors            int                     `json:"max_consecutive_errors"`
+}
+
+type storageFileConfig struct {
+	WorkspaceRoot    string `json:"workspace_root"`
+	OutboxDirectory  string `json:"outbox_directory"`
+	OutboxMaxEntries int    `json:"outbox_max_entries"`
+}
+
+type signingFileConfig struct {
+	Adapter            string `json:"adapter"`
+	DevelopmentKeyFile string `json:"development_key_file"`
+}
+
+type repositorySourceConfig struct {
+	Adapter           string                      `json:"adapter"`
+	GitBinary         string                      `json:"git_binary"`
+	LocalRepositories []worker.LocalGitRepository `json:"local_repositories"`
+}
+
+func loadWorkerConfig(path string) (workerFileConfig, error) {
+	absolute, err := filepath.Abs(strings.TrimSpace(path))
+	if err != nil {
+		return workerFileConfig{}, errors.New("worker config: resolve configuration path")
+	}
+	info, err := os.Lstat(absolute)
+	if err != nil || !info.Mode().IsRegular() || info.Mode()&os.ModeSymlink != 0 || info.Mode().Perm()&0o022 != 0 || info.Size() < 1 || info.Size() > maxWorkerConfigBytes {
+		return workerFileConfig{}, errors.New("worker config: file must be a bounded non-symlink regular file that is not group/other writable")
+	}
+	file, err := os.Open(absolute)
+	if err != nil {
+		return workerFileConfig{}, errors.New("worker config: read configuration file")
+	}
+	defer file.Close()
+	openedInfo, err := file.Stat()
+	if err != nil || !os.SameFile(info, openedInfo) || !openedInfo.Mode().IsRegular() || openedInfo.Mode().Perm()&0o022 != 0 || openedInfo.Size() < 1 || openedInfo.Size() > maxWorkerConfigBytes {
+		return workerFileConfig{}, errors.New("worker config: file changed during validation")
+	}
+	body, err := io.ReadAll(io.LimitReader(file, maxWorkerConfigBytes+1))
+	if err != nil || int64(len(body)) > maxWorkerConfigBytes {
+		return workerFileConfig{}, errors.New("worker config: read configuration file")
+	}
+	var config workerFileConfig
+	decoder := json.NewDecoder(bytes.NewReader(body))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&config); err != nil {
+		return workerFileConfig{}, errors.New("worker config: invalid configuration JSON")
+	}
+	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
+		return workerFileConfig{}, errors.New("worker config: file must contain exactly one JSON value")
+	}
+	if config.SchemaVersion != "1.0.0" {
+		return workerFileConfig{}, errors.New("worker config: unsupported schema version")
+	}
+	return config, nil
+}
+
+func buildSupervisor(config workerFileConfig, observer worker.LifecycleObserver) (*worker.Supervisor, error) {
+	if config.Signing.Adapter != "development_file" {
+		return nil, errors.New("worker config: first slice supports only the explicit development_file signing adapter")
+	}
+	if config.RepositorySource.Adapter != "local_git" {
+		return nil, errors.New("worker config: first slice supports only the local_git repository adapter")
+	}
+	tokenSource, err := worker.NewFileTokenSource(config.ControlPlane.TokenFile)
+	if err != nil {
+		return nil, err
+	}
+	requestTimeout := time.Duration(config.ControlPlane.RequestTimeoutSeconds) * time.Second
+	control, err := worker.NewHTTPControlPlane(worker.HTTPControlPlaneConfig{
+		BaseURL: config.ControlPlane.BaseURL, Client: &http.Client{Timeout: requestTimeout}, TokenSource: tokenSource,
+		AllowPlaintextLoopback: config.ControlPlane.AllowPlaintextLoopback, MaxResponseBytes: config.ControlPlane.MaxResponseBytes,
+	})
+	if err != nil {
+		return nil, err
+	}
+	source, err := worker.NewLocalGitSource(config.RepositorySource.GitBinary, config.RepositorySource.LocalRepositories)
+	if err != nil {
+		return nil, err
+	}
+	acquirer, err := worker.NewWorkspaceAcquirer(config.Storage.WorkspaceRoot, source)
+	if err != nil {
+		return nil, err
+	}
+	outbox, err := worker.NewFileOutbox(config.Storage.OutboxDirectory, config.Storage.OutboxMaxEntries)
+	if err != nil {
+		return nil, err
+	}
+	signer, err := worker.NewDevelopmentFileHybridSigner(config.Signing.DevelopmentKeyFile)
+	if err != nil {
+		return nil, err
+	}
+	scanEngine, err := engine.NewDefault(app.Version)
+	if err != nil {
+		return nil, err
+	}
+	runner, err := worker.New(worker.Config{
+		RunnerID: config.Runner.ID, Version: app.Version, Mode: config.Runner.Mode,
+		LeaseTTL: time.Duration(config.Runner.LeaseTTLSeconds) * time.Second,
+		Now:      time.Now, NewID: randomID, Control: control, Acquirer: acquirer, Engine: scanEngine, Signer: signer, Outbox: outbox,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return worker.NewSupervisor(worker.SupervisorConfig{
+		Runner: runner, Observer: observer,
+		PollInterval:         time.Duration(config.Runner.PollIntervalMilliseconds) * time.Millisecond,
+		InitialErrorBackoff:  time.Duration(config.Runner.InitialErrorBackoffMilliseconds) * time.Millisecond,
+		MaximumErrorBackoff:  time.Duration(config.Runner.MaximumErrorBackoffMilliseconds) * time.Millisecond,
+		ShutdownGrace:        time.Duration(config.Runner.ShutdownGraceSeconds) * time.Second,
+		ShutdownAbortWait:    time.Duration(config.Runner.ShutdownAbortWaitSeconds) * time.Second,
+		MaxConsecutiveErrors: config.Runner.MaxConsecutiveErrors,
+		Jitter:               secureJitter,
+	})
+}
+
+func randomID() (string, error) {
+	value := make([]byte, 16)
+	if _, err := io.ReadFull(cryptorand.Reader, value); err != nil {
+		return "", errors.New("worker runtime: generate identifier")
+	}
+	return "run-" + hex.EncodeToString(value), nil
+}
+
+func secureJitter(base time.Duration) time.Duration {
+	if base <= 0 {
+		return base
+	}
+	span := int64(base / 2)
+	if span < 1 {
+		return base
+	}
+	value, err := cryptorand.Int(cryptorand.Reader, big.NewInt(span+1))
+	if err != nil {
+		return base
+	}
+	return base*3/4 + time.Duration(value.Int64())
+}
+
+type jsonObserver struct {
+	mutex   sync.Mutex
+	encoder *json.Encoder
+}
+
+type jsonLifecycleEvent struct {
+	Timestamp         time.Time                  `json:"timestamp"`
+	Level             string                     `json:"level"`
+	Event             string                     `json:"event"`
+	JobID             string                     `json:"job_id,omitempty"`
+	AcceptanceStatus  execution.AcceptanceStatus `json:"acceptance_status,omitempty"`
+	Retried           bool                       `json:"retried,omitempty"`
+	ConsecutiveErrors int                        `json:"consecutive_errors,omitempty"`
+	NextDelayMS       int64                      `json:"next_delay_ms,omitempty"`
+}
+
+func newJSONObserver(output io.Writer) worker.LifecycleObserver {
+	return &jsonObserver{encoder: json.NewEncoder(output)}
+}
+
+func (observer *jsonObserver) Observe(event worker.LifecycleEvent) {
+	level := "info"
+	if event.Code == "cycle_failed" || event.Code == "failure_limit_reached" || event.Code == "shutdown_timeout" {
+		level = "error"
+	}
+	record := jsonLifecycleEvent{Timestamp: time.Now().UTC(), Level: level, Event: event.Code,
+		JobID: event.JobID, AcceptanceStatus: event.AcceptanceStatus, Retried: event.Retried,
+		ConsecutiveErrors: event.ConsecutiveErrors, NextDelayMS: event.NextDelay.Milliseconds()}
+	observer.mutex.Lock()
+	defer observer.mutex.Unlock()
+	_ = observer.encoder.Encode(record)
+}

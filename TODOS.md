@@ -22,6 +22,7 @@ This is the maintained execution queue. `BACKLOG.md` contains the longer product
 - [x] v0.22 signed result submissions with tenant-scoped leases, registered runner keys, compatibility gates, server receipts, and deterministic replay/idempotency decisions
 - [x] v0.23 PostgreSQL control-plane persistence with schema/RLS, checksummed migrations, registered-runner leasing, atomic result/receipt transitions, runtime grants, transaction retries, and live integration coverage
 - [x] Unreleased worker-adapter foundation with governed repository acquisition, reusable-engine orchestration, evidence-policy enforcement, hybrid key-custody interface, strict HTTP lease/upload client, and exact signed-object durable outbox
+- [x] Unreleased deployable-worker first slice with one-job supervision, bounded jitter/backoff and shutdown, private rotating credentials, secret-safe lifecycle events, and allowlisted immutable local-Git acquisition
 - [x] Unreleased independent classical-security and named-standards posture: CryptoDB 1.4.0 weak-algorithm evidence, injected NIST baseline, RSA/DSA/DH/curve strength, certificate signatures, negotiated TLS version, additive JSON/HTML/CLI output, history comparison, synthetic fixtures, and fail-closed tests
 
 ## Current next queue
@@ -29,7 +30,7 @@ This is the maintained execution queue. `BACKLOG.md` contains the longer product
 - [x] **P0: Operation-aware classical-policy baseline.** Bounded operation/confidence annotations distinguish generation, signing, verification, encryption, decryption, and legacy reads. CryptoDB 1.5.0 adds context-gated PBKDF2, RNG, HMAC, GCM tag, static nonce/IV, and certificate validity/usage evidence; ambiguity fails to review and PQC status remains independent.
 - [x] **P0: Organization policy profile contract.** Strict non-executable schema 1.0.0, immutable IDs/versions, closed crypto-agile digests with SHA3-384 issuance and SHA-256 legacy verification, typed thresholds, effective dates, advisory/enforced intent, compatibility gates, tenant-scoped registration/read API, forced-RLS persistence, and actor audit are complete. Profiles remain registration-only and cannot affect scans.
 - [x] **P0: Extensible asset relationship contract.** Immutable versioned `organization.*` asset attributes and 30 reviewed typed directed relationships are now separate from scanner findings, with strict schemas, same-tenant referential integrity, provenance, validity windows, SHA3-384 identity, forced RLS, actor audit, catalog/read APIs, and no dynamic query/execution behavior. Governed customer-defined type registration remains a later extension.
-- [ ] **P0: Deployable worker process.** Turn the tested worker library into a supervised lease/poll process with bounded concurrency, heartbeat/cancellation/failure reporting, sandboxing, and production identity/key-custody interfaces.
+- [ ] **P0: Complete production worker lifecycle.** The supervised single-concurrency executable, durable retry, local immutable-Git adapter, and development credentials are complete. Add heartbeat/lease renewal, control-plane cancellation, failed-job/dead-letter reporting, sandbox/resource enforcement, provider-specific short-lived credentials, workload identity/mTLS, non-exportable key custody, metrics, and packaging.
 - [ ] **P1: Signed CryptoDB and policy bundles.** Use the approved hybrid/PQC signature strategy, content digests, rollback protection, staged activation, and offline verification.
 - [ ] **P1: Bounded operation dataflow extensions.** Add reviewed language-specific propagation for KDF salt/PRF/work factors, MAC truncation, AEAD nonce flow, certificate extended-key usage, and wrapper APIs without executing target code or converting uncertainty to GREEN.
 
@@ -75,7 +76,7 @@ This is the maintained execution queue. `BACKLOG.md` contains the longer product
 - [ ] Organization dashboard UI over the authenticated API (never direct PostgreSQL access)
 - [ ] Managed worker, outbound customer connector, and CI result upload using the execution contracts
   - [x] Shared repository-job orchestration, acquisition, HTTP, signing, cleanup, and durable retry contracts
-  - [ ] Deployable worker process and supervised lease/poll lifecycle
+  - [x] Deployable evaluation worker and supervised single-concurrency lease/poll lifecycle
   - [ ] Provider integration resolver with short-lived, least-privileged repository credentials
   - [ ] Production workload identity/mTLS and non-exportable KMS/HSM/Vault signer
   - [ ] Heartbeat, cancellation, failed-job reporting, dead-letter handling, metrics, and sandbox/resource enforcement
