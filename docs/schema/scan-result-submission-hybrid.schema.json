@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pqcscan.local/schema/scan-result-submission-1.1.0.json",
+  "title": "pqcscan hybrid signed scan result submission",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "signature_profile", "lease_id", "lease_attempt", "idempotency_key", "signed_at", "envelope", "signatures"],
+  "properties": {
+    "schema_version": {"const": "1.1.0"},
+    "signature_profile": {"const": "ML-DSA-65+Ed25519-v1"},
+    "lease_id": {"$ref": "#/$defs/id"},
+    "lease_attempt": {"type": "integer", "minimum": 1},
+    "idempotency_key": {"type": "string", "minLength": 32, "maxLength": 128, "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"},
+    "signed_at": {"type": "string", "format": "date-time"},
+    "envelope": {"type": "object"},
+    "signatures": {
+      "type": "array", "minItems": 2, "maxItems": 2,
+      "prefixItems": [
+        {"$ref": "#/$defs/mldsa65"},
+        {"$ref": "#/$defs/ed25519"}
+      ],
+      "items": false
+    }
+  },
+  "$defs": {
+    "id": {"type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"},
+    "mldsa65": {"type": "object", "additionalProperties": false, "required": ["key_id", "algorithm", "signature"], "properties": {"key_id": {"$ref": "#/$defs/id"}, "algorithm": {"const": "ML-DSA-65"}, "signature": {"type": "string", "minLength": 4412, "maxLength": 4412, "pattern": "^[A-Za-z0-9+/]+$"}}},
+    "ed25519": {"type": "object", "additionalProperties": false, "required": ["key_id", "algorithm", "signature"], "properties": {"key_id": {"$ref": "#/$defs/id"}, "algorithm": {"const": "Ed25519"}, "signature": {"type": "string", "minLength": 88, "maxLength": 88, "pattern": "^[A-Za-z0-9+/]{86}==$"}}}
+  }
+}

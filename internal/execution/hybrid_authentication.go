@@ -1,0 +1,166 @@
+package execution
+
+import (
+	"crypto/ed25519"
+	_ "embed"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/cloudflare/circl/sign/mldsa/mldsa65"
+)
+
+const (
+	HybridSubmissionSchemaVersion = "1.1.0"
+	SignatureMLDSA65              = "ML-DSA-65"
+	HybridSignatureProfile        = "ML-DSA-65+Ed25519-v1"
+)
+
+var hybridSignatureContext = []byte("pqcscan-result-submission-v1")
+
+//go:embed scan-result-submission-hybrid.schema.json
+var hybridSubmissionSchemaBytes []byte
+
+// SubmissionSignature is one independently verifiable signature over the
+// same canonical claims. Order is part of the v1 profile: ML-DSA-65 first,
+// Ed25519 second.
+type SubmissionSignature struct {
+	KeyID     string `json:"key_id"`
+	Algorithm string `json:"algorithm"`
+	Signature []byte `json:"signature"`
+}
+
+// HybridResultSubmission is the migration-safe v1.1 transport. The profile
+// requires both its PQC and classical component to verify.
+type HybridResultSubmission struct {
+	SchemaVersion    string                `json:"schema_version"`
+	SignatureProfile string                `json:"signature_profile"`
+	LeaseID          string                `json:"lease_id"`
+	LeaseAttempt     uint64                `json:"lease_attempt"`
+	IdempotencyKey   string                `json:"idempotency_key"`
+	SignedAt         time.Time             `json:"signed_at"`
+	Envelope         ScanResultEnvelope    `json:"envelope"`
+	Signatures       []SubmissionSignature `json:"signatures"`
+}
+
+// SignHybridResultSubmission signs identical canonical claims with ML-DSA-65
+// and Ed25519. Private keys remain runner-local and are never serialized.
+func SignHybridResultSubmission(mlPrivate *mldsa65.PrivateKey, edPrivate ed25519.PrivateKey, leaseID string, leaseAttempt uint64, idempotencyKey, mlKeyID, edKeyID string, signedAt time.Time, envelope ScanResultEnvelope) (HybridResultSubmission, error) {
+	if mlPrivate == nil || len(edPrivate) != ed25519.PrivateKeySize {
+		return HybridResultSubmission{}, errors.New("sign hybrid result submission: valid ML-DSA-65 and Ed25519 private keys are required")
+	}
+	submission := HybridResultSubmission{
+		SchemaVersion: HybridSubmissionSchemaVersion, SignatureProfile: HybridSignatureProfile,
+		LeaseID: leaseID, LeaseAttempt: leaseAttempt, IdempotencyKey: idempotencyKey, SignedAt: signedAt, Envelope: envelope,
+		Signatures: []SubmissionSignature{{KeyID: mlKeyID, Algorithm: SignatureMLDSA65}, {KeyID: edKeyID, Algorithm: SignatureEd25519}},
+	}
+	if err := validateHybridSubmissionShape(submission, false); err != nil {
+		return HybridResultSubmission{}, err
+	}
+	claims, _, err := hybridSubmissionClaims(submission)
+	if err != nil {
+		return HybridResultSubmission{}, err
+	}
+	mlSignature := make([]byte, mldsa65.SignatureSize)
+	if err := mldsa65.SignTo(mlPrivate, claims, hybridSignatureContext, true, mlSignature); err != nil {
+		return HybridResultSubmission{}, fmt.Errorf("sign hybrid result submission: ML-DSA-65: %w", err)
+	}
+	submission.Signatures[0].Signature = mlSignature
+	submission.Signatures[1].Signature = ed25519.Sign(edPrivate, claims)
+	return submission, nil
+}
+
+func ParseHybridResultSubmission(data []byte) (HybridResultSubmission, error) {
+	if err := validateJSONAgainstSchema(hybridSubmissionSchemaBytes, data); err != nil {
+		return HybridResultSubmission{}, fmt.Errorf("validate hybrid result submission: %w", err)
+	}
+	var raw struct {
+		Envelope json.RawMessage `json:"envelope"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return HybridResultSubmission{}, fmt.Errorf("decode hybrid result envelope: %w", err)
+	}
+	envelope, err := ParseResult(raw.Envelope)
+	if err != nil {
+		return HybridResultSubmission{}, err
+	}
+	var submission HybridResultSubmission
+	if err := decodeStrict(data, &submission); err != nil {
+		return HybridResultSubmission{}, fmt.Errorf("decode hybrid result submission: %w", err)
+	}
+	submission.Envelope = envelope
+	if err := validateHybridSubmissionShape(submission, true); err != nil {
+		return HybridResultSubmission{}, err
+	}
+	return submission, nil
+}
+
+// VerifyHybridResultSubmission requires both component signatures. It does
+// not perform lease, replay, chronology, or job-state checks; those remain the
+// control-plane acceptance transaction's responsibility.
+func VerifyHybridResultSubmission(submission HybridResultSubmission, mlPublic *mldsa65.PublicKey, edPublic ed25519.PublicKey) error {
+	if err := validateHybridSubmissionShape(submission, true); err != nil {
+		return err
+	}
+	if mlPublic == nil || len(edPublic) != ed25519.PublicKeySize {
+		return errors.New("verify hybrid result submission: valid verification keys are required")
+	}
+	claims, _, err := hybridSubmissionClaims(submission)
+	if err != nil {
+		return err
+	}
+	if !mldsa65.Verify(mlPublic, claims, hybridSignatureContext, submission.Signatures[0].Signature) {
+		return errors.New("verify hybrid result submission: invalid ML-DSA-65 signature")
+	}
+	if !ed25519.Verify(edPublic, claims, submission.Signatures[1].Signature) {
+		return errors.New("verify hybrid result submission: invalid Ed25519 signature")
+	}
+	return nil
+}
+
+func validateHybridSubmissionShape(submission HybridResultSubmission, requireSignatures bool) error {
+	if submission.SchemaVersion != HybridSubmissionSchemaVersion || submission.SignatureProfile != HybridSignatureProfile {
+		return errors.New("validate hybrid result submission: unsupported schema version or signature profile")
+	}
+	if submission.LeaseAttempt == 0 || !idempotencyPattern.MatchString(submission.IdempotencyKey) {
+		return errors.New("validate hybrid result submission: lease attempt and 32-128 character idempotency key are required")
+	}
+	if submission.SignedAt.IsZero() || !isUTC(submission.SignedAt) {
+		return errors.New("validate hybrid result submission: signed_at must be a non-zero UTC timestamp")
+	}
+	if len(submission.Signatures) != 2 || submission.Signatures[0].Algorithm != SignatureMLDSA65 || submission.Signatures[1].Algorithm != SignatureEd25519 || submission.Signatures[0].KeyID == "" || submission.Signatures[1].KeyID == "" || submission.Signatures[0].KeyID == submission.Signatures[1].KeyID {
+		return errors.New("validate hybrid result submission: profile requires distinct ordered ML-DSA-65 and Ed25519 keys")
+	}
+	if requireSignatures && (len(submission.Signatures[0].Signature) != mldsa65.SignatureSize || len(submission.Signatures[1].Signature) != ed25519.SignatureSize) {
+		return errors.New("validate hybrid result submission: invalid component signature size")
+	}
+	return ValidateResult(submission.Envelope)
+}
+
+func hybridSubmissionClaims(submission HybridResultSubmission) ([]byte, string, error) {
+	envelopeJSON, err := json.Marshal(submission.Envelope)
+	if err != nil {
+		return nil, "", fmt.Errorf("hybrid result submission claims: encode envelope: %w", err)
+	}
+	envelopeDigest := digestBytes(envelopeJSON)
+	type signer struct {
+		KeyID     string `json:"key_id"`
+		Algorithm string `json:"algorithm"`
+	}
+	claims := struct {
+		SchemaVersion    string    `json:"schema_version"`
+		SignatureProfile string    `json:"signature_profile"`
+		LeaseID          string    `json:"lease_id"`
+		LeaseAttempt     uint64    `json:"lease_attempt"`
+		IdempotencyKey   string    `json:"idempotency_key"`
+		SignedAt         time.Time `json:"signed_at"`
+		EnvelopeDigest   string    `json:"envelope_digest"`
+		Signers          []signer  `json:"signers"`
+	}{submission.SchemaVersion, submission.SignatureProfile, submission.LeaseID, submission.LeaseAttempt, submission.IdempotencyKey, submission.SignedAt, envelopeDigest, []signer{{submission.Signatures[0].KeyID, submission.Signatures[0].Algorithm}, {submission.Signatures[1].KeyID, submission.Signatures[1].Algorithm}}}
+	data, err := json.Marshal(claims)
+	if err != nil {
+		return nil, "", fmt.Errorf("hybrid result submission claims: encode claims: %w", err)
+	}
+	return data, envelopeDigest, nil
+}

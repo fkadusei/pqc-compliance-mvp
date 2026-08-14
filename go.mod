@@ -3,6 +3,7 @@ module github.com/example/pqcscan
 go 1.25.0
 
 require (
+	github.com/cloudflare/circl v1.6.3
 	github.com/google/jsonschema-go v0.4.3
 	github.com/jackc/pgx/v5 v5.10.0
 	github.com/tree-sitter/go-tree-sitter v0.25.0

@@ -1,5 +1,7 @@
 # High-Level Design
 
+For an interactive view of the completed local scan path, current hosted foundation, and planned enterprise path, open [Current Architecture](CURRENT_ARCHITECTURE.html).
+
 ## Purpose and scope
 
 The MVP inventories cryptography and produces explainable readiness signals. Repository, public-certificate, and explicit public TLS scanning are the first trustable vertical slices. Containers, CI/CD, cloud, and Kubernetes are later collectors sharing the same normalized model.
