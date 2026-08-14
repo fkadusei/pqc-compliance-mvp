@@ -269,9 +269,20 @@ type signingFileConfig struct {
 }
 
 type repositorySourceConfig struct {
-	Adapter           string                      `json:"adapter"`
-	GitBinary         string                      `json:"git_binary"`
-	LocalRepositories []worker.LocalGitRepository `json:"local_repositories"`
+	Adapter           string                        `json:"adapter"`
+	GitBinary         string                        `json:"git_binary"`
+	LocalRepositories []worker.LocalGitRepository   `json:"local_repositories"`
+	GitHub            *githubRepositorySourceConfig `json:"github,omitempty"`
+}
+
+type githubRepositorySourceConfig struct {
+	APIBaseURL                     string                    `json:"api_base_url"`
+	APIVersion                     string                    `json:"api_version"`
+	AllowPlaintextLoopback         bool                      `json:"allow_plaintext_loopback"`
+	RequestTimeoutSeconds          int                       `json:"request_timeout_seconds"`
+	CredentialBrokerSocket         string                    `json:"credential_broker_socket"`
+	CredentialBrokerTimeoutSeconds int                       `json:"credential_broker_timeout_seconds"`
+	Repositories                   []worker.GitHubRepository `json:"repositories"`
 }
 
 func loadWorkerConfig(path string) (workerFileConfig, error) {
@@ -315,8 +326,8 @@ func buildSupervisor(config workerFileConfig, observer worker.LifecycleObserver)
 	if config.Signing.Adapter != "development_file" {
 		return nil, errors.New("worker config: first slice supports only the explicit development_file signing adapter")
 	}
-	if config.RepositorySource.Adapter != "local_git" {
-		return nil, errors.New("worker config: first slice supports only the local_git repository adapter")
+	if config.RepositorySource.Adapter != "local_git" && config.RepositorySource.Adapter != "github_api" {
+		return nil, errors.New("worker config: repository adapter must be local_git or github_api")
 	}
 	if config.Resources.MaxJobRuntimeSeconds < 1 || config.Resources.MaxJobRuntimeSeconds > 24*60*60 {
 		return nil, errors.New("worker config: maximum job runtime must be between 1 second and 24 hours")
@@ -333,6 +344,18 @@ func buildSupervisor(config workerFileConfig, observer worker.LifecycleObserver)
 	if err := worker.ValidateResourcePolicy(resources); err != nil {
 		return nil, err
 	}
+	if config.RepositorySource.Adapter == "local_git" && config.RepositorySource.GitHub != nil {
+		return nil, errors.New("worker config: local_git adapter must not include GitHub configuration")
+	}
+	if config.RepositorySource.Adapter == "github_api" {
+		github := config.RepositorySource.GitHub
+		if github == nil || config.RepositorySource.GitBinary != "" || len(config.RepositorySource.LocalRepositories) != 0 {
+			return nil, errors.New("worker config: github_api requires only the GitHub repository configuration")
+		}
+		if github.RequestTimeoutSeconds < 1 || github.RequestTimeoutSeconds > 120 || github.CredentialBrokerTimeoutSeconds < 1 || github.CredentialBrokerTimeoutSeconds > 60 {
+			return nil, errors.New("worker config: GitHub and credential broker timeouts are outside reviewed bounds")
+		}
+	}
 	tokenSource, err := worker.NewFileTokenSource(config.ControlPlane.TokenFile)
 	if err != nil {
 		return nil, err
@@ -345,7 +368,29 @@ func buildSupervisor(config workerFileConfig, observer worker.LifecycleObserver)
 	if err != nil {
 		return nil, err
 	}
-	source, err := worker.NewLocalGitSourceWithPolicy(config.RepositorySource.GitBinary, config.RepositorySource.LocalRepositories, resources)
+	var source worker.RepositorySource
+	switch config.RepositorySource.Adapter {
+	case "local_git":
+		source, err = worker.NewLocalGitSourceWithPolicy(config.RepositorySource.GitBinary, config.RepositorySource.LocalRepositories, resources)
+	case "github_api":
+		github := config.RepositorySource.GitHub
+		broker, brokerErr := worker.NewUnixCredentialBroker(github.CredentialBrokerSocket, time.Duration(github.CredentialBrokerTimeoutSeconds)*time.Second)
+		if brokerErr != nil {
+			return nil, brokerErr
+		}
+		source, err = worker.NewGitHubAPISource(worker.GitHubAPISourceConfig{
+			BaseURL:                github.APIBaseURL,
+			APIVersion:             github.APIVersion,
+			AllowPlaintextLoopback: github.AllowPlaintextLoopback,
+			Client:                 &http.Client{Timeout: time.Duration(github.RequestTimeoutSeconds) * time.Second},
+			Credentials:            broker,
+			Repositories:           github.Repositories,
+			Resources:              resources,
+			Now:                    time.Now,
+		})
+	default:
+		return nil, errors.New("worker config: repository adapter must be local_git or github_api")
+	}
 	if err != nil {
 		return nil, err
 	}

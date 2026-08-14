@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Added a governed `github_api` repository acquisition adapter alongside `local_git`. Operator-owned integration/repository mappings select the provider repository; jobs cannot supply URLs, accounts, paths, tokens, or permissions.
+- Added a closed contents-read credential contract and strict private Unix-socket broker client. Opaque short-lived tokens are validated, cached only in memory, refreshed near expiry, withheld from errors/logs/storage, and never require the worker to ingest a GitHub App private key.
+- Added exact Git commit/tree traversal and streamed blob object-identity verification with redirect, truncation, substitution, traversal, symlink, submodule, duplicate, quota, and secret-leak adversarial tests; added GitHub.com/GHES-compatible base URLs and a closed reviewed API-version set, ADR 0042, and updated architecture/operations/threat documentation. The production token-issuer service and workload-authenticated broker channel remain follow-up work.
+
 - Added an operator-owned worker resource policy with a per-job runtime ceiling plus workspace and outbox count/byte quotas bounded by compiled maxima. Local Git extraction and a provider-independent post-materialization walk enforce the workspace limits before scanning.
 - Added the paired secret-safe `RESOURCE_GOVERNANCE/JOB_RUNTIME_EXCEEDED` failure classification and PostgreSQL constraint migration; runtime exhaustion closes and retries the attempt without persisting local errors.
 - Added minimal API and worker liveness/readiness/metrics endpoints that suppress dependency errors and exclude tenant, asset, owner, repository, job, lease, credential, target, and raw-error labels.
