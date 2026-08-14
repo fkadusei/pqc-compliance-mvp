@@ -1,5 +1,7 @@
 # Portable enterprise deployment architecture
 
+Open the standalone [Production Architecture Diagram](PRODUCTION_ARCHITECTURE.html) for the full target-state control-plane, scan-plane, data, customer-boundary, and operations view.
+
 ## Objective
 
 Use one product codebase and one set of versioned contracts across managed SaaS, dedicated managed service, customer-cloud, self-managed/on-premises, air-gapped, hybrid connector, and CI execution. Deployment boundaries may change; scanner semantics and deterministic policy behavior must not.

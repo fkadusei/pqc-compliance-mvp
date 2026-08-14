@@ -53,6 +53,8 @@ This is the maintained execution queue. `BACKLOG.md` contains the longer product
 
 ## Later MVP capabilities
 
+- [x] Hybrid result-submission contract foundation: strict schema 1.1.0, real ML-DSA-65 plus Ed25519 all-of signing/verification, domain separation, tamper tests, and pinned provider
+- [ ] Migrate runner-key registration, API result upload, receipts, PostgreSQL constraints, and atomic acceptance to the `ML-DSA-65+Ed25519-v1` profile
 - [ ] SARIF output and configurable CI exit policy
 - [ ] Container image and CI/CD scanners
 - [ ] Signed CryptoDB bundles and policy profiles

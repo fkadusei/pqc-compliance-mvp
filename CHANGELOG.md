@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Added additive hybrid result-submission schema 1.1.0 with the required `ML-DSA-65+Ed25519-v1` all-of signature profile.
+- Added real FIPS 204 ML-DSA-65 signing and verification through pinned Cloudflare CIRCL v1.6.3, with fixed domain separation and the existing Ed25519 component over identical canonical claims.
+- Added strict schema/round-trip, component tamper, envelope tamper, profile substitution, signer-order, race, non-cgo, and documented-schema drift coverage.
+- Added ADR 0030 and documented the controlled migration from the transitional v1.0 API/PostgreSQL path to multi-key registration and atomic hybrid acceptance.
+
 ## 0.24.0 — 2026-08-10
 
 - Added an executable standard-library HTTP control-plane service over the PostgreSQL repository with explicit admin and runner route boundaries.
