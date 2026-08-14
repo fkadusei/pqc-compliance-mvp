@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pqcscan.local/schema/policy-profile-1.0.0.json",
+  "title": "PQCScan immutable policy profile",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "id", "version", "name", "description", "issuer", "mode", "effective_at", "source", "compatibility", "rules"],
+  "properties": {
+    "schema_version": {"const": "1.0.0"},
+    "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$"},
+    "version": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$"},
+    "name": {"type": "string", "minLength": 1, "maxLength": 256},
+    "description": {"type": "string", "minLength": 1, "maxLength": 2048},
+    "issuer": {"$ref": "#/$defs/issuer"},
+    "mode": {"enum": ["advisory", "enforced"]},
+    "jurisdictions": {"type": "array", "maxItems": 32, "uniqueItems": true, "items": {"type": "string", "pattern": "^[A-Z]{2}$"}},
+    "industries": {"type": "array", "maxItems": 32, "uniqueItems": true, "items": {"$ref": "#/$defs/token"}},
+    "effective_at": {"type": "string", "format": "date-time"},
+    "expires_at": {"type": "string", "format": "date-time"},
+    "source": {"$ref": "#/$defs/source"},
+    "compatibility": {"$ref": "#/$defs/compatibility"},
+    "rules": {"type": "array", "minItems": 1, "maxItems": 1000, "items": {"$ref": "#/$defs/rule"}}
+  },
+  "$defs": {
+    "token": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/+-]{0,127}$"},
+    "version": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$"},
+    "digest": {
+      "type": "string",
+      "oneOf": [
+        {"pattern": "^sha256:[0-9a-f]{64}$"},
+        {"pattern": "^sha384:[0-9a-f]{96}$"},
+        {"pattern": "^sha3-384:[0-9a-f]{96}$"},
+        {"pattern": "^sha3-512:[0-9a-f]{128}$"}
+      ]
+    },
+    "issuer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "type"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$"},
+        "name": {"type": "string", "minLength": 1, "maxLength": 256},
+        "type": {"enum": ["platform", "regional", "industry", "organization"]}
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "uri", "published_at"],
+      "properties": {
+        "title": {"type": "string", "minLength": 1, "maxLength": 512},
+        "uri": {"type": "string", "minLength": 1, "maxLength": 2048},
+        "published_at": {"type": "string", "format": "date-time"}
+      }
+    },
+    "compatibility": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["engine_versions", "job_schema_versions", "report_schema_versions"],
+      "properties": {
+        "engine_versions": {"type": "array", "minItems": 1, "maxItems": 64, "uniqueItems": true, "items": {"$ref": "#/$defs/version"}},
+        "job_schema_versions": {"type": "array", "minItems": 1, "maxItems": 64, "uniqueItems": true, "items": {"$ref": "#/$defs/version"}},
+        "report_schema_versions": {"type": "array", "minItems": 1, "maxItems": 64, "uniqueItems": true, "items": {"$ref": "#/$defs/version"}},
+        "ruleset_digests": {"type": "array", "maxItems": 64, "uniqueItems": true, "items": {"$ref": "#/$defs/digest"}}
+      }
+    },
+    "selector": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "asset_types": {"type": "array", "maxItems": 16, "uniqueItems": true, "items": {"$ref": "#/$defs/token"}},
+        "scanner_ids": {"type": "array", "maxItems": 32, "uniqueItems": true, "items": {"$ref": "#/$defs/token"}},
+        "crypto_rule_ids": {"type": "array", "maxItems": 64, "uniqueItems": true, "items": {"$ref": "#/$defs/token"}},
+        "algorithms": {"type": "array", "maxItems": 64, "uniqueItems": true, "items": {"type": "string", "minLength": 1, "maxLength": 128}},
+        "operations": {"type": "array", "maxItems": 32, "uniqueItems": true, "items": {"enum": ["unknown", "key-generation", "signing", "verification", "encryption", "decryption", "legacy-read", "hashing", "non-security-checksum", "message-authentication", "key-derivation", "random-generation", "nonce-generation", "key-establishment", "transport-protection", "certificate-validation", "private-key-storage"]}}
+      }
+    },
+    "requirement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind"],
+      "properties": {
+        "kind": {"enum": ["deny", "minimum-key-bits", "minimum-kdf-iterations", "minimum-tag-bits", "allowed-tls-versions", "certificate-valid-at-scan", "certificate-key-usage", "known-operation-context"]},
+        "minimum": {"type": "integer", "minimum": 1, "maximum": 1000000000},
+        "allowed_values": {"type": "array", "minItems": 1, "maxItems": 64, "uniqueItems": true, "items": {"$ref": "#/$defs/token"}}
+      }
+    },
+    "rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "reference", "selector", "requirement", "violation"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$"},
+        "title": {"type": "string", "minLength": 1, "maxLength": 256},
+        "reference": {"type": "string", "minLength": 1, "maxLength": 1024},
+        "selector": {"$ref": "#/$defs/selector"},
+        "requirement": {"$ref": "#/$defs/requirement"},
+        "violation": {"enum": ["DISALLOWED", "DEPRECATED", "LEGACY_USE", "REVIEW_REQUIRED"]}
+      }
+    }
+  }
+}

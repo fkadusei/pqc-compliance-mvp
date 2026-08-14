@@ -11,6 +11,8 @@ import (
 
 	"github.com/cloudflare/circl/sign/mldsa/mldsa65"
 	"github.com/example/pqcscan/internal/execution"
+	"github.com/example/pqcscan/internal/model"
+	"github.com/example/pqcscan/internal/policyprofile"
 )
 
 func TestNewRequiresDatabase(t *testing.T) {
@@ -43,6 +45,23 @@ func TestControlPlaneInputValidationFailsBeforeDatabaseAccess(t *testing.T) {
 		{"asset owner", func() error {
 			return store.UpsertAsset(t.Context(), "org-001", "user-001", execution.AssetContext{ID: "asset-001", Name: "Service", Type: "repository", Platform: "GitHub"})
 		}, "owner"},
+		{"organization policy issuer", func() error {
+			profile := unitPolicyProfile(now)
+			profile.Issuer.ID = "org-evil"
+			_, err := store.RegisterPolicyProfile(t.Context(), "org-001", "user-001", profile)
+			return err
+		}, "issuer"},
+		{"regional issuer impersonation", func() error {
+			profile := unitPolicyProfile(now)
+			profile.Issuer = policyprofile.Issuer{ID: "de-bsi", Name: "Claimed BSI", Type: policyprofile.AuthorityRegional}
+			profile.Jurisdictions = []string{"DE"}
+			_, err := store.RegisterPolicyProfile(t.Context(), "org-001", "user-001", profile)
+			return err
+		}, "organization profile"},
+		{"policy profile identity", func() error {
+			_, err := store.GetPolicyProfile(t.Context(), "org-001", "BAD PROFILE", "1.0.0")
+			return err
+		}, "profile id"},
 		{"runner id", func() error {
 			_, err := store.LeaseNextJob(t.Context(), "org-001", "bad runner", "0.23.0", execution.ExecutionManaged, execution.HybridSignatureProfile, signers[:], now, time.Minute, policy)
 			return err
@@ -66,6 +85,21 @@ func TestControlPlaneInputValidationFailsBeforeDatabaseAccess(t *testing.T) {
 				t.Fatalf("validation error is not typed: %v", err)
 			}
 		})
+	}
+}
+
+func unitPolicyProfile(now time.Time) policyprofile.Profile {
+	expires := now.AddDate(1, 0, 0)
+	return policyprofile.Profile{
+		SchemaVersion: policyprofile.SchemaVersion, ID: "org-001.crypto", Version: "1.0.0",
+		Name: "Organization policy", Description: "Unit-test policy profile.",
+		Issuer: policyprofile.Issuer{ID: "org-001", Name: "Example", Type: policyprofile.AuthorityOrganization},
+		Mode:   policyprofile.ModeEnforced, EffectiveAt: now, ExpiresAt: &expires,
+		Source:        policyprofile.Source{Title: "Organization standard", URI: "urn:example:policy", PublishedAt: now},
+		Compatibility: policyprofile.Compatibility{EngineVersions: []string{"0.24.0"}, JobSchemaVersions: []string{"1.0.0"}, ReportSchemaVersions: []string{"1.4.0"}},
+		Rules: []policyprofile.Rule{{ID: "rsa-minimum", Title: "RSA minimum", Reference: "ORG-1",
+			Selector:    policyprofile.Selector{CryptoRules: []string{"rsa"}},
+			Requirement: policyprofile.Requirement{Kind: policyprofile.RequirementMinimumKeyBits, Minimum: 3072}, Violation: model.ComplianceDisallowed}},
 	}
 }
 

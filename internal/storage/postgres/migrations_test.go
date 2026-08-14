@@ -119,3 +119,75 @@ func TestHybridResultAcceptanceMigrationBindsProfilesAndAlgorithms(t *testing.T)
 		}
 	}
 }
+
+func TestPolicyProfileMigrationIsImmutableAndTenantScoped(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(migrations) < 5 {
+		t.Fatalf("expected policy-profile migration, got %d migrations", len(migrations))
+	}
+	body := migrations[4].body
+	for _, fragment := range []string{
+		"CREATE TABLE IF NOT EXISTS policy_profiles",
+		"PRIMARY KEY (organization_id, id, version)",
+		"state = 'REGISTERED'",
+		"FORCE ROW LEVEL SECURITY",
+		"current_setting('app.organization_id', true)",
+		"GRANT SELECT, INSERT ON policy_profiles TO pqcscan_app",
+		"REVOKE UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON policy_profiles FROM pqcscan_app",
+	} {
+		if !strings.Contains(body, fragment) {
+			t.Errorf("policy-profile migration is missing %q", fragment)
+		}
+	}
+}
+
+func TestTenantPolicyPublisherMigrationPreventsAuthorityImpersonation(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(migrations) < 6 {
+		t.Fatalf("expected tenant policy publisher migration, got %d migrations", len(migrations))
+	}
+	body := migrations[5].body
+	for _, fragment := range []string{
+		"policy_profiles_tenant_issuer",
+		"issuer_type = 'organization' AND issuer_id = organization_id",
+		"VALIDATE CONSTRAINT policy_profiles_tenant_issuer",
+	} {
+		if !strings.Contains(body, fragment) {
+			t.Errorf("tenant policy publisher migration is missing %q", fragment)
+		}
+	}
+}
+
+func TestPolicyProfileDigestAgilityMigrationUsesClosedAllowlist(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(migrations) < 7 {
+		t.Fatalf("expected policy-profile digest-agility migration, got %d migrations", len(migrations))
+	}
+	body := migrations[6].body
+	for _, fragment := range []string{
+		"DROP CONSTRAINT IF EXISTS policy_profiles_digest_check",
+		"^sha256:[0-9a-f]{64}$",
+		"^sha384:[0-9a-f]{96}$",
+		"^sha3-384:[0-9a-f]{96}$",
+		"^sha3-512:[0-9a-f]{128}$",
+		"VALIDATE CONSTRAINT policy_profiles_digest_check",
+	} {
+		if !strings.Contains(body, fragment) {
+			t.Errorf("policy-profile digest-agility migration is missing %q", fragment)
+		}
+	}
+	for _, forbidden := range []string{"md5", "sha1:"} {
+		if strings.Contains(strings.ToLower(body), forbidden) {
+			t.Errorf("policy-profile digest-agility migration permits forbidden algorithm %q", forbidden)
+		}
+	}
+}

@@ -15,6 +15,7 @@ import (
 	"github.com/cloudflare/circl/sign/mldsa/mldsa65"
 	"github.com/example/pqcscan/internal/execution"
 	"github.com/example/pqcscan/internal/model"
+	"github.com/example/pqcscan/internal/policyprofile"
 	"github.com/example/pqcscan/internal/storage/postgres"
 )
 
@@ -26,6 +27,14 @@ type fakeStore struct {
 	upsertActor         string
 	upsertAsset         execution.AssetContext
 	getAssetOrg         string
+	profileOrganization string
+	profileActor        string
+	registeredProfile   policyprofile.Profile
+	profileRecord       policyprofile.Record
+	profileErr          error
+	getProfileOrg       string
+	getProfileID        string
+	getProfileVersion   string
 	createdJob          execution.ScanJob
 	registeredActor     string
 	registeredKey       execution.RunnerVerificationKey
@@ -65,6 +74,20 @@ func (f *fakeStore) GetAsset(_ context.Context, organizationID, _ string) (execu
 		return execution.AssetContext{}, postgres.ErrNotFound
 	}
 	return f.asset, nil
+}
+func (f *fakeStore) RegisterPolicyProfile(_ context.Context, organizationID, actorID string, profile policyprofile.Profile) (policyprofile.Record, error) {
+	f.profileOrganization, f.profileActor, f.registeredProfile = organizationID, actorID, profile
+	if f.profileRecord.Profile.ID == "" {
+		f.profileRecord = policyprofile.Record{Profile: profile, Digest: testDigest, State: policyprofile.StateRegistered, CreatedAt: time.Date(2026, 8, 10, 16, 0, 0, 0, time.UTC), CreatedBy: actorID}
+	}
+	return f.profileRecord, f.profileErr
+}
+func (f *fakeStore) GetPolicyProfile(_ context.Context, organizationID, profileID, version string) (policyprofile.Record, error) {
+	f.getProfileOrg, f.getProfileID, f.getProfileVersion = organizationID, profileID, version
+	if f.profileRecord.Profile.ID == "" {
+		return policyprofile.Record{}, postgres.ErrNotFound
+	}
+	return f.profileRecord, f.profileErr
 }
 func (f *fakeStore) CreateJob(_ context.Context, job execution.ScanJob) error {
 	f.createdJob = job
@@ -158,6 +181,45 @@ func TestAuthenticationAndAuthorizationBoundaries(t *testing.T) {
 	}
 	if api.store.upsertOrganization != "org-001" || api.store.upsertActor != "user-001" || api.store.upsertAsset.ID != "payments" {
 		t.Fatalf("asset was not tenant-bound: org=%q asset=%+v", api.store.upsertOrganization, api.store.upsertAsset)
+	}
+}
+
+func TestPolicyProfileRegistrationAndReadAreTenantBoundAndNotActivated(t *testing.T) {
+	api := newTestAPI(t)
+	profile := apiPolicyProfile(api.now)
+	response := performJSON(t, api.server, http.MethodPost, "/v1/policy-profiles", api.adminToken, profile)
+	if response.Code != http.StatusCreated {
+		t.Fatalf("status=%d body=%s", response.Code, response.Body.String())
+	}
+	if api.store.profileOrganization != "org-001" || api.store.profileActor != "user-001" || api.store.registeredProfile.ID != profile.ID {
+		t.Fatalf("policy profile was not tenant and actor bound: %+v", api.store)
+	}
+	if !strings.Contains(response.Body.String(), `"state":"REGISTERED"`) || strings.Contains(response.Body.String(), `"state":"ACTIVE"`) {
+		t.Fatalf("registration incorrectly implied activation: %s", response.Body.String())
+	}
+
+	response = performGET(t, api.server, "/v1/policy-profiles/"+profile.ID+"/versions/"+profile.Version, api.adminToken)
+	if response.Code != http.StatusOK {
+		t.Fatalf("get status=%d body=%s", response.Code, response.Body.String())
+	}
+	if api.store.getProfileOrg != "org-001" || api.store.getProfileID != profile.ID || api.store.getProfileVersion != profile.Version {
+		t.Fatalf("policy profile read was not tenant bound: %+v", api.store)
+	}
+
+	response = performJSON(t, api.server, http.MethodPost, "/v1/policy-profiles", api.runnerToken, profile)
+	if response.Code != http.StatusForbidden {
+		t.Fatalf("runner registered policy profile: status=%d", response.Code)
+	}
+
+	var raw map[string]any
+	body, _ := json.Marshal(profile)
+	if err := json.Unmarshal(body, &raw); err != nil {
+		t.Fatal(err)
+	}
+	raw["script"] = "execute(target)"
+	response = performJSON(t, api.server, http.MethodPost, "/v1/policy-profiles", api.adminToken, raw)
+	if response.Code != http.StatusBadRequest {
+		t.Fatalf("executable field was accepted: status=%d body=%s", response.Code, response.Body.String())
 	}
 }
 
@@ -363,6 +425,38 @@ func performJSON(t *testing.T, server http.Handler, method, path, token string, 
 
 func performRawJSON(t *testing.T, server http.Handler, path, token string, value any) *httptest.ResponseRecorder {
 	return performJSON(t, server, http.MethodPost, path, token, value)
+}
+
+func performGET(t *testing.T, server http.Handler, path, token string) *httptest.ResponseRecorder {
+	t.Helper()
+	request := httptest.NewRequest(http.MethodGet, path, nil)
+	request.Header.Set("Authorization", "Bearer "+token)
+	response := httptest.NewRecorder()
+	server.ServeHTTP(response, request)
+	return response
+}
+
+func apiPolicyProfile(now time.Time) policyprofile.Profile {
+	expires := now.AddDate(1, 0, 0)
+	return policyprofile.Profile{
+		SchemaVersion: policyprofile.SchemaVersion,
+		ID:            "org-001.crypto-baseline",
+		Version:       "2026.1",
+		Name:          "Organization cryptographic baseline",
+		Description:   "Adds organization requirements without changing scanner evidence.",
+		Issuer:        policyprofile.Issuer{ID: "org-001", Name: "Example Organization", Type: policyprofile.AuthorityOrganization},
+		Mode:          policyprofile.ModeEnforced,
+		Jurisdictions: []string{"US"},
+		EffectiveAt:   now.Add(time.Hour),
+		ExpiresAt:     &expires,
+		Source:        policyprofile.Source{Title: "Cryptographic Standard", URI: "urn:example:crypto:2026", PublishedAt: now.Add(-time.Hour)},
+		Compatibility: policyprofile.Compatibility{EngineVersions: []string{"0.24.0"}, JobSchemaVersions: []string{"1.0.0"}, ReportSchemaVersions: []string{"1.4.0"}},
+		Rules: []policyprofile.Rule{{
+			ID: "rsa-minimum", Title: "RSA minimum strength", Reference: "ORG-CRYPTO-4.2",
+			Selector:    policyprofile.Selector{CryptoRules: []string{"rsa"}, Operations: []model.CryptoOperation{model.OperationSigning}},
+			Requirement: policyprofile.Requirement{Kind: policyprofile.RequirementMinimumKeyBits, Minimum: 3072}, Violation: model.ComplianceDisallowed,
+		}},
+	}
 }
 
 func testAsset() execution.AssetContext {

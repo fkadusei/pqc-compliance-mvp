@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/example/pqcscan/internal/execution"
+	"github.com/example/pqcscan/internal/policyprofile"
 )
 
 var (
@@ -22,10 +23,12 @@ var (
 	ErrRunnerNotReady = errors.New("postgres control plane: runner does not have the requested active hybrid verification-key pair")
 	ErrInvalidInput   = errors.New("postgres control plane: invalid input")
 
-	organizationIDPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`)
-	assetIDPattern        = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`)
-	runnerIDPattern       = organizationIDPattern
-	actorIDPattern        = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:@-]{0,127}$`)
+	organizationIDPattern       = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`)
+	assetIDPattern              = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`)
+	runnerIDPattern             = organizationIDPattern
+	actorIDPattern              = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:@-]{0,127}$`)
+	policyProfileIDPattern      = regexp.MustCompile(`^[a-z0-9][a-z0-9._:-]{0,127}$`)
+	policyProfileVersionPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$`)
 )
 
 // Store persists hosted control-plane state. The supplied database handle must
@@ -143,6 +146,116 @@ func (s *Store) GetAsset(ctx context.Context, organizationID, assetID string) (e
 		return execution.AssetContext{}, err
 	}
 	return asset, nil
+}
+
+// RegisterPolicyProfile records one immutable, non-executable policy profile.
+// Registration does not activate the profile for jobs or alter scanner output.
+// An exact retry is idempotent; reusing an id/version for different content is
+// rejected and the original audit record remains authoritative.
+func (s *Store) RegisterPolicyProfile(ctx context.Context, organizationID, actorID string, profile policyprofile.Profile) (policyprofile.Record, error) {
+	if err := validateOrganizationID(organizationID); err != nil {
+		return policyprofile.Record{}, invalidInput(err)
+	}
+	if !actorIDPattern.MatchString(actorID) {
+		return policyprofile.Record{}, invalidInput(errors.New("postgres control plane: invalid actor id"))
+	}
+	if err := policyprofile.Validate(profile); err != nil {
+		return policyprofile.Record{}, invalidInput(err)
+	}
+	if profile.Issuer.Type != policyprofile.AuthorityOrganization || profile.Issuer.ID != organizationID {
+		return policyprofile.Record{}, invalidInput(errors.New("postgres control plane: tenant registration accepts only an organization profile whose issuer matches the authenticated organization"))
+	}
+	digest, err := policyprofile.Digest(profile)
+	if err != nil {
+		return policyprofile.Record{}, invalidInput(err)
+	}
+	body, err := json.Marshal(profile)
+	if err != nil {
+		return policyprofile.Record{}, fmt.Errorf("register policy profile: encode profile: %w", err)
+	}
+	if len(body) > policyprofile.MaxProfileBytes {
+		return policyprofile.Record{}, invalidInput(errors.New("postgres control plane: policy profile exceeds 1 MiB"))
+	}
+	record := policyprofile.Record{Profile: profile, Digest: digest, State: policyprofile.StateRegistered, CreatedBy: actorID}
+	err = s.withTenantTx(ctx, organizationID, sql.LevelSerializable, func(tx *sql.Tx) error {
+		err := tx.QueryRowContext(ctx, `INSERT INTO policy_profiles(
+			organization_id,id,version,schema_version,name,issuer_id,issuer_type,enforcement_mode,
+			effective_at,expires_at,digest,state,profile_json,created_by
+		) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+		ON CONFLICT(organization_id,id,version) DO NOTHING
+		RETURNING created_at`, organizationID, profile.ID, profile.Version, profile.SchemaVersion, profile.Name,
+			profile.Issuer.ID, profile.Issuer.Type, profile.Mode, profile.EffectiveAt, nullableTimePointer(profile.ExpiresAt),
+			digest, policyprofile.StateRegistered, body, actorID).Scan(&record.CreatedAt)
+		if err == nil {
+			return insertAudit(ctx, tx, organizationID, "user", actorID, "policy_profile.registered", "policy_profile", profile.ID+":"+profile.Version,
+				map[string]any{"digest": digest, "issuer_id": profile.Issuer.ID, "issuer_type": profile.Issuer.Type,
+					"mode": profile.Mode, "effective_at": profile.EffectiveAt, "expires_at": profile.ExpiresAt,
+					"state": policyprofile.StateRegistered})
+		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			if hasSQLState(err, "23505") {
+				return fmt.Errorf("register policy profile: immutable profile conflicts with existing content: %w", ErrConflict)
+			}
+			return fmt.Errorf("register policy profile: %w", err)
+		}
+		var existingDigest, existingCreatedBy string
+		var existingCreatedAt time.Time
+		err = tx.QueryRowContext(ctx, `SELECT digest,created_by,created_at FROM policy_profiles
+			WHERE organization_id=$1 AND id=$2 AND version=$3`, organizationID, profile.ID, profile.Version).
+			Scan(&existingDigest, &existingCreatedBy, &existingCreatedAt)
+		if errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("register policy profile: profile state changed concurrently: %w", ErrConflict)
+		}
+		if err != nil {
+			return fmt.Errorf("register policy profile: load immutable profile: %w", err)
+		}
+		if err := policyprofile.VerifyDigest(profile, existingDigest); err != nil {
+			return fmt.Errorf("register policy profile: immutable id and version already contain different content: %w", ErrConflict)
+		}
+		record.Digest, record.CreatedBy, record.CreatedAt = existingDigest, existingCreatedBy, existingCreatedAt
+		return nil
+	})
+	if err != nil {
+		return policyprofile.Record{}, err
+	}
+	record.CreatedAt = record.CreatedAt.UTC()
+	return record, nil
+}
+
+func (s *Store) GetPolicyProfile(ctx context.Context, organizationID, profileID, version string) (policyprofile.Record, error) {
+	if err := validateOrganizationID(organizationID); err != nil {
+		return policyprofile.Record{}, invalidInput(err)
+	}
+	if !policyProfileIDPattern.MatchString(profileID) || !policyProfileVersionPattern.MatchString(version) {
+		return policyprofile.Record{}, invalidInput(errors.New("postgres control plane: invalid policy profile id or version"))
+	}
+	var body []byte
+	var record policyprofile.Record
+	err := s.withTenantTx(ctx, organizationID, sql.LevelReadCommitted, func(tx *sql.Tx) error {
+		err := tx.QueryRowContext(ctx, `SELECT profile_json,digest,state,created_at,created_by
+			FROM policy_profiles WHERE organization_id=$1 AND id=$2 AND version=$3`, organizationID, profileID, version).
+			Scan(&body, &record.Digest, &record.State, &record.CreatedAt, &record.CreatedBy)
+		if errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("get policy profile %q version %q: %w", profileID, version, ErrNotFound)
+		}
+		if err != nil {
+			return fmt.Errorf("get policy profile: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
+		return policyprofile.Record{}, err
+	}
+	profile, err := policyprofile.Parse(body)
+	if err != nil {
+		return policyprofile.Record{}, fmt.Errorf("get policy profile: persisted profile failed validation: %w", err)
+	}
+	if err := policyprofile.VerifyDigest(profile, record.Digest); err != nil {
+		return policyprofile.Record{}, errors.New("get policy profile: persisted profile digest does not match content")
+	}
+	record.Profile = profile
+	record.CreatedAt = record.CreatedAt.UTC()
+	return record, nil
 }
 
 // CreateJob persists a validated immutable job only when its asset snapshot
@@ -837,6 +950,13 @@ func nullableTime(value time.Time) any {
 		return nil
 	}
 	return value
+}
+
+func nullableTimePointer(value *time.Time) any {
+	if value == nil {
+		return nil
+	}
+	return *value
 }
 
 func randomID(prefix string) (string, error) {

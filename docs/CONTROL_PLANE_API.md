@@ -5,7 +5,7 @@ Version 0.24 added the first executable HTTP boundary over the PostgreSQL contro
 ## Security boundary
 
 - The authenticated principal supplies `organization_id`, subject, principal type, and roles. Request bodies cannot select an organization or `requested_by` actor.
-- Organization administrators can govern assets, create jobs, and register runner public keys. Runner principals can lease jobs and submit results. The roles are not interchangeable.
+- Organization administrators can govern assets, register immutable policy-profile documents, create jobs, and register runner public keys. Runner principals can lease jobs and submit results. The roles are not interchangeable.
 - Job creation reloads the governed asset and owner from PostgreSQL; clients cannot replace that immutable snapshot in a job request.
 - Organization provisioning, asset updates, job creation, runner-key registration, leasing, and result acceptance write actor-bound audit events in the same transaction as their state change.
 - Runner ID comes from the authenticated runner subject. A result whose signed envelope names another tenant or runner is rejected before storage.
@@ -59,6 +59,8 @@ Use only disposable development tokens. Do not put a token directly on a command
 |---|---|---|
 | `GET /healthz` | Public | Process liveness only; it does not disclose tenant or database state |
 | `PUT /v1/assets/{asset_id}` | Organization administrator | Create/update governed asset and person owner |
+| `POST /v1/policy-profiles` | Organization administrator | Register one immutable non-executable policy profile; registration does not activate it |
+| `GET /v1/policy-profiles/{profile_id}/versions/{version}` | Organization administrator | Read one tenant-scoped immutable registered profile and its server-authored audit metadata |
 | `POST /v1/scan-jobs` | Organization administrator | Create a server-authored immutable queued job from a governed asset |
 | `POST /v1/runners/{runner_id}/keys` | Organization administrator | Register one Ed25519 or ML-DSA-65 public verification key |
 | `POST /v1/runners/{runner_id}/keys/{key_id}/revoke` | Organization administrator | Idempotently revoke one registered public key; body must be `{}` |
@@ -67,6 +69,8 @@ Use only disposable development tokens. Do not put a token directly on a command
 | `POST /v1/runner/results` | Runner | Transitional Ed25519 acceptance for pre-migration legacy leases only; no new legacy leases are issued |
 
 `POST /v1/scan-jobs` intentionally omits `organization_id`, `job_id`, `requested_at`, `requested_by`, and the asset/owner snapshot. The server supplies those fields. `POST /v1/runner/leases` intentionally omits `organization_id` and `runner_id`.
+
+Policy profile schema 1.0.0 accepts only bounded selectors over normalized asset/scanner/rule/algorithm/operation fields and a closed set of typed requirements. It does not accept scripts, regular expressions, templates, queries, credentials, paths, or arbitrary expressions. IDs and versions are immutable. This tenant endpoint accepts only organization-issued profiles naming the authenticated organization; it cannot impersonate a platform, regional, or industry authority. Official external profiles require the later trusted signed-publisher path. Exact retries return the original audit metadata, and changed content under the same identity returns `409`. Responses use state `REGISTERED`; there is deliberately no activation endpoint, job binding, precedence/composition behavior, or claim that a schema-valid profile is an authoritative standard.
 
 A runner requests a lease using public-key references for private keys it actually controls:
 
@@ -105,4 +109,4 @@ Runner public-key registration accepts algorithm `Ed25519` with exactly 32 decod
 
 ## Deliberate limitations
 
-Static tokens, manual organization provisioning, and externally terminated TLS are evaluation features. The next production-hardening steps are OIDC/JWKS validation, workload identity or mTLS, credential rotation/revocation, rate limiting, structured audit-safe logs and metrics, readiness checks, OpenAPI publication, cancellation/list/query endpoints, and a deployable worker. The browser UI must call this API; it must never connect to PostgreSQL.
+Static tokens, manual organization provisioning, registration-only policy profiles, and externally terminated TLS are evaluation features. The next production-hardening steps are reviewed profile composition/evaluation and signed activation, OIDC/JWKS validation, workload identity or mTLS, credential rotation/revocation, rate limiting, structured audit-safe logs and metrics, readiness checks, OpenAPI publication, cancellation/list/query endpoints, and a deployable worker. The browser UI must call this API; it must never connect to PostgreSQL.
