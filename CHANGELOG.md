@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Added the shared repository-worker orchestration boundary: lease validation, governed immutable target acquisition, reusable-engine execution, evidence-policy enforcement, source cleanup before publication, result-envelope validation, hybrid signing, and receipt validation.
+- Added a strict authenticated worker HTTP client with HTTPS-by-default, explicit loopback-only plaintext development, bounded timeouts/responses, redirect refusal, and unknown-field/trailing-JSON rejection.
+- Added a private durable file outbox that stores the exact complete dual-signed submission before upload and retries it without re-signing randomized ML-DSA claims; bounded regular files, atomic rename, directory sync, identity-derived names, orphan cleanup, and symlink/public-file rejection fail closed.
+- Added injected provider acquisition and key-custody interfaces. Jobs never carry clone URLs, credentials, or local paths; `MemoryHybridSigner` is limited to local development/tests while production KMS/HSM/Vault custody remains pending.
+- Added ADR 0032 and worker security tests for identity substitution, symlink containment, cleanup-before-upload, metadata redaction, UTF-8-safe bounds, exact retry, outbox permissions, HTTP credential forwarding, and no-work behavior.
+
 - Added additive hybrid result-submission schema 1.1.0 with the required `ML-DSA-65+Ed25519-v1` all-of signature profile.
 - Added real FIPS 204 ML-DSA-65 signing and verification through pinned Cloudflare CIRCL v1.6.3, with fixed domain separation and the existing Ed25519 component over identical canonical claims.
 - Added strict schema/round-trip, component tamper, envelope tamper, profile substitution, signer-order, race, non-cgo, and documented-schema drift coverage.

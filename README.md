@@ -1,6 +1,6 @@
 # PQC Compliance MVP
 
-`pqcscan` is a deliberately small, local-first cryptographic inventory and post-quantum readiness scanner. Version 0.24.0 introduced the authenticated organization-scoped HTTP service over the PostgreSQL control plane. The current unreleased work requires new leases and results to use the all-of `ML-DSA-65+Ed25519-v1` profile: the runner names the exact ordered public-key pair it controls, the lease and database bind that pair, and acceptance verifies and persists both signatures atomically. The v1.0 Ed25519 endpoint remains only for already-issued pre-migration leases; the service no longer creates legacy leases. Local CLI behavior, report schema 1.4.0, and readiness policy remain unchanged.
+`pqcscan` is a deliberately small, local-first cryptographic inventory and post-quantum readiness scanner. Version 0.24.0 introduced the authenticated organization-scoped HTTP service over the PostgreSQL control plane. The current unreleased work requires new leases and results to use the all-of `ML-DSA-65+Ed25519-v1` profile and adds the shared repository-worker foundation: governed acquisition, reusable-engine execution, evidence enforcement, source cleanup, hybrid signing, durable exact-object retry, and strict HTTP lease/result transport. The v1.0 Ed25519 endpoint remains only for already-issued pre-migration leases; the service no longer creates legacy leases. Local CLI behavior, report schema 1.4.0, and readiness policy remain unchanged.
 
 ## Status model
 
@@ -112,6 +112,12 @@ PQC_API_CREDENTIALS_FILE=.api-credentials.json ./bin/pqcscan-api
 ```
 
 See [`docs/CONTROL_PLANE_API.md`](docs/CONTROL_PLANE_API.md) for the complete setup, routes, configuration, and security limitations. Static bearer credentials are for local evaluation only; production still requires OIDC for users and workload identity or mTLS for runners.
+
+### Managed worker foundation
+
+`internal/worker` now connects the hosted contracts without putting provider credentials or private keys into jobs, reports, logs, or PostgreSQL. It validates and leases a repository job, asks a provider-specific adapter to materialize the exact governed commit in a private ephemeral workspace, invokes the same deterministic engine as the CLI, deletes the source workspace, applies the requested evidence policy, creates and hybrid-signs the result envelope, persists the exact signed object to a private durable outbox, and uploads it through the authenticated control-plane API. Pending submissions are retried before new work so randomized ML-DSA signatures are never recreated under the same idempotency key.
+
+This is a tested library boundary, not yet a user-facing worker command. The current in-memory private-key adapter is explicitly development-only. Do not deploy remote scanning until a provider integration resolver, workload identity or mTLS, non-exportable KMS/HSM/Vault signing, a supervised worker lifecycle, failure/cancellation reporting, sandbox/resource controls, observability, and production packaging are implemented. See [ADR 0032](docs/adr/0032-worker-acquisition-and-durable-outbox-boundary.md).
 
 Outputs are `report.json` and `report.html`, created atomically with mode `0600` inside a `0700` output directory. Existing report files are not replaced unless `--overwrite` is explicit. The scanner reads supported source files and public certificates from PEM `CERTIFICATE` blocks in `.pem`, `.crt`, and `.cer`; ambiguous `.der` input fails closed without being read. It skips `.git`, dependency trees, and build directories. It does not execute target code or make network calls.
 

@@ -21,6 +21,7 @@ This is the maintained execution queue. `BACKLOG.md` contains the longer product
 - [x] v0.21 reusable repository/TLS engine with injected collection dependencies and clock, while preserving CLI/report/history behavior
 - [x] v0.22 signed result submissions with tenant-scoped leases, registered runner keys, compatibility gates, server receipts, and deterministic replay/idempotency decisions
 - [x] v0.23 PostgreSQL control-plane persistence with schema/RLS, checksummed migrations, registered-runner leasing, atomic result/receipt transitions, runtime grants, transaction retries, and live integration coverage
+- [x] Unreleased worker-adapter foundation with governed repository acquisition, reusable-engine orchestration, evidence-policy enforcement, hybrid key-custody interface, strict HTTP lease/upload client, and exact signed-object durable outbox
 
 ## Architecture guardrail — completed foundation only
 
@@ -63,6 +64,11 @@ This is the maintained execution queue. `BACKLOG.md` contains the longer product
 - [ ] Production OIDC plus runner workload identity/mTLS, credential lifecycle, rate limiting, and API observability
 - [ ] Organization dashboard UI over the authenticated API (never direct PostgreSQL access)
 - [ ] Managed worker, outbound customer connector, and CI result upload using the execution contracts
+  - [x] Shared repository-job orchestration, acquisition, HTTP, signing, cleanup, and durable retry contracts
+  - [ ] Deployable worker process and supervised lease/poll lifecycle
+  - [ ] Provider integration resolver with short-lived, least-privileged repository credentials
+  - [ ] Production workload identity/mTLS and non-exportable KMS/HSM/Vault signer
+  - [ ] Heartbeat, cancellation, failed-job reporting, dead-letter handling, metrics, and sandbox/resource enforcement
 - [ ] Docker Compose evaluation topology, then signed OCI and Helm/OpenShift packaging
 - [ ] Air-gap installation/update design with signed offline rules and image mirroring
 - [ ] Owner directory integration with verified identities and delegated ownership

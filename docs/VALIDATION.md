@@ -1,5 +1,15 @@
 # Validation Record
 
+## Unreleased repository-worker foundation — 2026-08-14
+
+`internal/worker` now binds an authenticated hybrid lease to governed repository acquisition, the reusable deterministic engine, source cleanup, evidence-policy enforcement, result-envelope validation, hybrid signing, durable exact-object retry, strict HTTP upload, and authoritative receipt validation. Provider credentials and private keys remain behind separate interfaces and never enter a job, report, outbox, log, or control-plane database. The implementation is a shared library boundary rather than a deployable runner process.
+
+Deterministic tests cover no-work behavior; lease, runner, mode, deadline, and signer-pair authority; exact repository/commit acquisition; provider identity substitution; symlink-root and cleanup containment; cleanup before signing/upload; metadata-only redaction and UTF-8-safe bounded evidence; envelope and dual-signature verification; persistence before upload; byte-equivalent retry before leasing new work; private bounded outbox files, safe orphan cleanup, mismatched/public/symlink entry rejection; HTTPS/loopback rules; redirect refusal; bearer/JSON headers; response limits; and strict lease/result response contracts.
+
+Post-change verification passed `go test ./...`, `go test -race ./...`, `CGO_ENABLED=0` tests for detector, repository, engine, execution, worker, and app packages, `go vet ./...`, builds of `pqcscan`, `pqcscan-db`, and `pqcscan-api`, `go mod tidy -diff`, and `git diff --check`. No dependency, report schema, readiness-policy, CLI, API-server, or database migration change was introduced.
+
+This does not authorize production remote scanning. A supervised worker process, real integration resolver with short-lived scoped credentials and independent immutable-commit verification, workload identity/mTLS, non-exportable KMS/HSM/Vault signing, encrypted outbox/dead-letter operations, heartbeat/cancellation/failure reporting, sandbox/resource/egress enforcement, observability, and signed packaging remain required. See ADR 0032.
+
 ## Unreleased lease-bound hybrid result acceptance — 2026-08-14
 
 The organization-scoped runner-key registry accepts only algorithm-bound public verification keys: 32-byte Ed25519 and 1,952-byte ML-DSA-65 encodings. New leases now require the authenticated runner to name an exact distinct ordered pair under profile `ML-DSA-65+Ed25519-v1`. The control plane verifies both registrations and validity windows, stores the profile and IDs on the lease, and PostgreSQL migration 004 independently binds each ID to its required algorithm with generated columns and composite foreign keys.
