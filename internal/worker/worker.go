@@ -95,6 +95,7 @@ type Config struct {
 	Mode              execution.ExecutionMode
 	LeaseTTL          time.Duration
 	HeartbeatInterval time.Duration
+	Resources         ResourcePolicy
 	Now               func() time.Time
 	NewID             func() (string, error)
 	Control           ControlPlane
@@ -119,6 +120,12 @@ type RunResult struct {
 }
 
 func New(config Config) (*Runner, error) {
+	if config.Resources == (ResourcePolicy{}) {
+		config.Resources = DefaultResourcePolicy()
+	}
+	if err := config.Resources.validate(); err != nil {
+		return nil, err
+	}
 	if strings.TrimSpace(config.RunnerID) == "" || strings.TrimSpace(config.Version) == "" {
 		return nil, errors.New("worker: runner ID and version are required")
 	}
@@ -246,7 +253,7 @@ func (runner *Runner) executeGrant(ctx context.Context, grant LeaseGrant) (RunRe
 		return runner.handleExecutionFailure(ctx, session, grant, execution.FailureStageScan, execution.FailureScan, true, scanErr)
 	}
 	if err := jobContext.Err(); err != nil {
-		return runner.handleContextEnd(session, grant)
+		return runner.handleContextEnd(ctx, session, grant)
 	}
 
 	reportValue.Target = grant.Job.Target.Repository.RepositoryID + "@" + grant.Job.Target.Repository.CommitSHA
@@ -313,7 +320,11 @@ func (runner *Runner) startLeaseSession(parent context.Context, grant LeaseGrant
 	if !heartbeat.Active {
 		return nil, ErrLeaseLost
 	}
-	deadlineContext, cancelDeadline := context.WithDeadline(parent, grant.Job.Deadline)
+	deadline, deadlineCause := grant.Job.Deadline, error(context.DeadlineExceeded)
+	if resourceDeadline := time.Now().UTC().Add(runner.config.Resources.MaxJobRuntime); resourceDeadline.Before(deadline) {
+		deadline, deadlineCause = resourceDeadline, ErrJobRuntimeExceeded
+	}
+	deadlineContext, cancelDeadline := context.WithDeadlineCause(parent, deadline, deadlineCause)
 	jobContext, cancel := context.WithCancelCause(deadlineContext)
 	heartbeatContext, stopHeartbeat := context.WithCancel(parent)
 	session := &leaseSession{context: jobContext, cancel: cancel, cancelDeadline: cancelDeadline, stopHeartbeat: stopHeartbeat, done: make(chan error, 1)}
@@ -371,8 +382,11 @@ func (runner *Runner) heartbeat(ctx context.Context, request HeartbeatRequest) (
 	return heartbeat, nil
 }
 
-func (runner *Runner) handleContextEnd(session *leaseSession, grant LeaseGrant) (RunResult, error) {
+func (runner *Runner) handleContextEnd(parent context.Context, session *leaseSession, grant LeaseGrant) (RunResult, error) {
 	cause := context.Cause(session.context)
+	if errors.Is(cause, ErrJobRuntimeExceeded) {
+		return runner.handleExecutionFailure(parent, session, grant, execution.FailureStageResource, execution.FailureRuntimeExceeded, true, cause)
+	}
 	_ = session.stop()
 	if errors.Is(cause, ErrJobCancelled) {
 		return RunResult{JobID: grant.Job.JobID, FailureDisposition: execution.FailureCancelled}, nil
@@ -389,7 +403,9 @@ func (runner *Runner) handleExecutionFailure(parent context.Context, session *le
 	if errors.Is(cause, ErrJobCancelled) || errors.Is(stopErr, ErrJobCancelled) {
 		return RunResult{JobID: grant.Job.JobID, FailureDisposition: execution.FailureCancelled}, nil
 	}
-	if cause != nil && !errors.Is(cause, context.Canceled) {
+	if errors.Is(cause, ErrJobRuntimeExceeded) {
+		stage, code, retryable = execution.FailureStageResource, execution.FailureRuntimeExceeded, true
+	} else if cause != nil && !errors.Is(cause, context.Canceled) {
 		return RunResult{}, cause
 	}
 	if stopErr != nil && !errors.Is(stopErr, context.Canceled) {

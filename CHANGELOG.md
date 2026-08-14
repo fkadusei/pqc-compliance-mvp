@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Added an operator-owned worker resource policy with a per-job runtime ceiling plus workspace and outbox count/byte quotas bounded by compiled maxima. Local Git extraction and a provider-independent post-materialization walk enforce the workspace limits before scanning.
+- Added the paired secret-safe `RESOURCE_GOVERNANCE/JOB_RUNTIME_EXCEEDED` failure classification and PostgreSQL constraint migration; runtime exhaustion closes and retries the attempt without persisting local errors.
+- Added minimal API and worker liveness/readiness/metrics endpoints that suppress dependency errors and exclude tenant, asset, owner, repository, job, lease, credential, target, and raw-error labels.
+- Added a digest-pinned, non-root, read-only hardened evaluation worker image/Compose profile with dropped capabilities, no-new-privileges, bounded CPU/memory/PIDs, no-exec tmpfs workspace, explicit mounts, contract tests, ADR 0041, and updated operations/architecture/threat documentation.
+
 - Added authenticated lease heartbeats that bind tenant, runner, job, lease, and attempt; renew monotonically without exceeding the immutable job deadline; and reject stale, substituted, inactive, or expired authority.
 - Added administrator cancellation requests with immediate queued-job cancellation and heartbeat-delivered running-job cancellation. Cancellation atomically closes the active lease, records terminal reason/time, emits actor/runner audit events, and causes the worker to stop without uploading a result or reporting a failure.
 - Added a closed, message-free worker failure contract covering acquisition, scan, cleanup, construction, signing, and outbox stages. PostgreSQL stores only safe classifications, closes the exact lease, requeues eligible attempts, and deterministically transitions exhausted retryable work to `DEAD_LETTERED` or non-retryable work to `FAILED`.

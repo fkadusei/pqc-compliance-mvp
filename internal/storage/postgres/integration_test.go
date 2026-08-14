@@ -405,6 +405,10 @@ func TestPostgresControlPlaneLifecycle(t *testing.T) {
 		}
 		report := execution.JobFailureReport{ReportID: "failure-report-" + string(rune('0'+attempt)), JobID: failureJob.JobID,
 			LeaseID: failureLease.Lease.ID, LeaseAttempt: attempt, Stage: execution.FailureStageScan, Code: execution.FailureScan, Retryable: true}
+		if attempt == 1 {
+			report.Stage = execution.FailureStageResource
+			report.Code = execution.FailureRuntimeExceeded
+		}
 		finalFailure, err = store.ReportJobFailure(ctx, organizationID, envelope.Runner.ID, report, leaseTime.Add(time.Minute), 3)
 		if err != nil {
 			t.Fatal(err)

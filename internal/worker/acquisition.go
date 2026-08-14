@@ -22,13 +22,21 @@ type RepositorySource interface {
 // WorkspaceAcquirer owns short-lived private workspaces while leaving provider
 // authentication and transport to RepositorySource implementations.
 type WorkspaceAcquirer struct {
-	root   string
-	source RepositorySource
+	root      string
+	source    RepositorySource
+	resources ResourcePolicy
 }
 
 func NewWorkspaceAcquirer(root string, source RepositorySource) (*WorkspaceAcquirer, error) {
+	return NewWorkspaceAcquirerWithPolicy(root, source, DefaultResourcePolicy())
+}
+
+func NewWorkspaceAcquirerWithPolicy(root string, source RepositorySource, resources ResourcePolicy) (*WorkspaceAcquirer, error) {
 	if source == nil {
 		return nil, errors.New("worker acquisition: repository source is required")
+	}
+	if err := resources.validate(); err != nil {
+		return nil, err
 	}
 	absolute, err := filepath.Abs(strings.TrimSpace(root))
 	if err != nil {
@@ -46,7 +54,7 @@ func NewWorkspaceAcquirer(root string, source RepositorySource) (*WorkspaceAcqui
 	if err != nil || !canonicalInfo.IsDir() || canonicalInfo.Mode().Perm()&0o077 != 0 {
 		return nil, errors.New("worker acquisition: canonical workspace root must remain private")
 	}
-	return &WorkspaceAcquirer{root: filepath.Clean(canonical), source: source}, nil
+	return &WorkspaceAcquirer{root: filepath.Clean(canonical), source: source, resources: resources}, nil
 }
 
 func (acquirer *WorkspaceAcquirer) Acquire(ctx context.Context, target execution.RepositoryTarget) (AcquiredRepository, error) {
@@ -77,7 +85,55 @@ func (acquirer *WorkspaceAcquirer) Acquire(ctx context.Context, target execution
 		_ = cleanup()
 		return AcquiredRepository{}, errors.New("worker acquisition: provider resolved a repository or commit outside the authorized target")
 	}
+	if err := acquirer.inspectRepository(ctx, repositoryPath); err != nil {
+		_ = cleanup()
+		return AcquiredRepository{}, err
+	}
 	return AcquiredRepository{Path: repositoryPath, RepositoryID: repositoryID, CommitSHA: commitSHA, Cleanup: cleanup}, nil
+}
+
+func (acquirer *WorkspaceAcquirer) inspectRepository(ctx context.Context, repositoryPath string) error {
+	files := 0
+	directories := 0
+	total := int64(0)
+	err := filepath.WalkDir(repositoryPath, func(path string, entry os.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if path == repositoryPath {
+			return nil
+		}
+		if entry.IsDir() {
+			directories++
+			if directories > acquirer.resources.MaxWorkspaceFiles {
+				return ErrWorkspaceLimit
+			}
+			return nil
+		}
+		info, err := entry.Info()
+		if err != nil {
+			return err
+		}
+		if entry.Type()&os.ModeSymlink != 0 || !info.Mode().IsRegular() {
+			return fmt.Errorf("%w: repository contains a link or special file", ErrWorkspaceLimit)
+		}
+		files++
+		if files > acquirer.resources.MaxWorkspaceFiles || info.Size() > acquirer.resources.MaxWorkspaceFile || total > acquirer.resources.MaxWorkspaceBytes-info.Size() {
+			return ErrWorkspaceLimit
+		}
+		total += info.Size()
+		return nil
+	})
+	if err != nil {
+		if errors.Is(err, ErrWorkspaceLimit) {
+			return fmt.Errorf("worker acquisition: %w", err)
+		}
+		return fmt.Errorf("worker acquisition: inspect materialized repository: %w", err)
+	}
+	return nil
 }
 
 func (acquirer *WorkspaceAcquirer) cleanup(workspace string) error {

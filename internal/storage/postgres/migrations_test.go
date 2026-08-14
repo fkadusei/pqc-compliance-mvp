@@ -307,3 +307,24 @@ func TestCancelledFailureReportMigrationPreservesIdempotency(t *testing.T) {
 		}
 	}
 }
+
+func TestWorkerResourceFailureMigrationUsesClosedClassification(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(migrations) < 12 {
+		t.Fatalf("expected worker-resource failure migration, got %d migrations", len(migrations))
+	}
+	body := migrations[11].body
+	for _, fragment := range []string{"'RESOURCE_GOVERNANCE'", "'JOB_RUNTIME_EXCEEDED'", "scan_job_failures_resource_pair"} {
+		if !strings.Contains(body, fragment) {
+			t.Errorf("worker-resource migration is missing %q", fragment)
+		}
+	}
+	for _, forbidden := range []string{"raw_error", "error_message", "stack_trace"} {
+		if strings.Contains(strings.ToLower(body), forbidden) {
+			t.Errorf("worker-resource migration permits raw failure material through %q", forbidden)
+		}
+	}
+}

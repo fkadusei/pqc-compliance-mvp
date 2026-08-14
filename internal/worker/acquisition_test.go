@@ -93,3 +93,57 @@ func TestWorkspaceAcquirerRejectsProviderIdentityAndUnsafePath(t *testing.T) {
 		}
 	})
 }
+
+func TestWorkspaceAcquirerEnforcesGenericPostMaterializationQuota(t *testing.T) {
+	root := t.TempDir()
+	if err := os.Chmod(root, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	resources := DefaultResourcePolicy()
+	resources.MaxWorkspaceFiles = 1
+	resources.MaxWorkspaceFile = 4
+	resources.MaxWorkspaceBytes = 4
+	target := execution.RepositoryTarget{IntegrationID: "github-001", RepositoryID: "example/payments", CommitSHA: strings.Repeat("a", 40)}
+	acquirer, err := NewWorkspaceAcquirerWithPolicy(root, sourceFunc(func(_ context.Context, _ execution.RepositoryTarget, destination string) (string, string, error) {
+		if err := os.WriteFile(filepath.Join(destination, "oversized"), []byte("12345"), 0o600); err != nil {
+			return "", "", err
+		}
+		return target.RepositoryID, target.CommitSHA, nil
+	}), resources)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := acquirer.Acquire(t.Context(), target); !errors.Is(err, ErrWorkspaceLimit) {
+		t.Fatalf("workspace quota error=%v", err)
+	}
+	entries, err := os.ReadDir(root)
+	if err != nil || len(entries) != 0 {
+		t.Fatalf("quota-rejected workspace survived: entries=%v error=%v", entries, err)
+	}
+}
+
+func TestWorkspaceAcquirerBoundsProviderCreatedDirectories(t *testing.T) {
+	root := t.TempDir()
+	if err := os.Chmod(root, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	resources := DefaultResourcePolicy()
+	resources.MaxWorkspaceFiles = 1
+	target := execution.RepositoryTarget{IntegrationID: "github-001", RepositoryID: "example/payments", CommitSHA: strings.Repeat("a", 40)}
+	acquirer, err := NewWorkspaceAcquirerWithPolicy(root, sourceFunc(func(_ context.Context, _ execution.RepositoryTarget, destination string) (string, string, error) {
+		if err := os.MkdirAll(filepath.Join(destination, "empty", "nested"), 0o700); err != nil {
+			return "", "", err
+		}
+		return target.RepositoryID, target.CommitSHA, nil
+	}), resources)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := acquirer.Acquire(t.Context(), target); !errors.Is(err, ErrWorkspaceLimit) {
+		t.Fatalf("workspace directory quota error=%v", err)
+	}
+	entries, err := os.ReadDir(root)
+	if err != nil || len(entries) != 0 {
+		t.Fatalf("directory-quota-rejected workspace survived: entries=%v error=%v", entries, err)
+	}
+}

@@ -18,16 +18,12 @@ import (
 	"github.com/example/pqcscan/internal/execution"
 )
 
-const (
-	maxTreeEntries   = 200_000
-	maxTreeFileBytes = 100 << 20
-	maxTreeTotal     = 1 << 30
-)
-
 var (
 	integrationIDPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`)
 	repositoryIDPattern  = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._/-]{0,255}$`)
 )
+
+const hardMaxGitTreeMetadataBytes = 64 << 20
 
 type LocalGitRepository struct {
 	IntegrationID string `json:"integration_id"`
@@ -43,9 +39,17 @@ type LocalGitRepository struct {
 type LocalGitSource struct {
 	gitBinary    string
 	repositories map[string]string
+	resources    ResourcePolicy
 }
 
 func NewLocalGitSource(gitBinary string, repositories []LocalGitRepository) (*LocalGitSource, error) {
+	return NewLocalGitSourceWithPolicy(gitBinary, repositories, DefaultResourcePolicy())
+}
+
+func NewLocalGitSourceWithPolicy(gitBinary string, repositories []LocalGitRepository, resources ResourcePolicy) (*LocalGitSource, error) {
+	if err := resources.validate(); err != nil {
+		return nil, err
+	}
 	resolvedGit, err := exec.LookPath(strings.TrimSpace(gitBinary))
 	if err != nil {
 		return nil, errors.New("worker local Git source: configured Git executable was not found")
@@ -92,7 +96,7 @@ func NewLocalGitSource(gitBinary string, repositories []LocalGitRepository) (*Lo
 		}
 		configured[key] = filepath.Clean(canonical)
 	}
-	return &LocalGitSource{gitBinary: filepath.Clean(resolvedGit), repositories: configured}, nil
+	return &LocalGitSource{gitBinary: filepath.Clean(resolvedGit), repositories: configured, resources: resources}, nil
 }
 
 func (source *LocalGitSource) Materialize(ctx context.Context, target execution.RepositoryTarget, destination string) (string, string, error) {
@@ -138,7 +142,7 @@ func (source *LocalGitSource) materializeTree(ctx context.Context, repositoryPat
 	if err := list.Start(); err != nil {
 		return errors.New("worker local Git source: start immutable tree listing")
 	}
-	entries, parseErr := readGitTree(ctx, stdout)
+	entries, parseErr := readGitTree(ctx, stdout, source.resources.MaxWorkspaceFiles, hardMaxGitTreeMetadataBytes)
 	if parseErr != nil && list.Process != nil {
 		_ = list.Process.Kill()
 	}
@@ -165,10 +169,11 @@ func (source *LocalGitSource) command(ctx context.Context, repositoryPath string
 	return command
 }
 
-func readGitTree(ctx context.Context, reader io.Reader) ([]gitTreeEntry, error) {
+func readGitTree(ctx context.Context, reader io.Reader, maxEntries, maxMetadataBytes int) ([]gitTreeEntry, error) {
 	buffered := bufio.NewReader(reader)
 	entries := make([]gitTreeEntry, 0, 1024)
 	seen := make(map[string]struct{})
+	metadataBytes := 0
 	for {
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -180,9 +185,13 @@ func readGitTree(ctx context.Context, reader io.Reader) ([]gitTreeEntry, error) 
 		if err != nil {
 			return nil, errors.New("worker local Git source: invalid immutable tree listing")
 		}
-		if len(entries) >= maxTreeEntries {
+		if len(entries) >= maxEntries {
 			return nil, errors.New("worker local Git source: repository tree exceeds entry limit")
 		}
+		if len(record) > maxMetadataBytes-metadataBytes {
+			return nil, errors.New("worker local Git source: repository tree exceeds metadata limit")
+		}
+		metadataBytes += len(record)
 		tab := bytes.IndexByte(record, '\t')
 		if tab < 1 || !utf8.Valid(record[tab+1:]) {
 			return nil, errors.New("worker local Git source: invalid immutable tree entry")
@@ -247,7 +256,7 @@ func (source *LocalGitSource) materializeBlobs(ctx context.Context, repositoryPa
 			break
 		}
 		size, err := strconv.ParseInt(fields[2], 10, 64)
-		if err != nil || size < 0 || size > maxTreeFileBytes || total > maxTreeTotal-size {
+		if err != nil || size < 0 || size > source.resources.MaxWorkspaceFile || total > source.resources.MaxWorkspaceBytes-size {
 			extractErr = errors.New("worker local Git source: repository tree exceeds file or total size limit")
 			break
 		}

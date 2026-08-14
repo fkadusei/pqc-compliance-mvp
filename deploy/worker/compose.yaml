@@ -1,0 +1,31 @@
+name: pqcscan-worker-evaluation
+
+services:
+  worker:
+    build:
+      context: ../..
+      dockerfile: deploy/worker/Dockerfile
+    restart: unless-stopped
+    init: true
+    read_only: true
+    user: "${PQC_WORKER_UID:-65532}:${PQC_WORKER_GID:-65532}"
+    command: ["run", "--config", "/etc/pqcscan/worker.json"]
+    volumes:
+      - "${PQC_WORKER_CONFIG_FILE:?set absolute PQC_WORKER_CONFIG_FILE}:/etc/pqcscan/worker.json:ro"
+      - "${PQC_WORKER_PRIVATE_DIR:?set absolute PQC_WORKER_PRIVATE_DIR}:/run/pqcscan-private:ro"
+      - "${PQC_WORKER_REPOSITORY_DIR:?set absolute PQC_WORKER_REPOSITORY_DIR}:/repositories:ro"
+      - "${PQC_WORKER_OUTBOX_DIR:?set absolute PQC_WORKER_OUTBOX_DIR}:/var/lib/pqcscan/outbox:rw"
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m,mode=0700,uid=${PQC_WORKER_UID:-65532},gid=${PQC_WORKER_GID:-65532}
+      - /var/lib/pqcscan/workspaces:rw,noexec,nosuid,nodev,size=512m,mode=0700,uid=${PQC_WORKER_UID:-65532},gid=${PQC_WORKER_GID:-65532}
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 128
+    mem_limit: 2g
+    mem_reservation: 512m
+    cpus: 2.0
+    stop_grace_period: 40s
+    ports:
+      - "127.0.0.1:${PQC_WORKER_HEALTH_PORT:-9090}:9090"

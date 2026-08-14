@@ -72,6 +72,30 @@ Acquisition, scan, cleanup, result-construction, signing, and outbox failures ar
 
 An upload failure is different: the already hybrid-signed result remains in the private outbox and is retried exactly. Before retry, the worker heartbeats the original lease. Confirmed cancellation removes the now-invalid pending result. If the lease is already closed or the heartbeat fails, the worker still resubmits only the exact stored object: the closed lease may mean the server committed the prior upload but its response was lost, and the original durable receipt is the authoritative recovery signal. A changed object remains rejected.
 
+## Resource policy and operational probes
+
+The `resources` configuration is operator-owned and cannot be supplied by a job. It sets a cooperative wall-clock runtime, workspace file/directory/count/byte limits, and outbox file/total-byte limits below compiled hard ceilings. The local Git adapter bounds tree metadata in memory and enforces the limits while reading immutable blobs; `WorkspaceAcquirer` independently walks every completed provider materialization before scanning. The outbox establishes total disk usage first and deserializes only the next result required by the one-job worker. Links, special files, quota excess, and inspection failures trigger cleanup and a closed failure path. Runtime exhaustion is reported only as `RESOURCE_GOVERNANCE/JOB_RUNTIME_EXCEEDED`; no local path or error text crosses the control-plane boundary. Every in-process adapter must honor cancellation; production deployment must additionally use an external container or workload deadline to terminate a faulty non-cooperative adapter.
+
+The worker health listener exposes only `GET|HEAD /livez`, `/readyz`, and `/metrics`. Readiness starts false, becomes true when supervision starts, and becomes false during shutdown or terminal supervisor failure. Metrics use a fixed event vocabulary and aggregate counters only; they contain no tenant, asset, owner, repository, job, lease, credential, provider error, or arbitrary label. Non-loopback binding requires `health.allow_non_loopback:true` and an external network policy.
+
+`deploy/worker/compose.yaml` is a hardened evaluation profile: non-root identity, read-only root filesystem, `no-new-privileges`, all capabilities dropped, bounded CPU/memory/PIDs, no-exec private tmpfs workspaces, explicit read-only configuration/credential/repository mounts, and a host-owned durable outbox. It does not provide production workload identity, egress allowlisting, encrypted outbox storage, image signing, or KMS/HSM signing.
+
+Validate and build this evaluation profile only after setting explicit absolute host paths. Running with the host user's numeric identity avoids creating outbox files owned by an unexpected account:
+
+```bash
+export PQC_WORKER_UID="$(id -u)"
+export PQC_WORKER_GID="$(id -g)"
+export PQC_WORKER_CONFIG_FILE="$PWD/config/worker.container.example.json"
+export PQC_WORKER_PRIVATE_DIR="$PWD/.worker-private"
+export PQC_WORKER_REPOSITORY_DIR="$PWD/.worker-repositories"
+export PQC_WORKER_OUTBOX_DIR="$PWD/.worker-outbox"
+
+docker compose -f deploy/worker/compose.yaml config --quiet
+docker compose -f deploy/worker/compose.yaml build worker
+```
+
+Create the three private host directories first with mode `0700`; do not reuse the checked-in example as an active configuration until every placeholder and mounted path has been replaced. The Compose profile is an evaluation artifact and should not be treated as a production deployment manifest.
+
 ## Shutdown behavior
 
 On `SIGINT` or `SIGTERM`, the worker leases no new job. An active lease cycle receives `shutdown_grace_seconds` to finish. After that, its context is cancelled and the process waits only `shutdown_abort_wait_seconds` more. This bounds shutdown without pretending an abandoned job succeeded. The already-persisted exact signed submission remains in the outbox and is retried first after restart.
@@ -83,6 +107,6 @@ On `SIGINT` or `SIGTERM`, the worker leases no new job. An active lease cycle re
 - Workspace and outbox roots must be private, non-symlink directories.
 - Ambient Git configuration/environment, prompts, redirects, job-provided URLs/paths, links, submodules, devices, and special tree entries fail closed.
 - Source is removed before signing or uploading. The outbox contains the complete signed result, not source or private keys.
-- Repository materialization is bounded to 200,000 entries, 100 MiB per file, and 1 GiB total. The scanner's lower evidence/file limits still apply after acquisition.
-- Container sandbox/resource enforcement, production provider credentials, production workload identity, production key custody, metrics/readiness, and deployment packaging remain the next P0 worker-hardening slice.
+- Repository and outbox ceilings are explicit operator policy below compiled hard limits; a second provider-independent workspace inspection prevents adapter bypass. The scanner's lower evidence/file limits still apply after acquisition.
+- The hardened container and probes are evaluation controls, not a complete production sandbox. Production provider credentials, workload identity, non-exportable key custody, restricted egress, signed images, and deployment packaging remain P0.
 - Until those controls exist, this executable is suitable for local integration and controlled evaluation—not production remote scanning.

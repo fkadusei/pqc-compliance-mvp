@@ -18,6 +18,7 @@ const (
 	FailureStageConstruct FailureStage = "CONSTRUCT_RESULT"
 	FailureStageSign      FailureStage = "SIGN_RESULT"
 	FailureStageOutbox    FailureStage = "PERSIST_OUTBOX"
+	FailureStageResource  FailureStage = "RESOURCE_GOVERNANCE"
 )
 
 type FailureCode string
@@ -30,6 +31,7 @@ const (
 	FailureResultInvalid     FailureCode = "RESULT_INVALID"
 	FailureSigning           FailureCode = "SIGNING_FAILED"
 	FailureOutbox            FailureCode = "OUTBOX_PERSIST_FAILED"
+	FailureRuntimeExceeded   FailureCode = "JOB_RUNTIME_EXCEEDED"
 )
 
 type FailureDisposition string
@@ -77,14 +79,17 @@ func ValidateJobFailureReport(report JobFailureReport) error {
 		return errors.New("validate job failure report: identifiers and positive lease attempt are required")
 	}
 	switch report.Stage {
-	case FailureStageAcquire, FailureStageScan, FailureStageCleanup, FailureStageConstruct, FailureStageSign, FailureStageOutbox:
+	case FailureStageAcquire, FailureStageScan, FailureStageCleanup, FailureStageConstruct, FailureStageSign, FailureStageOutbox, FailureStageResource:
 	default:
 		return errors.New("validate job failure report: unsupported failure stage")
 	}
 	switch report.Code {
-	case FailureTargetAcquisition, FailureTargetIdentity, FailureScan, FailureCleanup, FailureResultInvalid, FailureSigning, FailureOutbox:
+	case FailureTargetAcquisition, FailureTargetIdentity, FailureScan, FailureCleanup, FailureResultInvalid, FailureSigning, FailureOutbox, FailureRuntimeExceeded:
 	default:
 		return errors.New("validate job failure report: unsupported failure code")
+	}
+	if (report.Stage == FailureStageResource) != (report.Code == FailureRuntimeExceeded) {
+		return errors.New("validate job failure report: resource stage and runtime code must be paired")
 	}
 	return nil
 }

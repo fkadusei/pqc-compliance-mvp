@@ -8,11 +8,18 @@ func TestJobFailureReportUsesClosedSafeVocabulary(t *testing.T) {
 	if err := ValidateJobFailureReport(valid); err != nil {
 		t.Fatal(err)
 	}
+	runtimeLimit := valid
+	runtimeLimit.Stage, runtimeLimit.Code = FailureStageResource, FailureRuntimeExceeded
+	if err := ValidateJobFailureReport(runtimeLimit); err != nil {
+		t.Fatal(err)
+	}
 	invalid := []JobFailureReport{
 		{},
 		func() JobFailureReport { value := valid; value.Stage = "RUN_SHELL"; return value }(),
 		func() JobFailureReport { value := valid; value.Code = "PRIVATE KEY /customer/repo"; return value }(),
 		func() JobFailureReport { value := valid; value.LeaseAttempt = 0; return value }(),
+		func() JobFailureReport { value := valid; value.Code = FailureRuntimeExceeded; return value }(),
+		func() JobFailureReport { value := valid; value.Stage = FailureStageResource; return value }(),
 	}
 	for _, report := range invalid {
 		if ValidateJobFailureReport(report) == nil {

@@ -61,11 +61,12 @@ func run(ctx context.Context, args []string, output, errorOutput io.Writer) erro
 	if err != nil {
 		return err
 	}
-	supervisor, err := buildSupervisor(config, newJSONObserver(output))
+	monitor := newWorkerMonitor()
+	supervisor, err := buildSupervisor(config, observerGroup{newJSONObserver(output), monitor})
 	if err != nil {
 		return err
 	}
-	return supervisor.Serve(ctx)
+	return runWorkerServices(ctx, supervisor, config.Health, monitor)
 }
 
 func initDevelopment(args []string, output, errorOutput io.Writer) error {
@@ -215,6 +216,8 @@ type workerFileConfig struct {
 	ControlPlane     controlPlaneFileConfig `json:"control_plane"`
 	Runner           runnerFileConfig       `json:"runner"`
 	Storage          storageFileConfig      `json:"storage"`
+	Resources        resourceFileConfig     `json:"resources"`
+	Health           healthFileConfig       `json:"health"`
 	Signing          signingFileConfig      `json:"signing"`
 	RepositorySource repositorySourceConfig `json:"repository_source"`
 }
@@ -244,6 +247,20 @@ type storageFileConfig struct {
 	WorkspaceRoot    string `json:"workspace_root"`
 	OutboxDirectory  string `json:"outbox_directory"`
 	OutboxMaxEntries int    `json:"outbox_max_entries"`
+}
+
+type resourceFileConfig struct {
+	MaxJobRuntimeSeconds int   `json:"max_job_runtime_seconds"`
+	MaxWorkspaceFiles    int   `json:"max_workspace_files"`
+	MaxWorkspaceFile     int64 `json:"max_workspace_file_bytes"`
+	MaxWorkspaceBytes    int64 `json:"max_workspace_bytes"`
+	MaxOutboxFileBytes   int64 `json:"max_outbox_file_bytes"`
+	MaxOutboxBytes       int64 `json:"max_outbox_bytes"`
+}
+
+type healthFileConfig struct {
+	ListenAddress    string `json:"listen_address"`
+	AllowNonLoopback bool   `json:"allow_non_loopback"`
 }
 
 type signingFileConfig struct {
@@ -301,6 +318,21 @@ func buildSupervisor(config workerFileConfig, observer worker.LifecycleObserver)
 	if config.RepositorySource.Adapter != "local_git" {
 		return nil, errors.New("worker config: first slice supports only the local_git repository adapter")
 	}
+	if config.Resources.MaxJobRuntimeSeconds < 1 || config.Resources.MaxJobRuntimeSeconds > 24*60*60 {
+		return nil, errors.New("worker config: maximum job runtime must be between 1 second and 24 hours")
+	}
+	resources := worker.ResourcePolicy{
+		MaxJobRuntime:      time.Duration(config.Resources.MaxJobRuntimeSeconds) * time.Second,
+		MaxWorkspaceFiles:  config.Resources.MaxWorkspaceFiles,
+		MaxWorkspaceFile:   config.Resources.MaxWorkspaceFile,
+		MaxWorkspaceBytes:  config.Resources.MaxWorkspaceBytes,
+		MaxOutboxEntries:   config.Storage.OutboxMaxEntries,
+		MaxOutboxFileBytes: config.Resources.MaxOutboxFileBytes,
+		MaxOutboxBytes:     config.Resources.MaxOutboxBytes,
+	}
+	if err := worker.ValidateResourcePolicy(resources); err != nil {
+		return nil, err
+	}
 	tokenSource, err := worker.NewFileTokenSource(config.ControlPlane.TokenFile)
 	if err != nil {
 		return nil, err
@@ -313,15 +345,15 @@ func buildSupervisor(config workerFileConfig, observer worker.LifecycleObserver)
 	if err != nil {
 		return nil, err
 	}
-	source, err := worker.NewLocalGitSource(config.RepositorySource.GitBinary, config.RepositorySource.LocalRepositories)
+	source, err := worker.NewLocalGitSourceWithPolicy(config.RepositorySource.GitBinary, config.RepositorySource.LocalRepositories, resources)
 	if err != nil {
 		return nil, err
 	}
-	acquirer, err := worker.NewWorkspaceAcquirer(config.Storage.WorkspaceRoot, source)
+	acquirer, err := worker.NewWorkspaceAcquirerWithPolicy(config.Storage.WorkspaceRoot, source, resources)
 	if err != nil {
 		return nil, err
 	}
-	outbox, err := worker.NewFileOutbox(config.Storage.OutboxDirectory, config.Storage.OutboxMaxEntries)
+	outbox, err := worker.NewFileOutboxWithPolicy(config.Storage.OutboxDirectory, resources)
 	if err != nil {
 		return nil, err
 	}
@@ -337,6 +369,7 @@ func buildSupervisor(config workerFileConfig, observer worker.LifecycleObserver)
 		RunnerID: config.Runner.ID, Version: app.Version, Mode: config.Runner.Mode,
 		LeaseTTL:          time.Duration(config.Runner.LeaseTTLSeconds) * time.Second,
 		HeartbeatInterval: workerHeartbeatInterval(config.Runner),
+		Resources:         resources,
 		Now:               time.Now, NewID: randomID, Control: control, Acquirer: acquirer, Engine: scanEngine, Signer: signer, Outbox: outbox,
 	})
 	if err != nil {
