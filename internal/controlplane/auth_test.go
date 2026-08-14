@@ -43,6 +43,7 @@ func TestStaticAuthenticatorRejectsUnsafeConfiguration(t *testing.T) {
 		{"duplicate", []StaticCredential{{Token: strings.Repeat("a", 32), Principal: valid}, {Token: strings.Repeat("a", 32), Principal: valid}}},
 		{"invalid organization", []StaticCredential{{Token: strings.Repeat("a", 32), Principal: Principal{OrganizationID: "bad org", Subject: "runner-001", Type: PrincipalRunner, Roles: []string{RoleRunner}}}}},
 		{"runner without role", []StaticCredential{{Token: strings.Repeat("a", 32), Principal: Principal{OrganizationID: "org-001", Subject: "runner-001", Type: PrincipalRunner}}}},
+		{"broker without role", []StaticCredential{{Token: strings.Repeat("a", 32), Principal: Principal{OrganizationID: "org-001", Subject: "broker-001", Type: PrincipalCredentialBroker}}}},
 		{"unknown role", []StaticCredential{{Token: strings.Repeat("a", 32), Principal: Principal{OrganizationID: "org-001", Subject: "runner-001", Type: PrincipalRunner, Roles: []string{RoleRunner, "superuser"}}}}},
 	}
 	for _, test := range tests {

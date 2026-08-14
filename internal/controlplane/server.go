@@ -20,6 +20,7 @@ import (
 	"github.com/example/pqcscan/internal/evidence"
 	"github.com/example/pqcscan/internal/execution"
 	"github.com/example/pqcscan/internal/policyprofile"
+	"github.com/example/pqcscan/internal/providerauth"
 	"github.com/example/pqcscan/internal/storage/postgres"
 )
 
@@ -41,6 +42,7 @@ type Store interface {
 	RegisterRunnerKey(context.Context, string, execution.RunnerVerificationKey) error
 	RevokeRunnerKey(context.Context, string, string, string, string, time.Time) (time.Time, error)
 	LeaseNextJob(context.Context, string, string, string, execution.ExecutionMode, string, []execution.SignatureKeyRef, time.Time, time.Duration, execution.CompatibilityPolicy) (postgres.LeasedJob, error)
+	AuthorizeRepositoryCredential(context.Context, string, string, providerauth.RepositoryCredentialRequest, time.Time) (time.Time, error)
 	RenewLease(context.Context, string, string, string, string, uint64, time.Time, time.Duration) (execution.LeaseHeartbeat, error)
 	ReportJobFailure(context.Context, string, string, execution.JobFailureReport, time.Time, uint64) (execution.JobFailureDecision, error)
 	AcceptResult(context.Context, string, execution.ResultSubmission, time.Time, execution.CompatibilityPolicy) (execution.AcceptanceDecision, error)
@@ -111,6 +113,7 @@ func NewServer(config Config) (*Server, error) {
 	mux.Handle("POST /v1/runners/{runner_id}/keys", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.registerRunnerKey)))
 	mux.Handle("POST /v1/runners/{runner_id}/keys/{key_id}/revoke", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.revokeRunnerKey)))
 	mux.Handle("POST /v1/runner/leases", server.authorize(RoleRunner, PrincipalRunner, http.HandlerFunc(server.leaseJob)))
+	mux.Handle("POST /v1/credential-broker/repository-authorizations", server.authorize(RoleCredentialBroker, PrincipalCredentialBroker, http.HandlerFunc(server.authorizeRepositoryCredential)))
 	mux.Handle("POST /v1/runner/leases/{lease_id}/heartbeat", server.authorize(RoleRunner, PrincipalRunner, http.HandlerFunc(server.heartbeatLease)))
 	mux.Handle("POST /v1/runner/failures", server.authorize(RoleRunner, PrincipalRunner, http.HandlerFunc(server.reportJobFailure)))
 	mux.Handle("POST /v1/runner/results", server.authorize(RoleRunner, PrincipalRunner, http.HandlerFunc(server.acceptResult)))
@@ -360,8 +363,9 @@ type createJobRequest struct {
 }
 
 type leaseResponse struct {
-	Job   execution.ScanJob `json:"job"`
-	Lease leaseView         `json:"lease"`
+	Job              execution.ScanJob `json:"job"`
+	Lease            leaseView         `json:"lease"`
+	AcquisitionGrant string            `json:"acquisition_grant"`
 }
 
 type leaseView struct {
@@ -506,12 +510,36 @@ func (s *Server) leaseJob(writer http.ResponseWriter, request *http.Request) {
 		s.writeStoreError(writer, request, err)
 		return
 	}
-	writeJSON(writer, http.StatusOK, leaseResponse{Job: leased.Job, Lease: leaseView{
+	writeJSON(writer, http.StatusOK, leaseResponse{Job: leased.Job, AcquisitionGrant: leased.AcquisitionGrant, Lease: leaseView{
 		ID: leased.Lease.ID, Attempt: leased.Lease.Attempt, JobID: leased.Lease.JobID,
 		OrganizationID: leased.Lease.OrganizationID, RunnerID: leased.Lease.RunnerID,
 		SignatureProfile: leased.Lease.SignatureProfile, Signers: leased.Lease.Signers[:],
 		AcquiredAt: leased.Lease.AcquiredAt, ExpiresAt: leased.Lease.ExpiresAt,
 	}})
+}
+
+func (s *Server) authorizeRepositoryCredential(writer http.ResponseWriter, request *http.Request) {
+	principal := principalFrom(request)
+	var body providerauth.RepositoryCredentialRequest
+	if err := s.decodeJSON(writer, request, &body); err != nil {
+		return
+	}
+	if providerauth.ValidateRequest(body) != nil || body.Authority.OrganizationID != principal.OrganizationID {
+		writeAPIError(writer, request, http.StatusBadRequest, "invalid_request", "repository authorization request is invalid")
+		return
+	}
+	authorizedUntil, err := s.store.AuthorizeRepositoryCredential(request.Context(), principal.OrganizationID, principal.Subject, body, s.clock().UTC())
+	if errors.Is(err, postgres.ErrCredentialNotAuthorized) {
+		writeAPIError(writer, request, http.StatusForbidden, "not_authorized", "repository credential authority is not active")
+		return
+	}
+	if err != nil {
+		s.writeStoreError(writer, request, err)
+		return
+	}
+	writeJSON(writer, http.StatusOK, struct {
+		AuthorizedUntil time.Time `json:"authorized_until"`
+	}{AuthorizedUntil: authorizedUntil})
 }
 
 func (s *Server) heartbeatLease(writer http.ResponseWriter, request *http.Request) {

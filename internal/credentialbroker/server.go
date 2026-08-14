@@ -16,30 +16,43 @@ import (
 const maxBrokerRequestBytes int64 = 16 << 10
 
 type AuditEvent struct {
-	Code          string    `json:"event"`
-	Provider      string    `json:"provider"`
-	IntegrationID string    `json:"integration_id"`
-	RepositoryID  string    `json:"repository_id"`
-	IssuedAt      time.Time `json:"issued_at"`
-	ExpiresAt     time.Time `json:"expires_at"`
+	Code           string    `json:"event"`
+	Provider       string    `json:"provider"`
+	IntegrationID  string    `json:"integration_id"`
+	RepositoryID   string    `json:"repository_id"`
+	OrganizationID string    `json:"organization_id"`
+	RunnerID       string    `json:"runner_id"`
+	JobID          string    `json:"job_id"`
+	LeaseID        string    `json:"lease_id"`
+	LeaseAttempt   uint64    `json:"lease_attempt"`
+	CommitSHA      string    `json:"commit_sha"`
+	IssuedAt       time.Time `json:"issued_at"`
+	ExpiresAt      time.Time `json:"expires_at"`
 }
 
 type AuditSink interface {
 	Record(context.Context, AuditEvent) error
 }
 
-type BrokerHandler struct {
-	source providerauth.RepositoryCredentialSource
-	audit  AuditSink
-	now    func() time.Time
-	slots  chan struct{}
+var ErrLeaseNotAuthorized = errors.New("credential broker: lease authority is not active")
+
+type LeaseAuthorizer interface {
+	Authorize(context.Context, providerauth.RepositoryCredentialRequest) (time.Time, error)
 }
 
-func NewBrokerHandler(source providerauth.RepositoryCredentialSource, audit AuditSink, now func() time.Time, maximumConcurrent int) (*BrokerHandler, error) {
-	if source == nil || audit == nil || now == nil || maximumConcurrent < 1 || maximumConcurrent > 32 {
-		return nil, errors.New("credential broker server: source, audit, clock, and bounded concurrency are required")
+type BrokerHandler struct {
+	source     providerauth.RepositoryCredentialSource
+	authorizer LeaseAuthorizer
+	audit      AuditSink
+	now        func() time.Time
+	slots      chan struct{}
+}
+
+func NewBrokerHandler(source providerauth.RepositoryCredentialSource, authorizer LeaseAuthorizer, audit AuditSink, now func() time.Time, maximumConcurrent int) (*BrokerHandler, error) {
+	if source == nil || authorizer == nil || audit == nil || now == nil || maximumConcurrent < 1 || maximumConcurrent > 32 {
+		return nil, errors.New("credential broker server: source, lease authorizer, audit, clock, and bounded concurrency are required")
 	}
-	return &BrokerHandler{source: source, audit: audit, now: now, slots: make(chan struct{}, maximumConcurrent)}, nil
+	return &BrokerHandler{source: source, authorizer: authorizer, audit: audit, now: now, slots: make(chan struct{}, maximumConcurrent)}, nil
 }
 
 func (handler *BrokerHandler) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
@@ -78,6 +91,12 @@ func (handler *BrokerHandler) ServeHTTP(writer http.ResponseWriter, request *htt
 		writeBrokerError(writer, http.StatusBadRequest, "invalid_request")
 		return
 	}
+	now := handler.now().UTC()
+	authorizedUntil, err := handler.authorizer.Authorize(request.Context(), scope)
+	if err != nil || authorizedUntil.IsZero() || !authorizedUntil.After(now.Add(30*time.Second)) || authorizedUntil.After(now.Add(65*time.Minute)) {
+		writeBrokerError(writer, http.StatusForbidden, "not_authorized")
+		return
+	}
 	credential, err := handler.source.Credential(request.Context(), scope)
 	if err != nil {
 		if errors.Is(err, ErrRepositoryNotGoverned) {
@@ -87,13 +106,18 @@ func (handler *BrokerHandler) ServeHTTP(writer http.ResponseWriter, request *htt
 		writeBrokerError(writer, http.StatusBadGateway, "issuer_unavailable")
 		return
 	}
-	now := handler.now().UTC()
+	if credential.ExpiresAt.After(authorizedUntil) {
+		credential.ExpiresAt = authorizedUntil
+	}
 	if err := providerauth.ValidateCredential(credential, now); err != nil {
 		writeBrokerError(writer, http.StatusBadGateway, "issuer_unavailable")
 		return
 	}
+	authority := scope.Authority
 	if err := handler.audit.Record(request.Context(), AuditEvent{Code: "repository_credential_issued", Provider: scope.Provider,
-		IntegrationID: scope.IntegrationID, RepositoryID: scope.RepositoryID, IssuedAt: now, ExpiresAt: credential.ExpiresAt}); err != nil {
+		IntegrationID: scope.IntegrationID, RepositoryID: scope.RepositoryID, OrganizationID: authority.OrganizationID,
+		RunnerID: authority.RunnerID, JobID: authority.JobID, LeaseID: authority.LeaseID, LeaseAttempt: authority.LeaseAttempt,
+		CommitSHA: authority.CommitSHA, IssuedAt: now, ExpiresAt: credential.ExpiresAt}); err != nil {
 		writeBrokerError(writer, http.StatusServiceUnavailable, "audit_unavailable")
 		return
 	}

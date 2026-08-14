@@ -23,8 +23,12 @@ type staticJWTSource struct {
 func (source staticJWTSource) JWT(context.Context) (string, error) { return source.token, source.err }
 
 func governedRequest() providerauth.RepositoryCredentialRequest {
-	return providerauth.RepositoryCredentialRequest{Provider: providerauth.ProviderGitHub, IntegrationID: "github-001",
-		RepositoryID: "acme/payments", Permission: providerauth.PermissionReadRepositoryContents}
+	return providerauth.RepositoryCredentialRequest{SchemaVersion: providerauth.RepositoryCredentialRequestSchemaVersion,
+		Provider: providerauth.ProviderGitHub, IntegrationID: "github-001", RepositoryID: "acme/payments",
+		Permission: providerauth.PermissionReadRepositoryContents,
+		Authority: providerauth.RepositoryAuthority{OrganizationID: "org-001", RunnerID: "runner-001", JobID: "job-001",
+			LeaseID: "lease-001", LeaseAttempt: 1, CommitSHA: "0123456789abcdef0123456789abcdef01234567",
+			AcquisitionGrant: "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY"}}
 }
 
 func installationTokenSourceForTest(t *testing.T, server *httptest.Server, jwt AppJWTSource, now func() time.Time) *GitHubInstallationTokenSource {
@@ -80,6 +84,14 @@ func TestGitHubInstallationTokenSourceRequestsExactReadAuthorityAndCaches(t *tes
 	}
 	if requests.Load() != 1 {
 		t.Fatalf("installation token requests=%d", requests.Load())
+	}
+	otherLease := governedRequest()
+	otherLease.Authority.LeaseID = "lease-002"
+	if _, err := source.Credential(t.Context(), otherLease); err != nil {
+		t.Fatal(err)
+	}
+	if requests.Load() != 2 {
+		t.Fatalf("credential cache crossed lease authority: requests=%d", requests.Load())
 	}
 }
 

@@ -48,7 +48,7 @@ func TestUnixCredentialBrokerRequestsOnlyGovernedReadScope(t *testing.T) {
 		if err := decoder.Decode(&scope); err != nil {
 			t.Error(err)
 		}
-		want := RepositoryCredentialRequest{Provider: ProviderGitHub, IntegrationID: "github-001", RepositoryID: "example/payments", Permission: PermissionReadRepositoryContents}
+		want := validRepositoryCredentialRequest()
 		if scope != want {
 			t.Errorf("credential scope=%+v want=%+v", scope, want)
 		}
@@ -62,7 +62,7 @@ func TestUnixCredentialBrokerRequestsOnlyGovernedReadScope(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	credential, err := broker.Credential(t.Context(), RepositoryCredentialRequest{Provider: ProviderGitHub, IntegrationID: "github-001", RepositoryID: "example/payments", Permission: PermissionReadRepositoryContents})
+	credential, err := broker.Credential(t.Context(), validRepositoryCredentialRequest())
 	if err != nil || credential.AccessToken != token || !credential.ExpiresAt.Equal(expiresAt) {
 		t.Fatalf("credential=%+v error=%v", credential, err)
 	}
@@ -136,7 +136,7 @@ func TestUnixCredentialBrokerRejectsUntrustedResponses(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	scope := RepositoryCredentialRequest{Provider: ProviderGitHub, IntegrationID: "github-001", RepositoryID: "example/payments", Permission: PermissionReadRepositoryContents}
+	scope := validRepositoryCredentialRequest()
 	for _, testMode := range []string{"status", "media", "unknown", "trailing", "oversize"} {
 		t.Run(testMode, func(t *testing.T) {
 			mode = testMode

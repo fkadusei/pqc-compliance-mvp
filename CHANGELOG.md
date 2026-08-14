@@ -2,8 +2,12 @@
 
 ## Unreleased
 
+- Added repository credential contract 2.0 with exact organization, runner, job, lease, attempt, integration, repository, immutable-commit, and 256-bit acquisition-capability binding. PostgreSQL persists only the SHA3-384 capability digest, enforces active/unexpired/uncancelled authority and a 32-use ceiling, and audits authorization/denial without secrets.
+- Added a separately authenticated credential-broker control-plane authorization endpoint, worker authority propagation, full-lease provider-token cache isolation, cancellation denial, strict role/tenant enforcement, migrations 013–014, ADR 0044, and adversarial/live PostgreSQL coverage.
+- Added a permanent `make test-local` cloud-free release gate plus documented local/production adapter profiles. The same schemas, authorization, scanner, policy, and result logic run locally; production replaces only development identity, transport, key-custody, audit, provider, database, and packaging adapters.
+
 - Added `pqcscan-credential-broker`, an isolated Unix-socket GitHub App installation-token service. Governed mappings bind integration/repository IDs to one installation and numeric repository; every provider request explicitly contains one repository ID and contents-read permission.
-- Added a replaceable RS256 App-digest signer, GitHub-compliant bounded JWT claims, exact returned permission/repository verification, per-repository memory-only token caching, bounded concurrency/HTTP, fail-closed token-free audit, strict configuration, build target, mock end-to-end worker/broker/provider coverage, ADR 0043, and an operations guide.
+- Added a replaceable RS256 App-digest signer, GitHub-compliant bounded JWT claims, exact returned permission/repository verification, memory-only token caching, bounded concurrency/HTTP, fail-closed token-free audit, strict configuration, build target, mock end-to-end worker/broker/provider coverage, ADR 0043, and an operations guide.
 - Added the explicit evaluation-only `development_rsa_file` broker signer with bounded stable `0600` key loading and weak/wrong/symlink/public-file rejection. GitHub mandates RSA App JWTs; PQCScan results remain hybrid ML-DSA-65 plus Ed25519. Production non-exportable App custody and authenticated broker peers remain required.
 
 - Added a governed `github_api` repository acquisition adapter alongside `local_git`. Operator-owned integration/repository mappings select the provider repository; jobs cannot supply URLs, accounts, paths, tokens, or permissions.

@@ -14,8 +14,6 @@ import (
 	"strconv"
 	"strings"
 	"unicode/utf8"
-
-	"github.com/example/pqcscan/internal/execution"
 )
 
 var (
@@ -99,7 +97,8 @@ func NewLocalGitSourceWithPolicy(gitBinary string, repositories []LocalGitReposi
 	return &LocalGitSource{gitBinary: filepath.Clean(resolvedGit), repositories: configured, resources: resources}, nil
 }
 
-func (source *LocalGitSource) Materialize(ctx context.Context, target execution.RepositoryTarget, destination string) (string, string, error) {
+func (source *LocalGitSource) Materialize(ctx context.Context, request RepositoryAcquisitionRequest, destination string) (string, string, error) {
+	target := request.Target
 	if err := ctx.Err(); err != nil {
 		return "", "", err
 	}

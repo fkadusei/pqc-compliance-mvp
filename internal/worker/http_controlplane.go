@@ -93,8 +93,9 @@ func (control *HTTPControlPlane) Lease(ctx context.Context, request LeaseRequest
 		return nil, fmt.Errorf("worker HTTP client: lease returned HTTP %d", response.StatusCode)
 	}
 	var payload struct {
-		Job   execution.ScanJob `json:"job"`
-		Lease struct {
+		Job              execution.ScanJob `json:"job"`
+		AcquisitionGrant string            `json:"acquisition_grant"`
+		Lease            struct {
 			ID               string                      `json:"id"`
 			Attempt          uint64                      `json:"attempt"`
 			JobID            string                      `json:"job_id"`
@@ -116,7 +117,7 @@ func (control *HTTPControlPlane) Lease(ctx context.Context, request LeaseRequest
 		return nil, fmt.Errorf("worker HTTP client: invalid lease signer profile: %w", err)
 	}
 	signers := [2]execution.SignatureKeyRef{payload.Lease.Signers[0], payload.Lease.Signers[1]}
-	return &LeaseGrant{Job: payload.Job, Lease: execution.ResultLease{
+	return &LeaseGrant{Job: payload.Job, AcquisitionGrant: payload.AcquisitionGrant, Lease: execution.ResultLease{
 		ID: payload.Lease.ID, Attempt: payload.Lease.Attempt, JobID: payload.Lease.JobID,
 		OrganizationID: payload.Lease.OrganizationID, RunnerID: payload.Lease.RunnerID,
 		SignatureProfile: payload.Lease.SignatureProfile, Signers: signers,

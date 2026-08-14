@@ -19,6 +19,7 @@ import (
 	"github.com/example/pqcscan/internal/engine"
 	"github.com/example/pqcscan/internal/execution"
 	"github.com/example/pqcscan/internal/model"
+	"github.com/example/pqcscan/internal/providerauth"
 )
 
 var (
@@ -36,8 +37,9 @@ type LeaseRequest struct {
 }
 
 type LeaseGrant struct {
-	Job   execution.ScanJob
-	Lease execution.ResultLease
+	Job              execution.ScanJob
+	Lease            execution.ResultLease
+	AcquisitionGrant string
 }
 
 type HeartbeatRequest struct {
@@ -65,7 +67,7 @@ type AcquiredRepository struct {
 // accepting a URL, credential, or local path from the job. Implementations own
 // credential resolution and must return a private, immutable materialization.
 type RepositoryAcquirer interface {
-	Acquire(context.Context, execution.RepositoryTarget) (AcquiredRepository, error)
+	Acquire(context.Context, RepositoryAcquisitionRequest) (AcquiredRepository, error)
 }
 
 type RepositoryEngine interface {
@@ -227,7 +229,11 @@ func (runner *Runner) executeGrant(ctx context.Context, grant LeaseGrant) (RunRe
 	defer session.stop()
 	jobContext := session.context
 
-	acquired, err := runner.config.Acquirer.Acquire(jobContext, *grant.Job.Target.Repository)
+	target := *grant.Job.Target.Repository
+	authority := providerauth.RepositoryAuthority{OrganizationID: grant.Job.OrganizationID, RunnerID: runner.config.RunnerID,
+		JobID: grant.Job.JobID, LeaseID: grant.Lease.ID, LeaseAttempt: grant.Lease.Attempt,
+		CommitSHA: target.CommitSHA, AcquisitionGrant: grant.AcquisitionGrant}
+	acquired, err := runner.config.Acquirer.Acquire(jobContext, RepositoryAcquisitionRequest{Target: target, Authority: authority})
 	if err != nil {
 		return runner.handleExecutionFailure(ctx, session, grant, execution.FailureStageAcquire, execution.FailureTargetAcquisition, true, err)
 	}
@@ -478,6 +484,13 @@ func (runner *Runner) validateGrant(grant LeaseGrant) error {
 	}
 	if grant.Job.Target.Kind != "repository" || grant.Job.Target.Repository == nil {
 		return errors.New("worker: this worker slice supports repository jobs only")
+	}
+	target := grant.Job.Target.Repository
+	authority := providerauth.RepositoryAuthority{OrganizationID: grant.Job.OrganizationID, RunnerID: runner.config.RunnerID,
+		JobID: grant.Job.JobID, LeaseID: lease.ID, LeaseAttempt: lease.Attempt, CommitSHA: target.CommitSHA,
+		AcquisitionGrant: grant.AcquisitionGrant}
+	if providerauth.ValidateAuthority(authority) != nil {
+		return errors.New("worker: lease does not contain a valid repository acquisition capability")
 	}
 	return nil
 }

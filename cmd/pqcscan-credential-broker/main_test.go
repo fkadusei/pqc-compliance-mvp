@@ -17,8 +17,44 @@ import (
 	"time"
 
 	"github.com/example/pqcscan/internal/credentialbroker"
+	"github.com/example/pqcscan/internal/providerauth"
 	"github.com/example/pqcscan/internal/worker"
 )
+
+func testControlPlaneConfig(t *testing.T) controlPlaneConfig {
+	t.Helper()
+	token := strings.Repeat("b", 32)
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if request.URL.Path != "/v1/credential-broker/repository-authorizations" || request.Header.Get("Authorization") != "Bearer "+token {
+			http.Error(writer, "forbidden", http.StatusForbidden)
+			return
+		}
+		var scope providerauth.RepositoryCredentialRequest
+		decoder := json.NewDecoder(request.Body)
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&scope); err != nil || providerauth.ValidateRequest(scope) != nil {
+			http.Error(writer, "invalid", http.StatusBadRequest)
+			return
+		}
+		writer.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(writer).Encode(map[string]any{"authorized_until": time.Now().UTC().Add(30 * time.Minute)})
+	}))
+	t.Cleanup(server.Close)
+	tokenPath := filepath.Join(t.TempDir(), "broker-control-token")
+	if err := os.WriteFile(tokenPath, []byte(token+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return controlPlaneConfig{BaseURL: server.URL, AllowPlaintextLoopback: true, TokenFile: tokenPath, RequestTimeoutSeconds: 2}
+}
+
+func testRepositoryCredentialRequest() worker.RepositoryCredentialRequest {
+	return worker.RepositoryCredentialRequest{SchemaVersion: providerauth.RepositoryCredentialRequestSchemaVersion,
+		Provider: worker.ProviderGitHub, IntegrationID: "github-001", RepositoryID: "acme/payments",
+		Permission: worker.PermissionReadRepositoryContents,
+		Authority: providerauth.RepositoryAuthority{OrganizationID: "org-001", RunnerID: "runner-001", JobID: "job-001",
+			LeaseID: "lease-001", LeaseAttempt: 1, CommitSHA: "0123456789abcdef0123456789abcdef01234567",
+			AcquisitionGrant: "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY"}}
+}
 
 func TestBrokerVersionAndUsage(t *testing.T) {
 	var output bytes.Buffer
@@ -35,7 +71,7 @@ func TestCredentialBrokerExampleLoadsStrictly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if config.SchemaVersion != "1.0.0" || config.Signing.Adapter != "development_rsa_file" || len(config.GitHub.Repositories) != 1 || config.GitHub.Repositories[0].ProviderRepositoryID < 1 {
+	if config.SchemaVersion != "2.0.0" || config.ControlPlane.TokenFile == "" || config.Signing.Adapter != "development_rsa_file" || len(config.GitHub.Repositories) != 1 || config.GitHub.Repositories[0].ProviderRepositoryID < 1 {
 		t.Fatalf("invalid example config: %+v", config)
 	}
 	path := filepath.Join(t.TempDir(), "broker.json")
@@ -67,6 +103,7 @@ func TestBuildHandlerAcceptsGovernedEvaluationConfiguration(t *testing.T) {
 	defer server.Close()
 	config := fileConfig{
 		MaximumConcurrentRequests: 2,
+		ControlPlane:              testControlPlaneConfig(t),
 		Signing:                   signingConfig{Adapter: "development_rsa_file", DevelopmentKeyFile: keyPath},
 		GitHub: githubConfig{APIBaseURL: server.URL, APIVersion: "2026-03-10", AllowPlaintextLoopback: true,
 			RequestTimeoutSeconds: 2, AppClientID: "Iv1.example",
@@ -134,6 +171,7 @@ func TestWorkerClientToBrokerToGitHubIssuerLifecycle(t *testing.T) {
 	var audit bytes.Buffer
 	config := fileConfig{
 		MaximumConcurrentRequests: 2,
+		ControlPlane:              testControlPlaneConfig(t),
 		Signing:                   signingConfig{Adapter: "development_rsa_file", DevelopmentKeyFile: keyPath},
 		GitHub: githubConfig{APIBaseURL: provider.URL, APIVersion: "2026-03-10", AllowPlaintextLoopback: true,
 			RequestTimeoutSeconds: 2, AppClientID: "Iv1.example",
@@ -167,8 +205,7 @@ func TestWorkerClientToBrokerToGitHubIssuerLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	credential, err := client.Credential(t.Context(), worker.RepositoryCredentialRequest{Provider: worker.ProviderGitHub,
-		IntegrationID: "github-001", RepositoryID: "acme/payments", Permission: worker.PermissionReadRepositoryContents})
+	credential, err := client.Credential(t.Context(), testRepositoryCredentialRequest())
 	if err != nil || credential.AccessToken != token {
 		t.Fatalf("credential=%+v error=%v", credential, err)
 	}

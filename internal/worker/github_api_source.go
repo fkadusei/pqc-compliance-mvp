@@ -23,7 +23,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/example/pqcscan/internal/execution"
+	"github.com/example/pqcscan/internal/providerauth"
 )
 
 const (
@@ -169,7 +169,8 @@ func validateGitHubAPIBaseURL(raw string, allowPlaintextLoopback bool) (*url.URL
 	return baseURL, nil
 }
 
-func (source *GitHubAPISource) Materialize(ctx context.Context, target execution.RepositoryTarget, destination string) (string, string, error) {
+func (source *GitHubAPISource) Materialize(ctx context.Context, request RepositoryAcquisitionRequest, destination string) (string, string, error) {
+	target := request.Target
 	if err := ctx.Err(); err != nil {
 		return "", "", err
 	}
@@ -183,8 +184,9 @@ func (source *GitHubAPISource) Materialize(ctx context.Context, target execution
 	if err := requireEmptyPrivateDirectory(destination); err != nil {
 		return "", "", err
 	}
-	scope := RepositoryCredentialRequest{Provider: ProviderGitHub, IntegrationID: target.IntegrationID,
-		RepositoryID: target.RepositoryID, Permission: PermissionReadRepositoryContents}
+	scope := RepositoryCredentialRequest{SchemaVersion: providerauth.RepositoryCredentialRequestSchemaVersion,
+		Provider: ProviderGitHub, IntegrationID: target.IntegrationID, RepositoryID: target.RepositoryID,
+		Permission: PermissionReadRepositoryContents, Authority: request.Authority}
 	session := &githubCredentialSession{source: source.credentials, scope: scope, now: source.now}
 	treeSHA, err := source.resolveCommit(ctx, repository, target.CommitSHA, session)
 	if err != nil {

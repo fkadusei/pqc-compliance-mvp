@@ -23,9 +23,9 @@ func TestLocalGitSourceMaterializesExactAllowlistedCommit(t *testing.T) {
 	if err := os.Mkdir(destination, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	repositoryID, gotCommit, err := source.Materialize(t.Context(), execution.RepositoryTarget{
+	repositoryID, gotCommit, err := source.Materialize(t.Context(), acquisitionRequest(execution.RepositoryTarget{
 		IntegrationID: "local-001", RepositoryID: "example/payments", Ref: "refs/heads/main", CommitSHA: commit,
-	}, destination)
+	}), destination)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,10 +58,10 @@ func TestLocalGitSourceRejectsUnknownTargetsAndUnsafeEntries(t *testing.T) {
 	if err := os.Mkdir(destination, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := source.Materialize(t.Context(), execution.RepositoryTarget{IntegrationID: "local-001", RepositoryID: "example/other", CommitSHA: commit}, destination); err == nil || !strings.Contains(err.Error(), "allowlist") {
+	if _, _, err := source.Materialize(t.Context(), acquisitionRequest(execution.RepositoryTarget{IntegrationID: "local-001", RepositoryID: "example/other", CommitSHA: commit}), destination); err == nil || !strings.Contains(err.Error(), "allowlist") {
 		t.Fatalf("unknown repository error=%v", err)
 	}
-	if _, _, err := source.Materialize(t.Context(), execution.RepositoryTarget{IntegrationID: "local-001", RepositoryID: "example/payments", CommitSHA: strings.Repeat("f", 40)}, destination); err == nil || !strings.Contains(err.Error(), "unavailable") {
+	if _, _, err := source.Materialize(t.Context(), acquisitionRequest(execution.RepositoryTarget{IntegrationID: "local-001", RepositoryID: "example/payments", CommitSHA: strings.Repeat("f", 40)}), destination); err == nil || !strings.Contains(err.Error(), "unavailable") {
 		t.Fatalf("unknown commit error=%v", err)
 	}
 
@@ -77,7 +77,7 @@ func TestLocalGitSourceRejectsUnknownTargetsAndUnsafeEntries(t *testing.T) {
 	if err := os.Mkdir(linkedDestination, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := linkedSource.Materialize(t.Context(), execution.RepositoryTarget{IntegrationID: "local-002", RepositoryID: "example/linked", CommitSHA: linkedCommit}, linkedDestination); err == nil || !strings.Contains(err.Error(), "links") {
+	if _, _, err := linkedSource.Materialize(t.Context(), acquisitionRequest(execution.RepositoryTarget{IntegrationID: "local-002", RepositoryID: "example/linked", CommitSHA: linkedCommit}), linkedDestination); err == nil || !strings.Contains(err.Error(), "links") {
 		t.Fatalf("symlink archive entry error=%v", err)
 	}
 }
@@ -101,7 +101,7 @@ func TestLocalGitSourceDoesNotHonorRepositoryExportIgnore(t *testing.T) {
 	if err := os.Mkdir(destination, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := source.Materialize(t.Context(), execution.RepositoryTarget{IntegrationID: "local-001", RepositoryID: "example/payments", CommitSHA: commit}, destination); err != nil {
+	if _, _, err := source.Materialize(t.Context(), acquisitionRequest(execution.RepositoryTarget{IntegrationID: "local-001", RepositoryID: "example/payments", CommitSHA: commit}), destination); err != nil {
 		t.Fatal(err)
 	}
 	if body, err := os.ReadFile(filepath.Join(destination, "hidden.go")); err != nil || string(body) != "package hidden\n" {

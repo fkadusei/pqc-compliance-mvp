@@ -40,6 +40,15 @@ type recordingAuditSink struct {
 	err    error
 }
 
+type fakeLeaseAuthorizer struct {
+	expiresAt time.Time
+	err       error
+}
+
+func (authorizer fakeLeaseAuthorizer) Authorize(context.Context, providerauth.RepositoryCredentialRequest) (time.Time, error) {
+	return authorizer.expiresAt, authorizer.err
+}
+
 func (sink *recordingAuditSink) Record(_ context.Context, event AuditEvent) error {
 	sink.events = append(sink.events, event)
 	return sink.err
@@ -58,7 +67,7 @@ func TestBrokerHandlerReturnsAuditedCredentialWithSecurityHeaders(t *testing.T) 
 	now := time.Now().UTC().Truncate(time.Second)
 	credential := providerauth.ShortLivedCredential{AccessToken: "ghs_broker-response-token", ExpiresAt: now.Add(time.Hour)}
 	audit := &recordingAuditSink{}
-	handler, err := NewBrokerHandler(&fakeCredentialSource{credential: credential}, audit, func() time.Time { return now }, 2)
+	handler, err := NewBrokerHandler(&fakeCredentialSource{credential: credential}, fakeLeaseAuthorizer{expiresAt: now.Add(30 * time.Minute)}, audit, func() time.Time { return now }, 2)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +82,7 @@ func TestBrokerHandlerReturnsAuditedCredentialWithSecurityHeaders(t *testing.T) 
 	if err := json.Unmarshal(response.Body.Bytes(), &got); err != nil || got.AccessToken != credential.AccessToken {
 		t.Fatalf("credential=%+v error=%v", got, err)
 	}
-	if len(audit.events) != 1 || audit.events[0].RepositoryID != "acme/payments" || audit.events[0].ExpiresAt != credential.ExpiresAt {
+	if len(audit.events) != 1 || audit.events[0].RepositoryID != "acme/payments" || !audit.events[0].ExpiresAt.Equal(now.Add(30*time.Minute)) || audit.events[0].LeaseID != "lease-001" {
 		t.Fatalf("audit=%+v", audit.events)
 	}
 }
@@ -82,14 +91,15 @@ func TestBrokerHandlerFailsClosedWithoutExposingSecrets(t *testing.T) {
 	now := time.Now().UTC()
 	secret := "ghs_never-return-on-error"
 	tests := []struct {
-		name       string
-		method     string
-		path       string
-		mediaType  string
-		body       []byte
-		sourceErr  error
-		auditErr   error
-		wantStatus int
+		name         string
+		method       string
+		path         string
+		mediaType    string
+		body         []byte
+		sourceErr    error
+		auditErr     error
+		authorizeErr error
+		wantStatus   int
 	}{
 		{name: "method", method: http.MethodGet, path: "/v1/repository-credentials", mediaType: "application/json", body: validBrokerBody(t), wantStatus: http.StatusNotFound},
 		{name: "query", method: http.MethodPost, path: "/v1/repository-credentials?debug=true", mediaType: "application/json", body: validBrokerBody(t), wantStatus: http.StatusNotFound},
@@ -97,13 +107,14 @@ func TestBrokerHandlerFailsClosedWithoutExposingSecrets(t *testing.T) {
 		{name: "unknown field", method: http.MethodPost, path: "/v1/repository-credentials", mediaType: "application/json", body: []byte(`{"provider":"github","unknown":true}`), wantStatus: http.StatusBadRequest},
 		{name: "extra permission", method: http.MethodPost, path: "/v1/repository-credentials", mediaType: "application/json", body: []byte(`{"provider":"github","integration_id":"github-001","repository_id":"acme/payments","permission":"administration:write"}`), wantStatus: http.StatusBadRequest},
 		{name: "unknown mapping", method: http.MethodPost, path: "/v1/repository-credentials", mediaType: "application/json", body: validBrokerBody(t), sourceErr: ErrRepositoryNotGoverned, wantStatus: http.StatusForbidden},
+		{name: "inactive lease", method: http.MethodPost, path: "/v1/repository-credentials", mediaType: "application/json", body: validBrokerBody(t), authorizeErr: ErrLeaseNotAuthorized, wantStatus: http.StatusForbidden},
 		{name: "issuer error", method: http.MethodPost, path: "/v1/repository-credentials", mediaType: "application/json", body: validBrokerBody(t), sourceErr: errors.New("provider error " + secret), wantStatus: http.StatusBadGateway},
 		{name: "audit error", method: http.MethodPost, path: "/v1/repository-credentials", mediaType: "application/json", body: validBrokerBody(t), auditErr: errors.New("audit error " + secret), wantStatus: http.StatusServiceUnavailable},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			audit := &recordingAuditSink{err: test.auditErr}
-			handler, err := NewBrokerHandler(&fakeCredentialSource{credential: providerauth.ShortLivedCredential{AccessToken: secret, ExpiresAt: now.Add(time.Hour)}, err: test.sourceErr}, audit, func() time.Time { return now }, 1)
+			handler, err := NewBrokerHandler(&fakeCredentialSource{credential: providerauth.ShortLivedCredential{AccessToken: secret, ExpiresAt: now.Add(time.Hour)}, err: test.sourceErr}, fakeLeaseAuthorizer{expiresAt: now.Add(time.Hour), err: test.authorizeErr}, audit, func() time.Time { return now }, 1)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -121,7 +132,7 @@ func TestBrokerHandlerFailsClosedWithoutExposingSecrets(t *testing.T) {
 func TestBrokerHandlerRejectsExcessConcurrency(t *testing.T) {
 	now := time.Now().UTC()
 	source := &fakeCredentialSource{credential: providerauth.ShortLivedCredential{AccessToken: "ghs_concurrency-token", ExpiresAt: now.Add(time.Hour)}, started: make(chan struct{}), release: make(chan struct{})}
-	handler, err := NewBrokerHandler(source, &recordingAuditSink{}, func() time.Time { return now }, 1)
+	handler, err := NewBrokerHandler(source, fakeLeaseAuthorizer{expiresAt: now.Add(time.Hour)}, &recordingAuditSink{}, func() time.Time { return now }, 1)
 	if err != nil {
 		t.Fatal(err)
 	}

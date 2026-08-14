@@ -23,6 +23,7 @@ import (
 )
 
 const maxBrokerConfigBytes int64 = 1 << 20
+const maxBrokerTokenBytes int64 = 4096
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -87,11 +88,19 @@ func run(ctx context.Context, args []string, output, errorOutput io.Writer) erro
 }
 
 type fileConfig struct {
-	SchemaVersion             string        `json:"schema_version"`
-	ListenSocket              string        `json:"listen_socket"`
-	MaximumConcurrentRequests int           `json:"maximum_concurrent_requests"`
-	Signing                   signingConfig `json:"signing"`
-	GitHub                    githubConfig  `json:"github"`
+	SchemaVersion             string             `json:"schema_version"`
+	ListenSocket              string             `json:"listen_socket"`
+	MaximumConcurrentRequests int                `json:"maximum_concurrent_requests"`
+	ControlPlane              controlPlaneConfig `json:"control_plane"`
+	Signing                   signingConfig      `json:"signing"`
+	GitHub                    githubConfig       `json:"github"`
+}
+
+type controlPlaneConfig struct {
+	BaseURL                string `json:"base_url"`
+	AllowPlaintextLoopback bool   `json:"allow_plaintext_loopback"`
+	TokenFile              string `json:"token_file"`
+	RequestTimeoutSeconds  int    `json:"request_timeout_seconds"`
 }
 
 type signingConfig struct {
@@ -133,7 +142,7 @@ func loadConfig(path string) (fileConfig, error) {
 	if err := decoder.Decode(&config); err != nil {
 		return fileConfig{}, errors.New("credential broker config: invalid JSON")
 	}
-	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) || config.SchemaVersion != "1.0.0" {
+	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) || config.SchemaVersion != "2.0.0" {
 		return fileConfig{}, errors.New("credential broker config: unsupported or trailing configuration")
 	}
 	return config, nil
@@ -145,6 +154,20 @@ func buildHandler(config fileConfig, audit credentialbroker.AuditSink) (*credent
 	}
 	if config.GitHub.RequestTimeoutSeconds < 1 || config.GitHub.RequestTimeoutSeconds > 120 {
 		return nil, errors.New("credential broker config: GitHub timeout is outside reviewed bounds")
+	}
+	if config.ControlPlane.RequestTimeoutSeconds < 1 || config.ControlPlane.RequestTimeoutSeconds > 60 {
+		return nil, errors.New("credential broker config: control-plane timeout is outside reviewed bounds")
+	}
+	tokenSource, err := newFileTokenSource(config.ControlPlane.TokenFile)
+	if err != nil {
+		return nil, err
+	}
+	authorizer, err := credentialbroker.NewHTTPLeaseAuthorizer(credentialbroker.HTTPLeaseAuthorizerConfig{
+		BaseURL: config.ControlPlane.BaseURL, AllowPlaintextLoopback: config.ControlPlane.AllowPlaintextLoopback,
+		Client: &http.Client{Timeout: time.Duration(config.ControlPlane.RequestTimeoutSeconds) * time.Second}, TokenSource: tokenSource,
+	})
+	if err != nil {
+		return nil, err
 	}
 	signer, err := credentialbroker.NewDevelopmentRSAFileSigner(config.Signing.DevelopmentKeyFile)
 	if err != nil {
@@ -163,7 +186,47 @@ func buildHandler(config fileConfig, audit credentialbroker.AuditSink) (*credent
 	if err != nil {
 		return nil, err
 	}
-	return credentialbroker.NewBrokerHandler(issuer, audit, time.Now, config.MaximumConcurrentRequests)
+	return credentialbroker.NewBrokerHandler(issuer, authorizer, audit, time.Now, config.MaximumConcurrentRequests)
+}
+
+func newFileTokenSource(path string) (credentialbroker.BrokerTokenSource, error) {
+	absolute, err := filepath.Abs(strings.TrimSpace(path))
+	if err != nil || strings.TrimSpace(path) == "" {
+		return nil, errors.New("credential broker config: resolve control-plane token file")
+	}
+	read := func(ctx context.Context) (string, error) {
+		if err := ctx.Err(); err != nil {
+			return "", err
+		}
+		before, err := os.Lstat(absolute)
+		if err != nil || !before.Mode().IsRegular() || before.Mode()&os.ModeSymlink != 0 || before.Mode().Perm()&0o077 != 0 || before.Size() < 32 || before.Size() > maxBrokerTokenBytes {
+			return "", errors.New("credential broker config: control-plane token file must be private and bounded")
+		}
+		file, err := os.Open(absolute)
+		if err != nil {
+			return "", errors.New("credential broker config: read control-plane token file")
+		}
+		body, readErr := io.ReadAll(io.LimitReader(file, maxBrokerTokenBytes+1))
+		after, statErr := file.Stat()
+		closeErr := file.Close()
+		if readErr != nil || statErr != nil || closeErr != nil || int64(len(body)) > maxBrokerTokenBytes || !os.SameFile(before, after) {
+			return "", errors.New("credential broker config: control-plane token file changed during read")
+		}
+		defer func() {
+			for index := range body {
+				body[index] = 0
+			}
+		}()
+		token := strings.TrimSuffix(strings.TrimSuffix(string(body), "\n"), "\r")
+		if len(token) < 32 || len(token) > int(maxBrokerTokenBytes) || strings.TrimSpace(token) != token || strings.ContainsAny(token, " \t\r\n") {
+			return "", errors.New("credential broker config: control-plane token is invalid")
+		}
+		return token, nil
+	}
+	if _, err := read(context.Background()); err != nil {
+		return nil, err
+	}
+	return read, nil
 }
 
 func listenPrivateUnix(socketPath string) (*net.UnixListener, error) {

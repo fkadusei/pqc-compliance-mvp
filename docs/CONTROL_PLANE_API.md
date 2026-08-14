@@ -5,13 +5,14 @@ Version 0.24 added the first executable HTTP boundary over the PostgreSQL contro
 ## Security boundary
 
 - The authenticated principal supplies `organization_id`, subject, principal type, and roles. Request bodies cannot select an organization or `requested_by` actor.
-- Organization administrators can govern assets, register immutable asset attributes and relationships, read the reviewed relationship catalog, register immutable policy-profile documents, import customer-attested external evidence, create jobs, and register runner public keys. Runner principals can lease jobs and submit results. The roles are not interchangeable.
+- Organization administrators can govern assets, register immutable asset attributes and relationships, read the reviewed relationship catalog, register immutable policy-profile documents, import customer-attested external evidence, create jobs, and register runner public keys. Runner principals can lease jobs and submit results. Credential-broker principals can only redeem repository authority for their own organization. The roles are not interchangeable.
 - Job creation reloads the governed asset and owner from PostgreSQL; clients cannot replace that immutable snapshot in a job request.
 - Organization provisioning, asset updates, job creation, runner-key registration, leasing, and result acceptance write actor-bound audit events in the same transaction as their state change.
 - Runner ID comes from the authenticated runner subject. A result whose signed envelope names another tenant or runner is rejected before storage.
 - PostgreSQL row-level security remains defense in depth. The API authorization decision is the primary tenant boundary.
 - JSON bodies are strict and bounded. Unknown fields, trailing JSON values, unsupported media types, and oversized requests fail closed.
 - Every new lease binds the exact ordered `ML-DSA-65+Ed25519-v1` signer pair requested by the authenticated runner. Hybrid result content must carry both valid component signatures and the current active lease. Transport authentication does not replace content authentication.
+- Every repository lease also returns a cryptographically random 256-bit acquisition capability exactly once. PostgreSQL stores only its SHA3-384 digest; the capability is never an audit, report, outbox, or database field in plaintext.
 - Private runner keys are never accepted. The key registration endpoint accepts only a public Ed25519 or ML-DSA-65 key whose decoded size matches its declared algorithm.
 
 Every response is `application/json` except an empty `204` lease response. Errors have a stable `error.code`, a generic message, and `request_id`. Responses use `Cache-Control: no-store`, a restrictive content security policy, and `X-Content-Type-Options: nosniff`.
@@ -35,7 +36,7 @@ Complete the PostgreSQL setup in `POSTGRES_DEVELOPMENT.md`, then run:
 ```bash
 cp config/api-credentials.example.json .api-credentials.json
 chmod 600 .api-credentials.json
-# Replace both example tokens with different random values.
+# Replace all three example tokens with different random values.
 
 set -a
 source .env
@@ -80,6 +81,7 @@ Use only disposable development tokens. Do not put a token directly on a command
 | `POST /v1/runner/failures` | Runner | Atomically report one closed, message-free failure classification for the exact active attempt |
 | `POST /v1/runner/results/hybrid` | Runner | Verify both lease-bound signatures and atomically accept a hybrid result submission |
 | `POST /v1/runner/results` | Runner | Transitional Ed25519 acceptance for pre-migration legacy leases only; no new legacy leases are issued |
+| `POST /v1/credential-broker/repository-authorizations` | Credential broker | Redeem one exact repository credential request against current tenant/job/lease state |
 
 `POST /v1/scan-jobs` intentionally omits `organization_id`, `job_id`, `requested_at`, `requested_by`, and the asset/owner snapshot. The server supplies those fields. `POST /v1/runner/leases` intentionally omits `organization_id` and `runner_id`.
 
@@ -104,7 +106,9 @@ A runner requests a lease using public-key references for private keys it actual
 }
 ```
 
-Order is contractual: ML-DSA-65 is first and Ed25519 second. Both IDs must be distinct, registered to the authenticated runner and organization, active for the lease time, and declared under the matching algorithm. The control plane does not silently choose a key because only the runner knows which private keys it can use. The response repeats the authoritative profile and signer pair inside the lease. Missing, revoked, expired, reordered, substituted, or legacy-only pairs fail closed.
+Order is contractual: ML-DSA-65 is first and Ed25519 second. Both IDs must be distinct, registered to the authenticated runner and organization, active for the lease time, and declared under the matching algorithm. The control plane does not silently choose a key because only the runner knows which private keys it can use. The response repeats the authoritative profile and signer pair inside the lease and includes `acquisition_grant` for memory-only repository acquisition. Missing, revoked, expired, reordered, substituted, or legacy-only pairs fail closed.
+
+The credential-broker endpoint accepts repository credential contract 2.0.0. Authentication supplies the authoritative organization and broker actor. PostgreSQL locks the requested lease/job and requires an active unexpired running lease, no cancellation request, exact runner/attempt/integration/repository/commit binding, a constant-time match of the capability digest, and fewer than 32 authorizations. Success returns only `authorized_until`; denial is a generic `403`. Both decisions are audited without capability or provider token.
 
 The runner heartbeats the lease using only `job_id`, `lease_attempt`, and bounded `ttl_seconds`; tenant, runner, server time, and lease ID authority come from authentication and the route. PostgreSQL locks the job and lease, validates the exact active attempt, and advances expiry without exceeding the job deadline. A pending administrator cancellation closes the lease and job atomically and returns `active:false`, `cancel_requested:true`, and `job_state:"CANCELLED"`. Heartbeats do not accept progress text, logs, findings, credentials, or arbitrary metadata.
 
@@ -131,4 +135,4 @@ Runner public-key registration accepts algorithm `Ed25519` with exactly 32 decod
 
 ## Deliberate limitations
 
-Static tokens, manual organization provisioning, administrator-authenticated customer-attested imports, registration-only policy profiles, exact-only asset-context reads, and externally terminated TLS are evaluation features. Minimal health/readiness and aggregate metrics now exist, but they are not a complete authenticated observability system. The next production-hardening steps are bounded relationship and portfolio queries, reviewed vendor adapters and comparable-coverage certification, importer workload identity/signatures and asynchronous quarantine, reviewed profile composition/evaluation and signed activation, OIDC/JWKS validation, runner workload identity or mTLS, credential rotation/revocation, rate limiting, structured audit-safe logs and metrics, OpenAPI publication, job list/query/recovery endpoints, restricted egress, signed images, and production packaging. The browser UI must call this API; it must never connect to PostgreSQL.
+Static tokens, manual organization provisioning, administrator-authenticated customer-attested imports, registration-only policy profiles, exact-only asset-context reads, and externally terminated TLS are evaluation features. Minimal health/readiness and aggregate metrics now exist, but they are not a complete authenticated observability system. Local tests intentionally keep the same schemas, authorization decisions, and PostgreSQL transactions while replacing production identity/provider/key-custody edges with loopback mocks and private files; see `LOCAL_AND_PRODUCTION_PROFILES.md`. The next production-hardening steps are bounded relationship and portfolio queries, reviewed vendor adapters and comparable-coverage certification, importer workload identity/signatures and asynchronous quarantine, reviewed profile composition/evaluation and signed activation, OIDC/JWKS validation, runner and broker workload identity or mTLS, credential rotation/revocation, rate limiting, structured audit-safe logs and metrics, OpenAPI publication, job list/query/recovery endpoints, restricted egress, signed images, and production packaging. The browser UI must call this API; it must never connect to PostgreSQL.

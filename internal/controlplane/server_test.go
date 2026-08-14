@@ -19,94 +19,100 @@ import (
 	"github.com/example/pqcscan/internal/execution"
 	"github.com/example/pqcscan/internal/model"
 	"github.com/example/pqcscan/internal/policyprofile"
+	"github.com/example/pqcscan/internal/providerauth"
 	"github.com/example/pqcscan/internal/storage/postgres"
 )
 
 const testDigest = "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 
 type fakeStore struct {
-	asset                 execution.AssetContext
-	upsertOrganization    string
-	upsertActor           string
-	upsertAsset           execution.AssetContext
-	getAssetOrg           string
-	attributeOrg          string
-	attributeActor        string
-	registeredAttribute   assetgraph.AttributeSet
-	attributeRecord       assetgraph.AttributeSetRecord
-	attributeErr          error
-	getAttributeOrg       string
-	getAttributeAsset     string
-	getAttributeVersion   int64
-	relationshipOrg       string
-	relationshipActor     string
-	registeredRelation    assetgraph.Relationship
-	relationshipRecord    assetgraph.RelationshipRecord
-	relationshipErr       error
-	getRelationshipOrg    string
-	getRelationshipID     string
-	getRelationVersion    int64
-	profileOrganization   string
-	profileActor          string
-	registeredProfile     policyprofile.Profile
-	profileRecord         policyprofile.Record
-	profileErr            error
-	getProfileOrg         string
-	getProfileID          string
-	getProfileVersion     string
-	evidenceOrg           string
-	evidenceActor         string
-	registeredEvidence    evidence.Batch
-	evidenceRecord        evidence.Record
-	evidenceErr           error
-	getEvidenceOrg        string
-	getEvidenceID         string
-	createdJob            execution.ScanJob
-	cancelOrganization    string
-	cancelActor           string
-	cancelJobID           string
-	cancelResult          postgres.JobLifecycle
-	cancelErr             error
-	registeredActor       string
-	registeredKey         execution.RunnerVerificationKey
-	registerCalls         int
-	registerErr           error
-	revokedOrganization   string
-	revokedActor          string
-	revokedRunner         string
-	revokedKey            string
-	revokedAt             time.Time
-	revokeResult          time.Time
-	revokeErr             error
-	leaseOrg              string
-	leaseRunner           string
-	leaseVersion          string
-	leaseMode             execution.ExecutionMode
-	leaseProfile          string
-	leaseSigners          []execution.SignatureKeyRef
-	leaseTTL              time.Duration
-	leaseResult           postgres.LeasedJob
-	leaseErr              error
-	heartbeatOrganization string
-	heartbeatRunner       string
-	heartbeatJobID        string
-	heartbeatLeaseID      string
-	heartbeatAttempt      uint64
-	heartbeatTTL          time.Duration
-	heartbeatResult       execution.LeaseHeartbeat
-	heartbeatErr          error
-	failureOrganization   string
-	failureRunner         string
-	failureReport         execution.JobFailureReport
-	failureMaxAttempts    uint64
-	failureDecision       execution.JobFailureDecision
-	failureErr            error
-	acceptedOrg           string
-	acceptedSubmission    execution.ResultSubmission
-	acceptedHybridOrg     string
-	acceptedHybrid        execution.HybridResultSubmission
-	acceptDecision        execution.AcceptanceDecision
-	acceptErr             error
+	asset                  execution.AssetContext
+	upsertOrganization     string
+	upsertActor            string
+	upsertAsset            execution.AssetContext
+	getAssetOrg            string
+	attributeOrg           string
+	attributeActor         string
+	registeredAttribute    assetgraph.AttributeSet
+	attributeRecord        assetgraph.AttributeSetRecord
+	attributeErr           error
+	getAttributeOrg        string
+	getAttributeAsset      string
+	getAttributeVersion    int64
+	relationshipOrg        string
+	relationshipActor      string
+	registeredRelation     assetgraph.Relationship
+	relationshipRecord     assetgraph.RelationshipRecord
+	relationshipErr        error
+	getRelationshipOrg     string
+	getRelationshipID      string
+	getRelationVersion     int64
+	profileOrganization    string
+	profileActor           string
+	registeredProfile      policyprofile.Profile
+	profileRecord          policyprofile.Record
+	profileErr             error
+	getProfileOrg          string
+	getProfileID           string
+	getProfileVersion      string
+	evidenceOrg            string
+	evidenceActor          string
+	registeredEvidence     evidence.Batch
+	evidenceRecord         evidence.Record
+	evidenceErr            error
+	getEvidenceOrg         string
+	getEvidenceID          string
+	createdJob             execution.ScanJob
+	cancelOrganization     string
+	cancelActor            string
+	cancelJobID            string
+	cancelResult           postgres.JobLifecycle
+	cancelErr              error
+	registeredActor        string
+	registeredKey          execution.RunnerVerificationKey
+	registerCalls          int
+	registerErr            error
+	revokedOrganization    string
+	revokedActor           string
+	revokedRunner          string
+	revokedKey             string
+	revokedAt              time.Time
+	revokeResult           time.Time
+	revokeErr              error
+	leaseOrg               string
+	leaseRunner            string
+	leaseVersion           string
+	leaseMode              execution.ExecutionMode
+	leaseProfile           string
+	leaseSigners           []execution.SignatureKeyRef
+	leaseTTL               time.Duration
+	leaseResult            postgres.LeasedJob
+	leaseErr               error
+	credentialOrganization string
+	credentialBroker       string
+	credentialRequest      providerauth.RepositoryCredentialRequest
+	credentialUntil        time.Time
+	credentialErr          error
+	heartbeatOrganization  string
+	heartbeatRunner        string
+	heartbeatJobID         string
+	heartbeatLeaseID       string
+	heartbeatAttempt       uint64
+	heartbeatTTL           time.Duration
+	heartbeatResult        execution.LeaseHeartbeat
+	heartbeatErr           error
+	failureOrganization    string
+	failureRunner          string
+	failureReport          execution.JobFailureReport
+	failureMaxAttempts     uint64
+	failureDecision        execution.JobFailureDecision
+	failureErr             error
+	acceptedOrg            string
+	acceptedSubmission     execution.ResultSubmission
+	acceptedHybridOrg      string
+	acceptedHybrid         execution.HybridResultSubmission
+	acceptDecision         execution.AcceptanceDecision
+	acceptErr              error
 }
 
 func (f *fakeStore) UpsertAsset(_ context.Context, organizationID, actorID string, asset execution.AssetContext) error {
@@ -203,6 +209,10 @@ func (f *fakeStore) LeaseNextJob(_ context.Context, organizationID, runnerID, ru
 	f.leaseProfile, f.leaseSigners = profile, append([]execution.SignatureKeyRef(nil), signers...)
 	return f.leaseResult, f.leaseErr
 }
+func (f *fakeStore) AuthorizeRepositoryCredential(_ context.Context, organizationID, brokerID string, request providerauth.RepositoryCredentialRequest, _ time.Time) (time.Time, error) {
+	f.credentialOrganization, f.credentialBroker, f.credentialRequest = organizationID, brokerID, request
+	return f.credentialUntil, f.credentialErr
+}
 func (f *fakeStore) RenewLease(_ context.Context, organizationID, runnerID, jobID, leaseID string, attempt uint64, _ time.Time, ttl time.Duration) (execution.LeaseHeartbeat, error) {
 	f.heartbeatOrganization, f.heartbeatRunner, f.heartbeatJobID, f.heartbeatLeaseID = organizationID, runnerID, jobID, leaseID
 	f.heartbeatAttempt, f.heartbeatTTL = attempt, ttl
@@ -226,6 +236,7 @@ type testAPI struct {
 	store       *fakeStore
 	adminToken  string
 	runnerToken string
+	brokerToken string
 	now         time.Time
 }
 
@@ -233,9 +244,11 @@ func newTestAPI(t *testing.T) testAPI {
 	t.Helper()
 	adminToken := strings.Repeat("a", 32)
 	runnerToken := strings.Repeat("r", 32)
+	brokerToken := strings.Repeat("b", 32)
 	authenticator, err := NewStaticAuthenticator([]StaticCredential{
 		{Token: adminToken, Principal: Principal{OrganizationID: "org-001", Subject: "user-001", Type: PrincipalUser, Roles: []string{RoleOrganizationAdmin}}},
 		{Token: runnerToken, Principal: Principal{OrganizationID: "org-001", Subject: "runner-001", Type: PrincipalRunner, Roles: []string{RoleRunner}}},
+		{Token: brokerToken, Principal: Principal{OrganizationID: "org-001", Subject: "broker-001", Type: PrincipalCredentialBroker, Roles: []string{RoleCredentialBroker}}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -248,7 +261,7 @@ func newTestAPI(t *testing.T) testAPI {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return testAPI{server: server, store: store, adminToken: adminToken, runnerToken: runnerToken, now: now}
+	return testAPI{server: server, store: store, adminToken: adminToken, runnerToken: runnerToken, brokerToken: brokerToken, now: now}
 }
 
 func TestAuthenticationAndAuthorizationBoundaries(t *testing.T) {
@@ -473,7 +486,7 @@ func TestCreateJobUsesAuthenticatedTenantActorAndGovernedAsset(t *testing.T) {
 func TestRunnerLeaseIdentityComesFromAuthentication(t *testing.T) {
 	api := newTestAPI(t)
 	signers := execution.HybridSignatureKeyRefs("ml-key-001", "key-001")
-	api.store.leaseResult = postgres.LeasedJob{Job: execution.ScanJob{JobID: "job-001"}, Lease: execution.ResultLease{
+	api.store.leaseResult = postgres.LeasedJob{Job: execution.ScanJob{JobID: "job-001"}, AcquisitionGrant: "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY", Lease: execution.ResultLease{
 		ID: "lease-001", Attempt: 1, JobID: "job-001", OrganizationID: "org-001", RunnerID: "runner-001",
 		SignatureProfile: execution.HybridSignatureProfile, Signers: signers,
 		AcquiredAt: api.now, ExpiresAt: api.now.Add(5 * time.Minute), Active: true,
@@ -486,7 +499,7 @@ func TestRunnerLeaseIdentityComesFromAuthentication(t *testing.T) {
 	if api.store.leaseOrg != "org-001" || api.store.leaseRunner != "runner-001" || api.store.leaseVersion != "0.24.0" || api.store.leaseMode != execution.ExecutionManaged || api.store.leaseProfile != execution.HybridSignatureProfile || len(api.store.leaseSigners) != 2 || api.store.leaseTTL != 5*time.Minute {
 		t.Fatalf("lease not bound to authenticated runner: %+v", api.store)
 	}
-	if strings.Contains(response.Body.String(), `"Job"`) || !strings.Contains(response.Body.String(), `"organization_id":"org-001"`) || !strings.Contains(response.Body.String(), `"signature_profile":"ML-DSA-65+Ed25519-v1"`) {
+	if strings.Contains(response.Body.String(), `"Job"`) || !strings.Contains(response.Body.String(), `"organization_id":"org-001"`) || !strings.Contains(response.Body.String(), `"signature_profile":"ML-DSA-65+Ed25519-v1"`) || !strings.Contains(response.Body.String(), `"acquisition_grant":"MDEy`) {
 		t.Fatalf("unstable lease response schema: %s", response.Body.String())
 	}
 	api.store.leaseErr = postgres.ErrNoJobAvailable
@@ -494,6 +507,38 @@ func TestRunnerLeaseIdentityComesFromAuthentication(t *testing.T) {
 		map[string]any{"runner_version": "0.24.0", "execution_mode": "managed", "signature_profile": execution.HybridSignatureProfile, "signers": signers, "ttl_seconds": 300})
 	if response.Code != http.StatusNoContent {
 		t.Fatalf("empty queue status=%d", response.Code)
+	}
+}
+
+func TestCredentialBrokerAuthorizationIsTenantAndLeaseBound(t *testing.T) {
+	api := newTestAPI(t)
+	api.store.credentialUntil = api.now.Add(5 * time.Minute)
+	scope := providerauth.RepositoryCredentialRequest{SchemaVersion: providerauth.RepositoryCredentialRequestSchemaVersion,
+		Provider: providerauth.ProviderGitHub, IntegrationID: "github-001", RepositoryID: "acme/payments",
+		Permission: providerauth.PermissionReadRepositoryContents,
+		Authority: providerauth.RepositoryAuthority{OrganizationID: "org-001", RunnerID: "runner-001", JobID: "job-001",
+			LeaseID: "lease-001", LeaseAttempt: 1, CommitSHA: "0123456789abcdef0123456789abcdef01234567",
+			AcquisitionGrant: "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY"}}
+	response := performJSON(t, api.server, http.MethodPost, "/v1/credential-broker/repository-authorizations", api.brokerToken, scope)
+	if response.Code != http.StatusOK || api.store.credentialOrganization != "org-001" || api.store.credentialBroker != "broker-001" || api.store.credentialRequest != scope || !strings.Contains(response.Body.String(), "authorized_until") {
+		t.Fatalf("authorization status=%d store=%+v body=%s", response.Code, api.store, response.Body.String())
+	}
+	for _, token := range []string{api.runnerToken, api.adminToken} {
+		response = performJSON(t, api.server, http.MethodPost, "/v1/credential-broker/repository-authorizations", token, scope)
+		if response.Code != http.StatusForbidden {
+			t.Fatalf("non-broker principal status=%d", response.Code)
+		}
+	}
+	wrongOrganization := scope
+	wrongOrganization.Authority.OrganizationID = "org-002"
+	response = performJSON(t, api.server, http.MethodPost, "/v1/credential-broker/repository-authorizations", api.brokerToken, wrongOrganization)
+	if response.Code != http.StatusBadRequest {
+		t.Fatalf("cross-tenant authority status=%d body=%s", response.Code, response.Body.String())
+	}
+	api.store.credentialErr = postgres.ErrCredentialNotAuthorized
+	response = performJSON(t, api.server, http.MethodPost, "/v1/credential-broker/repository-authorizations", api.brokerToken, scope)
+	if response.Code != http.StatusForbidden || strings.Contains(response.Body.String(), scope.Authority.AcquisitionGrant) {
+		t.Fatalf("denial status=%d body=%s", response.Code, response.Body.String())
 	}
 }
 
