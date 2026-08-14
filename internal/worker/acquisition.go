@@ -35,10 +35,18 @@ func NewWorkspaceAcquirer(root string, source RepositorySource) (*WorkspaceAcqui
 		return nil, fmt.Errorf("worker acquisition: resolve workspace root: %w", err)
 	}
 	info, err := os.Lstat(absolute)
-	if err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
-		return nil, errors.New("worker acquisition: workspace root must be an existing non-symlink directory")
+	if err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 || info.Mode().Perm()&0o077 != 0 {
+		return nil, errors.New("worker acquisition: workspace root must be an existing private non-symlink directory")
 	}
-	return &WorkspaceAcquirer{root: filepath.Clean(absolute), source: source}, nil
+	canonical, err := filepath.EvalSymlinks(absolute)
+	if err != nil {
+		return nil, errors.New("worker acquisition: resolve canonical workspace root")
+	}
+	canonicalInfo, err := os.Stat(canonical)
+	if err != nil || !canonicalInfo.IsDir() || canonicalInfo.Mode().Perm()&0o077 != 0 {
+		return nil, errors.New("worker acquisition: canonical workspace root must remain private")
+	}
+	return &WorkspaceAcquirer{root: filepath.Clean(canonical), source: source}, nil
 }
 
 func (acquirer *WorkspaceAcquirer) Acquire(ctx context.Context, target execution.RepositoryTarget) (AcquiredRepository, error) {

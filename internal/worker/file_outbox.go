@@ -44,7 +44,15 @@ func NewFileOutbox(directory string, maxEntries int) (*FileOutbox, error) {
 	if err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 || info.Mode().Perm()&0o077 != 0 {
 		return nil, errors.New("worker outbox: directory must be a private non-symlink directory")
 	}
-	return &FileOutbox{directory: filepath.Clean(absolute), maxEntries: maxEntries}, nil
+	canonical, err := filepath.EvalSymlinks(absolute)
+	if err != nil {
+		return nil, errors.New("worker outbox: resolve canonical directory")
+	}
+	canonicalInfo, err := os.Stat(canonical)
+	if err != nil || !canonicalInfo.IsDir() || canonicalInfo.Mode().Perm()&0o077 != 0 {
+		return nil, errors.New("worker outbox: canonical directory must remain private")
+	}
+	return &FileOutbox{directory: filepath.Clean(canonical), maxEntries: maxEntries}, nil
 }
 
 func (outbox *FileOutbox) Pending(ctx context.Context) ([]execution.HybridResultSubmission, error) {

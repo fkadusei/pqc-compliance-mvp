@@ -1,0 +1,41 @@
+{
+  "schema_version": "1.0.0",
+  "control_plane": {
+    "base_url": "http://127.0.0.1:8080",
+    "allow_plaintext_loopback": true,
+    "token_file": "/absolute/private/path/.worker-token",
+    "request_timeout_seconds": 30,
+    "max_response_bytes": 4194304
+  },
+  "runner": {
+    "id": "runner-001",
+    "mode": "managed",
+    "lease_ttl_seconds": 300,
+    "poll_interval_milliseconds": 5000,
+    "initial_error_backoff_milliseconds": 1000,
+    "maximum_error_backoff_milliseconds": 60000,
+    "shutdown_grace_seconds": 30,
+    "shutdown_abort_wait_seconds": 5,
+    "max_consecutive_errors": 10
+  },
+  "storage": {
+    "workspace_root": "/absolute/private/path/workspaces",
+    "outbox_directory": "/absolute/private/path/outbox",
+    "outbox_max_entries": 100
+  },
+  "signing": {
+    "adapter": "development_file",
+    "development_key_file": "/absolute/private/path/.worker-signing-keys.json"
+  },
+  "repository_source": {
+    "adapter": "local_git",
+    "git_binary": "git",
+    "local_repositories": [
+      {
+        "integration_id": "local-001",
+        "repository_id": "example/payments",
+        "path": "/absolute/path/to/an/existing/git/repository"
+      }
+    ]
+  }
+}
