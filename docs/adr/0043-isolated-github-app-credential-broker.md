@@ -29,6 +29,10 @@ The RSA algorithm here is a provider-imposed authentication mechanism. It does n
 - Broker and worker currently rely on same-host Unix filesystem permissions, typically the same dedicated UID. Production workload authentication, peer verification, process isolation, egress policy, non-exportable signing, key rotation, immutable audit, and signed packaging remain required.
 - GitLab, Bitbucket, Azure DevOps, and mirror adapters can implement the same shared contract without importing GitHub JWT behavior.
 
+## Subsequent refinement
+
+ADR 0044 upgrades the repository credential request to contract 2.0.0. The private socket is now transport only: the broker must independently redeem exact organization/runner/job/lease/attempt/repository/commit authority plus a memory-only acquisition capability through the control plane. Token caches are isolated by complete lease authority rather than repository alone. ADR 0044 supersedes items 2 and 5 above where they describe the earlier request and cache keys; this ADR continues to govern GitHub App key isolation, exact provider permission narrowing, and replaceable signing custody.
+
 ## Rejected alternatives
 
 - Store the App private key or a global provider token in each worker.

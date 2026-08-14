@@ -3,7 +3,10 @@ package postgres
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha3"
+	"crypto/subtle"
 	"database/sql"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -16,14 +19,16 @@ import (
 	"github.com/example/pqcscan/internal/evidence"
 	"github.com/example/pqcscan/internal/execution"
 	"github.com/example/pqcscan/internal/policyprofile"
+	"github.com/example/pqcscan/internal/providerauth"
 )
 
 var (
-	ErrNoJobAvailable = errors.New("postgres control plane: no compatible job available")
-	ErrNotFound       = errors.New("postgres control plane: record not found")
-	ErrConflict       = errors.New("postgres control plane: record conflicts with existing state")
-	ErrRunnerNotReady = errors.New("postgres control plane: runner does not have the requested active hybrid verification-key pair")
-	ErrInvalidInput   = errors.New("postgres control plane: invalid input")
+	ErrNoJobAvailable          = errors.New("postgres control plane: no compatible job available")
+	ErrNotFound                = errors.New("postgres control plane: record not found")
+	ErrConflict                = errors.New("postgres control plane: record conflicts with existing state")
+	ErrRunnerNotReady          = errors.New("postgres control plane: runner does not have the requested active hybrid verification-key pair")
+	ErrCredentialNotAuthorized = errors.New("postgres control plane: repository credential request is not authorized")
+	ErrInvalidInput            = errors.New("postgres control plane: invalid input")
 
 	organizationIDPattern       = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`)
 	assetIDPattern              = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`)
@@ -49,9 +54,10 @@ type Organization struct {
 }
 
 type LeasedJob struct {
-	Job        execution.ScanJob
-	Lease      execution.ResultLease
-	JobVersion int64
+	Job              execution.ScanJob
+	Lease            execution.ResultLease
+	JobVersion       int64
+	AcquisitionGrant string
 }
 
 type JobLifecycle struct {
@@ -729,8 +735,12 @@ func (s *Store) LeaseNextJob(ctx context.Context, organizationID, runnerID, runn
 	if !runnerIDPattern.MatchString(signers[0].KeyID) || !runnerIDPattern.MatchString(signers[1].KeyID) {
 		return LeasedJob{}, invalidInput(errors.New("postgres control plane: invalid lease signer key id"))
 	}
+	acquisitionGrant, acquisitionGrantDigest, err := newAcquisitionGrant()
+	if err != nil {
+		return LeasedJob{}, err
+	}
 	var leased LeasedJob
-	err := s.withTenantTx(ctx, organizationID, sql.LevelSerializable, func(tx *sql.Tx) error {
+	err = s.withTenantTx(ctx, organizationID, sql.LevelSerializable, func(tx *sql.Tx) error {
 		for _, signer := range signers {
 			var signerReady bool
 			if err := tx.QueryRowContext(ctx, `SELECT EXISTS(
@@ -800,9 +810,9 @@ func (s *Store) LeaseNextJob(ctx context.Context, organizationID, runnerID, runn
 		}
 		_, err = tx.ExecContext(ctx, `INSERT INTO scan_leases(
 			organization_id,id,job_id,runner_id,attempt,acquired_at,expires_at,
-			signature_profile,ml_dsa_key_id,ed25519_key_id,last_heartbeat_at
-		) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`, organizationID, leaseID, jobID, runnerID, attempt, now, expiresAt,
-			signatureProfile, signers[0].KeyID, signers[1].KeyID, now)
+			signature_profile,ml_dsa_key_id,ed25519_key_id,last_heartbeat_at,acquisition_grant_digest
+		) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`, organizationID, leaseID, jobID, runnerID, attempt, now, expiresAt,
+			signatureProfile, signers[0].KeyID, signers[1].KeyID, now, acquisitionGrantDigest)
 		if err != nil {
 			return fmt.Errorf("lease scan job: create lease: %w", err)
 		}
@@ -819,6 +829,7 @@ func (s *Store) LeaseNextJob(ctx context.Context, organizationID, runnerID, runn
 		leased.Lease = execution.ResultLease{ID: leaseID, Attempt: attempt, JobID: jobID,
 			OrganizationID: organizationID, RunnerID: runnerID, SignatureProfile: signatureProfile, Signers: signers,
 			AcquiredAt: now, ExpiresAt: expiresAt, Active: true}
+		leased.AcquisitionGrant = acquisitionGrant
 		return insertAudit(ctx, tx, organizationID, "runner", runnerID, "scan_job.leased", "scan_job", jobID,
 			map[string]any{"lease_id": leaseID, "attempt": attempt, "expires_at": expiresAt,
 				"signature_profile": signatureProfile, "signers": signers})
@@ -827,6 +838,112 @@ func (s *Store) LeaseNextJob(ctx context.Context, organizationID, runnerID, runn
 		return LeasedJob{}, err
 	}
 	return leased, nil
+}
+
+const maximumCredentialAuthorizationsPerLease = 32
+
+// AuthorizeRepositoryCredential atomically redeems a lease capability against
+// current authoritative job and lease state. The plaintext capability is
+// never persisted; denial and success decisions are both tenant-scoped audit
+// events. Repeated checks are bounded because a legitimate broker caches the
+// resulting provider token and only reauthorizes near expiry.
+func (s *Store) AuthorizeRepositoryCredential(ctx context.Context, organizationID, brokerID string, request providerauth.RepositoryCredentialRequest, now time.Time) (time.Time, error) {
+	if err := validateOrganizationID(organizationID); err != nil {
+		return time.Time{}, invalidInput(err)
+	}
+	if !actorIDPattern.MatchString(brokerID) || now.IsZero() || !isUTC(now) || providerauth.ValidateRequest(request) != nil || request.Authority.OrganizationID != organizationID {
+		return time.Time{}, invalidInput(errors.New("authorize repository credential: invalid broker, request, or timestamp"))
+	}
+	providedDigest := sha3.Sum384([]byte(request.Authority.AcquisitionGrant))
+	var authorizedUntil time.Time
+	var decisionErr error
+	err := s.withTenantTx(ctx, organizationID, sql.LevelSerializable, func(tx *sql.Tx) error {
+		decisionErr = nil
+		var runnerID string
+		var attempt uint64
+		var expiresAt time.Time
+		var active bool
+		var jobState execution.JobState
+		var cancellation sql.NullTime
+		var jobJSON []byte
+		var storedDigest []byte
+		var authorizationCount int
+		err := tx.QueryRowContext(ctx, `SELECT leases.runner_id,leases.attempt,leases.expires_at,leases.active,
+			jobs.state,jobs.cancel_requested_at,jobs.job_json,leases.acquisition_grant_digest,
+			leases.credential_authorization_count
+			FROM scan_leases AS leases JOIN scan_jobs AS jobs
+			ON jobs.organization_id=leases.organization_id AND jobs.id=leases.job_id
+			WHERE leases.organization_id=$1 AND leases.id=$2 AND leases.job_id=$3
+			FOR UPDATE OF leases,jobs`, organizationID, request.Authority.LeaseID, request.Authority.JobID).
+			Scan(&runnerID, &attempt, &expiresAt, &active, &jobState, &cancellation, &jobJSON, &storedDigest, &authorizationCount)
+		if errors.Is(err, sql.ErrNoRows) {
+			decisionErr = ErrCredentialNotAuthorized
+			return insertAudit(ctx, tx, organizationID, "credential_broker", brokerID, "repository_credential.denied", "scan_job", request.Authority.JobID,
+				credentialAuthorizationAudit(request, "AUTHORITY_NOT_FOUND", time.Time{}))
+		}
+		if err != nil {
+			return fmt.Errorf("authorize repository credential: load authority: %w", err)
+		}
+		job, parseErr := execution.ParseJob(jobJSON)
+		targetMatches := parseErr == nil && job.Target.Kind == "repository" && job.Target.Repository != nil &&
+			job.OrganizationID == organizationID && job.JobID == request.Authority.JobID &&
+			job.Target.Repository.IntegrationID == request.IntegrationID &&
+			job.Target.Repository.RepositoryID == request.RepositoryID &&
+			strings.EqualFold(job.Target.Repository.CommitSHA, request.Authority.CommitSHA)
+		digestMatches := len(storedDigest) == len(providedDigest) && subtle.ConstantTimeCompare(storedDigest, providedDigest[:]) == 1
+		authorized := targetMatches && digestMatches && runnerID == request.Authority.RunnerID && attempt == request.Authority.LeaseAttempt &&
+			active && jobState == execution.JobRunning && !cancellation.Valid && now.Before(expiresAt) &&
+			authorizationCount < maximumCredentialAuthorizationsPerLease
+		if !authorized {
+			decisionErr = ErrCredentialNotAuthorized
+			return insertAudit(ctx, tx, organizationID, "credential_broker", brokerID, "repository_credential.denied", "scan_job", request.Authority.JobID,
+				credentialAuthorizationAudit(request, "AUTHORITY_MISMATCH", time.Time{}))
+		}
+		result, err := tx.ExecContext(ctx, `UPDATE scan_leases SET credential_authorization_count=credential_authorization_count+1
+			WHERE organization_id=$1 AND id=$2 AND credential_authorization_count=$3`, organizationID, request.Authority.LeaseID, authorizationCount)
+		if err != nil {
+			return fmt.Errorf("authorize repository credential: increment bounded use: %w", err)
+		}
+		if err := requireOneRow(result, "authorize repository credential: concurrent bounded use"); err != nil {
+			return err
+		}
+		authorizedUntil = expiresAt.UTC()
+		return insertAudit(ctx, tx, organizationID, "credential_broker", brokerID, "repository_credential.authorized", "scan_job", request.Authority.JobID,
+			credentialAuthorizationAudit(request, "AUTHORIZED", authorizedUntil))
+	})
+	if err != nil {
+		return time.Time{}, err
+	}
+	if decisionErr != nil {
+		return time.Time{}, decisionErr
+	}
+	return authorizedUntil, nil
+}
+
+func credentialAuthorizationAudit(request providerauth.RepositoryCredentialRequest, decision string, authorizedUntil time.Time) map[string]any {
+	metadata := map[string]any{
+		"decision": decision, "provider": request.Provider, "integration_id": request.IntegrationID,
+		"repository_id": request.RepositoryID, "commit_sha": strings.ToLower(request.Authority.CommitSHA),
+		"runner_id": request.Authority.RunnerID, "lease_id": request.Authority.LeaseID,
+		"lease_attempt": request.Authority.LeaseAttempt,
+	}
+	if !authorizedUntil.IsZero() {
+		metadata["authorized_until"] = authorizedUntil
+	}
+	return metadata
+}
+
+func newAcquisitionGrant() (string, []byte, error) {
+	secret := make([]byte, 32)
+	if _, err := rand.Read(secret); err != nil {
+		return "", nil, errors.New("lease scan job: generate acquisition grant")
+	}
+	grant := base64.RawURLEncoding.EncodeToString(secret)
+	for index := range secret {
+		secret[index] = 0
+	}
+	digest := sha3.Sum384([]byte(grant))
+	return grant, append([]byte(nil), digest[:]...), nil
 }
 
 // RequestJobCancellation records administrator intent without pretending a

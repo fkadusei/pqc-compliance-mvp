@@ -85,12 +85,14 @@ func (control *fakeControl) Submit(_ context.Context, submission execution.Hybri
 }
 
 type fakeAcquirer struct {
-	result AcquiredRepository
-	calls  int
+	result  AcquiredRepository
+	calls   int
+	request RepositoryAcquisitionRequest
 }
 
-func (acquirer *fakeAcquirer) Acquire(_ context.Context, _ execution.RepositoryTarget) (AcquiredRepository, error) {
+func (acquirer *fakeAcquirer) Acquire(_ context.Context, request RepositoryAcquisitionRequest) (AcquiredRepository, error) {
 	acquirer.calls++
+	acquirer.request = request
 	return acquirer.result, nil
 }
 
@@ -167,6 +169,9 @@ func TestRunOnceAcquiresScansCleansSignsAndPublishes(t *testing.T) {
 	}
 	if fixture.control.leaseCalls != 1 || fixture.control.heartbeatCalls < 1 || fixture.control.submitCalls != 1 || fixture.acquirer.calls != 1 || fixture.scanEngine.calls != 1 || fixture.outbox.puts != 1 || fixture.outbox.deletes != 1 || len(fixture.outbox.pending) != 0 || !fixture.cleaned {
 		t.Fatalf("unexpected lifecycle: control=%+v acquirer=%+v engine=%+v outbox=%+v cleaned=%v", fixture.control, fixture.acquirer, fixture.scanEngine, fixture.outbox, fixture.cleaned)
+	}
+	if fixture.acquirer.request.Target != *fixture.job.Target.Repository || fixture.acquirer.request.Authority.OrganizationID != fixture.job.OrganizationID || fixture.acquirer.request.Authority.RunnerID != "runner-001" || fixture.acquirer.request.Authority.JobID != fixture.job.JobID || fixture.acquirer.request.Authority.LeaseID != "lease-001" || fixture.acquirer.request.Authority.AcquisitionGrant == "" {
+		t.Fatalf("acquisition authority was not bound to the lease: %+v", fixture.acquirer.request)
 	}
 	submission := fixture.control.submissions[0]
 	if submission.Envelope.Report.Target != fixture.job.Target.Repository.RepositoryID+"@"+fixture.job.Target.Repository.CommitSHA || submission.Envelope.Report.Findings[0].Evidence != "" || len(submission.Envelope.Report.Findings[0].SemanticFacts) != 0 {
@@ -396,7 +401,7 @@ func workerFixture(t *testing.T, evidence execution.EvidencePolicy) *fixtureStat
 		CBOM:     []model.Component{}, Coverage: model.Coverage{FilesDiscovered: 1, FilesScanned: 1}, Errors: []model.ScanError{}, Suppressions: []model.Suppression{},
 	}
 	state := &fixtureState{job: job, mlPublic: mlPublic, edPrivate: edPrivate}
-	control := &fakeControl{grant: &LeaseGrant{Job: job, Lease: lease}, now: now.Add(4 * time.Second), cleanupChecked: func() bool { return state.cleaned },
+	control := &fakeControl{grant: &LeaseGrant{Job: job, Lease: lease, AcquisitionGrant: "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY"}, now: now.Add(4 * time.Second), cleanupChecked: func() bool { return state.cleaned },
 		heartbeat: execution.LeaseHeartbeat{JobID: job.JobID, LeaseID: lease.ID, LeaseAttempt: lease.Attempt,
 			ExpiresAt: lease.ExpiresAt, Active: true, JobState: execution.JobRunning}}
 	acquirer := &fakeAcquirer{result: AcquiredRepository{Path: t.TempDir(), RepositoryID: job.Target.Repository.RepositoryID, CommitSHA: commit, Cleanup: func() error { state.cleaned = true; return nil }}}

@@ -328,3 +328,38 @@ func TestWorkerResourceFailureMigrationUsesClosedClassification(t *testing.T) {
 		}
 	}
 }
+
+func TestLeaseBoundRepositoryCredentialMigrationStoresOnlyDigest(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(migrations) < 13 {
+		t.Fatalf("expected lease-bound credential migration, got %d migrations", len(migrations))
+	}
+	body := migrations[12].body
+	for _, fragment := range []string{"acquisition_grant_digest bytea", "octet_length(acquisition_grant_digest) = 48", "credential_authorization_count", "<= 32"} {
+		if !strings.Contains(body, fragment) {
+			t.Errorf("lease-bound credential migration is missing %q", fragment)
+		}
+	}
+	for _, forbidden := range []string{"acquisition_grant text", "access_token", "private_key"} {
+		if strings.Contains(strings.ToLower(body), forbidden) {
+			t.Errorf("lease-bound credential migration persists forbidden material through %q", forbidden)
+		}
+	}
+}
+
+func TestCredentialBrokerAuditActorMigrationIsClosed(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(migrations) < 14 {
+		t.Fatalf("expected credential-broker audit migration, got %d migrations", len(migrations))
+	}
+	body := migrations[13].body
+	if !strings.Contains(body, "'user', 'runner', 'credential_broker', 'system'") || strings.Contains(body, "arbitrary") {
+		t.Fatalf("credential-broker audit actor constraint is not closed: %s", body)
+	}
+}

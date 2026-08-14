@@ -1,0 +1,57 @@
+# Local and production profiles
+
+PQCScan keeps one set of versioned jobs, lease authority, scanner behavior, normalized findings, policy decisions, result envelopes, and PostgreSQL transactions across all deployment profiles. Local testing is a permanent supported profile. It is not a second implementation with relaxed authorization semantics.
+
+## What remains identical
+
+- Strict scan-job, repository-credential, report, and hybrid result schemas.
+- Governed organization, asset, repository, commit, runner, job, lease, and attempt binding.
+- The deterministic PQC, classical-security, standards, evidence, and readiness rules.
+- The worker acquisition, private workspace, quotas, cleanup, signing, outbox, heartbeat, cancellation, and upload flow.
+- Lease-capability validation, SHA3-384 digest-only persistence, bounded redemption, tenant isolation, and audit decisions.
+- Exact-retry and replay/idempotency behavior.
+
+## Fast local profile — no production services
+
+Run:
+
+```bash
+make test-local
+```
+
+This uses in-process and loopback mock control-plane/provider servers plus private temporary Unix sockets and files. It exercises the credential contract, active-lease authority propagation, broker authorization, GitHub request narrowing, immutable object acquisition, worker lifecycle, and secret-redaction behavior. It requires Go, but no GitHub account, internet access, cloud account, OIDC provider, KMS/HSM, or production database.
+
+Local Git scanning remains available for repositories already on the machine and does not need a provider credential. The job still identifies a governed repository and immutable commit; operator configuration maps that identity to the local repository.
+
+## Local integration profile — real PostgreSQL in Docker
+
+Use only the localhost Docker PostgreSQL profile described in `POSTGRES_DEVELOPMENT.md`:
+
+```bash
+docker compose config --quiet
+docker compose up -d postgres
+make postgres-migrate
+make postgres-test
+```
+
+The test DSNs must point to the disposable local database. These tests perform real writes and concurrency operations. They verify forced row-level security, active-lease and cancellation checks, digest-only acquisition-capability storage, bounded authorization, audit constraints, and the authenticated HTTP lifecycle. They must never be pointed at production.
+
+## Production profile — replace adapters, not policy
+
+Production replaces development edges as follows:
+
+| Development/local adapter | Production adapter |
+|---|---|
+| Private static bearer files | OIDC for users; workload identity or mTLS for workers and brokers |
+| Loopback HTTP and private Unix socket | Authenticated encrypted service transport with peer identity and network policy |
+| Development file signing | Non-exportable KMS, HSM, Vault, or platform-keystore signing |
+| Stdout/test audit | Durable append-only centralized audit with alerting and retention |
+| Mock GitHub provider | Governed GitHub/GHES integration with restricted egress and revocation telemetry |
+| Local Docker PostgreSQL | TLS-verified, backed-up, monitored, highly available PostgreSQL |
+| Evaluation container | Signed minimal image with policy-enforced sandboxing and resource/egress controls |
+
+Production configuration must not silently fall back to a development adapter. Development modes are explicitly named, loopback-only where applicable, permission checked, and documented as unsuitable for remote production scanning.
+
+## Release gate
+
+Every production-hardening change must pass the fast local profile. Changes to migrations, row-level security, leasing, broker authorization, cancellation, or result acceptance must also pass the local PostgreSQL integration profile. Provider-specific live tests are additive; they do not replace deterministic local tests.

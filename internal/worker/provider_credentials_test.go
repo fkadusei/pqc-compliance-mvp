@@ -3,7 +3,17 @@ package worker
 import (
 	"testing"
 	"time"
+
+	"github.com/example/pqcscan/internal/providerauth"
 )
+
+func validRepositoryCredentialRequest() RepositoryCredentialRequest {
+	return RepositoryCredentialRequest{SchemaVersion: providerauth.RepositoryCredentialRequestSchemaVersion, Provider: ProviderGitHub,
+		IntegrationID: "github-001", RepositoryID: "example/payments", Permission: PermissionReadRepositoryContents,
+		Authority: providerauth.RepositoryAuthority{OrganizationID: "org-001", RunnerID: "runner-001", JobID: "job-001",
+			LeaseID: "lease-001", LeaseAttempt: 1, CommitSHA: "0123456789abcdef0123456789abcdef01234567",
+			AcquisitionGrant: "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY"}}
+}
 
 func TestShortLivedCredentialValidationTreatsTokenAsOpaque(t *testing.T) {
 	now := time.Now().UTC()
@@ -25,7 +35,7 @@ func TestShortLivedCredentialValidationTreatsTokenAsOpaque(t *testing.T) {
 }
 
 func TestRepositoryCredentialScopeIsClosed(t *testing.T) {
-	valid := RepositoryCredentialRequest{Provider: ProviderGitHub, IntegrationID: "github-001", RepositoryID: "example/payments", Permission: PermissionReadRepositoryContents}
+	valid := validRepositoryCredentialRequest()
 	if err := validateCredentialRequest(valid); err != nil {
 		t.Fatal(err)
 	}

@@ -50,7 +50,7 @@ Every runtime operation starts a transaction and sets `app.organization_id` loca
 
 The runtime role is a defense-in-depth database identity, not a replacement for API authorization. The v0.24 API derives the organization from its authenticated principal and does not expose tenant selection in browser/runner bodies or query parameters. Production identity adapters remain required; see `CONTROL_PLANE_API.md`.
 
-Job leasing uses `FOR UPDATE SKIP LOCKED`, one active-lease uniqueness, monotonically increasing attempts, a compatible runner version, and the exact distinct ordered ML-DSA-65/Ed25519 key pair requested by the authenticated runner. Both keys must be registered under their declared algorithms and valid at lease time. The lease persists the profile and both IDs; generated constant algorithm columns and composite foreign keys independently prevent algorithm substitution. The shared transaction boundary retries PostgreSQL serialization failures (`40001`) and deadlock victims (`40P01`) at most three times after the first attempt; other errors fail immediately.
+Job leasing uses `FOR UPDATE SKIP LOCKED`, one active-lease uniqueness, monotonically increasing attempts, a compatible runner version, and the exact distinct ordered ML-DSA-65/Ed25519 key pair requested by the authenticated runner. Both keys must be registered under their declared algorithms and valid at lease time. The lease persists the profile and both IDs; generated constant algorithm columns and composite foreign keys independently prevent algorithm substitution. Repository leases also generate a 256-bit acquisition capability inside the leasing transaction, return it once, and persist only its SHA3-384 digest. The shared transaction boundary retries PostgreSQL serialization failures (`40001`) and deadlock victims (`40P01`) at most three times after the first attempt; other errors fail immediately.
 
 Hybrid result acceptance locks the job, reloads the authoritative job, lease, both runner keys, and prior receipt, invokes the deterministic all-of validator, then writes the full dual-signed submission, immutable report/envelope, signer-bound unique receipt, closed lease, terminal job state, and audit event in one serializable transaction. Rows created before the hybrid migration are backfilled as `Ed25519-v1`; only those legacy leases can use the old acceptance path. New legacy leases cannot be created.
 
@@ -66,9 +66,11 @@ Migration 010 adds the production worker lease-lifecycle foundation. `scan_jobs`
 
 Migration 012 adds only the paired `RESOURCE_GOVERNANCE/JOB_RUNTIME_EXCEEDED` classification. PostgreSQL constrains both values and their pairing; runtime-limit reports still use the existing immutable, forced-RLS, message-free attempt record.
 
+Migration 013 adds the nullable 48-byte SHA3-384 repository-acquisition capability digest and a database-constrained 0–32 credential-authorization counter to each lease. Legacy leases remain readable but cannot authorize a contract-2.0 repository credential because they have no digest. Migration 014 adds the closed `credential_broker` audit actor type without changing already-applied migration history. The authorization transaction locks the lease and job, checks exact tenant/runner/job/lease/attempt/target authority plus current state, expiry, and cancellation, performs a constant-time digest comparison, increments bounded use, and audits success or denial. Plaintext capability and provider token are never stored.
+
 ## Live integration test
 
-The tagged integration suites are opt-in so ordinary `go test ./...` never requires a database. They create random organizations and remove them afterward. They verify default-deny RLS without tenant context, governed asset/job/key creation, immutable policy-profile, asset-context, and normalized evidence-import registration/read/conflict/tenant isolation/audit, same-tenant references, authenticated catalog/context/import APIs, external source/trust/status labels, Ed25519 and ML-DSA-65 public-key constraints, rotation, idempotent audited revocation, cross-tenant revocation denial, authenticated HTTP role/tenant binding, exact-pair leasing, lease renewal chronology, queued/running cancellation, classified retries and dead-letter idempotency, Ed25519-only downgrade denial, component-tamper rollback, atomic hybrid persistence, retained dual-signature evidence, exact idempotent retries, and two-runner lease contention.
+The tagged integration suites are opt-in so ordinary `go test ./...` never requires a database. They create random organizations and remove them afterward. They verify default-deny RLS without tenant context, governed asset/job/key creation, immutable policy-profile, asset-context, and normalized evidence-import registration/read/conflict/tenant isolation/audit, same-tenant references, authenticated catalog/context/import APIs, external source/trust/status labels, Ed25519 and ML-DSA-65 public-key constraints, rotation, idempotent audited revocation, cross-tenant revocation denial, authenticated HTTP role/tenant binding, exact-pair leasing, digest-only acquisition-capability persistence, wrong-capability and cancellation denial, broker audit, lease renewal chronology, queued/running cancellation, classified retries and dead-letter idempotency, Ed25519-only downgrade denial, component-tamper rollback, atomic hybrid persistence, retained dual-signature evidence, exact idempotent retries, and two-runner lease contention.
 
 ```sh
 export PQC_POSTGRES_ADMIN_TEST_DSN="$PQC_POSTGRES_ADMIN_DSN"
@@ -77,6 +79,8 @@ make postgres-test
 ```
 
 Do not point the integration test at production. Although it uses a randomized organization and scoped cleanup, it performs real writes and concurrency operations.
+
+The cloud-free unit/loopback profile is `make test-local`; it does not require PostgreSQL. See `LOCAL_AND_PRODUCTION_PROFILES.md` for the stable boundary between local and production adapters.
 
 ## Stop and reset
 

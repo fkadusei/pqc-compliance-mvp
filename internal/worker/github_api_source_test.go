@@ -115,9 +115,9 @@ func TestGitHubAPISourceMaterializesExactCommit(t *testing.T) {
 
 	source := githubSourceForTest(t, server, credentials, DefaultResourcePolicy(), func() time.Time { return now })
 	destination := privateDestination(t)
-	repositoryID, resolvedCommit, err := source.Materialize(t.Context(), execution.RepositoryTarget{
+	repositoryID, resolvedCommit, err := source.Materialize(t.Context(), acquisitionRequest(execution.RepositoryTarget{
 		IntegrationID: "github-001", RepositoryID: "acme/payments", CommitSHA: commitSHA,
-	}, destination)
+	}), destination)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -240,7 +240,7 @@ func TestGitHubAPISourceRejectsUnsafeOrSubstitutedProviderData(t *testing.T) {
 			}))
 			defer server.Close()
 			source := githubSourceForTest(t, server, credentials, DefaultResourcePolicy(), func() time.Time { return now })
-			_, _, err := source.Materialize(t.Context(), execution.RepositoryTarget{IntegrationID: "github-001", RepositoryID: "acme/payments", CommitSHA: commitSHA}, privateDestination(t))
+			_, _, err := source.Materialize(t.Context(), acquisitionRequest(execution.RepositoryTarget{IntegrationID: "github-001", RepositoryID: "acme/payments", CommitSHA: commitSHA}), privateDestination(t))
 			if err == nil {
 				t.Fatal("unsafe or substituted provider data accepted")
 			}
@@ -254,7 +254,7 @@ func TestGitHubAPISourceRejectsUnknownMappingBeforeCredentialAccess(t *testing.T
 	now := time.Now().UTC()
 	credentials := &recordingCredentialSource{credential: ShortLivedCredential{AccessToken: "ghs_governed-test-token", ExpiresAt: now.Add(time.Hour)}}
 	source := githubSourceForTest(t, server, credentials, DefaultResourcePolicy(), func() time.Time { return now })
-	_, _, err := source.Materialize(t.Context(), execution.RepositoryTarget{IntegrationID: "github-001", RepositoryID: "other/repo", CommitSHA: strings.Repeat("a", 40)}, privateDestination(t))
+	_, _, err := source.Materialize(t.Context(), acquisitionRequest(execution.RepositoryTarget{IntegrationID: "github-001", RepositoryID: "other/repo", CommitSHA: strings.Repeat("a", 40)}), privateDestination(t))
 	if err == nil || len(credentials.requests) != 0 {
 		t.Fatalf("unknown mapping error=%v credential requests=%d", err, len(credentials.requests))
 	}
@@ -285,7 +285,7 @@ func TestGitHubAPISourceEnforcesQuotaBeforeBlobDownload(t *testing.T) {
 	resources.MaxWorkspaceBytes = 3
 	credentials := &recordingCredentialSource{credential: ShortLivedCredential{AccessToken: "ghs_governed-test-token", ExpiresAt: now.Add(time.Hour)}}
 	source := githubSourceForTest(t, server, credentials, resources, func() time.Time { return now })
-	_, _, err := source.Materialize(t.Context(), execution.RepositoryTarget{IntegrationID: "github-001", RepositoryID: "acme/payments", CommitSHA: commitSHA}, privateDestination(t))
+	_, _, err := source.Materialize(t.Context(), acquisitionRequest(execution.RepositoryTarget{IntegrationID: "github-001", RepositoryID: "acme/payments", CommitSHA: commitSHA}), privateDestination(t))
 	if !errors.Is(err, ErrWorkspaceLimit) || blobRequests.Load() != 0 {
 		t.Fatalf("quota error=%v blob requests=%d", err, blobRequests.Load())
 	}
@@ -310,7 +310,7 @@ func TestGitHubAPISourceDoesNotFollowProviderRedirects(t *testing.T) {
 	defer server.Close()
 	credentials := &recordingCredentialSource{credential: ShortLivedCredential{AccessToken: secret, ExpiresAt: now.Add(time.Hour)}}
 	source := githubSourceForTest(t, server, credentials, DefaultResourcePolicy(), func() time.Time { return now })
-	_, _, err := source.Materialize(t.Context(), execution.RepositoryTarget{IntegrationID: "github-001", RepositoryID: "acme/payments", CommitSHA: commitSHA}, privateDestination(t))
+	_, _, err := source.Materialize(t.Context(), acquisitionRequest(execution.RepositoryTarget{IntegrationID: "github-001", RepositoryID: "acme/payments", CommitSHA: commitSHA}), privateDestination(t))
 	if err == nil || redirected.Load() != 0 || strings.Contains(err.Error(), secret) {
 		t.Fatalf("redirect error=%v redirected=%d", err, redirected.Load())
 	}
@@ -323,7 +323,7 @@ func TestGitHubAPISourceDoesNotExposeCredentialSourceErrors(t *testing.T) {
 	secret := "ghs_should-never-escape"
 	credentials := &recordingCredentialSource{err: errors.New("broker failure containing " + secret)}
 	source := githubSourceForTest(t, server, credentials, DefaultResourcePolicy(), func() time.Time { return now })
-	_, _, err := source.Materialize(t.Context(), execution.RepositoryTarget{IntegrationID: "github-001", RepositoryID: "acme/payments", CommitSHA: strings.Repeat("a", 40)}, privateDestination(t))
+	_, _, err := source.Materialize(t.Context(), acquisitionRequest(execution.RepositoryTarget{IntegrationID: "github-001", RepositoryID: "acme/payments", CommitSHA: strings.Repeat("a", 40)}), privateDestination(t))
 	if err == nil || strings.Contains(err.Error(), secret) {
 		t.Fatalf("credential source error leaked: %v", err)
 	}
@@ -334,8 +334,12 @@ func TestGitHubCredentialSessionRefreshesNearExpiry(t *testing.T) {
 	credentials := &recordingCredentialSource{credential: ShortLivedCredential{AccessToken: "ghs_first-governed-token", ExpiresAt: now.Add(3 * time.Minute)}}
 	session := &githubCredentialSession{
 		source: credentials,
-		scope:  RepositoryCredentialRequest{Provider: ProviderGitHub, IntegrationID: "github-001", RepositoryID: "acme/payments", Permission: PermissionReadRepositoryContents},
-		now:    func() time.Time { return now },
+		scope: func() RepositoryCredentialRequest {
+			value := validRepositoryCredentialRequest()
+			value.RepositoryID = "acme/payments"
+			return value
+		}(),
+		now: func() time.Time { return now },
 	}
 	first, err := session.token(t.Context())
 	if err != nil {

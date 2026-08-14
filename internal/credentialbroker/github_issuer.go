@@ -50,7 +50,8 @@ type governedGitHubGrant struct {
 }
 
 type cachedCredential struct {
-	credential providerauth.ShortLivedCredential
+	authorityKey string
+	credential   providerauth.ShortLivedCredential
 }
 
 type governedGitHubGrantState struct {
@@ -85,9 +86,8 @@ func NewGitHubInstallationTokenSource(config GitHubInstallationTokenSourceConfig
 	}
 	repositories := make(map[string]*governedGitHubGrantState, len(config.Repositories))
 	for _, repository := range config.Repositories {
-		request := providerauth.RepositoryCredentialRequest{Provider: providerauth.ProviderGitHub, IntegrationID: repository.IntegrationID,
-			RepositoryID: repository.RepositoryID, Permission: providerauth.PermissionReadRepositoryContents}
-		if providerauth.ValidateRequest(request) != nil || repository.InstallationID < 1 || repository.ProviderRepositoryID < 1 {
+		if providerauth.ValidateScope(providerauth.ProviderGitHub, repository.IntegrationID, repository.RepositoryID,
+			providerauth.PermissionReadRepositoryContents) != nil || repository.InstallationID < 1 || repository.ProviderRepositoryID < 1 {
 			return nil, errors.New("credential broker GitHub: invalid governed repository grant")
 		}
 		key := grantKey(repository.IntegrationID, repository.RepositoryID)
@@ -118,15 +118,21 @@ func (source *GitHubInstallationTokenSource) Credential(ctx context.Context, req
 	state.mu.Lock()
 	defer state.mu.Unlock()
 	now := source.now().UTC()
-	if state.cache.credential.AccessToken != "" && state.cache.credential.ExpiresAt.After(now.Add(5*time.Minute)) {
+	authorityKey := credentialAuthorityKey(request.Authority)
+	if state.cache.authorityKey == authorityKey && state.cache.credential.AccessToken != "" && state.cache.credential.ExpiresAt.After(now.Add(5*time.Minute)) {
 		return state.cache.credential, nil
 	}
 	credential, err := source.issue(ctx, state.grant, now)
 	if err != nil {
 		return providerauth.ShortLivedCredential{}, err
 	}
-	state.cache = cachedCredential{credential: credential}
+	state.cache = cachedCredential{authorityKey: authorityKey, credential: credential}
 	return credential, nil
+}
+
+func credentialAuthorityKey(authority providerauth.RepositoryAuthority) string {
+	return strings.Join([]string{authority.OrganizationID, authority.RunnerID, authority.JobID, authority.LeaseID,
+		fmt.Sprintf("%d", authority.LeaseAttempt), strings.ToLower(authority.CommitSHA)}, "\x00")
 }
 
 func (source *GitHubInstallationTokenSource) issue(ctx context.Context, grant governedGitHubGrant, now time.Time) (providerauth.ShortLivedCredential, error) {

@@ -9,14 +9,20 @@ import (
 	"strings"
 
 	"github.com/example/pqcscan/internal/execution"
+	"github.com/example/pqcscan/internal/providerauth"
 )
+
+type RepositoryAcquisitionRequest struct {
+	Target    execution.RepositoryTarget
+	Authority providerauth.RepositoryAuthority
+}
 
 // RepositorySource is the provider-specific acquisition seam. It receives a
 // control-plane-governed integration/repository/commit and an empty private
 // destination. Implementations resolve credentials by IntegrationID and must
 // not accept a clone URL or credential from the job.
 type RepositorySource interface {
-	Materialize(context.Context, execution.RepositoryTarget, string) (repositoryID, commitSHA string, err error)
+	Materialize(context.Context, RepositoryAcquisitionRequest, string) (repositoryID, commitSHA string, err error)
 }
 
 // WorkspaceAcquirer owns short-lived private workspaces while leaving provider
@@ -57,7 +63,7 @@ func NewWorkspaceAcquirerWithPolicy(root string, source RepositorySource, resour
 	return &WorkspaceAcquirer{root: filepath.Clean(canonical), source: source, resources: resources}, nil
 }
 
-func (acquirer *WorkspaceAcquirer) Acquire(ctx context.Context, target execution.RepositoryTarget) (AcquiredRepository, error) {
+func (acquirer *WorkspaceAcquirer) Acquire(ctx context.Context, request RepositoryAcquisitionRequest) (AcquiredRepository, error) {
 	if err := ctx.Err(); err != nil {
 		return AcquiredRepository{}, err
 	}
@@ -71,7 +77,7 @@ func (acquirer *WorkspaceAcquirer) Acquire(ctx context.Context, target execution
 		_ = cleanup()
 		return AcquiredRepository{}, fmt.Errorf("worker acquisition: create repository destination: %w", err)
 	}
-	repositoryID, commitSHA, err := acquirer.source.Materialize(ctx, target, repositoryPath)
+	repositoryID, commitSHA, err := acquirer.source.Materialize(ctx, request, repositoryPath)
 	if err != nil {
 		_ = cleanup()
 		return AcquiredRepository{}, fmt.Errorf("worker acquisition: materialize authorized commit: %w", err)
@@ -81,7 +87,7 @@ func (acquirer *WorkspaceAcquirer) Acquire(ctx context.Context, target execution
 		_ = cleanup()
 		return AcquiredRepository{}, errors.New("worker acquisition: provider replaced repository destination with an unsafe path")
 	}
-	if repositoryID != target.RepositoryID || commitSHA != target.CommitSHA {
+	if repositoryID != request.Target.RepositoryID || commitSHA != request.Target.CommitSHA {
 		_ = cleanup()
 		return AcquiredRepository{}, errors.New("worker acquisition: provider resolved a repository or commit outside the authorized target")
 	}

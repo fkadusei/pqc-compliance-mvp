@@ -22,6 +22,7 @@ import (
 	"github.com/example/pqcscan/internal/execution"
 	"github.com/example/pqcscan/internal/model"
 	"github.com/example/pqcscan/internal/policyprofile"
+	"github.com/example/pqcscan/internal/providerauth"
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
@@ -262,6 +263,29 @@ func TestPostgresControlPlaneLifecycle(t *testing.T) {
 	if leased.Job.JobID != job.JobID || leased.Lease.Attempt != 1 || !leased.Lease.Active || leased.Lease.SignatureProfile != execution.HybridSignatureProfile || leased.Lease.Signers != signers {
 		t.Fatalf("unexpected lease: %+v", leased)
 	}
+	credentialRequest := providerauth.RepositoryCredentialRequest{SchemaVersion: providerauth.RepositoryCredentialRequestSchemaVersion,
+		Provider: providerauth.ProviderGitHub, IntegrationID: job.Target.Repository.IntegrationID,
+		RepositoryID: job.Target.Repository.RepositoryID, Permission: providerauth.PermissionReadRepositoryContents,
+		Authority: providerauth.RepositoryAuthority{OrganizationID: organizationID, RunnerID: envelope.Runner.ID,
+			JobID: job.JobID, LeaseID: leased.Lease.ID, LeaseAttempt: leased.Lease.Attempt,
+			CommitSHA: job.Target.Repository.CommitSHA, AcquisitionGrant: leased.AcquisitionGrant}}
+	wrongGrant := credentialRequest
+	wrongGrant.Authority.AcquisitionGrant = "YWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXphYmNkZWY"
+	if _, err := store.AuthorizeRepositoryCredential(ctx, organizationID, "broker-001", wrongGrant, inputTime.Add(10*time.Second)); !errors.Is(err, ErrCredentialNotAuthorized) {
+		t.Fatalf("wrong acquisition grant error=%v", err)
+	}
+	authorizedUntil, err := store.AuthorizeRepositoryCredential(ctx, organizationID, "broker-001", credentialRequest, inputTime.Add(11*time.Second))
+	if err != nil || !authorizedUntil.Equal(leased.Lease.ExpiresAt) {
+		t.Fatalf("lease-bound repository authorization expiry=%s error=%v", authorizedUntil, err)
+	}
+	var persistedGrant []byte
+	var authorizationCount int
+	if err := withTenantQuery(ctx, appDB, organizationID, func(tx *sql.Tx) error {
+		return tx.QueryRowContext(ctx, `SELECT acquisition_grant_digest,credential_authorization_count FROM scan_leases
+			WHERE organization_id=$1 AND id=$2`, organizationID, leased.Lease.ID).Scan(&persistedGrant, &authorizationCount)
+	}); err != nil || len(persistedGrant) != 48 || authorizationCount != 1 || bytes.Contains(persistedGrant, []byte(leased.AcquisitionGrant)) {
+		t.Fatalf("persisted grant material length=%d count=%d error=%v", len(persistedGrant), authorizationCount, err)
+	}
 
 	envelope.StartedAt = inputTime.Add(time.Second)
 	envelope.CompletedAt = inputTime.Add(time.Minute)
@@ -306,7 +330,7 @@ func TestPostgresControlPlaneLifecycle(t *testing.T) {
 		t.Fatalf("exact retry did not return original receipt: %+v", retry)
 	}
 	assertAuditActions(t, ctx, appDB, organizationID, []string{
-		"organization.provisioned", "asset.upserted", "asset.upserted", "asset_attribute_set.registered", "asset_relationship.registered", "policy_profile.registered", "evidence_import.registered", "runner_key.registered", "runner_key.registered", "runner_key.registered", "runner_key.revoked", "scan_job.created", "scan_job.leased", "scan_result.accepted",
+		"organization.provisioned", "asset.upserted", "asset.upserted", "asset_attribute_set.registered", "asset_relationship.registered", "policy_profile.registered", "evidence_import.registered", "runner_key.registered", "runner_key.registered", "runner_key.registered", "runner_key.revoked", "scan_job.created", "scan_job.leased", "repository_credential.denied", "repository_credential.authorized", "scan_result.accepted",
 	})
 	assertTenantDefaultDeny(t, ctx, appDB, organizationID)
 
@@ -339,6 +363,14 @@ func TestPostgresControlPlaneLifecycle(t *testing.T) {
 	}
 	if _, err := store.RequestJobCancellation(ctx, organizationID, "user-001", runningCancellation.JobID, inputTime.Add(5*time.Minute)); err != nil {
 		t.Fatal(err)
+	}
+	cancelledCredentialRequest := credentialRequest
+	cancelledCredentialRequest.Authority.JobID = runningCancellation.JobID
+	cancelledCredentialRequest.Authority.LeaseID = cancelLease.Lease.ID
+	cancelledCredentialRequest.Authority.LeaseAttempt = cancelLease.Lease.Attempt
+	cancelledCredentialRequest.Authority.AcquisitionGrant = cancelLease.AcquisitionGrant
+	if _, err := store.AuthorizeRepositoryCredential(ctx, organizationID, "broker-001", cancelledCredentialRequest, inputTime.Add(5*time.Minute)); !errors.Is(err, ErrCredentialNotAuthorized) {
+		t.Fatalf("credential authorized after cancellation request: %v", err)
 	}
 	cancelledEnvelope := envelope
 	cancelledEnvelope.JobID = runningCancellation.JobID
@@ -688,6 +720,18 @@ func assertAuditActions(t *testing.T, ctx context.Context, db *sql.DB, organizat
 	if strings.Join(got, ",") != strings.Join(want, ",") {
 		t.Fatalf("audit actions=%v want=%v", got, want)
 	}
+}
+
+func withTenantQuery(ctx context.Context, db *sql.DB, organizationID string, query func(*sql.Tx) error) error {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `SELECT set_config('app.organization_id',$1,true)`, organizationID); err != nil {
+		return err
+	}
+	return query(tx)
 }
 
 func testConcurrentLease(t *testing.T, store *Store, organizationID, runnerID, runnerVersion string, signers [2]execution.SignatureKeyRef, now time.Time, compatibility execution.CompatibilityPolicy) {
