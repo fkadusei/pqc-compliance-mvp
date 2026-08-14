@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/example/pqcscan/internal/assetgraph"
 	"github.com/example/pqcscan/internal/execution"
 	"github.com/example/pqcscan/internal/policyprofile"
 )
@@ -28,6 +29,7 @@ var (
 	runnerIDPattern             = organizationIDPattern
 	actorIDPattern              = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:@-]{0,127}$`)
 	policyProfileIDPattern      = regexp.MustCompile(`^[a-z0-9][a-z0-9._:-]{0,127}$`)
+	relationshipIDPattern       = regexp.MustCompile(`^[a-z0-9][a-z0-9._:-]{0,127}$`)
 	policyProfileVersionPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$`)
 )
 
@@ -146,6 +148,219 @@ func (s *Store) GetAsset(ctx context.Context, organizationID, assetID string) (e
 		return execution.AssetContext{}, err
 	}
 	return asset, nil
+}
+
+func requireAsset(ctx context.Context, tx *sql.Tx, organizationID, assetID string) error {
+	var exists bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(
+		SELECT 1 FROM assets WHERE organization_id=$1 AND id=$2
+	)`, organizationID, assetID).Scan(&exists); err != nil {
+		return fmt.Errorf("verify governed asset %q: %w", assetID, err)
+	}
+	if !exists {
+		return fmt.Errorf("governed asset %q: %w", assetID, ErrNotFound)
+	}
+	return nil
+}
+
+// RegisterAssetAttributeSet records one immutable, versioned extension
+// snapshot for a governed asset. These attributes are control-plane context and
+// are not copied into scan jobs or interpreted as scanner findings.
+func (s *Store) RegisterAssetAttributeSet(ctx context.Context, organizationID, actorID string, set assetgraph.AttributeSet) (assetgraph.AttributeSetRecord, error) {
+	if err := validateOrganizationID(organizationID); err != nil {
+		return assetgraph.AttributeSetRecord{}, invalidInput(err)
+	}
+	if !actorIDPattern.MatchString(actorID) {
+		return assetgraph.AttributeSetRecord{}, invalidInput(errors.New("postgres control plane: invalid actor id"))
+	}
+	if err := assetgraph.ValidateAttributeSet(set); err != nil {
+		return assetgraph.AttributeSetRecord{}, invalidInput(err)
+	}
+	if set.Provenance.Kind == "manual" && set.Provenance.SourceID != actorID {
+		return assetgraph.AttributeSetRecord{}, invalidInput(errors.New("postgres control plane: manual attribute provenance must identify the authenticated actor"))
+	}
+	digest, err := assetgraph.DigestAttributeSet(set)
+	if err != nil {
+		return assetgraph.AttributeSetRecord{}, invalidInput(err)
+	}
+	body, err := json.Marshal(set)
+	if err != nil {
+		return assetgraph.AttributeSetRecord{}, fmt.Errorf("register asset attribute set: encode: %w", err)
+	}
+	record := assetgraph.AttributeSetRecord{AttributeSet: set, Digest: digest, State: assetgraph.StateRegistered, CreatedBy: actorID}
+	err = s.withTenantTx(ctx, organizationID, sql.LevelSerializable, func(tx *sql.Tx) error {
+		if err := requireAsset(ctx, tx, organizationID, set.AssetID); err != nil {
+			return fmt.Errorf("register asset attribute set: %w", err)
+		}
+		err := tx.QueryRowContext(ctx, `INSERT INTO asset_attribute_sets(
+			organization_id,asset_id,version,schema_version,valid_from,valid_until,
+			provenance_kind,provenance_source_id,digest,state,attribute_set_json,created_by
+		) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+		ON CONFLICT(organization_id,asset_id,version) DO NOTHING RETURNING created_at`,
+			organizationID, set.AssetID, set.Version, set.SchemaVersion, set.ValidFrom, nullableTimePointer(set.ValidUntil),
+			set.Provenance.Kind, set.Provenance.SourceID, digest, assetgraph.StateRegistered, body, actorID).Scan(&record.CreatedAt)
+		if err == nil {
+			return insertAudit(ctx, tx, organizationID, "user", actorID, "asset_attribute_set.registered", "asset_attribute_set", fmt.Sprintf("%s:%d", set.AssetID, set.Version),
+				map[string]any{"asset_id": set.AssetID, "version": set.Version, "digest": digest, "provenance_kind": set.Provenance.Kind,
+					"valid_from": set.ValidFrom, "valid_until": set.ValidUntil, "state": assetgraph.StateRegistered})
+		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("register asset attribute set: %w", err)
+		}
+		var existingDigest, existingCreatedBy string
+		var existingCreatedAt time.Time
+		err = tx.QueryRowContext(ctx, `SELECT digest,created_by,created_at FROM asset_attribute_sets
+			WHERE organization_id=$1 AND asset_id=$2 AND version=$3`, organizationID, set.AssetID, set.Version).
+			Scan(&existingDigest, &existingCreatedBy, &existingCreatedAt)
+		if errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("register asset attribute set: state changed concurrently: %w", ErrConflict)
+		}
+		if err != nil {
+			return fmt.Errorf("register asset attribute set: load immutable record: %w", err)
+		}
+		if err := assetgraph.VerifyAttributeSetDigest(set, existingDigest); err != nil {
+			return fmt.Errorf("register asset attribute set: immutable version contains different content: %w", ErrConflict)
+		}
+		record.Digest, record.CreatedBy, record.CreatedAt = existingDigest, existingCreatedBy, existingCreatedAt
+		return nil
+	})
+	if err != nil {
+		return assetgraph.AttributeSetRecord{}, err
+	}
+	record.CreatedAt = record.CreatedAt.UTC()
+	return record, nil
+}
+
+func (s *Store) GetAssetAttributeSet(ctx context.Context, organizationID, assetID string, version int64) (assetgraph.AttributeSetRecord, error) {
+	if err := validateOrganizationID(organizationID); err != nil {
+		return assetgraph.AttributeSetRecord{}, invalidInput(err)
+	}
+	if !assetIDPattern.MatchString(assetID) || version < 1 || version > 2147483647 {
+		return assetgraph.AttributeSetRecord{}, invalidInput(errors.New("postgres control plane: invalid asset attribute identity"))
+	}
+	var body []byte
+	var record assetgraph.AttributeSetRecord
+	err := s.withTenantTx(ctx, organizationID, sql.LevelReadCommitted, func(tx *sql.Tx) error {
+		err := tx.QueryRowContext(ctx, `SELECT attribute_set_json,digest,state,created_at,created_by
+			FROM asset_attribute_sets WHERE organization_id=$1 AND asset_id=$2 AND version=$3`, organizationID, assetID, version).
+			Scan(&body, &record.Digest, &record.State, &record.CreatedAt, &record.CreatedBy)
+		if errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("get asset attribute set: %w", ErrNotFound)
+		}
+		return err
+	})
+	if err != nil {
+		return assetgraph.AttributeSetRecord{}, err
+	}
+	set, err := assetgraph.ParseAttributeSet(body)
+	if err != nil || set.AssetID != assetID || set.Version != version || record.State != assetgraph.StateRegistered || assetgraph.VerifyAttributeSetDigest(set, record.Digest) != nil {
+		return assetgraph.AttributeSetRecord{}, errors.New("get asset attribute set: persisted record failed validation or digest verification")
+	}
+	record.AttributeSet, record.CreatedAt = set, record.CreatedAt.UTC()
+	return record, nil
+}
+
+// RegisterAssetRelationship stores one immutable directed edge between two
+// governed assets in the same tenant. The relationship type must exist in the
+// embedded reviewed catalog.
+func (s *Store) RegisterAssetRelationship(ctx context.Context, organizationID, actorID string, relationship assetgraph.Relationship) (assetgraph.RelationshipRecord, error) {
+	if err := validateOrganizationID(organizationID); err != nil {
+		return assetgraph.RelationshipRecord{}, invalidInput(err)
+	}
+	if !actorIDPattern.MatchString(actorID) {
+		return assetgraph.RelationshipRecord{}, invalidInput(errors.New("postgres control plane: invalid actor id"))
+	}
+	if err := assetgraph.ValidateRelationship(relationship); err != nil {
+		return assetgraph.RelationshipRecord{}, invalidInput(err)
+	}
+	if relationship.Provenance.Kind == "manual" && relationship.Provenance.SourceID != actorID {
+		return assetgraph.RelationshipRecord{}, invalidInput(errors.New("postgres control plane: manual relationship provenance must identify the authenticated actor"))
+	}
+	digest, err := assetgraph.DigestRelationship(relationship)
+	if err != nil {
+		return assetgraph.RelationshipRecord{}, invalidInput(err)
+	}
+	body, err := json.Marshal(relationship)
+	if err != nil {
+		return assetgraph.RelationshipRecord{}, fmt.Errorf("register asset relationship: encode: %w", err)
+	}
+	record := assetgraph.RelationshipRecord{Relationship: relationship, Digest: digest, State: assetgraph.StateRegistered, CreatedBy: actorID}
+	err = s.withTenantTx(ctx, organizationID, sql.LevelSerializable, func(tx *sql.Tx) error {
+		if err := requireAsset(ctx, tx, organizationID, relationship.SourceAssetID); err != nil {
+			return fmt.Errorf("register asset relationship source: %w", err)
+		}
+		if err := requireAsset(ctx, tx, organizationID, relationship.TargetAssetID); err != nil {
+			return fmt.Errorf("register asset relationship target: %w", err)
+		}
+		err := tx.QueryRowContext(ctx, `INSERT INTO asset_relationships(
+			organization_id,id,version,schema_version,source_asset_id,target_asset_id,type_id,
+			valid_from,valid_until,provenance_kind,provenance_source_id,digest,state,relationship_json,created_by
+		) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+		ON CONFLICT(organization_id,id,version) DO NOTHING RETURNING created_at`,
+			organizationID, relationship.ID, relationship.Version, relationship.SchemaVersion, relationship.SourceAssetID,
+			relationship.TargetAssetID, relationship.TypeID, relationship.ValidFrom, nullableTimePointer(relationship.ValidUntil),
+			relationship.Provenance.Kind, relationship.Provenance.SourceID, digest, assetgraph.StateRegistered, body, actorID).Scan(&record.CreatedAt)
+		if err == nil {
+			return insertAudit(ctx, tx, organizationID, "user", actorID, "asset_relationship.registered", "asset_relationship", fmt.Sprintf("%s:%d", relationship.ID, relationship.Version),
+				map[string]any{"source_asset_id": relationship.SourceAssetID, "target_asset_id": relationship.TargetAssetID,
+					"type_id": relationship.TypeID, "version": relationship.Version, "digest": digest,
+					"provenance_kind": relationship.Provenance.Kind, "valid_from": relationship.ValidFrom,
+					"valid_until": relationship.ValidUntil, "state": assetgraph.StateRegistered})
+		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("register asset relationship: %w", err)
+		}
+		var existingDigest, existingCreatedBy string
+		var existingCreatedAt time.Time
+		err = tx.QueryRowContext(ctx, `SELECT digest,created_by,created_at FROM asset_relationships
+			WHERE organization_id=$1 AND id=$2 AND version=$3`, organizationID, relationship.ID, relationship.Version).
+			Scan(&existingDigest, &existingCreatedBy, &existingCreatedAt)
+		if errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("register asset relationship: state changed concurrently: %w", ErrConflict)
+		}
+		if err != nil {
+			return fmt.Errorf("register asset relationship: load immutable record: %w", err)
+		}
+		if err := assetgraph.VerifyRelationshipDigest(relationship, existingDigest); err != nil {
+			return fmt.Errorf("register asset relationship: immutable version contains different content: %w", ErrConflict)
+		}
+		record.Digest, record.CreatedBy, record.CreatedAt = existingDigest, existingCreatedBy, existingCreatedAt
+		return nil
+	})
+	if err != nil {
+		return assetgraph.RelationshipRecord{}, err
+	}
+	record.CreatedAt = record.CreatedAt.UTC()
+	return record, nil
+}
+
+func (s *Store) GetAssetRelationship(ctx context.Context, organizationID, relationshipID string, version int64) (assetgraph.RelationshipRecord, error) {
+	if err := validateOrganizationID(organizationID); err != nil {
+		return assetgraph.RelationshipRecord{}, invalidInput(err)
+	}
+	if !relationshipIDPattern.MatchString(relationshipID) || version < 1 || version > 2147483647 {
+		return assetgraph.RelationshipRecord{}, invalidInput(errors.New("postgres control plane: invalid asset relationship identity"))
+	}
+	var body []byte
+	var record assetgraph.RelationshipRecord
+	err := s.withTenantTx(ctx, organizationID, sql.LevelReadCommitted, func(tx *sql.Tx) error {
+		err := tx.QueryRowContext(ctx, `SELECT relationship_json,digest,state,created_at,created_by
+			FROM asset_relationships WHERE organization_id=$1 AND id=$2 AND version=$3`, organizationID, relationshipID, version).
+			Scan(&body, &record.Digest, &record.State, &record.CreatedAt, &record.CreatedBy)
+		if errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("get asset relationship: %w", ErrNotFound)
+		}
+		return err
+	})
+	if err != nil {
+		return assetgraph.RelationshipRecord{}, err
+	}
+	relationship, err := assetgraph.ParseRelationship(body)
+	if err != nil || relationship.ID != relationshipID || relationship.Version != version || record.State != assetgraph.StateRegistered || assetgraph.VerifyRelationshipDigest(relationship, record.Digest) != nil {
+		return assetgraph.RelationshipRecord{}, errors.New("get asset relationship: persisted record failed validation or digest verification")
+	}
+	record.Relationship, record.CreatedAt = relationship, record.CreatedAt.UTC()
+	return record, nil
 }
 
 // RegisterPolicyProfile records one immutable, non-executable policy profile.

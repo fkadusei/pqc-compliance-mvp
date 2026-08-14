@@ -191,3 +191,32 @@ func TestPolicyProfileDigestAgilityMigrationUsesClosedAllowlist(t *testing.T) {
 		}
 	}
 }
+
+func TestAssetGraphMigrationIsImmutableTenantScopedAndReferential(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(migrations) < 8 {
+		t.Fatalf("expected asset-graph migration, got %d migrations", len(migrations))
+	}
+	body := migrations[7].body
+	for _, fragment := range []string{
+		"CREATE TABLE IF NOT EXISTS asset_attribute_sets",
+		"CREATE TABLE IF NOT EXISTS asset_relationships",
+		"PRIMARY KEY (organization_id, asset_id, version)",
+		"PRIMARY KEY (organization_id, id, version)",
+		"FOREIGN KEY (organization_id, source_asset_id) REFERENCES assets",
+		"FOREIGN KEY (organization_id, target_asset_id) REFERENCES assets",
+		"CHECK (source_asset_id <> target_asset_id)",
+		"FORCE ROW LEVEL SECURITY",
+		"current_setting('app.organization_id', true)",
+		"GRANT SELECT, INSERT ON asset_attribute_sets, asset_relationships TO pqcscan_app",
+		"REVOKE UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON asset_attribute_sets, asset_relationships FROM pqcscan_app",
+		"^sha3-384:[0-9a-f]{96}$",
+	} {
+		if !strings.Contains(body, fragment) {
+			t.Errorf("asset-graph migration is missing %q", fragment)
+		}
+	}
+}

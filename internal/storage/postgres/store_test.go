@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/cloudflare/circl/sign/mldsa/mldsa65"
+	"github.com/example/pqcscan/internal/assetgraph"
 	"github.com/example/pqcscan/internal/execution"
 	"github.com/example/pqcscan/internal/model"
 	"github.com/example/pqcscan/internal/policyprofile"
@@ -45,6 +46,28 @@ func TestControlPlaneInputValidationFailsBeforeDatabaseAccess(t *testing.T) {
 		{"asset owner", func() error {
 			return store.UpsertAsset(t.Context(), "org-001", "user-001", execution.AssetContext{ID: "asset-001", Name: "Service", Type: "repository", Platform: "GitHub"})
 		}, "owner"},
+		{"manual attribute provenance", func() error {
+			set := unitAttributeSet(now)
+			set.Provenance.SourceID = "user-evil"
+			_, err := store.RegisterAssetAttributeSet(t.Context(), "org-001", "user-001", set)
+			return err
+		}, "authenticated actor"},
+		{"unknown relationship type", func() error {
+			relationship := unitRelationship(now)
+			relationship.TypeID = "runtime-invention"
+			_, err := store.RegisterAssetRelationship(t.Context(), "org-001", "user-001", relationship)
+			return err
+		}, "unknown relationship type"},
+		{"manual relationship provenance", func() error {
+			relationship := unitRelationship(now)
+			relationship.Provenance.SourceID = "user-evil"
+			_, err := store.RegisterAssetRelationship(t.Context(), "org-001", "user-001", relationship)
+			return err
+		}, "authenticated actor"},
+		{"relationship identity", func() error {
+			_, err := store.GetAssetRelationship(t.Context(), "org-001", "BAD RELATIONSHIP", 1)
+			return err
+		}, "relationship identity"},
 		{"organization policy issuer", func() error {
 			profile := unitPolicyProfile(now)
 			profile.Issuer.ID = "org-evil"
@@ -85,6 +108,24 @@ func TestControlPlaneInputValidationFailsBeforeDatabaseAccess(t *testing.T) {
 				t.Fatalf("validation error is not typed: %v", err)
 			}
 		})
+	}
+}
+
+func unitAttributeSet(now time.Time) assetgraph.AttributeSet {
+	return assetgraph.AttributeSet{
+		SchemaVersion: assetgraph.SchemaVersion, AssetID: "payments", Version: 1,
+		Attributes: map[string]any{"organization.business_criticality": "high"},
+		Provenance: assetgraph.Provenance{Kind: "manual", SourceID: "user-001", ObservedAt: now, Confidence: "verified"},
+		ValidFrom:  now,
+	}
+}
+
+func unitRelationship(now time.Time) assetgraph.Relationship {
+	return assetgraph.Relationship{
+		SchemaVersion: assetgraph.SchemaVersion, ID: "payments-calls-identity", Version: 1,
+		SourceAssetID: "payments", TargetAssetID: "identity", TypeID: "calls",
+		Provenance: assetgraph.Provenance{Kind: "manual", SourceID: "user-001", ObservedAt: now, Confidence: "verified"},
+		ValidFrom:  now,
 	}
 }
 

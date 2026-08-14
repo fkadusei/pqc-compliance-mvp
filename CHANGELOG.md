@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Added immutable asset attribute-set and directed relationship schema 1.0.0 with bounded organization-namespaced values, actor/source provenance, validity windows, strict unknown-field rejection, same-tenant governed-asset references, and SHA3-384 content identity.
+- Added a reviewed 30-type relationship catalog spanning dependency, communication, data, deployment, security, operations, continuity, composition, and business context. The authenticated catalog API and plain-language documentation expose stable forward/inverse meanings and the reviewed extension process.
+- Added INSERT/SELECT-only PostgreSQL storage with forced RLS, immutable version conflicts, idempotent exact retries, actor audit, exact read APIs, migration and adversarial tests. Relationships remain descriptive control-plane context and cannot change scanner evidence, readiness, target authorization, job scheduling, or notification behavior.
 - Added strict policy-profile schema 1.0.0 for platform, regional, industry, and organization authorities. Profiles contain only bounded selectors and typed requirements; scripts, regexes, templates, queries, arbitrary operations, and unknown fields are rejected.
 - Added immutable tenant-scoped PostgreSQL policy-profile registration with deterministic crypto-agile digests, effective/expiry dates, advisory/enforced intent, exact compatibility gates, forced RLS, INSERT/SELECT-only runtime grants, actor audit, idempotent exact retries, and content-conflict rejection. New profiles use SHA3-384; the closed registry retains SHA-256 verification compatibility and permits reviewed SHA-384/SHA3-512 migration targets without accepting arbitrary algorithms.
 - Added authenticated administrator registration/read endpoints. Profiles remain explicitly `REGISTERED` and cannot yet activate, attach to jobs, alter the NIST baseline, or claim compliance.

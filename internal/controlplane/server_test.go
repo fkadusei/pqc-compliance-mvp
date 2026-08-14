@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/cloudflare/circl/sign/mldsa/mldsa65"
+	"github.com/example/pqcscan/internal/assetgraph"
 	"github.com/example/pqcscan/internal/execution"
 	"github.com/example/pqcscan/internal/model"
 	"github.com/example/pqcscan/internal/policyprofile"
@@ -27,6 +28,22 @@ type fakeStore struct {
 	upsertActor         string
 	upsertAsset         execution.AssetContext
 	getAssetOrg         string
+	attributeOrg        string
+	attributeActor      string
+	registeredAttribute assetgraph.AttributeSet
+	attributeRecord     assetgraph.AttributeSetRecord
+	attributeErr        error
+	getAttributeOrg     string
+	getAttributeAsset   string
+	getAttributeVersion int64
+	relationshipOrg     string
+	relationshipActor   string
+	registeredRelation  assetgraph.Relationship
+	relationshipRecord  assetgraph.RelationshipRecord
+	relationshipErr     error
+	getRelationshipOrg  string
+	getRelationshipID   string
+	getRelationVersion  int64
 	profileOrganization string
 	profileActor        string
 	registeredProfile   policyprofile.Profile
@@ -74,6 +91,36 @@ func (f *fakeStore) GetAsset(_ context.Context, organizationID, _ string) (execu
 		return execution.AssetContext{}, postgres.ErrNotFound
 	}
 	return f.asset, nil
+}
+func (f *fakeStore) RegisterAssetAttributeSet(_ context.Context, organizationID, actorID string, set assetgraph.AttributeSet) (assetgraph.AttributeSetRecord, error) {
+	f.attributeOrg, f.attributeActor, f.registeredAttribute = organizationID, actorID, set
+	if f.attributeRecord.AttributeSet.AssetID == "" {
+		digest, _ := assetgraph.DigestAttributeSet(set)
+		f.attributeRecord = assetgraph.AttributeSetRecord{AttributeSet: set, Digest: digest, State: assetgraph.StateRegistered, CreatedAt: time.Date(2026, 8, 10, 16, 0, 0, 0, time.UTC), CreatedBy: actorID}
+	}
+	return f.attributeRecord, f.attributeErr
+}
+func (f *fakeStore) GetAssetAttributeSet(_ context.Context, organizationID, assetID string, version int64) (assetgraph.AttributeSetRecord, error) {
+	f.getAttributeOrg, f.getAttributeAsset, f.getAttributeVersion = organizationID, assetID, version
+	if f.attributeRecord.AttributeSet.AssetID == "" {
+		return assetgraph.AttributeSetRecord{}, postgres.ErrNotFound
+	}
+	return f.attributeRecord, f.attributeErr
+}
+func (f *fakeStore) RegisterAssetRelationship(_ context.Context, organizationID, actorID string, relationship assetgraph.Relationship) (assetgraph.RelationshipRecord, error) {
+	f.relationshipOrg, f.relationshipActor, f.registeredRelation = organizationID, actorID, relationship
+	if f.relationshipRecord.Relationship.ID == "" {
+		digest, _ := assetgraph.DigestRelationship(relationship)
+		f.relationshipRecord = assetgraph.RelationshipRecord{Relationship: relationship, Digest: digest, State: assetgraph.StateRegistered, CreatedAt: time.Date(2026, 8, 10, 16, 0, 0, 0, time.UTC), CreatedBy: actorID}
+	}
+	return f.relationshipRecord, f.relationshipErr
+}
+func (f *fakeStore) GetAssetRelationship(_ context.Context, organizationID, relationshipID string, version int64) (assetgraph.RelationshipRecord, error) {
+	f.getRelationshipOrg, f.getRelationshipID, f.getRelationVersion = organizationID, relationshipID, version
+	if f.relationshipRecord.Relationship.ID == "" {
+		return assetgraph.RelationshipRecord{}, postgres.ErrNotFound
+	}
+	return f.relationshipRecord, f.relationshipErr
 }
 func (f *fakeStore) RegisterPolicyProfile(_ context.Context, organizationID, actorID string, profile policyprofile.Profile) (policyprofile.Record, error) {
 	f.profileOrganization, f.profileActor, f.registeredProfile = organizationID, actorID, profile
@@ -181,6 +228,85 @@ func TestAuthenticationAndAuthorizationBoundaries(t *testing.T) {
 	}
 	if api.store.upsertOrganization != "org-001" || api.store.upsertActor != "user-001" || api.store.upsertAsset.ID != "payments" {
 		t.Fatalf("asset was not tenant-bound: org=%q asset=%+v", api.store.upsertOrganization, api.store.upsertAsset)
+	}
+}
+
+func TestAssetRelationshipCatalogIsVisibleAndAuthenticated(t *testing.T) {
+	api := newTestAPI(t)
+	response := performGET(t, api.server, "/v1/asset-relationship-types", api.adminToken)
+	if response.Code != http.StatusOK {
+		t.Fatalf("status=%d body=%s", response.Code, response.Body.String())
+	}
+	var catalog assetgraph.TypeCatalog
+	if err := json.Unmarshal(response.Body.Bytes(), &catalog); err != nil {
+		t.Fatal(err)
+	}
+	if catalog.SchemaVersion != assetgraph.SchemaVersion || len(catalog.Types) != 30 {
+		t.Fatalf("unexpected relationship catalog: %+v", catalog)
+	}
+	if !strings.Contains(response.Body.String(), `"id":"consumes-api-from"`) || !strings.Contains(response.Body.String(), `"inverse_label"`) {
+		t.Fatalf("catalog omitted readable relationship semantics: %s", response.Body.String())
+	}
+	response = performGET(t, api.server, "/v1/asset-relationship-types", api.runnerToken)
+	if response.Code != http.StatusForbidden {
+		t.Fatalf("runner read administrative catalog: status=%d", response.Code)
+	}
+}
+
+func TestAssetAttributesAndRelationshipsAreStrictTenantBoundRecords(t *testing.T) {
+	api := newTestAPI(t)
+	set := apiAttributeSet(api.now)
+	response := performJSON(t, api.server, http.MethodPost, "/v1/assets/payments/attribute-sets", api.adminToken, set)
+	if response.Code != http.StatusCreated {
+		t.Fatalf("attribute status=%d body=%s", response.Code, response.Body.String())
+	}
+	if api.store.attributeOrg != "org-001" || api.store.attributeActor != "user-001" || api.store.registeredAttribute.AssetID != "payments" {
+		t.Fatalf("attribute set was not tenant and actor bound: %+v", api.store)
+	}
+	response = performGET(t, api.server, "/v1/assets/payments/attribute-sets/1", api.adminToken)
+	if response.Code != http.StatusOK || api.store.getAttributeOrg != "org-001" || api.store.getAttributeAsset != "payments" || api.store.getAttributeVersion != 1 {
+		t.Fatalf("attribute read was not exact and tenant bound: status=%d store=%+v", response.Code, api.store)
+	}
+	response = performJSON(t, api.server, http.MethodPost, "/v1/assets/identity/attribute-sets", api.adminToken, set)
+	if response.Code != http.StatusBadRequest {
+		t.Fatalf("attribute path/body mismatch accepted: status=%d", response.Code)
+	}
+
+	relationship := apiRelationship(api.now)
+	response = performJSON(t, api.server, http.MethodPost, "/v1/asset-relationships", api.adminToken, relationship)
+	if response.Code != http.StatusCreated {
+		t.Fatalf("relationship status=%d body=%s", response.Code, response.Body.String())
+	}
+	if api.store.relationshipOrg != "org-001" || api.store.relationshipActor != "user-001" || api.store.registeredRelation.ID != relationship.ID {
+		t.Fatalf("relationship was not tenant and actor bound: %+v", api.store)
+	}
+	response = performGET(t, api.server, "/v1/asset-relationships/payments-calls-identity/versions/1", api.adminToken)
+	if response.Code != http.StatusOK || api.store.getRelationshipOrg != "org-001" || api.store.getRelationshipID != relationship.ID || api.store.getRelationVersion != 1 {
+		t.Fatalf("relationship read was not exact and tenant bound: status=%d store=%+v", response.Code, api.store)
+	}
+
+	raw, err := json.Marshal(relationship)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var invalid map[string]any
+	if err := json.Unmarshal(raw, &invalid); err != nil {
+		t.Fatal(err)
+	}
+	invalid["type_id"] = "invented-at-runtime"
+	response = performJSON(t, api.server, http.MethodPost, "/v1/asset-relationships", api.adminToken, invalid)
+	if response.Code != http.StatusBadRequest {
+		t.Fatalf("unknown relationship type accepted: status=%d body=%s", response.Code, response.Body.String())
+	}
+	invalid["type_id"] = "calls"
+	invalid["script"] = "traverse(all_assets)"
+	response = performJSON(t, api.server, http.MethodPost, "/v1/asset-relationships", api.adminToken, invalid)
+	if response.Code != http.StatusBadRequest {
+		t.Fatalf("unknown executable field accepted: status=%d body=%s", response.Code, response.Body.String())
+	}
+	response = performJSON(t, api.server, http.MethodPost, "/v1/asset-relationships", api.runnerToken, relationship)
+	if response.Code != http.StatusForbidden {
+		t.Fatalf("runner registered relationship: status=%d", response.Code)
 	}
 }
 
@@ -456,6 +582,34 @@ func apiPolicyProfile(now time.Time) policyprofile.Profile {
 			Selector:    policyprofile.Selector{CryptoRules: []string{"rsa"}, Operations: []model.CryptoOperation{model.OperationSigning}},
 			Requirement: policyprofile.Requirement{Kind: policyprofile.RequirementMinimumKeyBits, Minimum: 3072}, Violation: model.ComplianceDisallowed,
 		}},
+	}
+}
+
+func apiAttributeSet(now time.Time) assetgraph.AttributeSet {
+	return assetgraph.AttributeSet{
+		SchemaVersion: assetgraph.SchemaVersion,
+		AssetID:       "payments",
+		Version:       1,
+		Attributes: map[string]any{
+			"organization.business_criticality": "high",
+			"organization.data_classification":  "restricted",
+		},
+		Provenance: assetgraph.Provenance{Kind: "manual", SourceID: "user-001", ObservedAt: now, Confidence: "verified"},
+		ValidFrom:  now,
+	}
+}
+
+func apiRelationship(now time.Time) assetgraph.Relationship {
+	return assetgraph.Relationship{
+		SchemaVersion: assetgraph.SchemaVersion,
+		ID:            "payments-calls-identity",
+		Version:       1,
+		SourceAssetID: "payments",
+		TargetAssetID: "identity",
+		TypeID:        "calls",
+		Attributes:    map[string]any{"organization.protocol": "HTTPS"},
+		Provenance:    assetgraph.Provenance{Kind: "manual", SourceID: "user-001", ObservedAt: now, Confidence: "verified"},
+		ValidFrom:     now,
 	}
 }
 
