@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/example/pqcscan/internal/assetgraph"
+	"github.com/example/pqcscan/internal/evidence"
 	"github.com/example/pqcscan/internal/execution"
 	"github.com/example/pqcscan/internal/policyprofile"
 )
@@ -469,6 +470,112 @@ func (s *Store) GetPolicyProfile(ctx context.Context, organizationID, profileID,
 		return policyprofile.Record{}, errors.New("get policy profile: persisted profile digest does not match content")
 	}
 	record.Profile = profile
+	record.CreatedAt = record.CreatedAt.UTC()
+	return record, nil
+}
+
+// RegisterEvidenceImport persists only the validated normalized projection.
+// The source payload is intentionally absent from the database contract. An
+// exact retry is idempotent; reuse of an import ID for different normalized
+// content is rejected.
+func (s *Store) RegisterEvidenceImport(ctx context.Context, organizationID, actorID string, batch evidence.Batch) (evidence.Record, error) {
+	if err := validateOrganizationID(organizationID); err != nil {
+		return evidence.Record{}, invalidInput(err)
+	}
+	if !actorIDPattern.MatchString(actorID) {
+		return evidence.Record{}, invalidInput(errors.New("postgres control plane: invalid actor id"))
+	}
+	if err := evidence.ValidateBatch(batch); err != nil {
+		return evidence.Record{}, invalidInput(err)
+	}
+	body, err := json.Marshal(batch)
+	if err != nil {
+		return evidence.Record{}, fmt.Errorf("register evidence import: encode normalized record: %w", err)
+	}
+	if len(body) > evidence.MaxEnvelopeBytes {
+		return evidence.Record{}, invalidInput(errors.New("postgres control plane: normalized evidence exceeds 2 MiB"))
+	}
+	record := evidence.Record{Batch: batch, State: evidence.StateRegistered, CreatedBy: actorID}
+	err = s.withTenantTx(ctx, organizationID, sql.LevelSerializable, func(tx *sql.Tx) error {
+		if err := requireAsset(ctx, tx, organizationID, batch.AssetID); err != nil {
+			return err
+		}
+		err := tx.QueryRowContext(ctx, `INSERT INTO evidence_imports(
+			organization_id,import_id,asset_id,schema_version,acquisition_type,format,
+			source_name,source_version,integration_id,collected_at,trust,visibility,
+			readiness_status,classical_status,standards_status,payload_digest,
+			normalization_digest,state,normalized_json,created_by
+		) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)
+		ON CONFLICT(organization_id,import_id) DO NOTHING
+		RETURNING created_at`, organizationID, batch.ImportID, batch.AssetID, batch.SchemaVersion,
+			batch.AcquisitionType, batch.Format, batch.Source.Name, batch.Source.Version, batch.Source.IntegrationID,
+			batch.CollectedAt, batch.Trust, batch.Visibility, batch.ReadinessStatus,
+			batch.ClassicalPosture.Status, batch.StandardsPosture.Status, batch.PayloadDigest,
+			batch.NormalizationDigest, evidence.StateRegistered, body, actorID).Scan(&record.CreatedAt)
+		if err == nil {
+			return insertAudit(ctx, tx, organizationID, "user", actorID, "evidence_import.registered", "evidence_import", batch.ImportID,
+				map[string]any{"asset_id": batch.AssetID, "acquisition_type": batch.AcquisitionType, "format": batch.Format,
+					"source_name": batch.Source.Name, "integration_id": batch.Source.IntegrationID,
+					"trust": batch.Trust, "visibility": batch.Visibility, "readiness_status": batch.ReadinessStatus,
+					"payload_digest": batch.PayloadDigest, "normalization_digest": batch.NormalizationDigest})
+		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			if hasSQLState(err, "23505") {
+				return fmt.Errorf("register evidence import: immutable import conflicts with existing content: %w", ErrConflict)
+			}
+			return fmt.Errorf("register evidence import: %w", err)
+		}
+		var existingDigest, existingCreatedBy string
+		var existingCreatedAt time.Time
+		err = tx.QueryRowContext(ctx, `SELECT normalization_digest,created_by,created_at FROM evidence_imports
+			WHERE organization_id=$1 AND import_id=$2`, organizationID, batch.ImportID).
+			Scan(&existingDigest, &existingCreatedBy, &existingCreatedAt)
+		if errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("register evidence import: state changed concurrently: %w", ErrConflict)
+		}
+		if err != nil {
+			return fmt.Errorf("register evidence import: load immutable record: %w", err)
+		}
+		if existingDigest != batch.NormalizationDigest {
+			return fmt.Errorf("register evidence import: immutable import id already contains different content: %w", ErrConflict)
+		}
+		record.CreatedBy, record.CreatedAt = existingCreatedBy, existingCreatedAt
+		return nil
+	})
+	if err != nil {
+		return evidence.Record{}, err
+	}
+	record.CreatedAt = record.CreatedAt.UTC()
+	return record, nil
+}
+
+func (s *Store) GetEvidenceImport(ctx context.Context, organizationID, importID string) (evidence.Record, error) {
+	if err := validateOrganizationID(organizationID); err != nil {
+		return evidence.Record{}, invalidInput(err)
+	}
+	if !organizationIDPattern.MatchString(importID) {
+		return evidence.Record{}, invalidInput(errors.New("postgres control plane: invalid evidence import id"))
+	}
+	var body []byte
+	var record evidence.Record
+	err := s.withTenantTx(ctx, organizationID, sql.LevelReadCommitted, func(tx *sql.Tx) error {
+		err := tx.QueryRowContext(ctx, `SELECT normalized_json,state,created_at,created_by
+			FROM evidence_imports WHERE organization_id=$1 AND import_id=$2`, organizationID, importID).
+			Scan(&body, &record.State, &record.CreatedAt, &record.CreatedBy)
+		if errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("get evidence import %q: %w", importID, ErrNotFound)
+		}
+		if err != nil {
+			return fmt.Errorf("get evidence import: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
+		return evidence.Record{}, err
+	}
+	if err := json.Unmarshal(body, &record.Batch); err != nil || record.Batch.ImportID != importID || record.State != evidence.StateRegistered || evidence.ValidateBatch(record.Batch) != nil {
+		return evidence.Record{}, errors.New("get evidence import: persisted record failed validation or digest verification")
+	}
 	record.CreatedAt = record.CreatedAt.UTC()
 	return record, nil
 }

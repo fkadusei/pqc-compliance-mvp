@@ -220,3 +220,37 @@ func TestAssetGraphMigrationIsImmutableTenantScopedAndReferential(t *testing.T) 
 		}
 	}
 }
+
+func TestExternalEvidenceMigrationStoresOnlyNormalizedTenantScopedRecords(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(migrations) < 9 {
+		t.Fatalf("expected external-evidence migration, got %d migrations", len(migrations))
+	}
+	body := migrations[8].body
+	for _, fragment := range []string{
+		"CREATE TABLE IF NOT EXISTS evidence_imports",
+		"acquisition_type = 'EXTERNAL_EVIDENCE_IMPORT'",
+		"trust = 'CUSTOMER_ATTESTED'",
+		"visibility = 'PARTIAL'",
+		"readiness_status IN ('RED','YELLOW','GRAY')",
+		"normalized_json jsonb NOT NULL",
+		"FOREIGN KEY (organization_id, asset_id) REFERENCES assets",
+		"FORCE ROW LEVEL SECURITY",
+		"current_setting('app.organization_id', true)",
+		"GRANT SELECT, INSERT ON evidence_imports TO pqcscan_app",
+		"REVOKE UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON evidence_imports FROM pqcscan_app",
+		"^sha3-384:[0-9a-f]{96}$",
+	} {
+		if !strings.Contains(body, fragment) {
+			t.Errorf("external-evidence migration is missing %q", fragment)
+		}
+	}
+	for _, forbidden := range []string{"payload_json", "raw_payload", "source_payload"} {
+		if strings.Contains(body, forbidden) {
+			t.Errorf("external-evidence migration persists forbidden source material through %q", forbidden)
+		}
+	}
+}

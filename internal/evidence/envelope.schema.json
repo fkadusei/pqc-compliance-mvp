@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pqcscan.example/schemas/evidence-envelope-1.0.0.json",
+  "title": "PQCScan external evidence envelope",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "import_id", "asset_id", "format", "source", "target", "collected_at", "payload_digest", "payload"],
+  "properties": {
+    "schema_version": {"const": "1.0.0"},
+    "import_id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"},
+    "asset_id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"},
+    "format": {"enum": ["pqcscan-report-1.4-json", "sarif-2.1.0-json", "cyclonedx-1.6-json"]},
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version", "integration_id"],
+      "properties": {
+        "name": {"type": "string", "minLength": 1, "maxLength": 128},
+        "version": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/+@-]{0,255}$"},
+        "integration_id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"}
+      }
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "identifier"],
+      "properties": {
+        "kind": {"enum": ["repository", "tls-endpoint"]},
+        "identifier": {"type": "string", "minLength": 1, "maxLength": 2048},
+        "revision": {"type": "string", "maxLength": 256}
+      }
+    },
+    "collected_at": {"type": "string", "format": "date-time"},
+    "payload_digest": {
+      "type": "string",
+      "pattern": "^(sha256:[0-9a-f]{64}|sha384:[0-9a-f]{96}|sha3-384:[0-9a-f]{96}|sha3-512:[0-9a-f]{128})$"
+    },
+    "payload": {"type": "object"}
+  }
+}

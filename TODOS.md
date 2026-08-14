@@ -24,6 +24,7 @@ This is the maintained execution queue. `BACKLOG.md` contains the longer product
 - [x] Unreleased worker-adapter foundation with governed repository acquisition, reusable-engine orchestration, evidence-policy enforcement, hybrid key-custody interface, strict HTTP lease/upload client, and exact signed-object durable outbox
 - [x] Unreleased deployable-worker first slice with one-job supervision, bounded jitter/backoff and shutdown, private rotating credentials, secret-safe lifecycle events, and allowlisted immutable local-Git acquisition
 - [x] Unreleased independent classical-security and named-standards posture: CryptoDB 1.4.0 weak-algorithm evidence, injected NIST baseline, RSA/DSA/DH/curve strength, certificate signatures, negotiated TLS version, additive JSON/HTML/CLI output, history comparison, synthetic fixtures, and fail-closed tests
+- [x] Unreleased external evidence ingestion foundation: explicit native-versus-import provenance, strict digest-bound envelope, reviewed PQCScan/SARIF/CycloneDX adapters, fail-closed imported posture, normalized-only tenant storage, immutable audit, authenticated API, schema/adversarial/live PostgreSQL tests, and ADR 0039
 
 ## Current next queue
 
@@ -33,6 +34,7 @@ This is the maintained execution queue. `BACKLOG.md` contains the longer product
 - [ ] **P0: Complete production worker lifecycle.** The supervised single-concurrency executable, durable retry, local immutable-Git adapter, and development credentials are complete. Add heartbeat/lease renewal, control-plane cancellation, failed-job/dead-letter reporting, sandbox/resource enforcement, provider-specific short-lived credentials, workload identity/mTLS, non-exportable key custody, metrics, and packaging.
 - [ ] **P1: Signed CryptoDB and policy bundles.** Use the approved hybrid/PQC signature strategy, content digests, rollback protection, staged activation, and offline verification.
 - [ ] **P1: Bounded operation dataflow extensions.** Add reviewed language-specific propagation for KDF salt/PRF/work factors, MAC truncation, AEAD nonce flow, certificate extended-key usage, and wrapper APIs without executing target code or converting uncertainty to GREEN.
+- [ ] **P1: Production external evidence lifecycle.** Add importer workload identity/signatures, asynchronous quarantine and DLP, rate/retention limits, reviewed vendor adapters, comparable-coverage certification, portfolio query projections, and source badges without weakening native signed results.
 
 ## Architecture guardrail — completed foundation only
 
@@ -74,6 +76,8 @@ This is the maintained execution queue. `BACKLOG.md` contains the longer product
 - [x] Authenticated organization-scoped control-plane API foundation with separated admin/runner principals, server-authored tenant/actor fields, strict HTTP limits, and live PostgreSQL lifecycle coverage
 - [ ] Production OIDC plus runner workload identity/mTLS, credential lifecycle, rate limiting, and API observability
 - [ ] Organization dashboard UI over the authenticated API (never direct PostgreSQL access)
+- [x] Customer-attested external PQCScan/SARIF/CycloneDX evidence registration with explicit acquisition/source/trust/visibility provenance and no external GREEN
+- [ ] Signed importer identities, quarantine/DLP, reviewed vendor mappings, comparable coverage, and native-versus-import dashboard filtering
 - [ ] Managed worker, outbound customer connector, and CI result upload using the execution contracts
   - [x] Shared repository-job orchestration, acquisition, HTTP, signing, cleanup, and durable retry contracts
   - [x] Deployable evaluation worker and supervised single-concurrency lease/poll lifecycle

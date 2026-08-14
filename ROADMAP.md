@@ -71,6 +71,7 @@
 - Asset ownership directory and authorized, auditable notification service
 - Versioned extensible asset attributes and reviewed typed relationships in the control plane, with provenance, validity windows, tenant isolation, immutable history, and catalog API (foundation complete; bounded list/query, custom-type governance, and imports remain)
 - Operation-aware classical-policy baseline for KDF/RNG/MAC/nonce/IV/certificate evidence and immutable registration-only organization policy profiles (complete), followed by profile composition/signed activation and bounded semantic dataflow extensions
+- Agentless evidence ingestion with explicit source provenance, reviewed PQCScan/SARIF/CycloneDX projections, normalized-only forced-RLS persistence, and fail-closed posture (foundation complete); signed importer identity, quarantine/DLP, vendor mappings, comparable-coverage certification, portfolio queries, and UI badges remain
 
 ## Enterprise evolution
 
