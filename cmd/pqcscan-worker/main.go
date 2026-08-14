@@ -231,6 +231,7 @@ type runnerFileConfig struct {
 	ID                              string                  `json:"id"`
 	Mode                            execution.ExecutionMode `json:"mode"`
 	LeaseTTLSeconds                 int                     `json:"lease_ttl_seconds"`
+	HeartbeatIntervalSeconds        int                     `json:"heartbeat_interval_seconds,omitempty"`
 	PollIntervalMilliseconds        int                     `json:"poll_interval_milliseconds"`
 	InitialErrorBackoffMilliseconds int                     `json:"initial_error_backoff_milliseconds"`
 	MaximumErrorBackoffMilliseconds int                     `json:"maximum_error_backoff_milliseconds"`
@@ -334,8 +335,9 @@ func buildSupervisor(config workerFileConfig, observer worker.LifecycleObserver)
 	}
 	runner, err := worker.New(worker.Config{
 		RunnerID: config.Runner.ID, Version: app.Version, Mode: config.Runner.Mode,
-		LeaseTTL: time.Duration(config.Runner.LeaseTTLSeconds) * time.Second,
-		Now:      time.Now, NewID: randomID, Control: control, Acquirer: acquirer, Engine: scanEngine, Signer: signer, Outbox: outbox,
+		LeaseTTL:          time.Duration(config.Runner.LeaseTTLSeconds) * time.Second,
+		HeartbeatInterval: workerHeartbeatInterval(config.Runner),
+		Now:               time.Now, NewID: randomID, Control: control, Acquirer: acquirer, Engine: scanEngine, Signer: signer, Outbox: outbox,
 	})
 	if err != nil {
 		return nil, err
@@ -350,6 +352,13 @@ func buildSupervisor(config workerFileConfig, observer worker.LifecycleObserver)
 		MaxConsecutiveErrors: config.Runner.MaxConsecutiveErrors,
 		Jitter:               secureJitter,
 	})
+}
+
+func workerHeartbeatInterval(config runnerFileConfig) time.Duration {
+	if config.HeartbeatIntervalSeconds > 0 {
+		return time.Duration(config.HeartbeatIntervalSeconds) * time.Second
+	}
+	return time.Duration(config.LeaseTTLSeconds) * time.Second / 3
 }
 
 func randomID() (string, error) {
@@ -381,14 +390,16 @@ type jsonObserver struct {
 }
 
 type jsonLifecycleEvent struct {
-	Timestamp         time.Time                  `json:"timestamp"`
-	Level             string                     `json:"level"`
-	Event             string                     `json:"event"`
-	JobID             string                     `json:"job_id,omitempty"`
-	AcceptanceStatus  execution.AcceptanceStatus `json:"acceptance_status,omitempty"`
-	Retried           bool                       `json:"retried,omitempty"`
-	ConsecutiveErrors int                        `json:"consecutive_errors,omitempty"`
-	NextDelayMS       int64                      `json:"next_delay_ms,omitempty"`
+	Timestamp          time.Time                    `json:"timestamp"`
+	Level              string                       `json:"level"`
+	Event              string                       `json:"event"`
+	JobID              string                       `json:"job_id,omitempty"`
+	AcceptanceStatus   execution.AcceptanceStatus   `json:"acceptance_status,omitempty"`
+	Retried            bool                         `json:"retried,omitempty"`
+	ConsecutiveErrors  int                          `json:"consecutive_errors,omitempty"`
+	NextDelayMS        int64                        `json:"next_delay_ms,omitempty"`
+	FailureDisposition execution.FailureDisposition `json:"failure_disposition,omitempty"`
+	FailureCode        execution.FailureCode        `json:"failure_code,omitempty"`
 }
 
 func newJSONObserver(output io.Writer) worker.LifecycleObserver {
@@ -402,7 +413,8 @@ func (observer *jsonObserver) Observe(event worker.LifecycleEvent) {
 	}
 	record := jsonLifecycleEvent{Timestamp: time.Now().UTC(), Level: level, Event: event.Code,
 		JobID: event.JobID, AcceptanceStatus: event.AcceptanceStatus, Retried: event.Retried,
-		ConsecutiveErrors: event.ConsecutiveErrors, NextDelayMS: event.NextDelay.Milliseconds()}
+		ConsecutiveErrors: event.ConsecutiveErrors, NextDelayMS: event.NextDelay.Milliseconds(),
+		FailureDisposition: event.FailureDisposition, FailureCode: event.FailureCode}
 	observer.mutex.Lock()
 	defer observer.mutex.Unlock()
 	_ = observer.encoder.Encode(record)

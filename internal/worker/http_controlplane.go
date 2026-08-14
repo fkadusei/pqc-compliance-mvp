@@ -124,6 +124,51 @@ func (control *HTTPControlPlane) Lease(ctx context.Context, request LeaseRequest
 	}}, nil
 }
 
+func (control *HTTPControlPlane) Heartbeat(ctx context.Context, request HeartbeatRequest) (execution.LeaseHeartbeat, error) {
+	if request.TTL%time.Second != 0 {
+		return execution.LeaseHeartbeat{}, errors.New("worker HTTP client: heartbeat TTL must be whole seconds")
+	}
+	body := struct {
+		JobID        string `json:"job_id"`
+		LeaseAttempt uint64 `json:"lease_attempt"`
+		TTLSeconds   int64  `json:"ttl_seconds"`
+	}{request.JobID, request.LeaseAttempt, int64(request.TTL / time.Second)}
+	response, err := control.post(ctx, "/v1/runner/leases/"+url.PathEscape(request.LeaseID)+"/heartbeat", body)
+	if err != nil {
+		return execution.LeaseHeartbeat{}, err
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		return execution.LeaseHeartbeat{}, fmt.Errorf("worker HTTP client: heartbeat returned HTTP %d", response.StatusCode)
+	}
+	var heartbeat execution.LeaseHeartbeat
+	if err := control.decode(response, &heartbeat); err != nil {
+		return execution.LeaseHeartbeat{}, fmt.Errorf("worker HTTP client: decode heartbeat: %w", err)
+	}
+	heartbeat.ExpiresAt = heartbeat.ExpiresAt.UTC()
+	return heartbeat, nil
+}
+
+func (control *HTTPControlPlane) ReportFailure(ctx context.Context, report execution.JobFailureReport) (execution.JobFailureDecision, error) {
+	if err := execution.ValidateJobFailureReport(report); err != nil {
+		return execution.JobFailureDecision{}, fmt.Errorf("worker HTTP client: invalid failure report: %w", err)
+	}
+	response, err := control.post(ctx, "/v1/runner/failures", report)
+	if err != nil {
+		return execution.JobFailureDecision{}, err
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		return execution.JobFailureDecision{}, fmt.Errorf("worker HTTP client: failure report returned HTTP %d", response.StatusCode)
+	}
+	var decision execution.JobFailureDecision
+	if err := control.decode(response, &decision); err != nil {
+		return execution.JobFailureDecision{}, fmt.Errorf("worker HTTP client: decode failure decision: %w", err)
+	}
+	decision.RecordedAt = decision.RecordedAt.UTC()
+	return decision, nil
+}
+
 func (control *HTTPControlPlane) Submit(ctx context.Context, submission execution.HybridResultSubmission) (execution.AcceptanceDecision, error) {
 	response, err := control.post(ctx, "/v1/runner/results/hybrid", submission)
 	if err != nil {

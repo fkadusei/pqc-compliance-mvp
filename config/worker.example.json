@@ -11,6 +11,7 @@
     "id": "runner-001",
     "mode": "managed",
     "lease_ttl_seconds": 300,
+    "heartbeat_interval_seconds": 60,
     "poll_interval_milliseconds": 5000,
     "initial_error_backoff_milliseconds": 1000,
     "maximum_error_backoff_milliseconds": 60000,

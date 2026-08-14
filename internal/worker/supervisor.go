@@ -18,12 +18,14 @@ type RunOnceRunner interface {
 }
 
 type LifecycleEvent struct {
-	Code              string
-	JobID             string
-	AcceptanceStatus  execution.AcceptanceStatus
-	Retried           bool
-	ConsecutiveErrors int
-	NextDelay         time.Duration
+	Code               string
+	JobID              string
+	AcceptanceStatus   execution.AcceptanceStatus
+	Retried            bool
+	ConsecutiveErrors  int
+	NextDelay          time.Duration
+	FailureDisposition execution.FailureDisposition
+	FailureCode        execution.FailureCode
 }
 
 type LifecycleObserver interface {
@@ -160,6 +162,21 @@ func (supervisor *Supervisor) handleOutcome(outcome runOutcome, consecutiveError
 		return delay, false, nil
 	}
 	*consecutiveErrors = 0
+	if outcome.result.FailureDisposition != "" {
+		eventCode := "job_failed"
+		delay := time.Duration(0)
+		switch outcome.result.FailureDisposition {
+		case execution.FailureRetryQueued:
+			eventCode, delay = "job_retry_queued", supervisor.delay(supervisor.config.PollInterval)
+		case execution.FailureDeadLettered:
+			eventCode = "job_dead_lettered"
+		case execution.FailureCancelled:
+			eventCode = "job_cancelled"
+		}
+		supervisor.observe(LifecycleEvent{Code: eventCode, JobID: outcome.result.JobID,
+			FailureDisposition: outcome.result.FailureDisposition, FailureCode: outcome.result.FailureCode, NextDelay: delay})
+		return delay, false, nil
+	}
 	supervisor.observe(LifecycleEvent{Code: "result_accepted", JobID: outcome.result.JobID,
 		AcceptanceStatus: outcome.result.Status, Retried: outcome.result.Retried})
 	return 0, false, nil

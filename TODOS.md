@@ -25,13 +25,14 @@ This is the maintained execution queue. `BACKLOG.md` contains the longer product
 - [x] Unreleased deployable-worker first slice with one-job supervision, bounded jitter/backoff and shutdown, private rotating credentials, secret-safe lifecycle events, and allowlisted immutable local-Git acquisition
 - [x] Unreleased independent classical-security and named-standards posture: CryptoDB 1.4.0 weak-algorithm evidence, injected NIST baseline, RSA/DSA/DH/curve strength, certificate signatures, negotiated TLS version, additive JSON/HTML/CLI output, history comparison, synthetic fixtures, and fail-closed tests
 - [x] Unreleased external evidence ingestion foundation: explicit native-versus-import provenance, strict digest-bound envelope, reviewed PQCScan/SARIF/CycloneDX adapters, fail-closed imported posture, normalized-only tenant storage, immutable audit, authenticated API, schema/adversarial/live PostgreSQL tests, and ADR 0039
+- [x] Unreleased worker lease lifecycle: authenticated renewal, administrator cancellation delivery, closed secret-safe failure codes, deterministic retry/failed/dead-letter transitions, supervisor events, tenant RLS/audit, and live API/PostgreSQL coverage
 
 ## Current next queue
 
 - [x] **P0: Operation-aware classical-policy baseline.** Bounded operation/confidence annotations distinguish generation, signing, verification, encryption, decryption, and legacy reads. CryptoDB 1.5.0 adds context-gated PBKDF2, RNG, HMAC, GCM tag, static nonce/IV, and certificate validity/usage evidence; ambiguity fails to review and PQC status remains independent.
 - [x] **P0: Organization policy profile contract.** Strict non-executable schema 1.0.0, immutable IDs/versions, closed crypto-agile digests with SHA3-384 issuance and SHA-256 legacy verification, typed thresholds, effective dates, advisory/enforced intent, compatibility gates, tenant-scoped registration/read API, forced-RLS persistence, and actor audit are complete. Profiles remain registration-only and cannot affect scans.
 - [x] **P0: Extensible asset relationship contract.** Immutable versioned `organization.*` asset attributes and 30 reviewed typed directed relationships are now separate from scanner findings, with strict schemas, same-tenant referential integrity, provenance, validity windows, SHA3-384 identity, forced RLS, actor audit, catalog/read APIs, and no dynamic query/execution behavior. Governed customer-defined type registration remains a later extension.
-- [ ] **P0: Complete production worker lifecycle.** The supervised single-concurrency executable, durable retry, local immutable-Git adapter, and development credentials are complete. Add heartbeat/lease renewal, control-plane cancellation, failed-job/dead-letter reporting, sandbox/resource enforcement, provider-specific short-lived credentials, workload identity/mTLS, non-exportable key custody, metrics, and packaging.
+- [ ] **P0: Complete production worker hardening.** Supervision, durable result retry, local immutable-Git acquisition, heartbeat/renewal, cancellation, and classified failure/dead-letter transitions are complete. Add sandbox/resource enforcement, provider-specific short-lived credentials, workload identity/mTLS, non-exportable key custody, metrics, readiness, and packaging.
 - [ ] **P1: Signed CryptoDB and policy bundles.** Use the approved hybrid/PQC signature strategy, content digests, rollback protection, staged activation, and offline verification.
 - [ ] **P1: Bounded operation dataflow extensions.** Add reviewed language-specific propagation for KDF salt/PRF/work factors, MAC truncation, AEAD nonce flow, certificate extended-key usage, and wrapper APIs without executing target code or converting uncertainty to GREEN.
 - [ ] **P1: Production external evidence lifecycle.** Add importer workload identity/signatures, asynchronous quarantine and DLP, rate/retention limits, reviewed vendor adapters, comparable-coverage certification, portfolio query projections, and source badges without weakening native signed results.
@@ -83,7 +84,8 @@ This is the maintained execution queue. `BACKLOG.md` contains the longer product
   - [x] Deployable evaluation worker and supervised single-concurrency lease/poll lifecycle
   - [ ] Provider integration resolver with short-lived, least-privileged repository credentials
   - [ ] Production workload identity/mTLS and non-exportable KMS/HSM/Vault signer
-  - [ ] Heartbeat, cancellation, failed-job reporting, dead-letter handling, metrics, and sandbox/resource enforcement
+  - [x] Heartbeat, cancellation, classified failed-job reporting, and dead-letter handling
+  - [ ] Metrics, readiness probes, and sandbox/resource enforcement
 - [ ] Docker Compose evaluation topology, then signed OCI and Helm/OpenShift packaging
 - [ ] Air-gap installation/update design with signed offline rules and image mirroring
 - [ ] Owner directory integration with verified identities and delegated ownership

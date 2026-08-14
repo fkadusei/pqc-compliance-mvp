@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/example/pqcscan/internal/engine"
@@ -20,7 +21,11 @@ import (
 	"github.com/example/pqcscan/internal/model"
 )
 
-var ErrNoWork = errors.New("worker: no work available")
+var (
+	ErrNoWork       = errors.New("worker: no work available")
+	ErrJobCancelled = errors.New("worker: job cancelled by control plane")
+	ErrLeaseLost    = errors.New("worker: lease is no longer active")
+)
 
 type LeaseRequest struct {
 	RunnerVersion    string
@@ -35,8 +40,17 @@ type LeaseGrant struct {
 	Lease execution.ResultLease
 }
 
+type HeartbeatRequest struct {
+	JobID        string
+	LeaseID      string
+	LeaseAttempt uint64
+	TTL          time.Duration
+}
+
 type ControlPlane interface {
 	Lease(context.Context, LeaseRequest) (*LeaseGrant, error)
+	Heartbeat(context.Context, HeartbeatRequest) (execution.LeaseHeartbeat, error)
+	ReportFailure(context.Context, execution.JobFailureReport) (execution.JobFailureDecision, error)
 	Submit(context.Context, execution.HybridResultSubmission) (execution.AcceptanceDecision, error)
 }
 
@@ -76,17 +90,18 @@ type Outbox interface {
 }
 
 type Config struct {
-	RunnerID string
-	Version  string
-	Mode     execution.ExecutionMode
-	LeaseTTL time.Duration
-	Now      func() time.Time
-	NewID    func() (string, error)
-	Control  ControlPlane
-	Acquirer RepositoryAcquirer
-	Engine   RepositoryEngine
-	Signer   HybridSigner
-	Outbox   Outbox
+	RunnerID          string
+	Version           string
+	Mode              execution.ExecutionMode
+	LeaseTTL          time.Duration
+	HeartbeatInterval time.Duration
+	Now               func() time.Time
+	NewID             func() (string, error)
+	Control           ControlPlane
+	Acquirer          RepositoryAcquirer
+	Engine            RepositoryEngine
+	Signer            HybridSigner
+	Outbox            Outbox
 }
 
 type Runner struct {
@@ -95,10 +110,12 @@ type Runner struct {
 }
 
 type RunResult struct {
-	JobID   string
-	Status  execution.AcceptanceStatus
-	Receipt execution.ResultReceipt
-	Retried bool
+	JobID              string
+	Status             execution.AcceptanceStatus
+	Receipt            execution.ResultReceipt
+	Retried            bool
+	FailureDisposition execution.FailureDisposition
+	FailureCode        execution.FailureCode
 }
 
 func New(config Config) (*Runner, error) {
@@ -110,6 +127,9 @@ func New(config Config) (*Runner, error) {
 	}
 	if config.LeaseTTL < 30*time.Second || config.LeaseTTL > time.Hour {
 		return nil, errors.New("worker: lease TTL must be between 30 seconds and 1 hour")
+	}
+	if config.HeartbeatInterval < 100*time.Millisecond || config.HeartbeatInterval >= config.LeaseTTL/2 {
+		return nil, errors.New("worker: heartbeat interval must be at least 100 milliseconds and less than half the lease TTL")
 	}
 	if config.Now == nil || config.NewID == nil || config.Control == nil || config.Acquirer == nil || config.Engine == nil || config.Signer == nil || config.Outbox == nil {
 		return nil, errors.New("worker: clock, ID source, control plane, acquirer, engine, signer, and outbox are required")
@@ -167,30 +187,50 @@ func (runner *Runner) retryPending(ctx context.Context) (RunResult, bool, error)
 	if parsed.Envelope.Runner.ID != runner.config.RunnerID || parsed.Envelope.Runner.Version != runner.config.Version || parsed.Envelope.Runner.Mode != runner.config.Mode || parsed.SignatureProfile != execution.HybridSignatureProfile || execution.HybridSignatureKeyRefs(parsed.Signatures[0].KeyID, parsed.Signatures[1].KeyID) != runner.signers {
 		return RunResult{}, true, errors.New("worker: pending result does not belong to this runner and signer profile")
 	}
-	result, err := runner.publish(ctx, parsed, true)
-	return result, true, err
+	heartbeat, err := runner.heartbeat(ctx, HeartbeatRequest{JobID: parsed.Envelope.JobID, LeaseID: parsed.LeaseID,
+		LeaseAttempt: parsed.LeaseAttempt, TTL: runner.config.LeaseTTL})
+	if err == nil && (heartbeat.CancelRequested || heartbeat.JobState == execution.JobCancelled) {
+		if err := runner.config.Outbox.Delete(ctx, parsed.Envelope.JobID, parsed.IdempotencyKey); err != nil {
+			return RunResult{}, true, fmt.Errorf("worker: remove cancelled pending result: %w", err)
+		}
+		return RunResult{JobID: parsed.Envelope.JobID, FailureDisposition: execution.FailureCancelled}, true, nil
+	}
+	// A closed lease may mean the control plane accepted the prior upload but
+	// its response was lost. Always retry the exact signed object unless the
+	// heartbeat positively confirms cancellation; duplicate acceptance is the
+	// authoritative recovery signal.
+	result, publishErr := runner.publish(ctx, parsed, true)
+	if publishErr != nil && err != nil {
+		return RunResult{}, true, fmt.Errorf("worker: pending lease check and exact upload retry failed: %w", publishErr)
+	}
+	return result, true, publishErr
 }
 
 func (runner *Runner) executeGrant(ctx context.Context, grant LeaseGrant) (RunResult, error) {
-	deadline := grant.Lease.ExpiresAt
-	if grant.Job.Deadline.Before(deadline) {
-		deadline = grant.Job.Deadline
-	}
-	if !deadline.After(runner.now()) {
+	if !grant.Job.Deadline.After(runner.now()) {
 		return RunResult{}, errors.New("worker: lease or job deadline has already passed")
 	}
-	jobContext, cancel := context.WithDeadline(ctx, deadline)
-	defer cancel()
+	session, err := runner.startLeaseSession(ctx, grant)
+	if err != nil {
+		if errors.Is(err, ErrJobCancelled) {
+			return RunResult{JobID: grant.Job.JobID, FailureDisposition: execution.FailureCancelled}, nil
+		}
+		return RunResult{}, err
+	}
+	defer session.stop()
+	jobContext := session.context
 
 	acquired, err := runner.config.Acquirer.Acquire(jobContext, *grant.Job.Target.Repository)
 	if err != nil {
-		return RunResult{}, fmt.Errorf("worker: acquire repository: %w", err)
+		return runner.handleExecutionFailure(ctx, session, grant, execution.FailureStageAcquire, execution.FailureTargetAcquisition, true, err)
 	}
 	if err := validateAcquiredRepository(acquired, *grant.Job.Target.Repository); err != nil {
 		if acquired.Cleanup != nil {
-			_ = acquired.Cleanup()
+			if cleanupErr := acquired.Cleanup(); cleanupErr != nil {
+				return runner.handleExecutionFailure(ctx, session, grant, execution.FailureStageCleanup, execution.FailureCleanup, true, cleanupErr)
+			}
 		}
-		return RunResult{}, err
+		return runner.handleExecutionFailure(ctx, session, grant, execution.FailureStageAcquire, execution.FailureTargetIdentity, false, err)
 	}
 
 	startedAt := runner.now()
@@ -200,13 +240,13 @@ func (runner *Runner) executeGrant(ctx context.Context, grant LeaseGrant) (RunRe
 	})
 	cleanupErr := acquired.Cleanup()
 	if cleanupErr != nil {
-		return RunResult{}, fmt.Errorf("worker: remove acquired repository: %w", cleanupErr)
+		return runner.handleExecutionFailure(ctx, session, grant, execution.FailureStageCleanup, execution.FailureCleanup, true, cleanupErr)
 	}
 	if scanErr != nil {
-		return RunResult{}, fmt.Errorf("worker: scan repository: %w", scanErr)
+		return runner.handleExecutionFailure(ctx, session, grant, execution.FailureStageScan, execution.FailureScan, true, scanErr)
 	}
 	if err := jobContext.Err(); err != nil {
-		return RunResult{}, fmt.Errorf("worker: job deadline or cancellation: %w", err)
+		return runner.handleContextEnd(session, grant)
 	}
 
 	reportValue.Target = grant.Job.Target.Repository.RepositoryID + "@" + grant.Job.Target.Repository.CommitSHA
@@ -225,23 +265,153 @@ func (runner *Runner) executeGrant(ctx context.Context, grant LeaseGrant) (RunRe
 		Ruleset: grant.Job.Ruleset, Policy: grant.Job.Policy, Evidence: grant.Job.Evidence, Report: reportValue,
 	}
 	if err := execution.ValidateResultForJob(grant.Job, envelope); err != nil {
-		return RunResult{}, fmt.Errorf("worker: construct result envelope: %w", err)
+		return runner.handleExecutionFailure(ctx, session, grant, execution.FailureStageConstruct, execution.FailureResultInvalid, false, err)
 	}
 	idempotencyKey, err := runner.config.NewID()
 	if err != nil {
-		return RunResult{}, fmt.Errorf("worker: create idempotency key: %w", err)
+		return runner.handleExecutionFailure(ctx, session, grant, execution.FailureStageConstruct, execution.FailureResultInvalid, true, err)
 	}
 	submission, err := runner.config.Signer.Sign(jobContext, grant.Lease.ID, grant.Lease.Attempt, idempotencyKey, completedAt, envelope)
 	if err != nil {
-		return RunResult{}, fmt.Errorf("worker: sign result: %w", err)
+		return runner.handleExecutionFailure(ctx, session, grant, execution.FailureStageSign, execution.FailureSigning, true, err)
 	}
 	if err := validateSignedSubmission(submission, grant.Lease, idempotencyKey, completedAt, envelope, runner.signers); err != nil {
-		return RunResult{}, err
+		return runner.handleExecutionFailure(ctx, session, grant, execution.FailureStageSign, execution.FailureSigning, false, err)
 	}
 	if err := runner.config.Outbox.Put(jobContext, submission); err != nil {
-		return RunResult{}, fmt.Errorf("worker: persist signed result before upload: %w", err)
+		return runner.handleExecutionFailure(ctx, session, grant, execution.FailureStageOutbox, execution.FailureOutbox, true, err)
 	}
-	return runner.publish(jobContext, submission, false)
+	result, publishErr := runner.publish(jobContext, submission, false)
+	if publishErr != nil {
+		return RunResult{}, publishErr
+	}
+	if err := session.stop(); err != nil && !errors.Is(err, context.Canceled) {
+		return RunResult{}, err
+	}
+	return result, nil
+}
+
+type leaseSession struct {
+	context        context.Context
+	cancel         context.CancelCauseFunc
+	cancelDeadline context.CancelFunc
+	stopHeartbeat  context.CancelFunc
+	done           chan error
+	once           sync.Once
+	stopErr        error
+}
+
+func (runner *Runner) startLeaseSession(parent context.Context, grant LeaseGrant) (*leaseSession, error) {
+	heartbeat, err := runner.heartbeat(parent, HeartbeatRequest{JobID: grant.Job.JobID, LeaseID: grant.Lease.ID,
+		LeaseAttempt: grant.Lease.Attempt, TTL: runner.config.LeaseTTL})
+	if err != nil {
+		return nil, fmt.Errorf("worker: initial lease heartbeat: %w", err)
+	}
+	if heartbeat.CancelRequested || heartbeat.JobState == execution.JobCancelled {
+		return nil, ErrJobCancelled
+	}
+	if !heartbeat.Active {
+		return nil, ErrLeaseLost
+	}
+	deadlineContext, cancelDeadline := context.WithDeadline(parent, grant.Job.Deadline)
+	jobContext, cancel := context.WithCancelCause(deadlineContext)
+	heartbeatContext, stopHeartbeat := context.WithCancel(parent)
+	session := &leaseSession{context: jobContext, cancel: cancel, cancelDeadline: cancelDeadline, stopHeartbeat: stopHeartbeat, done: make(chan error, 1)}
+	go func() {
+		ticker := time.NewTicker(runner.config.HeartbeatInterval)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-heartbeatContext.Done():
+				session.done <- heartbeatContext.Err()
+				return
+			case <-ticker.C:
+				value, err := runner.heartbeat(heartbeatContext, HeartbeatRequest{JobID: grant.Job.JobID, LeaseID: grant.Lease.ID,
+					LeaseAttempt: grant.Lease.Attempt, TTL: runner.config.LeaseTTL})
+				if err != nil {
+					wrapped := fmt.Errorf("worker: lease heartbeat failed: %w", err)
+					cancel(wrapped)
+					session.done <- wrapped
+					return
+				}
+				if value.CancelRequested || value.JobState == execution.JobCancelled {
+					cancel(ErrJobCancelled)
+					session.done <- ErrJobCancelled
+					return
+				}
+				if !value.Active {
+					cancel(ErrLeaseLost)
+					session.done <- ErrLeaseLost
+					return
+				}
+			}
+		}
+	}()
+	return session, nil
+}
+
+func (session *leaseSession) stop() error {
+	session.once.Do(func() {
+		session.stopHeartbeat()
+		session.stopErr = <-session.done
+		session.cancel(context.Canceled)
+		session.cancelDeadline()
+	})
+	return session.stopErr
+}
+
+func (runner *Runner) heartbeat(ctx context.Context, request HeartbeatRequest) (execution.LeaseHeartbeat, error) {
+	heartbeat, err := runner.config.Control.Heartbeat(ctx, request)
+	if err != nil {
+		return execution.LeaseHeartbeat{}, err
+	}
+	if heartbeat.JobID != request.JobID || heartbeat.LeaseID != request.LeaseID || heartbeat.LeaseAttempt != request.LeaseAttempt || heartbeat.ExpiresAt.IsZero() {
+		return execution.LeaseHeartbeat{}, errors.New("worker: control plane returned a heartbeat for another lease")
+	}
+	return heartbeat, nil
+}
+
+func (runner *Runner) handleContextEnd(session *leaseSession, grant LeaseGrant) (RunResult, error) {
+	cause := context.Cause(session.context)
+	_ = session.stop()
+	if errors.Is(cause, ErrJobCancelled) {
+		return RunResult{JobID: grant.Job.JobID, FailureDisposition: execution.FailureCancelled}, nil
+	}
+	if cause != nil {
+		return RunResult{}, cause
+	}
+	return RunResult{}, context.Canceled
+}
+
+func (runner *Runner) handleExecutionFailure(parent context.Context, session *leaseSession, grant LeaseGrant, stage execution.FailureStage, code execution.FailureCode, retryable bool, _ error) (RunResult, error) {
+	cause := context.Cause(session.context)
+	stopErr := session.stop()
+	if errors.Is(cause, ErrJobCancelled) || errors.Is(stopErr, ErrJobCancelled) {
+		return RunResult{JobID: grant.Job.JobID, FailureDisposition: execution.FailureCancelled}, nil
+	}
+	if cause != nil && !errors.Is(cause, context.Canceled) {
+		return RunResult{}, cause
+	}
+	if stopErr != nil && !errors.Is(stopErr, context.Canceled) {
+		return RunResult{}, stopErr
+	}
+	if err := parent.Err(); err != nil {
+		return RunResult{}, err
+	}
+	reportID, err := runner.config.NewID()
+	if err != nil {
+		return RunResult{}, errors.New("worker: create failure report id")
+	}
+	report := execution.JobFailureReport{ReportID: reportID, JobID: grant.Job.JobID, LeaseID: grant.Lease.ID,
+		LeaseAttempt: grant.Lease.Attempt, Stage: stage, Code: code, Retryable: retryable}
+	decision, err := runner.config.Control.ReportFailure(parent, report)
+	if err != nil {
+		return RunResult{}, fmt.Errorf("worker: report classified job failure: %w", err)
+	}
+	if decision.ReportID != report.ReportID || decision.JobID != report.JobID || decision.Attempt != report.LeaseAttempt || decision.RecordedAt.IsZero() {
+		return RunResult{}, errors.New("worker: control plane returned a failure decision for another attempt")
+	}
+	return RunResult{JobID: report.JobID, FailureDisposition: decision.Disposition, FailureCode: code}, nil
 }
 
 func validateSignedSubmission(submission execution.HybridResultSubmission, lease execution.ResultLease, idempotencyKey string, signedAt time.Time, envelope execution.ScanResultEnvelope, signers [2]execution.SignatureKeyRef) error {

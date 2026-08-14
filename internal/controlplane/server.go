@@ -37,29 +37,34 @@ type Store interface {
 	RegisterEvidenceImport(context.Context, string, string, evidence.Batch) (evidence.Record, error)
 	GetEvidenceImport(context.Context, string, string) (evidence.Record, error)
 	CreateJob(context.Context, execution.ScanJob) error
+	RequestJobCancellation(context.Context, string, string, string, time.Time) (postgres.JobLifecycle, error)
 	RegisterRunnerKey(context.Context, string, execution.RunnerVerificationKey) error
 	RevokeRunnerKey(context.Context, string, string, string, string, time.Time) (time.Time, error)
 	LeaseNextJob(context.Context, string, string, string, execution.ExecutionMode, string, []execution.SignatureKeyRef, time.Time, time.Duration, execution.CompatibilityPolicy) (postgres.LeasedJob, error)
+	RenewLease(context.Context, string, string, string, string, uint64, time.Time, time.Duration) (execution.LeaseHeartbeat, error)
+	ReportJobFailure(context.Context, string, string, execution.JobFailureReport, time.Time, uint64) (execution.JobFailureDecision, error)
 	AcceptResult(context.Context, string, execution.ResultSubmission, time.Time, execution.CompatibilityPolicy) (execution.AcceptanceDecision, error)
 	AcceptHybridResult(context.Context, string, execution.HybridResultSubmission, time.Time, execution.CompatibilityPolicy) (execution.AcceptanceDecision, error)
 }
 
 type Config struct {
-	Authenticator Authenticator
-	Store         Store
-	Compatibility execution.CompatibilityPolicy
-	Clock         func() time.Time
-	MaxBodyBytes  int64
+	Authenticator  Authenticator
+	Store          Store
+	Compatibility  execution.CompatibilityPolicy
+	Clock          func() time.Time
+	MaxBodyBytes   int64
+	MaxJobAttempts uint64
 }
 
 type Server struct {
-	authenticator Authenticator
-	store         Store
-	compatibility execution.CompatibilityPolicy
-	clock         func() time.Time
-	maxBodyBytes  int64
-	evidence      *evidence.Gateway
-	handler       http.Handler
+	authenticator  Authenticator
+	store          Store
+	compatibility  execution.CompatibilityPolicy
+	clock          func() time.Time
+	maxBodyBytes   int64
+	maxJobAttempts uint64
+	evidence       *evidence.Gateway
+	handler        http.Handler
 }
 
 func NewServer(config Config) (*Server, error) {
@@ -78,11 +83,17 @@ func NewServer(config Config) (*Server, error) {
 	if config.MaxBodyBytes < 1024 || config.MaxBodyBytes > 16<<20 {
 		return nil, errors.New("control plane: request body limit must be between 1 KiB and 16 MiB")
 	}
+	if config.MaxJobAttempts == 0 {
+		config.MaxJobAttempts = 3
+	}
+	if config.MaxJobAttempts < 1 || config.MaxJobAttempts > 100 {
+		return nil, errors.New("control plane: max job attempts must be between 1 and 100")
+	}
 	evidenceGateway, err := evidence.NewDefault()
 	if err != nil {
 		return nil, fmt.Errorf("control plane: initialize evidence gateway: %w", err)
 	}
-	server := &Server{authenticator: config.Authenticator, store: config.Store, compatibility: config.Compatibility, clock: config.Clock, maxBodyBytes: config.MaxBodyBytes, evidence: evidenceGateway}
+	server := &Server{authenticator: config.Authenticator, store: config.Store, compatibility: config.Compatibility, clock: config.Clock, maxBodyBytes: config.MaxBodyBytes, maxJobAttempts: config.MaxJobAttempts, evidence: evidenceGateway}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", server.health)
 	mux.Handle("PUT /v1/assets/{asset_id}", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.upsertAsset)))
@@ -96,9 +107,12 @@ func NewServer(config Config) (*Server, error) {
 	mux.Handle("POST /v1/evidence-imports", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.registerEvidenceImport)))
 	mux.Handle("GET /v1/evidence-imports/{import_id}", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.getEvidenceImport)))
 	mux.Handle("POST /v1/scan-jobs", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.createJob)))
+	mux.Handle("POST /v1/scan-jobs/{job_id}/cancel", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.cancelJob)))
 	mux.Handle("POST /v1/runners/{runner_id}/keys", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.registerRunnerKey)))
 	mux.Handle("POST /v1/runners/{runner_id}/keys/{key_id}/revoke", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.revokeRunnerKey)))
 	mux.Handle("POST /v1/runner/leases", server.authorize(RoleRunner, PrincipalRunner, http.HandlerFunc(server.leaseJob)))
+	mux.Handle("POST /v1/runner/leases/{lease_id}/heartbeat", server.authorize(RoleRunner, PrincipalRunner, http.HandlerFunc(server.heartbeatLease)))
+	mux.Handle("POST /v1/runner/failures", server.authorize(RoleRunner, PrincipalRunner, http.HandlerFunc(server.reportJobFailure)))
 	mux.Handle("POST /v1/runner/results", server.authorize(RoleRunner, PrincipalRunner, http.HandlerFunc(server.acceptResult)))
 	mux.Handle("POST /v1/runner/results/hybrid", server.authorize(RoleRunner, PrincipalRunner, http.HandlerFunc(server.acceptHybridResult)))
 	server.handler = server.securityHeaders(server.requestID(mux))
@@ -409,6 +423,21 @@ func (s *Server) createJob(writer http.ResponseWriter, request *http.Request) {
 	writeJSON(writer, http.StatusCreated, job)
 }
 
+func (s *Server) cancelJob(writer http.ResponseWriter, request *http.Request) {
+	principal := principalFrom(request)
+	var body struct{}
+	if err := s.decodeJSON(writer, request, &body); err != nil {
+		return
+	}
+	lifecycle, err := s.store.RequestJobCancellation(request.Context(), principal.OrganizationID, principal.Subject,
+		request.PathValue("job_id"), s.clock().UTC())
+	if err != nil {
+		s.writeStoreError(writer, request, err)
+		return
+	}
+	writeJSON(writer, http.StatusOK, lifecycle)
+}
+
 func (s *Server) registerRunnerKey(writer http.ResponseWriter, request *http.Request) {
 	principal := principalFrom(request)
 	runnerID := request.PathValue("runner_id")
@@ -483,6 +512,48 @@ func (s *Server) leaseJob(writer http.ResponseWriter, request *http.Request) {
 		SignatureProfile: leased.Lease.SignatureProfile, Signers: leased.Lease.Signers[:],
 		AcquiredAt: leased.Lease.AcquiredAt, ExpiresAt: leased.Lease.ExpiresAt,
 	}})
+}
+
+func (s *Server) heartbeatLease(writer http.ResponseWriter, request *http.Request) {
+	principal := principalFrom(request)
+	var body struct {
+		JobID        string `json:"job_id"`
+		LeaseAttempt uint64 `json:"lease_attempt"`
+		TTLSeconds   int    `json:"ttl_seconds"`
+	}
+	if err := s.decodeJSON(writer, request, &body); err != nil {
+		return
+	}
+	if body.TTLSeconds < 30 || body.TTLSeconds > 3600 {
+		writeAPIError(writer, request, http.StatusBadRequest, "invalid_request", "ttl_seconds must be between 30 and 3600")
+		return
+	}
+	heartbeat, err := s.store.RenewLease(request.Context(), principal.OrganizationID, principal.Subject, body.JobID,
+		request.PathValue("lease_id"), body.LeaseAttempt, s.clock().UTC(), time.Duration(body.TTLSeconds)*time.Second)
+	if err != nil {
+		s.writeStoreError(writer, request, err)
+		return
+	}
+	writeJSON(writer, http.StatusOK, heartbeat)
+}
+
+func (s *Server) reportJobFailure(writer http.ResponseWriter, request *http.Request) {
+	principal := principalFrom(request)
+	var report execution.JobFailureReport
+	if err := s.decodeJSON(writer, request, &report); err != nil {
+		return
+	}
+	if err := execution.ValidateJobFailureReport(report); err != nil {
+		writeAPIError(writer, request, http.StatusBadRequest, "invalid_request", "failure report must use documented identifiers and classifications")
+		return
+	}
+	decision, err := s.store.ReportJobFailure(request.Context(), principal.OrganizationID, principal.Subject, report,
+		s.clock().UTC(), s.maxJobAttempts)
+	if err != nil {
+		s.writeStoreError(writer, request, err)
+		return
+	}
+	writeJSON(writer, http.StatusOK, decision)
 }
 
 func (s *Server) acceptResult(writer http.ResponseWriter, request *http.Request) {

@@ -60,6 +60,27 @@ func TestHTTPControlPlaneLeaseAndSubmit(t *testing.T) {
 				"outcome": submission.Envelope.Outcome, "signature_profile": execution.HybridSignatureProfile,
 				"signers": signers, "accepted_at": fixture.control.now,
 			}})
+		case "/v1/runner/leases/lease-001/heartbeat":
+			var body struct {
+				JobID   string `json:"job_id"`
+				Attempt uint64 `json:"lease_attempt"`
+				TTL     int64  `json:"ttl_seconds"`
+			}
+			if err := json.NewDecoder(request.Body).Decode(&body); err != nil {
+				t.Error(err)
+			}
+			if body.JobID != fixture.job.JobID || body.Attempt != 1 || body.TTL != 300 {
+				t.Errorf("wrong heartbeat body: %+v", body)
+			}
+			_ = json.NewEncoder(writer).Encode(execution.LeaseHeartbeat{JobID: body.JobID, LeaseID: "lease-001",
+				LeaseAttempt: body.Attempt, ExpiresAt: fixture.job.RequestedAt.Add(7 * time.Minute), Active: true, JobState: execution.JobRunning})
+		case "/v1/runner/failures":
+			var report execution.JobFailureReport
+			if err := json.NewDecoder(request.Body).Decode(&report); err != nil {
+				t.Error(err)
+			}
+			_ = json.NewEncoder(writer).Encode(execution.JobFailureDecision{ReportID: report.ReportID, JobID: report.JobID,
+				Disposition: execution.FailureRetryQueued, JobState: execution.JobQueued, Attempt: report.LeaseAttempt, RecordedAt: fixture.control.now})
 		default:
 			http.NotFound(writer, request)
 		}
@@ -79,11 +100,21 @@ func TestHTTPControlPlaneLeaseAndSubmit(t *testing.T) {
 	if grant.Job.JobID != fixture.job.JobID || grant.Lease.Signers != signers || !grant.Lease.Active {
 		t.Fatalf("unexpected HTTP lease: %+v", grant)
 	}
+	heartbeat, err := client.Heartbeat(t.Context(), HeartbeatRequest{JobID: fixture.job.JobID, LeaseID: "lease-001", LeaseAttempt: 1, TTL: 5 * time.Minute})
+	if err != nil || !heartbeat.Active || heartbeat.JobID != fixture.job.JobID {
+		t.Fatalf("unexpected heartbeat=%+v error=%v", heartbeat, err)
+	}
+	report := execution.JobFailureReport{ReportID: strings.Repeat("f", 32), JobID: fixture.job.JobID, LeaseID: "lease-001",
+		LeaseAttempt: 1, Stage: execution.FailureStageScan, Code: execution.FailureScan, Retryable: true}
+	failureDecision, err := client.ReportFailure(t.Context(), report)
+	if err != nil || failureDecision.Disposition != execution.FailureRetryQueued {
+		t.Fatalf("unexpected failure decision=%+v error=%v", failureDecision, err)
+	}
 	decision, err := client.Submit(t.Context(), submission)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if decision.Status != execution.AcceptanceNew || decision.Receipt.Signers != signers || requests != 2 {
+	if decision.Status != execution.AcceptanceNew || decision.Receipt.Signers != signers || requests != 4 {
 		t.Fatalf("unexpected HTTP acceptance: %+v requests=%d", decision, requests)
 	}
 }
