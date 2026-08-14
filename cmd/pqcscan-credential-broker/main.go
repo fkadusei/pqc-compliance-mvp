@@ -20,6 +20,7 @@ import (
 
 	"github.com/example/pqcscan/internal/app"
 	"github.com/example/pqcscan/internal/credentialbroker"
+	"github.com/example/pqcscan/internal/transporttls"
 )
 
 const maxBrokerConfigBytes int64 = 1 << 20
@@ -97,10 +98,19 @@ type fileConfig struct {
 }
 
 type controlPlaneConfig struct {
-	BaseURL                string `json:"base_url"`
-	AllowPlaintextLoopback bool   `json:"allow_plaintext_loopback"`
-	TokenFile              string `json:"token_file"`
-	RequestTimeoutSeconds  int    `json:"request_timeout_seconds"`
+	BaseURL                string           `json:"base_url"`
+	AllowPlaintextLoopback bool             `json:"allow_plaintext_loopback"`
+	Authentication         string           `json:"authentication,omitempty"`
+	TokenFile              string           `json:"token_file,omitempty"`
+	TLS                    *clientTLSConfig `json:"tls,omitempty"`
+	RequestTimeoutSeconds  int              `json:"request_timeout_seconds"`
+}
+
+type clientTLSConfig struct {
+	CertificateFile string `json:"certificate_file"`
+	PrivateKeyFile  string `json:"private_key_file"`
+	ServerCAFile    string `json:"server_ca_file"`
+	ServerName      string `json:"server_name"`
 }
 
 type signingConfig struct {
@@ -158,13 +168,42 @@ func buildHandler(config fileConfig, audit credentialbroker.AuditSink) (*credent
 	if config.ControlPlane.RequestTimeoutSeconds < 1 || config.ControlPlane.RequestTimeoutSeconds > 60 {
 		return nil, errors.New("credential broker config: control-plane timeout is outside reviewed bounds")
 	}
-	tokenSource, err := newFileTokenSource(config.ControlPlane.TokenFile)
-	if err != nil {
-		return nil, err
+	authentication := config.ControlPlane.Authentication
+	if authentication == "" {
+		authentication = credentialbroker.ControlPlaneAuthenticationDevelopmentBearer
+	}
+	client := &http.Client{Timeout: time.Duration(config.ControlPlane.RequestTimeoutSeconds) * time.Second}
+	var tokenSource credentialbroker.BrokerTokenSource
+	var err error
+	switch authentication {
+	case credentialbroker.ControlPlaneAuthenticationDevelopmentBearer:
+		if config.ControlPlane.TLS != nil {
+			return nil, errors.New("credential broker config: development_bearer must not include mTLS settings")
+		}
+		tokenSource, err = newFileTokenSource(config.ControlPlane.TokenFile)
+		if err != nil {
+			return nil, err
+		}
+	case credentialbroker.ControlPlaneAuthenticationMTLS:
+		if config.ControlPlane.TLS == nil || strings.TrimSpace(config.ControlPlane.TokenFile) != "" {
+			return nil, errors.New("credential broker config: mtls requires TLS settings and forbids token_file")
+		}
+		tlsConfig, tlsErr := transporttls.LoadClient(config.ControlPlane.TLS.CertificateFile, config.ControlPlane.TLS.PrivateKeyFile,
+			config.ControlPlane.TLS.ServerCAFile, config.ControlPlane.TLS.ServerName)
+		if tlsErr != nil {
+			return nil, tlsErr
+		}
+		transport, transportErr := transporttls.NewHTTPTransport(tlsConfig)
+		if transportErr != nil {
+			return nil, transportErr
+		}
+		client.Transport = transport
+	default:
+		return nil, errors.New("credential broker config: control-plane authentication must be development_bearer or mtls")
 	}
 	authorizer, err := credentialbroker.NewHTTPLeaseAuthorizer(credentialbroker.HTTPLeaseAuthorizerConfig{
 		BaseURL: config.ControlPlane.BaseURL, AllowPlaintextLoopback: config.ControlPlane.AllowPlaintextLoopback,
-		Client: &http.Client{Timeout: time.Duration(config.ControlPlane.RequestTimeoutSeconds) * time.Second}, TokenSource: tokenSource,
+		Client: client, Authentication: authentication, TokenSource: tokenSource,
 	})
 	if err != nil {
 		return nil, err

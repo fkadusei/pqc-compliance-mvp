@@ -18,11 +18,17 @@ import (
 
 const maxAuthorizationResponseBytes int64 = 16 << 10
 
+const (
+	ControlPlaneAuthenticationDevelopmentBearer = "development_bearer"
+	ControlPlaneAuthenticationMTLS              = "mtls"
+)
+
 type BrokerTokenSource func(context.Context) (string, error)
 
 type HTTPLeaseAuthorizerConfig struct {
 	BaseURL                string
 	Client                 *http.Client
+	Authentication         string
 	TokenSource            BrokerTokenSource
 	AllowPlaintextLoopback bool
 }
@@ -32,9 +38,10 @@ type HTTPLeaseAuthorizerConfig struct {
 // transmitted only over the configured authenticated channel and is never
 // included in errors or retained by this client.
 type HTTPLeaseAuthorizer struct {
-	baseURL     *url.URL
-	client      *http.Client
-	tokenSource BrokerTokenSource
+	baseURL        *url.URL
+	client         *http.Client
+	authentication string
+	tokenSource    BrokerTokenSource
 }
 
 func NewHTTPLeaseAuthorizer(config HTTPLeaseAuthorizerConfig) (*HTTPLeaseAuthorizer, error) {
@@ -50,13 +57,26 @@ func NewHTTPLeaseAuthorizer(config HTTPLeaseAuthorizerConfig) (*HTTPLeaseAuthori
 			return nil, errors.New("credential broker authorizer: HTTPS is required except for explicit loopback development")
 		}
 	}
-	if config.Client == nil || config.Client.Timeout < time.Second || config.Client.Timeout > time.Minute || config.TokenSource == nil {
-		return nil, errors.New("credential broker authorizer: bounded client and token source are required")
+	if config.Client == nil || config.Client.Timeout < time.Second || config.Client.Timeout > time.Minute {
+		return nil, errors.New("credential broker authorizer: bounded client is required")
+	}
+	authentication := config.Authentication
+	if authentication == "" {
+		authentication = ControlPlaneAuthenticationDevelopmentBearer
+	}
+	if authentication == ControlPlaneAuthenticationDevelopmentBearer && config.TokenSource == nil {
+		return nil, errors.New("credential broker authorizer: development bearer authentication requires a token source")
+	}
+	if authentication == ControlPlaneAuthenticationMTLS && (config.TokenSource != nil || baseURL.Scheme != "https" || config.AllowPlaintextLoopback) {
+		return nil, errors.New("credential broker authorizer: mTLS requires HTTPS and must not configure bearer or plaintext authority")
+	}
+	if authentication != ControlPlaneAuthenticationDevelopmentBearer && authentication != ControlPlaneAuthenticationMTLS {
+		return nil, errors.New("credential broker authorizer: authentication must be development_bearer or mtls")
 	}
 	clientCopy := *config.Client
 	clientCopy.CheckRedirect = func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }
 	baseURL.Path = ""
-	return &HTTPLeaseAuthorizer{baseURL: baseURL, client: &clientCopy, tokenSource: config.TokenSource}, nil
+	return &HTTPLeaseAuthorizer{baseURL: baseURL, client: &clientCopy, authentication: authentication, tokenSource: config.TokenSource}, nil
 }
 
 func (authorizer *HTTPLeaseAuthorizer) Authorize(ctx context.Context, scope providerauth.RepositoryCredentialRequest) (time.Time, error) {
@@ -73,11 +93,13 @@ func (authorizer *HTTPLeaseAuthorizer) Authorize(ctx context.Context, scope prov
 	if err != nil {
 		return time.Time{}, errors.New("credential broker authorizer: create request")
 	}
-	token, err := authorizer.tokenSource(ctx)
-	if err != nil || len(token) < 32 || len(token) > 4096 || strings.TrimSpace(token) != token || strings.ContainsAny(token, " \t\r\n") {
-		return time.Time{}, errors.New("credential broker authorizer: authentication unavailable")
+	if authorizer.authentication == ControlPlaneAuthenticationDevelopmentBearer {
+		token, err := authorizer.tokenSource(ctx)
+		if err != nil || len(token) < 32 || len(token) > 4096 || strings.TrimSpace(token) != token || strings.ContainsAny(token, " \t\r\n") {
+			return time.Time{}, errors.New("credential broker authorizer: authentication unavailable")
+		}
+		request.Header.Set("Authorization", "Bearer "+token)
 	}
-	request.Header.Set("Authorization", "Bearer "+token)
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("Accept", "application/json")
 	response, err := authorizer.client.Do(request)

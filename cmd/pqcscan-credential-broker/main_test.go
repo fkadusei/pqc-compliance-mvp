@@ -71,7 +71,7 @@ func TestCredentialBrokerExampleLoadsStrictly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if config.SchemaVersion != "2.0.0" || config.ControlPlane.TokenFile == "" || config.Signing.Adapter != "development_rsa_file" || len(config.GitHub.Repositories) != 1 || config.GitHub.Repositories[0].ProviderRepositoryID < 1 {
+	if config.SchemaVersion != "2.0.0" || config.ControlPlane.Authentication != credentialbroker.ControlPlaneAuthenticationDevelopmentBearer || config.ControlPlane.TokenFile == "" || config.Signing.Adapter != "development_rsa_file" || len(config.GitHub.Repositories) != 1 || config.GitHub.Repositories[0].ProviderRepositoryID < 1 {
 		t.Fatalf("invalid example config: %+v", config)
 	}
 	path := filepath.Join(t.TempDir(), "broker.json")
@@ -80,6 +80,16 @@ func TestCredentialBrokerExampleLoadsStrictly(t *testing.T) {
 	}
 	if _, err := loadConfig(path); err == nil {
 		t.Fatal("unknown broker configuration field accepted")
+	}
+}
+
+func TestCredentialBrokerMTLSExampleLoadsStrictly(t *testing.T) {
+	config, err := loadConfig(filepath.Join("..", "..", "config", "credential-broker.mtls.example.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if config.ControlPlane.Authentication != credentialbroker.ControlPlaneAuthenticationMTLS || config.ControlPlane.TokenFile != "" || config.ControlPlane.TLS == nil || config.ControlPlane.TLS.ServerName == "" {
+		t.Fatalf("invalid mTLS broker example: %+v", config.ControlPlane)
 	}
 }
 

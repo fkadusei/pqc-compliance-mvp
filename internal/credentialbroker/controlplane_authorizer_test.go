@@ -77,3 +77,39 @@ func TestHTTPLeaseAuthorizerFailsClosedAndDoesNotExposeCapability(t *testing.T) 
 		})
 	}
 }
+
+func TestHTTPLeaseAuthorizerMTLSModeSendsNoBearerAuthority(t *testing.T) {
+	now := time.Now().UTC().Truncate(time.Second)
+	server := httptest.NewTLSServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if request.Header.Get("Authorization") != "" {
+			http.Error(writer, "mixed authority", http.StatusBadRequest)
+			return
+		}
+		writer.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(writer).Encode(map[string]any{"authorized_until": now.Add(5 * time.Minute)})
+	}))
+	defer server.Close()
+	httpClient := server.Client()
+	httpClient.Timeout = 2 * time.Second
+	authorizer, err := NewHTTPLeaseAuthorizer(HTTPLeaseAuthorizerConfig{BaseURL: server.URL, Client: httpClient,
+		Authentication: ControlPlaneAuthenticationMTLS})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if until, err := authorizer.Authorize(t.Context(), governedRequest()); err != nil || !until.Equal(now.Add(5*time.Minute)) {
+		t.Fatalf("until=%s error=%v", until, err)
+	}
+	for name, config := range map[string]HTTPLeaseAuthorizerConfig{
+		"bearer with mtls": {BaseURL: server.URL, Client: httpClient, Authentication: ControlPlaneAuthenticationMTLS,
+			TokenSource: func(context.Context) (string, error) { return strings.Repeat("b", 32), nil }},
+		"plaintext mtls": {BaseURL: "http://127.0.0.1:8080", Client: httpClient, Authentication: ControlPlaneAuthenticationMTLS,
+			AllowPlaintextLoopback: true},
+		"unknown": {BaseURL: server.URL, Client: httpClient, Authentication: "ambient"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := NewHTTPLeaseAuthorizer(config); err == nil {
+				t.Fatal("unsafe authentication configuration accepted")
+			}
+		})
+	}
+}

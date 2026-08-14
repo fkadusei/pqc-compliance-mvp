@@ -42,7 +42,7 @@ Production replaces development edges as follows:
 
 | Development/local adapter | Production adapter |
 |---|---|
-| Private static bearer files | OIDC for users; workload identity or mTLS for workers and brokers |
+| Private static bearer files | OIDC for users; implemented TLS 1.3 mTLS for workers and brokers with approved PKI/SPIFFE lifecycle |
 | Loopback HTTP and private Unix socket | Authenticated encrypted service transport with peer identity and network policy |
 | Development file signing | Non-exportable KMS, HSM, Vault, or platform-keystore signing |
 | Stdout/test audit | Durable append-only centralized audit with alerting and retention |
@@ -55,3 +55,5 @@ Production configuration must not silently fall back to a development adapter. D
 ## Release gate
 
 Every production-hardening change must pass the fast local profile. Changes to migrations, row-level security, leasing, broker authorization, cancellation, or result acceptance must also pass the local PostgreSQL integration profile. Provider-specific live tests are additive; they do not replace deterministic local tests.
+
+Workload-identity changes also pass `make test-workload-identity`, which generates an ephemeral CA and performs a real mutual TLS 1.3 handshake without production services. See `WORKLOAD_IDENTITY_OPERATIONS.md`.

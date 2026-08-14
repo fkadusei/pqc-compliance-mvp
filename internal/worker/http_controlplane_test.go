@@ -144,3 +144,37 @@ func TestHTTPControlPlaneSecurityDefaults(t *testing.T) {
 		t.Fatal("authenticated request followed a redirect")
 	}
 }
+
+func TestHTTPControlPlaneMTLSModeSendsNoBearerAuthority(t *testing.T) {
+	server := httptest.NewTLSServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if request.Header.Get("Authorization") != "" || request.URL.Path != "/v1/runner/leases" {
+			http.Error(writer, "mixed authority", http.StatusBadRequest)
+			return
+		}
+		writer.WriteHeader(http.StatusNoContent)
+	}))
+	defer server.Close()
+	httpClient := server.Client()
+	httpClient.Timeout = time.Second
+	client, err := NewHTTPControlPlane(HTTPControlPlaneConfig{BaseURL: server.URL, Client: httpClient, Authentication: HTTPAuthenticationMTLS})
+	if err != nil {
+		t.Fatal(err)
+	}
+	grant, err := client.Lease(t.Context(), LeaseRequest{TTL: time.Minute})
+	if err != nil || grant != nil {
+		t.Fatalf("grant=%+v error=%v", grant, err)
+	}
+	for name, config := range map[string]HTTPControlPlaneConfig{
+		"bearer with mtls": {BaseURL: server.URL, Client: httpClient, Authentication: HTTPAuthenticationMTLS,
+			TokenSource: func(context.Context) (string, error) { return strings.Repeat("t", 40), nil }},
+		"plaintext mtls": {BaseURL: "http://127.0.0.1:8080", Client: httpClient, Authentication: HTTPAuthenticationMTLS,
+			AllowPlaintextLoopback: true},
+		"unknown": {BaseURL: server.URL, Client: httpClient, Authentication: "ambient"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := NewHTTPControlPlane(config); err == nil {
+				t.Fatal("unsafe authentication configuration accepted")
+			}
+		})
+	}
+}

@@ -50,23 +50,25 @@ type Store interface {
 }
 
 type Config struct {
-	Authenticator  Authenticator
-	Store          Store
-	Compatibility  execution.CompatibilityPolicy
-	Clock          func() time.Time
-	MaxBodyBytes   int64
-	MaxJobAttempts uint64
+	Authenticator         Authenticator
+	WorkloadAuthenticator WorkloadAuthenticator
+	Store                 Store
+	Compatibility         execution.CompatibilityPolicy
+	Clock                 func() time.Time
+	MaxBodyBytes          int64
+	MaxJobAttempts        uint64
 }
 
 type Server struct {
-	authenticator  Authenticator
-	store          Store
-	compatibility  execution.CompatibilityPolicy
-	clock          func() time.Time
-	maxBodyBytes   int64
-	maxJobAttempts uint64
-	evidence       *evidence.Gateway
-	handler        http.Handler
+	authenticator         Authenticator
+	workloadAuthenticator WorkloadAuthenticator
+	store                 Store
+	compatibility         execution.CompatibilityPolicy
+	clock                 func() time.Time
+	maxBodyBytes          int64
+	maxJobAttempts        uint64
+	evidence              *evidence.Gateway
+	handler               http.Handler
 }
 
 func NewServer(config Config) (*Server, error) {
@@ -95,7 +97,9 @@ func NewServer(config Config) (*Server, error) {
 	if err != nil {
 		return nil, fmt.Errorf("control plane: initialize evidence gateway: %w", err)
 	}
-	server := &Server{authenticator: config.Authenticator, store: config.Store, compatibility: config.Compatibility, clock: config.Clock, maxBodyBytes: config.MaxBodyBytes, maxJobAttempts: config.MaxJobAttempts, evidence: evidenceGateway}
+	server := &Server{authenticator: config.Authenticator, workloadAuthenticator: config.WorkloadAuthenticator, store: config.Store,
+		compatibility: config.Compatibility, clock: config.Clock, maxBodyBytes: config.MaxBodyBytes,
+		maxJobAttempts: config.MaxJobAttempts, evidence: evidenceGateway}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", server.health)
 	mux.Handle("PUT /v1/assets/{asset_id}", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.upsertAsset)))
@@ -131,16 +135,12 @@ type requestIDContextKey struct{}
 
 func (s *Server) authorize(role string, principalType PrincipalType, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		token, ok := bearerToken(request.Header.Get("Authorization"))
-		if !ok {
-			writer.Header().Set("WWW-Authenticate", "Bearer")
-			writeAPIError(writer, request, http.StatusUnauthorized, "unauthenticated", "valid bearer authentication is required")
-			return
-		}
-		principal, err := s.authenticator.Authenticate(request.Context(), token)
+		principal, err := s.authenticate(request, principalType)
 		if err != nil {
-			writer.Header().Set("WWW-Authenticate", "Bearer")
-			writeAPIError(writer, request, http.StatusUnauthorized, "unauthenticated", "valid bearer authentication is required")
+			if s.workloadAuthenticator == nil || principalType == PrincipalUser {
+				writer.Header().Set("WWW-Authenticate", "Bearer")
+			}
+			writeAPIError(writer, request, http.StatusUnauthorized, "unauthenticated", "valid authentication is required")
 			return
 		}
 		if principal.Type != principalType || !principal.HasRole(role) {
@@ -149,6 +149,20 @@ func (s *Server) authorize(role string, principalType PrincipalType, next http.H
 		}
 		next.ServeHTTP(writer, request.WithContext(context.WithValue(request.Context(), principalContextKey{}, principal)))
 	})
+}
+
+func (s *Server) authenticate(request *http.Request, principalType PrincipalType) (Principal, error) {
+	if principalType != PrincipalUser && s.workloadAuthenticator != nil {
+		if request.Header.Get("Authorization") != "" {
+			return Principal{}, ErrUnauthenticated
+		}
+		return s.workloadAuthenticator.AuthenticateWorkload(request.Context(), request.TLS)
+	}
+	token, ok := bearerToken(request.Header.Get("Authorization"))
+	if !ok {
+		return Principal{}, ErrUnauthenticated
+	}
+	return s.authenticator.Authenticate(request.Context(), token)
 }
 
 func bearerToken(header string) (string, bool) {

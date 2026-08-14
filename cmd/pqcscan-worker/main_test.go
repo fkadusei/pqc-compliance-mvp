@@ -116,6 +116,16 @@ func TestGitHubWorkerExampleUsesStrictGovernedConfiguration(t *testing.T) {
 	}
 }
 
+func TestWorkerMTLSExampleLoadsStrictly(t *testing.T) {
+	config, err := loadWorkerConfig(filepath.Join("..", "..", "config", "worker.mtls.example.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if config.ControlPlane.Authentication != worker.HTTPAuthenticationMTLS || config.ControlPlane.TokenFile != "" || config.ControlPlane.TLS == nil || config.ControlPlane.TLS.ServerName == "" {
+		t.Fatalf("invalid mTLS worker example: %+v", config.ControlPlane)
+	}
+}
+
 func TestSecureJitterAndObserverExposeOnlyStructuredLifecycleData(t *testing.T) {
 	for index := 0; index < 100; index++ {
 		value := secureJitter(time.Second)

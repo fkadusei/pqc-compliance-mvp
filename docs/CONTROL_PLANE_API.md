@@ -21,13 +21,15 @@ Every response is `application/json` except an empty `204` lease response. Error
 
 The included static bearer authenticator is only a development/test adapter. It hashes configured tokens immediately and never retains plaintext tokens after startup. Tokens must contain 32–4096 non-whitespace characters. The credential file must be a regular file with mode `0600` on Unix-like systems and is excluded from Git by the recommended `.api-credentials.json` name.
 
-Production profiles must replace this adapter with:
+Production profiles must replace the user adapter and enable the workload adapter:
 
 - OIDC validation for administrators, including issuer, audience, expiry, organization, subject, and role claims;
-- mTLS or platform workload identity for runners, bound to the registered runner identity; and
+- the implemented TLS 1.3 mTLS workload authenticator for runners and credential brokers, backed by approved certificate issuance, renewal, and revocation; and
 - TLS at the service or a trusted ingress/service-mesh boundary.
 
 The service binds to `127.0.0.1:8080` by default. A non-loopback plaintext listener requires the explicit `PQC_API_ALLOW_PLAINTEXT_NON_LOOPBACK=true` acknowledgement and is appropriate only behind a trusted TLS-terminating network boundary.
+
+When `PQC_API_MTLS_IDENTITIES_FILE`, `PQC_API_TLS_CERT_FILE`, `PQC_API_TLS_KEY_FILE`, and `PQC_API_TLS_CLIENT_CA_FILE` are supplied together, the service directly serves TLS 1.3. Runner and broker routes require a verified enrolled client certificate and reject bearer headers. The strict SPIFFE path derives organization, subject, principal type, and role; the registry binds it to the exact certificate SHA-384 fingerprint. Static runner/broker records are forbidden in this mode. See `WORKLOAD_IDENTITY_OPERATIONS.md` and ADR 0045.
 
 ## Start locally
 
@@ -124,6 +126,10 @@ Runner public-key registration accepts algorithm `Ed25519` with exactly 32 decod
 |---|---|---|
 | `PQC_POSTGRES_APP_DSN` | required | Restricted runtime PostgreSQL connection |
 | `PQC_API_CREDENTIALS_FILE` | required | Permission-restricted local credential configuration |
+| `PQC_API_MTLS_IDENTITIES_FILE` | unset | Strict workload SPIFFE/fingerprint enrollment registry; enables mTLS when supplied with all TLS files |
+| `PQC_API_TLS_CERT_FILE` | unset | Control-plane TLS certificate chain |
+| `PQC_API_TLS_KEY_FILE` | unset | Private control-plane TLS key; must be a stable `0600` regular file |
+| `PQC_API_TLS_CLIENT_CA_FILE` | unset | CA bundle used to verify runner and broker client certificates |
 | `PQC_API_LISTEN` | `127.0.0.1:8080` | HTTP listen address |
 | `PQC_API_ALLOW_PLAINTEXT_NON_LOOPBACK` | `false` | Explicit trusted-proxy acknowledgement |
 | `PQC_API_MAX_BODY_BYTES` | `2097152` | Request limit, constrained to 1 KiB–16 MiB |
@@ -135,4 +141,4 @@ Runner public-key registration accepts algorithm `Ed25519` with exactly 32 decod
 
 ## Deliberate limitations
 
-Static tokens, manual organization provisioning, administrator-authenticated customer-attested imports, registration-only policy profiles, exact-only asset-context reads, and externally terminated TLS are evaluation features. Minimal health/readiness and aggregate metrics now exist, but they are not a complete authenticated observability system. Local tests intentionally keep the same schemas, authorization decisions, and PostgreSQL transactions while replacing production identity/provider/key-custody edges with loopback mocks and private files; see `LOCAL_AND_PRODUCTION_PROFILES.md`. The next production-hardening steps are bounded relationship and portfolio queries, reviewed vendor adapters and comparable-coverage certification, importer workload identity/signatures and asynchronous quarantine, reviewed profile composition/evaluation and signed activation, OIDC/JWKS validation, runner and broker workload identity or mTLS, credential rotation/revocation, rate limiting, structured audit-safe logs and metrics, OpenAPI publication, job list/query/recovery endpoints, restricted egress, signed images, and production packaging. The browser UI must call this API; it must never connect to PostgreSQL.
+Static administrator tokens, manual organization provisioning, administrator-authenticated customer-attested imports, registration-only policy profiles, and exact-only asset-context reads are evaluation features. TLS 1.3 mTLS workload authentication is implemented, but its current file registry/PEM adapter still requires approved PKI/SPIFFE issuance, automated renewal/revocation, non-exportable key delivery where required, and controlled restart for enrollment changes. Minimal health/readiness and aggregate metrics exist, but they are not a complete authenticated observability system. Local tests keep the same schemas, authorization decisions, and PostgreSQL transactions while replacing production provider/key-custody edges with loopback mocks and generated certificates; see `LOCAL_AND_PRODUCTION_PROFILES.md`. The next production-hardening steps include OIDC/JWKS for users, rate limiting, immutable audit-safe logs and metrics, automated workload certificate lifecycle, OpenAPI publication, job recovery/query endpoints, restricted egress, signed images, and production packaging. The browser UI must call this API; it must never connect to PostgreSQL.
