@@ -61,7 +61,7 @@
 - Signed, lease-bound result submission and replay/idempotency acceptance contract (complete in v0.22; transactionally persisted in v0.23)
 - Hybrid PQC result-submission contract (`ML-DSA-65+Ed25519-v1`) with all-of cryptographic tests, algorithm-bound multi-key registration/revocation, exact-pair leases, API upload, receipts, downgrade rejection, and atomic PostgreSQL acceptance (current unreleased slice complete; deployable worker remains)
 - Single-tenant-first, organization-scoped PostgreSQL control plane with leased asynchronous jobs (storage complete in v0.23; authenticated admin/runner HTTP foundation and live lifecycle complete in v0.24; production identity/observability remains)
-- Managed, outbound connector, and CI execution using the same report and result envelope
+- Managed, outbound connector, and CI execution using the same report and result envelope (shared repository worker orchestration, acquisition boundary, strict HTTP client, hybrid signer interface, evidence enforcement, cleanup, and durable exact-object retry complete in the current unreleased slice; deployable process and production adapters remain)
 - Docker Compose evaluation topology; signed OCI images and Helm/OpenShift packaging later
 - Container image and CI/CD scanners
 - CI exit-code policy
