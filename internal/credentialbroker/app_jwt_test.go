@@ -1,0 +1,118 @@
+package credentialbroker
+
+import (
+	"context"
+	"crypto"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/sha256"
+	"crypto/x509"
+	"encoding/base64"
+	"encoding/json"
+	"encoding/pem"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+func writeRSAKey(t *testing.T, bits int, mode os.FileMode) (*rsa.PrivateKey, string) {
+	t.Helper()
+	key, err := rsa.GenerateKey(rand.Reader, bits)
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded := pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key)})
+	path := filepath.Join(t.TempDir(), "github-app.pem")
+	if err := os.WriteFile(path, encoded, mode); err != nil {
+		t.Fatal(err)
+	}
+	return key, path
+}
+
+func TestGitHubAppJWTSourceCreatesBoundedRS256Claims(t *testing.T) {
+	key, path := writeRSAKey(t, 2048, 0o600)
+	signer, err := NewDevelopmentRSAFileSigner(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, time.August, 14, 12, 0, 0, 0, time.UTC)
+	source, err := NewGitHubAppJWTSource("Iv1.example-client", signer, func() time.Time { return now })
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, err := source.JWT(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	parts := strings.Split(token, ".")
+	if len(parts) != 3 {
+		t.Fatalf("JWT segments=%d", len(parts))
+	}
+	header, err := base64.RawURLEncoding.DecodeString(parts[0])
+	if err != nil || string(header) != `{"alg":"RS256","typ":"JWT"}` {
+		t.Fatalf("JWT header=%q error=%v", header, err)
+	}
+	payload, err := base64.RawURLEncoding.DecodeString(parts[1])
+	if err != nil {
+		t.Fatal(err)
+	}
+	var claims struct {
+		IssuedAt  int64  `json:"iat"`
+		ExpiresAt int64  `json:"exp"`
+		Issuer    string `json:"iss"`
+	}
+	if err := json.Unmarshal(payload, &claims); err != nil {
+		t.Fatal(err)
+	}
+	if claims.Issuer != "Iv1.example-client" || claims.IssuedAt != now.Add(-time.Minute).Unix() || claims.ExpiresAt != now.Add(9*time.Minute).Unix() {
+		t.Fatalf("JWT claims=%+v", claims)
+	}
+	signature, err := base64.RawURLEncoding.DecodeString(parts[2])
+	if err != nil {
+		t.Fatal(err)
+	}
+	digest := sha256.Sum256([]byte(parts[0] + "." + parts[1]))
+	if err := rsa.VerifyPKCS1v15(&key.PublicKey, crypto.SHA256, digest[:], signature); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestDevelopmentRSAFileSignerRejectsUnsafeOrWeakKeys(t *testing.T) {
+	_, public := writeRSAKey(t, 2048, 0o644)
+	if _, err := NewDevelopmentRSAFileSigner(public); err == nil {
+		t.Fatal("publicly readable private key accepted")
+	}
+	_, weak := writeRSAKey(t, 1024, 0o600)
+	if _, err := NewDevelopmentRSAFileSigner(weak); err == nil {
+		t.Fatal("weak RSA key accepted")
+	}
+	_, target := writeRSAKey(t, 2048, 0o600)
+	symlink := filepath.Join(t.TempDir(), "key.pem")
+	if err := os.Symlink(target, symlink); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := NewDevelopmentRSAFileSigner(symlink); err == nil {
+		t.Fatal("symlink private key accepted")
+	}
+}
+
+type failingDigestSigner struct{ secret string }
+
+func (signer failingDigestSigner) SignRS256Digest(_ context.Context, _ [sha256.Size]byte) ([]byte, error) {
+	return nil, errors.New("signing error " + signer.secret)
+}
+
+func TestGitHubAppJWTSourceDoesNotExposeSignerErrors(t *testing.T) {
+	secret := "PRIVATE-KEY-CANARY"
+	source, err := NewGitHubAppJWTSource("Iv1.example", failingDigestSigner{secret: secret}, time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = source.JWT(t.Context())
+	if err == nil || strings.Contains(err.Error(), secret) {
+		t.Fatalf("signer error leaked: %v", err)
+	}
+}

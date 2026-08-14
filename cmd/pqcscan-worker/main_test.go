@@ -103,6 +103,19 @@ func TestLoadWorkerConfigStrictAndBounded(t *testing.T) {
 	}
 }
 
+func TestGitHubWorkerExampleUsesStrictGovernedConfiguration(t *testing.T) {
+	config, err := loadWorkerConfig(filepath.Join("..", "..", "config", "worker.github.example.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	github := config.RepositorySource.GitHub
+	if config.RepositorySource.Adapter != "github_api" || github == nil || len(github.Repositories) != 1 ||
+		github.Repositories[0].IntegrationID == "" || github.Repositories[0].RepositoryID == "" ||
+		github.CredentialBrokerSocket == "" || config.RepositorySource.GitBinary != "" || len(config.RepositorySource.LocalRepositories) != 0 {
+		t.Fatalf("GitHub example is not a closed governed mapping: %+v", config.RepositorySource)
+	}
+}
+
 func TestSecureJitterAndObserverExposeOnlyStructuredLifecycleData(t *testing.T) {
 	for index := 0; index < 100; index++ {
 		value := secureJitter(time.Second)
@@ -174,6 +187,23 @@ func TestBuildSupervisorRejectsRuntimeConversionOverflow(t *testing.T) {
 	}
 	if _, err := buildSupervisor(config, newJSONObserver(&bytes.Buffer{})); err == nil || !strings.Contains(err.Error(), "maximum job runtime") {
 		t.Fatalf("unsafe runtime error=%v", err)
+	}
+}
+
+func TestBuildSupervisorRejectsMixedRepositoryAdapterAuthority(t *testing.T) {
+	config := workerFileConfig{
+		Signing: signingFileConfig{Adapter: "development_file"},
+		RepositorySource: repositorySourceConfig{
+			Adapter:   "github_api",
+			GitBinary: "git",
+			GitHub:    &githubRepositorySourceConfig{},
+		},
+		Resources: resourceFileConfig{MaxJobRuntimeSeconds: 60, MaxWorkspaceFiles: 10,
+			MaxWorkspaceFile: 1024, MaxWorkspaceBytes: 1024, MaxOutboxFileBytes: 1024, MaxOutboxBytes: 1024},
+		Storage: storageFileConfig{OutboxMaxEntries: 1},
+	}
+	if _, err := buildSupervisor(config, newJSONObserver(&bytes.Buffer{})); err == nil || !strings.Contains(err.Error(), "only the GitHub") {
+		t.Fatalf("mixed adapter authority error=%v", err)
 	}
 }
 

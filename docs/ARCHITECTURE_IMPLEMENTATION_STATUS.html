@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PQC Compliance Platform — Architecture Implementation Status</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #07111f;
+      --panel: #0d1a2d;
+      --panel-2: #112139;
+      --line: #294463;
+      --text: #eaf2ff;
+      --muted: #9bb0ca;
+      --built: #38d996;
+      --built-bg: #0c3029;
+      --evaluation: #f6b94b;
+      --evaluation-bg: #382a13;
+      --planned: #a78bfa;
+      --planned-bg: #281f45;
+      --blue: #57a8ff;
+      --danger: #ff7185;
+      --shadow: #0006;
+    }
+    html[data-theme="light"] {
+      color-scheme: light;
+      --bg: #f4f7fb;
+      --panel: #ffffff;
+      --panel-2: #f7faff;
+      --line: #cad8e8;
+      --text: #10223b;
+      --muted: #526983;
+      --built: #087a55;
+      --built-bg: #dff8ed;
+      --evaluation: #995d00;
+      --evaluation-bg: #fff2d5;
+      --planned: #6846bd;
+      --planned-bg: #eee7ff;
+      --blue: #1769c2;
+      --danger: #bd2941;
+      --shadow: #18324f20;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font: 14px/1.5 Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    .top {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      border-bottom: 1px solid var(--line);
+      background: color-mix(in srgb, var(--bg) 92%, transparent);
+      backdrop-filter: blur(14px);
+    }
+    .top-inner, main { max-width: 1520px; margin: auto; }
+    .top-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      padding: 14px 24px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .mark {
+      width: 42px;
+      height: 42px;
+      display: grid;
+      place-items: center;
+      border: 1px solid var(--blue);
+      border-radius: 13px;
+      background: color-mix(in srgb, var(--blue) 12%, var(--panel));
+      color: var(--blue);
+      font-size: 21px;
+    }
+    h1 { margin: 0; font-size: 18px; }
+    .sub { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
+    .actions { display: flex; gap: 8px; }
+    button {
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      padding: 7px 11px;
+      background: var(--panel);
+      color: var(--text);
+      cursor: pointer;
+    }
+    button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+    main { padding: 28px 24px 70px; }
+    .hero { display: flex; align-items: end; justify-content: space-between; gap: 24px; }
+    .eyebrow {
+      color: var(--built);
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: .13em;
+      text-transform: uppercase;
+    }
+    h2 { margin: 5px 0 7px; font-size: clamp(26px, 3vw, 39px); line-height: 1.15; letter-spacing: -.035em; }
+    .lead { max-width: 990px; margin: 0; color: var(--muted); }
+    .release {
+      white-space: nowrap;
+      border: 1px solid var(--built);
+      border-radius: 999px;
+      padding: 7px 12px;
+      background: var(--built-bg);
+      color: var(--built);
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .legend { display: flex; flex-wrap: wrap; gap: 12px 20px; margin: 20px 2px 13px; color: var(--muted); font-size: 12px; }
+    .legend span { display: flex; align-items: center; gap: 7px; }
+    .legend i { width: 10px; height: 10px; border-radius: 50%; }
+    .diagram {
+      overflow-x: auto;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: var(--panel);
+      box-shadow: 0 20px 55px var(--shadow);
+      padding: 15px;
+    }
+    .canvas { min-width: 1260px; display: grid; gap: 13px; }
+    .zone {
+      position: relative;
+      border: 1px dashed var(--line);
+      border-radius: 14px;
+      background: var(--panel-2);
+      padding: 38px 16px 18px;
+    }
+    .zone-title {
+      position: absolute;
+      top: 10px;
+      left: 15px;
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: .11em;
+    }
+    .row { display: flex; align-items: stretch; justify-content: center; gap: 9px; }
+    .node {
+      width: 205px;
+      min-height: 108px;
+      position: relative;
+      border: 1.5px solid;
+      border-radius: 12px;
+      padding: 12px;
+    }
+    .node.wide { width: 248px; border-width: 2.5px; }
+    .node h3 { margin: 7px 0 5px; font-size: 14px; }
+    .node p { margin: 2px 0; color: var(--muted); font-size: 10.7px; }
+    .status { font-size: 8.4px; font-weight: 850; letter-spacing: .09em; }
+    .built { border-color: var(--built); background: var(--built-bg); }
+    .built .status { color: var(--built); }
+    .evaluation { border-color: var(--evaluation); background: var(--evaluation-bg); }
+    .evaluation .status { color: var(--evaluation); }
+    .planned { border-color: var(--planned); border-style: dashed; background: var(--planned-bg); }
+    .planned .status { color: var(--planned); }
+    .arrow { width: 27px; display: grid; place-items: center; color: var(--built); font-size: 24px; font-weight: 900; }
+    .arrow.evaluation-flow { color: var(--evaluation); }
+    .arrow.planned-flow { color: var(--planned); }
+    .boundary {
+      border-top: 1px dashed var(--danger);
+      padding-top: 4px;
+      color: var(--danger);
+      font-size: 9px;
+      font-weight: 800;
+      text-align: right;
+    }
+    .local-path { display: grid; grid-template-columns: 1fr 28px 1fr 28px 1fr; gap: 8px; align-items: stretch; }
+    .local-path .node { width: auto; }
+    .deployment .node { min-height: auto; padding: 10px; text-align: center; }
+    .dim-planned .planned, .dim-planned .planned-flow { opacity: .16; }
+    .section-title { margin: 36px 0 9px; font-size: 22px; }
+    .status-columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    .status-card { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); padding: 15px; }
+    .status-card h3 { margin: 0 0 6px; font-size: 14px; }
+    .status-card ul { margin: 0; padding-left: 18px; }
+    .status-card li { margin: 6px 0; color: var(--muted); font-size: 12.5px; }
+    .status-card.completed { border-top: 3px solid var(--built); }
+    .status-card.limited { border-top: 3px solid var(--evaluation); }
+    .status-card.future { border-top: 3px solid var(--planned); }
+    .guardrail {
+      margin-top: 22px;
+      border-left: 4px solid var(--blue);
+      background: var(--panel-2);
+      padding: 15px 17px;
+      color: var(--muted);
+    }
+    footer {
+      display: flex;
+      justify-content: space-between;
+      gap: 20px;
+      margin-top: 36px;
+      border-top: 1px solid var(--line);
+      padding-top: 14px;
+      color: var(--muted);
+      font-size: 11.5px;
+    }
+    @media (max-width: 860px) {
+      .hero { flex-direction: column; align-items: start; }
+      .status-columns { grid-template-columns: 1fr; }
+      footer { flex-direction: column; }
+    }
+    @media print {
+      .top { position: static; }
+      button { display: none; }
+      .diagram { box-shadow: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <div class="top-inner">
+      <div class="brand">
+        <div class="mark">◈</div>
+        <div>
+          <h1>PQC Compliance Platform</h1>
+          <p class="sub">Architecture implementation status · completed foundation in production context</p>
+        </div>
+      </div>
+      <div class="actions">
+        <button id="planned" type="button" aria-pressed="false">Dim planned</button>
+        <button id="theme" type="button">Light mode</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div>
+        <div class="eyebrow">Implementation status</div>
+        <h2>Completed architecture, with remaining production boundaries visible</h2>
+        <p class="lead">Green components are implemented and tested. Amber components work for controlled evaluation but still require production identity, credential custody, isolation, or operational controls. Purple components remain planned.</p>
+      </div>
+      <span class="release">CURRENT FOUNDATION · v0.24.0+</span>
+    </section>
+
+    <div class="legend" aria-label="Architecture status legend">
+      <span><i style="background:var(--built)"></i>Implemented and tested</span>
+      <span><i style="background:var(--evaluation)"></i>Implemented for evaluation</span>
+      <span><i style="background:var(--planned)"></i>Planned production capability</span>
+    </div>
+
+    <section class="diagram" aria-label="PQC compliance platform implementation architecture">
+      <div class="canvas" id="canvas">
+        <section class="zone">
+          <div class="zone-title">AUTHORIZED INPUTS, USERS &amp; ENTERPRISE INTEGRATIONS</div>
+          <div class="row">
+            <article class="node built wide"><span class="status">IMPLEMENTED</span><h3>Native scan targets</h3><p>Repositories · manifests · public certificates · explicit allowlisted TLS endpoints</p></article>
+            <div class="arrow">→</div>
+            <article class="node built"><span class="status">IMPLEMENTED</span><h3>Agentless evidence</h3><p>PQCScan JSON · SARIF · CycloneDX CBOM with explicit source provenance</p></article>
+            <div class="arrow planned-flow">→</div>
+            <article class="node planned"><span class="status">PLANNED</span><h3>Enterprise collectors</h3><p>Container images · CI/CD · cloud · Kubernetes · HSM and appliance inventory</p></article>
+            <div class="arrow planned-flow">→</div>
+            <article class="node planned"><span class="status">PLANNED</span><h3>Organization dashboard</h3><p>Admin scheduling · portfolio posture · asset-owner workflows</p></article>
+          </div>
+        </section>
+
+        <section class="zone">
+          <div class="zone-title">CONTROL PLANE — GOVERNANCE, TENANT ISOLATION &amp; DURABLE STATE</div>
+          <div class="row">
+            <article class="node evaluation"><span class="status">EVALUATION IDENTITY</span><h3>Static bearer authentication</h3><p>Separated admin and runner principals · strict request limits · loopback defaults</p></article>
+            <div class="arrow evaluation-flow">→</div>
+            <article class="node built wide"><span class="status">IMPLEMENTED</span><h3>Authenticated Go API</h3><p>Server-authored tenant and actor · role checks · bounded JSON · safe probes</p></article>
+            <div class="arrow">→</div>
+            <article class="node built wide"><span class="status">IMPLEMENTED</span><h3>Governance and orchestration</h3><p>Assets · person owners · relationships · policies · jobs · leases · imports · audit</p></article>
+            <div class="arrow">→</div>
+            <article class="node built wide"><span class="status">IMPLEMENTED</span><h3>PostgreSQL system of record</h3><p>Forced RLS · checksummed migrations · retries · receipts · immutable records</p></article>
+            <div class="arrow planned-flow">→</div>
+            <article class="node planned"><span class="status">PLANNED</span><h3>Production access layer</h3><p>OIDC/SAML · workload identity/mTLS · rate limits · authenticated observability</p></article>
+          </div>
+        </section>
+
+        <section class="zone">
+          <div class="zone-title">AGENTLESS IMPORT PATH — NEVER PRESENTED AS A NATIVE PQCSCAN</div>
+          <div class="local-path">
+            <article class="node built"><span class="status">IMPLEMENTED</span><h3>Strict evidence envelope</h3><p>Format · source · acquisition mode · target · digest · collection time</p></article>
+            <div class="arrow">→</div>
+            <article class="node built"><span class="status">IMPLEMENTED</span><h3>Reviewed normalization</h3><p>Schema limits · semantic mapping · unknown-field rejection · normalized-only storage</p></article>
+            <div class="arrow">→</div>
+            <article class="node built"><span class="status">FAILS CLOSED</span><h3>Imported posture</h3><p>Source-labelled · customer-attested · partial coverage · cannot produce external GREEN</p></article>
+          </div>
+        </section>
+
+        <div class="boundary">UNTRUSTED SOURCE-CONTENT EXECUTION BOUNDARY</div>
+
+        <section class="zone">
+          <div class="zone-title">SCAN PLANE — PRIVATE WORKSPACE, DETERMINISTIC ANALYSIS &amp; SIGNED RESULTS</div>
+          <div class="row">
+            <article class="node evaluation wide"><span class="status">IMPLEMENTED · EVALUATION DEPLOYMENT</span><h3>Supervised one-job worker</h3><p>Heartbeat · cancellation · retry/dead-letter · runtime/workspace/outbox quotas · readiness and metrics</p></article>
+            <div class="arrow evaluation-flow">→</div>
+            <article class="node evaluation"><span class="status">ADAPTER + ISSUER IMPLEMENTED</span><h3>Immutable acquisition</h3><p>Governed repository mapping · exact Git objects · isolated one-repo/read-only token broker · no job transport authority · cleanup</p></article>
+            <div class="arrow">→</div>
+            <article class="node built wide"><span class="status">PORTABLE CORE IMPLEMENTED</span><h3>Reusable Go scan engine</h3><p>Bounded repo, manifest, certificate and TLS collection · Tree-sitter/AST + safe fallback</p></article>
+            <div class="arrow">→</div>
+            <article class="node built wide"><span class="status">DETERMINISTIC</span><h3>CBOM and independent posture</h3><p>PQC readiness · operation-aware classical security · named standards · evidence coverage</p></article>
+            <div class="arrow">→</div>
+            <article class="node built wide"><span class="status">IMPLEMENTED</span><h3>Hybrid signed acceptance</h3><p>ML-DSA-65 + Ed25519 · lease binding · replay/idempotency checks · atomic receipt</p></article>
+          </div>
+        </section>
+
+        <section class="zone">
+          <div class="zone-title">REPORTING, HISTORY &amp; CONSUMPTION</div>
+          <div class="row">
+            <article class="node built"><span class="status">IMPLEMENTED</span><h3>JSON and HTML reports</h3><p>CBOM · findings · status rationale · owner/platform metadata · dark mode</p></article>
+            <div class="arrow">→</div>
+            <article class="node built"><span class="status">IMPLEMENTED</span><h3>Local history and comparison</h3><p>SQLite snapshots · retention · same-asset deterministic deltas</p></article>
+            <div class="arrow planned-flow">→</div>
+            <article class="node planned"><span class="status">PLANNED</span><h3>Portfolio dashboard</h3><p>Native/import source badges · trends · policy views · relationship navigation</p></article>
+            <div class="arrow planned-flow">→</div>
+            <article class="node planned"><span class="status">PLANNED</span><h3>Authorized delivery</h3><p>Verified-owner email · tickets · webhooks · rate limits · immutable delivery audit</p></article>
+          </div>
+        </section>
+
+        <section class="zone deployment">
+          <div class="zone-title">PORTABLE DEPLOYMENT PROFILES — ONE CODEBASE, ENGINE &amp; POLICY MODEL</div>
+          <div class="row">
+            <article class="node built"><span class="status">IMPLEMENTED</span><h3>Local CLI / CI foundation</h3></article>
+            <article class="node evaluation"><span class="status">EVALUATION</span><h3>Hardened Docker worker</h3></article>
+            <article class="node planned"><span class="status">PLANNED</span><h3>Managed SaaS</h3></article>
+            <article class="node planned"><span class="status">PLANNED</span><h3>Dedicated / BYOC</h3></article>
+            <article class="node planned"><span class="status">PLANNED</span><h3>On-premises</h3></article>
+            <article class="node planned"><span class="status">PLANNED</span><h3>Air-gapped / hybrid</h3></article>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <h2 class="section-title">Completion summary</h2>
+    <section class="status-columns">
+      <article class="status-card completed">
+        <h3>Implemented and tested</h3>
+        <ul>
+          <li>Bounded cryptographic discovery across source, dependencies, certificates, and explicit TLS</li>
+          <li>Normalized CBOM, safe evidence, independent PQC/classical/standards/coverage decisions, and reports</li>
+          <li>Assets, person owners, extensible relationships, policy profiles, jobs, leases, audit, PostgreSQL RLS, and API</li>
+          <li>Native hybrid-signed results plus explicitly separate, fail-closed agentless evidence imports</li>
+          <li>Supervision, heartbeat, cancellation, durable retry, failure classification, quotas, probes, and container controls</li>
+        </ul>
+      </article>
+      <article class="status-card limited">
+        <h3>Implemented for controlled evaluation</h3>
+        <ul>
+          <li>Static bearer authentication instead of federated user and workload identity</li>
+          <li>Local Git, GitHub API acquisition, and isolated token issuance; broker App signing uses an evaluation-only RSA file instead of non-exportable custody</li>
+          <li>Development file signing instead of non-exportable KMS/HSM/Vault custody</li>
+          <li>Local PostgreSQL Compose and hardened worker container instead of production deployment packages</li>
+          <li>Minimal unauthenticated probes intended for loopback or protected infrastructure networks</li>
+        </ul>
+      </article>
+      <article class="status-card future">
+        <h3>Remaining production work</h3>
+        <ul>
+          <li>Production KMS/HSM/Vault broker signing, authenticated peer identity, immutable audit, and later demand-driven provider adapters</li>
+          <li>OIDC/SAML, workload identity/mTLS, KMS/HSM signing, restricted egress, and production sandbox enforcement</li>
+          <li>Authenticated observability, signed OCI images, Helm/OpenShift, on-premises and air-gap packaging</li>
+          <li>Signed CryptoDB/policy activation, container and CI/CD collectors, and stronger semantic dataflow</li>
+          <li>Organization dashboard, provenance badges, owner directory integration, and audited notifications</li>
+        </ul>
+      </article>
+    </section>
+
+    <aside class="guardrail"><strong>Architecture guardrail:</strong> the portable scanner and deterministic policy engine remain authoritative in every deployment. AI, dashboards, queues, graph infrastructure, and imported evidence cannot bypass evidence-quality, coverage, provenance, or signature gates.</aside>
+
+    <footer>
+      <span>PQC Compliance Platform · implementation status after worker resource hardening</span>
+      <span>Companion to HLD, LLD, THREAT_MODEL, PRODUCTION_ARCHITECTURE, and ADRs 0023–0041</span>
+    </footer>
+  </main>
+
+  <script>
+    const root = document.documentElement;
+    const canvas = document.getElementById('canvas');
+    const theme = document.getElementById('theme');
+    const planned = document.getElementById('planned');
+
+    theme.addEventListener('click', () => {
+      const light = root.dataset.theme !== 'light';
+      root.dataset.theme = light ? 'light' : 'dark';
+      theme.textContent = light ? 'Dark mode' : 'Light mode';
+    });
+
+    planned.addEventListener('click', () => {
+      const dimmed = canvas.classList.toggle('dim-planned');
+      planned.setAttribute('aria-pressed', String(dimmed));
+      planned.textContent = dimmed ? 'Show planned' : 'Dim planned';
+    });
+  </script>
+</body>
+</html>

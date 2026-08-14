@@ -1,4 +1,4 @@
-.PHONY: build build-db build-api build-worker test fuzz demo portfolio-test postgres-config postgres-up postgres-stop postgres-migrate postgres-test
+.PHONY: build build-db build-api build-worker build-credential-broker test fuzz demo portfolio-test postgres-config postgres-up postgres-stop postgres-migrate postgres-test
 build:
 	env GOCACHE=$(CURDIR)/.cache/go-build go build -o bin/pqcscan ./cmd/pqcscan
 build-db:
@@ -7,6 +7,8 @@ build-api:
 	env GOCACHE=$(CURDIR)/.cache/go-build go build -o bin/pqcscan-api ./cmd/pqcscan-api
 build-worker:
 	env GOCACHE=$(CURDIR)/.cache/go-build go build -o bin/pqcscan-worker ./cmd/pqcscan-worker
+build-credential-broker:
+	env GOCACHE=$(CURDIR)/.cache/go-build go build -o bin/pqcscan-credential-broker ./cmd/pqcscan-credential-broker
 test:
 	env GOCACHE=$(CURDIR)/.cache/go-build go test ./...
 fuzz:

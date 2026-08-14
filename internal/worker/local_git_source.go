@@ -325,15 +325,15 @@ func safeTreeName(name string) (string, error) {
 func requireEmptyPrivateDirectory(directory string) error {
 	absolute, err := filepath.Abs(strings.TrimSpace(directory))
 	if err != nil {
-		return errors.New("worker local Git source: resolve destination")
+		return errors.New("worker repository source: resolve destination")
 	}
 	info, err := os.Lstat(absolute)
 	if err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 || info.Mode().Perm()&0o077 != 0 {
-		return errors.New("worker local Git source: destination must be a private non-symlink directory")
+		return errors.New("worker repository source: destination must be a private non-symlink directory")
 	}
 	entries, err := os.ReadDir(absolute)
 	if err != nil || len(entries) != 0 {
-		return errors.New("worker local Git source: destination must be empty")
+		return errors.New("worker repository source: destination must be empty")
 	}
 	return nil
 }

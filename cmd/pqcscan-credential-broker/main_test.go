@@ -1,0 +1,178 @@
+package main
+
+import (
+	"bytes"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/x509"
+	"encoding/json"
+	"encoding/pem"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/example/pqcscan/internal/credentialbroker"
+	"github.com/example/pqcscan/internal/worker"
+)
+
+func TestBrokerVersionAndUsage(t *testing.T) {
+	var output bytes.Buffer
+	if err := run(t.Context(), []string{"version"}, &output, &output); err != nil || strings.TrimSpace(output.String()) == "" {
+		t.Fatalf("version output=%q error=%v", output.String(), err)
+	}
+	if err := run(t.Context(), nil, &output, &output); err == nil {
+		t.Fatal("missing command accepted")
+	}
+}
+
+func TestCredentialBrokerExampleLoadsStrictly(t *testing.T) {
+	config, err := loadConfig(filepath.Join("..", "..", "config", "credential-broker.example.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if config.SchemaVersion != "1.0.0" || config.Signing.Adapter != "development_rsa_file" || len(config.GitHub.Repositories) != 1 || config.GitHub.Repositories[0].ProviderRepositoryID < 1 {
+		t.Fatalf("invalid example config: %+v", config)
+	}
+	path := filepath.Join(t.TempDir(), "broker.json")
+	if err := os.WriteFile(path, []byte(`{"schema_version":"1.0.0","unknown":true}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := loadConfig(path); err == nil {
+		t.Fatal("unknown broker configuration field accepted")
+	}
+}
+
+func TestBuildHandlerRequiresExplicitDevelopmentSigner(t *testing.T) {
+	config := fileConfig{Signing: signingConfig{Adapter: "kms"}}
+	if _, err := buildHandler(config, &jsonEventSink{output: &bytes.Buffer{}}); err == nil || !strings.Contains(err.Error(), "development_rsa_file") {
+		t.Fatalf("unsupported signer error=%v", err)
+	}
+}
+
+func TestBuildHandlerAcceptsGovernedEvaluationConfiguration(t *testing.T) {
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keyPath := filepath.Join(t.TempDir(), "github-app.pem")
+	if err := os.WriteFile(keyPath, pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key)}), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewServer(http.NotFoundHandler())
+	defer server.Close()
+	config := fileConfig{
+		MaximumConcurrentRequests: 2,
+		Signing:                   signingConfig{Adapter: "development_rsa_file", DevelopmentKeyFile: keyPath},
+		GitHub: githubConfig{APIBaseURL: server.URL, APIVersion: "2026-03-10", AllowPlaintextLoopback: true,
+			RequestTimeoutSeconds: 2, AppClientID: "Iv1.example",
+			Repositories: []credentialbroker.GitHubRepositoryGrant{{IntegrationID: "github-001", RepositoryID: "acme/payments", InstallationID: 42, ProviderRepositoryID: 9001}}},
+	}
+	if _, err := buildHandler(config, &jsonEventSink{output: &bytes.Buffer{}}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestListenPrivateUnixRejectsExistingPathAndCleansSocket(t *testing.T) {
+	temporaryRoot := os.TempDir()
+	if runtime.GOOS == "darwin" {
+		temporaryRoot = "/private/tmp"
+	}
+	directory, err := os.MkdirTemp(temporaryRoot, "pqc-broker-command-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(directory) })
+	if err := os.Chmod(directory, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	socket := filepath.Join(directory, "broker.sock")
+	listener, err := listenPrivateUnix(socket)
+	if err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Lstat(socket)
+	if err != nil || info.Mode()&os.ModeSocket == 0 || info.Mode().Perm() != 0o600 {
+		t.Fatalf("socket info=%v error=%v", info, err)
+	}
+	if _, err := listenPrivateUnix(socket); err == nil {
+		t.Fatal("existing socket path replaced")
+	}
+	if err := listener.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(socket); !os.IsNotExist(err) {
+		t.Fatalf("socket remained after close: %v", err)
+	}
+}
+
+func TestWorkerClientToBrokerToGitHubIssuerLifecycle(t *testing.T) {
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keyPath := filepath.Join(t.TempDir(), "github-app.pem")
+	if err := os.WriteFile(keyPath, pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key)}), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	token := "ghs_end-to-end-installation-token"
+	provider := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if request.URL.Path != "/app/installations/42/access_tokens" || !strings.HasPrefix(request.Header.Get("Authorization"), "Bearer ") {
+			http.Error(writer, "invalid request", http.StatusBadRequest)
+			return
+		}
+		writer.Header().Set("Content-Type", "application/json")
+		writer.WriteHeader(http.StatusCreated)
+		_ = json.NewEncoder(writer).Encode(map[string]any{"token": token, "expires_at": time.Now().UTC().Add(time.Hour),
+			"permissions": map[string]string{"contents": "read"}, "repositories": []map[string]any{{"id": 9001}}})
+	}))
+	defer provider.Close()
+	var audit bytes.Buffer
+	config := fileConfig{
+		MaximumConcurrentRequests: 2,
+		Signing:                   signingConfig{Adapter: "development_rsa_file", DevelopmentKeyFile: keyPath},
+		GitHub: githubConfig{APIBaseURL: provider.URL, APIVersion: "2026-03-10", AllowPlaintextLoopback: true,
+			RequestTimeoutSeconds: 2, AppClientID: "Iv1.example",
+			Repositories: []credentialbroker.GitHubRepositoryGrant{{IntegrationID: "github-001", RepositoryID: "acme/payments", InstallationID: 42, ProviderRepositoryID: 9001}}},
+	}
+	handler, err := buildHandler(config, &jsonEventSink{output: &audit})
+	if err != nil {
+		t.Fatal(err)
+	}
+	temporaryRoot := os.TempDir()
+	if runtime.GOOS == "darwin" {
+		temporaryRoot = "/private/tmp"
+	}
+	directory, err := os.MkdirTemp(temporaryRoot, "pqc-broker-e2e-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(directory) })
+	if err := os.Chmod(directory, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	socket := filepath.Join(directory, "broker.sock")
+	listener, err := listenPrivateUnix(socket)
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := &http.Server{Handler: handler}
+	go func() { _ = server.Serve(listener) }()
+	t.Cleanup(func() { _ = server.Close() })
+	client, err := worker.NewUnixCredentialBroker(socket, 2*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	credential, err := client.Credential(t.Context(), worker.RepositoryCredentialRequest{Provider: worker.ProviderGitHub,
+		IntegrationID: "github-001", RepositoryID: "acme/payments", Permission: worker.PermissionReadRepositoryContents})
+	if err != nil || credential.AccessToken != token {
+		t.Fatalf("credential=%+v error=%v", credential, err)
+	}
+	if strings.Contains(audit.String(), token) || !strings.Contains(audit.String(), "repository_credential_issued") || !strings.Contains(audit.String(), "acme/payments") {
+		t.Fatalf("unsafe or incomplete audit=%q", audit.String())
+	}
+}
