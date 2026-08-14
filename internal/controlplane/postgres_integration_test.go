@@ -234,6 +234,46 @@ func TestAuthenticatedPostgresLifecycle(t *testing.T) {
 	if !strings.Contains(retryResponse.Body.String(), `"status":"DUPLICATE"`) {
 		t.Fatalf("exact retry did not return duplicate receipt: %s", retryResponse.Body.String())
 	}
+
+	server.clock = func() time.Time { return now.Add(3 * time.Minute) }
+	lifecycleJobResponse := performJSON(t, server, http.MethodPost, "/v1/scan-jobs", adminToken, map[string]any{
+		"asset_id": "payments", "deadline": now.Add(15 * time.Minute), "execution_mode": "managed",
+		"target":   map[string]any{"kind": "repository", "repository": map[string]any{"integration_id": "github-001", "repository_id": "example/payments", "ref": "refs/heads/main", "commit_sha": "0123456789abcdef0123456789abcdef01234567"}},
+		"ruleset":  map[string]any{"name": "default", "version": "1.0.0", "digest": testDigest},
+		"policy":   map[string]any{"name": "readiness", "version": "1.0.0", "digest": testDigest},
+		"evidence": map[string]any{"mode": "metadata-only", "max_snippet_bytes": 0},
+	})
+	assertAPIStatus(t, lifecycleJobResponse.Code, http.StatusCreated, lifecycleJobResponse.Body.String())
+	var lifecycleJob execution.ScanJob
+	if err := json.Unmarshal(lifecycleJobResponse.Body.Bytes(), &lifecycleJob); err != nil {
+		t.Fatal(err)
+	}
+	lifecycleLeaseResponse := performJSON(t, server, http.MethodPost, "/v1/runner/leases", runnerToken,
+		map[string]any{"runner_version": "0.24.0", "execution_mode": "managed", "signature_profile": execution.HybridSignatureProfile, "signers": signers, "ttl_seconds": 300})
+	assertAPIStatus(t, lifecycleLeaseResponse.Code, http.StatusOK, lifecycleLeaseResponse.Body.String())
+	var lifecycleLease struct {
+		Job   execution.ScanJob `json:"job"`
+		Lease leaseView         `json:"lease"`
+	}
+	if err := json.Unmarshal(lifecycleLeaseResponse.Body.Bytes(), &lifecycleLease); err != nil {
+		t.Fatal(err)
+	}
+	server.clock = func() time.Time { return now.Add(4 * time.Minute) }
+	heartbeatResponse := performJSON(t, server, http.MethodPost, "/v1/runner/leases/"+lifecycleLease.Lease.ID+"/heartbeat", runnerToken,
+		map[string]any{"job_id": lifecycleJob.JobID, "lease_attempt": lifecycleLease.Lease.Attempt, "ttl_seconds": 300})
+	assertAPIStatus(t, heartbeatResponse.Code, http.StatusOK, heartbeatResponse.Body.String())
+	if !strings.Contains(heartbeatResponse.Body.String(), `"active":true`) || !strings.Contains(heartbeatResponse.Body.String(), `"job_state":"RUNNING"`) {
+		t.Fatalf("unexpected heartbeat response: %s", heartbeatResponse.Body.String())
+	}
+	server.clock = func() time.Time { return now.Add(5 * time.Minute) }
+	cancelResponse := performJSON(t, server, http.MethodPost, "/v1/scan-jobs/"+lifecycleJob.JobID+"/cancel", adminToken, map[string]any{})
+	assertAPIStatus(t, cancelResponse.Code, http.StatusOK, cancelResponse.Body.String())
+	heartbeatResponse = performJSON(t, server, http.MethodPost, "/v1/runner/leases/"+lifecycleLease.Lease.ID+"/heartbeat", runnerToken,
+		map[string]any{"job_id": lifecycleJob.JobID, "lease_attempt": lifecycleLease.Lease.Attempt, "ttl_seconds": 300})
+	assertAPIStatus(t, heartbeatResponse.Code, http.StatusOK, heartbeatResponse.Body.String())
+	if !strings.Contains(heartbeatResponse.Body.String(), `"active":false`) || !strings.Contains(heartbeatResponse.Body.String(), `"cancel_requested":true`) || !strings.Contains(heartbeatResponse.Body.String(), `"job_state":"CANCELLED"`) {
+		t.Fatalf("cancellation heartbeat did not close lifecycle: %s", heartbeatResponse.Body.String())
+	}
 }
 
 func openAPIIntegrationDB(t *testing.T, ctx context.Context, dsn string) *sql.DB {
@@ -253,6 +293,7 @@ func cleanupAPIOrganization(t *testing.T, database *sql.DB, organizationID strin
 	t.Helper()
 	for _, statement := range []string{
 		`DELETE FROM result_receipts WHERE organization_id=$1`, `DELETE FROM scan_results WHERE organization_id=$1`,
+		`DELETE FROM scan_job_failures WHERE organization_id=$1`,
 		`DELETE FROM scan_leases WHERE organization_id=$1`, `DELETE FROM scan_jobs WHERE organization_id=$1`,
 		`DELETE FROM evidence_imports WHERE organization_id=$1`,
 		`DELETE FROM policy_profiles WHERE organization_id=$1`,

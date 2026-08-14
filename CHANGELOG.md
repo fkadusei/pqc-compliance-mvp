@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Added authenticated lease heartbeats that bind tenant, runner, job, lease, and attempt; renew monotonically without exceeding the immutable job deadline; and reject stale, substituted, inactive, or expired authority.
+- Added administrator cancellation requests with immediate queued-job cancellation and heartbeat-delivered running-job cancellation. Cancellation atomically closes the active lease, records terminal reason/time, emits actor/runner audit events, and causes the worker to stop without uploading a result or reporting a failure.
+- Added a closed, message-free worker failure contract covering acquisition, scan, cleanup, construction, signing, and outbox stages. PostgreSQL stores only safe classifications, closes the exact lease, requeues eligible attempts, and deterministically transitions exhausted retryable work to `DEAD_LETTERED` or non-retryable work to `FAILED`.
+- Added worker heartbeat supervision, pending-result lease renewal, cancellation-aware cleanup, structured retry/failed/dead-letter lifecycle events, migration/RLS/idempotency tests, adversarial raw-error rejection, and live HTTP/PostgreSQL lifecycle coverage plus ADR 0040.
+
 - Added an authenticated external evidence gateway for organizations that prohibit scanner agents or network access. Strict digest-bound envelope schema 1.0.0 supports PQCScan report 1.4, SARIF 2.1.0, and CycloneDX 1.6 JSON through reviewed adapters.
 - Added explicit `EXTERNAL_EVIDENCE_IMPORT` acquisition, source product/version/integration, target/revision, `CUSTOMER_ATTESTED` trust, and `PARTIAL` visibility provenance. Imported source status is informational; deterministic PQC/classical/standards posture is recomputed and imported evidence cannot produce aggregate GREEN.
 - Added normalized-only PostgreSQL persistence with SHA3-384 identity, governed same-tenant asset binding, forced RLS, INSERT/SELECT-only grants, immutable idempotent replay, conflict rejection, and actor audit. Uploaded payloads, raw messages, code excerpts, and private-key canaries are not persisted.

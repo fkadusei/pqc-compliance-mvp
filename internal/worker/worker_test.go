@@ -20,7 +20,13 @@ const workerDigest = "sha256:0123456789abcdef0123456789abcdef0123456789abcdef012
 
 type fakeControl struct {
 	grant          *LeaseGrant
+	heartbeat      execution.LeaseHeartbeat
+	heartbeats     []execution.LeaseHeartbeat
+	heartbeatErr   error
 	leaseCalls     int
+	heartbeatCalls int
+	failureCalls   int
+	failures       []execution.JobFailureReport
 	submitCalls    int
 	submissions    []execution.HybridResultSubmission
 	submitErr      error
@@ -33,6 +39,30 @@ func (control *fakeControl) Lease(_ context.Context, _ LeaseRequest) (*LeaseGran
 	grant := control.grant
 	control.grant = nil
 	return grant, nil
+}
+
+func (control *fakeControl) Heartbeat(_ context.Context, _ HeartbeatRequest) (execution.LeaseHeartbeat, error) {
+	control.heartbeatCalls++
+	if control.heartbeatErr != nil {
+		return execution.LeaseHeartbeat{}, control.heartbeatErr
+	}
+	if len(control.heartbeats) > 0 {
+		value := control.heartbeats[0]
+		control.heartbeats = control.heartbeats[1:]
+		return value, nil
+	}
+	return control.heartbeat, nil
+}
+
+func (control *fakeControl) ReportFailure(_ context.Context, report execution.JobFailureReport) (execution.JobFailureDecision, error) {
+	control.failureCalls++
+	control.failures = append(control.failures, report)
+	disposition, state := execution.FailureTerminal, execution.JobFailed
+	if report.Retryable {
+		disposition, state = execution.FailureRetryQueued, execution.JobQueued
+	}
+	return execution.JobFailureDecision{ReportID: report.ReportID, JobID: report.JobID, Attempt: report.LeaseAttempt,
+		Disposition: disposition, JobState: state, RecordedAt: control.now}, nil
 }
 
 func (control *fakeControl) Submit(_ context.Context, submission execution.HybridResultSubmission) (execution.AcceptanceDecision, error) {
@@ -65,15 +95,25 @@ func (acquirer *fakeAcquirer) Acquire(_ context.Context, _ execution.RepositoryT
 }
 
 type fakeEngine struct {
-	report model.Report
-	calls  int
-	target string
+	report  model.Report
+	err     error
+	started chan struct{}
+	block   bool
+	calls   int
+	target  string
 }
 
-func (scanEngine *fakeEngine) ScanRepository(_ context.Context, request engine.RepositoryRequest) (model.Report, error) {
+func (scanEngine *fakeEngine) ScanRepository(ctx context.Context, request engine.RepositoryRequest) (model.Report, error) {
 	scanEngine.calls++
 	scanEngine.target = request.Target
-	return scanEngine.report, nil
+	if scanEngine.started != nil {
+		close(scanEngine.started)
+	}
+	if scanEngine.block {
+		<-ctx.Done()
+		return model.Report{}, ctx.Err()
+	}
+	return scanEngine.report, scanEngine.err
 }
 
 type memoryOutbox struct {
@@ -125,7 +165,7 @@ func TestRunOnceAcquiresScansCleansSignsAndPublishes(t *testing.T) {
 	if result.Status != execution.AcceptanceNew || result.Retried || result.JobID != fixture.job.JobID {
 		t.Fatalf("unexpected result: %+v", result)
 	}
-	if fixture.control.leaseCalls != 1 || fixture.control.submitCalls != 1 || fixture.acquirer.calls != 1 || fixture.scanEngine.calls != 1 || fixture.outbox.puts != 1 || fixture.outbox.deletes != 1 || len(fixture.outbox.pending) != 0 || !fixture.cleaned {
+	if fixture.control.leaseCalls != 1 || fixture.control.heartbeatCalls < 1 || fixture.control.submitCalls != 1 || fixture.acquirer.calls != 1 || fixture.scanEngine.calls != 1 || fixture.outbox.puts != 1 || fixture.outbox.deletes != 1 || len(fixture.outbox.pending) != 0 || !fixture.cleaned {
 		t.Fatalf("unexpected lifecycle: control=%+v acquirer=%+v engine=%+v outbox=%+v cleaned=%v", fixture.control, fixture.acquirer, fixture.scanEngine, fixture.outbox, fixture.cleaned)
 	}
 	submission := fixture.control.submissions[0]
@@ -167,14 +207,59 @@ func TestRunOncePersistsExactSubmissionAndRetriesBeforeLeasing(t *testing.T) {
 	}
 }
 
+func TestRunOnceRetriesExactPendingSubmissionWhenLeaseCheckFails(t *testing.T) {
+	fixture := workerFixture(t, execution.EvidencePolicy{Mode: execution.EvidenceMetadataOnly})
+	fixture.control.submitErr = errors.New("response lost after server acceptance")
+	if _, err := fixture.runner.RunOnce(t.Context()); err == nil {
+		t.Fatal("expected the first upload response failure")
+	}
+	if len(fixture.outbox.pending) != 1 {
+		t.Fatalf("signed submission was not retained: %+v", fixture.outbox)
+	}
+	firstJSON, err := json.Marshal(fixture.outbox.pending[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	fixture.control.submitErr = nil
+	fixture.control.heartbeatErr = errors.New("lease is closed")
+	result, err := fixture.runner.RunOnce(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !result.Retried || fixture.control.leaseCalls != 1 || fixture.control.submitCalls != 2 || len(fixture.outbox.pending) != 0 {
+		t.Fatalf("exact pending result was not recovered: result=%+v control=%+v", result, fixture.control)
+	}
+	secondJSON, err := json.Marshal(fixture.control.submissions[1])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(firstJSON, secondJSON) {
+		t.Fatal("closed-lease recovery changed the randomized signed submission")
+	}
+}
+
 func TestRunOnceRejectsAcquisitionIdentityAndCleansWorkspace(t *testing.T) {
 	fixture := workerFixture(t, execution.EvidencePolicy{Mode: execution.EvidenceMetadataOnly})
 	fixture.acquirer.result.CommitSHA = strings.Repeat("f", 40)
-	if _, err := fixture.runner.RunOnce(t.Context()); err == nil || !strings.Contains(err.Error(), "identity does not match") {
-		t.Fatalf("identity mismatch=%v", err)
+	result, err := fixture.runner.RunOnce(t.Context())
+	if err != nil || result.FailureDisposition != execution.FailureTerminal || result.FailureCode != execution.FailureTargetIdentity {
+		t.Fatalf("identity mismatch result=%+v error=%v", result, err)
 	}
-	if !fixture.cleaned || fixture.scanEngine.calls != 0 || fixture.control.submitCalls != 0 || fixture.outbox.puts != 0 {
+	if !fixture.cleaned || fixture.scanEngine.calls != 0 || fixture.control.submitCalls != 0 || fixture.outbox.puts != 0 || fixture.control.failureCalls != 1 {
 		t.Fatalf("mismatched acquisition escaped boundary: cleaned=%v engine=%d submits=%d", fixture.cleaned, fixture.scanEngine.calls, fixture.control.submitCalls)
+	}
+}
+
+func TestRunOnceClassifiesCleanupFailureAfterIdentityRejection(t *testing.T) {
+	fixture := workerFixture(t, execution.EvidencePolicy{Mode: execution.EvidenceMetadataOnly})
+	fixture.acquirer.result.CommitSHA = strings.Repeat("f", 40)
+	fixture.acquirer.result.Cleanup = func() error { return errors.New("workspace cleanup failed") }
+	result, err := fixture.runner.RunOnce(t.Context())
+	if err != nil || result.FailureDisposition != execution.FailureRetryQueued || result.FailureCode != execution.FailureCleanup {
+		t.Fatalf("cleanup failure result=%+v error=%v", result, err)
+	}
+	if fixture.scanEngine.calls != 0 || fixture.control.failureCalls != 1 || fixture.control.failures[0].Stage != execution.FailureStageCleanup {
+		t.Fatalf("cleanup failure was not isolated: engine=%d failures=%+v", fixture.scanEngine.calls, fixture.control.failures)
 	}
 }
 
@@ -183,10 +268,11 @@ func TestRunOnceRejectsSignerAuthoritySubstitutionBeforeOutboxOrUpload(t *testin
 	fixture.runner.config.Signer = mutatingSigner{HybridSigner: fixture.runner.config.Signer, mutate: func(submission *execution.HybridResultSubmission) {
 		submission.LeaseID = "another-lease"
 	}}
-	if _, err := fixture.runner.RunOnce(t.Context()); err == nil || !strings.Contains(err.Error(), "signer changed") {
-		t.Fatalf("signer substitution error=%v", err)
+	result, err := fixture.runner.RunOnce(t.Context())
+	if err != nil || result.FailureDisposition != execution.FailureTerminal || result.FailureCode != execution.FailureSigning {
+		t.Fatalf("signer substitution result=%+v error=%v", result, err)
 	}
-	if !fixture.cleaned || fixture.outbox.puts != 0 || fixture.control.submitCalls != 0 {
+	if !fixture.cleaned || fixture.outbox.puts != 0 || fixture.control.submitCalls != 0 || fixture.control.failureCalls != 1 {
 		t.Fatalf("signer substitution crossed publication boundary: cleaned=%v puts=%d submits=%d", fixture.cleaned, fixture.outbox.puts, fixture.control.submitCalls)
 	}
 }
@@ -199,6 +285,42 @@ func TestRunOnceNoWorkDoesNotAcquireOrSign(t *testing.T) {
 	}
 	if fixture.acquirer.calls != 0 || fixture.scanEngine.calls != 0 || fixture.control.submitCalls != 0 {
 		t.Fatal("empty queue triggered worker side effects")
+	}
+}
+
+func TestRunOnceHeartbeatCancellationStopsActiveScanWithoutFailureReport(t *testing.T) {
+	fixture := workerFixture(t, execution.EvidencePolicy{Mode: execution.EvidenceMetadataOnly})
+	fixture.runner.config.HeartbeatInterval = 100 * time.Millisecond
+	fixture.scanEngine.started, fixture.scanEngine.block = make(chan struct{}), true
+	active := fixture.control.heartbeat
+	cancelled := active
+	cancelled.Active, cancelled.CancelRequested, cancelled.JobState = false, true, execution.JobCancelled
+	fixture.control.heartbeats = []execution.LeaseHeartbeat{active, cancelled}
+	result, err := fixture.runner.RunOnce(t.Context())
+	if err != nil || result.FailureDisposition != execution.FailureCancelled || result.JobID != fixture.job.JobID {
+		t.Fatalf("cancellation result=%+v error=%v", result, err)
+	}
+	if fixture.control.heartbeatCalls < 2 || fixture.control.failureCalls != 0 || fixture.control.submitCalls != 0 || !fixture.cleaned {
+		t.Fatalf("cancellation crossed wrong boundary: control=%+v cleaned=%v", fixture.control, fixture.cleaned)
+	}
+}
+
+func TestRunOnceReportsOnlySafeScanFailureClassification(t *testing.T) {
+	fixture := workerFixture(t, execution.EvidencePolicy{Mode: execution.EvidenceMetadataOnly})
+	fixture.scanEngine.err = errors.New("provider secret PRIVATE KEY /customer/repository")
+	result, err := fixture.runner.RunOnce(t.Context())
+	if err != nil || result.FailureDisposition != execution.FailureRetryQueued || result.FailureCode != execution.FailureScan {
+		t.Fatalf("failure result=%+v error=%v", result, err)
+	}
+	if fixture.control.failureCalls != 1 || len(fixture.control.failures) != 1 || fixture.control.failures[0].Stage != execution.FailureStageScan || fixture.control.failures[0].Code != execution.FailureScan || !fixture.control.failures[0].Retryable {
+		t.Fatalf("unsafe or incorrect failure report: %+v", fixture.control.failures)
+	}
+	body, err := json.Marshal(fixture.control.failures[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(body), "PRIVATE KEY") || strings.Contains(string(body), "/customer/") {
+		t.Fatalf("raw scanner error crossed control-plane boundary: %s", body)
 	}
 }
 
@@ -260,7 +382,9 @@ func workerFixture(t *testing.T, evidence execution.EvidencePolicy) *fixtureStat
 		CBOM:     []model.Component{}, Coverage: model.Coverage{FilesDiscovered: 1, FilesScanned: 1}, Errors: []model.ScanError{}, Suppressions: []model.Suppression{},
 	}
 	state := &fixtureState{job: job, mlPublic: mlPublic, edPrivate: edPrivate}
-	control := &fakeControl{grant: &LeaseGrant{Job: job, Lease: lease}, now: now.Add(4 * time.Second), cleanupChecked: func() bool { return state.cleaned }}
+	control := &fakeControl{grant: &LeaseGrant{Job: job, Lease: lease}, now: now.Add(4 * time.Second), cleanupChecked: func() bool { return state.cleaned },
+		heartbeat: execution.LeaseHeartbeat{JobID: job.JobID, LeaseID: lease.ID, LeaseAttempt: lease.Attempt,
+			ExpiresAt: lease.ExpiresAt, Active: true, JobState: execution.JobRunning}}
 	acquirer := &fakeAcquirer{result: AcquiredRepository{Path: t.TempDir(), RepositoryID: job.Target.Repository.RepositoryID, CommitSHA: commit, Cleanup: func() error { state.cleaned = true; return nil }}}
 	scanEngine := &fakeEngine{report: reportValue}
 	outbox := &memoryOutbox{}
@@ -275,7 +399,7 @@ func workerFixture(t *testing.T, evidence execution.EvidencePolicy) *fixtureStat
 		return value
 	}
 	runner, err := New(Config{RunnerID: "runner-001", Version: "0.24.0", Mode: execution.ExecutionManaged,
-		LeaseTTL: 5 * time.Minute, Now: clock, NewID: func() (string, error) { return strings.Repeat("i", 32), nil },
+		LeaseTTL: 5 * time.Minute, HeartbeatInterval: time.Second, Now: clock, NewID: func() (string, error) { return strings.Repeat("i", 32), nil },
 		Control: control, Acquirer: acquirer, Engine: scanEngine,
 		Signer: MemoryHybridSigner{MLKeyID: signers[0].KeyID, EdKeyID: signers[1].KeyID, MLPrivate: mlPrivate, EdPrivate: edPrivate}, Outbox: outbox})
 	if err != nil {

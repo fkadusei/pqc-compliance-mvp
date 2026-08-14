@@ -25,69 +25,88 @@ import (
 const testDigest = "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 
 type fakeStore struct {
-	asset               execution.AssetContext
-	upsertOrganization  string
-	upsertActor         string
-	upsertAsset         execution.AssetContext
-	getAssetOrg         string
-	attributeOrg        string
-	attributeActor      string
-	registeredAttribute assetgraph.AttributeSet
-	attributeRecord     assetgraph.AttributeSetRecord
-	attributeErr        error
-	getAttributeOrg     string
-	getAttributeAsset   string
-	getAttributeVersion int64
-	relationshipOrg     string
-	relationshipActor   string
-	registeredRelation  assetgraph.Relationship
-	relationshipRecord  assetgraph.RelationshipRecord
-	relationshipErr     error
-	getRelationshipOrg  string
-	getRelationshipID   string
-	getRelationVersion  int64
-	profileOrganization string
-	profileActor        string
-	registeredProfile   policyprofile.Profile
-	profileRecord       policyprofile.Record
-	profileErr          error
-	getProfileOrg       string
-	getProfileID        string
-	getProfileVersion   string
-	evidenceOrg         string
-	evidenceActor       string
-	registeredEvidence  evidence.Batch
-	evidenceRecord      evidence.Record
-	evidenceErr         error
-	getEvidenceOrg      string
-	getEvidenceID       string
-	createdJob          execution.ScanJob
-	registeredActor     string
-	registeredKey       execution.RunnerVerificationKey
-	registerCalls       int
-	registerErr         error
-	revokedOrganization string
-	revokedActor        string
-	revokedRunner       string
-	revokedKey          string
-	revokedAt           time.Time
-	revokeResult        time.Time
-	revokeErr           error
-	leaseOrg            string
-	leaseRunner         string
-	leaseVersion        string
-	leaseMode           execution.ExecutionMode
-	leaseProfile        string
-	leaseSigners        []execution.SignatureKeyRef
-	leaseTTL            time.Duration
-	leaseResult         postgres.LeasedJob
-	leaseErr            error
-	acceptedOrg         string
-	acceptedSubmission  execution.ResultSubmission
-	acceptedHybridOrg   string
-	acceptedHybrid      execution.HybridResultSubmission
-	acceptDecision      execution.AcceptanceDecision
-	acceptErr           error
+	asset                 execution.AssetContext
+	upsertOrganization    string
+	upsertActor           string
+	upsertAsset           execution.AssetContext
+	getAssetOrg           string
+	attributeOrg          string
+	attributeActor        string
+	registeredAttribute   assetgraph.AttributeSet
+	attributeRecord       assetgraph.AttributeSetRecord
+	attributeErr          error
+	getAttributeOrg       string
+	getAttributeAsset     string
+	getAttributeVersion   int64
+	relationshipOrg       string
+	relationshipActor     string
+	registeredRelation    assetgraph.Relationship
+	relationshipRecord    assetgraph.RelationshipRecord
+	relationshipErr       error
+	getRelationshipOrg    string
+	getRelationshipID     string
+	getRelationVersion    int64
+	profileOrganization   string
+	profileActor          string
+	registeredProfile     policyprofile.Profile
+	profileRecord         policyprofile.Record
+	profileErr            error
+	getProfileOrg         string
+	getProfileID          string
+	getProfileVersion     string
+	evidenceOrg           string
+	evidenceActor         string
+	registeredEvidence    evidence.Batch
+	evidenceRecord        evidence.Record
+	evidenceErr           error
+	getEvidenceOrg        string
+	getEvidenceID         string
+	createdJob            execution.ScanJob
+	cancelOrganization    string
+	cancelActor           string
+	cancelJobID           string
+	cancelResult          postgres.JobLifecycle
+	cancelErr             error
+	registeredActor       string
+	registeredKey         execution.RunnerVerificationKey
+	registerCalls         int
+	registerErr           error
+	revokedOrganization   string
+	revokedActor          string
+	revokedRunner         string
+	revokedKey            string
+	revokedAt             time.Time
+	revokeResult          time.Time
+	revokeErr             error
+	leaseOrg              string
+	leaseRunner           string
+	leaseVersion          string
+	leaseMode             execution.ExecutionMode
+	leaseProfile          string
+	leaseSigners          []execution.SignatureKeyRef
+	leaseTTL              time.Duration
+	leaseResult           postgres.LeasedJob
+	leaseErr              error
+	heartbeatOrganization string
+	heartbeatRunner       string
+	heartbeatJobID        string
+	heartbeatLeaseID      string
+	heartbeatAttempt      uint64
+	heartbeatTTL          time.Duration
+	heartbeatResult       execution.LeaseHeartbeat
+	heartbeatErr          error
+	failureOrganization   string
+	failureRunner         string
+	failureReport         execution.JobFailureReport
+	failureMaxAttempts    uint64
+	failureDecision       execution.JobFailureDecision
+	failureErr            error
+	acceptedOrg           string
+	acceptedSubmission    execution.ResultSubmission
+	acceptedHybridOrg     string
+	acceptedHybrid        execution.HybridResultSubmission
+	acceptDecision        execution.AcceptanceDecision
+	acceptErr             error
 }
 
 func (f *fakeStore) UpsertAsset(_ context.Context, organizationID, actorID string, asset execution.AssetContext) error {
@@ -163,6 +182,10 @@ func (f *fakeStore) CreateJob(_ context.Context, job execution.ScanJob) error {
 	f.createdJob = job
 	return nil
 }
+func (f *fakeStore) RequestJobCancellation(_ context.Context, organizationID, actorID, jobID string, _ time.Time) (postgres.JobLifecycle, error) {
+	f.cancelOrganization, f.cancelActor, f.cancelJobID = organizationID, actorID, jobID
+	return f.cancelResult, f.cancelErr
+}
 func (f *fakeStore) RegisterRunnerKey(_ context.Context, actorID string, key execution.RunnerVerificationKey) error {
 	f.registerCalls++
 	f.registeredActor, f.registeredKey = actorID, key
@@ -179,6 +202,15 @@ func (f *fakeStore) LeaseNextJob(_ context.Context, organizationID, runnerID, ru
 	f.leaseOrg, f.leaseRunner, f.leaseVersion, f.leaseMode, f.leaseTTL = organizationID, runnerID, runnerVersion, mode, ttl
 	f.leaseProfile, f.leaseSigners = profile, append([]execution.SignatureKeyRef(nil), signers...)
 	return f.leaseResult, f.leaseErr
+}
+func (f *fakeStore) RenewLease(_ context.Context, organizationID, runnerID, jobID, leaseID string, attempt uint64, _ time.Time, ttl time.Duration) (execution.LeaseHeartbeat, error) {
+	f.heartbeatOrganization, f.heartbeatRunner, f.heartbeatJobID, f.heartbeatLeaseID = organizationID, runnerID, jobID, leaseID
+	f.heartbeatAttempt, f.heartbeatTTL = attempt, ttl
+	return f.heartbeatResult, f.heartbeatErr
+}
+func (f *fakeStore) ReportJobFailure(_ context.Context, organizationID, runnerID string, report execution.JobFailureReport, _ time.Time, maxAttempts uint64) (execution.JobFailureDecision, error) {
+	f.failureOrganization, f.failureRunner, f.failureReport, f.failureMaxAttempts = organizationID, runnerID, report, maxAttempts
+	return f.failureDecision, f.failureErr
 }
 func (f *fakeStore) AcceptResult(_ context.Context, organizationID string, submission execution.ResultSubmission, _ time.Time, _ execution.CompatibilityPolicy) (execution.AcceptanceDecision, error) {
 	f.acceptedOrg, f.acceptedSubmission = organizationID, submission
@@ -462,6 +494,47 @@ func TestRunnerLeaseIdentityComesFromAuthentication(t *testing.T) {
 		map[string]any{"runner_version": "0.24.0", "execution_mode": "managed", "signature_profile": execution.HybridSignatureProfile, "signers": signers, "ttl_seconds": 300})
 	if response.Code != http.StatusNoContent {
 		t.Fatalf("empty queue status=%d", response.Code)
+	}
+}
+
+func TestJobCancellationHeartbeatAndFailureAuthorityBoundaries(t *testing.T) {
+	api := newTestAPI(t)
+	api.store.cancelResult = postgres.JobLifecycle{JobID: "job-001", State: execution.JobRunning}
+	response := performJSON(t, api.server, http.MethodPost, "/v1/scan-jobs/job-001/cancel", api.adminToken, map[string]any{})
+	if response.Code != http.StatusOK || api.store.cancelOrganization != "org-001" || api.store.cancelActor != "user-001" || api.store.cancelJobID != "job-001" {
+		t.Fatalf("cancellation authority failed: status=%d store=%+v body=%s", response.Code, api.store, response.Body.String())
+	}
+	response = performJSON(t, api.server, http.MethodPost, "/v1/scan-jobs/job-001/cancel", api.runnerToken, map[string]any{})
+	if response.Code != http.StatusForbidden {
+		t.Fatalf("runner requested administrative cancellation: status=%d", response.Code)
+	}
+
+	api.store.heartbeatResult = execution.LeaseHeartbeat{JobID: "job-001", LeaseID: "lease-001", LeaseAttempt: 2,
+		ExpiresAt: api.now.Add(5 * time.Minute), Active: true, JobState: execution.JobRunning}
+	response = performJSON(t, api.server, http.MethodPost, "/v1/runner/leases/lease-001/heartbeat", api.runnerToken,
+		map[string]any{"job_id": "job-001", "lease_attempt": 2, "ttl_seconds": 300})
+	if response.Code != http.StatusOK || api.store.heartbeatOrganization != "org-001" || api.store.heartbeatRunner != "runner-001" || api.store.heartbeatLeaseID != "lease-001" || api.store.heartbeatAttempt != 2 {
+		t.Fatalf("heartbeat authority failed: status=%d store=%+v body=%s", response.Code, api.store, response.Body.String())
+	}
+	response = performJSON(t, api.server, http.MethodPost, "/v1/runner/leases/lease-001/heartbeat", api.adminToken,
+		map[string]any{"job_id": "job-001", "lease_attempt": 2, "ttl_seconds": 300})
+	if response.Code != http.StatusForbidden {
+		t.Fatalf("administrator impersonated runner heartbeat: status=%d", response.Code)
+	}
+
+	report := execution.JobFailureReport{ReportID: strings.Repeat("f", 32), JobID: "job-001", LeaseID: "lease-001",
+		LeaseAttempt: 2, Stage: execution.FailureStageScan, Code: execution.FailureScan, Retryable: true}
+	api.store.failureDecision = execution.JobFailureDecision{ReportID: report.ReportID, JobID: report.JobID,
+		Disposition: execution.FailureRetryQueued, JobState: execution.JobQueued, Attempt: 2, RecordedAt: api.now}
+	response = performJSON(t, api.server, http.MethodPost, "/v1/runner/failures", api.runnerToken, report)
+	if response.Code != http.StatusOK || api.store.failureOrganization != "org-001" || api.store.failureRunner != "runner-001" || api.store.failureMaxAttempts != 3 || api.store.failureReport != report {
+		t.Fatalf("failure report authority failed: status=%d store=%+v body=%s", response.Code, api.store, response.Body.String())
+	}
+	response = performJSON(t, api.server, http.MethodPost, "/v1/runner/failures", api.runnerToken,
+		map[string]any{"report_id": report.ReportID, "job_id": report.JobID, "lease_id": report.LeaseID,
+			"lease_attempt": 2, "stage": report.Stage, "code": report.Code, "retryable": true, "raw_error": "PRIVATE KEY"})
+	if response.Code != http.StatusBadRequest {
+		t.Fatalf("failure report accepted arbitrary raw error: status=%d body=%s", response.Code, response.Body.String())
 	}
 }
 

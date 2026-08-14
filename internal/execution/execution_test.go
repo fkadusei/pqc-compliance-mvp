@@ -124,6 +124,7 @@ func TestJobStateTransitions(t *testing.T) {
 	allowed := [][2]JobState{
 		{JobQueued, JobRunning},
 		{JobQueued, JobCancelled},
+		{JobRunning, JobQueued},
 		{JobRunning, JobCompleted},
 		{JobRunning, JobPartial},
 		{JobRunning, JobFailed},
@@ -134,7 +135,7 @@ func TestJobStateTransitions(t *testing.T) {
 			t.Errorf("expected %s -> %s", transition[0], transition[1])
 		}
 	}
-	for _, terminal := range []JobState{JobCompleted, JobPartial, JobFailed, JobCancelled} {
+	for _, terminal := range []JobState{JobCompleted, JobPartial, JobFailed, JobCancelled, JobDeadLettered} {
 		if !terminal.Terminal() {
 			t.Errorf("%s should be terminal", terminal)
 		}

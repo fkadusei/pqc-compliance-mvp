@@ -254,3 +254,56 @@ func TestExternalEvidenceMigrationStoresOnlyNormalizedTenantScopedRecords(t *tes
 		}
 	}
 }
+
+func TestWorkerLifecycleMigrationIsTenantScopedAndStoresOnlyClassifiedFailures(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(migrations) < 10 {
+		t.Fatalf("expected worker-lifecycle migration, got %d migrations", len(migrations))
+	}
+	body := migrations[9].body
+	for _, fragment := range []string{
+		"'DEAD_LETTERED'",
+		"cancel_requested_at timestamptz",
+		"last_heartbeat_at timestamptz",
+		"renewal_count integer",
+		"CREATE TABLE scan_job_failures",
+		"TARGET_ACQUISITION_FAILED",
+		"OUTBOX_PERSIST_FAILED",
+		"UNIQUE (organization_id, job_id, lease_attempt)",
+		"FORCE ROW LEVEL SECURITY",
+		"current_setting('app.organization_id', true)",
+		"GRANT SELECT, INSERT ON scan_job_failures TO pqcscan_app",
+		"REVOKE UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON scan_job_failures FROM pqcscan_app",
+	} {
+		if !strings.Contains(body, fragment) {
+			t.Errorf("worker-lifecycle migration is missing %q", fragment)
+		}
+	}
+	for _, forbidden := range []string{"raw_error", "error_message", "stack_trace", "provider_response"} {
+		if strings.Contains(strings.ToLower(body), forbidden) {
+			t.Errorf("worker-lifecycle migration permits raw failure material through %q", forbidden)
+		}
+	}
+}
+
+func TestCancelledFailureReportMigrationPreservesIdempotency(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(migrations) < 11 {
+		t.Fatalf("expected cancelled-failure idempotency migration, got %d migrations", len(migrations))
+	}
+	body := migrations[10].body
+	for _, fragment := range []string{
+		"DROP CONSTRAINT scan_job_failures_disposition_check",
+		"'RETRY_QUEUED', 'FAILED', 'DEAD_LETTERED', 'CANCELLED'",
+	} {
+		if !strings.Contains(body, fragment) {
+			t.Errorf("cancelled-failure idempotency migration is missing %q", fragment)
+		}
+	}
+}

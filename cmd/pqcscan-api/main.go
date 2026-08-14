@@ -36,11 +36,12 @@ func main() {
 }
 
 type serviceConfig struct {
-	listenAddress string
-	dsn           string
-	authenticator *controlplane.StaticAuthenticator
-	compatibility execution.CompatibilityPolicy
-	maxBodyBytes  int64
+	listenAddress  string
+	dsn            string
+	authenticator  *controlplane.StaticAuthenticator
+	compatibility  execution.CompatibilityPolicy
+	maxBodyBytes   int64
+	maxJobAttempts uint64
 }
 
 func run(ctx context.Context, output io.Writer) error {
@@ -66,7 +67,7 @@ func run(ctx context.Context, output io.Writer) error {
 		return err
 	}
 	handler, err := controlplane.NewServer(controlplane.Config{Authenticator: config.authenticator, Store: store,
-		Compatibility: config.compatibility, MaxBodyBytes: config.maxBodyBytes})
+		Compatibility: config.compatibility, MaxBodyBytes: config.maxBodyBytes, MaxJobAttempts: config.maxJobAttempts})
 	if err != nil {
 		return err
 	}
@@ -127,7 +128,12 @@ func loadConfig() (serviceConfig, error) {
 	if err != nil {
 		return serviceConfig{}, err
 	}
+	maxJobAttempts, err := boundedInt64Env("PQC_API_MAX_JOB_ATTEMPTS", 3, 1, 100)
+	if err != nil {
+		return serviceConfig{}, err
+	}
 	return serviceConfig{listenAddress: listenAddress, dsn: dsn, authenticator: authenticator, maxBodyBytes: maxBodyBytes,
+		maxJobAttempts: uint64(maxJobAttempts),
 		compatibility: execution.CompatibilityPolicy{
 			ResultSchemaVersions: splitList(envOrDefault("PQC_API_RESULT_SCHEMA_VERSIONS", execution.ResultSchemaVersion)),
 			ReportSchemaVersions: splitList(envOrDefault("PQC_API_REPORT_SCHEMA_VERSIONS", "1.4.0")),

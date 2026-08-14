@@ -14,17 +14,18 @@ const (
 type JobState string
 
 const (
-	JobQueued    JobState = "QUEUED"
-	JobRunning   JobState = "RUNNING"
-	JobCompleted JobState = "COMPLETED"
-	JobPartial   JobState = "PARTIAL"
-	JobFailed    JobState = "FAILED"
-	JobCancelled JobState = "CANCELLED"
+	JobQueued       JobState = "QUEUED"
+	JobRunning      JobState = "RUNNING"
+	JobCompleted    JobState = "COMPLETED"
+	JobPartial      JobState = "PARTIAL"
+	JobFailed       JobState = "FAILED"
+	JobCancelled    JobState = "CANCELLED"
+	JobDeadLettered JobState = "DEAD_LETTERED"
 )
 
 func (state JobState) Terminal() bool {
 	switch state {
-	case JobCompleted, JobPartial, JobFailed, JobCancelled:
+	case JobCompleted, JobPartial, JobFailed, JobCancelled, JobDeadLettered:
 		return true
 	default:
 		return false
@@ -36,7 +37,7 @@ func CanTransition(from, to JobState) bool {
 	case JobQueued:
 		return to == JobRunning || to == JobCancelled
 	case JobRunning:
-		return to == JobCompleted || to == JobPartial || to == JobFailed || to == JobCancelled
+		return to == JobQueued || to == JobCompleted || to == JobPartial || to == JobFailed || to == JobCancelled || to == JobDeadLettered
 	default:
 		return false
 	}

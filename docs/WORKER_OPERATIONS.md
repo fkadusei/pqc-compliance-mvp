@@ -1,8 +1,8 @@
-# Worker operations — first deployable slice
+# Worker operations — lease lifecycle evaluation
 
 ## What is implemented
 
-`pqcscan-worker` is a separate long-running process around the tested worker library. It runs exactly one lease cycle at a time, retries a durable pending result before requesting new work, polls with bounded jitter, backs off after transient failures, stops after a configured consecutive-failure limit, and handles `SIGINT`/`SIGTERM` with a bounded graceful shutdown.
+`pqcscan-worker` is a separate long-running process around the tested worker library. It runs exactly one lease cycle at a time, retries a durable pending result before requesting new work, renews active work through authenticated heartbeats, delivers control-plane cancellation, reports only closed failure classifications, polls with bounded jitter, backs off after transient infrastructure failures, stops after a configured consecutive-failure limit, and handles `SIGINT`/`SIGTERM` with a bounded graceful shutdown.
 
 The first repository adapter is deliberately `local_git`: configuration maps a governed integration/repository ID to an existing local Git mirror or repository. A job cannot provide a path or URL. The adapter verifies the immutable hexadecimal commit, reads its Git tree and blobs directly without `.git`, and rejects links, submodules, devices, path traversal, oversized files, and oversized trees. Direct tree reading ensures repository-controlled `export-ignore` attributes cannot hide committed files. This supports local evaluation, on-premises mirrors, and air-gapped testing without introducing browser-controlled clone or ambient-provider-credential paths.
 
@@ -56,10 +56,21 @@ The process writes bounded JSON lifecycle events to standard output. Events cont
 - `worker_started` and `worker_stopped` for lifecycle;
 - `queue_empty` for healthy idle polling;
 - `result_accepted` for a new or duplicate accepted result;
+- `job_retry_queued`, `job_failed`, `job_dead_lettered`, and `job_cancelled` for server-recorded job dispositions;
 - `cycle_failed` and `failure_limit_reached` for restart/alert decisions;
 - `shutdown_started`, `shutdown_cancelled_active_job`, and `shutdown_timeout` for termination behavior.
 
 Only one process may own a configured outbox. Use a distinct runner ID, credential pair, workspace root, and outbox per replica.
+
+## Heartbeat, cancellation, and failure behavior
+
+The worker sends an immediate heartbeat before acquisition and then every `heartbeat_interval_seconds` while acquiring, scanning, cleaning, signing, persisting, and uploading. The interval must be less than half `lease_ttl_seconds`; the example uses 60 seconds for a five-minute lease. Every heartbeat is bound to the authenticated organization/runner plus the exact job, lease, and attempt. Renewal is monotonic and can never move beyond the immutable job deadline.
+
+An organization administrator may request cancellation through `POST /v1/scan-jobs/{job_id}/cancel`. A queued job becomes `CANCELLED` immediately. A running job records cancellation intent; its next heartbeat atomically closes the lease and moves the job to `CANCELLED`, then the worker cancels collection, cleans the workspace, and does not sign or upload a result. If the worker disappears, stale-lease reaping honors the recorded cancellation rather than requeueing the job.
+
+Acquisition, scan, cleanup, result-construction, signing, and outbox failures are reported with a closed stage/code vocabulary and a server-authored time. There is no error-message, stack-trace, source-path, provider-response, or arbitrary-details field. The server closes the exact active lease in the same transaction as the failure record and job transition. Retryable attempts below `PQC_API_MAX_JOB_ATTEMPTS` return to `QUEUED`; exhausted retryable work becomes `DEAD_LETTERED`; non-retryable work becomes `FAILED`. Exact report retries return the original decision, while changed reuse and a second report for one lease attempt conflict.
+
+An upload failure is different: the already hybrid-signed result remains in the private outbox and is retried exactly. Before retry, the worker heartbeats the original lease. Confirmed cancellation removes the now-invalid pending result. If the lease is already closed or the heartbeat fails, the worker still resubmits only the exact stored object: the closed lease may mean the server committed the prior upload but its response was lost, and the original durable receipt is the authoritative recovery signal. A changed object remains rejected.
 
 ## Shutdown behavior
 
@@ -73,5 +84,5 @@ On `SIGINT` or `SIGTERM`, the worker leases no new job. An active lease cycle re
 - Ambient Git configuration/environment, prompts, redirects, job-provided URLs/paths, links, submodules, devices, and special tree entries fail closed.
 - Source is removed before signing or uploading. The outbox contains the complete signed result, not source or private keys.
 - Repository materialization is bounded to 200,000 entries, 100 MiB per file, and 1 GiB total. The scanner's lower evidence/file limits still apply after acquisition.
-- Heartbeats, control-plane cancellation, explicit failed-job reporting, dead-letter handling, container sandbox/resource enforcement, production provider credentials, production workload identity, production key custody, and deployment packaging are the next P0 worker slice.
+- Container sandbox/resource enforcement, production provider credentials, production workload identity, production key custody, metrics/readiness, and deployment packaging remain the next P0 worker-hardening slice.
 - Until those controls exist, this executable is suitable for local integration and controlled evaluation—not production remote scanning.

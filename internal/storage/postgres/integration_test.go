@@ -310,6 +310,122 @@ func TestPostgresControlPlaneLifecycle(t *testing.T) {
 	})
 	assertTenantDefaultDeny(t, ctx, appDB, organizationID)
 
+	queuedCancellation := job
+	queuedCancellation.JobID = "job-cancel-queued"
+	queuedCancellation.RequestedAt = job.RequestedAt.Add(2 * time.Second)
+	if err := store.CreateJob(ctx, queuedCancellation); err != nil {
+		t.Fatal(err)
+	}
+	cancelLifecycle, err := store.RequestJobCancellation(ctx, organizationID, "user-001", queuedCancellation.JobID, inputTime.Add(3*time.Minute))
+	if err != nil || cancelLifecycle.State != execution.JobCancelled || cancelLifecycle.TerminalReason != "CANCELLED_BY_ADMIN" {
+		t.Fatalf("queued cancellation lifecycle=%+v error=%v", cancelLifecycle, err)
+	}
+
+	runningCancellation := job
+	runningCancellation.JobID = "job-cancel-running"
+	runningCancellation.RequestedAt = job.RequestedAt.Add(3 * time.Second)
+	if err := store.CreateJob(ctx, runningCancellation); err != nil {
+		t.Fatal(err)
+	}
+	cancelLease, err := store.LeaseNextJob(ctx, organizationID, envelope.Runner.ID, envelope.Runner.Version,
+		execution.ExecutionManaged, execution.HybridSignatureProfile, signers[:], inputTime.Add(3*time.Minute), 5*time.Minute, compatibility)
+	if err != nil || cancelLease.Job.JobID != runningCancellation.JobID {
+		t.Fatalf("running cancellation lease=%+v error=%v", cancelLease, err)
+	}
+	heartbeat, err := store.RenewLease(ctx, organizationID, envelope.Runner.ID, runningCancellation.JobID,
+		cancelLease.Lease.ID, cancelLease.Lease.Attempt, inputTime.Add(4*time.Minute), 5*time.Minute)
+	if err != nil || !heartbeat.Active || heartbeat.CancelRequested || !heartbeat.ExpiresAt.Equal(inputTime.Add(9*time.Minute)) {
+		t.Fatalf("renewed heartbeat=%+v error=%v", heartbeat, err)
+	}
+	if _, err := store.RequestJobCancellation(ctx, organizationID, "user-001", runningCancellation.JobID, inputTime.Add(5*time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	cancelledEnvelope := envelope
+	cancelledEnvelope.JobID = runningCancellation.JobID
+	cancelledEnvelope.StartedAt = inputTime.Add(3*time.Minute + time.Second)
+	cancelledEnvelope.CompletedAt = inputTime.Add(4 * time.Minute)
+	cancelledEnvelope.Report.GeneratedAt = cancelledEnvelope.CompletedAt
+	cancelledEnvelope.Report.Asset.LastScanned = cancelledEnvelope.CompletedAt
+	cancelledSubmission, err := execution.SignHybridResultSubmission(mlPrivateTwo, privateKey, cancelLease.Lease.ID,
+		cancelLease.Lease.Attempt, strings.Repeat("c", 32), signers[0].KeyID, signers[1].KeyID,
+		inputTime.Add(4*time.Minute+time.Second), cancelledEnvelope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.AcceptHybridResult(ctx, organizationID, cancelledSubmission, inputTime.Add(5*time.Minute+time.Second), compatibility); !errors.Is(err, ErrInvalidInput) {
+		t.Fatalf("result accepted after cancellation request: %v", err)
+	}
+	heartbeat, err = store.RenewLease(ctx, organizationID, envelope.Runner.ID, runningCancellation.JobID,
+		cancelLease.Lease.ID, cancelLease.Lease.Attempt, inputTime.Add(5*time.Minute), 5*time.Minute)
+	if err != nil || heartbeat.Active || !heartbeat.CancelRequested || heartbeat.JobState != execution.JobCancelled {
+		t.Fatalf("cancel heartbeat=%+v error=%v", heartbeat, err)
+	}
+
+	failureCancellation := job
+	failureCancellation.JobID = "job-cancel-via-failure"
+	failureCancellation.RequestedAt = job.RequestedAt.Add(3500 * time.Millisecond)
+	if err := store.CreateJob(ctx, failureCancellation); err != nil {
+		t.Fatal(err)
+	}
+	failureCancellationLease, err := store.LeaseNextJob(ctx, organizationID, envelope.Runner.ID, envelope.Runner.Version,
+		execution.ExecutionManaged, execution.HybridSignatureProfile, signers[:], inputTime.Add(6*time.Minute), 5*time.Minute, compatibility)
+	if err != nil || failureCancellationLease.Job.JobID != failureCancellation.JobID {
+		t.Fatalf("failure cancellation lease=%+v error=%v", failureCancellationLease, err)
+	}
+	if _, err := store.RequestJobCancellation(ctx, organizationID, "user-001", failureCancellation.JobID, inputTime.Add(7*time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	cancelledFailureReport := execution.JobFailureReport{ReportID: "failure-report-cancelled", JobID: failureCancellation.JobID,
+		LeaseID: failureCancellationLease.Lease.ID, LeaseAttempt: failureCancellationLease.Lease.Attempt,
+		Stage: execution.FailureStageScan, Code: execution.FailureScan, Retryable: true}
+	cancelledFailure, err := store.ReportJobFailure(ctx, organizationID, envelope.Runner.ID, cancelledFailureReport,
+		inputTime.Add(7*time.Minute+time.Second), 3)
+	if err != nil || cancelledFailure.Disposition != execution.FailureCancelled || cancelledFailure.JobState != execution.JobCancelled {
+		t.Fatalf("failure cancellation decision=%+v error=%v", cancelledFailure, err)
+	}
+	cancelledFailureRetry, err := store.ReportJobFailure(ctx, organizationID, envelope.Runner.ID, cancelledFailureReport,
+		inputTime.Add(8*time.Minute), 3)
+	if err != nil || cancelledFailureRetry != cancelledFailure {
+		t.Fatalf("cancelled failure retry=%+v error=%v want=%+v", cancelledFailureRetry, err, cancelledFailure)
+	}
+
+	failureJob := job
+	failureJob.JobID = "job-dead-letter"
+	failureJob.RequestedAt = job.RequestedAt.Add(4 * time.Second)
+	if err := store.CreateJob(ctx, failureJob); err != nil {
+		t.Fatal(err)
+	}
+	var finalFailure execution.JobFailureDecision
+	for attempt := uint64(1); attempt <= 3; attempt++ {
+		leaseTime := inputTime.Add(time.Duration(5+attempt*2) * time.Minute)
+		failureLease, err := store.LeaseNextJob(ctx, organizationID, envelope.Runner.ID, envelope.Runner.Version,
+			execution.ExecutionManaged, execution.HybridSignatureProfile, signers[:], leaseTime, 5*time.Minute, compatibility)
+		if err != nil || failureLease.Job.JobID != failureJob.JobID || failureLease.Lease.Attempt != attempt {
+			t.Fatalf("failure lease attempt=%d lease=%+v error=%v", attempt, failureLease, err)
+		}
+		report := execution.JobFailureReport{ReportID: "failure-report-" + string(rune('0'+attempt)), JobID: failureJob.JobID,
+			LeaseID: failureLease.Lease.ID, LeaseAttempt: attempt, Stage: execution.FailureStageScan, Code: execution.FailureScan, Retryable: true}
+		finalFailure, err = store.ReportJobFailure(ctx, organizationID, envelope.Runner.ID, report, leaseTime.Add(time.Minute), 3)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if attempt < 3 && (finalFailure.Disposition != execution.FailureRetryQueued || finalFailure.JobState != execution.JobQueued) {
+			t.Fatalf("retry disposition attempt=%d decision=%+v", attempt, finalFailure)
+		}
+		if attempt == 3 {
+			if finalFailure.Disposition != execution.FailureDeadLettered || finalFailure.JobState != execution.JobDeadLettered {
+				t.Fatalf("dead-letter decision=%+v", finalFailure)
+			}
+			retry, err := store.ReportJobFailure(ctx, organizationID, envelope.Runner.ID, report, leaseTime.Add(2*time.Minute), 3)
+			if err != nil || retry != finalFailure {
+				t.Fatalf("failure report retry=%+v error=%v want=%+v", retry, err, finalFailure)
+			}
+		}
+	}
+	assertLifecyclePersistence(t, ctx, appDB, organizationID, runningCancellation.JobID, execution.JobCancelled, 0, 0, 1)
+	assertLifecyclePersistence(t, ctx, appDB, organizationID, failureCancellation.JobID, execution.JobCancelled, 0, 1, 0)
+	assertLifecyclePersistence(t, ctx, appDB, organizationID, failureJob.JobID, execution.JobDeadLettered, 3, 3, 0)
+
 	secondJob := job
 	secondJob.JobID = "job-002"
 	secondJob.RequestedAt = job.RequestedAt.Add(time.Second)
@@ -318,6 +434,33 @@ func TestPostgresControlPlaneLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	testConcurrentLease(t, store, organizationID, envelope.Runner.ID, envelope.Runner.Version, signers, inputTime.Add(3*time.Minute), compatibility)
+}
+
+func assertLifecyclePersistence(t *testing.T, ctx context.Context, db *sql.DB, organizationID, jobID string, wantState execution.JobState, wantFailures, wantReports, wantRenewals int) {
+	t.Helper()
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `SELECT set_config('app.organization_id',$1,true)`, organizationID); err != nil {
+		t.Fatal(err)
+	}
+	var state execution.JobState
+	var failureCount int
+	if err := tx.QueryRowContext(ctx, `SELECT state,failure_count FROM scan_jobs WHERE organization_id=$1 AND id=$2`, organizationID, jobID).Scan(&state, &failureCount); err != nil {
+		t.Fatal(err)
+	}
+	var reports, renewals int
+	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM scan_job_failures WHERE organization_id=$1 AND job_id=$2`, organizationID, jobID).Scan(&reports); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(sum(renewal_count),0) FROM scan_leases WHERE organization_id=$1 AND job_id=$2`, organizationID, jobID).Scan(&renewals); err != nil {
+		t.Fatal(err)
+	}
+	if state != wantState || failureCount != wantFailures || reports != wantReports || renewals != wantRenewals {
+		t.Fatalf("lifecycle persistence state=%s failures=%d reports=%d renewals=%d", state, failureCount, reports, renewals)
+	}
 }
 
 func assertRunnerKeyInventory(t *testing.T, ctx context.Context, db *sql.DB, organizationID, runnerID string) {
@@ -504,6 +647,12 @@ func assertTenantDefaultDeny(t *testing.T, ctx context.Context, db *sql.DB, orga
 	if count != 0 {
 		t.Fatalf("RLS exposed %d relationships without a tenant transaction", count)
 	}
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM scan_job_failures WHERE organization_id=$1`, organizationID).Scan(&count); err != nil {
+		t.Fatal(err)
+	}
+	if count != 0 {
+		t.Fatalf("RLS exposed %d failure reports without a tenant transaction", count)
+	}
 }
 
 func assertAuditActions(t *testing.T, ctx context.Context, db *sql.DB, organizationID string, want []string) {
@@ -581,6 +730,7 @@ func cleanupIntegrationOrganization(t *testing.T, db *sql.DB, organizationID str
 	for _, statement := range []string{
 		`DELETE FROM result_receipts WHERE organization_id=$1`,
 		`DELETE FROM scan_results WHERE organization_id=$1`,
+		`DELETE FROM scan_job_failures WHERE organization_id=$1`,
 		`DELETE FROM scan_leases WHERE organization_id=$1`,
 		`DELETE FROM scan_jobs WHERE organization_id=$1`,
 		`DELETE FROM evidence_imports WHERE organization_id=$1`,

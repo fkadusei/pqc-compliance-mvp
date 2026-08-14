@@ -54,6 +54,14 @@ type LeasedJob struct {
 	JobVersion int64
 }
 
+type JobLifecycle struct {
+	JobID             string             `json:"job_id"`
+	State             execution.JobState `json:"state"`
+	CancelRequestedAt *time.Time         `json:"cancel_requested_at,omitempty"`
+	TerminalReason    string             `json:"terminal_reason_code,omitempty"`
+	TerminalAt        *time.Time         `json:"terminal_at,omitempty"`
+}
+
 func New(db *sql.DB) (*Store, error) {
 	if db == nil {
 		return nil, errors.New("postgres control plane: database is required")
@@ -741,7 +749,20 @@ func (s *Store) LeaseNextJob(ctx context.Context, organizationID, runnerID, runn
 			WHERE organization_id=$1 AND active AND expires_at < $2
 			RETURNING job_id
 		) UPDATE scan_jobs AS jobs SET
-			state=CASE WHEN jobs.deadline > $2 THEN 'QUEUED' ELSE 'FAILED' END,
+			state=CASE
+				WHEN jobs.cancel_requested_at IS NOT NULL THEN 'CANCELLED'
+				WHEN jobs.deadline > $2 THEN 'QUEUED'
+				ELSE 'FAILED'
+			END,
+			terminal_reason_code=CASE
+				WHEN jobs.cancel_requested_at IS NOT NULL THEN 'CANCELLED_BY_ADMIN'
+				WHEN jobs.deadline <= $2 THEN 'JOB_DEADLINE_EXCEEDED'
+				ELSE NULL
+			END,
+			terminal_at=CASE
+				WHEN jobs.cancel_requested_at IS NOT NULL OR jobs.deadline <= $2 THEN $2
+				ELSE NULL
+			END,
 			version=jobs.version+1,updated_at=$2
 		FROM expired WHERE jobs.organization_id=$1 AND jobs.id=expired.job_id AND jobs.state='RUNNING'`, organizationID, now); err != nil {
 			return fmt.Errorf("lease scan job: expire stale leases: %w", err)
@@ -779,9 +800,9 @@ func (s *Store) LeaseNextJob(ctx context.Context, organizationID, runnerID, runn
 		}
 		_, err = tx.ExecContext(ctx, `INSERT INTO scan_leases(
 			organization_id,id,job_id,runner_id,attempt,acquired_at,expires_at,
-			signature_profile,ml_dsa_key_id,ed25519_key_id
-		) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`, organizationID, leaseID, jobID, runnerID, attempt, now, expiresAt,
-			signatureProfile, signers[0].KeyID, signers[1].KeyID)
+			signature_profile,ml_dsa_key_id,ed25519_key_id,last_heartbeat_at
+		) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`, organizationID, leaseID, jobID, runnerID, attempt, now, expiresAt,
+			signatureProfile, signers[0].KeyID, signers[1].KeyID, now)
 		if err != nil {
 			return fmt.Errorf("lease scan job: create lease: %w", err)
 		}
@@ -808,6 +829,319 @@ func (s *Store) LeaseNextJob(ctx context.Context, organizationID, runnerID, runn
 	return leased, nil
 }
 
+// RequestJobCancellation records administrator intent without pretending a
+// running process has already stopped. Queued work is cancelled immediately;
+// a running lease is closed by its next authenticated heartbeat (or by stale
+// lease reaping) before the terminal transition is recorded.
+func (s *Store) RequestJobCancellation(ctx context.Context, organizationID, actorID, jobID string, requestedAt time.Time) (JobLifecycle, error) {
+	if err := validateOrganizationID(organizationID); err != nil {
+		return JobLifecycle{}, invalidInput(err)
+	}
+	if !actorIDPattern.MatchString(actorID) || !organizationIDPattern.MatchString(jobID) || requestedAt.IsZero() || !isUTC(requestedAt) {
+		return JobLifecycle{}, invalidInput(errors.New("request job cancellation: invalid actor, job, or timestamp"))
+	}
+	var lifecycle JobLifecycle
+	err := s.withTenantTx(ctx, organizationID, sql.LevelSerializable, func(tx *sql.Tx) error {
+		var state execution.JobState
+		var cancelAt sql.NullTime
+		var cancelBy sql.NullString
+		var terminalReason sql.NullString
+		var terminalAt sql.NullTime
+		err := tx.QueryRowContext(ctx, `SELECT state,cancel_requested_at,cancel_requested_by,terminal_reason_code,terminal_at
+			FROM scan_jobs WHERE organization_id=$1 AND id=$2 FOR UPDATE`, organizationID, jobID).
+			Scan(&state, &cancelAt, &cancelBy, &terminalReason, &terminalAt)
+		if errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("request job cancellation: %w", ErrNotFound)
+		}
+		if err != nil {
+			return fmt.Errorf("request job cancellation: load job: %w", err)
+		}
+		mutated := false
+		switch state {
+		case execution.JobQueued:
+			_, err = tx.ExecContext(ctx, `UPDATE scan_jobs SET state='CANCELLED',cancel_requested_at=$1,
+				cancel_requested_by=$2,terminal_reason_code='CANCELLED_BY_ADMIN',terminal_at=$1,
+				version=version+1,updated_at=$1 WHERE organization_id=$3 AND id=$4`, requestedAt, actorID, organizationID, jobID)
+			state, cancelAt, cancelBy = execution.JobCancelled, sql.NullTime{Time: requestedAt, Valid: true}, sql.NullString{String: actorID, Valid: true}
+			terminalReason, terminalAt, mutated = sql.NullString{String: "CANCELLED_BY_ADMIN", Valid: true}, sql.NullTime{Time: requestedAt, Valid: true}, true
+		case execution.JobRunning:
+			if !cancelAt.Valid {
+				_, err = tx.ExecContext(ctx, `UPDATE scan_jobs SET cancel_requested_at=$1,cancel_requested_by=$2,
+					version=version+1,updated_at=$1 WHERE organization_id=$3 AND id=$4`, requestedAt, actorID, organizationID, jobID)
+				cancelAt, cancelBy, mutated = sql.NullTime{Time: requestedAt, Valid: true}, sql.NullString{String: actorID, Valid: true}, true
+			}
+		case execution.JobCancelled:
+			// Exact semantic retry: return the already-cancelled state.
+		default:
+			return fmt.Errorf("request job cancellation: terminal job cannot be cancelled: %w", ErrConflict)
+		}
+		if err != nil {
+			return fmt.Errorf("request job cancellation: update job: %w", err)
+		}
+		if mutated {
+			if err := insertAudit(ctx, tx, organizationID, "user", actorID, "scan_job.cancellation_requested", "scan_job", jobID,
+				map[string]any{"state": state, "requested_at": requestedAt}); err != nil {
+				return err
+			}
+		}
+		lifecycle = JobLifecycle{JobID: jobID, State: state, TerminalReason: terminalReason.String}
+		if cancelAt.Valid {
+			value := cancelAt.Time.UTC()
+			lifecycle.CancelRequestedAt = &value
+		}
+		if terminalAt.Valid {
+			value := terminalAt.Time.UTC()
+			lifecycle.TerminalAt = &value
+		}
+		return nil
+	})
+	return lifecycle, err
+}
+
+// RenewLease is the runner heartbeat. It renews only the exact authenticated
+// active lease and never extends beyond the immutable job deadline. A pending
+// administrator cancellation atomically closes the lease and job.
+func (s *Store) RenewLease(ctx context.Context, organizationID, runnerID, jobID, leaseID string, leaseAttempt uint64, now time.Time, ttl time.Duration) (execution.LeaseHeartbeat, error) {
+	if err := validateOrganizationID(organizationID); err != nil {
+		return execution.LeaseHeartbeat{}, invalidInput(err)
+	}
+	if !runnerIDPattern.MatchString(runnerID) || !organizationIDPattern.MatchString(jobID) || !organizationIDPattern.MatchString(leaseID) || leaseAttempt == 0 || now.IsZero() || !isUTC(now) || ttl < 30*time.Second || ttl > time.Hour {
+		return execution.LeaseHeartbeat{}, invalidInput(errors.New("renew lease: invalid runner, lease identity, timestamp, or duration"))
+	}
+	var heartbeat execution.LeaseHeartbeat
+	err := s.withTenantTx(ctx, organizationID, sql.LevelSerializable, func(tx *sql.Tx) error {
+		var state execution.JobState
+		var deadline time.Time
+		var cancelAt sql.NullTime
+		var jobVersion int64
+		err := tx.QueryRowContext(ctx, `SELECT state,deadline,cancel_requested_at,version FROM scan_jobs
+			WHERE organization_id=$1 AND id=$2 FOR UPDATE`, organizationID, jobID).
+			Scan(&state, &deadline, &cancelAt, &jobVersion)
+		if errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("renew lease: job: %w", ErrNotFound)
+		}
+		if err != nil {
+			return fmt.Errorf("renew lease: load job: %w", err)
+		}
+		var storedRunner string
+		var storedAttempt int64
+		var expiresAt time.Time
+		var active bool
+		var leaseVersion int64
+		err = tx.QueryRowContext(ctx, `SELECT runner_id,attempt,expires_at,active,version FROM scan_leases
+			WHERE organization_id=$1 AND id=$2 AND job_id=$3 FOR UPDATE`, organizationID, leaseID, jobID).
+			Scan(&storedRunner, &storedAttempt, &expiresAt, &active, &leaseVersion)
+		if errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("renew lease: lease: %w", ErrNotFound)
+		}
+		if err != nil {
+			return fmt.Errorf("renew lease: load lease: %w", err)
+		}
+		if storedRunner != runnerID || storedAttempt <= 0 || uint64(storedAttempt) != leaseAttempt {
+			return fmt.Errorf("renew lease: authenticated runner or attempt does not own lease: %w", ErrConflict)
+		}
+		heartbeat = execution.LeaseHeartbeat{JobID: jobID, LeaseID: leaseID, LeaseAttempt: leaseAttempt,
+			ExpiresAt: expiresAt.UTC(), Active: active, CancelRequested: cancelAt.Valid, JobState: state}
+		if state == execution.JobCancelled {
+			heartbeat.Active, heartbeat.CancelRequested = false, true
+			return nil
+		}
+		if state != execution.JobRunning || !active {
+			return fmt.Errorf("renew lease: job or lease is not active: %w", ErrConflict)
+		}
+		if cancelAt.Valid {
+			leaseResult, err := tx.ExecContext(ctx, `UPDATE scan_leases SET active=false,version=version+1
+				WHERE organization_id=$1 AND id=$2 AND active AND version=$3`, organizationID, leaseID, leaseVersion)
+			if err != nil {
+				return fmt.Errorf("renew lease: close cancelled lease: %w", err)
+			}
+			if err := requireOneRow(leaseResult, "renew lease: concurrent cancellation lease transition"); err != nil {
+				return err
+			}
+			jobResult, err := tx.ExecContext(ctx, `UPDATE scan_jobs SET state='CANCELLED',terminal_reason_code='CANCELLED_BY_ADMIN',
+				terminal_at=$1,version=version+1,updated_at=$1 WHERE organization_id=$2 AND id=$3 AND state='RUNNING' AND version=$4`,
+				now, organizationID, jobID, jobVersion)
+			if err != nil {
+				return fmt.Errorf("renew lease: finalize cancellation: %w", err)
+			}
+			if err := requireOneRow(jobResult, "renew lease: concurrent cancellation job transition"); err != nil {
+				return err
+			}
+			heartbeat.Active, heartbeat.CancelRequested, heartbeat.JobState = false, true, execution.JobCancelled
+			return insertAudit(ctx, tx, organizationID, "runner", runnerID, "scan_job.cancellation_observed", "scan_job", jobID,
+				map[string]any{"lease_id": leaseID, "attempt": leaseAttempt})
+		}
+		if !expiresAt.After(now) {
+			return fmt.Errorf("renew lease: lease already expired: %w", ErrConflict)
+		}
+		newExpiry := now.Add(ttl)
+		if newExpiry.After(deadline) {
+			newExpiry = deadline
+		}
+		if !newExpiry.After(now) {
+			return fmt.Errorf("renew lease: job deadline has passed: %w", ErrConflict)
+		}
+		if newExpiry.Before(expiresAt) {
+			newExpiry = expiresAt
+		}
+		leaseResult, err := tx.ExecContext(ctx, `UPDATE scan_leases SET expires_at=$1,last_heartbeat_at=$2,
+			renewal_count=renewal_count+1,version=version+1 WHERE organization_id=$3 AND id=$4 AND active AND version=$5`,
+			newExpiry, now, organizationID, leaseID, leaseVersion)
+		if err != nil {
+			return fmt.Errorf("renew lease: update heartbeat: %w", err)
+		}
+		if err := requireOneRow(leaseResult, "renew lease: concurrent heartbeat transition"); err != nil {
+			return err
+		}
+		heartbeat.ExpiresAt, heartbeat.Active = newExpiry.UTC(), true
+		return nil
+	})
+	return heartbeat, err
+}
+
+// ReportJobFailure accepts only a bounded classification. It closes the exact
+// lease and atomically requeues, fails, or dead-letters the job. Raw errors and
+// arbitrary messages are deliberately absent from the contract and schema.
+func (s *Store) ReportJobFailure(ctx context.Context, organizationID, runnerID string, report execution.JobFailureReport, recordedAt time.Time, maxAttempts uint64) (execution.JobFailureDecision, error) {
+	if err := validateOrganizationID(organizationID); err != nil {
+		return execution.JobFailureDecision{}, invalidInput(err)
+	}
+	if !runnerIDPattern.MatchString(runnerID) || execution.ValidateJobFailureReport(report) != nil || recordedAt.IsZero() || !isUTC(recordedAt) || maxAttempts < 1 || maxAttempts > 100 {
+		return execution.JobFailureDecision{}, invalidInput(errors.New("report job failure: invalid runner, report, timestamp, or attempt policy"))
+	}
+	var decision execution.JobFailureDecision
+	err := s.withTenantTx(ctx, organizationID, sql.LevelSerializable, func(tx *sql.Tx) error {
+		var existing execution.JobFailureReport
+		var existingRunner string
+		var disposition execution.FailureDisposition
+		var existingRecorded time.Time
+		err := tx.QueryRowContext(ctx, `SELECT job_id,lease_id,lease_attempt,runner_id,stage,failure_code,retryable,disposition,recorded_at
+			FROM scan_job_failures WHERE organization_id=$1 AND report_id=$2`, organizationID, report.ReportID).
+			Scan(&existing.JobID, &existing.LeaseID, &existing.LeaseAttempt, &existingRunner, &existing.Stage,
+				&existing.Code, &existing.Retryable, &disposition, &existingRecorded)
+		if err == nil {
+			existing.ReportID = report.ReportID
+			if existing != report || existingRunner != runnerID {
+				return fmt.Errorf("report job failure: report id already contains different content: %w", ErrConflict)
+			}
+			decision = execution.JobFailureDecision{ReportID: report.ReportID, JobID: report.JobID,
+				Disposition: disposition, Attempt: report.LeaseAttempt, RecordedAt: existingRecorded.UTC()}
+			switch disposition {
+			case execution.FailureRetryQueued:
+				decision.JobState = execution.JobQueued
+			case execution.FailureDeadLettered:
+				decision.JobState = execution.JobDeadLettered
+			case execution.FailureCancelled:
+				decision.JobState = execution.JobCancelled
+			default:
+				decision.JobState = execution.JobFailed
+			}
+			return nil
+		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("report job failure: inspect idempotency: %w", err)
+		}
+		var state execution.JobState
+		var deadline time.Time
+		var cancelAt sql.NullTime
+		var jobVersion int64
+		err = tx.QueryRowContext(ctx, `SELECT state,deadline,cancel_requested_at,version FROM scan_jobs
+			WHERE organization_id=$1 AND id=$2 FOR UPDATE`, organizationID, report.JobID).
+			Scan(&state, &deadline, &cancelAt, &jobVersion)
+		if errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("report job failure: job: %w", ErrNotFound)
+		}
+		if err != nil {
+			return fmt.Errorf("report job failure: load job: %w", err)
+		}
+		lease, leaseVersion, err := loadLease(ctx, tx, organizationID, report.LeaseID)
+		if err != nil {
+			return err
+		}
+		if lease.JobID != report.JobID || lease.RunnerID != runnerID || lease.Attempt != report.LeaseAttempt || !lease.Active || state != execution.JobRunning || !lease.ExpiresAt.After(recordedAt) {
+			return fmt.Errorf("report job failure: lease is not the authenticated active attempt: %w", ErrConflict)
+		}
+		if cancelAt.Valid {
+			_, err = tx.ExecContext(ctx, `INSERT INTO scan_job_failures(
+				organization_id,report_id,job_id,lease_id,lease_attempt,runner_id,stage,failure_code,retryable,disposition,recorded_at
+			) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`, organizationID, report.ReportID, report.JobID,
+				report.LeaseID, report.LeaseAttempt, runnerID, report.Stage, report.Code, report.Retryable,
+				execution.FailureCancelled, recordedAt)
+			if err != nil {
+				if hasSQLState(err, "23505") {
+					return fmt.Errorf("report job failure: lease attempt already has a report: %w", ErrConflict)
+				}
+				return fmt.Errorf("report job failure: persist cancelled report: %w", err)
+			}
+			leaseResult, err := tx.ExecContext(ctx, `UPDATE scan_leases SET active=false,version=version+1
+				WHERE organization_id=$1 AND id=$2 AND active AND version=$3`, organizationID, report.LeaseID, leaseVersion)
+			if err != nil {
+				return fmt.Errorf("report job failure: close cancelled lease: %w", err)
+			}
+			if err := requireOneRow(leaseResult, "report job failure: concurrent cancelled lease transition"); err != nil {
+				return err
+			}
+			jobResult, err := tx.ExecContext(ctx, `UPDATE scan_jobs SET state='CANCELLED',terminal_reason_code='CANCELLED_BY_ADMIN',
+				terminal_at=$1,version=version+1,updated_at=$1 WHERE organization_id=$2 AND id=$3 AND state='RUNNING' AND version=$4`,
+				recordedAt, organizationID, report.JobID, jobVersion)
+			if err != nil {
+				return fmt.Errorf("report job failure: finalize requested cancellation: %w", err)
+			}
+			if err := requireOneRow(jobResult, "report job failure: concurrent cancelled job transition"); err != nil {
+				return err
+			}
+			decision = execution.JobFailureDecision{ReportID: report.ReportID, JobID: report.JobID,
+				Disposition: execution.FailureCancelled, JobState: execution.JobCancelled, Attempt: report.LeaseAttempt, RecordedAt: recordedAt}
+			return insertAudit(ctx, tx, organizationID, "runner", runnerID, "scan_job.cancellation_observed", "scan_job", report.JobID,
+				map[string]any{"lease_id": report.LeaseID, "attempt": report.LeaseAttempt})
+		}
+		disposition, nextState := execution.FailureTerminal, execution.JobFailed
+		if report.Retryable && report.LeaseAttempt < maxAttempts && deadline.After(recordedAt) {
+			disposition, nextState = execution.FailureRetryQueued, execution.JobQueued
+		} else if report.Retryable {
+			disposition, nextState = execution.FailureDeadLettered, execution.JobDeadLettered
+		}
+		_, err = tx.ExecContext(ctx, `INSERT INTO scan_job_failures(
+			organization_id,report_id,job_id,lease_id,lease_attempt,runner_id,stage,failure_code,retryable,disposition,recorded_at
+		) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`, organizationID, report.ReportID, report.JobID,
+			report.LeaseID, report.LeaseAttempt, runnerID, report.Stage, report.Code, report.Retryable, disposition, recordedAt)
+		if err != nil {
+			if hasSQLState(err, "23505") {
+				return fmt.Errorf("report job failure: lease attempt already has a report: %w", ErrConflict)
+			}
+			return fmt.Errorf("report job failure: persist report: %w", err)
+		}
+		leaseResult, err := tx.ExecContext(ctx, `UPDATE scan_leases SET active=false,version=version+1
+			WHERE organization_id=$1 AND id=$2 AND active AND version=$3`, organizationID, report.LeaseID, leaseVersion)
+		if err != nil {
+			return fmt.Errorf("report job failure: close lease: %w", err)
+		}
+		if err := requireOneRow(leaseResult, "report job failure: concurrent lease transition"); err != nil {
+			return err
+		}
+		terminalReason, terminalAt := any(nil), any(nil)
+		if nextState.Terminal() {
+			terminalReason, terminalAt = report.Code, recordedAt
+		}
+		jobResult, err := tx.ExecContext(ctx, `UPDATE scan_jobs SET state=$1,failure_count=failure_count+1,
+			terminal_reason_code=$2,terminal_at=$3,version=version+1,updated_at=$4
+			WHERE organization_id=$5 AND id=$6 AND state='RUNNING' AND version=$7`, nextState,
+			terminalReason, terminalAt, recordedAt, organizationID, report.JobID, jobVersion)
+		if err != nil {
+			return fmt.Errorf("report job failure: transition job: %w", err)
+		}
+		if err := requireOneRow(jobResult, "report job failure: concurrent job transition"); err != nil {
+			return err
+		}
+		decision = execution.JobFailureDecision{ReportID: report.ReportID, JobID: report.JobID,
+			Disposition: disposition, JobState: nextState, Attempt: report.LeaseAttempt, RecordedAt: recordedAt}
+		return insertAudit(ctx, tx, organizationID, "runner", runnerID, "scan_job.attempt_failed", "scan_job", report.JobID,
+			map[string]any{"lease_id": report.LeaseID, "attempt": report.LeaseAttempt, "stage": report.Stage,
+				"failure_code": report.Code, "retryable": report.Retryable, "disposition": disposition})
+	})
+	return decision, err
+}
+
 // AcceptResult verifies and commits a signed submission while holding the job
 // row lock. The result, receipt, inactive lease, and terminal state are one
 // transaction, so an API response can never outrun durable acceptance.
@@ -825,14 +1159,18 @@ func (s *Store) AcceptResult(ctx context.Context, organizationID string, submiss
 	err := s.withTenantTx(ctx, organizationID, sql.LevelSerializable, func(tx *sql.Tx) error {
 		var state execution.JobState
 		var jobJSON []byte
+		var cancelAt sql.NullTime
 		var jobVersion int64
-		err := tx.QueryRowContext(ctx, `SELECT state,job_json,version FROM scan_jobs
-			WHERE organization_id=$1 AND id=$2 FOR UPDATE`, organizationID, submission.Envelope.JobID).Scan(&state, &jobJSON, &jobVersion)
+		err := tx.QueryRowContext(ctx, `SELECT state,job_json,cancel_requested_at,version FROM scan_jobs
+			WHERE organization_id=$1 AND id=$2 FOR UPDATE`, organizationID, submission.Envelope.JobID).Scan(&state, &jobJSON, &cancelAt, &jobVersion)
 		if errors.Is(err, sql.ErrNoRows) {
 			return fmt.Errorf("accept result: job: %w", ErrNotFound)
 		}
 		if err != nil {
 			return fmt.Errorf("accept result: load job: %w", err)
+		}
+		if cancelAt.Valid {
+			return invalidInput(errors.New("accept result: job cancellation is pending"))
 		}
 		job, err := execution.ParseJob(jobJSON)
 		if err != nil {
@@ -938,14 +1276,18 @@ func (s *Store) AcceptHybridResult(ctx context.Context, organizationID string, s
 	err := s.withTenantTx(ctx, organizationID, sql.LevelSerializable, func(tx *sql.Tx) error {
 		var state execution.JobState
 		var jobJSON []byte
+		var cancelAt sql.NullTime
 		var jobVersion int64
-		err := tx.QueryRowContext(ctx, `SELECT state,job_json,version FROM scan_jobs
-			WHERE organization_id=$1 AND id=$2 FOR UPDATE`, organizationID, submission.Envelope.JobID).Scan(&state, &jobJSON, &jobVersion)
+		err := tx.QueryRowContext(ctx, `SELECT state,job_json,cancel_requested_at,version FROM scan_jobs
+			WHERE organization_id=$1 AND id=$2 FOR UPDATE`, organizationID, submission.Envelope.JobID).Scan(&state, &jobJSON, &cancelAt, &jobVersion)
 		if errors.Is(err, sql.ErrNoRows) {
 			return fmt.Errorf("accept hybrid result: job: %w", ErrNotFound)
 		}
 		if err != nil {
 			return fmt.Errorf("accept hybrid result: load job: %w", err)
+		}
+		if cancelAt.Valid {
+			return invalidInput(errors.New("accept hybrid result: job cancellation is pending"))
 		}
 		job, err := execution.ParseJob(jobJSON)
 		if err != nil {

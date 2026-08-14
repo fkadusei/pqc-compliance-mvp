@@ -122,6 +122,37 @@ func TestSupervisorBackoffIsBoundedAndStopsAtFailureLimit(t *testing.T) {
 	}
 }
 
+func TestSupervisorTreatsReportedJobFailureAsHandledLifecycle(t *testing.T) {
+	runner := &scriptedRunner{outcomes: []runOutcome{{result: RunResult{JobID: "job-001",
+		FailureDisposition: execution.FailureDeadLettered, FailureCode: execution.FailureScan}}}}
+	observer := &recordingObserver{}
+	supervisor := testSupervisor(t, runner, observer)
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan error, 1)
+	go func() { done <- supervisor.Serve(ctx) }()
+	deadline := time.After(time.Second)
+	for {
+		observer.mutex.Lock()
+		found := false
+		for _, event := range observer.events {
+			found = found || event.Code == "job_dead_lettered" && event.JobID == "job-001" && event.FailureCode == execution.FailureScan
+		}
+		observer.mutex.Unlock()
+		if found {
+			break
+		}
+		select {
+		case <-deadline:
+			t.Fatalf("dead-letter lifecycle event missing: %+v", observer.events)
+		case <-time.After(5 * time.Millisecond):
+		}
+	}
+	cancel()
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestSupervisorGracefulShutdownAllowsActiveCycleToFinish(t *testing.T) {
 	started := make(chan struct{})
 	release := make(chan struct{})
