@@ -92,3 +92,30 @@ func TestHybridRunnerKeyMigrationBindsAlgorithmToPublicKeySize(t *testing.T) {
 		}
 	}
 }
+
+func TestHybridResultAcceptanceMigrationBindsProfilesAndAlgorithms(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(migrations) < 4 {
+		t.Fatalf("expected hybrid result-acceptance migration, got %d migrations", len(migrations))
+	}
+	body := migrations[3].body
+	for _, fragment := range []string{
+		"runner_keys_identity_algorithm_unique",
+		"ADD COLUMN signature_profile text",
+		"GENERATED ALWAYS AS ('ML-DSA-65'::text) STORED",
+		"GENERATED ALWAYS AS ('Ed25519'::text) STORED",
+		"signature_profile = 'Ed25519-v1'",
+		"signature_profile = 'ML-DSA-65+Ed25519-v1'",
+		"ALTER COLUMN key_id DROP NOT NULL",
+		"FOREIGN KEY (organization_id, runner_id, ml_dsa_key_id, ml_dsa_algorithm)",
+		"FOREIGN KEY (organization_id, runner_id, ed25519_key_id, ed25519_algorithm)",
+		"scan_leases_signature_profile_lookup",
+	} {
+		if !strings.Contains(body, fragment) {
+			t.Errorf("hybrid result-acceptance migration is missing %q", fragment)
+		}
+	}
+}

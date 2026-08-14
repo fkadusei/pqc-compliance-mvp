@@ -1,12 +1,12 @@
 # Validation Record
 
-## Unreleased hybrid runner-key registry — 2026-08-14
+## Unreleased lease-bound hybrid result acceptance — 2026-08-14
 
-The organization-scoped runner-key registry now accepts only algorithm-bound public verification keys: 32-byte Ed25519 and 1,952-byte ML-DSA-65 encodings. The API and store share one deterministic validator, PostgreSQL migration 003 enforces the same algorithm/size relationship, private-key-sized values fail before storage, and responses/audit details never contain key bytes.
+The organization-scoped runner-key registry accepts only algorithm-bound public verification keys: 32-byte Ed25519 and 1,952-byte ML-DSA-65 encodings. New leases now require the authenticated runner to name an exact distinct ordered pair under profile `ML-DSA-65+Ed25519-v1`. The control plane verifies both registrations and validity windows, stores the profile and IDs on the lease, and PostgreSQL migration 004 independently binds each ID to its required algorithm with generated columns and composite foreign keys.
 
-Key rotation adds a new immutable key ID. Administrator-only revocation records a server-authored UTC time, retains historical foreign-key relationships, returns the original time on exact repeats, and emits exactly one actor-bound audit event. Unit and tagged PostgreSQL tests cover both algorithms, wrong sizes, algorithm substitution, private-key rejection, multiple rotation keys, cross-tenant revocation denial, idempotent revocation, row-level visibility, and retention of the transitional Ed25519 result lifecycle.
+`POST /v1/runner/results/hybrid` parses strict submission schema 1.1.0. Deterministic acceptance reloads the authoritative job, lease, exact key pair, and receipt, then requires both signatures and every tenant, runner, job, target, ruleset, policy, evidence, version, chronology, and idempotency binding. The serializable PostgreSQL transaction commits the full dual-signed submission, immutable report/envelope, signer-bound receipt, closed lease, terminal state, and audit event together. The Ed25519-only endpoint remains only for pre-migration legacy leases; it cannot accept a new hybrid lease.
 
-Leasing still treats any active registered key as sufficient, and `/v1/runner/results` still accepts only submission schema 1.0.0 with Ed25519. This is intentional compatibility staging, not hybrid protection. The next slice must require an active Ed25519/ML-DSA-65 pair and atomically verify/persist submission schema 1.1.0 before the product reports hybrid authenticity.
+Unit and live tests cover both algorithms, wrong sizes, private-key rejection, rotation/revocation, profile downgrade, signer order and substitution, either component tamper, either-key revocation, tenant/runner authority rejection, randomized ML-DSA re-signing under a reused idempotency key, exact retry after terminal transition, database rollback, RLS, and concurrent exact-pair leasing. The live PostgreSQL 17 migration and both storage/API lifecycles passed on 2026-08-14. Production workload identity/mTLS and a deployable worker remain required; the current static-token and local key-custody adapters are evaluation-only.
 
 ## Scanner v0.24.0 authenticated control-plane HTTP boundary — 2026-08-10
 

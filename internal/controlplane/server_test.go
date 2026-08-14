@@ -42,11 +42,15 @@ type fakeStore struct {
 	leaseRunner         string
 	leaseVersion        string
 	leaseMode           execution.ExecutionMode
+	leaseProfile        string
+	leaseSigners        []execution.SignatureKeyRef
 	leaseTTL            time.Duration
 	leaseResult         postgres.LeasedJob
 	leaseErr            error
 	acceptedOrg         string
 	acceptedSubmission  execution.ResultSubmission
+	acceptedHybridOrg   string
+	acceptedHybrid      execution.HybridResultSubmission
 	acceptDecision      execution.AcceptanceDecision
 	acceptErr           error
 }
@@ -78,12 +82,17 @@ func (f *fakeStore) RevokeRunnerKey(_ context.Context, organizationID, actorID, 
 	}
 	return f.revokeResult, f.revokeErr
 }
-func (f *fakeStore) LeaseNextJob(_ context.Context, organizationID, runnerID, runnerVersion string, mode execution.ExecutionMode, _ time.Time, ttl time.Duration, _ execution.CompatibilityPolicy) (postgres.LeasedJob, error) {
+func (f *fakeStore) LeaseNextJob(_ context.Context, organizationID, runnerID, runnerVersion string, mode execution.ExecutionMode, profile string, signers []execution.SignatureKeyRef, _ time.Time, ttl time.Duration, _ execution.CompatibilityPolicy) (postgres.LeasedJob, error) {
 	f.leaseOrg, f.leaseRunner, f.leaseVersion, f.leaseMode, f.leaseTTL = organizationID, runnerID, runnerVersion, mode, ttl
+	f.leaseProfile, f.leaseSigners = profile, append([]execution.SignatureKeyRef(nil), signers...)
 	return f.leaseResult, f.leaseErr
 }
 func (f *fakeStore) AcceptResult(_ context.Context, organizationID string, submission execution.ResultSubmission, _ time.Time, _ execution.CompatibilityPolicy) (execution.AcceptanceDecision, error) {
 	f.acceptedOrg, f.acceptedSubmission = organizationID, submission
+	return f.acceptDecision, f.acceptErr
+}
+func (f *fakeStore) AcceptHybridResult(_ context.Context, organizationID string, submission execution.HybridResultSubmission, _ time.Time, _ execution.CompatibilityPolicy) (execution.AcceptanceDecision, error) {
+	f.acceptedHybridOrg, f.acceptedHybrid = organizationID, submission
 	return f.acceptDecision, f.acceptErr
 }
 
@@ -179,24 +188,26 @@ func TestCreateJobUsesAuthenticatedTenantActorAndGovernedAsset(t *testing.T) {
 
 func TestRunnerLeaseIdentityComesFromAuthentication(t *testing.T) {
 	api := newTestAPI(t)
+	signers := execution.HybridSignatureKeyRefs("ml-key-001", "key-001")
 	api.store.leaseResult = postgres.LeasedJob{Job: execution.ScanJob{JobID: "job-001"}, Lease: execution.ResultLease{
 		ID: "lease-001", Attempt: 1, JobID: "job-001", OrganizationID: "org-001", RunnerID: "runner-001",
+		SignatureProfile: execution.HybridSignatureProfile, Signers: signers,
 		AcquiredAt: api.now, ExpiresAt: api.now.Add(5 * time.Minute), Active: true,
 	}}
 	response := performJSON(t, api.server, http.MethodPost, "/v1/runner/leases", api.runnerToken,
-		map[string]any{"runner_version": "0.24.0", "execution_mode": "managed", "ttl_seconds": 300})
+		map[string]any{"runner_version": "0.24.0", "execution_mode": "managed", "signature_profile": execution.HybridSignatureProfile, "signers": signers, "ttl_seconds": 300})
 	if response.Code != http.StatusOK {
 		t.Fatalf("status=%d body=%s", response.Code, response.Body.String())
 	}
-	if api.store.leaseOrg != "org-001" || api.store.leaseRunner != "runner-001" || api.store.leaseVersion != "0.24.0" || api.store.leaseMode != execution.ExecutionManaged || api.store.leaseTTL != 5*time.Minute {
+	if api.store.leaseOrg != "org-001" || api.store.leaseRunner != "runner-001" || api.store.leaseVersion != "0.24.0" || api.store.leaseMode != execution.ExecutionManaged || api.store.leaseProfile != execution.HybridSignatureProfile || len(api.store.leaseSigners) != 2 || api.store.leaseTTL != 5*time.Minute {
 		t.Fatalf("lease not bound to authenticated runner: %+v", api.store)
 	}
-	if strings.Contains(response.Body.String(), `"Job"`) || !strings.Contains(response.Body.String(), `"organization_id":"org-001"`) {
+	if strings.Contains(response.Body.String(), `"Job"`) || !strings.Contains(response.Body.String(), `"organization_id":"org-001"`) || !strings.Contains(response.Body.String(), `"signature_profile":"ML-DSA-65+Ed25519-v1"`) {
 		t.Fatalf("unstable lease response schema: %s", response.Body.String())
 	}
 	api.store.leaseErr = postgres.ErrNoJobAvailable
 	response = performJSON(t, api.server, http.MethodPost, "/v1/runner/leases", api.runnerToken,
-		map[string]any{"runner_version": "0.24.0", "execution_mode": "managed", "ttl_seconds": 300})
+		map[string]any{"runner_version": "0.24.0", "execution_mode": "managed", "signature_profile": execution.HybridSignatureProfile, "signers": signers, "ttl_seconds": 300})
 	if response.Code != http.StatusNoContent {
 		t.Fatalf("empty queue status=%d", response.Code)
 	}
@@ -290,6 +301,32 @@ func TestResultRejectsCrossTenantAndRunnerBeforeStore(t *testing.T) {
 	}
 }
 
+func TestHybridResultRouteRejectsAuthorityMismatchAndReturnsSignerReceipt(t *testing.T) {
+	api := newTestAPI(t)
+	submission := testHybridSubmission(t, "org-evil", "runner-001", api.now)
+	response := performRawJSON(t, api.server, "/v1/runner/results/hybrid", api.runnerToken, submission)
+	if response.Code != http.StatusForbidden || api.store.acceptedHybridOrg != "" {
+		t.Fatalf("cross-tenant hybrid result reached store: status=%d org=%q body=%s", response.Code, api.store.acceptedHybridOrg, response.Body.String())
+	}
+	submission = testHybridSubmission(t, "org-001", "runner-evil", api.now)
+	response = performRawJSON(t, api.server, "/v1/runner/results/hybrid", api.runnerToken, submission)
+	if response.Code != http.StatusForbidden || api.store.acceptedHybridOrg != "" {
+		t.Fatalf("cross-runner hybrid result reached store: status=%d org=%q body=%s", response.Code, api.store.acceptedHybridOrg, response.Body.String())
+	}
+
+	submission = testHybridSubmission(t, "org-001", "runner-001", api.now)
+	signers := execution.HybridSignatureKeyRefs("ml-key-001", "key-001")
+	api.store.acceptDecision = execution.AcceptanceDecision{Status: execution.AcceptanceNew, Receipt: execution.ResultReceipt{
+		JobID: "job-001", OrganizationID: "org-001", RunnerID: "runner-001", LeaseID: "lease-001", LeaseAttempt: 1,
+		IdempotencyKey: strings.Repeat("i", 32), SubmissionDigest: testDigest, EnvelopeDigest: testDigest,
+		Outcome: execution.OutcomeCompleted, SignatureProfile: execution.HybridSignatureProfile, Signers: signers, AcceptedAt: api.now,
+	}}
+	response = performRawJSON(t, api.server, "/v1/runner/results/hybrid", api.runnerToken, submission)
+	if response.Code != http.StatusOK || api.store.acceptedHybridOrg != "org-001" || !strings.Contains(response.Body.String(), `"signers":[{"key_id":"ml-key-001","algorithm":"ML-DSA-65"},{"key_id":"key-001","algorithm":"Ed25519"}]`) || strings.Contains(response.Body.String(), `"key_id":""`) {
+		t.Fatalf("hybrid receipt response is incomplete: status=%d body=%s", response.Code, response.Body.String())
+	}
+}
+
 func TestJSONBoundary(t *testing.T) {
 	api := newTestAPI(t)
 	request := httptest.NewRequest(http.MethodPost, "/v1/runner/leases", strings.NewReader(`{}`))
@@ -347,6 +384,20 @@ func testSubmission(t *testing.T, organizationID, runnerID string, now time.Time
 		Ruleset: execution.RulesetRef{Name: "default", Version: "1.0.0", Digest: testDigest}, Policy: execution.PolicyRef{Name: "readiness", Version: "1.0.0", Digest: testDigest},
 		Evidence: execution.EvidencePolicy{Mode: execution.EvidenceMetadataOnly}, Report: report}
 	submission, err := execution.SignResultSubmission(privateKey, "lease-001", 1, strings.Repeat("i", 32), "key-001", now, envelope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return submission
+}
+
+func testHybridSubmission(t *testing.T, organizationID, runnerID string, now time.Time) execution.HybridResultSubmission {
+	t.Helper()
+	legacy := testSubmission(t, organizationID, runnerID, now)
+	mlPublic, mlPrivate := deterministicAPIKeyPair()
+	_ = mlPublic
+	edPrivate := ed25519.NewKeyFromSeed(bytes.Repeat([]byte{0x42}, ed25519.SeedSize))
+	submission, err := execution.SignHybridResultSubmission(mlPrivate, edPrivate, legacy.LeaseID, legacy.LeaseAttempt,
+		legacy.IdempotencyKey, "ml-key-001", "key-001", legacy.SignedAt, legacy.Envelope)
 	if err != nil {
 		t.Fatal(err)
 	}

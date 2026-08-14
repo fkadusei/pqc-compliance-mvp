@@ -1,6 +1,6 @@
 # PQC Compliance MVP
 
-`pqcscan` is a deliberately small, local-first cryptographic inventory and post-quantum readiness scanner. Version 0.24.0 adds the first authenticated organization-scoped HTTP service over the PostgreSQL control-plane foundation. Admin and runner identities are separated, tenant/actor fields are server-authored, requests are strict and bounded, and signed result acceptance remains deterministic. The next execution-contract revision has an additive, tested `ML-DSA-65+Ed25519-v1` hybrid submission foundation, and the runner-key registry now accepts size-bound public keys for both algorithms with audited idempotent revocation. The v1.0 Ed25519 result endpoint remains active until hybrid receipts and atomic acceptance migrate. Local CLI behavior, report schema 1.4.0, and readiness policy remain unchanged.
+`pqcscan` is a deliberately small, local-first cryptographic inventory and post-quantum readiness scanner. Version 0.24.0 introduced the authenticated organization-scoped HTTP service over the PostgreSQL control plane. The current unreleased work requires new leases and results to use the all-of `ML-DSA-65+Ed25519-v1` profile: the runner names the exact ordered public-key pair it controls, the lease and database bind that pair, and acceptance verifies and persists both signatures atomically. The v1.0 Ed25519 endpoint remains only for already-issued pre-migration leases; the service no longer creates legacy leases. Local CLI behavior, report schema 1.4.0, and readiness policy remain unchanged.
 
 ## Status model
 
@@ -101,7 +101,7 @@ make postgres-migrate
 make postgres-test
 ```
 
-The live test requires the administrative and application DSNs documented in [`docs/POSTGRES_DEVELOPMENT.md`](docs/POSTGRES_DEVELOPMENT.md). It verifies RLS default-deny behavior, governed job/key creation, authenticated HTTP tenant/role binding, tamper rollback, atomic acceptance, exact retry, retained signatures, and concurrent leasing. Do not point it at production. Browsers and scanner workers never connect directly to PostgreSQL.
+The live test requires the administrative and application DSNs documented in [`docs/POSTGRES_DEVELOPMENT.md`](docs/POSTGRES_DEVELOPMENT.md). It verifies RLS default-deny behavior, governed job/key creation, authenticated HTTP tenant/role binding, exact hybrid key-pair leasing, Ed25519-only downgrade rejection, dual-signature tamper rollback, atomic acceptance, exact retry, retained signatures, and concurrent leasing. Do not point it at production. Browsers and scanner workers never connect directly to PostgreSQL.
 
 Build and run the local-only API after provisioning an organization and creating a private development credential file:
 

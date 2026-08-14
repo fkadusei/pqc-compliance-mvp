@@ -16,6 +16,7 @@ import (
 const (
 	SubmissionSchemaVersion = "1.0.0"
 	SignatureEd25519        = "Ed25519"
+	LegacySignatureProfile  = "Ed25519-v1"
 )
 
 //go:embed scan-result-submission.schema.json
@@ -39,14 +40,16 @@ type ResultSubmission struct {
 
 // ResultLease is authoritative control-plane state, not runner input.
 type ResultLease struct {
-	ID             string
-	Attempt        uint64
-	JobID          string
-	OrganizationID string
-	RunnerID       string
-	AcquiredAt     time.Time
-	ExpiresAt      time.Time
-	Active         bool
+	ID               string
+	Attempt          uint64
+	JobID            string
+	OrganizationID   string
+	RunnerID         string
+	SignatureProfile string
+	Signers          [2]SignatureKeyRef
+	AcquiredAt       time.Time
+	ExpiresAt        time.Time
+	Active           bool
 }
 
 // RunnerVerificationKey is an organization-scoped registered runner key.
@@ -90,6 +93,8 @@ type ResultReceipt struct {
 	EnvelopeDigest   string
 	Outcome          ResultOutcome
 	KeyID            string
+	SignatureProfile string
+	Signers          [2]SignatureKeyRef
 	AcceptedAt       time.Time
 }
 
@@ -196,7 +201,7 @@ func AcceptResultSubmission(input AcceptanceInput, submission ResultSubmission) 
 
 	if input.ExistingReceipt != nil {
 		receipt := *input.ExistingReceipt
-		if receipt.JobID != input.Job.JobID || receipt.OrganizationID != input.Job.OrganizationID || receipt.RunnerID != submission.Envelope.Runner.ID || receipt.LeaseID != input.Lease.ID || receipt.LeaseAttempt != input.Lease.Attempt || receipt.IdempotencyKey != submission.IdempotencyKey || receipt.KeyID != submission.KeyID || receipt.Outcome != submission.Envelope.Outcome || receipt.AcceptedAt.IsZero() || !isUTC(receipt.AcceptedAt) {
+		if receipt.JobID != input.Job.JobID || receipt.OrganizationID != input.Job.OrganizationID || receipt.RunnerID != submission.Envelope.Runner.ID || receipt.LeaseID != input.Lease.ID || receipt.LeaseAttempt != input.Lease.Attempt || receipt.IdempotencyKey != submission.IdempotencyKey || receipt.KeyID != submission.KeyID || receipt.SignatureProfile != LegacySignatureProfile || receipt.Signers != [2]SignatureKeyRef{} || receipt.Outcome != submission.Envelope.Outcome || receipt.AcceptedAt.IsZero() || !isUTC(receipt.AcceptedAt) {
 			return AcceptanceDecision{}, errors.New("accept result submission: existing receipt binding does not match")
 		}
 		if receipt.SubmissionDigest != submissionDigest || receipt.EnvelopeDigest != envelopeDigest {
@@ -241,6 +246,7 @@ func AcceptResultSubmission(input AcceptanceInput, submission ResultSubmission) 
 		EnvelopeDigest:   envelopeDigest,
 		Outcome:          submission.Envelope.Outcome,
 		KeyID:            submission.KeyID,
+		SignatureProfile: LegacySignatureProfile,
 		AcceptedAt:       input.ReceivedAt,
 	}
 	return AcceptanceDecision{Status: AcceptanceNew, Receipt: receipt}, nil
@@ -274,6 +280,9 @@ func validateAcceptanceInput(input AcceptanceInput) error {
 	}
 	if input.Lease.ID == "" || input.Lease.Attempt == 0 || input.Lease.AcquiredAt.IsZero() || input.Lease.ExpiresAt.IsZero() || !isUTC(input.Lease.AcquiredAt) || !isUTC(input.Lease.ExpiresAt) || !input.Lease.ExpiresAt.After(input.Lease.AcquiredAt) {
 		return errors.New("accept result submission: authoritative lease is invalid")
+	}
+	if input.Lease.SignatureProfile != LegacySignatureProfile || input.Lease.Signers != [2]SignatureKeyRef{} {
+		return errors.New("accept result submission: lease does not authorize the legacy signature profile")
 	}
 	if input.Key.Algorithm != SignatureEd25519 || ValidateRunnerPublicKey(input.Key.Algorithm, input.Key.PublicKey) != nil || input.Key.KeyID == "" || input.Key.ValidFrom.IsZero() || input.Key.ValidUntil.IsZero() || !isUTC(input.Key.ValidFrom) || !isUTC(input.Key.ValidUntil) || !input.Key.ValidUntil.After(input.Key.ValidFrom) {
 		return errors.New("accept result submission: runner verification key is invalid")

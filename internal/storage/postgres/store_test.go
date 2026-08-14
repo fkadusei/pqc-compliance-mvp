@@ -29,6 +29,7 @@ func TestControlPlaneInputValidationFailsBeforeDatabaseAccess(t *testing.T) {
 	}
 	now := time.Date(2026, 8, 10, 12, 0, 0, 0, time.UTC)
 	policy := execution.CompatibilityPolicy{RunnerVersions: []string{"0.23.0"}}
+	signers := execution.HybridSignatureKeyRefs("ml-key-001", "key-001")
 
 	tests := []struct {
 		name string
@@ -43,15 +44,15 @@ func TestControlPlaneInputValidationFailsBeforeDatabaseAccess(t *testing.T) {
 			return store.UpsertAsset(t.Context(), "org-001", "user-001", execution.AssetContext{ID: "asset-001", Name: "Service", Type: "repository", Platform: "GitHub"})
 		}, "owner"},
 		{"runner id", func() error {
-			_, err := store.LeaseNextJob(t.Context(), "org-001", "bad runner", "0.23.0", execution.ExecutionManaged, now, time.Minute, policy)
+			_, err := store.LeaseNextJob(t.Context(), "org-001", "bad runner", "0.23.0", execution.ExecutionManaged, execution.HybridSignatureProfile, signers[:], now, time.Minute, policy)
 			return err
 		}, "runner id"},
 		{"runner version", func() error {
-			_, err := store.LeaseNextJob(t.Context(), "org-001", "runner-001", "9.9.9", execution.ExecutionManaged, now, time.Minute, policy)
+			_, err := store.LeaseNextJob(t.Context(), "org-001", "runner-001", "9.9.9", execution.ExecutionManaged, execution.HybridSignatureProfile, signers[:], now, time.Minute, policy)
 			return err
 		}, "not compatible"},
 		{"lease duration", func() error {
-			_, err := store.LeaseNextJob(t.Context(), "org-001", "runner-001", "0.23.0", execution.ExecutionManaged, now, time.Second, policy)
+			_, err := store.LeaseNextJob(t.Context(), "org-001", "runner-001", "0.23.0", execution.ExecutionManaged, execution.HybridSignatureProfile, signers[:], now, time.Second, policy)
 			return err
 		}, "lease duration"},
 	}
