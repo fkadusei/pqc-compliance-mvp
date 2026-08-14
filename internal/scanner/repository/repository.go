@@ -399,6 +399,16 @@ func (s Scanner) keyMarkerFinding(root, path string, line int, marker string) mo
 	return model.Finding{ID: fmt.Sprintf("%x", sum[:8]), RuleID: ruleID, RuleVersion: s.DB.Version, Scanner: s.Name(), Category: "sensitive-key-material", Algorithm: algorithm, Use: "private-key-storage", QuantumRisk: risk, Status: status, Confidence: "HIGH", Detector: "private-key-header-v1", EvidenceKind: "marker", Location: model.Location{File: filepath.ToSlash(rel), Line: line}, Evidence: "Private-key header marker detected; key body was not collected.", Remediation: "Remove private keys from repositories and rotate any non-synthetic exposed key."}
 }
 func remediation(r cryptodb.Rule) string {
+	switch r.ID {
+	case "md5", "des", "triple-des", "rc4", "aes-ecb", "legacy-tls":
+		return "Replace this disallowed construction with an approved algorithm or protocol profile and validate interoperability before removal."
+	case "sha1":
+		return "Identify the operation context and migrate new cryptographic protection away from SHA-1; isolate any explicitly allowed legacy verification."
+	case "aes-cbc":
+		return "Verify an approved integrity construction, unpredictable IV generation, and key handling; prefer an approved authenticated-encryption mode where possible."
+	case "dsa", "diffie-hellman":
+		return "Record parameter sizes and operation context, remediate any sub-112-bit strength, and plan PQC migration for quantum-vulnerable use."
+	}
 	if r.QuantumRisk {
 		return "Inventory the use, confirm protocol context, and plan migration to an approved PQC or hybrid construction."
 	}

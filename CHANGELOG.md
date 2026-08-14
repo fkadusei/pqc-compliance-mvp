@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Added independent classical-security and named-standards posture while preserving existing PQC readiness. The injected `NISTBaseline` annotates findings and derives fail-closed aggregate decisions under `SP-800-131A-Rev2+FIPS-186-5` with operation-specific NIST references.
+- Upgraded CryptoDB to 1.4.0 with DSA, finite-field DH, MD5, SHA-1, DES/TDEA, RC4, AES-ECB, AES-CBC, and legacy TLS evidence. Repository, public-certificate, and TLS findings now supply key-size, signature, and negotiated-protocol facts to the independent evaluator.
+- Added boundary-aware CryptoDB tokens so obsolete identifiers such as Python `PROTOCOL_TLSv1` are detected without treating `PROTOCOL_TLSv1_2` or `PROTOCOL_TLSv1_3` as legacy protocols.
+- Added additive report schema 1.4.0 classical/standards objects, three-dimensional CLI and dark-mode HTML presentation, independent history comparison fields, synthetic weak-crypto fixtures, and regression tests proving the classical evaluator cannot change PQC status or ingest private-key bodies.
+- Fixed the worker test clock so lease/deadline tests remain valid regardless of wall-clock execution time.
+
 - Added the shared repository-worker orchestration boundary: lease validation, governed immutable target acquisition, reusable-engine execution, evidence-policy enforcement, source cleanup before publication, result-envelope validation, hybrid signing, and receipt validation.
 - Added a strict authenticated worker HTTP client with HTTPS-by-default, explicit loopback-only plaintext development, bounded timeouts/responses, redirect refusal, and unknown-field/trailing-JSON rejection.
 - Added a private durable file outbox that stores the exact complete dual-signed submission before upload and retries it without re-signing randomized ML-DSA claims; bounded regular files, atomic rename, directory sync, identity-derived names, orphan cleanup, and symlink/public-file rejection fail closed.

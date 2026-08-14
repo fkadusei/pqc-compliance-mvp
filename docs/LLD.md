@@ -32,7 +32,9 @@ Plugins honor cancellation, return partial results with structured errors, avoid
 
 ## Engine contract
 
-`engine.NewDefault(toolVersion)` loads the embedded CryptoDB and production repository, manifest, certificate, and TLS collectors. `engine.New(toolVersion, Dependencies)` injects a clock, scanner implementations, and repository suppression loader for deterministic tests and future workers. `ScanRepository` and `ScanTLS` accept validated worker-local targets plus normalized asset metadata and return `model.Report`; they do not parse CLI flags, clone repositories, authorize targets, write files, persist history, send results, or notify owners.
+`engine.NewDefault(toolVersion)` loads the embedded CryptoDB and production repository, manifest, certificate, and TLS collectors. `engine.New(toolVersion, Dependencies)` injects a clock, scanner implementations, repository suppression loader, and `classical.Policy` for deterministic tests, organization profiles, and future workers. A nil policy selects the reviewed `classical.NISTBaseline`. `ScanRepository` and `ScanTLS` accept validated worker-local targets plus normalized asset metadata and return `model.Report`; they do not parse CLI flags, clone repositories, authorize targets, write files, persist history, send results, or notify owners.
+
+After suppression, the engine invokes the existing PQC policy and the separate classical/standards evaluator over the same immutable observations and coverage. The classical evaluator may add `classical_security` and `standards` annotations but must not change `Finding.Status`, `QuantumRisk`, suppression state, or PQC aggregate status. This invariant has direct tests.
 
 The engine copies the caller's asset, sets one UTC completion timestamp for both `generated_at` and `asset.last_scanned`, preserves scanner order, merges collector coverage, retains structured collection errors, applies suppressions only to repository findings, invokes the pure readiness policy, excludes suppressed observations from summary counts, and constructs report schema 1.4.0. Context cancellation is terminal and does not publish a partial success report. Collection failures returned inside `scanner.Result` remain auditable GRAY reports.
 
@@ -105,6 +107,14 @@ Repository suppressions are loaded from a strict version-1 `.pqcscan-suppression
 ## CryptoDB format
 
 `rules.json` is embedded at build time and contains a semantic version and ordered rules. The detector layer supplies searchable text, evidence kind, confidence, detector ID, and optional normalized facts. Python Tree-sitter blanks comment/docstring nodes without changing offsets, canonicalizes common `as` aliases, and emits normalized multiline call/argument facts at the call's starting line. Evidence retains the exact source spelling. Parse errors, non-cgo, and non-macOS builds use `python-lexical-v1`; other formats use `pattern-fallback`.
+
+CryptoDB 1.4.0 adds evidence rules for DSA, finite-field DH, MD5, SHA-1, DES, TDEA/Triple DES, RC4, AES-ECB, AES-CBC, and legacy TLS configuration. The rule `status` remains the PQC dimension for compatibility; classically weak symmetric/hash rules therefore do not pretend to be quantum-vulnerable. `internal/classical` interprets their rule IDs and normalized parameters under a versioned profile. Future rule/profile separation will move these thresholds into signed bundles without changing scanner contracts.
+
+## Classical and standards policy contract
+
+`classical.Policy.Evaluate(findings, coverage, errorCount)` returns an annotated copy plus `ClassicalPosture` and `StandardsPosture`. `NISTBaseline` is labeled `SP-800-131A-Rev2+FIPS-186-5` and uses operation-specific references where needed. Aggregate precedence is deterministic: DISALLOWED/RED, then DEPRECATED or LEGACY_USE/YELLOW, then unknown parameters, REVIEW_REQUIRED, errors, or incomplete coverage/GRAY, otherwise GREEN. With no active findings, posture is GRAY. Suppressed findings remain annotated but are excluded from summaries and aggregate decisions.
+
+Report schema 1.4.0 adds optional `classical_posture`, `standards_compliance`, `classical_security`, and `standards` objects. Optionality permits validation and comparison of older 1.4.0 snapshots; the current engine always populates the top-level objects. SQLite and PostgreSQL retain them inside the immutable report JSON without a relational migration. Scan comparison exposes independent top-level posture changes, and changed annotations make a stable finding appear in `changed_findings`.
 
 Go uses the standard `go/parser`, `go/ast`, and `go/printer` packages. Comment spans are blanked while preserving line offsets; import aliases are resolved to package names; each call expression becomes a whitespace-normalized semantic fact at its starting line. Invalid/incomplete Go source falls back to `pattern-fallback` at MEDIUM confidence.
 

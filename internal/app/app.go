@@ -109,7 +109,7 @@ func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 	if err := report.HTML(hp, r); err != nil {
 		return err
 	}
-	fmt.Fprintf(out, "PQC readiness: %s\nFindings: %d\nJSON: %s\nHTML: %s\n", r.Status, len(r.Findings), jp, hp)
+	printReportSummary(out, r, jp, hp)
 	if err := persistReport(ctx, historyStore, r, out); err != nil {
 		return err
 	}
@@ -191,11 +191,22 @@ func runTLS(ctx context.Context, args []string, out, errOut io.Writer) error {
 	if err := report.HTML(htmlPath, reportValue); err != nil {
 		return err
 	}
-	fmt.Fprintf(out, "PQC readiness: %s\nFindings: %d\nJSON: %s\nHTML: %s\n", reportValue.Status, len(reportValue.Findings), jsonPath, htmlPath)
+	printReportSummary(out, reportValue, jsonPath, htmlPath)
 	if err := persistReport(ctx, historyStore, reportValue, out); err != nil {
 		return err
 	}
 	return nil
+}
+
+func printReportSummary(out io.Writer, reportValue model.Report, jsonPath, htmlPath string) {
+	fmt.Fprintf(out, "PQC readiness: %s\n", reportValue.Status)
+	if reportValue.Classical != nil {
+		fmt.Fprintf(out, "Classical security: %s\n", reportValue.Classical.Status)
+	}
+	if reportValue.Standards != nil {
+		fmt.Fprintf(out, "Standards compliance: %s (%s %s)\n", reportValue.Standards.Status, reportValue.Standards.Profile, reportValue.Standards.Version)
+	}
+	fmt.Fprintf(out, "Findings: %d\nJSON: %s\nHTML: %s\n", len(reportValue.Findings), jsonPath, htmlPath)
 }
 
 func persistReport(ctx context.Context, store *storage.Store, reportValue model.Report, out io.Writer) error {

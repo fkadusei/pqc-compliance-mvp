@@ -1,0 +1,275 @@
+// Package classical evaluates already-collected cryptographic observations
+// under a versioned classical-security and standards profile. It does not scan
+// targets and cannot alter PQC readiness.
+package classical
+
+import (
+	"regexp"
+	"strconv"
+	"strings"
+
+	"github.com/example/pqcscan/internal/model"
+)
+
+const (
+	ProfileName    = "NIST"
+	ProfileVersion = "SP-800-131A-Rev2+FIPS-186-5"
+)
+
+type Result struct {
+	Findings  []model.Finding
+	Classical model.ClassicalPosture
+	Standards model.StandardsPosture
+}
+
+type Policy interface {
+	Evaluate([]model.Finding, model.Coverage, int) Result
+}
+
+type NISTBaseline struct{}
+
+func (NISTBaseline) Evaluate(findings []model.Finding, coverage model.Coverage, scanErrors int) Result {
+	annotated := append([]model.Finding(nil), findings...)
+	classicalSummary := newClassicalSummary()
+	standardsSummary := newStandardsSummary()
+	active := 0
+	for index := range annotated {
+		assessment, standard := assess(annotated[index])
+		annotated[index].Classical = &assessment
+		annotated[index].Standards = []model.StandardAssessment{standard}
+		if annotated[index].Suppressed {
+			continue
+		}
+		active++
+		classicalSummary[assessment.Status]++
+		standardsSummary[standard.Status]++
+	}
+	classicalStatus := aggregateClassical(classicalSummary, active, coverage, scanErrors)
+	standardsStatus := aggregateStandards(standardsSummary, active, coverage, scanErrors)
+	return Result{Findings: annotated,
+		Classical: model.ClassicalPosture{Status: classicalStatus, Summary: classicalSummary, Conclusion: classicalConclusion(classicalStatus)},
+		Standards: model.StandardsPosture{Profile: ProfileName, Version: ProfileVersion, Status: standardsStatus, Summary: standardsSummary, Conclusion: standardsConclusion(standardsStatus)},
+	}
+}
+
+func assess(finding model.Finding) (model.ClassicalAssessment, model.StandardAssessment) {
+	reference := "NIST SP 800-131A Rev. 2"
+	classical := model.ClassicalAssessment{Status: model.Gray, Reason: "The available evidence does not establish all classical-security parameters."}
+	standard := model.StandardAssessment{Profile: ProfileName, Version: ProfileVersion, Status: model.ComplianceReviewRequired, Reference: reference, Reason: classical.Reason}
+	set := func(status model.Status, compliance model.ComplianceStatus, reason, ref string, strength int) {
+		classical = model.ClassicalAssessment{Status: status, Reason: reason, StrengthBits: strength}
+		standard = model.StandardAssessment{Profile: ProfileName, Version: ProfileVersion, Status: compliance, Reference: ref, Reason: reason}
+	}
+
+	combined := strings.ToUpper(strings.Join(append([]string{finding.RuleID, finding.Algorithm, finding.Use, finding.Evidence}, finding.SemanticFacts...), " "))
+	switch finding.RuleID {
+	case "md5", "des", "triple-des", "rc4", "aes-ecb", "legacy-tls":
+		set(model.Red, model.ComplianceDisallowed, disallowedReason(finding.RuleID), reference, 0)
+		return classical, standard
+	case "sha1":
+		set(model.Yellow, model.ComplianceDeprecated, "SHA-1 is deprecated for applying new cryptographic protection and requires migration.", "NIST SHA-1 Transition (2022)", 0)
+		return classical, standard
+	case "aes-cbc":
+		set(model.Yellow, model.ComplianceReviewRequired, "AES-CBC does not provide authentication by itself; verify an approved integrity construction and key/IV handling.", "NIST SP 800-38A", 0)
+		return classical, standard
+	case "private-key-marker", "rsa-private-key-marker":
+		set(model.Red, model.ComplianceDisallowed, "Private key material stored in source is a critical classical-security exposure.", "NIST SP 800-57 Part 1 Rev. 5", 0)
+		return classical, standard
+	case "private-key-container-marker":
+		set(model.Gray, model.ComplianceReviewRequired, "A possible private-key container requires authorized review; its content was deliberately not ingested.", "NIST SP 800-57 Part 1 Rev. 5", 0)
+		return classical, standard
+	}
+
+	if strings.Contains(combined, "SIGNATURE=MD5") || strings.Contains(combined, "WITHMD5") {
+		set(model.Red, model.ComplianceDisallowed, "The certificate or signature uses MD5, which is not acceptable for digital signatures.", reference, 0)
+		return classical, standard
+	}
+	if strings.Contains(combined, "SIGNATURE=SHA1") || strings.Contains(combined, "SHA1WITH") {
+		set(model.Red, model.ComplianceDisallowed, "The certificate or digital signature uses SHA-1 for signature generation.", reference, 0)
+		return classical, standard
+	}
+
+	if finding.RuleID == "rsa" || strings.EqualFold(finding.Algorithm, "RSA") || strings.Contains(combined, "PUBLIC-KEY=RSA-") {
+		if bits, ok := rsaBits(combined); ok {
+			if bits < 2048 {
+				set(model.Red, model.ComplianceDisallowed, "RSA keys below 2048 bits are disallowed for new signature generation and do not provide the required 112-bit security strength.", reference, 0)
+			} else {
+				strength := 112
+				if bits >= 3072 {
+					strength = 128
+				}
+				set(model.Green, model.ComplianceAcceptable, "The observed RSA key size meets the current NIST classical minimum; it remains quantum-vulnerable.", "NIST FIPS 186-5", strength)
+			}
+			return classical, standard
+		}
+		return classical, standard
+	}
+	if finding.RuleID == "dsa" || finding.RuleID == "diffie-hellman" || strings.Contains(combined, "PUBLIC-KEY=DSA") {
+		if bits, ok := finiteFieldBits(combined); ok {
+			if bits < 2048 {
+				set(model.Red, model.ComplianceDisallowed, "Finite-field parameters below 2048 bits do not meet the current NIST classical minimum.", reference, 0)
+			} else {
+				set(model.Green, model.ComplianceAcceptable, "The observed finite-field parameter size meets the current 112-bit classical minimum; it remains quantum-vulnerable.", reference, 112)
+			}
+			return classical, standard
+		}
+		return classical, standard
+	}
+	if finding.RuleID == "ecc" || strings.Contains(combined, "ECDSA") || strings.Contains(combined, "ECDH") || strings.Contains(combined, "X25519") || strings.Contains(combined, "ED25519") {
+		if bits, ok := curveStrength(combined); ok {
+			if bits < 224 {
+				set(model.Red, model.ComplianceDisallowed, "The observed elliptic curve is below the current NIST 112-bit classical-security minimum.", reference, 0)
+			} else {
+				strength := 112
+				if bits >= 256 {
+					strength = 128
+				}
+				set(model.Green, model.ComplianceAcceptable, "The observed elliptic curve meets the current classical minimum; it remains quantum-vulnerable.", reference, strength)
+			}
+			return classical, standard
+		}
+		return classical, standard
+	}
+	switch {
+	case finding.RuleID == "aes-gcm":
+		set(model.Green, model.ComplianceAcceptable, "AES-GCM is an approved authenticated-encryption construction; key size, nonce uniqueness, and tag handling still require validation.", "NIST SP 800-38D", 0)
+		return classical, standard
+	case finding.RuleID == "tls-protocol":
+		if strings.Contains(combined, "TLS 1.2") || strings.Contains(combined, "TLS 1.3") {
+			set(model.Green, model.ComplianceAcceptable, "The negotiated TLS version meets the current NIST protocol baseline.", "NIST SP 800-52 Rev. 2", 0)
+		} else {
+			set(model.Red, model.ComplianceDisallowed, "The negotiated SSL/TLS protocol version is obsolete.", "NIST SP 800-52 Rev. 2", 0)
+		}
+		return classical, standard
+	case finding.RuleID == "tls-key-exchange":
+		if strings.Contains(combined, "UNKNOWN") {
+			return classical, standard
+		}
+		set(model.Green, model.ComplianceAcceptable, "The negotiated key-establishment group has acceptable classical strength; classical groups remain quantum-vulnerable.", "NIST SP 800-52 Rev. 2", 0)
+		return classical, standard
+	case finding.Category == "post-quantum":
+		set(model.Green, model.ComplianceAcceptable, "The standardized post-quantum algorithm is acceptable under the named NIST profile when implemented correctly.", "NIST FIPS 203/204/205", 0)
+		return classical, standard
+	}
+	return classical, standard
+}
+
+var (
+	rsaKeyPatterns = []*regexp.Regexp{
+		regexp.MustCompile(`PUBLIC-KEY=RSA-([0-9]{3,5})\b`),
+		regexp.MustCompile(`(?:KEY[_ -]?SIZE|MODULUS[_ -]?LENGTH|RSA[_ -]?KEYGEN[_ -]?BITS)[=: (),]{1,16}([0-9]{3,5})\b`),
+		regexp.MustCompile(`(?:RSA\.(?:GENERATE(?:KEY|PRIVATEKEY)|GENERATE_PRIVATE_KEY|CREATE)|RSA_GENERATE_KEY)[^0-9]{0,64}([0-9]{3,5})\b`),
+	}
+	finiteFieldPattern = regexp.MustCompile(`(?:KEY[_ -]?SIZE[=: ]+|(?:DSA|DH)[^0-9]{0,24})(1024|1536|2048|3072|4096|6144|8192)\b`)
+)
+
+func rsaBits(value string) (int, bool) {
+	for _, pattern := range rsaKeyPatterns {
+		if bits, ok := matchedBits(pattern, value); ok {
+			return bits, true
+		}
+	}
+	return 0, false
+}
+func finiteFieldBits(value string) (int, bool) { return matchedBits(finiteFieldPattern, value) }
+func matchedBits(pattern *regexp.Regexp, value string) (int, bool) {
+	match := pattern.FindStringSubmatch(value)
+	if len(match) != 2 {
+		return 0, false
+	}
+	bits, err := strconv.Atoi(match[1])
+	return bits, err == nil
+}
+
+func curveStrength(value string) (int, bool) {
+	curves := []struct {
+		markers []string
+		bits    int
+	}{{[]string{"P-192", "P192", "SECP192", "PRIME192"}, 192}, {[]string{"P-224", "P224", "SECP224"}, 224}, {[]string{"P-256", "P256", "SECP256", "PRIME256", "X25519", "ED25519"}, 256}, {[]string{"P-384", "P384", "SECP384"}, 384}, {[]string{"P-521", "P521", "SECP521"}, 521}}
+	for _, curve := range curves {
+		for _, marker := range curve.markers {
+			if strings.Contains(value, marker) {
+				return curve.bits, true
+			}
+		}
+	}
+	return 0, false
+}
+
+func disallowedReason(ruleID string) string {
+	switch ruleID {
+	case "md5":
+		return "MD5 is not acceptable for cryptographic integrity or digital signatures."
+	case "des":
+		return "DES does not provide an acceptable classical security strength."
+	case "triple-des":
+		return "Triple DES/TDEA is retired for applying new cryptographic protection."
+	case "rc4":
+		return "RC4 is an obsolete stream cipher and is not approved for protection."
+	case "aes-ecb":
+		return "ECB reveals repeated plaintext patterns and is not acceptable for general data confidentiality."
+	default:
+		return "SSL and TLS versions earlier than TLS 1.2 are obsolete."
+	}
+}
+
+func newClassicalSummary() map[model.Status]int {
+	return map[model.Status]int{model.Red: 0, model.Yellow: 0, model.Green: 0, model.Gray: 0}
+}
+func newStandardsSummary() map[model.ComplianceStatus]int {
+	return map[model.ComplianceStatus]int{model.ComplianceDisallowed: 0, model.ComplianceDeprecated: 0, model.ComplianceLegacyUse: 0, model.ComplianceAcceptable: 0, model.ComplianceReviewRequired: 0, model.ComplianceNotApplicable: 0}
+}
+func aggregateClassical(summary map[model.Status]int, active int, coverage model.Coverage, errors int) model.Status {
+	if active == 0 {
+		return model.Gray
+	}
+	if summary[model.Red] > 0 {
+		return model.Red
+	}
+	if summary[model.Yellow] > 0 {
+		return model.Yellow
+	}
+	if errors > 0 || !coverage.Complete() || summary[model.Gray] > 0 {
+		return model.Gray
+	}
+	return model.Green
+}
+func aggregateStandards(summary map[model.ComplianceStatus]int, active int, coverage model.Coverage, errors int) model.Status {
+	if active == 0 {
+		return model.Gray
+	}
+	if summary[model.ComplianceDisallowed] > 0 {
+		return model.Red
+	}
+	if summary[model.ComplianceDeprecated] > 0 || summary[model.ComplianceLegacyUse] > 0 {
+		return model.Yellow
+	}
+	if errors > 0 || !coverage.Complete() || summary[model.ComplianceReviewRequired] > 0 {
+		return model.Gray
+	}
+	return model.Green
+}
+func classicalConclusion(status model.Status) string {
+	switch status {
+	case model.Red:
+		return "Classically weak or disallowed cryptography requires remediation."
+	case model.Yellow:
+		return "Deprecated or context-dependent classical cryptography requires a migration or review."
+	case model.Green:
+		return "Recognized cryptography meets the selected classical baseline; implementation details still require operational validation."
+	default:
+		return "Classical posture is incomplete because parameters, coverage, or collection results are insufficient."
+	}
+}
+func standardsConclusion(status model.Status) string {
+	switch status {
+	case model.Red:
+		return "At least one active observation is disallowed by the selected standards profile."
+	case model.Yellow:
+		return "At least one active observation is deprecated or permitted only for legacy use."
+	case model.Green:
+		return "Recognized observations are acceptable under the selected standards profile."
+	default:
+		return "Standards compliance requires additional parameters or complete collection coverage."
+	}
+}

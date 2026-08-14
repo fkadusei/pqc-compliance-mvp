@@ -20,15 +20,19 @@ flowchart LR
   R --> N["Normalized findings + CBOM"]
   C --> N
   T --> N
-  N --> P["Deterministic policy engine"]
+  N --> P["Deterministic PQC policy"]
+  N --> CL["Versioned classical + standards policy"]
   P --> J["JSON report"]
   P --> H["Standalone HTML report"]
   P --> S["Optional SQLite history"]
+  CL --> J
+  CL --> H
+  CL --> S
   P -. authorized event .-> NTF["Notification service (future)"]
   NTF -. templated email .-> AO["Verified asset owner"]
 ```
 
-The reusable engine selects scanners by target capability, aggregates coverage and errors, applies governed suppressions, invokes deterministic policy, and constructs the normalized report. Scanners produce observations, never final compliance claims. CLI, worker, persistence, and presentation adapters remain outside the engine.
+The reusable engine selects scanners by target capability, aggregates coverage and errors, applies governed suppressions, invokes independent deterministic PQC and classical/standards policies, and constructs the normalized report. Scanners produce observations, never final compliance claims. CLI, worker, persistence, and presentation adapters remain outside the engine.
 
 ## Enterprise execution context
 
@@ -60,7 +64,7 @@ Managed SaaS, dedicated managed, customer-cloud/BYOC, on-premises, air-gapped, h
 5. The manifest collector separately inventories recognized declared cryptographic libraries as CBOM components; declarations never become algorithm-use findings.
 6. A marker-only pre-reader reports private-key containers without collecting key bodies.
 7. Findings are grouped into a component-level CBOM.
-8. The reusable engine applies governed suppressions, evaluates RED/YELLOW/GREEN/GRAY with coverage as an input, and constructs report schema 1.4.0.
+8. The reusable engine applies governed suppressions, evaluates PQC readiness independently from classical security and the named NIST standards profile, uses coverage as an input to every aggregate decision, and constructs report schema 1.4.0. RSA-2048 can be classical GREEN while PQC RED; MD5 can be classical RED while not being a PQC risk.
 9. The CLI adapter writes JSON and offline HTML and optionally persists SQLite history. No telemetry occurs; network access exists only for the explicit TLS command.
 
 For hosted execution, the control plane resolves a governed repository integration/ref to an immutable commit, selects content-addressed rules and policy plus an evidence mode, and enqueues a versioned `ScanJob`. A compatible runner requests a lease with the exact ordered ML-DSA-65 and Ed25519 public-key IDs for private keys it controls. PostgreSQL validates and binds that pair to the tenant/job/runner lease. The worker foundation passes only the governed integration/repository/ref/commit to an acquisition adapter, scans a private ephemeral materialization with the reusable engine, deletes source before publication, applies evidence policy, validates the result envelope, signs through an isolated key-custody interface, and durably stores the exact signed object before HTTP upload. The API derives tenant and runner identity from authentication, reloads authoritative job/lease/key state, requires both signatures, and atomically stores the full submission, signer-bound receipt, terminal state, closed lease, and audit event. No new Ed25519-only leases are issued; the legacy endpoint remains solely for pre-migration leases. Failed jobs never masquerade as successful empty reports. A deployable worker process, provider credential resolver, production workload identity/key custody, sandbox controls, and the UI are still pending.
@@ -94,7 +98,8 @@ The hosted target is a portable modular control plane, separate worker, PostgreS
 - No execution of scanned code, dynamic imports, or implicit network access.
 - Bound file sizes, evidence size, recursion scope, timeouts, and future network destinations.
 - Default to GRAY when coverage is absent or incomplete; known vulnerable findings still resolve RED, while mixed classical/PQC inventory resolves YELLOW.
-- Keep collection separate from policy and AI. Decisions must be reproducible and auditable.
+- Keep collection separate from policy and AI. PQC, classical, standards, and coverage decisions must be reproducible, independently explainable, and auditable.
+- Never collapse “quantum-vulnerable,” “classically weak,” and “disallowed under a named profile” into one status. Unknown parameters or incomplete coverage prevent GREEN.
 - Treat suppressions as governed policy inputs with owner, justification, and expiry; preserve suppressed evidence and never suppress private-key findings.
 - Minimize stored evidence, escape report content, and make rule versions visible.
 - Keep notification delivery outside the scanner. Sending requires an authenticated actor, verified recipient, policy check, rate limit, approved template, delivery status, and immutable audit event.

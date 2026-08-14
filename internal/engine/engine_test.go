@@ -79,7 +79,13 @@ func TestRepositoryReportContract(t *testing.T) {
 	}
 	risk.Suppressed = true
 	risk.SuppressionID = "accepted-risk"
+	risk.Classical = &model.ClassicalAssessment{Status: model.Gray, Reason: "The available evidence does not establish all classical-security parameters."}
+	risk.Standards = []model.StandardAssessment{{Profile: "NIST", Version: "SP-800-131A-Rev2+FIPS-186-5", Status: model.ComplianceReviewRequired, Reference: "NIST SP 800-131A Rev. 2", Reason: risk.Classical.Reason}}
+	safe.Classical = &model.ClassicalAssessment{Status: model.Green, Reason: "AES-GCM is an approved authenticated-encryption construction; key size, nonce uniqueness, and tag handling still require validation."}
+	safe.Standards = []model.StandardAssessment{{Profile: "NIST", Version: "SP-800-131A-Rev2+FIPS-186-5", Status: model.ComplianceAcceptable, Reference: "NIST SP 800-38D", Reason: safe.Classical.Reason}}
 	expectedSuppressions := []model.Suppression{{ID: "accepted-risk", RuleID: "rsa", Path: "main.go", Line: 7, Owner: "Security", Justification: "fixture", Expires: "2027-01-01", Used: true}}
+	classicalPosture := &model.ClassicalPosture{Status: model.Green, Conclusion: "Recognized cryptography meets the selected classical baseline; implementation details still require operational validation.", Summary: map[model.Status]int{model.Red: 0, model.Yellow: 0, model.Green: 1, model.Gray: 0}}
+	standardsPosture := &model.StandardsPosture{Profile: "NIST", Version: "SP-800-131A-Rev2+FIPS-186-5", Status: model.Green, Conclusion: "Recognized observations are acceptable under the selected standards profile.", Summary: map[model.ComplianceStatus]int{model.ComplianceDisallowed: 0, model.ComplianceDeprecated: 0, model.ComplianceLegacyUse: 0, model.ComplianceAcceptable: 1, model.ComplianceReviewRequired: 0, model.ComplianceNotApplicable: 0}}
 	expected := model.Report{
 		SchemaVersion: ReportSchemaVersion,
 		ToolVersion:   "test-version",
@@ -87,6 +93,8 @@ func TestRepositoryReportContract(t *testing.T) {
 		Target:        "/work/repository",
 		Asset:         model.Asset{ID: "identity", Name: "Identity Service", Type: "repository", Platform: "Go", LastScanned: generatedAt.UTC(), Owner: owner},
 		Status:        model.Green,
+		Classical:     classicalPosture,
+		Standards:     standardsPosture,
 		Conclusion:    "Readiness is determined from the recognized cryptographic inventory and measured coverage.",
 		Summary:       map[model.Status]int{model.Red: 0, model.Yellow: 0, model.Green: 1, model.Gray: 0},
 		Findings:      []model.Finding{risk, safe},

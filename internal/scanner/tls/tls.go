@@ -95,7 +95,7 @@ func (s Scanner) Scan(ctx context.Context, target scanner.Target) scanner.Result
 	}
 	out.Coverage = model.Coverage{FilesDiscovered: 1, FilesScanned: 1}
 	out.Components = append(out.Components, model.Component{Name: host, Type: "tls-endpoint", Path: target.Endpoint, Algorithms: []string{tlsVersion(state.Version), cryptotls.CipherSuiteName(state.CipherSuite), keyExchange}})
-	out.Findings = append(out.Findings, keyExchangeFinding(target.Endpoint, state.CurveID))
+	out.Findings = append(out.Findings, tlsProtocolFinding(target.Endpoint, state.Version), keyExchangeFinding(target.Endpoint, state.CurveID))
 	for index, cert := range state.PeerCertificates {
 		algorithm, detail := publicKey(cert)
 		role := chainRole(cert, index)
@@ -110,6 +110,22 @@ func (s Scanner) Scan(ctx context.Context, target scanner.Target) scanner.Result
 		})
 	}
 	return out
+}
+
+func tlsProtocolFinding(endpoint string, version uint16) model.Finding {
+	protocol := tlsVersion(version)
+	status := model.Green
+	remediation := "Retain TLS 1.2 or TLS 1.3 and validate the complete cipher-suite and certificate policy."
+	if version < cryptotls.VersionTLS12 {
+		remediation = "Disable obsolete SSL/TLS protocol versions and require an approved TLS 1.2 or TLS 1.3 profile."
+	}
+	sum := sha256.Sum256([]byte(endpoint + ":protocol:" + protocol))
+	return model.Finding{
+		ID: fmt.Sprintf("%x", sum[:8]), RuleID: "tls-protocol", RuleVersion: "1.0.0", Scanner: "tls",
+		Category: "protocol", Algorithm: protocol, Use: "transport-protection", Status: status,
+		Confidence: "HIGH", Detector: "tls-handshake-v1", EvidenceKind: "public-metadata", Location: model.Location{File: endpoint},
+		SemanticFacts: []string{"negotiated-protocol=" + protocol}, Evidence: "Negotiated protocol: " + protocol + ".", Remediation: remediation,
+	}
 }
 
 func keyExchangeFinding(endpoint string, curveID cryptotls.CurveID) model.Finding {
@@ -217,6 +233,10 @@ func tlsVersion(version uint16) string {
 		return "TLS 1.3"
 	case cryptotls.VersionTLS12:
 		return "TLS 1.2"
+	case cryptotls.VersionTLS11:
+		return "TLS 1.1"
+	case cryptotls.VersionTLS10:
+		return "TLS 1.0"
 	default:
 		return fmt.Sprintf("TLS 0x%04x", version)
 	}

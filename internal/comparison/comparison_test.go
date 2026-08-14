@@ -12,14 +12,14 @@ func TestReportsClassifiesFindingAndMetadataChanges(t *testing.T) {
 	changedBefore := model.Finding{ID: "changed", RuleID: "ecc", Status: model.Red}
 	changedAfter := changedBefore
 	changedAfter.Suppressed = true
-	baseline := model.Report{Asset: model.Asset{ID: "asset-1", Name: "API", Platform: "VM", Owner: &model.Owner{Name: "Old Owner"}}, Status: model.Red, Findings: []model.Finding{unchanged, changedBefore, {ID: "resolved", RuleID: "rsa"}}}
-	current := model.Report{Asset: model.Asset{ID: "asset-1", Name: "API", Platform: "Kubernetes", Owner: &model.Owner{Name: "New Owner"}}, Status: model.Yellow, Findings: []model.Finding{unchanged, changedAfter, {ID: "added", RuleID: "ml-kem"}}}
+	baseline := model.Report{Asset: model.Asset{ID: "asset-1", Name: "API", Platform: "VM", Owner: &model.Owner{Name: "Old Owner"}}, Status: model.Red, Classical: &model.ClassicalPosture{Status: model.Red}, Standards: &model.StandardsPosture{Status: model.Red}, Findings: []model.Finding{unchanged, changedBefore, {ID: "resolved", RuleID: "rsa"}}}
+	current := model.Report{Asset: model.Asset{ID: "asset-1", Name: "API", Platform: "Kubernetes", Owner: &model.Owner{Name: "New Owner"}}, Status: model.Yellow, Classical: &model.ClassicalPosture{Status: model.Green}, Standards: &model.StandardsPosture{Status: model.Green}, Findings: []model.Finding{unchanged, changedAfter, {ID: "added", RuleID: "ml-kem"}}}
 
 	result, err := Reports("base", baseline, "current", current)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !result.HasChanges || !result.StatusChanged || result.UnchangedCount != 1 || len(result.Added) != 1 || result.Added[0].ID != "added" || len(result.Resolved) != 1 || result.Resolved[0].ID != "resolved" || len(result.Changed) != 1 || len(result.MetadataChanges) != 2 {
+	if !result.HasChanges || !result.StatusChanged || !result.ClassicalStatusChanged || !result.StandardsStatusChanged || result.BaselineClassicalStatus != model.Red || result.CurrentStandardsStatus != model.Green || result.UnchangedCount != 1 || len(result.Added) != 1 || result.Added[0].ID != "added" || len(result.Resolved) != 1 || result.Resolved[0].ID != "resolved" || len(result.Changed) != 1 || len(result.MetadataChanges) != 2 {
 		t.Fatalf("unexpected comparison: %+v", result)
 	}
 }

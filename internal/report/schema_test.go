@@ -52,3 +52,21 @@ func TestGroupedFindingLocationsValidate(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestClassicalAndStandardsPostureValidate(t *testing.T) {
+	report := model.Report{
+		SchemaVersion: "1.4.0", ToolVersion: "test", GeneratedAt: time.Now().UTC(), Target: "/tmp/repo",
+		Asset: model.Asset{ID: "repo", Name: "Repo", Type: "repository"}, Status: model.Red,
+		Classical: &model.ClassicalPosture{Status: model.Green, Conclusion: "Classical minimum met.", Summary: map[model.Status]int{model.Green: 1}},
+		Standards: &model.StandardsPosture{Profile: "NIST", Version: "SP-800-131A-Rev2+FIPS-186-5", Status: model.Green, Conclusion: "Acceptable.", Summary: map[model.ComplianceStatus]int{model.ComplianceAcceptable: 1}},
+		Summary:   map[model.Status]int{model.Red: 1}, Coverage: model.Coverage{FilesDiscovered: 1, FilesScanned: 1},
+		Findings: []model.Finding{{ID: "f1", RuleID: "rsa", RuleVersion: "1.4.0", Scanner: "repository", Category: "asymmetric", Algorithm: "RSA", QuantumRisk: true, Status: model.Red, Confidence: "HIGH", Detector: "test", EvidenceKind: "code", Location: model.Location{File: "a.go", Line: 3}, Classical: &model.ClassicalAssessment{Status: model.Green, Reason: "RSA-2048 meets the minimum.", StrengthBits: 112}, Standards: []model.StandardAssessment{{Profile: "NIST", Version: "SP-800-131A-Rev2+FIPS-186-5", Status: model.ComplianceAcceptable, Reference: "NIST FIPS 186-5", Reason: "Accepted size."}}}},
+	}
+	body, err := json.Marshal(report)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ValidateJSON(body); err != nil {
+		t.Fatal(err)
+	}
+}

@@ -11,6 +11,45 @@ const (
 	Gray   Status = "GRAY"
 )
 
+type ComplianceStatus string
+
+const (
+	ComplianceDisallowed     ComplianceStatus = "DISALLOWED"
+	ComplianceDeprecated     ComplianceStatus = "DEPRECATED"
+	ComplianceLegacyUse      ComplianceStatus = "LEGACY_USE"
+	ComplianceAcceptable     ComplianceStatus = "ACCEPTABLE"
+	ComplianceReviewRequired ComplianceStatus = "REVIEW_REQUIRED"
+	ComplianceNotApplicable  ComplianceStatus = "NOT_APPLICABLE"
+)
+
+type ClassicalAssessment struct {
+	Status       Status `json:"status"`
+	Reason       string `json:"reason"`
+	StrengthBits int    `json:"security_strength_bits,omitempty"`
+}
+
+type StandardAssessment struct {
+	Profile   string           `json:"profile"`
+	Version   string           `json:"version"`
+	Status    ComplianceStatus `json:"status"`
+	Reference string           `json:"reference"`
+	Reason    string           `json:"reason"`
+}
+
+type ClassicalPosture struct {
+	Status     Status         `json:"status"`
+	Conclusion string         `json:"conclusion"`
+	Summary    map[Status]int `json:"summary"`
+}
+
+type StandardsPosture struct {
+	Profile    string                   `json:"profile"`
+	Version    string                   `json:"version"`
+	Status     Status                   `json:"status"`
+	Conclusion string                   `json:"conclusion"`
+	Summary    map[ComplianceStatus]int `json:"summary"`
+}
+
 type Location struct {
 	File string `json:"file"`
 	Line int    `json:"line,omitempty"`
@@ -32,25 +71,27 @@ type Asset struct {
 }
 
 type Finding struct {
-	ID            string     `json:"id"`
-	RuleID        string     `json:"rule_id"`
-	RuleVersion   string     `json:"rule_version"`
-	Scanner       string     `json:"scanner"`
-	Category      string     `json:"category"`
-	Algorithm     string     `json:"algorithm"`
-	Use           string     `json:"use,omitempty"`
-	QuantumRisk   bool       `json:"quantum_risk"`
-	Status        Status     `json:"status"`
-	Confidence    string     `json:"confidence"`
-	Detector      string     `json:"detector"`
-	EvidenceKind  string     `json:"evidence_kind"`
-	SemanticFacts []string   `json:"semantic_facts,omitempty"`
-	Location      Location   `json:"location"`
-	Locations     []Location `json:"locations,omitempty"`
-	Suppressed    bool       `json:"suppressed,omitempty"`
-	SuppressionID string     `json:"suppression_id,omitempty"`
-	Evidence      string     `json:"evidence,omitempty"`
-	Remediation   string     `json:"remediation,omitempty"`
+	ID            string               `json:"id"`
+	RuleID        string               `json:"rule_id"`
+	RuleVersion   string               `json:"rule_version"`
+	Scanner       string               `json:"scanner"`
+	Category      string               `json:"category"`
+	Algorithm     string               `json:"algorithm"`
+	Use           string               `json:"use,omitempty"`
+	QuantumRisk   bool                 `json:"quantum_risk"`
+	Status        Status               `json:"status"`
+	Confidence    string               `json:"confidence"`
+	Detector      string               `json:"detector"`
+	EvidenceKind  string               `json:"evidence_kind"`
+	SemanticFacts []string             `json:"semantic_facts,omitempty"`
+	Location      Location             `json:"location"`
+	Locations     []Location           `json:"locations,omitempty"`
+	Suppressed    bool                 `json:"suppressed,omitempty"`
+	SuppressionID string               `json:"suppression_id,omitempty"`
+	Evidence      string               `json:"evidence,omitempty"`
+	Remediation   string               `json:"remediation,omitempty"`
+	Classical     *ClassicalAssessment `json:"classical_security,omitempty"`
+	Standards     []StandardAssessment `json:"standards,omitempty"`
 }
 
 type Suppression struct {
@@ -102,17 +143,19 @@ type ScanError struct {
 }
 
 type Report struct {
-	SchemaVersion string         `json:"schema_version"`
-	ToolVersion   string         `json:"tool_version"`
-	GeneratedAt   time.Time      `json:"generated_at"`
-	Target        string         `json:"target"`
-	Asset         Asset          `json:"asset"`
-	Status        Status         `json:"readiness_status"`
-	Conclusion    string         `json:"conclusion,omitempty"`
-	Summary       map[Status]int `json:"summary"`
-	Findings      []Finding      `json:"findings"`
-	CBOM          []Component    `json:"cbom"`
-	Coverage      Coverage       `json:"coverage"`
-	Suppressions  []Suppression  `json:"suppressions,omitempty"`
-	Errors        []ScanError    `json:"errors,omitempty"`
+	SchemaVersion string            `json:"schema_version"`
+	ToolVersion   string            `json:"tool_version"`
+	GeneratedAt   time.Time         `json:"generated_at"`
+	Target        string            `json:"target"`
+	Asset         Asset             `json:"asset"`
+	Status        Status            `json:"readiness_status"`
+	Classical     *ClassicalPosture `json:"classical_posture,omitempty"`
+	Standards     *StandardsPosture `json:"standards_compliance,omitempty"`
+	Conclusion    string            `json:"conclusion,omitempty"`
+	Summary       map[Status]int    `json:"summary"`
+	Findings      []Finding         `json:"findings"`
+	CBOM          []Component       `json:"cbom"`
+	Coverage      Coverage          `json:"coverage"`
+	Suppressions  []Suppression     `json:"suppressions,omitempty"`
+	Errors        []ScanError       `json:"errors,omitempty"`
 }
