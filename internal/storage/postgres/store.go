@@ -2,7 +2,6 @@ package postgres
 
 import (
 	"context"
-	"crypto/ed25519"
 	"crypto/rand"
 	"database/sql"
 	"encoding/hex"
@@ -19,6 +18,7 @@ import (
 var (
 	ErrNoJobAvailable = errors.New("postgres control plane: no compatible job available")
 	ErrNotFound       = errors.New("postgres control plane: record not found")
+	ErrConflict       = errors.New("postgres control plane: record conflicts with existing state")
 	ErrRunnerNotReady = errors.New("postgres control plane: runner has no active registered verification key")
 	ErrInvalidInput   = errors.New("postgres control plane: invalid input")
 
@@ -198,12 +198,64 @@ func (s *Store) RegisterRunnerKey(ctx context.Context, actorID string, key execu
 		) VALUES($1,$2,$3,$4,$5,$6,$7,$8)`, key.OrganizationID, key.RunnerID, key.KeyID,
 			key.Algorithm, []byte(key.PublicKey), key.ValidFrom, key.ValidUntil, nullableTime(key.RevokedAt))
 		if err != nil {
+			if hasSQLState(err, "23505") {
+				return fmt.Errorf("register runner key: immutable key id already exists: %w", ErrConflict)
+			}
 			return fmt.Errorf("register runner key: %w", err)
 		}
 		return insertAudit(ctx, tx, key.OrganizationID, "user", actorID, "runner_key.registered", "runner_key", key.RunnerID+":"+key.KeyID,
 			map[string]any{"runner_id": key.RunnerID, "key_id": key.KeyID, "algorithm": key.Algorithm,
 				"valid_from": key.ValidFrom, "valid_until": key.ValidUntil})
 	})
+}
+
+// RevokeRunnerKey marks a public verification key unusable without deleting
+// the audit and receipt relationships that refer to it. Repeating the request
+// returns the original revocation time and does not create another audit event.
+func (s *Store) RevokeRunnerKey(ctx context.Context, organizationID, actorID, runnerID, keyID string, revokedAt time.Time) (time.Time, error) {
+	if err := validateOrganizationID(organizationID); err != nil {
+		return time.Time{}, invalidInput(err)
+	}
+	if !actorIDPattern.MatchString(actorID) || !runnerIDPattern.MatchString(runnerID) || !runnerIDPattern.MatchString(keyID) {
+		return time.Time{}, invalidInput(errors.New("postgres control plane: invalid actor, runner, or key id"))
+	}
+	if revokedAt.IsZero() || !isUTC(revokedAt) {
+		return time.Time{}, invalidInput(errors.New("postgres control plane: revocation time must be a non-zero UTC timestamp"))
+	}
+	var result time.Time
+	err := s.withTenantTx(ctx, organizationID, sql.LevelSerializable, func(tx *sql.Tx) error {
+		err := tx.QueryRowContext(ctx, `UPDATE runner_keys SET revoked_at=$4
+			WHERE organization_id=$1 AND runner_id=$2 AND key_id=$3 AND revoked_at IS NULL
+			RETURNING revoked_at`, organizationID, runnerID, keyID, revokedAt).Scan(&result)
+		if err == nil {
+			if err := insertAudit(ctx, tx, organizationID, "user", actorID, "runner_key.revoked", "runner_key", runnerID+":"+keyID,
+				map[string]any{"runner_id": runnerID, "key_id": keyID, "revoked_at": revokedAt}); err != nil {
+				return err
+			}
+			return nil
+		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("revoke runner key: %w", err)
+		}
+		var existing sql.NullTime
+		err = tx.QueryRowContext(ctx, `SELECT revoked_at FROM runner_keys
+			WHERE organization_id=$1 AND runner_id=$2 AND key_id=$3`, organizationID, runnerID, keyID).Scan(&existing)
+		if errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("revoke runner key: %w", ErrNotFound)
+		}
+		if err != nil {
+			return fmt.Errorf("revoke runner key: load existing state: %w", err)
+		}
+		if !existing.Valid {
+			return errors.New("revoke runner key: key state changed concurrently")
+		}
+		result = existing.Time
+		return nil
+	})
+	if err != nil {
+		return time.Time{}, err
+	}
+	return result.UTC(), nil
 }
 
 // LeaseNextJob expires stale work and atomically acquires the oldest compatible
@@ -470,6 +522,11 @@ func isRetryableTransactionError(err error) bool {
 	}
 }
 
+func hasSQLState(err error, code string) bool {
+	var state sqlStateError
+	return errors.As(err, &state) && state.SQLState() == code
+}
+
 func loadLease(ctx context.Context, tx *sql.Tx, organizationID, leaseID string) (execution.ResultLease, int64, error) {
 	var lease execution.ResultLease
 	var attempt int64
@@ -506,7 +563,7 @@ func loadRunnerKey(ctx context.Context, tx *sql.Tx, organizationID, runnerID, ke
 	if err != nil {
 		return execution.RunnerVerificationKey{}, fmt.Errorf("accept result: load runner key: %w", err)
 	}
-	key.PublicKey = ed25519.PublicKey(append([]byte(nil), publicKey...))
+	key.PublicKey = append([]byte(nil), publicKey...)
 	key.ValidFrom = key.ValidFrom.UTC()
 	key.ValidUntil = key.ValidUntil.UTC()
 	if revokedAt.Valid {
@@ -597,8 +654,8 @@ func validateRunnerKey(key execution.RunnerVerificationKey) error {
 	if !runnerIDPattern.MatchString(key.RunnerID) || !runnerIDPattern.MatchString(key.KeyID) {
 		return errors.New("postgres control plane: invalid runner or key id")
 	}
-	if key.Algorithm != execution.SignatureEd25519 || len(key.PublicKey) != ed25519.PublicKeySize {
-		return errors.New("postgres control plane: runner key must be an Ed25519 public key")
+	if err := execution.ValidateRunnerPublicKey(key.Algorithm, key.PublicKey); err != nil {
+		return fmt.Errorf("postgres control plane: invalid runner public key: %w", err)
 	}
 	if key.ValidFrom.IsZero() || key.ValidUntil.IsZero() || !isUTC(key.ValidFrom) || !isUTC(key.ValidUntil) || !key.ValidUntil.After(key.ValidFrom) {
 		return errors.New("postgres control plane: runner key validity must use ordered non-zero UTC timestamps")

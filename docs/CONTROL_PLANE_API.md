@@ -12,7 +12,7 @@ Version 0.24 adds the first executable HTTP boundary over the PostgreSQL control
 - PostgreSQL row-level security remains defense in depth. The API authorization decision is the primary tenant boundary.
 - JSON bodies are strict and bounded. Unknown fields, trailing JSON values, unsupported media types, and oversized requests fail closed.
 - Result content still requires the v1 signed Ed25519 submission and active lease. Transport authentication does not replace content authentication.
-- Private runner keys are never accepted. The key registration endpoint accepts a public Ed25519 key only.
+- Private runner keys are never accepted. The key registration endpoint accepts only a public Ed25519 or ML-DSA-65 key whose decoded size matches its declared algorithm.
 
 Every response is `application/json` except an empty `204` lease response. Errors have a stable `error.code`, a generic message, and `request_id`. Responses use `Cache-Control: no-store`, a restrictive content security policy, and `X-Content-Type-Options: nosniff`.
 
@@ -60,11 +60,14 @@ Use only disposable development tokens. Do not put a token directly on a command
 | `GET /healthz` | Public | Process liveness only; it does not disclose tenant or database state |
 | `PUT /v1/assets/{asset_id}` | Organization administrator | Create/update governed asset and person owner |
 | `POST /v1/scan-jobs` | Organization administrator | Create a server-authored immutable queued job from a governed asset |
-| `POST /v1/runners/{runner_id}/keys` | Organization administrator | Register one Ed25519 public verification key |
+| `POST /v1/runners/{runner_id}/keys` | Organization administrator | Register one Ed25519 or ML-DSA-65 public verification key |
+| `POST /v1/runners/{runner_id}/keys/{key_id}/revoke` | Organization administrator | Idempotently revoke one registered public key; body must be `{}` |
 | `POST /v1/runner/leases` | Runner | Lease the oldest compatible job for the authenticated runner |
 | `POST /v1/runner/results` | Runner | Verify and atomically accept a signed result submission |
 
 `POST /v1/scan-jobs` intentionally omits `organization_id`, `job_id`, `requested_at`, `requested_by`, and the asset/owner snapshot. The server supplies those fields. `POST /v1/runner/leases` intentionally omits `organization_id` and `runner_id`.
+
+Runner public-key registration accepts algorithm `Ed25519` with exactly 32 decoded bytes or `ML-DSA-65` with exactly 1,952 decoded bytes. Algorithm substitution, unsupported algorithms, malformed base64, wrong sizes, and private-key-sized values fail before storage. Key IDs are immutable: reuse returns stable HTTP `409`; rotate by registering a different key ID and then revoke the retired key. Revocation time is server-authored, organization/actor identity comes from the authenticated administrator, and repeated revocation returns the original timestamp without duplicating its audit event. Registration and revocation responses never echo public or private key material.
 
 ## Configuration
 

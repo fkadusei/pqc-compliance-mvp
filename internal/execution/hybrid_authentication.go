@@ -19,6 +19,29 @@ const (
 
 var hybridSignatureContext = []byte("pqcscan-result-submission-v1")
 
+// ValidateRunnerPublicKey enforces the algorithm-to-encoding contract used at
+// every runner-key registration boundary. It accepts public verification keys
+// only; private key encodings are a different size and are never persisted.
+func ValidateRunnerPublicKey(algorithm string, publicKey []byte) error {
+	switch algorithm {
+	case SignatureEd25519:
+		if len(publicKey) != ed25519.PublicKeySize {
+			return errors.New("validate runner public key: Ed25519 keys must be 32 bytes")
+		}
+	case SignatureMLDSA65:
+		if len(publicKey) != mldsa65.PublicKeySize {
+			return fmt.Errorf("validate runner public key: ML-DSA-65 keys must be %d bytes", mldsa65.PublicKeySize)
+		}
+		var parsed mldsa65.PublicKey
+		if err := parsed.UnmarshalBinary(publicKey); err != nil {
+			return fmt.Errorf("validate runner public key: decode ML-DSA-65 key: %w", err)
+		}
+	default:
+		return errors.New("validate runner public key: unsupported signature algorithm")
+	}
+	return nil
+}
+
 //go:embed scan-result-submission-hybrid.schema.json
 var hybridSubmissionSchemaBytes []byte
 

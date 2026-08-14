@@ -55,7 +55,7 @@ type RunnerVerificationKey struct {
 	RunnerID       string
 	KeyID          string
 	Algorithm      string
-	PublicKey      ed25519.PublicKey
+	PublicKey      []byte
 	ValidFrom      time.Time
 	ValidUntil     time.Time
 	RevokedAt      time.Time
@@ -189,7 +189,7 @@ func AcceptResultSubmission(input AcceptanceInput, submission ResultSubmission) 
 	if err != nil {
 		return AcceptanceDecision{}, err
 	}
-	if !ed25519.Verify(input.Key.PublicKey, claims, submission.Signature) {
+	if !ed25519.Verify(ed25519.PublicKey(input.Key.PublicKey), claims, submission.Signature) {
 		return AcceptanceDecision{}, errors.New("accept result submission: invalid signature")
 	}
 	submissionDigest := digestBytes(claims)
@@ -275,7 +275,7 @@ func validateAcceptanceInput(input AcceptanceInput) error {
 	if input.Lease.ID == "" || input.Lease.Attempt == 0 || input.Lease.AcquiredAt.IsZero() || input.Lease.ExpiresAt.IsZero() || !isUTC(input.Lease.AcquiredAt) || !isUTC(input.Lease.ExpiresAt) || !input.Lease.ExpiresAt.After(input.Lease.AcquiredAt) {
 		return errors.New("accept result submission: authoritative lease is invalid")
 	}
-	if len(input.Key.PublicKey) != ed25519.PublicKeySize || input.Key.KeyID == "" || input.Key.ValidFrom.IsZero() || input.Key.ValidUntil.IsZero() || !isUTC(input.Key.ValidFrom) || !isUTC(input.Key.ValidUntil) || !input.Key.ValidUntil.After(input.Key.ValidFrom) {
+	if input.Key.Algorithm != SignatureEd25519 || ValidateRunnerPublicKey(input.Key.Algorithm, input.Key.PublicKey) != nil || input.Key.KeyID == "" || input.Key.ValidFrom.IsZero() || input.Key.ValidUntil.IsZero() || !isUTC(input.Key.ValidFrom) || !isUTC(input.Key.ValidUntil) || !input.Key.ValidUntil.After(input.Key.ValidFrom) {
 		return errors.New("accept result submission: runner verification key is invalid")
 	}
 	if !input.Key.RevokedAt.IsZero() && !isUTC(input.Key.RevokedAt) {

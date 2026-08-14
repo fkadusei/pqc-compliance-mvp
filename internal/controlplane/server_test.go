@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/cloudflare/circl/sign/mldsa/mldsa65"
 	"github.com/example/pqcscan/internal/execution"
 	"github.com/example/pqcscan/internal/model"
 	"github.com/example/pqcscan/internal/storage/postgres"
@@ -20,25 +21,34 @@ import (
 const testDigest = "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 
 type fakeStore struct {
-	asset              execution.AssetContext
-	upsertOrganization string
-	upsertActor        string
-	upsertAsset        execution.AssetContext
-	getAssetOrg        string
-	createdJob         execution.ScanJob
-	registeredActor    string
-	registeredKey      execution.RunnerVerificationKey
-	leaseOrg           string
-	leaseRunner        string
-	leaseVersion       string
-	leaseMode          execution.ExecutionMode
-	leaseTTL           time.Duration
-	leaseResult        postgres.LeasedJob
-	leaseErr           error
-	acceptedOrg        string
-	acceptedSubmission execution.ResultSubmission
-	acceptDecision     execution.AcceptanceDecision
-	acceptErr          error
+	asset               execution.AssetContext
+	upsertOrganization  string
+	upsertActor         string
+	upsertAsset         execution.AssetContext
+	getAssetOrg         string
+	createdJob          execution.ScanJob
+	registeredActor     string
+	registeredKey       execution.RunnerVerificationKey
+	registerCalls       int
+	registerErr         error
+	revokedOrganization string
+	revokedActor        string
+	revokedRunner       string
+	revokedKey          string
+	revokedAt           time.Time
+	revokeResult        time.Time
+	revokeErr           error
+	leaseOrg            string
+	leaseRunner         string
+	leaseVersion        string
+	leaseMode           execution.ExecutionMode
+	leaseTTL            time.Duration
+	leaseResult         postgres.LeasedJob
+	leaseErr            error
+	acceptedOrg         string
+	acceptedSubmission  execution.ResultSubmission
+	acceptDecision      execution.AcceptanceDecision
+	acceptErr           error
 }
 
 func (f *fakeStore) UpsertAsset(_ context.Context, organizationID, actorID string, asset execution.AssetContext) error {
@@ -57,8 +67,16 @@ func (f *fakeStore) CreateJob(_ context.Context, job execution.ScanJob) error {
 	return nil
 }
 func (f *fakeStore) RegisterRunnerKey(_ context.Context, actorID string, key execution.RunnerVerificationKey) error {
+	f.registerCalls++
 	f.registeredActor, f.registeredKey = actorID, key
-	return nil
+	return f.registerErr
+}
+func (f *fakeStore) RevokeRunnerKey(_ context.Context, organizationID, actorID, runnerID, keyID string, revokedAt time.Time) (time.Time, error) {
+	f.revokedOrganization, f.revokedActor, f.revokedRunner, f.revokedKey, f.revokedAt = organizationID, actorID, runnerID, keyID, revokedAt
+	if f.revokeResult.IsZero() {
+		f.revokeResult = revokedAt
+	}
+	return f.revokeResult, f.revokeErr
 }
 func (f *fakeStore) LeaseNextJob(_ context.Context, organizationID, runnerID, runnerVersion string, mode execution.ExecutionMode, _ time.Time, ttl time.Duration, _ execution.CompatibilityPolicy) (postgres.LeasedJob, error) {
 	f.leaseOrg, f.leaseRunner, f.leaseVersion, f.leaseMode, f.leaseTTL = organizationID, runnerID, runnerVersion, mode, ttl
@@ -201,6 +219,61 @@ func TestRunnerKeyRegistrationIsPublicOnlyAndBoundToAdminActor(t *testing.T) {
 	if strings.Contains(response.Body.String(), "public_key") || strings.Contains(response.Body.String(), "private") {
 		t.Fatalf("key material appeared in response: %s", response.Body.String())
 	}
+
+	mlPublic, mlPrivate := deterministicAPIKeyPair()
+	response = performJSON(t, api.server, http.MethodPost, "/v1/runners/runner-001/keys", api.adminToken, map[string]any{
+		"key_id": "ml-key-001", "algorithm": execution.SignatureMLDSA65,
+		"public_key_base64": base64.StdEncoding.EncodeToString(mlPublic.Bytes()),
+		"valid_from":        api.now.Add(-time.Hour), "valid_until": api.now.Add(time.Hour),
+	})
+	if response.Code != http.StatusCreated || api.store.registeredKey.Algorithm != execution.SignatureMLDSA65 || !bytes.Equal(api.store.registeredKey.PublicKey, mlPublic.Bytes()) {
+		t.Fatalf("ML-DSA-65 registration failed: status=%d body=%s key=%+v", response.Code, response.Body.String(), api.store.registeredKey)
+	}
+	response = performJSON(t, api.server, http.MethodPost, "/v1/runners/runner-001/keys", api.adminToken, map[string]any{
+		"key_id": "forbidden-private-key", "algorithm": execution.SignatureMLDSA65,
+		"public_key_base64": base64.StdEncoding.EncodeToString(mlPrivate.Bytes()),
+		"valid_from":        api.now.Add(-time.Hour), "valid_until": api.now.Add(time.Hour),
+	})
+	if response.Code != http.StatusBadRequest || api.store.registerCalls != 2 || strings.Contains(response.Body.String(), base64.StdEncoding.EncodeToString(mlPrivate.Bytes())) {
+		t.Fatalf("private key encoding was not rejected safely before storage: status=%d calls=%d body=%s", response.Code, api.store.registerCalls, response.Body.String())
+	}
+}
+
+func TestRunnerKeyRevocationIsIdempotentStoreOperationBoundToAdminActor(t *testing.T) {
+	api := newTestAPI(t)
+	response := performJSON(t, api.server, http.MethodPost, "/v1/runners/runner-001/keys/ml-key-001/revoke", api.adminToken, map[string]any{})
+	if response.Code != http.StatusOK {
+		t.Fatalf("status=%d body=%s", response.Code, response.Body.String())
+	}
+	if api.store.revokedOrganization != "org-001" || api.store.revokedActor != "user-001" || api.store.revokedRunner != "runner-001" || api.store.revokedKey != "ml-key-001" || !api.store.revokedAt.Equal(api.now) {
+		t.Fatalf("revocation was not authority-bound: %+v", api.store)
+	}
+	response = performJSON(t, api.server, http.MethodPost, "/v1/runners/runner-001/keys/ml-key-001/revoke", api.runnerToken, map[string]any{})
+	if response.Code != http.StatusForbidden {
+		t.Fatalf("runner principal revoked a key: status=%d body=%s", response.Code, response.Body.String())
+	}
+}
+
+func TestRunnerKeyRegistrationConflictIsStable(t *testing.T) {
+	api := newTestAPI(t)
+	api.store.registerErr = postgres.ErrConflict
+	publicKey := ed25519.NewKeyFromSeed(bytes.Repeat([]byte{0x22}, ed25519.SeedSize)).Public().(ed25519.PublicKey)
+	response := performJSON(t, api.server, http.MethodPost, "/v1/runners/runner-001/keys", api.adminToken, map[string]any{
+		"key_id": "key-001", "algorithm": execution.SignatureEd25519,
+		"public_key_base64": base64.StdEncoding.EncodeToString(publicKey),
+		"valid_from":        api.now.Add(-time.Hour), "valid_until": api.now.Add(time.Hour),
+	})
+	if response.Code != http.StatusConflict || !strings.Contains(response.Body.String(), `"code":"conflict"`) {
+		t.Fatalf("status=%d body=%s", response.Code, response.Body.String())
+	}
+}
+
+func deterministicAPIKeyPair() (*mldsa65.PublicKey, *mldsa65.PrivateKey) {
+	var seed [mldsa65.SeedSize]byte
+	for index := range seed {
+		seed[index] = byte(index + 11)
+	}
+	return mldsa65.NewKeyFromSeed(&seed)
 }
 
 func TestResultRejectsCrossTenantAndRunnerBeforeStore(t *testing.T) {

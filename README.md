@@ -1,6 +1,6 @@
 # PQC Compliance MVP
 
-`pqcscan` is a deliberately small, local-first cryptographic inventory and post-quantum readiness scanner. Version 0.24.0 adds the first authenticated organization-scoped HTTP service over the PostgreSQL control-plane foundation. Admin and runner identities are separated, tenant/actor fields are server-authored, requests are strict and bounded, and signed result acceptance remains deterministic. The next execution-contract revision now has an additive, tested `ML-DSA-65+Ed25519-v1` hybrid submission foundation; the v1.0 Ed25519 API/PostgreSQL path remains active until the multi-key persistence migration is complete. Local CLI behavior, report schema 1.4.0, and readiness policy remain unchanged.
+`pqcscan` is a deliberately small, local-first cryptographic inventory and post-quantum readiness scanner. Version 0.24.0 adds the first authenticated organization-scoped HTTP service over the PostgreSQL control-plane foundation. Admin and runner identities are separated, tenant/actor fields are server-authored, requests are strict and bounded, and signed result acceptance remains deterministic. The next execution-contract revision has an additive, tested `ML-DSA-65+Ed25519-v1` hybrid submission foundation, and the runner-key registry now accepts size-bound public keys for both algorithms with audited idempotent revocation. The v1.0 Ed25519 result endpoint remains active until hybrid receipts and atomic acceptance migrate. Local CLI behavior, report schema 1.4.0, and readiness policy remain unchanged.
 
 ## Status model
 

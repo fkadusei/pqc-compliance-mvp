@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/cloudflare/circl/sign/mldsa/mldsa65"
 	"github.com/example/pqcscan/internal/execution"
 )
 
@@ -81,6 +82,17 @@ func TestRunnerKeyValidation(t *testing.T) {
 	if err := validateRunnerKey(valid); err != nil {
 		t.Fatal(err)
 	}
+	mlPublic, _, err := mldsa65.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mlValid := valid
+	mlValid.KeyID = "ml-key-001"
+	mlValid.Algorithm = execution.SignatureMLDSA65
+	mlValid.PublicKey = mlPublic.Bytes()
+	if err := validateRunnerKey(mlValid); err != nil {
+		t.Fatal(err)
+	}
 	invalid := valid
 	invalid.PublicKey = invalid.PublicKey[:10]
 	if err := validateRunnerKey(invalid); err == nil || !strings.Contains(err.Error(), "Ed25519") {
@@ -90,6 +102,11 @@ func TestRunnerKeyValidation(t *testing.T) {
 	invalid.ValidUntil = invalid.ValidFrom
 	if err := validateRunnerKey(invalid); err == nil || !strings.Contains(err.Error(), "validity") {
 		t.Fatalf("invalid key chronology unexpectedly accepted: %v", err)
+	}
+	invalid = mlValid
+	invalid.PublicKey = invalid.PublicKey[:100]
+	if err := validateRunnerKey(invalid); err == nil || !strings.Contains(err.Error(), "ML-DSA-65") {
+		t.Fatalf("invalid ML-DSA-65 public key unexpectedly accepted: %v", err)
 	}
 }
 
@@ -127,5 +144,8 @@ func TestRetryableTransactionErrors(t *testing.T) {
 	}
 	if isRetryableTransactionError(testSQLStateError("23505")) || isRetryableTransactionError(errors.New("plain error")) {
 		t.Fatal("non-transaction error was marked retryable")
+	}
+	if !hasSQLState(fmt.Errorf("wrapped: %w", testSQLStateError("23505")), "23505") || hasSQLState(testSQLStateError("23505"), "40001") || hasSQLState(errors.New("plain error"), "23505") {
+		t.Fatal("SQLSTATE matching contract failed")
 	}
 }

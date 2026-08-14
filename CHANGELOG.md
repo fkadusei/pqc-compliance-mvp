@@ -6,6 +6,8 @@
 - Added real FIPS 204 ML-DSA-65 signing and verification through pinned Cloudflare CIRCL v1.6.3, with fixed domain separation and the existing Ed25519 component over identical canonical claims.
 - Added strict schema/round-trip, component tamper, envelope tamper, profile substitution, signer-order, race, non-cgo, and documented-schema drift coverage.
 - Added ADR 0030 and documented the controlled migration from the transitional v1.0 API/PostgreSQL path to multi-key registration and atomic hybrid acceptance.
+- Added algorithm-bound Ed25519 and ML-DSA-65 public-key registration across the API, execution model, and PostgreSQL migration, rejecting unsupported, mismatched, truncated, and private-key-sized inputs.
+- Added immutable key rotation by new key ID plus tenant-scoped, server-timestamped, idempotent revocation with one administrator-bound audit event and live integration coverage.
 
 ## 0.24.0 — 2026-08-10
 
