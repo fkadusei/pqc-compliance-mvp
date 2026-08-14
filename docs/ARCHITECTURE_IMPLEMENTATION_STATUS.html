@@ -290,7 +290,7 @@
           <div class="row">
             <article class="node evaluation wide"><span class="status">IMPLEMENTED · EVALUATION DEPLOYMENT</span><h3>Supervised one-job worker</h3><p>Heartbeat · cancellation · retry/dead-letter · runtime/workspace/outbox quotas · readiness and metrics</p></article>
             <div class="arrow evaluation-flow">→</div>
-            <article class="node evaluation"><span class="status">LOCAL + GITHUB ADAPTERS IMPLEMENTED</span><h3>Immutable acquisition</h3><p>Governed repository mapping · exact Git objects · short-lived broker token · no job transport authority · cleanup</p></article>
+            <article class="node evaluation"><span class="status">ADAPTER + ISSUER IMPLEMENTED</span><h3>Immutable acquisition</h3><p>Governed repository mapping · exact Git objects · isolated one-repo/read-only token broker · no job transport authority · cleanup</p></article>
             <div class="arrow">→</div>
             <article class="node built wide"><span class="status">PORTABLE CORE IMPLEMENTED</span><h3>Reusable Go scan engine</h3><p>Bounded repo, manifest, certificate and TLS collection · Tree-sitter/AST + safe fallback</p></article>
             <div class="arrow">→</div>
@@ -343,7 +343,7 @@
         <h3>Implemented for controlled evaluation</h3>
         <ul>
           <li>Static bearer authentication instead of federated user and workload identity</li>
-          <li>Local Git and GitHub API acquisition; GitHub token issuance is represented by a private broker contract, not yet a deployable issuer service</li>
+          <li>Local Git, GitHub API acquisition, and isolated token issuance; broker App signing uses an evaluation-only RSA file instead of non-exportable custody</li>
           <li>Development file signing instead of non-exportable KMS/HSM/Vault custody</li>
           <li>Local PostgreSQL Compose and hardened worker container instead of production deployment packages</li>
           <li>Minimal unauthenticated probes intended for loopback or protected infrastructure networks</li>
@@ -352,7 +352,7 @@
       <article class="status-card future">
         <h3>Remaining production work</h3>
         <ul>
-          <li>Audited GitHub App token-issuer service and later demand-driven GitLab/Bitbucket/Azure DevOps adapters</li>
+          <li>Production KMS/HSM/Vault broker signing, authenticated peer identity, immutable audit, and later demand-driven provider adapters</li>
           <li>OIDC/SAML, workload identity/mTLS, KMS/HSM signing, restricted egress, and production sandbox enforcement</li>
           <li>Authenticated observability, signed OCI images, Helm/OpenShift, on-premises and air-gap packaging</li>
           <li>Signed CryptoDB/policy activation, container and CI/CD collectors, and stronger semantic dataflow</li>

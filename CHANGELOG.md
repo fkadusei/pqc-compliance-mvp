@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Added `pqcscan-credential-broker`, an isolated Unix-socket GitHub App installation-token service. Governed mappings bind integration/repository IDs to one installation and numeric repository; every provider request explicitly contains one repository ID and contents-read permission.
+- Added a replaceable RS256 App-digest signer, GitHub-compliant bounded JWT claims, exact returned permission/repository verification, per-repository memory-only token caching, bounded concurrency/HTTP, fail-closed token-free audit, strict configuration, build target, mock end-to-end worker/broker/provider coverage, ADR 0043, and an operations guide.
+- Added the explicit evaluation-only `development_rsa_file` broker signer with bounded stable `0600` key loading and weak/wrong/symlink/public-file rejection. GitHub mandates RSA App JWTs; PQCScan results remain hybrid ML-DSA-65 plus Ed25519. Production non-exportable App custody and authenticated broker peers remain required.
+
 - Added a governed `github_api` repository acquisition adapter alongside `local_git`. Operator-owned integration/repository mappings select the provider repository; jobs cannot supply URLs, accounts, paths, tokens, or permissions.
 - Added a closed contents-read credential contract and strict private Unix-socket broker client. Opaque short-lived tokens are validated, cached only in memory, refreshed near expiry, withheld from errors/logs/storage, and never require the worker to ingest a GitHub App private key.
 - Added exact Git commit/tree traversal and streamed blob object-identity verification with redirect, truncation, substitution, traversal, symlink, submodule, duplicate, quota, and secret-leak adversarial tests; added GitHub.com/GHES-compatible base URLs and a closed reviewed API-version set, ADR 0042, and updated architecture/operations/threat documentation. The production token-issuer service and workload-authenticated broker channel remain follow-up work.
