@@ -55,7 +55,7 @@ This is the maintained execution queue. `BACKLOG.md` contains the longer product
 
 - [x] Hybrid result-submission contract foundation: strict schema 1.1.0, real ML-DSA-65 plus Ed25519 all-of signing/verification, domain separation, tamper tests, and pinned provider
 - [x] Migrate runner-key registration and PostgreSQL constraints to algorithm-bound Ed25519/ML-DSA-65 public keys with rotation and audited idempotent revocation
-- [ ] Migrate leasing eligibility, API result upload, receipts, and atomic acceptance to require the `ML-DSA-65+Ed25519-v1` profile
+- [x] Migrate leasing eligibility, API result upload, receipts, and atomic acceptance to require the `ML-DSA-65+Ed25519-v1` profile, with lease-bound ordered key pairs and legacy downgrade rejection
 - [ ] SARIF output and configurable CI exit policy
 - [ ] Container image and CI/CD scanners
 - [ ] Signed CryptoDB bundles and policy profiles

@@ -72,7 +72,7 @@ func TestPostgresControlPlaneLifecycle(t *testing.T) {
 		mlSeedOne[index], mlSeedTwo[index] = byte(index+1), byte(index+2)
 	}
 	mlPublicOne, _ := mldsa65.NewKeyFromSeed(&mlSeedOne)
-	mlPublicTwo, _ := mldsa65.NewKeyFromSeed(&mlSeedTwo)
+	mlPublicTwo, mlPrivateTwo := mldsa65.NewKeyFromSeed(&mlSeedTwo)
 	for _, key := range []execution.RunnerVerificationKey{
 		{OrganizationID: organizationID, RunnerID: envelope.Runner.ID, KeyID: "integration-ml-key-001", Algorithm: execution.SignatureMLDSA65, PublicKey: mlPublicOne.Bytes(), ValidFrom: inputTime.Add(-time.Hour), ValidUntil: inputTime.Add(time.Hour)},
 		{OrganizationID: organizationID, RunnerID: envelope.Runner.ID, KeyID: "integration-ml-key-002", Algorithm: execution.SignatureMLDSA65, PublicKey: mlPublicTwo.Bytes(), ValidFrom: inputTime.Add(-time.Hour), ValidUntil: inputTime.Add(2 * time.Hour)},
@@ -106,12 +106,13 @@ func TestPostgresControlPlaneLifecycle(t *testing.T) {
 		RunnerVersions:       []string{envelope.Runner.Version},
 		MaxClockSkew:         30 * time.Second,
 	}
+	signers := execution.HybridSignatureKeyRefs("integration-ml-key-002", verificationKey.KeyID)
 	leased, err := store.LeaseNextJob(ctx, organizationID, envelope.Runner.ID, envelope.Runner.Version,
-		execution.ExecutionManaged, inputTime, 5*time.Minute, compatibility)
+		execution.ExecutionManaged, execution.HybridSignatureProfile, signers[:], inputTime, 5*time.Minute, compatibility)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if leased.Job.JobID != job.JobID || leased.Lease.Attempt != 1 || !leased.Lease.Active {
+	if leased.Job.JobID != job.JobID || leased.Lease.Attempt != 1 || !leased.Lease.Active || leased.Lease.SignatureProfile != execution.HybridSignatureProfile || leased.Lease.Signers != signers {
 		t.Fatalf("unexpected lease: %+v", leased)
 	}
 
@@ -119,20 +120,29 @@ func TestPostgresControlPlaneLifecycle(t *testing.T) {
 	envelope.CompletedAt = inputTime.Add(time.Minute)
 	envelope.Report.GeneratedAt = envelope.CompletedAt
 	envelope.Report.Asset.LastScanned = envelope.CompletedAt
-	submission, err := execution.SignResultSubmission(privateKey, leased.Lease.ID, leased.Lease.Attempt,
-		strings.Repeat("a", 32), verificationKey.KeyID, envelope.CompletedAt.Add(time.Second), envelope)
+	submission, err := execution.SignHybridResultSubmission(mlPrivateTwo, privateKey, leased.Lease.ID, leased.Lease.Attempt,
+		strings.Repeat("a", 32), signers[0].KeyID, signers[1].KeyID, envelope.CompletedAt.Add(time.Second), envelope)
 	if err != nil {
 		t.Fatal(err)
 	}
+	legacySubmission, err := execution.SignResultSubmission(privateKey, leased.Lease.ID, leased.Lease.Attempt,
+		strings.Repeat("b", 32), verificationKey.KeyID, envelope.CompletedAt.Add(time.Second), envelope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.AcceptResult(ctx, organizationID, legacySubmission, inputTime.Add(2*time.Minute), compatibility); !errors.Is(err, ErrInvalidInput) {
+		t.Fatalf("legacy downgrade against hybrid lease error=%v", err)
+	}
+	assertJobPersistence(t, ctx, appDB, organizationID, job.JobID, execution.JobRunning, true, 0)
 
 	tampered := submission
 	tampered.Envelope.Report.Conclusion = "tampered without resigning"
-	if _, err := store.AcceptResult(ctx, organizationID, tampered, inputTime.Add(2*time.Minute), compatibility); err == nil {
+	if _, err := store.AcceptHybridResult(ctx, organizationID, tampered, inputTime.Add(2*time.Minute), compatibility); err == nil {
 		t.Fatal("tampered result unexpectedly accepted")
 	}
 	assertJobPersistence(t, ctx, appDB, organizationID, job.JobID, execution.JobRunning, true, 0)
 
-	decision, err := store.AcceptResult(ctx, organizationID, submission, inputTime.Add(2*time.Minute), compatibility)
+	decision, err := store.AcceptHybridResult(ctx, organizationID, submission, inputTime.Add(2*time.Minute), compatibility)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,7 +151,7 @@ func TestPostgresControlPlaneLifecycle(t *testing.T) {
 	}
 	assertJobPersistence(t, ctx, appDB, organizationID, job.JobID, execution.JobCompleted, false, 1)
 
-	retry, err := store.AcceptResult(ctx, organizationID, submission, inputTime.Add(20*time.Minute), compatibility)
+	retry, err := store.AcceptHybridResult(ctx, organizationID, submission, inputTime.Add(20*time.Minute), compatibility)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -160,7 +170,7 @@ func TestPostgresControlPlaneLifecycle(t *testing.T) {
 	if err := store.CreateJob(ctx, secondJob); err != nil {
 		t.Fatal(err)
 	}
-	testConcurrentLease(t, store, organizationID, envelope.Runner.ID, envelope.Runner.Version, inputTime.Add(3*time.Minute), compatibility)
+	testConcurrentLease(t, store, organizationID, envelope.Runner.ID, envelope.Runner.Version, signers, inputTime.Add(3*time.Minute), compatibility)
 }
 
 func assertRunnerKeyInventory(t *testing.T, ctx context.Context, db *sql.DB, organizationID, runnerID string) {
@@ -284,13 +294,15 @@ func assertJobPersistence(t *testing.T, ctx context.Context, db *sql.DB, organiz
 		t.Fatalf("persistence mismatch: state=%s active=%v results=%d", state, active, resultCount)
 	}
 	if wantResults == 1 {
-		var retainsSignature bool
-		if err := tx.QueryRowContext(ctx, `SELECT submission_json ? 'signature' FROM scan_results
-			WHERE organization_id=$1 AND job_id=$2`, organizationID, jobID).Scan(&retainsSignature); err != nil {
+		var retainsSignatures, boundProfile bool
+		if err := tx.QueryRowContext(ctx, `SELECT submission_json ? 'signatures',
+			signature_profile = 'ML-DSA-65+Ed25519-v1' AND key_id IS NULL
+				AND ml_dsa_key_id IS NOT NULL AND ed25519_key_id IS NOT NULL
+			FROM scan_results WHERE organization_id=$1 AND job_id=$2`, organizationID, jobID).Scan(&retainsSignatures, &boundProfile); err != nil {
 			t.Fatal(err)
 		}
-		if !retainsSignature {
-			t.Fatal("stored signed submission does not retain signature")
+		if !retainsSignatures || !boundProfile {
+			t.Fatal("stored hybrid submission does not retain both signatures and signer bindings")
 		}
 	}
 }
@@ -337,7 +349,7 @@ func assertAuditActions(t *testing.T, ctx context.Context, db *sql.DB, organizat
 	}
 }
 
-func testConcurrentLease(t *testing.T, store *Store, organizationID, runnerID, runnerVersion string, now time.Time, compatibility execution.CompatibilityPolicy) {
+func testConcurrentLease(t *testing.T, store *Store, organizationID, runnerID, runnerVersion string, signers [2]execution.SignatureKeyRef, now time.Time, compatibility execution.CompatibilityPolicy) {
 	t.Helper()
 	var wg sync.WaitGroup
 	results := make(chan error, 2)
@@ -346,7 +358,7 @@ func testConcurrentLease(t *testing.T, store *Store, organizationID, runnerID, r
 		go func() {
 			defer wg.Done()
 			_, err := store.LeaseNextJob(t.Context(), organizationID, runnerID, runnerVersion,
-				execution.ExecutionManaged, now, 5*time.Minute, compatibility)
+				execution.ExecutionManaged, execution.HybridSignatureProfile, signers[:], now, 5*time.Minute, compatibility)
 			results <- err
 		}()
 	}

@@ -8,6 +8,11 @@
 - Added ADR 0030 and documented the controlled migration from the transitional v1.0 API/PostgreSQL path to multi-key registration and atomic hybrid acceptance.
 - Added algorithm-bound Ed25519 and ML-DSA-65 public-key registration across the API, execution model, and PostgreSQL migration, rejecting unsupported, mismatched, truncated, and private-key-sized inputs.
 - Added immutable key rotation by new key ID plus tenant-scoped, server-timestamped, idempotent revocation with one administrator-bound audit event and live integration coverage.
+- Changed new job leases to require the exact ordered `ML-DSA-65+Ed25519-v1` public-key pair named by the authenticated runner; inactive, expired, revoked, missing, reordered, or algorithm-substituted keys fail closed.
+- Added `POST /v1/runner/results/hybrid` and deterministic all-of acceptance using authoritative lease/job/key state, while retaining the legacy endpoint only for pre-migration Ed25519 leases.
+- Added PostgreSQL profile and signer bindings for leases, results, and receipts, including algorithm-bound composite foreign keys and one serializable transaction for full hybrid submission, receipt, lease closure, terminal job state, and audit event.
+- Added downgrade, signer substitution, component tamper, revocation, randomized re-signing/idempotency conflict, exact retry, migration, API authority, and live PostgreSQL lifecycle coverage.
+- Added ADR 0031 for runner-requested exact-pair leasing, database algorithm binding, legacy drain behavior, and exact signed-object retry semantics.
 
 ## 0.24.0 — 2026-08-10
 

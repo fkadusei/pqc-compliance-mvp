@@ -1,6 +1,6 @@
 # Authenticated control-plane API development
 
-Version 0.24 adds the first executable HTTP boundary over the PostgreSQL control-plane repository. It is intentionally an API/runner foundation, not the future browser dashboard and not a production identity provider.
+Version 0.24 added the first executable HTTP boundary over the PostgreSQL control-plane repository. The current unreleased slice makes new leases and result acceptance hybrid-PQC by default. It remains an API/runner foundation, not the future browser dashboard and not a production identity provider.
 
 ## Security boundary
 
@@ -11,7 +11,7 @@ Version 0.24 adds the first executable HTTP boundary over the PostgreSQL control
 - Runner ID comes from the authenticated runner subject. A result whose signed envelope names another tenant or runner is rejected before storage.
 - PostgreSQL row-level security remains defense in depth. The API authorization decision is the primary tenant boundary.
 - JSON bodies are strict and bounded. Unknown fields, trailing JSON values, unsupported media types, and oversized requests fail closed.
-- Result content still requires the v1 signed Ed25519 submission and active lease. Transport authentication does not replace content authentication.
+- Every new lease binds the exact ordered `ML-DSA-65+Ed25519-v1` signer pair requested by the authenticated runner. Hybrid result content must carry both valid component signatures and the current active lease. Transport authentication does not replace content authentication.
 - Private runner keys are never accepted. The key registration endpoint accepts only a public Ed25519 or ML-DSA-65 key whose decoded size matches its declared algorithm.
 
 Every response is `application/json` except an empty `204` lease response. Errors have a stable `error.code`, a generic message, and `request_id`. Responses use `Cache-Control: no-store`, a restrictive content security policy, and `X-Content-Type-Options: nosniff`.
@@ -63,9 +63,29 @@ Use only disposable development tokens. Do not put a token directly on a command
 | `POST /v1/runners/{runner_id}/keys` | Organization administrator | Register one Ed25519 or ML-DSA-65 public verification key |
 | `POST /v1/runners/{runner_id}/keys/{key_id}/revoke` | Organization administrator | Idempotently revoke one registered public key; body must be `{}` |
 | `POST /v1/runner/leases` | Runner | Lease the oldest compatible job for the authenticated runner |
-| `POST /v1/runner/results` | Runner | Verify and atomically accept a signed result submission |
+| `POST /v1/runner/results/hybrid` | Runner | Verify both lease-bound signatures and atomically accept a hybrid result submission |
+| `POST /v1/runner/results` | Runner | Transitional Ed25519 acceptance for pre-migration legacy leases only; no new legacy leases are issued |
 
 `POST /v1/scan-jobs` intentionally omits `organization_id`, `job_id`, `requested_at`, `requested_by`, and the asset/owner snapshot. The server supplies those fields. `POST /v1/runner/leases` intentionally omits `organization_id` and `runner_id`.
+
+A runner requests a lease using public-key references for private keys it actually controls:
+
+```json
+{
+  "runner_version": "0.24.0",
+  "execution_mode": "managed",
+  "signature_profile": "ML-DSA-65+Ed25519-v1",
+  "signers": [
+    {"key_id": "ml-key-002", "algorithm": "ML-DSA-65"},
+    {"key_id": "key-001", "algorithm": "Ed25519"}
+  ],
+  "ttl_seconds": 300
+}
+```
+
+Order is contractual: ML-DSA-65 is first and Ed25519 second. Both IDs must be distinct, registered to the authenticated runner and organization, active for the lease time, and declared under the matching algorithm. The control plane does not silently choose a key because only the runner knows which private keys it can use. The response repeats the authoritative profile and signer pair inside the lease. Missing, revoked, expired, reordered, substituted, or legacy-only pairs fail closed.
+
+The runner signs the same canonical claims with both private keys and sends schema 1.1.0 to `POST /v1/runner/results/hybrid`. Acceptance reloads the authoritative job, lease, exact public-key pair, and any existing receipt; it verifies both signatures and all chronology, tenant, runner, version, target, ruleset, policy, and evidence bindings. A new acceptance writes the complete signed submission, immutable envelope/report, signer-bound receipt, closed lease, terminal state, and audit event in one serializable transaction. Retrying the exact signed object returns the original receipt (irrelevant JSON whitespace is normalized by parsing). Reusing the idempotency key for a newly randomized ML-DSA signature or any other changed content is rejected.
 
 Runner public-key registration accepts algorithm `Ed25519` with exactly 32 decoded bytes or `ML-DSA-65` with exactly 1,952 decoded bytes. Algorithm substitution, unsupported algorithms, malformed base64, wrong sizes, and private-key-sized values fail before storage. Key IDs are immutable: reuse returns stable HTTP `409`; rotate by registering a different key ID and then revoke the retired key. Revocation time is server-authored, organization/actor identity comes from the authenticated administrator, and repeated revocation returns the original timestamp without duplicating its audit event. Registration and revocation responses never echo public or private key material.
 

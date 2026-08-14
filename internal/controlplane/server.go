@@ -27,8 +27,9 @@ type Store interface {
 	CreateJob(context.Context, execution.ScanJob) error
 	RegisterRunnerKey(context.Context, string, execution.RunnerVerificationKey) error
 	RevokeRunnerKey(context.Context, string, string, string, string, time.Time) (time.Time, error)
-	LeaseNextJob(context.Context, string, string, string, execution.ExecutionMode, time.Time, time.Duration, execution.CompatibilityPolicy) (postgres.LeasedJob, error)
+	LeaseNextJob(context.Context, string, string, string, execution.ExecutionMode, string, []execution.SignatureKeyRef, time.Time, time.Duration, execution.CompatibilityPolicy) (postgres.LeasedJob, error)
 	AcceptResult(context.Context, string, execution.ResultSubmission, time.Time, execution.CompatibilityPolicy) (execution.AcceptanceDecision, error)
+	AcceptHybridResult(context.Context, string, execution.HybridResultSubmission, time.Time, execution.CompatibilityPolicy) (execution.AcceptanceDecision, error)
 }
 
 type Config struct {
@@ -73,6 +74,7 @@ func NewServer(config Config) (*Server, error) {
 	mux.Handle("POST /v1/runners/{runner_id}/keys/{key_id}/revoke", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.revokeRunnerKey)))
 	mux.Handle("POST /v1/runner/leases", server.authorize(RoleRunner, PrincipalRunner, http.HandlerFunc(server.leaseJob)))
 	mux.Handle("POST /v1/runner/results", server.authorize(RoleRunner, PrincipalRunner, http.HandlerFunc(server.acceptResult)))
+	mux.Handle("POST /v1/runner/results/hybrid", server.authorize(RoleRunner, PrincipalRunner, http.HandlerFunc(server.acceptHybridResult)))
 	server.handler = server.securityHeaders(server.requestID(mux))
 	return server, nil
 }
@@ -162,13 +164,15 @@ type leaseResponse struct {
 }
 
 type leaseView struct {
-	ID             string    `json:"id"`
-	Attempt        uint64    `json:"attempt"`
-	JobID          string    `json:"job_id"`
-	OrganizationID string    `json:"organization_id"`
-	RunnerID       string    `json:"runner_id"`
-	AcquiredAt     time.Time `json:"acquired_at"`
-	ExpiresAt      time.Time `json:"expires_at"`
+	ID               string                      `json:"id"`
+	Attempt          uint64                      `json:"attempt"`
+	JobID            string                      `json:"job_id"`
+	OrganizationID   string                      `json:"organization_id"`
+	RunnerID         string                      `json:"runner_id"`
+	SignatureProfile string                      `json:"signature_profile"`
+	Signers          []execution.SignatureKeyRef `json:"signers"`
+	AcquiredAt       time.Time                   `json:"acquired_at"`
+	ExpiresAt        time.Time                   `json:"expires_at"`
 }
 
 type acceptanceResponse struct {
@@ -177,17 +181,19 @@ type acceptanceResponse struct {
 }
 
 type receiptView struct {
-	JobID            string                  `json:"job_id"`
-	OrganizationID   string                  `json:"organization_id"`
-	RunnerID         string                  `json:"runner_id"`
-	LeaseID          string                  `json:"lease_id"`
-	LeaseAttempt     uint64                  `json:"lease_attempt"`
-	IdempotencyKey   string                  `json:"idempotency_key"`
-	SubmissionDigest string                  `json:"submission_digest"`
-	EnvelopeDigest   string                  `json:"envelope_digest"`
-	Outcome          execution.ResultOutcome `json:"outcome"`
-	KeyID            string                  `json:"key_id"`
-	AcceptedAt       time.Time               `json:"accepted_at"`
+	JobID            string                      `json:"job_id"`
+	OrganizationID   string                      `json:"organization_id"`
+	RunnerID         string                      `json:"runner_id"`
+	LeaseID          string                      `json:"lease_id"`
+	LeaseAttempt     uint64                      `json:"lease_attempt"`
+	IdempotencyKey   string                      `json:"idempotency_key"`
+	SubmissionDigest string                      `json:"submission_digest"`
+	EnvelopeDigest   string                      `json:"envelope_digest"`
+	Outcome          execution.ResultOutcome     `json:"outcome"`
+	SignatureProfile string                      `json:"signature_profile"`
+	KeyID            string                      `json:"key_id,omitempty"`
+	Signers          []execution.SignatureKeyRef `json:"signers,omitempty"`
+	AcceptedAt       time.Time                   `json:"accepted_at"`
 }
 
 func (s *Server) createJob(writer http.ResponseWriter, request *http.Request) {
@@ -261,9 +267,11 @@ func (s *Server) revokeRunnerKey(writer http.ResponseWriter, request *http.Reque
 func (s *Server) leaseJob(writer http.ResponseWriter, request *http.Request) {
 	principal := principalFrom(request)
 	var body struct {
-		RunnerVersion string                  `json:"runner_version"`
-		ExecutionMode execution.ExecutionMode `json:"execution_mode"`
-		TTLSeconds    int                     `json:"ttl_seconds"`
+		RunnerVersion    string                      `json:"runner_version"`
+		ExecutionMode    execution.ExecutionMode     `json:"execution_mode"`
+		SignatureProfile string                      `json:"signature_profile"`
+		Signers          []execution.SignatureKeyRef `json:"signers"`
+		TTLSeconds       int                         `json:"ttl_seconds"`
 	}
 	if err := s.decodeJSON(writer, request, &body); err != nil {
 		return
@@ -273,7 +281,7 @@ func (s *Server) leaseJob(writer http.ResponseWriter, request *http.Request) {
 		return
 	}
 	leased, err := s.store.LeaseNextJob(request.Context(), principal.OrganizationID, principal.Subject, body.RunnerVersion,
-		body.ExecutionMode, s.clock().UTC(), time.Duration(body.TTLSeconds)*time.Second, s.compatibility)
+		body.ExecutionMode, body.SignatureProfile, body.Signers, s.clock().UTC(), time.Duration(body.TTLSeconds)*time.Second, s.compatibility)
 	if errors.Is(err, postgres.ErrNoJobAvailable) {
 		writer.WriteHeader(http.StatusNoContent)
 		return
@@ -285,6 +293,7 @@ func (s *Server) leaseJob(writer http.ResponseWriter, request *http.Request) {
 	writeJSON(writer, http.StatusOK, leaseResponse{Job: leased.Job, Lease: leaseView{
 		ID: leased.Lease.ID, Attempt: leased.Lease.Attempt, JobID: leased.Lease.JobID,
 		OrganizationID: leased.Lease.OrganizationID, RunnerID: leased.Lease.RunnerID,
+		SignatureProfile: leased.Lease.SignatureProfile, Signers: leased.Lease.Signers[:],
 		AcquiredAt: leased.Lease.AcquiredAt, ExpiresAt: leased.Lease.ExpiresAt,
 	}})
 }
@@ -309,13 +318,44 @@ func (s *Server) acceptResult(writer http.ResponseWriter, request *http.Request)
 		s.writeStoreError(writer, request, err)
 		return
 	}
+	s.writeAcceptanceResponse(writer, decision)
+}
+
+func (s *Server) acceptHybridResult(writer http.ResponseWriter, request *http.Request) {
+	principal := principalFrom(request)
+	body, err := s.readBody(writer, request)
+	if err != nil {
+		return
+	}
+	submission, err := execution.ParseHybridResultSubmission(body)
+	if err != nil {
+		writeAPIError(writer, request, http.StatusBadRequest, "invalid_request", "hybrid result submission is invalid")
+		return
+	}
+	if submission.Envelope.OrganizationID != principal.OrganizationID || submission.Envelope.Runner.ID != principal.Subject {
+		writeAPIError(writer, request, http.StatusForbidden, "forbidden", "result tenant or runner does not match the authenticated principal")
+		return
+	}
+	decision, err := s.store.AcceptHybridResult(request.Context(), principal.OrganizationID, submission, s.clock().UTC(), s.compatibility)
+	if err != nil {
+		s.writeStoreError(writer, request, err)
+		return
+	}
+	s.writeAcceptanceResponse(writer, decision)
+}
+
+func (s *Server) writeAcceptanceResponse(writer http.ResponseWriter, decision execution.AcceptanceDecision) {
 	receipt := decision.Receipt
-	writeJSON(writer, http.StatusOK, acceptanceResponse{Status: decision.Status, Receipt: receiptView{
+	view := receiptView{
 		JobID: receipt.JobID, OrganizationID: receipt.OrganizationID, RunnerID: receipt.RunnerID,
 		LeaseID: receipt.LeaseID, LeaseAttempt: receipt.LeaseAttempt, IdempotencyKey: receipt.IdempotencyKey,
 		SubmissionDigest: receipt.SubmissionDigest, EnvelopeDigest: receipt.EnvelopeDigest, Outcome: receipt.Outcome,
-		KeyID: receipt.KeyID, AcceptedAt: receipt.AcceptedAt,
-	}})
+		SignatureProfile: receipt.SignatureProfile, KeyID: receipt.KeyID, AcceptedAt: receipt.AcceptedAt,
+	}
+	if receipt.SignatureProfile == execution.HybridSignatureProfile {
+		view.Signers = receipt.Signers[:]
+	}
+	writeJSON(writer, http.StatusOK, acceptanceResponse{Status: decision.Status, Receipt: view})
 }
 
 func (s *Server) decodeJSON(writer http.ResponseWriter, request *http.Request, target any) error {
@@ -367,7 +407,7 @@ func (s *Server) writeStoreError(writer http.ResponseWriter, request *http.Reque
 	case errors.Is(err, postgres.ErrConflict):
 		writeAPIError(writer, request, http.StatusConflict, "conflict", "the requested change conflicts with existing state")
 	case errors.Is(err, postgres.ErrRunnerNotReady):
-		writeAPIError(writer, request, http.StatusConflict, "runner_not_ready", "runner has no active registered verification key")
+		writeAPIError(writer, request, http.StatusConflict, "runner_not_ready", "runner does not have the requested active hybrid verification-key pair")
 	case errors.Is(err, postgres.ErrInvalidInput):
 		writeAPIError(writer, request, http.StatusBadRequest, "invalid_request", "the request failed deterministic validation")
 	case errors.Is(err, context.DeadlineExceeded):

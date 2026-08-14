@@ -95,6 +95,17 @@ func TestAuthenticatedPostgresLifecycle(t *testing.T) {
 	if revokeResponse.Body.String() != repeatedRevoke.Body.String() {
 		t.Fatalf("idempotent API revocation changed response: first=%s second=%s", revokeResponse.Body.String(), repeatedRevoke.Body.String())
 	}
+	var activeMLSeed [mldsa65.SeedSize]byte
+	for index := range activeMLSeed {
+		activeMLSeed[index] = byte(index + 31)
+	}
+	activeMLPublic, activeMLPrivate := mldsa65.NewKeyFromSeed(&activeMLSeed)
+	activeMLResponse := performJSON(t, server, http.MethodPost, "/v1/runners/runner-001/keys", adminToken, map[string]any{
+		"key_id": "ml-key-002", "algorithm": execution.SignatureMLDSA65,
+		"public_key_base64": base64.StdEncoding.EncodeToString(activeMLPublic.Bytes()),
+		"valid_from":        now.Add(-time.Hour), "valid_until": now.Add(time.Hour),
+	})
+	assertAPIStatus(t, activeMLResponse.Code, http.StatusCreated, activeMLResponse.Body.String())
 
 	jobResponse := performJSON(t, server, http.MethodPost, "/v1/scan-jobs", adminToken, map[string]any{
 		"asset_id": "payments", "deadline": now.Add(15 * time.Minute), "execution_mode": "managed",
@@ -109,8 +120,9 @@ func TestAuthenticatedPostgresLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	signers := execution.HybridSignatureKeyRefs("ml-key-002", "key-001")
 	leaseResponse := performJSON(t, server, http.MethodPost, "/v1/runner/leases", runnerToken,
-		map[string]any{"runner_version": "0.24.0", "execution_mode": "managed", "ttl_seconds": 300})
+		map[string]any{"runner_version": "0.24.0", "execution_mode": "managed", "signature_profile": execution.HybridSignatureProfile, "signers": signers, "ttl_seconds": 300})
 	assertAPIStatus(t, leaseResponse.Code, http.StatusOK, leaseResponse.Body.String())
 	var leased struct {
 		Job   execution.ScanJob `json:"job"`
@@ -119,7 +131,7 @@ func TestAuthenticatedPostgresLifecycle(t *testing.T) {
 	if err := json.Unmarshal(leaseResponse.Body.Bytes(), &leased); err != nil {
 		t.Fatal(err)
 	}
-	if leased.Job.JobID != job.JobID || leased.Lease.RunnerID != "runner-001" || leased.Lease.OrganizationID != organizationID {
+	if leased.Job.JobID != job.JobID || leased.Lease.RunnerID != "runner-001" || leased.Lease.OrganizationID != organizationID || leased.Lease.SignatureProfile != execution.HybridSignatureProfile || len(leased.Lease.Signers) != 2 {
 		t.Fatalf("unexpected lease response: %+v", leased)
 	}
 
@@ -134,18 +146,27 @@ func TestAuthenticatedPostgresLifecycle(t *testing.T) {
 		StartedAt: now.Add(time.Second), CompletedAt: completedAt,
 		Target:  execution.TargetIdentity{Kind: "repository", RepositoryID: "example/payments", CommitSHA: "0123456789abcdef0123456789abcdef01234567"},
 		Ruleset: job.Ruleset, Policy: job.Policy, Evidence: job.Evidence, Report: report}
-	submission, err := execution.SignResultSubmission(privateKey, leased.Lease.ID, leased.Lease.Attempt, strings.Repeat("i", 32), "key-001", completedAt.Add(time.Second), envelope)
+	submission, err := execution.SignHybridResultSubmission(activeMLPrivate, privateKey, leased.Lease.ID, leased.Lease.Attempt,
+		strings.Repeat("i", 32), "ml-key-002", "key-001", completedAt.Add(time.Second), envelope)
 	if err != nil {
 		t.Fatal(err)
 	}
 	acceptedAt := now.Add(2 * time.Minute)
 	server.clock = func() time.Time { return acceptedAt }
-	resultResponse := performRawJSON(t, server, "/v1/runner/results", runnerToken, submission)
+	legacySubmission, err := execution.SignResultSubmission(privateKey, leased.Lease.ID, leased.Lease.Attempt,
+		strings.Repeat("d", 32), "key-001", completedAt.Add(time.Second), envelope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	downgradeResponse := performRawJSON(t, server, "/v1/runner/results", runnerToken, legacySubmission)
+	assertAPIStatus(t, downgradeResponse.Code, http.StatusBadRequest, downgradeResponse.Body.String())
+
+	resultResponse := performRawJSON(t, server, "/v1/runner/results/hybrid", runnerToken, submission)
 	assertAPIStatus(t, resultResponse.Code, http.StatusOK, resultResponse.Body.String())
-	if !strings.Contains(resultResponse.Body.String(), `"status":"ACCEPTED"`) || strings.Contains(resultResponse.Body.String(), `"Status"`) {
+	if !strings.Contains(resultResponse.Body.String(), `"status":"ACCEPTED"`) || !strings.Contains(resultResponse.Body.String(), `"signature_profile":"ML-DSA-65+Ed25519-v1"`) || !strings.Contains(resultResponse.Body.String(), `"signers"`) || strings.Contains(resultResponse.Body.String(), `"Status"`) {
 		t.Fatalf("unexpected acceptance response: %s", resultResponse.Body.String())
 	}
-	retryResponse := performRawJSON(t, server, "/v1/runner/results", runnerToken, submission)
+	retryResponse := performRawJSON(t, server, "/v1/runner/results/hybrid", runnerToken, submission)
 	assertAPIStatus(t, retryResponse.Code, http.StatusOK, retryResponse.Body.String())
 	if !strings.Contains(retryResponse.Body.String(), `"status":"DUPLICATE"`) {
 		t.Fatalf("exact retry did not return duplicate receipt: %s", retryResponse.Body.String())

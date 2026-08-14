@@ -13,9 +13,9 @@ Adopt the versioned profile `ML-DSA-65+Ed25519-v1`. Both component signatures ar
 
 Use NIST FIPS 204 ML-DSA-65 through pinned Cloudflare CIRCL v1.6.3 while the project remains on Go 1.25. Keep the provider isolated in `internal/execution` so a stable Go standard-library or validated customer cryptographic module can replace it without changing the wire profile. Private keys remain runner-local in an approved keystore, KMS, Vault, or HSM adapter; only public verification keys enter the control plane.
 
-Introduce schema 1.1.0 additively. The existing v1.0 Ed25519 HTTP/PostgreSQL path remains available only during the controlled multi-key migration and must never be represented as PQC protected. Production policy will require the hybrid profile after runner-key registration, receipts, storage constraints, and atomic acceptance support both keys.
+Introduce schema 1.1.0 additively. New leases require the hybrid profile. The existing v1.0 Ed25519 HTTP/PostgreSQL path remains available only for leases created before the controlled multi-key migration and must never be represented as PQC protected.
 
-The first integration slice implements algorithm-bound Ed25519 and ML-DSA-65 public-key registration, immutable key IDs, rotation by addition, and idempotent actor-audited revocation. PostgreSQL independently enforces the 32-byte and 1,952-byte public-key encodings. Leasing intentionally continues to require any active key until the versioned hybrid upload and atomic acceptance path can require both algorithms without breaking transitional runners.
+The integration is complete through acceptance: algorithm-bound Ed25519 and ML-DSA-65 public-key registration, immutable key IDs, rotation by addition, idempotent actor-audited revocation, exact-pair hybrid leasing, profile/signer-bound receipts, API upload, and one atomic acceptance transaction. PostgreSQL independently enforces the 32-byte and 1,952-byte public-key encodings and the algorithm associated with each lease/result/receipt key reference.
 
 Apply the same crypto-agile profile later to signed CryptoDB/policy bundles, release manifests, and attestations. SLH-DSA remains a candidate for infrequent offline-root signatures, not routine scan-result traffic. ML-KEM is a key-establishment algorithm and is not used for signatures.
 

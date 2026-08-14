@@ -54,6 +54,24 @@ type SubmissionSignature struct {
 	Signature []byte `json:"signature"`
 }
 
+// SignatureKeyRef identifies public verification material without carrying
+// key bytes. Its order is part of the hybrid profile and is lease-bound.
+type SignatureKeyRef struct {
+	KeyID     string `json:"key_id"`
+	Algorithm string `json:"algorithm"`
+}
+
+func HybridSignatureKeyRefs(mlKeyID, edKeyID string) [2]SignatureKeyRef {
+	return [2]SignatureKeyRef{{KeyID: mlKeyID, Algorithm: SignatureMLDSA65}, {KeyID: edKeyID, Algorithm: SignatureEd25519}}
+}
+
+func ValidateHybridSignatureKeyRefs(profile string, signers []SignatureKeyRef) error {
+	if profile != HybridSignatureProfile || len(signers) != 2 || signers[0].Algorithm != SignatureMLDSA65 || signers[1].Algorithm != SignatureEd25519 || signers[0].KeyID == "" || signers[1].KeyID == "" || signers[0].KeyID == signers[1].KeyID {
+		return errors.New("validate hybrid signature keys: profile requires distinct ordered ML-DSA-65 and Ed25519 keys")
+	}
+	return nil
+}
+
 // HybridResultSubmission is the migration-safe v1.1 transport. The profile
 // requires both its PQC and classical component to verify.
 type HybridResultSubmission struct {
@@ -65,6 +83,16 @@ type HybridResultSubmission struct {
 	SignedAt         time.Time             `json:"signed_at"`
 	Envelope         ScanResultEnvelope    `json:"envelope"`
 	Signatures       []SubmissionSignature `json:"signatures"`
+}
+
+type HybridAcceptanceInput struct {
+	ReceivedAt      time.Time
+	JobState        JobState
+	Job             ScanJob
+	Lease           ResultLease
+	Keys            [2]RunnerVerificationKey
+	Compatibility   CompatibilityPolicy
+	ExistingReceipt *ResultReceipt
 }
 
 // SignHybridResultSubmission signs identical canonical claims with ML-DSA-65
@@ -138,6 +166,125 @@ func VerifyHybridResultSubmission(submission HybridResultSubmission, mlPublic *m
 	}
 	if !ed25519.Verify(edPublic, claims, submission.Signatures[1].Signature) {
 		return errors.New("verify hybrid result submission: invalid Ed25519 signature")
+	}
+	return nil
+}
+
+// AcceptHybridResultSubmission makes the deterministic acceptance decision for
+// a lease-bound all-of submission. Its caller must persist a new receipt and
+// terminal transition atomically while holding authoritative database locks.
+func AcceptHybridResultSubmission(input HybridAcceptanceInput, submission HybridResultSubmission) (AcceptanceDecision, error) {
+	if err := validateHybridAcceptanceInput(input); err != nil {
+		return AcceptanceDecision{}, err
+	}
+	if err := validateHybridSubmissionShape(submission, true); err != nil {
+		return AcceptanceDecision{}, err
+	}
+	if err := ValidateResultForJob(input.Job, submission.Envelope); err != nil {
+		return AcceptanceDecision{}, err
+	}
+	if submission.LeaseID != input.Lease.ID || submission.LeaseAttempt != input.Lease.Attempt {
+		return AcceptanceDecision{}, errors.New("accept hybrid result submission: lease identity or attempt does not match")
+	}
+	if input.Lease.JobID != input.Job.JobID || input.Lease.OrganizationID != input.Job.OrganizationID || input.Lease.RunnerID != submission.Envelope.Runner.ID {
+		return AcceptanceDecision{}, errors.New("accept hybrid result submission: lease job, organization, or runner binding does not match")
+	}
+	submissionSigners := HybridSignatureKeyRefs(submission.Signatures[0].KeyID, submission.Signatures[1].KeyID)
+	if input.Lease.SignatureProfile != submission.SignatureProfile || input.Lease.Signers != submissionSigners {
+		return AcceptanceDecision{}, errors.New("accept hybrid result submission: signer pair does not match the lease")
+	}
+	for index, key := range input.Keys {
+		if key.OrganizationID != input.Job.OrganizationID || key.RunnerID != submission.Envelope.Runner.ID || key.KeyID != submissionSigners[index].KeyID || key.Algorithm != submissionSigners[index].Algorithm {
+			return AcceptanceDecision{}, errors.New("accept hybrid result submission: runner key binding does not match")
+		}
+		if submission.SignedAt.Before(key.ValidFrom) || submission.SignedAt.After(key.ValidUntil) {
+			return AcceptanceDecision{}, errors.New("accept hybrid result submission: signature time is outside runner key validity")
+		}
+	}
+	var mlPublic mldsa65.PublicKey
+	if err := mlPublic.UnmarshalBinary(input.Keys[0].PublicKey); err != nil {
+		return AcceptanceDecision{}, fmt.Errorf("accept hybrid result submission: decode ML-DSA-65 public key: %w", err)
+	}
+	if err := VerifyHybridResultSubmission(submission, &mlPublic, ed25519.PublicKey(input.Keys[1].PublicKey)); err != nil {
+		return AcceptanceDecision{}, err
+	}
+	_, envelopeDigest, err := hybridSubmissionClaims(submission)
+	if err != nil {
+		return AcceptanceDecision{}, err
+	}
+	encodedSubmission, err := json.Marshal(submission)
+	if err != nil {
+		return AcceptanceDecision{}, fmt.Errorf("accept hybrid result submission: encode submission digest: %w", err)
+	}
+	submissionDigest := digestBytes(encodedSubmission)
+
+	if input.ExistingReceipt != nil {
+		receipt := *input.ExistingReceipt
+		if receipt.JobID != input.Job.JobID || receipt.OrganizationID != input.Job.OrganizationID || receipt.RunnerID != submission.Envelope.Runner.ID || receipt.LeaseID != input.Lease.ID || receipt.LeaseAttempt != input.Lease.Attempt || receipt.IdempotencyKey != submission.IdempotencyKey || receipt.SignatureProfile != HybridSignatureProfile || receipt.Signers != submissionSigners || receipt.KeyID != "" || receipt.Outcome != submission.Envelope.Outcome || receipt.AcceptedAt.IsZero() || !isUTC(receipt.AcceptedAt) {
+			return AcceptanceDecision{}, errors.New("accept hybrid result submission: existing receipt binding does not match")
+		}
+		if receipt.SubmissionDigest != submissionDigest || receipt.EnvelopeDigest != envelopeDigest {
+			return AcceptanceDecision{}, errors.New("accept hybrid result submission: idempotency key was already used for different content")
+		}
+		for _, key := range input.Keys {
+			if !key.RevokedAt.IsZero() && !receipt.AcceptedAt.Before(key.RevokedAt) {
+				return AcceptanceDecision{}, errors.New("accept hybrid result submission: existing receipt was accepted after key revocation")
+			}
+		}
+		return AcceptanceDecision{Status: AcceptanceDuplicate, Receipt: receipt}, nil
+	}
+	if !compatible(input.Compatibility.ResultSchemaVersions, submission.Envelope.SchemaVersion) || !compatible(input.Compatibility.ReportSchemaVersions, submission.Envelope.Report.SchemaVersion) || !compatible(input.Compatibility.RunnerVersions, submission.Envelope.Runner.Version) {
+		return AcceptanceDecision{}, errors.New("accept hybrid result submission: result schema, report schema, or runner version is incompatible")
+	}
+	if input.JobState != JobRunning {
+		return AcceptanceDecision{}, errors.New("accept hybrid result submission: job is not running")
+	}
+	if !input.Lease.Active {
+		return AcceptanceDecision{}, errors.New("accept hybrid result submission: lease is not active")
+	}
+	if input.ReceivedAt.Before(input.Lease.AcquiredAt) || input.ReceivedAt.After(input.Lease.ExpiresAt) {
+		return AcceptanceDecision{}, errors.New("accept hybrid result submission: server receipt time is outside the active lease")
+	}
+	for _, key := range input.Keys {
+		if !key.RevokedAt.IsZero() && (!input.ReceivedAt.Before(key.RevokedAt) || !submission.SignedAt.Before(key.RevokedAt)) {
+			return AcceptanceDecision{}, errors.New("accept hybrid result submission: runner key is revoked")
+		}
+	}
+	if submission.SignedAt.Before(submission.Envelope.CompletedAt) || submission.SignedAt.After(input.ReceivedAt.Add(input.Compatibility.MaxClockSkew)) || submission.SignedAt.After(input.Lease.ExpiresAt) {
+		return AcceptanceDecision{}, errors.New("accept hybrid result submission: signature chronology is invalid")
+	}
+	if submission.Envelope.StartedAt.Before(input.Lease.AcquiredAt.Add(-input.Compatibility.MaxClockSkew)) || submission.Envelope.CompletedAt.After(input.Lease.ExpiresAt) || submission.Envelope.CompletedAt.After(input.Job.Deadline) {
+		return AcceptanceDecision{}, errors.New("accept hybrid result submission: runner chronology is outside the lease or job deadline")
+	}
+	receipt := ResultReceipt{
+		JobID: input.Job.JobID, OrganizationID: input.Job.OrganizationID, RunnerID: submission.Envelope.Runner.ID,
+		LeaseID: input.Lease.ID, LeaseAttempt: input.Lease.Attempt, IdempotencyKey: submission.IdempotencyKey,
+		SubmissionDigest: submissionDigest, EnvelopeDigest: envelopeDigest, Outcome: submission.Envelope.Outcome,
+		SignatureProfile: HybridSignatureProfile, Signers: submissionSigners, AcceptedAt: input.ReceivedAt,
+	}
+	return AcceptanceDecision{Status: AcceptanceNew, Receipt: receipt}, nil
+}
+
+func validateHybridAcceptanceInput(input HybridAcceptanceInput) error {
+	if input.ReceivedAt.IsZero() || !isUTC(input.ReceivedAt) {
+		return errors.New("accept hybrid result submission: received_at must be a non-zero server UTC timestamp")
+	}
+	if input.Lease.ID == "" || input.Lease.Attempt == 0 || input.Lease.AcquiredAt.IsZero() || input.Lease.ExpiresAt.IsZero() || !isUTC(input.Lease.AcquiredAt) || !isUTC(input.Lease.ExpiresAt) || !input.Lease.ExpiresAt.After(input.Lease.AcquiredAt) {
+		return errors.New("accept hybrid result submission: authoritative lease is invalid")
+	}
+	if err := ValidateHybridSignatureKeyRefs(input.Lease.SignatureProfile, input.Lease.Signers[:]); err != nil {
+		return errors.New("accept hybrid result submission: lease signature profile is invalid")
+	}
+	for index, key := range input.Keys {
+		if key.KeyID != input.Lease.Signers[index].KeyID || key.Algorithm != input.Lease.Signers[index].Algorithm || ValidateRunnerPublicKey(key.Algorithm, key.PublicKey) != nil || key.ValidFrom.IsZero() || key.ValidUntil.IsZero() || !isUTC(key.ValidFrom) || !isUTC(key.ValidUntil) || !key.ValidUntil.After(key.ValidFrom) {
+			return errors.New("accept hybrid result submission: runner verification key pair is invalid")
+		}
+		if !key.RevokedAt.IsZero() && !isUTC(key.RevokedAt) {
+			return errors.New("accept hybrid result submission: runner key revocation time must be UTC")
+		}
+	}
+	if input.Compatibility.MaxClockSkew < 0 || input.Compatibility.MaxClockSkew > 5*time.Minute || len(input.Compatibility.ResultSchemaVersions) == 0 || len(input.Compatibility.ReportSchemaVersions) == 0 || len(input.Compatibility.RunnerVersions) == 0 {
+		return errors.New("accept hybrid result submission: compatibility policy is invalid")
 	}
 	return nil
 }

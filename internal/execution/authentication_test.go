@@ -215,14 +215,15 @@ func validAcceptanceFixture(t *testing.T) (AcceptanceInput, ResultSubmission, ed
 	envelope := validResult()
 	privateKey := ed25519.NewKeyFromSeed(bytes.Repeat([]byte{0x21}, ed25519.SeedSize))
 	lease := ResultLease{
-		ID:             "lease-001",
-		Attempt:        1,
-		JobID:          job.JobID,
-		OrganizationID: job.OrganizationID,
-		RunnerID:       envelope.Runner.ID,
-		AcquiredAt:     job.RequestedAt.Add(30 * time.Second),
-		ExpiresAt:      job.RequestedAt.Add(10 * time.Minute),
-		Active:         true,
+		ID:               "lease-001",
+		Attempt:          1,
+		JobID:            job.JobID,
+		OrganizationID:   job.OrganizationID,
+		RunnerID:         envelope.Runner.ID,
+		SignatureProfile: LegacySignatureProfile,
+		AcquiredAt:       job.RequestedAt.Add(30 * time.Second),
+		ExpiresAt:        job.RequestedAt.Add(10 * time.Minute),
+		Active:           true,
 	}
 	signedAt := envelope.CompletedAt.Add(time.Second)
 	submission, err := SignResultSubmission(privateKey, lease.ID, lease.Attempt, strings.Repeat("a", 32), "runner-key-001", signedAt, envelope)

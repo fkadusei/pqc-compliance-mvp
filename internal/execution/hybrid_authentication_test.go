@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/cloudflare/circl/sign/mldsa/mldsa65"
 )
@@ -99,12 +100,112 @@ func TestValidateRunnerPublicKeySupportsOnlyProfileAlgorithms(t *testing.T) {
 	}
 }
 
-func deterministicMLDSA65Key() (*mldsa65.PublicKey, *mldsa65.PrivateKey) {
+func TestHybridResultSubmissionAcceptanceBindsLeaseAndBothKeys(t *testing.T) {
+	input, submission, _, _ := validHybridAcceptanceFixture(t)
+	decision, err := AcceptHybridResultSubmission(input, submission)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if decision.Status != AcceptanceNew || decision.Receipt.SignatureProfile != HybridSignatureProfile || decision.Receipt.Signers != input.Lease.Signers || decision.Receipt.KeyID != "" || !decision.Receipt.AcceptedAt.Equal(input.ReceivedAt) {
+		t.Fatalf("unexpected hybrid acceptance: %+v", decision)
+	}
+
+	for _, test := range []struct {
+		name   string
+		mutate func(*HybridAcceptanceInput, *HybridResultSubmission)
+		want   string
+	}{
+		{"lease profile downgrade", func(in *HybridAcceptanceInput, _ *HybridResultSubmission) {
+			in.Lease.SignatureProfile = LegacySignatureProfile
+		}, "profile"},
+		{"lease signer substitution", func(in *HybridAcceptanceInput, _ *HybridResultSubmission) { in.Lease.Signers[0].KeyID = "other-key" }, "key pair"},
+		{"submission signer substitution", func(_ *HybridAcceptanceInput, sub *HybridResultSubmission) { sub.Signatures[0].KeyID = "other-key" }, "lease"},
+		{"wrong ML-DSA key", func(in *HybridAcceptanceInput, _ *HybridResultSubmission) {
+			public, _ := deterministicMLDSA65KeyWithOffset(50)
+			in.Keys[0].PublicKey = public.Bytes()
+		}, "ML-DSA-65"},
+		{"revoked ML-DSA key", func(in *HybridAcceptanceInput, _ *HybridResultSubmission) {
+			in.Keys[0].RevokedAt = in.ReceivedAt.Add(-time.Second)
+		}, "revoked"},
+		{"revoked Ed25519 key", func(in *HybridAcceptanceInput, _ *HybridResultSubmission) {
+			in.Keys[1].RevokedAt = in.ReceivedAt.Add(-time.Second)
+		}, "revoked"},
+		{"missing Ed25519 signature", func(_ *HybridAcceptanceInput, sub *HybridResultSubmission) { sub.Signatures[1].Signature = nil }, "size"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			changedInput, changedSubmission := input, deepCopyHybrid(t, submission)
+			test.mutate(&changedInput, &changedSubmission)
+			if _, err := AcceptHybridResultSubmission(changedInput, changedSubmission); err == nil || !strings.Contains(err.Error(), test.want) {
+				t.Fatalf("expected %q rejection, got %v", test.want, err)
+			}
+		})
+	}
+}
+
+func TestHybridResultSubmissionExactRetryAndResignConflict(t *testing.T) {
+	input, submission, mlPrivate, edPrivate := validHybridAcceptanceFixture(t)
+	first, err := AcceptHybridResultSubmission(input, submission)
+	if err != nil {
+		t.Fatal(err)
+	}
+	retry := input
+	retry.JobState = JobCompleted
+	retry.Lease.Active = false
+	retry.ReceivedAt = input.Lease.ExpiresAt.Add(time.Hour)
+	retry.Keys[0].RevokedAt = first.Receipt.AcceptedAt.Add(time.Minute)
+	retry.Keys[1].RevokedAt = first.Receipt.AcceptedAt.Add(time.Minute)
+	retry.ExistingReceipt = &first.Receipt
+	duplicate, err := AcceptHybridResultSubmission(retry, submission)
+	if err != nil || duplicate.Status != AcceptanceDuplicate || duplicate.Receipt != first.Receipt {
+		t.Fatalf("exact hybrid retry failed: decision=%+v error=%v", duplicate, err)
+	}
+	resigned, err := SignHybridResultSubmission(mlPrivate, edPrivate, submission.LeaseID, submission.LeaseAttempt, submission.IdempotencyKey,
+		submission.Signatures[0].KeyID, submission.Signatures[1].KeyID, submission.SignedAt, submission.Envelope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Equal(resigned.Signatures[0].Signature, submission.Signatures[0].Signature) {
+		t.Fatal("randomized ML-DSA signature unexpectedly repeated")
+	}
+	if _, err := AcceptHybridResultSubmission(retry, resigned); err == nil || !strings.Contains(err.Error(), "different content") {
+		t.Fatalf("re-signed idempotency reuse was not rejected: %v", err)
+	}
+}
+
+func validHybridAcceptanceFixture(t *testing.T) (HybridAcceptanceInput, HybridResultSubmission, *mldsa65.PrivateKey, ed25519.PrivateKey) {
+	t.Helper()
+	legacyInput, legacySubmission, _ := validAcceptanceFixture(t)
+	mlPublic, mlPrivate := deterministicMLDSA65Key()
+	edPrivate := ed25519.NewKeyFromSeed(bytes.Repeat([]byte{0x61}, ed25519.SeedSize))
+	signers := HybridSignatureKeyRefs("ml-key-001", "ed-key-001")
+	lease := legacyInput.Lease
+	lease.SignatureProfile, lease.Signers = HybridSignatureProfile, signers
+	submission, err := SignHybridResultSubmission(mlPrivate, edPrivate, lease.ID, lease.Attempt, legacySubmission.IdempotencyKey,
+		signers[0].KeyID, signers[1].KeyID, legacySubmission.SignedAt, legacySubmission.Envelope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	input := HybridAcceptanceInput{
+		ReceivedAt: legacyInput.ReceivedAt, JobState: legacyInput.JobState, Job: legacyInput.Job, Lease: lease,
+		Keys: [2]RunnerVerificationKey{
+			{OrganizationID: legacyInput.Job.OrganizationID, RunnerID: legacySubmission.Envelope.Runner.ID, KeyID: signers[0].KeyID, Algorithm: SignatureMLDSA65, PublicKey: mlPublic.Bytes(), ValidFrom: legacyInput.Job.RequestedAt.Add(-time.Hour), ValidUntil: legacyInput.Job.RequestedAt.Add(time.Hour)},
+			{OrganizationID: legacyInput.Job.OrganizationID, RunnerID: legacySubmission.Envelope.Runner.ID, KeyID: signers[1].KeyID, Algorithm: SignatureEd25519, PublicKey: edPrivate.Public().(ed25519.PublicKey), ValidFrom: legacyInput.Job.RequestedAt.Add(-time.Hour), ValidUntil: legacyInput.Job.RequestedAt.Add(time.Hour)},
+		},
+		Compatibility: legacyInput.Compatibility,
+	}
+	return input, submission, mlPrivate, edPrivate
+}
+
+func deterministicMLDSA65KeyWithOffset(offset byte) (*mldsa65.PublicKey, *mldsa65.PrivateKey) {
 	var seed [mldsa65.SeedSize]byte
-	for i := range seed {
-		seed[i] = byte(i + 1)
+	for index := range seed {
+		seed[index] = byte(index) + offset
 	}
 	return mldsa65.NewKeyFromSeed(&seed)
+}
+
+func deterministicMLDSA65Key() (*mldsa65.PublicKey, *mldsa65.PrivateKey) {
+	return deterministicMLDSA65KeyWithOffset(1)
 }
 
 func deepCopyHybrid(t *testing.T, submission HybridResultSubmission) HybridResultSubmission {

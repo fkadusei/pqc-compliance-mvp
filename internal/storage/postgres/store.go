@@ -19,7 +19,7 @@ var (
 	ErrNoJobAvailable = errors.New("postgres control plane: no compatible job available")
 	ErrNotFound       = errors.New("postgres control plane: record not found")
 	ErrConflict       = errors.New("postgres control plane: record conflicts with existing state")
-	ErrRunnerNotReady = errors.New("postgres control plane: runner has no active registered verification key")
+	ErrRunnerNotReady = errors.New("postgres control plane: runner does not have the requested active hybrid verification-key pair")
 	ErrInvalidInput   = errors.New("postgres control plane: invalid input")
 
 	organizationIDPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`)
@@ -260,7 +260,7 @@ func (s *Store) RevokeRunnerKey(ctx context.Context, organizationID, actorID, ru
 
 // LeaseNextJob expires stale work and atomically acquires the oldest compatible
 // queued job. SKIP LOCKED allows several workers to lease without duplication.
-func (s *Store) LeaseNextJob(ctx context.Context, organizationID, runnerID, runnerVersion string, mode execution.ExecutionMode, now time.Time, ttl time.Duration, compatibility execution.CompatibilityPolicy) (LeasedJob, error) {
+func (s *Store) LeaseNextJob(ctx context.Context, organizationID, runnerID, runnerVersion string, mode execution.ExecutionMode, signatureProfile string, requestedSigners []execution.SignatureKeyRef, now time.Time, ttl time.Duration, compatibility execution.CompatibilityPolicy) (LeasedJob, error) {
 	if err := validateOrganizationID(organizationID); err != nil {
 		return LeasedJob{}, invalidInput(err)
 	}
@@ -279,17 +279,27 @@ func (s *Store) LeaseNextJob(ctx context.Context, organizationID, runnerID, runn
 	if ttl < 30*time.Second || ttl > time.Hour {
 		return LeasedJob{}, invalidInput(errors.New("postgres control plane: lease duration must be between 30 seconds and 1 hour"))
 	}
+	if err := execution.ValidateHybridSignatureKeyRefs(signatureProfile, requestedSigners); err != nil {
+		return LeasedJob{}, invalidInput(err)
+	}
+	signers := [2]execution.SignatureKeyRef{requestedSigners[0], requestedSigners[1]}
+	if !runnerIDPattern.MatchString(signers[0].KeyID) || !runnerIDPattern.MatchString(signers[1].KeyID) {
+		return LeasedJob{}, invalidInput(errors.New("postgres control plane: invalid lease signer key id"))
+	}
 	var leased LeasedJob
 	err := s.withTenantTx(ctx, organizationID, sql.LevelSerializable, func(tx *sql.Tx) error {
-		var runnerReady bool
-		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(
-			SELECT 1 FROM runner_keys WHERE organization_id=$1 AND runner_id=$2
-			AND valid_from <= $3 AND valid_until >= $3 AND (revoked_at IS NULL OR revoked_at > $3)
-		)`, organizationID, runnerID, now).Scan(&runnerReady); err != nil {
-			return fmt.Errorf("lease scan job: verify runner registration: %w", err)
-		}
-		if !runnerReady {
-			return ErrRunnerNotReady
+		for _, signer := range signers {
+			var signerReady bool
+			if err := tx.QueryRowContext(ctx, `SELECT EXISTS(
+				SELECT 1 FROM runner_keys WHERE organization_id=$1 AND runner_id=$2
+				AND key_id=$3 AND algorithm=$4 AND valid_from <= $5 AND valid_until >= $5
+				AND (revoked_at IS NULL OR revoked_at > $5)
+			)`, organizationID, runnerID, signer.KeyID, signer.Algorithm, now).Scan(&signerReady); err != nil {
+				return fmt.Errorf("lease scan job: verify hybrid runner registration: %w", err)
+			}
+			if !signerReady {
+				return ErrRunnerNotReady
+			}
 		}
 		if _, err := tx.ExecContext(ctx, `WITH expired AS (
 			UPDATE scan_leases SET active=false,version=version+1
@@ -333,8 +343,10 @@ func (s *Store) LeaseNextJob(ctx context.Context, organizationID, runnerID, runn
 			return ErrNoJobAvailable
 		}
 		_, err = tx.ExecContext(ctx, `INSERT INTO scan_leases(
-			organization_id,id,job_id,runner_id,attempt,acquired_at,expires_at
-		) VALUES($1,$2,$3,$4,$5,$6,$7)`, organizationID, leaseID, jobID, runnerID, attempt, now, expiresAt)
+			organization_id,id,job_id,runner_id,attempt,acquired_at,expires_at,
+			signature_profile,ml_dsa_key_id,ed25519_key_id
+		) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`, organizationID, leaseID, jobID, runnerID, attempt, now, expiresAt,
+			signatureProfile, signers[0].KeyID, signers[1].KeyID)
 		if err != nil {
 			return fmt.Errorf("lease scan job: create lease: %w", err)
 		}
@@ -349,9 +361,11 @@ func (s *Store) LeaseNextJob(ctx context.Context, organizationID, runnerID, runn
 		leased.Job = job
 		leased.JobVersion++
 		leased.Lease = execution.ResultLease{ID: leaseID, Attempt: attempt, JobID: jobID,
-			OrganizationID: organizationID, RunnerID: runnerID, AcquiredAt: now, ExpiresAt: expiresAt, Active: true}
+			OrganizationID: organizationID, RunnerID: runnerID, SignatureProfile: signatureProfile, Signers: signers,
+			AcquiredAt: now, ExpiresAt: expiresAt, Active: true}
 		return insertAudit(ctx, tx, organizationID, "runner", runnerID, "scan_job.leased", "scan_job", jobID,
-			map[string]any{"lease_id": leaseID, "attempt": attempt, "expires_at": expiresAt})
+			map[string]any{"lease_id": leaseID, "attempt": attempt, "expires_at": expiresAt,
+				"signature_profile": signatureProfile, "signers": signers})
 	})
 	if err != nil {
 		return LeasedJob{}, err
@@ -425,21 +439,21 @@ func (s *Store) AcceptResult(ctx context.Context, organizationID string, submiss
 		}
 		receiptValue := decision.Receipt
 		_, err = tx.ExecContext(ctx, `INSERT INTO scan_results(
-			organization_id,job_id,outcome,result_schema_version,report_schema_version,runner_id,key_id,
+			organization_id,job_id,outcome,result_schema_version,report_schema_version,runner_id,signature_profile,key_id,
 			envelope_digest,submission_json,envelope_json,report_json,accepted_at
-		) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`, organizationID, receiptValue.JobID,
+		) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`, organizationID, receiptValue.JobID,
 			receiptValue.Outcome, submission.Envelope.SchemaVersion, submission.Envelope.Report.SchemaVersion,
-			receiptValue.RunnerID, receiptValue.KeyID, receiptValue.EnvelopeDigest, submissionJSON, envelopeJSON,
+			receiptValue.RunnerID, receiptValue.SignatureProfile, receiptValue.KeyID, receiptValue.EnvelopeDigest, submissionJSON, envelopeJSON,
 			reportJSON, receiptValue.AcceptedAt)
 		if err != nil {
 			return fmt.Errorf("accept result: persist result: %w", err)
 		}
 		_, err = tx.ExecContext(ctx, `INSERT INTO result_receipts(
-			organization_id,job_id,idempotency_key,runner_id,lease_id,lease_attempt,key_id,
+			organization_id,job_id,idempotency_key,runner_id,lease_id,lease_attempt,signature_profile,key_id,
 			submission_digest,envelope_digest,outcome,accepted_at
-		) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`, organizationID, receiptValue.JobID,
+		) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`, organizationID, receiptValue.JobID,
 			receiptValue.IdempotencyKey, receiptValue.RunnerID, receiptValue.LeaseID, receiptValue.LeaseAttempt,
-			receiptValue.KeyID, receiptValue.SubmissionDigest, receiptValue.EnvelopeDigest, receiptValue.Outcome,
+			receiptValue.SignatureProfile, receiptValue.KeyID, receiptValue.SubmissionDigest, receiptValue.EnvelopeDigest, receiptValue.Outcome,
 			receiptValue.AcceptedAt)
 		if err != nil {
 			return fmt.Errorf("accept result: persist receipt: %w", err)
@@ -463,7 +477,130 @@ func (s *Store) AcceptResult(ctx context.Context, organizationID string, submiss
 		}
 		return insertAudit(ctx, tx, organizationID, "runner", receiptValue.RunnerID, "scan_result.accepted", "scan_job", receiptValue.JobID,
 			map[string]any{"lease_id": receiptValue.LeaseID, "attempt": receiptValue.LeaseAttempt,
-				"outcome": receiptValue.Outcome, "envelope_digest": receiptValue.EnvelopeDigest})
+				"outcome": receiptValue.Outcome, "envelope_digest": receiptValue.EnvelopeDigest,
+				"signature_profile": receiptValue.SignatureProfile})
+	})
+	if err != nil {
+		return execution.AcceptanceDecision{}, err
+	}
+	return decision, nil
+}
+
+// AcceptHybridResult verifies both lease-bound signatures and atomically
+// persists the full submission, receipt, closed lease, terminal job state, and
+// audit event. No partial acceptance state can commit.
+func (s *Store) AcceptHybridResult(ctx context.Context, organizationID string, submission execution.HybridResultSubmission, receivedAt time.Time, compatibility execution.CompatibilityPolicy) (execution.AcceptanceDecision, error) {
+	if err := validateOrganizationID(organizationID); err != nil {
+		return execution.AcceptanceDecision{}, invalidInput(err)
+	}
+	if submission.Envelope.OrganizationID != organizationID {
+		return execution.AcceptanceDecision{}, invalidInput(errors.New("accept hybrid result: authenticated organization does not match submission"))
+	}
+	if receivedAt.IsZero() || !isUTC(receivedAt) {
+		return execution.AcceptanceDecision{}, invalidInput(errors.New("accept hybrid result: received time must be a non-zero UTC timestamp"))
+	}
+	var decision execution.AcceptanceDecision
+	err := s.withTenantTx(ctx, organizationID, sql.LevelSerializable, func(tx *sql.Tx) error {
+		var state execution.JobState
+		var jobJSON []byte
+		var jobVersion int64
+		err := tx.QueryRowContext(ctx, `SELECT state,job_json,version FROM scan_jobs
+			WHERE organization_id=$1 AND id=$2 FOR UPDATE`, organizationID, submission.Envelope.JobID).Scan(&state, &jobJSON, &jobVersion)
+		if errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("accept hybrid result: job: %w", ErrNotFound)
+		}
+		if err != nil {
+			return fmt.Errorf("accept hybrid result: load job: %w", err)
+		}
+		job, err := execution.ParseJob(jobJSON)
+		if err != nil {
+			return fmt.Errorf("accept hybrid result: invalid stored job: %w", err)
+		}
+		lease, leaseVersion, err := loadLease(ctx, tx, organizationID, submission.LeaseID)
+		if err != nil {
+			return err
+		}
+		if lease.SignatureProfile != execution.HybridSignatureProfile {
+			return invalidInput(errors.New("accept hybrid result: lease does not require the hybrid signature profile"))
+		}
+		keys := [2]execution.RunnerVerificationKey{}
+		for index, signer := range lease.Signers {
+			keys[index], err = loadRunnerKey(ctx, tx, organizationID, submission.Envelope.Runner.ID, signer.KeyID)
+			if err != nil {
+				return err
+			}
+		}
+		receipt, err := loadReceipt(ctx, tx, organizationID, submission.Envelope.JobID, submission.IdempotencyKey)
+		if err != nil {
+			return err
+		}
+		decision, err = execution.AcceptHybridResultSubmission(execution.HybridAcceptanceInput{
+			ReceivedAt: receivedAt, JobState: state, Job: job, Lease: lease, Keys: keys,
+			Compatibility: compatibility, ExistingReceipt: receipt,
+		}, submission)
+		if err != nil {
+			return invalidInput(err)
+		}
+		if decision.Status == execution.AcceptanceDuplicate {
+			return nil
+		}
+		submissionJSON, err := json.Marshal(submission)
+		if err != nil {
+			return fmt.Errorf("accept hybrid result: encode submission: %w", err)
+		}
+		envelopeJSON, err := json.Marshal(submission.Envelope)
+		if err != nil {
+			return fmt.Errorf("accept hybrid result: encode envelope: %w", err)
+		}
+		reportJSON, err := json.Marshal(submission.Envelope.Report)
+		if err != nil {
+			return fmt.Errorf("accept hybrid result: encode report: %w", err)
+		}
+		receiptValue := decision.Receipt
+		_, err = tx.ExecContext(ctx, `INSERT INTO scan_results(
+			organization_id,job_id,outcome,result_schema_version,report_schema_version,runner_id,
+			signature_profile,key_id,ml_dsa_key_id,ed25519_key_id,envelope_digest,
+			submission_json,envelope_json,report_json,accepted_at
+		) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`, organizationID, receiptValue.JobID,
+			receiptValue.Outcome, submission.Envelope.SchemaVersion, submission.Envelope.Report.SchemaVersion,
+			receiptValue.RunnerID, receiptValue.SignatureProfile, nil, receiptValue.Signers[0].KeyID,
+			receiptValue.Signers[1].KeyID, receiptValue.EnvelopeDigest, submissionJSON, envelopeJSON, reportJSON,
+			receiptValue.AcceptedAt)
+		if err != nil {
+			return fmt.Errorf("accept hybrid result: persist result: %w", err)
+		}
+		_, err = tx.ExecContext(ctx, `INSERT INTO result_receipts(
+			organization_id,job_id,idempotency_key,runner_id,lease_id,lease_attempt,
+			signature_profile,key_id,ml_dsa_key_id,ed25519_key_id,submission_digest,
+			envelope_digest,outcome,accepted_at
+		) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`, organizationID, receiptValue.JobID,
+			receiptValue.IdempotencyKey, receiptValue.RunnerID, receiptValue.LeaseID, receiptValue.LeaseAttempt,
+			receiptValue.SignatureProfile, nil, receiptValue.Signers[0].KeyID, receiptValue.Signers[1].KeyID,
+			receiptValue.SubmissionDigest, receiptValue.EnvelopeDigest, receiptValue.Outcome, receiptValue.AcceptedAt)
+		if err != nil {
+			return fmt.Errorf("accept hybrid result: persist receipt: %w", err)
+		}
+		leaseResult, err := tx.ExecContext(ctx, `UPDATE scan_leases SET active=false,version=version+1
+			WHERE organization_id=$1 AND id=$2 AND active AND version=$3`, organizationID, lease.ID, leaseVersion)
+		if err != nil {
+			return fmt.Errorf("accept hybrid result: close lease: %w", err)
+		}
+		if err := requireOneRow(leaseResult, "accept hybrid result: concurrent lease transition"); err != nil {
+			return err
+		}
+		jobResult, err := tx.ExecContext(ctx, `UPDATE scan_jobs SET state=$1,version=version+1,updated_at=$2
+			WHERE organization_id=$3 AND id=$4 AND state='RUNNING' AND version=$5`, receiptValue.Outcome,
+			receiptValue.AcceptedAt, organizationID, receiptValue.JobID, jobVersion)
+		if err != nil {
+			return fmt.Errorf("accept hybrid result: transition job: %w", err)
+		}
+		if err := requireOneRow(jobResult, "accept hybrid result: concurrent job transition"); err != nil {
+			return err
+		}
+		return insertAudit(ctx, tx, organizationID, "runner", receiptValue.RunnerID, "scan_result.accepted", "scan_job", receiptValue.JobID,
+			map[string]any{"lease_id": receiptValue.LeaseID, "attempt": receiptValue.LeaseAttempt,
+				"outcome": receiptValue.Outcome, "envelope_digest": receiptValue.EnvelopeDigest,
+				"signature_profile": receiptValue.SignatureProfile, "signers": receiptValue.Signers})
 	})
 	if err != nil {
 		return execution.AcceptanceDecision{}, err
@@ -531,9 +668,10 @@ func loadLease(ctx context.Context, tx *sql.Tx, organizationID, leaseID string) 
 	var lease execution.ResultLease
 	var attempt int64
 	var version int64
-	err := tx.QueryRowContext(ctx, `SELECT id,attempt,job_id,organization_id,runner_id,acquired_at,expires_at,active,version
+	var mlKeyID, edKeyID sql.NullString
+	err := tx.QueryRowContext(ctx, `SELECT id,attempt,job_id,organization_id,runner_id,signature_profile,ml_dsa_key_id,ed25519_key_id,acquired_at,expires_at,active,version
 		FROM scan_leases WHERE organization_id=$1 AND id=$2 FOR UPDATE`, organizationID, leaseID).Scan(
-		&lease.ID, &attempt, &lease.JobID, &lease.OrganizationID, &lease.RunnerID, &lease.AcquiredAt,
+		&lease.ID, &attempt, &lease.JobID, &lease.OrganizationID, &lease.RunnerID, &lease.SignatureProfile, &mlKeyID, &edKeyID, &lease.AcquiredAt,
 		&lease.ExpiresAt, &lease.Active, &version)
 	if errors.Is(err, sql.ErrNoRows) {
 		return execution.ResultLease{}, 0, fmt.Errorf("accept result: lease: %w", ErrNotFound)
@@ -545,6 +683,19 @@ func loadLease(ctx context.Context, tx *sql.Tx, organizationID, leaseID string) 
 		return execution.ResultLease{}, 0, errors.New("accept result: stored lease attempt is invalid")
 	}
 	lease.Attempt = uint64(attempt)
+	switch lease.SignatureProfile {
+	case execution.LegacySignatureProfile:
+		if mlKeyID.Valid || edKeyID.Valid {
+			return execution.ResultLease{}, 0, errors.New("accept result: stored legacy lease has hybrid signers")
+		}
+	case execution.HybridSignatureProfile:
+		if !mlKeyID.Valid || !edKeyID.Valid {
+			return execution.ResultLease{}, 0, errors.New("accept result: stored hybrid lease is missing signers")
+		}
+		lease.Signers = execution.HybridSignatureKeyRefs(mlKeyID.String, edKeyID.String)
+	default:
+		return execution.ResultLease{}, 0, errors.New("accept result: stored lease has unsupported signature profile")
+	}
 	lease.AcquiredAt = lease.AcquiredAt.UTC()
 	lease.ExpiresAt = lease.ExpiresAt.UTC()
 	return lease, version, nil
@@ -575,12 +726,13 @@ func loadRunnerKey(ctx context.Context, tx *sql.Tx, organizationID, runnerID, ke
 func loadReceipt(ctx context.Context, tx *sql.Tx, organizationID, jobID, idempotencyKey string) (*execution.ResultReceipt, error) {
 	var receipt execution.ResultReceipt
 	var attempt int64
+	var legacyKeyID, mlKeyID, edKeyID sql.NullString
 	err := tx.QueryRowContext(ctx, `SELECT job_id,organization_id,runner_id,lease_id,lease_attempt,idempotency_key,
-		submission_digest,envelope_digest,outcome,key_id,accepted_at FROM result_receipts
+		submission_digest,envelope_digest,outcome,signature_profile,key_id,ml_dsa_key_id,ed25519_key_id,accepted_at FROM result_receipts
 		WHERE organization_id=$1 AND job_id=$2 AND idempotency_key=$3`, organizationID, jobID, idempotencyKey).Scan(
 		&receipt.JobID, &receipt.OrganizationID, &receipt.RunnerID, &receipt.LeaseID, &attempt,
 		&receipt.IdempotencyKey, &receipt.SubmissionDigest, &receipt.EnvelopeDigest, &receipt.Outcome,
-		&receipt.KeyID, &receipt.AcceptedAt)
+		&receipt.SignatureProfile, &legacyKeyID, &mlKeyID, &edKeyID, &receipt.AcceptedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -589,6 +741,20 @@ func loadReceipt(ctx context.Context, tx *sql.Tx, organizationID, jobID, idempot
 	}
 	if attempt <= 0 {
 		return nil, errors.New("accept result: stored receipt attempt is invalid")
+	}
+	switch receipt.SignatureProfile {
+	case execution.LegacySignatureProfile:
+		if !legacyKeyID.Valid || mlKeyID.Valid || edKeyID.Valid {
+			return nil, errors.New("accept result: stored legacy receipt has invalid signer binding")
+		}
+		receipt.KeyID = legacyKeyID.String
+	case execution.HybridSignatureProfile:
+		if legacyKeyID.Valid || !mlKeyID.Valid || !edKeyID.Valid {
+			return nil, errors.New("accept result: stored hybrid receipt has invalid signer binding")
+		}
+		receipt.Signers = execution.HybridSignatureKeyRefs(mlKeyID.String, edKeyID.String)
+	default:
+		return nil, errors.New("accept result: stored receipt has unsupported signature profile")
 	}
 	receipt.LeaseAttempt = uint64(attempt)
 	receipt.AcceptedAt = receipt.AcceptedAt.UTC()
