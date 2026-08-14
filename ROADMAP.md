@@ -69,7 +69,7 @@
 - Authenticated API/UI separation (API foundation complete in v0.24; OIDC/workload identity and UI remain)
 - Asset ownership directory and authorized, auditable notification service
 - Versioned extensible asset attributes and typed relationships in the control plane, with provenance and validity windows
-- Operation-aware classical policy for KDF/RNG/MAC/nonce/IV/certificate-use evidence, followed by signed organization policy profiles
+- Operation-aware classical-policy baseline for KDF/RNG/MAC/nonce/IV/certificate evidence (complete), followed by immutable organization policy profiles and bounded semantic dataflow extensions
 
 ## Enterprise evolution
 

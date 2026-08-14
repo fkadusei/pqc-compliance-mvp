@@ -23,6 +23,7 @@ import (
 
 	"github.com/example/pqcscan/internal/model"
 	"github.com/example/pqcscan/internal/scanner"
+	"github.com/example/pqcscan/internal/scanner/x509facts"
 )
 
 const maxCertificateBytes int64 = 2 * 1024 * 1024
@@ -203,7 +204,7 @@ func certificateInventory(root, path string, index int, cert *x509.Certificate) 
 		Scanner: "certificate", Category: "certificate", Algorithm: algorithm,
 		Use: "identity/signature", QuantumRisk: true, Status: model.Red, Confidence: "HIGH",
 		Detector: "x509-parser-v1", EvidenceKind: "public-metadata", Location: model.Location{File: rel},
-		SemanticFacts: []string{details, "signature=" + cert.SignatureAlgorithm.String()},
+		SemanticFacts: append([]string{details, "signature=" + cert.SignatureAlgorithm.String()}, x509facts.Policy(cert)...),
 		Evidence:      fmt.Sprintf("Public certificate: subject=%q; issuer=%q; valid=%s..%s", cert.Subject.String(), cert.Issuer.String(), cert.NotBefore.UTC().Format("2006-01-02"), cert.NotAfter.UTC().Format("2006-01-02")),
 		Remediation:   "Inventory certificate dependencies and plan migration to an approved PQC or hybrid certificate strategy.",
 	}

@@ -207,7 +207,7 @@ func javaAliases(source string) map[string]string {
 	for _, match := range staticImport.FindAllStringSubmatch(source, -1) {
 		aliases[match[2]] = match[1] + "." + match[2]
 	}
-	typedVariable := regexp.MustCompile(`\b(KeyPairGenerator|KeyAgreement|Cipher|Signature|MessageDigest|Mac|KeyFactory|SecretKeyFactory|AlgorithmParameters|KeyStore|SecureRandom)\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=`)
+	typedVariable := regexp.MustCompile(`\b(KeyPairGenerator|KeyAgreement|Cipher|Signature|MessageDigest|Mac|KeyFactory|SecretKeyFactory|AlgorithmParameters|KeyStore|SecureRandom|Random)\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=`)
 	for _, match := range typedVariable.FindAllStringSubmatch(source, -1) {
 		aliases[match[2]] = match[1]
 	}
@@ -272,7 +272,7 @@ func csharpAliasTarget(value string, aliases map[string]string) (string, bool) {
 
 func csharpCryptoType(value string) bool {
 	switch value {
-	case "RSA", "ECDsa", "ECDiffieHellman", "ECDiffieHellmanCng", "AesGcm", "RSACng", "RSACryptoServiceProvider", "ECDsaCng":
+	case "RSA", "ECDsa", "ECDiffieHellman", "ECDiffieHellmanCng", "AesGcm", "RSACng", "RSACryptoServiceProvider", "ECDsaCng", "Rfc2898DeriveBytes", "RandomNumberGenerator", "Random", "HMACSHA1", "HMACSHA256", "HMACSHA384", "HMACSHA512":
 		return true
 	default:
 		lower := strings.ToLower(value)
@@ -329,7 +329,7 @@ func safeCryptoLiteral(raw string) bool {
 	return true
 }
 
-var safeCryptoLiteralPattern = regexp.MustCompile(`(?i)^(?:rsa|dsa|ec|dh|ecdh|ecdsa|x25519|ed25519|p-(?:192|224|256|384|521)|prime(?:192|256)v1|secp[0-9a-z]+|nistp\d+|aes(?:-\d+)?-(?:gcm|cbc|ecb)|aes/(?:gcm|cbc|ecb)/(?:nopadding|pkcs5padding|pkcs7padding)|des(?:ede)?(?:/(?:cbc|ecb)/(?:nopadding|pkcs5padding|pkcs7padding))?|3des|tripledes|rc4|arcfour|md5|sha-?\d+|hmacsha\d+|sha\d+with(?:rsa|dsa)|rsa/ecb/oaepwithsha-\d+andmgf1padding|rsa-(?:oaep|pss)|ecdhe-(?:rsa|ecdsa)|ml[-_]?(?:kem|dsa)(?:[-_]?\d+)?|x25519mlkem\d+|kyber\d*|dilithium\d*|sphincs[0-9a-z_+.-]*|rs(?:256|384|512)|es(?:256|384|512)|eddsa|pkcs\d+)$`)
+var safeCryptoLiteralPattern = regexp.MustCompile(`(?i)^(?:rsa|dsa|ec|dh|ecdh|ecdsa|x25519|ed25519|p-(?:192|224|256|384|521)|prime(?:192|256)v1|secp[0-9a-z]+|nistp\d+|aes(?:-\d+)?-(?:gcm|cbc|ecb)|aes/(?:gcm|cbc|ecb)/(?:nopadding|pkcs5padding|pkcs7padding)|des(?:ede)?(?:/(?:cbc|ecb)/(?:nopadding|pkcs5padding|pkcs7padding))?|3des|tripledes|rc4|arcfour|md5|sha-?\d+|hmacsha\d+|pbkdf2withhmacsha\d+|sha\d+with(?:rsa|dsa)|rsa/ecb/oaepwithsha-\d+andmgf1padding|rsa-(?:oaep|pss)|ecdhe-(?:rsa|ecdsa)|ml[-_]?(?:kem|dsa)(?:[-_]?\d+)?|x25519mlkem\d+|kyber\d*|dilithium\d*|sphincs[0-9a-z_+.-]*|rs(?:256|384|512)|es(?:256|384|512)|eddsa|pkcs\d+)$`)
 var safeTLSCipherTokenPattern = regexp.MustCompile(`(?i)^(?:tls_)?(?:(?:ecdhe|dhe)-(?:rsa|ecdsa)-)?(?:aes(?:128|256)-(?:gcm|cbc)-sha(?:256|384)|chacha20-poly1305-sha256)$`)
 
 func addJavaScriptLibraryAliases(aliases map[string]string, source string) {

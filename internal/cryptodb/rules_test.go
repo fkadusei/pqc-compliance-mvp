@@ -7,7 +7,7 @@ func TestClassicalBaselineRules(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if database.Version != "1.4.0" {
+	if database.Version != "1.5.0" {
 		t.Fatalf("CryptoDB version = %q", database.Version)
 	}
 	tests := map[string]string{
@@ -21,6 +21,10 @@ func TestClassicalBaselineRules(t *testing.T) {
 		"md5":            "hashlib.md5(payload)",
 		"sha1":           "sha1.New()",
 		"legacy-tls":     "MinVersion: tls.VersionTLS10",
+		"hmac":           "hmac.New(sha256.New, key)",
+		"pbkdf2":         "pbkdf2.Key(password, salt, 100000, 32, sha256.New)",
+		"insecure-rng":   "token := math/rand.Int63()",
+		"static-nonce":   "ciphertext := gcm.Seal(nil, make([]byte, 12), plaintext, nil)",
 	}
 	rules := map[string]Rule{}
 	for _, rule := range database.Rules {
@@ -38,6 +42,54 @@ func TestClassicalBaselineRules(t *testing.T) {
 		if asymmetric && (!rule.QuantumRisk || rule.Status != "RED") || !asymmetric && (rule.QuantumRisk || rule.Status != "GREEN") {
 			t.Errorf("rule %q has an incorrect independent PQC status: %+v", ruleID, rule)
 		}
+	}
+}
+
+func TestContextConstrainedRulesRejectUnrelatedUse(t *testing.T) {
+	database, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	rules := map[string]Rule{}
+	for _, rule := range database.Rules {
+		rules[rule.ID] = rule
+	}
+	for _, test := range []struct {
+		ruleID string
+		input  string
+	}{
+		{"insecure-rng", "simulationValue := math/rand.Int63()"},
+		{"static-nonce", "buffer := make([]byte, 12)"},
+	} {
+		if rules[test.ruleID].Matches(test.input) {
+			t.Errorf("context-constrained rule %q matched unrelated input %q", test.ruleID, test.input)
+		}
+	}
+}
+
+func TestHMACTokenDoesNotSplitPBKDF2Identifier(t *testing.T) {
+	database, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var hmac Rule
+	for _, rule := range database.Rules {
+		if rule.ID == "hmac" {
+			hmac = rule
+			break
+		}
+	}
+	if !hmac.Matches("tag := HMAC(message)") {
+		t.Fatal("standalone HMAC call was not detected")
+	}
+	if hmac.Matches(`hashlib.pbkdf2_hmac("sha256", password, salt, rounds)`) {
+		t.Fatal("PBKDF2 internal HMAC identifier became a duplicate HMAC finding")
+	}
+	if hmac.Matches(`import "crypto/hmac"`) {
+		t.Fatal("HMAC import became an active operation finding")
+	}
+	if hmac.Matches(`hmac.compare_digest(expected, actual)`) {
+		t.Fatal("constant-time digest comparison became an HMAC generation finding")
 	}
 }
 

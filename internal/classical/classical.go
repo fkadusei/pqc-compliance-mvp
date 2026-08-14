@@ -7,13 +7,14 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/example/pqcscan/internal/model"
 )
 
 const (
 	ProfileName    = "NIST"
-	ProfileVersion = "SP-800-131A-Rev2+FIPS-186-5"
+	ProfileVersion = "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.1.0"
 )
 
 type Result struct {
@@ -26,15 +27,31 @@ type Policy interface {
 	Evaluate([]model.Finding, model.Coverage, int) Result
 }
 
+// ContextualPolicy receives the report evaluation time without breaking
+// existing injected Policy implementations. Time-sensitive rules are skipped
+// when callers use the legacy Evaluate method directly.
+type ContextualPolicy interface {
+	Policy
+	EvaluateAt([]model.Finding, model.Coverage, int, EvaluationContext) Result
+}
+
+type EvaluationContext struct {
+	At time.Time
+}
+
 type NISTBaseline struct{}
 
 func (NISTBaseline) Evaluate(findings []model.Finding, coverage model.Coverage, scanErrors int) Result {
+	return (NISTBaseline{}).EvaluateAt(findings, coverage, scanErrors, EvaluationContext{})
+}
+
+func (NISTBaseline) EvaluateAt(findings []model.Finding, coverage model.Coverage, scanErrors int, context EvaluationContext) Result {
 	annotated := append([]model.Finding(nil), findings...)
 	classicalSummary := newClassicalSummary()
 	standardsSummary := newStandardsSummary()
 	active := 0
 	for index := range annotated {
-		assessment, standard := assess(annotated[index])
+		assessment, standard := assess(annotated[index], context)
 		annotated[index].Classical = &assessment
 		annotated[index].Standards = []model.StandardAssessment{standard}
 		if annotated[index].Suppressed {
@@ -52,25 +69,88 @@ func (NISTBaseline) Evaluate(findings []model.Finding, coverage model.Coverage, 
 	}
 }
 
-func assess(finding model.Finding) (model.ClassicalAssessment, model.StandardAssessment) {
+func assess(finding model.Finding, context EvaluationContext) (model.ClassicalAssessment, model.StandardAssessment) {
 	reference := "NIST SP 800-131A Rev. 2"
-	classical := model.ClassicalAssessment{Status: model.Gray, Reason: "The available evidence does not establish all classical-security parameters."}
+	operation := inferOperation(finding)
+	classical := model.ClassicalAssessment{Status: model.Gray, Reason: "The available evidence does not establish all classical-security parameters.", Operation: operation.Operation, OperationConfidence: operation.Confidence}
 	standard := model.StandardAssessment{Profile: ProfileName, Version: ProfileVersion, Status: model.ComplianceReviewRequired, Reference: reference, Reason: classical.Reason}
 	set := func(status model.Status, compliance model.ComplianceStatus, reason, ref string, strength int) {
-		classical = model.ClassicalAssessment{Status: status, Reason: reason, StrengthBits: strength}
+		classical = model.ClassicalAssessment{Status: status, Reason: reason, StrengthBits: strength, Operation: operation.Operation, OperationConfidence: operation.Confidence}
 		standard = model.StandardAssessment{Profile: ProfileName, Version: ProfileVersion, Status: compliance, Reference: ref, Reason: reason}
 	}
 
-	combined := strings.ToUpper(strings.Join(append([]string{finding.RuleID, finding.Algorithm, finding.Use, finding.Evidence}, finding.SemanticFacts...), " "))
+	combined := findingText(finding)
+	if status, compliance, reason, ref, ok := assessCertificateLifecycle(finding, context); ok {
+		set(status, compliance, reason, ref, 0)
+		return classical, standard
+	}
 	switch finding.RuleID {
-	case "md5", "des", "triple-des", "rc4", "aes-ecb", "legacy-tls":
+	case "md5":
+		if operation.Operation == model.OperationNonSecurityChecksum {
+			set(model.Gray, model.ComplianceReviewRequired, "MD5 appears to be used as a non-security checksum, but static evidence cannot prove that no security decision depends on it.", "NIST SP 800-131A Rev. 2", 0)
+			return classical, standard
+		}
+		set(model.Red, model.ComplianceDisallowed, disallowedReason(finding.RuleID), reference, 0)
+		return classical, standard
+	case "triple-des":
+		if operation.Operation == model.OperationDecryption || operation.Operation == model.OperationLegacyRead {
+			set(model.Yellow, model.ComplianceLegacyUse, "TDEA decryption is treated only as a bounded legacy-read operation; new encryption is disallowed and the dependency requires migration.", reference, 0)
+			return classical, standard
+		}
+		set(model.Red, model.ComplianceDisallowed, disallowedReason(finding.RuleID), reference, 0)
+		return classical, standard
+	case "des", "rc4", "aes-ecb", "legacy-tls":
 		set(model.Red, model.ComplianceDisallowed, disallowedReason(finding.RuleID), reference, 0)
 		return classical, standard
 	case "sha1":
-		set(model.Yellow, model.ComplianceDeprecated, "SHA-1 is deprecated for applying new cryptographic protection and requires migration.", "NIST SHA-1 Transition (2022)", 0)
+		switch operation.Operation {
+		case model.OperationSigning:
+			set(model.Red, model.ComplianceDisallowed, "SHA-1 is disallowed for generating digital signatures.", reference, 0)
+		case model.OperationVerification, model.OperationLegacyRead:
+			set(model.Yellow, model.ComplianceLegacyUse, "SHA-1 signature verification is a legacy-use exception only; new signatures must use an approved hash and the dependency requires migration.", reference, 0)
+		case model.OperationMessageAuthentication:
+			set(model.Yellow, model.ComplianceReviewRequired, "A SHA-1-based MAC requires key-strength and protocol review; this is not an approval for new SHA-1 use.", reference, 0)
+		case model.OperationNonSecurityChecksum:
+			set(model.Gray, model.ComplianceReviewRequired, "SHA-1 appears to be used as a non-security checksum, but static evidence cannot prove that no security decision depends on it.", "NIST SHA-1 Transition (2022)", 0)
+		default:
+			set(model.Yellow, model.ComplianceDeprecated, "SHA-1 is deprecated for applying new cryptographic protection and requires migration.", "NIST SHA-1 Transition (2022)", 0)
+		}
 		return classical, standard
 	case "aes-cbc":
+		if operation.Operation == model.OperationLegacyRead || operation.Operation == model.OperationDecryption {
+			set(model.Yellow, model.ComplianceLegacyUse, "AES-CBC decryption may be retained only for governed legacy reads; authenticate data independently and migrate stored content.", "NIST SP 800-38A", 0)
+			return classical, standard
+		}
 		set(model.Yellow, model.ComplianceReviewRequired, "AES-CBC does not provide authentication by itself; verify an approved integrity construction and key/IV handling.", "NIST SP 800-38A", 0)
+		return classical, standard
+	case "pbkdf2":
+		if iterations, ok := pbkdfIterations(combined); ok {
+			if iterations < 1000 {
+				set(model.Red, model.ComplianceDisallowed, "PBKDF2 uses fewer than 1,000 iterations and does not meet the enforced SP 800-132 floor.", "NIST SP 800-132", 0)
+			} else {
+				set(model.Yellow, model.ComplianceReviewRequired, "PBKDF2 meets the enforced 1,000-iteration floor, but salt, PRF, password purpose, and an organization-calibrated current work factor still require review.", "NIST SP 800-132", 0)
+			}
+			return classical, standard
+		}
+		set(model.Gray, model.ComplianceReviewRequired, "PBKDF2 was observed without a statically established iteration count; salt, PRF, and purpose also require review.", "NIST SP 800-132", 0)
+		return classical, standard
+	case "insecure-rng":
+		set(model.Red, model.ComplianceDisallowed, "A general-purpose pseudo-random generator is used in a security-sensitive context; use an approved cryptographic random-bit generator.", "NIST SP 800-90A Rev. 1 and SP 800-90C", 0)
+		return classical, standard
+	case "static-nonce":
+		set(model.Red, model.ComplianceDisallowed, "A fixed or zero-filled nonce/IV is used in a cryptographic context; uniqueness or unpredictability requirements are not met.", "NIST SP 800-38D", 0)
+		return classical, standard
+	case "hmac":
+		switch {
+		case strings.Contains(combined, "MD5"):
+			set(model.Red, model.ComplianceDisallowed, "HMAC-MD5 is not accepted by the enforced profile.", reference, 0)
+		case strings.Contains(combined, "SHA1") || strings.Contains(combined, "SHA-1"):
+			set(model.Yellow, model.ComplianceReviewRequired, "HMAC with SHA-1 requires key-strength and protocol review and must not be treated as approval for new SHA-1 use.", reference, 0)
+		case containsAny(combined, "SHA256", "SHA-256", "SHA384", "SHA-384", "SHA512", "SHA-512"):
+			set(model.Gray, model.ComplianceReviewRequired, "The HMAC hash is approved, but static evidence does not establish key strength, truncation length, or protocol use.", "NIST FIPS 198-1", 0)
+		default:
+			set(model.Gray, model.ComplianceReviewRequired, "The MAC algorithm or its key and tag parameters are incomplete.", "NIST FIPS 198-1 and SP 800-107 Rev. 1", 0)
+		}
 		return classical, standard
 	case "private-key-marker", "rsa-private-key-marker":
 		set(model.Red, model.ComplianceDisallowed, "Private key material stored in source is a critical classical-security exposure.", "NIST SP 800-57 Part 1 Rev. 5", 0)
@@ -92,7 +172,11 @@ func assess(finding model.Finding) (model.ClassicalAssessment, model.StandardAss
 	if finding.RuleID == "rsa" || strings.EqualFold(finding.Algorithm, "RSA") || strings.Contains(combined, "PUBLIC-KEY=RSA-") {
 		if bits, ok := rsaBits(combined); ok {
 			if bits < 2048 {
-				set(model.Red, model.ComplianceDisallowed, "RSA keys below 2048 bits are disallowed for new signature generation and do not provide the required 112-bit security strength.", reference, 0)
+				if operation.Operation == model.OperationVerification || operation.Operation == model.OperationLegacyRead {
+					set(model.Yellow, model.ComplianceLegacyUse, "RSA keys below 2048 bits are permitted only for bounded legacy signature verification; new signing and protection are disallowed.", reference, 0)
+				} else {
+					set(model.Red, model.ComplianceDisallowed, "RSA keys below 2048 bits are disallowed for new signature generation and do not provide the required 112-bit security strength.", reference, 0)
+				}
 			} else {
 				strength := 112
 				if bits >= 3072 {
@@ -132,7 +216,11 @@ func assess(finding model.Finding) (model.ClassicalAssessment, model.StandardAss
 	}
 	switch {
 	case finding.RuleID == "aes-gcm":
-		set(model.Green, model.ComplianceAcceptable, "AES-GCM is an approved authenticated-encryption construction; key size, nonce uniqueness, and tag handling still require validation.", "NIST SP 800-38D", 0)
+		if tagBits, ok := gcmTagBits(combined); ok && tagBits < 96 {
+			set(model.Red, model.ComplianceDisallowed, "The observed AES-GCM authentication tag is shorter than the enforced 96-bit minimum.", "NIST SP 800-38D", 0)
+		} else {
+			set(model.Green, model.ComplianceAcceptable, "AES-GCM is an approved authenticated-encryption construction; static evidence still cannot prove nonce uniqueness, key handling, or successful tag verification.", "NIST SP 800-38D", 0)
+		}
 		return classical, standard
 	case finding.RuleID == "tls-protocol":
 		if strings.Contains(combined, "TLS 1.2") || strings.Contains(combined, "TLS 1.3") {
@@ -194,6 +282,26 @@ func curveStrength(value string) (int, bool) {
 		}
 	}
 	return 0, false
+}
+
+func assessCertificateLifecycle(finding model.Finding, context EvaluationContext) (model.Status, model.ComplianceStatus, string, string, bool) {
+	if finding.RuleID != "x509-public-key" && finding.RuleID != "tls-peer-certificate" {
+		return "", "", "", "", false
+	}
+	if !context.At.IsZero() {
+		if notBefore, ok := semanticTime(finding, "not-before="); ok && context.At.Before(notBefore) {
+			return model.Red, model.ComplianceDisallowed, "The certificate is not yet valid at the report evaluation time; it must not be treated as an active trusted credential.", "NIST SP 800-57 Part 1 Rev. 5", true
+		}
+		if notAfter, ok := semanticTime(finding, "not-after="); ok && !context.At.Before(notAfter) {
+			return model.Red, model.ComplianceDisallowed, "The certificate is expired at the report evaluation time; active use is disallowed and inventory-only retention requires governance.", "NIST SP 800-57 Part 1 Rev. 5", true
+		}
+	}
+	role, isTLSCertificate := semanticValue(finding, "certificate-role=")
+	usage, hasUsage := semanticValue(finding, "key-usage=")
+	if isTLSCertificate && role == "leaf" && hasUsage && usage != "unconstrained" && !containsAny(strings.ToUpper(usage), "DIGITAL-SIGNATURE", "KEY-ENCIPHERMENT", "KEY-AGREEMENT") {
+		return model.Red, model.ComplianceDisallowed, "The TLS leaf certificate key-usage extension does not authorize digital signature, key encipherment, or key agreement.", "NIST SP 800-52 Rev. 2", true
+	}
+	return "", "", "", "", false
 }
 
 func disallowedReason(ruleID string) string {

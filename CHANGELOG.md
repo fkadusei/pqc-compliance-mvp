@@ -2,8 +2,12 @@
 
 ## Unreleased
 
-- Added independent classical-security and named-standards posture while preserving existing PQC readiness. The injected `NISTBaseline` annotates findings and derives fail-closed aggregate decisions under `SP-800-131A-Rev2+FIPS-186-5` with operation-specific NIST references.
-- Upgraded CryptoDB to 1.4.0 with DSA, finite-field DH, MD5, SHA-1, DES/TDEA, RC4, AES-ECB, AES-CBC, and legacy TLS evidence. Repository, public-certificate, and TLS findings now supply key-size, signature, and negotiated-protocol facts to the independent evaluator.
+- Added bounded operation and inference-confidence annotations to classical assessments. The immutable profile revision `SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.1.0` distinguishes new generation/signing/encryption from verification, decryption, and legacy-read exceptions without changing PQC status.
+- Upgraded CryptoDB to 1.5.0 with context-gated PBKDF2, HMAC, general-purpose PRNG, static nonce/IV, and AES-GCM parameter evidence. Unrelated PRNG simulation and ordinary buffer allocation do not match the security-context rules.
+- Added deterministic PBKDF iteration, GCM tag, SHA-1/RSA/TDEA legacy-use, checksum uncertainty, and HMAC review decisions; ambiguous evidence fails to GRAY/review rather than becoming acceptable.
+- Added shared public-certificate validity and key-usage facts plus report-time contextual evaluation. No private-key input path or ambient policy clock was added.
+- Added independent classical-security and named-standards posture while preserving existing PQC readiness. The injected `NISTBaseline` annotates findings and derives fail-closed aggregate decisions with operation-specific NIST references.
+- CryptoDB 1.4.0 introduced DSA, finite-field DH, MD5, SHA-1, DES/TDEA, RC4, AES-ECB, AES-CBC, and legacy TLS evidence. Repository, public-certificate, and TLS findings supply key-size, signature, and negotiated-protocol facts to the independent evaluator.
 - Added boundary-aware CryptoDB tokens so obsolete identifiers such as Python `PROTOCOL_TLSv1` are detected without treating `PROTOCOL_TLSv1_2` or `PROTOCOL_TLSv1_3` as legacy protocols.
 - Added additive report schema 1.4.0 classical/standards objects, three-dimensional CLI and dark-mode HTML presentation, independent history comparison fields, synthetic weak-crypto fixtures, and regression tests proving the classical evaluator cannot change PQC status or ingest private-key bodies.
 - Fixed the worker test clock so lease/deadline tests remain valid regardless of wall-clock execution time.

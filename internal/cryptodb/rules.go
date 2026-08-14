@@ -20,6 +20,8 @@ type Rule struct {
 	QuantumRisk bool         `json:"quantum_risk"`
 	Patterns    []string     `json:"patterns"`
 	Tokens      []string     `json:"tokens,omitempty"`
+	CallTokens  []string     `json:"call_tokens,omitempty"`
+	ContextAny  []string     `json:"context_any,omitempty"`
 }
 type Database struct {
 	Version string `json:"version"`
@@ -35,15 +37,60 @@ func Load() (Database, error) {
 }
 func (r Rule) Matches(line string) bool {
 	line = strings.ToLower(line)
+	matched := false
 	for _, p := range r.Patterns {
 		if strings.Contains(line, strings.ToLower(p)) {
+			matched = true
+			break
+		}
+	}
+	if !matched {
+		for _, token := range r.Tokens {
+			if containsToken(line, strings.ToLower(token)) {
+				matched = true
+				break
+			}
+		}
+	}
+	if !matched {
+		for _, token := range r.CallTokens {
+			if containsCallToken(line, strings.ToLower(token)) {
+				matched = true
+				break
+			}
+		}
+	}
+	if !matched {
+		return false
+	}
+	if len(r.ContextAny) == 0 {
+		return true
+	}
+	for _, context := range r.ContextAny {
+		if strings.Contains(line, strings.ToLower(context)) {
 			return true
 		}
 	}
-	for _, token := range r.Tokens {
-		if containsToken(line, strings.ToLower(token)) {
+	return false
+}
+
+func containsCallToken(value, token string) bool {
+	for offset := 0; offset <= len(value)-len(token); {
+		index := strings.Index(value[offset:], token)
+		if index < 0 {
+			return false
+		}
+		index += offset
+		beforeOK := index == 0 || !identifierByte(value[index-1])
+		after := index + len(token)
+		identifierEnd := after == len(value) || !identifierByte(value[after])
+		for after < len(value) && (value[after] == ' ' || value[after] == '\t' || value[after] == '\r' || value[after] == '\n') {
+			after++
+		}
+		if beforeOK && identifierEnd && after < len(value) && value[after] == '(' {
 			return true
 		}
+		offset = index + 1
 	}
 	return false
 }

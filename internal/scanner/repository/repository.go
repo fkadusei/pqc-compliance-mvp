@@ -406,6 +406,14 @@ func remediation(r cryptodb.Rule) string {
 		return "Identify the operation context and migrate new cryptographic protection away from SHA-1; isolate any explicitly allowed legacy verification."
 	case "aes-cbc":
 		return "Verify an approved integrity construction, unpredictable IV generation, and key handling; prefer an approved authenticated-encryption mode where possible."
+	case "pbkdf2":
+		return "Record the password purpose, salt source, PRF, and iteration count; enforce an organization-calibrated work factor and migrate weak configurations."
+	case "insecure-rng":
+		return "Replace the general-purpose PRNG with the platform cryptographic random generator and rotate any affected keys, tokens, nonces, or salts."
+	case "static-nonce":
+		return "Generate nonces and IVs according to the selected mode's uniqueness or unpredictability requirements; rotate affected keys if reuse may have occurred."
+	case "hmac":
+		return "Confirm the approved hash, key strength, tag length, protocol binding, and constant-time verification behavior."
 	case "dsa", "diffie-hellman":
 		return "Record parameter sizes and operation context, remediate any sub-112-bit strength, and plan PQC migration for quantum-vulnerable use."
 	}

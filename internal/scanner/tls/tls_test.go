@@ -11,6 +11,7 @@ import (
 	"errors"
 	"math/big"
 	"net"
+	"strings"
 	"testing"
 	"time"
 
@@ -85,7 +86,7 @@ func TestExplicitTLSProbeInventoriesNegotiationAndCertificate(t *testing.T) {
 	if len(result.Errors) != 0 || len(result.Findings) != 3 || len(result.Components) != 1 {
 		t.Fatalf("unexpected TLS inventory: %+v", result)
 	}
-	if result.Findings[2].Algorithm != "RSA" || !contains(result.Findings[2].SemanticFacts, "chain-position=0") || !contains(result.Findings[2].SemanticFacts, "certificate-role=leaf") {
+	if result.Findings[2].Algorithm != "RSA" || !contains(result.Findings[2].SemanticFacts, "chain-position=0") || !contains(result.Findings[2].SemanticFacts, "certificate-role=leaf") || !containsPrefix(result.Findings[2].SemanticFacts, "not-after=") || !containsPrefix(result.Findings[2].SemanticFacts, "key-usage=") {
 		t.Fatalf("missing TLS certificate facts: %+v", result.Findings)
 	}
 	if result.Findings[0].RuleID != "tls-protocol" || result.Findings[1].RuleID != "tls-key-exchange" {
@@ -94,6 +95,15 @@ func TestExplicitTLSProbeInventoriesNegotiationAndCertificate(t *testing.T) {
 	if err := <-done; err != nil {
 		t.Fatal(err)
 	}
+}
+
+func containsPrefix(values []string, prefix string) bool {
+	for _, value := range values {
+		if strings.HasPrefix(value, prefix) {
+			return true
+		}
+	}
+	return false
 }
 
 func TestTLSProtocolFindingPreservesVersionForPolicy(t *testing.T) {

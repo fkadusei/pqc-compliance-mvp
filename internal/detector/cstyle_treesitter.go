@@ -323,6 +323,9 @@ func nativeCryptoCallee(extension, callee string) bool {
 				return true
 			}
 		}
+		if lower == "random" {
+			return true
+		}
 		return false
 	}
 	if nativeCFamilyExtension(extension) {
@@ -330,6 +333,9 @@ func nativeCryptoCallee(extension, callee string) bool {
 	}
 	if extension == ".cs" {
 		return nativeCSharpCryptoCallee(canonical)
+	}
+	if lower == "math.random" || lower == "buffer.alloc" {
+		return true
 	}
 	if strings.HasPrefix(lower, "crypto.") || strings.Contains(lower, ".crypto.") || strings.Contains(lower, "subtle.") || strings.HasPrefix(lower, "jsonwebtoken.") || strings.HasPrefix(lower, "jose.") {
 		return true
@@ -387,6 +393,9 @@ func nativeCFamilyCryptoCallee(callee string) bool {
 		if strings.HasPrefix(name, prefix) {
 			return true
 		}
+	}
+	if name == "rand" {
+		return true
 	}
 	return false
 }

@@ -11,3 +11,12 @@ func TestGoASTAnalyzerAliasAndComments(t *testing.T) {
 		t.Fatalf("unexpected Go AST analysis: comment=%+v call=%+v", comment, call)
 	}
 }
+
+func TestGoASTAnalyzerPreservesCryptoAndGeneralPurposeRandIdentity(t *testing.T) {
+	source := []byte("package fixture\nimport crand \"crypto/rand\"\nimport mrand \"math/rand\"\nfunc f(b []byte){ crand.Read(b); _ = mrand.Int63() }\n")
+	analyzer := ForSource("main.go", source)
+	line := analyzer.Analyze(4, "func f(b []byte){ crand.Read(b); _ = mrand.Int63() }")
+	if !containsFact(line.Facts, "crypto/rand.Read") || !containsFact(line.Facts, "math/rand.Int63") {
+		t.Fatalf("random-source identity was lost: %+v", line.Facts)
+	}
+}

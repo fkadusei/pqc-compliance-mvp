@@ -1,6 +1,6 @@
 # PQC Compliance MVP
 
-`pqcscan` is a deliberately small, local-first cryptographic inventory and post-quantum readiness scanner. Version 0.24.0 introduced the authenticated organization-scoped HTTP service over the PostgreSQL control plane. The current unreleased work requires new leases and results to use the all-of `ML-DSA-65+Ed25519-v1` profile, adds the shared repository-worker foundation, and adds independent classical-security and named-standards posture without changing the existing PQC decision. The v1.0 Ed25519 endpoint remains only for already-issued pre-migration leases; the service no longer creates legacy leases. Report schema 1.4.0 remains backward-readable through additive optional fields.
+`pqcscan` is a deliberately small, local-first cryptographic inventory and post-quantum readiness scanner. Version 0.24.0 introduced the authenticated organization-scoped HTTP service over the PostgreSQL control plane. The current unreleased work requires new leases and results to use the all-of `ML-DSA-65+Ed25519-v1` profile, adds the shared repository-worker foundation, and adds independent operation-aware classical-security and named-standards posture without changing the existing PQC decision. The v1.0 Ed25519 endpoint remains only for already-issued pre-migration leases; the service no longer creates legacy leases. Report schema 1.4.0 remains backward-readable through additive optional fields.
 
 ## PQC readiness status
 
@@ -19,7 +19,7 @@ Every newly generated report makes three decisions visible instead of forcing un
 - `classical_posture` flags present-day weak or context-dependent cryptography such as RSA below 2048 bits, undersized finite-field/elliptic-curve parameters, MD5, SHA-1, DES/TDEA, RC4, AES-ECB, AES-CBC without proven integrity context, obsolete TLS, and weak certificate signatures.
 - `standards_compliance` records the named policy profile, its version, per-finding status (`DISALLOWED`, `DEPRECATED`, `LEGACY_USE`, `ACCEPTABLE`, or `REVIEW_REQUIRED`), reference, and reason.
 
-The initial profile is `NIST SP-800-131A-Rev2+FIPS-186-5`, supplemented by operation-specific NIST publications. Coverage and collection errors remain decision inputs: unknown parameters or incomplete evidence prevent GREEN. RSA-2048 may therefore be classical GREEN and standards ACCEPTABLE while PQC RED. MD5 can be classical RED and DISALLOWED while its PQC field remains GREEN because it is not an asymmetric quantum-readiness finding. This distinction is deliberate.
+The enforced profile revision is `NIST SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.1.0`, supplemented by operation-specific NIST publications. Every classical finding records a bounded inferred operation and confidence. New signing/encryption is kept separate from verification or legacy reads; uncertain checksum, KDF, MAC, nonce, RNG, and certificate evidence fails to review instead of being labeled safe. Coverage and collection errors remain decision inputs: unknown parameters or incomplete evidence prevent GREEN. RSA-2048 may therefore be classical GREEN and standards ACCEPTABLE while PQC RED. MD5 can be classical RED and DISALLOWED while its PQC field remains GREEN because it is not an asymmetric quantum-readiness finding. This distinction is deliberate.
 
 ## Setup and use
 

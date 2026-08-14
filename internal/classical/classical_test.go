@@ -3,6 +3,7 @@ package classical
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/example/pqcscan/internal/model"
 )
@@ -57,6 +58,62 @@ func TestNISTBaselineFindingAssessments(t *testing.T) {
 				t.Fatal("classical policy changed the independent PQC assessment")
 			}
 		})
+	}
+}
+
+func TestOperationAwareLegacyAndUncertainContexts(t *testing.T) {
+	tests := []struct {
+		name       string
+		finding    model.Finding
+		operation  model.CryptoOperation
+		classical  model.Status
+		compliance model.ComplianceStatus
+	}{
+		{"SHA-1 signing", finding("sha1", "SHA-1", "signature.Sign(payload) SHA1"), model.OperationSigning, model.Red, model.ComplianceDisallowed},
+		{"SHA-1 verification", finding("sha1", "SHA-1", "signature.Verify(payload) SHA1"), model.OperationVerification, model.Yellow, model.ComplianceLegacyUse},
+		{"SHA-1 named checksum", finding("sha1", "SHA-1", "checksum := sha1.Sum(payload)"), model.OperationNonSecurityChecksum, model.Gray, model.ComplianceReviewRequired},
+		{"MD5 named checksum", finding("md5", "MD5", "contentChecksum := md5.Sum(payload)"), model.OperationNonSecurityChecksum, model.Gray, model.ComplianceReviewRequired},
+		{"RSA-1024 generation", finding("rsa", "RSA", "rsa.GenerateKey(reader, 1024)"), model.OperationKeyGeneration, model.Red, model.ComplianceDisallowed},
+		{"RSA-1024 verification", finding("rsa", "RSA", "rsa.VerifyPKCS1v15 key_size=1024"), model.OperationVerification, model.Yellow, model.ComplianceLegacyUse},
+		{"TDEA encryption", finding("triple-des", "Triple DES", "cipher.Encrypt(payload)"), model.OperationEncryption, model.Red, model.ComplianceDisallowed},
+		{"TDEA legacy decryption", finding("triple-des", "Triple DES", "legacyCipher.Decrypt(archive)"), model.OperationLegacyRead, model.Yellow, model.ComplianceLegacyUse},
+		{"PBKDF2 below floor", finding("pbkdf2", "PBKDF2", "pbkdf2.Key(password, salt, 999, 32, sha256.New)"), model.OperationKeyDerivation, model.Red, model.ComplianceDisallowed},
+		{"PBKDF2 review", finding("pbkdf2", "PBKDF2", "pbkdf2.Key(password, salt, 100000, 32, sha256.New)"), model.OperationKeyDerivation, model.Yellow, model.ComplianceReviewRequired},
+		{"PBKDF2 unknown", finding("pbkdf2", "PBKDF2", "pbkdf2.Key(password, salt, configuredIterations, 32, sha256.New)"), model.OperationKeyDerivation, model.Gray, model.ComplianceReviewRequired},
+		{"insecure RNG", finding("insecure-rng", "General-purpose PRNG", "token := math/rand.Int63()"), model.OperationRandomGeneration, model.Red, model.ComplianceDisallowed},
+		{"static nonce", finding("static-nonce", "Static nonce/IV", "nonce := make([]byte, 12)"), model.OperationNonceGeneration, model.Red, model.ComplianceDisallowed},
+		{"HMAC incomplete parameters", finding("hmac", "HMAC", "hmac.New(sha256.New, key)"), model.OperationMessageAuthentication, model.Gray, model.ComplianceReviewRequired},
+		{"short GCM tag", finding("aes-gcm", "AES-GCM", "cipher.NewGCMWithTagSize(block, 8)"), model.OperationEncryption, model.Red, model.ComplianceDisallowed},
+		{"current GCM tag", finding("aes-gcm", "AES-GCM", "cipher.NewGCMWithTagSize(block, 16)"), model.OperationEncryption, model.Green, model.ComplianceAcceptable},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			result := (NISTBaseline{}).Evaluate([]model.Finding{test.finding}, completeCoverage(), 0)
+			assessment := result.Findings[0].Classical
+			if assessment == nil || assessment.Operation != test.operation || assessment.Status != test.classical {
+				t.Fatalf("assessment=%+v, want operation=%s status=%s", assessment, test.operation, test.classical)
+			}
+			if result.Findings[0].Standards[0].Status != test.compliance {
+				t.Fatalf("standard=%+v, want %s", result.Findings[0].Standards[0], test.compliance)
+			}
+		})
+	}
+}
+
+func TestCertificateLifecycleUsesInjectedEvaluationTime(t *testing.T) {
+	evaluationTime := time.Date(2026, 8, 14, 12, 0, 0, 0, time.UTC)
+	base := model.Finding{
+		RuleID: "x509-public-key", Algorithm: "RSA", Use: "identity/signature", Status: model.Red, QuantumRisk: true,
+		SemanticFacts: []string{"public-key=RSA-2048", "not-before=2025-01-01T00:00:00Z", "not-after=2026-01-01T00:00:00Z", "key-usage=digital-signature"},
+	}
+	result := (NISTBaseline{}).EvaluateAt([]model.Finding{base}, completeCoverage(), 0, EvaluationContext{At: evaluationTime})
+	if assessment := result.Findings[0].Classical; assessment == nil || assessment.Status != model.Red || assessment.Operation != model.OperationCertificateValidation || !strings.Contains(assessment.Reason, "expired") {
+		t.Fatalf("expired certificate assessment=%+v", assessment)
+	}
+	base.SemanticFacts[2] = "not-after=2027-01-01T00:00:00Z"
+	result = (NISTBaseline{}).EvaluateAt([]model.Finding{base}, completeCoverage(), 0, EvaluationContext{At: evaluationTime})
+	if assessment := result.Findings[0].Classical; assessment == nil || assessment.Status != model.Green {
+		t.Fatalf("valid certificate assessment=%+v", assessment)
 	}
 }
 

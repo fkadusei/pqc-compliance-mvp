@@ -22,10 +22,37 @@ const (
 	ComplianceNotApplicable  ComplianceStatus = "NOT_APPLICABLE"
 )
 
+// CryptoOperation is the bounded operation context inferred from collected
+// evidence. Unknown is intentional: static evidence must not invent an active
+// operation or a legacy-use exception.
+type CryptoOperation string
+
+const (
+	OperationUnknown               CryptoOperation = "unknown"
+	OperationKeyGeneration         CryptoOperation = "key-generation"
+	OperationSigning               CryptoOperation = "signing"
+	OperationVerification          CryptoOperation = "verification"
+	OperationEncryption            CryptoOperation = "encryption"
+	OperationDecryption            CryptoOperation = "decryption"
+	OperationLegacyRead            CryptoOperation = "legacy-read"
+	OperationHashing               CryptoOperation = "hashing"
+	OperationNonSecurityChecksum   CryptoOperation = "non-security-checksum"
+	OperationMessageAuthentication CryptoOperation = "message-authentication"
+	OperationKeyDerivation         CryptoOperation = "key-derivation"
+	OperationRandomGeneration      CryptoOperation = "random-generation"
+	OperationNonceGeneration       CryptoOperation = "nonce-generation"
+	OperationKeyEstablishment      CryptoOperation = "key-establishment"
+	OperationTransportProtection   CryptoOperation = "transport-protection"
+	OperationCertificateValidation CryptoOperation = "certificate-validation"
+	OperationPrivateKeyStorage     CryptoOperation = "private-key-storage"
+)
+
 type ClassicalAssessment struct {
-	Status       Status `json:"status"`
-	Reason       string `json:"reason"`
-	StrengthBits int    `json:"security_strength_bits,omitempty"`
+	Status              Status          `json:"status"`
+	Reason              string          `json:"reason"`
+	StrengthBits        int             `json:"security_strength_bits,omitempty"`
+	Operation           CryptoOperation `json:"operation,omitempty"`
+	OperationConfidence string          `json:"operation_confidence,omitempty"`
 }
 
 type StandardAssessment struct {
