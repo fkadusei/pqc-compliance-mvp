@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/example/pqcscan/internal/classical"
 	"github.com/example/pqcscan/internal/model"
 	"github.com/example/pqcscan/internal/scanner"
 )
@@ -18,10 +19,50 @@ type fakeScanner struct {
 	scan     func(context.Context, scanner.Target) scanner.Result
 }
 
+type contextualPolicyRecorder struct {
+	legacyCalls     int
+	contextualCalls int
+	at              time.Time
+}
+
+func (recorder *contextualPolicyRecorder) Evaluate(findings []model.Finding, _ model.Coverage, _ int) classical.Result {
+	recorder.legacyCalls++
+	return classical.Result{Findings: findings}
+}
+
+func (recorder *contextualPolicyRecorder) EvaluateAt(findings []model.Finding, _ model.Coverage, _ int, context classical.EvaluationContext) classical.Result {
+	recorder.contextualCalls++
+	recorder.at = context.At
+	return classical.Result{Findings: findings}
+}
+
 func (fake fakeScanner) Name() string                 { return fake.name }
 func (fake fakeScanner) Supports(scanner.Target) bool { return fake.supports }
 func (fake fakeScanner) Scan(ctx context.Context, target scanner.Target) scanner.Result {
 	return fake.scan(ctx, target)
+}
+
+func TestEngineCallsContextualClassicalPolicyOnceWithReportTime(t *testing.T) {
+	generatedAt := time.Date(2026, 8, 14, 12, 30, 0, 0, time.UTC)
+	recorder := &contextualPolicyRecorder{}
+	collector := fakeScanner{name: "source", supports: true, scan: func(context.Context, scanner.Target) scanner.Result {
+		return scanner.Result{Coverage: model.Coverage{FilesScanned: 1}}
+	}}
+	instance, err := New("test", Dependencies{
+		Now:                func() time.Time { return generatedAt },
+		RepositoryScanners: []scanner.Scanner{collector},
+		LoadSuppressions:   func(string, time.Time) ([]model.Suppression, error) { return nil, nil },
+		ClassicalPolicy:    recorder,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := instance.ScanRepository(context.Background(), RepositoryRequest{Target: "/work/repository", Asset: model.Asset{ID: "asset", Name: "Asset", Type: "repository"}}); err != nil {
+		t.Fatal(err)
+	}
+	if recorder.legacyCalls != 0 || recorder.contextualCalls != 1 || !recorder.at.Equal(generatedAt) {
+		t.Fatalf("policy calls legacy=%d contextual=%d at=%s", recorder.legacyCalls, recorder.contextualCalls, recorder.at)
+	}
 }
 
 func TestRepositoryReportContract(t *testing.T) {
@@ -79,13 +120,13 @@ func TestRepositoryReportContract(t *testing.T) {
 	}
 	risk.Suppressed = true
 	risk.SuppressionID = "accepted-risk"
-	risk.Classical = &model.ClassicalAssessment{Status: model.Gray, Reason: "The available evidence does not establish all classical-security parameters."}
-	risk.Standards = []model.StandardAssessment{{Profile: "NIST", Version: "SP-800-131A-Rev2+FIPS-186-5", Status: model.ComplianceReviewRequired, Reference: "NIST SP 800-131A Rev. 2", Reason: risk.Classical.Reason}}
-	safe.Classical = &model.ClassicalAssessment{Status: model.Green, Reason: "AES-GCM is an approved authenticated-encryption construction; key size, nonce uniqueness, and tag handling still require validation."}
-	safe.Standards = []model.StandardAssessment{{Profile: "NIST", Version: "SP-800-131A-Rev2+FIPS-186-5", Status: model.ComplianceAcceptable, Reference: "NIST SP 800-38D", Reason: safe.Classical.Reason}}
+	risk.Classical = &model.ClassicalAssessment{Status: model.Gray, Reason: "The available evidence does not establish all classical-security parameters.", Operation: model.OperationUnknown, OperationConfidence: "LOW"}
+	risk.Standards = []model.StandardAssessment{{Profile: "NIST", Version: "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.1.0", Status: model.ComplianceReviewRequired, Reference: "NIST SP 800-131A Rev. 2", Reason: risk.Classical.Reason}}
+	safe.Classical = &model.ClassicalAssessment{Status: model.Green, Reason: "AES-GCM is an approved authenticated-encryption construction; static evidence still cannot prove nonce uniqueness, key handling, or successful tag verification.", Operation: model.OperationEncryption, OperationConfidence: "MEDIUM"}
+	safe.Standards = []model.StandardAssessment{{Profile: "NIST", Version: "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.1.0", Status: model.ComplianceAcceptable, Reference: "NIST SP 800-38D", Reason: safe.Classical.Reason}}
 	expectedSuppressions := []model.Suppression{{ID: "accepted-risk", RuleID: "rsa", Path: "main.go", Line: 7, Owner: "Security", Justification: "fixture", Expires: "2027-01-01", Used: true}}
 	classicalPosture := &model.ClassicalPosture{Status: model.Green, Conclusion: "Recognized cryptography meets the selected classical baseline; implementation details still require operational validation.", Summary: map[model.Status]int{model.Red: 0, model.Yellow: 0, model.Green: 1, model.Gray: 0}}
-	standardsPosture := &model.StandardsPosture{Profile: "NIST", Version: "SP-800-131A-Rev2+FIPS-186-5", Status: model.Green, Conclusion: "Recognized observations are acceptable under the selected standards profile.", Summary: map[model.ComplianceStatus]int{model.ComplianceDisallowed: 0, model.ComplianceDeprecated: 0, model.ComplianceLegacyUse: 0, model.ComplianceAcceptable: 1, model.ComplianceReviewRequired: 0, model.ComplianceNotApplicable: 0}}
+	standardsPosture := &model.StandardsPosture{Profile: "NIST", Version: "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.1.0", Status: model.Green, Conclusion: "Recognized observations are acceptable under the selected standards profile.", Summary: map[model.ComplianceStatus]int{model.ComplianceDisallowed: 0, model.ComplianceDeprecated: 0, model.ComplianceLegacyUse: 0, model.ComplianceAcceptable: 1, model.ComplianceReviewRequired: 0, model.ComplianceNotApplicable: 0}}
 	expected := model.Report{
 		SchemaVersion: ReportSchemaVersion,
 		ToolVersion:   "test-version",

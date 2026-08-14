@@ -180,7 +180,12 @@ func (engine *Engine) generatedAt() (time.Time, error) {
 
 func (engine *Engine) report(target string, asset model.Asset, generatedAt time.Time, result scanner.Result, suppressions []model.Suppression) model.Report {
 	status := policy.Evaluate(result.Findings, result.Coverage, len(result.Errors))
-	classicalResult := engine.classicalPolicy.Evaluate(result.Findings, result.Coverage, len(result.Errors))
+	var classicalResult classical.Result
+	if contextual, ok := engine.classicalPolicy.(classical.ContextualPolicy); ok {
+		classicalResult = contextual.EvaluateAt(result.Findings, result.Coverage, len(result.Errors), classical.EvaluationContext{At: generatedAt})
+	} else {
+		classicalResult = engine.classicalPolicy.Evaluate(result.Findings, result.Coverage, len(result.Errors))
+	}
 	return model.Report{
 		SchemaVersion: ReportSchemaVersion,
 		ToolVersion:   engine.toolVersion,

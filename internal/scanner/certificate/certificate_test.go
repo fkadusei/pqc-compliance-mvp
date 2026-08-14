@@ -55,9 +55,18 @@ func TestScanPublicPEMCertificate(t *testing.T) {
 	if finding.Algorithm != "RSA" || finding.Status != "RED" || finding.EvidenceKind != "public-metadata" {
 		t.Fatalf("unexpected certificate finding: %+v", finding)
 	}
-	if !contains(finding.SemanticFacts, "public-key=RSA-2048") || !strings.Contains(finding.Evidence, "CN=fixture.example") {
+	if !contains(finding.SemanticFacts, "public-key=RSA-2048") || !containsPrefix(finding.SemanticFacts, "not-before=") || !containsPrefix(finding.SemanticFacts, "not-after=") || !containsPrefix(finding.SemanticFacts, "key-usage=") || !strings.Contains(finding.Evidence, "CN=fixture.example") {
 		t.Fatalf("missing public metadata: %+v", finding)
 	}
+}
+
+func containsPrefix(values []string, prefix string) bool {
+	for _, value := range values {
+		if strings.HasPrefix(value, prefix) {
+			return true
+		}
+	}
+	return false
 }
 
 func TestAutomaticDERFailsClosedWithoutInventory(t *testing.T) {

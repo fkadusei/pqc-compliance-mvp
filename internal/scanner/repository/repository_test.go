@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"encoding/json"
+	"github.com/example/pqcscan/internal/classical"
 	"github.com/example/pqcscan/internal/cryptodb"
 	"github.com/example/pqcscan/internal/model"
 	"github.com/example/pqcscan/internal/scanner"
@@ -11,6 +12,35 @@ import (
 	"strings"
 	"testing"
 )
+
+func TestOperationAwareFixtureCollectsOnlyBoundedSecurityContexts(t *testing.T) {
+	db, err := cryptodb.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := filepath.Join("..", "..", "..", "testdata", "repositories", "operation-aware")
+	result := (Scanner{DB: db}).Scan(context.Background(), scanner.Target{Path: root})
+	if len(result.Errors) != 0 || len(result.Findings) != 6 {
+		t.Fatalf("operation-aware fixture result=%+v", result)
+	}
+	counts := map[string]int{}
+	for _, finding := range result.Findings {
+		counts[finding.RuleID]++
+		if strings.Contains(finding.Evidence, "simulationValue") {
+			t.Fatal("unrelated simulation PRNG use became a security finding")
+		}
+	}
+	want := map[string]int{"sha1": 1, "pbkdf2": 2, "insecure-rng": 1, "static-nonce": 1, "hmac": 1}
+	for ruleID, count := range want {
+		if counts[ruleID] != count {
+			t.Errorf("rule %s count=%d, want %d; all=%v", ruleID, counts[ruleID], count, counts)
+		}
+	}
+	evaluated := (classical.NISTBaseline{}).Evaluate(result.Findings, result.Coverage, len(result.Errors))
+	if evaluated.Classical.Status != model.Red || evaluated.Standards.Status != model.Red {
+		t.Fatalf("weak operation fixture posture=%+v %+v", evaluated.Classical, evaluated.Standards)
+	}
+}
 
 func TestPrivateKeyContainersAreMarkerOnly(t *testing.T) {
 	db, err := cryptodb.Load()

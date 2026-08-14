@@ -26,11 +26,12 @@ This is the maintained execution queue. `BACKLOG.md` contains the longer product
 
 ## Current next queue
 
-- [ ] **P0: Operation-aware classical-policy hardening.** Distinguish generation, signing, verification, decryption, and legacy-read contexts; expand parameter extraction; add KDF/PBKDF, RNG, MAC/tag, nonce/IV, and certificate validity/usage rules without overclaiming static evidence.
+- [x] **P0: Operation-aware classical-policy baseline.** Bounded operation/confidence annotations distinguish generation, signing, verification, encryption, decryption, and legacy reads. CryptoDB 1.5.0 adds context-gated PBKDF2, RNG, HMAC, GCM tag, static nonce/IV, and certificate validity/usage evidence; ambiguity fails to review and PQC status remains independent.
 - [ ] **P0: Organization policy profile contract.** Define immutable profile IDs, rule thresholds, effective dates, advisory-versus-enforced status, compatibility gates, and audit metadata before allowing organization overrides.
 - [ ] **P0: Extensible asset relationship contract.** Add versioned asset attributes and typed directed relationships in the control plane—separate from scanner flags—with schema validation, tenant isolation, provenance, validity windows, and no dynamic query/execution behavior.
 - [ ] **P0: Deployable worker process.** Turn the tested worker library into a supervised lease/poll process with bounded concurrency, heartbeat/cancellation/failure reporting, sandboxing, and production identity/key-custody interfaces.
 - [ ] **P1: Signed CryptoDB and policy bundles.** Use the approved hybrid/PQC signature strategy, content digests, rollback protection, staged activation, and offline verification.
+- [ ] **P1: Bounded operation dataflow extensions.** Add reviewed language-specific propagation for KDF salt/PRF/work factors, MAC truncation, AEAD nonce flow, certificate extended-key usage, and wrapper APIs without executing target code or converting uncertainty to GREEN.
 
 ## Architecture guardrail — completed foundation only
 

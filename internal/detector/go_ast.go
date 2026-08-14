@@ -47,6 +47,9 @@ func newGoASTAnalyzer(source []byte) (Analyzer, bool) {
 		}
 		parts := strings.Split(path, "/")
 		target := parts[len(parts)-1]
+		if path == "crypto/rand" || path == "math/rand" {
+			target = path
+		}
 		alias := target
 		if spec.Name != nil {
 			alias = spec.Name.Name

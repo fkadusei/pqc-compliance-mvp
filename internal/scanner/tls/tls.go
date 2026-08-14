@@ -19,6 +19,7 @@ import (
 
 	"github.com/example/pqcscan/internal/model"
 	"github.com/example/pqcscan/internal/scanner"
+	"github.com/example/pqcscan/internal/scanner/x509facts"
 )
 
 const defaultTimeout = 5 * time.Second
@@ -104,7 +105,7 @@ func (s Scanner) Scan(ctx context.Context, target scanner.Target) scanner.Result
 			ID: fmt.Sprintf("%x", fingerprint[:8]), RuleID: "tls-peer-certificate", RuleVersion: "1.0.0",
 			Scanner: s.Name(), Category: "certificate", Algorithm: algorithm, Use: "identity/signature", QuantumRisk: true,
 			Status: model.Red, Confidence: "HIGH", Detector: "tls-handshake-v1", EvidenceKind: "public-metadata",
-			Location: model.Location{File: target.Endpoint}, SemanticFacts: []string{detail, "certificate-role=" + role, fmt.Sprintf("chain-position=%d", index), "signature=" + cert.SignatureAlgorithm.String()},
+			Location: model.Location{File: target.Endpoint}, SemanticFacts: append([]string{detail, "certificate-role=" + role, fmt.Sprintf("chain-position=%d", index), "signature=" + cert.SignatureAlgorithm.String()}, x509facts.Policy(cert)...),
 			Evidence:    fmt.Sprintf("TLS %s certificate: subject=%q; issuer=%q; valid=%s..%s", role, cert.Subject.String(), cert.Issuer.String(), cert.NotBefore.UTC().Format("2006-01-02"), cert.NotAfter.UTC().Format("2006-01-02")),
 			Remediation: "Plan migration of this certificate dependency to an approved PQC or hybrid authentication strategy.",
 		})

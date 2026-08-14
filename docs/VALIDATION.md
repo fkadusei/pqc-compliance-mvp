@@ -1,5 +1,15 @@
 # Validation Record
 
+## Unreleased operation-aware classical policy — 2026-08-14
+
+The deterministic classical policy now assigns a bounded operation and confidence to each recognized cryptographic observation. It distinguishes new protection from verification, decryption, legacy reads, non-security checksums, KDF use, MAC use, random generation, nonce generation, and certificate validation without accepting target-controlled operation names. The enforced profile is `SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.1.0`; CryptoDB 1.5.0 adds reviewed PBKDF2, HMAC, general-purpose PRNG, static nonce/IV, and GCM-parameter signals. The existing PQC status and quantum-risk values remain independent and unchanged.
+
+The dedicated operation-aware fixture produces exactly six findings: one named SHA-1 checksum, two PBKDF2 uses, one insecure security-token PRNG, one inline static AEAD nonce, and one HMAC-SHA-256 use. The unrelated simulation PRNG is excluded. The result is PQC GREEN, classical RED, and standards RED, with the expected operation annotations in both JSON and HTML.
+
+The complete synthetic repository suite produces 23 findings and remains PQC YELLOW, classical RED, and standards RED. The external five-repository acceptance portfolio remains RED, YELLOW, RED, GRAY, and RED for PQC readiness, with finding totals 16, 30, 26, 0, and 2. Its classical/standards results remain GRAY, GRAY, GRAY, GRAY, and RED. The separate `pqc_test` portfolio produces 45 findings and remains PQC YELLOW, classical RED, and standards RED; its three new PBKDF2 observations are GRAY because their iteration counts are not statically provable. JSON and HTML contain no private-key, PQC-canary, or secret-canary content.
+
+Post-change verification passed the full package and race-enabled suites, cgo-disabled portability suites, `go vet ./...`, `go mod tidy -diff`, builds of `pqcscan`, `pqcscan-db`, and `pqcscan-api`, and `git diff --check`. Certificate and TLS tests verify normalized public-certificate validity and key-usage facts under the engine-supplied report timestamp. Schema tests prove the new operation fields are additive and reject arbitrary operation strings. Deeper interprocedural data flow, protocol-specific nonce/tag semantics, signed policy distribution, and organization overlays remain follow-up work; the current result is a bounded evidence-based assessment, not certification.
+
 ## Unreleased independent classical and standards posture — 2026-08-14
 
 The reusable engine now evaluates the same normalized observations in separate PQC-readiness and classical/standards policy paths. CryptoDB 1.4.0 adds DSA, finite-field DH, MD5, SHA-1, DES/TDEA, RC4, AES-ECB, AES-CBC, and legacy TLS evidence. The `NISTBaseline` evaluates recognized RSA/DSA/DH/curve sizes, certificate signatures, negotiated TLS versions, AES modes, PQC algorithms, and marker-only private-key observations under named profile `SP-800-131A-Rev2+FIPS-186-5`. It cannot mutate the existing PQC status or quantum-risk fields.
