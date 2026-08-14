@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/cloudflare/circl/sign/mldsa/mldsa65"
 	"github.com/example/pqcscan/internal/execution"
 	"github.com/example/pqcscan/internal/model"
 	_ "github.com/jackc/pgx/v5/stdlib"
@@ -66,6 +67,36 @@ func TestPostgresControlPlaneLifecycle(t *testing.T) {
 	if err := store.RegisterRunnerKey(ctx, "user-001", verificationKey); err != nil {
 		t.Fatal(err)
 	}
+	var mlSeedOne, mlSeedTwo [mldsa65.SeedSize]byte
+	for index := range mlSeedOne {
+		mlSeedOne[index], mlSeedTwo[index] = byte(index+1), byte(index+2)
+	}
+	mlPublicOne, _ := mldsa65.NewKeyFromSeed(&mlSeedOne)
+	mlPublicTwo, _ := mldsa65.NewKeyFromSeed(&mlSeedTwo)
+	for _, key := range []execution.RunnerVerificationKey{
+		{OrganizationID: organizationID, RunnerID: envelope.Runner.ID, KeyID: "integration-ml-key-001", Algorithm: execution.SignatureMLDSA65, PublicKey: mlPublicOne.Bytes(), ValidFrom: inputTime.Add(-time.Hour), ValidUntil: inputTime.Add(time.Hour)},
+		{OrganizationID: organizationID, RunnerID: envelope.Runner.ID, KeyID: "integration-ml-key-002", Algorithm: execution.SignatureMLDSA65, PublicKey: mlPublicTwo.Bytes(), ValidFrom: inputTime.Add(-time.Hour), ValidUntil: inputTime.Add(2 * time.Hour)},
+	} {
+		if err := store.RegisterRunnerKey(ctx, "user-001", key); err != nil {
+			t.Fatal(err)
+		}
+	}
+	duplicateKey := execution.RunnerVerificationKey{OrganizationID: organizationID, RunnerID: envelope.Runner.ID, KeyID: "integration-ml-key-002", Algorithm: execution.SignatureMLDSA65, PublicKey: mlPublicOne.Bytes(), ValidFrom: inputTime.Add(-time.Hour), ValidUntil: inputTime.Add(time.Hour)}
+	if err := store.RegisterRunnerKey(ctx, "user-001", duplicateKey); !errors.Is(err, ErrConflict) {
+		t.Fatalf("immutable duplicate key ID error=%v", err)
+	}
+	if _, err := store.RevokeRunnerKey(ctx, "other-"+organizationID, "user-001", envelope.Runner.ID, "integration-ml-key-001", inputTime); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("cross-tenant revocation error=%v", err)
+	}
+	revokedAt, err := store.RevokeRunnerKey(ctx, organizationID, "user-001", envelope.Runner.ID, "integration-ml-key-001", inputTime)
+	if err != nil || !revokedAt.Equal(inputTime) {
+		t.Fatalf("revoke ML-DSA-65 key: time=%s error=%v", revokedAt, err)
+	}
+	repeatedAt, err := store.RevokeRunnerKey(ctx, organizationID, "user-001", envelope.Runner.ID, "integration-ml-key-001", inputTime.Add(time.Minute))
+	if err != nil || !repeatedAt.Equal(inputTime) {
+		t.Fatalf("idempotent revocation changed time: time=%s error=%v", repeatedAt, err)
+	}
+	assertRunnerKeyInventory(t, ctx, appDB, organizationID, envelope.Runner.ID)
 	if err := store.CreateJob(ctx, job); err != nil {
 		t.Fatal(err)
 	}
@@ -118,7 +149,7 @@ func TestPostgresControlPlaneLifecycle(t *testing.T) {
 		t.Fatalf("exact retry did not return original receipt: %+v", retry)
 	}
 	assertAuditActions(t, ctx, appDB, organizationID, []string{
-		"organization.provisioned", "asset.upserted", "runner_key.registered", "scan_job.created", "scan_job.leased", "scan_result.accepted",
+		"organization.provisioned", "asset.upserted", "runner_key.registered", "runner_key.registered", "runner_key.registered", "runner_key.revoked", "scan_job.created", "scan_job.leased", "scan_result.accepted",
 	})
 	assertTenantDefaultDeny(t, ctx, appDB, organizationID)
 
@@ -130,6 +161,49 @@ func TestPostgresControlPlaneLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	testConcurrentLease(t, store, organizationID, envelope.Runner.ID, envelope.Runner.Version, inputTime.Add(3*time.Minute), compatibility)
+}
+
+func assertRunnerKeyInventory(t *testing.T, ctx context.Context, db *sql.DB, organizationID, runnerID string) {
+	t.Helper()
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `SELECT set_config('app.organization_id',$1,true)`, organizationID); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := tx.QueryContext(ctx, `SELECT algorithm,octet_length(public_key),revoked_at IS NOT NULL
+		FROM runner_keys WHERE organization_id=$1 AND runner_id=$2 ORDER BY key_id`, organizationID, runnerID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	type keyState struct {
+		algorithm string
+		size      int
+		revoked   bool
+	}
+	var states []keyState
+	for rows.Next() {
+		var state keyState
+		if err := rows.Scan(&state.algorithm, &state.size, &state.revoked); err != nil {
+			t.Fatal(err)
+		}
+		states = append(states, state)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	want := []keyState{{execution.SignatureEd25519, ed25519.PublicKeySize, false}, {execution.SignatureMLDSA65, mldsa65.PublicKeySize, true}, {execution.SignatureMLDSA65, mldsa65.PublicKeySize, false}}
+	if len(states) != len(want) {
+		t.Fatalf("runner key inventory=%+v want=%+v", states, want)
+	}
+	for index := range want {
+		if states[index] != want[index] {
+			t.Fatalf("runner key inventory=%+v want=%+v", states, want)
+		}
+	}
 }
 
 func openIntegrationDB(t *testing.T, ctx context.Context, dsn string) *sql.DB {

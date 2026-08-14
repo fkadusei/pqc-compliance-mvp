@@ -52,11 +52,11 @@ The runtime role is a defense-in-depth database identity, not a replacement for 
 
 Job leasing uses `FOR UPDATE SKIP LOCKED`, one active-lease uniqueness, monotonically increasing attempts, a registered active runner key, a compatible runner version, and optimistic job/lease versions. The shared transaction boundary retries PostgreSQL serialization failures (`40001`) and deadlock victims (`40P01`) at most three times after the first attempt; other errors fail immediately. Signed result acceptance locks the job, reloads the authoritative job, lease, runner key, and prior receipt, invokes the deterministic validator, then writes the signed submission, immutable report/envelope, unique receipt, closed lease, terminal job state, and audit event in one serializable transaction.
 
-Private runner keys are never accepted or stored. `runner_keys.public_key` contains only a 32-byte Ed25519 public verification key. Production runners must keep private signing keys in an approved platform keystore, Vault, HSM, or KMS integration.
+Private runner keys are never accepted or stored. `runner_keys.public_key` contains either a 32-byte Ed25519 public verification key or a 1,952-byte ML-DSA-65 public verification key, and PostgreSQL binds each size to its declared algorithm. Rotation registers a new immutable key ID; revocation timestamps an existing row and preserves receipt/audit relationships. Production runners must keep private signing keys in an approved platform keystore, Vault, HSM, or KMS integration.
 
 ## Live integration test
 
-The tagged integration suites are opt-in so ordinary `go test ./...` never requires a database. They create random organizations and remove them afterward. They verify default-deny RLS without tenant context, governed asset/job/key creation, authenticated HTTP role/tenant binding, tampered-signature rollback, atomic signed-result persistence, retained signature evidence, exact idempotent retries, and two-runner lease contention.
+The tagged integration suites are opt-in so ordinary `go test ./...` never requires a database. They create random organizations and remove them afterward. They verify default-deny RLS without tenant context, governed asset/job/key creation, Ed25519 and ML-DSA-65 public-key constraints, rotation, idempotent audited revocation, cross-tenant revocation denial, authenticated HTTP role/tenant binding, tampered-signature rollback, atomic signed-result persistence, retained signature evidence, exact idempotent retries, and two-runner lease contention.
 
 ```sh
 export PQC_POSTGRES_ADMIN_TEST_DSN="$PQC_POSTGRES_ADMIN_DSN"

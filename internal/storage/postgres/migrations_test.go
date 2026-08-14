@@ -70,3 +70,25 @@ func TestRuntimeGrantMigrationIsExplicitAndProtectsMigrationHistory(t *testing.T
 		}
 	}
 }
+
+func TestHybridRunnerKeyMigrationBindsAlgorithmToPublicKeySize(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(migrations) < 3 {
+		t.Fatalf("expected hybrid runner-key migration, got %d migrations", len(migrations))
+	}
+	body := migrations[2].body
+	for _, fragment := range []string{
+		"algorithm IN ('Ed25519', 'ML-DSA-65')",
+		"algorithm = 'Ed25519' AND octet_length(public_key) = 32",
+		"algorithm = 'ML-DSA-65' AND octet_length(public_key) = 1952",
+		"runner_keys_active_algorithm_lookup",
+		"WHERE revoked_at IS NULL",
+	} {
+		if !strings.Contains(body, fragment) {
+			t.Errorf("hybrid runner-key migration is missing %q", fragment)
+		}
+	}
+}

@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/cloudflare/circl/sign/mldsa/mldsa65"
 	"github.com/example/pqcscan/internal/execution"
 	"github.com/example/pqcscan/internal/model"
 	"github.com/example/pqcscan/internal/storage/postgres"
@@ -76,6 +77,24 @@ func TestAuthenticatedPostgresLifecycle(t *testing.T) {
 		"valid_from":        now.Add(-time.Hour), "valid_until": now.Add(time.Hour),
 	})
 	assertAPIStatus(t, keyResponse.Code, http.StatusCreated, keyResponse.Body.String())
+	var mlSeed [mldsa65.SeedSize]byte
+	for index := range mlSeed {
+		mlSeed[index] = byte(index + 21)
+	}
+	mlPublic, _ := mldsa65.NewKeyFromSeed(&mlSeed)
+	mlKeyResponse := performJSON(t, server, http.MethodPost, "/v1/runners/runner-001/keys", adminToken, map[string]any{
+		"key_id": "ml-key-001", "algorithm": execution.SignatureMLDSA65,
+		"public_key_base64": base64.StdEncoding.EncodeToString(mlPublic.Bytes()),
+		"valid_from":        now.Add(-time.Hour), "valid_until": now.Add(time.Hour),
+	})
+	assertAPIStatus(t, mlKeyResponse.Code, http.StatusCreated, mlKeyResponse.Body.String())
+	revokeResponse := performJSON(t, server, http.MethodPost, "/v1/runners/runner-001/keys/ml-key-001/revoke", adminToken, map[string]any{})
+	assertAPIStatus(t, revokeResponse.Code, http.StatusOK, revokeResponse.Body.String())
+	repeatedRevoke := performJSON(t, server, http.MethodPost, "/v1/runners/runner-001/keys/ml-key-001/revoke", adminToken, map[string]any{})
+	assertAPIStatus(t, repeatedRevoke.Code, http.StatusOK, repeatedRevoke.Body.String())
+	if revokeResponse.Body.String() != repeatedRevoke.Body.String() {
+		t.Fatalf("idempotent API revocation changed response: first=%s second=%s", revokeResponse.Body.String(), repeatedRevoke.Body.String())
+	}
 
 	jobResponse := performJSON(t, server, http.MethodPost, "/v1/scan-jobs", adminToken, map[string]any{
 		"asset_id": "payments", "deadline": now.Add(15 * time.Minute), "execution_mode": "managed",

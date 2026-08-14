@@ -74,6 +74,31 @@ func TestHybridResultSubmissionStrictJSONRoundTrip(t *testing.T) {
 	}
 }
 
+func TestValidateRunnerPublicKeySupportsOnlyProfileAlgorithms(t *testing.T) {
+	mlPublic, mlPrivate := deterministicMLDSA65Key()
+	edPublic := ed25519.NewKeyFromSeed(bytes.Repeat([]byte{0x41}, ed25519.SeedSize)).Public().(ed25519.PublicKey)
+	for _, test := range []struct {
+		name      string
+		algorithm string
+		key       []byte
+		wantError bool
+	}{
+		{"Ed25519", SignatureEd25519, edPublic, false},
+		{"ML-DSA-65", SignatureMLDSA65, mlPublic.Bytes(), false},
+		{"unsupported algorithm", "ML-DSA-44", mlPublic.Bytes(), true},
+		{"algorithm substitution", SignatureEd25519, mlPublic.Bytes(), true},
+		{"truncated ML-DSA-65", SignatureMLDSA65, mlPublic.Bytes()[:100], true},
+		{"ML-DSA-65 private key", SignatureMLDSA65, mlPrivate.Bytes(), true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			err := ValidateRunnerPublicKey(test.algorithm, test.key)
+			if (err != nil) != test.wantError {
+				t.Fatalf("error=%v wantError=%v", err, test.wantError)
+			}
+		})
+	}
+}
+
 func deterministicMLDSA65Key() (*mldsa65.PublicKey, *mldsa65.PrivateKey) {
 	var seed [mldsa65.SeedSize]byte
 	for i := range seed {

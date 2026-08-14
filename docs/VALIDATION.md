@@ -1,5 +1,13 @@
 # Validation Record
 
+## Unreleased hybrid runner-key registry — 2026-08-14
+
+The organization-scoped runner-key registry now accepts only algorithm-bound public verification keys: 32-byte Ed25519 and 1,952-byte ML-DSA-65 encodings. The API and store share one deterministic validator, PostgreSQL migration 003 enforces the same algorithm/size relationship, private-key-sized values fail before storage, and responses/audit details never contain key bytes.
+
+Key rotation adds a new immutable key ID. Administrator-only revocation records a server-authored UTC time, retains historical foreign-key relationships, returns the original time on exact repeats, and emits exactly one actor-bound audit event. Unit and tagged PostgreSQL tests cover both algorithms, wrong sizes, algorithm substitution, private-key rejection, multiple rotation keys, cross-tenant revocation denial, idempotent revocation, row-level visibility, and retention of the transitional Ed25519 result lifecycle.
+
+Leasing still treats any active registered key as sufficient, and `/v1/runner/results` still accepts only submission schema 1.0.0 with Ed25519. This is intentional compatibility staging, not hybrid protection. The next slice must require an active Ed25519/ML-DSA-65 pair and atomically verify/persist submission schema 1.1.0 before the product reports hybrid authenticity.
+
 ## Scanner v0.24.0 authenticated control-plane HTTP boundary — 2026-08-10
 
 The new standard-library HTTP service is covered by deterministic tests for credential-file permissions and schema, hashed static-token authentication, missing/invalid credentials, admin-versus-runner role confusion, untrusted tenant-field rejection, server-authored organization/actor/job fields, governed asset snapshots, runner identity binding, cross-tenant and cross-runner result rejection before storage, strict content type/JSON/trailing-value handling, body limits, stable snake_case response DTOs, and empty queue behavior.

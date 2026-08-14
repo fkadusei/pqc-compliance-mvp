@@ -3,7 +3,6 @@ package controlplane
 import (
 	"bytes"
 	"context"
-	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/hex"
@@ -27,6 +26,7 @@ type Store interface {
 	GetAsset(context.Context, string, string) (execution.AssetContext, error)
 	CreateJob(context.Context, execution.ScanJob) error
 	RegisterRunnerKey(context.Context, string, execution.RunnerVerificationKey) error
+	RevokeRunnerKey(context.Context, string, string, string, string, time.Time) (time.Time, error)
 	LeaseNextJob(context.Context, string, string, string, execution.ExecutionMode, time.Time, time.Duration, execution.CompatibilityPolicy) (postgres.LeasedJob, error)
 	AcceptResult(context.Context, string, execution.ResultSubmission, time.Time, execution.CompatibilityPolicy) (execution.AcceptanceDecision, error)
 }
@@ -70,6 +70,7 @@ func NewServer(config Config) (*Server, error) {
 	mux.Handle("PUT /v1/assets/{asset_id}", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.upsertAsset)))
 	mux.Handle("POST /v1/scan-jobs", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.createJob)))
 	mux.Handle("POST /v1/runners/{runner_id}/keys", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.registerRunnerKey)))
+	mux.Handle("POST /v1/runners/{runner_id}/keys/{key_id}/revoke", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.revokeRunnerKey)))
 	mux.Handle("POST /v1/runner/leases", server.authorize(RoleRunner, PrincipalRunner, http.HandlerFunc(server.leaseJob)))
 	mux.Handle("POST /v1/runner/results", server.authorize(RoleRunner, PrincipalRunner, http.HandlerFunc(server.acceptResult)))
 	server.handler = server.securityHeaders(server.requestID(mux))
@@ -229,17 +230,32 @@ func (s *Server) registerRunnerKey(writer http.ResponseWriter, request *http.Req
 		return
 	}
 	publicKey, err := base64.StdEncoding.Strict().DecodeString(body.PublicKey)
-	if err != nil || len(publicKey) != ed25519.PublicKeySize {
-		writeAPIError(writer, request, http.StatusBadRequest, "invalid_request", "public_key_base64 must contain one Ed25519 public key")
+	if err != nil || execution.ValidateRunnerPublicKey(body.Algorithm, publicKey) != nil {
+		writeAPIError(writer, request, http.StatusBadRequest, "invalid_request", "public_key_base64 must contain one supported public verification key matching algorithm")
 		return
 	}
 	key := execution.RunnerVerificationKey{OrganizationID: principal.OrganizationID, RunnerID: runnerID, KeyID: body.KeyID,
-		Algorithm: body.Algorithm, PublicKey: ed25519.PublicKey(publicKey), ValidFrom: body.ValidFrom, ValidUntil: body.ValidUntil}
+		Algorithm: body.Algorithm, PublicKey: append([]byte(nil), publicKey...), ValidFrom: body.ValidFrom, ValidUntil: body.ValidUntil}
 	if err := s.store.RegisterRunnerKey(request.Context(), principal.Subject, key); err != nil {
 		s.writeStoreError(writer, request, err)
 		return
 	}
 	writeJSON(writer, http.StatusCreated, map[string]any{"runner_id": runnerID, "key_id": body.KeyID, "algorithm": body.Algorithm, "valid_from": body.ValidFrom, "valid_until": body.ValidUntil})
+}
+
+func (s *Server) revokeRunnerKey(writer http.ResponseWriter, request *http.Request) {
+	principal := principalFrom(request)
+	var body struct{}
+	if err := s.decodeJSON(writer, request, &body); err != nil {
+		return
+	}
+	runnerID, keyID := request.PathValue("runner_id"), request.PathValue("key_id")
+	revokedAt, err := s.store.RevokeRunnerKey(request.Context(), principal.OrganizationID, principal.Subject, runnerID, keyID, s.clock().UTC())
+	if err != nil {
+		s.writeStoreError(writer, request, err)
+		return
+	}
+	writeJSON(writer, http.StatusOK, map[string]any{"runner_id": runnerID, "key_id": keyID, "revoked_at": revokedAt})
 }
 
 func (s *Server) leaseJob(writer http.ResponseWriter, request *http.Request) {
@@ -348,6 +364,8 @@ func (s *Server) writeStoreError(writer http.ResponseWriter, request *http.Reque
 	switch {
 	case errors.Is(err, postgres.ErrNotFound):
 		writeAPIError(writer, request, http.StatusNotFound, "not_found", "the requested resource was not found")
+	case errors.Is(err, postgres.ErrConflict):
+		writeAPIError(writer, request, http.StatusConflict, "conflict", "the requested change conflicts with existing state")
 	case errors.Is(err, postgres.ErrRunnerNotReady):
 		writeAPIError(writer, request, http.StatusConflict, "runner_not_ready", "runner has no active registered verification key")
 	case errors.Is(err, postgres.ErrInvalidInput):

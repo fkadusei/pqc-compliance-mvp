@@ -15,6 +15,8 @@ Use NIST FIPS 204 ML-DSA-65 through pinned Cloudflare CIRCL v1.6.3 while the pro
 
 Introduce schema 1.1.0 additively. The existing v1.0 Ed25519 HTTP/PostgreSQL path remains available only during the controlled multi-key migration and must never be represented as PQC protected. Production policy will require the hybrid profile after runner-key registration, receipts, storage constraints, and atomic acceptance support both keys.
 
+The first integration slice implements algorithm-bound Ed25519 and ML-DSA-65 public-key registration, immutable key IDs, rotation by addition, and idempotent actor-audited revocation. PostgreSQL independently enforces the 32-byte and 1,952-byte public-key encodings. Leasing intentionally continues to require any active key until the versioned hybrid upload and atomic acceptance path can require both algorithms without breaking transitional runners.
+
 Apply the same crypto-agile profile later to signed CryptoDB/policy bundles, release manifests, and attestations. SLH-DSA remains a candidate for infrequent offline-root signatures, not routine scan-result traffic. ML-KEM is a key-establishment algorithm and is not used for signatures.
 
 ## Consequences
