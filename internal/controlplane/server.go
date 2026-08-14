@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/example/pqcscan/internal/assetgraph"
+	"github.com/example/pqcscan/internal/evidence"
 	"github.com/example/pqcscan/internal/execution"
 	"github.com/example/pqcscan/internal/policyprofile"
 	"github.com/example/pqcscan/internal/storage/postgres"
@@ -33,6 +34,8 @@ type Store interface {
 	GetAssetRelationship(context.Context, string, string, int64) (assetgraph.RelationshipRecord, error)
 	RegisterPolicyProfile(context.Context, string, string, policyprofile.Profile) (policyprofile.Record, error)
 	GetPolicyProfile(context.Context, string, string, string) (policyprofile.Record, error)
+	RegisterEvidenceImport(context.Context, string, string, evidence.Batch) (evidence.Record, error)
+	GetEvidenceImport(context.Context, string, string) (evidence.Record, error)
 	CreateJob(context.Context, execution.ScanJob) error
 	RegisterRunnerKey(context.Context, string, execution.RunnerVerificationKey) error
 	RevokeRunnerKey(context.Context, string, string, string, string, time.Time) (time.Time, error)
@@ -55,6 +58,7 @@ type Server struct {
 	compatibility execution.CompatibilityPolicy
 	clock         func() time.Time
 	maxBodyBytes  int64
+	evidence      *evidence.Gateway
 	handler       http.Handler
 }
 
@@ -74,7 +78,11 @@ func NewServer(config Config) (*Server, error) {
 	if config.MaxBodyBytes < 1024 || config.MaxBodyBytes > 16<<20 {
 		return nil, errors.New("control plane: request body limit must be between 1 KiB and 16 MiB")
 	}
-	server := &Server{authenticator: config.Authenticator, store: config.Store, compatibility: config.Compatibility, clock: config.Clock, maxBodyBytes: config.MaxBodyBytes}
+	evidenceGateway, err := evidence.NewDefault()
+	if err != nil {
+		return nil, fmt.Errorf("control plane: initialize evidence gateway: %w", err)
+	}
+	server := &Server{authenticator: config.Authenticator, store: config.Store, compatibility: config.Compatibility, clock: config.Clock, maxBodyBytes: config.MaxBodyBytes, evidence: evidenceGateway}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", server.health)
 	mux.Handle("PUT /v1/assets/{asset_id}", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.upsertAsset)))
@@ -85,6 +93,8 @@ func NewServer(config Config) (*Server, error) {
 	mux.Handle("GET /v1/asset-relationships/{relationship_id}/versions/{version}", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.getAssetRelationship)))
 	mux.Handle("POST /v1/policy-profiles", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.registerPolicyProfile)))
 	mux.Handle("GET /v1/policy-profiles/{profile_id}/versions/{version}", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.getPolicyProfile)))
+	mux.Handle("POST /v1/evidence-imports", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.registerEvidenceImport)))
+	mux.Handle("GET /v1/evidence-imports/{import_id}", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.getEvidenceImport)))
 	mux.Handle("POST /v1/scan-jobs", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.createJob)))
 	mux.Handle("POST /v1/runners/{runner_id}/keys", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.registerRunnerKey)))
 	mux.Handle("POST /v1/runners/{runner_id}/keys/{key_id}/revoke", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.revokeRunnerKey)))
@@ -271,6 +281,53 @@ func (s *Server) registerPolicyProfile(writer http.ResponseWriter, request *http
 func (s *Server) getPolicyProfile(writer http.ResponseWriter, request *http.Request) {
 	principal := principalFrom(request)
 	record, err := s.store.GetPolicyProfile(request.Context(), principal.OrganizationID, request.PathValue("profile_id"), request.PathValue("version"))
+	if err != nil {
+		s.writeStoreError(writer, request, err)
+		return
+	}
+	writeJSON(writer, http.StatusOK, record)
+}
+
+func (s *Server) registerEvidenceImport(writer http.ResponseWriter, request *http.Request) {
+	principal := principalFrom(request)
+	body, err := s.readBody(writer, request)
+	if err != nil {
+		return
+	}
+	envelope, err := evidence.Parse(body)
+	if err != nil {
+		writeAPIError(writer, request, http.StatusBadRequest, "invalid_request", "evidence envelope failed deterministic validation")
+		return
+	}
+	asset, err := s.store.GetAsset(request.Context(), principal.OrganizationID, envelope.AssetID)
+	if err != nil {
+		s.writeStoreError(writer, request, err)
+		return
+	}
+	if asset.Type != envelope.Target.Kind {
+		writeAPIError(writer, request, http.StatusBadRequest, "invalid_request", "evidence target kind does not match the governed asset")
+		return
+	}
+	if envelope.CollectedAt.After(s.clock().UTC().Add(5 * time.Minute)) {
+		writeAPIError(writer, request, http.StatusBadRequest, "invalid_request", "evidence collection time is unreasonably far in the future")
+		return
+	}
+	batch, err := s.evidence.Normalize(request.Context(), envelope)
+	if err != nil {
+		writeAPIError(writer, request, http.StatusBadRequest, "invalid_request", "evidence payload could not be normalized by the selected reviewed adapter")
+		return
+	}
+	record, err := s.store.RegisterEvidenceImport(request.Context(), principal.OrganizationID, principal.Subject, batch)
+	if err != nil {
+		s.writeStoreError(writer, request, err)
+		return
+	}
+	writeJSON(writer, http.StatusCreated, record)
+}
+
+func (s *Server) getEvidenceImport(writer http.ResponseWriter, request *http.Request) {
+	principal := principalFrom(request)
+	record, err := s.store.GetEvidenceImport(request.Context(), principal.OrganizationID, request.PathValue("import_id"))
 	if err != nil {
 		s.writeStoreError(writer, request, err)
 		return

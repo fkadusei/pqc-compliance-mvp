@@ -17,6 +17,8 @@ import (
 	"time"
 
 	"github.com/cloudflare/circl/sign/mldsa/mldsa65"
+	"github.com/example/pqcscan/internal/contentdigest"
+	"github.com/example/pqcscan/internal/evidence"
 	"github.com/example/pqcscan/internal/execution"
 	"github.com/example/pqcscan/internal/model"
 	"github.com/example/pqcscan/internal/storage/postgres"
@@ -110,6 +112,25 @@ func TestAuthenticatedPostgresLifecycle(t *testing.T) {
 	assertAPIStatus(t, profileRead.Code, http.StatusOK, profileRead.Body.String())
 	if !strings.Contains(profileRead.Body.String(), `"id":"`+profile.ID+`"`) {
 		t.Fatalf("policy profile read did not return registered identity: %s", profileRead.Body.String())
+	}
+	evidencePayload := json.RawMessage(`{"version":"2.1.0","runs":[{"results":[{"ruleId":"rsa","properties":{"key_bits":1024}}]}]}`)
+	evidenceDigest, err := contentdigest.Compute(evidencePayload, contentdigest.DefaultAlgorithm)
+	if err != nil {
+		t.Fatal(err)
+	}
+	evidenceEnvelope := evidence.Envelope{SchemaVersion: evidence.SchemaVersion, ImportID: "import-001", AssetID: "payments", Format: evidence.FormatSARIF,
+		Source:      evidence.Source{Name: "External Scanner", Version: "7.0.0", IntegrationID: "external-001"},
+		Target:      evidence.Target{Kind: "repository", Identifier: "example/payments", Revision: "abc123"},
+		CollectedAt: now, PayloadDigest: evidenceDigest, Payload: evidencePayload}
+	evidenceResponse := performJSON(t, server, http.MethodPost, "/v1/evidence-imports", adminToken, evidenceEnvelope)
+	assertAPIStatus(t, evidenceResponse.Code, http.StatusCreated, evidenceResponse.Body.String())
+	if !strings.Contains(evidenceResponse.Body.String(), `"acquisition_type":"EXTERNAL_EVIDENCE_IMPORT"`) || !strings.Contains(evidenceResponse.Body.String(), `"trust":"CUSTOMER_ATTESTED"`) || !strings.Contains(evidenceResponse.Body.String(), `"readiness_status":"RED"`) {
+		t.Fatalf("unexpected evidence import response: %s", evidenceResponse.Body.String())
+	}
+	evidenceRead := performGET(t, server, "/v1/evidence-imports/import-001", adminToken)
+	assertAPIStatus(t, evidenceRead.Code, http.StatusOK, evidenceRead.Body.String())
+	if evidenceRead.Body.String() != evidenceResponse.Body.String() {
+		t.Fatalf("evidence read changed immutable record: create=%s read=%s", evidenceResponse.Body.String(), evidenceRead.Body.String())
 	}
 
 	privateKey := ed25519.NewKeyFromSeed(bytes.Repeat([]byte{0x51}, ed25519.SeedSize))
@@ -233,6 +254,7 @@ func cleanupAPIOrganization(t *testing.T, database *sql.DB, organizationID strin
 	for _, statement := range []string{
 		`DELETE FROM result_receipts WHERE organization_id=$1`, `DELETE FROM scan_results WHERE organization_id=$1`,
 		`DELETE FROM scan_leases WHERE organization_id=$1`, `DELETE FROM scan_jobs WHERE organization_id=$1`,
+		`DELETE FROM evidence_imports WHERE organization_id=$1`,
 		`DELETE FROM policy_profiles WHERE organization_id=$1`,
 		`DELETE FROM runner_keys WHERE organization_id=$1`, `DELETE FROM asset_relationships WHERE organization_id=$1`,
 		`DELETE FROM asset_attribute_sets WHERE organization_id=$1`, `DELETE FROM assets WHERE organization_id=$1`,

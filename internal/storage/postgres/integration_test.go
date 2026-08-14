@@ -17,6 +17,8 @@ import (
 
 	"github.com/cloudflare/circl/sign/mldsa/mldsa65"
 	"github.com/example/pqcscan/internal/assetgraph"
+	"github.com/example/pqcscan/internal/contentdigest"
+	"github.com/example/pqcscan/internal/evidence"
 	"github.com/example/pqcscan/internal/execution"
 	"github.com/example/pqcscan/internal/model"
 	"github.com/example/pqcscan/internal/policyprofile"
@@ -124,6 +126,46 @@ func TestPostgresControlPlaneLifecycle(t *testing.T) {
 	}
 	if _, err := store.GetPolicyProfile(ctx, "other-"+organizationID, profile.ID, profile.Version); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("cross-tenant policy profile read error=%v", err)
+	}
+	evidencePayload := json.RawMessage(`{"version":"2.1.0","runs":[{"results":[{"ruleId":"rsa","properties":{"key_bits":1024}}]}]}`)
+	evidencePayloadDigest, err := contentdigest.Compute(evidencePayload, contentdigest.DefaultAlgorithm)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gateway, err := evidence.NewDefault()
+	if err != nil {
+		t.Fatal(err)
+	}
+	batch, err := gateway.Normalize(ctx, evidence.Envelope{SchemaVersion: evidence.SchemaVersion, ImportID: "import-001", AssetID: job.Asset.ID,
+		Format: evidence.FormatSARIF, Source: evidence.Source{Name: "Integration Scanner", Version: "1.0.0", IntegrationID: "integration-001"},
+		Target: evidence.Target{Kind: "repository", Identifier: "example/payments", Revision: "abc123"}, CollectedAt: inputTime,
+		PayloadDigest: evidencePayloadDigest, Payload: evidencePayload})
+	if err != nil {
+		t.Fatal(err)
+	}
+	evidenceRecord, err := store.RegisterEvidenceImport(ctx, organizationID, "user-001", batch)
+	if err != nil || evidenceRecord.State != evidence.StateRegistered || evidenceRecord.Batch.ReadinessStatus != model.Red || evidenceRecord.CreatedBy != "user-001" {
+		t.Fatalf("register evidence import: record=%+v error=%v", evidenceRecord, err)
+	}
+	evidenceRetry, err := store.RegisterEvidenceImport(ctx, organizationID, "user-999", batch)
+	if err != nil || evidenceRetry.CreatedBy != evidenceRecord.CreatedBy || !evidenceRetry.CreatedAt.Equal(evidenceRecord.CreatedAt) {
+		t.Fatalf("evidence import retry was not idempotent: record=%+v error=%v", evidenceRetry, err)
+	}
+	loadedEvidence, err := store.GetEvidenceImport(ctx, organizationID, batch.ImportID)
+	if err != nil || loadedEvidence.Batch.NormalizationDigest != batch.NormalizationDigest {
+		t.Fatalf("load evidence import: record=%+v error=%v", loadedEvidence, err)
+	}
+	if _, err := store.GetEvidenceImport(ctx, "other-"+organizationID, batch.ImportID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("cross-tenant evidence read error=%v", err)
+	}
+	changedBatch := batch
+	changedBatch.Source.Version = "2.0.0"
+	changedBatch.NormalizationDigest, err = evidence.DigestBatch(changedBatch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.RegisterEvidenceImport(ctx, organizationID, "user-001", changedBatch); !errors.Is(err, ErrConflict) {
+		t.Fatalf("changed immutable evidence import error=%v", err)
 	}
 	changedProfile := profile
 	changedProfile.Description = "Changed content under an immutable identity."
@@ -264,7 +306,7 @@ func TestPostgresControlPlaneLifecycle(t *testing.T) {
 		t.Fatalf("exact retry did not return original receipt: %+v", retry)
 	}
 	assertAuditActions(t, ctx, appDB, organizationID, []string{
-		"organization.provisioned", "asset.upserted", "asset.upserted", "asset_attribute_set.registered", "asset_relationship.registered", "policy_profile.registered", "runner_key.registered", "runner_key.registered", "runner_key.registered", "runner_key.revoked", "scan_job.created", "scan_job.leased", "scan_result.accepted",
+		"organization.provisioned", "asset.upserted", "asset.upserted", "asset_attribute_set.registered", "asset_relationship.registered", "policy_profile.registered", "evidence_import.registered", "runner_key.registered", "runner_key.registered", "runner_key.registered", "runner_key.revoked", "scan_job.created", "scan_job.leased", "scan_result.accepted",
 	})
 	assertTenantDefaultDeny(t, ctx, appDB, organizationID)
 
@@ -541,6 +583,7 @@ func cleanupIntegrationOrganization(t *testing.T, db *sql.DB, organizationID str
 		`DELETE FROM scan_results WHERE organization_id=$1`,
 		`DELETE FROM scan_leases WHERE organization_id=$1`,
 		`DELETE FROM scan_jobs WHERE organization_id=$1`,
+		`DELETE FROM evidence_imports WHERE organization_id=$1`,
 		`DELETE FROM policy_profiles WHERE organization_id=$1`,
 		`DELETE FROM runner_keys WHERE organization_id=$1`,
 		`DELETE FROM asset_relationships WHERE organization_id=$1`,

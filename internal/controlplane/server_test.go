@@ -14,6 +14,8 @@ import (
 
 	"github.com/cloudflare/circl/sign/mldsa/mldsa65"
 	"github.com/example/pqcscan/internal/assetgraph"
+	"github.com/example/pqcscan/internal/contentdigest"
+	"github.com/example/pqcscan/internal/evidence"
 	"github.com/example/pqcscan/internal/execution"
 	"github.com/example/pqcscan/internal/model"
 	"github.com/example/pqcscan/internal/policyprofile"
@@ -52,6 +54,13 @@ type fakeStore struct {
 	getProfileOrg       string
 	getProfileID        string
 	getProfileVersion   string
+	evidenceOrg         string
+	evidenceActor       string
+	registeredEvidence  evidence.Batch
+	evidenceRecord      evidence.Record
+	evidenceErr         error
+	getEvidenceOrg      string
+	getEvidenceID       string
 	createdJob          execution.ScanJob
 	registeredActor     string
 	registeredKey       execution.RunnerVerificationKey
@@ -135,6 +144,20 @@ func (f *fakeStore) GetPolicyProfile(_ context.Context, organizationID, profileI
 		return policyprofile.Record{}, postgres.ErrNotFound
 	}
 	return f.profileRecord, f.profileErr
+}
+func (f *fakeStore) RegisterEvidenceImport(_ context.Context, organizationID, actorID string, batch evidence.Batch) (evidence.Record, error) {
+	f.evidenceOrg, f.evidenceActor, f.registeredEvidence = organizationID, actorID, batch
+	if f.evidenceRecord.Batch.ImportID == "" {
+		f.evidenceRecord = evidence.Record{Batch: batch, State: evidence.StateRegistered, CreatedAt: time.Date(2026, 8, 10, 16, 0, 0, 0, time.UTC), CreatedBy: actorID}
+	}
+	return f.evidenceRecord, f.evidenceErr
+}
+func (f *fakeStore) GetEvidenceImport(_ context.Context, organizationID, importID string) (evidence.Record, error) {
+	f.getEvidenceOrg, f.getEvidenceID = organizationID, importID
+	if f.evidenceRecord.Batch.ImportID == "" {
+		return evidence.Record{}, postgres.ErrNotFound
+	}
+	return f.evidenceRecord, f.evidenceErr
 }
 func (f *fakeStore) CreateJob(_ context.Context, job execution.ScanJob) error {
 	f.createdJob = job
@@ -346,6 +369,47 @@ func TestPolicyProfileRegistrationAndReadAreTenantBoundAndNotActivated(t *testin
 	response = performJSON(t, api.server, http.MethodPost, "/v1/policy-profiles", api.adminToken, raw)
 	if response.Code != http.StatusBadRequest {
 		t.Fatalf("executable field was accepted: status=%d body=%s", response.Code, response.Body.String())
+	}
+}
+
+func TestEvidenceImportIsAuthenticatedSourceLabelledAndFailClosed(t *testing.T) {
+	api := newTestAPI(t)
+	payload := json.RawMessage(`{"version":"2.1.0","runs":[{"tool":{"driver":{"name":"Example Vendor"}},"results":[{"ruleId":"rsa","properties":{"key_bits":1024}}]}]}`)
+	digest, err := contentdigest.Compute(payload, contentdigest.DefaultAlgorithm)
+	if err != nil {
+		t.Fatal(err)
+	}
+	envelope := evidence.Envelope{SchemaVersion: evidence.SchemaVersion, ImportID: "import-001", AssetID: "payments", Format: evidence.FormatSARIF,
+		Source:      evidence.Source{Name: "Example Vendor", Version: "4.2.0", IntegrationID: "vendor-connector-001"},
+		Target:      evidence.Target{Kind: "repository", Identifier: "example/payments", Revision: "abc123"},
+		CollectedAt: api.now, PayloadDigest: digest, Payload: payload}
+	response := performJSON(t, api.server, http.MethodPost, "/v1/evidence-imports", api.adminToken, envelope)
+	if response.Code != http.StatusCreated {
+		t.Fatalf("register evidence status=%d body=%s", response.Code, response.Body.String())
+	}
+	if api.store.evidenceOrg != "org-001" || api.store.evidenceActor != "user-001" || api.store.registeredEvidence.AssetID != "payments" {
+		t.Fatalf("evidence tenant or actor binding failed: %+v", api.store.registeredEvidence)
+	}
+	batch := api.store.registeredEvidence
+	if batch.AcquisitionType != evidence.AcquisitionExternalImport || batch.Trust != evidence.TrustCustomerAttested || batch.Visibility != evidence.VisibilityPartial || batch.ReadinessStatus != model.Red {
+		t.Fatalf("evidence provenance or deterministic posture is wrong: %+v", batch)
+	}
+
+	response = performGET(t, api.server, "/v1/evidence-imports/import-001", api.adminToken)
+	if response.Code != http.StatusOK || api.store.getEvidenceOrg != "org-001" || api.store.getEvidenceID != "import-001" {
+		t.Fatalf("get evidence failed: status=%d body=%s", response.Code, response.Body.String())
+	}
+	response = performJSON(t, api.server, http.MethodPost, "/v1/evidence-imports", api.runnerToken, envelope)
+	if response.Code != http.StatusForbidden {
+		t.Fatalf("runner registered external evidence: status=%d", response.Code)
+	}
+
+	future := envelope
+	future.ImportID = "import-future"
+	future.CollectedAt = api.now.Add(6 * time.Minute)
+	response = performJSON(t, api.server, http.MethodPost, "/v1/evidence-imports", api.adminToken, future)
+	if response.Code != http.StatusBadRequest {
+		t.Fatalf("future evidence accepted: status=%d body=%s", response.Code, response.Body.String())
 	}
 }
 
