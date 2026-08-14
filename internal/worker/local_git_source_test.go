@@ -1,6 +1,7 @@
 package worker
 
 import (
+	"bytes"
 	"context"
 	"os"
 	"os/exec"
@@ -124,6 +125,13 @@ func TestLocalGitSourceConfigurationFailsClosed(t *testing.T) {
 	}
 	if _, err := safeTreeName(`folder\escape`); err == nil {
 		t.Fatal("ambiguous tree separator accepted")
+	}
+}
+
+func TestReadGitTreeBoundsMetadataMemory(t *testing.T) {
+	record := []byte("100644 blob " + strings.Repeat("a", 40) + "\tmain.go\x00")
+	if _, err := readGitTree(t.Context(), bytes.NewReader(record), 1, len(record)-2); err == nil || !strings.Contains(err.Error(), "metadata limit") {
+		t.Fatalf("tree metadata limit error=%v", err)
 	}
 }
 

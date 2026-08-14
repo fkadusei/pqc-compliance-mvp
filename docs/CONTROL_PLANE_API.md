@@ -58,6 +58,9 @@ Use only disposable development tokens. Do not put a token directly on a command
 | Method and path | Principal | Purpose |
 |---|---|---|
 | `GET /healthz` | Public | Process liveness only; it does not disclose tenant or database state |
+| `GET|HEAD /livez` | Public probe | Alias for process liveness with no dependency or tenant detail |
+| `GET|HEAD /readyz` | Public probe | One-second PostgreSQL readiness bit; database errors are suppressed |
+| `GET|HEAD /metrics` | Metrics scraper | Minimal secret-safe API readiness gauge |
 | `PUT /v1/assets/{asset_id}` | Organization administrator | Create/update governed asset and person owner |
 | `POST /v1/assets/{asset_id}/attribute-sets` | Organization administrator | Register one immutable versioned set of bounded `organization.*` asset attributes |
 | `GET /v1/assets/{asset_id}/attribute-sets/{version}` | Organization administrator | Read one exact tenant-scoped immutable attribute-set version |
@@ -128,4 +131,4 @@ Runner public-key registration accepts algorithm `Ed25519` with exactly 32 decod
 
 ## Deliberate limitations
 
-Static tokens, manual organization provisioning, administrator-authenticated customer-attested imports, registration-only policy profiles, exact-only asset-context reads, and externally terminated TLS are evaluation features. The next production-hardening steps are bounded relationship and portfolio queries, reviewed vendor adapters and comparable-coverage certification, importer workload identity/signatures and asynchronous quarantine, reviewed profile composition/evaluation and signed activation, OIDC/JWKS validation, runner workload identity or mTLS, credential rotation/revocation, rate limiting, structured audit-safe logs and metrics, readiness checks, OpenAPI publication, job list/query/recovery endpoints, sandbox/resource enforcement, and production packaging. The browser UI must call this API; it must never connect to PostgreSQL.
+Static tokens, manual organization provisioning, administrator-authenticated customer-attested imports, registration-only policy profiles, exact-only asset-context reads, and externally terminated TLS are evaluation features. Minimal health/readiness and aggregate metrics now exist, but they are not a complete authenticated observability system. The next production-hardening steps are bounded relationship and portfolio queries, reviewed vendor adapters and comparable-coverage certification, importer workload identity/signatures and asynchronous quarantine, reviewed profile composition/evaluation and signed activation, OIDC/JWKS validation, runner workload identity or mTLS, credential rotation/revocation, rate limiting, structured audit-safe logs and metrics, OpenAPI publication, job list/query/recovery endpoints, restricted egress, signed images, and production packaging. The browser UI must call this API; it must never connect to PostgreSQL.

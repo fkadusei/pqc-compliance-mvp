@@ -108,3 +108,20 @@ func TestFileOutboxRejectsUnsafeDirectoryAndEntries(t *testing.T) {
 		t.Fatalf("missing delete error=%v", err)
 	}
 }
+
+func TestFileOutboxEnforcesConfiguredByteQuota(t *testing.T) {
+	fixture := workerFixture(t, execution.EvidencePolicy{Mode: execution.EvidenceMetadataOnly})
+	if _, err := fixture.runner.RunOnce(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	resources := DefaultResourcePolicy()
+	resources.MaxOutboxFileBytes = 1024
+	resources.MaxOutboxBytes = 1024
+	outbox, err := NewFileOutboxWithPolicy(filepath.Join(t.TempDir(), "outbox"), resources)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := outbox.Put(t.Context(), fixture.control.submissions[0]); !errors.Is(err, ErrOutboxLimit) {
+		t.Fatalf("outbox byte quota error=%v", err)
+	}
+}

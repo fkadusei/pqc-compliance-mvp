@@ -24,6 +24,18 @@
     "outbox_directory": "/absolute/private/path/outbox",
     "outbox_max_entries": 100
   },
+  "resources": {
+    "max_job_runtime_seconds": 900,
+    "max_workspace_files": 50000,
+    "max_workspace_file_bytes": 52428800,
+    "max_workspace_bytes": 536870912,
+    "max_outbox_file_bytes": 8388608,
+    "max_outbox_bytes": 268435456
+  },
+  "health": {
+    "listen_address": "127.0.0.1:9090",
+    "allow_non_loopback": false
+  },
   "signing": {
     "adapter": "development_file",
     "development_key_file": "/absolute/private/path/.worker-signing-keys.json"

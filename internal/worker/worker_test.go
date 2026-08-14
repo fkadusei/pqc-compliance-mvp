@@ -324,6 +324,20 @@ func TestRunOnceReportsOnlySafeScanFailureClassification(t *testing.T) {
 	}
 }
 
+func TestRunOnceClassifiesOperatorRuntimeLimit(t *testing.T) {
+	fixture := workerFixture(t, execution.EvidencePolicy{Mode: execution.EvidenceMetadataOnly})
+	fixture.scanEngine.block = true
+	fixture.runner.config.Now = func() time.Time { return time.Now().UTC() }
+	fixture.runner.config.Resources.MaxJobRuntime = 100 * time.Millisecond
+	result, err := fixture.runner.RunOnce(t.Context())
+	if err != nil || result.FailureDisposition != execution.FailureRetryQueued || result.FailureCode != execution.FailureRuntimeExceeded {
+		t.Fatalf("runtime-limit result=%+v error=%v", result, err)
+	}
+	if fixture.control.failureCalls != 1 || fixture.control.failures[0].Stage != execution.FailureStageResource || fixture.control.failures[0].Code != execution.FailureRuntimeExceeded {
+		t.Fatalf("runtime limit was not safely classified: %+v", fixture.control.failures)
+	}
+}
+
 func TestEvidencePolicyTruncatesUTF8WithoutSplitting(t *testing.T) {
 	reportValue := model.Report{Findings: []model.Finding{{Evidence: "abc€secret", SemanticFacts: []string{"xy€secret"}}}}
 	applyEvidencePolicy(&reportValue, execution.EvidencePolicy{Mode: execution.EvidenceBounded, MaxSnippetBytes: 5})

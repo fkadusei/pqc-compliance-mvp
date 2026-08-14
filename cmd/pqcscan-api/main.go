@@ -71,7 +71,7 @@ func run(ctx context.Context, output io.Writer) error {
 	if err != nil {
 		return err
 	}
-	server := &http.Server{Addr: config.listenAddress, Handler: handler, ReadHeaderTimeout: 5 * time.Second,
+	server := &http.Server{Addr: config.listenAddress, Handler: newServiceHandler(handler, database), ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout: 20 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second,
 		MaxHeaderBytes: 32 << 10}
 

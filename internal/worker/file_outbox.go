@@ -17,18 +17,24 @@ import (
 	"github.com/example/pqcscan/internal/execution"
 )
 
-const maxOutboxFileBytes int64 = 16 << 20
-
 // FileOutbox is the local durable retry adapter. It stores complete signed
 // submissions, never private keys, using private permissions and atomic rename.
 type FileOutbox struct {
 	directory  string
 	maxEntries int
+	maxFile    int64
+	maxBytes   int64
 }
 
 func NewFileOutbox(directory string, maxEntries int) (*FileOutbox, error) {
-	if maxEntries < 1 || maxEntries > 1000 {
-		return nil, errors.New("worker outbox: max entries must be between 1 and 1000")
+	resources := DefaultResourcePolicy()
+	resources.MaxOutboxEntries = maxEntries
+	return NewFileOutboxWithPolicy(directory, resources)
+}
+
+func NewFileOutboxWithPolicy(directory string, resources ResourcePolicy) (*FileOutbox, error) {
+	if err := resources.validate(); err != nil {
+		return nil, err
 	}
 	absolute, err := filepath.Abs(strings.TrimSpace(directory))
 	if err != nil {
@@ -52,7 +58,8 @@ func NewFileOutbox(directory string, maxEntries int) (*FileOutbox, error) {
 	if err != nil || !canonicalInfo.IsDir() || canonicalInfo.Mode().Perm()&0o077 != 0 {
 		return nil, errors.New("worker outbox: canonical directory must remain private")
 	}
-	return &FileOutbox{directory: filepath.Clean(canonical), maxEntries: maxEntries}, nil
+	return &FileOutbox{directory: filepath.Clean(canonical), maxEntries: resources.MaxOutboxEntries,
+		maxFile: resources.MaxOutboxFileBytes, maxBytes: resources.MaxOutboxBytes}, nil
 }
 
 func (outbox *FileOutbox) Pending(ctx context.Context) ([]execution.HybridResultSubmission, error) {
@@ -64,7 +71,9 @@ func (outbox *FileOutbox) Pending(ctx context.Context) ([]execution.HybridResult
 		return nil, fmt.Errorf("worker outbox: list pending results: %w", err)
 	}
 	sort.Slice(entries, func(i, j int) bool { return entries[i].Name() < entries[j].Name() })
-	pending := make([]execution.HybridResultSubmission, 0, len(entries))
+	total := int64(0)
+	pendingCount := 0
+	firstName := ""
 	for _, entry := range entries {
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -83,23 +92,37 @@ func (outbox *FileOutbox) Pending(ctx context.Context) ([]execution.HybridResult
 		if !strings.HasSuffix(entry.Name(), ".json") || entry.Type()&os.ModeSymlink != 0 || !entry.Type().IsRegular() {
 			return nil, fmt.Errorf("worker outbox: unexpected entry %q", entry.Name())
 		}
-		body, err := readBoundedRegularFile(filepath.Join(outbox.directory, entry.Name()), maxOutboxFileBytes)
-		if err != nil {
-			return nil, err
+		info, err := entry.Info()
+		if err != nil || info.Size() > outbox.maxFile || total > outbox.maxBytes-info.Size() {
+			return nil, ErrOutboxLimit
 		}
-		submission, err := execution.ParseHybridResultSubmission(body)
-		if err != nil {
-			return nil, fmt.Errorf("worker outbox: invalid pending result %q: %w", entry.Name(), err)
+		if info.Mode().Perm()&0o077 != 0 {
+			return nil, errors.New("worker outbox: result must be a private bounded regular file")
 		}
-		if entry.Name() != outboxName(submission.Envelope.JobID, submission.IdempotencyKey) {
-			return nil, fmt.Errorf("worker outbox: pending result %q has mismatched identity", entry.Name())
-		}
-		pending = append(pending, submission)
-		if len(pending) > outbox.maxEntries {
+		total += info.Size()
+		pendingCount++
+		if pendingCount > outbox.maxEntries {
 			return nil, errors.New("worker outbox: pending result count exceeds configured maximum")
 		}
+		if firstName == "" {
+			firstName = entry.Name()
+		}
 	}
-	return pending, nil
+	if firstName == "" {
+		return nil, nil
+	}
+	body, err := readBoundedRegularFile(filepath.Join(outbox.directory, firstName), outbox.maxFile)
+	if err != nil {
+		return nil, err
+	}
+	submission, err := execution.ParseHybridResultSubmission(body)
+	if err != nil {
+		return nil, fmt.Errorf("worker outbox: invalid pending result %q: %w", firstName, err)
+	}
+	if firstName != outboxName(submission.Envelope.JobID, submission.IdempotencyKey) {
+		return nil, fmt.Errorf("worker outbox: pending result %q has mismatched identity", firstName)
+	}
+	return []execution.HybridResultSubmission{submission}, nil
 }
 
 func (outbox *FileOutbox) Put(ctx context.Context, submission execution.HybridResultSubmission) error {
@@ -110,14 +133,14 @@ func (outbox *FileOutbox) Put(ctx context.Context, submission execution.HybridRe
 	if err != nil {
 		return fmt.Errorf("worker outbox: encode signed result: %w", err)
 	}
-	if int64(len(body)) > maxOutboxFileBytes {
-		return errors.New("worker outbox: signed result exceeds storage limit")
+	if int64(len(body)) > outbox.maxFile {
+		return fmt.Errorf("worker outbox: %w", ErrOutboxLimit)
 	}
 	if _, err := execution.ParseHybridResultSubmission(body); err != nil {
 		return fmt.Errorf("worker outbox: refuse invalid signed result: %w", err)
 	}
 	path := filepath.Join(outbox.directory, outboxName(submission.Envelope.JobID, submission.IdempotencyKey))
-	if existing, err := readBoundedRegularFile(path, maxOutboxFileBytes); err == nil {
+	if existing, err := readBoundedRegularFile(path, outbox.maxFile); err == nil {
 		if bytes.Equal(existing, body) {
 			return nil
 		}
@@ -130,7 +153,18 @@ func (outbox *FileOutbox) Put(ctx context.Context, submission execution.HybridRe
 		return fmt.Errorf("worker outbox: inspect capacity: %w", err)
 	}
 	if len(entries) >= outbox.maxEntries {
-		return errors.New("worker outbox: pending result capacity reached")
+		return fmt.Errorf("worker outbox: %w", ErrOutboxLimit)
+	}
+	total := int64(0)
+	for _, entry := range entries {
+		info, err := entry.Info()
+		if err != nil || !info.Mode().IsRegular() || info.Mode()&os.ModeSymlink != 0 || total > outbox.maxBytes-info.Size() {
+			return errors.New("worker outbox: cannot establish safe storage usage")
+		}
+		total += info.Size()
+	}
+	if total > outbox.maxBytes-int64(len(body)) {
+		return fmt.Errorf("worker outbox: %w", ErrOutboxLimit)
 	}
 	temporary, err := os.CreateTemp(outbox.directory, ".pending-*")
 	if err != nil {

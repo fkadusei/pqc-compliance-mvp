@@ -119,6 +119,41 @@ func TestSecureJitterAndObserverExposeOnlyStructuredLifecycleData(t *testing.T) 
 	}
 }
 
+func TestWorkerHealthAndMetricsExcludeOperationalIdentifiers(t *testing.T) {
+	monitor := newWorkerMonitor()
+	response := httptest.NewRecorder()
+	monitor.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/readyz", nil))
+	if response.Code != http.StatusServiceUnavailable {
+		t.Fatalf("unstarted readiness status=%d", response.Code)
+	}
+	monitor.Observe(worker.LifecycleEvent{Code: "worker_started"})
+	monitor.Observe(worker.LifecycleEvent{Code: "result_accepted", JobID: "customer-secret-repository"})
+	response = httptest.NewRecorder()
+	monitor.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/metrics", nil))
+	body := response.Body.String()
+	if response.Code != http.StatusOK || !strings.Contains(body, "pqcscan_worker_ready 1") || !strings.Contains(body, `event="result_accepted"`) || strings.Contains(body, "customer-secret") {
+		t.Fatalf("worker metrics status=%d body=%q", response.Code, body)
+	}
+	monitor.Observe(worker.LifecycleEvent{Code: "shutdown_started"})
+	response = httptest.NewRecorder()
+	monitor.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/readyz", nil))
+	if response.Code != http.StatusServiceUnavailable || !strings.Contains(response.Body.String(), `{"status":"unavailable"}`) {
+		t.Fatalf("shutdown readiness status=%d body=%q", response.Code, response.Body.String())
+	}
+}
+
+func TestWorkerHealthBindingRequiresExplicitNonLoopback(t *testing.T) {
+	if err := validateHealthListenAddress("127.0.0.1:9090", false); err != nil {
+		t.Fatal(err)
+	}
+	if err := validateHealthListenAddress("0.0.0.0:9090", false); err == nil {
+		t.Fatal("non-loopback health binding accepted implicitly")
+	}
+	if err := validateHealthListenAddress("0.0.0.0:9090", true); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestBuildSupervisorRejectsImplicitAdapters(t *testing.T) {
 	config := workerFileConfig{SchemaVersion: "1.0.0", Signing: signingFileConfig{Adapter: "kms"}, RepositorySource: repositorySourceConfig{Adapter: "local_git"}, Runner: runnerFileConfig{Mode: execution.ExecutionManaged}}
 	if _, err := buildSupervisor(config, newJSONObserver(&bytes.Buffer{})); err == nil || !strings.Contains(err.Error(), "development_file") {
@@ -128,6 +163,17 @@ func TestBuildSupervisorRejectsImplicitAdapters(t *testing.T) {
 	config.RepositorySource.Adapter = "job_url"
 	if _, err := buildSupervisor(config, newJSONObserver(&bytes.Buffer{})); err == nil || !strings.Contains(err.Error(), "local_git") {
 		t.Fatalf("unsupported source error=%v", err)
+	}
+}
+
+func TestBuildSupervisorRejectsRuntimeConversionOverflow(t *testing.T) {
+	config := workerFileConfig{
+		Signing:          signingFileConfig{Adapter: "development_file"},
+		RepositorySource: repositorySourceConfig{Adapter: "local_git"},
+		Resources:        resourceFileConfig{MaxJobRuntimeSeconds: int(^uint(0) >> 1)},
+	}
+	if _, err := buildSupervisor(config, newJSONObserver(&bytes.Buffer{})); err == nil || !strings.Contains(err.Error(), "maximum job runtime") {
+		t.Fatalf("unsafe runtime error=%v", err)
 	}
 }
 
@@ -169,7 +215,9 @@ func TestBuildSupervisorPollsAuthenticatedControlPlaneAndStopsCleanly(t *testing
 		ControlPlane:  controlPlaneFileConfig{BaseURL: server.URL, AllowPlaintextLoopback: true, TokenFile: tokenPath, RequestTimeoutSeconds: 2, MaxResponseBytes: 4096},
 		Runner: runnerFileConfig{ID: "runner-001", Mode: execution.ExecutionManaged, LeaseTTLSeconds: 30, PollIntervalMilliseconds: 100,
 			InitialErrorBackoffMilliseconds: 100, MaximumErrorBackoffMilliseconds: 200, ShutdownGraceSeconds: 1, ShutdownAbortWaitSeconds: 1, MaxConsecutiveErrors: 2},
-		Storage:          storageFileConfig{WorkspaceRoot: workspace, OutboxDirectory: filepath.Join(directory, "outbox"), OutboxMaxEntries: 2},
+		Storage: storageFileConfig{WorkspaceRoot: workspace, OutboxDirectory: filepath.Join(directory, "outbox"), OutboxMaxEntries: 2},
+		Resources: resourceFileConfig{MaxJobRuntimeSeconds: 60, MaxWorkspaceFiles: 1000,
+			MaxWorkspaceFile: 1 << 20, MaxWorkspaceBytes: 10 << 20, MaxOutboxFileBytes: 1 << 20, MaxOutboxBytes: 2 << 20},
 		Signing:          signingFileConfig{Adapter: "development_file", DevelopmentKeyFile: signingPath},
 		RepositorySource: repositorySourceConfig{Adapter: "local_git", GitBinary: "git", LocalRepositories: []worker.LocalGitRepository{{IntegrationID: "local-001", RepositoryID: "example/payments", Path: repository}}},
 	}
