@@ -224,7 +224,10 @@ type fixtureState struct {
 
 func workerFixture(t *testing.T, evidence execution.EvidencePolicy) *fixtureState {
 	t.Helper()
-	now := time.Date(2026, 8, 14, 12, 0, 0, 0, time.UTC)
+	// context.WithDeadline uses the process wall clock even though the worker
+	// clock is injected. Keep the fixture's relative lease active regardless of
+	// when the test suite runs.
+	now := time.Now().UTC().Truncate(time.Second)
 	commit := strings.Repeat("a", 40)
 	job := execution.ScanJob{
 		SchemaVersion: execution.JobSchemaVersion, JobID: "job-001", OrganizationID: "org-001",
