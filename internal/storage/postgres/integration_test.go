@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/ed25519"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"os"
 	"strings"
@@ -17,6 +18,7 @@ import (
 	"github.com/cloudflare/circl/sign/mldsa/mldsa65"
 	"github.com/example/pqcscan/internal/execution"
 	"github.com/example/pqcscan/internal/model"
+	"github.com/example/pqcscan/internal/policyprofile"
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
@@ -53,6 +55,59 @@ func TestPostgresControlPlaneLifecycle(t *testing.T) {
 	}
 	if err := store.UpsertAsset(ctx, organizationID, "user-001", job.Asset); err != nil {
 		t.Fatal(err)
+	}
+	profile := integrationPolicyProfile(organizationID, inputTime)
+	profileRecord, err := store.RegisterPolicyProfile(ctx, organizationID, "user-001", profile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if profileRecord.State != policyprofile.StateRegistered || !strings.HasPrefix(profileRecord.Digest, "sha3-384:") || profileRecord.CreatedBy != "user-001" {
+		t.Fatalf("unexpected policy profile record: %+v", profileRecord)
+	}
+	repeatedProfile, err := store.RegisterPolicyProfile(ctx, organizationID, "user-999", profile)
+	if err != nil || repeatedProfile.Digest != profileRecord.Digest || repeatedProfile.CreatedBy != profileRecord.CreatedBy || !repeatedProfile.CreatedAt.Equal(profileRecord.CreatedAt) {
+		t.Fatalf("exact policy profile retry was not idempotent: record=%+v error=%v", repeatedProfile, err)
+	}
+	loadedProfile, err := store.GetPolicyProfile(ctx, organizationID, profile.ID, profile.Version)
+	if err != nil || loadedProfile.Digest != profileRecord.Digest || loadedProfile.Profile.ID != profile.ID {
+		t.Fatalf("load policy profile: record=%+v error=%v", loadedProfile, err)
+	}
+	if _, err := store.GetPolicyProfile(ctx, "other-"+organizationID, profile.ID, profile.Version); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("cross-tenant policy profile read error=%v", err)
+	}
+	changedProfile := profile
+	changedProfile.Description = "Changed content under an immutable identity."
+	if _, err := store.RegisterPolicyProfile(ctx, organizationID, "user-001", changedProfile); !errors.Is(err, ErrConflict) {
+		t.Fatalf("changed immutable policy profile error=%v", err)
+	}
+	legacyProfile := profile
+	legacyProfile.ID += ".legacy"
+	legacyProfile.Version = "0.9.0"
+	legacyDigest, err := policyprofile.DigestWithAlgorithm(legacyProfile, policyprofile.DigestSHA256)
+	if err != nil {
+		t.Fatal(err)
+	}
+	legacyBody, err := json.Marshal(legacyProfile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = adminDB.ExecContext(ctx, `INSERT INTO policy_profiles(
+		organization_id,id,version,schema_version,name,issuer_id,issuer_type,enforcement_mode,
+		effective_at,expires_at,digest,state,profile_json,created_by
+	) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
+		organizationID, legacyProfile.ID, legacyProfile.Version, legacyProfile.SchemaVersion, legacyProfile.Name,
+		legacyProfile.Issuer.ID, legacyProfile.Issuer.Type, legacyProfile.Mode, legacyProfile.EffectiveAt, nullableTimePointer(legacyProfile.ExpiresAt),
+		legacyDigest, policyprofile.StateRegistered, legacyBody, "legacy-import")
+	if err != nil {
+		t.Fatalf("seed legacy SHA-256 policy profile: %v", err)
+	}
+	legacyRetry, err := store.RegisterPolicyProfile(ctx, organizationID, "user-999", legacyProfile)
+	if err != nil || legacyRetry.Digest != legacyDigest || legacyRetry.CreatedBy != "legacy-import" {
+		t.Fatalf("legacy SHA-256 retry was not idempotent: record=%+v error=%v", legacyRetry, err)
+	}
+	legacyLoaded, err := store.GetPolicyProfile(ctx, organizationID, legacyProfile.ID, legacyProfile.Version)
+	if err != nil || legacyLoaded.Digest != legacyDigest {
+		t.Fatalf("legacy SHA-256 profile was not readable: record=%+v error=%v", legacyLoaded, err)
 	}
 	privateKey := ed25519.NewKeyFromSeed(bytes.Repeat([]byte{0x31}, ed25519.SeedSize))
 	verificationKey := execution.RunnerVerificationKey{
@@ -159,7 +214,7 @@ func TestPostgresControlPlaneLifecycle(t *testing.T) {
 		t.Fatalf("exact retry did not return original receipt: %+v", retry)
 	}
 	assertAuditActions(t, ctx, appDB, organizationID, []string{
-		"organization.provisioned", "asset.upserted", "runner_key.registered", "runner_key.registered", "runner_key.registered", "runner_key.revoked", "scan_job.created", "scan_job.leased", "scan_result.accepted",
+		"organization.provisioned", "asset.upserted", "policy_profile.registered", "runner_key.registered", "runner_key.registered", "runner_key.registered", "runner_key.revoked", "scan_job.created", "scan_job.leased", "scan_result.accepted",
 	})
 	assertTenantDefaultDeny(t, ctx, appDB, organizationID)
 
@@ -268,6 +323,29 @@ func integrationFixture(organizationID string) (execution.ScanJob, execution.Sca
 	return job, envelope, now
 }
 
+func integrationPolicyProfile(organizationID string, now time.Time) policyprofile.Profile {
+	expires := now.AddDate(1, 0, 0)
+	return policyprofile.Profile{
+		SchemaVersion: policyprofile.SchemaVersion,
+		ID:            organizationID + ".crypto-baseline",
+		Version:       "2026.1",
+		Name:          "Integration cryptographic baseline",
+		Description:   "Validates immutable tenant-scoped policy profile storage.",
+		Issuer:        policyprofile.Issuer{ID: organizationID, Name: "Integration Organization", Type: policyprofile.AuthorityOrganization},
+		Mode:          policyprofile.ModeEnforced,
+		Jurisdictions: []string{"US"},
+		EffectiveAt:   now,
+		ExpiresAt:     &expires,
+		Source:        policyprofile.Source{Title: "Integration Standard", URI: "urn:pqcscan:integration:policy", PublishedAt: now.Add(-time.Hour)},
+		Compatibility: policyprofile.Compatibility{EngineVersions: []string{"0.23.0"}, JobSchemaVersions: []string{execution.JobSchemaVersion}, ReportSchemaVersions: []string{"1.4.0"}, RulesetDigests: []string{integrationDigest}},
+		Rules: []policyprofile.Rule{{
+			ID: "rsa-minimum", Title: "RSA minimum strength", Reference: "INTEGRATION-1",
+			Selector:    policyprofile.Selector{CryptoRules: []string{"rsa"}, Operations: []model.CryptoOperation{model.OperationSigning}},
+			Requirement: policyprofile.Requirement{Kind: policyprofile.RequirementMinimumKeyBits, Minimum: 3072}, Violation: model.ComplianceDisallowed,
+		}},
+	}
+}
+
 func assertJobPersistence(t *testing.T, ctx context.Context, db *sql.DB, organizationID, jobID string, wantState execution.JobState, wantLeaseActive bool, wantResults int) {
 	t.Helper()
 	tx, err := db.BeginTx(ctx, nil)
@@ -315,6 +393,12 @@ func assertTenantDefaultDeny(t *testing.T, ctx context.Context, db *sql.DB, orga
 	}
 	if count != 0 {
 		t.Fatalf("RLS exposed %d rows without a tenant transaction", count)
+	}
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM policy_profiles WHERE organization_id=$1`, organizationID).Scan(&count); err != nil {
+		t.Fatal(err)
+	}
+	if count != 0 {
+		t.Fatalf("RLS exposed %d policy profiles without a tenant transaction", count)
 	}
 }
 
@@ -395,6 +479,7 @@ func cleanupIntegrationOrganization(t *testing.T, db *sql.DB, organizationID str
 		`DELETE FROM scan_results WHERE organization_id=$1`,
 		`DELETE FROM scan_leases WHERE organization_id=$1`,
 		`DELETE FROM scan_jobs WHERE organization_id=$1`,
+		`DELETE FROM policy_profiles WHERE organization_id=$1`,
 		`DELETE FROM runner_keys WHERE organization_id=$1`,
 		`DELETE FROM assets WHERE organization_id=$1`,
 		`DELETE FROM audit_events WHERE organization_id=$1`,

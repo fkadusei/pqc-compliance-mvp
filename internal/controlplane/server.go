@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/example/pqcscan/internal/execution"
+	"github.com/example/pqcscan/internal/policyprofile"
 	"github.com/example/pqcscan/internal/storage/postgres"
 )
 
@@ -24,6 +25,8 @@ const defaultMaxBodyBytes int64 = 2 << 20
 type Store interface {
 	UpsertAsset(context.Context, string, string, execution.AssetContext) error
 	GetAsset(context.Context, string, string) (execution.AssetContext, error)
+	RegisterPolicyProfile(context.Context, string, string, policyprofile.Profile) (policyprofile.Record, error)
+	GetPolicyProfile(context.Context, string, string, string) (policyprofile.Record, error)
 	CreateJob(context.Context, execution.ScanJob) error
 	RegisterRunnerKey(context.Context, string, execution.RunnerVerificationKey) error
 	RevokeRunnerKey(context.Context, string, string, string, string, time.Time) (time.Time, error)
@@ -69,6 +72,8 @@ func NewServer(config Config) (*Server, error) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", server.health)
 	mux.Handle("PUT /v1/assets/{asset_id}", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.upsertAsset)))
+	mux.Handle("POST /v1/policy-profiles", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.registerPolicyProfile)))
+	mux.Handle("GET /v1/policy-profiles/{profile_id}/versions/{version}", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.getPolicyProfile)))
 	mux.Handle("POST /v1/scan-jobs", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.createJob)))
 	mux.Handle("POST /v1/runners/{runner_id}/keys", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.registerRunnerKey)))
 	mux.Handle("POST /v1/runners/{runner_id}/keys/{key_id}/revoke", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.revokeRunnerKey)))
@@ -146,6 +151,35 @@ func (s *Server) upsertAsset(writer http.ResponseWriter, request *http.Request) 
 		return
 	}
 	writeJSON(writer, http.StatusOK, asset)
+}
+
+func (s *Server) registerPolicyProfile(writer http.ResponseWriter, request *http.Request) {
+	principal := principalFrom(request)
+	body, err := s.readBody(writer, request)
+	if err != nil {
+		return
+	}
+	profile, err := policyprofile.Parse(body)
+	if err != nil {
+		writeAPIError(writer, request, http.StatusBadRequest, "invalid_request", "policy profile failed deterministic validation")
+		return
+	}
+	record, err := s.store.RegisterPolicyProfile(request.Context(), principal.OrganizationID, principal.Subject, profile)
+	if err != nil {
+		s.writeStoreError(writer, request, err)
+		return
+	}
+	writeJSON(writer, http.StatusCreated, record)
+}
+
+func (s *Server) getPolicyProfile(writer http.ResponseWriter, request *http.Request) {
+	principal := principalFrom(request)
+	record, err := s.store.GetPolicyProfile(request.Context(), principal.OrganizationID, request.PathValue("profile_id"), request.PathValue("version"))
+	if err != nil {
+		s.writeStoreError(writer, request, err)
+		return
+	}
+	writeJSON(writer, http.StatusOK, record)
 }
 
 type createJobRequest struct {

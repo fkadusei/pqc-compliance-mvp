@@ -46,7 +46,7 @@ export PQC_POSTGRES_ADMIN_DSN="host=127.0.0.1 port=5432 dbname=pqcscan user=pqcs
 
 ## Runtime transaction boundary
 
-Every runtime operation starts a transaction and sets `app.organization_id` locally for that transaction. Row-level security is enabled and forced on all hosted business tables. Composite primary/foreign keys also carry `organization_id`, so result, receipt, lease, key, job, and asset relationships cannot cross an organization.
+Every runtime operation starts a transaction and sets `app.organization_id` locally for that transaction. Row-level security is enabled and forced on all hosted business tables. Composite primary/foreign keys also carry `organization_id`, so result, receipt, lease, key, job, asset, and registered policy-profile relationships cannot cross an organization.
 
 The runtime role is a defense-in-depth database identity, not a replacement for API authorization. The v0.24 API derives the organization from its authenticated principal and does not expose tenant selection in browser/runner bodies or query parameters. Production identity adapters remain required; see `CONTROL_PLANE_API.md`.
 
@@ -56,9 +56,11 @@ Hybrid result acceptance locks the job, reloads the authoritative job, lease, bo
 
 Private runner keys are never accepted or stored. `runner_keys.public_key` contains either a 32-byte Ed25519 public verification key or a 1,952-byte ML-DSA-65 public verification key, and PostgreSQL binds each size to its declared algorithm. Rotation registers a new immutable key ID; revocation timestamps an existing row and preserves receipt/audit relationships. Production runners must keep private signing keys in an approved platform keystore, Vault, HSM, or KMS integration.
 
+`policy_profiles` is a registration-only tenant registry. Its primary key binds organization, ID, and version; the complete strict profile JSON and deterministic algorithm-labelled digest are retained. Migration 007 expands the original SHA-256 constraint without rewriting applied migration history. New records use SHA3-384; legacy SHA-256 plus reviewed SHA-384 and SHA3-512 encodings remain verifiable through a closed allowlist. Forced RLS applies, and the runtime role receives only INSERT and SELECT. A database constraint requires an organization issuer matching the tenant, independently preventing the tenant API from impersonating a platform, regional, or industry publisher. There is no update, delete, activation, or job-binding operation. Official external profiles require a future trusted signed-publisher registry.
+
 ## Live integration test
 
-The tagged integration suites are opt-in so ordinary `go test ./...` never requires a database. They create random organizations and remove them afterward. They verify default-deny RLS without tenant context, governed asset/job/key creation, Ed25519 and ML-DSA-65 public-key constraints, rotation, idempotent audited revocation, cross-tenant revocation denial, authenticated HTTP role/tenant binding, exact-pair leasing, Ed25519-only downgrade denial, component-tamper rollback, atomic hybrid persistence, retained dual-signature evidence, exact idempotent retries, and two-runner lease contention.
+The tagged integration suites are opt-in so ordinary `go test ./...` never requires a database. They create random organizations and remove them afterward. They verify default-deny RLS without tenant context, governed asset/job/key creation, immutable policy-profile registration/read/conflict/tenant isolation and audit, Ed25519 and ML-DSA-65 public-key constraints, rotation, idempotent audited revocation, cross-tenant revocation denial, authenticated HTTP role/tenant binding, exact-pair leasing, Ed25519-only downgrade denial, component-tamper rollback, atomic hybrid persistence, retained dual-signature evidence, exact idempotent retries, and two-runner lease contention.
 
 ```sh
 export PQC_POSTGRES_ADMIN_TEST_DSN="$PQC_POSTGRES_ADMIN_DSN"

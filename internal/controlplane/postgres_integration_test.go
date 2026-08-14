@@ -69,6 +69,19 @@ func TestAuthenticatedPostgresLifecycle(t *testing.T) {
 		"owner": map[string]any{"directory_id": "user-002", "name": "Alex Morgan", "email": "alex@example.com", "team": "Payments"},
 	})
 	assertAPIStatus(t, assetResponse.Code, http.StatusOK, assetResponse.Body.String())
+	profile := apiPolicyProfile(now)
+	profile.ID = organizationID + ".crypto-baseline"
+	profile.Issuer.ID = organizationID
+	profileResponse := performJSON(t, server, http.MethodPost, "/v1/policy-profiles", adminToken, profile)
+	assertAPIStatus(t, profileResponse.Code, http.StatusCreated, profileResponse.Body.String())
+	if !strings.Contains(profileResponse.Body.String(), `"state":"REGISTERED"`) || !strings.Contains(profileResponse.Body.String(), `"digest":"sha3-384:`) || strings.Contains(profileResponse.Body.String(), `"state":"ACTIVE"`) {
+		t.Fatalf("policy profile response has incorrect state or digest: %s", profileResponse.Body.String())
+	}
+	profileRead := performGET(t, server, "/v1/policy-profiles/"+profile.ID+"/versions/"+profile.Version, adminToken)
+	assertAPIStatus(t, profileRead.Code, http.StatusOK, profileRead.Body.String())
+	if !strings.Contains(profileRead.Body.String(), `"id":"`+profile.ID+`"`) {
+		t.Fatalf("policy profile read did not return registered identity: %s", profileRead.Body.String())
+	}
 
 	privateKey := ed25519.NewKeyFromSeed(bytes.Repeat([]byte{0x51}, ed25519.SeedSize))
 	keyResponse := performJSON(t, server, http.MethodPost, "/v1/runners/runner-001/keys", adminToken, map[string]any{
@@ -191,6 +204,7 @@ func cleanupAPIOrganization(t *testing.T, database *sql.DB, organizationID strin
 	for _, statement := range []string{
 		`DELETE FROM result_receipts WHERE organization_id=$1`, `DELETE FROM scan_results WHERE organization_id=$1`,
 		`DELETE FROM scan_leases WHERE organization_id=$1`, `DELETE FROM scan_jobs WHERE organization_id=$1`,
+		`DELETE FROM policy_profiles WHERE organization_id=$1`,
 		`DELETE FROM runner_keys WHERE organization_id=$1`, `DELETE FROM assets WHERE organization_id=$1`,
 		`DELETE FROM audit_events WHERE organization_id=$1`, `DELETE FROM organizations WHERE id=$1`,
 	} {

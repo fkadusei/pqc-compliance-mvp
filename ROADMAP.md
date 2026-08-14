@@ -67,9 +67,10 @@
 - Container image and CI/CD scanners
 - CI exit-code policy
 - Authenticated API/UI separation (API foundation complete in v0.24; OIDC/workload identity and UI remain)
+- Immutable registration-only regional/industry/organization policy profile contract with tenant RLS and audit (complete; composition, evaluation, signed activation, and job binding remain)
 - Asset ownership directory and authorized, auditable notification service
 - Versioned extensible asset attributes and typed relationships in the control plane, with provenance and validity windows
-- Operation-aware classical-policy baseline for KDF/RNG/MAC/nonce/IV/certificate evidence (complete), followed by immutable organization policy profiles and bounded semantic dataflow extensions
+- Operation-aware classical-policy baseline for KDF/RNG/MAC/nonce/IV/certificate evidence and immutable registration-only organization policy profiles (complete), followed by profile composition/signed activation and bounded semantic dataflow extensions
 
 ## Enterprise evolution
 

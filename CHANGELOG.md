@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Added strict policy-profile schema 1.0.0 for platform, regional, industry, and organization authorities. Profiles contain only bounded selectors and typed requirements; scripts, regexes, templates, queries, arbitrary operations, and unknown fields are rejected.
+- Added immutable tenant-scoped PostgreSQL policy-profile registration with deterministic crypto-agile digests, effective/expiry dates, advisory/enforced intent, exact compatibility gates, forced RLS, INSERT/SELECT-only runtime grants, actor audit, idempotent exact retries, and content-conflict rejection. New profiles use SHA3-384; the closed registry retains SHA-256 verification compatibility and permits reviewed SHA-384/SHA3-512 migration targets without accepting arbitrary algorithms.
+- Added authenticated administrator registration/read endpoints. Profiles remain explicitly `REGISTERED` and cannot yet activate, attach to jobs, alter the NIST baseline, or claim compliance.
 - Added bounded operation and inference-confidence annotations to classical assessments. The immutable profile revision `SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.1.0` distinguishes new generation/signing/encryption from verification, decryption, and legacy-read exceptions without changing PQC status.
 - Upgraded CryptoDB to 1.5.0 with context-gated PBKDF2, HMAC, general-purpose PRNG, static nonce/IV, and AES-GCM parameter evidence. Unrelated PRNG simulation and ordinary buffer allocation do not match the security-context rules.
 - Added deterministic PBKDF iteration, GCM tag, SHA-1/RSA/TDEA legacy-use, checksum uncertainty, and HMAC review decisions; ambiguous evidence fails to GRAY/review rather than becoming acceptable.
