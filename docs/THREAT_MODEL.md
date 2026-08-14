@@ -11,10 +11,14 @@ Primary assets are source code, cryptographic inventory, paths/snippets, policy 
 | Path/symlink escape | Explicit root and skipped dirs | Canonical-root enforcement |
 | Resource exhaustion | File/target byte caps, binary rejection, size-scaled native parse deadline, AST node/call/fact limits, allocation regression test, bounded CI fuzzing | Worker memory/time quotas |
 | False assurance | No findings/errors resolve GRAY | Coverage metrics and signed policy |
+| Quantum status hides classically broken cryptography | Independent deterministic PQC, classical-security, and named-standards decisions; MD5/DES/AES-ECB and weak key sizes can be classical RED without falsifying the PQC dimension | Organization overlays and operation-aware profiles |
+| Broad “compliant” label overclaims evidence | Every standards annotation names the profile/version/reference/reason; unknown parameters, review-required constructions, errors, and incomplete coverage prevent GREEN | Authenticated evidence review and certification workflow outside the scanner |
+| Draft standard silently changes production decisions | Enforced baseline names final publications; drafts are advisory until a reviewed profile-version change | Signed policy activation, rollback protection, and change approvals |
+| Malicious source text manipulates standards outcome | Collectors only emit bounded syntax-filtered observations; the evaluator has no target I/O, execution, network, or template capability | Signed rule/profile bundles and adversarial policy corpus |
 | Permanent or abusive exception | Strict versioned suppressions require owner, justification, and non-expired date; private-key findings bypass suppression | Authenticated approval workflow and immutable audit log |
 | SSRF from TLS scanner | Separate explicit command, exact host allowlist, pinned DNS, prohibited-range rejection, raw TLS with no redirects | Egress firewall and authorized target registry |
 | Private key parsed as certificate input | Certificate scanner buffers/parses only `CERTIFICATE` PEM blocks and rejects all ambiguous automatic DER input | Streaming PEM fuzzing, safety suite, and report canaries |
-| Rule supply-chain compromise | Rules embedded in binary | Signed bundles and audit trail |
+| Rule or policy supply-chain compromise | Rules and the initial classical profile are embedded, versioned build inputs with deterministic tests | Hybrid/PQC-signed bundles, rollback protection, staged activation, and audit trail |
 | SQLite history disclosure | Opt-in local database, `0600` database/WAL/shared-memory modes, newly created directories use `0700`, private-key bodies are never stored | OS encryption, managed secrets classification, backup policy, service-layer authorization |
 | History silently rewritten | Immutable scan rows include full report and point-in-time owner/platform snapshot; duplicate scan IDs are rejected | Signed reports and append-only centralized audit storage |
 | Unbounded history retention | No background collection; explicit `history prune` accepts age and per-asset count controls | Organization retention schedules and automated audited deletion |

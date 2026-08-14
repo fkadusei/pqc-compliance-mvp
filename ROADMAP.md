@@ -8,6 +8,7 @@
 - Normalized findings, CBOM, JSON/HTML output
 - Deterministic RED/YELLOW/GREEN/GRAY evaluation
 - Certificate and TLS plugin scaffolding
+- Independent PQC, classical-security, standards-profile, and coverage decisions (current baseline complete)
 
 ## M0.2 — portfolio hardening (complete)
 
@@ -67,6 +68,8 @@
 - CI exit-code policy
 - Authenticated API/UI separation (API foundation complete in v0.24; OIDC/workload identity and UI remain)
 - Asset ownership directory and authorized, auditable notification service
+- Versioned extensible asset attributes and typed relationships in the control plane, with provenance and validity windows
+- Operation-aware classical policy for KDF/RNG/MAC/nonce/IV/certificate-use evidence, followed by signed organization policy profiles
 
 ## Enterprise evolution
 

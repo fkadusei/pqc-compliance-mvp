@@ -1,8 +1,8 @@
 # PQC Compliance MVP
 
-`pqcscan` is a deliberately small, local-first cryptographic inventory and post-quantum readiness scanner. Version 0.24.0 introduced the authenticated organization-scoped HTTP service over the PostgreSQL control plane. The current unreleased work requires new leases and results to use the all-of `ML-DSA-65+Ed25519-v1` profile and adds the shared repository-worker foundation: governed acquisition, reusable-engine execution, evidence enforcement, source cleanup, hybrid signing, durable exact-object retry, and strict HTTP lease/result transport. The v1.0 Ed25519 endpoint remains only for already-issued pre-migration leases; the service no longer creates legacy leases. Local CLI behavior, report schema 1.4.0, and readiness policy remain unchanged.
+`pqcscan` is a deliberately small, local-first cryptographic inventory and post-quantum readiness scanner. Version 0.24.0 introduced the authenticated organization-scoped HTTP service over the PostgreSQL control plane. The current unreleased work requires new leases and results to use the all-of `ML-DSA-65+Ed25519-v1` profile, adds the shared repository-worker foundation, and adds independent classical-security and named-standards posture without changing the existing PQC decision. The v1.0 Ed25519 endpoint remains only for already-issued pre-migration leases; the service no longer creates legacy leases. Report schema 1.4.0 remains backward-readable through additive optional fields.
 
-## Status model
+## PQC readiness status
 
 - **RED**: recognized quantum-vulnerable asymmetric cryptography is present.
 - **YELLOW**: vulnerable and post-quantum algorithms coexist (a transition/hybrid signal requiring review).
@@ -10,6 +10,16 @@
 - **GRAY**: no recognized crypto, incomplete coverage, or scan errors. GRAY prevents false assurance.
 
 These are inventory/readiness signals, not a certification of compliance.
+
+## Independent classical and standards posture
+
+Every newly generated report makes three decisions visible instead of forcing unrelated risks into one color:
+
+- `readiness_status` answers whether the recognized inventory is quantum-vulnerable.
+- `classical_posture` flags present-day weak or context-dependent cryptography such as RSA below 2048 bits, undersized finite-field/elliptic-curve parameters, MD5, SHA-1, DES/TDEA, RC4, AES-ECB, AES-CBC without proven integrity context, obsolete TLS, and weak certificate signatures.
+- `standards_compliance` records the named policy profile, its version, per-finding status (`DISALLOWED`, `DEPRECATED`, `LEGACY_USE`, `ACCEPTABLE`, or `REVIEW_REQUIRED`), reference, and reason.
+
+The initial profile is `NIST SP-800-131A-Rev2+FIPS-186-5`, supplemented by operation-specific NIST publications. Coverage and collection errors remain decision inputs: unknown parameters or incomplete evidence prevent GREEN. RSA-2048 may therefore be classical GREEN and standards ACCEPTABLE while PQC RED. MD5 can be classical RED and DISALLOWED while its PQC field remains GREEN because it is not an asymmetric quantum-readiness finding. This distinction is deliberate.
 
 ## Setup and use
 
@@ -119,7 +129,7 @@ See [`docs/CONTROL_PLANE_API.md`](docs/CONTROL_PLANE_API.md) for the complete se
 
 This is a tested library boundary, not yet a user-facing worker command. The current in-memory private-key adapter is explicitly development-only. Do not deploy remote scanning until a provider integration resolver, workload identity or mTLS, non-exportable KMS/HSM/Vault signing, a supervised worker lifecycle, failure/cancellation reporting, sandbox/resource controls, observability, and production packaging are implemented. See [ADR 0032](docs/adr/0032-worker-acquisition-and-durable-outbox-boundary.md).
 
-Outputs are `report.json` and `report.html`, created atomically with mode `0600` inside a `0700` output directory. Existing report files are not replaced unless `--overwrite` is explicit. The scanner reads supported source files and public certificates from PEM `CERTIFICATE` blocks in `.pem`, `.crt`, and `.cer`; ambiguous `.der` input fails closed without being read. It skips `.git`, dependency trees, and build directories. It does not execute target code or make network calls.
+Outputs are `report.json` and `report.html`, created atomically with mode `0600` inside a `0700` output directory. The HTML summary and CLI display PQC, classical, and standards posture separately. Existing report files are not replaced unless `--overwrite` is explicit. The scanner reads supported source files and public certificates from PEM `CERTIFICATE` blocks in `.pem`, `.crt`, and `.cer`; ambiguous `.der` input fails closed without being read. It skips `.git`, dependency trees, and build directories. It does not execute target code or make network calls.
 
 When `--database` is used for a repository, `--owner-name`, a plain `--owner-email`, and `--platform` are required. Governed asset IDs are 1–128 letters, numbers, dots, underscores, or hyphens and cannot differ only by case inside one history database.
 
@@ -198,13 +208,13 @@ Suppressed findings remain in JSON and HTML with `suppressed` and `suppression_i
 - Rust line/block comments and shell, Ruby, YAML, TOML, INI, properties, and OpenSSL-style configuration comments are removed before rule matching. Quoted `#` characters and active configuration directives remain searchable.
 - Findings prefer semantic-call evidence and retain a backward-compatible primary `location`. When multiple lines support the same cryptographic use, ordered `locations` are included in JSON and rendered together in HTML. Calls on different lines remain separate; multiple same-rule calls beginning on one line share the MVP's line-level identity.
 - Suppressions are deterministic policy inputs, not deletion rules. They exclude matched findings from readiness and active summary counts but preserve the full observation and governance record.
-- AES-GCM is inventoried as GREEN in the basic quantum-readiness dimension, but configuration, key size, implementation, and organizational policy still require validation.
+- AES-GCM is acceptable at the algorithm/construction level in the initial classical profile and GREEN in the quantum-readiness dimension, but key size, nonce uniqueness, tag handling, implementation, and organizational policy still require validation. This is not proof that a particular use is safe.
 - Coverage reports discovered, scanned, skipped, unsupported, and failed files. Incomplete coverage prevents GREEN but does not mask known RED/YELLOW risk.
 - The certificate package buffers only public PEM `CERTIFICATE` blocks. Private-key PEM bodies are discarded without decoding or accumulation. Automatic DER input is rejected as ambiguous. The TLS package runs only through the explicit `pqcscan tls` command and enforces allowlist, address, timeout, SNI, and certificate-verification controls.
 - The embedded CryptoDB is versioned and reviewable. AI is not in the compliance decision path.
 
 ## Project map
 
-`cmd/pqcscan` is the CLI; `cmd/pqcscan-api` is the authenticated HTTP service; `cmd/pqcscan-db` applies migrations and provisions organizations; `internal/controlplane` owns HTTP authentication/authorization and DTOs; `internal/app` validates CLI inputs and owns local report/history side effects; `internal/engine` orchestrates collection, suppressions, policy, and normalized report construction; `internal/scanner` holds plugin contracts and implementations; `internal/execution` contains versioned jobs, result envelopes, signed submissions, and replay-resistant acceptance logic; `internal/storage/postgres` provides organization-scoped job/result persistence; and `internal/storage/sqlite` provides optional local history.
+`cmd/pqcscan` is the CLI; `cmd/pqcscan-api` is the authenticated HTTP service; `cmd/pqcscan-db` applies migrations and provisions organizations; `internal/controlplane` owns HTTP authentication/authorization and DTOs; `internal/app` validates CLI inputs and owns local report/history side effects; `internal/engine` orchestrates collection, suppressions, PQC policy, classical policy, and normalized report construction; `internal/classical` evaluates versioned classical/standards posture without scanning or changing PQC status; `internal/scanner` holds plugin contracts and implementations; `internal/execution` contains versioned jobs, result envelopes, signed submissions, and replay-resistant acceptance logic; `internal/storage/postgres` provides organization-scoped job/result persistence; and `internal/storage/sqlite` provides optional local history.
 
 The enterprise direction deliberately preserves the original scanner-first design: deterministic discovery and policy precede dashboards, knowledge-graph infrastructure, and AI remediation. Open the standalone [current architecture diagram](docs/CURRENT_ARCHITECTURE.html) for implementation status and the [production architecture diagram](docs/PRODUCTION_ARCHITECTURE.html) for the overall target system. See [Product principles](docs/PRODUCT_PRINCIPLES.md), [Deployment architecture](docs/DEPLOYMENT_ARCHITECTURE.md), [Control-plane API](docs/CONTROL_PLANE_API.md), [PostgreSQL development](docs/POSTGRES_DEVELOPMENT.md), [TODOS.md](TODOS.md), [ROADMAP.md](ROADMAP.md), [High-Level Design](docs/HLD.md), and [Low-Level Design](docs/LLD.md).

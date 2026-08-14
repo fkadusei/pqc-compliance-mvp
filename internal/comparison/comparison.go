@@ -22,20 +22,26 @@ type FindingChange struct {
 }
 
 type Result struct {
-	BaselineScanID  string          `json:"baseline_scan_id"`
-	CurrentScanID   string          `json:"current_scan_id"`
-	BaselineTime    time.Time       `json:"baseline_generated_at"`
-	CurrentTime     time.Time       `json:"current_generated_at"`
-	AssetID         string          `json:"asset_id"`
-	BaselineStatus  model.Status    `json:"baseline_status"`
-	CurrentStatus   model.Status    `json:"current_status"`
-	StatusChanged   bool            `json:"status_changed"`
-	MetadataChanges []FieldChange   `json:"metadata_changes"`
-	Added           []model.Finding `json:"added_findings"`
-	Resolved        []model.Finding `json:"resolved_findings"`
-	Changed         []FindingChange `json:"changed_findings"`
-	UnchangedCount  int             `json:"unchanged_finding_count"`
-	HasChanges      bool            `json:"has_changes"`
+	BaselineScanID          string          `json:"baseline_scan_id"`
+	CurrentScanID           string          `json:"current_scan_id"`
+	BaselineTime            time.Time       `json:"baseline_generated_at"`
+	CurrentTime             time.Time       `json:"current_generated_at"`
+	AssetID                 string          `json:"asset_id"`
+	BaselineStatus          model.Status    `json:"baseline_status"`
+	CurrentStatus           model.Status    `json:"current_status"`
+	StatusChanged           bool            `json:"status_changed"`
+	BaselineClassicalStatus model.Status    `json:"baseline_classical_status,omitempty"`
+	CurrentClassicalStatus  model.Status    `json:"current_classical_status,omitempty"`
+	ClassicalStatusChanged  bool            `json:"classical_status_changed"`
+	BaselineStandardsStatus model.Status    `json:"baseline_standards_status,omitempty"`
+	CurrentStandardsStatus  model.Status    `json:"current_standards_status,omitempty"`
+	StandardsStatusChanged  bool            `json:"standards_status_changed"`
+	MetadataChanges         []FieldChange   `json:"metadata_changes"`
+	Added                   []model.Finding `json:"added_findings"`
+	Resolved                []model.Finding `json:"resolved_findings"`
+	Changed                 []FindingChange `json:"changed_findings"`
+	UnchangedCount          int             `json:"unchanged_finding_count"`
+	HasChanges              bool            `json:"has_changes"`
 }
 
 func Reports(baselineID string, baseline model.Report, currentID string, current model.Report) (Result, error) {
@@ -58,6 +64,20 @@ func Reports(baselineID string, baseline model.Report, currentID string, current
 		MetadataChanges: metadataChanges(baseline.Asset, current.Asset),
 		Added:           make([]model.Finding, 0), Resolved: make([]model.Finding, 0), Changed: make([]FindingChange, 0),
 	}
+	if baseline.Classical != nil {
+		result.BaselineClassicalStatus = baseline.Classical.Status
+	}
+	if current.Classical != nil {
+		result.CurrentClassicalStatus = current.Classical.Status
+	}
+	result.ClassicalStatusChanged = result.BaselineClassicalStatus != result.CurrentClassicalStatus
+	if baseline.Standards != nil {
+		result.BaselineStandardsStatus = baseline.Standards.Status
+	}
+	if current.Standards != nil {
+		result.CurrentStandardsStatus = current.Standards.Status
+	}
+	result.StandardsStatusChanged = result.BaselineStandardsStatus != result.CurrentStandardsStatus
 	before, err := indexFindings(baseline.Findings)
 	if err != nil {
 		return Result{}, fmt.Errorf("baseline: %w", err)
@@ -86,7 +106,7 @@ func Reports(baselineID string, baseline model.Report, currentID string, current
 	sortFindings(result.Added)
 	sortFindings(result.Resolved)
 	sort.Slice(result.Changed, func(i, j int) bool { return result.Changed[i].After.ID < result.Changed[j].After.ID })
-	result.HasChanges = result.StatusChanged || len(result.MetadataChanges) > 0 || len(result.Added) > 0 || len(result.Resolved) > 0 || len(result.Changed) > 0
+	result.HasChanges = result.StatusChanged || result.ClassicalStatusChanged || result.StandardsStatusChanged || len(result.MetadataChanges) > 0 || len(result.Added) > 0 || len(result.Resolved) > 0 || len(result.Changed) > 0
 	return result, nil
 }
 

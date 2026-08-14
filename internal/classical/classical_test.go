@@ -1,0 +1,111 @@
+package classical
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/example/pqcscan/internal/model"
+)
+
+func TestNISTBaselineFindingAssessments(t *testing.T) {
+	tests := []struct {
+		name       string
+		finding    model.Finding
+		classical  model.Status
+		compliance model.ComplianceStatus
+		strength   int
+	}{
+		{"RSA 1024 source", finding("rsa", "RSA", "rsa.GenerateKey(rand.Reader, 1024)"), model.Red, model.ComplianceDisallowed, 0},
+		{"RSA 512 source", finding("rsa", "RSA", "rsa.GenerateKey(rand.Reader, 512)"), model.Red, model.ComplianceDisallowed, 0},
+		{"RSA unusual weak size", finding("rsa", "RSA", "rsa.generate_private_key(key_size=1000)"), model.Red, model.ComplianceDisallowed, 0},
+		{"RSA 2048 certificate", finding("x509-public-key", "RSA", "public-key=RSA-2048"), model.Green, model.ComplianceAcceptable, 112},
+		{"RSA 3072", finding("rsa", "RSA", "key_size=3072"), model.Green, model.ComplianceAcceptable, 128},
+		{"RSA unknown size", finding("rsa", "RSA", "rsa.SignPSS"), model.Gray, model.ComplianceReviewRequired, 0},
+		{"RSA SHA-256 is not key size", finding("rsa", "RSA", "rsa.SignData(data, HashAlgorithmName.SHA256)"), model.Gray, model.ComplianceReviewRequired, 0},
+		{"P-192", finding("ecc", "ECC", "ec.generate_private_key(SECP192R1)"), model.Red, model.ComplianceDisallowed, 0},
+		{"P-256", finding("ecc", "ECC", "public-key=ECDSA-P-256"), model.Green, model.ComplianceAcceptable, 128},
+		{"ECC certificate signed by RSA", finding("x509-public-key", "ECC", "public-key=ECDSA-P-256 signature=SHA256-RSA"), model.Green, model.ComplianceAcceptable, 128},
+		{"Ed25519 certificate", finding("x509-public-key", "Ed25519", "public-key=Ed25519"), model.Green, model.ComplianceAcceptable, 128},
+		{"DH 1024", finding("diffie-hellman", "DH", "DH key_size=1024"), model.Red, model.ComplianceDisallowed, 0},
+		{"DH 2048", finding("diffie-hellman", "DH", "DH key_size=2048"), model.Green, model.ComplianceAcceptable, 112},
+		{"MD5", finding("md5", "MD5", "hashlib.md5"), model.Red, model.ComplianceDisallowed, 0},
+		{"SHA-1 general", finding("sha1", "SHA-1", "hashlib.sha1"), model.Yellow, model.ComplianceDeprecated, 0},
+		{"SHA-1 certificate signature", finding("x509-public-key", "RSA", "public-key=RSA-2048 signature=SHA1-RSA"), model.Red, model.ComplianceDisallowed, 0},
+		{"DES", finding("des", "DES", "DES.new"), model.Red, model.ComplianceDisallowed, 0},
+		{"Triple DES", finding("triple-des", "Triple DES", "DESede"), model.Red, model.ComplianceDisallowed, 0},
+		{"RC4", finding("rc4", "RC4", "ARCFOUR"), model.Red, model.ComplianceDisallowed, 0},
+		{"AES ECB", finding("aes-ecb", "AES-ECB", "AES/ECB/NoPadding"), model.Red, model.ComplianceDisallowed, 0},
+		{"AES CBC", finding("aes-cbc", "AES-CBC", "AES/CBC/PKCS5Padding"), model.Yellow, model.ComplianceReviewRequired, 0},
+		{"AES GCM", finding("aes-gcm", "AES-GCM", "AES/GCM/NoPadding"), model.Green, model.ComplianceAcceptable, 0},
+		{"TLS 1.0", finding("tls-protocol", "TLS 1.0", "negotiated-protocol=TLS 1.0"), model.Red, model.ComplianceDisallowed, 0},
+		{"TLS 1.3", finding("tls-protocol", "TLS 1.3", "negotiated-protocol=TLS 1.3"), model.Green, model.ComplianceAcceptable, 0},
+		{"ML-KEM", model.Finding{RuleID: "ml-kem", Algorithm: "ML-KEM", Category: "post-quantum"}, model.Green, model.ComplianceAcceptable, 0},
+		{"possible private-key container", finding("private-key-container-marker", "Potential private-key container", "container marker"), model.Gray, model.ComplianceReviewRequired, 0},
+	}
+	policy := NISTBaseline{}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			result := policy.Evaluate([]model.Finding{test.finding}, completeCoverage(), 0)
+			got := result.Findings[0]
+			if got.Classical == nil || got.Classical.Status != test.classical || got.Classical.StrengthBits != test.strength {
+				t.Fatalf("classical assessment = %+v, want status=%s strength=%d", got.Classical, test.classical, test.strength)
+			}
+			if len(got.Standards) != 1 || got.Standards[0].Status != test.compliance || got.Standards[0].Profile != ProfileName || got.Standards[0].Version != ProfileVersion {
+				t.Fatalf("standards assessment = %+v, want %s", got.Standards, test.compliance)
+			}
+			if got.Status != test.finding.Status || got.QuantumRisk != test.finding.QuantumRisk {
+				t.Fatal("classical policy changed the independent PQC assessment")
+			}
+		})
+	}
+}
+
+func TestNISTBaselineAggregatePrecedenceAndCoverage(t *testing.T) {
+	policy := NISTBaseline{}
+	red := finding("md5", "MD5", "hashlib.md5")
+	yellow := finding("sha1", "SHA-1", "hashlib.sha1")
+	green := finding("aes-gcm", "AES-GCM", "AES/GCM/NoPadding")
+
+	result := policy.Evaluate([]model.Finding{green}, completeCoverage(), 0)
+	if result.Classical.Status != model.Green || result.Standards.Status != model.Green {
+		t.Fatalf("acceptable complete inventory was not green: %+v", result)
+	}
+	result = policy.Evaluate([]model.Finding{green}, model.Coverage{FilesScanned: 1, FilesUnsupported: 1}, 0)
+	if result.Classical.Status != model.Gray || result.Standards.Status != model.Gray {
+		t.Fatalf("incomplete coverage did not force gray: %+v", result)
+	}
+	result = policy.Evaluate([]model.Finding{yellow, green}, completeCoverage(), 0)
+	if result.Classical.Status != model.Yellow || result.Standards.Status != model.Yellow {
+		t.Fatalf("deprecated observation did not take precedence: %+v", result)
+	}
+	result = policy.Evaluate([]model.Finding{red, yellow, green}, completeCoverage(), 0)
+	if result.Classical.Status != model.Red || result.Standards.Status != model.Red {
+		t.Fatalf("disallowed observation did not take precedence: %+v", result)
+	}
+	red.Suppressed = true
+	result = policy.Evaluate([]model.Finding{red, green}, completeCoverage(), 0)
+	if result.Classical.Status != model.Green || result.Classical.Summary[model.Red] != 0 {
+		t.Fatalf("suppressed observation affected posture: %+v", result)
+	}
+	if result.Findings[0].Classical == nil {
+		t.Fatal("suppressed finding lost its audit annotation")
+	}
+}
+
+func TestNISTBaselineNoFindingsAndErrorsAreGray(t *testing.T) {
+	for _, test := range []struct {
+		findings []model.Finding
+		errors   int
+	}{{nil, 0}, {[]model.Finding{finding("aes-gcm", "AES-GCM", "AES/GCM")}, 1}} {
+		result := (NISTBaseline{}).Evaluate(test.findings, completeCoverage(), test.errors)
+		if result.Classical.Status != model.Gray || result.Standards.Status != model.Gray || !strings.Contains(result.Classical.Conclusion, "incomplete") {
+			t.Fatalf("unknown posture did not fail closed: %+v", result)
+		}
+	}
+}
+
+func finding(ruleID, algorithm, fact string) model.Finding {
+	return model.Finding{RuleID: ruleID, Algorithm: algorithm, SemanticFacts: []string{fact}, Status: model.Green}
+}
+
+func completeCoverage() model.Coverage { return model.Coverage{FilesScanned: 1} }

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/example/pqcscan/internal/classical"
 	"github.com/example/pqcscan/internal/cryptodb"
 	"github.com/example/pqcscan/internal/model"
 	"github.com/example/pqcscan/internal/policy"
@@ -33,6 +34,7 @@ type Dependencies struct {
 	RepositoryScanners []scanner.Scanner
 	TLSScanner         scanner.Scanner
 	LoadSuppressions   SuppressionLoader
+	ClassicalPolicy    classical.Policy
 }
 
 // Engine is safe for concurrent use when its injected scanners are safe for
@@ -43,6 +45,7 @@ type Engine struct {
 	repositoryScanners []scanner.Scanner
 	tlsScanner         scanner.Scanner
 	loadSuppressions   SuppressionLoader
+	classicalPolicy    classical.Policy
 }
 
 type RepositoryRequest struct {
@@ -77,12 +80,17 @@ func New(toolVersion string, dependencies Dependencies) (*Engine, error) {
 	if dependencies.Now == nil {
 		return nil, errors.New("engine clock is required")
 	}
+	classicalPolicy := dependencies.ClassicalPolicy
+	if classicalPolicy == nil {
+		classicalPolicy = classical.NISTBaseline{}
+	}
 	return &Engine{
 		toolVersion:        toolVersion,
 		now:                dependencies.Now,
 		repositoryScanners: append([]scanner.Scanner(nil), dependencies.RepositoryScanners...),
 		tlsScanner:         dependencies.TLSScanner,
 		loadSuppressions:   dependencies.LoadSuppressions,
+		classicalPolicy:    classicalPolicy,
 	}, nil
 }
 
@@ -172,6 +180,7 @@ func (engine *Engine) generatedAt() (time.Time, error) {
 
 func (engine *Engine) report(target string, asset model.Asset, generatedAt time.Time, result scanner.Result, suppressions []model.Suppression) model.Report {
 	status := policy.Evaluate(result.Findings, result.Coverage, len(result.Errors))
+	classicalResult := engine.classicalPolicy.Evaluate(result.Findings, result.Coverage, len(result.Errors))
 	return model.Report{
 		SchemaVersion: ReportSchemaVersion,
 		ToolVersion:   engine.toolVersion,
@@ -179,9 +188,11 @@ func (engine *Engine) report(target string, asset model.Asset, generatedAt time.
 		Target:        target,
 		Asset:         asset,
 		Status:        status,
+		Classical:     &classicalResult.Classical,
+		Standards:     &classicalResult.Standards,
 		Conclusion:    conclusion(asset.Type, result.Findings, result.Errors),
 		Summary:       summarize(result.Findings),
-		Findings:      result.Findings,
+		Findings:      classicalResult.Findings,
 		CBOM:          result.Components,
 		Coverage:      result.Coverage,
 		Suppressions:  suppressions,

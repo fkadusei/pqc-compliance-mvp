@@ -1,5 +1,21 @@
 # Validation Record
 
+## Unreleased independent classical and standards posture — 2026-08-14
+
+The reusable engine now evaluates the same normalized observations in separate PQC-readiness and classical/standards policy paths. CryptoDB 1.4.0 adds DSA, finite-field DH, MD5, SHA-1, DES/TDEA, RC4, AES-ECB, AES-CBC, and legacy TLS evidence. The `NISTBaseline` evaluates recognized RSA/DSA/DH/curve sizes, certificate signatures, negotiated TLS versions, AES modes, PQC algorithms, and marker-only private-key observations under named profile `SP-800-131A-Rev2+FIPS-186-5`. It cannot mutate the existing PQC status or quantum-risk fields.
+
+Focused tests cover RSA-1024/2048/3072 and unknown sizes; P-192/P-256/Ed25519; DH-1024/2048; MD5; general and certificate-signature SHA-1; DES/TDEA/RC4; AES-ECB/CBC/GCM; TLS 1.0/1.3; ML-KEM; possible key containers; suppression exclusion; aggregate precedence; incomplete coverage; and scan errors. Repository fixtures exercise active Go DES/MD5/SHA-1 and Java AES-ECB while existing comment-only tests prevent documentation text from becoming findings. TLS tests verify the new negotiated-protocol observation, and report tests validate additive JSON schema plus independent dark-mode HTML presentation.
+
+An end-to-end scan of `testdata/repositories` generated 17 findings and the expected independent result: PQC YELLOW, classical RED, and NIST-profile RED. DES, MD5, AES-ECB, and SHA-1 appeared in the classical/standards dimensions while retaining their independent PQC values. JSON and HTML contained no private-key, PQC-canary, or secret-canary content.
+
+The external five-repository acceptance portfolio retained its established PQC results: RED, YELLOW, RED, GRAY, and RED. Its independent classical/standards results were GRAY, GRAY, GRAY, GRAY, and RED respectively: the first three contain recognized asymmetric operations without enough static key-size/context evidence for a classical GREEN decision, the fourth contains no cryptographic evidence, and the fifth contains non-suppressible private-key markers. All acceptance and private-key canary checks passed.
+
+The separate `pqc_test` polyglot portfolio produced 41 findings with PQC YELLOW, classical RED, and standards RED. Its active classically RED observations were one MD5 password-hashing call and three marker-only private-key findings. The first real-portfolio pass exposed a false legacy-TLS match because `PROTOCOL_TLSv1` was a prefix of `PROTOCOL_TLSv1_2`; CryptoDB now supports identifier-boundary tokens, and regression plus repeat portfolio tests prove TLS 1.2/1.3 constants are not classified as legacy. No key or secret canary appeared in either report format.
+
+Post-change verification passed `go test ./...`, `go test -race ./...`, the cgo-disabled detector/repository/classical/engine/report/app/execution/worker suites, `go vet ./...`, `go mod tidy -diff`, builds of `pqcscan`, `pqcscan-db`, and `pqcscan-api`, and `git diff --check`. The complete suite includes schema/documentation equality, SQLite/PostgreSQL serialization, signed-envelope, control-plane, worker, and scan-comparison regression coverage. ADR 0033 records the decision and its security consequences.
+
+The current result is an evidence-based posture assessment, not certification. Operation context, dynamic data flow, KDF/RNG parameters, nonce/IV/tag behavior, certificate validity/usage policy, organization overlays, signed policy distribution, and authenticated human approval remain explicit follow-up work.
+
 ## Unreleased repository-worker foundation — 2026-08-14
 
 `internal/worker` now binds an authenticated hybrid lease to governed repository acquisition, the reusable deterministic engine, source cleanup, evidence-policy enforcement, result-envelope validation, hybrid signing, durable exact-object retry, strict HTTP upload, and authoritative receipt validation. Provider credentials and private keys remain behind separate interfaces and never enter a job, report, outbox, log, or control-plane database. The implementation is a shared library boundary rather than a deployable runner process.

@@ -82,17 +82,28 @@ func TestExplicitTLSProbeInventoriesNegotiationAndCertificate(t *testing.T) {
 	result := probe.Scan(context.Background(), scanner.Target{
 		Endpoint: "127.0.0.1:443", ServerName: "localhost", AllowHosts: []string{"127.0.0.1"}, Timeout: 2 * time.Second,
 	})
-	if len(result.Errors) != 0 || len(result.Findings) != 2 || len(result.Components) != 1 {
+	if len(result.Errors) != 0 || len(result.Findings) != 3 || len(result.Components) != 1 {
 		t.Fatalf("unexpected TLS inventory: %+v", result)
 	}
-	if result.Findings[1].Algorithm != "RSA" || !contains(result.Findings[1].SemanticFacts, "chain-position=0") || !contains(result.Findings[1].SemanticFacts, "certificate-role=leaf") {
+	if result.Findings[2].Algorithm != "RSA" || !contains(result.Findings[2].SemanticFacts, "chain-position=0") || !contains(result.Findings[2].SemanticFacts, "certificate-role=leaf") {
 		t.Fatalf("missing TLS certificate facts: %+v", result.Findings)
 	}
-	if result.Findings[0].RuleID != "tls-key-exchange" {
+	if result.Findings[0].RuleID != "tls-protocol" || result.Findings[1].RuleID != "tls-key-exchange" {
 		t.Fatalf("missing negotiated key exchange: %+v", result.Findings)
 	}
 	if err := <-done; err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestTLSProtocolFindingPreservesVersionForPolicy(t *testing.T) {
+	legacy := tlsProtocolFinding("example.com:443", cryptotls.VersionTLS10)
+	current := tlsProtocolFinding("example.com:443", cryptotls.VersionTLS13)
+	if legacy.Algorithm != "TLS 1.0" || !contains(legacy.SemanticFacts, "negotiated-protocol=TLS 1.0") {
+		t.Fatalf("legacy protocol evidence was lost: %+v", legacy)
+	}
+	if current.Algorithm != "TLS 1.3" || current.QuantumRisk || current.Status != "GREEN" {
+		t.Fatalf("current protocol evidence is invalid: %+v", current)
 	}
 }
 

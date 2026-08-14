@@ -140,7 +140,7 @@ crypto.generateKeyPairSync("rsa", {
 }
 
 func TestSafeCryptoLiteralAllowlist(t *testing.T) {
-	for _, value := range []string{`"RSA"`, `"AES/GCM/NoPadding"`, `"RSA/ECB/OAEPWithSHA-256AndMGF1Padding"`, `"ML-KEM-768"`, `"X25519MLKEM768"`, `"secp256r1"`, `"RS256"`, `"ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-AES128-GCM-SHA256"`, `"X25519MLKEM768:X25519"`} {
+	for _, value := range []string{`"RSA"`, `"AES/GCM/NoPadding"`, `"AES/ECB/NoPadding"`, `"AES/CBC/PKCS5Padding"`, `"DESede"`, `"RC4"`, `"MD5"`, `"RSA/ECB/OAEPWithSHA-256AndMGF1Padding"`, `"ML-KEM-768"`, `"X25519MLKEM768"`, `"secp256r1"`, `"RS256"`, `"ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-AES128-GCM-SHA256"`, `"X25519MLKEM768:X25519"`} {
 		if !safeCryptoLiteral(value) {
 			t.Errorf("expected algorithm literal to be retained: %s", value)
 		}

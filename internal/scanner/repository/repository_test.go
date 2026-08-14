@@ -49,7 +49,7 @@ func TestFixtures(t *testing.T) {
 	}
 	root := filepath.Join("..", "..", "..", "testdata", "repositories")
 	r := Scanner{DB: db}.Scan(context.Background(), scanner.Target{Path: root})
-	want := map[string]bool{"RSA": false, "ECC/ECDSA/ECDH/X25519": false, "AES-GCM": false, "ML-KEM": false, "ML-DSA": false}
+	want := map[string]bool{"RSA": false, "ECC/ECDSA/ECDH/X25519": false, "AES-GCM": false, "ML-KEM": false, "ML-DSA": false, "DES": false, "MD5": false, "SHA-1": false, "AES-ECB": false}
 	for _, f := range r.Findings {
 		want[f.Algorithm] = true
 		if strings.Contains(strings.ToUpper(f.Evidence), "PRIVATE KEY") {

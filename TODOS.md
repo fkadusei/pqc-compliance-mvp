@@ -22,6 +22,15 @@ This is the maintained execution queue. `BACKLOG.md` contains the longer product
 - [x] v0.22 signed result submissions with tenant-scoped leases, registered runner keys, compatibility gates, server receipts, and deterministic replay/idempotency decisions
 - [x] v0.23 PostgreSQL control-plane persistence with schema/RLS, checksummed migrations, registered-runner leasing, atomic result/receipt transitions, runtime grants, transaction retries, and live integration coverage
 - [x] Unreleased worker-adapter foundation with governed repository acquisition, reusable-engine orchestration, evidence-policy enforcement, hybrid key-custody interface, strict HTTP lease/upload client, and exact signed-object durable outbox
+- [x] Unreleased independent classical-security and named-standards posture: CryptoDB 1.4.0 weak-algorithm evidence, injected NIST baseline, RSA/DSA/DH/curve strength, certificate signatures, negotiated TLS version, additive JSON/HTML/CLI output, history comparison, synthetic fixtures, and fail-closed tests
+
+## Current next queue
+
+- [ ] **P0: Operation-aware classical-policy hardening.** Distinguish generation, signing, verification, decryption, and legacy-read contexts; expand parameter extraction; add KDF/PBKDF, RNG, MAC/tag, nonce/IV, and certificate validity/usage rules without overclaiming static evidence.
+- [ ] **P0: Organization policy profile contract.** Define immutable profile IDs, rule thresholds, effective dates, advisory-versus-enforced status, compatibility gates, and audit metadata before allowing organization overrides.
+- [ ] **P0: Extensible asset relationship contract.** Add versioned asset attributes and typed directed relationships in the control plane—separate from scanner flags—with schema validation, tenant isolation, provenance, validity windows, and no dynamic query/execution behavior.
+- [ ] **P0: Deployable worker process.** Turn the tested worker library into a supervised lease/poll process with bounded concurrency, heartbeat/cancellation/failure reporting, sandboxing, and production identity/key-custody interfaces.
+- [ ] **P1: Signed CryptoDB and policy bundles.** Use the approved hybrid/PQC signature strategy, content digests, rollback protection, staged activation, and offline verification.
 
 ## Architecture guardrail — completed foundation only
 
@@ -59,7 +68,7 @@ This is the maintained execution queue. `BACKLOG.md` contains the longer product
 - [x] Migrate leasing eligibility, API result upload, receipts, and atomic acceptance to require the `ML-DSA-65+Ed25519-v1` profile, with lease-bound ordered key pairs and legacy downgrade rejection
 - [ ] SARIF output and configurable CI exit policy
 - [ ] Container image and CI/CD scanners
-- [ ] Signed CryptoDB bundles and policy profiles
+- [ ] Signed CryptoDB bundles and policy profiles (profile contract and classical evaluator foundation are now separate prerequisites)
 - [x] Authenticated organization-scoped control-plane API foundation with separated admin/runner principals, server-authored tenant/actor fields, strict HTTP limits, and live PostgreSQL lifecycle coverage
 - [ ] Production OIDC plus runner workload identity/mTLS, credential lifecycle, rate limiting, and API observability
 - [ ] Organization dashboard UI over the authenticated API (never direct PostgreSQL access)
