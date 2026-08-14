@@ -69,7 +69,7 @@
 - Authenticated API/UI separation (API foundation complete in v0.24; OIDC/workload identity and UI remain)
 - Immutable registration-only regional/industry/organization policy profile contract with tenant RLS and audit (complete; composition, evaluation, signed activation, and job binding remain)
 - Asset ownership directory and authorized, auditable notification service
-- Versioned extensible asset attributes and typed relationships in the control plane, with provenance and validity windows
+- Versioned extensible asset attributes and reviewed typed relationships in the control plane, with provenance, validity windows, tenant isolation, immutable history, and catalog API (foundation complete; bounded list/query, custom-type governance, and imports remain)
 - Operation-aware classical-policy baseline for KDF/RNG/MAC/nonce/IV/certificate evidence and immutable registration-only organization policy profiles (complete), followed by profile composition/signed activation and bounded semantic dataflow extensions
 
 ## Enterprise evolution

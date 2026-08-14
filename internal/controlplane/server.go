@@ -12,9 +12,11 @@ import (
 	"io"
 	"mime"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
+	"github.com/example/pqcscan/internal/assetgraph"
 	"github.com/example/pqcscan/internal/execution"
 	"github.com/example/pqcscan/internal/policyprofile"
 	"github.com/example/pqcscan/internal/storage/postgres"
@@ -25,6 +27,10 @@ const defaultMaxBodyBytes int64 = 2 << 20
 type Store interface {
 	UpsertAsset(context.Context, string, string, execution.AssetContext) error
 	GetAsset(context.Context, string, string) (execution.AssetContext, error)
+	RegisterAssetAttributeSet(context.Context, string, string, assetgraph.AttributeSet) (assetgraph.AttributeSetRecord, error)
+	GetAssetAttributeSet(context.Context, string, string, int64) (assetgraph.AttributeSetRecord, error)
+	RegisterAssetRelationship(context.Context, string, string, assetgraph.Relationship) (assetgraph.RelationshipRecord, error)
+	GetAssetRelationship(context.Context, string, string, int64) (assetgraph.RelationshipRecord, error)
 	RegisterPolicyProfile(context.Context, string, string, policyprofile.Profile) (policyprofile.Record, error)
 	GetPolicyProfile(context.Context, string, string, string) (policyprofile.Record, error)
 	CreateJob(context.Context, execution.ScanJob) error
@@ -72,6 +78,11 @@ func NewServer(config Config) (*Server, error) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", server.health)
 	mux.Handle("PUT /v1/assets/{asset_id}", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.upsertAsset)))
+	mux.Handle("POST /v1/assets/{asset_id}/attribute-sets", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.registerAssetAttributeSet)))
+	mux.Handle("GET /v1/assets/{asset_id}/attribute-sets/{version}", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.getAssetAttributeSet)))
+	mux.Handle("GET /v1/asset-relationship-types", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.getAssetRelationshipTypes)))
+	mux.Handle("POST /v1/asset-relationships", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.registerAssetRelationship)))
+	mux.Handle("GET /v1/asset-relationships/{relationship_id}/versions/{version}", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.getAssetRelationship)))
 	mux.Handle("POST /v1/policy-profiles", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.registerPolicyProfile)))
 	mux.Handle("GET /v1/policy-profiles/{profile_id}/versions/{version}", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.getPolicyProfile)))
 	mux.Handle("POST /v1/scan-jobs", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.createJob)))
@@ -151,6 +162,91 @@ func (s *Server) upsertAsset(writer http.ResponseWriter, request *http.Request) 
 		return
 	}
 	writeJSON(writer, http.StatusOK, asset)
+}
+
+func (s *Server) registerAssetAttributeSet(writer http.ResponseWriter, request *http.Request) {
+	principal := principalFrom(request)
+	body, err := s.readBody(writer, request)
+	if err != nil {
+		return
+	}
+	set, err := assetgraph.ParseAttributeSet(body)
+	if err != nil || set.AssetID != request.PathValue("asset_id") {
+		writeAPIError(writer, request, http.StatusBadRequest, "invalid_request", "asset attribute set failed deterministic validation or path binding")
+		return
+	}
+	record, err := s.store.RegisterAssetAttributeSet(request.Context(), principal.OrganizationID, principal.Subject, set)
+	if err != nil {
+		s.writeStoreError(writer, request, err)
+		return
+	}
+	writeJSON(writer, http.StatusCreated, record)
+}
+
+func (s *Server) getAssetAttributeSet(writer http.ResponseWriter, request *http.Request) {
+	principal := principalFrom(request)
+	version, err := parsePositiveVersion(request.PathValue("version"))
+	if err != nil {
+		writeAPIError(writer, request, http.StatusBadRequest, "invalid_request", "version must be a positive integer")
+		return
+	}
+	record, err := s.store.GetAssetAttributeSet(request.Context(), principal.OrganizationID, request.PathValue("asset_id"), version)
+	if err != nil {
+		s.writeStoreError(writer, request, err)
+		return
+	}
+	writeJSON(writer, http.StatusOK, record)
+}
+
+func (s *Server) getAssetRelationshipTypes(writer http.ResponseWriter, request *http.Request) {
+	catalog, err := assetgraph.Catalog()
+	if err != nil {
+		writeAPIError(writer, request, http.StatusInternalServerError, "internal_error", "relationship type catalog is unavailable")
+		return
+	}
+	writeJSON(writer, http.StatusOK, catalog)
+}
+
+func (s *Server) registerAssetRelationship(writer http.ResponseWriter, request *http.Request) {
+	principal := principalFrom(request)
+	body, err := s.readBody(writer, request)
+	if err != nil {
+		return
+	}
+	relationship, err := assetgraph.ParseRelationship(body)
+	if err != nil {
+		writeAPIError(writer, request, http.StatusBadRequest, "invalid_request", "asset relationship failed deterministic validation")
+		return
+	}
+	record, err := s.store.RegisterAssetRelationship(request.Context(), principal.OrganizationID, principal.Subject, relationship)
+	if err != nil {
+		s.writeStoreError(writer, request, err)
+		return
+	}
+	writeJSON(writer, http.StatusCreated, record)
+}
+
+func (s *Server) getAssetRelationship(writer http.ResponseWriter, request *http.Request) {
+	principal := principalFrom(request)
+	version, err := parsePositiveVersion(request.PathValue("version"))
+	if err != nil {
+		writeAPIError(writer, request, http.StatusBadRequest, "invalid_request", "version must be a positive integer")
+		return
+	}
+	record, err := s.store.GetAssetRelationship(request.Context(), principal.OrganizationID, request.PathValue("relationship_id"), version)
+	if err != nil {
+		s.writeStoreError(writer, request, err)
+		return
+	}
+	writeJSON(writer, http.StatusOK, record)
+}
+
+func parsePositiveVersion(raw string) (int64, error) {
+	version, err := strconv.ParseInt(raw, 10, 32)
+	if err != nil || version < 1 {
+		return 0, errors.New("invalid version")
+	}
+	return version, nil
 }
 
 func (s *Server) registerPolicyProfile(writer http.ResponseWriter, request *http.Request) {

@@ -69,6 +69,35 @@ func TestAuthenticatedPostgresLifecycle(t *testing.T) {
 		"owner": map[string]any{"directory_id": "user-002", "name": "Alex Morgan", "email": "alex@example.com", "team": "Payments"},
 	})
 	assertAPIStatus(t, assetResponse.Code, http.StatusOK, assetResponse.Body.String())
+	identityResponse := performJSON(t, server, http.MethodPut, "/v1/assets/identity", adminToken, map[string]any{
+		"name": "Identity", "type": "repository", "platform": "GitHub",
+		"owner": map[string]any{"directory_id": "user-003", "name": "Jordan Lee", "email": "jordan@example.com", "team": "Identity"},
+	})
+	assertAPIStatus(t, identityResponse.Code, http.StatusOK, identityResponse.Body.String())
+	catalogResponse := performGET(t, server, "/v1/asset-relationship-types", adminToken)
+	assertAPIStatus(t, catalogResponse.Code, http.StatusOK, catalogResponse.Body.String())
+	if !strings.Contains(catalogResponse.Body.String(), `"id":"calls"`) {
+		t.Fatalf("relationship catalog missing calls: %s", catalogResponse.Body.String())
+	}
+	attributeSet := apiAttributeSet(now)
+	attributeSet.Provenance.SourceID = "admin-001"
+	attributeResponse := performJSON(t, server, http.MethodPost, "/v1/assets/payments/attribute-sets", adminToken, attributeSet)
+	assertAPIStatus(t, attributeResponse.Code, http.StatusCreated, attributeResponse.Body.String())
+	if !strings.Contains(attributeResponse.Body.String(), `"state":"REGISTERED"`) || !strings.Contains(attributeResponse.Body.String(), `"digest":"sha3-384:`) {
+		t.Fatalf("unexpected attribute response: %s", attributeResponse.Body.String())
+	}
+	attributeRead := performGET(t, server, "/v1/assets/payments/attribute-sets/1", adminToken)
+	assertAPIStatus(t, attributeRead.Code, http.StatusOK, attributeRead.Body.String())
+	relationship := apiRelationship(now)
+	relationship.Provenance.SourceID = "admin-001"
+	relationship.TargetAssetID = "identity"
+	relationshipResponse := performJSON(t, server, http.MethodPost, "/v1/asset-relationships", adminToken, relationship)
+	assertAPIStatus(t, relationshipResponse.Code, http.StatusCreated, relationshipResponse.Body.String())
+	if !strings.Contains(relationshipResponse.Body.String(), `"type_id":"calls"`) || !strings.Contains(relationshipResponse.Body.String(), `"state":"REGISTERED"`) {
+		t.Fatalf("unexpected relationship response: %s", relationshipResponse.Body.String())
+	}
+	relationshipRead := performGET(t, server, "/v1/asset-relationships/"+relationship.ID+"/versions/1", adminToken)
+	assertAPIStatus(t, relationshipRead.Code, http.StatusOK, relationshipRead.Body.String())
 	profile := apiPolicyProfile(now)
 	profile.ID = organizationID + ".crypto-baseline"
 	profile.Issuer.ID = organizationID
@@ -205,7 +234,8 @@ func cleanupAPIOrganization(t *testing.T, database *sql.DB, organizationID strin
 		`DELETE FROM result_receipts WHERE organization_id=$1`, `DELETE FROM scan_results WHERE organization_id=$1`,
 		`DELETE FROM scan_leases WHERE organization_id=$1`, `DELETE FROM scan_jobs WHERE organization_id=$1`,
 		`DELETE FROM policy_profiles WHERE organization_id=$1`,
-		`DELETE FROM runner_keys WHERE organization_id=$1`, `DELETE FROM assets WHERE organization_id=$1`,
+		`DELETE FROM runner_keys WHERE organization_id=$1`, `DELETE FROM asset_relationships WHERE organization_id=$1`,
+		`DELETE FROM asset_attribute_sets WHERE organization_id=$1`, `DELETE FROM assets WHERE organization_id=$1`,
 		`DELETE FROM audit_events WHERE organization_id=$1`, `DELETE FROM organizations WHERE id=$1`,
 	} {
 		if _, err := database.Exec(statement, organizationID); err != nil {

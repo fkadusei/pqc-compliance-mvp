@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/cloudflare/circl/sign/mldsa/mldsa65"
+	"github.com/example/pqcscan/internal/assetgraph"
 	"github.com/example/pqcscan/internal/execution"
 	"github.com/example/pqcscan/internal/model"
 	"github.com/example/pqcscan/internal/policyprofile"
@@ -55,6 +56,55 @@ func TestPostgresControlPlaneLifecycle(t *testing.T) {
 	}
 	if err := store.UpsertAsset(ctx, organizationID, "user-001", job.Asset); err != nil {
 		t.Fatal(err)
+	}
+	identityAsset := execution.AssetContext{ID: "identity-service", Name: "Identity Service", Type: "repository", Platform: "Kubernetes",
+		Owner: execution.OwnerSnapshot{DirectoryID: "user-003", Name: "Jordan Lee", Email: "jordan@example.com", Team: "Identity"}}
+	if err := store.UpsertAsset(ctx, organizationID, "user-001", identityAsset); err != nil {
+		t.Fatal(err)
+	}
+	attributeSet := assetgraph.AttributeSet{SchemaVersion: assetgraph.SchemaVersion, AssetID: job.Asset.ID, Version: 1,
+		Attributes: map[string]any{"organization.business_criticality": "high", "organization.data_classification": "restricted"},
+		Provenance: assetgraph.Provenance{Kind: "manual", SourceID: "user-001", ObservedAt: inputTime, Confidence: "verified"}, ValidFrom: inputTime}
+	attributeRecord, err := store.RegisterAssetAttributeSet(ctx, organizationID, "user-001", attributeSet)
+	if err != nil || attributeRecord.State != assetgraph.StateRegistered || !strings.HasPrefix(attributeRecord.Digest, "sha3-384:") {
+		t.Fatalf("register attribute set: record=%+v error=%v", attributeRecord, err)
+	}
+	attributeRetry, err := store.RegisterAssetAttributeSet(ctx, organizationID, "user-001", attributeSet)
+	if err != nil || attributeRetry.Digest != attributeRecord.Digest || !attributeRetry.CreatedAt.Equal(attributeRecord.CreatedAt) {
+		t.Fatalf("attribute retry was not idempotent: record=%+v error=%v", attributeRetry, err)
+	}
+	loadedAttributes, err := store.GetAssetAttributeSet(ctx, organizationID, job.Asset.ID, 1)
+	if err != nil || loadedAttributes.Digest != attributeRecord.Digest {
+		t.Fatalf("load attribute set: record=%+v error=%v", loadedAttributes, err)
+	}
+	changedAttributes := attributeSet
+	changedAttributes.Attributes = map[string]any{"organization.business_criticality": "low"}
+	if _, err := store.RegisterAssetAttributeSet(ctx, organizationID, "user-001", changedAttributes); !errors.Is(err, ErrConflict) {
+		t.Fatalf("changed immutable attribute set error=%v", err)
+	}
+	relationship := assetgraph.Relationship{SchemaVersion: assetgraph.SchemaVersion, ID: "payments-calls-identity", Version: 1,
+		SourceAssetID: job.Asset.ID, TargetAssetID: identityAsset.ID, TypeID: "calls",
+		Attributes: map[string]any{"organization.protocol": "HTTPS"},
+		Provenance: assetgraph.Provenance{Kind: "manual", SourceID: "user-001", ObservedAt: inputTime, Confidence: "verified"}, ValidFrom: inputTime}
+	relationshipRecord, err := store.RegisterAssetRelationship(ctx, organizationID, "user-001", relationship)
+	if err != nil || relationshipRecord.State != assetgraph.StateRegistered || !strings.HasPrefix(relationshipRecord.Digest, "sha3-384:") {
+		t.Fatalf("register relationship: record=%+v error=%v", relationshipRecord, err)
+	}
+	relationshipRetry, err := store.RegisterAssetRelationship(ctx, organizationID, "user-001", relationship)
+	if err != nil || relationshipRetry.Digest != relationshipRecord.Digest || !relationshipRetry.CreatedAt.Equal(relationshipRecord.CreatedAt) {
+		t.Fatalf("relationship retry was not idempotent: record=%+v error=%v", relationshipRetry, err)
+	}
+	loadedRelationship, err := store.GetAssetRelationship(ctx, organizationID, relationship.ID, 1)
+	if err != nil || loadedRelationship.Digest != relationshipRecord.Digest || loadedRelationship.Relationship.TargetAssetID != identityAsset.ID {
+		t.Fatalf("load relationship: record=%+v error=%v", loadedRelationship, err)
+	}
+	changedRelationship := relationship
+	changedRelationship.TypeID = "depends-on"
+	if _, err := store.RegisterAssetRelationship(ctx, organizationID, "user-001", changedRelationship); !errors.Is(err, ErrConflict) {
+		t.Fatalf("changed immutable relationship error=%v", err)
+	}
+	if _, err := store.GetAssetRelationship(ctx, "other-"+organizationID, relationship.ID, 1); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("cross-tenant relationship read error=%v", err)
 	}
 	profile := integrationPolicyProfile(organizationID, inputTime)
 	profileRecord, err := store.RegisterPolicyProfile(ctx, organizationID, "user-001", profile)
@@ -214,7 +264,7 @@ func TestPostgresControlPlaneLifecycle(t *testing.T) {
 		t.Fatalf("exact retry did not return original receipt: %+v", retry)
 	}
 	assertAuditActions(t, ctx, appDB, organizationID, []string{
-		"organization.provisioned", "asset.upserted", "policy_profile.registered", "runner_key.registered", "runner_key.registered", "runner_key.registered", "runner_key.revoked", "scan_job.created", "scan_job.leased", "scan_result.accepted",
+		"organization.provisioned", "asset.upserted", "asset.upserted", "asset_attribute_set.registered", "asset_relationship.registered", "policy_profile.registered", "runner_key.registered", "runner_key.registered", "runner_key.registered", "runner_key.revoked", "scan_job.created", "scan_job.leased", "scan_result.accepted",
 	})
 	assertTenantDefaultDeny(t, ctx, appDB, organizationID)
 
@@ -400,6 +450,18 @@ func assertTenantDefaultDeny(t *testing.T, ctx context.Context, db *sql.DB, orga
 	if count != 0 {
 		t.Fatalf("RLS exposed %d policy profiles without a tenant transaction", count)
 	}
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM asset_attribute_sets WHERE organization_id=$1`, organizationID).Scan(&count); err != nil {
+		t.Fatal(err)
+	}
+	if count != 0 {
+		t.Fatalf("RLS exposed %d attribute sets without a tenant transaction", count)
+	}
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM asset_relationships WHERE organization_id=$1`, organizationID).Scan(&count); err != nil {
+		t.Fatal(err)
+	}
+	if count != 0 {
+		t.Fatalf("RLS exposed %d relationships without a tenant transaction", count)
+	}
 }
 
 func assertAuditActions(t *testing.T, ctx context.Context, db *sql.DB, organizationID string, want []string) {
@@ -481,6 +543,8 @@ func cleanupIntegrationOrganization(t *testing.T, db *sql.DB, organizationID str
 		`DELETE FROM scan_jobs WHERE organization_id=$1`,
 		`DELETE FROM policy_profiles WHERE organization_id=$1`,
 		`DELETE FROM runner_keys WHERE organization_id=$1`,
+		`DELETE FROM asset_relationships WHERE organization_id=$1`,
+		`DELETE FROM asset_attribute_sets WHERE organization_id=$1`,
 		`DELETE FROM assets WHERE organization_id=$1`,
 		`DELETE FROM audit_events WHERE organization_id=$1`,
 		`DELETE FROM organizations WHERE id=$1`,

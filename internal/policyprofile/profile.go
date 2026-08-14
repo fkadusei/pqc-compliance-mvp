@@ -6,11 +6,7 @@ package policyprofile
 
 import (
 	"bytes"
-	"crypto/sha256"
-	"crypto/sha3"
-	"crypto/sha512"
 	_ "embed"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -19,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/example/pqcscan/internal/contentdigest"
 	"github.com/example/pqcscan/internal/model"
 	"github.com/google/jsonschema-go/jsonschema"
 )
@@ -32,17 +29,17 @@ const (
 // DigestAlgorithm identifies a reviewed policy-profile content digest. The
 // allowlist is deliberately closed: callers cannot select an arbitrary hash
 // name, and unknown algorithms fail closed during verification.
-type DigestAlgorithm string
+type DigestAlgorithm = contentdigest.Algorithm
 
 const (
-	DigestSHA256   DigestAlgorithm = "sha256"
-	DigestSHA384   DigestAlgorithm = "sha384"
-	DigestSHA3_384 DigestAlgorithm = "sha3-384"
-	DigestSHA3_512 DigestAlgorithm = "sha3-512"
+	DigestSHA256   = contentdigest.SHA256
+	DigestSHA384   = contentdigest.SHA384
+	DigestSHA3_384 = contentdigest.SHA3_384
+	DigestSHA3_512 = contentdigest.SHA3_512
 
 	// DefaultDigestAlgorithm is used for newly registered policy profiles.
 	// SHA-256 remains verification-compatible for existing records.
-	DefaultDigestAlgorithm DigestAlgorithm = DigestSHA3_384
+	DefaultDigestAlgorithm DigestAlgorithm = contentdigest.DefaultAlgorithm
 )
 
 //go:embed profile.schema.json
@@ -258,60 +255,23 @@ func DigestWithAlgorithm(profile Profile, algorithm DigestAlgorithm) (string, er
 	if len(data) > MaxProfileBytes {
 		return "", errors.New("digest policy profile: profile exceeds 1 MiB")
 	}
-	var sum []byte
-	switch algorithm {
-	case DigestSHA256:
-		value := sha256.Sum256(data)
-		sum = value[:]
-	case DigestSHA384:
-		value := sha512.Sum384(data)
-		sum = value[:]
-	case DigestSHA3_384:
-		value := sha3.Sum384(data)
-		sum = value[:]
-	case DigestSHA3_512:
-		value := sha3.Sum512(data)
-		sum = value[:]
-	default:
-		return "", fmt.Errorf("digest policy profile: unsupported digest algorithm %q", algorithm)
+	digest, err := contentdigest.Compute(data, algorithm)
+	if err != nil {
+		return "", fmt.Errorf("digest policy profile: %w", err)
 	}
-	return string(algorithm) + ":" + hex.EncodeToString(sum), nil
+	return digest, nil
 }
 
 // ParseDigest validates the external algorithm:value representation and
 // returns a private copy of the decoded digest. Only reviewed algorithms and
 // exact output sizes are accepted.
 func ParseDigest(encoded string) (DigestAlgorithm, []byte, error) {
-	algorithmText, value, found := strings.Cut(encoded, ":")
-	if !found || algorithmText == "" || value == "" {
-		return "", nil, errors.New("invalid digest encoding")
-	}
-	algorithm := DigestAlgorithm(algorithmText)
-	expectedBytes := 0
-	switch algorithm {
-	case DigestSHA256:
-		expectedBytes = sha256.Size
-	case DigestSHA384, DigestSHA3_384:
-		expectedBytes = sha512.Size384
-	case DigestSHA3_512:
-		expectedBytes = sha512.Size
-	default:
-		return "", nil, fmt.Errorf("unsupported digest algorithm %q", algorithm)
-	}
-	if len(value) != expectedBytes*2 || value != strings.ToLower(value) {
-		return "", nil, fmt.Errorf("invalid %s digest length or encoding", algorithm)
-	}
-	decoded, err := hex.DecodeString(value)
-	if err != nil || len(decoded) != expectedBytes {
-		return "", nil, fmt.Errorf("invalid %s digest value", algorithm)
-	}
-	return algorithm, decoded, nil
+	return contentdigest.Parse(encoded)
 }
 
 // ValidateDigest validates a digest without exposing its decoded bytes.
 func ValidateDigest(encoded string) error {
-	_, _, err := ParseDigest(encoded)
-	return err
+	return contentdigest.Validate(encoded)
 }
 
 // VerifyDigest recomputes a profile using the algorithm named by the stored
