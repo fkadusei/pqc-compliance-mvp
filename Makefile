@@ -1,4 +1,4 @@
-.PHONY: build build-db build-api build-worker build-credential-broker test test-local test-platform-builds test-workload-identity test-certificate-lifecycle test-signing-custody test-deployment-policy test-aws-kms-live test-google-cloud-kms-live test-credential-flow fuzz demo portfolio-test postgres-config postgres-up postgres-stop postgres-migrate postgres-test
+.PHONY: build build-db build-api build-worker build-credential-broker test test-local test-platform-builds test-workload-identity test-certificate-lifecycle test-signing-custody test-deployment-policy test-release-policy verify-worker-image test-aws-kms-live test-google-cloud-kms-live test-credential-flow fuzz demo portfolio-test postgres-config postgres-up postgres-stop postgres-migrate postgres-test
 build:
 	env GOCACHE=$(CURDIR)/.cache/go-build go build -o bin/pqcscan ./cmd/pqcscan
 build-db:
@@ -25,6 +25,10 @@ test-signing-custody:
 	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 ./internal/execution ./internal/worker ./internal/keyprovider/awskms ./internal/keyprovider/gcpkms ./internal/keyprovider/fips204 ./internal/credentialbroker ./internal/transporttls -run 'Test(HybridResultSigningPlan|CustodyHybridSigner|AWSKMS|GoogleCloudKMS|ExternalMu|GitHubAppJWTSource|ClientLifecycleAcceptsOpaque)' -v
 test-deployment-policy:
 	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 ./deploy/worker ./deploy/worker/kubernetes -v
+test-release-policy:
+	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 ./deploy/release -v
+verify-worker-image:
+	./deploy/release/verify-worker-image.sh
 test-aws-kms-live:
 	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 -tags=aws_kms_integration ./internal/keyprovider/awskms -run '^TestLiveAWSKMSHybridResultSigning$$' -v
 test-google-cloud-kms-live:
