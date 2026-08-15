@@ -11,13 +11,26 @@ The policy accepts only `ghcr.io/fkadusei/pqcscan-worker` images signed by the r
 - Rekor transparency-log verification; and
 - enforcement, never warning or static bypass.
 
+Cosign v3 represents this release signature as a Sigstore bundle attached through the OCI 1.1 referrers API. The policy therefore requires `signatureFormat: bundle` and the exact `https://sigstore.dev/cosign/sign/v1` predicate. It does not fall back to the older `sha256-<digest>.sig` tag convention.
+
 The worker manifest independently requires an immutable SHA-256 digest. The policy-controller may resolve tags submitted through other PodSpecs, but the checked-in PQCScan deployment contract rejects them.
 
 ## Controller dependency
 
-The current locally reviewed chart is `oci://ghcr.io/sigstore/helm-charts/policy-controller:0.10.6` at chart digest `sha256:5a4f8287d505a07d4c434aa400bf1785ec5cd88dbe3bce129dbbc3baa64b4f90`. It deploys policy-controller `v0.13.1` by immutable image digest. Re-review those facts before every upgrade; a chart version alone is not sufficient provenance.
+The locally qualified controller is policy-controller `v0.15.1` at multi-architecture image digest `ghcr.io/sigstore/policy-controller/policy-controller@sha256:0492bb264fb1d9bdc8e3f343ef542cc85b7dd7c7fd8d9524b453c2bd31a1d128`. Version `v0.15.0` upgraded policy-controller to Cosign v3; `v0.15.1` is the exact patch release exercised here. The live harness refuses any other controller image so an older controller cannot silently turn a format mismatch into a misleading `no signatures found` result.
 
-Render the chart with `policy-controller-values.yaml` and inspect every image, RBAC rule, webhook selector, failure policy, capability, writable mount, and hook before installation. The upstream chart's deletion hook currently defaults to a mutable `cgr.dev/chainguard/kubectl:latest-dev` image. Do not use that hook in production without a reviewed immutable replacement or patched chart. This repository therefore does not claim to package or qualify the controller itself.
+The latest chart available during local qualification was `oci://ghcr.io/sigstore/helm-charts/policy-controller:0.10.6` at chart digest `sha256:5a4f8287d505a07d4c434aa400bf1785ec5cd88dbe3bce129dbbc3baa64b4f90`; it deploys the incompatible `v0.13.1` controller. It can provision an evaluation cluster, but it is not sufficient for this policy without replacing the webhook image with the qualified `v0.15.1` digest. The local qualification used:
+
+```bash
+kubectl -n cosign-system set image \
+  deployment/policy-controller-webhook \
+  policy-controller-webhook=ghcr.io/sigstore/policy-controller/policy-controller@sha256:0492bb264fb1d9bdc8e3f343ef542cc85b7dd7c7fd8d9524b453c2bd31a1d128
+kubectl -n cosign-system rollout status \
+  deployment/policy-controller-webhook \
+  --timeout=180s
+```
+
+That image replacement is an evaluation procedure, not a production installation recipe. Production must use a complete controller distribution whose CRDs, RBAC, services, webhooks, trust configuration, and all images are reviewed together. Render it with `policy-controller-values.yaml`; inspect every image, RBAC rule, webhook selector, failure policy, capability, writable mount, and hook; and pin all artifacts. The older chart's deletion hook defaults to a mutable `cgr.dev/chainguard/kubectl:latest-dev` image, which remains prohibited without an immutable replacement. This repository does not package the controller itself.
 
 The required behavior is:
 
@@ -47,4 +60,4 @@ export PQC_SIGNATURE_TEST_IMAGE_REF='ghcr.io/fkadusei/pqcscan-worker@sha256:c9d7
 make test-kubernetes-signature-admission-live
 ```
 
-The live test requires an already healthy controller and Ready `pqcscan-worker-release-signature` policy. It proves that the selected signed digest is admitted and that an unrelated repository plus an unavailable digest in the trusted repository are denied. It does not qualify production availability, air-gap trust, registry mirroring, upgrades, or recovery.
+The live test requires the exact qualified controller image and a Ready bundle-format `pqcscan-worker-release-signature` policy. It proves that the selected private signed digest is admitted and that an unrelated repository plus an unavailable digest in the trusted repository are denied. The `v0.25.0` digest passed this local test on 2026-08-15. It does not qualify production availability, air-gap trust, registry mirroring, upgrades, or recovery.

@@ -20,3 +20,11 @@ spec:
             subjectRegExp: '^https://github\.com/fkadusei/pqc-compliance-mvp/\.github/workflows/release-worker-image\.yml@refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$'
       ctlog:
         url: https://rekor.sigstore.dev
+      # Cosign v3 publishes image signatures as Sigstore bundles through the
+      # OCI 1.1 referrers API. Treat the release-signing bundle as the one
+      # required attestation; legacy tag-based signature discovery is not
+      # sufficient for this release profile.
+      signatureFormat: bundle
+      attestations:
+        - name: cosign-release-signature
+          predicateType: https://sigstore.dev/cosign/sign/v1

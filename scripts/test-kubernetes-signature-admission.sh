@@ -20,6 +20,12 @@ if [[ ! "$PQC_SIGNATURE_TEST_IMAGE_REF" =~ ^ghcr\.io/fkadusei/pqcscan-worker@sha
   exit 1
 fi
 
+required_controller_image="ghcr.io/sigstore/policy-controller/policy-controller@sha256:0492bb264fb1d9bdc8e3f343ef542cc85b7dd7c7fd8d9524b453c2bd31a1d128"
+controller_image="$(kubectl -n cosign-system get deployment policy-controller-webhook -o jsonpath='{.spec.template.spec.containers[0].image}' 2>/dev/null)"
+if [[ "$controller_image" != "$required_controller_image" ]]; then
+  echo "policy-controller must use the locally qualified v0.15.1 image digest" >&2
+  exit 1
+fi
 if [[ "$(kubectl -n cosign-system get configmap config-policy-controller -o jsonpath='{.data.no-match-policy}' 2>/dev/null)" != "deny" ]]; then
   echo "policy-controller no-match-policy must be deny" >&2
   exit 1
@@ -35,6 +41,14 @@ for webhook_configuration in \
 done
 if [[ "$(kubectl get clusterimagepolicy pqcscan-worker-release-signature -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}' 2>/dev/null)" != "True" ]]; then
   echo "pqcscan-worker-release-signature is not Ready" >&2
+  exit 1
+fi
+if [[ "$(kubectl get clusterimagepolicy pqcscan-worker-release-signature -o jsonpath='{.spec.authorities[0].signatureFormat}' 2>/dev/null)" != "bundle" ]]; then
+  echo "pqcscan-worker-release-signature must require the Cosign v3 bundle format" >&2
+  exit 1
+fi
+if [[ "$(kubectl get clusterimagepolicy pqcscan-worker-release-signature -o jsonpath='{.spec.authorities[0].attestations[0].predicateType}' 2>/dev/null)" != "https://sigstore.dev/cosign/sign/v1" ]]; then
+  echo "pqcscan-worker-release-signature must require the Cosign signing predicate" >&2
   exit 1
 fi
 
