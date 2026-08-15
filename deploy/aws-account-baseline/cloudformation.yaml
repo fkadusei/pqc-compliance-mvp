@@ -1,0 +1,198 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: PQCScan development-account cost and audit baseline
+
+Metadata:
+  AWS::CloudFormation::Interface:
+    ParameterGroups:
+      - Label:
+          default: Cost controls
+        Parameters:
+          - MonthlyBudgetAmount
+          - BudgetAlertEmail
+      - Label:
+          default: Audit logging
+        Parameters:
+          - TrailName
+          - LogRetentionDays
+    ParameterLabels:
+      MonthlyBudgetAmount:
+        default: Monthly budget in USD
+      BudgetAlertEmail:
+        default: Budget notification email
+      TrailName:
+        default: CloudTrail trail name
+      LogRetentionDays:
+        default: CloudTrail log retention in days
+
+Parameters:
+  MonthlyBudgetAmount:
+    Type: Number
+    Description: Monthly AWS cost budget in USD
+    Default: 20
+    MinValue: 1
+    MaxValue: 1000000
+
+  BudgetAlertEmail:
+    Type: String
+    Description: Email address that receives actual and forecast budget notifications
+    MinLength: 3
+    MaxLength: 254
+    AllowedPattern: '^[^\s@]+@[^\s@]+\.[^\s@]+$'
+    ConstraintDescription: Enter one valid email address without whitespace
+
+  TrailName:
+    Type: String
+    Description: Stable account-level CloudTrail trail name
+    Default: pqcscan-account-activity
+    MinLength: 3
+    MaxLength: 64
+    AllowedPattern: '^[A-Za-z0-9](?!.*[._-]{2})[A-Za-z0-9._-]{1,62}[A-Za-z0-9]$'
+    ConstraintDescription: Start and end with a letter or number and do not use adjacent punctuation
+
+  LogRetentionDays:
+    Type: Number
+    Description: Number of days to retain current CloudTrail log objects
+    Default: 365
+    AllowedValues:
+      - 90
+      - 180
+      - 365
+      - 730
+      - 2555
+
+Resources:
+  DevelopmentCostBudget:
+    Type: AWS::Budgets::Budget
+    Properties:
+      Budget:
+        BudgetLimit:
+          Amount: !Ref MonthlyBudgetAmount
+          Unit: USD
+        BudgetType: COST
+        TimeUnit: MONTHLY
+      NotificationsWithSubscribers:
+        - Notification:
+            ComparisonOperator: GREATER_THAN
+            NotificationType: ACTUAL
+            Threshold: 50
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - Address: !Ref BudgetAlertEmail
+              SubscriptionType: EMAIL
+        - Notification:
+            ComparisonOperator: GREATER_THAN
+            NotificationType: ACTUAL
+            Threshold: 80
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - Address: !Ref BudgetAlertEmail
+              SubscriptionType: EMAIL
+        - Notification:
+            ComparisonOperator: GREATER_THAN
+            NotificationType: FORECASTED
+            Threshold: 100
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - Address: !Ref BudgetAlertEmail
+              SubscriptionType: EMAIL
+
+  CloudTrailLogBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      LifecycleConfiguration:
+        Rules:
+          - Id: ExpireCloudTrailLogs
+            Status: Enabled
+            ExpirationInDays: !Ref LogRetentionDays
+            NoncurrentVersionExpiration:
+              NoncurrentDays: 30
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      VersioningConfiguration:
+        Status: Enabled
+      Tags:
+        - Key: pqcscan:purpose
+          Value: account-audit-log
+        - Key: pqcscan:data-classification
+          Value: security-audit
+
+  CloudTrailLogBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref CloudTrailLogBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: '*'
+            Action: s3:*
+            Resource:
+              - !GetAtt CloudTrailLogBucket.Arn
+              - !Sub ${CloudTrailLogBucket.Arn}/*
+            Condition:
+              Bool:
+                aws:SecureTransport: false
+          - Sid: AWSCloudTrailAclCheck
+            Effect: Allow
+            Principal:
+              Service: cloudtrail.amazonaws.com
+            Action: s3:GetBucketAcl
+            Resource: !GetAtt CloudTrailLogBucket.Arn
+            Condition:
+              StringEquals:
+                aws:SourceArn: !Sub arn:${AWS::Partition}:cloudtrail:${AWS::Region}:${AWS::AccountId}:trail/${TrailName}
+          - Sid: AWSCloudTrailWrite
+            Effect: Allow
+            Principal:
+              Service: cloudtrail.amazonaws.com
+            Action: s3:PutObject
+            Resource: !Sub ${CloudTrailLogBucket.Arn}/AWSLogs/${AWS::AccountId}/*
+            Condition:
+              StringEquals:
+                aws:SourceArn: !Sub arn:${AWS::Partition}:cloudtrail:${AWS::Region}:${AWS::AccountId}:trail/${TrailName}
+                s3:x-amz-acl: bucket-owner-full-control
+
+  AccountActivityTrail:
+    Type: AWS::CloudTrail::Trail
+    DependsOn:
+      - CloudTrailLogBucketPolicy
+    Properties:
+      EnableLogFileValidation: true
+      EventSelectors:
+        - IncludeManagementEvents: true
+          ReadWriteType: All
+      IncludeGlobalServiceEvents: true
+      IsLogging: true
+      IsMultiRegionTrail: true
+      IsOrganizationTrail: false
+      S3BucketName: !Ref CloudTrailLogBucket
+      TrailName: !Ref TrailName
+      Tags:
+        - Key: pqcscan:purpose
+          Value: account-audit
+
+Outputs:
+  BudgetName:
+    Description: Name assigned to the monthly development cost budget
+    Value: !Ref DevelopmentCostBudget
+
+  CloudTrailArn:
+    Description: ARN of the multi-region account activity trail
+    Value: !GetAtt AccountActivityTrail.Arn
+
+  CloudTrailLogBucketName:
+    Description: Retained S3 bucket that stores CloudTrail logs
+    Value: !Ref CloudTrailLogBucket

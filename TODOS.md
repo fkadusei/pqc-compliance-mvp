@@ -28,6 +28,7 @@ This is the maintained execution queue. `BACKLOG.md` contains the longer product
 - [x] Unreleased worker lease lifecycle: authenticated renewal, administrator cancellation delivery, closed secret-safe failure codes, deterministic retry/failed/dead-letter transitions, supervisor events, tenant RLS/audit, and live API/PostgreSQL coverage
 - [x] Unreleased worker resource-hardening foundation: operator runtime/workspace/outbox quotas, generic provider-output inspection, paired runtime-limit classification, minimal secret-safe API/worker probes, and hardened evaluation container profile
 - [x] Unreleased lease-bound repository credential authorization: memory-only 256-bit acquisition capability, SHA3-384 digest-only storage, exact tenant/runner/job/lease/attempt/target redemption, cancellation and expiry enforcement, bounded use, lease-isolated provider cache, secret-free audit, and cloud-free plus Docker-local tests
+- [x] Review-first AWS development-account baseline: parameterized USD 20 monthly budget, actual and forecast notifications, retained private CloudTrail storage, multi-region management-event logging, log-file validation, cloud-free guardrail tests, and explicit no-deploy/no-paid-security-service boundaries
 
 ## Current next queue
 

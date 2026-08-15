@@ -1,0 +1,67 @@
+rule account_baseline_resources_present {
+  Resources.DevelopmentCostBudget.Type == "AWS::Budgets::Budget"
+  Resources.CloudTrailLogBucket.Type == "AWS::S3::Bucket"
+  Resources.AccountActivityTrail.Type == "AWS::CloudTrail::Trail"
+}
+
+rule monthly_budget_is_cost_bounded {
+  Parameters.MonthlyBudgetAmount.Default == 20
+  Parameters.MonthlyBudgetAmount.MinValue == 1
+  Resources.DevelopmentCostBudget.Properties.Budget.BudgetType == "COST"
+  Resources.DevelopmentCostBudget.Properties.Budget.TimeUnit == "MONTHLY"
+  Resources.DevelopmentCostBudget.Properties.Budget.BudgetLimit.Unit == "USD"
+}
+
+rule budget_has_actual_and_forecast_notifications {
+  Resources.DevelopmentCostBudget.Properties.NotificationsWithSubscribers[0].Notification.NotificationType == "ACTUAL"
+  Resources.DevelopmentCostBudget.Properties.NotificationsWithSubscribers[0].Notification.Threshold == 50
+  Resources.DevelopmentCostBudget.Properties.NotificationsWithSubscribers[0].Notification.ThresholdType == "PERCENTAGE"
+  Resources.DevelopmentCostBudget.Properties.NotificationsWithSubscribers[1].Notification.NotificationType == "ACTUAL"
+  Resources.DevelopmentCostBudget.Properties.NotificationsWithSubscribers[1].Notification.Threshold == 80
+  Resources.DevelopmentCostBudget.Properties.NotificationsWithSubscribers[1].Notification.ThresholdType == "PERCENTAGE"
+  Resources.DevelopmentCostBudget.Properties.NotificationsWithSubscribers[2].Notification.NotificationType == "FORECASTED"
+  Resources.DevelopmentCostBudget.Properties.NotificationsWithSubscribers[2].Notification.Threshold == 100
+  Resources.DevelopmentCostBudget.Properties.NotificationsWithSubscribers[2].Notification.ThresholdType == "PERCENTAGE"
+}
+
+rule cloudtrail_is_multi_region_and_validated {
+  Resources.AccountActivityTrail.Properties.EnableLogFileValidation == true
+  Resources.AccountActivityTrail.Properties.IncludeGlobalServiceEvents == true
+  Resources.AccountActivityTrail.Properties.IsLogging == true
+  Resources.AccountActivityTrail.Properties.IsMultiRegionTrail == true
+  Resources.AccountActivityTrail.Properties.IsOrganizationTrail == false
+  Resources.AccountActivityTrail.Properties.EventSelectors[0].IncludeManagementEvents == true
+  Resources.AccountActivityTrail.Properties.EventSelectors[0].ReadWriteType == "All"
+}
+
+rule cloudtrail_bucket_is_private_encrypted_and_retained {
+  Resources.CloudTrailLogBucket.DeletionPolicy == "Retain"
+  Resources.CloudTrailLogBucket.UpdateReplacePolicy == "Retain"
+  Resources.CloudTrailLogBucket.Properties.BucketEncryption.ServerSideEncryptionConfiguration[0].ServerSideEncryptionByDefault.SSEAlgorithm == "AES256"
+  Resources.CloudTrailLogBucket.Properties.PublicAccessBlockConfiguration.BlockPublicAcls == true
+  Resources.CloudTrailLogBucket.Properties.PublicAccessBlockConfiguration.BlockPublicPolicy == true
+  Resources.CloudTrailLogBucket.Properties.PublicAccessBlockConfiguration.IgnorePublicAcls == true
+  Resources.CloudTrailLogBucket.Properties.PublicAccessBlockConfiguration.RestrictPublicBuckets == true
+  Resources.CloudTrailLogBucket.Properties.VersioningConfiguration.Status == "Enabled"
+  Resources.CloudTrailLogBucket.Properties.OwnershipControls.Rules[0].ObjectOwnership == "BucketOwnerEnforced"
+}
+
+rule cloudtrail_bucket_policy_is_tls_only_and_source_bound {
+  Resources.CloudTrailLogBucketPolicy.Properties.PolicyDocument.Statement[0].Sid == "DenyInsecureTransport"
+  Resources.CloudTrailLogBucketPolicy.Properties.PolicyDocument.Statement[0].Effect == "Deny"
+  Resources.CloudTrailLogBucketPolicy.Properties.PolicyDocument.Statement[0].Condition.Bool."aws:SecureTransport" == false
+  Resources.CloudTrailLogBucketPolicy.Properties.PolicyDocument.Statement[1].Sid == "AWSCloudTrailAclCheck"
+  Resources.CloudTrailLogBucketPolicy.Properties.PolicyDocument.Statement[2].Sid == "AWSCloudTrailWrite"
+  Resources.CloudTrailLogBucketPolicy.Properties.PolicyDocument.Statement[2].Condition.StringEquals."s3:x-amz-acl" == "bucket-owner-full-control"
+}
+
+rule baseline_does_not_create_standing_credentials_or_paid_security_services {
+  Resources.*.Type != "AWS::IAM::User"
+  Resources.*.Type != "AWS::IAM::AccessKey"
+  Resources.*.Type != "AWS::IAM::Role"
+  Resources.*.Type != "AWS::SecurityHub::Hub"
+  Resources.*.Type != "AWS::GuardDuty::Detector"
+  Resources.*.Type != "AWS::InspectorV2::Filter"
+  Resources.*.Type != "AWS::Macie::Session"
+  Resources.*.Type != "AWS::KMS::Key"
+}

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added a review-first AWS development-account CloudFormation baseline with a parameterized USD 20 monthly budget, actual and forecast email notifications, retained private CloudTrail storage, multi-region management-event logging, log-file validation, cloud-free guardrail tests, and documented cost, identity, retention, and deployment boundaries. The baseline does not enable paid security services, create IAM users/access keys, or deploy automatically.
+
 - Added a modular fail-closed Sigstore Kubernetes signature-admission overlay that pins the worker release workflow identity, corrects the deployment's GHCR repository, opts in only the worker namespace, uses an operator-provided pull credential without mounting it, and includes contract plus disposable-cluster qualification tests.
 
 - Clarified opaque PKCS#12 and Java-keystore findings as **Detected — content deliberately not inspected**, with explicit evidence that PQCScan did not open, decrypt, or collect the container and safer metadata-source remediation guidance.
