@@ -63,4 +63,4 @@ postgres-stop:
 postgres-migrate: build-db
 	./bin/pqcscan-db migrate
 postgres-test:
-	env GOCACHE=$(CURDIR)/.cache/go-build go test -tags=postgres_integration ./internal/storage/postgres ./internal/controlplane -run 'Test(PostgresControlPlaneLifecycle|AuthenticatedPostgresLifecycle)' -v
+	env GOCACHE=$(CURDIR)/.cache/go-build go test -p 1 -tags=postgres_integration ./internal/storage/postgres ./internal/controlplane -run 'Test(PostgresControlPlaneLifecycle|AuthenticatedPostgresLifecycle)' -v
