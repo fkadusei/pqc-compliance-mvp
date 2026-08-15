@@ -212,7 +212,7 @@ Suppressed findings remain in JSON and HTML with `suppressed` and `suppression_i
 ## Safety and limitations
 
 - Private-key files are inspected only until a PEM header marker is found. Findings contain the path, line, normalized marker type, and a constant message; encoded bodies are not retained or rendered.
-- Opaque `.p12`, `.pfx`, `.pkcs12`, `.jks`, and `.keystore` files are never opened. They produce a marker-only GRAY finding based on file type, without parsing or retaining container bytes.
+- Opaque `.p12`, `.pfx`, `.pkcs12`, `.jks`, and `.keystore` files are reported as **Detected — content deliberately not inspected**. They produce a marker-only GRAY finding based on file type; PQCScan does not open, decrypt, parse, hash, or retain their container bytes.
 - Pattern and lexical fallback detection is intentionally conservative and can produce false positives/negatives. Findings expose detector provenance and confidence so native semantic evidence can be distinguished from fallback observations.
 - Python source is parsed by `python-tree-sitter-v1`; syntax-tree comment nodes and standalone string-expression docstrings are removed before rule evaluation.
 - Common Python `rsa`, `ec`, `padding`, and `x25519` import aliases are canonicalized for rule matching while displayed evidence remains unchanged. Node-derived multiline call and argument facts are attached to the call's starting line.

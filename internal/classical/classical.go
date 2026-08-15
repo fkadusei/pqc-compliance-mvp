@@ -156,7 +156,7 @@ func assess(finding model.Finding, context EvaluationContext) (model.ClassicalAs
 		set(model.Red, model.ComplianceDisallowed, "Private key material stored in source is a critical classical-security exposure.", "NIST SP 800-57 Part 1 Rev. 5", 0)
 		return classical, standard
 	case "private-key-container-marker":
-		set(model.Gray, model.ComplianceReviewRequired, "A possible private-key container requires authorized review; its content was deliberately not ingested.", "NIST SP 800-57 Part 1 Rev. 5", 0)
+		set(model.Gray, model.ComplianceReviewRequired, "A cryptographic key container was detected, but its content was deliberately not opened or collected. Obtain authorized metadata from the owning keystore or key-management system.", "NIST SP 800-57 Part 1 Rev. 5", 0)
 		return classical, standard
 	}
 

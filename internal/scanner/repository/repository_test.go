@@ -69,6 +69,12 @@ func TestPrivateKeyContainersAreMarkerOnly(t *testing.T) {
 		if finding.Detector != "key-container-extension-v1" || finding.EvidenceKind != "marker" || finding.Location.Line != 0 {
 			t.Fatalf("unexpected container finding: %+v", finding)
 		}
+		if finding.Algorithm != "Cryptographic key container (content not inspected)" {
+			t.Fatalf("container finding did not explain its inspection boundary: %+v", finding)
+		}
+		if finding.Evidence != "Cryptographic key container detected by file type. Its content was deliberately not opened, decrypted, or collected." {
+			t.Fatalf("container evidence did not explain its inspection boundary: %+v", finding)
+		}
 	}
 }
 
