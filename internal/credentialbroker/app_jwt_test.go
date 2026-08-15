@@ -99,7 +99,12 @@ func TestDevelopmentRSAFileSignerRejectsUnsafeOrWeakKeys(t *testing.T) {
 	}
 }
 
-type failingDigestSigner struct{ secret string }
+type failingDigestSigner struct {
+	secret string
+	public *rsa.PublicKey
+}
+
+func (signer failingDigestSigner) RS256PublicKey() *rsa.PublicKey { return signer.public }
 
 func (signer failingDigestSigner) SignRS256Digest(_ context.Context, _ [sha256.Size]byte) ([]byte, error) {
 	return nil, errors.New("signing error " + signer.secret)
@@ -107,12 +112,31 @@ func (signer failingDigestSigner) SignRS256Digest(_ context.Context, _ [sha256.S
 
 func TestGitHubAppJWTSourceDoesNotExposeSignerErrors(t *testing.T) {
 	secret := "PRIVATE-KEY-CANARY"
-	source, err := NewGitHubAppJWTSource("Iv1.example", failingDigestSigner{secret: secret}, time.Now)
+	key, _ := writeRSAKey(t, 2048, 0o600)
+	source, err := NewGitHubAppJWTSource("Iv1.example", failingDigestSigner{secret: secret, public: &key.PublicKey}, time.Now)
 	if err != nil {
 		t.Fatal(err)
 	}
 	_, err = source.JWT(t.Context())
 	if err == nil || strings.Contains(err.Error(), secret) {
 		t.Fatalf("signer error leaked: %v", err)
+	}
+}
+
+type invalidDigestSigner struct{ public *rsa.PublicKey }
+
+func (signer invalidDigestSigner) RS256PublicKey() *rsa.PublicKey { return signer.public }
+func (signer invalidDigestSigner) SignRS256Digest(context.Context, [sha256.Size]byte) ([]byte, error) {
+	return make([]byte, signer.public.Size()), nil
+}
+
+func TestGitHubAppJWTSourceVerifiesCustodySignatureBeforeUse(t *testing.T) {
+	key, _ := writeRSAKey(t, 2048, 0o600)
+	source, err := NewGitHubAppJWTSource("Iv1.example", invalidDigestSigner{public: &key.PublicKey}, time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := source.JWT(t.Context()); err == nil || !strings.Contains(err.Error(), "invalid signature") {
+		t.Fatalf("unverifiable provider signature accepted: %v", err)
 	}
 }

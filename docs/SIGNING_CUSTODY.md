@@ -1,0 +1,48 @@
+# Signing custody
+
+## What is implemented
+
+PQCScan now has provider-neutral, locally testable custody boundaries for all three production signing uses:
+
+| Use | Core-owned input | Adapter contract | Verification before use |
+|---|---|---|---|
+| Worker result | Canonical lease-bound hybrid signing plan | `worker.ResultCustodyKey` for ML-DSA-65 and Ed25519 | Each component and the completed all-of submission |
+| GitHub App authentication | SHA-256 digest of the exact RS256 JWT input | `credentialbroker.AppDigestSigner` | Exact pinned RSA public key and PKCS#1 v1.5 verification |
+| Workload TLS | Certificate-bound TLS handshake input | standard Go `crypto.Signer` supplied by `transporttls.ConfigSource` | Certificate public key must match signer public key |
+
+These interfaces ensure the scanner worker and credential broker do not need private-key export operations. They do not make the current file adapters production-ready and do not claim hardware attestation.
+
+## Local verification
+
+Run the focused cloud-free conformance suite:
+
+```bash
+make test-signing-custody
+```
+
+It verifies canonical-claim ownership, defensive copies, hybrid signature validity, algorithm and key substitution rejection, exportable-descriptor rejection, provider-error redaction, invalid-provider-response classification, broker-side RSA verification, and opaque TLS signer preservation. `make test-local` remains the full local release gate.
+
+## Requirements for a production result-signing adapter
+
+A concrete result adapter must provide two configured key handles:
+
+- one ML-DSA-65 key and one Ed25519 key with distinct immutable key IDs;
+- exact public verification bytes matching the registered runner keys;
+- a bounded stable provider identifier;
+- a `PROVIDER_ASSERTED_NON_EXPORTABLE` protection declaration;
+- signing of only the request message and ML-DSA context supplied by PQCScan;
+- context cancellation, strict timeouts, bounded responses, concurrency safety, and generic external errors.
+
+The adapter must never return private key bytes or accept arbitrary algorithms, contexts, digests, key IDs, or claims from a scan job. PQCScan re-verifies every signature, but deployment approval must separately confirm provider key policies, operator access, audit retention, rotation, revocation, backups, high availability, and compromise response.
+
+## Requirements for a production broker adapter
+
+The broker adapter must expose the pinned RSA public key and sign only SHA-256 digests using RSASSA-PKCS1-v1_5 for GitHub App JWTs. It should bind the configured key handle to the expected GitHub App, reject other signing purposes, impose a short timeout, and emit provider audit events without JWTs, digests, signatures, tokens, or errors containing secrets. The broker verifies the returned signature before sending a JWT to GitHub.
+
+## Requirements for non-exportable TLS keys
+
+A production `transporttls.ConfigSource` may obtain a certificate and an opaque `crypto.Signer` from an HSM, KMS bridge, SPIFFE workload API, Vault, or platform keystore. The signer public key must exactly match the leaf certificate. The complete certificate, signer, trust bundle, identity, expiry, and enrollment snapshot must pass the existing lifecycle checks before atomic publication.
+
+## Deliberately still pending
+
+No provider is enabled merely because it implements these interfaces. The next integration step is to select at least one approved managed/BYOC provider and one portable on-premises provider, document their supported algorithms and threat boundaries, then add production configuration, adapter-specific tests, fault injection, rotation/revocation telemetry, and immutable audit. If a selected provider cannot protect ML-DSA-65 directly, the deployment must use an approved PQC-capable HSM or isolated signing service; it must not silently downgrade the required hybrid profile.

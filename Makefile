@@ -1,4 +1,4 @@
-.PHONY: build build-db build-api build-worker build-credential-broker test test-local test-platform-builds test-workload-identity test-certificate-lifecycle test-credential-flow fuzz demo portfolio-test postgres-config postgres-up postgres-stop postgres-migrate postgres-test
+.PHONY: build build-db build-api build-worker build-credential-broker test test-local test-platform-builds test-workload-identity test-certificate-lifecycle test-signing-custody test-credential-flow fuzz demo portfolio-test postgres-config postgres-up postgres-stop postgres-migrate postgres-test
 build:
 	env GOCACHE=$(CURDIR)/.cache/go-build go build -o bin/pqcscan ./cmd/pqcscan
 build-db:
@@ -21,6 +21,8 @@ test-workload-identity:
 	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 ./internal/transporttls ./internal/controlplane ./internal/worker ./internal/credentialbroker ./cmd/pqcscan-api ./cmd/pqcscan-worker ./cmd/pqcscan-credential-broker -run 'Test(MTLS|GeneratedLocalCertificates|HTTPControlPlaneMTLS|HTTPLeaseAuthorizerMTLS|LoadWorkload|ServerRequiresMTLS|WorkerMTLS|CredentialBrokerMTLS|.*Lifecycle)' -v
 test-certificate-lifecycle:
 	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 ./internal/transporttls ./internal/controlplane ./cmd/pqcscan-api ./cmd/pqcscan-worker ./cmd/pqcscan-credential-broker -run 'Test(.*Lifecycle|LoadWorkloadIdentitySnapshot)' -v
+test-signing-custody:
+	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 ./internal/execution ./internal/worker ./internal/credentialbroker ./internal/transporttls -run 'Test(HybridResultSigningPlan|CustodyHybridSigner|GitHubAppJWTSource|ClientLifecycleAcceptsOpaque)' -v
 test-credential-flow:
 	env GOCACHE=$(CURDIR)/.cache/go-build go test ./internal/providerauth ./internal/credentialbroker ./internal/worker ./cmd/pqcscan-credential-broker -run 'Test(Credential|HTTPLease|Broker|GitHub|Unix|RunOnce)' -v
 fuzz:

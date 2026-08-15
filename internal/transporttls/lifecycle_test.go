@@ -2,12 +2,14 @@ package transporttls
 
 import (
 	"context"
+	"crypto"
 	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"errors"
+	"io"
 	"math/big"
 	"net/http"
 	"net/http/httptest"
@@ -17,6 +19,16 @@ import (
 	"testing"
 	"time"
 )
+
+type opaqueEd25519Signer struct{ private ed25519.PrivateKey }
+
+func (signer *opaqueEd25519Signer) Public() crypto.PublicKey {
+	return signer.private.Public()
+}
+
+func (signer *opaqueEd25519Signer) Sign(random io.Reader, message []byte, options crypto.SignerOpts) ([]byte, error) {
+	return signer.private.Sign(random, message, options)
+}
 
 type lifecycleClock struct {
 	mu  sync.Mutex
@@ -298,6 +310,29 @@ func TestClientLifecycleRejectsProviderBypassConfiguration(t *testing.T) {
 				t.Fatal("unsafe provider configuration accepted")
 			}
 		})
+	}
+}
+
+func TestClientLifecycleAcceptsOpaqueNonExportableSignerContract(t *testing.T) {
+	now := time.Now().UTC().Truncate(time.Second)
+	authority := newLifecycleAuthority(t, now, 1)
+	identity := "spiffe://pqcscan.test/organizations/org-001/runners/runner-001"
+	certificate := authority.issue(t, now, 2, x509.ExtKeyUsageClientAuth, "", identity)
+	private := certificate.PrivateKey.(ed25519.PrivateKey)
+	certificate.PrivateKey = &opaqueEd25519Signer{private: private}
+	manager, err := NewClientLifecycle(t.Context(), &mutableConfigSource{config: lifecycleClientConfig(authority, certificate)}, identity, LifecycleConfig{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	current, err := manager.Current(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, exposed := current.Certificates[0].PrivateKey.(ed25519.PrivateKey); exposed {
+		t.Fatal("TLS lifecycle converted an opaque signer into exportable key bytes")
+	}
+	if _, ok := current.Certificates[0].PrivateKey.(crypto.Signer); !ok {
+		t.Fatal("TLS lifecycle did not preserve the opaque signer")
 	}
 }
 

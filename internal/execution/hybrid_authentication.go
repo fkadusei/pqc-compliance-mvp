@@ -95,31 +95,99 @@ type HybridAcceptanceInput struct {
 	ExistingReceipt *ResultReceipt
 }
 
+// HybridResultSigningPlan owns the canonical claims that every custody
+// provider must sign. Its fields are deliberately private so an adapter can
+// neither rewrite the authorized submission nor choose a different signing
+// representation.
+type HybridResultSigningPlan struct {
+	submission HybridResultSubmission
+	claims     []byte
+}
+
+// PrepareHybridResultSigning creates the unsigned, canonical submission and
+// signing inputs without accepting or exposing any private key material.
+func PrepareHybridResultSigning(leaseID string, leaseAttempt uint64, idempotencyKey, mlKeyID, edKeyID string, signedAt time.Time, envelope ScanResultEnvelope) (HybridResultSigningPlan, error) {
+	ownedEnvelope, err := cloneResultEnvelope(envelope)
+	if err != nil {
+		return HybridResultSigningPlan{}, err
+	}
+	submission := HybridResultSubmission{
+		SchemaVersion: HybridSubmissionSchemaVersion, SignatureProfile: HybridSignatureProfile,
+		LeaseID: leaseID, LeaseAttempt: leaseAttempt, IdempotencyKey: idempotencyKey, SignedAt: signedAt, Envelope: ownedEnvelope,
+		Signatures: []SubmissionSignature{{KeyID: mlKeyID, Algorithm: SignatureMLDSA65}, {KeyID: edKeyID, Algorithm: SignatureEd25519}},
+	}
+	if err := validateHybridSubmissionShape(submission, false); err != nil {
+		return HybridResultSigningPlan{}, err
+	}
+	claims, _, err := hybridSubmissionClaims(submission)
+	if err != nil {
+		return HybridResultSigningPlan{}, err
+	}
+	return HybridResultSigningPlan{submission: submission, claims: append([]byte(nil), claims...)}, nil
+}
+
+// MLDSA65Input returns defensive copies of the canonical message and domain
+// separation context required by the v1 hybrid profile.
+func (plan HybridResultSigningPlan) MLDSA65Input() (message, signatureContext []byte) {
+	return append([]byte(nil), plan.claims...), append([]byte(nil), hybridSignatureContext...)
+}
+
+// Ed25519Input returns a defensive copy of the same canonical claims. Ed25519
+// does not use the separate ML-DSA context parameter.
+func (plan HybridResultSigningPlan) Ed25519Input() []byte {
+	return append([]byte(nil), plan.claims...)
+}
+
+// Complete attaches exactly the two ordered component signatures to the
+// immutable plan. Cryptographic verification remains the caller's
+// responsibility because verification keys are held at the custody boundary.
+func (plan HybridResultSigningPlan) Complete(mlSignature, edSignature []byte) (HybridResultSubmission, error) {
+	if len(plan.claims) == 0 || len(plan.submission.Signatures) != 2 {
+		return HybridResultSubmission{}, errors.New("complete hybrid result submission: signing plan is invalid")
+	}
+	submission := plan.submission
+	ownedEnvelope, err := cloneResultEnvelope(plan.submission.Envelope)
+	if err != nil {
+		return HybridResultSubmission{}, err
+	}
+	submission.Envelope = ownedEnvelope
+	submission.Signatures = append([]SubmissionSignature(nil), submission.Signatures...)
+	submission.Signatures[0].Signature = append([]byte(nil), mlSignature...)
+	submission.Signatures[1].Signature = append([]byte(nil), edSignature...)
+	if err := validateHybridSubmissionShape(submission, true); err != nil {
+		return HybridResultSubmission{}, err
+	}
+	return submission, nil
+}
+
+func cloneResultEnvelope(envelope ScanResultEnvelope) (ScanResultEnvelope, error) {
+	encoded, err := json.Marshal(envelope)
+	if err != nil {
+		return ScanResultEnvelope{}, errors.New("hybrid result signing plan: encode result envelope")
+	}
+	owned, err := ParseResult(encoded)
+	if err != nil {
+		return ScanResultEnvelope{}, err
+	}
+	return owned, nil
+}
+
 // SignHybridResultSubmission signs identical canonical claims with ML-DSA-65
 // and Ed25519. Private keys remain runner-local and are never serialized.
 func SignHybridResultSubmission(mlPrivate *mldsa65.PrivateKey, edPrivate ed25519.PrivateKey, leaseID string, leaseAttempt uint64, idempotencyKey, mlKeyID, edKeyID string, signedAt time.Time, envelope ScanResultEnvelope) (HybridResultSubmission, error) {
 	if mlPrivate == nil || len(edPrivate) != ed25519.PrivateKeySize {
 		return HybridResultSubmission{}, errors.New("sign hybrid result submission: valid ML-DSA-65 and Ed25519 private keys are required")
 	}
-	submission := HybridResultSubmission{
-		SchemaVersion: HybridSubmissionSchemaVersion, SignatureProfile: HybridSignatureProfile,
-		LeaseID: leaseID, LeaseAttempt: leaseAttempt, IdempotencyKey: idempotencyKey, SignedAt: signedAt, Envelope: envelope,
-		Signatures: []SubmissionSignature{{KeyID: mlKeyID, Algorithm: SignatureMLDSA65}, {KeyID: edKeyID, Algorithm: SignatureEd25519}},
-	}
-	if err := validateHybridSubmissionShape(submission, false); err != nil {
-		return HybridResultSubmission{}, err
-	}
-	claims, _, err := hybridSubmissionClaims(submission)
+	plan, err := PrepareHybridResultSigning(leaseID, leaseAttempt, idempotencyKey, mlKeyID, edKeyID, signedAt, envelope)
 	if err != nil {
 		return HybridResultSubmission{}, err
 	}
+	claims, signatureContext := plan.MLDSA65Input()
 	mlSignature := make([]byte, mldsa65.SignatureSize)
-	if err := mldsa65.SignTo(mlPrivate, claims, hybridSignatureContext, true, mlSignature); err != nil {
+	if err := mldsa65.SignTo(mlPrivate, claims, signatureContext, true, mlSignature); err != nil {
 		return HybridResultSubmission{}, fmt.Errorf("sign hybrid result submission: ML-DSA-65: %w", err)
 	}
-	submission.Signatures[0].Signature = mlSignature
-	submission.Signatures[1].Signature = ed25519.Sign(edPrivate, claims)
-	return submission, nil
+	return plan.Complete(mlSignature, ed25519.Sign(edPrivate, plan.Ed25519Input()))
 }
 
 func ParseHybridResultSubmission(data []byte) (HybridResultSubmission, error) {
