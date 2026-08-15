@@ -8,6 +8,7 @@ import "time"
 const (
 	EventSchemaVersion       = "1.0.0"
 	ObservationSchemaVersion = "1.0.0"
+	ScanIntentSchemaVersion  = "1.0.0"
 	MaxEventBytes            = 64 << 10
 )
 
@@ -71,6 +72,32 @@ type Record struct {
 type Acceptance struct {
 	Record Record `json:"record"`
 	Replay bool   `json:"replay"`
+}
+
+type ScanIntentState string
+
+const ScanIntentPending ScanIntentState = "PENDING"
+
+// ScanIntent is the immutable handoff from discovery to future governed job
+// resolution. It deliberately does not choose a policy, ruleset, execution
+// mode, owner snapshot, credential, or network location.
+type ScanIntent struct {
+	SchemaVersion     string          `json:"schema_version"`
+	OrganizationID    string          `json:"organization_id"`
+	AssetID           string          `json:"asset_id"`
+	ObservationDigest string          `json:"observation_digest"`
+	StateDigest       string          `json:"state_digest"`
+	Reason            LifecycleState  `json:"reason"`
+	State             ScanIntentState `json:"state"`
+	CreatedAt         time.Time       `json:"created_at"`
+}
+
+// DurableAcceptance reports the atomic durable observation decision and the
+// scan intent created with it. Intent is nil for unchanged observations and
+// exact delivery replays.
+type DurableAcceptance struct {
+	Acceptance Acceptance  `json:"acceptance"`
+	Intent     *ScanIntent `json:"intent,omitempty"`
 }
 
 type Delivery struct {

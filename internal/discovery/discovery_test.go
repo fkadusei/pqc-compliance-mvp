@@ -219,6 +219,26 @@ func TestObservationDigestsAreDeterministic(t *testing.T) {
 	}
 }
 
+func TestPureReconcileRejectsCrossAssetHistory(t *testing.T) {
+	observation := Observation{SchemaVersion: ObservationSchemaVersion, ObservationID: "event-001",
+		OrganizationID: "org-001", AssetID: "payments-api",
+		Source:     ObservationSource{Kind: "repository-webhook", IntegrationID: "github-001", DeliveryID: "delivery-001"},
+		Target:     RepositoryTarget{Kind: "repository", RepositoryID: "github:acme/payments", Ref: "refs/heads/main", CommitSHA: strings.Repeat("a", 40)},
+		ObservedAt: testTime()}
+	first, err := Reconcile(nil, observation, testTime().Add(time.Minute))
+	if err != nil || first.Lifecycle != LifecycleNew {
+		t.Fatalf("first reconcile=%+v error=%v", first, err)
+	}
+	changedAsset := observation
+	changedAsset.ObservationID = "event-002"
+	changedAsset.Source.DeliveryID = "delivery-002"
+	changedAsset.AssetID = "identity-api"
+	changedAsset.ObservedAt = changedAsset.ObservedAt.Add(time.Minute)
+	if _, err := Reconcile(&first, changedAsset, testTime().Add(2*time.Minute)); err == nil || !strings.Contains(err.Error(), "different tenant asset") {
+		t.Fatalf("cross-asset history was accepted: %v", err)
+	}
+}
+
 func TestConcurrentExactDeliveryProducesOneNewDecision(t *testing.T) {
 	processor, _ := NewProcessor(ProcessorConfig{MaxDeliveries: 20})
 	intake := testIntake(t, processor, "org-001")

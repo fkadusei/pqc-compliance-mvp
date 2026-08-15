@@ -11,6 +11,7 @@ import (
 
 	"github.com/cloudflare/circl/sign/mldsa/mldsa65"
 	"github.com/example/pqcscan/internal/assetgraph"
+	"github.com/example/pqcscan/internal/discovery"
 	"github.com/example/pqcscan/internal/execution"
 	"github.com/example/pqcscan/internal/model"
 	"github.com/example/pqcscan/internal/policyprofile"
@@ -85,6 +86,12 @@ func TestControlPlaneInputValidationFailsBeforeDatabaseAccess(t *testing.T) {
 			_, err := store.GetPolicyProfile(t.Context(), "org-001", "BAD PROFILE", "1.0.0")
 			return err
 		}, "profile id"},
+		{"discovery tenant binding", func() error {
+			observation := unitObservation(now)
+			observation.OrganizationID = "org-evil"
+			_, err := store.AcceptAssetObservation(t.Context(), "org-001", observation, now.Add(time.Minute))
+			return err
+		}, "authenticated organization"},
 		{"runner id", func() error {
 			_, err := store.LeaseNextJob(t.Context(), "org-001", "bad runner", "0.23.0", execution.ExecutionManaged, execution.HybridSignatureProfile, signers[:], now, time.Minute, policy)
 			return err
@@ -109,6 +116,14 @@ func TestControlPlaneInputValidationFailsBeforeDatabaseAccess(t *testing.T) {
 			}
 		})
 	}
+}
+
+func unitObservation(now time.Time) discovery.Observation {
+	return discovery.Observation{SchemaVersion: discovery.ObservationSchemaVersion, ObservationID: "event-001",
+		OrganizationID: "org-001", AssetID: "payments",
+		Source:     discovery.ObservationSource{Kind: "repository-webhook", IntegrationID: "github-001", DeliveryID: "delivery-001"},
+		Target:     discovery.RepositoryTarget{Kind: "repository", RepositoryID: "github:example/payments", Ref: "refs/heads/main", CommitSHA: strings.Repeat("a", 40)},
+		ObservedAt: now}
 }
 
 func unitAttributeSet(now time.Time) assetgraph.AttributeSet {

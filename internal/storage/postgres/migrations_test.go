@@ -363,3 +363,33 @@ func TestCredentialBrokerAuditActorMigrationIsClosed(t *testing.T) {
 		t.Fatalf("credential-broker audit actor constraint is not closed: %s", body)
 	}
 }
+
+func TestContinuousDiscoveryMigrationIsTenantIsolatedAndImmutable(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(migrations) < 15 {
+		t.Fatalf("expected continuous-discovery migration, got %d migrations", len(migrations))
+	}
+	body := migrations[14].body
+	for _, fragment := range []string{
+		"CREATE TABLE IF NOT EXISTS asset_observations",
+		"CREATE TABLE IF NOT EXISTS discovery_scan_intents",
+		"FORCE ROW LEVEL SECURITY",
+		"UNIQUE (organization_id, observation_digest)",
+		"reason IN ('NEW','CHANGED')",
+		"state = 'PENDING'",
+		"GRANT SELECT, INSERT ON asset_observations, discovery_scan_intents TO pqcscan_app",
+		"REVOKE UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON asset_observations, discovery_scan_intents FROM pqcscan_app",
+	} {
+		if !strings.Contains(body, fragment) {
+			t.Errorf("continuous-discovery migration is missing %q", fragment)
+		}
+	}
+	for _, forbidden := range []string{"private_key", "access_token", "clone_url", "provider_payload", "raw_body"} {
+		if strings.Contains(strings.ToLower(body), forbidden) {
+			t.Errorf("continuous-discovery migration persists forbidden material through %q", forbidden)
+		}
+	}
+}
