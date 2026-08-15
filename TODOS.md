@@ -89,7 +89,8 @@ This is the maintained execution queue. `BACKLOG.md` contains the longer product
   - [x] Isolated GitHub App installation-token broker evaluation service with exact repository/read scope, memory cache, bounded Unix API, and token-free audit
   - [ ] Production broker custody and identity integration: provider-neutral verified App/result/TLS custody contracts are complete; select and integrate approved KMS/HSM/Vault/platform adapters plus issuer/enrollment, immutable audit, attestation policy, and revocation telemetry
     - [x] First managed worker-result custody adapter: AWS KMS ML-DSA-65 plus Ed25519 with immutable ARN/metadata/SPKI pinning, FIPS 204 external-mu context preservation, local verification, cloud-free conformance tests, and explicit no-fallback configuration
-    - [ ] Authorized live AWS integration gate, exact-key IAM/CloudTrail deployment policy, rotation/revocation telemetry, and failure/region/quota exercises
+    - [x] Opt-in live AWS integration harness plus retained, alias-free, exact-role CloudFormation qualification template and cloud-free deployment guardrail test
+    - [ ] Execute the authorized live AWS gate and retain CloudTrail correlation, denial/throttling/disabled-key/wrong-region evidence, rotation/revocation telemetry, and region/quota/latency review
     - [ ] Portable on-premises result-signing adapter after ML-DSA context/external-mu conformance is proven
   - [ ] Additional governed provider adapters (GitLab, Bitbucket, Azure DevOps) as demand requires
   - [x] Portable TLS 1.3 mTLS runner/broker identity with exact SPIFFE/fingerprint enrollment and no bearer fallback
