@@ -1,0 +1,201 @@
+package release
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+)
+
+func TestWorkerImageReleaseWorkflowKeepsSupplyChainControls(t *testing.T) {
+	workflow := readReleaseFile(t, "../../.github/workflows/release-worker-image.yml")
+	for _, required := range []string{
+		"tags:\n      - \"v*.*.*\"",
+		"permissions: {}",
+		"environment: worker-image-release",
+		"contents: read",
+		"packages: write",
+		"id-token: write",
+		"persist-credentials: false",
+		"compare/${GITHUB_SHA}...main",
+		"release commit must already be contained in main",
+		"platforms: linux/amd64,linux/arm64",
+		"push: true",
+		"sbom: true",
+		"provenance: mode=max",
+		"flavor: latest=false",
+		"type=semver,pattern={{version}}",
+		"type=sha,format=long",
+		"cosign sign --yes",
+		"cosign verify",
+		"https://token.actions.githubusercontent.com",
+		".github/workflows/release-worker-image.yml@${GITHUB_REF}",
+		"org.opencontainers.image.source=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}",
+		"org.opencontainers.image.revision=${GITHUB_SHA}",
+		"pqcscan.release.ref=${GITHUB_REF}",
+		"${IMAGE}@${DIGEST}",
+	} {
+		if !strings.Contains(workflow, required) {
+			t.Errorf("release workflow is missing %q", required)
+		}
+	}
+	for _, forbidden := range []string{
+		"pull_request:",
+		"workflow_dispatch:",
+		"contents: write",
+		"attestations: write",
+		"@main",
+		"@master",
+		"@latest",
+		"image: latest",
+		"type=raw,value=latest",
+		"COSIGN_PASSWORD",
+		"COSIGN_PRIVATE_KEY",
+		"--key ",
+		"--insecure-ignore",
+		"--check-claims=false",
+		"continue-on-error: true",
+	} {
+		if strings.Contains(workflow, forbidden) {
+			t.Errorf("release workflow contains forbidden control %q", forbidden)
+		}
+	}
+	if got := strings.Count(workflow, "secrets."); got != 1 || !strings.Contains(workflow, "secrets.GITHUB_TOKEN") {
+		t.Fatalf("release workflow may use only the ephemeral GitHub token, got %d secret references", got)
+	}
+
+	actionLine := regexp.MustCompile(`(?m)^\s*uses:\s+[^\s]+@[0-9a-f]{40}\s+#\s+v[0-9]+\.[0-9]+\.[0-9]+$`)
+	usesLine := regexp.MustCompile(`(?m)^\s*uses:`)
+	if got, want := len(actionLine.FindAllString(workflow, -1)), len(usesLine.FindAllString(workflow, -1)); got != want {
+		t.Fatalf("every third-party action must be pinned to a full commit with a version comment: pinned=%d total=%d", got, want)
+	}
+}
+
+func TestWorkerImageBuildContextExcludesUnneededAndSensitiveFiles(t *testing.T) {
+	ignore := readReleaseFile(t, "../../.dockerignore")
+	for _, required := range []string{
+		"**",
+		"!go.mod",
+		"!go.sum",
+		"!cmd/pqcscan-worker/**",
+		"!internal/**",
+	} {
+		if !strings.Contains(ignore, required) {
+			t.Errorf("docker ignore policy is missing %q", required)
+		}
+	}
+	for _, forbidden := range []string{"!.git", "!.env", "!config/", "!docs/", "!testdata/"} {
+		if strings.Contains(ignore, forbidden) {
+			t.Errorf("docker ignore policy re-includes forbidden build context %q", forbidden)
+		}
+	}
+
+	dockerfile := readReleaseFile(t, "../worker/Dockerfile")
+	for _, required := range []string{
+		"FROM --platform=$BUILDPLATFORM golang:1.25-bookworm@sha256:",
+		"ARG TARGETOS TARGETARCH",
+		"COPY cmd/pqcscan-worker ./cmd/pqcscan-worker",
+		"COPY internal ./internal",
+		"CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH",
+		"-buildvcs=false",
+		"FROM alpine:3.22@sha256:",
+		"USER 65532:65532",
+	} {
+		if !strings.Contains(dockerfile, required) {
+			t.Errorf("worker Dockerfile is missing %q", required)
+		}
+	}
+	for _, forbidden := range []string{"COPY . .", "ADD ", "COPY .env", "COPY config", "COPY docs", "COPY testdata"} {
+		if strings.Contains(dockerfile, forbidden) {
+			t.Errorf("worker Dockerfile contains forbidden build input %q", forbidden)
+		}
+	}
+}
+
+func TestVerificationScriptPinsDigestAndWorkflowIdentity(t *testing.T) {
+	script := readReleaseFile(t, "verify-worker-image.sh")
+	for _, required := range []string{
+		"IMAGE_REF",
+		"RELEASE_TAG",
+		"RELEASE_COMMIT",
+		"@sha256:",
+		"cosign verify",
+		"--certificate-identity",
+		"--certificate-oidc-issuer",
+		"https://token.actions.githubusercontent.com",
+		".github/workflows/release-worker-image.yml@refs/tags/${RELEASE_TAG}",
+		"org.opencontainers.image.revision=${RELEASE_COMMIT}",
+	} {
+		if !strings.Contains(script, required) {
+			t.Errorf("verification script is missing %q", required)
+		}
+	}
+	for _, forbidden := range []string{"--insecure-ignore", "--check-claims=false", "--key ", ":latest"} {
+		if strings.Contains(script, forbidden) {
+			t.Errorf("verification script contains forbidden control %q", forbidden)
+		}
+	}
+}
+
+func TestVerificationScriptRejectsMutableImageReference(t *testing.T) {
+	cmd := exec.Command("bash", "verify-worker-image.sh")
+	cmd.Env = append(os.Environ(),
+		"IMAGE_REF=ghcr.io/fkadusei/pqcscan-worker:latest",
+		"RELEASE_TAG=v1.2.3",
+		"RELEASE_COMMIT=0123456789abcdef0123456789abcdef01234567",
+	)
+	if err := cmd.Run(); err == nil {
+		t.Fatal("verification script accepted a mutable image tag")
+	}
+}
+
+func TestVerificationScriptInvokesCosignWithClosedIdentityAndClaims(t *testing.T) {
+	temp := t.TempDir()
+	argsFile := filepath.Join(temp, "args")
+	fake := filepath.Join(temp, "cosign")
+	if err := os.WriteFile(fake, []byte("#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$ARGS_FILE\"\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	digest := strings.Repeat("a", 64)
+	commit := "0123456789abcdef0123456789abcdef01234567"
+	cmd := exec.Command("bash", "verify-worker-image.sh")
+	cmd.Env = append(os.Environ(),
+		"PATH="+temp+":"+os.Getenv("PATH"),
+		"ARGS_FILE="+argsFile,
+		"IMAGE_REF=ghcr.io/fkadusei/pqcscan-worker@sha256:"+digest,
+		"RELEASE_TAG=v1.2.3",
+		"RELEASE_COMMIT="+commit,
+	)
+	if output, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("verification script failed: %v: %s", err, output)
+	}
+	args, err := os.ReadFile(argsFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	joined := string(args)
+	for _, required := range []string{
+		"verify\n",
+		"--certificate-identity\nhttps://github.com/fkadusei/pqc-compliance-mvp/.github/workflows/release-worker-image.yml@refs/tags/v1.2.3\n",
+		"--certificate-oidc-issuer\nhttps://token.actions.githubusercontent.com\n",
+		"org.opencontainers.image.revision=" + commit,
+		"pqcscan.release.ref=refs/tags/v1.2.3",
+		"ghcr.io/fkadusei/pqcscan-worker@sha256:" + digest,
+	} {
+		if !strings.Contains(joined, required) {
+			t.Errorf("cosign invocation is missing %q; args: %s", required, joined)
+		}
+	}
+}
+
+func readReleaseFile(t *testing.T, path string) string {
+	t.Helper()
+	body, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(body)
+}

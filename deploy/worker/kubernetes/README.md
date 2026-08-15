@@ -6,7 +6,7 @@ The baseline enforces the restricted Pod Security profile, a non-root runtime, r
 
 It intentionally permits only TCP 8443 to pods labelled as the PQCScan control plane. The placeholder image digest is non-runnable. The worker therefore fails closed until an operator:
 
-1. replaces the placeholder with a verified signed release digest;
+1. replaces the placeholder with a digest independently verified through `deploy/release/verify-worker-image.sh` and, when implemented, the equivalent cluster admission policy;
 2. creates the `pqcscan-worker-config` ConfigMap and adds the approved certificate enrollment or opaque TLS signer integration; the checked-in pod exposes only a private memory-backed handoff volume and does not mount a Kubernetes Secret;
 3. maps `pqcscan-sandbox` to an approved hardened runtime with process, syscall, mount (`noexec` workspace), and runtime policy;
 4. provides an encrypted `pqcscan-encrypted` StorageClass with backup and retention policy;
