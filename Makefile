@@ -22,7 +22,7 @@ test-workload-identity:
 test-certificate-lifecycle:
 	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 ./internal/transporttls ./internal/controlplane ./cmd/pqcscan-api ./cmd/pqcscan-worker ./cmd/pqcscan-credential-broker -run 'Test(.*Lifecycle|LoadWorkloadIdentitySnapshot)' -v
 test-signing-custody:
-	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 ./internal/execution ./internal/worker ./internal/credentialbroker ./internal/transporttls -run 'Test(HybridResultSigningPlan|CustodyHybridSigner|GitHubAppJWTSource|ClientLifecycleAcceptsOpaque)' -v
+	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 ./internal/execution ./internal/worker ./internal/keyprovider/awskms ./internal/credentialbroker ./internal/transporttls -run 'Test(HybridResultSigningPlan|CustodyHybridSigner|AWSKMS|ExternalMu|GitHubAppJWTSource|ClientLifecycleAcceptsOpaque)' -v
 test-credential-flow:
 	env GOCACHE=$(CURDIR)/.cache/go-build go test ./internal/providerauth ./internal/credentialbroker ./internal/worker ./cmd/pqcscan-credential-broker -run 'Test(Credential|HTTPLease|Broker|GitHub|Unix|RunOnce)' -v
 fuzz:

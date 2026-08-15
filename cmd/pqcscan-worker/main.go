@@ -22,10 +22,14 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/aws/aws-sdk-go-v2/aws/arn"
+	awsconfig "github.com/aws/aws-sdk-go-v2/config"
+	"github.com/aws/aws-sdk-go-v2/service/kms"
 	"github.com/cloudflare/circl/sign/mldsa/mldsa65"
 	"github.com/example/pqcscan/internal/app"
 	"github.com/example/pqcscan/internal/engine"
 	"github.com/example/pqcscan/internal/execution"
+	"github.com/example/pqcscan/internal/keyprovider/awskms"
 	"github.com/example/pqcscan/internal/peeridentity"
 	"github.com/example/pqcscan/internal/transporttls"
 	"github.com/example/pqcscan/internal/worker"
@@ -64,7 +68,7 @@ func run(ctx context.Context, args []string, output, errorOutput io.Writer) erro
 		return err
 	}
 	monitor := newWorkerMonitor()
-	supervisor, err := buildSupervisor(config, observerGroup{newJSONObserver(output), monitor})
+	supervisor, err := buildSupervisorContext(ctx, config, observerGroup{newJSONObserver(output), monitor})
 	if err != nil {
 		return err
 	}
@@ -279,8 +283,22 @@ type healthFileConfig struct {
 }
 
 type signingFileConfig struct {
-	Adapter            string `json:"adapter"`
-	DevelopmentKeyFile string `json:"development_key_file"`
+	Adapter            string            `json:"adapter"`
+	DevelopmentKeyFile string            `json:"development_key_file,omitempty"`
+	AWSKMS             *awsKMSFileConfig `json:"aws_kms,omitempty"`
+}
+
+type awsKMSFileConfig struct {
+	Region                       string              `json:"region"`
+	InitializationTimeoutSeconds int                 `json:"initialization_timeout_seconds"`
+	OperationTimeoutSeconds      int                 `json:"operation_timeout_seconds"`
+	MLDSA65                      awsKMSKeyFileConfig `json:"ml_dsa_65"`
+	Ed25519                      awsKMSKeyFileConfig `json:"ed25519"`
+}
+
+type awsKMSKeyFileConfig struct {
+	RegisteredKeyID string `json:"registered_key_id"`
+	KMSKeyARN       string `json:"kms_key_arn"`
 }
 
 type repositorySourceConfig struct {
@@ -345,8 +363,12 @@ func loadWorkerConfig(path string) (workerFileConfig, error) {
 }
 
 func buildSupervisor(config workerFileConfig, observer worker.LifecycleObserver) (*worker.Supervisor, error) {
-	if config.Signing.Adapter != "development_file" {
-		return nil, errors.New("worker config: first slice supports only the explicit development_file signing adapter")
+	return buildSupervisorContext(context.Background(), config, observer)
+}
+
+func buildSupervisorContext(ctx context.Context, config workerFileConfig, observer worker.LifecycleObserver) (*worker.Supervisor, error) {
+	if config.Signing.Adapter != "development_file" && config.Signing.Adapter != "aws_kms" {
+		return nil, errors.New("worker config: signing adapter must be development_file or aws_kms")
 	}
 	if config.RepositorySource.Adapter != "local_git" && config.RepositorySource.Adapter != "github_api" {
 		return nil, errors.New("worker config: repository adapter must be local_git or github_api")
@@ -467,7 +489,48 @@ func buildSupervisor(config workerFileConfig, observer worker.LifecycleObserver)
 	if err != nil {
 		return nil, err
 	}
-	signer, err := worker.NewDevelopmentFileHybridSigner(config.Signing.DevelopmentKeyFile)
+	var signer worker.HybridSigner
+	switch config.Signing.Adapter {
+	case "development_file":
+		if config.Signing.AWSKMS != nil || strings.TrimSpace(config.Signing.DevelopmentKeyFile) == "" {
+			return nil, errors.New("worker config: development_file signing requires only development_key_file")
+		}
+		signer, err = worker.NewDevelopmentFileHybridSigner(config.Signing.DevelopmentKeyFile)
+	case "aws_kms":
+		if strings.TrimSpace(config.Signing.DevelopmentKeyFile) != "" || config.Signing.AWSKMS == nil {
+			return nil, errors.New("worker config: aws_kms signing requires only aws_kms settings")
+		}
+		awsSettings := config.Signing.AWSKMS
+		if !validAWSRegion(awsSettings.Region) || awsSettings.InitializationTimeoutSeconds < 1 || awsSettings.InitializationTimeoutSeconds > 60 ||
+			awsSettings.OperationTimeoutSeconds < 1 || awsSettings.OperationTimeoutSeconds > 60 ||
+			awsSettings.MLDSA65.RegisteredKeyID == awsSettings.Ed25519.RegisteredKeyID || awsSettings.MLDSA65.KMSKeyARN == awsSettings.Ed25519.KMSKeyARN ||
+			!kmsKeyARNMatchesRegion(awsSettings.MLDSA65.KMSKeyARN, awsSettings.Region) || !kmsKeyARNMatchesRegion(awsSettings.Ed25519.KMSKeyARN, awsSettings.Region) {
+			return nil, errors.New("worker config: AWS KMS key, region, or timeout settings are invalid")
+		}
+		initializationContext, cancel := context.WithTimeout(ctx, time.Duration(awsSettings.InitializationTimeoutSeconds)*time.Second)
+		defer cancel()
+		awsConfiguration, loadErr := awsconfig.LoadDefaultConfig(initializationContext, awsconfig.WithRegion(awsSettings.Region))
+		if loadErr != nil {
+			return nil, errors.New("worker config: load AWS workload configuration")
+		}
+		kmsClient := kms.NewFromConfig(awsConfiguration)
+		operationTimeout := time.Duration(awsSettings.OperationTimeoutSeconds) * time.Second
+		mlKey, keyErr := awskms.NewKey(initializationContext, kmsClient, awskms.KeyConfig{
+			RegisteredKeyID: awsSettings.MLDSA65.RegisteredKeyID, KMSKeyARN: awsSettings.MLDSA65.KMSKeyARN,
+			Algorithm: execution.SignatureMLDSA65, OperationTimeout: operationTimeout,
+		})
+		if keyErr != nil {
+			return nil, keyErr
+		}
+		edKey, keyErr := awskms.NewKey(initializationContext, kmsClient, awskms.KeyConfig{
+			RegisteredKeyID: awsSettings.Ed25519.RegisteredKeyID, KMSKeyARN: awsSettings.Ed25519.KMSKeyARN,
+			Algorithm: execution.SignatureEd25519, OperationTimeout: operationTimeout,
+		})
+		if keyErr != nil {
+			return nil, keyErr
+		}
+		signer, err = worker.NewCustodyHybridSigner(mlKey, edKey)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -495,6 +558,24 @@ func buildSupervisor(config workerFileConfig, observer worker.LifecycleObserver)
 		MaxConsecutiveErrors: config.Runner.MaxConsecutiveErrors,
 		Jitter:               secureJitter,
 	})
+}
+
+func validAWSRegion(value string) bool {
+	if value != strings.TrimSpace(value) || len(value) < 3 || len(value) > 64 {
+		return false
+	}
+	for _, character := range value {
+		if (character < 'a' || character > 'z') && (character < '0' || character > '9') && character != '-' {
+			return false
+		}
+	}
+	return true
+}
+
+func kmsKeyARNMatchesRegion(value, region string) bool {
+	parsed, err := arn.Parse(value)
+	return err == nil && parsed.Service == "kms" && parsed.Region == region && parsed.AccountID != "" &&
+		strings.HasPrefix(parsed.Resource, "key/") && len(strings.TrimPrefix(parsed.Resource, "key/")) > 0
 }
 
 func credentialBrokerPeerPolicy(config peerIdentityConfig) (peeridentity.UnixPeerPolicy, error) {
