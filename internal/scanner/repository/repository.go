@@ -209,15 +209,15 @@ func (s Scanner) keyContainerFinding(root, path string) model.Finding {
 		RuleVersion:  s.DB.Version,
 		Scanner:      s.Name(),
 		Category:     "sensitive-key-material",
-		Algorithm:    "Potential private-key container",
+		Algorithm:    "Cryptographic key container (content not inspected)",
 		Use:          "private-key-storage",
 		Status:       model.Gray,
 		Confidence:   "MEDIUM",
 		Detector:     "key-container-extension-v1",
 		EvidenceKind: "marker",
 		Location:     model.Location{File: filepath.ToSlash(rel)},
-		Evidence:     "Potential private-key container detected by file type; file content was not collected.",
-		Remediation:  "Confirm the container contains only authorized material; remove repository-held private keys and rotate exposed credentials.",
+		Evidence:     "Cryptographic key container detected by file type. Its content was deliberately not opened, decrypted, or collected.",
+		Remediation:  "Obtain authorized metadata from the owning keystore, KMS, HSM, or certificate-management system. If the container holds repository-managed private keys, remove them and rotate affected credentials.",
 	}
 }
 

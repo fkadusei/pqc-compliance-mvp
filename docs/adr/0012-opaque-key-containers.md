@@ -10,7 +10,7 @@ PKCS#12 and Java keystore files can contain private keys, certificates, password
 
 ## Decision
 
-The repository scanner recognizes `.p12`, `.pfx`, `.pkcs12`, `.jks`, and `.keystore` before opening the file. It emits one MEDIUM-confidence GRAY marker finding containing only the relative path and constant guidance. Container bytes, hashes, aliases, certificate metadata, and passwords are not read or reported.
+The repository scanner recognizes `.p12`, `.pfx`, `.pkcs12`, `.jks`, and `.keystore` before opening the file. It reports **Detected — content deliberately not inspected** and emits one MEDIUM-confidence GRAY marker finding containing only the relative path and constant guidance. Container bytes, hashes, aliases, certificate metadata, and passwords are not read or reported.
 
 Public certificate inventory remains a separate scanner with an explicit public-certificate-only contract.
 

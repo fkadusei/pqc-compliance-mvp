@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Clarified opaque PKCS#12 and Java-keystore findings as **Detected — content deliberately not inspected**, with explicit evidence that PQCScan did not open, decrypt, or collect the container and safer metadata-source remediation guidance.
+
 ## 0.25.0 — 2026-08-15
 
 - Added a tag-only, environment-gated GHCR release workflow for Linux AMD64/ARM64 worker images. The workflow narrows the Docker context, pins every third-party action and base image, attaches SPDX SBOM plus maximum BuildKit provenance, publishes no `latest` tag, and emits an immutable manifest-list digest.
