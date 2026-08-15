@@ -1,0 +1,39 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "pqcscan-worker.fullname" . }}-default-deny
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "pqcscan-worker.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "pqcscan-worker.selectorLabels" . | nindent 6 }}
+  policyTypes:
+    - Ingress
+    - Egress
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "pqcscan-worker.fullname" . }}-control-plane-only
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "pqcscan-worker.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "pqcscan-worker.selectorLabels" . | nindent 6 }}
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              pqcscan.io/control-plane: "true"
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: pqcscan-api
+      ports:
+        - protocol: TCP
+          port: 8443

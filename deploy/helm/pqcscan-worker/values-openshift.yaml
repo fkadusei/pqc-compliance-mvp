@@ -1,0 +1,4 @@
+# This profile renders OpenShift-compatible UID/GID delegation. It does not
+# claim that a concrete cluster, SCC assignment, RuntimeClass, CSI driver, or
+# egress path has passed qualification.
+platformProfile: openshift

@@ -1,0 +1,99 @@
+#!/bin/sh
+set -eu
+
+version="v3.21.4"
+platform="$(go env GOOS)-$(go env GOARCH)"
+helm_bin="${HELM_BIN:-.cache/tools/helm-${version}/${platform}/helm}"
+
+if [ ! -x "$helm_bin" ]; then
+  printf 'Helm is not installed at %s; run make install-helm\n' "$helm_bin" >&2
+  exit 1
+fi
+
+worker_chart="deploy/helm/pqcscan-worker"
+admission_chart="deploy/helm/pqcscan-worker-admission"
+temporary="$(mktemp -d)"
+trap 'rm -rf "$temporary"' EXIT HUP INT TERM
+
+"$helm_bin" lint --strict "$worker_chart"
+"$helm_bin" lint --strict "$worker_chart" -f "$worker_chart/values-openshift.yaml"
+"$helm_bin" lint --strict "$admission_chart"
+
+"$helm_bin" template pqcscan "$worker_chart" --namespace pqcscan-worker > "$temporary/kubernetes.yaml"
+"$helm_bin" template pqcscan "$worker_chart" --namespace pqcscan-worker \
+  -f "$worker_chart/values-openshift.yaml" > "$temporary/openshift.yaml"
+"$helm_bin" template pqcscan-admission "$admission_chart" --namespace cosign-system > "$temporary/admission.yaml"
+
+require_text() {
+  file="$1"
+  value="$2"
+  if ! grep -F -- "$value" "$file" >/dev/null; then
+    printf 'rendered contract is missing %s in %s\n' "$value" "$file" >&2
+    exit 1
+  fi
+}
+
+for value in \
+  'policy.sigstore.dev/include: "true"' \
+  'pod-security.kubernetes.io/enforce: restricted' \
+  'automountServiceAccountToken: false' \
+  'runtimeClassName: "pqcscan-sandbox"' \
+  'runAsNonRoot: true' \
+  'runAsUser: 65532' \
+  'seccompProfile:' \
+  'allowPrivilegeEscalation: false' \
+  'readOnlyRootFilesystem: true' \
+  'drop:' \
+  '@sha256:c9d77102ec25ed7aa8a0b40abff82dd6380acd122100032f39b225fa52ddcea2' \
+  'storageClassName: "pqcscan-encrypted"' \
+  'pqcscan.io/control-plane: "true"' \
+  'port: 8443'
+do
+  require_text "$temporary/kubernetes.yaml" "$value"
+done
+
+for forbidden in 'privileged: true' 'hostNetwork: true' 'hostPID: true' 'hostIPC: true' 'hostPath:' ':latest'; do
+  if grep -F -- "$forbidden" "$temporary/kubernetes.yaml" >/dev/null; then
+    printf 'rendered Kubernetes profile contains forbidden control: %s\n' "$forbidden" >&2
+    exit 1
+  fi
+done
+
+require_text "$temporary/openshift.yaml" 'runAsNonRoot: true'
+require_text "$temporary/openshift.yaml" 'seccompProfile:'
+if grep -E -- 'runAs(User|Group):|fsGroup:' "$temporary/openshift.yaml" >/dev/null; then
+  printf 'OpenShift profile must delegate numeric identity to the platform\n' >&2
+  exit 1
+fi
+
+for value in \
+  'mode: enforce' \
+  'glob: "ghcr.io/fkadusei/pqcscan-worker**"' \
+  'issuer: https://token.actions.githubusercontent.com' \
+  'signatureFormat: bundle' \
+  'predicateType: https://sigstore.dev/cosign/sign/v1'
+do
+  require_text "$temporary/admission.yaml" "$value"
+done
+
+if "$helm_bin" template pqcscan "$worker_chart" --namespace pqcscan-worker \
+  --set-string image.digest=sha256:0000000000000000000000000000000000000000000000000000000000000000 \
+  > /dev/null 2>&1; then
+  printf 'worker chart accepted the forbidden placeholder image digest\n' >&2
+  exit 1
+fi
+
+if "$helm_bin" template pqcscan "$worker_chart" --namespace pqcscan-worker \
+  --set image.tag=latest > /dev/null 2>&1; then
+  printf 'worker chart accepted an undeclared mutable image tag\n' >&2
+  exit 1
+fi
+
+"$helm_bin" template pqcscan "$worker_chart" --namespace pqcscan-worker \
+  --set namespace.create=false > "$temporary/existing-namespace.yaml"
+if grep -E '^kind: Namespace$' "$temporary/existing-namespace.yaml" >/dev/null; then
+  printf 'namespace.create=false still rendered a Namespace\n' >&2
+  exit 1
+fi
+
+printf 'Helm worker and admission package contracts passed\n'

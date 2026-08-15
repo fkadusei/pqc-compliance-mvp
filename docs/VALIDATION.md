@@ -1,5 +1,13 @@
 # Validation Record
 
+## Unreleased Helm and OpenShift packaging foundation — 2026-08-15
+
+The worker is now packaged separately from its cluster-scoped signature policy. The namespaced chart preserves the independently verified `v0.25.0` digest, one-replica durable-outbox model, required sandbox RuntimeClass, restricted namespace labels, external configuration and pull-secret authority, non-root/seccomp/read-only/capability controls, encrypted storage requirement, and default-deny network policy. The admission chart exposes no configurable authority and retains the exact GHCR repository, GitHub Actions OIDC issuer, release-workflow/tag identity, Fulcio/Rekor trust, Cosign v3 bundle format, and signing predicate. Neither chart creates credentials, broad egress, a custom SCC, or the policy-controller.
+
+Helm v3.21.4 linted and rendered both charts. The standard Kubernetes profile retained UID/GID/fsGroup 65532, while the OpenShift-compatible profile retained non-root and all portable security controls but delegated numeric identity to the platform. Strict schemas rejected a zero placeholder digest and undeclared mutable tag. The namespace opt-out stopped namespace rendering. Source contract tests and rendered-output tests passed. CI now installs Helm from the official HTTPS archive only after verifying an exact per-platform SHA-256 checksum, then repeats the chart gates.
+
+This validates packaging contracts, not a live production deployment. Real Kubernetes and OpenShift qualification must still prove RuntimeClass and restricted SCC behavior, encrypted PVC ownership, CNI enforcement, exact provider/DNS/KMS egress, policy-controller availability, upgrades, failure recovery, registry mirroring, and air-gapped Sigstore trust.
+
 ## Unreleased Kubernetes Cosign v3 signature admission — 2026-08-15
 
 The worker namespace opts into Sigstore policy-controller validation, and the controller-specific overlay enforces one keyless authority for `ghcr.io/fkadusei/pqcscan-worker`: the exact GitHub Actions OIDC issuer and this repository's exact release workflow at a strict semantic-version tag, with public Fulcio and Rekor verification. Cosign `v3.1.3` signs in bundle format by default; the release workflow now makes that choice explicit, and admission requires both `signatureFormat: bundle` and predicate `https://sigstore.dev/cosign/sign/v1`. The deployment retains its independent immutable-digest gate. Contract tests reject warning mode, legacy format, static pass, wildcard identities, issuer regular expressions, transparency bypass, broad image globs, and the former incorrect repository path. Both base and overlay render successfully with Kustomize.

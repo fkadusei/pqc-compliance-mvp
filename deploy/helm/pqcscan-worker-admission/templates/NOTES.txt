@@ -1,0 +1,5 @@
+The cluster-scoped PQCScan worker signature policy was rendered.
+
+This chart does not install policy-controller. Before installation, independently
+qualify a controller distribution that supports Cosign v3 OCI 1.1 bundle
+discovery and retains failurePolicy=Fail plus no-match-policy=deny.

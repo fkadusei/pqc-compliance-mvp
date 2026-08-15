@@ -24,6 +24,8 @@ jobs:
       - run: CGO_ENABLED=0 go test ./internal/detector ./internal/scanner/repository ./internal/execution
       - run: make test-platform-builds
       - run: make test-deployment-policy
+      - run: make install-helm
+      - run: make test-helm-package
       - run: make test-release-policy
       - run: go test -run '^TestScanFileAllocationBudget$' -bench '^BenchmarkScanFileMemory$' -benchmem ./internal/scanner/repository
 
