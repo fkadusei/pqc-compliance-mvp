@@ -43,7 +43,7 @@ Production replaces development edges as follows:
 | Development/local adapter | Production adapter |
 |---|---|
 | Private static bearer files | OIDC for users; implemented TLS 1.3 mTLS for workers and brokers with approved PKI/SPIFFE lifecycle |
-| Loopback HTTP and private Unix socket | Authenticated encrypted service transport with peer identity and network policy |
+| Loopback HTTP and mutually UID/GID-authenticated Unix socket | Same-host dedicated-UID Unix peer credentials, or authenticated encrypted service transport with workload identity and network policy across hosts |
 | Development file signing | Non-exportable KMS, HSM, Vault, or platform-keystore signing |
 | Stdout/test audit | Durable append-only centralized audit with alerting and retention |
 | Mock GitHub provider | Governed GitHub/GHES integration with restricted egress and revocation telemetry |

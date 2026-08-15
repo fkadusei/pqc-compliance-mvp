@@ -26,6 +26,7 @@ import (
 	"github.com/example/pqcscan/internal/app"
 	"github.com/example/pqcscan/internal/engine"
 	"github.com/example/pqcscan/internal/execution"
+	"github.com/example/pqcscan/internal/peeridentity"
 	"github.com/example/pqcscan/internal/transporttls"
 	"github.com/example/pqcscan/internal/worker"
 )
@@ -296,7 +297,14 @@ type githubRepositorySourceConfig struct {
 	RequestTimeoutSeconds          int                       `json:"request_timeout_seconds"`
 	CredentialBrokerSocket         string                    `json:"credential_broker_socket"`
 	CredentialBrokerTimeoutSeconds int                       `json:"credential_broker_timeout_seconds"`
+	CredentialBrokerPeerIdentity   peerIdentityConfig        `json:"credential_broker_peer_identity"`
 	Repositories                   []worker.GitHubRepository `json:"repositories"`
+}
+
+type peerIdentityConfig struct {
+	Adapter     string  `json:"adapter"`
+	ExpectedUID *uint32 `json:"expected_uid"`
+	ExpectedGID *uint32 `json:"expected_gid"`
 }
 
 func loadWorkerConfig(path string) (workerFileConfig, error) {
@@ -423,7 +431,15 @@ func buildSupervisor(config workerFileConfig, observer worker.LifecycleObserver)
 		source, err = worker.NewLocalGitSourceWithPolicy(config.RepositorySource.GitBinary, config.RepositorySource.LocalRepositories, resources)
 	case "github_api":
 		github := config.RepositorySource.GitHub
-		broker, brokerErr := worker.NewUnixCredentialBroker(github.CredentialBrokerSocket, time.Duration(github.CredentialBrokerTimeoutSeconds)*time.Second)
+		peerPolicy, policyErr := credentialBrokerPeerPolicy(github.CredentialBrokerPeerIdentity)
+		if policyErr != nil {
+			return nil, policyErr
+		}
+		broker, brokerErr := worker.NewUnixCredentialBroker(worker.UnixCredentialBrokerConfig{
+			SocketPath: github.CredentialBrokerSocket,
+			Timeout:    time.Duration(github.CredentialBrokerTimeoutSeconds) * time.Second,
+			PeerPolicy: peerPolicy,
+		})
 		if brokerErr != nil {
 			return nil, brokerErr
 		}
@@ -479,6 +495,13 @@ func buildSupervisor(config workerFileConfig, observer worker.LifecycleObserver)
 		MaxConsecutiveErrors: config.Runner.MaxConsecutiveErrors,
 		Jitter:               secureJitter,
 	})
+}
+
+func credentialBrokerPeerPolicy(config peerIdentityConfig) (peeridentity.UnixPeerPolicy, error) {
+	if config.Adapter != peeridentity.AdapterUnixPeerCredentialsV1 || config.ExpectedUID == nil || config.ExpectedGID == nil {
+		return peeridentity.UnixPeerPolicy{}, errors.New("worker config: credential broker peer identity requires unix_peer_credentials_v1 plus explicit expected_uid and expected_gid")
+	}
+	return peeridentity.UnixPeerPolicy{ExpectedUID: *config.ExpectedUID, ExpectedGID: *config.ExpectedGID}, nil
 }
 
 func clientLifecycleConfig(config *clientTLSFileConfig) (transporttls.LifecycleConfig, error) {

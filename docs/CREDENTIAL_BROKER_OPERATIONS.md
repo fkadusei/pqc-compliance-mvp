@@ -13,15 +13,27 @@ make build-credential-broker
 ./bin/pqcscan-credential-broker version
 ```
 
-Create a dedicated private runtime directory for the socket and protect the GitHub-generated App private key:
+Create a dedicated private runtime directory for the socket and protect the GitHub-generated App private key. Same-user local development may use `0700`. Production should run the worker and broker as different non-root UIDs with one dedicated primary group used only for this socket; the directory is group-traverse-only and the broker creates the socket as `0660`:
 
 ```bash
 mkdir -p .credential-broker-runtime
 chmod 700 .credential-broker-runtime
 chmod 600 /absolute/private/path/github-app-private-key.pem
+
+# Production example after creating dedicated identities and group:
+chgrp pqcscan-broker-access /run/pqcscan-credential-broker
+chmod 710 /run/pqcscan-credential-broker
+id -u pqcscan-worker
+id -u pqcscan-credential-broker
+id -g pqcscan-worker
+id -g pqcscan-credential-broker
 ```
 
-Copy `config/credential-broker.example.json` outside source control, replace every placeholder, set `listen_socket` inside the private runtime directory, and protect the active configuration. The worker's `credential_broker_socket` must name the same absolute socket. Create a separate private control-plane bearer file for the broker principal; it must match a `credential-broker` principal with only the `credential-broker` role in the local API credential file. This static token is local/evaluation-only.
+Copy `config/credential-broker.example.json` outside source control, replace every placeholder, set `listen_socket` inside the private runtime directory, and protect the active configuration. Schema 3.0.0 requires `worker_peer_identity` with the exact worker UID and primary GID. The worker's `credential_broker_socket` must name the same absolute socket, and its `credential_broker_peer_identity` must contain the exact broker UID and primary GID. Numeric values are deployment inputs, not portable defaults: obtain them from the real runtime accounts or orchestrator security context. Missing fields, unknown adapters, mismatched peers, non-Unix transports, and platforms without supported peer-credential APIs fail closed.
+
+For separated production accounts, configure both processes with the same dedicated socket-access primary GID, but different UIDs. The example values use worker UID `10001`, broker UID `10002`, and shared GID `20000`. A local developer may use their own `id -u` and `id -g` values on both sides. Do not assume container image IDs equal host IDs when user namespaces are enabled; validate the IDs observed at the shared Unix-socket boundary.
+
+Create a separate private control-plane bearer file for the broker principal; it must match a `credential-broker` principal with only the `credential-broker` role in the local API credential file. This static token is local/evaluation-only.
 
 For workload-authenticated control-plane access, use `config/credential-broker.mtls.example.json`. The `mtls` profile requires an exact TLS server name/CA and broker certificate/key, forbids `token_file` and plaintext, sends no bearer header, and is accepted only when the certificate's enrolled SPIFFE identity derives the same organization and `credential-broker` role. See `WORKLOAD_IDENTITY_OPERATIONS.md`.
 
@@ -50,10 +62,13 @@ The evaluation broker caches installation tokens only in memory and refreshes th
 
 ## Security boundary and limitations
 
-- The broker listens only on a private `0600` Unix socket whose parent is a private canonical directory. Existing paths are never replaced.
+- The broker listens only on a canonical Unix socket. It creates the socket as `0660`; the parent must be either same-user `0700` or group-traverse-only `0710`, and no “other” access is allowed. Existing paths are never replaced.
+- Before HTTP reads any request bytes, the broker verifies the connecting worker's kernel-reported UID and primary GID. The worker performs the same check on the broker immediately after connecting and before sending authority. Both checks use the explicit `unix_peer_credentials_v1` adapter and return generic closed errors without observed IDs.
 - Unix-socket access is only a transport boundary. Credential contract 2.0.0 also requires the exact organization, runner, job, lease, attempt, integration, repository, immutable commit, and opaque 256-bit acquisition capability.
 - The control plane stores only the capability's SHA3-384 digest. It authorizes only the current active, unexpired, uncancelled running lease, limits each lease to 32 authorization decisions, and audits both success and denial without the capability.
-- The static bearer profile assumes dedicated local operating-system identities and remains evaluation-only. The implemented mTLS profile authenticates broker-to-control-plane transport; the worker-to-broker Unix socket still requires dedicated process identity and future verified peer/workload enforcement where the deployment separates those trust domains.
+- UID/GID authentication proves the operating-system account at the local kernel boundary, not an executable hash or human identity. Production must use dedicated worker and broker UIDs; sharing either account with unrelated processes expands the trusted peer set. Remote or cross-host broker deployments must replace this adapter with mutually authenticated encrypted service transport rather than forwarding the Unix socket.
+- Windows runtime broker transport is not enabled yet. The project cross-compiles for Windows, but the local hop fails closed until the reviewed named-pipe and service-SID adapter in `WINDOWS_SUPPORT.md` is implemented and tested on Windows.
+- The static bearer profile remains evaluation-only. The implemented mTLS profile independently authenticates broker-to-control-plane transport; Unix peer credentials authenticate the local worker-to-broker hop.
 - The development RSA file is infrastructure authentication material, not target content. Target private-key bodies remain prohibited from scanner evidence and storage.
 - GitHub requests require HTTPS outside explicit loopback tests, refuse redirects, use bounded timeouts/responses, and return only generic errors.
 - A GitHub token delivered before cancellation may remain provider-valid until expiry or explicit provider revocation. Cancellation immediately denies new broker authorizations and stops normal worker use at heartbeat; production also requires provider revocation telemetry and incident controls.
@@ -61,4 +76,4 @@ The evaluation broker caches installation tokens only in memory and refreshes th
 
 ## Deterministic validation
 
-The default test suite uses a mock control plane, mock GitHub, generated local certificates, and private Unix-socket servers; it needs no GitHub account, cloud account, production identity provider, or internet access. Run `make test-local`; `make test-workload-identity` runs the focused TLS 1.3 identity suite. Tests verify exact active-lease authority propagation, capability redaction, authorization denial, mTLS/bearer separation, JWT claims/signatures, private-key file safety, exact repository/permission requests, response-scope validation, lease-isolated cache/concurrency behavior, redirect refusal, request limits, fail-closed audit, and the complete worker-to-broker-to-provider contract. `make postgres-test` adds the real local PostgreSQL/RLS/cancellation path.
+The default test suite uses a mock control plane, mock GitHub, generated local certificates, and private Unix-socket servers; it needs no GitHub account, cloud account, production identity provider, or internet access. Run `make test-local`; `make test-workload-identity` runs the focused TLS 1.3 identity suite. Tests verify mutual UID/GID peer acceptance, substituted-peer rejection before HTTP handling, non-Unix refusal, connection recovery after denial, exact active-lease authority propagation, capability redaction, authorization denial, mTLS/bearer separation, JWT claims/signatures, private-key file safety, exact repository/permission requests, response-scope validation, lease-isolated cache/concurrency behavior, redirect refusal, request limits, fail-closed audit, and the complete worker-to-broker-to-provider contract. `make postgres-test` adds the real local PostgreSQL/RLS/cancellation path.

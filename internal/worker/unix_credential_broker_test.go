@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/example/pqcscan/internal/peeridentity"
 )
 
 func TestUnixCredentialBrokerRequestsOnlyGovernedReadScope(t *testing.T) {
@@ -58,7 +60,7 @@ func TestUnixCredentialBrokerRequestsOnlyGovernedReadScope(t *testing.T) {
 	go func() { _ = server.Serve(listener) }()
 	t.Cleanup(func() { _ = server.Close() })
 
-	broker, err := NewUnixCredentialBroker(socket, 2*time.Second)
+	broker, err := NewUnixCredentialBroker(testUnixCredentialBrokerConfig(socket))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +75,7 @@ func TestUnixCredentialBrokerRejectsPublicOrNonSocketPaths(t *testing.T) {
 	if err := os.Mkdir(public, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := NewUnixCredentialBroker(filepath.Join(public, "missing.sock"), time.Second); err == nil {
+	if _, err := NewUnixCredentialBroker(testUnixCredentialBrokerConfig(filepath.Join(public, "missing.sock"))); err == nil {
 		t.Fatal("missing public broker socket accepted")
 	}
 	private := t.TempDir()
@@ -84,8 +86,45 @@ func TestUnixCredentialBrokerRejectsPublicOrNonSocketPaths(t *testing.T) {
 	if err := os.WriteFile(regular, []byte(strings.Repeat("secret", 4)), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := NewUnixCredentialBroker(regular, time.Second); err == nil {
+	if _, err := NewUnixCredentialBroker(testUnixCredentialBrokerConfig(regular)); err == nil {
 		t.Fatal("regular credential file accepted as a broker socket")
+	}
+}
+
+func TestUnixCredentialBrokerRejectsSubstitutedBrokerIdentity(t *testing.T) {
+	temporaryRoot := os.TempDir()
+	if runtime.GOOS == "darwin" {
+		temporaryRoot = "/private/tmp"
+	}
+	directory, err := os.MkdirTemp(temporaryRoot, "pqc-substituted-broker-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(directory) })
+	if err := os.Chmod(directory, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	socket := filepath.Join(directory, "broker.sock")
+	listener, err := net.Listen("unix", socket)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(socket, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	server := &http.Server{Handler: http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		t.Error("request reached substituted broker handler")
+	})}
+	go func() { _ = server.Serve(listener) }()
+	t.Cleanup(func() { _ = server.Close() })
+	config := testUnixCredentialBrokerConfig(socket)
+	config.PeerPolicy.ExpectedUID++
+	broker, err := NewUnixCredentialBroker(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := broker.Credential(t.Context(), validRepositoryCredentialRequest()); err == nil || !strings.Contains(err.Error(), "request failed") {
+		t.Fatalf("substituted broker identity error=%v", err)
 	}
 }
 
@@ -132,7 +171,7 @@ func TestUnixCredentialBrokerRejectsUntrustedResponses(t *testing.T) {
 	})}
 	go func() { _ = server.Serve(listener) }()
 	t.Cleanup(func() { _ = server.Close() })
-	broker, err := NewUnixCredentialBroker(socket, 2*time.Second)
+	broker, err := NewUnixCredentialBroker(testUnixCredentialBrokerConfig(socket))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -144,5 +183,13 @@ func TestUnixCredentialBrokerRejectsUntrustedResponses(t *testing.T) {
 				t.Fatal("untrusted credential broker response accepted")
 			}
 		})
+	}
+}
+
+func testUnixCredentialBrokerConfig(socket string) UnixCredentialBrokerConfig {
+	return UnixCredentialBrokerConfig{
+		SocketPath: socket,
+		Timeout:    2 * time.Second,
+		PeerPolicy: peeridentity.UnixPeerPolicy{ExpectedUID: uint32(os.Geteuid()), ExpectedGID: uint32(os.Getegid())},
 	}
 }
