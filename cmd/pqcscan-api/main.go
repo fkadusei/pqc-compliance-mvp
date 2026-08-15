@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/tls"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -11,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"runtime"
 	"strconv"
 	"strings"
@@ -21,10 +23,12 @@ import (
 	"github.com/example/pqcscan/internal/controlplane"
 	"github.com/example/pqcscan/internal/execution"
 	"github.com/example/pqcscan/internal/storage/postgres"
+	"github.com/example/pqcscan/internal/transporttls"
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
 const maxCredentialFileBytes = 1 << 20
+const maxWorkloadIdentityFileBytes = 4 << 20
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -36,12 +40,14 @@ func main() {
 }
 
 type serviceConfig struct {
-	listenAddress  string
-	dsn            string
-	authenticator  *controlplane.StaticAuthenticator
-	compatibility  execution.CompatibilityPolicy
-	maxBodyBytes   int64
-	maxJobAttempts uint64
+	listenAddress         string
+	dsn                   string
+	authenticator         controlplane.Authenticator
+	workloadAuthenticator controlplane.WorkloadAuthenticator
+	tlsConfig             *tls.Config
+	compatibility         execution.CompatibilityPolicy
+	maxBodyBytes          int64
+	maxJobAttempts        uint64
 }
 
 func run(ctx context.Context, output io.Writer) error {
@@ -66,19 +72,28 @@ func run(ctx context.Context, output io.Writer) error {
 	if err != nil {
 		return err
 	}
-	handler, err := controlplane.NewServer(controlplane.Config{Authenticator: config.authenticator, Store: store,
+	handler, err := controlplane.NewServer(controlplane.Config{Authenticator: config.authenticator,
+		WorkloadAuthenticator: config.workloadAuthenticator, Store: store,
 		Compatibility: config.compatibility, MaxBodyBytes: config.maxBodyBytes, MaxJobAttempts: config.maxJobAttempts})
 	if err != nil {
 		return err
 	}
 	server := &http.Server{Addr: config.listenAddress, Handler: newServiceHandler(handler, database), ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout: 20 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second,
-		MaxHeaderBytes: 32 << 10}
+		MaxHeaderBytes: 32 << 10, TLSConfig: config.tlsConfig}
 
 	serverErrors := make(chan error, 1)
 	go func() {
-		fmt.Fprintf(output, "pqcscan-api %s listening on %s\n", app.Version, config.listenAddress)
-		serverErrors <- server.ListenAndServe()
+		protocol := "http"
+		if config.tlsConfig != nil {
+			protocol = "https"
+		}
+		fmt.Fprintf(output, "pqcscan-api %s listening on %s://%s\n", app.Version, protocol, config.listenAddress)
+		if config.tlsConfig != nil {
+			serverErrors <- server.ListenAndServeTLS("", "")
+		} else {
+			serverErrors <- server.ListenAndServe()
+		}
 	}()
 	select {
 	case err := <-serverErrors:
@@ -98,9 +113,6 @@ func run(ctx context.Context, output io.Writer) error {
 
 func loadConfig() (serviceConfig, error) {
 	listenAddress := envOrDefault("PQC_API_LISTEN", "127.0.0.1:8080")
-	if err := validateListenAddress(listenAddress, os.Getenv("PQC_API_ALLOW_PLAINTEXT_NON_LOOPBACK") == "true"); err != nil {
-		return serviceConfig{}, err
-	}
 	dsn := strings.TrimSpace(os.Getenv("PQC_POSTGRES_APP_DSN"))
 	if dsn == "" {
 		return serviceConfig{}, errors.New("PQC_POSTGRES_APP_DSN is required")
@@ -113,10 +125,46 @@ func loadConfig() (serviceConfig, error) {
 	if err != nil {
 		return serviceConfig{}, err
 	}
-	authenticator, err := controlplane.NewStaticAuthenticator(credentials)
-	for index := range credentials {
-		credentials[index].Token = ""
+	defer func() {
+		for index := range credentials {
+			credentials[index].Token = ""
+		}
+	}()
+	var workloadAuthenticator controlplane.WorkloadAuthenticator
+	var serverTLS *tls.Config
+	workloadIdentityPath := strings.TrimSpace(os.Getenv("PQC_API_MTLS_IDENTITIES_FILE"))
+	tlsCertificatePath := strings.TrimSpace(os.Getenv("PQC_API_TLS_CERT_FILE"))
+	tlsPrivateKeyPath := strings.TrimSpace(os.Getenv("PQC_API_TLS_KEY_FILE"))
+	tlsClientCAPath := strings.TrimSpace(os.Getenv("PQC_API_TLS_CLIENT_CA_FILE"))
+	mtlsValues := []string{workloadIdentityPath, tlsCertificatePath, tlsPrivateKeyPath, tlsClientCAPath}
+	configuredMTLSValues := 0
+	for _, value := range mtlsValues {
+		if value != "" {
+			configuredMTLSValues++
+		}
 	}
+	if configuredMTLSValues != 0 && configuredMTLSValues != len(mtlsValues) {
+		return serviceConfig{}, errors.New("mTLS workload identity requires identities, server certificate, private key, and client CA files together")
+	}
+	if configuredMTLSValues == len(mtlsValues) {
+		for _, credential := range credentials {
+			if credential.Principal.Type != controlplane.PrincipalUser {
+				return serviceConfig{}, errors.New("mTLS workload identity mode forbids static runner and credential-broker tokens")
+			}
+		}
+		workloadAuthenticator, err = loadWorkloadAuthenticator(workloadIdentityPath)
+		if err != nil {
+			return serviceConfig{}, err
+		}
+		serverTLS, err = transporttls.LoadServer(tlsCertificatePath, tlsPrivateKeyPath, tlsClientCAPath)
+		if err != nil {
+			return serviceConfig{}, err
+		}
+	}
+	if err := validateListenAddress(listenAddress, os.Getenv("PQC_API_ALLOW_PLAINTEXT_NON_LOOPBACK") == "true", serverTLS != nil); err != nil {
+		return serviceConfig{}, err
+	}
+	authenticator, err := controlplane.NewStaticAuthenticator(credentials)
 	if err != nil {
 		return serviceConfig{}, err
 	}
@@ -132,7 +180,8 @@ func loadConfig() (serviceConfig, error) {
 	if err != nil {
 		return serviceConfig{}, err
 	}
-	return serviceConfig{listenAddress: listenAddress, dsn: dsn, authenticator: authenticator, maxBodyBytes: maxBodyBytes,
+	return serviceConfig{listenAddress: listenAddress, dsn: dsn, authenticator: authenticator,
+		workloadAuthenticator: workloadAuthenticator, tlsConfig: serverTLS, maxBodyBytes: maxBodyBytes,
 		maxJobAttempts: uint64(maxJobAttempts),
 		compatibility: execution.CompatibilityPolicy{
 			ResultSchemaVersions: splitList(envOrDefault("PQC_API_RESULT_SCHEMA_VERSIONS", execution.ResultSchemaVersion)),
@@ -140,6 +189,45 @@ func loadConfig() (serviceConfig, error) {
 			RunnerVersions:       splitList(envOrDefault("PQC_API_RUNNER_VERSIONS", app.Version)),
 			MaxClockSkew:         time.Duration(clockSkewSeconds) * time.Second,
 		}}, nil
+}
+
+type workloadIdentityFile struct {
+	SchemaVersion string                          `json:"schema_version"`
+	TrustDomain   string                          `json:"trust_domain"`
+	Identities    []controlplane.WorkloadIdentity `json:"identities"`
+}
+
+func loadWorkloadAuthenticator(path string) (controlplane.WorkloadAuthenticator, error) {
+	absolute, err := filepath.Abs(strings.TrimSpace(path))
+	if err != nil || strings.TrimSpace(path) == "" {
+		return nil, errors.New("resolve workload identity file")
+	}
+	before, err := os.Lstat(absolute)
+	if err != nil || !before.Mode().IsRegular() || before.Mode()&os.ModeSymlink != 0 || before.Size() < 1 || before.Size() > maxWorkloadIdentityFileBytes {
+		return nil, errors.New("workload identity file must be bounded, regular, and non-symlink")
+	}
+	if runtime.GOOS != "windows" && before.Mode().Perm()&0o022 != 0 {
+		return nil, errors.New("workload identity file must not be group/other writable")
+	}
+	file, err := os.Open(absolute)
+	if err != nil {
+		return nil, fmt.Errorf("open workload identity file: %w", err)
+	}
+	defer file.Close()
+	after, err := file.Stat()
+	if err != nil || !os.SameFile(before, after) {
+		return nil, errors.New("workload identity file changed during validation")
+	}
+	decoder := json.NewDecoder(io.LimitReader(file, maxWorkloadIdentityFileBytes+1))
+	decoder.DisallowUnknownFields()
+	var document workloadIdentityFile
+	if err := decoder.Decode(&document); err != nil {
+		return nil, fmt.Errorf("decode workload identity file: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) || document.SchemaVersion != controlplane.WorkloadIdentitySchemaVersion {
+		return nil, errors.New("workload identity file has trailing data or unsupported schema")
+	}
+	return controlplane.NewMTLSWorkloadAuthenticator(document.TrustDomain, document.Identities, time.Now)
 }
 
 type credentialFile struct {
@@ -197,14 +285,14 @@ func loadCredentials(path string) ([]controlplane.StaticCredential, error) {
 	return credentials, nil
 }
 
-func validateListenAddress(address string, allowNonLoopback bool) error {
+func validateListenAddress(address string, allowNonLoopback, tlsEnabled bool) error {
 	host, _, err := net.SplitHostPort(address)
 	if err != nil {
 		return fmt.Errorf("PQC_API_LISTEN must be host:port: %w", err)
 	}
 	ip := net.ParseIP(host)
 	loopback := ip != nil && ip.IsLoopback()
-	if !loopback && !allowNonLoopback {
+	if !loopback && !tlsEnabled && !allowNonLoopback {
 		return errors.New("non-loopback plaintext API binding requires PQC_API_ALLOW_PLAINTEXT_NON_LOOPBACK=true and a trusted TLS-terminating network boundary")
 	}
 	return nil

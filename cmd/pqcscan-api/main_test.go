@@ -58,20 +58,48 @@ func TestLoadCredentialsRejectsUnknownFieldsAndWeakTokens(t *testing.T) {
 	}
 }
 
+func TestLoadWorkloadAuthenticatorRequiresStrictStableRegistry(t *testing.T) {
+	directory := t.TempDir()
+	path := filepath.Join(directory, "workloads.json")
+	body := `{"schema_version":"1.0.0","trust_domain":"pqcscan.test","identities":[{"spiffe_id":"spiffe://pqcscan.test/organizations/org-001/runners/runner-001","certificate_sha384":"` + strings.Repeat("0", 96) + `"}]}`
+	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := loadWorkloadAuthenticator(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(path, 0o666); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := loadWorkloadAuthenticator(path); err == nil {
+		t.Fatal("group/other-writable identity registry accepted")
+	}
+	link := filepath.Join(directory, "workloads-link.json")
+	if err := os.Symlink(path, link); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := loadWorkloadAuthenticator(link); err == nil {
+		t.Fatal("symlink identity registry accepted")
+	}
+}
+
 func TestValidateListenAddress(t *testing.T) {
 	for _, address := range []string{"127.0.0.1:8080", "[::1]:8080"} {
-		if err := validateListenAddress(address, false); err != nil {
+		if err := validateListenAddress(address, false, false); err != nil {
 			t.Fatalf("loopback address %q rejected: %v", address, err)
 		}
 	}
-	if err := validateListenAddress("0.0.0.0:8080", false); err == nil {
+	if err := validateListenAddress("0.0.0.0:8080", false, false); err == nil {
 		t.Fatal("non-loopback plaintext binding accepted implicitly")
 	}
-	if err := validateListenAddress("0.0.0.0:8080", true); err != nil {
+	if err := validateListenAddress("0.0.0.0:8080", true, false); err != nil {
 		t.Fatalf("explicit non-loopback binding rejected: %v", err)
 	}
-	if err := validateListenAddress("localhost:8080", false); err == nil {
+	if err := validateListenAddress("localhost:8080", false, false); err == nil {
 		t.Fatal("hostname listener accepted without explicit trusted-boundary acknowledgement")
+	}
+	if err := validateListenAddress("0.0.0.0:8080", false, true); err != nil {
+		t.Fatalf("non-loopback TLS binding rejected: %v", err)
 	}
 }
 

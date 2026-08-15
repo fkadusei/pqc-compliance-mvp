@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Added portable TLS 1.3 mutual authentication for runner and credential-broker control-plane clients with exact server trust/name validation, no ambient proxy or bearer fallback, and stable permission-checked certificate/key loading.
+- Added strict enrolled workload identities that derive tenant and runner/broker role from one verified SPIFFE URI SAN plus an exact SHA-384 certificate fingerprint. Workload routes reject mixed bearer/mTLS authority, extra SANs, wrong EKU, expired/unverified certificates, tenant substitution, and role confusion.
+- Added generated-CA end-to-end and adversarial tests, focused `make test-workload-identity` validation, mTLS configuration examples, operations guidance, and ADR 0045. Production still requires approved automated certificate issuance/renewal/revocation, non-exportable TLS/result/App keys, and user OIDC.
+- Fixed the tracked executable mode of the PostgreSQL initialization script so a genuinely fresh Docker volume creates the restricted runtime role and applies all checksummed migrations before integration tests run.
+
 - Added repository credential contract 2.0 with exact organization, runner, job, lease, attempt, integration, repository, immutable-commit, and 256-bit acquisition-capability binding. PostgreSQL persists only the SHA3-384 capability digest, enforces active/unexpired/uncancelled authority and a 32-use ceiling, and audits authorization/denial without secrets.
 - Added a separately authenticated credential-broker control-plane authorization endpoint, worker authority propagation, full-lease provider-token cache isolation, cancellation denial, strict role/tenant enforcement, migrations 013–014, ADR 0044, and adversarial/live PostgreSQL coverage.
 - Added a permanent `make test-local` cloud-free release gate plus documented local/production adapter profiles. The same schemas, authorization, scanner, policy, and result logic run locally; production replaces only development identity, transport, key-custody, audit, provider, database, and packaging adapters.

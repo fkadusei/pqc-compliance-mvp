@@ -26,6 +26,7 @@ import (
 	"github.com/example/pqcscan/internal/app"
 	"github.com/example/pqcscan/internal/engine"
 	"github.com/example/pqcscan/internal/execution"
+	"github.com/example/pqcscan/internal/transporttls"
 	"github.com/example/pqcscan/internal/worker"
 )
 
@@ -223,11 +224,20 @@ type workerFileConfig struct {
 }
 
 type controlPlaneFileConfig struct {
-	BaseURL                string `json:"base_url"`
-	AllowPlaintextLoopback bool   `json:"allow_plaintext_loopback"`
-	TokenFile              string `json:"token_file"`
-	RequestTimeoutSeconds  int    `json:"request_timeout_seconds"`
-	MaxResponseBytes       int64  `json:"max_response_bytes"`
+	BaseURL                string               `json:"base_url"`
+	AllowPlaintextLoopback bool                 `json:"allow_plaintext_loopback"`
+	Authentication         string               `json:"authentication,omitempty"`
+	TokenFile              string               `json:"token_file,omitempty"`
+	TLS                    *clientTLSFileConfig `json:"tls,omitempty"`
+	RequestTimeoutSeconds  int                  `json:"request_timeout_seconds"`
+	MaxResponseBytes       int64                `json:"max_response_bytes"`
+}
+
+type clientTLSFileConfig struct {
+	CertificateFile string `json:"certificate_file"`
+	PrivateKeyFile  string `json:"private_key_file"`
+	ServerCAFile    string `json:"server_ca_file"`
+	ServerName      string `json:"server_name"`
 }
 
 type runnerFileConfig struct {
@@ -356,13 +366,42 @@ func buildSupervisor(config workerFileConfig, observer worker.LifecycleObserver)
 			return nil, errors.New("worker config: GitHub and credential broker timeouts are outside reviewed bounds")
 		}
 	}
-	tokenSource, err := worker.NewFileTokenSource(config.ControlPlane.TokenFile)
-	if err != nil {
-		return nil, err
-	}
 	requestTimeout := time.Duration(config.ControlPlane.RequestTimeoutSeconds) * time.Second
+	authentication := config.ControlPlane.Authentication
+	if authentication == "" {
+		authentication = worker.HTTPAuthenticationDevelopmentBearer
+	}
+	client := &http.Client{Timeout: requestTimeout}
+	var tokenSource worker.TokenSource
+	var err error
+	switch authentication {
+	case worker.HTTPAuthenticationDevelopmentBearer:
+		if config.ControlPlane.TLS != nil {
+			return nil, errors.New("worker config: development_bearer must not include an mTLS client configuration")
+		}
+		tokenSource, err = worker.NewFileTokenSource(config.ControlPlane.TokenFile)
+		if err != nil {
+			return nil, err
+		}
+	case worker.HTTPAuthenticationMTLS:
+		if config.ControlPlane.TLS == nil || strings.TrimSpace(config.ControlPlane.TokenFile) != "" {
+			return nil, errors.New("worker config: mtls requires TLS certificate settings and forbids token_file")
+		}
+		tlsConfig, tlsErr := transporttls.LoadClient(config.ControlPlane.TLS.CertificateFile, config.ControlPlane.TLS.PrivateKeyFile,
+			config.ControlPlane.TLS.ServerCAFile, config.ControlPlane.TLS.ServerName)
+		if tlsErr != nil {
+			return nil, tlsErr
+		}
+		transport, transportErr := transporttls.NewHTTPTransport(tlsConfig)
+		if transportErr != nil {
+			return nil, transportErr
+		}
+		client.Transport = transport
+	default:
+		return nil, errors.New("worker config: control-plane authentication must be development_bearer or mtls")
+	}
 	control, err := worker.NewHTTPControlPlane(worker.HTTPControlPlaneConfig{
-		BaseURL: config.ControlPlane.BaseURL, Client: &http.Client{Timeout: requestTimeout}, TokenSource: tokenSource,
+		BaseURL: config.ControlPlane.BaseURL, Client: client, Authentication: authentication, TokenSource: tokenSource,
 		AllowPlaintextLoopback: config.ControlPlane.AllowPlaintextLoopback, MaxResponseBytes: config.ControlPlane.MaxResponseBytes,
 	})
 	if err != nil {

@@ -19,11 +19,17 @@ import (
 
 const defaultHTTPResponseBytes int64 = 4 << 20
 
+const (
+	HTTPAuthenticationDevelopmentBearer = "development_bearer"
+	HTTPAuthenticationMTLS              = "mtls"
+)
+
 type TokenSource func(context.Context) (string, error)
 
 type HTTPControlPlaneConfig struct {
 	BaseURL                string
 	Client                 *http.Client
+	Authentication         string
 	TokenSource            TokenSource
 	AllowPlaintextLoopback bool
 	MaxResponseBytes       int64
@@ -32,6 +38,7 @@ type HTTPControlPlaneConfig struct {
 type HTTPControlPlane struct {
 	baseURL          *url.URL
 	client           *http.Client
+	authentication   string
 	tokenSource      TokenSource
 	maxResponseBytes int64
 }
@@ -52,8 +59,18 @@ func NewHTTPControlPlane(config HTTPControlPlaneConfig) (*HTTPControlPlane, erro
 	if config.Client == nil || config.Client.Timeout <= 0 || config.Client.Timeout > 2*time.Minute {
 		return nil, errors.New("worker HTTP client: a client timeout greater than zero and at most two minutes is required")
 	}
-	if config.TokenSource == nil {
-		return nil, errors.New("worker HTTP client: token source is required")
+	authentication := config.Authentication
+	if authentication == "" {
+		authentication = HTTPAuthenticationDevelopmentBearer
+	}
+	if authentication == HTTPAuthenticationDevelopmentBearer && config.TokenSource == nil {
+		return nil, errors.New("worker HTTP client: development bearer authentication requires a token source")
+	}
+	if authentication == HTTPAuthenticationMTLS && (config.TokenSource != nil || baseURL.Scheme != "https" || config.AllowPlaintextLoopback) {
+		return nil, errors.New("worker HTTP client: mTLS requires HTTPS and must not configure bearer or plaintext authority")
+	}
+	if authentication != HTTPAuthenticationDevelopmentBearer && authentication != HTTPAuthenticationMTLS {
+		return nil, errors.New("worker HTTP client: authentication must be development_bearer or mtls")
 	}
 	maxBytes := config.MaxResponseBytes
 	if maxBytes == 0 {
@@ -67,7 +84,8 @@ func NewHTTPControlPlane(config HTTPControlPlaneConfig) (*HTTPControlPlane, erro
 		return http.ErrUseLastResponse
 	}
 	baseURL.Path = ""
-	return &HTTPControlPlane{baseURL: baseURL, client: &clientCopy, tokenSource: config.TokenSource, maxResponseBytes: maxBytes}, nil
+	return &HTTPControlPlane{baseURL: baseURL, client: &clientCopy, authentication: authentication,
+		tokenSource: config.TokenSource, maxResponseBytes: maxBytes}, nil
 }
 
 func (control *HTTPControlPlane) Lease(ctx context.Context, request LeaseRequest) (*LeaseGrant, error) {
@@ -222,14 +240,16 @@ func (control *HTTPControlPlane) post(ctx context.Context, path string, value an
 	if err != nil {
 		return nil, fmt.Errorf("worker HTTP client: create request: %w", err)
 	}
-	token, err := control.tokenSource(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("worker HTTP client: load authentication token: %w", err)
+	if control.authentication == HTTPAuthenticationDevelopmentBearer {
+		token, err := control.tokenSource(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("worker HTTP client: load authentication token: %w", err)
+		}
+		if len(token) < 32 || len(token) > 4096 || strings.TrimSpace(token) != token || strings.ContainsAny(token, " \t\r\n") {
+			return nil, errors.New("worker HTTP client: token source returned an invalid token")
+		}
+		request.Header.Set("Authorization", "Bearer "+token)
 	}
-	if len(token) < 32 || len(token) > 4096 || strings.TrimSpace(token) != token || strings.ContainsAny(token, " \t\r\n") {
-		return nil, errors.New("worker HTTP client: token source returned an invalid token")
-	}
-	request.Header.Set("Authorization", "Bearer "+token)
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("Accept", "application/json")
 	response, err := control.client.Do(request)
