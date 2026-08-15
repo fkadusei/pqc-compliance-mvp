@@ -1,0 +1,4 @@
+project_id                   = "pqcscan-qualification"
+location                     = "us-east1"
+protection_level             = "SOFTWARE"
+worker_service_account_email = "pqcscan-worker@pqcscan-qualification.iam.gserviceaccount.com"

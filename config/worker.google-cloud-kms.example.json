@@ -1,0 +1,77 @@
+{
+  "schema_version": "1.0.0",
+  "control_plane": {
+    "base_url": "https://pqc-control.example.com",
+    "allow_plaintext_loopback": false,
+    "authentication": "mtls",
+    "tls": {
+      "certificate_file": "/run/pqcscan-identity/tls.crt",
+      "private_key_file": "/run/pqcscan-identity/tls.key",
+      "server_ca_file": "/run/pqcscan-identity/ca.crt",
+      "server_name": "pqc-control.example.com",
+      "expected_spiffe_id": "spiffe://example.com/pqcscan/control-plane",
+      "reload_interval_seconds": 30,
+      "refresh_before_seconds": 300,
+      "max_staleness_seconds": 60
+    },
+    "request_timeout_seconds": 30,
+    "max_response_bytes": 4194304
+  },
+  "runner": {
+    "id": "runner-gcp-001",
+    "mode": "managed",
+    "lease_ttl_seconds": 300,
+    "heartbeat_interval_seconds": 60,
+    "poll_interval_milliseconds": 5000,
+    "initial_error_backoff_milliseconds": 1000,
+    "maximum_error_backoff_milliseconds": 60000,
+    "shutdown_grace_seconds": 30,
+    "shutdown_abort_wait_seconds": 5,
+    "max_consecutive_errors": 10
+  },
+  "storage": {
+    "workspace_root": "/var/lib/pqcscan/workspaces",
+    "outbox_directory": "/var/lib/pqcscan/outbox",
+    "outbox_max_entries": 100
+  },
+  "resources": {
+    "max_job_runtime_seconds": 900,
+    "max_workspace_files": 50000,
+    "max_workspace_file_bytes": 52428800,
+    "max_workspace_bytes": 536870912,
+    "max_outbox_file_bytes": 8388608,
+    "max_outbox_bytes": 268435456
+  },
+  "health": {
+    "listen_address": "127.0.0.1:9090",
+    "allow_non_loopback": false
+  },
+  "signing": {
+    "adapter": "google_cloud_kms",
+    "google_cloud_kms": {
+      "initialization_timeout_seconds": 30,
+      "operation_timeout_seconds": 10,
+      "ml_dsa_65": {
+        "registered_key_id": "runner-gcp-001-ml-dsa-65-v1",
+        "crypto_key_version": "projects/pqcscan-production/locations/us-east1/keyRings/pqcscan-results/cryptoKeys/result-ml-dsa-65/cryptoKeyVersions/1",
+        "protection_level": "HSM"
+      },
+      "ed25519": {
+        "registered_key_id": "runner-gcp-001-ed25519-v1",
+        "crypto_key_version": "projects/pqcscan-production/locations/us-east1/keyRings/pqcscan-results/cryptoKeys/result-ed25519/cryptoKeyVersions/1",
+        "protection_level": "HSM"
+      }
+    }
+  },
+  "repository_source": {
+    "adapter": "local_git",
+    "git_binary": "git",
+    "local_repositories": [
+      {
+        "integration_id": "mirror-001",
+        "repository_id": "example/payments",
+        "path": "/srv/pqcscan-mirrors/payments.git"
+      }
+    ]
+  }
+}

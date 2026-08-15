@@ -4,7 +4,6 @@ package awskms
 
 import (
 	"context"
-	"crypto/sha3"
 	"crypto/x509/pkix"
 	"encoding/asn1"
 	"errors"
@@ -17,6 +16,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/kms"
 	"github.com/aws/aws-sdk-go-v2/service/kms/types"
 	"github.com/example/pqcscan/internal/execution"
+	"github.com/example/pqcscan/internal/keyprovider/fips204"
 	"github.com/example/pqcscan/internal/worker"
 )
 
@@ -208,21 +208,7 @@ func parseSubjectPublicKey(der []byte, expectedOID asn1.ObjectIdentifier) ([]byt
 // externalMu implements the pure ML-DSA message representative from FIPS 204:
 // mu = SHAKE256(SHAKE256(pk, 64) || 0 || len(ctx) || ctx || message, 64).
 func externalMu(publicKey, signatureContext, message []byte) ([]byte, error) {
-	if len(signatureContext) > 255 {
-		return nil, errors.New("AWS KMS custody: ML-DSA context exceeds the FIPS 204 bound")
-	}
-	tr := make([]byte, 64)
-	publicHash := sha3.NewSHAKE256()
-	_, _ = publicHash.Write(publicKey)
-	_, _ = publicHash.Read(tr)
-	mu := make([]byte, 64)
-	messageHash := sha3.NewSHAKE256()
-	_, _ = messageHash.Write(tr)
-	_, _ = messageHash.Write([]byte{0, byte(len(signatureContext))})
-	_, _ = messageHash.Write(signatureContext)
-	_, _ = messageHash.Write(message)
-	_, _ = messageHash.Read(mu)
-	return mu, nil
+	return fips204.ExternalMu(publicKey, signatureContext, message)
 }
 
 var _ worker.ResultCustodyKey = (*Key)(nil)

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Added an explicit Google Cloud KMS worker-result adapter for exact `PQ_SIGN_ML_DSA_65_EXTERNAL_MU` and `EC_SIGN_ED25519` CryptoKeyVersions. Startup pins parent purpose, provider-generated origin, enabled state, algorithm, protection level, public format and checksum; signing requires CRC32C-confirmed requests/responses and final local hybrid verification.
+- Moved the FIPS 204 external-mu transformation into a provider-neutral package shared by AWS and Google adapters. Added strict no-fallback worker configuration, Application Default Credentials, SDK cleanup, cloud-free adversarial/conformance coverage, focused race and Windows cross-build gates, and an opt-in real-provider test that fails on missing configuration.
+- Added a destruction-protected Terraform qualification scaffold with two signing-only keys, an exact four-permission custom role on those keys, no service-account-key creation, a cloud-free guardrail test, ADR 0050, qualification/operations guidance, and updated HLD/LLD/deployment/TODO documentation. An authorized live Google Cloud qualification is not yet claimed.
+
 - Added mutual worker-to-credential-broker Unix peer authentication. The broker rejects unexpected worker UID/GID credentials before HTTP parsing, and the worker rejects a substituted broker immediately after connect and before sending lease authority.
 - Added a provider-neutral peer-verifier/listener contract with Linux `SO_PEERCRED`, macOS/FreeBSD `LOCAL_PEERCRED`, generic closed errors, unsupported-platform refusal, separate production UID/shared-group socket permissions, adversarial tests, strict broker schema 3.0.0 configuration, and ADR 0047.
 - Reserved an explicit fail-closed Windows peer-identity extension, added a full-project `windows/amd64` cross-compilation CI gate, and documented the future named-pipe, service-SID, SDDL, impersonation, anti-squatting, and real-Windows test requirements without claiming runtime support.

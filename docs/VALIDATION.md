@@ -1,5 +1,11 @@
 # Validation Record
 
+## Unreleased Google Cloud KMS signing adapter and qualification harness — 2026-08-15
+
+The cloud-free `google_cloud_kms` conformance suite now proves exact CryptoKeyVersion pinning, parent/version/algorithm/protection checks, imported-material rejection, raw NIST PQC and DER Ed25519 public-key handling, CRC32C request and response integrity, FIPS 204 external-mu preservation, pure Ed25519 behavior, malformed/substituted response rejection, and complete local hybrid verification. The worker loads the official SDK only under explicit Google configuration, uses Application Default Credentials, has no credential-file field or provider fallback, and closes the client during worker shutdown.
+
+`make test-google-cloud-kms-live` is a deliberately opt-in real-provider gate. Missing key-version or protection settings fail rather than skip. The destruction-protected Terraform qualification module has a cloud-free guardrail test for two signing-only keys, exact algorithms, four worker permissions, and absence of service-account-key creation or key administration. No authorized live Google Cloud result is claimed yet.
+
 ## Unreleased AWS KMS live-qualification harness — 2026-08-15
 
 The AWS KMS ML-DSA-65 plus Ed25519 result-signing adapter now has a deliberately opt-in live qualification gate. `make test-aws-kms-live` loads temporary workload credentials through the standard AWS SDK chain, resolves two immutable key ARNs, applies the production metadata and public-key checks, signs one canonical lease-bound result, and verifies the complete hybrid submission locally. When explicitly selected, missing configuration fails the run rather than silently skipping it. Ordinary `make test-local`, CI, and cloud-free signing-custody tests make no AWS calls.

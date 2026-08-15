@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -15,6 +16,7 @@ import (
 	"time"
 
 	"github.com/example/pqcscan/internal/execution"
+	"github.com/example/pqcscan/internal/keyprovider/gcpkms"
 	"github.com/example/pqcscan/internal/peeridentity"
 	"github.com/example/pqcscan/internal/worker"
 )
@@ -150,6 +152,58 @@ func TestAWSKMSRegionAndARNValidationFailsClosed(t *testing.T) {
 	}
 	if !validAWSRegion("us-east-1") || !kmsKeyARNMatchesRegion("arn:aws:kms:us-east-1:111122223333:key/one", "us-east-1") {
 		t.Fatal("valid AWS KMS region and immutable key ARN rejected")
+	}
+}
+
+func TestGoogleCloudKMSWorkerExampleUsesOnlyImmutableKeyVersions(t *testing.T) {
+	config, err := loadWorkerConfig(filepath.Join("..", "..", "config", "worker.google-cloud-kms.example.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	settings := config.Signing.GoogleCloudKMS
+	if config.Signing.Adapter != "google_cloud_kms" || config.Signing.DevelopmentKeyFile != "" || config.Signing.AWSKMS != nil || settings == nil ||
+		!gcpkms.ValidKeyVersionName(settings.MLDSA65.KeyVersionName) || !gcpkms.ValidKeyVersionName(settings.Ed25519.KeyVersionName) ||
+		!validGoogleCloudProtectionLevel(settings.MLDSA65.ProtectionLevel) || !validGoogleCloudProtectionLevel(settings.Ed25519.ProtectionLevel) ||
+		settings.MLDSA65.RegisteredKeyID == settings.Ed25519.RegisteredKeyID || settings.MLDSA65.KeyVersionName == settings.Ed25519.KeyVersionName {
+		t.Fatalf("invalid Google Cloud KMS worker example: %+v", config.Signing)
+	}
+	encoded, err := json.Marshal(config.Signing)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, forbidden := range []string{"private_key", "seed", "client_secret", "service_account_key", "credential_file"} {
+		if strings.Contains(strings.ToLower(string(encoded)), forbidden) {
+			t.Fatalf("Google Cloud KMS example contains forbidden credential field %q", forbidden)
+		}
+	}
+}
+
+func TestGoogleCloudKMSProtectionValidationFailsClosed(t *testing.T) {
+	for _, invalid := range []string{"", "software", "EXTERNAL", "EXTERNAL_VPC", " HSM", "HSM "} {
+		if validGoogleCloudProtectionLevel(invalid) {
+			t.Fatalf("unsafe Google Cloud KMS protection level accepted: %q", invalid)
+		}
+	}
+	for _, valid := range []string{"SOFTWARE", "HSM", "HSM_SINGLE_TENANT"} {
+		if !validGoogleCloudProtectionLevel(valid) {
+			t.Fatalf("supported protection level rejected: %q", valid)
+		}
+	}
+}
+
+type testCloser func() error
+
+func (close testCloser) Close() error { return close() }
+
+func TestRuntimeResourcesCloseProviderClientsInReverseOrder(t *testing.T) {
+	var order []int
+	resources := &runtimeResources{}
+	resources.Add(testCloser(func() error { order = append(order, 1); return nil }))
+	resources.Add(testCloser(func() error { order = append(order, 2); return errors.New("bounded close failure") }))
+	resources.Close()
+	resources.Close()
+	if len(order) != 2 || order[0] != 2 || order[1] != 1 {
+		t.Fatalf("close order=%v", order)
 	}
 }
 
