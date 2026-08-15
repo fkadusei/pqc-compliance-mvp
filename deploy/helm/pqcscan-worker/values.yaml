@@ -1,0 +1,21 @@
+platformProfile: kubernetes
+
+namespace:
+  create: true
+
+image:
+  repository: ghcr.io/fkadusei/pqcscan-worker
+  digest: sha256:c9d77102ec25ed7aa8a0b40abff82dd6380acd122100032f39b225fa52ddcea2
+  pullPolicy: IfNotPresent
+
+imagePullSecrets:
+  - name: pqcscan-worker-registry
+
+config:
+  existingConfigMap: pqcscan-worker-config
+
+runtimeClassName: pqcscan-sandbox
+
+storage:
+  className: pqcscan-encrypted
+  size: 1Gi

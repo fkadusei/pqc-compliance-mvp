@@ -1,0 +1,4 @@
+# The release authority is deliberately not configurable in this foundation.
+# A different product repository or trust domain requires a reviewed chart
+# version, not an ungoverned values override.
+{}
