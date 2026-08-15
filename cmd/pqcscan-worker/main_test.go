@@ -119,6 +119,40 @@ func TestGitHubWorkerExampleUsesStrictGovernedConfiguration(t *testing.T) {
 	}
 }
 
+func TestAWSKMSWorkerExampleUsesOnlyImmutableKeyHandles(t *testing.T) {
+	config, err := loadWorkerConfig(filepath.Join("..", "..", "config", "worker.aws-kms.example.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	settings := config.Signing.AWSKMS
+	if config.Signing.Adapter != "aws_kms" || config.Signing.DevelopmentKeyFile != "" || settings == nil ||
+		!validAWSRegion(settings.Region) || !kmsKeyARNMatchesRegion(settings.MLDSA65.KMSKeyARN, settings.Region) ||
+		!kmsKeyARNMatchesRegion(settings.Ed25519.KMSKeyARN, settings.Region) ||
+		settings.MLDSA65.RegisteredKeyID == settings.Ed25519.RegisteredKeyID || settings.MLDSA65.KMSKeyARN == settings.Ed25519.KMSKeyARN {
+		t.Fatalf("invalid AWS KMS worker example: %+v", config.Signing)
+	}
+	encoded, err := json.Marshal(config.Signing)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, forbidden := range []string{"access_key", "secret_key", "private_key", "seed", "credential"} {
+		if strings.Contains(strings.ToLower(string(encoded)), forbidden) {
+			t.Fatalf("AWS KMS example contains forbidden credential field %q", forbidden)
+		}
+	}
+}
+
+func TestAWSKMSRegionAndARNValidationFailsClosed(t *testing.T) {
+	if validAWSRegion("us-east-1/../../") || validAWSRegion(" us-east-1") ||
+		kmsKeyARNMatchesRegion("arn:aws:kms:us-west-2:111122223333:key/one", "us-east-1") ||
+		kmsKeyARNMatchesRegion("arn:aws:kms:us-east-1:111122223333:alias/mutable", "us-east-1") {
+		t.Fatal("unsafe AWS KMS region or ARN accepted")
+	}
+	if !validAWSRegion("us-east-1") || !kmsKeyARNMatchesRegion("arn:aws:kms:us-east-1:111122223333:key/one", "us-east-1") {
+		t.Fatal("valid AWS KMS region and immutable key ARN rejected")
+	}
+}
+
 func TestCredentialBrokerPeerIdentityConfigurationIsExplicitAndClosed(t *testing.T) {
 	uid, gid := uint32(os.Geteuid()), uint32(os.Getegid())
 	for name, config := range map[string]peerIdentityConfig{
