@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added a cloud-free continuous-discovery foundation with strict repository-event and tenant-bound observation schemas, authenticate-before-normalize identity stamping, immutable repository/ref/commit validation, SHA3-384 observation/state identities, exact replay idempotency, conflict and chronology rejection, deterministic `NEW`/`CHANGED`/`UNCHANGED` reconciliation, bounded simulation storage, adversarial/fuzz tests, ADR 0056, and operations documentation. Production webhook verification, PostgreSQL persistence, transactional scan-intent creation, rate limits, and later lifecycle states remain explicit follow-up work.
+
 - Added a review-first AWS development-account CloudFormation baseline with a parameterized USD 20 monthly budget, actual and forecast email notifications, retained private CloudTrail storage, multi-region management-event logging, log-file validation, cloud-free guardrail tests, and documented cost, identity, retention, and deployment boundaries. The baseline does not enable paid security services, create IAM users/access keys, or deploy automatically.
 
 - Added a modular fail-closed Sigstore Kubernetes signature-admission overlay that pins the worker release workflow identity, corrects the deployment's GHCR repository, opts in only the worker namespace, uses an operator-provided pull credential without mounting it, and includes contract plus disposable-cluster qualification tests.

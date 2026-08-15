@@ -18,6 +18,7 @@
 - `internal/contentdigest`: closed algorithm-labelled digest registry shared by immutable control-plane documents; new records use SHA3-384 while historical allowlisted digests remain verifiable.
 - `internal/evidence`: strict external envelope, explicit acquisition/trust/visibility provenance, reviewed PQCScan/SARIF/CycloneDX adapters, secret-minimizing normalized projection, and fail-closed deterministic imported-evidence evaluation.
 - `internal/assetgraph`: strict immutable asset attribute/relationship schemas, reviewed type catalog, provenance/validity validation, and deterministic content identity. It has no scanner or query execution behavior.
+- `internal/discovery`: strict tenant-neutral repository event and tenant-bound observation schemas, authenticate-before-normalize intake, immutable target validation, SHA3-384 observation/state identities, exact replay and chronology rules, and a bounded in-memory deterministic lifecycle reference implementation. It does not scan, schedule production jobs, or perform provider I/O.
 - `internal/report`: JSON and auto-escaped HTML serialization.
 - `internal/execution`: strict control-plane `ScanJob` and `ScanResultEnvelope` contracts, evidence policy, job state machine, embedded schema validation, and the immutable canonical hybrid-result signing plan. This package is a transport boundary and does not decide readiness.
 - `internal/worker`: repository-job orchestration, single-concurrency supervisor, authenticated lease heartbeat/cancellation, closed classified-failure reporting, governed local-Git and GitHub API acquisition adapters, private Unix-socket short-lived credential contract, private ephemeral workspace ownership, evidence enforcement, verified provider-neutral result custody plus private-file development adapters, strict control-plane HTTP client, and durable exact-submission outbox.
@@ -78,6 +79,12 @@ Approved addresses are attempted sequentially within one total deadline, with th
 The standalone HTML report embeds an accessible light/dark theme control. On first load it follows `prefers-color-scheme`; later selections are stored locally under `pqcscan-theme`. The script is constant report code, performs no network access, and all report-supplied values remain rendered through Go's context-aware `html/template` escaping.
 
 Schema changes are additive within a major version. M1 will use a canonical CBOM interchange profile (CycloneDX cryptographic assets where compatible).
+
+### Discovery observation contract
+
+The repository event schema is deliberately tenant neutral. It accepts one event ID, governed asset ID, operator-mapped repository ID, full `refs/heads/*` or `refs/tags/*` ref, lowercase 40/64-character immutable commit, and UTC observation time. Unknown fields, clone URLs, ambiguous paths, credentials, opaque payloads, owner data, organization IDs, and integration IDs fail validation. `DeliveryAuthenticator` verifies the bounded delivery before parsing and returns the authoritative organization/integration identity; authentication errors are collapsed to one generic message.
+
+The normalized observation stamps that identity with the authenticated delivery ID. The reference `Processor` keys replay by organization/integration/delivery, returns the original record only for an exact normalized retry, and rejects changed reuse. Per tenant asset, older observations and equal-time conflicting states fail closed. SHA3-384 target-state equality produces deterministic `NEW`, `CHANGED`, or `UNCHANGED`. The bounded memory implementation is for cloud-free tests only. Production must persist observation, replay identity, lifecycle, immutable audit, and scan intent atomically under forced RLS before job creation. See `CONTINUOUS_DISCOVERY.md` and ADR 0056.
 
 ### Execution schemas
 

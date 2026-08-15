@@ -44,3 +44,4 @@ jobs:
       - run: go test ./internal/scanner/repository -run '^$' -fuzz FuzzPrivateKeyBodyNeverReported -fuzztime 60s
       - run: go test ./internal/scanner/certificate -run '^$' -fuzz FuzzPublicPEMParser -fuzztime 30s
       - run: go test ./internal/scanner/manifest -run '^$' -fuzz FuzzManifestParsers -fuzztime 30s
+      - run: go test ./internal/discovery -run '^$' -fuzz FuzzParseRepositoryObservationEvent -fuzztime 30s

@@ -1,5 +1,11 @@
 # Validation Record
 
+## Unreleased continuous-discovery contract foundation — 2026-08-15
+
+The cloud-free repository observation intake authenticates before parsing tenant-bound state, rejects provider-supplied organization/integration identity and opaque payload fields, admits only governed asset/repository identity plus a full ref, lowercase immutable commit, and UTC time, and emits deterministic `NEW`, `CHANGED`, or `UNCHANGED`. Exact delivery retries return the original record; changed-content replay, out-of-order events, equal-time conflicts, clone URLs, ambiguous paths, branch shorthand, uppercase/mutable revisions, non-UTC timestamps, excessive future skew, and capacity overflow fail closed. Generic authentication errors do not expose provider details or test canaries.
+
+`make test-discovery` passed under the race detector, including 32 concurrent copies of one delivery producing exactly one `NEW` decision and 31 replays. A 10-second native fuzz campaign completed 26,284 executions and found 20 additional interesting inputs without a failure. Windows AMD64 cross-compilation, neighboring discovery/execution/asset/digest/control-plane tests, `go vet ./...`, `go mod tidy -diff`, schema-copy equality, and `git diff --check` pass. This validates the pure observation and reconciliation boundary only; production provider verification, PostgreSQL forced-RLS persistence, transactional scan-intent outbox, HTTP rate limiting, audit, dead letters, and scheduled stale/missing/retired transitions remain unimplemented.
+
 ## Unreleased Helm and OpenShift packaging foundation — 2026-08-15
 
 The worker is now packaged separately from its cluster-scoped signature policy. The namespaced chart preserves the independently verified `v0.25.0` digest, one-replica durable-outbox model, required sandbox RuntimeClass, restricted namespace labels, external configuration and pull-secret authority, non-root/seccomp/read-only/capability controls, encrypted storage requirement, and default-deny network policy. The admission chart exposes no configurable authority and retains the exact GHCR repository, GitHub Actions OIDC issuer, release-workflow/tag identity, Fulcio/Rekor trust, Cosign v3 bundle format, and signing predicate. Neither chart creates credentials, broad egress, a custom SCC, or the policy-controller.

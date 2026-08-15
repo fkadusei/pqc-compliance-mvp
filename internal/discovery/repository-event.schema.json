@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pqcscan.example/schemas/repository-observation-event-1.0.0.json",
+  "title": "PQCScan authenticated repository observation event",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "event_id", "asset_id", "repository_id", "ref", "commit_sha", "observed_at"],
+  "properties": {
+    "schema_version": {"const": "1.0.0"},
+    "event_id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"},
+    "asset_id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"},
+    "repository_id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,255}$"},
+    "ref": {"type": "string", "minLength": 12, "maxLength": 256},
+    "commit_sha": {"type": "string", "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"},
+    "observed_at": {"type": "string", "format": "date-time"}
+  }
+}
