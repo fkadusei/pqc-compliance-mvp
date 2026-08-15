@@ -4,6 +4,17 @@ PQCScan publishes the worker as a multi-architecture OCI image only from version
 
 No persistent Cosign private key or password exists. Every third-party action is pinned to a full commit. The workflow has no pull-request or manual trigger, cannot publish `latest`, and receives only `contents:read`, `packages:write`, and `id-token:write` inside the release job. The checkout does not retain credentials. A release tag from a commit outside `main` fails before checkout or registry authentication. After checkout, the source `pqcscan` version must match the immutable tag exactly.
 
+## Verified development release
+
+The first authorized development release completed successfully on 2026-08-15:
+
+```text
+Release: v0.25.0
+Image:   ghcr.io/fkadusei/pqcscan-worker@sha256:c9d77102ec25ed7aa8a0b40abff82dd6380acd122100032f39b225fa52ddcea2
+```
+
+The release workflow verified the exact workflow/tag/source identity. A separate verification run confirmed the Cosign certificate identity and issuer, transparency-log material, Linux AMD64 and ARM64 manifests, and the SPDX plus SLSA provenance attestations attached to each platform. This is development release evidence, not a production deployment or runtime qualification.
+
 ## One-time repository governance
 
 Create a GitHub environment named `worker-image-release` and restrict it to `v*.*.*` tags. Protect `main`, restrict matching tag creation to release maintainers, make matching tags immutable, and keep workflow-file changes behind pull requests and required CI. Configure the GHCR package so intended production environments can read it; a private package requires registry authentication.
@@ -23,7 +34,7 @@ git tag -a v0.25.0 -m "PQCScan v0.25.0"
 git push origin v0.25.0
 ```
 
-Do not create the first release tag until the `worker-image-release` environment and tag protection rules have been reviewed. The workflow summary prints the only deployment form accepted by the Kubernetes baseline:
+Do not create a release tag until the `worker-image-release` environment and tag protection rules have been reviewed. The workflow summary prints the only deployment form accepted by the Kubernetes baseline:
 
 ```text
 ghcr.io/fkadusei/pqcscan-worker@sha256:<manifest-list-digest>
@@ -54,4 +65,4 @@ BuildKit stores the SBOM and provenance as OCI attestations referenced by the si
 
 ## Current boundary
 
-This slice supplies the fail-closed GHCR build/sign/verify pipeline and a human/CI verification command; it does not claim that an authorized signed image has already been published. It does not yet enforce the signature inside Kubernetes, package a Helm/OpenShift release, mirror artifacts for an air gap, retain an offline Sigstore trust root, or qualify a production release. GitHub artifact attestations are not a required control because GitHub documents private-repository support as an Enterprise Cloud feature; the OCI-native BuildKit and Cosign path remains portable.
+This slice supplies the fail-closed GHCR build/sign/verify pipeline, the independently verified `v0.25.0` development image, and a human/CI verification command. It does not yet enforce the signature inside Kubernetes, package a Helm/OpenShift release, mirror artifacts for an air gap, retain an offline Sigstore trust root, or qualify a production release. GitHub artifact attestations are not a required control because GitHub documents private-repository support as an Enterprise Cloud feature; the OCI-native BuildKit and Cosign path remains portable.
