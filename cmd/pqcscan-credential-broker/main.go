@@ -107,10 +107,14 @@ type controlPlaneConfig struct {
 }
 
 type clientTLSConfig struct {
-	CertificateFile string `json:"certificate_file"`
-	PrivateKeyFile  string `json:"private_key_file"`
-	ServerCAFile    string `json:"server_ca_file"`
-	ServerName      string `json:"server_name"`
+	CertificateFile       string `json:"certificate_file"`
+	PrivateKeyFile        string `json:"private_key_file"`
+	ServerCAFile          string `json:"server_ca_file"`
+	ServerName            string `json:"server_name"`
+	ExpectedSPIFFEID      string `json:"expected_spiffe_id"`
+	ReloadIntervalSeconds int    `json:"reload_interval_seconds,omitempty"`
+	RefreshBeforeSeconds  int    `json:"refresh_before_seconds,omitempty"`
+	MaxStalenessSeconds   int    `json:"max_staleness_seconds,omitempty"`
 }
 
 type signingConfig struct {
@@ -188,12 +192,18 @@ func buildHandler(config fileConfig, audit credentialbroker.AuditSink) (*credent
 		if config.ControlPlane.TLS == nil || strings.TrimSpace(config.ControlPlane.TokenFile) != "" {
 			return nil, errors.New("credential broker config: mtls requires TLS settings and forbids token_file")
 		}
-		tlsConfig, tlsErr := transporttls.LoadClient(config.ControlPlane.TLS.CertificateFile, config.ControlPlane.TLS.PrivateKeyFile,
-			config.ControlPlane.TLS.ServerCAFile, config.ControlPlane.TLS.ServerName)
+		lifecycleConfig, lifecycleErr := clientLifecycleConfig(config.ControlPlane.TLS)
+		if lifecycleErr != nil {
+			return nil, lifecycleErr
+		}
+		manager, tlsErr := transporttls.NewClientLifecycle(context.Background(), transporttls.FileClientSource{
+			CertificateFile: config.ControlPlane.TLS.CertificateFile, PrivateKeyFile: config.ControlPlane.TLS.PrivateKeyFile,
+			ServerCAFile: config.ControlPlane.TLS.ServerCAFile, ServerName: config.ControlPlane.TLS.ServerName},
+			config.ControlPlane.TLS.ExpectedSPIFFEID, lifecycleConfig)
 		if tlsErr != nil {
 			return nil, tlsErr
 		}
-		transport, transportErr := transporttls.NewHTTPTransport(tlsConfig)
+		transport, transportErr := transporttls.NewLifecycleHTTPTransport(manager)
 		if transportErr != nil {
 			return nil, transportErr
 		}
@@ -226,6 +236,29 @@ func buildHandler(config fileConfig, audit credentialbroker.AuditSink) (*credent
 		return nil, err
 	}
 	return credentialbroker.NewBrokerHandler(issuer, authorizer, audit, time.Now, config.MaximumConcurrentRequests)
+}
+
+func clientLifecycleConfig(config *clientTLSConfig) (transporttls.LifecycleConfig, error) {
+	if config == nil {
+		return transporttls.LifecycleConfig{}, errors.New("credential broker config: mTLS lifecycle configuration is required")
+	}
+	reload := config.ReloadIntervalSeconds
+	if reload == 0 {
+		reload = 30
+	}
+	refresh := config.RefreshBeforeSeconds
+	if refresh == 0 {
+		refresh = 300
+	}
+	staleness := config.MaxStalenessSeconds
+	if staleness == 0 {
+		staleness = 120
+	}
+	if reload < 1 || reload > 3600 || refresh < 1 || refresh > 86400 || staleness < 1 || staleness > 86400 {
+		return transporttls.LifecycleConfig{}, errors.New("credential broker config: mTLS lifecycle bounds are invalid")
+	}
+	return transporttls.LifecycleConfig{ReloadInterval: time.Duration(reload) * time.Second,
+		RefreshBefore: time.Duration(refresh) * time.Second, MaxStaleness: time.Duration(staleness) * time.Second, Now: time.Now}, nil
 }
 
 func newFileTokenSource(path string) (credentialbroker.BrokerTokenSource, error) {

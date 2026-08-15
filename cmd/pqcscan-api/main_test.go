@@ -83,6 +83,55 @@ func TestLoadWorkloadAuthenticatorRequiresStrictStableRegistry(t *testing.T) {
 	}
 }
 
+func TestLoadWorkloadIdentitySnapshotAcceptsAtomicReplacementAndRevokeAll(t *testing.T) {
+	directory := t.TempDir()
+	path := filepath.Join(directory, "workloads.json")
+	initial := `{"schema_version":"1.0.0","trust_domain":"pqcscan.test","identities":[{"spiffe_id":"spiffe://pqcscan.test/organizations/org-001/runners/runner-001","certificate_sha384":"` + strings.Repeat("0", 96) + `"}]}`
+	if err := os.WriteFile(path, []byte(initial), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	snapshot, err := loadWorkloadIdentitySnapshot(t.Context(), path)
+	if err != nil || len(snapshot.Identities) != 1 {
+		t.Fatalf("snapshot=%+v error=%v", snapshot, err)
+	}
+	replacement := filepath.Join(directory, "workloads.next")
+	if err := os.WriteFile(replacement, []byte(`{"schema_version":"1.0.0","trust_domain":"pqcscan.test","identities":[]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(replacement, path); err != nil {
+		t.Fatal(err)
+	}
+	snapshot, err = loadWorkloadIdentitySnapshot(t.Context(), path)
+	if err != nil || snapshot.TrustDomain != "pqcscan.test" || len(snapshot.Identities) != 0 {
+		t.Fatalf("revoke-all snapshot=%+v error=%v", snapshot, err)
+	}
+}
+
+func TestTLSLifecycleEnvironmentBounds(t *testing.T) {
+	for name, test := range map[string]struct {
+		value       string
+		minimum     int64
+		maximum     int64
+		wantError   bool
+		wantSeconds int64
+	}{
+		"default":    {minimum: 1, maximum: 3600, wantSeconds: 30},
+		"valid":      {value: "15", minimum: 1, maximum: 3600, wantSeconds: 15},
+		"too short":  {value: "0", minimum: 1, maximum: 3600, wantError: true},
+		"too long":   {value: "3601", minimum: 1, maximum: 3600, wantError: true},
+		"not number": {value: "thirty", minimum: 1, maximum: 3600, wantError: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			const variable = "PQC_TEST_TLS_LIFECYCLE_SECONDS"
+			t.Setenv(variable, test.value)
+			actual, err := boundedInt64Env(variable, 30, test.minimum, test.maximum)
+			if (err != nil) != test.wantError || err == nil && actual != test.wantSeconds {
+				t.Fatalf("seconds=%d error=%v", actual, err)
+			}
+		})
+	}
+}
+
 func TestValidateListenAddress(t *testing.T) {
 	for _, address := range []string{"127.0.0.1:8080", "[::1]:8080"} {
 		if err := validateListenAddress(address, false, false); err != nil {

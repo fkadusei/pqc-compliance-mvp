@@ -19,7 +19,7 @@ spiffe://<trust-domain>/organizations/<organization-id>/runners/<runner-id>
 spiffe://<trust-domain>/organizations/<organization-id>/credential-brokers/<broker-id>
 ```
 
-The control plane derives principal type and the single allowed role from the path. A strict registry binds the SPIFFE ID to the SHA-384 fingerprint of the exact DER certificate. Certificate validity, verified-chain presence, client-auth extended-key usage, the sole URI SAN, absence of DNS/IP/email SANs, trust domain, organization, subject, and fingerprint all fail closed. Multiple fingerprints may name one SPIFFE ID during a controlled rotation window; removal and restart revoke an enrollment.
+The control plane derives principal type and the single allowed role from the path. A strict registry binds the SPIFFE ID to the SHA-384 fingerprint of the exact DER certificate. Certificate validity, verified-chain presence, client-auth extended-key usage, the sole URI SAN, absence of DNS/IP/email SANs, trust domain, organization, subject, and fingerprint all fail closed. Multiple fingerprints may name one SPIFFE ID during a controlled rotation window. ADR 0046 supersedes the original restart-based rotation limitation with validated hot reload and request-time enrollment revocation.
 
 The API directly serves TLS 1.3 when the workload registry, server certificate/key, and client CA are supplied together. Worker and broker `mtls` profiles require HTTPS, exact server-name/CA validation, and a client certificate/key. They forbid `token_file`, plaintext exceptions, proxy inheritance, redirects, and bearer headers. Existing `development_bearer` remains an explicitly named local adapter.
 
@@ -31,7 +31,7 @@ The certificate registry contains no private keys. Private TLS key files must be
 - Tenant, subject, type, and role cannot be supplied in an HTTP body or header.
 - The same identity contract works in cloud, on-premises, and disconnected deployments.
 - Local tests need no public CA, cloud account, or production identity provider.
-- The current registry and PEM client-key adapter require controlled restart for enrollment changes and do not provide automatic SVID renewal or non-exportable TLS keys.
+- Provider-neutral lifecycle managers now consume renewed material and enrollment changes without restart. The included file source still does not issue SVIDs or provide non-exportable TLS keys; ADR 0046 defines that boundary.
 - Administrator authentication remains the separate development bearer/OIDC boundary; production OIDC/JWKS is still required.
 
 ## Rejected alternatives

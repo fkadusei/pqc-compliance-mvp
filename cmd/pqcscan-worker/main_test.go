@@ -121,8 +121,30 @@ func TestWorkerMTLSExampleLoadsStrictly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if config.ControlPlane.Authentication != worker.HTTPAuthenticationMTLS || config.ControlPlane.TokenFile != "" || config.ControlPlane.TLS == nil || config.ControlPlane.TLS.ServerName == "" {
+	if config.ControlPlane.Authentication != worker.HTTPAuthenticationMTLS || config.ControlPlane.TokenFile != "" || config.ControlPlane.TLS == nil ||
+		config.ControlPlane.TLS.ServerName == "" || config.ControlPlane.TLS.ExpectedSPIFFEID == "" ||
+		config.ControlPlane.TLS.ReloadIntervalSeconds != 30 || config.ControlPlane.TLS.RefreshBeforeSeconds != 300 ||
+		config.ControlPlane.TLS.MaxStalenessSeconds != 120 {
 		t.Fatalf("invalid mTLS worker example: %+v", config.ControlPlane)
+	}
+}
+
+func TestWorkerTLSLifecycleConfigurationIsBounded(t *testing.T) {
+	defaults, err := clientLifecycleConfig(&clientTLSFileConfig{})
+	if err != nil || defaults.ReloadInterval != 30*time.Second || defaults.RefreshBefore != 5*time.Minute || defaults.MaxStaleness != 2*time.Minute {
+		t.Fatalf("defaults=%+v error=%v", defaults, err)
+	}
+	for name, config := range map[string]*clientTLSFileConfig{
+		"reload too short":   {ReloadIntervalSeconds: -1},
+		"reload too long":    {ReloadIntervalSeconds: 3601},
+		"renewal too long":   {RefreshBeforeSeconds: 86401},
+		"staleness too long": {MaxStalenessSeconds: 86401},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := clientLifecycleConfig(config); err == nil {
+				t.Fatal("unsafe lifecycle configuration accepted")
+			}
+		})
 	}
 }
 

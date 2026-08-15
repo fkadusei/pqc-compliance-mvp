@@ -2,19 +2,20 @@
 
 ## Scope
 
-The current slice provides portable mTLS authentication for runners and credential brokers. It protects control-plane transport with TLS 1.3 and derives organization, workload subject, principal type, and role from an enrolled certificate. It does not replace administrator OIDC, result-signing keys, GitHub App signing keys, or authorization checks inside PostgreSQL.
+PQCScan uses portable TLS 1.3 mutual authentication for runners and credential brokers. The certificate identifies the organization and workload; PostgreSQL authorization still decides what that identity may do. This does not replace administrator OIDC, result-signing keys, GitHub App signing keys, or database authorization.
+
+The certificate-lifecycle foundation can reload complete certificate, private-key, trust-bundle, and enrollment-registry snapshots without restarting the API, worker, or credential broker. `transporttls.ConfigSource` is provider neutral: a production adapter may obtain a renewed SVID from SPIRE, cert-manager, Vault, a cloud private CA, or an enterprise PKI. The included `FileClientSource` and `FileServerSource` only read atomically replaced files; they do not issue certificates.
 
 ## Local verification without production
 
 Run:
 
 ```bash
+make test-certificate-lifecycle
 make test-workload-identity
 ```
 
-The test suite generates an ephemeral local CA plus server and client certificates, performs a real mutual TLS 1.3 handshake, and discards all private material afterward. It also verifies role/tenant derivation, exact fingerprint enrollment, bearer rejection, wrong-purpose/expired/unverified certificate rejection, and worker/broker requests without an Authorization header. It needs no internet, public CA, cloud account, KMS, service mesh, or production database.
-
-`make test-local` includes these tests as part of the complete cloud-free release gate.
+The tests generate short-lived Ed25519 local CAs and certificates in memory, perform real TLS 1.3 handshakes, rotate both certificates and trust roots, exercise overlapping enrollments and fingerprint removal without restart, simulate provider failure, and discard private material. They need no internet, cloud account, public CA, KMS, service mesh, or production database. `make test-local` remains the complete cloud-free release gate.
 
 ## Identity contract
 
@@ -30,7 +31,7 @@ Credential-broker URI SAN:
 spiffe://pqcscan.example/organizations/example-org/credential-brokers/credential-broker-001
 ```
 
-The certificate must have client-auth extended-key usage and exactly one URI SAN. DNS, IP, and email SANs are rejected for workload certificates. The identity registry additionally contains the lowercase SHA-384 fingerprint of the exact DER certificate. Roles are derived: runners receive only `runner`, and credential brokers receive only `credential-broker`.
+A workload certificate must have client-auth extended-key usage and exactly one canonical SPIFFE URI SAN. DNS, IP, and email SANs are rejected. The registry contains the lowercase SHA-384 fingerprint of the exact DER certificate. Roles are derived from the SPIFFE path: runners receive only `runner`, and credential brokers receive only `credential-broker`.
 
 To calculate the enrollment fingerprint with OpenSSL:
 
@@ -43,9 +44,9 @@ Use the first 96-character lowercase hexadecimal value. Do not use a private-key
 
 ## Control-plane profile
 
-Begin with `config/api-user-credentials.example.json` and `config/api-workload-identities.example.json`. Replace every placeholder. The static credential file must contain local administrator users only when mTLS workloads are enabled; static runner and broker credentials make startup fail.
+Begin with `config/api-user-credentials.example.json` and `config/api-workload-identities.example.json`. The static credential file may contain local administrator users only when mTLS workloads are enabled; static runner or broker credentials make startup fail.
 
-Configure:
+Configure all four material paths together:
 
 ```text
 PQC_API_MTLS_IDENTITIES_FILE
@@ -54,21 +55,52 @@ PQC_API_TLS_KEY_FILE
 PQC_API_TLS_CLIENT_CA_FILE
 ```
 
-All four are required together. The API uses TLS 1.3 and requests a verified client certificate. It permits a certificate-free connection only so the separate administrator authentication adapter can operate; every runner and broker route still requires an enrolled certificate.
+Lifecycle settings are optional and bounded:
+
+```text
+PQC_API_TLS_RELOAD_INTERVAL_SECONDS       default 30; 1..3600
+PQC_API_TLS_REFRESH_BEFORE_SECONDS        default 300; 1..86400
+PQC_API_TLS_MAX_STALENESS_SECONDS         default 120; 1..86400
+```
+
+The API requests a verified client certificate and chooses a complete current server TLS snapshot for each new handshake. Certificate-free TLS is permitted only because administrator authentication is a separate adapter; every runner and broker route still requires a currently enrolled certificate.
 
 ## Worker and broker profiles
 
-Use `config/worker.mtls.example.json` and `config/credential-broker.mtls.example.json`. Both set `authentication` to `mtls`, omit `token_file`, and provide:
+Use `config/worker.mtls.example.json` and `config/credential-broker.mtls.example.json`. Both select `mtls`, omit `token_file`, and provide the client certificate, private key, control-plane CA, exact TLS server name, exact expected SPIFFE ID, and the three lifecycle timings.
 
-- client certificate file;
-- private key file;
-- control-plane CA file; and
-- exact TLS server name.
+The client reloads a complete validated snapshot before a new connection when the interval elapses or the certificate approaches expiry. The SPIFFE identity is pinned and cannot change during renewal. The client refuses plaintext, bearer fallback, ambient proxy routing, redirects, invalid server authority, TLS below 1.3, public/symlink private keys, group/other-writable trust files, wrong-purpose certificates, and incomplete renewal material.
 
-The client refuses plaintext, bearer fallback, ambient proxy routing, redirects, invalid server authority, TLS below 1.3, public/symlink private keys, and group/other-writable trust files.
+## Safe rotation procedure
 
-## Rotation and revocation
+Use atomic replacement for each provider-managed file, never in-place partial writes. A file source constructs and publishes one complete in-memory snapshot, but several independent filesystem paths are not a transactional filesystem bundle. The lifecycle manager rejects a transient certificate/key mismatch and keeps the bounded prior snapshot.
 
-For controlled overlap, enroll both old and new SHA-384 fingerprints under the same SPIFFE ID, deploy the new certificate, then remove the old enrollment and restart the API. Expired certificates fail even if still listed. Emergency revocation requires removing the fingerprint, restarting the API, and applying the PKI/provider incident process.
+1. Ask the approved issuer for a new short-lived certificate using the same SPIFFE ID.
+2. If an issuing or server CA changes, first atomically publish a trust bundle containing both old and new roots. Keep both through the overlap window.
+3. Add the new certificate fingerprint alongside the old fingerprint in a newly written registry file.
+4. Atomically rename the registry file into place. The API discovers it during the next reload interval; an explicit in-process refresh is also available to an adapter.
+5. Atomically replace the key file and then its matching certificate file. A refresh between those renames rejects the mismatch instead of publishing it.
+6. Confirm the new identity can establish TLS and access only its expected routes.
+7. Remove the old fingerprint with another atomic registry replacement, then remove the old trust root only after old connections are drained.
+8. Confirm old-certificate requests receive `401 Unauthorized`; no API restart is required.
 
-Automatic SVID renewal, hot registry reload, CRL/OCSP distribution, short-lived certificate issuance, non-exportable TLS private keys, and authenticated enrollment administration are still production follow-up work. Until those exist, protect the registry and PEM keys through the deployment platform's secret and configuration controls.
+Existing TLS connections do not repeat the handshake. Enrollment is nevertheless checked on every workload HTTP request, so removing a fingerprint revokes authorization after registry refresh even on an already-open connection. A new client certificate or trust root takes effect on a new connection; operators should keep a bounded overlap and close or drain old connections as part of the rollout.
+
+## Failure behavior
+
+- A malformed, mismatched, wrong-identity, wrong-purpose, expired, or nearly expired refresh never replaces the current snapshot.
+- A temporary provider or file-read failure may use the last complete snapshot only while its certificate remains valid and the configured maximum-staleness window has not elapsed.
+- After certificate expiry or maximum staleness, new TLS or authentication operations fail closed.
+- The trust domain is pinned at API startup and cannot change through a reload.
+- An empty valid identity list is an intentional revoke-all state.
+- Errors are generic and must not contain certificate bodies, private keys, paths, tokens, or provider responses.
+
+## Private-key handling
+
+Private keys are not added to jobs, reports, logs, audit events, SQLite, or PostgreSQL. The file adapter requires a regular non-symlink private-key file with owner-only permissions and zeroes the temporary PEM byte buffer after parsing. Parsed key objects necessarily remain in process memory for TLS use.
+
+Production should prefer issuer adapters backed by non-exportable keys or platform workload identity. The current file adapter is suitable for local testing and controlled deployments where a secret-volume agent atomically refreshes files, but it is not proof of non-exportable custody.
+
+## Remaining production work
+
+This slice provides provider-neutral refresh and reload, overlap, revocation distribution from the local registry, bounded failure handling, and local tests. It does not provide an issuer, authenticated enrollment administration, fleet rollout status, CRL/OCSP processing, key attestation, compromise drills, or immutable identity audit. Those remain required production integrations and operational controls.

@@ -10,7 +10,11 @@
       "certificate_file": "/run/secrets/pqcscan/runner-certificate.pem",
       "private_key_file": "/run/secrets/pqcscan/runner-private-key.pem",
       "server_ca_file": "/run/secrets/pqcscan/control-plane-ca.pem",
-      "server_name": "pqcscan-api.example.internal"
+      "server_name": "pqcscan-api.example.internal",
+      "expected_spiffe_id": "spiffe://pqcscan.example/organizations/example-org/runners/runner-001",
+      "reload_interval_seconds": 30,
+      "refresh_before_seconds": 300,
+      "max_staleness_seconds": 120
     }
   },
   "runner": {
