@@ -4,6 +4,9 @@ metadata:
   name: pqcscan-worker
   labels:
     app.kubernetes.io/part-of: pqcscan
+    # Opt this namespace into Sigstore policy-controller admission. The
+    # controller must retain failurePolicy=Fail and no-match-policy=deny.
+    policy.sigstore.dev/include: "true"
     pod-security.kubernetes.io/enforce: restricted
     pod-security.kubernetes.io/enforce-version: latest
     pod-security.kubernetes.io/audit: restricted

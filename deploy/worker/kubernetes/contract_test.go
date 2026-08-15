@@ -11,6 +11,8 @@ func TestWorkerPodKeepsProductionSandboxControls(t *testing.T) {
 	deployment := readFile(t, "deployment.yaml")
 	for _, required := range []string{
 		"automountServiceAccountToken: false",
+		"imagePullSecrets:",
+		"name: pqcscan-worker-registry",
 		"runtimeClassName: pqcscan-sandbox",
 		"enableServiceLinks: false",
 		"hostNetwork: false",
@@ -56,6 +58,9 @@ func TestWorkerPodKeepsProductionSandboxControls(t *testing.T) {
 	if !immutableImage.MatchString(deployment) {
 		t.Fatal("worker image must use one lowercase 64-hex sha256 digest")
 	}
+	if !strings.Contains(deployment, "image: ghcr.io/fkadusei/pqcscan-worker@sha256:") {
+		t.Fatal("worker deployment must use the same GHCR repository as the release workflow")
+	}
 }
 
 func TestWorkerNetworkPolicyFailsClosed(t *testing.T) {
@@ -98,6 +103,7 @@ func TestWorkerDeploymentRequiresEncryptedOutboxClassAndRestrictedNamespace(t *t
 
 	namespace := readFile(t, "namespace.yaml")
 	for _, required := range []string{
+		"policy.sigstore.dev/include: \"true\"",
 		"pod-security.kubernetes.io/enforce: restricted",
 		"pod-security.kubernetes.io/enforce-version: latest",
 		"pod-security.kubernetes.io/audit: restricted",
@@ -107,6 +113,112 @@ func TestWorkerDeploymentRequiresEncryptedOutboxClassAndRestrictedNamespace(t *t
 	} {
 		if !strings.Contains(namespace, required) {
 			t.Errorf("worker namespace is missing %q", required)
+		}
+	}
+}
+
+func TestWorkerSignatureAdmissionPinsReleaseIdentityAndFailsClosed(t *testing.T) {
+	policy := readFile(t, "../kubernetes-signature-admission/cluster-image-policy.yaml")
+	for _, required := range []string{
+		"apiVersion: policy.sigstore.dev/v1beta1",
+		"kind: ClusterImagePolicy",
+		"mode: enforce",
+		"glob: \"ghcr.io/fkadusei/pqcscan-worker**\"",
+		"url: https://fulcio.sigstore.dev",
+		"issuer: https://token.actions.githubusercontent.com",
+		"subjectRegExp: '^https://github\\.com/fkadusei/pqc-compliance-mvp/\\.github/workflows/release-worker-image\\.yml@refs/tags/v[0-9]+\\.[0-9]+\\.[0-9]+$'",
+		"url: https://rekor.sigstore.dev",
+	} {
+		if !strings.Contains(policy, required) {
+			t.Errorf("worker signature policy is missing %q", required)
+		}
+	}
+	for _, forbidden := range []string{
+		"mode: warn",
+		"action: pass",
+		"issuerRegExp:",
+		"subject: '*'",
+		"subjectRegExp: '.*'",
+		"ignoreTlog",
+		"http://fulcio",
+		"http://rekor",
+		"glob: \"**\"",
+		"pqc-compliance-mvp/pqcscan-worker",
+	} {
+		if strings.Contains(policy, forbidden) {
+			t.Errorf("worker signature policy contains unsafe authority %q", forbidden)
+		}
+	}
+	if got := strings.Count(policy, "- name: github-actions-release-workflow"); got != 1 {
+		t.Fatalf("worker signature policy must contain exactly one release authority, got %d", got)
+	}
+}
+
+func TestSignatureAdmissionOverlayIncludesRestrictedWorkerBase(t *testing.T) {
+	kustomization := readFile(t, "../kubernetes-signature-admission/kustomization.yaml")
+	for _, required := range []string{
+		"- ../kubernetes",
+		"- cluster-image-policy.yaml",
+	} {
+		if !strings.Contains(kustomization, required) {
+			t.Errorf("signature-admission overlay is missing %q", required)
+		}
+	}
+}
+
+func TestPolicyControllerValuesRemainFailClosed(t *testing.T) {
+	values := readFile(t, "../kubernetes-signature-admission/policy-controller-values.yaml")
+	for _, required := range []string{
+		"replicaCount: 2",
+		"failurePolicy: Fail",
+		"no-match-policy: deny",
+		"key: policy.sigstore.dev/include",
+		"operator: In",
+		"- \"true\"",
+	} {
+		if !strings.Contains(values, required) {
+			t.Errorf("policy-controller values are missing %q", required)
+		}
+	}
+	for _, forbidden := range []string{
+		"failurePolicy: Ignore",
+		"no-match-policy: allow",
+		"no-match-policy: warn",
+		"policy.sigstore.dev/exclude",
+		"replicaCount: 1",
+	} {
+		if strings.Contains(values, forbidden) {
+			t.Errorf("policy-controller values contain unsafe setting %q", forbidden)
+		}
+	}
+}
+
+func TestLiveAdmissionHarnessDoesNotAcceptTokenArguments(t *testing.T) {
+	script := readFile(t, "../../../scripts/test-kubernetes-signature-admission.sh")
+	for _, required := range []string{
+		"PQC_SIGNATURE_TEST_DOCKER_CONFIG",
+		"--type=kubernetes.io/dockerconfigjson",
+		"--from-file=.dockerconfigjson=",
+		"trap cleanup EXIT",
+		"validatingwebhookconfiguration/policy.sigstore.dev",
+		"mutatingwebhookconfiguration/policy.sigstore.dev",
+		"failurePolicy to Fail",
+		"--dry-run=server",
+		"no-match-policy",
+		"pqcscan-worker-release-signature",
+	} {
+		if !strings.Contains(script, required) {
+			t.Errorf("live signature-admission harness is missing %q", required)
+		}
+	}
+	for _, forbidden := range []string{
+		"gh auth token",
+		"--docker-password",
+		"PQC_SIGNATURE_TEST_REGISTRY_TOKEN",
+		"set -x",
+	} {
+		if strings.Contains(script, forbidden) {
+			t.Errorf("live signature-admission harness contains unsafe credential handling %q", forbidden)
 		}
 	}
 }
