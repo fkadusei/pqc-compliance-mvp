@@ -128,6 +128,9 @@ func TestWorkerSignatureAdmissionPinsReleaseIdentityAndFailsClosed(t *testing.T)
 		"issuer: https://token.actions.githubusercontent.com",
 		"subjectRegExp: '^https://github\\.com/fkadusei/pqc-compliance-mvp/\\.github/workflows/release-worker-image\\.yml@refs/tags/v[0-9]+\\.[0-9]+\\.[0-9]+$'",
 		"url: https://rekor.sigstore.dev",
+		"signatureFormat: bundle",
+		"name: cosign-release-signature",
+		"predicateType: https://sigstore.dev/cosign/sign/v1",
 	} {
 		if !strings.Contains(policy, required) {
 			t.Errorf("worker signature policy is missing %q", required)
@@ -144,6 +147,7 @@ func TestWorkerSignatureAdmissionPinsReleaseIdentityAndFailsClosed(t *testing.T)
 		"http://rekor",
 		"glob: \"**\"",
 		"pqc-compliance-mvp/pqcscan-worker",
+		"signatureFormat: legacy",
 	} {
 		if strings.Contains(policy, forbidden) {
 			t.Errorf("worker signature policy contains unsafe authority %q", forbidden)
@@ -206,6 +210,10 @@ func TestLiveAdmissionHarnessDoesNotAcceptTokenArguments(t *testing.T) {
 		"--dry-run=server",
 		"no-match-policy",
 		"pqcscan-worker-release-signature",
+		"policy-controller must use the locally qualified v0.15.1 image digest",
+		"pqcscan-worker-release-signature must require the Cosign v3 bundle format",
+		"pqcscan-worker-release-signature must require the Cosign signing predicate",
+		"https://sigstore.dev/cosign/sign/v1",
 	} {
 		if !strings.Contains(script, required) {
 			t.Errorf("live signature-admission harness is missing %q", required)

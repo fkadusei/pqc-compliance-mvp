@@ -116,6 +116,7 @@ jobs:
         run: |
           set -euo pipefail
           cosign sign --yes \
+            --new-bundle-format=true \
             -a "org.opencontainers.image.source=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
             -a "org.opencontainers.image.revision=${GITHUB_SHA}" \
             -a "pqcscan.release.ref=${GITHUB_REF}" \
