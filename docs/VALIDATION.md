@@ -1,5 +1,13 @@
 # Validation Record
 
+## Unreleased AWS KMS live-qualification harness — 2026-08-15
+
+The AWS KMS ML-DSA-65 plus Ed25519 result-signing adapter now has a deliberately opt-in live qualification gate. `make test-aws-kms-live` loads temporary workload credentials through the standard AWS SDK chain, resolves two immutable key ARNs, applies the production metadata and public-key checks, signs one canonical lease-bound result, and verifies the complete hybrid submission locally. When explicitly selected, missing configuration fails the run rather than silently skipping it. Ordinary `make test-local`, CI, and cloud-free signing-custody tests make no AWS calls.
+
+The accompanying CloudFormation template creates two retained customer-managed `SIGN_VERIFY` keys without aliases. Its key policies grant only the exact configured workload role `kms:DescribeKey`, `kms:GetPublicKey`, and `kms:Sign`; account administration remains explicit. A cloud-free template guardrail test checks the algorithms, origin, retention, absence of aliases, and closed worker action set. The template contains no credential, secret, private key, or production account identifier.
+
+Local verification covers package compilation with and without the integration build tag, the template guardrail, full cloud-free tests, signing-custody conformance, platform cross-builds, race checks, and static analysis. This slice does not claim that a real AWS environment has passed. Production qualification still requires an authorized non-production AWS account, temporary workload identity, a reviewed region and exact role, the actual live run, CloudTrail correlation, denial/throttling/disabled-key/wrong-region exercises, rotation and revocation evidence, quota/latency review, and approved cleanup. See `AWS_KMS_QUALIFICATION.md`.
+
 ## Unreleased provider-neutral signing custody — 2026-08-15
 
 The hybrid result path now prepares an immutable canonical signing plan before invoking custody. `CustodyHybridSigner` pins exact ML-DSA-65 and Ed25519 public keys from non-exportable provider descriptors, gives adapters only defensive copies of the purpose-bound signing inputs, verifies both returned components, assembles through the core plan, and verifies the completed submission before outbox persistence. Provider errors remain closed; unverifiable provider output is terminal. The GitHub App JWT path now pins the RSA public key and performs complete RS256 verification instead of relying on signature length. The TLS lifecycle conformance suite confirms that an opaque `crypto.Signer` survives refresh without exposing an Ed25519 private-key value.

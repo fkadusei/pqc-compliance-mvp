@@ -1,0 +1,89 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: PQCScan worker result-signing keys for an authorized qualification environment
+
+Parameters:
+  WorkerRoleArn:
+    Type: String
+    Description: Exact IAM workload role ARN permitted to inspect and sign with both keys
+    AllowedPattern: '^arn:(aws|aws-us-gov|aws-cn):iam::[0-9]{12}:role/.+$'
+
+Resources:
+  MLDSA65ResultKey:
+    Type: AWS::KMS::Key
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Description: PQCScan qualification ML-DSA-65 result-signing key
+      Enabled: true
+      KeySpec: ML_DSA_65
+      KeyUsage: SIGN_VERIFY
+      MultiRegion: false
+      Origin: AWS_KMS
+      PendingWindowInDays: 30
+      KeyPolicy:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: EnableAccountAdministration
+            Effect: Allow
+            Principal:
+              AWS: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:root
+            Action: kms:*
+            Resource: '*'
+          - Sid: AllowExactWorkerResultSigning
+            Effect: Allow
+            Principal:
+              AWS: !Ref WorkerRoleArn
+            Action:
+              - kms:DescribeKey
+              - kms:GetPublicKey
+              - kms:Sign
+            Resource: '*'
+      Tags:
+        - Key: "pqcscan:purpose"
+          Value: worker-result-signing-qualification
+        - Key: "pqcscan:algorithm"
+          Value: ML-DSA-65
+
+  Ed25519ResultKey:
+    Type: AWS::KMS::Key
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Description: PQCScan qualification Ed25519 result-signing key
+      Enabled: true
+      KeySpec: ECC_NIST_EDWARDS25519
+      KeyUsage: SIGN_VERIFY
+      MultiRegion: false
+      Origin: AWS_KMS
+      PendingWindowInDays: 30
+      KeyPolicy:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: EnableAccountAdministration
+            Effect: Allow
+            Principal:
+              AWS: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:root
+            Action: kms:*
+            Resource: '*'
+          - Sid: AllowExactWorkerResultSigning
+            Effect: Allow
+            Principal:
+              AWS: !Ref WorkerRoleArn
+            Action:
+              - kms:DescribeKey
+              - kms:GetPublicKey
+              - kms:Sign
+            Resource: '*'
+      Tags:
+        - Key: "pqcscan:purpose"
+          Value: worker-result-signing-qualification
+        - Key: "pqcscan:algorithm"
+          Value: Ed25519
+
+Outputs:
+  MLDSA65KeyArn:
+    Description: Immutable ML-DSA-65 key ARN for PQC_AWS_KMS_ML_DSA_65_KEY_ARN
+    Value: !GetAtt MLDSA65ResultKey.Arn
+  Ed25519KeyArn:
+    Description: Immutable Ed25519 key ARN for PQC_AWS_KMS_ED25519_KEY_ARN
+    Value: !GetAtt Ed25519ResultKey.Arn
