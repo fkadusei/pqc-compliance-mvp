@@ -48,7 +48,7 @@ Production replaces development edges as follows:
 | Stdout/test audit | Durable append-only centralized audit with alerting and retention |
 | Mock GitHub provider | Governed GitHub/GHES integration with restricted egress and revocation telemetry |
 | Local Docker PostgreSQL | TLS-verified, backed-up, monitored, highly available PostgreSQL |
-| Evaluation container | Signed minimal image with policy-enforced sandboxing and resource/egress controls |
+| Evaluation container | Fail-closed Kubernetes sandbox baseline plus a signed minimal image and site-qualified runtime/storage/resource/egress overlays |
 
 Production configuration must not silently fall back to a development adapter. Development modes are explicitly named, loopback-only where applicable, permission checked, and documented as unsuitable for remote production scanning.
 

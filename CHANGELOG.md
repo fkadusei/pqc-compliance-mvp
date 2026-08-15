@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Added a fail-closed Kubernetes worker sandbox baseline with restricted Pod Security labels, an operator-supplied hardened RuntimeClass, non-root execution, runtime-default seccomp, read-only root, no privileges/capabilities/host access/ambient service-account token, bounded resources, memory-backed workspaces, an encrypted outbox storage-class requirement, and immutable image-digest pinning.
+- Added default-deny ingress/egress with only an exact labelled control-plane/TCP-8443 exception, contract tests that reject broad CIDRs and weakened pod controls, `make test-deployment-policy`, CI enforcement, ADR 0051, and deployment/operations guidance. Site-specific provider/DNS/KMS egress qualification and signed images remain separate production gates.
+
 - Added an explicit Google Cloud KMS worker-result adapter for exact `PQ_SIGN_ML_DSA_65_EXTERNAL_MU` and `EC_SIGN_ED25519` CryptoKeyVersions. Startup pins parent purpose, provider-generated origin, enabled state, algorithm, protection level, public format and checksum; signing requires CRC32C-confirmed requests/responses and final local hybrid verification.
 - Moved the FIPS 204 external-mu transformation into a provider-neutral package shared by AWS and Google adapters. Added strict no-fallback worker configuration, Application Default Credentials, SDK cleanup, cloud-free adversarial/conformance coverage, focused race and Windows cross-build gates, and an opt-in real-provider test that fails on missing configuration.
 - Added a destruction-protected Terraform qualification scaffold with two signing-only keys, an exact four-permission custom role on those keys, no service-account-key creation, a cloud-free guardrail test, ADR 0050, qualification/operations guidance, and updated HLD/LLD/deployment/TODO documentation. An authorized live Google Cloud qualification is not yet claimed.

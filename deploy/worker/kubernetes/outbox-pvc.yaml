@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pqcscan-worker-outbox
+  namespace: pqcscan-worker
+  labels:
+    app.kubernetes.io/name: pqcscan-worker
+    app.kubernetes.io/part-of: pqcscan
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: pqcscan-encrypted
+  resources:
+    requests:
+      storage: 1Gi
