@@ -41,7 +41,7 @@ func TestMTLSWorkloadAuthenticatorBindsExactCertificateAndSPIFFEIdentity(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
-	state := &tls.ConnectionState{PeerCertificates: []*x509.Certificate{certificate}, VerifiedChains: [][]*x509.Certificate{{certificate}}}
+	state := &tls.ConnectionState{Version: tls.VersionTLS13, PeerCertificates: []*x509.Certificate{certificate}, VerifiedChains: [][]*x509.Certificate{{certificate}}}
 	principal, err := authenticator.AuthenticateWorkload(t.Context(), state)
 	if err != nil || principal.OrganizationID != "org-001" || principal.Subject != "runner-001" || principal.Type != PrincipalRunner || !principal.HasRole(RoleRunner) {
 		t.Fatalf("principal=%+v error=%v", principal, err)
@@ -51,7 +51,7 @@ func TestMTLSWorkloadAuthenticatorBindsExactCertificateAndSPIFFEIdentity(t *test
 	if err != nil || !again.HasRole(RoleRunner) || again.HasRole(RoleOrganizationAdmin) {
 		t.Fatalf("caller mutated enrolled identity: principal=%+v error=%v", again, err)
 	}
-	rotationState := &tls.ConnectionState{PeerCertificates: []*x509.Certificate{rotationCertificate}, VerifiedChains: [][]*x509.Certificate{{rotationCertificate}}}
+	rotationState := &tls.ConnectionState{Version: tls.VersionTLS13, PeerCertificates: []*x509.Certificate{rotationCertificate}, VerifiedChains: [][]*x509.Certificate{{rotationCertificate}}}
 	rotated, err := authenticator.AuthenticateWorkload(t.Context(), rotationState)
 	if err != nil || rotated.OrganizationID != "org-001" || rotated.Subject != "runner-001" || !rotated.HasRole(RoleRunner) {
 		t.Fatalf("rotation-overlap principal=%+v error=%v", rotated, err)
@@ -73,28 +73,37 @@ func TestMTLSWorkloadAuthenticatorRejectsUntrustedOrAmbiguousCertificates(t *tes
 		return &copy
 	}
 	tests := map[string]func() *tls.ConnectionState{
+		"TLS 1.2": func() *tls.ConnectionState {
+			leaf := valid()
+			return &tls.ConnectionState{Version: tls.VersionTLS12, PeerCertificates: []*x509.Certificate{leaf}, VerifiedChains: [][]*x509.Certificate{{leaf}}}
+		},
 		"unverified": func() *tls.ConnectionState {
-			return &tls.ConnectionState{PeerCertificates: []*x509.Certificate{valid()}}
+			return &tls.ConnectionState{Version: tls.VersionTLS13, PeerCertificates: []*x509.Certificate{valid()}}
 		},
 		"wrong fingerprint": func() *tls.ConnectionState {
 			leaf := valid()
 			leaf.Raw = []byte("different")
-			return &tls.ConnectionState{PeerCertificates: []*x509.Certificate{leaf}, VerifiedChains: [][]*x509.Certificate{{leaf}}}
+			return &tls.ConnectionState{Version: tls.VersionTLS13, PeerCertificates: []*x509.Certificate{leaf}, VerifiedChains: [][]*x509.Certificate{{leaf}}}
 		},
 		"extra SAN": func() *tls.ConnectionState {
 			leaf := valid()
 			leaf.DNSNames = []string{"unexpected.example"}
-			return &tls.ConnectionState{PeerCertificates: []*x509.Certificate{leaf}, VerifiedChains: [][]*x509.Certificate{{leaf}}}
+			return &tls.ConnectionState{Version: tls.VersionTLS13, PeerCertificates: []*x509.Certificate{leaf}, VerifiedChains: [][]*x509.Certificate{{leaf}}}
 		},
 		"server usage": func() *tls.ConnectionState {
 			leaf := valid()
 			leaf.ExtKeyUsage = []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}
-			return &tls.ConnectionState{PeerCertificates: []*x509.Certificate{leaf}, VerifiedChains: [][]*x509.Certificate{{leaf}}}
+			return &tls.ConnectionState{Version: tls.VersionTLS13, PeerCertificates: []*x509.Certificate{leaf}, VerifiedChains: [][]*x509.Certificate{{leaf}}}
+		},
+		"over-broad usage": func() *tls.ConnectionState {
+			leaf := valid()
+			leaf.ExtKeyUsage = []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth, x509.ExtKeyUsageServerAuth}
+			return &tls.ConnectionState{Version: tls.VersionTLS13, PeerCertificates: []*x509.Certificate{leaf}, VerifiedChains: [][]*x509.Certificate{{leaf}}}
 		},
 		"expired": func() *tls.ConnectionState {
 			leaf := valid()
 			leaf.NotAfter = now
-			return &tls.ConnectionState{PeerCertificates: []*x509.Certificate{leaf}, VerifiedChains: [][]*x509.Certificate{{leaf}}}
+			return &tls.ConnectionState{Version: tls.VersionTLS13, PeerCertificates: []*x509.Certificate{leaf}, VerifiedChains: [][]*x509.Certificate{{leaf}}}
 		},
 	}
 	for name, state := range tests {
@@ -114,6 +123,9 @@ func TestMTLSWorkloadConfigurationRejectsPrivilegeAndIdentityAmbiguity(t *testin
 		identities  []WorkloadIdentity
 	}{
 		"uppercase trust":  {"PQCScan.test", []WorkloadIdentity{runner}},
+		"empty label":      {"pqcscan..test", []WorkloadIdentity{runner}},
+		"leading hyphen":   {"-pqcscan.test", []WorkloadIdentity{runner}},
+		"trailing hyphen":  {"pqcscan-.test", []WorkloadIdentity{runner}},
 		"user workload":    {"pqcscan.test", []WorkloadIdentity{{SPIFFEID: "spiffe://pqcscan.test/organizations/org-001/users/user-001", CertificateSHA384Hex: runner.CertificateSHA384Hex}}},
 		"unknown trust":    {"other.test", []WorkloadIdentity{runner}},
 		"duplicate":        {"pqcscan.test", []WorkloadIdentity{runner, runner}},
@@ -150,7 +162,7 @@ func TestServerRequiresMTLSForWorkloadsWhenAdapterIsEnabled(t *testing.T) {
 	body := `{"runner_version":"0.24.0","execution_mode":"managed","signature_profile":"ML-DSA-65+Ed25519-v1","signers":[{"key_id":"ml-001","algorithm":"ML-DSA-65"},{"key_id":"ed-001","algorithm":"Ed25519"}],"ttl_seconds":300}`
 	request := httptest.NewRequest(http.MethodPost, "/v1/runner/leases", strings.NewReader(body))
 	request.Header.Set("Content-Type", "application/json")
-	request.TLS = &tls.ConnectionState{PeerCertificates: []*x509.Certificate{certificate}, VerifiedChains: [][]*x509.Certificate{{certificate}}}
+	request.TLS = &tls.ConnectionState{Version: tls.VersionTLS13, PeerCertificates: []*x509.Certificate{certificate}, VerifiedChains: [][]*x509.Certificate{{certificate}}}
 	response := httptest.NewRecorder()
 	server.ServeHTTP(response, request)
 	if response.Code != http.StatusNoContent {
@@ -164,7 +176,7 @@ func TestServerRequiresMTLSForWorkloadsWhenAdapterIsEnabled(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			request := httptest.NewRequest(http.MethodPost, "/v1/runner/leases", strings.NewReader(body))
 			request.Header.Set("Content-Type", "application/json")
-			request.TLS = &tls.ConnectionState{PeerCertificates: []*x509.Certificate{certificate}, VerifiedChains: [][]*x509.Certificate{{certificate}}}
+			request.TLS = &tls.ConnectionState{Version: tls.VersionTLS13, PeerCertificates: []*x509.Certificate{certificate}, VerifiedChains: [][]*x509.Certificate{{certificate}}}
 			configure(request)
 			response := httptest.NewRecorder()
 			server.ServeHTTP(response, request)

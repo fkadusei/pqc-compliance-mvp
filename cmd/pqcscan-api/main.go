@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/tls"
 	"database/sql"
@@ -152,11 +153,36 @@ func loadConfig() (serviceConfig, error) {
 				return serviceConfig{}, errors.New("mTLS workload identity mode forbids static runner and credential-broker tokens")
 			}
 		}
-		workloadAuthenticator, err = loadWorkloadAuthenticator(workloadIdentityPath)
+		reloadSeconds, boundsErr := boundedInt64Env("PQC_API_TLS_RELOAD_INTERVAL_SECONDS", 30, 1, 3600)
+		if boundsErr != nil {
+			return serviceConfig{}, boundsErr
+		}
+		refreshBeforeSeconds, boundsErr := boundedInt64Env("PQC_API_TLS_REFRESH_BEFORE_SECONDS", 300, 1, 86400)
+		if boundsErr != nil {
+			return serviceConfig{}, boundsErr
+		}
+		maxStalenessSeconds, boundsErr := boundedInt64Env("PQC_API_TLS_MAX_STALENESS_SECONDS", 120, 1, 86400)
+		if boundsErr != nil {
+			return serviceConfig{}, boundsErr
+		}
+		workloadSource := controlplane.WorkloadIdentitySourceFunc(func(ctx context.Context) (controlplane.WorkloadIdentitySnapshot, error) {
+			return loadWorkloadIdentitySnapshot(ctx, workloadIdentityPath)
+		})
+		workloadAuthenticator, err = controlplane.NewRefreshingMTLSWorkloadAuthenticator(context.Background(), workloadSource,
+			controlplane.WorkloadIdentityLifecycleConfig{ReloadInterval: time.Duration(reloadSeconds) * time.Second,
+				MaxStaleness: time.Duration(maxStalenessSeconds) * time.Second, Now: time.Now})
 		if err != nil {
 			return serviceConfig{}, err
 		}
-		serverTLS, err = transporttls.LoadServer(tlsCertificatePath, tlsPrivateKeyPath, tlsClientCAPath)
+		serverManager, lifecycleErr := transporttls.NewServerLifecycle(context.Background(), transporttls.FileServerSource{
+			CertificateFile: tlsCertificatePath, PrivateKeyFile: tlsPrivateKeyPath, ClientCAFile: tlsClientCAPath},
+			transporttls.LifecycleConfig{ReloadInterval: time.Duration(reloadSeconds) * time.Second,
+				RefreshBefore: time.Duration(refreshBeforeSeconds) * time.Second,
+				MaxStaleness:  time.Duration(maxStalenessSeconds) * time.Second, Now: time.Now})
+		if lifecycleErr != nil {
+			return serviceConfig{}, lifecycleErr
+		}
+		serverTLS, err = serverManager.ServerTLSConfig()
 		if err != nil {
 			return serviceConfig{}, err
 		}
@@ -198,36 +224,52 @@ type workloadIdentityFile struct {
 }
 
 func loadWorkloadAuthenticator(path string) (controlplane.WorkloadAuthenticator, error) {
+	snapshot, err := loadWorkloadIdentitySnapshot(context.Background(), path)
+	if err != nil {
+		return nil, err
+	}
+	return controlplane.NewMTLSWorkloadAuthenticator(snapshot.TrustDomain, snapshot.Identities, time.Now)
+}
+
+func loadWorkloadIdentitySnapshot(ctx context.Context, path string) (controlplane.WorkloadIdentitySnapshot, error) {
+	if err := ctx.Err(); err != nil {
+		return controlplane.WorkloadIdentitySnapshot{}, errors.New("workload identity file read cancelled")
+	}
 	absolute, err := filepath.Abs(strings.TrimSpace(path))
 	if err != nil || strings.TrimSpace(path) == "" {
-		return nil, errors.New("resolve workload identity file")
+		return controlplane.WorkloadIdentitySnapshot{}, errors.New("resolve workload identity file")
 	}
 	before, err := os.Lstat(absolute)
 	if err != nil || !before.Mode().IsRegular() || before.Mode()&os.ModeSymlink != 0 || before.Size() < 1 || before.Size() > maxWorkloadIdentityFileBytes {
-		return nil, errors.New("workload identity file must be bounded, regular, and non-symlink")
+		return controlplane.WorkloadIdentitySnapshot{}, errors.New("workload identity file must be bounded, regular, and non-symlink")
 	}
 	if runtime.GOOS != "windows" && before.Mode().Perm()&0o022 != 0 {
-		return nil, errors.New("workload identity file must not be group/other writable")
+		return controlplane.WorkloadIdentitySnapshot{}, errors.New("workload identity file must not be group/other writable")
 	}
 	file, err := os.Open(absolute)
 	if err != nil {
-		return nil, fmt.Errorf("open workload identity file: %w", err)
+		return controlplane.WorkloadIdentitySnapshot{}, fmt.Errorf("open workload identity file: %w", err)
 	}
-	defer file.Close()
-	after, err := file.Stat()
-	if err != nil || !os.SameFile(before, after) {
-		return nil, errors.New("workload identity file changed during validation")
+	body, readErr := io.ReadAll(io.LimitReader(file, maxWorkloadIdentityFileBytes+1))
+	after, statErr := file.Stat()
+	closeErr := file.Close()
+	if readErr != nil || statErr != nil || closeErr != nil || int64(len(body)) > maxWorkloadIdentityFileBytes ||
+		!os.SameFile(before, after) || before.Size() != after.Size() || before.ModTime() != after.ModTime() {
+		return controlplane.WorkloadIdentitySnapshot{}, errors.New("workload identity file changed during validation")
 	}
-	decoder := json.NewDecoder(io.LimitReader(file, maxWorkloadIdentityFileBytes+1))
+	if err := ctx.Err(); err != nil {
+		return controlplane.WorkloadIdentitySnapshot{}, errors.New("workload identity file read cancelled")
+	}
+	decoder := json.NewDecoder(bytes.NewReader(body))
 	decoder.DisallowUnknownFields()
 	var document workloadIdentityFile
 	if err := decoder.Decode(&document); err != nil {
-		return nil, fmt.Errorf("decode workload identity file: %w", err)
+		return controlplane.WorkloadIdentitySnapshot{}, fmt.Errorf("decode workload identity file: %w", err)
 	}
 	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) || document.SchemaVersion != controlplane.WorkloadIdentitySchemaVersion {
-		return nil, errors.New("workload identity file has trailing data or unsupported schema")
+		return controlplane.WorkloadIdentitySnapshot{}, errors.New("workload identity file has trailing data or unsupported schema")
 	}
-	return controlplane.NewMTLSWorkloadAuthenticator(document.TrustDomain, document.Identities, time.Now)
+	return controlplane.WorkloadIdentitySnapshot{TrustDomain: document.TrustDomain, Identities: document.Identities}, nil
 }
 
 type credentialFile struct {

@@ -2,9 +2,13 @@
 
 ## Unreleased
 
+- Added provider-neutral TLS and workload-enrollment lifecycle sources with complete-snapshot validation, pre-expiry refresh, bounded last-known-good behavior, atomic publication, exact SPIFFE identity and trust-domain pinning, and fail-closed expiry or staleness.
+- API server certificate, client trust, and fingerprint enrollments now reload without restart; worker and broker clients use renewed certificate, private-key, server-CA, and server-name snapshots on new connections. Fingerprint removal and revoke-all are enforced on workload requests without an API restart.
+- Added short-lived generated-CA rotation, trust-root change, overlap, revocation, malformed-renewal, provider-outage, concurrency, strict configuration, and local-file replacement tests plus `make test-certificate-lifecycle`, operations guidance, and ADR 0046. The file source consumes renewal material but does not issue certificates; approved production issuance/enrollment and non-exportable custody remain.
+
 - Added portable TLS 1.3 mutual authentication for runner and credential-broker control-plane clients with exact server trust/name validation, no ambient proxy or bearer fallback, and stable permission-checked certificate/key loading.
 - Added strict enrolled workload identities that derive tenant and runner/broker role from one verified SPIFFE URI SAN plus an exact SHA-384 certificate fingerprint. Workload routes reject mixed bearer/mTLS authority, extra SANs, wrong EKU, expired/unverified certificates, tenant substitution, and role confusion.
-- Added generated-CA end-to-end and adversarial tests, focused `make test-workload-identity` validation, mTLS configuration examples, operations guidance, and ADR 0045. Production still requires approved automated certificate issuance/renewal/revocation, non-exportable TLS/result/App keys, and user OIDC.
+- Added generated-CA end-to-end and adversarial tests, focused `make test-workload-identity` validation, mTLS configuration examples, operations guidance, and ADR 0045. Production still requires an approved issuer/enrollment integration, non-exportable TLS/result/App keys, and user OIDC.
 - Fixed the tracked executable mode of the PostgreSQL initialization script so a genuinely fresh Docker volume creates the restricted runtime role and applies all checksummed migrations before integration tests run.
 
 - Added repository credential contract 2.0 with exact organization, runner, job, lease, attempt, integration, repository, immutable-commit, and 256-bit acquisition-capability binding. PostgreSQL persists only the SHA3-384 capability digest, enforces active/unexpired/uncancelled authority and a 32-use ceiling, and audits authorization/denial without secrets.

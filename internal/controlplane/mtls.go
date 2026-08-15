@@ -41,7 +41,7 @@ type MTLSWorkloadAuthenticator struct {
 }
 
 func NewMTLSWorkloadAuthenticator(trustDomain string, identities []WorkloadIdentity, now func() time.Time) (*MTLSWorkloadAuthenticator, error) {
-	if !trustDomainPattern.MatchString(trustDomain) || strings.ToLower(trustDomain) != trustDomain || len(identities) < 1 || len(identities) > 10000 || now == nil {
+	if !validWorkloadTrustDomain(trustDomain) || len(identities) > 10000 || now == nil {
 		return nil, errors.New("control plane mTLS: valid trust domain, identities, and clock are required")
 	}
 	entries := make(map[[sha512.Size384]byte]workloadEntry, len(identities))
@@ -68,10 +68,11 @@ func NewMTLSWorkloadAuthenticator(trustDomain string, identities []WorkloadIdent
 }
 
 func (a *MTLSWorkloadAuthenticator) AuthenticateWorkload(ctx context.Context, state *tls.ConnectionState) (Principal, error) {
-	if err := ctx.Err(); err != nil {
+	if ctx == nil || ctx.Err() != nil {
 		return Principal{}, ErrUnauthenticated
 	}
-	if a == nil || state == nil || len(state.PeerCertificates) < 1 || len(state.VerifiedChains) < 1 || len(state.VerifiedChains[0]) < 1 {
+	if a == nil || state == nil || state.Version != tls.VersionTLS13 || len(state.PeerCertificates) < 1 ||
+		len(state.VerifiedChains) < 1 || len(state.VerifiedChains[0]) < 1 {
 		return Principal{}, ErrUnauthenticated
 	}
 	leaf := state.PeerCertificates[0]
@@ -93,6 +94,18 @@ func (a *MTLSWorkloadAuthenticator) AuthenticateWorkload(ctx context.Context, st
 	principal := entry.principal
 	principal.Roles = append([]string(nil), entry.principal.Roles...)
 	return principal, nil
+}
+
+func validWorkloadTrustDomain(value string) bool {
+	if !trustDomainPattern.MatchString(value) || strings.ToLower(value) != value {
+		return false
+	}
+	for _, label := range strings.Split(value, ".") {
+		if len(label) < 1 || len(label) > 63 || label[0] == '-' || label[len(label)-1] == '-' {
+			return false
+		}
+	}
+	return true
 }
 
 func principalFromSPIFFE(value, trustDomain string) (Principal, string, error) {
@@ -120,12 +133,7 @@ func principalFromSPIFFE(value, trustDomain string) (Principal, string, error) {
 }
 
 func hasClientAuthUsage(usages []x509.ExtKeyUsage) bool {
-	for _, usage := range usages {
-		if usage == x509.ExtKeyUsageClientAuth {
-			return true
-		}
-	}
-	return false
+	return len(usages) == 1 && usages[0] == x509.ExtKeyUsageClientAuth
 }
 
 var _ WorkloadAuthenticator = (*MTLSWorkloadAuthenticator)(nil)
