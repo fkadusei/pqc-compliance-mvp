@@ -2,11 +2,13 @@
 
 PQCScan publishes the worker as a multi-architecture OCI image only from version tags already contained in `main`. The release workflow builds Linux AMD64 and ARM64 images, attaches an SPDX SBOM and maximum BuildKit provenance, pushes the manifest list to GHCR, signs its exact digest with short-lived GitHub Actions OIDC authority, and immediately verifies the digest, workflow identity, tag ref, repository, and source commit.
 
-No persistent Cosign private key or password exists. Every third-party action is pinned to a full commit. The workflow has no pull-request or manual trigger, cannot publish `latest`, and receives only `contents:read`, `packages:write`, and `id-token:write` inside the release job. The checkout does not retain credentials. A release tag from a commit outside `main` fails before checkout or registry authentication.
+No persistent Cosign private key or password exists. Every third-party action is pinned to a full commit. The workflow has no pull-request or manual trigger, cannot publish `latest`, and receives only `contents:read`, `packages:write`, and `id-token:write` inside the release job. The checkout does not retain credentials. A release tag from a commit outside `main` fails before checkout or registry authentication. After checkout, the source `pqcscan` version must match the immutable tag exactly.
 
 ## One-time repository governance
 
-Create a GitHub environment named `worker-image-release`. Require an authorized reviewer and restrict deployment to protected version tags. Protect `v*` tags against deletion or movement, restrict tag creation to release maintainers, and keep workflow-file changes under required review. Configure the GHCR package so intended production environments can read it; a private package requires registry authentication.
+Create a GitHub environment named `worker-image-release` and restrict it to `v*.*.*` tags. Protect `main`, restrict matching tag creation to release maintainers, make matching tags immutable, and keep workflow-file changes behind pull requests and required CI. Configure the GHCR package so intended production environments can read it; a private package requires registry authentication.
+
+The current private GitHub Pro development repository enforces that profile: `main` requires an up-to-date GitHub Actions `test` check and pull request, administrators cannot bypass it, the release environment accepts only `v*.*.*` tags, only `fkadusei` can create those tags, and separate no-bypass rules prevent their update or deletion. Tag creation is therefore the explicit development release approval. GitHub Pro does not provide required environment reviewers for a private repository. A production organization must use a plan that supports private-environment reviewers, name at least one independent release reviewer, and prevent self-review; the protected-tag controls remain required.
 
 These repository settings are authoritative external controls and cannot be proven by files in this repository. Review them during release qualification.
 
