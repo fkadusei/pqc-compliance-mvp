@@ -286,7 +286,7 @@ func (runner *Runner) executeGrant(ctx context.Context, grant LeaseGrant) (RunRe
 	}
 	submission, err := runner.config.Signer.Sign(jobContext, grant.Lease.ID, grant.Lease.Attempt, idempotencyKey, completedAt, envelope)
 	if err != nil {
-		return runner.handleExecutionFailure(ctx, session, grant, execution.FailureStageSign, execution.FailureSigning, true, err)
+		return runner.handleExecutionFailure(ctx, session, grant, execution.FailureStageSign, execution.FailureSigning, !errors.Is(err, ErrCustodyProviderResponse), err)
 	}
 	if err := validateSignedSubmission(submission, grant.Lease, idempotencyKey, completedAt, envelope, runner.signers); err != nil {
 		return runner.handleExecutionFailure(ctx, session, grant, execution.FailureStageSign, execution.FailureSigning, false, err)

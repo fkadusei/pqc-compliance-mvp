@@ -1,5 +1,15 @@
 # Validation Record
 
+## Unreleased provider-neutral signing custody — 2026-08-15
+
+The hybrid result path now prepares an immutable canonical signing plan before invoking custody. `CustodyHybridSigner` pins exact ML-DSA-65 and Ed25519 public keys from non-exportable provider descriptors, gives adapters only defensive copies of the purpose-bound signing inputs, verifies both returned components, assembles through the core plan, and verifies the completed submission before outbox persistence. Provider errors remain closed; unverifiable provider output is terminal. The GitHub App JWT path now pins the RSA public key and performs complete RS256 verification instead of relying on signature length. The TLS lifecycle conformance suite confirms that an opaque `crypto.Signer` survives refresh without exposing an Ed25519 private-key value.
+
+`make test-signing-custody` is the focused cloud-free gate. It covers canonical-input immutability, valid hybrid signing, exportable and algorithm-substituted key rejection, wrong-signature rejection before upload, provider-error redaction/classification, broker RSA verification, and opaque TLS signer preservation. No cloud account, HSM, external provider, production certificate, or network access is required.
+
+Post-change verification passed the full cloud-free `make test-local` suite, focused custody gate, race-enabled execution/worker/broker/TLS packages, cgo-disabled copies of those packages, Windows amd64 and arm64 cross-build gates, `go vet ./...`, `go mod tidy -diff`, all five command builds, and `git diff --check`. This slice adds no database migration or external dependency.
+
+This slice establishes and tests the production adapter contracts; it does not enable a concrete KMS, HSM, Vault, or platform-keystore provider. `PROVIDER_ASSERTED_NON_EXPORTABLE` is an explicit provider configuration claim rather than attestation. Production still requires approved concrete adapters, provider/key policy review, signing audit, rotation/revocation operations, fault testing, and attestation where supported. See `SIGNING_CUSTODY.md` and ADR 0048.
+
 ## Unreleased provider-neutral workload-certificate lifecycle — 2026-08-14
 
 The API, worker, and credential broker now consume complete renewed TLS material through provider-neutral source contracts. The API hot-reloads server certificate, client trust, and the exact fingerprint enrollment registry; worker and broker clients select a newly validated certificate, key, server CA, server name, and exact pinned SPIFFE identity on new connections. Invalid replacements never partially publish. Last-known-good use is bounded by both certificate validity and configurable staleness, trust-domain or workload-identity changes fail, and enrollment removal or revoke-all takes effect after refresh without process restart. The file adapters consume atomically replaced material but do not issue certificates or provide non-exportable custody.

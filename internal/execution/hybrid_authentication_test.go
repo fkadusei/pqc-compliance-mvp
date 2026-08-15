@@ -45,6 +45,56 @@ func TestHybridResultSubmissionRequiresBothSignatures(t *testing.T) {
 	}
 }
 
+func TestHybridResultSigningPlanOwnsCanonicalClaims(t *testing.T) {
+	_, legacy, _ := validAcceptanceFixture(t)
+	mlPublic, mlPrivate := deterministicMLDSA65Key()
+	edPrivate := ed25519.NewKeyFromSeed(bytes.Repeat([]byte{0x35}, ed25519.SeedSize))
+	plan, err := PrepareHybridResultSigning(legacy.LeaseID, legacy.LeaseAttempt, legacy.IdempotencyKey,
+		"ml-key-plan", "ed-key-plan", legacy.SignedAt, legacy.Envelope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var summaryKey = legacy.Envelope.Report.Status
+	originalSummary := legacy.Envelope.Report.Summary[summaryKey]
+	legacy.Envelope.Report.Summary[summaryKey] = originalSummary + 1
+	mlMessage, signatureContext := plan.MLDSA65Input()
+	edMessage := plan.Ed25519Input()
+	if !bytes.Equal(mlMessage, edMessage) || len(signatureContext) == 0 {
+		t.Fatal("hybrid plan did not provide identical claims and a domain context")
+	}
+	mlMessage[0] ^= 1
+	signatureContext[0] ^= 1
+	pristineMessage, pristineContext := plan.MLDSA65Input()
+	if bytes.Equal(mlMessage, pristineMessage) || bytes.Equal(signatureContext, pristineContext) {
+		t.Fatal("hybrid plan exposed mutable canonical input")
+	}
+	mlSignature := make([]byte, mldsa65.SignatureSize)
+	if err := mldsa65.SignTo(mlPrivate, pristineMessage, pristineContext, true, mlSignature); err != nil {
+		t.Fatal(err)
+	}
+	edSignature := ed25519.Sign(edPrivate, plan.Ed25519Input())
+	submission, err := plan.Complete(mlSignature, edSignature)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mlSignature[0] ^= 1
+	edSignature[0] ^= 1
+	if err := VerifyHybridResultSubmission(submission, mlPublic, edPrivate.Public().(ed25519.PublicKey)); err != nil {
+		t.Fatalf("completed plan did not retain defensive signature copies: %v", err)
+	}
+	if submission.Envelope.Report.Summary[summaryKey] != originalSummary {
+		t.Fatal("signing plan retained caller-owned nested result storage")
+	}
+	submission.Envelope.Report.Summary[summaryKey] = originalSummary + 2
+	second, err := plan.Complete(submission.Signatures[0].Signature, submission.Signatures[1].Signature)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if second.Envelope.Report.Summary[summaryKey] != originalSummary {
+		t.Fatal("completed submission retained signing-plan nested storage")
+	}
+}
+
 func TestHybridResultSubmissionStrictJSONRoundTrip(t *testing.T) {
 	_, legacy, _ := validAcceptanceFixture(t)
 	mlPublic, mlPrivate := deterministicMLDSA65Key()

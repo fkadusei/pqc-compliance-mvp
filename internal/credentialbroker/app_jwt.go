@@ -13,6 +13,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"io"
+	"math/big"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -27,12 +28,14 @@ var githubAppIssuerPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,12
 // AppDigestSigner is the replaceable custody boundary. Production adapters
 // should delegate RS256 digest signing to non-exportable KMS/HSM/Vault keys.
 type AppDigestSigner interface {
+	RS256PublicKey() *rsa.PublicKey
 	SignRS256Digest(context.Context, [sha256.Size]byte) ([]byte, error)
 }
 
 type GitHubAppJWTSource struct {
 	issuer string
 	signer AppDigestSigner
+	public *rsa.PublicKey
 	now    func() time.Time
 }
 
@@ -41,7 +44,12 @@ func NewGitHubAppJWTSource(issuer string, signer AppDigestSigner, now func() tim
 	if !githubAppIssuerPattern.MatchString(issuer) || signer == nil || now == nil {
 		return nil, errors.New("credential broker JWT: valid issuer, signer, and clock are required")
 	}
-	return &GitHubAppJWTSource{issuer: issuer, signer: signer, now: now}, nil
+	public := signer.RS256PublicKey()
+	if public == nil || public.N == nil || public.N.BitLen() < 2048 || public.N.BitLen() > 8192 || public.E != 65537 {
+		return nil, errors.New("credential broker JWT: signer has an invalid RS256 public key")
+	}
+	pinned := &rsa.PublicKey{N: new(big.Int).Set(public.N), E: public.E}
+	return &GitHubAppJWTSource{issuer: issuer, signer: signer, public: pinned, now: now}, nil
 }
 
 func (source *GitHubAppJWTSource) JWT(ctx context.Context) (string, error) {
@@ -68,7 +76,7 @@ func (source *GitHubAppJWTSource) JWT(ctx context.Context) (string, error) {
 		}
 		return "", errors.New("credential broker JWT: signing failed")
 	}
-	if len(signature) < 256 || len(signature) > 1024 {
+	if len(signature) != source.public.Size() || rsa.VerifyPKCS1v15(source.public, crypto.SHA256, digest[:], signature) != nil {
 		return "", errors.New("credential broker JWT: signer returned an invalid signature")
 	}
 	return signingInput + "." + base64.RawURLEncoding.EncodeToString(signature), nil
@@ -136,6 +144,13 @@ func (signer *DevelopmentRSAFileSigner) SignRS256Digest(ctx context.Context, dig
 		return nil, err
 	}
 	return rsa.SignPKCS1v15(rand.Reader, signer.key, crypto.SHA256, digest[:])
+}
+
+func (signer *DevelopmentRSAFileSigner) RS256PublicKey() *rsa.PublicKey {
+	if signer == nil || signer.key == nil || signer.key.N == nil {
+		return nil
+	}
+	return &rsa.PublicKey{N: new(big.Int).Set(signer.key.N), E: signer.key.E}
 }
 
 func zero(value []byte) {
