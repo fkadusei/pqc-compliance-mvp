@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/example/pqcscan/internal/credentialbroker"
+	"github.com/example/pqcscan/internal/peeridentity"
 	"github.com/example/pqcscan/internal/providerauth"
 	"github.com/example/pqcscan/internal/worker"
 )
@@ -71,7 +72,10 @@ func TestCredentialBrokerExampleLoadsStrictly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if config.SchemaVersion != "2.0.0" || config.ControlPlane.Authentication != credentialbroker.ControlPlaneAuthenticationDevelopmentBearer || config.ControlPlane.TokenFile == "" || config.Signing.Adapter != "development_rsa_file" || len(config.GitHub.Repositories) != 1 || config.GitHub.Repositories[0].ProviderRepositoryID < 1 {
+	if config.SchemaVersion != "3.0.0" || config.WorkerPeerIdentity.Adapter != peeridentity.AdapterUnixPeerCredentialsV1 ||
+		config.WorkerPeerIdentity.ExpectedUID == nil || config.WorkerPeerIdentity.ExpectedGID == nil ||
+		config.ControlPlane.Authentication != credentialbroker.ControlPlaneAuthenticationDevelopmentBearer || config.ControlPlane.TokenFile == "" ||
+		config.Signing.Adapter != "development_rsa_file" || len(config.GitHub.Repositories) != 1 || config.GitHub.Repositories[0].ProviderRepositoryID < 1 {
 		t.Fatalf("invalid example config: %+v", config)
 	}
 	path := filepath.Join(t.TempDir(), "broker.json")
@@ -122,6 +126,25 @@ func TestBuildHandlerRequiresExplicitDevelopmentSigner(t *testing.T) {
 	}
 }
 
+func TestWorkerPeerIdentityConfigurationIsExplicitAndClosed(t *testing.T) {
+	uid, gid := uint32(os.Geteuid()), uint32(os.Getegid())
+	for name, config := range map[string]peerIdentityConfig{
+		"missing adapter": {ExpectedUID: &uid, ExpectedGID: &gid},
+		"missing uid":     {Adapter: peeridentity.AdapterUnixPeerCredentialsV1, ExpectedGID: &gid},
+		"missing gid":     {Adapter: peeridentity.AdapterUnixPeerCredentialsV1, ExpectedUID: &uid},
+		"unknown adapter": {Adapter: "trust_socket_path", ExpectedUID: &uid, ExpectedGID: &gid},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := newWorkerPeerVerifier(config); err == nil {
+				t.Fatal("incomplete peer identity configuration accepted")
+			}
+		})
+	}
+	if _, err := newWorkerPeerVerifier(peerIdentityConfig{Adapter: peeridentity.AdapterUnixPeerCredentialsV1, ExpectedUID: &uid, ExpectedGID: &gid}); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestBuildHandlerAcceptsGovernedEvaluationConfiguration(t *testing.T) {
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
@@ -165,7 +188,7 @@ func TestListenPrivateUnixRejectsExistingPathAndCleansSocket(t *testing.T) {
 		t.Fatal(err)
 	}
 	info, err := os.Lstat(socket)
-	if err != nil || info.Mode()&os.ModeSocket == 0 || info.Mode().Perm() != 0o600 {
+	if err != nil || info.Mode()&os.ModeSocket == 0 || info.Mode().Perm() != 0o660 {
 		t.Fatalf("socket info=%v error=%v", info, err)
 	}
 	if _, err := listenPrivateUnix(socket); err == nil {
@@ -177,6 +200,24 @@ func TestListenPrivateUnixRejectsExistingPathAndCleansSocket(t *testing.T) {
 	if _, err := os.Lstat(socket); !os.IsNotExist(err) {
 		t.Fatalf("socket remained after close: %v", err)
 	}
+	groupDirectory, err := os.MkdirTemp(temporaryRoot, "pqc-broker-group-command-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(groupDirectory) })
+	if err := os.Chmod(groupDirectory, 0o710); err != nil {
+		t.Fatal(err)
+	}
+	groupSocket := filepath.Join(groupDirectory, "broker.sock")
+	groupListener, err := listenPrivateUnix(groupSocket)
+	if err != nil {
+		t.Fatalf("group-traverse-only production directory rejected: %v", err)
+	}
+	groupInfo, err := os.Lstat(groupSocket)
+	if err != nil || groupInfo.Mode().Perm() != 0o660 {
+		t.Fatalf("group socket info=%v error=%v", groupInfo, err)
+	}
+	_ = groupListener.Close()
 }
 
 func TestWorkerClientToBrokerToGitHubIssuerLifecycle(t *testing.T) {
@@ -230,10 +271,19 @@ func TestWorkerClientToBrokerToGitHubIssuerLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	verifier, err := peeridentity.NewUnixPeerVerifier(peeridentity.UnixPeerPolicy{ExpectedUID: uint32(os.Geteuid()), ExpectedGID: uint32(os.Getegid())})
+	if err != nil {
+		t.Fatal(err)
+	}
+	authenticatedListener, err := peeridentity.NewAuthenticatedListener(listener, verifier)
+	if err != nil {
+		t.Fatal(err)
+	}
 	server := &http.Server{Handler: handler}
-	go func() { _ = server.Serve(listener) }()
+	go func() { _ = server.Serve(authenticatedListener) }()
 	t.Cleanup(func() { _ = server.Close() })
-	client, err := worker.NewUnixCredentialBroker(socket, 2*time.Second)
+	client, err := worker.NewUnixCredentialBroker(worker.UnixCredentialBrokerConfig{SocketPath: socket, Timeout: 2 * time.Second,
+		PeerPolicy: peeridentity.UnixPeerPolicy{ExpectedUID: uint32(os.Geteuid()), ExpectedGID: uint32(os.Getegid())}})
 	if err != nil {
 		t.Fatal(err)
 	}

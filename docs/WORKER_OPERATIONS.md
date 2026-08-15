@@ -6,6 +6,8 @@
 
 Two explicit repository adapters are available. `local_git` maps a governed integration/repository ID to an existing local Git mirror or repository. `github_api` maps the same governed IDs to an operator-approved GitHub owner/repository and reads the exact commit through GitHub's Git database API. A job cannot provide a path, URL, account, token, or permission. Both adapters reject links, submodules, devices, path traversal, oversized files, and oversized trees. The GitHub adapter also rejects redirects and truncated/different provider objects, verifies each downloaded blob against its Git object identity, and uses only a short-lived, read-only token obtained through a private Unix-socket credential broker.
 
+The GitHub worker configuration pins the broker's exact kernel-reported UID and primary GID. The broker independently pins the worker's identity, and both checks finish before HTTP authority is trusted. Same-user IDs support local tests. Production uses separate non-root UIDs plus one dedicated primary socket group; see `CREDENTIAL_BROKER_OPERATIONS.md`.
+
 The first signing adapter is deliberately named `development_file`. It derives an ML-DSA-65 and Ed25519 pair from a private local seed file. That file is never included in a job, report, outbox record, log, or PostgreSQL. It is not a production key-custody design; production requires non-exportable KMS, HSM, Vault, or platform-keystore keys and workload identity or mTLS.
 
 ## Build

@@ -52,6 +52,11 @@
       "request_timeout_seconds": 30,
       "credential_broker_socket": "/run/pqcscan-credential-broker/broker.sock",
       "credential_broker_timeout_seconds": 10,
+      "credential_broker_peer_identity": {
+        "adapter": "unix_peer_credentials_v1",
+        "expected_uid": 10002,
+        "expected_gid": 20000
+      },
       "repositories": [
         {
           "integration_id": "github-production-001",

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Added mutual worker-to-credential-broker Unix peer authentication. The broker rejects unexpected worker UID/GID credentials before HTTP parsing, and the worker rejects a substituted broker immediately after connect and before sending lease authority.
+- Added a provider-neutral peer-verifier/listener contract with Linux `SO_PEERCRED`, macOS/FreeBSD `LOCAL_PEERCRED`, generic closed errors, unsupported-platform refusal, separate production UID/shared-group socket permissions, adversarial tests, strict broker schema 3.0.0 configuration, and ADR 0047.
+- Reserved an explicit fail-closed Windows peer-identity extension, added a full-project `windows/amd64` cross-compilation CI gate, and documented the future named-pipe, service-SID, SDDL, impersonation, anti-squatting, and real-Windows test requirements without claiming runtime support.
+
 - Added provider-neutral TLS and workload-enrollment lifecycle sources with complete-snapshot validation, pre-expiry refresh, bounded last-known-good behavior, atomic publication, exact SPIFFE identity and trust-domain pinning, and fail-closed expiry or staleness.
 - API server certificate, client trust, and fingerprint enrollments now reload without restart; worker and broker clients use renewed certificate, private-key, server-CA, and server-name snapshots on new connections. Fingerprint removal and revoke-all are enforced on workload requests without an API restart.
 - Added short-lived generated-CA rotation, trust-root change, overlap, revocation, malformed-renewal, provider-outage, concurrency, strict configuration, and local-file replacement tests plus `make test-certificate-lifecycle`, operations guidance, and ADR 0046. The file source consumes renewal material but does not issue certificates; approved production issuance/enrollment and non-exportable custody remain.

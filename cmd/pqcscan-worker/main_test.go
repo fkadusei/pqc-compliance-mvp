@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/example/pqcscan/internal/execution"
+	"github.com/example/pqcscan/internal/peeridentity"
 	"github.com/example/pqcscan/internal/worker"
 )
 
@@ -111,8 +112,30 @@ func TestGitHubWorkerExampleUsesStrictGovernedConfiguration(t *testing.T) {
 	github := config.RepositorySource.GitHub
 	if config.RepositorySource.Adapter != "github_api" || github == nil || len(github.Repositories) != 1 ||
 		github.Repositories[0].IntegrationID == "" || github.Repositories[0].RepositoryID == "" ||
-		github.CredentialBrokerSocket == "" || config.RepositorySource.GitBinary != "" || len(config.RepositorySource.LocalRepositories) != 0 {
+		github.CredentialBrokerSocket == "" || github.CredentialBrokerPeerIdentity.Adapter != peeridentity.AdapterUnixPeerCredentialsV1 ||
+		github.CredentialBrokerPeerIdentity.ExpectedUID == nil || github.CredentialBrokerPeerIdentity.ExpectedGID == nil ||
+		config.RepositorySource.GitBinary != "" || len(config.RepositorySource.LocalRepositories) != 0 {
 		t.Fatalf("GitHub example is not a closed governed mapping: %+v", config.RepositorySource)
+	}
+}
+
+func TestCredentialBrokerPeerIdentityConfigurationIsExplicitAndClosed(t *testing.T) {
+	uid, gid := uint32(os.Geteuid()), uint32(os.Getegid())
+	for name, config := range map[string]peerIdentityConfig{
+		"missing adapter": {ExpectedUID: &uid, ExpectedGID: &gid},
+		"missing uid":     {Adapter: peeridentity.AdapterUnixPeerCredentialsV1, ExpectedGID: &gid},
+		"missing gid":     {Adapter: peeridentity.AdapterUnixPeerCredentialsV1, ExpectedUID: &uid},
+		"unknown adapter": {Adapter: "trust_socket_path", ExpectedUID: &uid, ExpectedGID: &gid},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := credentialBrokerPeerPolicy(config); err == nil {
+				t.Fatal("incomplete broker peer identity configuration accepted")
+			}
+		})
+	}
+	policy, err := credentialBrokerPeerPolicy(peerIdentityConfig{Adapter: peeridentity.AdapterUnixPeerCredentialsV1, ExpectedUID: &uid, ExpectedGID: &gid})
+	if err != nil || policy.ExpectedUID != uid || policy.ExpectedGID != gid {
+		t.Fatalf("policy=%+v error=%v", policy, err)
 	}
 }
 

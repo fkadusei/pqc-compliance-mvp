@@ -20,6 +20,7 @@ import (
 
 	"github.com/example/pqcscan/internal/app"
 	"github.com/example/pqcscan/internal/credentialbroker"
+	"github.com/example/pqcscan/internal/peeridentity"
 	"github.com/example/pqcscan/internal/transporttls"
 )
 
@@ -63,10 +64,18 @@ func run(ctx context.Context, args []string, output, errorOutput io.Writer) erro
 		return err
 	}
 	defer listener.Close()
+	verifier, err := newWorkerPeerVerifier(config.WorkerPeerIdentity)
+	if err != nil {
+		return err
+	}
+	authenticatedListener, err := peeridentity.NewAuthenticatedListener(listener, verifier)
+	if err != nil {
+		return errors.New("credential broker: create authenticated listener")
+	}
 	server := &http.Server{Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second,
 		WriteTimeout: 30 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 8 << 10}
 	serveErrors := make(chan error, 1)
-	go func() { serveErrors <- server.Serve(listener) }()
+	go func() { serveErrors <- server.Serve(authenticatedListener) }()
 	events.lifecycle("credential_broker_started")
 	select {
 	case err := <-serveErrors:
@@ -92,9 +101,16 @@ type fileConfig struct {
 	SchemaVersion             string             `json:"schema_version"`
 	ListenSocket              string             `json:"listen_socket"`
 	MaximumConcurrentRequests int                `json:"maximum_concurrent_requests"`
+	WorkerPeerIdentity        peerIdentityConfig `json:"worker_peer_identity"`
 	ControlPlane              controlPlaneConfig `json:"control_plane"`
 	Signing                   signingConfig      `json:"signing"`
 	GitHub                    githubConfig       `json:"github"`
+}
+
+type peerIdentityConfig struct {
+	Adapter     string  `json:"adapter"`
+	ExpectedUID *uint32 `json:"expected_uid"`
+	ExpectedGID *uint32 `json:"expected_gid"`
 }
 
 type controlPlaneConfig struct {
@@ -156,10 +172,24 @@ func loadConfig(path string) (fileConfig, error) {
 	if err := decoder.Decode(&config); err != nil {
 		return fileConfig{}, errors.New("credential broker config: invalid JSON")
 	}
-	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) || config.SchemaVersion != "2.0.0" {
+	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) || config.SchemaVersion != "3.0.0" {
 		return fileConfig{}, errors.New("credential broker config: unsupported or trailing configuration")
 	}
 	return config, nil
+}
+
+func newWorkerPeerVerifier(config peerIdentityConfig) (peeridentity.Verifier, error) {
+	if config.Adapter != peeridentity.AdapterUnixPeerCredentialsV1 || config.ExpectedUID == nil || config.ExpectedGID == nil {
+		return nil, errors.New("credential broker config: worker peer identity requires unix_peer_credentials_v1 plus explicit expected_uid and expected_gid")
+	}
+	verifier, err := peeridentity.NewUnixPeerVerifier(peeridentity.UnixPeerPolicy{
+		ExpectedUID: *config.ExpectedUID,
+		ExpectedGID: *config.ExpectedGID,
+	})
+	if err != nil {
+		return nil, errors.New("credential broker config: worker peer identity is unavailable")
+	}
+	return verifier, nil
 }
 
 func buildHandler(config fileConfig, audit credentialbroker.AuditSink) (*credentialbroker.BrokerHandler, error) {
@@ -308,8 +338,9 @@ func listenPrivateUnix(socketPath string) (*net.UnixListener, error) {
 	}
 	parent := filepath.Dir(absolute)
 	info, err := os.Lstat(parent)
-	if err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 || info.Mode().Perm()&0o077 != 0 {
-		return nil, errors.New("credential broker socket: parent must be a private non-symlink directory")
+	if err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 ||
+		(info.Mode().Perm() != 0o700 && info.Mode().Perm() != 0o710) {
+		return nil, errors.New("credential broker socket: parent must be a private 0700 or group-traverse-only 0710 non-symlink directory")
 	}
 	canonical, err := filepath.EvalSymlinks(parent)
 	if err != nil || filepath.Clean(canonical) != filepath.Clean(parent) {
@@ -327,7 +358,7 @@ func listenPrivateUnix(socketPath string) (*net.UnixListener, error) {
 		return nil, errors.New("credential broker socket: listen failed")
 	}
 	listener.SetUnlinkOnClose(true)
-	if err := os.Chmod(absolute, 0o600); err != nil {
+	if err := os.Chmod(absolute, 0o660); err != nil {
 		_ = listener.Close()
 		return nil, errors.New("credential broker socket: apply private mode")
 	}

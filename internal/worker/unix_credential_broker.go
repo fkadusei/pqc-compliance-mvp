@@ -14,6 +14,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/example/pqcscan/internal/peeridentity"
 )
 
 const maxCredentialBrokerResponseBytes int64 = 16 << 10
@@ -25,37 +27,57 @@ type UnixCredentialBroker struct {
 	client *http.Client
 }
 
-func NewUnixCredentialBroker(socketPath string, timeout time.Duration) (*UnixCredentialBroker, error) {
-	if timeout < time.Second || timeout > time.Minute {
+type UnixCredentialBrokerConfig struct {
+	SocketPath string
+	Timeout    time.Duration
+	PeerPolicy peeridentity.UnixPeerPolicy
+}
+
+func NewUnixCredentialBroker(config UnixCredentialBrokerConfig) (*UnixCredentialBroker, error) {
+	if config.Timeout < time.Second || config.Timeout > time.Minute {
 		return nil, errors.New("worker credential broker: timeout must be between 1 second and 1 minute")
 	}
-	absolute, err := filepath.Abs(strings.TrimSpace(socketPath))
+	absolute, err := filepath.Abs(strings.TrimSpace(config.SocketPath))
 	if err != nil {
 		return nil, errors.New("worker credential broker: resolve socket path")
 	}
 	info, err := os.Lstat(absolute)
-	if err != nil || info.Mode()&os.ModeSocket == 0 || info.Mode()&os.ModeSymlink != 0 || info.Mode().Perm()&0o077 != 0 {
-		return nil, errors.New("worker credential broker: socket must be an existing private Unix socket")
+	if err != nil || info.Mode()&os.ModeSocket == 0 || info.Mode()&os.ModeSymlink != 0 ||
+		(info.Mode().Perm() != 0o600 && info.Mode().Perm() != 0o660) {
+		return nil, errors.New("worker credential broker: socket must be an existing private 0600 or shared-group 0660 Unix socket")
 	}
 	parent := filepath.Dir(absolute)
 	parentInfo, err := os.Lstat(parent)
-	if err != nil || !parentInfo.IsDir() || parentInfo.Mode()&os.ModeSymlink != 0 || parentInfo.Mode().Perm()&0o077 != 0 {
-		return nil, errors.New("worker credential broker: socket parent must be a private non-symlink directory")
+	if err != nil || !parentInfo.IsDir() || parentInfo.Mode()&os.ModeSymlink != 0 ||
+		(parentInfo.Mode().Perm() != 0o700 && parentInfo.Mode().Perm() != 0o710) {
+		return nil, errors.New("worker credential broker: socket parent must be a private 0700 or group-traverse-only 0710 non-symlink directory")
 	}
 	canonicalParent, err := filepath.EvalSymlinks(parent)
 	if err != nil || filepath.Clean(canonicalParent) != filepath.Clean(parent) {
 		return nil, errors.New("worker credential broker: socket parent must have a stable canonical path")
 	}
-	dialer := &net.Dialer{Timeout: timeout}
+	verifier, err := peeridentity.NewUnixPeerVerifier(config.PeerPolicy)
+	if err != nil {
+		return nil, errors.New("worker credential broker: peer identity is unavailable")
+	}
+	dialer := &net.Dialer{Timeout: config.Timeout}
 	transport := &http.Transport{
 		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-			return dialer.DialContext(ctx, "unix", absolute)
+			connection, err := dialer.DialContext(ctx, "unix", absolute)
+			if err != nil {
+				return nil, err
+			}
+			if err := verifier.Verify(connection); err != nil {
+				_ = connection.Close()
+				return nil, errors.New("worker credential broker: broker peer identity rejected")
+			}
+			return connection, nil
 		},
 		MaxIdleConns:        2,
 		MaxIdleConnsPerHost: 2,
 		IdleConnTimeout:     30 * time.Second,
 	}
-	return &UnixCredentialBroker{client: &http.Client{Transport: transport, Timeout: timeout, CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
+	return &UnixCredentialBroker{client: &http.Client{Transport: transport, Timeout: config.Timeout, CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
 		return http.ErrUseLastResponse
 	}}}, nil
 }

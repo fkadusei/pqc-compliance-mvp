@@ -1,4 +1,4 @@
-.PHONY: build build-db build-api build-worker build-credential-broker test test-local test-workload-identity test-certificate-lifecycle test-credential-flow fuzz demo portfolio-test postgres-config postgres-up postgres-stop postgres-migrate postgres-test
+.PHONY: build build-db build-api build-worker build-credential-broker test test-local test-platform-builds test-workload-identity test-certificate-lifecycle test-credential-flow fuzz demo portfolio-test postgres-config postgres-up postgres-stop postgres-migrate postgres-test
 build:
 	env GOCACHE=$(CURDIR)/.cache/go-build go build -o bin/pqcscan ./cmd/pqcscan
 build-db:
@@ -14,6 +14,9 @@ test:
 test-local:
 	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 ./...
 	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 ./internal/providerauth ./internal/credentialbroker ./internal/worker ./cmd/pqcscan-credential-broker -run 'Test(Credential|HTTPLease|Broker|GitHub|Unix|RunOnce)' -v
+test-platform-builds:
+	env GOCACHE=$(CURDIR)/.cache/go-build GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go test -exec=true ./...
+	env GOCACHE=$(CURDIR)/.cache/go-build GOOS=windows GOARCH=arm64 CGO_ENABLED=0 go test -exec=true ./...
 test-workload-identity:
 	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 ./internal/transporttls ./internal/controlplane ./internal/worker ./internal/credentialbroker ./cmd/pqcscan-api ./cmd/pqcscan-worker ./cmd/pqcscan-credential-broker -run 'Test(MTLS|GeneratedLocalCertificates|HTTPControlPlaneMTLS|HTTPLeaseAuthorizerMTLS|LoadWorkload|ServerRequiresMTLS|WorkerMTLS|CredentialBrokerMTLS|.*Lifecycle)' -v
 test-certificate-lifecycle:
