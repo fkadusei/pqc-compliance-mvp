@@ -4,6 +4,8 @@
 
 - Added continuous-discovery durability with immutable forced-RLS PostgreSQL observations, verified normalized records, tenant/asset serialization, exact delivery replay, deterministic chronology, and an atomic immutable `PENDING` scan-intent outbox for `NEW`/`CHANGED` only. The durable path stores no raw provider body, credential, clone URL, source code, or private key and does not create underspecified scan jobs. Provider webhook verification, governed intent dispatch, rate limits, and later lifecycle states remain follow-up work.
 
+- Fixed concurrent exact discovery delivery acceptance so a PostgreSQL serializable-snapshot uniqueness race is retried and then classified as an exact replay, while changed-content delivery reuse remains a hard conflict.
+
 - Added a cloud-free continuous-discovery foundation with strict repository-event and tenant-bound observation schemas, authenticate-before-normalize identity stamping, immutable repository/ref/commit validation, SHA3-384 observation/state identities, exact replay idempotency, conflict and chronology rejection, deterministic `NEW`/`CHANGED`/`UNCHANGED` reconciliation, bounded simulation storage, adversarial/fuzz tests, ADR 0056, and operations documentation.
 
 - Added a review-first AWS development-account CloudFormation baseline with a parameterized USD 20 monthly budget, actual and forecast email notifications, retained private CloudTrail storage, multi-region management-event logging, log-file validation, cloud-free guardrail tests, and documented cost, identity, retention, and deployment boundaries. The baseline does not enable paid security services, create IAM users/access keys, or deploy automatically.

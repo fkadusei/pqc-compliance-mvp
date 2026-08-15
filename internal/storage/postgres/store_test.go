@@ -239,4 +239,8 @@ func TestRetryableTransactionErrors(t *testing.T) {
 	if !hasSQLState(fmt.Errorf("wrapped: %w", testSQLStateError("23505")), "23505") || hasSQLState(testSQLStateError("23505"), "40001") || hasSQLState(errors.New("plain error"), "23505") {
 		t.Fatal("SQLSTATE matching contract failed")
 	}
+	conflict := retryableDiscoveryConflict{cause: testSQLStateError("23505")}
+	if !isRetryableTransactionError(conflict) || !hasSQLState(conflict, "40001") || !errors.Is(conflict, testSQLStateError("23505")) {
+		t.Fatalf("discovery uniqueness race is not safely retryable: %v", conflict)
+	}
 }

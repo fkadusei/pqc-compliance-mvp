@@ -47,6 +47,20 @@ type Store struct {
 	db *sql.DB
 }
 
+// retryableDiscoveryConflict converts the unique-constraint visibility race
+// produced by a SERIALIZABLE transaction waiting on an advisory lock into the
+// same closed retry path as SQLSTATE 40001. The retry then observes the durable
+// row and decides exact replay versus changed-content conflict normally.
+type retryableDiscoveryConflict struct {
+	cause error
+}
+
+func (err retryableDiscoveryConflict) Error() string {
+	return "accept asset observation: concurrent delivery commit"
+}
+func (err retryableDiscoveryConflict) Unwrap() error    { return err.cause }
+func (err retryableDiscoveryConflict) SQLState() string { return "40001" }
+
 const maxTransactionAttempts = 4
 
 type Organization struct {
@@ -674,7 +688,7 @@ func (s *Store) AcceptAssetObservation(ctx context.Context, organizationID strin
 			record.ObservationDigest, record.StateDigest, record.Lifecycle, body)
 		if err != nil {
 			if hasSQLState(err, "23505") {
-				return discovery.ErrReplayConflict
+				return retryableDiscoveryConflict{cause: err}
 			}
 			return fmt.Errorf("accept asset observation: persist observation: %w", err)
 		}
