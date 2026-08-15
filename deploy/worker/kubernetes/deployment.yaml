@@ -21,6 +21,10 @@ spec:
     spec:
       serviceAccountName: pqcscan-worker
       automountServiceAccountToken: false
+      imagePullSecrets:
+        # Operator-created dockerconfigjson used only for the private GHCR image
+        # and its colocated Cosign signature. Never commit the credential.
+        - name: pqcscan-worker-registry
       runtimeClassName: pqcscan-sandbox
       enableServiceLinks: false
       hostNetwork: false
@@ -40,7 +44,7 @@ spec:
         - name: worker
           # This deliberate non-runnable digest must be replaced by a verified,
           # signed release digest. Tags are not accepted by the deployment gate.
-          image: ghcr.io/fkadusei/pqc-compliance-mvp/pqcscan-worker@sha256:0000000000000000000000000000000000000000000000000000000000000000
+          image: ghcr.io/fkadusei/pqcscan-worker@sha256:0000000000000000000000000000000000000000000000000000000000000000
           imagePullPolicy: IfNotPresent
           args:
             - run
