@@ -1,5 +1,11 @@
 # Validation Record
 
+## Unreleased fail-closed worker sandbox and egress baseline — 2026-08-15
+
+`make test-deployment-policy` passes the existing hardened Compose contract plus the new Kubernetes contract. The Kubernetes tests pin restricted Pod Security labels, the `pqcscan-sandbox` RuntimeClass, non-root UID/GID, runtime-default seccomp, read-only root, no privilege escalation/capabilities/host namespaces/host paths/ambient service-account token/checked-in Secret mount, explicit resource ceilings, memory-backed workspace and identity handoff, encrypted outbox storage-class name, and one immutable SHA-256 image digest. Network tests require default-deny ingress/egress, exactly one labelled control-plane exception on TCP 8443, and reject broad IPv4/IPv6 CIDRs, empty selectors, plaintext port 80, and open egress entries.
+
+`make test-local`, Windows amd64/arm64 cross-builds, focused race-enabled deployment tests, `go vet ./...`, `go mod tidy -diff`, `kubectl kustomize deploy/worker/kubernetes`, and `git diff --check` pass. A Kubernetes v1.36.1 Docker Desktop `kind` cluster accepted all six resources through server-side dry run after an isolated empty validation namespace was created; the namespace was then deleted and no workload or volume was installed. This does not qualify a concrete RuntimeClass, CNI denial behavior, encrypted volume, image-signature admission, shutdown, or recovery path. The checked-in digest is deliberately non-runnable and provider/DNS/KMS/CA/identity egress remains denied; each target environment must supply and negatively qualify those dependencies before deployment.
+
 ## Unreleased Google Cloud KMS signing adapter and qualification harness — 2026-08-15
 
 The cloud-free `google_cloud_kms` conformance suite now proves exact CryptoKeyVersion pinning, parent/version/algorithm/protection checks, imported-material rejection, raw NIST PQC and DER Ed25519 public-key handling, CRC32C request and response integrity, FIPS 204 external-mu preservation, pure Ed25519 behavior, malformed/substituted response rejection, and complete local hybrid verification. The worker loads the official SDK only under explicit Google configuration, uses Application Default Credentials, has no credential-file field or provider fallback, and closes the client during worker shutdown.
