@@ -51,6 +51,16 @@ jobs:
           persist-credentials: false
           fetch-depth: 1
 
+      - name: Verify source version matches immutable tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          source_version="$(sed -nE 's/^const Version = "([^"]+)"$/\1/p' internal/app/app.go)"
+          if [[ -z "${source_version}" || "v${source_version}" != "${GITHUB_REF_NAME}" ]]; then
+            echo "release tag does not match the source version" >&2
+            exit 1
+          fi
+
       - name: Install QEMU
         uses: docker/setup-qemu-action@96fe6ef7f33517b61c61be40b68a1882f3264fb8 # v4.2.0
 

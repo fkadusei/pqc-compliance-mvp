@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.25.0 — 2026-08-15
+
 - Added a tag-only, environment-gated GHCR release workflow for Linux AMD64/ARM64 worker images. The workflow narrows the Docker context, pins every third-party action and base image, attaches SPDX SBOM plus maximum BuildKit provenance, publishes no `latest` tag, and emits an immutable manifest-list digest.
 - Added keyless Cosign signing through GitHub Actions OIDC with no persistent signing key, exact workflow/tag identity and issuer verification, signed repository/commit/ref annotations, main-ancestry enforcement, a strict local verification script, cloud-free release-policy tests, ADR 0052, and release operations guidance. Kubernetes signature admission and an authorized first release remain pending.
 
