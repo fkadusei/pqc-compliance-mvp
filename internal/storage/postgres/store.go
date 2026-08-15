@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/example/pqcscan/internal/assetgraph"
+	"github.com/example/pqcscan/internal/discovery"
 	"github.com/example/pqcscan/internal/evidence"
 	"github.com/example/pqcscan/internal/execution"
 	"github.com/example/pqcscan/internal/policyprofile"
@@ -45,6 +46,20 @@ var (
 type Store struct {
 	db *sql.DB
 }
+
+// retryableDiscoveryConflict converts the unique-constraint visibility race
+// produced by a SERIALIZABLE transaction waiting on an advisory lock into the
+// same closed retry path as SQLSTATE 40001. The retry then observes the durable
+// row and decides exact replay versus changed-content conflict normally.
+type retryableDiscoveryConflict struct {
+	cause error
+}
+
+func (err retryableDiscoveryConflict) Error() string {
+	return "accept asset observation: concurrent delivery commit"
+}
+func (err retryableDiscoveryConflict) Unwrap() error    { return err.cause }
+func (err retryableDiscoveryConflict) SQLState() string { return "40001" }
 
 const maxTransactionAttempts = 4
 
@@ -592,6 +607,186 @@ func (s *Store) GetEvidenceImport(ctx context.Context, organizationID, importID 
 	}
 	record.CreatedAt = record.CreatedAt.UTC()
 	return record, nil
+}
+
+// AcceptAssetObservation persists a normalized, authenticated observation and
+// its scan intent atomically. It does not resolve policy or create a scan job.
+// Exact delivery replays return the original record and never duplicate an
+// intent or audit event.
+func (s *Store) AcceptAssetObservation(ctx context.Context, organizationID string, observation discovery.Observation, acceptedAt time.Time) (discovery.DurableAcceptance, error) {
+	if err := validateOrganizationID(organizationID); err != nil {
+		return discovery.DurableAcceptance{}, invalidInput(err)
+	}
+	if err := discovery.ValidateObservation(observation); err != nil {
+		return discovery.DurableAcceptance{}, invalidInput(err)
+	}
+	if observation.OrganizationID != organizationID {
+		return discovery.DurableAcceptance{}, invalidInput(errors.New("accept asset observation: authenticated organization does not match observation"))
+	}
+	if acceptedAt.IsZero() || !isUTC(acceptedAt) {
+		return discovery.DurableAcceptance{}, invalidInput(errors.New("accept asset observation: accepted_at must be a non-zero UTC timestamp"))
+	}
+	incomingDigest, err := discovery.ObservationDigest(observation)
+	if err != nil {
+		return discovery.DurableAcceptance{}, fmt.Errorf("accept asset observation: digest observation: %w", err)
+	}
+	body, err := json.Marshal(observation)
+	if err != nil {
+		return discovery.DurableAcceptance{}, fmt.Errorf("accept asset observation: encode normalized observation: %w", err)
+	}
+	var result discovery.DurableAcceptance
+	err = s.withTenantTx(ctx, organizationID, sql.LevelSerializable, func(tx *sql.Tx) error {
+		result = discovery.DurableAcceptance{}
+		// Newlines cannot occur in any validated identity, so this remains an
+		// unambiguous PostgreSQL text key without using prohibited NUL bytes.
+		deliveryLock := organizationID + "\n" + observation.Source.IntegrationID + "\n" + observation.Source.DeliveryID
+		if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1,0))`, deliveryLock); err != nil {
+			return fmt.Errorf("accept asset observation: lock delivery: %w", err)
+		}
+		var governedAssetID string
+		err := tx.QueryRowContext(ctx, `SELECT id FROM assets WHERE organization_id=$1 AND id=$2 FOR UPDATE`, organizationID, observation.AssetID).Scan(&governedAssetID)
+		if errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("accept asset observation: governed asset %q: %w", observation.AssetID, ErrNotFound)
+		}
+		if err != nil {
+			return fmt.Errorf("accept asset observation: lock governed asset: %w", err)
+		}
+
+		existing, found, err := loadAssetObservation(ctx, tx, organizationID, observation.Source.IntegrationID, observation.Source.DeliveryID)
+		if err != nil {
+			return err
+		}
+		if found {
+			if existing.ObservationDigest != incomingDigest {
+				return discovery.ErrReplayConflict
+			}
+			result.Acceptance = discovery.Acceptance{Record: existing, Replay: true}
+			return nil
+		}
+
+		previous, found, err := loadLatestAssetObservation(ctx, tx, organizationID, observation.AssetID)
+		if err != nil {
+			return err
+		}
+		var previousPointer *discovery.Record
+		if found {
+			previousPointer = &previous
+		}
+		record, err := discovery.Reconcile(previousPointer, observation, acceptedAt)
+		if err != nil {
+			return err
+		}
+		_, err = tx.ExecContext(ctx, `INSERT INTO asset_observations(
+			organization_id,integration_id,delivery_id,observation_id,asset_id,schema_version,
+			source_kind,target_kind,repository_id,repository_ref,commit_sha,observed_at,accepted_at,
+			observation_digest,state_digest,lifecycle,normalized_json
+		) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`,
+			organizationID, observation.Source.IntegrationID, observation.Source.DeliveryID,
+			observation.ObservationID, observation.AssetID, observation.SchemaVersion,
+			observation.Source.Kind, observation.Target.Kind, observation.Target.RepositoryID,
+			observation.Target.Ref, observation.Target.CommitSHA, observation.ObservedAt, acceptedAt,
+			record.ObservationDigest, record.StateDigest, record.Lifecycle, body)
+		if err != nil {
+			if hasSQLState(err, "23505") {
+				return retryableDiscoveryConflict{cause: err}
+			}
+			return fmt.Errorf("accept asset observation: persist observation: %w", err)
+		}
+		result.Acceptance = discovery.Acceptance{Record: record}
+		if record.Lifecycle == discovery.LifecycleNew || record.Lifecycle == discovery.LifecycleChanged {
+			intent := discovery.ScanIntent{SchemaVersion: discovery.ScanIntentSchemaVersion,
+				OrganizationID: organizationID, AssetID: observation.AssetID,
+				ObservationDigest: record.ObservationDigest, StateDigest: record.StateDigest,
+				Reason: record.Lifecycle, State: discovery.ScanIntentPending, CreatedAt: acceptedAt}
+			_, err = tx.ExecContext(ctx, `INSERT INTO discovery_scan_intents(
+				organization_id,observation_digest,asset_id,schema_version,state_digest,reason,state,created_at
+			) VALUES($1,$2,$3,$4,$5,$6,$7,$8)`, organizationID, intent.ObservationDigest,
+				intent.AssetID, intent.SchemaVersion, intent.StateDigest, intent.Reason, intent.State, intent.CreatedAt)
+			if err != nil {
+				return fmt.Errorf("accept asset observation: persist scan intent: %w", err)
+			}
+			result.Intent = &intent
+		}
+		if err := insertAudit(ctx, tx, organizationID, "system", "discovery-intake", "asset_observation.accepted", "asset_observation", record.ObservationDigest,
+			map[string]any{"asset_id": observation.AssetID, "integration_id": observation.Source.IntegrationID,
+				"lifecycle": record.Lifecycle, "state_digest": record.StateDigest}); err != nil {
+			return err
+		}
+		if result.Intent != nil {
+			return insertAudit(ctx, tx, organizationID, "system", "discovery-intake", "discovery_scan_intent.created", "discovery_scan_intent", record.ObservationDigest,
+				map[string]any{"asset_id": observation.AssetID, "reason": record.Lifecycle, "state_digest": record.StateDigest})
+		}
+		return nil
+	})
+	if err != nil {
+		return discovery.DurableAcceptance{}, err
+	}
+	return result, nil
+}
+
+func loadAssetObservation(ctx context.Context, tx *sql.Tx, organizationID, integrationID, deliveryID string) (discovery.Record, bool, error) {
+	return scanAssetObservation(tx.QueryRowContext(ctx, `SELECT normalized_json,organization_id,integration_id,delivery_id,
+		observation_id,asset_id,schema_version,source_kind,target_kind,repository_id,repository_ref,commit_sha,observed_at,
+		observation_digest,state_digest,lifecycle,accepted_at
+		FROM asset_observations WHERE organization_id=$1 AND integration_id=$2 AND delivery_id=$3`, organizationID, integrationID, deliveryID),
+		organizationID, "", integrationID, deliveryID)
+}
+
+func loadLatestAssetObservation(ctx context.Context, tx *sql.Tx, organizationID, assetID string) (discovery.Record, bool, error) {
+	return scanAssetObservation(tx.QueryRowContext(ctx, `SELECT normalized_json,organization_id,integration_id,delivery_id,
+		observation_id,asset_id,schema_version,source_kind,target_kind,repository_id,repository_ref,commit_sha,observed_at,
+		observation_digest,state_digest,lifecycle,accepted_at
+		FROM asset_observations WHERE organization_id=$1 AND asset_id=$2
+		ORDER BY observed_at DESC,accepted_at DESC,observation_digest DESC LIMIT 1`, organizationID, assetID),
+		organizationID, assetID, "", "")
+}
+
+type rowScanner interface {
+	Scan(...any) error
+}
+
+func scanAssetObservation(row rowScanner, expectedOrganizationID, expectedAssetID, expectedIntegrationID, expectedDeliveryID string) (discovery.Record, bool, error) {
+	var body []byte
+	var record discovery.Record
+	var organizationID, integrationID, deliveryID, observationID, assetID, schemaVersion string
+	var sourceKind, targetKind, repositoryID, repositoryRef, commitSHA string
+	var observedAt time.Time
+	if err := row.Scan(&body, &organizationID, &integrationID, &deliveryID, &observationID, &assetID, &schemaVersion,
+		&sourceKind, &targetKind, &repositoryID, &repositoryRef, &commitSHA, &observedAt,
+		&record.ObservationDigest, &record.StateDigest, &record.Lifecycle, &record.AcceptedAt); errors.Is(err, sql.ErrNoRows) {
+		return discovery.Record{}, false, nil
+	} else if err != nil {
+		return discovery.Record{}, false, fmt.Errorf("load asset observation: %w", err)
+	}
+	if err := json.Unmarshal(body, &record.Observation); err != nil || discovery.ValidateObservation(record.Observation) != nil {
+		return discovery.Record{}, false, errors.New("load asset observation: persisted normalized record failed validation")
+	}
+	if record.Observation.OrganizationID != organizationID || record.Observation.Source.IntegrationID != integrationID ||
+		record.Observation.Source.DeliveryID != deliveryID || record.Observation.ObservationID != observationID ||
+		record.Observation.AssetID != assetID || record.Observation.SchemaVersion != schemaVersion ||
+		record.Observation.Source.Kind != sourceKind || record.Observation.Target.Kind != targetKind ||
+		record.Observation.Target.RepositoryID != repositoryID || record.Observation.Target.Ref != repositoryRef ||
+		record.Observation.Target.CommitSHA != commitSHA || !record.Observation.ObservedAt.Equal(observedAt) {
+		return discovery.Record{}, false, errors.New("load asset observation: normalized record does not match relational identity")
+	}
+	if organizationID != expectedOrganizationID || (expectedAssetID != "" && assetID != expectedAssetID) ||
+		(expectedIntegrationID != "" && integrationID != expectedIntegrationID) ||
+		(expectedDeliveryID != "" && deliveryID != expectedDeliveryID) {
+		return discovery.Record{}, false, errors.New("load asset observation: persisted record does not match requested identity")
+	}
+	observationDigest, err := discovery.ObservationDigest(record.Observation)
+	if err != nil || observationDigest != record.ObservationDigest {
+		return discovery.Record{}, false, errors.New("load asset observation: persisted observation digest mismatch")
+	}
+	stateDigest, err := discovery.StateDigest(record.Observation)
+	if err != nil || stateDigest != record.StateDigest {
+		return discovery.Record{}, false, errors.New("load asset observation: persisted state digest mismatch")
+	}
+	if record.Lifecycle != discovery.LifecycleNew && record.Lifecycle != discovery.LifecycleChanged && record.Lifecycle != discovery.LifecycleUnchanged {
+		return discovery.Record{}, false, errors.New("load asset observation: persisted lifecycle is invalid")
+	}
+	record.AcceptedAt = record.AcceptedAt.UTC()
+	return record, true, nil
 }
 
 // CreateJob persists a validated immutable job only when its asset snapshot

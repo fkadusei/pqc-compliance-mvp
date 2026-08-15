@@ -9,6 +9,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"strings"
 	"sync"
@@ -18,6 +19,7 @@ import (
 	"github.com/cloudflare/circl/sign/mldsa/mldsa65"
 	"github.com/example/pqcscan/internal/assetgraph"
 	"github.com/example/pqcscan/internal/contentdigest"
+	"github.com/example/pqcscan/internal/discovery"
 	"github.com/example/pqcscan/internal/evidence"
 	"github.com/example/pqcscan/internal/execution"
 	"github.com/example/pqcscan/internal/model"
@@ -65,6 +67,41 @@ func TestPostgresControlPlaneLifecycle(t *testing.T) {
 	if err := store.UpsertAsset(ctx, organizationID, "user-001", identityAsset); err != nil {
 		t.Fatal(err)
 	}
+	observation := integrationObservation(organizationID, inputTime, "event-001", "delivery-001", strings.Repeat("a", 40))
+	firstObservation, err := store.AcceptAssetObservation(ctx, organizationID, observation, inputTime.Add(time.Minute))
+	if err != nil || firstObservation.Acceptance.Replay || firstObservation.Acceptance.Record.Lifecycle != discovery.LifecycleNew || firstObservation.Intent == nil || firstObservation.Intent.State != discovery.ScanIntentPending {
+		t.Fatalf("first durable observation=%+v error=%v", firstObservation, err)
+	}
+	replayedObservation, err := store.AcceptAssetObservation(ctx, organizationID, observation, inputTime.Add(10*time.Minute))
+	if err != nil || !replayedObservation.Acceptance.Replay || replayedObservation.Intent != nil || replayedObservation.Acceptance.Record != firstObservation.Acceptance.Record {
+		t.Fatalf("durable observation replay=%+v error=%v", replayedObservation, err)
+	}
+	unchangedObservation := integrationObservation(organizationID, inputTime.Add(time.Minute), "event-002", "delivery-002", strings.Repeat("a", 40))
+	unchangedDecision, err := store.AcceptAssetObservation(ctx, organizationID, unchangedObservation, inputTime.Add(2*time.Minute))
+	if err != nil || unchangedDecision.Acceptance.Record.Lifecycle != discovery.LifecycleUnchanged || unchangedDecision.Intent != nil {
+		t.Fatalf("unchanged durable observation=%+v error=%v", unchangedDecision, err)
+	}
+	changedObservation := integrationObservation(organizationID, inputTime.Add(2*time.Minute), "event-003", "delivery-003", strings.Repeat("b", 40))
+	changedDecision, err := store.AcceptAssetObservation(ctx, organizationID, changedObservation, inputTime.Add(3*time.Minute))
+	if err != nil || changedDecision.Acceptance.Record.Lifecycle != discovery.LifecycleChanged || changedDecision.Intent == nil || changedDecision.Intent.Reason != discovery.LifecycleChanged {
+		t.Fatalf("changed durable observation=%+v error=%v", changedDecision, err)
+	}
+	conflictingReplay := changedObservation
+	conflictingReplay.Source.DeliveryID = observation.Source.DeliveryID
+	if _, err := store.AcceptAssetObservation(ctx, organizationID, conflictingReplay, inputTime.Add(4*time.Minute)); !errors.Is(err, discovery.ErrReplayConflict) {
+		t.Fatalf("changed durable replay error=%v", err)
+	}
+	outOfOrder := integrationObservation(organizationID, inputTime.Add(90*time.Second), "event-004", "delivery-004", strings.Repeat("c", 40))
+	if _, err := store.AcceptAssetObservation(ctx, organizationID, outOfOrder, inputTime.Add(4*time.Minute)); !errors.Is(err, discovery.ErrOutOfOrder) {
+		t.Fatalf("out-of-order durable observation error=%v", err)
+	}
+	equalTimeConflict := integrationObservation(organizationID, changedObservation.ObservedAt, "event-005", "delivery-005", strings.Repeat("c", 40))
+	if _, err := store.AcceptAssetObservation(ctx, organizationID, equalTimeConflict, inputTime.Add(4*time.Minute)); !errors.Is(err, discovery.ErrObservationConflict) {
+		t.Fatalf("equal-time durable observation error=%v", err)
+	}
+	concurrentObservation := integrationObservation(organizationID, inputTime.Add(3*time.Minute), "event-006", "delivery-006", strings.Repeat("b", 40))
+	testConcurrentObservationReplay(t, store, organizationID, concurrentObservation, inputTime.Add(4*time.Minute))
+	assertDiscoveryPersistence(t, ctx, appDB, organizationID, job.Asset.ID, 4, 2)
 	attributeSet := assetgraph.AttributeSet{SchemaVersion: assetgraph.SchemaVersion, AssetID: job.Asset.ID, Version: 1,
 		Attributes: map[string]any{"organization.business_criticality": "high", "organization.data_classification": "restricted"},
 		Provenance: assetgraph.Provenance{Kind: "manual", SourceID: "user-001", ObservedAt: inputTime, Confidence: "verified"}, ValidFrom: inputTime}
@@ -330,7 +367,7 @@ func TestPostgresControlPlaneLifecycle(t *testing.T) {
 		t.Fatalf("exact retry did not return original receipt: %+v", retry)
 	}
 	assertAuditActions(t, ctx, appDB, organizationID, []string{
-		"organization.provisioned", "asset.upserted", "asset.upserted", "asset_attribute_set.registered", "asset_relationship.registered", "policy_profile.registered", "evidence_import.registered", "runner_key.registered", "runner_key.registered", "runner_key.registered", "runner_key.revoked", "scan_job.created", "scan_job.leased", "repository_credential.denied", "repository_credential.authorized", "scan_result.accepted",
+		"organization.provisioned", "asset.upserted", "asset.upserted", "asset_observation.accepted", "discovery_scan_intent.created", "asset_observation.accepted", "asset_observation.accepted", "discovery_scan_intent.created", "asset_observation.accepted", "asset_attribute_set.registered", "asset_relationship.registered", "policy_profile.registered", "evidence_import.registered", "runner_key.registered", "runner_key.registered", "runner_key.registered", "runner_key.revoked", "scan_job.created", "scan_job.leased", "repository_credential.denied", "repository_credential.authorized", "scan_result.accepted",
 	})
 	assertTenantDefaultDeny(t, ctx, appDB, organizationID)
 
@@ -683,6 +720,18 @@ func assertTenantDefaultDeny(t *testing.T, ctx context.Context, db *sql.DB, orga
 	if count != 0 {
 		t.Fatalf("RLS exposed %d relationships without a tenant transaction", count)
 	}
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM asset_observations WHERE organization_id=$1`, organizationID).Scan(&count); err != nil {
+		t.Fatal(err)
+	}
+	if count != 0 {
+		t.Fatalf("RLS exposed %d observations without a tenant transaction", count)
+	}
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM discovery_scan_intents WHERE organization_id=$1`, organizationID).Scan(&count); err != nil {
+		t.Fatal(err)
+	}
+	if count != 0 {
+		t.Fatalf("RLS exposed %d scan intents without a tenant transaction", count)
+	}
 	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM scan_job_failures WHERE organization_id=$1`, organizationID).Scan(&count); err != nil {
 		t.Fatal(err)
 	}
@@ -765,6 +814,69 @@ func testConcurrentLease(t *testing.T, store *Store, organizationID, runnerID, r
 	}
 }
 
+func testConcurrentObservationReplay(t *testing.T, store *Store, organizationID string, observation discovery.Observation, acceptedAt time.Time) {
+	t.Helper()
+	results := make(chan discovery.DurableAcceptance, 2)
+	errorsFound := make(chan error, 2)
+	var group sync.WaitGroup
+	for range 2 {
+		group.Add(1)
+		go func() {
+			defer group.Done()
+			result, err := store.AcceptAssetObservation(t.Context(), organizationID, observation, acceptedAt)
+			if err != nil {
+				errorsFound <- err
+				return
+			}
+			results <- result
+		}()
+	}
+	group.Wait()
+	close(results)
+	close(errorsFound)
+	for err := range errorsFound {
+		t.Fatal(err)
+	}
+	accepted, replayed := 0, 0
+	for result := range results {
+		if result.Acceptance.Replay {
+			replayed++
+		} else if result.Acceptance.Record.Lifecycle == discovery.LifecycleUnchanged && result.Intent == nil {
+			accepted++
+		}
+	}
+	if accepted != 1 || replayed != 1 {
+		t.Fatalf("concurrent observation accepted=%d replayed=%d", accepted, replayed)
+	}
+}
+
+func integrationObservation(organizationID string, observedAt time.Time, eventID, deliveryID, commit string) discovery.Observation {
+	return discovery.Observation{SchemaVersion: discovery.ObservationSchemaVersion, ObservationID: eventID,
+		OrganizationID: organizationID, AssetID: "payments-api",
+		Source:     discovery.ObservationSource{Kind: "repository-webhook", IntegrationID: "github-app-001", DeliveryID: deliveryID},
+		Target:     discovery.RepositoryTarget{Kind: "repository", RepositoryID: "example/payments-api", Ref: "refs/heads/main", CommitSHA: commit},
+		ObservedAt: observedAt}
+}
+
+func assertDiscoveryPersistence(t *testing.T, ctx context.Context, db *sql.DB, organizationID, assetID string, wantObservations, wantIntents int) {
+	t.Helper()
+	if err := withTenantQuery(ctx, db, organizationID, func(tx *sql.Tx) error {
+		var observations, intents int
+		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM asset_observations WHERE organization_id=$1 AND asset_id=$2`, organizationID, assetID).Scan(&observations); err != nil {
+			return err
+		}
+		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM discovery_scan_intents WHERE organization_id=$1 AND asset_id=$2 AND state='PENDING'`, organizationID, assetID).Scan(&intents); err != nil {
+			return err
+		}
+		if observations != wantObservations || intents != wantIntents {
+			return fmt.Errorf("discovery persistence observations=%d intents=%d", observations, intents)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func cleanupIntegrationOrganization(t *testing.T, db *sql.DB, organizationID string) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -781,6 +893,8 @@ func cleanupIntegrationOrganization(t *testing.T, db *sql.DB, organizationID str
 		`DELETE FROM scan_job_failures WHERE organization_id=$1`,
 		`DELETE FROM scan_leases WHERE organization_id=$1`,
 		`DELETE FROM scan_jobs WHERE organization_id=$1`,
+		`DELETE FROM discovery_scan_intents WHERE organization_id=$1`,
+		`DELETE FROM asset_observations WHERE organization_id=$1`,
 		`DELETE FROM evidence_imports WHERE organization_id=$1`,
 		`DELETE FROM policy_profiles WHERE organization_id=$1`,
 		`DELETE FROM runner_keys WHERE organization_id=$1`,

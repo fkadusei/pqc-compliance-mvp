@@ -1,4 +1,4 @@
-.PHONY: build build-db build-api build-worker build-credential-broker test test-local test-platform-builds test-workload-identity test-certificate-lifecycle test-signing-custody test-deployment-policy install-helm test-helm-package test-kubernetes-signature-admission-live test-release-policy verify-worker-image test-aws-kms-live test-google-cloud-kms-live test-credential-flow fuzz demo portfolio-test postgres-config postgres-up postgres-stop postgres-migrate postgres-test
+.PHONY: build build-db build-api build-worker build-credential-broker test test-local test-discovery test-platform-builds test-workload-identity test-certificate-lifecycle test-signing-custody test-deployment-policy install-helm test-helm-package test-kubernetes-signature-admission-live test-release-policy verify-worker-image test-aws-kms-live test-google-cloud-kms-live test-credential-flow fuzz demo portfolio-test postgres-config postgres-up postgres-stop postgres-migrate postgres-test
 build:
 	env GOCACHE=$(CURDIR)/.cache/go-build go build -o bin/pqcscan ./cmd/pqcscan
 build-db:
@@ -14,6 +14,8 @@ test:
 test-local:
 	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 ./...
 	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 ./internal/providerauth ./internal/credentialbroker ./internal/worker ./cmd/pqcscan-credential-broker -run 'Test(Credential|HTTPLease|Broker|GitHub|Unix|RunOnce)' -v
+test-discovery:
+	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 -race ./internal/discovery -v
 test-platform-builds:
 	env GOCACHE=$(CURDIR)/.cache/go-build GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go test -exec=true ./...
 	env GOCACHE=$(CURDIR)/.cache/go-build GOOS=windows GOARCH=arm64 CGO_ENABLED=0 go test -exec=true ./...
@@ -47,6 +49,7 @@ fuzz:
 	env GOCACHE=$(CURDIR)/.cache/go-build go test ./internal/scanner/repository -run '^$$' -fuzz FuzzPrivateKeyBodyNeverReported -fuzztime 20s
 	env GOCACHE=$(CURDIR)/.cache/go-build go test ./internal/scanner/certificate -run '^$$' -fuzz FuzzPublicPEMParser -fuzztime 10s
 	env GOCACHE=$(CURDIR)/.cache/go-build go test ./internal/scanner/manifest -run '^$$' -fuzz FuzzManifestParsers -fuzztime 10s
+	env GOCACHE=$(CURDIR)/.cache/go-build go test ./internal/discovery -run '^$$' -fuzz FuzzParseRepositoryObservationEvent -fuzztime 10s
 demo: build
 	./bin/pqcscan scan --overwrite --output examples/output testdata/repositories
 portfolio-test: build
@@ -60,4 +63,4 @@ postgres-stop:
 postgres-migrate: build-db
 	./bin/pqcscan-db migrate
 postgres-test:
-	env GOCACHE=$(CURDIR)/.cache/go-build go test -tags=postgres_integration ./internal/storage/postgres ./internal/controlplane -run 'Test(PostgresControlPlaneLifecycle|AuthenticatedPostgresLifecycle)' -v
+	env GOCACHE=$(CURDIR)/.cache/go-build go test -p 1 -tags=postgres_integration ./internal/storage/postgres ./internal/controlplane -run 'Test(PostgresControlPlaneLifecycle|AuthenticatedPostgresLifecycle)' -v
