@@ -22,6 +22,7 @@ import (
 	"syscall"
 	"time"
 
+	cloudkms "cloud.google.com/go/kms/apiv1"
 	"github.com/aws/aws-sdk-go-v2/aws/arn"
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/kms"
@@ -30,6 +31,7 @@ import (
 	"github.com/example/pqcscan/internal/engine"
 	"github.com/example/pqcscan/internal/execution"
 	"github.com/example/pqcscan/internal/keyprovider/awskms"
+	"github.com/example/pqcscan/internal/keyprovider/gcpkms"
 	"github.com/example/pqcscan/internal/peeridentity"
 	"github.com/example/pqcscan/internal/transporttls"
 	"github.com/example/pqcscan/internal/worker"
@@ -68,7 +70,9 @@ func run(ctx context.Context, args []string, output, errorOutput io.Writer) erro
 		return err
 	}
 	monitor := newWorkerMonitor()
-	supervisor, err := buildSupervisorContext(ctx, config, observerGroup{newJSONObserver(output), monitor})
+	resources := &runtimeResources{}
+	defer resources.Close()
+	supervisor, err := buildSupervisorContextWithResources(ctx, config, observerGroup{newJSONObserver(output), monitor}, resources)
 	if err != nil {
 		return err
 	}
@@ -283,9 +287,10 @@ type healthFileConfig struct {
 }
 
 type signingFileConfig struct {
-	Adapter            string            `json:"adapter"`
-	DevelopmentKeyFile string            `json:"development_key_file,omitempty"`
-	AWSKMS             *awsKMSFileConfig `json:"aws_kms,omitempty"`
+	Adapter            string                    `json:"adapter"`
+	DevelopmentKeyFile string                    `json:"development_key_file,omitempty"`
+	AWSKMS             *awsKMSFileConfig         `json:"aws_kms,omitempty"`
+	GoogleCloudKMS     *googleCloudKMSFileConfig `json:"google_cloud_kms,omitempty"`
 }
 
 type awsKMSFileConfig struct {
@@ -299,6 +304,19 @@ type awsKMSFileConfig struct {
 type awsKMSKeyFileConfig struct {
 	RegisteredKeyID string `json:"registered_key_id"`
 	KMSKeyARN       string `json:"kms_key_arn"`
+}
+
+type googleCloudKMSFileConfig struct {
+	InitializationTimeoutSeconds int                         `json:"initialization_timeout_seconds"`
+	OperationTimeoutSeconds      int                         `json:"operation_timeout_seconds"`
+	MLDSA65                      googleCloudKMSKeyFileConfig `json:"ml_dsa_65"`
+	Ed25519                      googleCloudKMSKeyFileConfig `json:"ed25519"`
+}
+
+type googleCloudKMSKeyFileConfig struct {
+	RegisteredKeyID string `json:"registered_key_id"`
+	KeyVersionName  string `json:"crypto_key_version"`
+	ProtectionLevel string `json:"protection_level"`
 }
 
 type repositorySourceConfig struct {
@@ -367,8 +385,12 @@ func buildSupervisor(config workerFileConfig, observer worker.LifecycleObserver)
 }
 
 func buildSupervisorContext(ctx context.Context, config workerFileConfig, observer worker.LifecycleObserver) (*worker.Supervisor, error) {
-	if config.Signing.Adapter != "development_file" && config.Signing.Adapter != "aws_kms" {
-		return nil, errors.New("worker config: signing adapter must be development_file or aws_kms")
+	return buildSupervisorContextWithResources(ctx, config, observer, nil)
+}
+
+func buildSupervisorContextWithResources(ctx context.Context, config workerFileConfig, observer worker.LifecycleObserver, runtime *runtimeResources) (*worker.Supervisor, error) {
+	if config.Signing.Adapter != "development_file" && config.Signing.Adapter != "aws_kms" && config.Signing.Adapter != "google_cloud_kms" {
+		return nil, errors.New("worker config: signing adapter must be development_file, aws_kms, or google_cloud_kms")
 	}
 	if config.RepositorySource.Adapter != "local_git" && config.RepositorySource.Adapter != "github_api" {
 		return nil, errors.New("worker config: repository adapter must be local_git or github_api")
@@ -492,12 +514,12 @@ func buildSupervisorContext(ctx context.Context, config workerFileConfig, observ
 	var signer worker.HybridSigner
 	switch config.Signing.Adapter {
 	case "development_file":
-		if config.Signing.AWSKMS != nil || strings.TrimSpace(config.Signing.DevelopmentKeyFile) == "" {
+		if config.Signing.AWSKMS != nil || config.Signing.GoogleCloudKMS != nil || strings.TrimSpace(config.Signing.DevelopmentKeyFile) == "" {
 			return nil, errors.New("worker config: development_file signing requires only development_key_file")
 		}
 		signer, err = worker.NewDevelopmentFileHybridSigner(config.Signing.DevelopmentKeyFile)
 	case "aws_kms":
-		if strings.TrimSpace(config.Signing.DevelopmentKeyFile) != "" || config.Signing.AWSKMS == nil {
+		if strings.TrimSpace(config.Signing.DevelopmentKeyFile) != "" || config.Signing.AWSKMS == nil || config.Signing.GoogleCloudKMS != nil {
 			return nil, errors.New("worker config: aws_kms signing requires only aws_kms settings")
 		}
 		awsSettings := config.Signing.AWSKMS
@@ -525,6 +547,45 @@ func buildSupervisorContext(ctx context.Context, config workerFileConfig, observ
 		edKey, keyErr := awskms.NewKey(initializationContext, kmsClient, awskms.KeyConfig{
 			RegisteredKeyID: awsSettings.Ed25519.RegisteredKeyID, KMSKeyARN: awsSettings.Ed25519.KMSKeyARN,
 			Algorithm: execution.SignatureEd25519, OperationTimeout: operationTimeout,
+		})
+		if keyErr != nil {
+			return nil, keyErr
+		}
+		signer, err = worker.NewCustodyHybridSigner(mlKey, edKey)
+	case "google_cloud_kms":
+		if strings.TrimSpace(config.Signing.DevelopmentKeyFile) != "" || config.Signing.AWSKMS != nil || config.Signing.GoogleCloudKMS == nil {
+			return nil, errors.New("worker config: google_cloud_kms signing requires only google_cloud_kms settings")
+		}
+		settings := config.Signing.GoogleCloudKMS
+		if settings.InitializationTimeoutSeconds < 1 || settings.InitializationTimeoutSeconds > 60 ||
+			settings.OperationTimeoutSeconds < 1 || settings.OperationTimeoutSeconds > 60 ||
+			!validKeyID(settings.MLDSA65.RegisteredKeyID) || !validKeyID(settings.Ed25519.RegisteredKeyID) ||
+			settings.MLDSA65.RegisteredKeyID == settings.Ed25519.RegisteredKeyID ||
+			settings.MLDSA65.KeyVersionName == settings.Ed25519.KeyVersionName ||
+			!gcpkms.ValidKeyVersionName(settings.MLDSA65.KeyVersionName) || !gcpkms.ValidKeyVersionName(settings.Ed25519.KeyVersionName) ||
+			!validGoogleCloudProtectionLevel(settings.MLDSA65.ProtectionLevel) || !validGoogleCloudProtectionLevel(settings.Ed25519.ProtectionLevel) {
+			return nil, errors.New("worker config: Google Cloud KMS key-version, protection, or timeout settings are invalid")
+		}
+		initializationContext, cancel := context.WithTimeout(ctx, time.Duration(settings.InitializationTimeoutSeconds)*time.Second)
+		defer cancel()
+		kmsClient, clientErr := cloudkms.NewKeyManagementClient(initializationContext)
+		if clientErr != nil {
+			return nil, errors.New("worker config: initialize Google Cloud KMS workload client")
+		}
+		if runtime != nil {
+			runtime.Add(kmsClient)
+		}
+		operationTimeout := time.Duration(settings.OperationTimeoutSeconds) * time.Second
+		mlKey, keyErr := gcpkms.NewKey(initializationContext, kmsClient, gcpkms.KeyConfig{
+			RegisteredKeyID: settings.MLDSA65.RegisteredKeyID, KeyVersionName: settings.MLDSA65.KeyVersionName,
+			Algorithm: execution.SignatureMLDSA65, ProtectionLevel: settings.MLDSA65.ProtectionLevel, OperationTimeout: operationTimeout,
+		})
+		if keyErr != nil {
+			return nil, keyErr
+		}
+		edKey, keyErr := gcpkms.NewKey(initializationContext, kmsClient, gcpkms.KeyConfig{
+			RegisteredKeyID: settings.Ed25519.RegisteredKeyID, KeyVersionName: settings.Ed25519.KeyVersionName,
+			Algorithm: execution.SignatureEd25519, ProtectionLevel: settings.Ed25519.ProtectionLevel, OperationTimeout: operationTimeout,
 		})
 		if keyErr != nil {
 			return nil, keyErr
@@ -558,6 +619,30 @@ func buildSupervisorContext(ctx context.Context, config workerFileConfig, observ
 		MaxConsecutiveErrors: config.Runner.MaxConsecutiveErrors,
 		Jitter:               secureJitter,
 	})
+}
+
+func validGoogleCloudProtectionLevel(value string) bool {
+	return value == "SOFTWARE" || value == "HSM" || value == "HSM_SINGLE_TENANT"
+}
+
+type runtimeResources struct {
+	closers []io.Closer
+}
+
+func (resources *runtimeResources) Add(closer io.Closer) {
+	if resources != nil && closer != nil {
+		resources.closers = append(resources.closers, closer)
+	}
+}
+
+func (resources *runtimeResources) Close() {
+	if resources == nil {
+		return
+	}
+	for index := len(resources.closers) - 1; index >= 0; index-- {
+		_ = resources.closers[index].Close()
+	}
+	resources.closers = nil
 }
 
 func validAWSRegion(value string) bool {

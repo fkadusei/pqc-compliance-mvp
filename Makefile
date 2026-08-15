@@ -1,4 +1,4 @@
-.PHONY: build build-db build-api build-worker build-credential-broker test test-local test-platform-builds test-workload-identity test-certificate-lifecycle test-signing-custody test-aws-kms-live test-credential-flow fuzz demo portfolio-test postgres-config postgres-up postgres-stop postgres-migrate postgres-test
+.PHONY: build build-db build-api build-worker build-credential-broker test test-local test-platform-builds test-workload-identity test-certificate-lifecycle test-signing-custody test-aws-kms-live test-google-cloud-kms-live test-credential-flow fuzz demo portfolio-test postgres-config postgres-up postgres-stop postgres-migrate postgres-test
 build:
 	env GOCACHE=$(CURDIR)/.cache/go-build go build -o bin/pqcscan ./cmd/pqcscan
 build-db:
@@ -22,9 +22,11 @@ test-workload-identity:
 test-certificate-lifecycle:
 	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 ./internal/transporttls ./internal/controlplane ./cmd/pqcscan-api ./cmd/pqcscan-worker ./cmd/pqcscan-credential-broker -run 'Test(.*Lifecycle|LoadWorkloadIdentitySnapshot)' -v
 test-signing-custody:
-	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 ./internal/execution ./internal/worker ./internal/keyprovider/awskms ./internal/credentialbroker ./internal/transporttls -run 'Test(HybridResultSigningPlan|CustodyHybridSigner|AWSKMS|ExternalMu|GitHubAppJWTSource|ClientLifecycleAcceptsOpaque)' -v
+	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 ./internal/execution ./internal/worker ./internal/keyprovider/awskms ./internal/keyprovider/gcpkms ./internal/keyprovider/fips204 ./internal/credentialbroker ./internal/transporttls -run 'Test(HybridResultSigningPlan|CustodyHybridSigner|AWSKMS|GoogleCloudKMS|ExternalMu|GitHubAppJWTSource|ClientLifecycleAcceptsOpaque)' -v
 test-aws-kms-live:
 	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 -tags=aws_kms_integration ./internal/keyprovider/awskms -run '^TestLiveAWSKMSHybridResultSigning$$' -v
+test-google-cloud-kms-live:
+	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 -tags=google_cloud_kms_integration ./internal/keyprovider/gcpkms -run '^TestLiveGoogleCloudKMSHybridResultSigning$$' -v
 test-credential-flow:
 	env GOCACHE=$(CURDIR)/.cache/go-build go test ./internal/providerauth ./internal/credentialbroker ./internal/worker ./cmd/pqcscan-credential-broker -run 'Test(Credential|HTTPLease|Broker|GitHub|Unix|RunOnce)' -v
 fuzz:
