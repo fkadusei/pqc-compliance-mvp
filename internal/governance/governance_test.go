@@ -59,6 +59,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V8.html",
 		"docs/CURRENT_ARCHITECTURE_V9.html",
 		"docs/CURRENT_ARCHITECTURE_V10.html",
+		"docs/CURRENT_ARCHITECTURE_V11.html",
 		"docs/PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		"docs/adr/0058-versioned-governance-and-drift-control.md",
 		"docs/adr/0059-governed-scan-intent-dispatch.md",
@@ -67,6 +68,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/adr/0062-authenticated-scheduled-discovery-controller.md",
 		"docs/adr/0063-approved-github-repository-collector-core.md",
 		"docs/adr/0064-authenticated-repository-collector-runner.md",
+		"docs/adr/0065-collector-telemetry-and-governed-recovery.md",
 		".agents/skills/pqc-change-governance/SKILL.md",
 		".agents/skills/pqc-change-governance/agents/openai.yaml",
 		".agents/skills/pqc-release-validation/SKILL.md",
@@ -114,19 +116,20 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** operator-safe discovery telemetry and recovery",
-		"**Immediate next slice:** authenticated aggregate collector telemetry and governed failed-run recovery",
+		"**Current development edge:** production distributed discovery rate enforcement and secret custody",
+		"**Immediate next slice:** distributed rate enforcement plus webhook secret custody and rotation",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V10.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V10.html", architecture,
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V11.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V11.html", architecture,
 		"Version "+version,
 		"CURRENT EDGE",
 		"Authenticated collector identity",
 		"Independent exact-run redemption",
-		"Authenticated operator-safe discovery telemetry and recovery",
+		"Identifier-free aggregate",
+		"Distributed rate enforcement and webhook secret custody/rotation",
 		"Private-key bodies prohibited",
 		"cannot become GREEN",
 	)
@@ -167,13 +170,13 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"Native scan flow",
 		"Imported evidence flow",
 		"Current status",
-		"scheduled visibility, the separate one-organization discovery controller, and the authenticated repository collector runner are built",
+		"the authenticated repository collector runner, and governed operator telemetry/recovery are built",
 		"A provider event is not job authority.",
 		"Authenticated single-cycle discovery controller with tenant/digest verification",
 		"Split strict-schema charts built; live platform qualification remains",
 		"built and locally qualified through migration 018",
 		"Authenticated GitHub repository collector runner with server-selected authority, exact broker redemption, provenance, bounded egress and immutable closed coverage",
-		"Add authenticated aggregate collector telemetry, fixed-code operator inspection and governed failed-run recovery",
+		"Add production distributed rate enforcement and webhook secret custody/rotation",
 		"Qualify discovery-controller packaging, multiple-replica HA, upgrades, recovery and workload enrollment",
 		`[&quot;ArrowRight&quot;, &quot;ArrowLeft&quot;, &quot;Home&quot;, &quot;End&quot;]`,
 	)
@@ -191,7 +194,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V10.html",
+			"CURRENT_ARCHITECTURE_V11.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -217,6 +220,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 		"Authenticated discovery controller",
 		"Approved GitHub repository collector core",
 		"Authenticated repository collector runner",
+		"Collector telemetry and governed failed-run recovery",
 		"Built and cloud-free tested",
 		"Built and locally qualified",
 	)

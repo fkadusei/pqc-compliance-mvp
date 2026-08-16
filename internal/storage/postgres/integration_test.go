@@ -916,6 +916,7 @@ func cleanupIntegrationOrganization(t *testing.T, db *sql.DB, organizationID str
 		`DELETE FROM scan_results WHERE organization_id=$1`,
 		`DELETE FROM scan_job_failures WHERE organization_id=$1`,
 		`DELETE FROM scan_leases WHERE organization_id=$1`,
+		`DELETE FROM discovery_collector_run_recoveries WHERE organization_id=$1`,
 		`DELETE FROM discovery_collector_run_outcomes WHERE organization_id=$1`,
 		`DELETE FROM discovery_collector_run_authorities WHERE organization_id=$1`,
 		`DELETE FROM discovery_lifecycle_events WHERE organization_id=$1`,

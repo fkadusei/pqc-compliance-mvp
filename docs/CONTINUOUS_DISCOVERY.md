@@ -56,7 +56,7 @@ make test-discovery
 
 ## Docker-local durable test
 
-The PostgreSQL integration tests apply migrations 015–020. The qualified path proves exact replay, chronology, intent creation, governed dispatch, recovery, dead letter, immutable audit, and default-deny RLS. The lifecycle test adds contiguous schedule versions, exact replay/conflict, threshold boundaries, missing-to-current recovery, terminal retirement, historical delivery replay, new-delivery refusal, pre-retirement pending-intent rejection, immutable runtime grants, and tenant default-deny reads. Migration 019 adds distinct collector provenance; migration 020 adds exact immutable authority and closed coverage without weakening existing tenant or immutability boundaries.
+The PostgreSQL integration tests apply migrations 015–021. The qualified path proves exact replay, chronology, intent creation, governed dispatch, recovery, dead letter, immutable audit, and default-deny RLS. The lifecycle test adds contiguous schedule versions, exact replay/conflict, threshold boundaries, missing-to-current recovery, terminal retirement, historical delivery replay, new-delivery refusal, pre-retirement pending-intent rejection, immutable runtime grants, and tenant default-deny reads. Migration 019 adds distinct collector provenance; migration 020 adds exact immutable authority and closed coverage; migration 021 adds immutable administrator recovery records plus identifier-free telemetry and exact-run inspection without weakening existing tenant or immutability boundaries.
 
 ```bash
 make postgres-migrate
@@ -68,7 +68,7 @@ The runtime role can only `SELECT` and `INSERT` observations/intents. It cannot 
 ## Requirements still open
 
 - Production qualification of controller issuer/enrollment, signed packaging, authenticated telemetry, multi-replica HA, upgrade, database-failover, and recovery.
-- Authenticated aggregate collector telemetry, governed failed-run recovery, production collector/broker packaging and peer identity, approved workload issuance, HA, and live GitHub qualification.
+- Production collector/broker packaging and peer identity, approved workload issuance, authenticated telemetry transport, HA, and live GitHub qualification.
 - Additional organization-approved collector implementations and risk-based frequency defaults.
 - Production distributed rate enforcement, webhook secret custody/rotation, authenticated metrics, retention, and audit correlation.
 - Deployment, certificate, KMS/HSM, container, Kubernetes, CI/CD, CMDB, and signed-external-observation adapters.

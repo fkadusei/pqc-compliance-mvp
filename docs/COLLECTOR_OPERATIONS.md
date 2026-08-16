@@ -2,6 +2,8 @@
 
 `pqcscan-collector` is a read-only, one-organization workload. It asks the control plane for one due target at a time, obtains a memory-only exact-scope credential from a separately authorized broker, reads the governed GitHub ref, submits normalized commit identity, and closes coverage.
 
+Administrators inspect operations through the authenticated control plane, never through PostgreSQL. The aggregate telemetry route exposes only a fixed 24-hour count projection and allowlisted failure codes. Exact-run inspection exposes no asset, repository, scope, collector, provider response, credential, signature, path, source, or raw error. A recovery request is append-only and idempotent; it can create one fresh authority only when the source run failed and current governance is unchanged and not retired. Successful, authorized, expired-without-failure, already recovered, changed-scope, retired, or overlapping runs fail closed.
+
 ## Local evaluation
 
 Build the process:

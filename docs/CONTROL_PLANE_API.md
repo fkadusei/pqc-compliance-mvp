@@ -1,5 +1,9 @@
 # Authenticated control-plane API development
 
+## Collector operations
+
+Organization administrators may call `GET /v1/discovery/collector-telemetry` for a fixed, identifier-free 24-hour aggregate and `GET /v1/discovery/collector-runs/{run_id}` for an exact-run closed-code inspection. `POST /v1/discovery/collector-runs/{run_id}/recoveries` accepts only `schema_version`, an idempotent `request_id`, and `OPERATOR_RETRY`, `TRANSIENT_FAILURE`, or `LOST_RESPONSE`. Recovery is allowed only for an immutable failed run with unchanged active governance and no prior or overlapping recovery. It creates a new short-lived authority and never reopens the source run. All three routes require an authenticated organization administrator; collector, runner, controller, and broker principals are denied.
+
 Version 0.24 added the first executable HTTP boundary over the PostgreSQL control-plane repository. The current unreleased path includes hybrid-PQC result authority, organization-admin governed discovery dispatch, and scheduled expected-evidence lifecycle configuration/reconciliation. It remains an API/runner foundation, not the future browser dashboard and not a production identity provider.
 
 ## Security boundary

@@ -537,3 +537,32 @@ func TestAuthenticatedCollectorRunMigrationPreservesAuthorityAndClosedCoverage(t
 		}
 	}
 }
+
+func TestCollectorTelemetryRecoveryMigrationIsImmutableAndSecretFree(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(migrations) < 21 {
+		t.Fatalf("expected collector recovery migration, got %d migrations", len(migrations))
+	}
+	body := migrations[20].body
+	for _, fragment := range []string{
+		"discovery_collector_run_recoveries",
+		"OPERATOR_RETRY",
+		"TRANSIENT_FAILURE",
+		"LOST_RESPONSE",
+		"FORCE ROW LEVEL SECURITY",
+		"GRANT SELECT, INSERT ON discovery_collector_run_recoveries TO pqcscan_app",
+		"REVOKE UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON discovery_collector_run_recoveries FROM pqcscan_app",
+	} {
+		if !strings.Contains(body, fragment) {
+			t.Errorf("collector recovery migration is missing %q", fragment)
+		}
+	}
+	for _, forbidden := range []string{"private_key", "access_token", "provider_payload", "raw_body", "source_code", "clone_url", "raw_error", "signature"} {
+		if strings.Contains(strings.ToLower(body), forbidden) {
+			t.Errorf("collector recovery migration persists forbidden material through %q", forbidden)
+		}
+	}
+}

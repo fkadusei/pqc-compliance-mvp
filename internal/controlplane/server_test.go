@@ -102,6 +102,19 @@ type fakeStore struct {
 	collectorObservation       discovery.Observation
 	collectorAcceptance        discovery.DurableAcceptance
 	collectorObservationErr    error
+	collectorTelemetryOrg      string
+	collectorTelemetry         discovery.CollectorTelemetry
+	collectorTelemetryErr      error
+	collectorInspectionOrg     string
+	collectorInspectionRun     string
+	collectorInspection        discovery.CollectorRunInspection
+	collectorInspectionErr     error
+	collectorRecoveryOrg       string
+	collectorRecoveryActor     string
+	collectorRecoveryRun       string
+	collectorRecoveryRequest   discovery.CollectorRecoveryRequest
+	collectorRecoveryRecord    discovery.CollectorRecoveryRecord
+	collectorRecoveryErr       error
 	createdJob                 execution.ScanJob
 	cancelOrganization         string
 	cancelActor                string
@@ -271,6 +284,23 @@ func (f *fakeStore) AcceptCollectorObservation(_ context.Context, organizationID
 	f.collectorObservationOrg, f.collectorObservationActor, f.collectorObservationRun = organizationID, collectorID, runID
 	f.collectorObservation = observation
 	return f.collectorAcceptance, f.collectorObservationErr
+}
+
+func (f *fakeStore) GetCollectorTelemetry(_ context.Context, organizationID string, _ time.Time) (discovery.CollectorTelemetry, error) {
+	f.collectorTelemetryOrg = organizationID
+	return f.collectorTelemetry, f.collectorTelemetryErr
+}
+
+func (f *fakeStore) GetCollectorRunInspection(_ context.Context, organizationID, runID string, _ time.Time) (discovery.CollectorRunInspection, error) {
+	f.collectorInspectionOrg, f.collectorInspectionRun = organizationID, runID
+	return f.collectorInspection, f.collectorInspectionErr
+}
+
+func (f *fakeStore) RequestCollectorRunRecovery(_ context.Context, organizationID, actorID, runID string,
+	request discovery.CollectorRecoveryRequest, _ time.Time) (discovery.CollectorRecoveryRecord, error) {
+	f.collectorRecoveryOrg, f.collectorRecoveryActor, f.collectorRecoveryRun, f.collectorRecoveryRequest =
+		organizationID, actorID, runID, request
+	return f.collectorRecoveryRecord, f.collectorRecoveryErr
 }
 func (f *fakeStore) CreateJob(_ context.Context, job execution.ScanJob) error {
 	f.createdJob = job
@@ -737,6 +767,49 @@ func TestRepositoryCollectorRoutesUseNarrowAuthenticatedAuthority(t *testing.T) 
 		map[string]any{"schema_version": discovery.CollectorRunOutcomeSchemaVersion, "coverage": coverage})
 	if response.Code != http.StatusNotFound {
 		t.Fatalf("invalid run substitution status=%d body=%s", response.Code, response.Body.String())
+	}
+}
+
+func TestCollectorOperationsRequireAdministratorAndRemainClosed(t *testing.T) {
+	api := newTestAPI(t)
+	runID := "run-0123456789abcdef0123456789abcdef"
+	api.store.collectorTelemetry = discovery.CollectorTelemetry{SchemaVersion: discovery.CollectorOperationsSchemaVersion,
+		WindowStart: api.now.Add(-discovery.CollectorTelemetryWindow), WindowEnd: api.now,
+		AuthorizedRuns: 3, CompletedRuns: 1, FailedRuns: 1, ExpiredRuns: 1, RecoveryRequests: 1,
+		FailureCodeCounts: map[string]int64{"PROVIDER_UNAVAILABLE": 1}}
+	response := performGET(t, api.server, "/v1/discovery/collector-telemetry", api.adminToken)
+	if response.Code != http.StatusOK || api.store.collectorTelemetryOrg != "org-001" ||
+		strings.Contains(response.Body.String(), "asset") || strings.Contains(response.Body.String(), "repository") {
+		t.Fatalf("telemetry status=%d store=%+v body=%s", response.Code, api.store, response.Body.String())
+	}
+	for _, token := range []string{api.runnerToken, api.brokerToken, api.collectorToken, api.controllerToken} {
+		if got := performGET(t, api.server, "/v1/discovery/collector-telemetry", token); got.Code != http.StatusForbidden {
+			t.Fatalf("telemetry role confusion status=%d", got.Code)
+		}
+	}
+	completedAt := api.now.Add(-time.Minute)
+	api.store.collectorInspection = discovery.CollectorRunInspection{SchemaVersion: discovery.CollectorOperationsSchemaVersion,
+		RunID: runID, State: discovery.CollectorRunFailed, AuthorizedAt: api.now.Add(-2 * time.Minute),
+		ExpiresAt: api.now.Add(3 * time.Minute), CompletedAt: &completedAt, FailureCode: "PROVIDER_UNAVAILABLE", RetryEligible: true}
+	response = performGET(t, api.server, "/v1/discovery/collector-runs/"+runID, api.adminToken)
+	if response.Code != http.StatusOK || api.store.collectorInspectionRun != runID ||
+		strings.Contains(response.Body.String(), "example/") || strings.Contains(response.Body.String(), "token") {
+		t.Fatalf("inspection status=%d store=%+v body=%s", response.Code, api.store, response.Body.String())
+	}
+	recovery := discovery.CollectorRecoveryRequest{SchemaVersion: discovery.CollectorOperationsSchemaVersion,
+		RequestID: "recovery-001", ReasonCode: discovery.CollectorRecoveryTransient}
+	api.store.collectorRecoveryRecord = discovery.CollectorRecoveryRecord{SchemaVersion: discovery.CollectorOperationsSchemaVersion,
+		RequestID: recovery.RequestID, SourceRunID: runID, ReplacementRunID: "run-abcdef0123456789abcdef0123456789",
+		ReasonCode: recovery.ReasonCode, State: "DISPATCHED", RequestedAt: api.now}
+	response = performJSON(t, api.server, http.MethodPost, "/v1/discovery/collector-runs/"+runID+"/recoveries", api.adminToken, recovery)
+	if response.Code != http.StatusCreated || api.store.collectorRecoveryOrg != "org-001" ||
+		api.store.collectorRecoveryActor != "user-001" || api.store.collectorRecoveryRun != runID {
+		t.Fatalf("recovery status=%d store=%+v body=%s", response.Code, api.store, response.Body.String())
+	}
+	recovery.ReasonCode = "provider said token=secret"
+	response = performJSON(t, api.server, http.MethodPost, "/v1/discovery/collector-runs/"+runID+"/recoveries", api.adminToken, recovery)
+	if response.Code != http.StatusBadRequest || strings.Contains(response.Body.String(), "provider said") {
+		t.Fatalf("open recovery reason status=%d body=%s", response.Code, response.Body.String())
 	}
 }
 

@@ -47,6 +47,9 @@ type Store interface {
 	LeaseNextCollectorRun(context.Context, string, string, time.Time) (discovery.CollectorAuthority, error)
 	CompleteCollectorRun(context.Context, string, string, discovery.CollectorRunOutcome, time.Time) error
 	AcceptCollectorObservation(context.Context, string, string, string, discovery.Observation, time.Time) (discovery.DurableAcceptance, error)
+	GetCollectorTelemetry(context.Context, string, time.Time) (discovery.CollectorTelemetry, error)
+	GetCollectorRunInspection(context.Context, string, string, time.Time) (discovery.CollectorRunInspection, error)
+	RequestCollectorRunRecovery(context.Context, string, string, string, discovery.CollectorRecoveryRequest, time.Time) (discovery.CollectorRecoveryRecord, error)
 	CreateJob(context.Context, execution.ScanJob) error
 	RequestJobCancellation(context.Context, string, string, string, time.Time) (postgres.JobLifecycle, error)
 	RegisterRunnerKey(context.Context, string, execution.RunnerVerificationKey) error
@@ -137,6 +140,9 @@ func NewServer(config Config) (*Server, error) {
 	mux.Handle("POST /v1/collector/runs/lease", server.authorize(RoleRepositoryCollector, PrincipalRepositoryCollector, http.HandlerFunc(server.leaseCollectorRun)))
 	mux.Handle("POST /v1/collector/runs/{run_id}/outcomes", server.authorize(RoleRepositoryCollector, PrincipalRepositoryCollector, http.HandlerFunc(server.completeCollectorRun)))
 	mux.Handle("POST /v1/collector/runs/{run_id}/observations", server.authorize(RoleRepositoryCollector, PrincipalRepositoryCollector, http.HandlerFunc(server.acceptCollectorObservation)))
+	mux.Handle("GET /v1/discovery/collector-telemetry", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.getCollectorTelemetry)))
+	mux.Handle("GET /v1/discovery/collector-runs/{run_id}", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.getCollectorRunInspection)))
+	mux.Handle("POST /v1/discovery/collector-runs/{run_id}/recoveries", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.requestCollectorRunRecovery)))
 	mux.Handle("POST /v1/assets/{asset_id}/discovery-retirements", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.retireDiscoveryAsset)))
 	mux.Handle("POST /v1/scan-jobs", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.createJob)))
 	mux.Handle("POST /v1/scan-jobs/{job_id}/cancel", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.cancelJob)))
@@ -609,6 +615,58 @@ func (s *Server) acceptCollectorObservation(writer http.ResponseWriter, request 
 		return
 	}
 	writeJSON(writer, http.StatusOK, accepted)
+}
+
+func (s *Server) getCollectorTelemetry(writer http.ResponseWriter, request *http.Request) {
+	principal := principalFrom(request)
+	telemetry, err := s.store.GetCollectorTelemetry(request.Context(), principal.OrganizationID, s.clock().UTC())
+	if err != nil {
+		s.writeStoreError(writer, request, err)
+		return
+	}
+	if discovery.ValidateCollectorTelemetry(telemetry) != nil {
+		writeAPIError(writer, request, http.StatusInternalServerError, "internal_error", "the request could not be completed")
+		return
+	}
+	writeJSON(writer, http.StatusOK, telemetry)
+}
+
+func (s *Server) getCollectorRunInspection(writer http.ResponseWriter, request *http.Request) {
+	principal := principalFrom(request)
+	inspection, err := s.store.GetCollectorRunInspection(request.Context(), principal.OrganizationID,
+		request.PathValue("run_id"), s.clock().UTC())
+	if err != nil {
+		s.writeStoreError(writer, request, err)
+		return
+	}
+	if discovery.ValidateCollectorRunInspection(inspection) != nil {
+		writeAPIError(writer, request, http.StatusInternalServerError, "internal_error", "the request could not be completed")
+		return
+	}
+	writeJSON(writer, http.StatusOK, inspection)
+}
+
+func (s *Server) requestCollectorRunRecovery(writer http.ResponseWriter, request *http.Request) {
+	principal := principalFrom(request)
+	var recovery discovery.CollectorRecoveryRequest
+	if err := s.decodeJSON(writer, request, &recovery); err != nil {
+		return
+	}
+	if discovery.ValidateCollectorRecoveryRequest(recovery) != nil {
+		writeAPIError(writer, request, http.StatusBadRequest, "invalid_request", "collector recovery failed deterministic validation")
+		return
+	}
+	record, err := s.store.RequestCollectorRunRecovery(request.Context(), principal.OrganizationID, principal.Subject,
+		request.PathValue("run_id"), recovery, s.clock().UTC())
+	if err != nil {
+		s.writeStoreError(writer, request, err)
+		return
+	}
+	if discovery.ValidateCollectorRecoveryRecord(record) != nil {
+		writeAPIError(writer, request, http.StatusInternalServerError, "internal_error", "the request could not be completed")
+		return
+	}
+	writeJSON(writer, http.StatusCreated, record)
 }
 
 func (s *Server) retireDiscoveryAsset(writer http.ResponseWriter, request *http.Request) {
