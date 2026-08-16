@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/example/pqcscan/internal/contentdigest"
@@ -15,7 +16,12 @@ import (
 	"github.com/example/pqcscan/internal/policyprofile"
 )
 
-var ErrNoScanIntentAvailable = errors.New("postgres control plane: no pending scan intent available")
+var (
+	ErrNoScanIntentAvailable  = errors.New("postgres control plane: no pending scan intent available")
+	ErrDispatchRetryScheduled = errors.New("postgres control plane: dispatch retry scheduled")
+)
+
+var defaultDispatchRecoveryPolicy = dispatch.RecoveryPolicy{MaxAttempts: 5, BaseDelay: 5 * time.Second, MaxDelay: 5 * time.Minute}
 
 type retryableDispatchConflict struct{ cause error }
 
@@ -134,15 +140,24 @@ func (s *Store) DispatchNextScanIntent(ctx context.Context, organizationID strin
 		return dispatch.Outcome{}, invalidInput(errors.New("dispatch scan intent: now must be a non-zero UTC timestamp"))
 	}
 	var outcome dispatch.Outcome
+	var selectedIntent discovery.ScanIntent
 	err := s.withTenantTx(ctx, organizationID, sql.LevelSerializable, func(tx *sql.Tx) error {
 		outcome = dispatch.Outcome{}
+		selectedIntent = discovery.ScanIntent{}
 		var intent discovery.ScanIntent
 		err := tx.QueryRowContext(ctx, `SELECT i.observation_digest,i.asset_id,i.schema_version,i.state_digest,i.reason,i.state,i.created_at
 			FROM discovery_scan_intents AS i
+			LEFT JOIN LATERAL (
+				SELECT disposition,next_attempt_at FROM discovery_dispatch_attempts AS a
+				WHERE a.organization_id=i.organization_id AND a.observation_digest=i.observation_digest
+				ORDER BY a.attempt DESC LIMIT 1
+			) AS latest_attempt ON true
 			WHERE i.organization_id=$1 AND i.state='PENDING'
 			AND NOT EXISTS (SELECT 1 FROM discovery_scan_dispatches AS d
 				WHERE d.organization_id=i.organization_id AND d.observation_digest=i.observation_digest)
-			ORDER BY i.created_at,i.observation_digest LIMIT 1`, organizationID).Scan(
+			AND (latest_attempt.disposition IS NULL OR
+				(latest_attempt.disposition='RETRY_SCHEDULED' AND latest_attempt.next_attempt_at <= $2))
+			ORDER BY i.created_at,i.observation_digest LIMIT 1`, organizationID, now).Scan(
 			&intent.ObservationDigest, &intent.AssetID, &intent.SchemaVersion, &intent.StateDigest,
 			&intent.Reason, &intent.State, &intent.CreatedAt)
 		if errors.Is(err, sql.ErrNoRows) {
@@ -153,6 +168,7 @@ func (s *Store) DispatchNextScanIntent(ctx context.Context, organizationID strin
 		}
 		intent.OrganizationID = organizationID
 		intent.CreatedAt = intent.CreatedAt.UTC()
+		selectedIntent = intent
 		// Intents are append-only and the runtime role deliberately has no
 		// UPDATE privilege, so SELECT FOR UPDATE is not available. Serialize
 		// the exact tenant/observation decision with an advisory transaction
@@ -169,6 +185,14 @@ func (s *Store) DispatchNextScanIntent(ctx context.Context, organizationID strin
 		}
 		if !found || observation.StateDigest != intent.StateDigest {
 			return errors.New("dispatch scan intent: persisted intent and observation do not match")
+		}
+		retired, err := assetLifecycleRetired(ctx, tx, organizationID, intent.AssetID)
+		if err != nil {
+			return err
+		}
+		if retired {
+			outcome = rejectedOutcome(organizationID, intent, dispatch.RejectAssetRetired, nil, "", now)
+			return persistDispatchOutcome(ctx, tx, outcome)
 		}
 
 		configRecord, found, err := loadCurrentDispatchConfig(ctx, tx, organizationID, intent.AssetID)
@@ -288,9 +312,109 @@ func (s *Store) DispatchNextScanIntent(ctx context.Context, organizationID strin
 				"source": "discovery_dispatch", "observation_digest": intent.ObservationDigest, "dispatch_key": dispatchKey})
 	})
 	if err != nil {
+		if selectedIntent.ObservationDigest != "" && !errors.Is(err, ErrNoScanIntentAvailable) &&
+			!errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) {
+			attempt, deadLetter, recoveryErr := s.RecordDispatchFailure(ctx, organizationID, selectedIntent.ObservationDigest, now, defaultDispatchRecoveryPolicy)
+			if recoveryErr == nil {
+				if deadLetter != nil {
+					return *deadLetter, nil
+				}
+				_ = attempt
+				return dispatch.Outcome{}, ErrDispatchRetryScheduled
+			}
+		}
 		return dispatch.Outcome{}, err
 	}
 	return outcome, nil
+}
+
+// RecordDispatchFailure appends one fixed-code recovery attempt. The final
+// bounded attempt atomically creates an immutable dead-letter disposition.
+// Raw database errors and provider material are never accepted or persisted.
+func (s *Store) RecordDispatchFailure(ctx context.Context, organizationID, observationDigest string, now time.Time,
+	policy dispatch.RecoveryPolicy) (dispatch.Attempt, *dispatch.Outcome, error) {
+	if err := validateOrganizationID(organizationID); err != nil {
+		return dispatch.Attempt{}, nil, invalidInput(err)
+	}
+	if _, _, err := contentdigest.Parse(observationDigest); err != nil || !strings.HasPrefix(observationDigest, "sha3-384:") {
+		return dispatch.Attempt{}, nil, invalidInput(errors.New("record dispatch failure: invalid observation digest"))
+	}
+	if now.IsZero() || !isUTC(now) || dispatch.ValidateRecoveryPolicy(policy) != nil {
+		return dispatch.Attempt{}, nil, invalidInput(errors.New("record dispatch failure: invalid recovery policy or timestamp"))
+	}
+	var attempt dispatch.Attempt
+	var deadLetter *dispatch.Outcome
+	err := s.withTenantTx(ctx, organizationID, sql.LevelSerializable, func(tx *sql.Tx) error {
+		attempt, deadLetter = dispatch.Attempt{}, nil
+		if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1,0))`,
+			organizationID+"\nintent\n"+observationDigest); err != nil {
+			return fmt.Errorf("record dispatch failure: lock intent: %w", err)
+		}
+		var assetID string
+		if err := tx.QueryRowContext(ctx, `SELECT asset_id FROM discovery_scan_intents
+			WHERE organization_id=$1 AND observation_digest=$2 AND state='PENDING'`, organizationID, observationDigest).Scan(&assetID); errors.Is(err, sql.ErrNoRows) {
+			return ErrNoScanIntentAvailable
+		} else if err != nil {
+			return fmt.Errorf("record dispatch failure: load intent: %w", err)
+		}
+		var disposed bool
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM discovery_scan_dispatches
+			WHERE organization_id=$1 AND observation_digest=$2)`, organizationID, observationDigest).Scan(&disposed); err != nil {
+			return fmt.Errorf("record dispatch failure: inspect disposition: %w", err)
+		}
+		if disposed {
+			return ErrNoScanIntentAvailable
+		}
+		var prior int
+		if err := tx.QueryRowContext(ctx, `SELECT COALESCE(max(attempt),0) FROM discovery_dispatch_attempts
+			WHERE organization_id=$1 AND observation_digest=$2`, organizationID, observationDigest).Scan(&prior); err != nil {
+			return fmt.Errorf("record dispatch failure: inspect attempts: %w", err)
+		}
+		number := prior + 1
+		if number > policy.MaxAttempts {
+			return errors.New("record dispatch failure: persisted attempts exceed configured bound")
+		}
+		attempt = dispatch.Attempt{SchemaVersion: dispatch.AttemptSchemaVersion, OrganizationID: organizationID,
+			ObservationDigest: observationDigest, Number: number, FailureCode: dispatch.FailureInternal, CreatedAt: now}
+		if number == policy.MaxAttempts {
+			attempt.Disposition = dispatch.AttemptDeadLettered
+		} else {
+			delay, err := dispatch.RetryDelay(policy, number)
+			if err != nil {
+				return err
+			}
+			next := now.Add(delay)
+			attempt.Disposition, attempt.NextAttemptAt = dispatch.AttemptRetryScheduled, &next
+		}
+		_, err := tx.ExecContext(ctx, `INSERT INTO discovery_dispatch_attempts(
+			organization_id,observation_digest,attempt,schema_version,failure_code,disposition,next_attempt_at,created_at
+		) VALUES($1,$2,$3,$4,$5,$6,$7,$8)`, organizationID, observationDigest, attempt.Number,
+			attempt.SchemaVersion, attempt.FailureCode, attempt.Disposition, attempt.NextAttemptAt, attempt.CreatedAt)
+		if err != nil {
+			if hasSQLState(err, "23505") {
+				return retryableDispatchConflict{cause: err}
+			}
+			return fmt.Errorf("record dispatch failure: append attempt: %w", err)
+		}
+		if attempt.Disposition == dispatch.AttemptDeadLettered {
+			value := dispatch.Outcome{SchemaVersion: dispatch.OutcomeSchemaVersion, OrganizationID: organizationID,
+				ObservationDigest: observationDigest, AssetID: assetID, State: dispatch.OutcomeDeadLettered,
+				RejectionCode: dispatch.RejectDispatchRetryExhausted, CreatedAt: now}
+			if err := persistDispatchOutcome(ctx, tx, value); err != nil {
+				return err
+			}
+			deadLetter = &value
+			return nil
+		}
+		return insertAudit(ctx, tx, organizationID, "system", dispatch.SystemActorID,
+			"discovery_scan_intent.retry_scheduled", "discovery_scan_intent", observationDigest,
+			map[string]any{"asset_id": assetID, "attempt": attempt.Number, "failure_code": attempt.FailureCode,
+				"next_attempt_at": attempt.NextAttemptAt})
+	})
+	if err != nil {
+		return dispatch.Attempt{}, nil, err
+	}
+	return attempt, deadLetter, nil
 }
 
 func loadObservationByDigest(ctx context.Context, tx *sql.Tx, organizationID, assetID, digest string) (discovery.Record, bool, error) {
@@ -402,6 +526,8 @@ func persistDispatchOutcome(ctx context.Context, tx *sql.Tx, outcome dispatch.Ou
 	action := "discovery_scan_intent.dispatched"
 	if outcome.State == dispatch.OutcomeRejected {
 		action = "discovery_scan_intent.rejected"
+	} else if outcome.State == dispatch.OutcomeDeadLettered {
+		action = "discovery_scan_intent.dead_lettered"
 	}
 	return insertAudit(ctx, tx, outcome.OrganizationID, "system", dispatch.SystemActorID, action,
 		"discovery_scan_intent", outcome.ObservationDigest, map[string]any{

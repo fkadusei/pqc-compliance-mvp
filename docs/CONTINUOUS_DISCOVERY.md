@@ -1,6 +1,6 @@
 # Continuous discovery foundation
 
-PQCScan now has a cloud-free reference boundary, durable PostgreSQL observations/intents, and a governed PostgreSQL dispatcher that creates an immutable scan job or fixed closed rejection. It does not yet expose production provider HTTP intake or bounded dispatch recovery/dead-letter operations.
+PQCScan now has a cloud-free reference boundary, strict GitHub HMAC HTTP intake, durable PostgreSQL observations/intents, a governed dispatcher, bounded immutable retry/dead-letter recovery, and an administrator-governed scheduled visibility lifecycle. Migrations 017 and 018 plus their complete Docker-local lifecycles pass. Provider production secret custody, distributed rate enforcement, a deployable scheduler/controller, and broader collectors remain open.
 
 ## Data flow
 
@@ -10,7 +10,11 @@ PQCScan now has a cloud-free reference boundary, durable PostgreSQL observations
 4. The pure reconciler computes SHA3-384 observation and state digests and returns `NEW`, `CHANGED`, or `UNCHANGED`. The bounded `Processor` applies it under an in-memory lock for cloud-free tests.
 5. The PostgreSQL adapter obtains delivery and governed-asset serialization, verifies exact replay and chronology, and atomically inserts the immutable forced-RLS observation plus one immutable `PENDING` scan intent for `NEW` or `CHANGED`.
 6. The dispatcher reloads the observation plus the latest append-only asset dispatch configuration, current owner snapshot, exact repository mapping, active compatible policy, ruleset, evidence, and execution mode under tenant RLS.
-7. In the same transaction it inserts exactly one immutable deterministic `ScanJob` and `JOB_CREATED` outcome, or one fixed-code `REJECTED` outcome. A SHA3-384 execution identity suppresses duplicate jobs for repeated asset state and authority.
+7. Unexpected infrastructure failure appends only a fixed-code attempt. Deterministic capped backoff controls eligibility, and exhaustion closes the intent as `DEAD_LETTERED` without persisting the raw error.
+8. In the same transaction it inserts exactly one immutable deterministic `ScanJob` and `JOB_CREATED` outcome, or one fixed-code `REJECTED` outcome. A SHA3-384 execution identity suppresses duplicate jobs for repeated asset state and authority.
+9. An administrator appends an exact integration/scope cadence and ordered stale/missing thresholds for one governed repository asset. The integration must already match governed dispatch authority.
+10. Server-time reconciliation appends only a changed `AWAITING`, `CURRENT`, `STALE`, or `MISSING` visibility event. A new verified observation recovers stale or missing visibility.
+11. `RETIRED` requires a unique authenticated administrator request and closed reason. It blocks new observations and pre-retirement pending dispatch; elapsed time and provider input cannot retire or reactivate an asset.
 
 The event carries only an event ID, governed asset ID, operator-mapped repository ID, full ref, immutable commit, and observation time. Clone URLs, credentials, provider headers, source payloads, code, cryptographic evidence, owner data, tenant identity, and integration identity are not accepted.
 
@@ -24,7 +28,16 @@ The event carries only an event ID, governed asset ID, operator-mapped repositor
 - An older observation is rejected as out of order.
 - Two observations at the same timestamp with different state are rejected as ambiguous.
 
-`STALE`, `MISSING`, and `RETIRED` require scheduler time windows and durable reconciliation state; they are intentionally not claimed by this slice.
+The separate expected-evidence lifecycle is deterministic:
+
+- A configured asset with no first observation is `AWAITING` during its administrator-defined grace window.
+- A recent verified observation is `CURRENT`.
+- At the exact stale threshold it becomes `STALE`.
+- At the later exact missing threshold it becomes `MISSING`, meaning expected evidence is absent—not that the asset was deleted.
+- A new verified observation restores `CURRENT` after `STALE` or `MISSING`.
+- Only an explicit authenticated administrator request can create terminal `RETIRED`.
+
+These states do not change cryptographic findings or policy. AWAITING, STALE, MISSING, failed, partial, or unknown visibility cannot become GREEN.
 
 ## Local simulation
 
@@ -38,7 +51,7 @@ make test-discovery
 
 ## Docker-local durable test
 
-The PostgreSQL integration tests apply migrations 015–016 and prove exact replay, changed-replay rejection, out-of-order and equal-time conflict rejection, one-writer concurrent delivery behavior, intent creation only for `NEW`/`CHANGED`, governed policy/owner/target resolution, exactly-once job creation, duplicate suppression, closed rejection, concurrent dispatch, immutable audit, and default-deny RLS.
+The PostgreSQL integration tests apply migrations 015–018. The qualified path proves exact replay, chronology, intent creation, governed dispatch, recovery, dead letter, immutable audit, and default-deny RLS. The lifecycle test adds contiguous schedule versions, exact replay/conflict, threshold boundaries, missing-to-current recovery, terminal retirement, historical delivery replay, new-delivery refusal, pre-retirement pending-intent rejection, immutable runtime grants, and tenant default-deny reads. Migration 018 and the complete scheduled-lifecycle path pass against disposable PostgreSQL 17.
 
 ```bash
 make postgres-migrate
@@ -47,14 +60,11 @@ make postgres-test
 
 The runtime role can only `SELECT` and `INSERT` observations/intents. It cannot update or delete them. Only normalized observation metadata is stored; the provider body, signature, headers, credentials, clone URL, source code, findings, and private keys are absent.
 
-## Production requirements still open
+## Requirements still open
 
-- Provider-specific signature verification and installation/repository mapping.
-- An authenticated, rate-limited HTTP intake with fixed response vocabulary.
-- Backpressure, retry, dead-letter handling, retention, and immutable audit correlation.
-- Governed scheduling and deterministic `STALE`, `MISSING`, and `RETIRED` transitions.
-- Exact asset/target authorization before persistence and job creation.
-- Risk-based frequency, duplicate job suppression, and policy/ruleset selection.
+- Deployable authenticated scheduler/controller with HA-safe transactional claiming and operator telemetry that replaces administrator-triggered one-transition reconciliation.
+- Organization-approved collector implementations, coverage accounting, and risk-based frequency defaults.
+- Production distributed rate enforcement, webhook secret custody/rotation, authenticated metrics, retention, and audit correlation.
 - Deployment, certificate, KMS/HSM, container, Kubernetes, CI/CD, CMDB, and signed-external-observation adapters.
 
 Provider observations are discovery metadata, not scan findings. They cannot produce GREEN, alter policy, trigger unrestricted network discovery, or authorize private-key collection.

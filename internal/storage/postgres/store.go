@@ -663,6 +663,13 @@ func (s *Store) AcceptAssetObservation(ctx context.Context, organizationID strin
 			result.Acceptance = discovery.Acceptance{Record: existing, Replay: true}
 			return nil
 		}
+		retired, err := assetLifecycleRetired(ctx, tx, organizationID, observation.AssetID)
+		if err != nil {
+			return err
+		}
+		if retired {
+			return discovery.ErrAssetRetired
+		}
 
 		previous, found, err := loadLatestAssetObservation(ctx, tx, organizationID, observation.AssetID)
 		if err != nil {

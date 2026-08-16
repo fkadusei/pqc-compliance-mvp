@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PQCScan Current Architecture V6</title>
+  <style>
+    :root{color-scheme:light dark;--bg:#f5f7fb;--panel:#fff;--text:#172033;--muted:#5d6880;--line:#cbd3e1;--built:#167c55;--local:#2563a9;--edge:#b56500;--planned:#747b8c;--warn:#9a3412}
+    [data-theme="dark"]{--bg:#0d1422;--panel:#151f30;--text:#edf2fb;--muted:#aab6cb;--line:#344259;--built:#43c792;--local:#6aaef0;--edge:#ffb454;--planned:#aab2c1;--warn:#ff9a76}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,sans-serif}.wrap{max-width:1480px;margin:auto;padding:24px}header{display:flex;gap:18px;align-items:start;justify-content:space-between}.eyebrow{font-weight:800;letter-spacing:.12em;color:var(--local)}h1{margin:.2rem 0;font-size:clamp(28px,4vw,48px)}h2{margin:0 0 14px;font-size:20px}p{margin:.35rem 0;color:var(--muted)}button{border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--text);padding:9px 12px;cursor:pointer}.legend{display:flex;flex-wrap:wrap;gap:10px;margin:20px 0}.tag{border:1px solid currentColor;border-radius:999px;padding:4px 9px;font-size:12px;font-weight:800}.built{color:var(--built)}.local{color:var(--local)}.edge{color:var(--edge)}.planned{color:var(--planned)}section{margin:18px 0;padding:20px;border:1px solid var(--line);border-radius:16px;background:var(--panel);box-shadow:0 7px 25px rgba(17,24,39,.05)}.flow{display:grid;grid-template-columns:repeat(6,minmax(170px,1fr));gap:24px;overflow:auto;padding:10px 2px}.node{position:relative;min-height:150px;border:2px solid var(--line);border-top:7px solid currentColor;border-radius:14px;padding:14px;background:var(--bg)}.node:not(:last-child)::after{content:"→";position:absolute;right:-23px;top:50%;font-size:25px;color:var(--muted)}.node h3{margin:0 0 8px;color:var(--text);font-size:16px}.node ul{margin:8px 0 0;padding-left:18px;color:var(--muted)}.current{outline:4px solid color-mix(in srgb,var(--edge) 30%,transparent)}.lifecycle{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-top:14px}.state{border:1px solid var(--line);border-radius:11px;padding:13px;text-align:center}.state strong{display:block}.arrow{color:var(--muted);font-size:20px;text-align:center}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.card{border:1px solid var(--line);border-radius:12px;padding:15px}.card h3{margin:0 0 6px}.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;counter-reset:step}.step{border-left:4px solid var(--local);padding:8px 12px;background:var(--bg);border-radius:6px}.step:before{counter-increment:step;content:counter(step);display:inline-grid;place-items:center;width:25px;height:25px;margin-right:8px;border-radius:50%;background:var(--local);color:white;font-weight:800}.warning{border-left:6px solid var(--warn)}code{font-size:.92em}@media(max-width:900px){.grid,.steps,.lifecycle{grid-template-columns:1fr 1fr}.flow{grid-template-columns:1fr}.node:not(:last-child)::after{content:"↓";right:50%;top:auto;bottom:-28px}}@media(max-width:560px){.grid,.steps,.lifecycle{grid-template-columns:1fr}header{display:block}button{margin-top:12px}}
+  </style>
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <div>
+      <div class="eyebrow">PQCSCAN • CURRENT ARCHITECTURE V6 • v0.25.0</div>
+      <h1>Continuous discovery now understands evidence freshness</h1>
+      <p>Repository observation, governed dispatch, recovery, and scheduled visibility remain separate from deterministic cryptographic posture.</p>
+    </div>
+    <button id="theme" type="button" aria-label="Toggle color theme">Toggle theme</button>
+  </header>
+
+  <div class="legend" aria-label="Status legend">
+    <span class="tag built">BUILT</span><span class="tag local">LOCALLY QUALIFIED</span><span class="tag edge">CURRENT EDGE</span><span class="tag planned">PLANNED</span>
+  </div>
+
+  <section aria-labelledby="overall">
+    <h2 id="overall">Overall production architecture and data flow</h2>
+    <div class="flow">
+      <article class="node built"><h3>1. Entry and discovery</h3><ul><li>Local CLI</li><li>GitHub HTTP ingress</li><li>Reviewed external imports</li><li>Future approved collectors</li></ul></article>
+      <article class="node built"><h3>2. Control plane</h3><ul><li>Authenticated tenant authority</li><li>Assets, owners, relationships</li><li>Policy and dispatch governance</li><li>Schedule and retirement authority</li></ul></article>
+      <article class="node edge current"><h3>3. Scheduled visibility lifecycle</h3><ul><li>AWAITING / CURRENT</li><li>STALE / MISSING</li><li>Explicit RETIRED</li><li>Append-only events</li></ul></article>
+      <article class="node local"><h3>4. PostgreSQL system of record</h3><ul><li>Forced tenant RLS</li><li>Immutable observations/intents</li><li>Jobs, leases, results</li><li>Migrations 015–018</li></ul></article>
+      <article class="node local"><h3>5. Governed scan plane</h3><ul><li>Governed dispatcher</li><li>Isolated worker</li><li>Repository/TLS engine</li><li>Hybrid signed results</li></ul></article>
+      <article class="node planned"><h3>6. Operations and experience</h3><ul><li>Authenticated scheduler/controller</li><li>Dashboard and owner notices</li><li>Telemetry and audit export</li><li>Production qualification</li></ul></article>
+    </div>
+  </section>
+
+  <section aria-labelledby="lifecycle">
+    <h2 id="lifecycle">CURRENT EDGE — expected-evidence lifecycle</h2>
+    <p>An organization administrator defines the bounded cadence, exact integration, scope, stale threshold, and missing threshold. Provider data cannot choose them.</p>
+    <div class="lifecycle" aria-label="Lifecycle states">
+      <div class="state edge"><strong>AWAITING</strong>No first observation yet</div>
+      <div class="state built"><strong>CURRENT</strong>Evidence is within its approved window</div>
+      <div class="state edge"><strong>STALE</strong>Evidence is too old to trust as current</div>
+      <div class="state edge"><strong>MISSING</strong>Expected evidence has not arrived</div>
+      <div class="state planned"><strong>RETIRED</strong>Explicit administrator decision only</div>
+    </div>
+    <div class="card warning" style="margin-top:14px"><strong>Safety rule:</strong> MISSING means expected evidence is absent. It is not proof that the asset disappeared, it does not erase previous findings, and it cannot produce GREEN. Time and provider events can never retire an asset.</div>
+  </section>
+
+  <section aria-labelledby="sequence">
+    <h2 id="sequence">Native discovery-to-scan sequence</h2>
+    <div class="steps">
+      <div class="step">Authenticate and map one bounded provider delivery.</div>
+      <div class="step">Append the normalized observation and NEW/CHANGED intent.</div>
+      <div class="step">Resolve current owner, repository, rules, policy, evidence, and execution authority.</div>
+      <div class="step">Create one job or fixed rejection, with bounded retry/dead letter.</div>
+      <div class="step">Evaluate freshness using server time and append only changed visibility.</div>
+      <div class="step">Run the isolated deterministic scanner and delete source before publication.</div>
+      <div class="step">Verify lease-bound ML-DSA-65 plus Ed25519 signatures.</div>
+      <div class="step">Persist the result and preserve source, coverage, owner, and lifecycle provenance.</div>
+    </div>
+  </section>
+
+  <section aria-labelledby="boundaries">
+    <h2 id="boundaries">Trust boundaries and status</h2>
+    <div class="grid">
+      <article class="card built"><h3>Built in this slice</h3><p>Pure deterministic evaluator, immutable schedule versions, explicit retirement, strict administrator APIs, forced-RLS migration 018, retirement-safe ingress and dispatch, and cloud-free race/adversarial tests.</p></article>
+      <article class="card edge"><h3>Qualification gate</h3><p>Apply migration 018 and run the complete lifecycle, RLS, immutability, recovery, retirement, and authenticated API tests against disposable PostgreSQL 17.</p></article>
+      <article class="card planned"><h3>Next development</h3><p>Build an authenticated, lease-safe deployable scheduler/controller, then add approved collectors with explicit scope, egress, provenance, and coverage authority.</p></article>
+      <article class="card"><h3>Provider boundary</h3><p>Provider bodies cannot supply tenant, owner, policy, schedule, scope, credentials, execution mode, retirement, or posture.</p></article>
+      <article class="card"><h3>Evidence boundary</h3><p>No provider body, signature, credential, source code, raw error, finding payload, or private-key material is stored in lifecycle records.</p></article>
+      <article class="card"><h3>Decision boundary</h3><p>Only deterministic versioned policy sets RED, YELLOW, GREEN, or GRAY. Lifecycle visibility is an input to trust and can only reduce confidence.</p></article>
+    </div>
+  </section>
+</main>
+<script>
+  const root=document.documentElement,button=document.getElementById('theme'),key='pqcscan-architecture-theme';
+  const saved=localStorage.getItem(key);if(saved==='dark'||saved==='light')root.dataset.theme=saved;
+  button.addEventListener('click',()=>{const next=root.dataset.theme==='dark'?'light':'dark';root.dataset.theme=next;localStorage.setItem(key,next)});
+</script>
+</body>
+</html>

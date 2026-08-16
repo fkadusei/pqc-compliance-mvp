@@ -92,6 +92,22 @@ func TestControlPlaneInputValidationFailsBeforeDatabaseAccess(t *testing.T) {
 			_, err := store.AcceptAssetObservation(t.Context(), "org-001", observation, now.Add(time.Minute))
 			return err
 		}, "authenticated organization"},
+		{"lifecycle config bounds", func() error {
+			config := unitLifecycleConfig()
+			config.MissingAfterSeconds = config.StaleAfterSeconds
+			_, err := store.RegisterDiscoveryLifecycleConfig(t.Context(), "org-001", "user-001", config)
+			return err
+		}, "invalid actor or config"},
+		{"lifecycle reconciliation time", func() error {
+			_, err := store.ReconcileNextDiscoveryLifecycle(t.Context(), "org-001", time.Time{})
+			return err
+		}, "non-zero UTC"},
+		{"retirement closed reason", func() error {
+			request := discovery.RetirementRequest{SchemaVersion: discovery.RetirementSchemaVersion, RequestID: "retire-001",
+				AssetID: "payments", ReasonCode: "ARBITRARY", EffectiveAt: now}
+			_, err := store.RetireDiscoveryAsset(t.Context(), "org-001", "user-001", request, now)
+			return err
+		}, "invalid actor, request, or time"},
 		{"runner id", func() error {
 			_, err := store.LeaseNextJob(t.Context(), "org-001", "bad runner", "0.23.0", execution.ExecutionManaged, execution.HybridSignatureProfile, signers[:], now, time.Minute, policy)
 			return err
@@ -124,6 +140,12 @@ func unitObservation(now time.Time) discovery.Observation {
 		Source:     discovery.ObservationSource{Kind: "repository-webhook", IntegrationID: "github-001", DeliveryID: "delivery-001"},
 		Target:     discovery.RepositoryTarget{Kind: "repository", RepositoryID: "github:example/payments", Ref: "refs/heads/main", CommitSHA: strings.Repeat("a", 40)},
 		ObservedAt: now}
+}
+
+func unitLifecycleConfig() discovery.LifecycleConfig {
+	return discovery.LifecycleConfig{SchemaVersion: discovery.LifecycleConfigSchemaVersion, AssetID: "payments", Version: 1,
+		SourceKind: "repository-webhook", IntegrationID: "github-001", ScopeID: "payments-main",
+		CadenceSeconds: 3600, StaleAfterSeconds: 7200, MissingAfterSeconds: 21600}
 }
 
 func unitAttributeSet(now time.Time) assetgraph.AttributeSet {

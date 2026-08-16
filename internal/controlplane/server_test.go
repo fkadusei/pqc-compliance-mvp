@@ -15,6 +15,7 @@ import (
 	"github.com/cloudflare/circl/sign/mldsa/mldsa65"
 	"github.com/example/pqcscan/internal/assetgraph"
 	"github.com/example/pqcscan/internal/contentdigest"
+	"github.com/example/pqcscan/internal/discovery"
 	"github.com/example/pqcscan/internal/dispatch"
 	"github.com/example/pqcscan/internal/evidence"
 	"github.com/example/pqcscan/internal/execution"
@@ -72,6 +73,21 @@ type fakeStore struct {
 	dispatchAt             time.Time
 	dispatchOutcome        dispatch.Outcome
 	dispatchErr            error
+	lifecycleConfigOrg     string
+	lifecycleConfigActor   string
+	lifecycleConfig        discovery.LifecycleConfig
+	lifecycleConfigRecord  discovery.LifecycleConfigRecord
+	lifecycleConfigErr     error
+	lifecycleOrg           string
+	lifecycleAt            time.Time
+	lifecycleRecord        discovery.LifecycleEventRecord
+	lifecycleErr           error
+	retirementOrg          string
+	retirementActor        string
+	retirementRequest      discovery.RetirementRequest
+	retirementAt           time.Time
+	retirementRecord       discovery.LifecycleEventRecord
+	retirementErr          error
 	createdJob             execution.ScanJob
 	cancelOrganization     string
 	cancelActor            string
@@ -205,6 +221,23 @@ func (f *fakeStore) RegisterDiscoveryDispatchConfig(_ context.Context, organizat
 func (f *fakeStore) DispatchNextScanIntent(_ context.Context, organizationID string, at time.Time) (dispatch.Outcome, error) {
 	f.dispatchOrg, f.dispatchAt = organizationID, at
 	return f.dispatchOutcome, f.dispatchErr
+}
+func (f *fakeStore) RegisterDiscoveryLifecycleConfig(_ context.Context, organizationID, actorID string, config discovery.LifecycleConfig) (discovery.LifecycleConfigRecord, error) {
+	f.lifecycleConfigOrg, f.lifecycleConfigActor, f.lifecycleConfig = organizationID, actorID, config
+	if f.lifecycleConfigRecord.Config.AssetID == "" {
+		digest, _ := discovery.DigestLifecycleConfig(config)
+		f.lifecycleConfigRecord = discovery.LifecycleConfigRecord{Config: config, Digest: digest,
+			CreatedAt: time.Date(2026, 8, 10, 16, 0, 0, 0, time.UTC), CreatedBy: actorID}
+	}
+	return f.lifecycleConfigRecord, f.lifecycleConfigErr
+}
+func (f *fakeStore) ReconcileNextDiscoveryLifecycle(_ context.Context, organizationID string, at time.Time) (discovery.LifecycleEventRecord, error) {
+	f.lifecycleOrg, f.lifecycleAt = organizationID, at
+	return f.lifecycleRecord, f.lifecycleErr
+}
+func (f *fakeStore) RetireDiscoveryAsset(_ context.Context, organizationID, actorID string, request discovery.RetirementRequest, at time.Time) (discovery.LifecycleEventRecord, error) {
+	f.retirementOrg, f.retirementActor, f.retirementRequest, f.retirementAt = organizationID, actorID, request, at
+	return f.retirementRecord, f.retirementErr
 }
 func (f *fakeStore) CreateJob(_ context.Context, job execution.ScanJob) error {
 	f.createdJob = job
@@ -519,6 +552,64 @@ func TestGovernedDiscoveryDispatchAPIDerivesTenantAndActor(t *testing.T) {
 	response = performJSON(t, api.server, http.MethodPost, "/v1/discovery/dispatch", api.adminToken, map[string]any{})
 	if response.Code != http.StatusNotFound || !strings.Contains(response.Body.String(), "no_pending_intent") {
 		t.Fatalf("empty dispatch status=%d body=%s", response.Code, response.Body.String())
+	}
+}
+
+func TestDiscoveryLifecycleAPIDerivesTenantActorAndServerTime(t *testing.T) {
+	api := newTestAPI(t)
+	config := discovery.LifecycleConfig{SchemaVersion: discovery.LifecycleConfigSchemaVersion, AssetID: "payments", Version: 1,
+		SourceKind: "repository-webhook", IntegrationID: "github-001", ScopeID: "payments-main",
+		CadenceSeconds: 3600, StaleAfterSeconds: 7200, MissingAfterSeconds: 21600}
+	response := performJSON(t, api.server, http.MethodPost, "/v1/assets/payments/discovery-lifecycle-configs", api.adminToken, config)
+	if response.Code != http.StatusCreated || api.store.lifecycleConfigOrg != "org-001" ||
+		api.store.lifecycleConfigActor != "user-001" || api.store.lifecycleConfig != config {
+		t.Fatalf("lifecycle config status=%d store=%+v body=%s", response.Code, api.store.lifecycleConfig, response.Body.String())
+	}
+	wrongPath := config
+	wrongPath.AssetID = "identity"
+	response = performJSON(t, api.server, http.MethodPost, "/v1/assets/payments/discovery-lifecycle-configs", api.adminToken, wrongPath)
+	if response.Code != http.StatusBadRequest {
+		t.Fatalf("lifecycle path substitution status=%d body=%s", response.Code, response.Body.String())
+	}
+	response = performJSON(t, api.server, http.MethodPost, "/v1/assets/payments/discovery-lifecycle-configs", api.runnerToken, config)
+	if response.Code != http.StatusForbidden {
+		t.Fatalf("runner lifecycle config status=%d body=%s", response.Code, response.Body.String())
+	}
+
+	api.store.lifecycleRecord = discovery.LifecycleEventRecord{Event: discovery.LifecycleEvent{SchemaVersion: discovery.LifecycleEventSchemaVersion,
+		OrganizationID: "org-001", AssetID: "payments", ConfigVersion: 1, State: discovery.VisibilityStale,
+		Reason: discovery.ReasonFreshnessExpired, BasisAt: api.now.Add(-3 * time.Hour), EffectiveAt: api.now.Add(-time.Hour)},
+		Digest: "sha3-384:" + strings.Repeat("a", 96), RecordedAt: api.now, RecordedBy: discovery.LifecycleSystemActorID}
+	response = performJSON(t, api.server, http.MethodPost, "/v1/discovery/lifecycle/reconcile", api.adminToken, map[string]any{})
+	if response.Code != http.StatusOK || api.store.lifecycleOrg != "org-001" || !api.store.lifecycleAt.Equal(api.now) {
+		t.Fatalf("lifecycle reconcile status=%d org=%q at=%s body=%s", response.Code, api.store.lifecycleOrg, api.store.lifecycleAt, response.Body.String())
+	}
+	api.store.lifecycleErr = postgres.ErrNoLifecycleTransitionAvailable
+	response = performJSON(t, api.server, http.MethodPost, "/v1/discovery/lifecycle/reconcile", api.adminToken, map[string]any{})
+	if response.Code != http.StatusNotFound || !strings.Contains(response.Body.String(), "no_lifecycle_transition") {
+		t.Fatalf("no transition status=%d body=%s", response.Code, response.Body.String())
+	}
+
+	retirement := discovery.RetirementRequest{SchemaVersion: discovery.RetirementSchemaVersion, RequestID: "retire-001",
+		AssetID: "payments", ReasonCode: discovery.RetirementDecommissioned, EffectiveAt: api.now}
+	api.store.retirementRecord = discovery.LifecycleEventRecord{Event: discovery.LifecycleEvent{SchemaVersion: discovery.LifecycleEventSchemaVersion,
+		OrganizationID: "org-001", AssetID: "payments", ConfigVersion: 1, State: discovery.VisibilityRetired,
+		Reason: discovery.ReasonAdministratorRetired, BasisAt: api.now, EffectiveAt: api.now,
+		RequestID: retirement.RequestID, RetirementCode: retirement.ReasonCode},
+		Digest: "sha3-384:" + strings.Repeat("b", 96), RecordedAt: api.now, RecordedBy: "user-001"}
+	response = performJSON(t, api.server, http.MethodPost, "/v1/assets/payments/discovery-retirements", api.adminToken, retirement)
+	if response.Code != http.StatusCreated || api.store.retirementOrg != "org-001" || api.store.retirementActor != "user-001" ||
+		api.store.retirementRequest != retirement || !api.store.retirementAt.Equal(api.now) {
+		t.Fatalf("retirement status=%d request=%+v body=%s", response.Code, api.store.retirementRequest, response.Body.String())
+	}
+	response = performJSON(t, api.server, http.MethodPost, "/v1/assets/payments/discovery-retirements", api.runnerToken, retirement)
+	if response.Code != http.StatusForbidden {
+		t.Fatalf("runner retirement status=%d body=%s", response.Code, response.Body.String())
+	}
+	retirement.AssetID = "identity"
+	response = performJSON(t, api.server, http.MethodPost, "/v1/assets/payments/discovery-retirements", api.adminToken, retirement)
+	if response.Code != http.StatusBadRequest {
+		t.Fatalf("retirement path substitution status=%d body=%s", response.Code, response.Body.String())
 	}
 }
 
