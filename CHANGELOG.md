@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added a versioned project-governance and drift-control foundation: authoritative charter/status/traceability documents, synchronized Current Architecture V3, a recovered and synchronized four-tab production-architecture companion, decomposed implementation-versus-production-qualification TODOs, expanded repository instructions, two validated repository-local development skills, a portable governance test, an explicit CI/Make gate, and ADR 0058. Skills define procedures and link to repository truth rather than duplicating evolving architecture facts.
+
 - Added continuous-discovery durability with immutable forced-RLS PostgreSQL observations, verified normalized records, tenant/asset serialization, exact delivery replay, deterministic chronology, and an atomic immutable `PENDING` scan-intent outbox for `NEW`/`CHANGED` only. The durable path stores no raw provider body, credential, clone URL, source code, or private key and does not create underspecified scan jobs. Provider webhook verification, governed intent dispatch, rate limits, and later lifecycle states remain follow-up work.
 
 - Fixed concurrent exact discovery delivery acceptance so a PostgreSQL serializable-snapshot uniqueness race is retried and then classified as an exact replay, while changed-content delivery reuse remains a hard conflict.

@@ -1,5 +1,11 @@
 # Validation Record
 
+## Unreleased project governance and drift control — 2026-08-15
+
+`make test-governance` and the race-enabled governance package pass. The gate verifies required charter/status/traceability/architecture artifacts, `AGENTS.md` authority links, source-version and current-edge alignment, canonical README/HLD/status diagram links, the four-tab production-architecture contract and stale-language exclusions, decomposition of implementation versus production-qualification TODOs, and complete bounded repository skills. Both `pqc-change-governance` and `pqc-release-validation` pass the official skill-creator validator; no new Python package was installed.
+
+`make test-discovery`, Windows AMD64/ARM64 full-project cross-build gates, `go vet ./...` with the private project cache, `go mod tidy -diff`, strict HTML tag-balance parsing for both synchronized architecture files, and `git diff --check` pass. `make test-local` was also attempted: packages not requiring local listeners passed, while unchanged `httptest` TCP listeners and Unix peer-identity socket tests were blocked by this sandbox's no-bind policy. This is an environment limitation rather than a new test assertion; ordinary CI remains the full-suite authority for this slice. Browser visual QA of the local `file:` pages was likewise blocked by the browser URL policy, so the diagrams received structural and content-contract validation but not automated screenshot qualification.
+
 ## Unreleased durable continuous discovery — 2026-08-15
 
 Migration 015 adds immutable forced-RLS `asset_observations` and `discovery_scan_intents` tables with organization-bearing primary/foreign keys and INSERT/SELECT-only runtime grants. `AcceptAssetObservation` binds the authenticated organization before database access, serializes the delivery and governed asset, verifies persisted normalized JSON and both SHA3-384 digests, and atomically writes one observation plus one `PENDING` intent for `NEW` or `CHANGED`. `UNCHANGED` and exact replay create no intent or duplicate audit. The schema has no field for raw provider bodies, signatures, clone URLs, credentials, source code, findings, or private keys.

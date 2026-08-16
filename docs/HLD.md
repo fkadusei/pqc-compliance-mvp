@@ -1,6 +1,6 @@
 # High-Level Design
 
-For an interactive view of the completed local scan path, current hosted foundation, and planned enterprise path, open [Current Architecture](CURRENT_ARCHITECTURE.html).
+For the governing invariants and synchronized state, start with the [Project Charter](PROJECT_CHARTER.md), [Current Status](STATUS.md), and [Traceability](TRACEABILITY.md). Open [Current Architecture V3](CURRENT_ARCHITECTURE_V3.html) for the compact completed-local/current-edge/planned-enterprise flow, or [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html) for separate system, native scan, imported evidence, and status views. Earlier current-state diagrams remain historical snapshots.
 
 ## Purpose and scope
 

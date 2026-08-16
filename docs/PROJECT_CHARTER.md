@@ -1,0 +1,70 @@
+# PQCScan project charter
+
+## Authority and purpose
+
+This charter is the durable governance entry point for PQCScan. It prevents product, architecture, security, and documentation drift as the executable scanner evolves into a portable enterprise cryptographic posture platform.
+
+The authority order is:
+
+1. This charter and [Product principles](PRODUCT_PRINCIPLES.md) define non-negotiable outcomes and invariants.
+2. The [High-Level Design](HLD.md), [Low-Level Design](LLD.md), schemas, and accepted ADRs define the current architecture and contracts.
+3. [Status](STATUS.md) states what is built, locally validated, production-qualified, or planned.
+4. [TODOs](../TODOS.md) and the [Roadmap](../ROADMAP.md) order future work; they cannot override the invariants above.
+5. Code and tests must implement the governing documents. A contradiction is a defect, not an undocumented design change.
+
+When two authoritative documents conflict, stop the affected change, preserve the safer behavior, and resolve the conflict in the same pull request. Material decisions require an ADR.
+
+## Non-negotiable invariants
+
+- Deterministic, versioned policy is the only authority for RED, YELLOW, GREEN, and GRAY. AI may explain or propose but cannot set or override posture.
+- Unknown, stale, failed, partial, unauthenticated, or insufficiently covered evidence cannot become GREEN.
+- Private-key bodies never enter the platform. Collect only safe markers, bounded metadata, public material, and non-secret provider references.
+- Discovery and simulation are read-only. Any future remediation execution remains a separately authorized service and trust boundary.
+- Tenant identity, actor identity, policy, rules, execution mode, owner, credentials, and network authority come from authenticated governance state, never untrusted scan targets or provider event bodies.
+- The CLI and deterministic engine remain usable without the hosted control plane. SaaS, dedicated, BYOC, on-premises, air-gapped, connector, and CI profiles share versioned contracts.
+- Native scans and imported evidence retain distinct acquisition, trust, visibility, and source provenance. Partial external evidence cannot claim an equivalent native GREEN.
+- Cryptographic formats and provider contracts remain algorithm-labelled, versioned, crypto-agile, downgrade-resistant, and fail closed on unknown algorithms.
+- Scanner components remain modular and loosely coupled through strict schemas and interfaces. Collector observations do not directly become compliance decisions.
+- PostgreSQL remains the first hosted system of record and job queue. New infrastructure dependencies require demonstrated need and an ADR.
+- Assets retain stable identity, a person owner with an email where governance requires one, platform context, provenance, and immutable historical state.
+- Security-relevant errors use closed classifications at trust boundaries; raw provider content, credentials, secrets, local paths, and private evidence do not enter logs or audit records.
+
+## Status vocabulary
+
+Use these terms consistently in documentation, diagrams, release notes, and user-facing claims:
+
+- **Built:** implemented with automated tests in this repository.
+- **Locally qualified:** exercised end to end against a controlled local or disposable environment using production contracts.
+- **Evaluation only:** executable but uses development identity, custody, isolation, persistence, or deployment adapters that are not approved for production.
+- **Production qualified:** exercised against an approved production-representative provider/platform with retained evidence, operational controls, recovery tests, and independent approval.
+- **Planned:** no complete executable path exists.
+
+Never use **production ready**, **compliant**, or equivalent language when only a foundation, contract, scaffold, dry run, or local qualification exists.
+
+## Change governance
+
+Before implementation:
+
+1. Identify the user outcome and affected architecture component.
+2. Read this charter, `STATUS.md`, relevant HLD/LLD sections, threat boundaries, schemas, and ADRs.
+3. State affected trust boundaries, data classes, tenant authority, failure behavior, and deployment profiles.
+4. Decide whether an ADR, schema version, migration, compatibility plan, or threat-model update is required.
+
+During implementation:
+
+1. Preserve strict validation, bounded resources, deterministic output, tenant isolation, replay/idempotency rules, and evidence provenance.
+2. Add negative and adversarial tests in proportion to the boundary risk.
+3. Keep local/cloud-free tests first class even when adding a managed provider adapter.
+4. Do not broaden network, filesystem, secret, credential, or remediation authority implicitly.
+
+Before completion:
+
+1. Run the proportional validation gates in `Makefile` and record what was actually run.
+2. Update HLD, LLD, status, traceability, TODOs, changelog, validation record, diagrams, and ADRs when affected.
+3. Distinguish implementation from local qualification and production qualification.
+4. Confirm that no required follow-up is hidden inside a completed checkbox.
+
+## Definition of done
+
+A development slice is done only when its code, schemas, migrations, tests, security boundaries, documentation, status language, TODO state, and architecture representation agree. External deployment or live-provider work is done only when the approved qualification evidence is retained and the status is explicitly updated.
+

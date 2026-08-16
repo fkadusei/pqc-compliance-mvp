@@ -1,0 +1,4 @@
+interface:
+  display_name: "PQC Change Governance"
+  short_description: "Guard architecture-aligned PQC changes"
+  default_prompt: "Use $pqc-change-governance to implement this PQCScan change without drifting from the project architecture or security invariants."

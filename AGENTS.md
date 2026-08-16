@@ -1,4 +1,30 @@
-# AWS Guidance
+# PQCScan project governance
+
+Before changing code, schemas, infrastructure, security boundaries, architecture, or release behavior:
+
+1. Read `docs/PROJECT_CHARTER.md` and `docs/STATUS.md` completely.
+2. Read the relevant sections of `docs/HLD.md`, `docs/LLD.md`, `docs/THREAT_MODEL.md`, `docs/TRACEABILITY.md`, and applicable ADRs.
+3. Use `.agents/skills/pqc-change-governance` for implementation or architectural changes.
+4. Use `.agents/skills/pqc-release-validation` before declaring a slice complete, committing, publishing, or opening a pull request.
+
+## Non-negotiable boundaries
+
+- Only deterministic, versioned policy may produce RED, YELLOW, GREEN, or GRAY. AI may explain or propose but cannot decide posture.
+- Unknown, stale, partial, unauthenticated, failed, or insufficiently covered evidence cannot become GREEN.
+- Never ingest, decode, fingerprint, store, attach, transmit, or log private-key bodies. Safe markers, public material, and bounded metadata only.
+- Keep scanner discovery read-only. Remediation simulation and future execution are separate trust boundaries.
+- Derive organization, actor, owner, policy, rules, execution mode, credentials, and network authority from authenticated governance state, never target content or provider event bodies.
+- Preserve tenant isolation, forced RLS, organization-bearing keys, strict schemas, bounded inputs, replay/idempotency behavior, provenance, and closed errors.
+- Preserve cloud-free/local validation and provider-neutral contracts when adding managed adapters.
+- Do not describe a contract, scaffold, dry run, or local test as production-qualified. Use the status vocabulary in `docs/PROJECT_CHARTER.md`.
+- Material changes to trust boundaries, persistence, authority, cryptographic formats, schemas, deployment assumptions, or compatibility require an ADR.
+- Update `docs/STATUS.md`, `docs/TRACEABILITY.md`, `TODOS.md`, `CHANGELOG.md`, `docs/VALIDATION.md`, and the current architecture diagram when their claims change.
+
+## Definition of done
+
+A slice is complete only when implementation, schemas, migrations, tests, threat boundaries, documentation, status language, TODO state, and architecture agree. Run `make test-governance` plus the proportional gates selected by the release-validation skill. Record limitations and production qualifications separately from completed implementation.
+
+# AWS guidance
 
 - Prefer the AWS MCP Server for AWS interactions — it provides sandboxed
   execution, observability, and audit logging. If unavailable, use the
