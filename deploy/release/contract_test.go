@@ -87,6 +87,7 @@ func TestDiscoveryImageReleaseWorkflowKeepsRoleAndSupplyChainControls(t *testing
 		"compare/${GITHUB_SHA}...main", `"v${source_version}" != "${GITHUB_REF_NAME}"`,
 		"role: controller", "image: ghcr.io/fkadusei/pqcscan-controller", "dockerfile: deploy/controller/Dockerfile",
 		"role: collector", "image: ghcr.io/fkadusei/pqcscan-collector", "dockerfile: deploy/collector/Dockerfile",
+		"role: collector-broker", "image: ghcr.io/fkadusei/pqcscan-collector-broker", "dockerfile: deploy/broker/Dockerfile",
 		"platforms: linux/amd64,linux/arm64", "push: true", "sbom: true", "provenance: mode=max",
 		"flavor: latest=false", "cosign sign --yes", "--new-bundle-format=true", "cosign verify",
 		".github/workflows/release-discovery-images.yml@${GITHUB_REF}",
@@ -117,24 +118,26 @@ func TestDiscoveryImageReleaseWorkflowKeepsRoleAndSupplyChainControls(t *testing
 
 func TestDiscoveryImageBuildContextAndDockerfilesStayRoleSpecific(t *testing.T) {
 	ignore := readReleaseFile(t, "../../.dockerignore")
-	for _, required := range []string{"!cmd/pqcscan-controller/**", "!cmd/pqcscan-collector/**", "!internal/**"} {
+	for _, required := range []string{"!cmd/pqcscan-controller/**", "!cmd/pqcscan-collector/**", "!cmd/pqcscan-collector-broker/**", "!internal/**"} {
 		if !strings.Contains(ignore, required) {
 			t.Errorf("docker ignore policy is missing %q", required)
 		}
 	}
-	for role, binary := range map[string]string{"controller": "pqcscan-controller", "collector": "pqcscan-collector"} {
+	roles := map[string]string{"controller": "pqcscan-controller", "collector": "pqcscan-collector", "broker": "pqcscan-collector-broker"}
+	for role, binary := range roles {
 		dockerfile := readReleaseFile(t, "../"+role+"/Dockerfile")
 		for _, required := range []string{"COPY cmd/" + binary, "CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH", "USER 65532:65532"} {
 			if !strings.Contains(dockerfile, required) {
 				t.Errorf("%s Dockerfile is missing %q", role, required)
 			}
 		}
-		other := "pqcscan-controller"
-		if role == "controller" {
-			other = "pqcscan-collector"
+		for otherRole, otherBinary := range roles {
+			if otherRole != role && strings.Contains(dockerfile, "COPY cmd/"+otherBinary+" ") {
+				t.Errorf("%s Dockerfile includes role-confused %s input", role, otherRole)
+			}
 		}
-		if strings.Contains(dockerfile, "COPY cmd/"+other) || strings.Contains(dockerfile, "COPY . .") {
-			t.Errorf("%s Dockerfile includes role-confused or broad input", role)
+		if strings.Contains(dockerfile, "COPY . .") {
+			t.Errorf("%s Dockerfile includes broad input", role)
 		}
 	}
 }
@@ -156,7 +159,7 @@ func TestDiscoveryVerificationBindsRepositoryRoleAndWorkflow(t *testing.T) {
 	if err := os.WriteFile(fake, []byte("#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$ARGS_FILE\"\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	for _, role := range []string{"controller", "collector"} {
+	for _, role := range []string{"controller", "collector", "collector-broker"} {
 		cmd := exec.Command("bash", "verify-discovery-image.sh")
 		cmd.Env = append(os.Environ(), "PATH="+temp+":"+os.Getenv("PATH"), "ARGS_FILE="+argsFile,
 			"IMAGE_REF=ghcr.io/fkadusei/pqcscan-"+role+"@sha256:"+strings.Repeat("a", 64),

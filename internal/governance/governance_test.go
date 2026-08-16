@@ -72,6 +72,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V20.html",
 		"docs/CURRENT_ARCHITECTURE_V21.html",
 		"docs/CURRENT_ARCHITECTURE_V23.html",
+		"docs/CURRENT_ARCHITECTURE_V24.html",
 		"docs/PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		"docs/adr/0058-versioned-governance-and-drift-control.md",
 		"docs/adr/0059-governed-scan-intent-dispatch.md",
@@ -90,6 +91,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/adr/0072-role-bound-certificate-request-approval.md",
 		"docs/adr/0073-pinned-certificate-approver-policy.md",
 		"docs/adr/0074-local-external-vault-pki.md",
+		"docs/adr/0076-broker-image-release-and-exact-admission.md",
 		".agents/skills/pqc-change-governance/SKILL.md",
 		".agents/skills/pqc-change-governance/agents/openai.yaml",
 		".agents/skills/pqc-release-validation/SKILL.md",
@@ -137,21 +139,22 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** mount externally issued node-generated identities into real discovery workloads and bind them to exact application enrollment",
-		"**Immediate next slice:** qualify controller, collector, and broker identity mounts, automatic renewal, application trust/revocation handling, signer recovery, and role-confusion denial without Kubernetes Secret key storage",
+		"**Current development edge:** publish, independently verify, and locally admit the collector-broker image under its exact digest-bound release authority",
+		"**Immediate next slice:** after broker admission passes, qualify controller, collector, and broker identity mounts, automatic renewal, application trust/revocation handling, signer recovery, and role-confusion denial without Kubernetes Secret key storage",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V23.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V23.html", architecture,
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V24.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V24.html", architecture,
 		"Version "+version,
 		"CURRENT EDGE",
 		"External local PKI",
 		"Digest-pinned Vault",
-		"No Kubernetes Secret contains a key",
-		"application enrollment",
-		"Data flows",
+		"three fixed Dockerfiles",
+		"pqcscan-collector-broker@sha256:",
+		"Role-confusion closure",
+		"Admission authenticates provenance only",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
 		t.Error("current architecture must use qualified status vocabulary, not an unbounded production-ready claim")
@@ -164,6 +167,7 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 		"Continuous-discovery HMAC ingress, immutable observations/intents, governed dispatch, bounded recovery, and duplicate suppression",
 		"Authenticated GitHub repository collector runner",
 		"Split Kubernetes and OpenShift-compatible Helm charts",
+		"three-role discovery release/admission contract is built",
 	)
 }
 
@@ -190,14 +194,14 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"Native scan flow",
 		"Imported evidence flow",
 		"Current status",
-		"role-bound controller/collector release/admission contracts are built",
+		"three-role discovery release/admission contract is built",
 		"A provider event is not job authority.",
 		"Authenticated single-cycle discovery controller with tenant/digest verification",
 		"Split strict-schema charts built; live platform qualification remains",
 		"built and locally qualified through migration 018",
 		"Authenticated GitHub repository collector runner with server-selected authority, exact broker redemption, provenance, bounded egress and immutable closed coverage",
 		"Integrate concrete production webhook-secret custody with authenticated rotation, revocation telemetry and audit correlation",
-		"Mount externally issued node-generated identities into real controller, collector and broker Pods; then qualify exact application enrollment, automatic renewal, application revocation, signer recovery, broker signing/admission, HA and upgrades",
+		"Publish, independently verify and locally admit the broker image under its exact digest-bound policy before mounting workload identities",
 		`[&quot;ArrowRight&quot;, &quot;ArrowLeft&quot;, &quot;Home&quot;, &quot;End&quot;]`,
 	)
 	forbidText(t, name, architecture,
@@ -214,7 +218,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V23.html",
+			"CURRENT_ARCHITECTURE_V24.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}

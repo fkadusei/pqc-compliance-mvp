@@ -33,6 +33,9 @@ jobs:
           - role: collector
             image: ghcr.io/fkadusei/pqcscan-collector
             dockerfile: deploy/collector/Dockerfile
+          - role: collector-broker
+            image: ghcr.io/fkadusei/pqcscan-collector-broker
+            dockerfile: deploy/broker/Dockerfile
     steps:
       - name: Validate release authority
         env:

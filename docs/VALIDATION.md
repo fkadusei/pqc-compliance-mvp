@@ -1,5 +1,11 @@
 # Validation Record
 
+## Version 0.38.0 broker image release and exact admission contract - 2026-08-16
+
+Extended the tag-only discovery image workflow, independent verifier, and fail-closed admission package from two roles to the controller, collector, and collector-broker. Each role retains a fixed repository, fixed Dockerfile, role claim, immutable manifest-list digest, Linux AMD64/ARM64 build, SPDX SBOM, maximum provenance, GitHub OIDC keyless signature, and exact workflow-at-tag authority. Discovery admission now uses an exact repository plus `@sha256:` boundary for every role. This closes the prior possibility that the collector repository prefix glob could also match `pqcscan-collector-broker`. Admission proves image provenance only and grants no workload, tenant, run, credential, network, policy, or posture authority.
+
+Passed `make test-local`, Windows AMD64/ARM64 `make test-platform-builds`, `make test-governance`, `make test-deployment-policy`, `make install-helm`, `make test-release-policy`, `make test-helm-package`, `go vet ./...`, `go mod tidy -diff`, and `git diff --check`. Listener-dependent tests ran outside the restricted command sandbox. This is a built and cloud-free tested contract, not live or production qualification. The broker image has not been published, independently verified, or admitted; no release tag was created; and no workload identity was mounted.
+
 ## Version 0.37.0 broker workload identity packaging - 2026-08-16
 
 The broker now has a role-specific minimal Dockerfile and a strict third-workload Helm contract. Rendering requires its fixed repository and non-zero immutable digest, independent ServiceAccount and configuration, two or more replicas, disruption budget, topology spread, restricted Pod controls, internal mTLS Service, collector-only ingress, control-plane-only governed egress, and default denial of provider egress. The cert-manager CSI mode binds one exact `credential-brokers` SPIFFE URI to the broker ServiceAccount and creates two independent ECDSA P-384 one-hour request contracts: server-only for collector ingress and client-only for control-plane egress. Fresh renewal keys and separate mount paths preserve least privilege. No Secret or key body is created.

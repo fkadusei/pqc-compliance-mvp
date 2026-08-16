@@ -1,12 +1,12 @@
 # Current project status
 
 **As of:** 2026-08-16
-**Source version:** `0.37.0`
+**Source version:** `0.38.0`
 **Implementation baseline:** authenticated discovery lifecycle, governed collector operations, locally qualified signed discovery-image admission, and an executable mTLS collector-broker peer boundary
-**Current development edge:** mount externally issued node-generated identities into real discovery workloads and bind them to exact application enrollment
-**Immediate next slice:** qualify controller, collector, and broker identity mounts, automatic renewal, application trust/revocation handling, signer recovery, and role-confusion denial without Kubernetes Secret key storage
+**Current development edge:** publish, independently verify, and locally admit the collector-broker image under its exact digest-bound release authority
+**Immediate next slice:** after broker admission passes, qualify controller, collector, and broker identity mounts, automatic renewal, application trust/revocation handling, signer recovery, and role-confusion denial without Kubernetes Secret key storage
 
-This file is the canonical plain-language status summary. See [Project charter](PROJECT_CHARTER.md) for status vocabulary, [Current Architecture V23](CURRENT_ARCHITECTURE_V23.html) for the compact synchronized data flow, and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html) for the four-view system, native scan, imported evidence, and current-status companion. V3 through V22 remain historical snapshots.
+This file is the canonical plain-language status summary. See [Project charter](PROJECT_CHARTER.md) for status vocabulary, [Current Architecture V24](CURRENT_ARCHITECTURE_V24.html) for the compact synchronized data flow, and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html) for the four-view system, native scan, imported evidence, and current-status companion. V3 through V23 remain historical snapshots.
 
 ## Built and tested
 
@@ -32,7 +32,7 @@ This file is the canonical plain-language status summary. See [Project charter](
 - Administrator-only collector operations with identifier-free fixed-window aggregate telemetry, exact-run closed-code inspection, and append-only idempotent failed-run recovery. Migration 021 uses forced RLS and INSERT/SELECT-only grants; recovery revalidates unchanged current scope and retirement, refuses overlap, preserves the failed run, and creates a fresh five-minute replacement authority for the same collector.
 - Tenant/integration-scoped distributed webhook admission through PostgreSQL migration 022, coordinating API replicas under forced RLS with one bounded mutable counter row and no provider or secret material. Provider-neutral webhook secret resolution now uses versioned opaque references with one bounded previous-version overlap; expired, missing, malformed, or unavailable custody fails closed. The concrete `development_file` resolver is evaluation-only.
 - Separate minimal non-root controller, collector, and collector-broker images and strict workload packaging with independent service accounts, ConfigMaps, CSI enrollment references, at least two replicas, disruption budgets, topology spread, immutable-digest and role-swap closure, restricted pod security, and default-deny networking. The broker alone has an internal collector-only mTLS Service plus separate render-qualified client-only and server-only credential-broker identities; provider egress remains closed. No key bodies or Kubernetes service-account authority enter the workloads.
-- Tag-only controller/collector OCI release contracts with fixed role repositories and Dockerfiles, Linux AMD64/ARM64 builds, SPDX SBOM and maximum provenance, GitHub OIDC keyless Cosign v3 signing, source/commit/ref/role claims, independent verification, and separate enforce-mode admission policies. Release `v0.31.0` published both immutable digests from commit `c97b15dd95e425a83f8511598a2d57cf9786eb86`; CI and a separate local Cosign v3.1.3 run verified both signatures, claims, transparency-log inclusion, and certificate chains. Docker Desktop Kubernetes then admitted both exact private digests and denied each unavailable digest plus an unrelated repository using explicit ephemeral read-only bundle credentials. This is locally qualified admission, not workload or production qualification.
+- Tag-only controller/collector/broker OCI release contracts with fixed role repositories and Dockerfiles, Linux AMD64/ARM64 builds, SPDX SBOM and maximum provenance, GitHub OIDC keyless Cosign v3 signing, source/commit/ref/role claims, independent verification, and separate exact-digest enforce-mode admission policies. Release `v0.31.0` published the controller and collector digests from commit `c97b15dd95e425a83f8511598a2d57cf9786eb86`; CI and a separate local Cosign v3.1.3 run verified both, and Docker Desktop admitted them with negative cases. The broker contract is built but its image is not yet published, independently verified, or locally admitted.
 
 ## Locally qualified or evaluation only
 
