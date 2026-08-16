@@ -57,12 +57,14 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V6.html",
 		"docs/CURRENT_ARCHITECTURE_V7.html",
 		"docs/CURRENT_ARCHITECTURE_V8.html",
+		"docs/CURRENT_ARCHITECTURE_V9.html",
 		"docs/PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		"docs/adr/0058-versioned-governance-and-drift-control.md",
 		"docs/adr/0059-governed-scan-intent-dispatch.md",
 		"docs/adr/0060-authenticated-provider-ingress-and-dispatch-recovery.md",
 		"docs/adr/0061-scheduled-discovery-visibility-lifecycle.md",
 		"docs/adr/0062-authenticated-scheduled-discovery-controller.md",
+		"docs/adr/0063-approved-github-repository-collector-core.md",
 		".agents/skills/pqc-change-governance/SKILL.md",
 		".agents/skills/pqc-change-governance/agents/openai.yaml",
 		".agents/skills/pqc-release-validation/SKILL.md",
@@ -110,24 +112,21 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** organization-approved collectors and authenticated operator telemetry",
-		"**Immediate next slice:** first approved collector with explicit scope, provenance, egress, and coverage accounting",
+		"**Current development edge:** authenticated collector execution, durable coverage, and operator telemetry",
+		"**Immediate next slice:** collector workload identity and brokered exact-scope GitHub credentials",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V8.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V8.html", architecture,
-		"v"+version,
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V9.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V9.html", architecture,
+		"Version "+version,
 		"CURRENT EDGE",
-		"Discovery controller",
-		"One organization identity",
-		"No target/provider authority",
-		"AWAITING",
-		"ML-DSA-65 + Ed25519",
-		"Future approved collectors",
-		"Approved collectors",
-		"Lifecycle visibility never sets cryptographic posture",
+		"Approved GitHub collector core",
+		"Distinct source provenance",
+		"Authenticated collector execution and credential authority",
+		"Private-key bodies prohibited",
+		"cannot become GREEN",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
 		t.Error("current architecture must use qualified status vocabulary, not an unbounded production-ready claim")
@@ -138,6 +137,7 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 		"PQCScan Production Architecture — Current",
 		"Discovery ingress and dispatcher",
 		"Continuous-discovery HMAC ingress, immutable observations/intents, governed dispatch, bounded recovery, and duplicate suppression",
+		"Approved GitHub repository collector core",
 		"Split Kubernetes and OpenShift-compatible Helm charts",
 	)
 }
@@ -165,12 +165,13 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"Native scan flow",
 		"Imported evidence flow",
 		"Current status",
-		"scheduled visibility, and the separate one-organization discovery controller are built",
+		"scheduled visibility, the separate one-organization discovery controller, and the approved GitHub collector core are built",
 		"A provider event is not job authority.",
 		"Authenticated single-cycle discovery controller with tenant/digest verification",
 		"Split strict-schema charts built; live platform qualification remains",
 		"built and locally qualified through migration 018",
-		"Add the first organization-approved collector with explicit scope, provenance, egress and coverage",
+		"Approved GitHub repository collector core with explicit authority, provenance, bounded egress and closed coverage",
+		"Add authenticated collector workload identity, brokered exact-scope credentials, durable coverage and audit",
 		"Qualify discovery-controller packaging, multiple-replica HA, upgrades, recovery and workload enrollment",
 		`[&quot;ArrowRight&quot;, &quot;ArrowLeft&quot;, &quot;Home&quot;, &quot;End&quot;]`,
 	)
@@ -188,7 +189,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V8.html",
+			"CURRENT_ARCHITECTURE_V9.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -212,6 +213,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 		"Authenticated discovery ingress and dispatch recovery",
 		"Scheduled discovery visibility lifecycle",
 		"Authenticated discovery controller",
+		"Approved GitHub repository collector core",
 		"Built and cloud-free tested",
 		"Built and locally qualified",
 	)

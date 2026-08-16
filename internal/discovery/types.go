@@ -6,10 +6,12 @@ package discovery
 import "time"
 
 const (
-	EventSchemaVersion       = "1.0.0"
-	ObservationSchemaVersion = "1.0.0"
-	ScanIntentSchemaVersion  = "1.0.0"
-	MaxEventBytes            = 64 << 10
+	EventSchemaVersion        = "1.0.0"
+	ObservationSchemaVersion  = "1.0.0"
+	ScanIntentSchemaVersion   = "1.0.0"
+	MaxEventBytes             = 64 << 10
+	SourceRepositoryWebhook   = "repository-webhook"
+	SourceRepositoryCollector = "repository-collector"
 )
 
 type RepositoryEvent struct {

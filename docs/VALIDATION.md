@@ -1,5 +1,13 @@
 # Validation Record
 
+## Unreleased approved GitHub repository collector core — 2026-08-15
+
+Version 0.26.0 adds a provider-neutral repository collector contract and a bounded GitHub ref adapter. Short-lived authority binds organization, collector, integration, scope, run, asset, repository, full ref, and a maximum one-hour validity window. Fixed governed mappings, HTTPS except explicit loopback evaluation, redirect refusal, bounded timeouts and 64 KiB responses, unique JSON keys, exact ref/commit validation, secret-safe closed errors, and revalidation after provider access prevent provider content from becoming tenant or target authority. Successful collection creates a normalized observation with distinct `repository-collector` provenance and closed `COMPLETE` coverage; failures produce fixed `FAILED` coverage and cannot become GREEN. Migration 019 extends only the existing source-kind constraints and preserves forced RLS, organization-bearing keys, and immutable storage.
+
+`make test-local`, `make test-governance`, Windows AMD64/ARM64 `make test-platform-builds`, focused collector/adversarial tests, `go vet ./...`, `go mod tidy -diff`, and `git diff --check` pass with the project-local build cache. Docker-local `make postgres-migrate` reports migrations current and `make postgres-test` passes the governed dispatch, scheduled lifecycle, control-plane lifecycle, and authenticated API lifecycle. The durable lifecycle now includes a `repository-collector` observation, proving migration 019 accepts the new provenance through the real forced-RLS store.
+
+This qualifies the collector core and migration locally; it does not qualify a deployable collector or live GitHub integration. Dedicated collector workload identity, administrator-approved durable run authority, brokered exact-scope production credentials, durable coverage/audit, authenticated telemetry, recovery, packaging, HA, and live GitHub denial/rotation/egress evidence remain required.
+
 ## Unreleased authenticated scheduled-discovery controller — 2026-08-15
 
 The new `pqcscan-controller` is a separate one-organization workload. Its `discovery-controller` principal can call only the workload reconciliation route; it cannot configure schedules, dispatch jobs, retire assets, administer policy/assets, lease work, obtain provider credentials, scan targets, or connect to PostgreSQL. The control plane derives organization and server time from authenticated state and returns either one append-only lifecycle record or `204`. The client independently verifies organization, lifecycle state, system actor, chronology, strict response schema, and the SHA3-384 event digest before reporting a transition.

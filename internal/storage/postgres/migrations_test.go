@@ -484,3 +484,28 @@ func TestScheduledDiscoveryLifecycleMigrationIsAppendOnlyTenantIsolatedAndClosed
 		}
 	}
 }
+
+func TestApprovedRepositoryCollectorMigrationPreservesProvenanceAndImmutability(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(migrations) < 19 {
+		t.Fatalf("expected approved-collector migration, got %d migrations", len(migrations))
+	}
+	body := migrations[18].body
+	for _, fragment := range []string{
+		"asset_observations_source_kind_check",
+		"discovery_lifecycle_configs_source_kind_check",
+		"'repository-webhook','repository-collector'",
+	} {
+		if !strings.Contains(body, fragment) {
+			t.Errorf("approved-collector migration is missing %q", fragment)
+		}
+	}
+	for _, forbidden := range []string{"private_key", "access_token", "provider_payload", "raw_body", "source_code"} {
+		if strings.Contains(strings.ToLower(body), forbidden) {
+			t.Errorf("approved-collector migration persists forbidden material through %q", forbidden)
+		}
+	}
+}

@@ -45,7 +45,7 @@ func ObservationFromAuthenticated(value AuthenticatedRepositoryEvent, deliveryID
 	}
 	observation := Observation{SchemaVersion: ObservationSchemaVersion, ObservationID: value.Event.EventID,
 		OrganizationID: value.Identity.OrganizationID, AssetID: value.Event.AssetID,
-		Source: ObservationSource{Kind: "repository-webhook", IntegrationID: value.Identity.IntegrationID, DeliveryID: deliveryID},
+		Source: ObservationSource{Kind: SourceRepositoryWebhook, IntegrationID: value.Identity.IntegrationID, DeliveryID: deliveryID},
 		Target: RepositoryTarget{Kind: "repository", RepositoryID: value.Event.RepositoryID,
 			Ref: value.Event.Ref, CommitSHA: value.Event.CommitSHA}, ObservedAt: value.Event.ObservedAt}
 	if err := ValidateObservation(observation); err != nil {

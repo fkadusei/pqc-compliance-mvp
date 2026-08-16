@@ -77,6 +77,7 @@ func TestPostgresControlPlaneLifecycle(t *testing.T) {
 		t.Fatalf("durable observation replay=%+v error=%v", replayedObservation, err)
 	}
 	unchangedObservation := integrationObservation(organizationID, inputTime.Add(time.Minute), "event-002", "delivery-002", strings.Repeat("a", 40))
+	unchangedObservation.Source.Kind = discovery.SourceRepositoryCollector
 	unchangedDecision, err := store.AcceptAssetObservation(ctx, organizationID, unchangedObservation, inputTime.Add(2*time.Minute))
 	if err != nil || unchangedDecision.Acceptance.Record.Lifecycle != discovery.LifecycleUnchanged || unchangedDecision.Intent != nil {
 		t.Fatalf("unchanged durable observation=%+v error=%v", unchangedDecision, err)

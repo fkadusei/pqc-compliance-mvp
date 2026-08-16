@@ -15,7 +15,7 @@
       "additionalProperties": false,
       "required": ["kind", "integration_id", "delivery_id"],
       "properties": {
-        "kind": {"const": "repository-webhook"},
+        "kind": {"enum": ["repository-webhook", "repository-collector"]},
         "integration_id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"},
         "delivery_id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"}
       }

@@ -112,7 +112,8 @@ func ValidateLifecycleConfig(config LifecycleConfig) error {
 		config.Version < 1 || config.Version > 2147483647 {
 		return errors.New("discovery lifecycle config: invalid schema, asset identity, or version")
 	}
-	if config.SourceKind != "repository-webhook" || !identityPattern.MatchString(config.IntegrationID) ||
+	if (config.SourceKind != SourceRepositoryWebhook && config.SourceKind != SourceRepositoryCollector) ||
+		!identityPattern.MatchString(config.IntegrationID) ||
 		!identityPattern.MatchString(config.ScopeID) {
 		return errors.New("discovery lifecycle config: invalid source, integration, or scope authority")
 	}

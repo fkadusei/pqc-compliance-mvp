@@ -67,7 +67,8 @@ func ValidateObservation(observation Observation) error {
 	if observation.SchemaVersion != ObservationSchemaVersion || !identityPattern.MatchString(observation.ObservationID) || !identityPattern.MatchString(observation.OrganizationID) || !assetIDPattern.MatchString(observation.AssetID) {
 		return errors.New("validate asset observation: invalid schema, observation, organization, or asset identity")
 	}
-	if observation.Source.Kind != "repository-webhook" || !identityPattern.MatchString(observation.Source.IntegrationID) || !identityPattern.MatchString(observation.Source.DeliveryID) {
+	if (observation.Source.Kind != SourceRepositoryWebhook && observation.Source.Kind != SourceRepositoryCollector) ||
+		!identityPattern.MatchString(observation.Source.IntegrationID) || !identityPattern.MatchString(observation.Source.DeliveryID) {
 		return errors.New("validate asset observation: invalid authenticated source identity")
 	}
 	if observation.Target.Kind != "repository" || !validRepositoryID(observation.Target.RepositoryID) || !validRef(observation.Target.Ref) || !commitPattern.MatchString(observation.Target.CommitSHA) {
