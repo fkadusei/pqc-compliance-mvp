@@ -14,6 +14,7 @@
 {{- $controllerURI := printf "spiffe://%s/organizations/%s/discovery-controllers/%s" .Values.identity.certManager.trustDomain $organizationID .Values.controller.identitySubject -}}
 {{- $collectorURI := printf "spiffe://%s/organizations/%s/repository-collectors/%s" .Values.identity.certManager.trustDomain $organizationID .Values.collector.identitySubject -}}
 {{- $brokerURI := printf "spiffe://%s/organizations/%s/credential-brokers/%s" .Values.identity.certManager.trustDomain $organizationID .Values.broker.identitySubject -}}
+{{- $brokerDNSName := printf "%s.%s.svc" (include "pqcscan-discovery.brokerName" .) .Release.Namespace -}}
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
@@ -221,6 +222,12 @@ metadata:
   name: {{ $brokerServerPolicy }}
 spec:
   allowed:
+    dnsNames:
+      values: [{{ $brokerDNSName | quote }}]
+      required: true
+      validations:
+        - rule: {{ printf "self == '%s' && cr.username == 'system:serviceaccount:%s:%s'" $brokerDNSName .Release.Namespace $brokerServiceAccount | quote }}
+          message: request must use the exact internal broker service name
     uris:
       values: [{{ $brokerURI | quote }}]
       required: true

@@ -99,30 +99,73 @@ func readStablePEM(path string, private bool) ([]byte, error) {
 	if err != nil || strings.TrimSpace(path) == "" {
 		return nil, errors.New("invalid path")
 	}
-	before, err := os.Lstat(absolute)
-	if err != nil || !before.Mode().IsRegular() || before.Mode()&os.ModeSymlink != 0 || before.Size() < 1 || before.Size() > maxPEMFileBytes {
-		return nil, errors.New("file must be bounded, regular, and non-symlink")
+	resolved, before, linkTarget, err := resolveStablePEMPath(absolute)
+	if err != nil || before.Size() < 1 || before.Size() > maxPEMFileBytes {
+		return nil, errors.New("file must be bounded, regular, or an approved atomic mount link")
 	}
 	if runtime.GOOS != "windows" {
-		if private && before.Mode().Perm()&0o077 != 0 {
-			return nil, errors.New("private file must use mode 0600")
+		if private && !validPrivateFileMode(before.Mode().Perm()) {
+			return nil, errors.New("private file permissions are not an approved owner or CSI group-read mode")
 		}
 		if !private && before.Mode().Perm()&0o022 != 0 {
 			return nil, errors.New("public trust file must not be group/other writable")
 		}
 	}
-	file, err := os.Open(absolute)
+	file, err := os.Open(resolved)
 	if err != nil {
 		return nil, errors.New("open file")
 	}
 	body, readErr := io.ReadAll(io.LimitReader(file, maxPEMFileBytes+1))
 	after, statErr := file.Stat()
 	closeErr := file.Close()
-	if readErr != nil || statErr != nil || closeErr != nil || int64(len(body)) > maxPEMFileBytes || !os.SameFile(before, after) || !bytes.Contains(body, []byte("-----BEGIN ")) {
+	stable := readErr == nil && statErr == nil && closeErr == nil && int64(len(body)) <= maxPEMFileBytes && os.SameFile(before, after)
+	if stable && linkTarget != "" {
+		resolvedAfter, afterInfo, afterLink, resolveErr := resolveStablePEMPath(absolute)
+		stable = resolveErr == nil && resolvedAfter == resolved && afterLink == linkTarget && os.SameFile(before, afterInfo)
+	}
+	if !stable || !bytes.Contains(body, []byte("-----BEGIN ")) {
 		zero(body)
 		return nil, errors.New("file changed or is not bounded PEM")
 	}
 	return body, nil
+}
+
+func validPrivateFileMode(mode os.FileMode) bool {
+	return mode&0o400 != 0 && mode&0o137 == 0
+}
+
+func resolveStablePEMPath(absolute string) (string, os.FileInfo, string, error) {
+	entry, err := os.Lstat(absolute)
+	if err != nil {
+		return "", nil, "", err
+	}
+	if entry.Mode().IsRegular() && entry.Mode()&os.ModeSymlink == 0 {
+		return absolute, entry, "", nil
+	}
+	if entry.Mode()&os.ModeSymlink == 0 {
+		return "", nil, "", errors.New("not a regular file")
+	}
+	linkTarget, err := os.Readlink(absolute)
+	if err != nil || linkTarget != filepath.Join("..data", filepath.Base(absolute)) {
+		return "", nil, "", errors.New("unsupported symbolic link")
+	}
+	resolved, err := filepath.EvalSymlinks(absolute)
+	if err != nil {
+		return "", nil, "", err
+	}
+	mountRoot, err := filepath.EvalSymlinks(filepath.Dir(absolute))
+	if err != nil {
+		return "", nil, "", err
+	}
+	relative, err := filepath.Rel(mountRoot, resolved)
+	if err != nil || relative == "." || filepath.IsAbs(relative) || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
+		return "", nil, "", errors.New("symbolic link leaves mounted directory")
+	}
+	info, err := os.Stat(resolved)
+	if err != nil || !info.Mode().IsRegular() {
+		return "", nil, "", errors.New("symbolic link target is not regular")
+	}
+	return resolved, info, linkTarget, nil
 }
 
 func validateServerName(value string) error {

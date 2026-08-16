@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Added secret-safe `identity-check` commands to the controller, collector, and collector-broker; exact client/server SPIFFE, EKU and broker Service DNS validation; bounded CSI `..data/<same filename>` atomic-link loading; and strict read-only `fsGroup` key handoff modes.
+- Docker Desktop locally qualified the three real Linux binaries against four live node-generated CSI mounts and denied controller-to-collector role substitution. The harness stages executables only in memory-backed Pod volumes, creates no Kubernetes Secret, and does not require GitHub App custody or provider egress.
+- Added ADR 0078 and Current Architecture V27. Long-running service execution, authenticated enrollment synchronization, renewal, application revocation consumption, signer recovery, released-image execution, HA and production custody remain open.
 - Split discovery client and broker-server certificate authority into two mandatory distinct cert-manager Issuer names and non-overlapping Vault roles/paths. The chart rejects absent or equal authorities; the server role permits only server authentication for credential-broker SPIFFE URIs.
 - Extended the disposable Vault drill to issue and verify the exact broker server certificate in addition to fresh client identities, while retaining CRL revocation, signer-outage closure, cleanup, and zero Kubernetes Secrets. Aligned application configuration examples with the CSI mount filenames.
 - Added ADR 0077 and Current Architecture V26. Real application Pod mounts, enrollment synchronization, renewal, application revocation consumption, signer recovery, HA, and production custody remain open.

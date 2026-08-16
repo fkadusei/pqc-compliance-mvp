@@ -76,13 +76,36 @@ func newCertificateFixture(t *testing.T) certificateFixture {
 		}
 		return path
 	}
-	serverCert, serverKey := issue(2, "pqcscan-api", []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}, []string{"localhost"}, "")
+	serverCert, serverKey := issue(2, "pqcscan-api", []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}, []string{"localhost"},
+		"spiffe://pqcscan.test/organizations/org-001/credential-brokers/broker-001")
 	clientCert, clientKey := issue(3, "runner-001", []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth}, nil,
 		"spiffe://pqcscan.test/organizations/org-001/runners/runner-001")
 	return certificateFixture{
 		caFile:         write("ca.pem", pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: caDER}), 0o644),
 		serverCertFile: write("server.pem", serverCert, 0o644), serverKeyFile: write("server-key.pem", serverKey, 0o600),
 		clientCertFile: write("client.pem", clientCert, 0o644), clientKeyFile: write("client-key.pem", clientKey, 0o600),
+	}
+}
+
+func TestFileIdentityChecksRequireExactPurposeBoundSPIFFEIdentity(t *testing.T) {
+	fixture := newCertificateFixture(t)
+	clientID := "spiffe://pqcscan.test/organizations/org-001/runners/runner-001"
+	serverID := "spiffe://pqcscan.test/organizations/org-001/credential-brokers/broker-001"
+	if err := CheckClientFiles(t.Context(), FileClientSource{CertificateFile: fixture.clientCertFile,
+		PrivateKeyFile: fixture.clientKeyFile, ServerCAFile: fixture.caFile, ServerName: "localhost"}, clientID); err != nil {
+		t.Fatal(err)
+	}
+	if err := CheckServerFiles(t.Context(), FileServerSource{CertificateFile: fixture.serverCertFile,
+		PrivateKeyFile: fixture.serverKeyFile, ClientCAFile: fixture.caFile}, serverID, "localhost"); err != nil {
+		t.Fatal(err)
+	}
+	if err := CheckClientFiles(t.Context(), FileClientSource{CertificateFile: fixture.clientCertFile,
+		PrivateKeyFile: fixture.clientKeyFile, ServerCAFile: fixture.caFile, ServerName: "localhost"}, serverID); err == nil {
+		t.Fatal("wrong client role accepted")
+	}
+	if err := CheckServerFiles(t.Context(), FileServerSource{CertificateFile: fixture.serverCertFile,
+		PrivateKeyFile: fixture.serverKeyFile, ClientCAFile: fixture.caFile}, clientID, "localhost"); err == nil {
+		t.Fatal("wrong server role accepted")
 	}
 }
 
@@ -142,5 +165,66 @@ func TestTLSConfigurationRejectsPublicKeysAndInvalidAuthority(t *testing.T) {
 	}
 	if _, err := LoadServer(fixture.serverCertFile, fixture.serverKeyFile, fixture.caFile); err == nil {
 		t.Fatal("group/other-writable trust root accepted")
+	}
+}
+
+func TestTLSConfigurationAcceptsReadOnlyCSIGroupHandoff(t *testing.T) {
+	fixture := newCertificateFixture(t)
+	for _, mode := range []os.FileMode{0o400, 0o440, 0o600, 0o640} {
+		if err := os.Chmod(fixture.clientKeyFile, mode); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := LoadClient(fixture.clientCertFile, fixture.clientKeyFile, fixture.caFile, "localhost"); err != nil {
+			t.Fatalf("approved private-key mode %04o rejected: %v", mode, err)
+		}
+	}
+	for _, mode := range []os.FileMode{0o200, 0o410, 0o604, 0o620, 0o660} {
+		if err := os.Chmod(fixture.clientKeyFile, mode); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := LoadClient(fixture.clientCertFile, fixture.clientKeyFile, fixture.caFile, "localhost"); err == nil {
+			t.Fatalf("unsafe private-key mode %04o accepted", mode)
+		}
+	}
+}
+
+func TestTLSConfigurationAcceptsOnlyContainedAtomicMountLinks(t *testing.T) {
+	fixture := newCertificateFixture(t)
+	directory := filepath.Dir(fixture.clientCertFile)
+	version := filepath.Join(directory, "..2026_08_16_00_00_00")
+	if err := os.Mkdir(version, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{fixture.caFile, fixture.clientCertFile, fixture.clientKeyFile} {
+		name := filepath.Base(path)
+		if err := os.Rename(path, filepath.Join(version, name)); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(filepath.Join("..data", name), path); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(filepath.Base(version), filepath.Join(directory, "..data")); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{fixture.caFile, fixture.clientCertFile, fixture.clientKeyFile} {
+		if _, _, _, err := resolveStablePEMPath(path); err != nil {
+			t.Fatalf("atomic mount path %s rejected: %v", filepath.Base(path), err)
+		}
+	}
+	if _, err := LoadClient(fixture.clientCertFile, fixture.clientKeyFile, fixture.caFile, "localhost"); err != nil {
+		t.Fatalf("contained atomic mount links rejected: %v", err)
+	}
+
+	outside := filepath.Join(t.TempDir(), "outside.pem")
+	if err := os.WriteFile(outside, []byte("-----BEGIN CERTIFICATE-----\ninvalid\n-----END CERTIFICATE-----\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	bad := filepath.Join(directory, "bad.pem")
+	if err := os.Symlink(outside, bad); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, _, err := resolveStablePEMPath(bad); err == nil {
+		t.Fatal("arbitrary symbolic link accepted")
 	}
 }

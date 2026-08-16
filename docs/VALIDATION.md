@@ -1,5 +1,13 @@
 # Validation Record
 
+## Real-binary CSI identity mount qualification - 2026-08-16
+
+The controller, collector, and collector-broker now expose fixed-output `identity-check` commands backed by the same strict file and lifecycle loaders used by normal execution. Kubernetes atomic projected-volume links are accepted only when the requested filename points exactly to `..data/<same filename>`, the fully resolved target remains inside the mount, and link plus file identity remain unchanged after the bounded read. Private-key targets permit only owner read, optional owner write, and optional workload-group read (`0400`, `0440`, `0600`, or `0640`). All execute, group-write and world permissions fail closed.
+
+The Docker Desktop Vault drill cross-built the three real Linux binaries for the cluster architecture, staged them into memory-backed volumes of pinned non-root Alpine holder Pods, and exercised four live cert-manager CSI mounts: controller client, collector client, broker client, and broker server. Every binary validated its exact local SPIFFE identity and purpose. The broker also required its exact internal Service DNS SAN. A controller check using the collector SPIFFE role failed closed. Public issuance, CRL rejection, signer-outage closure, cleanup and absence of Kubernetes Secrets remained intact. No certificate, fingerprint, path or key body entered application output.
+
+The live drill passed. The proportional release gate also passed `make test-governance`, `make test-local`, `make test-platform-builds`, `make test-workload-identity`, `make test-certificate-lifecycle`, `make test-deployment-policy`, `make test-helm-package`, `go vet ./...`, `go mod tidy -diff`, and `git diff --check`. This locally qualifies real-binary CSI identity consumption, not normal long-running service execution, authenticated enrollment synchronization, automatic renewal observed by applications, revocation consumption, signer recovery, released-image execution, GitHub App custody, HA, OpenShift, or production deployment.
+
 ## Split client and broker-server issuer authority - 2026-08-16
 
 The discovery chart now requires distinct client and broker-server cert-manager Issuer names and rejects missing or equal values. Controller, collector, and broker outbound CSI volumes select the client issuer; only the broker listener volume and server-only CertificateRequestPolicy select the broker-server issuer. The disposable Vault profile uses separate signing paths and roles: client authentication only for the shared workload client path, and server authentication only with credential-broker URI restriction for the broker listener path.

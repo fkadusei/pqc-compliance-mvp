@@ -167,6 +167,7 @@ for value in \
   'spiffe://pqcscan.example/organizations/example-org/discovery-controllers/discovery-controller-001' \
   'spiffe://pqcscan.example/organizations/example-org/repository-collectors/repository-collector-001' \
   'spiffe://pqcscan.example/organizations/example-org/credential-brokers/credential-broker-001' \
+  'csi.cert-manager.io/dns-names: "pqcscan-discovery-pqcscan-collector-broker.pqcscan-discovery.svc"' \
   'csi.cert-manager.io/key-usages: "server auth"' \
   'kind: CertificateRequestPolicy' \
   'resources: ["certificaterequests"]' \
@@ -175,6 +176,8 @@ for value in \
   'verbs: ["use"]' \
   'minDuration: 1h' \
   'maxDuration: 1h' \
+  'dnsNames:' \
+  'pqcscan-discovery-pqcscan-collector-broker.pqcscan-discovery.svc' \
   'privateKey: {algorithm: ECDSA, minSize: 384, maxSize: 384}'
 do
   require_text "$temporary/discovery-cert-manager.yaml" "$value"

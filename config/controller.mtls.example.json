@@ -10,7 +10,7 @@
       "private_key_file": "/run/pqcscan-private/tls.key",
       "server_ca_file": "/run/pqcscan-private/ca.crt",
       "server_name": "control-plane.pqcscan.example",
-      "expected_spiffe_id": "spiffe://pqcscan.example/control-plane/api",
+      "expected_spiffe_id": "spiffe://pqcscan.example/organizations/example-org/discovery-controllers/discovery-controller-001",
       "reload_interval_seconds": 30,
       "refresh_before_seconds": 300,
       "max_staleness_seconds": 120

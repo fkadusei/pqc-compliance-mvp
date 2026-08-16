@@ -21,6 +21,7 @@ vault_transport_ca="$temporary/vault-transport-ca.pem"
 kubernetes_ca="$temporary/kubernetes-ca.pem"
 pki_ca="$temporary/pki-ca.pem"
 phase="preflight"
+holder_image="alpine:3.22@sha256:14358309a308569c32bdc37e2e0e9694be33a9d99e68afb0f5ff33cc1f695dce"
 progress() { phase="$1"; printf 'Vault PKI phase: %s\n' "$phase"; }
 
 cleanup() {
@@ -39,6 +40,13 @@ context="$(kubectl config current-context)"
 if [ "$context" != "docker-desktop" ]; then printf 'refusing Vault PKI development test on Kubernetes context %s\n' "$context" >&2; exit 1; fi
 if kubectl get namespace "$namespace" >/dev/null 2>&1; then printf 'refusing to reuse existing namespace %s\n' "$namespace" >&2; exit 1; fi
 if docker inspect "$vault_container" >/dev/null 2>&1; then printf 'refusing to reuse existing container %s\n' "$vault_container" >&2; exit 1; fi
+
+progress application-images
+node_arch="$(kubectl get nodes -o jsonpath='{.items[0].status.nodeInfo.architecture}')"
+case "$node_arch" in amd64|arm64) ;; *) printf 'unsupported local Kubernetes node architecture\n' >&2; exit 1 ;; esac
+env GOCACHE="$PWD/.cache/go-build" GOOS=linux GOARCH="$node_arch" CGO_ENABLED=0 go build -trimpath -o "$temporary/pqcscan-controller" ./cmd/pqcscan-controller
+env GOCACHE="$PWD/.cache/go-build" GOOS=linux GOARCH="$node_arch" CGO_ENABLED=0 go build -trimpath -o "$temporary/pqcscan-collector" ./cmd/pqcscan-collector
+env GOCACHE="$PWD/.cache/go-build" GOOS=linux GOARCH="$node_arch" CGO_ENABLED=0 go build -trimpath -o "$temporary/pqcscan-collector-broker" ./cmd/pqcscan-collector-broker
 
 root_token="$(openssl rand -hex 32)"
 progress vault-start
@@ -90,6 +98,7 @@ vault_quiet write pki/roles/pqcscan-workload-client \
   client_flag=true server_flag=false max_ttl=1h
 vault_quiet write pki/roles/pqcscan-workload-server \
   allowed_uri_sans="spiffe://pqcscan.example/organizations/*/credential-brokers/*" \
+  allowed_domains="${release}-pqcscan-collector-broker.${namespace}.svc" allow_bare_domains=true \
   allow_any_name=false enforce_hostnames=false require_cn=false \
   key_type=ec key_bits=384 \
   client_flag=false server_flag=true max_ttl=1h
@@ -319,11 +328,199 @@ if [ "$issuer_ready" != true ]; then
   exit 1
 fi
 
+progress application-identity-mounts
+controller_uri="spiffe://pqcscan.example/organizations/${organization}/discovery-controllers/discovery-controller-001"
+collector_uri="spiffe://pqcscan.example/organizations/${organization}/repository-collectors/repository-collector-001"
+broker_uri="spiffe://pqcscan.example/organizations/${organization}/credential-brokers/credential-broker-001"
+broker_dns_name="${release}-pqcscan-collector-broker.${namespace}.svc"
+cat <<EOF | kubectl apply -f - >/dev/null
+apiVersion: batch/v1
+kind: Job
+metadata: {name: controller-identity-check, namespace: $namespace}
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      serviceAccountName: ${release}-pqcscan-controller
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, runAsUser: 65532, runAsGroup: 65532, fsGroup: 65532}
+      containers:
+        - name: controller
+          image: $holder_image
+          imagePullPolicy: IfNotPresent
+          command: ["sleep", "300"]
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: ["ALL"]}}
+          volumeMounts: [{name: identity, mountPath: /identity, readOnly: true}, {name: executable, mountPath: /work}]
+      volumes:
+        - name: executable
+          emptyDir: {medium: Memory, sizeLimit: 32Mi}
+        - name: identity
+          csi:
+            driver: csi.cert-manager.io
+            readOnly: true
+            volumeAttributes: &clientIdentity
+              csi.cert-manager.io/issuer-name: $issuer
+              csi.cert-manager.io/issuer-kind: Issuer
+              csi.cert-manager.io/issuer-group: cert-manager.io
+              csi.cert-manager.io/uri-sans: $controller_uri
+              csi.cert-manager.io/key-algorithm: ECDSA
+              csi.cert-manager.io/key-size: "384"
+              csi.cert-manager.io/key-encoding: PKCS8
+              csi.cert-manager.io/key-usages: client auth
+              csi.cert-manager.io/duration: 1h
+              csi.cert-manager.io/renew-before: 20m
+              csi.cert-manager.io/reuse-private-key: "false"
+              csi.cert-manager.io/certificate-file: tls.crt
+              csi.cert-manager.io/privatekey-file: tls.key
+              csi.cert-manager.io/ca-file: ca.crt
+              csi.cert-manager.io/fs-group: "65532"
+---
+apiVersion: batch/v1
+kind: Job
+metadata: {name: collector-identity-check, namespace: $namespace}
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      serviceAccountName: ${release}-pqcscan-collector
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, runAsUser: 65532, runAsGroup: 65532, fsGroup: 65532}
+      containers:
+        - name: collector
+          image: $holder_image
+          imagePullPolicy: IfNotPresent
+          command: ["sleep", "300"]
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: ["ALL"]}}
+          volumeMounts: [{name: identity, mountPath: /identity, readOnly: true}, {name: executable, mountPath: /work}]
+      volumes:
+        - name: executable
+          emptyDir: {medium: Memory, sizeLimit: 32Mi}
+        - name: identity
+          csi:
+            driver: csi.cert-manager.io
+            readOnly: true
+            volumeAttributes:
+              csi.cert-manager.io/issuer-name: $issuer
+              csi.cert-manager.io/issuer-kind: Issuer
+              csi.cert-manager.io/issuer-group: cert-manager.io
+              csi.cert-manager.io/uri-sans: $collector_uri
+              csi.cert-manager.io/key-algorithm: ECDSA
+              csi.cert-manager.io/key-size: "384"
+              csi.cert-manager.io/key-encoding: PKCS8
+              csi.cert-manager.io/key-usages: client auth
+              csi.cert-manager.io/duration: 1h
+              csi.cert-manager.io/renew-before: 20m
+              csi.cert-manager.io/reuse-private-key: "false"
+              csi.cert-manager.io/certificate-file: tls.crt
+              csi.cert-manager.io/privatekey-file: tls.key
+              csi.cert-manager.io/ca-file: ca.crt
+              csi.cert-manager.io/fs-group: "65532"
+---
+apiVersion: batch/v1
+kind: Job
+metadata: {name: broker-identity-check, namespace: $namespace}
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      serviceAccountName: ${release}-pqcscan-collector-broker
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, runAsUser: 65532, runAsGroup: 65532, fsGroup: 65532}
+      containers:
+        - name: broker
+          image: $holder_image
+          imagePullPolicy: IfNotPresent
+          command: ["sleep", "300"]
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: ["ALL"]}}
+          volumeMounts: [{name: client, mountPath: /client, readOnly: true}, {name: server, mountPath: /server, readOnly: true}, {name: executable, mountPath: /work}]
+      volumes:
+        - name: executable
+          emptyDir: {medium: Memory, sizeLimit: 32Mi}
+        - name: client
+          csi:
+            driver: csi.cert-manager.io
+            readOnly: true
+            volumeAttributes:
+              csi.cert-manager.io/issuer-name: $issuer
+              csi.cert-manager.io/issuer-kind: Issuer
+              csi.cert-manager.io/issuer-group: cert-manager.io
+              csi.cert-manager.io/uri-sans: $broker_uri
+              csi.cert-manager.io/key-algorithm: ECDSA
+              csi.cert-manager.io/key-size: "384"
+              csi.cert-manager.io/key-encoding: PKCS8
+              csi.cert-manager.io/key-usages: client auth
+              csi.cert-manager.io/duration: 1h
+              csi.cert-manager.io/renew-before: 20m
+              csi.cert-manager.io/reuse-private-key: "false"
+              csi.cert-manager.io/certificate-file: tls.crt
+              csi.cert-manager.io/privatekey-file: tls.key
+              csi.cert-manager.io/ca-file: ca.crt
+              csi.cert-manager.io/fs-group: "65532"
+        - name: server
+          csi:
+            driver: csi.cert-manager.io
+            readOnly: true
+            volumeAttributes:
+              csi.cert-manager.io/issuer-name: $broker_server_issuer
+              csi.cert-manager.io/issuer-kind: Issuer
+              csi.cert-manager.io/issuer-group: cert-manager.io
+              csi.cert-manager.io/uri-sans: $broker_uri
+              csi.cert-manager.io/dns-names: $broker_dns_name
+              csi.cert-manager.io/key-algorithm: ECDSA
+              csi.cert-manager.io/key-size: "384"
+              csi.cert-manager.io/key-encoding: PKCS8
+              csi.cert-manager.io/key-usages: server auth
+              csi.cert-manager.io/duration: 1h
+              csi.cert-manager.io/renew-before: 20m
+              csi.cert-manager.io/reuse-private-key: "false"
+              csi.cert-manager.io/certificate-file: tls.crt
+              csi.cert-manager.io/privatekey-file: tls.key
+              csi.cert-manager.io/ca-file: ca.crt
+              csi.cert-manager.io/fs-group: "65532"
+EOF
+for job in controller-identity-check collector-identity-check broker-identity-check; do
+  pod="$(kubectl -n "$namespace" get pods -l "job-name=$job" -o jsonpath='{.items[0].metadata.name}')"
+  if ! kubectl -n "$namespace" wait "pod/$pod" --for=condition=Ready --timeout=90s >/dev/null; then
+    kubectl -n "$namespace" describe "pod/$pod" >&2 || true
+    printf 'real application identity mount failed closed: %s\n' "$job" >&2
+    exit 1
+  fi
+  case "$job" in
+    controller-identity-check) executable=pqcscan-controller ;;
+    collector-identity-check) executable=pqcscan-collector ;;
+    broker-identity-check) executable=pqcscan-collector-broker ;;
+    *) printf 'unknown identity-check workload\n' >&2; exit 1 ;;
+  esac
+  kubectl -n "$namespace" cp "$temporary/$executable" "$pod:/work/$executable" >/dev/null
+done
+controller_pod="$(kubectl -n "$namespace" get pods -l job-name=controller-identity-check -o jsonpath='{.items[0].metadata.name}')"
+if ! controller_output="$(kubectl -n "$namespace" exec "$controller_pod" -- /work/pqcscan-controller identity-check --certificate-file /identity/tls.crt --private-key-file /identity/tls.key --ca-file /identity/ca.crt --server-name control-plane.pqcscan.example --spiffe-id "$controller_uri")"; then
+  kubectl -n "$namespace" exec "$controller_pod" -- ls -ln /identity >&2 || true
+  kubectl -n "$namespace" exec "$controller_pod" -- ls -lnL /identity >&2 || true
+  kubectl -n "$namespace" get certificaterequests -o custom-columns='NAME:.metadata.name,USERNAME:.spec.username,APPROVED:.status.conditions[?(@.type=="Approved")].status,READY:.status.conditions[?(@.type=="Ready")].status' >&2 || true
+  printf 'controller real-binary identity validation failed closed\n' >&2
+  exit 1
+fi
+collector_output="$(kubectl -n "$namespace" exec "$(kubectl -n "$namespace" get pods -l job-name=collector-identity-check -o jsonpath='{.items[0].metadata.name}')" -- /work/pqcscan-collector identity-check --certificate-file /identity/tls.crt --private-key-file /identity/tls.key --ca-file /identity/ca.crt --server-name "$broker_dns_name" --spiffe-id "$collector_uri")"
+broker_output="$(kubectl -n "$namespace" exec "$(kubectl -n "$namespace" get pods -l job-name=broker-identity-check -o jsonpath='{.items[0].metadata.name}')" -- /work/pqcscan-collector-broker identity-check --client-certificate-file /client/tls.crt --client-private-key-file /client/tls.key --client-ca-file /client/ca.crt --control-plane-name control-plane.pqcscan.example --client-spiffe-id "$broker_uri" --server-certificate-file /server/tls.crt --server-private-key-file /server/tls.key --server-ca-file /server/ca.crt --server-name "$broker_dns_name" --server-spiffe-id "$broker_uri")"
+if [ "$controller_output" != "workload identity ready" ] || [ "$collector_output" != "workload identity ready" ] || [ "$broker_output" != "workload identities ready" ]; then
+  printf 'real application identity check emitted unexpected output\n' >&2
+  exit 1
+fi
+if kubectl -n "$namespace" exec "$(kubectl -n "$namespace" get pods -l job-name=controller-identity-check -o jsonpath='{.items[0].metadata.name}')" -- /work/pqcscan-controller identity-check --certificate-file /identity/tls.crt --private-key-file /identity/tls.key --ca-file /identity/ca.crt --server-name control-plane.pqcscan.example --spiffe-id "$collector_uri" >/dev/null 2>&1; then
+  printf 'controller application accepted a collector SPIFFE role\n' >&2
+  exit 1
+fi
+
 progress certificate-issuance
 controller_service_account="${release}-pqcscan-controller"
 controller_uri="spiffe://pqcscan.example/organizations/${organization}/discovery-controllers/discovery-controller-001"
 broker_service_account="${release}-pqcscan-collector-broker"
 broker_uri="spiffe://pqcscan.example/organizations/${organization}/credential-brokers/credential-broker-001"
+broker_dns_name="${release}-pqcscan-collector-broker.${namespace}.svc"
 
 create_request() {
   name="$1"
@@ -332,8 +529,10 @@ create_request() {
   request_usage="$4"
   request_issuer="$5"
   request_service_account="$6"
+  request_sans="URI:${request_uri}"
+  if [ "$request_usage" = "server auth" ]; then request_sans="DNS:${broker_dns_name},${request_sans}"; fi
   openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:secp384r1 -nodes \
-    -keyout /dev/null -subj / -addext "subjectAltName=URI:${request_uri}" \
+    -keyout /dev/null -subj / -addext "subjectAltName=${request_sans}" \
     -out "$csr_file" 2>/dev/null
   csr="$(base64 < "$csr_file" | tr -d '\n')"
   cat <<EOF | kubectl --as="system:serviceaccount:${namespace}:${request_service_account}" create -f - >/dev/null
@@ -408,7 +607,10 @@ issue_and_verify() {
   openssl x509 -in "$cert_file" -noout -ext subjectAltName | grep -F "URI:${request_uri}" >/dev/null
   case "$request_usage" in
     "client auth") purpose=sslclient ;;
-    "server auth") purpose=sslserver ;;
+    "server auth")
+      purpose=sslserver
+      openssl x509 -in "$cert_file" -noout -ext subjectAltName | grep -F "DNS:${broker_dns_name}" >/dev/null
+      ;;
     *) printf 'unsupported verification usage\n' >&2; exit 1 ;;
   esac
   openssl verify -purpose "$purpose" -CAfile "$pki_ca" "$cert_file" >/dev/null
