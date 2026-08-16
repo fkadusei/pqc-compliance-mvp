@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.26.0 — 2026-08-16
+
+- Added the first provider-neutral approved repository-collector core with bounded expiring governance authority, exact organization/integration/scope/run/asset/repository/ref binding, and closed COMPLETE/FAILED coverage.
+- Added a bounded GitHub ref adapter with fixed governed mappings, HTTPS/explicit-loopback transport, redirect refusal, unique-JSON validation, short-lived credential injection, exact ref/commit validation, and secret-safe errors.
+- Added distinct `repository-collector` provenance to the normalized observation/lifecycle contract and migration 019 without weakening immutable RLS persistence or the existing webhook path.
+- Added ADR 0063, threat/traceability/status updates, and cloud-free adversarial tests. A deployable collector workload, production credential source, durable coverage history, and live GitHub qualification remain open.
+
 ## Unreleased
 
 - Added the authenticated scheduled-discovery controller: a distinct organization-bound workload principal and SPIFFE path, workload-only `204`-aware reconciliation API, strict tenant/digest-validating HTTP client, private rotating evaluation credential adapter, TLS 1.3 mTLS lifecycle profile without bearer fallback, single-cycle supervisor with capped jitter/backoff and bounded shutdown, secret-safe JSON events/probes/metrics, strict configuration examples, command/build gates, adversarial authority/response/concurrency tests, ADR 0062, and controller operations guidance. The controller has no provider, scan, policy, retirement, remediation, or PostgreSQL authority and reuses the existing serializable append-only transaction for HA safety.

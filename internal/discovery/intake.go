@@ -61,7 +61,7 @@ func (intake *Intake) Accept(ctx context.Context, delivery Delivery, receivedAt 
 	}
 	observation := Observation{SchemaVersion: ObservationSchemaVersion, ObservationID: event.EventID,
 		OrganizationID: identity.OrganizationID, AssetID: event.AssetID,
-		Source:     ObservationSource{Kind: "repository-webhook", IntegrationID: identity.IntegrationID, DeliveryID: delivery.ID},
+		Source:     ObservationSource{Kind: SourceRepositoryWebhook, IntegrationID: identity.IntegrationID, DeliveryID: delivery.ID},
 		Target:     RepositoryTarget{Kind: "repository", RepositoryID: event.RepositoryID, Ref: event.Ref, CommitSHA: event.CommitSHA},
 		ObservedAt: event.ObservedAt}
 	return intake.processor.Accept(observation, receivedAt)
