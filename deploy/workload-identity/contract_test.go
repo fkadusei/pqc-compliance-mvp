@@ -44,6 +44,44 @@ func TestLocalCertManagerCSIContract(t *testing.T) {
 	}
 }
 
+func TestLocalApproverPolicyContract(t *testing.T) {
+	install := read(t, "../../scripts/install-local-approver-policy.sh")
+	verify := read(t, "../../scripts/test-local-approver-policy.sh")
+	denial := read(t, "../../scripts/test-local-approver-policy-denial.sh")
+	for _, required := range []string{
+		`approver_version="v0.27.0"`,
+		`approver_chart_sha256="2bdcda62fe695559e340d11bc39530f19951cc625f2fdc749e20e2f71b3736aa"`,
+		`"docker-desktop"`, `replicaCount=2`, `crds.keep=true`, `app.logFormat=json`,
+		`app.approveSignerNames[0]=issuers.cert-manager.io/*`,
+		`app.approveSignerNames[1]=clusterissuers.cert-manager.io/*`,
+		`app.metrics.service.enabled=false`, `podDisruptionBudget.minAvailable=1`,
+	} {
+		if !strings.Contains(install, required) {
+			t.Fatalf("approver installer missing %q", required)
+		}
+	}
+	for _, required := range []string{`v0.27.0`, `readyReplicas`, `approveSignerNames`, `selector.issuerRef == {}`} {
+		if !strings.Contains(verify, required) {
+			t.Fatalf("approver verifier missing %q", required)
+		}
+	}
+	for _, forbidden := range []string{`approveSignerNames=[]`, `system:authenticated`, `replicaCount=1`} {
+		if strings.Contains(install, forbidden) {
+			t.Fatalf("approver installer contains broad or unavailable setting %q", forbidden)
+		}
+	}
+	for _, required := range []string{`--as="system:serviceaccount:`, `--for=condition=Approved`, `--for=condition=Denied`, `-keyout /dev/null`, `status.certificate`} {
+		if !strings.Contains(denial, required) {
+			t.Fatalf("approver denial drill missing %q", required)
+		}
+	}
+	for _, forbidden := range []string{"PRIVATE KEY", "kind: Secret", "token="} {
+		if strings.Contains(denial, forbidden) {
+			t.Fatalf("approver denial drill contains forbidden material %q", forbidden)
+		}
+	}
+}
+
 func read(t *testing.T, path string) string {
 	t.Helper()
 	b, err := os.ReadFile(path)

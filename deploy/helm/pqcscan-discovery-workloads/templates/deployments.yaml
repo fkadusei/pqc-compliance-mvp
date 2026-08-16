@@ -3,8 +3,8 @@
 {{- if ne .Values.controller.image.repository "ghcr.io/fkadusei/pqcscan-controller" }}{{ fail "controller image repository is fixed" }}{{ end -}}
 {{- if ne .Values.collector.image.repository "ghcr.io/fkadusei/pqcscan-collector" }}{{ fail "collector image repository is fixed" }}{{ end -}}
 {{- if eq .Values.identity.mode "certManagerCSI" -}}
-{{- required "identity.certManager.issuerName is required in certManagerCSI mode" .Values.identity.certManager.issuerName -}}
-{{- required "identity.certManager.organizationID is required in certManagerCSI mode" .Values.identity.certManager.organizationID -}}
+{{- $issuerName := required "identity.certManager.issuerName is required in certManagerCSI mode" .Values.identity.certManager.issuerName -}}
+{{- $organizationID := required "identity.certManager.organizationID is required in certManagerCSI mode" .Values.identity.certManager.organizationID -}}
 {{- end -}}
 apiVersion: apps/v1
 kind: Deployment

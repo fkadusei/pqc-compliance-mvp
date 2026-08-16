@@ -175,6 +175,11 @@ for forbidden in 'kind: Secret' 'server auth' 'cert sign' 'isCA: true' 'driver: 
   fi
 done
 
+if grep -E '^[^#[:space:]].*apiVersion:' "$temporary/discovery-cert-manager.yaml" >/dev/null; then
+  printf 'rendered cert-manager identity mode contains output before apiVersion\n' >&2
+  exit 1
+fi
+
 if "$helm_bin" template pqcscan-discovery "$discovery_chart" --namespace pqcscan-discovery \
   --set-string controller.image.digest="$test_digest" \
   --set-string collector.image.digest="$test_digest" \

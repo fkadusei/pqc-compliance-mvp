@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.35.0 - 2026-08-16
+
+- Pinned cert-manager approver-policy v0.27.0 by chart archive SHA-256 for the Docker Desktop profile, restricted its controller to cert-manager Issuer and ClusterIssuer signer names, and installed two replicas with a disruption budget and topology spread.
+- Added a disposable live policy drill proving exact controller approval, controller-to-collector role-confusion denial, and absence of an issued certificate when the external issuer is unavailable. Generated leaf keys are discarded directly and never stored or logged.
+- Fixed a Helm rendering defect where validation expressions emitted text ahead of `apiVersion`, and added a regression gate plus Kubernetes server-side dry-run coverage.
+- Added ADR 0073, Current Architecture V21, workload-identity contracts, and synchronized architecture, threat, traceability, status, queue, roadmap, and validation records. External signer custody, trust, issuance, exact enrollment, renewal, revocation, outage/recovery, OpenShift, and production qualification remain open.
+
 ## 0.34.0 - 2026-08-16
 
 - Added a mutually exclusive strict cert-manager CSI discovery-workload mode with required exact issuer and organization identity, fixed role SPIFFE paths, on-node ECDSA P-384 PKCS#8 keys, client-auth-only one-hour certificates, twenty-minute renewal, fresh renewal keys, and fixed application file names.
