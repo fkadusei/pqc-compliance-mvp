@@ -1,0 +1,25 @@
+{
+  "schema_version": "1.0.0",
+  "trust_domain": "pqcscan.example",
+  "entries": [
+    {
+      "spiffe_id": "spiffe://pqcscan.example/organizations/example-org/discovery-controllers/discovery-controller-001",
+      "certificate_files": [
+        "/run/pqcscan-identities/controller/tls.crt"
+      ]
+    },
+    {
+      "spiffe_id": "spiffe://pqcscan.example/organizations/example-org/repository-collectors/repository-collector-001",
+      "certificate_files": [
+        "/run/pqcscan-identities/collector/tls.crt"
+      ]
+    },
+    {
+      "spiffe_id": "spiffe://pqcscan.example/organizations/example-org/credential-brokers/credential-broker-001",
+      "certificate_files": [
+        "/run/pqcscan-identities/broker/current/tls.crt",
+        "/run/pqcscan-identities/broker/previous/tls.crt"
+      ]
+    }
+  ]
+}

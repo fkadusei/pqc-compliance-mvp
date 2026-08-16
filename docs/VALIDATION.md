@@ -1,5 +1,13 @@
 # Validation Record
 
+## Governed workload enrollment projection - 2026-08-16
+
+`pqcscan-enrollment-projector` now repeatedly translates an operator-governed strict plan and public client certificates into the existing control-plane workload registry. The plan, not certificate content, supplies trust domain and exact SPIFFE authority. Each leaf must be current, client-auth-only, and match the governed identity with no additional SAN. One bounded two-certificate overlap supports rotation. The projector reads no private-key path, accepts only regular public files or contained CSI atomic links, and publishes deterministic schema 1.0.0 through a synced mode-`0640` temporary file plus atomic rename and directory sync.
+
+Focused unit tests passed for deterministic overlap, exact registry compatibility, wrong-role and wrong-purpose denial, private-key block rejection, mutable-plan rejection, output-symlink denial, contained atomic-link handling, and cancellation. The Docker Desktop Vault drill passed after repeatedly projecting all three live CSI-issued client identities, verifying exact lower-case SHA-384 public fingerprints, rejecting a controller certificate under the collector SPIFFE authority, retaining issuer/CRL/outage checks, and creating no Kubernetes Secret. The proportional release gate also passed `make test-governance`, `make test-local`, `make test-platform-builds`, `make test-workload-identity`, `make test-certificate-lifecycle`, `make test-deployment-policy`, `make test-helm-package`, `go vet ./...`, `go mod tidy -diff`, and `git diff --check`.
+
+This locally qualifies the evaluation enrollment projection contract. It does not qualify authenticated production enrollment administration, immutable audit, bounded production-source failure, normal long-running API/controller/collector/broker traffic, automatic renewal observed by applications, enrollment removal, application revocation consumption, signer recovery, HA, OpenShift, or production deployment.
+
 ## Real-binary CSI identity mount qualification - 2026-08-16
 
 The controller, collector, and collector-broker now expose fixed-output `identity-check` commands backed by the same strict file and lifecycle loaders used by normal execution. Kubernetes atomic projected-volume links are accepted only when the requested filename points exactly to `..data/<same filename>`, the fully resolved target remains inside the mount, and link plus file identity remain unchanged after the bounded read. Private-key targets permit only owner read, optional owner write, and optional workload-group read (`0400`, `0440`, `0600`, or `0640`). All execute, group-write and world permissions fail closed.

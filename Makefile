@@ -1,4 +1,4 @@
-.PHONY: build build-db build-api build-worker build-controller build-collector build-credential-broker build-collector-broker test test-local test-governance test-discovery test-platform-builds test-workload-identity test-certificate-lifecycle test-signing-custody test-deployment-policy install-helm install-local-csi test-local-csi-live test-local-csi-contract install-local-cert-manager-csi test-local-cert-manager-csi-live install-local-approver-policy test-local-approver-policy-live test-local-approver-policy-denial-live test-local-vault-pki-live test-helm-package test-kubernetes-signature-admission-live test-discovery-kubernetes-signature-admission-live test-release-policy verify-worker-image verify-discovery-image test-aws-kms-live test-google-cloud-kms-live test-credential-flow fuzz demo portfolio-test postgres-config postgres-up postgres-stop postgres-migrate postgres-test
+.PHONY: build build-db build-api build-worker build-controller build-collector build-credential-broker build-collector-broker build-enrollment-projector test test-local test-governance test-discovery test-platform-builds test-workload-identity test-certificate-lifecycle test-signing-custody test-deployment-policy install-helm install-local-csi test-local-csi-live test-local-csi-contract install-local-cert-manager-csi test-local-cert-manager-csi-live install-local-approver-policy test-local-approver-policy-live test-local-approver-policy-denial-live test-local-vault-pki-live test-helm-package test-kubernetes-signature-admission-live test-discovery-kubernetes-signature-admission-live test-release-policy verify-worker-image verify-discovery-image test-aws-kms-live test-google-cloud-kms-live test-credential-flow fuzz demo portfolio-test postgres-config postgres-up postgres-stop postgres-migrate postgres-test
 build:
 	env GOCACHE=$(CURDIR)/.cache/go-build go build -o bin/pqcscan ./cmd/pqcscan
 build-db:
@@ -15,6 +15,8 @@ build-credential-broker:
 	env GOCACHE=$(CURDIR)/.cache/go-build go build -o bin/pqcscan-credential-broker ./cmd/pqcscan-credential-broker
 build-collector-broker:
 	env GOCACHE=$(CURDIR)/.cache/go-build go build -o bin/pqcscan-collector-broker ./cmd/pqcscan-collector-broker
+build-enrollment-projector:
+	env GOCACHE=$(CURDIR)/.cache/go-build go build -o bin/pqcscan-enrollment-projector ./cmd/pqcscan-enrollment-projector
 test:
 	env GOCACHE=$(CURDIR)/.cache/go-build go test ./...
 test-local:
@@ -28,7 +30,7 @@ test-platform-builds:
 	env GOCACHE=$(CURDIR)/.cache/go-build GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go test -exec=true ./...
 	env GOCACHE=$(CURDIR)/.cache/go-build GOOS=windows GOARCH=arm64 CGO_ENABLED=0 go test -exec=true ./...
 test-workload-identity:
-	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 ./internal/transporttls ./internal/controlplane ./internal/controller ./internal/collector ./internal/worker ./internal/credentialbroker ./cmd/pqcscan-api ./cmd/pqcscan-controller ./cmd/pqcscan-collector ./cmd/pqcscan-collector-broker ./cmd/pqcscan-worker ./cmd/pqcscan-credential-broker -run 'Test(MTLS|GeneratedLocalCertificates|HTTPControlPlaneMTLS|HTTPLeaseAuthorizerMTLS|LoadWorkload|ServerRequiresMTLS|WorkerMTLS|CredentialBrokerMTLS|CollectorBroker|.*Lifecycle)' -v
+	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 ./internal/transporttls ./internal/controlplane ./internal/controller ./internal/collector ./internal/worker ./internal/credentialbroker ./internal/enrollment ./cmd/pqcscan-api ./cmd/pqcscan-controller ./cmd/pqcscan-collector ./cmd/pqcscan-collector-broker ./cmd/pqcscan-worker ./cmd/pqcscan-credential-broker ./cmd/pqcscan-enrollment-projector -run 'Test(MTLS|GeneratedLocalCertificates|HTTPControlPlaneMTLS|HTTPLeaseAuthorizerMTLS|LoadWorkload|ServerRequiresMTLS|WorkerMTLS|CredentialBrokerMTLS|CollectorBroker|Render|Command|.*Lifecycle)' -v
 test-certificate-lifecycle:
 	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 ./internal/transporttls ./internal/controlplane ./internal/controller ./cmd/pqcscan-api ./cmd/pqcscan-controller ./cmd/pqcscan-worker ./cmd/pqcscan-credential-broker -run 'Test(.*Lifecycle|LoadWorkloadIdentitySnapshot)' -v
 test-signing-custody:
