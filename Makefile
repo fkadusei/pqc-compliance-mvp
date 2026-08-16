@@ -1,4 +1,4 @@
-.PHONY: build build-db build-api build-worker build-controller build-collector build-credential-broker build-collector-broker test test-local test-governance test-discovery test-platform-builds test-workload-identity test-certificate-lifecycle test-signing-custody test-deployment-policy install-helm install-local-csi test-local-csi-live test-local-csi-contract install-local-cert-manager-csi test-local-cert-manager-csi-live install-local-approver-policy test-local-approver-policy-live test-local-approver-policy-denial-live test-helm-package test-kubernetes-signature-admission-live test-discovery-kubernetes-signature-admission-live test-release-policy verify-worker-image verify-discovery-image test-aws-kms-live test-google-cloud-kms-live test-credential-flow fuzz demo portfolio-test postgres-config postgres-up postgres-stop postgres-migrate postgres-test
+.PHONY: build build-db build-api build-worker build-controller build-collector build-credential-broker build-collector-broker test test-local test-governance test-discovery test-platform-builds test-workload-identity test-certificate-lifecycle test-signing-custody test-deployment-policy install-helm install-local-csi test-local-csi-live test-local-csi-contract install-local-cert-manager-csi test-local-cert-manager-csi-live install-local-approver-policy test-local-approver-policy-live test-local-approver-policy-denial-live test-local-vault-pki-live test-helm-package test-kubernetes-signature-admission-live test-discovery-kubernetes-signature-admission-live test-release-policy verify-worker-image verify-discovery-image test-aws-kms-live test-google-cloud-kms-live test-credential-flow fuzz demo portfolio-test postgres-config postgres-up postgres-stop postgres-migrate postgres-test
 build:
 	env GOCACHE=$(CURDIR)/.cache/go-build go build -o bin/pqcscan ./cmd/pqcscan
 build-db:
@@ -53,6 +53,8 @@ test-local-approver-policy-live: install-helm
 	./scripts/test-local-approver-policy.sh
 test-local-approver-policy-denial-live: install-helm
 	./scripts/test-local-approver-policy-denial.sh
+test-local-vault-pki-live: install-helm
+	./scripts/test-local-vault-pki.sh
 test-helm-package:
 	./scripts/test-helm-package.sh
 test-kubernetes-signature-admission-live:

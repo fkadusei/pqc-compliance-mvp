@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PQCScan Current Architecture V22</title>
+  <style>
+    :root{color-scheme:dark;background:#08111f;color:#e6edf7;font:16px system-ui,sans-serif}body{max-width:1180px;margin:auto;padding:32px}h1,h2{color:#9fe7ff}.meta,.note{color:#a7b5c8}.flow{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:28px 0}.node{border:1px solid #355171;border-radius:12px;padding:16px;background:#101f33}.done{border-color:#25b88a}.current{border-color:#e6b450}.planned{border-color:#75859a}.arrow{text-align:center;color:#6fd4ff;font-size:24px}.legend span{display:inline-block;margin-right:18px}.data{border-left:4px solid #6fd4ff;padding-left:14px}@media(max-width:800px){.flow{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <h1>PQCScan Current Architecture V22</h1>
+  <p class="meta">Version 0.36.0 · locally qualified external Vault PKI slice · 2026-08-16</p>
+  <p class="legend"><span>Green: built/local evidence</span><span>Amber: current edge</span><span>Gray: planned qualification</span></p>
+  <div class="flow">
+    <section class="node done"><h2>Governance</h2><p>Admin-owned tenant, asset, owner, schedule, policy, integration, role and network authority.</p></section>
+    <section class="node done"><h2>Discovery control plane</h2><p>Authenticated intake, immutable observations and intents, governed dispatch, controller, collector and broker contracts.</p></section>
+    <section class="node done"><h2>Workload request</h2><p>cert-manager CSI creates an on-node ECDSA P-384 key and role-bound CSR. Pinned approver enforces exact ServiceAccount, issuer and SPIFFE URI.</p></section>
+    <section class="node done"><h2>External local PKI</h2><p>Digest-pinned Vault authenticates an exact TokenRequest, signs through one path, returns public chain material, publishes a CRL and fails closed when unavailable.</p></section>
+  </div>
+  <p class="arrow">Governed authority → role-bound request → approval → external signing → public certificate and trust</p>
+  <div class="flow">
+    <section class="node done"><h2>Private-key boundary</h2><p>CA key remains inside disposable Vault memory. Test leaf keys go to /dev/null. No Kubernetes Secret contains a key.</p></section>
+    <section class="node done"><h2>Lifecycle evidence</h2><p>Two fresh identities, chain and URI verification, CRL revocation, signer-outage denial and cleanup are locally qualified.</p></section>
+    <section class="node current"><h2>CURRENT EDGE</h2><p>Mount the node-generated identity into real controller, collector and broker Pods; bind exact application enrollment and exercise automatic renewal plus recovery.</p></section>
+    <section class="node planned"><h2>Production qualification</h2><p>Approved HA PKI/KMS/HSM custody, audit, backup/unseal, multi-platform CSI, revocation telemetry, upgrades, failure drills and independent approval.</p></section>
+  </div>
+  <h2>Data flows</h2>
+  <p class="data">Control: administrator governance → Kubernetes ServiceAccount identity → exact approval policy → Vault role and ACL.</p>
+  <p class="data">Identity: on-node leaf key → public CSR → external Vault signer → public certificate/chain → read-only Pod mount. The leaf key never enters the control plane or a Kubernetes Secret.</p>
+  <p class="data">Revocation: public serial → Vault revocation → public CRL → verifier rejection. This local drill does not yet prove application-side revocation consumption.</p>
+  <p class="data">Scanning: enrolled workload → authenticated control plane/broker → governed target acquisition → read-only scanner → deterministic policy → signed result. Issuance does not create scan authority.</p>
+  <p class="note">Status boundary: Vault dev mode and Docker Desktop are evaluation-only. This diagram does not claim production readiness.</p>
+</body>
+</html>

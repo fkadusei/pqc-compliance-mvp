@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.36.0 - 2026-08-16
+
+- Added a disposable external local PKI drill using digest-pinned Vault 1.21.4 with verified TLS, tmpfs state, an internal ECDSA P-384 evaluation CA, exact Kubernetes TokenRequest authentication, separate short-lived TokenReview authority, one-path ACL, and a URI-only one-hour signing role.
+- Locally qualified two fresh exact-role public certificate issuances, chain and SPIFFE URI verification, public CRL revocation, signer-outage closure, cleanup, and absence of Kubernetes Secrets. Test leaf keys are sent to `/dev/null`; CA key custody remains inside disposable Vault memory.
+- Added bounded redacted failure classification, ADR 0074, Current Architecture V22, contracts, and synchronized architecture, threat, traceability, status, queue, roadmap, and validation records. CSI-mounted application enrollment, automatic renewal, application revocation enforcement, signer recovery, production custody, HA, OpenShift, and production qualification remain open.
+
 ## 0.35.0 - 2026-08-16
 
 - Pinned cert-manager approver-policy v0.27.0 by chart archive SHA-256 for the Docker Desktop profile, restricted its controller to cert-manager Issuer and ClusterIssuer signer names, and installed two replicas with a disruption budget and topology spread.
