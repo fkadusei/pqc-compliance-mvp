@@ -566,3 +566,31 @@ func TestCollectorTelemetryRecoveryMigrationIsImmutableAndSecretFree(t *testing.
 		}
 	}
 }
+
+func TestDistributedIngressRateMigrationIsTenantIsolatedAndSecretFree(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(migrations) < 22 {
+		t.Fatalf("expected distributed ingress rate migration, got %d", len(migrations))
+	}
+	body := migrations[21].body
+	for _, fragment := range []string{
+		"discovery_ingress_rate_windows",
+		"PRIMARY KEY (organization_id, integration_id)",
+		"request_count integer",
+		"FORCE ROW LEVEL SECURITY",
+		"GRANT SELECT, INSERT, UPDATE ON discovery_ingress_rate_windows TO pqcscan_app",
+		"REVOKE DELETE, TRUNCATE, REFERENCES, TRIGGER ON discovery_ingress_rate_windows FROM pqcscan_app",
+	} {
+		if !strings.Contains(body, fragment) {
+			t.Errorf("distributed ingress rate migration is missing %q", fragment)
+		}
+	}
+	for _, forbidden := range []string{"private_key", "secret", "signature", "provider_payload", "raw_body", "repository_id", "asset_id"} {
+		if strings.Contains(strings.ToLower(body), forbidden) {
+			t.Errorf("distributed ingress rate migration persists forbidden material through %q", forbidden)
+		}
+	}
+}

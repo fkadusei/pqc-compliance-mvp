@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PQCScan Current Architecture V12</title>
+  <style>
+    :root{color-scheme:light dark;--bg:#09111f;--card:#132038;--line:#516b92;--text:#edf4ff;--muted:#aabbd3;--built:#22c55e;--edge:#f59e0b;--risk:#ef4444}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,sans-serif}main{max-width:1320px;margin:auto;padding:32px}
+    h1{margin:0 0 6px;font-size:30px}p{color:var(--muted)}.meta{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0}.tag{border:1px solid var(--line);border-radius:999px;padding:5px 10px}
+    .flow{display:grid;grid-template-columns:repeat(7,1fr);gap:14px;align-items:stretch;margin:28px 0}.node{background:var(--card);border:1px solid var(--line);border-top:5px solid var(--built);border-radius:12px;padding:15px;position:relative}.node:not(:last-child):after{content:"→";position:absolute;right:-13px;top:45%;z-index:2;color:#93c5fd;font-size:21px}
+    .node h2{font-size:16px;margin:0 0 8px}.node ul{margin:0;padding-left:18px;color:var(--muted)}.lanes{display:grid;grid-template-columns:1fr 1fr;gap:18px}.lane{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}.lane h2{margin-top:0}.guard{border-left:5px solid var(--risk)}.next{border-left:5px solid var(--edge)}
+    @media(max-width:1100px){.flow{grid-template-columns:1fr}.node:not(:last-child):after{content:"↓";right:50%;top:auto;bottom:-20px}.lanes{grid-template-columns:1fr}}
+  </style>
+</head>
+<body><main>
+  <h1>PQCScan Current Architecture V12</h1>
+  <p>Version 0.29.0 · distributed webhook admission and the bounded secret-rotation contract are locally qualified; packaging, enrollment, and high availability are the current edge.</p>
+  <div class="meta"><span class="tag">GREEN requires deterministic complete evidence</span><span class="tag">Private-key bodies prohibited</span><span class="tag">PostgreSQL forced RLS</span><span class="tag">Secret values never enter route state</span></div>
+
+  <section class="flow" aria-label="Authenticated webhook to deterministic posture data flow">
+    <article class="node"><h2>1. Admin governance</h2><ul><li>Exact route and repository mapping</li><li>Tenant, integration, asset</li><li>Versioned secret references</li></ul></article>
+    <article class="node"><h2>2. Secret custody</h2><ul><li>Active plus one previous</li><li>Maximum 24-hour overlap</li><li>Fresh memory-only secret copy</li></ul></article>
+    <article class="node"><h2>3. HMAC boundary</h2><ul><li>Exact SHA-256 body signature</li><li>Unique JSON and fixed event</li><li>Provider cannot choose authority</li></ul></article>
+    <article class="node"><h2>4. Distributed admission</h2><ul><li>Organization plus integration key</li><li>Atomic PostgreSQL counter</li><li>Replica-shared fixed window</li></ul></article>
+    <article class="node"><h2>5. Immutable intake</h2><ul><li>NEW / CHANGED / UNCHANGED</li><li>Observation and pending intent</li><li>Replay and chronology checks</li></ul></article>
+    <article class="node"><h2>6. Governed execution</h2><ul><li>Schedule, controller, collector</li><li>Broker and worker authority</li><li>Closed coverage and recovery</li></ul></article>
+    <article class="node"><h2>7. Deterministic posture</h2><ul><li>Normalized CBOM and findings</li><li>Versioned policy only</li><li>RED / YELLOW / GREEN / GRAY</li></ul></article>
+  </section>
+
+  <section class="lanes">
+    <article class="lane"><h2>Built and locally qualified</h2><p>Provider-neutral rate and webhook-secret resolver contracts, strict route schema 2.0.0, bounded active/previous rotation, expired and unavailable custody closure, PostgreSQL migration 022, forced RLS, exact concurrent limit enforcement, integration isolation, and rollback failure closure.</p><p>The concrete <code>development_file</code> resolver is evaluation-only. It is not approved production custody.</p></article>
+    <article class="lane next"><h2>CURRENT EDGE</h2><p><strong>Collector/controller production packaging, enrollment, and high availability.</strong></p><ul><li>Signed deployable workloads</li><li>Approved workload issuer and enrollment</li><li>Broker peer identity</li><li>Multi-replica upgrade and recovery evidence</li></ul></article>
+    <article class="lane guard"><h2>Trust boundary</h2><p>HMAC authentication occurs before tenant quota. Tenant and integration come from operator governance, never the webhook body. Secret values, request bodies, signatures, repository IDs, and assets are absent from rate storage. Custody, clock, and rate-store failures fail closed. Unknown, stale, failed, partial, or unauthenticated evidence cannot become GREEN.</p></article>
+    <article class="lane"><h2>Production qualification still open</h2><p>Concrete managed and portable on-premises webhook-secret custody; authenticated rotation, emergency revocation, telemetry, and audit correlation; collector/controller/broker packaging and peer identity; approved workload issuance; authenticated telemetry transport; multiple-replica HA; live GitHub denial/rotation/egress; OIDC/SAML; Kubernetes/OpenShift site qualification; and independent release approval.</p></article>
+  </section>
+</main></body></html>

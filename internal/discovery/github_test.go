@@ -6,17 +6,35 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 )
 
 var githubTestSecret = []byte("0123456789abcdef0123456789abcdef")
+var githubPreviousSecret = []byte("abcdef0123456789abcdef0123456789")
+
+func githubTestSecretReferences() []WebhookSecretReference {
+	return []WebhookSecretReference{{Reference: "devfile://github/main/v2", Version: "v2",
+		NotBefore: time.Date(2026, 8, 15, 21, 0, 0, 0, time.UTC), NotAfter: time.Date(2026, 8, 16, 21, 0, 0, 0, time.UTC)}}
+}
+
+func githubTestSecretResolver(t *testing.T, values map[string][]byte) WebhookSecretResolver {
+	t.Helper()
+	resolver, err := NewDevelopmentWebhookSecretResolver(values)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(resolver.Destroy)
+	return resolver
+}
 
 func githubTestAdapter(t *testing.T) *GitHubAdapter {
 	t.Helper()
 	adapter, err := NewGitHubAdapter([]GitHubHook{{RouteID: "hook-main", OrganizationID: "org-a", IntegrationID: "github-app-a",
-		Secret: githubTestSecret, Repositories: []GitHubRepositoryMapping{{InstallationID: 42, ProviderRepositoryID: 9001,
-			ProviderRepositoryName: "acme/service", AssetID: "service-a", RepositoryID: "github:acme/service"}}}})
+		SecretReferences: githubTestSecretReferences(), Repositories: []GitHubRepositoryMapping{{InstallationID: 42, ProviderRepositoryID: 9001,
+			ProviderRepositoryName: "acme/service", AssetID: "service-a", RepositoryID: "github:acme/service"}}}},
+		githubTestSecretResolver(t, map[string][]byte{"devfile://github/main/v2": githubTestSecret}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,9 +101,46 @@ func signedGitHubDelivery(body []byte) ProviderDelivery {
 
 func TestGitHubAdapterRejectsInvalidConfiguration(t *testing.T) {
 	_, err := NewGitHubAdapter([]GitHubHook{{RouteID: "hook-main", OrganizationID: "org-a", IntegrationID: "github-app-a",
-		Secret: []byte("short"), Repositories: []GitHubRepositoryMapping{{InstallationID: 42, ProviderRepositoryID: 9001,
-			ProviderRepositoryName: "acme/service", AssetID: "service-a", RepositoryID: "github:acme/service"}}}})
+		SecretReferences: nil, Repositories: []GitHubRepositoryMapping{{InstallationID: 42, ProviderRepositoryID: 9001,
+			ProviderRepositoryName: "acme/service", AssetID: "service-a", RepositoryID: "github:acme/service"}}}},
+		githubTestSecretResolver(t, map[string][]byte{"devfile://github/main/v2": githubTestSecret}))
 	if err == nil {
-		t.Fatal("expected short secret to be rejected")
+		t.Fatal("expected missing secret authority to be rejected")
+	}
+}
+
+func TestGitHubAdapterSupportsBoundedRotationAndFailsClosed(t *testing.T) {
+	now := time.Date(2026, 8, 15, 22, 0, 0, 0, time.UTC)
+	references := []WebhookSecretReference{
+		{Reference: "devfile://github/main/v2", Version: "v2", NotBefore: now.Add(-time.Hour), NotAfter: now.Add(24 * time.Hour)},
+		{Reference: "devfile://github/main/v1", Version: "v1", NotBefore: now.Add(-24 * time.Hour), NotAfter: now.Add(time.Hour)},
+	}
+	resolver := githubTestSecretResolver(t, map[string][]byte{
+		"devfile://github/main/v2": githubTestSecret, "devfile://github/main/v1": githubPreviousSecret,
+	})
+	adapter, err := NewGitHubAdapter([]GitHubHook{{RouteID: "hook-main", OrganizationID: "org-a", IntegrationID: "github-app-a",
+		SecretReferences: references, Repositories: []GitHubRepositoryMapping{{InstallationID: 42, ProviderRepositoryID: 9001,
+			ProviderRepositoryName: "acme/service", AssetID: "service-a", RepositoryID: "github:acme/service"}}}}, resolver)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := githubTestBody()
+	previous := ProviderDelivery{RouteID: "hook-main", ID: "delivery-old", EventType: "push",
+		Signature: githubTestSignature(githubPreviousSecret, body), Body: body}
+	if _, err := adapter.AuthenticateAndMap(context.Background(), previous, now); err != nil {
+		t.Fatalf("overlapping previous secret rejected: %v", err)
+	}
+	if _, err := adapter.AuthenticateAndMap(context.Background(), previous, now.Add(2*time.Hour)); !errors.Is(err, ErrProviderAuthentication) {
+		t.Fatalf("expired previous secret error=%v", err)
+	}
+	missing, err := NewGitHubAdapter([]GitHubHook{{RouteID: "hook-main", OrganizationID: "org-a", IntegrationID: "github-app-a",
+		SecretReferences: references[:1], Repositories: []GitHubRepositoryMapping{{InstallationID: 42, ProviderRepositoryID: 9001,
+			ProviderRepositoryName: "acme/service", AssetID: "service-a", RepositoryID: "github:acme/service"}}}},
+		WebhookSecretResolverFunc(func(context.Context, string) ([]byte, error) { return nil, errors.New("provider detail SECRET-CANARY") }))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := missing.AuthenticateAndMap(context.Background(), signedGitHubDelivery(body), now); !errors.Is(err, ErrWebhookSecretUnavailable) || strings.Contains(err.Error(), "CANARY") {
+		t.Fatalf("custody failure was not closed: %v", err)
 	}
 }

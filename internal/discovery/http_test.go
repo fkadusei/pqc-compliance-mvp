@@ -23,6 +23,12 @@ type ingressStore struct {
 	lastRecord Observation
 }
 
+type failingRateAuthority struct{ err error }
+
+func (authority failingRateAuthority) Allow(context.Context, SourceIdentity, time.Time, int, time.Duration) (RateDecision, error) {
+	return RateDecision{}, authority.err
+}
+
 func (store *ingressStore) AcceptAssetObservation(ctx context.Context, organizationID string, observation Observation, acceptedAt time.Time) (DurableAcceptance, error) {
 	if store.entered != nil {
 		store.enterOnce.Do(func() { close(store.entered) })
@@ -45,7 +51,8 @@ func (store *ingressStore) AcceptAssetObservation(ctx context.Context, organizat
 func newIngressForTest(t *testing.T, store *ingressStore, now time.Time, maxInFlight, rateLimit int) http.Handler {
 	t.Helper()
 	ingress, err := NewHTTPIngress(IngressConfig{Adapters: map[string]ProviderAdapter{"github": githubTestAdapter(t)}, Store: store,
-		Clock: func() time.Time { return now }, MaxInFlight: maxInFlight, RateLimit: rateLimit, RateWindow: time.Minute})
+		Clock: func() time.Time { return now }, MaxInFlight: maxInFlight, RateLimit: rateLimit, RateWindow: time.Minute,
+		RateAuthority: NewMemoryRateAuthority()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -164,5 +171,32 @@ func TestHTTPIngressClosesStoreFailuresAndMapsObservationConflicts(t *testing.T)
 		if response.Code != test.status || !strings.Contains(response.Body.String(), test.code) || strings.Contains(response.Body.String(), "database canary") {
 			t.Fatalf("status=%d body=%s", response.Code, response.Body.String())
 		}
+	}
+}
+
+func TestHTTPIngressClosesRateAuthorityFailure(t *testing.T) {
+	now := time.Date(2026, 8, 15, 22, 0, 0, 0, time.UTC)
+	store := &ingressStore{}
+	ingress, err := NewHTTPIngress(IngressConfig{Adapters: map[string]ProviderAdapter{"github": githubTestAdapter(t)}, Store: store,
+		Clock: func() time.Time { return now }, MaxInFlight: 1, RateLimit: 10, RateWindow: time.Minute,
+		RateAuthority: failingRateAuthority{err: errors.New("RATE-SECRET-CANARY")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	mux := http.NewServeMux()
+	mux.Handle("POST /v1/discovery/providers/{provider}/{hook_id}", ingress)
+	response := httptest.NewRecorder()
+	mux.ServeHTTP(response, githubIngressRequest(githubTestBody(), githubTestSecret, "delivery-1"))
+	if response.Code != http.StatusServiceUnavailable || !strings.Contains(response.Body.String(), "ingress_unavailable") ||
+		strings.Contains(response.Body.String(), "CANARY") || store.calls != 0 {
+		t.Fatalf("status=%d calls=%d body=%s", response.Code, store.calls, response.Body.String())
+	}
+}
+
+func TestHTTPIngressRequiresExplicitRateAuthority(t *testing.T) {
+	_, err := NewHTTPIngress(IngressConfig{Adapters: map[string]ProviderAdapter{"github": githubTestAdapter(t)},
+		Store: &ingressStore{}, MaxInFlight: 1, RateLimit: 1, RateWindow: time.Minute})
+	if err == nil {
+		t.Fatal("missing distributed or explicit evaluation rate authority was accepted")
 	}
 }
