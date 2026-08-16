@@ -4,6 +4,7 @@
 
 - Extended the tag-only discovery release matrix to the fixed collector-broker image with Linux AMD64/ARM64 builds, SPDX SBOM, maximum provenance, GitHub OIDC Cosign v3 signing, exact role claims, and immediate verification.
 - Added an independent broker admission policy and verifier, and tightened every discovery image glob to exact `repository@sha256:` form so the collector prefix cannot accidentally admit the collector-broker repository.
+- Published, signed, independently verified, and locally admitted all three `v0.38.0` discovery images with unavailable-digest and unrelated-repository denial evidence.
 - Extended the secret-safe live admission harness to require controller, collector, and broker digests together. Added ADR 0076, Current Architecture V24, synchronized governance records, and cloud-free validation. Publishing, independent verification, and live broker admission remain open.
 
 ## 0.37.0 - 2026-08-16
