@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added governed continuous-discovery dispatch with append-only per-asset repository/policy/rules/evidence/execution configuration, exact current asset/owner and active compatible policy resolution, one immutable deterministic `ScanJob` or fixed closed rejection per intent, SHA3-384 duplicate identity, forced RLS, immutable audit, retry-safe concurrency, migration 016, cloud-free adversarial/race coverage, and a Docker-local PostgreSQL lifecycle gate. Provider observations remain unable to choose job authority, credentials, URLs, paths, or policy.
+
 - Added a versioned project-governance and drift-control foundation: authoritative charter/status/traceability documents, synchronized Current Architecture V3, a recovered and synchronized four-tab production-architecture companion, decomposed implementation-versus-production-qualification TODOs, expanded repository instructions, two validated repository-local development skills, a portable governance test, an explicit CI/Make gate, and ADR 0058. Skills define procedures and link to repository truth rather than duplicating evolving architecture facts.
 
 - Added continuous-discovery durability with immutable forced-RLS PostgreSQL observations, verified normalized records, tenant/asset serialization, exact delivery replay, deterministic chronology, and an atomic immutable `PENDING` scan-intent outbox for `NEW`/`CHANGED` only. The durable path stores no raw provider body, credential, clone URL, source code, or private key and does not create underspecified scan jobs. Provider webhook verification, governed intent dispatch, rate limits, and later lifecycle states remain follow-up work.
