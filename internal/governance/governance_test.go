@@ -48,6 +48,7 @@ func forbidText(t *testing.T, name, contents string, forbidden ...string) {
 func TestGovernanceSourceOfTruth(t *testing.T) {
 	root := repositoryRoot(t)
 	requiredFiles := []string{
+		"BACKLOG.md",
 		"docs/PROJECT_CHARTER.md",
 		"docs/STATUS.md",
 		"docs/TRACEABILITY.md",
@@ -227,6 +228,21 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 		"Live managed signing-provider qualification",
 		"Live Kubernetes and OpenShift qualification",
 		"Production operations and release approval",
+		"Enterprise policy-management lifecycle (`PQC-026`–`PQC-031`)",
+		"Cryptographic TrustStore/KeyStore inventory (`PQC-032`–`PQC-036`)",
+		"Standards-based exports (`PQC-037`–`PQC-040`)",
+	)
+
+	backlog := readFile(t, root, "BACKLOG.md")
+	for _, id := range []string{"PQC-026", "PQC-027", "PQC-028", "PQC-029", "PQC-030", "PQC-031", "PQC-032", "PQC-033", "PQC-034", "PQC-035", "PQC-036", "PQC-037", "PQC-038", "PQC-039", "PQC-040"} {
+		requireText(t, "BACKLOG.md", backlog, id)
+	}
+	requireText(t, "BACKLOG.md", backlog,
+		"private-key bodies",
+		"Windows certificate-store and CNG/CSP collector",
+		"Export CycloneDX 1.6 CBOM",
+		"Export SARIF 2.1.0",
+		"deterministic policy composition and precedence",
 	)
 
 	traceability := readFile(t, root, "docs/TRACEABILITY.md")
@@ -241,6 +257,9 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 		"Authenticated repository collector and broker peer",
 		"Collector telemetry and governed failed-run recovery",
 		"Distributed webhook admission and secret rotation",
+		"Enterprise policy management",
+		"Cryptographic-store inventory",
+		"Standards-based exports",
 		"Built and cloud-free tested",
 		"Built and locally qualified",
 	)

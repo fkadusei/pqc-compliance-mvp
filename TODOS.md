@@ -2,6 +2,8 @@
 
 This is the maintained execution queue. `BACKLOG.md` contains the longer product backlog; this file records the intended build order and acceptance gates.
 
+The discussions on enterprise policy management, cryptographic stores, and standard-format interoperability are retained as stable backlog items `PQC-026` through `PQC-040`. They are planned work, not the current execution edge, and must not be marked complete through a contract, mock, or partial adapter alone.
+
 ## Completed baseline
 
 - [x] v0.1 executable Go CLI, repository scanner, CryptoDB, CBOM, JSON/HTML reports
@@ -76,6 +78,9 @@ This is the maintained execution queue. `BACKLOG.md` contains the longer product
 - [ ] **P1: Signed CryptoDB and policy bundles.** Use the approved hybrid/PQC signature strategy, content digests, rollback protection, staged activation, and offline verification.
 - [ ] **P1: Bounded operation dataflow extensions.** Add reviewed language-specific propagation for KDF salt/PRF/work factors, MAC truncation, AEAD nonce flow, certificate extended-key usage, and wrapper APIs without executing target code or converting uncertainty to GREEN.
 - [ ] **P1: Production external evidence lifecycle.** Add importer workload identity/signatures, asynchronous quarantine and DLP, rate/retention limits, reviewed vendor adapters, comparable-coverage certification, portfolio query projections, and source badges without weakening native signed results.
+- [ ] **P1: Enterprise policy-management lifecycle (`PQC-026`–`PQC-031`).** Build deterministic composition/precedence, authenticated lifecycle APIs, assignments, expiring approved exceptions, signed/offline distribution, impact preview, and reviewed policy packs. The immutable registration-only profile remains the current foundation.
+- [ ] **P1: Cryptographic TrustStore/KeyStore inventory (`PQC-032`–`PQC-036`).** Build provider-neutral safe observations, public TrustStore collectors, opaque/in-place KeyStore adapters, native Windows certificate/CNG/CSP inventory, governed relationships, and continuous change detection without ingesting private-key bodies or credentials.
+- [ ] **P1: Standards-based exports (`PQC-037`–`PQC-040`).** Add CycloneDX 1.6 CBOM and SARIF 2.1.0 export first, then governed signed envelopes and demand-driven projections. Existing PQCScan/SARIF/CycloneDX support is import-only except native PQCScan JSON/HTML output.
 - [ ] **P1: Windows local credential-broker transport.** The full project cross-compiles for Windows and the provider-neutral verifier/listener seams are reserved. Implement an explicit named-pipe adapter with service-SID mutual authentication, restrictive SDDL, first-instance and remote-client protections, generic errors, no Unix fallback, and real Windows adversarial CI before claiming runtime support. See `docs/WINDOWS_SUPPORT.md`.
 
 ## Architecture guardrail — completed foundation only
