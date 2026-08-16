@@ -2,7 +2,7 @@
 
 ## Scope
 
-PQCScan uses portable TLS 1.3 mutual authentication for runners and credential brokers. The certificate identifies the organization and workload; PostgreSQL authorization still decides what that identity may do. This does not replace administrator OIDC, result-signing keys, GitHub App signing keys, or database authorization.
+PQCScan uses portable TLS 1.3 mutual authentication for runners, credential brokers, and discovery controllers. The certificate identifies the organization and workload; PostgreSQL authorization still decides what that identity may do. This does not replace administrator OIDC, result-signing keys, GitHub App signing keys, or database authorization.
 
 The certificate-lifecycle foundation can reload complete certificate, private-key, trust-bundle, and enrollment-registry snapshots without restarting the API, worker, or credential broker. `transporttls.ConfigSource` is provider neutral: a production adapter may obtain a renewed SVID from SPIRE, cert-manager, Vault, a cloud private CA, or an enterprise PKI. The included `FileClientSource` and `FileServerSource` only read atomically replaced files; they do not issue certificates.
 
@@ -31,7 +31,13 @@ Credential-broker URI SAN:
 spiffe://pqcscan.example/organizations/example-org/credential-brokers/credential-broker-001
 ```
 
-A workload certificate must have client-auth extended-key usage and exactly one canonical SPIFFE URI SAN. DNS, IP, and email SANs are rejected. The registry contains the lowercase SHA-384 fingerprint of the exact DER certificate. Roles are derived from the SPIFFE path: runners receive only `runner`, and credential brokers receive only `credential-broker`.
+Discovery controller:
+
+```text
+spiffe://pqcscan.example/organizations/example-org/discovery-controllers/discovery-controller-001
+```
+
+A workload certificate must have client-auth extended-key usage and exactly one canonical SPIFFE URI SAN. DNS, IP, and email SANs are rejected. The registry contains the lowercase SHA-384 fingerprint of the exact DER certificate. Roles are derived from the SPIFFE path: runners receive only `runner`, credential brokers receive only `credential-broker`, and discovery controllers receive only `discovery-controller`.
 
 To calculate the enrollment fingerprint with OpenSSL:
 
@@ -44,7 +50,7 @@ Use the first 96-character lowercase hexadecimal value. Do not use a private-key
 
 ## Control-plane profile
 
-Begin with `config/api-user-credentials.example.json` and `config/api-workload-identities.example.json`. The static credential file may contain local administrator users only when mTLS workloads are enabled; static runner or broker credentials make startup fail.
+Begin with `config/api-user-credentials.example.json` and `config/api-workload-identities.example.json`. The static credential file may contain local administrator users only when mTLS workloads are enabled; any static runner, broker, or controller credential makes startup fail.
 
 Configure all four material paths together:
 
@@ -63,11 +69,11 @@ PQC_API_TLS_REFRESH_BEFORE_SECONDS        default 300; 1..86400
 PQC_API_TLS_MAX_STALENESS_SECONDS         default 120; 1..86400
 ```
 
-The API requests a verified client certificate and chooses a complete current server TLS snapshot for each new handshake. Certificate-free TLS is permitted only because administrator authentication is a separate adapter; every runner and broker route still requires a currently enrolled certificate.
+The API requests a verified client certificate and chooses a complete current server TLS snapshot for each new handshake. Certificate-free TLS is permitted only because administrator authentication is a separate adapter; every runner, broker, and controller workload route still requires a currently enrolled certificate.
 
 ## Worker and broker profiles
 
-Use `config/worker.mtls.example.json` and `config/credential-broker.mtls.example.json`. Both select `mtls`, omit `token_file`, and provide the client certificate, private key, control-plane CA, exact TLS server name, exact expected SPIFFE ID, and the three lifecycle timings.
+Use `config/worker.mtls.example.json`, `config/credential-broker.mtls.example.json`, or `config/controller.mtls.example.json`. Each selects `mtls`, omits `token_file`, and provides the client certificate, private key, control-plane CA, exact TLS server name, exact expected server SPIFFE ID, and the three lifecycle timings.
 
 The client reloads a complete validated snapshot before a new connection when the interval elapses or the certificate approaches expiry. The SPIFFE identity is pinned and cannot change during renewal. The client refuses plaintext, bearer fallback, ambient proxy routing, redirects, invalid server authority, TLS below 1.3, public/symlink private keys, group/other-writable trust files, wrong-purpose certificates, and incomplete renewal material.
 

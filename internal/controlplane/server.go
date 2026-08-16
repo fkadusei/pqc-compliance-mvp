@@ -129,6 +129,7 @@ func NewServer(config Config) (*Server, error) {
 	mux.Handle("POST /v1/discovery/dispatch", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.dispatchNextScanIntent)))
 	mux.Handle("POST /v1/assets/{asset_id}/discovery-lifecycle-configs", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.registerDiscoveryLifecycleConfig)))
 	mux.Handle("POST /v1/discovery/lifecycle/reconcile", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.reconcileNextDiscoveryLifecycle)))
+	mux.Handle("POST /v1/controller/discovery/lifecycle/reconcile", server.authorize(RoleDiscoveryController, PrincipalDiscoveryController, http.HandlerFunc(server.reconcileNextDiscoveryLifecycleForController)))
 	mux.Handle("POST /v1/assets/{asset_id}/discovery-retirements", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.retireDiscoveryAsset)))
 	mux.Handle("POST /v1/scan-jobs", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.createJob)))
 	mux.Handle("POST /v1/scan-jobs/{job_id}/cancel", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.cancelJob)))
@@ -516,6 +517,24 @@ func (s *Server) reconcileNextDiscoveryLifecycle(writer http.ResponseWriter, req
 		return
 	}
 	record, err := s.store.ReconcileNextDiscoveryLifecycle(request.Context(), principal.OrganizationID, s.clock().UTC())
+	if err != nil {
+		s.writeStoreError(writer, request, err)
+		return
+	}
+	writeJSON(writer, http.StatusOK, record)
+}
+
+func (s *Server) reconcileNextDiscoveryLifecycleForController(writer http.ResponseWriter, request *http.Request) {
+	principal := principalFrom(request)
+	var body struct{}
+	if err := s.decodeJSON(writer, request, &body); err != nil {
+		return
+	}
+	record, err := s.store.ReconcileNextDiscoveryLifecycle(request.Context(), principal.OrganizationID, s.clock().UTC())
+	if errors.Is(err, postgres.ErrNoLifecycleTransitionAvailable) {
+		writer.WriteHeader(http.StatusNoContent)
+		return
+	}
 	if err != nil {
 		s.writeStoreError(writer, request, err)
 		return

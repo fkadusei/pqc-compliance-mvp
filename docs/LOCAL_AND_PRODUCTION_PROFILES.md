@@ -9,6 +9,7 @@ PQCScan keeps one set of versioned jobs, lease authority, scanner behavior, norm
 - The deterministic PQC, classical-security, standards, evidence, and readiness rules.
 - The worker acquisition, private workspace, quotas, cleanup, signing, outbox, heartbeat, cancellation, and upload flow.
 - Lease-capability validation, SHA3-384 digest-only persistence, bounded redemption, tenant isolation, and audit decisions.
+- The administrator-governed expected-evidence lifecycle and narrow one-organization discovery-controller reconciliation contract.
 - Exact-retry and replay/idempotency behavior.
 
 ## Fast local profile — no production services
@@ -42,7 +43,7 @@ Production replaces development edges as follows:
 
 | Development/local adapter | Production adapter |
 |---|---|
-| Private static bearer files | OIDC for users; implemented TLS 1.3 mTLS for workers and brokers with approved PKI/SPIFFE lifecycle |
+| Private static bearer files | OIDC for users; implemented TLS 1.3 mTLS for workers, brokers, and discovery controllers with approved PKI/SPIFFE lifecycle |
 | Loopback HTTP and mutually UID/GID-authenticated Unix socket | Same-host dedicated-UID Unix peer credentials, or authenticated encrypted service transport with workload identity and network policy across hosts |
 | Development file signing | Non-exportable KMS, HSM, Vault, or platform-keystore signing |
 | Stdout/test audit | Durable append-only centralized audit with alerting and retention |

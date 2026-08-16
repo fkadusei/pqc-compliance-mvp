@@ -287,12 +287,13 @@ func (f *fakeStore) AcceptHybridResult(_ context.Context, organizationID string,
 }
 
 type testAPI struct {
-	server      *Server
-	store       *fakeStore
-	adminToken  string
-	runnerToken string
-	brokerToken string
-	now         time.Time
+	server          *Server
+	store           *fakeStore
+	adminToken      string
+	runnerToken     string
+	brokerToken     string
+	controllerToken string
+	now             time.Time
 }
 
 func newTestAPI(t *testing.T) testAPI {
@@ -300,10 +301,12 @@ func newTestAPI(t *testing.T) testAPI {
 	adminToken := strings.Repeat("a", 32)
 	runnerToken := strings.Repeat("r", 32)
 	brokerToken := strings.Repeat("b", 32)
+	controllerToken := strings.Repeat("c", 32)
 	authenticator, err := NewStaticAuthenticator([]StaticCredential{
 		{Token: adminToken, Principal: Principal{OrganizationID: "org-001", Subject: "user-001", Type: PrincipalUser, Roles: []string{RoleOrganizationAdmin}}},
 		{Token: runnerToken, Principal: Principal{OrganizationID: "org-001", Subject: "runner-001", Type: PrincipalRunner, Roles: []string{RoleRunner}}},
 		{Token: brokerToken, Principal: Principal{OrganizationID: "org-001", Subject: "broker-001", Type: PrincipalCredentialBroker, Roles: []string{RoleCredentialBroker}}},
+		{Token: controllerToken, Principal: Principal{OrganizationID: "org-001", Subject: "controller-001", Type: PrincipalDiscoveryController, Roles: []string{RoleDiscoveryController}}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -316,7 +319,7 @@ func newTestAPI(t *testing.T) testAPI {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return testAPI{server: server, store: store, adminToken: adminToken, runnerToken: runnerToken, brokerToken: brokerToken, now: now}
+	return testAPI{server: server, store: store, adminToken: adminToken, runnerToken: runnerToken, brokerToken: brokerToken, controllerToken: controllerToken, now: now}
 }
 
 func TestAuthenticationAndAuthorizationBoundaries(t *testing.T) {
@@ -610,6 +613,34 @@ func TestDiscoveryLifecycleAPIDerivesTenantActorAndServerTime(t *testing.T) {
 	response = performJSON(t, api.server, http.MethodPost, "/v1/assets/payments/discovery-retirements", api.adminToken, retirement)
 	if response.Code != http.StatusBadRequest {
 		t.Fatalf("retirement path substitution status=%d body=%s", response.Code, response.Body.String())
+	}
+}
+
+func TestDiscoveryControllerRouteHasNarrowWorkloadAuthority(t *testing.T) {
+	api := newTestAPI(t)
+	api.store.lifecycleRecord = discovery.LifecycleEventRecord{Event: discovery.LifecycleEvent{SchemaVersion: discovery.LifecycleEventSchemaVersion,
+		OrganizationID: "org-001", AssetID: "payments", ConfigVersion: 1, State: discovery.VisibilityStale,
+		Reason: discovery.ReasonFreshnessExpired, BasisAt: api.now.Add(-3 * time.Hour), EffectiveAt: api.now.Add(-time.Hour)},
+		Digest: "sha3-384:" + strings.Repeat("a", 96), RecordedAt: api.now, RecordedBy: discovery.LifecycleSystemActorID}
+	response := performJSON(t, api.server, http.MethodPost, "/v1/controller/discovery/lifecycle/reconcile", api.controllerToken, map[string]any{})
+	if response.Code != http.StatusOK || api.store.lifecycleOrg != "org-001" || !api.store.lifecycleAt.Equal(api.now) {
+		t.Fatalf("controller status=%d org=%q body=%s", response.Code, api.store.lifecycleOrg, response.Body.String())
+	}
+	for _, token := range []string{api.adminToken, api.runnerToken, api.brokerToken} {
+		response = performJSON(t, api.server, http.MethodPost, "/v1/controller/discovery/lifecycle/reconcile", token, map[string]any{})
+		if response.Code != http.StatusForbidden {
+			t.Fatalf("role confusion status=%d body=%s", response.Code, response.Body.String())
+		}
+	}
+	response = performJSON(t, api.server, http.MethodPost, "/v1/assets/payments/discovery-retirements", api.controllerToken,
+		discovery.RetirementRequest{SchemaVersion: discovery.RetirementSchemaVersion, RequestID: "retire-001", AssetID: "payments", ReasonCode: discovery.RetirementDecommissioned, EffectiveAt: api.now})
+	if response.Code != http.StatusForbidden {
+		t.Fatalf("controller retirement status=%d body=%s", response.Code, response.Body.String())
+	}
+	api.store.lifecycleErr = postgres.ErrNoLifecycleTransitionAvailable
+	response = performJSON(t, api.server, http.MethodPost, "/v1/controller/discovery/lifecycle/reconcile", api.controllerToken, map[string]any{})
+	if response.Code != http.StatusNoContent || response.Body.Len() != 0 {
+		t.Fatalf("empty status=%d body=%s", response.Code, response.Body.String())
 	}
 }
 

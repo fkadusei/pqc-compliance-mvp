@@ -1,0 +1,24 @@
+{
+  "schema_version": "1.0.0",
+  "control_plane": {
+    "base_url": "http://127.0.0.1:8080",
+    "expected_organization_id": "example-org",
+    "allow_plaintext_loopback": true,
+    "authentication": "development_bearer",
+    "token_file": "/absolute/private/path/.controller-token",
+    "request_timeout_seconds": 30,
+    "max_response_bytes": 65536
+  },
+  "controller": {
+    "poll_interval_milliseconds": 5000,
+    "initial_error_backoff_milliseconds": 1000,
+    "maximum_error_backoff_milliseconds": 60000,
+    "shutdown_grace_seconds": 30,
+    "shutdown_abort_wait_seconds": 5,
+    "max_consecutive_errors": 10
+  },
+  "health": {
+    "listen_address": "127.0.0.1:9091",
+    "allow_non_loopback": false
+  }
+}

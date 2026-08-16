@@ -9,6 +9,10 @@
     {
       "spiffe_id": "spiffe://pqcscan.example/organizations/example-org/credential-brokers/credential-broker-001",
       "certificate_sha384": "replace-with-96-lowercase-hex-characters-from-the-exact-broker-certificate"
+    },
+    {
+      "spiffe_id": "spiffe://pqcscan.example/organizations/example-org/discovery-controllers/discovery-controller-001",
+      "certificate_sha384": "replace-with-96-lowercase-hex-characters-from-the-exact-controller-certificate"
     }
   ]
 }
