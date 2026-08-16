@@ -1,0 +1,36 @@
+{
+  "schema_version": "1.0.0",
+  "control_plane": {
+    "base_url": "http://127.0.0.1:8080",
+    "expected_organization_id": "example-org",
+    "allow_plaintext_loopback": true,
+    "authentication": "development_bearer",
+    "token_file": "/absolute/private/path/.collector-token",
+    "request_timeout_seconds": 30
+  },
+  "credential_broker": {
+    "base_url": "http://127.0.0.1:8082",
+    "allow_plaintext_loopback": true,
+    "authentication": "development_loopback",
+    "request_timeout_seconds": 30
+  },
+  "github": {
+    "base_url": "https://api.github.com",
+    "allow_plaintext_loopback": false,
+    "request_timeout_seconds": 30,
+    "repositories": [
+      {
+        "integration_id": "github-001",
+        "repository_id": "example/payments",
+        "owner": "example",
+        "name": "payments"
+      }
+    ]
+  },
+  "runner": {
+    "poll_interval_milliseconds": 5000,
+    "initial_error_backoff_milliseconds": 1000,
+    "maximum_error_backoff_milliseconds": 60000,
+    "max_consecutive_errors": 10
+  }
+}

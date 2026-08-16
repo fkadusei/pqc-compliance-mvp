@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/example/pqcscan/internal/discovery"
 	"github.com/example/pqcscan/internal/providerauth"
 )
 
@@ -92,6 +93,49 @@ func TestGitHubInstallationTokenSourceRequestsExactReadAuthorityAndCaches(t *tes
 	}
 	if requests.Load() != 2 {
 		t.Fatalf("credential cache crossed lease authority: requests=%d", requests.Load())
+	}
+}
+
+func TestGitHubCollectorCredentialIssuerPreservesCollectorAuthority(t *testing.T) {
+	now := time.Date(2026, time.August, 16, 12, 0, 0, 0, time.UTC)
+	appJWT := strings.Repeat("a", 24) + "." + strings.Repeat("b", 24) + "." + strings.Repeat("c", 32)
+	var requests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		requests.Add(1)
+		if request.URL.Path != "/app/installations/42/access_tokens" {
+			t.Errorf("unexpected provider path %q", request.URL.Path)
+		}
+		writer.Header().Set("Content-Type", "application/json")
+		writer.WriteHeader(http.StatusCreated)
+		_ = json.NewEncoder(writer).Encode(map[string]any{"token": "ghs_collector-installation-token", "expires_at": now.Add(time.Hour),
+			"permissions": map[string]string{"contents": "read"}, "repositories": []map[string]any{{"id": 9001}}})
+	}))
+	defer server.Close()
+	source := installationTokenSourceForTest(t, server, staticJWTSource{token: appJWT}, func() time.Time { return now })
+	issuer, err := NewGitHubCollectorCredentialIssuer(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	authority := discovery.CollectorAuthority{SchemaVersion: discovery.CollectorAuthoritySchemaVersion,
+		OrganizationID: "org-001", CollectorID: "collector-001", IntegrationID: "github-001", ScopeID: "payments-main",
+		RunID: "run-0123456789abcdef0123456789abcdef", AssetID: "payments", RepositoryID: "acme/payments",
+		Ref: "refs/heads/main", AuthorizedAt: now, ExpiresAt: now.Add(5 * time.Minute)}
+	for range 2 {
+		credential, err := issuer.Credential(t.Context(), authority)
+		if err != nil || credential.AccessToken != "ghs_collector-installation-token" {
+			t.Fatalf("collector credential=%+v error=%v", credential, err)
+		}
+	}
+	if requests.Load() != 1 {
+		t.Fatalf("exact collector authority did not cache: requests=%d", requests.Load())
+	}
+	substituted := authority
+	substituted.RunID = "run-abcdef0123456789abcdef0123456789"
+	if _, err := issuer.Credential(t.Context(), substituted); err != nil {
+		t.Fatal(err)
+	}
+	if requests.Load() != 2 {
+		t.Fatalf("collector cache crossed run authority: requests=%d", requests.Load())
 	}
 }
 

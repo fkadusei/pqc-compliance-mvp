@@ -1,4 +1,4 @@
-.PHONY: build build-db build-api build-worker build-controller build-credential-broker test test-local test-governance test-discovery test-platform-builds test-workload-identity test-certificate-lifecycle test-signing-custody test-deployment-policy install-helm test-helm-package test-kubernetes-signature-admission-live test-release-policy verify-worker-image test-aws-kms-live test-google-cloud-kms-live test-credential-flow fuzz demo portfolio-test postgres-config postgres-up postgres-stop postgres-migrate postgres-test
+.PHONY: build build-db build-api build-worker build-controller build-collector build-credential-broker test test-local test-governance test-discovery test-platform-builds test-workload-identity test-certificate-lifecycle test-signing-custody test-deployment-policy install-helm test-helm-package test-kubernetes-signature-admission-live test-release-policy verify-worker-image test-aws-kms-live test-google-cloud-kms-live test-credential-flow fuzz demo portfolio-test postgres-config postgres-up postgres-stop postgres-migrate postgres-test
 build:
 	env GOCACHE=$(CURDIR)/.cache/go-build go build -o bin/pqcscan ./cmd/pqcscan
 build-db:
@@ -9,6 +9,8 @@ build-worker:
 	env GOCACHE=$(CURDIR)/.cache/go-build go build -o bin/pqcscan-worker ./cmd/pqcscan-worker
 build-controller:
 	env GOCACHE=$(CURDIR)/.cache/go-build go build -o bin/pqcscan-controller ./cmd/pqcscan-controller
+build-collector:
+	env GOCACHE=$(CURDIR)/.cache/go-build go build -o bin/pqcscan-collector ./cmd/pqcscan-collector
 build-credential-broker:
 	env GOCACHE=$(CURDIR)/.cache/go-build go build -o bin/pqcscan-credential-broker ./cmd/pqcscan-credential-broker
 test:
@@ -24,7 +26,7 @@ test-platform-builds:
 	env GOCACHE=$(CURDIR)/.cache/go-build GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go test -exec=true ./...
 	env GOCACHE=$(CURDIR)/.cache/go-build GOOS=windows GOARCH=arm64 CGO_ENABLED=0 go test -exec=true ./...
 test-workload-identity:
-	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 ./internal/transporttls ./internal/controlplane ./internal/controller ./internal/worker ./internal/credentialbroker ./cmd/pqcscan-api ./cmd/pqcscan-controller ./cmd/pqcscan-worker ./cmd/pqcscan-credential-broker -run 'Test(MTLS|GeneratedLocalCertificates|HTTPControlPlaneMTLS|HTTPLeaseAuthorizerMTLS|LoadWorkload|ServerRequiresMTLS|WorkerMTLS|CredentialBrokerMTLS|.*Lifecycle)' -v
+	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 ./internal/transporttls ./internal/controlplane ./internal/controller ./internal/collector ./internal/worker ./internal/credentialbroker ./cmd/pqcscan-api ./cmd/pqcscan-controller ./cmd/pqcscan-collector ./cmd/pqcscan-worker ./cmd/pqcscan-credential-broker -run 'Test(MTLS|GeneratedLocalCertificates|HTTPControlPlaneMTLS|HTTPLeaseAuthorizerMTLS|LoadWorkload|ServerRequiresMTLS|WorkerMTLS|CredentialBrokerMTLS|.*Lifecycle)' -v
 test-certificate-lifecycle:
 	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 ./internal/transporttls ./internal/controlplane ./internal/controller ./cmd/pqcscan-api ./cmd/pqcscan-controller ./cmd/pqcscan-worker ./cmd/pqcscan-credential-broker -run 'Test(.*Lifecycle|LoadWorkloadIdentitySnapshot)' -v
 test-signing-custody:
@@ -67,4 +69,4 @@ postgres-stop:
 postgres-migrate: build-db
 	./bin/pqcscan-db migrate
 postgres-test:
-	env GOCACHE=$(CURDIR)/.cache/go-build go test -p 1 -tags=postgres_integration ./internal/storage/postgres ./internal/controlplane -run 'Test(PostgresControlPlaneLifecycle|PostgresGovernedDispatch|PostgresScheduledDiscoveryLifecycle|AuthenticatedPostgresLifecycle)' -v
+	env GOCACHE=$(CURDIR)/.cache/go-build go test -p 1 -tags=postgres_integration ./internal/storage/postgres ./internal/controlplane -run 'Test(PostgresControlPlaneLifecycle|PostgresGovernedDispatch|PostgresScheduledDiscoveryLifecycle|PostgresAuthenticatedCollectorLifecycle|AuthenticatedPostgresLifecycle)' -v

@@ -1,6 +1,6 @@
 # Continuous discovery foundation
 
-PQCScan now has a cloud-free reference boundary, strict GitHub HMAC HTTP intake, durable PostgreSQL observations/intents, a governed dispatcher, bounded immutable retry/dead-letter recovery, an administrator-governed scheduled visibility lifecycle, a separately authenticated supervised controller, and the first approved GitHub repository/ref collector core. Migrations 017 through 019 preserve tenant isolation and source provenance. Authenticated collector execution, durable collector coverage/audit, production credential custody, distributed rate enforcement, controller production qualification, and broader collectors remain open.
+PQCScan now has a cloud-free reference boundary, strict GitHub HMAC HTTP intake, durable PostgreSQL observations/intents, a governed dispatcher, bounded immutable retry/dead-letter recovery, an administrator-governed scheduled visibility lifecycle, a separately authenticated supervised controller, and an authenticated GitHub repository/ref collector runner. Migrations 017 through 020 preserve tenant isolation, source provenance, immutable run authority, and closed coverage. Production collector/broker packaging and peer identity, authenticated telemetry/recovery, live GitHub qualification, distributed rate enforcement, controller production qualification, and broader collectors remain open.
 
 ## Data flow
 
@@ -16,8 +16,10 @@ PQCScan now has a cloud-free reference boundary, strict GitHub HMAC HTTP intake,
 10. Server-time reconciliation appends only a changed `AWAITING`, `CURRENT`, `STALE`, or `MISSING` visibility event. A new verified observation recovers stale or missing visibility.
 11. `RETIRED` requires a unique authenticated administrator request and closed reason. It blocks new observations and pre-retirement pending dispatch; elapsed time and provider input cannot retire or reactivate an asset.
 12. An organization-bound controller requests one server-time transition at a time through its workload-only route. Multiple replicas rely on the existing serializable transaction; controller configuration cannot choose target, policy, credentials, retirement, or tenant authority.
-13. An approved collector receives a short-lived authority binding the organization, collector, integration, scope, run, asset, repository, and full ref. A fixed governed GitHub mapping permits one bounded read-only ref lookup and rejects redirects, repository/ref substitution, duplicate JSON keys, oversized responses, and secret-bearing provider errors.
-14. The collector emits a normalized `repository-collector` observation with distinct provenance and closed `COMPLETE` or `FAILED` coverage. This core does not yet define a deployable workload, issue production credentials, or durably persist collector coverage.
+13. A distinct authenticated collector requests work with `{}`. The control plane selects one due target from administrator lifecycle and dispatch governance and stores a five-minute immutable authority binding organization, collector, integration, scope, run, asset, repository, and full ref.
+14. The isolated credential broker independently redeems that exact active run before a mapped GitHub App issuer requests one repository with `contents:read`. The supervised collector performs one bounded read-only ref lookup and rejects redirects, repository/ref substitution, duplicate JSON keys, oversized responses, and secret-bearing provider errors.
+15. The collector uploads one normalized `repository-collector` observation through its workload-only route. The PostgreSQL intake transaction revalidates exact active authority, preserves distinct provenance, and emits ordinary deterministic intent behavior.
+16. The collector closes immutable `COMPLETE` or fixed-code `FAILED` coverage. Completed or expired runs cannot obtain credentials or add observations; raw provider errors and credentials are never persisted.
 
 The event carries only an event ID, governed asset ID, operator-mapped repository ID, full ref, immutable commit, and observation time. Clone URLs, credentials, provider headers, source payloads, code, cryptographic evidence, owner data, tenant identity, and integration identity are not accepted.
 
@@ -54,7 +56,7 @@ make test-discovery
 
 ## Docker-local durable test
 
-The PostgreSQL integration tests apply migrations 015–019. The qualified path proves exact replay, chronology, intent creation, governed dispatch, recovery, dead letter, immutable audit, and default-deny RLS. The lifecycle test adds contiguous schedule versions, exact replay/conflict, threshold boundaries, missing-to-current recovery, terminal retirement, historical delivery replay, new-delivery refusal, pre-retirement pending-intent rejection, immutable runtime grants, and tenant default-deny reads. Migration 019 adds distinct collector provenance without weakening the existing tenant or immutability boundaries.
+The PostgreSQL integration tests apply migrations 015–020. The qualified path proves exact replay, chronology, intent creation, governed dispatch, recovery, dead letter, immutable audit, and default-deny RLS. The lifecycle test adds contiguous schedule versions, exact replay/conflict, threshold boundaries, missing-to-current recovery, terminal retirement, historical delivery replay, new-delivery refusal, pre-retirement pending-intent rejection, immutable runtime grants, and tenant default-deny reads. Migration 019 adds distinct collector provenance; migration 020 adds exact immutable authority and closed coverage without weakening existing tenant or immutability boundaries.
 
 ```bash
 make postgres-migrate
@@ -66,7 +68,7 @@ The runtime role can only `SELECT` and `INSERT` observations/intents. It cannot 
 ## Requirements still open
 
 - Production qualification of controller issuer/enrollment, signed packaging, authenticated telemetry, multi-replica HA, upgrade, database-failover, and recovery.
-- Authenticated collector workload identity, brokered exact-scope short-lived credentials, durable coverage/audit, operator-safe telemetry, and live GitHub qualification.
+- Authenticated aggregate collector telemetry, governed failed-run recovery, production collector/broker packaging and peer identity, approved workload issuance, HA, and live GitHub qualification.
 - Additional organization-approved collector implementations and risk-based frequency defaults.
 - Production distributed rate enforcement, webhook secret custody/rotation, authenticated metrics, retention, and audit correlation.
 - Deployment, certificate, KMS/HSM, container, Kubernetes, CI/CD, CMDB, and signed-external-observation adapters.

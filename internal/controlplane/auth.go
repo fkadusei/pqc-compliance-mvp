@@ -16,11 +16,13 @@ const (
 	PrincipalRunner              PrincipalType = "runner"
 	PrincipalCredentialBroker    PrincipalType = "credential-broker"
 	PrincipalDiscoveryController PrincipalType = "discovery-controller"
+	PrincipalRepositoryCollector PrincipalType = "repository-collector"
 
 	RoleOrganizationAdmin   = "organization-admin"
 	RoleRunner              = "runner"
 	RoleCredentialBroker    = "credential-broker"
 	RoleDiscoveryController = "discovery-controller"
+	RoleRepositoryCollector = "repository-collector"
 )
 
 var (
@@ -137,11 +139,16 @@ func validatePrincipal(principal Principal) error {
 		if len(principal.Roles) != 1 || principal.Roles[0] != RoleDiscoveryController {
 			return errors.New("control plane: discovery-controller principal requires exactly the discovery-controller role")
 		}
+	case PrincipalRepositoryCollector:
+		if len(principal.Roles) != 1 || principal.Roles[0] != RoleRepositoryCollector {
+			return errors.New("control plane: repository-collector principal requires exactly the repository-collector role")
+		}
 	default:
 		return errors.New("control plane: invalid principal type")
 	}
 	for _, role := range principal.Roles {
-		if role != RoleOrganizationAdmin && role != RoleRunner && role != RoleCredentialBroker && role != RoleDiscoveryController {
+		if role != RoleOrganizationAdmin && role != RoleRunner && role != RoleCredentialBroker &&
+			role != RoleDiscoveryController && role != RoleRepositoryCollector {
 			return errors.New("control plane: unsupported principal role")
 		}
 	}

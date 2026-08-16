@@ -77,7 +77,6 @@ func TestPostgresControlPlaneLifecycle(t *testing.T) {
 		t.Fatalf("durable observation replay=%+v error=%v", replayedObservation, err)
 	}
 	unchangedObservation := integrationObservation(organizationID, inputTime.Add(time.Minute), "event-002", "delivery-002", strings.Repeat("a", 40))
-	unchangedObservation.Source.Kind = discovery.SourceRepositoryCollector
 	unchangedDecision, err := store.AcceptAssetObservation(ctx, organizationID, unchangedObservation, inputTime.Add(2*time.Minute))
 	if err != nil || unchangedDecision.Acceptance.Record.Lifecycle != discovery.LifecycleUnchanged || unchangedDecision.Intent != nil {
 		t.Fatalf("unchanged durable observation=%+v error=%v", unchangedDecision, err)
@@ -917,6 +916,8 @@ func cleanupIntegrationOrganization(t *testing.T, db *sql.DB, organizationID str
 		`DELETE FROM scan_results WHERE organization_id=$1`,
 		`DELETE FROM scan_job_failures WHERE organization_id=$1`,
 		`DELETE FROM scan_leases WHERE organization_id=$1`,
+		`DELETE FROM discovery_collector_run_outcomes WHERE organization_id=$1`,
+		`DELETE FROM discovery_collector_run_authorities WHERE organization_id=$1`,
 		`DELETE FROM discovery_lifecycle_events WHERE organization_id=$1`,
 		`DELETE FROM discovery_dispatch_attempts WHERE organization_id=$1`,
 		`DELETE FROM discovery_scan_dispatches WHERE organization_id=$1`,

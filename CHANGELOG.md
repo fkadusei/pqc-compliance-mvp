@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.27.0 — 2026-08-16
+
+- Added the authenticated repository collector runner with a distinct one-organization principal/SPIFFE path, server-selected five-minute run authority, strict control-plane client, one-run supervised executable, and authenticated normalized observation upload.
+- Added immutable forced-RLS migration 020 for exact collector authority and closed COMPLETE/FAILED coverage, independent credential-broker redemption, a collector-specific GitHub App issuer/cache contract, role-confusion and substitution denial, and Docker-local replay/RLS/completion/expiry qualification.
+- Added ADR 0064, Current Architecture V10, configuration/build gates, and synchronized HLD, LLD, threat, traceability, status, TODO and validation claims. Production collector/broker packaging and peer identity, workload issuance, authenticated telemetry, HA, and live GitHub qualification remain open.
+
 ## 0.26.0 — 2026-08-16
 
 - Added the first provider-neutral approved repository-collector core with bounded expiring governance authority, exact organization/integration/scope/run/asset/repository/ref binding, and closed COMPLETE/FAILED coverage.

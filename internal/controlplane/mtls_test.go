@@ -73,6 +73,21 @@ func TestMTLSWorkloadAuthenticatorDerivesDiscoveryControllerAuthority(t *testing
 	}
 }
 
+func TestMTLSWorkloadAuthenticatorDerivesRepositoryCollectorAuthority(t *testing.T) {
+	now := time.Date(2026, time.August, 16, 2, 0, 0, 0, time.UTC)
+	certificate, identity := testWorkloadCertificate(t, "spiffe://pqcscan.test/organizations/org-001/repository-collectors/collector-001", now)
+	authenticator, err := NewMTLSWorkloadAuthenticator("pqcscan.test", []WorkloadIdentity{identity}, func() time.Time { return now })
+	if err != nil {
+		t.Fatal(err)
+	}
+	state := &tls.ConnectionState{Version: tls.VersionTLS13, PeerCertificates: []*x509.Certificate{certificate}, VerifiedChains: [][]*x509.Certificate{{certificate}}}
+	principal, err := authenticator.AuthenticateWorkload(t.Context(), state)
+	if err != nil || principal.OrganizationID != "org-001" || principal.Subject != "collector-001" ||
+		principal.Type != PrincipalRepositoryCollector || !principal.HasRole(RoleRepositoryCollector) {
+		t.Fatalf("principal=%+v error=%v", principal, err)
+	}
+}
+
 func TestMTLSWorkloadAuthenticatorRejectsUntrustedOrAmbiguousCertificates(t *testing.T) {
 	now := time.Date(2026, time.August, 14, 18, 0, 0, 0, time.UTC)
 	spiffeID := "spiffe://pqcscan.test/organizations/org-001/credential-brokers/broker-001"
