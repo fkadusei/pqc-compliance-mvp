@@ -509,3 +509,31 @@ func TestApprovedRepositoryCollectorMigrationPreservesProvenanceAndImmutability(
 		}
 	}
 }
+
+func TestAuthenticatedCollectorRunMigrationPreservesAuthorityAndClosedCoverage(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(migrations) < 20 {
+		t.Fatalf("expected authenticated-collector migration, got %d migrations", len(migrations))
+	}
+	body := migrations[19].body
+	for _, fragment := range []string{
+		"discovery_collector_run_authorities",
+		"discovery_collector_run_outcomes",
+		"repository_collector",
+		"FORCE ROW LEVEL SECURITY",
+		"GRANT SELECT, INSERT ON discovery_collector_run_authorities, discovery_collector_run_outcomes TO pqcscan_app",
+		"REVOKE UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON discovery_collector_run_authorities, discovery_collector_run_outcomes FROM pqcscan_app",
+	} {
+		if !strings.Contains(body, fragment) {
+			t.Errorf("authenticated-collector migration is missing %q", fragment)
+		}
+	}
+	for _, forbidden := range []string{"private_key", "access_token", "provider_payload", "raw_body", "source_code", "clone_url"} {
+		if strings.Contains(strings.ToLower(body), forbidden) {
+			t.Errorf("authenticated-collector migration persists forbidden material through %q", forbidden)
+		}
+	}
+}

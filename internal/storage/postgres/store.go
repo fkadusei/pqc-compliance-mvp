@@ -651,6 +651,11 @@ func (s *Store) AcceptAssetObservation(ctx context.Context, organizationID strin
 		if err != nil {
 			return fmt.Errorf("accept asset observation: lock governed asset: %w", err)
 		}
+		if observation.Source.Kind == discovery.SourceRepositoryCollector {
+			if err := validateCollectorObservationAuthority(ctx, tx, organizationID, observation, acceptedAt); err != nil {
+				return err
+			}
+		}
 
 		existing, found, err := loadAssetObservation(ctx, tx, organizationID, observation.Source.IntegrationID, observation.Source.DeliveryID)
 		if err != nil {
@@ -729,6 +734,32 @@ func (s *Store) AcceptAssetObservation(ctx context.Context, organizationID strin
 		return discovery.DurableAcceptance{}, err
 	}
 	return result, nil
+}
+
+func validateCollectorObservationAuthority(ctx context.Context, tx *sql.Tx, organizationID string,
+	observation discovery.Observation, acceptedAt time.Time) error {
+	var body []byte
+	var completed bool
+	err := tx.QueryRowContext(ctx, `SELECT authority.authority_json,
+		EXISTS(SELECT 1 FROM discovery_collector_run_outcomes AS outcome
+			WHERE outcome.organization_id=authority.organization_id AND outcome.run_id=authority.run_id)
+		FROM discovery_collector_run_authorities AS authority
+		WHERE authority.organization_id=$1 AND authority.run_id=$2`, organizationID, observation.Source.DeliveryID).
+		Scan(&body, &completed)
+	if errors.Is(err, sql.ErrNoRows) {
+		return fmt.Errorf("accept collector observation: authority: %w", ErrNotFound)
+	}
+	if err != nil {
+		return fmt.Errorf("accept collector observation: load authority: %w", err)
+	}
+	var authority discovery.CollectorAuthority
+	if json.Unmarshal(body, &authority) != nil || completed || !acceptedAt.Before(authority.ExpiresAt) ||
+		authority.OrganizationID != organizationID || authority.RunID != observation.Source.DeliveryID ||
+		authority.AssetID != observation.AssetID || authority.IntegrationID != observation.Source.IntegrationID ||
+		authority.RepositoryID != observation.Target.RepositoryID || authority.Ref != observation.Target.Ref {
+		return fmt.Errorf("accept collector observation: authority mismatch: %w", ErrCredentialNotAuthorized)
+	}
+	return nil
 }
 
 func loadAssetObservation(ctx context.Context, tx *sql.Tx, organizationID, integrationID, deliveryID string) (discovery.Record, bool, error) {

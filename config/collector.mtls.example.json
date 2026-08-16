@@ -1,0 +1,55 @@
+{
+  "schema_version": "1.0.0",
+  "control_plane": {
+    "base_url": "https://pqcscan-api.example:8443",
+    "expected_organization_id": "example-org",
+    "allow_plaintext_loopback": false,
+    "authentication": "mtls",
+    "tls": {
+      "certificate_file": "/var/run/pqcscan/collector/tls.crt",
+      "private_key_file": "/var/run/pqcscan/collector/tls.key",
+      "server_ca_file": "/var/run/pqcscan/collector/server-ca.pem",
+      "server_name": "pqcscan-api.example",
+      "expected_spiffe_id": "spiffe://pqcscan.example/control-plane/api",
+      "reload_interval_seconds": 30,
+      "refresh_before_seconds": 300,
+      "max_staleness_seconds": 120
+    },
+    "request_timeout_seconds": 30
+  },
+  "credential_broker": {
+    "base_url": "https://pqcscan-collector-broker.example:8444",
+    "allow_plaintext_loopback": false,
+    "authentication": "mtls",
+    "tls": {
+      "certificate_file": "/var/run/pqcscan/collector/tls.crt",
+      "private_key_file": "/var/run/pqcscan/collector/tls.key",
+      "server_ca_file": "/var/run/pqcscan/collector/broker-ca.pem",
+      "server_name": "pqcscan-collector-broker.example",
+      "expected_spiffe_id": "spiffe://pqcscan.example/credential-brokers/repository-collector",
+      "reload_interval_seconds": 30,
+      "refresh_before_seconds": 300,
+      "max_staleness_seconds": 120
+    },
+    "request_timeout_seconds": 30
+  },
+  "github": {
+    "base_url": "https://api.github.com",
+    "allow_plaintext_loopback": false,
+    "request_timeout_seconds": 30,
+    "repositories": [
+      {
+        "integration_id": "github-001",
+        "repository_id": "example/payments",
+        "owner": "example",
+        "name": "payments"
+      }
+    ]
+  },
+  "runner": {
+    "poll_interval_milliseconds": 5000,
+    "initial_error_backoff_milliseconds": 1000,
+    "maximum_error_backoff_milliseconds": 60000,
+    "max_consecutive_errors": 10
+  }
+}

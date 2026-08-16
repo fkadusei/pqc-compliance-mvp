@@ -271,6 +271,119 @@ func TestPostgresScheduledDiscoveryLifecycle(t *testing.T) {
 	assertTenantDefaultDeny(t, ctx, appDB, organizationID)
 }
 
+func TestPostgresAuthenticatedCollectorLifecycle(t *testing.T) {
+	adminDSN := strings.TrimSpace(os.Getenv("PQC_POSTGRES_ADMIN_TEST_DSN"))
+	appDSN := strings.TrimSpace(os.Getenv("PQC_POSTGRES_APP_TEST_DSN"))
+	if adminDSN == "" || appDSN == "" {
+		t.Skip("set PQC_POSTGRES_ADMIN_TEST_DSN and PQC_POSTGRES_APP_TEST_DSN to run PostgreSQL integration tests")
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	adminDB := openIntegrationDB(t, ctx, adminDSN)
+	t.Cleanup(func() { adminDB.Close() })
+	if err := ApplyMigrations(ctx, adminDB); err != nil {
+		t.Fatal(err)
+	}
+	appDB := openIntegrationDB(t, ctx, appDSN)
+	t.Cleanup(func() { appDB.Close() })
+	store, err := New(appDB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	organizationID, err := randomID("collector-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { cleanupIntegrationOrganization(t, adminDB, organizationID) })
+	now := time.Now().UTC().Truncate(time.Second)
+	if err := store.UpsertOrganization(ctx, Organization{ID: organizationID, Name: "Collector Integration"}); err != nil {
+		t.Fatal(err)
+	}
+	profile := integrationPolicyProfile(organizationID, now)
+	if _, err := store.RegisterPolicyProfile(ctx, organizationID, "admin-001", profile); err != nil {
+		t.Fatal(err)
+	}
+	asset := dispatchAsset("collector-repo")
+	if err := store.UpsertAsset(ctx, organizationID, "admin-001", asset); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.RegisterDiscoveryDispatchConfig(ctx, organizationID, "admin-001", dispatchConfig(asset.ID, profile.ID, profile.Version)); err != nil {
+		t.Fatal(err)
+	}
+	lifecycle := discovery.LifecycleConfig{SchemaVersion: discovery.LifecycleConfigSchemaVersion, AssetID: asset.ID, Version: 1,
+		SourceKind: discovery.SourceRepositoryCollector, IntegrationID: "github-app-001", ScopeID: "collector-repo-main",
+		CadenceSeconds: 3600, StaleAfterSeconds: 7200, MissingAfterSeconds: 21600}
+	if _, err := store.RegisterDiscoveryLifecycleConfig(ctx, organizationID, "admin-001", lifecycle); err != nil {
+		t.Fatal(err)
+	}
+
+	authority, err := store.LeaseNextCollectorRun(ctx, organizationID, "collector-001", now.Add(time.Second))
+	if err != nil || authority.AssetID != asset.ID || authority.RepositoryID != "example/"+asset.ID || authority.Ref != "refs/heads/main" {
+		t.Fatalf("collector authority=%+v error=%v", authority, err)
+	}
+	if _, err := store.LeaseNextCollectorRun(ctx, organizationID, "collector-002", now.Add(2*time.Second)); !errors.Is(err, discovery.ErrNoCollectorRunAvailable) {
+		t.Fatalf("concurrent collector lease error=%v", err)
+	}
+	authorizedUntil, err := store.AuthorizeCollectorCredential(ctx, organizationID, "broker-001",
+		discovery.CollectorCredentialAuthorization{SchemaVersion: discovery.CollectorAuthoritySchemaVersion, Authority: authority}, now.Add(2*time.Second))
+	if err != nil || !authorizedUntil.Equal(authority.ExpiresAt) {
+		t.Fatalf("collector credential authorization=%s error=%v", authorizedUntil, err)
+	}
+	prematureComplete := discovery.CollectorRunOutcome{SchemaVersion: discovery.CollectorRunOutcomeSchemaVersion, RunID: authority.RunID,
+		Coverage:    discovery.CollectorCoverage{ScopeID: authority.ScopeID, State: discovery.CoverageComplete, ExpectedTargets: 1, ObservedTargets: 1},
+		CompletedAt: now.Add(3 * time.Second)}
+	if err := store.CompleteCollectorRun(ctx, organizationID, authority.CollectorID, prematureComplete, prematureComplete.CompletedAt); !errors.Is(err, ErrConflict) {
+		t.Fatalf("complete coverage without durable observation error=%v", err)
+	}
+	observation := discovery.Observation{SchemaVersion: discovery.ObservationSchemaVersion, ObservationID: authority.RunID,
+		OrganizationID: organizationID, AssetID: authority.AssetID,
+		Source: discovery.ObservationSource{Kind: discovery.SourceRepositoryCollector, IntegrationID: authority.IntegrationID, DeliveryID: authority.RunID},
+		Target: discovery.RepositoryTarget{Kind: "repository", RepositoryID: authority.RepositoryID, Ref: authority.Ref,
+			CommitSHA: strings.Repeat("c", 40)}, ObservedAt: now.Add(3 * time.Second)}
+	accepted, err := store.AcceptCollectorObservation(ctx, organizationID, authority.CollectorID, authority.RunID, observation, now.Add(4*time.Second))
+	if err != nil || accepted.Acceptance.Replay {
+		t.Fatalf("collector observation=%+v error=%v", accepted, err)
+	}
+	replay, err := store.AcceptCollectorObservation(ctx, organizationID, authority.CollectorID, authority.RunID, observation, now.Add(5*time.Second))
+	if err != nil || !replay.Acceptance.Replay {
+		t.Fatalf("collector observation replay=%+v error=%v", replay, err)
+	}
+	outcome := discovery.CollectorRunOutcome{SchemaVersion: discovery.CollectorRunOutcomeSchemaVersion, RunID: authority.RunID,
+		Coverage:    discovery.CollectorCoverage{ScopeID: authority.ScopeID, State: discovery.CoverageComplete, ExpectedTargets: 1, ObservedTargets: 1},
+		CompletedAt: now.Add(6 * time.Second)}
+	if err := store.CompleteCollectorRun(ctx, organizationID, authority.CollectorID, outcome, outcome.CompletedAt); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.CompleteCollectorRun(ctx, organizationID, authority.CollectorID, outcome, outcome.CompletedAt); err != nil {
+		t.Fatalf("exact outcome replay: %v", err)
+	}
+	if _, err := store.AuthorizeCollectorCredential(ctx, organizationID, "broker-001",
+		discovery.CollectorCredentialAuthorization{SchemaVersion: discovery.CollectorAuthoritySchemaVersion, Authority: authority}, now.Add(7*time.Second)); !errors.Is(err, ErrCredentialNotAuthorized) {
+		t.Fatalf("completed run credential authorization error=%v", err)
+	}
+	if _, err := store.AcceptCollectorObservation(ctx, organizationID, authority.CollectorID, authority.RunID, observation, now.Add(8*time.Second)); !errors.Is(err, ErrCredentialNotAuthorized) {
+		t.Fatalf("completed run observation error=%v", err)
+	}
+	assertCollectorRunImmutability(t, ctx, appDB, organizationID, authority.RunID)
+}
+
+func assertCollectorRunImmutability(t *testing.T, ctx context.Context, db *sql.DB, organizationID, runID string) {
+	t.Helper()
+	if err := withTenantQuery(ctx, db, organizationID, func(tx *sql.Tx) error {
+		for _, statement := range []string{
+			`UPDATE discovery_collector_run_authorities SET collector_id='changed' WHERE organization_id=$1 AND run_id=$2`,
+			`DELETE FROM discovery_collector_run_outcomes WHERE organization_id=$1 AND run_id=$2`,
+		} {
+			if _, err := tx.ExecContext(ctx, statement, organizationID, runID); err == nil {
+				return errors.New("collector runtime row unexpectedly mutable")
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func assertLifecycleRuntimeImmutability(t *testing.T, ctx context.Context, db *sql.DB, organizationID string) {
 	t.Helper()
 	tx, err := db.BeginTx(ctx, nil)

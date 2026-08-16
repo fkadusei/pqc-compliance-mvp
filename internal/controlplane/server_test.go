@@ -28,117 +28,136 @@ import (
 const testDigest = "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 
 type fakeStore struct {
-	asset                  execution.AssetContext
-	upsertOrganization     string
-	upsertActor            string
-	upsertAsset            execution.AssetContext
-	getAssetOrg            string
-	attributeOrg           string
-	attributeActor         string
-	registeredAttribute    assetgraph.AttributeSet
-	attributeRecord        assetgraph.AttributeSetRecord
-	attributeErr           error
-	getAttributeOrg        string
-	getAttributeAsset      string
-	getAttributeVersion    int64
-	relationshipOrg        string
-	relationshipActor      string
-	registeredRelation     assetgraph.Relationship
-	relationshipRecord     assetgraph.RelationshipRecord
-	relationshipErr        error
-	getRelationshipOrg     string
-	getRelationshipID      string
-	getRelationVersion     int64
-	profileOrganization    string
-	profileActor           string
-	registeredProfile      policyprofile.Profile
-	profileRecord          policyprofile.Record
-	profileErr             error
-	getProfileOrg          string
-	getProfileID           string
-	getProfileVersion      string
-	evidenceOrg            string
-	evidenceActor          string
-	registeredEvidence     evidence.Batch
-	evidenceRecord         evidence.Record
-	evidenceErr            error
-	getEvidenceOrg         string
-	getEvidenceID          string
-	dispatchConfigOrg      string
-	dispatchConfigActor    string
-	dispatchConfig         dispatch.Config
-	dispatchConfigRecord   dispatch.ConfigRecord
-	dispatchConfigErr      error
-	dispatchOrg            string
-	dispatchAt             time.Time
-	dispatchOutcome        dispatch.Outcome
-	dispatchErr            error
-	lifecycleConfigOrg     string
-	lifecycleConfigActor   string
-	lifecycleConfig        discovery.LifecycleConfig
-	lifecycleConfigRecord  discovery.LifecycleConfigRecord
-	lifecycleConfigErr     error
-	lifecycleOrg           string
-	lifecycleAt            time.Time
-	lifecycleRecord        discovery.LifecycleEventRecord
-	lifecycleErr           error
-	retirementOrg          string
-	retirementActor        string
-	retirementRequest      discovery.RetirementRequest
-	retirementAt           time.Time
-	retirementRecord       discovery.LifecycleEventRecord
-	retirementErr          error
-	createdJob             execution.ScanJob
-	cancelOrganization     string
-	cancelActor            string
-	cancelJobID            string
-	cancelResult           postgres.JobLifecycle
-	cancelErr              error
-	registeredActor        string
-	registeredKey          execution.RunnerVerificationKey
-	registerCalls          int
-	registerErr            error
-	revokedOrganization    string
-	revokedActor           string
-	revokedRunner          string
-	revokedKey             string
-	revokedAt              time.Time
-	revokeResult           time.Time
-	revokeErr              error
-	leaseOrg               string
-	leaseRunner            string
-	leaseVersion           string
-	leaseMode              execution.ExecutionMode
-	leaseProfile           string
-	leaseSigners           []execution.SignatureKeyRef
-	leaseTTL               time.Duration
-	leaseResult            postgres.LeasedJob
-	leaseErr               error
-	credentialOrganization string
-	credentialBroker       string
-	credentialRequest      providerauth.RepositoryCredentialRequest
-	credentialUntil        time.Time
-	credentialErr          error
-	heartbeatOrganization  string
-	heartbeatRunner        string
-	heartbeatJobID         string
-	heartbeatLeaseID       string
-	heartbeatAttempt       uint64
-	heartbeatTTL           time.Duration
-	heartbeatResult        execution.LeaseHeartbeat
-	heartbeatErr           error
-	failureOrganization    string
-	failureRunner          string
-	failureReport          execution.JobFailureReport
-	failureMaxAttempts     uint64
-	failureDecision        execution.JobFailureDecision
-	failureErr             error
-	acceptedOrg            string
-	acceptedSubmission     execution.ResultSubmission
-	acceptedHybridOrg      string
-	acceptedHybrid         execution.HybridResultSubmission
-	acceptDecision         execution.AcceptanceDecision
-	acceptErr              error
+	asset                      execution.AssetContext
+	upsertOrganization         string
+	upsertActor                string
+	upsertAsset                execution.AssetContext
+	getAssetOrg                string
+	attributeOrg               string
+	attributeActor             string
+	registeredAttribute        assetgraph.AttributeSet
+	attributeRecord            assetgraph.AttributeSetRecord
+	attributeErr               error
+	getAttributeOrg            string
+	getAttributeAsset          string
+	getAttributeVersion        int64
+	relationshipOrg            string
+	relationshipActor          string
+	registeredRelation         assetgraph.Relationship
+	relationshipRecord         assetgraph.RelationshipRecord
+	relationshipErr            error
+	getRelationshipOrg         string
+	getRelationshipID          string
+	getRelationVersion         int64
+	profileOrganization        string
+	profileActor               string
+	registeredProfile          policyprofile.Profile
+	profileRecord              policyprofile.Record
+	profileErr                 error
+	getProfileOrg              string
+	getProfileID               string
+	getProfileVersion          string
+	evidenceOrg                string
+	evidenceActor              string
+	registeredEvidence         evidence.Batch
+	evidenceRecord             evidence.Record
+	evidenceErr                error
+	getEvidenceOrg             string
+	getEvidenceID              string
+	dispatchConfigOrg          string
+	dispatchConfigActor        string
+	dispatchConfig             dispatch.Config
+	dispatchConfigRecord       dispatch.ConfigRecord
+	dispatchConfigErr          error
+	dispatchOrg                string
+	dispatchAt                 time.Time
+	dispatchOutcome            dispatch.Outcome
+	dispatchErr                error
+	lifecycleConfigOrg         string
+	lifecycleConfigActor       string
+	lifecycleConfig            discovery.LifecycleConfig
+	lifecycleConfigRecord      discovery.LifecycleConfigRecord
+	lifecycleConfigErr         error
+	lifecycleOrg               string
+	lifecycleAt                time.Time
+	lifecycleRecord            discovery.LifecycleEventRecord
+	lifecycleErr               error
+	retirementOrg              string
+	retirementActor            string
+	retirementRequest          discovery.RetirementRequest
+	retirementAt               time.Time
+	retirementRecord           discovery.LifecycleEventRecord
+	retirementErr              error
+	collectorLeaseOrg          string
+	collectorLeaseActor        string
+	collectorAuthority         discovery.CollectorAuthority
+	collectorLeaseErr          error
+	collectorOutcomeOrg        string
+	collectorOutcomeActor      string
+	collectorOutcome           discovery.CollectorRunOutcome
+	collectorOutcomeErr        error
+	collectorObservationOrg    string
+	collectorObservationActor  string
+	collectorObservationRun    string
+	collectorObservation       discovery.Observation
+	collectorAcceptance        discovery.DurableAcceptance
+	collectorObservationErr    error
+	createdJob                 execution.ScanJob
+	cancelOrganization         string
+	cancelActor                string
+	cancelJobID                string
+	cancelResult               postgres.JobLifecycle
+	cancelErr                  error
+	registeredActor            string
+	registeredKey              execution.RunnerVerificationKey
+	registerCalls              int
+	registerErr                error
+	revokedOrganization        string
+	revokedActor               string
+	revokedRunner              string
+	revokedKey                 string
+	revokedAt                  time.Time
+	revokeResult               time.Time
+	revokeErr                  error
+	leaseOrg                   string
+	leaseRunner                string
+	leaseVersion               string
+	leaseMode                  execution.ExecutionMode
+	leaseProfile               string
+	leaseSigners               []execution.SignatureKeyRef
+	leaseTTL                   time.Duration
+	leaseResult                postgres.LeasedJob
+	leaseErr                   error
+	credentialOrganization     string
+	credentialBroker           string
+	credentialRequest          providerauth.RepositoryCredentialRequest
+	credentialUntil            time.Time
+	credentialErr              error
+	collectorCredentialOrg     string
+	collectorCredentialBroker  string
+	collectorCredentialRequest discovery.CollectorCredentialAuthorization
+	collectorCredentialUntil   time.Time
+	collectorCredentialErr     error
+	heartbeatOrganization      string
+	heartbeatRunner            string
+	heartbeatJobID             string
+	heartbeatLeaseID           string
+	heartbeatAttempt           uint64
+	heartbeatTTL               time.Duration
+	heartbeatResult            execution.LeaseHeartbeat
+	heartbeatErr               error
+	failureOrganization        string
+	failureRunner              string
+	failureReport              execution.JobFailureReport
+	failureMaxAttempts         uint64
+	failureDecision            execution.JobFailureDecision
+	failureErr                 error
+	acceptedOrg                string
+	acceptedSubmission         execution.ResultSubmission
+	acceptedHybridOrg          string
+	acceptedHybrid             execution.HybridResultSubmission
+	acceptDecision             execution.AcceptanceDecision
+	acceptErr                  error
 }
 
 func (f *fakeStore) UpsertAsset(_ context.Context, organizationID, actorID string, asset execution.AssetContext) error {
@@ -239,6 +258,20 @@ func (f *fakeStore) RetireDiscoveryAsset(_ context.Context, organizationID, acto
 	f.retirementOrg, f.retirementActor, f.retirementRequest, f.retirementAt = organizationID, actorID, request, at
 	return f.retirementRecord, f.retirementErr
 }
+func (f *fakeStore) LeaseNextCollectorRun(_ context.Context, organizationID, collectorID string, _ time.Time) (discovery.CollectorAuthority, error) {
+	f.collectorLeaseOrg, f.collectorLeaseActor = organizationID, collectorID
+	return f.collectorAuthority, f.collectorLeaseErr
+}
+func (f *fakeStore) CompleteCollectorRun(_ context.Context, organizationID, collectorID string, outcome discovery.CollectorRunOutcome, _ time.Time) error {
+	f.collectorOutcomeOrg, f.collectorOutcomeActor, f.collectorOutcome = organizationID, collectorID, outcome
+	return f.collectorOutcomeErr
+}
+func (f *fakeStore) AcceptCollectorObservation(_ context.Context, organizationID, collectorID, runID string,
+	observation discovery.Observation, _ time.Time) (discovery.DurableAcceptance, error) {
+	f.collectorObservationOrg, f.collectorObservationActor, f.collectorObservationRun = organizationID, collectorID, runID
+	f.collectorObservation = observation
+	return f.collectorAcceptance, f.collectorObservationErr
+}
 func (f *fakeStore) CreateJob(_ context.Context, job execution.ScanJob) error {
 	f.createdJob = job
 	return nil
@@ -268,6 +301,10 @@ func (f *fakeStore) AuthorizeRepositoryCredential(_ context.Context, organizatio
 	f.credentialOrganization, f.credentialBroker, f.credentialRequest = organizationID, brokerID, request
 	return f.credentialUntil, f.credentialErr
 }
+func (f *fakeStore) AuthorizeCollectorCredential(_ context.Context, organizationID, brokerID string, request discovery.CollectorCredentialAuthorization, _ time.Time) (time.Time, error) {
+	f.collectorCredentialOrg, f.collectorCredentialBroker, f.collectorCredentialRequest = organizationID, brokerID, request
+	return f.collectorCredentialUntil, f.collectorCredentialErr
+}
 func (f *fakeStore) RenewLease(_ context.Context, organizationID, runnerID, jobID, leaseID string, attempt uint64, _ time.Time, ttl time.Duration) (execution.LeaseHeartbeat, error) {
 	f.heartbeatOrganization, f.heartbeatRunner, f.heartbeatJobID, f.heartbeatLeaseID = organizationID, runnerID, jobID, leaseID
 	f.heartbeatAttempt, f.heartbeatTTL = attempt, ttl
@@ -293,6 +330,7 @@ type testAPI struct {
 	runnerToken     string
 	brokerToken     string
 	controllerToken string
+	collectorToken  string
 	now             time.Time
 }
 
@@ -302,11 +340,13 @@ func newTestAPI(t *testing.T) testAPI {
 	runnerToken := strings.Repeat("r", 32)
 	brokerToken := strings.Repeat("b", 32)
 	controllerToken := strings.Repeat("c", 32)
+	collectorToken := strings.Repeat("d", 32)
 	authenticator, err := NewStaticAuthenticator([]StaticCredential{
 		{Token: adminToken, Principal: Principal{OrganizationID: "org-001", Subject: "user-001", Type: PrincipalUser, Roles: []string{RoleOrganizationAdmin}}},
 		{Token: runnerToken, Principal: Principal{OrganizationID: "org-001", Subject: "runner-001", Type: PrincipalRunner, Roles: []string{RoleRunner}}},
 		{Token: brokerToken, Principal: Principal{OrganizationID: "org-001", Subject: "broker-001", Type: PrincipalCredentialBroker, Roles: []string{RoleCredentialBroker}}},
 		{Token: controllerToken, Principal: Principal{OrganizationID: "org-001", Subject: "controller-001", Type: PrincipalDiscoveryController, Roles: []string{RoleDiscoveryController}}},
+		{Token: collectorToken, Principal: Principal{OrganizationID: "org-001", Subject: "collector-001", Type: PrincipalRepositoryCollector, Roles: []string{RoleRepositoryCollector}}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -319,7 +359,8 @@ func newTestAPI(t *testing.T) testAPI {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return testAPI{server: server, store: store, adminToken: adminToken, runnerToken: runnerToken, brokerToken: brokerToken, controllerToken: controllerToken, now: now}
+	return testAPI{server: server, store: store, adminToken: adminToken, runnerToken: runnerToken, brokerToken: brokerToken,
+		controllerToken: controllerToken, collectorToken: collectorToken, now: now}
 }
 
 func TestAuthenticationAndAuthorizationBoundaries(t *testing.T) {
@@ -641,6 +682,87 @@ func TestDiscoveryControllerRouteHasNarrowWorkloadAuthority(t *testing.T) {
 	response = performJSON(t, api.server, http.MethodPost, "/v1/controller/discovery/lifecycle/reconcile", api.controllerToken, map[string]any{})
 	if response.Code != http.StatusNoContent || response.Body.Len() != 0 {
 		t.Fatalf("empty status=%d body=%s", response.Code, response.Body.String())
+	}
+}
+
+func TestRepositoryCollectorRoutesUseNarrowAuthenticatedAuthority(t *testing.T) {
+	api := newTestAPI(t)
+	authority := discovery.CollectorAuthority{SchemaVersion: discovery.CollectorAuthoritySchemaVersion,
+		OrganizationID: "org-001", CollectorID: "collector-001", IntegrationID: "github-001", ScopeID: "payments-main",
+		RunID: "run-0123456789abcdef0123456789abcdef", AssetID: "payments", RepositoryID: "example/payments",
+		Ref: "refs/heads/main", AuthorizedAt: api.now, ExpiresAt: api.now.Add(5 * time.Minute)}
+	api.store.collectorAuthority = authority
+	response := performJSON(t, api.server, http.MethodPost, "/v1/collector/runs/lease", api.collectorToken, map[string]any{})
+	if response.Code != http.StatusOK || api.store.collectorLeaseOrg != "org-001" || api.store.collectorLeaseActor != "collector-001" ||
+		!strings.Contains(response.Body.String(), authority.RunID) {
+		t.Fatalf("collector lease status=%d store=%+v body=%s", response.Code, api.store, response.Body.String())
+	}
+	for _, token := range []string{api.adminToken, api.runnerToken, api.brokerToken, api.controllerToken} {
+		response = performJSON(t, api.server, http.MethodPost, "/v1/collector/runs/lease", token, map[string]any{})
+		if response.Code != http.StatusForbidden {
+			t.Fatalf("collector role confusion status=%d", response.Code)
+		}
+	}
+	api.store.collectorLeaseErr = discovery.ErrNoCollectorRunAvailable
+	response = performJSON(t, api.server, http.MethodPost, "/v1/collector/runs/lease", api.collectorToken, map[string]any{})
+	if response.Code != http.StatusNoContent || response.Body.Len() != 0 {
+		t.Fatalf("empty collector queue status=%d body=%s", response.Code, response.Body.String())
+	}
+	coverage := discovery.CollectorCoverage{ScopeID: authority.ScopeID, State: discovery.CoverageComplete, ExpectedTargets: 1, ObservedTargets: 1}
+	response = performJSON(t, api.server, http.MethodPost, "/v1/collector/runs/"+authority.RunID+"/outcomes", api.collectorToken,
+		map[string]any{"schema_version": discovery.CollectorRunOutcomeSchemaVersion, "coverage": coverage})
+	if response.Code != http.StatusNoContent || api.store.collectorOutcomeOrg != "org-001" ||
+		api.store.collectorOutcomeActor != "collector-001" || api.store.collectorOutcome.RunID != authority.RunID ||
+		!api.store.collectorOutcome.CompletedAt.Equal(api.now) {
+		t.Fatalf("collector outcome status=%d store=%+v body=%s", response.Code, api.store, response.Body.String())
+	}
+	observation := discovery.Observation{SchemaVersion: discovery.ObservationSchemaVersion, ObservationID: authority.RunID,
+		OrganizationID: authority.OrganizationID, AssetID: authority.AssetID,
+		Source: discovery.ObservationSource{Kind: discovery.SourceRepositoryCollector, IntegrationID: authority.IntegrationID, DeliveryID: authority.RunID},
+		Target: discovery.RepositoryTarget{Kind: "repository", RepositoryID: authority.RepositoryID, Ref: authority.Ref,
+			CommitSHA: "0123456789abcdef0123456789abcdef01234567"}, ObservedAt: api.now}
+	api.store.collectorAcceptance = discovery.DurableAcceptance{Acceptance: discovery.Acceptance{Record: discovery.Record{Observation: observation}}}
+	response = performJSON(t, api.server, http.MethodPost, "/v1/collector/runs/"+authority.RunID+"/observations", api.collectorToken, observation)
+	if response.Code != http.StatusOK || api.store.collectorObservationOrg != "org-001" ||
+		api.store.collectorObservationActor != "collector-001" || api.store.collectorObservationRun != authority.RunID {
+		t.Fatalf("collector observation status=%d store=%+v body=%s", response.Code, api.store, response.Body.String())
+	}
+	observation.OrganizationID = "org-evil"
+	response = performJSON(t, api.server, http.MethodPost, "/v1/collector/runs/"+authority.RunID+"/observations", api.collectorToken, observation)
+	if response.Code != http.StatusBadRequest {
+		t.Fatalf("collector observation tenant substitution status=%d body=%s", response.Code, response.Body.String())
+	}
+	api.store.collectorOutcomeErr = postgres.ErrNotFound
+	response = performJSON(t, api.server, http.MethodPost, "/v1/collector/runs/other/outcomes", api.collectorToken,
+		map[string]any{"schema_version": discovery.CollectorRunOutcomeSchemaVersion, "coverage": coverage})
+	if response.Code != http.StatusNotFound {
+		t.Fatalf("invalid run substitution status=%d body=%s", response.Code, response.Body.String())
+	}
+}
+
+func TestCredentialBrokerCollectorAuthorizationIsExactAndTenantBound(t *testing.T) {
+	api := newTestAPI(t)
+	authority := discovery.CollectorAuthority{SchemaVersion: discovery.CollectorAuthoritySchemaVersion,
+		OrganizationID: "org-001", CollectorID: "collector-001", IntegrationID: "github-001", ScopeID: "payments-main",
+		RunID: "run-0123456789abcdef0123456789abcdef", AssetID: "payments", RepositoryID: "example/payments",
+		Ref: "refs/heads/main", AuthorizedAt: api.now, ExpiresAt: api.now.Add(5 * time.Minute)}
+	request := discovery.CollectorCredentialAuthorization{SchemaVersion: discovery.CollectorAuthoritySchemaVersion, Authority: authority}
+	api.store.collectorCredentialUntil = authority.ExpiresAt
+	response := performJSON(t, api.server, http.MethodPost, "/v1/credential-broker/collector-authorizations", api.brokerToken, request)
+	if response.Code != http.StatusOK || api.store.collectorCredentialOrg != "org-001" ||
+		api.store.collectorCredentialBroker != "broker-001" || api.store.collectorCredentialRequest != request {
+		t.Fatalf("collector credential status=%d store=%+v body=%s", response.Code, api.store, response.Body.String())
+	}
+	for _, token := range []string{api.adminToken, api.runnerToken, api.collectorToken, api.controllerToken} {
+		response = performJSON(t, api.server, http.MethodPost, "/v1/credential-broker/collector-authorizations", token, request)
+		if response.Code != http.StatusForbidden {
+			t.Fatalf("collector credential role confusion status=%d", response.Code)
+		}
+	}
+	request.Authority.OrganizationID = "org-evil"
+	response = performJSON(t, api.server, http.MethodPost, "/v1/credential-broker/collector-authorizations", api.brokerToken, request)
+	if response.Code != http.StatusBadRequest {
+		t.Fatalf("collector credential tenant substitution status=%d body=%s", response.Code, response.Body.String())
 	}
 }
 

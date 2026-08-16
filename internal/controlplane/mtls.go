@@ -125,6 +125,8 @@ func principalFromSPIFFE(value, trustDomain string) (Principal, string, error) {
 		principal.Type, principal.Roles = PrincipalCredentialBroker, []string{RoleCredentialBroker}
 	case "discovery-controllers":
 		principal.Type, principal.Roles = PrincipalDiscoveryController, []string{RoleDiscoveryController}
+	case "repository-collectors":
+		principal.Type, principal.Roles = PrincipalRepositoryCollector, []string{RoleRepositoryCollector}
 	default:
 		return Principal{}, "", errors.New("control plane mTLS: SPIFFE identity is not a supported workload type")
 	}

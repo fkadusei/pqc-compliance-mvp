@@ -44,12 +44,16 @@ type Store interface {
 	RegisterDiscoveryLifecycleConfig(context.Context, string, string, discovery.LifecycleConfig) (discovery.LifecycleConfigRecord, error)
 	ReconcileNextDiscoveryLifecycle(context.Context, string, time.Time) (discovery.LifecycleEventRecord, error)
 	RetireDiscoveryAsset(context.Context, string, string, discovery.RetirementRequest, time.Time) (discovery.LifecycleEventRecord, error)
+	LeaseNextCollectorRun(context.Context, string, string, time.Time) (discovery.CollectorAuthority, error)
+	CompleteCollectorRun(context.Context, string, string, discovery.CollectorRunOutcome, time.Time) error
+	AcceptCollectorObservation(context.Context, string, string, string, discovery.Observation, time.Time) (discovery.DurableAcceptance, error)
 	CreateJob(context.Context, execution.ScanJob) error
 	RequestJobCancellation(context.Context, string, string, string, time.Time) (postgres.JobLifecycle, error)
 	RegisterRunnerKey(context.Context, string, execution.RunnerVerificationKey) error
 	RevokeRunnerKey(context.Context, string, string, string, string, time.Time) (time.Time, error)
 	LeaseNextJob(context.Context, string, string, string, execution.ExecutionMode, string, []execution.SignatureKeyRef, time.Time, time.Duration, execution.CompatibilityPolicy) (postgres.LeasedJob, error)
 	AuthorizeRepositoryCredential(context.Context, string, string, providerauth.RepositoryCredentialRequest, time.Time) (time.Time, error)
+	AuthorizeCollectorCredential(context.Context, string, string, discovery.CollectorCredentialAuthorization, time.Time) (time.Time, error)
 	RenewLease(context.Context, string, string, string, string, uint64, time.Time, time.Duration) (execution.LeaseHeartbeat, error)
 	ReportJobFailure(context.Context, string, string, execution.JobFailureReport, time.Time, uint64) (execution.JobFailureDecision, error)
 	AcceptResult(context.Context, string, execution.ResultSubmission, time.Time, execution.CompatibilityPolicy) (execution.AcceptanceDecision, error)
@@ -130,6 +134,9 @@ func NewServer(config Config) (*Server, error) {
 	mux.Handle("POST /v1/assets/{asset_id}/discovery-lifecycle-configs", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.registerDiscoveryLifecycleConfig)))
 	mux.Handle("POST /v1/discovery/lifecycle/reconcile", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.reconcileNextDiscoveryLifecycle)))
 	mux.Handle("POST /v1/controller/discovery/lifecycle/reconcile", server.authorize(RoleDiscoveryController, PrincipalDiscoveryController, http.HandlerFunc(server.reconcileNextDiscoveryLifecycleForController)))
+	mux.Handle("POST /v1/collector/runs/lease", server.authorize(RoleRepositoryCollector, PrincipalRepositoryCollector, http.HandlerFunc(server.leaseCollectorRun)))
+	mux.Handle("POST /v1/collector/runs/{run_id}/outcomes", server.authorize(RoleRepositoryCollector, PrincipalRepositoryCollector, http.HandlerFunc(server.completeCollectorRun)))
+	mux.Handle("POST /v1/collector/runs/{run_id}/observations", server.authorize(RoleRepositoryCollector, PrincipalRepositoryCollector, http.HandlerFunc(server.acceptCollectorObservation)))
 	mux.Handle("POST /v1/assets/{asset_id}/discovery-retirements", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.retireDiscoveryAsset)))
 	mux.Handle("POST /v1/scan-jobs", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.createJob)))
 	mux.Handle("POST /v1/scan-jobs/{job_id}/cancel", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.cancelJob)))
@@ -137,6 +144,7 @@ func NewServer(config Config) (*Server, error) {
 	mux.Handle("POST /v1/runners/{runner_id}/keys/{key_id}/revoke", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.revokeRunnerKey)))
 	mux.Handle("POST /v1/runner/leases", server.authorize(RoleRunner, PrincipalRunner, http.HandlerFunc(server.leaseJob)))
 	mux.Handle("POST /v1/credential-broker/repository-authorizations", server.authorize(RoleCredentialBroker, PrincipalCredentialBroker, http.HandlerFunc(server.authorizeRepositoryCredential)))
+	mux.Handle("POST /v1/credential-broker/collector-authorizations", server.authorize(RoleCredentialBroker, PrincipalCredentialBroker, http.HandlerFunc(server.authorizeCollectorCredential)))
 	mux.Handle("POST /v1/runner/leases/{lease_id}/heartbeat", server.authorize(RoleRunner, PrincipalRunner, http.HandlerFunc(server.heartbeatLease)))
 	mux.Handle("POST /v1/runner/failures", server.authorize(RoleRunner, PrincipalRunner, http.HandlerFunc(server.reportJobFailure)))
 	mux.Handle("POST /v1/runner/results", server.authorize(RoleRunner, PrincipalRunner, http.HandlerFunc(server.acceptResult)))
@@ -542,6 +550,67 @@ func (s *Server) reconcileNextDiscoveryLifecycleForController(writer http.Respon
 	writeJSON(writer, http.StatusOK, record)
 }
 
+func (s *Server) leaseCollectorRun(writer http.ResponseWriter, request *http.Request) {
+	principal := principalFrom(request)
+	var body struct{}
+	if err := s.decodeJSON(writer, request, &body); err != nil {
+		return
+	}
+	authority, err := s.store.LeaseNextCollectorRun(request.Context(), principal.OrganizationID, principal.Subject, s.clock().UTC())
+	if errors.Is(err, discovery.ErrNoCollectorRunAvailable) {
+		writer.WriteHeader(http.StatusNoContent)
+		return
+	}
+	if err != nil {
+		s.writeStoreError(writer, request, err)
+		return
+	}
+	writeJSON(writer, http.StatusOK, authority)
+}
+
+func (s *Server) completeCollectorRun(writer http.ResponseWriter, request *http.Request) {
+	principal := principalFrom(request)
+	var body struct {
+		SchemaVersion string                      `json:"schema_version"`
+		Coverage      discovery.CollectorCoverage `json:"coverage"`
+	}
+	if err := s.decodeJSON(writer, request, &body); err != nil {
+		return
+	}
+	now := s.clock().UTC()
+	outcome := discovery.CollectorRunOutcome{SchemaVersion: body.SchemaVersion, RunID: request.PathValue("run_id"),
+		Coverage: body.Coverage, CompletedAt: now}
+	if discovery.ValidateCollectorRunOutcome(outcome) != nil {
+		writeAPIError(writer, request, http.StatusBadRequest, "invalid_request", "collector outcome failed deterministic validation")
+		return
+	}
+	if err := s.store.CompleteCollectorRun(request.Context(), principal.OrganizationID, principal.Subject, outcome, now); err != nil {
+		s.writeStoreError(writer, request, err)
+		return
+	}
+	writer.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Server) acceptCollectorObservation(writer http.ResponseWriter, request *http.Request) {
+	principal := principalFrom(request)
+	var observation discovery.Observation
+	if err := s.decodeJSON(writer, request, &observation); err != nil {
+		return
+	}
+	if discovery.ValidateObservation(observation) != nil || observation.OrganizationID != principal.OrganizationID ||
+		observation.Source.Kind != discovery.SourceRepositoryCollector || observation.Source.DeliveryID != request.PathValue("run_id") {
+		writeAPIError(writer, request, http.StatusBadRequest, "invalid_request", "collector observation failed deterministic path or tenant binding")
+		return
+	}
+	accepted, err := s.store.AcceptCollectorObservation(request.Context(), principal.OrganizationID, principal.Subject,
+		request.PathValue("run_id"), observation, s.clock().UTC())
+	if err != nil {
+		s.writeStoreError(writer, request, err)
+		return
+	}
+	writeJSON(writer, http.StatusOK, accepted)
+}
+
 func (s *Server) retireDiscoveryAsset(writer http.ResponseWriter, request *http.Request) {
 	principal := principalFrom(request)
 	var retirement discovery.RetirementRequest
@@ -664,6 +733,32 @@ func (s *Server) authorizeRepositoryCredential(writer http.ResponseWriter, reque
 	authorizedUntil, err := s.store.AuthorizeRepositoryCredential(request.Context(), principal.OrganizationID, principal.Subject, body, s.clock().UTC())
 	if errors.Is(err, postgres.ErrCredentialNotAuthorized) {
 		writeAPIError(writer, request, http.StatusForbidden, "not_authorized", "repository credential authority is not active")
+		return
+	}
+	if err != nil {
+		s.writeStoreError(writer, request, err)
+		return
+	}
+	writeJSON(writer, http.StatusOK, struct {
+		AuthorizedUntil time.Time `json:"authorized_until"`
+	}{AuthorizedUntil: authorizedUntil})
+}
+
+func (s *Server) authorizeCollectorCredential(writer http.ResponseWriter, request *http.Request) {
+	principal := principalFrom(request)
+	var body discovery.CollectorCredentialAuthorization
+	if err := s.decodeJSON(writer, request, &body); err != nil {
+		return
+	}
+	if body.SchemaVersion != discovery.CollectorAuthoritySchemaVersion ||
+		discovery.ValidateCollectorAuthority(body.Authority, s.clock().UTC()) != nil ||
+		body.Authority.OrganizationID != principal.OrganizationID {
+		writeAPIError(writer, request, http.StatusBadRequest, "invalid_request", "collector authorization request is invalid")
+		return
+	}
+	authorizedUntil, err := s.store.AuthorizeCollectorCredential(request.Context(), principal.OrganizationID, principal.Subject, body, s.clock().UTC())
+	if errors.Is(err, postgres.ErrCredentialNotAuthorized) {
+		writeAPIError(writer, request, http.StatusForbidden, "not_authorized", "collector credential authority is not active")
 		return
 	}
 	if err != nil {
@@ -825,6 +920,8 @@ func (s *Server) writeStoreError(writer http.ResponseWriter, request *http.Reque
 		writeAPIError(writer, request, http.StatusNotFound, "no_pending_intent", "no pending scan intent is available")
 	case errors.Is(err, postgres.ErrNoLifecycleTransitionAvailable):
 		writeAPIError(writer, request, http.StatusNotFound, "no_lifecycle_transition", "no discovery lifecycle transition is due")
+	case errors.Is(err, discovery.ErrNoCollectorRunAvailable):
+		writeAPIError(writer, request, http.StatusNotFound, "no_collector_run", "no governed collector run is available")
 	case errors.Is(err, discovery.ErrAssetRetired):
 		writeAPIError(writer, request, http.StatusConflict, "asset_retired", "the governed asset is retired")
 	case errors.Is(err, postgres.ErrDispatchRetryScheduled):

@@ -1,12 +1,12 @@
 # Current project status
 
-**As of:** 2026-08-15
-**Source version:** `0.26.0`
-**Implementation baseline:** authenticated discovery lifecycle plus the first bounded approved GitHub collector core
-**Current development edge:** authenticated collector execution, durable coverage, and operator telemetry
-**Immediate next slice:** collector workload identity and brokered exact-scope GitHub credentials
+**As of:** 2026-08-16
+**Source version:** `0.27.0`
+**Implementation baseline:** authenticated discovery lifecycle plus the authenticated repository collector runner
+**Current development edge:** operator-safe discovery telemetry and recovery
+**Immediate next slice:** authenticated aggregate collector telemetry and governed failed-run recovery
 
-This file is the canonical plain-language status summary. See [Project charter](PROJECT_CHARTER.md) for status vocabulary, [Current Architecture V9](CURRENT_ARCHITECTURE_V9.html) for the compact synchronized data flow, and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html) for the four-view system, native scan, imported evidence, and current-status companion. V3 through V8 remain historical snapshots.
+This file is the canonical plain-language status summary. See [Project charter](PROJECT_CHARTER.md) for status vocabulary, [Current Architecture V10](CURRENT_ARCHITECTURE_V10.html) for the compact synchronized data flow, and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html) for the four-view system, native scan, imported evidence, and current-status companion. V3 through V9 remain historical snapshots.
 
 ## Built and tested
 
@@ -27,7 +27,8 @@ This file is the canonical plain-language status summary. See [Project charter](
 - Deterministic capped dispatch recovery with append-only fixed-code attempts, scheduled eligibility, and an immutable final `DEAD_LETTERED` outcome. Migration 017, RLS, automatic recovery, scheduling, and authenticated lifecycle passed against disposable PostgreSQL 17.
 - Administrator-governed append-only discovery schedules with exact integration/scope authority, deterministic `AWAITING`/`CURRENT`/`STALE`/`MISSING` visibility, explicit terminal `RETIRED`, retirement-safe observation/dispatch handling, forced-RLS migration 018, and cloud-free adversarial/race coverage. Migration 018, transition/recovery/retirement behavior, pending-intent rejection, RLS, immutability, governed dispatch, and authenticated API lifecycles passed against disposable PostgreSQL 17.
 - Separate `pqcscan-controller` process with one-organization `discovery-controller` authority, static evaluation or exact mTLS SPIFFE authentication, workload-only one-transition API, strict tenant/digest response verification, single-cycle polling, capped backoff/jitter, bounded shutdown, and secret-safe probes/events. Cloud-free command, authority, role-confusion, response-substitution, concurrency, and shutdown tests pass; production packaging and live HA qualification remain open.
-- Provider-neutral approved repository-collector authority, closed COMPLETE/FAILED coverage, distinct `repository-collector` provenance, exact target/ref substitution rejection, and a bounded GitHub ref adapter with fixed governed mappings, HTTPS/explicit-loopback transport, redirect refusal, short-lived credential seam, unique-JSON checks, and secret-safe errors. Migration 019 preserves source provenance in immutable observations and lifecycle configuration. The core is built and cloud-free tested; no deployable collector workload or production credential adapter is claimed.
+- Provider-neutral approved repository-collector authority, closed COMPLETE/FAILED coverage, distinct `repository-collector` provenance, exact target/ref substitution rejection, and a bounded GitHub ref adapter with fixed governed mappings, HTTPS/explicit-loopback transport, redirect refusal, short-lived credential seam, unique-JSON checks, and secret-safe errors. Migration 019 preserves source provenance in immutable observations and lifecycle configuration.
+- Separate `pqcscan-collector` workload with exact static/mTLS identity, server-selected five-minute run authority, supervised one-run execution, authenticated normalized observation upload, independent exact-run broker authorization, bounded GitHub App issuer adapter, immutable forced-RLS authority/coverage/audit records, and Docker-local replay/RLS/expiry/completion tests. Production collector/broker packaging, broker peer identity, workload issuance, live GitHub qualification, telemetry, and HA remain open.
 
 ## Locally qualified or evaluation only
 
@@ -50,17 +51,17 @@ This file is the canonical plain-language status summary. See [Project charter](
 
 ## Active architecture gap
 
-Continuous discovery now has a built provider-authenticated intake, bounded recovery path, scheduled visibility lifecycle, separately authenticated controller, and first approved GitHub collector core. The next discovery slices must:
+Continuous discovery now has a built provider-authenticated intake, bounded recovery path, scheduled visibility lifecycle, separately authenticated controller, and authenticated repository collector runner. The next discovery slices must:
 
-1. Bind collector authority to an authenticated workload, durable administrator governance, brokered exact-scope credentials, and immutable coverage history.
-2. Add authenticated operational telemetry and operator workflows without exposing provider payloads, signatures, secrets, or raw errors.
-3. Qualify controller packaging, multiple-replica HA, upgrade/recovery, issuer enrollment, and authenticated telemetry in approved deployment profiles.
+1. Add authenticated aggregate collector telemetry and fixed-code operator inspection without exposing provider payloads, identifiers, signatures, secrets, or raw errors.
+2. Add a governed retry/recovery workflow that cannot alter administrator scope or bypass cadence and retirement.
+3. Qualify collector/controller packaging, broker peer identity, multiple-replica HA, upgrade/recovery, issuer enrollment, and authenticated telemetry in approved deployment profiles.
 
 ## Next three development slices
 
-1. Authenticated collector runner with brokered exact-scope GitHub credentials and durable coverage.
-2. Authenticated operator-safe discovery telemetry and recovery workflows.
-3. Production distributed rate enforcement and webhook secret custody/rotation.
+1. Authenticated operator-safe discovery telemetry and recovery workflows.
+2. Production distributed rate enforcement and webhook secret custody/rotation.
+3. Collector/controller packaging, workload enrollment, and HA qualification.
 
 Production-worker qualification continues as a separate evidence track and does not block cloud-free dispatcher development.
 

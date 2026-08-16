@@ -33,10 +33,10 @@ type CollectorCredentialSource interface {
 }
 
 type GitHubCollectorRepository struct {
-	IntegrationID string
-	RepositoryID  string
-	Owner         string
-	Name          string
+	IntegrationID string `json:"integration_id"`
+	RepositoryID  string `json:"repository_id"`
+	Owner         string `json:"owner"`
+	Name          string `json:"name"`
 }
 
 type GitHubRepositoryStateSourceConfig struct {

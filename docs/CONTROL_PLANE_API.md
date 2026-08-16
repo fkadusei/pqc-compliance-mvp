@@ -80,6 +80,9 @@ Use only disposable development tokens. Do not put a token directly on a command
 | `POST /v1/assets/{asset_id}/discovery-lifecycle-configs` | Organization administrator | Append one exact bounded integration/scope cadence and stale/missing threshold version |
 | `POST /v1/discovery/lifecycle/reconcile` | Organization administrator | Evaluate and append one due expected-evidence visibility transition; body must be `{}` |
 | `POST /v1/controller/discovery/lifecycle/reconcile` | Discovery controller | Workload-only one-organization transition request; body must be `{}` and no due work returns `204` |
+| `POST /v1/collector/runs/lease` | Repository collector | Workload-only server-selected due run; body must be `{}` and no due work returns `204` |
+| `POST /v1/collector/runs/{run_id}/observations` | Repository collector | Submit one normalized exact-run `repository-collector` observation while authority is active |
+| `POST /v1/collector/runs/{run_id}/outcomes` | Repository collector | Close one exact run with immutable COMPLETE or fixed-code FAILED coverage |
 | `POST /v1/assets/{asset_id}/discovery-retirements` | Organization administrator | Explicitly retire one governed asset using a unique request ID, non-future effective time, and closed reason |
 | `POST /v1/scan-jobs` | Organization administrator | Create a server-authored immutable queued job from a governed asset |
 | `POST /v1/scan-jobs/{job_id}/cancel` | Organization administrator | Request cancellation; queued work terminates immediately and running work stops at its next authenticated heartbeat |
@@ -91,6 +94,7 @@ Use only disposable development tokens. Do not put a token directly on a command
 | `POST /v1/runner/results/hybrid` | Runner | Verify both lease-bound signatures and atomically accept a hybrid result submission |
 | `POST /v1/runner/results` | Runner | Transitional Ed25519 acceptance for pre-migration legacy leases only; no new legacy leases are issued |
 | `POST /v1/credential-broker/repository-authorizations` | Credential broker | Redeem one exact repository credential request against current tenant/job/lease state |
+| `POST /v1/credential-broker/collector-authorizations` | Credential broker | Redeem one complete exact collector authority while its run remains active |
 
 `POST /v1/scan-jobs` intentionally omits `organization_id`, `job_id`, `requested_at`, `requested_by`, and the asset/owner snapshot. The server supplies those fields. `POST /v1/runner/leases` intentionally omits `organization_id` and `runner_id`.
 
