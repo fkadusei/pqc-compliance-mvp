@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.28.0 — 2026-08-16
+
+- Added administrator-only identifier-free 24-hour collector telemetry and exact-run fixed-code inspection without provider payloads, repository/asset labels, credentials, signatures, source, paths, or raw errors.
+- Added append-only idempotent failed-run recovery that preserves the source outcome, requires unchanged current lifecycle/dispatch scope, denies retirement and overlap, and creates a fresh five-minute authority for the same collector and exact target.
+- Added forced-RLS migration 021, immutable audit, least-privilege grants, adversarial/API/PostgreSQL tests, ADR 0065, Current Architecture V11, and synchronized design/status/traceability/TODO/operations records. Production distributed rate enforcement, webhook secret custody/rotation, authenticated telemetry transport, packaging/HA, and live recovery qualification remain open.
+
 ## 0.27.0 — 2026-08-16
 
 - Added the authenticated repository collector runner with a distinct one-organization principal/SPIFFE path, server-selected five-minute run authority, strict control-plane client, one-run supervised executable, and authenticated normalized observation upload.

@@ -27,8 +27,27 @@ func (s *Store) LeaseNextCollectorRun(ctx context.Context, organizationID, colle
 	}
 	var authority discovery.CollectorAuthority
 	err := s.withTenantTx(ctx, organizationID, sql.LevelSerializable, func(tx *sql.Tx) error {
+		// Return an already-issued active authority to its exact collector. This
+		// makes lease response loss recoverable and lets an administrator-created
+		// replacement authority be picked up without mutating either run.
+		var activeBody []byte
+		err := tx.QueryRowContext(ctx, `SELECT authority_json FROM discovery_collector_run_authorities AS run
+			WHERE organization_id=$1 AND collector_id=$2 AND expires_at>$3
+				AND NOT EXISTS (SELECT 1 FROM discovery_collector_run_outcomes AS outcome
+					WHERE outcome.organization_id=run.organization_id AND outcome.run_id=run.run_id)
+			ORDER BY authorized_at,run_id LIMIT 1`, organizationID, collectorID, now).Scan(&activeBody)
+		if err == nil {
+			if json.Unmarshal(activeBody, &authority) != nil || discovery.ValidateCollectorAuthority(authority, now) != nil ||
+				authority.OrganizationID != organizationID || authority.CollectorID != collectorID {
+				return errors.New("lease collector run: active authority unavailable")
+			}
+			return nil
+		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("lease collector run: inspect active authority: %w", err)
+		}
 		var assetID string
-		err := tx.QueryRowContext(ctx, `WITH current_lifecycle AS (
+		err = tx.QueryRowContext(ctx, `WITH current_lifecycle AS (
 			SELECT DISTINCT ON (asset_id) asset_id,version,integration_id,scope_id,cadence_seconds
 			FROM discovery_lifecycle_configs
 			WHERE organization_id=$1 AND source_kind='repository-collector'

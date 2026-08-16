@@ -1,5 +1,11 @@
 # Validation Record
 
+## Version 0.28.0 collector telemetry and governed recovery — 2026-08-16
+
+Implemented strict identifier-free telemetry, exact-run fixed-code inspection, and append-only failed-run recovery through administrator-only API routes and forced-RLS migration 021. Unit and focused package tests pass for closed schemas/reasons, role confusion, tenant/path binding, identifier/raw-error canaries, exact replay/change conflict, unchanged-governance recovery, immutable history, and active-authority pickup.
+
+The disposable PostgreSQL 17 migration applied and the focused authenticated collector lifecycle passed after removing an unnecessary `FOR SHARE` clause that conflicted with the intentionally INSERT/SELECT-only runtime role. The serializable transaction and immutable source rows preserve the boundary without broadening privileges. `make test-local`, race-enabled `make test-discovery`, Windows AMD64/ARM64 `make test-platform-builds`, `make postgres-migrate`, the complete `make postgres-test` lifecycle set, `make test-governance`, `go vet ./...`, `go mod tidy -diff`, and `git diff --check` pass. This is local qualification, not production qualification; distributed rate enforcement, approved webhook-secret custody/rotation, authenticated telemetry transport, collector/controller/broker packaging and HA, and live provider recovery evidence remain open.
+
 ## Version 0.27.0 authenticated repository collector runner — 2026-08-16
 
 The new `pqcscan-collector` has a distinct organization-bound `repository-collector` principal and mTLS SPIFFE path. Its lease request is `{}`; the control plane selects the due asset and creates an immutable five-minute authority from current administrator lifecycle and dispatch governance. The workload can only lease, upload one normalized exact-run observation, and close coverage. It cannot configure assets/schedules/policy, dispatch or lease scans, retire assets, act as the broker/controller/runner, connect to PostgreSQL, or perform remediation.

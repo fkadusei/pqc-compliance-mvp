@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PQCScan Current Architecture V11</title>
+  <style>
+    :root{color-scheme:light dark;--bg:#09111f;--card:#132038;--line:#516b92;--text:#edf4ff;--muted:#aabbd3;--built:#22c55e;--edge:#f59e0b}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,sans-serif}main{max-width:1280px;margin:auto;padding:32px}
+    h1{margin:0 0 6px;font-size:30px}p{color:var(--muted)}.meta{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0}.tag{border:1px solid var(--line);border-radius:999px;padding:5px 10px}
+    .flow{display:grid;grid-template-columns:repeat(7,1fr);gap:14px;align-items:stretch;margin:28px 0}.node{background:var(--card);border:1px solid var(--line);border-top:5px solid var(--built);border-radius:12px;padding:15px;position:relative}.node:not(:last-child):after{content:"→";position:absolute;right:-13px;top:45%;z-index:2;color:#93c5fd;font-size:21px}.edge{border-top-color:var(--edge)}
+    .node h2{font-size:16px;margin:0 0 8px}.node ul{margin:0;padding-left:18px;color:var(--muted)}.lanes{display:grid;grid-template-columns:1fr 1fr;gap:18px}.lane{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}.lane h2{margin-top:0}.guard{border-left:5px solid #ef4444}.next{border-left:5px solid var(--edge)}
+    @media(max-width:1100px){.flow{grid-template-columns:1fr}.node:not(:last-child):after{content:"↓";right:50%;top:auto;bottom:-20px}.lanes{grid-template-columns:1fr}}
+  </style>
+</head>
+<body><main>
+  <h1>PQCScan Current Architecture V11</h1>
+  <p>Version 0.28.0 · governed collector telemetry and failed-run recovery are built; distributed rate enforcement and secret custody are the current edge.</p>
+  <div class="meta"><span class="tag">GREEN requires deterministic complete evidence</span><span class="tag">Private-key bodies prohibited</span><span class="tag">PostgreSQL forced RLS</span><span class="tag">Recovery never reopens history</span></div>
+
+  <section class="flow" aria-label="Authenticated collector, operations, and scan data flow">
+    <article class="node"><h2>1. Admin governance</h2><ul><li>Asset and person owner</li><li>Exact integration/repository/ref</li><li>Schedule, policy, execution mode</li></ul></article>
+    <article class="node"><h2>2. Control plane</h2><ul><li>Authenticated collector identity</li><li>Server-selected due target</li><li>Five-minute immutable run</li></ul></article>
+    <article class="node"><h2>3. Credential broker</h2><ul><li>Independent exact-run redemption</li><li>One repository, contents:read</li><li>Memory-only short-lived token</li></ul></article>
+    <article class="node"><h2>4. Read-only collector</h2><ul><li>Exact GitHub repository/ref</li><li>Commit identity only</li><li>Closed COMPLETE / FAILED</li></ul></article>
+    <article class="node"><h2>5. Immutable intake</h2><ul><li>Active run revalidated</li><li>NEW / CHANGED / UNCHANGED</li><li>Observation, intent, coverage</li></ul></article>
+    <article class="node"><h2>6. Safe operations</h2><ul><li>Identifier-free aggregate</li><li>Exact-run closed inspection</li><li>Fresh governed recovery</li></ul></article>
+    <article class="node"><h2>7. Scan and posture</h2><ul><li>Governed dispatch and worker</li><li>Normalized CBOM/findings</li><li>Deterministic RED/YELLOW/GREEN/GRAY</li></ul></article>
+  </section>
+
+  <section class="lanes">
+    <article class="lane"><h2>Built and locally qualified</h2><p>Authenticated repository collection plus administrator-only fixed-window telemetry, exact-run fixed-code inspection, append-only recovery, forced-RLS migration 021, exact replay, unchanged-scope and retirement checks, overlapping-run denial, and immutable audit.</p><p>A failed run remains immutable. Recovery creates a fresh short-lived authority for the same collector and exact governed target; it cannot itself produce GREEN.</p></article>
+    <article class="lane next"><h2>CURRENT EDGE</h2><p><strong>Distributed rate enforcement and webhook secret custody/rotation.</strong></p><ul><li>Tenant-safe enforcement across replicas</li><li>Approved non-exportable secret provider</li><li>Rotation overlap and revocation telemetry</li><li>Cloud-free conformance path retained</li></ul></article>
+    <article class="lane guard"><h2>Trust boundary</h2><p>Administrators configure authority; the server selects work and recovery; the broker independently redeems it; GitHub supplies only bounded state. Metrics cannot expose identifiers or raw errors. Recovery cannot change scope, reopen success, bypass retirement, or become posture authority. Failed, partial, stale, missing, unauthenticated, or unknown evidence cannot become GREEN.</p></article>
+    <article class="lane"><h2>Production qualification still open</h2><p>Distributed rate enforcement, webhook secret custody/rotation, production collector/broker packaging and peer identity, approved workload issuance, authenticated telemetry transport, multiple-replica HA, live GitHub denial/rotation/egress, OIDC/SAML, Kubernetes/OpenShift site qualification, and independent release approval.</p></article>
+  </section>
+</main></body></html>

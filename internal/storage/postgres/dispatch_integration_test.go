@@ -365,6 +365,78 @@ func TestPostgresAuthenticatedCollectorLifecycle(t *testing.T) {
 		t.Fatalf("completed run observation error=%v", err)
 	}
 	assertCollectorRunImmutability(t, ctx, appDB, organizationID, authority.RunID)
+
+	recoveryAsset := dispatchAsset("collector-recovery-repo")
+	if err := store.UpsertAsset(ctx, organizationID, "admin-001", recoveryAsset); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.RegisterDiscoveryDispatchConfig(ctx, organizationID, "admin-001", dispatchConfig(recoveryAsset.ID, profile.ID, profile.Version)); err != nil {
+		t.Fatal(err)
+	}
+	recoveryLifecycle := lifecycle
+	recoveryLifecycle.AssetID, recoveryLifecycle.ScopeID = recoveryAsset.ID, "collector-recovery-main"
+	if _, err := store.RegisterDiscoveryLifecycleConfig(ctx, organizationID, "admin-001", recoveryLifecycle); err != nil {
+		t.Fatal(err)
+	}
+	failedAuthority, err := store.LeaseNextCollectorRun(ctx, organizationID, "collector-001", now.Add(10*time.Second))
+	if err != nil || failedAuthority.AssetID != recoveryAsset.ID {
+		t.Fatalf("failed authority=%+v error=%v", failedAuthority, err)
+	}
+	failedOutcome := discovery.CollectorRunOutcome{SchemaVersion: discovery.CollectorRunOutcomeSchemaVersion, RunID: failedAuthority.RunID,
+		Coverage: discovery.CollectorCoverage{ScopeID: failedAuthority.ScopeID, State: discovery.CoverageFailed,
+			ExpectedTargets: 1, ObservedTargets: 0, FailureCode: "PROVIDER_UNAVAILABLE"}, CompletedAt: now.Add(11 * time.Second)}
+	if err := store.CompleteCollectorRun(ctx, organizationID, failedAuthority.CollectorID, failedOutcome, failedOutcome.CompletedAt); err != nil {
+		t.Fatal(err)
+	}
+	inspection, err := store.GetCollectorRunInspection(ctx, organizationID, failedAuthority.RunID, now.Add(12*time.Second))
+	if err != nil || inspection.State != discovery.CollectorRunFailed || !inspection.RetryEligible || inspection.FailureCode != "PROVIDER_UNAVAILABLE" {
+		t.Fatalf("failed inspection=%+v error=%v", inspection, err)
+	}
+	if _, err := store.GetCollectorRunInspection(ctx, organizationID+"-other", failedAuthority.RunID,
+		now.Add(12*time.Second)); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("cross-tenant inspection error=%v", err)
+	}
+	recoveryRequest := discovery.CollectorRecoveryRequest{SchemaVersion: discovery.CollectorOperationsSchemaVersion,
+		RequestID: "recovery-integration-001", ReasonCode: discovery.CollectorRecoveryTransient}
+	if _, err := store.RequestCollectorRunRecovery(ctx, organizationID+"-other", "admin-001", failedAuthority.RunID,
+		recoveryRequest, failedAuthority.AuthorizedAt.Add(time.Duration(recoveryLifecycle.CadenceSeconds)*time.Second+time.Second)); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("cross-tenant recovery error=%v", err)
+	}
+	if _, err := store.RequestCollectorRunRecovery(ctx, organizationID, "admin-001", failedAuthority.RunID,
+		recoveryRequest, now.Add(13*time.Second)); !errors.Is(err, ErrConflict) {
+		t.Fatalf("recovery bypassed administrator cadence: %v", err)
+	}
+	recoveryAt := failedAuthority.AuthorizedAt.Add(time.Duration(recoveryLifecycle.CadenceSeconds)*time.Second + time.Second)
+	recoveryRecord, err := store.RequestCollectorRunRecovery(ctx, organizationID, "admin-001", failedAuthority.RunID,
+		recoveryRequest, recoveryAt)
+	if err != nil || recoveryRecord.State != "DISPATCHED" || recoveryRecord.SourceRunID != failedAuthority.RunID {
+		t.Fatalf("recovery record=%+v error=%v", recoveryRecord, err)
+	}
+	replayedRecovery, err := store.RequestCollectorRunRecovery(ctx, organizationID, "admin-001", failedAuthority.RunID,
+		recoveryRequest, recoveryAt.Add(time.Second))
+	if err != nil || replayedRecovery != recoveryRecord {
+		t.Fatalf("recovery replay=%+v error=%v", replayedRecovery, err)
+	}
+	changedRecovery := recoveryRequest
+	changedRecovery.ReasonCode = discovery.CollectorRecoveryLostResponse
+	if _, err := store.RequestCollectorRunRecovery(ctx, organizationID, "admin-001", failedAuthority.RunID,
+		changedRecovery, recoveryAt.Add(time.Second)); !errors.Is(err, ErrConflict) {
+		t.Fatalf("changed recovery replay error=%v", err)
+	}
+	replacement, err := store.LeaseNextCollectorRun(ctx, organizationID, failedAuthority.CollectorID, recoveryAt.Add(time.Second))
+	if err != nil || replacement.RunID != recoveryRecord.ReplacementRunID || replacement.AssetID != failedAuthority.AssetID {
+		t.Fatalf("replacement authority=%+v error=%v", replacement, err)
+	}
+	telemetry, err := store.GetCollectorTelemetry(ctx, organizationID, recoveryAt.Add(2*time.Second))
+	if err != nil || telemetry.AuthorizedRuns < 3 || telemetry.CompletedRuns < 1 || telemetry.FailedRuns < 1 ||
+		telemetry.RecoveryRequests != 1 || telemetry.FailureCodeCounts["PROVIDER_UNAVAILABLE"] != 1 {
+		t.Fatalf("collector telemetry=%+v error=%v", telemetry, err)
+	}
+	inspection, err = store.GetCollectorRunInspection(ctx, organizationID, failedAuthority.RunID, recoveryAt.Add(2*time.Second))
+	if err != nil || !inspection.RecoveryRequested || inspection.RetryEligible {
+		t.Fatalf("recovered inspection=%+v error=%v", inspection, err)
+	}
+	assertCollectorRecoveryImmutability(t, ctx, appDB, organizationID, recoveryRecord.RequestID)
 }
 
 func assertCollectorRunImmutability(t *testing.T, ctx context.Context, db *sql.DB, organizationID, runID string) {
@@ -376,6 +448,23 @@ func assertCollectorRunImmutability(t *testing.T, ctx context.Context, db *sql.D
 		} {
 			if _, err := tx.ExecContext(ctx, statement, organizationID, runID); err == nil {
 				return errors.New("collector runtime row unexpectedly mutable")
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func assertCollectorRecoveryImmutability(t *testing.T, ctx context.Context, db *sql.DB, organizationID, requestID string) {
+	t.Helper()
+	if err := withTenantQuery(ctx, db, organizationID, func(tx *sql.Tx) error {
+		for _, statement := range []string{
+			`UPDATE discovery_collector_run_recoveries SET reason_code='OPERATOR_RETRY' WHERE organization_id=$1 AND request_id=$2`,
+			`DELETE FROM discovery_collector_run_recoveries WHERE organization_id=$1 AND request_id=$2`,
+		} {
+			if _, err := tx.ExecContext(ctx, statement, organizationID, requestID); err == nil {
+				return errors.New("collector recovery row unexpectedly mutable")
 			}
 		}
 		return nil
