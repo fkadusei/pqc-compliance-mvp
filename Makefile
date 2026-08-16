@@ -1,4 +1,4 @@
-.PHONY: build build-db build-api build-worker build-controller build-collector build-credential-broker test test-local test-governance test-discovery test-platform-builds test-workload-identity test-certificate-lifecycle test-signing-custody test-deployment-policy install-helm test-helm-package test-kubernetes-signature-admission-live test-release-policy verify-worker-image verify-discovery-image test-aws-kms-live test-google-cloud-kms-live test-credential-flow fuzz demo portfolio-test postgres-config postgres-up postgres-stop postgres-migrate postgres-test
+.PHONY: build build-db build-api build-worker build-controller build-collector build-credential-broker test test-local test-governance test-discovery test-platform-builds test-workload-identity test-certificate-lifecycle test-signing-custody test-deployment-policy install-helm test-helm-package test-kubernetes-signature-admission-live test-discovery-kubernetes-signature-admission-live test-release-policy verify-worker-image verify-discovery-image test-aws-kms-live test-google-cloud-kms-live test-credential-flow fuzz demo portfolio-test postgres-config postgres-up postgres-stop postgres-migrate postgres-test
 build:
 	env GOCACHE=$(CURDIR)/.cache/go-build go build -o bin/pqcscan ./cmd/pqcscan
 build-db:
@@ -38,6 +38,10 @@ install-helm:
 test-helm-package:
 	./scripts/test-helm-package.sh
 test-kubernetes-signature-admission-live:
+	./scripts/test-kubernetes-signature-admission.sh
+test-discovery-kubernetes-signature-admission-live:
+	@test -n "$(PQC_SIGNATURE_TEST_CONTROLLER_IMAGE_REF)" || (echo "PQC_SIGNATURE_TEST_CONTROLLER_IMAGE_REF is required" >&2; exit 1)
+	@test -n "$(PQC_SIGNATURE_TEST_COLLECTOR_IMAGE_REF)" || (echo "PQC_SIGNATURE_TEST_COLLECTOR_IMAGE_REF is required" >&2; exit 1)
 	./scripts/test-kubernetes-signature-admission.sh
 test-release-policy:
 	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 ./deploy/release -v

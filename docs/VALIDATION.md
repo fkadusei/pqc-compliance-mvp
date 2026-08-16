@@ -1,5 +1,13 @@
 # Validation Record
 
+## Version 0.32.0 discovery-image live admission — 2026-08-16
+
+Extended the existing secret-safe admission harness to qualify the controller and collector together without accepting token arguments. Private Cosign bundle retrieval is explicitly bound to each exact GHCR repository and to the fixed namespaced `pqcscan-discovery-registry` Docker-config Secret required by the workload chart. The Secret was populated from an ephemeral mode-0600 package-read Docker configuration, mounted into no workload, and deleted with the disposable namespace. Docker Desktop's Keychain-only configuration was not treated as usable evidence because it contained no inline Kubernetes credential.
+
+Docker Desktop Kubernetes with policy-controller v0.15.1 admitted controller digest `sha256:24e98dcd21044bbf4e2ec09190673f7b7aaae0f2bbe121218afc2037e892831c` and collector digest `sha256:ce50220ca032bf511d6068920fb6b3c2128c446b47ac8c2ba3a7ad0bd8934671`. It denied an unavailable digest in each trusted repository and denied `registry.k8s.io/pause:3.10` under `no-match-policy: deny`. Both webhook configurations retained `failurePolicy: Fail`; both discovery policies were Ready and required Cosign v3 bundles with the exact signing predicate. The initial Keychain-only attempts failed closed with GHCR `UNAUTHORIZED`, demonstrating that missing registry authority does not admit an image.
+
+Passed `make test-governance`, `make test-release-policy`, `make test-helm-package`, `make test-deployment-policy`, `make test-local`, Windows AMD64/ARM64 `make test-platform-builds`, affected command builds, `go vet ./...`, `go mod tidy -diff`, and `git diff --check`. The affected command build completed but the restricted sandbox prevented Go from updating one external module stat-cache temporary file; the project-local build cache and resulting package builds were otherwise successful. This locally qualifies signature admission only. It does not qualify workload execution, approved issuer/CSI enrollment, broker peer identity, policy-controller distribution/HA/upgrade/recovery, CNI/egress, OpenShift, air-gap trust, or production deployment.
+
 ## Version 0.31.0 discovery image release and admission contracts — 2026-08-16
 
 Added the closed tag-only controller/collector release matrix, role-aware independent verifier, and separate fixed-repository enforce-mode admission policies. Contract tests cover exact workflow/tag/issuer/source/commit/ref/role authority, pinned actions, fixed Dockerfiles and repositories, multi-architecture SBOM/provenance settings, mutable and alternate-repository rejection, role-specific verifier arguments, values closure, and rendered Cosign v3 bundle policies.
@@ -8,7 +16,7 @@ Passed `make test-governance`, `make test-release-policy`, `make test-deployment
 
 After PR 47 passed CI and merged, the tag-protected `v0.31.0` release at commit `c97b15dd95e425a83f8511598a2d57cf9786eb86` completed successfully. GitHub Actions run `31932761223` built, pushed, signed and verified the controller digest `sha256:24e98dcd21044bbf4e2ec09190673f7b7aaae0f2bbe121218afc2037e892831c` and collector digest `sha256:ce50220ca032bf511d6068920fb6b3c2128c446b47ac8c2ba3a7ad0bd8934671`. The existing worker release run `31932761214` also completed successfully.
 
-Cosign v3.1.3 independently verified both private-GHCR digests with `make verify-discovery-image` after adding read-only package scope. Verification retained the exact GitHub workflow-at-tag identity, OIDC issuer, source repository, commit, release ref and role; validated Cosign claims; verified transparency-log inclusion offline; and verified the code-signing certificate chain. No live admission, issuer/CSI enrollment, broker identity, CNI, OpenShift, air-gap, rollout, failover, or recovery claim is made.
+Cosign v3.1.3 independently verified both private-GHCR digests with `make verify-discovery-image` after adding read-only package scope. Verification retained the exact GitHub workflow-at-tag identity, OIDC issuer, source repository, commit, release ref and role; validated Cosign claims; verified transparency-log inclusion offline; and verified the code-signing certificate chain. Live admission was qualified separately in version 0.32.0; issuer/CSI enrollment, broker identity, CNI, OpenShift, air-gap, rollout, failover, and recovery remain open.
 
 ## Version 0.30.0 discovery workload packaging and enrollment handoff — 2026-08-16
 
