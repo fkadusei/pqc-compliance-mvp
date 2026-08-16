@@ -1,5 +1,13 @@
 # Validation Record
 
+## Unreleased live dual-purpose broker CSI lifecycle - 2026-08-16
+
+The complete external-Vault drill passed with the real controller, collector, broker, API, enrollment projector, and PostgreSQL. All four CSI leaves renewed with fresh keys. The registry published six old/new client identities, then removed all old client fingerprints. An in-Pod collector probe reached the exact closed `not_authorized` result before rotation, after both broker leaves rotated, and after old enrollment removal. This proves collector-to-broker server mTLS and broker-to-API client mTLS without issuing a GitHub credential or exporting a workload key.
+
+The drill retained split issuers/EKUs, role-confusion denial, public CRL publication, signer-outage closure, output canaries, and zero Kubernetes Secrets. The proportional release gate passed `make test-governance`, `make test-local`, `make test-platform-builds`, `make test-workload-identity`, `make test-certificate-lifecycle`, `make test-deployment-policy`, `make install-helm`, `make test-helm-package`, `go vet ./...`, `go mod tidy -diff`, shell syntax, and `git diff --check`.
+
+This locally qualifies dual-purpose broker renewal only. Application revocation enforcement, dependency recovery, released images, HA, OpenShift, authenticated production enrollment, and production custody remain open. See ADR 0082 and Current Architecture V31.
+
 ## Unreleased live CSI controller/collector lifecycle - 2026-08-16
 
 The complete `scripts/test-local-vault-pki.sh` drill passed on Docker Desktop Kubernetes. It ran the real PostgreSQL-backed API and enrollment projector plus the real controller and collector inside their non-root CSI holder Pods. Both CSI leaves renewed with fresh keys; the projector published a five-entry old/new overlap, then a three-entry new-only registry; two API restarts forced fresh TLS connections; controller progress and collector survival continued without restarting either workload.

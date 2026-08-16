@@ -47,6 +47,7 @@ case "$node_arch" in amd64|arm64) ;; *) printf 'unsupported local Kubernetes nod
 env GOCACHE="$PWD/.cache/go-build" GOOS=linux GOARCH="$node_arch" CGO_ENABLED=0 go build -trimpath -o "$temporary/pqcscan-controller" ./cmd/pqcscan-controller
 env GOCACHE="$PWD/.cache/go-build" GOOS=linux GOARCH="$node_arch" CGO_ENABLED=0 go build -trimpath -o "$temporary/pqcscan-collector" ./cmd/pqcscan-collector
 env GOCACHE="$PWD/.cache/go-build" GOOS=linux GOARCH="$node_arch" CGO_ENABLED=0 go build -trimpath -o "$temporary/pqcscan-collector-broker" ./cmd/pqcscan-collector-broker
+env GOCACHE="$PWD/.cache/go-build" GOOS=linux GOARCH="$node_arch" CGO_ENABLED=0 go build -trimpath -o "$temporary/collector-broker-probe" ./scripts/helpers/collector-broker-probe
 env GOCACHE="$PWD/.cache/go-build" go build -trimpath -o "$temporary/pqcscan-enrollment-projector" ./cmd/pqcscan-enrollment-projector
 env GOCACHE="$PWD/.cache/go-build" go build -trimpath -o "$temporary/pqcscan-api" ./cmd/pqcscan-api
 env GOCACHE="$PWD/.cache/go-build" go build -trimpath -o "$temporary/pqcscan-db" ./cmd/pqcscan-db
@@ -521,6 +522,7 @@ fi
 progress enrollment-synchronization
 collector_pod="$(kubectl -n "$namespace" get pods -l job-name=collector-identity-check -o jsonpath='{.items[0].metadata.name}')"
 broker_pod="$(kubectl -n "$namespace" get pods -l job-name=broker-identity-check -o jsonpath='{.items[0].metadata.name}')"
+kubectl -n "$namespace" cp "$temporary/collector-broker-probe" "$collector_pod:/work/collector-broker-probe" >/dev/null
 kubectl -n "$namespace" exec "$controller_pod" -- cat /identity/tls.crt > "$temporary/controller.crt"
 kubectl -n "$namespace" exec "$collector_pod" -- cat /identity/tls.crt > "$temporary/collector.crt"
 kubectl -n "$namespace" exec "$broker_pod" -- cat /client/tls.crt > "$temporary/broker-client.crt"
@@ -581,9 +583,11 @@ PQC_LIFECYCLE_NAMESPACE="$namespace" \
 PQC_LIFECYCLE_ORGANIZATION="$organization" \
 PQC_LIFECYCLE_CONTROLLER_POD="$controller_pod" \
 PQC_LIFECYCLE_COLLECTOR_POD="$collector_pod" \
+PQC_LIFECYCLE_BROKER_POD="$broker_pod" \
 PQC_LIFECYCLE_CONTROLLER_URI="$controller_uri" \
 PQC_LIFECYCLE_COLLECTOR_URI="$collector_uri" \
 PQC_LIFECYCLE_BROKER_URI="$broker_uri" \
+PQC_LIFECYCLE_BROKER_SERVER_NAME="$broker_dns_name" \
 PQC_LIFECYCLE_CLIENT_CA="$pki_ca" \
 ./scripts/test-local-csi-service-lifecycle.sh
 

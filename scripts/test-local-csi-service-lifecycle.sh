@@ -6,9 +6,11 @@ set -eu
 : "${PQC_LIFECYCLE_ORGANIZATION:?PQC_LIFECYCLE_ORGANIZATION is required}"
 : "${PQC_LIFECYCLE_CONTROLLER_POD:?PQC_LIFECYCLE_CONTROLLER_POD is required}"
 : "${PQC_LIFECYCLE_COLLECTOR_POD:?PQC_LIFECYCLE_COLLECTOR_POD is required}"
+: "${PQC_LIFECYCLE_BROKER_POD:?PQC_LIFECYCLE_BROKER_POD is required}"
 : "${PQC_LIFECYCLE_CONTROLLER_URI:?PQC_LIFECYCLE_CONTROLLER_URI is required}"
 : "${PQC_LIFECYCLE_COLLECTOR_URI:?PQC_LIFECYCLE_COLLECTOR_URI is required}"
 : "${PQC_LIFECYCLE_BROKER_URI:?PQC_LIFECYCLE_BROKER_URI is required}"
+: "${PQC_LIFECYCLE_BROKER_SERVER_NAME:?PQC_LIFECYCLE_BROKER_SERVER_NAME is required}"
 : "${PQC_LIFECYCLE_CLIENT_CA:?PQC_LIFECYCLE_CLIENT_CA is required}"
 
 temporary="$PQC_LIFECYCLE_TEMPORARY"
@@ -16,11 +18,14 @@ namespace="$PQC_LIFECYCLE_NAMESPACE"
 organization="$PQC_LIFECYCLE_ORGANIZATION"
 controller_pod="$PQC_LIFECYCLE_CONTROLLER_POD"
 collector_pod="$PQC_LIFECYCLE_COLLECTOR_POD"
+broker_pod="$PQC_LIFECYCLE_BROKER_POD"
 controller_uri="$PQC_LIFECYCLE_CONTROLLER_URI"
 collector_uri="$PQC_LIFECYCLE_COLLECTOR_URI"
 broker_uri="$PQC_LIFECYCLE_BROKER_URI"
+broker_server_name="$PQC_LIFECYCLE_BROKER_SERVER_NAME"
 client_ca="$PQC_LIFECYCLE_CLIENT_CA"
 api_port=19443
+broker_port=19444
 api_pid=""
 projector_pid=""
 
@@ -42,12 +47,14 @@ cleanup() {
   status=$?
   stop_pod_process "$collector_pod" /work/collector.pid
   stop_pod_process "$controller_pod" /work/controller.pid
+  stop_pod_process "$broker_pod" /work/broker.pid
   stop_host_process "$api_pid"
   stop_host_process "$projector_pid"
   if [ "$status" -ne 0 ]; then
     printf 'Live CSI service lifecycle failed\n' >&2
     kubectl -n "$namespace" exec "$controller_pod" -- tail -n 20 /work/controller.log >&2 2>/dev/null || true
     kubectl -n "$namespace" exec "$collector_pod" -- tail -n 20 /work/collector.log >&2 2>/dev/null || true
+    kubectl -n "$namespace" exec "$broker_pod" -- tail -n 20 /work/broker.log >&2 2>/dev/null || true
     if [ -s "$temporary/lifecycle-api.log" ]; then tail -n 20 "$temporary/lifecycle-api.log" >&2; fi
   fi
 }
@@ -111,26 +118,32 @@ fingerprint() {
 
 kubectl -n "$namespace" exec "$controller_pod" -- cat /identity/tls.crt > "$temporary/lifecycle-controller-old.crt"
 kubectl -n "$namespace" exec "$collector_pod" -- cat /identity/tls.crt > "$temporary/lifecycle-collector-old.crt"
-cp "$temporary/broker-client.crt" "$temporary/lifecycle-broker.crt"
-chmod 0600 "$temporary/lifecycle-controller-old.crt" "$temporary/lifecycle-collector-old.crt" "$temporary/lifecycle-broker.crt"
+kubectl -n "$namespace" exec "$broker_pod" -- cat /client/tls.crt > "$temporary/lifecycle-broker-client-old.crt"
+kubectl -n "$namespace" exec "$broker_pod" -- cat /server/tls.crt > "$temporary/lifecycle-broker-server-old.crt"
+chmod 0600 "$temporary/lifecycle-controller-old.crt" "$temporary/lifecycle-collector-old.crt" \
+  "$temporary/lifecycle-broker-client-old.crt" "$temporary/lifecycle-broker-server-old.crt"
 controller_old_fingerprint="$(fingerprint "$temporary/lifecycle-controller-old.crt")"
 collector_old_fingerprint="$(fingerprint "$temporary/lifecycle-collector-old.crt")"
+broker_client_old_fingerprint="$(fingerprint "$temporary/lifecycle-broker-client-old.crt")"
+broker_server_old_fingerprint="$(fingerprint "$temporary/lifecycle-broker-server-old.crt")"
 
 write_plan() {
   controller_files="$1"
   collector_files="$2"
+  broker_files="$3"
   cat > "$temporary/lifecycle-plan.next" <<EOF
 {"schema_version":"1.0.0","trust_domain":"pqcscan.example","entries":[
   {"spiffe_id":"$controller_uri","certificate_files":$controller_files},
   {"spiffe_id":"$collector_uri","certificate_files":$collector_files},
-  {"spiffe_id":"$broker_uri","certificate_files":["$temporary/lifecycle-broker.crt"]}
+  {"spiffe_id":"$broker_uri","certificate_files":$broker_files}
 ]}
 EOF
   chmod 0600 "$temporary/lifecycle-plan.next"
   mv "$temporary/lifecycle-plan.next" "$temporary/lifecycle-plan.json"
 }
 
-write_plan "[\"$temporary/lifecycle-controller-old.crt\"]" "[\"$temporary/lifecycle-collector-old.crt\"]"
+write_plan "[\"$temporary/lifecycle-controller-old.crt\"]" "[\"$temporary/lifecycle-collector-old.crt\"]" \
+  "[\"$temporary/lifecycle-broker-client-old.crt\"]"
 "$temporary/pqcscan-enrollment-projector" run --plan "$temporary/lifecycle-plan.json" \
   --output "$temporary/lifecycle-identities.json" --interval-seconds 1 > "$temporary/lifecycle-projector.log" 2>&1 &
 projector_pid=$!
@@ -172,9 +185,45 @@ restart_api() {
   start_api
 }
 
+sync_broker_registry() {
+  kubectl -n "$namespace" cp "$temporary/lifecycle-identities.json" "$broker_pod:/work/identities.next" >/dev/null
+  kubectl -n "$namespace" exec "$broker_pod" -- mv /work/identities.next /work/identities.json
+}
+
+probe_broker() {
+  kubectl -n "$namespace" exec "$collector_pod" -- /work/collector-broker-probe \
+    --endpoint "https://${broker_pod_ip}:${broker_port}/v1/collector-repository-credentials" \
+    --certificate /identity/tls.crt --private-key /identity/tls.key \
+    --server-ca /work/broker-server-ca.crt --server-name "$broker_server_name" \
+    --organization "$organization" --collector repository-collector-001
+}
+
 start_api
 kubectl -n "$namespace" cp "$temporary/lifecycle-server-ca.crt" "$controller_pod:/work/api-ca.crt" >/dev/null
 kubectl -n "$namespace" cp "$temporary/lifecycle-server-ca.crt" "$collector_pod:/work/api-ca.crt" >/dev/null
+kubectl -n "$namespace" cp "$temporary/lifecycle-server-ca.crt" "$broker_pod:/work/api-ca.crt" >/dev/null
+kubectl -n "$namespace" exec "$broker_pod" -- cat /server/ca.crt > "$temporary/lifecycle-broker-server-ca.crt"
+kubectl -n "$namespace" cp "$temporary/lifecycle-broker-server-ca.crt" "$collector_pod:/work/broker-server-ca.crt" >/dev/null
+sync_broker_registry
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$temporary/lifecycle-github-app.key" 2>/dev/null
+chmod 0600 "$temporary/lifecycle-github-app.key"
+kubectl -n "$namespace" cp "$temporary/lifecycle-github-app.key" "$broker_pod:/work/github-app.key" >/dev/null
+cat > "$temporary/lifecycle-broker.json" <<EOF
+{"schema_version":"1.0.0","listen_address":"0.0.0.0:${broker_port}","maximum_concurrent_requests":2,"server_tls":{"certificate_file":"/server/tls.crt","private_key_file":"/server/tls.key","client_ca_file":"/client/ca.crt","workload_identity_file":"/work/identities.json","lifecycle":{"reload_interval_seconds":1,"refresh_before_seconds":60,"max_staleness_seconds":5}},"control_plane":{"base_url":"https://host.docker.internal:${api_port}","certificate_file":"/client/tls.crt","private_key_file":"/client/tls.key","server_ca_file":"/work/api-ca.crt","server_name":"host.docker.internal","expected_spiffe_id":"$broker_uri","request_timeout_seconds":2,"lifecycle":{"reload_interval_seconds":1,"refresh_before_seconds":60,"max_staleness_seconds":5}},"signing":{"adapter":"development_rsa_file","development_key_file":"/work/github-app.key"},"github":{"api_base_url":"https://api.github.com","api_version":"2022-11-28","allow_plaintext_loopback":false,"request_timeout_seconds":2,"app_client_id":"123456","repositories":[{"integration_id":"github-local","repository_id":"example/live-csi","installation_id":123456,"provider_repository_id":654321}]}}
+EOF
+chmod 0600 "$temporary/lifecycle-broker.json"
+kubectl -n "$namespace" cp "$temporary/lifecycle-broker.json" "$broker_pod:/work/broker.json" >/dev/null
+kubectl -n "$namespace" exec "$broker_pod" -- sh -c 'nohup /work/pqcscan-collector-broker run --config /work/broker.json > /work/broker.log 2>&1 & echo $! > /work/broker.pid' >/dev/null
+broker_pod_ip="$(kubectl -n "$namespace" get pod "$broker_pod" -o jsonpath='{.status.podIP}')"
+sleep 2
+if ! kubectl -n "$namespace" exec "$broker_pod" -- sh -c 'kill -0 "$(cat /work/broker.pid)"'; then
+  printf 'broker did not sustain initial dual-purpose CSI service traffic\n' >&2
+  exit 1
+fi
+if [ "$(probe_broker)" != "broker_mtls_authorization_denied" ]; then
+  printf 'broker dual-purpose initial connection did not fail closed after API authorization\n' >&2
+  exit 1
+fi
 cat > "$temporary/lifecycle-controller.json" <<EOF
 {"schema_version":"1.0.0","control_plane":{"base_url":"https://host.docker.internal:${api_port}","expected_organization_id":"$organization","allow_plaintext_loopback":false,"authentication":"mtls","tls":{"certificate_file":"/identity/tls.crt","private_key_file":"/identity/tls.key","server_ca_file":"/work/api-ca.crt","server_name":"host.docker.internal","expected_spiffe_id":"$controller_uri","reload_interval_seconds":1,"refresh_before_seconds":60,"max_staleness_seconds":5},"request_timeout_seconds":2,"max_response_bytes":65536},"controller":{"poll_interval_milliseconds":250,"initial_error_backoff_milliseconds":100,"maximum_error_backoff_milliseconds":500,"shutdown_grace_seconds":2,"shutdown_abort_wait_seconds":1,"max_consecutive_errors":10},"health":{"listen_address":"127.0.0.1:19091","allow_non_loopback":false}}
 EOF
@@ -201,11 +250,18 @@ attempt=1
 while [ "$attempt" -le 150 ]; do
   kubectl -n "$namespace" exec "$controller_pod" -- cat /identity/tls.crt > "$temporary/lifecycle-controller-candidate.crt"
   kubectl -n "$namespace" exec "$collector_pod" -- cat /identity/tls.crt > "$temporary/lifecycle-collector-candidate.crt"
+  kubectl -n "$namespace" exec "$broker_pod" -- cat /client/tls.crt > "$temporary/lifecycle-broker-client-candidate.crt"
+  kubectl -n "$namespace" exec "$broker_pod" -- cat /server/tls.crt > "$temporary/lifecycle-broker-server-candidate.crt"
   if [ "$(fingerprint "$temporary/lifecycle-controller-candidate.crt")" != "$controller_old_fingerprint" ] && \
-    [ "$(fingerprint "$temporary/lifecycle-collector-candidate.crt")" != "$collector_old_fingerprint" ]; then
+    [ "$(fingerprint "$temporary/lifecycle-collector-candidate.crt")" != "$collector_old_fingerprint" ] && \
+    [ "$(fingerprint "$temporary/lifecycle-broker-client-candidate.crt")" != "$broker_client_old_fingerprint" ] && \
+    [ "$(fingerprint "$temporary/lifecycle-broker-server-candidate.crt")" != "$broker_server_old_fingerprint" ]; then
     mv "$temporary/lifecycle-controller-candidate.crt" "$temporary/lifecycle-controller-new.crt"
     mv "$temporary/lifecycle-collector-candidate.crt" "$temporary/lifecycle-collector-new.crt"
-    chmod 0600 "$temporary/lifecycle-controller-new.crt" "$temporary/lifecycle-collector-new.crt"
+    mv "$temporary/lifecycle-broker-client-candidate.crt" "$temporary/lifecycle-broker-client-new.crt"
+    mv "$temporary/lifecycle-broker-server-candidate.crt" "$temporary/lifecycle-broker-server-new.crt"
+    chmod 0600 "$temporary/lifecycle-controller-new.crt" "$temporary/lifecycle-collector-new.crt" \
+      "$temporary/lifecycle-broker-client-new.crt" "$temporary/lifecycle-broker-server-new.crt"
     rotation_complete=true
     break
   fi
@@ -213,24 +269,28 @@ while [ "$attempt" -le 150 ]; do
   attempt=$((attempt + 1))
 done
 if [ "$rotation_complete" != true ]; then
-  printf 'CSI identities did not rotate within the reviewed bound\n' >&2
+  printf 'controller, collector, and broker CSI identities did not rotate within the reviewed bound\n' >&2
   exit 1
 fi
 
 controller_new_fingerprint="$(fingerprint "$temporary/lifecycle-controller-new.crt")"
 collector_new_fingerprint="$(fingerprint "$temporary/lifecycle-collector-new.crt")"
+broker_client_new_fingerprint="$(fingerprint "$temporary/lifecycle-broker-client-new.crt")"
+broker_server_new_fingerprint="$(fingerprint "$temporary/lifecycle-broker-server-new.crt")"
 write_plan "[\"$temporary/lifecycle-controller-old.crt\",\"$temporary/lifecycle-controller-new.crt\"]" \
-  "[\"$temporary/lifecycle-collector-old.crt\",\"$temporary/lifecycle-collector-new.crt\"]"
+  "[\"$temporary/lifecycle-collector-old.crt\",\"$temporary/lifecycle-collector-new.crt\"]" \
+  "[\"$temporary/lifecycle-broker-client-old.crt\",\"$temporary/lifecycle-broker-client-new.crt\"]"
 for attempt in 1 2 3 4 5 6 7 8 9 10; do
-  if jq -e --arg controller "$controller_new_fingerprint" --arg collector "$collector_new_fingerprint" \
-    '(.identities | length) == 5 and any(.identities[]; .certificate_sha384 == $controller) and any(.identities[]; .certificate_sha384 == $collector)' \
+  if jq -e --arg controller "$controller_new_fingerprint" --arg collector "$collector_new_fingerprint" --arg broker "$broker_client_new_fingerprint" \
+    '(.identities | length) == 6 and any(.identities[]; .certificate_sha384 == $controller) and any(.identities[]; .certificate_sha384 == $collector) and any(.identities[]; .certificate_sha384 == $broker)' \
     "$temporary/lifecycle-identities.json" >/dev/null 2>&1; then break; fi
   sleep 1
 done
-if ! jq -e '(.identities | length) == 5' "$temporary/lifecycle-identities.json" >/dev/null; then
+if ! jq -e '(.identities | length) == 6' "$temporary/lifecycle-identities.json" >/dev/null; then
   printf 'bounded old/new enrollment overlap was not published\n' >&2
   exit 1
 fi
+sync_broker_registry
 
 sleep 3
 controller_cycles_before="$(kubectl -n "$namespace" exec "$controller_pod" -- grep -c no_transition /work/controller.log)"
@@ -241,11 +301,16 @@ if [ "$controller_cycles_after" -le "$controller_cycles_before" ]; then
   printf 'controller did not reconnect after CSI rotation\n' >&2
   exit 1
 fi
+if [ "$(probe_broker)" != "broker_mtls_authorization_denied" ]; then
+  printf 'broker did not use renewed server and control-plane client identities\n' >&2
+  exit 1
+fi
 
-write_plan "[\"$temporary/lifecycle-controller-new.crt\"]" "[\"$temporary/lifecycle-collector-new.crt\"]"
+write_plan "[\"$temporary/lifecycle-controller-new.crt\"]" "[\"$temporary/lifecycle-collector-new.crt\"]" \
+  "[\"$temporary/lifecycle-broker-client-new.crt\"]"
 for attempt in 1 2 3 4 5 6 7 8 9 10; do
-  if jq -e --arg controller_old "$controller_old_fingerprint" --arg collector_old "$collector_old_fingerprint" \
-    '(.identities | length) == 3 and all(.identities[]; .certificate_sha384 != $controller_old and .certificate_sha384 != $collector_old)' \
+  if jq -e --arg controller_old "$controller_old_fingerprint" --arg collector_old "$collector_old_fingerprint" --arg broker_old "$broker_client_old_fingerprint" \
+    '(.identities | length) == 3 and all(.identities[]; .certificate_sha384 != $controller_old and .certificate_sha384 != $collector_old and .certificate_sha384 != $broker_old)' \
     "$temporary/lifecycle-identities.json" >/dev/null 2>&1; then break; fi
   sleep 1
 done
@@ -253,14 +318,20 @@ if ! jq -e '(.identities | length) == 3' "$temporary/lifecycle-identities.json" 
   printf 'old enrollment was not removed\n' >&2
   exit 1
 fi
+sync_broker_registry
 
 controller_cycles_before="$controller_cycles_after"
 restart_api
 sleep 4
 controller_cycles_after="$(kubectl -n "$namespace" exec "$controller_pod" -- grep -c no_transition /work/controller.log)"
 if [ "$controller_cycles_after" -le "$controller_cycles_before" ] || \
-  ! kubectl -n "$namespace" exec "$collector_pod" -- sh -c 'kill -0 "$(cat /work/collector.pid)"'; then
+  ! kubectl -n "$namespace" exec "$collector_pod" -- sh -c 'kill -0 "$(cat /work/collector.pid)"' || \
+  ! kubectl -n "$namespace" exec "$broker_pod" -- sh -c 'kill -0 "$(cat /work/broker.pid)"'; then
   printf 'running workloads did not continue after old enrollment removal\n' >&2
+  exit 1
+fi
+if [ "$(probe_broker)" != "broker_mtls_authorization_denied" ]; then
+  printf 'broker did not continue after old client and server identity removal\n' >&2
   exit 1
 fi
 
@@ -270,14 +341,16 @@ if grep -E 'BEGIN (RSA |EC |)PRIVATE KEY|local-csi-lifecycle-user-token' \
   exit 1
 fi
 if kubectl -n "$namespace" exec "$controller_pod" -- grep -E 'BEGIN (RSA |EC |)PRIVATE KEY|local-csi-lifecycle-user-token' /work/controller.log >/dev/null 2>&1 || \
-  kubectl -n "$namespace" exec "$collector_pod" -- grep -E 'BEGIN (RSA |EC |)PRIVATE KEY|local-csi-lifecycle-user-token' /work/collector.log >/dev/null 2>&1; then
+  kubectl -n "$namespace" exec "$collector_pod" -- grep -E 'BEGIN (RSA |EC |)PRIVATE KEY|local-csi-lifecycle-user-token' /work/collector.log >/dev/null 2>&1 || \
+  kubectl -n "$namespace" exec "$broker_pod" -- grep -E 'BEGIN (RSA |EC |)PRIVATE KEY|local-csi-lifecycle-user-token' /work/broker.log >/dev/null 2>&1; then
   printf 'workload output exposed private or bearer material\n' >&2
   exit 1
 fi
 
 stop_pod_process "$collector_pod" /work/collector.pid
 stop_pod_process "$controller_pod" /work/controller.pid
+stop_pod_process "$broker_pod" /work/broker.pid
 stop_host_process "$api_pid"; api_pid=""
 stop_host_process "$projector_pid"; projector_pid=""
 trap - EXIT HUP INT TERM
-printf 'Live CSI controller and collector rotation, overlap, removal, and reconnection passed\n'
+printf 'Live CSI controller, collector, and dual-purpose broker rotation, overlap, removal, and reconnection passed\n'

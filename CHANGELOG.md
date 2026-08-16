@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Extended the live CSI lifecycle to the broker's separate client-only and server-only certificates. An in-Pod collector probe proves collector-to-broker and broker-to-API mTLS before and after fresh-key rotation and old-enrollment removal.
+- Kept the exact closed `not_authorized` outcome, issued no provider credential, exported no workload private key, and created no Kubernetes Secret.
+- Added ADR 0082 and Current Architecture V31. Application revocation, dependency recovery, released-image rollout, HA, and production custody remain open.
+
 - Joined the real discovery controller and repository collector to live cert-manager CSI identities in the disposable external-Vault drill. Both workloads remain running across fresh-key renewal, explicit old/new public enrollment overlap, old-fingerprint removal, and forced fresh TLS connections.
 - Kept workload private keys inside their Pods, created no Kubernetes Secret, checked service logs for key/token canaries, and added portability and governance contract tests.
 - Added ADR 0081 and Current Architecture V30. Broker dual-purpose rotation, application revocation consumption, signer/database recovery, released-image rollout, HA, and production custody remain open.
