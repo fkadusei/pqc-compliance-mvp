@@ -1,0 +1,148 @@
+{{- if eq .Values.identity.mode "certManagerCSI" }}
+{{- $issuerName := required "identity.certManager.issuerName is required in certManagerCSI mode" .Values.identity.certManager.issuerName -}}
+{{- $organizationID := required "identity.certManager.organizationID is required in certManagerCSI mode" .Values.identity.certManager.organizationID -}}
+{{- if ne .Values.platformProfile "kubernetes" }}{{ fail "certManagerCSI mode is not qualified for the OpenShift profile" }}{{ end -}}
+{{- $controllerServiceAccount := include "pqcscan-discovery.controllerName" . -}}
+{{- $collectorServiceAccount := include "pqcscan-discovery.collectorName" . -}}
+{{- $controllerPolicy := include "pqcscan-discovery.controllerPolicyName" . -}}
+{{- $collectorPolicy := include "pqcscan-discovery.collectorPolicyName" . -}}
+{{- $controllerURI := printf "spiffe://%s/organizations/%s/discovery-controllers/%s" .Values.identity.certManager.trustDomain $organizationID .Values.controller.identitySubject -}}
+{{- $collectorURI := printf "spiffe://%s/organizations/%s/repository-collectors/%s" .Values.identity.certManager.trustDomain $organizationID .Values.collector.identitySubject -}}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ printf "%s-certificate-request" .Release.Name | trunc 63 | trimSuffix "-" }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "pqcscan-discovery.labels" . | nindent 4 }}
+rules:
+  - apiGroups: ["cert-manager.io"]
+    resources: ["certificaterequests"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ printf "%s-controller-certificate-request" .Release.Name | trunc 63 | trimSuffix "-" }}
+  namespace: {{ .Release.Namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ printf "%s-certificate-request" .Release.Name | trunc 63 | trimSuffix "-" }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ $controllerServiceAccount }}
+    namespace: {{ .Release.Namespace }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ printf "%s-collector-certificate-request" .Release.Name | trunc 63 | trimSuffix "-" }}
+  namespace: {{ .Release.Namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ printf "%s-certificate-request" .Release.Name | trunc 63 | trimSuffix "-" }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ $collectorServiceAccount }}
+    namespace: {{ .Release.Namespace }}
+---
+apiVersion: policy.cert-manager.io/v1alpha1
+kind: CertificateRequestPolicy
+metadata:
+  name: {{ $controllerPolicy }}
+spec:
+  allowed:
+    uris:
+      values: [{{ $controllerURI | quote }}]
+      required: true
+      validations:
+        - rule: {{ printf "self == '%s' && cr.username == 'system:serviceaccount:%s:%s'" $controllerURI .Release.Namespace $controllerServiceAccount | quote }}
+          message: request must be the exact enrolled controller identity created by its own service account
+    isCA: false
+    usages: ["client auth"]
+  constraints:
+    minDuration: {{ .Values.identity.certManager.duration }}
+    maxDuration: {{ .Values.identity.certManager.duration }}
+    privateKey: {algorithm: ECDSA, minSize: 384, maxSize: 384}
+  selector:
+    issuerRef:
+      name: {{ $issuerName | quote }}
+      kind: {{ .Values.identity.certManager.issuerKind | quote }}
+      group: {{ .Values.identity.certManager.issuerGroup | quote }}
+    namespace:
+      matchNames: [{{ .Release.Namespace | quote }}]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ $controllerPolicy }}
+rules:
+  - apiGroups: ["policy.cert-manager.io"]
+    resources: ["certificaterequestpolicies"]
+    resourceNames: [{{ $controllerPolicy | quote }}]
+    verbs: ["use"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ $controllerPolicy }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ $controllerPolicy }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ $controllerServiceAccount }}
+    namespace: {{ .Release.Namespace }}
+---
+apiVersion: policy.cert-manager.io/v1alpha1
+kind: CertificateRequestPolicy
+metadata:
+  name: {{ $collectorPolicy }}
+spec:
+  allowed:
+    uris:
+      values: [{{ $collectorURI | quote }}]
+      required: true
+      validations:
+        - rule: {{ printf "self == '%s' && cr.username == 'system:serviceaccount:%s:%s'" $collectorURI .Release.Namespace $collectorServiceAccount | quote }}
+          message: request must be the exact enrolled collector identity created by its own service account
+    isCA: false
+    usages: ["client auth"]
+  constraints:
+    minDuration: {{ .Values.identity.certManager.duration }}
+    maxDuration: {{ .Values.identity.certManager.duration }}
+    privateKey: {algorithm: ECDSA, minSize: 384, maxSize: 384}
+  selector:
+    issuerRef:
+      name: {{ $issuerName | quote }}
+      kind: {{ .Values.identity.certManager.issuerKind | quote }}
+      group: {{ .Values.identity.certManager.issuerGroup | quote }}
+    namespace:
+      matchNames: [{{ .Release.Namespace | quote }}]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ $collectorPolicy }}
+rules:
+  - apiGroups: ["policy.cert-manager.io"]
+    resources: ["certificaterequestpolicies"]
+    resourceNames: [{{ $collectorPolicy | quote }}]
+    verbs: ["use"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ $collectorPolicy }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ $collectorPolicy }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ $collectorServiceAccount }}
+    namespace: {{ .Release.Namespace }}
+{{- end }}

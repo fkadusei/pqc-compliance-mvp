@@ -32,6 +32,7 @@ verify_sha256 "$csi_driver_chart" "$csi_driver_chart_sha256"
 
 "$helm_binary" upgrade --install cert-manager "$cert_manager_chart" --namespace cert-manager --create-namespace --atomic --wait --timeout 5m --set crds.enabled=true --set disableAutoApproval=true --set prometheus.enabled=false
 "$helm_binary" upgrade --install cert-manager-csi-driver "$csi_driver_chart" --namespace cert-manager --atomic --wait --timeout 5m \
+  --set app.driver.useTokenRequest=true \
   --set-json 'tolerations=[{"key":"node-role.kubernetes.io/control-plane","operator":"Exists","effect":"NoSchedule"}]'
 kubectl wait --namespace cert-manager --for=condition=Available deployment --selector=app.kubernetes.io/instance=cert-manager --timeout=180s
 kubectl get csidriver csi.cert-manager.io

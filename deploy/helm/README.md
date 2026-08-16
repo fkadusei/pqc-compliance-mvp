@@ -74,6 +74,20 @@ helm template pqcscan-discovery deploy/helm/pqcscan-discovery-workloads \
   --set-string collector.image.digest=sha256:<verified-collector-digest>
 ```
 
+The default discovery identity mode remains the opaque Secrets Store CSI handoff. To render the closed node-generated certificate mode, provide an operator-created external issuer and exact organization identity:
+
+```bash
+helm template pqcscan-discovery deploy/helm/pqcscan-discovery-workloads \
+  --namespace pqcscan-discovery \
+  --set-string controller.image.digest=sha256:<verified-controller-digest> \
+  --set-string collector.image.digest=sha256:<verified-collector-digest> \
+  --set identity.mode=certManagerCSI \
+  --set identity.certManager.issuerName=pqcscan-external-pki \
+  --set identity.certManager.organizationID=<organization-id>
+```
+
+This mode creates role-specific request and approval RBAC but no issuer, trust bundle, Certificate, Secret, or key body. It requires cert-manager with automatic approval disabled, cert-manager CSI token requests, and approver-policy. It deliberately refuses the OpenShift profile until file ownership and SCC behavior are independently qualified.
+
 The default image is the independently verified `v0.25.0` multi-architecture digest. Changing the repository is forbidden by schema; changing the digest requires a lowercase immutable SHA-256 digest and remains subject to admission verification.
 
 ## OpenShift scope and limitations

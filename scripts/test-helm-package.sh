@@ -38,6 +38,12 @@ trap 'rm -rf "$temporary"' EXIT HUP INT TERM
   -f "$discovery_chart/values-openshift.yaml" \
   --set-string controller.image.digest="$test_digest" \
   --set-string collector.image.digest="$test_digest" > "$temporary/discovery-openshift.yaml"
+"$helm_bin" template pqcscan-discovery "$discovery_chart" --namespace pqcscan-discovery \
+  --set-string controller.image.digest="$test_digest" \
+  --set-string collector.image.digest="$test_digest" \
+  --set identity.mode=certManagerCSI \
+  --set identity.certManager.issuerName=pqcscan-external-pki \
+  --set identity.certManager.organizationID=example-org > "$temporary/discovery-cert-manager.yaml"
 
 require_text() {
   file="$1"
@@ -138,6 +144,53 @@ fi
 
 if grep -E -- 'runAs(User|Group):|fsGroup:' "$temporary/discovery-openshift.yaml" >/dev/null; then
   printf 'OpenShift discovery profile must delegate numeric identity to the platform\n' >&2
+  exit 1
+fi
+
+for value in \
+  'driver: csi.cert-manager.io' \
+  'csi.cert-manager.io/issuer-name: "pqcscan-external-pki"' \
+  'csi.cert-manager.io/key-algorithm: ECDSA' \
+  'csi.cert-manager.io/key-size: "384"' \
+  'csi.cert-manager.io/key-usages: "client auth"' \
+  'csi.cert-manager.io/reuse-private-key: "false"' \
+  'spiffe://pqcscan.example/organizations/example-org/discovery-controllers/discovery-controller-001' \
+  'spiffe://pqcscan.example/organizations/example-org/repository-collectors/repository-collector-001' \
+  'kind: CertificateRequestPolicy' \
+  'resources: ["certificaterequests"]' \
+  'verbs: ["create"]' \
+  'resources: ["certificaterequestpolicies"]' \
+  'verbs: ["use"]' \
+  'minDuration: 1h' \
+  'maxDuration: 1h' \
+  'privateKey: {algorithm: ECDSA, minSize: 384, maxSize: 384}'
+do
+  require_text "$temporary/discovery-cert-manager.yaml" "$value"
+done
+
+for forbidden in 'kind: Secret' 'server auth' 'cert sign' 'isCA: true' 'driver: secrets-store.csi.k8s.io'; do
+  if grep -F -- "$forbidden" "$temporary/discovery-cert-manager.yaml" >/dev/null; then
+    printf 'rendered cert-manager identity mode contains forbidden control: %s\n' "$forbidden" >&2
+    exit 1
+  fi
+done
+
+if "$helm_bin" template pqcscan-discovery "$discovery_chart" --namespace pqcscan-discovery \
+  --set-string controller.image.digest="$test_digest" \
+  --set-string collector.image.digest="$test_digest" \
+  --set identity.mode=certManagerCSI >/dev/null 2>&1; then
+  printf 'cert-manager identity mode rendered without exact issuer and organization\n' >&2
+  exit 1
+fi
+
+if "$helm_bin" template pqcscan-discovery "$discovery_chart" --namespace pqcscan-discovery \
+  -f "$discovery_chart/values-openshift.yaml" \
+  --set-string controller.image.digest="$test_digest" \
+  --set-string collector.image.digest="$test_digest" \
+  --set identity.mode=certManagerCSI \
+  --set identity.certManager.issuerName=pqcscan-external-pki \
+  --set identity.certManager.organizationID=example-org >/dev/null 2>&1; then
+  printf 'cert-manager identity mode rendered for unqualified OpenShift profile\n' >&2
   exit 1
 fi
 

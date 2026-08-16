@@ -1,12 +1,12 @@
 # Current project status
 
 **As of:** 2026-08-16
-**Source version:** `0.33.0`
+**Source version:** `0.34.0`
 **Implementation baseline:** authenticated discovery lifecycle, governed collector operations, locally qualified signed discovery-image admission, and an executable mTLS collector-broker peer boundary
-**Current development edge:** connect an external local PKI signing issuer and explicit request-approval policy to the locally qualified node-generated certificate provider
-**Immediate next slice:** add the closed external-issuer/approval contract, extend the strict workload chart with cert-manager CSI volumes, mount separate short-lived role identities, and prove cross-role, renewal, revocation, and failure behavior
+**Current development edge:** connect a local external PKI signer and pinned approver to the closed role-bound certificate request contract
+**Immediate next slice:** retain live approval denial, issued identity, trust distribution, exact enrollment, renewal, revocation, issuer outage, and recovery evidence without Kubernetes Secret key storage
 
-This file is the canonical plain-language status summary. See [Project charter](PROJECT_CHARTER.md) for status vocabulary, [Current Architecture V19](CURRENT_ARCHITECTURE_V19.html) for the compact synchronized data flow, and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html) for the four-view system, native scan, imported evidence, and current-status companion. V3 through V18 remain historical snapshots.
+This file is the canonical plain-language status summary. See [Project charter](PROJECT_CHARTER.md) for status vocabulary, [Current Architecture V20](CURRENT_ARCHITECTURE_V20.html) for the compact synchronized data flow, and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html) for the four-view system, native scan, imported evidence, and current-status companion. V3 through V19 remain historical snapshots.
 
 ## Built and tested
 
@@ -43,6 +43,7 @@ This file is the canonical plain-language status summary. See [Project charter](
 - Kubernetes sandbox, Cosign admission, private-registry path, and Helm rendering in local/disposable environments.
 - Pinned Secrets Store CSI Driver 1.6.0 core on Docker Desktop with all three node instances healthy, mounted-file rotation enabled, Kubernetes Secret synchronization and provider token requests disabled, and no provider or provider class installed.
 - Pinned cert-manager v1.20.3 plus cert-manager CSI v0.16.0 provider foundation on Docker Desktop, registered on all three nodes with automatic request approval disabled and no issuer, certificate request, certificate, or private-key material created.
+- Closed cert-manager CSI Helm mode with mounting-ServiceAccount token requests, separate controller/collector create and policy-use RBAC, exact issuer/namespace/SPIFFE-role policies, client-auth-only ECDSA P-384 one-hour requests, fresh renewal keys, and no Kubernetes Secret. This is contract-qualified only; no approver, issuer, certificate, or key was created.
 - AWS and Google Cloud KMS adapter contracts and opt-in live harnesses; authorized live provider qualification is not yet retained.
 - Customer-attested external imports remain partial and cannot produce aggregate GREEN.
 - Organization policy profiles remain immutable registration records; asset-specific dispatch configuration now activates one exact profile for automatic repository jobs. General multi-profile composition and signed distribution are not yet implemented.
@@ -59,13 +60,13 @@ This file is the canonical plain-language status summary. See [Project charter](
 
 Continuous discovery now has a built provider-authenticated intake, distributed tenant/integration admission, bounded secret-rotation contract, bounded dispatch recovery, scheduled visibility lifecycle, separately authenticated controller, authenticated repository collector runner, an executable exact-mTLS collector broker boundary, governed operator telemetry/recovery, and locally render-qualified collector/controller packaging. The next discovery slices must:
 
-1. Connect a local external signing issuer and explicit approval policy to the node-generated certificate provider, add the closed workload-chart mode, then retain cross-role, revocation, renewal, upgrade/recovery, and authenticated telemetry evidence.
+1. Connect a local external signer and pinned approver to the closed node-generated certificate contract, then retain cross-role denial, exact enrollment, trust, revocation, renewal, outage, upgrade/recovery, and authenticated telemetry evidence.
 2. Integrate an approved managed or on-premises webhook-secret resolver with authenticated rotation administration, revocation telemetry, and audit correlation; the development file resolver is not production custody.
 3. Retain live GitHub denial, credential and webhook-secret rotation, restricted-egress, audit-correlation, and failure-drill evidence.
 
 ## Next three development slices
 
-1. External PKI issuer plus explicit request approval, closed cert-manager CSI workload mounts, and local identity lifecycle qualification.
+1. External PKI signer plus pinned approver installation and local identity lifecycle qualification over the closed cert-manager CSI mounts.
 2. Concrete production secret custody plus authenticated rotation/revocation operations.
 3. Live GitHub denial, rotation, egress, audit-correlation, and recovery qualification.
 

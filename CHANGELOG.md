@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.34.0 - 2026-08-16
+
+- Added a mutually exclusive strict cert-manager CSI discovery-workload mode with required exact issuer and organization identity, fixed role SPIFFE paths, on-node ECDSA P-384 PKCS#8 keys, client-auth-only one-hour certificates, twenty-minute renewal, fresh renewal keys, and fixed application file names.
+- Enabled CSI mounting-Pod token requests and granted only the controller and collector ServiceAccounts namespaced CertificateRequest creation plus one separate exact `CertificateRequestPolicy` use binding.
+- Bound approval to exact issuer, namespace, authenticated ServiceAccount username, role URI, usage, key type/size and duration; rejected missing authority and unqualified OpenShift mode and created no Kubernetes Secret, issuer, trust bundle, certificate or private-key material.
+- Added ADR 0072, Current Architecture V20, Helm and workload-identity regression gates, and synchronized security, traceability, status and queue records. External signer, pinned approver installation and live lifecycle qualification remain open.
+
 ## 0.33.0 - 2026-08-16
 
 - Selected node-generated cert-manager CSI for PQCScan workload leaf identities, pinned cert-manager v1.20.3 and CSI driver v0.16.0 chart archives, disabled automatic approval, and locally registered the provider on every Docker Desktop node.

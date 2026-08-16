@@ -8,6 +8,17 @@ imagePullSecrets:
 
 runtimeClassName: pqcscan-sandbox
 
+identity:
+  mode: secretsStore
+  certManager:
+    issuerName: ""
+    issuerKind: Issuer
+    issuerGroup: cert-manager.io
+    trustDomain: pqcscan.example
+    organizationID: ""
+    duration: 1h
+    renewBefore: 20m
+
 controller:
   replicas: 2
   image:
@@ -16,6 +27,7 @@ controller:
     pullPolicy: IfNotPresent
   existingConfigMap: pqcscan-controller-config
   identitySecretProviderClass: pqcscan-controller-identity
+  identitySubject: discovery-controller-001
 
 collector:
   replicas: 2
@@ -25,6 +37,7 @@ collector:
     pullPolicy: IfNotPresent
   existingConfigMap: pqcscan-collector-config
   identitySecretProviderClass: pqcscan-collector-identity
+  identitySubject: repository-collector-001
 
 network:
   controlPlanePort: 8443
