@@ -1,5 +1,11 @@
 # Validation Record
 
+## Version 0.35.0 pinned certificate approver policy - 2026-08-16
+
+Pinned approver-policy v0.27.0 and its chart archive SHA-256 in a Docker-Desktop-only profile. The live verifier confirmed two ready replicas, an exact cert-manager Issuer/ClusterIssuer signer list, and no unbounded all-issuer policy. A disposable drill rendered and applied the current strict chart, submitted only public PEM CSRs, approved the exact controller URI, denied the same controller ServiceAccount when it requested the collector URI, and confirmed that the approved request received no certificate while the external issuer was absent. OpenSSL directed generated leaf keys immediately to `/dev/null`; no private key was persisted or logged. Temporary resources were removed.
+
+The first live drill correctly failed at cert-manager admission because it encoded the CSR as DER rather than the required PEM. The corrected PEM drill passed. A separate Kubernetes server-side dry run exposed and fixed Helm validation text emitted before `apiVersion`; `scripts/test-helm-package.sh` now prevents regression. This is local approver-policy qualification only. External issuer custody, trust distribution, certificate issuance, exact enrollment, renewal, revocation, outage/recovery, OpenShift, and production qualification remain open.
+
 ## Version 0.34.0 role-bound certificate request contract - 2026-08-16
 
 `make test-helm-package` rendered both legacy Secrets Store and closed cert-manager CSI discovery profiles. The new mode requires exact issuer and organization values, uses the mounting controller or collector ServiceAccount as CertificateRequest creator, grants only namespaced request creation plus one exact policy-use binding, and permits only the corresponding role SPIFFE URI, client authentication, ECDSA P-384 and an exact one-hour lifetime. Missing authority and unqualified OpenShift rendering fail closed; Kubernetes Secret, CA, server-auth and cross-role policy paths are absent. `make test-workload-identity` passed outside the restrictive command sandbox because existing TLS regression tests require loopback ephemeral listeners. This is contract qualification only: no approver controller, external issuer, certificate, trust bundle or key was created.

@@ -131,19 +131,19 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** connect a local external PKI signer and pinned approver to the closed role-bound certificate request contract",
-		"**Immediate next slice:** retain live approval denial, issued identity, trust distribution, exact enrollment, renewal, revocation, issuer outage, and recovery evidence without Kubernetes Secret key storage",
+		"**Current development edge:** connect a local external PKI signer to the locally qualified pinned approver and closed role-bound certificate request contract",
+		"**Immediate next slice:** retain issued identity, trust distribution, exact enrollment, renewal, revocation, issuer outage, and recovery evidence without Kubernetes Secret key storage",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V20.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V20.html", architecture,
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V21.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V21.html", architecture,
 		"Version "+version,
 		"CURRENT EDGE",
 		"CSI node provider",
-		"Approval policy",
-		"Connect a local external PKI signer and install the pinned approver",
+		"Pinned approver",
+		"Connect a local external PKI signer without placing its CA key in a Kubernetes Secret",
 		"Leaf key stays on node",
 		"Exact role policy",
 	)
@@ -191,7 +191,7 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"built and locally qualified through migration 018",
 		"Authenticated GitHub repository collector runner with server-selected authority, exact broker redemption, provenance, bounded egress and immutable closed coverage",
 		"Integrate concrete production webhook-secret custody with authenticated rotation, revocation telemetry and audit correlation",
-		"Connect an external local PKI signer and pinned approver to the closed role-bound cert-manager CSI mode, then qualify exact enrollment, role denial, renewal, revocation, broker packaging, HA, upgrades and recovery",
+		"Connect an external local PKI signer to the pinned approver and closed role-bound cert-manager CSI mode, then qualify trust, issuance, exact enrollment, renewal, revocation, broker packaging, HA, upgrades and recovery",
 		`[&quot;ArrowRight&quot;, &quot;ArrowLeft&quot;, &quot;Home&quot;, &quot;End&quot;]`,
 	)
 	forbidText(t, name, architecture,
@@ -208,7 +208,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V20.html",
+			"CURRENT_ARCHITECTURE_V21.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
