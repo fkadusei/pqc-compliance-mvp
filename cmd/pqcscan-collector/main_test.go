@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -15,6 +17,25 @@ func TestRunVersionAndUsage(t *testing.T) {
 	}
 	if err := run(t.Context(), nil, &bytes.Buffer{}, &bytes.Buffer{}); err == nil {
 		t.Fatal("missing command accepted")
+	}
+}
+
+func TestCollectorHealthIsClosedAndIdentifierFree(t *testing.T) {
+	monitor := newCollectorMonitor()
+	request := httptest.NewRequest(http.MethodGet, "/readyz", nil)
+	response := httptest.NewRecorder()
+	monitor.ServeHTTP(response, request)
+	if response.Code != http.StatusServiceUnavailable || response.Body.String() != "{\"status\":\"unavailable\"}\n" {
+		t.Fatalf("status=%d body=%q", response.Code, response.Body.String())
+	}
+	monitor.ready.Store(true)
+	response = httptest.NewRecorder()
+	monitor.ServeHTTP(response, request)
+	if response.Code != http.StatusOK || response.Body.String() != "{\"status\":\"ready\"}\n" {
+		t.Fatalf("status=%d body=%q", response.Code, response.Body.String())
+	}
+	if err := validateCollectorHealthListenAddress("0.0.0.0:9092", false); err == nil {
+		t.Fatal("non-loopback health listener accepted without explicit authority")
 	}
 }
 

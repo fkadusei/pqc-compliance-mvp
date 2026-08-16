@@ -93,6 +93,53 @@ func TestAdmissionChartPinsOneClosedReleaseAuthority(t *testing.T) {
 	}
 }
 
+func TestDiscoveryWorkloadChartKeepsIndependentIdentityAndHA(t *testing.T) {
+	values := readHelmFile(t, "pqcscan-discovery-workloads", "values.yaml")
+	for _, required := range []string{
+		"replicas: 2", "repository: ghcr.io/fkadusei/pqcscan-controller",
+		"repository: ghcr.io/fkadusei/pqcscan-collector", "digest: \"\"",
+		"identitySecretProviderClass: pqcscan-controller-identity",
+		"identitySecretProviderClass: pqcscan-collector-identity",
+	} {
+		if !strings.Contains(values, required) {
+			t.Errorf("discovery values missing %q", required)
+		}
+	}
+	for _, forbidden := range []string{"token:", "password:", "privateKey:", ":latest"} {
+		if strings.Contains(values, forbidden) {
+			t.Errorf("discovery values contain forbidden %q", forbidden)
+		}
+	}
+
+	deployment := readHelmFile(t, "pqcscan-discovery-workloads", "templates", "deployments.yaml")
+	for _, required := range []string{
+		"automountServiceAccountToken: false", "type: RollingUpdate", "maxUnavailable: 1",
+		"topologySpreadConstraints:", "readOnlyRootFilesystem: true", "allowPrivilegeEscalation: false",
+		"driver: secrets-store.csi.k8s.io", "secretProviderClass:", "runAsNonRoot: true",
+		"seccompProfile:", "capabilities: {drop: [\"ALL\"]}", "/livez", "/readyz",
+	} {
+		if !strings.Contains(deployment, required) {
+			t.Errorf("discovery deployment missing %q", required)
+		}
+	}
+	for _, forbidden := range []string{"privileged: true", "hostNetwork: true", "hostPID: true", "hostPath:", "secret:", "serviceAccountToken:"} {
+		if strings.Contains(deployment, forbidden) {
+			t.Errorf("discovery deployment contains forbidden %q", forbidden)
+		}
+	}
+
+	budgets := readHelmFile(t, "pqcscan-discovery-workloads", "templates", "disruption-budgets.yaml")
+	if strings.Count(budgets, "kind: PodDisruptionBudget") != 2 || strings.Count(budgets, "minAvailable: 1") != 2 {
+		t.Fatal("discovery workloads require separate disruption budgets")
+	}
+	policy := readHelmFile(t, "pqcscan-discovery-workloads", "templates", "network-policies.yaml")
+	for _, forbidden := range []string{"0.0.0.0/0", "::/0", "namespaceSelector: {}", "podSelector: {}"} {
+		if strings.Contains(policy, forbidden) {
+			t.Errorf("discovery network policy contains forbidden %q", forbidden)
+		}
+	}
+}
+
 func readHelmFile(t *testing.T, parts ...string) string {
 	t.Helper()
 	body, err := os.ReadFile(filepath.Join(parts...))

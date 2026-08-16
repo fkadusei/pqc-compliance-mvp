@@ -1,0 +1,7 @@
+PQCScan discovery workloads were rendered for {{ .Release.Namespace }}.
+
+The chart does not create image credentials, configuration, certificate/key
+material, SecretProviderClass objects, RuntimeClass, provider/DNS egress, the
+credential broker, the control plane, or a workload issuer. The collector will
+remain unable to contact GitHub until a reviewed site-specific egress policy is
+installed. Rendering this chart is not production qualification.

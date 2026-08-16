@@ -118,20 +118,20 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** collector/controller production packaging, enrollment, and high availability",
-		"**Immediate next slice:** package collector and controller workloads with approved enrollment and multi-replica recovery qualification",
+		"**Current development edge:** signed discovery image publication, approved enrollment, and live multi-replica recovery qualification",
+		"**Immediate next slice:** add signed collector/controller release and admission contracts, then run the packaged workloads against local Kubernetes with generated mTLS enrollment and failure drills",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V12.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V12.html", architecture,
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V13.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V13.html", architecture,
 		"Version "+version,
 		"CURRENT EDGE",
-		"Versioned secret references",
-		"Distributed admission",
-		"Atomic PostgreSQL counter",
-		"Collector/controller production packaging, enrollment, and high availability",
+		"Workload enrollment",
+		"Controller replicas",
+		"Collector replicas",
+		"Signed release, approved enrollment, and live high-availability qualification",
 		"Private-key bodies prohibited",
 		"cannot become GREEN",
 	)
@@ -172,14 +172,14 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"Native scan flow",
 		"Imported evidence flow",
 		"Current status",
-		"the authenticated repository collector runner, and governed operator telemetry/recovery are built",
+		"strict multi-replica Helm packaging are built",
 		"A provider event is not job authority.",
 		"Authenticated single-cycle discovery controller with tenant/digest verification",
 		"Split strict-schema charts built; live platform qualification remains",
 		"built and locally qualified through migration 018",
 		"Authenticated GitHub repository collector runner with server-selected authority, exact broker redemption, provenance, bounded egress and immutable closed coverage",
 		"Integrate concrete production webhook-secret custody with authenticated rotation, revocation telemetry and audit correlation",
-		"Qualify discovery-controller packaging, multiple-replica HA, upgrades, recovery and workload enrollment",
+		"Publish and admit signed collector/controller images; qualify approved enrollment, broker identity, multiple-replica HA, upgrades and recovery",
 		`[&quot;ArrowRight&quot;, &quot;ArrowLeft&quot;, &quot;Home&quot;, &quot;End&quot;]`,
 	)
 	forbidText(t, name, architecture,
@@ -196,7 +196,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V12.html",
+			"CURRENT_ARCHITECTURE_V13.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}

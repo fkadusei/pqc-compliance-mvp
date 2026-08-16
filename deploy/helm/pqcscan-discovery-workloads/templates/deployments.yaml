@@ -1,0 +1,189 @@
+{{- $controllerDigest := required "controller.image.digest must be an approved immutable sha256 digest" .Values.controller.image.digest -}}
+{{- $collectorDigest := required "collector.image.digest must be an approved immutable sha256 digest" .Values.collector.image.digest -}}
+{{- if ne .Values.controller.image.repository "ghcr.io/fkadusei/pqcscan-controller" }}{{ fail "controller image repository is fixed" }}{{ end -}}
+{{- if ne .Values.collector.image.repository "ghcr.io/fkadusei/pqcscan-collector" }}{{ fail "collector image repository is fixed" }}{{ end -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "pqcscan-discovery.controllerName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: pqcscan-controller
+    {{- include "pqcscan-discovery.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.controller.replicas }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: pqcscan-controller
+      app.kubernetes.io/instance: {{ .Release.Name | quote }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: pqcscan-controller
+        app.kubernetes.io/instance: {{ .Release.Name | quote }}
+        app.kubernetes.io/part-of: pqcscan
+    spec:
+      serviceAccountName: {{ include "pqcscan-discovery.controllerName" . }}
+      automountServiceAccountToken: false
+      imagePullSecrets:
+        {{- toYaml .Values.imagePullSecrets | nindent 8 }}
+      runtimeClassName: {{ .Values.runtimeClassName | quote }}
+      enableServiceLinks: false
+      hostNetwork: false
+      hostPID: false
+      hostIPC: false
+      shareProcessNamespace: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        {{- if eq .Values.platformProfile "kubernetes" }}
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        fsGroupChangePolicy: OnRootMismatch
+        {{- end }}
+        seccompProfile:
+          type: RuntimeDefault
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: pqcscan-controller
+              app.kubernetes.io/instance: {{ .Release.Name | quote }}
+      containers:
+        - name: controller
+          image: "{{ .Values.controller.image.repository }}@{{ $controllerDigest }}"
+          imagePullPolicy: {{ .Values.controller.image.pullPolicy }}
+          args: ["run", "--config", "/etc/pqcscan/controller.json"]
+          ports:
+            - name: health
+              containerPort: 9091
+          livenessProbe:
+            httpGet: {path: /livez, port: health}
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          readinessProbe:
+            httpGet: {path: /readyz, port: health}
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities: {drop: ["ALL"]}
+          resources:
+            requests: {cpu: 50m, memory: 64Mi, ephemeral-storage: 32Mi}
+            limits: {cpu: 500m, memory: 256Mi, ephemeral-storage: 64Mi}
+          volumeMounts:
+            - {name: config, mountPath: /etc/pqcscan, readOnly: true}
+            - {name: workload-identity, mountPath: /run/pqcscan-private, readOnly: true}
+            - {name: temporary, mountPath: /tmp}
+      volumes:
+        - name: config
+          configMap: {name: {{ .Values.controller.existingConfigMap | quote }}, defaultMode: 0440}
+        - name: workload-identity
+          csi:
+            driver: secrets-store.csi.k8s.io
+            readOnly: true
+            volumeAttributes:
+              secretProviderClass: {{ .Values.controller.identitySecretProviderClass | quote }}
+        - name: temporary
+          emptyDir: {medium: Memory, sizeLimit: 32Mi}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "pqcscan-discovery.collectorName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: pqcscan-collector
+    {{- include "pqcscan-discovery.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.collector.replicas }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxUnavailable: 1, maxSurge: 1}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: pqcscan-collector
+      app.kubernetes.io/instance: {{ .Release.Name | quote }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: pqcscan-collector
+        app.kubernetes.io/instance: {{ .Release.Name | quote }}
+        app.kubernetes.io/part-of: pqcscan
+    spec:
+      serviceAccountName: {{ include "pqcscan-discovery.collectorName" . }}
+      automountServiceAccountToken: false
+      imagePullSecrets:
+        {{- toYaml .Values.imagePullSecrets | nindent 8 }}
+      runtimeClassName: {{ .Values.runtimeClassName | quote }}
+      enableServiceLinks: false
+      hostNetwork: false
+      hostPID: false
+      hostIPC: false
+      shareProcessNamespace: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        {{- if eq .Values.platformProfile "kubernetes" }}
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        fsGroupChangePolicy: OnRootMismatch
+        {{- end }}
+        seccompProfile: {type: RuntimeDefault}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: pqcscan-collector
+              app.kubernetes.io/instance: {{ .Release.Name | quote }}
+      containers:
+        - name: collector
+          image: "{{ .Values.collector.image.repository }}@{{ $collectorDigest }}"
+          imagePullPolicy: {{ .Values.collector.image.pullPolicy }}
+          args: ["run", "--config", "/etc/pqcscan/collector.json"]
+          ports:
+            - {name: health, containerPort: 9092}
+          livenessProbe:
+            httpGet: {path: /livez, port: health}
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          readinessProbe:
+            httpGet: {path: /readyz, port: health}
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities: {drop: ["ALL"]}
+          resources:
+            requests: {cpu: 100m, memory: 128Mi, ephemeral-storage: 32Mi}
+            limits: {cpu: "1", memory: 512Mi, ephemeral-storage: 64Mi}
+          volumeMounts:
+            - {name: config, mountPath: /etc/pqcscan, readOnly: true}
+            - {name: workload-identity, mountPath: /run/pqcscan-private, readOnly: true}
+            - {name: temporary, mountPath: /tmp}
+      volumes:
+        - name: config
+          configMap: {name: {{ .Values.collector.existingConfigMap | quote }}, defaultMode: 0440}
+        - name: workload-identity
+          csi:
+            driver: secrets-store.csi.k8s.io
+            readOnly: true
+            volumeAttributes:
+              secretProviderClass: {{ .Values.collector.identitySecretProviderClass | quote }}
+        - name: temporary
+          emptyDir: {medium: Memory, sizeLimit: 32Mi}

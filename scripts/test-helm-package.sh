@@ -12,17 +12,32 @@ fi
 
 worker_chart="deploy/helm/pqcscan-worker"
 admission_chart="deploy/helm/pqcscan-worker-admission"
+discovery_chart="deploy/helm/pqcscan-discovery-workloads"
+test_digest="sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 temporary="$(mktemp -d)"
 trap 'rm -rf "$temporary"' EXIT HUP INT TERM
 
 "$helm_bin" lint --strict "$worker_chart"
 "$helm_bin" lint --strict "$worker_chart" -f "$worker_chart/values-openshift.yaml"
 "$helm_bin" lint --strict "$admission_chart"
+"$helm_bin" lint --strict "$discovery_chart" \
+  --set-string controller.image.digest="$test_digest" \
+  --set-string collector.image.digest="$test_digest"
+"$helm_bin" lint --strict "$discovery_chart" -f "$discovery_chart/values-openshift.yaml" \
+  --set-string controller.image.digest="$test_digest" \
+  --set-string collector.image.digest="$test_digest"
 
 "$helm_bin" template pqcscan "$worker_chart" --namespace pqcscan-worker > "$temporary/kubernetes.yaml"
 "$helm_bin" template pqcscan "$worker_chart" --namespace pqcscan-worker \
   -f "$worker_chart/values-openshift.yaml" > "$temporary/openshift.yaml"
 "$helm_bin" template pqcscan-admission "$admission_chart" --namespace cosign-system > "$temporary/admission.yaml"
+"$helm_bin" template pqcscan-discovery "$discovery_chart" --namespace pqcscan-discovery \
+  --set-string controller.image.digest="$test_digest" \
+  --set-string collector.image.digest="$test_digest" > "$temporary/discovery.yaml"
+"$helm_bin" template pqcscan-discovery "$discovery_chart" --namespace pqcscan-discovery \
+  -f "$discovery_chart/values-openshift.yaml" \
+  --set-string controller.image.digest="$test_digest" \
+  --set-string collector.image.digest="$test_digest" > "$temporary/discovery-openshift.yaml"
 
 require_text() {
   file="$1"
@@ -83,6 +98,46 @@ if "$helm_bin" template pqcscan "$worker_chart" --namespace pqcscan-worker \
   exit 1
 fi
 
+for value in \
+  'replicas: 2' \
+  'kind: PodDisruptionBudget' \
+  'minAvailable: 1' \
+  'automountServiceAccountToken: false' \
+  'driver: secrets-store.csi.k8s.io' \
+  'runtimeClassName: "pqcscan-sandbox"' \
+  'readOnlyRootFilesystem: true' \
+  'topologySpreadConstraints:' \
+  'ghcr.io/fkadusei/pqcscan-controller@sha256:aaaaaaaa' \
+  'ghcr.io/fkadusei/pqcscan-collector@sha256:aaaaaaaa'
+do
+  require_text "$temporary/discovery.yaml" "$value"
+done
+
+for forbidden in 'privileged: true' 'hostNetwork: true' 'hostPID: true' 'hostPath:' '0.0.0.0/0' '::/0' ':latest'; do
+  if grep -F -- "$forbidden" "$temporary/discovery.yaml" >/dev/null; then
+    printf 'rendered discovery profile contains forbidden control: %s\n' "$forbidden" >&2
+    exit 1
+  fi
+done
+
+if "$helm_bin" template pqcscan-discovery "$discovery_chart" --namespace pqcscan-discovery >/dev/null 2>&1; then
+  printf 'discovery chart rendered without approved image digests\n' >&2
+  exit 1
+fi
+
+if "$helm_bin" template pqcscan-discovery "$discovery_chart" --namespace pqcscan-discovery \
+  --set-string controller.image.digest="$test_digest" \
+  --set-string collector.image.digest="$test_digest" \
+  --set-string controller.image.repository=ghcr.io/fkadusei/pqcscan-collector >/dev/null 2>&1; then
+  printf 'discovery chart accepted a role-confused controller image\n' >&2
+  exit 1
+fi
+
+if grep -E -- 'runAs(User|Group):|fsGroup:' "$temporary/discovery-openshift.yaml" >/dev/null; then
+  printf 'OpenShift discovery profile must delegate numeric identity to the platform\n' >&2
+  exit 1
+fi
+
 if "$helm_bin" template pqcscan "$worker_chart" --namespace pqcscan-worker \
   --set image.tag=latest > /dev/null 2>&1; then
   printf 'worker chart accepted an undeclared mutable image tag\n' >&2
@@ -96,4 +151,4 @@ if grep -E '^kind: Namespace$' "$temporary/existing-namespace.yaml" >/dev/null; 
   exit 1
 fi
 
-printf 'Helm worker and admission package contracts passed\n'
+printf 'Helm worker, discovery workload, and admission package contracts passed\n'

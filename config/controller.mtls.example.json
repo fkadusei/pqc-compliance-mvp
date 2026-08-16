@@ -6,9 +6,9 @@
     "allow_plaintext_loopback": false,
     "authentication": "mtls",
     "tls": {
-      "certificate_file": "/run/pqcscan/identity/controller.crt",
-      "private_key_file": "/run/pqcscan/identity/controller.key",
-      "server_ca_file": "/run/pqcscan/identity/control-plane-ca.pem",
+      "certificate_file": "/run/pqcscan-private/tls.crt",
+      "private_key_file": "/run/pqcscan-private/tls.key",
+      "server_ca_file": "/run/pqcscan-private/server-ca.pem",
       "server_name": "control-plane.pqcscan.example",
       "expected_spiffe_id": "spiffe://pqcscan.example/control-plane/api",
       "reload_interval_seconds": 30,
@@ -27,7 +27,7 @@
     "max_consecutive_errors": 10
   },
   "health": {
-    "listen_address": "127.0.0.1:9091",
-    "allow_non_loopback": false
+    "listen_address": "0.0.0.0:9091",
+    "allow_non_loopback": true
   }
 }

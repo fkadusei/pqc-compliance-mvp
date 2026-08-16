@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.30.0 - 2026-08-16
+
+- Added separate minimal non-root controller and collector container build contracts.
+- Added identifier-free collector liveness/readiness endpoints with explicit non-loopback authority.
+- Added strict Kubernetes/OpenShift Helm packaging with independent identities, CSI enrollment handoffs, two-replica minimums, disruption budgets, topology spread, immutable image digests, restricted pods, and default-deny networking.
+- Added ADR 0067, Current Architecture V13, deployment tests, and synchronized architecture, threat, traceability, status, roadmap, TODO, and validation records.
+- Packaging is locally render-qualified only; signed published images, admission, approved issuer/CSI integration, broker peer identity, live HA/recovery, and provider egress qualification remain open.
+
 ## 0.29.0 — 2026-08-16
 
 - Added tenant/integration-scoped PostgreSQL rate authority shared across API replicas, with atomic bounded admission, fixed retry guidance, rollback/storage failure closure, forced RLS, and no request, repository, asset, signature, credential, or secret persistence.
