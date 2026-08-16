@@ -201,6 +201,12 @@ func TestLiveAdmissionHarnessDoesNotAcceptTokenArguments(t *testing.T) {
 	script := readFile(t, "../../../scripts/test-kubernetes-signature-admission.sh")
 	for _, required := range []string{
 		"PQC_SIGNATURE_TEST_DOCKER_CONFIG",
+		"the Docker configuration must contain only one inline ghcr.io auth entry",
+		"PQC_SIGNATURE_TEST_CONTROLLER_IMAGE_REF",
+		"PQC_SIGNATURE_TEST_COLLECTOR_IMAGE_REF",
+		"controller and collector image references must be qualified together",
+		"pqcscan-worker-registry",
+		"pqcscan-discovery-registry",
 		"--type=kubernetes.io/dockerconfigjson",
 		"--from-file=.dockerconfigjson=",
 		"trap cleanup EXIT",
@@ -211,9 +217,10 @@ func TestLiveAdmissionHarnessDoesNotAcceptTokenArguments(t *testing.T) {
 		"no-match-policy",
 		"pqcscan-worker-release-signature",
 		"policy-controller must use the locally qualified v0.15.1 image digest",
-		"pqcscan-worker-release-signature must require the Cosign v3 bundle format",
-		"pqcscan-worker-release-signature must require the Cosign signing predicate",
+		"must require the Cosign v3 bundle format",
+		"must require the Cosign signing predicate",
 		"https://sigstore.dev/cosign/sign/v1",
+		"unavailable $workload_name digest was unexpectedly admitted",
 	} {
 		if !strings.Contains(script, required) {
 			t.Errorf("live signature-admission harness is missing %q", required)

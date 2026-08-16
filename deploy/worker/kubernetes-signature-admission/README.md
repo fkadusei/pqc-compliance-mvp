@@ -2,7 +2,7 @@
 
 This overlay combines the restricted worker base with a Sigstore `ClusterImagePolicy`. It is deliberately separate from the controller installation so an organization can govern that privileged cluster component independently.
 
-The policy accepts only `ghcr.io/fkadusei/pqcscan-worker` images signed by the repository's release workflow under all of these constraints:
+The policies accept only the fixed PQCScan worker, controller, and collector repositories signed by their exact release workflows under all of these constraints:
 
 - exact GitHub Actions OIDC issuer;
 - exact repository and workflow path;
@@ -52,7 +52,7 @@ The base worker remains deliberately non-runnable until its zero digest, runtime
 
 ## Live local qualification
 
-The positive private-GHCR test needs a Docker `config.json` containing read-only access to `ghcr.io/fkadusei/pqcscan-worker`. The script reads that file into a Secret inside a disposable namespace, never accepts a token argument, and deletes the namespace on exit. Do not use a broad personal token; use a short-lived package-read credential and delete the local config afterward.
+The positive private-GHCR test needs a minimal Docker `config.json` containing exactly one inline `ghcr.io` auth entry with read-only access to the selected private repositories. Extra registries, top-level fields, credential-helper references, and empty auth entries are rejected. A Docker Desktop configuration that only names a platform credential helper is not sufficient because Kubernetes cannot invoke the host Keychain. The script reads the file into fixed-name Secrets inside a disposable namespace, never accepts a token argument, mounts no credential into a workload, and deletes the namespace on exit. Do not use a broad personal token; use a short-lived package-read credential and delete the local config afterward.
 
 ```bash
 export PQC_SIGNATURE_TEST_DOCKER_CONFIG=/private/path/to/config.json
@@ -60,4 +60,13 @@ export PQC_SIGNATURE_TEST_IMAGE_REF='ghcr.io/fkadusei/pqcscan-worker@sha256:c9d7
 make test-kubernetes-signature-admission-live
 ```
 
-The live test requires the exact qualified controller image and a Ready bundle-format `pqcscan-worker-release-signature` policy. It proves that the selected private signed digest is admitted and that an unrelated repository plus an unavailable digest in the trusted repository are denied. The `v0.25.0` digest passed this local test on 2026-08-15. It does not qualify production availability, air-gap trust, registry mirroring, upgrades, or recovery.
+Qualify the controller and collector together:
+
+```bash
+export PQC_SIGNATURE_TEST_DOCKER_CONFIG=/private/path/to/inline-config.json
+export PQC_SIGNATURE_TEST_CONTROLLER_IMAGE_REF='ghcr.io/fkadusei/pqcscan-controller@sha256:24e98dcd21044bbf4e2ec09190673f7b7aaae0f2bbe121218afc2037e892831c'
+export PQC_SIGNATURE_TEST_COLLECTOR_IMAGE_REF='ghcr.io/fkadusei/pqcscan-collector@sha256:ce50220ca032bf511d6068920fb6b3c2128c446b47ac8c2ba3a7ad0bd8934671'
+make test-discovery-kubernetes-signature-admission-live
+```
+
+The live test requires the exact qualified policy-controller image and Ready bundle-format policies. Worker mode proves one private signed digest; discovery mode requires and admits the controller and collector together. Both modes deny unavailable digests and an unrelated repository. The worker `v0.25.0` digest passed on 2026-08-15. Both discovery `v0.31.0` digests passed on 2026-08-16 with per-role unavailable-digest denial. These tests do not qualify workload execution, production availability, air-gap trust, registry mirroring, upgrades, or recovery.

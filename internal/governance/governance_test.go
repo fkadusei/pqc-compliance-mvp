@@ -64,6 +64,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V13.html",
 		"docs/CURRENT_ARCHITECTURE_V14.html",
 		"docs/CURRENT_ARCHITECTURE_V15.html",
+		"docs/CURRENT_ARCHITECTURE_V16.html",
 		"docs/PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		"docs/adr/0058-versioned-governance-and-drift-control.md",
 		"docs/adr/0059-governed-scan-intent-dispatch.md",
@@ -123,20 +124,20 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** admit the signed discovery images live, then qualify approved enrollment and multi-replica recovery",
-		"**Immediate next slice:** install the fixed admission policies, prove both signed digests and negative cases on local Kubernetes, then connect generated mTLS enrollment for bounded failure drills",
+		"**Current development edge:** connect approved workload enrollment and broker peer identity, then qualify multi-replica recovery",
+		"**Immediate next slice:** integrate generated mTLS identities through the existing CSI handoff and retain cross-role, revocation, renewal, pod, database, and broker failure evidence",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V15.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V15.html", architecture,
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V16.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V16.html", architecture,
 		"Version "+version,
 		"CURRENT EDGE",
 		"Signed release",
-		"Admission gate",
+		"Live admission",
 		"Runtime identity",
-		"Live signature admission, generated mTLS enrollment, and high-availability drills",
+		"Generated mTLS enrollment, broker peer identity, and high-availability drills",
 		"Private-key bodies prohibited",
 		"cannot become GREEN",
 	)
@@ -184,7 +185,7 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"built and locally qualified through migration 018",
 		"Authenticated GitHub repository collector runner with server-selected authority, exact broker redemption, provenance, bounded egress and immutable closed coverage",
 		"Integrate concrete production webhook-secret custody with authenticated rotation, revocation telemetry and audit correlation",
-		"Live-admit the independently verified signed collector/controller images; qualify approved enrollment, broker identity, multiple-replica HA, upgrades and recovery",
+		"Connect approved enrollment and broker identity; qualify multiple-replica HA, upgrades and recovery for the locally admitted collector/controller images",
 		`[&quot;ArrowRight&quot;, &quot;ArrowLeft&quot;, &quot;Home&quot;, &quot;End&quot;]`,
 	)
 	forbidText(t, name, architecture,
@@ -201,7 +202,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V15.html",
+			"CURRENT_ARCHITECTURE_V16.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}

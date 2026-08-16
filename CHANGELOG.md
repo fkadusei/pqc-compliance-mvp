@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.32.0 - 2026-08-16
+
+- Added one secret-safe live admission harness for the worker or controller-and-collector pair, with exact repository/digest validation and joint discovery qualification.
+- Bound private Cosign bundle retrieval to each exact GHCR repository and the fixed namespaced read-only registry Secret already required by its workload chart; credentials remain outside policy values and workload mounts.
+- Locally admitted both signed `v0.31.0` discovery digests and denied each unavailable digest plus an unrelated repository under fail-closed policy-controller configuration.
+- Added Current Architecture V16 and synchronized design, threat, status, traceability, TODO, roadmap, validation, and admission operations documentation. Approved workload enrollment, broker peer identity, policy-controller HA/recovery, OpenShift, air-gap, and production qualification remain open.
+
 ## 0.31.0 - 2026-08-16
 
 - Added a tag-only two-role discovery image release workflow with fixed controller/collector repositories and Dockerfiles, multi-architecture builds, SPDX SBOM, maximum provenance, and GitHub OIDC keyless Cosign v3 signing.

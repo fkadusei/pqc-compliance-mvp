@@ -81,6 +81,11 @@ func TestAdmissionChartPinsClosedRoleSpecificReleaseAuthorities(t *testing.T) {
 		"release-discovery-images\\.yml@refs/tags/v[0-9]+\\.[0-9]+\\.[0-9]+$",
 		"signatureFormat: bundle",
 		"predicateType: https://sigstore.dev/cosign/sign/v1",
+		"oci: ghcr.io/fkadusei/pqcscan-worker",
+		"oci: ghcr.io/fkadusei/pqcscan-controller",
+		"oci: ghcr.io/fkadusei/pqcscan-collector",
+		"name: pqcscan-worker-registry",
+		"name: pqcscan-discovery-registry",
 	} {
 		if !strings.Contains(policy, required) {
 			t.Errorf("admission chart is missing %q", required)

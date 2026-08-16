@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-for command_name in kubectl; do
+for command_name in kubectl jq; do
   if ! command -v "$command_name" >/dev/null 2>&1; then
     echo "$command_name is required" >&2
     exit 1
@@ -9,15 +9,64 @@ for command_name in kubectl; do
 done
 
 : "${PQC_SIGNATURE_TEST_DOCKER_CONFIG:?set PQC_SIGNATURE_TEST_DOCKER_CONFIG to a private docker config.json with read-only GHCR access}"
-: "${PQC_SIGNATURE_TEST_IMAGE_REF:?set PQC_SIGNATURE_TEST_IMAGE_REF to an immutable pqcscan-worker digest}"
 
 if [[ ! -r "$PQC_SIGNATURE_TEST_DOCKER_CONFIG" ]]; then
   echo "the Docker configuration is not readable" >&2
   exit 1
 fi
-if [[ ! "$PQC_SIGNATURE_TEST_IMAGE_REF" =~ ^ghcr\.io/fkadusei/pqcscan-worker@sha256:[0-9a-f]{64}$ ]]; then
+if ! jq -e '
+  type == "object" and
+  (keys == ["auths"]) and
+  (.auths | type == "object") and
+  ((.auths | keys) == ["ghcr.io"]) and
+  (.auths["ghcr.io"] | type == "object") and
+  ((.auths["ghcr.io"] | keys) == ["auth"]) and
+  (.auths["ghcr.io"].auth | type == "string" and length > 0)
+' "$PQC_SIGNATURE_TEST_DOCKER_CONFIG" >/dev/null; then
+  echo "the Docker configuration must contain only one inline ghcr.io auth entry" >&2
+  exit 1
+fi
+
+worker_ref="${PQC_SIGNATURE_TEST_IMAGE_REF:-}"
+controller_ref="${PQC_SIGNATURE_TEST_CONTROLLER_IMAGE_REF:-}"
+collector_ref="${PQC_SIGNATURE_TEST_COLLECTOR_IMAGE_REF:-}"
+
+if [[ -n "$worker_ref" ]] && [[ ! "$worker_ref" =~ ^ghcr\.io/fkadusei/pqcscan-worker@sha256:[0-9a-f]{64}$ ]]; then
   echo "PQC_SIGNATURE_TEST_IMAGE_REF must be the exact worker repository at a lowercase SHA-256 digest" >&2
   exit 1
+fi
+if [[ -n "$controller_ref" ]] && [[ ! "$controller_ref" =~ ^ghcr\.io/fkadusei/pqcscan-controller@sha256:[0-9a-f]{64}$ ]]; then
+  echo "PQC_SIGNATURE_TEST_CONTROLLER_IMAGE_REF must be the exact controller repository at a lowercase SHA-256 digest" >&2
+  exit 1
+fi
+if [[ -n "$collector_ref" ]] && [[ ! "$collector_ref" =~ ^ghcr\.io/fkadusei/pqcscan-collector@sha256:[0-9a-f]{64}$ ]]; then
+  echo "PQC_SIGNATURE_TEST_COLLECTOR_IMAGE_REF must be the exact collector repository at a lowercase SHA-256 digest" >&2
+  exit 1
+fi
+if [[ -z "$worker_ref" && -z "$controller_ref" && -z "$collector_ref" ]]; then
+  echo "set a worker image or both discovery image references" >&2
+  exit 1
+fi
+if [[ -n "$controller_ref" && -z "$collector_ref" ]] || [[ -z "$controller_ref" && -n "$collector_ref" ]]; then
+  echo "controller and collector image references must be qualified together" >&2
+  exit 1
+fi
+
+declare -a workload_names=()
+declare -a image_refs=()
+declare -a policy_names=()
+declare -a registry_secret_names=()
+if [[ -n "$worker_ref" ]]; then
+  workload_names+=("worker")
+  image_refs+=("$worker_ref")
+  policy_names+=("pqcscan-worker-release-signature")
+  registry_secret_names+=("pqcscan-worker-registry")
+fi
+if [[ -n "$controller_ref" ]]; then
+  workload_names+=("controller" "collector")
+  image_refs+=("$controller_ref" "$collector_ref")
+  policy_names+=("pqcscan-controller-release-signature" "pqcscan-collector-release-signature")
+  registry_secret_names+=("pqcscan-discovery-registry" "pqcscan-discovery-registry")
 fi
 
 required_controller_image="ghcr.io/sigstore/policy-controller/policy-controller@sha256:0492bb264fb1d9bdc8e3f343ef542cc85b7dd7c7fd8d9524b453c2bd31a1d128"
@@ -39,23 +88,20 @@ for webhook_configuration in \
     exit 1
   fi
 done
-for policy_name in \
-  pqcscan-worker-release-signature \
-  pqcscan-controller-release-signature \
-  pqcscan-collector-release-signature; do
+for policy_name in "${policy_names[@]}"; do
   if [[ "$(kubectl get clusterimagepolicy "$policy_name" -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}' 2>/dev/null)" != "True" ]]; then
     echo "$policy_name is not Ready" >&2
     exit 1
   fi
+  if [[ "$(kubectl get clusterimagepolicy "$policy_name" -o jsonpath='{.spec.authorities[0].signatureFormat}' 2>/dev/null)" != "bundle" ]]; then
+    echo "$policy_name must require the Cosign v3 bundle format" >&2
+    exit 1
+  fi
+  if [[ "$(kubectl get clusterimagepolicy "$policy_name" -o jsonpath='{.spec.authorities[0].attestations[0].predicateType}' 2>/dev/null)" != "https://sigstore.dev/cosign/sign/v1" ]]; then
+    echo "$policy_name must require the Cosign signing predicate" >&2
+    exit 1
+  fi
 done
-if [[ "$(kubectl get clusterimagepolicy pqcscan-worker-release-signature -o jsonpath='{.spec.authorities[0].signatureFormat}' 2>/dev/null)" != "bundle" ]]; then
-  echo "pqcscan-worker-release-signature must require the Cosign v3 bundle format" >&2
-  exit 1
-fi
-if [[ "$(kubectl get clusterimagepolicy pqcscan-worker-release-signature -o jsonpath='{.spec.authorities[0].attestations[0].predicateType}' 2>/dev/null)" != "https://sigstore.dev/cosign/sign/v1" ]]; then
-  echo "pqcscan-worker-release-signature must require the Cosign signing predicate" >&2
-  exit 1
-fi
 
 test_namespace="pqcscan-signature-test-$$"
 cleanup() {
@@ -66,19 +112,42 @@ trap 'exit 130' HUP INT TERM
 
 kubectl create namespace "$test_namespace" >/dev/null
 kubectl label namespace "$test_namespace" policy.sigstore.dev/include=true >/dev/null
-kubectl create secret generic pqcscan-worker-registry \
-  --namespace "$test_namespace" \
-  --type=kubernetes.io/dockerconfigjson \
-  --from-file=.dockerconfigjson="$PQC_SIGNATURE_TEST_DOCKER_CONFIG" >/dev/null
+if [[ -n "$worker_ref" ]]; then
+  kubectl create secret generic pqcscan-worker-registry \
+    --namespace "$test_namespace" \
+    --type=kubernetes.io/dockerconfigjson \
+    --from-file=.dockerconfigjson="$PQC_SIGNATURE_TEST_DOCKER_CONFIG" >/dev/null
+fi
+if [[ -n "$controller_ref" ]]; then
+  kubectl create secret generic pqcscan-discovery-registry \
+    --namespace "$test_namespace" \
+    --type=kubernetes.io/dockerconfigjson \
+    --from-file=.dockerconfigjson="$PQC_SIGNATURE_TEST_DOCKER_CONFIG" >/dev/null
+fi
 
-pull_secret_overrides='{"apiVersion":"v1","spec":{"imagePullSecrets":[{"name":"pqcscan-worker-registry"}]}}'
+for index in "${!image_refs[@]}"; do
+  workload_name="${workload_names[$index]}"
+  image_ref="${image_refs[$index]}"
+  registry_secret_name="${registry_secret_names[$index]}"
+  pull_secret_overrides="{\"apiVersion\":\"v1\",\"spec\":{\"imagePullSecrets\":[{\"name\":\"$registry_secret_name\"}]}}"
+  kubectl run "pqcscan-${workload_name}-signed-positive" \
+    --namespace "$test_namespace" \
+    --image="$image_ref" \
+    --restart=Never \
+    --overrides="$pull_secret_overrides" \
+    --dry-run=server -o name >/dev/null
 
-kubectl run pqcscan-signed-positive \
-  --namespace "$test_namespace" \
-  --image="$PQC_SIGNATURE_TEST_IMAGE_REF" \
-  --restart=Never \
-  --overrides="$pull_secret_overrides" \
-  --dry-run=server -o name >/dev/null
+  bad_image_ref="${image_ref%@sha256:*}@sha256:0000000000000000000000000000000000000000000000000000000000000001"
+  if kubectl run "pqcscan-${workload_name}-missing-digest-negative" \
+    --namespace "$test_namespace" \
+    --image="$bad_image_ref" \
+    --restart=Never \
+    --overrides="$pull_secret_overrides" \
+    --dry-run=server -o name >/dev/null 2>&1; then
+    echo "unavailable $workload_name digest was unexpectedly admitted" >&2
+    exit 1
+  fi
+done
 
 if kubectl run pqcscan-unrelated-negative \
   --namespace "$test_namespace" \
@@ -89,15 +158,4 @@ if kubectl run pqcscan-unrelated-negative \
   exit 1
 fi
 
-bad_image_ref="${PQC_SIGNATURE_TEST_IMAGE_REF%@sha256:*}@sha256:0000000000000000000000000000000000000000000000000000000000000001"
-if kubectl run pqcscan-missing-digest-negative \
-  --namespace "$test_namespace" \
-  --image="$bad_image_ref" \
-  --restart=Never \
-  --overrides="$pull_secret_overrides" \
-  --dry-run=server -o name >/dev/null 2>&1; then
-  echo "unavailable worker digest was unexpectedly admitted" >&2
-  exit 1
-fi
-
-echo "Kubernetes signature admission accepted the signed digest and rejected both negative cases"
+printf 'Kubernetes signature admission accepted %s signed digest(s) and rejected unavailable digests plus an unrelated repository\n' "${#image_refs[@]}"
