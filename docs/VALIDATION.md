@@ -1,6 +1,16 @@
 # Validation Record
 
-## Version 0.32.0 discovery-image live admission — 2026-08-16
+## Version 0.33.0 collector-broker peer identity - 2026-08-16
+
+The node-generated certificate-provider foundation pinned cert-manager v1.20.3 and cert-manager CSI driver v0.16.0 chart archives by SHA-256 and installed both only on Docker Desktop. Automatic CertificateRequest approval and Prometheus were disabled. The live verifier confirmed both exact Helm releases, `csi.cert-manager.io` registration on all three nodes, and no Issuer, ClusterIssuer, Certificate, or CertificateRequest. No leaf or CA private key was created. This qualifies only the provider foundation; external issuer custody, explicit approval policy, chart mounts, identity issuance, renewal/revocation and production profiles remain open.
+
+The Docker Desktop local profile installed the upstream Secrets Store CSI Driver chart 1.6.0 from its exact SHA-256-pinned archive. Three of three node DaemonSet instances were Ready, the CSI driver and both provider-class CRDs were present, mounted-file rotation was enabled at 30 seconds, Kubernetes Secret synchronization and provider token requests were disabled, and Secret-sync RBAC was absent. `make test-local-csi-contract` and `make test-local-csi-live` passed. No provider, `SecretProviderClass`, certificate, or private key was created. This is local CSI-core qualification only; provider/issuer custody, platform RBAC, renewal/revocation, workload mounts, HA, upgrades, and production approval remain open.
+
+Focused implementation checks passed for `cmd/pqcscan-collector-broker`, `cmd/pqcscan-api`, `internal/controlplane`, and `internal/credentialbroker`. They cover strict configuration, exact repository-collector peer role, unauthenticated/controller/runner/mixed-role denial, tenant/collector substitution denial before authority redemption, generic secret-safe errors, reusable atomic enrollment-registry loading, command build, and version output. `make test-governance`, `make test-workload-identity`, `make test-certificate-lifecycle`, `make test-local`, Windows AMD64/ARM64 `make test-platform-builds`, `go vet ./...`, `go mod tidy -diff`, affected command builds, and `git diff --check` passed.
+
+This is a built cloud-free executable broker boundary plus locally qualified CSI core, not workload enrollment, App custody, provider/issuer, HA, or production qualification. The proportional gates passed: `make test-governance`, `make test-local`, `make test-platform-builds`, `make test-workload-identity`, `make test-certificate-lifecycle`, `make test-deployment-policy`, `make test-helm-package`, `go vet ./...`, `go mod tidy -diff`, and `git diff --check`.
+
+## Version 0.32.0 discovery-image live admission - 2026-08-16
 
 Extended the existing secret-safe admission harness to qualify the controller and collector together without accepting token arguments. Private Cosign bundle retrieval is explicitly bound to each exact GHCR repository and to the fixed namespaced `pqcscan-discovery-registry` Docker-config Secret required by the workload chart. The Secret was populated from an ephemeral mode-0600 package-read Docker configuration, mounted into no workload, and deleted with the disposable namespace. Docker Desktop's Keychain-only configuration was not treated as usable evidence because it contained no inline Kubernetes credential.
 

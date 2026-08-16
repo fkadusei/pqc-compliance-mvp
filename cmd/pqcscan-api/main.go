@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"crypto/tls"
 	"database/sql"
@@ -13,7 +12,6 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"runtime"
 	"strconv"
 	"strings"
@@ -30,7 +28,6 @@ import (
 )
 
 const maxCredentialFileBytes = 1 << 20
-const maxWorkloadIdentityFileBytes = 4 << 20
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -191,9 +188,7 @@ func loadConfig() (serviceConfig, error) {
 		if boundsErr != nil {
 			return serviceConfig{}, boundsErr
 		}
-		workloadSource := controlplane.WorkloadIdentitySourceFunc(func(ctx context.Context) (controlplane.WorkloadIdentitySnapshot, error) {
-			return loadWorkloadIdentitySnapshot(ctx, workloadIdentityPath)
-		})
+		workloadSource := controlplane.FileWorkloadIdentitySource{Path: workloadIdentityPath}
 		workloadAuthenticator, err = controlplane.NewRefreshingMTLSWorkloadAuthenticator(context.Background(), workloadSource,
 			controlplane.WorkloadIdentityLifecycleConfig{ReloadInterval: time.Duration(reloadSeconds) * time.Second,
 				MaxStaleness: time.Duration(maxStalenessSeconds) * time.Second, Now: time.Now})
@@ -281,12 +276,6 @@ func loadConfig() (serviceConfig, error) {
 		}}, nil
 }
 
-type workloadIdentityFile struct {
-	SchemaVersion string                          `json:"schema_version"`
-	TrustDomain   string                          `json:"trust_domain"`
-	Identities    []controlplane.WorkloadIdentity `json:"identities"`
-}
-
 func loadWorkloadAuthenticator(path string) (controlplane.WorkloadAuthenticator, error) {
 	snapshot, err := loadWorkloadIdentitySnapshot(context.Background(), path)
 	if err != nil {
@@ -296,44 +285,7 @@ func loadWorkloadAuthenticator(path string) (controlplane.WorkloadAuthenticator,
 }
 
 func loadWorkloadIdentitySnapshot(ctx context.Context, path string) (controlplane.WorkloadIdentitySnapshot, error) {
-	if err := ctx.Err(); err != nil {
-		return controlplane.WorkloadIdentitySnapshot{}, errors.New("workload identity file read cancelled")
-	}
-	absolute, err := filepath.Abs(strings.TrimSpace(path))
-	if err != nil || strings.TrimSpace(path) == "" {
-		return controlplane.WorkloadIdentitySnapshot{}, errors.New("resolve workload identity file")
-	}
-	before, err := os.Lstat(absolute)
-	if err != nil || !before.Mode().IsRegular() || before.Mode()&os.ModeSymlink != 0 || before.Size() < 1 || before.Size() > maxWorkloadIdentityFileBytes {
-		return controlplane.WorkloadIdentitySnapshot{}, errors.New("workload identity file must be bounded, regular, and non-symlink")
-	}
-	if runtime.GOOS != "windows" && before.Mode().Perm()&0o022 != 0 {
-		return controlplane.WorkloadIdentitySnapshot{}, errors.New("workload identity file must not be group/other writable")
-	}
-	file, err := os.Open(absolute)
-	if err != nil {
-		return controlplane.WorkloadIdentitySnapshot{}, fmt.Errorf("open workload identity file: %w", err)
-	}
-	body, readErr := io.ReadAll(io.LimitReader(file, maxWorkloadIdentityFileBytes+1))
-	after, statErr := file.Stat()
-	closeErr := file.Close()
-	if readErr != nil || statErr != nil || closeErr != nil || int64(len(body)) > maxWorkloadIdentityFileBytes ||
-		!os.SameFile(before, after) || before.Size() != after.Size() || before.ModTime() != after.ModTime() {
-		return controlplane.WorkloadIdentitySnapshot{}, errors.New("workload identity file changed during validation")
-	}
-	if err := ctx.Err(); err != nil {
-		return controlplane.WorkloadIdentitySnapshot{}, errors.New("workload identity file read cancelled")
-	}
-	decoder := json.NewDecoder(bytes.NewReader(body))
-	decoder.DisallowUnknownFields()
-	var document workloadIdentityFile
-	if err := decoder.Decode(&document); err != nil {
-		return controlplane.WorkloadIdentitySnapshot{}, fmt.Errorf("decode workload identity file: %w", err)
-	}
-	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) || document.SchemaVersion != controlplane.WorkloadIdentitySchemaVersion {
-		return controlplane.WorkloadIdentitySnapshot{}, errors.New("workload identity file has trailing data or unsupported schema")
-	}
-	return controlplane.WorkloadIdentitySnapshot{TrustDomain: document.TrustDomain, Identities: document.Identities}, nil
+	return (controlplane.FileWorkloadIdentitySource{Path: path}).LoadWorkloadIdentities(ctx)
 }
 
 type credentialFile struct {

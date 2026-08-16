@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.33.0 - 2026-08-16
+
+- Selected node-generated cert-manager CSI for PQCScan workload leaf identities, pinned cert-manager v1.20.3 and CSI driver v0.16.0 chart archives, disabled automatic approval, and locally registered the provider on every Docker Desktop node.
+- Verified that the provider-only profile contains no Issuer, ClusterIssuer, Certificate, CertificateRequest, or generated private-key material. ADR 0071 requires a separately reviewed external signing issuer and explicit request policy before issuance.
+- Added a Docker-Desktop-only, digest-pinned Secrets Store CSI Driver 1.6.0 installer and live verifier with mounted-file rotation enabled, Kubernetes Secret synchronization and provider token requests disabled, and contract tests.
+- Locally verified three healthy node DaemonSet instances, the CSI driver and provider-class CRDs without installing a provider, `SecretProviderClass`, certificate, or private key; ADR 0070 records the privileged node boundary and absence of production qualification.
+- Added a separate TLS 1.3-only `pqcscan-collector-broker` executable with strict configuration, independently refreshed server and control-plane mTLS identities, and no bearer/plaintext fallback.
+- Required an exact fingerprint-enrolled `repository-collector` SPIFFE peer and bound certificate-derived organization/collector identity to immutable run authority before control-plane authorization, provider access, or audit.
+- Extracted the strict atomically replaced enrollment-registry file source for reuse by the API and broker, added adversarial role/tenant/collector/config tests, ADR 0069, Current Architecture V17, and synchronized architecture/governance records.
+- The broker remains evaluation only with `development_rsa_file`; broker image packaging/signing/admission, approved CSI issuance, non-exportable App custody, restricted egress, and live renewal/revocation/HA qualification remain open.
+
 ## 0.32.0 - 2026-08-16
 
 - Added one secret-safe live admission harness for the worker or controller-and-collector pair, with exact repository/digest validation and joint discovery qualification.

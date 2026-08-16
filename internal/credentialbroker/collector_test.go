@@ -3,6 +3,7 @@ package credentialbroker
 import (
 	"bytes"
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -33,6 +34,18 @@ func (function collectorAuditFunc) RecordCollector(ctx context.Context, value Co
 	return function(ctx, value)
 }
 
+type collectorPeerFunc func(context.Context, *tls.ConnectionState) (string, string, error)
+
+func (function collectorPeerFunc) AuthenticateCollector(ctx context.Context, state *tls.ConnectionState) (string, string, error) {
+	return function(ctx, state)
+}
+
+func exactCollectorPeer(authority discovery.CollectorAuthority) CollectorPeerAuthenticator {
+	return collectorPeerFunc(func(context.Context, *tls.ConnectionState) (string, string, error) {
+		return authority.OrganizationID, authority.CollectorID, nil
+	})
+}
+
 func TestCollectorBrokerIssuesOnlyAfterExactAuthorizationAndAudit(t *testing.T) {
 	now := time.Date(2026, 8, 16, 4, 0, 0, 0, time.UTC)
 	authority := brokerCollectorAuthority(now)
@@ -53,7 +66,7 @@ func TestCollectorBrokerIssuesOnlyAfterExactAuthorizationAndAudit(t *testing.T) 
 		collectorAuditFunc(func(_ context.Context, event CollectorAuditEvent) error {
 			audited = event.RunID == authority.RunID
 			return nil
-		}),
+		}), exactCollectorPeer(authority),
 		func() time.Time { return now }, 1)
 	if err != nil {
 		t.Fatal(err)
@@ -78,7 +91,7 @@ func TestCollectorBrokerFailsClosedWithoutIssuerOrSecretErrors(t *testing.T) {
 		collectorAuthorizerFunc(func(context.Context, discovery.CollectorCredentialAuthorization) (time.Time, error) {
 			return authority.ExpiresAt, nil
 		}),
-		collectorAuditFunc(func(context.Context, CollectorAuditEvent) error { return nil }), func() time.Time { return now }, 1)
+		collectorAuditFunc(func(context.Context, CollectorAuditEvent) error { return nil }), exactCollectorPeer(authority), func() time.Time { return now }, 1)
 	body, _ := json.Marshal(discovery.CollectorCredentialAuthorization{SchemaVersion: discovery.CollectorAuthoritySchemaVersion, Authority: authority})
 	request := httptest.NewRequest(http.MethodPost, "/v1/collector-repository-credentials", bytes.NewReader(body))
 	request.Header.Set("Content-Type", "application/json")
@@ -100,7 +113,7 @@ func TestCollectorBrokerNeverCallsIssuerBeforeAuthorization(t *testing.T) {
 		}),
 		collectorAuthorizerFunc(func(context.Context, discovery.CollectorCredentialAuthorization) (time.Time, error) {
 			return time.Time{}, ErrLeaseNotAuthorized
-		}), collectorAuditFunc(func(context.Context, CollectorAuditEvent) error { return nil }), func() time.Time { return now }, 1)
+		}), collectorAuditFunc(func(context.Context, CollectorAuditEvent) error { return nil }), exactCollectorPeer(authority), func() time.Time { return now }, 1)
 	body, _ := json.Marshal(discovery.CollectorCredentialAuthorization{SchemaVersion: discovery.CollectorAuthoritySchemaVersion, Authority: authority})
 	request := httptest.NewRequest(http.MethodPost, "/v1/collector-repository-credentials", bytes.NewReader(body))
 	request.Header.Set("Content-Type", "application/json")
@@ -108,6 +121,51 @@ func TestCollectorBrokerNeverCallsIssuerBeforeAuthorization(t *testing.T) {
 	handler.ServeHTTP(response, request)
 	if response.Code != http.StatusForbidden || issuerCalled {
 		t.Fatalf("status=%d issuer_called=%v", response.Code, issuerCalled)
+	}
+}
+
+func TestCollectorBrokerRejectsMissingAndSubstitutedPeerBeforeAuthorityRedemption(t *testing.T) {
+	now := time.Date(2026, 8, 16, 4, 0, 0, 0, time.UTC)
+	authority := brokerCollectorAuthority(now)
+	body, _ := json.Marshal(discovery.CollectorCredentialAuthorization{SchemaVersion: discovery.CollectorAuthoritySchemaVersion, Authority: authority})
+	for name, testCase := range map[string]struct {
+		peer   CollectorPeerAuthenticator
+		status int
+	}{
+		"missing transport identity": {collectorPeerFunc(func(context.Context, *tls.ConnectionState) (string, string, error) {
+			return "", "", errors.New("certificate-canary")
+		}), http.StatusUnauthorized},
+		"wrong organization": {collectorPeerFunc(func(context.Context, *tls.ConnectionState) (string, string, error) {
+			return "org-002", authority.CollectorID, nil
+		}), http.StatusForbidden},
+		"wrong collector": {collectorPeerFunc(func(context.Context, *tls.ConnectionState) (string, string, error) {
+			return authority.OrganizationID, "collector-002", nil
+		}), http.StatusForbidden},
+	} {
+		t.Run(name, func(t *testing.T) {
+			authorizerCalled := false
+			handler, err := NewCollectorBrokerHandler(
+				collectorIssuerFunc(func(context.Context, discovery.CollectorAuthority) (providerauth.ShortLivedCredential, error) {
+					t.Fatal("issuer called for rejected peer")
+					return providerauth.ShortLivedCredential{}, nil
+				}),
+				collectorAuthorizerFunc(func(context.Context, discovery.CollectorCredentialAuthorization) (time.Time, error) {
+					authorizerCalled = true
+					return authority.ExpiresAt, nil
+				}),
+				collectorAuditFunc(func(context.Context, CollectorAuditEvent) error { return nil }), testCase.peer,
+				func() time.Time { return now }, 1)
+			if err != nil {
+				t.Fatal(err)
+			}
+			request := httptest.NewRequest(http.MethodPost, "/v1/collector-repository-credentials", bytes.NewReader(body))
+			request.Header.Set("Content-Type", "application/json")
+			response := httptest.NewRecorder()
+			handler.ServeHTTP(response, request)
+			if response.Code != testCase.status || authorizerCalled || strings.Contains(response.Body.String(), "canary") {
+				t.Fatalf("status=%d authorizer_called=%v body=%s", response.Code, authorizerCalled, response.Body.String())
+			}
+		})
 	}
 }
 

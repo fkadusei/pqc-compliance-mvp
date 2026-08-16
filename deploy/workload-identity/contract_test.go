@@ -1,0 +1,54 @@
+package workloadidentity_test
+
+import (
+	"os"
+	"strings"
+	"testing"
+)
+
+func TestLocalSecretsStoreCSIContract(t *testing.T) {
+	install := read(t, "../../scripts/install-local-secrets-store-csi.sh")
+	verify := read(t, "../../scripts/test-local-secrets-store-csi.sh")
+	for _, required := range []string{`chart_version="1.6.0"`, `chart_sha256="63a35e803d78a07df990411fc2df66d1f9426ed4508cc5794b5b4f125bb50744"`, `"docker-desktop"`, `syncSecret.enabled=false`, `enableSecretRotation=true`, `rotationPollInterval=30s`, `providerHealthCheck=false`, `tokenRequests=[]`} {
+		if !strings.Contains(install, required) {
+			t.Fatalf("installer missing closed local contract %q", required)
+		}
+	}
+	for _, required := range []string{`"docker-desktop"`, `secretprovidersyncing-role`, `secrets-store.csi.k8s.io`, `secretproviderclasses.secrets-store.csi.x-k8s.io`} {
+		if !strings.Contains(verify, required) {
+			t.Fatalf("verification missing %q", required)
+		}
+	}
+	if strings.Contains(install, "syncSecret.enabled=true") {
+		t.Fatal("local profile must not synchronize material into Kubernetes Secrets")
+	}
+}
+
+func TestLocalCertManagerCSIContract(t *testing.T) {
+	install := read(t, "../../scripts/install-local-cert-manager-csi.sh")
+	verify := read(t, "../../scripts/test-local-cert-manager-csi.sh")
+	for _, required := range []string{`cert_manager_version="v1.20.3"`, `cert_manager_chart_sha256="ef5d707f5afbb2c3ce9892f5ff3fca0dec6864db8830a1c454b3d4822c485843"`, `csi_driver_version="v0.16.0"`, `csi_driver_chart_sha256="22e7d4fc5204e66ab8721ec552d814d48ab26935461647047e0c4f706b078a4d"`, `"docker-desktop"`, `disableAutoApproval=true`, `prometheus.enabled=false`, `node-role.kubernetes.io/control-plane`} {
+		if !strings.Contains(install, required) {
+			t.Fatalf("cert-manager installer missing %q", required)
+		}
+	}
+	for _, required := range []string{`csi.cert-manager.io`, `issuer,clusterissuer,certificate,certificaterequest`, `disableAutoApproval`} {
+		if !strings.Contains(verify, required) {
+			t.Fatalf("cert-manager verifier missing %q", required)
+		}
+	}
+	for _, forbidden := range []string{"kind: Secret", "SelfSigned"} {
+		if strings.Contains(install, forbidden) {
+			t.Fatalf("provider-only installer contains forbidden issuer material %q", forbidden)
+		}
+	}
+}
+
+func read(t *testing.T, path string) string {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}

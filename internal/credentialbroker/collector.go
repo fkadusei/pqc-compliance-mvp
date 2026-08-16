@@ -3,6 +3,7 @@ package credentialbroker
 import (
 	"bytes"
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"io"
@@ -38,20 +39,27 @@ type CollectorAuditSink interface {
 	RecordCollector(context.Context, CollectorAuditEvent) error
 }
 
+// CollectorPeerAuthenticator derives one organization and collector identity
+// from the verified transport. Request content is never identity authority.
+type CollectorPeerAuthenticator interface {
+	AuthenticateCollector(context.Context, *tls.ConnectionState) (organizationID, collectorID string, err error)
+}
+
 type CollectorBrokerHandler struct {
 	issuer     CollectorCredentialIssuer
 	authorizer CollectorAuthorizer
 	audit      CollectorAuditSink
+	peer       CollectorPeerAuthenticator
 	now        func() time.Time
 	slots      chan struct{}
 }
 
 func NewCollectorBrokerHandler(issuer CollectorCredentialIssuer, authorizer CollectorAuthorizer,
-	audit CollectorAuditSink, now func() time.Time, maximumConcurrent int) (*CollectorBrokerHandler, error) {
-	if issuer == nil || authorizer == nil || audit == nil || now == nil || maximumConcurrent < 1 || maximumConcurrent > 32 {
-		return nil, errors.New("collector credential broker: issuer, authorizer, audit, clock, and bounded concurrency are required")
+	audit CollectorAuditSink, peer CollectorPeerAuthenticator, now func() time.Time, maximumConcurrent int) (*CollectorBrokerHandler, error) {
+	if issuer == nil || authorizer == nil || audit == nil || peer == nil || now == nil || maximumConcurrent < 1 || maximumConcurrent > 32 {
+		return nil, errors.New("collector credential broker: issuer, authorizer, audit, peer identity, clock, and bounded concurrency are required")
 	}
-	return &CollectorBrokerHandler{issuer: issuer, authorizer: authorizer, audit: audit, now: now,
+	return &CollectorBrokerHandler{issuer: issuer, authorizer: authorizer, audit: audit, peer: peer, now: now,
 		slots: make(chan struct{}, maximumConcurrent)}, nil
 }
 
@@ -61,6 +69,11 @@ func (handler *CollectorBrokerHandler) ServeHTTP(writer http.ResponseWriter, req
 	writer.Header().Set("X-Content-Type-Options", "nosniff")
 	if request.Method != http.MethodPost || request.URL.Path != "/v1/collector-repository-credentials" || request.URL.RawQuery != "" {
 		writeBrokerError(writer, http.StatusNotFound, "not_found")
+		return
+	}
+	organizationID, collectorID, err := handler.peer.AuthenticateCollector(request.Context(), request.TLS)
+	if err != nil || organizationID == "" || collectorID == "" {
+		writeBrokerError(writer, http.StatusUnauthorized, "unauthenticated")
 		return
 	}
 	select {
@@ -91,6 +104,10 @@ func (handler *CollectorBrokerHandler) ServeHTTP(writer http.ResponseWriter, req
 	now := handler.now().UTC()
 	if discovery.ValidateCollectorAuthority(authorization.Authority, now) != nil {
 		writeBrokerError(writer, http.StatusBadRequest, "invalid_request")
+		return
+	}
+	if authorization.Authority.OrganizationID != organizationID || authorization.Authority.CollectorID != collectorID {
+		writeBrokerError(writer, http.StatusForbidden, "not_authorized")
 		return
 	}
 	authorizedUntil, err := handler.authorizer.AuthorizeCollector(request.Context(), authorization)

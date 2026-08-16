@@ -65,6 +65,9 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V14.html",
 		"docs/CURRENT_ARCHITECTURE_V15.html",
 		"docs/CURRENT_ARCHITECTURE_V16.html",
+		"docs/CURRENT_ARCHITECTURE_V17.html",
+		"docs/CURRENT_ARCHITECTURE_V18.html",
+		"docs/CURRENT_ARCHITECTURE_V19.html",
 		"docs/PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		"docs/adr/0058-versioned-governance-and-drift-control.md",
 		"docs/adr/0059-governed-scan-intent-dispatch.md",
@@ -77,6 +80,9 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/adr/0066-distributed-ingress-rate-and-webhook-secret-rotation.md",
 		"docs/adr/0067-discovery-workload-packaging-and-enrollment-handoff.md",
 		"docs/adr/0068-keyless-discovery-image-release-and-admission.md",
+		"docs/adr/0069-collector-broker-mtls-peer-identity.md",
+		"docs/adr/0070-pinned-local-secrets-store-csi-core.md",
+		"docs/adr/0071-node-generated-workload-certificate-provider.md",
 		".agents/skills/pqc-change-governance/SKILL.md",
 		".agents/skills/pqc-change-governance/agents/openai.yaml",
 		".agents/skills/pqc-release-validation/SKILL.md",
@@ -124,22 +130,21 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** connect approved workload enrollment and broker peer identity, then qualify multi-replica recovery",
-		"**Immediate next slice:** integrate generated mTLS identities through the existing CSI handoff and retain cross-role, revocation, renewal, pod, database, and broker failure evidence",
+		"**Current development edge:** connect an external local PKI signing issuer and explicit request-approval policy to the locally qualified node-generated certificate provider",
+		"**Immediate next slice:** add the closed external-issuer/approval contract, extend the strict workload chart with cert-manager CSI volumes, mount separate short-lived role identities, and prove cross-role, renewal, revocation, and failure behavior",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V16.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V16.html", architecture,
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V19.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V19.html", architecture,
 		"Version "+version,
 		"CURRENT EDGE",
-		"Signed release",
-		"Live admission",
-		"Runtime identity",
-		"Generated mTLS enrollment, broker peer identity, and high-availability drills",
-		"Private-key bodies prohibited",
-		"cannot become GREEN",
+		"CSI node provider",
+		"Approval + issuer",
+		"Connect an external local PKI signer and explicit approval policy",
+		"Leaf key stays in node memory",
+		"Automatic approval disabled",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
 		t.Error("current architecture must use qualified status vocabulary, not an unbounded production-ready claim")
@@ -185,7 +190,7 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"built and locally qualified through migration 018",
 		"Authenticated GitHub repository collector runner with server-selected authority, exact broker redemption, provenance, bounded egress and immutable closed coverage",
 		"Integrate concrete production webhook-secret custody with authenticated rotation, revocation telemetry and audit correlation",
-		"Connect approved enrollment and broker identity; qualify multiple-replica HA, upgrades and recovery for the locally admitted collector/controller images",
+		"Connect an external local PKI signer and explicit request policy to node-generated cert-manager CSI, add the closed workload chart mode, then qualify role denial, renewal, revocation, broker packaging, HA, upgrades and recovery",
 		`[&quot;ArrowRight&quot;, &quot;ArrowLeft&quot;, &quot;Home&quot;, &quot;End&quot;]`,
 	)
 	forbidText(t, name, architecture,
@@ -202,7 +207,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V16.html",
+			"CURRENT_ARCHITECTURE_V19.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -227,7 +232,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 		"Scheduled discovery visibility lifecycle",
 		"Authenticated discovery controller",
 		"Approved GitHub repository collector core",
-		"Authenticated repository collector runner",
+		"Authenticated repository collector and broker peer",
 		"Collector telemetry and governed failed-run recovery",
 		"Distributed webhook admission and secret rotation",
 		"Built and cloud-free tested",

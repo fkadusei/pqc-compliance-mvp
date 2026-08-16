@@ -1,12 +1,12 @@
 # Current project status
 
 **As of:** 2026-08-16
-**Source version:** `0.32.0`
-**Implementation baseline:** authenticated discovery lifecycle, governed collector operations, strict workload packaging, and locally qualified signed discovery-image admission
-**Current development edge:** connect approved workload enrollment and broker peer identity, then qualify multi-replica recovery
-**Immediate next slice:** integrate generated mTLS identities through the existing CSI handoff and retain cross-role, revocation, renewal, pod, database, and broker failure evidence
+**Source version:** `0.33.0`
+**Implementation baseline:** authenticated discovery lifecycle, governed collector operations, locally qualified signed discovery-image admission, and an executable mTLS collector-broker peer boundary
+**Current development edge:** connect an external local PKI signing issuer and explicit request-approval policy to the locally qualified node-generated certificate provider
+**Immediate next slice:** add the closed external-issuer/approval contract, extend the strict workload chart with cert-manager CSI volumes, mount separate short-lived role identities, and prove cross-role, renewal, revocation, and failure behavior
 
-This file is the canonical plain-language status summary. See [Project charter](PROJECT_CHARTER.md) for status vocabulary, [Current Architecture V16](CURRENT_ARCHITECTURE_V16.html) for the compact synchronized data flow, and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html) for the four-view system, native scan, imported evidence, and current-status companion. V3 through V15 remain historical snapshots.
+This file is the canonical plain-language status summary. See [Project charter](PROJECT_CHARTER.md) for status vocabulary, [Current Architecture V19](CURRENT_ARCHITECTURE_V19.html) for the compact synchronized data flow, and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html) for the four-view system, native scan, imported evidence, and current-status companion. V3 through V18 remain historical snapshots.
 
 ## Built and tested
 
@@ -28,7 +28,7 @@ This file is the canonical plain-language status summary. See [Project charter](
 - Administrator-governed append-only discovery schedules with exact integration/scope authority, deterministic `AWAITING`/`CURRENT`/`STALE`/`MISSING` visibility, explicit terminal `RETIRED`, retirement-safe observation/dispatch handling, forced-RLS migration 018, and cloud-free adversarial/race coverage. Migration 018, transition/recovery/retirement behavior, pending-intent rejection, RLS, immutability, governed dispatch, and authenticated API lifecycles passed against disposable PostgreSQL 17.
 - Separate `pqcscan-controller` process with one-organization `discovery-controller` authority, static evaluation or exact mTLS SPIFFE authentication, workload-only one-transition API, strict tenant/digest response verification, single-cycle polling, capped backoff/jitter, bounded shutdown, and secret-safe probes/events. Cloud-free command, authority, role-confusion, response-substitution, concurrency, and shutdown tests pass; production packaging and live HA qualification remain open.
 - Provider-neutral approved repository-collector authority, closed COMPLETE/FAILED coverage, distinct `repository-collector` provenance, exact target/ref substitution rejection, and a bounded GitHub ref adapter with fixed governed mappings, HTTPS/explicit-loopback transport, redirect refusal, short-lived credential seam, unique-JSON checks, and secret-safe errors. Migration 019 preserves source provenance in immutable observations and lifecycle configuration.
-- Separate `pqcscan-collector` workload with exact static/mTLS identity, server-selected five-minute run authority, supervised one-run execution, authenticated normalized observation upload, independent exact-run broker authorization, bounded GitHub App issuer adapter, immutable forced-RLS authority/coverage/audit records, and Docker-local replay/RLS/expiry/completion tests. Production collector/broker packaging, broker peer identity, workload issuance, authenticated telemetry transport, live GitHub qualification, and HA remain open.
+- Separate `pqcscan-collector` workload with exact static/mTLS identity, server-selected five-minute run authority, supervised one-run execution, authenticated normalized observation upload, independent exact-run broker authorization, bounded GitHub App issuer adapter, immutable forced-RLS authority/coverage/audit records, and Docker-local replay/RLS/expiry/completion tests. A separate `pqcscan-collector-broker` executable now requires an exact enrolled repository-collector mTLS peer, binds certificate-derived tenant/collector to immutable run authority before redemption, and authenticates independently to the control plane without bearer fallback. Broker packaging, approved workload issuance, non-exportable App custody, authenticated telemetry transport, live GitHub qualification, and HA remain open.
 - Administrator-only collector operations with identifier-free fixed-window aggregate telemetry, exact-run closed-code inspection, and append-only idempotent failed-run recovery. Migration 021 uses forced RLS and INSERT/SELECT-only grants; recovery revalidates unchanged current scope and retirement, refuses overlap, preserves the failed run, and creates a fresh five-minute replacement authority for the same collector.
 - Tenant/integration-scoped distributed webhook admission through PostgreSQL migration 022, coordinating API replicas under forced RLS with one bounded mutable counter row and no provider or secret material. Provider-neutral webhook secret resolution now uses versioned opaque references with one bounded previous-version overlap; expired, missing, malformed, or unavailable custody fails closed. The concrete `development_file` resolver is evaluation-only.
 - Separate minimal non-root collector/controller images and strict Kubernetes/OpenShift-rendered workload packaging with independent service accounts, ConfigMaps, Secrets Store CSI enrollment references, at least two replicas, disruption budgets, topology spread, identifier-free probes, immutable-digest and role-swap closure, restricted pod security, and default-deny network policy. No key bodies or Kubernetes service-account authority enter the workloads.
@@ -41,6 +41,8 @@ This file is the canonical plain-language status summary. See [Project charter](
 - GitHub App broker evaluation signer and locally governed acquisition paths.
 - Generated-CA TLS 1.3 mTLS, renewal, trust rotation, and revocation lifecycle.
 - Kubernetes sandbox, Cosign admission, private-registry path, and Helm rendering in local/disposable environments.
+- Pinned Secrets Store CSI Driver 1.6.0 core on Docker Desktop with all three node instances healthy, mounted-file rotation enabled, Kubernetes Secret synchronization and provider token requests disabled, and no provider or provider class installed.
+- Pinned cert-manager v1.20.3 plus cert-manager CSI v0.16.0 provider foundation on Docker Desktop, registered on all three nodes with automatic request approval disabled and no issuer, certificate request, certificate, or private-key material created.
 - AWS and Google Cloud KMS adapter contracts and opt-in live harnesses; authorized live provider qualification is not yet retained.
 - Customer-attested external imports remain partial and cannot produce aggregate GREEN.
 - Organization policy profiles remain immutable registration records; asset-specific dispatch configuration now activates one exact profile for automatic repository jobs. General multi-profile composition and signed distribution are not yet implemented.
@@ -55,15 +57,15 @@ This file is the canonical plain-language status summary. See [Project charter](
 
 ## Active architecture gap
 
-Continuous discovery now has a built provider-authenticated intake, distributed tenant/integration admission, bounded secret-rotation contract, bounded dispatch recovery, scheduled visibility lifecycle, separately authenticated controller, authenticated repository collector runner, governed operator telemetry/recovery, and locally render-qualified collector/controller packaging. The next discovery slices must:
+Continuous discovery now has a built provider-authenticated intake, distributed tenant/integration admission, bounded secret-rotation contract, bounded dispatch recovery, scheduled visibility lifecycle, separately authenticated controller, authenticated repository collector runner, an executable exact-mTLS collector broker boundary, governed operator telemetry/recovery, and locally render-qualified collector/controller packaging. The next discovery slices must:
 
-1. Integrate approved workload enrollment and broker peer identity, then retain multiple-replica HA, upgrade/recovery, and authenticated telemetry evidence in approved deployment profiles.
+1. Connect a local external signing issuer and explicit approval policy to the node-generated certificate provider, add the closed workload-chart mode, then retain cross-role, revocation, renewal, upgrade/recovery, and authenticated telemetry evidence.
 2. Integrate an approved managed or on-premises webhook-secret resolver with authenticated rotation administration, revocation telemetry, and audit correlation; the development file resolver is not production custody.
 3. Retain live GitHub denial, credential and webhook-secret rotation, restricted-egress, audit-correlation, and failure-drill evidence.
 
 ## Next three development slices
 
-1. Approved workload enrollment, broker peer identity, and live HA qualification.
+1. External PKI issuer plus explicit request approval, closed cert-manager CSI workload mounts, and local identity lifecycle qualification.
 2. Concrete production secret custody plus authenticated rotation/revocation operations.
 3. Live GitHub denial, rotation, egress, audit-correlation, and recovery qualification.
 
