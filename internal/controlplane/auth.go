@@ -12,13 +12,15 @@ import (
 type PrincipalType string
 
 const (
-	PrincipalUser             PrincipalType = "user"
-	PrincipalRunner           PrincipalType = "runner"
-	PrincipalCredentialBroker PrincipalType = "credential-broker"
+	PrincipalUser                PrincipalType = "user"
+	PrincipalRunner              PrincipalType = "runner"
+	PrincipalCredentialBroker    PrincipalType = "credential-broker"
+	PrincipalDiscoveryController PrincipalType = "discovery-controller"
 
-	RoleOrganizationAdmin = "organization-admin"
-	RoleRunner            = "runner"
-	RoleCredentialBroker  = "credential-broker"
+	RoleOrganizationAdmin   = "organization-admin"
+	RoleRunner              = "runner"
+	RoleCredentialBroker    = "credential-broker"
+	RoleDiscoveryController = "discovery-controller"
 )
 
 var (
@@ -131,11 +133,15 @@ func validatePrincipal(principal Principal) error {
 		if !principal.HasRole(RoleCredentialBroker) {
 			return errors.New("control plane: credential-broker principal requires credential-broker role")
 		}
+	case PrincipalDiscoveryController:
+		if len(principal.Roles) != 1 || principal.Roles[0] != RoleDiscoveryController {
+			return errors.New("control plane: discovery-controller principal requires exactly the discovery-controller role")
+		}
 	default:
 		return errors.New("control plane: invalid principal type")
 	}
 	for _, role := range principal.Roles {
-		if role != RoleOrganizationAdmin && role != RoleRunner && role != RoleCredentialBroker {
+		if role != RoleOrganizationAdmin && role != RoleRunner && role != RoleCredentialBroker && role != RoleDiscoveryController {
 			return errors.New("control plane: unsupported principal role")
 		}
 	}

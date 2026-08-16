@@ -50,10 +50,11 @@ func TestAuthenticatedPostgresLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	adminToken, runnerToken := strings.Repeat("a", 40), strings.Repeat("r", 40)
+	adminToken, runnerToken, controllerToken := strings.Repeat("a", 40), strings.Repeat("r", 40), strings.Repeat("c", 40)
 	authenticator, err := NewStaticAuthenticator([]StaticCredential{
 		{Token: adminToken, Principal: Principal{OrganizationID: organizationID, Subject: "admin-001", Type: PrincipalUser, Roles: []string{RoleOrganizationAdmin}}},
 		{Token: runnerToken, Principal: Principal{OrganizationID: organizationID, Subject: "runner-001", Type: PrincipalRunner, Roles: []string{RoleRunner}}},
+		{Token: controllerToken, Principal: Principal{OrganizationID: organizationID, Subject: "controller-001", Type: PrincipalDiscoveryController, Roles: []string{RoleDiscoveryController}}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -65,6 +66,10 @@ func TestAuthenticatedPostgresLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	controllerResponse := performJSON(t, server, http.MethodPost, "/v1/controller/discovery/lifecycle/reconcile", controllerToken, map[string]any{})
+	assertAPIStatus(t, controllerResponse.Code, http.StatusNoContent, controllerResponse.Body.String())
+	adminControllerResponse := performJSON(t, server, http.MethodPost, "/v1/controller/discovery/lifecycle/reconcile", adminToken, map[string]any{})
+	assertAPIStatus(t, adminControllerResponse.Code, http.StatusForbidden, adminControllerResponse.Body.String())
 
 	assetResponse := performJSON(t, server, http.MethodPut, "/v1/assets/payments", adminToken, map[string]any{
 		"name": "Payments", "type": "repository", "platform": "GitHub",

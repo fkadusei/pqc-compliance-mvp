@@ -177,7 +177,7 @@ func loadConfig() (serviceConfig, error) {
 	if configuredMTLSValues == len(mtlsValues) {
 		for _, credential := range credentials {
 			if credential.Principal.Type != controlplane.PrincipalUser {
-				return serviceConfig{}, errors.New("mTLS workload identity mode forbids static runner and credential-broker tokens")
+				return serviceConfig{}, errors.New("mTLS workload identity mode forbids static workload tokens")
 			}
 		}
 		reloadSeconds, boundsErr := boundedInt64Env("PQC_API_TLS_RELOAD_INTERVAL_SECONDS", 30, 1, 3600)

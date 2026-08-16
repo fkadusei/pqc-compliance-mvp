@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PQCScan Current Architecture V8</title>
+  <style>
+    :root{color-scheme:light dark;--bg:#f5f7fb;--panel:#fff;--text:#172033;--muted:#5d6880;--line:#cbd3e1;--built:#167c55;--local:#2563a9;--edge:#b56500;--planned:#747b8c;--warn:#9a3412}
+    [data-theme="dark"]{--bg:#0d1422;--panel:#151f30;--text:#edf2fb;--muted:#aab6cb;--line:#344259;--built:#43c792;--local:#6aaef0;--edge:#ffb454;--planned:#aab2c1;--warn:#ff9a76}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,sans-serif}.wrap{max-width:1500px;margin:auto;padding:24px}header{display:flex;gap:18px;align-items:start;justify-content:space-between}.eyebrow{font-weight:800;letter-spacing:.12em;color:var(--local)}h1{margin:.2rem 0;font-size:clamp(28px,4vw,48px)}h2{margin:0 0 14px;font-size:20px}p{margin:.35rem 0;color:var(--muted)}button{border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--text);padding:9px 12px;cursor:pointer}.legend{display:flex;flex-wrap:wrap;gap:10px;margin:20px 0}.tag{border:1px solid currentColor;border-radius:999px;padding:4px 9px;font-size:12px;font-weight:800}.built{color:var(--built)}.local{color:var(--local)}.edge{color:var(--edge)}.planned{color:var(--planned)}section{margin:18px 0;padding:20px;border:1px solid var(--line);border-radius:16px;background:var(--panel);box-shadow:0 7px 25px rgba(17,24,39,.05)}.flow{display:grid;grid-template-columns:repeat(7,minmax(165px,1fr));gap:24px;overflow:auto;padding:10px 2px}.node{position:relative;min-height:165px;border:2px solid var(--line);border-top:7px solid currentColor;border-radius:14px;padding:14px;background:var(--bg)}.node:not(:last-child)::after{content:"→";position:absolute;right:-23px;top:50%;font-size:25px;color:var(--muted)}.node h3{margin:0 0 8px;color:var(--text);font-size:16px}.node ul{margin:8px 0 0;padding-left:18px;color:var(--muted)}.current{outline:4px solid color-mix(in srgb,var(--edge) 30%,transparent)}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.card{border:1px solid var(--line);border-radius:12px;padding:15px}.card h3{margin:0 0 6px}.sequence{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;counter-reset:step}.step{border-left:4px solid var(--local);padding:9px 12px;background:var(--bg);border-radius:6px}.step:before{counter-increment:step;content:counter(step);display:inline-grid;place-items:center;width:25px;height:25px;margin-right:8px;border-radius:50%;background:var(--local);color:white;font-weight:800}.boundary{border-left:6px solid var(--warn)}code{font-size:.92em}@media(max-width:1000px){.grid,.sequence{grid-template-columns:1fr 1fr}.flow{grid-template-columns:1fr}.node:not(:last-child)::after{content:"↓";right:50%;top:auto;bottom:-28px}}@media(max-width:560px){.grid,.sequence{grid-template-columns:1fr}header{display:block}button{margin-top:12px}}
+  </style>
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <div><div class="eyebrow">PQCSCAN • CURRENT ARCHITECTURE V8 • v0.25.0</div><h1>Authenticated scheduling is now a separate workload</h1><p>The controller is built over the locally qualified expected-evidence lifecycle. It holds narrow organization authority and no scanner, provider, policy, retirement, remediation, or database credentials.</p></div>
+    <button id="theme" type="button" aria-label="Toggle color theme">Toggle theme</button>
+  </header>
+  <div class="legend"><span class="tag built">BUILT</span><span class="tag local">LOCALLY QUALIFIED FOUNDATION</span><span class="tag edge">CURRENT EDGE</span><span class="tag planned">PLANNED / QUALIFICATION</span></div>
+
+  <section><h2>Overall architecture and primary data flow</h2><div class="flow">
+    <article class="node built"><h3>1. Discovery inputs</h3><ul><li>GitHub authenticated ingress</li><li>Native CLI/manual scans</li><li>Reviewed external imports</li><li>Future approved collectors</li></ul></article>
+    <article class="node built"><h3>2. Control plane</h3><ul><li>Tenant and actor authority</li><li>Assets, owners, relationships</li><li>Policy/dispatch governance</li><li>Admin schedules/retirement</li></ul></article>
+    <article class="node built"><h3>3. Discovery controller</h3><ul><li>One organization identity</li><li>One cycle at a time</li><li>mTLS or evaluation token</li><li>No target/provider authority</li></ul></article>
+    <article class="node local"><h3>4. PostgreSQL lifecycle</h3><ul><li>Serializable transaction</li><li>Forced tenant RLS</li><li>Append-only events</li><li>AWAITING/CURRENT/STALE/MISSING</li></ul></article>
+    <article class="node local"><h3>5. Governed scan plane</h3><ul><li>Intent dispatcher</li><li>Job/lease queue</li><li>Isolated worker</li><li>Repository/TLS engine</li></ul></article>
+    <article class="node local"><h3>6. Result and posture</h3><ul><li>ML-DSA-65 + Ed25519</li><li>Deterministic policy only</li><li>CBOM/report/history</li><li>Coverage can reduce trust</li></ul></article>
+    <article class="node edge current"><h3>7. Current edge</h3><ul><li>Approved collectors</li><li>Authenticated telemetry</li><li>Operator recovery</li><li>Controller production qualification</li></ul></article>
+  </div></section>
+
+  <section><h2>Controller request and authority sequence</h2><div class="sequence">
+    <div class="step">Administrator registers an immutable schedule and thresholds.</div>
+    <div class="step">Controller authenticates as one organization workload.</div>
+    <div class="step">It sends only <code>{}</code> to the workload route.</div>
+    <div class="step">Control plane derives tenant and server UTC time.</div>
+    <div class="step">PostgreSQL locks, verifies, and appends at most one transition.</div>
+    <div class="step">Controller validates tenant, chronology, state, actor, and SHA3-384 digest.</div>
+  </div></section>
+
+  <section><h2>Trust boundaries and coordination</h2><div class="grid">
+    <article class="card built"><h3>Controller can do</h3><p>Request one due visibility transition for its authenticated organization and expose fixed-label local health counters.</p></article>
+    <article class="card boundary"><h3>Controller cannot do</h3><p>Configure schedules, retire assets, select targets/policy, dispatch scans, read provider payloads, remediate, or access PostgreSQL.</p></article>
+    <article class="card local"><h3>HA coordination</h3><p>The existing serializable transaction is the claim. Multiple replicas may race safely; no second durable scheduler lease is introduced.</p></article>
+    <article class="card built"><h3>Identity</h3><p>Evaluation uses a private rotating loopback token. Production profile uses TLS 1.3, exact fingerprint enrollment, and <code>/discovery-controllers/</code> SPIFFE authority.</p></article>
+    <article class="card built"><h3>Evidence safety</h3><p>No tenant, asset, owner, repository, provider body, signature, credential, path, or raw error appears in controller events or metric labels.</p></article>
+    <article class="card edge current"><h3>Qualification still required</h3><p>Approved issuer/enrollment, signed packaging, authenticated telemetry, multi-replica HA, failover, upgrade/recovery, and platform approval.</p></article>
+  </div></section>
+
+  <section class="boundary"><h2>Decision invariant</h2><p>Lifecycle visibility never sets cryptographic posture. Only deterministic, versioned policy can produce RED, YELLOW, GREEN, or GRAY. AWAITING, STALE, MISSING, failed, partial, or unknown evidence cannot become GREEN.</p></section>
+</main>
+<script>const root=document.documentElement,button=document.getElementById('theme'),key='pqcscan-architecture-theme';const saved=localStorage.getItem(key);if(saved==='dark'||saved==='light')root.dataset.theme=saved;button.addEventListener('click',()=>{const next=root.dataset.theme==='dark'?'light':'dark';root.dataset.theme=next;localStorage.setItem(key,next)});</script>
+</body>
+</html>

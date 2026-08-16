@@ -1,6 +1,6 @@
 # Continuous discovery foundation
 
-PQCScan now has a cloud-free reference boundary, strict GitHub HMAC HTTP intake, durable PostgreSQL observations/intents, a governed dispatcher, bounded immutable retry/dead-letter recovery, and an administrator-governed scheduled visibility lifecycle. Migrations 017 and 018 plus their complete Docker-local lifecycles pass. Provider production secret custody, distributed rate enforcement, a deployable scheduler/controller, and broader collectors remain open.
+PQCScan now has a cloud-free reference boundary, strict GitHub HMAC HTTP intake, durable PostgreSQL observations/intents, a governed dispatcher, bounded immutable retry/dead-letter recovery, an administrator-governed scheduled visibility lifecycle, and a separately authenticated supervised controller. Migrations 017 and 018 plus their complete Docker-local lifecycles pass. Provider production secret custody, distributed rate enforcement, controller production qualification, and broader collectors remain open.
 
 ## Data flow
 
@@ -15,6 +15,7 @@ PQCScan now has a cloud-free reference boundary, strict GitHub HMAC HTTP intake,
 9. An administrator appends an exact integration/scope cadence and ordered stale/missing thresholds for one governed repository asset. The integration must already match governed dispatch authority.
 10. Server-time reconciliation appends only a changed `AWAITING`, `CURRENT`, `STALE`, or `MISSING` visibility event. A new verified observation recovers stale or missing visibility.
 11. `RETIRED` requires a unique authenticated administrator request and closed reason. It blocks new observations and pre-retirement pending dispatch; elapsed time and provider input cannot retire or reactivate an asset.
+12. An organization-bound controller requests one server-time transition at a time through its workload-only route. Multiple replicas rely on the existing serializable transaction; controller configuration cannot choose target, policy, credentials, retirement, or tenant authority.
 
 The event carries only an event ID, governed asset ID, operator-mapped repository ID, full ref, immutable commit, and observation time. Clone URLs, credentials, provider headers, source payloads, code, cryptographic evidence, owner data, tenant identity, and integration identity are not accepted.
 
@@ -62,7 +63,7 @@ The runtime role can only `SELECT` and `INSERT` observations/intents. It cannot 
 
 ## Requirements still open
 
-- Deployable authenticated scheduler/controller with HA-safe transactional claiming and operator telemetry that replaces administrator-triggered one-transition reconciliation.
+- Production qualification of controller issuer/enrollment, signed packaging, authenticated telemetry, multi-replica HA, upgrade, database-failover, and recovery.
 - Organization-approved collector implementations, coverage accounting, and risk-based frequency defaults.
 - Production distributed rate enforcement, webhook secret custody/rotation, authenticated metrics, retention, and audit correlation.
 - Deployment, certificate, KMS/HSM, container, Kubernetes, CI/CD, CMDB, and signed-external-observation adapters.
