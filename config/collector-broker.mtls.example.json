@@ -1,0 +1,49 @@
+{
+  "schema_version": "1.0.0",
+  "listen_address": "0.0.0.0:8444",
+  "maximum_concurrent_requests": 8,
+  "server_tls": {
+    "certificate_file": "/run/pqcscan-private/broker-tls.crt",
+    "private_key_file": "/run/pqcscan-private/broker-tls.key",
+    "client_ca_file": "/run/pqcscan-private/client-ca.pem",
+    "workload_identity_file": "/run/pqcscan-private/workload-identities.json",
+    "lifecycle": {
+      "reload_interval_seconds": 30,
+      "refresh_before_seconds": 300,
+      "max_staleness_seconds": 120
+    }
+  },
+  "control_plane": {
+    "base_url": "https://pqcscan-api.example:8443",
+    "certificate_file": "/run/pqcscan-private/broker-tls.crt",
+    "private_key_file": "/run/pqcscan-private/broker-tls.key",
+    "server_ca_file": "/run/pqcscan-private/server-ca.pem",
+    "server_name": "pqcscan-api.example",
+    "expected_spiffe_id": "spiffe://pqcscan.example/control-plane/api",
+    "request_timeout_seconds": 30,
+    "lifecycle": {
+      "reload_interval_seconds": 30,
+      "refresh_before_seconds": 300,
+      "max_staleness_seconds": 120
+    }
+  },
+  "signing": {
+    "adapter": "development_rsa_file",
+    "development_key_file": "/run/pqcscan-private/github-app-development-key.pem"
+  },
+  "github": {
+    "api_base_url": "https://api.github.com",
+    "api_version": "2022-11-28",
+    "allow_plaintext_loopback": false,
+    "request_timeout_seconds": 30,
+    "app_client_id": "replace-with-github-app-client-id",
+    "repositories": [
+      {
+        "integration_id": "github-001",
+        "repository_id": "example/payments",
+        "installation_id": 12345678,
+        "provider_repository_id": 987654321
+      }
+    ]
+  }
+}
