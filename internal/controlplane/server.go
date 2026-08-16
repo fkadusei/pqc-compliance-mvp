@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/example/pqcscan/internal/assetgraph"
+	"github.com/example/pqcscan/internal/dispatch"
 	"github.com/example/pqcscan/internal/evidence"
 	"github.com/example/pqcscan/internal/execution"
 	"github.com/example/pqcscan/internal/policyprofile"
@@ -37,6 +38,8 @@ type Store interface {
 	GetPolicyProfile(context.Context, string, string, string) (policyprofile.Record, error)
 	RegisterEvidenceImport(context.Context, string, string, evidence.Batch) (evidence.Record, error)
 	GetEvidenceImport(context.Context, string, string) (evidence.Record, error)
+	RegisterDiscoveryDispatchConfig(context.Context, string, string, dispatch.Config) (dispatch.ConfigRecord, error)
+	DispatchNextScanIntent(context.Context, string, time.Time) (dispatch.Outcome, error)
 	CreateJob(context.Context, execution.ScanJob) error
 	RequestJobCancellation(context.Context, string, string, string, time.Time) (postgres.JobLifecycle, error)
 	RegisterRunnerKey(context.Context, string, execution.RunnerVerificationKey) error
@@ -112,6 +115,8 @@ func NewServer(config Config) (*Server, error) {
 	mux.Handle("GET /v1/policy-profiles/{profile_id}/versions/{version}", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.getPolicyProfile)))
 	mux.Handle("POST /v1/evidence-imports", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.registerEvidenceImport)))
 	mux.Handle("GET /v1/evidence-imports/{import_id}", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.getEvidenceImport)))
+	mux.Handle("POST /v1/assets/{asset_id}/discovery-dispatch-configs", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.registerDiscoveryDispatchConfig)))
+	mux.Handle("POST /v1/discovery/dispatch", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.dispatchNextScanIntent)))
 	mux.Handle("POST /v1/scan-jobs", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.createJob)))
 	mux.Handle("POST /v1/scan-jobs/{job_id}/cancel", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.cancelJob)))
 	mux.Handle("POST /v1/runners/{runner_id}/keys", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.registerRunnerKey)))
@@ -441,6 +446,38 @@ func (s *Server) createJob(writer http.ResponseWriter, request *http.Request) {
 	writeJSON(writer, http.StatusCreated, job)
 }
 
+func (s *Server) registerDiscoveryDispatchConfig(writer http.ResponseWriter, request *http.Request) {
+	principal := principalFrom(request)
+	var config dispatch.Config
+	if err := s.decodeJSON(writer, request, &config); err != nil {
+		return
+	}
+	if config.AssetID != request.PathValue("asset_id") || dispatch.ValidateConfig(config) != nil {
+		writeAPIError(writer, request, http.StatusBadRequest, "invalid_request", "dispatch config failed deterministic validation or path binding")
+		return
+	}
+	record, err := s.store.RegisterDiscoveryDispatchConfig(request.Context(), principal.OrganizationID, principal.Subject, config)
+	if err != nil {
+		s.writeStoreError(writer, request, err)
+		return
+	}
+	writeJSON(writer, http.StatusCreated, record)
+}
+
+func (s *Server) dispatchNextScanIntent(writer http.ResponseWriter, request *http.Request) {
+	principal := principalFrom(request)
+	var body struct{}
+	if err := s.decodeJSON(writer, request, &body); err != nil {
+		return
+	}
+	outcome, err := s.store.DispatchNextScanIntent(request.Context(), principal.OrganizationID, s.clock().UTC())
+	if err != nil {
+		s.writeStoreError(writer, request, err)
+		return
+	}
+	writeJSON(writer, http.StatusOK, outcome)
+}
+
 func (s *Server) cancelJob(writer http.ResponseWriter, request *http.Request) {
 	principal := principalFrom(request)
 	var body struct{}
@@ -702,6 +739,8 @@ func (s *Server) readBody(writer http.ResponseWriter, request *http.Request) ([]
 
 func (s *Server) writeStoreError(writer http.ResponseWriter, request *http.Request, err error) {
 	switch {
+	case errors.Is(err, postgres.ErrNoScanIntentAvailable):
+		writeAPIError(writer, request, http.StatusNotFound, "no_pending_intent", "no pending scan intent is available")
 	case errors.Is(err, postgres.ErrNotFound):
 		writeAPIError(writer, request, http.StatusNotFound, "not_found", "the requested resource was not found")
 	case errors.Is(err, postgres.ErrConflict):

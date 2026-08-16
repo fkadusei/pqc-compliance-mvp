@@ -732,6 +732,18 @@ func assertTenantDefaultDeny(t *testing.T, ctx context.Context, db *sql.DB, orga
 	if count != 0 {
 		t.Fatalf("RLS exposed %d scan intents without a tenant transaction", count)
 	}
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM discovery_dispatch_configs WHERE organization_id=$1`, organizationID).Scan(&count); err != nil {
+		t.Fatal(err)
+	}
+	if count != 0 {
+		t.Fatalf("RLS exposed %d dispatch configs without a tenant transaction", count)
+	}
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM discovery_scan_dispatches WHERE organization_id=$1`, organizationID).Scan(&count); err != nil {
+		t.Fatal(err)
+	}
+	if count != 0 {
+		t.Fatalf("RLS exposed %d dispatch outcomes without a tenant transaction", count)
+	}
 	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM scan_job_failures WHERE organization_id=$1`, organizationID).Scan(&count); err != nil {
 		t.Fatal(err)
 	}
@@ -892,10 +904,12 @@ func cleanupIntegrationOrganization(t *testing.T, db *sql.DB, organizationID str
 		`DELETE FROM scan_results WHERE organization_id=$1`,
 		`DELETE FROM scan_job_failures WHERE organization_id=$1`,
 		`DELETE FROM scan_leases WHERE organization_id=$1`,
+		`DELETE FROM discovery_scan_dispatches WHERE organization_id=$1`,
 		`DELETE FROM scan_jobs WHERE organization_id=$1`,
 		`DELETE FROM discovery_scan_intents WHERE organization_id=$1`,
 		`DELETE FROM asset_observations WHERE organization_id=$1`,
 		`DELETE FROM evidence_imports WHERE organization_id=$1`,
+		`DELETE FROM discovery_dispatch_configs WHERE organization_id=$1`,
 		`DELETE FROM policy_profiles WHERE organization_id=$1`,
 		`DELETE FROM runner_keys WHERE organization_id=$1`,
 		`DELETE FROM asset_relationships WHERE organization_id=$1`,

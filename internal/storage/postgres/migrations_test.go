@@ -393,3 +393,33 @@ func TestContinuousDiscoveryMigrationIsTenantIsolatedAndImmutable(t *testing.T) 
 		}
 	}
 }
+
+func TestGovernedDispatchMigrationIsAppendOnlyTenantIsolatedAndClosed(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(migrations) < 16 {
+		t.Fatalf("expected governed-dispatch migration, got %d migrations", len(migrations))
+	}
+	body := migrations[15].body
+	for _, fragment := range []string{
+		"CREATE TABLE IF NOT EXISTS discovery_dispatch_configs",
+		"CREATE TABLE IF NOT EXISTS discovery_scan_dispatches",
+		"state IN ('JOB_CREATED','REJECTED')",
+		"DUPLICATE_SCAN_JOB",
+		"discovery_scan_dispatches_job_identity",
+		"FORCE ROW LEVEL SECURITY",
+		"GRANT SELECT, INSERT ON discovery_dispatch_configs, discovery_scan_dispatches TO pqcscan_app",
+		"REVOKE UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON discovery_dispatch_configs, discovery_scan_dispatches FROM pqcscan_app",
+	} {
+		if !strings.Contains(body, fragment) {
+			t.Errorf("governed-dispatch migration is missing %q", fragment)
+		}
+	}
+	for _, forbidden := range []string{"private_key", "access_token", "clone_url", "provider_payload", "raw_body", "credential"} {
+		if strings.Contains(strings.ToLower(body), forbidden) {
+			t.Errorf("governed-dispatch migration persists forbidden material through %q", forbidden)
+		}
+	}
+}

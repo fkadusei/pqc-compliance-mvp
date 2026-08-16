@@ -1,6 +1,6 @@
 # Continuous discovery foundation
 
-PQCScan now has a cloud-free reference boundary and a durable PostgreSQL adapter for authenticated repository observations. It does not yet expose a production HTTP route or dispatch intents into scan jobs.
+PQCScan now has a cloud-free reference boundary, durable PostgreSQL observations/intents, and a governed PostgreSQL dispatcher that creates an immutable scan job or fixed closed rejection. It does not yet expose production provider HTTP intake or bounded dispatch recovery/dead-letter operations.
 
 ## Data flow
 
@@ -9,7 +9,8 @@ PQCScan now has a cloud-free reference boundary and a durable PostgreSQL adapter
 3. `Intake` parses the strict event, rejects unknown fields, validates a full repository ref and lowercase immutable commit, applies a bounded future-skew check, and constructs a tenant-bound `Observation`.
 4. The pure reconciler computes SHA3-384 observation and state digests and returns `NEW`, `CHANGED`, or `UNCHANGED`. The bounded `Processor` applies it under an in-memory lock for cloud-free tests.
 5. The PostgreSQL adapter obtains delivery and governed-asset serialization, verifies exact replay and chronology, and atomically inserts the immutable forced-RLS observation plus one immutable `PENDING` scan intent for `NEW` or `CHANGED`.
-6. A later dispatcher resolves that intent against governed target, policy, ruleset, evidence, execution, and owner state before creating an idempotent scan job.
+6. The dispatcher reloads the observation plus the latest append-only asset dispatch configuration, current owner snapshot, exact repository mapping, active compatible policy, ruleset, evidence, and execution mode under tenant RLS.
+7. In the same transaction it inserts exactly one immutable deterministic `ScanJob` and `JOB_CREATED` outcome, or one fixed-code `REJECTED` outcome. A SHA3-384 execution identity suppresses duplicate jobs for repeated asset state and authority.
 
 The event carries only an event ID, governed asset ID, operator-mapped repository ID, full ref, immutable commit, and observation time. Clone URLs, credentials, provider headers, source payloads, code, cryptographic evidence, owner data, tenant identity, and integration identity are not accepted.
 
@@ -37,7 +38,7 @@ make test-discovery
 
 ## Docker-local durable test
 
-The PostgreSQL integration test applies migration 015 and proves exact replay, changed-replay rejection, out-of-order and equal-time conflict rejection, one-writer concurrent delivery behavior, intent creation only for `NEW`/`CHANGED`, immutable audit, and default-deny RLS.
+The PostgreSQL integration tests apply migrations 015–016 and prove exact replay, changed-replay rejection, out-of-order and equal-time conflict rejection, one-writer concurrent delivery behavior, intent creation only for `NEW`/`CHANGED`, governed policy/owner/target resolution, exactly-once job creation, duplicate suppression, closed rejection, concurrent dispatch, immutable audit, and default-deny RLS.
 
 ```bash
 make postgres-migrate
@@ -50,7 +51,6 @@ The runtime role can only `SELECT` and `INSERT` observations/intents. It cannot 
 
 - Provider-specific signature verification and installation/repository mapping.
 - An authenticated, rate-limited HTTP intake with fixed response vocabulary.
-- Governed scan-intent dispatch with policy/ruleset/evidence/execution resolution and duplicate-job suppression.
 - Backpressure, retry, dead-letter handling, retention, and immutable audit correlation.
 - Governed scheduling and deterministic `STALE`, `MISSING`, and `RETIRED` transitions.
 - Exact asset/target authorization before persistence and job creation.

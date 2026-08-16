@@ -20,7 +20,8 @@ This index connects product invariants to architecture, decisions, implementatio
 | Extensible governed asset context | ADR 0037 | `internal/assetgraph`, API, PostgreSQL | Catalog/schema/RLS/replay tests | Foundation built; bounded queries/imports/custom governance remain |
 | Continuous discovery observations | ADR 0056 | `internal/discovery` | `make test-discovery`, fuzz and concurrency tests | Built |
 | Durable observation and scan-intent outbox | ADR 0057 | PostgreSQL migration 015 and repository adapter | Docker-local replay/chronology/RLS/concurrency tests | Built |
-| Governed scan-intent dispatch | Charter, HLD discovery flow, `CONTINUOUS_DISCOVERY.md` | Not implemented | Required: unit, concurrency, RLS, idempotency and live PostgreSQL tests | Immediate next slice |
+| Governed scan-intent dispatch | Charter, HLD/LLD discovery flow, ADR 0059, `CONTINUOUS_DISCOVERY.md` | `internal/dispatch`, organization-admin API routes, migration 016 and PostgreSQL dispatcher adapter | API authority tests, unit/adversarial/race tests, plus Docker-local concurrency, RLS, immutability, idempotency, policy and rejection lifecycle | Built; local PostgreSQL gate prepared |
+| Authenticated discovery ingress and dispatch recovery | Charter, HLD discovery flow, `CONTINUOUS_DISCOVERY.md` | Not implemented | Required: provider-auth, body/rate/backpressure, retry/dead-letter, tenant and telemetry tests | Immediate next slice |
 | Remediation planning and impact simulation | Charter, TODO/roadmap | Not implemented | Future deterministic simulation and adversarial tests | Planned; read-only first |
 | Controlled remediation execution | Charter, TODO/roadmap | Not implemented | Future approval, canary, rollback and post-verification evidence | Deliberately deferred |
 

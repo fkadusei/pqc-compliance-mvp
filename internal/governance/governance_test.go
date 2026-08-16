@@ -52,8 +52,10 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/STATUS.md",
 		"docs/TRACEABILITY.md",
 		"docs/CURRENT_ARCHITECTURE_V3.html",
+		"docs/CURRENT_ARCHITECTURE_V4.html",
 		"docs/PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		"docs/adr/0058-versioned-governance-and-drift-control.md",
+		"docs/adr/0059-governed-scan-intent-dispatch.md",
 		".agents/skills/pqc-change-governance/SKILL.md",
 		".agents/skills/pqc-change-governance/agents/openai.yaml",
 		".agents/skills/pqc-release-validation/SKILL.md",
@@ -101,20 +103,20 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Immediate next slice:** governed scan-intent dispatch",
-		"immutable PostgreSQL `PENDING` scan intents",
+		"**Immediate next slice:** authenticated discovery ingress and dispatch recovery",
+		"immutable intent-to-job dispatch outcomes",
 		"Production qualification still required",
 	)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V3.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V3.html", architecture,
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V4.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V4.html", architecture,
 		"v"+version,
 		"CURRENT EDGE",
-		"Governed intent dispatcher",
+		"Governed dispatcher",
 		"ML-DSA-65 + Ed25519",
 		"External evidence",
 		"Kubernetes / OpenShift Helm",
-		"Provider events cannot choose policy",
+		"provider events describe change",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
 		t.Error("current architecture must use qualified status vocabulary, not an unbounded production-ready claim")
@@ -124,7 +126,7 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	requireText(t, "docs/PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html", tabbedArchitecture,
 		"PQCScan Production Architecture — Current",
 		"Discovery intent dispatcher",
-		"Continuous-discovery observations and immutable PENDING scan intents",
+		"Continuous-discovery observations, immutable intents, governed dispatch configs/outcomes, and duplicate suppression",
 		"Split Kubernetes and OpenShift-compatible Helm charts",
 	)
 }
@@ -152,11 +154,11 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"Native scan flow",
 		"Imported evidence flow",
 		"Current status",
-		"Durable continuous discovery now stops at an immutable PENDING scan intent",
+		"Governed discovery now resolves each immutable PENDING intent",
 		"A provider event is not job authority.",
 		"Locally qualified; production controller, HA, upgrade and recovery remain",
 		"Split strict-schema charts built; live platform qualification remains",
-		"Build governed scan-intent dispatch with duplicate suppression and closed rejection",
+		"Build authenticated rate-limited provider ingress plus bounded dispatch recovery",
 		`[&quot;ArrowRight&quot;, &quot;ArrowLeft&quot;, &quot;Home&quot;, &quot;End&quot;]`,
 	)
 	forbidText(t, name, architecture,
@@ -172,14 +174,14 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V3.html",
+			"CURRENT_ARCHITECTURE_V4.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
 
 	todos := readFile(t, root, "TODOS.md")
 	requireText(t, "TODOS.md", todos,
-		"P1 — immediate: Governed scan-intent dispatch",
+		"P1 — immediate: Authenticated discovery ingress and dispatch recovery",
 		"Production identity and non-exportable custody integration",
 		"Live managed signing-provider qualification",
 		"Live Kubernetes and OpenShift qualification",
@@ -191,6 +193,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 		"Continuous discovery observations",
 		"Durable observation and scan-intent outbox",
 		"Governed scan-intent dispatch",
+		"Authenticated discovery ingress and dispatch recovery",
 		"Immediate next slice",
 	)
 }

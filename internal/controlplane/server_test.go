@@ -15,6 +15,7 @@ import (
 	"github.com/cloudflare/circl/sign/mldsa/mldsa65"
 	"github.com/example/pqcscan/internal/assetgraph"
 	"github.com/example/pqcscan/internal/contentdigest"
+	"github.com/example/pqcscan/internal/dispatch"
 	"github.com/example/pqcscan/internal/evidence"
 	"github.com/example/pqcscan/internal/execution"
 	"github.com/example/pqcscan/internal/model"
@@ -62,6 +63,15 @@ type fakeStore struct {
 	evidenceErr            error
 	getEvidenceOrg         string
 	getEvidenceID          string
+	dispatchConfigOrg      string
+	dispatchConfigActor    string
+	dispatchConfig         dispatch.Config
+	dispatchConfigRecord   dispatch.ConfigRecord
+	dispatchConfigErr      error
+	dispatchOrg            string
+	dispatchAt             time.Time
+	dispatchOutcome        dispatch.Outcome
+	dispatchErr            error
 	createdJob             execution.ScanJob
 	cancelOrganization     string
 	cancelActor            string
@@ -183,6 +193,18 @@ func (f *fakeStore) GetEvidenceImport(_ context.Context, organizationID, importI
 		return evidence.Record{}, postgres.ErrNotFound
 	}
 	return f.evidenceRecord, f.evidenceErr
+}
+func (f *fakeStore) RegisterDiscoveryDispatchConfig(_ context.Context, organizationID, actorID string, config dispatch.Config) (dispatch.ConfigRecord, error) {
+	f.dispatchConfigOrg, f.dispatchConfigActor, f.dispatchConfig = organizationID, actorID, config
+	if f.dispatchConfigRecord.Config.AssetID == "" {
+		digest, _ := dispatch.DigestConfig(config)
+		f.dispatchConfigRecord = dispatch.ConfigRecord{Config: config, Digest: digest, CreatedAt: time.Date(2026, 8, 10, 16, 0, 0, 0, time.UTC), CreatedBy: actorID}
+	}
+	return f.dispatchConfigRecord, f.dispatchConfigErr
+}
+func (f *fakeStore) DispatchNextScanIntent(_ context.Context, organizationID string, at time.Time) (dispatch.Outcome, error) {
+	f.dispatchOrg, f.dispatchAt = organizationID, at
+	return f.dispatchOutcome, f.dispatchErr
 }
 func (f *fakeStore) CreateJob(_ context.Context, job execution.ScanJob) error {
 	f.createdJob = job
@@ -455,6 +477,48 @@ func TestEvidenceImportIsAuthenticatedSourceLabelledAndFailClosed(t *testing.T) 
 	response = performJSON(t, api.server, http.MethodPost, "/v1/evidence-imports", api.adminToken, future)
 	if response.Code != http.StatusBadRequest {
 		t.Fatalf("future evidence accepted: status=%d body=%s", response.Code, response.Body.String())
+	}
+}
+
+func TestGovernedDiscoveryDispatchAPIDerivesTenantAndActor(t *testing.T) {
+	api := newTestAPI(t)
+	config := dispatch.Config{SchemaVersion: dispatch.ConfigSchemaVersion, AssetID: "payments", Version: 1, Enabled: true,
+		Repository: dispatch.RepositoryAuthority{IntegrationID: "github-001", RepositoryID: "example/payments", Ref: "refs/heads/main"},
+		Policy:     dispatch.PolicySelection{ProfileID: "org-001.crypto-baseline", ProfileVersion: "2026.1"},
+		Ruleset:    execution.RulesetRef{Name: "default", Version: "1.0.0", Digest: testDigest},
+		Evidence:   execution.EvidencePolicy{Mode: execution.EvidenceMetadataOnly}, ExecutionMode: execution.ExecutionManaged,
+		EngineVersion: "0.24.0", ReportSchemaVersion: "1.4.0", DeadlineSeconds: 900}
+	response := performJSON(t, api.server, http.MethodPost, "/v1/assets/payments/discovery-dispatch-configs", api.adminToken, config)
+	if response.Code != http.StatusCreated || api.store.dispatchConfigOrg != "org-001" || api.store.dispatchConfigActor != "user-001" || api.store.dispatchConfig != config {
+		t.Fatalf("config status=%d store=%+v body=%s", response.Code, api.store.dispatchConfig, response.Body.String())
+	}
+	wrongPath := config
+	wrongPath.AssetID = "identity"
+	response = performJSON(t, api.server, http.MethodPost, "/v1/assets/payments/discovery-dispatch-configs", api.adminToken, wrongPath)
+	if response.Code != http.StatusBadRequest {
+		t.Fatalf("path substitution status=%d body=%s", response.Code, response.Body.String())
+	}
+	response = performJSON(t, api.server, http.MethodPost, "/v1/assets/payments/discovery-dispatch-configs", api.runnerToken, config)
+	if response.Code != http.StatusForbidden {
+		t.Fatalf("runner config status=%d body=%s", response.Code, response.Body.String())
+	}
+
+	api.store.dispatchOutcome = dispatch.Outcome{SchemaVersion: dispatch.OutcomeSchemaVersion, OrganizationID: "org-001",
+		ObservationDigest: "sha3-384:" + strings.Repeat("a", 96), AssetID: "payments", State: dispatch.OutcomeJobCreated,
+		JobID: "discovery-001", DispatchKey: "sha3-384:" + strings.Repeat("b", 96), ConfigVersion: 1,
+		ConfigDigest: "sha3-384:" + strings.Repeat("c", 96), CreatedAt: api.now}
+	response = performJSON(t, api.server, http.MethodPost, "/v1/discovery/dispatch", api.adminToken, map[string]any{})
+	if response.Code != http.StatusOK || api.store.dispatchOrg != "org-001" || !api.store.dispatchAt.Equal(api.now) {
+		t.Fatalf("dispatch status=%d org=%q at=%s body=%s", response.Code, api.store.dispatchOrg, api.store.dispatchAt, response.Body.String())
+	}
+	response = performJSON(t, api.server, http.MethodPost, "/v1/discovery/dispatch", api.runnerToken, map[string]any{})
+	if response.Code != http.StatusForbidden {
+		t.Fatalf("runner dispatch status=%d body=%s", response.Code, response.Body.String())
+	}
+	api.store.dispatchErr = postgres.ErrNoScanIntentAvailable
+	response = performJSON(t, api.server, http.MethodPost, "/v1/discovery/dispatch", api.adminToken, map[string]any{})
+	if response.Code != http.StatusNotFound || !strings.Contains(response.Body.String(), "no_pending_intent") {
+		t.Fatalf("empty dispatch status=%d body=%s", response.Code, response.Body.String())
 	}
 }
 
