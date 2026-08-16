@@ -1,5 +1,13 @@
 # Validation Record
 
+## Unreleased live CSI controller/collector lifecycle - 2026-08-16
+
+The complete `scripts/test-local-vault-pki.sh` drill passed on Docker Desktop Kubernetes. It ran the real PostgreSQL-backed API and enrollment projector plus the real controller and collector inside their non-root CSI holder Pods. Both CSI leaves renewed with fresh keys; the projector published a five-entry old/new overlap, then a three-entry new-only registry; two API restarts forced fresh TLS connections; controller progress and collector survival continued without restarting either workload.
+
+The same drill retained exact issuer, SPIFFE, EKU and broker DNS checks, cross-role denial, public CRL publication, signer-outage closure, zero Kubernetes Secrets, and private-key/token output canaries. Contract tests and shell syntax checks passed. The proportional release gate also passed `make test-governance`, `make test-local`, `make test-platform-builds`, `make test-workload-identity`, `make test-certificate-lifecycle`, `make test-deployment-policy`, `make install-helm`, `make test-helm-package`, `go vet ./...`, `go mod tidy -diff`, and `git diff --check`.
+
+This locally qualifies controller/collector renewal consumption only. It does not qualify broker client/server rotation, application CRL enforcement, signer/database recovery, released images, HA, OpenShift, authenticated production enrollment, or production custody. See ADR 0081 and Current Architecture V30.
+
 ## Authenticated discovery service traffic - 2026-08-16
 
 The disposable `scripts/test-local-authenticated-service-traffic.sh` gate starts the real PostgreSQL-backed API, discovery controller, repository collector, and collector broker. An ephemeral ECDSA P-384 evaluation CA supplies separate client and server leaves, while the real enrollment projector publishes exact controller, collector, and broker SHA-384 fingerprints. Controller and collector failure limits are one; both remained alive across repeated authenticated no-work cycles, so TLS, enrollment, tenant, role, response, or persistence failure could not be hidden behind probe readiness.

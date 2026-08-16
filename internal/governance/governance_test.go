@@ -142,19 +142,19 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** join the long-running service topology to live CSI renewal and exact enrollment overlap/removal while retaining application continuity and closed role authority",
-		"**Immediate next slice:** qualify automatic renewal observed by running applications, enrollment removal, application trust/revocation handling, signer and dependency recovery, and role-confusion denial without Kubernetes Secret key storage",
+		"**Current development edge:** extend the joint lifecycle to the broker's independent client/server identities and application trust-revocation behavior",
+		"**Immediate next slice:** qualify broker dual-purpose CSI renewal with exact purpose authority, then application revocation and signer/database recovery without Kubernetes Secret key storage",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V29.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V29.html", architecture,
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V30.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V30.html", architecture,
 		"POST-0.38.0 DEVELOPMENT EDGE",
-		"Meaningful liveness",
-		"Closed role confusion",
-		"Live identity lifecycle",
-		"not joint CSI lifecycle, provider credential, HA, or production qualification",
+		"Continuity evidence",
+		"Closed authority",
+		"Broker lifecycle",
+		"Broker rotation, application revocation, provider credentials, HA, and production qualification remain open",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
 		t.Error("current architecture must use qualified status vocabulary, not an unbounded production-ready claim")
@@ -167,7 +167,7 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 		"Continuous-discovery HMAC ingress, immutable observations/intents, governed dispatch, bounded recovery, and duplicate suppression",
 		"Authenticated GitHub repository collector runner",
 		"Split Kubernetes and OpenShift-compatible Helm charts",
-		"Release v0.38.0 published all three images",
+		"Release v0.38.0 published and locally admitted all three exact images",
 	)
 }
 
@@ -194,14 +194,14 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"Native scan flow",
 		"Imported evidence flow",
 		"Current status",
-		"Release v0.38.0 published all three images",
+		"Release v0.38.0 published and locally admitted all three exact images",
 		"A provider event is not job authority.",
 		"Authenticated single-cycle discovery controller with tenant/digest verification",
 		"Split strict-schema charts built; live platform qualification remains",
 		"built and locally qualified through migration 018",
 		"Authenticated GitHub repository collector runner with server-selected authority, exact broker redemption, provenance, bounded egress and immutable closed coverage",
 		"Integrate concrete production webhook-secret custody with authenticated rotation, revocation telemetry and audit correlation",
-		"Join normal long-running service execution to the existing live CSI mounts and exact enrollment projection",
+		"Extend the locally qualified controller/collector live CSI lifecycle to broker client/server renewal",
 		`[&quot;ArrowRight&quot;, &quot;ArrowLeft&quot;, &quot;Home&quot;, &quot;End&quot;]`,
 	)
 	forbidText(t, name, architecture,
@@ -218,7 +218,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V29.html",
+			"CURRENT_ARCHITECTURE_V30.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}

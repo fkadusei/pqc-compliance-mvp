@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Joined the real discovery controller and repository collector to live cert-manager CSI identities in the disposable external-Vault drill. Both workloads remain running across fresh-key renewal, explicit old/new public enrollment overlap, old-fingerprint removal, and forced fresh TLS connections.
+- Kept workload private keys inside their Pods, created no Kubernetes Secret, checked service logs for key/token canaries, and added portability and governance contract tests.
+- Added ADR 0081 and Current Architecture V30. Broker dual-purpose rotation, application revocation consumption, signer/database recovery, released-image rollout, HA, and production custody remain open.
+
 - Added a disposable long-running authenticated service-traffic gate for the real API, controller, repository collector, and collector broker. Repeated mTLS no-work cycles, exact collector-versus-controller broker role handling, PostgreSQL readiness, secret-safe output, and bounded shutdown pass locally.
 - Added ADR 0080 and Current Architecture V29. The gate uses evaluation PKI and credentials and does not claim joint CSI renewal, application revocation consumption, provider redemption, HA, or production custody.
 - Added a separate long-running workload-enrollment projector. An operator-governed strict plan names exact SPIFFE identities and one bounded public-certificate overlap; certificate content cannot select tenant or role. The projector reads no private keys and atomically publishes the existing control-plane registry schema.
