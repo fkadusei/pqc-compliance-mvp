@@ -1,9 +1,9 @@
 apiVersion: v2
 name: pqcscan-discovery-workloads
-description: Fail-closed PQCScan collector and scheduled-discovery controller baseline
+description: Fail-closed PQCScan controller, collector, and collector-broker baseline
 type: application
-version: 0.1.0
-appVersion: "0.30.0"
+version: 0.2.0
+appVersion: "0.37.0"
 kubeVersion: ">=1.27.0-0"
 annotations:
   artifacthub.io/license: Apache-2.0

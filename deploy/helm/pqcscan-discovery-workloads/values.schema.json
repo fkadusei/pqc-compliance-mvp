@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",
   "additionalProperties": false,
-  "required": ["platformProfile", "namespace", "imagePullSecrets", "runtimeClassName", "identity", "controller", "collector", "network"],
+  "required": ["platformProfile", "namespace", "imagePullSecrets", "runtimeClassName", "identity", "controller", "collector", "broker", "network"],
   "properties": {
     "platformProfile": {"type": "string", "enum": ["kubernetes", "openshift"]},
     "namespace": {
@@ -36,6 +36,7 @@
     },
     "controller": {"$ref": "#/$defs/workload"},
     "collector": {"$ref": "#/$defs/workload"},
+    "broker": {"$ref": "#/$defs/workload"},
     "network": {
       "type": "object", "additionalProperties": false,
       "required": ["controlPlanePort", "credentialBrokerPort"],
@@ -56,12 +57,14 @@
         "replicas": {"type": "integer", "minimum": 2, "maximum": 20},
         "existingConfigMap": {"$ref": "#/$defs/dnsLabel"},
         "identitySecretProviderClass": {"$ref": "#/$defs/dnsLabel"},
+        "clientIdentitySecretProviderClass": {"$ref": "#/$defs/dnsLabel"},
+        "serverIdentitySecretProviderClass": {"$ref": "#/$defs/dnsLabel"},
         "identitySubject": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$", "maxLength": 128},
         "image": {
           "type": "object", "additionalProperties": false,
           "required": ["repository", "digest", "pullPolicy"],
           "properties": {
-            "repository": {"type": "string", "pattern": "^ghcr\\.io/fkadusei/pqcscan-(controller|collector)$"},
+            "repository": {"type": "string", "pattern": "^ghcr\\.io/fkadusei/pqcscan-(controller|collector|collector-broker)$"},
             "digest": {"$ref": "#/$defs/digest"},
             "pullPolicy": {"type": "string", "enum": ["IfNotPresent", "Always"]}
           }

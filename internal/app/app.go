@@ -21,7 +21,7 @@ import (
 	storage "github.com/example/pqcscan/internal/storage/sqlite"
 )
 
-const Version = "0.36.0"
+const Version = "0.37.0"
 
 func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 	if len(args) == 0 || args[0] == "help" || args[0] == "--help" {

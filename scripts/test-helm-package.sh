@@ -22,10 +22,12 @@ trap 'rm -rf "$temporary"' EXIT HUP INT TERM
 "$helm_bin" lint --strict "$admission_chart"
 "$helm_bin" lint --strict "$discovery_chart" \
   --set-string controller.image.digest="$test_digest" \
-  --set-string collector.image.digest="$test_digest"
+  --set-string collector.image.digest="$test_digest" \
+  --set-string broker.image.digest="$test_digest"
 "$helm_bin" lint --strict "$discovery_chart" -f "$discovery_chart/values-openshift.yaml" \
   --set-string controller.image.digest="$test_digest" \
-  --set-string collector.image.digest="$test_digest"
+  --set-string collector.image.digest="$test_digest" \
+  --set-string broker.image.digest="$test_digest"
 
 "$helm_bin" template pqcscan "$worker_chart" --namespace pqcscan-worker > "$temporary/kubernetes.yaml"
 "$helm_bin" template pqcscan "$worker_chart" --namespace pqcscan-worker \
@@ -33,14 +35,17 @@ trap 'rm -rf "$temporary"' EXIT HUP INT TERM
 "$helm_bin" template pqcscan-admission "$admission_chart" --namespace cosign-system > "$temporary/admission.yaml"
 "$helm_bin" template pqcscan-discovery "$discovery_chart" --namespace pqcscan-discovery \
   --set-string controller.image.digest="$test_digest" \
-  --set-string collector.image.digest="$test_digest" > "$temporary/discovery.yaml"
+  --set-string collector.image.digest="$test_digest" \
+  --set-string broker.image.digest="$test_digest" > "$temporary/discovery.yaml"
 "$helm_bin" template pqcscan-discovery "$discovery_chart" --namespace pqcscan-discovery \
   -f "$discovery_chart/values-openshift.yaml" \
   --set-string controller.image.digest="$test_digest" \
-  --set-string collector.image.digest="$test_digest" > "$temporary/discovery-openshift.yaml"
+  --set-string collector.image.digest="$test_digest" \
+  --set-string broker.image.digest="$test_digest" > "$temporary/discovery-openshift.yaml"
 "$helm_bin" template pqcscan-discovery "$discovery_chart" --namespace pqcscan-discovery \
   --set-string controller.image.digest="$test_digest" \
   --set-string collector.image.digest="$test_digest" \
+  --set-string broker.image.digest="$test_digest" \
   --set identity.mode=certManagerCSI \
   --set identity.certManager.issuerName=pqcscan-external-pki \
   --set identity.certManager.organizationID=example-org > "$temporary/discovery-cert-manager.yaml"
@@ -117,7 +122,8 @@ for value in \
   'readOnlyRootFilesystem: true' \
   'topologySpreadConstraints:' \
   'ghcr.io/fkadusei/pqcscan-controller@sha256:aaaaaaaa' \
-  'ghcr.io/fkadusei/pqcscan-collector@sha256:aaaaaaaa'
+  'ghcr.io/fkadusei/pqcscan-collector@sha256:aaaaaaaa' \
+  'ghcr.io/fkadusei/pqcscan-collector-broker@sha256:aaaaaaaa'
 do
   require_text "$temporary/discovery.yaml" "$value"
 done
@@ -137,6 +143,7 @@ fi
 if "$helm_bin" template pqcscan-discovery "$discovery_chart" --namespace pqcscan-discovery \
   --set-string controller.image.digest="$test_digest" \
   --set-string collector.image.digest="$test_digest" \
+  --set-string broker.image.digest="$test_digest" \
   --set-string controller.image.repository=ghcr.io/fkadusei/pqcscan-collector >/dev/null 2>&1; then
   printf 'discovery chart accepted a role-confused controller image\n' >&2
   exit 1
@@ -156,6 +163,8 @@ for value in \
   'csi.cert-manager.io/reuse-private-key: "false"' \
   'spiffe://pqcscan.example/organizations/example-org/discovery-controllers/discovery-controller-001' \
   'spiffe://pqcscan.example/organizations/example-org/repository-collectors/repository-collector-001' \
+  'spiffe://pqcscan.example/organizations/example-org/credential-brokers/credential-broker-001' \
+  'csi.cert-manager.io/key-usages: "server auth"' \
   'kind: CertificateRequestPolicy' \
   'resources: ["certificaterequests"]' \
   'verbs: ["create"]' \
@@ -168,7 +177,7 @@ do
   require_text "$temporary/discovery-cert-manager.yaml" "$value"
 done
 
-for forbidden in 'kind: Secret' 'server auth' 'cert sign' 'isCA: true' 'driver: secrets-store.csi.k8s.io'; do
+for forbidden in 'kind: Secret' 'cert sign' 'isCA: true' 'driver: secrets-store.csi.k8s.io'; do
   if grep -F -- "$forbidden" "$temporary/discovery-cert-manager.yaml" >/dev/null; then
     printf 'rendered cert-manager identity mode contains forbidden control: %s\n' "$forbidden" >&2
     exit 1
@@ -183,6 +192,7 @@ fi
 if "$helm_bin" template pqcscan-discovery "$discovery_chart" --namespace pqcscan-discovery \
   --set-string controller.image.digest="$test_digest" \
   --set-string collector.image.digest="$test_digest" \
+  --set-string broker.image.digest="$test_digest" \
   --set identity.mode=certManagerCSI >/dev/null 2>&1; then
   printf 'cert-manager identity mode rendered without exact issuer and organization\n' >&2
   exit 1
@@ -192,6 +202,7 @@ if "$helm_bin" template pqcscan-discovery "$discovery_chart" --namespace pqcscan
   -f "$discovery_chart/values-openshift.yaml" \
   --set-string controller.image.digest="$test_digest" \
   --set-string collector.image.digest="$test_digest" \
+  --set-string broker.image.digest="$test_digest" \
   --set identity.mode=certManagerCSI \
   --set identity.certManager.issuerName=pqcscan-external-pki \
   --set identity.certManager.organizationID=example-org >/dev/null 2>&1; then

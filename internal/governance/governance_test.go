@@ -71,7 +71,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V19.html",
 		"docs/CURRENT_ARCHITECTURE_V20.html",
 		"docs/CURRENT_ARCHITECTURE_V21.html",
-		"docs/CURRENT_ARCHITECTURE_V22.html",
+		"docs/CURRENT_ARCHITECTURE_V23.html",
 		"docs/PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		"docs/adr/0058-versioned-governance-and-drift-control.md",
 		"docs/adr/0059-governed-scan-intent-dispatch.md",
@@ -143,8 +143,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 		"Production qualification still required",
 	)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V22.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V22.html", architecture,
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V23.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V23.html", architecture,
 		"Version "+version,
 		"CURRENT EDGE",
 		"External local PKI",
@@ -190,14 +190,14 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"Native scan flow",
 		"Imported evidence flow",
 		"Current status",
-		"role-bound keyless release/admission contracts are built",
+		"role-bound controller/collector release/admission contracts are built",
 		"A provider event is not job authority.",
 		"Authenticated single-cycle discovery controller with tenant/digest verification",
 		"Split strict-schema charts built; live platform qualification remains",
 		"built and locally qualified through migration 018",
 		"Authenticated GitHub repository collector runner with server-selected authority, exact broker redemption, provenance, bounded egress and immutable closed coverage",
 		"Integrate concrete production webhook-secret custody with authenticated rotation, revocation telemetry and audit correlation",
-		"Mount externally issued node-generated identities into real controller, collector and broker Pods; then qualify exact application enrollment, automatic renewal, application revocation, signer recovery, broker packaging, HA and upgrades",
+		"Mount externally issued node-generated identities into real controller, collector and broker Pods; then qualify exact application enrollment, automatic renewal, application revocation, signer recovery, broker signing/admission, HA and upgrades",
 		`[&quot;ArrowRight&quot;, &quot;ArrowLeft&quot;, &quot;Home&quot;, &quot;End&quot;]`,
 	)
 	forbidText(t, name, architecture,
@@ -214,7 +214,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V22.html",
+			"CURRENT_ARCHITECTURE_V23.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}

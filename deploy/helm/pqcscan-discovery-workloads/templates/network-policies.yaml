@@ -6,7 +6,7 @@ metadata:
 spec:
   podSelector:
     matchExpressions:
-      - {key: app.kubernetes.io/name, operator: In, values: [pqcscan-controller, pqcscan-collector]}
+      - {key: app.kubernetes.io/name, operator: In, values: [pqcscan-controller, pqcscan-collector, pqcscan-collector-broker]}
     matchLabels:
       app.kubernetes.io/instance: {{ .Release.Name | quote }}
   policyTypes: [Ingress, Egress]
@@ -19,7 +19,7 @@ metadata:
 spec:
   podSelector:
     matchExpressions:
-      - {key: app.kubernetes.io/name, operator: In, values: [pqcscan-controller, pqcscan-collector]}
+      - {key: app.kubernetes.io/name, operator: In, values: [pqcscan-controller, pqcscan-collector, pqcscan-collector-broker]}
     matchLabels:
       app.kubernetes.io/instance: {{ .Release.Name | quote }}
   policyTypes: [Egress]
@@ -45,9 +45,29 @@ spec:
   policyTypes: [Egress]
   egress:
     - to:
-        - namespaceSelector:
-            matchLabels: {pqcscan.io/credential-broker: "true"}
-          podSelector:
-            matchLabels: {app.kubernetes.io/name: pqcscan-credential-broker}
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: pqcscan-collector-broker
+              app.kubernetes.io/instance: {{ .Release.Name | quote }}
+      ports:
+        - {protocol: TCP, port: {{ .Values.network.credentialBrokerPort }}}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-broker-collector-ingress
+  namespace: {{ .Release.Namespace }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: pqcscan-collector-broker
+      app.kubernetes.io/instance: {{ .Release.Name | quote }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: pqcscan-collector
+              app.kubernetes.io/instance: {{ .Release.Name | quote }}
       ports:
         - {protocol: TCP, port: {{ .Values.network.credentialBrokerPort }}}

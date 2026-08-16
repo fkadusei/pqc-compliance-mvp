@@ -1,5 +1,11 @@
 # Validation Record
 
+## Version 0.37.0 broker workload identity packaging - 2026-08-16
+
+The broker now has a role-specific minimal Dockerfile and a strict third-workload Helm contract. Rendering requires its fixed repository and non-zero immutable digest, independent ServiceAccount and configuration, two or more replicas, disruption budget, topology spread, restricted Pod controls, internal mTLS Service, collector-only ingress, control-plane-only governed egress, and default denial of provider egress. The cert-manager CSI mode binds one exact `credential-brokers` SPIFFE URI to the broker ServiceAccount and creates two independent ECDSA P-384 one-hour request contracts: server-only for collector ingress and client-only for control-plane egress. Fresh renewal keys and separate mount paths preserve least privilege. No Secret or key body is created.
+
+Focused Go image/chart contract tests and strict Helm rendering passed. `make test-governance`, `make test-local`, `make test-platform-builds`, `make test-workload-identity`, `make test-certificate-lifecycle`, `make test-deployment-policy`, `make test-helm-package`, `go vet ./...`, `go mod tidy -diff`, and `git diff --check` passed; listener-dependent tests ran outside the restricted command sandbox. This is render qualification only. The broker image has not been released, signed, or admitted; the external local Vault role does not yet qualify the server certificate; no application Pod consumed either mount; and enrollment, renewal, revocation, signer recovery, non-exportable App custody, provider egress, HA, and production deployment remain open.
+
 ## Version 0.36.0 external local Vault PKI - 2026-08-16
 
 The Docker Desktop live drill ran digest-pinned Vault 1.21.4 as an external process on the `kind` network with verified generated TLS and tmpfs state. Vault created an internal ECDSA P-384 evaluation CA, authenticated the exact cert-manager ServiceAccount and issuer audience through Kubernetes auth, used a separate short-lived TokenReview credential, and restricted the resulting five-minute token to one PKI signing path. The URI-only role required ECDSA P-384 client identities with a one-hour maximum.

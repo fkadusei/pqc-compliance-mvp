@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.37.0 - 2026-08-16
+
+- Added a role-specific non-root collector-broker image and strict third-workload Helm contract with an immutable digest, independent ServiceAccount and configuration, disruption budget, topology spread, internal mTLS Service, and default-deny networking.
+- Added exact node-generated `credential-brokers` SPIFFE request policies with independent ECDSA P-384 server-only and client-only leaves for the broker's two mTLS directions; controller and collector identities remain client-only, and cross-role policy use remains closed.
+- Added ADR 0075 and synchronized architecture, threat, traceability, status, TODO, validation, and current-flow records. This is render qualification only: the broker image is not signed/admitted, the local Vault role does not yet issue the server identity, and live enrollment, App custody, provider egress, renewal, revocation, recovery, and HA remain open.
+
 ## 0.36.0 - 2026-08-16
 
 - Added a disposable external local PKI drill using digest-pinned Vault 1.21.4 with verified TLS, tmpfs state, an internal ECDSA P-384 evaluation CA, exact Kubernetes TokenRequest authentication, separate short-lived TokenReview authority, one-path ACL, and a URI-only one-hour signing role.

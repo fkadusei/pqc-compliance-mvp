@@ -1,7 +1,9 @@
 {{- $controllerDigest := required "controller.image.digest must be an approved immutable sha256 digest" .Values.controller.image.digest -}}
 {{- $collectorDigest := required "collector.image.digest must be an approved immutable sha256 digest" .Values.collector.image.digest -}}
+{{- $brokerDigest := required "broker.image.digest must be an approved immutable sha256 digest" .Values.broker.image.digest -}}
 {{- if ne .Values.controller.image.repository "ghcr.io/fkadusei/pqcscan-controller" }}{{ fail "controller image repository is fixed" }}{{ end -}}
 {{- if ne .Values.collector.image.repository "ghcr.io/fkadusei/pqcscan-collector" }}{{ fail "collector image repository is fixed" }}{{ end -}}
+{{- if ne .Values.broker.image.repository "ghcr.io/fkadusei/pqcscan-collector-broker" }}{{ fail "broker image repository is fixed" }}{{ end -}}
 {{- if eq .Values.identity.mode "certManagerCSI" -}}
 {{- $issuerName := required "identity.certManager.issuerName is required in certManagerCSI mode" .Values.identity.certManager.issuerName -}}
 {{- $organizationID := required "identity.certManager.organizationID is required in certManagerCSI mode" .Values.identity.certManager.organizationID -}}
@@ -119,6 +121,148 @@ spec:
             readOnly: true
             volumeAttributes:
               secretProviderClass: {{ .Values.controller.identitySecretProviderClass | quote }}
+          {{- end }}
+        - name: temporary
+          emptyDir: {medium: Memory, sizeLimit: 32Mi}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "pqcscan-discovery.brokerName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: pqcscan-collector-broker
+    {{- include "pqcscan-discovery.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.broker.replicas }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxUnavailable: 1, maxSurge: 1}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: pqcscan-collector-broker
+      app.kubernetes.io/instance: {{ .Release.Name | quote }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: pqcscan-collector-broker
+        app.kubernetes.io/instance: {{ .Release.Name | quote }}
+        app.kubernetes.io/part-of: pqcscan
+    spec:
+      serviceAccountName: {{ include "pqcscan-discovery.brokerName" . }}
+      automountServiceAccountToken: false
+      imagePullSecrets:
+        {{- toYaml .Values.imagePullSecrets | nindent 8 }}
+      runtimeClassName: {{ .Values.runtimeClassName | quote }}
+      enableServiceLinks: false
+      hostNetwork: false
+      hostPID: false
+      hostIPC: false
+      shareProcessNamespace: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        {{- if eq .Values.platformProfile "kubernetes" }}
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        fsGroupChangePolicy: OnRootMismatch
+        {{- end }}
+        seccompProfile: {type: RuntimeDefault}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: pqcscan-collector-broker
+              app.kubernetes.io/instance: {{ .Release.Name | quote }}
+      containers:
+        - name: collector-broker
+          image: "{{ .Values.broker.image.repository }}@{{ $brokerDigest }}"
+          imagePullPolicy: {{ .Values.broker.image.pullPolicy }}
+          args: ["run", "--config", "/etc/pqcscan/collector-broker.json"]
+          ports:
+            - {name: mtls, containerPort: {{ .Values.network.credentialBrokerPort }}}
+          livenessProbe:
+            tcpSocket: {port: mtls}
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          readinessProbe:
+            tcpSocket: {port: mtls}
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities: {drop: ["ALL"]}
+          resources:
+            requests: {cpu: 100m, memory: 128Mi, ephemeral-storage: 32Mi}
+            limits: {cpu: "1", memory: 512Mi, ephemeral-storage: 64Mi}
+          volumeMounts:
+            - {name: config, mountPath: /etc/pqcscan, readOnly: true}
+            - {name: workload-client-identity, mountPath: /run/pqcscan-private/client, readOnly: true}
+            - {name: workload-server-identity, mountPath: /run/pqcscan-private/server, readOnly: true}
+            - {name: temporary, mountPath: /tmp}
+      volumes:
+        - name: config
+          configMap: {name: {{ .Values.broker.existingConfigMap | quote }}, defaultMode: 0440}
+        - name: workload-client-identity
+          {{- if eq .Values.identity.mode "certManagerCSI" }}
+          csi:
+            driver: csi.cert-manager.io
+            readOnly: true
+            volumeAttributes:
+              csi.cert-manager.io/issuer-name: {{ .Values.identity.certManager.issuerName | quote }}
+              csi.cert-manager.io/issuer-kind: {{ .Values.identity.certManager.issuerKind | quote }}
+              csi.cert-manager.io/issuer-group: {{ .Values.identity.certManager.issuerGroup | quote }}
+              csi.cert-manager.io/uri-sans: {{ printf "spiffe://%s/organizations/%s/credential-brokers/%s" .Values.identity.certManager.trustDomain .Values.identity.certManager.organizationID .Values.broker.identitySubject | quote }}
+              csi.cert-manager.io/key-algorithm: ECDSA
+              csi.cert-manager.io/key-size: "384"
+              csi.cert-manager.io/key-encoding: PKCS8
+              csi.cert-manager.io/key-usages: "client auth"
+              csi.cert-manager.io/duration: {{ .Values.identity.certManager.duration | quote }}
+              csi.cert-manager.io/renew-before: {{ .Values.identity.certManager.renewBefore | quote }}
+              csi.cert-manager.io/reuse-private-key: "false"
+              csi.cert-manager.io/certificate-file: tls.crt
+              csi.cert-manager.io/privatekey-file: tls.key
+              csi.cert-manager.io/ca-file: ca.crt
+              csi.cert-manager.io/fs-group: "65532"
+          {{- else }}
+          csi:
+            driver: secrets-store.csi.k8s.io
+            readOnly: true
+            volumeAttributes:
+              secretProviderClass: {{ required "broker.clientIdentitySecretProviderClass is required" .Values.broker.clientIdentitySecretProviderClass | quote }}
+          {{- end }}
+        - name: workload-server-identity
+          {{- if eq .Values.identity.mode "certManagerCSI" }}
+          csi:
+            driver: csi.cert-manager.io
+            readOnly: true
+            volumeAttributes:
+              csi.cert-manager.io/issuer-name: {{ .Values.identity.certManager.issuerName | quote }}
+              csi.cert-manager.io/issuer-kind: {{ .Values.identity.certManager.issuerKind | quote }}
+              csi.cert-manager.io/issuer-group: {{ .Values.identity.certManager.issuerGroup | quote }}
+              csi.cert-manager.io/uri-sans: {{ printf "spiffe://%s/organizations/%s/credential-brokers/%s" .Values.identity.certManager.trustDomain .Values.identity.certManager.organizationID .Values.broker.identitySubject | quote }}
+              csi.cert-manager.io/key-algorithm: ECDSA
+              csi.cert-manager.io/key-size: "384"
+              csi.cert-manager.io/key-encoding: PKCS8
+              csi.cert-manager.io/key-usages: "server auth"
+              csi.cert-manager.io/duration: {{ .Values.identity.certManager.duration | quote }}
+              csi.cert-manager.io/renew-before: {{ .Values.identity.certManager.renewBefore | quote }}
+              csi.cert-manager.io/reuse-private-key: "false"
+              csi.cert-manager.io/certificate-file: tls.crt
+              csi.cert-manager.io/privatekey-file: tls.key
+              csi.cert-manager.io/ca-file: ca.crt
+              csi.cert-manager.io/fs-group: "65532"
+          {{- else }}
+          csi:
+            driver: secrets-store.csi.k8s.io
+            readOnly: true
+            volumeAttributes:
+              secretProviderClass: {{ required "broker.serverIdentitySecretProviderClass is required" .Values.broker.serverIdentitySecretProviderClass | quote }}
           {{- end }}
         - name: temporary
           emptyDir: {medium: Memory, sizeLimit: 32Mi}
