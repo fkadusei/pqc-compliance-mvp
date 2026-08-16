@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added a disposable long-running authenticated service-traffic gate for the real API, controller, repository collector, and collector broker. Repeated mTLS no-work cycles, exact collector-versus-controller broker role handling, PostgreSQL readiness, secret-safe output, and bounded shutdown pass locally.
+- Added ADR 0080 and Current Architecture V29. The gate uses evaluation PKI and credentials and does not claim joint CSI renewal, application revocation consumption, provider redemption, HA, or production custody.
 - Added a separate long-running workload-enrollment projector. An operator-governed strict plan names exact SPIFFE identities and one bounded public-certificate overlap; certificate content cannot select tenant or role. The projector reads no private keys and atomically publishes the existing control-plane registry schema.
 - Docker Desktop locally qualified repeated enrollment projection from the three CSI-issued client identities, deterministic SHA-384 public fingerprints, exact role matching, controller-as-collector denial, and zero Kubernetes Secrets. Added ADR 0079 and Current Architecture V28.
 - Added secret-safe `identity-check` commands to the controller, collector, and collector-broker; exact client/server SPIFFE, EKU and broker Service DNS validation; bounded CSI `..data/<same filename>` atomic-link loading; and strict read-only `fsGroup` key handoff modes.
