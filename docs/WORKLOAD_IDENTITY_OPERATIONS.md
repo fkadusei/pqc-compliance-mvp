@@ -6,6 +6,18 @@ PQCScan uses portable TLS 1.3 mutual authentication for runners, credential brok
 
 The certificate-lifecycle foundation can reload complete certificate, private-key, trust-bundle, and enrollment-registry snapshots without restarting the API, worker, or credential broker. `transporttls.ConfigSource` is provider neutral: a production adapter may obtain a renewed SVID from SPIRE, cert-manager, Vault, a cloud private CA, or an enterprise PKI. The included `FileClientSource` and `FileServerSource` only read atomically replaced files; they do not issue certificates.
 
+The evaluation `pqcscan-enrollment-projector` closes the local public-certificate-to-registry gap without reading private keys. Begin with `config/workload-enrollment-plan.example.json`. The operator-governed plan names the trust domain, each exact SPIFFE identity, and one or two public-certificate paths for rotation overlap. Certificate content must confirm that authority and cannot choose a different tenant or role.
+
+```bash
+make build-enrollment-projector
+./bin/pqcscan-enrollment-projector run \
+  --plan config/workload-enrollment-plan.example.json \
+  --output /run/pqcscan-api/workload-identities.json \
+  --interval-seconds 30
+```
+
+The output uses the existing API schema and is published atomically with mode `0640`. The plan and output directory are deployment authority and must be writable only by their dedicated governance/projector boundary. The file plan is evaluation only; a production adapter still requires authenticated administration, immutable audit, bounded source-failure closure, revocation telemetry, and rollout status.
+
 ## Local verification without production
 
 Run:

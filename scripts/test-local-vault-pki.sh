@@ -47,6 +47,7 @@ case "$node_arch" in amd64|arm64) ;; *) printf 'unsupported local Kubernetes nod
 env GOCACHE="$PWD/.cache/go-build" GOOS=linux GOARCH="$node_arch" CGO_ENABLED=0 go build -trimpath -o "$temporary/pqcscan-controller" ./cmd/pqcscan-controller
 env GOCACHE="$PWD/.cache/go-build" GOOS=linux GOARCH="$node_arch" CGO_ENABLED=0 go build -trimpath -o "$temporary/pqcscan-collector" ./cmd/pqcscan-collector
 env GOCACHE="$PWD/.cache/go-build" GOOS=linux GOARCH="$node_arch" CGO_ENABLED=0 go build -trimpath -o "$temporary/pqcscan-collector-broker" ./cmd/pqcscan-collector-broker
+env GOCACHE="$PWD/.cache/go-build" go build -trimpath -o "$temporary/pqcscan-enrollment-projector" ./cmd/pqcscan-enrollment-projector
 
 root_token="$(openssl rand -hex 32)"
 progress vault-start
@@ -512,6 +513,63 @@ if [ "$controller_output" != "workload identity ready" ] || [ "$collector_output
 fi
 if kubectl -n "$namespace" exec "$(kubectl -n "$namespace" get pods -l job-name=controller-identity-check -o jsonpath='{.items[0].metadata.name}')" -- /work/pqcscan-controller identity-check --certificate-file /identity/tls.crt --private-key-file /identity/tls.key --ca-file /identity/ca.crt --server-name control-plane.pqcscan.example --spiffe-id "$collector_uri" >/dev/null 2>&1; then
   printf 'controller application accepted a collector SPIFFE role\n' >&2
+  exit 1
+fi
+
+progress enrollment-synchronization
+collector_pod="$(kubectl -n "$namespace" get pods -l job-name=collector-identity-check -o jsonpath='{.items[0].metadata.name}')"
+broker_pod="$(kubectl -n "$namespace" get pods -l job-name=broker-identity-check -o jsonpath='{.items[0].metadata.name}')"
+kubectl -n "$namespace" exec "$controller_pod" -- cat /identity/tls.crt > "$temporary/controller.crt"
+kubectl -n "$namespace" exec "$collector_pod" -- cat /identity/tls.crt > "$temporary/collector.crt"
+kubectl -n "$namespace" exec "$broker_pod" -- cat /client/tls.crt > "$temporary/broker-client.crt"
+chmod 0600 "$temporary/controller.crt" "$temporary/collector.crt" "$temporary/broker-client.crt"
+cat > "$temporary/enrollment-plan.json" <<EOF
+{"schema_version":"1.0.0","trust_domain":"pqcscan.example","entries":[
+  {"spiffe_id":"$controller_uri","certificate_files":["$temporary/controller.crt"]},
+  {"spiffe_id":"$collector_uri","certificate_files":["$temporary/collector.crt"]},
+  {"spiffe_id":"$broker_uri","certificate_files":["$temporary/broker-client.crt"]}
+]}
+EOF
+chmod 0600 "$temporary/enrollment-plan.json"
+"$temporary/pqcscan-enrollment-projector" run --plan "$temporary/enrollment-plan.json" \
+  --output "$temporary/workload-identities.json" --interval-seconds 1 > "$temporary/projector.log" &
+projector_pid=$!
+for attempt in 1 2 3 4 5 6 7 8 9 10; do
+  if [ -s "$temporary/workload-identities.json" ]; then break; fi
+  sleep 1
+done
+if [ ! -s "$temporary/workload-identities.json" ]; then
+  kill -TERM "$projector_pid" >/dev/null 2>&1 || true
+  wait "$projector_pid" >/dev/null 2>&1 || true
+  printf 'enrollment projector did not publish a registry\n' >&2
+  exit 1
+fi
+sleep 2
+kill -TERM "$projector_pid"
+wait "$projector_pid"
+if [ "$(grep -c '^enrollment registry synchronized$' "$temporary/projector.log")" -lt 2 ]; then
+  printf 'long-running enrollment projector did not resynchronize\n' >&2
+  exit 1
+fi
+jq -e --arg controller "$controller_uri" --arg collector "$collector_uri" --arg broker "$broker_uri" '
+  .schema_version == "1.0.0" and .trust_domain == "pqcscan.example" and
+  ([.identities[].spiffe_id] | sort) == ([$controller, $collector, $broker] | sort) and
+  (.identities | length) == 3 and
+  all(.identities[]; (.certificate_sha384 | test("^[0-9a-f]{96}$")))
+' "$temporary/workload-identities.json" >/dev/null
+cat > "$temporary/substituted-plan.json" <<EOF
+{"schema_version":"1.0.0","trust_domain":"pqcscan.example","entries":[
+  {"spiffe_id":"$collector_uri","certificate_files":["$temporary/controller.crt"]}
+]}
+EOF
+chmod 0600 "$temporary/substituted-plan.json"
+if "$temporary/pqcscan-enrollment-projector" run --plan "$temporary/substituted-plan.json" \
+  --output "$temporary/substituted-identities.json" --interval-seconds 1 >/dev/null 2>&1; then
+  printf 'enrollment projector accepted certificate-controlled role substitution\n' >&2
+  exit 1
+fi
+if [ -e "$temporary/substituted-identities.json" ]; then
+  printf 'failed enrollment projection published authority\n' >&2
   exit 1
 fi
 
