@@ -6,7 +6,9 @@ Added the closed tag-only controller/collector release matrix, role-aware indepe
 
 Passed `make test-governance`, `make test-release-policy`, `make test-deployment-policy`, `make test-helm-package`, `make test-local`, `make test-platform-builds`, `make test-workload-identity`, `make test-certificate-lifecycle`, `go vet ./...`, `go mod tidy -diff`, and `git diff --check`. The loopback and Unix-socket gates were rerun outside the restricted filesystem sandbox and passed; their initial sandbox-only failures were `operation not permitted`, not test assertions. Both role images built from the narrowed Docker context and returned `0.31.0` as non-root containers under read-only root, no network, no capabilities, and no-new-privileges.
 
-No version tag was created, no discovery image was pushed, and no live admission, issuer/CSI enrollment, broker identity, CNI, OpenShift, air-gap, rollout, failover, or recovery claim is made.
+After PR 47 passed CI and merged, the tag-protected `v0.31.0` release at commit `c97b15dd95e425a83f8511598a2d57cf9786eb86` completed successfully. GitHub Actions run `31932761223` built, pushed, signed and verified the controller digest `sha256:24e98dcd21044bbf4e2ec09190673f7b7aaae0f2bbe121218afc2037e892831c` and collector digest `sha256:ce50220ca032bf511d6068920fb6b3c2128c446b47ac8c2ba3a7ad0bd8934671`. The existing worker release run `31932761214` also completed successfully.
+
+Cosign v3.1.3 independently verified both private-GHCR digests with `make verify-discovery-image` after adding read-only package scope. Verification retained the exact GitHub workflow-at-tag identity, OIDC issuer, source repository, commit, release ref and role; validated Cosign claims; verified transparency-log inclusion offline; and verified the code-signing certificate chain. No live admission, issuer/CSI enrollment, broker identity, CNI, OpenShift, air-gap, rollout, failover, or recovery claim is made.
 
 ## Version 0.30.0 discovery workload packaging and enrollment handoff — 2026-08-16
 

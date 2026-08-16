@@ -2,6 +2,15 @@
 
 The worker keeps its existing release identity. A separate closed release matrix publishes `pqcscan-controller` and `pqcscan-collector` from the same approved version tags, using fixed role Dockerfiles and repositories. Each discovery role receives its own immutable digest, SBOM, provenance, and signed `pqcscan.workload.role` claim so admission cannot silently broaden or swap workload authority.
 
+The first discovery release completed from `v0.31.0` at commit `c97b15dd95e425a83f8511598a2d57cf9786eb86`:
+
+```text
+Controller: ghcr.io/fkadusei/pqcscan-controller@sha256:24e98dcd21044bbf4e2ec09190673f7b7aaae0f2bbe121218afc2037e892831c
+Collector:  ghcr.io/fkadusei/pqcscan-collector@sha256:ce50220ca032bf511d6068920fb6b3c2128c446b47ac8c2ba3a7ad0bd8934671
+```
+
+Both workflow jobs and a separate local Cosign v3.1.3 run verified the exact digest, source, commit, tag, workflow identity, workload role, transparency-log inclusion, and trusted certificate chain. These are development release artifacts, not live admission or runtime qualification.
+
 PQCScan publishes the worker as a multi-architecture OCI image only from version tags already contained in `main`. The release workflow builds Linux AMD64 and ARM64 images, attaches an SPDX SBOM and maximum BuildKit provenance, pushes the manifest list to GHCR, signs its exact digest with short-lived GitHub Actions OIDC authority, and immediately verifies the digest, workflow identity, tag ref, repository, and source commit.
 
 No persistent Cosign private key or password exists. Every third-party action is pinned to a full commit. The workflow has no pull-request or manual trigger, cannot publish `latest`, and receives only `contents:read`, `packages:write`, and `id-token:write` inside the release job. The checkout does not retain credentials. A release tag from a commit outside `main` fails before checkout or registry authentication. After checkout, the source `pqcscan` version must match the immutable tag exactly.
