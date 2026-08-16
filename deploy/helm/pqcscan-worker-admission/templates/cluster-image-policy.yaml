@@ -32,6 +32,37 @@ spec:
 apiVersion: policy.sigstore.dev/v1beta1
 kind: ClusterImagePolicy
 metadata:
+  name: pqcscan-collector-broker-release-signature
+  labels:
+    app.kubernetes.io/name: pqcscan-collector-broker
+    app.kubernetes.io/part-of: pqcscan
+    app.kubernetes.io/managed-by: {{ .Release.Service | quote }}
+    helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | quote }}
+spec:
+  mode: enforce
+  images:
+    - glob: "ghcr.io/fkadusei/pqcscan-collector-broker@sha256:**"
+  authorities:
+    - name: github-actions-discovery-release-workflow
+      keyless:
+        url: https://fulcio.sigstore.dev
+        identities:
+          - issuer: https://token.actions.githubusercontent.com
+            subjectRegExp: '^https://github\.com/fkadusei/pqc-compliance-mvp/\.github/workflows/release-discovery-images\.yml@refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$'
+      ctlog:
+        url: https://rekor.sigstore.dev
+      source:
+        - oci: ghcr.io/fkadusei/pqcscan-collector-broker
+          signaturePullSecrets:
+            - name: pqcscan-discovery-registry
+      signatureFormat: bundle
+      attestations:
+        - name: cosign-release-signature
+          predicateType: https://sigstore.dev/cosign/sign/v1
+---
+apiVersion: policy.sigstore.dev/v1beta1
+kind: ClusterImagePolicy
+metadata:
   name: pqcscan-controller-release-signature
   labels:
     app.kubernetes.io/name: pqcscan-controller
@@ -41,7 +72,7 @@ metadata:
 spec:
   mode: enforce
   images:
-    - glob: "ghcr.io/fkadusei/pqcscan-controller**"
+    - glob: "ghcr.io/fkadusei/pqcscan-controller@sha256:**"
   authorities:
     - name: github-actions-discovery-release-workflow
       keyless:
@@ -72,7 +103,7 @@ metadata:
 spec:
   mode: enforce
   images:
-    - glob: "ghcr.io/fkadusei/pqcscan-collector**"
+    - glob: "ghcr.io/fkadusei/pqcscan-collector@sha256:**"
   authorities:
     - name: github-actions-discovery-release-workflow
       keyless:

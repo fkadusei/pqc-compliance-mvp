@@ -30,6 +30,7 @@ fi
 worker_ref="${PQC_SIGNATURE_TEST_IMAGE_REF:-}"
 controller_ref="${PQC_SIGNATURE_TEST_CONTROLLER_IMAGE_REF:-}"
 collector_ref="${PQC_SIGNATURE_TEST_COLLECTOR_IMAGE_REF:-}"
+broker_ref="${PQC_SIGNATURE_TEST_BROKER_IMAGE_REF:-}"
 
 if [[ -n "$worker_ref" ]] && [[ ! "$worker_ref" =~ ^ghcr\.io/fkadusei/pqcscan-worker@sha256:[0-9a-f]{64}$ ]]; then
   echo "PQC_SIGNATURE_TEST_IMAGE_REF must be the exact worker repository at a lowercase SHA-256 digest" >&2
@@ -43,12 +44,17 @@ if [[ -n "$collector_ref" ]] && [[ ! "$collector_ref" =~ ^ghcr\.io/fkadusei/pqcs
   echo "PQC_SIGNATURE_TEST_COLLECTOR_IMAGE_REF must be the exact collector repository at a lowercase SHA-256 digest" >&2
   exit 1
 fi
-if [[ -z "$worker_ref" && -z "$controller_ref" && -z "$collector_ref" ]]; then
-  echo "set a worker image or both discovery image references" >&2
+if [[ -n "$broker_ref" ]] && [[ ! "$broker_ref" =~ ^ghcr\.io/fkadusei/pqcscan-collector-broker@sha256:[0-9a-f]{64}$ ]]; then
+  echo "PQC_SIGNATURE_TEST_BROKER_IMAGE_REF must be the exact collector-broker repository at a lowercase SHA-256 digest" >&2
   exit 1
 fi
-if [[ -n "$controller_ref" && -z "$collector_ref" ]] || [[ -z "$controller_ref" && -n "$collector_ref" ]]; then
-  echo "controller and collector image references must be qualified together" >&2
+if [[ -z "$worker_ref" && -z "$controller_ref" && -z "$collector_ref" && -z "$broker_ref" ]]; then
+  echo "set a worker image or all three discovery image references" >&2
+  exit 1
+fi
+if [[ -n "$controller_ref" || -n "$collector_ref" || -n "$broker_ref" ]] && \
+   [[ -z "$controller_ref" || -z "$collector_ref" || -z "$broker_ref" ]]; then
+  echo "controller, collector, and collector-broker image references must be qualified together" >&2
   exit 1
 fi
 
@@ -63,10 +69,10 @@ if [[ -n "$worker_ref" ]]; then
   registry_secret_names+=("pqcscan-worker-registry")
 fi
 if [[ -n "$controller_ref" ]]; then
-  workload_names+=("controller" "collector")
-  image_refs+=("$controller_ref" "$collector_ref")
-  policy_names+=("pqcscan-controller-release-signature" "pqcscan-collector-release-signature")
-  registry_secret_names+=("pqcscan-discovery-registry" "pqcscan-discovery-registry")
+  workload_names+=("controller" "collector" "collector-broker")
+  image_refs+=("$controller_ref" "$collector_ref" "$broker_ref")
+  policy_names+=("pqcscan-controller-release-signature" "pqcscan-collector-release-signature" "pqcscan-collector-broker-release-signature")
+  registry_secret_names+=("pqcscan-discovery-registry" "pqcscan-discovery-registry" "pqcscan-discovery-registry")
 fi
 
 required_controller_image="ghcr.io/sigstore/policy-controller/policy-controller@sha256:0492bb264fb1d9bdc8e3f343ef542cc85b7dd7c7fd8d9524b453c2bd31a1d128"

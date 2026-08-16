@@ -8,5 +8,7 @@
 !cmd/pqcscan-controller/**
 !cmd/pqcscan-collector/
 !cmd/pqcscan-collector/**
+!cmd/pqcscan-collector-broker/
+!cmd/pqcscan-collector-broker/**
 !internal/
 !internal/**

@@ -95,8 +95,9 @@ fi
 for value in \
   'mode: enforce' \
   'glob: "ghcr.io/fkadusei/pqcscan-worker**"' \
-  'glob: "ghcr.io/fkadusei/pqcscan-controller**"' \
-  'glob: "ghcr.io/fkadusei/pqcscan-collector**"' \
+  'glob: "ghcr.io/fkadusei/pqcscan-controller@sha256:**"' \
+  'glob: "ghcr.io/fkadusei/pqcscan-collector@sha256:**"' \
+  'glob: "ghcr.io/fkadusei/pqcscan-collector-broker@sha256:**"' \
   'issuer: https://token.actions.githubusercontent.com' \
   'release-discovery-images\.yml@refs/tags/' \
   'signatureFormat: bundle' \
