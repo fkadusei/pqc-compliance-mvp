@@ -10,12 +10,18 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+
+	"github.com/example/pqcscan/internal/discovery"
 )
 
 type probePinger struct {
 	err   error
 	calls *atomic.Int32
 }
+
+type discoveryStatsStub struct{ stats discovery.IngressStats }
+
+func (stub discoveryStatsStub) Snapshot() discovery.IngressStats { return stub.stats }
 
 func (pinger probePinger) PingContext(context.Context) error {
 	if pinger.calls != nil {
@@ -187,5 +193,18 @@ func TestServiceHealthReadinessAndMetricsAreMinimal(t *testing.T) {
 	}
 	if calls.Load() != 1 {
 		t.Fatalf("readiness probe amplified database pings: %d", calls.Load())
+	}
+	metrics := httptest.NewRecorder()
+	newServiceHandler(api, probePinger{}, discoveryStatsStub{stats: discovery.IngressStats{Accepted: 7,
+		AuthenticationFailed: 3, RateLimited: 2}}).ServeHTTP(metrics, httptest.NewRequest(http.MethodGet, "/metrics", nil))
+	for _, required := range []string{"pqcscan_discovery_accepted_total 7", "pqcscan_discovery_authentication_failed_total 3", "pqcscan_discovery_rate_limited_total 2"} {
+		if !strings.Contains(metrics.Body.String(), required) {
+			t.Fatalf("discovery metrics missing %q: %s", required, metrics.Body.String())
+		}
+	}
+	for _, forbidden := range []string{"organization_id", "repository", "delivery", "signature", "secret"} {
+		if strings.Contains(metrics.Body.String(), forbidden) {
+			t.Fatalf("discovery metrics exposed forbidden label %q", forbidden)
+		}
 	}
 }

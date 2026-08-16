@@ -423,3 +423,33 @@ func TestGovernedDispatchMigrationIsAppendOnlyTenantIsolatedAndClosed(t *testing
 		}
 	}
 }
+
+func TestDispatchRecoveryMigrationIsAppendOnlyTenantIsolatedAndClosed(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(migrations) < 17 {
+		t.Fatalf("expected dispatch-recovery migration, got %d migrations", len(migrations))
+	}
+	body := migrations[16].body
+	for _, fragment := range []string{
+		"CREATE TABLE IF NOT EXISTS discovery_dispatch_attempts",
+		"DISPATCH_INTERNAL_ERROR",
+		"RETRY_SCHEDULED",
+		"DEAD_LETTERED",
+		"DISPATCH_RETRY_EXHAUSTED",
+		"FORCE ROW LEVEL SECURITY",
+		"GRANT SELECT, INSERT ON discovery_dispatch_attempts TO pqcscan_app",
+		"REVOKE UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON discovery_dispatch_attempts FROM pqcscan_app",
+	} {
+		if !strings.Contains(body, fragment) {
+			t.Errorf("dispatch-recovery migration is missing %q", fragment)
+		}
+	}
+	for _, forbidden := range []string{"private_key", "access_token", "clone_url", "provider_payload", "raw_body", "error_message"} {
+		if strings.Contains(strings.ToLower(body), forbidden) {
+			t.Errorf("dispatch-recovery migration persists forbidden material through %q", forbidden)
+		}
+	}
+}

@@ -55,6 +55,7 @@ type Store interface {
 type Config struct {
 	Authenticator         Authenticator
 	WorkloadAuthenticator WorkloadAuthenticator
+	DiscoveryHandler      http.Handler
 	Store                 Store
 	Compatibility         execution.CompatibilityPolicy
 	Clock                 func() time.Time
@@ -105,6 +106,11 @@ func NewServer(config Config) (*Server, error) {
 		maxJobAttempts: config.MaxJobAttempts, evidence: evidenceGateway}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", server.health)
+	if config.DiscoveryHandler != nil {
+		// Provider ingress performs its own delivery authentication. It is not
+		// a user or workload bearer-authenticated control-plane operation.
+		mux.Handle("POST /v1/discovery/providers/{provider}/{hook_id}", config.DiscoveryHandler)
+	}
 	mux.Handle("PUT /v1/assets/{asset_id}", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.upsertAsset)))
 	mux.Handle("POST /v1/assets/{asset_id}/attribute-sets", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.registerAssetAttributeSet)))
 	mux.Handle("GET /v1/assets/{asset_id}/attribute-sets/{version}", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.getAssetAttributeSet)))
@@ -741,6 +747,8 @@ func (s *Server) writeStoreError(writer http.ResponseWriter, request *http.Reque
 	switch {
 	case errors.Is(err, postgres.ErrNoScanIntentAvailable):
 		writeAPIError(writer, request, http.StatusNotFound, "no_pending_intent", "no pending scan intent is available")
+	case errors.Is(err, postgres.ErrDispatchRetryScheduled):
+		writeAPIError(writer, request, http.StatusServiceUnavailable, "dispatch_retry_scheduled", "dispatch failed closed and a bounded retry was scheduled")
 	case errors.Is(err, postgres.ErrNotFound):
 		writeAPIError(writer, request, http.StatusNotFound, "not_found", "the requested resource was not found")
 	case errors.Is(err, postgres.ErrConflict):

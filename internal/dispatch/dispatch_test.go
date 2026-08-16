@@ -3,6 +3,7 @@ package dispatch
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/example/pqcscan/internal/execution"
 )
@@ -49,6 +50,22 @@ func TestConfigValidationAndDigest(t *testing.T) {
 				t.Fatal("invalid config was accepted")
 			}
 		})
+	}
+}
+
+func TestRecoveryPolicyUsesBoundedDeterministicBackoff(t *testing.T) {
+	policy := RecoveryPolicy{MaxAttempts: 5, BaseDelay: 5 * time.Second, MaxDelay: 12 * time.Second}
+	for attempt, want := range map[int]time.Duration{1: 5 * time.Second, 2: 10 * time.Second, 3: 12 * time.Second, 4: 12 * time.Second} {
+		got, err := RetryDelay(policy, attempt)
+		if err != nil || got != want {
+			t.Fatalf("attempt=%d delay=%s want=%s error=%v", attempt, got, want, err)
+		}
+	}
+	if _, err := RetryDelay(policy, policy.MaxAttempts); err == nil {
+		t.Fatal("final dead-letter attempt incorrectly received a retry delay")
+	}
+	if ValidateRecoveryPolicy(RecoveryPolicy{MaxAttempts: 0, BaseDelay: time.Second, MaxDelay: time.Second}) == nil {
+		t.Fatal("invalid recovery policy was accepted")
 	}
 }
 

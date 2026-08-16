@@ -19,6 +19,7 @@ import (
 const (
 	ConfigSchemaVersion  = "1.0.0"
 	OutcomeSchemaVersion = "1.0.0"
+	AttemptSchemaVersion = "1.0.0"
 	MaxDeadlineSeconds   = 24 * 60 * 60
 )
 
@@ -63,21 +64,77 @@ type ConfigRecord struct {
 type OutcomeState string
 
 const (
-	OutcomeJobCreated OutcomeState = "JOB_CREATED"
-	OutcomeRejected   OutcomeState = "REJECTED"
+	OutcomeJobCreated   OutcomeState = "JOB_CREATED"
+	OutcomeRejected     OutcomeState = "REJECTED"
+	OutcomeDeadLettered OutcomeState = "DEAD_LETTERED"
 )
 
 type RejectionCode string
 
 const (
-	RejectConfigNotFound      RejectionCode = "CONFIG_NOT_FOUND"
-	RejectConfigDisabled      RejectionCode = "CONFIG_DISABLED"
-	RejectTargetNotAuthorized RejectionCode = "TARGET_NOT_AUTHORIZED"
-	RejectPolicyNotFound      RejectionCode = "POLICY_NOT_FOUND"
-	RejectPolicyInactive      RejectionCode = "POLICY_INACTIVE"
-	RejectPolicyIncompatible  RejectionCode = "POLICY_INCOMPATIBLE"
-	RejectDuplicateScanJob    RejectionCode = "DUPLICATE_SCAN_JOB"
+	RejectConfigNotFound         RejectionCode = "CONFIG_NOT_FOUND"
+	RejectConfigDisabled         RejectionCode = "CONFIG_DISABLED"
+	RejectTargetNotAuthorized    RejectionCode = "TARGET_NOT_AUTHORIZED"
+	RejectPolicyNotFound         RejectionCode = "POLICY_NOT_FOUND"
+	RejectPolicyInactive         RejectionCode = "POLICY_INACTIVE"
+	RejectPolicyIncompatible     RejectionCode = "POLICY_INCOMPATIBLE"
+	RejectDuplicateScanJob       RejectionCode = "DUPLICATE_SCAN_JOB"
+	RejectDispatchRetryExhausted RejectionCode = "DISPATCH_RETRY_EXHAUSTED"
 )
+
+type FailureCode string
+
+const FailureInternal FailureCode = "DISPATCH_INTERNAL_ERROR"
+
+type AttemptDisposition string
+
+const (
+	AttemptRetryScheduled AttemptDisposition = "RETRY_SCHEDULED"
+	AttemptDeadLettered   AttemptDisposition = "DEAD_LETTERED"
+)
+
+type RecoveryPolicy struct {
+	MaxAttempts int
+	BaseDelay   time.Duration
+	MaxDelay    time.Duration
+}
+
+type Attempt struct {
+	SchemaVersion     string             `json:"schema_version"`
+	OrganizationID    string             `json:"organization_id"`
+	ObservationDigest string             `json:"observation_digest"`
+	Number            int                `json:"number"`
+	FailureCode       FailureCode        `json:"failure_code"`
+	Disposition       AttemptDisposition `json:"disposition"`
+	NextAttemptAt     *time.Time         `json:"next_attempt_at,omitempty"`
+	CreatedAt         time.Time          `json:"created_at"`
+}
+
+func ValidateRecoveryPolicy(policy RecoveryPolicy) error {
+	if policy.MaxAttempts < 1 || policy.MaxAttempts > 10 || policy.BaseDelay < time.Second ||
+		policy.BaseDelay > time.Hour || policy.MaxDelay < policy.BaseDelay || policy.MaxDelay > 24*time.Hour {
+		return errors.New("dispatch recovery: policy bounds are invalid")
+	}
+	return nil
+}
+
+func RetryDelay(policy RecoveryPolicy, attempt int) (time.Duration, error) {
+	if err := ValidateRecoveryPolicy(policy); err != nil || attempt < 1 || attempt >= policy.MaxAttempts {
+		return 0, errors.New("dispatch recovery: retry attempt is invalid")
+	}
+	delay := policy.BaseDelay
+	for index := 1; index < attempt && delay < policy.MaxDelay; index++ {
+		if delay > policy.MaxDelay/2 {
+			delay = policy.MaxDelay
+			break
+		}
+		delay *= 2
+	}
+	if delay > policy.MaxDelay {
+		delay = policy.MaxDelay
+	}
+	return delay, nil
+}
 
 // Outcome is the immutable disposition of exactly one discovery intent.
 // Rejections use a fixed code and never retain raw provider or database data.

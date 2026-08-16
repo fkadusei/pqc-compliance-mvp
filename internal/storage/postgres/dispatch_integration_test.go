@@ -110,8 +110,85 @@ func TestPostgresGovernedDispatch(t *testing.T) {
 	testGovernedDispatchRejections(t, ctx, store, organizationID, profile.ID, profile.Version, now.Add(10*time.Minute))
 
 	testConcurrentGovernedDispatch(t, ctx, store, organizationID, profile.ID, profile.Version, now.Add(30*time.Minute))
+	testDispatchRecovery(t, ctx, store, appDB, organizationID, profile.ID, profile.Version, now.Add(40*time.Minute))
 	assertDispatchRuntimeImmutability(t, ctx, appDB, organizationID)
 	assertTenantDefaultDeny(t, ctx, appDB, organizationID)
+}
+
+func testDispatchRecovery(t *testing.T, ctx context.Context, store *Store, db *sql.DB, organizationID, profileID, profileVersion string, now time.Time) {
+	t.Helper()
+	autoAsset := dispatchAsset("automatic-recovery-repo")
+	if err := store.UpsertAsset(ctx, organizationID, "admin-001", autoAsset); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.RegisterDiscoveryDispatchConfig(ctx, organizationID, "admin-001", dispatchConfig(autoAsset.ID, profileID, profileVersion)); err != nil {
+		t.Fatal(err)
+	}
+	autoAccepted := acceptDispatchObservation(t, ctx, store, organizationID, autoAsset.ID, now,
+		"automatic-recovery-event", "automatic-recovery-delivery", strings.Repeat("e", 40))
+	autoAsset.Type = "tls-endpoint"
+	if err := store.UpsertAsset(ctx, organizationID, "admin-001", autoAsset); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.DispatchNextScanIntent(ctx, organizationID, now.Add(2*time.Minute)); !errors.Is(err, ErrDispatchRetryScheduled) {
+		t.Fatalf("unexpected internal dispatch failure was not converted to bounded recovery: %v", err)
+	}
+	var automaticAttempts int
+	if err := withTenantQuery(ctx, db, organizationID, func(tx *sql.Tx) error {
+		return tx.QueryRowContext(ctx, `SELECT count(*) FROM discovery_dispatch_attempts
+			WHERE organization_id=$1 AND observation_digest=$2 AND disposition='RETRY_SCHEDULED'`,
+			organizationID, autoAccepted.Intent.ObservationDigest).Scan(&automaticAttempts)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if automaticAttempts != 1 {
+		t.Fatalf("automatic dispatch recovery attempts=%d want=1", automaticAttempts)
+	}
+
+	asset := dispatchAsset("recovery-repo")
+	if err := store.UpsertAsset(ctx, organizationID, "admin-001", asset); err != nil {
+		t.Fatal(err)
+	}
+	accepted := acceptDispatchObservation(t, ctx, store, organizationID, asset.ID, now,
+		"recovery-event", "recovery-delivery", strings.Repeat("f", 40))
+	policy := dispatch.RecoveryPolicy{MaxAttempts: 3, BaseDelay: 5 * time.Second, MaxDelay: 20 * time.Second}
+	first, dead, err := store.RecordDispatchFailure(ctx, organizationID, accepted.Intent.ObservationDigest, now.Add(time.Minute), policy)
+	if err != nil || dead != nil || first.Number != 1 || first.Disposition != dispatch.AttemptRetryScheduled ||
+		first.NextAttemptAt == nil || !first.NextAttemptAt.Equal(now.Add(time.Minute+5*time.Second)) {
+		t.Fatalf("first recovery=%+v dead=%+v error=%v", first, dead, err)
+	}
+	if _, err := store.DispatchNextScanIntent(ctx, organizationID, now.Add(time.Minute+4*time.Second)); !errors.Is(err, ErrNoScanIntentAvailable) {
+		t.Fatalf("retry was eligible before durable schedule: %v", err)
+	}
+	second, dead, err := store.RecordDispatchFailure(ctx, organizationID, accepted.Intent.ObservationDigest, now.Add(2*time.Minute), policy)
+	if err != nil || dead != nil || second.Number != 2 || second.Disposition != dispatch.AttemptRetryScheduled {
+		t.Fatalf("second recovery=%+v dead=%+v error=%v", second, dead, err)
+	}
+	third, dead, err := store.RecordDispatchFailure(ctx, organizationID, accepted.Intent.ObservationDigest, now.Add(3*time.Minute), policy)
+	if err != nil || dead == nil || third.Number != 3 || third.Disposition != dispatch.AttemptDeadLettered ||
+		dead.State != dispatch.OutcomeDeadLettered || dead.RejectionCode != dispatch.RejectDispatchRetryExhausted {
+		t.Fatalf("final recovery=%+v dead=%+v error=%v", third, dead, err)
+	}
+	if _, _, err := store.RecordDispatchFailure(ctx, organizationID, accepted.Intent.ObservationDigest, now.Add(4*time.Minute), policy); !errors.Is(err, ErrNoScanIntentAvailable) {
+		t.Fatalf("dead-lettered intent accepted another attempt: %v", err)
+	}
+	if err := withTenantQuery(ctx, db, organizationID, func(tx *sql.Tx) error {
+		var attempts, outcomes int
+		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM discovery_dispatch_attempts
+			WHERE organization_id=$1 AND observation_digest=$2`, organizationID, accepted.Intent.ObservationDigest).Scan(&attempts); err != nil {
+			return err
+		}
+		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM discovery_scan_dispatches
+			WHERE organization_id=$1 AND observation_digest=$2 AND state='DEAD_LETTERED'`, organizationID, accepted.Intent.ObservationDigest).Scan(&outcomes); err != nil {
+			return err
+		}
+		if attempts != 3 || outcomes != 1 {
+			return fmt.Errorf("attempts=%d dead_letter_outcomes=%d", attempts, outcomes)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func testGovernedDispatchRejections(t *testing.T, ctx context.Context, store *Store, organizationID, profileID, profileVersion string, now time.Time) {
@@ -179,7 +256,7 @@ func dispatchConfig(assetID, profileID, profileVersion string) dispatch.Config {
 		EngineVersion: "0.23.0", ReportSchemaVersion: "1.4.0", DeadlineSeconds: 900}
 }
 
-func acceptDispatchObservation(t *testing.T, ctx context.Context, store *Store, organizationID, assetID string, observedAt time.Time, eventID, deliveryID, commit string) {
+func acceptDispatchObservation(t *testing.T, ctx context.Context, store *Store, organizationID, assetID string, observedAt time.Time, eventID, deliveryID, commit string) discovery.DurableAcceptance {
 	t.Helper()
 	observation := discovery.Observation{SchemaVersion: discovery.ObservationSchemaVersion, ObservationID: eventID,
 		OrganizationID: organizationID, AssetID: assetID,
@@ -190,6 +267,7 @@ func acceptDispatchObservation(t *testing.T, ctx context.Context, store *Store, 
 	if err != nil || accepted.Intent == nil {
 		t.Fatalf("accept dispatch observation=%+v error=%v", accepted, err)
 	}
+	return accepted
 }
 
 func assertDispatchedJob(t *testing.T, ctx context.Context, db *sql.DB, organizationID string, outcome dispatch.Outcome, asset execution.AssetContext, commit string) {
@@ -273,5 +351,8 @@ func assertDispatchRuntimeImmutability(t *testing.T, ctx context.Context, db *sq
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE discovery_dispatch_configs SET enabled=false WHERE organization_id=$1`, organizationID); err == nil {
 		t.Fatal("runtime role updated immutable dispatch config")
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE discovery_dispatch_attempts SET disposition='DEAD_LETTERED' WHERE organization_id=$1`, organizationID); err == nil {
+		t.Fatal("runtime role updated immutable dispatch attempts")
 	}
 }

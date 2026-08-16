@@ -53,9 +53,11 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/TRACEABILITY.md",
 		"docs/CURRENT_ARCHITECTURE_V3.html",
 		"docs/CURRENT_ARCHITECTURE_V4.html",
+		"docs/CURRENT_ARCHITECTURE_V5.html",
 		"docs/PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		"docs/adr/0058-versioned-governance-and-drift-control.md",
 		"docs/adr/0059-governed-scan-intent-dispatch.md",
+		"docs/adr/0060-authenticated-provider-ingress-and-dispatch-recovery.md",
 		".agents/skills/pqc-change-governance/SKILL.md",
 		".agents/skills/pqc-change-governance/agents/openai.yaml",
 		".agents/skills/pqc-release-validation/SKILL.md",
@@ -103,20 +105,22 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Immediate next slice:** authenticated discovery ingress and dispatch recovery",
-		"immutable intent-to-job dispatch outcomes",
+		"**Immediate next slice:** scheduled `STALE`, `MISSING`, and `RETIRED` reconciliation",
+		"provider-authenticated observation-to-job flow with immutable bounded recovery",
 		"Production qualification still required",
 	)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V4.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V4.html", architecture,
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V5.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V5.html", architecture,
 		"v"+version,
 		"CURRENT EDGE",
 		"Governed dispatcher",
+		"GitHub HTTP ingress",
+		"Retry / dead letter",
 		"ML-DSA-65 + Ed25519",
-		"External evidence",
-		"Kubernetes / OpenShift Helm",
-		"provider events describe change",
+		"Approved collectors",
+		"Kubernetes / OpenShift",
+		"provider events report change",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
 		t.Error("current architecture must use qualified status vocabulary, not an unbounded production-ready claim")
@@ -125,8 +129,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	tabbedArchitecture := readFile(t, root, "docs/PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html")
 	requireText(t, "docs/PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html", tabbedArchitecture,
 		"PQCScan Production Architecture — Current",
-		"Discovery intent dispatcher",
-		"Continuous-discovery observations, immutable intents, governed dispatch configs/outcomes, and duplicate suppression",
+		"Discovery ingress and dispatcher",
+		"Continuous-discovery HMAC ingress, immutable observations/intents, governed dispatch, bounded recovery, and duplicate suppression",
 		"Split Kubernetes and OpenShift-compatible Helm charts",
 	)
 }
@@ -154,11 +158,11 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"Native scan flow",
 		"Imported evidence flow",
 		"Current status",
-		"Governed discovery now resolves each immutable PENDING intent",
+		"Authenticated GitHub discovery now verifies and maps each delivery",
 		"A provider event is not job authority.",
 		"Locally qualified; production controller, HA, upgrade and recovery remain",
 		"Split strict-schema charts built; live platform qualification remains",
-		"Build authenticated rate-limited provider ingress plus bounded dispatch recovery",
+		"Build scheduled STALE, MISSING and RETIRED reconciliation with explicit freshness authority",
 		`[&quot;ArrowRight&quot;, &quot;ArrowLeft&quot;, &quot;Home&quot;, &quot;End&quot;]`,
 	)
 	forbidText(t, name, architecture,
@@ -174,14 +178,14 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V4.html",
+			"CURRENT_ARCHITECTURE_V5.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
 
 	todos := readFile(t, root, "TODOS.md")
 	requireText(t, "TODOS.md", todos,
-		"P1 — immediate: Authenticated discovery ingress and dispatch recovery",
+		"P1: Authenticated discovery ingress and dispatch recovery",
 		"Production identity and non-exportable custody integration",
 		"Live managed signing-provider qualification",
 		"Live Kubernetes and OpenShift qualification",
@@ -194,7 +198,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 		"Durable observation and scan-intent outbox",
 		"Governed scan-intent dispatch",
 		"Authenticated discovery ingress and dispatch recovery",
-		"Immediate next slice",
+		"Built and locally qualified",
 	)
 }
 

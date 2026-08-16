@@ -4,8 +4,12 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
+
+	"github.com/example/pqcscan/internal/discovery"
 )
 
 type databasePinger interface {
@@ -18,10 +22,19 @@ type serviceHandler struct {
 	mutex     sync.Mutex
 	checkedAt time.Time
 	ready     bool
+	discovery discoveryStatsProvider
 }
 
-func newServiceHandler(api http.Handler, pinger databasePinger) http.Handler {
-	return &serviceHandler{api: api, pinger: pinger}
+type discoveryStatsProvider interface {
+	Snapshot() discovery.IngressStats
+}
+
+func newServiceHandler(api http.Handler, pinger databasePinger, providers ...discoveryStatsProvider) http.Handler {
+	var provider discoveryStatsProvider
+	if len(providers) > 0 {
+		provider = providers[0]
+	}
+	return &serviceHandler{api: api, pinger: pinger, discovery: provider}
 }
 
 func (handler *serviceHandler) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
@@ -65,7 +78,33 @@ func (handler *serviceHandler) metrics(writer http.ResponseWriter, request *http
 			value = "1"
 		}
 		_, _ = io.WriteString(writer, "# TYPE pqcscan_api_ready gauge\npqcscan_api_ready "+value+"\n")
+		if handler.discovery != nil {
+			stats := handler.discovery.Snapshot()
+			_, _ = io.WriteString(writer, discoveryMetrics(stats))
+		}
 	}
+}
+
+func discoveryMetrics(stats discovery.IngressStats) string {
+	values := []struct {
+		name  string
+		value uint64
+	}{
+		{"accepted", stats.Accepted}, {"replayed", stats.Replayed}, {"unchanged", stats.Unchanged},
+		{"authentication_failed", stats.AuthenticationFailed}, {"rejected", stats.Rejected},
+		{"rate_limited", stats.RateLimited}, {"busy", stats.Busy}, {"unavailable", stats.Unavailable},
+	}
+	var body strings.Builder
+	for _, value := range values {
+		body.WriteString("# TYPE pqcscan_discovery_")
+		body.WriteString(value.name)
+		body.WriteString("_total counter\npqcscan_discovery_")
+		body.WriteString(value.name)
+		body.WriteString("_total ")
+		body.WriteString(strconv.FormatUint(value.value, 10))
+		body.WriteByte('\n')
+	}
+	return body.String()
 }
 
 func (handler *serviceHandler) databaseReady(parent context.Context) bool {

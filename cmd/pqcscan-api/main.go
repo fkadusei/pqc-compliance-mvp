@@ -22,6 +22,7 @@ import (
 
 	"github.com/example/pqcscan/internal/app"
 	"github.com/example/pqcscan/internal/controlplane"
+	"github.com/example/pqcscan/internal/discovery"
 	"github.com/example/pqcscan/internal/execution"
 	"github.com/example/pqcscan/internal/storage/postgres"
 	"github.com/example/pqcscan/internal/transporttls"
@@ -49,6 +50,10 @@ type serviceConfig struct {
 	compatibility         execution.CompatibilityPolicy
 	maxBodyBytes          int64
 	maxJobAttempts        uint64
+	githubDiscoveryHooks  []discovery.GitHubHook
+	discoveryMaxInFlight  int
+	discoveryRateLimit    int
+	discoveryRateWindow   time.Duration
 }
 
 func run(ctx context.Context, output io.Writer) error {
@@ -73,13 +78,35 @@ func run(ctx context.Context, output io.Writer) error {
 	if err != nil {
 		return err
 	}
+	var discoveryHandler http.Handler
+	var discoveryMetrics *discovery.HTTPIngress
+	if len(config.githubDiscoveryHooks) > 0 {
+		adapter, adapterErr := discovery.NewGitHubAdapter(config.githubDiscoveryHooks)
+		for hookIndex := range config.githubDiscoveryHooks {
+			for secretIndex := range config.githubDiscoveryHooks[hookIndex].Secret {
+				config.githubDiscoveryHooks[hookIndex].Secret[secretIndex] = 0
+			}
+		}
+		if adapterErr != nil {
+			return adapterErr
+		}
+		ingress, ingressErr := discovery.NewHTTPIngress(discovery.IngressConfig{Adapters: map[string]discovery.ProviderAdapter{"github": adapter},
+			Store: store, MaxInFlight: config.discoveryMaxInFlight, RateLimit: config.discoveryRateLimit,
+			RateWindow: config.discoveryRateWindow})
+		if ingressErr != nil {
+			return ingressErr
+		}
+		discoveryHandler = ingress
+		discoveryMetrics = ingress
+	}
 	handler, err := controlplane.NewServer(controlplane.Config{Authenticator: config.authenticator,
 		WorkloadAuthenticator: config.workloadAuthenticator, Store: store,
-		Compatibility: config.compatibility, MaxBodyBytes: config.maxBodyBytes, MaxJobAttempts: config.maxJobAttempts})
+		DiscoveryHandler: discoveryHandler, Compatibility: config.compatibility,
+		MaxBodyBytes: config.maxBodyBytes, MaxJobAttempts: config.maxJobAttempts})
 	if err != nil {
 		return err
 	}
-	server := &http.Server{Addr: config.listenAddress, Handler: newServiceHandler(handler, database), ReadHeaderTimeout: 5 * time.Second,
+	server := &http.Server{Addr: config.listenAddress, Handler: newServiceHandler(handler, database, discoveryMetrics), ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout: 20 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second,
 		MaxHeaderBytes: 32 << 10, TLSConfig: config.tlsConfig}
 
@@ -206,9 +233,31 @@ func loadConfig() (serviceConfig, error) {
 	if err != nil {
 		return serviceConfig{}, err
 	}
+	var githubHooks []discovery.GitHubHook
+	githubDiscoveryPath := strings.TrimSpace(os.Getenv("PQC_API_GITHUB_DISCOVERY_FILE"))
+	if githubDiscoveryPath != "" {
+		githubHooks, err = loadGitHubDiscoveryHooks(githubDiscoveryPath)
+		if err != nil {
+			return serviceConfig{}, err
+		}
+	}
+	discoveryMaxInFlight, err := boundedInt64Env("PQC_API_DISCOVERY_MAX_IN_FLIGHT", 32, 1, 1024)
+	if err != nil {
+		return serviceConfig{}, err
+	}
+	discoveryRateLimit, err := boundedInt64Env("PQC_API_DISCOVERY_RATE_LIMIT", 120, 1, 10000)
+	if err != nil {
+		return serviceConfig{}, err
+	}
+	discoveryRateWindowSeconds, err := boundedInt64Env("PQC_API_DISCOVERY_RATE_WINDOW_SECONDS", 60, 1, 3600)
+	if err != nil {
+		return serviceConfig{}, err
+	}
 	return serviceConfig{listenAddress: listenAddress, dsn: dsn, authenticator: authenticator,
 		workloadAuthenticator: workloadAuthenticator, tlsConfig: serverTLS, maxBodyBytes: maxBodyBytes,
-		maxJobAttempts: uint64(maxJobAttempts),
+		maxJobAttempts: uint64(maxJobAttempts), githubDiscoveryHooks: githubHooks,
+		discoveryMaxInFlight: int(discoveryMaxInFlight), discoveryRateLimit: int(discoveryRateLimit),
+		discoveryRateWindow: time.Duration(discoveryRateWindowSeconds) * time.Second,
 		compatibility: execution.CompatibilityPolicy{
 			ResultSchemaVersions: splitList(envOrDefault("PQC_API_RESULT_SCHEMA_VERSIONS", execution.ResultSchemaVersion)),
 			ReportSchemaVersions: splitList(envOrDefault("PQC_API_REPORT_SCHEMA_VERSIONS", "1.4.0")),
