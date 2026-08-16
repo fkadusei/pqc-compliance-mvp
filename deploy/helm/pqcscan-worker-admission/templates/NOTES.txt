@@ -1,4 +1,4 @@
-The cluster-scoped PQCScan worker signature policy was rendered.
+The cluster-scoped PQCScan worker, controller, and collector signature policies were rendered.
 
 This chart does not install policy-controller. Before installation, independently
 qualify a controller distribution that supports Cosign v3 OCI 1.1 bundle

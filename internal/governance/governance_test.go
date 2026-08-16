@@ -61,6 +61,8 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V10.html",
 		"docs/CURRENT_ARCHITECTURE_V11.html",
 		"docs/CURRENT_ARCHITECTURE_V12.html",
+		"docs/CURRENT_ARCHITECTURE_V13.html",
+		"docs/CURRENT_ARCHITECTURE_V14.html",
 		"docs/PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		"docs/adr/0058-versioned-governance-and-drift-control.md",
 		"docs/adr/0059-governed-scan-intent-dispatch.md",
@@ -71,6 +73,8 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/adr/0064-authenticated-repository-collector-runner.md",
 		"docs/adr/0065-collector-telemetry-and-governed-recovery.md",
 		"docs/adr/0066-distributed-ingress-rate-and-webhook-secret-rotation.md",
+		"docs/adr/0067-discovery-workload-packaging-and-enrollment-handoff.md",
+		"docs/adr/0068-keyless-discovery-image-release-and-admission.md",
 		".agents/skills/pqc-change-governance/SKILL.md",
 		".agents/skills/pqc-change-governance/agents/openai.yaml",
 		".agents/skills/pqc-release-validation/SKILL.md",
@@ -118,20 +122,20 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** signed discovery image publication, approved enrollment, and live multi-replica recovery qualification",
-		"**Immediate next slice:** add signed collector/controller release and admission contracts, then run the packaged workloads against local Kubernetes with generated mTLS enrollment and failure drills",
+		"**Current development edge:** publish and independently admit signed discovery images, then qualify approved enrollment and live multi-replica recovery",
+		"**Immediate next slice:** publish both immutable discovery image digests from an approved tag, verify live admission, and run local Kubernetes with generated mTLS enrollment and bounded failure drills",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V13.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V13.html", architecture,
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V14.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V14.html", architecture,
 		"Version "+version,
 		"CURRENT EDGE",
+		"Release authority",
+		"Admission gate",
 		"Workload enrollment",
-		"Controller replicas",
-		"Collector replicas",
-		"Signed release, approved enrollment, and live high-availability qualification",
+		"Publish signed images, enroll generated mTLS identities, and exercise live high availability",
 		"Private-key bodies prohibited",
 		"cannot become GREEN",
 	)
@@ -172,14 +176,14 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"Native scan flow",
 		"Imported evidence flow",
 		"Current status",
-		"strict multi-replica Helm packaging are built",
+		"role-bound keyless release/admission contracts are built",
 		"A provider event is not job authority.",
 		"Authenticated single-cycle discovery controller with tenant/digest verification",
 		"Split strict-schema charts built; live platform qualification remains",
 		"built and locally qualified through migration 018",
 		"Authenticated GitHub repository collector runner with server-selected authority, exact broker redemption, provenance, bounded egress and immutable closed coverage",
 		"Integrate concrete production webhook-secret custody with authenticated rotation, revocation telemetry and audit correlation",
-		"Publish and admit signed collector/controller images; qualify approved enrollment, broker identity, multiple-replica HA, upgrades and recovery",
+		"Publish and independently admit the signed collector/controller images; qualify approved enrollment, broker identity, multiple-replica HA, upgrades and recovery",
 		`[&quot;ArrowRight&quot;, &quot;ArrowLeft&quot;, &quot;Home&quot;, &quot;End&quot;]`,
 	)
 	forbidText(t, name, architecture,
@@ -196,7 +200,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V13.html",
+			"CURRENT_ARCHITECTURE_V14.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}

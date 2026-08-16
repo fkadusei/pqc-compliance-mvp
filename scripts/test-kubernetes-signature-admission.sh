@@ -39,10 +39,15 @@ for webhook_configuration in \
     exit 1
   fi
 done
-if [[ "$(kubectl get clusterimagepolicy pqcscan-worker-release-signature -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}' 2>/dev/null)" != "True" ]]; then
-  echo "pqcscan-worker-release-signature is not Ready" >&2
-  exit 1
-fi
+for policy_name in \
+  pqcscan-worker-release-signature \
+  pqcscan-controller-release-signature \
+  pqcscan-collector-release-signature; do
+  if [[ "$(kubectl get clusterimagepolicy "$policy_name" -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}' 2>/dev/null)" != "True" ]]; then
+    echo "$policy_name is not Ready" >&2
+    exit 1
+  fi
+done
 if [[ "$(kubectl get clusterimagepolicy pqcscan-worker-release-signature -o jsonpath='{.spec.authorities[0].signatureFormat}' 2>/dev/null)" != "bundle" ]]; then
   echo "pqcscan-worker-release-signature must require the Cosign v3 bundle format" >&2
   exit 1

@@ -1,4 +1,6 @@
-# Signed worker image releases
+# Signed workload image releases
+
+The worker keeps its existing release identity. A separate closed release matrix publishes `pqcscan-controller` and `pqcscan-collector` from the same approved version tags, using fixed role Dockerfiles and repositories. Each discovery role receives its own immutable digest, SBOM, provenance, and signed `pqcscan.workload.role` claim so admission cannot silently broaden or swap workload authority.
 
 PQCScan publishes the worker as a multi-architecture OCI image only from version tags already contained in `main`. The release workflow builds Linux AMD64 and ARM64 images, attaches an SPDX SBOM and maximum BuildKit provenance, pushes the manifest list to GHCR, signs its exact digest with short-lived GitHub Actions OIDC authority, and immediately verifies the digest, workflow identity, tag ref, repository, and source commit.
 
@@ -64,5 +66,7 @@ and issuer `https://token.actions.githubusercontent.com`. It also verifies signe
 BuildKit stores the SBOM and provenance as OCI attestations referenced by the signed manifest list. Signing the manifest-list digest therefore protects the descriptors that select those attestations. Review the attached SBOM, materials, platforms, and builder information before promotion.
 
 ## Current boundary
+
+Discovery images use `make verify-discovery-image` with `IMAGE_REF`, `RELEASE_TAG`, and `RELEASE_COMMIT`. The verifier accepts only the fixed controller or collector repository at a lowercase SHA-256 digest, derives the expected role, and binds it to `release-discovery-images.yml` at the exact tag. No discovery digest is documented as published until the tag workflow and independent verification complete.
 
 This slice supplies the fail-closed GHCR build/sign/verify pipeline, the independently verified `v0.25.0` development image, and a human/CI verification command. The separate Kubernetes overlay now enforces the Cosign v3 signing bundle and has passed local private-registry admission; it does not yet package a production policy-controller or Helm/OpenShift release, mirror artifacts for an air gap, retain an offline Sigstore trust root, or qualify a production release. GitHub artifact attestations are not a required control because GitHub documents private-repository support as an Enterprise Cloud feature; the OCI-native BuildKit and Cosign path remains portable.

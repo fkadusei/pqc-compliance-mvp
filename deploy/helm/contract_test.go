@@ -69,13 +69,16 @@ func TestWorkerChartSchemaClosesSecurityValues(t *testing.T) {
 	}
 }
 
-func TestAdmissionChartPinsOneClosedReleaseAuthority(t *testing.T) {
+func TestAdmissionChartPinsClosedRoleSpecificReleaseAuthorities(t *testing.T) {
 	policy := readHelmFile(t, "pqcscan-worker-admission", "templates", "cluster-image-policy.yaml")
 	for _, required := range []string{
 		"mode: enforce",
 		`glob: "ghcr.io/fkadusei/pqcscan-worker**"`,
+		`glob: "ghcr.io/fkadusei/pqcscan-controller**"`,
+		`glob: "ghcr.io/fkadusei/pqcscan-collector**"`,
 		"issuer: https://token.actions.githubusercontent.com",
 		"release-worker-image\\.yml@refs/tags/v[0-9]+\\.[0-9]+\\.[0-9]+$",
+		"release-discovery-images\\.yml@refs/tags/v[0-9]+\\.[0-9]+\\.[0-9]+$",
 		"signatureFormat: bundle",
 		"predicateType: https://sigstore.dev/cosign/sign/v1",
 	} {
@@ -89,7 +92,10 @@ func TestAdmissionChartPinsOneClosedReleaseAuthority(t *testing.T) {
 		}
 	}
 	if got := strings.Count(policy, "- name: github-actions-release-workflow"); got != 1 {
-		t.Fatalf("admission chart must contain exactly one release authority, got %d", got)
+		t.Fatalf("admission chart must contain exactly one worker release authority, got %d", got)
+	}
+	if got := strings.Count(policy, "- name: github-actions-discovery-release-workflow"); got != 2 {
+		t.Fatalf("admission chart must contain one closed authority per discovery role, got %d", got)
 	}
 }
 
