@@ -115,7 +115,7 @@ func TestDiscoveryWorkloadChartKeepsIndependentIdentityAndHA(t *testing.T) {
 		"identitySecretProviderClass: pqcscan-controller-identity",
 		"identitySecretProviderClass: pqcscan-collector-identity",
 		"identitySecretProviderClass: pqcscan-collector-broker-identity",
-		"mode: secretsStore", "issuerKind: Issuer", "duration: 1h", "renewBefore: 20m",
+		"mode: secretsStore", "brokerServerIssuerName: \"\"", "issuerKind: Issuer", "duration: 1h", "renewBefore: 20m",
 	} {
 		if !strings.Contains(values, required) {
 			t.Errorf("discovery values missing %q", required)
@@ -164,6 +164,7 @@ func TestDiscoveryCertManagerIdentityModeIsRoleBound(t *testing.T) {
 		"csi.cert-manager.io/key-size: \"384\"", "csi.cert-manager.io/key-usages: \"client auth\"",
 		"csi.cert-manager.io/reuse-private-key: \"false\"", "discovery-controllers", "repository-collectors",
 		"credential-brokers", "csi.cert-manager.io/key-usages: \"server auth\"",
+		"identity.certManager.brokerServerIssuerName", "client and broker server issuers must be distinct",
 	} {
 		if !strings.Contains(deployment, required) {
 			t.Errorf("cert-manager deployment contract missing %q", required)
@@ -173,7 +174,7 @@ func TestDiscoveryCertManagerIdentityModeIsRoleBound(t *testing.T) {
 		"kind: CertificateRequestPolicy", "resources: [\"certificaterequests\"]", "verbs: [\"create\"]",
 		"resources: [\"certificaterequestpolicies\"]", "verbs: [\"use\"]", "cr.username",
 		"isCA: false", "usages: [\"client auth\"]", "minDuration:", "maxDuration:",
-		"usages: [\"server auth\"]",
+		"usages: [\"server auth\"]", "$brokerServerIssuerName",
 		"privateKey: {algorithm: ECDSA, minSize: 384, maxSize: 384}",
 	} {
 		if !strings.Contains(policy, required) {

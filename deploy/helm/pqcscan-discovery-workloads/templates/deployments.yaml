@@ -6,6 +6,8 @@
 {{- if ne .Values.broker.image.repository "ghcr.io/fkadusei/pqcscan-collector-broker" }}{{ fail "broker image repository is fixed" }}{{ end -}}
 {{- if eq .Values.identity.mode "certManagerCSI" -}}
 {{- $issuerName := required "identity.certManager.issuerName is required in certManagerCSI mode" .Values.identity.certManager.issuerName -}}
+{{- $brokerServerIssuerName := required "identity.certManager.brokerServerIssuerName is required in certManagerCSI mode" .Values.identity.certManager.brokerServerIssuerName -}}
+{{- if eq $issuerName $brokerServerIssuerName }}{{ fail "client and broker server issuers must be distinct" }}{{ end -}}
 {{- $organizationID := required "identity.certManager.organizationID is required in certManagerCSI mode" .Values.identity.certManager.organizationID -}}
 {{- end -}}
 apiVersion: apps/v1
@@ -242,7 +244,7 @@ spec:
             driver: csi.cert-manager.io
             readOnly: true
             volumeAttributes:
-              csi.cert-manager.io/issuer-name: {{ .Values.identity.certManager.issuerName | quote }}
+              csi.cert-manager.io/issuer-name: {{ .Values.identity.certManager.brokerServerIssuerName | quote }}
               csi.cert-manager.io/issuer-kind: {{ .Values.identity.certManager.issuerKind | quote }}
               csi.cert-manager.io/issuer-group: {{ .Values.identity.certManager.issuerGroup | quote }}
               csi.cert-manager.io/uri-sans: {{ printf "spiffe://%s/organizations/%s/credential-brokers/%s" .Values.identity.certManager.trustDomain .Values.identity.certManager.organizationID .Values.broker.identitySubject | quote }}

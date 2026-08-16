@@ -8,7 +8,7 @@
     "tls": {
       "certificate_file": "/run/pqcscan-private/tls.crt",
       "private_key_file": "/run/pqcscan-private/tls.key",
-      "server_ca_file": "/run/pqcscan-private/server-ca.pem",
+      "server_ca_file": "/run/pqcscan-private/ca.crt",
       "server_name": "pqcscan-api.example",
       "expected_spiffe_id": "spiffe://pqcscan.example/control-plane/api",
       "reload_interval_seconds": 30,
@@ -24,7 +24,7 @@
     "tls": {
       "certificate_file": "/run/pqcscan-private/tls.crt",
       "private_key_file": "/run/pqcscan-private/tls.key",
-      "server_ca_file": "/run/pqcscan-private/broker-ca.pem",
+      "server_ca_file": "/run/pqcscan-private/ca.crt",
       "server_name": "pqcscan-collector-broker.example",
       "expected_spiffe_id": "spiffe://pqcscan.example/credential-brokers/repository-collector",
       "reload_interval_seconds": 30,

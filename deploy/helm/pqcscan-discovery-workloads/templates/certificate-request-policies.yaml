@@ -1,5 +1,7 @@
 {{- if eq .Values.identity.mode "certManagerCSI" }}
 {{- $issuerName := required "identity.certManager.issuerName is required in certManagerCSI mode" .Values.identity.certManager.issuerName -}}
+{{- $brokerServerIssuerName := required "identity.certManager.brokerServerIssuerName is required in certManagerCSI mode" .Values.identity.certManager.brokerServerIssuerName -}}
+{{- if eq $issuerName $brokerServerIssuerName }}{{ fail "client and broker server issuers must be distinct" }}{{ end -}}
 {{- $organizationID := required "identity.certManager.organizationID is required in certManagerCSI mode" .Values.identity.certManager.organizationID -}}
 {{- if ne .Values.platformProfile "kubernetes" }}{{ fail "certManagerCSI mode is not qualified for the OpenShift profile" }}{{ end -}}
 {{- $controllerServiceAccount := include "pqcscan-discovery.controllerName" . -}}
@@ -233,7 +235,7 @@ spec:
     privateKey: {algorithm: ECDSA, minSize: 384, maxSize: 384}
   selector:
     issuerRef:
-      name: {{ $issuerName | quote }}
+      name: {{ $brokerServerIssuerName | quote }}
       kind: {{ .Values.identity.certManager.issuerKind | quote }}
       group: {{ .Values.identity.certManager.issuerGroup | quote }}
     namespace:

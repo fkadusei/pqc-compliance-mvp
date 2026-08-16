@@ -8,7 +8,7 @@
     "tls": {
       "certificate_file": "/run/pqcscan-private/tls.crt",
       "private_key_file": "/run/pqcscan-private/tls.key",
-      "server_ca_file": "/run/pqcscan-private/server-ca.pem",
+      "server_ca_file": "/run/pqcscan-private/ca.crt",
       "server_name": "control-plane.pqcscan.example",
       "expected_spiffe_id": "spiffe://pqcscan.example/control-plane/api",
       "reload_interval_seconds": 30,

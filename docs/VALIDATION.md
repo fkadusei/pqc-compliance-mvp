@@ -1,5 +1,11 @@
 # Validation Record
 
+## Split client and broker-server issuer authority - 2026-08-16
+
+The discovery chart now requires distinct client and broker-server cert-manager Issuer names and rejects missing or equal values. Controller, collector, and broker outbound CSI volumes select the client issuer; only the broker listener volume and server-only CertificateRequestPolicy select the broker-server issuer. The disposable Vault profile uses separate signing paths and roles: client authentication only for the shared workload client path, and server authentication only with credential-broker URI restriction for the broker listener path.
+
+`make test-helm-package`, the focused `deploy/helm` Go tests, shell syntax validation, and `git diff --check` passed. The Docker Desktop external Vault drill issued two fresh controller client certificates plus one exact broker server certificate, verified chain, SPIFFE URI, public-key binding and EKU purpose, rejected the revoked client certificate against the current CRL, withheld a certificate during signer outage, cleaned up, and found no Kubernetes Secret. This qualifies the split local signing authority and public issuance behavior only. No real application Pod consumed a CSI mount; exact application enrollment synchronization, automatic renewal, application revocation consumption, signer recovery, production CA custody, HA, and platform qualification remain open.
+
 ## Version 0.38.0 broker image release and exact admission contract - 2026-08-16
 
 Extended the tag-only discovery image workflow, independent verifier, and fail-closed admission package from two roles to the controller, collector, and collector-broker. Each role retains a fixed repository, fixed Dockerfile, role claim, immutable manifest-list digest, Linux AMD64/ARM64 build, SPDX SBOM, maximum provenance, GitHub OIDC keyless signature, and exact workflow-at-tag authority. Discovery admission now uses an exact repository plus `@sha256:` boundary for every role. This closes the prior possibility that the collector repository prefix glob could also match `pqcscan-collector-broker`. Admission proves image provenance only and grants no workload, tenant, run, credential, network, policy, or posture authority.

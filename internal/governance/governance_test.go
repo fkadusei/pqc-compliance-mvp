@@ -141,21 +141,20 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
 		"**Current development edge:** mount externally issued node-generated identities into real controller, collector, and broker workloads and bind them to exact application enrollment",
-		"**Immediate next slice:** qualify all three identity mounts, automatic renewal, application trust/revocation handling, signer recovery, and role-confusion denial without Kubernetes Secret key storage",
+		"**Immediate next slice:** run all three real applications with their CSI identities, synchronize exact enrollment, and qualify automatic renewal, application trust/revocation handling, signer recovery, and role-confusion denial without Kubernetes Secret key storage",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V25.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V25.html", architecture,
-		"Version "+version,
-		"CURRENT EDGE",
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V26.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V26.html", architecture,
+		"POST-0.38.0 DEVELOPMENT EDGE",
 		"External local PKI",
 		"Digest-pinned Vault",
-		"v0.38.0",
-		"pqcscan-collector-broker@sha256:",
-		"All three admitted",
-		"Admission authenticates provenance only",
+		"Client authority",
+		"Broker server authority",
+		"Missing or equal issuer names fail Helm rendering",
+		"not real workload execution or production qualification",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
 		t.Error("current architecture must use qualified status vocabulary, not an unbounded production-ready claim")
@@ -219,7 +218,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V25.html",
+			"CURRENT_ARCHITECTURE_V26.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
