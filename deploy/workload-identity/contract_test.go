@@ -82,6 +82,30 @@ func TestLocalApproverPolicyContract(t *testing.T) {
 	}
 }
 
+func TestLocalVaultPKIContract(t *testing.T) {
+	script := read(t, "../../scripts/test-local-vault-pki.sh")
+	for _, required := range []string{
+		`hashicorp/vault@sha256:4e33b126a59c0c333b76fb4e894722462659a6bec7c48c9ee8cea56fccfd2569`,
+		`"docker-desktop"`, `--network kind`, `--tmpfs /vault/tls:`,
+		`serviceaccounts/token`, `system:auth-delegator`, `disable_local_ca_jwt=true`,
+		`serviceAccountRef:`, `audiences: ["$vault_audience"]`,
+		`path: pki/sign/pqcscan-workload`, `allowed_uri_sans="spiffe://pqcscan.example/organizations/*"`,
+		`policies=pqcscan-cert-sign`, `key_type=ec key_bits=384`, `require_cn=false`,
+		`-keyout /dev/null`, `--for=condition=Ready`, `pki/revoke`, `-crl_check`,
+		`unset reviewer_jwt`, `unset root_token`, `[REDACTED_JWT]`, `[REDACTED_VAULT_TOKEN]`,
+		`signer outage unexpectedly produced a certificate`, `unexpectedly created a Kubernetes Secret`,
+	} {
+		if !strings.Contains(script, required) {
+			t.Fatalf("Vault PKI drill missing %q", required)
+		}
+	}
+	for _, forbidden := range []string{`kind: Secret`, `tls-skip-verify`, `VAULT_SKIP_VERIFY`, `allow_any_name=true`, `latest`} {
+		if strings.Contains(script, forbidden) {
+			t.Fatalf("Vault PKI drill contains forbidden setting %q", forbidden)
+		}
+	}
+}
+
 func read(t *testing.T, path string) string {
 	t.Helper()
 	b, err := os.ReadFile(path)

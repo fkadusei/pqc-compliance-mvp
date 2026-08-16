@@ -1,5 +1,15 @@
 # Validation Record
 
+## Version 0.36.0 external local Vault PKI - 2026-08-16
+
+The Docker Desktop live drill ran digest-pinned Vault 1.21.4 as an external process on the `kind` network with verified generated TLS and tmpfs state. Vault created an internal ECDSA P-384 evaluation CA, authenticated the exact cert-manager ServiceAccount and issuer audience through Kubernetes auth, used a separate short-lived TokenReview credential, and restricted the resulting five-minute token to one PKI signing path. The URI-only role required ECDSA P-384 client identities with a one-hour maximum.
+
+Two approved public PEM CSRs produced independently verified certificates with distinct public keys and serials. OpenSSL verified each chain and exact SPIFFE URI. Revoking the first public serial updated the public CRL and caused CRL-aware verification to reject it. Removing the Vault process caused a subsequent approved request to remain without a certificate. The disposable namespace, bindings, container and temporary public artifacts were removed, and no Kubernetes Secret existed. Generated test leaf keys were directed to `/dev/null`; CA custody stayed inside disposable Vault memory; diagnostics applied bounded PEM/JWT/Vault-token/bearer redaction.
+
+This locally qualifies the external issuer path, reissuance freshness, public CRL behavior and outage closure. It does not qualify CSI-mounted leaf-key delivery, exact application enrollment, automatic renewal, application revocation consumption, signer recovery, Vault HA/audit/unseal/backup/HSM custody, OpenShift, or production deployment. ADR 0074 records the boundary.
+
+After the live drill, `make test-governance`, `make test-local`, `make test-platform-builds`, `make test-workload-identity`, `make test-certificate-lifecycle`, `make test-deployment-policy`, `make test-helm-package`, `go vet ./...`, `go mod tidy -diff`, and `git diff --check` passed. The full listener-dependent suites ran outside the restricted command sandbox; the live Vault drill ran against the local Docker Desktop Kubernetes cluster.
+
 ## Version 0.35.0 pinned certificate approver policy - 2026-08-16
 
 Pinned approver-policy v0.27.0 and its chart archive SHA-256 in a Docker-Desktop-only profile. The live verifier confirmed two ready replicas, an exact cert-manager Issuer/ClusterIssuer signer list, and no unbounded all-issuer policy. A disposable drill rendered and applied the current strict chart, submitted only public PEM CSRs, approved the exact controller URI, denied the same controller ServiceAccount when it requested the collector URI, and confirmed that the approved request received no certificate while the external issuer was absent. OpenSSL directed generated leaf keys immediately to `/dev/null`; no private key was persisted or logged. Temporary resources were removed.

@@ -1,6 +1,6 @@
 # High-Level Design
 
-For the governing invariants and synchronized state, start with the [Project Charter](PROJECT_CHARTER.md), [Current Status](STATUS.md), and [Traceability](TRACEABILITY.md). Open [Current Architecture V21](CURRENT_ARCHITECTURE_V21.html) for the compact completed-local/current-edge/planned-enterprise flow, or [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html) for separate system, native scan, imported evidence, and status views. Earlier current-state diagrams, including V3 through V20, remain historical snapshots.
+For the governing invariants and synchronized state, start with the [Project Charter](PROJECT_CHARTER.md), [Current Status](STATUS.md), and [Traceability](TRACEABILITY.md). Open [Current Architecture V22](CURRENT_ARCHITECTURE_V22.html) for the compact completed-local/current-edge/planned-enterprise flow, or [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html) for separate system, native scan, imported evidence, and status views. Earlier current-state diagrams, including V3 through V21, remain historical snapshots.
 
 ## Purpose and scope
 

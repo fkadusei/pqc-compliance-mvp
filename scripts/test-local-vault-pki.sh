@@ -1,0 +1,407 @@
+#!/bin/sh
+set -eu
+
+vault_image="hashicorp/vault@sha256:4e33b126a59c0c333b76fb4e894722462659a6bec7c48c9ee8cea56fccfd2569"
+vault_container="pqcscan-vault-local"
+vault_service="pqcscan-vault-local"
+namespace="pqcscan-vault-pki-test"
+release="pqcscan-vault-pki-test"
+issuer="pqcscan-external-pki"
+organization="example-org"
+vault_auth_service_account="pqcscan-vault-auth"
+vault_auth_role="pqcscan-cert-manager"
+vault_audience="vault://pqcscan-local"
+helm_version="v3.21.4"
+platform="$(go env GOOS)-$(go env GOARCH)"
+helm_binary=".cache/tools/helm-${helm_version}/${platform}/helm"
+temporary="$(mktemp -d)"
+rendered="$temporary/role-policy.yaml"
+vault_transport_ca="$temporary/vault-transport-ca.pem"
+kubernetes_ca="$temporary/kubernetes-ca.pem"
+pki_ca="$temporary/pki-ca.pem"
+phase="preflight"
+progress() { phase="$1"; printf 'Vault PKI phase: %s\n' "$phase"; }
+
+cleanup() {
+  status=$?
+  kubectl delete -f "$rendered" --ignore-not-found --wait=false >/dev/null 2>&1 || true
+  kubectl delete clusterrolebinding "${release}-vault-token-review" --ignore-not-found --wait=false >/dev/null 2>&1 || true
+  kubectl delete namespace "$namespace" --ignore-not-found --wait=false >/dev/null 2>&1 || true
+  docker rm -f "$vault_container" >/dev/null 2>&1 || true
+  rm -rf "$temporary"
+  if [ "$status" -ne 0 ]; then printf 'Vault PKI drill failed during phase %s\n' "$phase" >&2; fi
+}
+trap cleanup EXIT HUP INT TERM
+
+if [ ! -x "$helm_binary" ]; then printf 'pinned Helm is missing; run make install-helm first\n' >&2; exit 1; fi
+context="$(kubectl config current-context)"
+if [ "$context" != "docker-desktop" ]; then printf 'refusing Vault PKI development test on Kubernetes context %s\n' "$context" >&2; exit 1; fi
+if kubectl get namespace "$namespace" >/dev/null 2>&1; then printf 'refusing to reuse existing namespace %s\n' "$namespace" >&2; exit 1; fi
+if docker inspect "$vault_container" >/dev/null 2>&1; then printf 'refusing to reuse existing container %s\n' "$vault_container" >&2; exit 1; fi
+
+root_token="$(openssl rand -hex 32)"
+progress vault-start
+docker run --detach --rm --name "$vault_container" \
+  --hostname "$vault_service" --network kind --cap-add=IPC_LOCK \
+  --publish 127.0.0.1:18200:8200 \
+  --tmpfs /vault/tls:rw,noexec,nosuid,nodev,mode=0777 \
+  --env "VAULT_DEV_ROOT_TOKEN_ID=$root_token" \
+  "$vault_image" server -dev -dev-tls -dev-tls-cert-dir=/vault/tls \
+  -dev-listen-address=0.0.0.0:8200 >/dev/null
+
+for attempt in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+  if docker exec "$vault_container" test -f /vault/tls/vault-ca.pem >/dev/null 2>&1; then break; fi
+  sleep 1
+done
+if ! docker exec "$vault_container" test -f /vault/tls/vault-ca.pem >/dev/null 2>&1; then
+  printf 'Vault TLS development endpoint did not become ready\n' >&2
+  exit 1
+fi
+docker exec "$vault_container" cat /vault/tls/vault-ca.pem > "$vault_transport_ca"
+chmod 0444 "$vault_transport_ca"
+curl --fail --silent --show-error --cacert "$vault_transport_ca" https://127.0.0.1:18200/v1/sys/health >/dev/null
+
+vault() {
+  docker exec \
+    --env VAULT_ADDR=https://127.0.0.1:8200 \
+    --env VAULT_CACERT=/vault/tls/vault-ca.pem \
+    --env "VAULT_TOKEN=$root_token" \
+    "$vault_container" vault "$@"
+}
+vault_quiet() {
+  if vault "$@" >/dev/null; then
+    return 0
+  else
+    code=$?
+  fi
+  printf 'Vault operation failed with code %s during phase %s\n' "$code" "$phase" >&2
+  return "$code"
+}
+
+progress vault-pki
+vault_quiet secrets enable -path=pki pki
+vault_quiet secrets tune -max-lease-ttl=24h pki
+vault_quiet write pki/root/generate/internal common_name="PQCScan Local Evaluation CA" ttl=24h key_type=ec key_bits=384
+vault_quiet write pki/roles/pqcscan-workload \
+  allowed_uri_sans="spiffe://pqcscan.example/organizations/*" \
+  allow_any_name=false enforce_hostnames=false require_cn=false \
+  key_type=ec key_bits=384 \
+  client_flag=true server_flag=false max_ttl=1h
+printf '%s\n' \
+  'path "pki/sign/pqcscan-workload" {' \
+  '  capabilities = ["update"]' \
+  '}' | docker exec -i \
+    --env VAULT_ADDR=https://127.0.0.1:8200 \
+    --env VAULT_CACERT=/vault/tls/vault-ca.pem \
+    --env "VAULT_TOKEN=$root_token" \
+  "$vault_container" vault policy write pqcscan-cert-sign - >/dev/null
+
+progress kubernetes-auth
+kubectl create namespace "$namespace" >/dev/null
+cat <<EOF | kubectl apply -f - >/dev/null
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: $vault_auth_service_account
+  namespace: $namespace
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: ${release}-vault-token-review
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: system:auth-delegator
+subjects:
+  - kind: ServiceAccount
+    name: $vault_auth_service_account
+    namespace: $namespace
+EOF
+kubectl config view --raw --minify -o jsonpath='{.clusters[0].cluster.certificate-authority-data}' | base64 --decode > "$kubernetes_ca"
+docker exec -i "$vault_container" sh -c 'umask 077; cat > /tmp/kubernetes-ca.pem' < "$kubernetes_ca"
+vault_quiet auth enable kubernetes
+reviewer_jwt="$(kubectl create token "$vault_auth_service_account" --namespace "$namespace" --duration 10m)"
+if ! docker exec \
+  --env VAULT_ADDR=https://127.0.0.1:8200 \
+  --env VAULT_CACERT=/vault/tls/vault-ca.pem \
+  --env "VAULT_TOKEN=$root_token" \
+  --env "PQCSCAN_REVIEWER_JWT=$reviewer_jwt" \
+  "$vault_container" sh -c \
+  'vault write auth/kubernetes/config kubernetes_host=https://desktop-control-plane:6443 kubernetes_ca_cert=@/tmp/kubernetes-ca.pem disable_local_ca_jwt=true token_reviewer_jwt="$PQCSCAN_REVIEWER_JWT" >/dev/null 2>&1'; then
+  unset reviewer_jwt
+  printf 'Vault Issuer failed closed: VAULT_TOKEN_REVIEW_CONFIGURATION_FAILED\n' >&2
+  exit 1
+fi
+unset reviewer_jwt
+vault_quiet write "auth/kubernetes/role/$vault_auth_role" \
+  "bound_service_account_names=$vault_auth_service_account" \
+  "bound_service_account_namespaces=$namespace" \
+  "audience=$vault_audience" \
+  policies=pqcscan-cert-sign token_ttl=5m token_max_ttl=5m
+vault read -field=certificate pki/cert/ca > "$pki_ca"
+chmod 0444 "$pki_ca"
+
+progress issuer-install
+vault_ip="$(docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$vault_container")"
+case "$vault_ip" in 172.19.*) ;; *) printf 'unexpected Vault container address\n' >&2; exit 1 ;; esac
+vault_ca_bundle="$(base64 < "$vault_transport_ca" | tr -d '\n')"
+cat <<EOF | kubectl apply -f - >/dev/null
+apiVersion: v1
+kind: Service
+metadata:
+  name: $vault_service
+  namespace: $namespace
+spec:
+  ports:
+    - name: https
+      port: 8200
+      targetPort: 8200
+---
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata:
+  name: $vault_service
+  namespace: $namespace
+  labels:
+    kubernetes.io/service-name: $vault_service
+addressType: IPv4
+ports:
+  - name: https
+    protocol: TCP
+    port: 8200
+endpoints:
+  - addresses: ["$vault_ip"]
+    conditions: {ready: true}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: $vault_auth_service_account
+  namespace: $namespace
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: ${release}-vault-token-review
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: system:auth-delegator
+subjects:
+  - kind: ServiceAccount
+    name: $vault_auth_service_account
+    namespace: $namespace
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: ${release}-vault-token-request
+  namespace: $namespace
+rules:
+  - apiGroups: [""]
+    resources: ["serviceaccounts/token"]
+    resourceNames: ["$vault_auth_service_account"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: ${release}-vault-token-request
+  namespace: $namespace
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: ${release}-vault-token-request
+subjects:
+  - kind: ServiceAccount
+    name: cert-manager
+    namespace: cert-manager
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: $issuer
+  namespace: $namespace
+spec:
+  vault:
+    server: https://${vault_service}:8200
+    path: pki/sign/pqcscan-workload
+    caBundle: $vault_ca_bundle
+    auth:
+      kubernetes:
+        mountPath: /v1/auth/kubernetes
+        role: $vault_auth_role
+        serviceAccountRef:
+          name: $vault_auth_service_account
+          audiences: ["$vault_audience"]
+EOF
+
+if ! token_response="$(printf '{"apiVersion":"authentication.k8s.io/v1","kind":"TokenRequest","spec":{"audiences":["%s"],"expirationSeconds":600}}' "$vault_audience" | \
+  kubectl --as=system:serviceaccount:cert-manager:cert-manager create --raw \
+  "/api/v1/namespaces/${namespace}/serviceaccounts/${vault_auth_service_account}/token" -f - 2>/dev/null)"; then
+  printf 'Vault Issuer failed closed: CERT_MANAGER_TOKEN_REQUEST_DENIED\n' >&2
+  exit 1
+fi
+test_jwt="$(printf '%s' "$token_response" | jq -er '.status.token')"
+unset token_response
+if ! docker exec \
+  --env VAULT_ADDR=https://127.0.0.1:8200 \
+  --env VAULT_CACERT=/vault/tls/vault-ca.pem \
+  --env "PQCSCAN_TEST_JWT=$test_jwt" \
+  "$vault_container" sh -c \
+  'vault write auth/kubernetes/login role=pqcscan-cert-manager jwt="$PQCSCAN_TEST_JWT" >/dev/null 2>&1'; then
+  unset test_jwt
+  printf 'Vault Issuer failed closed: VAULT_KUBERNETES_AUTH_PREFLIGHT_DENIED\n' >&2
+  exit 1
+fi
+unset test_jwt
+
+export HELM_CONFIG_HOME="$PWD/.cache/helm/config" HELM_CACHE_HOME="$PWD/.cache/helm/cache" HELM_DATA_HOME="$PWD/.cache/helm/data"
+"$helm_binary" template "$release" deploy/helm/pqcscan-discovery-workloads \
+  --namespace "$namespace" --set namespace.create=false \
+  --set-string controller.image.digest=sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa \
+  --set-string collector.image.digest=sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa \
+  --set identity.mode=certManagerCSI --set identity.certManager.issuerName="$issuer" \
+  --set identity.certManager.organizationID="$organization" \
+  --show-only templates/service-accounts.yaml \
+  --show-only templates/certificate-request-policies.yaml > "$rendered"
+kubectl apply -f "$rendered" >/dev/null
+issuer_ready=false
+for attempt in 1 2 3 4 5 6 7 8 9 10; do
+  if [ "$(kubectl -n "$namespace" get "issuer/$issuer" -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}' 2>/dev/null)" = "True" ]; then
+    issuer_ready=true
+    break
+  fi
+  sleep 2
+done
+if [ "$issuer_ready" != true ]; then
+  issuer_message="$(kubectl -n "$namespace" get "issuer/$issuer" -o jsonpath='{.status.conditions[?(@.type=="Ready")].message}' 2>/dev/null || true)"
+  case "$issuer_message" in
+    *x509*|*certificate*) code=VAULT_TRANSPORT_TRUST_FAILED ;;
+    *connect*|*refused*|*timeout*|*no\ such\ host*) code=VAULT_UNAVAILABLE ;;
+    *403*|*permission*|*denied*|*login*) code=VAULT_KUBERNETES_AUTH_DENIED ;;
+    *) code=VAULT_ISSUER_NOT_READY ;;
+  esac
+  printf 'Vault Issuer failed closed: %s\n' "$code" >&2
+  exit 1
+fi
+
+progress certificate-issuance
+controller_service_account="${release}-pqcscan-controller"
+controller_uri="spiffe://pqcscan.example/organizations/${organization}/discovery-controllers/discovery-controller-001"
+
+create_request() {
+  name="$1"
+  csr_file="$2"
+  openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:secp384r1 -nodes \
+    -keyout /dev/null -subj / -addext "subjectAltName=URI:${controller_uri}" \
+    -out "$csr_file" 2>/dev/null
+  csr="$(base64 < "$csr_file" | tr -d '\n')"
+  cat <<EOF | kubectl --as="system:serviceaccount:${namespace}:${controller_service_account}" create -f - >/dev/null
+apiVersion: cert-manager.io/v1
+kind: CertificateRequest
+metadata:
+  name: $name
+  namespace: $namespace
+spec:
+  request: $csr
+  duration: 1h
+  isCA: false
+  usages: ["client auth"]
+  issuerRef:
+    name: $issuer
+    kind: Issuer
+    group: cert-manager.io
+EOF
+}
+
+issue_and_verify() {
+  name="$1"
+  csr_file="$temporary/${name}.csr.pem"
+  cert_file="$temporary/${name}.cert.pem"
+  progress "${name}-create"
+  create_request "$name" "$csr_file"
+  kubectl -n "$namespace" wait "certificaterequest/$name" --for=condition=Approved --timeout=15s >/dev/null
+  progress "${name}-sign"
+  if ! kubectl -n "$namespace" wait "certificaterequest/$name" --for=condition=Ready --timeout=20s >/dev/null; then
+    request_status="$(kubectl -n "$namespace" get "certificaterequest/$name" -o json 2>/dev/null || true)"
+    reasons="$(printf '%s' "$request_status" | jq -r '[.status.conditions[]?.reason] | join(",")' 2>/dev/null || true)"
+    messages="$(printf '%s' "$request_status" | jq -r '[.status.conditions[]?.message] | join(" ")' 2>/dev/null || true)"
+    event_reasons="$(kubectl -n "$namespace" get events --field-selector "involvedObject.kind=CertificateRequest,involvedObject.name=$name" -o json 2>/dev/null | jq -r '[.items[]?.reason] | unique | join(",")' 2>/dev/null || true)"
+    event_messages="$(kubectl -n "$namespace" get events --field-selector "involvedObject.kind=CertificateRequest,involvedObject.name=$name" -o json 2>/dev/null | jq -r '[.items[]? | select(.reason == "SigningError") | .message] | unique | join(" ")' 2>/dev/null || true)"
+    unset request_status
+    diagnostic="$reasons $messages $event_reasons $event_messages"
+    case "$diagnostic" in
+      *permission*|*denied*|*403*) code=VAULT_SIGNING_AUTHORITY_DENIED ;;
+      *"no handler for route"*|*"unsupported path"*) code=VAULT_SIGNING_PATH_UNAVAILABLE ;;
+      *"allowed_uri_sans"*|*"URI SAN"*|*"uri_sans"*) code=VAULT_ROLE_REJECTED_URI_SAN ;;
+      *"common name"*|*"common_name"*) code=VAULT_ROLE_REJECTED_COMMON_NAME ;;
+      *"certificate request contains fields beyond those allowed"*) code=VAULT_ROLE_REJECTED_CSR_FIELDS ;;
+      *"failed to login"*|*"Kubernetes auth"*) code=VAULT_KUBERNETES_LOGIN_FAILED ;;
+      *URI*|*uri*|*subject*|*name*) code=VAULT_ROLE_REJECTED_IDENTITY ;;
+      *VaultError*) code=VAULT_SIGNING_FAILED ;;
+      *Denied*) code=REQUEST_POLICY_DENIED ;;
+      *) code=CERTIFICATE_NOT_READY ;;
+    esac
+    case "$event_reasons" in
+      ""|WaitingForApproval) ;;
+      *) printf 'certificate issuance event class: %s\n' "$event_reasons" >&2 ;;
+    esac
+    safe_detail="$(printf '%s' "$event_messages" | tr '\n\r' '  ' | sed -E \
+      -e 's/-----BEGIN [^-]+-----.*-----END [^-]+-----/[REDACTED_PEM]/g' \
+      -e 's/eyJ[A-Za-z0-9_.-]{20,}/[REDACTED_JWT]/g' \
+      -e 's/hvs\.[A-Za-z0-9_-]+/[REDACTED_VAULT_TOKEN]/g' \
+      -e 's/([Tt]oken|[Bb]earer|jwt)[=: ][^ ,;]+/\1=[REDACTED]/g' | cut -c1-1000)"
+    if [ -n "$safe_detail" ]; then
+      printf 'certificate issuance detail (redacted): %s\n' "$safe_detail" >&2
+    fi
+    unset reasons messages event_reasons event_messages diagnostic safe_detail
+    printf 'certificate issuance failed closed: %s\n' "$code" >&2
+    exit 1
+  fi
+  progress "${name}-verify"
+  kubectl -n "$namespace" get certificaterequest "$name" -o jsonpath='{.status.certificate}' | base64 --decode > "$cert_file"
+  openssl verify -CAfile "$pki_ca" "$cert_file" >/dev/null
+  openssl x509 -in "$cert_file" -noout -ext subjectAltName | grep -F "URI:${controller_uri}" >/dev/null
+  cert_public="$(openssl x509 -in "$cert_file" -pubkey -noout | openssl pkey -pubin -outform DER 2>/dev/null | openssl dgst -sha384)"
+  csr_public="$(openssl req -in "$csr_file" -pubkey -noout | openssl pkey -pubin -outform DER 2>/dev/null | openssl dgst -sha384)"
+  if [ "$cert_public" != "$csr_public" ]; then printf 'issued certificate public key does not match request\n' >&2; exit 1; fi
+}
+
+issue_and_verify issued-controller-1
+issue_and_verify issued-controller-2
+serial_one="$(openssl x509 -in "$temporary/issued-controller-1.cert.pem" -noout -serial | cut -d= -f2)"
+serial_two="$(openssl x509 -in "$temporary/issued-controller-2.cert.pem" -noout -serial | cut -d= -f2)"
+key_one="$(openssl x509 -in "$temporary/issued-controller-1.cert.pem" -pubkey -noout | openssl pkey -pubin -outform DER 2>/dev/null | openssl dgst -sha384)"
+key_two="$(openssl x509 -in "$temporary/issued-controller-2.cert.pem" -pubkey -noout | openssl pkey -pubin -outform DER 2>/dev/null | openssl dgst -sha384)"
+if [ "$serial_one" = "$serial_two" ] || [ "$key_one" = "$key_two" ]; then printf 'reissuance did not produce fresh public identity\n' >&2; exit 1; fi
+
+progress certificate-revocation
+vault_serial_one="$(printf '%s' "$serial_one" | sed -E 's/(..)/\1:/g; s/:$//')"
+vault_quiet write pki/revoke "serial_number=$vault_serial_one"
+unset vault_serial_one
+curl --fail --silent --show-error --cacert "$vault_transport_ca" https://127.0.0.1:18200/v1/pki/crl/pem > "$temporary/pki.crl.pem"
+if openssl verify -crl_check -CAfile "$pki_ca" -CRLfile "$temporary/pki.crl.pem" "$temporary/issued-controller-1.cert.pem" >/dev/null 2>&1; then
+  printf 'revoked certificate still verified against current CRL\n' >&2
+  exit 1
+fi
+
+docker rm -f "$vault_container" >/dev/null
+unset root_token
+progress signer-outage
+create_request signer-outage "$temporary/signer-outage.csr.pem"
+kubectl -n "$namespace" wait certificaterequest/signer-outage --for=condition=Approved --timeout=30s >/dev/null
+sleep 5
+if kubectl -n "$namespace" get certificaterequest signer-outage -o json | jq -e '.status.certificate != null and .status.certificate != ""' >/dev/null; then
+  printf 'signer outage unexpectedly produced a certificate\n' >&2
+  exit 1
+fi
+if kubectl -n "$namespace" get secrets -o name | grep . >/dev/null; then
+  printf 'local signer test unexpectedly created a Kubernetes Secret\n' >&2
+  exit 1
+fi
+
+printf 'external Vault PKI issued two fresh exact-role certificates, published revocation, failed closed on outage, and created no Kubernetes Secret.\n'
