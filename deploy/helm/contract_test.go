@@ -109,8 +109,10 @@ func TestDiscoveryWorkloadChartKeepsIndependentIdentityAndHA(t *testing.T) {
 	for _, required := range []string{
 		"replicas: 2", "repository: ghcr.io/fkadusei/pqcscan-controller",
 		"repository: ghcr.io/fkadusei/pqcscan-collector", "digest: \"\"",
+		"repository: ghcr.io/fkadusei/pqcscan-collector-broker",
 		"identitySecretProviderClass: pqcscan-controller-identity",
 		"identitySecretProviderClass: pqcscan-collector-identity",
+		"identitySecretProviderClass: pqcscan-collector-broker-identity",
 		"mode: secretsStore", "issuerKind: Issuer", "duration: 1h", "renewBefore: 20m",
 	} {
 		if !strings.Contains(values, required) {
@@ -141,8 +143,8 @@ func TestDiscoveryWorkloadChartKeepsIndependentIdentityAndHA(t *testing.T) {
 	}
 
 	budgets := readHelmFile(t, "pqcscan-discovery-workloads", "templates", "disruption-budgets.yaml")
-	if strings.Count(budgets, "kind: PodDisruptionBudget") != 2 || strings.Count(budgets, "minAvailable: 1") != 2 {
-		t.Fatal("discovery workloads require separate disruption budgets")
+	if strings.Count(budgets, "kind: PodDisruptionBudget") != 3 || strings.Count(budgets, "minAvailable: 1") != 3 {
+		t.Fatal("discovery workloads require three separate disruption budgets")
 	}
 	policy := readHelmFile(t, "pqcscan-discovery-workloads", "templates", "network-policies.yaml")
 	for _, forbidden := range []string{"0.0.0.0/0", "::/0", "namespaceSelector: {}", "podSelector: {}"} {
@@ -159,6 +161,7 @@ func TestDiscoveryCertManagerIdentityModeIsRoleBound(t *testing.T) {
 		"driver: csi.cert-manager.io", "csi.cert-manager.io/key-algorithm: ECDSA",
 		"csi.cert-manager.io/key-size: \"384\"", "csi.cert-manager.io/key-usages: \"client auth\"",
 		"csi.cert-manager.io/reuse-private-key: \"false\"", "discovery-controllers", "repository-collectors",
+		"credential-brokers", "csi.cert-manager.io/key-usages: \"server auth\"",
 	} {
 		if !strings.Contains(deployment, required) {
 			t.Errorf("cert-manager deployment contract missing %q", required)
@@ -168,13 +171,14 @@ func TestDiscoveryCertManagerIdentityModeIsRoleBound(t *testing.T) {
 		"kind: CertificateRequestPolicy", "resources: [\"certificaterequests\"]", "verbs: [\"create\"]",
 		"resources: [\"certificaterequestpolicies\"]", "verbs: [\"use\"]", "cr.username",
 		"isCA: false", "usages: [\"client auth\"]", "minDuration:", "maxDuration:",
+		"usages: [\"server auth\"]",
 		"privateKey: {algorithm: ECDSA, minSize: 384, maxSize: 384}",
 	} {
 		if !strings.Contains(policy, required) {
 			t.Errorf("certificate approval contract missing %q", required)
 		}
 	}
-	for _, forbidden := range []string{"kind: Secret", "server auth", "cert sign", "isCA: true", "system:authenticated"} {
+	for _, forbidden := range []string{"kind: Secret", "cert sign", "isCA: true", "system:authenticated"} {
 		if strings.Contains(policy, forbidden) {
 			t.Errorf("certificate approval contract contains forbidden %q", forbidden)
 		}

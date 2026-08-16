@@ -13,6 +13,18 @@ spec:
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
+  name: {{ include "pqcscan-discovery.brokerName" . }}
+  namespace: {{ .Release.Namespace }}
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: pqcscan-collector-broker
+      app.kubernetes.io/instance: {{ .Release.Name | quote }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
   name: {{ include "pqcscan-discovery.collectorName" . }}
   namespace: {{ .Release.Namespace }}
 spec:

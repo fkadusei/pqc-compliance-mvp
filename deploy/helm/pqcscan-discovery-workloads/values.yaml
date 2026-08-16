@@ -39,6 +39,18 @@ collector:
   identitySecretProviderClass: pqcscan-collector-identity
   identitySubject: repository-collector-001
 
+broker:
+  replicas: 2
+  image:
+    repository: ghcr.io/fkadusei/pqcscan-collector-broker
+    digest: ""
+    pullPolicy: IfNotPresent
+  existingConfigMap: pqcscan-collector-broker-config
+  identitySecretProviderClass: pqcscan-collector-broker-identity
+  clientIdentitySecretProviderClass: pqcscan-collector-broker-client-identity
+  serverIdentitySecretProviderClass: pqcscan-collector-broker-server-identity
+  identitySubject: credential-broker-001
+
 network:
   controlPlanePort: 8443
   credentialBrokerPort: 8444

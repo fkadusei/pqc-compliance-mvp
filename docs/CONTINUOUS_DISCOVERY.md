@@ -1,6 +1,6 @@
 # Continuous discovery foundation
 
-PQCScan now has a cloud-free reference boundary, strict GitHub HMAC HTTP intake, PostgreSQL-coordinated tenant/integration admission, versioned webhook-secret references with bounded overlap, durable PostgreSQL observations/intents, a governed dispatcher, bounded immutable retry/dead-letter recovery, an administrator-governed scheduled visibility lifecycle, a separately authenticated supervised controller, and an authenticated GitHub repository/ref collector runner. Migrations 017 through 022 preserve tenant isolation, source provenance, immutable run authority, closed coverage, and secret-free distributed rate state. Production collector/broker packaging and peer identity, authenticated telemetry/recovery, concrete production webhook-secret custody/rotation operations, live GitHub qualification, controller production qualification, and broader collectors remain open.
+PQCScan now has a cloud-free reference boundary, strict GitHub HMAC HTTP intake, PostgreSQL-coordinated tenant/integration admission, versioned webhook-secret references with bounded overlap, durable PostgreSQL observations/intents, a governed dispatcher, bounded immutable retry/dead-letter recovery, an administrator-governed scheduled visibility lifecycle, a separately authenticated supervised controller, and an authenticated GitHub repository/ref collector runner. Migrations 017 through 022 preserve tenant isolation, source provenance, immutable run authority, closed coverage, and secret-free distributed rate state. Controller, collector, and broker packaging plus the broker peer boundary are built and render-qualified. Broker signing/admission, approved live issuance, non-exportable App custody, authenticated telemetry/recovery, concrete production webhook-secret custody/rotation operations, live GitHub qualification, controller production qualification, and broader collectors remain open.
 
 ## Data flow
 
@@ -68,7 +68,7 @@ The runtime role can only `SELECT` and `INSERT` observations/intents. It cannot 
 ## Requirements still open
 
 - Production qualification of controller issuer/enrollment, signed packaging, authenticated telemetry, multi-replica HA, upgrade, database-failover, and recovery.
-- Production collector/broker packaging and peer identity, approved workload issuance, authenticated telemetry transport, HA, and live GitHub qualification.
+- Broker signing/admission and non-exportable App custody, approved live workload issuance, authenticated telemetry transport, HA, and live GitHub qualification.
 - Additional organization-approved collector implementations and risk-based frequency defaults.
 - Concrete production webhook-secret custody, authenticated rotation/emergency revocation, authenticated metrics, and audit correlation. The provider-neutral contract and evaluation-only development file path are built; no production fallback exists.
 - Deployment, certificate, KMS/HSM, container, Kubernetes, CI/CD, CMDB, and signed-external-observation adapters.

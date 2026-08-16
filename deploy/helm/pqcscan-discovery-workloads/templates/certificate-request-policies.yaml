@@ -4,10 +4,14 @@
 {{- if ne .Values.platformProfile "kubernetes" }}{{ fail "certManagerCSI mode is not qualified for the OpenShift profile" }}{{ end -}}
 {{- $controllerServiceAccount := include "pqcscan-discovery.controllerName" . -}}
 {{- $collectorServiceAccount := include "pqcscan-discovery.collectorName" . -}}
+{{- $brokerServiceAccount := include "pqcscan-discovery.brokerName" . -}}
 {{- $controllerPolicy := include "pqcscan-discovery.controllerPolicyName" . -}}
 {{- $collectorPolicy := include "pqcscan-discovery.collectorPolicyName" . -}}
+{{- $brokerClientPolicy := include "pqcscan-discovery.brokerClientPolicyName" . -}}
+{{- $brokerServerPolicy := include "pqcscan-discovery.brokerServerPolicyName" . -}}
 {{- $controllerURI := printf "spiffe://%s/organizations/%s/discovery-controllers/%s" .Values.identity.certManager.trustDomain $organizationID .Values.controller.identitySubject -}}
 {{- $collectorURI := printf "spiffe://%s/organizations/%s/repository-collectors/%s" .Values.identity.certManager.trustDomain $organizationID .Values.collector.identitySubject -}}
+{{- $brokerURI := printf "spiffe://%s/organizations/%s/credential-brokers/%s" .Values.identity.certManager.trustDomain $organizationID .Values.broker.identitySubject -}}
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
@@ -46,6 +50,20 @@ roleRef:
 subjects:
   - kind: ServiceAccount
     name: {{ $collectorServiceAccount }}
+    namespace: {{ .Release.Namespace }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ printf "%s-broker-certificate-request" .Release.Name | trunc 63 | trimSuffix "-" }}
+  namespace: {{ .Release.Namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ printf "%s-certificate-request" .Release.Name | trunc 63 | trimSuffix "-" }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ $brokerServiceAccount }}
     namespace: {{ .Release.Namespace }}
 ---
 apiVersion: policy.cert-manager.io/v1alpha1
@@ -144,5 +162,103 @@ roleRef:
 subjects:
   - kind: ServiceAccount
     name: {{ $collectorServiceAccount }}
+    namespace: {{ .Release.Namespace }}
+---
+apiVersion: policy.cert-manager.io/v1alpha1
+kind: CertificateRequestPolicy
+metadata:
+  name: {{ $brokerClientPolicy }}
+spec:
+  allowed:
+    uris:
+      values: [{{ $brokerURI | quote }}]
+      required: true
+      validations:
+        - rule: {{ printf "self == '%s' && cr.username == 'system:serviceaccount:%s:%s'" $brokerURI .Release.Namespace $brokerServiceAccount | quote }}
+          message: request must be the exact enrolled broker identity created by its own service account
+    isCA: false
+    usages: ["client auth"]
+  constraints:
+    minDuration: {{ .Values.identity.certManager.duration }}
+    maxDuration: {{ .Values.identity.certManager.duration }}
+    privateKey: {algorithm: ECDSA, minSize: 384, maxSize: 384}
+  selector:
+    issuerRef:
+      name: {{ $issuerName | quote }}
+      kind: {{ .Values.identity.certManager.issuerKind | quote }}
+      group: {{ .Values.identity.certManager.issuerGroup | quote }}
+    namespace:
+      matchNames: [{{ .Release.Namespace | quote }}]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ $brokerClientPolicy }}
+rules:
+  - apiGroups: ["policy.cert-manager.io"]
+    resources: ["certificaterequestpolicies"]
+    resourceNames: [{{ $brokerClientPolicy | quote }}]
+    verbs: ["use"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ $brokerClientPolicy }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ $brokerClientPolicy }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ $brokerServiceAccount }}
+    namespace: {{ .Release.Namespace }}
+---
+apiVersion: policy.cert-manager.io/v1alpha1
+kind: CertificateRequestPolicy
+metadata:
+  name: {{ $brokerServerPolicy }}
+spec:
+  allowed:
+    uris:
+      values: [{{ $brokerURI | quote }}]
+      required: true
+      validations:
+        - rule: {{ printf "self == '%s' && cr.username == 'system:serviceaccount:%s:%s'" $brokerURI .Release.Namespace $brokerServiceAccount | quote }}
+          message: request must be the exact enrolled broker server identity created by its own service account
+    isCA: false
+    usages: ["server auth"]
+  constraints:
+    minDuration: {{ .Values.identity.certManager.duration }}
+    maxDuration: {{ .Values.identity.certManager.duration }}
+    privateKey: {algorithm: ECDSA, minSize: 384, maxSize: 384}
+  selector:
+    issuerRef:
+      name: {{ $issuerName | quote }}
+      kind: {{ .Values.identity.certManager.issuerKind | quote }}
+      group: {{ .Values.identity.certManager.issuerGroup | quote }}
+    namespace:
+      matchNames: [{{ .Release.Namespace | quote }}]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ $brokerServerPolicy }}
+rules:
+  - apiGroups: ["policy.cert-manager.io"]
+    resources: ["certificaterequestpolicies"]
+    resourceNames: [{{ $brokerServerPolicy | quote }}]
+    verbs: ["use"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ $brokerServerPolicy }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ $brokerServerPolicy }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ $brokerServiceAccount }}
     namespace: {{ .Release.Namespace }}
 {{- end }}

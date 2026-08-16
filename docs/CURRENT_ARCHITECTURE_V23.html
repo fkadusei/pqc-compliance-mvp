@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PQCScan Current Architecture V23</title>
+  <style>
+    :root{color-scheme:dark;--bg:#08111f;--panel:#101d31;--line:#4777a8;--built:#35c985;--local:#f4bf4f;--plan:#71829a;--text:#edf5ff;--muted:#a9b8ca}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,sans-serif}.wrap{max-width:1220px;margin:auto;padding:30px}h1{margin:0 0 6px;font-size:30px}p{color:var(--muted)}.legend{display:flex;gap:18px;flex-wrap:wrap;margin:18px 0}.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}.flow{display:grid;grid-template-columns:repeat(4,1fr);gap:15px;align-items:stretch}.box{background:var(--panel);border:1px solid #28415f;border-radius:12px;padding:16px;min-height:145px}.built{border-top:4px solid var(--built)}.local{border-top:4px solid var(--local)}.planned{border-top:4px solid var(--plan)}h2{font-size:17px;margin:0 0 9px}.arrow{color:var(--line);font-weight:700;text-align:center;font-size:25px;grid-column:1/-1}.identity{display:grid;grid-template-columns:1.1fr 1.9fr;gap:15px;margin-top:16px}.roles{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.small{font-size:13px;color:var(--muted)}code{color:#b8e3ff}.guard{margin-top:16px;padding:15px;border:1px solid #7a5b22;background:#211b0d;border-radius:12px}.footer{margin-top:18px;color:var(--muted);font-size:13px}@media(max-width:850px){.flow,.identity,.roles{grid-template-columns:1fr}}
+  </style>
+</head>
+<body><main class="wrap">
+  <h1>PQCScan current production architecture - V23</h1><p><strong>Version 0.37.0 · CURRENT EDGE</strong></p>
+  <p>Current implementation flow, Data flows, External local PKI, and the broker workload-identity packaging boundary. The Digest-pinned Vault path remains evaluation-only. No Kubernetes Secret contains a key. Exact application enrollment remains the current edge. This is not a production-qualification claim.</p>
+  <div class="legend"><span><i class="dot" style="background:var(--built)"></i>Built/tested</span><span><i class="dot" style="background:var(--local)"></i>Locally or render qualified</span><span><i class="dot" style="background:var(--plan)"></i>Planned/unqualified</span></div>
+  <section class="flow">
+    <article class="box built"><h2>1. Governed administration</h2><p>Organizations, people owners, assets, relationships, schedules, policies and exact collector scope.</p></article>
+    <article class="box built"><h2>2. Discovery control plane</h2><p>Authenticated provider intake, reconciliation, forced-RLS PostgreSQL, immutable intents, dispatch, jobs and audit.</p></article>
+    <article class="box built"><h2>3. Discovery workloads</h2><p>Controller reconciles schedules. Collector obtains a server-selected run and uploads normalized observations. Broker redeems only exact run authority.</p></article>
+    <article class="box built"><h2>4. Deterministic scan engine</h2><p>Read-only inventory, normalized findings/CBOM, versioned policy, coverage-aware RED/YELLOW/GREEN/GRAY, JSON/HTML.</p></article>
+    <div class="arrow">governed authority → bounded work → normalized evidence → deterministic posture</div>
+  </section>
+  <section class="identity">
+    <article class="box local"><h2>External workload identity path</h2><p>cert-manager CSI generates each ECDSA P-384 leaf key on the node. Approver policy binds the exact issuer, namespace, ServiceAccount, SPIFFE URI, usages and one-hour lifetime. The disposable Vault path signs CSRs without a Kubernetes Secret.</p><p class="small">Vault dev custody is evaluation-only. Real application mounts and lifecycle enforcement are not yet qualified.</p></article>
+    <div class="roles">
+      <article class="box local"><h2>Controller</h2><code>discovery-controllers/{id}</code><p>Client-auth only. Independent image, ServiceAccount and policy.</p></article>
+      <article class="box local"><h2>Collector</h2><code>repository-collectors/{id}</code><p>Client-auth only. Broker access is exact-run and mTLS bound.</p></article>
+      <article class="box local"><h2>Collector broker</h2><code>credential-brokers/{id}</code><p>New V23 render package. Separate server-only and client-only certificates, internal Service, collector-only ingress, control-plane egress.</p></article>
+    </div>
+  </section>
+  <div class="guard"><strong>Fail-closed boundary:</strong> the broker has no provider egress and no production App-signing custody in this contract. Its image is not yet signed/admitted, and the local Vault role does not yet qualify its server-only leaf. Missing issuance, enrollment, trust, revocation data, or custody keeps the workload unavailable and cannot create GREEN posture.</div>
+  <section class="flow" style="margin-top:16px">
+    <article class="box planned"><h2>Next 1</h2><p>Extend the controlled external issuer for the exact broker request and mount identities into all three real applications.</p></article>
+    <article class="box planned"><h2>Next 2</h2><p>Synchronize fingerprint enrollment and prove renewal, revocation consumption, signer outage/recovery and cross-role denial.</p></article>
+    <article class="box planned"><h2>Next 3</h2><p>Add non-exportable GitHub App custody and reviewed exact provider egress.</p></article>
+    <article class="box planned"><h2>Next 4</h2><p>Release, sign, admit and exercise multi-replica broker rollout and failure recovery.</p></article>
+  </section>
+  <p class="footer">Source of truth: PROJECT_CHARTER.md, STATUS.md, HLD.md, LLD.md, THREAT_MODEL.md, TRACEABILITY.md and ADR 0075. Earlier architecture files remain historical snapshots.</p>
+</main></body></html>
