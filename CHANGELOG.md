@@ -6,7 +6,7 @@
 - Bound signatures and independent verification to exact source, commit, release ref, workflow identity, and workload role; rejected mutable, alternate-repository, malformed, and role-confused references.
 - Extended the cluster admission chart with separate enforce-mode controller and collector policies while preserving the independently governed worker policy and values-closed authority.
 - Added ADR 0068, Current Architecture V14, tests, and synchronized architecture, threat, status, traceability, TODO, roadmap, validation, and operations documentation.
-- Publishing, live admission, approved enrollment, broker peer identity, and multi-replica failure/recovery remain unqualified.
+- Published and independently verified signed controller and collector digests from `v0.31.0`; live admission, approved enrollment, broker peer identity, and multi-replica failure/recovery remain unqualified.
 
 ## 0.30.0 - 2026-08-16
 
