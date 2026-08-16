@@ -142,19 +142,19 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** extend the joint lifecycle to the broker's independent client/server identities and application trust-revocation behavior",
-		"**Immediate next slice:** qualify broker dual-purpose CSI renewal with exact purpose authority, then application revocation and signer/database recovery without Kubernetes Secret key storage",
+		"**Current development edge:** enforce application-visible identity revocation and bounded dependency recovery without broadening workload authority",
+		"**Immediate next slice:** qualify running-application revocation consumption, then signer/API/database/broker outage and recovery without Kubernetes Secret key storage",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V30.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V30.html", architecture,
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V31.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V31.html", architecture,
 		"POST-0.38.0 DEVELOPMENT EDGE",
-		"Continuity evidence",
-		"Closed authority",
-		"Broker lifecycle",
-		"Broker rotation, application revocation, provider credentials, HA, and production qualification remain open",
+		"Purpose separation",
+		"Closed proof",
+		"Application revocation",
+		"Revocation enforcement, recovery, HA, and production qualification remain open",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
 		t.Error("current architecture must use qualified status vocabulary, not an unbounded production-ready claim")
@@ -201,7 +201,7 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"built and locally qualified through migration 018",
 		"Authenticated GitHub repository collector runner with server-selected authority, exact broker redemption, provenance, bounded egress and immutable closed coverage",
 		"Integrate concrete production webhook-secret custody with authenticated rotation, revocation telemetry and audit correlation",
-		"Extend the locally qualified controller/collector live CSI lifecycle to broker client/server renewal",
+		"Qualify running-application revocation consumption, signer/API/database/broker recovery",
 		`[&quot;ArrowRight&quot;, &quot;ArrowLeft&quot;, &quot;Home&quot;, &quot;End&quot;]`,
 	)
 	forbidText(t, name, architecture,
@@ -218,7 +218,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V30.html",
+			"CURRENT_ARCHITECTURE_V31.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}

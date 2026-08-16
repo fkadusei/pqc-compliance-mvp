@@ -112,8 +112,10 @@ func TestLocalCSIServiceLifecycleContract(t *testing.T) {
 	for _, required := range []string{
 		`PQC_API_MTLS_IDENTITIES_FILE`, `PQC_API_TLS_CLIENT_CA_FILE`,
 		`/identity/tls.crt`, `/identity/tls.key`, `host.docker.internal`,
-		`(.identities | length) == 5`, `(.identities | length) == 3`,
+		`(.identities | length) == 6`, `(.identities | length) == 3`,
 		`controller did not reconnect after CSI rotation`,
+		`broker did not use renewed server and control-plane client identities`,
+		`/client/tls.key`, `/server/tls.key`,
 		`running workloads did not continue after old enrollment removal`,
 		`BEGIN (RSA |EC |)PRIVATE KEY`,
 	} {
@@ -126,6 +128,24 @@ func TestLocalCSIServiceLifecycleContract(t *testing.T) {
 	} {
 		if strings.Contains(script, forbidden) {
 			t.Fatalf("live CSI service lifecycle contains forbidden key-custody operation %q", forbidden)
+		}
+	}
+}
+
+func TestCollectorBrokerProbeIsClosedAndSecretSafe(t *testing.T) {
+	probe := read(t, "../../scripts/helpers/collector-broker-probe/main.go")
+	for _, required := range []string{
+		`MinVersion: tls.VersionTLS13`, `Proxy: nil`, `http.StatusForbidden`,
+		`payload.Error != "not_authorized"`, `broker_mtls_authorization_denied`,
+		`fmt.Fprintln(os.Stderr, "collector broker probe failed")`,
+	} {
+		if !strings.Contains(probe, required) {
+			t.Fatalf("collector broker probe missing %q", required)
+		}
+	}
+	for _, forbidden := range []string{`fmt.Println(encoded)`, `InsecureSkipVerify`, `AccessToken`} {
+		if strings.Contains(probe, forbidden) {
+			t.Fatalf("collector broker probe contains unsafe output or TLS bypass %q", forbidden)
 		}
 	}
 }
