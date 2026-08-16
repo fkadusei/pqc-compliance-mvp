@@ -94,6 +94,7 @@ func TestLocalVaultPKIContract(t *testing.T) {
 		`-keyout /dev/null`, `--for=condition=Ready`, `pki/revoke`, `-crl_check`,
 		`unset reviewer_jwt`, `unset root_token`, `[REDACTED_JWT]`, `[REDACTED_VAULT_TOKEN]`,
 		`signer outage unexpectedly produced a certificate`, `unexpectedly created a Kubernetes Secret`,
+		`./scripts/test-local-csi-service-lifecycle.sh`, `csi.cert-manager.io/renew-before: 59m`,
 	} {
 		if !strings.Contains(script, required) {
 			t.Fatalf("Vault PKI drill missing %q", required)
@@ -102,6 +103,29 @@ func TestLocalVaultPKIContract(t *testing.T) {
 	for _, forbidden := range []string{`kind: Secret`, `tls-skip-verify`, `VAULT_SKIP_VERIFY`, `allow_any_name=true`, `latest`} {
 		if strings.Contains(script, forbidden) {
 			t.Fatalf("Vault PKI drill contains forbidden setting %q", forbidden)
+		}
+	}
+}
+
+func TestLocalCSIServiceLifecycleContract(t *testing.T) {
+	script := read(t, "../../scripts/test-local-csi-service-lifecycle.sh")
+	for _, required := range []string{
+		`PQC_API_MTLS_IDENTITIES_FILE`, `PQC_API_TLS_CLIENT_CA_FILE`,
+		`/identity/tls.crt`, `/identity/tls.key`, `host.docker.internal`,
+		`(.identities | length) == 5`, `(.identities | length) == 3`,
+		`controller did not reconnect after CSI rotation`,
+		`running workloads did not continue after old enrollment removal`,
+		`BEGIN (RSA |EC |)PRIVATE KEY`,
+	} {
+		if !strings.Contains(script, required) {
+			t.Fatalf("live CSI service lifecycle missing %q", required)
+		}
+	}
+	for _, forbidden := range []string{
+		`kubectl create secret`, `kind: Secret`, `kubectl cp /identity/tls.key`,
+	} {
+		if strings.Contains(script, forbidden) {
+			t.Fatalf("live CSI service lifecycle contains forbidden key-custody operation %q", forbidden)
 		}
 	}
 }

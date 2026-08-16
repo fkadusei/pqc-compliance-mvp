@@ -48,6 +48,8 @@ env GOCACHE="$PWD/.cache/go-build" GOOS=linux GOARCH="$node_arch" CGO_ENABLED=0 
 env GOCACHE="$PWD/.cache/go-build" GOOS=linux GOARCH="$node_arch" CGO_ENABLED=0 go build -trimpath -o "$temporary/pqcscan-collector" ./cmd/pqcscan-collector
 env GOCACHE="$PWD/.cache/go-build" GOOS=linux GOARCH="$node_arch" CGO_ENABLED=0 go build -trimpath -o "$temporary/pqcscan-collector-broker" ./cmd/pqcscan-collector-broker
 env GOCACHE="$PWD/.cache/go-build" go build -trimpath -o "$temporary/pqcscan-enrollment-projector" ./cmd/pqcscan-enrollment-projector
+env GOCACHE="$PWD/.cache/go-build" go build -trimpath -o "$temporary/pqcscan-api" ./cmd/pqcscan-api
+env GOCACHE="$PWD/.cache/go-build" go build -trimpath -o "$temporary/pqcscan-db" ./cmd/pqcscan-db
 
 root_token="$(openssl rand -hex 32)"
 progress vault-start
@@ -350,7 +352,7 @@ spec:
         - name: controller
           image: $holder_image
           imagePullPolicy: IfNotPresent
-          command: ["sleep", "300"]
+          command: ["sleep", "900"]
           securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: ["ALL"]}}
           volumeMounts: [{name: identity, mountPath: /identity, readOnly: true}, {name: executable, mountPath: /work}]
       volumes:
@@ -370,7 +372,7 @@ spec:
               csi.cert-manager.io/key-encoding: PKCS8
               csi.cert-manager.io/key-usages: client auth
               csi.cert-manager.io/duration: 1h
-              csi.cert-manager.io/renew-before: 20m
+              csi.cert-manager.io/renew-before: 59m
               csi.cert-manager.io/reuse-private-key: "false"
               csi.cert-manager.io/certificate-file: tls.crt
               csi.cert-manager.io/privatekey-file: tls.key
@@ -392,7 +394,7 @@ spec:
         - name: collector
           image: $holder_image
           imagePullPolicy: IfNotPresent
-          command: ["sleep", "300"]
+          command: ["sleep", "900"]
           securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: ["ALL"]}}
           volumeMounts: [{name: identity, mountPath: /identity, readOnly: true}, {name: executable, mountPath: /work}]
       volumes:
@@ -412,7 +414,7 @@ spec:
               csi.cert-manager.io/key-encoding: PKCS8
               csi.cert-manager.io/key-usages: client auth
               csi.cert-manager.io/duration: 1h
-              csi.cert-manager.io/renew-before: 20m
+              csi.cert-manager.io/renew-before: 59m
               csi.cert-manager.io/reuse-private-key: "false"
               csi.cert-manager.io/certificate-file: tls.crt
               csi.cert-manager.io/privatekey-file: tls.key
@@ -434,7 +436,7 @@ spec:
         - name: broker
           image: $holder_image
           imagePullPolicy: IfNotPresent
-          command: ["sleep", "300"]
+          command: ["sleep", "900"]
           securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: ["ALL"]}}
           volumeMounts: [{name: client, mountPath: /client, readOnly: true}, {name: server, mountPath: /server, readOnly: true}, {name: executable, mountPath: /work}]
       volumes:
@@ -454,7 +456,7 @@ spec:
               csi.cert-manager.io/key-encoding: PKCS8
               csi.cert-manager.io/key-usages: client auth
               csi.cert-manager.io/duration: 1h
-              csi.cert-manager.io/renew-before: 20m
+              csi.cert-manager.io/renew-before: 59m
               csi.cert-manager.io/reuse-private-key: "false"
               csi.cert-manager.io/certificate-file: tls.crt
               csi.cert-manager.io/privatekey-file: tls.key
@@ -475,7 +477,7 @@ spec:
               csi.cert-manager.io/key-encoding: PKCS8
               csi.cert-manager.io/key-usages: server auth
               csi.cert-manager.io/duration: 1h
-              csi.cert-manager.io/renew-before: 20m
+              csi.cert-manager.io/renew-before: 59m
               csi.cert-manager.io/reuse-private-key: "false"
               csi.cert-manager.io/certificate-file: tls.crt
               csi.cert-manager.io/privatekey-file: tls.key
@@ -572,6 +574,18 @@ if [ -e "$temporary/substituted-identities.json" ]; then
   printf 'failed enrollment projection published authority\n' >&2
   exit 1
 fi
+
+progress live-csi-service-lifecycle
+PQC_LIFECYCLE_TEMPORARY="$temporary" \
+PQC_LIFECYCLE_NAMESPACE="$namespace" \
+PQC_LIFECYCLE_ORGANIZATION="$organization" \
+PQC_LIFECYCLE_CONTROLLER_POD="$controller_pod" \
+PQC_LIFECYCLE_COLLECTOR_POD="$collector_pod" \
+PQC_LIFECYCLE_CONTROLLER_URI="$controller_uri" \
+PQC_LIFECYCLE_COLLECTOR_URI="$collector_uri" \
+PQC_LIFECYCLE_BROKER_URI="$broker_uri" \
+PQC_LIFECYCLE_CLIENT_CA="$pki_ca" \
+./scripts/test-local-csi-service-lifecycle.sh
 
 progress certificate-issuance
 controller_service_account="${release}-pqcscan-controller"
