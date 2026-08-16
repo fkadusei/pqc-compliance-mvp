@@ -1,12 +1,12 @@
 # Current project status
 
 **As of:** 2026-08-16
-**Source version:** `0.30.0`
-**Implementation baseline:** authenticated discovery lifecycle, distributed ingress admission, governed collector operations, and render-qualified discovery workload packaging
-**Current development edge:** signed discovery image publication, approved enrollment, and live multi-replica recovery qualification
-**Immediate next slice:** add signed collector/controller release and admission contracts, then run the packaged workloads against local Kubernetes with generated mTLS enrollment and failure drills
+**Source version:** `0.31.0`
+**Implementation baseline:** authenticated discovery lifecycle, governed collector operations, strict workload packaging, and role-bound discovery image release/admission contracts
+**Current development edge:** publish and independently admit signed discovery images, then qualify approved enrollment and live multi-replica recovery
+**Immediate next slice:** publish both immutable discovery image digests from an approved tag, verify live admission, and run local Kubernetes with generated mTLS enrollment and bounded failure drills
 
-This file is the canonical plain-language status summary. See [Project charter](PROJECT_CHARTER.md) for status vocabulary, [Current Architecture V13](CURRENT_ARCHITECTURE_V13.html) for the compact synchronized data flow, and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html) for the four-view system, native scan, imported evidence, and current-status companion. V3 through V12 remain historical snapshots.
+This file is the canonical plain-language status summary. See [Project charter](PROJECT_CHARTER.md) for status vocabulary, [Current Architecture V14](CURRENT_ARCHITECTURE_V14.html) for the compact synchronized data flow, and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html) for the four-view system, native scan, imported evidence, and current-status companion. V3 through V13 remain historical snapshots.
 
 ## Built and tested
 
@@ -32,6 +32,7 @@ This file is the canonical plain-language status summary. See [Project charter](
 - Administrator-only collector operations with identifier-free fixed-window aggregate telemetry, exact-run closed-code inspection, and append-only idempotent failed-run recovery. Migration 021 uses forced RLS and INSERT/SELECT-only grants; recovery revalidates unchanged current scope and retirement, refuses overlap, preserves the failed run, and creates a fresh five-minute replacement authority for the same collector.
 - Tenant/integration-scoped distributed webhook admission through PostgreSQL migration 022, coordinating API replicas under forced RLS with one bounded mutable counter row and no provider or secret material. Provider-neutral webhook secret resolution now uses versioned opaque references with one bounded previous-version overlap; expired, missing, malformed, or unavailable custody fails closed. The concrete `development_file` resolver is evaluation-only.
 - Separate minimal non-root collector/controller images and strict Kubernetes/OpenShift-rendered workload packaging with independent service accounts, ConfigMaps, Secrets Store CSI enrollment references, at least two replicas, disruption budgets, topology spread, identifier-free probes, immutable-digest and role-swap closure, restricted pod security, and default-deny network policy. No key bodies or Kubernetes service-account authority enter the workloads.
+- Tag-only controller/collector OCI release contracts with fixed role repositories and Dockerfiles, Linux AMD64/ARM64 builds, SPDX SBOM and maximum provenance, GitHub OIDC keyless Cosign v3 signing, source/commit/ref/role claims, independent verification, and separate enforce-mode admission policies. The contracts are built and cloud-free tested; no discovery image has yet been published or admitted live.
 
 ## Locally qualified or evaluation only
 
@@ -56,13 +57,13 @@ This file is the canonical plain-language status summary. See [Project charter](
 
 Continuous discovery now has a built provider-authenticated intake, distributed tenant/integration admission, bounded secret-rotation contract, bounded dispatch recovery, scheduled visibility lifecycle, separately authenticated controller, authenticated repository collector runner, governed operator telemetry/recovery, and locally render-qualified collector/controller packaging. The next discovery slices must:
 
-1. Publish and admit signed collector/controller images, integrate approved workload enrollment and broker peer identity, and retain multiple-replica HA, upgrade/recovery, and authenticated telemetry evidence in approved deployment profiles.
+1. Publish and independently admit the signed collector/controller images, integrate approved workload enrollment and broker peer identity, and retain multiple-replica HA, upgrade/recovery, and authenticated telemetry evidence in approved deployment profiles.
 2. Integrate an approved managed or on-premises webhook-secret resolver with authenticated rotation administration, revocation telemetry, and audit correlation; the development file resolver is not production custody.
 3. Retain live GitHub denial, credential and webhook-secret rotation, restricted-egress, audit-correlation, and failure-drill evidence.
 
 ## Next three development slices
 
-1. Signed collector/controller release and admission, approved workload enrollment, and live HA qualification.
+1. Signed collector/controller publication and live admission, approved workload enrollment, and live HA qualification.
 2. Concrete production secret custody plus authenticated rotation/revocation operations.
 3. Live GitHub denial, rotation, egress, audit-correlation, and recovery qualification.
 

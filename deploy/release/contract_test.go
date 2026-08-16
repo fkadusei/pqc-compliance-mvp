@@ -79,6 +79,104 @@ func TestWorkerImageReleaseWorkflowKeepsSupplyChainControls(t *testing.T) {
 	}
 }
 
+func TestDiscoveryImageReleaseWorkflowKeepsRoleAndSupplyChainControls(t *testing.T) {
+	workflow := readReleaseFile(t, "../../.github/workflows/release-discovery-images.yml")
+	for _, required := range []string{
+		"tags:\n      - \"v*.*.*\"", "permissions: {}", "environment: discovery-image-release",
+		"contents: read", "packages: write", "id-token: write", "persist-credentials: false",
+		"compare/${GITHUB_SHA}...main", `"v${source_version}" != "${GITHUB_REF_NAME}"`,
+		"role: controller", "image: ghcr.io/fkadusei/pqcscan-controller", "dockerfile: deploy/controller/Dockerfile",
+		"role: collector", "image: ghcr.io/fkadusei/pqcscan-collector", "dockerfile: deploy/collector/Dockerfile",
+		"platforms: linux/amd64,linux/arm64", "push: true", "sbom: true", "provenance: mode=max",
+		"flavor: latest=false", "cosign sign --yes", "--new-bundle-format=true", "cosign verify",
+		".github/workflows/release-discovery-images.yml@${GITHUB_REF}",
+		"pqcscan.workload.role=${ROLE}", `"${IMAGE}@${DIGEST}"`,
+	} {
+		if !strings.Contains(workflow, required) {
+			t.Errorf("discovery release workflow is missing %q", required)
+		}
+	}
+	for _, forbidden := range []string{
+		"pull_request:", "workflow_dispatch:", "contents: write", "@main", "@master", "@latest",
+		"type=raw,value=latest", "COSIGN_PRIVATE_KEY", "COSIGN_PASSWORD", "--key ",
+		"--insecure-ignore", "--check-claims=false", "continue-on-error: true",
+	} {
+		if strings.Contains(workflow, forbidden) {
+			t.Errorf("discovery release workflow contains forbidden control %q", forbidden)
+		}
+	}
+	if got := strings.Count(workflow, "secrets."); got != 1 || !strings.Contains(workflow, "secrets.GITHUB_TOKEN") {
+		t.Fatalf("discovery release workflow may use only the ephemeral GitHub token, got %d secret references", got)
+	}
+	actionLine := regexp.MustCompile(`(?m)^\s*uses:\s+[^\s]+@[0-9a-f]{40}\s+#\s+v[0-9]+\.[0-9]+\.[0-9]+$`)
+	usesLine := regexp.MustCompile(`(?m)^\s*uses:`)
+	if got, want := len(actionLine.FindAllString(workflow, -1)), len(usesLine.FindAllString(workflow, -1)); got != want {
+		t.Fatalf("every discovery release action must be pinned: pinned=%d total=%d", got, want)
+	}
+}
+
+func TestDiscoveryImageBuildContextAndDockerfilesStayRoleSpecific(t *testing.T) {
+	ignore := readReleaseFile(t, "../../.dockerignore")
+	for _, required := range []string{"!cmd/pqcscan-controller/**", "!cmd/pqcscan-collector/**", "!internal/**"} {
+		if !strings.Contains(ignore, required) {
+			t.Errorf("docker ignore policy is missing %q", required)
+		}
+	}
+	for role, binary := range map[string]string{"controller": "pqcscan-controller", "collector": "pqcscan-collector"} {
+		dockerfile := readReleaseFile(t, "../"+role+"/Dockerfile")
+		for _, required := range []string{"COPY cmd/" + binary, "CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH", "USER 65532:65532"} {
+			if !strings.Contains(dockerfile, required) {
+				t.Errorf("%s Dockerfile is missing %q", role, required)
+			}
+		}
+		other := "pqcscan-controller"
+		if role == "controller" {
+			other = "pqcscan-collector"
+		}
+		if strings.Contains(dockerfile, "COPY cmd/"+other) || strings.Contains(dockerfile, "COPY . .") {
+			t.Errorf("%s Dockerfile includes role-confused or broad input", role)
+		}
+	}
+}
+
+func TestDiscoveryVerificationRejectsMutableOrUnapprovedImage(t *testing.T) {
+	for _, image := range []string{"ghcr.io/fkadusei/pqcscan-controller:latest", "ghcr.io/fkadusei/pqcscan-worker@sha256:" + strings.Repeat("a", 64)} {
+		cmd := exec.Command("bash", "verify-discovery-image.sh")
+		cmd.Env = append(os.Environ(), "IMAGE_REF="+image, "RELEASE_TAG=v1.2.3", "RELEASE_COMMIT=0123456789abcdef0123456789abcdef01234567")
+		if err := cmd.Run(); err == nil {
+			t.Fatalf("verification accepted %s", image)
+		}
+	}
+}
+
+func TestDiscoveryVerificationBindsRepositoryRoleAndWorkflow(t *testing.T) {
+	temp := t.TempDir()
+	argsFile := filepath.Join(temp, "args")
+	fake := filepath.Join(temp, "cosign")
+	if err := os.WriteFile(fake, []byte("#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$ARGS_FILE\"\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for _, role := range []string{"controller", "collector"} {
+		cmd := exec.Command("bash", "verify-discovery-image.sh")
+		cmd.Env = append(os.Environ(), "PATH="+temp+":"+os.Getenv("PATH"), "ARGS_FILE="+argsFile,
+			"IMAGE_REF=ghcr.io/fkadusei/pqcscan-"+role+"@sha256:"+strings.Repeat("a", 64),
+			"RELEASE_TAG=v1.2.3", "RELEASE_COMMIT=0123456789abcdef0123456789abcdef01234567")
+		if output, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("%s verifier failed: %v: %s", role, err, output)
+		}
+		args, err := os.ReadFile(argsFile)
+		if err != nil {
+			t.Fatal(err)
+		}
+		joined := string(args)
+		for _, required := range []string{"release-discovery-images.yml@refs/tags/v1.2.3", "pqcscan.workload.role=" + role, "pqcscan-" + role + "@sha256:"} {
+			if !strings.Contains(joined, required) {
+				t.Errorf("%s verifier missing %q", role, required)
+			}
+		}
+	}
+}
+
 func TestWorkerImageBuildContextExcludesUnneededAndSensitiveFiles(t *testing.T) {
 	ignore := readReleaseFile(t, "../../.dockerignore")
 	for _, required := range []string{

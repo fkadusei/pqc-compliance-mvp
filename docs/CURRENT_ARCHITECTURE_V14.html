@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PQCScan Current Architecture V14</title>
+  <style>:root{color-scheme:light dark;--bg:#09111f;--card:#132038;--line:#516b92;--text:#edf4ff;--muted:#aabbd3;--built:#22c55e;--edge:#f59e0b;--risk:#ef4444}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,sans-serif}main{max-width:1320px;margin:auto;padding:32px}h1{margin:0 0 6px;font-size:30px}p{color:var(--muted)}.meta{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0}.tag{border:1px solid var(--line);border-radius:999px;padding:5px 10px}.flow{display:grid;grid-template-columns:repeat(7,1fr);gap:14px;align-items:stretch;margin:28px 0}.node{background:var(--card);border:1px solid var(--line);border-top:5px solid var(--built);border-radius:12px;padding:15px;position:relative}.node:not(:last-child):after{content:"→";position:absolute;right:-13px;top:45%;z-index:2;color:#93c5fd;font-size:21px}.node h2{font-size:16px;margin:0 0 8px}.node ul{margin:0;padding-left:18px;color:var(--muted)}.lanes{display:grid;grid-template-columns:1fr 1fr;gap:18px}.lane{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}.lane h2{margin-top:0}.guard{border-left:5px solid var(--risk)}.next{border-left:5px solid var(--edge)}@media(max-width:1100px){.flow{grid-template-columns:1fr}.node:not(:last-child):after{content:"↓";right:50%;top:auto;bottom:-20px}.lanes{grid-template-columns:1fr}}</style>
+</head>
+<body><main>
+  <h1>PQCScan Current Architecture V14</h1>
+  <p>Version 0.31.0 · controller and collector keyless release plus fail-closed admission contracts are built; publishing, approved enrollment, and live recovery are the current edge.</p>
+  <div class="meta"><span class="tag">GREEN requires deterministic complete evidence</span><span class="tag">Private-key bodies prohibited</span><span class="tag">Role-bound signed images</span><span class="tag">No Kubernetes API authority</span></div>
+  <section class="flow" aria-label="Governed signed continuous discovery data flow">
+    <article class="node"><h2>1. Admin governance</h2><ul><li>Schedule and exact scope</li><li>Owner, asset, integration</li><li>Provider cannot choose authority</li></ul></article>
+    <article class="node"><h2>2. Release authority</h2><ul><li>Tag already in main</li><li>OIDC keyless signatures</li><li>Source, commit and role bound</li></ul></article>
+    <article class="node"><h2>3. Admission gate</h2><ul><li>Immutable role digest</li><li>Exact workflow identity</li><li>Fulcio, Rekor and bundle</li></ul></article>
+    <article class="node"><h2>4. Workload enrollment</h2><ul><li>Separate SPIFFE roles</li><li>CSI provider-class handoff</li><li>Exact mTLS verification</li></ul></article>
+    <article class="node"><h2>5. Controller/collector</h2><ul><li>Two or more replicas</li><li>Server-derived authority</li><li>Closed coverage</li></ul></article>
+    <article class="node"><h2>6. Immutable intake</h2><ul><li>Observation and provenance</li><li>Governed dispatch</li><li>Replay and retirement closure</li></ul></article>
+    <article class="node"><h2>7. Deterministic posture</h2><ul><li>Normalized CBOM and findings</li><li>Versioned policy only</li><li>RED / YELLOW / GREEN / GRAY</li></ul></article>
+  </section>
+  <section class="lanes">
+    <article class="lane"><h2>Built and contract-qualified</h2><p>Closed controller/collector release matrix; pinned actions and base images; multi-architecture builds; SPDX SBOM and provenance; keyless digest signing; role-bound independent verification; separate enforce-mode admission policies; strict workload digests; and independent service accounts, CSI references, disruption budgets, topology spread, probes and default-deny networking.</p></article>
+    <article class="lane next"><h2>CURRENT EDGE</h2><p><strong>Publish signed images, enroll generated mTLS identities, and exercise live high availability.</strong></p><ul><li>Approve release environment and publish both digests</li><li>Independently verify and admit both images</li><li>Connect local issuer/CSI and broker peer identity</li><li>Exercise rollout, pod/database/broker failure and recovery</li></ul></article>
+    <article class="lane guard"><h2>Trust boundary</h2><p>Release OIDC is build authority, admission verifies image origin, and workload mTLS supplies runtime identity; none substitutes for another. Helm receives opaque provider-class names, never certificate or key bodies. Service-account tokens are disabled. Unknown, stale, failed, partial, or unauthenticated evidence cannot become GREEN.</p></article>
+    <article class="lane"><h2>Production qualification still open</h2><p>Published and independently verified discovery digests; live admission; approved issuer and revocation telemetry; broker peer identity; authenticated operational telemetry; multi-replica upgrade and recovery; exact CNI/provider/DNS policy; concrete webhook-secret custody; live GitHub denial and rotation; OIDC/SAML; Kubernetes/OpenShift site qualification; air-gap trust; and independent release approval.</p></article>
+  </section>
+</main></body></html>

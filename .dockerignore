@@ -4,5 +4,9 @@
 !cmd/
 !cmd/pqcscan-worker/
 !cmd/pqcscan-worker/**
+!cmd/pqcscan-controller/
+!cmd/pqcscan-controller/**
+!cmd/pqcscan-collector/
+!cmd/pqcscan-collector/**
 !internal/
 !internal/**

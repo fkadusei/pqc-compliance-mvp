@@ -1,5 +1,13 @@
 # Validation Record
 
+## Version 0.31.0 discovery image release and admission contracts — 2026-08-16
+
+Added the closed tag-only controller/collector release matrix, role-aware independent verifier, and separate fixed-repository enforce-mode admission policies. Contract tests cover exact workflow/tag/issuer/source/commit/ref/role authority, pinned actions, fixed Dockerfiles and repositories, multi-architecture SBOM/provenance settings, mutable and alternate-repository rejection, role-specific verifier arguments, values closure, and rendered Cosign v3 bundle policies.
+
+Passed `make test-governance`, `make test-release-policy`, `make test-deployment-policy`, `make test-helm-package`, `make test-local`, `make test-platform-builds`, `make test-workload-identity`, `make test-certificate-lifecycle`, `go vet ./...`, `go mod tidy -diff`, and `git diff --check`. The loopback and Unix-socket gates were rerun outside the restricted filesystem sandbox and passed; their initial sandbox-only failures were `operation not permitted`, not test assertions. Both role images built from the narrowed Docker context and returned `0.31.0` as non-root containers under read-only root, no network, no capabilities, and no-new-privileges.
+
+No version tag was created, no discovery image was pushed, and no live admission, issuer/CSI enrollment, broker identity, CNI, OpenShift, air-gap, rollout, failover, or recovery claim is made.
+
 ## Version 0.30.0 discovery workload packaging and enrollment handoff — 2026-08-16
 
 Added separate minimal controller and collector image contracts, identifier-free collector liveness/readiness endpoints, and the strict `pqcscan-discovery-workloads` Helm chart. The chart requires independent immutable image digests, ConfigMaps, service accounts and Secrets Store CSI provider-class references; at least two replicas per role; rolling updates, disruption budgets and topology spread; restricted pod controls; and default-deny egress that permits only labelled mTLS control-plane and credential-broker destinations. It creates no certificate/key bodies, Kubernetes Secrets, service-account token authority, issuer resources, provider/DNS egress, broker, control plane or leader-election RBAC.
