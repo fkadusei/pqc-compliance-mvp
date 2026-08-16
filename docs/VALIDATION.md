@@ -1,5 +1,13 @@
 # Validation Record
 
+## Authenticated discovery service traffic - 2026-08-16
+
+The disposable `scripts/test-local-authenticated-service-traffic.sh` gate starts the real PostgreSQL-backed API, discovery controller, repository collector, and collector broker. An ephemeral ECDSA P-384 evaluation CA supplies separate client and server leaves, while the real enrollment projector publishes exact controller, collector, and broker SHA-384 fingerprints. Controller and collector failure limits are one; both remained alive across repeated authenticated no-work cycles, so TLS, enrollment, tenant, role, response, or persistence failure could not be hidden behind probe readiness.
+
+The API reached database readiness. The real broker started with separate client/server identities, accepted the exact enrolled collector through peer authentication to request validation, and rejected an enrolled controller before request-content authority. Every process terminated within the bounded shutdown path. Service logs and broker responses contained neither a private-key PEM marker nor the evaluation bearer canary. `make test-authenticated-service-traffic` passed against Docker-local PostgreSQL 17. The proportional release gate also passed `make test-governance`, `make test-local`, `make test-platform-builds`, `make test-workload-identity`, `make test-certificate-lifecycle`, `make test-deployment-policy`, `make test-helm-package`, `go vet ./...`, `go mod tidy -diff`, shell syntax validation, and `git diff --check`.
+
+This locally qualifies normal four-service traffic with evaluation PKI and credentials and the production-shaped enrollment/persistence contracts. It does not join that topology to live CSI renewal, consume enrollment removal or CRL/revocation in running applications, exercise signer/broker/database failure recovery, redeem a GitHub credential, qualify non-exportable custody, run released images, prove HA/CNI/OpenShift behavior, or claim production readiness.
+
 ## Governed workload enrollment projection - 2026-08-16
 
 `pqcscan-enrollment-projector` now repeatedly translates an operator-governed strict plan and public client certificates into the existing control-plane workload registry. The plan, not certificate content, supplies trust domain and exact SPIFFE authority. Each leaf must be current, client-auth-only, and match the governed identity with no additional SAN. One bounded two-certificate overlap supports rotation. The projector reads no private-key path, accepts only regular public files or contained CSI atomic links, and publishes deterministic schema 1.0.0 through a synced mode-`0640` temporary file plus atomic rename and directory sync.

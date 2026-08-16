@@ -74,6 +74,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V23.html",
 		"docs/CURRENT_ARCHITECTURE_V24.html",
 		"docs/CURRENT_ARCHITECTURE_V25.html",
+		"docs/CURRENT_ARCHITECTURE_V29.html",
 		"docs/PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		"docs/adr/0058-versioned-governance-and-drift-control.md",
 		"docs/adr/0059-governed-scan-intent-dispatch.md",
@@ -93,6 +94,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/adr/0073-pinned-certificate-approver-policy.md",
 		"docs/adr/0074-local-external-vault-pki.md",
 		"docs/adr/0076-broker-image-release-and-exact-admission.md",
+		"docs/adr/0080-local-authenticated-discovery-service-traffic.md",
 		".agents/skills/pqc-change-governance/SKILL.md",
 		".agents/skills/pqc-change-governance/agents/openai.yaml",
 		".agents/skills/pqc-release-validation/SKILL.md",
@@ -140,19 +142,19 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** run the long-lived controller, collector, broker, and API service paths using the locally qualified CSI identity and exact enrollment projection contracts",
-		"**Immediate next slice:** qualify normal authenticated service traffic, automatic renewal observed by running applications, enrollment removal, application trust/revocation handling, signer recovery, and role-confusion denial without Kubernetes Secret key storage",
+		"**Current development edge:** join the long-running service topology to live CSI renewal and exact enrollment overlap/removal while retaining application continuity and closed role authority",
+		"**Immediate next slice:** qualify automatic renewal observed by running applications, enrollment removal, application trust/revocation handling, signer and dependency recovery, and role-confusion denial without Kubernetes Secret key storage",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V28.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V28.html", architecture,
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V29.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V29.html", architecture,
 		"POST-0.38.0 DEVELOPMENT EDGE",
-		"Governed authority",
-		"Bounded rotation",
-		"Normal service traffic",
-		"not normal long-running application or production qualification",
+		"Meaningful liveness",
+		"Closed role confusion",
+		"Live identity lifecycle",
+		"not joint CSI lifecycle, provider credential, HA, or production qualification",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
 		t.Error("current architecture must use qualified status vocabulary, not an unbounded production-ready claim")
@@ -199,7 +201,7 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"built and locally qualified through migration 018",
 		"Authenticated GitHub repository collector runner with server-selected authority, exact broker redemption, provenance, bounded egress and immutable closed coverage",
 		"Integrate concrete production webhook-secret custody with authenticated rotation, revocation telemetry and audit correlation",
-		"Mount externally issued node-generated identities into real controller, collector and broker Pods",
+		"Join normal long-running service execution to the existing live CSI mounts and exact enrollment projection",
 		`[&quot;ArrowRight&quot;, &quot;ArrowLeft&quot;, &quot;Home&quot;, &quot;End&quot;]`,
 	)
 	forbidText(t, name, architecture,
@@ -216,7 +218,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V28.html",
+			"CURRENT_ARCHITECTURE_V29.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
