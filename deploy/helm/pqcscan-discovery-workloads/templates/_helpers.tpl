@@ -1,0 +1,14 @@
+{{- define "pqcscan-discovery.labels" -}}
+app.kubernetes.io/instance: {{ .Release.Name | quote }}
+app.kubernetes.io/part-of: pqcscan
+app.kubernetes.io/managed-by: {{ .Release.Service | quote }}
+helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | quote }}
+{{- end -}}
+
+{{- define "pqcscan-discovery.controllerName" -}}
+{{- printf "%s-pqcscan-controller" .Release.Name | trunc 63 | trimSuffix "-" -}}
+{{- end -}}
+
+{{- define "pqcscan-discovery.collectorName" -}}
+{{- printf "%s-pqcscan-collector" .Release.Name | trunc 63 | trimSuffix "-" -}}
+{{- end -}}

@@ -1,5 +1,15 @@
 # Validation Record
 
+## Version 0.30.0 discovery workload packaging and enrollment handoff — 2026-08-16
+
+Added separate minimal controller and collector image contracts, identifier-free collector liveness/readiness endpoints, and the strict `pqcscan-discovery-workloads` Helm chart. The chart requires independent immutable image digests, ConfigMaps, service accounts and Secrets Store CSI provider-class references; at least two replicas per role; rolling updates, disruption budgets and topology spread; restricted pod controls; and default-deny egress that permits only labelled mTLS control-plane and credential-broker destinations. It creates no certificate/key bodies, Kubernetes Secrets, service-account token authority, issuer resources, provider/DNS egress, broker, control plane or leader-election RBAC.
+
+`make test-deployment-policy` and `make test-helm-package` pass. Helm v3.21.4 strictly linted and rendered Kubernetes and OpenShift profiles, rejected missing/zero digests, role-swapped image repositories and unknown values, preserved numeric-identity delegation on OpenShift, and retained the two-replica/PDB/CSI/security/network contracts. The rendered namespace-external profile passed Kubernetes server-side dry-run on Docker Desktop without creating resources. Both Dockerfiles built successfully as Linux ARM64 images; each ran `version` as the non-root image under read-only root, no network, no capabilities and no-new-privileges and returned `0.30.0`.
+
+`make test-local`, `make test-workload-identity`, `make test-certificate-lifecycle`, Windows AMD64/ARM64 `make test-platform-builds`, `make test-governance`, affected command builds, `go vet ./...`, `go mod tidy -diff`, and `git diff --check` pass. The first sandboxed workload-identity run could not bind existing loopback test listeners and the Go tool could not update its external module stat cache; the approved unrestricted rerun passed and is the reported gate.
+
+This locally qualifies image construction and chart rendering only. The images are not published, signed or admitted by a discovery-specific release policy. No approved issuer/CSI provider, broker peer identity, authenticated telemetry transport, CNI/provider egress, live multi-replica rollout/failover/database/broker recovery, Kubernetes/OpenShift site evidence or independent production approval is claimed.
+
 ## Version 0.29.0 distributed ingress admission and secret rotation — 2026-08-16
 
 Implemented provider-neutral `RateAuthority` and `WebhookSecretResolver` contracts. The hosted API uses migration 022 and the restricted PostgreSQL runtime role to coordinate one bounded tenant/integration counter across replicas. Route schema 2.0.0 rejects inline secrets and permits one active and at most one previous opaque reference with no more than 24 hours of overlap. Secret copies are bounded and zeroed after HMAC verification; expired, missing, malformed, or unavailable custody, storage failure, and clock rollback fail closed through fixed external responses.

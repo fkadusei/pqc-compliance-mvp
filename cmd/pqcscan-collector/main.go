@@ -56,7 +56,7 @@ func run(ctx context.Context, args []string, output, errorOutput io.Writer) erro
 	if err != nil {
 		return err
 	}
-	return supervisor.Serve(ctx)
+	return runCollectorServices(ctx, supervisor, config.Health)
 }
 
 type fileConfig struct {
@@ -65,6 +65,7 @@ type fileConfig struct {
 	CredentialBroker authenticatedEndpoint `json:"credential_broker"`
 	GitHub           githubFileConfig      `json:"github"`
 	Runner           runnerFileConfig      `json:"runner"`
+	Health           healthFileConfig      `json:"health,omitempty"`
 }
 
 type authenticatedEndpoint struct {
@@ -100,6 +101,11 @@ type runnerFileConfig struct {
 	InitialErrorBackoffMilliseconds int `json:"initial_error_backoff_milliseconds"`
 	MaximumErrorBackoffMilliseconds int `json:"maximum_error_backoff_milliseconds"`
 	MaxConsecutiveErrors            int `json:"max_consecutive_errors"`
+}
+
+type healthFileConfig struct {
+	ListenAddress    string `json:"listen_address"`
+	AllowNonLoopback bool   `json:"allow_non_loopback"`
 }
 
 func loadConfig(path string) (fileConfig, error) {

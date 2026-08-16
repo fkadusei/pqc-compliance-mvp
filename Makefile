@@ -32,7 +32,7 @@ test-certificate-lifecycle:
 test-signing-custody:
 	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 ./internal/execution ./internal/worker ./internal/keyprovider/awskms ./internal/keyprovider/gcpkms ./internal/keyprovider/fips204 ./internal/credentialbroker ./internal/transporttls -run 'Test(HybridResultSigningPlan|CustodyHybridSigner|AWSKMS|GoogleCloudKMS|ExternalMu|GitHubAppJWTSource|ClientLifecycleAcceptsOpaque)' -v
 test-deployment-policy:
-	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 ./deploy/worker ./deploy/worker/kubernetes -v
+	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 ./deploy/worker ./deploy/worker/kubernetes ./deploy/controller ./deploy/collector ./deploy/helm -v
 install-helm:
 	./scripts/install-helm.sh
 test-helm-package:

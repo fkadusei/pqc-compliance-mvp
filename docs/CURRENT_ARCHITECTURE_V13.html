@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PQCScan Current Architecture V13</title>
+  <style>:root{color-scheme:light dark;--bg:#09111f;--card:#132038;--line:#516b92;--text:#edf4ff;--muted:#aabbd3;--built:#22c55e;--edge:#f59e0b;--risk:#ef4444}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,sans-serif}main{max-width:1320px;margin:auto;padding:32px}h1{margin:0 0 6px;font-size:30px}p{color:var(--muted)}.meta{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0}.tag{border:1px solid var(--line);border-radius:999px;padding:5px 10px}.flow{display:grid;grid-template-columns:repeat(7,1fr);gap:14px;align-items:stretch;margin:28px 0}.node{background:var(--card);border:1px solid var(--line);border-top:5px solid var(--built);border-radius:12px;padding:15px;position:relative}.node:not(:last-child):after{content:"→";position:absolute;right:-13px;top:45%;z-index:2;color:#93c5fd;font-size:21px}.node h2{font-size:16px;margin:0 0 8px}.node ul{margin:0;padding-left:18px;color:var(--muted)}.lanes{display:grid;grid-template-columns:1fr 1fr;gap:18px}.lane{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}.lane h2{margin-top:0}.guard{border-left:5px solid var(--risk)}.next{border-left:5px solid var(--edge)}@media(max-width:1100px){.flow{grid-template-columns:1fr}.node:not(:last-child):after{content:"↓";right:50%;top:auto;bottom:-20px}.lanes{grid-template-columns:1fr}}</style>
+</head>
+<body><main>
+  <h1>PQCScan Current Architecture V13</h1>
+  <p>Version 0.30.0 · collector/controller images and HA-shaped Helm packaging are locally render-qualified; signed release, approved enrollment, and live recovery are the current edge.</p>
+  <div class="meta"><span class="tag">GREEN requires deterministic complete evidence</span><span class="tag">Private-key bodies prohibited</span><span class="tag">Separate workload roles</span><span class="tag">No Kubernetes API authority</span></div>
+  <section class="flow" aria-label="Governed continuous discovery workload data flow">
+    <article class="node"><h2>1. Admin governance</h2><ul><li>Schedule and exact scope</li><li>Owner, asset, integration</li><li>Provider cannot choose authority</li></ul></article>
+    <article class="node"><h2>2. Workload enrollment</h2><ul><li>Separate SPIFFE roles</li><li>CSI provider-class handoff</li><li>Exact mTLS verification</li></ul></article>
+    <article class="node"><h2>3. Controller replicas</h2><ul><li>Two or more pods</li><li>One bounded transition</li><li>PostgreSQL serialization</li></ul></article>
+    <article class="node"><h2>4. Collector replicas</h2><ul><li>Server-selected run authority</li><li>Exact repository and ref</li><li>Closed coverage</li></ul></article>
+    <article class="node"><h2>5. Credential broker</h2><ul><li>Independent workload role</li><li>Short-lived exact token</li><li>Provider key stays isolated</li></ul></article>
+    <article class="node"><h2>6. Immutable intake</h2><ul><li>Observation and provenance</li><li>Governed dispatch</li><li>Replay and retirement closure</li></ul></article>
+    <article class="node"><h2>7. Deterministic posture</h2><ul><li>Normalized CBOM and findings</li><li>Versioned policy only</li><li>RED / YELLOW / GREEN / GRAY</li></ul></article>
+  </section>
+  <section class="lanes">
+    <article class="lane"><h2>Built and locally render-qualified</h2><p>Separate minimal non-root images; strict collector probes; independent service accounts, configuration and CSI enrollment references; two-replica minimums; rolling updates; disruption budgets; topology spread; immutable digest and role-swap closure; restricted pod security; and default-deny control-plane/broker networking.</p></article>
+    <article class="lane next"><h2>CURRENT EDGE</h2><p><strong>Signed release, approved enrollment, and live high-availability qualification.</strong></p><ul><li>Publish, attest, sign, and admit both images</li><li>Connect approved issuer and CSI provider</li><li>Qualify broker peer identity</li><li>Exercise rollout, pod/node/database/broker failure and recovery</li></ul></article>
+    <article class="lane guard"><h2>Trust boundary</h2><p>Helm receives opaque provider-class names, never certificate or key bodies. Service-account tokens are disabled. The workload certificate, SPIFFE path, tenant, role, fingerprint, trust domain, and server identity are verified by the executable. The chart adds no leader-election authority, cluster RBAC, unrestricted DNS, public-provider egress, or secret fallback. Unknown, stale, failed, partial, or unauthenticated evidence cannot become GREEN.</p></article>
+    <article class="lane"><h2>Production qualification still open</h2><p>Published signed collector/controller images and admission policy; approved issuer and revocation telemetry; authenticated operational telemetry; live multi-replica upgrade and recovery; exact CNI/provider/DNS policy; concrete webhook-secret custody; live GitHub denial and rotation; OIDC/SAML; Kubernetes/OpenShift site qualification; and independent release approval.</p></article>
+  </section>
+</main></body></html>

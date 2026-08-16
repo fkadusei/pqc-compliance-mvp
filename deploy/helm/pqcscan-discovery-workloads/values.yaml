@@ -1,0 +1,31 @@
+platformProfile: kubernetes
+
+namespace:
+  create: true
+
+imagePullSecrets:
+  - name: pqcscan-discovery-registry
+
+runtimeClassName: pqcscan-sandbox
+
+controller:
+  replicas: 2
+  image:
+    repository: ghcr.io/fkadusei/pqcscan-controller
+    digest: ""
+    pullPolicy: IfNotPresent
+  existingConfigMap: pqcscan-controller-config
+  identitySecretProviderClass: pqcscan-controller-identity
+
+collector:
+  replicas: 2
+  image:
+    repository: ghcr.io/fkadusei/pqcscan-collector
+    digest: ""
+    pullPolicy: IfNotPresent
+  existingConfigMap: pqcscan-collector-config
+  identitySecretProviderClass: pqcscan-collector-identity
+
+network:
+  controlPlanePort: 8443
+  credentialBrokerPort: 8444

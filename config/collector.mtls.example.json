@@ -6,9 +6,9 @@
     "allow_plaintext_loopback": false,
     "authentication": "mtls",
     "tls": {
-      "certificate_file": "/var/run/pqcscan/collector/tls.crt",
-      "private_key_file": "/var/run/pqcscan/collector/tls.key",
-      "server_ca_file": "/var/run/pqcscan/collector/server-ca.pem",
+      "certificate_file": "/run/pqcscan-private/tls.crt",
+      "private_key_file": "/run/pqcscan-private/tls.key",
+      "server_ca_file": "/run/pqcscan-private/server-ca.pem",
       "server_name": "pqcscan-api.example",
       "expected_spiffe_id": "spiffe://pqcscan.example/control-plane/api",
       "reload_interval_seconds": 30,
@@ -22,9 +22,9 @@
     "allow_plaintext_loopback": false,
     "authentication": "mtls",
     "tls": {
-      "certificate_file": "/var/run/pqcscan/collector/tls.crt",
-      "private_key_file": "/var/run/pqcscan/collector/tls.key",
-      "server_ca_file": "/var/run/pqcscan/collector/broker-ca.pem",
+      "certificate_file": "/run/pqcscan-private/tls.crt",
+      "private_key_file": "/run/pqcscan-private/tls.key",
+      "server_ca_file": "/run/pqcscan-private/broker-ca.pem",
       "server_name": "pqcscan-collector-broker.example",
       "expected_spiffe_id": "spiffe://pqcscan.example/credential-brokers/repository-collector",
       "reload_interval_seconds": 30,
@@ -51,5 +51,9 @@
     "initial_error_backoff_milliseconds": 1000,
     "maximum_error_backoff_milliseconds": 60000,
     "max_consecutive_errors": 10
+  },
+  "health": {
+    "listen_address": "0.0.0.0:9092",
+    "allow_non_loopback": true
   }
 }

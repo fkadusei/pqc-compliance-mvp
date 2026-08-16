@@ -1,9 +1,10 @@
 # PQCScan Helm packaging foundation
 
-This directory contains two deliberately separate Helm charts:
+This directory contains three deliberately separate Helm charts:
 
 - `pqcscan-worker` installs the namespaced worker workload, service account, durable outbox claim, and fail-closed network policy.
 - `pqcscan-worker-admission` installs the cluster-scoped signature policy for the worker release identity.
+- `pqcscan-discovery-workloads` installs separate multi-replica collector and scheduled-discovery controller Deployments, identities, disruption budgets, and fail-closed network policies.
 
 The split is an administrative and security boundary. A workload administrator can manage the worker without receiving authority to change cluster-wide admission policy. A cluster security administrator can review and install the admission policy independently. The Sigstore policy-controller itself is not bundled: its images, RBAC, webhook availability, upgrades, recovery, registry behavior, and trust roots require a separately qualified production distribution.
 
@@ -29,8 +30,12 @@ Before installation, the target environment must provide:
 - an encrypted `pqcscan-encrypted` StorageClass for the durable outbox;
 - a labelled control-plane namespace and `pqcscan-api` pods reachable only on TCP 8443;
 - a separately installed and production-qualified Sigstore policy-controller before the admission chart is installed.
+- approved immutable collector/controller image digests, reviewed ConfigMaps, and separate Secrets Store CSI `SecretProviderClass` objects that deliver exact mTLS files without embedding key bodies in Helm values;
+- a separately governed collector credential broker plus site-specific destination-authenticated GitHub/DNS egress. The default discovery policy does not permit public-provider egress.
 
 The charts do not create credentials, private keys, broad provider egress, custom SecurityContextConstraints, cluster roles, a policy controller, or a control plane. Provider, DNS, KMS, certificate, identity, and metadata egress must be added through separately reviewed site-specific policy.
+
+The discovery chart intentionally has no default image digests and refuses to render until both independently verified digests are supplied. It fixes each repository to its role, uses two replicas and one-disruption budgets, and keeps the controller and collector on separate service accounts and certificate-provider references. Multiple controller replicas rely on the existing serializable reconciliation transaction, not a second leader-election authority. Rendering proves package structure only; it does not prove issuance, image admission, CNI behavior, provider access, failover, or recovery.
 
 ## Render or install
 
@@ -58,6 +63,15 @@ Install the worker after all prerequisites exist:
 ```bash
 helm upgrade --install pqcscan deploy/helm/pqcscan-worker \
   --namespace pqcscan-worker
+```
+
+Render discovery workloads with reviewed image digests:
+
+```bash
+helm template pqcscan-discovery deploy/helm/pqcscan-discovery-workloads \
+  --namespace pqcscan-discovery \
+  --set-string controller.image.digest=sha256:<verified-controller-digest> \
+  --set-string collector.image.digest=sha256:<verified-collector-digest>
 ```
 
 The default image is the independently verified `v0.25.0` multi-architecture digest. Changing the repository is forbidden by schema; changing the digest requires a lowercase immutable SHA-256 digest and remains subject to admission verification.

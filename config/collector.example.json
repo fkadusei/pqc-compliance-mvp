@@ -32,5 +32,9 @@
     "initial_error_backoff_milliseconds": 1000,
     "maximum_error_backoff_milliseconds": 60000,
     "max_consecutive_errors": 10
+  },
+  "health": {
+    "listen_address": "127.0.0.1:9092",
+    "allow_non_loopback": false
   }
 }
