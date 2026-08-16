@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/example/pqcscan/internal/assetgraph"
+	"github.com/example/pqcscan/internal/discovery"
 	"github.com/example/pqcscan/internal/dispatch"
 	"github.com/example/pqcscan/internal/evidence"
 	"github.com/example/pqcscan/internal/execution"
@@ -40,6 +41,9 @@ type Store interface {
 	GetEvidenceImport(context.Context, string, string) (evidence.Record, error)
 	RegisterDiscoveryDispatchConfig(context.Context, string, string, dispatch.Config) (dispatch.ConfigRecord, error)
 	DispatchNextScanIntent(context.Context, string, time.Time) (dispatch.Outcome, error)
+	RegisterDiscoveryLifecycleConfig(context.Context, string, string, discovery.LifecycleConfig) (discovery.LifecycleConfigRecord, error)
+	ReconcileNextDiscoveryLifecycle(context.Context, string, time.Time) (discovery.LifecycleEventRecord, error)
+	RetireDiscoveryAsset(context.Context, string, string, discovery.RetirementRequest, time.Time) (discovery.LifecycleEventRecord, error)
 	CreateJob(context.Context, execution.ScanJob) error
 	RequestJobCancellation(context.Context, string, string, string, time.Time) (postgres.JobLifecycle, error)
 	RegisterRunnerKey(context.Context, string, execution.RunnerVerificationKey) error
@@ -123,6 +127,9 @@ func NewServer(config Config) (*Server, error) {
 	mux.Handle("GET /v1/evidence-imports/{import_id}", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.getEvidenceImport)))
 	mux.Handle("POST /v1/assets/{asset_id}/discovery-dispatch-configs", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.registerDiscoveryDispatchConfig)))
 	mux.Handle("POST /v1/discovery/dispatch", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.dispatchNextScanIntent)))
+	mux.Handle("POST /v1/assets/{asset_id}/discovery-lifecycle-configs", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.registerDiscoveryLifecycleConfig)))
+	mux.Handle("POST /v1/discovery/lifecycle/reconcile", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.reconcileNextDiscoveryLifecycle)))
+	mux.Handle("POST /v1/assets/{asset_id}/discovery-retirements", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.retireDiscoveryAsset)))
 	mux.Handle("POST /v1/scan-jobs", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.createJob)))
 	mux.Handle("POST /v1/scan-jobs/{job_id}/cancel", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.cancelJob)))
 	mux.Handle("POST /v1/runners/{runner_id}/keys", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.registerRunnerKey)))
@@ -484,6 +491,56 @@ func (s *Server) dispatchNextScanIntent(writer http.ResponseWriter, request *htt
 	writeJSON(writer, http.StatusOK, outcome)
 }
 
+func (s *Server) registerDiscoveryLifecycleConfig(writer http.ResponseWriter, request *http.Request) {
+	principal := principalFrom(request)
+	var config discovery.LifecycleConfig
+	if err := s.decodeJSON(writer, request, &config); err != nil {
+		return
+	}
+	if config.AssetID != request.PathValue("asset_id") || discovery.ValidateLifecycleConfig(config) != nil {
+		writeAPIError(writer, request, http.StatusBadRequest, "invalid_request", "lifecycle config failed deterministic validation or path binding")
+		return
+	}
+	record, err := s.store.RegisterDiscoveryLifecycleConfig(request.Context(), principal.OrganizationID, principal.Subject, config)
+	if err != nil {
+		s.writeStoreError(writer, request, err)
+		return
+	}
+	writeJSON(writer, http.StatusCreated, record)
+}
+
+func (s *Server) reconcileNextDiscoveryLifecycle(writer http.ResponseWriter, request *http.Request) {
+	principal := principalFrom(request)
+	var body struct{}
+	if err := s.decodeJSON(writer, request, &body); err != nil {
+		return
+	}
+	record, err := s.store.ReconcileNextDiscoveryLifecycle(request.Context(), principal.OrganizationID, s.clock().UTC())
+	if err != nil {
+		s.writeStoreError(writer, request, err)
+		return
+	}
+	writeJSON(writer, http.StatusOK, record)
+}
+
+func (s *Server) retireDiscoveryAsset(writer http.ResponseWriter, request *http.Request) {
+	principal := principalFrom(request)
+	var retirement discovery.RetirementRequest
+	if err := s.decodeJSON(writer, request, &retirement); err != nil {
+		return
+	}
+	if retirement.AssetID != request.PathValue("asset_id") || discovery.ValidateRetirementRequest(retirement) != nil {
+		writeAPIError(writer, request, http.StatusBadRequest, "invalid_request", "retirement request failed deterministic validation or path binding")
+		return
+	}
+	record, err := s.store.RetireDiscoveryAsset(request.Context(), principal.OrganizationID, principal.Subject, retirement, s.clock().UTC())
+	if err != nil {
+		s.writeStoreError(writer, request, err)
+		return
+	}
+	writeJSON(writer, http.StatusCreated, record)
+}
+
 func (s *Server) cancelJob(writer http.ResponseWriter, request *http.Request) {
 	principal := principalFrom(request)
 	var body struct{}
@@ -747,6 +804,10 @@ func (s *Server) writeStoreError(writer http.ResponseWriter, request *http.Reque
 	switch {
 	case errors.Is(err, postgres.ErrNoScanIntentAvailable):
 		writeAPIError(writer, request, http.StatusNotFound, "no_pending_intent", "no pending scan intent is available")
+	case errors.Is(err, postgres.ErrNoLifecycleTransitionAvailable):
+		writeAPIError(writer, request, http.StatusNotFound, "no_lifecycle_transition", "no discovery lifecycle transition is due")
+	case errors.Is(err, discovery.ErrAssetRetired):
+		writeAPIError(writer, request, http.StatusConflict, "asset_retired", "the governed asset is retired")
 	case errors.Is(err, postgres.ErrDispatchRetryScheduled):
 		writeAPIError(writer, request, http.StatusServiceUnavailable, "dispatch_retry_scheduled", "dispatch failed closed and a bounded retry was scheduled")
 	case errors.Is(err, postgres.ErrNotFound):

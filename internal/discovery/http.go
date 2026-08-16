@@ -184,6 +184,9 @@ func (ingress *HTTPIngress) ServeHTTP(writer http.ResponseWriter, request *http.
 		case errors.Is(err, ErrReplayConflict), errors.Is(err, ErrOutOfOrder), errors.Is(err, ErrObservationConflict):
 			ingress.rejected.Add(1)
 			writeIngressError(writer, http.StatusConflict, "observation_conflict")
+		case errors.Is(err, ErrAssetRetired):
+			ingress.rejected.Add(1)
+			writeIngressError(writer, http.StatusConflict, "asset_retired")
 		default:
 			ingress.unavailable.Add(1)
 			writeIngressError(writer, http.StatusServiceUnavailable, "ingress_unavailable")

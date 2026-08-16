@@ -115,6 +115,180 @@ func TestPostgresGovernedDispatch(t *testing.T) {
 	assertTenantDefaultDeny(t, ctx, appDB, organizationID)
 }
 
+func TestPostgresScheduledDiscoveryLifecycle(t *testing.T) {
+	adminDSN := strings.TrimSpace(os.Getenv("PQC_POSTGRES_ADMIN_TEST_DSN"))
+	appDSN := strings.TrimSpace(os.Getenv("PQC_POSTGRES_APP_TEST_DSN"))
+	if adminDSN == "" || appDSN == "" {
+		t.Skip("set PQC_POSTGRES_ADMIN_TEST_DSN and PQC_POSTGRES_APP_TEST_DSN to run PostgreSQL integration tests")
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	adminDB := openIntegrationDB(t, ctx, adminDSN)
+	t.Cleanup(func() { adminDB.Close() })
+	if err := ApplyMigrations(ctx, adminDB); err != nil {
+		t.Fatal(err)
+	}
+	appDB := openIntegrationDB(t, ctx, appDSN)
+	t.Cleanup(func() { appDB.Close() })
+	store, err := New(appDB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	organizationID, err := randomID("lifecycle-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { cleanupIntegrationOrganization(t, adminDB, organizationID) })
+	now := time.Now().UTC().Truncate(time.Second)
+	if err := store.UpsertOrganization(ctx, Organization{ID: organizationID, Name: "Lifecycle Integration"}); err != nil {
+		t.Fatal(err)
+	}
+	profile := integrationPolicyProfile(organizationID, now)
+	if _, err := store.RegisterPolicyProfile(ctx, organizationID, "admin-001", profile); err != nil {
+		t.Fatal(err)
+	}
+	asset := dispatchAsset("scheduled-repo")
+	if err := store.UpsertAsset(ctx, organizationID, "admin-001", asset); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.RegisterDiscoveryDispatchConfig(ctx, organizationID, "admin-001", dispatchConfig(asset.ID, profile.ID, profile.Version)); err != nil {
+		t.Fatal(err)
+	}
+	config := discovery.LifecycleConfig{SchemaVersion: discovery.LifecycleConfigSchemaVersion, AssetID: asset.ID, Version: 1,
+		SourceKind: "repository-webhook", IntegrationID: "github-app-001", ScopeID: "scheduled-repo-main",
+		CadenceSeconds: 3600, StaleAfterSeconds: 7200, MissingAfterSeconds: 21600}
+	registered, err := store.RegisterDiscoveryLifecycleConfig(ctx, organizationID, "admin-001", config)
+	if err != nil || !strings.HasPrefix(registered.Digest, "sha3-384:") {
+		t.Fatalf("register lifecycle config=%+v error=%v", registered, err)
+	}
+	replay, err := store.RegisterDiscoveryLifecycleConfig(ctx, organizationID, "admin-999", config)
+	if err != nil || replay.Digest != registered.Digest || replay.CreatedBy != registered.CreatedBy || !replay.CreatedAt.Equal(registered.CreatedAt) {
+		t.Fatalf("lifecycle config replay=%+v error=%v", replay, err)
+	}
+	changed := config
+	changed.ScopeID = "changed-scope"
+	if _, err := store.RegisterDiscoveryLifecycleConfig(ctx, organizationID, "admin-001", changed); !errors.Is(err, ErrConflict) {
+		t.Fatalf("changed lifecycle config error=%v", err)
+	}
+	wrongIntegration := config
+	wrongIntegration.Version = 2
+	wrongIntegration.IntegrationID = "github-other"
+	if _, err := store.RegisterDiscoveryLifecycleConfig(ctx, organizationID, "admin-001", wrongIntegration); !errors.Is(err, ErrInvalidInput) {
+		t.Fatalf("ungoverned lifecycle integration error=%v", err)
+	}
+
+	transitionAt := registered.CreatedAt.Add(time.Minute)
+	results := make(chan discovery.LifecycleEventRecord, 2)
+	errorsFound := make(chan error, 2)
+	var group sync.WaitGroup
+	for range 2 {
+		group.Add(1)
+		go func() {
+			defer group.Done()
+			record, err := store.ReconcileNextDiscoveryLifecycle(ctx, organizationID, transitionAt)
+			if err != nil {
+				errorsFound <- err
+				return
+			}
+			results <- record
+		}()
+	}
+	group.Wait()
+	close(results)
+	close(errorsFound)
+	if len(results) != 1 || len(errorsFound) != 1 {
+		t.Fatalf("concurrent lifecycle results=%d errors=%d", len(results), len(errorsFound))
+	}
+	awaiting := <-results
+	if awaiting.Event.State != discovery.VisibilityAwaiting || awaiting.RecordedBy != discovery.LifecycleSystemActorID {
+		t.Fatalf("awaiting=%+v", awaiting)
+	}
+	if err := <-errorsFound; !errors.Is(err, ErrNoLifecycleTransitionAvailable) {
+		t.Fatalf("concurrent lifecycle loser error=%v", err)
+	}
+	if _, err := store.ReconcileNextDiscoveryLifecycle(ctx, organizationID, registered.CreatedAt.Add(time.Hour)); !errors.Is(err, ErrNoLifecycleTransitionAvailable) {
+		t.Fatalf("unchanged lifecycle error=%v", err)
+	}
+	missingAt := registered.CreatedAt.Add(6 * time.Hour)
+	missing, err := store.ReconcileNextDiscoveryLifecycle(ctx, organizationID, missingAt)
+	if err != nil || missing.Event.State != discovery.VisibilityMissing || !missing.Event.EffectiveAt.Equal(missingAt) {
+		t.Fatalf("missing=%+v error=%v", missing, err)
+	}
+
+	observedAt := registered.CreatedAt.Add(7 * time.Hour)
+	accepted := acceptDispatchObservation(t, ctx, store, organizationID, asset.ID, observedAt,
+		"lifecycle-event-001", "lifecycle-delivery-001", strings.Repeat("9", 40))
+	current, err := store.ReconcileNextDiscoveryLifecycle(ctx, organizationID, observedAt.Add(time.Minute))
+	if err != nil || current.Event.State != discovery.VisibilityCurrent {
+		t.Fatalf("current recovery=%+v error=%v", current, err)
+	}
+	staleAt := observedAt.Add(2 * time.Hour)
+	stale, err := store.ReconcileNextDiscoveryLifecycle(ctx, organizationID, staleAt)
+	if err != nil || stale.Event.State != discovery.VisibilityStale || !stale.Event.EffectiveAt.Equal(staleAt) {
+		t.Fatalf("stale=%+v error=%v", stale, err)
+	}
+
+	retiredAt := observedAt.Add(3 * time.Hour)
+	request := discovery.RetirementRequest{SchemaVersion: discovery.RetirementSchemaVersion, RequestID: "retire-scheduled-001",
+		AssetID: asset.ID, ReasonCode: discovery.RetirementDecommissioned, EffectiveAt: observedAt.Add(30 * time.Minute)}
+	retired, err := store.RetireDiscoveryAsset(ctx, organizationID, "admin-001", request, retiredAt)
+	if err != nil || retired.Event.State != discovery.VisibilityRetired || retired.Event.RetirementCode != request.ReasonCode {
+		t.Fatalf("retired=%+v error=%v", retired, err)
+	}
+	retirementReplay, err := store.RetireDiscoveryAsset(ctx, organizationID, "admin-999", request, retiredAt.Add(time.Minute))
+	if err != nil || retirementReplay.Digest != retired.Digest || retirementReplay.RecordedBy != retired.RecordedBy {
+		t.Fatalf("retirement replay=%+v error=%v", retirementReplay, err)
+	}
+	conflict := request
+	conflict.ReasonCode = discovery.RetirementReplaced
+	if _, err := store.RetireDiscoveryAsset(ctx, organizationID, "admin-001", conflict, retiredAt.Add(time.Minute)); !errors.Is(err, ErrConflict) {
+		t.Fatalf("changed retirement replay error=%v", err)
+	}
+	newObservation := discovery.Observation{SchemaVersion: discovery.ObservationSchemaVersion, ObservationID: "lifecycle-event-002",
+		OrganizationID: organizationID, AssetID: asset.ID,
+		Source:     discovery.ObservationSource{Kind: "repository-webhook", IntegrationID: "github-app-001", DeliveryID: "lifecycle-delivery-002"},
+		Target:     discovery.RepositoryTarget{Kind: "repository", RepositoryID: "example/" + asset.ID, Ref: "refs/heads/main", CommitSHA: strings.Repeat("a", 40)},
+		ObservedAt: retiredAt.Add(time.Minute)}
+	if _, err := store.AcceptAssetObservation(ctx, organizationID, newObservation, retiredAt.Add(2*time.Minute)); !errors.Is(err, discovery.ErrAssetRetired) {
+		t.Fatalf("retired asset accepted new observation: %v", err)
+	}
+	if exactReplay, err := store.AcceptAssetObservation(ctx, organizationID, accepted.Acceptance.Record.Observation, retiredAt.Add(2*time.Minute)); err != nil || !exactReplay.Acceptance.Replay {
+		t.Fatalf("retirement broke exact historical replay: %+v error=%v", exactReplay, err)
+	}
+	if _, err := store.ReconcileNextDiscoveryLifecycle(ctx, organizationID, retiredAt.Add(24*time.Hour)); !errors.Is(err, ErrNoLifecycleTransitionAvailable) {
+		t.Fatalf("retirement was changed by scheduled time: %v", err)
+	}
+	config.Version = 2
+	if _, err := store.RegisterDiscoveryLifecycleConfig(ctx, organizationID, "admin-001", config); !errors.Is(err, discovery.ErrAssetRetired) {
+		t.Fatalf("retired asset accepted new lifecycle config: %v", err)
+	}
+	outcome, err := store.DispatchNextScanIntent(ctx, organizationID, retiredAt.Add(time.Minute))
+	if err != nil || outcome.State != dispatch.OutcomeRejected || outcome.RejectionCode != dispatch.RejectAssetRetired {
+		t.Fatalf("pre-retirement pending intent dispatched=%+v error=%v", outcome, err)
+	}
+
+	assertLifecycleRuntimeImmutability(t, ctx, appDB, organizationID)
+	assertTenantDefaultDeny(t, ctx, appDB, organizationID)
+}
+
+func assertLifecycleRuntimeImmutability(t *testing.T, ctx context.Context, db *sql.DB, organizationID string) {
+	t.Helper()
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `SELECT set_config('app.organization_id',$1,true)`, organizationID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE discovery_lifecycle_configs SET scope_id='changed' WHERE organization_id=$1`, organizationID); err == nil {
+		t.Fatal("runtime role updated immutable lifecycle config")
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE discovery_lifecycle_events SET state='CURRENT' WHERE organization_id=$1`, organizationID); err == nil {
+		t.Fatal("runtime role updated immutable lifecycle event")
+	}
+}
+
 func testDispatchRecovery(t *testing.T, ctx context.Context, store *Store, db *sql.DB, organizationID, profileID, profileVersion string, now time.Time) {
 	t.Helper()
 	autoAsset := dispatchAsset("automatic-recovery-repo")

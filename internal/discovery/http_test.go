@@ -156,6 +156,7 @@ func TestHTTPIngressClosesStoreFailuresAndMapsObservationConflicts(t *testing.T)
 		status int
 		code   string
 	}{{err: ErrReplayConflict, status: http.StatusConflict, code: "observation_conflict"},
+		{err: ErrAssetRetired, status: http.StatusConflict, code: "asset_retired"},
 		{err: errors.New("database canary secret"), status: http.StatusServiceUnavailable, code: "ingress_unavailable"}} {
 		store := &ingressStore{err: test.err}
 		response := httptest.NewRecorder()

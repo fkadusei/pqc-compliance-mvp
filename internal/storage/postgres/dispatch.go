@@ -186,6 +186,14 @@ func (s *Store) DispatchNextScanIntent(ctx context.Context, organizationID strin
 		if !found || observation.StateDigest != intent.StateDigest {
 			return errors.New("dispatch scan intent: persisted intent and observation do not match")
 		}
+		retired, err := assetLifecycleRetired(ctx, tx, organizationID, intent.AssetID)
+		if err != nil {
+			return err
+		}
+		if retired {
+			outcome = rejectedOutcome(organizationID, intent, dispatch.RejectAssetRetired, nil, "", now)
+			return persistDispatchOutcome(ctx, tx, outcome)
+		}
 
 		configRecord, found, err := loadCurrentDispatchConfig(ctx, tx, organizationID, intent.AssetID)
 		if err != nil {

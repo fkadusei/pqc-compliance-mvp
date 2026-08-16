@@ -75,6 +75,7 @@ const (
 	RejectConfigNotFound         RejectionCode = "CONFIG_NOT_FOUND"
 	RejectConfigDisabled         RejectionCode = "CONFIG_DISABLED"
 	RejectTargetNotAuthorized    RejectionCode = "TARGET_NOT_AUTHORIZED"
+	RejectAssetRetired           RejectionCode = "ASSET_RETIRED"
 	RejectPolicyNotFound         RejectionCode = "POLICY_NOT_FOUND"
 	RejectPolicyInactive         RejectionCode = "POLICY_INACTIVE"
 	RejectPolicyIncompatible     RejectionCode = "POLICY_INCOMPATIBLE"

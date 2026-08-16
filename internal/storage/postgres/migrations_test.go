@@ -453,3 +453,34 @@ func TestDispatchRecoveryMigrationIsAppendOnlyTenantIsolatedAndClosed(t *testing
 		}
 	}
 }
+
+func TestScheduledDiscoveryLifecycleMigrationIsAppendOnlyTenantIsolatedAndClosed(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(migrations) < 18 {
+		t.Fatalf("expected scheduled-lifecycle migration, got %d migrations", len(migrations))
+	}
+	body := migrations[17].body
+	for _, fragment := range []string{
+		"CREATE TABLE IF NOT EXISTS discovery_lifecycle_configs",
+		"CREATE TABLE IF NOT EXISTS discovery_lifecycle_events",
+		"state IN ('AWAITING','CURRENT','STALE','MISSING','RETIRED')",
+		"EXPECTED_EVIDENCE_MISSING",
+		"ADMINISTRATOR_RETIRED",
+		"ASSET_RETIRED",
+		"FORCE ROW LEVEL SECURITY",
+		"GRANT SELECT, INSERT ON discovery_lifecycle_configs, discovery_lifecycle_events TO pqcscan_app",
+		"REVOKE UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON discovery_lifecycle_configs, discovery_lifecycle_events FROM pqcscan_app",
+	} {
+		if !strings.Contains(body, fragment) {
+			t.Errorf("scheduled-lifecycle migration is missing %q", fragment)
+		}
+	}
+	for _, forbidden := range []string{"private_key", "access_token", "clone_url", "provider_payload", "raw_body", "error_message", "source_code"} {
+		if strings.Contains(strings.ToLower(body), forbidden) {
+			t.Errorf("scheduled-lifecycle migration persists forbidden material through %q", forbidden)
+		}
+	}
+}

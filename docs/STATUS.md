@@ -2,11 +2,11 @@
 
 **As of:** 2026-08-15  
 **Source version:** `0.25.0`  
-**Implementation baseline:** authenticated discovery ingress plus governed dispatch recovery
-**Current development edge:** provider-authenticated observation-to-job flow with immutable bounded recovery
-**Immediate next slice:** scheduled `STALE`, `MISSING`, and `RETIRED` reconciliation
+**Implementation baseline:** authenticated discovery ingress, governed dispatch recovery, and scheduled visibility lifecycle
+**Current development edge:** deployable authenticated scheduler/controller over the locally qualified lifecycle
+**Immediate next slice:** deployable authenticated scheduler/controller, then approved collectors
 
-This file is the canonical plain-language status summary. See [Project charter](PROJECT_CHARTER.md) for status vocabulary, [Current Architecture V5](CURRENT_ARCHITECTURE_V5.html) for the compact synchronized data flow, and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html) for the four-view system, native scan, imported evidence, and current-status companion. V3 and V4 remain historical snapshots.
+This file is the canonical plain-language status summary. See [Project charter](PROJECT_CHARTER.md) for status vocabulary, [Current Architecture V7](CURRENT_ARCHITECTURE_V7.html) for the compact synchronized data flow, and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html) for the four-view system, native scan, imported evidence, and current-status companion. V3 through V6 remain historical snapshots.
 
 ## Built and tested
 
@@ -25,6 +25,7 @@ This file is the canonical plain-language status summary. See [Project charter](
 - Append-only governed dispatch configuration, exact repository mapping, current asset/owner and active compatible policy resolution, immutable job/outcome transactions, SHA3-384 duplicate identity, fixed closed rejection, forced RLS, and cloud-free plus Docker-local test coverage.
 - Provider-neutral HTTP ingress with strict GitHub HMAC-SHA-256 authentication, installation/repository mapping, bounded bodies/concurrency, authenticated-only rate quotas, fixed responses, secret-safe counters, and adversarial tests.
 - Deterministic capped dispatch recovery with append-only fixed-code attempts, scheduled eligibility, and an immutable final `DEAD_LETTERED` outcome. Migration 017, RLS, automatic recovery, scheduling, and authenticated lifecycle passed against disposable PostgreSQL 17.
+- Administrator-governed append-only discovery schedules with exact integration/scope authority, deterministic `AWAITING`/`CURRENT`/`STALE`/`MISSING` visibility, explicit terminal `RETIRED`, retirement-safe observation/dispatch handling, forced-RLS migration 018, and cloud-free adversarial/race coverage. Migration 018, transition/recovery/retirement behavior, pending-intent rejection, RLS, immutability, governed dispatch, and authenticated API lifecycles passed against disposable PostgreSQL 17.
 
 ## Locally qualified or evaluation only
 
@@ -47,16 +48,15 @@ This file is the canonical plain-language status summary. See [Project charter](
 
 ## Active architecture gap
 
-Continuous discovery now has a built provider-authenticated intake and bounded recovery path. The next lifecycle slice must:
+Continuous discovery now has a built provider-authenticated intake, bounded recovery path, and scheduled visibility lifecycle. The next discovery slices must:
 
-1. Add deterministic scheduled `STALE`, `MISSING`, and `RETIRED` transitions without converting missing visibility into GREEN.
-2. Define explicit organization-approved collector schedules, scopes, ownership, and freshness authority.
+1. Add a deployable authenticated scheduler/controller rather than relying on the administrator-triggered evaluation endpoint.
+2. Add organization-approved collectors with explicit scopes, ownership, SSRF/egress boundaries, and coverage accounting.
 3. Add authenticated operational telemetry and operator workflows without exposing provider payloads, signatures, secrets, or raw errors.
-4. Retain cloud-free unit/adversarial gates and disposable PostgreSQL qualification.
 
 ## Next three development slices
 
-1. Scheduled deterministic `STALE`, `MISSING`, and `RETIRED` reconciliation.
+1. Deployable authenticated, lease-safe scheduler/controller.
 2. Approved provider collectors and authenticated operator-safe discovery telemetry.
 3. Production distributed rate enforcement and webhook secret custody/rotation.
 
