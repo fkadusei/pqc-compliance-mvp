@@ -27,12 +27,12 @@ func TestLocalSecretsStoreCSIContract(t *testing.T) {
 func TestLocalCertManagerCSIContract(t *testing.T) {
 	install := read(t, "../../scripts/install-local-cert-manager-csi.sh")
 	verify := read(t, "../../scripts/test-local-cert-manager-csi.sh")
-	for _, required := range []string{`cert_manager_version="v1.20.3"`, `cert_manager_chart_sha256="ef5d707f5afbb2c3ce9892f5ff3fca0dec6864db8830a1c454b3d4822c485843"`, `csi_driver_version="v0.16.0"`, `csi_driver_chart_sha256="22e7d4fc5204e66ab8721ec552d814d48ab26935461647047e0c4f706b078a4d"`, `"docker-desktop"`, `disableAutoApproval=true`, `prometheus.enabled=false`, `node-role.kubernetes.io/control-plane`} {
+	for _, required := range []string{`cert_manager_version="v1.20.3"`, `cert_manager_chart_sha256="ef5d707f5afbb2c3ce9892f5ff3fca0dec6864db8830a1c454b3d4822c485843"`, `csi_driver_version="v0.16.0"`, `csi_driver_chart_sha256="22e7d4fc5204e66ab8721ec552d814d48ab26935461647047e0c4f706b078a4d"`, `"docker-desktop"`, `disableAutoApproval=true`, `prometheus.enabled=false`, `app.driver.useTokenRequest=true`, `node-role.kubernetes.io/control-plane`} {
 		if !strings.Contains(install, required) {
 			t.Fatalf("cert-manager installer missing %q", required)
 		}
 	}
-	for _, required := range []string{`csi.cert-manager.io`, `issuer,clusterissuer,certificate,certificaterequest`, `disableAutoApproval`} {
+	for _, required := range []string{`csi.cert-manager.io`, `issuer,clusterissuer,certificate,certificaterequest`, `disableAutoApproval`, `app.driver.useTokenRequest`, `--use-token-request=true`, `expirationSeconds`} {
 		if !strings.Contains(verify, required) {
 			t.Fatalf("cert-manager verifier missing %q", required)
 		}

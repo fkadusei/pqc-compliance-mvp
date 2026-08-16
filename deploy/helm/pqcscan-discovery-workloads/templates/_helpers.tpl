@@ -12,3 +12,11 @@ helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | quote }}
 {{- define "pqcscan-discovery.collectorName" -}}
 {{- printf "%s-pqcscan-collector" .Release.Name | trunc 63 | trimSuffix "-" -}}
 {{- end -}}
+
+{{- define "pqcscan-discovery.controllerPolicyName" -}}
+{{- printf "%s-%s-controller-identity" .Release.Namespace .Release.Name | trunc 63 | trimSuffix "-" -}}
+{{- end -}}
+
+{{- define "pqcscan-discovery.collectorPolicyName" -}}
+{{- printf "%s-%s-collector-identity" .Release.Namespace .Release.Name | trunc 63 | trimSuffix "-" -}}
+{{- end -}}

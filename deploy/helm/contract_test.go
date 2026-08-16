@@ -111,6 +111,7 @@ func TestDiscoveryWorkloadChartKeepsIndependentIdentityAndHA(t *testing.T) {
 		"repository: ghcr.io/fkadusei/pqcscan-collector", "digest: \"\"",
 		"identitySecretProviderClass: pqcscan-controller-identity",
 		"identitySecretProviderClass: pqcscan-collector-identity",
+		"mode: secretsStore", "issuerKind: Issuer", "duration: 1h", "renewBefore: 20m",
 	} {
 		if !strings.Contains(values, required) {
 			t.Errorf("discovery values missing %q", required)
@@ -147,6 +148,35 @@ func TestDiscoveryWorkloadChartKeepsIndependentIdentityAndHA(t *testing.T) {
 	for _, forbidden := range []string{"0.0.0.0/0", "::/0", "namespaceSelector: {}", "podSelector: {}"} {
 		if strings.Contains(policy, forbidden) {
 			t.Errorf("discovery network policy contains forbidden %q", forbidden)
+		}
+	}
+}
+
+func TestDiscoveryCertManagerIdentityModeIsRoleBound(t *testing.T) {
+	deployment := readHelmFile(t, "pqcscan-discovery-workloads", "templates", "deployments.yaml")
+	policy := readHelmFile(t, "pqcscan-discovery-workloads", "templates", "certificate-request-policies.yaml")
+	for _, required := range []string{
+		"driver: csi.cert-manager.io", "csi.cert-manager.io/key-algorithm: ECDSA",
+		"csi.cert-manager.io/key-size: \"384\"", "csi.cert-manager.io/key-usages: \"client auth\"",
+		"csi.cert-manager.io/reuse-private-key: \"false\"", "discovery-controllers", "repository-collectors",
+	} {
+		if !strings.Contains(deployment, required) {
+			t.Errorf("cert-manager deployment contract missing %q", required)
+		}
+	}
+	for _, required := range []string{
+		"kind: CertificateRequestPolicy", "resources: [\"certificaterequests\"]", "verbs: [\"create\"]",
+		"resources: [\"certificaterequestpolicies\"]", "verbs: [\"use\"]", "cr.username",
+		"isCA: false", "usages: [\"client auth\"]", "minDuration:", "maxDuration:",
+		"privateKey: {algorithm: ECDSA, minSize: 384, maxSize: 384}",
+	} {
+		if !strings.Contains(policy, required) {
+			t.Errorf("certificate approval contract missing %q", required)
+		}
+	}
+	for _, forbidden := range []string{"kind: Secret", "server auth", "cert sign", "isCA: true", "system:authenticated"} {
+		if strings.Contains(policy, forbidden) {
+			t.Errorf("certificate approval contract contains forbidden %q", forbidden)
 		}
 	}
 }

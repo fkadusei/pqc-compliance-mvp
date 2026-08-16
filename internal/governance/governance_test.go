@@ -68,6 +68,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V17.html",
 		"docs/CURRENT_ARCHITECTURE_V18.html",
 		"docs/CURRENT_ARCHITECTURE_V19.html",
+		"docs/CURRENT_ARCHITECTURE_V20.html",
 		"docs/PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		"docs/adr/0058-versioned-governance-and-drift-control.md",
 		"docs/adr/0059-governed-scan-intent-dispatch.md",
@@ -130,21 +131,21 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** connect an external local PKI signing issuer and explicit request-approval policy to the locally qualified node-generated certificate provider",
-		"**Immediate next slice:** add the closed external-issuer/approval contract, extend the strict workload chart with cert-manager CSI volumes, mount separate short-lived role identities, and prove cross-role, renewal, revocation, and failure behavior",
+		"**Current development edge:** connect a local external PKI signer and pinned approver to the closed role-bound certificate request contract",
+		"**Immediate next slice:** retain live approval denial, issued identity, trust distribution, exact enrollment, renewal, revocation, issuer outage, and recovery evidence without Kubernetes Secret key storage",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V19.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V19.html", architecture,
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V20.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V20.html", architecture,
 		"Version "+version,
 		"CURRENT EDGE",
 		"CSI node provider",
-		"Approval + issuer",
-		"Connect an external local PKI signer and explicit approval policy",
-		"Leaf key stays in node memory",
-		"Automatic approval disabled",
+		"Approval policy",
+		"Connect a local external PKI signer and install the pinned approver",
+		"Leaf key stays on node",
+		"Exact role policy",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
 		t.Error("current architecture must use qualified status vocabulary, not an unbounded production-ready claim")
@@ -190,7 +191,7 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"built and locally qualified through migration 018",
 		"Authenticated GitHub repository collector runner with server-selected authority, exact broker redemption, provenance, bounded egress and immutable closed coverage",
 		"Integrate concrete production webhook-secret custody with authenticated rotation, revocation telemetry and audit correlation",
-		"Connect an external local PKI signer and explicit request policy to node-generated cert-manager CSI, add the closed workload chart mode, then qualify role denial, renewal, revocation, broker packaging, HA, upgrades and recovery",
+		"Connect an external local PKI signer and pinned approver to the closed role-bound cert-manager CSI mode, then qualify exact enrollment, role denial, renewal, revocation, broker packaging, HA, upgrades and recovery",
 		`[&quot;ArrowRight&quot;, &quot;ArrowLeft&quot;, &quot;Home&quot;, &quot;End&quot;]`,
 	)
 	forbidText(t, name, architecture,
@@ -207,7 +208,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V19.html",
+			"CURRENT_ARCHITECTURE_V20.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}

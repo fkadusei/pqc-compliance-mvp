@@ -2,6 +2,10 @@
 {{- $collectorDigest := required "collector.image.digest must be an approved immutable sha256 digest" .Values.collector.image.digest -}}
 {{- if ne .Values.controller.image.repository "ghcr.io/fkadusei/pqcscan-controller" }}{{ fail "controller image repository is fixed" }}{{ end -}}
 {{- if ne .Values.collector.image.repository "ghcr.io/fkadusei/pqcscan-collector" }}{{ fail "collector image repository is fixed" }}{{ end -}}
+{{- if eq .Values.identity.mode "certManagerCSI" -}}
+{{- required "identity.certManager.issuerName is required in certManagerCSI mode" .Values.identity.certManager.issuerName -}}
+{{- required "identity.certManager.organizationID is required in certManagerCSI mode" .Values.identity.certManager.organizationID -}}
+{{- end -}}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -89,11 +93,33 @@ spec:
         - name: config
           configMap: {name: {{ .Values.controller.existingConfigMap | quote }}, defaultMode: 0440}
         - name: workload-identity
+          {{- if eq .Values.identity.mode "certManagerCSI" }}
+          csi:
+            driver: csi.cert-manager.io
+            readOnly: true
+            volumeAttributes:
+              csi.cert-manager.io/issuer-name: {{ .Values.identity.certManager.issuerName | quote }}
+              csi.cert-manager.io/issuer-kind: {{ .Values.identity.certManager.issuerKind | quote }}
+              csi.cert-manager.io/issuer-group: {{ .Values.identity.certManager.issuerGroup | quote }}
+              csi.cert-manager.io/uri-sans: {{ printf "spiffe://%s/organizations/%s/discovery-controllers/%s" .Values.identity.certManager.trustDomain .Values.identity.certManager.organizationID .Values.controller.identitySubject | quote }}
+              csi.cert-manager.io/key-algorithm: ECDSA
+              csi.cert-manager.io/key-size: "384"
+              csi.cert-manager.io/key-encoding: PKCS8
+              csi.cert-manager.io/key-usages: "client auth"
+              csi.cert-manager.io/duration: {{ .Values.identity.certManager.duration | quote }}
+              csi.cert-manager.io/renew-before: {{ .Values.identity.certManager.renewBefore | quote }}
+              csi.cert-manager.io/reuse-private-key: "false"
+              csi.cert-manager.io/certificate-file: tls.crt
+              csi.cert-manager.io/privatekey-file: tls.key
+              csi.cert-manager.io/ca-file: ca.crt
+              csi.cert-manager.io/fs-group: "65532"
+          {{- else }}
           csi:
             driver: secrets-store.csi.k8s.io
             readOnly: true
             volumeAttributes:
               secretProviderClass: {{ .Values.controller.identitySecretProviderClass | quote }}
+          {{- end }}
         - name: temporary
           emptyDir: {medium: Memory, sizeLimit: 32Mi}
 ---
@@ -180,10 +206,32 @@ spec:
         - name: config
           configMap: {name: {{ .Values.collector.existingConfigMap | quote }}, defaultMode: 0440}
         - name: workload-identity
+          {{- if eq .Values.identity.mode "certManagerCSI" }}
+          csi:
+            driver: csi.cert-manager.io
+            readOnly: true
+            volumeAttributes:
+              csi.cert-manager.io/issuer-name: {{ .Values.identity.certManager.issuerName | quote }}
+              csi.cert-manager.io/issuer-kind: {{ .Values.identity.certManager.issuerKind | quote }}
+              csi.cert-manager.io/issuer-group: {{ .Values.identity.certManager.issuerGroup | quote }}
+              csi.cert-manager.io/uri-sans: {{ printf "spiffe://%s/organizations/%s/repository-collectors/%s" .Values.identity.certManager.trustDomain .Values.identity.certManager.organizationID .Values.collector.identitySubject | quote }}
+              csi.cert-manager.io/key-algorithm: ECDSA
+              csi.cert-manager.io/key-size: "384"
+              csi.cert-manager.io/key-encoding: PKCS8
+              csi.cert-manager.io/key-usages: "client auth"
+              csi.cert-manager.io/duration: {{ .Values.identity.certManager.duration | quote }}
+              csi.cert-manager.io/renew-before: {{ .Values.identity.certManager.renewBefore | quote }}
+              csi.cert-manager.io/reuse-private-key: "false"
+              csi.cert-manager.io/certificate-file: tls.crt
+              csi.cert-manager.io/privatekey-file: tls.key
+              csi.cert-manager.io/ca-file: ca.crt
+              csi.cert-manager.io/fs-group: "65532"
+          {{- else }}
           csi:
             driver: secrets-store.csi.k8s.io
             readOnly: true
             volumeAttributes:
               secretProviderClass: {{ .Values.collector.identitySecretProviderClass | quote }}
+          {{- end }}
         - name: temporary
           emptyDir: {medium: Memory, sizeLimit: 32Mi}

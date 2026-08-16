@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",
   "additionalProperties": false,
-  "required": ["platformProfile", "namespace", "imagePullSecrets", "runtimeClassName", "controller", "collector", "network"],
+  "required": ["platformProfile", "namespace", "imagePullSecrets", "runtimeClassName", "identity", "controller", "collector", "network"],
   "properties": {
     "platformProfile": {"type": "string", "enum": ["kubernetes", "openshift"]},
     "namespace": {
@@ -15,6 +15,25 @@
         "properties": {"name": {"$ref": "#/$defs/dnsLabel"}}}
     },
     "runtimeClassName": {"$ref": "#/$defs/dnsLabel"},
+    "identity": {
+      "type": "object", "additionalProperties": false, "required": ["mode", "certManager"],
+      "properties": {
+        "mode": {"type": "string", "enum": ["secretsStore", "certManagerCSI"]},
+        "certManager": {
+          "type": "object", "additionalProperties": false,
+          "required": ["issuerName", "issuerKind", "issuerGroup", "trustDomain", "organizationID", "duration", "renewBefore"],
+          "properties": {
+            "issuerName": {"type": "string", "pattern": "^$|^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$", "maxLength": 63},
+            "issuerKind": {"type": "string", "enum": ["Issuer", "ClusterIssuer"]},
+            "issuerGroup": {"type": "string", "const": "cert-manager.io"},
+            "trustDomain": {"type": "string", "pattern": "^[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?$", "maxLength": 253},
+            "organizationID": {"type": "string", "pattern": "^$|^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$", "maxLength": 128},
+            "duration": {"type": "string", "const": "1h"},
+            "renewBefore": {"type": "string", "const": "20m"}
+          }
+        }
+      }
+    },
     "controller": {"$ref": "#/$defs/workload"},
     "collector": {"$ref": "#/$defs/workload"},
     "network": {
@@ -32,11 +51,12 @@
       "not": {"const": "sha256:0000000000000000000000000000000000000000000000000000000000000000"}},
     "workload": {
       "type": "object", "additionalProperties": false,
-      "required": ["replicas", "image", "existingConfigMap", "identitySecretProviderClass"],
+      "required": ["replicas", "image", "existingConfigMap", "identitySecretProviderClass", "identitySubject"],
       "properties": {
         "replicas": {"type": "integer", "minimum": 2, "maximum": 20},
         "existingConfigMap": {"$ref": "#/$defs/dnsLabel"},
         "identitySecretProviderClass": {"$ref": "#/$defs/dnsLabel"},
+        "identitySubject": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$", "maxLength": 128},
         "image": {
           "type": "object", "additionalProperties": false,
           "required": ["repository", "digest", "pullPolicy"],

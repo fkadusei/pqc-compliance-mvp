@@ -1,6 +1,6 @@
 # High-Level Design
 
-For the governing invariants and synchronized state, start with the [Project Charter](PROJECT_CHARTER.md), [Current Status](STATUS.md), and [Traceability](TRACEABILITY.md). Open [Current Architecture V19](CURRENT_ARCHITECTURE_V19.html) for the compact completed-local/current-edge/planned-enterprise flow, or [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html) for separate system, native scan, imported evidence, and status views. Earlier current-state diagrams, including V3 through V18, remain historical snapshots.
+For the governing invariants and synchronized state, start with the [Project Charter](PROJECT_CHARTER.md), [Current Status](STATUS.md), and [Traceability](TRACEABILITY.md). Open [Current Architecture V20](CURRENT_ARCHITECTURE_V20.html) for the compact completed-local/current-edge/planned-enterprise flow, or [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html) for separate system, native scan, imported evidence, and status views. Earlier current-state diagrams, including V3 through V19, remain historical snapshots.
 
 ## Purpose and scope
 
@@ -101,7 +101,7 @@ The collector credential broker is now an executable, independent TLS 1.3 worklo
 
 The Secrets Store CSI Driver core is separately installed for the Docker Desktop evaluation profile from a pinned chart archive. Mounted-file rotation is enabled, Kubernetes Secret synchronization and provider token requests are disabled, and no provider, issuer, provider class, certificate, or key is installed. The privileged node driver is transport infrastructure only; production qualification remains independent per platform.
 
-The selected workload-certificate direction is cert-manager CSI with an external signing issuer. Leaf keys are generated in node memory and mounted directly into one Pod, while only a CSR reaches the issuer. The pinned Docker Desktop provider foundation disables automatic approval and contains no issuer or certificate material. A future explicit approval policy must bind role, namespace, service account, issuer, URI SAN, duration and usages; the application still checks exact enrollment and control-plane authority.
+The selected workload-certificate direction is cert-manager CSI with an external signing issuer. Leaf keys are generated in node memory and mounted directly into one Pod, while only a CSR reaches the issuer. The pinned Docker Desktop provider foundation disables automatic approval and contains no issuer or certificate material. The strict chart now has a closed cert-manager CSI mode: mounting-Pod ServiceAccounts create requests through CSI token requests and can use only separate exact controller or collector policies binding issuer, namespace, SPIFFE URI, client-auth usage, ECDSA P-384, and one-hour duration. The application still checks exact enrollment and control-plane authority. External signing, trust distribution, live approval and lifecycle evidence remain open.
 
 - **Untrusted target content:** file names and content cannot drive execution; HTML uses contextual escaping.
 - **Scanner process / host:** the local process inherits user read access and must be run least-privileged.
