@@ -24,29 +24,35 @@ type GitHubRepositoryMapping struct {
 }
 
 type GitHubHook struct {
-	RouteID        string                    `json:"route_id"`
-	OrganizationID string                    `json:"organization_id"`
-	IntegrationID  string                    `json:"integration_id"`
-	Secret         []byte                    `json:"-"`
-	Repositories   []GitHubRepositoryMapping `json:"repositories"`
+	RouteID          string                    `json:"route_id"`
+	OrganizationID   string                    `json:"organization_id"`
+	IntegrationID    string                    `json:"integration_id"`
+	SecretReferences []WebhookSecretReference  `json:"secret_references"`
+	Repositories     []GitHubRepositoryMapping `json:"repositories"`
 }
 
 type githubMapping struct {
-	identity SourceIdentity
-	secret   []byte
-	repos    map[string]GitHubRepositoryMapping
+	identity         SourceIdentity
+	secretReferences []WebhookSecretReference
+	repos            map[string]GitHubRepositoryMapping
 }
 
-type GitHubAdapter struct{ hooks map[string]githubMapping }
+type GitHubAdapter struct {
+	hooks   map[string]githubMapping
+	secrets WebhookSecretResolver
+}
 
-func NewGitHubAdapter(hooks []GitHubHook) (*GitHubAdapter, error) {
+func NewGitHubAdapter(hooks []GitHubHook, secrets WebhookSecretResolver) (*GitHubAdapter, error) {
 	if len(hooks) < 1 || len(hooks) > 10000 {
 		return nil, errors.New("GitHub discovery adapter requires between 1 and 10000 hooks")
 	}
-	adapter := &GitHubAdapter{hooks: make(map[string]githubMapping, len(hooks))}
+	if secrets == nil {
+		return nil, errors.New("GitHub discovery adapter requires webhook secret custody")
+	}
+	adapter := &GitHubAdapter{hooks: make(map[string]githubMapping, len(hooks)), secrets: secrets}
 	for _, hook := range hooks {
 		if !identityPattern.MatchString(hook.RouteID) || !identityPattern.MatchString(hook.OrganizationID) ||
-			!identityPattern.MatchString(hook.IntegrationID) || len(hook.Secret) < 32 || len(hook.Secret) > 256 ||
+			!identityPattern.MatchString(hook.IntegrationID) || validateWebhookSecretReferences(hook.SecretReferences) != nil ||
 			len(hook.Repositories) < 1 || len(hook.Repositories) > 10000 {
 			return nil, errors.New("GitHub discovery adapter contains an invalid hook")
 		}
@@ -54,7 +60,7 @@ func NewGitHubAdapter(hooks []GitHubHook) (*GitHubAdapter, error) {
 			return nil, errors.New("GitHub discovery adapter contains a duplicate route")
 		}
 		mapping := githubMapping{identity: SourceIdentity{OrganizationID: hook.OrganizationID, IntegrationID: hook.IntegrationID},
-			secret: append([]byte(nil), hook.Secret...), repos: make(map[string]GitHubRepositoryMapping, len(hook.Repositories))}
+			secretReferences: append([]WebhookSecretReference(nil), hook.SecretReferences...), repos: make(map[string]GitHubRepositoryMapping, len(hook.Repositories))}
 		for _, repository := range hook.Repositories {
 			if repository.InstallationID < 1 || repository.ProviderRepositoryID < 1 ||
 				!validProviderRepositoryName(repository.ProviderRepositoryName) || !assetIDPattern.MatchString(repository.AssetID) ||
@@ -80,7 +86,27 @@ func (adapter *GitHubAdapter) AuthenticateAndMap(ctx context.Context, delivery P
 	if !found || !identityPattern.MatchString(delivery.ID) || len(delivery.Body) < 1 || len(delivery.Body) > MaxEventBytes {
 		return AuthenticatedRepositoryEvent{}, ErrProviderAuthentication
 	}
-	if !validGitHubSignature(mapping.secret, delivery.Signature, delivery.Body) {
+	verified := false
+	for _, reference := range mapping.secretReferences {
+		if receivedAt.Before(reference.NotBefore) || !receivedAt.Before(reference.NotAfter) {
+			continue
+		}
+		secret, err := adapter.secrets.ResolveWebhookSecret(ctx, reference.Reference)
+		if err != nil {
+			return AuthenticatedRepositoryEvent{}, ErrWebhookSecretUnavailable
+		}
+		validLength := len(secret) >= 32 && len(secret) <= 256
+		valid := validLength && validGitHubSignature(secret, delivery.Signature, delivery.Body)
+		zeroBytes(secret)
+		if !validLength {
+			return AuthenticatedRepositoryEvent{}, ErrWebhookSecretUnavailable
+		}
+		if valid {
+			verified = true
+			break
+		}
+	}
+	if !verified {
 		return AuthenticatedRepositoryEvent{}, ErrProviderAuthentication
 	}
 	if delivery.EventType != "push" || receivedAt.IsZero() || !isUTC(receivedAt) || validateUniqueJSON(delivery.Body) != nil {

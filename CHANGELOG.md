@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.29.0 — 2026-08-16
+
+- Added tenant/integration-scoped PostgreSQL rate authority shared across API replicas, with atomic bounded admission, fixed retry guidance, rollback/storage failure closure, forced RLS, and no request, repository, asset, signature, credential, or secret persistence.
+- Replaced inline GitHub webhook secrets with a provider-neutral resolver contract and versioned references. Rotation permits one previous version for an explicit overlap of at most 24 hours; expired, missing, malformed, or unavailable custody fails closed and secret copies are zeroed after verification.
+- Added the explicit evaluation-only `development_file` resolver, migration 022, concurrency/rotation/adversarial/PostgreSQL tests, ADR 0066, Current Architecture V12, and synchronized architecture, threat, traceability, status, TODO, API, and validation records. Concrete production secret custody, authenticated rotation administration/telemetry, and live GitHub qualification remain open.
+
 ## 0.28.0 — 2026-08-16
 
 - Added administrator-only identifier-free 24-hour collector telemetry and exact-run fixed-code inspection without provider payloads, repository/asset labels, credentials, signatures, source, paths, or raw errors.

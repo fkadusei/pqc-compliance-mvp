@@ -6,8 +6,8 @@ import (
 	"io"
 	"mime"
 	"net/http"
+	"strconv"
 	"strings"
-	"sync"
 	"sync/atomic"
 	"time"
 )
@@ -20,12 +20,13 @@ const (
 )
 
 type IngressConfig struct {
-	Adapters    map[string]ProviderAdapter
-	Store       DurableObservationStore
-	Clock       func() time.Time
-	MaxInFlight int
-	RateLimit   int
-	RateWindow  time.Duration
+	Adapters      map[string]ProviderAdapter
+	Store         DurableObservationStore
+	Clock         func() time.Time
+	MaxInFlight   int
+	RateLimit     int
+	RateWindow    time.Duration
+	RateAuthority RateAuthority
 }
 
 type ingressWindow struct {
@@ -48,22 +49,21 @@ type IngressStats struct {
 // bodies and signatures live only for the duration of ServeHTTP and are never
 // placed in statistics, responses, durable records, or logs.
 type HTTPIngress struct {
-	adapters    map[string]ProviderAdapter
-	store       DurableObservationStore
-	clock       func() time.Time
-	inFlight    chan struct{}
-	rateLimit   int
-	rateWindow  time.Duration
-	rateMu      sync.Mutex
-	rateWindows map[string]ingressWindow
-	accepted    atomic.Uint64
-	replayed    atomic.Uint64
-	unchanged   atomic.Uint64
-	authFailed  atomic.Uint64
-	rejected    atomic.Uint64
-	rateLimited atomic.Uint64
-	busy        atomic.Uint64
-	unavailable atomic.Uint64
+	adapters      map[string]ProviderAdapter
+	store         DurableObservationStore
+	clock         func() time.Time
+	inFlight      chan struct{}
+	rateLimit     int
+	rateWindow    time.Duration
+	rateAuthority RateAuthority
+	accepted      atomic.Uint64
+	replayed      atomic.Uint64
+	unchanged     atomic.Uint64
+	authFailed    atomic.Uint64
+	rejected      atomic.Uint64
+	rateLimited   atomic.Uint64
+	busy          atomic.Uint64
+	unavailable   atomic.Uint64
 }
 
 func NewHTTPIngress(config IngressConfig) (*HTTPIngress, error) {
@@ -93,9 +93,12 @@ func NewHTTPIngress(config IngressConfig) (*HTTPIngress, error) {
 		config.RateWindow < time.Second || config.RateWindow > time.Hour {
 		return nil, errors.New("discovery ingress: concurrency or rate bounds are invalid")
 	}
+	if config.RateAuthority == nil {
+		return nil, errors.New("discovery ingress: distributed or explicit evaluation rate authority is required")
+	}
 	return &HTTPIngress{adapters: adapters, store: config.Store, clock: config.Clock,
 		inFlight: make(chan struct{}, config.MaxInFlight), rateLimit: config.RateLimit,
-		rateWindow: config.RateWindow, rateWindows: make(map[string]ingressWindow)}, nil
+		rateWindow: config.RateWindow, rateAuthority: config.RateAuthority}, nil
 }
 
 func (ingress *HTTPIngress) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
@@ -155,7 +158,7 @@ func (ingress *HTTPIngress) ServeHTTP(writer http.ResponseWriter, request *http.
 		if errors.Is(err, ErrProviderAuthentication) {
 			ingress.authFailed.Add(1)
 			writeIngressError(writer, http.StatusUnauthorized, "authentication_failed")
-		} else if errors.Is(err, request.Context().Err()) {
+		} else if errors.Is(err, request.Context().Err()) || errors.Is(err, ErrWebhookSecretUnavailable) {
 			ingress.unavailable.Add(1)
 			writeIngressError(writer, http.StatusServiceUnavailable, "ingress_unavailable")
 		} else {
@@ -166,9 +169,24 @@ func (ingress *HTTPIngress) ServeHTTP(writer http.ResponseWriter, request *http.
 	}
 	// Authentication deliberately precedes tenant rate accounting. Invalid
 	// traffic cannot spend another tenant's authenticated quota.
-	if !ingress.allow(authenticated.Identity, receivedAt) {
+	decision, err := ingress.rateAuthority.Allow(request.Context(), authenticated.Identity, receivedAt, ingress.rateLimit, ingress.rateWindow)
+	if err != nil {
+		ingress.unavailable.Add(1)
+		writeIngressError(writer, http.StatusServiceUnavailable, "ingress_unavailable")
+		return
+	}
+	if !decision.Allowed {
+		if decision.RetryAfter < time.Second || decision.RetryAfter > time.Hour {
+			ingress.unavailable.Add(1)
+			writeIngressError(writer, http.StatusServiceUnavailable, "ingress_unavailable")
+			return
+		}
 		ingress.rateLimited.Add(1)
-		writer.Header().Set("Retry-After", "1")
+		retrySeconds := int64((decision.RetryAfter + time.Second - 1) / time.Second)
+		if retrySeconds < 1 {
+			retrySeconds = 1
+		}
+		writer.Header().Set("Retry-After", strconv.FormatInt(retrySeconds, 10))
 		writeIngressError(writer, http.StatusTooManyRequests, "rate_limited")
 		return
 	}
@@ -221,29 +239,6 @@ func (ingress *HTTPIngress) deliveryFromRequest(request *http.Request, body []by
 		return ProviderDelivery{}, false
 	}
 	return delivery, true
-}
-
-func (ingress *HTTPIngress) allow(identity SourceIdentity, now time.Time) bool {
-	key := identity.OrganizationID + "\x00" + identity.IntegrationID
-	ingress.rateMu.Lock()
-	defer ingress.rateMu.Unlock()
-	window, found := ingress.rateWindows[key]
-	if !found {
-		if len(ingress.rateWindows) >= maxIngressRateKeys {
-			return false
-		}
-		window = ingressWindow{startedAt: now}
-	}
-	if now.Sub(window.startedAt) >= ingress.rateWindow || now.Before(window.startedAt) {
-		window = ingressWindow{startedAt: now}
-	}
-	if window.count >= ingress.rateLimit {
-		ingress.rateWindows[key] = window
-		return false
-	}
-	window.count++
-	ingress.rateWindows[key] = window
-	return true
 }
 
 func (ingress *HTTPIngress) Snapshot() IngressStats {

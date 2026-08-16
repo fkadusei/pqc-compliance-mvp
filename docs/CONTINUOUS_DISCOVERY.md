@@ -1,6 +1,6 @@
 # Continuous discovery foundation
 
-PQCScan now has a cloud-free reference boundary, strict GitHub HMAC HTTP intake, durable PostgreSQL observations/intents, a governed dispatcher, bounded immutable retry/dead-letter recovery, an administrator-governed scheduled visibility lifecycle, a separately authenticated supervised controller, and an authenticated GitHub repository/ref collector runner. Migrations 017 through 020 preserve tenant isolation, source provenance, immutable run authority, and closed coverage. Production collector/broker packaging and peer identity, authenticated telemetry/recovery, live GitHub qualification, distributed rate enforcement, controller production qualification, and broader collectors remain open.
+PQCScan now has a cloud-free reference boundary, strict GitHub HMAC HTTP intake, PostgreSQL-coordinated tenant/integration admission, versioned webhook-secret references with bounded overlap, durable PostgreSQL observations/intents, a governed dispatcher, bounded immutable retry/dead-letter recovery, an administrator-governed scheduled visibility lifecycle, a separately authenticated supervised controller, and an authenticated GitHub repository/ref collector runner. Migrations 017 through 022 preserve tenant isolation, source provenance, immutable run authority, closed coverage, and secret-free distributed rate state. Production collector/broker packaging and peer identity, authenticated telemetry/recovery, concrete production webhook-secret custody/rotation operations, live GitHub qualification, controller production qualification, and broader collectors remain open.
 
 ## Data flow
 
@@ -56,7 +56,7 @@ make test-discovery
 
 ## Docker-local durable test
 
-The PostgreSQL integration tests apply migrations 015–021. The qualified path proves exact replay, chronology, intent creation, governed dispatch, recovery, dead letter, immutable audit, and default-deny RLS. The lifecycle test adds contiguous schedule versions, exact replay/conflict, threshold boundaries, missing-to-current recovery, terminal retirement, historical delivery replay, new-delivery refusal, pre-retirement pending-intent rejection, immutable runtime grants, and tenant default-deny reads. Migration 019 adds distinct collector provenance; migration 020 adds exact immutable authority and closed coverage; migration 021 adds immutable administrator recovery records plus identifier-free telemetry and exact-run inspection without weakening existing tenant or immutability boundaries.
+The PostgreSQL integration tests apply migrations 015–022. The qualified path proves exact replay, chronology, intent creation, governed dispatch, recovery, dead letter, immutable audit, and default-deny RLS. The lifecycle test adds contiguous schedule versions, exact replay/conflict, threshold boundaries, missing-to-current recovery, terminal retirement, historical delivery replay, new-delivery refusal, pre-retirement pending-intent rejection, immutable runtime grants, and tenant default-deny reads. Migration 019 adds distinct collector provenance; migration 020 adds exact immutable authority and closed coverage; migration 021 adds immutable administrator recovery records plus identifier-free telemetry and exact-run inspection; migration 022 adds the secret-free tenant/integration distributed rate row with forced RLS and bounded runtime mutation.
 
 ```bash
 make postgres-migrate
@@ -70,7 +70,7 @@ The runtime role can only `SELECT` and `INSERT` observations/intents. It cannot 
 - Production qualification of controller issuer/enrollment, signed packaging, authenticated telemetry, multi-replica HA, upgrade, database-failover, and recovery.
 - Production collector/broker packaging and peer identity, approved workload issuance, authenticated telemetry transport, HA, and live GitHub qualification.
 - Additional organization-approved collector implementations and risk-based frequency defaults.
-- Production distributed rate enforcement, webhook secret custody/rotation, authenticated metrics, retention, and audit correlation.
+- Concrete production webhook-secret custody, authenticated rotation/emergency revocation, authenticated metrics, and audit correlation. The provider-neutral contract and evaluation-only development file path are built; no production fallback exists.
 - Deployment, certificate, KMS/HSM, container, Kubernetes, CI/CD, CMDB, and signed-external-observation adapters.
 
 Provider observations are discovery metadata, not scan findings. They cannot produce GREEN, alter policy, trigger unrestricted network discovery, or authorize private-key collection.

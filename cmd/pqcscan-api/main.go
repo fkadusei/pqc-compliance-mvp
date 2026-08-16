@@ -51,6 +51,7 @@ type serviceConfig struct {
 	maxBodyBytes          int64
 	maxJobAttempts        uint64
 	githubDiscoveryHooks  []discovery.GitHubHook
+	githubWebhookSecrets  discovery.WebhookSecretResolver
 	discoveryMaxInFlight  int
 	discoveryRateLimit    int
 	discoveryRateWindow   time.Duration
@@ -60,6 +61,9 @@ func run(ctx context.Context, output io.Writer) error {
 	config, err := loadConfig()
 	if err != nil {
 		return err
+	}
+	if developmentSecrets, ok := config.githubWebhookSecrets.(*discovery.DevelopmentWebhookSecretResolver); ok {
+		defer developmentSecrets.Destroy()
 	}
 	database, err := sql.Open("pgx", config.dsn)
 	if err != nil {
@@ -81,18 +85,13 @@ func run(ctx context.Context, output io.Writer) error {
 	var discoveryHandler http.Handler
 	var discoveryMetrics *discovery.HTTPIngress
 	if len(config.githubDiscoveryHooks) > 0 {
-		adapter, adapterErr := discovery.NewGitHubAdapter(config.githubDiscoveryHooks)
-		for hookIndex := range config.githubDiscoveryHooks {
-			for secretIndex := range config.githubDiscoveryHooks[hookIndex].Secret {
-				config.githubDiscoveryHooks[hookIndex].Secret[secretIndex] = 0
-			}
-		}
+		adapter, adapterErr := discovery.NewGitHubAdapter(config.githubDiscoveryHooks, config.githubWebhookSecrets)
 		if adapterErr != nil {
 			return adapterErr
 		}
 		ingress, ingressErr := discovery.NewHTTPIngress(discovery.IngressConfig{Adapters: map[string]discovery.ProviderAdapter{"github": adapter},
 			Store: store, MaxInFlight: config.discoveryMaxInFlight, RateLimit: config.discoveryRateLimit,
-			RateWindow: config.discoveryRateWindow})
+			RateWindow: config.discoveryRateWindow, RateAuthority: store})
 		if ingressErr != nil {
 			return ingressErr
 		}
@@ -234,11 +233,26 @@ func loadConfig() (serviceConfig, error) {
 		return serviceConfig{}, err
 	}
 	var githubHooks []discovery.GitHubHook
+	var githubWebhookSecrets discovery.WebhookSecretResolver
 	githubDiscoveryPath := strings.TrimSpace(os.Getenv("PQC_API_GITHUB_DISCOVERY_FILE"))
 	if githubDiscoveryPath != "" {
 		githubHooks, err = loadGitHubDiscoveryHooks(githubDiscoveryPath)
 		if err != nil {
 			return serviceConfig{}, err
+		}
+		if strings.TrimSpace(os.Getenv("PQC_API_GITHUB_WEBHOOK_SECRET_ADAPTER")) != "development_file" {
+			return serviceConfig{}, errors.New("GitHub discovery requires an explicit supported webhook secret custody adapter")
+		}
+		secretPath := strings.TrimSpace(os.Getenv("PQC_API_GITHUB_WEBHOOK_SECRETS_FILE"))
+		if secretPath == "" {
+			return serviceConfig{}, errors.New("development webhook secret adapter requires PQC_API_GITHUB_WEBHOOK_SECRETS_FILE")
+		}
+		githubWebhookSecrets, err = loadDevelopmentWebhookSecrets(secretPath)
+		if err != nil {
+			return serviceConfig{}, err
+		}
+		if _, validationErr := discovery.NewGitHubAdapter(githubHooks, githubWebhookSecrets); validationErr != nil {
+			return serviceConfig{}, validationErr
 		}
 	}
 	discoveryMaxInFlight, err := boundedInt64Env("PQC_API_DISCOVERY_MAX_IN_FLIGHT", 32, 1, 1024)
@@ -256,6 +270,7 @@ func loadConfig() (serviceConfig, error) {
 	return serviceConfig{listenAddress: listenAddress, dsn: dsn, authenticator: authenticator,
 		workloadAuthenticator: workloadAuthenticator, tlsConfig: serverTLS, maxBodyBytes: maxBodyBytes,
 		maxJobAttempts: uint64(maxJobAttempts), githubDiscoveryHooks: githubHooks,
+		githubWebhookSecrets: githubWebhookSecrets,
 		discoveryMaxInFlight: int(discoveryMaxInFlight), discoveryRateLimit: int(discoveryRateLimit),
 		discoveryRateWindow: time.Duration(discoveryRateWindowSeconds) * time.Second,
 		compatibility: execution.CompatibilityPolicy{

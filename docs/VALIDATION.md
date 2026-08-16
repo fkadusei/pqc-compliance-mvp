@@ -1,5 +1,13 @@
 # Validation Record
 
+## Version 0.29.0 distributed ingress admission and secret rotation — 2026-08-16
+
+Implemented provider-neutral `RateAuthority` and `WebhookSecretResolver` contracts. The hosted API uses migration 022 and the restricted PostgreSQL runtime role to coordinate one bounded tenant/integration counter across replicas. Route schema 2.0.0 rejects inline secrets and permits one active and at most one previous opaque reference with no more than 24 hours of overlap. Secret copies are bounded and zeroed after HMAC verification; expired, missing, malformed, or unavailable custody, storage failure, and clock rollback fail closed through fixed external responses.
+
+Cloud-free focused tests pass for concurrent exact-limit admission, tenant/integration isolation, authentication-before-rate behavior, bounded rotation overlap, previous-version expiry, missing and malformed custody, provider-error canaries, strict separate private files, and legacy inline-secret rejection. Migration 022 applied to disposable PostgreSQL 17 and the complete `make postgres-test` lifecycle passed, including 20 concurrent admissions through the restricted application role, exact limit enforcement, integration isolation, rollback closure, forced RLS, and least-privilege grants. `make test-local`, race-enabled `make test-discovery`, Windows AMD64/ARM64 `make test-platform-builds`, `make test-governance`, `go vet ./...`, `go mod tidy -diff`, affected command builds, and `git diff --check` pass. The first sandboxed local run was environment-blocked because existing HTTP tests could not bind loopback listeners; the approved loopback-capable rerun passed and is the reported gate.
+
+This is local qualification, not production-qualified custody. Only the explicit `development_file` resolver is concrete. An approved managed or portable on-premises provider, authenticated rotation/emergency revocation administration, provider audit correlation, operational telemetry, and live GitHub denial/rotation evidence remain required.
+
 ## Version 0.28.0 collector telemetry and governed recovery — 2026-08-16
 
 Implemented strict identifier-free telemetry, exact-run fixed-code inspection, and append-only failed-run recovery through administrator-only API routes and forced-RLS migration 021. Unit and focused package tests pass for closed schemas/reasons, role confusion, tenant/path binding, identifier/raw-error canaries, exact replay/change conflict, unchanged-governance recovery, immutable history, and active-authority pickup.

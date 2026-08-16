@@ -59,6 +59,7 @@ func TestPostgresControlPlaneLifecycle(t *testing.T) {
 	if err := store.UpsertOrganization(ctx, Organization{ID: organizationID, Name: "PostgreSQL Integration"}); err != nil {
 		t.Fatal(err)
 	}
+	testDistributedIngressRateAuthority(t, store, organizationID, inputTime)
 	if err := store.UpsertAsset(ctx, organizationID, "user-001", job.Asset); err != nil {
 		t.Fatal(err)
 	}
@@ -874,6 +875,58 @@ func testConcurrentObservationReplay(t *testing.T, store *Store, organizationID 
 	}
 }
 
+func testDistributedIngressRateAuthority(t *testing.T, store *Store, organizationID string, now time.Time) {
+	t.Helper()
+	identity := discovery.SourceIdentity{OrganizationID: organizationID, IntegrationID: "github-rate-a"}
+	const limit = 5
+	results := make(chan discovery.RateDecision, 20)
+	errorsFound := make(chan error, 20)
+	var group sync.WaitGroup
+	for range 20 {
+		group.Add(1)
+		go func() {
+			defer group.Done()
+			decision, err := store.Allow(t.Context(), identity, now, limit, time.Minute)
+			if err != nil {
+				errorsFound <- err
+				return
+			}
+			results <- decision
+		}()
+	}
+	group.Wait()
+	close(results)
+	close(errorsFound)
+	for err := range errorsFound {
+		t.Fatal(err)
+	}
+	allowed := 0
+	for decision := range results {
+		if decision.Allowed {
+			allowed++
+		} else if decision.RetryAfter <= 0 || decision.RetryAfter > time.Minute {
+			t.Fatalf("invalid retry duration: %s", decision.RetryAfter)
+		}
+	}
+	if allowed != limit {
+		t.Fatalf("distributed rate admissions=%d want=%d", allowed, limit)
+	}
+	if decision, err := store.Allow(t.Context(), identity, now, limit, 2*time.Minute); err == nil || decision.Allowed {
+		t.Fatalf("active-window configuration change decision=%+v error=%v", decision, err)
+	}
+	changed, err := store.Allow(t.Context(), identity, now.Add(time.Minute), limit, 2*time.Minute)
+	if err != nil || !changed.Allowed {
+		t.Fatalf("expired-window configuration change decision=%+v error=%v", changed, err)
+	}
+	other, err := store.Allow(t.Context(), discovery.SourceIdentity{OrganizationID: organizationID, IntegrationID: "github-rate-b"}, now, 1, time.Minute)
+	if err != nil || !other.Allowed {
+		t.Fatalf("integration isolation decision=%+v error=%v", other, err)
+	}
+	if decision, err := store.Allow(t.Context(), identity, now.Add(-time.Minute), limit, time.Minute); err == nil || decision.Allowed {
+		t.Fatalf("backward clock decision=%+v error=%v", decision, err)
+	}
+}
+
 func integrationObservation(organizationID string, observedAt time.Time, eventID, deliveryID, commit string) discovery.Observation {
 	return discovery.Observation{SchemaVersion: discovery.ObservationSchemaVersion, ObservationID: eventID,
 		OrganizationID: organizationID, AssetID: "payments-api",
@@ -912,6 +965,7 @@ func cleanupIntegrationOrganization(t *testing.T, db *sql.DB, organizationID str
 	}
 	defer tx.Rollback()
 	for _, statement := range []string{
+		`DELETE FROM discovery_ingress_rate_windows WHERE organization_id=$1`,
 		`DELETE FROM result_receipts WHERE organization_id=$1`,
 		`DELETE FROM scan_results WHERE organization_id=$1`,
 		`DELETE FROM scan_job_failures WHERE organization_id=$1`,
