@@ -74,6 +74,9 @@
 - Versioned extensible asset attributes and reviewed typed relationships in the control plane, with provenance, validity windows, tenant isolation, immutable history, and catalog API (foundation complete; bounded list/query, custom-type governance, and imports remain)
 - Operation-aware classical-policy baseline for KDF/RNG/MAC/nonce/IV/certificate evidence and immutable registration-only organization policy profiles (complete), followed by profile composition/signed activation and bounded semantic dataflow extensions
 - Agentless evidence ingestion with explicit source provenance, reviewed PQCScan/SARIF/CycloneDX projections, normalized-only forced-RLS persistence, and fail-closed posture (foundation complete); signed importer identity, quarantine/DLP, vendor mappings, comparable-coverage certification, portfolio queries, and UI badges remain
+- Enterprise policy management is tracked in `BACKLOG.md` as `PQC-026` through `PQC-031`: lifecycle APIs, deterministic composition, assignments/exceptions, signed offline distribution, impact preview, and curated policy packs.
+- Cryptographic-store inventory is tracked as `PQC-032` through `PQC-036`: provider-neutral observations, public TrustStores, opaque/in-place KeyStores, native Windows certificate/CNG/CSP collection, relationships, and continuous change detection.
+- Standards interoperability is tracked as `PQC-037` through `PQC-040`: CycloneDX CBOM export, SARIF export/CI decisions, governed export envelopes, and individually reviewed additional projections.
 
 ## Enterprise evolution
 

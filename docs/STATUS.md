@@ -79,6 +79,9 @@ Production-worker qualification continues as a separate evidence track and does 
 - Dashboard, owner notification delivery, and directory integration.
 - Container image, CI/CD, cloud, Kubernetes, CMDB, KMS/HSM, and broader runtime collectors.
 - Signed CryptoDB/policy activation and offline distribution.
+- Enterprise policy lifecycle, deterministic composition/precedence, assignments, expiring exceptions, impact preview, and curated regional/industry packs (`PQC-026`–`PQC-031`).
+- TrustStore, opaque KeyStore, native Windows certificate/CNG/CSP, store-relationship, and continuous-change collectors (`PQC-032`–`PQC-036`).
+- CycloneDX CBOM and SARIF exports, governed export envelopes, and individually reviewed additional format projections (`PQC-037`–`PQC-040`). Existing SARIF and CycloneDX support is bounded partial import, not export.
 - Deterministic remediation planning and impact simulation.
 - Controlled remediation execution with production write authority.
 - Windows named-pipe credential-broker transport and real Windows adversarial CI.
