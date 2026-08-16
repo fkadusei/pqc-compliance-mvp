@@ -9,6 +9,7 @@
 - Deterministic RED/YELLOW/GREEN/GRAY evaluation
 - Certificate and TLS plugin scaffolding
 - Independent PQC, classical-security, standards-profile, and coverage decisions (current baseline complete)
+- Versioned charter/status/traceability, repository-local governance and validation skills, synchronized architecture snapshots, and CI drift checks (complete)
 
 ## M0.2 — portfolio hardening (complete)
 

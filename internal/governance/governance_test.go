@@ -1,0 +1,224 @@
+package governance_test
+
+import (
+	"os"
+	"path/filepath"
+	"regexp"
+	"runtime"
+	"strings"
+	"testing"
+)
+
+func repositoryRoot(t *testing.T) string {
+	t.Helper()
+	_, currentFile, _, ok := runtime.Caller(0)
+	if !ok {
+		t.Fatal("resolve governance test path")
+	}
+	return filepath.Clean(filepath.Join(filepath.Dir(currentFile), "..", ".."))
+}
+
+func readFile(t *testing.T, root, name string) string {
+	t.Helper()
+	contents, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(name)))
+	if err != nil {
+		t.Fatalf("read %s: %v", name, err)
+	}
+	return string(contents)
+}
+
+func requireText(t *testing.T, name, contents string, required ...string) {
+	t.Helper()
+	for _, value := range required {
+		if !strings.Contains(contents, value) {
+			t.Errorf("%s must contain %q", name, value)
+		}
+	}
+}
+
+func forbidText(t *testing.T, name, contents string, forbidden ...string) {
+	t.Helper()
+	for _, value := range forbidden {
+		if strings.Contains(contents, value) {
+			t.Errorf("%s must not contain stale text %q", name, value)
+		}
+	}
+}
+
+func TestGovernanceSourceOfTruth(t *testing.T) {
+	root := repositoryRoot(t)
+	requiredFiles := []string{
+		"docs/PROJECT_CHARTER.md",
+		"docs/STATUS.md",
+		"docs/TRACEABILITY.md",
+		"docs/CURRENT_ARCHITECTURE_V3.html",
+		"docs/PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
+		"docs/adr/0058-versioned-governance-and-drift-control.md",
+		".agents/skills/pqc-change-governance/SKILL.md",
+		".agents/skills/pqc-change-governance/agents/openai.yaml",
+		".agents/skills/pqc-release-validation/SKILL.md",
+		".agents/skills/pqc-release-validation/agents/openai.yaml",
+	}
+	for _, name := range requiredFiles {
+		if info, err := os.Stat(filepath.Join(root, filepath.FromSlash(name))); err != nil {
+			t.Errorf("required governance artifact %s: %v", name, err)
+		} else if info.IsDir() {
+			t.Errorf("required governance artifact %s is a directory", name)
+		}
+	}
+
+	agents := readFile(t, root, "AGENTS.md")
+	requireText(t, "AGENTS.md", agents,
+		"docs/PROJECT_CHARTER.md",
+		"docs/STATUS.md",
+		"docs/TRACEABILITY.md",
+		"pqc-change-governance",
+		"pqc-release-validation",
+		"make test-governance",
+		"private-key bodies",
+	)
+
+	charter := readFile(t, root, "docs/PROJECT_CHARTER.md")
+	requireText(t, "docs/PROJECT_CHARTER.md", charter,
+		"Non-negotiable invariants",
+		"Unknown, stale, failed, partial",
+		"Private-key bodies never enter the platform",
+		"Status vocabulary",
+		"Definition of done",
+	)
+}
+
+func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
+	root := repositoryRoot(t)
+	source := readFile(t, root, "internal/app/app.go")
+	versionPattern := regexp.MustCompile(`const Version = "([^"]+)"`)
+	match := versionPattern.FindStringSubmatch(source)
+	if len(match) != 2 {
+		t.Fatal("internal/app/app.go must contain one source Version constant")
+	}
+	version := match[1]
+
+	status := readFile(t, root, "docs/STATUS.md")
+	requireText(t, "docs/STATUS.md", status,
+		"**Source version:** `"+version+"`",
+		"**Immediate next slice:** governed scan-intent dispatch",
+		"immutable PostgreSQL `PENDING` scan intents",
+		"Production qualification still required",
+	)
+
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V3.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V3.html", architecture,
+		"v"+version,
+		"CURRENT EDGE",
+		"Governed intent dispatcher",
+		"ML-DSA-65 + Ed25519",
+		"External evidence",
+		"Kubernetes / OpenShift Helm",
+		"Provider events cannot choose policy",
+	)
+	if strings.Contains(strings.ToLower(architecture), "production ready") {
+		t.Error("current architecture must use qualified status vocabulary, not an unbounded production-ready claim")
+	}
+
+	tabbedArchitecture := readFile(t, root, "docs/PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html")
+	requireText(t, "docs/PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html", tabbedArchitecture,
+		"PQCScan Production Architecture — Current",
+		"Discovery intent dispatcher",
+		"Continuous-discovery observations and immutable PENDING scan intents",
+		"Split Kubernetes and OpenShift-compatible Helm charts",
+	)
+}
+
+func TestTabbedProductionArchitectureContract(t *testing.T) {
+	root := repositoryRoot(t)
+	const name = "docs/PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html"
+	architecture := readFile(t, root, name)
+
+	if count := strings.Count(architecture, `role=&quot;tab&quot;`); count != 4 {
+		t.Errorf("%s has %d tabs, want 4", name, count)
+	}
+	if count := strings.Count(architecture, `role=&quot;tabpanel&quot;`); count != 4 {
+		t.Errorf("%s has %d tab panels, want 4", name, count)
+	}
+	if count := strings.Count(architecture, `role=&quot;tab&quot; aria-selected=&quot;true&quot;`); count != 1 {
+		t.Errorf("%s has %d initially selected tabs, want 1", name, count)
+	}
+	if count := strings.Count(architecture, `role=&quot;tabpanel&quot; aria-labelledby=`); count != 4 {
+		t.Errorf("%s has %d labelled tab panels, want 4", name, count)
+	}
+
+	requireText(t, name, architecture,
+		"System architecture",
+		"Native scan flow",
+		"Imported evidence flow",
+		"Current status",
+		"Durable continuous discovery now stops at an immutable PENDING scan intent",
+		"A provider event is not job authority.",
+		"Locally qualified; production controller, HA, upgrade and recovery remain",
+		"Split strict-schema charts built; live platform qualification remains",
+		"Build governed scan-intent dispatch with duplicate suppression and closed rejection",
+		`[&quot;ArrowRight&quot;, &quot;ArrowLeft&quot;, &quot;Home&quot;, &quot;End&quot;]`,
+	)
+	forbidText(t, name, architecture,
+		"Work now moves from local qualification to production packaging",
+		"Create Helm and OpenShift deployment profiles",
+		"&lt;li&gt;Continuous discovery and event-driven rescanning&lt;/li&gt;",
+		`class=&quot;pqc-node current&quot;&gt;&lt;strong&gt;Cosign admission`,
+	)
+}
+
+func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
+	root := repositoryRoot(t)
+	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
+		contents := readFile(t, root, name)
+		requireText(t, name, contents,
+			"CURRENT_ARCHITECTURE_V3.html",
+			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
+		)
+	}
+
+	todos := readFile(t, root, "TODOS.md")
+	requireText(t, "TODOS.md", todos,
+		"P1 — immediate: Governed scan-intent dispatch",
+		"Production identity and non-exportable custody integration",
+		"Live managed signing-provider qualification",
+		"Live Kubernetes and OpenShift qualification",
+		"Production operations and release approval",
+	)
+
+	traceability := readFile(t, root, "docs/TRACEABILITY.md")
+	requireText(t, "docs/TRACEABILITY.md", traceability,
+		"Continuous discovery observations",
+		"Durable observation and scan-intent outbox",
+		"Governed scan-intent dispatch",
+		"Immediate next slice",
+	)
+}
+
+func TestRepositorySkillsAreCompleteAndBounded(t *testing.T) {
+	root := repositoryRoot(t)
+	skills := map[string][]string{
+		".agents/skills/pqc-change-governance/SKILL.md": {
+			"name: pqc-change-governance",
+			"## Establish authority",
+			"## Preserve invariants",
+			"$pqc-release-validation",
+		},
+		".agents/skills/pqc-release-validation/SKILL.md": {
+			"name: pqc-release-validation",
+			"## Always run",
+			"make test-governance",
+			"## Select focused gates",
+		},
+	}
+	for name, required := range skills {
+		contents := readFile(t, root, name)
+		requireText(t, name, contents, required...)
+		if strings.Contains(contents, "[TODO") {
+			t.Errorf("%s still contains scaffold TODO text", name)
+		}
+		if lines := strings.Count(contents, "\n") + 1; lines > 500 {
+			t.Errorf("%s has %d lines; skills must remain under 500 lines", name, lines)
+		}
+	}
+}

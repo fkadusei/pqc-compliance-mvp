@@ -1,0 +1,1759 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; style-src 'unsafe-inline' blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; worker-src blob:; connect-src blob: data:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>PQCScan Production Architecture — Current</title>
+<style>:root{color-scheme:light dark;background:light-dark(rgb(255 255 255), rgb(24 24 24))}html,body{margin:0}body{box-sizing:border-box;padding:1rem;background:inherit}iframe{display:block;width:100%;height:calc(100vh - 2rem);margin:0 auto;border:0}</style>
+</head>
+<body>
+<iframe sandbox="allow-scripts" referrerpolicy="no-referrer" title="PQCScan Production Architecture — Current" srcdoc="&lt;!doctype html&gt;
+&lt;html lang=&quot;en&quot;&gt;
+&lt;head&gt;
+&lt;meta charset=&quot;utf-8&quot;&gt;
+&lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1&quot;&gt;
+&lt;meta name=&quot;referrer&quot; content=&quot;no-referrer&quot;&gt;
+&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#x27;none&#x27;; script-src &#x27;unsafe-inline&#x27; &#x27;unsafe-eval&#x27; &#x27;wasm-unsafe-eval&#x27; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; style-src &#x27;unsafe-inline&#x27; blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; worker-src blob:; connect-src blob: data:; frame-src &#x27;none&#x27;; object-src &#x27;none&#x27;; base-uri &#x27;none&#x27;; form-action &#x27;none&#x27;&quot;&gt;
+&lt;title&gt;PQCScan Production Architecture — Current&lt;/title&gt;
+&lt;style&gt;:root {
+  color-scheme: light dark;
+  background-color: var(
+    --background,
+    var(--color-background-primary, light-dark(rgb(255 255 255), rgb(24 24 24)))
+  ) !important;
+
+  /* Agent-facing contract; keep in sync with SKILL.md. */
+  --background: var(
+    --color-background-primary,
+    light-dark(rgb(255 255 255), rgb(24 24 24))
+  );
+  --foreground: var(
+    --color-text-primary,
+    light-dark(rgb(26 28 31), rgb(255 255 255))
+  );
+  --card: color-mix(in oklab, var(--foreground) 5%, var(--background));
+  --card-foreground: var(
+    --color-text-primary,
+    light-dark(rgb(26 28 31), rgb(255 255 255))
+  );
+  --popover: var(
+    --color-background-secondary,
+    light-dark(rgb(255 255 255), rgb(45 45 45))
+  );
+  --popover-foreground: var(
+    --color-text-primary,
+    light-dark(rgb(26 28 31), rgb(255 255 255))
+  );
+  --primary: var(
+    --color-text-info,
+    light-dark(rgb(51 156 255), rgb(131 195 255))
+  );
+  --primary-foreground: var(
+    --color-text-inverse,
+    light-dark(rgb(255 255 255), rgb(13 13 13))
+  );
+  --secondary: var(
+    --color-background-secondary,
+    light-dark(rgb(255 255 255 / 96%), rgb(54 54 54 / 96%))
+  );
+  --secondary-foreground: var(
+    --color-text-primary,
+    light-dark(rgb(26 28 31), rgb(255 255 255))
+  );
+  --muted: color-mix(in srgb, var(--foreground) 10%, transparent);
+  --muted-foreground: var(
+    --color-text-secondary,
+    light-dark(rgb(26 28 31 / 49.4%), rgb(255 255 255 / 49.8%))
+  );
+  --accent: var(
+    --color-background-info,
+    light-dark(rgb(229 242 255), rgb(13 39 63))
+  );
+  --accent-foreground: var(
+    --color-text-info,
+    light-dark(rgb(51 156 255), rgb(131 195 255))
+  );
+  --destructive: var(
+    --color-text-warning,
+    light-dark(rgb(226 85 7), rgb(255 133 73))
+  );
+  --border: var(
+    --color-border-secondary,
+    light-dark(rgb(26 28 31 / 8%), rgb(255 255 255 / 8.2%))
+  );
+  --input: var(
+    --color-border-primary,
+    light-dark(
+      rgb(26 28 31 / 11.8%),
+      color-mix(in oklab, rgb(0 0 0) 10%, transparent)
+    )
+  );
+  --ring: var(
+    --color-ring-primary,
+    light-dark(rgb(51 156 255), rgb(131 195 255 / 76%))
+  );
+  --font-size-base: var(--font-text-md-size, 14px);
+  --blue: light-dark(rgb(51 156 255), rgb(51 156 255));
+  --orange: light-dark(rgb(226 85 7), rgb(251 106 34));
+  --green: light-dark(rgb(0 162 64), rgb(64 201 119));
+  --red: light-dark(rgb(224 46 42), rgb(255 103 100));
+  --purple: light-dark(rgb(146 79 247), rgb(173 123 249));
+  --yellow: light-dark(rgb(255 195 0), rgb(255 210 64));
+  --viz-series-1: var(--primary);
+  --viz-series-2: light-dark(rgb(243 136 59), rgb(245 154 86));
+  --viz-series-3: light-dark(rgb(93 201 119), rgb(116 213 139));
+  --viz-series-4: light-dark(rgb(235 119 177), rgb(240 143 192));
+  --viz-series-5: light-dark(rgb(155 121 236), rgb(170 145 239));
+  --viz-series-6: light-dark(rgb(58 185 177), rgb(90 203 194));
+
+  /* Internal implementation variables; not part of the agent contract. */
+  --font-sans: -apple-system, system-ui, &quot;Segoe UI&quot;, sans-serif;
+  --font-mono:
+    ui-monospace, SFMono-Regular, &quot;SF Mono&quot;, Menlo, Consolas, &quot;Liberation Mono&quot;,
+    monospace;
+  --font-size-normal: max(11px, var(--font-size-base));
+  --font-size-tooltip: calc(var(--font-size-base) - 1px);
+  --font-size-small: max(11px, calc(var(--font-size-base) - 2px));
+  --font-size-h1: calc(var(--font-size-normal) * 1.7142857143);
+  --font-size-h2: calc(var(--font-size-normal) * 1.4285714286);
+  --font-size-h3: calc(var(--font-size-normal) * 1.2857142857);
+  --font-weight-normal: 430;
+  --font-weight-medium: 500;
+  --line-height-normal: calc(var(--font-size-normal) * 1.5);
+  --line-height-tooltip: calc(var(--font-size-tooltip) * 1.4285714286);
+  --line-height-small: calc(var(--font-size-small) + 4px);
+  --radius: var(--border-radius-lg, 12.5px);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-2xl: calc(var(--radius) * 1.6);
+  --radius-full: 9999px;
+  --shadow-sm: 0 1px 2px -1px rgb(0 0 0 / 8%);
+  --checkmark-image: url(&quot;data:image/svg+xml,%3Csvg xmlns=&#x27;http://www.w3.org/2000/svg&#x27; viewBox=&#x27;0 0 17 17&#x27;%3E%3Cpath d=&#x27;M12.8961 3.64101C13.1297 3.41418 13.4984 3.37523 13.7779 3.56581C14.0571 3.75635 14.1554 4.11331 14.0299 4.41347L13.9615 4.53847L7.71151 13.7045C7.59411 13.8767 7.4063 13.9877 7.19881 14.0072C6.99136 14.0267 6.78564 13.9533 6.63826 13.806L2.88826 10.056L2.79842 9.9457C2.6192 9.67407 2.64927 9.30496 2.88826 9.06581C3.12738 8.82669 3.49647 8.79676 3.76815 8.97597L3.8785 9.06581L7.03084 12.2182L12.8053 3.74941L12.8961 3.64101Z&#x27;/%3E%3C/svg%3E&quot;);
+
+  /* Legacy aliases; not part of the current agent contract. */
+  --viz-bg: transparent;
+  --viz-panel: var(--card);
+  --viz-border: var(--border);
+  --viz-text: var(--foreground);
+  --viz-muted: var(--muted-foreground);
+  --viz-accent: var(--primary);
+  --viz-accent-text: var(--primary-foreground);
+  --viz-accent-bg: var(--accent);
+  --viz-font-size: var(--font-size-base);
+  --viz-warning: var(--destructive);
+}
+
+:root[data-theme=&quot;light&quot;] {
+  color-scheme: light;
+}
+
+:root[data-theme=&quot;dark&quot;] {
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html &gt; body {
+  /* Preserve MCP aliases for older inline renderers without creating :root cycles. */
+  --color-background-primary: var(
+    --background,
+    light-dark(rgb(255 255 255), rgb(24 24 24))
+  );
+  --color-text-primary: var(
+    --foreground,
+    light-dark(rgb(26 28 31), rgb(255 255 255))
+  );
+  --color-border-secondary: var(
+    --border,
+    light-dark(rgb(26 28 31 / 8%), rgb(255 255 255 / 8.2%))
+  );
+
+  margin: 0;
+  padding: 5px;
+  color: var(--foreground);
+  background: transparent !important;
+  font-family: var(--font-sans);
+  font-size: var(--font-size-normal);
+  font-weight: var(--font-weight-normal);
+  line-height: var(--line-height-normal);
+}
+
+a {
+  color: color-mix(in srgb, var(--viz-accent) 80%, var(--viz-text) 20%);
+  cursor: pointer;
+  font-weight: var(--font-weight-medium, 500);
+  text-decoration: none;
+  text-underline-offset: 2px;
+}
+
+a:is(:hover, :focus-visible) {
+  text-decoration-line: underline;
+  text-decoration-style: dashed;
+  text-decoration-thickness: 0.5px;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+p {
+  margin-block: 0;
+}
+
+h1 {
+  font-size: var(--font-size-h1);
+  font-weight: var(--font-weight-medium);
+  line-height: 1.25;
+}
+
+h2 {
+  font-size: var(--font-size-h2);
+  font-weight: var(--font-weight-medium);
+  line-height: 1.25;
+}
+
+h3,
+h4,
+h5,
+h6 {
+  font-size: var(--font-size-h3);
+  font-weight: var(--font-weight-medium);
+  line-height: 1.3;
+}
+
+b,
+strong,
+th {
+  font-weight: var(--font-weight-medium);
+}
+
+code:not(pre code) {
+  display: inline;
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  corner-shape: superellipse(1.5);
+  background: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+  overflow-wrap: anywhere;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  word-break: break-word;
+}
+
+.table-responsive {
+  width: 100%;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--foreground);
+  font: inherit;
+  text-align: start;
+}
+
+.table :is(th, td) {
+  padding-block: 10px;
+  padding-inline: 0 24px;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--border);
+  text-align: start;
+  vertical-align: top;
+}
+
+.table-responsive &gt; .table :is(th, td) {
+  overflow-wrap: break-word;
+}
+
+.table :is(th, td):last-child {
+  padding-inline-end: 0;
+}
+
+.table :is(caption, thead th) {
+  font-weight: 600;
+}
+
+.table thead th {
+  padding-block: 8px;
+  border-bottom-color: color-mix(in srgb, var(--foreground) 16%, transparent);
+}
+
+.table tbody tr:last-child :is(th, td) {
+  border-bottom: 0;
+}
+
+.table.table-sm :is(th, td) {
+  padding-block: 6px;
+}
+
+.table.table-sm :is(th, td):not(:last-child) {
+  padding-inline-end: 16px;
+}
+
+.table :is(.text-end, [align=&quot;right&quot;]) {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.table :is(.text-center, [align=&quot;center&quot;]) {
+  text-align: center;
+}
+
+.table .text-nowrap {
+  white-space: nowrap;
+}
+
+#widget {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  padding: 0;
+  background: transparent !important;
+}
+
+.card {
+  min-width: 0;
+  padding: 12px;
+  overflow: hidden;
+  overflow-wrap: break-word;
+  border-radius: var(--radius-2xl);
+  corner-shape: superellipse(1.5);
+  color: var(--card-foreground);
+  background: var(--card);
+}
+
+#widget &gt; :not(.card) {
+  width: 100% !important;
+  max-width: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.tooltip {
+  position: fixed;
+  z-index: 50;
+  top: 0;
+  left: 0;
+  width: max-content;
+  max-width: min(
+    20rem,
+    var(--tooltip-available-width, calc(100vw - 10px)),
+    calc(100vw - 10px)
+  );
+  max-height: min(
+    var(--tooltip-available-height, calc(100vh - 10px)),
+    calc(100vh - 10px)
+  );
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  corner-shape: superellipse(1.5);
+  color: var(--popover-foreground);
+  background: var(--popover);
+  box-shadow: none;
+  font-size: var(--font-size-tooltip);
+  line-height: var(--line-height-tooltip);
+  overflow-wrap: break-word;
+  white-space: normal;
+  pointer-events: none;
+  user-select: none;
+}
+
+.viz-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(max(180px, 24%), 1fr));
+  gap: 10px;
+}
+
+.viz-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.viz-stat-value {
+  font-size: var(--font-size-h2);
+  font-weight: var(--font-weight-medium);
+  line-height: 1.25;
+}
+
+.viz-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.viz-badge {
+  padding: 3px 8px;
+  border-radius: var(--radius-full);
+  color: var(--accent-foreground);
+  background: var(--accent);
+  font-weight: var(--font-weight-medium);
+}
+
+small,
+.text-small,
+.viz-badge {
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
+}
+
+.text-muted {
+  color: var(--muted-foreground);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.viz-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.viz-controls &gt; .form-label {
+  display: grid;
+  min-width: min(100%, 260px);
+  flex: 1 1 280px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 2px 12px;
+  margin-bottom: 0;
+}
+
+.viz-controls &gt; .form-label &gt; :is(.form-control, .form-range, .form-select) {
+  grid-column: 1 / -1;
+}
+
+.btn,
+.form-check-input,
+.form-control,
+.form-range,
+.form-select {
+  font: inherit;
+}
+
+.btn {
+  appearance: button;
+  display: inline-flex;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  min-height: 28px;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0 8px;
+  -webkit-app-region: no-drag;
+  border: 1px solid var(--input);
+  border-radius: var(--radius-lg);
+  corner-shape: superellipse(1.5);
+  color: var(--secondary-foreground);
+  background: var(--secondary);
+  cursor: var(--cursor-interaction, pointer);
+  text-align: center;
+  text-decoration: none;
+  white-space: nowrap;
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+.btn:is(.btn-block, .viz-tile) {
+  inline-size: 100%;
+}
+
+.btn.viz-tile {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+a.btn {
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.btn:not(:disabled):hover {
+  background: color-mix(in srgb, var(--foreground) 6%, var(--secondary));
+}
+
+.btn-primary {
+  border-color: transparent;
+  color: var(--primary-foreground);
+  background: var(--foreground);
+  background-clip: padding-box;
+}
+
+.btn-primary .text-muted {
+  color: color-mix(in srgb, var(--primary-foreground) 50%, transparent);
+}
+
+.btn-primary:not(:disabled):hover {
+  background: color-mix(in srgb, var(--foreground) 80%, transparent);
+  background-clip: padding-box;
+}
+
+.btn-ghost {
+  border-color: transparent;
+  color: var(--muted-foreground);
+  background: transparent;
+}
+
+.btn-ghost:not(:disabled):hover {
+  color: var(--foreground);
+  background: color-mix(in srgb, var(--foreground) 6%, var(--secondary));
+}
+
+.btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+[data-lucide] {
+  stroke-width: 1.6;
+}
+
+.form-label {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--foreground);
+}
+
+.form-control {
+  display: block;
+  width: 100%;
+  min-height: 28px;
+  padding: 0 8px;
+  outline: none;
+  border: 1px solid var(--input);
+  border-radius: var(--radius-lg);
+  corner-shape: superellipse(1.5);
+  color: var(--foreground);
+  background: var(--secondary);
+}
+
+.form-control::placeholder {
+  color: var(--muted-foreground);
+}
+
+.form-control[type=&quot;file&quot;] {
+  padding: 0;
+  overflow: hidden;
+  cursor: var(--cursor-interaction, pointer);
+}
+
+.form-control[type=&quot;file&quot;]::file-selector-button {
+  min-height: 26px;
+  margin-right: 8px;
+  padding: 0 8px;
+  border: 0;
+  border-right: 1px solid var(--input);
+  color: var(--secondary-foreground);
+  background: var(--secondary);
+  cursor: inherit;
+  font: inherit;
+}
+
+.form-control[type=&quot;file&quot;]:not(:disabled):hover::file-selector-button {
+  background: color-mix(in srgb, var(--foreground) 6%, var(--secondary));
+}
+
+.form-control-color[type=&quot;color&quot;] {
+  width: 40px;
+  height: 28px;
+  padding: 3px;
+  cursor: var(--cursor-interaction, pointer);
+}
+
+.form-control-color[type=&quot;color&quot;]::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.form-control-color[type=&quot;color&quot;]::-webkit-color-swatch {
+  border: 0;
+  border-radius: calc(var(--radius-lg) - 4px);
+  corner-shape: superellipse(1.5);
+}
+
+textarea.form-control {
+  height: auto;
+  min-height: 72px;
+  padding: 8px 10px;
+  resize: vertical;
+}
+
+.form-control:focus-visible {
+  border-color: var(--ring);
+  box-shadow: inset 0 0 0 1px var(--ring);
+}
+
+.form-control:disabled,
+.form-select:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+.form-select {
+  appearance: none;
+  display: block;
+  width: 100%;
+  min-height: 28px;
+  margin: 0;
+  padding: 0 32px 0 8px;
+  outline: none;
+  border: 1px solid var(--input);
+  border-radius: var(--radius-lg);
+  corner-shape: superellipse(1.5);
+  color: var(--foreground);
+  background-color: var(--secondary);
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--muted-foreground) 50%),
+    linear-gradient(135deg, var(--muted-foreground) 50%, transparent 50%);
+  background-position:
+    calc(100% - 14px) 50%,
+    calc(100% - 10px) 50%;
+  background-repeat: no-repeat;
+  background-size: 4px 4px;
+  cursor: var(--cursor-interaction, default);
+}
+
+.form-select:not(:disabled):hover {
+  background-color: color-mix(in srgb, var(--foreground) 6%, var(--secondary));
+}
+
+.form-select:focus-visible {
+  border-color: var(--ring);
+  box-shadow: inset 0 0 0 1px var(--ring);
+}
+
+.form-check {
+  display: flex;
+  min-height: 20px;
+  align-items: center;
+  gap: 6px;
+}
+
+.form-check-input {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+  margin: 0;
+  border: 1px solid var(--input);
+  color: var(--primary-foreground);
+  background-color: transparent;
+  cursor: var(--cursor-interaction, default);
+  transition:
+    background-color 150ms,
+    border-color 150ms,
+    box-shadow 150ms;
+}
+
+.form-check:not(.form-switch) .form-check-input[type=&quot;checkbox&quot;] {
+  border-color: var(--input);
+  border-radius: var(--radius-sm);
+  corner-shape: superellipse(1.5);
+  background-color: var(--secondary);
+  box-shadow: var(--shadow-sm);
+}
+
+.form-check:not(.form-switch)
+  .form-check-input:not(:disabled):not(:checked):hover {
+  background-color: var(--card);
+}
+
+.form-check:not(.form-switch) .form-check-input[type=&quot;checkbox&quot;]:checked {
+  border-color: var(--primary);
+  background-color: var(--primary);
+}
+
+.form-check:not(.form-switch)
+  .form-check-input[type=&quot;checkbox&quot;]:checked::before {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--primary-foreground);
+  content: &quot;&quot;;
+  mask: var(--checkmark-image) center / 12px 12px no-repeat;
+}
+
+.form-check-input[type=&quot;radio&quot;] {
+  width: 14px;
+  height: 14px;
+  border-radius: var(--radius-full);
+}
+
+.form-check-input[type=&quot;radio&quot;]:checked {
+  border: 2px solid var(--primary);
+  background:
+    radial-gradient(circle, var(--primary-foreground) 0 2.5px, transparent 3px),
+    var(--primary);
+}
+
+.form-check:not(.form-switch) .form-check-input:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.form-check:not(.form-switch) .form-check-input:disabled {
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.form-check:not(.form-switch) .form-check-input:disabled + .form-check-label {
+  cursor: not-allowed;
+}
+
+.form-switch .form-check-input:disabled,
+.form-switch .form-check-input:disabled + .form-check-label {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.form-check-label {
+  color: var(--foreground);
+  cursor: var(--cursor-interaction, default);
+}
+
+.form-switch .form-check-input {
+  position: relative;
+  width: 32px;
+  height: 20px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--muted);
+  box-shadow: none;
+  transition: background-color 200ms cubic-bezier(0, 0, 0.2, 1);
+}
+
+.form-switch .form-check-input::before {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  border: 1px solid light-dark(var(--primary-foreground), var(--foreground));
+  border-radius: var(--radius-full);
+  background: light-dark(var(--primary-foreground), var(--foreground));
+  box-shadow: var(--shadow-sm);
+  content: &quot;&quot;;
+  transform: translate(2px, -50%);
+  transition: transform 200ms cubic-bezier(0, 0, 0.2, 1);
+}
+
+.form-switch .form-check-input:checked {
+  background: var(--primary);
+}
+
+.form-switch .form-check-input:checked::before {
+  transform: translate(14px, -50%);
+}
+
+.form-switch .form-check-input:focus-visible {
+  box-shadow: 0 0 0 2px var(--ring);
+}
+
+.form-range {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 28px;
+  flex: 1;
+  margin: 0;
+  padding: 0;
+  outline: none;
+  border: 0;
+  accent-color: var(--primary);
+  background: linear-gradient(
+      color-mix(in srgb, var(--foreground) 7%, transparent),
+      color-mix(in srgb, var(--foreground) 7%, transparent)
+    )
+    center / 100% 2px no-repeat;
+}
+
+.form-range::-webkit-slider-runnable-track {
+  height: 28px;
+  background: transparent;
+}
+
+.form-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  background: light-dark(var(--primary-foreground), var(--foreground));
+}
+
+.form-range:focus-visible::-webkit-slider-thumb {
+  border-color: var(--ring);
+  box-shadow: inset 0 0 0 1px var(--ring);
+}
+
+.form-range::-moz-range-track {
+  height: 28px;
+  background: transparent;
+}
+
+.form-range::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  background: light-dark(var(--primary-foreground), var(--foreground));
+}
+
+.form-range:focus-visible::-moz-range-thumb {
+  border-color: var(--ring);
+  box-shadow: inset 0 0 0 1px var(--ring);
+}
+
+.form-range:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+.btn:not(.btn-primary, .viz-tile):is(
+    [aria-pressed=&quot;true&quot;],
+    [aria-selected=&quot;true&quot;],
+    .is-selected
+  ) {
+  border-color: var(--primary);
+  color: var(--primary-foreground);
+  background: var(--primary);
+}
+
+.btn.viz-tile:is([aria-pressed=&quot;true&quot;], [aria-selected=&quot;true&quot;], .is-selected) {
+  border-color: var(--primary);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+
+.btn:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+#widget &gt; svg {
+  width: 100%;
+}
+
+/* Model-authored chart rules can otherwise stretch icons after these styles load. */
+svg.lucide {
+  display: block;
+  width: 16px !important;
+  height: 16px !important;
+  flex: none;
+  margin: 0 !important;
+  stroke-width: 1.6;
+}
+
+.text-warning,
+.text-destructive {
+  color: var(--destructive);
+}
+
+html&gt;body{padding:0}&lt;/style&gt;
+&lt;/head&gt;
+&lt;body&gt;
+&lt;div id=&quot;pqc-architecture-20260815&quot; class=&quot;pqc-architecture&quot;&gt;
+  &lt;style&gt;
+    #pqc-architecture-20260815 {
+      --pqc-bg: light-dark(#f4f7fb, #0b1018);
+      --pqc-surface: light-dark(#ffffff, #141b25);
+      --pqc-surface-2: light-dark(#eef3f9, #1b2532);
+      --pqc-text: light-dark(#162033, #ecf2fa);
+      --pqc-muted: light-dark(#5c6b80, #a5b3c7);
+      --pqc-border: light-dark(#cdd8e6, #334155);
+      --pqc-built: light-dark(#087f5b, #47d7a1);
+      --pqc-partial: light-dark(#a05a00, #f1b760);
+      --pqc-planned: light-dark(#667085, #96a2b4);
+      --pqc-current: light-dark(#7540b5, #c899ff);
+      --pqc-control: light-dark(#e7f0ff, #142944);
+      --pqc-execution: light-dark(#e9f8f2, #123229);
+      --pqc-provider: light-dark(#fff2df, #392713);
+      --pqc-delivery: light-dark(#f2eaff, #2b1d3c);
+      color-scheme: light dark;
+      color: var(--pqc-text);
+      background: var(--pqc-bg);
+      border: 1px solid var(--pqc-border);
+      border-radius: 18px;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif;
+      overflow: hidden;
+      max-width: 1180px;
+      margin: 0 auto;
+    }
+
+    #pqc-architecture-20260815 * { box-sizing: border-box; }
+
+    #pqc-architecture-20260815 .pqc-header {
+      padding: 24px 26px 18px;
+      background: linear-gradient(135deg, light-dark(#102b45, #0e2439), light-dark(#244c66, #162d46));
+      color: #ffffff;
+    }
+
+    #pqc-architecture-20260815 h1 {
+      margin: 0;
+      font-size: clamp(23px, 3vw, 35px);
+      letter-spacing: -0.025em;
+    }
+
+    #pqc-architecture-20260815 .pqc-subtitle {
+      margin: 8px 0 0;
+      max-width: 850px;
+      color: #d9e7f4;
+      font-size: 14px;
+      line-height: 1.55;
+    }
+
+    #pqc-architecture-20260815 .pqc-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px 18px;
+      margin-top: 16px;
+      font-size: 12px;
+      color: #eef6ff;
+    }
+
+    #pqc-architecture-20260815 .pqc-legend span,
+    #pqc-architecture-20260815 .pqc-status-line {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    #pqc-architecture-20260815 .pqc-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: currentColor;
+      flex: 0 0 auto;
+    }
+
+    #pqc-architecture-20260815 .built-color { color: var(--pqc-built); }
+    #pqc-architecture-20260815 .partial-color { color: var(--pqc-partial); }
+    #pqc-architecture-20260815 .planned-color { color: var(--pqc-planned); }
+    #pqc-architecture-20260815 .current-color { color: var(--pqc-current); }
+
+    #pqc-architecture-20260815 .pqc-tabs {
+      display: flex;
+      gap: 4px;
+      padding: 10px 14px;
+      overflow-x: auto;
+      background: var(--pqc-surface);
+      border-bottom: 1px solid var(--pqc-border);
+    }
+
+    #pqc-architecture-20260815 .pqc-tab {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--pqc-muted);
+      border-radius: 9px;
+      padding: 9px 13px;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    #pqc-architecture-20260815 .pqc-tab[aria-selected=&quot;true&quot;] {
+      color: var(--pqc-text);
+      background: var(--pqc-surface-2);
+      border-color: var(--pqc-border);
+    }
+
+    #pqc-architecture-20260815 .pqc-tab:focus-visible {
+      outline: 3px solid color-mix(in srgb, var(--pqc-current) 50%, transparent);
+      outline-offset: 2px;
+    }
+
+    #pqc-architecture-20260815 .pqc-panel {
+      padding: 22px;
+    }
+
+    #pqc-architecture-20260815 .pqc-panel[hidden] { display: none; }
+
+    #pqc-architecture-20260815 .pqc-current-banner {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 12px;
+      align-items: center;
+      padding: 13px 15px;
+      margin-bottom: 18px;
+      border: 2px solid var(--pqc-current);
+      border-radius: 12px;
+      background: color-mix(in srgb, var(--pqc-current) 10%, var(--pqc-surface));
+    }
+
+    #pqc-architecture-20260815 .pqc-current-banner strong {
+      font-size: 13px;
+      color: var(--pqc-current);
+      text-transform: uppercase;
+      letter-spacing: .06em;
+    }
+
+    #pqc-architecture-20260815 .pqc-current-banner span {
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    #pqc-architecture-20260815 .pqc-layer {
+      border: 1px solid var(--pqc-border);
+      border-radius: 14px;
+      padding: 14px;
+      background: var(--pqc-surface);
+    }
+
+    #pqc-architecture-20260815 .pqc-layer + .pqc-flow-band,
+    #pqc-architecture-20260815 .pqc-flow-band + .pqc-layer { margin-top: 10px; }
+
+    #pqc-architecture-20260815 .pqc-layer.control { background: var(--pqc-control); }
+    #pqc-architecture-20260815 .pqc-layer.execution { background: var(--pqc-execution); }
+    #pqc-architecture-20260815 .pqc-layer.provider { background: var(--pqc-provider); }
+    #pqc-architecture-20260815 .pqc-layer.delivery { background: var(--pqc-delivery); }
+
+    #pqc-architecture-20260815 .pqc-layer-title {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: baseline;
+      margin-bottom: 11px;
+      font-weight: 800;
+      font-size: 14px;
+    }
+
+    #pqc-architecture-20260815 .pqc-layer-title small {
+      color: var(--pqc-muted);
+      font-weight: 600;
+      font-size: 11px;
+    }
+
+    #pqc-architecture-20260815 .pqc-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    #pqc-architecture-20260815 .pqc-grid.six {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+
+    #pqc-architecture-20260815 .pqc-node {
+      position: relative;
+      min-height: 78px;
+      padding: 11px 12px 11px 15px;
+      border: 1px solid var(--pqc-border);
+      border-radius: 10px;
+      background: var(--pqc-surface);
+      box-shadow: 0 1px 2px color-mix(in srgb, #000 8%, transparent);
+    }
+
+    #pqc-architecture-20260815 .pqc-node::before {
+      content: &quot;&quot;;
+      position: absolute;
+      left: -1px;
+      top: 10px;
+      bottom: 10px;
+      width: 4px;
+      border-radius: 4px;
+      background: var(--pqc-planned);
+    }
+
+    #pqc-architecture-20260815 .pqc-node.built::before { background: var(--pqc-built); }
+    #pqc-architecture-20260815 .pqc-node.partial::before { background: var(--pqc-partial); }
+    #pqc-architecture-20260815 .pqc-node.planned::before { background: var(--pqc-planned); }
+    #pqc-architecture-20260815 .pqc-node.current {
+      border: 2px solid var(--pqc-current);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--pqc-current) 12%, transparent);
+    }
+    #pqc-architecture-20260815 .pqc-node.current::before { background: var(--pqc-current); }
+
+    #pqc-architecture-20260815 .pqc-node strong {
+      display: block;
+      font-size: 12px;
+      line-height: 1.3;
+    }
+
+    #pqc-architecture-20260815 .pqc-node span {
+      display: block;
+      margin-top: 5px;
+      color: var(--pqc-muted);
+      font-size: 10.5px;
+      line-height: 1.35;
+    }
+
+    #pqc-architecture-20260815 .pqc-flow-band {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 9px;
+      min-height: 34px;
+      color: var(--pqc-muted);
+      font-size: 11px;
+      font-weight: 700;
+      text-align: center;
+    }
+
+    #pqc-architecture-20260815 .pqc-flow-band .arrow {
+      color: var(--pqc-built);
+      font-size: 20px;
+      line-height: 1;
+    }
+
+    #pqc-architecture-20260815 .pqc-two-column {
+      display: grid;
+      grid-template-columns: 1.8fr 1fr;
+      gap: 12px;
+    }
+
+    #pqc-architecture-20260815 .pqc-flow-title {
+      margin: 0 0 15px;
+      font-size: 17px;
+      letter-spacing: -.01em;
+    }
+
+    #pqc-architecture-20260815 .pqc-sequence {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 28px 18px;
+      counter-reset: pqc-step;
+    }
+
+    #pqc-architecture-20260815 .pqc-step {
+      position: relative;
+      min-height: 112px;
+      padding: 14px 13px 12px;
+      border: 1px solid var(--pqc-border);
+      border-radius: 12px;
+      background: var(--pqc-surface);
+      counter-increment: pqc-step;
+    }
+
+    #pqc-architecture-20260815 .pqc-step::before {
+      content: counter(pqc-step);
+      display: grid;
+      place-items: center;
+      width: 25px;
+      height: 25px;
+      margin-bottom: 9px;
+      border-radius: 50%;
+      color: #fff;
+      background: light-dark(#176b87, #238bad);
+      font-size: 11px;
+      font-weight: 800;
+    }
+
+    #pqc-architecture-20260815 .pqc-step:not(:nth-child(4n))::after {
+      content: &quot;→&quot;;
+      position: absolute;
+      right: -23px;
+      top: 42%;
+      color: var(--pqc-built);
+      font-size: 20px;
+      font-weight: 800;
+    }
+
+    #pqc-architecture-20260815 .pqc-step strong {
+      display: block;
+      font-size: 12px;
+    }
+
+    #pqc-architecture-20260815 .pqc-step span {
+      display: block;
+      margin-top: 6px;
+      color: var(--pqc-muted);
+      font-size: 10.5px;
+      line-height: 1.42;
+    }
+
+    #pqc-architecture-20260815 .pqc-guardrails {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 18px;
+    }
+
+    #pqc-architecture-20260815 .pqc-guardrail {
+      padding: 11px 12px;
+      border: 1px dashed var(--pqc-partial);
+      border-radius: 10px;
+      background: color-mix(in srgb, var(--pqc-partial) 8%, var(--pqc-surface));
+      font-size: 11px;
+      line-height: 1.42;
+    }
+
+    #pqc-architecture-20260815 .pqc-status-columns {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 13px;
+    }
+
+    #pqc-architecture-20260815 .pqc-status-column {
+      padding: 15px;
+      border: 1px solid var(--pqc-border);
+      border-radius: 13px;
+      background: var(--pqc-surface);
+    }
+
+    #pqc-architecture-20260815 .pqc-status-column.current {
+      border: 2px solid var(--pqc-current);
+      background: color-mix(in srgb, var(--pqc-current) 8%, var(--pqc-surface));
+    }
+
+    #pqc-architecture-20260815 .pqc-status-column h3 {
+      margin: 0 0 11px;
+      font-size: 14px;
+    }
+
+    #pqc-architecture-20260815 .pqc-status-column ul {
+      margin: 0;
+      padding-left: 18px;
+      color: var(--pqc-muted);
+      font-size: 11px;
+      line-height: 1.55;
+    }
+
+    #pqc-architecture-20260815 .pqc-crypto-strip {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 18px;
+    }
+
+    #pqc-architecture-20260815 .pqc-crypto-item {
+      padding: 12px;
+      border: 1px solid var(--pqc-border);
+      border-radius: 10px;
+      background: var(--pqc-surface-2);
+      font-size: 11px;
+      line-height: 1.45;
+    }
+
+    #pqc-architecture-20260815 .pqc-crypto-item strong { display: block; margin-bottom: 4px; }
+
+    @media (max-width: 900px) {
+      #pqc-architecture-20260815 .pqc-grid,
+      #pqc-architecture-20260815 .pqc-grid.six { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      #pqc-architecture-20260815 .pqc-sequence { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      #pqc-architecture-20260815 .pqc-step:not(:nth-child(4n))::after { display: none; }
+      #pqc-architecture-20260815 .pqc-two-column { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 640px) {
+      #pqc-architecture-20260815 .pqc-header,
+      #pqc-architecture-20260815 .pqc-panel { padding: 17px; }
+      #pqc-architecture-20260815 .pqc-grid,
+      #pqc-architecture-20260815 .pqc-grid.six,
+      #pqc-architecture-20260815 .pqc-sequence,
+      #pqc-architecture-20260815 .pqc-guardrails,
+      #pqc-architecture-20260815 .pqc-status-columns,
+      #pqc-architecture-20260815 .pqc-crypto-strip { grid-template-columns: 1fr; }
+      #pqc-architecture-20260815 .pqc-step::after { display: none; }
+      #pqc-architecture-20260815 .pqc-node { min-height: 66px; }
+    }
+  &lt;/style&gt;
+
+  &lt;header class=&quot;pqc-header&quot;&gt;
+    &lt;h1&gt;PQCScan production architecture&lt;/h1&gt;
+    &lt;p class=&quot;pqc-subtitle&quot;&gt;Current implementation, production boundaries, native and imported evidence flows, and the remaining path to an enterprise deployment.&lt;/p&gt;
+    &lt;div class=&quot;pqc-legend&quot; aria-label=&quot;Architecture status legend&quot;&gt;
+      &lt;span&gt;&lt;i class=&quot;pqc-dot built-color&quot;&gt;&lt;/i&gt;Built and tested&lt;/span&gt;
+      &lt;span&gt;&lt;i class=&quot;pqc-dot partial-color&quot;&gt;&lt;/i&gt;Foundation built; production work remains&lt;/span&gt;
+      &lt;span&gt;&lt;i class=&quot;pqc-dot planned-color&quot;&gt;&lt;/i&gt;Planned&lt;/span&gt;
+      &lt;span&gt;&lt;i class=&quot;pqc-dot current-color&quot;&gt;&lt;/i&gt;Current development boundary&lt;/span&gt;
+    &lt;/div&gt;
+  &lt;/header&gt;
+
+  &lt;nav class=&quot;pqc-tabs&quot; role=&quot;tablist&quot; aria-label=&quot;Architecture views&quot;&gt;
+    &lt;button class=&quot;pqc-tab&quot; type=&quot;button&quot; role=&quot;tab&quot; aria-selected=&quot;true&quot; aria-controls=&quot;pqc-overview&quot; id=&quot;pqc-tab-overview&quot; data-panel=&quot;pqc-overview&quot;&gt;System architecture&lt;/button&gt;
+    &lt;button class=&quot;pqc-tab&quot; type=&quot;button&quot; role=&quot;tab&quot; aria-selected=&quot;false&quot; aria-controls=&quot;pqc-native&quot; id=&quot;pqc-tab-native&quot; data-panel=&quot;pqc-native&quot;&gt;Native scan flow&lt;/button&gt;
+    &lt;button class=&quot;pqc-tab&quot; type=&quot;button&quot; role=&quot;tab&quot; aria-selected=&quot;false&quot; aria-controls=&quot;pqc-imported&quot; id=&quot;pqc-tab-imported&quot; data-panel=&quot;pqc-imported&quot;&gt;Imported evidence flow&lt;/button&gt;
+    &lt;button class=&quot;pqc-tab&quot; type=&quot;button&quot; role=&quot;tab&quot; aria-selected=&quot;false&quot; aria-controls=&quot;pqc-status&quot; id=&quot;pqc-tab-status&quot; data-panel=&quot;pqc-status&quot;&gt;Current status&lt;/button&gt;
+  &lt;/nav&gt;
+
+  &lt;section class=&quot;pqc-panel&quot; id=&quot;pqc-overview&quot; role=&quot;tabpanel&quot; aria-labelledby=&quot;pqc-tab-overview&quot;&gt;
+    &lt;div class=&quot;pqc-current-banner&quot;&gt;
+      &lt;strong&gt;Current boundary&lt;/strong&gt;
+      &lt;span&gt;Durable continuous discovery now stops at an immutable PENDING scan intent. The immediate next boundary is governed intent-to-job dispatch; production identity, provider and platform qualification continue in parallel.&lt;/span&gt;
+    &lt;/div&gt;
+
+    &lt;div class=&quot;pqc-layer&quot;&gt;
+      &lt;div class=&quot;pqc-layer-title&quot;&gt;&lt;span&gt;Organization and entry points&lt;/span&gt;&lt;small&gt;People, automation and external evidence&lt;/small&gt;&lt;/div&gt;
+      &lt;div class=&quot;pqc-grid&quot;&gt;
+        &lt;div class=&quot;pqc-node planned&quot;&gt;&lt;strong&gt;Web dashboard&lt;/strong&gt;&lt;span&gt;Administrators, security teams and asset owners&lt;/span&gt;&lt;/div&gt;
+        &lt;div class=&quot;pqc-node built&quot;&gt;&lt;strong&gt;Local CLI&lt;/strong&gt;&lt;span&gt;Repository, TLS and certificate scans&lt;/span&gt;&lt;/div&gt;
+        &lt;div class=&quot;pqc-node partial&quot;&gt;&lt;strong&gt;Schedules and events&lt;/strong&gt;&lt;span&gt;Repository observations and durable intents built; broader events and scheduled lifecycle planned&lt;/span&gt;&lt;/div&gt;
+        &lt;div class=&quot;pqc-node partial&quot;&gt;&lt;strong&gt;External scanner imports&lt;/strong&gt;&lt;span&gt;PQCScan, SARIF and CycloneDX adapters&lt;/span&gt;&lt;/div&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+
+    &lt;div class=&quot;pqc-flow-band&quot;&gt;&lt;span class=&quot;arrow&quot;&gt;↓&lt;/span&gt;&lt;span&gt;Authenticated commands, scan requests and bounded evidence envelopes&lt;/span&gt;&lt;/div&gt;
+
+    &lt;div class=&quot;pqc-layer control&quot;&gt;
+      &lt;div class=&quot;pqc-layer-title&quot;&gt;&lt;span&gt;Control plane trust boundary&lt;/span&gt;&lt;small&gt;Tenant authority and durable governance&lt;/small&gt;&lt;/div&gt;
+      &lt;div class=&quot;pqc-grid six&quot;&gt;
+        &lt;div class=&quot;pqc-node partial&quot;&gt;&lt;strong&gt;Identity and access&lt;/strong&gt;&lt;span&gt;Workload mTLS built; user OIDC and SAML planned&lt;/span&gt;&lt;/div&gt;
+        &lt;div class=&quot;pqc-node built&quot;&gt;&lt;strong&gt;Control-plane API&lt;/strong&gt;&lt;span&gt;Tenant, role, schema and request validation&lt;/span&gt;&lt;/div&gt;
+        &lt;div class=&quot;pqc-node built&quot;&gt;&lt;strong&gt;Asset catalog&lt;/strong&gt;&lt;span&gt;Owners, attributes and typed relationships&lt;/span&gt;&lt;/div&gt;
+        &lt;div class=&quot;pqc-node partial&quot;&gt;&lt;strong&gt;Policy management&lt;/strong&gt;&lt;span&gt;NIST baseline active; organization profiles registration-only, composition and signed activation pending&lt;/span&gt;&lt;/div&gt;
+        &lt;div class=&quot;pqc-node current&quot;&gt;&lt;strong&gt;Discovery intent dispatcher&lt;/strong&gt;&lt;span&gt;Next: resolve governance, create one idempotent job or reject closed&lt;/span&gt;&lt;/div&gt;
+        &lt;div class=&quot;pqc-node built&quot;&gt;&lt;strong&gt;Job orchestration&lt;/strong&gt;&lt;span&gt;Immutable jobs, leases, heartbeat, cancellation and dead letters&lt;/span&gt;&lt;/div&gt;
+        &lt;div class=&quot;pqc-node built&quot;&gt;&lt;strong&gt;PostgreSQL&lt;/strong&gt;&lt;span&gt;Forced RLS, observations, PENDING intents, jobs, receipts and immutable audit&lt;/span&gt;&lt;/div&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+
+    &lt;div class=&quot;pqc-flow-band&quot;&gt;&lt;span class=&quot;arrow&quot;&gt;↓&lt;/span&gt;&lt;span&gt;Lease-bound job identifiers and acquisition capability — never source credentials&lt;/span&gt;&lt;/div&gt;
+
+    &lt;div class=&quot;pqc-two-column&quot;&gt;
+      &lt;div class=&quot;pqc-layer execution&quot;&gt;
+        &lt;div class=&quot;pqc-layer-title&quot;&gt;&lt;span&gt;Scanner execution trust boundary&lt;/span&gt;&lt;small&gt;Ephemeral read-only acquisition and deterministic decisions&lt;/small&gt;&lt;/div&gt;
+        &lt;div class=&quot;pqc-grid&quot;&gt;
+          &lt;div class=&quot;pqc-node built&quot;&gt;&lt;strong&gt;Worker supervisor&lt;/strong&gt;&lt;span&gt;Single concurrency, retry, cancellation and durable outbox&lt;/span&gt;&lt;/div&gt;
+          &lt;div class=&quot;pqc-node partial&quot;&gt;&lt;strong&gt;Credential broker&lt;/strong&gt;&lt;span&gt;Exact-lease, short-lived read authority&lt;/span&gt;&lt;/div&gt;
+          &lt;div class=&quot;pqc-node partial&quot;&gt;&lt;strong&gt;Acquisition adapters&lt;/strong&gt;&lt;span&gt;Local Git and GitHub built; more providers planned&lt;/span&gt;&lt;/div&gt;
+          &lt;div class=&quot;pqc-node built&quot;&gt;&lt;strong&gt;Repository scanner&lt;/strong&gt;&lt;span&gt;Tree-sitter, AST and bounded lexical fallback&lt;/span&gt;&lt;/div&gt;
+          &lt;div class=&quot;pqc-node built&quot;&gt;&lt;strong&gt;TLS and certificates&lt;/strong&gt;&lt;span&gt;Approved endpoints and public material only&lt;/span&gt;&lt;/div&gt;
+          &lt;div class=&quot;pqc-node built&quot;&gt;&lt;strong&gt;Dependencies&lt;/strong&gt;&lt;span&gt;Direct manifest cryptographic inventory&lt;/span&gt;&lt;/div&gt;
+          &lt;div class=&quot;pqc-node planned&quot;&gt;&lt;strong&gt;Containers and CI/CD&lt;/strong&gt;&lt;span&gt;Images, pipelines and deployed workload inventory&lt;/span&gt;&lt;/div&gt;
+          &lt;div class=&quot;pqc-node built&quot;&gt;&lt;strong&gt;Evidence and policy&lt;/strong&gt;&lt;span&gt;CBOM, coverage, PQC and classical posture&lt;/span&gt;&lt;/div&gt;
+          &lt;div class=&quot;pqc-node built&quot;&gt;&lt;strong&gt;Hybrid result signer&lt;/strong&gt;&lt;span&gt;ML-DSA-65 plus Ed25519; both required&lt;/span&gt;&lt;/div&gt;
+        &lt;/div&gt;
+      &lt;/div&gt;
+
+      &lt;div class=&quot;pqc-layer provider&quot;&gt;
+        &lt;div class=&quot;pqc-layer-title&quot;&gt;&lt;span&gt;Customer and provider systems&lt;/span&gt;&lt;small&gt;Read targets and custody&lt;/small&gt;&lt;/div&gt;
+        &lt;div class=&quot;pqc-grid&quot;&gt;
+          &lt;div class=&quot;pqc-node built&quot;&gt;&lt;strong&gt;Git repositories&lt;/strong&gt;&lt;span&gt;Exact immutable commit acquisition&lt;/span&gt;&lt;/div&gt;
+          &lt;div class=&quot;pqc-node built&quot;&gt;&lt;strong&gt;TLS endpoints&lt;/strong&gt;&lt;span&gt;Explicit allowlist and SSRF controls&lt;/span&gt;&lt;/div&gt;
+          &lt;div class=&quot;pqc-node partial&quot;&gt;&lt;strong&gt;AWS and Google KMS&lt;/strong&gt;&lt;span&gt;Adapters built; live qualification pending&lt;/span&gt;&lt;/div&gt;
+          &lt;div class=&quot;pqc-node planned&quot;&gt;&lt;strong&gt;HSM and Vault&lt;/strong&gt;&lt;span&gt;Portable on-premises custody adapters&lt;/span&gt;&lt;/div&gt;
+        &lt;/div&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+
+    &lt;div class=&quot;pqc-flow-band&quot;&gt;&lt;span class=&quot;arrow&quot;&gt;↓&lt;/span&gt;&lt;span&gt;Hybrid-signed result → server verification → atomic history, receipt and audit&lt;/span&gt;&lt;/div&gt;
+
+    &lt;div class=&quot;pqc-layer delivery&quot;&gt;
+      &lt;div class=&quot;pqc-layer-title&quot;&gt;&lt;span&gt;Deployment and software supply chain&lt;/span&gt;&lt;small&gt;Immutable worker delivery&lt;/small&gt;&lt;/div&gt;
+      &lt;div class=&quot;pqc-grid six&quot;&gt;
+        &lt;div class=&quot;pqc-node built&quot;&gt;&lt;strong&gt;Release workflow&lt;/strong&gt;&lt;span&gt;SBOM, provenance and GitHub OIDC signing&lt;/span&gt;&lt;/div&gt;
+        &lt;div class=&quot;pqc-node built&quot;&gt;&lt;strong&gt;Private GHCR image&lt;/strong&gt;&lt;span&gt;Immutable AMD64 and ARM64 digest&lt;/span&gt;&lt;/div&gt;
+        &lt;div class=&quot;pqc-node partial&quot;&gt;&lt;strong&gt;Cosign admission&lt;/strong&gt;&lt;span&gt;Locally qualified; production controller, HA, upgrade and recovery remain&lt;/span&gt;&lt;/div&gt;
+        &lt;div class=&quot;pqc-node partial&quot;&gt;&lt;strong&gt;Restricted Kubernetes&lt;/strong&gt;&lt;span&gt;Runtime and exact egress qualification remains&lt;/span&gt;&lt;/div&gt;
+        &lt;div class=&quot;pqc-node partial&quot;&gt;&lt;strong&gt;Helm and OpenShift&lt;/strong&gt;&lt;span&gt;Split strict-schema charts built; live platform qualification remains&lt;/span&gt;&lt;/div&gt;
+        &lt;div class=&quot;pqc-node planned&quot;&gt;&lt;strong&gt;Air-gapped deployment&lt;/strong&gt;&lt;span&gt;Mirrors, offline trust and signed updates&lt;/span&gt;&lt;/div&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+  &lt;/section&gt;
+
+  &lt;section class=&quot;pqc-panel&quot; id=&quot;pqc-native&quot; role=&quot;tabpanel&quot; aria-labelledby=&quot;pqc-tab-native&quot; hidden&gt;
+    &lt;h2 class=&quot;pqc-flow-title&quot;&gt;Native PQCScan data flow&lt;/h2&gt;
+    &lt;div class=&quot;pqc-sequence&quot; aria-label=&quot;Twelve-step native scan data flow&quot;&gt;
+      &lt;div class=&quot;pqc-step&quot;&gt;&lt;strong&gt;Register asset&lt;/strong&gt;&lt;span&gt;Store the owner, platform, relationships and selected policy under the organization.&lt;/span&gt;&lt;/div&gt;
+      &lt;div class=&quot;pqc-step&quot;&gt;&lt;strong&gt;Create scan job&lt;/strong&gt;&lt;span&gt;The API persists an immutable target and tenant-bound job without credentials or local paths.&lt;/span&gt;&lt;/div&gt;
+      &lt;div class=&quot;pqc-step&quot;&gt;&lt;strong&gt;Lease work&lt;/strong&gt;&lt;span&gt;The worker authenticates through mTLS and receives the exact job, attempt and capability.&lt;/span&gt;&lt;/div&gt;
+      &lt;div class=&quot;pqc-step&quot;&gt;&lt;strong&gt;Authorize acquisition&lt;/strong&gt;&lt;span&gt;The broker independently verifies the active lease and issues only bounded read authority.&lt;/span&gt;&lt;/div&gt;
+      &lt;div class=&quot;pqc-step&quot;&gt;&lt;strong&gt;Acquire target&lt;/strong&gt;&lt;span&gt;Read an exact Git commit or explicitly approved TLS endpoint into an ephemeral workspace.&lt;/span&gt;&lt;/div&gt;
+      &lt;div class=&quot;pqc-step&quot;&gt;&lt;strong&gt;Inspect safely&lt;/strong&gt;&lt;span&gt;Reject links, devices, oversized content and private-key bodies before scanning.&lt;/span&gt;&lt;/div&gt;
+      &lt;div class=&quot;pqc-step&quot;&gt;&lt;strong&gt;Detect cryptography&lt;/strong&gt;&lt;span&gt;AST, Tree-sitter and controlled fallback identify cryptographic uses and public metadata.&lt;/span&gt;&lt;/div&gt;
+      &lt;div class=&quot;pqc-step&quot;&gt;&lt;strong&gt;Normalize evidence&lt;/strong&gt;&lt;span&gt;Create redacted findings, CBOM entries, coverage and structured scan errors.&lt;/span&gt;&lt;/div&gt;
+      &lt;div class=&quot;pqc-step&quot;&gt;&lt;strong&gt;Evaluate policy&lt;/strong&gt;&lt;span&gt;Compute independent PQC readiness, classical security and named-standard posture.&lt;/span&gt;&lt;/div&gt;
+      &lt;div class=&quot;pqc-step&quot;&gt;&lt;strong&gt;Sign result&lt;/strong&gt;&lt;span&gt;ML-DSA-65 and Ed25519 sign the same canonical lease-bound result; both must verify.&lt;/span&gt;&lt;/div&gt;
+      &lt;div class=&quot;pqc-step&quot;&gt;&lt;strong&gt;Accept atomically&lt;/strong&gt;&lt;span&gt;The API verifies signatures, lease, time, compatibility, tenant and replay rules before storage.&lt;/span&gt;&lt;/div&gt;
+      &lt;div class=&quot;pqc-step&quot;&gt;&lt;strong&gt;Present and notify&lt;/strong&gt;&lt;span&gt;History and findings become dashboard-ready; governed owner notification remains planned.&lt;/span&gt;&lt;/div&gt;
+    &lt;/div&gt;
+
+    &lt;div class=&quot;pqc-guardrails&quot;&gt;
+      &lt;div class=&quot;pqc-guardrail&quot;&gt;&lt;strong&gt;No private-key ingestion.&lt;/strong&gt;&lt;br&gt;Only constant marker findings are retained when private-key material is encountered.&lt;/div&gt;
+      &lt;div class=&quot;pqc-guardrail&quot;&gt;&lt;strong&gt;No generative compliance decision.&lt;/strong&gt;&lt;br&gt;Readiness and classical posture remain deterministic and evidence-bound.&lt;/div&gt;
+      &lt;div class=&quot;pqc-guardrail&quot;&gt;&lt;strong&gt;No ambient provider authority.&lt;/strong&gt;&lt;br&gt;Credentials are short-lived, read-only and bound to the exact active lease.&lt;/div&gt;
+      &lt;div class=&quot;pqc-guardrail&quot;&gt;&lt;strong&gt;A provider event is not job authority.&lt;/strong&gt;&lt;br&gt;Discovery may create an immutable PENDING intent; governance must resolve policy, rules, owner, execution and target before one job exists.&lt;/div&gt;
+    &lt;/div&gt;
+
+    &lt;div class=&quot;pqc-crypto-strip&quot;&gt;
+      &lt;div class=&quot;pqc-crypto-item&quot;&gt;&lt;strong&gt;Integrity and authenticity&lt;/strong&gt;ML-DSA-65 + Ed25519 signs results, receipts and future governed bundles.&lt;/div&gt;
+      &lt;div class=&quot;pqc-crypto-item&quot;&gt;&lt;strong&gt;Transport key establishment&lt;/strong&gt;TLS 1.3 mTLS is implemented. A future PQ transport profile can combine ML-KEM + X25519.&lt;/div&gt;
+    &lt;/div&gt;
+  &lt;/section&gt;
+
+  &lt;section class=&quot;pqc-panel&quot; id=&quot;pqc-imported&quot; role=&quot;tabpanel&quot; aria-labelledby=&quot;pqc-tab-imported&quot; hidden&gt;
+    &lt;h2 class=&quot;pqc-flow-title&quot;&gt;Agentless and imported evidence flow&lt;/h2&gt;
+    &lt;div class=&quot;pqc-sequence&quot; aria-label=&quot;Eight-step imported evidence data flow&quot;&gt;
+      &lt;div class=&quot;pqc-step&quot;&gt;&lt;strong&gt;External collection&lt;/strong&gt;&lt;span&gt;An approved customer tool scans without installing the PQCScan worker.&lt;/span&gt;&lt;/div&gt;
+      &lt;div class=&quot;pqc-step&quot;&gt;&lt;strong&gt;Evidence envelope&lt;/strong&gt;&lt;span&gt;The sender supplies source product, version, target, revision, collection time and content digest.&lt;/span&gt;&lt;/div&gt;
+      &lt;div class=&quot;pqc-step&quot;&gt;&lt;strong&gt;Gateway validation&lt;/strong&gt;&lt;span&gt;Strict schema, media type, size, tenant, digest and provenance rules fail closed.&lt;/span&gt;&lt;/div&gt;
+      &lt;div class=&quot;pqc-step&quot;&gt;&lt;strong&gt;Reviewed adapter&lt;/strong&gt;&lt;span&gt;PQCScan report, SARIF or CycloneDX data is projected into a safe normalized vocabulary.&lt;/span&gt;&lt;/div&gt;
+      &lt;div class=&quot;pqc-step&quot;&gt;&lt;strong&gt;Recompute posture&lt;/strong&gt;&lt;span&gt;External severity and compliance conclusions are ignored; PQCScan applies its own rules.&lt;/span&gt;&lt;/div&gt;
+      &lt;div class=&quot;pqc-step&quot;&gt;&lt;strong&gt;Mark partial visibility&lt;/strong&gt;&lt;span&gt;Known risks can produce RED or YELLOW, but missing external evidence cannot produce GREEN.&lt;/span&gt;&lt;/div&gt;
+      &lt;div class=&quot;pqc-step&quot;&gt;&lt;strong&gt;Persist projection&lt;/strong&gt;&lt;span&gt;Only normalized tenant-scoped observations and provenance are retained, not the raw payload.&lt;/span&gt;&lt;/div&gt;
+      &lt;div class=&quot;pqc-step&quot;&gt;&lt;strong&gt;Portfolio view&lt;/strong&gt;&lt;span&gt;Future UI distinguishes native scans from imported evidence and exposes source coverage.&lt;/span&gt;&lt;/div&gt;
+    &lt;/div&gt;
+
+    &lt;div class=&quot;pqc-guardrails&quot;&gt;
+      &lt;div class=&quot;pqc-guardrail&quot;&gt;&lt;strong&gt;Provenance remains visible.&lt;/strong&gt;&lt;br&gt;Native PQCScan results and imported observations are never presented as the same source.&lt;/div&gt;
+      &lt;div class=&quot;pqc-guardrail&quot;&gt;&lt;strong&gt;Raw evidence is not retained.&lt;/strong&gt;&lt;br&gt;Only the bounded normalized projection and immutable identities reach PostgreSQL.&lt;/div&gt;
+      &lt;div class=&quot;pqc-guardrail&quot;&gt;&lt;strong&gt;Production lifecycle remains.&lt;/strong&gt;&lt;br&gt;Importer identity, quarantine, DLP, rate limits and additional vendor adapters are still planned.&lt;/div&gt;
+    &lt;/div&gt;
+  &lt;/section&gt;
+
+  &lt;section class=&quot;pqc-panel&quot; id=&quot;pqc-status&quot; role=&quot;tabpanel&quot; aria-labelledby=&quot;pqc-tab-status&quot; hidden&gt;
+    &lt;div class=&quot;pqc-status-columns&quot;&gt;
+      &lt;article class=&quot;pqc-status-column&quot;&gt;
+        &lt;h3 class=&quot;built-color&quot;&gt;Built and tested&lt;/h3&gt;
+        &lt;ul&gt;
+          &lt;li&gt;Repository, TLS, certificate and dependency inventory&lt;/li&gt;
+          &lt;li&gt;PQC and classical-security policy evaluation&lt;/li&gt;
+          &lt;li&gt;CBOM, JSON/HTML reporting, history and comparisons&lt;/li&gt;
+          &lt;li&gt;Asset ownership and typed relationships&lt;/li&gt;
+          &lt;li&gt;Tenant-isolated PostgreSQL control plane&lt;/li&gt;
+          &lt;li&gt;Worker leasing, retries, cancellation and signed results&lt;/li&gt;
+          &lt;li&gt;Signed multi-platform worker image&lt;/li&gt;
+          &lt;li&gt;Local Cosign v3 bundle admission qualification&lt;/li&gt;
+          &lt;li&gt;Split Kubernetes and OpenShift-compatible Helm charts&lt;/li&gt;
+          &lt;li&gt;Continuous-discovery observations and immutable PENDING scan intents&lt;/li&gt;
+          &lt;li&gt;Versioned charter, status, traceability, workflow skills and CI drift checks&lt;/li&gt;
+        &lt;/ul&gt;
+      &lt;/article&gt;
+
+      &lt;article class=&quot;pqc-status-column current&quot;&gt;
+        &lt;h3 class=&quot;current-color&quot;&gt;Current development and production boundaries&lt;/h3&gt;
+        &lt;ul&gt;
+          &lt;li&gt;Build governed scan-intent dispatch with duplicate suppression and closed rejection&lt;/li&gt;
+          &lt;li&gt;Qualify and distribute the production signature-policy controller&lt;/li&gt;
+          &lt;li&gt;Live-qualify the existing Helm and OpenShift deployment profiles&lt;/li&gt;
+          &lt;li&gt;Qualify RuntimeClass and exact egress policies&lt;/li&gt;
+          &lt;li&gt;Add authenticated metrics, logs, traces and alerts&lt;/li&gt;
+          &lt;li&gt;Test high availability, upgrades and recovery&lt;/li&gt;
+          &lt;li&gt;Design air-gapped mirrors and offline trust&lt;/li&gt;
+          &lt;li&gt;Execute authorized AWS and Google KMS live gates&lt;/li&gt;
+          &lt;li&gt;Integrate user OIDC/SAML, workload issuer and non-exportable custody&lt;/li&gt;
+        &lt;/ul&gt;
+      &lt;/article&gt;
+
+      &lt;article class=&quot;pqc-status-column&quot;&gt;
+        &lt;h3 class=&quot;planned-color&quot;&gt;Next product layers&lt;/h3&gt;
+        &lt;ul&gt;
+          &lt;li&gt;Authenticated discovery HTTP intake, retry/dead letters and STALE/MISSING/RETIRED lifecycle&lt;/li&gt;
+          &lt;li&gt;Container, Kubernetes and CI/CD scanning&lt;/li&gt;
+          &lt;li&gt;Signed CryptoDB and policy activation&lt;/li&gt;
+          &lt;li&gt;Organization authorization depth, delegated administration and directory-backed ownership&lt;/li&gt;
+          &lt;li&gt;Web dashboard and portfolio views&lt;/li&gt;
+          &lt;li&gt;Owner directory and governed notifications&lt;/li&gt;
+          &lt;li&gt;Remediation planning and impact simulation&lt;/li&gt;
+          &lt;li&gt;Controlled remediation only after governance maturity&lt;/li&gt;
+        &lt;/ul&gt;
+      &lt;/article&gt;
+    &lt;/div&gt;
+  &lt;/section&gt;
+
+  &lt;script&gt;
+    (() =&gt; {
+      const root = document.getElementById(&quot;pqc-architecture-20260815&quot;);
+      if (!root) return;
+      const tabs = Array.from(root.querySelectorAll(&quot;[role=&#x27;tab&#x27;]&quot;));
+      const panels = Array.from(root.querySelectorAll(&quot;[role=&#x27;tabpanel&#x27;]&quot;));
+
+      const activate = (tab) =&gt; {
+        tabs.forEach((candidate) =&gt; {
+          const selected = candidate === tab;
+          candidate.setAttribute(&quot;aria-selected&quot;, selected ? &quot;true&quot; : &quot;false&quot;);
+          candidate.tabIndex = selected ? 0 : -1;
+        });
+        panels.forEach((panel) =&gt; { panel.hidden = panel.id !== tab.dataset.panel; });
+      };
+
+      activate(tabs.find((tab) =&gt; tab.getAttribute(&quot;aria-selected&quot;) === &quot;true&quot;) ?? tabs[0]);
+
+      tabs.forEach((tab, index) =&gt; {
+        tab.addEventListener(&quot;click&quot;, () =&gt; activate(tab));
+        tab.addEventListener(&quot;keydown&quot;, (event) =&gt; {
+          if (![&quot;ArrowRight&quot;, &quot;ArrowLeft&quot;, &quot;Home&quot;, &quot;End&quot;].includes(event.key)) return;
+          event.preventDefault();
+          const direction = event.key === &quot;ArrowRight&quot; ? 1 : -1;
+          const next = event.key === &quot;Home&quot; ? tabs[0] : event.key === &quot;End&quot; ? tabs[tabs.length - 1] : tabs[(index + direction + tabs.length) % tabs.length];
+          activate(next);
+          next.focus();
+        });
+      });
+    })();
+  &lt;/script&gt;
+&lt;/div&gt;
+
+&lt;script src=&quot;https://unpkg.com/@floating-ui/core@1.7.3/dist/floating-ui.core.umd.min.js&quot;&gt;&lt;/script&gt;
+&lt;script src=&quot;https://unpkg.com/@floating-ui/dom@1.7.4/dist/floating-ui.dom.umd.min.js&quot;&gt;&lt;/script&gt;
+&lt;script&gt;
+(() =&gt; {
+  if (window.FloatingUIDOM == null) {
+    return;
+  }
+  const { autoUpdate, computePosition, flip, offset, shift, size } =
+    window.FloatingUIDOM;
+  const tooltipPlacements = new Set([&quot;top&quot;, &quot;right&quot;, &quot;bottom&quot;, &quot;left&quot;]);
+  const tooltipId = `codex-visualization-tooltip-${
+    window.crypto?.randomUUID?.() ?? Date.now().toString(36)
+  }`;
+  const tooltipGap = 5;
+  const hoverDelay = 700;
+  const skipDelay = 300;
+  let activeTrigger = null;
+  let pendingTrigger = null;
+  let tooltip = null;
+  let openTimeout = null;
+  let autoUpdateCleanup = null;
+  let positionRequest = 0;
+  let skipDelayUntil = 0;
+
+  const getTrigger = (target) =&gt;
+    target?.nodeType === Node.ELEMENT_NODE
+      ? target.closest(&quot;[data-tooltip]&quot;)
+      : null;
+  const containsTarget = (trigger, target) =&gt;
+    target?.nodeType != null &amp;&amp; trigger.contains(target);
+  const getContent = (trigger) =&gt;
+    trigger.getAttribute(&quot;data-tooltip&quot;)?.trim() ?? &quot;&quot;;
+  const getPlacement = (trigger) =&gt; {
+    const placement = trigger.getAttribute(&quot;data-tooltip-placement&quot;);
+    return tooltipPlacements.has(placement) ? placement : &quot;top&quot;;
+  };
+  const getTooltip = () =&gt; {
+    if (tooltip == null) {
+      tooltip = document.createElement(&quot;div&quot;);
+      tooltip.id = tooltipId;
+      tooltip.className = &quot;tooltip&quot;;
+      tooltip.setAttribute(&quot;role&quot;, &quot;tooltip&quot;);
+    }
+    return tooltip;
+  };
+  const setDescribedBy = (trigger, described) =&gt; {
+    const ids = new Set(
+      (trigger.getAttribute(&quot;aria-describedby&quot;) ?? &quot;&quot;)
+        .split(/\s+/)
+        .filter(Boolean),
+    );
+    if (described) {
+      ids.add(tooltipId);
+    } else {
+      ids.delete(tooltipId);
+    }
+    if (ids.size === 0) {
+      trigger.removeAttribute(&quot;aria-describedby&quot;);
+    } else {
+      trigger.setAttribute(&quot;aria-describedby&quot;, [...ids].join(&quot; &quot;));
+    }
+  };
+  const clearOpenTimeout = () =&gt; {
+    if (openTimeout != null) {
+      window.clearTimeout(openTimeout);
+      openTimeout = null;
+    }
+    pendingTrigger = null;
+  };
+  const closeTooltip = (activateSkipDelay = true) =&gt; {
+    clearOpenTimeout();
+    positionRequest += 1;
+    autoUpdateCleanup?.();
+    autoUpdateCleanup = null;
+    if (activeTrigger == null) {
+      return;
+    }
+    setDescribedBy(activeTrigger, false);
+    activeTrigger = null;
+    tooltip?.remove();
+    if (activateSkipDelay) {
+      skipDelayUntil = Date.now() + skipDelay;
+    }
+  };
+  const updatePosition = (trigger, floating) =&gt; {
+    const request = ++positionRequest;
+    void computePosition(trigger, floating, {
+      middleware: [
+        offset(tooltipGap),
+        flip({ padding: tooltipGap }),
+        shift({ padding: tooltipGap }),
+        size({
+          padding: tooltipGap,
+          apply({ availableHeight, availableWidth, elements }) {
+            elements.floating.style.setProperty(
+              &quot;--tooltip-available-width&quot;,
+              `${Math.max(0, availableWidth)}px`,
+            );
+            elements.floating.style.setProperty(
+              &quot;--tooltip-available-height&quot;,
+              `${Math.max(0, availableHeight)}px`,
+            );
+          },
+        }),
+      ],
+      placement: getPlacement(trigger),
+      strategy: &quot;fixed&quot;,
+    })
+      .then(({ x, y }) =&gt; {
+        if (activeTrigger !== trigger || request !== positionRequest) {
+          return;
+        }
+        const scale = window.devicePixelRatio || 1;
+        floating.style.transform = `translate(${Math.round(x * scale) / scale}px, ${Math.round(y * scale) / scale}px)`;
+        floating.style.visibility = &quot;visible&quot;;
+      })
+      .catch(() =&gt; {
+        if (activeTrigger === trigger &amp;&amp; request === positionRequest) {
+          closeTooltip(false);
+        }
+      });
+  };
+  const openTooltip = (trigger) =&gt; {
+    const content = getContent(trigger);
+    if (!trigger.isConnected || content.length === 0) {
+      return;
+    }
+    clearOpenTimeout();
+    if (activeTrigger === trigger) {
+      return;
+    }
+    closeTooltip();
+    const floating = getTooltip();
+    floating.textContent = content;
+    floating.style.visibility = &quot;hidden&quot;;
+    floating.style.transform = &quot;translate(0, 0)&quot;;
+    document.body.appendChild(floating);
+    activeTrigger = trigger;
+    setDescribedBy(trigger, true);
+    autoUpdateCleanup = autoUpdate(trigger, floating, () =&gt; {
+      updatePosition(trigger, floating);
+    });
+  };
+  const requestOpen = (trigger, immediate = false) =&gt; {
+    if (
+      getContent(trigger).length === 0 ||
+      activeTrigger === trigger ||
+      pendingTrigger === trigger
+    ) {
+      return;
+    }
+    clearOpenTimeout();
+    pendingTrigger = trigger;
+    const delay =
+      immediate || activeTrigger != null || Date.now() &lt; skipDelayUntil
+        ? 0
+        : hoverDelay;
+    if (delay === 0) {
+      openTooltip(trigger);
+      return;
+    }
+    openTimeout = window.setTimeout(() =&gt; {
+      openTimeout = null;
+      pendingTrigger = null;
+      openTooltip(trigger);
+    }, delay);
+  };
+  const handlePointerOpen = (event) =&gt; {
+    if (event.pointerType === &quot;touch&quot;) {
+      return;
+    }
+    const trigger = getTrigger(event.target);
+    if (trigger == null || containsTarget(trigger, event.relatedTarget)) {
+      return;
+    }
+    requestOpen(trigger);
+  };
+  const handleLeave = (event) =&gt; {
+    const trigger = getTrigger(event.target);
+    if (trigger == null || containsTarget(trigger, event.relatedTarget)) {
+      return;
+    }
+    if (activeTrigger === trigger || pendingTrigger === trigger) {
+      closeTooltip();
+    }
+  };
+  const handleFocusIn = (event) =&gt; {
+    const trigger = getTrigger(event.target);
+    if (trigger?.matches(&quot;:focus-visible&quot;)) {
+      requestOpen(trigger, true);
+    }
+  };
+  const handleKeyDown = (event) =&gt; {
+    if (event.key === &quot;Escape&quot;) {
+      closeTooltip();
+    }
+  };
+  const handleContextMenu = (event) =&gt; {
+    const trigger = getTrigger(event.target);
+    if (activeTrigger === trigger || pendingTrigger === trigger) {
+      closeTooltip();
+    }
+  };
+  const destroy = () =&gt; {
+    closeTooltip(false);
+    document.removeEventListener(&quot;pointerover&quot;, handlePointerOpen);
+    document.removeEventListener(&quot;pointerout&quot;, handleLeave);
+    document.removeEventListener(&quot;focusin&quot;, handleFocusIn);
+    document.removeEventListener(&quot;focusout&quot;, handleLeave);
+    document.removeEventListener(&quot;keydown&quot;, handleKeyDown);
+    document.removeEventListener(&quot;contextmenu&quot;, handleContextMenu);
+    tooltip = null;
+  };
+
+  document.addEventListener(&quot;pointerover&quot;, handlePointerOpen);
+  document.addEventListener(&quot;pointerout&quot;, handleLeave);
+  document.addEventListener(&quot;focusin&quot;, handleFocusIn);
+  document.addEventListener(&quot;focusout&quot;, handleLeave);
+  document.addEventListener(&quot;keydown&quot;, handleKeyDown);
+  document.addEventListener(&quot;contextmenu&quot;, handleContextMenu);
+  window.addEventListener(&quot;pagehide&quot;, destroy, { once: true });
+})();
+&lt;/script&gt;
+&lt;script id=&quot;codex-visualization-lucide&quot; async src=&quot;https://unpkg.com/lucide@1.17.0/dist/umd/lucide.js&quot;&gt;&lt;/script&gt;
+&lt;script&gt;
+(() =&gt; {
+  const initialize = () =&gt; {
+    globalThis.lucide?.createIcons({ attrs: { width: 16, height: 16 } });
+  };
+  if (globalThis.lucide != null) {
+    initialize();
+    return;
+  }
+  document
+    .getElementById(&quot;codex-visualization-lucide&quot;)
+    ?.addEventListener(&quot;load&quot;, initialize, { once: true });
+})();
+&lt;/script&gt;
+
+&lt;/body&gt;
+&lt;/html&gt;
+"></iframe>
+</body>
+</html>

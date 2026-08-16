@@ -1,0 +1,4 @@
+interface:
+  display_name: "PQC Release Validation"
+  short_description: "Run proportional PQCScan release gates"
+  default_prompt: "Use $pqc-release-validation to select and run the required validation gates for this PQCScan change."

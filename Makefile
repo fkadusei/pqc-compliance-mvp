@@ -1,4 +1,4 @@
-.PHONY: build build-db build-api build-worker build-credential-broker test test-local test-discovery test-platform-builds test-workload-identity test-certificate-lifecycle test-signing-custody test-deployment-policy install-helm test-helm-package test-kubernetes-signature-admission-live test-release-policy verify-worker-image test-aws-kms-live test-google-cloud-kms-live test-credential-flow fuzz demo portfolio-test postgres-config postgres-up postgres-stop postgres-migrate postgres-test
+.PHONY: build build-db build-api build-worker build-credential-broker test test-local test-governance test-discovery test-platform-builds test-workload-identity test-certificate-lifecycle test-signing-custody test-deployment-policy install-helm test-helm-package test-kubernetes-signature-admission-live test-release-policy verify-worker-image test-aws-kms-live test-google-cloud-kms-live test-credential-flow fuzz demo portfolio-test postgres-config postgres-up postgres-stop postgres-migrate postgres-test
 build:
 	env GOCACHE=$(CURDIR)/.cache/go-build go build -o bin/pqcscan ./cmd/pqcscan
 build-db:
@@ -14,6 +14,8 @@ test:
 test-local:
 	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 ./...
 	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 ./internal/providerauth ./internal/credentialbroker ./internal/worker ./cmd/pqcscan-credential-broker -run 'Test(Credential|HTTPLease|Broker|GitHub|Unix|RunOnce)' -v
+test-governance:
+	env GOCACHE=$(CURDIR)/.cache/go-build go test ./internal/governance -count=1
 test-discovery:
 	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 -race ./internal/discovery -v
 test-platform-builds:

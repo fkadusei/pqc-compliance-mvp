@@ -1,5 +1,7 @@
 # Low-Level Design
 
+Implementation is governed by the [Project Charter](PROJECT_CHARTER.md). Consult [Current Status](STATUS.md) before interpreting a contract as production-qualified and update [Traceability](TRACEABILITY.md) when package, validation, ADR, or capability status changes.
+
 ## Package structure
 
 - `cmd/pqcscan`: process entrypoint.
