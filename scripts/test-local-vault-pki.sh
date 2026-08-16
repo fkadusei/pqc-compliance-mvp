@@ -7,6 +7,7 @@ vault_service="pqcscan-vault-local"
 namespace="pqcscan-vault-pki-test"
 release="pqcscan-vault-pki-test"
 issuer="pqcscan-external-pki"
+broker_server_issuer="pqcscan-external-pki-server"
 organization="example-org"
 vault_auth_service_account="pqcscan-vault-auth"
 vault_auth_role="pqcscan-cert-manager"
@@ -82,13 +83,21 @@ progress vault-pki
 vault_quiet secrets enable -path=pki pki
 vault_quiet secrets tune -max-lease-ttl=24h pki
 vault_quiet write pki/root/generate/internal common_name="PQCScan Local Evaluation CA" ttl=24h key_type=ec key_bits=384
-vault_quiet write pki/roles/pqcscan-workload \
+vault_quiet write pki/roles/pqcscan-workload-client \
   allowed_uri_sans="spiffe://pqcscan.example/organizations/*" \
   allow_any_name=false enforce_hostnames=false require_cn=false \
   key_type=ec key_bits=384 \
   client_flag=true server_flag=false max_ttl=1h
+vault_quiet write pki/roles/pqcscan-workload-server \
+  allowed_uri_sans="spiffe://pqcscan.example/organizations/*/credential-brokers/*" \
+  allow_any_name=false enforce_hostnames=false require_cn=false \
+  key_type=ec key_bits=384 \
+  client_flag=false server_flag=true max_ttl=1h
 printf '%s\n' \
-  'path "pki/sign/pqcscan-workload" {' \
+  'path "pki/sign/pqcscan-workload-client" {' \
+  '  capabilities = ["update"]' \
+  '}' \
+  'path "pki/sign/pqcscan-workload-server" {' \
   '  capabilities = ["update"]' \
   '}' | docker exec -i \
     --env VAULT_ADDR=https://127.0.0.1:8200 \
@@ -228,7 +237,25 @@ metadata:
 spec:
   vault:
     server: https://${vault_service}:8200
-    path: pki/sign/pqcscan-workload
+    path: pki/sign/pqcscan-workload-client
+    caBundle: $vault_ca_bundle
+    auth:
+      kubernetes:
+        mountPath: /v1/auth/kubernetes
+        role: $vault_auth_role
+        serviceAccountRef:
+          name: $vault_auth_service_account
+          audiences: ["$vault_audience"]
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: $broker_server_issuer
+  namespace: $namespace
+spec:
+  vault:
+    server: https://${vault_service}:8200
+    path: pki/sign/pqcscan-workload-server
     caBundle: $vault_ca_bundle
     auth:
       kubernetes:
@@ -264,14 +291,17 @@ export HELM_CONFIG_HOME="$PWD/.cache/helm/config" HELM_CACHE_HOME="$PWD/.cache/h
   --namespace "$namespace" --set namespace.create=false \
   --set-string controller.image.digest=sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa \
   --set-string collector.image.digest=sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa \
+  --set-string broker.image.digest=sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa \
   --set identity.mode=certManagerCSI --set identity.certManager.issuerName="$issuer" \
+  --set identity.certManager.brokerServerIssuerName="$broker_server_issuer" \
   --set identity.certManager.organizationID="$organization" \
   --show-only templates/service-accounts.yaml \
   --show-only templates/certificate-request-policies.yaml > "$rendered"
 kubectl apply -f "$rendered" >/dev/null
 issuer_ready=false
 for attempt in 1 2 3 4 5 6 7 8 9 10; do
-  if [ "$(kubectl -n "$namespace" get "issuer/$issuer" -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}' 2>/dev/null)" = "True" ]; then
+  if [ "$(kubectl -n "$namespace" get "issuer/$issuer" -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}' 2>/dev/null)" = "True" ] && \
+    [ "$(kubectl -n "$namespace" get "issuer/$broker_server_issuer" -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}' 2>/dev/null)" = "True" ]; then
     issuer_ready=true
     break
   fi
@@ -292,15 +322,21 @@ fi
 progress certificate-issuance
 controller_service_account="${release}-pqcscan-controller"
 controller_uri="spiffe://pqcscan.example/organizations/${organization}/discovery-controllers/discovery-controller-001"
+broker_service_account="${release}-pqcscan-collector-broker"
+broker_uri="spiffe://pqcscan.example/organizations/${organization}/credential-brokers/credential-broker-001"
 
 create_request() {
   name="$1"
   csr_file="$2"
+  request_uri="$3"
+  request_usage="$4"
+  request_issuer="$5"
+  request_service_account="$6"
   openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:secp384r1 -nodes \
-    -keyout /dev/null -subj / -addext "subjectAltName=URI:${controller_uri}" \
+    -keyout /dev/null -subj / -addext "subjectAltName=URI:${request_uri}" \
     -out "$csr_file" 2>/dev/null
   csr="$(base64 < "$csr_file" | tr -d '\n')"
-  cat <<EOF | kubectl --as="system:serviceaccount:${namespace}:${controller_service_account}" create -f - >/dev/null
+  cat <<EOF | kubectl --as="system:serviceaccount:${namespace}:${request_service_account}" create -f - >/dev/null
 apiVersion: cert-manager.io/v1
 kind: CertificateRequest
 metadata:
@@ -310,9 +346,9 @@ spec:
   request: $csr
   duration: 1h
   isCA: false
-  usages: ["client auth"]
+  usages: ["$request_usage"]
   issuerRef:
-    name: $issuer
+    name: $request_issuer
     kind: Issuer
     group: cert-manager.io
 EOF
@@ -320,10 +356,14 @@ EOF
 
 issue_and_verify() {
   name="$1"
+  request_uri="$2"
+  request_usage="$3"
+  request_issuer="$4"
+  request_service_account="$5"
   csr_file="$temporary/${name}.csr.pem"
   cert_file="$temporary/${name}.cert.pem"
   progress "${name}-create"
-  create_request "$name" "$csr_file"
+  create_request "$name" "$csr_file" "$request_uri" "$request_usage" "$request_issuer" "$request_service_account"
   kubectl -n "$namespace" wait "certificaterequest/$name" --for=condition=Approved --timeout=15s >/dev/null
   progress "${name}-sign"
   if ! kubectl -n "$namespace" wait "certificaterequest/$name" --for=condition=Ready --timeout=20s >/dev/null; then
@@ -365,14 +405,21 @@ issue_and_verify() {
   progress "${name}-verify"
   kubectl -n "$namespace" get certificaterequest "$name" -o jsonpath='{.status.certificate}' | base64 --decode > "$cert_file"
   openssl verify -CAfile "$pki_ca" "$cert_file" >/dev/null
-  openssl x509 -in "$cert_file" -noout -ext subjectAltName | grep -F "URI:${controller_uri}" >/dev/null
+  openssl x509 -in "$cert_file" -noout -ext subjectAltName | grep -F "URI:${request_uri}" >/dev/null
+  case "$request_usage" in
+    "client auth") purpose=sslclient ;;
+    "server auth") purpose=sslserver ;;
+    *) printf 'unsupported verification usage\n' >&2; exit 1 ;;
+  esac
+  openssl verify -purpose "$purpose" -CAfile "$pki_ca" "$cert_file" >/dev/null
   cert_public="$(openssl x509 -in "$cert_file" -pubkey -noout | openssl pkey -pubin -outform DER 2>/dev/null | openssl dgst -sha384)"
   csr_public="$(openssl req -in "$csr_file" -pubkey -noout | openssl pkey -pubin -outform DER 2>/dev/null | openssl dgst -sha384)"
   if [ "$cert_public" != "$csr_public" ]; then printf 'issued certificate public key does not match request\n' >&2; exit 1; fi
 }
 
-issue_and_verify issued-controller-1
-issue_and_verify issued-controller-2
+issue_and_verify issued-controller-1 "$controller_uri" "client auth" "$issuer" "$controller_service_account"
+issue_and_verify issued-controller-2 "$controller_uri" "client auth" "$issuer" "$controller_service_account"
+issue_and_verify issued-broker-server "$broker_uri" "server auth" "$broker_server_issuer" "$broker_service_account"
 serial_one="$(openssl x509 -in "$temporary/issued-controller-1.cert.pem" -noout -serial | cut -d= -f2)"
 serial_two="$(openssl x509 -in "$temporary/issued-controller-2.cert.pem" -noout -serial | cut -d= -f2)"
 key_one="$(openssl x509 -in "$temporary/issued-controller-1.cert.pem" -pubkey -noout | openssl pkey -pubin -outform DER 2>/dev/null | openssl dgst -sha384)"
@@ -392,7 +439,7 @@ fi
 docker rm -f "$vault_container" >/dev/null
 unset root_token
 progress signer-outage
-create_request signer-outage "$temporary/signer-outage.csr.pem"
+create_request signer-outage "$temporary/signer-outage.csr.pem" "$controller_uri" "client auth" "$issuer" "$controller_service_account"
 kubectl -n "$namespace" wait certificaterequest/signer-outage --for=condition=Approved --timeout=30s >/dev/null
 sleep 5
 if kubectl -n "$namespace" get certificaterequest signer-outage -o json | jq -e '.status.certificate != null and .status.certificate != ""' >/dev/null; then
@@ -404,4 +451,4 @@ if kubectl -n "$namespace" get secrets -o name | grep . >/dev/null; then
   exit 1
 fi
 
-printf 'external Vault PKI issued two fresh exact-role certificates, published revocation, failed closed on outage, and created no Kubernetes Secret.\n'
+printf 'external Vault PKI issued fresh client and separately authorized broker-server certificates, published revocation, failed closed on outage, and created no Kubernetes Secret.\n'

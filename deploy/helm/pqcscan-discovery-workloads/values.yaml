@@ -12,6 +12,7 @@ identity:
   mode: secretsStore
   certManager:
     issuerName: ""
+    brokerServerIssuerName: ""
     issuerKind: Issuer
     issuerGroup: cert-manager.io
     trustDomain: pqcscan.example

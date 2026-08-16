@@ -48,6 +48,7 @@ trap 'rm -rf "$temporary"' EXIT HUP INT TERM
   --set-string broker.image.digest="$test_digest" \
   --set identity.mode=certManagerCSI \
   --set identity.certManager.issuerName=pqcscan-external-pki \
+  --set identity.certManager.brokerServerIssuerName=pqcscan-external-pki-server \
   --set identity.certManager.organizationID=example-org > "$temporary/discovery-cert-manager.yaml"
 
 require_text() {
@@ -158,6 +159,7 @@ fi
 for value in \
   'driver: csi.cert-manager.io' \
   'csi.cert-manager.io/issuer-name: "pqcscan-external-pki"' \
+  'csi.cert-manager.io/issuer-name: "pqcscan-external-pki-server"' \
   'csi.cert-manager.io/key-algorithm: ECDSA' \
   'csi.cert-manager.io/key-size: "384"' \
   'csi.cert-manager.io/key-usages: "client auth"' \
@@ -206,8 +208,21 @@ if "$helm_bin" template pqcscan-discovery "$discovery_chart" --namespace pqcscan
   --set-string broker.image.digest="$test_digest" \
   --set identity.mode=certManagerCSI \
   --set identity.certManager.issuerName=pqcscan-external-pki \
+  --set identity.certManager.brokerServerIssuerName=pqcscan-external-pki-server \
   --set identity.certManager.organizationID=example-org >/dev/null 2>&1; then
   printf 'cert-manager identity mode rendered for unqualified OpenShift profile\n' >&2
+  exit 1
+fi
+
+if "$helm_bin" template pqcscan-discovery "$discovery_chart" --namespace pqcscan-discovery \
+  --set-string controller.image.digest="$test_digest" \
+  --set-string collector.image.digest="$test_digest" \
+  --set-string broker.image.digest="$test_digest" \
+  --set identity.mode=certManagerCSI \
+  --set identity.certManager.issuerName=pqcscan-external-pki \
+  --set identity.certManager.brokerServerIssuerName=pqcscan-external-pki \
+  --set identity.certManager.organizationID=example-org >/dev/null 2>&1; then
+  printf 'cert-manager identity mode accepted one issuer for client and broker server authority\n' >&2
   exit 1
 fi
 

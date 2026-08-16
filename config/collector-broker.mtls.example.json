@@ -3,9 +3,9 @@
   "listen_address": "0.0.0.0:8444",
   "maximum_concurrent_requests": 8,
   "server_tls": {
-    "certificate_file": "/run/pqcscan-private/broker-tls.crt",
-    "private_key_file": "/run/pqcscan-private/broker-tls.key",
-    "client_ca_file": "/run/pqcscan-private/client-ca.pem",
+    "certificate_file": "/run/pqcscan-private/server/tls.crt",
+    "private_key_file": "/run/pqcscan-private/server/tls.key",
+    "client_ca_file": "/run/pqcscan-private/server/ca.crt",
     "workload_identity_file": "/run/pqcscan-private/workload-identities.json",
     "lifecycle": {
       "reload_interval_seconds": 30,
@@ -15,9 +15,9 @@
   },
   "control_plane": {
     "base_url": "https://pqcscan-api.example:8443",
-    "certificate_file": "/run/pqcscan-private/broker-tls.crt",
-    "private_key_file": "/run/pqcscan-private/broker-tls.key",
-    "server_ca_file": "/run/pqcscan-private/server-ca.pem",
+    "certificate_file": "/run/pqcscan-private/client/tls.crt",
+    "private_key_file": "/run/pqcscan-private/client/tls.key",
+    "server_ca_file": "/run/pqcscan-private/client/ca.crt",
     "server_name": "pqcscan-api.example",
     "expected_spiffe_id": "spiffe://pqcscan.example/control-plane/api",
     "request_timeout_seconds": 30,

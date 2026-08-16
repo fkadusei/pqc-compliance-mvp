@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Split discovery client and broker-server certificate authority into two mandatory distinct cert-manager Issuer names and non-overlapping Vault roles/paths. The chart rejects absent or equal authorities; the server role permits only server authentication for credential-broker SPIFFE URIs.
+- Extended the disposable Vault drill to issue and verify the exact broker server certificate in addition to fresh client identities, while retaining CRL revocation, signer-outage closure, cleanup, and zero Kubernetes Secrets. Aligned application configuration examples with the CSI mount filenames.
+- Added ADR 0077 and Current Architecture V26. Real application Pod mounts, enrollment synchronization, renewal, application revocation consumption, signer recovery, HA, and production custody remain open.
+
 ## 0.38.0 - 2026-08-16
 
 - Extended the tag-only discovery release matrix to the fixed collector-broker image with Linux AMD64/ARM64 builds, SPDX SBOM, maximum provenance, GitHub OIDC Cosign v3 signing, exact role claims, and immediate verification.
