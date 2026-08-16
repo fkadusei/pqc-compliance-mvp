@@ -20,6 +20,7 @@ import (
 	collectorworker "github.com/example/pqcscan/internal/collector"
 	"github.com/example/pqcscan/internal/controller"
 	"github.com/example/pqcscan/internal/discovery"
+	"github.com/example/pqcscan/internal/identitycheck"
 	"github.com/example/pqcscan/internal/transporttls"
 )
 
@@ -39,8 +40,11 @@ func run(ctx context.Context, args []string, output, errorOutput io.Writer) erro
 		fmt.Fprintln(output, app.Version)
 		return nil
 	}
+	if len(args) > 0 && args[0] == "identity-check" {
+		return identitycheck.Client(ctx, args[1:], output, errorOutput)
+	}
 	if len(args) == 0 || args[0] != "run" {
-		return errors.New("usage: pqcscan-collector run --config FILE | pqcscan-collector version")
+		return errors.New("usage: pqcscan-collector run --config FILE | pqcscan-collector identity-check [OPTIONS] | pqcscan-collector version")
 	}
 	flags := flag.NewFlagSet("run", flag.ContinueOnError)
 	flags.SetOutput(errorOutput)

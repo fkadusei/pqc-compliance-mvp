@@ -21,6 +21,7 @@ import (
 
 	"github.com/example/pqcscan/internal/app"
 	"github.com/example/pqcscan/internal/controller"
+	"github.com/example/pqcscan/internal/identitycheck"
 	"github.com/example/pqcscan/internal/transporttls"
 )
 
@@ -40,8 +41,11 @@ func run(ctx context.Context, args []string, output, errorOutput io.Writer) erro
 		fmt.Fprintln(output, app.Version)
 		return nil
 	}
+	if len(args) > 0 && args[0] == "identity-check" {
+		return identitycheck.Client(ctx, args[1:], output, errorOutput)
+	}
 	if len(args) == 0 || args[0] != "run" {
-		return errors.New("usage: pqcscan-controller run --config FILE | pqcscan-controller version")
+		return errors.New("usage: pqcscan-controller run --config FILE | pqcscan-controller identity-check [OPTIONS] | pqcscan-controller version")
 	}
 	flags := flag.NewFlagSet("run", flag.ContinueOnError)
 	flags.SetOutput(errorOutput)

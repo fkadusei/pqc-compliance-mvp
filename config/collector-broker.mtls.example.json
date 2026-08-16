@@ -19,7 +19,7 @@
     "private_key_file": "/run/pqcscan-private/client/tls.key",
     "server_ca_file": "/run/pqcscan-private/client/ca.crt",
     "server_name": "pqcscan-api.example",
-    "expected_spiffe_id": "spiffe://pqcscan.example/control-plane/api",
+    "expected_spiffe_id": "spiffe://pqcscan.example/organizations/example-org/credential-brokers/credential-broker-001",
     "request_timeout_seconds": 30,
     "lifecycle": {
       "reload_interval_seconds": 30,

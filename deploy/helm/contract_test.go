@@ -163,7 +163,7 @@ func TestDiscoveryCertManagerIdentityModeIsRoleBound(t *testing.T) {
 		"driver: csi.cert-manager.io", "csi.cert-manager.io/key-algorithm: ECDSA",
 		"csi.cert-manager.io/key-size: \"384\"", "csi.cert-manager.io/key-usages: \"client auth\"",
 		"csi.cert-manager.io/reuse-private-key: \"false\"", "discovery-controllers", "repository-collectors",
-		"credential-brokers", "csi.cert-manager.io/key-usages: \"server auth\"",
+		"credential-brokers", "csi.cert-manager.io/key-usages: \"server auth\"", "csi.cert-manager.io/dns-names:",
 		"identity.certManager.brokerServerIssuerName", "client and broker server issuers must be distinct",
 	} {
 		if !strings.Contains(deployment, required) {
@@ -174,7 +174,7 @@ func TestDiscoveryCertManagerIdentityModeIsRoleBound(t *testing.T) {
 		"kind: CertificateRequestPolicy", "resources: [\"certificaterequests\"]", "verbs: [\"create\"]",
 		"resources: [\"certificaterequestpolicies\"]", "verbs: [\"use\"]", "cr.username",
 		"isCA: false", "usages: [\"client auth\"]", "minDuration:", "maxDuration:",
-		"usages: [\"server auth\"]", "$brokerServerIssuerName",
+		"usages: [\"server auth\"]", "$brokerServerIssuerName", "dnsNames:", "$brokerDNSName",
 		"privateKey: {algorithm: ECDSA, minSize: 384, maxSize: 384}",
 	} {
 		if !strings.Contains(policy, required) {

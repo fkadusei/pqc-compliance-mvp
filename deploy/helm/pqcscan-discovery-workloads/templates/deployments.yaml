@@ -248,6 +248,7 @@ spec:
               csi.cert-manager.io/issuer-kind: {{ .Values.identity.certManager.issuerKind | quote }}
               csi.cert-manager.io/issuer-group: {{ .Values.identity.certManager.issuerGroup | quote }}
               csi.cert-manager.io/uri-sans: {{ printf "spiffe://%s/organizations/%s/credential-brokers/%s" .Values.identity.certManager.trustDomain .Values.identity.certManager.organizationID .Values.broker.identitySubject | quote }}
+              csi.cert-manager.io/dns-names: {{ printf "%s.%s.svc" (include "pqcscan-discovery.brokerName" .) .Release.Namespace | quote }}
               csi.cert-manager.io/key-algorithm: ECDSA
               csi.cert-manager.io/key-size: "384"
               csi.cert-manager.io/key-encoding: PKCS8

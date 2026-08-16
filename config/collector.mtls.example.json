@@ -10,7 +10,7 @@
       "private_key_file": "/run/pqcscan-private/tls.key",
       "server_ca_file": "/run/pqcscan-private/ca.crt",
       "server_name": "pqcscan-api.example",
-      "expected_spiffe_id": "spiffe://pqcscan.example/control-plane/api",
+      "expected_spiffe_id": "spiffe://pqcscan.example/organizations/example-org/repository-collectors/repository-collector-001",
       "reload_interval_seconds": 30,
       "refresh_before_seconds": 300,
       "max_staleness_seconds": 120
@@ -26,7 +26,7 @@
       "private_key_file": "/run/pqcscan-private/tls.key",
       "server_ca_file": "/run/pqcscan-private/ca.crt",
       "server_name": "pqcscan-collector-broker.example",
-      "expected_spiffe_id": "spiffe://pqcscan.example/credential-brokers/repository-collector",
+      "expected_spiffe_id": "spiffe://pqcscan.example/organizations/example-org/repository-collectors/repository-collector-001",
       "reload_interval_seconds": 30,
       "refresh_before_seconds": 300,
       "max_staleness_seconds": 120
