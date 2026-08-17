@@ -142,19 +142,19 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** qualify bounded signer/API/PostgreSQL/broker outage and recovery without broadening workload authority",
-		"**Immediate next slice:** exercise dependency loss and recovery in the normal discovery-service topology while preserving fail-closed identity and no Kubernetes Secret key storage",
+		"**Current development edge:** qualify bounded broker loss and recovery without broadening collector or provider authority",
+		"**Immediate next slice:** exercise collector-broker process loss and recovery in the normal discovery-service topology while preserving exact mTLS identity and issuing no provider credential",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V32.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V32.html", architecture,
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V33.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V33.html", architecture,
 		"POST-0.38.0 DEVELOPMENT EDGE",
-		"Provider-neutral contract",
-		"Closed failure",
-		"Dependency recovery",
-		"Application-visible client-certificate revocation is locally qualified",
+		"API health split",
+		"Controller recovery",
+		"Broker recovery",
+		"API/PostgreSQL outage recovery is locally qualified",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
 		t.Error("current architecture must use qualified status vocabulary, not an unbounded production-ready claim")
@@ -201,7 +201,7 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"built and locally qualified through migration 018",
 		"Authenticated GitHub repository collector runner with server-selected authority, exact broker redemption, provenance, bounded egress and immutable closed coverage",
 		"Integrate concrete production webhook-secret custody with authenticated rotation, revocation telemetry and audit correlation",
-		"Qualify signer/API/PostgreSQL/broker recovery, HA and upgrades",
+		"Qualify collector-broker and signer recovery, database failover, HA and upgrades",
 		`[&quot;ArrowRight&quot;, &quot;ArrowLeft&quot;, &quot;Home&quot;, &quot;End&quot;]`,
 	)
 	forbidText(t, name, architecture,
@@ -218,7 +218,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V32.html",
+			"CURRENT_ARCHITECTURE_V33.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}

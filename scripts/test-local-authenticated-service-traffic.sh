@@ -16,6 +16,7 @@ broker_pid=""
 controller_pid=""
 collector_pid=""
 projector_pid=""
+postgres_interrupted=false
 
 progress() { phase="$1"; printf 'Authenticated service traffic phase: %s\n' "$phase"; }
 
@@ -34,6 +35,9 @@ cleanup() {
   stop_process "$broker_pid"
   stop_process "$api_pid"
   stop_process "$projector_pid"
+	if [ "$postgres_interrupted" = true ]; then
+		docker compose up -d postgres >/dev/null 2>&1 || true
+	fi
   if [ "$status" -ne 0 ]; then
     for log in api broker controller collector projector; do
       if [ -s "$temporary/${log}.log" ]; then
@@ -179,7 +183,7 @@ if ! curl --fail --silent --cacert "$temporary/ca.crt" "https://localhost:${api_
 fi
 
 cat > "$temporary/controller.json" <<EOF
-{"schema_version":"1.0.0","control_plane":{"base_url":"https://localhost:${api_port}","expected_organization_id":"$organization","allow_plaintext_loopback":false,"authentication":"mtls","tls":{"certificate_file":"$temporary/controller.crt","private_key_file":"$temporary/controller.key","server_ca_file":"$temporary/ca.crt","server_name":"localhost","expected_spiffe_id":"$controller_uri","reload_interval_seconds":1,"refresh_before_seconds":60,"max_staleness_seconds":5},"request_timeout_seconds":2,"max_response_bytes":65536},"controller":{"poll_interval_milliseconds":250,"initial_error_backoff_milliseconds":100,"maximum_error_backoff_milliseconds":200,"shutdown_grace_seconds":2,"shutdown_abort_wait_seconds":1,"max_consecutive_errors":1},"health":{"listen_address":"127.0.0.1:${controller_health_port}","allow_non_loopback":false}}
+{"schema_version":"1.0.0","control_plane":{"base_url":"https://localhost:${api_port}","expected_organization_id":"$organization","allow_plaintext_loopback":false,"authentication":"mtls","tls":{"certificate_file":"$temporary/controller.crt","private_key_file":"$temporary/controller.key","server_ca_file":"$temporary/ca.crt","server_name":"localhost","expected_spiffe_id":"$controller_uri","reload_interval_seconds":1,"refresh_before_seconds":60,"max_staleness_seconds":5},"request_timeout_seconds":2,"max_response_bytes":65536},"controller":{"poll_interval_milliseconds":250,"initial_error_backoff_milliseconds":100,"maximum_error_backoff_milliseconds":200,"shutdown_grace_seconds":2,"shutdown_abort_wait_seconds":1,"max_consecutive_errors":100},"health":{"listen_address":"127.0.0.1:${controller_health_port}","allow_non_loopback":false}}
 EOF
 chmod 0600 "$temporary/controller.json"
 
@@ -200,7 +204,7 @@ if ! kill -0 "$broker_pid" >/dev/null 2>&1; then
 fi
 
 cat > "$temporary/collector.json" <<EOF
-{"schema_version":"1.0.0","control_plane":{"base_url":"https://localhost:${api_port}","expected_organization_id":"$organization","allow_plaintext_loopback":false,"authentication":"mtls","tls":{"certificate_file":"$temporary/collector.crt","private_key_file":"$temporary/collector.key","server_ca_file":"$temporary/ca.crt","server_name":"localhost","expected_spiffe_id":"$collector_uri","reload_interval_seconds":1,"refresh_before_seconds":60,"max_staleness_seconds":5},"request_timeout_seconds":2},"credential_broker":{"base_url":"https://localhost:${broker_port}","allow_plaintext_loopback":false,"authentication":"mtls","tls":{"certificate_file":"$temporary/collector.crt","private_key_file":"$temporary/collector.key","server_ca_file":"$temporary/ca.crt","server_name":"localhost","expected_spiffe_id":"$collector_uri","reload_interval_seconds":1,"refresh_before_seconds":60,"max_staleness_seconds":5},"request_timeout_seconds":2},"github":{"base_url":"https://api.github.com","allow_plaintext_loopback":false,"request_timeout_seconds":2,"repositories":[{"integration_id":"github-local","repository_id":"example/service-traffic","owner":"example","name":"service-traffic"}]},"runner":{"poll_interval_milliseconds":250,"initial_error_backoff_milliseconds":100,"maximum_error_backoff_milliseconds":200,"max_consecutive_errors":1},"health":{"listen_address":"127.0.0.1:${collector_health_port}","allow_non_loopback":false}}
+{"schema_version":"1.0.0","control_plane":{"base_url":"https://localhost:${api_port}","expected_organization_id":"$organization","allow_plaintext_loopback":false,"authentication":"mtls","tls":{"certificate_file":"$temporary/collector.crt","private_key_file":"$temporary/collector.key","server_ca_file":"$temporary/ca.crt","server_name":"localhost","expected_spiffe_id":"$collector_uri","reload_interval_seconds":1,"refresh_before_seconds":60,"max_staleness_seconds":5},"request_timeout_seconds":2},"credential_broker":{"base_url":"https://localhost:${broker_port}","allow_plaintext_loopback":false,"authentication":"mtls","tls":{"certificate_file":"$temporary/collector.crt","private_key_file":"$temporary/collector.key","server_ca_file":"$temporary/ca.crt","server_name":"localhost","expected_spiffe_id":"$collector_uri","reload_interval_seconds":1,"refresh_before_seconds":60,"max_staleness_seconds":5},"request_timeout_seconds":2},"github":{"base_url":"https://api.github.com","allow_plaintext_loopback":false,"request_timeout_seconds":2,"repositories":[{"integration_id":"github-local","repository_id":"example/service-traffic","owner":"example","name":"service-traffic"}]},"runner":{"poll_interval_milliseconds":250,"initial_error_backoff_milliseconds":100,"maximum_error_backoff_milliseconds":200,"max_consecutive_errors":100},"health":{"listen_address":"127.0.0.1:${collector_health_port}","allow_non_loopback":false}}
 EOF
 chmod 0600 "$temporary/collector.json"
 
@@ -232,6 +236,58 @@ controller_status="$(curl --silent --output "$temporary/controller-broker-respon
 if [ "$collector_status" != "400" ] || [ "$controller_status" != "401" ]; then
   printf 'broker did not distinguish enrolled collector from cross-role controller\n' >&2
   exit 1
+fi
+
+progress postgres-outage
+docker compose stop postgres >/dev/null
+postgres_interrupted=true
+if ! curl --fail --silent --cacert "$temporary/ca.crt" "https://localhost:${api_port}/livez" >/dev/null; then
+	printf 'API liveness did not remain available during database outage\n' >&2
+	exit 1
+fi
+for attempt in 1 2 3 4 5 6 7 8 9 10; do
+	api_status="$(curl --silent --output /dev/null --write-out '%{http_code}' --cacert "$temporary/ca.crt" "https://localhost:${api_port}/readyz" || true)"
+	controller_status="$(curl --silent --output /dev/null --write-out '%{http_code}' "http://127.0.0.1:${controller_health_port}/readyz" || true)"
+	collector_status="$(curl --silent --output /dev/null --write-out '%{http_code}' "http://127.0.0.1:${collector_health_port}/readyz" || true)"
+	if [ "$api_status" = "503" ] && [ "$controller_status" = "503" ] && [ "$collector_status" = "503" ]; then break; fi
+	sleep 1
+done
+if [ "$api_status" != "503" ] || [ "$controller_status" != "503" ] || [ "$collector_status" != "503" ]; then
+	printf 'dependency outage was not reflected in API/controller/collector readiness: %s/%s/%s\n' \
+		"$api_status" "$controller_status" "$collector_status" >&2
+	exit 1
+fi
+for service in "$api_pid" "$broker_pid" "$controller_pid" "$collector_pid"; do
+	if ! kill -0 "$service" >/dev/null 2>&1; then
+		printf 'a service exited instead of applying bounded dependency backoff\n' >&2
+		exit 1
+	fi
+done
+
+progress postgres-recovery
+docker compose up -d postgres >/dev/null
+postgres_interrupted=false
+for attempt in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+	api_status="$(curl --silent --output /dev/null --write-out '%{http_code}' --cacert "$temporary/ca.crt" "https://localhost:${api_port}/readyz" || true)"
+	controller_status="$(curl --silent --output /dev/null --write-out '%{http_code}' "http://127.0.0.1:${controller_health_port}/readyz" || true)"
+	collector_status="$(curl --silent --output /dev/null --write-out '%{http_code}' "http://127.0.0.1:${collector_health_port}/readyz" || true)"
+	if [ "$api_status" = "200" ] && [ "$controller_status" = "200" ] && [ "$collector_status" = "200" ]; then break; fi
+	sleep 1
+done
+if [ "$api_status" != "200" ] || [ "$controller_status" != "200" ] || [ "$collector_status" != "200" ]; then
+	printf 'service readiness did not recover after PostgreSQL restart: %s/%s/%s\n' \
+		"$api_status" "$controller_status" "$collector_status" >&2
+	exit 1
+fi
+if ! jq -e 'select(.event == "cycle_failed" and .level == "error")' "$temporary/controller.log" >/dev/null ||
+	! jq -e 'select(.event == "cycle_failed" and .level == "error")' "$temporary/collector.log" >/dev/null; then
+	printf 'dependency loss did not emit closed controller and collector lifecycle events\n' >&2
+	exit 1
+fi
+if ! tail -n 10 "$temporary/controller.log" | jq -e 'select(.event == "no_transition")' >/dev/null ||
+	! tail -n 10 "$temporary/collector.log" | jq -e 'select(.event == "no_run")' >/dev/null; then
+	printf 'services did not resume authenticated no-work cycles after recovery\n' >&2
+	exit 1
 fi
 
 progress secret-safety

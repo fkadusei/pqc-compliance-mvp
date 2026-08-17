@@ -1,12 +1,12 @@
 # Current project status
 
-**As of:** 2026-08-16
+**As of:** 2026-08-17
 **Source version:** `0.38.0`
-**Implementation baseline:** authenticated discovery lifecycle, signed image admission, exact enrollment projection, normal mTLS traffic, live CSI renewal, and locally qualified API/broker client-certificate revocation
-**Current development edge:** qualify bounded signer/API/PostgreSQL/broker outage and recovery without broadening workload authority
-**Immediate next slice:** exercise dependency loss and recovery in the normal discovery-service topology while preserving fail-closed identity and no Kubernetes Secret key storage
+**Implementation baseline:** authenticated discovery lifecycle, signed image admission, exact enrollment projection, normal mTLS traffic, live CSI renewal, locally qualified API/broker client-certificate revocation, and API/PostgreSQL outage recovery
+**Current development edge:** qualify bounded broker loss and recovery without broadening collector or provider authority
+**Immediate next slice:** exercise collector-broker process loss and recovery in the normal discovery-service topology while preserving exact mTLS identity and issuing no provider credential
 
-This file is the canonical plain-language status summary. See [Project charter](PROJECT_CHARTER.md) for status vocabulary, [Current Architecture V32](CURRENT_ARCHITECTURE_V32.html) for the compact synchronized data flow, and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html) for the four-view system, native scan, imported evidence, and current-status companion. V3 through V31 remain historical snapshots.
+This file is the canonical plain-language status summary. See [Project charter](PROJECT_CHARTER.md) for status vocabulary, [Current Architecture V33](CURRENT_ARCHITECTURE_V33.html) for the compact synchronized data flow, and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html) for the four-view system, native scan, imported evidence, and current-status companion. V3 through V32 remain historical snapshots.
 
 ## Built and tested
 
@@ -34,7 +34,8 @@ This file is the canonical plain-language status summary. See [Project charter](
 - Separate minimal non-root controller, collector, and collector-broker images and strict workload packaging with independent service accounts, ConfigMaps, CSI enrollment references, at least two replicas, disruption budgets, topology spread, immutable-digest and role-swap closure, restricted pod security, and default-deny networking. The broker alone has an internal collector-only mTLS Service plus separate client-only and server-only credential-broker identities. The chart now requires distinct client and broker-server Issuer names, and the local Vault profile qualifies non-overlapping client/server roles and paths including exact broker server issuance. Provider egress remains closed. No key bodies or Kubernetes service-account authority enter the workloads.
 - Secret-safe `identity-check` commands in all three real binaries plus contained Kubernetes atomic-mount loading, read-only `fsGroup` handoff, exact client/server SPIFFE and EKU validation, and exact internal broker DNS identity. Docker Desktop locally qualified four live CSI mounts and controller-to-collector role-confusion denial using memory-backed executable staging. This is real-binary mount qualification, not long-running application or released-image execution.
 - A separate long-running `pqcscan-enrollment-projector` consumes an operator-governed strict plan plus public client certificates only, verifies exact SPIFFE/client purpose and a maximum two-certificate overlap, rejects certificate-controlled tenant/role substitution, and atomically publishes the existing control-plane fingerprint registry. The file-plan adapter is evaluation only; authenticated production enrollment administration and immutable audit remain open.
-- A disposable normal-service harness runs the real API, controller, collector, and broker. The external-Vault CSI drill retains all three workloads across fresh-key renewal; the broker refreshes separate client-only and server-only identities, an in-Pod collector probe proves both TLS directions through the exact closed authorization denial, and old public enrollment is removed without restart. The API and broker then consume an atomically refreshed public CRL and reject the exact collector serial retained in process memory on fresh connections while the unrevoked controller continues. Recovery, provider redemption, HA, authenticated revocation operations, and production custody remain open.
+- A disposable normal-service harness runs the real API, controller, collector, and broker. The external-Vault CSI drill retains all three workloads across fresh-key renewal; the broker refreshes separate client-only and server-only identities, an in-Pod collector probe proves both TLS directions through the exact closed authorization denial, and old public enrollment is removed without restart. The API and broker then consume an atomically refreshed public CRL and reject the exact collector serial retained in process memory on fresh connections while the unrevoked controller continues. Broker/signer recovery, provider redemption, HA, authenticated revocation operations, and production custody remain open.
+- The same disposable normal-service topology now survives a PostgreSQL stop/start without restarting the API, controller, collector, or broker. API liveness remains available while database-backed readiness fails; controller and collector readiness close on fixed dependency-cycle failures, bounded retries keep the processes supervised, and authenticated no-work cycles restore readiness after PostgreSQL returns. This is local single-node recovery evidence, not PostgreSQL failover or production qualification.
 - Tag-only controller/collector/broker OCI release contracts with fixed role repositories and Dockerfiles, Linux AMD64/ARM64 builds, SPDX SBOM and maximum provenance, GitHub OIDC keyless Cosign v3 signing, source/commit/ref/role claims, independent verification, and separate exact-digest enforce-mode admission policies. Release `v0.38.0` published all three digests from commit `854ba73c9f34284652b22a64f8f19262486ffed4`; CI and a separate local Cosign v3.1.3 run verified every role, and Docker Desktop admitted all three while denying unavailable digests and an unrelated repository.
 
 ## Locally qualified or evaluation only
@@ -66,13 +67,13 @@ This file is the canonical plain-language status summary. See [Project charter](
 
 Continuous discovery now has a built provider-authenticated intake, distributed tenant/integration admission, bounded secret-rotation contract, bounded dispatch recovery, scheduled visibility lifecycle, separately authenticated controller, authenticated repository collector runner, an executable exact-mTLS collector broker boundary, governed operator telemetry/recovery, and locally render-qualified controller/collector/broker packaging. The next discovery slices must:
 
-1. Retain signer/API/database/broker recovery, upgrade, HA, and authenticated telemetry evidence; application-visible client-certificate revocation is locally qualified through the evaluation profile.
+1. Retain broker and signer recovery, upgrade, HA, and authenticated telemetry evidence; application-visible client-certificate revocation and API/PostgreSQL stop/start recovery are locally qualified through the evaluation profile.
 2. Integrate an approved managed or on-premises webhook-secret resolver with authenticated rotation administration, revocation telemetry, and audit correlation; the development file resolver is not production custody.
 3. Retain live GitHub denial, credential and webhook-secret rotation, restricted-egress, audit-correlation, and failure-drill evidence.
 
 ## Next three development slices
 
-1. Signer/API/PostgreSQL/broker dependency recovery in the normal discovery-service topology.
+1. Collector-broker and signer dependency recovery in the normal discovery-service topology; API/PostgreSQL stop/start recovery is locally qualified.
 2. Concrete production secret custody plus authenticated rotation/revocation operations.
 3. Live GitHub denial, rotation, egress, audit-correlation, and recovery qualification.
 
