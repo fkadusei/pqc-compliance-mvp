@@ -60,7 +60,7 @@ func run(ctx context.Context, args []string, output, errorOutput io.Writer) erro
 	if err != nil {
 		return err
 	}
-	return runCollectorServices(ctx, supervisor, config.Health)
+	return runCollectorServices(ctx, supervisor, config.Health, output)
 }
 
 type fileConfig struct {

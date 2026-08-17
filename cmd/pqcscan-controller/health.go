@@ -35,6 +35,10 @@ func (monitor *controllerMonitor) Observe(event controller.LifecycleEvent) {
 	switch event.Code {
 	case "controller_started":
 		monitor.ready = true
+	case "cycle_failed":
+		monitor.ready = false
+	case "no_transition", "transition_recorded":
+		monitor.ready = true
 	case "shutdown_started", "controller_stopped", "failure_limit_reached", "shutdown_timeout":
 		monitor.ready = false
 	}

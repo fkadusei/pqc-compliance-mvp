@@ -1,5 +1,11 @@
 # Validation Record
 
+## Unreleased API/PostgreSQL outage and recovery - 2026-08-17
+
+The disposable authenticated service topology stopped PostgreSQL while the real API, controller, collector, and collector broker remained running. API liveness stayed available, API database readiness returned unavailable, and both controller and collector readiness closed after fixed secret-safe `cycle_failed` events. Capped retry supervision kept all four processes alive. After PostgreSQL restarted, API readiness recovered and fresh authenticated controller `no_transition` plus collector `no_run` cycles restored workload readiness without restarting an application process. The existing collector-versus-controller broker denial, output canaries, and bounded shutdown also passed.
+
+Focused collector/controller command and supervisor tests cover failure and recovery readiness plus closed lifecycle fields. `make test-local`, `make test-discovery`, `make test-platform-builds`, `make test-workload-identity`, `make test-certificate-lifecycle`, focused race tests, affected command builds, `make test-governance`, `go vet ./...`, `go mod tidy -diff`, shell syntax, `git diff --check`, and the live outage/recovery drill pass. No schema, migration, RLS policy, provider adapter, or persistence behavior changed, so the separate migration/PostgreSQL integration suite and opt-in managed-cloud gates were not rerun. This is local single-node PostgreSQL stop/start qualification using evaluation PKI and credentials. It does not qualify PostgreSQL failover, in-flight run recovery, broker or signer outage, released-image execution, multi-replica HA, authenticated telemetry, or production operations.
+
 ## Unreleased application-visible client-certificate revocation - 2026-08-16
 
 `make test-workload-identity` and `make test-certificate-lifecycle` passed, including wrong-issuer, revoked-serial, no-certificate health, invalid-validity, and bounded stale-CRL cases.

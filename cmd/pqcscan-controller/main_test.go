@@ -82,6 +82,18 @@ func TestControllerMonitorUsesClosedSecretSafeMetrics(t *testing.T) {
 	if err := validateHealthListenAddress("0.0.0.0:9091", false); err == nil {
 		t.Fatal("non-loopback probe binding accepted")
 	}
+	monitor.Observe(controller.LifecycleEvent{Code: "cycle_failed", ConsecutiveErrors: 1})
+	response = httptest.NewRecorder()
+	monitor.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/readyz", nil))
+	if response.Code != http.StatusServiceUnavailable {
+		t.Fatalf("dependency failure readiness=%d", response.Code)
+	}
+	monitor.Observe(controller.LifecycleEvent{Code: "no_transition"})
+	response = httptest.NewRecorder()
+	monitor.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/readyz", nil))
+	if response.Code != http.StatusOK {
+		t.Fatalf("dependency recovery readiness=%d", response.Code)
+	}
 }
 
 func testConfig(directory string) fileConfig {

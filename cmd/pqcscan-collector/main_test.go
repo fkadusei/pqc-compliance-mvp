@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	collectorworker "github.com/example/pqcscan/internal/collector"
 )
 
 func TestRunVersionAndUsage(t *testing.T) {
@@ -33,6 +35,18 @@ func TestCollectorHealthIsClosedAndIdentifierFree(t *testing.T) {
 	monitor.ServeHTTP(response, request)
 	if response.Code != http.StatusOK || response.Body.String() != "{\"status\":\"ready\"}\n" {
 		t.Fatalf("status=%d body=%q", response.Code, response.Body.String())
+	}
+	monitor.Observe(collectorworker.LifecycleEvent{Code: "cycle_failed", ConsecutiveErrors: 1})
+	response = httptest.NewRecorder()
+	monitor.ServeHTTP(response, request)
+	if response.Code != http.StatusServiceUnavailable {
+		t.Fatalf("failure readiness status=%d", response.Code)
+	}
+	monitor.Observe(collectorworker.LifecycleEvent{Code: "no_run"})
+	response = httptest.NewRecorder()
+	monitor.ServeHTTP(response, request)
+	if response.Code != http.StatusOK {
+		t.Fatalf("recovery readiness status=%d", response.Code)
 	}
 	if err := validateCollectorHealthListenAddress("0.0.0.0:9092", false); err == nil {
 		t.Fatal("non-loopback health listener accepted without explicit authority")

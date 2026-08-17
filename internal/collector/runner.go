@@ -60,6 +60,7 @@ func (runner *Runner) RunOnce(ctx context.Context) (bool, error) {
 
 type SupervisorConfig struct {
 	Runner               *Runner
+	Observer             LifecycleObserver
 	PollInterval         time.Duration
 	InitialErrorBackoff  time.Duration
 	MaximumErrorBackoff  time.Duration
@@ -68,6 +69,17 @@ type SupervisorConfig struct {
 }
 
 type Supervisor struct{ config SupervisorConfig }
+
+type LifecycleEvent struct {
+	Code              string
+	ConsecutiveErrors int
+	NextDelay         time.Duration
+}
+
+type LifecycleObserver interface{ Observe(LifecycleEvent) }
+type ObserverFunc func(LifecycleEvent)
+
+func (observer ObserverFunc) Observe(event LifecycleEvent) { observer(event) }
 
 func NewSupervisor(config SupervisorConfig) (*Supervisor, error) {
 	if config.Runner == nil || config.PollInterval < 100*time.Millisecond || config.PollInterval > 5*time.Minute ||
@@ -79,22 +91,42 @@ func NewSupervisor(config SupervisorConfig) (*Supervisor, error) {
 	if config.Jitter == nil {
 		config.Jitter = func(value time.Duration) time.Duration { return value }
 	}
+	if config.Observer == nil {
+		config.Observer = ObserverFunc(func(LifecycleEvent) {})
+	}
 	return &Supervisor{config: config}, nil
+}
+
+// SetObserver replaces the no-op observer before Serve starts. The executable
+// uses this to bind secret-safe lifecycle events to readiness and logs.
+func (supervisor *Supervisor) SetObserver(observer LifecycleObserver) {
+	if observer != nil {
+		supervisor.config.Observer = observer
+	}
 }
 
 func (supervisor *Supervisor) Serve(ctx context.Context) error {
 	failures := 0
+	supervisor.observe(LifecycleEvent{Code: "collector_started"})
+	defer supervisor.observe(LifecycleEvent{Code: "collector_stopped"})
 	for ctx.Err() == nil {
-		_, err := supervisor.config.Runner.RunOnce(ctx)
+		worked, err := supervisor.config.Runner.RunOnce(ctx)
 		delay := supervisor.config.PollInterval
 		if err != nil {
 			failures++
+			delay = collectorBackoff(supervisor.config.InitialErrorBackoff, supervisor.config.MaximumErrorBackoff, failures)
+			supervisor.observe(LifecycleEvent{Code: "cycle_failed", ConsecutiveErrors: failures, NextDelay: delay})
 			if failures >= supervisor.config.MaxConsecutiveErrors {
+				supervisor.observe(LifecycleEvent{Code: "failure_limit_reached", ConsecutiveErrors: failures})
 				return ErrCycleFailed
 			}
-			delay = collectorBackoff(supervisor.config.InitialErrorBackoff, supervisor.config.MaximumErrorBackoff, failures)
 		} else {
 			failures = 0
+			code := "no_run"
+			if worked {
+				code = "run_completed"
+			}
+			supervisor.observe(LifecycleEvent{Code: code, NextDelay: delay})
 		}
 		delay = supervisor.config.Jitter(delay)
 		if delay < 50*time.Millisecond {
@@ -111,6 +143,10 @@ func (supervisor *Supervisor) Serve(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+func (supervisor *Supervisor) observe(event LifecycleEvent) {
+	supervisor.config.Observer.Observe(event)
 }
 
 func collectorBackoff(initial, maximum time.Duration, failures int) time.Duration {

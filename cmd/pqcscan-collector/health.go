@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -16,6 +17,39 @@ import (
 type collectorMonitor struct {
 	live  atomic.Bool
 	ready atomic.Bool
+}
+
+func (monitor *collectorMonitor) Observe(event collectorworker.LifecycleEvent) {
+	switch event.Code {
+	case "collector_started", "no_run", "run_completed":
+		monitor.ready.Store(true)
+	case "cycle_failed", "failure_limit_reached", "collector_stopped":
+		monitor.ready.Store(false)
+	}
+}
+
+type collectorJSONObserver struct{ encoder *json.Encoder }
+
+func (observer collectorJSONObserver) Observe(event collectorworker.LifecycleEvent) {
+	level := "info"
+	if event.Code == "cycle_failed" || event.Code == "failure_limit_reached" {
+		level = "error"
+	}
+	_ = observer.encoder.Encode(struct {
+		Timestamp         time.Time `json:"timestamp"`
+		Level             string    `json:"level"`
+		Event             string    `json:"event"`
+		ConsecutiveErrors int       `json:"consecutive_errors,omitempty"`
+		NextDelayMS       int64     `json:"next_delay_ms,omitempty"`
+	}{time.Now().UTC(), level, event.Code, event.ConsecutiveErrors, event.NextDelay.Milliseconds()})
+}
+
+type collectorObserverGroup []collectorworker.LifecycleObserver
+
+func (group collectorObserverGroup) Observe(event collectorworker.LifecycleEvent) {
+	for _, observer := range group {
+		observer.Observe(event)
+	}
 }
 
 func newCollectorMonitor() *collectorMonitor {
@@ -70,7 +104,7 @@ func validateCollectorHealthListenAddress(address string, allowNonLoopback bool)
 	return nil
 }
 
-func runCollectorServices(ctx context.Context, supervisor *collectorworker.Supervisor, health healthFileConfig) error {
+func runCollectorServices(ctx context.Context, supervisor *collectorworker.Supervisor, health healthFileConfig, output ...io.Writer) error {
 	address := health.ListenAddress
 	if address == "" {
 		address = "127.0.0.1:9092"
@@ -79,6 +113,11 @@ func runCollectorServices(ctx context.Context, supervisor *collectorworker.Super
 		return err
 	}
 	monitor := newCollectorMonitor()
+	writer := io.Discard
+	if len(output) > 0 && output[0] != nil {
+		writer = output[0]
+	}
+	supervisor.SetObserver(collectorObserverGroup{monitor, collectorJSONObserver{encoder: json.NewEncoder(writer)}})
 	server := &http.Server{Addr: address, Handler: monitor, ReadHeaderTimeout: 2 * time.Second,
 		ReadTimeout: 5 * time.Second, WriteTimeout: 5 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 8 << 10}
 	serviceContext, cancel := context.WithCancel(ctx)
