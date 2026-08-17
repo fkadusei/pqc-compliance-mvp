@@ -12,6 +12,9 @@ set -eu
 : "${PQC_LIFECYCLE_BROKER_URI:?PQC_LIFECYCLE_BROKER_URI is required}"
 : "${PQC_LIFECYCLE_BROKER_SERVER_NAME:?PQC_LIFECYCLE_BROKER_SERVER_NAME is required}"
 : "${PQC_LIFECYCLE_CLIENT_CA:?PQC_LIFECYCLE_CLIENT_CA is required}"
+: "${PQC_LIFECYCLE_VAULT_CONTAINER:?PQC_LIFECYCLE_VAULT_CONTAINER is required}"
+: "${PQC_LIFECYCLE_VAULT_ROOT_TOKEN:?PQC_LIFECYCLE_VAULT_ROOT_TOKEN is required}"
+: "${PQC_LIFECYCLE_VAULT_TRANSPORT_CA:?PQC_LIFECYCLE_VAULT_TRANSPORT_CA is required}"
 
 temporary="$PQC_LIFECYCLE_TEMPORARY"
 namespace="$PQC_LIFECYCLE_NAMESPACE"
@@ -24,6 +27,9 @@ collector_uri="$PQC_LIFECYCLE_COLLECTOR_URI"
 broker_uri="$PQC_LIFECYCLE_BROKER_URI"
 broker_server_name="$PQC_LIFECYCLE_BROKER_SERVER_NAME"
 client_ca="$PQC_LIFECYCLE_CLIENT_CA"
+vault_container="$PQC_LIFECYCLE_VAULT_CONTAINER"
+vault_root_token="$PQC_LIFECYCLE_VAULT_ROOT_TOKEN"
+vault_transport_ca="$PQC_LIFECYCLE_VAULT_TRANSPORT_CA"
 api_port=19443
 broker_port=19444
 api_pid=""
@@ -48,6 +54,8 @@ cleanup() {
   stop_pod_process "$collector_pod" /work/collector.pid
   stop_pod_process "$controller_pod" /work/controller.pid
   stop_pod_process "$broker_pod" /work/broker.pid
+  stop_pod_process "$collector_pod" /work/api-revocation-probe.pid
+  stop_pod_process "$collector_pod" /work/broker-revocation-probe.pid
   stop_host_process "$api_pid"
   stop_host_process "$projector_pid"
   if [ "$status" -ne 0 ]; then
@@ -116,6 +124,21 @@ fingerprint() {
   openssl x509 -in "$1" -outform DER 2>/dev/null | openssl dgst -sha384 | sed 's/^.*= //'
 }
 
+refresh_public_crl() {
+  curl --fail --silent --show-error --cacert "$vault_transport_ca" \
+    https://127.0.0.1:18200/v1/pki/crl/pem > "$temporary/lifecycle-client.crl.next"
+  chmod 0600 "$temporary/lifecycle-client.crl.next"
+  mv "$temporary/lifecycle-client.crl.next" "$temporary/lifecycle-client.crl.pem"
+}
+
+revoke_serial() {
+  serial="$(printf '%s' "$1" | sed -E 's/(..)/\1:/g; s/:$//')"
+  docker exec --env VAULT_ADDR=https://127.0.0.1:8200 --env VAULT_CACERT=/vault/tls/vault-ca.pem \
+    --env "VAULT_TOKEN=$vault_root_token" "$vault_container" \
+    vault write -format=json pki/revoke "serial_number=$serial" >/dev/null
+  unset serial
+}
+
 kubectl -n "$namespace" exec "$controller_pod" -- cat /identity/tls.crt > "$temporary/lifecycle-controller-old.crt"
 kubectl -n "$namespace" exec "$collector_pod" -- cat /identity/tls.crt > "$temporary/lifecycle-collector-old.crt"
 kubectl -n "$namespace" exec "$broker_pod" -- cat /client/tls.crt > "$temporary/lifecycle-broker-client-old.crt"
@@ -144,6 +167,7 @@ EOF
 
 write_plan "[\"$temporary/lifecycle-controller-old.crt\"]" "[\"$temporary/lifecycle-collector-old.crt\"]" \
   "[\"$temporary/lifecycle-broker-client-old.crt\"]"
+refresh_public_crl
 "$temporary/pqcscan-enrollment-projector" run --plan "$temporary/lifecycle-plan.json" \
   --output "$temporary/lifecycle-identities.json" --interval-seconds 1 > "$temporary/lifecycle-projector.log" 2>&1 &
 projector_pid=$!
@@ -163,6 +187,7 @@ start_api() {
   PQC_API_TLS_CERT_FILE="$temporary/lifecycle-api.crt" \
   PQC_API_TLS_KEY_FILE="$temporary/lifecycle-api.key" \
   PQC_API_TLS_CLIENT_CA_FILE="$client_ca" \
+  PQC_API_TLS_CLIENT_CRL_FILE="$temporary/lifecycle-client.crl.pem" \
   PQC_API_TLS_RELOAD_INTERVAL_SECONDS=1 \
   PQC_API_TLS_REFRESH_BEFORE_SECONDS=60 \
   PQC_API_TLS_MAX_STALENESS_SECONDS=5 \
@@ -204,12 +229,13 @@ kubectl -n "$namespace" cp "$temporary/lifecycle-server-ca.crt" "$collector_pod:
 kubectl -n "$namespace" cp "$temporary/lifecycle-server-ca.crt" "$broker_pod:/work/api-ca.crt" >/dev/null
 kubectl -n "$namespace" exec "$broker_pod" -- cat /server/ca.crt > "$temporary/lifecycle-broker-server-ca.crt"
 kubectl -n "$namespace" cp "$temporary/lifecycle-broker-server-ca.crt" "$collector_pod:/work/broker-server-ca.crt" >/dev/null
+kubectl -n "$namespace" cp "$temporary/lifecycle-client.crl.pem" "$broker_pod:/work/client.crl.pem" >/dev/null
 sync_broker_registry
 openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$temporary/lifecycle-github-app.key" 2>/dev/null
 chmod 0600 "$temporary/lifecycle-github-app.key"
 kubectl -n "$namespace" cp "$temporary/lifecycle-github-app.key" "$broker_pod:/work/github-app.key" >/dev/null
 cat > "$temporary/lifecycle-broker.json" <<EOF
-{"schema_version":"1.0.0","listen_address":"0.0.0.0:${broker_port}","maximum_concurrent_requests":2,"server_tls":{"certificate_file":"/server/tls.crt","private_key_file":"/server/tls.key","client_ca_file":"/client/ca.crt","workload_identity_file":"/work/identities.json","lifecycle":{"reload_interval_seconds":1,"refresh_before_seconds":60,"max_staleness_seconds":5}},"control_plane":{"base_url":"https://host.docker.internal:${api_port}","certificate_file":"/client/tls.crt","private_key_file":"/client/tls.key","server_ca_file":"/work/api-ca.crt","server_name":"host.docker.internal","expected_spiffe_id":"$broker_uri","request_timeout_seconds":2,"lifecycle":{"reload_interval_seconds":1,"refresh_before_seconds":60,"max_staleness_seconds":5}},"signing":{"adapter":"development_rsa_file","development_key_file":"/work/github-app.key"},"github":{"api_base_url":"https://api.github.com","api_version":"2022-11-28","allow_plaintext_loopback":false,"request_timeout_seconds":2,"app_client_id":"123456","repositories":[{"integration_id":"github-local","repository_id":"example/live-csi","installation_id":123456,"provider_repository_id":654321}]}}
+{"schema_version":"1.0.0","listen_address":"0.0.0.0:${broker_port}","maximum_concurrent_requests":2,"server_tls":{"certificate_file":"/server/tls.crt","private_key_file":"/server/tls.key","client_ca_file":"/client/ca.crt","client_crl_file":"/work/client.crl.pem","workload_identity_file":"/work/identities.json","lifecycle":{"reload_interval_seconds":1,"refresh_before_seconds":60,"max_staleness_seconds":5}},"control_plane":{"base_url":"https://host.docker.internal:${api_port}","certificate_file":"/client/tls.crt","private_key_file":"/client/tls.key","server_ca_file":"/work/api-ca.crt","server_name":"host.docker.internal","expected_spiffe_id":"$broker_uri","request_timeout_seconds":2,"lifecycle":{"reload_interval_seconds":1,"refresh_before_seconds":60,"max_staleness_seconds":5}},"signing":{"adapter":"development_rsa_file","development_key_file":"/work/github-app.key"},"github":{"api_base_url":"https://api.github.com","api_version":"2022-11-28","allow_plaintext_loopback":false,"request_timeout_seconds":2,"app_client_id":"123456","repositories":[{"integration_id":"github-local","repository_id":"example/live-csi","installation_id":123456,"provider_repository_id":654321}]}}
 EOF
 chmod 0600 "$temporary/lifecycle-broker.json"
 kubectl -n "$namespace" cp "$temporary/lifecycle-broker.json" "$broker_pod:/work/broker.json" >/dev/null
@@ -335,6 +361,50 @@ if [ "$(probe_broker)" != "broker_mtls_authorization_denied" ]; then
   exit 1
 fi
 
+kubectl -n "$namespace" exec "$collector_pod" -- rm -f /work/api-revocation.trigger /work/broker-revocation.trigger \
+  /work/api-revocation-probe.log /work/broker-revocation-probe.log
+kubectl -n "$namespace" exec "$collector_pod" -- sh -c \
+  'nohup /work/collector-broker-probe --endpoint "https://host.docker.internal:'"$api_port"'/readyz" --certificate /identity/tls.crt --private-key /identity/tls.key --server-ca /work/api-ca.crt --server-name host.docker.internal --organization '"$organization"' --collector repository-collector-001 --wait-file /work/api-revocation.trigger --expect-transport-failure > /work/api-revocation-probe.log 2>&1 & echo $! > /work/api-revocation-probe.pid'
+kubectl -n "$namespace" exec "$collector_pod" -- sh -c \
+  'nohup /work/collector-broker-probe --endpoint "https://'"$broker_pod_ip"':'"$broker_port"'/v1/collector-repository-credentials" --certificate /identity/tls.crt --private-key /identity/tls.key --server-ca /work/broker-server-ca.crt --server-name '"$broker_server_name"' --organization '"$organization"' --collector repository-collector-001 --wait-file /work/broker-revocation.trigger --expect-transport-failure > /work/broker-revocation-probe.log 2>&1 & echo $! > /work/broker-revocation-probe.pid'
+for attempt in 1 2 3 4 5 6 7 8 9 10; do
+	if kubectl -n "$namespace" exec "$collector_pod" -- sh -c \
+		'grep -q probe_identity_loaded /work/api-revocation-probe.log && grep -q probe_identity_loaded /work/broker-revocation-probe.log' >/dev/null 2>&1; then break; fi
+  sleep 1
+done
+api_revoked_serial="$(kubectl -n "$namespace" exec "$collector_pod" -- sed -n 's/^probe_identity_loaded://p' /work/api-revocation-probe.log | tr -d '\r')"
+broker_revoked_serial="$(kubectl -n "$namespace" exec "$collector_pod" -- sed -n 's/^probe_identity_loaded://p' /work/broker-revocation-probe.log | tr -d '\r')"
+if [ -z "$api_revoked_serial" ] || [ -z "$broker_revoked_serial" ]; then
+  printf 'revocation probes did not retain a bounded in-memory client identity\n' >&2
+  exit 1
+fi
+revoke_serial "$api_revoked_serial"
+if [ "$broker_revoked_serial" != "$api_revoked_serial" ]; then revoke_serial "$broker_revoked_serial"; fi
+unset api_revoked_serial broker_revoked_serial
+refresh_public_crl
+kubectl -n "$namespace" cp "$temporary/lifecycle-client.crl.pem" "$broker_pod:/work/client.crl.next" >/dev/null
+kubectl -n "$namespace" exec "$broker_pod" -- mv /work/client.crl.next /work/client.crl.pem
+sleep 3
+kubectl -n "$namespace" exec "$collector_pod" -- touch /work/api-revocation.trigger /work/broker-revocation.trigger
+for attempt in 1 2 3 4 5 6 7 8 9 10; do
+	if kubectl -n "$namespace" exec "$collector_pod" -- sh -c \
+		'grep -q revocation_transport_denied /work/api-revocation-probe.log && grep -q revocation_transport_denied /work/broker-revocation-probe.log' >/dev/null 2>&1; then break; fi
+  sleep 1
+done
+if ! kubectl -n "$namespace" exec "$collector_pod" -- sh -c \
+  'grep -q revocation_transport_denied /work/api-revocation-probe.log && grep -q revocation_transport_denied /work/broker-revocation-probe.log'; then
+  printf 'API or broker accepted a freshly revoked in-memory client identity\n' >&2
+  exit 1
+fi
+controller_cycles_before="$controller_cycles_after"
+sleep 2
+controller_cycles_after="$(kubectl -n "$namespace" exec "$controller_pod" -- grep -c no_transition /work/controller.log)"
+if [ "$controller_cycles_after" -le "$controller_cycles_before" ] || \
+  ! kubectl -n "$namespace" exec "$broker_pod" -- sh -c 'kill -0 "$(cat /work/broker.pid)"'; then
+  printf 'unrevoked controller or broker service was disrupted by scoped revocation\n' >&2
+  exit 1
+fi
+
 if grep -E 'BEGIN (RSA |EC |)PRIVATE KEY|local-csi-lifecycle-user-token' \
   "$temporary/lifecycle-api.log" "$temporary/lifecycle-projector.log" >/dev/null 2>&1; then
   printf 'lifecycle output exposed private or bearer material\n' >&2
@@ -353,4 +423,4 @@ stop_pod_process "$broker_pod" /work/broker.pid
 stop_host_process "$api_pid"; api_pid=""
 stop_host_process "$projector_pid"; projector_pid=""
 trap - EXIT HUP INT TERM
-printf 'Live CSI controller, collector, and dual-purpose broker rotation, overlap, removal, and reconnection passed\n'
+printf 'Live CSI rotation, overlap, removal, reconnection, and API/broker client revocation passed\n'

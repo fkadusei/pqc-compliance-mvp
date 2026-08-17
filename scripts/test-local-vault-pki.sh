@@ -589,6 +589,9 @@ PQC_LIFECYCLE_COLLECTOR_URI="$collector_uri" \
 PQC_LIFECYCLE_BROKER_URI="$broker_uri" \
 PQC_LIFECYCLE_BROKER_SERVER_NAME="$broker_dns_name" \
 PQC_LIFECYCLE_CLIENT_CA="$pki_ca" \
+PQC_LIFECYCLE_VAULT_CONTAINER="$vault_container" \
+PQC_LIFECYCLE_VAULT_ROOT_TOKEN="$root_token" \
+PQC_LIFECYCLE_VAULT_TRANSPORT_CA="$vault_transport_ca" \
 ./scripts/test-local-csi-service-lifecycle.sh
 
 progress certificate-issuance

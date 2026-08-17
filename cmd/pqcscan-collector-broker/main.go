@@ -110,6 +110,7 @@ type serverTLSConfig struct {
 	CertificateFile      string          `json:"certificate_file"`
 	PrivateKeyFile       string          `json:"private_key_file"`
 	ClientCAFile         string          `json:"client_ca_file"`
+	ClientCRLFile        string          `json:"client_crl_file,omitempty"`
 	WorkloadIdentityFile string          `json:"workload_identity_file"`
 	Lifecycle            lifecycleConfig `json:"lifecycle"`
 }
@@ -187,7 +188,18 @@ func buildHandler(ctx context.Context, config fileConfig, audit *eventSink) (*cr
 	if err != nil {
 		return nil, nil, err
 	}
-	serverTLS, err := serverManager.ServerTLSConfig()
+	var serverTLS *tls.Config
+	if strings.TrimSpace(config.ServerTLS.ClientCRLFile) == "" {
+		serverTLS, err = serverManager.ServerTLSConfig()
+	} else {
+		revocations, revocationErr := transporttls.NewRevocationLifecycle(ctx,
+			transporttls.FileRevocationSource{Path: config.ServerTLS.ClientCRLFile}, transporttls.RevocationLifecycleConfig{
+				ReloadInterval: serverLifecycle.ReloadInterval, MaxStaleness: serverLifecycle.MaxStaleness, Now: time.Now})
+		if revocationErr != nil {
+			return nil, nil, revocationErr
+		}
+		serverTLS, err = serverManager.ServerTLSConfigWithRevocation(revocations)
+	}
 	if err != nil {
 		return nil, nil, err
 	}

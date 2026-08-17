@@ -1,5 +1,15 @@
 # Validation Record
 
+## Unreleased application-visible client-certificate revocation - 2026-08-16
+
+`make test-workload-identity` and `make test-certificate-lifecycle` passed, including wrong-issuer, revoked-serial, no-certificate health, invalid-validity, and bounded stale-CRL cases.
+
+The complete `./scripts/test-local-vault-pki.sh` drill passed against disposable Vault 1.21.4, cert-manager CSI, Docker Desktop Kubernetes, PostgreSQL, and the real API/controller/collector/broker binaries. It loaded the current collector identity in two in-Pod processes, revoked its exact public serial, atomically refreshed public CRLs, and observed fresh TLS denial at both API and broker ingress while the separately enrolled controller continued. Private workload keys remained in their Pods, no Kubernetes Secret was created, and no provider credential was issued.
+
+This is local qualification with evaluation Vault custody and file-based CRL/enrollment distribution. Authenticated revocation administration, rollback protection, telemetry, immutable audit, dependency recovery, HA, and production platforms remain unqualified.
+
+The proportional closeout also passed `make test-governance`, `make test-local`, `make test-platform-builds`, `go vet ./...`, `go mod tidy -diff`, shell syntax validation, and `git diff --check`. Opt-in managed-cloud KMS and live GitHub gates were not relevant to this transport-revocation slice and were not run.
+
 ## Unreleased live dual-purpose broker CSI lifecycle - 2026-08-16
 
 The complete external-Vault drill passed with the real controller, collector, broker, API, enrollment projector, and PostgreSQL. All four CSI leaves renewed with fresh keys. The registry published six old/new client identities, then removed all old client fingerprints. An in-Pod collector probe reached the exact closed `not_authorized` result before rotation, after both broker leaves rotated, and after old enrollment removal. This proves collector-to-broker server mTLS and broker-to-API client mTLS without issuing a GitHub credential or exporting a workload key.

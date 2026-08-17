@@ -151,6 +151,7 @@ Runner public-key registration accepts algorithm `Ed25519` with exactly 32 decod
 | `PQC_API_TLS_CERT_FILE` | unset | Control-plane TLS certificate chain |
 | `PQC_API_TLS_KEY_FILE` | unset | Private control-plane TLS key; must be a stable `0600` regular file |
 | `PQC_API_TLS_CLIENT_CA_FILE` | unset | CA bundle used to verify runner and broker client certificates |
+| `PQC_API_TLS_CLIENT_CRL_FILE` | unset | Optional current public PEM CRL; when set, new client-certificate connections fail closed on revoked serial, invalid issuer, expiry, or staleness |
 | `PQC_API_LISTEN` | `127.0.0.1:8080` | HTTP listen address |
 | `PQC_API_ALLOW_PLAINTEXT_NON_LOOPBACK` | `false` | Explicit trusted-proxy acknowledgement |
 | `PQC_API_MAX_BODY_BYTES` | `2097152` | Request limit, constrained to 1 KiB–16 MiB |

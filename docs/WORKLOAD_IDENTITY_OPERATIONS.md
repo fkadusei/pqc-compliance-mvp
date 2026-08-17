@@ -77,6 +77,7 @@ PQC_API_MTLS_IDENTITIES_FILE
 PQC_API_TLS_CERT_FILE
 PQC_API_TLS_KEY_FILE
 PQC_API_TLS_CLIENT_CA_FILE
+PQC_API_TLS_CLIENT_CRL_FILE              optional public CRL; enables fail-closed client revocation checks
 ```
 
 Lifecycle settings are optional and bounded:
@@ -88,6 +89,8 @@ PQC_API_TLS_MAX_STALENESS_SECONDS         default 120; 1..86400
 ```
 
 The API requests a verified client certificate and chooses a complete current server TLS snapshot for each new handshake. Certificate-free TLS is permitted only because administrator authentication is a separate adapter; every runner, broker, controller, and collector workload route still requires a currently enrolled certificate.
+
+When `PQC_API_TLS_CLIENT_CRL_FILE` is configured, publish exactly one current public PEM CRL by atomic rename. The CRL lifecycle uses the TLS reload and maximum-staleness bounds. It accepts a client only after normal chain verification, a CRL signature from an issuer in that verified chain, and a negative leaf-serial lookup. Wrong-issuer, malformed, expired, unavailable, or stale CRLs fail client-certificate handshakes closed after the bound. The collector broker exposes the same behavior through optional `server_tls.client_crl_file`. Existing connections do not renegotiate; operations must use bounded connection lifetimes and explicitly exercise fresh connections during compromise response.
 
 ## Worker and broker profiles
 
