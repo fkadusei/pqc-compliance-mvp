@@ -110,13 +110,15 @@ func TestLocalVaultPKIContract(t *testing.T) {
 func TestLocalCSIServiceLifecycleContract(t *testing.T) {
 	script := read(t, "../../scripts/test-local-csi-service-lifecycle.sh")
 	for _, required := range []string{
-		`PQC_API_MTLS_IDENTITIES_FILE`, `PQC_API_TLS_CLIENT_CA_FILE`,
+		`PQC_API_MTLS_IDENTITIES_FILE`, `PQC_API_TLS_CLIENT_CA_FILE`, `PQC_API_TLS_CLIENT_CRL_FILE`,
 		`/identity/tls.crt`, `/identity/tls.key`, `host.docker.internal`,
 		`(.identities | length) == 6`, `(.identities | length) == 3`,
 		`controller did not reconnect after CSI rotation`,
 		`broker did not use renewed server and control-plane client identities`,
 		`/client/tls.key`, `/server/tls.key`,
 		`running workloads did not continue after old enrollment removal`,
+		`probe_identity_loaded`, `revocation_transport_denied`, `pki/revoke`,
+		`API or broker accepted a freshly revoked in-memory client identity`,
 		`BEGIN (RSA |EC |)PRIVATE KEY`,
 	} {
 		if !strings.Contains(script, required) {
@@ -137,6 +139,7 @@ func TestCollectorBrokerProbeIsClosedAndSecretSafe(t *testing.T) {
 	for _, required := range []string{
 		`MinVersion: tls.VersionTLS13`, `Proxy: nil`, `http.StatusForbidden`,
 		`payload.Error != "not_authorized"`, `broker_mtls_authorization_denied`,
+		`expect-transport-failure`, `revocation_transport_denied`, `probe_identity_loaded`,
 		`fmt.Fprintln(os.Stderr, "collector broker probe failed")`,
 	} {
 		if !strings.Contains(probe, required) {

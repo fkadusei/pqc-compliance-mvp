@@ -160,6 +160,7 @@ func loadConfig() (serviceConfig, error) {
 	tlsCertificatePath := strings.TrimSpace(os.Getenv("PQC_API_TLS_CERT_FILE"))
 	tlsPrivateKeyPath := strings.TrimSpace(os.Getenv("PQC_API_TLS_KEY_FILE"))
 	tlsClientCAPath := strings.TrimSpace(os.Getenv("PQC_API_TLS_CLIENT_CA_FILE"))
+	tlsClientCRLPath := strings.TrimSpace(os.Getenv("PQC_API_TLS_CLIENT_CRL_FILE"))
 	mtlsValues := []string{workloadIdentityPath, tlsCertificatePath, tlsPrivateKeyPath, tlsClientCAPath}
 	configuredMTLSValues := 0
 	for _, value := range mtlsValues {
@@ -169,6 +170,9 @@ func loadConfig() (serviceConfig, error) {
 	}
 	if configuredMTLSValues != 0 && configuredMTLSValues != len(mtlsValues) {
 		return serviceConfig{}, errors.New("mTLS workload identity requires identities, server certificate, private key, and client CA files together")
+	}
+	if tlsClientCRLPath != "" && configuredMTLSValues != len(mtlsValues) {
+		return serviceConfig{}, errors.New("client certificate revocation requires complete mTLS workload identity configuration")
 	}
 	if configuredMTLSValues == len(mtlsValues) {
 		for _, credential := range credentials {
@@ -203,7 +207,18 @@ func loadConfig() (serviceConfig, error) {
 		if lifecycleErr != nil {
 			return serviceConfig{}, lifecycleErr
 		}
-		serverTLS, err = serverManager.ServerTLSConfig()
+		if tlsClientCRLPath == "" {
+			serverTLS, err = serverManager.ServerTLSConfig()
+		} else {
+			revocations, revocationErr := transporttls.NewRevocationLifecycle(context.Background(),
+				transporttls.FileRevocationSource{Path: tlsClientCRLPath}, transporttls.RevocationLifecycleConfig{
+					ReloadInterval: time.Duration(reloadSeconds) * time.Second,
+					MaxStaleness:   time.Duration(maxStalenessSeconds) * time.Second, Now: time.Now})
+			if revocationErr != nil {
+				return serviceConfig{}, revocationErr
+			}
+			serverTLS, err = serverManager.ServerTLSConfigWithRevocation(revocations)
+		}
 		if err != nil {
 			return serviceConfig{}, err
 		}

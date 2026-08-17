@@ -31,6 +31,8 @@ func run() error {
 	serverName := flag.String("server-name", "", "exact broker server DNS name")
 	organizationID := flag.String("organization", "", "expected organization")
 	collectorID := flag.String("collector", "", "expected collector")
+	waitFile := flag.String("wait-file", "", "optional trigger file to await after identity load")
+	expectTransportFailure := flag.Bool("expect-transport-failure", false, "require the fresh TLS connection to fail")
 	flag.Parse()
 	if flag.NArg() != 0 || *endpoint == "" || *certificateFile == "" || *privateKeyFile == "" ||
 		*serverCAFile == "" || *serverName == "" || *organizationID == "" || *collectorID == "" {
@@ -39,6 +41,22 @@ func run() error {
 	certificate, err := tls.LoadX509KeyPair(*certificateFile, *privateKeyFile)
 	if err != nil {
 		return errors.New("client identity unavailable")
+	}
+	leaf, err := x509.ParseCertificate(certificate.Certificate[0])
+	if err != nil || leaf.SerialNumber == nil || leaf.SerialNumber.Sign() <= 0 {
+		return errors.New("client identity unavailable")
+	}
+	if *waitFile != "" {
+		fmt.Printf("probe_identity_loaded:%s\n", leaf.SerialNumber.Text(16))
+		deadline := time.Now().Add(30 * time.Second)
+		for {
+			if _, statErr := os.Stat(*waitFile); statErr == nil {
+				break
+			} else if !errors.Is(statErr, os.ErrNotExist) || time.Now().After(deadline) {
+				return errors.New("revocation trigger unavailable")
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
 	}
 	caPEM, err := os.ReadFile(*serverCAFile)
 	if err != nil {
@@ -68,6 +86,14 @@ func run() error {
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("Accept", "application/json")
 	response, err := client.Do(request)
+	if *expectTransportFailure {
+		if err == nil {
+			response.Body.Close()
+			return errors.New("revoked identity reached the application")
+		}
+		fmt.Println("revocation_transport_denied")
+		return nil
+	}
 	if err != nil {
 		return errors.New("request failed")
 	}

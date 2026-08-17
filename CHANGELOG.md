@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Added a provider-neutral, atomic public X.509 CRL lifecycle with bounded reload and last-known-good use. API and collector-broker ingress preserve normal chain verification, require a CRL signature from the verified issuer, reject listed leaf serials, and fail client-certificate handshakes closed for wrong-issuer, invalid, expired, unavailable, or stale revocation data.
+- Extended the external-Vault CSI drill to retain the current collector certificate in process memory, revoke its exact public serial, refresh the API and broker CRLs atomically, deny both fresh TLS paths, and prove the separately enrolled controller continues without exporting a workload key or creating a Kubernetes Secret.
+- Added ADR 0083 and Current Architecture V32. Dependency recovery, authenticated revocation publication/telemetry, released-image rollout, HA, and production custody remain open.
+
 - Extended the live CSI lifecycle to the broker's separate client-only and server-only certificates. An in-Pod collector probe proves collector-to-broker and broker-to-API mTLS before and after fresh-key rotation and old-enrollment removal.
 - Kept the exact closed `not_authorized` outcome, issued no provider credential, exported no workload private key, and created no Kubernetes Secret.
 - Added ADR 0082 and Current Architecture V31. Application revocation, dependency recovery, released-image rollout, HA, and production custody remain open.
