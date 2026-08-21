@@ -1,6 +1,6 @@
 # Current project status
 
-**As of:** 2026-08-17
+**As of:** 2026-08-21
 **Source version:** `0.38.0`
 **Implementation baseline:** authenticated discovery lifecycle, signed image admission, exact enrollment projection, normal mTLS traffic, live CSI renewal, locally qualified API/broker client-certificate revocation, and API/PostgreSQL outage recovery
 **Current development edge:** qualify bounded broker loss and recovery without broadening collector or provider authority
@@ -27,6 +27,7 @@ This file is the canonical plain-language status summary. See [Project charter](
 - Deterministic capped dispatch recovery with append-only fixed-code attempts, scheduled eligibility, and an immutable final `DEAD_LETTERED` outcome. Migration 017, RLS, automatic recovery, scheduling, and authenticated lifecycle passed against disposable PostgreSQL 17.
 - Administrator-governed append-only discovery schedules with exact integration/scope authority, deterministic `AWAITING`/`CURRENT`/`STALE`/`MISSING` visibility, explicit terminal `RETIRED`, retirement-safe observation/dispatch handling, forced-RLS migration 018, and cloud-free adversarial/race coverage. Migration 018, transition/recovery/retirement behavior, pending-intent rejection, RLS, immutability, governed dispatch, and authenticated API lifecycles passed against disposable PostgreSQL 17.
 - Separate `pqcscan-controller` process with one-organization `discovery-controller` authority, static evaluation or exact mTLS SPIFFE authentication, workload-only one-transition API, strict tenant/digest response verification, single-cycle polling, capped backoff/jitter, bounded shutdown, and secret-safe probes/events. Cloud-free command, authority, role-confusion, response-substitution, concurrency, and shutdown tests pass; production packaging and live HA qualification remain open.
+- GitHub App broker now supports bounded signer recovery for evaluation custody: missing broker signing keys fail closed, and restoration or rotation of the evaluation signing key is recovered through the next signed request without process restart.
 - Provider-neutral approved repository-collector authority, closed COMPLETE/FAILED coverage, distinct `repository-collector` provenance, exact target/ref substitution rejection, and a bounded GitHub ref adapter with fixed governed mappings, HTTPS/explicit-loopback transport, redirect refusal, short-lived credential seam, unique-JSON checks, and secret-safe errors. Migration 019 preserves source provenance in immutable observations and lifecycle configuration.
 - Separate `pqcscan-collector` workload with exact static/mTLS identity, server-selected five-minute run authority, supervised one-run execution, authenticated normalized observation upload, independent exact-run broker authorization, bounded GitHub App issuer adapter, immutable forced-RLS authority/coverage/audit records, and Docker-local replay/RLS/expiry/completion tests. A separate `pqcscan-collector-broker` executable now requires an exact enrolled repository-collector mTLS peer, binds certificate-derived tenant/collector to immutable run authority before redemption, and authenticates independently to the control plane without bearer fallback. Broker packaging, approved workload issuance, non-exportable App custody, authenticated telemetry transport, live GitHub qualification, and HA remain open.
 - Administrator-only collector operations with identifier-free fixed-window aggregate telemetry, exact-run closed-code inspection, and append-only idempotent failed-run recovery. Migration 021 uses forced RLS and INSERT/SELECT-only grants; recovery revalidates unchanged current scope and retirement, refuses overlap, preserves the failed run, and creates a fresh five-minute replacement authority for the same collector.
@@ -42,6 +43,7 @@ This file is the canonical plain-language status summary. See [Project charter](
 
 - Static bearer administrator authentication and local PostgreSQL Compose topology.
 - Evaluation worker container and development file-based identity/custody adapters.
+- GitHub App broker evaluation signing key lifecycle recovery checks (missing key fail-close, restore, rotation) are exercised in local CSI service lifecycle drift tests.
 - GitHub App broker evaluation signer and locally governed acquisition paths.
 - Generated-CA TLS 1.3 mTLS, renewal, trust rotation, and revocation lifecycle.
 - Kubernetes sandbox, Cosign admission, private-registry path, and Helm rendering in local/disposable environments.
