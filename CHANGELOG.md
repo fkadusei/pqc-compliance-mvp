@@ -6,6 +6,10 @@
 - Extended the real four-service local gate to stop and restart PostgreSQL beneath running processes, prove API liveness plus API/controller/collector unready state, retain supervision, and resume authenticated no-work cycles without application restart.
 - Added ADR 0084 and Current Architecture V33. PostgreSQL stop/start is locally qualified; failover, in-flight work, broker/signer recovery, HA, and production operations remain open.
 
+- Credential broker GitHub App signing is now recovery-capable in the evaluation flow: development key files are reloaded on each signing call, JWT verification is rechecked against the freshest signer public key, and key unavailability is fail-closed with clean recovery after restoration or rotation.
+- Added broker resilience checks to the local CSI lifecycle drill and `internal/credentialbroker` regression tests, including signer-loss rejection, signer restoration recovery, and key rotation recovery before authorizing the same exact collector request pattern.
+- Added focused tests to prove rotated credentials cannot validate against stale public key material and that missing signer material fails closed.
+
 - Added a provider-neutral, atomic public X.509 CRL lifecycle with bounded reload and last-known-good use. API and collector-broker ingress preserve normal chain verification, require a CRL signature from the verified issuer, reject listed leaf serials, and fail client-certificate handshakes closed for wrong-issuer, invalid, expired, unavailable, or stale revocation data.
 - Extended the external-Vault CSI drill to retain the current collector certificate in process memory, revoke its exact public serial, refresh the API and broker CRLs atomically, deny both fresh TLS paths, and prove the separately enrolled controller continues without exporting a workload key or creating a Kubernetes Secret.
 - Added ADR 0083 and Current Architecture V32. Dependency recovery, authenticated revocation publication/telemetry, released-image rollout, HA, and production custody remain open.

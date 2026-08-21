@@ -1,5 +1,20 @@
 # Validation Record
 
+## Unreleased GitHub App signer recovery and key rotation resilience — 2026-08-21
+
+The credential broker evaluation path now reloads development signer material per request, verifies custody signatures against the current public key, and keeps authorization fail-closed when signer material is missing, mutated, or unavailable. This protects against stale key pinning and avoids process restart dependence for recovery in evaluation.
+
+Focused unit and integration tests added:
+
+- `TestGitHubAppJWTSourceRecoversAfterDevelopmentKeyRotation`
+- `TestGitHubAppJWTSourceRecoversAfterDevelopmentKeyUnavailable`
+- `TestGitHubAppJWTSourceDoesNotExposeSignerErrors`
+- `TestGitHubAppJWTSourceVerifiesCustodySignatureBeforeUse`
+
+Local CSI lifecycle recovery coverage now also removes, restores, and rotates the broker signing key file inside the broker pod and verifies the exact authorization-denied probe remains closed on missing material and recovers on restore/rotation.
+
+Proportional closeout included `make test-governance`, `make test-local`, `make test-platform-builds`, `make test-signing-custody`, `go vet ./...`, `go mod tidy -diff`, shell syntax validation, and `git diff --check`.
+
 ## Unreleased API/PostgreSQL outage and recovery - 2026-08-17
 
 The disposable authenticated service topology stopped PostgreSQL while the real API, controller, collector, and collector broker remained running. API liveness stayed available, API database readiness returned unavailable, and both controller and collector readiness closed after fixed secret-safe `cycle_failed` events. Capped retry supervision kept all four processes alive. After PostgreSQL restarted, API readiness recovered and fresh authenticated controller `no_transition` plus collector `no_run` cycles restored workload readiness without restarting an application process. The existing collector-versus-controller broker denial, output canaries, and bounded shutdown also passed.

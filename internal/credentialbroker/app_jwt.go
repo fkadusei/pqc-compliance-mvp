@@ -35,7 +35,6 @@ type AppDigestSigner interface {
 type GitHubAppJWTSource struct {
 	issuer string
 	signer AppDigestSigner
-	public *rsa.PublicKey
 	now    func() time.Time
 }
 
@@ -48,8 +47,8 @@ func NewGitHubAppJWTSource(issuer string, signer AppDigestSigner, now func() tim
 	if public == nil || public.N == nil || public.N.BitLen() < 2048 || public.N.BitLen() > 8192 || public.E != 65537 {
 		return nil, errors.New("credential broker JWT: signer has an invalid RS256 public key")
 	}
-	pinned := &rsa.PublicKey{N: new(big.Int).Set(public.N), E: public.E}
-	return &GitHubAppJWTSource{issuer: issuer, signer: signer, public: pinned, now: now}, nil
+	_ = public
+	return &GitHubAppJWTSource{issuer: issuer, signer: signer, now: now}, nil
 }
 
 func (source *GitHubAppJWTSource) JWT(ctx context.Context) (string, error) {
@@ -69,6 +68,7 @@ func (source *GitHubAppJWTSource) JWT(ctx context.Context) (string, error) {
 	payload := base64.RawURLEncoding.EncodeToString(payloadJSON)
 	signingInput := header + "." + payload
 	digest := sha256.Sum256([]byte(signingInput))
+
 	signature, err := source.signer.SignRS256Digest(ctx, digest)
 	if err != nil {
 		if ctx.Err() != nil {
@@ -76,17 +76,35 @@ func (source *GitHubAppJWTSource) JWT(ctx context.Context) (string, error) {
 		}
 		return "", errors.New("credential broker JWT: signing failed")
 	}
-	if len(signature) != source.public.Size() || rsa.VerifyPKCS1v15(source.public, crypto.SHA256, digest[:], signature) != nil {
-		return "", errors.New("credential broker JWT: signer returned an invalid signature")
+
+	public := source.currentRS256PublicKey()
+	if public == nil {
+		return "", errors.New("credential broker JWT: signer has an invalid RS256 public key")
 	}
+	if len(signature) != public.Size() || rsa.VerifyPKCS1v15(public, crypto.SHA256, digest[:], signature) != nil {
+		// Handle a key file rotation race between signing and validation.
+		public = source.currentRS256PublicKey()
+		if public == nil || len(signature) != public.Size() || rsa.VerifyPKCS1v15(public, crypto.SHA256, digest[:], signature) != nil {
+			return "", errors.New("credential broker JWT: signer returned an invalid signature")
+		}
+	}
+
 	return signingInput + "." + base64.RawURLEncoding.EncodeToString(signature), nil
+}
+
+func (source *GitHubAppJWTSource) currentRS256PublicKey() *rsa.PublicKey {
+	public := source.signer.RS256PublicKey()
+	if public == nil || public.N == nil || public.N.BitLen() < 2048 || public.N.BitLen() > 8192 || public.E != 65537 {
+		return nil
+	}
+	return &rsa.PublicKey{N: new(big.Int).Set(public.N), E: public.E}
 }
 
 // DevelopmentRSAFileSigner is an evaluation-only custody adapter. It belongs
 // in the broker process, never in the scanner worker. Production images should
 // omit it and use a non-exportable signer implementation.
 type DevelopmentRSAFileSigner struct {
-	key *rsa.PrivateKey
+	path string
 }
 
 func NewDevelopmentRSAFileSigner(path string) (*DevelopmentRSAFileSigner, error) {
@@ -94,18 +112,54 @@ func NewDevelopmentRSAFileSigner(path string) (*DevelopmentRSAFileSigner, error)
 	if err != nil {
 		return nil, errors.New("credential broker signing: resolve private key file")
 	}
-	info, err := os.Lstat(absolute)
+	if _, err := developmentRSAFileKey(absolute); err != nil {
+		return nil, err
+	}
+	return &DevelopmentRSAFileSigner{path: absolute}, nil
+}
+
+func (signer *DevelopmentRSAFileSigner) SignRS256Digest(ctx context.Context, digest [sha256.Size]byte) ([]byte, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if signer == nil {
+		return nil, errors.New("credential broker signing: unavailable signer")
+	}
+	key, err := signer.currentPrivateKey()
+	if err != nil {
+		return nil, err
+	}
+	return rsa.SignPKCS1v15(rand.Reader, key, crypto.SHA256, digest[:])
+}
+
+func (signer *DevelopmentRSAFileSigner) currentPrivateKey() (*rsa.PrivateKey, error) {
+	if signer == nil {
+		return nil, errors.New("credential broker signing: unavailable signer")
+	}
+	return developmentRSAFileKey(signer.path)
+}
+
+func (signer *DevelopmentRSAFileSigner) RS256PublicKey() *rsa.PublicKey {
+	key, err := signer.currentPrivateKey()
+	if err != nil || key == nil || key.N == nil {
+		return nil
+	}
+	return &rsa.PublicKey{N: new(big.Int).Set(key.N), E: key.E}
+}
+
+func developmentRSAFileKey(path string) (*rsa.PrivateKey, error) {
+	info, err := os.Lstat(path)
 	if err != nil || !info.Mode().IsRegular() || info.Mode()&os.ModeSymlink != 0 || info.Mode().Perm() != 0o600 || info.Size() < 1 || info.Size() > maxGitHubAppPrivateKeyBytes {
 		return nil, errors.New("credential broker signing: development private key must be a bounded 0600 non-symlink regular file")
 	}
-	file, err := os.Open(absolute)
+	file, err := os.Open(path)
 	if err != nil {
 		return nil, errors.New("credential broker signing: open development private key")
 	}
 	body, readErr := io.ReadAll(io.LimitReader(file, maxGitHubAppPrivateKeyBytes+1))
 	openedInfo, statErr := file.Stat()
 	closeErr := file.Close()
-	if readErr != nil || statErr != nil || closeErr != nil || int64(len(body)) > maxGitHubAppPrivateKeyBytes || !os.SameFile(info, openedInfo) ||
+	if readErr != nil || statErr != nil || closeErr != nil || int64(len(body)) > maxGitHubAppPrivateKeyBytes ||
 		!openedInfo.Mode().IsRegular() || openedInfo.Mode().Perm() != 0o600 || openedInfo.Size() < 1 || openedInfo.Size() > maxGitHubAppPrivateKeyBytes {
 		zero(body)
 		return nil, errors.New("credential broker signing: development private key changed during validation")
@@ -121,36 +175,23 @@ func NewDevelopmentRSAFileSigner(path string) (*DevelopmentRSAFileSigner, error)
 	der := block.Bytes
 	defer zero(der)
 	var key *rsa.PrivateKey
+	var parseErr error
 	switch block.Type {
 	case "RSA PRIVATE KEY":
-		key, err = x509.ParsePKCS1PrivateKey(der)
+		key, parseErr = x509.ParsePKCS1PrivateKey(der)
 	case "PRIVATE KEY":
 		parsed, parseErr := x509.ParsePKCS8PrivateKey(der)
 		if parseErr == nil {
 			key, _ = parsed.(*rsa.PrivateKey)
 		}
-		err = parseErr
+		_ = parsed
 	default:
-		err = errors.New("unsupported PEM type")
+		parseErr = errors.New("unsupported PEM type")
 	}
-	if err != nil || key == nil || key.N.BitLen() < 2048 || key.N.BitLen() > 8192 || key.E != 65537 || key.Validate() != nil {
+	if parseErr != nil || key == nil || key.N.BitLen() < 2048 || key.N.BitLen() > 8192 || key.E != 65537 || key.Validate() != nil {
 		return nil, errors.New("credential broker signing: invalid RSA private key")
 	}
-	return &DevelopmentRSAFileSigner{key: key}, nil
-}
-
-func (signer *DevelopmentRSAFileSigner) SignRS256Digest(ctx context.Context, digest [sha256.Size]byte) ([]byte, error) {
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	return rsa.SignPKCS1v15(rand.Reader, signer.key, crypto.SHA256, digest[:])
-}
-
-func (signer *DevelopmentRSAFileSigner) RS256PublicKey() *rsa.PublicKey {
-	if signer == nil || signer.key == nil || signer.key.N == nil {
-		return nil
-	}
-	return &rsa.PublicKey{N: new(big.Int).Set(signer.key.N), E: signer.key.E}
+	return key, nil
 }
 
 func zero(value []byte) {

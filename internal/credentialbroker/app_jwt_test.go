@@ -32,6 +32,23 @@ func writeRSAKey(t *testing.T, bits int, mode os.FileMode) (*rsa.PrivateKey, str
 	return key, path
 }
 
+func writeRSAKeyToPath(t *testing.T, key *rsa.PrivateKey, path string) {
+	t.Helper()
+	encoded := pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key)})
+	if err := os.WriteFile(path, encoded, 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func replaceRSAKeyAtPath(t *testing.T, path string, key *rsa.PrivateKey) {
+	t.Helper()
+	next := path + ".next"
+	writeRSAKeyToPath(t, key, next)
+	if err := os.Rename(next, path); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestGitHubAppJWTSourceCreatesBoundedRS256Claims(t *testing.T) {
 	key, path := writeRSAKey(t, 2048, 0o600)
 	signer, err := NewDevelopmentRSAFileSigner(path)
@@ -76,6 +93,84 @@ func TestGitHubAppJWTSourceCreatesBoundedRS256Claims(t *testing.T) {
 	}
 	digest := sha256.Sum256([]byte(parts[0] + "." + parts[1]))
 	if err := rsa.VerifyPKCS1v15(&key.PublicKey, crypto.SHA256, digest[:], signature); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestGitHubAppJWTSourceRecoversAfterDevelopmentKeyRotation(t *testing.T) {
+	key1, path := writeRSAKey(t, 2048, 0o600)
+	signer, err := NewDevelopmentRSAFileSigner(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	source, err := NewGitHubAppJWTSource("Iv1.example-client", signer, func() time.Time { return time.Date(2026, time.August, 14, 12, 10, 0, 0, time.UTC) })
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	token, err := source.JWT(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	firstParts := strings.Split(token, ".")
+	if len(firstParts) != 3 {
+		t.Fatalf("JWT segments=%d", len(firstParts))
+	}
+	firstSig, err := base64.RawURLEncoding.DecodeString(firstParts[2])
+	if err != nil {
+		t.Fatal(err)
+	}
+	firstDigest := sha256.Sum256([]byte(firstParts[0] + "." + firstParts[1]))
+	if err := rsa.VerifyPKCS1v15(&key1.PublicKey, crypto.SHA256, firstDigest[:], firstSig); err != nil {
+		t.Fatal(err)
+	}
+
+	key2, _ := writeRSAKey(t, 2048, 0o600)
+	replaceRSAKeyAtPath(t, path, key2)
+	token2, err := source.JWT(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	secondParts := strings.Split(token2, ".")
+	if len(secondParts) != 3 {
+		t.Fatalf("JWT segments=%d", len(secondParts))
+	}
+	secondSig, err := base64.RawURLEncoding.DecodeString(secondParts[2])
+	if err != nil {
+		t.Fatal(err)
+	}
+	secondDigest := sha256.Sum256([]byte(secondParts[0] + "." + secondParts[1]))
+	if err := rsa.VerifyPKCS1v15(&key2.PublicKey, crypto.SHA256, secondDigest[:], secondSig); err != nil {
+		t.Fatal(err)
+	}
+	if err := rsa.VerifyPKCS1v15(&key1.PublicKey, crypto.SHA256, secondDigest[:], secondSig); err == nil {
+		t.Fatal("rotated signature validated under stale key")
+	}
+}
+
+func TestGitHubAppJWTSourceRecoversAfterDevelopmentKeyUnavailable(t *testing.T) {
+	_, path := writeRSAKey(t, 2048, 0o600)
+	signer, err := NewDevelopmentRSAFileSigner(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	source, err := NewGitHubAppJWTSource("Iv1.example-client", signer, func() time.Time { return time.Now().UTC() })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := source.JWT(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := source.JWT(context.Background()); err == nil {
+		t.Fatal("JWT succeeded with missing development key")
+	}
+
+	recoveryKey, _ := writeRSAKey(t, 2048, 0o600)
+	replaceRSAKeyAtPath(t, path, recoveryKey)
+	if _, err := source.JWT(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 }

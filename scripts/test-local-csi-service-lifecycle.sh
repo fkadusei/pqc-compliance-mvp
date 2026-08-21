@@ -223,6 +223,15 @@ probe_broker() {
     --organization "$organization" --collector repository-collector-001
 }
 
+run_probe_broker() {
+  if output="$(probe_broker 2>&1)"; then
+    printf '%s' "$output"
+    return 0
+  fi
+  printf '%s' "$output"
+  return 1
+}
+
 start_api
 kubectl -n "$namespace" cp "$temporary/lifecycle-server-ca.crt" "$controller_pod:/work/api-ca.crt" >/dev/null
 kubectl -n "$namespace" cp "$temporary/lifecycle-server-ca.crt" "$collector_pod:/work/api-ca.crt" >/dev/null
@@ -250,6 +259,42 @@ if [ "$(probe_broker)" != "broker_mtls_authorization_denied" ]; then
   printf 'broker dual-purpose initial connection did not fail closed after API authorization\n' >&2
   exit 1
 fi
+
+if ! kubectl -n "$namespace" exec "$broker_pod" -- sh -c 'cp /work/github-app.key /work/github-app.key.backup'; then
+  printf 'failed to backup broker signing key in pod\n' >&2
+  exit 1
+fi
+if ! kubectl -n "$namespace" exec "$broker_pod" -- sh -c 'rm -f /work/github-app.key'; then
+  printf 'failed to remove broker signing key from pod\n' >&2
+  exit 1
+fi
+if run_probe_broker >/dev/null; then
+  printf 'broker unexpectedly accepted authorization after removing signing key\n' >&2
+  exit 1
+fi
+if ! kubectl -n "$namespace" exec "$broker_pod" -- sh -c 'mv /work/github-app.key.backup /work/github-app.key'; then
+  printf 'failed to restore broker signing key in pod\n' >&2
+  exit 1
+fi
+if [ "$(probe_broker)" != "broker_mtls_authorization_denied" ]; then
+  printf 'broker did not recover signing after key restoration\n' >&2
+  exit 1
+fi
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$temporary/lifecycle-github-app-rotated.key" 2>/dev/null
+chmod 0600 "$temporary/lifecycle-github-app-rotated.key"
+if ! kubectl -n "$namespace" cp "$temporary/lifecycle-github-app-rotated.key" "$broker_pod:/work/github-app.key.next" >/dev/null; then
+  printf 'failed to stage rotated signing key in broker pod\n' >&2
+  exit 1
+fi
+if ! kubectl -n "$namespace" exec "$broker_pod" -- sh -c 'mv /work/github-app.key.next /work/github-app.key'; then
+  printf 'failed to rotate broker signing key in pod\n' >&2
+  exit 1
+fi
+if [ "$(probe_broker)" != "broker_mtls_authorization_denied" ]; then
+  printf 'broker did not recover signing after key rotation\n' >&2
+  exit 1
+fi
+
 cat > "$temporary/lifecycle-controller.json" <<EOF
 {"schema_version":"1.0.0","control_plane":{"base_url":"https://host.docker.internal:${api_port}","expected_organization_id":"$organization","allow_plaintext_loopback":false,"authentication":"mtls","tls":{"certificate_file":"/identity/tls.crt","private_key_file":"/identity/tls.key","server_ca_file":"/work/api-ca.crt","server_name":"host.docker.internal","expected_spiffe_id":"$controller_uri","reload_interval_seconds":1,"refresh_before_seconds":60,"max_staleness_seconds":5},"request_timeout_seconds":2,"max_response_bytes":65536},"controller":{"poll_interval_milliseconds":250,"initial_error_backoff_milliseconds":100,"maximum_error_backoff_milliseconds":500,"shutdown_grace_seconds":2,"shutdown_abort_wait_seconds":1,"max_consecutive_errors":10},"health":{"listen_address":"127.0.0.1:19091","allow_non_loopback":false}}
 EOF
