@@ -7,6 +7,9 @@
 - Extended the live CSI lifecycle drill to inject collector-broker process loss and restart under normal-service topology, proving transport-failure observability and broker-path recovery without collateral controller/collector restart and without provider issuance.
 - Corrected the live signer-recovery evidence boundary: unauthorized broker probes are rejected before signer access, so signer loss/restoration/rotation remains focused evaluation-adapter evidence until an authorized no-provider live probe is built.
 - Hardened the public-certificate revocation drill for odd-length hexadecimal serial representations by normalizing them to complete octets before the Vault API call.
+- Added local two-replica controller, collector, and broker rolling replacement with independent same-role certificates, atomic bounded enrollment drift, stale-identity closure, surviving-replica continuity, replacement recovery, and PostgreSQL outage recovery across both replicas.
+- Replaced the sequential collector lease assertion with a simultaneous PostgreSQL race that requires exactly one immutable server-selected authority and one closed no-work result.
+- Added ADR 0085 and Current Architecture V35; Kubernetes Deployment/PDB/node behavior, authorized live signer recovery, provider redemption, database failover, and production qualification remain open.
 - Added ADR 0084 and Current Architecture V33. PostgreSQL stop/start is locally qualified; failover, in-flight work, broker/signer recovery, HA, and production operations remain open.
 
 - Credential broker GitHub App signing is now recovery-capable in the evaluation flow: development key files are reloaded on each signing call, JWT verification is rechecked against the freshest signer public key, and key unavailability is fail-closed with clean recovery after restoration or rotation.

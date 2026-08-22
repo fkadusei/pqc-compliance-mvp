@@ -1,5 +1,24 @@
 # Validation Record
 
+## Unreleased two-replica rolling restart and enrollment drift closure — 2026-08-21
+
+The disposable normal-service gate now runs two real controller, collector, and collector-broker processes with independent ECDSA P-384 certificates for each exact governed SPIFFE role. The enrollment projector publishes only two fingerprints per role. It replaces B with C and A with D one side at a time.
+
+The live gate passed and verified:
+- stale controller and collector replicas remain supervised but close readiness with fixed `cycle_failed` events,
+- the stale broker client receives the API's closed `401` while the broker preserves its generic external denial,
+- the current controller, collector, and broker remain ready during peer drift,
+- each pre-enrolled replacement recovers readiness and exact closed mTLS broker behavior,
+- all final replicas close and recover readiness across PostgreSQL stop/start,
+- output contains no private-key or evaluation-token canary, and
+- no valid run, GitHub request, or provider credential is introduced.
+
+The Docker PostgreSQL integration suite passed a simultaneous two-collector lease race with exactly one immutable server-selected authority and one closed no-work result, alongside the existing forced-RLS, replay, recovery, and authenticated API lifecycles. An initial live run exposed that the broker's generic `not_authorized` response intentionally hides whether denial came from governance or control-plane identity. The retained test therefore verifies the broker client certificate directly against the API while still requiring the broker's generic response.
+
+The proportional closeout passed `make test-authenticated-service-traffic`, `make postgres-migrate`, `make postgres-test`, the focused race-enabled PostgreSQL collector lifecycle, `make test-governance`, `make test-local`, `make test-discovery`, `make test-platform-builds`, `make test-workload-identity`, `make test-certificate-lifecycle`, affected command/helper builds, `go vet ./...`, `go mod tidy -diff`, shell syntax validation, and `git diff --check`. Listener-dependent and Docker/PostgreSQL gates ran with explicit local permission. No schema, migration, provider adapter, production executable behavior, or policy/posture logic changed.
+
+This is local process-level qualification using generated certificates, file-governed enrollment, static administrator credentials, and Docker PostgreSQL. It does not qualify released images, Kubernetes Service balancing, Deployments, PDB execution, node loss, CNI, OpenShift, database failover, authorized live signer recovery, provider redemption, or production operations. ADR 0085 records the boundary.
+
 ## Unreleased collector-broker transport and process-loss recovery in normal topology — 2026-08-21
 
 The normal service drill now injects an evaluator-controlled collector-broker process loss under the real API, controller, collector, and collector-broker topology with evaluation Vault/CSI enrollment and strict no-provider-credential mode. After normal mTLS traffic validation and stale enrollment overlap checks, the broker process is killed and restarted without restarting controller or collector.
