@@ -1,14 +1,31 @@
 # Validation Record
 
+## Unreleased Vault KV v2 webhook secret resolver — 2026-08-22
+
+The concrete `vault_kv_v2_cert` adapter now implements `WebhookSecretResolver` through exact operator mappings and Vault certificate authentication. API configuration contains no Vault token or webhook secret and cannot enable plaintext or development fallback for this adapter.
+
+Focused cloud-free tests verify:
+- exact cert-auth login mount/role and absence of a token on the login request,
+- bounded short-lived token caching, concurrent login coalescing, refresh-before-expiry, auth-denial invalidation, and destroy-time cache clearing,
+- exact KV v2 mount/path/field/integer-version requests derived only from operator mappings,
+- matching metadata version, one field only, strict base64, 32-to-256-byte fresh secret copies, and caller independence,
+- rejection of remote plaintext, URL path/query authority, unsafe paths/mounts, duplicate references or JSON keys, zero/oversized versions, missing transport, wrong media/status/version, deleted/destroyed/multi-field responses, malformed/oversized material, and provider detail,
+- strict private API configuration with TLS lifecycle/SPIFFE/server trust and rejection of inline token fields, unknown fields, unsafe paths, plaintext base URLs, and weak bounds, and
+- no fallback from `vault_kv_v2_cert` to `development_file`.
+
+This is built and cloud-free qualified with fake HTTP transport and generated certificate configuration. It is not live Vault or production qualification. Authenticated activation/emergency revocation, forced-RLS audit/telemetry, real Vault least-privilege denial, cert/token rotation and revocation, audit correlation, HA/outage, throttling, backup/restore, upgrade, and incident evidence remain open. See ADR 0088 and `deploy/vault-webhook`.
+
+The proportional closeout passed `make test-webhook-secret-custody`, `make test-governance`, `make test-local`, `make test-discovery`, `make test-platform-builds`, `make test-workload-identity`, `make test-certificate-lifecycle`, `go vet ./...`, `go mod tidy -diff`, and `git diff --check`. Listener-dependent tests ran with explicit local permission. PostgreSQL and live-provider gates were not run because this slice adds no migration/persistence behavior and deliberately accesses no real secret provider.
+
 ## Unreleased enforced product crypto-agility foundation — 2026-08-22
 
-The new `internal/cryptoagility` catalog registers eleven PQCScan product cryptographic use cases with closed authority and selection, versioned profile/schema identity, algorithm state, owner, replacement boundary, migration plan, unknown behavior, fallback policy, and production source mappings. It explicitly separates product-controlled cryptography, provider protocols, deployment profiles, platform entropy, and algorithms merely observed in customer assets.
+The new `internal/cryptoagility` catalog registers twelve PQCScan product cryptographic use cases, including indirect Vault certificate-auth custody, with closed authority and selection, versioned profile/schema identity, algorithm state, owner, replacement boundary, migration plan, unknown behavior, fallback policy, and production source mappings. It explicitly separates product-controlled cryptography, provider protocols, deployment profiles, platform entropy, and algorithms merely observed in customer assets.
 
 Focused tests verify:
 - the complete reviewed catalog validates and callers receive defensive copies,
 - tenant-selected algorithms, fallback, open unknown behavior, missing migration plans, unknown authority, duplicate algorithms, and unsafe source paths fail closed,
 - every non-test Go source file under `cmd`, `internal`, and `deploy` that imports standard cryptography, `golang.org/x/crypto`, or CIRCL maps both the source and exact dependency path to at least one reviewed use case, and
-- the current inventory includes content identity, result authentication, GitHub App/webhook protocols, workload transport/fingerprints, local static credentials, secure randomness, Git object integrity, public certificate evidence, and release artifact trust.
+- the current inventory includes content identity, result authentication, GitHub App/webhook protocols, workload transport/fingerprints, local static credentials, secure randomness, Git object integrity, public certificate evidence, Vault certificate-auth custody, and release artifact trust.
 
 This is a built governance and code-coverage foundation. It changes no active cryptographic algorithm, key, signature, digest, wire/storage schema, provider adapter, or posture decision. The parser gate does not inspect shell/tool internals or prove every call inside an already mapped file. Algorithm-labelled workload enrollment, successor certificate/transport profiles, and operational activation/deprecation remain `PQC-041` work. See [Cryptographic agility](CRYPTO_AGILITY.md) and ADR 0087.
 

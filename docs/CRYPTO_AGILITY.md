@@ -33,6 +33,7 @@ This contract covers cryptography PQCScan performs to protect its own data and a
 | Secure randomness | Platform | Go `crypto/rand` operating-system CSPRNG contract | Reviewed entropy seams in owning packages |
 | Git object integrity | Provider protocol | Git SHA-1 or SHA-256 object format | Governed Git repository source adapter |
 | Public certificate evidence | Product evidence | SHA-256 evidence fingerprint and X.509 algorithm registry | Scanner plugin plus report schema |
+| Vault webhook secret custody | Provider protocol | TLS 1.3, X.509 certificate auth, and Vault KV v2 | Provider-neutral webhook resolver and explicit API adapter |
 | Release artifact trust | Provider protocol | OCI SHA-256 plus Sigstore/Cosign v3 bundle profile | Release verifier and cluster admission profile |
 
 The executable catalog is authoritative for code coverage and contains the complete source-file mapping and migration text.

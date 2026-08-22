@@ -20,7 +20,8 @@ func TestCurrentCatalogIsClosedAndDefensive(t *testing.T) {
 	}
 	want := []string{"github-app-authentication", "github-webhook-authentication", "git-object-integrity",
 		"immutable-content-digest", "local-static-credential-digest", "public-certificate-evidence",
-		"release-artifact-trust", "runner-result-authentication", "secure-randomness", "workload-enrollment-fingerprint", "workload-transport"}
+		"release-artifact-trust", "runner-result-authentication", "secure-randomness", "vault-webhook-secret-custody",
+		"workload-enrollment-fingerprint", "workload-transport"}
 	sort.Strings(want)
 	got := make([]string, 0, len(catalog.UseCases))
 	for _, useCase := range catalog.UseCases {

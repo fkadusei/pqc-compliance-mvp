@@ -16,6 +16,8 @@
 - Added the versioned product cryptographic-use catalog with authority, profile/schema, algorithm state, replacement boundary, migration plan, downgrade behavior, and production source mappings.
 - Added a Go import gate that fails when new production code imports standard cryptography, `x/crypto`, or CIRCL without a reviewed catalog mapping; unsafe catalog mutations and tenant-selected/fallback behavior fail closed.
 - Added the crypto-agility contract, ADR 0087, backlog item `PQC-041`, and Current Architecture V37 while retaining fixed enrollment-fingerprint and provider-protocol algorithms as explicit migration debt rather than overstating replaceability.
+- Added the concrete `vault_kv_v2_cert` webhook-secret resolver with exact opaque-reference mappings, certificate authentication, bounded memory-only token lifecycle, exact KV version/field checks, deleted/destroyed denial, fresh secret copies, and no development fallback.
+- Added strict API adapter configuration, cloud-free concurrency/refresh/denial/adversarial tests, a secret-free deployment example, and ADR 0088. Authenticated activation/emergency revocation operations and live Vault qualification remain open.
 - Added ADR 0084 and Current Architecture V33. PostgreSQL stop/start is locally qualified; failover, in-flight work, broker/signer recovery, HA, and production operations remain open.
 
 - Credential broker GitHub App signing is now recovery-capable in the evaluation flow: development key files are reloaded on each signing call, JWT verification is rechecked against the freshest signer public key, and key unavailability is fail-closed with clean recovery after restoration or rotation.
