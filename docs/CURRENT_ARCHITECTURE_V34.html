@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PQCScan Current Architecture V34</title>
+  <style>
+    :root{color-scheme:dark;--bg:#08111f;--p:#102039;--b:#35c985;--l:#f3bc4c;--n:#7f91a8;--t:#eef6ff}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:15px/1.45 system-ui}.w{max-width:1200px;margin:auto;padding:30px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:20px}.box{background:var(--p);border:1px solid #2d496c;border-radius:12px;padding:16px}.built{border-top:4px solid var(--b)}.local{border-top:4px solid var(--l)}.next{border-top:4px solid var(--n)}.flow{margin:18px 0;padding:14px;border:1px solid #3e628e;border-radius:12px;text-align:center}.guard{background:#211a0b;border-color:#78591e}.muted{color:#afbed0}@media(max-width:800px){.grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+<main class="w">
+  <h1>PQCScan Current Architecture V34</h1>
+  <p><strong>POST-0.38.0 DEVELOPMENT EDGE</strong></p>
+  <p class="muted">The normal discovery topology now survives bounded collector-broker process loss and restores the same closed mTLS authorization path without collateral workload restart or provider issuance.</p>
+  <section class="grid">
+    <article class="box local"><h2>Broker loss observed</h2><p>A fresh collector connection fails at transport after the broker process is terminated. Failure is not converted into authorization, work, or an empty success.</p></article>
+    <article class="box local"><h2>Broker path restored</h2><p>The same strict broker executable and configuration restart, reload exact client/server identity, and return only the expected closed authorization denial.</p></article>
+    <article class="box built"><h2>Authority unchanged</h2><p>Controller and collector remain supervised. No tenant, provider, signer, scan, policy, database, or posture authority is added.</p></article>
+  </section>
+  <div class="flow">collector with exact mTLS identity → broker process unavailable → transport failure<br>broker restarted → exact collector-to-broker mTLS → broker-to-API mTLS → closed not_authorized<br>controller and collector remain alive → no valid run → no provider credential</div>
+  <section class="grid">
+    <article class="box built"><h2>Existing recovery</h2><p>PostgreSQL stop/start closes readiness and later restores authenticated cycles without application restart.</p></article>
+    <article class="box built"><h2>Identity lifecycle</h2><p>Four CSI leaves renew with fresh keys; bounded enrollment overlap/removal and exact client revocation remain enforced.</p></article>
+    <article class="box built"><h2>Signer boundary</h2><p>Evaluation signer loss, restoration, and rotation pass focused adapter tests. The authorized normal-topology signer path is still unqualified.</p></article>
+  </section>
+  <section class="box guard" style="margin-top:16px"><h2>Qualified boundary</h2><p>This is Docker Desktop, evaluation-Vault, single-broker-process recovery evidence. It is not rolling deployment, released-image execution, multi-replica HA, live provider redemption, non-exportable signing custody, or production qualification.</p></section>
+  <section class="grid">
+    <article class="box next"><h2>Next 1: Rolling restart</h2><p>Replace discovery workload replicas one at a time while preserving exact mTLS identity, bounded readiness, and service continuity.</p></article>
+    <article class="box next"><h2>Next 2: Replica drift</h2><p>Exercise two replicas with one stale or unavailable instance and prove server-selected authority plus duplicate-work closure.</p></article>
+    <article class="box next"><h2>Next 3: Authorized signer recovery</h2><p>Reach the signer with governed authority, deny loss, recover restoration/rotation, and stop before provider credential issuance.</p></article>
+  </section>
+  <p class="muted">Broker process recovery is locally qualified. Rolling restart, multi-replica drift, authorized live signer recovery, provider redemption, and production qualification remain open.</p>
+</main>
+</body>
+</html>

@@ -1,5 +1,23 @@
 # Validation Record
 
+## Unreleased collector-broker transport and process-loss recovery in normal topology — 2026-08-21
+
+The normal service drill now injects an evaluator-controlled collector-broker process loss under the real API, controller, collector, and collector-broker topology with evaluation Vault/CSI enrollment and strict no-provider-credential mode. After normal mTLS traffic validation and stale enrollment overlap checks, the broker process is killed and restarted without restarting controller or collector.
+
+The drill verifies:
+- broker transport failure is observable immediately after broker crash,
+- broker restart restores the same closed authorization-denied path on first in-Pod probe,
+- controller/collector remain alive and continue readiness continuity,
+- no valid collector run, provider request, or provider credential is introduced,
+- odd-length public certificate serials are normalized to complete octets before the existing revocation assertion, and
+- signer/key recovery remains focused evaluation-adapter evidence because the live unauthorized request is intentionally rejected before signer access.
+
+The live `./scripts/test-local-vault-pki.sh` gate passed through broker crash/restart, all-leaf CSI rotation, enrollment overlap/removal, API/broker client revocation, split certificate issuance, CA signer-outage closure, and zero Kubernetes Secrets. `make test-governance`, `make test-local`, `make test-platform-builds`, `make test-certificate-lifecycle`, `make test-workload-identity`, the affected command build, `go vet ./...`, `go mod tidy -diff`, shell syntax validation, and `git diff --check` passed. Listener-dependent tests ran with explicit local-socket permission.
+
+Two invalid test assumptions were corrected before qualification: an unauthorized broker request cannot test signer loss because authorization fails before signer access, and `kill -0` can remain true for an unreaped container zombie. The retained broker-down assertion therefore uses fresh mTLS transport failure. A later live run also exposed and corrected odd-length public serial formatting at the Vault revocation API boundary.
+
+This locally qualifies one evaluation collector-broker process loss and restart. It does not qualify an authorized live signer path, provider redemption, rolling restart, released-image execution, multi-replica or node HA, production custody, or production platforms.
+
 ## Unreleased GitHub App signer recovery and key rotation resilience — 2026-08-21
 
 The credential broker evaluation path now reloads development signer material per request, verifies custody signatures against the current public key, and keeps authorization fail-closed when signer material is missing, mutated, or unavailable. This protects against stale key pinning and avoids process restart dependence for recovery in evaluation.

@@ -132,11 +132,14 @@ refresh_public_crl() {
 }
 
 revoke_serial() {
-  serial="$(printf '%s' "$1" | sed -E 's/(..)/\1:/g; s/:$//')"
+  serial_hex="$1"
+  case "$serial_hex" in *[!0-9a-fA-F]*|'') printf 'invalid public certificate serial\n' >&2; return 1 ;; esac
+  if [ $((${#serial_hex} % 2)) -ne 0 ]; then serial_hex="0${serial_hex}"; fi
+  serial="$(printf '%s' "$serial_hex" | sed -E 's/(..)/\1:/g; s/:$//')"
   docker exec --env VAULT_ADDR=https://127.0.0.1:8200 --env VAULT_CACERT=/vault/tls/vault-ca.pem \
     --env "VAULT_TOKEN=$vault_root_token" "$vault_container" \
     vault write -format=json pki/revoke "serial_number=$serial" >/dev/null
-  unset serial
+  unset serial serial_hex
 }
 
 kubectl -n "$namespace" exec "$controller_pod" -- cat /identity/tls.crt > "$temporary/lifecycle-controller-old.crt"
@@ -232,6 +235,34 @@ run_probe_broker() {
   return 1
 }
 
+run_probe_broker_transport_failure() {
+  if output="$(kubectl -n "$namespace" exec "$collector_pod" -- /work/collector-broker-probe \
+    --endpoint "https://${broker_pod_ip}:${broker_port}/v1/collector-repository-credentials" \
+    --certificate /identity/tls.crt --private-key /identity/tls.key \
+    --server-ca /work/broker-server-ca.crt --server-name "$broker_server_name" \
+    --organization "$organization" --collector repository-collector-001 \
+    --expect-transport-failure 2>&1)"; then
+    printf '%s' "$output"
+    return 0
+  fi
+  printf '%s' "$output"
+  return 1
+}
+
+start_broker_process() {
+  kubectl -n "$namespace" exec "$broker_pod" -- sh -c 'nohup /work/pqcscan-collector-broker run --config /work/broker.json > /work/broker.log 2>&1 & echo $! > /work/broker.pid' >/dev/null
+}
+
+wait_broker_transport_down() {
+  for attempt in 1 2 3 4 5 6 7 8 9 10; do
+    if run_probe_broker_transport_failure >/dev/null; then
+      return 0
+    fi
+    sleep 1
+  done
+  return 1
+}
+
 start_api
 kubectl -n "$namespace" cp "$temporary/lifecycle-server-ca.crt" "$controller_pod:/work/api-ca.crt" >/dev/null
 kubectl -n "$namespace" cp "$temporary/lifecycle-server-ca.crt" "$collector_pod:/work/api-ca.crt" >/dev/null
@@ -248,7 +279,7 @@ cat > "$temporary/lifecycle-broker.json" <<EOF
 EOF
 chmod 0600 "$temporary/lifecycle-broker.json"
 kubectl -n "$namespace" cp "$temporary/lifecycle-broker.json" "$broker_pod:/work/broker.json" >/dev/null
-kubectl -n "$namespace" exec "$broker_pod" -- sh -c 'nohup /work/pqcscan-collector-broker run --config /work/broker.json > /work/broker.log 2>&1 & echo $! > /work/broker.pid' >/dev/null
+start_broker_process
 broker_pod_ip="$(kubectl -n "$namespace" get pod "$broker_pod" -o jsonpath='{.status.podIP}')"
 sleep 2
 if ! kubectl -n "$namespace" exec "$broker_pod" -- sh -c 'kill -0 "$(cat /work/broker.pid)"'; then
@@ -257,41 +288,6 @@ if ! kubectl -n "$namespace" exec "$broker_pod" -- sh -c 'kill -0 "$(cat /work/b
 fi
 if [ "$(probe_broker)" != "broker_mtls_authorization_denied" ]; then
   printf 'broker dual-purpose initial connection did not fail closed after API authorization\n' >&2
-  exit 1
-fi
-
-if ! kubectl -n "$namespace" exec "$broker_pod" -- sh -c 'cp /work/github-app.key /work/github-app.key.backup'; then
-  printf 'failed to backup broker signing key in pod\n' >&2
-  exit 1
-fi
-if ! kubectl -n "$namespace" exec "$broker_pod" -- sh -c 'rm -f /work/github-app.key'; then
-  printf 'failed to remove broker signing key from pod\n' >&2
-  exit 1
-fi
-if run_probe_broker >/dev/null; then
-  printf 'broker unexpectedly accepted authorization after removing signing key\n' >&2
-  exit 1
-fi
-if ! kubectl -n "$namespace" exec "$broker_pod" -- sh -c 'mv /work/github-app.key.backup /work/github-app.key'; then
-  printf 'failed to restore broker signing key in pod\n' >&2
-  exit 1
-fi
-if [ "$(probe_broker)" != "broker_mtls_authorization_denied" ]; then
-  printf 'broker did not recover signing after key restoration\n' >&2
-  exit 1
-fi
-openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$temporary/lifecycle-github-app-rotated.key" 2>/dev/null
-chmod 0600 "$temporary/lifecycle-github-app-rotated.key"
-if ! kubectl -n "$namespace" cp "$temporary/lifecycle-github-app-rotated.key" "$broker_pod:/work/github-app.key.next" >/dev/null; then
-  printf 'failed to stage rotated signing key in broker pod\n' >&2
-  exit 1
-fi
-if ! kubectl -n "$namespace" exec "$broker_pod" -- sh -c 'mv /work/github-app.key.next /work/github-app.key'; then
-  printf 'failed to rotate broker signing key in pod\n' >&2
-  exit 1
-fi
-if [ "$(probe_broker)" != "broker_mtls_authorization_denied" ]; then
-  printf 'broker did not recover signing after key rotation\n' >&2
   exit 1
 fi
 
@@ -313,6 +309,43 @@ if ! kubectl -n "$namespace" exec "$controller_pod" -- sh -c 'kill -0 "$(cat /wo
 fi
 if ! kubectl -n "$namespace" exec "$collector_pod" -- sh -c 'kill -0 "$(cat /work/collector.pid)"'; then
   printf 'collector did not sustain initial CSI-authenticated service traffic\n' >&2
+  exit 1
+fi
+if ! kubectl -n "$namespace" exec "$broker_pod" -- sh -c 'kill -0 "$(cat /work/broker.pid)"'; then
+  printf 'broker did not sustain initial CSI-authenticated service traffic\n' >&2
+  exit 1
+fi
+
+if ! kubectl -n "$namespace" exec "$broker_pod" -- sh -c 'kill -9 "$(cat /work/broker.pid)"'; then
+  printf 'failed to inject broker process loss\n' >&2
+  exit 1
+fi
+if ! wait_broker_transport_down; then
+  printf 'expected transport failure not observed after broker process loss\n' >&2
+  exit 1
+fi
+start_broker_process
+for attempt in 1 2 3 4 5 6 7 8 9 10; do
+  if kubectl -n "$namespace" exec "$broker_pod" -- sh -c 'kill -0 "$(cat /work/broker.pid)"'; then
+    break
+  fi
+  sleep 1
+done
+if ! kubectl -n "$namespace" exec "$broker_pod" -- sh -c 'kill -0 "$(cat /work/broker.pid)"'; then
+  printf 'broker did not recover after process restart\n' >&2
+  exit 1
+fi
+if [ "$(probe_broker)" != "broker_mtls_authorization_denied" ]; then
+  printf 'broker did not reopen authorization path after restart\n' >&2
+  exit 1
+fi
+
+if ! kubectl -n "$namespace" exec "$controller_pod" -- sh -c 'kill -0 "$(cat /work/controller.pid)"'; then
+  printf 'controller did not survive broker process loss/recovery\n' >&2
+  exit 1
+fi
+if ! kubectl -n "$namespace" exec "$collector_pod" -- sh -c 'kill -0 "$(cat /work/collector.pid)"'; then
+  printf 'collector did not survive broker process loss/recovery\n' >&2
   exit 1
 fi
 
@@ -468,4 +501,4 @@ stop_pod_process "$broker_pod" /work/broker.pid
 stop_host_process "$api_pid"; api_pid=""
 stop_host_process "$projector_pid"; projector_pid=""
 trap - EXIT HUP INT TERM
-printf 'Live CSI rotation, overlap, removal, reconnection, and API/broker client revocation passed\n'
+printf 'Live CSI rotation, broker process recovery, overlap, removal, reconnection, and API/broker client revocation passed\n'
