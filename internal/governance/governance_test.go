@@ -50,6 +50,15 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 	requiredFiles := []string{
 		"BACKLOG.md",
 		"docs/PROJECT_CHARTER.md",
+		"docs/PRODUCTION_QUALIFICATION_PLAN.md",
+		"docs/PRODUCTION_QUALIFICATION_EVIDENCE_TEMPLATE.md",
+		"docs/qualification/VAULT_WEBHOOK_LIVE_QUALIFICATION.md",
+		"docs/qualification/GITHUB_LIVE_QUALIFICATION.md",
+		"docs/qualification/KUBERNETES_OPENSHIFT_QUALIFICATION.md",
+		"docs/qualification/POSTGRES_HA_QUALIFICATION.md",
+		"docs/qualification/OIDC_SAML_QUALIFICATION.md",
+		"docs/qualification/AIR_GAPPED_QUALIFICATION.md",
+		"docs/qualification/WORKLOAD_PKI_QUALIFICATION.md",
 		"docs/STATUS.md",
 		"docs/TRACEABILITY.md",
 		"docs/CURRENT_ARCHITECTURE_V3.html",
@@ -129,6 +138,66 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"Status vocabulary",
 		"Definition of done",
 	)
+}
+
+func TestProductionQualificationDocumentationContract(t *testing.T) {
+	root := repositoryRoot(t)
+	plan := readFile(t, root, "docs/PRODUCTION_QUALIFICATION_PLAN.md")
+	requireText(t, "docs/PRODUCTION_QUALIFICATION_PLAN.md", plan,
+		"executable guidance for future qualification; it is not evidence",
+		"Non-negotiable qualification rules",
+		"Required execution sequence",
+		"Mandatory evidence package",
+		"Stop conditions",
+		"Requalification triggers",
+		"independent security approval",
+		"private keys",
+	)
+
+	evidence := readFile(t, root, "docs/PRODUCTION_QUALIFICATION_EVIDENCE_TEMPLATE.md")
+	requireText(t, "docs/PRODUCTION_QUALIFICATION_EVIDENCE_TEMPLATE.md", evidence,
+		"Do not commit completed evidence here",
+		"Immutable software and configuration",
+		"Audit correlation",
+		"Rotation and revocation",
+		"Secret and evidence safety attestation",
+		"Independent approver",
+	)
+
+	runbooks := map[string][]string{
+		"docs/qualification/VAULT_WEBHOOK_LIVE_QUALIFICATION.md": {
+			"executable future runbook", "Mandatory denial tests", "Rotation, outage and recovery", "Pass criteria",
+		},
+		"docs/qualification/GITHUB_LIVE_QUALIFICATION.md": {
+			"executable future runbook", "Mandatory denial tests", "Rotation, outage and recovery", "Pass criteria",
+		},
+		"docs/qualification/KUBERNETES_OPENSHIFT_QUALIFICATION.md": {
+			"executable future runbook", "Mandatory denial tests", "Availability, upgrade and recovery", "Pass criteria",
+		},
+		"docs/qualification/POSTGRES_HA_QUALIFICATION.md": {
+			"future runbook", "Mandatory denial and integrity tests", "Failover, backup and upgrade", "Pass criteria",
+		},
+		"docs/qualification/OIDC_SAML_QUALIFICATION.md": {
+			"forward contract", "Mandatory denial tests", "Availability, privacy and recovery", "Pass criteria",
+		},
+		"docs/qualification/AIR_GAPPED_QUALIFICATION.md": {
+			"executable future runbook", "Mandatory denial tests", "Update, revocation and recovery", "Pass criteria",
+		},
+		"docs/qualification/WORKLOAD_PKI_QUALIFICATION.md": {
+			"executable future runbook", "Mandatory denial tests", "Custody, outage and recovery", "Pass criteria",
+		},
+	}
+	for name, required := range runbooks {
+		contents := readFile(t, root, name)
+		requireText(t, name, contents, required...)
+		requireText(t, name, contents,
+			"production qualification plan",
+			"evidence template",
+		)
+		if strings.Contains(strings.ToLower(contents), "production ready") {
+			t.Errorf("%s must not make an unbounded production-ready claim", name)
+		}
+	}
 }
 
 func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {

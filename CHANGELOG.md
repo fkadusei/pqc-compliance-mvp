@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Added a master production-qualification plan, reusable restricted evidence template, exact status/stop/requalification rules, and future live runbooks for Vault webhook custody, GitHub, Kubernetes/OpenShift, PostgreSQL HA, workload PKI/external CAs, OIDC/SAML, and air-gapped deployment. The runbooks prepare repeatable testing but do not claim live or production qualification.
 - Added secret-safe collector lifecycle events and dependency-aware controller/collector readiness. Failed authenticated cycles close readiness under capped backoff; a fresh successful cycle restores it without changing scan, provider, tenant, or posture authority.
 - Extended the real four-service local gate to stop and restart PostgreSQL beneath running processes, prove API liveness plus API/controller/collector unready state, retain supervision, and resume authenticated no-work cycles without application restart.
 - Extended the live CSI lifecycle drill to inject collector-broker process loss and restart under normal-service topology, proving transport-failure observability and broker-path recovery without collateral controller/collector restart and without provider issuance.

@@ -4,6 +4,8 @@
 
 The cloud-free conformance suite proves request construction, FIPS 204 external-μ derivation, metadata pinning, failure behavior, and local hybrid verification against a fake three-operation KMS surface. It cannot prove the behavior, permissions, availability, logging, quotas, or lifecycle of a real AWS account. This document defines the additional opt-in gate.
 
+Execute it within the master [production qualification plan](PRODUCTION_QUALIFICATION_PLAN.md) and record sanitized results using the [evidence template](PRODUCTION_QUALIFICATION_EVIDENCE_TEMPLATE.md).
+
 ## Gate
 
 `make test-aws-kms-live` requires an explicit build tag and three environment variables:

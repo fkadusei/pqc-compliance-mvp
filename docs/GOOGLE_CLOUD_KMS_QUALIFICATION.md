@@ -4,6 +4,8 @@
 
 This gate qualifies only the worker's `ML-DSA-65+Ed25519-v1` result-signing custody path. It does not qualify repository credentials, workload TLS private keys, certificate issuance, user identity, or remediation authority.
 
+Execute it within the master [production qualification plan](PRODUCTION_QUALIFICATION_PLAN.md) and record sanitized results using the [evidence template](PRODUCTION_QUALIFICATION_EVIDENCE_TEMPLATE.md).
+
 The adapter requires two exact immutable CryptoKeyVersion resource names. At startup it verifies the parent purpose, version state, algorithm, expected protection level, provider-generated origin, returned resource names, public-key formats, and CRC32C. It rejects versionless keys, imported or reimportable material, external-key-manager protection levels, disabled versions, metadata substitution, corruption, and automatic fallback. Every provider signature is checked for response authority and CRC32C, then verified locally before outbox persistence.
 
 ## Permanent cloud-free gate
