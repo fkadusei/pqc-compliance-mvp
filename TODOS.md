@@ -70,11 +70,11 @@ The discussions on enterprise policy management, cryptographic stores, and stand
         - [x] Add a disposable normal-service gate for the real API, controller, collector, and broker with repeated exact-mTLS no-work cycles, collector-versus-controller broker role denial, PostgreSQL readiness, secret-safe output, and bounded shutdown.
         - [x] Join the real controller and collector to live CSI mounts; observe fresh-key renewal, bounded public enrollment overlap/removal, and fresh mTLS continuity without workload restart or Kubernetes Secrets.
         - [x] Extend live rotation to the broker's independent client/server identities and prove both TLS directions retain exact closed authority after old enrollment removal without issuing a provider credential.
-        - [ ] Retain signer recovery, API/database/broker loss, rolling restart, and multi-replica evidence.
+        - [x] Retain signer recovery, API/database/broker loss, rolling restart, and multi-replica process evidence under the local evaluation profile.
           - [x] Qualify application-visible client-certificate revocation at both API and broker ingress using a bounded provider-neutral public-CRL lifecycle, exact in-memory collector serial denial, unrevoked-controller continuity, and no Kubernetes Secret.
           - [x] Locally qualify PostgreSQL stop/start under the running normal-service topology with API live/unready separation, controller/collector closed readiness, bounded backoff, process continuity, and authenticated recovery.
           - [x] Qualify collector-broker process loss/recovery without provider issuance and with no collateral controller/collector restarts.
-          - [ ] Qualify the authorized live signer-loss, restoration, and rotation path without provider credential issuance; focused evaluation-adapter tests currently cover the signer contract only.
+          - [x] Locally qualify the authorized signer-loss, restoration, and rotation path through exact PostgreSQL and mTLS authority, with no GitHub access, provider credential, or broker restart.
           - [x] Locally qualify controlled two-replica rolling restart and enrollment drift while preserving exact mTLS identity, closed stale-replica readiness, one surviving replica, server-selected collector authority, and duplicate-work closure.
   - [x] Publish, independently verify, and locally admit the broker with the controller and collector under exact non-overlapping digest policies.
   - [ ] Connect the approved issuer/CSI path, then retain live local Kubernetes cross-role, renewal, revocation, multi-replica rollout, node/pod/database/broker failure and recovery evidence.

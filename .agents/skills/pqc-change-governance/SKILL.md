@@ -50,6 +50,7 @@ Update only the records affected by the change:
 - `TODOS.md` and `ROADMAP.md` for build order or remaining work.
 - `CHANGELOG.md` and `docs/VALIDATION.md` for implementation and verified evidence.
 - A new versioned architecture HTML file when the visual system state changes; preserve earlier diagrams as historical snapshots.
+- Every new `CURRENT_ARCHITECTURE_VXX.html` snapshot must include a visible legend explaining green, yellow, and gray box borders and must state that architecture colors are not cryptographic posture.
 
 Use the charter vocabulary: built, locally qualified, evaluation only, production qualified, or planned.
 
@@ -59,4 +60,3 @@ Use the charter vocabulary: built, locally qualified, evaluation only, productio
 2. Run `make test-governance`.
 3. Inspect `git diff --check`, the complete diff, and working-tree status.
 4. Report what changed, what was verified, what remains unqualified, and the next bounded slice.
-

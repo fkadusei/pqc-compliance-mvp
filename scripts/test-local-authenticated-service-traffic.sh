@@ -9,6 +9,7 @@ broker_uri="spiffe://pqcscan.example/organizations/${organization}/credential-br
 api_port=18443
 broker_port=18444
 broker_b_port=18445
+provider_denial_port=18446
 controller_health_port=19091
 collector_health_port=19092
 controller_b_health_port=19093
@@ -22,7 +23,12 @@ controller_b_pid=""
 collector_pid=""
 collector_b_pid=""
 projector_pid=""
+provider_pid=""
 postgres_interrupted=false
+github_api_base_url="https://api.github.com"
+github_allow_plaintext_loopback=false
+signer_fixture_id="signer-recovery-$(date +%s)-$$"
+signer_repository_id="example/${signer_fixture_id}"
 
 progress() { phase="$1"; printf 'Authenticated service traffic phase: %s\n' "$phase"; }
 
@@ -44,11 +50,12 @@ cleanup() {
   stop_process "$broker_pid"
   stop_process "$api_pid"
   stop_process "$projector_pid"
+	stop_process "$provider_pid"
 	if [ "$postgres_interrupted" = true ]; then
 		docker compose up -d postgres >/dev/null 2>&1 || true
 	fi
   if [ "$status" -ne 0 ]; then
-    for log in api broker broker-b controller controller-b collector collector-b projector; do
+    for log in api broker broker-b controller controller-b collector collector-b projector provider; do
       if [ -s "$temporary/${log}.log" ]; then
         printf '%s diagnostic:\n' "$log" >&2
         tail -n 20 "$temporary/${log}.log" >&2
@@ -83,7 +90,7 @@ PQC_POSTGRES_ADMIN_DSN="host=127.0.0.1 port=$PQC_POSTGRES_PORT dbname=$PQC_POSTG
 PQC_POSTGRES_APP_DSN="host=127.0.0.1 port=$PQC_POSTGRES_PORT dbname=$PQC_POSTGRES_DB user=pqcscan_app password=$PQC_POSTGRES_APP_PASSWORD sslmode=disable"
 export PQC_POSTGRES_ADMIN_DSN PQC_POSTGRES_APP_DSN
 
-for port in "$api_port" "$broker_port" "$broker_b_port" "$controller_health_port" "$collector_health_port" \
+for port in "$api_port" "$broker_port" "$broker_b_port" "$provider_denial_port" "$controller_health_port" "$collector_health_port" \
   "$controller_b_health_port" "$collector_b_health_port"; do
   if nc -z 127.0.0.1 "$port" >/dev/null 2>&1; then
     printf 'refusing to reuse occupied local port %s\n' "$port" >&2
@@ -99,6 +106,8 @@ env GOCACHE="$PWD/.cache/go-build" go build -trimpath -o "$temporary/pqcscan-col
 env GOCACHE="$PWD/.cache/go-build" go build -trimpath -o "$temporary/pqcscan-collector-broker" ./cmd/pqcscan-collector-broker
 env GOCACHE="$PWD/.cache/go-build" go build -trimpath -o "$temporary/pqcscan-enrollment-projector" ./cmd/pqcscan-enrollment-projector
 env GOCACHE="$PWD/.cache/go-build" go build -trimpath -o "$temporary/collector-broker-probe" ./scripts/helpers/collector-broker-probe
+env GOCACHE="$PWD/.cache/go-build" go build -trimpath -o "$temporary/authorized-signer-fixture" ./scripts/helpers/authorized-signer-fixture
+env GOCACHE="$PWD/.cache/go-build" go build -trimpath -o "$temporary/github-token-denial-server" ./scripts/helpers/github-token-denial-server
 
 progress postgres
 docker compose up -d postgres >/dev/null
@@ -261,7 +270,7 @@ write_broker_config() {
   client_certificate_name="$3"
   listen_port="$4"
   cat > "$temporary/${config_name}.json" <<EOF
-{"schema_version":"1.0.0","listen_address":"127.0.0.1:${listen_port}","maximum_concurrent_requests":2,"server_tls":{"certificate_file":"$temporary/${server_certificate_name}.crt","private_key_file":"$temporary/${server_certificate_name}.key","client_ca_file":"$temporary/ca.crt","workload_identity_file":"$temporary/workload-identities.json","lifecycle":{"reload_interval_seconds":1,"refresh_before_seconds":60,"max_staleness_seconds":5}},"control_plane":{"base_url":"https://localhost:${api_port}","certificate_file":"$temporary/${client_certificate_name}.crt","private_key_file":"$temporary/${client_certificate_name}.key","server_ca_file":"$temporary/ca.crt","server_name":"localhost","expected_spiffe_id":"$broker_uri","request_timeout_seconds":2,"lifecycle":{"reload_interval_seconds":1,"refresh_before_seconds":60,"max_staleness_seconds":5}},"signing":{"adapter":"development_rsa_file","development_key_file":"$temporary/github-app.key"},"github":{"api_base_url":"https://api.github.com","api_version":"2022-11-28","allow_plaintext_loopback":false,"request_timeout_seconds":2,"app_client_id":"123456","repositories":[{"integration_id":"github-local","repository_id":"example/service-traffic","installation_id":123456,"provider_repository_id":654321}]}}
+{"schema_version":"1.0.0","listen_address":"127.0.0.1:${listen_port}","maximum_concurrent_requests":2,"server_tls":{"certificate_file":"$temporary/${server_certificate_name}.crt","private_key_file":"$temporary/${server_certificate_name}.key","client_ca_file":"$temporary/ca.crt","workload_identity_file":"$temporary/workload-identities.json","lifecycle":{"reload_interval_seconds":1,"refresh_before_seconds":60,"max_staleness_seconds":5}},"control_plane":{"base_url":"https://localhost:${api_port}","certificate_file":"$temporary/${client_certificate_name}.crt","private_key_file":"$temporary/${client_certificate_name}.key","server_ca_file":"$temporary/ca.crt","server_name":"localhost","expected_spiffe_id":"$broker_uri","request_timeout_seconds":2,"lifecycle":{"reload_interval_seconds":1,"refresh_before_seconds":60,"max_staleness_seconds":5}},"signing":{"adapter":"development_rsa_file","development_key_file":"$temporary/github-app.key"},"github":{"api_base_url":"${github_api_base_url}","api_version":"2022-11-28","allow_plaintext_loopback":${github_allow_plaintext_loopback},"request_timeout_seconds":2,"app_client_id":"123456","repositories":[{"integration_id":"github-local","repository_id":"${signer_repository_id}","installation_id":123456,"provider_repository_id":654321},{"integration_id":"github-local","repository_id":"example/service-traffic","installation_id":123456,"provider_repository_id":654321}]}}
 EOF
   chmod 0600 "$temporary/${config_name}.json"
 }
@@ -495,6 +504,123 @@ if [ "$collector_status" != "400" ] || [ "$controller_status" != "401" ]; then
   exit 1
 fi
 
+progress authorized-signer-recovery
+stop_process "$collector_b_pid"; collector_b_pid=""
+stop_process "$collector_pid"; collector_pid=""
+"$temporary/authorized-signer-fixture" --organization "$organization" \
+  --collector repository-collector-001 --fixture-id "$signer_fixture_id" \
+  --output "$temporary/signer-authority.json" > "$temporary/signer-fixture.log"
+jq -n --slurpfile authority "$temporary/signer-authority.json" \
+  '{schema_version:"1.0.0",authority:$authority[0]}' > "$temporary/signer-request.json"
+jq '.authority.run_id="run-00000000000000000000000000000000"' \
+  "$temporary/signer-request.json" > "$temporary/signer-unauthorized-request.json"
+chmod 0600 "$temporary/signer-request.json" "$temporary/signer-unauthorized-request.json"
+
+"$temporary/github-token-denial-server" --listen "127.0.0.1:${provider_denial_port}" > "$temporary/provider.log" 2>&1 &
+provider_pid=$!
+for attempt in 1 2 3 4 5 6 7 8 9 10; do
+  if curl --fail --silent "http://127.0.0.1:${provider_denial_port}/count" >/dev/null 2>&1; then break; fi
+  sleep 1
+done
+if ! curl --fail --silent "http://127.0.0.1:${provider_denial_port}/count" >/dev/null; then
+  printf 'provider denial server did not become ready\n' >&2
+  exit 1
+fi
+
+github_api_base_url="http://127.0.0.1:${provider_denial_port}"
+github_allow_plaintext_loopback=true
+stop_process "$broker_pid"; broker_pid=""
+write_broker_config broker broker-server-d broker-client-d "$broker_port"
+"$temporary/pqcscan-collector-broker" run --config "$temporary/broker.json" >> "$temporary/broker.log" 2>&1 &
+broker_pid=$!
+sleep 1
+if ! kill -0 "$broker_pid" >/dev/null 2>&1; then
+  printf 'authorized signer broker did not remain running\n' >&2
+  exit 1
+fi
+
+provider_count() {
+  curl --fail --silent "http://127.0.0.1:${provider_denial_port}/count" | jq -r '.requests'
+}
+
+signer_request() {
+  request_file="$1"
+  response_file="$2"
+  curl --silent --output "$response_file" --write-out '%{http_code}' --cacert "$temporary/ca.crt" \
+    --cert "$temporary/collector-d.crt" --key "$temporary/collector-d.key" \
+    -H 'Content-Type: application/json' --data-binary "@$request_file" \
+    "https://localhost:${broker_port}/v1/collector-repository-credentials"
+}
+
+if [ "$(signer_request "$temporary/signer-unauthorized-request.json" "$temporary/signer-unauthorized-response.json")" != "403" ] || \
+  ! jq -e 'keys == ["error"] and .error == "not_authorized"' "$temporary/signer-unauthorized-response.json" >/dev/null || \
+  [ "$(provider_count)" != "0" ]; then
+  printf 'ungoverned signer request reached signing or provider authority\n' >&2
+  exit 1
+fi
+
+if [ "$(signer_request "$temporary/signer-request.json" "$temporary/signer-baseline-response.json")" != "502" ] || \
+  ! jq -e 'keys == ["error"] and .error == "issuer_unavailable"' "$temporary/signer-baseline-response.json" >/dev/null || \
+  [ "$(provider_count)" != "1" ]; then
+  printf 'authorized request did not reach signer and closed provider denial\n' >&2
+  exit 1
+fi
+
+cp "$temporary/github-app.key" "$temporary/github-app.key.backup"
+chmod 0600 "$temporary/github-app.key.backup"
+rm "$temporary/github-app.key"
+if [ "$(signer_request "$temporary/signer-request.json" "$temporary/signer-missing-response.json")" != "502" ] || \
+  ! jq -e 'keys == ["error"] and .error == "issuer_unavailable"' "$temporary/signer-missing-response.json" >/dev/null || \
+  [ "$(provider_count)" != "1" ]; then
+  printf 'missing signer did not fail closed before provider access\n' >&2
+  exit 1
+fi
+
+mv "$temporary/github-app.key.backup" "$temporary/github-app.key"
+if [ "$(signer_request "$temporary/signer-request.json" "$temporary/signer-restored-response.json")" != "502" ] || \
+  [ "$(provider_count)" != "2" ]; then
+  printf 'restored signer did not recover on the next authorized request\n' >&2
+  exit 1
+fi
+
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$temporary/github-app.key.next" 2>/dev/null
+chmod 0600 "$temporary/github-app.key.next"
+mv "$temporary/github-app.key.next" "$temporary/github-app.key"
+if [ "$(signer_request "$temporary/signer-request.json" "$temporary/signer-rotated-response.json")" != "502" ] || \
+  [ "$(provider_count)" != "3" ] || ! kill -0 "$broker_pid" >/dev/null 2>&1; then
+  printf 'rotated signer did not recover without broker restart\n' >&2
+  exit 1
+fi
+
+signer_run_id="$(jq -r '.run_id' "$temporary/signer-authority.json")"
+signer_scope_id="$(jq -r '.scope_id' "$temporary/signer-authority.json")"
+jq -n --arg scope "$signer_scope_id" \
+  '{schema_version:"1.0.0",coverage:{scope_id:$scope,state:"FAILED",expected_targets:1,observed_targets:0,failure_code:"RUNNER_UNAVAILABLE"}}' \
+  > "$temporary/signer-outcome.json"
+chmod 0600 "$temporary/signer-outcome.json"
+signer_outcome_status="$(curl --silent --output "$temporary/signer-outcome-response.json" --write-out '%{http_code}' \
+  --cacert "$temporary/ca.crt" --cert "$temporary/collector-d.crt" --key "$temporary/collector-d.key" \
+  -H 'Content-Type: application/json' --data-binary "@$temporary/signer-outcome.json" \
+  "https://localhost:${api_port}/v1/collector/runs/${signer_run_id}/outcomes")"
+if [ "$signer_outcome_status" != "204" ]; then
+  printf 'authorized signer fixture run did not close safely\n' >&2
+  exit 1
+fi
+
+"$temporary/pqcscan-collector" run --config "$temporary/collector.json" >> "$temporary/collector.log" 2>&1 &
+collector_pid=$!
+"$temporary/pqcscan-collector" run --config "$temporary/collector-b.json" >> "$temporary/collector-b.log" 2>&1 &
+collector_b_pid=$!
+if ! wait_health_status "$collector_health_port" 200 || ! wait_health_status "$collector_b_health_port" 200; then
+  printf 'collector replicas did not recover after signer fixture closure\n' >&2
+  exit 1
+fi
+sleep 1
+if [ "$(provider_count)" != "3" ]; then
+  printf 'collector restart caused unauthorized provider access\n' >&2
+  exit 1
+fi
+
 progress postgres-outage
 docker compose stop postgres >/dev/null
 postgres_interrupted=true
@@ -560,9 +686,13 @@ if ! tail -n 10 "$temporary/controller.log" | jq -e 'select(.event == "no_transi
 fi
 
 progress secret-safety
-if grep -E 'BEGIN (RSA |EC |)PRIVATE KEY|local-service-traffic-user-token' \
+if grep -E 'BEGIN (RSA |EC |)PRIVATE KEY|local-service-traffic-user-token|eyJ[A-Za-z0-9_-]*\.|ghs_[A-Za-z0-9]' \
   "$temporary/api.log" "$temporary/broker.log" "$temporary/broker-b.log" \
   "$temporary/controller.log" "$temporary/controller-b.log" "$temporary/collector.log" "$temporary/collector-b.log" \
+  "$temporary/provider.log" "$temporary/signer-fixture.log" \
+  "$temporary/signer-unauthorized-response.json" "$temporary/signer-baseline-response.json" \
+  "$temporary/signer-missing-response.json" "$temporary/signer-restored-response.json" \
+  "$temporary/signer-rotated-response.json" "$temporary/signer-outcome-response.json" \
   "$temporary/collector-broker-response.json" "$temporary/controller-broker-response.json" >/dev/null 2>&1; then
   printf 'service output exposed private or bearer material\n' >&2
   exit 1
@@ -577,4 +707,4 @@ stop_process "$broker_b_pid"; broker_b_pid=""
 stop_process "$broker_pid"; broker_pid=""
 stop_process "$api_pid"; api_pid=""
 stop_process "$projector_pid"; projector_pid=""
-printf 'Authenticated two-replica rolling restart, drift closure, database recovery, and service traffic passed\n'
+printf 'Authenticated signer recovery, two-replica rolling restart, drift closure, database recovery, and service traffic passed\n'

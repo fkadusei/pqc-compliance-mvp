@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PQCScan Current Architecture V36</title>
+  <style>
+    :root{color-scheme:dark;--bg:#08111f;--p:#102039;--b:#35c985;--l:#f3bc4c;--n:#7f91a8;--t:#eef6ff}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:15px/1.45 system-ui}.w{max-width:1200px;margin:auto;padding:30px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:20px}.box{background:var(--p);border:1px solid #2d496c;border-radius:12px;padding:16px}.built{border-top:4px solid var(--b)}.local{border-top:4px solid var(--l)}.next{border-top:4px solid var(--n)}.flow{margin:18px 0;padding:14px;border:1px solid #3e628e;border-radius:12px;text-align:center}.guard{background:#211a0b;border-color:#78591e}.muted{color:#afbed0}.legend{display:flex;flex-wrap:wrap;gap:10px 20px;margin:16px 0;padding:12px 14px;background:#0d1b2e;border:1px solid #2d496c;border-radius:10px}.legend span{display:flex;align-items:center;gap:8px}.swatch{width:18px;height:6px;border-radius:4px;display:inline-block}.swatch.green{background:var(--b)}.swatch.yellow{background:var(--l)}.swatch.gray{background:var(--n)}@media(max-width:800px){.grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+<main class="w">
+  <h1>PQCScan Current Architecture V36</h1>
+  <p><strong>POST-0.38.0 DEVELOPMENT EDGE</strong></p>
+  <p class="muted">The authorized evaluation GitHub App signer path now fails closed on key loss and recovers after restoration or rotation without broker restart or provider token issuance.</p>
+  <aside class="legend" aria-label="Architecture status legend">
+    <span><i class="swatch green"></i><strong>Green border:</strong> built and repository-tested</span>
+    <span><i class="swatch yellow"></i><strong>Yellow border:</strong> locally qualified or evaluation-only boundary</span>
+    <span><i class="swatch gray"></i><strong>Gray border:</strong> planned or next development work</span>
+  </aside>
+  <p class="muted">Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture.</p>
+  <section class="grid">
+    <article class="box built"><h2>Governed authority</h2><p>A unique asset, policy, dispatch configuration, lifecycle, and server-selected collector run are stored through existing PostgreSQL contracts.</p></article>
+    <article class="box built"><h2>Exact mTLS chain</h2><p>Enrolled collector → collector broker → independently enrolled broker → API authorization must succeed before signer access.</p></article>
+    <article class="box local"><h2>No-token provider boundary</h2><p>A loopback denial server validates RS256 and exact repository/read scope, counts valid requests, returns 503, and never issues a credential.</p></article>
+  </section>
+  <div class="flow">altered run → API denial → signer not called → provider count 0<br>valid run → evaluation signer → verified RS256 request → denial server count 1 → no token<br>key missing → closed issuer error → count unchanged<br>key restored → count 2; key rotated → count 3; broker PID unchanged</div>
+  <section class="grid">
+    <article class="box local"><h2>Loss closes</h2><p>Missing evaluation key material returns the same bounded broker error and cannot reach provider access.</p></article>
+    <article class="box local"><h2>Restore and rotate</h2><p>Restoration and atomic replacement are consumed on the next exact request without process restart or fallback.</p></article>
+    <article class="box built"><h2>Safe completion</h2><p>The fixture run closes with fixed failed coverage before collectors restart; no additional provider request occurs.</p></article>
+  </section>
+  <section class="box guard" style="margin-top:16px"><h2>Qualified boundary</h2><p>This is local evaluation qualification using a development RSA file signer, generated mTLS identities, a test-only governance fixture, Docker PostgreSQL, and a loopback denial server. It is not GitHub qualification, non-exportable production custody, external audit correlation, or production qualification.</p></section>
+  <section class="grid">
+    <article class="box next"><h2>Next 1: Production secret custody</h2><p>Add an approved managed or on-premises resolver behind opaque references with authenticated activation, revocation, overlap, telemetry, and audit.</p></article>
+    <article class="box next"><h2>Next 2: Live GitHub qualification</h2><p>Retain denial, rotation, restricted egress, token revocation, audit correlation, throttling, and recovery evidence.</p></article>
+    <article class="box next"><h2>Next 3: Released-image HA</h2><p>Qualify Kubernetes/OpenShift Service, Deployment, PDB, node, CNI, upgrade, and database-failover behavior.</p></article>
+  </section>
+  <p class="muted">Authorized evaluation signer recovery is locally qualified. Production secret custody, live GitHub behavior, released-image HA, and production qualification remain open.</p>
+</main>
+</body>
+</html>

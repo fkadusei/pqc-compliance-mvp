@@ -10,6 +10,9 @@
 - Added local two-replica controller, collector, and broker rolling replacement with independent same-role certificates, atomic bounded enrollment drift, stale-identity closure, surviving-replica continuity, replacement recovery, and PostgreSQL outage recovery across both replicas.
 - Replaced the sequential collector lease assertion with a simultaneous PostgreSQL race that requires exactly one immutable server-selected authority and one closed no-work result.
 - Added ADR 0085 and Current Architecture V35; Kubernetes Deployment/PDB/node behavior, authorized live signer recovery, provider redemption, database failover, and production qualification remain open.
+- Added an exact governed no-provider signer-recovery phase: altered authority is denied before signing, valid authority reaches a strict loopback denial server, signer loss stops before provider access, and restoration/rotation recover without broker restart or token issuance.
+- Added strict test-only governance-fixture and denial-server helpers with private atomic authority output, exact RS256/repository/read-scope validation, adversarial tests, and secret-safe fixed output.
+- Added ADR 0086 and Current Architecture V36. V36 introduces a required legend explaining green, yellow, and gray box borders; governance now requires this legend in future current-architecture snapshots.
 - Added ADR 0084 and Current Architecture V33. PostgreSQL stop/start is locally qualified; failover, in-flight work, broker/signer recovery, HA, and production operations remain open.
 
 - Credential broker GitHub App signing is now recovery-capable in the evaluation flow: development key files are reloaded on each signing call, JWT verification is rechecked against the freshest signer public key, and key unavailability is fail-closed with clean recovery after restoration or rotation.
