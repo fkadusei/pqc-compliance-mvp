@@ -1,0 +1,28 @@
+{
+  "schema_version": "1.0.0",
+  "base_url": "https://vault.internal.example",
+  "auth_mount": "pqcscan-cert",
+  "role": "pqcscan-api",
+  "request_timeout_seconds": 5,
+  "maximum_response_bytes": 65536,
+  "token_refresh_before_seconds": 30,
+  "tls": {
+    "certificate_file": "/var/run/pqcscan/vault-client/tls.crt",
+    "private_key_file": "/var/run/pqcscan/vault-client/tls.key",
+    "server_ca_file": "/var/run/pqcscan/vault-client/ca.crt",
+    "server_name": "vault.internal.example",
+    "expected_spiffe_id": "spiffe://pqcscan.example/organizations/example-org/apis/pqcscan-api-001",
+    "reload_interval_seconds": 30,
+    "refresh_before_seconds": 300,
+    "maximum_staleness_seconds": 120
+  },
+  "mappings": [
+    {
+      "reference": "vaultkvv2://github-main/v7",
+      "mount": "secret",
+      "path": "pqcscan/example-org/github/main",
+      "field": "secret_base64",
+      "version": 7
+    }
+  ]
+}

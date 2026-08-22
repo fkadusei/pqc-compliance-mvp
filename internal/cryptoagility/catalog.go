@@ -207,6 +207,17 @@ var currentCatalog = Catalog{SchemaVersion: SchemaVersion, UseCases: []UseCase{
 		UnknownBehavior: "report-unknown", Fallback: "none",
 	},
 	{
+		ID: "vault-webhook-secret-custody", Purpose: "Resolve exact versioned webhook secrets from external Vault custody",
+		Owner: "internal/secretprovider/vaultkvv2", Authority: AuthorityProtocol, Selection: SelectionProtocol,
+		ProfileVersion: "vault-kv-v2-cert-v1", SchemaBinding: "Vault resolver configuration 1.0.0 and WebhookSecretResolver",
+		ReplacementBoundary: "provider-neutral webhook resolver plus explicit API adapter selection",
+		MigrationPlan:       "add and qualify an approved successor resolver/authentication profile, overlap only governed opaque references, switch activation server-side, revoke the old Vault role and token path, then remove the adapter without development fallback",
+		Algorithms: []Algorithm{{ID: "TLS-1.3", State: StateProviderRequired, Standard: "RFC 8446", Role: "Vault transport"},
+			{ID: "X.509-CERT-AUTH", State: StateProviderRequired, Standard: "Vault certificate auth method", Role: "Vault workload authentication"},
+			{ID: "VAULT-KV-V2", State: StateProviderRequired, Standard: "HashiCorp Vault KV v2 API", Role: "versioned external custody protocol"}},
+		UnknownBehavior: "fail-closed", Fallback: "none",
+	},
+	{
 		ID: "release-artifact-trust", Purpose: "Authenticate immutable OCI artifacts and release provenance",
 		Owner: "deploy/release and admission policy", Authority: AuthorityProtocol, Selection: SelectionProtocol,
 		ProfileVersion: "sigstore-cosign-v3", SchemaBinding: "OCI sha256 digest plus Sigstore bundle and workflow identity",

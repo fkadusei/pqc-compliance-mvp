@@ -59,8 +59,8 @@ func run(ctx context.Context, output io.Writer) error {
 	if err != nil {
 		return err
 	}
-	if developmentSecrets, ok := config.githubWebhookSecrets.(*discovery.DevelopmentWebhookSecretResolver); ok {
-		defer developmentSecrets.Destroy()
+	if destroyer, ok := config.githubWebhookSecrets.(interface{ Destroy() }); ok {
+		defer destroyer.Destroy()
 	}
 	database, err := sql.Open("pgx", config.dsn)
 	if err != nil {
@@ -250,14 +250,22 @@ func loadConfig() (serviceConfig, error) {
 		if err != nil {
 			return serviceConfig{}, err
 		}
-		if strings.TrimSpace(os.Getenv("PQC_API_GITHUB_WEBHOOK_SECRET_ADAPTER")) != "development_file" {
+		switch strings.TrimSpace(os.Getenv("PQC_API_GITHUB_WEBHOOK_SECRET_ADAPTER")) {
+		case "development_file":
+			secretPath := strings.TrimSpace(os.Getenv("PQC_API_GITHUB_WEBHOOK_SECRETS_FILE"))
+			if secretPath == "" {
+				return serviceConfig{}, errors.New("development webhook secret adapter requires PQC_API_GITHUB_WEBHOOK_SECRETS_FILE")
+			}
+			githubWebhookSecrets, err = loadDevelopmentWebhookSecrets(secretPath)
+		case "vault_kv_v2_cert":
+			vaultPath := strings.TrimSpace(os.Getenv("PQC_API_GITHUB_WEBHOOK_VAULT_FILE"))
+			if vaultPath == "" {
+				return serviceConfig{}, errors.New("Vault webhook secret adapter requires PQC_API_GITHUB_WEBHOOK_VAULT_FILE")
+			}
+			githubWebhookSecrets, err = loadVaultWebhookSecrets(vaultPath)
+		default:
 			return serviceConfig{}, errors.New("GitHub discovery requires an explicit supported webhook secret custody adapter")
 		}
-		secretPath := strings.TrimSpace(os.Getenv("PQC_API_GITHUB_WEBHOOK_SECRETS_FILE"))
-		if secretPath == "" {
-			return serviceConfig{}, errors.New("development webhook secret adapter requires PQC_API_GITHUB_WEBHOOK_SECRETS_FILE")
-		}
-		githubWebhookSecrets, err = loadDevelopmentWebhookSecrets(secretPath)
 		if err != nil {
 			return serviceConfig{}, err
 		}

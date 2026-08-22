@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PQCScan Current Architecture V38</title>
+  <style>
+    :root{color-scheme:dark;--bg:#08111f;--p:#102039;--b:#35c985;--l:#f3bc4c;--n:#7f91a8;--t:#eef6ff}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:15px/1.45 system-ui}.w{max-width:1200px;margin:auto;padding:30px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:20px}.box{background:var(--p);border:1px solid #2d496c;border-radius:12px;padding:16px}.built{border-top:4px solid var(--b)}.local{border-top:4px solid var(--l)}.next{border-top:4px solid var(--n)}.flow{margin:18px 0;padding:14px;border:1px solid #3e628e;border-radius:12px;text-align:center}.guard{background:#211a0b;border-color:#78591e}.muted{color:#afbed0}.legend{display:flex;flex-wrap:wrap;gap:10px 20px;margin:16px 0;padding:12px 14px;background:#0d1b2e;border:1px solid #2d496c;border-radius:10px}.legend span{display:flex;align-items:center;gap:8px}.swatch{width:18px;height:6px;border-radius:4px;display:inline-block}.swatch.green{background:var(--b)}.swatch.yellow{background:var(--l)}.swatch.gray{background:var(--n)}@media(max-width:800px){.grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+<main class="w">
+  <h1>PQCScan Current Architecture V38</h1>
+  <p><strong>POST-0.38.0 DEVELOPMENT EDGE</strong></p>
+  <p class="muted">A concrete certificate-authenticated Vault KV v2 adapter now resolves exact versioned webhook secrets without static Vault tokens or development fallback.</p>
+  <aside class="legend" aria-label="Architecture status legend">
+    <span><i class="swatch green"></i><strong>Green border:</strong> built and repository-tested</span>
+    <span><i class="swatch yellow"></i><strong>Yellow border:</strong> locally qualified or evaluation-only boundary</span>
+    <span><i class="swatch gray"></i><strong>Gray border:</strong> planned or next development work</span>
+  </aside>
+  <p class="muted">Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture.</p>
+  <section class="grid">
+    <article class="box built"><h2>Opaque governed mapping</h2><p>One reference maps to an operator-fixed Vault mount, path, field, and integer KV version. Provider or webhook input cannot choose them.</p></article>
+    <article class="box built"><h2>Certificate authentication</h2><p>The API uses exact TLS client identity, SPIFFE, pinned server CA/name, one cert-auth mount, and one role—never a configured Vault token.</p></article>
+    <article class="box built"><h2>Memory-only token lifecycle</h2><p>Short tokens are coalesced, refreshed before expiry, cleared on auth denial, destroyed on shutdown, and absent from storage/logs.</p></article>
+  </section>
+  <div class="flow">active/previous opaque reference → exact operator mapping<br>API mTLS certificate → Vault cert login → bounded memory token<br>GET exact KV v2 version → one strict base64 field + matching metadata<br>fresh secret copy → GitHub HMAC verification → caller zeroing</div>
+  <section class="grid">
+    <article class="box built"><h2>Closed provider data</h2><p>Wrong status/media/version, extra fields, deletion, destruction, malformed material, redirects, and oversized responses become one generic unavailable result.</p></article>
+    <article class="box built"><h2>No fallback</h2><p>`vault_kv_v2_cert` is explicit. Vault failure never retries through inline secrets or `development_file`.</p></article>
+    <article class="box local"><h2>Qualification boundary</h2><p>Resolver, concurrency, token refresh/invalidation, strict loader, and adversarial behavior pass cloud-free fake-transport tests.</p></article>
+  </section>
+  <section class="box guard" style="margin-top:16px"><h2>Not yet production qualified</h2><p>No approved live Vault policy, audit device, HA/outage, certificate/token revocation, throttling, backup/restore, upgrade, or incident evidence is retained. Static hook files still select active/previous references.</p></section>
+  <section class="grid">
+    <article class="box next"><h2>Next 1: Authenticated operations</h2><p>Persist append-only tenant/integration activation and emergency revocation with forced RLS, idempotency, and administrator authority.</p></article>
+    <article class="box next"><h2>Next 2: Audit and telemetry</h2><p>Correlate fixed denial/rotation events and identifier-free metrics without storing references, secrets, tokens, or provider bodies.</p></article>
+    <article class="box next"><h2>Next 3: Live qualification</h2><p>Exercise approved Vault policy denial, identity/token rotation and revocation, HA/outage, audit, throttling, backup/restore, and upgrade.</p></article>
+  </section>
+  <p class="muted">The Vault KV v2 adapter is built and cloud-free qualified. Authenticated version governance and live Vault production qualification remain open.</p>
+</main>
+</body>
+</html>

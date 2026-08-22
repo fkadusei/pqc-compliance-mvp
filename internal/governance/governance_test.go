@@ -144,19 +144,19 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** add concrete provider-neutral production secret custody plus authenticated webhook-secret rotation and revocation operations without development-file fallback",
-		"**Immediate next slice:** define and implement one approved managed or on-premises secret resolver adapter behind the existing opaque-reference contract, with authenticated version activation/revocation, overlap bounds, audit correlation, denial telemetry, and cloud-free qualification",
+		"**Current development edge:** add authenticated append-only webhook-secret activation and emergency revocation operations with forced-RLS audit and telemetry",
+		"**Immediate next slice:** persist tenant/integration secret-version governance without secret material, expose organization-admin activation/revocation routes, derive runtime active/previous references from authenticated state, and prove replay, concurrency, overlap, revocation, and multi-replica closure",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V37.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V37.html", architecture,
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V38.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V38.html", architecture,
 		"POST-0.38.0 DEVELOPMENT EDGE",
-		"Versioned crypto catalog",
-		"Production source gate",
-		"Known migration debt",
-		"The crypto-agility catalog and Go source gate are built",
+		"Opaque governed mapping",
+		"Certificate authentication",
+		"Memory-only token lifecycle",
+		"The Vault KV v2 adapter is built and cloud-free qualified",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
 		t.Error("current architecture must use qualified status vocabulary, not an unbounded production-ready claim")
@@ -165,7 +165,7 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	tabbedArchitecture := readFile(t, root, "docs/PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html")
 	requireText(t, "docs/PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html", tabbedArchitecture,
 		"PQCScan Production Architecture — Current",
-		"PQCScan now has an enforced versioned catalog for product cryptography",
+		"concrete Vault KV v2 webhook-secret adapter",
 		"Discovery ingress and dispatcher",
 		"Continuous-discovery HMAC ingress, immutable observations/intents, governed dispatch, bounded recovery, and duplicate suppression",
 		"Authenticated GitHub repository collector runner",
@@ -204,7 +204,7 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"built and locally qualified through migration 018",
 		"Authenticated GitHub repository collector runner with server-selected authority, exact broker redemption, provenance, bounded egress and immutable closed coverage",
 		"Integrate concrete production webhook-secret custody with authenticated rotation, revocation telemetry and audit correlation",
-		"Integrate approved production secret custody and authenticated rotation/revocation operations",
+		"Add authenticated append-only webhook-secret activation/emergency revocation with forced-RLS audit/telemetry",
 		`[&quot;ArrowRight&quot;, &quot;ArrowLeft&quot;, &quot;Home&quot;, &quot;End&quot;]`,
 	)
 	forbidText(t, name, architecture,
@@ -221,7 +221,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V37.html",
+			"CURRENT_ARCHITECTURE_V38.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -265,13 +265,40 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 		"Approved GitHub repository collector core",
 		"Authenticated repository collector and broker peer",
 		"Collector telemetry and governed failed-run recovery",
-		"Distributed webhook admission and secret rotation",
+		"Distributed webhook admission and external secret custody",
 		"Enterprise policy management",
 		"Cryptographic-store inventory",
 		"Standards-based exports",
 		"Built and cloud-free tested",
 		"Built and locally qualified",
 	)
+}
+
+func TestVaultWebhookCustodyDocumentationContract(t *testing.T) {
+	root := repositoryRoot(t)
+	adr := readFile(t, root, "docs/adr/0088-vault-kv-v2-webhook-secret-custody.md")
+	requireText(t, "docs/adr/0088-vault-kv-v2-webhook-secret-custody.md", adr,
+		"Vault KV v2 webhook secret custody with certificate authentication",
+		"short-lived memory-only token",
+		"no development fallback",
+		"Authenticated append-only activation",
+		"Live Vault and production qualification remain open",
+	)
+	operations := readFile(t, root, "deploy/vault-webhook/README.md")
+	requireText(t, "deploy/vault-webhook/README.md", operations,
+		"PQC_API_GITHUB_WEBHOOK_SECRET_ADAPTER=vault_kv_v2_cert",
+		"must never contain a Vault token",
+		"one exact KV version",
+		"Live Vault policy",
+	)
+	example := readFile(t, root, "deploy/vault-webhook/config.example.json")
+	requireText(t, "deploy/vault-webhook/config.example.json", example,
+		`"schema_version": "1.0.0"`,
+		`"auth_mount": "pqcscan-cert"`,
+		`"expected_spiffe_id"`,
+		`"version": 7`,
+	)
+	forbidText(t, "deploy/vault-webhook/config.example.json", "client_token", `"secret_base64":`)
 }
 
 func TestCurrentArchitectureLegendContract(t *testing.T) {
