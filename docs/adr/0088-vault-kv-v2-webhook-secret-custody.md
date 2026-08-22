@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted as a built, cloud-free-qualified concrete adapter. Live Vault and production qualification remain open.
+Accepted as a built, cloud-free-qualified concrete adapter. ADR 0089 now supplies authenticated append-only reference activation/revocation. Live Vault and production qualification remain open.
 
 ## Context
 
@@ -25,7 +25,7 @@ The API enables this resolver only through explicit adapter `vault_kv_v2_cert` p
 - Secret values and Vault tokens remain transient process memory and are never persisted by PQCScan.
 - Go and HTTP libraries may create transient immutable string/header copies that cannot be deterministically zeroed; short TTLs, bounded responses, process isolation, and no logging reduce that residual risk.
 - Cloud-free fake-transport and strict-loader tests qualify contracts only. A real approved Vault deployment must retain policy denial, cert rotation/revocation, token expiry, audit correlation, HA/outage, throttling, backup/restore, upgrade, and compromise evidence.
-- Authenticated append-only activation, emergency revocation, telemetry, and audit operations remain the immediate next slice. Static hook files remain governance authority until those operations are implemented.
+- Authenticated append-only activation, emergency revocation, telemetry, and audit operations are implemented by ADR 0089; schema-3.0.0 route files no longer select reference authority.
 
 ## Rejected alternatives
 

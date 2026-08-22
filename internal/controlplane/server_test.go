@@ -115,6 +115,20 @@ type fakeStore struct {
 	collectorRecoveryRequest   discovery.CollectorRecoveryRequest
 	collectorRecoveryRecord    discovery.CollectorRecoveryRecord
 	collectorRecoveryErr       error
+	webhookActivationOrg       string
+	webhookActivationActor     string
+	webhookActivationRequest   discovery.WebhookSecretActivationRequest
+	webhookActivationRecord    discovery.WebhookSecretGovernanceRecord
+	webhookActivationErr       error
+	webhookRevocationOrg       string
+	webhookRevocationActor     string
+	webhookRevocationRequest   discovery.WebhookSecretRevocationRequest
+	webhookRevocationRecord    discovery.WebhookSecretGovernanceRecord
+	webhookRevocationErr       error
+	webhookStatusOrg           string
+	webhookStatusIntegration   string
+	webhookStatus              discovery.WebhookSecretGovernanceStatus
+	webhookStatusErr           error
 	createdJob                 execution.ScanJob
 	cancelOrganization         string
 	cancelActor                string
@@ -301,6 +315,21 @@ func (f *fakeStore) RequestCollectorRunRecovery(_ context.Context, organizationI
 	f.collectorRecoveryOrg, f.collectorRecoveryActor, f.collectorRecoveryRun, f.collectorRecoveryRequest =
 		organizationID, actorID, runID, request
 	return f.collectorRecoveryRecord, f.collectorRecoveryErr
+}
+func (f *fakeStore) RegisterWebhookSecretActivation(_ context.Context, organizationID, actorID string,
+	request discovery.WebhookSecretActivationRequest, _ time.Time) (discovery.WebhookSecretGovernanceRecord, error) {
+	f.webhookActivationOrg, f.webhookActivationActor, f.webhookActivationRequest = organizationID, actorID, request
+	return f.webhookActivationRecord, f.webhookActivationErr
+}
+func (f *fakeStore) RevokeWebhookSecret(_ context.Context, organizationID, actorID string,
+	request discovery.WebhookSecretRevocationRequest, _ time.Time) (discovery.WebhookSecretGovernanceRecord, error) {
+	f.webhookRevocationOrg, f.webhookRevocationActor, f.webhookRevocationRequest = organizationID, actorID, request
+	return f.webhookRevocationRecord, f.webhookRevocationErr
+}
+func (f *fakeStore) GetWebhookSecretGovernanceStatus(_ context.Context, organizationID, integrationID string,
+	_ time.Time) (discovery.WebhookSecretGovernanceStatus, error) {
+	f.webhookStatusOrg, f.webhookStatusIntegration = organizationID, integrationID
+	return f.webhookStatus, f.webhookStatusErr
 }
 func (f *fakeStore) CreateJob(_ context.Context, job execution.ScanJob) error {
 	f.createdJob = job
@@ -810,6 +839,85 @@ func TestCollectorOperationsRequireAdministratorAndRemainClosed(t *testing.T) {
 	response = performJSON(t, api.server, http.MethodPost, "/v1/discovery/collector-runs/"+runID+"/recoveries", api.adminToken, recovery)
 	if response.Code != http.StatusBadRequest || strings.Contains(response.Body.String(), "provider said") {
 		t.Fatalf("open recovery reason status=%d body=%s", response.Code, response.Body.String())
+	}
+}
+
+func TestWebhookSecretGovernanceRequiresAdministratorAndBindsPath(t *testing.T) {
+	api := newTestAPI(t)
+	activation := discovery.WebhookSecretActivationRequest{SchemaVersion: discovery.WebhookSecretGovernanceSchemaVersion,
+		RequestID: "activate-001", IntegrationID: "github-main", ExpectedCurrentVersion: 1, Reference: "vaultkvv2://github-main/v8",
+		SecretVersion: "v8", ValidUntil: api.now.Add(30 * 24 * time.Hour), PreviousOverlapSeconds: 3600}
+	active := discovery.WebhookSecretReference{Reference: activation.Reference, Version: activation.SecretVersion,
+		NotBefore: api.now, NotAfter: activation.ValidUntil}
+	activeEvent := discovery.WebhookSecretGovernanceEvent{SchemaVersion: discovery.WebhookSecretGovernanceSchemaVersion,
+		OrganizationID: "org-001", IntegrationID: activation.IntegrationID, GovernanceVersion: 2,
+		RequestID: activation.RequestID, State: discovery.WebhookSecretActive, Active: &active, EffectiveAt: api.now}
+	activeDigest, err := discovery.DigestWebhookSecretGovernanceEvent(activeEvent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	api.store.webhookActivationRecord = discovery.WebhookSecretGovernanceRecord{Event: activeEvent,
+		Digest: activeDigest, RecordedAt: api.now, RecordedBy: "user-001"}
+	path := "/v1/discovery/integrations/github-main/webhook-secret-activations"
+	response := performJSON(t, api.server, http.MethodPost, path, api.adminToken, activation)
+	if response.Code != http.StatusCreated || api.store.webhookActivationOrg != "org-001" ||
+		api.store.webhookActivationActor != "user-001" || api.store.webhookActivationRequest != activation ||
+		strings.Contains(response.Body.String(), "secret_base64") {
+		t.Fatalf("activation status=%d store=%+v body=%s", response.Code, api.store, response.Body.String())
+	}
+	for _, token := range []string{api.runnerToken, api.brokerToken, api.collectorToken, api.controllerToken} {
+		if got := performJSON(t, api.server, http.MethodPost, path, token, activation); got.Code != http.StatusForbidden {
+			t.Fatalf("activation role confusion status=%d", got.Code)
+		}
+	}
+	activation.IntegrationID = "github-other"
+	response = performJSON(t, api.server, http.MethodPost, path, api.adminToken, activation)
+	if response.Code != http.StatusBadRequest {
+		t.Fatalf("activation path substitution status=%d body=%s", response.Code, response.Body.String())
+	}
+	response = performJSON(t, api.server, http.MethodPost, path, api.adminToken, map[string]any{
+		"schema_version": discovery.WebhookSecretGovernanceSchemaVersion, "request_id": "activate-canary",
+		"integration_id": "github-main", "expected_current_version": 1, "reference": "vaultkvv2://github-main/v9",
+		"secret_version": "v9", "valid_until": api.now.Add(30 * 24 * time.Hour), "previous_overlap_seconds": 3600,
+		"secret_base64": "SECRET-CANARY",
+	})
+	if response.Code != http.StatusBadRequest || strings.Contains(response.Body.String(), "SECRET-CANARY") ||
+		strings.Contains(response.Body.String(), "secret_base64") {
+		t.Fatalf("secret-bearing activation status=%d body=%s", response.Code, response.Body.String())
+	}
+
+	revocation := discovery.WebhookSecretRevocationRequest{SchemaVersion: discovery.WebhookSecretGovernanceSchemaVersion,
+		RequestID: "revoke-001", IntegrationID: "github-main", ExpectedCurrentVersion: 2, ReasonCode: discovery.WebhookSecretCompromised}
+	revokedEvent := discovery.WebhookSecretGovernanceEvent{SchemaVersion: discovery.WebhookSecretGovernanceSchemaVersion,
+		OrganizationID: "org-001", IntegrationID: revocation.IntegrationID, GovernanceVersion: 3,
+		RequestID: revocation.RequestID, State: discovery.WebhookSecretRevoked,
+		RevocationReason: revocation.ReasonCode, EffectiveAt: api.now}
+	revokedDigest, err := discovery.DigestWebhookSecretGovernanceEvent(revokedEvent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	api.store.webhookRevocationRecord = discovery.WebhookSecretGovernanceRecord{Event: revokedEvent,
+		Digest: revokedDigest, RecordedAt: api.now, RecordedBy: "user-001"}
+	response = performJSON(t, api.server, http.MethodPost,
+		"/v1/discovery/integrations/github-main/webhook-secret-revocations", api.adminToken, revocation)
+	if response.Code != http.StatusCreated || api.store.webhookRevocationOrg != "org-001" ||
+		api.store.webhookRevocationRequest != revocation {
+		t.Fatalf("revocation status=%d store=%+v body=%s", response.Code, api.store, response.Body.String())
+	}
+
+	activeNotAfter := api.now.Add(30 * 24 * time.Hour)
+	api.store.webhookStatus = discovery.WebhookSecretGovernanceStatus{SchemaVersion: discovery.WebhookSecretGovernanceSchemaVersion,
+		IntegrationID: "github-main", State: discovery.WebhookSecretActive, GovernanceVersion: 2,
+		ActiveSecretVersion: "v8", ActiveNotAfter: &activeNotAfter, RuntimeAvailable: true, LastChangedAt: api.now,
+		WindowStart: api.now.Add(-discovery.WebhookSecretTelemetryWindow), WindowEnd: api.now, ActivationEvents: 2}
+	response = performGET(t, api.server, "/v1/discovery/integrations/github-main/webhook-secret-governance", api.adminToken)
+	if response.Code != http.StatusOK || api.store.webhookStatusOrg != "org-001" ||
+		api.store.webhookStatusIntegration != "github-main" || strings.Contains(response.Body.String(), "vaultkvv2://") {
+		t.Fatalf("status=%d store=%+v body=%s", response.Code, api.store, response.Body.String())
+	}
+	if got := performGET(t, api.server, "/v1/discovery/integrations/github-main/webhook-secret-governance",
+		api.collectorToken); got.Code != http.StatusForbidden {
+		t.Fatalf("status role confusion=%d", got.Code)
 	}
 }
 

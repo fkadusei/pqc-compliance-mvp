@@ -38,21 +38,42 @@ type githubMapping struct {
 }
 
 type GitHubAdapter struct {
-	hooks   map[string]githubMapping
-	secrets WebhookSecretResolver
+	hooks           map[string]githubMapping
+	secrets         WebhookSecretResolver
+	secretAuthority WebhookSecretReferenceAuthority
 }
 
+// NewGitHubAdapter retains the explicit static-reference path for cloud-free
+// evaluation and focused adapter tests. Hosted API replicas use
+// NewGovernedGitHubAdapter so a route file cannot become secret authority.
 func NewGitHubAdapter(hooks []GitHubHook, secrets WebhookSecretResolver) (*GitHubAdapter, error) {
+	return newGitHubAdapter(hooks, secrets, nil)
+}
+
+func NewGovernedGitHubAdapter(hooks []GitHubHook, secrets WebhookSecretResolver,
+	authority WebhookSecretReferenceAuthority) (*GitHubAdapter, error) {
+	if authority == nil {
+		return nil, errors.New("GitHub discovery adapter requires governed webhook secret authority")
+	}
+	return newGitHubAdapter(hooks, secrets, authority)
+}
+
+func newGitHubAdapter(hooks []GitHubHook, secrets WebhookSecretResolver,
+	authority WebhookSecretReferenceAuthority) (*GitHubAdapter, error) {
 	if len(hooks) < 1 || len(hooks) > 10000 {
 		return nil, errors.New("GitHub discovery adapter requires between 1 and 10000 hooks")
 	}
 	if secrets == nil {
 		return nil, errors.New("GitHub discovery adapter requires webhook secret custody")
 	}
-	adapter := &GitHubAdapter{hooks: make(map[string]githubMapping, len(hooks)), secrets: secrets}
+	adapter := &GitHubAdapter{hooks: make(map[string]githubMapping, len(hooks)), secrets: secrets, secretAuthority: authority}
 	for _, hook := range hooks {
+		validReferences := validateWebhookSecretReferences(hook.SecretReferences) == nil
+		if authority != nil {
+			validReferences = len(hook.SecretReferences) == 0
+		}
 		if !identityPattern.MatchString(hook.RouteID) || !identityPattern.MatchString(hook.OrganizationID) ||
-			!identityPattern.MatchString(hook.IntegrationID) || validateWebhookSecretReferences(hook.SecretReferences) != nil ||
+			!identityPattern.MatchString(hook.IntegrationID) || !validReferences ||
 			len(hook.Repositories) < 1 || len(hook.Repositories) > 10000 {
 			return nil, errors.New("GitHub discovery adapter contains an invalid hook")
 		}
@@ -86,8 +107,16 @@ func (adapter *GitHubAdapter) AuthenticateAndMap(ctx context.Context, delivery P
 	if !found || !identityPattern.MatchString(delivery.ID) || len(delivery.Body) < 1 || len(delivery.Body) > MaxEventBytes {
 		return AuthenticatedRepositoryEvent{}, ErrProviderAuthentication
 	}
+	references := mapping.secretReferences
+	if adapter.secretAuthority != nil {
+		var err error
+		references, err = adapter.secretAuthority.CurrentWebhookSecretReferences(ctx, mapping.identity, receivedAt)
+		if err != nil || validateWebhookSecretReferences(references) != nil {
+			return AuthenticatedRepositoryEvent{}, ErrWebhookSecretUnavailable
+		}
+	}
 	verified := false
-	for _, reference := range mapping.secretReferences {
+	for _, reference := range references {
 		if receivedAt.Before(reference.NotBefore) || !receivedAt.Before(reference.NotAfter) {
 			continue
 		}

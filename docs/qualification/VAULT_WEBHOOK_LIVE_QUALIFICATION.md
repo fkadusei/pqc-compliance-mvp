@@ -31,7 +31,7 @@ Never place the Vault token, webhook secret, client private key, raw provider re
 4. Deploy the API with `PQC_API_GITHUB_WEBHOOK_SECRET_ADAPTER=vault_kv_v2_cert` and the bounded mapping/TLS file. Confirm configuration contains no token or secret and the runtime has no development fallback.
 5. Resolve the exact active version and process a synthetic authenticated delivery. Correlate the PQCScan request/event ID with Vault certificate-login and KV-read audit event identifiers.
 6. Repeat concurrently from at least two API replicas. Confirm token coalescing remains instance-local, tenant/integration mappings do not cross, and no raw value appears in output.
-7. Activate the next exact secret version through authenticated governance once that capability is implemented. Exercise the bounded previous-version overlap, then expire it and verify the old version is denied.
+7. Activate the next exact secret version through the built authenticated governance route. Exercise expected-version conflict, bounded previous-version overlap, expiry and emergency revocation, then verify the old version and historical rollback are denied across replicas.
 
 ## Mandatory denial tests
 

@@ -1,5 +1,15 @@
 # Validation Record
 
+## Unreleased authenticated webhook-secret governance — 2026-08-22
+
+Schema 1.0.0 administrator activation/revocation operations and migration 023 now make PostgreSQL the request-time tenant/integration reference authority for hosted GitHub webhook intake. Route configuration schema 3.0.0 retains mapping only and rejects static `secret_references`. Stored/audited state contains opaque references, version labels, fixed lifecycle/reason fields, request/event SHA3-384 identities, chronology and actor metadata—never a secret value/hash, HMAC, provider body/response, Vault path, token, credential or private key.
+
+Focused and Docker-PostgreSQL tests verify strict schemas and unknown secret-field denial; user/role/path/tenant binding; initial activation; exact replay and changed-content conflict; expected-version compare-and-append; one-winner competing rotations across store instances; maximum bounded active/previous overlap; expired/revoked/unavailable closure; historical reference/version rollback denial; forced RLS and INSERT/SELECT-only grants; secret-free immutable audit/status; active/previous synthetic HMAC acceptance through a second replica; and immediate denial after emergency revocation. Migration 023 and every previously retained PostgreSQL lifecycle pass together.
+
+This is built and Docker-PostgreSQL locally qualified. It uses synthetic webhook secrets and development resolver custody for the HMAC integration phase. No real Vault or GitHub environment was accessed, no production user identity was exercised, and no production qualification is claimed. Live Vault policy/certificate/token/secret lifecycle, live GitHub delivery/egress, external audit correlation, PostgreSQL failover, non-exportable GitHub App signing and independent approval remain open. See ADR 0089 and Current Architecture V39.
+
+The proportional closeout passed `make test-governance`, `make test-local`, race-enabled `make test-discovery`, `make test-webhook-secret-custody`, `make test-platform-builds`, `make postgres-migrate`, the complete `make postgres-test` lifecycle set, `go vet ./...`, `go mod tidy -diff`, and `git diff --check`. Listener-dependent tests ran with approved local permission. Live Vault/GitHub and other provider/platform gates were not run because this slice deliberately accesses no external secret or production provider.
+
 ## Unreleased production qualification documentation — 2026-08-22
 
 The repository now contains a master future qualification sequence, a reusable restricted evidence template, and domain runbooks for live Vault webhook custody, GitHub collection/webhooks, Kubernetes/OpenShift, PostgreSQL HA, workload PKI/external CAs, OIDC/SAML, and air-gapped deployment. The procedures require immutable scope, least-privilege denials, rotation/revocation, audit correlation, outage/recovery, upgrade/rollback, capacity/cost evidence, secret-safety attestation, explicit stop conditions, requalification triggers, and independent approval.

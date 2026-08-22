@@ -23,6 +23,8 @@ PQC_API_GITHUB_WEBHOOK_SECRET_ADAPTER=vault_kv_v2_cert
 PQC_API_GITHUB_WEBHOOK_VAULT_FILE=/etc/pqcscan/vault-webhook.json
 ```
 
+`PQC_API_GITHUB_DISCOVERY_FILE` must use schema 3.0.0, illustrated by `github-discovery.example.json`. It contains route/repository mapping only and forbids `secret_references`. Before enabling provider ingress, an authenticated organization administrator registers the initial opaque reference through the activation route documented in `docs/CONTROL_PLANE_API.md`. Every API replica then derives active/previous authority from PostgreSQL migration 023 at request time. Emergency revocation takes effect on the next request without replacing the route file or restarting a replica.
+
 The configuration file must be a bounded private regular non-symlink file. It contains mappings and TLS paths only. It must never contain a Vault token, AppRole secret, webhook secret, private key body, or fallback adapter.
 
-See `config.example.json` and ADR 0088. This repository currently cloud-free-qualifies the adapter and loader. Live Vault policy, rotation, revocation, audit, outage, HA, and upgrade qualification remain required.
+See `config.example.json`, `github-discovery.example.json`, ADR 0088, and ADR 0089. The adapter/loader are cloud-free qualified and authenticated reference governance is Docker-PostgreSQL locally qualified. Live Vault policy, secret/certificate/token rotation and revocation, external audit correlation, outage, HA, and upgrade qualification remain required.

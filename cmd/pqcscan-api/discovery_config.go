@@ -15,7 +15,7 @@ import (
 	"github.com/example/pqcscan/internal/discovery"
 )
 
-const githubDiscoveryConfigSchemaVersion = "2.0.0"
+const githubDiscoveryConfigSchemaVersion = "3.0.0"
 const developmentWebhookSecretsSchemaVersion = "1.0.0"
 
 type githubDiscoveryFile struct {
@@ -24,11 +24,10 @@ type githubDiscoveryFile struct {
 }
 
 type githubDiscoveryHookFile struct {
-	RouteID          string                              `json:"route_id"`
-	OrganizationID   string                              `json:"organization_id"`
-	IntegrationID    string                              `json:"integration_id"`
-	SecretReferences []discovery.WebhookSecretReference  `json:"secret_references"`
-	Repositories     []discovery.GitHubRepositoryMapping `json:"repositories"`
+	RouteID        string                              `json:"route_id"`
+	OrganizationID string                              `json:"organization_id"`
+	IntegrationID  string                              `json:"integration_id"`
+	Repositories   []discovery.GitHubRepositoryMapping `json:"repositories"`
 }
 
 type developmentWebhookSecretsFile struct {
@@ -62,7 +61,7 @@ func loadGitHubDiscoveryHooks(path string) ([]discovery.GitHubHook, error) {
 	hooks := make([]discovery.GitHubHook, 0, len(document.Hooks))
 	for _, entry := range document.Hooks {
 		hooks = append(hooks, discovery.GitHubHook{RouteID: entry.RouteID, OrganizationID: entry.OrganizationID,
-			IntegrationID: entry.IntegrationID, SecretReferences: entry.SecretReferences, Repositories: entry.Repositories})
+			IntegrationID: entry.IntegrationID, Repositories: entry.Repositories})
 	}
 	return hooks, nil
 }

@@ -19,6 +19,9 @@ var repositoryEventSchema []byte
 //go:embed observation.schema.json
 var observationSchema []byte
 
+//go:embed webhook-secret-governance.schema.json
+var webhookSecretGovernanceSchema []byte
+
 var (
 	identityPattern   = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`)
 	assetIDPattern    = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`)
@@ -89,6 +92,9 @@ func ValidateObservation(observation Observation) error {
 
 func RepositoryEventSchema() []byte { return append([]byte(nil), repositoryEventSchema...) }
 func ObservationSchema() []byte     { return append([]byte(nil), observationSchema...) }
+func WebhookSecretGovernanceSchema() []byte {
+	return append([]byte(nil), webhookSecretGovernanceSchema...)
+}
 
 func validRepositoryID(value string) bool {
 	return repositoryPattern.MatchString(value) && !strings.Contains(value, "://") && !strings.Contains(value, "//") && !strings.Contains(value, "..") && !strings.HasSuffix(value, "/")

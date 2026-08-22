@@ -52,6 +52,8 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/PROJECT_CHARTER.md",
 		"docs/PRODUCTION_QUALIFICATION_PLAN.md",
 		"docs/PRODUCTION_QUALIFICATION_EVIDENCE_TEMPLATE.md",
+		"docs/schema/webhook-secret-governance.schema.json",
+		"deploy/vault-webhook/github-discovery.example.json",
 		"docs/qualification/VAULT_WEBHOOK_LIVE_QUALIFICATION.md",
 		"docs/qualification/GITHUB_LIVE_QUALIFICATION.md",
 		"docs/qualification/KUBERNETES_OPENSHIFT_QUALIFICATION.md",
@@ -84,6 +86,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V24.html",
 		"docs/CURRENT_ARCHITECTURE_V25.html",
 		"docs/CURRENT_ARCHITECTURE_V29.html",
+		"docs/CURRENT_ARCHITECTURE_V39.html",
 		"docs/PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		"docs/adr/0058-versioned-governance-and-drift-control.md",
 		"docs/adr/0059-governed-scan-intent-dispatch.md",
@@ -104,6 +107,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/adr/0074-local-external-vault-pki.md",
 		"docs/adr/0076-broker-image-release-and-exact-admission.md",
 		"docs/adr/0080-local-authenticated-discovery-service-traffic.md",
+		"docs/adr/0089-authenticated-webhook-secret-governance.md",
 		".agents/skills/pqc-change-governance/SKILL.md",
 		".agents/skills/pqc-change-governance/agents/openai.yaml",
 		".agents/skills/pqc-release-validation/SKILL.md",
@@ -213,19 +217,19 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** add authenticated append-only webhook-secret activation and emergency revocation operations with forced-RLS audit and telemetry",
-		"**Immediate next slice:** persist tenant/integration secret-version governance without secret material, expose organization-admin activation/revocation routes, derive runtime active/previous references from authenticated state, and prove replay, concurrency, overlap, revocation, and multi-replica closure",
+		"**Current development edge:** replace the GitHub App `development_rsa_file` signer with an approved non-exportable adapter before live GitHub qualification",
+		"**Immediate next slice:** add an AWS KMS RS256 GitHub App signer behind the existing verified `AppDigestSigner` contract",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V38.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V38.html", architecture,
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V39.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V39.html", architecture,
 		"POST-0.38.0 DEVELOPMENT EDGE",
-		"Opaque governed mapping",
-		"Certificate authentication",
-		"Memory-only token lifecycle",
-		"The Vault KV v2 adapter is built and cloud-free qualified",
+		"Administrator operations",
+		"Append-only authority",
+		"Route separation",
+		"Authenticated webhook-secret governance is built and Docker-PostgreSQL locally qualified",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
 		t.Error("current architecture must use qualified status vocabulary, not an unbounded production-ready claim")
@@ -234,7 +238,7 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	tabbedArchitecture := readFile(t, root, "docs/PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html")
 	requireText(t, "docs/PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html", tabbedArchitecture,
 		"PQCScan Production Architecture — Current",
-		"concrete Vault KV v2 webhook-secret adapter",
+		"authenticated append-only webhook-secret activation/emergency revocation",
 		"Discovery ingress and dispatcher",
 		"Continuous-discovery HMAC ingress, immutable observations/intents, governed dispatch, bounded recovery, and duplicate suppression",
 		"Authenticated GitHub repository collector runner",
@@ -272,8 +276,8 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"Split strict-schema charts built; live platform qualification remains",
 		"built and locally qualified through migration 018",
 		"Authenticated GitHub repository collector runner with server-selected authority, exact broker redemption, provenance, bounded egress and immutable closed coverage",
-		"Integrate concrete production webhook-secret custody with authenticated rotation, revocation telemetry and audit correlation",
-		"Add authenticated append-only webhook-secret activation/emergency revocation with forced-RLS audit/telemetry",
+		"Retain approved live Vault/GitHub secret rotation, revocation, denial, HA and external audit-correlation evidence",
+		"Replace the GitHub App evaluation RSA file with an approved non-exportable signer adapter",
 		`[&quot;ArrowRight&quot;, &quot;ArrowLeft&quot;, &quot;Home&quot;, &quot;End&quot;]`,
 	)
 	forbidText(t, name, architecture,
@@ -290,7 +294,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V38.html",
+			"CURRENT_ARCHITECTURE_V39.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -368,6 +372,45 @@ func TestVaultWebhookCustodyDocumentationContract(t *testing.T) {
 		`"version": 7`,
 	)
 	forbidText(t, "deploy/vault-webhook/config.example.json", "client_token", `"secret_base64":`)
+}
+
+func TestWebhookSecretGovernanceDocumentationContract(t *testing.T) {
+	root := repositoryRoot(t)
+	adr := readFile(t, root, "docs/adr/0089-authenticated-webhook-secret-governance.md")
+	requireText(t, "docs/adr/0089-authenticated-webhook-secret-governance.md", adr,
+		"Authenticated append-only webhook-secret governance",
+		"expected_current_version",
+		"Migration 023",
+		"never receive webhook secret values",
+		"GitHub discovery configuration schema 3.0.0",
+		"Live Vault and GitHub qualification remain open",
+	)
+	api := readFile(t, root, "docs/CONTROL_PLANE_API.md")
+	requireText(t, "docs/CONTROL_PLANE_API.md", api,
+		"webhook-secret-activations",
+		"webhook-secret-revocations",
+		"webhook-secret-governance",
+		"schema-3.0.0",
+		"expected_current_version",
+		"Historical reference/version reuse",
+	)
+	migration := readFile(t, root, "internal/storage/postgres/migrations/023_webhook_secret_governance.sql")
+	requireText(t, "internal/storage/postgres/migrations/023_webhook_secret_governance.sql", migration,
+		"webhook_secret_governance_events",
+		"FORCE ROW LEVEL SECURITY",
+		"GRANT SELECT, INSERT",
+		"REVOKE UPDATE, DELETE",
+	)
+	forbidText(t, "internal/storage/postgres/migrations/023_webhook_secret_governance.sql", migration,
+		"secret_value", "secret_base64", "webhook_body", "provider_response", "token_value",
+	)
+	route := readFile(t, root, "deploy/vault-webhook/github-discovery.example.json")
+	requireText(t, "deploy/vault-webhook/github-discovery.example.json", route,
+		`"schema_version": "3.0.0"`, `"integration_id"`, `"repositories"`,
+	)
+	forbidText(t, "deploy/vault-webhook/github-discovery.example.json", route,
+		"secret_references", "secret_base64", "client_token",
+	)
 }
 
 func TestCurrentArchitectureLegendContract(t *testing.T) {

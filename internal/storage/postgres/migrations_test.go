@@ -71,6 +71,45 @@ func TestRuntimeGrantMigrationIsExplicitAndProtectsMigrationHistory(t *testing.T
 	}
 }
 
+func TestWebhookSecretGovernanceMigrationIsAppendOnlyTenantScopedAndSecretFree(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body string
+	for _, migration := range migrations {
+		if migration.version == "023_webhook_secret_governance.sql" {
+			body = migration.body
+			break
+		}
+	}
+	if body == "" {
+		t.Fatal("webhook secret governance migration is missing")
+	}
+	for _, fragment := range []string{
+		"CREATE TABLE IF NOT EXISTS webhook_secret_governance_events",
+		"UNIQUE (organization_id, request_id)",
+		"governance_version",
+		"request_digest",
+		"event_digest",
+		"state IN ('ACTIVE','REVOKED')",
+		"interval '24 hours'",
+		"FORCE ROW LEVEL SECURITY",
+		"current_setting('app.organization_id', true)",
+		"GRANT SELECT, INSERT ON webhook_secret_governance_events TO pqcscan_app",
+		"REVOKE UPDATE, DELETE, TRUNCATE",
+	} {
+		if !strings.Contains(body, fragment) {
+			t.Errorf("webhook secret governance migration is missing %q", fragment)
+		}
+	}
+	for _, forbidden := range []string{"secret_value", "secret_base64", "webhook_body", "provider_response", "token_value"} {
+		if strings.Contains(body, forbidden) {
+			t.Errorf("webhook secret governance migration contains forbidden field %q", forbidden)
+		}
+	}
+}
+
 func TestHybridRunnerKeyMigrationBindsAlgorithmToPublicKeySize(t *testing.T) {
 	migrations, err := loadMigrations()
 	if err != nil {

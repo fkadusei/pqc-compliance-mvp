@@ -144,3 +144,40 @@ func TestGitHubAdapterSupportsBoundedRotationAndFailsClosed(t *testing.T) {
 		t.Fatalf("custody failure was not closed: %v", err)
 	}
 }
+
+func TestGovernedGitHubAdapterDerivesSecretAuthorityAtRequestTime(t *testing.T) {
+	now := time.Date(2026, 8, 15, 22, 0, 0, 0, time.UTC)
+	references := []WebhookSecretReference{{Reference: "devfile://github/main/v2", Version: "v2",
+		NotBefore: now.Add(-time.Hour), NotAfter: now.Add(time.Hour)}}
+	queries := 0
+	authority := WebhookSecretReferenceAuthorityFunc(func(_ context.Context, identity SourceIdentity, at time.Time) ([]WebhookSecretReference, error) {
+		queries++
+		if identity.OrganizationID != "org-a" || identity.IntegrationID != "github-app-a" || !at.Equal(now) {
+			return nil, errors.New("substituted authority")
+		}
+		return append([]WebhookSecretReference(nil), references...), nil
+	})
+	adapter, err := NewGovernedGitHubAdapter([]GitHubHook{{RouteID: "hook-main", OrganizationID: "org-a", IntegrationID: "github-app-a",
+		Repositories: []GitHubRepositoryMapping{{InstallationID: 42, ProviderRepositoryID: 9001,
+			ProviderRepositoryName: "acme/service", AssetID: "service-a", RepositoryID: "github:acme/service"}}}},
+		githubTestSecretResolver(t, map[string][]byte{"devfile://github/main/v2": githubTestSecret}), authority)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := githubTestBody()
+	if _, err := adapter.AuthenticateAndMap(context.Background(), ProviderDelivery{RouteID: "hook-main", ID: "delivery-governed",
+		EventType: "push", Signature: githubTestSignature(githubTestSecret, body), Body: body}, now); err != nil || queries != 1 {
+		t.Fatalf("governed authentication queries=%d error=%v", queries, err)
+	}
+	references = nil
+	if _, err := adapter.AuthenticateAndMap(context.Background(), signedGitHubDelivery(body), now); !errors.Is(err, ErrWebhookSecretUnavailable) {
+		t.Fatalf("revoked governance error=%v", err)
+	}
+	if _, err := NewGovernedGitHubAdapter([]GitHubHook{{RouteID: "hook-main", OrganizationID: "org-a", IntegrationID: "github-app-a",
+		SecretReferences: githubTestSecretReferences(), Repositories: []GitHubRepositoryMapping{{InstallationID: 42,
+			ProviderRepositoryID: 9001, ProviderRepositoryName: "acme/service", AssetID: "service-a",
+			RepositoryID: "github:acme/service"}}}}, githubTestSecretResolver(t,
+		map[string][]byte{"devfile://github/main/v2": githubTestSecret}), authority); err == nil {
+		t.Fatal("governed adapter accepted static route-file secret authority")
+	}
+}

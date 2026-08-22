@@ -50,6 +50,9 @@ type Store interface {
 	GetCollectorTelemetry(context.Context, string, time.Time) (discovery.CollectorTelemetry, error)
 	GetCollectorRunInspection(context.Context, string, string, time.Time) (discovery.CollectorRunInspection, error)
 	RequestCollectorRunRecovery(context.Context, string, string, string, discovery.CollectorRecoveryRequest, time.Time) (discovery.CollectorRecoveryRecord, error)
+	RegisterWebhookSecretActivation(context.Context, string, string, discovery.WebhookSecretActivationRequest, time.Time) (discovery.WebhookSecretGovernanceRecord, error)
+	RevokeWebhookSecret(context.Context, string, string, discovery.WebhookSecretRevocationRequest, time.Time) (discovery.WebhookSecretGovernanceRecord, error)
+	GetWebhookSecretGovernanceStatus(context.Context, string, string, time.Time) (discovery.WebhookSecretGovernanceStatus, error)
 	CreateJob(context.Context, execution.ScanJob) error
 	RequestJobCancellation(context.Context, string, string, string, time.Time) (postgres.JobLifecycle, error)
 	RegisterRunnerKey(context.Context, string, execution.RunnerVerificationKey) error
@@ -143,6 +146,9 @@ func NewServer(config Config) (*Server, error) {
 	mux.Handle("GET /v1/discovery/collector-telemetry", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.getCollectorTelemetry)))
 	mux.Handle("GET /v1/discovery/collector-runs/{run_id}", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.getCollectorRunInspection)))
 	mux.Handle("POST /v1/discovery/collector-runs/{run_id}/recoveries", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.requestCollectorRunRecovery)))
+	mux.Handle("POST /v1/discovery/integrations/{integration_id}/webhook-secret-activations", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.registerWebhookSecretActivation)))
+	mux.Handle("POST /v1/discovery/integrations/{integration_id}/webhook-secret-revocations", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.revokeWebhookSecret)))
+	mux.Handle("GET /v1/discovery/integrations/{integration_id}/webhook-secret-governance", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.getWebhookSecretGovernanceStatus)))
 	mux.Handle("POST /v1/assets/{asset_id}/discovery-retirements", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.retireDiscoveryAsset)))
 	mux.Handle("POST /v1/scan-jobs", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.createJob)))
 	mux.Handle("POST /v1/scan-jobs/{job_id}/cancel", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.cancelJob)))
@@ -667,6 +673,71 @@ func (s *Server) requestCollectorRunRecovery(writer http.ResponseWriter, request
 		return
 	}
 	writeJSON(writer, http.StatusCreated, record)
+}
+
+func (s *Server) registerWebhookSecretActivation(writer http.ResponseWriter, request *http.Request) {
+	principal := principalFrom(request)
+	var activation discovery.WebhookSecretActivationRequest
+	if err := s.decodeJSON(writer, request, &activation); err != nil {
+		return
+	}
+	if activation.IntegrationID != request.PathValue("integration_id") ||
+		discovery.ValidateWebhookSecretActivationRequest(activation) != nil {
+		writeAPIError(writer, request, http.StatusBadRequest, "invalid_request",
+			"webhook secret activation failed deterministic validation or path binding")
+		return
+	}
+	record, err := s.store.RegisterWebhookSecretActivation(request.Context(), principal.OrganizationID,
+		principal.Subject, activation, s.clock().UTC())
+	if err != nil {
+		s.writeStoreError(writer, request, err)
+		return
+	}
+	if discovery.ValidateWebhookSecretGovernanceEvent(record.Event) != nil {
+		writeAPIError(writer, request, http.StatusInternalServerError, "internal_error", "the request could not be completed")
+		return
+	}
+	writeJSON(writer, http.StatusCreated, record)
+}
+
+func (s *Server) revokeWebhookSecret(writer http.ResponseWriter, request *http.Request) {
+	principal := principalFrom(request)
+	var revocation discovery.WebhookSecretRevocationRequest
+	if err := s.decodeJSON(writer, request, &revocation); err != nil {
+		return
+	}
+	if revocation.IntegrationID != request.PathValue("integration_id") ||
+		discovery.ValidateWebhookSecretRevocationRequest(revocation) != nil {
+		writeAPIError(writer, request, http.StatusBadRequest, "invalid_request",
+			"webhook secret revocation failed deterministic validation or path binding")
+		return
+	}
+	record, err := s.store.RevokeWebhookSecret(request.Context(), principal.OrganizationID,
+		principal.Subject, revocation, s.clock().UTC())
+	if err != nil {
+		s.writeStoreError(writer, request, err)
+		return
+	}
+	if discovery.ValidateWebhookSecretGovernanceEvent(record.Event) != nil {
+		writeAPIError(writer, request, http.StatusInternalServerError, "internal_error", "the request could not be completed")
+		return
+	}
+	writeJSON(writer, http.StatusCreated, record)
+}
+
+func (s *Server) getWebhookSecretGovernanceStatus(writer http.ResponseWriter, request *http.Request) {
+	principal := principalFrom(request)
+	status, err := s.store.GetWebhookSecretGovernanceStatus(request.Context(), principal.OrganizationID,
+		request.PathValue("integration_id"), s.clock().UTC())
+	if err != nil {
+		s.writeStoreError(writer, request, err)
+		return
+	}
+	if discovery.ValidateWebhookSecretGovernanceStatus(status) != nil {
+		writeAPIError(writer, request, http.StatusInternalServerError, "internal_error", "the request could not be completed")
+		return
+	}
+	writeJSON(writer, http.StatusOK, status)
 }
 
 func (s *Server) retireDiscoveryAsset(writer http.ResponseWriter, request *http.Request) {
