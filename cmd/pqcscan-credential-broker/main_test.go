@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/example/pqcscan/internal/appsigning"
 	"github.com/example/pqcscan/internal/credentialbroker"
 	"github.com/example/pqcscan/internal/peeridentity"
 	"github.com/example/pqcscan/internal/providerauth"
@@ -85,7 +86,7 @@ func TestCredentialBrokerExampleLoadsStrictly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if config.SchemaVersion != "3.0.0" || config.WorkerPeerIdentity.Adapter != peeridentity.AdapterUnixPeerCredentialsV1 ||
+	if config.SchemaVersion != "4.0.0" || config.WorkerPeerIdentity.Adapter != peeridentity.AdapterUnixPeerCredentialsV1 ||
 		config.WorkerPeerIdentity.ExpectedUID == nil || config.WorkerPeerIdentity.ExpectedGID == nil ||
 		config.ControlPlane.Authentication != credentialbroker.ControlPlaneAuthenticationDevelopmentBearer || config.ControlPlane.TokenFile == "" ||
 		config.Signing.Adapter != "development_rsa_file" || len(config.GitHub.Repositories) != 1 || config.GitHub.Repositories[0].ProviderRepositoryID < 1 {
@@ -108,7 +109,8 @@ func TestCredentialBrokerMTLSExampleLoadsStrictly(t *testing.T) {
 	if config.ControlPlane.Authentication != credentialbroker.ControlPlaneAuthenticationMTLS || config.ControlPlane.TokenFile != "" || config.ControlPlane.TLS == nil ||
 		config.ControlPlane.TLS.ServerName == "" || config.ControlPlane.TLS.ExpectedSPIFFEID == "" ||
 		config.ControlPlane.TLS.ReloadIntervalSeconds != 30 || config.ControlPlane.TLS.RefreshBeforeSeconds != 300 ||
-		config.ControlPlane.TLS.MaxStalenessSeconds != 120 {
+		config.ControlPlane.TLS.MaxStalenessSeconds != 120 || config.Signing.Adapter != appsigning.AdapterAWSKMSImportedRSA ||
+		config.Signing.AWSKMS == nil || config.Signing.DevelopmentKeyFile != "" {
 		t.Fatalf("invalid mTLS broker example: %+v", config.ControlPlane)
 	}
 }
@@ -132,9 +134,15 @@ func TestBrokerTLSLifecycleConfigurationIsBounded(t *testing.T) {
 	}
 }
 
-func TestBuildHandlerRequiresExplicitDevelopmentSigner(t *testing.T) {
-	config := fileConfig{Signing: signingConfig{Adapter: "kms"}}
-	if _, err := buildHandler(config, &jsonEventSink{output: &bytes.Buffer{}}); err == nil || !strings.Contains(err.Error(), "development_rsa_file") {
+func TestBuildHandlerRejectsUnknownSignerWithoutFallback(t *testing.T) {
+	server := newLocalHTTPServer(t, http.NotFoundHandler())
+	defer server.Close()
+	config := fileConfig{MaximumConcurrentRequests: 2, ControlPlane: testControlPlaneConfig(t),
+		Signing: appsigning.Config{Adapter: "automatic"}, GitHub: githubConfig{APIBaseURL: server.URL,
+			APIVersion: "2026-03-10", AllowPlaintextLoopback: true, RequestTimeoutSeconds: 2,
+			AppClientID: "Iv1.example", Repositories: []credentialbroker.GitHubRepositoryGrant{{IntegrationID: "github-001",
+				RepositoryID: "acme/payments", InstallationID: 42, ProviderRepositoryID: 9001}}}}
+	if _, err := buildHandler(t.Context(), config, &jsonEventSink{output: &bytes.Buffer{}}); err == nil || !strings.Contains(err.Error(), "unsupported custody adapter") {
 		t.Fatalf("unsupported signer error=%v", err)
 	}
 }
@@ -172,12 +180,12 @@ func TestBuildHandlerAcceptsGovernedEvaluationConfiguration(t *testing.T) {
 	config := fileConfig{
 		MaximumConcurrentRequests: 2,
 		ControlPlane:              testControlPlaneConfig(t),
-		Signing:                   signingConfig{Adapter: "development_rsa_file", DevelopmentKeyFile: keyPath},
+		Signing:                   appsigning.Config{Adapter: appsigning.AdapterDevelopmentRSAFile, DevelopmentKeyFile: keyPath},
 		GitHub: githubConfig{APIBaseURL: server.URL, APIVersion: "2026-03-10", AllowPlaintextLoopback: true,
 			RequestTimeoutSeconds: 2, AppClientID: "Iv1.example",
 			Repositories: []credentialbroker.GitHubRepositoryGrant{{IntegrationID: "github-001", RepositoryID: "acme/payments", InstallationID: 42, ProviderRepositoryID: 9001}}},
 	}
-	if _, err := buildHandler(config, &jsonEventSink{output: &bytes.Buffer{}}); err != nil {
+	if _, err := buildHandler(t.Context(), config, &jsonEventSink{output: &bytes.Buffer{}}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -258,12 +266,12 @@ func TestWorkerClientToBrokerToGitHubIssuerLifecycle(t *testing.T) {
 	config := fileConfig{
 		MaximumConcurrentRequests: 2,
 		ControlPlane:              testControlPlaneConfig(t),
-		Signing:                   signingConfig{Adapter: "development_rsa_file", DevelopmentKeyFile: keyPath},
+		Signing:                   appsigning.Config{Adapter: appsigning.AdapterDevelopmentRSAFile, DevelopmentKeyFile: keyPath},
 		GitHub: githubConfig{APIBaseURL: provider.URL, APIVersion: "2026-03-10", AllowPlaintextLoopback: true,
 			RequestTimeoutSeconds: 2, AppClientID: "Iv1.example",
 			Repositories: []credentialbroker.GitHubRepositoryGrant{{IntegrationID: "github-001", RepositoryID: "acme/payments", InstallationID: 42, ProviderRepositoryID: 9001}}},
 	}
-	handler, err := buildHandler(config, &jsonEventSink{output: &audit})
+	handler, err := buildHandler(t.Context(), config, &jsonEventSink{output: &audit})
 	if err != nil {
 		t.Fatal(err)
 	}

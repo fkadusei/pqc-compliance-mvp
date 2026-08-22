@@ -1,5 +1,5 @@
 {
-  "schema_version": "1.0.0",
+  "schema_version": "2.0.0",
   "listen_address": "0.0.0.0:8444",
   "maximum_concurrent_requests": 8,
   "server_tls": {
@@ -28,8 +28,13 @@
     }
   },
   "signing": {
-    "adapter": "development_rsa_file",
-    "development_key_file": "/run/pqcscan-private/github-app-development-key.pem"
+    "adapter": "aws_kms_imported_rsa",
+    "aws_kms": {
+      "region": "us-east-1",
+      "key_arn": "arn:aws:kms:us-east-1:111122223333:key/replace-with-imported-github-app-key-id",
+      "public_key_sha256": "replace-with-GitHub-displayed-base64-sha256-fingerprint",
+      "operation_timeout_seconds": 15
+    }
   },
   "github": {
     "api_base_url": "https://api.github.com",

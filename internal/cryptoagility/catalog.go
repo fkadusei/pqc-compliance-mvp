@@ -77,7 +77,7 @@ var tokenPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._+:/-]{0,127}$`)
 var (
 	contentDigestImports = []string{"crypto/sha256", "crypto/sha3", "crypto/sha512", "crypto/subtle"}
 	resultImports        = []string{"crypto/ed25519", "crypto/rand", "crypto/sha256", "crypto/sha3", "crypto/x509", "crypto/x509/pkix", "github.com/cloudflare/circl/sign/mldsa/mldsa65"}
-	githubAppImports     = []string{"crypto", "crypto/rand", "crypto/rsa", "crypto/sha256", "crypto/x509"}
+	githubAppImports     = []string{"crypto", "crypto/rand", "crypto/rsa", "crypto/sha256", "crypto/subtle", "crypto/x509"}
 	webhookImports       = []string{"crypto/hmac", "crypto/sha256"}
 	transportImports     = []string{"crypto", "crypto/tls", "crypto/x509", "crypto/x509/pkix"}
 	fingerprintImports   = []string{"crypto/sha512", "crypto/subtle", "crypto/tls", "crypto/x509"}
@@ -126,11 +126,11 @@ var currentCatalog = Catalog{SchemaVersion: SchemaVersion, UseCases: []UseCase{
 	},
 	{
 		ID: "github-app-authentication", Purpose: "GitHub App JWT authentication isolated from scan workers and result security",
-		Owner: "internal/credentialbroker", Authority: AuthorityProtocol, Selection: SelectionProtocol, ProfileVersion: "github-app-jwt-v1",
-		SchemaBinding: "JWT alg RS256 with bounded iss/iat/exp", ReplacementBoundary: "AppDigestSigner custody interface and provider adapter",
+		Owner: "internal/credentialbroker and internal/keyprovider/awskmsapp", Authority: AuthorityProtocol, Selection: SelectionProtocol, ProfileVersion: "github-app-jwt-v1",
+		SchemaBinding: "JWT alg RS256 with bounded iss/iat/exp plus broker custody configuration 4.0.0/2.0.0", ReplacementBoundary: "AppDigestSigner custody interface and provider adapter",
 		MigrationPlan: "add a provider-supported successor adapter and explicit profile, qualify dual credentials, switch the governed integration, then remove RS256 when GitHub permits",
 		Algorithms:    []Algorithm{{ID: "RSASSA-PKCS1-v1_5-SHA-256", State: StateProviderRequired, Standard: "GitHub App protocol", Role: "provider authentication only"}},
-		SourceFiles:   []string{"internal/credentialbroker/app_jwt.go"}, CryptoImports: githubAppImports,
+		SourceFiles:   []string{"internal/credentialbroker/app_jwt.go", "internal/keyprovider/awskmsapp/signer.go"}, CryptoImports: githubAppImports,
 		UnknownBehavior: "fail-closed", Fallback: "none",
 	},
 	{

@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/example/pqcscan/internal/app"
+	"github.com/example/pqcscan/internal/appsigning"
 	"github.com/example/pqcscan/internal/controlplane"
 	"github.com/example/pqcscan/internal/credentialbroker"
 	"github.com/example/pqcscan/internal/identitycheck"
@@ -91,13 +92,13 @@ func run(ctx context.Context, args []string, output, errorOutput io.Writer) erro
 }
 
 type fileConfig struct {
-	SchemaVersion             string          `json:"schema_version"`
-	ListenAddress             string          `json:"listen_address"`
-	MaximumConcurrentRequests int             `json:"maximum_concurrent_requests"`
-	ServerTLS                 serverTLSConfig `json:"server_tls"`
-	ControlPlane              endpointConfig  `json:"control_plane"`
-	Signing                   signingConfig   `json:"signing"`
-	GitHub                    githubConfig    `json:"github"`
+	SchemaVersion             string            `json:"schema_version"`
+	ListenAddress             string            `json:"listen_address"`
+	MaximumConcurrentRequests int               `json:"maximum_concurrent_requests"`
+	ServerTLS                 serverTLSConfig   `json:"server_tls"`
+	ControlPlane              endpointConfig    `json:"control_plane"`
+	Signing                   appsigning.Config `json:"signing"`
+	GitHub                    githubConfig      `json:"github"`
 }
 
 type lifecycleConfig struct {
@@ -124,11 +125,6 @@ type endpointConfig struct {
 	ExpectedSPIFFEID      string          `json:"expected_spiffe_id"`
 	RequestTimeoutSeconds int             `json:"request_timeout_seconds"`
 	Lifecycle             lifecycleConfig `json:"lifecycle"`
-}
-
-type signingConfig struct {
-	Adapter            string `json:"adapter"`
-	DevelopmentKeyFile string `json:"development_key_file"`
 }
 
 type githubConfig struct {
@@ -164,7 +160,7 @@ func loadConfig(path string) (fileConfig, error) {
 	decoder := json.NewDecoder(bytes.NewReader(body))
 	decoder.DisallowUnknownFields()
 	var config fileConfig
-	if err := decoder.Decode(&config); err != nil || decoder.Decode(&struct{}{}) != io.EOF || config.SchemaVersion != "1.0.0" {
+	if err := decoder.Decode(&config); err != nil || decoder.Decode(&struct{}{}) != io.EOF || config.SchemaVersion != "2.0.0" {
 		return fileConfig{}, errors.New("collector credential broker config: invalid or unsupported")
 	}
 	return config, nil
@@ -173,7 +169,7 @@ func loadConfig(path string) (fileConfig, error) {
 func buildHandler(ctx context.Context, config fileConfig, audit *eventSink) (*credentialbroker.CollectorBrokerHandler, *tls.Config, error) {
 	if audit == nil || config.MaximumConcurrentRequests < 1 || config.MaximumConcurrentRequests > 32 ||
 		config.ControlPlane.RequestTimeoutSeconds < 1 || config.ControlPlane.RequestTimeoutSeconds > 60 ||
-		config.GitHub.RequestTimeoutSeconds < 1 || config.GitHub.RequestTimeoutSeconds > 120 || config.Signing.Adapter != "development_rsa_file" {
+		config.GitHub.RequestTimeoutSeconds < 1 || config.GitHub.RequestTimeoutSeconds > 120 {
 		return nil, nil, errors.New("collector credential broker config: invalid bounded configuration")
 	}
 	if err := validateListen(config.ListenAddress); err != nil {
@@ -235,7 +231,7 @@ func buildHandler(ctx context.Context, config fileConfig, audit *eventSink) (*cr
 	if err != nil {
 		return nil, nil, err
 	}
-	signer, err := credentialbroker.NewDevelopmentRSAFileSigner(config.Signing.DevelopmentKeyFile)
+	signer, err := appsigning.Build(ctx, config.Signing)
 	if err != nil {
 		return nil, nil, err
 	}

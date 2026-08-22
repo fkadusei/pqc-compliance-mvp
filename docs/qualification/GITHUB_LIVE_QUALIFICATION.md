@@ -10,7 +10,7 @@ It does not qualify result signing, user SSO, or an arbitrary GitHub organizatio
 
 - An isolated GitHub organization/enterprise and synthetic repositories containing no sensitive production code.
 - A dedicated GitHub App installed only on approved test repositories with Contents read and metadata read only, plus webhook events explicitly required by the integration.
-- An approved non-exportable RS256 App-signing adapter. The `development_rsa_file` adapter cannot receive production qualification.
+- An approved RS256 runtime custody adapter. The built AWS KMS path requires a separately approved GitHub-key import/escrow ceremony; `development_rsa_file` cannot receive production qualification.
 - Exact integration, installation, numeric repository and immutable-ref mappings in authenticated governance state.
 - Released collector and broker image digests, approved workload identities, restricted DNS/HTTPS egress and provider audit access.
 - Temporary webhook secret versions held by an approved custody provider.

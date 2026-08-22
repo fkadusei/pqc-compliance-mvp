@@ -34,6 +34,7 @@ Build affected commands and inspect the final diff. If the sandbox blocks loopba
 - Helm or Kubernetes/OpenShift packaging: `make install-helm` then `make test-helm-package`.
 - Worker release workflow or image policy: `make test-release-policy`; use `make verify-worker-image` only with an authorized immutable image reference.
 - AWS KMS: keep `make test-signing-custody` as the ordinary gate; run `make test-aws-kms-live` only with explicit authorization and temporary workload credentials.
+- AWS KMS imported GitHub App signing: keep `make test-signing-custody` and the CloudFormation lint/Guard checks as ordinary gates; run `make test-aws-kms-app-live` only after explicit authorization, approved external import custody, exact fingerprint, and temporary workload credentials.
 - Google Cloud KMS: keep `make test-signing-custody` as the ordinary gate; run `make test-google-cloud-kms-live` only with explicit authorization and approved resources.
 - Parser/evidence-safety changes: run affected fuzz targets for a bounded period plus private-key canary and allocation tests.
 

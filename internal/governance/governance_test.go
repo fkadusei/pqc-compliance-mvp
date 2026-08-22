@@ -52,6 +52,9 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/PROJECT_CHARTER.md",
 		"docs/PRODUCTION_QUALIFICATION_PLAN.md",
 		"docs/PRODUCTION_QUALIFICATION_EVIDENCE_TEMPLATE.md",
+		"docs/AWS_KMS_GITHUB_APP_QUALIFICATION.md",
+		"deploy/aws-kms-github-app/cloudformation.yaml",
+		"deploy/aws-kms-github-app/aws-kms-github-app.guard",
 		"docs/schema/webhook-secret-governance.schema.json",
 		"deploy/vault-webhook/github-discovery.example.json",
 		"docs/qualification/VAULT_WEBHOOK_LIVE_QUALIFICATION.md",
@@ -87,6 +90,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V25.html",
 		"docs/CURRENT_ARCHITECTURE_V29.html",
 		"docs/CURRENT_ARCHITECTURE_V39.html",
+		"docs/CURRENT_ARCHITECTURE_V40.html",
 		"docs/PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		"docs/adr/0058-versioned-governance-and-drift-control.md",
 		"docs/adr/0059-governed-scan-intent-dispatch.md",
@@ -108,6 +112,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/adr/0076-broker-image-release-and-exact-admission.md",
 		"docs/adr/0080-local-authenticated-discovery-service-traffic.md",
 		"docs/adr/0089-authenticated-webhook-secret-governance.md",
+		"docs/adr/0090-aws-kms-imported-github-app-signing.md",
 		".agents/skills/pqc-change-governance/SKILL.md",
 		".agents/skills/pqc-change-governance/agents/openai.yaml",
 		".agents/skills/pqc-release-validation/SKILL.md",
@@ -217,19 +222,19 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** replace the GitHub App `development_rsa_file` signer with an approved non-exportable adapter before live GitHub qualification",
-		"**Immediate next slice:** add an AWS KMS RS256 GitHub App signer behind the existing verified `AppDigestSigner` contract",
+		"**Current development edge:** qualify the external GitHub-key import/escrow boundary and live AWS KMS/GitHub credential path",
+		"**Immediate next slice:** review a non-production CloudFormation change set, complete the key import outside PQCScan",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V39.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V39.html", architecture,
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V40.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V40.html", architecture,
 		"POST-0.38.0 DEVELOPMENT EDGE",
-		"Administrator operations",
-		"Append-only authority",
-		"Route separation",
-		"Authenticated webhook-secret governance is built and Docker-PostgreSQL locally qualified",
+		"Shared custody selection",
+		"Exact KMS authority",
+		"Imported-key limitation",
+		"The imported-key AWS KMS adapter is built and cloud-free qualified",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
 		t.Error("current architecture must use qualified status vocabulary, not an unbounded production-ready claim")
@@ -238,7 +243,7 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	tabbedArchitecture := readFile(t, root, "docs/PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html")
 	requireText(t, "docs/PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html", tabbedArchitecture,
 		"PQCScan Production Architecture — Current",
-		"authenticated append-only webhook-secret activation/emergency revocation",
+		"shared imported-key AWS KMS GitHub App RS256 adapter",
 		"Discovery ingress and dispatcher",
 		"Continuous-discovery HMAC ingress, immutable observations/intents, governed dispatch, bounded recovery, and duplicate suppression",
 		"Authenticated GitHub repository collector runner",
@@ -277,7 +282,7 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"built and locally qualified through migration 018",
 		"Authenticated GitHub repository collector runner with server-selected authority, exact broker redemption, provenance, bounded egress and immutable closed coverage",
 		"Retain approved live Vault/GitHub secret rotation, revocation, denial, HA and external audit-correlation evidence",
-		"Replace the GitHub App evaluation RSA file with an approved non-exportable signer adapter",
+		"Qualify the external GitHub-key import/escrow ceremony",
 		`[&quot;ArrowRight&quot;, &quot;ArrowLeft&quot;, &quot;Home&quot;, &quot;End&quot;]`,
 	)
 	forbidText(t, name, architecture,
@@ -294,7 +299,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V39.html",
+			"CURRENT_ARCHITECTURE_V40.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -304,7 +309,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 		"P1: Authenticated discovery ingress and dispatch recovery",
 		"P1: Deployable scheduled-discovery controller",
 		"P1: Approved discovery collectors",
-		"Production identity and non-exportable custody integration",
+		"Production identity and approved runtime custody integration",
 		"Live managed signing-provider qualification",
 		"Live Kubernetes and OpenShift qualification",
 		"Production operations and release approval",
@@ -410,6 +415,48 @@ func TestWebhookSecretGovernanceDocumentationContract(t *testing.T) {
 	)
 	forbidText(t, "deploy/vault-webhook/github-discovery.example.json", route,
 		"secret_references", "secret_base64", "client_token",
+	)
+}
+
+func TestAWSKMSGitHubAppSigningDocumentationContract(t *testing.T) {
+	root := repositoryRoot(t)
+	adr := readFile(t, root, "docs/adr/0090-aws-kms-imported-github-app-signing.md")
+	requireText(t, "docs/adr/0090-aws-kms-imported-github-app-signing.md", adr,
+		"AWS KMS imported GitHub App RSA signing",
+		"GitHub does not document registration of an arbitrary KMS-generated public key",
+		"Origin: EXTERNAL",
+		"ExpectedPublicKeySHA256",
+		"PQCScan never handles that body",
+		"Live AWS KMS, key-import ceremony, and GitHub qualification remain open",
+	)
+	template := readFile(t, root, "deploy/aws-kms-github-app/cloudformation.yaml")
+	requireText(t, "deploy/aws-kms-github-app/cloudformation.yaml", template,
+		"Origin: EXTERNAL",
+		"KeyUsage: SIGN_VERIFY",
+		"kms:MessageType: DIGEST",
+		"kms:SigningAlgorithm: RSASSA_PKCS1_V1_5_SHA_256",
+		"kms:WrappingAlgorithm: RSA_AES_KEY_WRAP_SHA_256",
+		"DeletionPolicy: Retain",
+		"SeparateCustodianAndRuntimeRoles",
+	)
+	forbidText(t, "deploy/aws-kms-github-app/cloudformation.yaml", template,
+		"AWS::IAM::User", "AWS::IAM::AccessKey", "AWS::KMS::Alias", "kms:Decrypt",
+		"kms:DeleteImportedKeyMaterial", "private_key", "SecretAccessKey",
+	)
+	for _, name := range []string{"config/credential-broker.mtls.example.json", "config/collector-broker.mtls.example.json"} {
+		config := readFile(t, root, name)
+		requireText(t, name, config,
+			`"adapter": "aws_kms_imported_rsa"`, `"public_key_sha256"`, `"key_arn"`,
+		)
+		forbidText(t, name, config, "development_key_file", "access_key", "secret_key", "session_token")
+	}
+	qualification := readFile(t, root, "docs/AWS_KMS_GITHUB_APP_QUALIFICATION.md")
+	requireText(t, "docs/AWS_KMS_GITHUB_APP_QUALIFICATION.md", qualification,
+		"Permanent cloud-free gate",
+		"External import ceremony",
+		"Explicit KMS live gate",
+		"Mandatory negative and lifecycle tests",
+		"Passing it qualifies only the KMS adapter path",
 	)
 }
 

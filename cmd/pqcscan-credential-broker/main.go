@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/example/pqcscan/internal/app"
+	"github.com/example/pqcscan/internal/appsigning"
 	"github.com/example/pqcscan/internal/credentialbroker"
 	"github.com/example/pqcscan/internal/peeridentity"
 	"github.com/example/pqcscan/internal/transporttls"
@@ -55,7 +56,7 @@ func run(ctx context.Context, args []string, output, errorOutput io.Writer) erro
 		return err
 	}
 	events := &jsonEventSink{output: output}
-	handler, err := buildHandler(config, events)
+	handler, err := buildHandler(ctx, config, events)
 	if err != nil {
 		return err
 	}
@@ -103,7 +104,7 @@ type fileConfig struct {
 	MaximumConcurrentRequests int                `json:"maximum_concurrent_requests"`
 	WorkerPeerIdentity        peerIdentityConfig `json:"worker_peer_identity"`
 	ControlPlane              controlPlaneConfig `json:"control_plane"`
-	Signing                   signingConfig      `json:"signing"`
+	Signing                   appsigning.Config  `json:"signing"`
 	GitHub                    githubConfig       `json:"github"`
 }
 
@@ -131,11 +132,6 @@ type clientTLSConfig struct {
 	ReloadIntervalSeconds int    `json:"reload_interval_seconds,omitempty"`
 	RefreshBeforeSeconds  int    `json:"refresh_before_seconds,omitempty"`
 	MaxStalenessSeconds   int    `json:"max_staleness_seconds,omitempty"`
-}
-
-type signingConfig struct {
-	Adapter            string `json:"adapter"`
-	DevelopmentKeyFile string `json:"development_key_file"`
 }
 
 type githubConfig struct {
@@ -172,7 +168,7 @@ func loadConfig(path string) (fileConfig, error) {
 	if err := decoder.Decode(&config); err != nil {
 		return fileConfig{}, errors.New("credential broker config: invalid JSON")
 	}
-	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) || config.SchemaVersion != "3.0.0" {
+	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) || config.SchemaVersion != "4.0.0" {
 		return fileConfig{}, errors.New("credential broker config: unsupported or trailing configuration")
 	}
 	return config, nil
@@ -192,10 +188,7 @@ func newWorkerPeerVerifier(config peerIdentityConfig) (peeridentity.Verifier, er
 	return verifier, nil
 }
 
-func buildHandler(config fileConfig, audit credentialbroker.AuditSink) (*credentialbroker.BrokerHandler, error) {
-	if config.Signing.Adapter != "development_rsa_file" {
-		return nil, errors.New("credential broker config: this evaluation build requires development_rsa_file signing")
-	}
+func buildHandler(ctx context.Context, config fileConfig, audit credentialbroker.AuditSink) (*credentialbroker.BrokerHandler, error) {
 	if config.GitHub.RequestTimeoutSeconds < 1 || config.GitHub.RequestTimeoutSeconds > 120 {
 		return nil, errors.New("credential broker config: GitHub timeout is outside reviewed bounds")
 	}
@@ -248,7 +241,7 @@ func buildHandler(config fileConfig, audit credentialbroker.AuditSink) (*credent
 	if err != nil {
 		return nil, err
 	}
-	signer, err := credentialbroker.NewDevelopmentRSAFileSigner(config.Signing.DevelopmentKeyFile)
+	signer, err := appsigning.Build(ctx, config.Signing)
 	if err != nil {
 		return nil, err
 	}

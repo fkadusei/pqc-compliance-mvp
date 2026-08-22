@@ -51,6 +51,7 @@ Do not begin live qualification until all applicable items are recorded:
 | Domain | Runbook | Current preparation |
 |---|---|---|
 | AWS KMS result signing | [AWS KMS qualification](AWS_KMS_QUALIFICATION.md) | Adapter, IaC and live gate built; live evidence pending |
+| AWS KMS imported GitHub App signing | [AWS KMS App qualification](AWS_KMS_GITHUB_APP_QUALIFICATION.md) | Adapter, retained IaC and KMS-only live gate built; import/GitHub evidence pending |
 | Google Cloud KMS result signing | [Google Cloud KMS qualification](GOOGLE_CLOUD_KMS_QUALIFICATION.md) | Adapter, Terraform and live gate built; live evidence pending |
 | Vault webhook custody | [Vault live qualification](qualification/VAULT_WEBHOOK_LIVE_QUALIFICATION.md) | Resolver plus authenticated governance built/locally qualified; live evidence pending |
 | GitHub App, repository and webhook | [GitHub live qualification](qualification/GITHUB_LIVE_QUALIFICATION.md) | Contracts, governed webhook rotation and local denial/recovery built; non-exportable App signer/live evidence pending |
