@@ -1,4 +1,4 @@
-.PHONY: build build-db build-api build-worker build-controller build-collector build-credential-broker build-collector-broker build-enrollment-projector test test-local test-governance test-discovery test-platform-builds test-workload-identity test-certificate-lifecycle test-authenticated-service-traffic test-authorized-signer-recovery test-webhook-secret-custody test-signing-custody test-deployment-policy install-helm install-local-csi test-local-csi-live test-local-csi-contract install-local-cert-manager-csi test-local-cert-manager-csi-live install-local-approver-policy test-local-approver-policy-live test-local-approver-policy-denial-live test-local-vault-pki-live test-helm-package test-kubernetes-signature-admission-live test-discovery-kubernetes-signature-admission-live test-release-policy verify-worker-image verify-discovery-image test-aws-kms-live test-google-cloud-kms-live test-credential-flow fuzz demo portfolio-test postgres-config postgres-up postgres-stop postgres-migrate postgres-test
+.PHONY: build build-db build-api build-worker build-controller build-collector build-credential-broker build-collector-broker build-enrollment-projector test test-local test-governance test-discovery test-platform-builds test-workload-identity test-certificate-lifecycle test-authenticated-service-traffic test-authorized-signer-recovery test-webhook-secret-custody test-signing-custody test-deployment-policy install-helm install-local-csi test-local-csi-live test-local-csi-contract install-local-cert-manager-csi test-local-cert-manager-csi-live install-local-approver-policy test-local-approver-policy-live test-local-approver-policy-denial-live test-local-vault-pki-live test-helm-package test-kubernetes-signature-admission-live test-discovery-kubernetes-signature-admission-live test-release-policy verify-worker-image verify-discovery-image test-aws-kms-live test-aws-kms-app-live test-google-cloud-kms-live test-credential-flow fuzz demo portfolio-test postgres-config postgres-up postgres-stop postgres-migrate postgres-test
 build:
 	env GOCACHE=$(CURDIR)/.cache/go-build go build -o bin/pqcscan ./cmd/pqcscan
 build-db:
@@ -40,7 +40,7 @@ test-webhook-secret-custody:
 	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 ./internal/secretprovider/vaultkvv2 ./cmd/pqcscan-api -v
 	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 ./internal/discovery -run 'Test(GitHubAdapter|HTTPIngress)' -v
 test-signing-custody:
-	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 ./internal/execution ./internal/worker ./internal/keyprovider/awskms ./internal/keyprovider/gcpkms ./internal/keyprovider/fips204 ./internal/credentialbroker ./internal/transporttls -run 'Test(HybridResultSigningPlan|CustodyHybridSigner|AWSKMS|GoogleCloudKMS|ExternalMu|GitHubAppJWTSource|ClientLifecycleAcceptsOpaque)' -v
+	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 ./internal/execution ./internal/worker ./internal/keyprovider/awskms ./internal/keyprovider/awskmsapp ./internal/keyprovider/gcpkms ./internal/keyprovider/fips204 ./internal/appsigning ./internal/credentialbroker ./internal/transporttls -run 'Test(HybridResultSigningPlan|CustodyHybridSigner|AWSKMS|Signer|Build|GoogleCloudKMS|ExternalMu|GitHubAppJWTSource|ClientLifecycleAcceptsOpaque)' -v
 test-deployment-policy:
 	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 ./deploy/worker ./deploy/worker/kubernetes ./deploy/controller ./deploy/collector ./deploy/helm -v
 install-helm:
@@ -79,10 +79,12 @@ verify-discovery-image:
 	./deploy/release/verify-discovery-image.sh
 test-aws-kms-live:
 	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 -tags=aws_kms_integration ./internal/keyprovider/awskms -run '^TestLiveAWSKMSHybridResultSigning$$' -v
+test-aws-kms-app-live:
+	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 -tags=aws_kms_app_integration ./internal/keyprovider/awskmsapp -run '^TestLiveAWSKMSGitHubAppSigning$$' -v
 test-google-cloud-kms-live:
 	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 -tags=google_cloud_kms_integration ./internal/keyprovider/gcpkms -run '^TestLiveGoogleCloudKMSHybridResultSigning$$' -v
 test-credential-flow:
-	env GOCACHE=$(CURDIR)/.cache/go-build go test ./internal/providerauth ./internal/credentialbroker ./internal/worker ./cmd/pqcscan-credential-broker -run 'Test(Credential|HTTPLease|Broker|GitHub|Unix|RunOnce)' -v
+	env GOCACHE=$(CURDIR)/.cache/go-build go test ./internal/providerauth ./internal/appsigning ./internal/keyprovider/awskmsapp ./internal/credentialbroker ./internal/worker ./cmd/pqcscan-credential-broker ./cmd/pqcscan-collector-broker -run 'Test(Credential|HTTPLease|Broker|GitHub|Unix|RunOnce|Signer|Build)' -v
 fuzz:
 	env GOCACHE=$(CURDIR)/.cache/go-build go test ./internal/detector -run '^$$' -fuzz FuzzPythonAnalyzer -fuzztime 20s
 	env GOCACHE=$(CURDIR)/.cache/go-build go test ./internal/detector -run '^$$' -fuzz FuzzCStyleAnalyzers -fuzztime 20s

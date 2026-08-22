@@ -45,7 +45,7 @@ Production replaces development edges as follows:
 |---|---|
 | Private static bearer files | OIDC for users; implemented TLS 1.3 mTLS for workers, brokers, and discovery controllers with approved PKI/SPIFFE lifecycle |
 | Loopback HTTP and mutually UID/GID-authenticated Unix socket | Same-host dedicated-UID Unix peer credentials, or authenticated encrypted service transport with workload identity and network policy across hosts |
-| Development file signing | Non-exportable KMS, HSM, Vault, or platform-keystore signing |
+| Development file signing | Approved purpose-specific KMS/HSM/Vault/platform custody; GitHub App AWS mode uses sign-only imported KMS at runtime plus separately approved import/escrow |
 | Stdout/test audit | Durable append-only centralized audit with alerting and retention |
 | Mock GitHub provider | Governed GitHub/GHES integration with restricted egress and revocation telemetry |
 | Local Docker PostgreSQL | TLS-verified, backed-up, monitored, highly available PostgreSQL |

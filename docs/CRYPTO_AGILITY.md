@@ -42,7 +42,7 @@ The executable catalog is authoritative for code coverage and contains the compl
 
 - Workload enrollment schema 1.0.0 names `certificate_sha384` rather than carrying an algorithm-labelled fingerprint. Replacement requires a backward-compatible schema v2, bounded dual publication, dual-read authorization, rollout evidence, and eventual v1 retirement.
 - The current cert-manager/Vault evaluation profile requests ECDSA P-384 certificates. The provider-neutral TLS runtime can reload identities and trust, but a successor certificate algorithm still needs an explicit deployment profile, issuer policy, overlap, revocation, and platform qualification.
-- GitHub App RS256 and webhook HMAC-SHA-256 are provider-required. PQCScan can replace adapters when GitHub offers a reviewed successor; it cannot invent a non-interoperable algorithm.
+- GitHub App RS256 and webhook HMAC-SHA-256 are provider-required. PQCScan can replace adapters when GitHub offers a reviewed successor; it cannot invent a non-interoperable algorithm. The AWS KMS imported-RSA adapter changes runtime custody, not the protocol profile, and remains bound to `AppDigestSigner`, exact RS256 and no fallback.
 - OCI SHA-256 and Sigstore bundle details are external protocol profiles. A future profile requires dual-publish/dual-admit qualification and no mutable-reference fallback.
 - Static bearer-token hashing is evaluation-only and should disappear from production profiles when OIDC/SAML is integrated.
 

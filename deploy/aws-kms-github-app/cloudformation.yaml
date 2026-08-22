@@ -1,0 +1,104 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: PQCScan imported GitHub App RSA signing key for an authorized qualification environment
+
+Parameters:
+  BrokerRoleArn:
+    Type: String
+    Description: Exact IAM workload role ARN permitted to inspect and sign with the imported key
+    AllowedPattern: '^arn:(aws|aws-us-gov|aws-cn):iam::[0-9]{12}:role/.+$'
+  KeyImporterRoleArn:
+    Type: String
+    Description: Exact separate IAM key-custodian role ARN permitted to import the GitHub-generated key material
+    AllowedPattern: '^arn:(aws|aws-us-gov|aws-cn):iam::[0-9]{12}:role/.+$'
+  RSAKeySpec:
+    Type: String
+    Description: RSA key size matching the GitHub-generated private key selected for external import
+    Default: RSA_2048
+    AllowedValues:
+      - RSA_2048
+      - RSA_3072
+      - RSA_4096
+
+Rules:
+  SeparateCustodianAndRuntimeRoles:
+    Assertions:
+      - Assert: !Not [!Equals [!Ref BrokerRoleArn, !Ref KeyImporterRoleArn]]
+        AssertDescription: BrokerRoleArn and KeyImporterRoleArn must identify different IAM roles
+
+Resources:
+  GitHubAppSigningKey:
+    Type: AWS::KMS::Key
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Description: PQCScan qualification imported GitHub App RS256 signing key
+      Enabled: true
+      KeySpec: !Ref RSAKeySpec
+      KeyUsage: SIGN_VERIFY
+      MultiRegion: false
+      Origin: EXTERNAL
+      PendingWindowInDays: 30
+      KeyPolicy:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: EnableAccountAdministration
+            Effect: Allow
+            Principal:
+              AWS: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:root
+            Action: kms:*
+            Resource: '*'
+          - Sid: AllowExactBrokerMetadata
+            Effect: Allow
+            Principal:
+              AWS: !Ref BrokerRoleArn
+            Action:
+              - kms:DescribeKey
+              - kms:GetPublicKey
+            Resource: '*'
+          - Sid: AllowExactBrokerRS256DigestSigning
+            Effect: Allow
+            Principal:
+              AWS: !Ref BrokerRoleArn
+            Action: kms:Sign
+            Resource: '*'
+            Condition:
+              StringEquals:
+                kms:MessageType: DIGEST
+                kms:SigningAlgorithm: RSASSA_PKCS1_V1_5_SHA_256
+          - Sid: AllowExactCustodianImportParameters
+            Effect: Allow
+            Principal:
+              AWS: !Ref KeyImporterRoleArn
+            Action: kms:GetParametersForImport
+            Resource: '*'
+            Condition:
+              StringEquals:
+                kms:WrappingAlgorithm: RSA_AES_KEY_WRAP_SHA_256
+                kms:WrappingKeySpec: RSA_4096
+          - Sid: AllowExactCustodianImport
+            Effect: Allow
+            Principal:
+              AWS: !Ref KeyImporterRoleArn
+            Action:
+              - kms:DescribeKey
+              - kms:GetPublicKey
+              - kms:ImportKeyMaterial
+            Resource: '*'
+      Tags:
+        - Key: "pqcscan:purpose"
+          Value: github-app-authentication-qualification
+        - Key: "pqcscan:algorithm"
+          Value: RSASSA-PKCS1-v1_5-SHA-256
+        - Key: "pqcscan:key-origin"
+          Value: imported-github-generated
+
+Outputs:
+  GitHubAppKeyArn:
+    Description: Immutable imported RSA key ARN for the broker and live qualification gate
+    Value: !GetAtt GitHubAppSigningKey.Arn
+  GitHubAppKeyId:
+    Description: KMS key ID used by the external key-custodian import procedure
+    Value: !GetAtt GitHubAppSigningKey.KeyId
+  GitHubAppKeySpec:
+    Description: RSA key specification that the imported GitHub key must match
+    Value: !Ref RSAKeySpec

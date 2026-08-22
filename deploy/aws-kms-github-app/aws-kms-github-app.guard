@@ -1,0 +1,38 @@
+rule imported_github_app_key_is_signing_only_and_retained {
+  Resources.GitHubAppSigningKey.Type == "AWS::KMS::Key"
+  Resources.GitHubAppSigningKey.DeletionPolicy == "Retain"
+  Resources.GitHubAppSigningKey.UpdateReplacePolicy == "Retain"
+  Resources.GitHubAppSigningKey.Properties.KeyUsage == "SIGN_VERIFY"
+  Resources.GitHubAppSigningKey.Properties.MultiRegion == false
+  Resources.GitHubAppSigningKey.Properties.Origin == "EXTERNAL"
+  Resources.GitHubAppSigningKey.Properties.PendingWindowInDays == 30
+}
+
+rule rsa_key_spec_is_closed {
+  Parameters.RSAKeySpec.Default == "RSA_2048"
+  Parameters.RSAKeySpec.AllowedValues == ["RSA_2048", "RSA_3072", "RSA_4096"]
+  Resources.GitHubAppSigningKey.Properties.KeySpec.Ref == "RSAKeySpec"
+}
+
+rule broker_has_exact_rs256_digest_authority {
+  Resources.GitHubAppSigningKey.Properties.KeyPolicy.Statement[1].Sid == "AllowExactBrokerMetadata"
+  Resources.GitHubAppSigningKey.Properties.KeyPolicy.Statement[2].Sid == "AllowExactBrokerRS256DigestSigning"
+  Resources.GitHubAppSigningKey.Properties.KeyPolicy.Statement[2].Action == "kms:Sign"
+  Resources.GitHubAppSigningKey.Properties.KeyPolicy.Statement[2].Condition.StringEquals."kms:MessageType" == "DIGEST"
+  Resources.GitHubAppSigningKey.Properties.KeyPolicy.Statement[2].Condition.StringEquals."kms:SigningAlgorithm" == "RSASSA_PKCS1_V1_5_SHA_256"
+}
+
+rule importer_is_separate_and_wrapping_is_strong {
+  Rules.SeparateCustodianAndRuntimeRoles.Assertions[0].Assert."Fn::Not" EXISTS
+  Resources.GitHubAppSigningKey.Properties.KeyPolicy.Statement[3].Sid == "AllowExactCustodianImportParameters"
+  Resources.GitHubAppSigningKey.Properties.KeyPolicy.Statement[3].Condition.StringEquals."kms:WrappingAlgorithm" == "RSA_AES_KEY_WRAP_SHA_256"
+  Resources.GitHubAppSigningKey.Properties.KeyPolicy.Statement[3].Condition.StringEquals."kms:WrappingKeySpec" == "RSA_4096"
+  Resources.GitHubAppSigningKey.Properties.KeyPolicy.Statement[4].Sid == "AllowExactCustodianImport"
+}
+
+rule template_creates_no_standing_credentials_or_mutable_alias {
+  Resources.*.Type != "AWS::IAM::User"
+  Resources.*.Type != "AWS::IAM::AccessKey"
+  Resources.*.Type != "AWS::IAM::Role"
+  Resources.*.Type != "AWS::KMS::Alias"
+}

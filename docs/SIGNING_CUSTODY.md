@@ -39,6 +39,12 @@ The adapter must never return private key bytes or accept arbitrary algorithms, 
 
 The broker adapter must expose the pinned RSA public key and sign only SHA-256 digests using RSASSA-PKCS1-v1_5 for GitHub App JWTs. It should bind the configured key handle to the expected GitHub App, reject other signing purposes, impose a short timeout, and emit provider audit events without JWTs, digests, signatures, tokens, or errors containing secrets. The broker verifies the returned signature before sending a JWT to GitHub.
 
+### AWS KMS imported GitHub App adapter
+
+Both broker executables now accept the closed `aws_kms_imported_rsa` adapter through shared `internal/appsigning` configuration. It permits only exact Region, immutable key ARN, GitHub's base64 SHA-256 DER-SPKI fingerprint, and a bounded timeout. Startup requires a customer-managed, enabled, single-Region, non-expiring `Origin: EXTERNAL` RSA signing key with RS256 support. Each operation sends one SHA-256 `DIGEST` with `RSASSA_PKCS1_V1_5_SHA_256`, binds returned ARN/algorithm/size, and verifies locally. AWS credentials come only from the workload SDK chain; configuration accepts no credential or development key field and never falls back.
+
+GitHub generates App private keys and does not document arbitrary public-key registration, so this adapter cannot use an AWS-generated RSA key. A separate custodian must import the GitHub-generated key according to AWS's imported-material process. PQCScan never handles that body. AWS also requires durable external escrow for reimport, so this is runtime sign-only custody rather than proof that no exportable copy exists anywhere. See [AWS KMS App qualification](AWS_KMS_GITHUB_APP_QUALIFICATION.md), [deployment resources](../deploy/aws-kms-github-app/README.md), and ADR 0090.
+
 ## Requirements for non-exportable TLS keys
 
 A production `transporttls.ConfigSource` may obtain a certificate and an opaque `crypto.Signer` from an HSM, KMS bridge, SPIFFE workload API, Vault, or platform keystore. The signer public key must exactly match the leaf certificate. The complete certificate, signer, trust bundle, identity, expiry, and enrollment snapshot must pass the existing lifecycle checks before atomic publication.
@@ -57,4 +63,4 @@ Credentials come only from Google Application Default Credentials backed by an a
 
 ## Deliberately still pending
 
-AWS and Google Cloud KMS are managed result-signing adapters, not universal custody answers. A portable on-premises provider must still pass the same semantic proof before being enabled. GitHub App RSA signing and workload TLS keys remain on their provider-neutral boundaries; they are not implicitly moved into either result adapter. Provider audit correlation, attestation policy, automatic rotation/revocation telemetry, and issuer/enrollment integration remain outstanding. If another selected provider cannot protect ML-DSA-65 while preserving the required context, the deployment must use an approved PQC-capable HSM or isolated signing service; it must not silently downgrade the hybrid profile.
+AWS and Google Cloud KMS result signing plus AWS KMS imported GitHub App signing are separate purpose-specific adapters, not universal custody answers. A portable on-premises provider must still pass the same semantic proof before being enabled. Workload TLS keys remain on their provider-neutral boundary. Provider audit correlation, custodian/escrow approval, attestation policy, rotation/revocation telemetry, and issuer/enrollment integration remain outstanding. If another selected provider cannot protect ML-DSA-65 while preserving the required context, the deployment must use an approved PQC-capable HSM or isolated signing service; it must not silently downgrade the hybrid profile.

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/example/pqcscan/internal/app"
+	"github.com/example/pqcscan/internal/appsigning"
 )
 
 func TestCollectorBrokerVersionAndUsage(t *testing.T) {
@@ -23,7 +24,7 @@ func TestCollectorBrokerVersionAndUsage(t *testing.T) {
 
 func TestLoadConfigIsStrictBoundedAndStable(t *testing.T) {
 	body := `{
-  "schema_version":"1.0.0",
+  "schema_version":"2.0.0",
   "listen_address":"0.0.0.0:8444",
   "maximum_concurrent_requests":4,
   "server_tls":{"certificate_file":"tls.crt","private_key_file":"tls.key","client_ca_file":"ca.pem","workload_identity_file":"identities.json","lifecycle":{}},
@@ -39,7 +40,7 @@ func TestLoadConfigIsStrictBoundedAndStable(t *testing.T) {
 	if err != nil || config.ListenAddress != "0.0.0.0:8444" {
 		t.Fatalf("config=%+v error=%v", config, err)
 	}
-	if err := os.WriteFile(path, []byte(strings.Replace(body, `"schema_version":"1.0.0"`, `"schema_version":"1.0.0","private_key":"canary"`, 1)), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte(strings.Replace(body, `"schema_version":"2.0.0"`, `"schema_version":"2.0.0","private_key":"canary"`, 1)), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := loadConfig(path); err == nil || strings.Contains(err.Error(), "canary") {
@@ -50,6 +51,18 @@ func TestLoadConfigIsStrictBoundedAndStable(t *testing.T) {
 	}
 	if _, err := loadConfig(path); err == nil {
 		t.Fatal("writable configuration accepted")
+	}
+}
+
+func TestProductionMTLSExampleUsesImportedAWSKMSWithoutKeyFile(t *testing.T) {
+	config, err := loadConfig(filepath.Join("..", "..", "config", "collector-broker.mtls.example.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if config.SchemaVersion != "2.0.0" || config.Signing.Adapter != appsigning.AdapterAWSKMSImportedRSA ||
+		config.Signing.AWSKMS == nil || config.Signing.DevelopmentKeyFile != "" ||
+		config.Signing.AWSKMS.Region != "us-east-1" || config.Signing.AWSKMS.PublicKeySHA256 == "" {
+		t.Fatalf("production example lost imported KMS boundary: %+v", config.Signing)
 	}
 }
 

@@ -2,9 +2,9 @@
 
 ## Current scope
 
-`pqcscan-credential-broker` is a separate evaluation process that converts a governed, active-lease repository credential request into a short-lived GitHub App installation token. It does not scan repositories, receive jobs, sign scan results, store tokens, or connect to PostgreSQL. It authenticates independently to the control plane, which performs the tenant-scoped PostgreSQL authorization. The scanner worker never reads the GitHub App private key.
+`pqcscan-credential-broker` is a separate process that converts a governed, active-lease repository credential request into a short-lived GitHub App installation token. It does not scan repositories, receive jobs, sign scan results, store tokens, or connect to PostgreSQL. It authenticates independently to the control plane, which performs the tenant-scoped PostgreSQL authorization. The scanner worker never reads the GitHub App private key.
 
-The current `development_rsa_file` signer is deliberately not production custody. GitHub requires RS256 for App JWT authentication; PQCScan results remain independently protected by the all-of `ML-DSA-65+Ed25519-v1` profile. `AppDigestSigner` now exposes only its public RSA key and RS256 digest operation; the broker pins that public key and verifies every returned signature before using the JWT. Production must still replace the file signer with an approved non-exportable KMS/HSM/Vault/platform-keystore implementation. See `SIGNING_CUSTODY.md` and ADR 0048.
+GitHub requires RS256 for App JWT authentication; PQCScan results remain independently protected by the all-of `ML-DSA-65+Ed25519-v1` profile. `AppDigestSigner` exposes only its public RSA key and RS256 digest operation; the broker pins that public key and verifies every returned signature before using the JWT. The explicit `development_rsa_file` path remains evaluation-only. Broker schema 4.0.0 and collector-broker schema 2.0.0 now also select `aws_kms_imported_rsa` with no file fallback. The AWS adapter is built/cloud-free qualified, not live or production qualified. See `SIGNING_CUSTODY.md`, ADR 0048, and ADR 0090.
 
 ## Build and configure
 
@@ -29,7 +29,9 @@ id -g pqcscan-worker
 id -g pqcscan-credential-broker
 ```
 
-Copy `config/credential-broker.example.json` outside source control, replace every placeholder, set `listen_socket` inside the private runtime directory, and protect the active configuration. Schema 3.0.0 requires `worker_peer_identity` with the exact worker UID and primary GID. The worker's `credential_broker_socket` must name the same absolute socket, and its `credential_broker_peer_identity` must contain the exact broker UID and primary GID. Numeric values are deployment inputs, not portable defaults: obtain them from the real runtime accounts or orchestrator security context. Missing fields, unknown adapters, mismatched peers, non-Unix transports, and platforms without supported peer-credential APIs fail closed.
+Copy `config/credential-broker.example.json` outside source control, replace every placeholder, set `listen_socket` inside the private runtime directory, and protect the active configuration. Schema 4.0.0 requires `worker_peer_identity` with the exact worker UID and primary GID. The worker's `credential_broker_socket` must name the same absolute socket, and its `credential_broker_peer_identity` must contain the exact broker UID and primary GID. Numeric values are deployment inputs, not portable defaults: obtain them from the real runtime accounts or orchestrator security context. Missing fields, unknown adapters, mismatched peers, non-Unix transports, and platforms without supported peer-credential APIs fail closed.
+
+For AWS runtime custody, start from `config/credential-broker.mtls.example.json` or `config/collector-broker.mtls.example.json`. AWS mode contains only Region, immutable KMS key ARN, GitHub's base64 SHA-256 DER-SPKI fingerprint, and timeout. It forbids `development_key_file` and AWS credential fields. The key must be imported from the GitHub-generated key by a separate custodian; PQCScan never performs that ceremony. See [AWS KMS imported App operations](../deploy/aws-kms-github-app/README.md).
 
 For separated production accounts, configure both processes with the same dedicated socket-access primary GID, but different UIDs. The example values use worker UID `10001`, broker UID `10002`, and shared GID `20000`. A local developer may use their own `id -u` and `id -g` values on both sides. Do not assume container image IDs equal host IDs when user namespaces are enabled; validate the IDs observed at the shared Unix-socket boundary.
 
@@ -72,7 +74,7 @@ The evaluation broker caches installation tokens only in memory and refreshes th
 - The development RSA file is infrastructure authentication material, not target content. Target private-key bodies remain prohibited from scanner evidence and storage.
 - GitHub requests require HTTPS outside explicit loopback tests, refuse redirects, use bounded timeouts/responses, and return only generic errors.
 - A GitHub token delivered before cancellation may remain provider-valid until expiry or explicit provider revocation. Cancellation immediately denies new broker authorizations and stops normal worker use at heartbeat; production also requires provider revocation telemetry and incident controls.
-- Production still requires an approved concrete non-exportable App-signing adapter, restricted egress, immutable audit storage, key rotation/revocation operations, sandbox policy, signed images, and deployment packaging. The provider-neutral verified-signature boundary and workload-authenticated broker access are implemented.
+- The AWS KMS imported-key adapter and provider-neutral verified-signature boundary are implemented. Production still requires approved import/escrow custody, exact workload authority, restricted egress, immutable AWS/GitHub audit correlation, rotation/revocation/reimport operations, sandbox policy, released-image execution and live qualification.
 
 ## Deterministic validation
 
