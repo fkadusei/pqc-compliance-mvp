@@ -142,19 +142,19 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** qualify the authorized live signer-loss, restoration, and rotation path without provider credential issuance or development-adapter fallback",
-		"**Immediate next slice:** create one governed no-provider signer probe that reaches the broker signer only after exact collector, run, broker, tenant, and mTLS authorization, then prove loss closes and restoration/rotation recovers",
+		"**Current development edge:** add concrete provider-neutral production secret custody plus authenticated webhook-secret rotation and revocation operations without development-file fallback",
+		"**Immediate next slice:** define and implement one approved managed or on-premises secret resolver adapter behind the existing opaque-reference contract, with authenticated version activation/revocation, overlap bounds, audit correlation, denial telemetry, and cloud-free qualification",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V35.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V35.html", architecture,
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V36.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V36.html", architecture,
 		"POST-0.38.0 DEVELOPMENT EDGE",
-		"Replica pair A + B",
-		"Stale replica closure",
-		"PostgreSQL authority",
-		"Two-replica process rollout is locally qualified",
+		"Governed authority",
+		"No-token provider boundary",
+		"Restore and rotate",
+		"Authorized evaluation signer recovery is locally qualified",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
 		t.Error("current architecture must use qualified status vocabulary, not an unbounded production-ready claim")
@@ -201,7 +201,7 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"built and locally qualified through migration 018",
 		"Authenticated GitHub repository collector runner with server-selected authority, exact broker redemption, provenance, bounded egress and immutable closed coverage",
 		"Integrate concrete production webhook-secret custody with authenticated rotation, revocation telemetry and audit correlation",
-		"Qualify authorized live signer recovery, database failover, and released-image Kubernetes Service/PDB/node upgrades",
+		"Integrate approved production secret custody and authenticated rotation/revocation operations",
 		`[&quot;ArrowRight&quot;, &quot;ArrowLeft&quot;, &quot;Home&quot;, &quot;End&quot;]`,
 	)
 	forbidText(t, name, architecture,
@@ -218,7 +218,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V35.html",
+			"CURRENT_ARCHITECTURE_V36.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -269,6 +269,27 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	)
 }
 
+func TestCurrentArchitectureLegendContract(t *testing.T) {
+	root := repositoryRoot(t)
+	status := readFile(t, root, "docs/STATUS.md")
+	currentPattern := regexp.MustCompile(`\[Current Architecture V[0-9]+\]\((CURRENT_ARCHITECTURE_V[0-9]+\.html)\)`)
+	match := currentPattern.FindStringSubmatch(status)
+	if len(match) != 2 {
+		t.Fatal("docs/STATUS.md must link one versioned current architecture")
+	}
+	architecture := readFile(t, root, filepath.Join("docs", match[1]))
+	requireText(t, match[1], architecture,
+		"Architecture status legend",
+		"Green border:",
+		"built and repository-tested",
+		"Yellow border:",
+		"locally qualified or evaluation-only boundary",
+		"Gray border:",
+		"planned or next development work",
+		"Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture",
+	)
+}
+
 func TestRepositorySkillsAreCompleteAndBounded(t *testing.T) {
 	root := repositoryRoot(t)
 	skills := map[string][]string{
@@ -276,6 +297,8 @@ func TestRepositorySkillsAreCompleteAndBounded(t *testing.T) {
 			"name: pqc-change-governance",
 			"## Establish authority",
 			"## Preserve invariants",
+			"CURRENT_ARCHITECTURE_VXX.html",
+			"visible legend",
 			"$pqc-release-validation",
 		},
 		".agents/skills/pqc-release-validation/SKILL.md": {

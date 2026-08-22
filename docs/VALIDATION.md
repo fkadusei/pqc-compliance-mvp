@@ -1,5 +1,25 @@
 # Validation Record
 
+## Unreleased authorized no-provider signer recovery — 2026-08-21
+
+The real generated-certificate API/broker topology now creates one unique governed repository-collector authority through existing PostgreSQL contracts after both long-running collectors are stopped. A strict loopback server accepts only the exact bounded RS256 App JWT, App issuer, provider repository ID, and `contents:read`, records one integer count, returns `503`, and never returns a credential.
+
+The live gate passed and verified:
+- an altered run ID receives the broker's fixed authorization denial and leaves provider count at zero,
+- valid exact authority traverses collector-to-broker mTLS, broker-to-API mTLS, PostgreSQL authorization, signing, internal RSA verification, and strict provider request construction,
+- baseline signing reaches the denial server once and returns only the fixed `issuer_unavailable` broker response,
+- removing the evaluation key returns the same closed error and leaves the count unchanged,
+- restoration and atomic rotation each reach the denial server on the next request without broker restart,
+- the fixture run closes with fixed failed coverage before collectors restart,
+- restarted collectors create no extra provider request, and
+- logs and responses contain no private-key, token, JWT, provider body, or evaluation credential material.
+
+Focused helper tests reject unsafe authority-output directories, overwrite attempts, JWT algorithm/claim ambiguity, extra fields, excessive lifetime, repository substitution, multiple repositories, permission broadening, and unknown token-request fields. An explicit limitation remains: the fixture uses direct test-only PostgreSQL store contracts rather than administrator HTTP routes, and the denial server is not GitHub.
+
+The proportional closeout passed `make test-authorized-signer-recovery`, an uncached PostgreSQL migration/integration lifecycle, `make test-signing-custody`, `make test-governance`, `make test-local`, `make test-discovery`, `make test-platform-builds`, `make test-workload-identity`, `make test-certificate-lifecycle`, helper unit/adversarial tests and builds, `go vet ./...`, `go mod tidy -diff`, shell syntax validation, and `git diff --check`. Listener-dependent and Docker/PostgreSQL gates ran with explicit local permission. Managed-provider live gates remain opt-in and were not run because this slice deliberately uses no cloud or GitHub authority.
+
+This is local evaluation qualification of `development_rsa_file` through the real authorized path. It is not non-exportable production custody, live GitHub qualification, provider token issuance/revocation, external audit correlation, released-image execution, or production qualification. ADR 0086 records the boundary.
+
 ## Unreleased two-replica rolling restart and enrollment drift closure — 2026-08-21
 
 The disposable normal-service gate now runs two real controller, collector, and collector-broker processes with independent ECDSA P-384 certificates for each exact governed SPIFFE role. The enrollment projector publishes only two fingerprints per role. It replaces B with C and A with D one side at a time.
