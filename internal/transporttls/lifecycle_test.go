@@ -11,6 +11,7 @@ import (
 	"errors"
 	"io"
 	"math/big"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -80,6 +81,19 @@ type lifecycleAuthority struct {
 	certificate *x509.Certificate
 	privateKey  ed25519.PrivateKey
 	pool        *x509.CertPool
+}
+
+func newLocalUnstartedTLSServer(t *testing.T, handler http.Handler, tlsConfig *tls.Config) *httptest.Server {
+	t.Helper()
+	listener, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewUnstartedServer(handler)
+	server.Listener = listener
+	server.TLS = tlsConfig
+	server.StartTLS()
+	return server
 }
 
 func newLifecycleAuthority(t *testing.T, now time.Time, serial int64) lifecycleAuthority {
@@ -196,16 +210,14 @@ func TestLifecycleRotatesClientServerAndTrustMaterialAtomically(t *testing.T) {
 		t.Fatal(err)
 	}
 	var observedSerial atomic.Int64
-	server := httptest.NewUnstartedServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+	server := newLocalUnstartedTLSServer(t, http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		if request.TLS == nil || len(request.TLS.VerifiedChains) == 0 || len(request.TLS.PeerCertificates) == 0 {
 			http.Error(writer, "missing identity", http.StatusUnauthorized)
 			return
 		}
 		observedSerial.Store(request.TLS.PeerCertificates[0].SerialNumber.Int64())
 		writer.WriteHeader(http.StatusNoContent)
-	}))
-	server.TLS = serverTLS
-	server.StartTLS()
+	}), serverTLS)
 	defer server.Close()
 	transport, err := NewLifecycleHTTPTransport(clientManager)
 	if err != nil {

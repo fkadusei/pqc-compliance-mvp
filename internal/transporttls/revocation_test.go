@@ -9,7 +9,6 @@ import (
 	"errors"
 	"math/big"
 	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"sync"
@@ -80,11 +79,9 @@ func TestRevocationLifecycleRejectsRevokedClientAndWrongIssuer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	server := httptest.NewUnstartedServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+	server := newLocalUnstartedTLSServer(t, http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 		writer.WriteHeader(http.StatusNoContent)
-	}))
-	server.TLS = serverTLS
-	server.StartTLS()
+	}), serverTLS)
 	defer server.Close()
 
 	clientConfig := lifecycleClientConfig(authority, clientCertificate)
@@ -140,11 +137,9 @@ func TestRevocationLifecycleAllowsNoCertificateAndFailsClosedAfterStaleness(t *t
 	if err != nil {
 		t.Fatal(err)
 	}
-	server := httptest.NewUnstartedServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+	server := newLocalUnstartedTLSServer(t, http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 		writer.WriteHeader(http.StatusNoContent)
-	}))
-	server.TLS = serverTLS
-	server.StartTLS()
+	}), serverTLS)
 	defer server.Close()
 
 	unauthenticatedTLS := &tls.Config{MinVersion: tls.VersionTLS13, RootCAs: authority.pool, ServerName: "localhost"} // #nosec G402 -- exact test trust.

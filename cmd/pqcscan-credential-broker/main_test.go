@@ -7,6 +7,7 @@ import (
 	"crypto/x509"
 	"encoding/json"
 	"encoding/pem"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -22,10 +23,22 @@ import (
 	"github.com/example/pqcscan/internal/worker"
 )
 
+func newLocalHTTPServer(t *testing.T, handler http.Handler) *httptest.Server {
+	t.Helper()
+	listener, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewUnstartedServer(handler)
+	server.Listener = listener
+	server.Start()
+	return server
+}
+
 func testControlPlaneConfig(t *testing.T) controlPlaneConfig {
 	t.Helper()
 	token := strings.Repeat("b", 32)
-	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+	server := newLocalHTTPServer(t, http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		if request.URL.Path != "/v1/credential-broker/repository-authorizations" || request.Header.Get("Authorization") != "Bearer "+token {
 			http.Error(writer, "forbidden", http.StatusForbidden)
 			return
@@ -154,7 +167,7 @@ func TestBuildHandlerAcceptsGovernedEvaluationConfiguration(t *testing.T) {
 	if err := os.WriteFile(keyPath, pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key)}), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	server := httptest.NewServer(http.NotFoundHandler())
+	server := newLocalHTTPServer(t, http.NotFoundHandler())
 	defer server.Close()
 	config := fileConfig{
 		MaximumConcurrentRequests: 2,
@@ -230,7 +243,7 @@ func TestWorkerClientToBrokerToGitHubIssuerLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	token := "ghs_end-to-end-installation-token"
-	provider := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+	provider := newLocalHTTPServer(t, http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		if request.URL.Path != "/app/installations/42/access_tokens" || !strings.HasPrefix(request.Header.Get("Authorization"), "Bearer ") {
 			http.Error(writer, "invalid request", http.StatusBadRequest)
 			return
