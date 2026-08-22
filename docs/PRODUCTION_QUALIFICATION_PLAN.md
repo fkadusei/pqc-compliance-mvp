@@ -1,0 +1,180 @@
+# PQCScan production qualification plan
+
+## Purpose and status
+
+This is the master plan for testing PQCScan against approved production-representative infrastructure. It is executable guidance for future qualification; it is not evidence that any provider or platform has passed. Current capability status remains in [Status](STATUS.md), and completed evidence remains in [Validation](VALIDATION.md).
+
+Production qualification is granted per exact deployment profile, provider, region, platform version, cryptographic profile, and release digest. A pass in one environment does not automatically qualify another.
+
+## Non-negotiable qualification rules
+
+- Use an isolated non-production qualification environment first.
+- Use temporary workload identity. Never place long-lived credentials, private keys, secret values, tokens, JWTs, raw provider bodies, or private evidence in commands, CI logs, screenshots, tickets, or evidence packages.
+- Use immutable resource identifiers, image digests, chart versions, policy digests, key versions, configuration schema versions, and source commits.
+- Run positive, negative, substitution, revocation, expiry, concurrency, quota, outage, recovery, upgrade, and rollback tests.
+- Correlate application events to provider/platform audit identifiers without recording secret material.
+- Unknown, partial, skipped, blocked, stale, or incomparable evidence cannot pass.
+- A cloud-free, mock, dry-run, rendered-manifest, or cross-build pass is prerequisite evidence—not production qualification.
+- Every production-qualified claim requires independent security approval and an operations owner.
+
+## Roles and separation of duties
+
+| Role | Responsibilities |
+|---|---|
+| Qualification owner | Defines scope, schedule, assets, success criteria, and final evidence package |
+| Platform operator | Provisions the exact test environment and executes approved operational changes |
+| Security reviewer | Reviews identity, network, storage, cryptography, secret custody, and negative tests |
+| Audit reviewer | Correlates PQCScan events with provider/platform audit records |
+| Recovery lead | Executes outage, failover, backup/restore, rollback, and incident drills |
+| Independent approver | Reviews evidence and grants or rejects the exact qualification claim |
+
+The same person should not provision unrestricted authority, execute every test, and independently approve the result.
+
+## Entry criteria
+
+Do not begin live qualification until all applicable items are recorded:
+
+- approved environment/account/project/cluster/region and data classification;
+- exact source commit, release tag, OCI image digests, SBOM and provenance references;
+- approved infrastructure plan and change window;
+- temporary workload identities and least-privilege policies;
+- immutable KMS/Vault/GitHub/database/platform resource identifiers;
+- expected DNS, egress, ingress, storage, RuntimeClass/SCC and network-policy behavior;
+- rollback and emergency revocation authority;
+- audit-log access and retention;
+- cost/quota limits and named incident contacts;
+- cloud-free release gates passing from the same commit; and
+- an evidence directory created from [the evidence template](PRODUCTION_QUALIFICATION_EVIDENCE_TEMPLATE.md).
+
+## Qualification domains
+
+| Domain | Runbook | Current preparation |
+|---|---|---|
+| AWS KMS result signing | [AWS KMS qualification](AWS_KMS_QUALIFICATION.md) | Adapter, IaC and live gate built; live evidence pending |
+| Google Cloud KMS result signing | [Google Cloud KMS qualification](GOOGLE_CLOUD_KMS_QUALIFICATION.md) | Adapter, Terraform and live gate built; live evidence pending |
+| Vault webhook custody | [Vault live qualification](qualification/VAULT_WEBHOOK_LIVE_QUALIFICATION.md) | Resolver and cloud-free gate built; live evidence pending |
+| GitHub App, repository and webhook | [GitHub live qualification](qualification/GITHUB_LIVE_QUALIFICATION.md) | Contracts/local denial and recovery built; live evidence pending |
+| Kubernetes and OpenShift | [Platform qualification](qualification/KUBERNETES_OPENSHIFT_QUALIFICATION.md) | Helm/release/local admission built; production platform evidence pending |
+| PostgreSQL HA and recovery | [PostgreSQL qualification](qualification/POSTGRES_HA_QUALIFICATION.md) | Single-node stop/start locally qualified; HA evidence pending |
+| OIDC and SAML | [Identity qualification](qualification/OIDC_SAML_QUALIFICATION.md) | Planned; implementation must exist before execution |
+| Workload PKI/SPIFFE | [Workload PKI qualification](qualification/WORKLOAD_PKI_QUALIFICATION.md) and [operations](WORKLOAD_IDENTITY_OPERATIONS.md) | Local CSI/renewal/revocation evidence retained; approved issuer pending |
+| Release and admission | [Release resources](../deploy/release/README.md) and [Helm packaging](../deploy/helm/README.md) | Signed development releases/local admission retained; production controller approval pending |
+| Air-gapped deployment | [Air-gapped qualification](qualification/AIR_GAPPED_QUALIFICATION.md) | Runbook prepared; mirror/offline trust evidence pending |
+
+## Required execution sequence
+
+### Phase 0: Reproduce the release baseline
+
+Run from the exact commit and record uncached outcomes:
+
+```bash
+make test-governance
+make test-local
+make test-platform-builds
+make test-signing-custody
+make test-workload-identity
+make test-certificate-lifecycle
+make test-deployment-policy
+make test-helm-package
+make test-release-policy
+```
+
+Add `make postgres-migrate` and `make postgres-test` against a disposable database when persistence/API behavior is in scope. Record skipped opt-in tests separately.
+
+### Phase 1: Establish identity and network denial
+
+1. Prove administrator, workload, provider and database identities are distinct.
+2. Prove wrong tenant, role, certificate, audience, issuer, repository, key, secret reference and service account are denied.
+3. Prove default-deny ingress/egress and exact DNS/provider endpoints.
+4. Prove plaintext, ambient proxy, redirects, wildcard authority and credential fallback are denied.
+5. Correlate every expected denial with fixed application telemetry and provider audit identifiers.
+
+### Phase 2: Execute positive provider paths
+
+Use the domain runbooks to exercise exact approved resources. Verify provider output locally whenever possible. Record resource version, operation IDs, latency, quota consumption and audit event IDs. Do not retain raw signatures, tokens, secrets or payloads unless the approved evidence policy explicitly permits safe public material.
+
+### Phase 3: Rotation, revocation and downgrade
+
+Exercise new-key/new-secret/new-certificate overlap, old-authority removal, emergency revocation, expired identity, disabled key/version, wrong algorithm/profile, rollback attempt, stale configuration and unknown version. Confirm no fallback and no old issuance after the cutoff.
+
+### Phase 4: Failure and recovery
+
+Exercise API, database, provider, signer, broker, node, pod, network, DNS and audit-sink loss as applicable. Verify liveness/readiness separation, bounded retries, no empty success, no duplicate work, no broadened authority, and deterministic recovery.
+
+### Phase 5: Upgrade and rollback
+
+Upgrade one replica/component at a time using immutable artifacts. Verify schema/profile compatibility, PDB/topology behavior, enrollment overlap, connection draining, job/run continuity and rollback limits. Cryptographic or storage migrations must use their approved forward/rollback procedure; irreversible changes require explicit approval.
+
+### Phase 6: Capacity and endurance
+
+Test expected and peak webhook, scan, lease, result, database, KMS, Vault and audit throughput. Retain throttling, queue depth, latency percentiles, resource ceilings, cost and saturation behavior. Failures must remain closed and bounded.
+
+### Phase 7: Evidence review and approval
+
+The qualification owner assembles the evidence package. Security, audit and recovery reviewers sign their sections. The independent approver records one of:
+
+- `APPROVED` for the exact declared scope;
+- `CONDITIONALLY_APPROVED` with explicit expiry and compensating controls; or
+- `REJECTED` with blocking findings.
+
+Only `APPROVED` may update project status to production qualified.
+
+## Mandatory evidence package
+
+Use [PRODUCTION_QUALIFICATION_EVIDENCE_TEMPLATE.md](PRODUCTION_QUALIFICATION_EVIDENCE_TEMPLATE.md). At minimum retain:
+
+- scope, environment, region, platform/provider versions and deployment profile;
+- commit, release, image/chart/policy/schema/crypto-profile identities;
+- approved IaC plan and effective least-privilege policies;
+- sanitized commands and pass/fail summaries;
+- negative-test and denial results;
+- rotation/revocation and recovery timelines;
+- audit-event identifiers and correlation table;
+- performance, quota and cost observations;
+- deviations, residual risks and expiry/retest date;
+- proof that secrets/private keys/raw payloads were excluded; and
+- named operator, security, audit, recovery and independent approvals.
+
+Store the package in the approved immutable evidence system, not in this source repository when it contains restricted operational metadata.
+
+## Stop conditions
+
+Stop the qualification immediately if:
+
+- a secret, token, private key, raw provider body or private scan evidence enters output;
+- wrong tenant/role/resource authority succeeds;
+- unknown, stale, failed or partial evidence is reported as success/GREEN;
+- fallback activates after secure-provider failure;
+- duplicate work or mutable history appears;
+- revocation/expiry is ignored;
+- audit correlation is unavailable for a privileged operation;
+- rollback would destroy required verification/decryption authority; or
+- cost, quota, safety or change-window bounds are exceeded.
+
+Preserve safe diagnostics, revoke temporary authority, return the environment to its approved baseline, and record the failed attempt.
+
+## Requalification triggers
+
+Re-run the affected domain and integration phases after changes to:
+
+- product release, image digest, chart, RuntimeClass/SCC, CNI or admission controller;
+- cloud account/project/region, provider version, KMS/Vault/GitHub resource or IAM policy;
+- certificate issuer, trust domain, cryptographic profile, key/secret version or revocation mechanism;
+- PostgreSQL major version, topology, storage, backup/restore or failover configuration;
+- OIDC/SAML issuer, audience, claims mapping, MFA/session policy or directory source;
+- schema, migration, policy/rules bundle, evidence format or compatibility window; or
+- audit, observability, retention, egress or incident-response control.
+
+Emergency patches require retrospective qualification within the approved exception window.
+
+## Current documentation gaps
+
+The runbooks are ready to drive future testing, but execution remains blocked by unavailable approved infrastructure and several unbuilt production features. In particular:
+
+- OIDC/SAML must be implemented before its runbook can execute end to end;
+- webhook-secret activation/revocation operations are the current development edge;
+- live Vault, GitHub, AWS and Google provider evidence is not retained;
+- production Kubernetes/OpenShift, PostgreSQL failover and air-gap evidence is not retained; and
+- independent production approval has not occurred.
+
+These are blockers to production qualification, not blockers to continuing cloud-free development.

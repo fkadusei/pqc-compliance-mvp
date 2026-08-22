@@ -25,6 +25,8 @@ Before changing code, schemas, infrastructure, security boundaries, architecture
 
 A slice is complete only when implementation, schemas, migrations, tests, threat boundaries, documentation, status language, TODO state, and architecture agree. Run `make test-governance` plus the proportional gates selected by the release-validation skill. Record limitations and production qualifications separately from completed implementation.
 
+Production qualification claims must follow `docs/PRODUCTION_QUALIFICATION_PLAN.md`, use `docs/PRODUCTION_QUALIFICATION_EVIDENCE_TEMPLATE.md`, retain the applicable live runbook evidence, and receive independent approval for the exact deployment profile. A prepared runbook is not evidence.
+
 # AWS guidance
 
 - Prefer the AWS MCP Server for AWS interactions — it provides sandboxed

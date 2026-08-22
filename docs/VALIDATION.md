@@ -1,5 +1,13 @@
 # Validation Record
 
+## Unreleased production qualification documentation — 2026-08-22
+
+The repository now contains a master future qualification sequence, a reusable restricted evidence template, and domain runbooks for live Vault webhook custody, GitHub collection/webhooks, Kubernetes/OpenShift, PostgreSQL HA, workload PKI/external CAs, OIDC/SAML, and air-gapped deployment. The procedures require immutable scope, least-privilege denials, rotation/revocation, audit correlation, outage/recovery, upgrade/rollback, capacity/cost evidence, secret-safety attestation, explicit stop conditions, requalification triggers, and independent approval.
+
+This is documentation and governance preparation only. No approved live Vault, GitHub, Kubernetes/OpenShift, PostgreSQL HA, OIDC/SAML, AWS KMS, or Google Cloud KMS environment was accessed, and no production qualification is claimed. The current architecture remains V38 because no runtime component, data flow, trust boundary, schema, cryptographic format, or capability status changed.
+
+The proportional closeout passed `make test-governance`, `make test-local`, `make test-platform-builds`, `go vet ./...`, `go mod tidy -diff`, and `git diff --check`. The first sandboxed `make test-local` attempt could not bind temporary localhost TCP/Unix sockets; the same uncached suite passed with approved local-listener permission. No PostgreSQL or live-provider gate was run because this slice changes no runtime, schema, migration, cryptographic format, provider adapter or deployment manifest and deliberately accesses no external infrastructure.
+
 ## Unreleased Vault KV v2 webhook secret resolver — 2026-08-22
 
 The concrete `vault_kv_v2_cert` adapter now implements `WebhookSecretResolver` through exact operator mappings and Vault certificate authentication. API configuration contains no Vault token or webhook secret and cannot enable plaintext or development fallback for this adapter.

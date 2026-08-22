@@ -130,4 +130,4 @@ Production should prefer issuer adapters backed by non-exportable keys or platfo
 
 ## Remaining production work
 
-This slice provides provider-neutral refresh and reload, overlap, revocation distribution from the local registry, bounded failure handling, and local tests. It does not provide an issuer, authenticated enrollment administration, fleet rollout status, CRL/OCSP processing, key attestation, compromise drills, or immutable identity audit. Those remain required production integrations and operational controls.
+This slice provides provider-neutral refresh and reload, overlap, public CRL consumption, revocation distribution from the local registry, bounded failure handling, and local tests. It does not provide an issuer, authenticated enrollment administration, monotonic authenticated CRL distribution, OCSP, fleet rollout status, key attestation, production compromise drills, or immutable identity audit. Those remain required production integrations and operational controls. Execute the future [workload PKI qualification runbook](qualification/WORKLOAD_PKI_QUALIFICATION.md) for each approved issuer/platform profile.

@@ -43,6 +43,8 @@ For trust-boundary changes, verify wrong tenant/actor/runner, replay, changed id
 
 For a production qualification claim, require real approved provider/platform evidence, least-privilege denial tests, audit correlation, rotation/revocation, throttling/quota behavior, recovery/upgrade behavior, retained immutable references, and independent approval.
 
+Use `docs/PRODUCTION_QUALIFICATION_PLAN.md` as the execution sequence, copy `docs/PRODUCTION_QUALIFICATION_EVIDENCE_TEMPLATE.md` into the approved restricted evidence system, and execute every applicable `docs/qualification/` runbook. A runbook, scaffold, planned command, blocked test, or incomplete evidence package cannot support a production-qualified claim.
+
 ## Report accurately
 
 Record commands and outcomes in `docs/VALIDATION.md` when the repository's verified boundary changes. Separate:
@@ -54,4 +56,3 @@ Record commands and outcomes in `docs/VALIDATION.md` when the repository's verif
 - required live qualifications.
 
 Do not report a skipped, cached-only, unrun, or environment-blocked gate as successful.
-
