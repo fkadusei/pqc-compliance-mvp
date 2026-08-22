@@ -13,6 +13,9 @@
 - Added an exact governed no-provider signer-recovery phase: altered authority is denied before signing, valid authority reaches a strict loopback denial server, signer loss stops before provider access, and restoration/rotation recover without broker restart or token issuance.
 - Added strict test-only governance-fixture and denial-server helpers with private atomic authority output, exact RS256/repository/read-scope validation, adversarial tests, and secret-safe fixed output.
 - Added ADR 0086 and Current Architecture V36. V36 introduces a required legend explaining green, yellow, and gray box borders; governance now requires this legend in future current-architecture snapshots.
+- Added the versioned product cryptographic-use catalog with authority, profile/schema, algorithm state, replacement boundary, migration plan, downgrade behavior, and production source mappings.
+- Added a Go import gate that fails when new production code imports standard cryptography, `x/crypto`, or CIRCL without a reviewed catalog mapping; unsafe catalog mutations and tenant-selected/fallback behavior fail closed.
+- Added the crypto-agility contract, ADR 0087, backlog item `PQC-041`, and Current Architecture V37 while retaining fixed enrollment-fingerprint and provider-protocol algorithms as explicit migration debt rather than overstating replaceability.
 - Added ADR 0084 and Current Architecture V33. PostgreSQL stop/start is locally qualified; failover, in-flight work, broker/signer recovery, HA, and production operations remain open.
 
 - Credential broker GitHub App signing is now recovery-capable in the evaluation flow: development key files are reloaded on each signing call, JWT verification is rechecked against the freshest signer public key, and key unavailability is fail-closed with clean recovery after restoration or rotation.

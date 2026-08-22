@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PQCScan Current Architecture V37</title>
+  <style>
+    :root{color-scheme:dark;--bg:#08111f;--p:#102039;--b:#35c985;--l:#f3bc4c;--n:#7f91a8;--t:#eef6ff}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:15px/1.45 system-ui}.w{max-width:1200px;margin:auto;padding:30px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:20px}.box{background:var(--p);border:1px solid #2d496c;border-radius:12px;padding:16px}.built{border-top:4px solid var(--b)}.local{border-top:4px solid var(--l)}.next{border-top:4px solid var(--n)}.flow{margin:18px 0;padding:14px;border:1px solid #3e628e;border-radius:12px;text-align:center}.guard{background:#211a0b;border-color:#78591e}.muted{color:#afbed0}.legend{display:flex;flex-wrap:wrap;gap:10px 20px;margin:16px 0;padding:12px 14px;background:#0d1b2e;border:1px solid #2d496c;border-radius:10px}.legend span{display:flex;align-items:center;gap:8px}.swatch{width:18px;height:6px;border-radius:4px;display:inline-block}.swatch.green{background:var(--b)}.swatch.yellow{background:var(--l)}.swatch.gray{background:var(--n)}@media(max-width:800px){.grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+<main class="w">
+  <h1>PQCScan Current Architecture V37</h1>
+  <p><strong>POST-0.38.0 DEVELOPMENT EDGE</strong></p>
+  <p class="muted">PQCScan now enforces a versioned inventory and replacement contract for cryptography used by the product itself.</p>
+  <aside class="legend" aria-label="Architecture status legend">
+    <span><i class="swatch green"></i><strong>Green border:</strong> built and repository-tested</span>
+    <span><i class="swatch yellow"></i><strong>Yellow border:</strong> locally qualified or evaluation-only boundary</span>
+    <span><i class="swatch gray"></i><strong>Gray border:</strong> planned or next development work</span>
+  </aside>
+  <p class="muted">Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture.</p>
+  <section class="grid">
+    <article class="box built"><h2>Versioned crypto catalog</h2><p>Eleven product use cases record authority, profile/schema, algorithms, state, owner, replacement seam, migration, downgrade behavior, and source files.</p></article>
+    <article class="box built"><h2>Production source gate</h2><p>New Go files or new cryptographic import paths in mapped files fail governance until explicitly allowlisted by a reviewed use case.</p></article>
+    <article class="box built"><h2>Closed selection</h2><p>Tenant and target algorithm selection are forbidden. Unknown product algorithms fail closed and fallback is always none.</p></article>
+  </section>
+  <div class="flow">new cryptographic dependency → source import detected → registered use case required<br>use case → authority + profile + algorithm state + schema + replacement boundary + migration plan<br>new profile → qualify → dual-read/all-of where required → server activation → stop old issuance → bounded verification → retirement</div>
+  <section class="grid">
+    <article class="box built"><h2>Product-controlled profiles</h2><p>Content digests and result signatures already use closed algorithm-labelled registries and versioned profiles.</p></article>
+    <article class="box local"><h2>Protocol-constrained profiles</h2><p>GitHub RS256/HMAC, Git object IDs, OCI SHA-256, and Sigstore remain isolated external protocol requirements with explicit exit plans.</p></article>
+    <article class="box local"><h2>Known migration debt</h2><p>The `certificate_sha384` schema and ECDSA P-384 deployment profile require versioned successor rollouts; they cannot be relabelled in place.</p></article>
+  </section>
+  <section class="box guard" style="margin-top:16px"><h2>Enforced boundary</h2><p>The catalog is governance metadata and dependency coverage, not a universal runtime crypto provider. It changes no active algorithm, key, wire schema, stored record, posture decision, or provider adapter in this slice.</p></section>
+  <section class="grid">
+    <article class="box next"><h2>Next 1: Production secret custody</h2><p>Add an approved managed or on-premises resolver with authenticated activation, revocation, overlap, telemetry, and audit.</p></article>
+    <article class="box next"><h2>PQC-041: Enrollment schema v2</h2><p>Add algorithm-labelled workload fingerprints with bounded dual publication/read and explicit v1 retirement.</p></article>
+    <article class="box next"><h2>PQC-041: Successor profiles</h2><p>Qualify workload certificate/transport successors and operational activation/deprecation for every registered use case.</p></article>
+  </section>
+  <p class="muted">The crypto-agility catalog and Go source gate are built. Complete runtime migrations and production-provider qualifications remain open under PQC-041.</p>
+</main>
+</body>
+</html>

@@ -28,6 +28,7 @@ Require a schema version or migration plan when stored or transmitted contracts 
 - Derive tenant, actor, policy, rules, owner, execution, credential, and network authority from authenticated governance state.
 - Keep collectors read-only, bounded, cancellable, provenance-aware, and modular.
 - Preserve strict parsing, root containment, SSRF/egress controls, RLS, replay/idempotency, chronology, and closed errors.
+- Register every new product cryptographic use in `internal/cryptoagility` with a versioned profile, source mapping, replacement boundary, migration plan, downgrade closure, and no tenant-selected fallback.
 - Preserve the local/cloud-free path and provider-neutral interfaces.
 
 Stop and surface the conflict when a requested change would violate the charter or broaden authority beyond the request.

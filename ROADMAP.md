@@ -77,6 +77,7 @@
 - Enterprise policy management is tracked in `BACKLOG.md` as `PQC-026` through `PQC-031`: lifecycle APIs, deterministic composition, assignments/exceptions, signed offline distribution, impact preview, and curated policy packs.
 - Cryptographic-store inventory is tracked as `PQC-032` through `PQC-036`: provider-neutral observations, public TrustStores, opaque/in-place KeyStores, native Windows certificate/CNG/CSP collection, relationships, and continuous change detection.
 - Standards interoperability is tracked as `PQC-037` through `PQC-040`: CycloneDX CBOM export, SARIF export/CI decisions, governed export envelopes, and individually reviewed additional projections.
+- Complete product crypto agility is tracked as `PQC-041`: the executable catalog and source-import gate are built; algorithm-labelled enrollment schema migration, successor transport/certificate profiles, and operational activation/deprecation evidence remain.
 
 ## Enterprise evolution
 

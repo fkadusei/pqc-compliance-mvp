@@ -1,16 +1,17 @@
 # Current project status
 
-**As of:** 2026-08-21
+**As of:** 2026-08-22
 **Source version:** `0.38.0`
-**Implementation baseline:** authenticated discovery lifecycle, signed image admission, exact enrollment projection, normal mTLS traffic, live CSI renewal, locally qualified API/broker client-certificate revocation, API/PostgreSQL outage recovery, collector-broker process recovery, two-replica rolling identity replacement, and authorized evaluation signer recovery
+**Implementation baseline:** deterministic scanning/policy, enforced cryptographic-use inventory and source gate, authenticated discovery lifecycle, signed image admission, exact enrollment projection, normal mTLS traffic, live CSI renewal, locally qualified API/broker client-certificate revocation, API/PostgreSQL outage recovery, collector-broker process recovery, two-replica rolling identity replacement, and authorized evaluation signer recovery
 **Current development edge:** add concrete provider-neutral production secret custody plus authenticated webhook-secret rotation and revocation operations without development-file fallback
 **Immediate next slice:** define and implement one approved managed or on-premises secret resolver adapter behind the existing opaque-reference contract, with authenticated version activation/revocation, overlap bounds, audit correlation, denial telemetry, and cloud-free qualification
 
-This file is the canonical plain-language status summary. See [Project charter](PROJECT_CHARTER.md) for status vocabulary, [Current Architecture V36](CURRENT_ARCHITECTURE_V36.html) for the compact synchronized data flow and color legend, and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html) for the four-view system, native scan, imported evidence, and current-status companion. V3 through V35 remain historical snapshots.
+This file is the canonical plain-language status summary. See [Project charter](PROJECT_CHARTER.md) for status vocabulary, [Current Architecture V37](CURRENT_ARCHITECTURE_V37.html) for the compact synchronized data flow and color legend, [Cryptographic agility](CRYPTO_AGILITY.md) for the algorithm replacement contract, and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html) for the four-view system, native scan, imported evidence, and current-status companion. V3 through V36 remain historical snapshots.
 
 ## Built and tested
 
-- Versioned project charter, canonical status and traceability, mandatory repository guidance, two repository-local workflow skills, synchronized versioned current-architecture diagrams, decomposed qualification TODOs, and an automated CI/Make drift gate.
+- Versioned project charter, canonical status and traceability, mandatory repository guidance, two repository-local workflow skills, synchronized versioned current-architecture diagrams with legends, decomposed qualification TODOs, and an automated CI/Make drift gate.
+- Versioned product crypto-agility catalog with eleven current use cases, closed authority/selection/algorithm states, replacement and migration requirements, defensive-copy validation, and a production-source import gate. New Go cryptographic dependencies fail governance until registered. Fixed workload-fingerprint and provider-protocol algorithms remain explicit `PQC-041` migration debt.
 - Go CLI, reusable repository/TLS engine, normalized findings, CBOM, JSON/HTML reports, and optional SQLite history/comparison.
 - Bounded semantic repository detection for Python, Go, Java, JavaScript/TypeScript, C/C++, and C#/.NET with safe fallbacks.
 - Public-certificate and explicit TLS inventory with private-key exclusion, SSRF controls, and coverage-aware failure reporting.
@@ -60,6 +61,7 @@ This file is the canonical plain-language status summary. See [Project charter](
 ## Production qualification still required
 
 - Production OIDC/SAML user identity, approved workload issuer/enrollment, non-exportable App/TLS/on-premises result custody, and identity/key revocation telemetry.
+- Completion of `PQC-041` algorithm-labelled enrollment migration, successor transport/certificate profiles, and operational cryptographic activation/deprecation qualification.
 - Live AWS and Google Cloud KMS denial, throttling, wrong-region/version, rotation, audit-correlation, latency, quota, and cost evidence.
 - Kubernetes and OpenShift RuntimeClass/SCC/storage/CNI/egress, controller HA, upgrade, recovery, and air-gap trust qualification.
 - Authenticated observability, immutable operational audit correlation, production controller distribution, and independent release approval.
@@ -89,6 +91,7 @@ Production-worker qualification continues as a separate evidence track and does 
 - Enterprise policy lifecycle, deterministic composition/precedence, assignments, expiring exceptions, impact preview, and curated regional/industry packs (`PQC-026`–`PQC-031`).
 - TrustStore, opaque KeyStore, native Windows certificate/CNG/CSP, store-relationship, and continuous-change collectors (`PQC-032`–`PQC-036`).
 - CycloneDX CBOM and SARIF exports, governed export envelopes, and individually reviewed additional format projections (`PQC-037`–`PQC-040`). Existing SARIF and CycloneDX support is bounded partial import, not export.
+- Complete runtime crypto-agility migrations and deprecation operations beyond the built catalog/source gate (`PQC-041`).
 - Deterministic remediation planning and impact simulation.
 - Controlled remediation execution with production write authority.
 - Windows named-pipe credential-broker transport and real Windows adversarial CI.

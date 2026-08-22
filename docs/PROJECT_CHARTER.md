@@ -23,7 +23,7 @@ When two authoritative documents conflict, stop the affected change, preserve th
 - Tenant identity, actor identity, policy, rules, execution mode, owner, credentials, and network authority come from authenticated governance state, never untrusted scan targets or provider event bodies.
 - The CLI and deterministic engine remain usable without the hosted control plane. SaaS, dedicated, BYOC, on-premises, air-gapped, connector, and CI profiles share versioned contracts.
 - Native scans and imported evidence retain distinct acquisition, trust, visibility, and source provenance. Partial external evidence cannot claim an equivalent native GREEN.
-- Cryptographic formats and provider contracts remain algorithm-labelled, versioned, crypto-agile, downgrade-resistant, and fail closed on unknown algorithms.
+- Every cryptographic use by PQCScan is registered and tied to an algorithm-labelled versioned profile, authority source, replacement boundary, and migration plan. Algorithms are never tenant- or target-selected; unknown product algorithms fail closed, and compatibility cannot silently restore old issuance.
 - Scanner components remain modular and loosely coupled through strict schemas and interfaces. Collector observations do not directly become compliance decisions.
 - PostgreSQL remains the first hosted system of record and job queue. New infrastructure dependencies require demonstrated need and an ADR.
 - Assets retain stable identity, a person owner with an email where governance requires one, platform context, provenance, and immutable historical state.
@@ -67,4 +67,3 @@ Before completion:
 ## Definition of done
 
 A development slice is done only when its code, schemas, migrations, tests, security boundaries, documentation, status language, TODO state, and architecture representation agree. External deployment or live-provider work is done only when the approved qualification evidence is retained and the status is explicitly updated.
-
