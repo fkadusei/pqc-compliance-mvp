@@ -82,7 +82,7 @@ func run(ctx context.Context, output io.Writer) error {
 	var discoveryHandler http.Handler
 	var discoveryMetrics *discovery.HTTPIngress
 	if len(config.githubDiscoveryHooks) > 0 {
-		adapter, adapterErr := discovery.NewGitHubAdapter(config.githubDiscoveryHooks, config.githubWebhookSecrets)
+		adapter, adapterErr := discovery.NewGovernedGitHubAdapter(config.githubDiscoveryHooks, config.githubWebhookSecrets, store)
 		if adapterErr != nil {
 			return adapterErr
 		}
@@ -269,7 +269,11 @@ func loadConfig() (serviceConfig, error) {
 		if err != nil {
 			return serviceConfig{}, err
 		}
-		if _, validationErr := discovery.NewGitHubAdapter(githubHooks, githubWebhookSecrets); validationErr != nil {
+		if _, validationErr := discovery.NewGovernedGitHubAdapter(githubHooks, githubWebhookSecrets,
+			discovery.WebhookSecretReferenceAuthorityFunc(func(context.Context, discovery.SourceIdentity,
+				time.Time) ([]discovery.WebhookSecretReference, error) {
+				return nil, discovery.ErrWebhookSecretUnavailable
+			})); validationErr != nil {
 			return serviceConfig{}, validationErr
 		}
 	}

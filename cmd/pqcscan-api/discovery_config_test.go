@@ -10,17 +10,17 @@ import (
 	"github.com/example/pqcscan/internal/discovery"
 )
 
-const validHook = `{"route_id":"hook-main","organization_id":"org-a","integration_id":"github-app-a","secret_references":[{"reference":"devfile://github/main/v2","version":"v2","not_before":"2026-08-15T00:00:00Z","not_after":"2026-08-17T00:00:00Z"}],"repositories":[{"installation_id":42,"provider_repository_id":9001,"provider_repository_name":"acme/service","asset_id":"service-a","repository_id":"github:acme/service"}]}`
+const validHook = `{"route_id":"hook-main","organization_id":"org-a","integration_id":"github-app-a","repositories":[{"installation_id":42,"provider_repository_id":9001,"provider_repository_name":"acme/service","asset_id":"service-a","repository_id":"github:acme/service"}]}`
 
 func TestLoadGitHubDiscoveryHooksRequiresPrivateStrictConfiguration(t *testing.T) {
-	body := `{"schema_version":"2.0.0","hooks":[` + validHook + `]}`
+	body := `{"schema_version":"3.0.0","hooks":[` + validHook + `]}`
 	directory := t.TempDir()
 	path := filepath.Join(directory, "github-discovery.json")
 	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	hooks, err := loadGitHubDiscoveryHooks(path)
-	if err != nil || len(hooks) != 1 || hooks[0].SecretReferences[0].Version != "v2" || hooks[0].Repositories[0].AssetID != "service-a" {
+	if err != nil || len(hooks) != 1 || len(hooks[0].SecretReferences) != 0 || hooks[0].Repositories[0].AssetID != "service-a" {
 		t.Fatalf("hooks=%+v error=%v", hooks, err)
 	}
 	if err := os.Chmod(path, 0o644); err != nil {
@@ -34,9 +34,11 @@ func TestLoadGitHubDiscoveryHooksRequiresPrivateStrictConfiguration(t *testing.T
 func TestLoadGitHubDiscoveryHooksRejectsLegacyInlineSecretAndSymlink(t *testing.T) {
 	directory := t.TempDir()
 	for name, body := range map[string]string{
-		"legacy":    `{"schema_version":"1.0.0","hooks":[{"route_id":"hook-main","organization_id":"org-a","integration_id":"github-app-a","secret_base64":"unsafe","repositories":[]}]}`,
-		"unknown":   `{"schema_version":"2.0.0","unexpected":true,"hooks":[]}`,
-		"duplicate": `{"schema_version":"2.0.0","hooks":[` + validHook + `,` + validHook + `]}`,
+		"legacy":                    `{"schema_version":"1.0.0","hooks":[{"route_id":"hook-main","organization_id":"org-a","integration_id":"github-app-a","secret_base64":"unsafe","repositories":[]}]}`,
+		"schema 2 static authority": `{"schema_version":"2.0.0","hooks":[{"route_id":"hook-main","organization_id":"org-a","integration_id":"github-app-a","secret_references":[],"repositories":[]}]}`,
+		"unknown":                   `{"schema_version":"3.0.0","unexpected":true,"hooks":[]}`,
+		"duplicate":                 `{"schema_version":"3.0.0","hooks":[` + validHook + `,` + validHook + `]}`,
+		"static secret authority":   `{"schema_version":"3.0.0","hooks":[{"route_id":"hook-main","organization_id":"org-a","integration_id":"github-app-a","secret_references":[],"repositories":[{"installation_id":42,"provider_repository_id":9001,"provider_repository_name":"acme/service","asset_id":"service-a","repository_id":"github:acme/service"}]}]}`,
 	} {
 		path := filepath.Join(directory, name+".json")
 		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {

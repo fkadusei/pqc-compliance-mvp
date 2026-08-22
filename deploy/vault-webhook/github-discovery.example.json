@@ -1,0 +1,19 @@
+{
+  "schema_version": "3.0.0",
+  "hooks": [
+    {
+      "route_id": "github-main",
+      "organization_id": "example-org",
+      "integration_id": "github-app-main",
+      "repositories": [
+        {
+          "installation_id": 12345678,
+          "provider_repository_id": 987654321,
+          "provider_repository_name": "example/repository",
+          "asset_id": "example-repository",
+          "repository_id": "github:example/repository"
+        }
+      ]
+    }
+  ]
+}

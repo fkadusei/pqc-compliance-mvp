@@ -87,6 +87,9 @@ Use only disposable development tokens. Do not put a token directly on a command
 | `POST /v1/collector/runs/lease` | Repository collector | Workload-only server-selected due run; body must be `{}` and no due work returns `204` |
 | `POST /v1/collector/runs/{run_id}/observations` | Repository collector | Submit one normalized exact-run `repository-collector` observation while authority is active |
 | `POST /v1/collector/runs/{run_id}/outcomes` | Repository collector | Close one exact run with immutable COMPLETE or fixed-code FAILED coverage |
+| `POST /v1/discovery/integrations/{integration_id}/webhook-secret-activations` | Organization administrator | Compare-and-append one opaque active version with optional bounded prior overlap |
+| `POST /v1/discovery/integrations/{integration_id}/webhook-secret-revocations` | Organization administrator | Immediately append one fixed-reason revoked state; no secret or provider material is accepted |
+| `GET /v1/discovery/integrations/{integration_id}/webhook-secret-governance` | Organization administrator | Return state/version/expiry/runtime availability and fixed 24-hour event counts without opaque references |
 | `POST /v1/assets/{asset_id}/discovery-retirements` | Organization administrator | Explicitly retire one governed asset using a unique request ID, non-future effective time, and closed reason |
 | `POST /v1/scan-jobs` | Organization administrator | Create a server-authored immutable queued job from a governed asset |
 | `POST /v1/scan-jobs/{job_id}/cancel` | Organization administrator | Request cancellation; queued work terminates immediately and running work stops at its next authenticated heartbeat |
@@ -106,7 +109,36 @@ Policy profile schema 1.0.0 accepts only bounded selectors over normalized asset
 
 Dispatch configuration schema 1.0.0 binds one governed repository asset to one exact integration, repository and full ref, one registered policy profile, a scan-job-compatible content-addressed ruleset, evidence policy, execution mode, compatibility versions, and bounded deadline. The authenticated organization and actor are never body fields. Versions are contiguous and immutable; the greatest version is authoritative, and `enabled:false` is an append-only revocation. The dispatch route accepts only `{}` and selects one eligible intent inside tenant RLS. Its response is `JOB_CREATED`, `REJECTED`, or final `DEAD_LETTERED` with fixed codes. Unexpected internal failures append only a fixed `DISPATCH_INTERNAL_ERROR` attempt, then return `503 dispatch_retry_scheduled`; no raw error is stored or returned. Provider payloads, credentials, URLs, local paths, source, raw errors, and private keys have no configuration, attempt, or outcome field.
 
-GitHub discovery ingress is enabled only when `PQC_API_GITHUB_DISCOVERY_FILE` names a strict private regular non-symlink schema-2.0.0 configuration. It maps an opaque route plus exact installation/repository IDs to one organization, integration, asset, internal repository identity, and one active plus optional previous opaque secret reference; it contains no secret value. The previous version must expire first and may overlap for at most 24 hours. `PQC_API_GITHUB_WEBHOOK_SECRET_ADAPTER=development_file` plus `PQC_API_GITHUB_WEBHOOK_SECRETS_FILE` explicitly enables the evaluation-only resolver. `vault_kv_v2_cert` plus `PQC_API_GITHUB_WEBHOOK_VAULT_FILE` enables the strict certificate-authenticated Vault adapter: opaque references map to exact KV mount/path/field/version, HTTPS and exact mTLS/SPIFFE/server trust are required, tokens are short-lived and memory-only, and deleted/destroyed/substituted data fails closed. Unknown/missing adapters fail and there is no fallback. Requests require JSON, a body at most 64 KiB, `X-GitHub-Delivery`, `X-GitHub-Event: push`, and exact `X-Hub-Signature-256`. Authentication occurs before PostgreSQL-coordinated tenant/integration rate admission. Fixed responses distinguish authentication failure, rejected event, payload/media failure, observation conflict, authenticated rate limiting, busy, and unavailable states without echoing identifiers or provider errors. Authenticated secret activation/revocation operations, forced-RLS audit/telemetry, and live Vault/GitHub qualification remain required.
+GitHub discovery ingress is enabled only when `PQC_API_GITHUB_DISCOVERY_FILE` names a strict private regular non-symlink schema-3.0.0 configuration. It maps an opaque route plus exact installation/repository IDs to one organization, integration, asset, and internal repository identity. It forbids `secret_references`; schema 2.0.0 no longer starts. For every request, the hosted adapter derives one active and optional previous opaque reference from the latest forced-RLS migration-023 event. A previous version expires first and overlaps for at most 24 hours. `PQC_API_GITHUB_WEBHOOK_SECRET_ADAPTER=development_file` plus `PQC_API_GITHUB_WEBHOOK_SECRETS_FILE` explicitly enables the evaluation-only resolver. `vault_kv_v2_cert` plus `PQC_API_GITHUB_WEBHOOK_VAULT_FILE` enables the strict certificate-authenticated Vault adapter: opaque references map to exact KV mount/path/field/version, HTTPS and exact mTLS/SPIFFE/server trust are required, tokens are short-lived and memory-only, and deleted/destroyed/substituted data fails closed. Unknown/missing adapters fail and there is no fallback. Requests require JSON, a body at most 64 KiB, `X-GitHub-Delivery`, `X-GitHub-Event: push`, and exact `X-Hub-Signature-256`. Authentication occurs before PostgreSQL-coordinated tenant/integration rate admission. Fixed responses distinguish authentication failure, rejected event, payload/media failure, observation conflict, authenticated rate limiting, busy, and unavailable states without echoing identifiers or provider errors. Live Vault/GitHub qualification remains required.
+
+Webhook governance request schema 1.0.0 is documented in `docs/schema/webhook-secret-governance.schema.json`. Initial activation uses `expected_current_version: 0` and zero overlap. A rotation supplies the current version and a positive overlap of at most 86400 seconds; the server derives UTC activation time and the prior cutoff. Revocation supplies the current version and one of `COMPROMISED`, `CUSTODY_UNAVAILABLE`, `INTEGRATION_DISABLED`, or `OPERATOR_EMERGENCY`. Request IDs are tenant-unique and exactly idempotent; changed reuse returns `409`. Competing requests based on the same current version cannot both append. Historical reference/version reuse, an ungoverned integration, secret-bearing/unknown fields, invalid chronology, and blind last-write-wins fail closed. Accepted audit fields contain request/version/digest/expiry/fixed reason metadata but no opaque reference, secret, HMAC, payload, Vault path, token, or provider response.
+
+Initial activation body:
+
+```json
+{
+  "schema_version": "1.0.0",
+  "request_id": "activate-github-main-001",
+  "integration_id": "github-app-main",
+  "expected_current_version": 0,
+  "reference": "vaultkvv2://github-main/v1",
+  "secret_version": "v1",
+  "valid_until": "2027-08-22T00:00:00Z",
+  "previous_overlap_seconds": 0
+}
+```
+
+Emergency revocation body after governance version 1:
+
+```json
+{
+  "schema_version": "1.0.0",
+  "request_id": "revoke-github-main-001",
+  "integration_id": "github-app-main",
+  "expected_current_version": 1,
+  "reason_code": "COMPROMISED"
+}
+```
 
 Lifecycle configuration schema 1.0.0 binds one governed repository asset to the exact integration already authorized for dispatch, one operator-owned scope ID, a bounded cadence, and ordered stale/missing thresholds. Versions are contiguous, immutable, SHA3-384-addressed, and actor-audited. Reconciliation uses server time and accepts only `{}`; it appends one changed `AWAITING`, `CURRENT`, `STALE`, or `MISSING` event and never changes posture. `MISSING` means expected evidence is absent, not that the asset was deleted. Retirement uses only `DECOMMISSIONED`, `DUPLICATE`, or `REPLACED`, is exact-request idempotent, and is terminal in this slice. New observations, new lifecycle versions, and pending discovery dispatch fail closed after retirement. The administrator route remains for evaluation/troubleshooting. The separate authenticated controller route returns `204` when no transition is due and grants no schedule, retirement, scan, or cross-tenant authority.
 

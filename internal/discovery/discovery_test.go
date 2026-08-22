@@ -28,6 +28,7 @@ func TestDocumentedDiscoverySchemasMatchEmbeddedContracts(t *testing.T) {
 	for path, embedded := range map[string][]byte{
 		"../../docs/schema/repository-observation-event.schema.json": RepositoryEventSchema(),
 		"../../docs/schema/asset-observation.schema.json":            ObservationSchema(),
+		"../../docs/schema/webhook-secret-governance.schema.json":    WebhookSecretGovernanceSchema(),
 	} {
 		documented, err := os.ReadFile(path)
 		if err != nil {

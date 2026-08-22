@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Added authenticated append-only webhook-secret activation and emergency revocation with schema 1.0.0 requests, tenant-unique replay identity, expected-version compare-and-append, bounded previous overlap, historical reference/version rollback denial, fixed reason codes, SHA3-384 request/event identities, and secret-free audit/status.
+- Added forced-RLS migration 023 with INSERT/SELECT-only runtime grants and changed GitHub route configuration to schema 3.0.0 mapping only. Every API replica now derives active/previous references from PostgreSQL at request time; missing, expired, revoked, malformed, or unavailable authority fails closed without static/development fallback.
+- Docker-PostgreSQL tests retain exact/changed replay, competing rotation, tenant isolation, immutability, audit canaries, cross-replica active/previous HMAC acceptance, and immediate post-revocation denial. Added ADR 0089 and Current Architecture V39; live Vault/GitHub and production user identity remain unqualified.
 - Added a master production-qualification plan, reusable restricted evidence template, exact status/stop/requalification rules, and future live runbooks for Vault webhook custody, GitHub, Kubernetes/OpenShift, PostgreSQL HA, workload PKI/external CAs, OIDC/SAML, and air-gapped deployment. The runbooks prepare repeatable testing but do not claim live or production qualification.
 - Added secret-safe collector lifecycle events and dependency-aware controller/collector readiness. Failed authenticated cycles close readiness under capped backoff; a fresh successful cycle restores it without changing scan, provider, tenant, or posture authority.
 - Extended the real four-service local gate to stop and restart PostgreSQL beneath running processes, prove API liveness plus API/controller/collector unready state, retain supervision, and resume authenticated no-work cycles without application restart.

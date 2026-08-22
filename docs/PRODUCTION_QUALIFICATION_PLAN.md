@@ -52,8 +52,8 @@ Do not begin live qualification until all applicable items are recorded:
 |---|---|---|
 | AWS KMS result signing | [AWS KMS qualification](AWS_KMS_QUALIFICATION.md) | Adapter, IaC and live gate built; live evidence pending |
 | Google Cloud KMS result signing | [Google Cloud KMS qualification](GOOGLE_CLOUD_KMS_QUALIFICATION.md) | Adapter, Terraform and live gate built; live evidence pending |
-| Vault webhook custody | [Vault live qualification](qualification/VAULT_WEBHOOK_LIVE_QUALIFICATION.md) | Resolver and cloud-free gate built; live evidence pending |
-| GitHub App, repository and webhook | [GitHub live qualification](qualification/GITHUB_LIVE_QUALIFICATION.md) | Contracts/local denial and recovery built; live evidence pending |
+| Vault webhook custody | [Vault live qualification](qualification/VAULT_WEBHOOK_LIVE_QUALIFICATION.md) | Resolver plus authenticated governance built/locally qualified; live evidence pending |
+| GitHub App, repository and webhook | [GitHub live qualification](qualification/GITHUB_LIVE_QUALIFICATION.md) | Contracts, governed webhook rotation and local denial/recovery built; non-exportable App signer/live evidence pending |
 | Kubernetes and OpenShift | [Platform qualification](qualification/KUBERNETES_OPENSHIFT_QUALIFICATION.md) | Helm/release/local admission built; production platform evidence pending |
 | PostgreSQL HA and recovery | [PostgreSQL qualification](qualification/POSTGRES_HA_QUALIFICATION.md) | Single-node stop/start locally qualified; HA evidence pending |
 | OIDC and SAML | [Identity qualification](qualification/OIDC_SAML_QUALIFICATION.md) | Planned; implementation must exist before execution |
@@ -172,7 +172,7 @@ Emergency patches require retrospective qualification within the approved except
 The runbooks are ready to drive future testing, but execution remains blocked by unavailable approved infrastructure and several unbuilt production features. In particular:
 
 - OIDC/SAML must be implemented before its runbook can execute end to end;
-- webhook-secret activation/revocation operations are the current development edge;
+- webhook-secret activation/revocation operations are built and locally qualified; live Vault/GitHub evidence remains unavailable;
 - live Vault, GitHub, AWS and Google provider evidence is not retained;
 - production Kubernetes/OpenShift, PostgreSQL failover and air-gap evidence is not retained; and
 - independent production approval has not occurred.
