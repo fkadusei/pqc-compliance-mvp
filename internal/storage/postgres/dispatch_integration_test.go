@@ -317,12 +317,37 @@ func TestPostgresAuthenticatedCollectorLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	authority, err := store.LeaseNextCollectorRun(ctx, organizationID, "collector-001", now.Add(time.Second))
-	if err != nil || authority.AssetID != asset.ID || authority.RepositoryID != "example/"+asset.ID || authority.Ref != "refs/heads/main" {
-		t.Fatalf("collector authority=%+v error=%v", authority, err)
+	type leaseResult struct {
+		authority discovery.CollectorAuthority
+		err       error
 	}
-	if _, err := store.LeaseNextCollectorRun(ctx, organizationID, "collector-002", now.Add(2*time.Second)); !errors.Is(err, discovery.ErrNoCollectorRunAvailable) {
-		t.Fatalf("concurrent collector lease error=%v", err)
+	start := make(chan struct{})
+	results := make(chan leaseResult, 2)
+	for _, collectorID := range []string{"collector-001", "collector-002"} {
+		go func(id string) {
+			<-start
+			authority, leaseErr := store.LeaseNextCollectorRun(ctx, organizationID, id, now.Add(time.Second))
+			results <- leaseResult{authority: authority, err: leaseErr}
+		}(collectorID)
+	}
+	close(start)
+	var authority discovery.CollectorAuthority
+	successes, closedNoWork := 0, 0
+	for range 2 {
+		result := <-results
+		switch {
+		case result.err == nil:
+			successes++
+			authority = result.authority
+		case errors.Is(result.err, discovery.ErrNoCollectorRunAvailable):
+			closedNoWork++
+		default:
+			t.Fatalf("concurrent collector lease error=%v", result.err)
+		}
+	}
+	if successes != 1 || closedNoWork != 1 || authority.AssetID != asset.ID ||
+		authority.RepositoryID != "example/"+asset.ID || authority.Ref != "refs/heads/main" {
+		t.Fatalf("concurrent collector lease successes=%d closed_no_work=%d authority=%+v", successes, closedNoWork, authority)
 	}
 	authorizedUntil, err := store.AuthorizeCollectorCredential(ctx, organizationID, "broker-001",
 		discovery.CollectorCredentialAuthorization{SchemaVersion: discovery.CollectorAuthoritySchemaVersion, Authority: authority}, now.Add(2*time.Second))

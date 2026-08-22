@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PQCScan Current Architecture V35</title>
+  <style>
+    :root{color-scheme:dark;--bg:#08111f;--p:#102039;--b:#35c985;--l:#f3bc4c;--n:#7f91a8;--t:#eef6ff}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:15px/1.45 system-ui}.w{max-width:1200px;margin:auto;padding:30px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:20px}.box{background:var(--p);border:1px solid #2d496c;border-radius:12px;padding:16px}.built{border-top:4px solid var(--b)}.local{border-top:4px solid var(--l)}.next{border-top:4px solid var(--n)}.flow{margin:18px 0;padding:14px;border:1px solid #3e628e;border-radius:12px;text-align:center}.guard{background:#211a0b;border-color:#78591e}.muted{color:#afbed0}@media(max-width:800px){.grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+<main class="w">
+  <h1>PQCScan Current Architecture V35</h1>
+  <p><strong>POST-0.38.0 DEVELOPMENT EDGE</strong></p>
+  <p class="muted">The normal discovery topology now locally qualifies two independently enrolled replicas per role, stale-identity closure, one-at-a-time replacement, and PostgreSQL duplicate-work serialization.</p>
+  <section class="grid">
+    <article class="box local"><h2>Replica pair A + B</h2><p>Two controllers, collectors, and brokers run with independent ECDSA P-384 certificates for the same exact governed SPIFFE roles.</p></article>
+    <article class="box built"><h2>Bounded enrollment</h2><p>The operator-governed projector permits only two exact fingerprints per role. Certificate contents do not choose tenant or role authority.</p></article>
+    <article class="box built"><h2>PostgreSQL authority</h2><p>A simultaneous two-collector race yields exactly one immutable server-selected run authority and one closed no-work result.</p></article>
+  </section>
+  <div class="flow">enrollment A+B → atomically publish A+C → B readiness closes + API 401 → A remains available<br>replace B with pre-enrolled C → readiness and exact broker denial recover<br>atomically publish C+D → A closes → C remains available → replace A with D</div>
+  <section class="grid">
+    <article class="box local"><h2>Stale replica closure</h2><p>Stale controller and collector replicas become unready with fixed events. The stale broker client loses API authentication while its external error stays generic.</p></article>
+    <article class="box local"><h2>Rolling continuity</h2><p>The current replica remains ready during each replacement. No valid run, provider request, or provider credential is created by the drill.</p></article>
+    <article class="box local"><h2>Dependency recovery</h2><p>The final C+D replica set closes and restores controller/collector readiness across PostgreSQL stop/start without workload restart.</p></article>
+  </section>
+  <section class="box guard" style="margin-top:16px"><h2>Qualified boundary</h2><p>This is local process-level qualification with generated certificates, file-governed enrollment, static administrator credentials, and Docker PostgreSQL. It is not released-image Kubernetes Service balancing, Deployment/PDB execution, node loss, database failover, OpenShift, or production qualification.</p></section>
+  <section class="grid">
+    <article class="box next"><h2>Next 1: Authorized signer recovery</h2><p>Reach the signer only after exact governed run and mTLS authorization, then prove loss closes and restoration/rotation recovers before provider issuance.</p></article>
+    <article class="box next"><h2>Next 2: Production secret custody</h2><p>Add an approved managed or on-premises resolver with authenticated rotation, revocation telemetry, and audit correlation.</p></article>
+    <article class="box next"><h2>Next 3: Released-image HA</h2><p>Retain Kubernetes Service, Deployment, PDB, node, database-failover, CNI, and OpenShift evidence with immutable images.</p></article>
+  </section>
+  <p class="muted">Two-replica process rollout is locally qualified. Authorized live signer recovery, released-image platform HA, provider redemption, and production qualification remain open.</p>
+</main>
+</body>
+</html>
