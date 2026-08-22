@@ -1,0 +1,346 @@
+// Package cryptoagility owns the versioned inventory and replacement contract
+// for cryptography used by PQCScan itself. It does not describe algorithms
+// merely discovered in customer assets and it never makes algorithms
+// tenant-selectable.
+package cryptoagility
+
+import (
+	"errors"
+	"fmt"
+	"regexp"
+	"sort"
+	"strings"
+)
+
+const SchemaVersion = "1.0.0"
+
+type Authority string
+
+const (
+	AuthorityProduct    Authority = "product-controlled"
+	AuthorityProtocol   Authority = "protocol-required"
+	AuthorityDeployment Authority = "deployment-governed"
+	AuthorityPlatform   Authority = "platform-provided"
+)
+
+type Selection string
+
+const (
+	SelectionServer     Selection = "server-profile"
+	SelectionProtocol   Selection = "provider-protocol"
+	SelectionDeployment Selection = "deployment-profile"
+	SelectionPlatform   Selection = "platform-contract"
+)
+
+type AlgorithmState string
+
+const (
+	StateIssueActive         AlgorithmState = "issue-active"
+	StateVerifyCompatibility AlgorithmState = "verify-compatibility"
+	StateProviderRequired    AlgorithmState = "provider-required"
+	StateDeploymentActive    AlgorithmState = "deployment-active"
+	StatePlatformRequired    AlgorithmState = "platform-required"
+)
+
+type Algorithm struct {
+	ID       string
+	State    AlgorithmState
+	Standard string
+	Role     string
+}
+
+type UseCase struct {
+	ID                  string
+	Purpose             string
+	Owner               string
+	Authority           Authority
+	Selection           Selection
+	ProfileVersion      string
+	SchemaBinding       string
+	ReplacementBoundary string
+	MigrationPlan       string
+	Algorithms          []Algorithm
+	SourceFiles         []string
+	CryptoImports       []string
+	TenantSelectable    bool
+	UnknownBehavior     string
+	Fallback            string
+}
+
+type Catalog struct {
+	SchemaVersion string
+	UseCases      []UseCase
+}
+
+var tokenPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._+:/-]{0,127}$`)
+
+var (
+	contentDigestImports = []string{"crypto/sha256", "crypto/sha3", "crypto/sha512", "crypto/subtle"}
+	resultImports        = []string{"crypto/ed25519", "crypto/rand", "crypto/sha256", "crypto/sha3", "crypto/x509", "crypto/x509/pkix", "github.com/cloudflare/circl/sign/mldsa/mldsa65"}
+	githubAppImports     = []string{"crypto", "crypto/rand", "crypto/rsa", "crypto/sha256", "crypto/x509"}
+	webhookImports       = []string{"crypto/hmac", "crypto/sha256"}
+	transportImports     = []string{"crypto", "crypto/tls", "crypto/x509", "crypto/x509/pkix"}
+	fingerprintImports   = []string{"crypto/sha512", "crypto/subtle", "crypto/tls", "crypto/x509"}
+	staticAuthImports    = []string{"crypto/sha256", "crypto/subtle"}
+	randomImports        = []string{"crypto/rand"}
+	gitObjectImports     = []string{"crypto/sha1", "crypto/sha256"}
+	certificateImports   = []string{"crypto/ecdsa", "crypto/ed25519", "crypto/rsa", "crypto/sha256", "crypto/tls", "crypto/x509"}
+)
+
+// Current returns a defensive copy of the reviewed catalog. New cryptographic
+// use cases must be added here before source code importing a cryptographic
+// implementation can pass the repository gate.
+func Current() Catalog {
+	return cloneCatalog(currentCatalog)
+}
+
+var currentCatalog = Catalog{SchemaVersion: SchemaVersion, UseCases: []UseCase{
+	{
+		ID: "immutable-content-digest", Purpose: "Algorithm-labelled identity for immutable control-plane and local content",
+		Owner: "internal/contentdigest", Authority: AuthorityProduct, Selection: SelectionServer, ProfileVersion: "digest-registry-v1",
+		SchemaBinding: "<algorithm>:<lowercase-hex>", ReplacementBoundary: "internal/contentdigest.Algorithm closed registry",
+		MigrationPlan: "register and dual-verify a reviewed successor, activate it server-side for new identities, retain bounded legacy verification, then retire issuance",
+		Algorithms: []Algorithm{{ID: "SHA3-384", State: StateIssueActive, Standard: "FIPS 202", Role: "new content identity"},
+			{ID: "SHA-256", State: StateVerifyCompatibility, Standard: "FIPS 180-4", Role: "legacy and protocol compatibility"},
+			{ID: "SHA-384", State: StateVerifyCompatibility, Standard: "FIPS 180-4", Role: "reviewed migration compatibility"},
+			{ID: "SHA3-512", State: StateVerifyCompatibility, Standard: "FIPS 202", Role: "reviewed migration compatibility"}},
+		SourceFiles: []string{"internal/contentdigest/digest.go", "internal/scanner/repository/repository.go",
+			"internal/storage/postgres/migrations.go", "internal/storage/postgres/store.go", "internal/storage/sqlite/sqlite.go",
+			"internal/worker/file_outbox.go"},
+		CryptoImports:   contentDigestImports,
+		UnknownBehavior: "fail-closed", Fallback: "none",
+	},
+	{
+		ID: "runner-result-authentication", Purpose: "Lease-bound all-of authentication of native scan results",
+		Owner: "internal/execution and internal/worker", Authority: AuthorityProduct, Selection: SelectionServer,
+		ProfileVersion: "ML-DSA-65+Ed25519-v1", SchemaBinding: "hybrid result submission 1.1.0 and lease signer descriptors",
+		ReplacementBoundary: "versioned execution signature profile plus ResultCustodyKey adapters",
+		MigrationPlan:       "add a new all-of profile and key descriptors, dual-accept under server compatibility, stop new v1 leases, then retire v1 verification after retention bounds",
+		Algorithms: []Algorithm{{ID: "ML-DSA-65+Ed25519-v1", State: StateIssueActive, Standard: "FIPS 204 plus RFC 8032", Role: "current hybrid result profile"},
+			{ID: "Ed25519-v1", State: StateVerifyCompatibility, Standard: "RFC 8032", Role: "legacy receipt verification only"}},
+		SourceFiles: []string{"cmd/pqcscan-worker/main.go", "internal/execution/authentication.go", "internal/execution/hybrid_authentication.go",
+			"internal/keyprovider/awskms/key.go", "internal/keyprovider/fips204/external_mu.go", "internal/keyprovider/gcpkms/key.go",
+			"internal/worker/custody_signer.go", "internal/worker/file_credentials.go", "internal/worker/signer.go"},
+		CryptoImports:   resultImports,
+		UnknownBehavior: "fail-closed", Fallback: "none",
+	},
+	{
+		ID: "github-app-authentication", Purpose: "GitHub App JWT authentication isolated from scan workers and result security",
+		Owner: "internal/credentialbroker", Authority: AuthorityProtocol, Selection: SelectionProtocol, ProfileVersion: "github-app-jwt-v1",
+		SchemaBinding: "JWT alg RS256 with bounded iss/iat/exp", ReplacementBoundary: "AppDigestSigner custody interface and provider adapter",
+		MigrationPlan: "add a provider-supported successor adapter and explicit profile, qualify dual credentials, switch the governed integration, then remove RS256 when GitHub permits",
+		Algorithms:    []Algorithm{{ID: "RSASSA-PKCS1-v1_5-SHA-256", State: StateProviderRequired, Standard: "GitHub App protocol", Role: "provider authentication only"}},
+		SourceFiles:   []string{"internal/credentialbroker/app_jwt.go"}, CryptoImports: githubAppImports,
+		UnknownBehavior: "fail-closed", Fallback: "none",
+	},
+	{
+		ID: "github-webhook-authentication", Purpose: "Authenticate exact GitHub webhook bytes before tenant admission",
+		Owner: "internal/discovery", Authority: AuthorityProtocol, Selection: SelectionProtocol, ProfileVersion: "github-webhook-sha256-v1",
+		SchemaBinding: "X-Hub-Signature-256 sha256=<hex>", ReplacementBoundary: "provider-neutral discovery adapter selected by governed integration",
+		MigrationPlan: "add and qualify a provider-supported successor adapter, overlap versioned secret references only inside the bounded window, then disable the old adapter",
+		Algorithms:    []Algorithm{{ID: "HMAC-SHA-256", State: StateProviderRequired, Standard: "GitHub webhook protocol", Role: "provider event authentication"}},
+		SourceFiles:   []string{"internal/discovery/github.go"}, CryptoImports: webhookImports,
+		UnknownBehavior: "fail-closed", Fallback: "none",
+	},
+	{
+		ID: "workload-transport", Purpose: "Mutual authentication and encryption between PQCScan workloads",
+		Owner: "internal/transporttls", Authority: AuthorityDeployment, Selection: SelectionDeployment, ProfileVersion: "workload-tls13-v1",
+		SchemaBinding: "TLS 1.3 plus exact SPIFFE role and certificate lifecycle", ReplacementBoundary: "transporttls lifecycle sources and versioned deployment identity profile",
+		MigrationPlan: "introduce a reviewed transport profile, overlap trust and enrollment, require both peer directions to qualify, activate per deployment, then retire the prior profile",
+		Algorithms: []Algorithm{{ID: "TLS-1.3", State: StateDeploymentActive, Standard: "RFC 8446", Role: "transport protocol"},
+			{ID: "ECDSA-P384-SHA384", State: StateDeploymentActive, Standard: "FIPS 186-5 and RFC 8446", Role: "current workload certificate profile"}},
+		SourceFiles: []string{"cmd/pqcscan-api/main.go", "cmd/pqcscan-collector-broker/main.go", "internal/controlplane/mtls.go",
+			"internal/controlplane/mtls_lifecycle.go", "internal/credentialbroker/collector.go", "internal/credentialbroker/collector_peer.go",
+			"internal/transporttls/config.go", "internal/transporttls/lifecycle.go", "internal/transporttls/preflight.go", "internal/transporttls/revocation.go"},
+		CryptoImports:   transportImports,
+		UnknownBehavior: "fail-closed", Fallback: "none",
+	},
+	{
+		ID: "workload-enrollment-fingerprint", Purpose: "Exact public-certificate enrollment identity during workload authorization",
+		Owner: "internal/controlplane and internal/enrollment", Authority: AuthorityProduct, Selection: SelectionServer,
+		ProfileVersion: "certificate-sha384-v1", SchemaBinding: "workload identity schema 1.0.0 certificate_sha384",
+		ReplacementBoundary: "versioned workload identity schema and authenticator/projector registry",
+		MigrationPlan:       "add an algorithm-labelled schema v2 fingerprint, publish bounded dual fingerprints, dual-read during rollout, stop v1 publication, then retire v1 after fleet convergence",
+		Algorithms:          []Algorithm{{ID: "SHA-384", State: StateIssueActive, Standard: "FIPS 180-4", Role: "current certificate DER fingerprint"}},
+		SourceFiles:         []string{"internal/controlplane/mtls.go", "internal/enrollment/projector.go"}, CryptoImports: fingerprintImports,
+		UnknownBehavior: "fail-closed", Fallback: "none",
+	},
+	{
+		ID: "local-static-credential-digest", Purpose: "Constant-time comparison of evaluation bearer credentials without storing plaintext",
+		Owner: "internal/controlplane", Authority: AuthorityProduct, Selection: SelectionServer, ProfileVersion: "static-token-digest-v1",
+		SchemaBinding: "in-memory SHA-256 digest", ReplacementBoundary: "static authenticator adapter isolated from production OIDC",
+		MigrationPlan: "replace the evaluation adapter with OIDC; if retained for local use, add a versioned digest field and dual-read migration before changing the digest",
+		Algorithms:    []Algorithm{{ID: "SHA-256", State: StateIssueActive, Standard: "FIPS 180-4", Role: "evaluation token digest"}},
+		SourceFiles:   []string{"internal/controlplane/auth.go"}, CryptoImports: staticAuthImports,
+		UnknownBehavior: "fail-closed", Fallback: "none",
+	},
+	{
+		ID: "secure-randomness", Purpose: "Unpredictable identifiers, capabilities, jitter, development keys, and idempotency material",
+		Owner: "control-plane, worker, and controller runtime", Authority: AuthorityPlatform, Selection: SelectionPlatform,
+		ProfileVersion: "os-csprng-v1", SchemaBinding: "fixed-size bounded random values", ReplacementBoundary: "reviewed entropy-source seams per owning package",
+		MigrationPlan: "introduce injected approved entropy providers where deterministic qualification or platform policy requires them; never fall back to non-cryptographic randomness",
+		Algorithms:    []Algorithm{{ID: "OS-CSPRNG", State: StatePlatformRequired, Standard: "Go crypto/rand platform contract", Role: "entropy source"}},
+		SourceFiles: []string{"cmd/pqcscan-controller/main.go", "cmd/pqcscan-worker/main.go", "internal/controlplane/server.go",
+			"internal/storage/postgres/collector_runs.go", "internal/storage/postgres/store.go"},
+		CryptoImports:   randomImports,
+		UnknownBehavior: "fail-closed", Fallback: "none",
+	},
+	{
+		ID: "git-object-integrity", Purpose: "Verify downloaded repository blobs against the provider-authorized Git object identity",
+		Owner: "internal/worker", Authority: AuthorityProtocol, Selection: SelectionProtocol, ProfileVersion: "git-object-format-v1",
+		SchemaBinding: "40 or 64 lowercase hexadecimal Git object ID", ReplacementBoundary: "GitHub repository source object-format switch",
+		MigrationPlan: "accept only provider-declared reviewed Git object formats, qualify SHA-256 repositories, reject unknown lengths, and retire SHA-1 when the provider and governed repositories permit",
+		Algorithms: []Algorithm{{ID: "GIT-SHA-1", State: StateProviderRequired, Standard: "Git object format", Role: "legacy repository object identity"},
+			{ID: "GIT-SHA-256", State: StateProviderRequired, Standard: "Git object format", Role: "successor repository object identity"}},
+		SourceFiles: []string{"internal/worker/github_api_source.go"}, CryptoImports: gitObjectImports,
+		UnknownBehavior: "fail-closed", Fallback: "none",
+	},
+	{
+		ID: "public-certificate-evidence", Purpose: "Compute and interpret public certificate facts without private-key access",
+		Owner: "internal/scanner", Authority: AuthorityProduct, Selection: SelectionServer, ProfileVersion: "certificate-evidence-v1",
+		SchemaBinding: "report schema 1.4.0 public certificate fields", ReplacementBoundary: "scanner plugin and report schema version",
+		MigrationPlan: "add algorithm-labelled evidence fields in a backward-compatible report revision, dual-emit for a bounded period, then retire the old projection",
+		Algorithms: []Algorithm{{ID: "SHA-256", State: StateIssueActive, Standard: "FIPS 180-4", Role: "public certificate evidence fingerprint"},
+			{ID: "X.509-ALGORITHM-REGISTRY", State: StateVerifyCompatibility, Standard: "RFC 5280", Role: "public certificate fact interpretation"}},
+		SourceFiles:     []string{"internal/scanner/certificate/certificate.go", "internal/scanner/tls/tls.go", "internal/scanner/x509facts/facts.go"},
+		CryptoImports:   certificateImports,
+		UnknownBehavior: "report-unknown", Fallback: "none",
+	},
+	{
+		ID: "release-artifact-trust", Purpose: "Authenticate immutable OCI artifacts and release provenance",
+		Owner: "deploy/release and admission policy", Authority: AuthorityProtocol, Selection: SelectionProtocol,
+		ProfileVersion: "sigstore-cosign-v3", SchemaBinding: "OCI sha256 digest plus Sigstore bundle and workflow identity",
+		ReplacementBoundary: "release verifier and cluster admission authority profile",
+		MigrationPlan:       "add and independently verify a successor bundle/digest profile, dual-publish and dual-admit exact identities, then retire the old profile without mutable-tag fallback",
+		Algorithms: []Algorithm{{ID: "OCI-SHA-256", State: StateProviderRequired, Standard: "OCI image digest", Role: "artifact identity"},
+			{ID: "SIGSTORE-COSIGN-V3", State: StateProviderRequired, Standard: "Sigstore bundle profile", Role: "keyless release authentication"}},
+		UnknownBehavior: "fail-closed", Fallback: "none",
+	},
+}}
+
+func Validate(catalog Catalog) error {
+	if catalog.SchemaVersion != SchemaVersion || len(catalog.UseCases) == 0 {
+		return errors.New("crypto agility: unsupported or empty catalog")
+	}
+	seenCases := map[string]struct{}{}
+	for _, useCase := range catalog.UseCases {
+		if !tokenPattern.MatchString(useCase.ID) || strings.TrimSpace(useCase.Purpose) == "" || strings.TrimSpace(useCase.Owner) == "" ||
+			strings.TrimSpace(useCase.ProfileVersion) == "" || strings.TrimSpace(useCase.SchemaBinding) == "" ||
+			strings.TrimSpace(useCase.ReplacementBoundary) == "" || strings.TrimSpace(useCase.MigrationPlan) == "" ||
+			useCase.TenantSelectable || useCase.Fallback != "none" || len(useCase.Algorithms) == 0 {
+			return fmt.Errorf("crypto agility: incomplete or unsafe use case %q", useCase.ID)
+		}
+		if _, exists := seenCases[useCase.ID]; exists {
+			return fmt.Errorf("crypto agility: duplicate use case %q", useCase.ID)
+		}
+		seenCases[useCase.ID] = struct{}{}
+		if !validAuthoritySelection(useCase.Authority, useCase.Selection) {
+			return fmt.Errorf("crypto agility: invalid authority or selection for %q", useCase.ID)
+		}
+		if useCase.UnknownBehavior != "fail-closed" && useCase.UnknownBehavior != "report-unknown" {
+			return fmt.Errorf("crypto agility: open unknown behavior for %q", useCase.ID)
+		}
+		seenAlgorithms := map[string]struct{}{}
+		for _, algorithm := range useCase.Algorithms {
+			if !tokenPattern.MatchString(algorithm.ID) || strings.TrimSpace(algorithm.Standard) == "" || strings.TrimSpace(algorithm.Role) == "" ||
+				!validAlgorithmState(algorithm.State) {
+				return fmt.Errorf("crypto agility: invalid algorithm in %q", useCase.ID)
+			}
+			if _, exists := seenAlgorithms[algorithm.ID]; exists {
+				return fmt.Errorf("crypto agility: duplicate algorithm %q in %q", algorithm.ID, useCase.ID)
+			}
+			seenAlgorithms[algorithm.ID] = struct{}{}
+		}
+		for _, source := range useCase.SourceFiles {
+			if source == "" || filepathUnsafe(source) {
+				return fmt.Errorf("crypto agility: unsafe source mapping in %q", useCase.ID)
+			}
+		}
+		seenImports := map[string]struct{}{}
+		for _, importPath := range useCase.CryptoImports {
+			if !isCryptographicImport(importPath) {
+				return fmt.Errorf("crypto agility: invalid import mapping in %q", useCase.ID)
+			}
+			if _, exists := seenImports[importPath]; exists {
+				return fmt.Errorf("crypto agility: duplicate import mapping in %q", useCase.ID)
+			}
+			seenImports[importPath] = struct{}{}
+		}
+		if len(useCase.SourceFiles) > 0 && len(useCase.CryptoImports) == 0 {
+			return fmt.Errorf("crypto agility: source mapping lacks import allowlist in %q", useCase.ID)
+		}
+	}
+	return nil
+}
+
+func CoveredSourceFiles(catalog Catalog) map[string][]string {
+	covered := map[string][]string{}
+	for _, useCase := range catalog.UseCases {
+		for _, source := range useCase.SourceFiles {
+			covered[source] = append(covered[source], useCase.ID)
+		}
+	}
+	for source := range covered {
+		sort.Strings(covered[source])
+	}
+	return covered
+}
+
+func AllowedCryptoImports(catalog Catalog) map[string]map[string]struct{} {
+	allowed := map[string]map[string]struct{}{}
+	for _, useCase := range catalog.UseCases {
+		for _, source := range useCase.SourceFiles {
+			if allowed[source] == nil {
+				allowed[source] = map[string]struct{}{}
+			}
+			for _, importPath := range useCase.CryptoImports {
+				allowed[source][importPath] = struct{}{}
+			}
+		}
+	}
+	return allowed
+}
+
+func validAuthoritySelection(authority Authority, selection Selection) bool {
+	switch authority {
+	case AuthorityProduct:
+		return selection == SelectionServer
+	case AuthorityProtocol:
+		return selection == SelectionProtocol
+	case AuthorityDeployment:
+		return selection == SelectionDeployment
+	case AuthorityPlatform:
+		return selection == SelectionPlatform
+	default:
+		return false
+	}
+}
+
+func validAlgorithmState(state AlgorithmState) bool {
+	switch state {
+	case StateIssueActive, StateVerifyCompatibility, StateProviderRequired, StateDeploymentActive, StatePlatformRequired:
+		return true
+	default:
+		return false
+	}
+}
+
+func filepathUnsafe(path string) bool {
+	return strings.HasPrefix(path, "/") || strings.Contains(path, "\\") || strings.Contains(path, "..") || !strings.HasSuffix(path, ".go")
+}
+
+func isCryptographicImport(path string) bool {
+	return path == "crypto" || strings.HasPrefix(path, "crypto/") || strings.HasPrefix(path, "golang.org/x/crypto/") ||
+		strings.HasPrefix(path, "github.com/cloudflare/circl/")
+}
+
+func cloneCatalog(input Catalog) Catalog {
+	output := Catalog{SchemaVersion: input.SchemaVersion, UseCases: make([]UseCase, len(input.UseCases))}
+	for index, useCase := range input.UseCases {
+		output.UseCases[index] = useCase
+		output.UseCases[index].Algorithms = append([]Algorithm(nil), useCase.Algorithms...)
+		output.UseCases[index].SourceFiles = append([]string(nil), useCase.SourceFiles...)
+		output.UseCases[index].CryptoImports = append([]string(nil), useCase.CryptoImports...)
+	}
+	return output
+}

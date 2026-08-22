@@ -15,6 +15,7 @@ Before changing code, schemas, infrastructure, security boundaries, architecture
 - Keep scanner discovery read-only. Remediation simulation and future execution are separate trust boundaries.
 - Derive organization, actor, owner, policy, rules, execution mode, credentials, and network authority from authenticated governance state, never target content or provider event bodies.
 - Preserve tenant isolation, forced RLS, organization-bearing keys, strict schemas, bounded inputs, replay/idempotency behavior, provenance, and closed errors.
+- Every cryptographic use by PQCScan must be registered, algorithm-labelled, versioned, replacement-bounded, downgrade-resistant, and covered by an explicit migration plan. Algorithms are never tenant- or target-selected, and unknown algorithms fail closed.
 - Preserve cloud-free/local validation and provider-neutral contracts when adding managed adapters.
 - Do not describe a contract, scaffold, dry run, or local test as production-qualified. Use the status vocabulary in `docs/PROJECT_CHARTER.md`.
 - Material changes to trust boundaries, persistence, authority, cryptographic formats, schemas, deployment assumptions, or compatibility require an ADR.

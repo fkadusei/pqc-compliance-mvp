@@ -23,7 +23,7 @@ test-local:
 	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 ./...
 	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 ./internal/providerauth ./internal/credentialbroker ./internal/worker ./cmd/pqcscan-credential-broker -run 'Test(Credential|HTTPLease|Broker|GitHub|Unix|RunOnce)' -v
 test-governance:
-	env GOCACHE=$(CURDIR)/.cache/go-build go test ./internal/governance -count=1
+	env GOCACHE=$(CURDIR)/.cache/go-build go test ./internal/governance ./internal/cryptoagility -count=1
 test-discovery:
 	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 -race ./internal/discovery -v
 test-platform-builds:

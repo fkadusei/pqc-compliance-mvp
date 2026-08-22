@@ -1,5 +1,19 @@
 # Validation Record
 
+## Unreleased enforced product crypto-agility foundation — 2026-08-22
+
+The new `internal/cryptoagility` catalog registers eleven PQCScan product cryptographic use cases with closed authority and selection, versioned profile/schema identity, algorithm state, owner, replacement boundary, migration plan, unknown behavior, fallback policy, and production source mappings. It explicitly separates product-controlled cryptography, provider protocols, deployment profiles, platform entropy, and algorithms merely observed in customer assets.
+
+Focused tests verify:
+- the complete reviewed catalog validates and callers receive defensive copies,
+- tenant-selected algorithms, fallback, open unknown behavior, missing migration plans, unknown authority, duplicate algorithms, and unsafe source paths fail closed,
+- every non-test Go source file under `cmd`, `internal`, and `deploy` that imports standard cryptography, `golang.org/x/crypto`, or CIRCL maps both the source and exact dependency path to at least one reviewed use case, and
+- the current inventory includes content identity, result authentication, GitHub App/webhook protocols, workload transport/fingerprints, local static credentials, secure randomness, Git object integrity, public certificate evidence, and release artifact trust.
+
+This is a built governance and code-coverage foundation. It changes no active cryptographic algorithm, key, signature, digest, wire/storage schema, provider adapter, or posture decision. The parser gate does not inspect shell/tool internals or prove every call inside an already mapped file. Algorithm-labelled workload enrollment, successor certificate/transport profiles, and operational activation/deprecation remain `PQC-041` work. See [Cryptographic agility](CRYPTO_AGILITY.md) and ADR 0087.
+
+The proportional closeout passed `make test-governance`, `make test-local`, `make test-platform-builds`, `make test-signing-custody`, `make test-workload-identity`, `make test-certificate-lifecycle`, `make test-release-policy`, `make test-deployment-policy`, `go vet ./...`, `go mod tidy -diff`, and `git diff --check`. Listener-dependent tests ran with explicit local permission. PostgreSQL/provider live gates were not run because this slice changes no schema, persistence, provider adapter, key, or active runtime profile.
+
 ## Unreleased authorized no-provider signer recovery — 2026-08-21
 
 The real generated-certificate API/broker topology now creates one unique governed repository-collector authority through existing PostgreSQL contracts after both long-running collectors are stopped. A strict loopback server accepts only the exact bounded RS256 App JWT, App issuer, provider repository ID, and `contents:read`, records one integer count, returns `503`, and never returns a credential.

@@ -1,6 +1,6 @@
 # High-Level Design
 
-For the governing invariants and synchronized state, start with the [Project Charter](PROJECT_CHARTER.md), [Current Status](STATUS.md), and [Traceability](TRACEABILITY.md). Open [Current Architecture V36](CURRENT_ARCHITECTURE_V36.html) for the compact completed-local/current-edge/planned-enterprise flow and color legend, or [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html) for separate system, native scan, imported evidence, and status views. Earlier current-state diagrams, including V3 through V35, remain historical snapshots.
+For the governing invariants and synchronized state, start with the [Project Charter](PROJECT_CHARTER.md), [Current Status](STATUS.md), [Cryptographic Agility](CRYPTO_AGILITY.md), and [Traceability](TRACEABILITY.md). Open [Current Architecture V37](CURRENT_ARCHITECTURE_V37.html) for the compact completed-local/current-edge/planned-enterprise flow and color legend, or [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html) for separate system, native scan, imported evidence, and status views. Earlier current-state diagrams, including V3 through V36, remain historical snapshots.
 
 ## Purpose and scope
 
@@ -33,6 +33,8 @@ flowchart LR
 ```
 
 The reusable engine selects scanners by target capability, aggregates coverage and errors, applies governed suppressions, invokes independent deterministic PQC and classical/standards policies, and constructs the normalized report. Scanners produce observations, never final compliance claims. CLI, worker, persistence, and presentation adapters remain outside the engine.
+
+Product cryptography is governed independently from the cryptography being inventoried. `internal/cryptoagility` registers every current product use case with a closed authority source, algorithm/profile state, schema binding, replacement seam, migration plan, downgrade behavior, source mapping, and exact cryptographic-import allowlist. A production-source gate rejects new files or dependency paths until registered. This catalog is not a universal runtime crypto provider and never permits tenant or target algorithm selection. Product-controlled algorithms migrate through new versioned profiles and bounded compatibility; provider-required algorithms remain isolated until the external protocol supports a reviewed successor. See ADR 0087.
 
 ## Enterprise execution context
 

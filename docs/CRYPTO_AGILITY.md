@@ -1,0 +1,63 @@
+# PQCScan cryptographic agility contract
+
+## Purpose
+
+PQCScan must be able to replace cryptography used by the product without weakening tenant isolation, evidence integrity, workload identity, result authenticity, or offline compatibility. Crypto agility does not mean accepting arbitrary algorithms from a tenant, target, provider payload, environment variable, or untrusted configuration. Every usable algorithm belongs to a closed, versioned profile controlled by authenticated governance or an explicitly isolated external protocol.
+
+This contract covers cryptography PQCScan performs to protect its own data and authority. Algorithms merely discovered in customer assets remain scanner evidence and do not become product cryptographic authority.
+
+## Enforced rules
+
+1. Every product cryptographic use case has a stable ID in `internal/cryptoagility`.
+2. Every entry names its current algorithm/profile, authority source, schema binding, owner, replacement boundary, migration plan, downgrade behavior, and implementation files.
+3. Tenant-selected algorithms and silent fallback are forbidden. Unknown product algorithms fail closed; unknown scanned evidence remains explicitly unknown/GRAY.
+4. New production Go files or new cryptographic import paths in already-mapped files fail the governance suite until both the source and exact dependency are allowlisted by a registered use case.
+5. Product-controlled algorithms use versioned profiles or closed registries. New issuance and legacy verification are separate states.
+6. Protocol-required algorithms are isolated to their provider adapter and cannot define PQCScan result, posture, tenant, or policy security.
+7. Keys and signatures remain algorithm-bound. A migration registers new key material and profiles; it never reinterprets an existing key under a new algorithm.
+8. Migration is explicit: register, qualify, dual-read or all-of sign where required, activate server-side, stop old issuance, retain bounded verification, then retire.
+9. Rollback cannot reactivate a deprecated algorithm after the governed cutoff. Compatibility is verification-only unless the registry explicitly identifies protocol-required issuance.
+10. AI cannot select, negotiate, activate, or override cryptographic algorithms.
+
+## Current registered use cases
+
+| Use case | Authority | Current profile or algorithm | Replacement boundary |
+|---|---|---|---|
+| Immutable content identity | Product | SHA3-384 default; reviewed SHA-256/SHA-384/SHA3-512 compatibility | Closed `contentdigest.Algorithm` registry |
+| Native result authentication | Product | `ML-DSA-65+Ed25519-v1`; legacy Ed25519 verification | Versioned execution profile and custody adapters |
+| GitHub App authentication | Provider protocol | RSASSA-PKCS1-v1_5 with SHA-256 | `AppDigestSigner` and governed provider adapter |
+| GitHub webhook authentication | Provider protocol | HMAC-SHA-256 | Provider-neutral discovery adapter |
+| Workload transport | Deployment profile | TLS 1.3 and current ECDSA P-384 certificate profile | `transporttls` lifecycle and deployment identity profile |
+| Workload enrollment fingerprint | Product compatibility | SHA-384 DER fingerprint in schema 1.0.0 | Versioned identity schema, projector, and authenticator |
+| Local static credential digest | Evaluation only | SHA-256 | Static authenticator adapter; production replacement is OIDC |
+| Secure randomness | Platform | Go `crypto/rand` operating-system CSPRNG contract | Reviewed entropy seams in owning packages |
+| Git object integrity | Provider protocol | Git SHA-1 or SHA-256 object format | Governed Git repository source adapter |
+| Public certificate evidence | Product evidence | SHA-256 evidence fingerprint and X.509 algorithm registry | Scanner plugin plus report schema |
+| Release artifact trust | Provider protocol | OCI SHA-256 plus Sigstore/Cosign v3 bundle profile | Release verifier and cluster admission profile |
+
+The executable catalog is authoritative for code coverage and contains the complete source-file mapping and migration text.
+
+## Known migration debt
+
+- Workload enrollment schema 1.0.0 names `certificate_sha384` rather than carrying an algorithm-labelled fingerprint. Replacement requires a backward-compatible schema v2, bounded dual publication, dual-read authorization, rollout evidence, and eventual v1 retirement.
+- The current cert-manager/Vault evaluation profile requests ECDSA P-384 certificates. The provider-neutral TLS runtime can reload identities and trust, but a successor certificate algorithm still needs an explicit deployment profile, issuer policy, overlap, revocation, and platform qualification.
+- GitHub App RS256 and webhook HMAC-SHA-256 are provider-required. PQCScan can replace adapters when GitHub offers a reviewed successor; it cannot invent a non-interoperable algorithm.
+- OCI SHA-256 and Sigstore bundle details are external protocol profiles. A future profile requires dual-publish/dual-admit qualification and no mutable-reference fallback.
+- Static bearer-token hashing is evaluation-only and should disappear from production profiles when OIDC/SAML is integrated.
+
+These gaps do not permit fallback or tenant selection. They are tracked under `PQC-041`.
+
+## Change procedure
+
+Before adding or replacing cryptography:
+
+1. identify the use case and whether authority is product, provider protocol, deployment, or platform;
+2. update the executable registry and source mapping;
+3. define the versioned wire/storage/profile identity and compatibility period;
+4. define key generation, custody, rotation, revocation, rollback, and destruction behavior;
+5. add downgrade, substitution, wrong-key, replay, partial-rollout, and unknown-algorithm tests;
+6. retain cloud-free tests and add approved provider/platform qualification where applicable;
+7. update ADRs, threat model, traceability, status, validation, TODOs, and the current architecture snapshot; and
+8. stop old issuance separately from removing old verification.
+
+No algorithm migration is complete merely because a library supports the new primitive.

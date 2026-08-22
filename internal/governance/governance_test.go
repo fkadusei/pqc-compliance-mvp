@@ -124,6 +124,8 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"Non-negotiable invariants",
 		"Unknown, stale, failed, partial",
 		"Private-key bodies never enter the platform",
+		"Every cryptographic use by PQCScan is registered",
+		"Algorithms are never tenant- or target-selected",
 		"Status vocabulary",
 		"Definition of done",
 	)
@@ -148,13 +150,13 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 		"Production qualification still required",
 	)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V36.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V36.html", architecture,
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V37.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V37.html", architecture,
 		"POST-0.38.0 DEVELOPMENT EDGE",
-		"Governed authority",
-		"No-token provider boundary",
-		"Restore and rotate",
-		"Authorized evaluation signer recovery is locally qualified",
+		"Versioned crypto catalog",
+		"Production source gate",
+		"Known migration debt",
+		"The crypto-agility catalog and Go source gate are built",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
 		t.Error("current architecture must use qualified status vocabulary, not an unbounded production-ready claim")
@@ -163,6 +165,7 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	tabbedArchitecture := readFile(t, root, "docs/PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html")
 	requireText(t, "docs/PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html", tabbedArchitecture,
 		"PQCScan Production Architecture — Current",
+		"PQCScan now has an enforced versioned catalog for product cryptography",
 		"Discovery ingress and dispatcher",
 		"Continuous-discovery HMAC ingress, immutable observations/intents, governed dispatch, bounded recovery, and duplicate suppression",
 		"Authenticated GitHub repository collector runner",
@@ -218,7 +221,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V36.html",
+			"CURRENT_ARCHITECTURE_V37.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -232,13 +235,14 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 		"Live managed signing-provider qualification",
 		"Live Kubernetes and OpenShift qualification",
 		"Production operations and release approval",
+		"Enforce complete product crypto agility (`PQC-041`)",
 		"Enterprise policy-management lifecycle (`PQC-026`–`PQC-031`)",
 		"Cryptographic TrustStore/KeyStore inventory (`PQC-032`–`PQC-036`)",
 		"Standards-based exports (`PQC-037`–`PQC-040`)",
 	)
 
 	backlog := readFile(t, root, "BACKLOG.md")
-	for _, id := range []string{"PQC-026", "PQC-027", "PQC-028", "PQC-029", "PQC-030", "PQC-031", "PQC-032", "PQC-033", "PQC-034", "PQC-035", "PQC-036", "PQC-037", "PQC-038", "PQC-039", "PQC-040"} {
+	for _, id := range []string{"PQC-026", "PQC-027", "PQC-028", "PQC-029", "PQC-030", "PQC-031", "PQC-032", "PQC-033", "PQC-034", "PQC-035", "PQC-036", "PQC-037", "PQC-038", "PQC-039", "PQC-040", "PQC-041"} {
 		requireText(t, "BACKLOG.md", backlog, id)
 	}
 	requireText(t, "BACKLOG.md", backlog,
@@ -251,6 +255,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 
 	traceability := readFile(t, root, "docs/TRACEABILITY.md")
 	requireText(t, "docs/TRACEABILITY.md", traceability,
+		"Product cryptographic agility and dependency visibility",
 		"Continuous discovery observations",
 		"Durable observation and scan-intent outbox",
 		"Governed scan-intent dispatch",
@@ -299,6 +304,7 @@ func TestRepositorySkillsAreCompleteAndBounded(t *testing.T) {
 			"## Preserve invariants",
 			"CURRENT_ARCHITECTURE_VXX.html",
 			"visible legend",
+			"internal/cryptoagility",
 			"$pqc-release-validation",
 		},
 		".agents/skills/pqc-release-validation/SKILL.md": {
@@ -318,4 +324,34 @@ func TestRepositorySkillsAreCompleteAndBounded(t *testing.T) {
 			t.Errorf("%s has %d lines; skills must remain under 500 lines", name, lines)
 		}
 	}
+}
+
+func TestCryptoAgilityDocumentationContract(t *testing.T) {
+	root := repositoryRoot(t)
+	contract := readFile(t, root, "docs/CRYPTO_AGILITY.md")
+	requireText(t, "docs/CRYPTO_AGILITY.md", contract,
+		"PQCScan cryptographic agility contract",
+		"Tenant-selected algorithms and silent fallback are forbidden",
+		"Current registered use cases",
+		"Known migration debt",
+		"PQC-041",
+		"No algorithm migration is complete merely because a library supports the new primitive",
+	)
+	adr := readFile(t, root, "docs/adr/0087-enforced-product-crypto-agility.md")
+	requireText(t, "docs/adr/0087-enforced-product-crypto-agility.md", adr,
+		"Enforced product cryptographic agility",
+		"not a generic cryptographic execution layer",
+		"tenant selection",
+		"source-import gate",
+	)
+	catalog := readFile(t, root, "internal/cryptoagility/catalog.go")
+	requireText(t, "internal/cryptoagility/catalog.go", catalog,
+		"SchemaVersion = \"1.0.0\"",
+		"TenantSelectable",
+		"ReplacementBoundary",
+		"MigrationPlan",
+		"CryptoImports",
+		"UnknownBehavior",
+		"Fallback",
+	)
 }
