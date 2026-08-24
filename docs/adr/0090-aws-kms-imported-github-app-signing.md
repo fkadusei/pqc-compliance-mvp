@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted as built and cloud-free qualified. Local CloudFormation lint/Guard validation passes. One live AWS qualification key and its non-expiring import policy are provisioned; key import, signing, GitHub acceptance, operational evidence and production qualification remain open.
+Accepted as built and cloud-free qualified. Local CloudFormation lint/Guard validation passes. The exact qualification key has an escrow-confirmed non-expiring import, matching fingerprint, KMS signature and one GitHub exact-repository issue/list/revoke/deny positive path. Governed collector use, rotation/reimport, egress, outage/recovery, independent custody approval and production qualification remain open.
 
 ## Context
 

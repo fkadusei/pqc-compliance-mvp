@@ -4,7 +4,7 @@
 
 This runbook qualifies only the broker's imported-key AWS KMS RS256 signing path and its pairing with one exact GitHub App key. It does not qualify webhook custody, repository permissions, workload PKI, result signing, PostgreSQL, Kubernetes, or the whole platform.
 
-The adapter, cloud-free fake-client suite, retained CloudFormation scaffold, cfn-lint/Guard checks, and opt-in KMS live gate are built. The reviewed scaffold has provisioned one disabled `PendingImport` qualification key and its effective metadata/policy have been checked against the template. The App identity and read-only permissions were also verified. No key import, KMS signature, installation-token exchange, repository acquisition, or production qualification is retained. Follow the master [production qualification plan](PRODUCTION_QUALIFICATION_PLAN.md) and use the restricted [Evidence Template](PRODUCTION_QUALIFICATION_EVIDENCE_TEMPLATE.md).
+The adapter, cloud-free fake-client suite, retained CloudFormation scaffold, cfn-lint/Guard checks, and opt-in KMS and GitHub live gates are built. The exact qualification profile has completed a separate escrow-confirmed, non-expiring import; live metadata and DER-SPKI fingerprint match; sanitized CloudTrail import/sign events are retained; the broker-role KMS signature gate passes; and GitHub accepts one KMS-backed App JWT for exactly one read-only private repository before token revocation and bounded denial. No private body, wrapped material, import token, JWT, signature, installation token or provider body entered PQCScan evidence. Reimport, rotation, workload deployment, restricted egress, outage/recovery and production qualification remain. Follow the master [production qualification plan](PRODUCTION_QUALIFICATION_PLAN.md) and use the restricted [Evidence Template](PRODUCTION_QUALIFICATION_EVIDENCE_TEMPLATE.md).
 
 ## Permanent cloud-free gate
 
@@ -54,6 +54,14 @@ make test-aws-kms-app-live
 The tagged test fails rather than skips when configuration is missing. It signs one fixed digest and verifies outside KMS without emitting material or contacting GitHub.
 
 Passing it qualifies only the KMS adapter path.
+
+After that gate, the separate opt-in GitHub positive-path gate requires the exact approved App, installation and repository inputs. It issues one read-only token, verifies that `/installation/repositories` exposes exactly the approved private repository, revokes the token, and requires bounded 401/403 denial. It records only sanitized provider request IDs.
+
+```bash
+make test-github-app-live
+```
+
+Passing it does not qualify the governed collector or the complete operational profile.
 
 ## Mandatory negative and lifecycle tests
 

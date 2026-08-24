@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-This is an executable future runbook, not evidence that GitHub.com or GitHub Enterprise Server has been qualified. It covers the approved repository collector, GitHub App installation-token broker, repository/ref acquisition, webhook ingress, restricted egress, audit correlation, rotation and recovery for one exact GitHub deployment.
+The runbook remains incomplete and neither GitHub.com nor GitHub Enterprise Server is production qualified. One exact GitHub.com positive slice now passes: imported-KMS App JWT acceptance, installation-token issuance for one numeric private repository, exact read-only repository visibility, immediate revocation, bounded propagation and final denial with sanitized request IDs. Governed collector acquisition, webhook ingress, restricted egress, complete audit correlation, rotation, recovery and independent approval remain.
 
 It does not qualify result signing, user SSO, or an arbitrary GitHub organization. Follow the master [production qualification plan](../PRODUCTION_QUALIFICATION_PLAN.md) and use the [evidence template](../PRODUCTION_QUALIFICATION_EVIDENCE_TEMPLATE.md).
 
@@ -30,9 +30,10 @@ Never record App private-key material, JWTs, installation tokens, webhook secret
    make test-signing-custody
    ```
 
-4. Submit a governed repository run for one exact commit. Confirm the collector receives server-selected authority, independently redeems it through the broker, reads only the mapped repository/object set and uploads a `repository-collector` observation with closed coverage.
-5. Send a signed synthetic webhook for the same governed mapping. Confirm duplicate delivery is idempotent, changed-content replay conflicts, and provider event content cannot create authority by itself.
-6. Correlate PQCScan request/run/lease/audit IDs with GitHub App authentication, installation-token and repository access audit identifiers without copying token or content bodies.
+4. Run `make test-aws-kms-app-live`, then `make test-github-app-live` with the exact approved identifiers. Retain only safe KMS/GitHub request IDs and fixed outcomes; the gate must revoke its token and prove bounded denial.
+5. Submit a governed repository run for one exact commit. Confirm the collector receives server-selected authority, independently redeems it through the broker, reads only the mapped repository/object set and uploads a `repository-collector` observation with closed coverage.
+6. Send a signed synthetic webhook for the same governed mapping. Confirm duplicate delivery is idempotent, changed-content replay conflicts, and provider event content cannot create authority by itself.
+7. Correlate PQCScan request/run/lease/audit IDs with GitHub App authentication, installation-token and repository access audit identifiers without copying token or content bodies.
 
 ## Mandatory denial tests
 
