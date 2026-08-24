@@ -326,6 +326,15 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 		"Enterprise policy-management lifecycle (`PQC-026`–`PQC-031`)",
 		"Cryptographic TrustStore/KeyStore inventory (`PQC-032`–`PQC-036`)",
 		"Standards-based exports (`PQC-037`–`PQC-040`)",
+		"- [x] Complete cloud-free workload enrollment and lifecycle qualification",
+		"- [x] Mount node-generated identities into real controller, collector, and broker Pods",
+		"- [x] Run all three long-lived applications with synchronized enrollment and lifecycle evidence",
+		"Deferred product work not duplicated above",
+	)
+	forbidText(t, "TODOS.md", todos,
+		"## Later MVP capabilities",
+		"Add authenticated append-only active/previous version administration",
+		"Retain live approved Vault policy-denial",
 	)
 
 	backlog := readFile(t, root, "BACKLOG.md")

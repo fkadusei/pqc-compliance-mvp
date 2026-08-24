@@ -1,5 +1,11 @@
 # Validation Record
 
+## Unreleased TODO governance reconciliation — 2026-08-24
+
+The maintained execution queue was compared with the canonical status and retained validation evidence. Three completed workload-enrollment parent items are now closed; duplicate Vault/webhook administration and qualification entries were consolidated; and the duplicated later-MVP implementation tree was replaced by six unique deferred product items. No implementation, trust boundary, schema, migration, cryptographic profile, or qualification status changed. A governance regression test now requires the completed parents and forbids the stale duplicate phrases/section.
+
+`make test-governance`, `make test-local`, `make test-platform-builds`, `go vet ./...`, `go mod tidy -diff`, formatting and `git diff --check` passed. Managed-provider and live platform gates were not rerun because this slice changes only queue documentation and its drift test.
+
 ## Unreleased secret-free worker credential revocation ledger — 2026-08-24
 
 Migration 024 applied to disposable PostgreSQL and adds one append-only forced-RLS `repository_credential_revocation_events` ledger with INSERT/SELECT-only runtime grants. The lifecycle stores credential ID, governed tenant/repository/job/lease authority, SHA3-384 fingerprint, safe times and closed events only. Schema and migration tests reject bearer-token, private-key, provider-body and raw-error fields.
