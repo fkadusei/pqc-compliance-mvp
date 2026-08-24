@@ -91,6 +91,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V29.html",
 		"docs/CURRENT_ARCHITECTURE_V39.html",
 		"docs/CURRENT_ARCHITECTURE_V40.html",
+		"docs/CURRENT_ARCHITECTURE_V41.html",
 		"docs/PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		"docs/adr/0058-versioned-governance-and-drift-control.md",
 		"docs/adr/0059-governed-scan-intent-dispatch.md",
@@ -223,18 +224,18 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
 		"**Current development edge:** qualify the external GitHub-key import/escrow boundary and live AWS KMS/GitHub credential path",
-		"**Immediate next slice:** verify the private GitHub App/installation with approved read-only GitHub authority, execute the validated one-key change set only after explicit approval",
+		"**Immediate next slice:** complete the approved two-person external import/escrow ceremony outside PQCScan",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V40.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V40.html", architecture,
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V41.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V41.html", architecture,
 		"POST-0.38.0 DEVELOPMENT EDGE",
 		"Shared custody selection",
-		"Exact KMS authority",
+		"Provisioned AWS boundary",
 		"Imported-key limitation",
-		"The imported-key AWS KMS adapter is built and cloud-free qualified",
+		"The qualification key is provisioned but unusable until approved external import",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
 		t.Error("current architecture must use qualified status vocabulary, not an unbounded production-ready claim")
@@ -299,7 +300,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V40.html",
+			"CURRENT_ARCHITECTURE_V41.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
