@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PQCScan Current Architecture V45</title>
+  <style>
+    :root{color-scheme:dark;--bg:#08111f;--p:#102039;--b:#35c985;--l:#f3bc4c;--n:#7f91a8;--t:#eef6ff}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:15px/1.45 system-ui}.w{max-width:1200px;margin:auto;padding:30px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:20px}.box{background:var(--p);border:1px solid #2d496c;border-radius:12px;padding:16px}.built{border-top:4px solid var(--b)}.local{border-top:4px solid var(--l)}.next{border-top:4px solid var(--n)}.flow{margin:18px 0;padding:14px;border:1px solid #3e628e;border-radius:12px;text-align:center}.guard{background:#211a0b;border-color:#78591e}.muted{color:#afbed0}.legend{display:flex;flex-wrap:wrap;gap:10px 20px;margin:16px 0;padding:12px 14px;background:#0d1b2e;border:1px solid #2d496c;border-radius:10px}.legend span{display:flex;align-items:center;gap:8px}.swatch{width:18px;height:6px;border-radius:4px;display:inline-block}.swatch.green{background:var(--b)}.swatch.yellow{background:var(--l)}.swatch.gray{background:var(--n)}code{color:#dcecff}@media(max-width:800px){.grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+<main class="w">
+  <h1>PQCScan Current Architecture V45</h1>
+  <p><strong>POST-0.38.0 DEVELOPMENT EDGE</strong></p>
+  <p class="muted">The exact private GitHub commit now travels from governed discovery through a real worker scan and hybrid-signed PostgreSQL acceptance. Normal provider-token cleanup completes before scanning.</p>
+  <aside class="legend" aria-label="Architecture status legend">
+    <span><i class="swatch green"></i><strong>Green border:</strong> built and repository-tested</span>
+    <span><i class="swatch yellow"></i><strong>Yellow border:</strong> locally qualified or evaluation-only boundary; externally qualified but incomplete also remains yellow</span>
+    <span><i class="swatch gray"></i><strong>Gray border:</strong> planned or next development work</span>
+  </aside>
+  <p class="muted">Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture.</p>
+  <section class="grid">
+    <article class="box built"><h2>Immutable scan authority</h2><p>Collector evidence creates one job bound to organization, owner, policy, repository, ref and commit. The worker cannot select another target or provider account.</p></article>
+    <article class="box built"><h2>Worker token cleanup</h2><p>At most four distinct tokens are tracked in memory and revoked after bounded commit/tree/blob acquisition. Unresolved cleanup removes source and prevents scanning or result signing.</p></article>
+    <article class="box built"><h2>Signed acceptance</h2><p>Source is deleted before ML-DSA-65 plus Ed25519 signing. The exact randomized submission is durably staged, accepted atomically, and removed only after a validated receipt.</p></article>
+  </section>
+  <div class="flow">collector observation → immutable job for commit b638e83…<br>runner lease + capability → broker authorization → KMS App JWT<br>GitHub commit + 86 tree + 144 blob reads → token DELETE 204<br>140-file deterministic scan → YELLOW + 350 findings<br>workspace deletion → hybrid signature → durable outbox → PostgreSQL accepted receipt</div>
+  <section class="grid">
+    <article class="box local"><h2>Live worker result</h2><p>The evaluation worker scanned the exact private fixture, produced normalized report schema 1.4.0, and PostgreSQL accepted the lease-bound hybrid-signed result.</p></article>
+    <article class="box local"><h2>Closed residual state</h2><p>Post-completion credentials were denied, source workspace and accepted outbox entry were empty, and disposable job/result/receipt rows were cleaned after evidence capture.</p></article>
+    <article class="box local"><h2>Qualification boundary</h2><p>Real PostgreSQL, KMS and GitHub were used, but control-plane and broker transport plus result signing used explicit evaluation adapters rather than released mTLS workloads and managed result keys.</p></article>
+  </section>
+  <section class="box guard" style="margin-top:16px"><h2>Crash-revocation truth</h2><p>GitHub requires the token itself to revoke it. If worker and broker both lose memory, a secret-free digest can quarantine and alert but cannot actively revoke. Active crash recovery requires separately approved encrypted broker custody.</p></section>
+  <section class="grid">
+    <article class="box next"><h2>Next 1: Uncertain-revocation ledger</h2><p>Persist secret-free run, token fingerprint, expiry and safe correlation state; block new work and alert until confirmed revocation or provider expiry.</p></article>
+    <article class="box next"><h2>Next 2: Custody decision</h2><p>Decide whether bounded expiry quarantine is sufficient or whether encrypted broker token persistence is required for active crash-time revocation.</p></article>
+    <article class="box next"><h2>Next 3: Deployment qualification</h2><p>Repeat with released binaries, mTLS identities, managed result-signing keys, restricted egress, HA, outage recovery, rotation and independent approval.</p></article>
+  </section>
+  <p class="muted">The full governed evaluation scan path passes for this exact profile. Crash recovery and production qualification remain open.</p>
+</main>
+</body>
+</html>

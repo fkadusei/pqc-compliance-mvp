@@ -68,7 +68,7 @@ The runtime role can only `SELECT` and `INSERT` observations/intents. It cannot 
 ## Requirements still open
 
 - Production qualification of controller issuer/enrollment, signed packaging, authenticated telemetry, multi-replica HA, upgrade, database-failover, and recovery.
-- Crash-safe provider-token revocation reconciliation, equivalent scan-worker credential cleanup, approved live workload issuance, authenticated telemetry transport, HA, broader GitHub denial/rotation/egress, and production custody approval. Immediate normal/cancellation collector cleanup and one governed live exact-ref run now pass.
+- Secret-free uncertain-revocation quarantine, the encrypted broker-custody decision, approved live workload issuance, authenticated telemetry, HA, broader GitHub denial/rotation/egress, and production custody approval. Immediate collector and worker cleanup plus one full governed evaluation scan now pass.
 - Additional organization-approved collector implementations and risk-based frequency defaults.
 - Live Vault/GitHub denial, rotation, HA, egress, recovery and external audit evidence over the built authenticated governance and concrete custody path. No fallback exists.
 - Deployment, certificate, KMS/HSM, container, Kubernetes, CI/CD, CMDB, and signed-external-observation adapters.

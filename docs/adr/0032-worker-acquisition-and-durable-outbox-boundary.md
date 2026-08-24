@@ -34,6 +34,10 @@ Provider credentials remain behind `RepositorySource`; job documents cannot carr
 - Corrupt, public, symlinked, oversized, or identity-mismatched outbox entries fail closed instead of being uploaded or deleted indirectly.
 - The package is an executable-in-tests foundation, not yet a production process. A deployable runner loop, provider integration resolver, workload identity/mTLS, non-exportable signer, sandbox/resource controls, heartbeat/cancellation/failure reporting, observability, and packaging remain required.
 
+## Subsequent refinement
+
+ADR 0092 requires the GitHub acquisition adapter to revoke every issued provider token before scanning begins. The signed-result outbox remains credential-free. Normal cleanup and one full live evaluation scan pass; crash-time active revocation after token loss remains impossible without a separately approved encrypted broker-custody boundary.
+
 ## Alternatives rejected
 
 - **Clone a browser-supplied URL:** bypasses asset governance and creates SSRF and credential-confusion risks.

@@ -95,6 +95,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V42.html",
 		"docs/CURRENT_ARCHITECTURE_V43.html",
 		"docs/CURRENT_ARCHITECTURE_V44.html",
+		"docs/CURRENT_ARCHITECTURE_V45.html",
 		"docs/PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		"docs/adr/0058-versioned-governance-and-drift-control.md",
 		"docs/adr/0059-governed-scan-intent-dispatch.md",
@@ -118,6 +119,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/adr/0089-authenticated-webhook-secret-governance.md",
 		"docs/adr/0090-aws-kms-imported-github-app-signing.md",
 		"docs/adr/0091-immediate-github-collector-token-revocation.md",
+		"docs/adr/0092-immediate-github-worker-token-revocation.md",
 		".agents/skills/pqc-change-governance/SKILL.md",
 		".agents/skills/pqc-change-governance/agents/openai.yaml",
 		".agents/skills/pqc-release-validation/SKILL.md",
@@ -183,7 +185,7 @@ func TestProductionQualificationDocumentationContract(t *testing.T) {
 			"executable future runbook", "Mandatory denial tests", "Rotation, outage and recovery", "Pass criteria",
 		},
 		"docs/qualification/GITHUB_LIVE_QUALIFICATION.md": {
-			"exact GitHub.com positive path", "Mandatory denial tests", "Rotation, outage and recovery", "Pass criteria",
+			"exact GitHub.com evaluation path", "Mandatory denial tests", "Rotation, outage and recovery", "Pass criteria",
 		},
 		"docs/qualification/KUBERNETES_OPENSHIFT_QUALIFICATION.md": {
 			"executable future runbook", "Mandatory denial tests", "Availability, upgrade and recovery", "Pass criteria",
@@ -227,19 +229,19 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** extend the governed live GitHub observation into executable scan-worker acquisition",
-		"**Immediate next slice:** execute the immutable scan job created by the governed collector",
+		"**Current development edge:** qualify crash-revocation handling and released workload identity",
+		"**Immediate next slice:** add a secret-free uncertain-revocation ledger",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V44.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V44.html", architecture,
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V45.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V45.html", architecture,
 		"POST-0.38.0 DEVELOPMENT EDGE",
-		"Server-only authority",
-		"Immediate token revocation",
-		"Crash limitation",
-		"The governed live observation path is qualified for this exact evaluation profile",
+		"Immutable scan authority",
+		"Worker token cleanup",
+		"Crash-revocation truth",
+		"The full governed evaluation scan path passes for this exact profile",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
 		t.Error("current architecture must use qualified status vocabulary, not an unbounded production-ready claim")
@@ -287,7 +289,7 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"built and locally qualified through migration 018",
 		"Authenticated GitHub repository collector runner with server-selected authority, exact broker redemption, provenance, bounded egress and immutable closed coverage",
 		"Retain approved live Vault/GitHub secret rotation, revocation, denial, HA and external audit-correlation evidence",
-		"Execute the governed collector-created scan job",
+		"Add secret-free uncertain-revocation quarantine",
 		`[&quot;ArrowRight&quot;, &quot;ArrowLeft&quot;, &quot;Home&quot;, &quot;End&quot;]`,
 	)
 	forbidText(t, name, architecture,
@@ -304,7 +306,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V44.html",
+			"CURRENT_ARCHITECTURE_V45.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -432,7 +434,7 @@ func TestAWSKMSGitHubAppSigningDocumentationContract(t *testing.T) {
 		"Origin: EXTERNAL",
 		"ExpectedPublicKeySHA256",
 		"PQCScan never handles that body",
-		"Worker scan execution, rotation/reimport, egress, outage/recovery, independent custody approval and production qualification remain open",
+		"Managed result keys, crash uncertainty handling, rotation/reimport, egress, outage/recovery, independent custody approval and production qualification remain open",
 	)
 	template := readFile(t, root, "deploy/aws-kms-github-app/cloudformation.yaml")
 	requireText(t, "deploy/aws-kms-github-app/cloudformation.yaml", template,
@@ -465,19 +467,30 @@ func TestAWSKMSGitHubAppSigningDocumentationContract(t *testing.T) {
 		"Explicit KMS live gate",
 		"Mandatory negative and lifecycle tests",
 		"Passing it qualifies only the KMS adapter path",
-		"make test-github-app-live",
+		"make test-github-app-live", "make test-github-worker-live",
 	)
 	revocationADR := readFile(t, root, "docs/adr/0091-immediate-github-collector-token-revocation.md")
 	requireText(t, "docs/adr/0091-immediate-github-collector-token-revocation.md", revocationADR,
 		"Immediate GitHub collector token revocation", "independent of caller cancellation", "HTTP 204", "FAILED coverage",
-		"durable revocation outbox", "scan worker credential path is separate",
+		"durable revocation outbox", "ADR 0092 now applies equivalent immediate cleanup",
+	)
+	workerRevocationADR := readFile(t, root, "docs/adr/0092-immediate-github-worker-token-revocation.md")
+	requireText(t, "docs/adr/0092-immediate-github-worker-token-revocation.md", workerRevocationADR,
+		"Immediate GitHub worker token revocation", "at most four distinct", "every issued token", "HTTP 204, 401, or 403",
+		"cannot actively revoke", "encrypted broker-custody",
 	)
 	collector := readFile(t, root, "internal/discovery/github_collector.go")
 	requireText(t, "internal/discovery/github_collector.go", collector,
 		"context.WithoutCancel", "/installation/token", "http.StatusNoContent", "http.StatusUnauthorized", "http.StatusForbidden",
 	)
+	workerSource := readFile(t, root, "internal/worker/github_api_source.go")
+	requireText(t, "internal/worker/github_api_source.go", workerSource,
+		"maxGitHubCredentialsPerRun", "context.WithoutCancel", "/installation/token",
+		"http.StatusNoContent", "http.StatusUnauthorized", "http.StatusForbidden",
+	)
 	makefile := readFile(t, root, "Makefile")
-	requireText(t, "Makefile", makefile, "test-aws-kms-app-live:", "test-github-app-live:", "test-github-collector-live:")
+	requireText(t, "Makefile", makefile, "test-aws-kms-app-live:", "test-github-app-live:",
+		"test-github-collector-live:", "test-github-worker-live:")
 }
 
 func TestCurrentArchitectureLegendContract(t *testing.T) {

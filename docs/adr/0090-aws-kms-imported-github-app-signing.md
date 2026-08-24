@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted as built and cloud-free qualified. Local CloudFormation lint/Guard validation passes. The exact qualification key has an escrow-confirmed non-expiring import, matching fingerprint, KMS signature, exact token lifecycle, and one governed live collector ref/observation/dispatch path. Worker scan execution, rotation/reimport, egress, outage/recovery, independent custody approval and production qualification remain open.
+Accepted as built and cloud-free qualified. Local CloudFormation lint/Guard validation passes. The exact evaluation key has an escrow-confirmed non-expiring import, matching fingerprint, KMS signature, collector path, and full worker acquisition/scan/signed-acceptance evidence. Managed result keys, crash uncertainty handling, rotation/reimport, egress, outage/recovery, independent custody approval and production qualification remain open.
 
 ## Context
 

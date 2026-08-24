@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-The runbook remains incomplete and neither GitHub.com nor GitHub Enterprise Server is production qualified. The exact GitHub.com positive path now passes imported-KMS App JWT acceptance, one-repository read-only token scope, immediate revocation and bounded denial. A second disposable gate passes server-governed PostgreSQL authority, control-plane and broker authorization, exact live ref resolution, pre-observation revocation, normalized observation, COMPLETE coverage, post-completion credential denial and immutable scan-job dispatch. Worker scan execution, crash-safe cleanup, webhook ingress, restricted egress, complete audit correlation, rotation, recovery and independent approval remain.
+The runbook remains incomplete and neither GitHub.com nor GitHub Enterprise Server is production qualified. The exact GitHub.com evaluation path now passes imported-KMS App JWT acceptance, one-repository read-only scope, immediate collector revocation, normalized observation and dispatch, then exact worker commit/tree/blob verification, immediate worker revocation, 140-file deterministic scan, source deletion, hybrid evaluation signing, durable outbox and PostgreSQL acceptance. Crash uncertainty handling, released mTLS workloads, managed result keys, webhook ingress, restricted egress, complete audit correlation, rotation, recovery and independent approval remain.
 
 It does not qualify result signing, user SSO, or an arbitrary GitHub organization. Follow the master [production qualification plan](../PRODUCTION_QUALIFICATION_PLAN.md) and use the [evidence template](../PRODUCTION_QUALIFICATION_EVIDENCE_TEMPLATE.md).
 
@@ -32,8 +32,9 @@ Never record App private-key material, JWTs, installation tokens, webhook secret
 
 4. Run `make test-aws-kms-app-live`, then `make test-github-app-live` with the exact approved identifiers. Retain only safe KMS/GitHub request IDs and fixed outcomes; the gate must revoke its token and prove bounded denial.
 5. Run `make test-github-collector-live`. Confirm the collector receives server-selected authority, the broker independently redeems it, exactly one mapped ref resolves, token revocation returns 204 before normalized observation acceptance, COMPLETE coverage is durable, repeated credentials are denied, and one immutable scan job binds the discovered commit.
-6. Send a signed synthetic webhook for the same governed mapping. Confirm duplicate delivery is idempotent, changed-content replay conflicts, and provider event content cannot create authority by itself.
-7. Correlate PQCScan request/run/lease/audit IDs with GitHub App authentication, installation-token and repository access audit identifiers without copying token or content bodies.
+6. Run `make test-github-worker-live`. Confirm the exact job leases, every Git object is bounded and verified, all tokens revoke before scanning, the workspace is deleted before signing, the hybrid result is staged and accepted, the outbox clears, and completed authority cannot obtain another credential.
+7. Send a signed synthetic webhook for the same governed mapping. Confirm duplicate delivery is idempotent, changed-content replay conflicts, and provider event content cannot create authority by itself.
+8. Correlate PQCScan request/run/lease/audit IDs with GitHub App authentication, installation-token and repository access audit identifiers without copying token or content bodies.
 
 ## Mandatory denial tests
 
