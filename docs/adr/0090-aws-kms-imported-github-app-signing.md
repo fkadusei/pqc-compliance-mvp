@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted as built and cloud-free qualified. Local CloudFormation lint/Guard validation passes. Live AWS KMS, key-import ceremony, and GitHub qualification remain open.
+Accepted as built and cloud-free qualified. Local CloudFormation lint/Guard validation passes. One live AWS qualification key and its non-expiring import policy are provisioned; key import, signing, GitHub acceptance, operational evidence and production qualification remain open.
 
 ## Context
 
@@ -29,7 +29,7 @@ Signing sends exactly the 32-byte SHA-256 digest using KMS `MessageType: DIGEST`
 
 Broker configuration advances to schema 4.0.0 for the Unix-socket broker and 2.0.0 for the collector broker. Production mTLS examples use AWS KMS; the explicit local example retains the development adapter.
 
-Add a review-first CloudFormation template that creates one retained `Origin: EXTERNAL` signing-only RSA key in `PendingImport`, requires separate runtime/importer role ARNs, restricts runtime signing by KMS message-type and algorithm condition keys, requires strong import wrapping, and creates no alias, IAM identity, secret or credential. Key generation, conversion, wrapping, import, escrow, temporary-copy destruction and GitHub fingerprint comparison remain an external key-custodian ceremony outside PQCScan.
+Add a review-first CloudFormation template that creates one retained `Origin: EXTERNAL` signing-only RSA key in `PendingImport`, requires separate runtime/importer role ARNs, restricts runtime signing by KMS message-type and algorithm condition keys, requires strong import wrapping, authorizes import only when `kms:ExpirationModel` is `KEY_MATERIAL_DOES_NOT_EXPIRE`, and creates no alias, IAM identity, secret or credential. Metadata access remains separate so the import-only condition cannot accidentally block safe custodian verification. Key generation, conversion, wrapping, import, escrow, temporary-copy destruction and GitHub fingerprint comparison remain an external key-custodian ceremony outside PQCScan.
 
 ## Consequences
 

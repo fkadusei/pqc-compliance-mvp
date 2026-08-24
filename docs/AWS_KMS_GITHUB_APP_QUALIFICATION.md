@@ -34,7 +34,7 @@ The independent custodian follows the official AWS imported-key documentation fr
 
 - selected `RSAKeySpec` matches the GitHub-generated key;
 - RSA-4096 plus `RSA_AES_KEY_WRAP_SHA_256` protects import;
-- import uses `KEY_MATERIAL_DOES_NOT_EXPIRE`;
+- both the AWS key policy and import request enforce `KEY_MATERIAL_DOES_NOT_EXPIRE`;
 - temporary working copies are destroyed under policy;
 - required escrow remains separately protected;
 - KMS `GetPublicKey` DER-SPKI SHA-256 fingerprint equals GitHub's fingerprint; and

@@ -27,7 +27,10 @@ rule importer_is_separate_and_wrapping_is_strong {
   Resources.GitHubAppSigningKey.Properties.KeyPolicy.Statement[3].Sid == "AllowExactCustodianImportParameters"
   Resources.GitHubAppSigningKey.Properties.KeyPolicy.Statement[3].Condition.StringEquals."kms:WrappingAlgorithm" == "RSA_AES_KEY_WRAP_SHA_256"
   Resources.GitHubAppSigningKey.Properties.KeyPolicy.Statement[3].Condition.StringEquals."kms:WrappingKeySpec" == "RSA_4096"
-  Resources.GitHubAppSigningKey.Properties.KeyPolicy.Statement[4].Sid == "AllowExactCustodianImport"
+  Resources.GitHubAppSigningKey.Properties.KeyPolicy.Statement[4].Sid == "AllowExactCustodianMetadata"
+  Resources.GitHubAppSigningKey.Properties.KeyPolicy.Statement[5].Sid == "AllowExactCustodianNonExpiringImport"
+  Resources.GitHubAppSigningKey.Properties.KeyPolicy.Statement[5].Action == "kms:ImportKeyMaterial"
+  Resources.GitHubAppSigningKey.Properties.KeyPolicy.Statement[5].Condition.StringEquals."kms:ExpirationModel" == "KEY_MATERIAL_DOES_NOT_EXPIRE"
 }
 
 rule template_creates_no_standing_credentials_or_mutable_alias {

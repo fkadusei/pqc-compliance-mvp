@@ -92,6 +92,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V39.html",
 		"docs/CURRENT_ARCHITECTURE_V40.html",
 		"docs/CURRENT_ARCHITECTURE_V41.html",
+		"docs/CURRENT_ARCHITECTURE_V42.html",
 		"docs/PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		"docs/adr/0058-versioned-governance-and-drift-control.md",
 		"docs/adr/0059-governed-scan-intent-dispatch.md",
@@ -229,13 +230,13 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 		"Production qualification still required",
 	)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V41.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V41.html", architecture,
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V42.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V42.html", architecture,
 		"POST-0.38.0 DEVELOPMENT EDGE",
-		"Shared custody selection",
-		"Provisioned AWS boundary",
+		"Non-expiring import authorization",
+		"Live policy verified",
 		"Imported-key limitation",
-		"The qualification key is provisioned but unusable until approved external import",
+		"The qualification key and hardened policy are provisioned",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
 		t.Error("current architecture must use qualified status vocabulary, not an unbounded production-ready claim")
@@ -300,7 +301,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V41.html",
+			"CURRENT_ARCHITECTURE_V42.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -428,7 +429,7 @@ func TestAWSKMSGitHubAppSigningDocumentationContract(t *testing.T) {
 		"Origin: EXTERNAL",
 		"ExpectedPublicKeySHA256",
 		"PQCScan never handles that body",
-		"Live AWS KMS, key-import ceremony, and GitHub qualification remain open",
+		"key import, signing, GitHub acceptance, operational evidence and production qualification remain open",
 	)
 	template := readFile(t, root, "deploy/aws-kms-github-app/cloudformation.yaml")
 	requireText(t, "deploy/aws-kms-github-app/cloudformation.yaml", template,
@@ -437,6 +438,9 @@ func TestAWSKMSGitHubAppSigningDocumentationContract(t *testing.T) {
 		"kms:MessageType: DIGEST",
 		"kms:SigningAlgorithm: RSASSA_PKCS1_V1_5_SHA_256",
 		"kms:WrappingAlgorithm: RSA_AES_KEY_WRAP_SHA_256",
+		"kms:ExpirationModel: KEY_MATERIAL_DOES_NOT_EXPIRE",
+		"AllowExactCustodianMetadata",
+		"AllowExactCustodianNonExpiringImport",
 		"DeletionPolicy: Retain",
 		"SeparateCustodianAndRuntimeRoles",
 	)

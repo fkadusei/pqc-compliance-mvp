@@ -28,6 +28,9 @@ func TestTemplateIsImportedSigningOnlyAndLeastPrivilege(t *testing.T) {
 		"kms:SigningAlgorithm: RSASSA_PKCS1_V1_5_SHA_256",
 		"kms:WrappingAlgorithm: RSA_AES_KEY_WRAP_SHA_256",
 		"kms:WrappingKeySpec: RSA_4096",
+		"Sid: AllowExactCustodianMetadata",
+		"Sid: AllowExactCustodianNonExpiringImport",
+		"kms:ExpirationModel: KEY_MATERIAL_DOES_NOT_EXPIRE",
 		"kms:ImportKeyMaterial",
 		"SeparateCustodianAndRuntimeRoles",
 	} {
@@ -45,7 +48,7 @@ func TestTemplateIsImportedSigningOnlyAndLeastPrivilege(t *testing.T) {
 	for _, forbidden := range []string{
 		"AWS::IAM::User", "AWS::IAM::AccessKey", "AWS::IAM::Role", "AWS::KMS::Alias",
 		"kms:CreateGrant", "kms:Decrypt", "kms:Encrypt", "kms:GenerateDataKey", "kms:DeleteImportedKeyMaterial",
-		"SecretAccessKey", "PrivateKey", "private_key", "BEGIN RSA PRIVATE KEY",
+		"KEY_MATERIAL_EXPIRES", "SecretAccessKey", "PrivateKey", "private_key", "BEGIN RSA PRIVATE KEY",
 	} {
 		if strings.Contains(template, forbidden) {
 			t.Errorf("template contains forbidden authority or material %q", forbidden)
