@@ -97,6 +97,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V44.html",
 		"docs/CURRENT_ARCHITECTURE_V45.html",
 		"docs/CURRENT_ARCHITECTURE_V46.html",
+		"docs/CURRENT_ARCHITECTURE_V47.html",
 		"docs/PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		"docs/adr/0058-versioned-governance-and-drift-control.md",
 		"docs/adr/0059-governed-scan-intent-dispatch.md",
@@ -122,6 +123,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/adr/0091-immediate-github-collector-token-revocation.md",
 		"docs/adr/0092-immediate-github-worker-token-revocation.md",
 		"docs/adr/0093-secret-free-worker-credential-revocation-ledger.md",
+		"docs/adr/0094-secret-free-collector-credential-revocation-ledger.md",
 		".agents/skills/pqc-change-governance/SKILL.md",
 		".agents/skills/pqc-change-governance/agents/openai.yaml",
 		".agents/skills/pqc-release-validation/SKILL.md",
@@ -231,19 +233,19 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** extend the evaluation-only worker credential-revocation ledger",
-		"**Immediate next slice:** apply pre-issuance uncertainty, broker-owned cleanup and cross-run quarantine to collector credentials",
+		"**Current development edge:** secret-free worker and collector credential-revocation ledgers exercised",
+		"**Immediate next slice:** make the separate encrypted-custody-versus-expiry-quarantine decision",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V46.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V46.html", architecture,
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V47.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V47.html", architecture,
 		"POST-0.38.0 DEVELOPMENT EDGE",
-		"Pre-issuance ledger",
+		"Secret-free ledger",
 		"Broker-owned cleanup",
 		"Crash-revocation truth",
-		"The worker ledger is built and exercised against the exact evaluation profile",
+		"Collector credential parity is built, locally qualified and exercised",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
 		t.Error("current architecture must use qualified status vocabulary, not an unbounded production-ready claim")
@@ -291,7 +293,7 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"built and locally qualified through migration 018",
 		"Authenticated GitHub repository collector runner with server-selected authority, exact broker redemption, provenance, bounded egress and immutable closed coverage",
 		"Retain approved live Vault/GitHub secret rotation, revocation, denial, HA and external audit-correlation evidence",
-		"Extend the evaluation-only worker revocation ledger to collector credentials",
+		"Decide whether active crash revocation requires encrypted broker token custody",
 		`[&quot;ArrowRight&quot;, &quot;ArrowLeft&quot;, &quot;Home&quot;, &quot;End&quot;]`,
 	)
 	forbidText(t, name, architecture,
@@ -308,7 +310,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V46.html",
+			"CURRENT_ARCHITECTURE_V47.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -502,7 +504,7 @@ func TestAWSKMSGitHubAppSigningDocumentationContract(t *testing.T) {
 	revocationADR := readFile(t, root, "docs/adr/0091-immediate-github-collector-token-revocation.md")
 	requireText(t, "docs/adr/0091-immediate-github-collector-token-revocation.md", revocationADR,
 		"Immediate GitHub collector token revocation", "independent of caller cancellation", "HTTP 204", "FAILED coverage",
-		"durable revocation outbox", "ADR 0092 now applies equivalent immediate cleanup",
+		"ADR 0094", "fingerprint authorization", "ADR 0092 now applies equivalent immediate cleanup",
 	)
 	workerRevocationADR := readFile(t, root, "docs/adr/0092-immediate-github-worker-token-revocation.md")
 	requireText(t, "docs/adr/0092-immediate-github-worker-token-revocation.md", workerRevocationADR,
@@ -512,12 +514,18 @@ func TestAWSKMSGitHubAppSigningDocumentationContract(t *testing.T) {
 	ledgerADR := readFile(t, root, "docs/adr/0093-secret-free-worker-credential-revocation-ledger.md")
 	requireText(t, "docs/adr/0093-secret-free-worker-credential-revocation-ledger.md", ledgerADR,
 		"Secret-free worker credential revocation ledger", "AUTHORIZED", "ISSUED", "CLEANUP_CONFIRMED",
-		"constant-time match", "at most four unresolved", "cannot actively revoke", "collector still",
+		"constant-time match", "at most four unresolved", "cannot actively revoke", "ADR 0094",
+	)
+	collectorLedgerADR := readFile(t, root, "docs/adr/0094-secret-free-collector-credential-revocation-ledger.md")
+	requireText(t, "docs/adr/0094-secret-free-collector-credential-revocation-ledger.md", collectorLedgerADR,
+		"Secret-free collector credential revocation ledger", "AUTHORIZED", "ISSUED", "CLEANUP_CONFIRMED",
+		"constant-time match", "at most four unresolved", "cannot actively revoke", "Migration 025",
 	)
 	collector := readFile(t, root, "internal/discovery/github_collector.go")
 	requireText(t, "internal/discovery/github_collector.go", collector,
-		"context.WithoutCancel", "/installation/token", "http.StatusNoContent", "http.StatusUnauthorized", "http.StatusForbidden",
+		"context.WithoutCancel", "CollectorCredentialCleanupSource", "ConfirmCredentialCleanup",
 	)
+	forbidText(t, "internal/discovery/github_collector.go", collector, "/installation/token")
 	workerSource := readFile(t, root, "internal/worker/github_api_source.go")
 	requireText(t, "internal/worker/github_api_source.go", workerSource,
 		"maxGitHubCredentialsPerRun", "context.WithoutCancel", "ConfirmCredentialCleanup",
@@ -531,6 +539,14 @@ func TestAWSKMSGitHubAppSigningDocumentationContract(t *testing.T) {
 	requireText(t, "internal/storage/postgres/migrations/024_repository_credential_revocation_ledger.sql", migration,
 		"repository_credential_revocation_events", "FORCE ROW LEVEL SECURITY", "GRANT SELECT, INSERT",
 		"fingerprints cannot authenticate provider revocation",
+	)
+	collectorMigration := readFile(t, root, "internal/storage/postgres/migrations/025_collector_credential_revocation_ledger.sql")
+	requireText(t, "internal/storage/postgres/migrations/025_collector_credential_revocation_ledger.sql", collectorMigration,
+		"collector_credential_revocation_events", "FORCE ROW LEVEL SECURITY", "GRANT SELECT, INSERT",
+		"fingerprints cannot authenticate provider revocation",
+	)
+	forbidText(t, "internal/storage/postgres/migrations/025_collector_credential_revocation_ledger.sql", collectorMigration,
+		"access_token", "token_value", "private_key", "provider_body", "raw_error",
 	)
 	makefile := readFile(t, root, "Makefile")
 	requireText(t, "Makefile", makefile, "test-aws-kms-app-live:", "test-github-app-live:",

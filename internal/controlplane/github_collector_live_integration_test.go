@@ -16,6 +16,7 @@ import (
 	"net/url"
 	"os"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -222,6 +223,32 @@ func TestLiveGovernedGitHubCollectorRun(t *testing.T) {
 	events := trace.snapshot()
 	if err := validateGovernedGitHubTrace(events); err != nil {
 		t.Fatal("governed live GitHub trace was outside the exact issue/ref/revoke path")
+	}
+	rows, err := adminDB.QueryContext(ctx, `SELECT event_type,credential_fingerprint IS NOT NULL,
+		row_to_json(collector_credential_revocation_events)::text LIKE '%ghs_%'
+		FROM collector_credential_revocation_events WHERE organization_id=$1 AND run_id=$2
+		ORDER BY event_sequence`, organizationID, recorder.authority.RunID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var credentialLifecycle []string
+	for rows.Next() {
+		var eventType string
+		var hasFingerprint, hasTokenCanary bool
+		if err := rows.Scan(&eventType, &hasFingerprint, &hasTokenCanary); err != nil {
+			rows.Close()
+			t.Fatal(err)
+		}
+		if hasTokenCanary || eventType == "AUTHORIZED" && hasFingerprint || eventType != "AUTHORIZED" && !hasFingerprint {
+			rows.Close()
+			t.Fatal("live collector credential lifecycle stored secret or invalid fingerprint state")
+		}
+		credentialLifecycle = append(credentialLifecycle, eventType)
+	}
+	iterationErr := rows.Err()
+	if err := rows.Close(); err != nil || iterationErr != nil || !slices.Equal(credentialLifecycle,
+		[]string{"AUTHORIZED", "ISSUED", "CLEANUP_CONFIRMED"}) {
+		t.Fatalf("live collector credential lifecycle=%v iteration_error=%v close_error=%v", credentialLifecycle, iterationErr, err)
 	}
 	if audit.count() != 1 {
 		t.Fatal("governed live broker audit did not record exactly one issuance")

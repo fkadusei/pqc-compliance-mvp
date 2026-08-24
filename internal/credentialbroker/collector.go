@@ -16,11 +16,16 @@ import (
 )
 
 type CollectorAuthorizer interface {
-	AuthorizeCollector(context.Context, discovery.CollectorCredentialAuthorization) (time.Time, error)
+	AuthorizeCollector(context.Context, discovery.CollectorCredentialAuthorization) (discovery.CollectorCredentialAuthorizationGrant, error)
+	RecordCollectorIssued(context.Context, discovery.CollectorCredentialIssuance) error
+	RecordCollectorNotIssued(context.Context, discovery.CollectorCredentialNonIssuance) error
+	AuthorizeCollectorCleanup(context.Context, discovery.CollectorCredentialCleanup) error
+	ConfirmCollectorCleanup(context.Context, discovery.CollectorCredentialCleanup) error
 }
 
 type CollectorCredentialIssuer interface {
 	Credential(context.Context, discovery.CollectorAuthority) (providerauth.ShortLivedCredential, error)
+	RevokeCredential(context.Context, string) error
 }
 
 type CollectorAuditEvent struct {
@@ -67,7 +72,9 @@ func (handler *CollectorBrokerHandler) ServeHTTP(writer http.ResponseWriter, req
 	writer.Header().Set("Cache-Control", "no-store")
 	writer.Header().Set("Content-Type", "application/json")
 	writer.Header().Set("X-Content-Type-Options", "nosniff")
-	if request.Method != http.MethodPost || request.URL.Path != "/v1/collector-repository-credentials" || request.URL.RawQuery != "" {
+	if request.Method != http.MethodPost || request.URL.RawQuery != "" ||
+		(request.URL.Path != "/v1/collector-repository-credentials" &&
+			request.URL.Path != "/v1/collector-repository-credential-cleanups") {
 		writeBrokerError(writer, http.StatusNotFound, "not_found")
 		return
 	}
@@ -81,6 +88,10 @@ func (handler *CollectorBrokerHandler) ServeHTTP(writer http.ResponseWriter, req
 		defer func() { <-handler.slots }()
 	default:
 		writeBrokerError(writer, http.StatusServiceUnavailable, "busy")
+		return
+	}
+	if request.URL.Path == "/v1/collector-repository-credential-cleanups" {
+		handler.confirmCollectorCleanup(writer, request, collectorID)
 		return
 	}
 	mediaType, _, err := mime.ParseMediaType(request.Header.Get("Content-Type"))
@@ -110,23 +121,44 @@ func (handler *CollectorBrokerHandler) ServeHTTP(writer http.ResponseWriter, req
 		writeBrokerError(writer, http.StatusForbidden, "not_authorized")
 		return
 	}
-	authorizedUntil, err := handler.authorizer.AuthorizeCollector(request.Context(), authorization)
-	if err != nil || authorizedUntil.IsZero() || !authorizedUntil.After(now) || authorizedUntil.After(authorization.Authority.ExpiresAt) {
+	grant, err := handler.authorizer.AuthorizeCollector(request.Context(), authorization)
+	if err != nil || providerauth.ValidateAuthorization(grant, now) != nil ||
+		grant.AuthorizedUntil.After(authorization.Authority.ExpiresAt) {
 		writeBrokerError(writer, http.StatusForbidden, "not_authorized")
 		return
 	}
 	credential, err := handler.issuer.Credential(request.Context(), authorization.Authority)
 	if err != nil {
+		_, returnedTokenErr := providerauth.CredentialFingerprint(credential.AccessToken)
+		if errors.Is(err, ErrRepositoryNotGoverned) && returnedTokenErr != nil {
+			_ = handler.authorizer.RecordCollectorNotIssued(context.WithoutCancel(request.Context()), discovery.CollectorCredentialNonIssuance{
+				SchemaVersion: discovery.CollectorCredentialLifecycleSchemaVersion, CredentialID: grant.CredentialID,
+				CollectorID: collectorID,
+			})
+			writeBrokerError(writer, http.StatusForbidden, "not_authorized")
+			return
+		}
+		handler.recordReturnedCollectorUncertainty(request.Context(), grant, collectorID, credential)
 		writeBrokerError(writer, http.StatusBadGateway, "issuer_unavailable")
 		return
-	}
-	if credential.ExpiresAt.After(authorizedUntil) {
-		credential.ExpiresAt = authorizedUntil
 	}
 	if providerauth.ValidateCredential(credential, now) != nil {
+		handler.recordReturnedCollectorUncertainty(request.Context(), grant, collectorID, credential)
 		writeBrokerError(writer, http.StatusBadGateway, "issuer_unavailable")
 		return
 	}
+	fingerprint, err := providerauth.CredentialFingerprint(credential.AccessToken)
+	if err != nil || handler.authorizer.RecordCollectorIssued(context.WithoutCancel(request.Context()), discovery.CollectorCredentialIssuance{
+		SchemaVersion: discovery.CollectorCredentialLifecycleSchemaVersion, CredentialID: grant.CredentialID,
+		CollectorID: collectorID, TokenFingerprint: fingerprint, ProviderExpiresAt: credential.ExpiresAt,
+	}) != nil {
+		writeBrokerError(writer, http.StatusServiceUnavailable, "lifecycle_unavailable")
+		return
+	}
+	if credential.ExpiresAt.After(grant.AuthorizedUntil) {
+		credential.ExpiresAt = grant.AuthorizedUntil
+	}
+	credential.CredentialID = grant.CredentialID
 	authority := authorization.Authority
 	if err := handler.audit.RecordCollector(request.Context(), CollectorAuditEvent{Code: "collector_repository_credential_issued",
 		OrganizationID: authority.OrganizationID, CollectorID: authority.CollectorID, RunID: authority.RunID,
@@ -137,6 +169,54 @@ func (handler *CollectorBrokerHandler) ServeHTTP(writer http.ResponseWriter, req
 	}
 	writer.WriteHeader(http.StatusOK)
 	_ = json.NewEncoder(writer).Encode(credential)
+}
+
+func (handler *CollectorBrokerHandler) recordReturnedCollectorUncertainty(parent context.Context,
+	grant discovery.CollectorCredentialAuthorizationGrant, collectorID string, credential providerauth.ShortLivedCredential) {
+	if fingerprint, err := providerauth.CredentialFingerprint(credential.AccessToken); err == nil {
+		_ = handler.authorizer.RecordCollectorIssued(context.WithoutCancel(parent), discovery.CollectorCredentialIssuance{
+			SchemaVersion: discovery.CollectorCredentialLifecycleSchemaVersion, CredentialID: grant.CredentialID,
+			CollectorID: collectorID, TokenFingerprint: fingerprint, ProviderExpiresAt: grant.QuarantineUntil,
+		})
+	}
+}
+
+func (handler *CollectorBrokerHandler) confirmCollectorCleanup(writer http.ResponseWriter, request *http.Request, collectorID string) {
+	mediaType, _, err := mime.ParseMediaType(request.Header.Get("Content-Type"))
+	if err != nil || mediaType != "application/json" {
+		writeBrokerError(writer, http.StatusUnsupportedMediaType, "invalid_request")
+		return
+	}
+	body, err := io.ReadAll(io.LimitReader(request.Body, maxBrokerRequestBytes+1))
+	if err != nil || int64(len(body)) > maxBrokerRequestBytes {
+		writeBrokerError(writer, http.StatusRequestEntityTooLarge, "invalid_request")
+		return
+	}
+	var cleanupRequest providerauth.RepositoryCredentialCleanupRequest
+	decoder := json.NewDecoder(bytes.NewReader(body))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&cleanupRequest); err != nil || decoder.Decode(&struct{}{}) != io.EOF ||
+		providerauth.ValidateCleanupRequest(cleanupRequest) != nil {
+		writeBrokerError(writer, http.StatusBadRequest, "invalid_request")
+		return
+	}
+	fingerprint, err := providerauth.CredentialFingerprint(cleanupRequest.AccessToken)
+	cleanup := discovery.CollectorCredentialCleanup{SchemaVersion: discovery.CollectorCredentialLifecycleSchemaVersion,
+		CredentialID: cleanupRequest.CredentialID, CollectorID: collectorID, TokenFingerprint: fingerprint}
+	if err != nil || handler.authorizer.AuthorizeCollectorCleanup(request.Context(), cleanup) != nil {
+		writeBrokerError(writer, http.StatusForbidden, "not_authorized")
+		return
+	}
+	if err := handler.issuer.RevokeCredential(request.Context(), cleanupRequest.AccessToken); err != nil {
+		writeBrokerError(writer, http.StatusBadGateway, "cleanup_unavailable")
+		return
+	}
+	cleanupRequest.AccessToken = ""
+	if handler.authorizer.ConfirmCollectorCleanup(context.WithoutCancel(request.Context()), cleanup) != nil {
+		writeBrokerError(writer, http.StatusServiceUnavailable, "lifecycle_unavailable")
+		return
+	}
+	writer.WriteHeader(http.StatusNoContent)
 }
 
 var _ http.Handler = (*CollectorBrokerHandler)(nil)

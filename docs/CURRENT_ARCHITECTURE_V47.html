@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PQCScan Current Architecture V47</title>
+  <style>
+    :root{color-scheme:dark;--bg:#08111f;--p:#102039;--b:#35c985;--l:#f3bc4c;--n:#7f91a8;--t:#eef6ff}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:15px/1.45 system-ui}.w{max-width:1200px;margin:auto;padding:30px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:20px}.box{background:var(--p);border:1px solid #2d496c;border-radius:12px;padding:16px}.built{border-top:4px solid var(--b)}.local{border-top:4px solid var(--l)}.next{border-top:4px solid var(--n)}.flow{margin:18px 0;padding:14px;border:1px solid #3e628e;border-radius:12px;text-align:center}.guard{background:#211a0b;border-color:#78591e}.muted{color:#afbed0}.legend{display:flex;flex-wrap:wrap;gap:10px 20px;margin:16px 0;padding:12px 14px;background:#0d1b2e;border:1px solid #2d496c;border-radius:10px}.legend span{display:flex;align-items:center;gap:8px}.swatch{width:18px;height:6px;border-radius:4px;display:inline-block}.green{background:var(--b)}.yellow{background:var(--l)}.gray{background:var(--n)}@media(max-width:800px){.grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body><main class="w">
+  <h1>PQCScan Current Architecture V47</h1>
+  <p><strong>POST-0.38.0 DEVELOPMENT EDGE</strong></p>
+  <p class="muted">Worker and collector GitHub credentials now share secret-free pre-issuance uncertainty, broker-owned cleanup, bounded unresolved issuance, and repository quarantine. Both paths pass the exact imported-KMS/GitHub evaluation profile with lifecycle verification.</p>
+  <aside class="legend" aria-label="Architecture status legend">
+    <span><i class="swatch green"></i><strong>Green border:</strong> built and repository-tested</span>
+    <span><i class="swatch yellow"></i><strong>Yellow border:</strong> locally qualified or evaluation-only boundary; externally qualified but incomplete also remains yellow</span>
+    <span><i class="swatch gray"></i><strong>Gray border:</strong> planned or next development work</span>
+  </aside>
+  <p class="muted">Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture.</p>
+  <section class="grid">
+    <article class="box built"><h2>1. Server authority</h2><p>An authenticated collector obtains one five-minute server-selected run. The broker re-presents that exact tenant, collector, integration, repository, ref and run authority.</p></article>
+    <article class="box built"><h2>2. Secret-free ledger</h2><p>Migration 025 appends AUTHORIZED before GitHub access and ISSUED fingerprint/expiry before token delivery. No token, capability, provider body or raw error is stored.</p></article>
+    <article class="box built"><h2>3. Broker-owned cleanup</h2><p>The collector returns credential ID plus memory-only token only to its authenticated broker. The control plane matches the fingerprint before the broker performs fixed GitHub revocation.</p></article>
+  </section>
+  <div class="flow">administrator scope → server-selected collector run → AUTHORIZED quarantine row<br>broker issues exact repository/read token → ISSUED fingerprint row → collector resolves exact ref<br>collector cleanup exchange → control-plane fingerprint authorization → broker GitHub DELETE → CLEANUP_CONFIRMED<br>observation acceptance and COMPLETE coverage only after confirmed cleanup</div>
+  <section class="grid">
+    <article class="box local"><h2>Local qualification</h2><p>Strict lifecycle contracts, substitution denial, four-record ceiling, cross-run quarantine, confirmation/expiry release, immutable audit and forced RLS pass cloud-free and disposable-PostgreSQL tests.</p></article>
+    <article class="box local"><h2>Failure behavior</h2><p>Ambiguous issuance, cleanup failure or confirmation failure remains quarantined and prevents normalized observation acceptance. Unknown or incomplete evidence cannot become GREEN.</p></article>
+    <article class="box local"><h2>Exact live evaluation</h2><p>The imported-KMS/GitHub collector gate retained AUTHORIZED, ISSUED and CLEANUP_CONFIRMED with no token canary, resolved the approved commit, revoked with HTTP 204, accepted coverage and dispatched one immutable job.</p></article>
+  </section>
+  <section class="box guard" style="margin-top:16px"><h2>Crash-revocation truth</h2><p>The ledgers preserve safe uncertainty, quarantine conflicting work and prove recorded expiry. They cannot actively revoke after all token-bearing processes lose memory. PostgreSQL fingerprints are deliberately non-reversible and non-authoritative.</p></section>
+  <section class="grid">
+    <article class="box next"><h2>Next 1: Custody decision</h2><p>Decide whether production accepts quarantine-until-expiry or requires separately approved encrypted broker custody and reconciliation.</p></article>
+    <article class="box next"><h2>Next 2: Released execution</h2><p>Repeat collector and worker gates with released binaries, mTLS workload identity, managed result keys, restricted egress, outage recovery and immutable operational correlation.</p></article>
+    <article class="box next"><h2>Next 3: Production qualification</h2><p>Retain independent approval and provider/platform evidence for HA, rotation, throttling, audit correlation, upgrades, recovery and incident procedures.</p></article>
+  </section>
+  <p class="muted">Collector credential parity is built, locally qualified and exercised against the exact evaluation profile. Encrypted-custody policy, released workload execution and production qualification remain open.</p>
+</main></body></html>

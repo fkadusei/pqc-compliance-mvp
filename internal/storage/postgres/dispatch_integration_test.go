@@ -16,6 +16,7 @@ import (
 	"github.com/example/pqcscan/internal/discovery"
 	"github.com/example/pqcscan/internal/dispatch"
 	"github.com/example/pqcscan/internal/execution"
+	"github.com/example/pqcscan/internal/providerauth"
 )
 
 func TestPostgresGovernedDispatch(t *testing.T) {
@@ -349,10 +350,56 @@ func TestPostgresAuthenticatedCollectorLifecycle(t *testing.T) {
 		authority.RepositoryID != "example/"+asset.ID || authority.Ref != "refs/heads/main" {
 		t.Fatalf("concurrent collector lease successes=%d closed_no_work=%d authority=%+v", successes, closedNoWork, authority)
 	}
-	authorizedUntil, err := store.AuthorizeCollectorCredential(ctx, organizationID, "broker-001",
+	collectorGrant, err := store.AuthorizeCollectorCredential(ctx, organizationID, "broker-001",
 		discovery.CollectorCredentialAuthorization{SchemaVersion: discovery.CollectorAuthoritySchemaVersion, Authority: authority}, now.Add(2*time.Second))
-	if err != nil || !authorizedUntil.Equal(authority.ExpiresAt) {
-		t.Fatalf("collector credential authorization=%s error=%v", authorizedUntil, err)
+	if err != nil || !collectorGrant.AuthorizedUntil.Equal(authority.ExpiresAt) ||
+		providerauth.ValidateAuthorization(collectorGrant, now.Add(2*time.Second)) != nil {
+		t.Fatalf("collector credential authorization=%+v error=%v", collectorGrant, err)
+	}
+	collectorFingerprint, err := providerauth.CredentialFingerprint("ghs_collector-postgres-canary")
+	if err != nil {
+		t.Fatal(err)
+	}
+	collectorIssuance := discovery.CollectorCredentialIssuance{SchemaVersion: discovery.CollectorCredentialLifecycleSchemaVersion,
+		CredentialID: collectorGrant.CredentialID, CollectorID: authority.CollectorID,
+		TokenFingerprint: collectorFingerprint, ProviderExpiresAt: now.Add(40 * time.Minute)}
+	if err := store.RecordCollectorCredentialIssued(ctx, organizationID, "broker-001", collectorIssuance, now.Add(2*time.Second)); err != nil {
+		t.Fatalf("record collector credential issuance: %v", err)
+	}
+	var collectorPending []discovery.CollectorCredentialAuthorizationGrant
+	for offset := 0; offset < maximumUnresolvedCollectorCredentialsPerRun-1; offset++ {
+		pending, err := store.AuthorizeCollectorCredential(ctx, organizationID, "broker-001",
+			discovery.CollectorCredentialAuthorization{SchemaVersion: discovery.CollectorAuthoritySchemaVersion, Authority: authority},
+			now.Add(2*time.Second))
+		if err != nil {
+			t.Fatalf("same-run bounded collector authorization %d: %v", offset, err)
+		}
+		collectorPending = append(collectorPending, pending)
+	}
+	if _, err := store.AuthorizeCollectorCredential(ctx, organizationID, "broker-001",
+		discovery.CollectorCredentialAuthorization{SchemaVersion: discovery.CollectorAuthoritySchemaVersion, Authority: authority},
+		now.Add(2*time.Second)); !errors.Is(err, ErrCredentialNotAuthorized) {
+		t.Fatalf("same-run unresolved collector credential ceiling error=%v", err)
+	}
+	for offset, pending := range collectorPending {
+		if err := store.RecordCollectorCredentialNotIssued(ctx, organizationID, "broker-001", discovery.CollectorCredentialNonIssuance{
+			SchemaVersion: discovery.CollectorCredentialLifecycleSchemaVersion, CredentialID: pending.CredentialID,
+			CollectorID: authority.CollectorID}, now.Add(2*time.Second)); err != nil {
+			t.Fatalf("close same-run collector non-issuance %d: %v", offset, err)
+		}
+	}
+	collectorCleanup := discovery.CollectorCredentialCleanup{SchemaVersion: discovery.CollectorCredentialLifecycleSchemaVersion,
+		CredentialID: collectorGrant.CredentialID, CollectorID: authority.CollectorID, TokenFingerprint: collectorFingerprint}
+	wrongCollectorCleanup := collectorCleanup
+	wrongCollectorCleanup.TokenFingerprint = "sha3-384:" + strings.Repeat("0", 96)
+	if err := store.AuthorizeCollectorCredentialCleanup(ctx, organizationID, "broker-001", wrongCollectorCleanup, now.Add(2*time.Second)); !errors.Is(err, ErrCredentialNotAuthorized) {
+		t.Fatalf("substituted collector cleanup authorization error=%v", err)
+	}
+	if err := store.AuthorizeCollectorCredentialCleanup(ctx, organizationID, "broker-001", collectorCleanup, now.Add(2*time.Second)); err != nil {
+		t.Fatalf("authorize collector credential cleanup: %v", err)
+	}
+	if err := store.ConfirmCollectorCredentialCleanup(ctx, organizationID, "broker-001", collectorCleanup, now.Add(2*time.Second)); err != nil {
+		t.Fatalf("confirm collector credential cleanup: %v", err)
 	}
 	prematureComplete := discovery.CollectorRunOutcome{SchemaVersion: discovery.CollectorRunOutcomeSchemaVersion, RunID: authority.RunID,
 		Coverage:    discovery.CollectorCoverage{ScopeID: authority.ScopeID, State: discovery.CoverageComplete, ExpectedTargets: 1, ObservedTargets: 1},
@@ -407,6 +454,22 @@ func TestPostgresAuthenticatedCollectorLifecycle(t *testing.T) {
 	if err != nil || failedAuthority.AssetID != recoveryAsset.ID {
 		t.Fatalf("failed authority=%+v error=%v", failedAuthority, err)
 	}
+	failedGrant, err := store.AuthorizeCollectorCredential(ctx, organizationID, "broker-001",
+		discovery.CollectorCredentialAuthorization{SchemaVersion: discovery.CollectorAuthoritySchemaVersion, Authority: failedAuthority},
+		now.Add(10*time.Second))
+	if err != nil {
+		t.Fatalf("authorize failed-run collector credential: %v", err)
+	}
+	failedFingerprint, err := providerauth.CredentialFingerprint("ghs_collector-quarantine-canary")
+	if err != nil {
+		t.Fatal(err)
+	}
+	failedIssuance := discovery.CollectorCredentialIssuance{SchemaVersion: discovery.CollectorCredentialLifecycleSchemaVersion,
+		CredentialID: failedGrant.CredentialID, CollectorID: failedAuthority.CollectorID,
+		TokenFingerprint: failedFingerprint, ProviderExpiresAt: failedAuthority.AuthorizedAt.Add(65 * time.Minute)}
+	if err := store.RecordCollectorCredentialIssued(ctx, organizationID, "broker-001", failedIssuance, now.Add(10*time.Second)); err != nil {
+		t.Fatalf("record failed-run collector credential issuance: %v", err)
+	}
 	failedOutcome := discovery.CollectorRunOutcome{SchemaVersion: discovery.CollectorRunOutcomeSchemaVersion, RunID: failedAuthority.RunID,
 		Coverage: discovery.CollectorCoverage{ScopeID: failedAuthority.ScopeID, State: discovery.CoverageFailed,
 			ExpectedTargets: 1, ObservedTargets: 0, FailureCode: "PROVIDER_UNAVAILABLE"}, CompletedAt: now.Add(11 * time.Second)}
@@ -452,6 +515,45 @@ func TestPostgresAuthenticatedCollectorLifecycle(t *testing.T) {
 	if err != nil || replacement.RunID != recoveryRecord.ReplacementRunID || replacement.AssetID != failedAuthority.AssetID {
 		t.Fatalf("replacement authority=%+v error=%v", replacement, err)
 	}
+	replacementAuthorization := discovery.CollectorCredentialAuthorization{SchemaVersion: discovery.CollectorAuthoritySchemaVersion,
+		Authority: replacement}
+	if _, err := store.AuthorizeCollectorCredential(ctx, organizationID, "broker-001", replacementAuthorization,
+		recoveryAt.Add(2*time.Second)); !errors.Is(err, ErrCredentialNotAuthorized) {
+		t.Fatalf("uncertain source run did not quarantine replacement collector credential: %v", err)
+	}
+	failedCleanup := discovery.CollectorCredentialCleanup{SchemaVersion: discovery.CollectorCredentialLifecycleSchemaVersion,
+		CredentialID: failedGrant.CredentialID, CollectorID: failedAuthority.CollectorID, TokenFingerprint: failedFingerprint}
+	if err := store.AuthorizeCollectorCredentialCleanup(ctx, organizationID, "broker-001", failedCleanup, recoveryAt.Add(3*time.Second)); err != nil {
+		t.Fatalf("authorize failed-run collector cleanup: %v", err)
+	}
+	if err := store.ConfirmCollectorCredentialCleanup(ctx, organizationID, "broker-001", failedCleanup, recoveryAt.Add(3*time.Second)); err != nil {
+		t.Fatalf("confirm failed-run collector cleanup: %v", err)
+	}
+	replacementGrant, err := store.AuthorizeCollectorCredential(ctx, organizationID, "broker-001", replacementAuthorization,
+		recoveryAt.Add(4*time.Second))
+	if err != nil {
+		t.Fatalf("collector quarantine did not release after cleanup: %v", err)
+	}
+	if err := store.RecordCollectorCredentialNotIssued(ctx, organizationID, "broker-001", discovery.CollectorCredentialNonIssuance{
+		SchemaVersion: discovery.CollectorCredentialLifecycleSchemaVersion, CredentialID: replacementGrant.CredentialID,
+		CollectorID: replacement.CollectorID}, recoveryAt.Add(5*time.Second)); err != nil {
+		t.Fatalf("record replacement collector non-issuance: %v", err)
+	}
+	var collectorLifecycleEvents, collectorFingerprintEvents, collectorTokenCanaries int
+	if err := withTenantQuery(ctx, appDB, organizationID, func(tx *sql.Tx) error {
+		return tx.QueryRowContext(ctx, `SELECT count(*),count(credential_fingerprint),
+			count(*) FILTER (WHERE row_to_json(collector_credential_revocation_events)::text LIKE '%ghs_collector%')
+			FROM collector_credential_revocation_events WHERE organization_id=$1`, organizationID).
+			Scan(&collectorLifecycleEvents, &collectorFingerprintEvents, &collectorTokenCanaries)
+	}); err != nil || collectorLifecycleEvents != 14 || collectorFingerprintEvents != 4 || collectorTokenCanaries != 0 {
+		t.Fatalf("collector credential lifecycle events=%d fingerprints=%d token_canaries=%d error=%v",
+			collectorLifecycleEvents, collectorFingerprintEvents, collectorTokenCanaries, err)
+	}
+	var collectorRowsWithoutTenant int
+	if err := appDB.QueryRowContext(ctx, `SELECT count(*) FROM collector_credential_revocation_events
+		WHERE organization_id=$1`, organizationID).Scan(&collectorRowsWithoutTenant); err != nil || collectorRowsWithoutTenant != 0 {
+		t.Fatalf("collector credential lifecycle RLS rows=%d error=%v", collectorRowsWithoutTenant, err)
+	}
 	telemetry, err := store.GetCollectorTelemetry(ctx, organizationID, recoveryAt.Add(2*time.Second))
 	if err != nil || telemetry.AuthorizedRuns < 3 || telemetry.CompletedRuns < 1 || telemetry.FailedRuns < 1 ||
 		telemetry.RecoveryRequests != 1 || telemetry.FailureCodeCounts["PROVIDER_UNAVAILABLE"] != 1 {
@@ -470,6 +572,8 @@ func assertCollectorRunImmutability(t *testing.T, ctx context.Context, db *sql.D
 		for _, statement := range []string{
 			`UPDATE discovery_collector_run_authorities SET collector_id='changed' WHERE organization_id=$1 AND run_id=$2`,
 			`DELETE FROM discovery_collector_run_outcomes WHERE organization_id=$1 AND run_id=$2`,
+			`UPDATE collector_credential_revocation_events SET event_type='NOT_ISSUED' WHERE organization_id=$1 AND run_id=$2`,
+			`DELETE FROM collector_credential_revocation_events WHERE organization_id=$1 AND run_id=$2`,
 		} {
 			if _, err := tx.ExecContext(ctx, statement, organizationID, runID); err == nil {
 				return errors.New("collector runtime row unexpectedly mutable")

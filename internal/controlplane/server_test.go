@@ -168,8 +168,13 @@ type fakeStore struct {
 	collectorCredentialOrg      string
 	collectorCredentialBroker   string
 	collectorCredentialRequest  discovery.CollectorCredentialAuthorization
-	collectorCredentialUntil    time.Time
+	collectorCredentialGrant    discovery.CollectorCredentialAuthorizationGrant
 	collectorCredentialErr      error
+	collectorCredentialIssuance discovery.CollectorCredentialIssuance
+	collectorCredentialNoIssue  discovery.CollectorCredentialNonIssuance
+	collectorCredentialCleanup  discovery.CollectorCredentialCleanup
+	collectorCleanupAuthorized  discovery.CollectorCredentialCleanup
+	collectorLifecycleErr       error
 	heartbeatOrganization       string
 	heartbeatRunner             string
 	heartbeatJobID              string
@@ -381,9 +386,25 @@ func (f *fakeStore) AuthorizeRepositoryCredentialCleanup(_ context.Context, orga
 	f.credentialOrganization, f.credentialBroker, f.credentialCleanupAuthorized = organizationID, brokerID, value
 	return f.credentialLifecycleErr
 }
-func (f *fakeStore) AuthorizeCollectorCredential(_ context.Context, organizationID, brokerID string, request discovery.CollectorCredentialAuthorization, _ time.Time) (time.Time, error) {
+func (f *fakeStore) AuthorizeCollectorCredential(_ context.Context, organizationID, brokerID string, request discovery.CollectorCredentialAuthorization, _ time.Time) (discovery.CollectorCredentialAuthorizationGrant, error) {
 	f.collectorCredentialOrg, f.collectorCredentialBroker, f.collectorCredentialRequest = organizationID, brokerID, request
-	return f.collectorCredentialUntil, f.collectorCredentialErr
+	return f.collectorCredentialGrant, f.collectorCredentialErr
+}
+func (f *fakeStore) RecordCollectorCredentialIssued(_ context.Context, organizationID, brokerID string, value discovery.CollectorCredentialIssuance, _ time.Time) error {
+	f.collectorCredentialOrg, f.collectorCredentialBroker, f.collectorCredentialIssuance = organizationID, brokerID, value
+	return f.collectorLifecycleErr
+}
+func (f *fakeStore) RecordCollectorCredentialNotIssued(_ context.Context, organizationID, brokerID string, value discovery.CollectorCredentialNonIssuance, _ time.Time) error {
+	f.collectorCredentialOrg, f.collectorCredentialBroker, f.collectorCredentialNoIssue = organizationID, brokerID, value
+	return f.collectorLifecycleErr
+}
+func (f *fakeStore) AuthorizeCollectorCredentialCleanup(_ context.Context, organizationID, brokerID string, value discovery.CollectorCredentialCleanup, _ time.Time) error {
+	f.collectorCredentialOrg, f.collectorCredentialBroker, f.collectorCleanupAuthorized = organizationID, brokerID, value
+	return f.collectorLifecycleErr
+}
+func (f *fakeStore) ConfirmCollectorCredentialCleanup(_ context.Context, organizationID, brokerID string, value discovery.CollectorCredentialCleanup, _ time.Time) error {
+	f.collectorCredentialOrg, f.collectorCredentialBroker, f.collectorCredentialCleanup = organizationID, brokerID, value
+	return f.collectorLifecycleErr
 }
 func (f *fakeStore) RenewLease(_ context.Context, organizationID, runnerID, jobID, leaseID string, attempt uint64, _ time.Time, ttl time.Duration) (execution.LeaseHeartbeat, error) {
 	f.heartbeatOrganization, f.heartbeatRunner, f.heartbeatJobID, f.heartbeatLeaseID = organizationID, runnerID, jobID, leaseID
@@ -949,11 +970,35 @@ func TestCredentialBrokerCollectorAuthorizationIsExactAndTenantBound(t *testing.
 		RunID: "run-0123456789abcdef0123456789abcdef", AssetID: "payments", RepositoryID: "example/payments",
 		Ref: "refs/heads/main", AuthorizedAt: api.now, ExpiresAt: api.now.Add(5 * time.Minute)}
 	request := discovery.CollectorCredentialAuthorization{SchemaVersion: discovery.CollectorAuthoritySchemaVersion, Authority: authority}
-	api.store.collectorCredentialUntil = authority.ExpiresAt
+	credentialID := "credential-" + strings.Repeat("b", 96)
+	api.store.collectorCredentialGrant = discovery.CollectorCredentialAuthorizationGrant{
+		SchemaVersion: discovery.CollectorCredentialLifecycleSchemaVersion, CredentialID: credentialID,
+		AuthorizedUntil: authority.ExpiresAt, QuarantineUntil: api.now.Add(65 * time.Minute)}
 	response := performJSON(t, api.server, http.MethodPost, "/v1/credential-broker/collector-authorizations", api.brokerToken, request)
 	if response.Code != http.StatusOK || api.store.collectorCredentialOrg != "org-001" ||
 		api.store.collectorCredentialBroker != "broker-001" || api.store.collectorCredentialRequest != request {
 		t.Fatalf("collector credential status=%d store=%+v body=%s", response.Code, api.store, response.Body.String())
+	}
+	fingerprint, err := providerauth.CredentialFingerprint("ghs_collector-controlplane-canary")
+	if err != nil {
+		t.Fatal(err)
+	}
+	issuance := discovery.CollectorCredentialIssuance{SchemaVersion: discovery.CollectorCredentialLifecycleSchemaVersion,
+		CredentialID: credentialID, CollectorID: authority.CollectorID, TokenFingerprint: fingerprint,
+		ProviderExpiresAt: api.now.Add(time.Hour)}
+	response = performJSON(t, api.server, http.MethodPost, "/v1/credential-broker/collector-issuances", api.brokerToken, issuance)
+	if response.Code != http.StatusNoContent || api.store.collectorCredentialIssuance != issuance {
+		t.Fatalf("collector issuance status=%d store=%+v body=%s", response.Code, api.store, response.Body.String())
+	}
+	cleanup := discovery.CollectorCredentialCleanup{SchemaVersion: discovery.CollectorCredentialLifecycleSchemaVersion,
+		CredentialID: credentialID, CollectorID: authority.CollectorID, TokenFingerprint: fingerprint}
+	response = performJSON(t, api.server, http.MethodPost, "/v1/credential-broker/collector-cleanup-authorizations", api.brokerToken, cleanup)
+	if response.Code != http.StatusNoContent || api.store.collectorCleanupAuthorized != cleanup {
+		t.Fatalf("collector cleanup authorization status=%d store=%+v body=%s", response.Code, api.store, response.Body.String())
+	}
+	response = performJSON(t, api.server, http.MethodPost, "/v1/credential-broker/collector-cleanups", api.brokerToken, cleanup)
+	if response.Code != http.StatusNoContent || api.store.collectorCredentialCleanup != cleanup {
+		t.Fatalf("collector cleanup status=%d store=%+v body=%s", response.Code, api.store, response.Body.String())
 	}
 	for _, token := range []string{api.adminToken, api.runnerToken, api.collectorToken, api.controllerToken} {
 		response = performJSON(t, api.server, http.MethodPost, "/v1/credential-broker/collector-authorizations", token, request)

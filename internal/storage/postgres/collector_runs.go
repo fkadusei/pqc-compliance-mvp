@@ -257,19 +257,22 @@ func (s *Store) AcceptCollectorObservation(ctx context.Context, organizationID, 
 }
 
 func (s *Store) AuthorizeCollectorCredential(ctx context.Context, organizationID, brokerID string,
-	request discovery.CollectorCredentialAuthorization, now time.Time) (time.Time, error) {
+	request discovery.CollectorCredentialAuthorization, now time.Time) (discovery.CollectorCredentialAuthorizationGrant, error) {
 	if err := validateOrganizationID(organizationID); err != nil {
-		return time.Time{}, invalidInput(err)
+		return discovery.CollectorCredentialAuthorizationGrant{}, invalidInput(err)
 	}
 	if !actorIDPattern.MatchString(brokerID) || request.SchemaVersion != discovery.CollectorAuthoritySchemaVersion ||
 		now.IsZero() || !isUTC(now) || discovery.ValidateCollectorAuthority(request.Authority, now) != nil ||
 		request.Authority.OrganizationID != organizationID {
-		return time.Time{}, invalidInput(errors.New("authorize collector credential: invalid broker, authority, or timestamp"))
+		return discovery.CollectorCredentialAuthorizationGrant{}, invalidInput(errors.New("authorize collector credential: invalid broker, authority, or timestamp"))
 	}
-	var authorizedUntil time.Time
+	var authorization discovery.CollectorCredentialAuthorizationGrant
 	var decisionErr error
 	err := s.withTenantTx(ctx, organizationID, sql.LevelSerializable, func(tx *sql.Tx) error {
 		decisionErr = nil
+		if err := lockCollectorCredentialScope(ctx, tx, request.Authority); err != nil {
+			return err
+		}
 		var body []byte
 		var collectorID string
 		var expiresAt time.Time
@@ -301,17 +304,28 @@ func (s *Store) AuthorizeCollectorCredential(ctx context.Context, organizationID
 			return insertAudit(ctx, tx, organizationID, "credential_broker", brokerID, "collector_credential.denied",
 				"collector_run", request.Authority.RunID, map[string]any{"decision": "RUN_COMPLETED"})
 		}
-		authorizedUntil = expiresAt.UTC()
+		if err := enforceCollectorCredentialQuarantine(ctx, tx, request.Authority, now); errors.Is(err, ErrCredentialNotAuthorized) {
+			decisionErr = ErrCredentialNotAuthorized
+			return insertAudit(ctx, tx, organizationID, "credential_broker", brokerID, "collector_credential.denied",
+				"collector_run", request.Authority.RunID, map[string]any{"decision": "REVOCATION_UNCERTAIN"})
+		} else if err != nil {
+			return err
+		}
+		authorization, err = insertCollectorCredentialAuthorization(ctx, tx, brokerID, request.Authority, expiresAt.UTC(), now)
+		if err != nil {
+			return err
+		}
 		return insertAudit(ctx, tx, organizationID, "credential_broker", brokerID, "collector_credential.authorized",
-			"collector_run", request.Authority.RunID, map[string]any{"decision": "AUTHORIZED", "authorized_until": authorizedUntil})
+			"collector_run", request.Authority.RunID, map[string]any{"decision": "AUTHORIZED", "authorized_until": authorization.AuthorizedUntil,
+				"credential_id": authorization.CredentialID})
 	})
 	if err != nil {
-		return time.Time{}, err
+		return discovery.CollectorCredentialAuthorizationGrant{}, err
 	}
 	if decisionErr != nil {
-		return time.Time{}, decisionErr
+		return discovery.CollectorCredentialAuthorizationGrant{}, decisionErr
 	}
-	return authorizedUntil, nil
+	return authorization, nil
 }
 
 func newCollectorRunID() (string, error) {

@@ -92,7 +92,7 @@ test-google-cloud-kms-live:
 test-credential-flow:
 	env GOCACHE=$(CURDIR)/.cache/go-build go test ./internal/providerauth ./internal/appsigning ./internal/keyprovider/awskmsapp ./internal/credentialbroker ./internal/worker ./cmd/pqcscan-credential-broker ./cmd/pqcscan-collector-broker -run 'Test(Credential|HTTPLease|Broker|GitHub|Unix|RunOnce|Signer|Build)' -v
 test-credential-revocation:
-	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 ./internal/providerauth ./internal/credentialbroker ./internal/worker
+	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 ./internal/providerauth ./internal/credentialbroker ./internal/discovery ./internal/worker
 fuzz:
 	env GOCACHE=$(CURDIR)/.cache/go-build go test ./internal/detector -run '^$$' -fuzz FuzzPythonAnalyzer -fuzztime 20s
 	env GOCACHE=$(CURDIR)/.cache/go-build go test ./internal/detector -run '^$$' -fuzz FuzzCStyleAnalyzers -fuzztime 20s

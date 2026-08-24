@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted as built, locally qualified against disposable PostgreSQL, and exercised through the exact KMS/GitHub worker gate with secret-free lifecycle verification. Collector-path adoption remains open. Encrypted provider-token custody remains explicitly undecided.
+Accepted as built, locally qualified against disposable PostgreSQL, and exercised through the exact KMS/GitHub worker gate with secret-free lifecycle verification. ADR 0094 now provides collector-path parity. Encrypted provider-token custody remains explicitly undecided.
 
 ## Context
 
@@ -33,7 +33,7 @@ Every transition is server-time, tenant-scoped, immutable, audited, idempotent w
 - Token substitution is rejected before GitHub receives the cleanup request.
 - PostgreSQL, audit, logs, reports, outboxes, and source workspaces remain credential-free.
 - Expiry releases quarantine without claiming that PQCScan actively revoked the credential.
-- This slice covers the scan-worker credential path and its exact evaluation provider profile. The collector still has immediate in-process cleanup and requires equivalent ledger integration before crash uncertainty is closed there.
+- This slice covers the scan-worker credential path and its exact evaluation provider profile. ADR 0094 applies the equivalent secret-free lifecycle to collector credentials without merging their distinct authority schemas or persistence tables.
 - The ledger cannot actively revoke a token after all token-bearing processes lose memory.
 
 ## Encrypted-custody decision
