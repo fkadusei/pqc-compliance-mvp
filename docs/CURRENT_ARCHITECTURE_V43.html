@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PQCScan Current Architecture V43</title>
+  <style>
+    :root{color-scheme:dark;--bg:#08111f;--p:#102039;--b:#35c985;--l:#f3bc4c;--n:#7f91a8;--t:#eef6ff}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:15px/1.45 system-ui}.w{max-width:1200px;margin:auto;padding:30px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:20px}.box{background:var(--p);border:1px solid #2d496c;border-radius:12px;padding:16px}.built{border-top:4px solid var(--b)}.local{border-top:4px solid var(--l)}.next{border-top:4px solid var(--n)}.flow{margin:18px 0;padding:14px;border:1px solid #3e628e;border-radius:12px;text-align:center}.guard{background:#211a0b;border-color:#78591e}.muted{color:#afbed0}.legend{display:flex;flex-wrap:wrap;gap:10px 20px;margin:16px 0;padding:12px 14px;background:#0d1b2e;border:1px solid #2d496c;border-radius:10px}.legend span{display:flex;align-items:center;gap:8px}.swatch{width:18px;height:6px;border-radius:4px;display:inline-block}.swatch.green{background:var(--b)}.swatch.yellow{background:var(--l)}.swatch.gray{background:var(--n)}code{color:#dcecff}@media(max-width:800px){.grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+<main class="w">
+  <h1>PQCScan Current Architecture V43</h1>
+  <p><strong>POST-0.38.0 DEVELOPMENT EDGE</strong></p>
+  <p class="muted">The exact qualification profile now passes separate AWS import, KMS signing and GitHub one-repository token lifecycle gates. The governed collector path and full operations profile remain open.</p>
+  <aside class="legend" aria-label="Architecture status legend">
+    <span><i class="swatch green"></i><strong>Green border:</strong> built and repository-tested</span>
+    <span><i class="swatch yellow"></i><strong>Yellow border:</strong> locally qualified or evaluation-only boundary; externally qualified but incomplete also remains yellow</span>
+    <span><i class="swatch gray"></i><strong>Gray border:</strong> planned or next development work</span>
+  </aside>
+  <p class="muted">Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture.</p>
+  <section class="grid">
+    <article class="box built"><h2>Closed KMS adapter</h2><p>Both brokers pin one Region, immutable key ARN, GitHub DER-SPKI fingerprint, EXTERNAL/non-expiring RSA metadata and DIGEST/RS256 operation without file fallback.</p></article>
+    <article class="box built"><h2>Opt-in provider gate</h2><p><code>test-github-app-live</code> is excluded from ordinary CI, accepts only exact App/installation/repository inputs, bounds network operations and retains no token or provider body.</p></article>
+    <article class="box built"><h2>Revocation contract exposed</h2><p>The gate immediately revokes its token and requires bounded transition from temporary HTTP 200 propagation to closed HTTP 401/403 denial.</p></article>
+  </section>
+  <div class="flow">external custodian + escrow → non-expiring imported RSA-2048 KMS key<br>dedicated broker role → KMS RS256 digest signature → locally verified App JWT<br>GitHub installation 156055960 → repository ID 1344313351 → contents/metadata read only<br>repository list exactly one private fixture → DELETE installation token → bounded 401 denial<br>only KMS CloudTrail IDs + GitHub request IDs retained; no JWT/token/body</div>
+  <section class="grid">
+    <article class="box local"><h2>Live KMS signature</h2><p>The enabled EXTERNAL key matches GitHub's fingerprint and passes one fixed-digest signature through the exact broker role with local verification and sanitized CloudTrail correlation.</p></article>
+    <article class="box local"><h2>Exact GitHub token lifecycle</h2><p>GitHub accepts the KMS-backed JWT, returns one exact private repository with read-only authority, accepts 204 revocation and denies the token inside the 15-second bound.</p></article>
+    <article class="box local"><h2>Qualification scope</h2><p>This proves one exact live positive provider path. It does not exercise the control-plane run authority, collector, immutable commit acquisition, normalized observation or signed scan result.</p></article>
+  </section>
+  <section class="box guard" style="margin-top:16px"><h2>Imported-key limitation</h2><p>Durable external escrow remains mandatory. PQCScan never receives the private-key body, wrapped material, AES wrapping key, import token, JWT, installation token or raw provider body. Independent production custody approval remains open.</p></section>
+  <section class="grid">
+    <article class="box next"><h2>Next 1: Governed acquisition</h2><p>Run one server-authorized collector lease against the exact private fixture commit through the real broker/KMS/GitHub path and retain normalized closed coverage.</p></article>
+    <article class="box next"><h2>Next 2: Runtime revocation</h2><p>Bind provider-token revocation to governed run completion/cancellation so a token cannot remain provider-valid after the platform authority closes.</p></article>
+    <article class="box next"><h2>Next 3: Operational qualification</h2><p>Exercise rotation/reimport/revocation, restricted egress, throttling/outage recovery, HA, complete audit correlation, latency, cost and independent approval.</p></article>
+  </section>
+  <p class="muted">The exact AWS/GitHub positive slice passes live. Full collector and production qualification remain open.</p>
+</main>
+</body>
+</html>
