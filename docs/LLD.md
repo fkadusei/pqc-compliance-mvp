@@ -275,6 +275,10 @@ Hosted jobs default to `metadata-only`, whose maximum snippet length is zero. An
 
 ## Testing strategy
 
+The planned frontend workstream (`PQC-042`–`PQC-050`) must select its implementation stack through an ADR before code is scaffolded. Its contract is API-only: generated clients consume strict authenticated DTOs and pagination; server responses remain authoritative for tenant, actor, role, readiness, coverage, provenance and audit. A browser-side model may format and filter already-authorized data but cannot contain a policy evaluator, accept direct database credentials, retain provider/bearer credentials in local storage, execute target-controlled HTML, or manufacture scan/network authority. A mocked-API prototype remains evaluation only until production OIDC/SAML sessions and the required read/query projections exist.
+
+Frontend definition of done includes unit/component tests, generated API-contract drift tests, mocked-backend and real-API integration, tenant/role denial, browser E2E, session expiry/revocation, XSS/CSP/CSRF/clickjacking/open-redirect tests, WCAG 2.2 AA and keyboard/screen-reader checks, responsive/supported-browser and light/dark visual regression, deterministic error/empty/loading cases, large-portfolio pagination and performance budgets, dependency/license/vulnerability policy, reproducible builds, SBOM/provenance, signed artifacts, and independent SaaS/on-premises/air-gap deployment qualification. Color alone never communicates posture.
+
 - Table tests for policy precedence and error behavior.
 - Synthetic cross-language fixtures for RSA, ECC/ECDSA/ECDH, AES-GCM, ML-KEM, and ML-DSA.
 - Native Java, JavaScript, JSX, TypeScript, TSX, C, C++, and C# tests cover aliases, typed receivers, multiline calls, descriptive-string suppression, template/interpolated calls, OpenSSL TLS constants, lookalike rejection, call budgets, secret-canary redaction, invalid syntax, and non-cgo fallback.

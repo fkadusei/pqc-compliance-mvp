@@ -1,5 +1,13 @@
 # Validation Record
 
+## Unreleased frontend/dashboard planning governance — 2026-08-24
+
+The previously one-line deferred dashboard item is now decomposed into backlog items `PQC-042` through `PQC-050`, a P1 TODO workstream and roadmap M4. Planning covers the stack/session ADR, approved OIDC/SAML boundary, bounded query APIs, portfolio/asset/admin/provenance experiences, CSP/XSS/CSRF/authorization controls, unit/component/contract/real-API/browser E2E, WCAG 2.2 AA, responsive/browser/visual/performance gates, and reproducible signed SaaS/on-premises/air-gap packaging. HLD, LLD, threat model, traceability and status preserve the browser/API/database, deterministic posture, tenant authority, private-evidence and native/import provenance boundaries.
+
+No frontend framework, dependency, executable, API, session mechanism or deployment artifact is implemented by this planning slice. Stack and BFF/session selection require a future ADR; production integration remains blocked on approved user identity and required read/query APIs.
+
+`make test-governance`, `make test-local`, `make test-platform-builds`, `go vet ./...`, `go mod tidy -diff`, formatting and `git diff --check` passed. Provider, browser and live deployment gates were not run because no frontend implementation or external integration exists yet.
+
 ## Unreleased TODO governance reconciliation — 2026-08-24
 
 The maintained execution queue was compared with the canonical status and retained validation evidence. Three completed workload-enrollment parent items are now closed; duplicate Vault/webhook administration and qualification entries were consolidated; and the duplicated later-MVP implementation tree was replaced by six unique deferred product items. No implementation, trust boundary, schema, migration, cryptographic profile, or qualification status changed. A governance regression test now requires the completed parents and forbids the stale duplicate phrases/section.

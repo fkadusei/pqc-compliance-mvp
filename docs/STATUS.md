@@ -91,7 +91,7 @@ Production-worker qualification continues as a separate evidence track and does 
 
 ## Explicitly deferred
 
-- Dashboard, owner notification delivery, and directory integration.
+- Organization frontend/dashboard implementation (`PQC-042`–`PQC-050`), owner notification delivery, and directory integration. The architecture, API, security, accessibility, test and packaging work is now planned; no dashboard implementation is built.
 - Container image, CI/CD, cloud, Kubernetes, CMDB, KMS/HSM, and broader runtime collectors.
 - Signed CryptoDB/policy activation and offline distribution.
 - Enterprise policy lifecycle, deterministic composition/precedence, assignments, expiring exceptions, impact preview, and curated regional/industry packs (`PQC-026`–`PQC-031`).

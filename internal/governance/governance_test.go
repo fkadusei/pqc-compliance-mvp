@@ -326,6 +326,12 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 		"Enterprise policy-management lifecycle (`PQC-026`–`PQC-031`)",
 		"Cryptographic TrustStore/KeyStore inventory (`PQC-032`–`PQC-036`)",
 		"Standards-based exports (`PQC-037`–`PQC-040`)",
+		"Organization frontend and dashboard (`PQC-042`–`PQC-050`)",
+		"PQC-043 — User identity and session boundary",
+		"PQC-044 — Dashboard query APIs",
+		"PQC-048 — Frontend security gates",
+		"PQC-049 — Frontend test system",
+		"PQC-050 — Packaging and qualification",
 		"- [x] Complete cloud-free workload enrollment and lifecycle qualification",
 		"- [x] Mount node-generated identities into real controller, collector, and broker Pods",
 		"- [x] Run all three long-lived applications with synchronized enrollment and lifecycle evidence",
@@ -338,7 +344,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	)
 
 	backlog := readFile(t, root, "BACKLOG.md")
-	for _, id := range []string{"PQC-026", "PQC-027", "PQC-028", "PQC-029", "PQC-030", "PQC-031", "PQC-032", "PQC-033", "PQC-034", "PQC-035", "PQC-036", "PQC-037", "PQC-038", "PQC-039", "PQC-040", "PQC-041"} {
+	for _, id := range []string{"PQC-026", "PQC-027", "PQC-028", "PQC-029", "PQC-030", "PQC-031", "PQC-032", "PQC-033", "PQC-034", "PQC-035", "PQC-036", "PQC-037", "PQC-038", "PQC-039", "PQC-040", "PQC-041", "PQC-042", "PQC-043", "PQC-044", "PQC-045", "PQC-046", "PQC-047", "PQC-048", "PQC-049", "PQC-050"} {
 		requireText(t, "BACKLOG.md", backlog, id)
 	}
 	requireText(t, "BACKLOG.md", backlog,
@@ -347,6 +353,18 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 		"Export CycloneDX 1.6 CBOM",
 		"Export SARIF 2.1.0",
 		"deterministic policy composition and precedence",
+		"frontend session security",
+		"browser never connects to PostgreSQL",
+		"WCAG 2.2 AA",
+	)
+
+	roadmap := readFile(t, root, "ROADMAP.md")
+	requireText(t, "ROADMAP.md", roadmap,
+		"M4 — organization frontend and dashboard (planned)",
+		"M4.0 — architecture and prototype",
+		"M4.4 — frontend quality and security",
+		"M4.5 — packaging and deployment",
+		"never connects directly to PostgreSQL",
 	)
 
 	traceability := readFile(t, root, "docs/TRACEABILITY.md")
@@ -365,6 +383,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 		"Enterprise policy management",
 		"Cryptographic-store inventory",
 		"Standards-based exports",
+		"Organization frontend and dashboard",
 		"Built and cloud-free tested",
 		"Built and locally qualified",
 	)

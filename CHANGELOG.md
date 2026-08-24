@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Added the planned organization frontend/dashboard workstream as `PQC-042`–`PQC-050`: stack/session ADR, authenticated query APIs, portfolio/asset/admin/provenance experiences, frontend security, accessibility/E2E/performance testing, and signed multi-profile packaging. Updated M4 roadmap, frontend trust boundaries, threat model and traceability without selecting a stack or claiming implementation.
 - Reconciled the maintained TODO queue with canonical status: closed three completed workload-enrollment parent items, consolidated duplicate Vault/webhook work, removed the duplicated later-MVP implementation tree, retained only unique deferred product work, and added a governance regression check. No implementation or qualification boundary changed.
 - Added shared broker custody selection and an imported-key AWS KMS GitHub App RS256 adapter with exact Region/ARN/GitHub fingerprint, EXTERNAL/non-expiring/single-Region signing metadata, DIGEST/algorithm binding, local provider-signature verification, closed errors, and no development-file fallback.
 - Advanced Unix-socket broker configuration to schema 4.0.0 and collector-broker configuration to 2.0.0; production mTLS examples use AWS KMS and contain no App private-key or AWS credential field. Added an explicit KMS-only live gate.
