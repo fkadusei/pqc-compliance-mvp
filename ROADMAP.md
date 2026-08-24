@@ -70,16 +70,27 @@
 - Production qualification governance: the master execution sequence, restricted evidence template, stop/requalification rules, and live runbooks for Vault, GitHub, Kubernetes/OpenShift, PostgreSQL HA, workload PKI/external CAs, OIDC/SAML, and air-gapped deployment are documented. Executing them against each approved exact profile and obtaining independent approval remain production work.
 - Container image and CI/CD scanners
 - CI exit-code policy
-- Authenticated API/UI separation (API foundation complete in v0.24 and portable runner/broker mTLS with hot-reload lifecycle complete; user OIDC, approved issuer/enrollment integration, and UI remain)
+- Authenticated API/UI separation (API foundation complete in v0.24 and portable runner/broker mTLS with hot-reload lifecycle complete; user OIDC and dashboard implementation remain under M4/`PQC-042`–`PQC-050`)
 - Immutable registration-only regional/industry/organization policy profile contract with tenant RLS and audit (complete; composition, evaluation, signed activation, and job binding remain)
 - Asset ownership directory and authorized, auditable notification service
 - Versioned extensible asset attributes and reviewed typed relationships in the control plane, with provenance, validity windows, tenant isolation, immutable history, and catalog API (foundation complete; bounded list/query, custom-type governance, and imports remain)
 - Operation-aware classical-policy baseline for KDF/RNG/MAC/nonce/IV/certificate evidence and immutable registration-only organization policy profiles (complete), followed by profile composition/signed activation and bounded semantic dataflow extensions
-- Agentless evidence ingestion with explicit source provenance, reviewed PQCScan/SARIF/CycloneDX projections, normalized-only forced-RLS persistence, and fail-closed posture (foundation complete); signed importer identity, quarantine/DLP, vendor mappings, comparable-coverage certification, portfolio queries, and UI badges remain
+- Agentless evidence ingestion with explicit source provenance, reviewed PQCScan/SARIF/CycloneDX projections, normalized-only forced-RLS persistence, and fail-closed posture (foundation complete); signed importer identity, quarantine/DLP, vendor mappings and comparable-coverage certification remain, while portfolio queries and non-equivalent UI badges are planned under `PQC-044`/`PQC-047`
 - Enterprise policy management is tracked in `BACKLOG.md` as `PQC-026` through `PQC-031`: lifecycle APIs, deterministic composition, assignments/exceptions, signed offline distribution, impact preview, and curated policy packs.
 - Cryptographic-store inventory is tracked as `PQC-032` through `PQC-036`: provider-neutral observations, public TrustStores, opaque/in-place KeyStores, native Windows certificate/CNG/CSP collection, relationships, and continuous change detection.
 - Standards interoperability is tracked as `PQC-037` through `PQC-040`: CycloneDX CBOM export, SARIF export/CI decisions, governed export envelopes, and individually reviewed additional projections.
 - Complete product crypto agility is tracked as `PQC-041`: the executable catalog and source-import gate are built; algorithm-labelled enrollment schema migration, successor transport/certificate profiles, and operational activation/deprecation evidence remain.
+
+## M4 — organization frontend and dashboard (planned)
+
+The frontend is a separate presentation and administration client over authenticated control-plane APIs. It never connects directly to PostgreSQL, runs scanners, interprets target code, selects tenant/provider/policy authority, or computes/overrides RED/YELLOW/GREEN/GRAY. An API-mocked prototype may begin before production identity is available; production integration is blocked on approved OIDC/SAML sessions and bounded portfolio/query APIs. Stable work items are `PQC-042` through `PQC-050`.
+
+- **M4.0 — architecture and prototype:** select the stack through a future ADR, generated API-client and BFF/session pattern; establish the design system, accessible semantic status components, responsive layout, light/dark behavior, deterministic fixtures and local mocked-API development.
+- **M4.1 — authenticated read experience:** implement production OIDC authorization-code plus PKCE and SAML federation through the approved server identity boundary; add tenant/role-safe portfolio and asset APIs; render ownership, platform, freshness, separate posture dimensions, coverage/errors, findings, CBOM and history without client-side policy decisions.
+- **M4.2 — enterprise context:** add native/import provenance badges and filters, bounded asset relationships, verified owner-directory display, scan comparisons and audit summaries while preserving non-equivalence and data minimization.
+- **M4.3 — governed operations:** add role-authorized scan requests, schedules, job/failure/dead-letter inspection, cancellation, policy-assignment views, imported-evidence review and notification-request handoff through strict idempotent audited APIs.
+- **M4.4 — frontend quality and security:** require unit/component, generated API contract, mocked and real-API integration, browser E2E, tenant/role denial, XSS/CSP/CSRF/clickjacking/open-redirect/session tests, WCAG 2.2 AA, keyboard/screen-reader, responsive/supported-browser, visual-regression, error/empty/loading, large-portfolio pagination and performance budgets in CI.
+- **M4.5 — packaging and deployment:** produce locked reproducible builds, SBOM/provenance and signed immutable artifacts; enforce dependency/license/vulnerability policy; add privacy-safe telemetry and SLOs; qualify SaaS cache/CDN, dedicated/on-premises serving, air-gapped assets, upgrade, rollback and disaster recovery independently for every supported profile.
 
 ## Enterprise evolution
 
