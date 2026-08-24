@@ -4,7 +4,7 @@
 
 This runbook qualifies only the broker's imported-key AWS KMS RS256 signing path and its pairing with one exact GitHub App key. It does not qualify webhook custody, repository permissions, workload PKI, result signing, PostgreSQL, Kubernetes, or the whole platform.
 
-The adapter, cloud-free fake-client suite, retained CloudFormation scaffold, cfn-lint/Guard checks, and opt-in KMS live gate are built. No key import or live AWS/GitHub qualification is retained. Follow the master [production qualification plan](PRODUCTION_QUALIFICATION_PLAN.md) and use the restricted [evidence template](PRODUCTION_QUALIFICATION_EVIDENCE_TEMPLATE.md).
+The adapter, cloud-free fake-client suite, retained CloudFormation scaffold, cfn-lint/Guard checks, and opt-in KMS live gate are built. The reviewed scaffold has provisioned one disabled `PendingImport` qualification key and its effective metadata/policy have been checked against the template. The App identity and read-only permissions were also verified. No key import, KMS signature, installation-token exchange, repository acquisition, or production qualification is retained. Follow the master [production qualification plan](PRODUCTION_QUALIFICATION_PLAN.md) and use the restricted [Evidence Template](PRODUCTION_QUALIFICATION_EVIDENCE_TEMPLATE.md).
 
 ## Permanent cloud-free gate
 

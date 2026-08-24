@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PQCScan Current Architecture V41</title>
+  <style>
+    :root{color-scheme:dark;--bg:#08111f;--p:#102039;--b:#35c985;--l:#f3bc4c;--n:#7f91a8;--t:#eef6ff}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:15px/1.45 system-ui}.w{max-width:1200px;margin:auto;padding:30px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:20px}.box{background:var(--p);border:1px solid #2d496c;border-radius:12px;padding:16px}.built{border-top:4px solid var(--b)}.local{border-top:4px solid var(--l)}.next{border-top:4px solid var(--n)}.flow{margin:18px 0;padding:14px;border:1px solid #3e628e;border-radius:12px;text-align:center}.guard{background:#211a0b;border-color:#78591e}.muted{color:#afbed0}.legend{display:flex;flex-wrap:wrap;gap:10px 20px;margin:16px 0;padding:12px 14px;background:#0d1b2e;border:1px solid #2d496c;border-radius:10px}.legend span{display:flex;align-items:center;gap:8px}.swatch{width:18px;height:6px;border-radius:4px;display:inline-block}.swatch.green{background:var(--b)}.swatch.yellow{background:var(--l)}.swatch.gray{background:var(--n)}code{color:#dcecff}@media(max-width:800px){.grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+<main class="w">
+  <h1>PQCScan Current Architecture V41</h1>
+  <p><strong>POST-0.38.0 DEVELOPMENT EDGE</strong></p>
+  <p class="muted">The imported-RSA adapter remains cloud-free qualified. The reviewed AWS stack now exists with one disabled external-origin qualification key; no private material has been imported and no signing has occurred.</p>
+  <aside class="legend" aria-label="Architecture status legend">
+    <span><i class="swatch green"></i><strong>Green border:</strong> built and repository-tested</span>
+    <span><i class="swatch yellow"></i><strong>Yellow border:</strong> locally qualified or evaluation-only boundary; externally provisioned but incomplete also remains yellow</span>
+    <span><i class="swatch gray"></i><strong>Gray border:</strong> planned or next development work</span>
+  </aside>
+  <p class="muted">Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture.</p>
+  <section class="grid">
+    <article class="box built"><h2>Shared custody selection</h2><p><code>internal/appsigning</code> gives both brokers a closed choice between explicit local evaluation and <code>aws_kms_imported_rsa</code>; AWS mode forbids development key files and credential fields.</p></article>
+    <article class="box built"><h2>Exact runtime authority</h2><p>Region, immutable key ARN and GitHub SPKI SHA-256 fingerprint pin one customer-managed, single-Region, non-expiring EXTERNAL RSA <code>SIGN_VERIFY</code> key.</p></article>
+    <article class="box built"><h2>Verified RS256 path</h2><p>Only a 32-byte DIGEST plus RSASSA-PKCS1-v1_5-SHA-256 may reach KMS. Response authority and signature verification close before JWT use.</p></article>
+  </section>
+  <div class="flow">GitHub-generated App key → independent external custodian only<br>approved wrapping/import ceremony → retained EXTERNAL KMS key<br>broker role → exact DescribeKey/GetPublicKey/DIGEST-RS256 Sign<br>verified App JWT → exact installation token → approved repository read<br>pending material / denied authority / wrong fingerprint / invalid response → closed failure, no file fallback</div>
+  <section class="grid">
+    <article class="box local"><h2>Provisioned AWS boundary</h2><p>CloudFormation is <code>CREATE_COMPLETE</code> with exactly one retained RSA-2048 KMS key. Live metadata confirms disabled <code>PendingImport</code>, EXTERNAL origin, single-Region and signing-only use.</p></article>
+    <article class="box local"><h2>Effective least authority</h2><p>The live policy separates the exact broker and importer roles. Broker signing is conditioned on DIGEST plus RS256; importer authority is limited to strong wrapping parameters and import/public metadata operations.</p></article>
+    <article class="box local"><h2>GitHub identity verified</h2><p>Read-only API checks matched the App ID, client ID, owner, empty webhook events, and <code>contents:read</code>/<code>metadata:read</code>. Installation-to-repository scope still requires live App authentication.</p></article>
+  </section>
+  <section class="box guard" style="margin-top:16px"><h2>Imported-key limitation</h2><p>GitHub does not document custom public-key registration, so AWS-generated KMS RSA cannot authenticate this App. External import and durable escrow remain a separate high-trust custodian boundary. PQCScan must never receive the private-key body, wrapped material or import token.</p></section>
+  <section class="grid">
+    <article class="box next"><h2>Next 1: Custodian ceremony</h2><p>Use a separate secured environment and two-person approval to wrap/import the existing GitHub key without expiry, destroy temporary copies, preserve approved escrow, and retain secret-free evidence.</p></article>
+    <article class="box next"><h2>Next 2: Pair and sign</h2><p>Compare KMS DER-SPKI SHA-256 with the GitHub fingerprint, run the explicit KMS gate, and verify the exact App installation and repository through its own token path.</p></article>
+    <article class="box next"><h2>Next 3: Operational qualification</h2><p>Retain least-privilege denial, rotation/reimport/revocation, restricted egress, throttling/outage recovery, CloudTrail/GitHub correlation, latency, cost and independent approval evidence.</p></article>
+  </section>
+  <p class="muted">The qualification key is provisioned but unusable until approved external import. This is not live signing evidence and not production qualification.</p>
+</main>
+</body>
+</html>
