@@ -30,6 +30,7 @@ This contract covers cryptography PQCScan performs to protect its own data and a
 | Workload transport | Deployment profile | TLS 1.3 and current ECDSA P-384 certificate profile | `transporttls` lifecycle and deployment identity profile |
 | Workload enrollment fingerprint | Product compatibility | SHA-384 DER fingerprint in schema 1.0.0 | Versioned identity schema, projector, and authenticator |
 | Local static credential digest | Evaluation only | SHA-256 | Static authenticator adapter; production replacement is OIDC |
+| Provider credential fingerprint | Product | SHA3-384 correlation profile 1.0.0 | Algorithm-labelled credential lifecycle contract and append-only ledger |
 | Secure randomness | Platform | Go `crypto/rand` operating-system CSPRNG contract | Reviewed entropy seams in owning packages |
 | Git object integrity | Provider protocol | Git SHA-1 or SHA-256 object format | Governed Git repository source adapter |
 | Public certificate evidence | Product evidence | SHA-256 evidence fingerprint and X.509 algorithm registry | Scanner plugin plus report schema |
@@ -45,6 +46,7 @@ The executable catalog is authoritative for code coverage and contains the compl
 - GitHub App RS256 and webhook HMAC-SHA-256 are provider-required. PQCScan can replace adapters when GitHub offers a reviewed successor; it cannot invent a non-interoperable algorithm. The AWS KMS imported-RSA adapter changes runtime custody, not the protocol profile, and remains bound to `AppDigestSigner`, exact RS256 and no fallback.
 - OCI SHA-256 and Sigstore bundle details are external protocol profiles. A future profile requires dual-publish/dual-admit qualification and no mutable-reference fallback.
 - Static bearer-token hashing is evaluation-only and should disappear from production profiles when OIDC/SAML is integrated.
+- Provider credential fingerprints are one-way correlation only. A successor uses an algorithm-labelled lifecycle revision, dual-reads unresolved records for at most the provider lifetime, stops v1 issuance, and retires v1 after expiry; no fingerprint can authenticate provider revocation.
 
 These gaps do not permit fallback or tenant selection. They are tracked under `PQC-041`.
 

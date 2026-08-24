@@ -58,7 +58,11 @@ type Store interface {
 	RegisterRunnerKey(context.Context, string, execution.RunnerVerificationKey) error
 	RevokeRunnerKey(context.Context, string, string, string, string, time.Time) (time.Time, error)
 	LeaseNextJob(context.Context, string, string, string, execution.ExecutionMode, string, []execution.SignatureKeyRef, time.Time, time.Duration, execution.CompatibilityPolicy) (postgres.LeasedJob, error)
-	AuthorizeRepositoryCredential(context.Context, string, string, providerauth.RepositoryCredentialRequest, time.Time) (time.Time, error)
+	AuthorizeRepositoryCredential(context.Context, string, string, providerauth.RepositoryCredentialRequest, time.Time) (providerauth.RepositoryCredentialAuthorization, error)
+	RecordRepositoryCredentialIssued(context.Context, string, string, providerauth.RepositoryCredentialIssuance, time.Time) error
+	RecordRepositoryCredentialNotIssued(context.Context, string, string, providerauth.RepositoryCredentialNonIssuance, time.Time) error
+	AuthorizeRepositoryCredentialCleanup(context.Context, string, string, providerauth.RepositoryCredentialCleanup, time.Time) error
+	ConfirmRepositoryCredentialCleanup(context.Context, string, string, providerauth.RepositoryCredentialCleanup, time.Time) error
 	AuthorizeCollectorCredential(context.Context, string, string, discovery.CollectorCredentialAuthorization, time.Time) (time.Time, error)
 	RenewLease(context.Context, string, string, string, string, uint64, time.Time, time.Duration) (execution.LeaseHeartbeat, error)
 	ReportJobFailure(context.Context, string, string, execution.JobFailureReport, time.Time, uint64) (execution.JobFailureDecision, error)
@@ -156,6 +160,10 @@ func NewServer(config Config) (*Server, error) {
 	mux.Handle("POST /v1/runners/{runner_id}/keys/{key_id}/revoke", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.revokeRunnerKey)))
 	mux.Handle("POST /v1/runner/leases", server.authorize(RoleRunner, PrincipalRunner, http.HandlerFunc(server.leaseJob)))
 	mux.Handle("POST /v1/credential-broker/repository-authorizations", server.authorize(RoleCredentialBroker, PrincipalCredentialBroker, http.HandlerFunc(server.authorizeRepositoryCredential)))
+	mux.Handle("POST /v1/credential-broker/repository-issuances", server.authorize(RoleCredentialBroker, PrincipalCredentialBroker, http.HandlerFunc(server.recordRepositoryCredentialIssued)))
+	mux.Handle("POST /v1/credential-broker/repository-non-issuances", server.authorize(RoleCredentialBroker, PrincipalCredentialBroker, http.HandlerFunc(server.recordRepositoryCredentialNotIssued)))
+	mux.Handle("POST /v1/credential-broker/repository-cleanup-authorizations", server.authorize(RoleCredentialBroker, PrincipalCredentialBroker, http.HandlerFunc(server.authorizeRepositoryCredentialCleanup)))
+	mux.Handle("POST /v1/credential-broker/repository-cleanups", server.authorize(RoleCredentialBroker, PrincipalCredentialBroker, http.HandlerFunc(server.confirmRepositoryCredentialCleanup)))
 	mux.Handle("POST /v1/credential-broker/collector-authorizations", server.authorize(RoleCredentialBroker, PrincipalCredentialBroker, http.HandlerFunc(server.authorizeCollectorCredential)))
 	mux.Handle("POST /v1/runner/leases/{lease_id}/heartbeat", server.authorize(RoleRunner, PrincipalRunner, http.HandlerFunc(server.heartbeatLease)))
 	mux.Handle("POST /v1/runner/failures", server.authorize(RoleRunner, PrincipalRunner, http.HandlerFunc(server.reportJobFailure)))
@@ -859,7 +867,7 @@ func (s *Server) authorizeRepositoryCredential(writer http.ResponseWriter, reque
 		writeAPIError(writer, request, http.StatusBadRequest, "invalid_request", "repository authorization request is invalid")
 		return
 	}
-	authorizedUntil, err := s.store.AuthorizeRepositoryCredential(request.Context(), principal.OrganizationID, principal.Subject, body, s.clock().UTC())
+	authorization, err := s.store.AuthorizeRepositoryCredential(request.Context(), principal.OrganizationID, principal.Subject, body, s.clock().UTC())
 	if errors.Is(err, postgres.ErrCredentialNotAuthorized) {
 		writeAPIError(writer, request, http.StatusForbidden, "not_authorized", "repository credential authority is not active")
 		return
@@ -868,9 +876,80 @@ func (s *Server) authorizeRepositoryCredential(writer http.ResponseWriter, reque
 		s.writeStoreError(writer, request, err)
 		return
 	}
-	writeJSON(writer, http.StatusOK, struct {
-		AuthorizedUntil time.Time `json:"authorized_until"`
-	}{AuthorizedUntil: authorizedUntil})
+	writeJSON(writer, http.StatusOK, authorization)
+}
+
+func (s *Server) recordRepositoryCredentialIssued(writer http.ResponseWriter, request *http.Request) {
+	principal := principalFrom(request)
+	now := s.clock().UTC()
+	var body providerauth.RepositoryCredentialIssuance
+	if err := s.decodeJSON(writer, request, &body); err != nil {
+		return
+	}
+	if providerauth.ValidateIssuance(body, now) != nil {
+		writeAPIError(writer, request, http.StatusBadRequest, "invalid_request", "repository credential issuance is invalid")
+		return
+	}
+	if err := s.store.RecordRepositoryCredentialIssued(request.Context(), principal.OrganizationID, principal.Subject, body, now); err != nil {
+		s.writeStoreError(writer, request, err)
+		return
+	}
+	writer.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Server) recordRepositoryCredentialNotIssued(writer http.ResponseWriter, request *http.Request) {
+	principal := principalFrom(request)
+	var body providerauth.RepositoryCredentialNonIssuance
+	if err := s.decodeJSON(writer, request, &body); err != nil {
+		return
+	}
+	if providerauth.ValidateNonIssuance(body) != nil {
+		writeAPIError(writer, request, http.StatusBadRequest, "invalid_request", "repository credential non-issuance is invalid")
+		return
+	}
+	if err := s.store.RecordRepositoryCredentialNotIssued(request.Context(), principal.OrganizationID, principal.Subject, body, s.clock().UTC()); err != nil {
+		s.writeStoreError(writer, request, err)
+		return
+	}
+	writer.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Server) confirmRepositoryCredentialCleanup(writer http.ResponseWriter, request *http.Request) {
+	principal := principalFrom(request)
+	var body providerauth.RepositoryCredentialCleanup
+	if err := s.decodeJSON(writer, request, &body); err != nil {
+		return
+	}
+	if providerauth.ValidateCleanup(body) != nil {
+		writeAPIError(writer, request, http.StatusBadRequest, "invalid_request", "repository credential cleanup is invalid")
+		return
+	}
+	if err := s.store.ConfirmRepositoryCredentialCleanup(request.Context(), principal.OrganizationID, principal.Subject, body, s.clock().UTC()); err != nil {
+		s.writeStoreError(writer, request, err)
+		return
+	}
+	writer.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Server) authorizeRepositoryCredentialCleanup(writer http.ResponseWriter, request *http.Request) {
+	principal := principalFrom(request)
+	var body providerauth.RepositoryCredentialCleanup
+	if err := s.decodeJSON(writer, request, &body); err != nil {
+		return
+	}
+	if providerauth.ValidateCleanup(body) != nil {
+		writeAPIError(writer, request, http.StatusBadRequest, "invalid_request", "repository credential cleanup authority is invalid")
+		return
+	}
+	if err := s.store.AuthorizeRepositoryCredentialCleanup(request.Context(), principal.OrganizationID, principal.Subject, body, s.clock().UTC()); err != nil {
+		if errors.Is(err, postgres.ErrCredentialNotAuthorized) {
+			writeAPIError(writer, request, http.StatusForbidden, "not_authorized", "repository credential cleanup is not authorized")
+			return
+		}
+		s.writeStoreError(writer, request, err)
+		return
+	}
+	writer.WriteHeader(http.StatusNoContent)
 }
 
 func (s *Server) authorizeCollectorCredential(writer http.ResponseWriter, request *http.Request) {

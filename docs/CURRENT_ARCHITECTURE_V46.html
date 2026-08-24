@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PQCScan Current Architecture V46</title>
+  <style>
+    :root{color-scheme:dark;--bg:#08111f;--p:#102039;--b:#35c985;--l:#f3bc4c;--n:#7f91a8;--t:#eef6ff}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:15px/1.45 system-ui}.w{max-width:1200px;margin:auto;padding:30px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:20px}.box{background:var(--p);border:1px solid #2d496c;border-radius:12px;padding:16px}.built{border-top:4px solid var(--b)}.local{border-top:4px solid var(--l)}.next{border-top:4px solid var(--n)}.flow{margin:18px 0;padding:14px;border:1px solid #3e628e;border-radius:12px;text-align:center}.guard{background:#211a0b;border-color:#78591e}.muted{color:#afbed0}.legend{display:flex;flex-wrap:wrap;gap:10px 20px;margin:16px 0;padding:12px 14px;background:#0d1b2e;border:1px solid #2d496c;border-radius:10px}.legend span{display:flex;align-items:center;gap:8px}.swatch{width:18px;height:6px;border-radius:4px;display:inline-block}.green{background:var(--b)}.yellow{background:var(--l)}.gray{background:var(--n)}@media(max-width:800px){.grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body><main class="w">
+  <h1>PQCScan Current Architecture V46</h1>
+  <p><strong>POST-0.38.0 DEVELOPMENT EDGE</strong></p>
+  <p class="muted">The worker credential path now records secret-free issuance uncertainty before provider access, lets only the isolated broker execute revocation, quarantines across lease attempts, and passes the exact KMS/GitHub evaluation gate with lifecycle verification.</p>
+  <aside class="legend" aria-label="Architecture status legend">
+    <span><i class="swatch green"></i><strong>Green border:</strong> built and repository-tested</span>
+    <span><i class="swatch yellow"></i><strong>Yellow border:</strong> locally qualified or evaluation-only boundary; externally qualified but incomplete also remains yellow</span>
+    <span><i class="swatch gray"></i><strong>Gray border:</strong> planned or next development work</span>
+  </aside>
+  <p class="muted">Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture.</p>
+  <section class="grid">
+    <article class="box built"><h2>1. Pre-issuance ledger</h2><p>PostgreSQL appends AUTHORIZED before GitHub issuance. Tenant, repository, job, lease and safe times are retained; no token or capability is stored.</p></article>
+    <article class="box built"><h2>2. Issuance binding</h2><p>The broker appends ISSUED with an algorithm-labelled one-way fingerprint and provider expiry before returning a credential ID plus the memory-only token.</p></article>
+    <article class="box built"><h2>3. Broker-owned cleanup</h2><p>The worker returns the opaque token over the authenticated local boundary. The control plane matches its fingerprint before the broker performs GitHub revocation and confirms cleanup.</p></article>
+  </section>
+  <div class="flow">immutable job + active lease → AUTHORIZED quarantine row<br>broker issues exact repository/read token → ISSUED fingerprint row → worker acquires exact commit<br>worker cleanup request → fingerprint authorization → broker GitHub DELETE → CLEANUP_CONFIRMED<br>new lease for same repository: denied while uncertain → allowed after confirmation or recorded provider expiry</div>
+  <section class="grid">
+    <article class="box local"><h2>Evaluation qualification</h2><p>Migration 024, RLS, four-record ceiling, substitution denial, quarantine and expiry pass locally. The exact live worker retained AUTHORIZED/ISSUED/CLEANUP_CONFIRMED with no token canary and accepted the 140-file result.</p></article>
+    <article class="box local"><h2>Failure behavior</h2><p>Malformed or ambiguous issuance remains quarantined. Provider cleanup, audit or confirmation failure cannot become a successful scan or cleanup claim.</p></article>
+    <article class="box local"><h2>Crypto agility</h2><p>SHA3-384 fingerprinting is registered as replaceable correlation profile 1.0.0. It cannot grant provider, tenant, scan, policy, posture or revocation authority.</p></article>
+  </section>
+  <section class="box guard" style="margin-top:16px"><h2>Crash-revocation truth</h2><p>The ledger can block work, retain safe audit evidence and prove time-based expiry. It still cannot actively revoke after every token-bearing process loses memory. Encrypted broker custody remains a separate undecided trust boundary.</p></section>
+  <section class="grid">
+    <article class="box next"><h2>Next 1: Collector parity</h2><p>Apply the same pre-issuance, broker-owned cleanup and quarantine lifecycle to repository collector credentials.</p></article>
+    <article class="box next"><h2>Next 2: Released execution</h2><p>Repeat with released binaries, mTLS workload identities, managed result keys, restricted egress, outage recovery and immutable operational correlation.</p></article>
+    <article class="box next"><h2>Next 3: Custody decision</h2><p>Decide whether expiry quarantine is sufficient or active crash recovery requires approved encrypted token custody.</p></article>
+  </section>
+  <p class="muted">The worker ledger is built and exercised against the exact evaluation profile. Collector parity, released mTLS execution and production qualification remain open.</p>
+</main></body></html>

@@ -36,7 +36,7 @@ Provider credentials remain behind `RepositorySource`; job documents cannot carr
 
 ## Subsequent refinement
 
-ADR 0092 requires the GitHub acquisition adapter to revoke every issued provider token before scanning begins. The signed-result outbox remains credential-free. Normal cleanup and one full live evaluation scan pass; crash-time active revocation after token loss remains impossible without a separately approved encrypted broker-custody boundary.
+ADR 0092 requires every issued provider token to be cleaned before scanning begins. ADR 0093 moves provider cleanup into the isolated broker and adds append-only secret-free AUTHORIZED/ISSUED/CLEANUP_CONFIRMED state plus cross-lease repository quarantine. The signed-result outbox remains credential-free. Crash-time active revocation after token loss remains impossible without a separately approved encrypted broker-custody boundary.
 
 ## Alternatives rejected
 

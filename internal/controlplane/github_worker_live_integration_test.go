@@ -16,6 +16,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -258,6 +259,30 @@ func TestLiveGovernedGitHubWorkerRun(t *testing.T) {
 	if err := validateLiveWorkerGitHubTrace(events); err != nil {
 		t.Fatal("live worker GitHub trace left the exact token/commit/tree/blob/revoke path")
 	}
+	rows, err := adminDB.QueryContext(ctx, `SELECT event_type,credential_fingerprint IS NOT NULL,
+		row_to_json(repository_credential_revocation_events)::text LIKE '%ghs_%'
+		FROM repository_credential_revocation_events WHERE organization_id=$1 AND job_id=$2
+		ORDER BY event_sequence`, organizationID, dispatched.JobID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var credentialLifecycle []string
+	for rows.Next() {
+		var eventType string
+		var hasFingerprint, hasTokenCanary bool
+		if err := rows.Scan(&eventType, &hasFingerprint, &hasTokenCanary); err != nil {
+			rows.Close()
+			t.Fatal(err)
+		}
+		if hasTokenCanary || eventType == "AUTHORIZED" && hasFingerprint || eventType != "AUTHORIZED" && !hasFingerprint {
+			rows.Close()
+			t.Fatal("live worker credential lifecycle stored secret or invalid fingerprint state")
+		}
+		credentialLifecycle = append(credentialLifecycle, eventType)
+	}
+	if err := rows.Close(); err != nil || !slices.Equal(credentialLifecycle, []string{"AUTHORIZED", "ISSUED", "CLEANUP_CONFIRMED"}) {
+		t.Fatalf("live worker credential lifecycle=%v error=%v", credentialLifecycle, err)
+	}
 	pending, err := outbox.Pending(ctx)
 	if err != nil || len(pending) != 0 {
 		t.Fatal("accepted live worker result remained in the outbox")
@@ -364,6 +389,30 @@ func (client *liveWorkerCredentialClient) Credential(ctx context.Context,
 		return providerauth.ShortLivedCredential{}, errors.New("live worker credential response invalid")
 	}
 	return credential, nil
+}
+
+func (client *liveWorkerCredentialClient) ConfirmCredentialCleanup(ctx context.Context, credential providerauth.ShortLivedCredential) error {
+	value := providerauth.RepositoryCredentialCleanupRequest{SchemaVersion: providerauth.RepositoryCredentialLifecycleSchemaVersion,
+		CredentialID: credential.CredentialID, AccessToken: credential.AccessToken}
+	body, err := json.Marshal(value)
+	if err != nil {
+		return errors.New("live worker credential cleanup unavailable")
+	}
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, client.baseURL+"/v1/repository-credential-cleanups", bytes.NewReader(body))
+	if err != nil {
+		return errors.New("live worker credential cleanup unavailable")
+	}
+	request.Header.Set("Content-Type", "application/json")
+	response, err := client.client.Do(request)
+	if err != nil {
+		return errors.New("live worker credential cleanup unavailable")
+	}
+	defer response.Body.Close()
+	_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, 4096))
+	if response.StatusCode != http.StatusNoContent {
+		return errors.New("live worker credential cleanup denied")
+	}
+	return nil
 }
 
 type liveWorkerAudit struct {
@@ -500,4 +549,5 @@ func isLowerHex(value string) bool {
 
 var _ workerengine.ControlPlane = (*recordingWorkerControl)(nil)
 var _ providerauth.RepositoryCredentialSource = (*liveWorkerCredentialClient)(nil)
+var _ providerauth.RepositoryCredentialCleanupSource = (*liveWorkerCredentialClient)(nil)
 var _ credentialbroker.AuditSink = (*liveWorkerAudit)(nil)

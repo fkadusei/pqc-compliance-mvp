@@ -33,7 +33,7 @@ The RSA algorithm here is a provider-imposed authentication mechanism. It does n
 
 ADR 0044 upgrades the repository credential request to contract 2.0.0. The private socket is now transport only: the broker must independently redeem exact organization/runner/job/lease/attempt/repository/commit authority plus a memory-only acquisition capability through the control plane. Token caches are isolated by complete lease authority rather than repository alone. ADR 0044 supersedes items 2 and 5 above where they describe the earlier request and cache keys; this ADR continues to govern GitHub App key isolation, exact provider permission narrowing, and replaceable signing custody.
 
-ADRs 0091 and 0092 add immediate collector and worker token revocation after the final provider read. The broker can retain an already-invalid token only in memory, and terminal control-plane authority prevents reuse. Active revocation after simultaneous process loss cannot be achieved from a token digest; encrypted broker persistence, if required, is a separate undecided trust boundary.
+ADRs 0091 and 0092 add immediate collector and worker token revocation after the final provider read. ADR 0093 moves worker cleanup into this isolated broker and adds secret-free pre-issuance/issued/confirmed state, fingerprint authorization before provider egress, and repository quarantine across lease attempts. The broker can retain an already-invalid token only in memory. Active revocation after simultaneous process loss cannot be achieved from a token fingerprint; encrypted broker persistence, if required, is a separate undecided trust boundary.
 
 ## Rejected alternatives
 

@@ -75,16 +75,17 @@ type Catalog struct {
 var tokenPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._+:/-]{0,127}$`)
 
 var (
-	contentDigestImports = []string{"crypto/sha256", "crypto/sha3", "crypto/sha512", "crypto/subtle"}
-	resultImports        = []string{"crypto/ed25519", "crypto/rand", "crypto/sha256", "crypto/sha3", "crypto/x509", "crypto/x509/pkix", "github.com/cloudflare/circl/sign/mldsa/mldsa65"}
-	githubAppImports     = []string{"crypto", "crypto/rand", "crypto/rsa", "crypto/sha256", "crypto/subtle", "crypto/x509"}
-	webhookImports       = []string{"crypto/hmac", "crypto/sha256"}
-	transportImports     = []string{"crypto", "crypto/tls", "crypto/x509", "crypto/x509/pkix"}
-	fingerprintImports   = []string{"crypto/sha512", "crypto/subtle", "crypto/tls", "crypto/x509"}
-	staticAuthImports    = []string{"crypto/sha256", "crypto/subtle"}
-	randomImports        = []string{"crypto/rand"}
-	gitObjectImports     = []string{"crypto/sha1", "crypto/sha256"}
-	certificateImports   = []string{"crypto/ecdsa", "crypto/ed25519", "crypto/rsa", "crypto/sha256", "crypto/tls", "crypto/x509"}
+	contentDigestImports         = []string{"crypto/sha256", "crypto/sha3", "crypto/sha512", "crypto/subtle"}
+	resultImports                = []string{"crypto/ed25519", "crypto/rand", "crypto/sha256", "crypto/sha3", "crypto/x509", "crypto/x509/pkix", "github.com/cloudflare/circl/sign/mldsa/mldsa65"}
+	githubAppImports             = []string{"crypto", "crypto/rand", "crypto/rsa", "crypto/sha256", "crypto/subtle", "crypto/x509"}
+	webhookImports               = []string{"crypto/hmac", "crypto/sha256"}
+	transportImports             = []string{"crypto", "crypto/tls", "crypto/x509", "crypto/x509/pkix"}
+	fingerprintImports           = []string{"crypto/sha512", "crypto/subtle", "crypto/tls", "crypto/x509"}
+	staticAuthImports            = []string{"crypto/sha256", "crypto/subtle"}
+	randomImports                = []string{"crypto/rand"}
+	gitObjectImports             = []string{"crypto/sha1", "crypto/sha256"}
+	certificateImports           = []string{"crypto/ecdsa", "crypto/ed25519", "crypto/rsa", "crypto/sha256", "crypto/tls", "crypto/x509"}
+	credentialFingerprintImports = []string{"crypto/sha3", "crypto/subtle"}
 )
 
 // Current returns a defensive copy of the reviewed catalog. New cryptographic
@@ -105,7 +106,7 @@ var currentCatalog = Catalog{SchemaVersion: SchemaVersion, UseCases: []UseCase{
 			{ID: "SHA-384", State: StateVerifyCompatibility, Standard: "FIPS 180-4", Role: "reviewed migration compatibility"},
 			{ID: "SHA3-512", State: StateVerifyCompatibility, Standard: "FIPS 202", Role: "reviewed migration compatibility"}},
 		SourceFiles: []string{"internal/contentdigest/digest.go", "internal/scanner/repository/repository.go",
-			"internal/storage/postgres/migrations.go", "internal/storage/postgres/store.go", "internal/storage/sqlite/sqlite.go",
+			"internal/storage/postgres/credential_revocation.go", "internal/storage/postgres/migrations.go", "internal/storage/postgres/store.go", "internal/storage/sqlite/sqlite.go",
 			"internal/worker/file_outbox.go"},
 		CryptoImports:   contentDigestImports,
 		UnknownBehavior: "fail-closed", Fallback: "none",
@@ -172,6 +173,16 @@ var currentCatalog = Catalog{SchemaVersion: SchemaVersion, UseCases: []UseCase{
 		MigrationPlan: "replace the evaluation adapter with OIDC; if retained for local use, add a versioned digest field and dual-read migration before changing the digest",
 		Algorithms:    []Algorithm{{ID: "SHA-256", State: StateIssueActive, Standard: "FIPS 180-4", Role: "evaluation token digest"}},
 		SourceFiles:   []string{"internal/controlplane/auth.go"}, CryptoImports: staticAuthImports,
+		UnknownBehavior: "fail-closed", Fallback: "none",
+	},
+	{
+		ID: "provider-credential-fingerprint", Purpose: "One-way correlation of short-lived provider credential issuance and cleanup without retaining bearer material",
+		Owner: "internal/providerauth and internal/storage/postgres", Authority: AuthorityProduct, Selection: SelectionServer,
+		ProfileVersion: "repository-credential-fingerprint-v1", SchemaBinding: "repository credential lifecycle 1.0.0 and PostgreSQL migration 024",
+		ReplacementBoundary: "algorithm-labelled providerauth credential lifecycle profile and append-only ledger",
+		MigrationPlan:       "add a reviewed successor-labelled fingerprint field, dual-read unresolved records for at most the provider lifetime, issue only the successor, then retire v1 after every earlier credential expires",
+		Algorithms:          []Algorithm{{ID: "SHA3-384", State: StateIssueActive, Standard: "FIPS 202", Role: "secret-free provider credential correlation"}},
+		SourceFiles:         []string{"internal/providerauth/lifecycle.go"}, CryptoImports: credentialFingerprintImports,
 		UnknownBehavior: "fail-closed", Fallback: "none",
 	},
 	{

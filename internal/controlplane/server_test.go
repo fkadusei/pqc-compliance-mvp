@@ -28,163 +28,168 @@ import (
 const testDigest = "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 
 type fakeStore struct {
-	asset                      execution.AssetContext
-	upsertOrganization         string
-	upsertActor                string
-	upsertAsset                execution.AssetContext
-	getAssetOrg                string
-	attributeOrg               string
-	attributeActor             string
-	registeredAttribute        assetgraph.AttributeSet
-	attributeRecord            assetgraph.AttributeSetRecord
-	attributeErr               error
-	getAttributeOrg            string
-	getAttributeAsset          string
-	getAttributeVersion        int64
-	relationshipOrg            string
-	relationshipActor          string
-	registeredRelation         assetgraph.Relationship
-	relationshipRecord         assetgraph.RelationshipRecord
-	relationshipErr            error
-	getRelationshipOrg         string
-	getRelationshipID          string
-	getRelationVersion         int64
-	profileOrganization        string
-	profileActor               string
-	registeredProfile          policyprofile.Profile
-	profileRecord              policyprofile.Record
-	profileErr                 error
-	getProfileOrg              string
-	getProfileID               string
-	getProfileVersion          string
-	evidenceOrg                string
-	evidenceActor              string
-	registeredEvidence         evidence.Batch
-	evidenceRecord             evidence.Record
-	evidenceErr                error
-	getEvidenceOrg             string
-	getEvidenceID              string
-	dispatchConfigOrg          string
-	dispatchConfigActor        string
-	dispatchConfig             dispatch.Config
-	dispatchConfigRecord       dispatch.ConfigRecord
-	dispatchConfigErr          error
-	dispatchOrg                string
-	dispatchAt                 time.Time
-	dispatchOutcome            dispatch.Outcome
-	dispatchErr                error
-	lifecycleConfigOrg         string
-	lifecycleConfigActor       string
-	lifecycleConfig            discovery.LifecycleConfig
-	lifecycleConfigRecord      discovery.LifecycleConfigRecord
-	lifecycleConfigErr         error
-	lifecycleOrg               string
-	lifecycleAt                time.Time
-	lifecycleRecord            discovery.LifecycleEventRecord
-	lifecycleErr               error
-	retirementOrg              string
-	retirementActor            string
-	retirementRequest          discovery.RetirementRequest
-	retirementAt               time.Time
-	retirementRecord           discovery.LifecycleEventRecord
-	retirementErr              error
-	collectorLeaseOrg          string
-	collectorLeaseActor        string
-	collectorAuthority         discovery.CollectorAuthority
-	collectorLeaseErr          error
-	collectorOutcomeOrg        string
-	collectorOutcomeActor      string
-	collectorOutcome           discovery.CollectorRunOutcome
-	collectorOutcomeErr        error
-	collectorObservationOrg    string
-	collectorObservationActor  string
-	collectorObservationRun    string
-	collectorObservation       discovery.Observation
-	collectorAcceptance        discovery.DurableAcceptance
-	collectorObservationErr    error
-	collectorTelemetryOrg      string
-	collectorTelemetry         discovery.CollectorTelemetry
-	collectorTelemetryErr      error
-	collectorInspectionOrg     string
-	collectorInspectionRun     string
-	collectorInspection        discovery.CollectorRunInspection
-	collectorInspectionErr     error
-	collectorRecoveryOrg       string
-	collectorRecoveryActor     string
-	collectorRecoveryRun       string
-	collectorRecoveryRequest   discovery.CollectorRecoveryRequest
-	collectorRecoveryRecord    discovery.CollectorRecoveryRecord
-	collectorRecoveryErr       error
-	webhookActivationOrg       string
-	webhookActivationActor     string
-	webhookActivationRequest   discovery.WebhookSecretActivationRequest
-	webhookActivationRecord    discovery.WebhookSecretGovernanceRecord
-	webhookActivationErr       error
-	webhookRevocationOrg       string
-	webhookRevocationActor     string
-	webhookRevocationRequest   discovery.WebhookSecretRevocationRequest
-	webhookRevocationRecord    discovery.WebhookSecretGovernanceRecord
-	webhookRevocationErr       error
-	webhookStatusOrg           string
-	webhookStatusIntegration   string
-	webhookStatus              discovery.WebhookSecretGovernanceStatus
-	webhookStatusErr           error
-	createdJob                 execution.ScanJob
-	cancelOrganization         string
-	cancelActor                string
-	cancelJobID                string
-	cancelResult               postgres.JobLifecycle
-	cancelErr                  error
-	registeredActor            string
-	registeredKey              execution.RunnerVerificationKey
-	registerCalls              int
-	registerErr                error
-	revokedOrganization        string
-	revokedActor               string
-	revokedRunner              string
-	revokedKey                 string
-	revokedAt                  time.Time
-	revokeResult               time.Time
-	revokeErr                  error
-	leaseOrg                   string
-	leaseRunner                string
-	leaseVersion               string
-	leaseMode                  execution.ExecutionMode
-	leaseProfile               string
-	leaseSigners               []execution.SignatureKeyRef
-	leaseTTL                   time.Duration
-	leaseResult                postgres.LeasedJob
-	leaseErr                   error
-	credentialOrganization     string
-	credentialBroker           string
-	credentialRequest          providerauth.RepositoryCredentialRequest
-	credentialUntil            time.Time
-	credentialErr              error
-	collectorCredentialOrg     string
-	collectorCredentialBroker  string
-	collectorCredentialRequest discovery.CollectorCredentialAuthorization
-	collectorCredentialUntil   time.Time
-	collectorCredentialErr     error
-	heartbeatOrganization      string
-	heartbeatRunner            string
-	heartbeatJobID             string
-	heartbeatLeaseID           string
-	heartbeatAttempt           uint64
-	heartbeatTTL               time.Duration
-	heartbeatResult            execution.LeaseHeartbeat
-	heartbeatErr               error
-	failureOrganization        string
-	failureRunner              string
-	failureReport              execution.JobFailureReport
-	failureMaxAttempts         uint64
-	failureDecision            execution.JobFailureDecision
-	failureErr                 error
-	acceptedOrg                string
-	acceptedSubmission         execution.ResultSubmission
-	acceptedHybridOrg          string
-	acceptedHybrid             execution.HybridResultSubmission
-	acceptDecision             execution.AcceptanceDecision
-	acceptErr                  error
+	asset                       execution.AssetContext
+	upsertOrganization          string
+	upsertActor                 string
+	upsertAsset                 execution.AssetContext
+	getAssetOrg                 string
+	attributeOrg                string
+	attributeActor              string
+	registeredAttribute         assetgraph.AttributeSet
+	attributeRecord             assetgraph.AttributeSetRecord
+	attributeErr                error
+	getAttributeOrg             string
+	getAttributeAsset           string
+	getAttributeVersion         int64
+	relationshipOrg             string
+	relationshipActor           string
+	registeredRelation          assetgraph.Relationship
+	relationshipRecord          assetgraph.RelationshipRecord
+	relationshipErr             error
+	getRelationshipOrg          string
+	getRelationshipID           string
+	getRelationVersion          int64
+	profileOrganization         string
+	profileActor                string
+	registeredProfile           policyprofile.Profile
+	profileRecord               policyprofile.Record
+	profileErr                  error
+	getProfileOrg               string
+	getProfileID                string
+	getProfileVersion           string
+	evidenceOrg                 string
+	evidenceActor               string
+	registeredEvidence          evidence.Batch
+	evidenceRecord              evidence.Record
+	evidenceErr                 error
+	getEvidenceOrg              string
+	getEvidenceID               string
+	dispatchConfigOrg           string
+	dispatchConfigActor         string
+	dispatchConfig              dispatch.Config
+	dispatchConfigRecord        dispatch.ConfigRecord
+	dispatchConfigErr           error
+	dispatchOrg                 string
+	dispatchAt                  time.Time
+	dispatchOutcome             dispatch.Outcome
+	dispatchErr                 error
+	lifecycleConfigOrg          string
+	lifecycleConfigActor        string
+	lifecycleConfig             discovery.LifecycleConfig
+	lifecycleConfigRecord       discovery.LifecycleConfigRecord
+	lifecycleConfigErr          error
+	lifecycleOrg                string
+	lifecycleAt                 time.Time
+	lifecycleRecord             discovery.LifecycleEventRecord
+	lifecycleErr                error
+	retirementOrg               string
+	retirementActor             string
+	retirementRequest           discovery.RetirementRequest
+	retirementAt                time.Time
+	retirementRecord            discovery.LifecycleEventRecord
+	retirementErr               error
+	collectorLeaseOrg           string
+	collectorLeaseActor         string
+	collectorAuthority          discovery.CollectorAuthority
+	collectorLeaseErr           error
+	collectorOutcomeOrg         string
+	collectorOutcomeActor       string
+	collectorOutcome            discovery.CollectorRunOutcome
+	collectorOutcomeErr         error
+	collectorObservationOrg     string
+	collectorObservationActor   string
+	collectorObservationRun     string
+	collectorObservation        discovery.Observation
+	collectorAcceptance         discovery.DurableAcceptance
+	collectorObservationErr     error
+	collectorTelemetryOrg       string
+	collectorTelemetry          discovery.CollectorTelemetry
+	collectorTelemetryErr       error
+	collectorInspectionOrg      string
+	collectorInspectionRun      string
+	collectorInspection         discovery.CollectorRunInspection
+	collectorInspectionErr      error
+	collectorRecoveryOrg        string
+	collectorRecoveryActor      string
+	collectorRecoveryRun        string
+	collectorRecoveryRequest    discovery.CollectorRecoveryRequest
+	collectorRecoveryRecord     discovery.CollectorRecoveryRecord
+	collectorRecoveryErr        error
+	webhookActivationOrg        string
+	webhookActivationActor      string
+	webhookActivationRequest    discovery.WebhookSecretActivationRequest
+	webhookActivationRecord     discovery.WebhookSecretGovernanceRecord
+	webhookActivationErr        error
+	webhookRevocationOrg        string
+	webhookRevocationActor      string
+	webhookRevocationRequest    discovery.WebhookSecretRevocationRequest
+	webhookRevocationRecord     discovery.WebhookSecretGovernanceRecord
+	webhookRevocationErr        error
+	webhookStatusOrg            string
+	webhookStatusIntegration    string
+	webhookStatus               discovery.WebhookSecretGovernanceStatus
+	webhookStatusErr            error
+	createdJob                  execution.ScanJob
+	cancelOrganization          string
+	cancelActor                 string
+	cancelJobID                 string
+	cancelResult                postgres.JobLifecycle
+	cancelErr                   error
+	registeredActor             string
+	registeredKey               execution.RunnerVerificationKey
+	registerCalls               int
+	registerErr                 error
+	revokedOrganization         string
+	revokedActor                string
+	revokedRunner               string
+	revokedKey                  string
+	revokedAt                   time.Time
+	revokeResult                time.Time
+	revokeErr                   error
+	leaseOrg                    string
+	leaseRunner                 string
+	leaseVersion                string
+	leaseMode                   execution.ExecutionMode
+	leaseProfile                string
+	leaseSigners                []execution.SignatureKeyRef
+	leaseTTL                    time.Duration
+	leaseResult                 postgres.LeasedJob
+	leaseErr                    error
+	credentialOrganization      string
+	credentialBroker            string
+	credentialRequest           providerauth.RepositoryCredentialRequest
+	credentialAuthorization     providerauth.RepositoryCredentialAuthorization
+	credentialErr               error
+	credentialIssuance          providerauth.RepositoryCredentialIssuance
+	credentialNonIssuance       providerauth.RepositoryCredentialNonIssuance
+	credentialCleanup           providerauth.RepositoryCredentialCleanup
+	credentialCleanupAuthorized providerauth.RepositoryCredentialCleanup
+	credentialLifecycleErr      error
+	collectorCredentialOrg      string
+	collectorCredentialBroker   string
+	collectorCredentialRequest  discovery.CollectorCredentialAuthorization
+	collectorCredentialUntil    time.Time
+	collectorCredentialErr      error
+	heartbeatOrganization       string
+	heartbeatRunner             string
+	heartbeatJobID              string
+	heartbeatLeaseID            string
+	heartbeatAttempt            uint64
+	heartbeatTTL                time.Duration
+	heartbeatResult             execution.LeaseHeartbeat
+	heartbeatErr                error
+	failureOrganization         string
+	failureRunner               string
+	failureReport               execution.JobFailureReport
+	failureMaxAttempts          uint64
+	failureDecision             execution.JobFailureDecision
+	failureErr                  error
+	acceptedOrg                 string
+	acceptedSubmission          execution.ResultSubmission
+	acceptedHybridOrg           string
+	acceptedHybrid              execution.HybridResultSubmission
+	acceptDecision              execution.AcceptanceDecision
+	acceptErr                   error
 }
 
 func (f *fakeStore) UpsertAsset(_ context.Context, organizationID, actorID string, asset execution.AssetContext) error {
@@ -356,9 +361,25 @@ func (f *fakeStore) LeaseNextJob(_ context.Context, organizationID, runnerID, ru
 	f.leaseProfile, f.leaseSigners = profile, append([]execution.SignatureKeyRef(nil), signers...)
 	return f.leaseResult, f.leaseErr
 }
-func (f *fakeStore) AuthorizeRepositoryCredential(_ context.Context, organizationID, brokerID string, request providerauth.RepositoryCredentialRequest, _ time.Time) (time.Time, error) {
+func (f *fakeStore) AuthorizeRepositoryCredential(_ context.Context, organizationID, brokerID string, request providerauth.RepositoryCredentialRequest, _ time.Time) (providerauth.RepositoryCredentialAuthorization, error) {
 	f.credentialOrganization, f.credentialBroker, f.credentialRequest = organizationID, brokerID, request
-	return f.credentialUntil, f.credentialErr
+	return f.credentialAuthorization, f.credentialErr
+}
+func (f *fakeStore) RecordRepositoryCredentialIssued(_ context.Context, organizationID, brokerID string, value providerauth.RepositoryCredentialIssuance, _ time.Time) error {
+	f.credentialOrganization, f.credentialBroker, f.credentialIssuance = organizationID, brokerID, value
+	return f.credentialLifecycleErr
+}
+func (f *fakeStore) RecordRepositoryCredentialNotIssued(_ context.Context, organizationID, brokerID string, value providerauth.RepositoryCredentialNonIssuance, _ time.Time) error {
+	f.credentialOrganization, f.credentialBroker, f.credentialNonIssuance = organizationID, brokerID, value
+	return f.credentialLifecycleErr
+}
+func (f *fakeStore) ConfirmRepositoryCredentialCleanup(_ context.Context, organizationID, brokerID string, value providerauth.RepositoryCredentialCleanup, _ time.Time) error {
+	f.credentialOrganization, f.credentialBroker, f.credentialCleanup = organizationID, brokerID, value
+	return f.credentialLifecycleErr
+}
+func (f *fakeStore) AuthorizeRepositoryCredentialCleanup(_ context.Context, organizationID, brokerID string, value providerauth.RepositoryCredentialCleanup, _ time.Time) error {
+	f.credentialOrganization, f.credentialBroker, f.credentialCleanupAuthorized = organizationID, brokerID, value
+	return f.credentialLifecycleErr
 }
 func (f *fakeStore) AuthorizeCollectorCredential(_ context.Context, organizationID, brokerID string, request discovery.CollectorCredentialAuthorization, _ time.Time) (time.Time, error) {
 	f.collectorCredentialOrg, f.collectorCredentialBroker, f.collectorCredentialRequest = organizationID, brokerID, request
@@ -1001,7 +1022,11 @@ func TestRunnerLeaseIdentityComesFromAuthentication(t *testing.T) {
 
 func TestCredentialBrokerAuthorizationIsTenantAndLeaseBound(t *testing.T) {
 	api := newTestAPI(t)
-	api.store.credentialUntil = api.now.Add(5 * time.Minute)
+	api.store.credentialAuthorization = providerauth.RepositoryCredentialAuthorization{
+		SchemaVersion: providerauth.RepositoryCredentialLifecycleSchemaVersion,
+		CredentialID:  "credential-" + strings.Repeat("a", 96), AuthorizedUntil: api.now.Add(5 * time.Minute),
+		QuarantineUntil: api.now.Add(65 * time.Minute),
+	}
 	scope := providerauth.RepositoryCredentialRequest{SchemaVersion: providerauth.RepositoryCredentialRequestSchemaVersion,
 		Provider: providerauth.ProviderGitHub, IntegrationID: "github-001", RepositoryID: "acme/payments",
 		Permission: providerauth.PermissionReadRepositoryContents,
@@ -1012,10 +1037,41 @@ func TestCredentialBrokerAuthorizationIsTenantAndLeaseBound(t *testing.T) {
 	if response.Code != http.StatusOK || api.store.credentialOrganization != "org-001" || api.store.credentialBroker != "broker-001" || api.store.credentialRequest != scope || !strings.Contains(response.Body.String(), "authorized_until") {
 		t.Fatalf("authorization status=%d store=%+v body=%s", response.Code, api.store, response.Body.String())
 	}
+	fingerprint, err := providerauth.CredentialFingerprint("ghs_controlplane-lifecycle-canary")
+	if err != nil {
+		t.Fatal(err)
+	}
+	issuance := providerauth.RepositoryCredentialIssuance{SchemaVersion: providerauth.RepositoryCredentialLifecycleSchemaVersion,
+		CredentialID: api.store.credentialAuthorization.CredentialID, TokenFingerprint: fingerprint,
+		ProviderExpiresAt: api.now.Add(time.Hour)}
+	response = performJSON(t, api.server, http.MethodPost, "/v1/credential-broker/repository-issuances", api.brokerToken, issuance)
+	if response.Code != http.StatusNoContent || api.store.credentialIssuance != issuance {
+		t.Fatalf("issuance status=%d store=%+v body=%s", response.Code, api.store, response.Body.String())
+	}
+	cleanup := providerauth.RepositoryCredentialCleanup{SchemaVersion: providerauth.RepositoryCredentialLifecycleSchemaVersion,
+		CredentialID: issuance.CredentialID, TokenFingerprint: fingerprint}
+	response = performJSON(t, api.server, http.MethodPost, "/v1/credential-broker/repository-cleanup-authorizations", api.brokerToken, cleanup)
+	if response.Code != http.StatusNoContent || api.store.credentialCleanupAuthorized != cleanup {
+		t.Fatalf("cleanup authorization status=%d store=%+v body=%s", response.Code, api.store, response.Body.String())
+	}
+	response = performJSON(t, api.server, http.MethodPost, "/v1/credential-broker/repository-cleanups", api.brokerToken, cleanup)
+	if response.Code != http.StatusNoContent || api.store.credentialCleanup != cleanup {
+		t.Fatalf("cleanup status=%d store=%+v body=%s", response.Code, api.store, response.Body.String())
+	}
+	nonIssuance := providerauth.RepositoryCredentialNonIssuance{SchemaVersion: providerauth.RepositoryCredentialLifecycleSchemaVersion,
+		CredentialID: issuance.CredentialID}
+	response = performJSON(t, api.server, http.MethodPost, "/v1/credential-broker/repository-non-issuances", api.brokerToken, nonIssuance)
+	if response.Code != http.StatusNoContent || api.store.credentialNonIssuance != nonIssuance {
+		t.Fatalf("non-issuance status=%d store=%+v body=%s", response.Code, api.store, response.Body.String())
+	}
 	for _, token := range []string{api.runnerToken, api.adminToken} {
 		response = performJSON(t, api.server, http.MethodPost, "/v1/credential-broker/repository-authorizations", token, scope)
 		if response.Code != http.StatusForbidden {
 			t.Fatalf("non-broker principal status=%d", response.Code)
+		}
+		response = performJSON(t, api.server, http.MethodPost, "/v1/credential-broker/repository-cleanups", token, cleanup)
+		if response.Code != http.StatusForbidden {
+			t.Fatalf("non-broker cleanup principal status=%d", response.Code)
 		}
 	}
 	wrongOrganization := scope

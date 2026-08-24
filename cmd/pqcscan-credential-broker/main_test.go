@@ -39,20 +39,33 @@ func newLocalHTTPServer(t *testing.T, handler http.Handler) *httptest.Server {
 func testControlPlaneConfig(t *testing.T) controlPlaneConfig {
 	t.Helper()
 	token := strings.Repeat("b", 32)
+	credentialID := "credential-" + strings.Repeat("a", 96)
 	server := newLocalHTTPServer(t, http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		if request.URL.Path != "/v1/credential-broker/repository-authorizations" || request.Header.Get("Authorization") != "Bearer "+token {
+		if request.Header.Get("Authorization") != "Bearer "+token {
 			http.Error(writer, "forbidden", http.StatusForbidden)
 			return
 		}
-		var scope providerauth.RepositoryCredentialRequest
-		decoder := json.NewDecoder(request.Body)
-		decoder.DisallowUnknownFields()
-		if err := decoder.Decode(&scope); err != nil || providerauth.ValidateRequest(scope) != nil {
-			http.Error(writer, "invalid", http.StatusBadRequest)
-			return
+		switch request.URL.Path {
+		case "/v1/credential-broker/repository-authorizations":
+			var scope providerauth.RepositoryCredentialRequest
+			decoder := json.NewDecoder(request.Body)
+			decoder.DisallowUnknownFields()
+			if err := decoder.Decode(&scope); err != nil || providerauth.ValidateRequest(scope) != nil {
+				http.Error(writer, "invalid", http.StatusBadRequest)
+				return
+			}
+			now := time.Now().UTC()
+			writer.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(writer).Encode(providerauth.RepositoryCredentialAuthorization{
+				SchemaVersion: providerauth.RepositoryCredentialLifecycleSchemaVersion, CredentialID: credentialID,
+				AuthorizedUntil: now.Add(30 * time.Minute), QuarantineUntil: now.Add(65 * time.Minute),
+			})
+		case "/v1/credential-broker/repository-issuances", "/v1/credential-broker/repository-non-issuances",
+			"/v1/credential-broker/repository-cleanup-authorizations", "/v1/credential-broker/repository-cleanups":
+			writer.WriteHeader(http.StatusNoContent)
+		default:
+			http.Error(writer, "forbidden", http.StatusForbidden)
 		}
-		writer.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(writer).Encode(map[string]any{"authorized_until": time.Now().UTC().Add(30 * time.Minute)})
 	}))
 	t.Cleanup(server.Close)
 	tokenPath := filepath.Join(t.TempDir(), "broker-control-token")
@@ -252,6 +265,14 @@ func TestWorkerClientToBrokerToGitHubIssuerLifecycle(t *testing.T) {
 	}
 	token := "ghs_end-to-end-installation-token"
 	provider := newLocalHTTPServer(t, http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if request.Method == http.MethodDelete && request.URL.Path == "/installation/token" {
+			if request.Header.Get("Authorization") != "Bearer "+token {
+				http.Error(writer, "invalid request", http.StatusBadRequest)
+				return
+			}
+			writer.WriteHeader(http.StatusNoContent)
+			return
+		}
 		if request.URL.Path != "/app/installations/42/access_tokens" || !strings.HasPrefix(request.Header.Get("Authorization"), "Bearer ") {
 			http.Error(writer, "invalid request", http.StatusBadRequest)
 			return
@@ -311,6 +332,9 @@ func TestWorkerClientToBrokerToGitHubIssuerLifecycle(t *testing.T) {
 	credential, err := client.Credential(t.Context(), testRepositoryCredentialRequest())
 	if err != nil || credential.AccessToken != token {
 		t.Fatalf("credential=%+v error=%v", credential, err)
+	}
+	if err := client.ConfirmCredentialCleanup(t.Context(), credential); err != nil {
+		t.Fatal(err)
 	}
 	if strings.Contains(audit.String(), token) || !strings.Contains(audit.String(), "repository_credential_issued") || !strings.Contains(audit.String(), "acme/payments") {
 		t.Fatalf("unsafe or incomplete audit=%q", audit.String())

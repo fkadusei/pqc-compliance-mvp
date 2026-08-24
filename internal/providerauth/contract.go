@@ -45,12 +45,17 @@ type RepositoryCredentialRequest struct {
 }
 
 type ShortLivedCredential struct {
-	AccessToken string    `json:"access_token"`
-	ExpiresAt   time.Time `json:"expires_at"`
+	AccessToken  string    `json:"access_token"`
+	ExpiresAt    time.Time `json:"expires_at"`
+	CredentialID string    `json:"credential_id,omitempty"`
 }
 
 type RepositoryCredentialSource interface {
 	Credential(context.Context, RepositoryCredentialRequest) (ShortLivedCredential, error)
+}
+
+type RepositoryCredentialCleanupSource interface {
+	ConfirmCredentialCleanup(context.Context, ShortLivedCredential) error
 }
 
 func ValidateRequest(request RepositoryCredentialRequest) error {
@@ -90,7 +95,7 @@ func validAcquisitionGrant(value string) bool {
 
 func ValidateCredential(credential ShortLivedCredential, now time.Time) error {
 	token := credential.AccessToken
-	if len(token) < 16 || len(token) > 8192 || strings.TrimSpace(token) != token || strings.ContainsAny(token, " \t\r\n") {
+	if !validOpaqueToken(token) {
 		return errors.New("provider credentials: broker returned an invalid opaque token")
 	}
 	_, offset := credential.ExpiresAt.Zone()

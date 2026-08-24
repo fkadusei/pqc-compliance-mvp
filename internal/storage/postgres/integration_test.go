@@ -312,17 +312,124 @@ func TestPostgresControlPlaneLifecycle(t *testing.T) {
 	if _, err := store.AuthorizeRepositoryCredential(ctx, organizationID, "broker-001", wrongGrant, inputTime.Add(10*time.Second)); !errors.Is(err, ErrCredentialNotAuthorized) {
 		t.Fatalf("wrong acquisition grant error=%v", err)
 	}
-	authorizedUntil, err := store.AuthorizeRepositoryCredential(ctx, organizationID, "broker-001", credentialRequest, inputTime.Add(11*time.Second))
-	if err != nil || !authorizedUntil.Equal(leased.Lease.ExpiresAt) {
-		t.Fatalf("lease-bound repository authorization expiry=%s error=%v", authorizedUntil, err)
+	authorization, err := store.AuthorizeRepositoryCredential(ctx, organizationID, "broker-001", credentialRequest, inputTime.Add(11*time.Second))
+	if err != nil || !authorization.AuthorizedUntil.Equal(leased.Lease.ExpiresAt) ||
+		providerauth.ValidateAuthorization(authorization, inputTime.Add(11*time.Second)) != nil {
+		t.Fatalf("lease-bound repository authorization=%+v error=%v", authorization, err)
+	}
+	tokenFingerprint, err := providerauth.CredentialFingerprint("ghs_postgres-lifecycle-canary")
+	if err != nil {
+		t.Fatal(err)
+	}
+	issuance := providerauth.RepositoryCredentialIssuance{SchemaVersion: providerauth.RepositoryCredentialLifecycleSchemaVersion,
+		CredentialID: authorization.CredentialID, TokenFingerprint: tokenFingerprint, ProviderExpiresAt: inputTime.Add(45 * time.Second)}
+	if err := store.RecordRepositoryCredentialIssued(ctx, organizationID, "broker-001", issuance, inputTime.Add(12*time.Second)); err != nil {
+		t.Fatalf("record repository credential issuance: %v", err)
+	}
+	var pendingAuthorizations []providerauth.RepositoryCredentialAuthorization
+	for offset := 0; offset < maximumUnresolvedCredentialsPerAuthority-1; offset++ {
+		pending, err := store.AuthorizeRepositoryCredential(ctx, organizationID, "broker-001", credentialRequest,
+			inputTime.Add(time.Duration(13+offset)*time.Second))
+		if err != nil {
+			t.Fatalf("same-authority bounded authorization %d: %v", offset, err)
+		}
+		pendingAuthorizations = append(pendingAuthorizations, pending)
+	}
+	if _, err := store.AuthorizeRepositoryCredential(ctx, organizationID, "broker-001", credentialRequest, inputTime.Add(16*time.Second)); !errors.Is(err, ErrCredentialNotAuthorized) {
+		t.Fatalf("same-authority unresolved credential ceiling error=%v", err)
+	}
+	for offset, pending := range pendingAuthorizations {
+		if err := store.RecordRepositoryCredentialNotIssued(ctx, organizationID, "broker-001", providerauth.RepositoryCredentialNonIssuance{
+			SchemaVersion: providerauth.RepositoryCredentialLifecycleSchemaVersion, CredentialID: pending.CredentialID,
+		}, inputTime.Add(time.Duration(17+offset)*time.Second)); err != nil {
+			t.Fatalf("close same-authority non-issuance %d: %v", offset, err)
+		}
+	}
+	quarantineJob := job
+	quarantineJob.JobID = "job-revocation-quarantine"
+	quarantineJob.RequestedAt = job.RequestedAt.Add(time.Second)
+	quarantineJob.Deadline = job.Deadline.Add(time.Second)
+	if err := store.CreateJob(ctx, quarantineJob); err != nil {
+		t.Fatal(err)
+	}
+	quarantineLease, err := store.LeaseNextJob(ctx, organizationID, envelope.Runner.ID, envelope.Runner.Version,
+		execution.ExecutionManaged, execution.HybridSignatureProfile, signers[:], inputTime.Add(20*time.Second), 5*time.Minute, compatibility)
+	if err != nil || quarantineLease.Job.JobID != quarantineJob.JobID {
+		t.Fatalf("quarantine test lease=%+v error=%v", quarantineLease, err)
+	}
+	quarantineRequest := credentialRequest
+	quarantineRequest.Authority.JobID = quarantineJob.JobID
+	quarantineRequest.Authority.LeaseID = quarantineLease.Lease.ID
+	quarantineRequest.Authority.LeaseAttempt = quarantineLease.Lease.Attempt
+	quarantineRequest.Authority.AcquisitionGrant = quarantineLease.AcquisitionGrant
+	if _, err := store.AuthorizeRepositoryCredential(ctx, organizationID, "broker-001", quarantineRequest, inputTime.Add(21*time.Second)); !errors.Is(err, ErrCredentialNotAuthorized) {
+		t.Fatalf("uncertain prior credential did not quarantine new lease: %v", err)
+	}
+	expiryAuthorization, err := store.AuthorizeRepositoryCredential(ctx, organizationID, "broker-001", quarantineRequest, inputTime.Add(46*time.Second))
+	if err != nil {
+		t.Fatalf("provider expiry did not release quarantine: %v", err)
+	}
+	if err := store.RecordRepositoryCredentialNotIssued(ctx, organizationID, "broker-001", providerauth.RepositoryCredentialNonIssuance{
+		SchemaVersion: providerauth.RepositoryCredentialLifecycleSchemaVersion, CredentialID: expiryAuthorization.CredentialID,
+	}, inputTime.Add(47*time.Second)); err != nil {
+		t.Fatalf("close post-expiry non-issuance: %v", err)
+	}
+	wrongCleanup := providerauth.RepositoryCredentialCleanup{SchemaVersion: providerauth.RepositoryCredentialLifecycleSchemaVersion,
+		CredentialID: authorization.CredentialID, TokenFingerprint: "sha3-384:" + strings.Repeat("0", 96)}
+	if err := store.AuthorizeRepositoryCredentialCleanup(ctx, organizationID, "broker-001", wrongCleanup, inputTime.Add(48*time.Second)); !errors.Is(err, ErrCredentialNotAuthorized) {
+		t.Fatalf("substituted repository credential cleanup authorization error=%v", err)
+	}
+	if err := store.ConfirmRepositoryCredentialCleanup(ctx, organizationID, "broker-001", wrongCleanup, inputTime.Add(48*time.Second)); !errors.Is(err, ErrCredentialNotAuthorized) {
+		t.Fatalf("substituted repository credential cleanup error=%v", err)
+	}
+	cleanup := providerauth.RepositoryCredentialCleanup{SchemaVersion: providerauth.RepositoryCredentialLifecycleSchemaVersion,
+		CredentialID: authorization.CredentialID, TokenFingerprint: tokenFingerprint}
+	if err := store.AuthorizeRepositoryCredentialCleanup(ctx, organizationID, "broker-001", cleanup, inputTime.Add(49*time.Second)); err != nil {
+		t.Fatalf("authorize repository credential cleanup: %v", err)
+	}
+	if err := store.ConfirmRepositoryCredentialCleanup(ctx, organizationID, "broker-001", cleanup, inputTime.Add(49*time.Second)); err != nil {
+		t.Fatalf("confirm repository credential cleanup: %v", err)
+	}
+	if err := store.AuthorizeRepositoryCredentialCleanup(ctx, organizationID, "broker-001", cleanup, inputTime.Add(50*time.Second)); err != nil {
+		t.Fatalf("idempotent repository credential cleanup authorization: %v", err)
+	}
+	if err := store.ConfirmRepositoryCredentialCleanup(ctx, organizationID, "broker-001", cleanup, inputTime.Add(50*time.Second)); err != nil {
+		t.Fatalf("idempotent repository credential cleanup: %v", err)
+	}
+	secondAuthorization, err := store.AuthorizeRepositoryCredential(ctx, organizationID, "broker-001", quarantineRequest, inputTime.Add(51*time.Second))
+	if err != nil || secondAuthorization.CredentialID == authorization.CredentialID {
+		t.Fatalf("post-cleanup repository credential authorization=%+v error=%v", secondAuthorization, err)
+	}
+	if err := store.RecordRepositoryCredentialNotIssued(ctx, organizationID, "broker-001", providerauth.RepositoryCredentialNonIssuance{
+		SchemaVersion: providerauth.RepositoryCredentialLifecycleSchemaVersion, CredentialID: secondAuthorization.CredentialID,
+	}, inputTime.Add(52*time.Second)); err != nil {
+		t.Fatalf("record repository credential non-issuance: %v", err)
+	}
+	if _, err := store.RequestJobCancellation(ctx, organizationID, "user-001", quarantineJob.JobID, inputTime.Add(53*time.Second)); err != nil {
+		t.Fatalf("request quarantine test job cancellation: %v", err)
+	}
+	quarantineHeartbeat, err := store.RenewLease(ctx, organizationID, envelope.Runner.ID, quarantineJob.JobID,
+		quarantineLease.Lease.ID, quarantineLease.Lease.Attempt, inputTime.Add(54*time.Second), 5*time.Minute)
+	if err != nil || quarantineHeartbeat.Active || quarantineHeartbeat.JobState != execution.JobCancelled {
+		t.Fatalf("close quarantine test lease heartbeat=%+v error=%v", quarantineHeartbeat, err)
 	}
 	var persistedGrant []byte
 	var authorizationCount int
 	if err := withTenantQuery(ctx, appDB, organizationID, func(tx *sql.Tx) error {
 		return tx.QueryRowContext(ctx, `SELECT acquisition_grant_digest,credential_authorization_count FROM scan_leases
 			WHERE organization_id=$1 AND id=$2`, organizationID, leased.Lease.ID).Scan(&persistedGrant, &authorizationCount)
-	}); err != nil || len(persistedGrant) != 48 || authorizationCount != 1 || bytes.Contains(persistedGrant, []byte(leased.AcquisitionGrant)) {
+	}); err != nil || len(persistedGrant) != 48 || authorizationCount != maximumUnresolvedCredentialsPerAuthority || bytes.Contains(persistedGrant, []byte(leased.AcquisitionGrant)) {
 		t.Fatalf("persisted grant material length=%d count=%d error=%v", len(persistedGrant), authorizationCount, err)
+	}
+	var lifecycleEvents, fingerprintEvents, tokenCanaries int
+	if err := withTenantQuery(ctx, appDB, organizationID, func(tx *sql.Tx) error {
+		return tx.QueryRowContext(ctx, `SELECT count(*),count(credential_fingerprint),
+			count(*) FILTER (WHERE row_to_json(repository_credential_revocation_events)::text LIKE '%ghs_postgres%')
+			FROM repository_credential_revocation_events WHERE organization_id=$1`, organizationID).
+			Scan(&lifecycleEvents, &fingerprintEvents, &tokenCanaries)
+	}); err != nil || lifecycleEvents != 13 || fingerprintEvents != 2 || tokenCanaries != 0 {
+		t.Fatalf("credential lifecycle events=%d fingerprints=%d token_canaries=%d error=%v",
+			lifecycleEvents, fingerprintEvents, tokenCanaries, err)
 	}
 
 	envelope.StartedAt = inputTime.Add(time.Second)
@@ -368,7 +475,7 @@ func TestPostgresControlPlaneLifecycle(t *testing.T) {
 		t.Fatalf("exact retry did not return original receipt: %+v", retry)
 	}
 	assertAuditActions(t, ctx, appDB, organizationID, []string{
-		"organization.provisioned", "asset.upserted", "asset.upserted", "asset_observation.accepted", "discovery_scan_intent.created", "asset_observation.accepted", "asset_observation.accepted", "discovery_scan_intent.created", "asset_observation.accepted", "asset_attribute_set.registered", "asset_relationship.registered", "policy_profile.registered", "evidence_import.registered", "runner_key.registered", "runner_key.registered", "runner_key.registered", "runner_key.revoked", "scan_job.created", "scan_job.leased", "repository_credential.denied", "repository_credential.authorized", "scan_result.accepted",
+		"organization.provisioned", "asset.upserted", "asset.upserted", "asset_observation.accepted", "discovery_scan_intent.created", "asset_observation.accepted", "asset_observation.accepted", "discovery_scan_intent.created", "asset_observation.accepted", "asset_attribute_set.registered", "asset_relationship.registered", "policy_profile.registered", "evidence_import.registered", "runner_key.registered", "runner_key.registered", "runner_key.registered", "runner_key.revoked", "scan_job.created", "scan_job.leased", "repository_credential.denied", "repository_credential.authorized", "repository_credential.issued", "repository_credential.authorized", "repository_credential.authorized", "repository_credential.authorized", "repository_credential.denied", "repository_credential.not_issued", "repository_credential.not_issued", "repository_credential.not_issued", "scan_job.created", "scan_job.leased", "repository_credential.denied", "repository_credential.authorized", "repository_credential.not_issued", "repository_credential.cleanup_authorized", "repository_credential.cleanup_confirmed", "repository_credential.cleanup_authorized", "repository_credential.authorized", "repository_credential.not_issued", "scan_job.cancellation_requested", "scan_job.cancellation_observed", "scan_result.accepted",
 	})
 	assertTenantDefaultDeny(t, ctx, appDB, organizationID)
 
@@ -762,6 +869,12 @@ func assertTenantDefaultDeny(t *testing.T, ctx context.Context, db *sql.DB, orga
 	}
 	if count != 0 {
 		t.Fatalf("RLS exposed %d failure reports without a tenant transaction", count)
+	}
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM repository_credential_revocation_events WHERE organization_id=$1`, organizationID).Scan(&count); err != nil {
+		t.Fatal(err)
+	}
+	if count != 0 {
+		t.Fatalf("RLS exposed %d repository credential lifecycle events without a tenant transaction", count)
 	}
 }
 

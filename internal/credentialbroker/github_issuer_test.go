@@ -96,6 +96,46 @@ func TestGitHubInstallationTokenSourceRequestsExactReadAuthorityAndCaches(t *tes
 	}
 }
 
+func TestGitHubInstallationTokenSourceRevokesWithBoundedRetryAndClearsCache(t *testing.T) {
+	now := time.Now().UTC().Truncate(time.Second)
+	appJWT := strings.Repeat("a", 24) + "." + strings.Repeat("b", 24) + "." + strings.Repeat("c", 32)
+	token := "ghs_revocation-provider-canary"
+	var issues, revocations atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		switch {
+		case request.Method == http.MethodPost && request.URL.Path == "/app/installations/42/access_tokens":
+			issues.Add(1)
+			writer.Header().Set("Content-Type", "application/json")
+			writer.WriteHeader(http.StatusCreated)
+			_ = json.NewEncoder(writer).Encode(map[string]any{"token": token, "expires_at": now.Add(time.Hour),
+				"permissions": map[string]string{"contents": "read"}, "repositories": []map[string]any{{"id": 9001}}})
+		case request.Method == http.MethodDelete && request.URL.Path == "/installation/token":
+			if request.Header.Get("Authorization") != "Bearer "+token {
+				t.Error("provider revocation did not carry the exact opaque credential")
+			}
+			if revocations.Add(1) == 1 {
+				writer.WriteHeader(http.StatusServiceUnavailable)
+				return
+			}
+			writer.WriteHeader(http.StatusNoContent)
+		default:
+			http.NotFound(writer, request)
+		}
+	}))
+	defer server.Close()
+	source := installationTokenSourceForTest(t, server, staticJWTSource{token: appJWT}, func() time.Time { return now })
+	credential, err := source.Credential(t.Context(), governedRequest())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := source.RevokeCredential(t.Context(), credential.AccessToken); err != nil || revocations.Load() != 2 {
+		t.Fatalf("provider cleanup error=%v revocations=%d", err, revocations.Load())
+	}
+	if _, err := source.Credential(t.Context(), governedRequest()); err != nil || issues.Load() != 2 {
+		t.Fatalf("revoked credential remained cached issues=%d error=%v", issues.Load(), err)
+	}
+}
+
 func TestGitHubCollectorCredentialIssuerPreservesCollectorAuthority(t *testing.T) {
 	now := time.Date(2026, time.August, 16, 12, 0, 0, 0, time.UTC)
 	appJWT := strings.Repeat("a", 24) + "." + strings.Repeat("b", 24) + "." + strings.Repeat("c", 32)
@@ -162,9 +202,9 @@ func TestGitHubInstallationTokenSourceRejectsBroaderOrSubstitutedAuthority(t *te
 			}))
 			defer server.Close()
 			source := installationTokenSourceForTest(t, server, staticJWTSource{token: appJWT}, func() time.Time { return now })
-			_, err := source.Credential(t.Context(), governedRequest())
-			if err == nil || strings.Contains(err.Error(), secret) {
-				t.Fatalf("invalid provider authority error=%v", err)
+			credential, err := source.Credential(t.Context(), governedRequest())
+			if err == nil || strings.Contains(err.Error(), secret) || credential.AccessToken != secret {
+				t.Fatalf("invalid provider authority retained_for_cleanup=%t error=%v", credential.AccessToken == secret, err)
 			}
 		})
 	}

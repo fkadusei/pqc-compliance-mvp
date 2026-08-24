@@ -1080,18 +1080,21 @@ const maximumCredentialAuthorizationsPerLease = 32
 // never persisted; denial and success decisions are both tenant-scoped audit
 // events. Repeated checks are bounded because a legitimate broker caches the
 // resulting provider token and only reauthorizes near expiry.
-func (s *Store) AuthorizeRepositoryCredential(ctx context.Context, organizationID, brokerID string, request providerauth.RepositoryCredentialRequest, now time.Time) (time.Time, error) {
+func (s *Store) AuthorizeRepositoryCredential(ctx context.Context, organizationID, brokerID string, request providerauth.RepositoryCredentialRequest, now time.Time) (providerauth.RepositoryCredentialAuthorization, error) {
 	if err := validateOrganizationID(organizationID); err != nil {
-		return time.Time{}, invalidInput(err)
+		return providerauth.RepositoryCredentialAuthorization{}, invalidInput(err)
 	}
 	if !actorIDPattern.MatchString(brokerID) || now.IsZero() || !isUTC(now) || providerauth.ValidateRequest(request) != nil || request.Authority.OrganizationID != organizationID {
-		return time.Time{}, invalidInput(errors.New("authorize repository credential: invalid broker, request, or timestamp"))
+		return providerauth.RepositoryCredentialAuthorization{}, invalidInput(errors.New("authorize repository credential: invalid broker, request, or timestamp"))
 	}
 	providedDigest := sha3.Sum384([]byte(request.Authority.AcquisitionGrant))
-	var authorizedUntil time.Time
+	var authorization providerauth.RepositoryCredentialAuthorization
 	var decisionErr error
 	err := s.withTenantTx(ctx, organizationID, sql.LevelSerializable, func(tx *sql.Tx) error {
 		decisionErr = nil
+		if err := lockRepositoryCredentialScope(ctx, tx, request); err != nil {
+			return err
+		}
 		var runnerID string
 		var attempt uint64
 		var expiresAt time.Time
@@ -1132,6 +1135,13 @@ func (s *Store) AuthorizeRepositoryCredential(ctx context.Context, organizationI
 			return insertAudit(ctx, tx, organizationID, "credential_broker", brokerID, "repository_credential.denied", "scan_job", request.Authority.JobID,
 				credentialAuthorizationAudit(request, "AUTHORITY_MISMATCH", time.Time{}))
 		}
+		if err := enforceRepositoryCredentialQuarantine(ctx, tx, request, now); errors.Is(err, ErrCredentialNotAuthorized) {
+			decisionErr = ErrCredentialNotAuthorized
+			return insertAudit(ctx, tx, organizationID, "credential_broker", brokerID, "repository_credential.denied", "scan_job", request.Authority.JobID,
+				credentialAuthorizationAudit(request, "REVOCATION_UNCERTAIN", time.Time{}))
+		} else if err != nil {
+			return err
+		}
 		result, err := tx.ExecContext(ctx, `UPDATE scan_leases SET credential_authorization_count=credential_authorization_count+1
 			WHERE organization_id=$1 AND id=$2 AND credential_authorization_count=$3`, organizationID, request.Authority.LeaseID, authorizationCount)
 		if err != nil {
@@ -1140,17 +1150,21 @@ func (s *Store) AuthorizeRepositoryCredential(ctx context.Context, organizationI
 		if err := requireOneRow(result, "authorize repository credential: concurrent bounded use"); err != nil {
 			return err
 		}
-		authorizedUntil = expiresAt.UTC()
+		authorization, err = insertRepositoryCredentialAuthorization(ctx, tx, organizationID, brokerID, request,
+			authorizationCount+1, expiresAt.UTC(), now)
+		if err != nil {
+			return err
+		}
 		return insertAudit(ctx, tx, organizationID, "credential_broker", brokerID, "repository_credential.authorized", "scan_job", request.Authority.JobID,
-			credentialAuthorizationAudit(request, "AUTHORIZED", authorizedUntil))
+			credentialAuthorizationAudit(request, "AUTHORIZED", authorization.AuthorizedUntil))
 	})
 	if err != nil {
-		return time.Time{}, err
+		return providerauth.RepositoryCredentialAuthorization{}, err
 	}
 	if decisionErr != nil {
-		return time.Time{}, decisionErr
+		return providerauth.RepositoryCredentialAuthorization{}, decisionErr
 	}
-	return authorizedUntil, nil
+	return authorization, nil
 }
 
 func credentialAuthorizationAudit(request providerauth.RepositoryCredentialRequest, decision string, authorizedUntil time.Time) map[string]any {

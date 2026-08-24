@@ -403,6 +403,36 @@ func TestCredentialBrokerAuditActorMigrationIsClosed(t *testing.T) {
 	}
 }
 
+func TestRepositoryCredentialRevocationLedgerMigrationIsSecretFreeAndTenantIsolated(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(migrations) < 24 {
+		t.Fatalf("expected repository credential revocation ledger migration, got %d migrations", len(migrations))
+	}
+	body := migrations[23].body
+	for _, fragment := range []string{
+		"CREATE TABLE IF NOT EXISTS repository_credential_revocation_events",
+		"'AUTHORIZED','ISSUED','NOT_ISSUED','CLEANUP_CONFIRMED'",
+		"credential_fingerprint text",
+		"^sha3-384:[0-9a-f]{96}$",
+		"FORCE ROW LEVEL SECURITY",
+		"GRANT SELECT, INSERT ON repository_credential_revocation_events TO pqcscan_app",
+		"REVOKE UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER",
+		"fingerprints cannot authenticate provider revocation",
+	} {
+		if !strings.Contains(body, fragment) {
+			t.Errorf("repository credential revocation migration is missing %q", fragment)
+		}
+	}
+	for _, forbidden := range []string{"access_token", "private_key", "provider_response", "raw_error"} {
+		if strings.Contains(strings.ToLower(body), forbidden) {
+			t.Errorf("repository credential revocation migration persists forbidden material through %q", forbidden)
+		}
+	}
+}
+
 func TestContinuousDiscoveryMigrationIsTenantIsolatedAndImmutable(t *testing.T) {
 	migrations, err := loadMigrations()
 	if err != nil {
