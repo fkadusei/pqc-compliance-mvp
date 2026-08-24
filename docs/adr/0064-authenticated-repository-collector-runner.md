@@ -11,7 +11,7 @@ The approved collector core in ADR 0063 could validate a supplied target, but it
 
 Add a distinct `repository-collector` principal and SPIFFE path. The control plane selects one due repository from the latest administrator lifecycle and dispatch configurations; the collector lease request is only `{}`. It creates a five-minute immutable `CollectorAuthority` binding organization, collector, run, asset, lifecycle version, integration, scope, repository, and full ref. Migration 020 stores that authority and one immutable closed COMPLETE/FAILED outcome under forced RLS with INSERT/SELECT-only runtime grants.
 
-The `pqcscan-collector` process performs one read-only run at a time. It leases authority through its authenticated control-plane channel, obtains a memory-only GitHub App installation token through a separate collector credential contract, resolves only the exact governed ref, submits one normalized `repository-collector` observation through the authenticated control plane, and closes coverage. The control plane atomically revalidates active run authority inside the existing observation transaction. Completed or expired runs cannot submit observations or obtain credentials.
+The `pqcscan-collector` process performs one read-only run at a time. It leases authority through its authenticated control-plane channel, obtains a memory-only GitHub App installation token through a separate collector credential contract, resolves only the exact governed ref, immediately revokes that token under ADR 0091, submits one normalized `repository-collector` observation through the authenticated control plane, and closes coverage. The control plane atomically revalidates active run authority inside the existing observation transaction. Completed or expired runs cannot submit observations or obtain credentials. Unconfirmed token cleanup prevents observation acceptance and closes coverage as FAILED.
 
 The credential broker must independently redeem the exact immutable collector authority through its own `credential-broker` identity before issuance. The GitHub issuer adapter requests one mapped repository and `contents:read` only; its collector cache key includes the complete collector/run authority. It does not fabricate or reuse worker lease authority. Tokens, JWTs, provider bodies, clone URLs, source code, raw errors, and private-key bodies have no persistence fields.
 
@@ -23,7 +23,7 @@ The local development profile may use explicit loopback transport and a private 
 - Collector, worker, controller, administrator, and broker roles remain non-interchangeable.
 - Coverage history is durable and closed; failure, missing evidence, or expiry cannot become GREEN.
 - Local tests can exercise the full control-plane and persistence lifecycle without cloud credentials.
-- Production broker transport/identity, collector packaging, telemetry, recovery, and live provider denial/rotation/egress evidence remain required.
+- The exact evaluation bearer/loopback control-plane and broker path passes one live imported-KMS GitHub run through immutable scan-job dispatch. Production mTLS transport/identity, released collector packaging, crash-safe revocation recovery, telemetry, denial/rotation/egress and worker-scan evidence remain required.
 
 ## Rejected alternatives
 

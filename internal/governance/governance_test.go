@@ -94,6 +94,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V41.html",
 		"docs/CURRENT_ARCHITECTURE_V42.html",
 		"docs/CURRENT_ARCHITECTURE_V43.html",
+		"docs/CURRENT_ARCHITECTURE_V44.html",
 		"docs/PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		"docs/adr/0058-versioned-governance-and-drift-control.md",
 		"docs/adr/0059-governed-scan-intent-dispatch.md",
@@ -116,6 +117,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/adr/0080-local-authenticated-discovery-service-traffic.md",
 		"docs/adr/0089-authenticated-webhook-secret-governance.md",
 		"docs/adr/0090-aws-kms-imported-github-app-signing.md",
+		"docs/adr/0091-immediate-github-collector-token-revocation.md",
 		".agents/skills/pqc-change-governance/SKILL.md",
 		".agents/skills/pqc-change-governance/agents/openai.yaml",
 		".agents/skills/pqc-release-validation/SKILL.md",
@@ -181,7 +183,7 @@ func TestProductionQualificationDocumentationContract(t *testing.T) {
 			"executable future runbook", "Mandatory denial tests", "Rotation, outage and recovery", "Pass criteria",
 		},
 		"docs/qualification/GITHUB_LIVE_QUALIFICATION.md": {
-			"exact GitHub.com positive slice", "Mandatory denial tests", "Rotation, outage and recovery", "Pass criteria",
+			"exact GitHub.com positive path", "Mandatory denial tests", "Rotation, outage and recovery", "Pass criteria",
 		},
 		"docs/qualification/KUBERNETES_OPENSHIFT_QUALIFICATION.md": {
 			"executable future runbook", "Mandatory denial tests", "Availability, upgrade and recovery", "Pass criteria",
@@ -225,19 +227,19 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** extend the live imported-KMS GitHub App positive path through governed collector acquisition",
-		"**Immediate next slice:** run one server-authorized collector against the exact private fixture commit",
+		"**Current development edge:** extend the governed live GitHub observation into executable scan-worker acquisition",
+		"**Immediate next slice:** execute the immutable scan job created by the governed collector",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V43.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V43.html", architecture,
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V44.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V44.html", architecture,
 		"POST-0.38.0 DEVELOPMENT EDGE",
-		"Live KMS signature",
-		"Exact GitHub token lifecycle",
-		"Imported-key limitation",
-		"The exact AWS/GitHub positive slice passes live",
+		"Server-only authority",
+		"Immediate token revocation",
+		"Crash limitation",
+		"The governed live observation path is qualified for this exact evaluation profile",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
 		t.Error("current architecture must use qualified status vocabulary, not an unbounded production-ready claim")
@@ -285,7 +287,7 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"built and locally qualified through migration 018",
 		"Authenticated GitHub repository collector runner with server-selected authority, exact broker redemption, provenance, bounded egress and immutable closed coverage",
 		"Retain approved live Vault/GitHub secret rotation, revocation, denial, HA and external audit-correlation evidence",
-		"Extend the imported-KMS GitHub positive path through governed collector acquisition",
+		"Execute the governed collector-created scan job",
 		`[&quot;ArrowRight&quot;, &quot;ArrowLeft&quot;, &quot;Home&quot;, &quot;End&quot;]`,
 	)
 	forbidText(t, name, architecture,
@@ -302,7 +304,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V43.html",
+			"CURRENT_ARCHITECTURE_V44.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -430,7 +432,7 @@ func TestAWSKMSGitHubAppSigningDocumentationContract(t *testing.T) {
 		"Origin: EXTERNAL",
 		"ExpectedPublicKeySHA256",
 		"PQCScan never handles that body",
-		"Governed collector use, rotation/reimport, egress, outage/recovery, independent custody approval and production qualification remain open",
+		"Worker scan execution, rotation/reimport, egress, outage/recovery, independent custody approval and production qualification remain open",
 	)
 	template := readFile(t, root, "deploy/aws-kms-github-app/cloudformation.yaml")
 	requireText(t, "deploy/aws-kms-github-app/cloudformation.yaml", template,
@@ -465,8 +467,17 @@ func TestAWSKMSGitHubAppSigningDocumentationContract(t *testing.T) {
 		"Passing it qualifies only the KMS adapter path",
 		"make test-github-app-live",
 	)
+	revocationADR := readFile(t, root, "docs/adr/0091-immediate-github-collector-token-revocation.md")
+	requireText(t, "docs/adr/0091-immediate-github-collector-token-revocation.md", revocationADR,
+		"Immediate GitHub collector token revocation", "independent of caller cancellation", "HTTP 204", "FAILED coverage",
+		"durable revocation outbox", "scan worker credential path is separate",
+	)
+	collector := readFile(t, root, "internal/discovery/github_collector.go")
+	requireText(t, "internal/discovery/github_collector.go", collector,
+		"context.WithoutCancel", "/installation/token", "http.StatusNoContent", "http.StatusUnauthorized", "http.StatusForbidden",
+	)
 	makefile := readFile(t, root, "Makefile")
-	requireText(t, "Makefile", makefile, "test-aws-kms-app-live:", "test-github-app-live:")
+	requireText(t, "Makefile", makefile, "test-aws-kms-app-live:", "test-github-app-live:", "test-github-collector-live:")
 }
 
 func TestCurrentArchitectureLegendContract(t *testing.T) {

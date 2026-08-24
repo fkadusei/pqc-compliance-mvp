@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted as built and cloud-free qualified. Local CloudFormation lint/Guard validation passes. The exact qualification key has an escrow-confirmed non-expiring import, matching fingerprint, KMS signature and one GitHub exact-repository issue/list/revoke/deny positive path. Governed collector use, rotation/reimport, egress, outage/recovery, independent custody approval and production qualification remain open.
+Accepted as built and cloud-free qualified. Local CloudFormation lint/Guard validation passes. The exact qualification key has an escrow-confirmed non-expiring import, matching fingerprint, KMS signature, exact token lifecycle, and one governed live collector ref/observation/dispatch path. Worker scan execution, rotation/reimport, egress, outage/recovery, independent custody approval and production qualification remain open.
 
 ## Context
 
