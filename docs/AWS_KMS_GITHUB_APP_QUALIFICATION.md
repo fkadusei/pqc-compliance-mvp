@@ -4,7 +4,7 @@
 
 This runbook qualifies only the broker's imported-key AWS KMS RS256 signing path and its pairing with one exact GitHub App key. It does not qualify webhook custody, repository permissions, workload PKI, result signing, PostgreSQL, Kubernetes, or the whole platform.
 
-The adapter, cloud-free fake-client suite, retained CloudFormation scaffold, cfn-lint/Guard checks, and opt-in KMS and GitHub live gates are built. The exact qualification profile has completed a separate escrow-confirmed, non-expiring import; live metadata and DER-SPKI fingerprint match; sanitized CloudTrail import/sign events are retained; the broker-role KMS signature gate passes; and GitHub accepts one KMS-backed App JWT for exactly one read-only private repository before token revocation and bounded denial. No private body, wrapped material, import token, JWT, signature, installation token or provider body entered PQCScan evidence. Reimport, rotation, workload deployment, restricted egress, outage/recovery and production qualification remain. Follow the master [production qualification plan](PRODUCTION_QUALIFICATION_PLAN.md) and use the restricted [Evidence Template](PRODUCTION_QUALIFICATION_EVIDENCE_TEMPLATE.md).
+The adapter, cloud-free fake-client suite, retained CloudFormation scaffold, cfn-lint/Guard checks, and opt-in KMS, token, and governed collector live gates are built. The exact qualification profile has completed a separate escrow-confirmed non-expiring import; live metadata and DER-SPKI fingerprint match; sanitized CloudTrail import/sign events are retained; the broker-role KMS signature gate passes; GitHub accepts one exact read-only private repository token; and one PostgreSQL/control-plane/broker collector run resolves the exact ref, revokes before observation, closes COMPLETE coverage, denies post-completion credentials and dispatches an immutable scan job. No private body, wrapped material, import token, JWT, signature, installation token or provider body entered PQCScan evidence. Worker scan execution, crash-safe cleanup, reimport, rotation, workload deployment, restricted egress, outage/recovery and production qualification remain. Follow the master [production qualification plan](PRODUCTION_QUALIFICATION_PLAN.md) and use the restricted [Evidence Template](PRODUCTION_QUALIFICATION_EVIDENCE_TEMPLATE.md).
 
 ## Permanent cloud-free gate
 
@@ -62,6 +62,14 @@ make test-github-app-live
 ```
 
 Passing it does not qualify the governed collector or the complete operational profile.
+
+The next opt-in gate uses disposable PostgreSQL plus the same exact KMS/GitHub profile to qualify server-selected collector authority, immediate token revocation, normalized observation, terminal coverage and scan-job dispatch:
+
+```bash
+make test-github-collector-live
+```
+
+Passing it still does not execute the scan worker or qualify crash recovery and production deployment.
 
 ## Mandatory negative and lifecycle tests
 

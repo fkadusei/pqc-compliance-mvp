@@ -95,6 +95,22 @@ func (source *GitHubRepositoryStateSource) Resolve(ctx context.Context, authorit
 	if err != nil || providerauth.ValidateCredential(credential, source.now().UTC()) != nil {
 		return RepositoryState{}, ErrCollectorUnavailable
 	}
+	state, resolveErr := source.resolveWithCredential(ctx, authority, repository, credential.AccessToken)
+	revocationContext, cancelRevocation := context.WithTimeout(context.WithoutCancel(ctx), source.client.Timeout)
+	revokeErr := source.revokeCredential(revocationContext, credential.AccessToken)
+	cancelRevocation()
+	credential.AccessToken = ""
+	if revokeErr != nil {
+		return RepositoryState{}, ErrCollectorUnavailable
+	}
+	if resolveErr != nil {
+		return RepositoryState{}, resolveErr
+	}
+	return state, nil
+}
+
+func (source *GitHubRepositoryStateSource) resolveWithCredential(ctx context.Context, authority CollectorAuthority,
+	repository githubCollectorRepository, token string) (RepositoryState, error) {
 	refPath := strings.TrimPrefix(authority.Ref, "refs/")
 	segments := strings.Split(refPath, "/")
 	for index := range segments {
@@ -107,9 +123,7 @@ func (source *GitHubRepositoryStateSource) Resolve(ctx context.Context, authorit
 	if err != nil {
 		return RepositoryState{}, ErrCollectorUnavailable
 	}
-	request.Header.Set("Accept", "application/vnd.github+json")
-	request.Header.Set("X-GitHub-Api-Version", githubCollectorAPIVersion)
-	request.Header.Set("Authorization", "Bearer "+credential.AccessToken)
+	setGitHubCollectorHeaders(request, token)
 	response, err := source.client.Do(request)
 	if err != nil {
 		return RepositoryState{}, ErrCollectorUnavailable
@@ -137,6 +151,38 @@ func (source *GitHubRepositoryStateSource) Resolve(ctx context.Context, authorit
 		return RepositoryState{}, ErrCollectorRejected
 	}
 	return RepositoryState{RepositoryID: authority.RepositoryID, Ref: authority.Ref, CommitSHA: payload.Object.SHA}, nil
+}
+
+func (source *GitHubRepositoryStateSource) revokeCredential(ctx context.Context, token string) error {
+	for attempt := 0; attempt < 2; attempt++ {
+		requestURL := *source.baseURL
+		requestURL.Path = strings.TrimSuffix(source.baseURL.Path, "/") + "/installation/token"
+		request, err := http.NewRequestWithContext(ctx, http.MethodDelete, requestURL.String(), nil)
+		if err != nil {
+			return ErrCollectorUnavailable
+		}
+		setGitHubCollectorHeaders(request, token)
+		response, err := source.client.Do(request)
+		if err != nil {
+			if ctx.Err() != nil {
+				return ErrCollectorUnavailable
+			}
+			continue
+		}
+		_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, 1024))
+		closeErr := response.Body.Close()
+		if closeErr == nil && (response.StatusCode == http.StatusNoContent || response.StatusCode == http.StatusUnauthorized ||
+			response.StatusCode == http.StatusForbidden) {
+			return nil
+		}
+	}
+	return ErrCollectorUnavailable
+}
+
+func setGitHubCollectorHeaders(request *http.Request, token string) {
+	request.Header.Set("Accept", "application/vnd.github+json")
+	request.Header.Set("X-GitHub-Api-Version", githubCollectorAPIVersion)
+	request.Header.Set("Authorization", "Bearer "+token)
 }
 
 func validateCollectorBaseURL(raw string, allowPlaintextLoopback bool) (*url.URL, error) {

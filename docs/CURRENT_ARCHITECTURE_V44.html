@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PQCScan Current Architecture V44</title>
+  <style>
+    :root{color-scheme:dark;--bg:#08111f;--p:#102039;--b:#35c985;--l:#f3bc4c;--n:#7f91a8;--t:#eef6ff}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:15px/1.45 system-ui}.w{max-width:1200px;margin:auto;padding:30px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:20px}.box{background:var(--p);border:1px solid #2d496c;border-radius:12px;padding:16px}.built{border-top:4px solid var(--b)}.local{border-top:4px solid var(--l)}.next{border-top:4px solid var(--n)}.flow{margin:18px 0;padding:14px;border:1px solid #3e628e;border-radius:12px;text-align:center}.guard{background:#211a0b;border-color:#78591e}.muted{color:#afbed0}.legend{display:flex;flex-wrap:wrap;gap:10px 20px;margin:16px 0;padding:12px 14px;background:#0d1b2e;border:1px solid #2d496c;border-radius:10px}.legend span{display:flex;align-items:center;gap:8px}.swatch{width:18px;height:6px;border-radius:4px;display:inline-block}.swatch.green{background:var(--b)}.swatch.yellow{background:var(--l)}.swatch.gray{background:var(--n)}code{color:#dcecff}@media(max-width:800px){.grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+<main class="w">
+  <h1>PQCScan Current Architecture V44</h1>
+  <p><strong>POST-0.38.0 DEVELOPMENT EDGE</strong></p>
+  <p class="muted">One server-governed collector now reaches the exact live GitHub commit through PostgreSQL, control-plane authorization, the imported-KMS broker, and immediate provider-token cleanup before durable observation acceptance.</p>
+  <aside class="legend" aria-label="Architecture status legend">
+    <span><i class="swatch green"></i><strong>Green border:</strong> built and repository-tested</span>
+    <span><i class="swatch yellow"></i><strong>Yellow border:</strong> locally qualified or evaluation-only boundary; externally qualified but incomplete also remains yellow</span>
+    <span><i class="swatch gray"></i><strong>Gray border:</strong> planned or next development work</span>
+  </aside>
+  <p class="muted">Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture.</p>
+  <section class="grid">
+    <article class="box built"><h2>Server-only authority</h2><p>Administrator dispatch and lifecycle state produce one five-minute collector run. Target, owner, policy, ref and network authority never come from GitHub content or the collector request.</p></article>
+    <article class="box built"><h2>Immediate token revocation</h2><p>After exact ref I/O, fixed-endpoint cleanup runs even after rejection or cancellation. Two attempts accept only 204/401/403; unresolved cleanup prevents observation acceptance.</p></article>
+    <article class="box built"><h2>Secret-free boundaries</h2><p>KMS holds signing material; JWT and token remain memory-only; PostgreSQL stores normalized observation, coverage, audit and immutable job authority without provider bodies or credentials.</p></article>
+  </section>
+  <div class="flow">administrator lifecycle + dispatch → PostgreSQL collector authority<br>collector lease HTTP → broker peer + independent control-plane reauthorization<br>KMS RS256 → GitHub token for repository 1344313351 → exact refs/heads/main lookup<br>DELETE installation token 204 → normalized observation → COMPLETE coverage<br>immutable scan intent → scan job bound to commit b638e83… → worker execution still next</div>
+  <section class="grid">
+    <article class="box local"><h2>Governed live collector</h2><p>The disposable run resolved the exact private fixture commit, revoked its token before intake, committed one normalized observation and closed COMPLETE coverage.</p></article>
+    <article class="box local"><h2>Closed after outcome</h2><p>A repeated credential request after completion returned 403 before KMS or GitHub. PostgreSQL created one immutable scan job, and test cleanup removed both run and job records.</p></article>
+    <article class="box local"><h2>Qualification boundary</h2><p>The live topology used real PostgreSQL, AWS KMS and GitHub but evaluation bearer/loopback transport. It did not run the scan worker or accept a signed report.</p></article>
+  </section>
+  <section class="box guard" style="margin-top:16px"><h2>Crash limitation</h2><p>Normal, rejected and cancellation paths revoke immediately. SIGKILL, node loss or a partition beyond both attempts can strand a token until GitHub expiry. Durable recovery must use secret-free handles or provider correlation, never persisted tokens.</p></section>
+  <section class="grid">
+    <article class="box next"><h2>Next 1: Execute the scan job</h2><p>Acquire the immutable collector-created job, fetch the exact commit through the worker credential boundary, run the deterministic scanner and accept the signed normalized report.</p></article>
+    <article class="box next"><h2>Next 2: Durable cleanup</h2><p>Add a secret-free revocation outbox or broker reconciliation path for process crash and extended partition, plus equivalent scan-worker token cleanup.</p></article>
+    <article class="box next"><h2>Next 3: Deployment qualification</h2><p>Repeat with released binaries, mTLS workload identity, restricted egress, rotation/reimport, outage recovery, HA, telemetry and independent approval.</p></article>
+  </section>
+  <p class="muted">The governed live observation path is qualified for this exact evaluation profile. Scan execution and production qualification remain open.</p>
+</main>
+</body>
+</html>
