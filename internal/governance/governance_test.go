@@ -223,7 +223,7 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
 		"**Current development edge:** qualify the external GitHub-key import/escrow boundary and live AWS KMS/GitHub credential path",
-		"**Immediate next slice:** review a non-production CloudFormation change set, complete the key import outside PQCScan",
+		"**Immediate next slice:** verify the private GitHub App/installation with approved read-only GitHub authority, execute the validated one-key change set only after explicit approval",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
