@@ -174,7 +174,7 @@ The runbooks are ready to drive future testing, but execution remains blocked by
 
 - OIDC/SAML must be implemented before its runbook can execute end to end;
 - webhook-secret activation/revocation operations are built and locally qualified; live Vault/GitHub evidence remains unavailable;
-- worker credential uncertainty/quarantine is built and exercised through the exact evaluation profile under migration 024; collector parity and its exact live provider requalification remain unavailable;
+- worker and collector credential uncertainty/quarantine are built and exercised through the exact evaluation profile under migrations 024 and 025; released deployment, broader provider denials and production operations remain unavailable;
 - live Vault, GitHub, AWS and Google provider evidence is not retained;
 - production Kubernetes/OpenShift, PostgreSQL failover and air-gap evidence is not retained; and
 - independent production approval has not occurred.

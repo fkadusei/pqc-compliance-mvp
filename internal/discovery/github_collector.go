@@ -32,6 +32,10 @@ type CollectorCredentialSource interface {
 	Credential(context.Context, CollectorAuthority) (providerauth.ShortLivedCredential, error)
 }
 
+type CollectorCredentialCleanupSource interface {
+	ConfirmCredentialCleanup(context.Context, providerauth.ShortLivedCredential) error
+}
+
 type GitHubCollectorRepository struct {
 	IntegrationID string `json:"integration_id"`
 	RepositoryID  string `json:"repository_id"`
@@ -54,14 +58,16 @@ type GitHubRepositoryStateSource struct {
 	baseURL      *url.URL
 	client       *http.Client
 	credentials  CollectorCredentialSource
+	cleanup      CollectorCredentialCleanupSource
 	repositories map[string]githubCollectorRepository
 	now          func() time.Time
 }
 
 func NewGitHubRepositoryStateSource(config GitHubRepositoryStateSourceConfig) (*GitHubRepositoryStateSource, error) {
 	base, err := validateCollectorBaseURL(config.BaseURL, config.AllowPlaintextLoopback)
+	cleanup, supportsCleanup := config.Credentials.(CollectorCredentialCleanupSource)
 	if err != nil || config.Client == nil || config.Client.Timeout < time.Second || config.Client.Timeout > 30*time.Second ||
-		config.Credentials == nil || config.Now == nil || len(config.Repositories) < 1 || len(config.Repositories) > 1000 {
+		config.Credentials == nil || !supportsCleanup || cleanup == nil || config.Now == nil || len(config.Repositories) < 1 || len(config.Repositories) > 1000 {
 		return nil, errors.New("GitHub collector: invalid bounded configuration")
 	}
 	repositories := make(map[string]githubCollectorRepository, len(config.Repositories))
@@ -79,7 +85,7 @@ func NewGitHubRepositoryStateSource(config GitHubRepositoryStateSourceConfig) (*
 	}
 	client := *config.Client
 	client.CheckRedirect = func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }
-	return &GitHubRepositoryStateSource{baseURL: base, client: &client, credentials: config.Credentials,
+	return &GitHubRepositoryStateSource{baseURL: base, client: &client, credentials: config.Credentials, cleanup: cleanup,
 		repositories: repositories, now: config.Now}, nil
 }
 
@@ -92,12 +98,16 @@ func (source *GitHubRepositoryStateSource) Resolve(ctx context.Context, authorit
 		return RepositoryState{}, ErrCollectorAuthority
 	}
 	credential, err := source.credentials.Credential(ctx, authority)
-	if err != nil || providerauth.ValidateCredential(credential, source.now().UTC()) != nil {
+	if err != nil || providerauth.ValidateCredential(credential, source.now().UTC()) != nil ||
+		providerauth.ValidateCleanupRequest(providerauth.RepositoryCredentialCleanupRequest{
+			SchemaVersion: providerauth.RepositoryCredentialLifecycleSchemaVersion,
+			CredentialID:  credential.CredentialID, AccessToken: credential.AccessToken,
+		}) != nil {
 		return RepositoryState{}, ErrCollectorUnavailable
 	}
 	state, resolveErr := source.resolveWithCredential(ctx, authority, repository, credential.AccessToken)
 	revocationContext, cancelRevocation := context.WithTimeout(context.WithoutCancel(ctx), source.client.Timeout)
-	revokeErr := source.revokeCredential(revocationContext, credential.AccessToken)
+	revokeErr := source.confirmCredentialCleanup(revocationContext, credential)
 	cancelRevocation()
 	credential.AccessToken = ""
 	if revokeErr != nil {
@@ -107,6 +117,20 @@ func (source *GitHubRepositoryStateSource) Resolve(ctx context.Context, authorit
 		return RepositoryState{}, resolveErr
 	}
 	return state, nil
+}
+
+func (source *GitHubRepositoryStateSource) confirmCredentialCleanup(ctx context.Context,
+	credential providerauth.ShortLivedCredential) error {
+	for attempt := 0; attempt < 2; attempt++ {
+		if err := source.cleanup.ConfirmCredentialCleanup(ctx, credential); err != nil {
+			if ctx.Err() != nil {
+				return ErrCollectorUnavailable
+			}
+			continue
+		}
+		return nil
+	}
+	return ErrCollectorUnavailable
 }
 
 func (source *GitHubRepositoryStateSource) resolveWithCredential(ctx context.Context, authority CollectorAuthority,
@@ -151,32 +175,6 @@ func (source *GitHubRepositoryStateSource) resolveWithCredential(ctx context.Con
 		return RepositoryState{}, ErrCollectorRejected
 	}
 	return RepositoryState{RepositoryID: authority.RepositoryID, Ref: authority.Ref, CommitSHA: payload.Object.SHA}, nil
-}
-
-func (source *GitHubRepositoryStateSource) revokeCredential(ctx context.Context, token string) error {
-	for attempt := 0; attempt < 2; attempt++ {
-		requestURL := *source.baseURL
-		requestURL.Path = strings.TrimSuffix(source.baseURL.Path, "/") + "/installation/token"
-		request, err := http.NewRequestWithContext(ctx, http.MethodDelete, requestURL.String(), nil)
-		if err != nil {
-			return ErrCollectorUnavailable
-		}
-		setGitHubCollectorHeaders(request, token)
-		response, err := source.client.Do(request)
-		if err != nil {
-			if ctx.Err() != nil {
-				return ErrCollectorUnavailable
-			}
-			continue
-		}
-		_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, 1024))
-		closeErr := response.Body.Close()
-		if closeErr == nil && (response.StatusCode == http.StatusNoContent || response.StatusCode == http.StatusUnauthorized ||
-			response.StatusCode == http.StatusForbidden) {
-			return nil
-		}
-	}
-	return ErrCollectorUnavailable
 }
 
 func setGitHubCollectorHeaders(request *http.Request, token string) {

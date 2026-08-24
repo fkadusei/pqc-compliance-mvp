@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-The runbook remains incomplete and neither GitHub.com nor GitHub Enterprise Server is production qualified. The exact GitHub.com evaluation path passes imported-KMS App JWT acceptance, one-repository read-only scope, immediate collector revocation, normalized observation and dispatch, then exact worker commit/tree/blob verification, migration-024 AUTHORIZED/ISSUED/CLEANUP_CONFIRMED state, broker-owned revocation, 140-file deterministic scan, source deletion, hybrid evaluation signing, durable outbox and PostgreSQL acceptance. Collector ledger parity, released mTLS workloads, managed result keys, webhook ingress, restricted egress, complete audit correlation, rotation, recovery and independent approval remain.
+The runbook remains incomplete and neither GitHub.com nor GitHub Enterprise Server is production qualified. The exact GitHub.com evaluation path passes imported-KMS App JWT acceptance, one-repository read-only scope, migration-025 collector AUTHORIZED/ISSUED/CLEANUP_CONFIRMED state, broker-owned immediate revocation, normalized observation and dispatch, then exact worker commit/tree/blob verification, migration-024 lifecycle state, broker-owned revocation, 140-file deterministic scan, source deletion, hybrid evaluation signing, durable outbox and PostgreSQL acceptance. Released mTLS workloads, managed result keys, webhook ingress, restricted egress, complete audit correlation, rotation, recovery and independent approval remain.
 
 It does not qualify result signing, user SSO, or an arbitrary GitHub organization. Follow the master [production qualification plan](../PRODUCTION_QUALIFICATION_PLAN.md) and use the [evidence template](../PRODUCTION_QUALIFICATION_EVIDENCE_TEMPLATE.md).
 
@@ -31,7 +31,7 @@ Never record App private-key material, JWTs, installation tokens, webhook secret
    ```
 
 4. Run `make test-aws-kms-app-live`, then `make test-github-app-live` with the exact approved identifiers. Retain only safe KMS/GitHub request IDs and fixed outcomes; the gate must revoke its token and prove bounded denial.
-5. Run `make test-github-collector-live`. Confirm the collector receives server-selected authority, the broker independently redeems it, exactly one mapped ref resolves, token revocation returns 204 before normalized observation acceptance, COMPLETE coverage is durable, repeated credentials are denied, and one immutable scan job binds the discovered commit.
+5. Run `make test-github-collector-live`. Confirm the collector receives server-selected authority; AUTHORIZED is durable before provider issuance; ISSUED retains only credential fingerprint/expiry; the broker independently redeems authority; exactly one mapped ref resolves; the collector returns credential ID plus token only to the broker; substituted cleanup is denied before provider egress; broker revocation returns 204; CLEANUP_CONFIRMED is durable with no token canary; normalized observation acceptance then succeeds; COMPLETE coverage is durable; repeated credentials are denied; and one immutable scan job binds the discovered commit.
 6. Run `make test-github-worker-live`. Confirm AUTHORIZED is durable before issuance, ISSUED contains only an algorithm-labelled fingerprint/expiry, substituted cleanup is denied before provider egress, the broker performs token revocation, CLEANUP_CONFIRMED is durable, a different lease is quarantined until confirmation or expiry, the exact job and Git objects remain bounded, the workspace is deleted before signing, the hybrid result is accepted, the outbox clears, and completed authority cannot obtain another credential.
 7. Send a signed synthetic webhook for the same governed mapping. Confirm duplicate delivery is idempotent, changed-content replay conflicts, and provider event content cannot create authority by itself.
 8. Correlate PQCScan request/run/lease/audit IDs with GitHub App authentication, installation-token and repository access audit identifiers without copying token or content bodies.
@@ -43,7 +43,7 @@ Never record App private-key material, JWTs, installation tokens, webhook secret
 - expired, cancelled, completed or wrong-collector run authority and changed capability;
 - worker/controller role confusion at broker and control-plane boundaries;
 - broader token permissions, broader repository selection and unexpected GitHub response authority;
-- substituted credential ID/fingerprint/token, missing issuance state, more than four unresolved exact-authority records, and a different lease while repository cleanup is uncertain;
+- substituted credential ID/fingerprint/token/collector, missing issuance state, more than four unresolved exact lease or collector-run records, and a different lease/run while repository cleanup is uncertain;
 - redirect to another host, non-HTTPS transport, DNS substitution and egress to a non-approved host;
 - wrong/expired/revoked workload identity, unavailable App signer and invalid provider signature;
 - invalid, stale or revoked webhook-secret version; bad HMAC; replay; oversized body; cross-tenant mapping; quota exhaustion.
@@ -56,7 +56,7 @@ Every case must deny before repository evidence or usable provider credentials a
 - Rotate webhook-secret versions through authenticated activation/revocation, including multi-replica overlap and emergency revocation.
 - Remove and restore the App installation, repository permission and exact mapping separately.
 - Exercise GitHub 401/403/404/409/422/429/5xx, abuse/rate limits, network timeout and recovery. Confirm bounded retry and deterministic dead-letter behavior.
-- Restart worker, broker and collector replicas at each issuance/cleanup boundary. Demonstrate secret-free worker quarantine, confirmation/expiry release, no token persistence, lease-safe recovery and no duplicate accepted observation; separately record that collector ledger parity is still required.
+- Restart worker, broker and collector replicas at each issuance/cleanup boundary. Demonstrate secret-free worker and collector quarantine, confirmation/expiry release, no token persistence, lease/run-safe recovery and no duplicate accepted observation. Record separately that active provider revocation after every token-bearing process loses memory remains impossible unless encrypted custody is approved.
 - For GHES, include supported-version upgrade, API compatibility and rollback evidence.
 
 ## Pass criteria

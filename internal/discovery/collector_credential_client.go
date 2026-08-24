@@ -95,10 +95,49 @@ func (source *HTTPCollectorCredentialSource) Credential(ctx context.Context, aut
 	decoder := json.NewDecoder(bytes.NewReader(encoded))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&credential); err != nil || decoder.Decode(&struct{}{}) != io.EOF ||
-		providerauth.ValidateCredential(credential, source.now().UTC()) != nil || credential.ExpiresAt.After(authority.ExpiresAt) {
+		providerauth.ValidateCredential(credential, source.now().UTC()) != nil || credential.ExpiresAt.After(authority.ExpiresAt) ||
+		providerauth.ValidateCleanupRequest(providerauth.RepositoryCredentialCleanupRequest{
+			SchemaVersion: providerauth.RepositoryCredentialLifecycleSchemaVersion,
+			CredentialID:  credential.CredentialID, AccessToken: credential.AccessToken,
+		}) != nil {
 		return providerauth.ShortLivedCredential{}, ErrCollectorUnavailable
 	}
 	return credential, nil
 }
 
+func (source *HTTPCollectorCredentialSource) ConfirmCredentialCleanup(ctx context.Context,
+	credential providerauth.ShortLivedCredential) error {
+	value := providerauth.RepositoryCredentialCleanupRequest{SchemaVersion: providerauth.RepositoryCredentialLifecycleSchemaVersion,
+		CredentialID: credential.CredentialID, AccessToken: credential.AccessToken}
+	if providerauth.ValidateCleanupRequest(value) != nil {
+		return ErrCollectorUnavailable
+	}
+	body, err := json.Marshal(value)
+	if err != nil {
+		return ErrCollectorUnavailable
+	}
+	endpoint := *source.baseURL
+	endpoint.Path = "/v1/collector-repository-credential-cleanups"
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint.String(), bytes.NewReader(body))
+	if err != nil {
+		return ErrCollectorUnavailable
+	}
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("Accept", "application/json")
+	response, err := source.client.Do(request)
+	if err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		return ErrCollectorUnavailable
+	}
+	defer response.Body.Close()
+	_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, 1024))
+	if response.StatusCode != http.StatusNoContent {
+		return ErrCollectorUnavailable
+	}
+	return nil
+}
+
 var _ CollectorCredentialSource = (*HTTPCollectorCredentialSource)(nil)
+var _ CollectorCredentialCleanupSource = (*HTTPCollectorCredentialSource)(nil)

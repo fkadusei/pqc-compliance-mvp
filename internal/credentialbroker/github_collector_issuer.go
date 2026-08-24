@@ -47,10 +47,14 @@ func (issuer *GitHubCollectorCredentialIssuer) Credential(ctx context.Context,
 	}
 	credential, err := issuer.source.issue(ctx, state.grant, now)
 	if err != nil {
-		return providerauth.ShortLivedCredential{}, err
+		return credential, err
 	}
 	state.cache = cachedCredential{authorityKey: authorityKey, credential: credential}
 	return credential, nil
+}
+
+func (issuer *GitHubCollectorCredentialIssuer) RevokeCredential(ctx context.Context, token string) error {
+	return issuer.source.RevokeCredential(ctx, token)
 }
 
 var _ CollectorCredentialIssuer = (*GitHubCollectorCredentialIssuer)(nil)

@@ -4,7 +4,7 @@
 
 This runbook qualifies only the broker's imported-key AWS KMS RS256 signing path and its pairing with one exact GitHub App key. It does not qualify webhook custody, repository permissions, workload PKI, result signing, PostgreSQL, Kubernetes, or the whole platform.
 
-The adapter, cloud-free suite, retained scaffold, Guard checks, and opt-in KMS, token, collector, and worker live gates are built. The exact evaluation profile has an escrow-confirmed non-expiring import, matching fingerprint, sanitized CloudTrail events, broker-role signing, exact token scope, governed observation/dispatch, and a complete worker acquisition/scan/hybrid-sign/outbox/PostgreSQL-acceptance path. Migration 024 now passes the exact live worker gate with secret-free AUTHORIZED/ISSUED/CLEANUP_CONFIRMED state, broker-owned cleanup and no token canary. No private body, wrapped material, import token, JWT, provider token or repository content entered retained evidence. Collector ledger parity, managed result keys, reimport, rotation, released workload deployment, restricted egress, outage/recovery and production qualification remain. Follow the master [production qualification plan](PRODUCTION_QUALIFICATION_PLAN.md) and use the restricted [Evidence Template](PRODUCTION_QUALIFICATION_EVIDENCE_TEMPLATE.md).
+The adapter, cloud-free suite, retained scaffold, Guard checks, and opt-in KMS, token, collector, and worker live gates are built. The exact evaluation profile has an escrow-confirmed non-expiring import, matching fingerprint, sanitized CloudTrail events, broker-role signing, exact token scope, governed observation/dispatch, and a complete worker acquisition/scan/hybrid-sign/outbox/PostgreSQL-acceptance path. Migrations 024 and 025 pass the exact live worker and collector gates with secret-free AUTHORIZED/ISSUED/CLEANUP_CONFIRMED state, broker-owned cleanup and no token canary. No private body, wrapped material, import token, JWT, provider token or repository content entered retained evidence. Managed result keys, the encrypted-custody decision, reimport, rotation, released workload deployment, restricted egress, outage/recovery and production qualification remain. Follow the master [production qualification plan](PRODUCTION_QUALIFICATION_PLAN.md) and use the restricted [Evidence Template](PRODUCTION_QUALIFICATION_EVIDENCE_TEMPLATE.md).
 
 ## Permanent cloud-free gate
 
@@ -63,13 +63,13 @@ make test-github-app-live
 
 Passing it does not qualify the governed collector or the complete operational profile.
 
-The next opt-in gate uses disposable PostgreSQL plus the same exact KMS/GitHub profile to qualify server-selected collector authority, immediate token revocation, normalized observation, terminal coverage and scan-job dispatch:
+The next opt-in gate uses disposable PostgreSQL plus the same exact KMS/GitHub profile to qualify server-selected collector authority, migration-025 AUTHORIZED/ISSUED/CLEANUP_CONFIRMED state, broker-owned immediate token revocation, normalized observation, terminal coverage and scan-job dispatch:
 
 ```bash
 make test-github-collector-live
 ```
 
-Passing it still does not execute the scan worker or qualify crash recovery and production deployment.
+Passing it still does not execute the scan worker or qualify encrypted crash-time token custody, released workload transport or production deployment.
 
 The final evaluation gate executes the collector-created immutable job through GitHub materialization, deterministic scanning, hybrid evaluation signing, durable outbox and PostgreSQL acceptance:
 
