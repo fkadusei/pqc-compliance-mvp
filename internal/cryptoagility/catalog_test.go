@@ -19,7 +19,7 @@ func TestCurrentCatalogIsClosedAndDefensive(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{"github-app-authentication", "github-webhook-authentication", "git-object-integrity",
-		"immutable-content-digest", "local-static-credential-digest", "public-certificate-evidence",
+		"immutable-content-digest", "local-static-credential-digest", "provider-credential-fingerprint", "public-certificate-evidence",
 		"release-artifact-trust", "runner-result-authentication", "secure-randomness", "vault-webhook-secret-custody",
 		"workload-enrollment-fingerprint", "workload-transport"}
 	sort.Strings(want)

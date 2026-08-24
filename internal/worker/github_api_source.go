@@ -71,6 +71,7 @@ type GitHubAPISource struct {
 	apiVersion   string
 	client       *http.Client
 	credentials  RepositoryCredentialSource
+	cleanup      providerauth.RepositoryCredentialCleanupSource
 	repositories map[string]governedGitHubRepository
 	resources    ResourcePolicy
 	now          func() time.Time
@@ -81,7 +82,7 @@ type githubCredentialSession struct {
 	scope      RepositoryCredentialRequest
 	now        func() time.Time
 	credential ShortLivedCredential
-	issued     []string
+	issued     []ShortLivedCredential
 }
 
 func (session *githubCredentialSession) token(ctx context.Context) (string, error) {
@@ -93,7 +94,7 @@ func (session *githubCredentialSession) token(ctx context.Context) (string, erro
 		return "", errors.New("worker GitHub source: credential refresh limit exceeded")
 	}
 	credential, err := session.source.Credential(ctx, session.scope)
-	session.remember(credential.AccessToken)
+	session.remember(credential)
 	if err != nil {
 		if ctx.Err() != nil {
 			return "", ctx.Err()
@@ -103,26 +104,34 @@ func (session *githubCredentialSession) token(ctx context.Context) (string, erro
 	if err := validateShortLivedCredential(credential, now); err != nil {
 		return "", errors.New("worker GitHub source: credential broker returned unusable authority")
 	}
+	if providerauth.ValidateCleanupRequest(providerauth.RepositoryCredentialCleanupRequest{
+		SchemaVersion: providerauth.RepositoryCredentialLifecycleSchemaVersion,
+		CredentialID:  credential.CredentialID, AccessToken: credential.AccessToken,
+	}) != nil {
+		return "", errors.New("worker GitHub source: credential broker returned unusable authority")
+	}
 	session.credential = credential
 	return credential.AccessToken, nil
 }
 
-func (session *githubCredentialSession) remember(credentialToken string) {
-	if credentialToken == "" {
+func (session *githubCredentialSession) remember(credential ShortLivedCredential) {
+	if credential.AccessToken == "" {
 		return
 	}
-	for _, issuedToken := range session.issued {
-		if issuedToken == credentialToken {
+	for _, issuedCredential := range session.issued {
+		if credential.CredentialID != "" && issuedCredential.CredentialID == credential.CredentialID ||
+			credential.CredentialID == "" && issuedCredential.AccessToken == credential.AccessToken {
 			return
 		}
 	}
-	session.issued = append(session.issued, credentialToken)
+	session.issued = append(session.issued, credential)
 }
 
 func (session *githubCredentialSession) clear() {
 	session.credential.AccessToken = ""
 	for index := range session.issued {
-		session.issued[index] = ""
+		session.issued[index].AccessToken = ""
+		session.issued[index].CredentialID = ""
 	}
 	session.issued = nil
 }
@@ -142,7 +151,8 @@ func NewGitHubAPISource(config GitHubAPISourceConfig) (*GitHubAPISource, error) 
 	if apiVersion != githubDefaultAPIVersion && apiVersion != githubEnterpriseAPIVersion {
 		return nil, errors.New("worker GitHub source: API version is not in the reviewed compatibility set")
 	}
-	if config.Credentials == nil {
+	cleanup, supportsCleanup := config.Credentials.(providerauth.RepositoryCredentialCleanupSource)
+	if config.Credentials == nil || !supportsCleanup || cleanup == nil {
 		return nil, errors.New("worker GitHub source: short-lived credential source is required")
 	}
 	if err := config.Resources.validate(); err != nil {
@@ -168,7 +178,7 @@ func NewGitHubAPISource(config GitHubAPISourceConfig) (*GitHubAPISource, error) 
 	}
 	clientCopy := *config.Client
 	clientCopy.CheckRedirect = func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }
-	return &GitHubAPISource{baseURL: baseURL, apiVersion: apiVersion, client: &clientCopy, credentials: config.Credentials,
+	return &GitHubAPISource{baseURL: baseURL, apiVersion: apiVersion, client: &clientCopy, credentials: config.Credentials, cleanup: cleanup,
 		repositories: repositories, resources: config.Resources, now: config.Now}, nil
 }
 
@@ -243,11 +253,11 @@ func (source *GitHubAPISource) materializeWithSession(ctx context.Context, targe
 	return target.RepositoryID, target.CommitSHA, nil
 }
 
-func (source *GitHubAPISource) revokeCredentials(parent context.Context, tokens []string) error {
+func (source *GitHubAPISource) revokeCredentials(parent context.Context, credentials []ShortLivedCredential) error {
 	failed := false
-	for _, token := range tokens {
+	for _, credential := range credentials {
 		ctx, cancel := context.WithTimeout(parent, source.client.Timeout)
-		err := source.revokeCredential(ctx, token)
+		err := source.revokeCredential(ctx, credential)
 		cancel()
 		if err != nil {
 			failed = true
@@ -259,28 +269,20 @@ func (source *GitHubAPISource) revokeCredentials(parent context.Context, tokens 
 	return nil
 }
 
-func (source *GitHubAPISource) revokeCredential(ctx context.Context, token string) error {
+func (source *GitHubAPISource) revokeCredential(ctx context.Context, credential ShortLivedCredential) error {
+	cleanupRequest := providerauth.RepositoryCredentialCleanupRequest{SchemaVersion: providerauth.RepositoryCredentialLifecycleSchemaVersion,
+		CredentialID: credential.CredentialID, AccessToken: credential.AccessToken}
+	if providerauth.ValidateCleanupRequest(cleanupRequest) != nil {
+		return errors.New("worker GitHub source: provider credential cleanup failed")
+	}
 	for attempt := 0; attempt < 2; attempt++ {
-		endpoint := *source.baseURL
-		endpoint.Path = strings.TrimSuffix(source.baseURL.Path, "/") + "/installation/token"
-		request, err := http.NewRequestWithContext(ctx, http.MethodDelete, endpoint.String(), nil)
-		if err != nil {
-			return errors.New("worker GitHub source: provider credential cleanup failed")
-		}
-		setWorkerGitHubHeaders(request, token, source.apiVersion, "application/vnd.github+json")
-		response, err := source.client.Do(request)
-		if err != nil {
+		if err := source.cleanup.ConfirmCredentialCleanup(ctx, credential); err != nil {
 			if ctx.Err() != nil {
 				return errors.New("worker GitHub source: provider credential cleanup failed")
 			}
 			continue
 		}
-		_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, 1024))
-		closeErr := response.Body.Close()
-		if closeErr == nil && (response.StatusCode == http.StatusNoContent || response.StatusCode == http.StatusUnauthorized ||
-			response.StatusCode == http.StatusForbidden) {
-			return nil
-		}
+		return nil
 	}
 	return errors.New("worker GitHub source: provider credential cleanup failed")
 }

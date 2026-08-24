@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/example/pqcscan/internal/peeridentity"
+	"github.com/example/pqcscan/internal/providerauth"
 )
 
 const maxCredentialBrokerResponseBytes int64 = 16 << 10
@@ -128,4 +129,37 @@ func (broker *UnixCredentialBroker) Credential(ctx context.Context, scope Reposi
 	return credential, nil
 }
 
+func (broker *UnixCredentialBroker) ConfirmCredentialCleanup(ctx context.Context, credential ShortLivedCredential) error {
+	value := providerauth.RepositoryCredentialCleanupRequest{SchemaVersion: providerauth.RepositoryCredentialLifecycleSchemaVersion,
+		CredentialID: credential.CredentialID, AccessToken: credential.AccessToken}
+	if providerauth.ValidateCleanupRequest(value) != nil {
+		return errors.New("worker credential broker: invalid cleanup authority")
+	}
+	body, err := json.Marshal(value)
+	if err != nil {
+		return errors.New("worker credential broker: encode cleanup")
+	}
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost,
+		"http://pqcscan-credential-broker/v1/repository-credential-cleanups", bytes.NewReader(body))
+	if err != nil {
+		return errors.New("worker credential broker: create cleanup request")
+	}
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("Accept", "application/json")
+	response, err := broker.client.Do(request)
+	if err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		return errors.New("worker credential broker: cleanup request failed")
+	}
+	defer response.Body.Close()
+	_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, 1024))
+	if response.StatusCode != http.StatusNoContent {
+		return errors.New("worker credential broker: cleanup was not confirmed")
+	}
+	return nil
+}
+
 var _ RepositoryCredentialSource = (*UnixCredentialBroker)(nil)
+var _ providerauth.RepositoryCredentialCleanupSource = (*UnixCredentialBroker)(nil)

@@ -31,6 +31,7 @@ type HTTPLeaseAuthorizerConfig struct {
 	Authentication         string
 	TokenSource            BrokerTokenSource
 	AllowPlaintextLoopback bool
+	Clock                  func() time.Time
 }
 
 // HTTPLeaseAuthorizer asks the control plane to redeem the opaque acquisition
@@ -42,6 +43,7 @@ type HTTPLeaseAuthorizer struct {
 	client         *http.Client
 	authentication string
 	tokenSource    BrokerTokenSource
+	now            func() time.Time
 }
 
 func NewHTTPLeaseAuthorizer(config HTTPLeaseAuthorizerConfig) (*HTTPLeaseAuthorizer, error) {
@@ -60,6 +62,9 @@ func NewHTTPLeaseAuthorizer(config HTTPLeaseAuthorizerConfig) (*HTTPLeaseAuthori
 	if config.Client == nil || config.Client.Timeout < time.Second || config.Client.Timeout > time.Minute {
 		return nil, errors.New("credential broker authorizer: bounded client is required")
 	}
+	if config.Clock == nil {
+		config.Clock = time.Now
+	}
 	authentication := config.Authentication
 	if authentication == "" {
 		authentication = ControlPlaneAuthenticationDevelopmentBearer
@@ -76,27 +81,28 @@ func NewHTTPLeaseAuthorizer(config HTTPLeaseAuthorizerConfig) (*HTTPLeaseAuthori
 	clientCopy := *config.Client
 	clientCopy.CheckRedirect = func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }
 	baseURL.Path = ""
-	return &HTTPLeaseAuthorizer{baseURL: baseURL, client: &clientCopy, authentication: authentication, tokenSource: config.TokenSource}, nil
+	return &HTTPLeaseAuthorizer{baseURL: baseURL, client: &clientCopy, authentication: authentication, tokenSource: config.TokenSource,
+		now: config.Clock}, nil
 }
 
-func (authorizer *HTTPLeaseAuthorizer) Authorize(ctx context.Context, scope providerauth.RepositoryCredentialRequest) (time.Time, error) {
+func (authorizer *HTTPLeaseAuthorizer) Authorize(ctx context.Context, scope providerauth.RepositoryCredentialRequest) (providerauth.RepositoryCredentialAuthorization, error) {
 	if providerauth.ValidateRequest(scope) != nil {
-		return time.Time{}, ErrLeaseNotAuthorized
+		return providerauth.RepositoryCredentialAuthorization{}, ErrLeaseNotAuthorized
 	}
 	body, err := json.Marshal(scope)
 	if err != nil {
-		return time.Time{}, errors.New("credential broker authorizer: encode request")
+		return providerauth.RepositoryCredentialAuthorization{}, errors.New("credential broker authorizer: encode request")
 	}
 	endpoint := *authorizer.baseURL
 	endpoint.Path = "/v1/credential-broker/repository-authorizations"
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint.String(), bytes.NewReader(body))
 	if err != nil {
-		return time.Time{}, errors.New("credential broker authorizer: create request")
+		return providerauth.RepositoryCredentialAuthorization{}, errors.New("credential broker authorizer: create request")
 	}
 	if authorizer.authentication == ControlPlaneAuthenticationDevelopmentBearer {
 		token, err := authorizer.tokenSource(ctx)
 		if err != nil || len(token) < 32 || len(token) > 4096 || strings.TrimSpace(token) != token || strings.ContainsAny(token, " \t\r\n") {
-			return time.Time{}, errors.New("credential broker authorizer: authentication unavailable")
+			return providerauth.RepositoryCredentialAuthorization{}, errors.New("credential broker authorizer: authentication unavailable")
 		}
 		request.Header.Set("Authorization", "Bearer "+token)
 	}
@@ -105,41 +111,104 @@ func (authorizer *HTTPLeaseAuthorizer) Authorize(ctx context.Context, scope prov
 	response, err := authorizer.client.Do(request)
 	if err != nil {
 		if ctx.Err() != nil {
-			return time.Time{}, ctx.Err()
+			return providerauth.RepositoryCredentialAuthorization{}, ctx.Err()
 		}
-		return time.Time{}, errors.New("credential broker authorizer: request failed")
+		return providerauth.RepositoryCredentialAuthorization{}, errors.New("credential broker authorizer: request failed")
 	}
 	defer response.Body.Close()
 	if response.StatusCode == http.StatusForbidden || response.StatusCode == http.StatusNotFound {
-		return time.Time{}, ErrLeaseNotAuthorized
+		return providerauth.RepositoryCredentialAuthorization{}, ErrLeaseNotAuthorized
 	}
 	if response.StatusCode != http.StatusOK {
-		return time.Time{}, errors.New("credential broker authorizer: control plane unavailable")
+		return providerauth.RepositoryCredentialAuthorization{}, errors.New("credential broker authorizer: control plane unavailable")
 	}
 	mediaType, _, err := mime.ParseMediaType(response.Header.Get("Content-Type"))
 	if err != nil || mediaType != "application/json" {
-		return time.Time{}, errors.New("credential broker authorizer: invalid response")
+		return providerauth.RepositoryCredentialAuthorization{}, errors.New("credential broker authorizer: invalid response")
 	}
 	encoded, err := io.ReadAll(io.LimitReader(response.Body, maxAuthorizationResponseBytes+1))
 	if err != nil || int64(len(encoded)) > maxAuthorizationResponseBytes {
-		return time.Time{}, errors.New("credential broker authorizer: invalid response")
+		return providerauth.RepositoryCredentialAuthorization{}, errors.New("credential broker authorizer: invalid response")
 	}
-	var payload struct {
-		AuthorizedUntil time.Time `json:"authorized_until"`
-	}
+	var payload providerauth.RepositoryCredentialAuthorization
 	decoder := json.NewDecoder(bytes.NewReader(encoded))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&payload); err != nil {
-		return time.Time{}, errors.New("credential broker authorizer: invalid response")
+		return providerauth.RepositoryCredentialAuthorization{}, errors.New("credential broker authorizer: invalid response")
 	}
 	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
-		return time.Time{}, errors.New("credential broker authorizer: invalid response")
+		return providerauth.RepositoryCredentialAuthorization{}, errors.New("credential broker authorizer: invalid response")
 	}
-	_, offset := payload.AuthorizedUntil.Zone()
-	if payload.AuthorizedUntil.IsZero() || offset != 0 {
-		return time.Time{}, errors.New("credential broker authorizer: invalid response")
+	if providerauth.ValidateAuthorization(payload, authorizer.now().UTC().Add(-time.Second)) != nil {
+		return providerauth.RepositoryCredentialAuthorization{}, errors.New("credential broker authorizer: invalid response")
 	}
-	return payload.AuthorizedUntil.UTC(), nil
+	return payload, nil
+}
+
+func (authorizer *HTTPLeaseAuthorizer) RecordIssued(ctx context.Context, value providerauth.RepositoryCredentialIssuance) error {
+	if providerauth.ValidateIssuance(value, authorizer.now().UTC().Add(-time.Second)) != nil {
+		return errors.New("credential broker authorizer: invalid issuance")
+	}
+	return authorizer.postLifecycle(ctx, "/v1/credential-broker/repository-issuances", value)
+}
+
+func (authorizer *HTTPLeaseAuthorizer) RecordNotIssued(ctx context.Context, value providerauth.RepositoryCredentialNonIssuance) error {
+	if providerauth.ValidateNonIssuance(value) != nil {
+		return errors.New("credential broker authorizer: invalid non-issuance")
+	}
+	return authorizer.postLifecycle(ctx, "/v1/credential-broker/repository-non-issuances", value)
+}
+
+func (authorizer *HTTPLeaseAuthorizer) ConfirmCleanup(ctx context.Context, value providerauth.RepositoryCredentialCleanup) error {
+	if providerauth.ValidateCleanup(value) != nil {
+		return errors.New("credential broker authorizer: invalid cleanup")
+	}
+	return authorizer.postLifecycle(ctx, "/v1/credential-broker/repository-cleanups", value)
+}
+
+func (authorizer *HTTPLeaseAuthorizer) AuthorizeCleanup(ctx context.Context, value providerauth.RepositoryCredentialCleanup) error {
+	if providerauth.ValidateCleanup(value) != nil {
+		return errors.New("credential broker authorizer: invalid cleanup")
+	}
+	return authorizer.postLifecycle(ctx, "/v1/credential-broker/repository-cleanup-authorizations", value)
+}
+
+func (authorizer *HTTPLeaseAuthorizer) postLifecycle(ctx context.Context, route string, value any) error {
+	body, err := json.Marshal(value)
+	if err != nil {
+		return errors.New("credential broker authorizer: encode lifecycle request")
+	}
+	endpoint := *authorizer.baseURL
+	endpoint.Path = route
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint.String(), bytes.NewReader(body))
+	if err != nil {
+		return errors.New("credential broker authorizer: create lifecycle request")
+	}
+	if authorizer.authentication == ControlPlaneAuthenticationDevelopmentBearer {
+		token, err := authorizer.tokenSource(ctx)
+		if err != nil || len(token) < 32 || len(token) > 4096 || strings.TrimSpace(token) != token || strings.ContainsAny(token, " \t\r\n") {
+			return errors.New("credential broker authorizer: authentication unavailable")
+		}
+		request.Header.Set("Authorization", "Bearer "+token)
+	}
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("Accept", "application/json")
+	response, err := authorizer.client.Do(request)
+	if err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		return errors.New("credential broker authorizer: lifecycle request failed")
+	}
+	defer response.Body.Close()
+	_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, 1024))
+	if response.StatusCode == http.StatusForbidden || response.StatusCode == http.StatusNotFound || response.StatusCode == http.StatusConflict {
+		return ErrLeaseNotAuthorized
+	}
+	if response.StatusCode != http.StatusNoContent {
+		return errors.New("credential broker authorizer: control plane unavailable")
+	}
+	return nil
 }
 
 var _ LeaseAuthorizer = (*HTTPLeaseAuthorizer)(nil)

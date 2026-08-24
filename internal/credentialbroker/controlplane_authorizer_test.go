@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -29,7 +31,11 @@ func TestHTTPLeaseAuthorizerBindsExactRequestAndAuthentication(t *testing.T) {
 			t.Errorf("scope=%+v error=%v", got, err)
 		}
 		writer.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(writer).Encode(map[string]any{"authorized_until": now.Add(5 * time.Minute)})
+		_ = json.NewEncoder(writer).Encode(providerauth.RepositoryCredentialAuthorization{
+			SchemaVersion: providerauth.RepositoryCredentialLifecycleSchemaVersion,
+			CredentialID:  "credential-" + strings.Repeat("a", 96), AuthorizedUntil: now.Add(5 * time.Minute),
+			QuarantineUntil: now.Add(65 * time.Minute),
+		})
 	}))
 	defer server.Close()
 	authorizer, err := NewHTTPLeaseAuthorizer(HTTPLeaseAuthorizerConfig{BaseURL: server.URL, AllowPlaintextLoopback: true,
@@ -37,9 +43,9 @@ func TestHTTPLeaseAuthorizerBindsExactRequestAndAuthentication(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	until, err := authorizer.Authorize(t.Context(), want)
-	if err != nil || !until.Equal(now.Add(5*time.Minute)) {
-		t.Fatalf("authorized_until=%s error=%v", until, err)
+	authorization, err := authorizer.Authorize(t.Context(), want)
+	if err != nil || !authorization.AuthorizedUntil.Equal(now.Add(5*time.Minute)) {
+		t.Fatalf("authorization=%+v error=%v", authorization, err)
 	}
 }
 
@@ -86,7 +92,11 @@ func TestHTTPLeaseAuthorizerMTLSModeSendsNoBearerAuthority(t *testing.T) {
 			return
 		}
 		writer.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(writer).Encode(map[string]any{"authorized_until": now.Add(5 * time.Minute)})
+		_ = json.NewEncoder(writer).Encode(providerauth.RepositoryCredentialAuthorization{
+			SchemaVersion: providerauth.RepositoryCredentialLifecycleSchemaVersion,
+			CredentialID:  "credential-" + strings.Repeat("a", 96), AuthorizedUntil: now.Add(5 * time.Minute),
+			QuarantineUntil: now.Add(65 * time.Minute),
+		})
 	}))
 	defer server.Close()
 	httpClient := server.Client()
@@ -96,8 +106,8 @@ func TestHTTPLeaseAuthorizerMTLSModeSendsNoBearerAuthority(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if until, err := authorizer.Authorize(t.Context(), governedRequest()); err != nil || !until.Equal(now.Add(5*time.Minute)) {
-		t.Fatalf("until=%s error=%v", until, err)
+	if authorization, err := authorizer.Authorize(t.Context(), governedRequest()); err != nil || !authorization.AuthorizedUntil.Equal(now.Add(5*time.Minute)) {
+		t.Fatalf("authorization=%+v error=%v", authorization, err)
 	}
 	for name, config := range map[string]HTTPLeaseAuthorizerConfig{
 		"bearer with mtls": {BaseURL: server.URL, Client: httpClient, Authentication: ControlPlaneAuthenticationMTLS,
@@ -111,5 +121,56 @@ func TestHTTPLeaseAuthorizerMTLSModeSendsNoBearerAuthority(t *testing.T) {
 				t.Fatal("unsafe authentication configuration accepted")
 			}
 		})
+	}
+}
+
+func TestHTTPLeaseAuthorizerRecordsOnlySecretFreeLifecycleEvents(t *testing.T) {
+	now := time.Now().UTC().Truncate(time.Second)
+	token := strings.Repeat("b", 32)
+	fingerprint, err := providerauth.CredentialFingerprint("ghs_authorizer-lifecycle-canary")
+	if err != nil {
+		t.Fatal(err)
+	}
+	credentialID := "credential-" + strings.Repeat("a", 96)
+	wantRoutes := []string{"/v1/credential-broker/repository-issuances", "/v1/credential-broker/repository-non-issuances",
+		"/v1/credential-broker/repository-cleanup-authorizations", "/v1/credential-broker/repository-cleanups"}
+	var routes []string
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		encoded, _ := io.ReadAll(request.Body)
+		if request.Header.Get("Authorization") != "Bearer "+token || strings.Contains(string(encoded), "ghs_authorizer") {
+			t.Errorf("lifecycle request exposed secret authority")
+		}
+		routes = append(routes, request.URL.Path)
+		writer.WriteHeader(http.StatusNoContent)
+	}))
+	defer server.Close()
+	authorizer, err := NewHTTPLeaseAuthorizer(HTTPLeaseAuthorizerConfig{BaseURL: server.URL, AllowPlaintextLoopback: true,
+		Client: &http.Client{Timeout: 2 * time.Second}, TokenSource: func(context.Context) (string, error) { return token, nil }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := authorizer.RecordIssued(t.Context(), providerauth.RepositoryCredentialIssuance{
+		SchemaVersion: providerauth.RepositoryCredentialLifecycleSchemaVersion, CredentialID: credentialID,
+		TokenFingerprint: fingerprint, ProviderExpiresAt: now.Add(time.Hour),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := authorizer.RecordNotIssued(t.Context(), providerauth.RepositoryCredentialNonIssuance{
+		SchemaVersion: providerauth.RepositoryCredentialLifecycleSchemaVersion, CredentialID: credentialID,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	cleanup := providerauth.RepositoryCredentialCleanup{
+		SchemaVersion: providerauth.RepositoryCredentialLifecycleSchemaVersion, CredentialID: credentialID,
+		TokenFingerprint: fingerprint,
+	}
+	if err := authorizer.AuthorizeCleanup(t.Context(), cleanup); err != nil {
+		t.Fatal(err)
+	}
+	if err := authorizer.ConfirmCleanup(t.Context(), cleanup); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(routes, wantRoutes) {
+		t.Fatalf("routes=%v", routes)
 	}
 }

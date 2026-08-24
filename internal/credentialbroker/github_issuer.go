@@ -124,10 +124,53 @@ func (source *GitHubInstallationTokenSource) Credential(ctx context.Context, req
 	}
 	credential, err := source.issue(ctx, state.grant, now)
 	if err != nil {
-		return providerauth.ShortLivedCredential{}, err
+		return credential, err
 	}
 	state.cache = cachedCredential{authorityKey: authorityKey, credential: credential}
 	return credential, nil
+}
+
+func (source *GitHubInstallationTokenSource) RevokeCredential(ctx context.Context, token string) error {
+	if _, err := providerauth.CredentialFingerprint(token); err != nil {
+		return errors.New("credential broker GitHub: provider credential cleanup failed")
+	}
+	for attempt := 0; attempt < 2; attempt++ {
+		endpoint := *source.baseURL
+		endpoint.Path = path.Join(source.baseURL.Path, "installation", "token")
+		request, err := http.NewRequestWithContext(ctx, http.MethodDelete, endpoint.String(), nil)
+		if err != nil {
+			return errors.New("credential broker GitHub: provider credential cleanup failed")
+		}
+		request.Header.Set("Accept", "application/vnd.github+json")
+		request.Header.Set("Authorization", "Bearer "+token)
+		request.Header.Set("X-GitHub-Api-Version", source.apiVersion)
+		request.Header.Set("User-Agent", "pqcscan-credential-broker")
+		response, err := source.client.Do(request)
+		if err != nil {
+			if ctx.Err() != nil {
+				return errors.New("credential broker GitHub: provider credential cleanup failed")
+			}
+			continue
+		}
+		_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, 1024))
+		closeErr := response.Body.Close()
+		if closeErr == nil && (response.StatusCode == http.StatusNoContent || response.StatusCode == http.StatusUnauthorized ||
+			response.StatusCode == http.StatusForbidden) {
+			source.clearCachedCredential(token)
+			return nil
+		}
+	}
+	return errors.New("credential broker GitHub: provider credential cleanup failed")
+}
+
+func (source *GitHubInstallationTokenSource) clearCachedCredential(token string) {
+	for _, state := range source.repositories {
+		state.mu.Lock()
+		if state.cache.credential.AccessToken == token {
+			state.cache = cachedCredential{}
+		}
+		state.mu.Unlock()
+	}
 }
 
 func credentialAuthorityKey(authority providerauth.RepositoryAuthority) string {
@@ -201,7 +244,7 @@ func (source *GitHubInstallationTokenSource) issue(ctx context.Context, grant go
 	credential := providerauth.ShortLivedCredential{AccessToken: document.Token, ExpiresAt: document.ExpiresAt}
 	if err := providerauth.ValidateCredential(credential, now); err != nil || !exactReadPermissions(document.Permissions) ||
 		len(document.Repositories) != 1 || document.Repositories[0].ID != grant.providerRepositoryID {
-		return providerauth.ShortLivedCredential{}, errors.New("credential broker GitHub: provider returned broader or invalid authority")
+		return credential, errors.New("credential broker GitHub: provider returned broader or invalid authority")
 	}
 	return credential, nil
 }
@@ -251,3 +294,4 @@ func grantKey(integrationID, repositoryID string) string {
 }
 
 var _ providerauth.RepositoryCredentialSource = (*GitHubInstallationTokenSource)(nil)
+var _ RepositoryCredentialRevoker = (*GitHubInstallationTokenSource)(nil)

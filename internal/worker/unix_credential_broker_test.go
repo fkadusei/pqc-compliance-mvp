@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/example/pqcscan/internal/peeridentity"
+	"github.com/example/pqcscan/internal/providerauth"
 )
 
 func TestUnixCredentialBrokerRequestsOnlyGovernedReadScope(t *testing.T) {
@@ -39,10 +40,24 @@ func TestUnixCredentialBrokerRequestsOnlyGovernedReadScope(t *testing.T) {
 		t.Fatal(err)
 	}
 	token := "ghs_app.jwt-new-format_secret-value"
+	credentialID := "credential-" + strings.Repeat("a", 96)
 	expiresAt := time.Now().UTC().Add(time.Hour).Truncate(time.Second)
 	server := &http.Server{Handler: http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		if request.Method != http.MethodPost || request.URL.Path != "/v1/repository-credentials" || request.Header.Get("Content-Type") != "application/json" {
+		if request.Method != http.MethodPost || request.Header.Get("Content-Type") != "application/json" {
 			t.Errorf("unexpected broker request: method=%s path=%s headers=%v", request.Method, request.URL.Path, request.Header)
+		}
+		if request.URL.Path == "/v1/repository-credential-cleanups" {
+			var cleanup providerauth.RepositoryCredentialCleanupRequest
+			decoder := json.NewDecoder(request.Body)
+			decoder.DisallowUnknownFields()
+			if err := decoder.Decode(&cleanup); err != nil || cleanup.CredentialID != credentialID || cleanup.AccessToken != token {
+				t.Errorf("cleanup=%+v error=%v", cleanup, err)
+			}
+			writer.WriteHeader(http.StatusNoContent)
+			return
+		}
+		if request.URL.Path != "/v1/repository-credentials" {
+			t.Errorf("unexpected broker path %q", request.URL.Path)
 		}
 		var scope RepositoryCredentialRequest
 		decoder := json.NewDecoder(request.Body)
@@ -55,7 +70,7 @@ func TestUnixCredentialBrokerRequestsOnlyGovernedReadScope(t *testing.T) {
 			t.Errorf("credential scope=%+v want=%+v", scope, want)
 		}
 		writer.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(writer).Encode(ShortLivedCredential{AccessToken: token, ExpiresAt: expiresAt})
+		_ = json.NewEncoder(writer).Encode(ShortLivedCredential{AccessToken: token, ExpiresAt: expiresAt, CredentialID: credentialID})
 	})}
 	go func() { _ = server.Serve(listener) }()
 	t.Cleanup(func() { _ = server.Close() })
@@ -67,6 +82,9 @@ func TestUnixCredentialBrokerRequestsOnlyGovernedReadScope(t *testing.T) {
 	credential, err := broker.Credential(t.Context(), validRepositoryCredentialRequest())
 	if err != nil || credential.AccessToken != token || !credential.ExpiresAt.Equal(expiresAt) {
 		t.Fatalf("credential=%+v error=%v", credential, err)
+	}
+	if err := broker.ConfirmCredentialCleanup(t.Context(), credential); err != nil {
+		t.Fatal(err)
 	}
 }
 

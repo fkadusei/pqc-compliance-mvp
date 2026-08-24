@@ -21,6 +21,13 @@ type fakeCredentialSource struct {
 	started    chan struct{}
 	release    chan struct{}
 	once       sync.Once
+	revokeErr  error
+	revoked    []string
+}
+
+func (source *fakeCredentialSource) RevokeCredential(_ context.Context, token string) error {
+	source.revoked = append(source.revoked, token)
+	return source.revokeErr
 }
 
 func (source *fakeCredentialSource) Credential(ctx context.Context, _ providerauth.RepositoryCredentialRequest) (providerauth.ShortLivedCredential, error) {
@@ -41,12 +48,59 @@ type recordingAuditSink struct {
 }
 
 type fakeLeaseAuthorizer struct {
-	expiresAt time.Time
-	err       error
+	expiresAt    time.Time
+	err          error
+	lifecycleErr error
 }
 
-func (authorizer fakeLeaseAuthorizer) Authorize(context.Context, providerauth.RepositoryCredentialRequest) (time.Time, error) {
-	return authorizer.expiresAt, authorizer.err
+func (authorizer fakeLeaseAuthorizer) Authorize(context.Context, providerauth.RepositoryCredentialRequest) (providerauth.RepositoryCredentialAuthorization, error) {
+	return providerauth.RepositoryCredentialAuthorization{SchemaVersion: providerauth.RepositoryCredentialLifecycleSchemaVersion,
+		CredentialID: "credential-" + strings.Repeat("a", 96), AuthorizedUntil: authorizer.expiresAt,
+		QuarantineUntil: authorizer.expiresAt}, authorizer.err
+}
+func (authorizer fakeLeaseAuthorizer) RecordIssued(context.Context, providerauth.RepositoryCredentialIssuance) error {
+	return authorizer.lifecycleErr
+}
+func (authorizer fakeLeaseAuthorizer) RecordNotIssued(context.Context, providerauth.RepositoryCredentialNonIssuance) error {
+	return authorizer.lifecycleErr
+}
+func (authorizer fakeLeaseAuthorizer) AuthorizeCleanup(context.Context, providerauth.RepositoryCredentialCleanup) error {
+	return authorizer.lifecycleErr
+}
+func (authorizer fakeLeaseAuthorizer) ConfirmCleanup(context.Context, providerauth.RepositoryCredentialCleanup) error {
+	return authorizer.lifecycleErr
+}
+
+type recordingLifecycleAuthorizer struct {
+	authorization         providerauth.RepositoryCredentialAuthorization
+	issued                []providerauth.RepositoryCredentialIssuance
+	notIssued             []providerauth.RepositoryCredentialNonIssuance
+	cleanups              []providerauth.RepositoryCredentialCleanup
+	cleanupAuthorizations []providerauth.RepositoryCredentialCleanup
+	err                   error
+}
+
+func (authorizer *recordingLifecycleAuthorizer) Authorize(context.Context, providerauth.RepositoryCredentialRequest) (providerauth.RepositoryCredentialAuthorization, error) {
+	return authorizer.authorization, authorizer.err
+}
+func (authorizer *recordingLifecycleAuthorizer) RecordIssued(_ context.Context, value providerauth.RepositoryCredentialIssuance) error {
+	authorizer.issued = append(authorizer.issued, value)
+	return authorizer.err
+}
+func (authorizer *recordingLifecycleAuthorizer) RecordNotIssued(_ context.Context, value providerauth.RepositoryCredentialNonIssuance) error {
+	authorizer.notIssued = append(authorizer.notIssued, value)
+	return authorizer.err
+}
+func (authorizer *recordingLifecycleAuthorizer) AuthorizeCleanup(_ context.Context, value providerauth.RepositoryCredentialCleanup) error {
+	authorizer.cleanupAuthorizations = append(authorizer.cleanupAuthorizations, value)
+	if len(authorizer.issued) == 0 || !providerauth.EqualCredentialFingerprint(authorizer.issued[len(authorizer.issued)-1].TokenFingerprint, value.TokenFingerprint) {
+		return ErrLeaseNotAuthorized
+	}
+	return authorizer.err
+}
+func (authorizer *recordingLifecycleAuthorizer) ConfirmCleanup(_ context.Context, value providerauth.RepositoryCredentialCleanup) error {
+	authorizer.cleanups = append(authorizer.cleanups, value)
+	return authorizer.err
 }
 
 func (sink *recordingAuditSink) Record(_ context.Context, event AuditEvent) error {
@@ -99,6 +153,7 @@ func TestBrokerHandlerFailsClosedWithoutExposingSecrets(t *testing.T) {
 		sourceErr    error
 		auditErr     error
 		authorizeErr error
+		lifecycleErr error
 		wantStatus   int
 	}{
 		{name: "method", method: http.MethodGet, path: "/v1/repository-credentials", mediaType: "application/json", body: validBrokerBody(t), wantStatus: http.StatusNotFound},
@@ -109,12 +164,17 @@ func TestBrokerHandlerFailsClosedWithoutExposingSecrets(t *testing.T) {
 		{name: "unknown mapping", method: http.MethodPost, path: "/v1/repository-credentials", mediaType: "application/json", body: validBrokerBody(t), sourceErr: ErrRepositoryNotGoverned, wantStatus: http.StatusForbidden},
 		{name: "inactive lease", method: http.MethodPost, path: "/v1/repository-credentials", mediaType: "application/json", body: validBrokerBody(t), authorizeErr: ErrLeaseNotAuthorized, wantStatus: http.StatusForbidden},
 		{name: "issuer error", method: http.MethodPost, path: "/v1/repository-credentials", mediaType: "application/json", body: validBrokerBody(t), sourceErr: errors.New("provider error " + secret), wantStatus: http.StatusBadGateway},
+		{name: "lifecycle error", method: http.MethodPost, path: "/v1/repository-credentials", mediaType: "application/json", body: validBrokerBody(t), lifecycleErr: errors.New("ledger unavailable " + secret), wantStatus: http.StatusServiceUnavailable},
 		{name: "audit error", method: http.MethodPost, path: "/v1/repository-credentials", mediaType: "application/json", body: validBrokerBody(t), auditErr: errors.New("audit error " + secret), wantStatus: http.StatusServiceUnavailable},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			audit := &recordingAuditSink{err: test.auditErr}
-			handler, err := NewBrokerHandler(&fakeCredentialSource{credential: providerauth.ShortLivedCredential{AccessToken: secret, ExpiresAt: now.Add(time.Hour)}, err: test.sourceErr}, fakeLeaseAuthorizer{expiresAt: now.Add(time.Hour), err: test.authorizeErr}, audit, func() time.Time { return now }, 1)
+			credential := providerauth.ShortLivedCredential{AccessToken: secret, ExpiresAt: now.Add(time.Hour)}
+			if errors.Is(test.sourceErr, ErrRepositoryNotGoverned) {
+				credential = providerauth.ShortLivedCredential{}
+			}
+			handler, err := NewBrokerHandler(&fakeCredentialSource{credential: credential, err: test.sourceErr}, fakeLeaseAuthorizer{expiresAt: now.Add(time.Hour), err: test.authorizeErr, lifecycleErr: test.lifecycleErr}, audit, func() time.Time { return now }, 1)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -154,4 +214,111 @@ func TestBrokerHandlerRejectsExcessConcurrency(t *testing.T) {
 	}
 	close(source.release)
 	<-firstDone
+}
+
+func TestBrokerHandlerPersistsIssuanceAndConfirmsProviderCleanup(t *testing.T) {
+	now := time.Now().UTC().Truncate(time.Second)
+	token := "ghs_broker-lifecycle-canary"
+	credentialID := "credential-" + strings.Repeat("a", 96)
+	authorizer := &recordingLifecycleAuthorizer{authorization: providerauth.RepositoryCredentialAuthorization{
+		SchemaVersion: providerauth.RepositoryCredentialLifecycleSchemaVersion, CredentialID: credentialID,
+		AuthorizedUntil: now.Add(5 * time.Minute), QuarantineUntil: now.Add(65 * time.Minute),
+	}}
+	source := &fakeCredentialSource{credential: providerauth.ShortLivedCredential{AccessToken: token, ExpiresAt: now.Add(time.Hour)}}
+	handler, err := NewBrokerHandler(source, authorizer, &recordingAuditSink{}, func() time.Time { return now }, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := httptest.NewRequest(http.MethodPost, "/v1/repository-credentials", bytes.NewReader(validBrokerBody(t)))
+	request.Header.Set("Content-Type", "application/json")
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusOK || strings.Count(response.Body.String(), token) != 1 ||
+		len(authorizer.issued) != 1 || strings.Contains(authorizer.issued[0].TokenFingerprint, token) {
+		t.Fatalf("issuance status=%d body=%s lifecycle=%+v", response.Code, response.Body.String(), authorizer.issued)
+	}
+	var credential providerauth.ShortLivedCredential
+	if err := json.Unmarshal(response.Body.Bytes(), &credential); err != nil || credential.CredentialID != credentialID {
+		t.Fatalf("credential=%+v error=%v", credential, err)
+	}
+	substitutedBody, _ := json.Marshal(providerauth.RepositoryCredentialCleanupRequest{
+		SchemaVersion: providerauth.RepositoryCredentialLifecycleSchemaVersion, CredentialID: credentialID,
+		AccessToken: "ghs_substituted-cleanup-canary",
+	})
+	request = httptest.NewRequest(http.MethodPost, "/v1/repository-credential-cleanups", bytes.NewReader(substitutedBody))
+	request.Header.Set("Content-Type", "application/json")
+	response = httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusForbidden || len(source.revoked) != 0 || strings.Contains(response.Body.String(), "substituted") {
+		t.Fatalf("substituted cleanup reached provider status=%d revoked=%v body=%s", response.Code, source.revoked, response.Body.String())
+	}
+	cleanupBody, err := json.Marshal(providerauth.RepositoryCredentialCleanupRequest{
+		SchemaVersion: providerauth.RepositoryCredentialLifecycleSchemaVersion, CredentialID: credentialID, AccessToken: token,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	request = httptest.NewRequest(http.MethodPost, "/v1/repository-credential-cleanups", bytes.NewReader(cleanupBody))
+	request.Header.Set("Content-Type", "application/json")
+	response = httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusNoContent || len(source.revoked) != 1 || source.revoked[0] != token || len(authorizer.cleanupAuthorizations) != 2 ||
+		len(authorizer.cleanups) != 1 || authorizer.cleanups[0].TokenFingerprint != authorizer.issued[0].TokenFingerprint {
+		t.Fatalf("cleanup status=%d revoked=%v lifecycle=%+v", response.Code, source.revoked, authorizer.cleanups)
+	}
+}
+
+func TestBrokerHandlerLeavesQuarantineOpenWhenCleanupCannotBeProved(t *testing.T) {
+	now := time.Now().UTC().Truncate(time.Second)
+	token := "ghs_broker-uncertain-canary"
+	credentialID := "credential-" + strings.Repeat("a", 96)
+	authorizer := &recordingLifecycleAuthorizer{authorization: providerauth.RepositoryCredentialAuthorization{
+		SchemaVersion: providerauth.RepositoryCredentialLifecycleSchemaVersion, CredentialID: credentialID,
+		AuthorizedUntil: now.Add(5 * time.Minute), QuarantineUntil: now.Add(65 * time.Minute),
+	}}
+	source := &fakeCredentialSource{credential: providerauth.ShortLivedCredential{AccessToken: token, ExpiresAt: now.Add(time.Hour)},
+		revokeErr: errors.New("provider unavailable " + token)}
+	handler, err := NewBrokerHandler(source, authorizer, &recordingAuditSink{}, func() time.Time { return now }, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := httptest.NewRequest(http.MethodPost, "/v1/repository-credentials", bytes.NewReader(validBrokerBody(t)))
+	request.Header.Set("Content-Type", "application/json")
+	issued := httptest.NewRecorder()
+	handler.ServeHTTP(issued, request)
+	cleanupBody, _ := json.Marshal(providerauth.RepositoryCredentialCleanupRequest{
+		SchemaVersion: providerauth.RepositoryCredentialLifecycleSchemaVersion, CredentialID: credentialID, AccessToken: token,
+	})
+	request = httptest.NewRequest(http.MethodPost, "/v1/repository-credential-cleanups", bytes.NewReader(cleanupBody))
+	request.Header.Set("Content-Type", "application/json")
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if issued.Code != http.StatusOK || response.Code != http.StatusBadGateway || len(authorizer.cleanups) != 0 ||
+		strings.Contains(response.Body.String(), token) {
+		t.Fatalf("issued=%d cleanup=%d lifecycle=%+v body=%s", issued.Code, response.Code, authorizer.cleanups, response.Body.String())
+	}
+}
+
+func TestBrokerHandlerKeepsAmbiguousIssuerFailureQuarantined(t *testing.T) {
+	now := time.Now().UTC().Truncate(time.Second)
+	token := "ghs_broker-ambiguous-issuer-canary"
+	credentialID := "credential-" + strings.Repeat("a", 96)
+	authorizer := &recordingLifecycleAuthorizer{authorization: providerauth.RepositoryCredentialAuthorization{
+		SchemaVersion: providerauth.RepositoryCredentialLifecycleSchemaVersion, CredentialID: credentialID,
+		AuthorizedUntil: now.Add(5 * time.Minute), QuarantineUntil: now.Add(65 * time.Minute),
+	}}
+	source := &fakeCredentialSource{credential: providerauth.ShortLivedCredential{AccessToken: token, ExpiresAt: now.Add(time.Hour)},
+		err: errors.New("ambiguous provider response " + token)}
+	handler, err := NewBrokerHandler(source, authorizer, &recordingAuditSink{}, func() time.Time { return now }, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := httptest.NewRequest(http.MethodPost, "/v1/repository-credentials", bytes.NewReader(validBrokerBody(t)))
+	request.Header.Set("Content-Type", "application/json")
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusBadGateway || len(authorizer.issued) != 1 || len(authorizer.notIssued) != 0 ||
+		strings.Contains(response.Body.String(), token) {
+		t.Fatalf("status=%d issued=%d not_issued=%d body=%s", response.Code, len(authorizer.issued), len(authorizer.notIssued), response.Body.String())
+	}
 }

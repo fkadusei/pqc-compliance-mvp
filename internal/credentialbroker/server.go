@@ -37,11 +37,20 @@ type AuditSink interface {
 var ErrLeaseNotAuthorized = errors.New("credential broker: lease authority is not active")
 
 type LeaseAuthorizer interface {
-	Authorize(context.Context, providerauth.RepositoryCredentialRequest) (time.Time, error)
+	Authorize(context.Context, providerauth.RepositoryCredentialRequest) (providerauth.RepositoryCredentialAuthorization, error)
+	RecordIssued(context.Context, providerauth.RepositoryCredentialIssuance) error
+	RecordNotIssued(context.Context, providerauth.RepositoryCredentialNonIssuance) error
+	AuthorizeCleanup(context.Context, providerauth.RepositoryCredentialCleanup) error
+	ConfirmCleanup(context.Context, providerauth.RepositoryCredentialCleanup) error
+}
+
+type RepositoryCredentialRevoker interface {
+	RevokeCredential(context.Context, string) error
 }
 
 type BrokerHandler struct {
 	source     providerauth.RepositoryCredentialSource
+	revoker    RepositoryCredentialRevoker
 	authorizer LeaseAuthorizer
 	audit      AuditSink
 	now        func() time.Time
@@ -49,17 +58,19 @@ type BrokerHandler struct {
 }
 
 func NewBrokerHandler(source providerauth.RepositoryCredentialSource, authorizer LeaseAuthorizer, audit AuditSink, now func() time.Time, maximumConcurrent int) (*BrokerHandler, error) {
-	if source == nil || authorizer == nil || audit == nil || now == nil || maximumConcurrent < 1 || maximumConcurrent > 32 {
+	revoker, supportsRevocation := source.(RepositoryCredentialRevoker)
+	if source == nil || !supportsRevocation || revoker == nil || authorizer == nil || audit == nil || now == nil || maximumConcurrent < 1 || maximumConcurrent > 32 {
 		return nil, errors.New("credential broker server: source, lease authorizer, audit, clock, and bounded concurrency are required")
 	}
-	return &BrokerHandler{source: source, authorizer: authorizer, audit: audit, now: now, slots: make(chan struct{}, maximumConcurrent)}, nil
+	return &BrokerHandler{source: source, revoker: revoker, authorizer: authorizer, audit: audit, now: now, slots: make(chan struct{}, maximumConcurrent)}, nil
 }
 
 func (handler *BrokerHandler) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
 	writer.Header().Set("Cache-Control", "no-store")
 	writer.Header().Set("Content-Type", "application/json")
 	writer.Header().Set("X-Content-Type-Options", "nosniff")
-	if request.Method != http.MethodPost || request.URL.Path != "/v1/repository-credentials" || request.URL.RawQuery != "" {
+	if request.Method != http.MethodPost || request.URL.RawQuery != "" ||
+		(request.URL.Path != "/v1/repository-credentials" && request.URL.Path != "/v1/repository-credential-cleanups") {
 		writeBrokerError(writer, http.StatusNotFound, "not_found")
 		return
 	}
@@ -68,6 +79,10 @@ func (handler *BrokerHandler) ServeHTTP(writer http.ResponseWriter, request *htt
 		defer func() { <-handler.slots }()
 	default:
 		writeBrokerError(writer, http.StatusServiceUnavailable, "busy")
+		return
+	}
+	if request.URL.Path == "/v1/repository-credential-cleanups" {
+		handler.confirmCleanup(writer, request)
 		return
 	}
 	mediaType, _, err := mime.ParseMediaType(request.Header.Get("Content-Type"))
@@ -92,27 +107,42 @@ func (handler *BrokerHandler) ServeHTTP(writer http.ResponseWriter, request *htt
 		return
 	}
 	now := handler.now().UTC()
-	authorizedUntil, err := handler.authorizer.Authorize(request.Context(), scope)
-	if err != nil || authorizedUntil.IsZero() || !authorizedUntil.After(now.Add(30*time.Second)) || authorizedUntil.After(now.Add(65*time.Minute)) {
+	authorization, err := handler.authorizer.Authorize(request.Context(), scope)
+	if err != nil || providerauth.ValidateAuthorization(authorization, now) != nil || !authorization.AuthorizedUntil.After(now.Add(30*time.Second)) {
 		writeBrokerError(writer, http.StatusForbidden, "not_authorized")
 		return
 	}
 	credential, err := handler.source.Credential(request.Context(), scope)
 	if err != nil {
-		if errors.Is(err, ErrRepositoryNotGoverned) {
+		_, returnedTokenErr := providerauth.CredentialFingerprint(credential.AccessToken)
+		if errors.Is(err, ErrRepositoryNotGoverned) && returnedTokenErr != nil {
+			_ = handler.authorizer.RecordNotIssued(context.WithoutCancel(request.Context()), providerauth.RepositoryCredentialNonIssuance{
+				SchemaVersion: providerauth.RepositoryCredentialLifecycleSchemaVersion, CredentialID: authorization.CredentialID,
+			})
 			writeBrokerError(writer, http.StatusForbidden, "not_authorized")
 			return
 		}
+		handler.recordReturnedCredentialUncertainty(request.Context(), authorization, credential)
 		writeBrokerError(writer, http.StatusBadGateway, "issuer_unavailable")
 		return
-	}
-	if credential.ExpiresAt.After(authorizedUntil) {
-		credential.ExpiresAt = authorizedUntil
 	}
 	if err := providerauth.ValidateCredential(credential, now); err != nil {
+		handler.recordReturnedCredentialUncertainty(request.Context(), authorization, credential)
 		writeBrokerError(writer, http.StatusBadGateway, "issuer_unavailable")
 		return
 	}
+	fingerprint, err := providerauth.CredentialFingerprint(credential.AccessToken)
+	if err != nil || handler.authorizer.RecordIssued(context.WithoutCancel(request.Context()), providerauth.RepositoryCredentialIssuance{
+		SchemaVersion: providerauth.RepositoryCredentialLifecycleSchemaVersion, CredentialID: authorization.CredentialID,
+		TokenFingerprint: fingerprint, ProviderExpiresAt: credential.ExpiresAt,
+	}) != nil {
+		writeBrokerError(writer, http.StatusServiceUnavailable, "lifecycle_unavailable")
+		return
+	}
+	if credential.ExpiresAt.After(authorization.AuthorizedUntil) {
+		credential.ExpiresAt = authorization.AuthorizedUntil
+	}
+	credential.CredentialID = authorization.CredentialID
 	authority := scope.Authority
 	if err := handler.audit.Record(request.Context(), AuditEvent{Code: "repository_credential_issued", Provider: scope.Provider,
 		IntegrationID: scope.IntegrationID, RepositoryID: scope.RepositoryID, OrganizationID: authority.OrganizationID,
@@ -123,6 +153,55 @@ func (handler *BrokerHandler) ServeHTTP(writer http.ResponseWriter, request *htt
 	}
 	writer.WriteHeader(http.StatusOK)
 	_ = json.NewEncoder(writer).Encode(credential)
+}
+
+func (handler *BrokerHandler) recordReturnedCredentialUncertainty(parent context.Context, authorization providerauth.RepositoryCredentialAuthorization,
+	credential providerauth.ShortLivedCredential) {
+	ctx := context.WithoutCancel(parent)
+	if fingerprint, err := providerauth.CredentialFingerprint(credential.AccessToken); err == nil {
+		_ = handler.authorizer.RecordIssued(ctx, providerauth.RepositoryCredentialIssuance{
+			SchemaVersion: providerauth.RepositoryCredentialLifecycleSchemaVersion, CredentialID: authorization.CredentialID,
+			TokenFingerprint: fingerprint, ProviderExpiresAt: authorization.QuarantineUntil,
+		})
+	}
+}
+
+func (handler *BrokerHandler) confirmCleanup(writer http.ResponseWriter, request *http.Request) {
+	mediaType, _, err := mime.ParseMediaType(request.Header.Get("Content-Type"))
+	if err != nil || mediaType != "application/json" {
+		writeBrokerError(writer, http.StatusUnsupportedMediaType, "invalid_request")
+		return
+	}
+	encoded, err := io.ReadAll(io.LimitReader(request.Body, maxBrokerRequestBytes+1))
+	if err != nil || int64(len(encoded)) > maxBrokerRequestBytes {
+		writeBrokerError(writer, http.StatusRequestEntityTooLarge, "invalid_request")
+		return
+	}
+	var cleanupRequest providerauth.RepositoryCredentialCleanupRequest
+	decoder := json.NewDecoder(bytes.NewReader(encoded))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&cleanupRequest); err != nil || decoder.Decode(&struct{}{}) != io.EOF ||
+		providerauth.ValidateCleanupRequest(cleanupRequest) != nil {
+		writeBrokerError(writer, http.StatusBadRequest, "invalid_request")
+		return
+	}
+	fingerprint, err := providerauth.CredentialFingerprint(cleanupRequest.AccessToken)
+	cleanup := providerauth.RepositoryCredentialCleanup{SchemaVersion: providerauth.RepositoryCredentialLifecycleSchemaVersion,
+		CredentialID: cleanupRequest.CredentialID, TokenFingerprint: fingerprint}
+	if err != nil || handler.authorizer.AuthorizeCleanup(request.Context(), cleanup) != nil {
+		writeBrokerError(writer, http.StatusForbidden, "not_authorized")
+		return
+	}
+	if err := handler.revoker.RevokeCredential(request.Context(), cleanupRequest.AccessToken); err != nil {
+		writeBrokerError(writer, http.StatusBadGateway, "cleanup_unavailable")
+		return
+	}
+	cleanupRequest.AccessToken = ""
+	if handler.authorizer.ConfirmCleanup(context.WithoutCancel(request.Context()), cleanup) != nil {
+		writeBrokerError(writer, http.StatusServiceUnavailable, "lifecycle_unavailable")
+		return
+	}
+	writer.WriteHeader(http.StatusNoContent)
 }
 
 func writeBrokerError(writer http.ResponseWriter, status int, code string) {
