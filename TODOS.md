@@ -72,14 +72,14 @@ The discussions on enterprise policy management, cryptographic stores, standard-
   - [x] Retain live local Kubernetes positive admission of both exact discovery digests, per-role unavailable-digest denial, and unrelated-repository denial using ephemeral read-only registry authority.
   - [x] Add an executable TLS 1.3 collector broker that accepts only exact enrolled repository-collector peers and binds certificate tenant/collector to immutable run authority before redemption.
   - [x] Install and live-verify a digest-pinned Secrets Store CSI Driver 1.6.0 core on Docker Desktop with rotation enabled, Kubernetes Secret synchronization disabled, no provider token requests, and no provider or identity material.
-  - [ ] Complete cloud-free workload enrollment and lifecycle qualification with separate short-lived controller, collector, and broker identities plus renewal, revocation, role-confusion, and failure evidence.
+  - [x] Complete cloud-free workload enrollment and lifecycle qualification with separate short-lived controller, collector, and broker identities plus renewal, revocation, role-confusion, and failure evidence.
     - [x] Select node-generated cert-manager CSI; pin and locally qualify cert-manager v1.20.3 plus CSI v0.16.0 on all Docker Desktop nodes with automatic approval disabled and no issuer or identity material.
     - [x] Add a strict cert-manager CSI workload-chart mode and explicit role-bound request-policy contract without Kubernetes Secret key storage.
     - [x] Pin and locally qualify approver-policy v0.27.0 with exact cert-manager signer authority, two replicas, exact-role approval, cross-role denial, and no issued certificate or persisted key.
     - [x] Connect a digest-pinned external local Vault PKI signer and retain two fresh issuances, public trust/chain and URI verification, CRL revocation, signer-outage closure, cleanup, and no-Kubernetes-Secret evidence.
-    - [ ] Mount node-generated identities into real controller, collector, and broker Pods; synchronize exact application enrollment; and retain automatic renewal, revocation consumption, signer recovery, cross-role and failure evidence.
+    - [x] Mount node-generated identities into real controller, collector, and broker Pods; synchronize exact application enrollment; and retain automatic renewal, revocation consumption, signer recovery, cross-role and failure evidence.
       - [x] Add the broker's independent non-root image, ServiceAccount, immutable-digest Helm workload, mTLS Service, default-deny network boundary, split client/server SPIFFE request policies, and render/adversarial contracts.
-      - [ ] Run all three long-lived applications with synchronized enrollment and lifecycle evidence.
+      - [x] Run all three long-lived applications with synchronized enrollment and lifecycle evidence.
         - [x] Split client and broker-server issuer authority, require distinct issuer names, add non-overlapping Vault roles/paths, qualify exact broker server issuance, and align example paths with CSI mounts.
         - [x] Qualify all three real binaries against four live CSI mounts, exact role/EKU and broker DNS identity, contained atomic rotation links, read-only fsGroup handoff, and controller-to-collector role-confusion denial without Kubernetes Secrets.
         - [x] Add and locally qualify a long-running evaluation enrollment projector that binds operator-governed exact SPIFFE identities to one bounded public-certificate overlap and atomically publishes the existing API registry without reading private keys.
@@ -93,17 +93,14 @@ The discussions on enterprise policy management, cryptographic stores, standard-
           - [x] Locally qualify the authorized signer-loss, restoration, and rotation path through exact PostgreSQL and mTLS authority, with no GitHub access, provider credential, or broker restart.
           - [x] Locally qualify controlled two-replica rolling restart and enrollment drift while preserving exact mTLS identity, closed stale-replica readiness, one surviving replica, server-selected collector authority, and duplicate-work closure.
   - [x] Publish, independently verify, and locally admit the broker with the controller and collector under exact non-overlapping digest policies.
-  - [ ] Connect the approved issuer/CSI path, then retain live local Kubernetes cross-role, renewal, revocation, multi-replica rollout, node/pod/database/broker failure and recovery evidence.
+  - [ ] Replace evaluation issuer/file-distribution elements with the approved production issuer and authenticated enrollment/revocation administration, then retain released-image Kubernetes cross-role, renewal, multi-replica, node/pod/database/broker failure and recovery evidence.
 - [x] **P1: Governed scan-intent dispatch.** Resolve each immutable `PENDING` intent against the current governed asset/owner snapshot, exact repository mapping, active policy/ruleset, evidence mode, and execution mode. Create exactly one immutable idempotent `ScanJob` or a closed governed rejection; suppress duplicate jobs for the same tenant/asset state/policy/ruleset/execution target; add forced-RLS, concurrency, replay, audit, and Docker-local tests. Provider observations cannot choose authority.
 - [x] **P1: Authenticated discovery ingress and dispatch recovery.** Provider authentication/mapping, strict HTTP intake, bounded backpressure, authenticated-only quotas, fixed telemetry, migration 017, automatic capped retry, immutable dead letter, adversarial tests, and Docker-local PostgreSQL lifecycle are complete.
 - [x] **P1: Distributed webhook admission and bounded secret-rotation contract.** PostgreSQL migration 022 coordinates tenant/integration quotas across API replicas under forced RLS; versioned opaque secret references permit one maximum-24-hour previous-version overlap; inline secrets, expired versions, custody/rate failure, and clock rollback fail closed. The concrete `development_file` resolver is evaluation-only.
 - [ ] **P0: Production webhook secret custody and rotation operations.** Complete approved live custody and retained GitHub/Vault qualification without development fallback.
   - [x] Add the concrete certificate-authenticated Vault KV v2 exact-version resolver with no token in configuration and no development fallback.
   - [x] Add authenticated append-only activation/emergency revocation, expected-version concurrency closure, historical rollback denial, forced-RLS migration 023, immutable secret-free audit/status, schema-3.0.0 route separation, and cross-replica Docker-PostgreSQL HMAC qualification.
-  - [ ] Retain approved live Vault policy/certificate/token/secret rotation and revocation, external audit correlation, HA/outage/backup/upgrade evidence, plus live GitHub webhook rotation and denial evidence.
-  - [x] Add a concrete Vault KV v2 resolver using certificate authentication, memory-only short-lived tokens, exact operator mappings and versions, strict one-field secret responses, TLS lifecycle integration, no fallback, cloud-free conformance, and secret-free deployment documentation.
-  - [ ] Add authenticated append-only active/previous version administration, emergency revocation, forced-RLS persistence, immutable audit, identifier-free telemetry, and multi-replica concurrency/replay tests.
-  - [ ] Retain live approved Vault policy-denial, certificate/token rotation and revocation, audit correlation, HA/outage, throttling, backup/restore, upgrade, and incident evidence.
+  - [ ] Retain approved live Vault policy denial, certificate/token/secret rotation and revocation, external audit correlation, HA/outage/throttling/backup/upgrade/incident evidence, plus live GitHub webhook rotation and denial evidence.
 - [x] **P1: Deployable scheduled-discovery controller.** A separate one-organization `discovery-controller` workload identity, workload-only reconciliation route, strict HTTP client, single-cycle supervised executable, bounded backoff/shutdown, mTLS lifecycle integration, secret-safe probes, examples, and adversarial tests are built. HA safely reuses the serializable append-only transaction rather than adding a redundant long-lived lease. Production issuer/enrollment, signed packaging, authenticated telemetry, and live multi-replica upgrade/recovery qualification remain under P0 operations work.
 - [ ] **P1: Approved discovery collectors.** Add organization-approved collectors for deployments, certificates, KMS/HSM metadata, containers, Kubernetes, CI/CD, CMDB, and signed external observations. Preserve explicit scopes, SSRF/egress controls, incomplete-visibility GRAY outcomes, source provenance, and the prohibition on unrestricted network discovery or private-key collection.
   - [x] First bounded GitHub repository/ref collector core with expiring exact authority, distinct provenance, closed coverage, fixed mappings, redirect/duplicate-JSON/substitution rejection, and migration 019.
@@ -149,45 +146,13 @@ The discussions on enterprise policy management, cryptographic stores, standard-
 - [x] **P1: Dependency/manifest crypto-library inventory.** Inventory recognized direct declarations across Go, Node, Python, Maven/Gradle, NuGet, and Cargo without treating declarations as active crypto use.
 - [x] **P0: Decision-trust hardening.** Streaming public-certificate ingestion, private atomic reports, read-time limits, collector-specific coverage, safe history reads, governed persistence, and strict comparison identity.
 
-## Later MVP capabilities
+## Deferred product work not duplicated above
 
-- [x] Hybrid result-submission contract foundation: strict schema 1.1.0, real ML-DSA-65 plus Ed25519 all-of signing/verification, domain separation, tamper tests, and pinned provider
-- [x] Migrate runner-key registration and PostgreSQL constraints to algorithm-bound Ed25519/ML-DSA-65 public keys with rotation and audited idempotent revocation
-- [x] Migrate leasing eligibility, API result upload, receipts, and atomic acceptance to require the `ML-DSA-65+Ed25519-v1` profile, with lease-bound ordered key pairs and legacy downgrade rejection
-- [ ] SARIF output and configurable CI exit policy
-- [ ] Container image and CI/CD scanners
-- [ ] Signed CryptoDB bundles and policy profiles (profile contract and classical evaluator foundation are now separate prerequisites)
-- [x] Authenticated organization-scoped control-plane API foundation with separated admin/runner principals, server-authored tenant/actor fields, strict HTTP limits, and live PostgreSQL lifecycle coverage
-- [ ] Production OIDC, approved workload-certificate issuer/enrollment adapter, rate limiting, and API observability (portable runner/broker TLS 1.3 mTLS plus hot-reload lifecycle foundation complete)
-- [ ] Organization dashboard UI over the authenticated API (never direct PostgreSQL access)
-- [x] Customer-attested external PQCScan/SARIF/CycloneDX evidence registration with explicit acquisition/source/trust/visibility provenance and no external GREEN
-- [ ] Signed importer identities, quarantine/DLP, reviewed vendor mappings, comparable coverage, and native-versus-import dashboard filtering
-- [ ] Managed worker, outbound customer connector, and CI result upload using the execution contracts
-  - [x] Shared repository-job orchestration, acquisition, HTTP, signing, cleanup, and durable retry contracts
-  - [x] Deployable evaluation worker and supervised single-concurrency lease/poll lifecycle
-  - [x] Governed GitHub API resolver and private-broker contract for short-lived, least-privileged repository credentials
-  - [x] Isolated GitHub App installation-token broker evaluation service with exact repository/read scope, memory cache, bounded Unix API, and token-free audit
-  - [ ] Production broker custody and identity integration: provider-neutral verified App/result/TLS custody contracts are complete; select and integrate approved KMS/HSM/Vault/platform adapters plus issuer/enrollment, immutable audit, attestation policy, and revocation telemetry
-    - [x] First managed worker-result custody adapter: AWS KMS ML-DSA-65 plus Ed25519 with immutable ARN/metadata/SPKI pinning, FIPS 204 external-mu context preservation, local verification, cloud-free conformance tests, and explicit no-fallback configuration
-    - [x] Opt-in live AWS integration harness plus retained, alias-free, exact-role CloudFormation qualification template and cloud-free deployment guardrail test
-    - [ ] Execute the authorized live AWS gate and retain CloudTrail correlation, denial/throttling/disabled-key/wrong-region evidence, rotation/revocation telemetry, and region/quota/latency review
-    - [x] Google Cloud KMS ML-DSA-65 external-mu plus Ed25519 adapter with exact CryptoKeyVersion/metadata/protection/public-format pinning, CRC32C request and response integrity, local verification, shared FIPS 204 transformation, cloud-free conformance tests, strict no-fallback worker configuration, and SDK lifecycle cleanup
-    - [x] Opt-in Google Cloud integration harness plus destruction-protected, signing-only Terraform qualification module with a four-permission exact-key custom role and cloud-free deployment guardrail test
-    - [ ] Execute the authorized live Google Cloud gate and retain Cloud Audit Logs correlation, denial/throttling/disabled-key/wrong-version evidence, workload-identity proof, rotation/revocation telemetry, and location/quota/latency/cost review
-    - [ ] Portable on-premises result-signing adapter after ML-DSA context/external-mu conformance is proven
-  - [ ] Additional governed provider adapters (GitLab, Bitbucket, Azure DevOps) as demand requires
-  - [x] Portable TLS 1.3 mTLS runner/broker identity with exact SPIFFE/fingerprint enrollment and no bearer fallback
-  - [x] Provider-neutral atomic certificate/trust/enrollment refresh, rotation overlap, request-time registry revocation, bounded last-known-good failure handling, and local short-lived-CA tests
-  - [ ] Production certificate issuer/enrollment integration plus approved concrete non-exportable TLS and portable on-premises result signer adapters; AWS and Google Cloud KMS result signing are implemented but still need authorized live qualification gates
-  - [x] Heartbeat, cancellation, classified failed-job reporting, and dead-letter handling
-  - [x] Operator quotas, generic workspace inspection, minimal metrics/readiness, and hardened evaluation container profile
-  - [x] Fail-closed Kubernetes sandbox/default-deny egress baseline with immutable-digest and encrypted-storage requirements plus contract/CI gate
-  - [x] Tag-only multi-architecture GHCR worker build with SPDX SBOM, maximum BuildKit provenance, keyless Cosign signing, exact identity verification, and local contract gate
-  - [ ] Production qualification of the selected RuntimeClass and exact control-plane/provider/DNS/KMS egress overlays
-  - [x] First authorized signed development release (`v0.25.0`) with independent digest, identity, transparency-log, SBOM, and provenance verification
-  - [ ] Kubernetes signature admission and Helm/OpenShift qualification (fail-closed Cosign v3 bundle policy, exact release identity, controller values, secret-safe positive private-GHCR admission, unrelated-repository denial, missing-digest denial, and split strict-schema worker/admission Helm packaging complete locally; production controller distribution/HA/upgrade/recovery, air-gap trust, and live Kubernetes/OpenShift runtime/SCC/storage/egress qualification remain)
-  - [ ] Authenticated observability
-- [x] Docker Compose evaluation topology and split strict-schema Helm packaging with standard Kubernetes and OpenShift-compatible profiles; live platform qualification remains under production worker hardening
-- [ ] Air-gap installation/update design with signed offline rules and image mirroring
-- [ ] Owner directory integration with verified identities and delegated ownership
-- [ ] Authorized notification service with templates, opt-in policy, rate limits, delivery status, and immutable audit events
+The authoritative P0/P1 queue above owns policy, collectors, exports, signing providers, workload identity, Kubernetes/OpenShift, external evidence, and production operations. `BACKLOG.md` retains the decomposed product identifiers. The following items are intentionally deferred and are not prerequisites for the immediate collector-revocation slice:
+
+- [ ] Organization dashboard UI over the authenticated API; never connect the browser directly to PostgreSQL.
+- [ ] Managed outbound customer connector and CI result-upload adapters using the existing execution contracts.
+- [ ] Additional governed source-provider adapters for GitLab, Bitbucket, and Azure DevOps as demand requires.
+- [ ] Air-gapped installation and update workflow with signed offline rules, trust bundles, and image mirroring.
+- [ ] Owner-directory integration with verified identities, delegated ownership, and bounded synchronization.
+- [ ] Authorized notification service with approved templates, opt-in policy, rate limits, delivery status, and immutable audit.

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Reconciled the maintained TODO queue with canonical status: closed three completed workload-enrollment parent items, consolidated duplicate Vault/webhook work, removed the duplicated later-MVP implementation tree, retained only unique deferred product work, and added a governance regression check. No implementation or qualification boundary changed.
 - Added shared broker custody selection and an imported-key AWS KMS GitHub App RS256 adapter with exact Region/ARN/GitHub fingerprint, EXTERNAL/non-expiring/single-Region signing metadata, DIGEST/algorithm binding, local provider-signature verification, closed errors, and no development-file fallback.
 - Advanced Unix-socket broker configuration to schema 4.0.0 and collector-broker configuration to 2.0.0; production mTLS examples use AWS KMS and contain no App private-key or AWS credential field. Added an explicit KMS-only live gate.
 - Added review-first retained `Origin: EXTERNAL` CloudFormation, separate importer/runtime roles, strong import wrapping, cfn-lint/Guard/tests, ADR 0090 and Current Architecture V40. GitHub-generated key import/escrow remains an external custodian boundary; no live import, KMS signing or GitHub qualification is claimed.
