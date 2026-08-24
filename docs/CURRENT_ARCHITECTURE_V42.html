@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PQCScan Current Architecture V42</title>
+  <style>
+    :root{color-scheme:dark;--bg:#08111f;--p:#102039;--b:#35c985;--l:#f3bc4c;--n:#7f91a8;--t:#eef6ff}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:15px/1.45 system-ui}.w{max-width:1200px;margin:auto;padding:30px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:20px}.box{background:var(--p);border:1px solid #2d496c;border-radius:12px;padding:16px}.built{border-top:4px solid var(--b)}.local{border-top:4px solid var(--l)}.next{border-top:4px solid var(--n)}.flow{margin:18px 0;padding:14px;border:1px solid #3e628e;border-radius:12px;text-align:center}.guard{background:#211a0b;border-color:#78591e}.muted{color:#afbed0}.legend{display:flex;flex-wrap:wrap;gap:10px 20px;margin:16px 0;padding:12px 14px;background:#0d1b2e;border:1px solid #2d496c;border-radius:10px}.legend span{display:flex;align-items:center;gap:8px}.swatch{width:18px;height:6px;border-radius:4px;display:inline-block}.swatch.green{background:var(--b)}.swatch.yellow{background:var(--l)}.swatch.gray{background:var(--n)}code{color:#dcecff}@media(max-width:800px){.grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+<main class="w">
+  <h1>PQCScan Current Architecture V42</h1>
+  <p><strong>POST-0.38.0 DEVELOPMENT EDGE</strong></p>
+  <p class="muted">The live qualification key remains disabled in PendingImport. Its effective AWS policy now prevents an expiring import before the separate external custodian ceremony begins.</p>
+  <aside class="legend" aria-label="Architecture status legend">
+    <span><i class="swatch green"></i><strong>Green border:</strong> built and repository-tested</span>
+    <span><i class="swatch yellow"></i><strong>Yellow border:</strong> locally qualified or evaluation-only boundary; externally provisioned but incomplete also remains yellow</span>
+    <span><i class="swatch gray"></i><strong>Gray border:</strong> planned or next development work</span>
+  </aside>
+  <p class="muted">Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture.</p>
+  <section class="grid">
+    <article class="box built"><h2>Closed broker custody</h2><p>Both brokers select one exact imported-RSA KMS ARN, Region and GitHub fingerprint. AWS mode has no credential or development-key field and no fallback.</p></article>
+    <article class="box built"><h2>Non-expiring import authorization</h2><p><code>ImportKeyMaterial</code> is a separate statement conditioned on <code>kms:ExpirationModel=KEY_MATERIAL_DOES_NOT_EXPIRE</code>. An expiring request is denied by AWS.</p></article>
+    <article class="box built"><h2>Independent metadata access</h2><p>Custodian <code>DescribeKey</code>/<code>GetPublicKey</code> authority is separate, so the import-only condition cannot block post-import public verification.</p></article>
+  </section>
+  <div class="flow">GitHub-generated App key → independent external custodian only<br>RSA-4096 + RSA_AES_KEY_WRAP_SHA_256 parameters → non-expiring import condition<br>retained EXTERNAL RSA-2048 KMS key → exact fingerprint comparison<br>broker role → DIGEST + RS256 only → verified App JWT → exact installation token<br>expired/incorrect request / wrong fingerprint / invalid response → closed failure</div>
+  <section class="grid">
+    <article class="box local"><h2>Live policy verified</h2><p>The no-replacement stack update is complete. The effective policy contains distinct broker metadata/signing, custodian wrapping/metadata, and non-expiring import statements.</p></article>
+    <article class="box local"><h2>Key still unusable</h2><p>The same customer-managed, single-Region RSA-2048 <code>SIGN_VERIFY</code> key remains disabled with EXTERNAL origin and <code>PendingImport</code> state.</p></article>
+    <article class="box local"><h2>GitHub identity verified</h2><p>App identity and read-only permissions match. Installation-to-repository scope still requires the App's own live authentication after import.</p></article>
+  </section>
+  <section class="box guard" style="margin-top:16px"><h2>Imported-key limitation</h2><p>External import and durable escrow remain a separate high-trust boundary. PQCScan must never receive the private-key body, wrapped material, AES wrapping key or import token. A separate secured environment and independent custodian approval remain mandatory.</p></section>
+  <section class="grid">
+    <article class="box next"><h2>Next 1: Custodian ceremony</h2><p>Convert only inside the secured custody environment, wrap with the approved AWS parameters, import without expiry, destroy temporary copies, and preserve approved escrow.</p></article>
+    <article class="box next"><h2>Next 2: Pair and sign</h2><p>Compare KMS DER-SPKI SHA-256 with GitHub, run the KMS-only gate, and verify exact installation/repository access through the live App path.</p></article>
+    <article class="box next"><h2>Next 3: Operational evidence</h2><p>Retain denial, rotation/reimport/revocation, egress, throttling/outage recovery, audit correlation, latency, cost and independent approval evidence.</p></article>
+  </section>
+  <p class="muted">The qualification key and hardened policy are provisioned. No key material, KMS signature or GitHub installation token exists in PQCScan evidence, and no production qualification is claimed.</p>
+</main>
+</body>
+</html>

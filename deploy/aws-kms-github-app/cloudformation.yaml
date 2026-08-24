@@ -75,15 +75,23 @@ Resources:
               StringEquals:
                 kms:WrappingAlgorithm: RSA_AES_KEY_WRAP_SHA_256
                 kms:WrappingKeySpec: RSA_4096
-          - Sid: AllowExactCustodianImport
+          - Sid: AllowExactCustodianMetadata
             Effect: Allow
             Principal:
               AWS: !Ref KeyImporterRoleArn
             Action:
               - kms:DescribeKey
               - kms:GetPublicKey
-              - kms:ImportKeyMaterial
             Resource: '*'
+          - Sid: AllowExactCustodianNonExpiringImport
+            Effect: Allow
+            Principal:
+              AWS: !Ref KeyImporterRoleArn
+            Action: kms:ImportKeyMaterial
+            Resource: '*'
+            Condition:
+              StringEquals:
+                kms:ExpirationModel: KEY_MATERIAL_DOES_NOT_EXPIRE
       Tags:
         - Key: "pqcscan:purpose"
           Value: github-app-authentication-qualification
