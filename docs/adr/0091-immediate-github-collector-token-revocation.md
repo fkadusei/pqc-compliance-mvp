@@ -30,7 +30,7 @@ The opt-in governed live gate uses PostgreSQL, authenticated control-plane HTTP 
 - Provider revocation is now part of successful coverage. An unavailable revocation endpoint fails closed even when the ref read succeeded.
 - The change is additive to behavior and requires no stored schema or migration.
 - SIGKILL, node loss, network partition beyond the bounded retry, or broker or collector crash can still strand a token until GitHub expiry. Production requires a durable revocation outbox or reconciliation worker keyed by secret-free run and token handles plus incident telemetry.
-- The existing scan worker credential path is separate and still needs equivalent run-closure provider-token revocation.
+- ADR 0092 now applies equivalent immediate cleanup to the separate scan-worker credential path. Crash-time uncertainty remains common to both paths.
 
 ## Rejected alternatives
 

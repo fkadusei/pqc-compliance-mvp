@@ -4,7 +4,7 @@
 
 This runbook qualifies only the broker's imported-key AWS KMS RS256 signing path and its pairing with one exact GitHub App key. It does not qualify webhook custody, repository permissions, workload PKI, result signing, PostgreSQL, Kubernetes, or the whole platform.
 
-The adapter, cloud-free fake-client suite, retained CloudFormation scaffold, cfn-lint/Guard checks, and opt-in KMS, token, and governed collector live gates are built. The exact qualification profile has completed a separate escrow-confirmed non-expiring import; live metadata and DER-SPKI fingerprint match; sanitized CloudTrail import/sign events are retained; the broker-role KMS signature gate passes; GitHub accepts one exact read-only private repository token; and one PostgreSQL/control-plane/broker collector run resolves the exact ref, revokes before observation, closes COMPLETE coverage, denies post-completion credentials and dispatches an immutable scan job. No private body, wrapped material, import token, JWT, signature, installation token or provider body entered PQCScan evidence. Worker scan execution, crash-safe cleanup, reimport, rotation, workload deployment, restricted egress, outage/recovery and production qualification remain. Follow the master [production qualification plan](PRODUCTION_QUALIFICATION_PLAN.md) and use the restricted [Evidence Template](PRODUCTION_QUALIFICATION_EVIDENCE_TEMPLATE.md).
+The adapter, cloud-free suite, retained scaffold, Guard checks, and opt-in KMS, token, collector, and worker live gates are built. The exact evaluation profile has an escrow-confirmed non-expiring import, matching fingerprint, sanitized CloudTrail events, broker-role signing, exact token scope, governed observation/dispatch, and a complete worker acquisition/scan/hybrid-sign/outbox/PostgreSQL-acceptance path with immediate token cleanup. No private body, wrapped material, import token, JWT, provider token or repository content entered retained evidence. Crash uncertainty handling, managed result keys, reimport, rotation, released workload deployment, restricted egress, outage/recovery and production qualification remain. Follow the master [production qualification plan](PRODUCTION_QUALIFICATION_PLAN.md) and use the restricted [Evidence Template](PRODUCTION_QUALIFICATION_EVIDENCE_TEMPLATE.md).
 
 ## Permanent cloud-free gate
 
@@ -70,6 +70,14 @@ make test-github-collector-live
 ```
 
 Passing it still does not execute the scan worker or qualify crash recovery and production deployment.
+
+The final evaluation gate executes the collector-created immutable job through GitHub materialization, deterministic scanning, hybrid evaluation signing, durable outbox and PostgreSQL acceptance:
+
+```bash
+make test-github-worker-live
+```
+
+Passing it does not qualify released workload transport, managed result custody or crash-time active revocation.
 
 ## Mandatory negative and lifecycle tests
 

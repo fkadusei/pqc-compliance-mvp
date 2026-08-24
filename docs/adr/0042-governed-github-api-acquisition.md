@@ -26,6 +26,10 @@ Add a provider-neutral `RepositoryCredentialSource` contract and a `github_api` 
 - The evaluation token-broker service is now implemented under ADR 0043. Production workload identity/mTLS, non-exportable App/result signing, immutable audit, restricted egress, signed images, and deployment policy remain required before remote scanning is production-ready.
 - GitHub is the first provider implementation. GitLab, Bitbucket, Azure DevOps, and mirror-based adapters must reuse the same governed-target and short-lived-credential principles but need separate reviewed contracts and adversarial tests.
 
+## Subsequent refinement
+
+ADR 0092 bounds one acquisition to four distinct memory-only tokens and revokes all of them after commit, tree, and blob I/O, before workspace inspection and scanning. Cleanup failure overrides provider-data errors and fails acquisition. The exact private fixture now passes through live acquisition, deterministic scanning, hybrid signing, and PostgreSQL acceptance; released mTLS and managed result-signing deployment plus crash recovery remain open.
+
 ## Rejected alternatives
 
 - **Job-supplied clone URLs or tokens:** untrusted work would choose authority and network destinations.

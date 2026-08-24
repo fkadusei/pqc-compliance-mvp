@@ -23,6 +23,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/example/pqcscan/internal/execution"
 	"github.com/example/pqcscan/internal/providerauth"
 )
 
@@ -31,6 +32,7 @@ const (
 	githubEnterpriseAPIVersion   = "2022-11-28"
 	maxGitHubCommitResponseBytes = int64(4 << 20)
 	maxGitHubTreeResponseBytes   = int64(16 << 20)
+	maxGitHubCredentialsPerRun   = 4
 )
 
 var (
@@ -79,6 +81,7 @@ type githubCredentialSession struct {
 	scope      RepositoryCredentialRequest
 	now        func() time.Time
 	credential ShortLivedCredential
+	issued     []string
 }
 
 func (session *githubCredentialSession) token(ctx context.Context) (string, error) {
@@ -86,7 +89,11 @@ func (session *githubCredentialSession) token(ctx context.Context) (string, erro
 	if session.credential.AccessToken != "" && session.credential.ExpiresAt.After(now.Add(2*time.Minute)) {
 		return session.credential.AccessToken, nil
 	}
+	if len(session.issued) >= maxGitHubCredentialsPerRun {
+		return "", errors.New("worker GitHub source: credential refresh limit exceeded")
+	}
 	credential, err := session.source.Credential(ctx, session.scope)
+	session.remember(credential.AccessToken)
 	if err != nil {
 		if ctx.Err() != nil {
 			return "", ctx.Err()
@@ -98,6 +105,26 @@ func (session *githubCredentialSession) token(ctx context.Context) (string, erro
 	}
 	session.credential = credential
 	return credential.AccessToken, nil
+}
+
+func (session *githubCredentialSession) remember(credentialToken string) {
+	if credentialToken == "" {
+		return
+	}
+	for _, issuedToken := range session.issued {
+		if issuedToken == credentialToken {
+			return
+		}
+	}
+	session.issued = append(session.issued, credentialToken)
+}
+
+func (session *githubCredentialSession) clear() {
+	session.credential.AccessToken = ""
+	for index := range session.issued {
+		session.issued[index] = ""
+	}
+	session.issued = nil
 }
 
 func NewGitHubAPISource(config GitHubAPISourceConfig) (*GitHubAPISource, error) {
@@ -188,6 +215,20 @@ func (source *GitHubAPISource) Materialize(ctx context.Context, request Reposito
 		Provider: ProviderGitHub, IntegrationID: target.IntegrationID, RepositoryID: target.RepositoryID,
 		Permission: PermissionReadRepositoryContents, Authority: request.Authority}
 	session := &githubCredentialSession{source: source.credentials, scope: scope, now: source.now}
+	repositoryID, commitSHA, materializeErr := source.materializeWithSession(ctx, target, repository, destination, session)
+	revokeErr := source.revokeCredentials(context.WithoutCancel(ctx), session.issued)
+	session.clear()
+	if revokeErr != nil {
+		return "", "", errors.New("worker GitHub source: provider credential cleanup failed")
+	}
+	if materializeErr != nil {
+		return "", "", materializeErr
+	}
+	return repositoryID, commitSHA, nil
+}
+
+func (source *GitHubAPISource) materializeWithSession(ctx context.Context, target execution.RepositoryTarget,
+	repository governedGitHubRepository, destination string, session *githubCredentialSession) (string, string, error) {
 	treeSHA, err := source.resolveCommit(ctx, repository, target.CommitSHA, session)
 	if err != nil {
 		return "", "", err
@@ -200,6 +241,48 @@ func (source *GitHubAPISource) Materialize(ctx context.Context, request Reposito
 		return "", "", err
 	}
 	return target.RepositoryID, target.CommitSHA, nil
+}
+
+func (source *GitHubAPISource) revokeCredentials(parent context.Context, tokens []string) error {
+	failed := false
+	for _, token := range tokens {
+		ctx, cancel := context.WithTimeout(parent, source.client.Timeout)
+		err := source.revokeCredential(ctx, token)
+		cancel()
+		if err != nil {
+			failed = true
+		}
+	}
+	if failed {
+		return errors.New("worker GitHub source: provider credential cleanup failed")
+	}
+	return nil
+}
+
+func (source *GitHubAPISource) revokeCredential(ctx context.Context, token string) error {
+	for attempt := 0; attempt < 2; attempt++ {
+		endpoint := *source.baseURL
+		endpoint.Path = strings.TrimSuffix(source.baseURL.Path, "/") + "/installation/token"
+		request, err := http.NewRequestWithContext(ctx, http.MethodDelete, endpoint.String(), nil)
+		if err != nil {
+			return errors.New("worker GitHub source: provider credential cleanup failed")
+		}
+		setWorkerGitHubHeaders(request, token, source.apiVersion, "application/vnd.github+json")
+		response, err := source.client.Do(request)
+		if err != nil {
+			if ctx.Err() != nil {
+				return errors.New("worker GitHub source: provider credential cleanup failed")
+			}
+			continue
+		}
+		_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, 1024))
+		closeErr := response.Body.Close()
+		if closeErr == nil && (response.StatusCode == http.StatusNoContent || response.StatusCode == http.StatusUnauthorized ||
+			response.StatusCode == http.StatusForbidden) {
+			return nil
+		}
+	}
+	return errors.New("worker GitHub source: provider credential cleanup failed")
 }
 
 type githubCommitResponse struct {
@@ -414,10 +497,7 @@ func (source *GitHubAPISource) get(ctx context.Context, repository governedGitHu
 	if err != nil {
 		return nil, errors.New("worker GitHub source: create provider request")
 	}
-	request.Header.Set("Accept", accept)
-	request.Header.Set("Authorization", "Bearer "+token)
-	request.Header.Set("X-GitHub-Api-Version", source.apiVersion)
-	request.Header.Set("User-Agent", "pqcscan-worker")
+	setWorkerGitHubHeaders(request, token, source.apiVersion, accept)
 	response, err := source.client.Do(request)
 	if err != nil {
 		if ctx.Err() != nil {
@@ -430,6 +510,13 @@ func (source *GitHubAPISource) get(ctx context.Context, repository governedGitHu
 		return nil, fmt.Errorf("worker GitHub source: provider returned HTTP %d", response.StatusCode)
 	}
 	return response, nil
+}
+
+func setWorkerGitHubHeaders(request *http.Request, token, apiVersion, accept string) {
+	request.Header.Set("Accept", accept)
+	request.Header.Set("Authorization", "Bearer "+token)
+	request.Header.Set("X-GitHub-Api-Version", apiVersion)
+	request.Header.Set("User-Agent", "pqcscan-worker")
 }
 
 var _ RepositorySource = (*GitHubAPISource)(nil)

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -48,10 +49,18 @@ func privateDestination(t *testing.T) string {
 
 func githubSourceForTest(t *testing.T, server *httptest.Server, credentials RepositoryCredentialSource, resources ResourcePolicy, now func() time.Time) *GitHubAPISource {
 	t.Helper()
+	client := server.Client()
+	client.Timeout = 2 * time.Second
+	return githubSourceForTestWithClient(t, server.URL, credentials, resources, now, &workerRevocationTransport{base: client.Transport})
+}
+
+func githubSourceForTestWithClient(t *testing.T, baseURL string, credentials RepositoryCredentialSource, resources ResourcePolicy,
+	now func() time.Time, transport http.RoundTripper) *GitHubAPISource {
+	t.Helper()
 	source, err := NewGitHubAPISource(GitHubAPISourceConfig{
-		BaseURL:                server.URL,
+		BaseURL:                baseURL,
 		AllowPlaintextLoopback: true,
-		Client:                 &http.Client{Timeout: 2 * time.Second},
+		Client:                 &http.Client{Timeout: 2 * time.Second, Transport: transport},
 		Credentials:            credentials,
 		Repositories: []GitHubRepository{{
 			IntegrationID: "github-001",
@@ -66,6 +75,26 @@ func githubSourceForTest(t *testing.T, server *httptest.Server, credentials Repo
 		t.Fatal(err)
 	}
 	return source
+}
+
+type workerRevocationTransport struct {
+	base        http.RoundTripper
+	status      func(int) int
+	body        string
+	revocations atomic.Int32
+}
+
+func (transport *workerRevocationTransport) RoundTrip(request *http.Request) (*http.Response, error) {
+	if request.Method == http.MethodDelete && request.URL.Path == "/installation/token" {
+		attempt := int(transport.revocations.Add(1))
+		status := http.StatusNoContent
+		if transport.status != nil {
+			status = transport.status(attempt)
+		}
+		return &http.Response{StatusCode: status, Status: fmt.Sprintf("%d %s", status, http.StatusText(status)),
+			Header: make(http.Header), Body: io.NopCloser(strings.NewReader(transport.body)), ContentLength: int64(len(transport.body)), Request: request}, nil
+	}
+	return transport.base.RoundTrip(request)
 }
 
 func TestGitHubAPISourceMaterializesExactCommit(t *testing.T) {
@@ -353,5 +382,143 @@ func TestGitHubCredentialSessionRefreshesNearExpiry(t *testing.T) {
 	}
 	if first == second || len(credentials.requests) != 2 {
 		t.Fatalf("credential rotation first=%q second=%q requests=%d", first, second, len(credentials.requests))
+	}
+	if len(session.issued) != 2 || session.issued[0] != first || session.issued[1] != second {
+		t.Fatal("credential session did not retain every issued token for bounded cleanup")
+	}
+	session.clear()
+	if len(session.issued) != 0 || session.credential.AccessToken != "" {
+		t.Fatal("credential session did not clear token references")
+	}
+}
+
+func TestGitHubAPISourceRequiresClosedCredentialRevocation(t *testing.T) {
+	now := time.Now().UTC().Truncate(time.Second)
+	commitSHA, treeSHA := strings.Repeat("a", 40), strings.Repeat("b", 40)
+	secret := "ghs_worker-revocation-canary"
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		writer.Header().Set("Content-Type", "application/json")
+		switch {
+		case strings.Contains(request.URL.Path, "/git/commits/"):
+			_ = json.NewEncoder(writer).Encode(map[string]any{"sha": commitSHA, "tree": map[string]string{"sha": treeSHA}})
+		case strings.Contains(request.URL.Path, "/git/trees/"):
+			_ = json.NewEncoder(writer).Encode(map[string]any{"sha": treeSHA, "truncated": false, "tree": []map[string]any{}})
+		default:
+			http.NotFound(writer, request)
+		}
+	}))
+	defer server.Close()
+	for _, test := range []struct {
+		name            string
+		status          func(int) int
+		wantError       bool
+		wantRevocations int32
+	}{
+		{name: "retry then close", status: func(attempt int) int {
+			if attempt == 1 {
+				return http.StatusServiceUnavailable
+			}
+			return http.StatusNoContent
+		}, wantRevocations: 2},
+		{name: "already forbidden", status: func(int) int { return http.StatusForbidden }, wantRevocations: 1},
+		{name: "persistent failure", status: func(int) int { return http.StatusServiceUnavailable }, wantError: true, wantRevocations: 2},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			credentials := &recordingCredentialSource{credential: ShortLivedCredential{AccessToken: secret, ExpiresAt: now.Add(time.Hour)}}
+			base := server.Client().Transport
+			revocations := &workerRevocationTransport{base: base, status: test.status, body: secret}
+			source := githubSourceForTestWithClient(t, server.URL, credentials, DefaultResourcePolicy(), func() time.Time { return now }, revocations)
+			_, _, err := source.Materialize(t.Context(), acquisitionRequest(execution.RepositoryTarget{
+				IntegrationID: "github-001", RepositoryID: "acme/payments", CommitSHA: commitSHA,
+			}), privateDestination(t))
+			wrongError := test.wantError && err == nil || !test.wantError && err != nil
+			if wrongError || revocations.revocations.Load() != test.wantRevocations || err != nil && strings.Contains(err.Error(), secret) {
+				t.Fatalf("error=%v revocations=%d", err, revocations.revocations.Load())
+			}
+		})
+	}
+}
+
+func TestGitHubAPISourceRevokesAllIssuedCredentialsAndBoundsRefresh(t *testing.T) {
+	now := time.Now().UTC().Truncate(time.Second)
+	credentials := &recordingCredentialSource{}
+	session := &githubCredentialSession{source: credentials, scope: validRepositoryCredentialRequest(), now: func() time.Time { return now }}
+	for index := 0; index < maxGitHubCredentialsPerRun; index++ {
+		credentials.credential = ShortLivedCredential{AccessToken: fmt.Sprintf("ghs_worker-token-%d", index), ExpiresAt: now.Add(3 * time.Minute)}
+		if _, err := session.token(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		now = now.Add(2 * time.Minute)
+	}
+	if _, err := session.token(t.Context()); err == nil || len(credentials.requests) != maxGitHubCredentialsPerRun {
+		t.Fatalf("refresh limit error=%v requests=%d", err, len(credentials.requests))
+	}
+	server := httptest.NewServer(http.NotFoundHandler())
+	defer server.Close()
+	base := server.Client().Transport
+	revocations := &workerRevocationTransport{base: base}
+	source := githubSourceForTestWithClient(t, server.URL, credentials, DefaultResourcePolicy(), func() time.Time { return now }, revocations)
+	if err := source.revokeCredentials(t.Context(), session.issued); err != nil ||
+		revocations.revocations.Load() != maxGitHubCredentialsPerRun {
+		t.Fatalf("revoke all error=%v revocations=%d", err, revocations.revocations.Load())
+	}
+}
+
+func TestGitHubAPISourceRevokesAfterCancellation(t *testing.T) {
+	now := time.Now().UTC().Truncate(time.Second)
+	ctx, cancel := context.WithCancel(t.Context())
+	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, request *http.Request) {
+		cancel()
+		<-request.Context().Done()
+	}))
+	defer server.Close()
+	credentials := &recordingCredentialSource{credential: ShortLivedCredential{AccessToken: "ghs_worker-cancel-token", ExpiresAt: now.Add(time.Hour)}}
+	revocations := &workerRevocationTransport{base: server.Client().Transport}
+	source := githubSourceForTestWithClient(t, server.URL, credentials, DefaultResourcePolicy(), func() time.Time { return now }, revocations)
+	_, _, err := source.Materialize(ctx, acquisitionRequest(execution.RepositoryTarget{
+		IntegrationID: "github-001", RepositoryID: "acme/payments", CommitSHA: strings.Repeat("a", 40),
+	}), privateDestination(t))
+	if err == nil || revocations.revocations.Load() != 1 {
+		t.Fatalf("error=%v revocations=%d", err, revocations.revocations.Load())
+	}
+}
+
+func TestGitHubAPISourceRevokesCredentialWithInvalidMetadata(t *testing.T) {
+	now := time.Now().UTC().Truncate(time.Second)
+	server := httptest.NewServer(http.NotFoundHandler())
+	defer server.Close()
+	credentials := &recordingCredentialSource{credential: ShortLivedCredential{
+		AccessToken: "ghs_worker-invalid-metadata-token", ExpiresAt: now.Add(20 * time.Second),
+	}}
+	revocations := &workerRevocationTransport{base: server.Client().Transport}
+	source := githubSourceForTestWithClient(t, server.URL, credentials, DefaultResourcePolicy(), func() time.Time { return now }, revocations)
+	_, _, err := source.Materialize(t.Context(), acquisitionRequest(execution.RepositoryTarget{
+		IntegrationID: "github-001", RepositoryID: "acme/payments", CommitSHA: strings.Repeat("a", 40),
+	}), privateDestination(t))
+	if err == nil || err.Error() != "worker GitHub source: credential broker returned unusable authority" ||
+		revocations.revocations.Load() != 1 {
+		t.Fatalf("error=%v revocations=%d", err, revocations.revocations.Load())
+	}
+}
+
+func TestGitHubAPISourceRevocationFailureDominatesProviderSubstitution(t *testing.T) {
+	now := time.Now().UTC().Truncate(time.Second)
+	commitSHA, treeSHA := strings.Repeat("a", 40), strings.Repeat("b", 40)
+	secret := "ghs_worker-priority-canary"
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+		writer.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(writer).Encode(map[string]any{"sha": strings.Repeat("c", 40), "tree": map[string]string{"sha": treeSHA}})
+	}))
+	defer server.Close()
+	credentials := &recordingCredentialSource{credential: ShortLivedCredential{AccessToken: secret, ExpiresAt: now.Add(time.Hour)}}
+	revocations := &workerRevocationTransport{base: server.Client().Transport,
+		status: func(int) int { return http.StatusServiceUnavailable }, body: secret}
+	source := githubSourceForTestWithClient(t, server.URL, credentials, DefaultResourcePolicy(), func() time.Time { return now }, revocations)
+	_, _, err := source.Materialize(t.Context(), acquisitionRequest(execution.RepositoryTarget{
+		IntegrationID: "github-001", RepositoryID: "acme/payments", CommitSHA: commitSHA,
+	}), privateDestination(t))
+	if err == nil || err.Error() != "worker GitHub source: provider credential cleanup failed" ||
+		strings.Contains(err.Error(), secret) || revocations.revocations.Load() != 2 {
+		t.Fatalf("error=%v revocations=%d", err, revocations.revocations.Load())
 	}
 }

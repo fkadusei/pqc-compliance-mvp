@@ -23,7 +23,7 @@ The local development profile may use explicit loopback transport and a private 
 - Collector, worker, controller, administrator, and broker roles remain non-interchangeable.
 - Coverage history is durable and closed; failure, missing evidence, or expiry cannot become GREEN.
 - Local tests can exercise the full control-plane and persistence lifecycle without cloud credentials.
-- The exact evaluation bearer/loopback control-plane and broker path passes one live imported-KMS GitHub run through immutable scan-job dispatch. Production mTLS transport/identity, released collector packaging, crash-safe revocation recovery, telemetry, denial/rotation/egress and worker-scan evidence remain required.
+- The exact evaluation bearer/loopback path passes one live imported-KMS GitHub observation through immutable scan-job dispatch, and ADR 0092 continues that job through worker scan and signed acceptance. Production mTLS identity, released packaging, crash uncertainty handling, managed result keys, telemetry, denial/rotation/egress and HA remain required.
 
 ## Rejected alternatives
 
