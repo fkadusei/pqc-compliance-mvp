@@ -33,6 +33,7 @@ import (
 	"github.com/example/pqcscan/internal/keyprovider/awskms"
 	"github.com/example/pqcscan/internal/keyprovider/gcpkms"
 	"github.com/example/pqcscan/internal/peeridentity"
+	"github.com/example/pqcscan/internal/runtimeprep"
 	"github.com/example/pqcscan/internal/transporttls"
 	"github.com/example/pqcscan/internal/worker"
 )
@@ -63,8 +64,11 @@ func run(ctx context.Context, args []string, output, errorOutput io.Writer) erro
 	if len(args) > 0 && args[0] == "init-development" {
 		return initDevelopment(args[1:], output, errorOutput)
 	}
+	if len(args) > 0 && args[0] == "init-runtime" {
+		return initRuntime(ctx, args[1:], output, errorOutput)
+	}
 	if len(args) == 0 || args[0] != "run" {
-		return errors.New("usage: pqcscan-worker run --config FILE | pqcscan-worker init-development --token-file FILE --signing-file FILE | pqcscan-worker version")
+		return errors.New("usage: pqcscan-worker run --config FILE | pqcscan-worker init-runtime --workspace-directory DIR --outbox-directory DIR | pqcscan-worker init-development --token-file FILE --signing-file FILE | pqcscan-worker version")
 	}
 	flags := flag.NewFlagSet("run", flag.ContinueOnError)
 	flags.SetOutput(errorOutput)
@@ -84,6 +88,21 @@ func run(ctx context.Context, args []string, output, errorOutput io.Writer) erro
 		return err
 	}
 	return runWorkerServices(ctx, supervisor, config.Health, monitor)
+}
+
+func initRuntime(ctx context.Context, args []string, output, errorOutput io.Writer) error {
+	flags := flag.NewFlagSet("init-runtime", flag.ContinueOnError)
+	flags.SetOutput(errorOutput)
+	workspace := flags.String("workspace-directory", "", "private worker workspace directory")
+	outbox := flags.String("outbox-directory", "", "private worker outbox directory")
+	if err := flags.Parse(args); err != nil || flags.NArg() != 0 || strings.TrimSpace(*workspace) == "" || strings.TrimSpace(*outbox) == "" {
+		return errors.New("usage: pqcscan-worker init-runtime --workspace-directory DIR --outbox-directory DIR")
+	}
+	if err := runtimeprep.Prepare(ctx, runtimeprep.Config{WorkspaceDirectory: *workspace, OutboxDirectory: *outbox}); err != nil {
+		return err
+	}
+	fmt.Fprintln(output, "worker runtime ready")
+	return nil
 }
 
 func initDevelopment(args []string, output, errorOutput io.Writer) error {

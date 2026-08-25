@@ -37,6 +37,8 @@ This contract covers cryptography PQCScan performs to protect its own data and a
 | Vault webhook secret custody | Provider protocol | TLS 1.3, X.509 certificate auth, and Vault KV v2 | Provider-neutral webhook resolver and explicit API adapter |
 | Release artifact trust | Provider protocol | OCI SHA-256 plus Sigstore/Cosign v3 bundle profile | Release verifier and cluster admission profile |
 
+ADR 0101 broker trust projection introduces no algorithm choice. Bundle and projected-output state use the registered SHA3-384 immutable-content profile; enrolled certificate fingerprints remain the registered SHA-384 schema 1.0.0 profile; optional CRL signature verification remains within the X.509/TLS workload profile. The deployment cannot select another digest or fall back, and a future successor must migrate bundle state and enrollment schema explicitly.
+
 The executable catalog is authoritative for code coverage and contains the complete source-file mapping and migration text.
 
 ## Known migration debt

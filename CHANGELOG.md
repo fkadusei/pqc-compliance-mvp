@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Added ADR 0101 plus source-built `pqcscan-worker init-runtime` and `pqcscan-enrollment-projector project-broker-trust` commands. Runtime preparation creates only distinct same-owner `0700` leaves and refuses unsafe existing paths. Continuous public trust enforces exact tenant/runner scope, monotonic generation/CRL, UTC freshness, optional CA-signed CRL, SHA3-384 source/output state, bounded last-known-good and terminal authority withdrawal.
+- Added strict broker trust plan/bundle schemas, examples, adversarial/restart/tamper tests, crypto-agility mappings and Architecture V57. Chart 0.4.1 remains pinned to v0.40.0 and is tested not to invoke the unreleased commands; matching release, Helm integration, durable state and live no-remount rotation remain next.
+
 - Added ADR 0100 and a disposable exact-release execution harness. The pinned v0.40.0 worker and broker images now start as separate Docker Desktop Kubernetes workloads with node-generated identities; exact runner mTLS, tenant/role denial, one broker restart, total broker outage/recovery, worker restart/re-enrollment, controlled trust remount, zero provider calls, secret-safe logs and complete application/volume/request/Secret/runtime cleanup pass under evaluation-only controls.
 - Advanced the worker chart to 0.4.1 after live execution exposed two packaging defects. Worker/broker JSON and mandatory public enrollment now use fixed-key regular `subPath` mounts accepted by the strict released loaders; optional CRL mounting is explicit. The harness preserves private workspace/outbox validation with an evaluation-only `0700` initializer. Stable trust subPaths require broker remount, so released runtime preparation and continuous validated public-trust projection remain next.
 

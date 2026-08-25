@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PQCScan Current Architecture V57</title>
+  <style>
+    :root{color-scheme:dark;--bg:#08111f;--p:#102039;--b:#35c985;--l:#f3bc4c;--n:#7f91a8;--t:#eef6ff}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:15px/1.45 system-ui}.w{max-width:1200px;margin:auto;padding:30px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:20px}.box{background:var(--p);border:1px solid #2d496c;border-radius:12px;padding:16px}.built{border-top:4px solid var(--b)}.local{border-top:4px solid var(--l)}.next{border-top:4px solid var(--n)}.flow{margin:18px 0;padding:14px;border:1px solid #3e628e;border-radius:12px;text-align:center}.guard{background:#211a0b;border-color:#78591e}.muted{color:#afbed0}.legend{display:flex;flex-wrap:wrap;gap:10px 20px;margin:16px 0;padding:12px 14px;background:#0d1b2e;border:1px solid #2d496c;border-radius:10px}.legend span{display:flex;align-items:center;gap:8px}.swatch{width:18px;height:6px;border-radius:4px;display:inline-block}.green{background:var(--b)}.yellow{background:var(--l)}.gray{background:var(--n)}@media(max-width:800px){.grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body><main class="w">
+  <h1>PQCScan Current Architecture V57</h1>
+  <p><strong>RUNTIME PREPARATION AND CONTINUOUS TRUST COMMANDS BUILT</strong></p>
+  <p class="muted">Source now replaces both ADR 0100 evaluation overlays with provider-neutral commands. The commands are cloud-free tested but are not contained in the published v0.40.0 images and are deliberately not enabled by chart 0.4.1.</p>
+  <aside class="legend" aria-label="Architecture status legend">
+    <span><i class="swatch green"></i><strong>Green border:</strong> built and repository-tested</span>
+    <span><i class="swatch yellow"></i><strong>Yellow border:</strong> locally qualified or evaluation-only boundary; externally qualified but incomplete also remains yellow</span>
+    <span><i class="swatch gray"></i><strong>Gray border:</strong> planned or next development work</span>
+  </aside>
+  <p class="muted">Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture.</p>
+  <section class="grid">
+    <article class="box built"><h2>Private runtime leaves</h2><p><code>pqcscan-worker init-runtime</code> creates or validates only two distinct same-owner <code>0700</code> leaves and never repairs unsafe existing paths.</p></article>
+    <article class="box built"><h2>Public trust projector</h2><p><code>project-broker-trust</code> converts one atomic governed bundle into regular enrollment and optional CRL files without key or Kubernetes API access.</p></article>
+    <article class="box built"><h2>Rollback state</h2><p>Generation, bundle, enrollment and CRL state use algorithm-labelled SHA3-384 digests; CRL number, freshness and output integrity remain closed.</p></article>
+  </section>
+  <div class="flow">deployment plan fixes tenant + trust domain + generation floor + CRL policy<br>→ atomic public bundle is strictly parsed and freshness checked<br>→ runner-only SPIFFE enrollment and optional CA-signed CRL are validated<br>→ CRL publishes before enrollment<br>→ public digest state persists the accepted generation/output floor<br>→ transient source loss retains exact output only inside the staleness bound<br>→ rollback, substitution, expiry or tampering withdraws authority</div>
+  <section class="grid">
+    <article class="box local"><h2>Cloud-free evidence</h2><p>Positive, replay, restart, atomic-link, CRL, rollback, role, expiry, staleness, output-tamper, path and cancellation tests pass.</p></article>
+    <article class="box local"><h2>Crypto agility</h2><p>No new profile: registered SHA3-384 content identity, SHA-384 enrollment fingerprints and X.509/TLS CRL verification remain replaceable seams.</p></article>
+    <article class="box local"><h2>Release closure</h2><p>Helm tests forbid chart 0.4.1 from invoking the new commands because pinned v0.40.0 images do not contain them.</p></article>
+  </section>
+  <section class="box guard" style="margin-top:16px"><h2>Current limitation</h2><p>Built source is not a released artifact. Production still needs authenticated bundle administration, durable generation state, signed matching images, chart integration, multi-replica/platform qualification and independent approval.</p></section>
+  <section class="grid">
+    <article class="box next"><h2>Next 1: Matching release</h2><p>Prepare, publish, sign, verify and pair-admit a version containing both new commands.</p></article>
+    <article class="box next"><h2>Next 2: Chart integration</h2><p>Add same-image init plus separate projector packaging with public-only mounts, durable state and no fallback.</p></article>
+    <article class="box next"><h2>Next 3: Live rotation</h2><p>Re-run exact images through no-remount enrollment/CRL rotation, restart, rollback, outage and cleanup before managed egress.</p></article>
+  </section>
+  <p class="muted">This is built and cloud-free tested source, not released-image or production qualification.</p>
+</main></body></html>

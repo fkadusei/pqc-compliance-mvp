@@ -1,0 +1,11 @@
+{
+  "schema_version": "1.0.0",
+  "source_bundle_file": "/run/pqcscan-public-source/broker-trust-bundle.json",
+  "enrollment_output_file": "/run/pqcscan-public/workload-identities.json",
+  "state_file": "/var/lib/pqcscan-trust-projector/projection-state.json",
+  "expected_trust_domain": "pqcscan.example",
+  "expected_organization_id": "example-org",
+  "minimum_generation": 1,
+  "require_crl": false,
+  "max_staleness_seconds": 120
+}

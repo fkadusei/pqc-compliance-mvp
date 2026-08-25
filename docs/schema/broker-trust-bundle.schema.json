@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pqcscan.example/schemas/broker-trust-bundle-1.0.0.json",
+  "title": "PQCScan broker public-trust bundle",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "generation", "issued_at", "expires_at", "organization_id", "trust_domain", "identities"],
+  "properties": {
+    "schema_version": {"const": "1.0.0"},
+    "generation": {"type": "integer", "minimum": 1},
+    "issued_at": {"type": "string", "format": "date-time"},
+    "expires_at": {"type": "string", "format": "date-time"},
+    "organization_id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$", "maxLength": 128},
+    "trust_domain": {"type": "string", "minLength": 1, "maxLength": 253},
+    "identities": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 10000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["spiffe_id", "certificate_sha384"],
+        "properties": {
+          "spiffe_id": {"type": "string", "minLength": 1, "maxLength": 1024},
+          "certificate_sha384": {"type": "string", "pattern": "^[0-9a-f]{96}$"}
+        }
+      }
+    },
+    "client_ca_pem": {"type": "string", "minLength": 1, "maxLength": 2097152},
+    "client_crl_pem": {"type": "string", "minLength": 1, "maxLength": 2097152}
+  },
+  "dependentRequired": {
+    "client_ca_pem": ["client_crl_pem"],
+    "client_crl_pem": ["client_ca_pem"]
+  }
+}
