@@ -2,8 +2,8 @@
 
 This directory contains three deliberately separate Helm charts:
 
-- `pqcscan-worker` installs the namespaced worker workload, service account, durable outbox claim, and fail-closed network policy.
-- `pqcscan-worker-admission` installs cluster-scoped, role-specific signature policies for worker, worker credential-broker, controller, collector, and collector-broker release identities. The worker credential-broker policy is bound to `pqcscan-credential-broker`, its dedicated release workflow, and the shared read-only worker registry credential. This is admission authority only; the worker chart does not yet package the broker sidecar or its socket/identity/egress boundary.
+- `pqcscan-worker` installs the worker and worker credential broker as separate Deployments and ServiceAccounts, a broker-only internal Service, three distinct CSI identity handoffs, a durable worker outbox claim, broker disruption budget, and fail-closed per-workload network policy. They are never sidecars.
+- `pqcscan-worker-admission` installs cluster-scoped, role-specific signature policies for worker, worker credential-broker, controller, collector, and collector-broker release identities. The worker credential-broker policy is bound to `pqcscan-credential-broker`, its dedicated release workflow, and the shared read-only worker registry credential. This remains admission authority only.
 - `pqcscan-discovery-workloads` installs separate multi-replica collector and scheduled-discovery controller Deployments, identities, disruption budgets, and fail-closed network policies.
 
 The split is an administrative and security boundary. A workload administrator can manage the worker without receiving authority to change cluster-wide admission policy. A cluster security administrator can review and install the admission policy independently. The Sigstore policy-controller itself is not bundled: its images, RBAC, webhook availability, upgrades, recovery, registry behavior, and trust roots require a separately qualified production distribution.
@@ -25,7 +25,10 @@ The tests lint both charts, render standard Kubernetes and OpenShift profiles, r
 Before installation, the target environment must provide:
 
 - an existing `pqcscan-worker-config` ConfigMap containing reviewed worker configuration;
+- an existing `pqcscan-worker-credential-broker-config` ConfigMap containing reviewed broker schema 5.0.0 configuration;
+- an existing `pqcscan-worker-credential-broker-public-trust` ConfigMap containing only the exact public runner enrollment registry and optional public CRL;
 - exactly one private-registry pull Secret named `pqcscan-worker-registry`;
+- three distinct, operator-created Secrets Store CSI provider classes named `pqcscan-worker-client-identity`, `pqcscan-worker-broker-client-identity`, and `pqcscan-worker-broker-server-identity`; they must project the reviewed runner-client, broker-control-plane-client, and broker-server files without creating Kubernetes Secrets;
 - an approved `pqcscan-sandbox` RuntimeClass that supplies process, syscall, and no-execute workspace isolation;
 - an encrypted `pqcscan-encrypted` StorageClass for the durable outbox;
 - a labelled control-plane namespace and `pqcscan-api` pods reachable only on TCP 8443;
@@ -33,7 +36,9 @@ Before installation, the target environment must provide:
 - approved immutable controller, collector, and collector-broker image digests, reviewed ConfigMaps, and separate CSI identities that deliver exact mTLS files without embedding key bodies in Helm values;
 - a separately governed collector credential broker plus site-specific destination-authenticated GitHub/DNS egress. The default discovery policy does not permit public-provider egress.
 
-The charts do not create credentials, private keys, broad provider egress, custom SecurityContextConstraints, cluster roles, a policy controller, or a control plane. Provider, DNS, KMS, certificate, identity, and metadata egress must be added through separately reviewed site-specific policy.
+For release name `pqcscan` in namespace `pqcscan-worker`, the internal broker DNS name is `pqcscan-pqcscan-credential-broker.pqcscan-worker.svc`. The worker schema-2 configuration must use that exact HTTPS origin, TLS server name, and reviewed broker-server SPIFFE ID. Broker schema 5.0.0 must listen on `0.0.0.0:8445` with explicit non-loopback approval and paths matching the separate client, server, and public-trust mounts. Helm does not generate or rewrite either configuration because tenant, SPIFFE, provider and key authority belong to authenticated operations.
+
+The charts do not create credentials, private keys, cloud IAM bindings, broad provider egress, custom SecurityContextConstraints, cluster roles, a policy controller, or a control plane. DNS is limited to the platform DNS pods; worker-to-broker, broker ingress, and both control-plane paths are selector/port bound. GitHub, KMS, metadata and public-provider egress remain denied until separately reviewed site-specific policy is added.
 
 The discovery chart intentionally has no default image digests and refuses to render until all three role digests are supplied. It fixes each repository to its role, uses two replicas and one-disruption budgets, and keeps the controller, collector, and broker on separate service accounts and certificate-provider references. The broker mounts independent server-only and client-only identities and exposes only an internal collector-facing mTLS Service; provider egress remains denied. Separate enforce-mode admission policies bind controller, collector, and broker to exact digest-form repository globs; the collector prefix cannot match the broker. The fixed `pqcscan-discovery-registry` Secret is used as an image pull secret and never mounted. Multiple controller replicas rely on the existing serializable reconciliation transaction, not a second leader-election authority. Rendering proves package structure only; it does not prove broker image publication/admission, issuance, CNI behavior, provider access, failover, or recovery.
 
@@ -44,7 +49,9 @@ Render the standard Kubernetes profile:
 ```bash
 .cache/tools/helm-v3.21.4/$(go env GOOS)-$(go env GOARCH)/helm template \
   pqcscan deploy/helm/pqcscan-worker \
-  --namespace pqcscan-worker
+  --namespace pqcscan-worker \
+  --set-string image.digest=sha256:<verified-command-capable-worker-digest> \
+  --set-string broker.image.digest=sha256:<verified-command-capable-broker-digest>
 ```
 
 Render the OpenShift-compatible profile:
@@ -53,6 +60,8 @@ Render the OpenShift-compatible profile:
 .cache/tools/helm-v3.21.4/$(go env GOOS)-$(go env GOARCH)/helm template \
   pqcscan deploy/helm/pqcscan-worker \
   --namespace pqcscan-worker \
+  --set-string image.digest=sha256:<verified-command-capable-worker-digest> \
+  --set-string broker.image.digest=sha256:<verified-command-capable-broker-digest> \
   -f deploy/helm/pqcscan-worker/values-openshift.yaml
 ```
 
@@ -62,7 +71,9 @@ Install the worker after all prerequisites exist:
 
 ```bash
 helm upgrade --install pqcscan deploy/helm/pqcscan-worker \
-  --namespace pqcscan-worker
+  --namespace pqcscan-worker \
+  --set-string image.digest=sha256:<verified-command-capable-worker-digest> \
+  --set-string broker.image.digest=sha256:<verified-command-capable-broker-digest>
 ```
 
 Render discovery workloads with reviewed image digests:
@@ -71,7 +82,8 @@ Render discovery workloads with reviewed image digests:
 helm template pqcscan-discovery deploy/helm/pqcscan-discovery-workloads \
   --namespace pqcscan-discovery \
   --set-string controller.image.digest=sha256:<verified-controller-digest> \
-  --set-string collector.image.digest=sha256:<verified-collector-digest>
+  --set-string collector.image.digest=sha256:<verified-collector-digest> \
+  --set-string broker.image.digest=sha256:<verified-collector-broker-digest>
 ```
 
 The default discovery identity mode remains the opaque Secrets Store CSI handoff. To render the closed node-generated certificate mode, provide an operator-created external issuer and exact organization identity:
@@ -81,6 +93,7 @@ helm template pqcscan-discovery deploy/helm/pqcscan-discovery-workloads \
   --namespace pqcscan-discovery \
   --set-string controller.image.digest=sha256:<verified-controller-digest> \
   --set-string collector.image.digest=sha256:<verified-collector-digest> \
+  --set-string broker.image.digest=sha256:<verified-collector-broker-digest> \
   --set identity.mode=certManagerCSI \
   --set identity.certManager.issuerName=pqcscan-external-pki \
   --set identity.certManager.organizationID=<organization-id>
@@ -88,7 +101,7 @@ helm template pqcscan-discovery deploy/helm/pqcscan-discovery-workloads \
 
 This mode creates role-specific request and approval RBAC but no issuer, trust bundle, Certificate, Secret, or key body. It requires cert-manager with automatic approval disabled, cert-manager CSI token requests, and approver-policy. It deliberately refuses the OpenShift profile until file ownership and SCC behavior are independently qualified.
 
-The default worker image is the independently verified and locally admitted `v0.39.0` multi-architecture digest. Changing the repository is forbidden by schema; changing the digest requires a lowercase immutable SHA-256 digest and remains subject to admission verification. The worker credential-broker digest is separately verified/admitted but is not a workload value until the secure co-location contract is implemented.
+Worker and broker digest defaults are deliberately empty. The admitted `v0.39.0` pair predates executable remote-mTLS command schemas and must not be substituted. After one matching command-capable release passes independent verification and pair admission, provide both exact lowercase SHA-256 digests together. Each repository remains fixed to its role by schema. The broker has two replicas, one-disruption availability, topology spread, TCP process probes, a distinct ServiceAccount, independent client/server identity mounts and no worker container or outbox access. Rendering proves package structure only; no released image has run as an application workload.
 
 ## OpenShift scope and limitations
 
@@ -98,4 +111,4 @@ Successful rendering is not OpenShift qualification. A real supported OpenShift 
 
 ## Production status
 
-This is a production-oriented packaging foundation, not a production-readiness claim. Remaining gates include a fully immutable policy-controller distribution, high availability and recovery drills, Kubernetes and OpenShift live qualification, exact provider/DNS/KMS egress overlays, air-gapped registry and Sigstore trust, release rollback/upgrade tests, and independent production approval.
+This is a production-oriented packaging foundation, not a production-readiness claim. Remaining gates include external cloud-IAM binding, managed result/App custody, exact GitHub/KMS egress overlays, released-image execution, broker/worker restart and cleanup recovery, a fully immutable policy-controller distribution, Kubernetes and OpenShift live qualification, air-gapped registry and Sigstore trust, release rollback/upgrade tests, and independent production approval.

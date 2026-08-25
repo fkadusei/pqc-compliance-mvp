@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted as built and locally qualified through a generated-certificate command harness. Exact runner-role authentication, tenant/runner request binding, strict HTTPS client behavior, independent client and server SPIFFE pinning, cleanup pre-authentication, versioned no-fallback command schemas, a bounded TCP listener, hot reload and adversarial/race tests are implemented. No Kubernetes broker Deployment, ServiceAccount, Service, NetworkPolicy, workload certificate mount, managed KMS/provider execution or released-image application execution is implemented by this slice.
+Accepted as built and locally qualified through a generated-certificate command harness. Exact runner-role authentication, tenant/runner request binding, strict HTTPS client behavior, independent client and server SPIFFE pinning, cleanup pre-authentication, versioned no-fallback command schemas, a bounded TCP listener, hot reload and adversarial/race tests are implemented. ADR 0098 now supplies separately render-qualified Kubernetes Deployments, ServiceAccounts, internal Service, NetworkPolicies and three CSI identity handoffs. Managed IAM/keys/provider execution and released-image application execution remain open.
 
 ## Context
 
@@ -38,7 +38,7 @@ The scanner, repository target, provider event, browser and AI cannot select tra
 
 ## Deployment implications
 
-The future Kubernetes package must create a separate broker Deployment/ServiceAccount and internal TLS Service, not a sidecar. It must mount independent worker-client, broker-server and broker-control-plane-client identities; enforce exact server DNS/SPIFFE names; use distinct cloud IAM roles for result signing versus App signing; and apply separate NetworkPolicies for worker and broker egress. The broker Service must not be public.
+The Kubernetes package creates a separate broker Deployment/ServiceAccount and internal TLS Service, not a sidecar. It mounts independent worker-client, broker-server and broker-control-plane-client CSI handoffs, preserves exact server DNS/SPIFFE configuration, and applies separate default-deny worker/broker policies. Provider-specific distinct cloud IAM plus GitHub/KMS egress remain external reviewed overlays; the broker Service is ClusterIP-only.
 
 OpenShift can use platform-assigned UIDs because remote mTLS replaces the cross-Pod UID assertion. Same-host OpenShift/Windows transports remain separate work and cannot fall back from missing peer enforcement.
 
@@ -47,7 +47,7 @@ OpenShift can use platform-assigned UIDs because remote mTLS replaces the cross-
 - Kubernetes can preserve network, workload-identity and KMS authority separation between scanner and broker.
 - Same-host/on-premises deployments retain the smaller Unix-socket contract.
 - The broker gains a second explicit transport boundary and therefore a larger configuration and qualification matrix.
-- The remote broker is executable with local generated certificates, but remains unqualified as a released Kubernetes workload until deployment, identity, network and managed-custody wiring are added.
+- The remote broker is executable with local generated certificates and render-qualified as a separate workload, but remains unqualified as a released Kubernetes application until external identities, IAM, network enforcement and managed custody are exercised.
 - No new cryptographic algorithm is introduced; the existing registered TLS/workload certificate profiles remain authoritative.
 
 ## Rejected alternatives

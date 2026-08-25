@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted as built, published and locally provenance-admitted for the exact `v0.39.0` development profile. Release run `32810630543` published `ghcr.io/fkadusei/pqcscan-credential-broker@sha256:ca906c58f86f5700c3fa5ca72712db3bd0d0baa3938c0d0761eda535238f40b0` from commit `cc8cf6d2585396ceda36163f60820e17869cebcd`; workflow and independent Cosign verification passed, and Docker Desktop admitted it only with the exact worker digest while denying unavailable substitutions and an unrelated repository. No application workload executed. Worker/broker co-location, socket preparation, workload identity, managed signing custody, provider/KMS egress and production qualification remain open.
+Accepted as built, published and locally provenance-admitted for the exact `v0.39.0` development profile. Release run `32810630543` published `ghcr.io/fkadusei/pqcscan-credential-broker@sha256:ca906c58f86f5700c3fa5ca72712db3bd0d0baa3938c0d0761eda535238f40b0` from commit `cc8cf6d2585396ceda36163f60820e17869cebcd`; workflow and independent Cosign verification passed, and Docker Desktop admitted it only with the exact worker digest while denying unavailable substitutions and an unrelated repository. This release predates the executable remote-mTLS schemas. ADR 0098 therefore leaves pair-chart digests empty pending a matching command-capable release. No application workload executed; external identity/IAM, managed signing custody, provider/KMS egress and production qualification remain open.
 
 ## Context
 
@@ -33,9 +33,9 @@ Image admission proves only release provenance for one immutable executable. It 
 
 Missing tag protection, mismatched source version, commit outside `main`, mutable reference, wrong repository/workflow/role, unpinned action, invalid signature, unavailable bundle or policy-controller failure closes release or admission. There is no static signing-key fallback, manual release trigger, `latest` publication, audit-only admission or repository-prefix authority.
 
-## Runtime packaging left open
+## Runtime packaging progression
 
-This ADR deliberately does not place the broker beside the worker. A later slice must define and test:
+This ADR deliberately does not place the broker beside the worker. ADR 0098 now defines separate Kubernetes Deployments, ServiceAccounts, CSI handoffs, internal Service and default-deny policies, but refuses the remote-incompatible v0.39.0 pair. A matching release plus the following execution and non-Kubernetes qualifications remain:
 
 - separate worker and broker UIDs with one dedicated socket-access primary group on platforms that support the Unix peer contract;
 - secure creation and ownership of the private socket directory without a privileged application container;
@@ -45,12 +45,12 @@ This ADR deliberately does not place the broker beside the worker. A later slice
 - OpenShift behavior where platform-assigned IDs cannot silently weaken peer authentication; and
 - restart, termination, node-loss, cleanup uncertainty and recovery behavior using the released digests.
 
-The image is now a verified/admitted release artifact, but until that package and its live execution evidence exist it is not released worker execution or production qualification.
+The image is a verified/admitted historical release artifact, but it is not selected by the command-capable pair chart; until a matching release and live execution evidence exist it is not released worker execution or production qualification.
 
 ## Consequences
 
 - Every token-bearing executable now has a defined role-specific supply-chain path.
-- Future worker packaging can pin both worker and credential-broker digests without inventing release authority.
+- Worker chart 0.3.0 requires both worker and credential-broker digests without inventing release authority and refuses default rendering until a compatible pair is available.
 - A new protected workflow identity and GHCR package must be governed and qualified at the next approved version tag.
 - The artifact increases the release/admission matrix but does not broaden runtime authority.
 - OpenShift and Windows packaging remain explicitly unresolved rather than falling back to weaker local-peer identity.

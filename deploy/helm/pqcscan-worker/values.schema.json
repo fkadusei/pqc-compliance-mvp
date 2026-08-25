@@ -8,6 +8,8 @@
     "image",
     "imagePullSecrets",
     "config",
+    "broker",
+    "identity",
     "runtimeClassName",
     "storage"
   ],
@@ -69,6 +71,80 @@
       "required": ["existingConfigMap"],
       "properties": {
         "existingConfigMap": {
+          "type": "string",
+          "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$",
+          "maxLength": 63
+        }
+      }
+    },
+    "broker": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["replicas", "image", "config", "publicTrust", "service"],
+      "properties": {
+        "replicas": {"type": "integer", "minimum": 2, "maximum": 10},
+        "image": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["repository", "digest", "pullPolicy"],
+          "properties": {
+            "repository": {"type": "string", "const": "ghcr.io/fkadusei/pqcscan-credential-broker"},
+            "digest": {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$",
+              "not": {"const": "sha256:0000000000000000000000000000000000000000000000000000000000000000"}
+            },
+            "pullPolicy": {"type": "string", "enum": ["IfNotPresent", "Always"]}
+          }
+        },
+        "config": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["existingConfigMap"],
+          "properties": {
+            "existingConfigMap": {
+              "type": "string",
+              "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$",
+              "maxLength": 63
+            }
+          }
+        },
+        "publicTrust": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["existingConfigMap"],
+          "properties": {
+            "existingConfigMap": {
+              "type": "string",
+              "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$",
+              "maxLength": 63
+            }
+          }
+        },
+        "service": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["port"],
+          "properties": {"port": {"type": "integer", "const": 8445}}
+        }
+      }
+    },
+    "identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["workerClientSecretProviderClass", "brokerClientSecretProviderClass", "brokerServerSecretProviderClass"],
+      "properties": {
+        "workerClientSecretProviderClass": {
+          "type": "string",
+          "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$",
+          "maxLength": 63
+        },
+        "brokerClientSecretProviderClass": {
+          "type": "string",
+          "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$",
+          "maxLength": 63
+        },
+        "brokerServerSecretProviderClass": {
           "type": "string",
           "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$",
           "maxLength": 63
