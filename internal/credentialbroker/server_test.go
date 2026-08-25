@@ -3,6 +3,7 @@ package credentialbroker
 import (
 	"bytes"
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -23,6 +24,7 @@ type fakeCredentialSource struct {
 	once       sync.Once
 	revokeErr  error
 	revoked    []string
+	calls      int
 }
 
 func (source *fakeCredentialSource) RevokeCredential(_ context.Context, token string) error {
@@ -31,6 +33,7 @@ func (source *fakeCredentialSource) RevokeCredential(_ context.Context, token st
 }
 
 func (source *fakeCredentialSource) Credential(ctx context.Context, _ providerauth.RepositoryCredentialRequest) (providerauth.ShortLivedCredential, error) {
+	source.calls++
 	if source.started != nil {
 		source.once.Do(func() { close(source.started) })
 		select {
@@ -40,6 +43,12 @@ func (source *fakeCredentialSource) Credential(ctx context.Context, _ providerau
 		}
 	}
 	return source.credential, source.err
+}
+
+type workerPeerFunc func(context.Context, *tls.ConnectionState) (string, string, error)
+
+func (function workerPeerFunc) AuthenticateWorker(ctx context.Context, state *tls.ConnectionState) (string, string, error) {
+	return function(ctx, state)
 }
 
 type recordingAuditSink struct {
@@ -138,6 +147,77 @@ func TestBrokerHandlerReturnsAuditedCredentialWithSecurityHeaders(t *testing.T) 
 	}
 	if len(audit.events) != 1 || audit.events[0].RepositoryID != "acme/payments" || !audit.events[0].ExpiresAt.Equal(now.Add(30*time.Minute)) || audit.events[0].LeaseID != "lease-001" {
 		t.Fatalf("audit=%+v", audit.events)
+	}
+}
+
+func TestAuthenticatedBrokerBindsMTLSRunnerBeforeLeaseOrIssuer(t *testing.T) {
+	now := time.Date(2026, 8, 25, 12, 0, 0, 0, time.UTC)
+	credential := providerauth.ShortLivedCredential{AccessToken: "ghs_worker-mtls-canary", ExpiresAt: now.Add(time.Hour)}
+	for name, testCase := range map[string]struct {
+		organizationID string
+		runnerID       string
+		peerErr        error
+		wantStatus     int
+		wantCalls      int
+	}{
+		"exact runner":               {organizationID: "org-001", runnerID: "runner-001", wantStatus: http.StatusOK, wantCalls: 1},
+		"wrong tenant":               {organizationID: "org-other", runnerID: "runner-001", wantStatus: http.StatusForbidden},
+		"wrong runner":               {organizationID: "org-001", runnerID: "runner-other", wantStatus: http.StatusForbidden},
+		"missing transport identity": {peerErr: errors.New("private-peer-canary"), wantStatus: http.StatusUnauthorized},
+	} {
+		t.Run(name, func(t *testing.T) {
+			source := &fakeCredentialSource{credential: credential}
+			handler, err := NewAuthenticatedBrokerHandler(source, fakeLeaseAuthorizer{expiresAt: now.Add(5 * time.Minute)},
+				&recordingAuditSink{}, workerPeerFunc(func(context.Context, *tls.ConnectionState) (string, string, error) {
+					return testCase.organizationID, testCase.runnerID, testCase.peerErr
+				}), func() time.Time { return now }, 1)
+			if err != nil {
+				t.Fatal(err)
+			}
+			request := httptest.NewRequest(http.MethodPost, "/v1/repository-credentials", bytes.NewReader(validBrokerBody(t)))
+			request.Header.Set("Content-Type", "application/json")
+			request.TLS = &tls.ConnectionState{}
+			response := httptest.NewRecorder()
+			handler.ServeHTTP(response, request)
+			if response.Code != testCase.wantStatus || source.calls != testCase.wantCalls {
+				t.Fatalf("status=%d calls=%d body=%s", response.Code, source.calls, response.Body.String())
+			}
+			if strings.Contains(response.Body.String(), "private-peer-canary") {
+				t.Fatal("peer authentication error leaked")
+			}
+		})
+	}
+	if _, err := NewAuthenticatedBrokerHandler(&fakeCredentialSource{}, fakeLeaseAuthorizer{}, &recordingAuditSink{}, nil,
+		time.Now, 1); err == nil {
+		t.Fatal("authenticated broker accepted missing peer authenticator")
+	}
+}
+
+func TestAuthenticatedBrokerRejectsCleanupBeforeTokenOrProviderUse(t *testing.T) {
+	now := time.Date(2026, 8, 25, 12, 0, 0, 0, time.UTC)
+	source := &fakeCredentialSource{}
+	handler, err := NewAuthenticatedBrokerHandler(source, fakeLeaseAuthorizer{expiresAt: now.Add(5 * time.Minute)},
+		&recordingAuditSink{}, workerPeerFunc(func(context.Context, *tls.ConnectionState) (string, string, error) {
+			return "", "", errors.New("private-cleanup-peer-canary")
+		}), func() time.Time { return now }, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err := json.Marshal(providerauth.RepositoryCredentialCleanupRequest{
+		SchemaVersion: providerauth.RepositoryCredentialLifecycleSchemaVersion,
+		CredentialID:  "credential-" + strings.Repeat("a", 96), AccessToken: "ghs_cleanup-mtls-canary",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := httptest.NewRequest(http.MethodPost, "/v1/repository-credential-cleanups", bytes.NewReader(body))
+	request.Header.Set("Content-Type", "application/json")
+	request.TLS = &tls.ConnectionState{}
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusUnauthorized || len(source.revoked) != 0 ||
+		strings.Contains(response.Body.String(), "cleanup-mtls-canary") || strings.Contains(response.Body.String(), "private-cleanup") {
+		t.Fatalf("status=%d revoked=%d body=%s", response.Code, len(source.revoked), response.Body.String())
 	}
 }
 

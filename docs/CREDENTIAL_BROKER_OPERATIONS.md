@@ -15,6 +15,8 @@ make build-credential-broker
 
 ADR 0096 adds the broker's role-specific OCI release and admission contract. Release `v0.39.0` published `ghcr.io/fkadusei/pqcscan-credential-broker@sha256:ca906c58f86f5700c3fa5ca72712db3bd0d0baa3938c0d0761eda535238f40b0`; its workflow and `make verify-worker-broker-image` passed exact identity/claim verification, and pair admission passed with the corresponding worker digest. The worker Helm chart does not yet create the broker sidecar, private socket directory, separate UID/GID, mTLS mount or KMS/GitHub egress, and no application workload executed the image.
 
+ADR 0097 changes the Kubernetes direction from sidecar to a separate broker workload. `NewAuthenticatedBrokerHandler` plus `MTLSWorkerPeerAuthenticator` accepts only exact enrolled runner certificates before body reads and compares certificate tenant/runner with issuance authority. The strict remote worker client requires an injected mTLS transport and has no Unix, plaintext or bearer fallback. These are package contracts only; `pqcscan-credential-broker run` still listens on its authenticated Unix socket until a separately reviewed command schema and TLS listener are implemented.
+
 Create a dedicated private runtime directory for the socket and protect the GitHub-generated App private key. Same-user local development may use `0700`. Production should run the worker and broker as different non-root UIDs with one dedicated primary group used only for this socket; the directory is group-traverse-only and the broker creates the socket as `0660`:
 
 ```bash

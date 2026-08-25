@@ -153,6 +153,7 @@ var currentCatalog = Catalog{SchemaVersion: SchemaVersion, UseCases: []UseCase{
 			{ID: "ECDSA-P384-SHA384", State: StateDeploymentActive, Standard: "FIPS 186-5 and RFC 8446", Role: "current workload certificate profile"}},
 		SourceFiles: []string{"cmd/pqcscan-api/main.go", "cmd/pqcscan-collector-broker/main.go", "internal/controlplane/mtls.go",
 			"internal/controlplane/mtls_lifecycle.go", "internal/credentialbroker/collector.go", "internal/credentialbroker/collector_peer.go",
+			"internal/credentialbroker/server.go", "internal/credentialbroker/worker_peer.go",
 			"internal/transporttls/config.go", "internal/transporttls/lifecycle.go", "internal/transporttls/preflight.go", "internal/transporttls/revocation.go"},
 		CryptoImports:   transportImports,
 		UnknownBehavior: "fail-closed", Fallback: "none",

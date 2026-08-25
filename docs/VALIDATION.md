@@ -1,5 +1,13 @@
 # Validation Record
 
+## Unreleased separate-workload worker credential-broker mTLS contract — 2026-08-25
+
+Security review rejected the initially proposed same-Pod sidecar layout: Kubernetes NetworkPolicy cannot isolate containers within one Pod, and ordinary cloud workload identity is Pod/ServiceAccount scoped. Co-location could therefore expose App-signing KMS authority or broker egress to a compromised scanner. ADR 0097 selects a separate broker workload and mutually authenticated TLS for Kubernetes while preserving kernel-authenticated Unix transport for same-host profiles.
+
+`MTLSWorkerPeerAuthenticator` accepts only one exact enrolled runner role. `NewAuthenticatedBrokerHandler` authenticates TLS state before body reads/concurrency use, binds certificate organization and runner to immutable issuance authority before control-plane/provider access, and authenticates cleanup before token parsing/revocation. `HTTPWorkerCredentialBroker` requires HTTPS except explicit loopback tests, injected authenticated transport, bounded timeouts/bodies, exact paths/media/JSON, redirect refusal and complete credential ID/token/expiry validation. It sends no bearer authority and exposes only generic errors.
+
+Focused and race-enabled tests passed for runner acceptance; collector, broker, mixed-role and transport denial; tenant/runner substitution before lease/issuer use; cleanup denial before provider/token use; unsafe URL/path/query/userinfo/plaintext rejection; unknown/invalid response rejection; exact issuance/cleanup exchange; and error/token canaries. `make test-local`, `make test-workload-identity`, `make test-signing-custody`, `make test-platform-builds`, `make test-governance`, race tests, `go vet ./...`, `go mod tidy -diff`, formatting and `git diff --check` passed. No command schema, listening TLS service, workload certificate, Kubernetes Deployment/Service, cloud identity, KMS/GitHub egress, provider credential or database migration was added.
+
 ## Version 0.39.0 release and local provenance admission — 2026-08-25
 
 After PR 88 passed required CI in 5m7s and merged, authorized maintainer tag `v0.39.0` was created at exact commit `cc8cf6d2585396ceda36163f60820e17869cebcd`. GitHub reported that the maintainer bypassed the generic restricted-tag creation rule; preflight separately retained the active immutable-tag and maintainer-only tag-authority rules plus the `worker-image-release` environment's sole `v*.*.*` tag policy. No branch or manual release path was used.
