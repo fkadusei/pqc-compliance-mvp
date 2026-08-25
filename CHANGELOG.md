@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.39.0 - 2026-08-25
+
 - Added the worker-side credential-broker OCI supply-chain contract under ADR 0096: a minimal non-root image, dedicated tag-only `worker-image-release` workflow, AMD64/ARM64 SBOM/provenance, keyless Cosign v3 `credential-broker` claim, exact verifier, separate worker-broker admission policy, pair-only live-harness input and wrong-repository/workflow/role/mutable-reference tests. Added Current Architecture V49. The image builds locally but no digest is published, signed, admitted, packaged or executed.
 - Accepted explicit dual credential-recovery profiles in ADR 0095: secret-free expiry quarantine remains the only built/default behavior, encrypted recovery is a reserved unselectable future profile, and each future issuance binds one immutable server-governed profile with no blending or fallback. Documented the separate custody-store/reconciler seam, migration and crypto-agility requirements, pre-seal crash limitation, provider/deployment qualification matrix and Current Architecture V48. No runtime field, token/ciphertext store, encryption key, adapter, API, migration or provider access was added.
 - Added collector credential parity for the secret-free revocation lifecycle: forced-RLS migration 025, AUTHORIZED before provider access, ISSUED fingerprint/expiry before delivery, four-record exact-run ceiling, cross-run repository quarantine, broker-owned fingerprint-preauthorized GitHub cleanup, CLEANUP_CONFIRMED/NOT_ISSUED audit, strict API contracts, and failure-closed observation gating. The exact KMS/GitHub collector gate retained the three-event lifecycle with no token canary and completed observation/dispatch. Added ADR 0094 and Current Architecture V47; the encrypted-custody decision remains.

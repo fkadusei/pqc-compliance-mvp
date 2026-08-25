@@ -240,8 +240,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** worker credential-broker OCI release, exact verification and admission contract built",
-		"**Immediate next slice:** publish and independently verify the worker/credential-broker pair",
+		"**Current development edge:** `v0.39.0` release candidate prepared",
+		"**Immediate next slice:** after release-candidate CI and merge, create the authorized immutable `v0.39.0` tag",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
