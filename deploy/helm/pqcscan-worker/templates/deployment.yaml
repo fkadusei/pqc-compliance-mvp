@@ -106,11 +106,33 @@ spec:
             name: {{ .Values.config.existingConfigMap | quote }}
             defaultMode: 0440
         - name: workload-identity
+          {{- if eq .Values.identity.mode "certManagerCSI" }}
+          csi:
+            driver: csi.cert-manager.io
+            readOnly: true
+            volumeAttributes:
+              csi.cert-manager.io/issuer-name: {{ .Values.identity.certManager.issuerName | quote }}
+              csi.cert-manager.io/issuer-kind: {{ .Values.identity.certManager.issuerKind | quote }}
+              csi.cert-manager.io/issuer-group: {{ .Values.identity.certManager.issuerGroup | quote }}
+              csi.cert-manager.io/uri-sans: {{ printf "spiffe://%s/organizations/%s/runners/%s" .Values.identity.certManager.trustDomain .Values.identity.certManager.organizationID .Values.identity.workerSubject | quote }}
+              csi.cert-manager.io/key-algorithm: ECDSA
+              csi.cert-manager.io/key-size: "384"
+              csi.cert-manager.io/key-encoding: PKCS8
+              csi.cert-manager.io/key-usages: "client auth"
+              csi.cert-manager.io/duration: {{ .Values.identity.certManager.duration | quote }}
+              csi.cert-manager.io/renew-before: {{ .Values.identity.certManager.renewBefore | quote }}
+              csi.cert-manager.io/reuse-private-key: "false"
+              csi.cert-manager.io/certificate-file: tls.crt
+              csi.cert-manager.io/privatekey-file: tls.key
+              csi.cert-manager.io/ca-file: ca.crt
+              csi.cert-manager.io/fs-group: "65532"
+          {{- else }}
           csi:
             driver: secrets-store.csi.k8s.io
             readOnly: true
             volumeAttributes:
               secretProviderClass: {{ .Values.identity.workerClientSecretProviderClass | quote }}
+          {{- end }}
         - name: temporary
           emptyDir:
             medium: Memory

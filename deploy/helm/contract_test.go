@@ -9,7 +9,7 @@ import (
 
 func TestWorkerChartKeepsFailClosedDefaults(t *testing.T) {
 	chart := readHelmFile(t, "pqcscan-worker", "Chart.yaml")
-	for _, required := range []string{"version: 0.3.1", `appVersion: "0.40.0"`, `artifacthub.io/containsSecurityUpdates: "true"`} {
+	for _, required := range []string{"version: 0.4.0", `appVersion: "0.40.0"`, `artifacthub.io/containsSecurityUpdates: "true"`} {
 		if !strings.Contains(chart, required) {
 			t.Errorf("worker chart metadata is missing %q", required)
 		}
@@ -29,6 +29,12 @@ func TestWorkerChartKeepsFailClosedDefaults(t *testing.T) {
 		"workerClientSecretProviderClass: pqcscan-worker-client-identity",
 		"brokerClientSecretProviderClass: pqcscan-worker-broker-client-identity",
 		"brokerServerSecretProviderClass: pqcscan-worker-broker-server-identity",
+		"mode: secretsStore",
+		"workerSubject: worker-001",
+		"brokerSubject: credential-broker-001",
+		"brokerServerIssuerName: \"\"",
+		"duration: 1h",
+		"renewBefore: 20m",
 		"runtimeClassName: pqcscan-sandbox",
 		"className: pqcscan-encrypted",
 	} {
@@ -80,9 +86,63 @@ func TestWorkerChartSchemaClosesSecurityValues(t *testing.T) {
 		`"maxItems": 1`,
 		`"enum": ["kubernetes", "openshift"]`,
 		`"minimum": 2`, `"const": 8445`,
+		`"enum": ["secretsStore", "certManagerCSI"]`,
+		`"const": "cert-manager.io"`,
 	} {
 		if !strings.Contains(schema, required) {
 			t.Errorf("worker values schema is missing %q", required)
+		}
+	}
+}
+
+func TestWorkerCertManagerIdentityModeIsRoleBound(t *testing.T) {
+	worker := readHelmFile(t, "pqcscan-worker", "templates", "deployment.yaml")
+	broker := readHelmFile(t, "pqcscan-worker", "templates", "broker-deployment.yaml")
+	policy := readHelmFile(t, "pqcscan-worker", "templates", "certificate-request-policies.yaml")
+	helper := readHelmFile(t, "pqcscan-worker", "templates", "_helpers.tpl")
+	for _, content := range []string{worker, broker} {
+		for _, required := range []string{
+			"driver: csi.cert-manager.io", "csi.cert-manager.io/key-algorithm: ECDSA",
+			"csi.cert-manager.io/key-size: \"384\"", "csi.cert-manager.io/reuse-private-key: \"false\"",
+			"csi.cert-manager.io/certificate-file: tls.crt", "csi.cert-manager.io/privatekey-file: tls.key",
+			"csi.cert-manager.io/ca-file: ca.crt", "csi.cert-manager.io/fs-group: \"65532\"",
+		} {
+			if !strings.Contains(content, required) {
+				t.Errorf("worker cert-manager CSI contract missing %q", required)
+			}
+		}
+	}
+	for _, required := range []string{
+		"/runners/", "/credential-brokers/", "csi.cert-manager.io/key-usages: \"client auth\"",
+		"csi.cert-manager.io/key-usages: \"server auth\"", "csi.cert-manager.io/dns-names:",
+	} {
+		if !strings.Contains(worker+broker, required) {
+			t.Errorf("worker role identity contract missing %q", required)
+		}
+	}
+	for _, required := range []string{
+		"kind: CertificateRequestPolicy", "resources: [\"certificaterequests\"]", "verbs: [\"create\"]",
+		"resources: [\"certificaterequestpolicies\"]", "verbs: [\"use\"]", "cr.username",
+		"isCA: false", "usages: [\"client auth\"]", "usages: [\"server auth\"]",
+		"privateKey: {algorithm: ECDSA, minSize: 384, maxSize: 384}", "$brokerDNSName",
+	} {
+		if !strings.Contains(policy, required) {
+			t.Errorf("worker certificate approval contract missing %q", required)
+		}
+	}
+	for _, forbidden := range []string{"kind: Secret", "isCA: true", "system:authenticated"} {
+		if strings.Contains(policy, forbidden) {
+			t.Errorf("worker certificate approval contract contains forbidden %q", forbidden)
+		}
+	}
+	for _, required := range []string{
+		"identity.certManager.issuerName is required in certManagerCSI mode",
+		"identity.certManager.brokerServerIssuerName is required in certManagerCSI mode",
+		"client and broker server issuers must be distinct",
+		"certManagerCSI mode is not qualified for the OpenShift profile",
+	} {
+		if !strings.Contains(helper, required) {
+			t.Errorf("worker cert-manager validation missing %q", required)
 		}
 	}
 }

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added ADR 0099 and worker chart 0.4.0 node-generated certificate packaging. A mutually exclusive Kubernetes-only cert-manager CSI mode requests exact ECDSA P-384 runner-client, broker-client and broker-server identities through three ServiceAccount-bound policies and distinct client/server issuers. Fresh leaf keys remain on-node; the chart creates no Issuer, Certificate, Kubernetes Secret, trust bundle or key body. Default Secrets Store behavior remains unchanged. Helm lint plus positive and adversarial renders pass; exact released-image execution remains next.
+
 - Recorded the protected `v0.40.0` development release at commit `111210b3…`. Worker run `32884447446`, worker-broker run `32884447410`, and discovery run `32884447463` completed. Independent Cosign verified worker digest `8eb06113…` and broker digest `3d2461f6…` with exact workflow/tag/source/commit and broker-role claims plus offline transparency inclusion. Both contain Linux AMD64/ARM64, SPDX 2.3 SBOM and SLSA BuildKit provenance. Docker Desktop pair admission accepted both and denied unavailable substitutions plus an unrelated repository. Worker chart 0.3.1 now pins the exact pair; no application workload executed.
 
 ## 0.40.0 - 2026-08-25

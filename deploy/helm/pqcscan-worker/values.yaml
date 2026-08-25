@@ -28,9 +28,21 @@ broker:
     port: 8445
 
 identity:
+  mode: secretsStore
   workerClientSecretProviderClass: pqcscan-worker-client-identity
   brokerClientSecretProviderClass: pqcscan-worker-broker-client-identity
   brokerServerSecretProviderClass: pqcscan-worker-broker-server-identity
+  workerSubject: worker-001
+  brokerSubject: credential-broker-001
+  certManager:
+    issuerName: ""
+    brokerServerIssuerName: ""
+    issuerKind: Issuer
+    issuerGroup: cert-manager.io
+    trustDomain: pqcscan.example
+    organizationID: ""
+    duration: 1h
+    renewBefore: 20m
 
 runtimeClassName: pqcscan-sandbox
 

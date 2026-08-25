@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PQCScan Current Architecture V55</title>
+  <style>
+    :root{color-scheme:dark;--bg:#08111f;--p:#102039;--b:#35c985;--l:#f3bc4c;--n:#7f91a8;--t:#eef6ff}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:15px/1.45 system-ui}.w{max-width:1200px;margin:auto;padding:30px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:20px}.box{background:var(--p);border:1px solid #2d496c;border-radius:12px;padding:16px}.built{border-top:4px solid var(--b)}.local{border-top:4px solid var(--l)}.next{border-top:4px solid var(--n)}.flow{margin:18px 0;padding:14px;border:1px solid #3e628e;border-radius:12px;text-align:center}.guard{background:#211a0b;border-color:#78591e}.muted{color:#afbed0}.legend{display:flex;flex-wrap:wrap;gap:10px 20px;margin:16px 0;padding:12px 14px;background:#0d1b2e;border:1px solid #2d496c;border-radius:10px}.legend span{display:flex;align-items:center;gap:8px}.swatch{width:18px;height:6px;border-radius:4px;display:inline-block}.green{background:var(--b)}.yellow{background:var(--l)}.gray{background:var(--n)}@media(max-width:800px){.grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body><main class="w">
+  <h1>PQCScan Current Architecture V55</h1>
+  <p><strong>NODE-GENERATED WORKER IDENTITY PACKAGING BUILT</strong></p>
+  <p class="muted">The exact v0.40.0 pair remains pinned. Chart 0.4.0 can now request three role-bound short-lived identities through cert-manager CSI without creating Kubernetes Secrets. Released-image application execution remains next.</p>
+  <aside class="legend" aria-label="Architecture status legend">
+    <span><i class="swatch green"></i><strong>Green border:</strong> built and repository-tested</span>
+    <span><i class="swatch yellow"></i><strong>Yellow border:</strong> locally qualified or evaluation-only boundary; externally qualified but incomplete also remains yellow</span>
+    <span><i class="swatch gray"></i><strong>Gray border:</strong> planned or next development work</span>
+  </aside>
+  <p class="muted">Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture.</p>
+  <section class="grid">
+    <article class="box built"><h2>Exact worker release</h2><p>Digest <code>8eb06113…</code>, schema 2.0.0, AMD64/ARM64, SBOM, provenance, signature and pair admission remain pinned.</p></article>
+    <article class="box built"><h2>Exact broker release</h2><p>Digest <code>3d2461f6…</code>, schema 5.0.0 and the independent credential-broker release role remain pinned.</p></article>
+    <article class="box built"><h2>Chart 0.4.0</h2><p>Separate Deployments and ServiceAccounts now support either opaque Secrets Store CSI or the closed cert-manager CSI mode.</p></article>
+  </section>
+  <div class="flow">authenticated organization + operator-selected identity mode<br>→ worker ServiceAccount may request only exact runner client URI/purpose<br>→ broker ServiceAccount may request exact broker client and separate server URI/DNS purposes<br>→ cert-manager CSI generates fresh ECDSA P-384 leaf keys in node memory<br>→ application validates CA, DNS, SPIFFE, purpose and public enrollment<br>→ no key body or provider credential enters Helm, Secret, report, database or audit</div>
+  <section class="grid">
+    <article class="box local"><h2>Role-bound approval</h2><p>Three exact CertificateRequestPolicies bind issuer, namespace, ServiceAccount username, URI, usage, key size and one-hour lifetime.</p></article>
+    <article class="box local"><h2>Failure closure</h2><p>Equal client/server issuers, absent organization, unknown mode, OpenShift selection, Secret creation and role substitution are denied by render gates.</p></article>
+    <article class="box local"><h2>Qualification boundary</h2><p>Helm lint/render and adversarial contract gates pass. Prior discovery CSI evidence does not count as worker application execution.</p></article>
+  </section>
+  <section class="box guard" style="margin-top:16px"><h2>Authority separation</h2><p>Certificate issuance does not grant tenant, lease, provider, KMS, GitHub, policy or posture authority. Worker and broker still authenticate and bind every request to server governance.</p></section>
+  <section class="grid">
+    <article class="box next"><h2>Next 1: Exact-pair execution</h2><p>Run the pinned images with disposable issuers, public enrollment and controlled denial dependencies; retain mTLS, restart, cleanup and secret-safety evidence.</p></article>
+    <article class="box next"><h2>Next 2: Runtime controls</h2><p>Qualify actual RuntimeClass/CNI/encrypted storage, dependency outage/recovery and node disruption without broad network or identity authority.</p></article>
+    <article class="box next"><h2>Next 3: Managed overlays</h2><p>Only after local closure, bind distinct workload IAM and exact result-KMS, App-KMS and GitHub destinations.</p></article>
+  </section>
+  <p class="muted">This slice is built and locally render-qualified. No worker Pod, provider credential, managed key, public egress or production platform is qualified.</p>
+</main></body></html>
