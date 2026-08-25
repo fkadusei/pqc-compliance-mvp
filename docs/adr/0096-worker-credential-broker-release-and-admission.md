@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted as built, published and locally provenance-admitted for the exact `v0.39.0` development profile. Release run `32810630543` published `ghcr.io/fkadusei/pqcscan-credential-broker@sha256:ca906c58f86f5700c3fa5ca72712db3bd0d0baa3938c0d0761eda535238f40b0` from commit `cc8cf6d2585396ceda36163f60820e17869cebcd`; workflow and independent Cosign verification passed, and Docker Desktop admitted it only with the exact worker digest while denying unavailable substitutions and an unrelated repository. This release predates the executable remote-mTLS schemas. ADR 0098 therefore leaves pair-chart digests empty pending a matching command-capable release. No application workload executed; external identity/IAM, managed signing custody, provider/KMS egress and production qualification remain open.
+Accepted as built, published and locally provenance-admitted. Historical v0.39.0 established the broker artifact but predates executable remote mTLS. Protected v0.40.0 at commit `111210b3a8cebe138e3be428abb6f5626557232c` published command-capable broker digest `sha256:3d2461f620d9f5cbd47877970eda640cc6864fc07747df5d02a1c35eac37afa2`; workflow and independent Cosign verification passed, and Docker Desktop admitted it only with worker digest `sha256:8eb06113d45159034d290f4dcbd4e4c99f8a133d58b6435fd2fdb21eed96147b` while denying unavailable substitutions and an unrelated repository. ADR 0098 chart 0.3.1 pins that pair. No application workload executed; external identity/IAM, managed signing custody, provider/KMS egress and production qualification remain open.
 
 ## Context
 
@@ -35,7 +35,7 @@ Missing tag protection, mismatched source version, commit outside `main`, mutabl
 
 ## Runtime packaging progression
 
-This ADR deliberately does not place the broker beside the worker. ADR 0098 now defines separate Kubernetes Deployments, ServiceAccounts, CSI handoffs, internal Service and default-deny policies, but refuses the remote-incompatible v0.39.0 pair. A matching release plus the following execution and non-Kubernetes qualifications remain:
+This ADR deliberately does not place the broker beside the worker. ADR 0098 defines separate Kubernetes Deployments, ServiceAccounts, CSI handoffs, internal Service and default-deny policies and now pins the verified v0.40.0 pair. The following execution and non-Kubernetes qualifications remain:
 
 - separate worker and broker UIDs with one dedicated socket-access primary group on platforms that support the Unix peer contract;
 - secure creation and ownership of the private socket directory without a privileged application container;
@@ -45,12 +45,12 @@ This ADR deliberately does not place the broker beside the worker. ADR 0098 now 
 - OpenShift behavior where platform-assigned IDs cannot silently weaken peer authentication; and
 - restart, termination, node-loss, cleanup uncertainty and recovery behavior using the released digests.
 
-The image is a verified/admitted historical release artifact, but it is not selected by the command-capable pair chart; until a matching release and live execution evidence exist it is not released worker execution or production qualification.
+The v0.40.0 image is verified/admitted and selected by the command-capable pair chart; until live execution evidence exists it is not released worker execution or production qualification.
 
 ## Consequences
 
 - Every token-bearing executable now has a defined role-specific supply-chain path.
-- Worker chart 0.3.0 requires both worker and credential-broker digests without inventing release authority and refuses default rendering until a compatible pair is available.
+- Worker chart 0.3.1 pins both independently verified worker and credential-broker digests without inventing release authority.
 - A new protected workflow identity and GHCR package must be governed and qualified at the next approved version tag.
 - The artifact increases the release/admission matrix but does not broaden runtime authority.
 - OpenShift and Windows packaging remain explicitly unresolved rather than falling back to weaker local-peer identity.

@@ -1,5 +1,22 @@
 # Validation Record
 
+## Version 0.40.0 release, independent verification and pair admission — 2026-08-25
+
+After PR 93 passed required CI in 5m6s and merged, protected tag `v0.40.0` was created at exact `main` commit `111210b3a8cebe138e3be428abb6f5626557232c`. GitHub recorded the authorized maintainer bypass of the creation-restriction rule; separate active update/deletion/non-fast-forward rules have no bypass. Worker run `32884447446`, worker credential-broker run `32884447410`, and discovery run `32884447463` all completed successfully after validating main containment and exact source-version/tag equality.
+
+The command-capable pair is:
+
+- `ghcr.io/fkadusei/pqcscan-worker@sha256:8eb06113d45159034d290f4dcbd4e4c99f8a133d58b6435fd2fdb21eed96147b`;
+- `ghcr.io/fkadusei/pqcscan-credential-broker@sha256:3d2461f620d9f5cbd47877970eda640cc6864fc07747df5d02a1c35eac37afa2`.
+
+Independent Cosign v3.1.3 verification required exact workflow-at-tag identity, GitHub OIDC issuer, repository, source commit, release ref and signature payload digest; the broker additionally required `pqcscan.workload.role=credential-broker`. Trusted certificate chains, claims and offline transparency inclusion passed. Anonymous private-package verification failed closed as expected; the successful run used an auto-deleted temporary Docker config populated through stdin from the existing `read:packages` GitHub CLI authority. No token value entered output or repository state.
+
+OCI inspection found exactly Linux AMD64 and ARM64 application manifests plus one attestation manifest per platform for both images. Each returned two parseable SPDX 2.3 documents. SLSA provenance for both platforms used BuildKit's SLSA definition and exact builder IDs for runs `32884447446` and `32884447410`.
+
+Docker Desktop's previously qualified fail-closed policy-controller accepted both exact digests together through server-side dry run, rejected an unavailable digest in each repository, and rejected an unrelated repository. The harness refused Docker Desktop's credential-helper-shaped config before Kubernetes access, then passed with a mode-0600, one-host inline temporary config. Its namespace and credential directory were deleted; a read-only namespace check found no remaining admission-test namespace. No application Pod ran.
+
+Worker chart 0.3.1 now declares appVersion 0.40.0 and pins both exact digests. `make test-helm-package`, `make test-deployment-policy`, `make test-release-policy`, `make test-local`, `make test-platform-builds`, `make test-workload-identity`, `make test-certificate-lifecycle`, `make test-signing-custody`, `make test-governance`, `go vet ./...`, `go mod tidy -diff`, formatting and `git diff --check` pass. This is a development release plus local provenance admission, not workload execution or production qualification.
+
 ## Version 0.40.0 release candidate — 2026-08-25
 
 Source version `0.40.0` is prepared as the first candidate that contains both executable remote-mTLS worker/broker command schemas and the strict digest-empty separate-workload package. The candidate tag did not exist during preparation. Read-only GitHub preflight confirmed the private repository's active `worker-image-release` environment has exactly one `v*.*.*` tag policy; only authorized maintainer `fkadusei` can create matching tags; update, deletion and non-fast-forward are denied with no bypass; and `v0.40.0` was unused. GitHub Pro development approval remains maintainer tag authority rather than independent production review.

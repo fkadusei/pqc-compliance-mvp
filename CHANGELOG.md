@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Recorded the protected `v0.40.0` development release at commit `111210b3…`. Worker run `32884447446`, worker-broker run `32884447410`, and discovery run `32884447463` completed. Independent Cosign verified worker digest `8eb06113…` and broker digest `3d2461f6…` with exact workflow/tag/source/commit and broker-role claims plus offline transparency inclusion. Both contain Linux AMD64/ARM64, SPDX 2.3 SBOM and SLSA BuildKit provenance. Docker Desktop pair admission accepted both and denied unavailable substitutions plus an unrelated repository. Worker chart 0.3.1 now pins the exact pair; no application workload executed.
+
 ## 0.40.0 - 2026-08-25
 
 - Added ADR 0098 and worker Helm chart 0.3.0 separate-workload packaging. Two role-pinned Deployments and token-free ServiceAccounts use three distinct CSI identity handoffs, a distinct public enrollment/CRL ConfigMap, ClusterIP-only broker Service, broker topology/PDB controls, encrypted worker outbox and default-deny selector/port-bound control-plane, broker and platform-DNS policy. Both digest defaults are mandatory and empty because admitted v0.39.0 predates executable remote mTLS; default rendering fails until a matching command-capable pair is supplied. Strict test-digest renders reject placeholder/mutable/role-swapped images, shared identity/config authority, broad networks, public-service forms and fixed OpenShift UIDs. This is local render qualification, not application execution.
