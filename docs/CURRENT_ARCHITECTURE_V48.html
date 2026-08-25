@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PQCScan Current Architecture V48</title>
+  <style>
+    :root{color-scheme:dark;--bg:#08111f;--p:#102039;--b:#35c985;--l:#f3bc4c;--n:#7f91a8;--t:#eef6ff}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:15px/1.45 system-ui}.w{max-width:1200px;margin:auto;padding:30px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:20px}.box{background:var(--p);border:1px solid #2d496c;border-radius:12px;padding:16px}.built{border-top:4px solid var(--b)}.local{border-top:4px solid var(--l)}.next{border-top:4px solid var(--n)}.flow{margin:18px 0;padding:14px;border:1px solid #3e628e;border-radius:12px;text-align:center}.guard{background:#211a0b;border-color:#78591e}.muted{color:#afbed0}.legend{display:flex;flex-wrap:wrap;gap:10px 20px;margin:16px 0;padding:12px 14px;background:#0d1b2e;border:1px solid #2d496c;border-radius:10px}.legend span{display:flex;align-items:center;gap:8px}.swatch{width:18px;height:6px;border-radius:4px;display:inline-block}.green{background:var(--b)}.yellow{background:var(--l)}.gray{background:var(--n)}@media(max-width:800px){.grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body><main class="w">
+  <h1>PQCScan Current Architecture V48</h1>
+  <p><strong>POST-0.38.0 DEVELOPMENT EDGE</strong></p>
+  <p class="muted">The credential-recovery decision is now explicit: secret-free expiry quarantine remains the built default, while encrypted recovery is a reserved future profile behind the existing isolated broker boundary. No encrypted token persistence or selectable encrypted mode has been added.</p>
+  <aside class="legend" aria-label="Architecture status legend">
+    <span><i class="swatch green"></i><strong>Green border:</strong> built and repository-tested</span>
+    <span><i class="swatch yellow"></i><strong>Yellow border:</strong> locally qualified or evaluation-only boundary; externally qualified but incomplete also remains yellow</span>
+    <span><i class="swatch gray"></i><strong>Gray border:</strong> planned or next development work</span>
+  </aside>
+  <p class="muted">Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture.</p>
+  <section class="grid">
+    <article class="box built"><h2>Built default</h2><p><code>secret_free_expiry_quarantine_v1</code>: tokens remain memory-only; forced-RLS ledgers retain safe uncertainty; conflicting work waits for confirmation or provider expiry.</p></article>
+    <article class="box built"><h2>Shared broker seam</h2><p>Provider issuance and fixed-endpoint cleanup already cross the isolated broker. Scanners, collectors, policy, reports and observations hold no recovery authority.</p></article>
+    <article class="box built"><h2>Binary per credential</h2><p>Each future authorization binds exactly one immutable profile from authenticated governance. Target content, provider events, UI and AI cannot select it.</p></article>
+  </section>
+  <div class="flow">authenticated organization policy ∩ deployment capability → one immutable custody profile before issuance<br>secret-free: issue → fingerprint ledger → memory-only use → broker cleanup or expiry quarantine<br>future encrypted: issue → exact-authority seal → delivery → broker/reconciler recovery for revocation → destroy<br>configured profile unavailable or changed: fail closed; never downgrade or blend</div>
+  <section class="grid">
+    <article class="box local"><h2>Current evidence</h2><p>Worker and collector secret-free paths pass cloud-free, PostgreSQL and exact imported-KMS/GitHub evaluation gates with no token canary.</p></article>
+    <article class="box local"><h2>Failure truth</h2><p>A fingerprint cannot revoke. Even future encryption cannot recover a token if the process dies after provider issuance but before durable sealing; that residual state remains quarantined.</p></article>
+    <article class="box local"><h2>Compatibility decision</h2><p>Existing lifecycle 1.0.0 stays unchanged. A future encrypted implementation requires an explicit new contract and migration that labels historical state secret-free.</p></article>
+  </section>
+  <section class="box guard" style="margin-top:16px"><h2>No secret boundary added</h2><p>The reserved encrypted profile is not selectable. There is no ciphertext column, recovery store, encryption key, decrypt endpoint, adapter fallback or new provider access in this slice.</p></section>
+  <section class="grid">
+    <article class="box next"><h2>Next 1: Released execution</h2><p>Exercise the built secret-free profile with released binaries, mTLS identities, managed result keys, restricted egress and operational correlation.</p></article>
+    <article class="box next"><h2>Future: Encrypted adapter</h2><p><code>encrypted_revocation_custody_v1</code> is a reserved future profile. Implement only when an approved requirement supplies the exact KMS/HSM/Vault provider, revocation objective, storage, TTL, HA and destruction controls.</p></article>
+    <article class="box next"><h2>Future: Qualification</h2><p>Prove no fallback, cross-tenant denial, rotation, reconciliation, backup/restore, outage recovery, crypto agility and independent custody approval.</p></article>
+  </section>
+  <p class="muted">The dual-profile architecture decision is accepted. Secret-free behavior is built and exercised; encrypted recovery remains planned and unavailable.</p>
+</main></body></html>
