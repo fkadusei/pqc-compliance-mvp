@@ -132,8 +132,12 @@
     "identity": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["workerClientSecretProviderClass", "brokerClientSecretProviderClass", "brokerServerSecretProviderClass"],
+      "required": ["mode", "workerClientSecretProviderClass", "brokerClientSecretProviderClass", "brokerServerSecretProviderClass", "workerSubject", "brokerSubject", "certManager"],
       "properties": {
+        "mode": {
+          "type": "string",
+          "enum": ["secretsStore", "certManagerCSI"]
+        },
         "workerClientSecretProviderClass": {
           "type": "string",
           "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$",
@@ -148,6 +152,53 @@
           "type": "string",
           "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$",
           "maxLength": 63
+        },
+        "workerSubject": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$",
+          "maxLength": 128
+        },
+        "brokerSubject": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$",
+          "maxLength": 128
+        },
+        "certManager": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["issuerName", "brokerServerIssuerName", "issuerKind", "issuerGroup", "trustDomain", "organizationID", "duration", "renewBefore"],
+          "properties": {
+            "issuerName": {
+              "type": "string",
+              "pattern": "^$|^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$",
+              "maxLength": 63
+            },
+            "brokerServerIssuerName": {
+              "type": "string",
+              "pattern": "^$|^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$",
+              "maxLength": 63
+            },
+            "issuerKind": {
+              "type": "string",
+              "enum": ["Issuer", "ClusterIssuer"]
+            },
+            "issuerGroup": {
+              "type": "string",
+              "const": "cert-manager.io"
+            },
+            "trustDomain": {
+              "type": "string",
+              "pattern": "^[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?$",
+              "maxLength": 253
+            },
+            "organizationID": {
+              "type": "string",
+              "pattern": "^$|^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$",
+              "maxLength": 128
+            },
+            "duration": {"type": "string", "const": "1h"},
+            "renewBefore": {"type": "string", "const": "20m"}
+          }
         }
       }
     },

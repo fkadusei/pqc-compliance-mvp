@@ -105,6 +105,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V52.html",
 		"docs/CURRENT_ARCHITECTURE_V53.html",
 		"docs/CURRENT_ARCHITECTURE_V54.html",
+		"docs/CURRENT_ARCHITECTURE_V55.html",
 		"docs/PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		"docs/adr/0058-versioned-governance-and-drift-control.md",
 		"docs/adr/0059-governed-scan-intent-dispatch.md",
@@ -135,6 +136,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/adr/0096-worker-credential-broker-release-and-admission.md",
 		"docs/adr/0097-separate-worker-broker-mtls-transport.md",
 		"docs/adr/0098-separate-worker-broker-helm-packaging.md",
+		"docs/adr/0099-worker-node-generated-certificate-packaging.md",
 		"internal/credentialbroker/worker_peer.go",
 		"internal/worker/http_credential_broker.go",
 		"config/worker.github-broker-mtls.example.json",
@@ -143,6 +145,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"deploy/helm/pqcscan-worker/templates/broker-deployment.yaml",
 		"deploy/helm/pqcscan-worker/templates/broker-service.yaml",
 		"deploy/helm/pqcscan-worker/templates/broker-disruption-budget.yaml",
+		"deploy/helm/pqcscan-worker/templates/certificate-request-policies.yaml",
 		"deploy/release/verify-worker-broker-image.sh",
 		".github/workflows/release-worker-broker-image.yml",
 		".agents/skills/pqc-change-governance/SKILL.md",
@@ -254,20 +257,20 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** protected `v0.40.0` published the matching command-capable worker/broker pair",
-		"**Immediate next slice:** execute the exact released pair in a disposable cluster",
+		"**Current development edge:** chart 0.4.0 retains the independently verified/pair-admitted v0.40.0 digests",
+		"**Immediate next slice:** execute the exact released pair in a disposable cluster through that identity path",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V54.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V54.html", architecture,
-		"VERIFIED AND PINNED V0.40.0 WORKER PAIR",
-		"Worker release",
-		"Broker release",
-		"Chart pin",
-		"What provenance does not grant",
-		"verified development release and locally provenance-admitted package",
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V55.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V55.html", architecture,
+		"NODE-GENERATED WORKER IDENTITY PACKAGING BUILT",
+		"Exact worker release",
+		"Exact broker release",
+		"Chart 0.4.0",
+		"Authority separation",
+		"built and locally render-qualified",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
 		t.Error("current architecture must use qualified status vocabulary, not an unbounded production-ready claim")
@@ -333,7 +336,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V54.html",
+			"CURRENT_ARCHITECTURE_V55.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -351,6 +354,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 		"Add ADR 0097 separate-workload mTLS transport contracts",
 		"Wire worker schema 2.0.0 and broker schema 5.0.0",
 		"Add ADR 0098 and worker chart 0.3.1",
+		"Add worker chart 0.4.0 closed cert-manager CSI packaging",
 		"Prepare source version `0.40.0` as the matching command-capable release candidate",
 		"Publish matching command-capable v0.40.0 worker/broker images",
 		"Execute that exact released pair in a disposable cluster",
@@ -584,6 +588,12 @@ func TestAWSKMSGitHubAppSigningDocumentationContract(t *testing.T) {
 		"Separate worker credential-broker Helm packaging", "separate Deployments and ServiceAccounts",
 		"ClusterIP-only broker Service", "three pairwise-distinct", "no default GitHub, KMS, metadata or public IP egress",
 		"locally render/provenance-admission qualified", "Chart 0.3.1", "sha256:8eb06113", "sha256:3d2461f6", "No application workload",
+	)
+	workerIdentityADR := readFile(t, root, "docs/adr/0099-worker-node-generated-certificate-packaging.md")
+	requireText(t, "docs/adr/0099-worker-node-generated-certificate-packaging.md", workerIdentityADR,
+		"Worker node-generated certificate packaging", "chart 0.4.0", "certManagerCSI",
+		"secretsStore", "distinct client and broker-server issuer names", "creates no Issuer",
+		"locally render-qualified", "not released-image execution",
 	)
 	brokerDeployment := readFile(t, root, "deploy/helm/pqcscan-worker/templates/broker-deployment.yaml")
 	requireText(t, "deploy/helm/pqcscan-worker/templates/broker-deployment.yaml", brokerDeployment,

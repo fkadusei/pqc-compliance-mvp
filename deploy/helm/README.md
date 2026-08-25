@@ -28,7 +28,7 @@ Before installation, the target environment must provide:
 - an existing `pqcscan-worker-credential-broker-config` ConfigMap containing reviewed broker schema 5.0.0 configuration;
 - an existing `pqcscan-worker-credential-broker-public-trust` ConfigMap containing only the exact public runner enrollment registry and optional public CRL;
 - exactly one private-registry pull Secret named `pqcscan-worker-registry`;
-- three distinct, operator-created Secrets Store CSI provider classes named `pqcscan-worker-client-identity`, `pqcscan-worker-broker-client-identity`, and `pqcscan-worker-broker-server-identity`; they must project the reviewed runner-client, broker-control-plane-client, and broker-server files without creating Kubernetes Secrets;
+- for the default `secretsStore` identity mode, three distinct, operator-created Secrets Store CSI provider classes named `pqcscan-worker-client-identity`, `pqcscan-worker-broker-client-identity`, and `pqcscan-worker-broker-server-identity`; they must project the reviewed runner-client, broker-control-plane-client, and broker-server files without creating Kubernetes Secrets;
 - an approved `pqcscan-sandbox` RuntimeClass that supplies process, syscall, and no-execute workspace isolation;
 - an encrypted `pqcscan-encrypted` StorageClass for the durable outbox;
 - a labelled control-plane namespace and `pqcscan-api` pods reachable only on TCP 8443;
@@ -76,6 +76,19 @@ helm upgrade --install pqcscan deploy/helm/pqcscan-worker \
   --set-string broker.image.digest=sha256:<verified-command-capable-broker-digest>
 ```
 
+The default worker identity mode remains the opaque Secrets Store handoff. For a Kubernetes environment with an independently installed cert-manager CSI driver, approver-policy, and external client/server issuers, render the closed node-generated mode with authenticated organization and role subjects:
+
+```bash
+helm template pqcscan deploy/helm/pqcscan-worker \
+  --namespace pqcscan-worker \
+  --set identity.mode=certManagerCSI \
+  --set identity.certManager.issuerName=pqcscan-external-pki \
+  --set identity.certManager.brokerServerIssuerName=pqcscan-external-pki-server \
+  --set identity.certManager.organizationID=<organization-id>
+```
+
+This mode creates three exact request/approval policy bindings but no issuer, Certificate, Secret, trust bundle or key body. It refuses OpenShift until its SCC and CSI file-ownership behavior are independently qualified. Rendering does not qualify live issuance or application execution.
+
 Render discovery workloads with reviewed image digests:
 
 ```bash
@@ -101,7 +114,7 @@ helm template pqcscan-discovery deploy/helm/pqcscan-discovery-workloads \
 
 This mode creates role-specific request and approval RBAC but no issuer, trust bundle, Certificate, Secret, or key body. It requires cert-manager with automatic approval disabled, cert-manager CSI token requests, and approver-policy. It deliberately refuses the OpenShift profile until file ownership and SCC behavior are independently qualified.
 
-Worker chart 0.3.1 pins the independently verified and pair-admitted `v0.40.0` command-capable images: worker `sha256:8eb06113d45159034d290f4dcbd4e4c99f8a133d58b6435fd2fdb21eed96147b` and worker credential broker `sha256:3d2461f620d9f5cbd47877970eda640cc6864fc07747df5d02a1c35eac37afa2`. Each repository remains fixed to its role by schema and overrides still require immutable nonzero lowercase digests. The broker has two replicas, one-disruption availability, topology spread, TCP process probes, a distinct ServiceAccount, independent client/server identity mounts and no worker container or outbox access. Rendering and admission prove structure/provenance only; no released image has run as an application workload.
+Worker chart 0.4.0 pins the independently verified and pair-admitted `v0.40.0` command-capable images: worker `sha256:8eb06113d45159034d290f4dcbd4e4c99f8a133d58b6435fd2fdb21eed96147b` and worker credential broker `sha256:3d2461f620d9f5cbd47877970eda640cc6864fc07747df5d02a1c35eac37afa2`. Each repository remains fixed to its role by schema and overrides still require immutable nonzero lowercase digests. The broker has two replicas, one-disruption availability, topology spread, TCP process probes, a distinct ServiceAccount, independent client/server identity mounts and no worker container or outbox access. Rendering and admission prove structure/provenance only; no released image has run as an application workload.
 
 ## OpenShift scope and limitations
 

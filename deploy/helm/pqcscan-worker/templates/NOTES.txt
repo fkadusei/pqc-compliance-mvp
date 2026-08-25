@@ -6,7 +6,11 @@ This chart intentionally does not create:
 - the {{ .Values.config.existingConfigMap }} worker configuration;
 - the {{ .Values.broker.config.existingConfigMap }} broker configuration;
 - the {{ .Values.broker.publicTrust.existingConfigMap }} public enrollment/CRL configuration;
+{{- if eq .Values.identity.mode "secretsStore" }}
 - the three distinct {{ .Values.identity.workerClientSecretProviderClass }}, {{ .Values.identity.brokerClientSecretProviderClass }}, and {{ .Values.identity.brokerServerSecretProviderClass }} CSI provider classes;
+{{- else }}
+- the external {{ .Values.identity.certManager.issuerName }} client and {{ .Values.identity.certManager.brokerServerIssuerName }} broker-server issuers, cert-manager CSI driver, or approver-policy controller;
+{{- end }}
 - a RuntimeClass named {{ .Values.runtimeClassName }};
 - the {{ .Values.storage.className }} encrypted StorageClass; or
 - certificate enrollment, KMS identity, DNS, provider, or metadata egress.

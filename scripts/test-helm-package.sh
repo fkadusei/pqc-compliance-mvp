@@ -44,6 +44,18 @@ worker_lint -f "$worker_chart/values-openshift.yaml"
 
 worker_template > "$temporary/kubernetes.yaml"
 worker_template -f "$worker_chart/values-openshift.yaml" > "$temporary/openshift.yaml"
+worker_template \
+  --set identity.mode=certManagerCSI \
+  --set identity.certManager.issuerName=pqcscan-external-pki \
+  --set identity.certManager.brokerServerIssuerName=pqcscan-external-pki-server \
+  --set identity.certManager.organizationID=example-org > "$temporary/worker-cert-manager.yaml"
+"$helm_bin" template pqcscan "$worker_chart" --namespace pqcscan-worker-second \
+  --set-string image.digest="$test_digest" \
+  --set-string broker.image.digest="$test_digest" \
+  --set identity.mode=certManagerCSI \
+  --set identity.certManager.issuerName=pqcscan-external-pki \
+  --set identity.certManager.brokerServerIssuerName=pqcscan-external-pki-server \
+  --set identity.certManager.organizationID=example-org > "$temporary/worker-cert-manager-second.yaml"
 "$helm_bin" template pqcscan-admission "$admission_chart" --namespace cosign-system > "$temporary/admission.yaml"
 "$helm_bin" template pqcscan-discovery "$discovery_chart" --namespace pqcscan-discovery \
   --set-string controller.image.digest="$test_digest" \
@@ -121,6 +133,38 @@ if [ "$(grep -c '^kind: Deployment$' "$temporary/kubernetes.yaml")" -ne 2 ] ||
   exit 1
 fi
 
+for value in \
+  'kind: CertificateRequestPolicy' \
+  'driver: csi.cert-manager.io' \
+  'spiffe://pqcscan.example/organizations/example-org/runners/worker-001' \
+  'spiffe://pqcscan.example/organizations/example-org/credential-brokers/credential-broker-001' \
+  'csi.cert-manager.io/key-algorithm: ECDSA' \
+  'csi.cert-manager.io/key-size: "384"' \
+  'csi.cert-manager.io/key-usages: "client auth"' \
+  'csi.cert-manager.io/key-usages: "server auth"' \
+  'csi.cert-manager.io/reuse-private-key: "false"' \
+  'pqcscan-pqcscan-credential-broker.pqcscan-worker.svc' \
+  'cr.username' \
+  'privateKey:'
+do
+  require_text "$temporary/worker-cert-manager.yaml" "$value"
+done
+
+if [ "$(grep -c '^kind: CertificateRequestPolicy$' "$temporary/worker-cert-manager.yaml")" -ne 3 ]; then
+  printf 'worker cert-manager mode must render exactly three role-bound approval policies\n' >&2
+  exit 1
+fi
+first_policy_names="$(awk '/^kind: CertificateRequestPolicy$/{getline; getline; print $2}' "$temporary/worker-cert-manager.yaml" | sort)"
+second_policy_names="$(awk '/^kind: CertificateRequestPolicy$/{getline; getline; print $2}' "$temporary/worker-cert-manager-second.yaml" | sort)"
+if [ -z "$first_policy_names" ] || [ -z "$second_policy_names" ] || [ "$first_policy_names" = "$second_policy_names" ]; then
+  printf 'worker cert-manager cluster-scoped policy names must be namespace-specific\n' >&2
+  exit 1
+fi
+if grep -F -- 'kind: Secret' "$temporary/worker-cert-manager.yaml" >/dev/null; then
+  printf 'worker cert-manager mode must not create Kubernetes Secrets\n' >&2
+  exit 1
+fi
+
 require_text "$temporary/openshift.yaml" 'runAsNonRoot: true'
 require_text "$temporary/openshift.yaml" 'seccompProfile:'
 if grep -E -- 'runAs(User|Group):|fsGroup:' "$temporary/openshift.yaml" >/dev/null; then
@@ -171,6 +215,31 @@ fi
 if worker_template \
   --set-string broker.config.existingConfigMap=pqcscan-worker-config > /dev/null 2>&1; then
   printf 'worker chart accepted one ConfigMap as worker and broker authority\n' >&2
+  exit 1
+fi
+
+if worker_template \
+  --set identity.mode=certManagerCSI \
+  --set identity.certManager.issuerName=pqcscan-external-pki \
+  --set identity.certManager.brokerServerIssuerName=pqcscan-external-pki > /dev/null 2>&1; then
+  printf 'worker chart accepted one issuer for client and server purposes\n' >&2
+  exit 1
+fi
+
+if worker_template \
+  --set identity.mode=certManagerCSI \
+  --set identity.certManager.issuerName=pqcscan-external-pki \
+  --set identity.certManager.brokerServerIssuerName=pqcscan-external-pki-server > /dev/null 2>&1; then
+  printf 'worker chart accepted cert-manager mode without an organization identity\n' >&2
+  exit 1
+fi
+
+if worker_template -f "$worker_chart/values-openshift.yaml" \
+  --set identity.mode=certManagerCSI \
+  --set identity.certManager.issuerName=pqcscan-external-pki \
+  --set identity.certManager.brokerServerIssuerName=pqcscan-external-pki-server \
+  --set identity.certManager.organizationID=example-org > /dev/null 2>&1; then
+  printf 'worker chart accepted unqualified cert-manager CSI mode on OpenShift\n' >&2
   exit 1
 fi
 
