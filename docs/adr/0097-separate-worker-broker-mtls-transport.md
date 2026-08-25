@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted as a built and cloud-free tested transport contract. Exact runner-role authentication, tenant/runner request binding, strict HTTPS client behavior, cleanup pre-authentication and adversarial/race tests are implemented. No command configuration, listening TCP service, Kubernetes broker Deployment, service account, network policy, workload certificate mount, KMS/provider egress or released application execution is implemented by this slice.
+Accepted as built and locally qualified through a generated-certificate command harness. Exact runner-role authentication, tenant/runner request binding, strict HTTPS client behavior, independent client and server SPIFFE pinning, cleanup pre-authentication, versioned no-fallback command schemas, a bounded TCP listener, hot reload and adversarial/race tests are implemented. No Kubernetes broker Deployment, ServiceAccount, Service, NetworkPolicy, workload certificate mount, managed KMS/provider execution or released-image application execution is implemented by this slice.
 
 ## Context
 
@@ -21,9 +21,11 @@ Add a provider-neutral remote worker/broker transport contract while retaining t
 - For credential issuance, the handler compares the certificate-derived organization and runner with the immutable repository lease authority before control-plane redemption or provider access. Tenant or runner substitution returns a fixed denial.
 - Cleanup requests are authenticated before the token body is read. Cleanup remains a revocation-only operation; the existing control-plane credential-ID/fingerprint authorization under the broker's tenant remains authoritative and provider cleanup cannot issue or expose a credential.
 - `HTTPWorkerCredentialBroker` sends the existing strict repository request and cleanup contracts through an injected authenticated HTTP client. It requires HTTPS except explicit loopback tests, rejects userinfo/path/query/fragment authority, refuses redirects, bounds timeout/body/media, rejects unknown response fields and validates credential ID/token/expiry before use.
-- Configured mTLS cannot fall back to Unix, bearer or plaintext. Unix transport cannot silently become remote. A future executable configuration must select one closed adapter explicitly.
+- `NewSPIFFELifecycleHTTPTransport` retains ordinary CA and exact DNS verification while independently pinning the broker server's one exact SPIFFE URI. The client lifecycle separately proves that the loaded client certificate is the configured runner SPIFFE identity before publication.
+- Worker configuration schema 2.0.0 selects exactly one `unix_peer_credentials_v1` or `mtls_http_v1` credential-broker adapter. Broker schema 5.0.0 selects exactly one `unix_peer_credentials_v1` or `mtls_tcp_v1` listener. Legacy worker schema 1.0.0 and broker schema 4.0.0 remain accepted only as their original Unix contracts; new and legacy fields cannot be mixed.
+- The mTLS command path loads complete rotating client/server certificates and trust, optionally enforces a public client CRL, refreshes the bounded enrollment registry, starts only on an explicit IP and port, requires an additional `allow_non_loopback` approval for non-loopback binding, and uses the authenticated handler. Configured mTLS cannot fall back to Unix, bearer or plaintext; Unix transport cannot silently become remote.
 
-There is no automatic transport selection. The package exposes separate constructors so future command configuration must choose one reviewed adapter and reject ambiguous or mixed fields.
+There is no automatic transport selection. Separate constructors and schema validators reject ambiguous, mixed, unknown or incomplete adapter fields before serving traffic or reaching a provider.
 
 The scanner, repository target, provider event, browser and AI cannot select transport, peer identity, endpoint, tenant, runner or cleanup authority. The control plane continues to determine lease and lifecycle authority; transport authentication does not create jobs, policy, findings or readiness.
 
@@ -45,7 +47,7 @@ OpenShift can use platform-assigned UIDs because remote mTLS replaces the cross-
 - Kubernetes can preserve network, workload-identity and KMS authority separation between scanner and broker.
 - Same-host/on-premises deployments retain the smaller Unix-socket contract.
 - The broker gains a second explicit transport boundary and therefore a larger configuration and qualification matrix.
-- This contract is not a runnable remote broker until command/configuration and deployment wiring are added.
+- The remote broker is executable with local generated certificates, but remains unqualified as a released Kubernetes workload until deployment, identity, network and managed-custody wiring are added.
 - No new cryptographic algorithm is introduced; the existing registered TLS/workload certificate profiles remain authoritative.
 
 ## Rejected alternatives

@@ -2,14 +2,21 @@ package main
 
 import (
 	"bytes"
+	"context"
+	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/rsa"
+	"crypto/sha512"
 	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/hex"
 	"encoding/json"
 	"encoding/pem"
+	"math/big"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -21,6 +28,7 @@ import (
 	"github.com/example/pqcscan/internal/credentialbroker"
 	"github.com/example/pqcscan/internal/peeridentity"
 	"github.com/example/pqcscan/internal/providerauth"
+	"github.com/example/pqcscan/internal/transporttls"
 	"github.com/example/pqcscan/internal/worker"
 )
 
@@ -84,6 +92,13 @@ func testRepositoryCredentialRequest() worker.RepositoryCredentialRequest {
 			AcquisitionGrant: "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY"}}
 }
 
+func applyTestUnixListener(config *fileConfig) {
+	uid, gid := uint32(os.Geteuid()), uint32(os.Getegid())
+	config.ListenSocket = "/private/test-only.sock"
+	config.WorkerPeerIdentity = peerIdentityConfig{Adapter: peeridentity.AdapterUnixPeerCredentialsV1,
+		ExpectedUID: &uid, ExpectedGID: &gid}
+}
+
 func TestBrokerVersionAndUsage(t *testing.T) {
 	var output bytes.Buffer
 	if err := run(t.Context(), []string{"version"}, &output, &output); err != nil || strings.TrimSpace(output.String()) == "" {
@@ -128,6 +143,62 @@ func TestCredentialBrokerMTLSExampleLoadsStrictly(t *testing.T) {
 	}
 }
 
+func TestWorkerFacingMTLSBrokerExampleUsesExplicitNoFallbackListener(t *testing.T) {
+	config, err := loadConfig(filepath.Join("..", "..", "config", "credential-broker.worker-mtls.example.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	settings, err := normalizeListener(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if config.SchemaVersion != brokerConfigSchemaV5 || settings.adapter != brokerListenerMutualTLSTCPV1 ||
+		settings.listenAddress != "0.0.0.0:8445" || settings.serverTLS == nil ||
+		config.Listener == nil || config.Listener.MTLS == nil || !config.Listener.MTLS.AllowNonLoopback ||
+		settings.serverTLS.ClientCRLFile == "" || settings.serverTLS.WorkloadIdentityFile == "" ||
+		config.ListenSocket != "" || config.WorkerPeerIdentity.Adapter != "" {
+		t.Fatalf("worker-facing mTLS example is ambiguous or incomplete: config=%+v settings=%+v", config, settings)
+	}
+}
+
+func TestListenerSchemaRejectsMixedImplicitAndUnsafeTransport(t *testing.T) {
+	uid, gid := uint32(os.Geteuid()), uint32(os.Getegid())
+	for name, config := range map[string]fileConfig{
+		"schema 4 with new listener": {SchemaVersion: brokerConfigSchemaV4, Listener: &listenerConfig{Adapter: brokerListenerMutualTLSTCPV1}},
+		"schema 5 with legacy listener": {SchemaVersion: brokerConfigSchemaV5, ListenSocket: "/private/legacy.sock",
+			Listener: &listenerConfig{Adapter: brokerListenerMutualTLSTCPV1, MTLS: &mtlsListenerConfig{ListenAddress: "127.0.0.1:8445"}}},
+		"schema 5 missing listener": {SchemaVersion: brokerConfigSchemaV5},
+		"mixed mTLS and Unix": {SchemaVersion: brokerConfigSchemaV5, Listener: &listenerConfig{Adapter: brokerListenerMutualTLSTCPV1,
+			Unix: &unixListenerConfig{}, MTLS: &mtlsListenerConfig{ListenAddress: "127.0.0.1:8445"}}},
+		"implicit adapter": {SchemaVersion: brokerConfigSchemaV5, Listener: &listenerConfig{Adapter: "auto"}},
+		"hostname listener": {SchemaVersion: brokerConfigSchemaV5, Listener: &listenerConfig{Adapter: brokerListenerMutualTLSTCPV1,
+			MTLS: &mtlsListenerConfig{ListenAddress: "localhost:8445"}}},
+		"implicit non-loopback": {SchemaVersion: brokerConfigSchemaV5, Listener: &listenerConfig{Adapter: brokerListenerMutualTLSTCPV1,
+			MTLS: &mtlsListenerConfig{ListenAddress: "0.0.0.0:8445"}}},
+		"legacy peer mixed into schema 5": {SchemaVersion: brokerConfigSchemaV5,
+			WorkerPeerIdentity: peerIdentityConfig{Adapter: peeridentity.AdapterUnixPeerCredentialsV1, ExpectedUID: &uid, ExpectedGID: &gid},
+			Listener:           &listenerConfig{Adapter: brokerListenerMutualTLSTCPV1, MTLS: &mtlsListenerConfig{ListenAddress: "127.0.0.1:8445"}}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := normalizeListener(config); err == nil {
+				t.Fatal("mixed, missing, implicit, or unsafe listener accepted")
+			}
+		})
+	}
+}
+
+func TestBrokerServerTLSLifecycleConfigurationIsBounded(t *testing.T) {
+	defaults, err := serverLifecycleConfig(&serverTLSConfig{})
+	if err != nil || defaults.ReloadInterval != 30*time.Second || defaults.RefreshBefore != 5*time.Minute || defaults.MaxStaleness != 2*time.Minute {
+		t.Fatalf("defaults=%+v error=%v", defaults, err)
+	}
+	for _, config := range []*serverTLSConfig{{ReloadIntervalSeconds: -1}, {RefreshBeforeSeconds: 86401}, {MaxStalenessSeconds: 86401}} {
+		if _, err := serverLifecycleConfig(config); err == nil {
+			t.Fatalf("unsafe server lifecycle accepted: %+v", config)
+		}
+	}
+}
+
 func TestBrokerTLSLifecycleConfigurationIsBounded(t *testing.T) {
 	defaults, err := clientLifecycleConfig(&clientTLSConfig{})
 	if err != nil || defaults.ReloadInterval != 30*time.Second || defaults.RefreshBefore != 5*time.Minute || defaults.MaxStaleness != 2*time.Minute {
@@ -150,11 +221,12 @@ func TestBrokerTLSLifecycleConfigurationIsBounded(t *testing.T) {
 func TestBuildHandlerRejectsUnknownSignerWithoutFallback(t *testing.T) {
 	server := newLocalHTTPServer(t, http.NotFoundHandler())
 	defer server.Close()
-	config := fileConfig{MaximumConcurrentRequests: 2, ControlPlane: testControlPlaneConfig(t),
+	config := fileConfig{SchemaVersion: brokerConfigSchemaV4, MaximumConcurrentRequests: 2, ControlPlane: testControlPlaneConfig(t),
 		Signing: appsigning.Config{Adapter: "automatic"}, GitHub: githubConfig{APIBaseURL: server.URL,
 			APIVersion: "2026-03-10", AllowPlaintextLoopback: true, RequestTimeoutSeconds: 2,
 			AppClientID: "Iv1.example", Repositories: []credentialbroker.GitHubRepositoryGrant{{IntegrationID: "github-001",
 				RepositoryID: "acme/payments", InstallationID: 42, ProviderRepositoryID: 9001}}}}
+	applyTestUnixListener(&config)
 	if _, err := buildHandler(t.Context(), config, &jsonEventSink{output: &bytes.Buffer{}}); err == nil || !strings.Contains(err.Error(), "unsupported custody adapter") {
 		t.Fatalf("unsupported signer error=%v", err)
 	}
@@ -191,6 +263,7 @@ func TestBuildHandlerAcceptsGovernedEvaluationConfiguration(t *testing.T) {
 	server := newLocalHTTPServer(t, http.NotFoundHandler())
 	defer server.Close()
 	config := fileConfig{
+		SchemaVersion:             brokerConfigSchemaV4,
 		MaximumConcurrentRequests: 2,
 		ControlPlane:              testControlPlaneConfig(t),
 		Signing:                   appsigning.Config{Adapter: appsigning.AdapterDevelopmentRSAFile, DevelopmentKeyFile: keyPath},
@@ -198,6 +271,7 @@ func TestBuildHandlerAcceptsGovernedEvaluationConfiguration(t *testing.T) {
 			RequestTimeoutSeconds: 2, AppClientID: "Iv1.example",
 			Repositories: []credentialbroker.GitHubRepositoryGrant{{IntegrationID: "github-001", RepositoryID: "acme/payments", InstallationID: 42, ProviderRepositoryID: 9001}}},
 	}
+	applyTestUnixListener(&config)
 	if _, err := buildHandler(t.Context(), config, &jsonEventSink{output: &bytes.Buffer{}}); err != nil {
 		t.Fatal(err)
 	}
@@ -285,6 +359,7 @@ func TestWorkerClientToBrokerToGitHubIssuerLifecycle(t *testing.T) {
 	defer provider.Close()
 	var audit bytes.Buffer
 	config := fileConfig{
+		SchemaVersion:             brokerConfigSchemaV4,
 		MaximumConcurrentRequests: 2,
 		ControlPlane:              testControlPlaneConfig(t),
 		Signing:                   appsigning.Config{Adapter: appsigning.AdapterDevelopmentRSAFile, DevelopmentKeyFile: keyPath},
@@ -292,6 +367,7 @@ func TestWorkerClientToBrokerToGitHubIssuerLifecycle(t *testing.T) {
 			RequestTimeoutSeconds: 2, AppClientID: "Iv1.example",
 			Repositories: []credentialbroker.GitHubRepositoryGrant{{IntegrationID: "github-001", RepositoryID: "acme/payments", InstallationID: 42, ProviderRepositoryID: 9001}}},
 	}
+	applyTestUnixListener(&config)
 	handler, err := buildHandler(t.Context(), config, &jsonEventSink{output: &audit})
 	if err != nil {
 		t.Fatal(err)
@@ -338,5 +414,156 @@ func TestWorkerClientToBrokerToGitHubIssuerLifecycle(t *testing.T) {
 	}
 	if strings.Contains(audit.String(), token) || !strings.Contains(audit.String(), "repository_credential_issued") || !strings.Contains(audit.String(), "acme/payments") {
 		t.Fatalf("unsafe or incomplete audit=%q", audit.String())
+	}
+}
+
+type commandMTLSFixture struct {
+	caFile, serverCertificateFile, serverKeyFile, clientCertificateFile, clientKeyFile, identitiesFile string
+	serverSPIFFEID                                                                                     string
+}
+
+func newCommandMTLSFixture(t *testing.T) commandMTLSFixture {
+	t.Helper()
+	now := time.Now().UTC()
+	caPublic, caPrivate, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	caTemplate := &x509.Certificate{SerialNumber: big.NewInt(500), Subject: pkix.Name{CommonName: "PQCScan command test CA"},
+		NotBefore: now.Add(-time.Minute), NotAfter: now.Add(time.Hour), IsCA: true, BasicConstraintsValid: true,
+		KeyUsage: x509.KeyUsageCertSign | x509.KeyUsageCRLSign}
+	caDER, err := x509.CreateCertificate(rand.Reader, caTemplate, caTemplate, caPublic, caPrivate)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ca, err := x509.ParseCertificate(caDER)
+	if err != nil {
+		t.Fatal(err)
+	}
+	issue := func(serial int64, usage x509.ExtKeyUsage, dnsName, spiffeID string) ([]byte, []byte, []byte) {
+		public, private, err := ed25519.GenerateKey(rand.Reader)
+		if err != nil {
+			t.Fatal(err)
+		}
+		identity, err := url.Parse(spiffeID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		template := &x509.Certificate{SerialNumber: big.NewInt(serial), Subject: pkix.Name{CommonName: "PQCScan command identity"},
+			NotBefore: now.Add(-time.Minute), NotAfter: now.Add(30 * time.Minute), KeyUsage: x509.KeyUsageDigitalSignature,
+			ExtKeyUsage: []x509.ExtKeyUsage{usage}, URIs: []*url.URL{identity}}
+		if dnsName != "" {
+			template.DNSNames = []string{dnsName}
+		}
+		der, err := x509.CreateCertificate(rand.Reader, template, ca, public, caPrivate)
+		if err != nil {
+			t.Fatal(err)
+		}
+		privateDER, err := x509.MarshalPKCS8PrivateKey(private)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return der, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}),
+			pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: privateDER})
+	}
+	serverSPIFFEID := "spiffe://pqcscan.test/organizations/org-001/credential-brokers/worker-broker-001"
+	_, serverCertificate, serverKey := issue(501, x509.ExtKeyUsageServerAuth, "localhost", serverSPIFFEID)
+	clientSPIFFEID := "spiffe://pqcscan.test/organizations/org-001/runners/runner-001"
+	clientDER, clientCertificate, clientKey := issue(502, x509.ExtKeyUsageClientAuth, "", clientSPIFFEID)
+	directory := t.TempDir()
+	write := func(name string, body []byte, mode os.FileMode) string {
+		path := filepath.Join(directory, name)
+		if err := os.WriteFile(path, body, mode); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	fingerprint := sha512.Sum384(clientDER)
+	identities, err := json.Marshal(map[string]any{"schema_version": "1.0.0", "trust_domain": "pqcscan.test",
+		"identities": []map[string]string{{"spiffe_id": clientSPIFFEID, "certificate_sha384": hex.EncodeToString(fingerprint[:])}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return commandMTLSFixture{
+		caFile:                write("ca.pem", pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: caDER}), 0o644),
+		serverCertificateFile: write("server.pem", serverCertificate, 0o644), serverKeyFile: write("server-key.pem", serverKey, 0o600),
+		clientCertificateFile: write("client.pem", clientCertificate, 0o644), clientKeyFile: write("client-key.pem", clientKey, 0o600),
+		identitiesFile: write("identities.json", identities, 0o644), serverSPIFFEID: serverSPIFFEID,
+	}
+}
+
+func TestExecutableWorkerBrokerMTLSLifecycle(t *testing.T) {
+	fixture := newCommandMTLSFixture(t)
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keyPath := filepath.Join(t.TempDir(), "github-app.pem")
+	if err := os.WriteFile(keyPath, pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key)}), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	token := "ghs_mtls-command-lifecycle-canary"
+	provider := newLocalHTTPServer(t, http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if request.Method == http.MethodDelete && request.URL.Path == "/installation/token" {
+			writer.WriteHeader(http.StatusNoContent)
+			return
+		}
+		writer.Header().Set("Content-Type", "application/json")
+		writer.WriteHeader(http.StatusCreated)
+		_ = json.NewEncoder(writer).Encode(map[string]any{"token": token, "expires_at": time.Now().UTC().Add(time.Hour),
+			"permissions": map[string]string{"contents": "read"}, "repositories": []map[string]any{{"id": 9001}}})
+	}))
+	defer provider.Close()
+	config := fileConfig{SchemaVersion: brokerConfigSchemaV5, MaximumConcurrentRequests: 2,
+		Listener: &listenerConfig{Adapter: brokerListenerMutualTLSTCPV1, MTLS: &mtlsListenerConfig{ListenAddress: "127.0.0.1:0",
+			ServerTLS: serverTLSConfig{CertificateFile: fixture.serverCertificateFile, PrivateKeyFile: fixture.serverKeyFile,
+				ClientCAFile: fixture.caFile, WorkloadIdentityFile: fixture.identitiesFile}}},
+		ControlPlane: testControlPlaneConfig(t),
+		Signing:      appsigning.Config{Adapter: appsigning.AdapterDevelopmentRSAFile, DevelopmentKeyFile: keyPath},
+		GitHub: githubConfig{APIBaseURL: provider.URL, APIVersion: "2026-03-10", AllowPlaintextLoopback: true,
+			RequestTimeoutSeconds: 2, AppClientID: "Iv1.example",
+			Repositories: []credentialbroker.GitHubRepositoryGrant{{IntegrationID: "github-001", RepositoryID: "acme/payments", InstallationID: 42, ProviderRepositoryID: 9001}}}}
+	settings, err := normalizeListener(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var audit bytes.Buffer
+	handler, serverTLS, err := buildHandlerRuntime(t.Context(), config, settings, &jsonEventSink{output: &audit})
+	if err != nil {
+		t.Fatal(err)
+	}
+	listener, err := listenBroker(settings, serverTLS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := &http.Server{Handler: handler}
+	go func() { _ = server.Serve(listener) }()
+	t.Cleanup(func() { _ = server.Close() })
+	clientLifecycle, err := transporttls.NewClientLifecycle(t.Context(), transporttls.FileClientSource{
+		CertificateFile: fixture.clientCertificateFile, PrivateKeyFile: fixture.clientKeyFile,
+		ServerCAFile: fixture.caFile, ServerName: "localhost"},
+		"spiffe://pqcscan.test/organizations/org-001/runners/runner-001",
+		transporttls.LifecycleConfig{ReloadInterval: time.Second, RefreshBefore: time.Minute, MaxStaleness: time.Minute, Now: time.Now})
+	if err != nil {
+		t.Fatal(err)
+	}
+	transport, err := transporttls.NewSPIFFELifecycleHTTPTransport(clientLifecycle, fixture.serverSPIFFEID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	client, err := worker.NewHTTPWorkerCredentialBroker(worker.HTTPWorkerCredentialBrokerConfig{
+		BaseURL: "https://" + listener.Addr().String(), Client: &http.Client{Transport: transport, Timeout: 2 * time.Second}, Now: time.Now})
+	if err != nil {
+		t.Fatal(err)
+	}
+	credential, err := client.Credential(context.Background(), testRepositoryCredentialRequest())
+	if err != nil || credential.AccessToken != token {
+		t.Fatalf("credential=%+v error=%v", credential, err)
+	}
+	if err := client.ConfirmCredentialCleanup(context.Background(), credential); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(audit.String(), token) || !strings.Contains(audit.String(), "repository_credential_issued") {
+		t.Fatalf("unsafe or incomplete mTLS audit=%q", audit.String())
 	}
 }

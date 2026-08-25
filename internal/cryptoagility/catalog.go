@@ -147,11 +147,11 @@ var currentCatalog = Catalog{SchemaVersion: SchemaVersion, UseCases: []UseCase{
 	{
 		ID: "workload-transport", Purpose: "Mutual authentication and encryption between PQCScan workloads",
 		Owner: "internal/transporttls", Authority: AuthorityDeployment, Selection: SelectionDeployment, ProfileVersion: "workload-tls13-v1",
-		SchemaBinding: "TLS 1.3 plus exact SPIFFE role and certificate lifecycle", ReplacementBoundary: "transporttls lifecycle sources and versioned deployment identity profile",
+		SchemaBinding: "TLS 1.3 plus exact SPIFFE role, client/server identity and certificate lifecycle; worker schema 2.0.0 and broker schema 5.0.0", ReplacementBoundary: "transporttls lifecycle sources and versioned deployment identity profile",
 		MigrationPlan: "introduce a reviewed transport profile, overlap trust and enrollment, require both peer directions to qualify, activate per deployment, then retire the prior profile",
 		Algorithms: []Algorithm{{ID: "TLS-1.3", State: StateDeploymentActive, Standard: "RFC 8446", Role: "transport protocol"},
 			{ID: "ECDSA-P384-SHA384", State: StateDeploymentActive, Standard: "FIPS 186-5 and RFC 8446", Role: "current workload certificate profile"}},
-		SourceFiles: []string{"cmd/pqcscan-api/main.go", "cmd/pqcscan-collector-broker/main.go", "internal/controlplane/mtls.go",
+		SourceFiles: []string{"cmd/pqcscan-api/main.go", "cmd/pqcscan-collector-broker/main.go", "cmd/pqcscan-credential-broker/main.go", "internal/controlplane/mtls.go",
 			"internal/controlplane/mtls_lifecycle.go", "internal/credentialbroker/collector.go", "internal/credentialbroker/collector_peer.go",
 			"internal/credentialbroker/server.go", "internal/credentialbroker/worker_peer.go",
 			"internal/transporttls/config.go", "internal/transporttls/lifecycle.go", "internal/transporttls/preflight.go", "internal/transporttls/revocation.go"},

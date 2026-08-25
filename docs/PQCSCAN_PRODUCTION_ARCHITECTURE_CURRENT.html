@@ -1308,7 +1308,7 @@ html&gt;body{padding:0}&lt;/style&gt;
   &lt;section class=&quot;pqc-panel&quot; id=&quot;pqc-overview&quot; role=&quot;tabpanel&quot; aria-labelledby=&quot;pqc-tab-overview&quot;&gt;
     &lt;div class=&quot;pqc-current-banner&quot;&gt;
       &lt;strong&gt;Current boundary&lt;/strong&gt;
-      &lt;span&gt;PQCScan passes one full governed evaluation scan through the shared imported-key AWS KMS GitHub App RS256 adapter. Worker migration 024 and collector migration 025 both pass secret-free lifecycle and broker-owned cleanup. Release v0.39.0 published five independently verified/admitted role digests. ADR 0097 rejects same-Pod worker/broker authority collapse and adds a runner-bound mTLS transport contract for separate Kubernetes workloads, while preserving Unix peer authentication for same-host profiles. No remote command/Deployment executes yet and no token or source is retained. Executable mTLS wiring, separate IAM/egress, managed result keys, live Vault, database failover, complete crypto migrations, and production HA remain open.&lt;/span&gt;
+      &lt;span&gt;PQCScan passes one full governed evaluation scan through the shared imported-key AWS KMS GitHub App RS256 adapter. Worker migration 024 and collector migration 025 both pass secret-free lifecycle and broker-owned cleanup. Release v0.39.0 published five independently verified/admitted role digests. ADR 0097 rejects same-Pod worker/broker authority collapse. Versioned worker/broker commands now select one no-fallback Unix or mTLS adapter, independently pin runner-client and broker-server SPIFFE identities, and pass a generated-certificate issue/cleanup lifecycle. No Kubernetes Deployment executes yet and no token or source is retained. Separate IAM/egress, managed result keys, live Vault, database failover, complete crypto migrations, and production HA remain open.&lt;/span&gt;
     &lt;/div&gt;
 
     &lt;div class=&quot;pqc-layer&quot;&gt;
@@ -1461,7 +1461,7 @@ html&gt;body{padding:0}&lt;/style&gt;
         &lt;ul&gt;
           &lt;li&gt;Retain approved live Vault/GitHub secret rotation, revocation, denial, HA and external audit-correlation evidence over the locally qualified governance path&lt;/li&gt;
           &lt;li&gt;Qualify authenticated telemetry transport and live collector recovery drills&lt;/li&gt;
-          &lt;li&gt;Wire explicit no-fallback worker/broker mTLS commands, then deploy the exact v0.39.0 pair as separate ServiceAccounts with distinct cloud IAM and NetworkPolicies&lt;/li&gt;
+          &lt;li&gt;Deploy the exact v0.39.0 worker/broker pair as separate ServiceAccounts with distinct cloud IAM, internal Service, three certificate purposes and per-workload NetworkPolicies&lt;/li&gt;
           &lt;li&gt;Complete PQC-041 algorithm-labelled enrollment migration, successor workload certificate/transport profiles, and operational cryptographic activation/deprecation qualification&lt;/li&gt;
           &lt;li&gt;Qualify and distribute the production signature-policy controller&lt;/li&gt;
           &lt;li&gt;Live-qualify the existing Helm and OpenShift deployment profiles&lt;/li&gt;

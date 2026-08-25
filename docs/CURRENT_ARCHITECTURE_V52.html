@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PQCScan Current Architecture V52</title>
+  <style>
+    :root{color-scheme:dark;--bg:#08111f;--p:#102039;--b:#35c985;--l:#f3bc4c;--n:#7f91a8;--t:#eef6ff}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:15px/1.45 system-ui}.w{max-width:1200px;margin:auto;padding:30px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:20px}.box{background:var(--p);border:1px solid #2d496c;border-radius:12px;padding:16px}.built{border-top:4px solid var(--b)}.local{border-top:4px solid var(--l)}.next{border-top:4px solid var(--n)}.flow{margin:18px 0;padding:14px;border:1px solid #3e628e;border-radius:12px;text-align:center}.guard{background:#211a0b;border-color:#78591e}.muted{color:#afbed0}.legend{display:flex;flex-wrap:wrap;gap:10px 20px;margin:16px 0;padding:12px 14px;background:#0d1b2e;border:1px solid #2d496c;border-radius:10px}.legend span{display:flex;align-items:center;gap:8px}.swatch{width:18px;height:6px;border-radius:4px;display:inline-block}.green{background:var(--b)}.yellow{background:var(--l)}.gray{background:var(--n)}@media(max-width:800px){.grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body><main class="w">
+  <h1>PQCScan Current Architecture V52</h1>
+  <p><strong>EXECUTABLE SEPARATE-WORKLOAD MTLS EDGE</strong></p>
+  <p class="muted">The worker and credential broker commands now execute the reviewed remote mTLS boundary without collapsing scanner and App-signing authority. Kubernetes packaging and released-image execution are the next boundary.</p>
+  <aside class="legend" aria-label="Architecture status legend">
+    <span><i class="swatch green"></i><strong>Green border:</strong> built and repository-tested</span>
+    <span><i class="swatch yellow"></i><strong>Yellow border:</strong> locally qualified or evaluation-only boundary; externally qualified but incomplete also remains yellow</span>
+    <span><i class="swatch gray"></i><strong>Gray border:</strong> planned or next development work</span>
+  </aside>
+  <p class="muted">Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture.</p>
+  <section class="grid">
+    <article class="box built"><h2>Versioned closed selection</h2><p>Worker schema 2.0.0 and broker schema 5.0.0 select exactly one Unix or mTLS adapter. Legacy schemas remain Unix-only; mixed or automatic selection fails startup.</p></article>
+    <article class="box built"><h2>Independent identities</h2><p>The worker proves its configured runner SPIFFE identity and pins the broker CA, DNS and server SPIFFE identity. The broker enrolls the exact runner fingerprint and role.</p></article>
+    <article class="box built"><h2>Rotating secure listener</h2><p>The broker listens on one explicit IP/port, hot-reloads complete server trust and enrollment, optionally consumes a public client CRL, and authenticates before body reads.</p></article>
+  </section>
+  <div class="flow">administrator selects mtls_http_v1 + mtls_tcp_v1 in matching versioned schemas<br>worker runner certificate + exact broker CA/DNS/SPIFFE → TLS 1.3 internal broker listener<br>broker runner fingerprint/SPIFFE/tenant = immutable lease authority → control-plane reauthorization<br>one-repository contents-read credential → exact acquisition → authenticated cleanup → provider revocation<br>missing, stale, revoked, substituted, mixed or unavailable authority → closed error; no transport fallback</div>
+  <section class="grid">
+    <article class="box local"><h2>Command lifecycle qualified</h2><p>Generated certificates and enrollment drive the actual listener and HTTP client through issuance and cleanup. The installation-token canary is absent from audit output.</p></article>
+    <article class="box local"><h2>Adversarial evidence</h2><p>Tests cover wrong runner/tenant/role, client and server SPIFFE substitution, mixed adapters, unsafe URLs, malformed responses, revocation/lifecycle bounds and race behavior.</p></article>
+    <article class="box local"><h2>Same-host path preserved</h2><p>Kernel-authenticated Unix transport remains compatible under legacy and explicit schemas. It cannot be selected when mTLS fields are configured.</p></article>
+  </section>
+  <section class="box guard" style="margin-top:16px"><h2>Authority remains separated</h2><p>The worker command never receives the GitHub App key or broker cloud role. The broker cannot create jobs or posture. Certificates authenticate transport; the control plane still owns tenant, lease, policy and credential lifecycle authority.</p></section>
+  <section class="grid">
+    <article class="box next"><h2>Next 1: Separate packaging</h2><p>Render exact v0.39.0 worker and broker digests in separate Deployments and ServiceAccounts with an internal-only Service.</p></article>
+    <article class="box next"><h2>Next 2: Identity and egress</h2><p>Mount worker-client, broker-server and broker-control-plane identities; assign distinct cloud IAM and exact control-plane/KMS/GitHub/DNS NetworkPolicies.</p></article>
+    <article class="box next"><h2>Next 3: Released execution</h2><p>Run managed result/App keys, encrypted outbox and secret-free cleanup through restart, outage, rotation and recovery drills.</p></article>
+  </section>
+  <p class="muted">The remote commands are built and locally qualified with generated certificates. No Kubernetes workload, managed provider identity or released application execution is claimed.</p>
+</main></body></html>

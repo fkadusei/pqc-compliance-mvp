@@ -346,6 +346,20 @@ func (m *ConfigManager) ServerTLSConfig() (*tls.Config, error) {
 }
 
 func NewLifecycleHTTPTransport(manager *ConfigManager) (*http.Transport, error) {
+	return newLifecycleHTTPTransport(manager, "")
+}
+
+// NewSPIFFELifecycleHTTPTransport retains ordinary CA and DNS verification and
+// additionally pins one exact server SPIFFE URI. The manager separately pins
+// the client's own SPIFFE identity before publishing each certificate snapshot.
+func NewSPIFFELifecycleHTTPTransport(manager *ConfigManager, expectedServerSPIFFEID string) (*http.Transport, error) {
+	if err := validateSPIFFEID(expectedServerSPIFFEID); err != nil {
+		return nil, errors.New("transport TLS lifecycle: exact server SPIFFE identity is required")
+	}
+	return newLifecycleHTTPTransport(manager, expectedServerSPIFFEID)
+}
+
+func newLifecycleHTTPTransport(manager *ConfigManager, expectedServerSPIFFEID string) (*http.Transport, error) {
 	if manager == nil || manager.kind != clientLifecycle {
 		return nil, errors.New("transport TLS lifecycle: client manager is required")
 	}
@@ -357,6 +371,19 @@ func NewLifecycleHTTPTransport(manager *ConfigManager) (*http.Transport, error) 
 			config, err := manager.Current(ctx)
 			if err != nil {
 				return nil, err
+			}
+			if expectedServerSPIFFEID != "" {
+				config.VerifyConnection = func(state tls.ConnectionState) error {
+					if state.Version != tls.VersionTLS13 || len(state.VerifiedChains) < 1 || len(state.VerifiedChains[0]) < 1 {
+						return errors.New("transport TLS lifecycle: authenticate server identity")
+					}
+					leaf := state.VerifiedChains[0][0]
+					if leaf == nil || len(leaf.URIs) != 1 || leaf.URIs[0].String() != expectedServerSPIFFEID ||
+						len(leaf.EmailAddresses) != 0 || len(leaf.IPAddresses) != 0 {
+						return errors.New("transport TLS lifecycle: authenticate server identity")
+					}
+					return nil
+				}
 			}
 			raw, err := dialer.DialContext(ctx, network, address)
 			if err != nil {
