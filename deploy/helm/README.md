@@ -3,7 +3,7 @@
 This directory contains three deliberately separate Helm charts:
 
 - `pqcscan-worker` installs the namespaced worker workload, service account, durable outbox claim, and fail-closed network policy.
-- `pqcscan-worker-admission` installs cluster-scoped, role-specific signature policies for the worker, controller, and collector release identities.
+- `pqcscan-worker-admission` installs cluster-scoped, role-specific signature policies for worker, worker credential-broker, controller, collector, and collector-broker release identities. The worker credential-broker policy is bound to `pqcscan-credential-broker`, its dedicated release workflow, and the shared read-only worker registry credential. This is admission authority only; the worker chart does not yet package the broker sidecar or its socket/identity/egress boundary.
 - `pqcscan-discovery-workloads` installs separate multi-replica collector and scheduled-discovery controller Deployments, identities, disruption budgets, and fail-closed network policies.
 
 The split is an administrative and security boundary. A workload administrator can manage the worker without receiving authority to change cluster-wide admission policy. A cluster security administrator can review and install the admission policy independently. The Sigstore policy-controller itself is not bundled: its images, RBAC, webhook availability, upgrades, recovery, registry behavior, and trust roots require a separately qualified production distribution.

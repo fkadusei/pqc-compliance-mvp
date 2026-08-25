@@ -124,9 +124,12 @@ func TestWorkerSignatureAdmissionPinsReleaseIdentityAndFailsClosed(t *testing.T)
 		"kind: ClusterImagePolicy",
 		"mode: enforce",
 		"glob: \"ghcr.io/fkadusei/pqcscan-worker**\"",
+		"glob: \"ghcr.io/fkadusei/pqcscan-credential-broker@sha256:**\"",
 		"url: https://fulcio.sigstore.dev",
 		"issuer: https://token.actions.githubusercontent.com",
 		"subjectRegExp: '^https://github\\.com/fkadusei/pqc-compliance-mvp/\\.github/workflows/release-worker-image\\.yml@refs/tags/v[0-9]+\\.[0-9]+\\.[0-9]+$'",
+		"subjectRegExp: '^https://github\\.com/fkadusei/pqc-compliance-mvp/\\.github/workflows/release-worker-broker-image\\.yml@refs/tags/v[0-9]+\\.[0-9]+\\.[0-9]+$'",
+		"oci: ghcr.io/fkadusei/pqcscan-credential-broker",
 		"url: https://rekor.sigstore.dev",
 		"signatureFormat: bundle",
 		"name: cosign-release-signature",
@@ -147,6 +150,7 @@ func TestWorkerSignatureAdmissionPinsReleaseIdentityAndFailsClosed(t *testing.T)
 		"http://rekor",
 		"glob: \"**\"",
 		"pqc-compliance-mvp/pqcscan-worker",
+		"pqcscan-credential-broker**",
 		"signatureFormat: legacy",
 	} {
 		if strings.Contains(policy, forbidden) {
@@ -155,6 +159,9 @@ func TestWorkerSignatureAdmissionPinsReleaseIdentityAndFailsClosed(t *testing.T)
 	}
 	if got := strings.Count(policy, "- name: github-actions-release-workflow"); got != 1 {
 		t.Fatalf("worker signature policy must contain exactly one release authority, got %d", got)
+	}
+	if got := strings.Count(policy, "- name: github-actions-worker-broker-release-workflow"); got != 1 {
+		t.Fatalf("worker credential-broker signature policy must contain exactly one release authority, got %d", got)
 	}
 }
 
@@ -201,6 +208,8 @@ func TestLiveAdmissionHarnessDoesNotAcceptTokenArguments(t *testing.T) {
 	script := readFile(t, "../../../scripts/test-kubernetes-signature-admission.sh")
 	for _, required := range []string{
 		"PQC_SIGNATURE_TEST_DOCKER_CONFIG",
+		"PQC_SIGNATURE_TEST_WORKER_BROKER_IMAGE_REF",
+		"the worker credential-broker image must be qualified with its worker image",
 		"the Docker configuration must contain only one inline ghcr.io auth entry",
 		"PQC_SIGNATURE_TEST_CONTROLLER_IMAGE_REF",
 		"PQC_SIGNATURE_TEST_COLLECTOR_IMAGE_REF",
@@ -217,6 +226,7 @@ func TestLiveAdmissionHarnessDoesNotAcceptTokenArguments(t *testing.T) {
 		"--dry-run=server",
 		"no-match-policy",
 		"pqcscan-worker-release-signature",
+		"pqcscan-worker-credential-broker-release-signature",
 		"pqcscan-collector-broker-release-signature",
 		"policy-controller must use the locally qualified v0.15.1 image digest",
 		"must require the Cosign v3 bundle format",

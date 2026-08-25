@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PQCScan Current Architecture V49</title>
+  <style>
+    :root{color-scheme:dark;--bg:#08111f;--p:#102039;--b:#35c985;--l:#f3bc4c;--n:#7f91a8;--t:#eef6ff}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:15px/1.45 system-ui}.w{max-width:1200px;margin:auto;padding:30px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:20px}.box{background:var(--p);border:1px solid #2d496c;border-radius:12px;padding:16px}.built{border-top:4px solid var(--b)}.local{border-top:4px solid var(--l)}.next{border-top:4px solid var(--n)}.flow{margin:18px 0;padding:14px;border:1px solid #3e628e;border-radius:12px;text-align:center}.guard{background:#211a0b;border-color:#78591e}.muted{color:#afbed0}.legend{display:flex;flex-wrap:wrap;gap:10px 20px;margin:16px 0;padding:12px 14px;background:#0d1b2e;border:1px solid #2d496c;border-radius:10px}.legend span{display:flex;align-items:center;gap:8px}.swatch{width:18px;height:6px;border-radius:4px;display:inline-block}.green{background:var(--b)}.yellow{background:var(--l)}.gray{background:var(--n)}@media(max-width:800px){.grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body><main class="w">
+  <h1>PQCScan Current Architecture V49</h1>
+  <p><strong>POST-0.38.0 DEVELOPMENT EDGE</strong></p>
+  <p class="muted">The worker-side credential broker now has a closed OCI build, tag-only keyless release identity, independent digest verifier and exact admission policy. Repository tests and local dual-architecture builds pass, but the artifact has not been published or executed.</p>
+  <aside class="legend" aria-label="Architecture status legend">
+    <span><i class="swatch green"></i><strong>Green border:</strong> built and repository-tested</span>
+    <span><i class="swatch yellow"></i><strong>Yellow border:</strong> locally qualified or evaluation-only boundary; externally qualified but incomplete also remains yellow</span>
+    <span><i class="swatch gray"></i><strong>Gray border:</strong> planned or next development work</span>
+  </aside>
+  <p class="muted">Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture.</p>
+  <section class="grid">
+    <article class="box built"><h2>Role-specific image</h2><p><code>pqcscan-credential-broker</code> builds from a minimal command/internal context, runs non-root and contains no configuration, token, certificate, App key or repository content.</p></article>
+    <article class="box built"><h2>Closed release identity</h2><p>A tag already contained in main builds AMD64/ARM64, SBOM and provenance, then keyless-signs the exact digest under <code>release-worker-broker-image.yml</code>.</p></article>
+    <article class="box built"><h2>Exact verification</h2><p>The verifier binds repository, digest, OIDC issuer, workflow, tag, commit and signed <code>credential-broker</code> role without static-key or mutable-tag fallback.</p></article>
+  </section>
+  <div class="flow">approved future version tag → fixed Dockerfile/build context → multi-architecture digest + SBOM/provenance<br>GitHub OIDC release workflow → Cosign v3 bundle + role claim → independent exact verifier<br>enforce-mode credential-broker policy → pair-only live admission with released worker → runtime packaging still required</div>
+  <section class="grid">
+    <article class="box local"><h2>Local build evidence</h2><p>The Linux ARM64 image built successfully under Docker Desktop and retained non-root user, exact entrypoint and fixed config command.</p></article>
+    <article class="box local"><h2>Cloud-free policy evidence</h2><p>Tests reject wrong repositories, worker/collector-broker role confusion, mutable tags, unsafe workflow permissions, unpinned actions and broad admission globs.</p></article>
+    <article class="box local"><h2>Helm rendering</h2><p>The admission chart renders a separate exact worker-broker policy. It does not yet add a sidecar, socket, identity, KMS/GitHub egress or runtime authority.</p></article>
+  </section>
+  <section class="box guard" style="margin-top:16px"><h2>Status truth</h2><p>No broker digest has been published, signed, independently verified, admitted or executed. Image admission alone cannot grant tenant, credential, provider, network, signing or posture authority.</p></section>
+  <section class="grid">
+    <article class="box next"><h2>Next 1: Publish pair</h2><p>At the next approved source version, publish and independently verify worker plus credential-broker digests, then retain pair admission evidence.</p></article>
+    <article class="box next"><h2>Next 2: Secure co-location</h2><p>Package separate UIDs/shared group, private socket preparation, broker mTLS identity, managed result keys and encrypted outbox without privileged containers.</p></article>
+    <article class="box next"><h2>Next 3: Restricted execution</h2><p>Run the secret-free flow with exact control-plane, KMS, GitHub and DNS egress plus restart, outage, cleanup and immutable correlation evidence.</p></article>
+  </section>
+  <p class="muted">The worker credential-broker release/admission contract is built and repository-tested; local AMD64/ARM64 image builds pass. Publication, co-location, released execution and production qualification remain open.</p>
+</main></body></html>

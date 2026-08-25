@@ -13,6 +13,8 @@ make build-credential-broker
 ./bin/pqcscan-credential-broker version
 ```
 
+ADR 0096 adds the broker's role-specific OCI release and admission contract. Future approved tags build `ghcr.io/fkadusei/pqcscan-credential-broker`, sign it under the exact `release-worker-broker-image.yml` identity with a `credential-broker` role claim, and verify it through `make verify-worker-broker-image`. The local image builds successfully, but no digest is published, signed, admitted or executed. The worker Helm chart does not yet create the broker sidecar, private socket directory, separate UID/GID, mTLS mount or KMS/GitHub egress.
+
 Create a dedicated private runtime directory for the socket and protect the GitHub-generated App private key. Same-user local development may use `0700`. Production should run the worker and broker as different non-root UIDs with one dedicated primary group used only for this socket; the directory is group-traverse-only and the broker creates the socket as `0660`:
 
 ```bash

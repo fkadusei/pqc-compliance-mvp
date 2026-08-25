@@ -79,6 +79,42 @@ func TestWorkerImageReleaseWorkflowKeepsSupplyChainControls(t *testing.T) {
 	}
 }
 
+func TestWorkerCredentialBrokerReleaseWorkflowKeepsRoleAndSupplyChainControls(t *testing.T) {
+	workflow := readReleaseFile(t, "../../.github/workflows/release-worker-broker-image.yml")
+	for _, required := range []string{
+		"tags:\n      - \"v*.*.*\"", "permissions: {}", "environment: worker-image-release",
+		"contents: read", "packages: write", "id-token: write", "persist-credentials: false",
+		"compare/${GITHUB_SHA}...main", `"v${source_version}" != "${GITHUB_REF_NAME}"`,
+		"IMAGE: ghcr.io/fkadusei/pqcscan-credential-broker", "ROLE: credential-broker",
+		"file: deploy/worker-broker/Dockerfile", "platforms: linux/amd64,linux/arm64",
+		"push: true", "sbom: true", "provenance: mode=max", "flavor: latest=false",
+		"cosign sign --yes", "--new-bundle-format=true", "cosign verify",
+		".github/workflows/release-worker-broker-image.yml@${GITHUB_REF}",
+		"pqcscan.workload.role=${ROLE}", `"${IMAGE}@${DIGEST}"`,
+	} {
+		if !strings.Contains(workflow, required) {
+			t.Errorf("worker credential-broker release workflow is missing %q", required)
+		}
+	}
+	for _, forbidden := range []string{
+		"pull_request:", "workflow_dispatch:", "contents: write", "@main", "@master", "@latest",
+		"type=raw,value=latest", "COSIGN_PRIVATE_KEY", "COSIGN_PASSWORD", "--key ",
+		"--insecure-ignore", "--check-claims=false", "continue-on-error: true",
+	} {
+		if strings.Contains(workflow, forbidden) {
+			t.Errorf("worker credential-broker release workflow contains forbidden control %q", forbidden)
+		}
+	}
+	if got := strings.Count(workflow, "secrets."); got != 1 || !strings.Contains(workflow, "secrets.GITHUB_TOKEN") {
+		t.Fatalf("worker credential-broker release workflow may use only the ephemeral GitHub token, got %d secret references", got)
+	}
+	actionLine := regexp.MustCompile(`(?m)^\s*uses:\s+[^\s]+@[0-9a-f]{40}\s+#\s+v[0-9]+\.[0-9]+\.[0-9]+$`)
+	usesLine := regexp.MustCompile(`(?m)^\s*uses:`)
+	if got, want := len(actionLine.FindAllString(workflow, -1)), len(usesLine.FindAllString(workflow, -1)); got != want {
+		t.Fatalf("every worker credential-broker release action must be pinned: pinned=%d total=%d", got, want)
+	}
+}
+
 func TestDiscoveryImageReleaseWorkflowKeepsRoleAndSupplyChainControls(t *testing.T) {
 	workflow := readReleaseFile(t, "../../.github/workflows/release-discovery-images.yml")
 	for _, required := range []string{
@@ -187,6 +223,7 @@ func TestWorkerImageBuildContextExcludesUnneededAndSensitiveFiles(t *testing.T) 
 		"!go.mod",
 		"!go.sum",
 		"!cmd/pqcscan-worker/**",
+		"!cmd/pqcscan-credential-broker/**",
 		"!internal/**",
 	} {
 		if !strings.Contains(ignore, required) {
@@ -217,6 +254,29 @@ func TestWorkerImageBuildContextExcludesUnneededAndSensitiveFiles(t *testing.T) 
 	for _, forbidden := range []string{"COPY . .", "ADD ", "COPY .env", "COPY config", "COPY docs", "COPY testdata"} {
 		if strings.Contains(dockerfile, forbidden) {
 			t.Errorf("worker Dockerfile contains forbidden build input %q", forbidden)
+		}
+	}
+}
+
+func TestWorkerCredentialBrokerImageBuildContextAndDockerfileStayRoleSpecific(t *testing.T) {
+	dockerfile := readReleaseFile(t, "../worker-broker/Dockerfile")
+	for _, required := range []string{
+		"FROM --platform=$BUILDPLATFORM golang:1.25-bookworm@sha256:",
+		"COPY cmd/pqcscan-credential-broker ./cmd/pqcscan-credential-broker",
+		"COPY internal ./internal", "CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH",
+		"-buildvcs=false", "-trimpath", "FROM alpine:3.22@sha256:",
+		"USER 65532:65532", "ENTRYPOINT [\"/usr/local/bin/pqcscan-credential-broker\"]",
+	} {
+		if !strings.Contains(dockerfile, required) {
+			t.Errorf("worker credential-broker Dockerfile is missing %q", required)
+		}
+	}
+	for _, forbidden := range []string{
+		"COPY . .", "COPY cmd/pqcscan-worker ", "COPY cmd/pqcscan-collector ",
+		"COPY cmd/pqcscan-collector-broker ", "COPY config", "COPY .env", "EXPOSE ",
+	} {
+		if strings.Contains(dockerfile, forbidden) {
+			t.Errorf("worker credential-broker Dockerfile contains forbidden input %q", forbidden)
 		}
 	}
 }
@@ -294,6 +354,51 @@ func TestVerificationScriptInvokesCosignWithClosedIdentityAndClaims(t *testing.T
 	} {
 		if !strings.Contains(joined, required) {
 			t.Errorf("cosign invocation is missing %q; args: %s", required, joined)
+		}
+	}
+}
+
+func TestWorkerCredentialBrokerVerifierRejectsMutableOrWrongRepository(t *testing.T) {
+	for _, image := range []string{
+		"ghcr.io/fkadusei/pqcscan-credential-broker:latest",
+		"ghcr.io/fkadusei/pqcscan-collector-broker@sha256:" + strings.Repeat("a", 64),
+		"ghcr.io/fkadusei/pqcscan-worker@sha256:" + strings.Repeat("a", 64),
+	} {
+		cmd := exec.Command("bash", "verify-worker-broker-image.sh")
+		cmd.Env = append(os.Environ(), "IMAGE_REF="+image, "RELEASE_TAG=v1.2.3",
+			"RELEASE_COMMIT=0123456789abcdef0123456789abcdef01234567")
+		if err := cmd.Run(); err == nil {
+			t.Fatalf("worker credential-broker verifier accepted %s", image)
+		}
+	}
+}
+
+func TestWorkerCredentialBrokerVerifierBindsWorkflowRoleAndClaims(t *testing.T) {
+	temp := t.TempDir()
+	argsFile := filepath.Join(temp, "args")
+	fake := filepath.Join(temp, "cosign")
+	if err := os.WriteFile(fake, []byte("#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$ARGS_FILE\"\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command("bash", "verify-worker-broker-image.sh")
+	cmd.Env = append(os.Environ(), "PATH="+temp+":"+os.Getenv("PATH"), "ARGS_FILE="+argsFile,
+		"IMAGE_REF=ghcr.io/fkadusei/pqcscan-credential-broker@sha256:"+strings.Repeat("a", 64),
+		"RELEASE_TAG=v1.2.3", "RELEASE_COMMIT=0123456789abcdef0123456789abcdef01234567")
+	if output, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("worker credential-broker verifier failed: %v: %s", err, output)
+	}
+	args, err := os.ReadFile(argsFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	joined := string(args)
+	for _, required := range []string{
+		"release-worker-broker-image.yml@refs/tags/v1.2.3", "pqcscan.workload.role=credential-broker",
+		"org.opencontainers.image.revision=0123456789abcdef0123456789abcdef01234567",
+		"pqcscan-credential-broker@sha256:" + strings.Repeat("a", 64),
+	} {
+		if !strings.Contains(joined, required) {
+			t.Errorf("worker credential-broker verifier missing %q", required)
 		}
 	}
 }

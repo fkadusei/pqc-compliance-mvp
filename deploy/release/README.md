@@ -13,6 +13,8 @@ Both workflow jobs and a separate local Cosign v3.1.3 run verified the exact dig
 
 PQCScan publishes the worker as a multi-architecture OCI image only from version tags already contained in `main`. The release workflow builds Linux AMD64 and ARM64 images, attaches an SPDX SBOM and maximum BuildKit provenance, pushes the manifest list to GHCR, signs its exact digest with short-lived GitHub Actions OIDC authority, and immediately verifies the digest, workflow identity, tag ref, repository, and source commit.
 
+The separate worker credential broker has its own fixed repository, Dockerfile and release identity: `ghcr.io/fkadusei/pqcscan-credential-broker`, `deploy/worker-broker/Dockerfile`, and `release-worker-broker-image.yml`. It uses the same protected `worker-image-release` tag environment but receives a distinct signed `credential-broker` role claim and independent verifier. It cannot be admitted under the worker or collector-broker repository/workflow identity. This contract is built and cloud-free tested; no worker credential-broker digest has been published, signed, admitted or executed yet.
+
 No persistent Cosign private key or password exists. Every third-party action is pinned to a full commit. The workflow has no pull-request or manual trigger, cannot publish `latest`, and receives only `contents:read`, `packages:write`, and `id-token:write` inside the release job. The checkout does not retain credentials. A release tag from a commit outside `main` fails before checkout or registry authentication. After checkout, the source `pqcscan` version must match the immutable tag exactly.
 
 ## Verified development release
@@ -77,5 +79,7 @@ BuildKit stores the SBOM and provenance as OCI attestations referenced by the si
 ## Current boundary
 
 Discovery images use `make verify-discovery-image` with `IMAGE_REF`, `RELEASE_TAG`, and `RELEASE_COMMIT`. The verifier accepts only the fixed controller, collector, or collector-broker repository at a lowercase SHA-256 digest, derives the expected role, and binds it to `release-discovery-images.yml` at the exact tag. No discovery digest is documented as published until the tag workflow and independent verification complete.
+
+Worker credential-broker images use `make verify-worker-broker-image` with the same three inputs. Its verifier accepts only `ghcr.io/fkadusei/pqcscan-credential-broker@sha256:<digest>`, the exact `release-worker-broker-image.yml` tag identity, and the signed `credential-broker` role. It cannot verify a worker or collector-broker image.
 
 This slice supplies the fail-closed GHCR build/sign/verify pipeline, the independently verified `v0.25.0` development image, and a human/CI verification command. The separate Kubernetes overlay now enforces the Cosign v3 signing bundle and has passed local private-registry admission; it does not yet package a production policy-controller or Helm/OpenShift release, mirror artifacts for an air gap, retain an offline Sigstore trust root, or qualify a production release. GitHub artifact attestations are not a required control because GitHub documents private-repository support as an Enterprise Cloud feature; the OCI-native BuildKit and Cosign path remains portable.
