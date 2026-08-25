@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PQCScan Current Architecture V54</title>
+  <style>
+    :root{color-scheme:dark;--bg:#08111f;--p:#102039;--b:#35c985;--l:#f3bc4c;--n:#7f91a8;--t:#eef6ff}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:15px/1.45 system-ui}.w{max-width:1200px;margin:auto;padding:30px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:20px}.box{background:var(--p);border:1px solid #2d496c;border-radius:12px;padding:16px}.built{border-top:4px solid var(--b)}.local{border-top:4px solid var(--l)}.next{border-top:4px solid var(--n)}.flow{margin:18px 0;padding:14px;border:1px solid #3e628e;border-radius:12px;text-align:center}.guard{background:#211a0b;border-color:#78591e}.muted{color:#afbed0}.legend{display:flex;flex-wrap:wrap;gap:10px 20px;margin:16px 0;padding:12px 14px;background:#0d1b2e;border:1px solid #2d496c;border-radius:10px}.legend span{display:flex;align-items:center;gap:8px}.swatch{width:18px;height:6px;border-radius:4px;display:inline-block}.green{background:var(--b)}.yellow{background:var(--l)}.gray{background:var(--n)}@media(max-width:800px){.grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body><main class="w">
+  <h1>PQCScan Current Architecture V54</h1>
+  <p><strong>VERIFIED AND PINNED V0.40.0 WORKER PAIR</strong></p>
+  <p class="muted">The matching remote-mTLS worker and credential broker are published, independently verified, pair-admitted and pinned in chart 0.3.1. Application execution and external runtime authority remain next.</p>
+  <aside class="legend" aria-label="Architecture status legend">
+    <span><i class="swatch green"></i><strong>Green border:</strong> built and repository-tested</span>
+    <span><i class="swatch yellow"></i><strong>Yellow border:</strong> locally qualified or evaluation-only boundary; externally qualified but incomplete also remains yellow</span>
+    <span><i class="swatch gray"></i><strong>Gray border:</strong> planned or next development work</span>
+  </aside>
+  <p class="muted">Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture.</p>
+  <section class="grid">
+    <article class="box built"><h2>Worker release</h2><p>Exact digest <code>8eb06113…</code> contains worker schema 2.0.0, Linux AMD64/ARM64, SPDX 2.3 SBOM and SLSA BuildKit provenance.</p></article>
+    <article class="box built"><h2>Broker release</h2><p>Exact digest <code>3d2461f6…</code> contains broker schema 5.0.0 and binds the separate credential-broker workflow and role.</p></article>
+    <article class="box built"><h2>Chart pin</h2><p>Chart 0.3.1 fixes both repositories and exact digests in separate Deployments and ServiceAccounts with no same-Pod option.</p></article>
+  </section>
+  <div class="flow">protected v0.40.0 tag at main commit 111210b3…<br>→ role-specific AMD64/ARM64 images + SBOM/provenance<br>→ keyless OIDC signature + exact source/commit/ref/role verification<br>→ independent Cosign + offline transparency inclusion<br>→ pair admission accepts both; unavailable/unrelated images denied<br>→ chart 0.3.1 pins exact worker and broker digests</div>
+  <section class="grid">
+    <article class="box local"><h2>Supply-chain evidence</h2><p>Runs 32884447446 and 32884447410 succeeded. Each manifest has two application platforms and two attestation manifests.</p></article>
+    <article class="box local"><h2>Admission evidence</h2><p>Docker Desktop accepted the exact pair together and rejected both unavailable substitutions plus an unrelated repository. No Pod ran.</p></article>
+    <article class="box local"><h2>Credential hygiene</h2><p>Private GHCR access used temporary auto-deleted credential directories; the admission namespace was removed and token values never entered retained output.</p></article>
+  </section>
+  <section class="box guard" style="margin-top:16px"><h2>What provenance does not grant</h2><p>A signed and admitted digest has no tenant, runner, KMS, GitHub, certificate, network, policy or posture authority. Those remain separate authenticated runtime controls.</p></section>
+  <section class="grid">
+    <article class="box next"><h2>Next 1: Controlled execution</h2><p>Run the exact pair with approved local identities and denial endpoints; retain startup, mTLS, restart, cleanup and secret-safe correlation.</p></article>
+    <article class="box next"><h2>Next 2: Managed custody/egress</h2><p>Bind distinct workload IAM and exact destination-authenticated result-KMS, App-KMS and GitHub paths without metadata or broad Internet access.</p></article>
+    <article class="box next"><h2>Next 3: Platform qualification</h2><p>Exercise Kubernetes/OpenShift CNI, RuntimeClass/SCC, storage, node disruption, upgrade, rollback and database/provider outage behavior.</p></article>
+  </section>
+  <p class="muted">The pair is a verified development release and locally provenance-admitted package. No application workload or production platform is qualified.</p>
+</main></body></html>

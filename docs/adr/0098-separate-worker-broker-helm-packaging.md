@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted as built and locally render-qualified with non-release test digests. The chart leaves both mandatory digest values empty and refuses default rendering because admitted `v0.39.0` predates worker schema 2.0.0 and broker schema 5.0.0. After one matching command-capable release is independently verified and pair-admitted, the chart will pin those exact digests in separate Deployments and ServiceAccounts, connect only worker-to-broker mTLS through an internal ClusterIP Service, require three distinct CSI identity provider classes, retain encrypted worker outbox authority, and apply default-deny plus selector/port-bound internal networking. No application workload, cloud IAM binding, managed signing key, GitHub/KMS egress, certificate issuer, provider class or production platform is qualified by rendering.
+Accepted as built and locally render/provenance-admission qualified. Protected `v0.40.0` supplied the matching command-capable release; independent verification and pair admission passed. Chart 0.3.1 pins worker digest `sha256:8eb06113d45159034d290f4dcbd4e4c99f8a133d58b6435fd2fdb21eed96147b` and broker digest `sha256:3d2461f620d9f5cbd47877970eda640cc6864fc07747df5d02a1c35eac37afa2` in separate Deployments and ServiceAccounts, connects only worker-to-broker mTLS through an internal ClusterIP Service, requires three distinct CSI identity provider classes, retains encrypted worker outbox authority, and applies default-deny plus selector/port-bound internal networking. No application workload, cloud IAM binding, managed signing key, GitHub/KMS egress, certificate issuer, provider class or production platform is qualified by rendering/admission.
 
 ## Context
 
@@ -12,7 +12,7 @@ Placing the broker beside the worker as a sidecar would collapse Pod-scoped netw
 
 ## Decision
 
-Advance `pqcscan-worker` chart 0.3.0 as a strict pair package while retaining two independent workloads and refusing to select incompatible release artifacts:
+Advance `pqcscan-worker` as a strict pair package while retaining two independent workloads and refusing to select incompatible release artifacts; chart 0.3.1 is the first exact-digest release:
 
 - one single-replica worker Deployment with one mandatory matching-release digest, encrypted retained outbox PVC, memory-backed source workspace, restricted runtime and one runner-client CSI identity;
 - one two-replica worker credential-broker Deployment with the corresponding mandatory matching-release digest, rolling update, topology spread, one-disruption budget, TCP process probes, no outbox/workspace access and independent client/server CSI identities;
@@ -25,7 +25,7 @@ Advance `pqcscan-worker` chart 0.3.0 as a strict pair package while retaining tw
 - no default GitHub, KMS, metadata or public IP egress. The rendered pair is intentionally unable to perform managed acquisition/signing until a separately reviewed site overlay supplies destination-authenticated provider policy and distinct workload IAM; and
 - standard Kubernetes numeric non-root identity and OpenShift-compatible platform-assigned numeric identity without `anyuid`, custom SCC or weakened application mTLS.
 
-The default digest values are empty and chart `appVersion` is `unreleased`. The values schema fixes both image repositories to their release roles, requires supplied immutable nonzero lowercase SHA-256 digests, requires broker replicas between two and ten, fixes the internal service port, bounds names, rejects unknown fields and prevents role-confused repository substitution. Template validation rejects shared identity provider classes or shared configuration/public-trust maps. Tests render only with explicit non-release test digests and separately prove default rendering fails.
+Chart 0.3.1 declares `appVersion` 0.40.0 and pins both independently verified digests. The values schema fixes both image repositories to their release roles, requires immutable nonzero lowercase SHA-256 digests, requires broker replicas between two and ten, fixes the internal service port, bounds names, rejects unknown fields and prevents role-confused repository substitution. Template validation rejects shared identity provider classes or shared configuration/public-trust maps. Tests render both the pinned defaults and explicit non-release substitution digests while separately rejecting placeholders and role swaps.
 
 Helm does not generate worker or broker JSON because those files contain governed organization, SPIFFE, endpoint, provider and immutable key references. The operator must supply worker schema 2.0.0 and broker schema 5.0.0 whose DNS, paths, identities and port match the rendered package.
 
@@ -43,7 +43,7 @@ Helm does not generate worker or broker JSON because those files contain governe
 - Provider-neutral packaging works for managed, BYOC and on-premises profiles while provider-specific IAM and egress remain explicit overlays.
 - The broker can survive one voluntary disruption, but TCP probes prove only listener availability, not control-plane/provider health or successful mTLS authorization.
 - OpenShift rendering preserves application-layer mTLS while delegating numeric UID/GID to the platform.
-- The next slice must publish and pair-admit a matching command-capable release, pin both exact digests, and only then execute it against approved local identities and controlled denial endpoints.
+- The next slice can execute the exact pinned pair against approved local identities and controlled denial endpoints before any live managed-provider qualification.
 
 ## Rejected alternatives
 

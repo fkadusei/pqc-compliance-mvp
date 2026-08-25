@@ -9,7 +9,7 @@ import (
 
 func TestWorkerChartKeepsFailClosedDefaults(t *testing.T) {
 	chart := readHelmFile(t, "pqcscan-worker", "Chart.yaml")
-	for _, required := range []string{"version: 0.3.0", `appVersion: "unreleased"`, `artifacthub.io/containsSecurityUpdates: "true"`} {
+	for _, required := range []string{"version: 0.3.1", `appVersion: "0.40.0"`, `artifacthub.io/containsSecurityUpdates: "true"`} {
 		if !strings.Contains(chart, required) {
 			t.Errorf("worker chart metadata is missing %q", required)
 		}
@@ -18,7 +18,9 @@ func TestWorkerChartKeepsFailClosedDefaults(t *testing.T) {
 	for _, required := range []string{
 		"platformProfile: kubernetes",
 		"repository: ghcr.io/fkadusei/pqcscan-worker",
+		"digest: sha256:8eb06113d45159034d290f4dcbd4e4c99f8a133d58b6435fd2fdb21eed96147b",
 		"repository: ghcr.io/fkadusei/pqcscan-credential-broker",
+		"digest: sha256:3d2461f620d9f5cbd47877970eda640cc6864fc07747df5d02a1c35eac37afa2",
 		"replicas: 2",
 		"name: pqcscan-worker-registry",
 		"existingConfigMap: pqcscan-worker-config",
@@ -33,9 +35,6 @@ func TestWorkerChartKeepsFailClosedDefaults(t *testing.T) {
 		if !strings.Contains(values, required) {
 			t.Errorf("worker chart defaults are missing %q", required)
 		}
-	}
-	if strings.Count(values, `digest: ""`) != 2 {
-		t.Fatal("worker chart must refuse to select worker or broker image digests before a matching command-capable release")
 	}
 	for _, forbidden := range []string{"tag:", ":latest", "password:", "token:", "privateKey:"} {
 		if strings.Contains(values, forbidden) {

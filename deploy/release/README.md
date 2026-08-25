@@ -15,6 +15,17 @@ PQCScan publishes the worker as a multi-architecture OCI image only from version
 
 The separate worker credential broker has its own fixed repository, Dockerfile and release identity: `ghcr.io/fkadusei/pqcscan-credential-broker`, `deploy/worker-broker/Dockerfile`, and `release-worker-broker-image.yml`. It uses the same protected `worker-image-release` tag environment but receives a distinct signed `credential-broker` role claim and independent verifier. It cannot be admitted under the worker or collector-broker repository/workflow identity.
 
+## Verified v0.40.0 command-capable worker pair
+
+Protected tag `v0.40.0` at commit `111210b3a8cebe138e3be428abb6f5626557232c` published:
+
+```text
+Worker:            ghcr.io/fkadusei/pqcscan-worker@sha256:8eb06113d45159034d290f4dcbd4e4c99f8a133d58b6435fd2fdb21eed96147b
+Credential broker: ghcr.io/fkadusei/pqcscan-credential-broker@sha256:3d2461f620d9f5cbd47877970eda640cc6864fc07747df5d02a1c35eac37afa2
+```
+
+Runs `32884447446` and `32884447410` built, attested, keyless-signed and workflow-verified the pair. Independent Cosign v3.1.3 verification bound each exact digest to source, commit, release ref, trusted certificate chain and offline transparency inclusion; the broker also bound `credential-broker` role. Registry inspection found Linux AMD64/ARM64 manifests, one attestation manifest per platform, two SPDX 2.3 documents and SLSA BuildKit provenance with the exact workflow-run builder IDs. Docker Desktop server-side pair admission accepted both exact digests and rejected both unavailable substitutions plus an unrelated repository. Temporary registry credentials and test namespace were removed. This is development release and local provenance-admission evidence, not application execution or production qualification.
+
 ## Verified v0.39.0 development release
 
 Tag `v0.39.0` at commit `cc8cf6d2585396ceda36163f60820e17869cebcd` published:

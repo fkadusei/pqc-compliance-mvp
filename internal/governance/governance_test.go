@@ -104,6 +104,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V51.html",
 		"docs/CURRENT_ARCHITECTURE_V52.html",
 		"docs/CURRENT_ARCHITECTURE_V53.html",
+		"docs/CURRENT_ARCHITECTURE_V54.html",
 		"docs/PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		"docs/adr/0058-versioned-governance-and-drift-control.md",
 		"docs/adr/0059-governed-scan-intent-dispatch.md",
@@ -253,20 +254,20 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `v0.40.0` is a locally validated release candidate",
-		"**Immediate next slice:** merge the CI-green candidate, create the protected `v0.40.0` tag",
+		"**Current development edge:** protected `v0.40.0` published the matching command-capable worker/broker pair",
+		"**Immediate next slice:** execute the exact released pair in a disposable cluster",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V53.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V53.html", architecture,
-		"SEPARATE WORKER/BROKER KUBERNETES PACKAGE",
-		"Worker workload",
-		"Broker workload",
-		"Internal boundary",
-		"Fail-closed by construction",
-		"package is built and locally render-qualified",
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V54.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V54.html", architecture,
+		"VERIFIED AND PINNED V0.40.0 WORKER PAIR",
+		"Worker release",
+		"Broker release",
+		"Chart pin",
+		"What provenance does not grant",
+		"verified development release and locally provenance-admitted package",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
 		t.Error("current architecture must use qualified status vocabulary, not an unbounded production-ready claim")
@@ -280,8 +281,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 		"Continuous-discovery HMAC ingress, immutable observations/intents, governed dispatch, bounded recovery, and duplicate suppression",
 		"Authenticated GitHub repository collector runner",
 		"Split Kubernetes and OpenShift-compatible Helm charts",
-		"ADR 0097 supplies no-fallback mTLS commands",
-		"ADR 0098 render-qualifies a digest-empty strict pair package",
+		"Independent signature, platform, SPDX/SLSA and pair-admission checks pass",
+		"Protected v0.40.0 publishes the matching remote-mTLS worker/broker pair",
 	)
 }
 
@@ -308,14 +309,14 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"Native scan flow",
 		"Imported evidence flow",
 		"Current status",
-		"ADR 0097 supplies no-fallback mTLS commands",
+		"Independent signature, platform, SPDX/SLSA and pair-admission checks pass",
 		"A provider event is not job authority.",
 		"Authenticated single-cycle discovery controller with tenant/digest verification",
 		"Split strict-schema charts built; live platform qualification remains",
 		"built and locally qualified through migration 018",
 		"Authenticated GitHub repository collector runner with server-selected authority, exact broker redemption, provenance, bounded egress and immutable closed coverage",
 		"Retain approved live Vault/GitHub secret rotation, revocation, denial, HA and external audit-correlation evidence",
-		"Publish, independently verify and pair-admit one matching command-capable worker/broker release",
+		"Execute the exact pinned v0.40.0 worker/broker pair with approved local identities",
 		`[&quot;ArrowRight&quot;, &quot;ArrowLeft&quot;, &quot;Home&quot;, &quot;End&quot;]`,
 	)
 	forbidText(t, name, architecture,
@@ -332,7 +333,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V53.html",
+			"CURRENT_ARCHITECTURE_V54.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -349,9 +350,9 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 		"Publish/sign/independently verify the `v0.39.0` worker credential-broker digest",
 		"Add ADR 0097 separate-workload mTLS transport contracts",
 		"Wire worker schema 2.0.0 and broker schema 5.0.0",
-		"Add ADR 0098 and worker chart 0.3.0",
+		"Add ADR 0098 and worker chart 0.3.1",
 		"Prepare source version `0.40.0` as the matching command-capable release candidate",
-		"Publish one matching command-capable worker/broker release",
+		"Publish matching command-capable v0.40.0 worker/broker images",
 		"Execute that exact released pair in a disposable cluster",
 		"Live managed signing-provider qualification",
 		"Live Kubernetes and OpenShift qualification",
@@ -582,7 +583,7 @@ func TestAWSKMSGitHubAppSigningDocumentationContract(t *testing.T) {
 	requireText(t, "docs/adr/0098-separate-worker-broker-helm-packaging.md", workerBrokerHelmADR,
 		"Separate worker credential-broker Helm packaging", "separate Deployments and ServiceAccounts",
 		"ClusterIP-only broker Service", "three pairwise-distinct", "no default GitHub, KMS, metadata or public IP egress",
-		"locally render-qualified", "leaves both mandatory digest values empty", "No application workload",
+		"locally render/provenance-admission qualified", "Chart 0.3.1", "sha256:8eb06113", "sha256:3d2461f6", "No application workload",
 	)
 	brokerDeployment := readFile(t, root, "deploy/helm/pqcscan-worker/templates/broker-deployment.yaml")
 	requireText(t, "deploy/helm/pqcscan-worker/templates/broker-deployment.yaml", brokerDeployment,
