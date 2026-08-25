@@ -13,11 +13,25 @@ Both workflow jobs and a separate local Cosign v3.1.3 run verified the exact dig
 
 PQCScan publishes the worker as a multi-architecture OCI image only from version tags already contained in `main`. The release workflow builds Linux AMD64 and ARM64 images, attaches an SPDX SBOM and maximum BuildKit provenance, pushes the manifest list to GHCR, signs its exact digest with short-lived GitHub Actions OIDC authority, and immediately verifies the digest, workflow identity, tag ref, repository, and source commit.
 
-The separate worker credential broker has its own fixed repository, Dockerfile and release identity: `ghcr.io/fkadusei/pqcscan-credential-broker`, `deploy/worker-broker/Dockerfile`, and `release-worker-broker-image.yml`. It uses the same protected `worker-image-release` tag environment but receives a distinct signed `credential-broker` role claim and independent verifier. It cannot be admitted under the worker or collector-broker repository/workflow identity. This contract is built and cloud-free tested; no worker credential-broker digest has been published, signed, admitted or executed yet.
+The separate worker credential broker has its own fixed repository, Dockerfile and release identity: `ghcr.io/fkadusei/pqcscan-credential-broker`, `deploy/worker-broker/Dockerfile`, and `release-worker-broker-image.yml`. It uses the same protected `worker-image-release` tag environment but receives a distinct signed `credential-broker` role claim and independent verifier. It cannot be admitted under the worker or collector-broker repository/workflow identity.
+
+## Verified v0.39.0 development release
+
+Tag `v0.39.0` at commit `cc8cf6d2585396ceda36163f60820e17869cebcd` published:
+
+```text
+Worker:            ghcr.io/fkadusei/pqcscan-worker@sha256:c054ba49dc11ca3943a7d885e49b9e4ce09d027310c63dcfb3e4d9c2f699d74e
+Credential broker: ghcr.io/fkadusei/pqcscan-credential-broker@sha256:ca906c58f86f5700c3fa5ca72712db3bd0d0baa3938c0d0761eda535238f40b0
+Controller:        ghcr.io/fkadusei/pqcscan-controller@sha256:6358581a103a357b376975f1bb851882138944744d606b907751791ad4441a2b
+Collector:         ghcr.io/fkadusei/pqcscan-collector@sha256:7e7fe1a4c7ddcd85044589000040a1ab60038b231f40fb2313d8fd18ba878839
+Collector broker:  ghcr.io/fkadusei/pqcscan-collector-broker@sha256:0e2ae67c6399ebaa184a2e274ef2290a03b6684d4ab563ce1d2113d08c3da049
+```
+
+Runs `32810630599`, `32810630543`, and `32810630526` built, attested, signed and verified the exact digests. Separate local Cosign verification passed every role, and Docker Desktop admitted the worker/broker pair plus all three discovery images while denying unavailable digests and unrelated repositories. This is development release and local provenance-admission evidence, not application execution or production qualification.
 
 No persistent Cosign private key or password exists. Every third-party action is pinned to a full commit. The workflow has no pull-request or manual trigger, cannot publish `latest`, and receives only `contents:read`, `packages:write`, and `id-token:write` inside the release job. The checkout does not retain credentials. A release tag from a commit outside `main` fails before checkout or registry authentication. After checkout, the source `pqcscan` version must match the immutable tag exactly.
 
-## Verified development release
+## First verified worker development release
 
 The first authorized development release completed successfully on 2026-08-15:
 

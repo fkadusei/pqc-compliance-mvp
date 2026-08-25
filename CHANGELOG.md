@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Recorded `v0.39.0` release evidence at commit `cc8cf6d`: worker, worker credential-broker and three discovery workflows published five AMD64/ARM64 digests with SBOM/provenance and keyless signatures. Independent Cosign verification passed all five; local fail-closed admission accepted the worker/broker pair and three discovery roles while denying five unavailable substitutions and unrelated repositories. No application workload execution is claimed.
+
 ## 0.39.0 - 2026-08-25
 
 - Added the worker-side credential-broker OCI supply-chain contract under ADR 0096: a minimal non-root image, dedicated tag-only `worker-image-release` workflow, AMD64/ARM64 SBOM/provenance, keyless Cosign v3 `credential-broker` claim, exact verifier, separate worker-broker admission policy, pair-only live-harness input and wrong-repository/workflow/role/mutable-reference tests. Added Current Architecture V49. The image builds locally but no digest is published, signed, admitted, packaged or executed.

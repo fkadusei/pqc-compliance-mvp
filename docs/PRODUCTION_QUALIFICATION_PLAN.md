@@ -59,7 +59,7 @@ Do not begin live qualification until all applicable items are recorded:
 | PostgreSQL HA and recovery | [PostgreSQL qualification](qualification/POSTGRES_HA_QUALIFICATION.md) | Single-node stop/start locally qualified; HA evidence pending |
 | OIDC and SAML | [Identity qualification](qualification/OIDC_SAML_QUALIFICATION.md) | Planned; implementation must exist before execution |
 | Workload PKI/SPIFFE | [Workload PKI qualification](qualification/WORKLOAD_PKI_QUALIFICATION.md) and [operations](WORKLOAD_IDENTITY_OPERATIONS.md) | Local CSI/renewal/revocation evidence retained; approved issuer pending |
-| Release and admission | [Release resources](../deploy/release/README.md) and [Helm packaging](../deploy/helm/README.md) | Signed development releases/local admission retained; production controller approval pending |
+| Release and admission | [Release resources](../deploy/release/README.md) and [Helm packaging](../deploy/helm/README.md) | `v0.39.0` worker/broker pair plus three discovery roles independently verified and locally admitted; application execution and production controller approval pending |
 | Air-gapped deployment | [Air-gapped qualification](qualification/AIR_GAPPED_QUALIFICATION.md) | Runbook prepared; mirror/offline trust evidence pending |
 
 ## Required execution sequence

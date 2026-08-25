@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted as built and cloud-free tested. The role-specific image builds locally and its release, verifier and admission contracts pass repository tests and Helm rendering. No `pqcscan-credential-broker` image has been published, signed, independently verified, admitted or executed from a registry. Worker/broker co-location, socket preparation, workload identity, managed signing custody, provider/KMS egress and production qualification remain open.
+Accepted as built, published and locally provenance-admitted for the exact `v0.39.0` development profile. Release run `32810630543` published `ghcr.io/fkadusei/pqcscan-credential-broker@sha256:ca906c58f86f5700c3fa5ca72712db3bd0d0baa3938c0d0761eda535238f40b0` from commit `cc8cf6d2585396ceda36163f60820e17869cebcd`; workflow and independent Cosign verification passed, and Docker Desktop admitted it only with the exact worker digest while denying unavailable substitutions and an unrelated repository. No application workload executed. Worker/broker co-location, socket preparation, workload identity, managed signing custody, provider/KMS egress and production qualification remain open.
 
 ## Context
 
@@ -45,7 +45,7 @@ This ADR deliberately does not place the broker beside the worker. A later slice
 - OpenShift behavior where platform-assigned IDs cannot silently weaken peer authentication; and
 - restart, termination, node-loss, cleanup uncertainty and recovery behavior using the released digests.
 
-Until that package and its live evidence exist, the new image is a release/admission foundation, not released worker execution or production qualification.
+The image is now a verified/admitted release artifact, but until that package and its live execution evidence exist it is not released worker execution or production qualification.
 
 ## Consequences
 

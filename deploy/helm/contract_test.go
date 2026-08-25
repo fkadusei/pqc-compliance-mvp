@@ -12,7 +12,7 @@ func TestWorkerChartKeepsFailClosedDefaults(t *testing.T) {
 	for _, required := range []string{
 		"platformProfile: kubernetes",
 		"repository: ghcr.io/fkadusei/pqcscan-worker",
-		"digest: sha256:c9d77102ec25ed7aa8a0b40abff82dd6380acd122100032f39b225fa52ddcea2",
+		"digest: sha256:c054ba49dc11ca3943a7d885e49b9e4ce09d027310c63dcfb3e4d9c2f699d74e",
 		"name: pqcscan-worker-registry",
 		"existingConfigMap: pqcscan-worker-config",
 		"runtimeClassName: pqcscan-sandbox",

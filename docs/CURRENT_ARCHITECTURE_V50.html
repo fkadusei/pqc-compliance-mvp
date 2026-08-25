@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PQCScan Current Architecture V50</title>
+  <style>
+    :root{color-scheme:dark;--bg:#08111f;--p:#102039;--b:#35c985;--l:#f3bc4c;--n:#7f91a8;--t:#eef6ff}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:15px/1.45 system-ui}.w{max-width:1200px;margin:auto;padding:30px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:20px}.box{background:var(--p);border:1px solid #2d496c;border-radius:12px;padding:16px}.built{border-top:4px solid var(--b)}.local{border-top:4px solid var(--l)}.next{border-top:4px solid var(--n)}.flow{margin:18px 0;padding:14px;border:1px solid #3e628e;border-radius:12px;text-align:center}.guard{background:#211a0b;border-color:#78591e}.muted{color:#afbed0}.legend{display:flex;flex-wrap:wrap;gap:10px 20px;margin:16px 0;padding:12px 14px;background:#0d1b2e;border:1px solid #2d496c;border-radius:10px}.legend span{display:flex;align-items:center;gap:8px}.swatch{width:18px;height:6px;border-radius:4px;display:inline-block}.green{background:var(--b)}.yellow{background:var(--l)}.gray{background:var(--n)}@media(max-width:800px){.grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body><main class="w">
+  <h1>PQCScan Current Architecture V50</h1>
+  <p><strong>V0.39.0 RELEASE EVIDENCE</strong></p>
+  <p class="muted">Version 0.39.0 published five role-specific multi-architecture workload digests. Every digest passed its workflow verification and independent Cosign verification; the worker/broker pair and three discovery roles passed fail-closed local admission.</p>
+  <aside class="legend" aria-label="Architecture status legend">
+    <span><i class="swatch green"></i><strong>Green border:</strong> built and repository-tested</span>
+    <span><i class="swatch yellow"></i><strong>Yellow border:</strong> locally qualified or evaluation-only boundary; externally qualified but incomplete also remains yellow</span>
+    <span><i class="swatch gray"></i><strong>Gray border:</strong> planned or next development work</span>
+  </aside>
+  <p class="muted">Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture.</p>
+  <section class="grid">
+    <article class="box built"><h2>Worker pair released</h2><p>Worker digest <code>c054ba49…</code> and worker credential-broker digest <code>ca906c58…</code> bind exact v0.39.0 workflows, commit and repositories; the broker also binds its signed role.</p></article>
+    <article class="box built"><h2>Discovery roles released</h2><p>Controller <code>6358581a…</code>, collector <code>7e7fe1a4…</code> and collector-broker <code>0e2ae67c…</code> retain separate exact repositories and signed roles.</p></article>
+    <article class="box built"><h2>Supply-chain evidence</h2><p>All images contain Linux AMD64/ARM64 manifests plus per-platform attestations. Worker and worker broker expose parseable SBOM and SLSA provenance objects.</p></article>
+  </section>
+  <div class="flow">authorized v0.39.0 tag at cc8cf6d → three protected workflows → five immutable digests<br>workflow verification → independent Cosign identity/claim/transparency verification → manifest/attestation inspection<br>worker + credential broker admitted together → three discovery roles admitted together → unavailable and unrelated images denied</div>
+  <section class="grid">
+    <article class="box local"><h2>Pair admission</h2><p>Docker Desktop policy-controller admitted exactly two worker-side signed digests together and denied two unavailable substitutions plus an unrelated repository.</p></article>
+    <article class="box local"><h2>Discovery admission</h2><p>The same fail-closed controller admitted all three discovery digests and denied three unavailable substitutions plus an unrelated repository.</p></article>
+    <article class="box local"><h2>Credential safety</h2><p>Private GHCR access used a disposable mode-0600, single-host Docker config. Test namespaces and temporary credential files were deleted; no credential was mounted into a workload.</p></article>
+  </section>
+  <section class="box guard" style="margin-top:16px"><h2>Qualification boundary</h2><p>The images were admitted, not executed as application workloads. Release provenance grants no mTLS identity, tenant, lease, provider, KMS, network, credential, scan, result or posture authority.</p></section>
+  <section class="grid">
+    <article class="box next"><h2>Next 1: Secure co-location</h2><p>Package the worker and broker with separate UIDs, one socket group, unprivileged directory preparation and separate broker mTLS identity.</p></article>
+    <article class="box next"><h2>Next 2: Managed custody</h2><p>Bind the released worker to exact managed result keys and the broker to imported App KMS custody without file or credential fallback.</p></article>
+    <article class="box next"><h2>Next 3: Restricted execution</h2><p>Run the secret-free lifecycle with exact control-plane, KMS, GitHub and DNS egress plus restart, outage, cleanup and audit correlation.</p></article>
+  </section>
+  <p class="muted">The v0.39.0 release and local provenance admission are qualified. Co-located application execution and production qualification remain open.</p>
+</main></body></html>
