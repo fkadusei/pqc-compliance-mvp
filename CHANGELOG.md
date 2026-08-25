@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Added ADR 0102 and prepared source 0.41.0 plus digest-empty worker chart 0.5.0 as the final container-track release candidate. The chart uses the worker image itself for same-UID `init-runtime`; broker public enrollment/CRL return to an updateable directory mount; the 0.41 enrollment loader accepts only exact contained Kubernetes atomic links with before/after stability checks, while the existing CRL loader and lifecycle retain atomic-link checks plus number/content rollback denial. Empty digest defaults prevent deployment before matching artifacts are verified.
+- Confirmed `v0.41.0` is unused, the release environment still permits only `v*.*.*` tags, creation remains maintainer-restricted, and update/deletion/non-fast-forward remain denied without bypass. No tag, image, signature or live no-remount result is claimed by candidate preparation.
+
 - Added ADR 0101 plus source-built `pqcscan-worker init-runtime` and `pqcscan-enrollment-projector project-broker-trust` commands. Runtime preparation creates only distinct same-owner `0700` leaves and refuses unsafe existing paths. Continuous public trust enforces exact tenant/runner scope, monotonic generation/CRL, UTC freshness, optional CA-signed CRL, SHA3-384 source/output state, bounded last-known-good and terminal authority withdrawal.
 - Added strict broker trust plan/bundle schemas, examples, adversarial/restart/tamper tests, crypto-agility mappings and Architecture V57. Chart 0.4.1 remains pinned to v0.40.0 and is tested not to invoke the unreleased commands; matching release, Helm integration, durable state and live no-remount rotation remain next.
 

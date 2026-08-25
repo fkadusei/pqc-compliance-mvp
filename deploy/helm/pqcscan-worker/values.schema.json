@@ -11,6 +11,7 @@
     "broker",
     "identity",
     "runtimeClassName",
+    "runtimePreparation",
     "storage"
   ],
   "properties": {
@@ -37,7 +38,7 @@
         },
         "digest": {
           "type": "string",
-          "pattern": "^sha256:[0-9a-f]{64}$",
+          "pattern": "^$|^sha256:[0-9a-f]{64}$",
           "not": {
             "const": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
           }
@@ -91,7 +92,7 @@
             "repository": {"type": "string", "const": "ghcr.io/fkadusei/pqcscan-credential-broker"},
             "digest": {
               "type": "string",
-              "pattern": "^sha256:[0-9a-f]{64}$",
+              "pattern": "^$|^sha256:[0-9a-f]{64}$",
               "not": {"const": "sha256:0000000000000000000000000000000000000000000000000000000000000000"}
             },
             "pullPolicy": {"type": "string", "enum": ["IfNotPresent", "Always"]}
@@ -112,25 +113,12 @@
         "publicTrust": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["existingConfigMap", "workloadIdentitiesKey", "clientCRL"],
+          "required": ["existingConfigMap"],
           "properties": {
             "existingConfigMap": {
               "type": "string",
               "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$",
               "maxLength": 63
-            },
-            "workloadIdentitiesKey": {
-              "type": "string",
-              "const": "workload-identities.json"
-            },
-            "clientCRL": {
-              "type": "object",
-              "additionalProperties": false,
-              "required": ["enabled", "key"],
-              "properties": {
-                "enabled": {"type": "boolean"},
-                "key": {"type": "string", "const": "client-ca.crl.pem"}
-              }
             }
           }
         },
@@ -219,6 +207,15 @@
       "type": "string",
       "pattern": "^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$",
       "maxLength": 63
+    },
+    "runtimePreparation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["workspaceDirectory", "outboxDirectory"],
+      "properties": {
+        "workspaceDirectory": {"type": "string", "const": "/var/lib/pqcscan/workspaces/private"},
+        "outboxDirectory": {"type": "string", "const": "/var/lib/pqcscan/outbox/private"}
+      }
     },
     "storage": {
       "type": "object",

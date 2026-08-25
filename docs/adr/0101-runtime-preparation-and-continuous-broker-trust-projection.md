@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted as built and cloud-free tested in source. The commands are not present in the published v0.40.0 images, are not activated by chart 0.4.1, and are not yet released-image or live-platform qualified.
+Accepted as built and cloud-free tested in source. The commands are not present in the published v0.40.0 images. ADR 0102 integrates `init-runtime` into the digest-empty source-0.41.0/chart-0.5.0 candidate but deliberately keeps `project-broker-trust` outside the initial two-image chart. No v0.41.0 release or live-platform qualification is claimed yet.
 
 ## Context
 
@@ -53,7 +53,7 @@ All output and state are public metadata with mode `0640`. Publication is atomic
 
 ### Release and packaging boundary
 
-Chart 0.4.1 remains pinned to v0.40.0 and must not invoke `init-runtime` or `project-broker-trust`. Helm regression tests enforce that boundary. A future matching release must package the commands before a chart revision can add init/projector containers. No automatic fallback to the ADR 0100 evaluation helper is allowed.
+Chart 0.4.1 remains pinned to v0.40.0 and must not invoke `init-runtime` or `project-broker-trust`. ADR 0102 prepares chart 0.5.0 to invoke `init-runtime` only from a matching independently verified 0.41 worker digest. The projector remains an optional stronger integration seam for authenticated generation-bound bundle distribution; it is not silently substituted by raw ConfigMap semantics. No automatic fallback to the ADR 0100 evaluation helper is allowed.
 
 ## Cryptographic agility
 

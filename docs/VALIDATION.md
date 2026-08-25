@@ -1,5 +1,13 @@
 # Validation Record
 
+## Version 0.41.0 runtime/trust release candidate — 2026-08-25
+
+Source version 0.41.0 and worker chart 0.5.0 form a matching candidate. The worker image now contains `init-runtime`; the chart runs that exact image as a same-UID init container with only workspace/outbox mounts and fixed private leaf paths. The broker's enrollment source accepts regular files or only exact contained Kubernetes `..data/<same filename>` links, verifies mode/type/containment and re-resolves after bounded read. Public enrollment/optional CRL return to one updateable ConfigMap directory. Arbitrary, mismatched, escaping or changed links fail. Both candidate digest defaults are empty and template `required` checks block rendering until matching release artifacts are independently verified.
+
+Read-only GitHub preflight found `v0.41.0` unused. The active `worker-image-release` environment retains exactly one `v*.*.*` tag policy. Version-tag creation remains restricted to the authorized maintainer; active update, deletion and non-fast-forward rules have no bypass. Candidate preparation creates no tag or artifact.
+
+Candidate validation passed `make test-local`, `make test-platform-builds`, `make test-release-policy`, `make test-workload-identity`, `make test-certificate-lifecycle`, `make test-signing-custody`, `make test-deployment-policy`, `make test-helm-package`, `make test-governance`, affected worker/broker builds, race-enabled control-plane/TLS/API/runtime/Helm suites, `go vet ./...`, `go mod tidy -diff`, JSON and shell validation, formatting and `git diff --check`. The first sandboxed workload-identity invocation was blocked only on loopback listener creation; the complete identical gate passed with approved local-listener permission. Managed-provider, PostgreSQL and live Kubernetes/OpenShift gates were not run because this candidate changes no provider or persistence contract and claims no live release evidence. Until required CI merges the exact commit and protected tag workflows complete, v0.40.0 remains the only published and locally executed pair.
+
 ## Runtime preparation and continuous broker public trust — 2026-08-25
 
 ADR 0101 adds two source-built commands without changing the published v0.40.0 images or activating chart behavior. `pqcscan-worker init-runtime` creates/revalidates exact deployment-governed workspace/outbox leaves. Tests retain absolute/distinct/path bounds, stable parent and canonical containment, current Unix UID, exact `0700`, file/symlink/public-path rejection, idempotency, cancellation and rollback of partial creation. Existing unsafe paths are never chmodded or replaced.

@@ -1,4 +1,5 @@
 {{- include "pqcscan-worker.validate" . }}
+{{- $workerDigest := required "image.digest must be an approved immutable sha256 digest" .Values.image.digest -}}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -41,9 +42,31 @@ spec:
         {{- end }}
         seccompProfile:
           type: RuntimeDefault
+      initContainers:
+        - name: runtime-preparation
+          image: "{{ .Values.image.repository }}@{{ $workerDigest }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args:
+            - init-runtime
+            - --workspace-directory
+            - {{ .Values.runtimePreparation.workspaceDirectory | quote }}
+            - --outbox-directory
+            - {{ .Values.runtimePreparation.outboxDirectory | quote }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests: {cpu: 25m, memory: 32Mi, ephemeral-storage: 8Mi}
+            limits: {cpu: 250m, memory: 128Mi, ephemeral-storage: 16Mi}
+          volumeMounts:
+            - {name: workspaces, mountPath: /var/lib/pqcscan/workspaces}
+            - {name: outbox, mountPath: /var/lib/pqcscan/outbox}
       containers:
         - name: worker
-          image: "{{ .Values.image.repository }}@{{ .Values.image.digest }}"
+          image: "{{ .Values.image.repository }}@{{ $workerDigest }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           args:
             - run

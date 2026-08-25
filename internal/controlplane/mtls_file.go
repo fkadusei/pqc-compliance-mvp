@@ -32,23 +32,27 @@ func (source FileWorkloadIdentitySource) LoadWorkloadIdentities(ctx context.Cont
 	if err != nil || strings.TrimSpace(source.Path) == "" {
 		return WorkloadIdentitySnapshot{}, errors.New("workload identity file: unavailable")
 	}
-	before, err := os.Lstat(absolute)
-	if err != nil || !before.Mode().IsRegular() || before.Mode()&os.ModeSymlink != 0 ||
-		before.Size() < 1 || before.Size() > maxWorkloadIdentityFileBytes {
+	resolved, before, linkTarget, err := resolveWorkloadIdentityPath(absolute)
+	if err != nil || before.Size() < 1 || before.Size() > maxWorkloadIdentityFileBytes {
 		return WorkloadIdentitySnapshot{}, errors.New("workload identity file: unavailable")
 	}
 	if runtime.GOOS != "windows" && before.Mode().Perm()&0o022 != 0 {
 		return WorkloadIdentitySnapshot{}, errors.New("workload identity file: unavailable")
 	}
-	file, err := os.Open(absolute)
+	file, err := os.Open(resolved)
 	if err != nil {
 		return WorkloadIdentitySnapshot{}, errors.New("workload identity file: unavailable")
 	}
 	body, readErr := io.ReadAll(io.LimitReader(file, maxWorkloadIdentityFileBytes+1))
 	after, statErr := file.Stat()
 	closeErr := file.Close()
-	if readErr != nil || statErr != nil || closeErr != nil || int64(len(body)) > maxWorkloadIdentityFileBytes ||
-		!os.SameFile(before, after) || before.Size() != after.Size() || before.ModTime() != after.ModTime() || ctx.Err() != nil {
+	stable := readErr == nil && statErr == nil && closeErr == nil && int64(len(body)) <= maxWorkloadIdentityFileBytes &&
+		os.SameFile(before, after) && before.Size() == after.Size() && before.ModTime() == after.ModTime() && ctx.Err() == nil
+	if stable && linkTarget != "" {
+		resolvedAfter, afterInfo, afterLink, resolveErr := resolveWorkloadIdentityPath(absolute)
+		stable = resolveErr == nil && resolvedAfter == resolved && afterLink == linkTarget && os.SameFile(before, afterInfo)
+	}
+	if !stable {
 		return WorkloadIdentitySnapshot{}, errors.New("workload identity file: unavailable")
 	}
 	decoder := json.NewDecoder(bytes.NewReader(body))
@@ -59,6 +63,40 @@ func (source FileWorkloadIdentitySource) LoadWorkloadIdentities(ctx context.Cont
 		return WorkloadIdentitySnapshot{}, errors.New("workload identity file: unavailable")
 	}
 	return WorkloadIdentitySnapshot{TrustDomain: document.TrustDomain, Identities: document.Identities}, nil
+}
+
+func resolveWorkloadIdentityPath(absolute string) (string, os.FileInfo, string, error) {
+	entry, err := os.Lstat(absolute)
+	if err != nil {
+		return "", nil, "", err
+	}
+	if entry.Mode().IsRegular() && entry.Mode()&os.ModeSymlink == 0 {
+		return absolute, entry, "", nil
+	}
+	if entry.Mode()&os.ModeSymlink == 0 {
+		return "", nil, "", errors.New("unsupported workload identity input")
+	}
+	linkTarget, err := os.Readlink(absolute)
+	if err != nil || linkTarget != filepath.Join("..data", filepath.Base(absolute)) {
+		return "", nil, "", errors.New("unsupported workload identity link")
+	}
+	resolved, err := filepath.EvalSymlinks(absolute)
+	if err != nil {
+		return "", nil, "", err
+	}
+	mountRoot, err := filepath.EvalSymlinks(filepath.Dir(absolute))
+	if err != nil {
+		return "", nil, "", err
+	}
+	relative, err := filepath.Rel(mountRoot, resolved)
+	if err != nil || relative == "." || filepath.IsAbs(relative) || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
+		return "", nil, "", errors.New("workload identity link escapes mount")
+	}
+	info, err := os.Stat(resolved)
+	if err != nil || !info.Mode().IsRegular() {
+		return "", nil, "", errors.New("workload identity link target is unavailable")
+	}
+	return resolved, info, linkTarget, nil
 }
 
 var _ WorkloadIdentitySource = FileWorkloadIdentitySource{}
