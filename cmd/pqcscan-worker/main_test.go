@@ -121,6 +121,53 @@ func TestGitHubWorkerExampleUsesStrictGovernedConfiguration(t *testing.T) {
 	}
 }
 
+func TestGitHubWorkerMTLSBrokerExampleUsesExplicitNoFallbackTransport(t *testing.T) {
+	config, err := loadWorkerConfig(filepath.Join("..", "..", "config", "worker.github-broker-mtls.example.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	github := config.RepositorySource.GitHub
+	if config.SchemaVersion != workerConfigSchemaV2 || github == nil || github.CredentialBroker == nil ||
+		github.CredentialBroker.Adapter != credentialBrokerAdapterMutualTLSHTTPV1 || github.CredentialBroker.MTLS == nil ||
+		github.CredentialBroker.Unix != nil || github.CredentialBroker.MTLS.TLS == nil ||
+		github.CredentialBroker.MTLS.BaseURL != "https://pqcscan-worker-credential-broker.example.internal:8445" ||
+		github.CredentialBroker.MTLS.ExpectedServerSPIFFEID == "" ||
+		config.ControlPlane.TLS == nil || config.ControlPlane.TLS.ExpectedSPIFFEID != github.CredentialBroker.MTLS.TLS.ExpectedSPIFFEID ||
+		!strings.HasSuffix(config.ControlPlane.TLS.ExpectedSPIFFEID, "/runners/"+config.Runner.ID) ||
+		config.ControlPlane.TLS.ExpectedSPIFFEID == github.CredentialBroker.MTLS.ExpectedServerSPIFFEID ||
+		github.CredentialBrokerSocket != "" || github.CredentialBrokerTimeoutSeconds != 0 ||
+		github.CredentialBrokerPeerIdentity.Adapter != "" {
+		t.Fatalf("mTLS broker example is ambiguous or incomplete: %+v", github)
+	}
+}
+
+func TestWorkerCredentialBrokerSchemaRejectsMixedOrImplicitTransport(t *testing.T) {
+	uid, gid := uint32(os.Geteuid()), uint32(os.Getegid())
+	legacy := &githubRepositorySourceConfig{CredentialBrokerSocket: "/private/legacy.sock", CredentialBrokerTimeoutSeconds: 5,
+		CredentialBrokerPeerIdentity: peerIdentityConfig{Adapter: peeridentity.AdapterUnixPeerCredentialsV1,
+			ExpectedUID: &uid, ExpectedGID: &gid}}
+	for name, testCase := range map[string]struct {
+		schema string
+		config *githubRepositorySourceConfig
+	}{
+		"schema 1 with new adapter": {schema: workerConfigSchemaV1, config: &githubRepositorySourceConfig{
+			CredentialBrokerTimeoutSeconds: 5, CredentialBroker: &credentialBrokerConfig{Adapter: credentialBrokerAdapterMutualTLSHTTPV1}}},
+		"schema 2 with legacy fields": {schema: workerConfigSchemaV2, config: legacy},
+		"schema 2 missing adapter":    {schema: workerConfigSchemaV2, config: &githubRepositorySourceConfig{}},
+		"mixed mTLS and Unix": {schema: workerConfigSchemaV2, config: &githubRepositorySourceConfig{CredentialBroker: &credentialBrokerConfig{
+			Adapter: credentialBrokerAdapterMutualTLSHTTPV1, TimeoutSeconds: 5,
+			Unix: &unixCredentialBrokerConfig{}, MTLS: &mtlsCredentialBrokerConfig{TLS: &clientTLSFileConfig{}}}}},
+		"unknown adapter": {schema: workerConfigSchemaV2, config: &githubRepositorySourceConfig{CredentialBroker: &credentialBrokerConfig{
+			Adapter: "auto", TimeoutSeconds: 5}}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := buildWorkerCredentialBroker(t.Context(), testCase.schema, testCase.config); err == nil {
+				t.Fatal("mixed, missing, or implicit credential broker transport accepted")
+			}
+		})
+	}
+}
+
 func TestAWSKMSWorkerExampleUsesOnlyImmutableKeyHandles(t *testing.T) {
 	config, err := loadWorkerConfig(filepath.Join("..", "..", "config", "worker.aws-kms.example.json"))
 	if err != nil {

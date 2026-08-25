@@ -39,6 +39,13 @@ import (
 
 const maxWorkerConfigBytes int64 = 1 << 20
 
+const (
+	workerConfigSchemaV1                   = "1.0.0"
+	workerConfigSchemaV2                   = "2.0.0"
+	credentialBrokerAdapterUnixPeerV1      = "unix_peer_credentials_v1"
+	credentialBrokerAdapterMutualTLSHTTPV1 = "mtls_http_v1"
+)
+
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -331,10 +338,29 @@ type githubRepositorySourceConfig struct {
 	APIVersion                     string                    `json:"api_version"`
 	AllowPlaintextLoopback         bool                      `json:"allow_plaintext_loopback"`
 	RequestTimeoutSeconds          int                       `json:"request_timeout_seconds"`
-	CredentialBrokerSocket         string                    `json:"credential_broker_socket"`
-	CredentialBrokerTimeoutSeconds int                       `json:"credential_broker_timeout_seconds"`
-	CredentialBrokerPeerIdentity   peerIdentityConfig        `json:"credential_broker_peer_identity"`
+	CredentialBrokerSocket         string                    `json:"credential_broker_socket,omitempty"`
+	CredentialBrokerTimeoutSeconds int                       `json:"credential_broker_timeout_seconds,omitempty"`
+	CredentialBrokerPeerIdentity   peerIdentityConfig        `json:"credential_broker_peer_identity,omitempty"`
+	CredentialBroker               *credentialBrokerConfig   `json:"credential_broker,omitempty"`
 	Repositories                   []worker.GitHubRepository `json:"repositories"`
+}
+
+type credentialBrokerConfig struct {
+	Adapter        string                      `json:"adapter"`
+	TimeoutSeconds int                         `json:"timeout_seconds"`
+	Unix           *unixCredentialBrokerConfig `json:"unix,omitempty"`
+	MTLS           *mtlsCredentialBrokerConfig `json:"mtls,omitempty"`
+}
+
+type unixCredentialBrokerConfig struct {
+	SocketPath   string             `json:"socket_path"`
+	PeerIdentity peerIdentityConfig `json:"peer_identity"`
+}
+
+type mtlsCredentialBrokerConfig struct {
+	BaseURL                string               `json:"base_url"`
+	ExpectedServerSPIFFEID string               `json:"expected_server_spiffe_id"`
+	TLS                    *clientTLSFileConfig `json:"tls"`
 }
 
 type peerIdentityConfig struct {
@@ -374,7 +400,7 @@ func loadWorkerConfig(path string) (workerFileConfig, error) {
 	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
 		return workerFileConfig{}, errors.New("worker config: file must contain exactly one JSON value")
 	}
-	if config.SchemaVersion != "1.0.0" {
+	if config.SchemaVersion != workerConfigSchemaV1 && config.SchemaVersion != workerConfigSchemaV2 {
 		return workerFileConfig{}, errors.New("worker config: unsupported schema version")
 	}
 	return config, nil
@@ -418,8 +444,8 @@ func buildSupervisorContextWithResources(ctx context.Context, config workerFileC
 		if github == nil || config.RepositorySource.GitBinary != "" || len(config.RepositorySource.LocalRepositories) != 0 {
 			return nil, errors.New("worker config: github_api requires only the GitHub repository configuration")
 		}
-		if github.RequestTimeoutSeconds < 1 || github.RequestTimeoutSeconds > 120 || github.CredentialBrokerTimeoutSeconds < 1 || github.CredentialBrokerTimeoutSeconds > 60 {
-			return nil, errors.New("worker config: GitHub and credential broker timeouts are outside reviewed bounds")
+		if github.RequestTimeoutSeconds < 1 || github.RequestTimeoutSeconds > 120 {
+			return nil, errors.New("worker config: GitHub timeout is outside reviewed bounds")
 		}
 	}
 	requestTimeout := time.Duration(config.ControlPlane.RequestTimeoutSeconds) * time.Second
@@ -475,15 +501,7 @@ func buildSupervisorContextWithResources(ctx context.Context, config workerFileC
 		source, err = worker.NewLocalGitSourceWithPolicy(config.RepositorySource.GitBinary, config.RepositorySource.LocalRepositories, resources)
 	case "github_api":
 		github := config.RepositorySource.GitHub
-		peerPolicy, policyErr := credentialBrokerPeerPolicy(github.CredentialBrokerPeerIdentity)
-		if policyErr != nil {
-			return nil, policyErr
-		}
-		broker, brokerErr := worker.NewUnixCredentialBroker(worker.UnixCredentialBrokerConfig{
-			SocketPath: github.CredentialBrokerSocket,
-			Timeout:    time.Duration(github.CredentialBrokerTimeoutSeconds) * time.Second,
-			PeerPolicy: peerPolicy,
-		})
+		broker, brokerErr := buildWorkerCredentialBroker(ctx, config.SchemaVersion, github)
 		if brokerErr != nil {
 			return nil, brokerErr
 		}
@@ -619,6 +637,75 @@ func buildSupervisorContextWithResources(ctx context.Context, config workerFileC
 		MaxConsecutiveErrors: config.Runner.MaxConsecutiveErrors,
 		Jitter:               secureJitter,
 	})
+}
+
+func buildWorkerCredentialBroker(ctx context.Context, schemaVersion string,
+	config *githubRepositorySourceConfig) (worker.RepositoryCredentialSource, error) {
+	if config == nil {
+		return nil, errors.New("worker config: GitHub credential broker configuration is required")
+	}
+	if schemaVersion == workerConfigSchemaV1 {
+		if config.CredentialBroker != nil || config.CredentialBrokerTimeoutSeconds < 1 ||
+			config.CredentialBrokerTimeoutSeconds > 60 {
+			return nil, errors.New("worker config: schema 1 requires only the bounded Unix credential broker fields")
+		}
+		peerPolicy, err := credentialBrokerPeerPolicy(config.CredentialBrokerPeerIdentity)
+		if err != nil {
+			return nil, err
+		}
+		return worker.NewUnixCredentialBroker(worker.UnixCredentialBrokerConfig{
+			SocketPath: config.CredentialBrokerSocket,
+			Timeout:    time.Duration(config.CredentialBrokerTimeoutSeconds) * time.Second,
+			PeerPolicy: peerPolicy,
+		})
+	}
+	if schemaVersion != workerConfigSchemaV2 || config.CredentialBroker == nil ||
+		strings.TrimSpace(config.CredentialBrokerSocket) != "" || config.CredentialBrokerTimeoutSeconds != 0 ||
+		config.CredentialBrokerPeerIdentity.Adapter != "" || config.CredentialBrokerPeerIdentity.ExpectedUID != nil ||
+		config.CredentialBrokerPeerIdentity.ExpectedGID != nil {
+		return nil, errors.New("worker config: schema 2 requires only one explicit credential_broker adapter")
+	}
+	broker := config.CredentialBroker
+	if broker.TimeoutSeconds < 1 || broker.TimeoutSeconds > 60 {
+		return nil, errors.New("worker config: credential broker timeout is outside reviewed bounds")
+	}
+	switch broker.Adapter {
+	case credentialBrokerAdapterUnixPeerV1:
+		if broker.Unix == nil || broker.MTLS != nil {
+			return nil, errors.New("worker config: Unix credential broker requires only unix settings")
+		}
+		peerPolicy, err := credentialBrokerPeerPolicy(broker.Unix.PeerIdentity)
+		if err != nil {
+			return nil, err
+		}
+		return worker.NewUnixCredentialBroker(worker.UnixCredentialBrokerConfig{SocketPath: broker.Unix.SocketPath,
+			Timeout: time.Duration(broker.TimeoutSeconds) * time.Second, PeerPolicy: peerPolicy})
+	case credentialBrokerAdapterMutualTLSHTTPV1:
+		if broker.MTLS == nil || broker.MTLS.TLS == nil || broker.Unix != nil {
+			return nil, errors.New("worker config: mTLS credential broker requires only mtls settings")
+		}
+		lifecycle, err := clientLifecycleConfig(broker.MTLS.TLS)
+		if err != nil {
+			return nil, err
+		}
+		manager, err := transporttls.NewClientLifecycle(ctx, transporttls.FileClientSource{
+			CertificateFile: broker.MTLS.TLS.CertificateFile, PrivateKeyFile: broker.MTLS.TLS.PrivateKeyFile,
+			ServerCAFile: broker.MTLS.TLS.ServerCAFile, ServerName: broker.MTLS.TLS.ServerName,
+		}, broker.MTLS.TLS.ExpectedSPIFFEID, lifecycle)
+		if err != nil {
+			return nil, err
+		}
+		transport, err := transporttls.NewSPIFFELifecycleHTTPTransport(manager, broker.MTLS.ExpectedServerSPIFFEID)
+		if err != nil {
+			return nil, err
+		}
+		return worker.NewHTTPWorkerCredentialBroker(worker.HTTPWorkerCredentialBrokerConfig{
+			BaseURL: broker.MTLS.BaseURL, Client: &http.Client{Transport: transport,
+				Timeout: time.Duration(broker.TimeoutSeconds) * time.Second}, Now: time.Now,
+		})
+	default:
+		return nil, errors.New("worker config: credential broker adapter must be unix_peer_credentials_v1 or mtls_http_v1")
+	}
 }
 
 func validGoogleCloudProtectionLevel(value string) bool {

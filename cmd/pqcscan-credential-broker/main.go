@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -20,6 +21,7 @@ import (
 
 	"github.com/example/pqcscan/internal/app"
 	"github.com/example/pqcscan/internal/appsigning"
+	"github.com/example/pqcscan/internal/controlplane"
 	"github.com/example/pqcscan/internal/credentialbroker"
 	"github.com/example/pqcscan/internal/peeridentity"
 	"github.com/example/pqcscan/internal/transporttls"
@@ -27,6 +29,13 @@ import (
 
 const maxBrokerConfigBytes int64 = 1 << 20
 const maxBrokerTokenBytes int64 = 4096
+
+const (
+	brokerConfigSchemaV4         = "4.0.0"
+	brokerConfigSchemaV5         = "5.0.0"
+	brokerListenerUnixPeerV1     = "unix_peer_credentials_v1"
+	brokerListenerMutualTLSTCPV1 = "mtls_tcp_v1"
+)
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -56,27 +65,23 @@ func run(ctx context.Context, args []string, output, errorOutput io.Writer) erro
 		return err
 	}
 	events := &jsonEventSink{output: output}
-	handler, err := buildHandler(ctx, config, events)
+	settings, err := normalizeListener(config)
 	if err != nil {
 		return err
 	}
-	listener, err := listenPrivateUnix(config.ListenSocket)
+	handler, serverTLS, err := buildHandlerRuntime(ctx, config, settings, events)
+	if err != nil {
+		return err
+	}
+	listener, err := listenBroker(settings, serverTLS)
 	if err != nil {
 		return err
 	}
 	defer listener.Close()
-	verifier, err := newWorkerPeerVerifier(config.WorkerPeerIdentity)
-	if err != nil {
-		return err
-	}
-	authenticatedListener, err := peeridentity.NewAuthenticatedListener(listener, verifier)
-	if err != nil {
-		return errors.New("credential broker: create authenticated listener")
-	}
 	server := &http.Server{Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second,
 		WriteTimeout: 30 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 8 << 10}
 	serveErrors := make(chan error, 1)
-	go func() { serveErrors <- server.Serve(authenticatedListener) }()
+	go func() { serveErrors <- server.Serve(listener) }()
 	events.lifecycle("credential_broker_started")
 	select {
 	case err := <-serveErrors:
@@ -100,9 +105,10 @@ func run(ctx context.Context, args []string, output, errorOutput io.Writer) erro
 
 type fileConfig struct {
 	SchemaVersion             string             `json:"schema_version"`
-	ListenSocket              string             `json:"listen_socket"`
+	ListenSocket              string             `json:"listen_socket,omitempty"`
 	MaximumConcurrentRequests int                `json:"maximum_concurrent_requests"`
-	WorkerPeerIdentity        peerIdentityConfig `json:"worker_peer_identity"`
+	WorkerPeerIdentity        peerIdentityConfig `json:"worker_peer_identity,omitempty"`
+	Listener                  *listenerConfig    `json:"listener,omitempty"`
 	ControlPlane              controlPlaneConfig `json:"control_plane"`
 	Signing                   appsigning.Config  `json:"signing"`
 	GitHub                    githubConfig       `json:"github"`
@@ -112,6 +118,42 @@ type peerIdentityConfig struct {
 	Adapter     string  `json:"adapter"`
 	ExpectedUID *uint32 `json:"expected_uid"`
 	ExpectedGID *uint32 `json:"expected_gid"`
+}
+
+type listenerConfig struct {
+	Adapter string              `json:"adapter"`
+	Unix    *unixListenerConfig `json:"unix,omitempty"`
+	MTLS    *mtlsListenerConfig `json:"mtls,omitempty"`
+}
+
+type unixListenerConfig struct {
+	SocketPath   string             `json:"socket_path"`
+	PeerIdentity peerIdentityConfig `json:"peer_identity"`
+}
+
+type mtlsListenerConfig struct {
+	ListenAddress    string          `json:"listen_address"`
+	AllowNonLoopback bool            `json:"allow_non_loopback"`
+	ServerTLS        serverTLSConfig `json:"server_tls"`
+}
+
+type serverTLSConfig struct {
+	CertificateFile       string `json:"certificate_file"`
+	PrivateKeyFile        string `json:"private_key_file"`
+	ClientCAFile          string `json:"client_ca_file"`
+	ClientCRLFile         string `json:"client_crl_file,omitempty"`
+	WorkloadIdentityFile  string `json:"workload_identity_file"`
+	ReloadIntervalSeconds int    `json:"reload_interval_seconds,omitempty"`
+	RefreshBeforeSeconds  int    `json:"refresh_before_seconds,omitempty"`
+	MaxStalenessSeconds   int    `json:"max_staleness_seconds,omitempty"`
+}
+
+type normalizedListener struct {
+	adapter       string
+	socketPath    string
+	peerIdentity  peerIdentityConfig
+	listenAddress string
+	serverTLS     *serverTLSConfig
 }
 
 type controlPlaneConfig struct {
@@ -168,7 +210,8 @@ func loadConfig(path string) (fileConfig, error) {
 	if err := decoder.Decode(&config); err != nil {
 		return fileConfig{}, errors.New("credential broker config: invalid JSON")
 	}
-	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) || config.SchemaVersion != "4.0.0" {
+	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) ||
+		(config.SchemaVersion != brokerConfigSchemaV4 && config.SchemaVersion != brokerConfigSchemaV5) {
 		return fileConfig{}, errors.New("credential broker config: unsupported or trailing configuration")
 	}
 	return config, nil
@@ -188,12 +231,106 @@ func newWorkerPeerVerifier(config peerIdentityConfig) (peeridentity.Verifier, er
 	return verifier, nil
 }
 
+func normalizeListener(config fileConfig) (normalizedListener, error) {
+	if config.SchemaVersion == brokerConfigSchemaV4 {
+		if config.Listener != nil {
+			return normalizedListener{}, errors.New("credential broker config: schema 4 requires only the Unix listener fields")
+		}
+		if _, err := newWorkerPeerVerifier(config.WorkerPeerIdentity); err != nil {
+			return normalizedListener{}, err
+		}
+		return normalizedListener{adapter: brokerListenerUnixPeerV1, socketPath: config.ListenSocket,
+			peerIdentity: config.WorkerPeerIdentity}, nil
+	}
+	if config.SchemaVersion != brokerConfigSchemaV5 || config.Listener == nil || strings.TrimSpace(config.ListenSocket) != "" ||
+		config.WorkerPeerIdentity.Adapter != "" || config.WorkerPeerIdentity.ExpectedUID != nil || config.WorkerPeerIdentity.ExpectedGID != nil {
+		return normalizedListener{}, errors.New("credential broker config: schema 5 requires only one explicit listener adapter")
+	}
+	switch config.Listener.Adapter {
+	case brokerListenerUnixPeerV1:
+		if config.Listener.Unix == nil || config.Listener.MTLS != nil {
+			return normalizedListener{}, errors.New("credential broker config: Unix listener requires only unix settings")
+		}
+		if _, err := newWorkerPeerVerifier(config.Listener.Unix.PeerIdentity); err != nil {
+			return normalizedListener{}, err
+		}
+		return normalizedListener{adapter: brokerListenerUnixPeerV1, socketPath: config.Listener.Unix.SocketPath,
+			peerIdentity: config.Listener.Unix.PeerIdentity}, nil
+	case brokerListenerMutualTLSTCPV1:
+		if config.Listener.MTLS == nil || config.Listener.Unix != nil {
+			return normalizedListener{}, errors.New("credential broker config: mTLS listener requires only mtls settings")
+		}
+		if err := validateListenAddress(config.Listener.MTLS.ListenAddress, config.Listener.MTLS.AllowNonLoopback); err != nil {
+			return normalizedListener{}, err
+		}
+		server := config.Listener.MTLS.ServerTLS
+		return normalizedListener{adapter: brokerListenerMutualTLSTCPV1, listenAddress: config.Listener.MTLS.ListenAddress,
+			serverTLS: &server}, nil
+	default:
+		return normalizedListener{}, errors.New("credential broker config: listener adapter must be unix_peer_credentials_v1 or mtls_tcp_v1")
+	}
+}
+
 func buildHandler(ctx context.Context, config fileConfig, audit credentialbroker.AuditSink) (*credentialbroker.BrokerHandler, error) {
+	settings, err := normalizeListener(config)
+	if err != nil {
+		return nil, err
+	}
+	handler, _, err := buildHandlerRuntime(ctx, config, settings, audit)
+	return handler, err
+}
+
+func buildHandlerRuntime(ctx context.Context, config fileConfig, settings normalizedListener,
+	audit credentialbroker.AuditSink) (*credentialbroker.BrokerHandler, *tls.Config, error) {
 	if config.GitHub.RequestTimeoutSeconds < 1 || config.GitHub.RequestTimeoutSeconds > 120 {
-		return nil, errors.New("credential broker config: GitHub timeout is outside reviewed bounds")
+		return nil, nil, errors.New("credential broker config: GitHub timeout is outside reviewed bounds")
 	}
 	if config.ControlPlane.RequestTimeoutSeconds < 1 || config.ControlPlane.RequestTimeoutSeconds > 60 {
-		return nil, errors.New("credential broker config: control-plane timeout is outside reviewed bounds")
+		return nil, nil, errors.New("credential broker config: control-plane timeout is outside reviewed bounds")
+	}
+	var peer credentialbroker.WorkerPeerAuthenticator
+	var serverTLS *tls.Config
+	if settings.adapter == brokerListenerMutualTLSTCPV1 {
+		if settings.serverTLS == nil {
+			return nil, nil, errors.New("credential broker config: mTLS server configuration is required")
+		}
+		lifecycle, lifecycleErr := serverLifecycleConfig(settings.serverTLS)
+		if lifecycleErr != nil {
+			return nil, nil, lifecycleErr
+		}
+		manager, tlsErr := transporttls.NewServerLifecycle(ctx, transporttls.FileServerSource{
+			CertificateFile: settings.serverTLS.CertificateFile, PrivateKeyFile: settings.serverTLS.PrivateKeyFile,
+			ClientCAFile: settings.serverTLS.ClientCAFile,
+		}, lifecycle)
+		if tlsErr != nil {
+			return nil, nil, tlsErr
+		}
+		if strings.TrimSpace(settings.serverTLS.ClientCRLFile) == "" {
+			serverTLS, tlsErr = manager.ServerTLSConfig()
+		} else {
+			revocations, revocationErr := transporttls.NewRevocationLifecycle(ctx,
+				transporttls.FileRevocationSource{Path: settings.serverTLS.ClientCRLFile},
+				transporttls.RevocationLifecycleConfig{ReloadInterval: lifecycle.ReloadInterval,
+					MaxStaleness: lifecycle.MaxStaleness, Now: time.Now})
+			if revocationErr != nil {
+				return nil, nil, revocationErr
+			}
+			serverTLS, tlsErr = manager.ServerTLSConfigWithRevocation(revocations)
+		}
+		if tlsErr != nil {
+			return nil, nil, tlsErr
+		}
+		workloads, workloadErr := controlplane.NewRefreshingMTLSWorkloadAuthenticator(ctx,
+			controlplane.FileWorkloadIdentitySource{Path: settings.serverTLS.WorkloadIdentityFile},
+			controlplane.WorkloadIdentityLifecycleConfig{ReloadInterval: lifecycle.ReloadInterval,
+				MaxStaleness: lifecycle.MaxStaleness, Now: time.Now})
+		if workloadErr != nil {
+			return nil, nil, workloadErr
+		}
+		peer, workloadErr = credentialbroker.NewMTLSWorkerPeerAuthenticator(workloads)
+		if workloadErr != nil {
+			return nil, nil, workloadErr
+		}
 	}
 	authentication := config.ControlPlane.Authentication
 	if authentication == "" {
@@ -205,49 +342,49 @@ func buildHandler(ctx context.Context, config fileConfig, audit credentialbroker
 	switch authentication {
 	case credentialbroker.ControlPlaneAuthenticationDevelopmentBearer:
 		if config.ControlPlane.TLS != nil {
-			return nil, errors.New("credential broker config: development_bearer must not include mTLS settings")
+			return nil, nil, errors.New("credential broker config: development_bearer must not include mTLS settings")
 		}
 		tokenSource, err = newFileTokenSource(config.ControlPlane.TokenFile)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 	case credentialbroker.ControlPlaneAuthenticationMTLS:
 		if config.ControlPlane.TLS == nil || strings.TrimSpace(config.ControlPlane.TokenFile) != "" {
-			return nil, errors.New("credential broker config: mtls requires TLS settings and forbids token_file")
+			return nil, nil, errors.New("credential broker config: mtls requires TLS settings and forbids token_file")
 		}
 		lifecycleConfig, lifecycleErr := clientLifecycleConfig(config.ControlPlane.TLS)
 		if lifecycleErr != nil {
-			return nil, lifecycleErr
+			return nil, nil, lifecycleErr
 		}
 		manager, tlsErr := transporttls.NewClientLifecycle(context.Background(), transporttls.FileClientSource{
 			CertificateFile: config.ControlPlane.TLS.CertificateFile, PrivateKeyFile: config.ControlPlane.TLS.PrivateKeyFile,
 			ServerCAFile: config.ControlPlane.TLS.ServerCAFile, ServerName: config.ControlPlane.TLS.ServerName},
 			config.ControlPlane.TLS.ExpectedSPIFFEID, lifecycleConfig)
 		if tlsErr != nil {
-			return nil, tlsErr
+			return nil, nil, tlsErr
 		}
 		transport, transportErr := transporttls.NewLifecycleHTTPTransport(manager)
 		if transportErr != nil {
-			return nil, transportErr
+			return nil, nil, transportErr
 		}
 		client.Transport = transport
 	default:
-		return nil, errors.New("credential broker config: control-plane authentication must be development_bearer or mtls")
+		return nil, nil, errors.New("credential broker config: control-plane authentication must be development_bearer or mtls")
 	}
 	authorizer, err := credentialbroker.NewHTTPLeaseAuthorizer(credentialbroker.HTTPLeaseAuthorizerConfig{
 		BaseURL: config.ControlPlane.BaseURL, AllowPlaintextLoopback: config.ControlPlane.AllowPlaintextLoopback,
 		Client: client, Authentication: authentication, TokenSource: tokenSource,
 	})
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	signer, err := appsigning.Build(ctx, config.Signing)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	jwtSource, err := credentialbroker.NewGitHubAppJWTSource(config.GitHub.AppClientID, signer, time.Now)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	issuer, err := credentialbroker.NewGitHubInstallationTokenSource(credentialbroker.GitHubInstallationTokenSourceConfig{
 		BaseURL: config.GitHub.APIBaseURL, APIVersion: config.GitHub.APIVersion,
@@ -256,9 +393,82 @@ func buildHandler(ctx context.Context, config fileConfig, audit credentialbroker
 		JWTSource:              jwtSource, Repositories: config.GitHub.Repositories, Now: time.Now,
 	})
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return credentialbroker.NewBrokerHandler(issuer, authorizer, audit, time.Now, config.MaximumConcurrentRequests)
+	if settings.adapter == brokerListenerMutualTLSTCPV1 {
+		handler, handlerErr := credentialbroker.NewAuthenticatedBrokerHandler(issuer, authorizer, audit, peer, time.Now,
+			config.MaximumConcurrentRequests)
+		return handler, serverTLS, handlerErr
+	}
+	handler, handlerErr := credentialbroker.NewBrokerHandler(issuer, authorizer, audit, time.Now,
+		config.MaximumConcurrentRequests)
+	return handler, nil, handlerErr
+}
+
+func serverLifecycleConfig(config *serverTLSConfig) (transporttls.LifecycleConfig, error) {
+	if config == nil {
+		return transporttls.LifecycleConfig{}, errors.New("credential broker config: mTLS server lifecycle configuration is required")
+	}
+	reload, refresh, staleness := config.ReloadIntervalSeconds, config.RefreshBeforeSeconds, config.MaxStalenessSeconds
+	if reload == 0 {
+		reload = 30
+	}
+	if refresh == 0 {
+		refresh = 300
+	}
+	if staleness == 0 {
+		staleness = 120
+	}
+	if reload < 1 || reload > 3600 || refresh < 1 || refresh > 86400 || staleness < 1 || staleness > 86400 {
+		return transporttls.LifecycleConfig{}, errors.New("credential broker config: mTLS server lifecycle bounds are invalid")
+	}
+	return transporttls.LifecycleConfig{ReloadInterval: time.Duration(reload) * time.Second,
+		RefreshBefore: time.Duration(refresh) * time.Second, MaxStaleness: time.Duration(staleness) * time.Second,
+		Now: time.Now}, nil
+}
+
+func listenBroker(settings normalizedListener, serverTLS *tls.Config) (net.Listener, error) {
+	switch settings.adapter {
+	case brokerListenerUnixPeerV1:
+		listener, err := listenPrivateUnix(settings.socketPath)
+		if err != nil {
+			return nil, err
+		}
+		verifier, err := newWorkerPeerVerifier(settings.peerIdentity)
+		if err != nil {
+			_ = listener.Close()
+			return nil, err
+		}
+		authenticated, err := peeridentity.NewAuthenticatedListener(listener, verifier)
+		if err != nil {
+			_ = listener.Close()
+			return nil, errors.New("credential broker: create authenticated listener")
+		}
+		return authenticated, nil
+	case brokerListenerMutualTLSTCPV1:
+		if serverTLS == nil {
+			return nil, errors.New("credential broker: mTLS listener configuration unavailable")
+		}
+		listener, err := net.Listen("tcp", settings.listenAddress)
+		if err != nil {
+			return nil, errors.New("credential broker: TCP listener unavailable")
+		}
+		return tls.NewListener(listener, serverTLS), nil
+	default:
+		return nil, errors.New("credential broker: listener adapter unavailable")
+	}
+}
+
+func validateListenAddress(address string, allowNonLoopback bool) error {
+	host, _, err := net.SplitHostPort(address)
+	ip := net.ParseIP(host)
+	if err != nil || host == "" || ip == nil {
+		return errors.New("credential broker config: listen_address must use an explicit IP and port")
+	}
+	if !ip.IsLoopback() && !allowNonLoopback {
+		return errors.New("credential broker config: non-loopback listen_address requires explicit approval")
+	}
+	return nil
 }
 
 func clientLifecycleConfig(config *clientTLSConfig) (transporttls.LifecycleConfig, error) {

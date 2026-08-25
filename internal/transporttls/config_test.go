@@ -144,6 +144,47 @@ func TestGeneratedLocalCertificatesExerciseMutualTLS13(t *testing.T) {
 	}
 }
 
+func TestLifecycleHTTPTransportPinsClientAndServerSPIFFEIdentities(t *testing.T) {
+	fixture := newCertificateFixture(t)
+	serverTLS, err := LoadServer(fixture.serverCertFile, fixture.serverKeyFile, fixture.caFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewUnstartedServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		writer.WriteHeader(http.StatusNoContent)
+	}))
+	server.TLS = serverTLS
+	server.StartTLS()
+	defer server.Close()
+	manager, err := NewClientLifecycle(t.Context(), FileClientSource{CertificateFile: fixture.clientCertFile,
+		PrivateKeyFile: fixture.clientKeyFile, ServerCAFile: fixture.caFile, ServerName: "localhost"},
+		"spiffe://pqcscan.test/organizations/org-001/runners/runner-001", LifecycleConfig{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	transport, err := NewSPIFFELifecycleHTTPTransport(manager,
+		"spiffe://pqcscan.test/organizations/org-001/credential-brokers/broker-001")
+	if err != nil {
+		t.Fatal(err)
+	}
+	response, err := (&http.Client{Transport: transport, Timeout: 5 * time.Second}).Get(server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = response.Body.Close()
+	if response.StatusCode != http.StatusNoContent {
+		t.Fatalf("status=%d", response.StatusCode)
+	}
+	wrongTransport, err := NewSPIFFELifecycleHTTPTransport(manager,
+		"spiffe://pqcscan.test/organizations/org-001/credential-brokers/substituted")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := (&http.Client{Transport: wrongTransport, Timeout: 5 * time.Second}).Get(server.URL); err == nil {
+		t.Fatal("substituted server SPIFFE identity accepted")
+	}
+}
+
 func TestTLSConfigurationRejectsPublicKeysAndInvalidAuthority(t *testing.T) {
 	fixture := newCertificateFixture(t)
 	if err := os.Chmod(fixture.clientKeyFile, 0o644); err != nil {
