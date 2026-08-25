@@ -24,9 +24,9 @@ The tests lint both charts, render standard Kubernetes and OpenShift profiles, r
 
 Before installation, the target environment must provide:
 
-- an existing `pqcscan-worker-config` ConfigMap containing reviewed worker configuration;
-- an existing `pqcscan-worker-credential-broker-config` ConfigMap containing reviewed broker schema 5.0.0 configuration;
-- an existing `pqcscan-worker-credential-broker-public-trust` ConfigMap containing only the exact public runner enrollment registry and optional public CRL;
+- an existing `pqcscan-worker-config` ConfigMap containing reviewed worker configuration under the exact `worker.json` key;
+- an existing `pqcscan-worker-credential-broker-config` ConfigMap containing reviewed broker schema 5.0.0 configuration under the exact `credential-broker.json` key;
+- an existing `pqcscan-worker-credential-broker-public-trust` ConfigMap containing the exact public runner enrollment registry under `workload-identities.json`. Set `broker.publicTrust.clientCRL.enabled=true` only when the same ConfigMap also contains the reviewed `client-ca.crl.pem` key;
 - exactly one private-registry pull Secret named `pqcscan-worker-registry`;
 - for the default `secretsStore` identity mode, three distinct, operator-created Secrets Store CSI provider classes named `pqcscan-worker-client-identity`, `pqcscan-worker-broker-client-identity`, and `pqcscan-worker-broker-server-identity`; they must project the reviewed runner-client, broker-control-plane-client, and broker-server files without creating Kubernetes Secrets;
 - an approved `pqcscan-sandbox` RuntimeClass that supplies process, syscall, and no-execute workspace isolation;
@@ -114,7 +114,18 @@ helm template pqcscan-discovery deploy/helm/pqcscan-discovery-workloads \
 
 This mode creates role-specific request and approval RBAC but no issuer, trust bundle, Certificate, Secret, or key body. It requires cert-manager with automatic approval disabled, cert-manager CSI token requests, and approver-policy. It deliberately refuses the OpenShift profile until file ownership and SCC behavior are independently qualified.
 
-Worker chart 0.4.0 pins the independently verified and pair-admitted `v0.40.0` command-capable images: worker `sha256:8eb06113d45159034d290f4dcbd4e4c99f8a133d58b6435fd2fdb21eed96147b` and worker credential broker `sha256:3d2461f620d9f5cbd47877970eda640cc6864fc07747df5d02a1c35eac37afa2`. Each repository remains fixed to its role by schema and overrides still require immutable nonzero lowercase digests. The broker has two replicas, one-disruption availability, topology spread, TCP process probes, a distinct ServiceAccount, independent client/server identity mounts and no worker container or outbox access. Rendering and admission prove structure/provenance only; no released image has run as an application workload.
+Worker chart 0.4.1 pins the independently verified and pair-admitted `v0.40.0` command-capable images: worker `sha256:8eb06113d45159034d290f4dcbd4e4c99f8a133d58b6435fd2fdb21eed96147b` and worker credential broker `sha256:3d2461f620d9f5cbd47877970eda640cc6864fc07747df5d02a1c35eac37afa2`. Each repository remains fixed to its role. The broker has two replicas, one-disruption availability, topology spread, a distinct ServiceAccount and independent identities. Fixed worker/broker JSON and public enrollment keys are mounted as stable regular files; optional CRL mounting is explicit. The exact pair now executes locally under ADR 0100 evaluation controls. Trust-file changes require broker remount until continuous projection is released; production RuntimeClass, encrypted storage, managed custody/egress and platform qualification remain open.
+
+## Controlled exact-image local test
+
+With Docker Desktop Kubernetes, the pinned cert-manager CSI and approver-policy installations, and a private one-host Docker config containing read-only GHCR pull authority:
+
+```bash
+PQC_RELEASE_TEST_DOCKER_CONFIG=/absolute/private/config.json \
+  make test-local-released-worker-pair-live
+```
+
+The harness accepts a Docker config path, never a token argument. It creates one temporary kubelet-only pull Secret and deletes it. The test uses evaluation `runc`, standard hostpath storage, memory development keys and denial-only dependencies; it does not enable GitHub, KMS or provider egress and is not production qualification. See ADR 0100.
 
 ## OpenShift scope and limitations
 
@@ -124,4 +135,4 @@ Successful rendering is not OpenShift qualification. A real supported OpenShift 
 
 ## Production status
 
-This is a production-oriented packaging foundation, not a production-readiness claim. Remaining gates include external cloud-IAM binding, managed result/App custody, exact GitHub/KMS egress overlays, released-image execution, broker/worker restart and cleanup recovery, a fully immutable policy-controller distribution, Kubernetes and OpenShift live qualification, air-gapped registry and Sigstore trust, release rollback/upgrade tests, and independent production approval.
+This is a production-oriented packaging foundation, not a production-readiness claim. Exact-image local execution, mTLS denial, restart/outage/re-enrollment and cleanup are qualified only under ADR 0100 evaluation controls. Remaining gates include released runtime preparation, continuous public-trust projection, external cloud-IAM binding, managed result/App custody, exact provider egress/cleanup, production RuntimeClass/encrypted storage/CNI, Kubernetes and OpenShift HA/upgrade/recovery, air-gap trust and independent production approval.

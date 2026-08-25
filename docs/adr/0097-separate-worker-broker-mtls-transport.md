@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted as built and locally qualified through a generated-certificate command harness. Exact runner-role authentication, tenant/runner request binding, strict HTTPS client behavior, independent client and server SPIFFE pinning, cleanup pre-authentication, versioned no-fallback command schemas, a bounded TCP listener, hot reload and adversarial/race tests are implemented. ADR 0098 now supplies separately render-qualified Kubernetes Deployments, ServiceAccounts, internal Service, NetworkPolicies and three CSI identity handoffs. Managed IAM/keys/provider execution and released-image application execution remain open.
+Accepted as built and locally qualified through command and exact released-image harnesses. Exact runner-role authentication, tenant/runner request binding, strict HTTPS client behavior, independent client/server SPIFFE pinning, cleanup pre-authentication, no-fallback schemas, a bounded TCP listener and adversarial/race tests are implemented. ADR 0100 executes the exact v0.40.0 pair with correct-role mTLS, tenant/role denial and restart/outage recovery under evaluation controls. Managed IAM/keys/provider execution and production-platform qualification remain open.
 
 ## Context
 
@@ -47,7 +47,7 @@ OpenShift can use platform-assigned UIDs because remote mTLS replaces the cross-
 - Kubernetes can preserve network, workload-identity and KMS authority separation between scanner and broker.
 - Same-host/on-premises deployments retain the smaller Unix-socket contract.
 - The broker gains a second explicit transport boundary and therefore a larger configuration and qualification matrix.
-- The remote broker is executable with local generated certificates and render-qualified as a separate workload, but remains unqualified as a released Kubernetes application until external identities, IAM, network enforcement and managed custody are exercised.
+- The remote broker is locally qualified as an exact released Kubernetes application under evaluation identities/runtime/storage/custody; external IAM, production network/storage enforcement and managed custody remain unqualified.
 - No new cryptographic algorithm is introduced; the existing registered TLS/workload certificate profiles remain authoritative.
 
 ## Rejected alternatives

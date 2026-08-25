@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted as built and locally render-qualified. Worker chart 0.4.0 adds a closed `certManagerCSI` identity mode for the exact v0.40.0 worker/broker pair while retaining `secretsStore` as the default. The new mode is not released-image execution, live worker enrollment, OpenShift qualification, or production qualification.
+Accepted as built and locally qualified through ADR 0100. Worker chart 0.4.0 first added the closed `certManagerCSI` identity mode; current chart 0.4.1 retains it and fixes stable configuration/public-trust file mounts. The exact v0.40.0 pair now executes locally under evaluation controls. OpenShift and production qualification remain open.
 
 ## Context
 

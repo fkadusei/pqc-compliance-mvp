@@ -44,6 +44,7 @@ worker_lint -f "$worker_chart/values-openshift.yaml"
 
 worker_template > "$temporary/kubernetes.yaml"
 worker_template -f "$worker_chart/values-openshift.yaml" > "$temporary/openshift.yaml"
+worker_template --set broker.publicTrust.clientCRL.enabled=true > "$temporary/worker-crl.yaml"
 worker_template \
   --set identity.mode=certManagerCSI \
   --set identity.certManager.issuerName=pqcscan-external-pki \
@@ -110,6 +111,12 @@ for value in \
   'secretProviderClass: "pqcscan-worker-client-identity"' \
   'secretProviderClass: "pqcscan-worker-broker-client-identity"' \
   'secretProviderClass: "pqcscan-worker-broker-server-identity"' \
+  'mountPath: /etc/pqcscan/worker.json' \
+  'subPath: worker.json' \
+  'mountPath: /etc/pqcscan/credential-broker.json' \
+  'subPath: credential-broker.json' \
+  'mountPath: /run/pqcscan-public/workload-identities.json' \
+  'subPath: "workload-identities.json"' \
   'kubernetes.io/metadata.name: kube-system' \
   'k8s-app: kube-dns' \
   'storageClassName: "pqcscan-encrypted"' \
@@ -118,6 +125,13 @@ for value in \
 do
   require_text "$temporary/kubernetes.yaml" "$value"
 done
+
+require_text "$temporary/worker-crl.yaml" 'mountPath: /run/pqcscan-public/client-ca.crl.pem'
+require_text "$temporary/worker-crl.yaml" 'subPath: "client-ca.crl.pem"'
+if grep -F -- 'mountPath: /run/pqcscan-public/client-ca.crl.pem' "$temporary/kubernetes.yaml" >/dev/null; then
+  printf 'worker chart mounted an unconfigured public client CRL\n' >&2
+  exit 1
+fi
 
 for forbidden in 'privileged: true' 'hostNetwork: true' 'hostPID: true' 'hostIPC: true' 'hostPath:' ':latest' '0.0.0.0/0' '::/0' 'namespaceSelector: {}' 'podSelector: {}'; do
   if grep -F -- "$forbidden" "$temporary/kubernetes.yaml" >/dev/null; then

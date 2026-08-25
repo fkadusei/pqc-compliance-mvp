@@ -9,6 +9,8 @@ release="pqcscan-vault-pki-test"
 issuer="pqcscan-external-pki"
 broker_server_issuer="pqcscan-external-pki-server"
 organization="example-org"
+scope="${PQC_LOCAL_VAULT_SCOPE:-full}"
+worker_release="pqcscan-release-pair"
 vault_auth_service_account="pqcscan-vault-auth"
 vault_auth_role="pqcscan-cert-manager"
 vault_audience="vault://pqcscan-local"
@@ -36,6 +38,7 @@ cleanup() {
 trap cleanup EXIT HUP INT TERM
 
 if [ ! -x "$helm_binary" ]; then printf 'pinned Helm is missing; run make install-helm first\n' >&2; exit 1; fi
+case "$scope" in full|released-worker-pair) ;; *) printf 'unsupported local Vault test scope\n' >&2; exit 1 ;; esac
 context="$(kubectl config current-context)"
 if [ "$context" != "docker-desktop" ]; then printf 'refusing Vault PKI development test on Kubernetes context %s\n' "$context" >&2; exit 1; fi
 if kubectl get namespace "$namespace" >/dev/null 2>&1; then printf 'refusing to reuse existing namespace %s\n' "$namespace" >&2; exit 1; fi
@@ -51,6 +54,8 @@ env GOCACHE="$PWD/.cache/go-build" GOOS=linux GOARCH="$node_arch" CGO_ENABLED=0 
 env GOCACHE="$PWD/.cache/go-build" go build -trimpath -o "$temporary/pqcscan-enrollment-projector" ./cmd/pqcscan-enrollment-projector
 env GOCACHE="$PWD/.cache/go-build" go build -trimpath -o "$temporary/pqcscan-api" ./cmd/pqcscan-api
 env GOCACHE="$PWD/.cache/go-build" go build -trimpath -o "$temporary/pqcscan-db" ./cmd/pqcscan-db
+env GOCACHE="$PWD/.cache/go-build" GOOS=linux GOARCH="$node_arch" CGO_ENABLED=0 go build -trimpath \
+  -o "$temporary/released-worker-pair-helper" ./scripts/helpers/released-worker-pair
 
 root_token="$(openssl rand -hex 32)"
 progress vault-start
@@ -102,7 +107,7 @@ vault_quiet write pki/roles/pqcscan-workload-client \
   client_flag=true server_flag=false max_ttl=1h
 vault_quiet write pki/roles/pqcscan-workload-server \
   allowed_uri_sans="spiffe://pqcscan.example/organizations/*/credential-brokers/*" \
-  allowed_domains="${release}-pqcscan-collector-broker.${namespace}.svc" allow_bare_domains=true \
+  allowed_domains="${release}-pqcscan-collector-broker.${namespace}.svc,${worker_release}-pqcscan-credential-broker.${namespace}.svc" allow_bare_domains=true \
   allow_any_name=false enforce_hostnames=false require_cn=false \
   key_type=ec key_bits=384 \
   client_flag=false server_flag=true max_ttl=1h
@@ -300,16 +305,26 @@ fi
 unset test_jwt
 
 export HELM_CONFIG_HOME="$PWD/.cache/helm/config" HELM_CACHE_HOME="$PWD/.cache/helm/cache" HELM_DATA_HOME="$PWD/.cache/helm/data"
-"$helm_binary" template "$release" deploy/helm/pqcscan-discovery-workloads \
-  --namespace "$namespace" --set namespace.create=false \
-  --set-string controller.image.digest=sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa \
-  --set-string collector.image.digest=sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa \
-  --set-string broker.image.digest=sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa \
-  --set identity.mode=certManagerCSI --set identity.certManager.issuerName="$issuer" \
-  --set identity.certManager.brokerServerIssuerName="$broker_server_issuer" \
-  --set identity.certManager.organizationID="$organization" \
-  --show-only templates/service-accounts.yaml \
-  --show-only templates/certificate-request-policies.yaml > "$rendered"
+if [ "$scope" = "released-worker-pair" ]; then
+  "$helm_binary" template "$worker_release" deploy/helm/pqcscan-worker \
+    --namespace "$namespace" --set namespace.create=false \
+    --set identity.mode=certManagerCSI --set identity.certManager.issuerName="$issuer" \
+    --set identity.certManager.brokerServerIssuerName="$broker_server_issuer" \
+    --set identity.certManager.organizationID="$organization" \
+    --show-only templates/service-account.yaml \
+    --show-only templates/certificate-request-policies.yaml > "$rendered"
+else
+  "$helm_binary" template "$release" deploy/helm/pqcscan-discovery-workloads \
+    --namespace "$namespace" --set namespace.create=false \
+    --set-string controller.image.digest=sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa \
+    --set-string collector.image.digest=sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa \
+    --set-string broker.image.digest=sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa \
+    --set identity.mode=certManagerCSI --set identity.certManager.issuerName="$issuer" \
+    --set identity.certManager.brokerServerIssuerName="$broker_server_issuer" \
+    --set identity.certManager.organizationID="$organization" \
+    --show-only templates/service-accounts.yaml \
+    --show-only templates/certificate-request-policies.yaml > "$rendered"
+fi
 kubectl apply -f "$rendered" >/dev/null
 issuer_ready=false
 for attempt in 1 2 3 4 5 6 7 8 9 10; do
@@ -330,6 +345,24 @@ if [ "$issuer_ready" != true ]; then
   esac
   printf 'Vault Issuer failed closed: %s\n' "$code" >&2
   exit 1
+fi
+
+if [ "$scope" = "released-worker-pair" ]; then
+  progress released-worker-pair
+  : "${PQC_RELEASE_TEST_DOCKER_CONFIG:?set a private one-host Docker config for released image pulls}"
+  PQC_RELEASE_TEST_NAMESPACE="$namespace" \
+  PQC_RELEASE_TEST_RELEASE="$worker_release" \
+  PQC_RELEASE_TEST_ORGANIZATION="$organization" \
+  PQC_RELEASE_TEST_ISSUER="$issuer" \
+  PQC_RELEASE_TEST_SERVER_ISSUER="$broker_server_issuer" \
+  PQC_RELEASE_TEST_DOCKER_CONFIG="$PQC_RELEASE_TEST_DOCKER_CONFIG" \
+  PQC_RELEASE_TEST_HELPER="$temporary/released-worker-pair-helper" \
+  PQC_RELEASE_TEST_PROJECTOR="$temporary/pqcscan-enrollment-projector" \
+  PQC_RELEASE_TEST_TEMPORARY="$temporary" \
+  PQC_RELEASE_TEST_HELM="$helm_binary" \
+  ./scripts/test-local-released-worker-pair.sh
+  progress released-worker-pair-complete
+  exit 0
 fi
 
 progress application-identity-mounts

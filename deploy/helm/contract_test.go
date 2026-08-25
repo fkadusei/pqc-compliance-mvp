@@ -9,7 +9,7 @@ import (
 
 func TestWorkerChartKeepsFailClosedDefaults(t *testing.T) {
 	chart := readHelmFile(t, "pqcscan-worker", "Chart.yaml")
-	for _, required := range []string{"version: 0.4.0", `appVersion: "0.40.0"`, `artifacthub.io/containsSecurityUpdates: "true"`} {
+	for _, required := range []string{"version: 0.4.1", `appVersion: "0.40.0"`, `artifacthub.io/containsSecurityUpdates: "true"`} {
 		if !strings.Contains(chart, required) {
 			t.Errorf("worker chart metadata is missing %q", required)
 		}
@@ -26,6 +26,7 @@ func TestWorkerChartKeepsFailClosedDefaults(t *testing.T) {
 		"existingConfigMap: pqcscan-worker-config",
 		"existingConfigMap: pqcscan-worker-credential-broker-config",
 		"existingConfigMap: pqcscan-worker-credential-broker-public-trust",
+		"workloadIdentitiesKey: workload-identities.json", "enabled: false", "key: client-ca.crl.pem",
 		"workerClientSecretProviderClass: pqcscan-worker-client-identity",
 		"brokerClientSecretProviderClass: pqcscan-worker-broker-client-identity",
 		"brokerServerSecretProviderClass: pqcscan-worker-broker-server-identity",
@@ -60,6 +61,7 @@ func TestWorkerChartDoesNotMakeSandboxControlsOptional(t *testing.T) {
 		"readOnlyRootFilesystem: true", "- ALL", "medium: Memory",
 		"persistentVolumeClaim:", "driver: secrets-store.csi.k8s.io",
 		"secretProviderClass: {{ .Values.identity.workerClientSecretProviderClass | quote }}",
+		"mountPath: /etc/pqcscan/worker.json", "subPath: worker.json",
 		"pqcscan.io/workload-role: worker",
 	} {
 		if !strings.Contains(deployment, required) {
@@ -160,6 +162,9 @@ func TestWorkerBrokerChartSeparatesWorkloadIdentityAndNetworkAuthority(t *testin
 		"pqcscan.io/workload-role: credential-broker", "readOnlyRootFilesystem: true",
 		"allowPrivilegeEscalation: false", "drop:", "- ALL", "tcpSocket:",
 		"/etc/pqcscan/credential-broker.json", "/run/pqcscan-private/client", "/run/pqcscan-private/server",
+		"subPath: credential-broker.json",
+		"mountPath: /run/pqcscan-public/workload-identities.json", "subPath: {{ .Values.broker.publicTrust.workloadIdentitiesKey | quote }}",
+		"mountPath: /run/pqcscan-public/client-ca.crl.pem", "subPath: {{ .Values.broker.publicTrust.clientCRL.key | quote }}",
 		"/run/pqcscan-public", "driver: secrets-store.csi.k8s.io",
 		"brokerClientSecretProviderClass", "brokerServerSecretProviderClass",
 	} {

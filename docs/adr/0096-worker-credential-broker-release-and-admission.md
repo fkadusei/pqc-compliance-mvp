@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted as built, published and locally provenance-admitted. Historical v0.39.0 established the broker artifact but predates executable remote mTLS. Protected v0.40.0 at commit `111210b3a8cebe138e3be428abb6f5626557232c` published command-capable broker digest `sha256:3d2461f620d9f5cbd47877970eda640cc6864fc07747df5d02a1c35eac37afa2`; workflow and independent Cosign verification passed, and Docker Desktop admitted it only with worker digest `sha256:8eb06113d45159034d290f4dcbd4e4c99f8a133d58b6435fd2fdb21eed96147b` while denying unavailable substitutions and an unrelated repository. ADR 0098 chart 0.3.1 pins that pair. No application workload executed; external identity/IAM, managed signing custody, provider/KMS egress and production qualification remain open.
+Accepted as built, published, locally provenance-admitted and locally executed under ADR 0100 evaluation controls. Historical v0.39.0 established the broker artifact but predates executable remote mTLS. Protected v0.40.0 at commit `111210b3a8cebe138e3be428abb6f5626557232c` published command-capable broker digest `sha256:3d2461f620d9f5cbd47877970eda640cc6864fc07747df5d02a1c35eac37afa2`; workflow and independent Cosign verification passed, and Docker Desktop admitted it only with worker digest `sha256:8eb06113d45159034d290f4dcbd4e4c99f8a133d58b6435fd2fdb21eed96147b` while denying unavailable substitutions and an unrelated repository. Current chart 0.4.1 pins and locally executes that pair. External identity/IAM, managed custody, provider/KMS egress and production qualification remain open.
 
 ## Context
 

@@ -106,6 +106,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V53.html",
 		"docs/CURRENT_ARCHITECTURE_V54.html",
 		"docs/CURRENT_ARCHITECTURE_V55.html",
+		"docs/CURRENT_ARCHITECTURE_V56.html",
 		"docs/PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		"docs/adr/0058-versioned-governance-and-drift-control.md",
 		"docs/adr/0059-governed-scan-intent-dispatch.md",
@@ -137,6 +138,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/adr/0097-separate-worker-broker-mtls-transport.md",
 		"docs/adr/0098-separate-worker-broker-helm-packaging.md",
 		"docs/adr/0099-worker-node-generated-certificate-packaging.md",
+		"docs/adr/0100-controlled-released-worker-pair-execution.md",
 		"internal/credentialbroker/worker_peer.go",
 		"internal/worker/http_credential_broker.go",
 		"config/worker.github-broker-mtls.example.json",
@@ -146,6 +148,8 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"deploy/helm/pqcscan-worker/templates/broker-service.yaml",
 		"deploy/helm/pqcscan-worker/templates/broker-disruption-budget.yaml",
 		"deploy/helm/pqcscan-worker/templates/certificate-request-policies.yaml",
+		"scripts/test-local-released-worker-pair.sh",
+		"scripts/helpers/released-worker-pair/main.go",
 		"deploy/release/verify-worker-broker-image.sh",
 		".github/workflows/release-worker-broker-image.yml",
 		".agents/skills/pqc-change-governance/SKILL.md",
@@ -257,20 +261,20 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** chart 0.4.0 retains the independently verified/pair-admitted v0.40.0 digests",
-		"**Immediate next slice:** execute the exact released pair in a disposable cluster through that identity path",
+		"**Current development edge:** chart 0.4.1 and ADR 0100 locally execute the exact v0.40.0 worker/broker pair",
+		"**Immediate next slice:** replace the test-only filesystem initializer and remount-based public trust update",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V55.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V55.html", architecture,
-		"NODE-GENERATED WORKER IDENTITY PACKAGING BUILT",
-		"Exact worker release",
-		"Exact broker release",
-		"Chart 0.4.0",
-		"Authority separation",
-		"built and locally render-qualified",
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V56.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V56.html", architecture,
+		"EXACT V0.40.0 WORKER PAIR EXECUTED LOCALLY",
+		"Exact worker",
+		"Exact broker",
+		"Chart 0.4.1",
+		"Qualification boundary",
+		"local application execution under evaluation controls",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
 		t.Error("current architecture must use qualified status vocabulary, not an unbounded production-ready claim")
@@ -319,7 +323,7 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"built and locally qualified through migration 018",
 		"Authenticated GitHub repository collector runner with server-selected authority, exact broker redemption, provenance, bounded egress and immutable closed coverage",
 		"Retain approved live Vault/GitHub secret rotation, revocation, denial, HA and external audit-correlation evidence",
-		"Execute the exact pinned v0.40.0 worker/broker pair with approved local identities",
+		"Replace evaluation filesystem preparation and remount-based enrollment updates",
 		`[&quot;ArrowRight&quot;, &quot;ArrowLeft&quot;, &quot;Home&quot;, &quot;End&quot;]`,
 	)
 	forbidText(t, name, architecture,
@@ -336,7 +340,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V55.html",
+			"CURRENT_ARCHITECTURE_V56.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -354,7 +358,8 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 		"Add ADR 0097 separate-workload mTLS transport contracts",
 		"Wire worker schema 2.0.0 and broker schema 5.0.0",
 		"Add ADR 0098 and worker chart 0.3.1",
-		"Add worker chart 0.4.0 closed cert-manager CSI packaging",
+		"Add worker chart 0.4.1 closed cert-manager CSI packaging",
+		"Replace the exact-release evaluation overlays before managed authority",
 		"Prepare source version `0.40.0` as the matching command-capable release candidate",
 		"Publish matching command-capable v0.40.0 worker/broker images",
 		"Execute that exact released pair in a disposable cluster",
@@ -570,7 +575,7 @@ func TestAWSKMSGitHubAppSigningDocumentationContract(t *testing.T) {
 	requireText(t, "docs/adr/0096-worker-credential-broker-release-and-admission.md", workerBrokerReleaseADR,
 		"Worker credential-broker OCI release and exact admission",
 		"ghcr.io/fkadusei/pqcscan-credential-broker", "release-worker-broker-image.yml",
-		"pqcscan.workload.role=credential-broker", "v0.39.0", "No application workload executed",
+		"pqcscan.workload.role=credential-broker", "v0.39.0", "locally executed under ADR 0100 evaluation controls",
 		"Image admission proves only release provenance", "separate worker and broker UIDs",
 		"does not place the broker beside the worker",
 	)
@@ -593,7 +598,14 @@ func TestAWSKMSGitHubAppSigningDocumentationContract(t *testing.T) {
 	requireText(t, "docs/adr/0099-worker-node-generated-certificate-packaging.md", workerIdentityADR,
 		"Worker node-generated certificate packaging", "chart 0.4.0", "certManagerCSI",
 		"secretsStore", "distinct client and broker-server issuer names", "creates no Issuer",
-		"locally render-qualified", "not released-image execution",
+		"current chart 0.4.1", "exact v0.40.0 pair now executes locally",
+	)
+	workerExecutionADR := readFile(t, root, "docs/adr/0100-controlled-released-worker-pair-execution.md")
+	requireText(t, "docs/adr/0100-controlled-released-worker-pair-execution.md", workerExecutionADR,
+		"Controlled released worker pair execution", "locally qualified and evaluation only",
+		"sha256:8eb06113", "sha256:3d2461f6", "request count must remain zero",
+		"wrong tenant", "HTTP 401", "complete broker outage", "worker restart",
+		"ConfigMap `subPath` files", "continuous public-trust projection", "not managed-provider",
 	)
 	brokerDeployment := readFile(t, root, "deploy/helm/pqcscan-worker/templates/broker-deployment.yaml")
 	requireText(t, "deploy/helm/pqcscan-worker/templates/broker-deployment.yaml", brokerDeployment,
