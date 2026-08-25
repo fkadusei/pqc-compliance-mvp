@@ -24,6 +24,10 @@ broker:
     existingConfigMap: pqcscan-worker-credential-broker-config
   publicTrust:
     existingConfigMap: pqcscan-worker-credential-broker-public-trust
+    workloadIdentitiesKey: workload-identities.json
+    clientCRL:
+      enabled: false
+      key: client-ca.crl.pem
   service:
     port: 8445
 

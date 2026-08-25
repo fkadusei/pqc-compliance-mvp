@@ -89,7 +89,8 @@ spec:
               ephemeral-storage: 256Mi
           volumeMounts:
             - name: config
-              mountPath: /etc/pqcscan
+              mountPath: /etc/pqcscan/worker.json
+              subPath: worker.json
               readOnly: true
             - name: workload-identity
               mountPath: /run/pqcscan-private

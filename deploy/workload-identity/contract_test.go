@@ -107,6 +107,49 @@ func TestLocalVaultPKIContract(t *testing.T) {
 	}
 }
 
+func TestReleasedWorkerPairExecutionHarnessIsExactAndClosed(t *testing.T) {
+	script := read(t, "../../scripts/test-local-released-worker-pair.sh")
+	helper := read(t, "../../scripts/helpers/released-worker-pair/main.go")
+	for _, required := range []string{
+		"sha256:8eb06113d45159034d290f4dcbd4e4c99f8a133d58b6435fd2fdb21eed96147b",
+		"sha256:3d2461f620d9f5cbd47877970eda640cc6864fc07747df5d02a1c35eac37afa2",
+		"PQC_RELEASE_TEST_DOCKER_CONFIG", "one inline ghcr.io auth entry",
+		"runtimeClassName", "pqcscan-release-evaluation-runc", "storage.className=standard",
+		"identity.mode=certManagerCSI", "evaluation-material-setup", "init-development",
+		"evaluation-filesystem-setup", "/var/lib/pqcscan/workspaces/private", "/var/lib/pqcscan/outbox/private", "chmod 0700",
+		"broker-material-setup", "emptyDir: {medium: Memory",
+		"broker_probe_status_403", "broker_probe_status_401", "other-org",
+		"broker-role-confusion-probe", "serviceAccountName: $broker_name", "pqcscan.io/workload-role: role-confusion-probe",
+		"provider-request-count", "worker-lease-count", "broker-authorization-count",
+		"broker-single-restart", "broker-outage", "broker-recovery", "worker-restart-and-enrollment",
+		"broker-enrollment-remount",
+		"kubectl delete -f", "kubectl delete runtimeclass", "get certificaterequests",
+		"BEGIN [A-Z ]*PRIVATE KEY", "seed_base64", "PQC_LOCAL_VAULT_SCOPE=released-worker-pair",
+	} {
+		if !strings.Contains(script+read(t, "../../Makefile"), required) {
+			t.Fatalf("released worker pair harness missing %q", required)
+		}
+	}
+	for _, forbidden := range []string{
+		"gh auth token", "--docker-password", "aws_kms", "api.github.com", "0.0.0.0/0",
+		"kubectl cp /run/pqcscan-private/tls.key", "kind: Secret", "hostPath:", "set -x",
+	} {
+		if strings.Contains(script, forbidden) {
+			t.Fatalf("released worker pair harness contains forbidden authority %q", forbidden)
+		}
+	}
+	for _, required := range []string{
+		"rsa.GenerateKey", "2048", "writeNewPrivate", "os.O_EXCL", "0o600",
+		"NewSPIFFELifecycleHTTPTransport", "expectedServerSPIFFE", "expectedClientSPIFFE",
+		"http.StatusNoContent", "http.StatusForbidden", "provider unavailable",
+		"released worker pair helper failed: %s", "safeFailureCode", "operation_failed",
+	} {
+		if !strings.Contains(helper, required) {
+			t.Fatalf("released worker pair helper missing %q", required)
+		}
+	}
+}
+
 func TestLocalCSIServiceLifecycleContract(t *testing.T) {
 	script := read(t, "../../scripts/test-local-csi-service-lifecycle.sh")
 	for _, required := range []string{

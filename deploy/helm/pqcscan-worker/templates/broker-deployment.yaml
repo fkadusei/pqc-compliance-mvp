@@ -99,11 +99,19 @@ spec:
               ephemeral-storage: 64Mi
           volumeMounts:
             - name: config
-              mountPath: /etc/pqcscan
+              mountPath: /etc/pqcscan/credential-broker.json
+              subPath: credential-broker.json
               readOnly: true
             - name: public-trust
-              mountPath: /run/pqcscan-public
+              mountPath: /run/pqcscan-public/workload-identities.json
+              subPath: {{ .Values.broker.publicTrust.workloadIdentitiesKey | quote }}
               readOnly: true
+            {{- if .Values.broker.publicTrust.clientCRL.enabled }}
+            - name: public-trust
+              mountPath: /run/pqcscan-public/client-ca.crl.pem
+              subPath: {{ .Values.broker.publicTrust.clientCRL.key | quote }}
+              readOnly: true
+            {{- end }}
             - name: client-identity
               mountPath: /run/pqcscan-private/client
               readOnly: true

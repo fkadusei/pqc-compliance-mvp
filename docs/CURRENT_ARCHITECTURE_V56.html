@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PQCScan Current Architecture V56</title>
+  <style>
+    :root{color-scheme:dark;--bg:#08111f;--p:#102039;--b:#35c985;--l:#f3bc4c;--n:#7f91a8;--t:#eef6ff}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:15px/1.45 system-ui}.w{max-width:1200px;margin:auto;padding:30px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:20px}.box{background:var(--p);border:1px solid #2d496c;border-radius:12px;padding:16px}.built{border-top:4px solid var(--b)}.local{border-top:4px solid var(--l)}.next{border-top:4px solid var(--n)}.flow{margin:18px 0;padding:14px;border:1px solid #3e628e;border-radius:12px;text-align:center}.guard{background:#211a0b;border-color:#78591e}.muted{color:#afbed0}.legend{display:flex;flex-wrap:wrap;gap:10px 20px;margin:16px 0;padding:12px 14px;background:#0d1b2e;border:1px solid #2d496c;border-radius:10px}.legend span{display:flex;align-items:center;gap:8px}.swatch{width:18px;height:6px;border-radius:4px;display:inline-block}.green{background:var(--b)}.yellow{background:var(--l)}.gray{background:var(--n)}@media(max-width:800px){.grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body><main class="w">
+  <h1>PQCScan Current Architecture V56</h1>
+  <p><strong>EXACT V0.40.0 WORKER PAIR EXECUTED LOCALLY</strong></p>
+  <p class="muted">The exact signed and pinned worker/broker images now start as separate Kubernetes workloads with node-generated identities. mTLS, role/tenant denial, restart, total outage/recovery, re-enrollment, zero provider calls, secret-safe output and cleanup pass under an evaluation-only profile.</p>
+  <aside class="legend" aria-label="Architecture status legend">
+    <span><i class="swatch green"></i><strong>Green border:</strong> built and repository-tested</span>
+    <span><i class="swatch yellow"></i><strong>Yellow border:</strong> locally qualified or evaluation-only boundary; externally qualified but incomplete also remains yellow</span>
+    <span><i class="swatch gray"></i><strong>Gray border:</strong> planned or next development work</span>
+  </aside>
+  <p class="muted">Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture.</p>
+  <section class="grid">
+    <article class="box built"><h2>Exact worker</h2><p><code>8eb06113…</code> starts, creates only memory development keys, validates its node-generated runner leaf, and repeatedly receives authenticated no-work.</p></article>
+    <article class="box built"><h2>Exact broker</h2><p>Two <code>3d2461f6…</code> replicas start with separate client/server leaves, internal-only Service, strict enrollment and controlled denial dependencies.</p></article>
+    <article class="box built"><h2>Chart 0.4.1</h2><p>Strict JSON and public enrollment inputs use stable named file mounts; optional public CRL mounting is explicit.</p></article>
+  </section>
+  <div class="flow">temporary kubelet-only GHCR pull authority<br>→ exact digest images + separate token-free ServiceAccounts<br>→ cert-manager CSI creates runner, broker-client and broker-server leaves on-node<br>→ exact runner mTLS reaches authorization denial<br>→ tenant substitution returns 403 before authorization<br>→ broker-role substitution returns 401 before authorization<br>→ provider request count remains zero</div>
+  <section class="grid">
+    <article class="box local"><h2>Recovery evidence</h2><p>One broker Pod restarts, complete broker outage closes the path, two replicas recover, then the worker restarts with a fresh leaf and broker remount restores enrollment.</p></article>
+    <article class="box local"><h2>Secret safety</h2><p>No workload key is a Kubernetes Secret. Memory keys/tokens and acquisition canaries are absent from logs; the only Secret is temporary kubelet registry authority.</p></article>
+    <article class="box local"><h2>Cleanup</h2><p>Application Pods, ConfigMaps, PVC, CertificateRequests, pull Secret, evaluation RuntimeClass, namespace, volume and Vault container are removed.</p></article>
+  </section>
+  <section class="box guard" style="margin-top:16px"><h2>Qualification boundary</h2><p>The local profile uses runc, standard hostpath storage, development signing, a staged test helper and denial-only dependencies. It does not qualify a production sandbox, encrypted storage, live provider cleanup, managed custody, CNI enforcement or OpenShift.</p></section>
+  <section class="grid">
+    <article class="box next"><h2>Next 1: Runtime preparation</h2><p>Replace the evaluation filesystem initializer with a released provider-neutral preparation contract that preserves private workspace/outbox ownership.</p></article>
+    <article class="box next"><h2>Next 2: Trust projection</h2><p>Add continuous validated public enrollment/CRL projection so rotation does not require broker remount and stale authority still fails closed.</p></article>
+    <article class="box next"><h2>Next 3: Managed overlays</h2><p>Then bind distinct workload IAM, non-exportable result/App custody and exact destination-authenticated provider egress.</p></article>
+  </section>
+  <p class="muted">This is local application execution under evaluation controls, not production qualification.</p>
+</main></body></html>

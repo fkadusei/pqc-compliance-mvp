@@ -112,12 +112,25 @@
         "publicTrust": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["existingConfigMap"],
+          "required": ["existingConfigMap", "workloadIdentitiesKey", "clientCRL"],
           "properties": {
             "existingConfigMap": {
               "type": "string",
               "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$",
               "maxLength": 63
+            },
+            "workloadIdentitiesKey": {
+              "type": "string",
+              "const": "workload-identities.json"
+            },
+            "clientCRL": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["enabled", "key"],
+              "properties": {
+                "enabled": {"type": "boolean"},
+                "key": {"type": "string", "const": "client-ca.crl.pem"}
+              }
             }
           }
         },
