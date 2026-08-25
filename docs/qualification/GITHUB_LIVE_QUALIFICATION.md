@@ -56,7 +56,7 @@ Every case must deny before repository evidence or usable provider credentials a
 - Rotate webhook-secret versions through authenticated activation/revocation, including multi-replica overlap and emergency revocation.
 - Remove and restore the App installation, repository permission and exact mapping separately.
 - Exercise GitHub 401/403/404/409/422/429/5xx, abuse/rate limits, network timeout and recovery. Confirm bounded retry and deterministic dead-letter behavior.
-- Restart worker, broker and collector replicas at each issuance/cleanup boundary. Demonstrate secret-free worker and collector quarantine, confirmation/expiry release, no token persistence, lease/run-safe recovery and no duplicate accepted observation. Record separately that active provider revocation after every token-bearing process loses memory remains impossible unless encrypted custody is approved.
+- Restart worker, broker and collector replicas at each issuance/cleanup boundary. Demonstrate the ADR-0095 `secret_free_expiry_quarantine_v1` behavior: quarantine, confirmation/expiry release, no token persistence, lease/run-safe recovery and no duplicate accepted observation. Record that active provider revocation after every token-bearing process loses memory remains impossible. Qualify `encrypted_revocation_custody_v1` only if its future implementation and separate runbook are approved; never treat secret-free evidence as encrypted-custody evidence.
 - For GHES, include supported-version upgrade, API compatibility and rollback evidence.
 
 ## Pass criteria

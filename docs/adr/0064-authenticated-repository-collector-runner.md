@@ -27,7 +27,7 @@ The local development profile may use explicit loopback transport and a private 
 
 ## Subsequent refinement
 
-ADR 0094 appends secret-free AUTHORIZED/ISSUED/CLEANUP_CONFIRMED state for this collector authority and moves provider cleanup into the isolated collector broker. A different run for the same tenant/integration/repository is quarantined until cleanup confirmation or provider expiry. Collector parity is locally qualified and exercised against the exact evaluation profile; the encrypted-custody-versus-expiry decision remains open.
+ADR 0094 appends secret-free AUTHORIZED/ISSUED/CLEANUP_CONFIRMED state for this collector authority and moves provider cleanup into the isolated collector broker. A different run for the same tenant/integration/repository is quarantined until cleanup confirmation or provider expiry. Collector parity is locally qualified and exercised against the exact evaluation profile. ADR 0095 keeps secret-free expiry quarantine as the built/default profile and reserves encrypted recovery as unimplemented.
 
 ## Rejected alternatives
 

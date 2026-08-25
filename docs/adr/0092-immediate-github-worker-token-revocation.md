@@ -34,7 +34,7 @@ If active crash-time revocation is mandatory, a separate approved broker-custody
 
 ## Subsequent refinement
 
-ADR 0093 supersedes worker cleanup ownership and the previously planned ledger state. The worker no longer sends provider DELETE requests directly. PostgreSQL appends secret-free AUTHORIZED/ISSUED state, the control plane matches credential ID and fingerprint before provider egress, and the isolated broker performs revocation before CLEANUP_CONFIRMED. A different lease for the same repository is quarantined until confirmation or provider expiry. ADR 0094 provides collector parity and both exact evaluation gates pass; the encrypted-custody decision remains open.
+ADR 0093 supersedes worker cleanup ownership and the previously planned ledger state. The worker no longer sends provider DELETE requests directly. PostgreSQL appends secret-free AUTHORIZED/ISSUED state, the control plane matches credential ID and fingerprint before provider egress, and the isolated broker performs revocation before CLEANUP_CONFIRMED. A different lease for the same repository is quarantined until confirmation or provider expiry. ADR 0094 provides collector parity and both exact evaluation gates pass. ADR 0095 keeps secret-free quarantine as the built/default profile and reserves encrypted recovery behind separate implementation gates.
 
 ## Consequences
 

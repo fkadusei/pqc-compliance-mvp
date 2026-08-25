@@ -64,6 +64,8 @@ Successful deliveries emit a structured `repository_credential_issued` record co
 
 The evaluation broker caches installation tokens only in memory and refreshes them before expiry. The collector returns its credential to the broker after exact ref I/O. The worker tracks up to four distinct credentials and returns all of them after commit/tree/blob acquisition, before scanning. Both brokers use fingerprint-preauthorized, cancellation-independent bounded cleanup and accept only 204/401/403; unresolved cleanup fails the operation. The broker may temporarily retain an unusable cached string, but committed terminal authority prevents reuse. Do not put the key, App JWT, or token in configuration, environment variables, logs, tickets, or fixtures.
 
+ADR 0095 names this behavior `secret_free_expiry_quarantine_v1` and keeps it as the only built/default credential-recovery profile. `encrypted_revocation_custody_v1` is reserved and cannot be configured. A future implementation must obtain one immutable profile from authenticated control-plane governance, use a logically separate custody store and dedicated encryption profile, and fail closed without fallback. Current broker schemas, lifecycle 1.0.0, configuration examples and storage remain unchanged and contain no token/ciphertext field.
+
 ## Security boundary and limitations
 
 - The broker listens only on a canonical Unix socket. It creates the socket as `0660`; the parent must be either same-user `0700` or group-traverse-only `0710`, and no “other” access is allowed. Existing paths are never replaced.
@@ -76,7 +78,7 @@ The evaluation broker caches installation tokens only in memory and refreshes th
 - The development RSA file is infrastructure authentication material, not target content. Target private-key bodies remain prohibited from scanner evidence and storage.
 - GitHub requests require HTTPS outside explicit loopback tests, refuse redirects, use bounded timeouts/responses, and return only generic errors.
 - Collector and worker broker-owned cleanup revoke every issued token on normal, failure and cancellation paths when the token-bearing processes remain available. SIGKILL, node loss or simultaneous workload/broker loss leaves a forced-RLS quarantine until confirmation or provider expiry. No secret-free record can actively revoke a lost token; encrypted broker persistence requires separate approval.
-- The AWS KMS imported-key adapter and provider-neutral verified-signature boundary are implemented. The exact evaluation import, token lifecycle, governed collector migration-025 lifecycle and full worker migration-024 scan/acceptance pass live. Production still requires the encrypted-custody decision, independent custody approval, deployed workload authority, restricted egress, complete audit correlation, rotation/reimport, outage/recovery and released-image execution.
+- The AWS KMS imported-key adapter and provider-neutral verified-signature boundary are implemented. The exact evaluation import, token lifecycle, governed collector migration-025 lifecycle and full worker migration-024 scan/acceptance pass live. ADR 0095 keeps secret-free recovery as the production-development default; encrypted recovery remains unimplemented. Production still requires independent custody approval, deployed workload authority, restricted egress, complete audit correlation, rotation/reimport, outage/recovery and released-image execution.
 
 ## Deterministic validation
 

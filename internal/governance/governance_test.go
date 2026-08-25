@@ -98,6 +98,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V45.html",
 		"docs/CURRENT_ARCHITECTURE_V46.html",
 		"docs/CURRENT_ARCHITECTURE_V47.html",
+		"docs/CURRENT_ARCHITECTURE_V48.html",
 		"docs/PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		"docs/adr/0058-versioned-governance-and-drift-control.md",
 		"docs/adr/0059-governed-scan-intent-dispatch.md",
@@ -124,6 +125,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/adr/0092-immediate-github-worker-token-revocation.md",
 		"docs/adr/0093-secret-free-worker-credential-revocation-ledger.md",
 		"docs/adr/0094-secret-free-collector-credential-revocation-ledger.md",
+		"docs/adr/0095-explicit-dual-credential-recovery-custody-profiles.md",
 		".agents/skills/pqc-change-governance/SKILL.md",
 		".agents/skills/pqc-change-governance/agents/openai.yaml",
 		".agents/skills/pqc-release-validation/SKILL.md",
@@ -233,19 +235,20 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** secret-free worker and collector credential-revocation ledgers exercised",
-		"**Immediate next slice:** make the separate encrypted-custody-versus-expiry-quarantine decision",
+		"**Current development edge:** explicit dual credential-recovery custody architecture accepted",
+		"**Immediate next slice:** execute the released worker and collector path using the built secret-free profile",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V47.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V47.html", architecture,
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V48.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V48.html", architecture,
 		"POST-0.38.0 DEVELOPMENT EDGE",
-		"Secret-free ledger",
-		"Broker-owned cleanup",
-		"Crash-revocation truth",
-		"Collector credential parity is built, locally qualified and exercised",
+		"Built default",
+		"Binary per credential",
+		"No secret boundary added",
+		"encrypted_revocation_custody_v1",
+		"reserved future profile",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
 		t.Error("current architecture must use qualified status vocabulary, not an unbounded production-ready claim")
@@ -293,7 +296,7 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"built and locally qualified through migration 018",
 		"Authenticated GitHub repository collector runner with server-selected authority, exact broker redemption, provenance, bounded egress and immutable closed coverage",
 		"Retain approved live Vault/GitHub secret rotation, revocation, denial, HA and external audit-correlation evidence",
-		"Decide whether active crash revocation requires encrypted broker token custody",
+		"Carry the built secret-free expiry-quarantine profile into released mTLS",
 		`[&quot;ArrowRight&quot;, &quot;ArrowLeft&quot;, &quot;Home&quot;, &quot;End&quot;]`,
 	)
 	forbidText(t, name, architecture,
@@ -310,7 +313,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V47.html",
+			"CURRENT_ARCHITECTURE_V48.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -321,6 +324,8 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 		"P1: Deployable scheduled-discovery controller",
 		"P1: Approved discovery collectors",
 		"Production identity and approved runtime custody integration",
+		"Accept ADR 0095 dual credential-recovery profiles",
+		"Implement `encrypted_revocation_custody_v1` only after an approved requirement",
 		"Live managed signing-provider qualification",
 		"Live Kubernetes and OpenShift qualification",
 		"Production operations and release approval",
@@ -521,6 +526,14 @@ func TestAWSKMSGitHubAppSigningDocumentationContract(t *testing.T) {
 		"Secret-free collector credential revocation ledger", "AUTHORIZED", "ISSUED", "CLEANUP_CONFIRMED",
 		"constant-time match", "at most four unresolved", "cannot actively revoke", "Migration 025",
 	)
+	custodyProfilesADR := readFile(t, root, "docs/adr/0095-explicit-dual-credential-recovery-custody-profiles.md")
+	requireText(t, "docs/adr/0095-explicit-dual-credential-recovery-custody-profiles.md", custodyProfilesADR,
+		"Explicit dual credential-recovery custody profiles",
+		"secret_free_expiry_quarantine_v1", "encrypted_revocation_custody_v1",
+		"only currently implemented profile", "There is no blended issuance state and no automatic fallback",
+		"logically separate custody store", "pre-seal provider-issuance crash window",
+		"adds no provider-token persistence", "reserved future profile",
+	)
 	collector := readFile(t, root, "internal/discovery/github_collector.go")
 	requireText(t, "internal/discovery/github_collector.go", collector,
 		"context.WithoutCancel", "CollectorCredentialCleanupSource", "ConfirmCredentialCleanup",
@@ -551,6 +564,18 @@ func TestAWSKMSGitHubAppSigningDocumentationContract(t *testing.T) {
 	makefile := readFile(t, root, "Makefile")
 	requireText(t, "Makefile", makefile, "test-aws-kms-app-live:", "test-github-app-live:",
 		"test-github-collector-live:", "test-github-worker-live:", "test-credential-revocation:")
+	for _, name := range []string{
+		"internal/providerauth/lifecycle.go",
+		"cmd/pqcscan-credential-broker/main.go",
+		"cmd/pqcscan-collector-broker/main.go",
+		"internal/storage/postgres/migrations/024_repository_credential_revocation_ledger.sql",
+		"internal/storage/postgres/migrations/025_collector_credential_revocation_ledger.sql",
+	} {
+		contents := readFile(t, root, name)
+		forbidText(t, name, contents,
+			"encrypted_revocation_custody_v1", "credential_ciphertext", "wrapped_credential", "sealed_token",
+		)
+	}
 }
 
 func TestCurrentArchitectureLegendContract(t *testing.T) {

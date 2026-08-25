@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted as built, locally qualified against cloud-free tests and disposable PostgreSQL, and exercised through the exact KMS/GitHub collector gate with secret-free lifecycle verification. Encrypted provider-token custody remains explicitly undecided.
+Accepted as built, locally qualified against cloud-free tests and disposable PostgreSQL, and exercised through the exact KMS/GitHub collector gate with secret-free lifecycle verification. ADR 0095 keeps secret-free quarantine as the built/default profile and reserves encrypted recovery as a future unselectable profile.
 
 ## Context
 
@@ -35,7 +35,7 @@ Every transition uses server time, tenant-scoped authority, immutable rows, stri
 
 ## Encrypted-custody decision
 
-No encrypted token persistence is added. A later ADR must decide whether production recovery requirements accept quarantine-until-expiry or require a separately approved encrypted broker custody and reconciliation boundary. Such a boundary must use non-exportable envelope protection, exact tenant/run binding, read/revoke-only authority, strict TTL, HA, immutable audit, automatic destruction, replay closure, incident approval, and provider qualification. It cannot weaken or silently replace the secret-free path.
+No encrypted token persistence is added. ADR 0095 accepts quarantine-until-expiry as the built/default profile and reserves encrypted broker custody/reconciliation as an unselectable future profile. Such an implementation must use non-exportable envelope protection, exact tenant/run binding, read/revoke-only authority, strict TTL, HA, immutable audit, automatic destruction, replay closure, incident approval and provider qualification. It cannot weaken or silently replace the secret-free path.
 
 ## Rejected alternatives
 

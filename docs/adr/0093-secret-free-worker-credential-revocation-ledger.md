@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted as built, locally qualified against disposable PostgreSQL, and exercised through the exact KMS/GitHub worker gate with secret-free lifecycle verification. ADR 0094 now provides collector-path parity. Encrypted provider-token custody remains explicitly undecided.
+Accepted as built, locally qualified against disposable PostgreSQL, and exercised through the exact KMS/GitHub worker gate with secret-free lifecycle verification. ADR 0094 provides collector-path parity. ADR 0095 keeps secret-free quarantine as the built/default profile and reserves encrypted recovery as a future unselectable profile.
 
 ## Context
 
@@ -38,7 +38,7 @@ Every transition is server-time, tenant-scoped, immutable, audited, idempotent w
 
 ## Encrypted-custody decision
 
-No encrypted token persistence is added. If production requirements demand active crash-time revocation, a later ADR must define non-exportable envelope protection, exact tenant/run binding, read/revoke-only authority, strict TTL, HA, immutable audit, automatic destruction, replay closure, incident approval, and recovery qualification. That decision cannot weaken this secret-free path or introduce fallback.
+No encrypted token persistence is added. ADR 0095 accepts secret-free quarantine as the built/default profile and reserves encrypted recovery as an unselectable future profile. Any implementation still requires non-exportable envelope protection, exact tenant/run binding, read/revoke-only authority, strict TTL, HA, immutable audit, automatic destruction, replay closure, incident approval and recovery qualification. It cannot weaken this secret-free path or introduce fallback.
 
 ## Rejected alternatives
 
