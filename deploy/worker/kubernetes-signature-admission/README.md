@@ -1,6 +1,6 @@
 # PQCScan worker signature admission
 
-This overlay combines the restricted worker base with a Sigstore `ClusterImagePolicy`. It is deliberately separate from the controller installation so an organization can govern that privileged cluster component independently.
+This overlay combines the restricted worker base with separate Sigstore `ClusterImagePolicy` resources for the scan worker and its local worker credential broker. It is deliberately separate from the controller installation so an organization can govern that privileged cluster component independently. The broker policy grants image admission only; it does not package the broker beside the worker, create its Unix socket, mount identity, grant KMS/GitHub egress, or issue credentials.
 
 The policies accept only the fixed PQCScan worker, controller, and collector repositories signed by their exact release workflows under all of these constraints:
 
@@ -13,7 +13,7 @@ The policies accept only the fixed PQCScan worker, controller, and collector rep
 
 Cosign v3 represents this release signature as a Sigstore bundle attached through the OCI 1.1 referrers API. The policy therefore requires `signatureFormat: bundle` and the exact `https://sigstore.dev/cosign/sign/v1` predicate. It does not fall back to the older `sha256-<digest>.sig` tag convention.
 
-The worker manifest independently requires an immutable SHA-256 digest. The policy-controller may resolve tags submitted through other PodSpecs, but the checked-in PQCScan deployment contract rejects them.
+The worker manifest independently requires an immutable SHA-256 digest. The future worker-broker package must do the same for `ghcr.io/fkadusei/pqcscan-credential-broker`. The policy-controller may resolve tags submitted through other PodSpecs, but checked-in PQCScan deployment contracts reject mutable references.
 
 ## Controller dependency
 
@@ -69,4 +69,4 @@ export PQC_SIGNATURE_TEST_COLLECTOR_IMAGE_REF='ghcr.io/fkadusei/pqcscan-collecto
 make test-discovery-kubernetes-signature-admission-live
 ```
 
-The live test requires the exact qualified policy-controller image and Ready bundle-format policies. Worker mode proves one private signed digest; discovery mode requires and admits the controller and collector together. Both modes deny unavailable digests and an unrelated repository. The worker `v0.25.0` digest passed on 2026-08-15. Both discovery `v0.31.0` digests passed on 2026-08-16 with per-role unavailable-digest denial. These tests do not qualify workload execution, production availability, air-gap trust, registry mirroring, upgrades, or recovery.
+The live test requires the exact qualified policy-controller image and Ready bundle-format policies. Existing worker mode proves one private signed digest. After the worker credential-broker image is published, set `PQC_SIGNATURE_TEST_WORKER_BROKER_IMAGE_REF` with the worker reference to qualify the pair; a broker-only invocation is rejected. Discovery mode requires and admits controller, collector and collector-broker together. Every mode denies unavailable digests and an unrelated repository. The worker `v0.25.0` digest passed on 2026-08-15, and the three discovery `v0.38.0` digests passed on 2026-08-16 with per-role unavailable-digest denial. The worker credential-broker release/admission contract is built but no digest is published or admitted yet. These tests do not qualify workload execution, production availability, air-gap trust, registry mirroring, upgrades, or recovery.

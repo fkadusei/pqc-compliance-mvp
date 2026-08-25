@@ -74,15 +74,18 @@ func TestAdmissionChartPinsClosedRoleSpecificReleaseAuthorities(t *testing.T) {
 	for _, required := range []string{
 		"mode: enforce",
 		`glob: "ghcr.io/fkadusei/pqcscan-worker**"`,
+		`glob: "ghcr.io/fkadusei/pqcscan-credential-broker@sha256:**"`,
 		`glob: "ghcr.io/fkadusei/pqcscan-controller@sha256:**"`,
 		`glob: "ghcr.io/fkadusei/pqcscan-collector@sha256:**"`,
 		`glob: "ghcr.io/fkadusei/pqcscan-collector-broker@sha256:**"`,
 		"issuer: https://token.actions.githubusercontent.com",
 		"release-worker-image\\.yml@refs/tags/v[0-9]+\\.[0-9]+\\.[0-9]+$",
+		"release-worker-broker-image\\.yml@refs/tags/v[0-9]+\\.[0-9]+\\.[0-9]+$",
 		"release-discovery-images\\.yml@refs/tags/v[0-9]+\\.[0-9]+\\.[0-9]+$",
 		"signatureFormat: bundle",
 		"predicateType: https://sigstore.dev/cosign/sign/v1",
 		"oci: ghcr.io/fkadusei/pqcscan-worker",
+		"oci: ghcr.io/fkadusei/pqcscan-credential-broker",
 		"oci: ghcr.io/fkadusei/pqcscan-controller",
 		"oci: ghcr.io/fkadusei/pqcscan-collector",
 		"oci: ghcr.io/fkadusei/pqcscan-collector-broker",
@@ -93,13 +96,16 @@ func TestAdmissionChartPinsClosedRoleSpecificReleaseAuthorities(t *testing.T) {
 			t.Errorf("admission chart is missing %q", required)
 		}
 	}
-	for _, forbidden := range []string{"mode: warn", "issuerRegExp:", "subjectRegExp: '.*'", "ignoreTlog", `glob: "**"`, `pqcscan-controller**"`, `pqcscan-collector**"`, `pqcscan-collector-broker**"`} {
+	for _, forbidden := range []string{"mode: warn", "issuerRegExp:", "subjectRegExp: '.*'", "ignoreTlog", `glob: "**"`, `pqcscan-credential-broker**"`, `pqcscan-controller**"`, `pqcscan-collector**"`, `pqcscan-collector-broker**"`} {
 		if strings.Contains(policy, forbidden) {
 			t.Errorf("admission chart contains unsafe authority %q", forbidden)
 		}
 	}
 	if got := strings.Count(policy, "- name: github-actions-release-workflow"); got != 1 {
 		t.Fatalf("admission chart must contain exactly one worker release authority, got %d", got)
+	}
+	if got := strings.Count(policy, "- name: github-actions-worker-broker-release-workflow"); got != 1 {
+		t.Fatalf("admission chart must contain exactly one worker credential-broker release authority, got %d", got)
 	}
 	if got := strings.Count(policy, "- name: github-actions-discovery-release-workflow"); got != 3 {
 		t.Fatalf("admission chart must contain one closed authority per discovery role, got %d", got)

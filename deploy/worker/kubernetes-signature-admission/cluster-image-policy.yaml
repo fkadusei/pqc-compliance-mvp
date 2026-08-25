@@ -32,3 +32,32 @@ spec:
       attestations:
         - name: cosign-release-signature
           predicateType: https://sigstore.dev/cosign/sign/v1
+---
+apiVersion: policy.sigstore.dev/v1beta1
+kind: ClusterImagePolicy
+metadata:
+  name: pqcscan-worker-credential-broker-release-signature
+  labels:
+    app.kubernetes.io/name: pqcscan-credential-broker
+    app.kubernetes.io/part-of: pqcscan
+spec:
+  mode: enforce
+  images:
+    - glob: "ghcr.io/fkadusei/pqcscan-credential-broker@sha256:**"
+  authorities:
+    - name: github-actions-worker-broker-release-workflow
+      keyless:
+        url: https://fulcio.sigstore.dev
+        identities:
+          - issuer: https://token.actions.githubusercontent.com
+            subjectRegExp: '^https://github\.com/fkadusei/pqc-compliance-mvp/\.github/workflows/release-worker-broker-image\.yml@refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$'
+      ctlog:
+        url: https://rekor.sigstore.dev
+      source:
+        - oci: ghcr.io/fkadusei/pqcscan-credential-broker
+          signaturePullSecrets:
+            - name: pqcscan-worker-registry
+      signatureFormat: bundle
+      attestations:
+        - name: cosign-release-signature
+          predicateType: https://sigstore.dev/cosign/sign/v1

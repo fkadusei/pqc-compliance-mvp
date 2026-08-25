@@ -99,6 +99,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V46.html",
 		"docs/CURRENT_ARCHITECTURE_V47.html",
 		"docs/CURRENT_ARCHITECTURE_V48.html",
+		"docs/CURRENT_ARCHITECTURE_V49.html",
 		"docs/PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		"docs/adr/0058-versioned-governance-and-drift-control.md",
 		"docs/adr/0059-governed-scan-intent-dispatch.md",
@@ -126,6 +127,10 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/adr/0093-secret-free-worker-credential-revocation-ledger.md",
 		"docs/adr/0094-secret-free-collector-credential-revocation-ledger.md",
 		"docs/adr/0095-explicit-dual-credential-recovery-custody-profiles.md",
+		"docs/adr/0096-worker-credential-broker-release-and-admission.md",
+		"deploy/worker-broker/Dockerfile",
+		"deploy/release/verify-worker-broker-image.sh",
+		".github/workflows/release-worker-broker-image.yml",
 		".agents/skills/pqc-change-governance/SKILL.md",
 		".agents/skills/pqc-change-governance/agents/openai.yaml",
 		".agents/skills/pqc-release-validation/SKILL.md",
@@ -235,20 +240,20 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** explicit dual credential-recovery custody architecture accepted",
-		"**Immediate next slice:** execute the released worker and collector path using the built secret-free profile",
+		"**Current development edge:** worker credential-broker OCI release, exact verification and admission contract built",
+		"**Immediate next slice:** publish and independently verify the worker/credential-broker pair",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V48.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V48.html", architecture,
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V49.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V49.html", architecture,
 		"POST-0.38.0 DEVELOPMENT EDGE",
-		"Built default",
-		"Binary per credential",
-		"No secret boundary added",
-		"encrypted_revocation_custody_v1",
-		"reserved future profile",
+		"Role-specific image",
+		"Closed release identity",
+		"Exact verification",
+		"No broker digest has been published",
+		"worker credential-broker release/admission contract is built and repository-tested",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
 		t.Error("current architecture must use qualified status vocabulary, not an unbounded production-ready claim")
@@ -262,7 +267,7 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 		"Continuous-discovery HMAC ingress, immutable observations/intents, governed dispatch, bounded recovery, and duplicate suppression",
 		"Authenticated GitHub repository collector runner",
 		"Split Kubernetes and OpenShift-compatible Helm charts",
-		"Release v0.38.0 published and locally admitted all three exact images",
+		"Release v0.38.0 published and locally admitted all three discovery images",
 	)
 }
 
@@ -289,14 +294,14 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"Native scan flow",
 		"Imported evidence flow",
 		"Current status",
-		"Release v0.38.0 published and locally admitted all three exact images",
+		"Release v0.38.0 published and locally admitted all three discovery images",
 		"A provider event is not job authority.",
 		"Authenticated single-cycle discovery controller with tenant/digest verification",
 		"Split strict-schema charts built; live platform qualification remains",
 		"built and locally qualified through migration 018",
 		"Authenticated GitHub repository collector runner with server-selected authority, exact broker redemption, provenance, bounded egress and immutable closed coverage",
 		"Retain approved live Vault/GitHub secret rotation, revocation, denial, HA and external audit-correlation evidence",
-		"Carry the built secret-free expiry-quarantine profile into released mTLS",
+		"Publish and independently verify the next-version worker credential-broker digest",
 		`[&quot;ArrowRight&quot;, &quot;ArrowLeft&quot;, &quot;Home&quot;, &quot;End&quot;]`,
 	)
 	forbidText(t, name, architecture,
@@ -313,7 +318,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V48.html",
+			"CURRENT_ARCHITECTURE_V49.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -326,6 +331,9 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 		"Production identity and approved runtime custody integration",
 		"Accept ADR 0095 dual credential-recovery profiles",
 		"Implement `encrypted_revocation_custody_v1` only after an approved requirement",
+		"Add the worker-side `pqcscan-credential-broker` OCI release/admission contract",
+		"publish/sign/independently verify the worker credential-broker digest",
+		"Package the released worker and credential broker with separate UIDs",
 		"Live managed signing-provider qualification",
 		"Live Kubernetes and OpenShift qualification",
 		"Production operations and release approval",
@@ -533,6 +541,14 @@ func TestAWSKMSGitHubAppSigningDocumentationContract(t *testing.T) {
 		"only currently implemented profile", "There is no blended issuance state and no automatic fallback",
 		"logically separate custody store", "pre-seal provider-issuance crash window",
 		"adds no provider-token persistence", "reserved future profile",
+	)
+	workerBrokerReleaseADR := readFile(t, root, "docs/adr/0096-worker-credential-broker-release-and-admission.md")
+	requireText(t, "docs/adr/0096-worker-credential-broker-release-and-admission.md", workerBrokerReleaseADR,
+		"Worker credential-broker OCI release and exact admission",
+		"ghcr.io/fkadusei/pqcscan-credential-broker", "release-worker-broker-image.yml",
+		"pqcscan.workload.role=credential-broker", "No `pqcscan-credential-broker` image has been published",
+		"Image admission proves only release provenance", "separate worker and broker UIDs",
+		"does not place the broker beside the worker",
 	)
 	collector := readFile(t, root, "internal/discovery/github_collector.go")
 	requireText(t, "internal/discovery/github_collector.go", collector,

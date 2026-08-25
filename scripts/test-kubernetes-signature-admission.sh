@@ -28,12 +28,17 @@ if ! jq -e '
 fi
 
 worker_ref="${PQC_SIGNATURE_TEST_IMAGE_REF:-}"
+worker_broker_ref="${PQC_SIGNATURE_TEST_WORKER_BROKER_IMAGE_REF:-}"
 controller_ref="${PQC_SIGNATURE_TEST_CONTROLLER_IMAGE_REF:-}"
 collector_ref="${PQC_SIGNATURE_TEST_COLLECTOR_IMAGE_REF:-}"
 broker_ref="${PQC_SIGNATURE_TEST_BROKER_IMAGE_REF:-}"
 
 if [[ -n "$worker_ref" ]] && [[ ! "$worker_ref" =~ ^ghcr\.io/fkadusei/pqcscan-worker@sha256:[0-9a-f]{64}$ ]]; then
   echo "PQC_SIGNATURE_TEST_IMAGE_REF must be the exact worker repository at a lowercase SHA-256 digest" >&2
+  exit 1
+fi
+if [[ -n "$worker_broker_ref" ]] && [[ ! "$worker_broker_ref" =~ ^ghcr\.io/fkadusei/pqcscan-credential-broker@sha256:[0-9a-f]{64}$ ]]; then
+  echo "PQC_SIGNATURE_TEST_WORKER_BROKER_IMAGE_REF must be the exact worker credential-broker repository at a lowercase SHA-256 digest" >&2
   exit 1
 fi
 if [[ -n "$controller_ref" ]] && [[ ! "$controller_ref" =~ ^ghcr\.io/fkadusei/pqcscan-controller@sha256:[0-9a-f]{64}$ ]]; then
@@ -48,8 +53,12 @@ if [[ -n "$broker_ref" ]] && [[ ! "$broker_ref" =~ ^ghcr\.io/fkadusei/pqcscan-co
   echo "PQC_SIGNATURE_TEST_BROKER_IMAGE_REF must be the exact collector-broker repository at a lowercase SHA-256 digest" >&2
   exit 1
 fi
-if [[ -z "$worker_ref" && -z "$controller_ref" && -z "$collector_ref" && -z "$broker_ref" ]]; then
-  echo "set a worker image or all three discovery image references" >&2
+if [[ -z "$worker_ref" && -z "$worker_broker_ref" && -z "$controller_ref" && -z "$collector_ref" && -z "$broker_ref" ]]; then
+  echo "set a worker image, a worker plus its credential broker, or all three discovery image references" >&2
+  exit 1
+fi
+if [[ -n "$worker_broker_ref" && -z "$worker_ref" ]]; then
+  echo "the worker credential-broker image must be qualified with its worker image" >&2
   exit 1
 fi
 if [[ -n "$controller_ref" || -n "$collector_ref" || -n "$broker_ref" ]] && \
@@ -66,6 +75,12 @@ if [[ -n "$worker_ref" ]]; then
   workload_names+=("worker")
   image_refs+=("$worker_ref")
   policy_names+=("pqcscan-worker-release-signature")
+  registry_secret_names+=("pqcscan-worker-registry")
+fi
+if [[ -n "$worker_broker_ref" ]]; then
+  workload_names+=("worker-credential-broker")
+  image_refs+=("$worker_broker_ref")
+  policy_names+=("pqcscan-worker-credential-broker-release-signature")
   registry_secret_names+=("pqcscan-worker-registry")
 fi
 if [[ -n "$controller_ref" ]]; then
@@ -118,7 +133,7 @@ trap 'exit 130' HUP INT TERM
 
 kubectl create namespace "$test_namespace" >/dev/null
 kubectl label namespace "$test_namespace" policy.sigstore.dev/include=true >/dev/null
-if [[ -n "$worker_ref" ]]; then
+if [[ -n "$worker_ref" || -n "$worker_broker_ref" ]]; then
   kubectl create secret generic pqcscan-worker-registry \
     --namespace "$test_namespace" \
     --type=kubernetes.io/dockerconfigjson \
