@@ -103,6 +103,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V50.html",
 		"docs/CURRENT_ARCHITECTURE_V51.html",
 		"docs/CURRENT_ARCHITECTURE_V52.html",
+		"docs/CURRENT_ARCHITECTURE_V53.html",
 		"docs/PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		"docs/adr/0058-versioned-governance-and-drift-control.md",
 		"docs/adr/0059-governed-scan-intent-dispatch.md",
@@ -132,11 +133,15 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/adr/0095-explicit-dual-credential-recovery-custody-profiles.md",
 		"docs/adr/0096-worker-credential-broker-release-and-admission.md",
 		"docs/adr/0097-separate-worker-broker-mtls-transport.md",
+		"docs/adr/0098-separate-worker-broker-helm-packaging.md",
 		"internal/credentialbroker/worker_peer.go",
 		"internal/worker/http_credential_broker.go",
 		"config/worker.github-broker-mtls.example.json",
 		"config/credential-broker.worker-mtls.example.json",
 		"deploy/worker-broker/Dockerfile",
+		"deploy/helm/pqcscan-worker/templates/broker-deployment.yaml",
+		"deploy/helm/pqcscan-worker/templates/broker-service.yaml",
+		"deploy/helm/pqcscan-worker/templates/broker-disruption-budget.yaml",
 		"deploy/release/verify-worker-broker-image.sh",
 		".github/workflows/release-worker-broker-image.yml",
 		".agents/skills/pqc-change-governance/SKILL.md",
@@ -248,20 +253,20 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** separate-workload worker credential-broker mTLS commands are built",
-		"**Immediate next slice:** package the exact v0.39.0 worker/broker images as separate workloads",
+		"**Current development edge:** separate worker/broker Kubernetes packaging is built",
+		"**Immediate next slice:** publish, independently verify and pair-admit one matching command-capable worker/broker release",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V52.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V52.html", architecture,
-		"EXECUTABLE SEPARATE-WORKLOAD MTLS EDGE",
-		"Versioned closed selection",
-		"Independent identities",
-		"Rotating secure listener",
-		"Authority remains separated",
-		"remote commands are built and locally qualified with generated certificates",
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V53.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V53.html", architecture,
+		"SEPARATE WORKER/BROKER KUBERNETES PACKAGE",
+		"Worker workload",
+		"Broker workload",
+		"Internal boundary",
+		"Fail-closed by construction",
+		"package is built and locally render-qualified",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
 		t.Error("current architecture must use qualified status vocabulary, not an unbounded production-ready claim")
@@ -275,7 +280,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 		"Continuous-discovery HMAC ingress, immutable observations/intents, governed dispatch, bounded recovery, and duplicate suppression",
 		"Authenticated GitHub repository collector runner",
 		"Split Kubernetes and OpenShift-compatible Helm charts",
-		"ADR 0097 rejects same-Pod worker/broker authority collapse",
+		"ADR 0097 supplies no-fallback mTLS commands",
+		"ADR 0098 render-qualifies a digest-empty strict pair package",
 	)
 }
 
@@ -302,14 +308,14 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"Native scan flow",
 		"Imported evidence flow",
 		"Current status",
-		"ADR 0097 rejects same-Pod worker/broker authority collapse",
+		"ADR 0097 supplies no-fallback mTLS commands",
 		"A provider event is not job authority.",
 		"Authenticated single-cycle discovery controller with tenant/digest verification",
 		"Split strict-schema charts built; live platform qualification remains",
 		"built and locally qualified through migration 018",
 		"Authenticated GitHub repository collector runner with server-selected authority, exact broker redemption, provenance, bounded egress and immutable closed coverage",
 		"Retain approved live Vault/GitHub secret rotation, revocation, denial, HA and external audit-correlation evidence",
-		"Deploy the exact v0.39.0 worker/broker pair as separate ServiceAccounts",
+		"Publish, independently verify and pair-admit one matching command-capable worker/broker release",
 		`[&quot;ArrowRight&quot;, &quot;ArrowLeft&quot;, &quot;Home&quot;, &quot;End&quot;]`,
 	)
 	forbidText(t, name, architecture,
@@ -326,7 +332,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V52.html",
+			"CURRENT_ARCHITECTURE_V53.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -343,7 +349,9 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 		"Publish/sign/independently verify the `v0.39.0` worker credential-broker digest",
 		"Add ADR 0097 separate-workload mTLS transport contracts",
 		"Wire worker schema 2.0.0 and broker schema 5.0.0",
-		"Package the released images as separate ServiceAccounts/Deployments",
+		"Add ADR 0098 and worker chart 0.3.0",
+		"Publish one matching command-capable worker/broker release",
+		"Execute that exact released pair in a disposable cluster",
 		"Live managed signing-provider qualification",
 		"Live Kubernetes and OpenShift qualification",
 		"Production operations and release approval",
@@ -568,6 +576,17 @@ func TestAWSKMSGitHubAppSigningDocumentationContract(t *testing.T) {
 		"compares the certificate-derived organization and runner",
 		"no automatic transport selection", "Worker configuration schema 2.0.0", "Broker schema 5.0.0",
 		"NewSPIFFELifecycleHTTPTransport", "locally qualified",
+	)
+	workerBrokerHelmADR := readFile(t, root, "docs/adr/0098-separate-worker-broker-helm-packaging.md")
+	requireText(t, "docs/adr/0098-separate-worker-broker-helm-packaging.md", workerBrokerHelmADR,
+		"Separate worker credential-broker Helm packaging", "separate Deployments and ServiceAccounts",
+		"ClusterIP-only broker Service", "three pairwise-distinct", "no default GitHub, KMS, metadata or public IP egress",
+		"locally render-qualified", "leaves both mandatory digest values empty", "No application workload",
+	)
+	brokerDeployment := readFile(t, root, "deploy/helm/pqcscan-worker/templates/broker-deployment.yaml")
+	requireText(t, "deploy/helm/pqcscan-worker/templates/broker-deployment.yaml", brokerDeployment,
+		"pqcscan.io/workload-role: credential-broker", "brokerClientSecretProviderClass",
+		"brokerServerSecretProviderClass", "automountServiceAccountToken: false", "topologySpreadConstraints:",
 	)
 	workerPeer := readFile(t, root, "internal/credentialbroker/worker_peer.go")
 	requireText(t, "internal/credentialbroker/worker_peer.go", workerPeer,

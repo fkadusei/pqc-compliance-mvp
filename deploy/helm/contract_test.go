@@ -8,19 +8,34 @@ import (
 )
 
 func TestWorkerChartKeepsFailClosedDefaults(t *testing.T) {
+	chart := readHelmFile(t, "pqcscan-worker", "Chart.yaml")
+	for _, required := range []string{"version: 0.3.0", `appVersion: "unreleased"`, `artifacthub.io/containsSecurityUpdates: "true"`} {
+		if !strings.Contains(chart, required) {
+			t.Errorf("worker chart metadata is missing %q", required)
+		}
+	}
 	values := readHelmFile(t, "pqcscan-worker", "values.yaml")
 	for _, required := range []string{
 		"platformProfile: kubernetes",
 		"repository: ghcr.io/fkadusei/pqcscan-worker",
-		"digest: sha256:c054ba49dc11ca3943a7d885e49b9e4ce09d027310c63dcfb3e4d9c2f699d74e",
+		"repository: ghcr.io/fkadusei/pqcscan-credential-broker",
+		"replicas: 2",
 		"name: pqcscan-worker-registry",
 		"existingConfigMap: pqcscan-worker-config",
+		"existingConfigMap: pqcscan-worker-credential-broker-config",
+		"existingConfigMap: pqcscan-worker-credential-broker-public-trust",
+		"workerClientSecretProviderClass: pqcscan-worker-client-identity",
+		"brokerClientSecretProviderClass: pqcscan-worker-broker-client-identity",
+		"brokerServerSecretProviderClass: pqcscan-worker-broker-server-identity",
 		"runtimeClassName: pqcscan-sandbox",
 		"className: pqcscan-encrypted",
 	} {
 		if !strings.Contains(values, required) {
 			t.Errorf("worker chart defaults are missing %q", required)
 		}
+	}
+	if strings.Count(values, `digest: ""`) != 2 {
+		t.Fatal("worker chart must refuse to select worker or broker image digests before a matching command-capable release")
 	}
 	for _, forbidden := range []string{"tag:", ":latest", "password:", "token:", "privateKey:"} {
 		if strings.Contains(values, forbidden) {
@@ -38,7 +53,9 @@ func TestWorkerChartDoesNotMakeSandboxControlsOptional(t *testing.T) {
 		"runAsNonRoot: true", "runAsUser: 65532", "seccompProfile:",
 		"type: RuntimeDefault", "allowPrivilegeEscalation: false",
 		"readOnlyRootFilesystem: true", "- ALL", "medium: Memory",
-		"persistentVolumeClaim:",
+		"persistentVolumeClaim:", "driver: secrets-store.csi.k8s.io",
+		"secretProviderClass: {{ .Values.identity.workerClientSecretProviderClass | quote }}",
+		"pqcscan.io/workload-role: worker",
 	} {
 		if !strings.Contains(deployment, required) {
 			t.Errorf("worker chart template is missing %q", required)
@@ -59,12 +76,86 @@ func TestWorkerChartSchemaClosesSecurityValues(t *testing.T) {
 	for _, required := range []string{
 		`"additionalProperties": false`,
 		`"const": "ghcr.io/fkadusei/pqcscan-worker"`,
+		`"const": "ghcr.io/fkadusei/pqcscan-credential-broker"`,
 		`"pattern": "^sha256:[0-9a-f]{64}$"`,
 		`"maxItems": 1`,
 		`"enum": ["kubernetes", "openshift"]`,
+		`"minimum": 2`, `"const": 8445`,
 	} {
 		if !strings.Contains(schema, required) {
 			t.Errorf("worker values schema is missing %q", required)
+		}
+	}
+}
+
+func TestWorkerBrokerChartSeparatesWorkloadIdentityAndNetworkAuthority(t *testing.T) {
+	worker := readHelmFile(t, "pqcscan-worker", "templates", "deployment.yaml")
+	broker := readHelmFile(t, "pqcscan-worker", "templates", "broker-deployment.yaml")
+	accounts := readHelmFile(t, "pqcscan-worker", "templates", "service-account.yaml")
+	service := readHelmFile(t, "pqcscan-worker", "templates", "broker-service.yaml")
+	budget := readHelmFile(t, "pqcscan-worker", "templates", "broker-disruption-budget.yaml")
+	helper := readHelmFile(t, "pqcscan-worker", "templates", "_helpers.tpl")
+	for _, required := range []string{
+		"replicas: {{ .Values.broker.replicas }}", "type: RollingUpdate", "maxUnavailable: 1",
+		"topologySpreadConstraints:", "automountServiceAccountToken: false", "runtimeClassName:",
+		"pqcscan.io/workload-role: credential-broker", "readOnlyRootFilesystem: true",
+		"allowPrivilegeEscalation: false", "drop:", "- ALL", "tcpSocket:",
+		"/etc/pqcscan/credential-broker.json", "/run/pqcscan-private/client", "/run/pqcscan-private/server",
+		"/run/pqcscan-public", "driver: secrets-store.csi.k8s.io",
+		"brokerClientSecretProviderClass", "brokerServerSecretProviderClass",
+	} {
+		if !strings.Contains(broker, required) {
+			t.Errorf("broker Deployment is missing %q", required)
+		}
+	}
+	for _, forbidden := range []string{"pqcscan-worker@", "hostPath:", "privileged: true", "serviceAccountToken:", "kind: Secret",
+		"/var/lib/pqcscan/outbox", "persistentVolumeClaim:", "/var/lib/pqcscan/workspaces"} {
+		if strings.Contains(broker, forbidden) {
+			t.Errorf("broker Deployment contains forbidden authority %q", forbidden)
+		}
+	}
+	if strings.Contains(worker, "pqcscan-credential-broker@") || strings.Contains(worker, "brokerServerSecretProviderClass") {
+		t.Fatal("worker Deployment absorbed broker image or server identity")
+	}
+	if strings.Count(accounts, "kind: ServiceAccount") != 2 || !strings.Contains(accounts, "brokerFullname") ||
+		strings.Count(accounts, "automountServiceAccountToken: false") != 2 {
+		t.Fatal("worker and broker require two token-free ServiceAccounts")
+	}
+	for _, required := range []string{"kind: Service", "type: ClusterIP", "targetPort: mtls", "brokerSelectorLabels"} {
+		if !strings.Contains(service, required) {
+			t.Errorf("internal broker Service is missing %q", required)
+		}
+	}
+	if !strings.Contains(budget, "kind: PodDisruptionBudget") || !strings.Contains(budget, "minAvailable: 1") {
+		t.Fatal("broker requires a one-replica disruption budget")
+	}
+	for _, required := range []string{
+		"worker client, broker client, and broker server identity provider classes must be distinct",
+		"worker config, broker config, and broker public trust ConfigMaps must be distinct",
+	} {
+		if !strings.Contains(helper, required) {
+			t.Errorf("chart validation is missing %q", required)
+		}
+	}
+}
+
+func TestWorkerBrokerNetworkPolicyAllowsOnlyInternalDependencies(t *testing.T) {
+	policy := readHelmFile(t, "pqcscan-worker", "templates", "network-policy.yaml")
+	for _, required := range []string{
+		"worker-broker-default-deny", "values: [pqcscan-worker, pqcscan-credential-broker]",
+		"pqcscan.io/control-plane: \"true\"", "app.kubernetes.io/name: pqcscan-api", "port: 8443",
+		"brokerSelectorLabels", "worker-ingress", "port: {{ .Values.broker.service.port }}",
+		"kubernetes.io/metadata.name: kube-system", "k8s-app: kube-dns",
+		"kubernetes.io/metadata.name: openshift-dns", "dns.operator.openshift.io/daemonset-dns: default",
+		"protocol: UDP, port: 53", "protocol: TCP, port: 53",
+	} {
+		if !strings.Contains(policy, required) {
+			t.Errorf("worker/broker NetworkPolicy is missing %q", required)
+		}
+	}
+	for _, forbidden := range []string{"0.0.0.0/0", "::/0", "namespaceSelector: {}", "podSelector: {}", "ipBlock:", "port: 443"} {
+		if strings.Contains(policy, forbidden) {
+			t.Errorf("worker/broker NetworkPolicy contains broad authority %q", forbidden)
 		}
 	}
 }

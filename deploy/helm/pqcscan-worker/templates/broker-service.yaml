@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "pqcscan-worker.brokerFullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "pqcscan-worker.brokerLabels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "pqcscan-worker.brokerSelectorLabels" . | nindent 4 }}
+  ports:
+    - name: mtls
+      protocol: TCP
+      port: {{ .Values.broker.service.port }}
+      targetPort: mtls

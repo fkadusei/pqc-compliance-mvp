@@ -5,7 +5,7 @@ namespace:
 
 image:
   repository: ghcr.io/fkadusei/pqcscan-worker
-  digest: sha256:c054ba49dc11ca3943a7d885e49b9e4ce09d027310c63dcfb3e4d9c2f699d74e
+  digest: ""
   pullPolicy: IfNotPresent
 
 imagePullSecrets:
@@ -13,6 +13,24 @@ imagePullSecrets:
 
 config:
   existingConfigMap: pqcscan-worker-config
+
+broker:
+  replicas: 2
+  image:
+    repository: ghcr.io/fkadusei/pqcscan-credential-broker
+    digest: ""
+    pullPolicy: IfNotPresent
+  config:
+    existingConfigMap: pqcscan-worker-credential-broker-config
+  publicTrust:
+    existingConfigMap: pqcscan-worker-credential-broker-public-trust
+  service:
+    port: 8445
+
+identity:
+  workerClientSecretProviderClass: pqcscan-worker-client-identity
+  brokerClientSecretProviderClass: pqcscan-worker-broker-client-identity
+  brokerServerSecretProviderClass: pqcscan-worker-broker-server-identity
 
 runtimeClassName: pqcscan-sandbox
 

@@ -1,3 +1,4 @@
+{{- include "pqcscan-worker.validate" . }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -17,6 +18,7 @@ spec:
       labels:
         {{- include "pqcscan-worker.selectorLabels" . | nindent 8 }}
         app.kubernetes.io/part-of: pqcscan
+        pqcscan.io/workload-role: worker
     spec:
       serviceAccountName: {{ include "pqcscan-worker.fullname" . }}
       automountServiceAccountToken: false
@@ -104,9 +106,11 @@ spec:
             name: {{ .Values.config.existingConfigMap | quote }}
             defaultMode: 0440
         - name: workload-identity
-          emptyDir:
-            medium: Memory
-            sizeLimit: 16Mi
+          csi:
+            driver: secrets-store.csi.k8s.io
+            readOnly: true
+            volumeAttributes:
+              secretProviderClass: {{ .Values.identity.workerClientSecretProviderClass | quote }}
         - name: temporary
           emptyDir:
             medium: Memory

@@ -17,8 +17,24 @@ test_digest="sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 temporary="$(mktemp -d)"
 trap 'rm -rf "$temporary"' EXIT HUP INT TERM
 
-"$helm_bin" lint --strict "$worker_chart"
-"$helm_bin" lint --strict "$worker_chart" -f "$worker_chart/values-openshift.yaml"
+worker_lint() {
+  "$helm_bin" lint --strict "$worker_chart" \
+    --set-string image.digest="$test_digest" \
+    --set-string broker.image.digest="$test_digest" "$@"
+}
+
+worker_template() {
+  "$helm_bin" template pqcscan "$worker_chart" --namespace pqcscan-worker \
+    --set-string image.digest="$test_digest" \
+    --set-string broker.image.digest="$test_digest" "$@"
+}
+
+worker_lint
+worker_lint -f "$worker_chart/values-openshift.yaml"
+if "$helm_bin" template pqcscan "$worker_chart" --namespace pqcscan-worker >/dev/null 2>&1; then
+  printf 'worker chart rendered without approved matching worker and broker digests\n' >&2
+  exit 1
+fi
 "$helm_bin" lint --strict "$admission_chart"
 "$helm_bin" lint --strict "$discovery_chart" \
   --set-string controller.image.digest="$test_digest" \
@@ -29,9 +45,8 @@ trap 'rm -rf "$temporary"' EXIT HUP INT TERM
   --set-string collector.image.digest="$test_digest" \
   --set-string broker.image.digest="$test_digest"
 
-"$helm_bin" template pqcscan "$worker_chart" --namespace pqcscan-worker > "$temporary/kubernetes.yaml"
-"$helm_bin" template pqcscan "$worker_chart" --namespace pqcscan-worker \
-  -f "$worker_chart/values-openshift.yaml" > "$temporary/openshift.yaml"
+worker_template > "$temporary/kubernetes.yaml"
+worker_template -f "$worker_chart/values-openshift.yaml" > "$temporary/openshift.yaml"
 "$helm_bin" template pqcscan-admission "$admission_chart" --namespace cosign-system > "$temporary/admission.yaml"
 "$helm_bin" template pqcscan-discovery "$discovery_chart" --namespace pqcscan-discovery \
   --set-string controller.image.digest="$test_digest" \
@@ -71,7 +86,20 @@ for value in \
   'allowPrivilegeEscalation: false' \
   'readOnlyRootFilesystem: true' \
   'drop:' \
-  '@sha256:c054ba49dc11ca3943a7d885e49b9e4ce09d027310c63dcfb3e4d9c2f699d74e' \
+  'ghcr.io/fkadusei/pqcscan-worker@sha256:aaaaaaaa' \
+  'ghcr.io/fkadusei/pqcscan-credential-broker@sha256:aaaaaaaa' \
+  'pqcscan.io/workload-role: worker' \
+  'pqcscan.io/workload-role: credential-broker' \
+  'kind: PodDisruptionBudget' \
+  'minAvailable: 1' \
+  'type: ClusterIP' \
+  'targetPort: mtls' \
+  'port: 8445' \
+  'secretProviderClass: "pqcscan-worker-client-identity"' \
+  'secretProviderClass: "pqcscan-worker-broker-client-identity"' \
+  'secretProviderClass: "pqcscan-worker-broker-server-identity"' \
+  'kubernetes.io/metadata.name: kube-system' \
+  'k8s-app: kube-dns' \
   'storageClassName: "pqcscan-encrypted"' \
   'pqcscan.io/control-plane: "true"' \
   'port: 8443'
@@ -79,12 +107,19 @@ do
   require_text "$temporary/kubernetes.yaml" "$value"
 done
 
-for forbidden in 'privileged: true' 'hostNetwork: true' 'hostPID: true' 'hostIPC: true' 'hostPath:' ':latest'; do
+for forbidden in 'privileged: true' 'hostNetwork: true' 'hostPID: true' 'hostIPC: true' 'hostPath:' ':latest' '0.0.0.0/0' '::/0' 'namespaceSelector: {}' 'podSelector: {}'; do
   if grep -F -- "$forbidden" "$temporary/kubernetes.yaml" >/dev/null; then
     printf 'rendered Kubernetes profile contains forbidden control: %s\n' "$forbidden" >&2
     exit 1
   fi
 done
+
+if [ "$(grep -c '^kind: Deployment$' "$temporary/kubernetes.yaml")" -ne 2 ] ||
+   [ "$(grep -c '^kind: ServiceAccount$' "$temporary/kubernetes.yaml")" -ne 2 ] ||
+   [ "$(grep -c '^kind: Service$' "$temporary/kubernetes.yaml")" -ne 1 ]; then
+  printf 'worker chart must render exactly two Deployments, two ServiceAccounts, and one internal Service\n' >&2
+  exit 1
+fi
 
 require_text "$temporary/openshift.yaml" 'runAsNonRoot: true'
 require_text "$temporary/openshift.yaml" 'seccompProfile:'
@@ -107,10 +142,53 @@ do
   require_text "$temporary/admission.yaml" "$value"
 done
 
-if "$helm_bin" template pqcscan "$worker_chart" --namespace pqcscan-worker \
+if worker_template \
   --set-string image.digest=sha256:0000000000000000000000000000000000000000000000000000000000000000 \
   > /dev/null 2>&1; then
   printf 'worker chart accepted the forbidden placeholder image digest\n' >&2
+  exit 1
+fi
+
+if worker_template \
+  --set-string broker.image.digest=sha256:0000000000000000000000000000000000000000000000000000000000000000 \
+  > /dev/null 2>&1; then
+  printf 'worker chart accepted the forbidden broker placeholder image digest\n' >&2
+  exit 1
+fi
+
+if worker_template \
+  --set-string broker.image.repository=ghcr.io/fkadusei/pqcscan-worker > /dev/null 2>&1; then
+  printf 'worker chart accepted a role-confused broker image repository\n' >&2
+  exit 1
+fi
+
+if worker_template \
+  --set-string identity.brokerServerSecretProviderClass=pqcscan-worker-client-identity > /dev/null 2>&1; then
+  printf 'worker chart accepted one identity provider class for worker client and broker server\n' >&2
+  exit 1
+fi
+
+if worker_template \
+  --set-string broker.config.existingConfigMap=pqcscan-worker-config > /dev/null 2>&1; then
+  printf 'worker chart accepted one ConfigMap as worker and broker authority\n' >&2
+  exit 1
+fi
+
+if worker_template \
+  --set broker.replicas=1 > /dev/null 2>&1; then
+  printf 'worker chart accepted a single broker replica\n' >&2
+  exit 1
+fi
+
+if worker_template \
+  --set broker.service.port=443 > /dev/null 2>&1; then
+  printf 'worker chart accepted a substituted broker service port\n' >&2
+  exit 1
+fi
+
+if worker_template \
+  --set broker.service.type=LoadBalancer > /dev/null 2>&1; then
+  printf 'worker chart accepted a public broker service type\n' >&2
   exit 1
 fi
 
@@ -229,14 +307,19 @@ if "$helm_bin" template pqcscan-discovery "$discovery_chart" --namespace pqcscan
   exit 1
 fi
 
-if "$helm_bin" template pqcscan "$worker_chart" --namespace pqcscan-worker \
+if worker_template \
   --set image.tag=latest > /dev/null 2>&1; then
   printf 'worker chart accepted an undeclared mutable image tag\n' >&2
   exit 1
 fi
 
-"$helm_bin" template pqcscan "$worker_chart" --namespace pqcscan-worker \
-  --set namespace.create=false > "$temporary/existing-namespace.yaml"
+if worker_template \
+  --set broker.image.tag=latest > /dev/null 2>&1; then
+  printf 'worker chart accepted an undeclared mutable broker image tag\n' >&2
+  exit 1
+fi
+
+worker_template --set namespace.create=false > "$temporary/existing-namespace.yaml"
 if grep -E '^kind: Namespace$' "$temporary/existing-namespace.yaml" >/dev/null; then
   printf 'namespace.create=false still rendered a Namespace\n' >&2
   exit 1

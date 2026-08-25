@@ -1,0 +1,139 @@
+{{- include "pqcscan-worker.validate" . }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "pqcscan-worker.brokerFullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "pqcscan-worker.brokerLabels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.broker.replicas }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
+      maxSurge: 1
+  selector:
+    matchLabels:
+      {{- include "pqcscan-worker.brokerSelectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "pqcscan-worker.brokerSelectorLabels" . | nindent 8 }}
+        app.kubernetes.io/part-of: pqcscan
+        pqcscan.io/workload-role: credential-broker
+    spec:
+      serviceAccountName: {{ include "pqcscan-worker.brokerFullname" . }}
+      automountServiceAccountToken: false
+      imagePullSecrets:
+        {{- toYaml .Values.imagePullSecrets | nindent 8 }}
+      runtimeClassName: {{ .Values.runtimeClassName | quote }}
+      enableServiceLinks: false
+      hostNetwork: false
+      hostPID: false
+      hostIPC: false
+      shareProcessNamespace: false
+      terminationGracePeriodSeconds: 20
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              {{- include "pqcscan-worker.brokerSelectorLabels" . | nindent 14 }}
+      securityContext:
+        runAsNonRoot: true
+        {{- if eq .Values.platformProfile "kubernetes" }}
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        fsGroupChangePolicy: OnRootMismatch
+        {{- end }}
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: credential-broker
+          image: "{{ .Values.broker.image.repository }}@{{ .Values.broker.image.digest }}"
+          imagePullPolicy: {{ .Values.broker.image.pullPolicy }}
+          args:
+            - run
+            - --config
+            - /etc/pqcscan/credential-broker.json
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities:
+              drop:
+                - ALL
+          ports:
+            - name: mtls
+              containerPort: {{ .Values.broker.service.port }}
+              protocol: TCP
+          startupProbe:
+            tcpSocket:
+              port: mtls
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 12
+          livenessProbe:
+            tcpSocket:
+              port: mtls
+            periodSeconds: 15
+            timeoutSeconds: 2
+            failureThreshold: 3
+          readinessProbe:
+            tcpSocket:
+              port: mtls
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 2
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+              ephemeral-storage: 32Mi
+            limits:
+              cpu: "1"
+              memory: 512Mi
+              ephemeral-storage: 64Mi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/pqcscan
+              readOnly: true
+            - name: public-trust
+              mountPath: /run/pqcscan-public
+              readOnly: true
+            - name: client-identity
+              mountPath: /run/pqcscan-private/client
+              readOnly: true
+            - name: server-identity
+              mountPath: /run/pqcscan-private/server
+              readOnly: true
+            - name: temporary
+              mountPath: /tmp
+      volumes:
+        - name: config
+          configMap:
+            name: {{ .Values.broker.config.existingConfigMap | quote }}
+            defaultMode: 0440
+        - name: public-trust
+          configMap:
+            name: {{ .Values.broker.publicTrust.existingConfigMap | quote }}
+            defaultMode: 0444
+        - name: client-identity
+          csi:
+            driver: secrets-store.csi.k8s.io
+            readOnly: true
+            volumeAttributes:
+              secretProviderClass: {{ .Values.identity.brokerClientSecretProviderClass | quote }}
+        - name: server-identity
+          csi:
+            driver: secrets-store.csi.k8s.io
+            readOnly: true
+            volumeAttributes:
+              secretProviderClass: {{ .Values.identity.brokerServerSecretProviderClass | quote }}
+        - name: temporary
+          emptyDir:
+            medium: Memory
+            sizeLimit: 32Mi

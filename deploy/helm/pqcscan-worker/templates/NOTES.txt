@@ -1,11 +1,15 @@
-PQCScan worker resources were rendered for namespace {{ .Release.Namespace }}.
+PQCScan worker and separate credential-broker resources were rendered for namespace {{ .Release.Namespace }}.
+The internal broker DNS name is {{ include "pqcscan-worker.brokerFullname" . }}.{{ .Release.Namespace }}.svc on TCP {{ .Values.broker.service.port }}.
 
 This chart intentionally does not create:
 - the {{ (index .Values.imagePullSecrets 0).name }} registry credential;
 - the {{ .Values.config.existingConfigMap }} worker configuration;
+- the {{ .Values.broker.config.existingConfigMap }} broker configuration;
+- the {{ .Values.broker.publicTrust.existingConfigMap }} public enrollment/CRL configuration;
+- the three distinct {{ .Values.identity.workerClientSecretProviderClass }}, {{ .Values.identity.brokerClientSecretProviderClass }}, and {{ .Values.identity.brokerServerSecretProviderClass }} CSI provider classes;
 - a RuntimeClass named {{ .Values.runtimeClassName }};
 - the {{ .Values.storage.className }} encrypted StorageClass; or
 - certificate enrollment, KMS identity, DNS, provider, or metadata egress.
 
-Do not expect the worker to become Ready until those separately governed
+Provider and KMS egress remain denied by default. Do not expect either workload to become Ready until those separately governed
 dependencies exist and have passed the target-environment qualification gates.

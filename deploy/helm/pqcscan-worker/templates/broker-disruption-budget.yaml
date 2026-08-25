@@ -1,0 +1,12 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "pqcscan-worker.brokerFullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "pqcscan-worker.brokerLabels" . | nindent 4 }}
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      {{- include "pqcscan-worker.brokerSelectorLabels" . | nindent 6 }}

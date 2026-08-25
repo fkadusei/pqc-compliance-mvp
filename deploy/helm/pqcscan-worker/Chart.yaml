@@ -1,10 +1,10 @@
 apiVersion: v2
 name: pqcscan-worker
-description: Fail-closed PQCScan worker workload baseline
+description: Fail-closed separate PQCScan worker and credential-broker workload baseline
 type: application
-version: 0.2.0
-appVersion: "0.39.0"
+version: 0.3.0
+appVersion: "unreleased"
 kubeVersion: ">=1.27.0-0"
 annotations:
   artifacthub.io/license: Apache-2.0
-  artifacthub.io/containsSecurityUpdates: "false"
+  artifacthub.io/containsSecurityUpdates: "true"
