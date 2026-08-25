@@ -3,6 +3,7 @@ package credentialbroker
 import (
 	"bytes"
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"io"
@@ -48,21 +49,45 @@ type RepositoryCredentialRevoker interface {
 	RevokeCredential(context.Context, string) error
 }
 
+// WorkerPeerAuthenticator derives the organization and runner identity from
+// verified transport state. Request content is never peer identity authority.
+type WorkerPeerAuthenticator interface {
+	AuthenticateWorker(context.Context, *tls.ConnectionState) (organizationID, runnerID string, err error)
+}
+
 type BrokerHandler struct {
 	source     providerauth.RepositoryCredentialSource
 	revoker    RepositoryCredentialRevoker
 	authorizer LeaseAuthorizer
 	audit      AuditSink
+	peer       WorkerPeerAuthenticator
 	now        func() time.Time
 	slots      chan struct{}
 }
 
 func NewBrokerHandler(source providerauth.RepositoryCredentialSource, authorizer LeaseAuthorizer, audit AuditSink, now func() time.Time, maximumConcurrent int) (*BrokerHandler, error) {
+	return newBrokerHandler(source, authorizer, audit, nil, now, maximumConcurrent)
+}
+
+// NewAuthenticatedBrokerHandler requires a verified worker mTLS identity at
+// the HTTP boundary. Same-host Unix deployments continue to authenticate at
+// the kernel listener and use NewBrokerHandler.
+func NewAuthenticatedBrokerHandler(source providerauth.RepositoryCredentialSource, authorizer LeaseAuthorizer,
+	audit AuditSink, peer WorkerPeerAuthenticator, now func() time.Time, maximumConcurrent int) (*BrokerHandler, error) {
+	if peer == nil {
+		return nil, errors.New("credential broker server: worker peer authenticator is required")
+	}
+	return newBrokerHandler(source, authorizer, audit, peer, now, maximumConcurrent)
+}
+
+func newBrokerHandler(source providerauth.RepositoryCredentialSource, authorizer LeaseAuthorizer, audit AuditSink,
+	peer WorkerPeerAuthenticator, now func() time.Time, maximumConcurrent int) (*BrokerHandler, error) {
 	revoker, supportsRevocation := source.(RepositoryCredentialRevoker)
 	if source == nil || !supportsRevocation || revoker == nil || authorizer == nil || audit == nil || now == nil || maximumConcurrent < 1 || maximumConcurrent > 32 {
 		return nil, errors.New("credential broker server: source, lease authorizer, audit, clock, and bounded concurrency are required")
 	}
-	return &BrokerHandler{source: source, revoker: revoker, authorizer: authorizer, audit: audit, now: now, slots: make(chan struct{}, maximumConcurrent)}, nil
+	return &BrokerHandler{source: source, revoker: revoker, authorizer: authorizer, audit: audit, peer: peer,
+		now: now, slots: make(chan struct{}, maximumConcurrent)}, nil
 }
 
 func (handler *BrokerHandler) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
@@ -73,6 +98,15 @@ func (handler *BrokerHandler) ServeHTTP(writer http.ResponseWriter, request *htt
 		(request.URL.Path != "/v1/repository-credentials" && request.URL.Path != "/v1/repository-credential-cleanups") {
 		writeBrokerError(writer, http.StatusNotFound, "not_found")
 		return
+	}
+	var peerOrganizationID, peerRunnerID string
+	if handler.peer != nil {
+		var err error
+		peerOrganizationID, peerRunnerID, err = handler.peer.AuthenticateWorker(request.Context(), request.TLS)
+		if err != nil || peerOrganizationID == "" || peerRunnerID == "" {
+			writeBrokerError(writer, http.StatusUnauthorized, "unauthenticated")
+			return
+		}
 	}
 	select {
 	case handler.slots <- struct{}{}:
@@ -104,6 +138,10 @@ func (handler *BrokerHandler) ServeHTTP(writer http.ResponseWriter, request *htt
 	}
 	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) || providerauth.ValidateRequest(scope) != nil {
 		writeBrokerError(writer, http.StatusBadRequest, "invalid_request")
+		return
+	}
+	if handler.peer != nil && (scope.Authority.OrganizationID != peerOrganizationID || scope.Authority.RunnerID != peerRunnerID) {
+		writeBrokerError(writer, http.StatusForbidden, "not_authorized")
 		return
 	}
 	now := handler.now().UTC()

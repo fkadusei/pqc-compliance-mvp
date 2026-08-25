@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Added ADR 0097 and the separate-workload worker credential-broker mTLS transport contract after rejecting same-Pod packaging as unable to preserve network/cloud-IAM separation. Added runner-only certificate authentication before body reads, exact certificate tenant/runner versus lease binding, cleanup pre-authentication, a strict bounded HTTPS worker client, no bearer/redirect/plaintext fallback, generic errors and adversarial/race tests. No command listener, deployment or provider authority is added yet.
 - Recorded `v0.39.0` release evidence at commit `cc8cf6d`: worker, worker credential-broker and three discovery workflows published five AMD64/ARM64 digests with SBOM/provenance and keyless signatures. Independent Cosign verification passed all five; local fail-closed admission accepted the worker/broker pair and three discovery roles while denying five unavailable substitutions and unrelated repositories. No application workload execution is claimed.
 
 ## 0.39.0 - 2026-08-25
