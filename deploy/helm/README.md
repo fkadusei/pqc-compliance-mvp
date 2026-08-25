@@ -88,7 +88,7 @@ helm template pqcscan-discovery deploy/helm/pqcscan-discovery-workloads \
 
 This mode creates role-specific request and approval RBAC but no issuer, trust bundle, Certificate, Secret, or key body. It requires cert-manager with automatic approval disabled, cert-manager CSI token requests, and approver-policy. It deliberately refuses the OpenShift profile until file ownership and SCC behavior are independently qualified.
 
-The default image is the independently verified `v0.25.0` multi-architecture digest. Changing the repository is forbidden by schema; changing the digest requires a lowercase immutable SHA-256 digest and remains subject to admission verification.
+The default worker image is the independently verified and locally admitted `v0.39.0` multi-architecture digest. Changing the repository is forbidden by schema; changing the digest requires a lowercase immutable SHA-256 digest and remains subject to admission verification. The worker credential-broker digest is separately verified/admitted but is not a workload value until the secure co-location contract is implemented.
 
 ## OpenShift scope and limitations
 

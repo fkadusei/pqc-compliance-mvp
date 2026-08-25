@@ -1,5 +1,23 @@
 # Validation Record
 
+## Version 0.39.0 release and local provenance admission — 2026-08-25
+
+After PR 88 passed required CI in 5m7s and merged, authorized maintainer tag `v0.39.0` was created at exact commit `cc8cf6d2585396ceda36163f60820e17869cebcd`. GitHub reported that the maintainer bypassed the generic restricted-tag creation rule; preflight separately retained the active immutable-tag and maintainer-only tag-authority rules plus the `worker-image-release` environment's sole `v*.*.*` tag policy. No branch or manual release path was used.
+
+All tag-triggered workflows completed successfully:
+
+- worker run `32810630599`: `ghcr.io/fkadusei/pqcscan-worker@sha256:c054ba49dc11ca3943a7d885e49b9e4ce09d027310c63dcfb3e4d9c2f699d74e`;
+- worker credential-broker run `32810630543`: `ghcr.io/fkadusei/pqcscan-credential-broker@sha256:ca906c58f86f5700c3fa5ca72712db3bd0d0baa3938c0d0761eda535238f40b0`;
+- discovery run `32810630526`: controller `sha256:6358581a103a357b376975f1bb851882138944744d606b907751791ad4441a2b`, collector `sha256:7e7fe1a4c7ddcd85044589000040a1ab60038b231f40fb2313d8fd18ba878839`, and collector-broker `sha256:0e2ae67c6399ebaa184a2e274ef2290a03b6684d4ab563ce1d2113d08c3da049`.
+
+Each workflow validated tag/main/source-version authority, built Linux AMD64/ARM64, attached SBOM and maximum provenance, keyless-signed the manifest digest, verified exact OIDC workflow identity and source/commit/ref claims, and verified broker role claims where applicable. A separate local Cosign v3.1.3 run then verified all five exact digests, trusted certificate chains, claims and offline transparency-log inclusion. OCI inspection retained two Linux platforms plus one attestation manifest per platform for every image; worker and worker credential-broker returned parseable SBOM and SLSA provenance objects with builder/build-type fields.
+
+Docker Desktop used the exact qualified policy-controller v0.15.1 digest, `no-match-policy: deny`, Ready bundle-format policies and fail-closed webhooks. Worker/credential-broker pair admission accepted exactly two signed digests and rejected both unavailable substitutions plus an unrelated repository. Discovery admission accepted exactly three signed digests and rejected all three unavailable substitutions plus an unrelated repository. The first pair attempt failed closed because the GitHub token lacked `read:packages`; after explicit device authorization added only that scope, admission passed. Private registry access used disposable mode-0600, single-host Docker configs. Test namespaces and temporary credential directories were deleted automatically, and no credential was mounted into an application workload.
+
+Post-release evidence closeout passed `make test-local`, `make test-platform-builds`, `make test-release-policy`, `make test-deployment-policy`, `make test-helm-package`, `make test-governance`, `go vet ./...`, `go mod tidy -diff`, formatting and `git diff --check` after updating Helm chart versions and the pinned worker digest.
+
+This locally qualifies `v0.39.0` image provenance, independent verification and fail-closed admission for all five workload roles. It does not qualify worker/broker co-location, socket preparation, workload mTLS, managed result keys, provider/KMS egress, secret-free runtime cleanup, Kubernetes/OpenShift availability, air-gap trust or production execution.
+
 ## Version 0.39.0 release candidate — 2026-08-25
 
 The source version, governed signer-recovery fixture compatibility and changelog now identify `0.39.0`. The release candidate contains the complete worker, new worker credential-broker, and three discovery role workflows. Preflight confirmed the protected `worker-image-release` environment accepts only `v*.*.*` tags, active immutable/version-tag rules exist, and `v0.39.0` is absent locally and remotely. No tag or registry artifact was created by release-candidate preparation.

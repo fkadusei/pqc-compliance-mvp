@@ -100,6 +100,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V47.html",
 		"docs/CURRENT_ARCHITECTURE_V48.html",
 		"docs/CURRENT_ARCHITECTURE_V49.html",
+		"docs/CURRENT_ARCHITECTURE_V50.html",
 		"docs/PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		"docs/adr/0058-versioned-governance-and-drift-control.md",
 		"docs/adr/0059-governed-scan-intent-dispatch.md",
@@ -240,20 +241,20 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `v0.39.0` release candidate prepared",
-		"**Immediate next slice:** after release-candidate CI and merge, create the authorized immutable `v0.39.0` tag",
+		"**Current development edge:** `v0.39.0` published five role-specific digests",
+		"**Immediate next slice:** securely co-locate the released worker and credential broker",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V49.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V49.html", architecture,
-		"POST-0.38.0 DEVELOPMENT EDGE",
-		"Role-specific image",
-		"Closed release identity",
-		"Exact verification",
-		"No broker digest has been published",
-		"worker credential-broker release/admission contract is built and repository-tested",
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V50.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V50.html", architecture,
+		"V0.39.0 RELEASE EVIDENCE",
+		"Worker pair released",
+		"Discovery roles released",
+		"Supply-chain evidence",
+		"The images were admitted, not executed as application workloads",
+		"v0.39.0 release and local provenance admission are qualified",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
 		t.Error("current architecture must use qualified status vocabulary, not an unbounded production-ready claim")
@@ -267,7 +268,7 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 		"Continuous-discovery HMAC ingress, immutable observations/intents, governed dispatch, bounded recovery, and duplicate suppression",
 		"Authenticated GitHub repository collector runner",
 		"Split Kubernetes and OpenShift-compatible Helm charts",
-		"Release v0.38.0 published and locally admitted all three discovery images",
+		"Release v0.39.0 published five role-specific AMD64/ARM64 digests",
 	)
 }
 
@@ -294,14 +295,14 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"Native scan flow",
 		"Imported evidence flow",
 		"Current status",
-		"Release v0.38.0 published and locally admitted all three discovery images",
+		"Release v0.39.0 published five role-specific AMD64/ARM64 digests",
 		"A provider event is not job authority.",
 		"Authenticated single-cycle discovery controller with tenant/digest verification",
 		"Split strict-schema charts built; live platform qualification remains",
 		"built and locally qualified through migration 018",
 		"Authenticated GitHub repository collector runner with server-selected authority, exact broker redemption, provenance, bounded egress and immutable closed coverage",
 		"Retain approved live Vault/GitHub secret rotation, revocation, denial, HA and external audit-correlation evidence",
-		"Publish and independently verify the next-version worker credential-broker digest",
+		"Package the exact v0.39.0 worker/broker pair",
 		`[&quot;ArrowRight&quot;, &quot;ArrowLeft&quot;, &quot;Home&quot;, &quot;End&quot;]`,
 	)
 	forbidText(t, name, architecture,
@@ -318,7 +319,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V49.html",
+			"CURRENT_ARCHITECTURE_V50.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -332,7 +333,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 		"Accept ADR 0095 dual credential-recovery profiles",
 		"Implement `encrypted_revocation_custody_v1` only after an approved requirement",
 		"Add the worker-side `pqcscan-credential-broker` OCI release/admission contract",
-		"publish/sign/independently verify the worker credential-broker digest",
+		"Publish/sign/independently verify the `v0.39.0` worker credential-broker digest",
 		"Package the released worker and credential broker with separate UIDs",
 		"Live managed signing-provider qualification",
 		"Live Kubernetes and OpenShift qualification",
@@ -546,7 +547,7 @@ func TestAWSKMSGitHubAppSigningDocumentationContract(t *testing.T) {
 	requireText(t, "docs/adr/0096-worker-credential-broker-release-and-admission.md", workerBrokerReleaseADR,
 		"Worker credential-broker OCI release and exact admission",
 		"ghcr.io/fkadusei/pqcscan-credential-broker", "release-worker-broker-image.yml",
-		"pqcscan.workload.role=credential-broker", "No `pqcscan-credential-broker` image has been published",
+		"pqcscan.workload.role=credential-broker", "v0.39.0", "No application workload executed",
 		"Image admission proves only release provenance", "separate worker and broker UIDs",
 		"does not place the broker beside the worker",
 	)
