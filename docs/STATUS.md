@@ -3,10 +3,10 @@
 **As of:** 2026-08-25
 **Source version:** `0.40.0`
 **Implementation baseline:** deterministic scanning/policy, enforced cryptographic-use inventory and source gate, authenticated discovery lifecycle, governed webhook-secret activation/revocation plus concrete Vault KV v2 custody, imported-key AWS KMS GitHub App signer contract, signed image admission, exact enrollment projection, normal mTLS traffic, live CSI renewal, locally qualified API/broker client-certificate revocation, API/PostgreSQL outage recovery, collector-broker process recovery, two-replica rolling identity replacement, and authorized evaluation signer recovery
-**Current development edge:** chart 0.4.1 and ADR 0100 locally execute the exact v0.40.0 worker/broker pair with node-generated identities, mTLS role/tenant denial, restart, total outage/recovery, worker re-enrollment, zero provider calls and complete cleanup under evaluation controls
-**Immediate next slice:** replace the test-only filesystem initializer and remount-based public trust update with released provider-neutral runtime preparation and continuous validated enrollment/CRL projection before managed-provider overlays
+**Current development edge:** ADR 0101 builds provider-neutral `init-runtime` and continuous broker enrollment/CRL projection commands with private-path, monotonic generation, freshness, CRL rollback, SHA3-384 output-integrity and bounded last-known-good closure; they are not yet in a published image
+**Immediate next slice:** prepare and publish a matching command-capable release, integrate same-image init plus public-only trust projection into Helm, then qualify no-remount rotation/restart/rollback before managed-provider overlays
 
-This file is the canonical plain-language status summary. See [Project charter](PROJECT_CHARTER.md) for status vocabulary, [Current Architecture V56](CURRENT_ARCHITECTURE_V56.html) for the compact synchronized data flow and color legend, [Cryptographic agility](CRYPTO_AGILITY.md) for the algorithm replacement contract, and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html) for the four-view system, native scan, imported evidence, and current-status companion. The [Production Qualification Plan](PRODUCTION_QUALIFICATION_PLAN.md), [Evidence Template](PRODUCTION_QUALIFICATION_EVIDENCE_TEMPLATE.md), and domain runbooks now make future live testing repeatable; they are preparation, not production evidence. V3 through V55 remain historical snapshots.
+This file is the canonical plain-language status summary. See [Project charter](PROJECT_CHARTER.md) for status vocabulary, [Current Architecture V57](CURRENT_ARCHITECTURE_V57.html) for the compact synchronized data flow and color legend, [Cryptographic agility](CRYPTO_AGILITY.md) for the algorithm replacement contract, and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html) for the four-view system, native scan, imported evidence, and current-status companion. The [Production Qualification Plan](PRODUCTION_QUALIFICATION_PLAN.md), [Evidence Template](PRODUCTION_QUALIFICATION_EVIDENCE_TEMPLATE.md), and domain runbooks now make future live testing repeatable; they are preparation, not production evidence. V3 through V56 remain historical snapshots.
 
 ## Built and tested
 
@@ -26,6 +26,7 @@ This file is the canonical plain-language status summary. See [Project charter](
 - ADR 0096 adds the worker credential-broker supply-chain artifact. Version `v0.39.0` published digest `sha256:ca906c58…`, whose workflow and independent Cosign verification bind exact source/commit/ref/repository and `credential-broker` role. Docker Desktop admitted it only with worker digest `sha256:c054ba49…`, denied both unavailable substitutions and an unrelated repository. Those images predate worker schema 2.0.0 and broker schema 5.0.0, so they remain historical supply-chain evidence rather than pair-chart defaults; neither image executed as an application workload.
 - ADR 0097 rejects same-Pod worker/broker packaging as insufficient for defense/financial isolation because NetworkPolicy and cloud identity are Pod-scoped. Worker schema 2.0.0 and broker schema 5.0.0 select one closed Unix or remote-mTLS adapter without fallback. The exact released pair now exercises runner/client/server SPIFFE pinning, body-before-authority closure, tenant/role denial and restart/outage recovery under ADR 0100 evaluation controls. Managed identity/keys, provider egress, live provider cleanup and production-platform execution remain open.
 - ADRs 0098–0100 and chart 0.4.1 package and locally execute the exact v0.40.0 worker digest `8eb06113…` and broker digest `3d2461f6…` in separate workloads. Node-generated runner, broker-client and broker-server leaves contain no Kubernetes Secret. Correct runner mTLS reaches only controlled authorization denial; wrong tenant and broker-role paths close earlier. One broker restart, complete outage/recovery, worker restart with fresh enrollment, controlled broker remount, zero provider calls, secret-safe output and complete application/PVC/request/Secret/runtime cleanup pass. The profile uses evaluation `runc`, standard hostpath, memory development signing and a staged helper. Stable public trust files require remount, and released runtime preparation plus continuous trust projection remain open.
+- ADR 0101 replaces both evaluation overlay designs in source. `pqcscan-worker init-runtime` creates or validates only same-owner `0700` workspace/outbox leaves. `pqcscan-enrollment-projector project-broker-trust` validates one generation/freshness-bound runner enrollment bundle and optional CA-signed CRL, publishes CRL before enrollment, persists SHA3-384-bound public state, rejects generation/CRL rollback and output tampering, and bounds last-known-good source outage. The commands and schemas are built/cloud-free tested but are absent from v0.40.0; chart 0.4.1 is tested to refuse invoking them.
 - Provider-neutral workload-certificate and signing-custody contracts plus AWS and Google Cloud KMS worker-result adapters with cloud-free conformance tests.
 - Keyless signed multi-architecture worker release, SPDX SBOM/provenance, local Cosign v3 admission qualification, fail-closed Kubernetes sandbox/egress baseline, and split Kubernetes/OpenShift-compatible Helm packaging.
 - Native-versus-imported evidence provenance with reviewed PQCScan, SARIF, and CycloneDX normalized import adapters.
@@ -82,15 +83,15 @@ This file is the canonical plain-language status summary. See [Project charter](
 
 Continuous discovery now has a built provider-authenticated intake, distributed tenant/integration admission, bounded secret-rotation contract, governed dispatch/recovery, separately authenticated controller/collector/brokers, and an exact released worker/broker pair that executes locally with node-generated identity. The next production-worker slices must:
 
-1. Replace the evaluation filesystem initializer with a released provider-neutral private runtime-directory preparation contract.
-2. Add continuous validated public enrollment/CRL projection so rotation remains hot without accepting atomic links in strict application loaders or requiring broker remount.
-3. Bind managed result/App custody and exact provider egress only after those runtime seams, then retain Kubernetes/OpenShift CNI/storage/node and authenticated audit evidence.
+1. Publish a matching worker/projector release containing the built runtime preparation and trust projection commands.
+2. Integrate the exact release into Helm with same-image initialization, public-only bundle input, regular projected outputs, durable generation state and no fallback; qualify no-remount enrollment/CRL rotation and rollback.
+3. Bind managed result/App custody and exact provider egress only after that release, then retain Kubernetes/OpenShift CNI/storage/node and authenticated audit evidence.
 
 ## Next three development slices
 
-1. Released runtime preparation and continuous public-trust projection for the worker pair.
-2. Distinct managed custody/IAM plus exact destination-authenticated provider egress and cleanup correlation.
-3. Released-image Kubernetes/OpenShift HA, upgrade, node, CNI, storage, database-failover and production user identity qualification.
+1. Matching release plus Helm integration for runtime preparation and continuous public-trust projection.
+2. Live no-remount enrollment/CRL rotation, rollback, restart, state persistence and outage qualification.
+3. Distinct managed custody/IAM plus exact provider egress, followed by Kubernetes/OpenShift production-platform qualification.
 
 Production-worker qualification continues as a separate evidence track and does not block cloud-free dispatcher development.
 

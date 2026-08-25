@@ -106,6 +106,7 @@ var currentCatalog = Catalog{SchemaVersion: SchemaVersion, UseCases: []UseCase{
 			{ID: "SHA-384", State: StateVerifyCompatibility, Standard: "FIPS 180-4", Role: "reviewed migration compatibility"},
 			{ID: "SHA3-512", State: StateVerifyCompatibility, Standard: "FIPS 202", Role: "reviewed migration compatibility"}},
 		SourceFiles: []string{"internal/contentdigest/digest.go", "internal/scanner/repository/repository.go",
+			"internal/enrollment/trust_projection.go",
 			"internal/storage/postgres/collector_credential_revocation.go", "internal/storage/postgres/credential_revocation.go",
 			"internal/storage/postgres/migrations.go", "internal/storage/postgres/store.go", "internal/storage/sqlite/sqlite.go",
 			"internal/worker/file_outbox.go"},
@@ -165,7 +166,7 @@ var currentCatalog = Catalog{SchemaVersion: SchemaVersion, UseCases: []UseCase{
 		ReplacementBoundary: "versioned workload identity schema and authenticator/projector registry",
 		MigrationPlan:       "add an algorithm-labelled schema v2 fingerprint, publish bounded dual fingerprints, dual-read during rollout, stop v1 publication, then retire v1 after fleet convergence",
 		Algorithms:          []Algorithm{{ID: "SHA-384", State: StateIssueActive, Standard: "FIPS 180-4", Role: "current certificate DER fingerprint"}},
-		SourceFiles:         []string{"internal/controlplane/mtls.go", "internal/enrollment/projector.go"}, CryptoImports: fingerprintImports,
+		SourceFiles:         []string{"internal/controlplane/mtls.go", "internal/enrollment/projector.go", "internal/enrollment/trust_projection.go"}, CryptoImports: fingerprintImports,
 		UnknownBehavior: "fail-closed", Fallback: "none",
 	},
 	{

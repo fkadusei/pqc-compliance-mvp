@@ -17,6 +17,16 @@ ADR 0096 adds the broker's role-specific OCI release and admission contract. Pro
 
 ADR 0097 changes the Kubernetes direction from sidecar to a separate broker workload. `NewAuthenticatedBrokerHandler` plus `MTLSWorkerPeerAuthenticator` accepts only exact enrolled runner certificates before body reads and compares certificate tenant/runner with issuance authority. Worker schema 2.0.0 selects `mtls_http_v1`; broker schema 5.0.0 selects `mtls_tcp_v1`. The worker independently pins its runner SPIFFE identity and the broker server's CA, DNS and SPIFFE identity. Mixed legacy/new fields, implicit adapters, plaintext, bearer and cross-adapter fallback fail startup. Exact released execution is locally qualified under ADR 0100; stable ConfigMap trust mounts currently require controlled broker remount after enrollment/CRL change until continuous projection is released.
 
+ADR 0101 adds that projector in source:
+
+```bash
+pqcscan-enrollment-projector project-broker-trust \
+  --plan /etc/pqcscan/broker-trust-projection-plan.json \
+  --interval-seconds 30
+```
+
+The strict plan fixes the atomic public bundle, exact tenant/trust domain, generation floor, enrollment/optional CRL outputs, state and staleness. The projector accepts only runner enrollment, validates optional CA-signed CRL, publishes CRL before enrollment, persists SHA3-384 output integrity and withdraws terminal rollback/expiry/tampering. It receives no private-key mount or Kubernetes token. Use [broker trust bundle](schema/broker-trust-bundle.schema.json) and [projection plan](schema/broker-trust-projection-plan.schema.json) schemas. The command is not present in v0.40.0 and chart 0.4.1 must not invoke it.
+
 Create a dedicated private runtime directory for the socket and protect the GitHub-generated App private key. Same-user local development may use `0700`. Production should run the worker and broker as different non-root UIDs with one dedicated primary group used only for this socket; the directory is group-traverse-only and the broker creates the socket as `0660`:
 
 ```bash

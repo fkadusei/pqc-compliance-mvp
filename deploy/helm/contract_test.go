@@ -181,6 +181,11 @@ func TestWorkerBrokerChartSeparatesWorkloadIdentityAndNetworkAuthority(t *testin
 	if strings.Contains(worker, "pqcscan-credential-broker@") || strings.Contains(worker, "brokerServerSecretProviderClass") {
 		t.Fatal("worker Deployment absorbed broker image or server identity")
 	}
+	for _, unsupportedByPinnedRelease := range []string{"init-runtime", "project-broker-trust"} {
+		if strings.Contains(worker+broker, unsupportedByPinnedRelease) {
+			t.Errorf("chart invoked unreleased command %q with pinned v0.40.0 images", unsupportedByPinnedRelease)
+		}
+	}
 	if strings.Count(accounts, "kind: ServiceAccount") != 2 || !strings.Contains(accounts, "brokerFullname") ||
 		strings.Count(accounts, "automountServiceAccountToken: false") != 2 {
 		t.Fatal("worker and broker require two token-free ServiceAccounts")

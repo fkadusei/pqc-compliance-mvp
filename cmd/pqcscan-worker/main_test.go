@@ -83,6 +83,32 @@ func TestInitDevelopmentCreatesPrivateLoadableCredentialsWithoutOverwrite(t *tes
 	}
 }
 
+func TestInitRuntimeCreatesPrivateIdempotentDirectories(t *testing.T) {
+	root := t.TempDir()
+	workspace := filepath.Join(root, "workspace")
+	outbox := filepath.Join(root, "outbox")
+	args := []string{"init-runtime", "--workspace-directory", workspace, "--outbox-directory", outbox}
+	for attempt := 0; attempt < 2; attempt++ {
+		var output bytes.Buffer
+		if err := run(t.Context(), args, &output, &output); err != nil {
+			t.Fatal(err)
+		}
+		if output.String() != "worker runtime ready\n" {
+			t.Fatalf("unexpected output %q", output.String())
+		}
+	}
+	for _, path := range []string{workspace, outbox} {
+		info, err := os.Lstat(path)
+		if err != nil || !info.IsDir() || info.Mode().Perm() != 0o700 {
+			t.Fatalf("unsafe prepared path %s", path)
+		}
+	}
+	var output bytes.Buffer
+	if err := run(t.Context(), []string{"init-runtime", "--workspace-directory", workspace}, &output, &output); err == nil {
+		t.Fatal("incomplete runtime preparation accepted")
+	}
+}
+
 func TestLoadWorkerConfigStrictAndBounded(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "worker.json")
 	if err := os.WriteFile(path, []byte(`{"schema_version":"1.0.0"}`), 0o600); err != nil {

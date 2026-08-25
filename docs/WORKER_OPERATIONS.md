@@ -26,6 +26,16 @@ mkdir -p .worker-state/workspaces .worker-state/outbox
 chmod 700 .worker-state .worker-state/workspaces .worker-state/outbox
 ```
 
+Current source also provides the deployment-oriented initializer that a future matching image will use:
+
+```bash
+./bin/pqcscan-worker init-runtime \
+  --workspace-directory /var/lib/pqcscan/workspaces/private \
+  --outbox-directory /var/lib/pqcscan/outbox/private
+```
+
+It creates only the final leaves as the current process identity, requires exact mode `0700`, and refuses files, symlinks, duplicate/root/relative paths, wrong ownership or unsafe existing modes. It never chmods an existing path. Published v0.40.0 images do not contain this command, and chart 0.4.1 intentionally does not invoke it. See ADR 0101.
+
 Generate a new bearer token and development-only hybrid signing seeds without putting either secret on the command line or overwriting an existing file:
 
 ```bash

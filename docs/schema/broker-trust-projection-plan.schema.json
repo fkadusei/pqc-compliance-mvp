@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pqcscan.example/schemas/broker-trust-projection-plan-1.0.0.json",
+  "title": "PQCScan broker public-trust projection plan",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "source_bundle_file", "enrollment_output_file", "state_file", "expected_trust_domain", "expected_organization_id", "minimum_generation", "require_crl", "max_staleness_seconds"],
+  "properties": {
+    "schema_version": {"const": "1.0.0"},
+    "source_bundle_file": {"type": "string", "minLength": 1, "maxLength": 4096},
+    "enrollment_output_file": {"type": "string", "minLength": 1, "maxLength": 4096},
+    "crl_output_file": {"type": "string", "minLength": 1, "maxLength": 4096},
+    "state_file": {"type": "string", "minLength": 1, "maxLength": 4096},
+    "expected_trust_domain": {"type": "string", "minLength": 1, "maxLength": 253},
+    "expected_organization_id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$", "maxLength": 128},
+    "minimum_generation": {"type": "integer", "minimum": 1},
+    "require_crl": {"type": "boolean"},
+    "max_staleness_seconds": {"type": "integer", "minimum": 1, "maximum": 86400}
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"require_crl": {"const": true}}},
+      "then": {"required": ["crl_output_file"]},
+      "else": {"not": {"required": ["crl_output_file"]}}
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "schema_version": "1.0.0",
+  "generation": 1,
+  "issued_at": "2026-08-25T20:00:00Z",
+  "expires_at": "2026-08-25T20:02:00Z",
+  "organization_id": "example-org",
+  "trust_domain": "pqcscan.example",
+  "identities": [
+    {
+      "spiffe_id": "spiffe://pqcscan.example/organizations/example-org/runners/worker-001",
+      "certificate_sha384": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  ]
+}
