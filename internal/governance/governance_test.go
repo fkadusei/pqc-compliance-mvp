@@ -253,8 +253,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** separate worker/broker Kubernetes packaging is built",
-		"**Immediate next slice:** publish, independently verify and pair-admit one matching command-capable worker/broker release",
+		"**Current development edge:** `v0.40.0` is a locally validated release candidate",
+		"**Immediate next slice:** merge the CI-green candidate, create the protected `v0.40.0` tag",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
@@ -350,6 +350,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 		"Add ADR 0097 separate-workload mTLS transport contracts",
 		"Wire worker schema 2.0.0 and broker schema 5.0.0",
 		"Add ADR 0098 and worker chart 0.3.0",
+		"Prepare source version `0.40.0` as the matching command-capable release candidate",
 		"Publish one matching command-capable worker/broker release",
 		"Execute that exact released pair in a disposable cluster",
 		"Live managed signing-provider qualification",

@@ -1,5 +1,13 @@
 # Validation Record
 
+## Version 0.40.0 release candidate — 2026-08-25
+
+Source version `0.40.0` is prepared as the first candidate that contains both executable remote-mTLS worker/broker command schemas and the strict digest-empty separate-workload package. The candidate tag did not exist during preparation. Read-only GitHub preflight confirmed the private repository's active `worker-image-release` environment has exactly one `v*.*.*` tag policy; only authorized maintainer `fkadusei` can create matching tags; update, deletion and non-fast-forward are denied with no bypass; and `v0.40.0` was unused. GitHub Pro development approval remains maintainer tag authority rather than independent production review.
+
+The candidate passed `make test-local`, `make test-platform-builds`, `make test-workload-identity`, `make test-certificate-lifecycle`, `make test-signing-custody`, `make test-deployment-policy`, `make install-helm`, `make test-helm-package`, `make test-release-policy`, `make test-governance`, `make build-worker`, and `make build-credential-broker`. `go vet ./...`, `go mod tidy -diff`, formatting and `git diff --check` also passed. Release workflow tests retained tag/main/source-version authority, fixed role Dockerfiles/repositories, pinned actions, Linux AMD64/ARM64, SBOM/provenance, keyless OIDC signing, exact workflow/ref/source/commit/role verification and no manual/latest/static-key fallback.
+
+This record is candidate evidence only. No `v0.40.0` tag, image digest, signature, attestation or admission evidence exists until the candidate passes required GitHub CI, merges to `main`, and all tag workflows plus independent verification complete. The Helm chart remains digest-empty and cannot render by default.
+
 ## Unreleased separate worker credential-broker Helm package — 2026-08-25
 
 ADR 0098 advances `pqcscan-worker` chart 0.3.0 from a worker-only foundation to a strict two-workload package. Both digest defaults are mandatory and empty because admitted v0.39.0 predates worker schema 2.0.0 and broker schema 5.0.0; default rendering fails until one matching command-capable release is independently verified and pair-admitted. With explicit non-release test digests, the chart renders separate Deployments and token-free ServiceAccounts. The worker retains one encrypted RWO outbox and one runner-client CSI handoff. The broker uses two replicas, rolling update, topology spread, a one-disruption budget, no outbox/workspace access, independent control-plane-client/server CSI handoffs, a separate public enrollment/CRL ConfigMap and one ClusterIP-only TCP 8445 Service.
