@@ -1,10 +1,10 @@
 # Current project status
 
 **As of:** 2026-08-25
-**Source version:** `0.38.0`
+**Source version:** `0.39.0`
 **Implementation baseline:** deterministic scanning/policy, enforced cryptographic-use inventory and source gate, authenticated discovery lifecycle, governed webhook-secret activation/revocation plus concrete Vault KV v2 custody, imported-key AWS KMS GitHub App signer contract, signed image admission, exact enrollment projection, normal mTLS traffic, live CSI renewal, locally qualified API/broker client-certificate revocation, API/PostgreSQL outage recovery, collector-broker process recovery, two-replica rolling identity replacement, and authorized evaluation signer recovery
-**Current development edge:** worker credential-broker OCI release, exact verification and admission contract built and repository-tested with local dual-architecture image builds; no digest is published or executed
-**Immediate next slice:** publish and independently verify the worker/credential-broker pair at the next approved version, retain pair admission evidence, then add secure co-location and released secret-free execution
+**Current development edge:** `v0.39.0` release candidate prepared with worker credential-broker publication enabled; no `v0.39.0` tag or digest exists yet
+**Immediate next slice:** after release-candidate CI and merge, create the authorized immutable `v0.39.0` tag, monitor all release workflows, independently verify digests and retain worker/broker pair admission evidence
 
 This file is the canonical plain-language status summary. See [Project charter](PROJECT_CHARTER.md) for status vocabulary, [Current Architecture V49](CURRENT_ARCHITECTURE_V49.html) for the compact synchronized data flow and color legend, [Cryptographic agility](CRYPTO_AGILITY.md) for the algorithm replacement contract, and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html) for the four-view system, native scan, imported evidence, and current-status companion. The [Production Qualification Plan](PRODUCTION_QUALIFICATION_PLAN.md), [Evidence Template](PRODUCTION_QUALIFICATION_EVIDENCE_TEMPLATE.md), and domain runbooks now make future live testing repeatable; they are preparation, not production evidence. V3 through V48 remain historical snapshots.
 

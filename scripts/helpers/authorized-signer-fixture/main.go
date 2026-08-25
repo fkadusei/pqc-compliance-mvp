@@ -74,7 +74,7 @@ func run() error {
 		ExpiresAt:   &expiresAt,
 		Source: policyprofile.Source{Title: "Signer Recovery Fixture", URI: "urn:pqcscan:local:signer-recovery",
 			PublishedAt: configuredAt},
-		Compatibility: policyprofile.Compatibility{EngineVersions: []string{"0.38.0"},
+		Compatibility: policyprofile.Compatibility{EngineVersions: []string{"0.39.0"},
 			JobSchemaVersions: []string{execution.JobSchemaVersion}, ReportSchemaVersions: []string{"1.4.0"},
 			RulesetDigests: []string{fixtureDigest}},
 		Rules: []policyprofile.Rule{{ID: "rsa-minimum", Title: "RSA minimum strength", Reference: "LOCAL-SIGNER-1",
@@ -100,7 +100,7 @@ func run() error {
 		Policy:     dispatch.PolicySelection{ProfileID: profile.ID, ProfileVersion: profile.Version},
 		Ruleset:    execution.RulesetRef{Name: "pqcscan-default", Version: "1.0.0", Digest: fixtureDigest},
 		Evidence:   execution.EvidencePolicy{Mode: execution.EvidenceMetadataOnly}, ExecutionMode: execution.ExecutionManaged,
-		EngineVersion: "0.38.0", ReportSchemaVersion: "1.4.0", DeadlineSeconds: 900}
+		EngineVersion: "0.39.0", ReportSchemaVersion: "1.4.0", DeadlineSeconds: 900}
 	if _, err := store.RegisterDiscoveryDispatchConfig(ctx, *organizationID, actorID, config); err != nil {
 		return errors.New("fixture dispatch unavailable")
 	}

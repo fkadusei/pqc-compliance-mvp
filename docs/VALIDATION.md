@@ -1,5 +1,13 @@
 # Validation Record
 
+## Version 0.39.0 release candidate — 2026-08-25
+
+The source version, governed signer-recovery fixture compatibility and changelog now identify `0.39.0`. The release candidate contains the complete worker, new worker credential-broker, and three discovery role workflows. Preflight confirmed the protected `worker-image-release` environment accepts only `v*.*.*` tags, active immutable/version-tag rules exist, and `v0.39.0` is absent locally and remotely. No tag or registry artifact was created by release-candidate preparation.
+
+The candidate passed `make test-release-policy`, `make test-local`, `make test-workload-identity`, `make test-signing-custody`, `make test-deployment-policy`, `make install-helm`, `make test-helm-package`, `make test-platform-builds`, `make test-governance`, all affected command builds, `go vet ./...`, `go mod tidy -diff`, formatting and `git diff --check`. CLI, worker, worker credential-broker, controller, collector and collector-broker binaries all reported `0.39.0`.
+
+The immutable tag may be created only after this exact candidate passes required GitHub CI and merges to `main`. Tag creation will trigger three independent workflows; their existence is not release evidence. Published status requires successful workflow digests, independent Cosign verification, platform/attestation inspection and worker/credential-broker pair admission evidence.
+
 ## Unreleased worker credential-broker release and admission contract — 2026-08-25
 
 `deploy/worker-broker/Dockerfile` now builds only `pqcscan-credential-broker` plus internal packages into a pinned Alpine runtime under non-root UID/GID 65532. The dedicated tag-only `release-worker-broker-image.yml` uses the protected `worker-image-release` environment, checks exact semantic version/main containment/source version, grants only contents-read/packages-write/OIDC, publishes no `latest`, attaches SPDX SBOM plus maximum provenance, and keyless-signs/verifies the exact digest with source/commit/ref and `credential-broker` role claims. `verify-worker-broker-image.sh` accepts only the fixed GHCR repository, lowercase digest, exact workflow/tag/commit/issuer and signed role.
