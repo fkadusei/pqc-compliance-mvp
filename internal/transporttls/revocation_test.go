@@ -247,4 +247,44 @@ func TestFileRevocationSourceIsStrictBoundedAndSnapshotIsImmutable(t *testing.T)
 	}
 }
 
+func TestFileRevocationSourceLoadsContainedKubernetesAtomicReplacement(t *testing.T) {
+	now := time.Now().UTC().Truncate(time.Second)
+	authority := newLifecycleAuthority(t, now, 1)
+	mount := t.TempDir()
+	name := "client-ca.crl.pem"
+	for version, number := range map[string]int64{"..2026_08_25_1": 1, "..2026_08_25_2": 2} {
+		directory := filepath.Join(mount, version)
+		if err := os.Mkdir(directory, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		list := createRevocationList(t, authority, now, number)
+		body := pem.EncodeToMemory(&pem.Block{Type: "X509 CRL", Bytes: list.Raw})
+		if err := os.WriteFile(filepath.Join(directory, name), body, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink("..2026_08_25_1", filepath.Join(mount, "..data")); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(mount, name)
+	if err := os.Symlink(filepath.Join("..data", name), path); err != nil {
+		t.Fatal(err)
+	}
+	first, err := (FileRevocationSource{Path: path}).LoadRevocationList(t.Context())
+	if err != nil || first.Number.Int64() != 1 {
+		t.Fatalf("initial CRL=%+v error=%v", first, err)
+	}
+	next := filepath.Join(mount, "..data-next")
+	if err := os.Symlink("..2026_08_25_2", next); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(next, filepath.Join(mount, "..data")); err != nil {
+		t.Fatal(err)
+	}
+	second, err := (FileRevocationSource{Path: path}).LoadRevocationList(t.Context())
+	if err != nil || second.Number.Int64() != 2 {
+		t.Fatalf("rotated CRL=%+v error=%v", second, err)
+	}
+}
+
 var _ RevocationSource = (*mutableRevocationSource)(nil)

@@ -108,6 +108,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V55.html",
 		"docs/CURRENT_ARCHITECTURE_V56.html",
 		"docs/CURRENT_ARCHITECTURE_V57.html",
+		"docs/CURRENT_ARCHITECTURE_V58.html",
 		"docs/PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		"docs/adr/0058-versioned-governance-and-drift-control.md",
 		"docs/adr/0059-governed-scan-intent-dispatch.md",
@@ -141,6 +142,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/adr/0099-worker-node-generated-certificate-packaging.md",
 		"docs/adr/0100-controlled-released-worker-pair-execution.md",
 		"docs/adr/0101-runtime-preparation-and-continuous-broker-trust-projection.md",
+		"docs/adr/0102-matching-runtime-release-and-atomic-public-trust-mount.md",
 		"docs/schema/broker-trust-bundle.schema.json",
 		"docs/schema/broker-trust-projection-plan.schema.json",
 		"internal/runtimeprep/runtime.go",
@@ -267,20 +269,20 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** ADR 0101 builds provider-neutral `init-runtime` and continuous broker enrollment/CRL projection commands",
-		"**Immediate next slice:** prepare and publish a matching command-capable release",
+		"**Current development edge:** source 0.41.0 and digest-empty chart 0.5.0 form the matching runtime/trust release candidate",
+		"**Immediate next slice:** merge the fully validated candidate",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V57.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V57.html", architecture,
-		"RUNTIME PREPARATION AND CONTINUOUS TRUST COMMANDS BUILT",
-		"Private runtime leaves",
-		"Public trust projector",
-		"Rollback state",
-		"Current limitation",
-		"built and cloud-free tested source",
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V58.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V58.html", architecture,
+		"V0.41.0 RUNTIME/TRUST RELEASE CANDIDATE",
+		"Worker candidate",
+		"Broker candidate",
+		"Chart 0.5.0",
+		"empty digest defaults block deployment",
+		"Architecture colors are not cryptographic posture",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
 		t.Error("current architecture must use qualified status vocabulary, not an unbounded production-ready claim")
@@ -294,8 +296,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 		"Continuous-discovery HMAC ingress, immutable observations/intents, governed dispatch, bounded recovery, and duplicate suppression",
 		"Authenticated GitHub repository collector runner",
 		"Split Kubernetes and OpenShift-compatible Helm charts",
-		"Protected v0.40.0 publishes and chart 0.4.1 locally executes the matching remote-mTLS worker/broker pair",
-		"ADR 0101 now builds same-owner runtime preparation",
+		"Protected v0.40.0 and chart 0.4.1 remain the exact locally executed remote-mTLS worker/broker pair",
+		"ADR 0102 prepares source 0.41.0 plus digest-empty chart 0.5.0",
 	)
 }
 
@@ -322,14 +324,14 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"Native scan flow",
 		"Imported evidence flow",
 		"Current status",
-		"ADR 0101 now builds same-owner runtime preparation",
+		"ADR 0102 prepares source 0.41.0 plus digest-empty chart 0.5.0",
 		"A provider event is not job authority.",
 		"Authenticated single-cycle discovery controller with tenant/digest verification",
 		"Split strict-schema charts built; live platform qualification remains",
 		"built and locally qualified through migration 018",
 		"Authenticated GitHub repository collector runner with server-selected authority, exact broker redemption, provenance, bounded egress and immutable closed coverage",
 		"Retain approved live Vault/GitHub secret rotation, revocation, denial, HA and external audit-correlation evidence",
-		"Publish a matching worker/projector release",
+		"Protected release, independent digest verification",
 		`[&quot;ArrowRight&quot;, &quot;ArrowLeft&quot;, &quot;Home&quot;, &quot;End&quot;]`,
 	)
 	forbidText(t, name, architecture,
@@ -346,7 +348,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V57.html",
+			"CURRENT_ARCHITECTURE_V58.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -368,6 +370,8 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 		"Replace the exact-release evaluation overlays before managed authority",
 		"Build provider-neutral `pqcscan-worker init-runtime` plus `project-broker-trust` commands",
 		"Prepare/publish/sign/verify/pair-admit a matching release",
+		"Prepare source 0.41.0 plus digest-empty chart 0.5.0",
+		"Merge and publish v0.41.0",
 		"Prepare source version `0.40.0` as the matching command-capable release candidate",
 		"Publish matching command-capable v0.40.0 worker/broker images",
 		"Execute that exact released pair in a disposable cluster",
@@ -621,6 +625,13 @@ func TestAWSKMSGitHubAppSigningDocumentationContract(t *testing.T) {
 		"init-runtime", "project-broker-trust", "mode `0700`", "minimum accepted generation",
 		"CRL before enrollment", "SHA3-384 digests", "staleness bound", "withdraws enrollment/CRL authority",
 		"not present in the published v0.40.0 images", "must not invoke", "No new algorithm profile",
+	)
+	runtimeReleaseADR := readFile(t, root, "docs/adr/0102-matching-runtime-release-and-atomic-public-trust-mount.md")
+	requireText(t, "docs/adr/0102-matching-runtime-release-and-atomic-public-trust-mount.md", runtimeReleaseADR,
+		"Matching runtime release and atomic public-trust mount", "built and repository-tested release candidate",
+		"same non-root identity", "digest defaults are empty", "..data/<same filename>",
+		"arbitrary, renamed, absolute and escaping links fail", "CRL-number and same-number-content rollback checks",
+		"does not provide a monotonic bundle-generation floor", "No new product cryptographic algorithm",
 	)
 	brokerDeployment := readFile(t, root, "deploy/helm/pqcscan-worker/templates/broker-deployment.yaml")
 	requireText(t, "deploy/helm/pqcscan-worker/templates/broker-deployment.yaml", brokerDeployment,

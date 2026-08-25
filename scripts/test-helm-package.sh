@@ -31,7 +31,10 @@ worker_template() {
 
 worker_lint
 worker_lint -f "$worker_chart/values-openshift.yaml"
-"$helm_bin" template pqcscan "$worker_chart" --namespace pqcscan-worker > "$temporary/pinned-worker.yaml"
+if "$helm_bin" template pqcscan "$worker_chart" --namespace pqcscan-worker >/dev/null 2>&1; then
+  printf 'worker release-candidate chart rendered without matching approved digests\n' >&2
+  exit 1
+fi
 "$helm_bin" lint --strict "$admission_chart"
 "$helm_bin" lint --strict "$discovery_chart" \
   --set-string controller.image.digest="$test_digest" \
@@ -44,7 +47,6 @@ worker_lint -f "$worker_chart/values-openshift.yaml"
 
 worker_template > "$temporary/kubernetes.yaml"
 worker_template -f "$worker_chart/values-openshift.yaml" > "$temporary/openshift.yaml"
-worker_template --set broker.publicTrust.clientCRL.enabled=true > "$temporary/worker-crl.yaml"
 worker_template \
   --set identity.mode=certManagerCSI \
   --set identity.certManager.issuerName=pqcscan-external-pki \
@@ -85,9 +87,6 @@ require_text() {
   fi
 }
 
-require_text "$temporary/pinned-worker.yaml" 'ghcr.io/fkadusei/pqcscan-worker@sha256:8eb06113d45159034d290f4dcbd4e4c99f8a133d58b6435fd2fdb21eed96147b'
-require_text "$temporary/pinned-worker.yaml" 'ghcr.io/fkadusei/pqcscan-credential-broker@sha256:3d2461f620d9f5cbd47877970eda640cc6864fc07747df5d02a1c35eac37afa2'
-
 for value in \
   'policy.sigstore.dev/include: "true"' \
   'pod-security.kubernetes.io/enforce: restricted' \
@@ -115,8 +114,13 @@ for value in \
   'subPath: worker.json' \
   'mountPath: /etc/pqcscan/credential-broker.json' \
   'subPath: credential-broker.json' \
-  'mountPath: /run/pqcscan-public/workload-identities.json' \
-  'subPath: "workload-identities.json"' \
+  'mountPath: /run/pqcscan-public' \
+  'name: runtime-preparation' \
+  'init-runtime' \
+  '--workspace-directory' \
+  '/var/lib/pqcscan/workspaces/private' \
+  '--outbox-directory' \
+  '/var/lib/pqcscan/outbox/private' \
   'kubernetes.io/metadata.name: kube-system' \
   'k8s-app: kube-dns' \
   'storageClassName: "pqcscan-encrypted"' \
@@ -125,13 +129,6 @@ for value in \
 do
   require_text "$temporary/kubernetes.yaml" "$value"
 done
-
-require_text "$temporary/worker-crl.yaml" 'mountPath: /run/pqcscan-public/client-ca.crl.pem'
-require_text "$temporary/worker-crl.yaml" 'subPath: "client-ca.crl.pem"'
-if grep -F -- 'mountPath: /run/pqcscan-public/client-ca.crl.pem' "$temporary/kubernetes.yaml" >/dev/null; then
-  printf 'worker chart mounted an unconfigured public client CRL\n' >&2
-  exit 1
-fi
 
 for forbidden in 'privileged: true' 'hostNetwork: true' 'hostPID: true' 'hostIPC: true' 'hostPath:' ':latest' '0.0.0.0/0' '::/0' 'namespaceSelector: {}' 'podSelector: {}'; do
   if grep -F -- "$forbidden" "$temporary/kubernetes.yaml" >/dev/null; then

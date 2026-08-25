@@ -9,7 +9,7 @@ import (
 
 func TestWorkerChartKeepsFailClosedDefaults(t *testing.T) {
 	chart := readHelmFile(t, "pqcscan-worker", "Chart.yaml")
-	for _, required := range []string{"version: 0.4.1", `appVersion: "0.40.0"`, `artifacthub.io/containsSecurityUpdates: "true"`} {
+	for _, required := range []string{"version: 0.5.0", `appVersion: "0.41.0"`, `artifacthub.io/containsSecurityUpdates: "true"`} {
 		if !strings.Contains(chart, required) {
 			t.Errorf("worker chart metadata is missing %q", required)
 		}
@@ -18,15 +18,13 @@ func TestWorkerChartKeepsFailClosedDefaults(t *testing.T) {
 	for _, required := range []string{
 		"platformProfile: kubernetes",
 		"repository: ghcr.io/fkadusei/pqcscan-worker",
-		"digest: sha256:8eb06113d45159034d290f4dcbd4e4c99f8a133d58b6435fd2fdb21eed96147b",
+		"digest: \"\"",
 		"repository: ghcr.io/fkadusei/pqcscan-credential-broker",
-		"digest: sha256:3d2461f620d9f5cbd47877970eda640cc6864fc07747df5d02a1c35eac37afa2",
 		"replicas: 2",
 		"name: pqcscan-worker-registry",
 		"existingConfigMap: pqcscan-worker-config",
 		"existingConfigMap: pqcscan-worker-credential-broker-config",
 		"existingConfigMap: pqcscan-worker-credential-broker-public-trust",
-		"workloadIdentitiesKey: workload-identities.json", "enabled: false", "key: client-ca.crl.pem",
 		"workerClientSecretProviderClass: pqcscan-worker-client-identity",
 		"brokerClientSecretProviderClass: pqcscan-worker-broker-client-identity",
 		"brokerServerSecretProviderClass: pqcscan-worker-broker-server-identity",
@@ -37,6 +35,8 @@ func TestWorkerChartKeepsFailClosedDefaults(t *testing.T) {
 		"duration: 1h",
 		"renewBefore: 20m",
 		"runtimeClassName: pqcscan-sandbox",
+		"workspaceDirectory: /var/lib/pqcscan/workspaces/private",
+		"outboxDirectory: /var/lib/pqcscan/outbox/private",
 		"className: pqcscan-encrypted",
 	} {
 		if !strings.Contains(values, required) {
@@ -62,6 +62,8 @@ func TestWorkerChartDoesNotMakeSandboxControlsOptional(t *testing.T) {
 		"persistentVolumeClaim:", "driver: secrets-store.csi.k8s.io",
 		"secretProviderClass: {{ .Values.identity.workerClientSecretProviderClass | quote }}",
 		"mountPath: /etc/pqcscan/worker.json", "subPath: worker.json",
+		"name: runtime-preparation", "init-runtime", "--workspace-directory", "--outbox-directory",
+		"{{ .Values.runtimePreparation.workspaceDirectory | quote }}", "{{ .Values.runtimePreparation.outboxDirectory | quote }}",
 		"pqcscan.io/workload-role: worker",
 	} {
 		if !strings.Contains(deployment, required) {
@@ -84,7 +86,7 @@ func TestWorkerChartSchemaClosesSecurityValues(t *testing.T) {
 		`"additionalProperties": false`,
 		`"const": "ghcr.io/fkadusei/pqcscan-worker"`,
 		`"const": "ghcr.io/fkadusei/pqcscan-credential-broker"`,
-		`"pattern": "^sha256:[0-9a-f]{64}$"`,
+		`"pattern": "^$|^sha256:[0-9a-f]{64}$"`,
 		`"maxItems": 1`,
 		`"enum": ["kubernetes", "openshift"]`,
 		`"minimum": 2`, `"const": 8445`,
@@ -163,8 +165,6 @@ func TestWorkerBrokerChartSeparatesWorkloadIdentityAndNetworkAuthority(t *testin
 		"allowPrivilegeEscalation: false", "drop:", "- ALL", "tcpSocket:",
 		"/etc/pqcscan/credential-broker.json", "/run/pqcscan-private/client", "/run/pqcscan-private/server",
 		"subPath: credential-broker.json",
-		"mountPath: /run/pqcscan-public/workload-identities.json", "subPath: {{ .Values.broker.publicTrust.workloadIdentitiesKey | quote }}",
-		"mountPath: /run/pqcscan-public/client-ca.crl.pem", "subPath: {{ .Values.broker.publicTrust.clientCRL.key | quote }}",
 		"/run/pqcscan-public", "driver: secrets-store.csi.k8s.io",
 		"brokerClientSecretProviderClass", "brokerServerSecretProviderClass",
 	} {
@@ -181,9 +181,9 @@ func TestWorkerBrokerChartSeparatesWorkloadIdentityAndNetworkAuthority(t *testin
 	if strings.Contains(worker, "pqcscan-credential-broker@") || strings.Contains(worker, "brokerServerSecretProviderClass") {
 		t.Fatal("worker Deployment absorbed broker image or server identity")
 	}
-	for _, unsupportedByPinnedRelease := range []string{"init-runtime", "project-broker-trust"} {
-		if strings.Contains(worker+broker, unsupportedByPinnedRelease) {
-			t.Errorf("chart invoked unreleased command %q with pinned v0.40.0 images", unsupportedByPinnedRelease)
+	for _, unsupportedByCandidate := range []string{"project-broker-trust"} {
+		if strings.Contains(worker+broker, unsupportedByCandidate) {
+			t.Errorf("two-image candidate invoked unconfigured command %q", unsupportedByCandidate)
 		}
 	}
 	if strings.Count(accounts, "kind: ServiceAccount") != 2 || !strings.Contains(accounts, "brokerFullname") ||

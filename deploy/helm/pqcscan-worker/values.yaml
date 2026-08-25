@@ -5,7 +5,7 @@ namespace:
 
 image:
   repository: ghcr.io/fkadusei/pqcscan-worker
-  digest: sha256:8eb06113d45159034d290f4dcbd4e4c99f8a133d58b6435fd2fdb21eed96147b
+  digest: ""
   pullPolicy: IfNotPresent
 
 imagePullSecrets:
@@ -18,16 +18,12 @@ broker:
   replicas: 2
   image:
     repository: ghcr.io/fkadusei/pqcscan-credential-broker
-    digest: sha256:3d2461f620d9f5cbd47877970eda640cc6864fc07747df5d02a1c35eac37afa2
+    digest: ""
     pullPolicy: IfNotPresent
   config:
     existingConfigMap: pqcscan-worker-credential-broker-config
   publicTrust:
     existingConfigMap: pqcscan-worker-credential-broker-public-trust
-    workloadIdentitiesKey: workload-identities.json
-    clientCRL:
-      enabled: false
-      key: client-ca.crl.pem
   service:
     port: 8445
 
@@ -49,6 +45,10 @@ identity:
     renewBefore: 20m
 
 runtimeClassName: pqcscan-sandbox
+
+runtimePreparation:
+  workspaceDirectory: /var/lib/pqcscan/workspaces/private
+  outboxDirectory: /var/lib/pqcscan/outbox/private
 
 storage:
   className: pqcscan-encrypted

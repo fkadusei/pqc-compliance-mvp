@@ -113,6 +113,72 @@ func TestLoadWorkloadIdentitySnapshotAcceptsAtomicReplacementAndRevokeAll(t *tes
 	}
 }
 
+func TestLoadWorkloadIdentitySnapshotAcceptsOnlyContainedKubernetesAtomicLink(t *testing.T) {
+	mount := t.TempDir()
+	versionOne := filepath.Join(mount, "..2026_08_25_1")
+	versionTwo := filepath.Join(mount, "..2026_08_25_2")
+	if err := os.Mkdir(versionOne, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(versionTwo, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	name := "workloads.json"
+	document := func(value string) string {
+		return `{"schema_version":"1.0.0","trust_domain":"pqcscan.test","identities":[{"spiffe_id":"spiffe://pqcscan.test/organizations/org-001/runners/runner-001","certificate_sha384":"` + value + `"}]}`
+	}
+	if err := os.WriteFile(filepath.Join(versionOne, name), []byte(document(strings.Repeat("1", 96))), 0o640); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(versionTwo, name), []byte(document(strings.Repeat("2", 96))), 0o640); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Base(versionOne), filepath.Join(mount, "..data")); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(mount, name)
+	if err := os.Symlink(filepath.Join("..data", name), path); err != nil {
+		t.Fatal(err)
+	}
+	snapshot, err := loadWorkloadIdentitySnapshot(t.Context(), path)
+	if err != nil || snapshot.Identities[0].CertificateSHA384Hex != strings.Repeat("1", 96) {
+		t.Fatalf("snapshot=%+v error=%v", snapshot, err)
+	}
+	newLink := filepath.Join(mount, "..data-new")
+	if err := os.Symlink(filepath.Base(versionTwo), newLink); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(newLink, filepath.Join(mount, "..data")); err != nil {
+		t.Fatal(err)
+	}
+	snapshot, err = loadWorkloadIdentitySnapshot(t.Context(), path)
+	if err != nil || snapshot.Identities[0].CertificateSHA384Hex != strings.Repeat("2", 96) {
+		t.Fatalf("rotated snapshot=%+v error=%v", snapshot, err)
+	}
+	escaping := filepath.Join(mount, "escape.json")
+	if err := os.Symlink(filepath.Join("..data", name+"-other"), escaping); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := loadWorkloadIdentitySnapshot(t.Context(), escaping); err == nil {
+		t.Fatal("non-matching Kubernetes atomic link accepted")
+	}
+	outside := t.TempDir()
+	if err := os.WriteFile(filepath.Join(outside, name), []byte(document(strings.Repeat("3", 96))), 0o640); err != nil {
+		t.Fatal(err)
+	}
+	externalMount := t.TempDir()
+	if err := os.Symlink(outside, filepath.Join(externalMount, "..data")); err != nil {
+		t.Fatal(err)
+	}
+	externalPath := filepath.Join(externalMount, name)
+	if err := os.Symlink(filepath.Join("..data", name), externalPath); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := loadWorkloadIdentitySnapshot(t.Context(), externalPath); err == nil {
+		t.Fatal("Kubernetes-shaped link escaping its mount accepted")
+	}
+}
+
 func TestTLSLifecycleEnvironmentBounds(t *testing.T) {
 	for name, test := range map[string]struct {
 		value       string
