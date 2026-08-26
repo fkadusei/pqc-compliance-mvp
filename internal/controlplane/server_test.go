@@ -15,6 +15,7 @@ import (
 	"github.com/cloudflare/circl/sign/mldsa/mldsa65"
 	"github.com/example/pqcscan/internal/assetgraph"
 	"github.com/example/pqcscan/internal/contentdigest"
+	"github.com/example/pqcscan/internal/dashboard"
 	"github.com/example/pqcscan/internal/discovery"
 	"github.com/example/pqcscan/internal/dispatch"
 	"github.com/example/pqcscan/internal/evidence"
@@ -33,6 +34,10 @@ type fakeStore struct {
 	upsertActor                 string
 	upsertAsset                 execution.AssetContext
 	getAssetOrg                 string
+	dashboardOrg                string
+	dashboardQuery              dashboard.AssetQuery
+	dashboardPage               dashboard.AssetPage
+	dashboardErr                error
 	attributeOrg                string
 	attributeActor              string
 	registeredAttribute         assetgraph.AttributeSet
@@ -207,6 +212,10 @@ func (f *fakeStore) GetAsset(_ context.Context, organizationID, _ string) (execu
 		return execution.AssetContext{}, postgres.ErrNotFound
 	}
 	return f.asset, nil
+}
+func (f *fakeStore) ListDashboardAssets(_ context.Context, organizationID string, query dashboard.AssetQuery, _ time.Time) (dashboard.AssetPage, error) {
+	f.dashboardOrg, f.dashboardQuery = organizationID, query
+	return f.dashboardPage, f.dashboardErr
 }
 func (f *fakeStore) RegisterAssetAttributeSet(_ context.Context, organizationID, actorID string, set assetgraph.AttributeSet) (assetgraph.AttributeSetRecord, error) {
 	f.attributeOrg, f.attributeActor, f.registeredAttribute = organizationID, actorID, set
@@ -496,6 +505,36 @@ func TestAuthenticationAndAuthorizationBoundaries(t *testing.T) {
 	}
 	if api.store.upsertOrganization != "org-001" || api.store.upsertActor != "user-001" || api.store.upsertAsset.ID != "payments" {
 		t.Fatalf("asset was not tenant-bound: org=%q asset=%+v", api.store.upsertOrganization, api.store.upsertAsset)
+	}
+}
+
+func TestDashboardAssetListIsTenantBoundAndStrict(t *testing.T) {
+	api := newTestAPI(t)
+	api.store.dashboardPage = dashboard.AssetPage{SchemaVersion: dashboard.SchemaVersion, SnapshotAt: api.now,
+		Items: []dashboard.AssetSummary{{ID: "payments", Name: "Payments", Type: "repository", Platform: "GitHub",
+			Owner: dashboard.OwnerSummary{Name: "Alex", Team: "Security"}, UpdatedAt: api.now}}}
+	response := performGET(t, api.server, "/v1/dashboard/assets?limit=25", api.adminToken)
+	if response.Code != http.StatusOK || api.store.dashboardOrg != "org-001" || api.store.dashboardQuery.Limit != 25 ||
+		!strings.Contains(response.Body.String(), `"schema_version":"1.0.0"`) || strings.Contains(response.Body.String(), "email") {
+		t.Fatalf("status=%d body=%s org=%q query=%+v", response.Code, response.Body.String(), api.store.dashboardOrg, api.store.dashboardQuery)
+	}
+	for _, path := range []string{
+		"/v1/dashboard/assets?limit=0", "/v1/dashboard/assets?limit=01", "/v1/dashboard/assets?limit=101",
+		"/v1/dashboard/assets?sort=name", "/v1/dashboard/assets?limit=10&limit=20",
+	} {
+		response = performGET(t, api.server, path, api.adminToken)
+		if response.Code != http.StatusBadRequest || !strings.Contains(response.Body.String(), `"code":"invalid_query"`) {
+			t.Fatalf("path=%s status=%d body=%s", path, response.Code, response.Body.String())
+		}
+	}
+	response = performGET(t, api.server, "/v1/dashboard/assets", api.runnerToken)
+	if response.Code != http.StatusUnauthorized && response.Code != http.StatusForbidden {
+		t.Fatalf("runner dashboard status=%d body=%s", response.Code, response.Body.String())
+	}
+	api.store.dashboardErr = dashboard.ErrSnapshotStale
+	response = performGET(t, api.server, "/v1/dashboard/assets", api.adminToken)
+	if response.Code != http.StatusConflict || !strings.Contains(response.Body.String(), `"code":"stale_snapshot"`) {
+		t.Fatalf("stale status=%d body=%s", response.Code, response.Body.String())
 	}
 }
 

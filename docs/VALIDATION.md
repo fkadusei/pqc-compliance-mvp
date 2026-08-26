@@ -1,5 +1,11 @@
 # Validation Record
 
+## Version 0.42.0 bounded dashboard inventory query — 2026-08-26
+
+ADR 0103 and schema 1.0.0 add authenticated `GET /v1/dashboard/assets`. Unit/API tests cover strict cursor round trip, unknown/trailing/oversized cursor denial, default and bounded page sizes, non-canonical/unknown/duplicate query rejection, user-role authorization, server-derived organization, owner-email omission, fixed error codes and stale-snapshot conflict. The disposable PostgreSQL gate passes two-page case-folded name/ID order, forced-RLS tenant separation, cursor completion and update-during-pagination rejection without a migration or new infrastructure dependency.
+
+This is the first `PQC-044` inventory slice, not a frontend or posture dashboard. Asset detail, PQC/classical/standards posture, coverage/freshness, native/import provenance, findings, CBOM, history/comparison, relationships and audit projections remain open. The separate dashboard reference review retains useful navigation and audience patterns while explicitly rejecting browser scoring/policy, local asset persistence, unbounded graphing and unaudited mutation/export behavior.
+
 ## Exact v0.41.0 release, pin and no-remount local qualification — 2026-08-25
 
 PR 98 passed required CI run `32912135083` and squash-merged as commit `2747788c93adc4d3835b5e8152a974564b9b30b8`. Protected annotated tag `v0.41.0` points to that exact main commit. Release runs `32912604459` (worker), `32912604329` (worker credential broker), and `32912604324` (discovery roles) completed successfully after tag/main/source-version validation.
