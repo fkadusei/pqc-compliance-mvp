@@ -86,6 +86,7 @@ var (
 	gitObjectImports             = []string{"crypto/sha1", "crypto/sha256"}
 	certificateImports           = []string{"crypto/ecdsa", "crypto/ed25519", "crypto/rsa", "crypto/sha256", "crypto/tls", "crypto/x509"}
 	credentialFingerprintImports = []string{"crypto/sha3", "crypto/subtle"}
+	browserSessionImports        = []string{"crypto/rand", "crypto/sha3", "crypto/subtle"}
 )
 
 // Current returns a defensive copy of the reviewed catalog. New cryptographic
@@ -198,6 +199,35 @@ var currentCatalog = Catalog{SchemaVersion: SchemaVersion, UseCases: []UseCase{
 			"internal/storage/postgres/collector_runs.go", "internal/storage/postgres/store.go"},
 		CryptoImports:   randomImports,
 		UnknownBehavior: "fail-closed", Fallback: "none",
+	},
+	{
+		ID: "browser-session-correlation", Purpose: "Issue domain-separated opaque browser session, OAuth state, OIDC nonce, and CSRF correlation values",
+		Owner: "internal/webaccess", Authority: AuthorityProduct, Selection: SelectionServer,
+		ProfileVersion: "opaque-random-sha3-384-v1", SchemaBinding: "web access contract 1.0.0 CorrelationDigest",
+		ReplacementBoundary: "versioned webaccess correlation profile and bounded live-session verification",
+		MigrationPlan:       "register and qualify a successor-labelled correlation profile, issue only the successor after activation, dual-verify existing correlations for no longer than their absolute lifetime, then reject v1 without fallback",
+		Algorithms: []Algorithm{{ID: "OS-CSPRNG", State: StatePlatformRequired, Standard: "Go crypto/rand platform contract", Role: "256-bit opaque bearer material"},
+			{ID: "SHA3-384", State: StateIssueActive, Standard: "FIPS 202", Role: "domain-separated non-bearer correlation digest"}},
+		SourceFiles: []string{"internal/webaccess/crypto.go"}, CryptoImports: browserSessionImports,
+		UnknownBehavior: "fail-closed", Fallback: "none",
+	},
+	{
+		ID: "browser-identity-protocol", Purpose: "Authenticate browser users through the server-side OIDC-native identity boundary",
+		Owner: "internal/webaccess and future pqcscan-web", Authority: AuthorityProtocol, Selection: SelectionProtocol,
+		ProfileVersion: "oidc-code-pkce-s256-v1", SchemaBinding: "web access contract 1.0.0 IdentityProvider",
+		ReplacementBoundary: "provider-neutral identity adapter and versioned BFF authentication profile",
+		MigrationPlan:       "add and qualify a successor provider protocol/profile, bind it to governed provider configuration, overlap sessions only within their absolute lifetime, revoke the old provider and profile, then remove it without implicit or evaluation fallback",
+		Algorithms:          []Algorithm{{ID: "OIDC-CODE+PKCE-S256", State: StateProviderRequired, Standard: "OpenID Connect Core, OAuth 2.0 authorization code, and RFC 7636 S256", Role: "browser user federation protocol"}},
+		UnknownBehavior:     "fail-closed", Fallback: "none",
+	},
+	{
+		ID: "browser-session-token-custody", Purpose: "Keep identity-provider access and refresh token bodies outside the browser and session metadata",
+		Owner: "future pqcscan-web SessionTokenCustody adapters", Authority: AuthorityDeployment, Selection: SelectionDeployment,
+		ProfileVersion: "session-token-custody-v1", SchemaBinding: "web access contract 1.0.0 TokenCustody",
+		ReplacementBoundary: "provider-neutral SessionTokenCustody adapter with exact no-fallback selection",
+		MigrationPlan:       "add and qualify a successor custody profile, rewrap or reauthenticate bounded active sessions under explicit server authority, activate the successor, revoke and destroy old references, then remove the adapter without plaintext or development fallback",
+		Algorithms:          []Algorithm{{ID: "APPROVED-SECRET-CUSTODY", State: StateDeploymentActive, Standard: "deployment-approved KMS/HSM/Vault envelope or opaque custody profile", Role: "identity-provider token confidentiality and integrity"}},
+		UnknownBehavior:     "fail-closed", Fallback: "none",
 	},
 	{
 		ID: "git-object-integrity", Purpose: "Verify downloaded repository blobs against the provider-authorized Git object identity",

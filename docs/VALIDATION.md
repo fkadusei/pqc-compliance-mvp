@@ -1,5 +1,15 @@
 # Validation Record
 
+## Version 0.42.0 provider-neutral web-access contracts — 2026-08-26
+
+`PQC-043A` adds `internal/webaccess` schema 1.0.0 without a listener, provider or persistence adapter. The contract separates safe session metadata from bearer cookie/provider-token bodies; defines exact-version session store, token-custody, identity-provider, governance-resolution and gateway boundaries; fixes six server-governed user roles/scopes; and denies production selection of missing or evaluation identity/custody adapters without fallback.
+
+The built `opaque-random-sha3-384-v1` profile issues fixed 256-bit OS-CSPRNG values and purpose-domain-separates session, OAuth state, OIDC nonce, CSRF and provider-session SHA3-384 correlations. OIDC code-plus-PKCE-S256 and production token-custody profiles are registered for future adapters. Unit and race tests cover entropy failure, profile/purpose substitution, secret/URL/callback redaction, UTC chronology, idle/absolute expiry, revocation version, request-ID/expected-version rotation/revocation, callback replay/state/time, provider/issuer/authorization-origin substitution, duplicate/unknown adapters, gateway proxy/host/scheme/TLS/route/identity-header substitution, evaluation-loopback containment, noncanonical roles and six-role privilege denial. A bounded five-second fuzz run completed 328,591 executions over untrusted secret, URL, callback and gateway strings after exposing and correcting one overly broad test oracle; no implementation panic or material leak remained.
+
+This is a built cloud-free contract, not a locally or production-qualified login/session system. PostgreSQL RLS/migrations, cookie HTTP behavior, OIDC/SAML exchange, token-custody provider, gateway mTLS/proxy-chain integration, logout/revocation persistence, BFF listener, HA/recovery and frontend remain unimplemented.
+
+The proportional repository gates pass: `make test-governance`, `make test-local`, Windows AMD64/ARM64 `make test-platform-builds`, race-enabled `internal/webaccess`, `go vet ./...`, `go mod tidy -diff` and `git diff --check`. No PostgreSQL or provider-live gate applies because this slice adds no migration, persistence adapter, HTTP listener, IdP exchange or custody provider.
+
 ## Version 0.42.0 frontend architecture decision — 2026-08-26
 
 ADR 0104 and the self-contained detailed frontend architecture select React 19.2, TypeScript 6.0, Vite 8.1, Node 24 LTS/npm build-only, a separate Go BFF, PostgreSQL-first provider-neutral session metadata, replaceable production token custody, OIDC-native/SAML-brokered identity, gateway-neutral route classes, an OpenAPI-generated client, React Aria/PQCScan-owned design system, compile-time feature modules, safe branding/localization, no service worker/offline evidence cache, WCAG 2.2 AA, privacy-safe telemetry and one matched signed artifact for SaaS, dedicated, BYOC, on-premises and air-gapped delivery.

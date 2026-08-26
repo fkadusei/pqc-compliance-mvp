@@ -4,7 +4,7 @@
 
 Accepted as the architecture for `PQC-042` and the governing input to `PQC-043` through `PQC-050`.
 
-This ADR is a decision, not an implementation or production-qualification claim. No frontend, BFF, user-session store, identity-provider adapter, browser artifact or production gateway integration is built by this ADR.
+This ADR began as a decision, not an implementation or production-qualification claim. `PQC-043A` now builds the provider-neutral `internal/webaccess` contract, closed role matrix, strict gateway/session/identity/custody validation, exact no-fallback adapter selection, redacted bearer types and domain-separated opaque correlation profile. No frontend, BFF executable/listener, user-session store, identity-provider adapter, token-custody provider, browser artifact or production gateway integration is built yet.
 
 ## Context
 
@@ -57,7 +57,7 @@ The production session contract is server-side:
 - Logout, identity-provider back-channel/front-channel logout where supported, administrator revocation, user disablement and role/organization change close affected sessions.
 - Evaluation memory/file adapters are explicit and cannot support a production-qualified claim.
 
-Session persistence, custody, schema, migrations and cryptographic profiles are implemented and qualified under `PQC-043`; this ADR does not create them.
+The provider-neutral session/custody interfaces and browser correlation cryptographic profile are built under `PQC-043A`. Session persistence, custody adapters, database schema/migrations, OIDC/SAML providers and live identity qualification remain under `PQC-043B` and later slices.
 
 ### OIDC, SAML 2.0 and directory integration
 

@@ -36,8 +36,13 @@ This contract covers cryptography PQCScan performs to protect its own data and a
 | Public certificate evidence | Product evidence | SHA-256 evidence fingerprint and X.509 algorithm registry | Scanner plugin plus report schema |
 | Vault webhook secret custody | Provider protocol | TLS 1.3, X.509 certificate auth, and Vault KV v2 | Provider-neutral webhook resolver and explicit API adapter |
 | Release artifact trust | Provider protocol | OCI SHA-256 plus Sigstore/Cosign v3 bundle profile | Release verifier and cluster admission profile |
+| Browser session correlation | Product | 256-bit OS CSPRNG values plus domain-separated SHA3-384 digests under `opaque-random-sha3-384-v1` | Versioned `webaccess` correlation profile and bounded live-session verification |
+| Browser identity protocol | Provider protocol | OIDC authorization code plus PKCE S256 under `oidc-code-pkce-s256-v1` | Provider-neutral identity adapter and BFF authentication profile |
+| Browser identity-token custody | Deployment profile | Explicit approved KMS/HSM/Vault envelope or opaque custody profile | Exact no-fallback `SessionTokenCustody` adapter |
 
 ADR 0101 broker trust projection introduces no algorithm choice. Bundle and projected-output state use the registered SHA3-384 immutable-content profile; enrolled certificate fingerprints remain the registered SHA-384 schema 1.0.0 profile; optional CRL signature verification remains within the X.509/TLS workload profile. The deployment cannot select another digest or fall back, and a future successor must migrate bundle state and enrollment schema explicitly.
+
+ADR 0104 and `PQC-043A` add three closed browser-security profiles. `internal/webaccess` currently implements only `opaque-random-sha3-384-v1`: fixed 256-bit OS-CSPRNG bearer values are domain-separated by purpose before SHA3-384 correlation; raw provider-session identifiers use the separate provider-session domain; and unknown profiles/purposes fail closed. OIDC code-plus-PKCE-S256 and production session-token custody are registered contracts but have no provider adapter yet. Production cannot select an evaluation identity/custody adapter or fall back when the configured provider is unavailable. Future token-custody encryption/signing algorithms remain deployment-labelled and require concrete adapter qualification before use.
 
 The executable catalog is authoritative for code coverage and contains the complete source-file mapping and migration text.
 

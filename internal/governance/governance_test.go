@@ -117,6 +117,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V64.html",
 		"docs/CURRENT_ARCHITECTURE_V65.html",
 		"docs/CURRENT_ARCHITECTURE_V66.html",
+		"docs/CURRENT_ARCHITECTURE_V67.html",
 		"docs/PQCSCAN_FRONTEND_ARCHITECTURE.html",
 		"docs/schema/dashboard-portfolio-summary.schema.json",
 		"docs/schema/dashboard-finding-page.schema.json",
@@ -166,6 +167,11 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/DASHBOARD_REFERENCE_REVIEW.md",
 		"docs/schema/dashboard-asset-page.schema.json",
 		"internal/dashboard/dashboard.go",
+		"internal/webaccess/session.go",
+		"internal/webaccess/crypto.go",
+		"internal/webaccess/identity.go",
+		"internal/webaccess/gateway.go",
+		"internal/webaccess/roles.go",
 		"internal/storage/postgres/dashboard.go",
 		"docs/schema/broker-trust-bundle.schema.json",
 		"docs/schema/broker-trust-projection-plan.schema.json",
@@ -293,15 +299,15 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** ADR 0104 selects the portable static React frontend, Go BFF",
-		"**Immediate next slice:** implement `PQC-043A`, the provider-neutral BFF/session/gateway contracts",
+		"**Current development edge:** `PQC-043A` builds the provider-neutral web-access contracts",
+		"**Immediate next slice:** implement `PQC-043B`, PostgreSQL session metadata",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V66.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V66.html", architecture,
-		"FRONTEND AND SERVER-SESSION ARCHITECTURE SELECTED; IMPLEMENTATION PLANNED", "Go BFF + sessions",
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V67.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V67.html", architecture,
+		"PROVIDER-NEUTRAL WEB-ACCESS SECURITY CONTRACTS BUILT", "Web-access contracts",
 		"Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
@@ -316,7 +322,7 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 		"Continuous-discovery HMAC ingress, immutable observations/intents, governed dispatch, bounded recovery, and duplicate suppression",
 		"Authenticated GitHub repository collector runner",
 		"Split Kubernetes and OpenShift-compatible Helm charts",
-		"ADR 0104 now selects the portable static React frontend, Go BFF",
+		"PQC-043A now builds provider-neutral session/custody/identity/gateway/role contracts",
 	)
 }
 
@@ -343,14 +349,14 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"Native scan flow",
 		"Imported evidence flow",
 		"Current status",
-		"ADR 0104 now selects the portable static React frontend, Go BFF",
+		"PQC-043A now builds provider-neutral session/custody/identity/gateway/role contracts",
 		"A provider event is not job authority.",
 		"Authenticated single-cycle discovery controller with tenant/digest verification",
 		"Split strict-schema charts built; live platform qualification remains",
 		"built and locally qualified through migration 018",
 		"Authenticated GitHub repository collector runner with server-selected authority, exact broker redemption, provenance, bounded egress and immutable closed coverage",
 		"Retain approved live Vault/GitHub secret rotation, revocation, denial, HA and external audit-correlation evidence",
-		"Implement provider-neutral BFF/session/token-custody/OIDC-SAML/gateway contracts",
+		"Implement forced-RLS PostgreSQL session metadata and the first exact OIDC code/PKCE",
 		`[&quot;ArrowRight&quot;, &quot;ArrowLeft&quot;, &quot;Home&quot;, &quot;End&quot;]`,
 	)
 	forbidText(t, name, architecture,
@@ -367,7 +373,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V66.html",
+			"CURRENT_ARCHITECTURE_V67.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -687,14 +693,14 @@ func TestAWSKMSGitHubAppSigningDocumentationContract(t *testing.T) {
 		"Portable frontend and server-session architecture", "React 19.2", "TypeScript 6.0", "Vite 8.1",
 		"Node.js is absent from the production runtime", "pqcscan-web", "SessionTokenCustody",
 		"OIDC-native", "API-gateway compatible and gateway-neutral", "OpenAPI means the vendor-neutral",
-		"no service worker", "Runtime remote modules", "WCAG 2.2 AA", "No frontend, BFF, user-session store",
+		"no service worker", "Runtime remote modules", "WCAG 2.2 AA", "No frontend, BFF executable/listener, user-session store",
 	)
 	frontendArchitecture := readFile(t, root, "docs/PQCSCAN_FRONTEND_ARCHITECTURE.html")
 	requireText(t, "docs/PQCSCAN_FRONTEND_ARCHITECTURE.html", frontendArchitecture,
 		"PQCScan frontend architecture", "ADR 0104 accepted", "End-to-end browser data flow",
 		"Architecture status legend", "Legend colors describe architecture implementation status, not RED/YELLOW/GREEN cryptographic posture",
 		"Gateway-neutral deployment contract", "Identity, session and token custody", "Replaceable module structure",
-		"One codebase, multiple deployment profiles", "No AI-provider dependency",
+		"One codebase, multiple deployment profiles", "PQC-043A contracts built", "No AI-provider dependency",
 	)
 	if strings.Contains(strings.ToLower(frontendArchitecture), "production ready") {
 		t.Error("frontend architecture must not overclaim production readiness")
@@ -846,5 +852,24 @@ func TestCryptoAgilityDocumentationContract(t *testing.T) {
 		"CryptoImports",
 		"UnknownBehavior",
 		"Fallback",
+		"browser-session-correlation",
+		"browser-identity-protocol",
+		"browser-session-token-custody",
+	)
+	cryptoDoc := readFile(t, root, "docs/CRYPTO_AGILITY.md")
+	requireText(t, "docs/CRYPTO_AGILITY.md", cryptoDoc,
+		"Browser session correlation", "opaque-random-sha3-384-v1",
+		"Browser identity protocol", "OIDC authorization code plus PKCE S256",
+		"Browser identity-token custody", "Production cannot select an evaluation identity/custody adapter",
+	)
+	webAccess := readFile(t, root, "internal/webaccess/session.go") + readFile(t, root, "internal/webaccess/identity.go") +
+		readFile(t, root, "internal/webaccess/gateway.go") + readFile(t, root, "internal/webaccess/roles.go")
+	requireText(t, "internal/webaccess contracts", webAccess,
+		"type SessionStore interface", "type TokenCustody interface", "SelectTokenCustody",
+		"type IdentityProvider interface", "type GovernanceResolver interface", "SelectIdentityProvider",
+		"type GatewayVerifier interface", "VerifyGatewayRequest", "RoleOrganizationAdministrator",
+	)
+	forbidText(t, "internal/webaccess contracts", webAccess,
+		`json:"access_token"`, `json:"refresh_token"`, "RoleSuperuser", "FallbackTokenCustody",
 	)
 }

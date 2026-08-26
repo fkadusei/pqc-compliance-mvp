@@ -18,7 +18,8 @@ func TestCurrentCatalogIsClosedAndDefensive(t *testing.T) {
 	if err := Validate(catalog); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"github-app-authentication", "github-webhook-authentication", "git-object-integrity",
+	want := []string{"browser-identity-protocol", "browser-session-correlation", "browser-session-token-custody",
+		"github-app-authentication", "github-webhook-authentication", "git-object-integrity",
 		"immutable-content-digest", "local-static-credential-digest", "provider-credential-fingerprint", "public-certificate-evidence",
 		"release-artifact-trust", "runner-result-authentication", "secure-randomness", "vault-webhook-secret-custody",
 		"workload-enrollment-fingerprint", "workload-transport"}
