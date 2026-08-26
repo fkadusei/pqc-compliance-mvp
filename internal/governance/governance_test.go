@@ -116,6 +116,8 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V63.html",
 		"docs/CURRENT_ARCHITECTURE_V64.html",
 		"docs/CURRENT_ARCHITECTURE_V65.html",
+		"docs/CURRENT_ARCHITECTURE_V66.html",
+		"docs/PQCSCAN_FRONTEND_ARCHITECTURE.html",
 		"docs/schema/dashboard-portfolio-summary.schema.json",
 		"docs/schema/dashboard-finding-page.schema.json",
 		"docs/schema/dashboard-cbom-page.schema.json",
@@ -160,6 +162,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/adr/0101-runtime-preparation-and-continuous-broker-trust-projection.md",
 		"docs/adr/0102-matching-runtime-release-and-atomic-public-trust-mount.md",
 		"docs/adr/0103-bounded-dashboard-read-projections.md",
+		"docs/adr/0104-portable-frontend-and-server-session-architecture.md",
 		"docs/DASHBOARD_REFERENCE_REVIEW.md",
 		"docs/schema/dashboard-asset-page.schema.json",
 		"internal/dashboard/dashboard.go",
@@ -290,15 +293,15 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-044` bounded dashboard read/query foundation is complete and locally qualified",
-		"**Immediate next slice:** decide the frontend stack and server-side OIDC/SAML session architecture",
+		"**Current development edge:** ADR 0104 selects the portable static React frontend, Go BFF",
+		"**Immediate next slice:** implement `PQC-043A`, the provider-neutral BFF/session/gateway contracts",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V65.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V65.html", architecture,
-		"BOUNDED DASHBOARD READ AND QUERY FOUNDATION LOCALLY QUALIFIED", "Resource/snapshot/filter/asset/evidence-bound cursors",
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V66.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V66.html", architecture,
+		"FRONTEND AND SERVER-SESSION ARCHITECTURE SELECTED; IMPLEMENTATION PLANNED", "Go BFF + sessions",
 		"Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
@@ -313,7 +316,7 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 		"Continuous-discovery HMAC ingress, immutable observations/intents, governed dispatch, bounded recovery, and duplicate suppression",
 		"Authenticated GitHub repository collector runner",
 		"Split Kubernetes and OpenShift-compatible Helm charts",
-		"ADR 0103 now supplies filtered bounded inventory, server-computed portfolio counts",
+		"ADR 0104 now selects the portable static React frontend, Go BFF",
 	)
 }
 
@@ -340,14 +343,14 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"Native scan flow",
 		"Imported evidence flow",
 		"Current status",
-		"ADR 0103 now supplies filtered bounded inventory, server-computed portfolio counts",
+		"ADR 0104 now selects the portable static React frontend, Go BFF",
 		"A provider event is not job authority.",
 		"Authenticated single-cycle discovery controller with tenant/digest verification",
 		"Split strict-schema charts built; live platform qualification remains",
 		"built and locally qualified through migration 018",
 		"Authenticated GitHub repository collector runner with server-selected authority, exact broker redemption, provenance, bounded egress and immutable closed coverage",
 		"Retain approved live Vault/GitHub secret rotation, revocation, denial, HA and external audit-correlation evidence",
-		"Select the frontend stack and server-side OIDC/SAML session architecture",
+		"Implement provider-neutral BFF/session/token-custody/OIDC-SAML/gateway contracts",
 		`[&quot;ArrowRight&quot;, &quot;ArrowLeft&quot;, &quot;Home&quot;, &quot;End&quot;]`,
 	)
 	forbidText(t, name, architecture,
@@ -364,7 +367,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V65.html",
+			"CURRENT_ARCHITECTURE_V66.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -459,6 +462,30 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 		"Built and cloud-free tested",
 		"Built and locally qualified",
 	)
+}
+
+func TestFrontendArchitectureHTMLStructure(t *testing.T) {
+	root := repositoryRoot(t)
+	name := "docs/PQCSCAN_FRONTEND_ARCHITECTURE.html"
+	html := readFile(t, root, name)
+	if !strings.HasPrefix(strings.ToLower(strings.TrimSpace(html)), "<!doctype html>") {
+		t.Fatalf("%s must be an HTML5 document", name)
+	}
+	for _, tag := range []string{"html", "head", "body", "main", "header", "nav", "section", "article", "table", "footer"} {
+		open := len(regexp.MustCompile(`<`+tag+`(?:\s|>)`).FindAllStringIndex(html, -1))
+		close := strings.Count(html, "</"+tag+">")
+		if open != close {
+			t.Errorf("%s has unbalanced <%s>: open=%d close=%d", name, tag, open, close)
+		}
+	}
+	fragment := regexp.MustCompile(`href="#([a-z0-9-]+)"`)
+	for _, match := range fragment.FindAllStringSubmatch(html, -1) {
+		if !strings.Contains(html, `id="`+match[1]+`"`) {
+			t.Errorf("%s has unresolved navigation fragment #%s", name, match[1])
+		}
+	}
+	forbidText(t, name, html, "<script", `src="http`, `href="http`, "Operations & governance", "unsafe-eval is acceptable")
+	requireText(t, name, html, "@media(max-width:1000px)", "@media(max-width:700px)", "aria-label=\"Architecture sections\"")
 }
 
 func TestVaultWebhookCustodyDocumentationContract(t *testing.T) {
@@ -655,6 +682,23 @@ func TestAWSKMSGitHubAppSigningDocumentationContract(t *testing.T) {
 		"Bounded dashboard read projections", "GET /v1/dashboard/assets", "defaults to 50", "cannot exceed 100",
 		"stale_snapshot", "grants no authority", "owner email", "No new cryptographic profile",
 	)
+	frontendADR := readFile(t, root, "docs/adr/0104-portable-frontend-and-server-session-architecture.md")
+	requireText(t, "docs/adr/0104-portable-frontend-and-server-session-architecture.md", frontendADR,
+		"Portable frontend and server-session architecture", "React 19.2", "TypeScript 6.0", "Vite 8.1",
+		"Node.js is absent from the production runtime", "pqcscan-web", "SessionTokenCustody",
+		"OIDC-native", "API-gateway compatible and gateway-neutral", "OpenAPI means the vendor-neutral",
+		"no service worker", "Runtime remote modules", "WCAG 2.2 AA", "No frontend, BFF, user-session store",
+	)
+	frontendArchitecture := readFile(t, root, "docs/PQCSCAN_FRONTEND_ARCHITECTURE.html")
+	requireText(t, "docs/PQCSCAN_FRONTEND_ARCHITECTURE.html", frontendArchitecture,
+		"PQCScan frontend architecture", "ADR 0104 accepted", "End-to-end browser data flow",
+		"Architecture status legend", "Legend colors describe architecture implementation status, not RED/YELLOW/GREEN cryptographic posture",
+		"Gateway-neutral deployment contract", "Identity, session and token custody", "Replaceable module structure",
+		"One codebase, multiple deployment profiles", "No AI-provider dependency",
+	)
+	if strings.Contains(strings.ToLower(frontendArchitecture), "production ready") {
+		t.Error("frontend architecture must not overclaim production readiness")
+	}
 	dashboardReference := readFile(t, root, "docs/DASHBOARD_REFERENCE_REVIEW.md")
 	requireText(t, "docs/DASHBOARD_REFERENCE_REVIEW.md", dashboardReference,
 		"product-design inspiration only", "Patterns worth retaining", "Patterns explicitly rejected",
