@@ -1,5 +1,7 @@
 # Authenticated control-plane API development
 
+`GET /v1/dashboard/assets/{asset_id}/history` returns at most 100 immutable native/import evidence summaries in descending chronology. `GET /v1/dashboard/assets/{asset_id}/history/compare` requires exact baseline/current source kinds and IDs from that asset. Reversed chronology and missing/substituted entries fail closed; native/import comparisons return `NON_EQUIVALENT_ACQUISITION` and never claim comparable coverage.
+
 ## Dashboard inventory query
 
 `GET /v1/dashboard/assets` is the first read-only `PQC-044` projection. It requires an authenticated organization-administrator user and derives organization authority server-side. Only `limit` and `cursor` are accepted once each. `limit` defaults to 50 and is capped at 100. Results use fixed case-folded asset-name then asset-ID ordering and schema 1.0.0 in [dashboard-asset-page.schema.json](schema/dashboard-asset-page.schema.json).

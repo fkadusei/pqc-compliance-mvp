@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Added bounded immutable evidence history and same-asset posture comparison. Native/import chronology remains visible, cross-source comparisons are explicitly non-equivalent, and no raw report or finding body enters the comparison response.
 - Added a bounded dashboard artifacts projection for the latest validated evidence: maximum 100 sanitized findings and CBOM components, explicit totals/truncation and no evidence snippets, paths, semantic facts, remediation text or report payload.
 - Extended `PQC-044` with authenticated asset detail: separate server-authored PQC/classical/standards statuses, bounded coverage, owner contact and explicit latest native-versus-import provenance. Native hybrid-signed evidence and customer-attested partial imports pass non-equivalence transitions in PostgreSQL; no freshness classification or browser score is introduced.
 - Added ADR 0103 and the first `PQC-044` vertical slice: `GET /v1/dashboard/assets` returns a versioned, minimized, tenant-scoped asset inventory with fixed ordering, bounded keyset cursor pagination and stale-snapshot closure. Owner email, posture, evidence, findings, CBOM, relationships, audit and mutations remain excluded. Added a non-authoritative dashboard reference review that retains useful presentation ideas while rejecting browser policy/scoring, local asset persistence and unbounded graphs.
