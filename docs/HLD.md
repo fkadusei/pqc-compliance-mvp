@@ -1,6 +1,6 @@
 # High-Level Design
 
-For the governing invariants and synchronized state, start with the [Project Charter](PROJECT_CHARTER.md), [Current Status](STATUS.md), [Cryptographic Agility](CRYPTO_AGILITY.md), and [Traceability](TRACEABILITY.md). Open [Current Architecture V67](CURRENT_ARCHITECTURE_V67.html) for the compact completed-local/current-edge/planned-enterprise flow and color legend, [Detailed Frontend Architecture](PQCSCAN_FRONTEND_ARCHITECTURE.html) for ADR 0104's stack/session/gateway/delivery decision, or [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html) for separate system, native scan, imported evidence, and status views. Earlier current-state diagrams, including V3 through V66, remain historical snapshots. Future production testing follows the [Production Qualification Plan](PRODUCTION_QUALIFICATION_PLAN.md), exact domain runbooks, and the restricted [Evidence Template](PRODUCTION_QUALIFICATION_EVIDENCE_TEMPLATE.md); prepared procedures do not change capability status.
+For governing invariants and synchronized state, start with the [Project Charter](PROJECT_CHARTER.md), [Current Status](STATUS.md), [Cryptographic Agility](CRYPTO_AGILITY.md), and [Traceability](TRACEABILITY.md). Open [Current Architecture V68](CURRENT_ARCHITECTURE_V68.html), [Detailed Frontend Architecture](PQCSCAN_FRONTEND_ARCHITECTURE.html), or [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html). V3 through V67 remain historical snapshots.
 
 ## Purpose and scope
 

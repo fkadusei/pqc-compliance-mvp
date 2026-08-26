@@ -1,5 +1,11 @@
 # Validation Record
 
+## Version 0.42.0 durable safe web-session metadata — 2026-08-26
+
+Migrations 026/027 and the PostgreSQL store implement `PQC-043B1`: globally unique labelled high-entropy digest location returning organization only, forced-RLS metadata, exact request-digest replay, changed replay conflict, tenant create/load, serializable key-and-custody rotation, revocation-version advancement, secret-free audit and organization cleanup. The schema and migration tests forbid cookie, authorization code, access/refresh/ID token and SAML response columns.
+
+Disposable PostgreSQL integration passes exact create/rotate/revoke retries, cross-tenant denial, old-key revocation, new-key activation and cleanup alongside all existing control-plane lifecycles. This is locally qualified safe metadata persistence, not an OIDC login, browser cookie, BFF listener or custody provider.
+
 ## Version 0.42.0 provider-neutral web-access contracts — 2026-08-26
 
 `PQC-043A` adds `internal/webaccess` schema 1.0.0 without a listener, provider or persistence adapter. The contract separates safe session metadata from bearer cookie/provider-token bodies; defines exact-version session store, token-custody, identity-provider, governance-resolution and gateway boundaries; fixes six server-governed user roles/scopes; and denies production selection of missing or evaluation identity/custody adapters without fallback.
