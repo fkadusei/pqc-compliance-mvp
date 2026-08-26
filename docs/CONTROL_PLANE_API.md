@@ -8,6 +8,8 @@ The opaque cursor carries a server snapshot time and last sort key but grants no
 
 The inventory projection contains asset ID/name/type/platform, owner name/team and update time only. Owner email/directory identity, readiness, reports, evidence, findings, CBOM, relationships, audit and mutations are intentionally absent until separately bounded projections are implemented.
 
+`GET /v1/dashboard/assets/{asset_id}` returns current owner contact plus the latest evidence summary. It preserves separate PQC/classical/standards status, bounded coverage and observed time. Native evidence includes the hybrid signature profile and lease-bound trust; imported evidence retains source identity, customer-attested trust and partial visibility. It returns no report blob, finding evidence, source path or browser-derived score.
+
 ## Collector operations
 
 Organization administrators may call `GET /v1/discovery/collector-telemetry` for a fixed, identifier-free 24-hour aggregate and `GET /v1/discovery/collector-runs/{run_id}` for an exact-run closed-code inspection. `POST /v1/discovery/collector-runs/{run_id}/recoveries` accepts only `schema_version`, an idempotent `request_id`, and `OPERATOR_RETRY`, `TRANSIENT_FAILURE`, or `LOST_RESPONSE`. Recovery is allowed only for an immutable failed run with unchanged active governance and no prior or overlapping recovery. It creates a new short-lived authority and never reopens the source run. All three routes require an authenticated organization administrator; collector, runner, controller, and broker principals are denied.

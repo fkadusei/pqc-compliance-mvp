@@ -12,6 +12,8 @@ The control plane has authenticated tenant-scoped assets and forced-RLS PostgreS
 
 Add versioned read-only dashboard DTOs behind authenticated user roles. The first slice exposes asset ID, name, type, platform, a minimized owner summary and server timestamps through `GET /v1/dashboard/assets`.
 
+The second slice adds `GET /v1/dashboard/assets/{asset_id}` with current owner contact and the latest evidence summary. It copies already-authoritative PQC, classical and standards statuses, bounded coverage counts and evidence time. Native results are labelled `NATIVE_SIGNED_SCAN`/`LEASE_BOUND_HYBRID_SIGNED`; imports retain `EXTERNAL_EVIDENCE_IMPORT`/`CUSTOMER_ATTESTED`/`PARTIAL`. It does not calculate a score or freshness classification.
+
 - Organization and actor come only from the authenticated principal.
 - PostgreSQL forced RLS remains defense in depth.
 - Only fixed server sort order is supported initially: case-folded asset name then asset ID.

@@ -38,6 +38,10 @@ type fakeStore struct {
 	dashboardQuery              dashboard.AssetQuery
 	dashboardPage               dashboard.AssetPage
 	dashboardErr                error
+	dashboardDetailOrg          string
+	dashboardDetailAsset        string
+	dashboardDetail             dashboard.AssetDetail
+	dashboardDetailErr          error
 	attributeOrg                string
 	attributeActor              string
 	registeredAttribute         assetgraph.AttributeSet
@@ -216,6 +220,10 @@ func (f *fakeStore) GetAsset(_ context.Context, organizationID, _ string) (execu
 func (f *fakeStore) ListDashboardAssets(_ context.Context, organizationID string, query dashboard.AssetQuery, _ time.Time) (dashboard.AssetPage, error) {
 	f.dashboardOrg, f.dashboardQuery = organizationID, query
 	return f.dashboardPage, f.dashboardErr
+}
+func (f *fakeStore) GetDashboardAssetDetail(_ context.Context, organizationID, assetID string, _ time.Time) (dashboard.AssetDetail, error) {
+	f.dashboardDetailOrg, f.dashboardDetailAsset = organizationID, assetID
+	return f.dashboardDetail, f.dashboardDetailErr
 }
 func (f *fakeStore) RegisterAssetAttributeSet(_ context.Context, organizationID, actorID string, set assetgraph.AttributeSet) (assetgraph.AttributeSetRecord, error) {
 	f.attributeOrg, f.attributeActor, f.registeredAttribute = organizationID, actorID, set
@@ -535,6 +543,33 @@ func TestDashboardAssetListIsTenantBoundAndStrict(t *testing.T) {
 	response = performGET(t, api.server, "/v1/dashboard/assets", api.adminToken)
 	if response.Code != http.StatusConflict || !strings.Contains(response.Body.String(), `"code":"stale_snapshot"`) {
 		t.Fatalf("stale status=%d body=%s", response.Code, response.Body.String())
+	}
+}
+
+func TestDashboardAssetDetailPreservesAuthoritativePostureAndProvenance(t *testing.T) {
+	api := newTestAPI(t)
+	api.store.dashboardDetail = dashboard.AssetDetail{SchemaVersion: dashboard.SchemaVersion, SnapshotAt: api.now,
+		ID: "payments", Name: "Payments", Type: "repository", Platform: "GitHub", UpdatedAt: api.now,
+		Owner: dashboard.OwnerDetail{Name: "Alex", Email: "alex@example.com", Team: "Security"},
+		LatestEvidence: &dashboard.EvidenceSummary{SourceKind: "EXTERNAL_EVIDENCE_IMPORT", EvidenceID: "import-001",
+			ObservedAt: api.now, Trust: "CUSTOMER_ATTESTED", Visibility: "PARTIAL", SourceName: "Vendor",
+			PQCStatus: model.Red, ClassicalStatus: model.Yellow, StandardsStatus: model.Gray,
+			Coverage: dashboard.CoverageSummary{State: "PARTIAL", FilesDiscovered: 2, FilesScanned: 1}}}
+	response := performGET(t, api.server, "/v1/dashboard/assets/payments", api.adminToken)
+	if response.Code != http.StatusOK || api.store.dashboardDetailOrg != "org-001" || api.store.dashboardDetailAsset != "payments" ||
+		!strings.Contains(response.Body.String(), `"source_kind":"EXTERNAL_EVIDENCE_IMPORT"`) ||
+		!strings.Contains(response.Body.String(), `"visibility":"PARTIAL"`) ||
+		!strings.Contains(response.Body.String(), `"pqc_status":"RED"`) {
+		t.Fatalf("status=%d body=%s", response.Code, response.Body.String())
+	}
+	api.store.dashboardDetailErr = postgres.ErrNotFound
+	response = performGET(t, api.server, "/v1/dashboard/assets/missing", api.adminToken)
+	if response.Code != http.StatusNotFound || !strings.Contains(response.Body.String(), `"code":"not_found"`) {
+		t.Fatalf("missing status=%d body=%s", response.Code, response.Body.String())
+	}
+	response = performGET(t, api.server, "/v1/dashboard/assets/payments", api.runnerToken)
+	if response.Code != http.StatusForbidden {
+		t.Fatalf("runner detail status=%d body=%s", response.Code, response.Body.String())
 	}
 }
 

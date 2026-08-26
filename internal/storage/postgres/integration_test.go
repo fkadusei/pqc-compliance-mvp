@@ -197,6 +197,12 @@ func TestPostgresControlPlaneLifecycle(t *testing.T) {
 	if _, err := store.GetEvidenceImport(ctx, "other-"+organizationID, batch.ImportID); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("cross-tenant evidence read error=%v", err)
 	}
+	importDetail, err := store.GetDashboardAssetDetail(ctx, organizationID, job.Asset.ID, inputTime.Add(time.Minute))
+	if err != nil || importDetail.LatestEvidence == nil || importDetail.LatestEvidence.SourceKind != "EXTERNAL_EVIDENCE_IMPORT" ||
+		importDetail.LatestEvidence.Trust != "CUSTOMER_ATTESTED" || importDetail.LatestEvidence.Visibility != "PARTIAL" ||
+		importDetail.LatestEvidence.PQCStatus != model.Red || importDetail.LatestEvidence.Coverage.State != "PARTIAL" {
+		t.Fatalf("import dashboard detail=%+v error=%v", importDetail, err)
+	}
 	changedBatch := batch
 	changedBatch.Source.Version = "2.0.0"
 	changedBatch.NormalizationDigest, err = evidence.DigestBatch(changedBatch)
@@ -461,6 +467,12 @@ func TestPostgresControlPlaneLifecycle(t *testing.T) {
 	decision, err := store.AcceptHybridResult(ctx, organizationID, submission, inputTime.Add(2*time.Minute), compatibility)
 	if err != nil {
 		t.Fatal(err)
+	}
+	nativeDetail, err := store.GetDashboardAssetDetail(ctx, organizationID, job.Asset.ID, inputTime.Add(3*time.Minute))
+	if err != nil || nativeDetail.LatestEvidence == nil || nativeDetail.LatestEvidence.SourceKind != "NATIVE_SIGNED_SCAN" ||
+		nativeDetail.LatestEvidence.Trust != "LEASE_BOUND_HYBRID_SIGNED" || nativeDetail.LatestEvidence.SignatureProfile != execution.HybridSignatureProfile ||
+		nativeDetail.LatestEvidence.PQCStatus != model.Gray || nativeDetail.LatestEvidence.Visibility != "COMPLETE" {
+		t.Fatalf("native dashboard detail=%+v error=%v", nativeDetail, err)
 	}
 	if decision.Status != execution.AcceptanceNew || !decision.Receipt.AcceptedAt.Equal(inputTime.Add(2*time.Minute)) {
 		t.Fatalf("unexpected acceptance: %+v", decision)

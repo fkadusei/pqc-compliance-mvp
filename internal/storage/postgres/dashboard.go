@@ -3,11 +3,14 @@ package postgres
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
 
 	"github.com/example/pqcscan/internal/dashboard"
+	"github.com/example/pqcscan/internal/evidence"
+	"github.com/example/pqcscan/internal/model"
 )
 
 func (s *Store) ListDashboardAssets(ctx context.Context, organizationID string, query dashboard.AssetQuery, now time.Time) (dashboard.AssetPage, error) {
@@ -89,4 +92,100 @@ func (s *Store) ListDashboardAssets(ctx context.Context, organizationID string, 
 		return dashboard.AssetPage{}, err
 	}
 	return page, nil
+}
+
+func (s *Store) GetDashboardAssetDetail(ctx context.Context, organizationID, assetID string, now time.Time) (dashboard.AssetDetail, error) {
+	if err := validateOrganizationID(organizationID); err != nil || !assetIDPattern.MatchString(assetID) || now.IsZero() {
+		return dashboard.AssetDetail{}, dashboard.ErrInvalidQuery
+	}
+	detail := dashboard.AssetDetail{SchemaVersion: dashboard.SchemaVersion, SnapshotAt: now.UTC().Truncate(time.Microsecond)}
+	err := s.withTenantTx(ctx, organizationID, sql.LevelRepeatableRead, func(tx *sql.Tx) error {
+		err := tx.QueryRowContext(ctx, `SELECT id,name,type,platform,owner_name,owner_email,owner_team,updated_at
+			FROM assets WHERE organization_id=$1 AND id=$2`, organizationID, assetID).Scan(
+			&detail.ID, &detail.Name, &detail.Type, &detail.Platform, &detail.Owner.Name, &detail.Owner.Email, &detail.Owner.Team, &detail.UpdatedAt)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return fmt.Errorf("get dashboard asset detail: asset: %w", err)
+		}
+		detail.UpdatedAt = detail.UpdatedAt.UTC()
+
+		var kind, evidenceID string
+		var observedAt time.Time
+		var document []byte
+		var signatureProfile, sourceName, sourceVersion, integrationID sql.NullString
+		err = tx.QueryRowContext(ctx, `SELECT source_kind,evidence_id,observed_at,document,
+			signature_profile,source_name,source_version,integration_id
+			FROM (
+				SELECT 'NATIVE_SIGNED_SCAN'::text source_kind,sr.job_id evidence_id,sr.accepted_at observed_at,
+					sr.report_json document,sr.signature_profile,NULL::text source_name,NULL::text source_version,NULL::text integration_id
+				FROM scan_results sr JOIN scan_jobs sj ON sj.organization_id=sr.organization_id AND sj.id=sr.job_id
+				WHERE sr.organization_id=$1 AND sj.asset_id=$2
+				UNION ALL
+				SELECT 'EXTERNAL_EVIDENCE_IMPORT',ei.import_id,ei.collected_at,ei.normalized_json,
+					NULL::text,ei.source_name,ei.source_version,ei.integration_id
+				FROM evidence_imports ei WHERE ei.organization_id=$1 AND ei.asset_id=$2
+			) evidence ORDER BY observed_at DESC,evidence_id DESC LIMIT 1`, organizationID, assetID).Scan(
+			&kind, &evidenceID, &observedAt, &document, &signatureProfile, &sourceName, &sourceVersion, &integrationID)
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("get dashboard asset detail: evidence: %w", err)
+		}
+		summary := dashboard.EvidenceSummary{SourceKind: kind, EvidenceID: evidenceID, ObservedAt: observedAt.UTC(),
+			SignatureProfile: signatureProfile.String, SourceName: sourceName.String, SourceVersion: sourceVersion.String, IntegrationID: integrationID.String}
+		switch kind {
+		case "NATIVE_SIGNED_SCAN":
+			var report model.Report
+			if err := json.Unmarshal(document, &report); err != nil || !dashboard.ValidStatus(report.Status) {
+				return fmt.Errorf("get dashboard asset detail: invalid native evidence")
+			}
+			summary.Trust = "LEASE_BOUND_HYBRID_SIGNED"
+			summary.Visibility = "COMPLETE"
+			summary.PQCStatus = report.Status
+			summary.ClassicalStatus, summary.StandardsStatus = model.Gray, model.Gray
+			if report.Classical != nil && dashboard.ValidStatus(report.Classical.Status) {
+				summary.ClassicalStatus = report.Classical.Status
+			}
+			if report.Standards != nil && dashboard.ValidStatus(report.Standards.Status) {
+				summary.StandardsStatus = report.Standards.Status
+			}
+			summary.Coverage = summarizeDashboardCoverage(report.Coverage, len(report.Errors), report.Coverage.Complete())
+			if summary.Coverage.State != "COMPLETE" {
+				summary.Visibility = "PARTIAL"
+			}
+		case "EXTERNAL_EVIDENCE_IMPORT":
+			var batch evidence.Batch
+			if err := json.Unmarshal(document, &batch); err != nil || evidence.ValidateBatch(batch) != nil {
+				return fmt.Errorf("get dashboard asset detail: invalid imported evidence")
+			}
+			summary.Trust, summary.Visibility = string(batch.Trust), string(batch.Visibility)
+			summary.PQCStatus, summary.ClassicalStatus, summary.StandardsStatus = batch.ReadinessStatus, batch.ClassicalPosture.Status, batch.StandardsPosture.Status
+			summary.Coverage = summarizeDashboardCoverage(batch.Coverage, len(batch.Notices), false)
+		default:
+			return fmt.Errorf("get dashboard asset detail: unsupported evidence source")
+		}
+		if !dashboard.ValidStatus(summary.PQCStatus) || !dashboard.ValidStatus(summary.ClassicalStatus) || !dashboard.ValidStatus(summary.StandardsStatus) {
+			return fmt.Errorf("get dashboard asset detail: invalid posture")
+		}
+		detail.LatestEvidence = &summary
+		return nil
+	})
+	if err != nil {
+		return dashboard.AssetDetail{}, err
+	}
+	return detail, nil
+}
+
+func summarizeDashboardCoverage(coverage model.Coverage, issueCount int, complete bool) dashboard.CoverageSummary {
+	state := "PARTIAL"
+	if complete && issueCount == 0 {
+		state = "COMPLETE"
+	}
+	return dashboard.CoverageSummary{State: state, FilesDiscovered: coverage.FilesDiscovered, FilesScanned: coverage.FilesScanned,
+		FilesUnsupported: coverage.FilesUnsupported, FilesFailed: coverage.FilesFailed,
+		CertificatesDiscovered: coverage.CertificatesDiscovered, CertificatesAnalyzed: coverage.CertificatesAnalyzed,
+		CertificatesFailed: coverage.CertificatesFailed}
 }

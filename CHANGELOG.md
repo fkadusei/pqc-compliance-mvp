@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Extended `PQC-044` with authenticated asset detail: separate server-authored PQC/classical/standards statuses, bounded coverage, owner contact and explicit latest native-versus-import provenance. Native hybrid-signed evidence and customer-attested partial imports pass non-equivalence transitions in PostgreSQL; no freshness classification or browser score is introduced.
 - Added ADR 0103 and the first `PQC-044` vertical slice: `GET /v1/dashboard/assets` returns a versioned, minimized, tenant-scoped asset inventory with fixed ordering, bounded keyset cursor pagination and stale-snapshot closure. Owner email, posture, evidence, findings, CBOM, relationships, audit and mutations remain excluded. Added a non-authoritative dashboard reference review that retains useful presentation ideas while rejecting browser policy/scoring, local asset persistence and unbounded graphs.
 
 - Reconciled the remaining current-state container references with protected v0.41.0, chart 0.5.1 and ADR 0102 while preserving v0.40.0 as historical evidence only. No implementation or qualification boundary changed.
