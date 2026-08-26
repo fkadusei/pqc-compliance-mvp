@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/example/pqcscan/internal/assetgraph"
 	"github.com/example/pqcscan/internal/dashboard"
 	"github.com/example/pqcscan/internal/evidence"
 	"github.com/example/pqcscan/internal/model"
@@ -316,4 +317,91 @@ func (s *Store) CompareDashboardEvidence(ctx context.Context, organizationID, as
 		reason = "NON_EQUIVALENT_ACQUISITION"
 	}
 	return dashboard.EvidenceComparison{SchemaVersion: dashboard.SchemaVersion, AssetID: assetID, Baseline: b, Current: c, AcquisitionEquivalent: equal, NonEquivalenceReason: reason, PQCChanged: b.PQCStatus != c.PQCStatus, ClassicalChanged: b.ClassicalStatus != c.ClassicalStatus, StandardsChanged: b.StandardsStatus != c.StandardsStatus}, nil
+}
+
+func (s *Store) ListDashboardAssetRelationships(ctx context.Context, organizationID, assetID string, now time.Time) (dashboard.RelationshipPage, error) {
+	if validateOrganizationID(organizationID) != nil || !assetIDPattern.MatchString(assetID) || now.IsZero() {
+		return dashboard.RelationshipPage{}, dashboard.ErrInvalidQuery
+	}
+	catalog, err := assetgraph.Catalog()
+	if err != nil {
+		return dashboard.RelationshipPage{}, err
+	}
+	types := map[string]assetgraph.RelationshipType{}
+	for _, v := range catalog.Types {
+		types[v.ID] = v
+	}
+	result := dashboard.RelationshipPage{SchemaVersion: dashboard.SchemaVersion, SnapshotAt: now.UTC(), AssetID: assetID, Items: []dashboard.RelationshipSummary{}}
+	err = s.withTenantTx(ctx, organizationID, sql.LevelRepeatableRead, func(tx *sql.Tx) error {
+		if err := requireAsset(ctx, tx, organizationID, assetID); err != nil {
+			return err
+		}
+		rows, err := tx.QueryContext(ctx, `WITH latest AS (SELECT r.*,row_number() OVER(PARTITION BY id ORDER BY version DESC) rn FROM asset_relationships r WHERE organization_id=$1 AND (source_asset_id=$2 OR target_asset_id=$2)) SELECT l.id,l.version,l.source_asset_id,l.target_asset_id,l.type_id,l.provenance_kind,l.relationship_json->'provenance'->>'confidence',l.valid_from,l.valid_until,a.id,a.name,a.type,count(*) OVER() FROM latest l JOIN assets a ON a.organization_id=l.organization_id AND a.id=CASE WHEN l.source_asset_id=$2 THEN l.target_asset_id ELSE l.source_asset_id END WHERE l.rn=1 AND l.valid_from<=$3 AND (l.valid_until IS NULL OR l.valid_until>$3) ORDER BY l.type_id,l.id LIMIT 101`, organizationID, assetID, now.UTC())
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var x dashboard.RelationshipSummary
+			var source, target string
+			var until sql.NullTime
+			if err := rows.Scan(&x.ID, &x.Version, &source, &target, &x.TypeID, &x.ProvenanceKind, &x.ProvenanceConfidence, &x.ValidFrom, &until, &x.RelatedAssetID, &x.RelatedAssetName, &x.RelatedAssetType, &result.Total); err != nil {
+				return err
+			}
+			t := types[x.TypeID]
+			if source == assetID {
+				x.Direction = "OUTBOUND"
+				x.Label = t.ForwardLabel
+			} else {
+				x.Direction = "INBOUND"
+				x.Label = t.InverseLabel
+			}
+			x.ValidFrom = x.ValidFrom.UTC()
+			if until.Valid {
+				v := until.Time.UTC()
+				x.ValidUntil = &v
+			}
+			result.Items = append(result.Items, x)
+		}
+		if result.Total > 100 {
+			result.Truncated = true
+			result.Items = result.Items[:100]
+		}
+		return rows.Err()
+	})
+	if err != nil {
+		return dashboard.RelationshipPage{}, err
+	}
+	return result, nil
+}
+
+func (s *Store) ListDashboardAudit(ctx context.Context, organizationID string, now time.Time) (dashboard.AuditPage, error) {
+	if validateOrganizationID(organizationID) != nil || now.IsZero() {
+		return dashboard.AuditPage{}, dashboard.ErrInvalidQuery
+	}
+	result := dashboard.AuditPage{SchemaVersion: dashboard.SchemaVersion, SnapshotAt: now.UTC(), Items: []dashboard.AuditSummary{}}
+	err := s.withTenantTx(ctx, organizationID, sql.LevelRepeatableRead, func(tx *sql.Tx) error {
+		rows, err := tx.QueryContext(ctx, `SELECT sequence,occurred_at,actor_type,action,object_type,object_id,count(*) OVER() FROM audit_events WHERE organization_id=$1 ORDER BY sequence DESC LIMIT 101`, organizationID)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var x dashboard.AuditSummary
+			if err := rows.Scan(&x.Sequence, &x.OccurredAt, &x.ActorType, &x.Action, &x.ObjectType, &x.ObjectID, &result.Total); err != nil {
+				return err
+			}
+			x.OccurredAt = x.OccurredAt.UTC()
+			result.Items = append(result.Items, x)
+		}
+		if result.Total > 100 {
+			result.Truncated = true
+			result.Items = result.Items[:100]
+		}
+		return rows.Err()
+	})
+	if err != nil {
+		return dashboard.AuditPage{}, err
+	}
+	return result, nil
 }

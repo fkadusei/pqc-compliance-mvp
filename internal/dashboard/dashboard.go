@@ -158,6 +158,44 @@ type EvidenceComparison struct {
 	StandardsChanged      bool                 `json:"standards_changed"`
 }
 
+type RelationshipSummary struct {
+	ID                   string     `json:"id"`
+	Version              int64      `json:"version"`
+	Direction            string     `json:"direction"`
+	TypeID               string     `json:"type_id"`
+	Label                string     `json:"label"`
+	RelatedAssetID       string     `json:"related_asset_id"`
+	RelatedAssetName     string     `json:"related_asset_name"`
+	RelatedAssetType     string     `json:"related_asset_type"`
+	ProvenanceKind       string     `json:"provenance_kind"`
+	ProvenanceConfidence string     `json:"provenance_confidence"`
+	ValidFrom            time.Time  `json:"valid_from"`
+	ValidUntil           *time.Time `json:"valid_until,omitempty"`
+}
+type RelationshipPage struct {
+	SchemaVersion string                `json:"schema_version"`
+	SnapshotAt    time.Time             `json:"snapshot_at"`
+	AssetID       string                `json:"asset_id"`
+	Total         int                   `json:"total"`
+	Truncated     bool                  `json:"truncated"`
+	Items         []RelationshipSummary `json:"items"`
+}
+type AuditSummary struct {
+	Sequence   int64     `json:"sequence"`
+	OccurredAt time.Time `json:"occurred_at"`
+	ActorType  string    `json:"actor_type"`
+	Action     string    `json:"action"`
+	ObjectType string    `json:"object_type"`
+	ObjectID   string    `json:"object_id"`
+}
+type AuditPage struct {
+	SchemaVersion string         `json:"schema_version"`
+	SnapshotAt    time.Time      `json:"snapshot_at"`
+	Total         int            `json:"total"`
+	Truncated     bool           `json:"truncated"`
+	Items         []AuditSummary `json:"items"`
+}
+
 func ValidStatus(status model.Status) bool {
 	return status == model.Red || status == model.Yellow || status == model.Green || status == model.Gray
 }

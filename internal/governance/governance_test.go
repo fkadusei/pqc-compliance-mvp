@@ -114,6 +114,9 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V61.html",
 		"docs/CURRENT_ARCHITECTURE_V62.html",
 		"docs/CURRENT_ARCHITECTURE_V63.html",
+		"docs/CURRENT_ARCHITECTURE_V64.html",
+		"docs/schema/dashboard-relationship-page.schema.json",
+		"docs/schema/dashboard-audit-page.schema.json",
 		"docs/schema/dashboard-asset-detail.schema.json",
 		"docs/PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		"docs/adr/0058-versioned-governance-and-drift-control.md",
@@ -280,15 +283,15 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-044` now includes bounded inventory, posture/provenance detail, sanitized findings/CBOM, and maximum-100 immutable evidence history",
-		"**Immediate next slice:** add bounded asset relationships and audit summaries",
+		"**Current development edge:** `PQC-044` now includes inventory, posture/provenance, sanitized findings/CBOM, immutable history/comparison, direct one-hop relationships and minimized audit summaries",
+		"**Immediate next slice:** review remaining `PQC-044` filter/detail-limit gaps",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V63.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V63.html", architecture,
-		"IMMUTABLE EVIDENCE HISTORY AND POSTURE COMPARISON BUILT", "NON_EQUIVALENT_ACQUISITION",
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V64.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V64.html", architecture,
+		"BOUNDED RELATIONSHIPS AND AUDIT SUMMARIES BUILT", "current direct one-hop edges",
 		"Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
@@ -303,7 +306,7 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 		"Continuous-discovery HMAC ingress, immutable observations/intents, governed dispatch, bounded recovery, and duplicate suppression",
 		"Authenticated GitHub repository collector runner",
 		"Split Kubernetes and OpenShift-compatible Helm charts",
-		"ADR 0103 now supplies inventory, posture/provenance detail, sanitized findings/CBOM",
+		"ADR 0103 now supplies bounded inventory, posture/provenance detail, sanitized findings/CBOM",
 	)
 }
 
@@ -330,14 +333,14 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"Native scan flow",
 		"Imported evidence flow",
 		"Current status",
-		"ADR 0103 now supplies inventory, posture/provenance detail, sanitized findings/CBOM",
+		"ADR 0103 now supplies bounded inventory, posture/provenance detail, sanitized findings/CBOM",
 		"A provider event is not job authority.",
 		"Authenticated single-cycle discovery controller with tenant/digest verification",
 		"Split strict-schema charts built; live platform qualification remains",
 		"built and locally qualified through migration 018",
 		"Authenticated GitHub repository collector runner with server-selected authority, exact broker redemption, provenance, bounded egress and immutable closed coverage",
 		"Retain approved live Vault/GitHub secret rotation, revocation, denial, HA and external audit-correlation evidence",
-		"Add bounded asset relationships and audit summaries",
+		"Review remaining PQC-044 filter/detail-limit gaps",
 		`[&quot;ArrowRight&quot;, &quot;ArrowLeft&quot;, &quot;Home&quot;, &quot;End&quot;]`,
 	)
 	forbidText(t, name, architecture,
@@ -354,7 +357,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V63.html",
+			"CURRENT_ARCHITECTURE_V64.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}

@@ -1,5 +1,7 @@
 # Authenticated control-plane API development
 
+`GET /v1/dashboard/assets/{asset_id}/relationships` returns at most 100 current direct edges with direction, catalog label, related asset, provenance confidence and validity; it excludes attributes and recursive traversal. `GET /v1/dashboard/audit` returns at most 100 recent organization events with exact total/truncation but no raw details or actor identifier.
+
 `GET /v1/dashboard/assets/{asset_id}/history` returns at most 100 immutable native/import evidence summaries in descending chronology. `GET /v1/dashboard/assets/{asset_id}/history/compare` requires exact baseline/current source kinds and IDs from that asset. Reversed chronology and missing/substituted entries fail closed; native/import comparisons return `NON_EQUIVALENT_ACQUISITION` and never claim comparable coverage.
 
 ## Dashboard inventory query

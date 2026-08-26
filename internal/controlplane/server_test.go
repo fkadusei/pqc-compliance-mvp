@@ -48,6 +48,10 @@ type fakeStore struct {
 	dashboardHistoryErr         error
 	dashboardComparison         dashboard.EvidenceComparison
 	dashboardComparisonErr      error
+	dashboardRelationships      dashboard.RelationshipPage
+	dashboardRelationshipsErr   error
+	dashboardAudit              dashboard.AuditPage
+	dashboardAuditErr           error
 	attributeOrg                string
 	attributeActor              string
 	registeredAttribute         assetgraph.AttributeSet
@@ -239,6 +243,12 @@ func (f *fakeStore) ListDashboardAssetHistory(_ context.Context, _, _ string, _ 
 }
 func (f *fakeStore) CompareDashboardEvidence(_ context.Context, _, _ string, _ dashboard.EvidenceRef, _ dashboard.EvidenceRef, _ time.Time) (dashboard.EvidenceComparison, error) {
 	return f.dashboardComparison, f.dashboardComparisonErr
+}
+func (f *fakeStore) ListDashboardAssetRelationships(_ context.Context, _, _ string, _ time.Time) (dashboard.RelationshipPage, error) {
+	return f.dashboardRelationships, f.dashboardRelationshipsErr
+}
+func (f *fakeStore) ListDashboardAudit(_ context.Context, _ string, _ time.Time) (dashboard.AuditPage, error) {
+	return f.dashboardAudit, f.dashboardAuditErr
 }
 func (f *fakeStore) RegisterAssetAttributeSet(_ context.Context, organizationID, actorID string, set assetgraph.AttributeSet) (assetgraph.AttributeSetRecord, error) {
 	f.attributeOrg, f.attributeActor, f.registeredAttribute = organizationID, actorID, set
@@ -609,6 +619,22 @@ func TestDashboardHistoryComparisonRejectsAmbiguousQueries(t *testing.T) {
 		if response.Code != http.StatusBadRequest {
 			t.Fatalf("path=%s status=%d body=%s", path, response.Code, response.Body.String())
 		}
+	}
+}
+
+func TestDashboardRelationshipsAndAuditRemainBounded(t *testing.T) {
+	api := newTestAPI(t)
+	api.store.dashboardRelationships = dashboard.RelationshipPage{SchemaVersion: dashboard.SchemaVersion, AssetID: "payments", Items: []dashboard.RelationshipSummary{{ID: "rel-1", Direction: "OUTBOUND", TypeID: "calls", Label: "calls", RelatedAssetID: "identity"}}}
+	api.store.dashboardAudit = dashboard.AuditPage{SchemaVersion: dashboard.SchemaVersion, Items: []dashboard.AuditSummary{{Sequence: 1, Action: "asset.upserted", ObjectType: "asset", ObjectID: "payments"}}}
+	for _, path := range []string{"/v1/dashboard/assets/payments/relationships", "/v1/dashboard/audit"} {
+		r := performGET(t, api.server, path, api.adminToken)
+		if r.Code != http.StatusOK || strings.Contains(r.Body.String(), "details") || strings.Contains(r.Body.String(), "actor_id") {
+			t.Fatalf("path=%s status=%d body=%s", path, r.Code, r.Body.String())
+		}
+	}
+	r := performGET(t, api.server, "/v1/dashboard/audit?details=true", api.adminToken)
+	if r.Code != http.StatusBadRequest {
+		t.Fatalf("audit query status=%d", r.Code)
 	}
 }
 

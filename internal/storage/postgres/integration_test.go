@@ -148,6 +148,18 @@ func TestPostgresControlPlaneLifecycle(t *testing.T) {
 	if _, err := store.GetAssetRelationship(ctx, "other-"+organizationID, relationship.ID, 1); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("cross-tenant relationship read error=%v", err)
 	}
+	relationships, err := store.ListDashboardAssetRelationships(ctx, organizationID, job.Asset.ID, inputTime.Add(time.Minute))
+	if err != nil || len(relationships.Items) != 1 || relationships.Items[0].Direction != "OUTBOUND" || relationships.Items[0].RelatedAssetID != identityAsset.ID || relationships.Items[0].Label == "" {
+		t.Fatalf("dashboard relationships=%+v error=%v", relationships, err)
+	}
+	inverse, err := store.ListDashboardAssetRelationships(ctx, organizationID, identityAsset.ID, inputTime.Add(time.Minute))
+	if err != nil || len(inverse.Items) != 1 || inverse.Items[0].Direction != "INBOUND" || inverse.Items[0].RelatedAssetID != job.Asset.ID {
+		t.Fatalf("dashboard inverse relationships=%+v error=%v", inverse, err)
+	}
+	auditPage, err := store.ListDashboardAudit(ctx, organizationID, inputTime.Add(time.Minute))
+	if err != nil || auditPage.Total < 1 || len(auditPage.Items) < 1 {
+		t.Fatalf("dashboard audit=%+v error=%v", auditPage, err)
+	}
 	profile := integrationPolicyProfile(organizationID, inputTime)
 	profileRecord, err := store.RegisterPolicyProfile(ctx, organizationID, "user-001", profile)
 	if err != nil {
