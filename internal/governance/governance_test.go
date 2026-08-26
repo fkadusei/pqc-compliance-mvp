@@ -112,6 +112,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V59.html",
 		"docs/CURRENT_ARCHITECTURE_V60.html",
 		"docs/CURRENT_ARCHITECTURE_V61.html",
+		"docs/CURRENT_ARCHITECTURE_V62.html",
 		"docs/schema/dashboard-asset-detail.schema.json",
 		"docs/PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		"docs/adr/0058-versioned-governance-and-drift-control.md",
@@ -278,16 +279,15 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-044` inventory and asset detail are built and Docker-PostgreSQL qualified",
-		"**Immediate next slice:** add bounded findings, CBOM and immutable scan history/comparison projections",
+		"**Current development edge:** `PQC-044` inventory, asset posture/provenance detail and sanitized findings/CBOM artifacts are built",
+		"**Immediate next slice:** add immutable scan history and comparison projections",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V61.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V61.html", architecture,
-		"AUTHORITATIVE ASSET POSTURE AND PROVENANCE DETAIL BUILT",
-		"Asset detail", "Server posture", "Provenance",
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V62.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V62.html", architecture,
+		"BOUNDED FINDINGS AND CBOM PROJECTION BUILT", "maximum-100 findings and CBOM summaries",
 		"Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
@@ -354,7 +354,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V61.html",
+			"CURRENT_ARCHITECTURE_V62.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}

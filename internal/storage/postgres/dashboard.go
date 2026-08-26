@@ -189,3 +189,56 @@ func summarizeDashboardCoverage(coverage model.Coverage, issueCount int, complet
 		CertificatesDiscovered: coverage.CertificatesDiscovered, CertificatesAnalyzed: coverage.CertificatesAnalyzed,
 		CertificatesFailed: coverage.CertificatesFailed}
 }
+
+func (s *Store) GetDashboardAssetArtifacts(ctx context.Context, organizationID, assetID string, now time.Time) (dashboard.AssetArtifacts, error) {
+	if err := validateOrganizationID(organizationID); err != nil || !assetIDPattern.MatchString(assetID) || now.IsZero() {
+		return dashboard.AssetArtifacts{}, dashboard.ErrInvalidQuery
+	}
+	result := dashboard.AssetArtifacts{SchemaVersion: dashboard.SchemaVersion, SnapshotAt: now.UTC(), AssetID: assetID, Findings: []dashboard.FindingSummary{}, CBOM: []dashboard.ComponentSummary{}}
+	err := s.withTenantTx(ctx, organizationID, sql.LevelRepeatableRead, func(tx *sql.Tx) error {
+		if err := requireAsset(ctx, tx, organizationID, assetID); err != nil {
+			return err
+		}
+		var document []byte
+		err := tx.QueryRowContext(ctx, `SELECT source_kind,evidence_id,document FROM (
+			SELECT 'NATIVE_SIGNED_SCAN'::text source_kind,sr.job_id evidence_id,sr.accepted_at observed_at,sr.report_json document
+			FROM scan_results sr JOIN scan_jobs sj ON sj.organization_id=sr.organization_id AND sj.id=sr.job_id WHERE sr.organization_id=$1 AND sj.asset_id=$2
+			UNION ALL SELECT 'EXTERNAL_EVIDENCE_IMPORT',ei.import_id,ei.collected_at,ei.normalized_json FROM evidence_imports ei WHERE ei.organization_id=$1 AND ei.asset_id=$2
+		) evidence ORDER BY observed_at DESC,evidence_id DESC LIMIT 1`, organizationID, assetID).Scan(&result.SourceKind, &result.EvidenceID, &document)
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("get dashboard artifacts: %w", err)
+		}
+		var findings []model.Finding
+		var components []model.Component
+		if result.SourceKind == "NATIVE_SIGNED_SCAN" {
+			var report model.Report
+			if json.Unmarshal(document, &report) != nil {
+				return fmt.Errorf("get dashboard artifacts: invalid native evidence")
+			}
+			findings, components = report.Findings, report.CBOM
+		} else {
+			var batch evidence.Batch
+			if json.Unmarshal(document, &batch) != nil || evidence.ValidateBatch(batch) != nil {
+				return fmt.Errorf("get dashboard artifacts: invalid import")
+			}
+			findings, components = batch.Findings, batch.CBOM
+		}
+		result.FindingTotal, result.CBOMTotal = len(findings), len(components)
+		result.FindingsTruncated, result.CBOMTruncated = len(findings) > 100, len(components) > 100
+		for _, f := range findings[:min(len(findings), 100)] {
+			result.Findings = append(result.Findings, dashboard.FindingSummary{ID: f.ID, RuleID: f.RuleID, Category: f.Category, Algorithm: f.Algorithm, Use: f.Use, Status: f.Status, Confidence: f.Confidence})
+		}
+		for _, c := range components[:min(len(components), 100)] {
+			algorithms := append([]string(nil), c.Algorithms...)
+			result.CBOM = append(result.CBOM, dashboard.ComponentSummary{Name: c.Name, Type: c.Type, Algorithms: algorithms, Version: c.Version, Ecosystem: c.Ecosystem})
+		}
+		return nil
+	})
+	if err != nil {
+		return dashboard.AssetArtifacts{}, err
+	}
+	return result, nil
+}

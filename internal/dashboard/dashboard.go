@@ -94,6 +94,36 @@ type AssetDetail struct {
 	LatestEvidence *EvidenceSummary `json:"latest_evidence,omitempty"`
 }
 
+type FindingSummary struct {
+	ID         string       `json:"id"`
+	RuleID     string       `json:"rule_id"`
+	Category   string       `json:"category"`
+	Algorithm  string       `json:"algorithm"`
+	Use        string       `json:"use,omitempty"`
+	Status     model.Status `json:"status"`
+	Confidence string       `json:"confidence"`
+}
+type ComponentSummary struct {
+	Name       string   `json:"name"`
+	Type       string   `json:"type"`
+	Algorithms []string `json:"algorithms"`
+	Version    string   `json:"version,omitempty"`
+	Ecosystem  string   `json:"ecosystem,omitempty"`
+}
+type AssetArtifacts struct {
+	SchemaVersion     string             `json:"schema_version"`
+	SnapshotAt        time.Time          `json:"snapshot_at"`
+	AssetID           string             `json:"asset_id"`
+	SourceKind        string             `json:"source_kind,omitempty"`
+	EvidenceID        string             `json:"evidence_id,omitempty"`
+	FindingTotal      int                `json:"finding_total"`
+	FindingsTruncated bool               `json:"findings_truncated"`
+	Findings          []FindingSummary   `json:"findings"`
+	CBOMTotal         int                `json:"cbom_total"`
+	CBOMTruncated     bool               `json:"cbom_truncated"`
+	CBOM              []ComponentSummary `json:"cbom"`
+}
+
 func ValidStatus(status model.Status) bool {
 	return status == model.Red || status == model.Yellow || status == model.Green || status == model.Gray
 }
