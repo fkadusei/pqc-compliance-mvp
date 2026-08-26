@@ -26,7 +26,7 @@ flowchart LR
   CP --> NT["Audited notification service"]
 ```
 
-ADR 0104 selects one future matched `pqcscan-web` artifact containing a static React/TypeScript/Vite UI and Go BFF. The customer/vendor gateway provides edge controls but does not become tenant/role authority. The BFF is the confidential OIDC client, keeps tokens behind server custody, creates opaque browser sessions and forwards only allowlisted API operations. SAML normally federates through an approved identity broker. The browser never receives OAuth/repository credentials, connects to PostgreSQL, clones source, probes arbitrary targets, calculates posture or executes the scanner. The API process does not scan untrusted content. Workers run the same Go engine used by the local CLI. This frontend/session architecture is selected documentation, not implemented capability.
+ADR 0104 selects one future matched `pqcscan-web` artifact containing a static React/TypeScript/Vite UI and Go BFF. `PQC-043A` now builds the provider-neutral session/custody/identity/gateway/role contract and exact no-fallback selection, but not the BFF listener or providers. The customer/vendor gateway provides edge controls but does not become tenant/role authority. The BFF is the confidential OIDC client, keeps tokens behind server custody, creates opaque browser sessions and forwards only allowlisted API operations. SAML normally federates through an approved identity broker. The browser never receives OAuth/repository credentials, connects to PostgreSQL, clones source, probes arbitrary targets, calculates posture or executes the scanner. The API process does not scan untrusted content. Workers run the same Go engine used by the local CLI.
 
 ## Deployment profiles
 
