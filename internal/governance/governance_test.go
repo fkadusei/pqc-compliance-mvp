@@ -588,7 +588,8 @@ func TestAWSKMSGitHubAppSigningDocumentationContract(t *testing.T) {
 	requireText(t, "docs/adr/0096-worker-credential-broker-release-and-admission.md", workerBrokerReleaseADR,
 		"Worker credential-broker OCI release and exact admission",
 		"ghcr.io/fkadusei/pqcscan-credential-broker", "release-worker-broker-image.yml",
-		"pqcscan.workload.role=credential-broker", "v0.39.0", "locally executed under ADR 0100 evaluation controls",
+		"pqcscan.workload.role=credential-broker", "v0.39.0", "Protected v0.41.0", "Current chart 0.5.1",
+		"sha256:1b7b4bbaa42b47d8463cb60fc2aa0e07d174db9eda4f1ab07e6d4080eb88da3f",
 		"Image admission proves only release provenance", "separate worker and broker UIDs",
 		"does not place the broker beside the worker",
 	)
@@ -611,7 +612,7 @@ func TestAWSKMSGitHubAppSigningDocumentationContract(t *testing.T) {
 	requireText(t, "docs/adr/0099-worker-node-generated-certificate-packaging.md", workerIdentityADR,
 		"Worker node-generated certificate packaging", "chart 0.4.0", "certManagerCSI",
 		"secretsStore", "distinct client and broker-server issuer names", "creates no Issuer",
-		"current chart 0.4.1", "exact v0.40.0 pair now executes locally",
+		"Current chart 0.5.1", "exact v0.41.0 pair", "no-remount enrollment/CRL updates",
 	)
 	workerExecutionADR := readFile(t, root, "docs/adr/0100-controlled-released-worker-pair-execution.md")
 	requireText(t, "docs/adr/0100-controlled-released-worker-pair-execution.md", workerExecutionADR,

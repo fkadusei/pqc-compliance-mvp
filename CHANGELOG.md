@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reconciled the remaining current-state container references with protected v0.41.0, chart 0.5.1 and ADR 0102 while preserving v0.40.0 as historical evidence only. No implementation or qualification boundary changed.
+
 - Published protected v0.41.0 from merged commit `2747788c…`, independently verified exact worker digest `cf2ae750…` and broker digest `1b7b4bba…`, confirmed Linux AMD64/ARM64 with SPDX 2.3 and BuildKit SLSA provenance, and pinned both in chart 0.5.1.
 - Locally qualified the exact pair on Docker Desktop with same-image runtime init, node-generated identity, mTLS role/tenant denial, no-remount enrollment and Vault-signed CRL updates, lower-CRL rollback closure, broker restart/outage recovery, fresh worker enrollment without broker remount, zero provider calls, secret-safe output and complete cleanup. This is evaluation evidence, not production qualification; the immediate product edge moves to dashboard query APIs.
 

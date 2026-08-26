@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted as built and locally qualified through ADR 0100. Worker chart 0.4.0 first added the closed `certManagerCSI` identity mode; current chart 0.4.1 retains it and fixes stable configuration/public-trust file mounts. The exact v0.40.0 pair now executes locally under evaluation controls. OpenShift and production qualification remain open.
+Accepted as built and locally qualified through ADR 0102. Worker chart 0.4.0 first added the closed `certManagerCSI` identity mode. Current chart 0.5.1 retains it, pins the exact v0.41.0 pair and uses strict updateable public-trust directory mounts. Same-image runtime init and no-remount enrollment/CRL updates execute locally under evaluation controls. OpenShift and production qualification remain open.
 
 ## Context
 
