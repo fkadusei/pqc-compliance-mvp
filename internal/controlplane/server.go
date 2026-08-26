@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/example/pqcscan/internal/assetgraph"
+	"github.com/example/pqcscan/internal/dashboard"
 	"github.com/example/pqcscan/internal/discovery"
 	"github.com/example/pqcscan/internal/dispatch"
 	"github.com/example/pqcscan/internal/evidence"
@@ -31,6 +32,7 @@ const defaultMaxBodyBytes int64 = 2 << 20
 type Store interface {
 	UpsertAsset(context.Context, string, string, execution.AssetContext) error
 	GetAsset(context.Context, string, string) (execution.AssetContext, error)
+	ListDashboardAssets(context.Context, string, dashboard.AssetQuery, time.Time) (dashboard.AssetPage, error)
 	RegisterAssetAttributeSet(context.Context, string, string, assetgraph.AttributeSet) (assetgraph.AttributeSetRecord, error)
 	GetAssetAttributeSet(context.Context, string, string, int64) (assetgraph.AttributeSetRecord, error)
 	RegisterAssetRelationship(context.Context, string, string, assetgraph.Relationship) (assetgraph.RelationshipRecord, error)
@@ -134,6 +136,7 @@ func NewServer(config Config) (*Server, error) {
 		mux.Handle("POST /v1/discovery/providers/{provider}/{hook_id}", config.DiscoveryHandler)
 	}
 	mux.Handle("PUT /v1/assets/{asset_id}", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.upsertAsset)))
+	mux.Handle("GET /v1/dashboard/assets", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.listDashboardAssets)))
 	mux.Handle("POST /v1/assets/{asset_id}/attribute-sets", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.registerAssetAttributeSet)))
 	mux.Handle("GET /v1/assets/{asset_id}/attribute-sets/{version}", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.getAssetAttributeSet)))
 	mux.Handle("GET /v1/asset-relationship-types", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.getAssetRelationshipTypes)))
@@ -183,6 +186,51 @@ func NewServer(config Config) (*Server, error) {
 
 func (s *Server) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
 	s.handler.ServeHTTP(writer, request)
+}
+
+func (s *Server) listDashboardAssets(writer http.ResponseWriter, request *http.Request) {
+	principal := principalFrom(request)
+	if principal.OrganizationID == "" {
+		writeAPIError(writer, request, http.StatusUnauthorized, "unauthenticated", "valid authentication is required")
+		return
+	}
+	query, err := parseDashboardAssetQuery(request)
+	if err != nil {
+		writeAPIError(writer, request, http.StatusBadRequest, "invalid_query", "dashboard query is invalid")
+		return
+	}
+	page, err := s.store.ListDashboardAssets(request.Context(), principal.OrganizationID, query, s.clock().UTC())
+	if errors.Is(err, dashboard.ErrInvalidQuery) {
+		writeAPIError(writer, request, http.StatusBadRequest, "invalid_query", "dashboard query is invalid")
+		return
+	}
+	if errors.Is(err, dashboard.ErrSnapshotStale) {
+		writeAPIError(writer, request, http.StatusConflict, "stale_snapshot", "dashboard snapshot changed; restart pagination")
+		return
+	}
+	if err != nil {
+		writeAPIError(writer, request, http.StatusInternalServerError, "internal_error", "the request could not be completed")
+		return
+	}
+	writeJSON(writer, http.StatusOK, page)
+}
+
+func parseDashboardAssetQuery(request *http.Request) (dashboard.AssetQuery, error) {
+	values := request.URL.Query()
+	for key, entries := range values {
+		if (key != "limit" && key != "cursor") || len(entries) != 1 {
+			return dashboard.AssetQuery{}, dashboard.ErrInvalidQuery
+		}
+	}
+	query := dashboard.AssetQuery{Limit: dashboard.DefaultLimit, Cursor: values.Get("cursor")}
+	if raw := values.Get("limit"); raw != "" {
+		limit, err := strconv.Atoi(raw)
+		if err != nil || limit < 1 || limit > dashboard.MaximumLimit || strconv.Itoa(limit) != raw {
+			return dashboard.AssetQuery{}, dashboard.ErrInvalidQuery
+		}
+		query.Limit = limit
+	}
+	return query, nil
 }
 
 type principalContextKey struct{}

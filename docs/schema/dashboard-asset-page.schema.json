@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pqcscan.example/schemas/dashboard-asset-page-1.0.0.json",
+  "title": "PQCScan dashboard asset page",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "snapshot_at", "items"],
+  "properties": {
+    "schema_version": {"const": "1.0.0"},
+    "snapshot_at": {"type": "string", "format": "date-time"},
+    "items": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "type", "platform", "owner", "updated_at"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"},
+          "name": {"type": "string", "minLength": 1, "maxLength": 256},
+          "type": {"enum": ["repository", "tls-endpoint"]},
+          "platform": {"type": "string", "minLength": 1, "maxLength": 128},
+          "owner": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name"],
+            "properties": {
+              "name": {"type": "string", "minLength": 1, "maxLength": 256},
+              "team": {"type": "string", "maxLength": 256}
+            }
+          },
+          "updated_at": {"type": "string", "format": "date-time"}
+        }
+      }
+    },
+    "next_cursor": {"type": "string", "minLength": 1, "maxLength": 2048}
+  }
+}

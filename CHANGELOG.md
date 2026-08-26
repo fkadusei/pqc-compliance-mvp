@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added ADR 0103 and the first `PQC-044` vertical slice: `GET /v1/dashboard/assets` returns a versioned, minimized, tenant-scoped asset inventory with fixed ordering, bounded keyset cursor pagination and stale-snapshot closure. Owner email, posture, evidence, findings, CBOM, relationships, audit and mutations remain excluded. Added a non-authoritative dashboard reference review that retains useful presentation ideas while rejecting browser policy/scoring, local asset persistence and unbounded graphs.
+
 - Reconciled the remaining current-state container references with protected v0.41.0, chart 0.5.1 and ADR 0102 while preserving v0.40.0 as historical evidence only. No implementation or qualification boundary changed.
 
 - Published protected v0.41.0 from merged commit `2747788c…`, independently verified exact worker digest `cf2ae750…` and broker digest `1b7b4bba…`, confirmed Linux AMD64/ARM64 with SPDX 2.3 and BuildKit SLSA provenance, and pinned both in chart 0.5.1.

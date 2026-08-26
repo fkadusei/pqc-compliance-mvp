@@ -292,6 +292,10 @@ Invalid CLI input and output failures are fatal. Individual unreadable files bec
 
 Hosted jobs default to `metadata-only`, whose maximum snippet length is zero. An explicit `bounded` policy permits 1–160 bytes after detector redaction. This transport policy can reduce evidence further but can never authorize private-key material. Workers must apply it before upload.
 
+## Dashboard read projection
+
+`internal/dashboard` owns schema 1.0.0 DTOs and strict cursor parsing. `internal/storage/postgres/dashboard.go` performs one repeatable-read, forced-RLS keyset query ordered by `lower(name), id`. Cursor snapshots expire after fifteen minutes; any later asset update produces `dashboard.ErrSnapshotStale` rather than a mixed page. `GET /v1/dashboard/assets` accepts only one `limit` and one `cursor`, returns fixed error codes, and requires the existing organization-administrator user role. The first projection intentionally excludes email, directory identity, posture, evidence, findings, CBOM, history, relationships, audit and mutations. See ADR 0103 and [dashboard asset page schema](schema/dashboard-asset-page.schema.json).
+
 ## Testing strategy
 
 The planned frontend workstream (`PQC-042`–`PQC-050`) must select its implementation stack through an ADR before code is scaffolded. Its contract is API-only: generated clients consume strict authenticated DTOs and pagination; server responses remain authoritative for tenant, actor, role, readiness, coverage, provenance and audit. A browser-side model may format and filter already-authorized data but cannot contain a policy evaluator, accept direct database credentials, retain provider/bearer credentials in local storage, execute target-controlled HTML, or manufacture scan/network authority. A mocked-API prototype remains evaluation only until production OIDC/SAML sessions and the required read/query projections exist.

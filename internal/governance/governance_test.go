@@ -110,6 +110,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V57.html",
 		"docs/CURRENT_ARCHITECTURE_V58.html",
 		"docs/CURRENT_ARCHITECTURE_V59.html",
+		"docs/CURRENT_ARCHITECTURE_V60.html",
 		"docs/PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		"docs/adr/0058-versioned-governance-and-drift-control.md",
 		"docs/adr/0059-governed-scan-intent-dispatch.md",
@@ -144,6 +145,11 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/adr/0100-controlled-released-worker-pair-execution.md",
 		"docs/adr/0101-runtime-preparation-and-continuous-broker-trust-projection.md",
 		"docs/adr/0102-matching-runtime-release-and-atomic-public-trust-mount.md",
+		"docs/adr/0103-bounded-dashboard-read-projections.md",
+		"docs/DASHBOARD_REFERENCE_REVIEW.md",
+		"docs/schema/dashboard-asset-page.schema.json",
+		"internal/dashboard/dashboard.go",
+		"internal/storage/postgres/dashboard.go",
 		"docs/schema/broker-trust-bundle.schema.json",
 		"docs/schema/broker-trust-projection-plan.schema.json",
 		"internal/runtimeprep/runtime.go",
@@ -270,19 +276,19 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** protected v0.41.0 and chart 0.5.1 pin the exact signed runtime/trust pair",
-		"**Immediate next slice:** build strict authenticated tenant-scoped portfolio and asset-detail query projections",
+		"**Current development edge:** the first `PQC-044` slice is built and Docker-PostgreSQL qualified",
+		"**Immediate next slice:** add authoritative asset detail plus separate PQC/classical/standards posture",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V59.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V59.html", architecture,
-		"EXACT V0.41.0 RUNTIME/TRUST PAIR LOCALLY QUALIFIED",
-		"Signed release",
-		"Chart 0.5.1",
-		"Disposable live gate",
-		"next: bounded tenant-scoped dashboard query APIs",
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V60.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V60.html", architecture,
+		"BOUNDED DASHBOARD INVENTORY QUERY BUILT",
+		"Authenticated API",
+		"Bounded projection",
+		"PostgreSQL evidence",
+		"future generated dashboard client",
 		"Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
@@ -298,7 +304,7 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 		"Authenticated GitHub repository collector runner",
 		"Split Kubernetes and OpenShift-compatible Helm charts",
 		"Protected v0.41.0 and chart 0.5.1 pin the independently verified remote-mTLS worker/broker pair",
-		"Dashboard query APIs are now the immediate product edge",
+		"ADR 0103 now adds the first authenticated, forced-RLS, bounded dashboard inventory page",
 	)
 }
 
@@ -325,14 +331,14 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"Native scan flow",
 		"Imported evidence flow",
 		"Current status",
-		"Dashboard query APIs are now the immediate product edge",
+		"ADR 0103 now adds the first authenticated, forced-RLS, bounded dashboard inventory page",
 		"A provider event is not job authority.",
 		"Authenticated single-cycle discovery controller with tenant/digest verification",
 		"Split strict-schema charts built; live platform qualification remains",
 		"built and locally qualified through migration 018",
 		"Authenticated GitHub repository collector runner with server-selected authority, exact broker redemption, provenance, bounded egress and immutable closed coverage",
 		"Retain approved live Vault/GitHub secret rotation, revocation, denial, HA and external audit-correlation evidence",
-		"Build strict authenticated tenant-scoped portfolio and asset-detail query APIs",
+		"Add authoritative asset detail plus separate PQC/classical/standards posture",
 		`[&quot;ArrowRight&quot;, &quot;ArrowLeft&quot;, &quot;Home&quot;, &quot;End&quot;]`,
 	)
 	forbidText(t, name, architecture,
@@ -349,7 +355,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V59.html",
+			"CURRENT_ARCHITECTURE_V60.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -634,6 +640,17 @@ func TestAWSKMSGitHubAppSigningDocumentationContract(t *testing.T) {
 		"same non-root identity", "digest defaults are empty", "..data/<same filename>",
 		"arbitrary, renamed, absolute and escaping links fail", "CRL-number and same-number-content rollback checks",
 		"does not provide a monotonic bundle-generation floor", "No new product cryptographic algorithm",
+	)
+	dashboardADR := readFile(t, root, "docs/adr/0103-bounded-dashboard-read-projections.md")
+	requireText(t, "docs/adr/0103-bounded-dashboard-read-projections.md", dashboardADR,
+		"Bounded dashboard read projections", "GET /v1/dashboard/assets", "defaults to 50", "cannot exceed 100",
+		"stale_snapshot", "grants no authority", "Owner email", "No new cryptographic profile",
+	)
+	dashboardReference := readFile(t, root, "docs/DASHBOARD_REFERENCE_REVIEW.md")
+	requireText(t, "docs/DASHBOARD_REFERENCE_REVIEW.md", dashboardReference,
+		"product-design inspiration only", "Patterns worth retaining", "Patterns explicitly rejected",
+		"Browser-side compliance scoring", "Loading, filtering, sorting or graphing an unbounded tenant portfolio",
+		"browser never connects to PostgreSQL",
 	)
 	brokerDeployment := readFile(t, root, "deploy/helm/pqcscan-worker/templates/broker-deployment.yaml")
 	requireText(t, "deploy/helm/pqcscan-worker/templates/broker-deployment.yaml", brokerDeployment,
