@@ -1,5 +1,9 @@
 # Validation Record
 
+## Frontend architecture color-legend correction — 2026-08-26
+
+The Runtime and Delivery card now uses planned gray instead of decorative red. Governance rejects `accent-red` and a standalone red design token in the architecture page so implementation-status decoration cannot be confused with RED cryptographic posture.
+
 ## Version 0.42.0 durable safe web-session metadata — 2026-08-26
 
 Migrations 026/027 and the PostgreSQL store implement `PQC-043B1`: globally unique labelled high-entropy digest location returning organization only, forced-RLS metadata, exact request-digest replay, changed replay conflict, tenant create/load, serializable key-and-custody rotation, revocation-version advancement, secret-free audit and organization cleanup. The schema and migration tests forbid cookie, authorization code, access/refresh/ID token and SAML response columns.

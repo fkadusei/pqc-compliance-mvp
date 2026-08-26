@@ -495,6 +495,7 @@ func TestFrontendArchitectureHTMLStructure(t *testing.T) {
 		}
 	}
 	forbidText(t, name, html, "<script", `src="http`, `href="http`, "Operations & governance", "unsafe-eval is acceptable")
+	forbidText(t, name, html, "accent-red", "--red:")
 	requireText(t, name, html, "@media(max-width:1000px)", "@media(max-width:700px)", "aria-label=\"Architecture sections\"")
 }
 
