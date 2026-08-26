@@ -1,12 +1,12 @@
 # Current project status
 
-**As of:** 2026-08-25
+**As of:** 2026-08-26
 **Source version:** `0.42.0`
 **Implementation baseline:** deterministic scanning/policy, enforced cryptographic-use inventory and source gate, authenticated discovery lifecycle, governed webhook-secret activation/revocation plus concrete Vault KV v2 custody, imported-key AWS KMS GitHub App signer contract, signed image admission, exact enrollment projection, normal mTLS traffic, live CSI renewal, locally qualified API/broker client-certificate revocation, API/PostgreSQL outage recovery, collector-broker process recovery, two-replica rolling identity replacement, and authorized evaluation signer recovery
-**Current development edge:** `PQC-044` now includes inventory, posture/provenance, sanitized findings/CBOM, immutable history/comparison, direct one-hop relationships and minimized audit summaries
-**Immediate next slice:** review remaining `PQC-044` filter/detail-limit gaps and close or explicitly defer them before selecting the frontend stack/session architecture
+**Current development edge:** `PQC-044` bounded dashboard read/query foundation is complete and locally qualified, including closed filters, server aggregates and continuation beyond the 100-record response cap
+**Immediate next slice:** decide the frontend stack and server-side OIDC/SAML session architecture under `PQC-042`/`PQC-043` before scaffolding the first accessible read experience
 
-This file is the canonical plain-language status summary. See [Project charter](PROJECT_CHARTER.md) for status vocabulary, [Current Architecture V64](CURRENT_ARCHITECTURE_V64.html) for the compact synchronized data flow and color legend, [Cryptographic agility](CRYPTO_AGILITY.md) for the algorithm replacement contract, and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html) for the four-view system, native scan, imported evidence, and current-status companion. The [Production Qualification Plan](PRODUCTION_QUALIFICATION_PLAN.md), [Evidence Template](PRODUCTION_QUALIFICATION_EVIDENCE_TEMPLATE.md), and domain runbooks now make future live testing repeatable; they are preparation, not production evidence. V3 through V63 remain historical snapshots.
+This file is the canonical plain-language status summary. See [Project charter](PROJECT_CHARTER.md) for status vocabulary, [Current Architecture V65](CURRENT_ARCHITECTURE_V65.html) for the compact synchronized data flow and color legend, [Cryptographic agility](CRYPTO_AGILITY.md) for the algorithm replacement contract, and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html) for the four-view system, native scan, imported evidence, and current-status companion. The [Production Qualification Plan](PRODUCTION_QUALIFICATION_PLAN.md), [Evidence Template](PRODUCTION_QUALIFICATION_EVIDENCE_TEMPLATE.md), and domain runbooks now make future live testing repeatable; they are preparation, not production evidence. V3 through V64 remain historical snapshots.
 
 ## Built and tested
 
@@ -31,7 +31,7 @@ This file is the canonical plain-language status summary. See [Project charter](
 - Provider-neutral workload-certificate and signing-custody contracts plus AWS and Google Cloud KMS worker-result adapters with cloud-free conformance tests.
 - Keyless signed multi-architecture worker release, SPDX SBOM/provenance, local Cosign v3 admission qualification, fail-closed Kubernetes sandbox/egress baseline, and split Kubernetes/OpenShift-compatible Helm packaging.
 - Native-versus-imported evidence provenance with reviewed PQCScan, SARIF, and CycloneDX normalized import adapters.
-- First bounded dashboard inventory projection under ADR 0103: organization-admin authentication, forced-RLS PostgreSQL, schema 1.0.0 minimized asset/owner/platform DTOs, fixed case-folded name/ID ordering, default 50/maximum 100 pages, strict opaque cursor, fifteen-minute bound and stale-snapshot conflict. No posture, evidence, email, findings, CBOM, relationships, audit or mutation authority is exposed yet.
+- Bounded dashboard read/query foundation under ADR 0103: organization-admin authentication, forced-RLS PostgreSQL, schema-1.1 minimized portfolio posture/provenance, closed type/platform/owner-team/source/three-status filters, fixed name/ID order, server-computed source/visibility/PQC/classical/standards totals with explicit no-evidence buckets, and default-50/maximum-100 resource/snapshot/query/evidence-bound cursor pages for findings, CBOM, immutable history, current one-hop relationships and minimized audit. Exact same-asset comparison can resolve evidence older than the first page. Owner email remains detail-only; report bodies, evidence snippets, locations, semantic facts, remediation, relationship attributes, raw audit details, actor IDs, recursive traversal and mutations remain excluded. Evidence time is exposed, but no ungoverned freshness label is invented.
 - Continuous-discovery authentication/normalization contracts, deterministic `NEW`/`CHANGED`/`UNCHANGED` reconciliation, immutable forced-RLS observations, and atomic immutable `PENDING` intents for `NEW`/`CHANGED`.
 - Append-only governed dispatch configuration, exact repository mapping, current asset/owner and active compatible policy resolution, immutable job/outcome transactions, SHA3-384 duplicate identity, fixed closed rejection, forced RLS, and cloud-free plus Docker-local test coverage.
 - Provider-neutral HTTP ingress with strict GitHub HMAC-SHA-256 authentication, installation/repository mapping, bounded bodies/concurrency, authenticated-only rate quotas, fixed responses, secret-safe counters, and adversarial tests.
@@ -83,23 +83,19 @@ This file is the canonical plain-language status summary. See [Project charter](
 
 ## Active architecture gap
 
-Continuous discovery now has a built provider-authenticated intake, distributed tenant/integration admission, bounded secret-rotation contract, governed dispatch/recovery, separately authenticated controller/collector/brokers, and an exact v0.41 worker/broker pair locally qualified with node-generated identity and no-remount public trust. The active product gap is safe dashboard read access:
-
-1. Add strict server-owned portfolio and asset-detail projections without browser-to-database access.
-2. Preserve authenticated tenant/role authority, deterministic posture, coverage/freshness and native/import provenance in every response.
-3. Bound pagination, sorting, filtering, relationships, fields, result sizes, chronology and stale snapshots before the frontend consumes the APIs.
+Continuous discovery has a built provider-authenticated intake, distributed tenant/integration admission, bounded secret-rotation contract, governed dispatch/recovery, separately authenticated controller/collector/brokers, and an exact v0.41 worker/broker pair locally qualified with node-generated identity and no-remount public trust. The server-owned dashboard read boundary is now complete. The active product gap is selecting and recording the frontend runtime, generated-client boundary and server-side OIDC/SAML session design without introducing browser policy or tenant authority.
 
 ## Next three development slices
 
-1. Dashboard query APIs (`PQC-044`) over authenticated tenant-scoped projections.
-2. Frontend stack/session ADR (`PQC-042`/`PQC-043`).
-3. First accessible portfolio and asset-detail experience (`PQC-045`) with provenance and coverage visible.
+1. Frontend stack ADR (`PQC-042`) covering framework, generated client, design-system boundary and portable packaging.
+2. Server-side OIDC/SAML session architecture (`PQC-043`) with secure cookies, CSRF, revocation and tenant/role derivation.
+3. First accessible portfolio and asset-detail experience (`PQC-045`) with provenance, coverage and no-evidence visible.
 
 Production-worker qualification continues as a separate evidence track and does not block cloud-free dispatcher development.
 
 ## Explicitly deferred
 
-- Organization frontend/dashboard implementation (`PQC-042`–`PQC-050`), owner notification delivery, and directory integration. The architecture, API, security, accessibility, test and packaging work is now planned; no dashboard implementation is built.
+- Organization frontend implementation (`PQC-042`, `PQC-043`, `PQC-045`–`PQC-050`), owner notification delivery, and directory integration. The bounded read API is built and locally qualified; no browser application or production user session is built.
 - Container image, CI/CD, cloud, Kubernetes, CMDB, KMS/HSM, and broader runtime collectors.
 - Signed CryptoDB/policy activation and offline distribution.
 - Enterprise policy lifecycle, deterministic composition/precedence, assignments, expiring exceptions, impact preview, and curated regional/industry packs (`PQC-026`–`PQC-031`).

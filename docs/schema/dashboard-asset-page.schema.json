@@ -1,12 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://pqcscan.example/schemas/dashboard-asset-page-1.0.0.json",
+  "$id": "https://pqcscan.example/schemas/dashboard-asset-page-1.1.0.json",
   "title": "PQCScan dashboard asset page",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema_version", "snapshot_at", "items"],
   "properties": {
-    "schema_version": {"const": "1.0.0"},
+    "schema_version": {"const": "1.1.0"},
     "snapshot_at": {"type": "string", "format": "date-time"},
     "items": {
       "type": "array",
@@ -29,7 +29,21 @@
               "team": {"type": "string", "maxLength": 256}
             }
           },
-          "updated_at": {"type": "string", "format": "date-time"}
+          "updated_at": {"type": "string", "format": "date-time"},
+          "latest_evidence": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["source_kind", "observed_at", "trust", "visibility", "pqc_status", "classical_status", "standards_status"],
+            "properties": {
+              "source_kind": {"enum": ["NATIVE_SIGNED_SCAN", "EXTERNAL_EVIDENCE_IMPORT"]},
+              "observed_at": {"type": "string", "format": "date-time"},
+              "trust": {"enum": ["LEASE_BOUND_HYBRID_SIGNED", "CUSTOMER_ATTESTED"]},
+              "visibility": {"enum": ["COMPLETE", "PARTIAL"]},
+              "pqc_status": {"enum": ["RED", "YELLOW", "GREEN", "GRAY"]},
+              "classical_status": {"enum": ["RED", "YELLOW", "GREEN", "GRAY"]},
+              "standards_status": {"enum": ["RED", "YELLOW", "GREEN", "GRAY"]}
+            }
+          }
         }
       }
     },

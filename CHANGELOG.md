@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Completed the bounded `PQC-044` read/query foundation: inventory schema 1.1.0 exposes minimized latest posture/provenance and closed type/platform/owner-team/source/status filters; cursors bind resource, snapshot, filters, asset and evidence; findings, CBOM, history, one-hop relationships and audit can continue beyond the 100-record response cap; exact history comparison is no longer limited to the first page; and server-computed portfolio counts include explicit no-evidence buckets. No new cryptography, migration, browser authority, raw evidence, recursive traversal or freshness guess was introduced.
 - Added bounded one-hop asset relationship and minimized organization audit projections. Relationship attributes, recursive traversal, raw audit details and actor identifiers remain excluded.
 - Added bounded immutable evidence history and same-asset posture comparison. Native/import chronology remains visible, cross-source comparisons are explicitly non-equivalent, and no raw report or finding body enters the comparison response.
 - Added a bounded dashboard artifacts projection for the latest validated evidence: maximum 100 sanitized findings and CBOM components, explicit totals/truncation and no evidence snippets, paths, semantic facts, remediation text or report payload.

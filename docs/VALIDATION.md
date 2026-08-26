@@ -1,5 +1,15 @@
 # Validation Record
 
+## Version 0.42.0 dashboard query closure — 2026-08-26
+
+The final `PQC-044` slice adds schema-1.1 inventory posture/provenance and closed type/platform/owner-team/source/PQC/classical/standards filters; strict cursors bound to resource, snapshot, filter, asset and evidence; separate paginated findings and CBOM; paginated immutable history, current one-hop relationships and minimized audit; direct exact evidence comparison beyond the first page; and exact tenant-wide source/visibility/three-posture counts with explicit no-evidence buckets.
+
+Unit/API tests cover cursor resource and filter confusion, strict/duplicate/empty/unknown query denial, page limits, role denial, summary/artifact field minimization, and stale-snapshot mapping. Disposable PostgreSQL 17 validation passes tenant-isolated filtered inventory, cursor/filter binding, aggregate conservation, 120-finding and 120-component three-page traversal, cross-resource cursor denial, superseded-evidence stale closure, over-100 history plus exact comparison of an entry beyond the first page, audit continuation, chronology, one-hop direction and forced RLS. `make postgres-test` passed the dashboard, control-plane, governed-dispatch, scheduled-discovery, authenticated-collector and webhook-governance lifecycles serially.
+
+The required release-validation gates also passed: `make test-governance`, `make test-local`, Windows AMD64/ARM64 `make test-platform-builds`, `go vet ./...`, `go mod tidy -diff`, `git diff --check`, JSON parsing for every dashboard schema, and race-enabled dashboard/control-plane/PostgreSQL package tests. No provider-live or production-platform gate applies because this slice adds no provider, deployment or production-qualification claim.
+
+The API remains locally qualified, not production qualified. Production-scale query plans/load/cancellation, OIDC/SAML user sessions, frontend caching/accessibility/security, governed freshness, saved views, free-text search, arbitrary sorting, recursive traversal, raw audit/actor detail and private evidence remain outside this slice.
+
 ## Version 0.42.0 bounded relationship and audit summaries — 2026-08-26
 
 API/race tests cover role enforcement, unknown audit query denial and absence of details/actor IDs. PostgreSQL tests prove outbound/inbound catalog labels, current one-hop validity, related-asset RLS and minimized audit output. Both projections use exact totals and cap returned records at 100.

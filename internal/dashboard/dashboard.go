@@ -15,10 +15,20 @@ import (
 )
 
 const (
-	SchemaVersion      = "1.0.0"
-	DefaultLimit       = 50
-	MaximumLimit       = 100
-	MaximumSnapshotAge = 15 * time.Minute
+	SchemaVersion          = "1.0.0"
+	AssetPageSchemaVersion = "1.1.0"
+	DefaultLimit           = 50
+	MaximumLimit           = 100
+	MaximumSnapshotAge     = 15 * time.Minute
+)
+
+const (
+	CursorResourceAssets        = "assets"
+	CursorResourceFindings      = "asset-findings"
+	CursorResourceCBOM          = "asset-cbom"
+	CursorResourceHistory       = "asset-history"
+	CursorResourceRelationships = "asset-relationships"
+	CursorResourceAudit         = "audit"
 )
 
 var (
@@ -26,7 +36,10 @@ var (
 	ErrSnapshotStale = errors.New("dashboard: snapshot is stale")
 )
 
-var assetIDPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`)
+var (
+	assetIDPattern  = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`)
+	recordIDPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`)
+)
 
 type OwnerSummary struct {
 	Name string `json:"name"`
@@ -34,12 +47,23 @@ type OwnerSummary struct {
 }
 
 type AssetSummary struct {
-	ID        string       `json:"id"`
-	Name      string       `json:"name"`
-	Type      string       `json:"type"`
-	Platform  string       `json:"platform"`
-	Owner     OwnerSummary `json:"owner"`
-	UpdatedAt time.Time    `json:"updated_at"`
+	ID             string                    `json:"id"`
+	Name           string                    `json:"name"`
+	Type           string                    `json:"type"`
+	Platform       string                    `json:"platform"`
+	Owner          OwnerSummary              `json:"owner"`
+	UpdatedAt      time.Time                 `json:"updated_at"`
+	LatestEvidence *PortfolioEvidenceSummary `json:"latest_evidence,omitempty"`
+}
+
+type PortfolioEvidenceSummary struct {
+	SourceKind      string       `json:"source_kind"`
+	ObservedAt      time.Time    `json:"observed_at"`
+	Trust           string       `json:"trust"`
+	Visibility      string       `json:"visibility"`
+	PQCStatus       model.Status `json:"pqc_status"`
+	ClassicalStatus model.Status `json:"classical_status"`
+	StandardsStatus model.Status `json:"standards_status"`
 }
 
 type AssetPage struct {
@@ -124,6 +148,28 @@ type AssetArtifacts struct {
 	CBOM              []ComponentSummary `json:"cbom"`
 }
 
+type FindingPage struct {
+	SchemaVersion string           `json:"schema_version"`
+	SnapshotAt    time.Time        `json:"snapshot_at"`
+	AssetID       string           `json:"asset_id"`
+	SourceKind    string           `json:"source_kind,omitempty"`
+	EvidenceID    string           `json:"evidence_id,omitempty"`
+	Total         int              `json:"total"`
+	Items         []FindingSummary `json:"items"`
+	NextCursor    string           `json:"next_cursor,omitempty"`
+}
+
+type ComponentPage struct {
+	SchemaVersion string             `json:"schema_version"`
+	SnapshotAt    time.Time          `json:"snapshot_at"`
+	AssetID       string             `json:"asset_id"`
+	SourceKind    string             `json:"source_kind,omitempty"`
+	EvidenceID    string             `json:"evidence_id,omitempty"`
+	Total         int                `json:"total"`
+	Items         []ComponentSummary `json:"items"`
+	NextCursor    string             `json:"next_cursor,omitempty"`
+}
+
 type EvidenceHistoryEntry struct {
 	SourceKind      string       `json:"source_kind"`
 	EvidenceID      string       `json:"evidence_id"`
@@ -141,6 +187,7 @@ type AssetHistory struct {
 	Total         int                    `json:"total"`
 	Truncated     bool                   `json:"truncated"`
 	Entries       []EvidenceHistoryEntry `json:"entries"`
+	NextCursor    string                 `json:"next_cursor,omitempty"`
 }
 type EvidenceRef struct {
 	SourceKind string
@@ -179,6 +226,7 @@ type RelationshipPage struct {
 	Total         int                   `json:"total"`
 	Truncated     bool                  `json:"truncated"`
 	Items         []RelationshipSummary `json:"items"`
+	NextCursor    string                `json:"next_cursor,omitempty"`
 }
 type AuditSummary struct {
 	Sequence   int64     `json:"sequence"`
@@ -194,6 +242,38 @@ type AuditPage struct {
 	Total         int            `json:"total"`
 	Truncated     bool           `json:"truncated"`
 	Items         []AuditSummary `json:"items"`
+	NextCursor    string         `json:"next_cursor,omitempty"`
+}
+
+type CountByStatus struct {
+	Red        int `json:"red"`
+	Yellow     int `json:"yellow"`
+	Green      int `json:"green"`
+	Gray       int `json:"gray"`
+	NoEvidence int `json:"no_evidence"`
+}
+
+type SourceCounts struct {
+	Native     int `json:"native"`
+	Imported   int `json:"imported"`
+	NoEvidence int `json:"no_evidence"`
+}
+
+type VisibilityCounts struct {
+	Complete   int `json:"complete"`
+	Partial    int `json:"partial"`
+	NoEvidence int `json:"no_evidence"`
+}
+
+type PortfolioSummary struct {
+	SchemaVersion string           `json:"schema_version"`
+	SnapshotAt    time.Time        `json:"snapshot_at"`
+	TotalAssets   int              `json:"total_assets"`
+	Source        SourceCounts     `json:"source"`
+	Visibility    VisibilityCounts `json:"visibility"`
+	PQC           CountByStatus    `json:"pqc"`
+	Classical     CountByStatus    `json:"classical"`
+	Standards     CountByStatus    `json:"standards"`
 }
 
 func ValidStatus(status model.Status) bool {
@@ -201,15 +281,41 @@ func ValidStatus(status model.Status) bool {
 }
 
 type AssetQuery struct {
+	Limit   int
+	Cursor  string
+	Filters AssetFilters
+}
+
+type AssetFilters struct {
+	Type            string `json:"type,omitempty"`
+	Platform        string `json:"platform,omitempty"`
+	OwnerTeam       string `json:"owner_team,omitempty"`
+	SourceKind      string `json:"source_kind,omitempty"`
+	PQCStatus       string `json:"pqc_status,omitempty"`
+	ClassicalStatus string `json:"classical_status,omitempty"`
+	StandardsStatus string `json:"standards_status,omitempty"`
+}
+
+type PageQuery struct {
 	Limit  int
 	Cursor string
 }
 
 type Cursor struct {
-	SchemaVersion string    `json:"schema_version"`
-	SnapshotAt    time.Time `json:"snapshot_at"`
-	AfterName     string    `json:"after_name"`
-	AfterID       string    `json:"after_id"`
+	SchemaVersion   string       `json:"schema_version"`
+	Resource        string       `json:"resource"`
+	SnapshotAt      time.Time    `json:"snapshot_at"`
+	AssetID         string       `json:"asset_id,omitempty"`
+	Filters         AssetFilters `json:"filters,omitempty"`
+	AfterName       string       `json:"after_name,omitempty"`
+	AfterID         string       `json:"after_id,omitempty"`
+	AfterIndex      int          `json:"after_index,omitempty"`
+	AfterObservedAt time.Time    `json:"after_observed_at,omitempty"`
+	AfterKind       string       `json:"after_kind,omitempty"`
+	AfterType       string       `json:"after_type,omitempty"`
+	AfterSequence   int64        `json:"after_sequence,omitempty"`
+	SourceKind      string       `json:"source_kind,omitempty"`
+	EvidenceID      string       `json:"evidence_id,omitempty"`
 }
 
 func EncodeCursor(cursor Cursor) (string, error) {
@@ -244,11 +350,59 @@ func DecodeCursor(value string) (Cursor, error) {
 }
 
 func ValidateCursor(cursor Cursor) error {
-	if cursor.SchemaVersion != SchemaVersion || cursor.SnapshotAt.IsZero() || cursor.SnapshotAt.Location() != time.UTC ||
-		len(cursor.AfterName) < 1 || len(cursor.AfterName) > 256 || !utf8.ValidString(cursor.AfterName) ||
-		strings.TrimSpace(cursor.AfterName) != cursor.AfterName || strings.ContainsAny(cursor.AfterName, "\x00\r\n") ||
-		!assetIDPattern.MatchString(cursor.AfterID) {
+	if cursor.SchemaVersion != SchemaVersion || cursor.SnapshotAt.IsZero() || cursor.SnapshotAt.Location() != time.UTC {
 		return ErrInvalidQuery
+	}
+	validText := func(value string, max int) bool {
+		return len(value) >= 1 && len(value) <= max && utf8.ValidString(value) && strings.TrimSpace(value) == value && !strings.ContainsAny(value, "\x00\r\n")
+	}
+	validEvidence := func() bool {
+		return (cursor.SourceKind == "NATIVE_SIGNED_SCAN" || cursor.SourceKind == "EXTERNAL_EVIDENCE_IMPORT") && recordIDPattern.MatchString(cursor.EvidenceID)
+	}
+	switch cursor.Resource {
+	case CursorResourceAssets:
+		if !validText(cursor.AfterName, 256) || !assetIDPattern.MatchString(cursor.AfterID) || ValidateAssetFilters(cursor.Filters) != nil || cursor.AssetID != "" || cursor.AfterIndex != 0 || !cursor.AfterObservedAt.IsZero() || cursor.AfterKind != "" || cursor.AfterType != "" || cursor.AfterSequence != 0 || cursor.SourceKind != "" || cursor.EvidenceID != "" {
+			return ErrInvalidQuery
+		}
+	case CursorResourceFindings, CursorResourceCBOM:
+		if !assetIDPattern.MatchString(cursor.AssetID) || cursor.AfterIndex < 1 || cursor.AfterIndex > 10000 || !validEvidence() || cursor.AfterName != "" || cursor.AfterID != "" || !cursor.AfterObservedAt.IsZero() || cursor.AfterKind != "" || cursor.AfterType != "" || cursor.AfterSequence != 0 || cursor.Filters != (AssetFilters{}) {
+			return ErrInvalidQuery
+		}
+	case CursorResourceHistory:
+		if !assetIDPattern.MatchString(cursor.AssetID) || cursor.AfterObservedAt.IsZero() || cursor.AfterObservedAt.Location() != time.UTC || (cursor.AfterKind != "NATIVE_SIGNED_SCAN" && cursor.AfterKind != "EXTERNAL_EVIDENCE_IMPORT") || !recordIDPattern.MatchString(cursor.AfterID) || cursor.AfterName != "" || cursor.AfterIndex != 0 || cursor.AfterType != "" || cursor.AfterSequence != 0 || cursor.SourceKind != "" || cursor.EvidenceID != "" || cursor.Filters != (AssetFilters{}) {
+			return ErrInvalidQuery
+		}
+	case CursorResourceRelationships:
+		if !assetIDPattern.MatchString(cursor.AssetID) || !validText(cursor.AfterType, 64) || !recordIDPattern.MatchString(cursor.AfterID) || cursor.AfterName != "" || cursor.AfterIndex != 0 || !cursor.AfterObservedAt.IsZero() || cursor.AfterKind != "" || cursor.AfterSequence != 0 || cursor.SourceKind != "" || cursor.EvidenceID != "" || cursor.Filters != (AssetFilters{}) {
+			return ErrInvalidQuery
+		}
+	case CursorResourceAudit:
+		if cursor.AfterSequence < 1 || cursor.AssetID != "" || cursor.AfterName != "" || cursor.AfterID != "" || cursor.AfterIndex != 0 || !cursor.AfterObservedAt.IsZero() || cursor.AfterKind != "" || cursor.AfterType != "" || cursor.SourceKind != "" || cursor.EvidenceID != "" || cursor.Filters != (AssetFilters{}) {
+			return ErrInvalidQuery
+		}
+	default:
+		return ErrInvalidQuery
+	}
+	return nil
+}
+
+func ValidateAssetFilters(filters AssetFilters) error {
+	bounded := func(value string, max int) bool {
+		return value == "" || (len(value) <= max && utf8.ValidString(value) && strings.TrimSpace(value) == value && !strings.ContainsAny(value, "\x00\r\n"))
+	}
+	if filters.Type != "" && filters.Type != "repository" && filters.Type != "tls-endpoint" {
+		return ErrInvalidQuery
+	}
+	if !bounded(filters.Platform, 128) || !bounded(filters.OwnerTeam, 256) {
+		return ErrInvalidQuery
+	}
+	if filters.SourceKind != "" && filters.SourceKind != "NATIVE_SIGNED_SCAN" && filters.SourceKind != "EXTERNAL_EVIDENCE_IMPORT" {
+		return ErrInvalidQuery
+	}
+	for _, status := range []string{filters.PQCStatus, filters.ClassicalStatus, filters.StandardsStatus} {
+		if status != "" && status != "RED" && status != "YELLOW" && status != "GREEN" && status != "GRAY" {
+			return ErrInvalidQuery
+		}
 	}
 	return nil
 }

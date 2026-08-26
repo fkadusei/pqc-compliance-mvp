@@ -1,16 +1,18 @@
 # Authenticated control-plane API development
 
-`GET /v1/dashboard/assets/{asset_id}/relationships` returns at most 100 current direct edges with direction, catalog label, related asset, provenance confidence and validity; it excludes attributes and recursive traversal. `GET /v1/dashboard/audit` returns at most 100 recent organization events with exact total/truncation but no raw details or actor identifier.
+`GET /v1/dashboard/assets/{asset_id}/relationships` returns pages of at most 100 current direct edges with direction, catalog label, related asset, provenance confidence and validity; it excludes attributes and recursive traversal. `GET /v1/dashboard/audit` returns pages of at most 100 organization events with exact totals but no raw details or actor identifier.
 
-`GET /v1/dashboard/assets/{asset_id}/history` returns at most 100 immutable native/import evidence summaries in descending chronology. `GET /v1/dashboard/assets/{asset_id}/history/compare` requires exact baseline/current source kinds and IDs from that asset. Reversed chronology and missing/substituted entries fail closed; native/import comparisons return `NON_EQUIVALENT_ACQUISITION` and never claim comparable coverage.
+`GET /v1/dashboard/assets/{asset_id}/history` returns paginated immutable native/import evidence summaries in descending chronology. `GET /v1/dashboard/assets/{asset_id}/history/compare` requires exact baseline/current source kinds and IDs from that asset and is not limited to the first history page. Reversed chronology and missing/substituted entries fail closed; native/import comparisons return `NON_EQUIVALENT_ACQUISITION` and never claim comparable coverage.
 
 ## Dashboard inventory query
 
-`GET /v1/dashboard/assets` is the first read-only `PQC-044` projection. It requires an authenticated organization-administrator user and derives organization authority server-side. Only `limit` and `cursor` are accepted once each. `limit` defaults to 50 and is capped at 100. Results use fixed case-folded asset-name then asset-ID ordering and schema 1.0.0 in [dashboard-asset-page.schema.json](schema/dashboard-asset-page.schema.json).
+`GET /v1/dashboard/assets` requires an authenticated organization-administrator user and derives organization authority server-side. It accepts `limit`, `cursor` and a closed exact filter set: `type`, `platform`, `owner_team`, `source_kind`, `pqc_status`, `classical_status`, and `standards_status`, each at most once. `limit` defaults to 50 and is capped at 100. Results use fixed case-folded asset-name then asset-ID ordering and schema 1.1.0 in [dashboard-asset-page.schema.json](schema/dashboard-asset-page.schema.json). Inventory rows include minimized latest source/trust/visibility and three-dimension posture, but not owner email, evidence ID or report content.
 
-The opaque cursor carries a server snapshot time and last sort key but grants no authority. It expires after fifteen minutes. If any governed asset changes after that snapshot, the API returns HTTP 409 with `stale_snapshot`; clients restart pagination. Invalid, unknown, duplicated, non-canonical or oversized query values return HTTP 400 `invalid_query`.
+Opaque cursors bind the exact resource, server snapshot, normalized filter set and relevant asset/evidence/continuation keys but grant no authority. They expire after fifteen minutes and cannot be replayed across endpoints, assets, evidence or filters. If mutable portfolio/latest-evidence state changes after a dependent snapshot, the API returns HTTP 409 with `stale_snapshot`; clients restart pagination. Invalid, unknown, duplicated, non-canonical or oversized query values return HTTP 400 `invalid_query`.
 
-The inventory projection contains asset ID/name/type/platform, owner name/team and update time only. Owner email/directory identity, readiness, reports, evidence, findings, CBOM, relationships, audit and mutations are intentionally absent until separately bounded projections are implemented.
+`GET /v1/dashboard/portfolio-summary` returns exact server-computed source, visibility and PQC/classical/standards counts with explicit `no_evidence` buckets. The browser must not aggregate organization posture from a partial asset page.
+
+`GET /v1/dashboard/assets/{asset_id}/findings` and `/cbom` page sanitized items for the latest evidence. They expose no snippets, locations, semantic facts, remediation, stored JSON or report body. The compatibility `/artifacts` route remains a maximum-100 preview and does not accept pagination parameters.
 
 `GET /v1/dashboard/assets/{asset_id}` returns current owner contact plus the latest evidence summary. It preserves separate PQC/classical/standards status, bounded coverage and observed time. Native evidence includes the hybrid signature profile and lease-bound trust; imported evidence retains source identity, customer-attested trust and partial visibility. It returns no report blob, finding evidence, source path or browser-derived score.
 
@@ -83,6 +85,16 @@ Use only disposable development tokens. Do not put a token directly on a command
 | `GET|HEAD /readyz` | Public probe | One-second PostgreSQL readiness bit; database errors are suppressed |
 | `GET|HEAD /metrics` | Metrics scraper | Minimal secret-safe API readiness gauge |
 | `PUT /v1/assets/{asset_id}` | Organization administrator | Create/update governed asset and person owner |
+| `GET /v1/dashboard/assets` | Organization administrator | Read fixed-order filtered portfolio pages with minimized latest posture/provenance |
+| `GET /v1/dashboard/portfolio-summary` | Organization administrator | Read exact organization source/visibility/three-posture counts including no evidence |
+| `GET /v1/dashboard/assets/{asset_id}` | Organization administrator | Read owner contact, coverage and latest authoritative evidence detail |
+| `GET /v1/dashboard/assets/{asset_id}/artifacts` | Organization administrator | Read the compatibility maximum-100 latest sanitized finding/CBOM preview |
+| `GET /v1/dashboard/assets/{asset_id}/findings` | Organization administrator | Page latest sanitized findings without source evidence or remediation |
+| `GET /v1/dashboard/assets/{asset_id}/cbom` | Organization administrator | Page latest sanitized CBOM components |
+| `GET /v1/dashboard/assets/{asset_id}/history` | Organization administrator | Page immutable native/import posture history |
+| `GET /v1/dashboard/assets/{asset_id}/history/compare` | Organization administrator | Compare exact same-asset evidence posture with acquisition equivalence disclosed |
+| `GET /v1/dashboard/assets/{asset_id}/relationships` | Organization administrator | Page current direct one-hop relationship summaries |
+| `GET /v1/dashboard/audit` | Organization administrator | Page minimized organization audit summaries without actor IDs/details |
 | `POST /v1/assets/{asset_id}/attribute-sets` | Organization administrator | Register one immutable versioned set of bounded `organization.*` asset attributes |
 | `GET /v1/assets/{asset_id}/attribute-sets/{version}` | Organization administrator | Read one exact tenant-scoped immutable attribute-set version |
 | `GET /v1/asset-relationship-types` | Organization administrator | Read the complete reviewed relationship catalog with forward/inverse labels |
