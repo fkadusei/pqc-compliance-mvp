@@ -19,6 +19,7 @@ import (
 	"github.com/cloudflare/circl/sign/mldsa/mldsa65"
 	"github.com/example/pqcscan/internal/assetgraph"
 	"github.com/example/pqcscan/internal/contentdigest"
+	"github.com/example/pqcscan/internal/dashboard"
 	"github.com/example/pqcscan/internal/discovery"
 	"github.com/example/pqcscan/internal/evidence"
 	"github.com/example/pqcscan/internal/execution"
@@ -481,6 +482,14 @@ func TestPostgresControlPlaneLifecycle(t *testing.T) {
 	nativeArtifacts, err := store.GetDashboardAssetArtifacts(ctx, organizationID, job.Asset.ID, inputTime.Add(3*time.Minute))
 	if err != nil || nativeArtifacts.SourceKind != "NATIVE_SIGNED_SCAN" || nativeArtifacts.FindingTotal != 0 || nativeArtifacts.CBOMTotal != 0 {
 		t.Fatalf("native dashboard artifacts=%+v error=%v", nativeArtifacts, err)
+	}
+	history, err := store.ListDashboardAssetHistory(ctx, organizationID, job.Asset.ID, inputTime.Add(3*time.Minute))
+	if err != nil || len(history.Entries) < 2 || history.Entries[0].SourceKind != "NATIVE_SIGNED_SCAN" || history.Entries[1].SourceKind != "EXTERNAL_EVIDENCE_IMPORT" {
+		t.Fatalf("dashboard history=%+v error=%v", history, err)
+	}
+	compared, err := store.CompareDashboardEvidence(ctx, organizationID, job.Asset.ID, dashboard.EvidenceRef{SourceKind: "EXTERNAL_EVIDENCE_IMPORT", EvidenceID: batch.ImportID}, dashboard.EvidenceRef{SourceKind: "NATIVE_SIGNED_SCAN", EvidenceID: job.JobID}, inputTime.Add(3*time.Minute))
+	if err != nil || compared.AcquisitionEquivalent || compared.NonEquivalenceReason != "NON_EQUIVALENT_ACQUISITION" {
+		t.Fatalf("dashboard comparison=%+v error=%v", compared, err)
 	}
 	if decision.Status != execution.AcceptanceNew || !decision.Receipt.AcceptedAt.Equal(inputTime.Add(2*time.Minute)) {
 		t.Fatalf("unexpected acceptance: %+v", decision)

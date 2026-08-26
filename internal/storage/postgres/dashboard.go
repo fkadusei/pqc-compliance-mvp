@@ -242,3 +242,78 @@ func (s *Store) GetDashboardAssetArtifacts(ctx context.Context, organizationID, 
 	}
 	return result, nil
 }
+
+func (s *Store) ListDashboardAssetHistory(ctx context.Context, organizationID, assetID string, now time.Time) (dashboard.AssetHistory, error) {
+	if validateOrganizationID(organizationID) != nil || !assetIDPattern.MatchString(assetID) || now.IsZero() {
+		return dashboard.AssetHistory{}, dashboard.ErrInvalidQuery
+	}
+	result := dashboard.AssetHistory{SchemaVersion: dashboard.SchemaVersion, SnapshotAt: now.UTC(), AssetID: assetID, Entries: []dashboard.EvidenceHistoryEntry{}}
+	err := s.withTenantTx(ctx, organizationID, sql.LevelRepeatableRead, func(tx *sql.Tx) error {
+		if err := requireAsset(ctx, tx, organizationID, assetID); err != nil {
+			return err
+		}
+		rows, err := tx.QueryContext(ctx, `SELECT source_kind,evidence_id,observed_at,trust,visibility,pqc_status,classical_status,standards_status,count(*) OVER() FROM (
+		SELECT 'NATIVE_SIGNED_SCAN'::text source_kind,sr.job_id evidence_id,sr.accepted_at observed_at,'LEASE_BOUND_HYBRID_SIGNED'::text trust,CASE sr.outcome WHEN 'COMPLETED' THEN 'COMPLETE' ELSE 'PARTIAL' END visibility,sr.report_json->>'readiness_status' pqc_status,COALESCE(sr.report_json->'classical_posture'->>'status','GRAY') classical_status,COALESCE(sr.report_json->'standards_compliance'->>'status','GRAY') standards_status FROM scan_results sr JOIN scan_jobs sj ON sj.organization_id=sr.organization_id AND sj.id=sr.job_id WHERE sr.organization_id=$1 AND sj.asset_id=$2
+		UNION ALL SELECT 'EXTERNAL_EVIDENCE_IMPORT',import_id,collected_at,trust,visibility,readiness_status,classical_status,standards_status FROM evidence_imports WHERE organization_id=$1 AND asset_id=$2) h ORDER BY observed_at DESC,evidence_id DESC LIMIT 101`, organizationID, assetID)
+		if err != nil {
+			return fmt.Errorf("list dashboard history: %w", err)
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var e dashboard.EvidenceHistoryEntry
+			if err := rows.Scan(&e.SourceKind, &e.EvidenceID, &e.ObservedAt, &e.Trust, &e.Visibility, &e.PQCStatus, &e.ClassicalStatus, &e.StandardsStatus, &result.Total); err != nil {
+				return err
+			}
+			if !dashboard.ValidStatus(e.PQCStatus) || !dashboard.ValidStatus(e.ClassicalStatus) || !dashboard.ValidStatus(e.StandardsStatus) {
+				return fmt.Errorf("list dashboard history: invalid posture")
+			}
+			e.ObservedAt = e.ObservedAt.UTC()
+			result.Entries = append(result.Entries, e)
+		}
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		if result.Total > 100 {
+			result.Truncated = true
+			result.Entries = result.Entries[:100]
+		}
+		return nil
+	})
+	if err != nil {
+		return dashboard.AssetHistory{}, err
+	}
+	return result, nil
+}
+
+func (s *Store) CompareDashboardEvidence(ctx context.Context, organizationID, assetID string, baseline, current dashboard.EvidenceRef, now time.Time) (dashboard.EvidenceComparison, error) {
+	validKind := func(v string) bool { return v == "NATIVE_SIGNED_SCAN" || v == "EXTERNAL_EVIDENCE_IMPORT" }
+	if !validKind(baseline.SourceKind) || !validKind(current.SourceKind) || !organizationIDPattern.MatchString(baseline.EvidenceID) || !organizationIDPattern.MatchString(current.EvidenceID) {
+		return dashboard.EvidenceComparison{}, dashboard.ErrInvalidQuery
+	}
+	history, err := s.ListDashboardAssetHistory(ctx, organizationID, assetID, now)
+	if err != nil {
+		return dashboard.EvidenceComparison{}, err
+	}
+	find := func(ref dashboard.EvidenceRef) (dashboard.EvidenceHistoryEntry, bool) {
+		for _, e := range history.Entries {
+			if e.SourceKind == ref.SourceKind && e.EvidenceID == ref.EvidenceID {
+				return e, true
+			}
+		}
+		return dashboard.EvidenceHistoryEntry{}, false
+	}
+	b, bok := find(baseline)
+	c, cok := find(current)
+	if !bok || !cok {
+		return dashboard.EvidenceComparison{}, ErrNotFound
+	}
+	if c.ObservedAt.Before(b.ObservedAt) {
+		return dashboard.EvidenceComparison{}, dashboard.ErrInvalidQuery
+	}
+	equal := b.SourceKind == c.SourceKind
+	reason := ""
+	if !equal {
+		reason = "NON_EQUIVALENT_ACQUISITION"
+	}
+	return dashboard.EvidenceComparison{SchemaVersion: dashboard.SchemaVersion, AssetID: assetID, Baseline: b, Current: c, AcquisitionEquivalent: equal, NonEquivalenceReason: reason, PQCChanged: b.PQCStatus != c.PQCStatus, ClassicalChanged: b.ClassicalStatus != c.ClassicalStatus, StandardsChanged: b.StandardsStatus != c.StandardsStatus}, nil
+}

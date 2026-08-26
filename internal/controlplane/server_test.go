@@ -44,6 +44,10 @@ type fakeStore struct {
 	dashboardDetailErr          error
 	dashboardArtifacts          dashboard.AssetArtifacts
 	dashboardArtifactsErr       error
+	dashboardHistory            dashboard.AssetHistory
+	dashboardHistoryErr         error
+	dashboardComparison         dashboard.EvidenceComparison
+	dashboardComparisonErr      error
 	attributeOrg                string
 	attributeActor              string
 	registeredAttribute         assetgraph.AttributeSet
@@ -229,6 +233,12 @@ func (f *fakeStore) GetDashboardAssetDetail(_ context.Context, organizationID, a
 }
 func (f *fakeStore) GetDashboardAssetArtifacts(_ context.Context, _, _ string, _ time.Time) (dashboard.AssetArtifacts, error) {
 	return f.dashboardArtifacts, f.dashboardArtifactsErr
+}
+func (f *fakeStore) ListDashboardAssetHistory(_ context.Context, _, _ string, _ time.Time) (dashboard.AssetHistory, error) {
+	return f.dashboardHistory, f.dashboardHistoryErr
+}
+func (f *fakeStore) CompareDashboardEvidence(_ context.Context, _, _ string, _ dashboard.EvidenceRef, _ dashboard.EvidenceRef, _ time.Time) (dashboard.EvidenceComparison, error) {
+	return f.dashboardComparison, f.dashboardComparisonErr
 }
 func (f *fakeStore) RegisterAssetAttributeSet(_ context.Context, organizationID, actorID string, set assetgraph.AttributeSet) (assetgraph.AttributeSetRecord, error) {
 	f.attributeOrg, f.attributeActor, f.registeredAttribute = organizationID, actorID, set
@@ -584,6 +594,21 @@ func TestDashboardArtifactsAreSanitizedAndBounded(t *testing.T) {
 	response := performGET(t, api.server, "/v1/dashboard/assets/payments/artifacts", api.adminToken)
 	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `"finding_total":1`) || strings.Contains(response.Body.String(), `"evidence":`) || strings.Contains(response.Body.String(), "remediation") || strings.Contains(response.Body.String(), "location") {
 		t.Fatalf("status=%d body=%s", response.Code, response.Body.String())
+	}
+}
+
+func TestDashboardHistoryComparisonRejectsAmbiguousQueries(t *testing.T) {
+	api := newTestAPI(t)
+	api.store.dashboardHistory = dashboard.AssetHistory{SchemaVersion: dashboard.SchemaVersion, AssetID: "payments", Entries: []dashboard.EvidenceHistoryEntry{}}
+	response := performGET(t, api.server, "/v1/dashboard/assets/payments/history", api.adminToken)
+	if response.Code != http.StatusOK {
+		t.Fatalf("history status=%d", response.Code)
+	}
+	for _, path := range []string{"/v1/dashboard/assets/payments/history/compare", "/v1/dashboard/assets/payments/history/compare?baseline_kind=NATIVE_SIGNED_SCAN&baseline_id=a&current_kind=NATIVE_SIGNED_SCAN", "/v1/dashboard/assets/payments/history/compare?baseline_kind=bad&baseline_id=a&current_kind=NATIVE_SIGNED_SCAN&current_id=b"} {
+		response = performGET(t, api.server, path, api.adminToken)
+		if response.Code != http.StatusBadRequest {
+			t.Fatalf("path=%s status=%d body=%s", path, response.Code, response.Body.String())
+		}
 	}
 }
 

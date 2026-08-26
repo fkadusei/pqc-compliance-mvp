@@ -124,6 +124,40 @@ type AssetArtifacts struct {
 	CBOM              []ComponentSummary `json:"cbom"`
 }
 
+type EvidenceHistoryEntry struct {
+	SourceKind      string       `json:"source_kind"`
+	EvidenceID      string       `json:"evidence_id"`
+	ObservedAt      time.Time    `json:"observed_at"`
+	Trust           string       `json:"trust"`
+	Visibility      string       `json:"visibility"`
+	PQCStatus       model.Status `json:"pqc_status"`
+	ClassicalStatus model.Status `json:"classical_status"`
+	StandardsStatus model.Status `json:"standards_status"`
+}
+type AssetHistory struct {
+	SchemaVersion string                 `json:"schema_version"`
+	SnapshotAt    time.Time              `json:"snapshot_at"`
+	AssetID       string                 `json:"asset_id"`
+	Total         int                    `json:"total"`
+	Truncated     bool                   `json:"truncated"`
+	Entries       []EvidenceHistoryEntry `json:"entries"`
+}
+type EvidenceRef struct {
+	SourceKind string
+	EvidenceID string
+}
+type EvidenceComparison struct {
+	SchemaVersion         string               `json:"schema_version"`
+	AssetID               string               `json:"asset_id"`
+	Baseline              EvidenceHistoryEntry `json:"baseline"`
+	Current               EvidenceHistoryEntry `json:"current"`
+	AcquisitionEquivalent bool                 `json:"acquisition_equivalent"`
+	NonEquivalenceReason  string               `json:"non_equivalence_reason,omitempty"`
+	PQCChanged            bool                 `json:"pqc_changed"`
+	ClassicalChanged      bool                 `json:"classical_changed"`
+	StandardsChanged      bool                 `json:"standards_changed"`
+}
+
 func ValidStatus(status model.Status) bool {
 	return status == model.Red || status == model.Yellow || status == model.Green || status == model.Gray
 }

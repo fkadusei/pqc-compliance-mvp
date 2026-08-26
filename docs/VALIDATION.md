@@ -1,5 +1,9 @@
 # Validation Record
 
+## Version 0.42.0 dashboard history and posture comparison — 2026-08-26
+
+API/race tests cover strict four-field comparison queries, source-kind allowlisting, missing fields and role boundaries. PostgreSQL integration retains descending imported-to-native chronology, exact same-asset entry selection and explicit `NON_EQUIVALENT_ACQUISITION` across customer-attested partial and hybrid-signed native evidence. Responses contain posture/provenance summaries only.
+
 ## Version 0.42.0 bounded dashboard inventory query — 2026-08-26
 
 The following asset-detail slice adds strict API tests for authenticated tenant binding, server posture pass-through, imported provenance labels, not-found and runner-role denial. PostgreSQL lifecycle evidence proves a customer-attested partial SARIF import is selected first, then a newer accepted hybrid-signed native result becomes latest without losing signature profile or changing its stored GRAY posture. No source payload or report blob is returned.

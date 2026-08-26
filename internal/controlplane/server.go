@@ -35,6 +35,8 @@ type Store interface {
 	ListDashboardAssets(context.Context, string, dashboard.AssetQuery, time.Time) (dashboard.AssetPage, error)
 	GetDashboardAssetDetail(context.Context, string, string, time.Time) (dashboard.AssetDetail, error)
 	GetDashboardAssetArtifacts(context.Context, string, string, time.Time) (dashboard.AssetArtifacts, error)
+	ListDashboardAssetHistory(context.Context, string, string, time.Time) (dashboard.AssetHistory, error)
+	CompareDashboardEvidence(context.Context, string, string, dashboard.EvidenceRef, dashboard.EvidenceRef, time.Time) (dashboard.EvidenceComparison, error)
 	RegisterAssetAttributeSet(context.Context, string, string, assetgraph.AttributeSet) (assetgraph.AttributeSetRecord, error)
 	GetAssetAttributeSet(context.Context, string, string, int64) (assetgraph.AttributeSetRecord, error)
 	RegisterAssetRelationship(context.Context, string, string, assetgraph.Relationship) (assetgraph.RelationshipRecord, error)
@@ -141,6 +143,8 @@ func NewServer(config Config) (*Server, error) {
 	mux.Handle("GET /v1/dashboard/assets", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.listDashboardAssets)))
 	mux.Handle("GET /v1/dashboard/assets/{asset_id}", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.getDashboardAssetDetail)))
 	mux.Handle("GET /v1/dashboard/assets/{asset_id}/artifacts", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.getDashboardAssetArtifacts)))
+	mux.Handle("GET /v1/dashboard/assets/{asset_id}/history", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.getDashboardAssetHistory)))
+	mux.Handle("GET /v1/dashboard/assets/{asset_id}/history/compare", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.compareDashboardEvidence)))
 	mux.Handle("POST /v1/assets/{asset_id}/attribute-sets", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.registerAssetAttributeSet)))
 	mux.Handle("GET /v1/assets/{asset_id}/attribute-sets/{version}", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.getAssetAttributeSet)))
 	mux.Handle("GET /v1/asset-relationship-types", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.getAssetRelationshipTypes)))
@@ -253,6 +257,50 @@ func (s *Server) getDashboardAssetArtifacts(writer http.ResponseWriter, request 
 		return
 	}
 	writeJSON(writer, http.StatusOK, result)
+}
+
+func (s *Server) getDashboardAssetHistory(writer http.ResponseWriter, request *http.Request) {
+	p := principalFrom(request)
+	result, err := s.store.ListDashboardAssetHistory(request.Context(), p.OrganizationID, request.PathValue("asset_id"), s.clock().UTC())
+	s.writeDashboardRead(writer, request, result, err)
+}
+
+func (s *Server) compareDashboardEvidence(writer http.ResponseWriter, request *http.Request) {
+	values := request.URL.Query()
+	allowed := map[string]bool{"baseline_kind": true, "baseline_id": true, "current_kind": true, "current_id": true}
+	for k, v := range values {
+		if !allowed[k] || len(v) != 1 || v[0] == "" {
+			writeAPIError(writer, request, http.StatusBadRequest, "invalid_query", "dashboard comparison query is invalid")
+			return
+		}
+	}
+	if len(values) != 4 {
+		writeAPIError(writer, request, http.StatusBadRequest, "invalid_query", "dashboard comparison query is invalid")
+		return
+	}
+	if (values.Get("baseline_kind") != "NATIVE_SIGNED_SCAN" && values.Get("baseline_kind") != "EXTERNAL_EVIDENCE_IMPORT") || (values.Get("current_kind") != "NATIVE_SIGNED_SCAN" && values.Get("current_kind") != "EXTERNAL_EVIDENCE_IMPORT") {
+		writeAPIError(writer, request, http.StatusBadRequest, "invalid_query", "dashboard comparison query is invalid")
+		return
+	}
+	p := principalFrom(request)
+	result, err := s.store.CompareDashboardEvidence(request.Context(), p.OrganizationID, request.PathValue("asset_id"), dashboard.EvidenceRef{SourceKind: values.Get("baseline_kind"), EvidenceID: values.Get("baseline_id")}, dashboard.EvidenceRef{SourceKind: values.Get("current_kind"), EvidenceID: values.Get("current_id")}, s.clock().UTC())
+	s.writeDashboardRead(writer, request, result, err)
+}
+
+func (s *Server) writeDashboardRead(writer http.ResponseWriter, request *http.Request, value any, err error) {
+	if errors.Is(err, postgres.ErrNotFound) {
+		writeAPIError(writer, request, http.StatusNotFound, "not_found", "dashboard record was not found")
+		return
+	}
+	if errors.Is(err, dashboard.ErrInvalidQuery) || errors.Is(err, postgres.ErrInvalidInput) {
+		writeAPIError(writer, request, http.StatusBadRequest, "invalid_query", "dashboard query is invalid")
+		return
+	}
+	if err != nil {
+		writeAPIError(writer, request, http.StatusInternalServerError, "internal_error", "the request could not be completed")
+		return
+	}
+	writeJSON(writer, http.StatusOK, value)
 }
 
 func parseDashboardAssetQuery(request *http.Request) (dashboard.AssetQuery, error) {
