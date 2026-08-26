@@ -1,5 +1,9 @@
 # Validation Record
 
+## Version 0.42.0 bounded relationship and audit summaries — 2026-08-26
+
+API/race tests cover role enforcement, unknown audit query denial and absence of details/actor IDs. PostgreSQL tests prove outbound/inbound catalog labels, current one-hop validity, related-asset RLS and minimized audit output. Both projections use exact totals and cap returned records at 100.
+
 ## Version 0.42.0 dashboard history and posture comparison — 2026-08-26
 
 API/race tests cover strict four-field comparison queries, source-kind allowlisting, missing fields and role boundaries. PostgreSQL integration retains descending imported-to-native chronology, exact same-asset entry selection and explicit `NON_EQUIVALENT_ACQUISITION` across customer-attested partial and hybrid-signed native evidence. Responses contain posture/provenance summaries only.

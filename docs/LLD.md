@@ -294,6 +294,8 @@ Hosted jobs default to `metadata-only`, whose maximum snippet length is zero. An
 
 ## Dashboard read projection
 
+Current relationship projection selects only the latest version of each direct inbound/outbound edge valid at server time, applies the catalog forward/inverse label, joins one related governed asset and omits relationship attributes. Organization audit projection returns sequence/time, actor type, fixed action, object type and object ID only; raw details and actor IDs are excluded. Both return exact totals and at most 100 records.
+
 `internal/dashboard` owns schema 1.0.0 DTOs and strict cursor parsing. `internal/storage/postgres/dashboard.go` performs repeatable-read, forced-RLS queries. Inventory uses fixed `lower(name), id` keyset order, fifteen-minute cursors and stale-snapshot closure. Asset detail selects the latest native result or normalized import by evidence time. Native reports yield separate PQC/classical/standards statuses, hybrid signature profile and coverage; imports are revalidated as `evidence.Batch` and retain customer-attested partial provenance. Neither path exposes stored JSON, finding evidence or a derived freshness score. See ADR 0103 and the dashboard schemas.
 
 ## Testing strategy
