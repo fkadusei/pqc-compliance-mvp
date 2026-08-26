@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted as a built and repository-tested release candidate. No `v0.41.0` image, immutable digest, released-chart execution, or production qualification is claimed until the protected release and live gates complete.
+Accepted as built and locally qualified under the disposable Docker Desktop evaluation profile. Protected `v0.41.0` publishes independently verified worker and broker digests, chart 0.5.1 pins them, and the no-remount local gate passes. This is not production qualification.
 
 ## Context
 
@@ -43,4 +43,4 @@ No new product cryptographic algorithm or profile is introduced. Enrollment fing
 
 ## Consequences and remaining qualification
 
-The candidate stays at two role-separated images and removes the remount dependency for Kubernetes public-trust updates. It must still pass full cloud-free gates, protected tag publication, independent Cosign/platform/SBOM/provenance verification, exact-digest pair admission, and a disposable live test covering same-image initialization, public enrollment rotation/removal, CRL update/rollback denial, broker/worker restart, outage behavior and cleanup. Those results are local or evaluation evidence unless executed in an approved production-representative profile with retained independent approval.
+The release stays at two role-separated images and removes the remount dependency for Kubernetes public-trust updates. Full cloud-free gates, protected tag publication, independent Cosign/platform/SPDX/SLSA verification, digest pinning and the disposable live test covering same-image initialization, public enrollment rotation/removal, CRL update/rollback denial, broker/worker restart, outage behavior and cleanup passed. These remain local/evaluation results until the exact profile is exercised in an approved production-representative environment with retained independent approval.

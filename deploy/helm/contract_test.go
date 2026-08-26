@@ -9,7 +9,7 @@ import (
 
 func TestWorkerChartKeepsFailClosedDefaults(t *testing.T) {
 	chart := readHelmFile(t, "pqcscan-worker", "Chart.yaml")
-	for _, required := range []string{"version: 0.5.0", `appVersion: "0.41.0"`, `artifacthub.io/containsSecurityUpdates: "true"`} {
+	for _, required := range []string{"version: 0.5.1", `appVersion: "0.41.0"`, `artifacthub.io/containsSecurityUpdates: "true"`} {
 		if !strings.Contains(chart, required) {
 			t.Errorf("worker chart metadata is missing %q", required)
 		}
@@ -18,8 +18,9 @@ func TestWorkerChartKeepsFailClosedDefaults(t *testing.T) {
 	for _, required := range []string{
 		"platformProfile: kubernetes",
 		"repository: ghcr.io/fkadusei/pqcscan-worker",
-		"digest: \"\"",
+		"digest: sha256:cf2ae750f496ddfdb7670e88d467844ec9768a3be4871c425f86e59232f40736",
 		"repository: ghcr.io/fkadusei/pqcscan-credential-broker",
+		"digest: sha256:1b7b4bbaa42b47d8463cb60fc2aa0e07d174db9eda4f1ab07e6d4080eb88da3f",
 		"replicas: 2",
 		"name: pqcscan-worker-registry",
 		"existingConfigMap: pqcscan-worker-config",
@@ -86,7 +87,7 @@ func TestWorkerChartSchemaClosesSecurityValues(t *testing.T) {
 		`"additionalProperties": false`,
 		`"const": "ghcr.io/fkadusei/pqcscan-worker"`,
 		`"const": "ghcr.io/fkadusei/pqcscan-credential-broker"`,
-		`"pattern": "^$|^sha256:[0-9a-f]{64}$"`,
+		`"pattern": "^sha256:[0-9a-f]{64}$"`,
 		`"maxItems": 1`,
 		`"enum": ["kubernetes", "openshift"]`,
 		`"minimum": 2`, `"const": 8445`,

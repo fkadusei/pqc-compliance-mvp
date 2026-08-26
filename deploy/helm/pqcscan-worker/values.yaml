@@ -5,7 +5,7 @@ namespace:
 
 image:
   repository: ghcr.io/fkadusei/pqcscan-worker
-  digest: ""
+  digest: sha256:cf2ae750f496ddfdb7670e88d467844ec9768a3be4871c425f86e59232f40736
   pullPolicy: IfNotPresent
 
 imagePullSecrets:
@@ -18,7 +18,7 @@ broker:
   replicas: 2
   image:
     repository: ghcr.io/fkadusei/pqcscan-credential-broker
-    digest: ""
+    digest: sha256:1b7b4bbaa42b47d8463cb60fc2aa0e07d174db9eda4f1ab07e6d4080eb88da3f
     pullPolicy: IfNotPresent
   config:
     existingConfigMap: pqcscan-worker-credential-broker-config

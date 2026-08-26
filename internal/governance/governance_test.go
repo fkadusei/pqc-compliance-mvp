@@ -109,6 +109,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V56.html",
 		"docs/CURRENT_ARCHITECTURE_V57.html",
 		"docs/CURRENT_ARCHITECTURE_V58.html",
+		"docs/CURRENT_ARCHITECTURE_V59.html",
 		"docs/PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		"docs/adr/0058-versioned-governance-and-drift-control.md",
 		"docs/adr/0059-governed-scan-intent-dispatch.md",
@@ -269,20 +270,20 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** source 0.41.0 and digest-empty chart 0.5.0 form the matching runtime/trust release candidate",
-		"**Immediate next slice:** merge the fully validated candidate",
+		"**Current development edge:** protected v0.41.0 and chart 0.5.1 pin the exact signed runtime/trust pair",
+		"**Immediate next slice:** build strict authenticated tenant-scoped portfolio and asset-detail query projections",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V58.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V58.html", architecture,
-		"V0.41.0 RUNTIME/TRUST RELEASE CANDIDATE",
-		"Worker candidate",
-		"Broker candidate",
-		"Chart 0.5.0",
-		"empty digest defaults block deployment",
-		"Architecture colors are not cryptographic posture",
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V59.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V59.html", architecture,
+		"EXACT V0.41.0 RUNTIME/TRUST PAIR LOCALLY QUALIFIED",
+		"Signed release",
+		"Chart 0.5.1",
+		"Disposable live gate",
+		"next: bounded tenant-scoped dashboard query APIs",
+		"Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
 		t.Error("current architecture must use qualified status vocabulary, not an unbounded production-ready claim")
@@ -296,8 +297,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 		"Continuous-discovery HMAC ingress, immutable observations/intents, governed dispatch, bounded recovery, and duplicate suppression",
 		"Authenticated GitHub repository collector runner",
 		"Split Kubernetes and OpenShift-compatible Helm charts",
-		"Protected v0.40.0 and chart 0.4.1 remain the exact locally executed remote-mTLS worker/broker pair",
-		"ADR 0102 prepares source 0.41.0 plus digest-empty chart 0.5.0",
+		"Protected v0.41.0 and chart 0.5.1 pin the independently verified remote-mTLS worker/broker pair",
+		"Dashboard query APIs are now the immediate product edge",
 	)
 }
 
@@ -324,14 +325,14 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"Native scan flow",
 		"Imported evidence flow",
 		"Current status",
-		"ADR 0102 prepares source 0.41.0 plus digest-empty chart 0.5.0",
+		"Dashboard query APIs are now the immediate product edge",
 		"A provider event is not job authority.",
 		"Authenticated single-cycle discovery controller with tenant/digest verification",
 		"Split strict-schema charts built; live platform qualification remains",
 		"built and locally qualified through migration 018",
 		"Authenticated GitHub repository collector runner with server-selected authority, exact broker redemption, provenance, bounded egress and immutable closed coverage",
 		"Retain approved live Vault/GitHub secret rotation, revocation, denial, HA and external audit-correlation evidence",
-		"Protected release, independent digest verification",
+		"Build strict authenticated tenant-scoped portfolio and asset-detail query APIs",
 		`[&quot;ArrowRight&quot;, &quot;ArrowLeft&quot;, &quot;Home&quot;, &quot;End&quot;]`,
 	)
 	forbidText(t, name, architecture,
@@ -348,7 +349,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V58.html",
+			"CURRENT_ARCHITECTURE_V59.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -628,7 +629,7 @@ func TestAWSKMSGitHubAppSigningDocumentationContract(t *testing.T) {
 	)
 	runtimeReleaseADR := readFile(t, root, "docs/adr/0102-matching-runtime-release-and-atomic-public-trust-mount.md")
 	requireText(t, "docs/adr/0102-matching-runtime-release-and-atomic-public-trust-mount.md", runtimeReleaseADR,
-		"Matching runtime release and atomic public-trust mount", "built and repository-tested release candidate",
+		"Matching runtime release and atomic public-trust mount", "built and locally qualified",
 		"same non-root identity", "digest defaults are empty", "..data/<same filename>",
 		"arbitrary, renamed, absolute and escaping links fail", "CRL-number and same-number-content rollback checks",
 		"does not provide a monotonic bundle-generation floor", "No new product cryptographic algorithm",
