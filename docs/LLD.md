@@ -294,7 +294,7 @@ Hosted jobs default to `metadata-only`, whose maximum snippet length is zero. An
 
 ## Dashboard read projection
 
-`internal/dashboard` owns schema 1.0.0 DTOs and strict cursor parsing. `internal/storage/postgres/dashboard.go` performs one repeatable-read, forced-RLS keyset query ordered by `lower(name), id`. Cursor snapshots expire after fifteen minutes; any later asset update produces `dashboard.ErrSnapshotStale` rather than a mixed page. `GET /v1/dashboard/assets` accepts only one `limit` and one `cursor`, returns fixed error codes, and requires the existing organization-administrator user role. The first projection intentionally excludes email, directory identity, posture, evidence, findings, CBOM, history, relationships, audit and mutations. See ADR 0103 and [dashboard asset page schema](schema/dashboard-asset-page.schema.json).
+`internal/dashboard` owns schema 1.0.0 DTOs and strict cursor parsing. `internal/storage/postgres/dashboard.go` performs repeatable-read, forced-RLS queries. Inventory uses fixed `lower(name), id` keyset order, fifteen-minute cursors and stale-snapshot closure. Asset detail selects the latest native result or normalized import by evidence time. Native reports yield separate PQC/classical/standards statuses, hybrid signature profile and coverage; imports are revalidated as `evidence.Batch` and retain customer-attested partial provenance. Neither path exposes stored JSON, finding evidence or a derived freshness score. See ADR 0103 and the dashboard schemas.
 
 ## Testing strategy
 

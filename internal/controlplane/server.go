@@ -33,6 +33,7 @@ type Store interface {
 	UpsertAsset(context.Context, string, string, execution.AssetContext) error
 	GetAsset(context.Context, string, string) (execution.AssetContext, error)
 	ListDashboardAssets(context.Context, string, dashboard.AssetQuery, time.Time) (dashboard.AssetPage, error)
+	GetDashboardAssetDetail(context.Context, string, string, time.Time) (dashboard.AssetDetail, error)
 	RegisterAssetAttributeSet(context.Context, string, string, assetgraph.AttributeSet) (assetgraph.AttributeSetRecord, error)
 	GetAssetAttributeSet(context.Context, string, string, int64) (assetgraph.AttributeSetRecord, error)
 	RegisterAssetRelationship(context.Context, string, string, assetgraph.Relationship) (assetgraph.RelationshipRecord, error)
@@ -137,6 +138,7 @@ func NewServer(config Config) (*Server, error) {
 	}
 	mux.Handle("PUT /v1/assets/{asset_id}", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.upsertAsset)))
 	mux.Handle("GET /v1/dashboard/assets", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.listDashboardAssets)))
+	mux.Handle("GET /v1/dashboard/assets/{asset_id}", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.getDashboardAssetDetail)))
 	mux.Handle("POST /v1/assets/{asset_id}/attribute-sets", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.registerAssetAttributeSet)))
 	mux.Handle("GET /v1/assets/{asset_id}/attribute-sets/{version}", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.getAssetAttributeSet)))
 	mux.Handle("GET /v1/asset-relationship-types", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.getAssetRelationshipTypes)))
@@ -213,6 +215,24 @@ func (s *Server) listDashboardAssets(writer http.ResponseWriter, request *http.R
 		return
 	}
 	writeJSON(writer, http.StatusOK, page)
+}
+
+func (s *Server) getDashboardAssetDetail(writer http.ResponseWriter, request *http.Request) {
+	principal := principalFrom(request)
+	detail, err := s.store.GetDashboardAssetDetail(request.Context(), principal.OrganizationID, request.PathValue("asset_id"), s.clock().UTC())
+	if errors.Is(err, postgres.ErrNotFound) {
+		writeAPIError(writer, request, http.StatusNotFound, "not_found", "dashboard asset was not found")
+		return
+	}
+	if errors.Is(err, dashboard.ErrInvalidQuery) || errors.Is(err, postgres.ErrInvalidInput) {
+		writeAPIError(writer, request, http.StatusBadRequest, "invalid_asset", "dashboard asset identifier is invalid")
+		return
+	}
+	if err != nil {
+		writeAPIError(writer, request, http.StatusInternalServerError, "internal_error", "the request could not be completed")
+		return
+	}
+	writeJSON(writer, http.StatusOK, detail)
 }
 
 func parseDashboardAssetQuery(request *http.Request) (dashboard.AssetQuery, error) {

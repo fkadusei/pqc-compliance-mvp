@@ -10,6 +10,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/example/pqcscan/internal/model"
 )
 
 const (
@@ -45,6 +47,55 @@ type AssetPage struct {
 	SnapshotAt    time.Time      `json:"snapshot_at"`
 	Items         []AssetSummary `json:"items"`
 	NextCursor    string         `json:"next_cursor,omitempty"`
+}
+
+type OwnerDetail struct {
+	Name  string `json:"name"`
+	Email string `json:"email"`
+	Team  string `json:"team,omitempty"`
+}
+
+type CoverageSummary struct {
+	State                  string `json:"state"`
+	FilesDiscovered        int    `json:"files_discovered"`
+	FilesScanned           int    `json:"files_scanned"`
+	FilesUnsupported       int    `json:"files_unsupported"`
+	FilesFailed            int    `json:"files_failed"`
+	CertificatesDiscovered int    `json:"certificates_discovered"`
+	CertificatesAnalyzed   int    `json:"certificates_analyzed"`
+	CertificatesFailed     int    `json:"certificates_failed"`
+}
+
+type EvidenceSummary struct {
+	SourceKind       string          `json:"source_kind"`
+	EvidenceID       string          `json:"evidence_id"`
+	ObservedAt       time.Time       `json:"observed_at"`
+	Trust            string          `json:"trust"`
+	Visibility       string          `json:"visibility"`
+	SourceName       string          `json:"source_name,omitempty"`
+	SourceVersion    string          `json:"source_version,omitempty"`
+	IntegrationID    string          `json:"integration_id,omitempty"`
+	SignatureProfile string          `json:"signature_profile,omitempty"`
+	PQCStatus        model.Status    `json:"pqc_status"`
+	ClassicalStatus  model.Status    `json:"classical_status"`
+	StandardsStatus  model.Status    `json:"standards_status"`
+	Coverage         CoverageSummary `json:"coverage"`
+}
+
+type AssetDetail struct {
+	SchemaVersion  string           `json:"schema_version"`
+	SnapshotAt     time.Time        `json:"snapshot_at"`
+	ID             string           `json:"id"`
+	Name           string           `json:"name"`
+	Type           string           `json:"type"`
+	Platform       string           `json:"platform"`
+	Owner          OwnerDetail      `json:"owner"`
+	UpdatedAt      time.Time        `json:"updated_at"`
+	LatestEvidence *EvidenceSummary `json:"latest_evidence,omitempty"`
+}
+
+func ValidStatus(status model.Status) bool {
+	return status == model.Red || status == model.Yellow || status == model.Green || status == model.Gray
 }
 
 type AssetQuery struct {

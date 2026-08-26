@@ -2,6 +2,8 @@
 
 ## Version 0.42.0 bounded dashboard inventory query — 2026-08-26
 
+The following asset-detail slice adds strict API tests for authenticated tenant binding, server posture pass-through, imported provenance labels, not-found and runner-role denial. PostgreSQL lifecycle evidence proves a customer-attested partial SARIF import is selected first, then a newer accepted hybrid-signed native result becomes latest without losing signature profile or changing its stored GRAY posture. No source payload or report blob is returned.
+
 ADR 0103 and schema 1.0.0 add authenticated `GET /v1/dashboard/assets`. Unit/API tests cover strict cursor round trip, unknown/trailing/oversized cursor denial, default and bounded page sizes, non-canonical/unknown/duplicate query rejection, user-role authorization, server-derived organization, owner-email omission, fixed error codes and stale-snapshot conflict. The disposable PostgreSQL gate passes two-page case-folded name/ID order, forced-RLS tenant separation, cursor completion and update-during-pagination rejection without a migration or new infrastructure dependency.
 
 This is the first `PQC-044` inventory slice, not a frontend or posture dashboard. Asset detail, PQC/classical/standards posture, coverage/freshness, native/import provenance, findings, CBOM, history/comparison, relationships and audit projections remain open. The separate dashboard reference review retains useful navigation and audience patterns while explicitly rejecting browser scoring/policy, local asset persistence, unbounded graphing and unaudited mutation/export behavior.

@@ -111,6 +111,8 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V58.html",
 		"docs/CURRENT_ARCHITECTURE_V59.html",
 		"docs/CURRENT_ARCHITECTURE_V60.html",
+		"docs/CURRENT_ARCHITECTURE_V61.html",
+		"docs/schema/dashboard-asset-detail.schema.json",
 		"docs/PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		"docs/adr/0058-versioned-governance-and-drift-control.md",
 		"docs/adr/0059-governed-scan-intent-dispatch.md",
@@ -276,19 +278,16 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** the first `PQC-044` slice is built and Docker-PostgreSQL qualified",
-		"**Immediate next slice:** add authoritative asset detail plus separate PQC/classical/standards posture",
+		"**Current development edge:** `PQC-044` inventory and asset detail are built and Docker-PostgreSQL qualified",
+		"**Immediate next slice:** add bounded findings, CBOM and immutable scan history/comparison projections",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V60.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V60.html", architecture,
-		"BOUNDED DASHBOARD INVENTORY QUERY BUILT",
-		"Authenticated API",
-		"Bounded projection",
-		"PostgreSQL evidence",
-		"future generated dashboard client",
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V61.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V61.html", architecture,
+		"AUTHORITATIVE ASSET POSTURE AND PROVENANCE DETAIL BUILT",
+		"Asset detail", "Server posture", "Provenance",
 		"Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
@@ -303,8 +302,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 		"Continuous-discovery HMAC ingress, immutable observations/intents, governed dispatch, bounded recovery, and duplicate suppression",
 		"Authenticated GitHub repository collector runner",
 		"Split Kubernetes and OpenShift-compatible Helm charts",
-		"Protected v0.41.0 and chart 0.5.1 pin the independently verified remote-mTLS worker/broker pair",
-		"ADR 0103 now adds the first authenticated, forced-RLS, bounded dashboard inventory page",
+		"ADR 0102 locally qualifies the final local container gate",
+		"ADR 0103 now supplies bounded inventory and asset detail",
 	)
 }
 
@@ -331,14 +330,14 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"Native scan flow",
 		"Imported evidence flow",
 		"Current status",
-		"ADR 0103 now adds the first authenticated, forced-RLS, bounded dashboard inventory page",
+		"ADR 0103 now supplies bounded inventory and asset detail",
 		"A provider event is not job authority.",
 		"Authenticated single-cycle discovery controller with tenant/digest verification",
 		"Split strict-schema charts built; live platform qualification remains",
 		"built and locally qualified through migration 018",
 		"Authenticated GitHub repository collector runner with server-selected authority, exact broker redemption, provenance, bounded egress and immutable closed coverage",
 		"Retain approved live Vault/GitHub secret rotation, revocation, denial, HA and external audit-correlation evidence",
-		"Add authoritative asset detail plus separate PQC/classical/standards posture",
+		"Add bounded findings, CBOM and immutable scan history/comparison projections",
 		`[&quot;ArrowRight&quot;, &quot;ArrowLeft&quot;, &quot;Home&quot;, &quot;End&quot;]`,
 	)
 	forbidText(t, name, architecture,
@@ -355,7 +354,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V60.html",
+			"CURRENT_ARCHITECTURE_V61.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
