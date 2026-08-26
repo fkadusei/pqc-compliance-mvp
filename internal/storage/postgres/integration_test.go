@@ -203,6 +203,10 @@ func TestPostgresControlPlaneLifecycle(t *testing.T) {
 		importDetail.LatestEvidence.PQCStatus != model.Red || importDetail.LatestEvidence.Coverage.State != "PARTIAL" {
 		t.Fatalf("import dashboard detail=%+v error=%v", importDetail, err)
 	}
+	importArtifacts, err := store.GetDashboardAssetArtifacts(ctx, organizationID, job.Asset.ID, inputTime.Add(time.Minute))
+	if err != nil || importArtifacts.SourceKind != "EXTERNAL_EVIDENCE_IMPORT" || importArtifacts.FindingTotal != 1 || len(importArtifacts.Findings) != 1 || importArtifacts.Findings[0].RuleID != "rsa" {
+		t.Fatalf("import dashboard artifacts=%+v error=%v", importArtifacts, err)
+	}
 	changedBatch := batch
 	changedBatch.Source.Version = "2.0.0"
 	changedBatch.NormalizationDigest, err = evidence.DigestBatch(changedBatch)
@@ -473,6 +477,10 @@ func TestPostgresControlPlaneLifecycle(t *testing.T) {
 		nativeDetail.LatestEvidence.Trust != "LEASE_BOUND_HYBRID_SIGNED" || nativeDetail.LatestEvidence.SignatureProfile != execution.HybridSignatureProfile ||
 		nativeDetail.LatestEvidence.PQCStatus != model.Gray || nativeDetail.LatestEvidence.Visibility != "COMPLETE" {
 		t.Fatalf("native dashboard detail=%+v error=%v", nativeDetail, err)
+	}
+	nativeArtifacts, err := store.GetDashboardAssetArtifacts(ctx, organizationID, job.Asset.ID, inputTime.Add(3*time.Minute))
+	if err != nil || nativeArtifacts.SourceKind != "NATIVE_SIGNED_SCAN" || nativeArtifacts.FindingTotal != 0 || nativeArtifacts.CBOMTotal != 0 {
+		t.Fatalf("native dashboard artifacts=%+v error=%v", nativeArtifacts, err)
 	}
 	if decision.Status != execution.AcceptanceNew || !decision.Receipt.AcceptedAt.Equal(inputTime.Add(2*time.Minute)) {
 		t.Fatalf("unexpected acceptance: %+v", decision)

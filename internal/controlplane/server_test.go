@@ -42,6 +42,8 @@ type fakeStore struct {
 	dashboardDetailAsset        string
 	dashboardDetail             dashboard.AssetDetail
 	dashboardDetailErr          error
+	dashboardArtifacts          dashboard.AssetArtifacts
+	dashboardArtifactsErr       error
 	attributeOrg                string
 	attributeActor              string
 	registeredAttribute         assetgraph.AttributeSet
@@ -224,6 +226,9 @@ func (f *fakeStore) ListDashboardAssets(_ context.Context, organizationID string
 func (f *fakeStore) GetDashboardAssetDetail(_ context.Context, organizationID, assetID string, _ time.Time) (dashboard.AssetDetail, error) {
 	f.dashboardDetailOrg, f.dashboardDetailAsset = organizationID, assetID
 	return f.dashboardDetail, f.dashboardDetailErr
+}
+func (f *fakeStore) GetDashboardAssetArtifacts(_ context.Context, _, _ string, _ time.Time) (dashboard.AssetArtifacts, error) {
+	return f.dashboardArtifacts, f.dashboardArtifactsErr
 }
 func (f *fakeStore) RegisterAssetAttributeSet(_ context.Context, organizationID, actorID string, set assetgraph.AttributeSet) (assetgraph.AttributeSetRecord, error) {
 	f.attributeOrg, f.attributeActor, f.registeredAttribute = organizationID, actorID, set
@@ -570,6 +575,15 @@ func TestDashboardAssetDetailPreservesAuthoritativePostureAndProvenance(t *testi
 	response = performGET(t, api.server, "/v1/dashboard/assets/payments", api.runnerToken)
 	if response.Code != http.StatusForbidden {
 		t.Fatalf("runner detail status=%d body=%s", response.Code, response.Body.String())
+	}
+}
+
+func TestDashboardArtifactsAreSanitizedAndBounded(t *testing.T) {
+	api := newTestAPI(t)
+	api.store.dashboardArtifacts = dashboard.AssetArtifacts{SchemaVersion: dashboard.SchemaVersion, SnapshotAt: api.now, AssetID: "payments", SourceKind: "NATIVE_SIGNED_SCAN", EvidenceID: "job-001", FindingTotal: 1, Findings: []dashboard.FindingSummary{{ID: "finding-1", RuleID: "rsa", Algorithm: "RSA", Status: model.Red, Confidence: "high"}}, CBOM: []dashboard.ComponentSummary{}}
+	response := performGET(t, api.server, "/v1/dashboard/assets/payments/artifacts", api.adminToken)
+	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `"finding_total":1`) || strings.Contains(response.Body.String(), `"evidence":`) || strings.Contains(response.Body.String(), "remediation") || strings.Contains(response.Body.String(), "location") {
+		t.Fatalf("status=%d body=%s", response.Code, response.Body.String())
 	}
 }
 
