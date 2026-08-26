@@ -74,6 +74,25 @@ func TestPostgresDashboardAssetPaginationAndStaleSnapshot(t *testing.T) {
 	if err != nil || len(other.Items) != 1 || other.Items[0].ID != "asset-secret" {
 		t.Fatalf("other tenant page=%+v error=%v", other, err)
 	}
+	filtered, err := store.ListDashboardAssets(ctx, organizationID, dashboard.AssetQuery{Limit: 10, Filters: dashboard.AssetFilters{Type: "repository", Platform: "github", OwnerTeam: "security"}}, now)
+	if err != nil || len(filtered.Items) != 2 {
+		t.Fatalf("filtered page=%+v error=%v", filtered, err)
+	}
+	boundFirst, err := store.ListDashboardAssets(ctx, organizationID, dashboard.AssetQuery{Limit: 1, Filters: dashboard.AssetFilters{Platform: "github"}}, now)
+	if err != nil || boundFirst.NextCursor == "" {
+		t.Fatalf("filter-bound first page=%+v error=%v", boundFirst, err)
+	}
+	if _, err := store.ListDashboardAssets(ctx, organizationID, dashboard.AssetQuery{Limit: 1, Cursor: boundFirst.NextCursor, Filters: dashboard.AssetFilters{Platform: "gitlab"}}, now.Add(time.Second)); !errors.Is(err, dashboard.ErrInvalidQuery) {
+		t.Fatalf("cursor reused across filters: %v", err)
+	}
+	summary, err := store.GetDashboardPortfolioSummary(ctx, organizationID, now)
+	if err != nil || summary.TotalAssets != 2 || summary.Source.NoEvidence != 2 || summary.PQC.NoEvidence != 2 {
+		t.Fatalf("portfolio summary=%+v error=%v", summary, err)
+	}
+	otherSummary, err := store.GetDashboardPortfolioSummary(ctx, otherOrganizationID, now)
+	if err != nil || otherSummary.TotalAssets != 1 || otherSummary.Source.NoEvidence != 1 {
+		t.Fatalf("other portfolio summary=%+v error=%v", otherSummary, err)
+	}
 
 	updated := asset("asset-z", "Aardvark")
 	if err := store.UpsertAsset(ctx, organizationID, "admin-001", updated); err != nil {

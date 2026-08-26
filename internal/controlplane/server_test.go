@@ -38,14 +38,23 @@ type fakeStore struct {
 	dashboardQuery              dashboard.AssetQuery
 	dashboardPage               dashboard.AssetPage
 	dashboardErr                error
+	dashboardSummary            dashboard.PortfolioSummary
+	dashboardSummaryErr         error
 	dashboardDetailOrg          string
 	dashboardDetailAsset        string
 	dashboardDetail             dashboard.AssetDetail
 	dashboardDetailErr          error
 	dashboardArtifacts          dashboard.AssetArtifacts
 	dashboardArtifactsErr       error
+	dashboardFindings           dashboard.FindingPage
+	dashboardFindingsErr        error
+	dashboardFindingsQuery      dashboard.PageQuery
+	dashboardCBOM               dashboard.ComponentPage
+	dashboardCBOMErr            error
+	dashboardCBOMQuery          dashboard.PageQuery
 	dashboardHistory            dashboard.AssetHistory
 	dashboardHistoryErr         error
+	dashboardHistoryQuery       dashboard.PageQuery
 	dashboardComparison         dashboard.EvidenceComparison
 	dashboardComparisonErr      error
 	dashboardRelationships      dashboard.RelationshipPage
@@ -231,6 +240,9 @@ func (f *fakeStore) ListDashboardAssets(_ context.Context, organizationID string
 	f.dashboardOrg, f.dashboardQuery = organizationID, query
 	return f.dashboardPage, f.dashboardErr
 }
+func (f *fakeStore) GetDashboardPortfolioSummary(_ context.Context, _ string, _ time.Time) (dashboard.PortfolioSummary, error) {
+	return f.dashboardSummary, f.dashboardSummaryErr
+}
 func (f *fakeStore) GetDashboardAssetDetail(_ context.Context, organizationID, assetID string, _ time.Time) (dashboard.AssetDetail, error) {
 	f.dashboardDetailOrg, f.dashboardDetailAsset = organizationID, assetID
 	return f.dashboardDetail, f.dashboardDetailErr
@@ -238,16 +250,25 @@ func (f *fakeStore) GetDashboardAssetDetail(_ context.Context, organizationID, a
 func (f *fakeStore) GetDashboardAssetArtifacts(_ context.Context, _, _ string, _ time.Time) (dashboard.AssetArtifacts, error) {
 	return f.dashboardArtifacts, f.dashboardArtifactsErr
 }
-func (f *fakeStore) ListDashboardAssetHistory(_ context.Context, _, _ string, _ time.Time) (dashboard.AssetHistory, error) {
+func (f *fakeStore) ListDashboardAssetFindings(_ context.Context, _, _ string, query dashboard.PageQuery, _ time.Time) (dashboard.FindingPage, error) {
+	f.dashboardFindingsQuery = query
+	return f.dashboardFindings, f.dashboardFindingsErr
+}
+func (f *fakeStore) ListDashboardAssetCBOM(_ context.Context, _, _ string, query dashboard.PageQuery, _ time.Time) (dashboard.ComponentPage, error) {
+	f.dashboardCBOMQuery = query
+	return f.dashboardCBOM, f.dashboardCBOMErr
+}
+func (f *fakeStore) ListDashboardAssetHistory(_ context.Context, _, _ string, query dashboard.PageQuery, _ time.Time) (dashboard.AssetHistory, error) {
+	f.dashboardHistoryQuery = query
 	return f.dashboardHistory, f.dashboardHistoryErr
 }
 func (f *fakeStore) CompareDashboardEvidence(_ context.Context, _, _ string, _ dashboard.EvidenceRef, _ dashboard.EvidenceRef, _ time.Time) (dashboard.EvidenceComparison, error) {
 	return f.dashboardComparison, f.dashboardComparisonErr
 }
-func (f *fakeStore) ListDashboardAssetRelationships(_ context.Context, _, _ string, _ time.Time) (dashboard.RelationshipPage, error) {
+func (f *fakeStore) ListDashboardAssetRelationships(_ context.Context, _, _ string, _ dashboard.PageQuery, _ time.Time) (dashboard.RelationshipPage, error) {
 	return f.dashboardRelationships, f.dashboardRelationshipsErr
 }
-func (f *fakeStore) ListDashboardAudit(_ context.Context, _ string, _ time.Time) (dashboard.AuditPage, error) {
+func (f *fakeStore) ListDashboardAudit(_ context.Context, _ string, _ dashboard.PageQuery, _ time.Time) (dashboard.AuditPage, error) {
 	return f.dashboardAudit, f.dashboardAuditErr
 }
 func (f *fakeStore) RegisterAssetAttributeSet(_ context.Context, organizationID, actorID string, set assetgraph.AttributeSet) (assetgraph.AttributeSetRecord, error) {
@@ -543,17 +564,19 @@ func TestAuthenticationAndAuthorizationBoundaries(t *testing.T) {
 
 func TestDashboardAssetListIsTenantBoundAndStrict(t *testing.T) {
 	api := newTestAPI(t)
-	api.store.dashboardPage = dashboard.AssetPage{SchemaVersion: dashboard.SchemaVersion, SnapshotAt: api.now,
+	api.store.dashboardPage = dashboard.AssetPage{SchemaVersion: dashboard.AssetPageSchemaVersion, SnapshotAt: api.now,
 		Items: []dashboard.AssetSummary{{ID: "payments", Name: "Payments", Type: "repository", Platform: "GitHub",
 			Owner: dashboard.OwnerSummary{Name: "Alex", Team: "Security"}, UpdatedAt: api.now}}}
-	response := performGET(t, api.server, "/v1/dashboard/assets?limit=25", api.adminToken)
+	response := performGET(t, api.server, "/v1/dashboard/assets?limit=25&type=repository&platform=GitHub&owner_team=Security&source_kind=NATIVE_SIGNED_SCAN&pqc_status=RED&classical_status=YELLOW&standards_status=GRAY", api.adminToken)
 	if response.Code != http.StatusOK || api.store.dashboardOrg != "org-001" || api.store.dashboardQuery.Limit != 25 ||
-		!strings.Contains(response.Body.String(), `"schema_version":"1.0.0"`) || strings.Contains(response.Body.String(), "email") {
+		api.store.dashboardQuery.Filters.Platform != "github" || api.store.dashboardQuery.Filters.OwnerTeam != "security" ||
+		api.store.dashboardQuery.Filters.SourceKind != "NATIVE_SIGNED_SCAN" || !strings.Contains(response.Body.String(), `"schema_version":"1.1.0"`) || strings.Contains(response.Body.String(), "email") {
 		t.Fatalf("status=%d body=%s org=%q query=%+v", response.Code, response.Body.String(), api.store.dashboardOrg, api.store.dashboardQuery)
 	}
 	for _, path := range []string{
 		"/v1/dashboard/assets?limit=0", "/v1/dashboard/assets?limit=01", "/v1/dashboard/assets?limit=101",
-		"/v1/dashboard/assets?sort=name", "/v1/dashboard/assets?limit=10&limit=20",
+		"/v1/dashboard/assets?sort=name", "/v1/dashboard/assets?limit=10&limit=20", "/v1/dashboard/assets?type=database",
+		"/v1/dashboard/assets?source_kind=native", "/v1/dashboard/assets?pqc_status=PASS", "/v1/dashboard/assets?platform=",
 	} {
 		response = performGET(t, api.server, path, api.adminToken)
 		if response.Code != http.StatusBadRequest || !strings.Contains(response.Body.String(), `"code":"invalid_query"`) {
@@ -605,14 +628,52 @@ func TestDashboardArtifactsAreSanitizedAndBounded(t *testing.T) {
 	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `"finding_total":1`) || strings.Contains(response.Body.String(), `"evidence":`) || strings.Contains(response.Body.String(), "remediation") || strings.Contains(response.Body.String(), "location") {
 		t.Fatalf("status=%d body=%s", response.Code, response.Body.String())
 	}
+	response = performGET(t, api.server, "/v1/dashboard/assets/payments/artifacts?limit=1", api.adminToken)
+	if response.Code != http.StatusBadRequest {
+		t.Fatalf("legacy artifacts accepted pagination: status=%d", response.Code)
+	}
+}
+
+func TestDashboardSummaryFindingsAndCBOMUseStrictReadQueries(t *testing.T) {
+	api := newTestAPI(t)
+	api.store.dashboardSummary = dashboard.PortfolioSummary{SchemaVersion: dashboard.SchemaVersion, SnapshotAt: api.now, TotalAssets: 2,
+		Source: dashboard.SourceCounts{Native: 1, NoEvidence: 1}, PQC: dashboard.CountByStatus{Red: 1, NoEvidence: 1}}
+	api.store.dashboardFindings = dashboard.FindingPage{SchemaVersion: dashboard.SchemaVersion, AssetID: "payments", Total: 120,
+		Items: []dashboard.FindingSummary{{ID: "finding-1", RuleID: "rsa", Algorithm: "RSA", Status: model.Red, Confidence: "high"}}, NextCursor: "opaque"}
+	api.store.dashboardCBOM = dashboard.ComponentPage{SchemaVersion: dashboard.SchemaVersion, AssetID: "payments", Total: 1,
+		Items: []dashboard.ComponentSummary{{Name: "OpenSSL", Type: "library", Algorithms: []string{"RSA"}}}}
+
+	for _, path := range []string{"/v1/dashboard/portfolio-summary", "/v1/dashboard/assets/payments/findings?limit=25", "/v1/dashboard/assets/payments/cbom?limit=10"} {
+		response := performGET(t, api.server, path, api.adminToken)
+		if response.Code != http.StatusOK || strings.Contains(response.Body.String(), "location") || strings.Contains(response.Body.String(), "remediation") {
+			t.Fatalf("path=%s status=%d body=%s", path, response.Code, response.Body.String())
+		}
+	}
+	if api.store.dashboardFindingsQuery.Limit != 25 || api.store.dashboardCBOMQuery.Limit != 10 {
+		t.Fatalf("finding query=%+v cbom query=%+v", api.store.dashboardFindingsQuery, api.store.dashboardCBOMQuery)
+	}
+	for _, path := range []string{"/v1/dashboard/portfolio-summary?asset=x", "/v1/dashboard/assets/payments/findings?limit=101", "/v1/dashboard/assets/payments/cbom?cursor=", "/v1/dashboard/assets/payments/findings?kind=raw"} {
+		response := performGET(t, api.server, path, api.adminToken)
+		if response.Code != http.StatusBadRequest {
+			t.Fatalf("path=%s status=%d body=%s", path, response.Code, response.Body.String())
+		}
+	}
+	response := performGET(t, api.server, "/v1/dashboard/portfolio-summary", api.runnerToken)
+	if response.Code != http.StatusForbidden {
+		t.Fatalf("runner summary status=%d", response.Code)
+	}
 }
 
 func TestDashboardHistoryComparisonRejectsAmbiguousQueries(t *testing.T) {
 	api := newTestAPI(t)
 	api.store.dashboardHistory = dashboard.AssetHistory{SchemaVersion: dashboard.SchemaVersion, AssetID: "payments", Entries: []dashboard.EvidenceHistoryEntry{}}
 	response := performGET(t, api.server, "/v1/dashboard/assets/payments/history", api.adminToken)
-	if response.Code != http.StatusOK {
+	if response.Code != http.StatusOK || api.store.dashboardHistoryQuery.Limit != dashboard.DefaultLimit {
 		t.Fatalf("history status=%d", response.Code)
+	}
+	response = performGET(t, api.server, "/v1/dashboard/assets/payments/history?limit=100", api.adminToken)
+	if response.Code != http.StatusOK || api.store.dashboardHistoryQuery.Limit != 100 {
+		t.Fatalf("history page status=%d query=%+v", response.Code, api.store.dashboardHistoryQuery)
 	}
 	for _, path := range []string{"/v1/dashboard/assets/payments/history/compare", "/v1/dashboard/assets/payments/history/compare?baseline_kind=NATIVE_SIGNED_SCAN&baseline_id=a&current_kind=NATIVE_SIGNED_SCAN", "/v1/dashboard/assets/payments/history/compare?baseline_kind=bad&baseline_id=a&current_kind=NATIVE_SIGNED_SCAN&current_id=b"} {
 		response = performGET(t, api.server, path, api.adminToken)

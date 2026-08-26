@@ -148,17 +148,26 @@ func TestPostgresControlPlaneLifecycle(t *testing.T) {
 	if _, err := store.GetAssetRelationship(ctx, "other-"+organizationID, relationship.ID, 1); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("cross-tenant relationship read error=%v", err)
 	}
-	relationships, err := store.ListDashboardAssetRelationships(ctx, organizationID, job.Asset.ID, inputTime.Add(time.Minute))
+	dashboardNow := time.Now().UTC().Add(time.Second)
+	relationships, err := store.ListDashboardAssetRelationships(ctx, organizationID, job.Asset.ID, dashboard.PageQuery{Limit: dashboard.MaximumLimit}, dashboardNow)
 	if err != nil || len(relationships.Items) != 1 || relationships.Items[0].Direction != "OUTBOUND" || relationships.Items[0].RelatedAssetID != identityAsset.ID || relationships.Items[0].Label == "" {
 		t.Fatalf("dashboard relationships=%+v error=%v", relationships, err)
 	}
-	inverse, err := store.ListDashboardAssetRelationships(ctx, organizationID, identityAsset.ID, inputTime.Add(time.Minute))
+	inverse, err := store.ListDashboardAssetRelationships(ctx, organizationID, identityAsset.ID, dashboard.PageQuery{Limit: dashboard.MaximumLimit}, dashboardNow)
 	if err != nil || len(inverse.Items) != 1 || inverse.Items[0].Direction != "INBOUND" || inverse.Items[0].RelatedAssetID != job.Asset.ID {
 		t.Fatalf("dashboard inverse relationships=%+v error=%v", inverse, err)
 	}
-	auditPage, err := store.ListDashboardAudit(ctx, organizationID, inputTime.Add(time.Minute))
+	auditPage, err := store.ListDashboardAudit(ctx, organizationID, dashboard.PageQuery{Limit: dashboard.MaximumLimit}, dashboardNow)
 	if err != nil || auditPage.Total < 1 || len(auditPage.Items) < 1 {
 		t.Fatalf("dashboard audit=%+v error=%v", auditPage, err)
+	}
+	auditFirst, err := store.ListDashboardAudit(ctx, organizationID, dashboard.PageQuery{Limit: 1}, dashboardNow)
+	if err != nil || len(auditFirst.Items) != 1 || auditFirst.NextCursor == "" || !auditFirst.Truncated {
+		t.Fatalf("dashboard audit first page=%+v error=%v", auditFirst, err)
+	}
+	auditSecond, err := store.ListDashboardAudit(ctx, organizationID, dashboard.PageQuery{Limit: 1, Cursor: auditFirst.NextCursor}, dashboardNow.Add(time.Second))
+	if err != nil || len(auditSecond.Items) != 1 || auditSecond.Items[0].Sequence >= auditFirst.Items[0].Sequence {
+		t.Fatalf("dashboard audit second page=%+v error=%v", auditSecond, err)
 	}
 	profile := integrationPolicyProfile(organizationID, inputTime)
 	profileRecord, err := store.RegisterPolicyProfile(ctx, organizationID, "user-001", profile)
@@ -195,10 +204,23 @@ func TestPostgresControlPlaneLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	seedFinding := batch.Findings[0]
+	batch.Findings = make([]model.Finding, 120)
+	batch.CBOM = make([]model.Component, 120)
+	for i := range batch.Findings {
+		batch.Findings[i] = seedFinding
+		batch.Findings[i].ID = fmt.Sprintf("import-finding-%03d", i)
+		batch.CBOM[i] = model.Component{Name: fmt.Sprintf("component-%03d", i), Type: "library", Algorithms: []string{"RSA"}}
+	}
+	batch.NormalizationDigest, err = evidence.DigestBatch(batch)
+	if err != nil {
+		t.Fatal(err)
+	}
 	evidenceRecord, err := store.RegisterEvidenceImport(ctx, organizationID, "user-001", batch)
 	if err != nil || evidenceRecord.State != evidence.StateRegistered || evidenceRecord.Batch.ReadinessStatus != model.Red || evidenceRecord.CreatedBy != "user-001" {
 		t.Fatalf("register evidence import: record=%+v error=%v", evidenceRecord, err)
 	}
+	dashboardNow = time.Now().UTC().Add(time.Second)
 	evidenceRetry, err := store.RegisterEvidenceImport(ctx, organizationID, "user-999", batch)
 	if err != nil || evidenceRetry.CreatedBy != evidenceRecord.CreatedBy || !evidenceRetry.CreatedAt.Equal(evidenceRecord.CreatedAt) {
 		t.Fatalf("evidence import retry was not idempotent: record=%+v error=%v", evidenceRetry, err)
@@ -216,9 +238,36 @@ func TestPostgresControlPlaneLifecycle(t *testing.T) {
 		importDetail.LatestEvidence.PQCStatus != model.Red || importDetail.LatestEvidence.Coverage.State != "PARTIAL" {
 		t.Fatalf("import dashboard detail=%+v error=%v", importDetail, err)
 	}
+	importPortfolio, err := store.ListDashboardAssets(ctx, organizationID, dashboard.AssetQuery{Limit: 10, Filters: dashboard.AssetFilters{SourceKind: "EXTERNAL_EVIDENCE_IMPORT", PQCStatus: "RED"}}, dashboardNow)
+	if err != nil || len(importPortfolio.Items) != 1 || importPortfolio.Items[0].LatestEvidence == nil || importPortfolio.Items[0].LatestEvidence.SourceKind != "EXTERNAL_EVIDENCE_IMPORT" || importPortfolio.Items[0].LatestEvidence.PQCStatus != model.Red {
+		t.Fatalf("import portfolio=%+v error=%v", importPortfolio, err)
+	}
+	importSummary, err := store.GetDashboardPortfolioSummary(ctx, organizationID, dashboardNow)
+	if err != nil || importSummary.TotalAssets != 2 || importSummary.Source.Imported != 1 || importSummary.Source.NoEvidence != 1 || importSummary.PQC.Red != 1 || importSummary.PQC.NoEvidence != 1 {
+		t.Fatalf("import portfolio summary=%+v error=%v", importSummary, err)
+	}
 	importArtifacts, err := store.GetDashboardAssetArtifacts(ctx, organizationID, job.Asset.ID, inputTime.Add(time.Minute))
-	if err != nil || importArtifacts.SourceKind != "EXTERNAL_EVIDENCE_IMPORT" || importArtifacts.FindingTotal != 1 || len(importArtifacts.Findings) != 1 || importArtifacts.Findings[0].RuleID != "rsa" {
+	if err != nil || importArtifacts.SourceKind != "EXTERNAL_EVIDENCE_IMPORT" || importArtifacts.FindingTotal != 120 || len(importArtifacts.Findings) != 100 || !importArtifacts.FindingsTruncated || importArtifacts.CBOMTotal != 120 || len(importArtifacts.CBOM) != 100 || !importArtifacts.CBOMTruncated || importArtifacts.Findings[0].RuleID != "rsa" {
 		t.Fatalf("import dashboard artifacts=%+v error=%v", importArtifacts, err)
+	}
+	findingsOne, err := store.ListDashboardAssetFindings(ctx, organizationID, job.Asset.ID, dashboard.PageQuery{Limit: 50}, dashboardNow)
+	if err != nil || findingsOne.Total != 120 || len(findingsOne.Items) != 50 || findingsOne.NextCursor == "" {
+		t.Fatalf("first finding page=%+v error=%v", findingsOne, err)
+	}
+	findingsTwo, err := store.ListDashboardAssetFindings(ctx, organizationID, job.Asset.ID, dashboard.PageQuery{Limit: 50, Cursor: findingsOne.NextCursor}, dashboardNow.Add(time.Minute))
+	if err != nil || len(findingsTwo.Items) != 50 || findingsTwo.NextCursor == "" || findingsTwo.Items[0].ID == findingsOne.Items[0].ID {
+		t.Fatalf("second finding page=%+v error=%v", findingsTwo, err)
+	}
+	findingsThree, err := store.ListDashboardAssetFindings(ctx, organizationID, job.Asset.ID, dashboard.PageQuery{Limit: 50, Cursor: findingsTwo.NextCursor}, dashboardNow.Add(2*time.Minute))
+	if err != nil || len(findingsThree.Items) != 20 || findingsThree.NextCursor != "" {
+		t.Fatalf("third finding page=%+v error=%v", findingsThree, err)
+	}
+	cbomOne, err := store.ListDashboardAssetCBOM(ctx, organizationID, job.Asset.ID, dashboard.PageQuery{Limit: 75}, dashboardNow)
+	if err != nil || cbomOne.Total != 120 || len(cbomOne.Items) != 75 || cbomOne.NextCursor == "" {
+		t.Fatalf("first CBOM page=%+v error=%v", cbomOne, err)
+	}
+	if _, err := store.ListDashboardAssetCBOM(ctx, organizationID, job.Asset.ID, dashboard.PageQuery{Limit: 50, Cursor: findingsOne.NextCursor}, dashboardNow.Add(time.Minute)); !errors.Is(err, dashboard.ErrInvalidQuery) {
+		t.Fatalf("cross-resource cursor error=%v", err)
 	}
 	changedBatch := batch
 	changedBatch.Source.Version = "2.0.0"
@@ -228,6 +277,21 @@ func TestPostgresControlPlaneLifecycle(t *testing.T) {
 	}
 	if _, err := store.RegisterEvidenceImport(ctx, organizationID, "user-001", changedBatch); !errors.Is(err, ErrConflict) {
 		t.Fatalf("changed immutable evidence import error=%v", err)
+	}
+	for i := 0; i < 101; i++ {
+		older := batch
+		older.ImportID = fmt.Sprintf("import-older-%03d", i)
+		older.CollectedAt = inputTime.Add(-time.Duration(i+1) * time.Minute)
+		older.Findings = []model.Finding{}
+		older.CBOM = []model.Component{}
+		older.Notices = nil
+		older.NormalizationDigest, err = evidence.DigestBatch(older)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := store.RegisterEvidenceImport(ctx, organizationID, "user-001", older); err != nil {
+			t.Fatalf("register older history fixture %d: %v", i, err)
+		}
 	}
 	changedProfile := profile
 	changedProfile.Description = "Changed content under an immutable identity."
@@ -495,13 +559,29 @@ func TestPostgresControlPlaneLifecycle(t *testing.T) {
 	if err != nil || nativeArtifacts.SourceKind != "NATIVE_SIGNED_SCAN" || nativeArtifacts.FindingTotal != 0 || nativeArtifacts.CBOMTotal != 0 {
 		t.Fatalf("native dashboard artifacts=%+v error=%v", nativeArtifacts, err)
 	}
-	history, err := store.ListDashboardAssetHistory(ctx, organizationID, job.Asset.ID, inputTime.Add(3*time.Minute))
+	dashboardNow = time.Now().UTC().Add(time.Second)
+	if _, err := store.ListDashboardAssetFindings(ctx, organizationID, job.Asset.ID, dashboard.PageQuery{Limit: 50, Cursor: findingsOne.NextCursor}, dashboardNow); !errors.Is(err, dashboard.ErrSnapshotStale) {
+		t.Fatalf("superseded evidence cursor error=%v", err)
+	}
+	history, err := store.ListDashboardAssetHistory(ctx, organizationID, job.Asset.ID, dashboard.PageQuery{Limit: dashboard.MaximumLimit}, dashboardNow)
 	if err != nil || len(history.Entries) < 2 || history.Entries[0].SourceKind != "NATIVE_SIGNED_SCAN" || history.Entries[1].SourceKind != "EXTERNAL_EVIDENCE_IMPORT" {
 		t.Fatalf("dashboard history=%+v error=%v", history, err)
+	}
+	historyFirst, err := store.ListDashboardAssetHistory(ctx, organizationID, job.Asset.ID, dashboard.PageQuery{Limit: 1}, dashboardNow)
+	if err != nil || len(historyFirst.Entries) != 1 || historyFirst.NextCursor == "" || !historyFirst.Truncated {
+		t.Fatalf("dashboard history first page=%+v error=%v", historyFirst, err)
+	}
+	historySecond, err := store.ListDashboardAssetHistory(ctx, organizationID, job.Asset.ID, dashboard.PageQuery{Limit: 1, Cursor: historyFirst.NextCursor}, dashboardNow.Add(time.Second))
+	if err != nil || len(historySecond.Entries) != 1 || historySecond.Entries[0].EvidenceID == historyFirst.Entries[0].EvidenceID {
+		t.Fatalf("dashboard history second page=%+v error=%v", historySecond, err)
 	}
 	compared, err := store.CompareDashboardEvidence(ctx, organizationID, job.Asset.ID, dashboard.EvidenceRef{SourceKind: "EXTERNAL_EVIDENCE_IMPORT", EvidenceID: batch.ImportID}, dashboard.EvidenceRef{SourceKind: "NATIVE_SIGNED_SCAN", EvidenceID: job.JobID}, inputTime.Add(3*time.Minute))
 	if err != nil || compared.AcquisitionEquivalent || compared.NonEquivalenceReason != "NON_EQUIVALENT_ACQUISITION" {
 		t.Fatalf("dashboard comparison=%+v error=%v", compared, err)
+	}
+	olderCompared, err := store.CompareDashboardEvidence(ctx, organizationID, job.Asset.ID, dashboard.EvidenceRef{SourceKind: "EXTERNAL_EVIDENCE_IMPORT", EvidenceID: "import-older-100"}, dashboard.EvidenceRef{SourceKind: "NATIVE_SIGNED_SCAN", EvidenceID: job.JobID}, dashboardNow)
+	if err != nil || olderCompared.Baseline.EvidenceID != "import-older-100" || olderCompared.AcquisitionEquivalent {
+		t.Fatalf("older-than-first-page comparison=%+v error=%v", olderCompared, err)
 	}
 	if decision.Status != execution.AcceptanceNew || !decision.Receipt.AcceptedAt.Equal(inputTime.Add(2*time.Minute)) {
 		t.Fatalf("unexpected acceptance: %+v", decision)
@@ -515,9 +595,12 @@ func TestPostgresControlPlaneLifecycle(t *testing.T) {
 	if retry.Status != execution.AcceptanceDuplicate || retry.Receipt != decision.Receipt {
 		t.Fatalf("exact retry did not return original receipt: %+v", retry)
 	}
-	assertAuditActions(t, ctx, appDB, organizationID, []string{
-		"organization.provisioned", "asset.upserted", "asset.upserted", "asset_observation.accepted", "discovery_scan_intent.created", "asset_observation.accepted", "asset_observation.accepted", "discovery_scan_intent.created", "asset_observation.accepted", "asset_attribute_set.registered", "asset_relationship.registered", "policy_profile.registered", "evidence_import.registered", "runner_key.registered", "runner_key.registered", "runner_key.registered", "runner_key.revoked", "scan_job.created", "scan_job.leased", "repository_credential.denied", "repository_credential.authorized", "repository_credential.issued", "repository_credential.authorized", "repository_credential.authorized", "repository_credential.authorized", "repository_credential.denied", "repository_credential.not_issued", "repository_credential.not_issued", "repository_credential.not_issued", "scan_job.created", "scan_job.leased", "repository_credential.denied", "repository_credential.authorized", "repository_credential.not_issued", "repository_credential.cleanup_authorized", "repository_credential.cleanup_confirmed", "repository_credential.cleanup_authorized", "repository_credential.authorized", "repository_credential.not_issued", "scan_job.cancellation_requested", "scan_job.cancellation_observed", "scan_result.accepted",
-	})
+	expectedAudit := []string{"organization.provisioned", "asset.upserted", "asset.upserted", "asset_observation.accepted", "discovery_scan_intent.created", "asset_observation.accepted", "asset_observation.accepted", "discovery_scan_intent.created", "asset_observation.accepted", "asset_attribute_set.registered", "asset_relationship.registered", "policy_profile.registered", "evidence_import.registered"}
+	for i := 0; i < 101; i++ {
+		expectedAudit = append(expectedAudit, "evidence_import.registered")
+	}
+	expectedAudit = append(expectedAudit, "runner_key.registered", "runner_key.registered", "runner_key.registered", "runner_key.revoked", "scan_job.created", "scan_job.leased", "repository_credential.denied", "repository_credential.authorized", "repository_credential.issued", "repository_credential.authorized", "repository_credential.authorized", "repository_credential.authorized", "repository_credential.denied", "repository_credential.not_issued", "repository_credential.not_issued", "repository_credential.not_issued", "scan_job.created", "scan_job.leased", "repository_credential.denied", "repository_credential.authorized", "repository_credential.not_issued", "repository_credential.cleanup_authorized", "repository_credential.cleanup_confirmed", "repository_credential.cleanup_authorized", "repository_credential.authorized", "repository_credential.not_issued", "scan_job.cancellation_requested", "scan_job.cancellation_observed", "scan_result.accepted")
+	assertAuditActions(t, ctx, appDB, organizationID, expectedAudit)
 	assertTenantDefaultDeny(t, ctx, appDB, organizationID)
 
 	queuedCancellation := job

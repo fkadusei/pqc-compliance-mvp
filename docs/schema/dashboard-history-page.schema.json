@@ -1,0 +1,6 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://pqcscan.example/schemas/dashboard-history-page-1.0.0.json","type":"object","additionalProperties":false,
+  "required":["schema_version","snapshot_at","asset_id","total","truncated","entries"],
+  "properties":{"schema_version":{"const":"1.0.0"},"snapshot_at":{"type":"string","format":"date-time"},"asset_id":{"type":"string"},"total":{"type":"integer","minimum":0},"truncated":{"type":"boolean"},"next_cursor":{"type":"string","minLength":1,"maxLength":2048},"entries":{"type":"array","maxItems":100,"items":{"$ref":"#/$defs/evidence"}}},
+  "$defs":{"evidence":{"type":"object","additionalProperties":false,"required":["source_kind","evidence_id","observed_at","trust","visibility","pqc_status","classical_status","standards_status"],"properties":{"source_kind":{"enum":["NATIVE_SIGNED_SCAN","EXTERNAL_EVIDENCE_IMPORT"]},"evidence_id":{"type":"string"},"observed_at":{"type":"string","format":"date-time"},"trust":{"enum":["LEASE_BOUND_HYBRID_SIGNED","CUSTOMER_ATTESTED"]},"visibility":{"enum":["COMPLETE","PARTIAL"]},"pqc_status":{"enum":["RED","YELLOW","GREEN","GRAY"]},"classical_status":{"enum":["RED","YELLOW","GREEN","GRAY"]},"standards_status":{"enum":["RED","YELLOW","GREEN","GRAY"]}}}}
+}

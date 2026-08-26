@@ -115,6 +115,13 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V62.html",
 		"docs/CURRENT_ARCHITECTURE_V63.html",
 		"docs/CURRENT_ARCHITECTURE_V64.html",
+		"docs/CURRENT_ARCHITECTURE_V65.html",
+		"docs/schema/dashboard-portfolio-summary.schema.json",
+		"docs/schema/dashboard-finding-page.schema.json",
+		"docs/schema/dashboard-cbom-page.schema.json",
+		"docs/schema/dashboard-history-page.schema.json",
+		"docs/schema/dashboard-evidence-comparison.schema.json",
+		"docs/schema/dashboard-artifacts.schema.json",
 		"docs/schema/dashboard-relationship-page.schema.json",
 		"docs/schema/dashboard-audit-page.schema.json",
 		"docs/schema/dashboard-asset-detail.schema.json",
@@ -283,15 +290,15 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-044` now includes inventory, posture/provenance, sanitized findings/CBOM, immutable history/comparison, direct one-hop relationships and minimized audit summaries",
-		"**Immediate next slice:** review remaining `PQC-044` filter/detail-limit gaps",
+		"**Current development edge:** `PQC-044` bounded dashboard read/query foundation is complete and locally qualified",
+		"**Immediate next slice:** decide the frontend stack and server-side OIDC/SAML session architecture",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V64.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V64.html", architecture,
-		"BOUNDED RELATIONSHIPS AND AUDIT SUMMARIES BUILT", "current direct one-hop edges",
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V65.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V65.html", architecture,
+		"BOUNDED DASHBOARD READ AND QUERY FOUNDATION LOCALLY QUALIFIED", "Resource/snapshot/filter/asset/evidence-bound cursors",
 		"Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
@@ -306,7 +313,7 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 		"Continuous-discovery HMAC ingress, immutable observations/intents, governed dispatch, bounded recovery, and duplicate suppression",
 		"Authenticated GitHub repository collector runner",
 		"Split Kubernetes and OpenShift-compatible Helm charts",
-		"ADR 0103 now supplies bounded inventory, posture/provenance detail, sanitized findings/CBOM",
+		"ADR 0103 now supplies filtered bounded inventory, server-computed portfolio counts",
 	)
 }
 
@@ -333,14 +340,14 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"Native scan flow",
 		"Imported evidence flow",
 		"Current status",
-		"ADR 0103 now supplies bounded inventory, posture/provenance detail, sanitized findings/CBOM",
+		"ADR 0103 now supplies filtered bounded inventory, server-computed portfolio counts",
 		"A provider event is not job authority.",
 		"Authenticated single-cycle discovery controller with tenant/digest verification",
 		"Split strict-schema charts built; live platform qualification remains",
 		"built and locally qualified through migration 018",
 		"Authenticated GitHub repository collector runner with server-selected authority, exact broker redemption, provenance, bounded egress and immutable closed coverage",
 		"Retain approved live Vault/GitHub secret rotation, revocation, denial, HA and external audit-correlation evidence",
-		"Review remaining PQC-044 filter/detail-limit gaps",
+		"Select the frontend stack and server-side OIDC/SAML session architecture",
 		`[&quot;ArrowRight&quot;, &quot;ArrowLeft&quot;, &quot;Home&quot;, &quot;End&quot;]`,
 	)
 	forbidText(t, name, architecture,
@@ -357,7 +364,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V64.html",
+			"CURRENT_ARCHITECTURE_V65.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -646,7 +653,7 @@ func TestAWSKMSGitHubAppSigningDocumentationContract(t *testing.T) {
 	dashboardADR := readFile(t, root, "docs/adr/0103-bounded-dashboard-read-projections.md")
 	requireText(t, "docs/adr/0103-bounded-dashboard-read-projections.md", dashboardADR,
 		"Bounded dashboard read projections", "GET /v1/dashboard/assets", "defaults to 50", "cannot exceed 100",
-		"stale_snapshot", "grants no authority", "Owner email", "No new cryptographic profile",
+		"stale_snapshot", "grants no authority", "owner email", "No new cryptographic profile",
 	)
 	dashboardReference := readFile(t, root, "docs/DASHBOARD_REFERENCE_REVIEW.md")
 	requireText(t, "docs/DASHBOARD_REFERENCE_REVIEW.md", dashboardReference,

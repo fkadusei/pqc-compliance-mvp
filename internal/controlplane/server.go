@@ -33,12 +33,15 @@ type Store interface {
 	UpsertAsset(context.Context, string, string, execution.AssetContext) error
 	GetAsset(context.Context, string, string) (execution.AssetContext, error)
 	ListDashboardAssets(context.Context, string, dashboard.AssetQuery, time.Time) (dashboard.AssetPage, error)
+	GetDashboardPortfolioSummary(context.Context, string, time.Time) (dashboard.PortfolioSummary, error)
 	GetDashboardAssetDetail(context.Context, string, string, time.Time) (dashboard.AssetDetail, error)
 	GetDashboardAssetArtifacts(context.Context, string, string, time.Time) (dashboard.AssetArtifacts, error)
-	ListDashboardAssetHistory(context.Context, string, string, time.Time) (dashboard.AssetHistory, error)
+	ListDashboardAssetFindings(context.Context, string, string, dashboard.PageQuery, time.Time) (dashboard.FindingPage, error)
+	ListDashboardAssetCBOM(context.Context, string, string, dashboard.PageQuery, time.Time) (dashboard.ComponentPage, error)
+	ListDashboardAssetHistory(context.Context, string, string, dashboard.PageQuery, time.Time) (dashboard.AssetHistory, error)
 	CompareDashboardEvidence(context.Context, string, string, dashboard.EvidenceRef, dashboard.EvidenceRef, time.Time) (dashboard.EvidenceComparison, error)
-	ListDashboardAssetRelationships(context.Context, string, string, time.Time) (dashboard.RelationshipPage, error)
-	ListDashboardAudit(context.Context, string, time.Time) (dashboard.AuditPage, error)
+	ListDashboardAssetRelationships(context.Context, string, string, dashboard.PageQuery, time.Time) (dashboard.RelationshipPage, error)
+	ListDashboardAudit(context.Context, string, dashboard.PageQuery, time.Time) (dashboard.AuditPage, error)
 	RegisterAssetAttributeSet(context.Context, string, string, assetgraph.AttributeSet) (assetgraph.AttributeSetRecord, error)
 	GetAssetAttributeSet(context.Context, string, string, int64) (assetgraph.AttributeSetRecord, error)
 	RegisterAssetRelationship(context.Context, string, string, assetgraph.Relationship) (assetgraph.RelationshipRecord, error)
@@ -143,8 +146,11 @@ func NewServer(config Config) (*Server, error) {
 	}
 	mux.Handle("PUT /v1/assets/{asset_id}", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.upsertAsset)))
 	mux.Handle("GET /v1/dashboard/assets", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.listDashboardAssets)))
+	mux.Handle("GET /v1/dashboard/portfolio-summary", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.getDashboardPortfolioSummary)))
 	mux.Handle("GET /v1/dashboard/assets/{asset_id}", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.getDashboardAssetDetail)))
 	mux.Handle("GET /v1/dashboard/assets/{asset_id}/artifacts", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.getDashboardAssetArtifacts)))
+	mux.Handle("GET /v1/dashboard/assets/{asset_id}/findings", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.getDashboardAssetFindings)))
+	mux.Handle("GET /v1/dashboard/assets/{asset_id}/cbom", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.getDashboardAssetCBOM)))
 	mux.Handle("GET /v1/dashboard/assets/{asset_id}/history", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.getDashboardAssetHistory)))
 	mux.Handle("GET /v1/dashboard/assets/{asset_id}/history/compare", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.compareDashboardEvidence)))
 	mux.Handle("GET /v1/dashboard/assets/{asset_id}/relationships", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.getDashboardAssetRelationships)))
@@ -246,6 +252,10 @@ func (s *Server) getDashboardAssetDetail(writer http.ResponseWriter, request *ht
 }
 
 func (s *Server) getDashboardAssetArtifacts(writer http.ResponseWriter, request *http.Request) {
+	if len(request.URL.Query()) != 0 {
+		writeAPIError(writer, request, http.StatusBadRequest, "invalid_query", "dashboard artifacts query is invalid")
+		return
+	}
 	principal := principalFrom(request)
 	result, err := s.store.GetDashboardAssetArtifacts(request.Context(), principal.OrganizationID, request.PathValue("asset_id"), s.clock().UTC())
 	if errors.Is(err, postgres.ErrNotFound) {
@@ -263,9 +273,46 @@ func (s *Server) getDashboardAssetArtifacts(writer http.ResponseWriter, request 
 	writeJSON(writer, http.StatusOK, result)
 }
 
-func (s *Server) getDashboardAssetHistory(writer http.ResponseWriter, request *http.Request) {
+func (s *Server) getDashboardPortfolioSummary(writer http.ResponseWriter, request *http.Request) {
+	if len(request.URL.Query()) != 0 {
+		writeAPIError(writer, request, http.StatusBadRequest, "invalid_query", "dashboard summary query is invalid")
+		return
+	}
 	p := principalFrom(request)
-	result, err := s.store.ListDashboardAssetHistory(request.Context(), p.OrganizationID, request.PathValue("asset_id"), s.clock().UTC())
+	value, err := s.store.GetDashboardPortfolioSummary(request.Context(), p.OrganizationID, s.clock().UTC())
+	s.writeDashboardRead(writer, request, value, err)
+}
+
+func (s *Server) getDashboardAssetFindings(writer http.ResponseWriter, request *http.Request) {
+	query, err := parseDashboardPageQuery(request)
+	if err != nil {
+		writeAPIError(writer, request, http.StatusBadRequest, "invalid_query", "dashboard findings query is invalid")
+		return
+	}
+	p := principalFrom(request)
+	value, err := s.store.ListDashboardAssetFindings(request.Context(), p.OrganizationID, request.PathValue("asset_id"), query, s.clock().UTC())
+	s.writeDashboardRead(writer, request, value, err)
+}
+
+func (s *Server) getDashboardAssetCBOM(writer http.ResponseWriter, request *http.Request) {
+	query, err := parseDashboardPageQuery(request)
+	if err != nil {
+		writeAPIError(writer, request, http.StatusBadRequest, "invalid_query", "dashboard CBOM query is invalid")
+		return
+	}
+	p := principalFrom(request)
+	value, err := s.store.ListDashboardAssetCBOM(request.Context(), p.OrganizationID, request.PathValue("asset_id"), query, s.clock().UTC())
+	s.writeDashboardRead(writer, request, value, err)
+}
+
+func (s *Server) getDashboardAssetHistory(writer http.ResponseWriter, request *http.Request) {
+	query, err := parseDashboardPageQuery(request)
+	if err != nil {
+		writeAPIError(writer, request, http.StatusBadRequest, "invalid_query", "dashboard history query is invalid")
+		return
+	}
+	p := principalFrom(request)
+	result, err := s.store.ListDashboardAssetHistory(request.Context(), p.OrganizationID, request.PathValue("asset_id"), query, s.clock().UTC())
 	s.writeDashboardRead(writer, request, result, err)
 }
 
@@ -300,6 +347,10 @@ func (s *Server) writeDashboardRead(writer http.ResponseWriter, request *http.Re
 		writeAPIError(writer, request, http.StatusBadRequest, "invalid_query", "dashboard query is invalid")
 		return
 	}
+	if errors.Is(err, dashboard.ErrSnapshotStale) {
+		writeAPIError(writer, request, http.StatusConflict, "stale_snapshot", "dashboard snapshot changed; restart pagination")
+		return
+	}
 	if err != nil {
 		writeAPIError(writer, request, http.StatusInternalServerError, "internal_error", "the request could not be completed")
 		return
@@ -308,32 +359,62 @@ func (s *Server) writeDashboardRead(writer http.ResponseWriter, request *http.Re
 }
 
 func (s *Server) getDashboardAssetRelationships(w http.ResponseWriter, r *http.Request) {
+	query, err := parseDashboardPageQuery(r)
+	if err != nil {
+		writeAPIError(w, r, http.StatusBadRequest, "invalid_query", "dashboard relationship query is invalid")
+		return
+	}
 	p := principalFrom(r)
-	v, e := s.store.ListDashboardAssetRelationships(r.Context(), p.OrganizationID, r.PathValue("asset_id"), s.clock().UTC())
+	v, e := s.store.ListDashboardAssetRelationships(r.Context(), p.OrganizationID, r.PathValue("asset_id"), query, s.clock().UTC())
 	s.writeDashboardRead(w, r, v, e)
 }
 func (s *Server) getDashboardAudit(w http.ResponseWriter, r *http.Request) {
-	if len(r.URL.Query()) != 0 {
+	query, err := parseDashboardPageQuery(r)
+	if err != nil {
 		writeAPIError(w, r, http.StatusBadRequest, "invalid_query", "dashboard audit query is invalid")
 		return
 	}
 	p := principalFrom(r)
-	v, e := s.store.ListDashboardAudit(r.Context(), p.OrganizationID, s.clock().UTC())
+	v, e := s.store.ListDashboardAudit(r.Context(), p.OrganizationID, query, s.clock().UTC())
 	s.writeDashboardRead(w, r, v, e)
 }
 
 func parseDashboardAssetQuery(request *http.Request) (dashboard.AssetQuery, error) {
 	values := request.URL.Query()
+	allowed := map[string]bool{"limit": true, "cursor": true, "type": true, "platform": true, "owner_team": true, "source_kind": true, "pqc_status": true, "classical_status": true, "standards_status": true}
 	for key, entries := range values {
-		if (key != "limit" && key != "cursor") || len(entries) != 1 {
+		if !allowed[key] || len(entries) != 1 || entries[0] == "" {
 			return dashboard.AssetQuery{}, dashboard.ErrInvalidQuery
 		}
 	}
-	query := dashboard.AssetQuery{Limit: dashboard.DefaultLimit, Cursor: values.Get("cursor")}
+	query := dashboard.AssetQuery{Limit: dashboard.DefaultLimit, Cursor: values.Get("cursor"), Filters: dashboard.AssetFilters{
+		Type: values.Get("type"), Platform: strings.ToLower(values.Get("platform")), OwnerTeam: strings.ToLower(values.Get("owner_team")),
+		SourceKind: values.Get("source_kind"), PQCStatus: values.Get("pqc_status"), ClassicalStatus: values.Get("classical_status"), StandardsStatus: values.Get("standards_status")}}
 	if raw := values.Get("limit"); raw != "" {
 		limit, err := strconv.Atoi(raw)
 		if err != nil || limit < 1 || limit > dashboard.MaximumLimit || strconv.Itoa(limit) != raw {
 			return dashboard.AssetQuery{}, dashboard.ErrInvalidQuery
+		}
+		query.Limit = limit
+	}
+	if dashboard.ValidateAssetFilters(query.Filters) != nil {
+		return dashboard.AssetQuery{}, dashboard.ErrInvalidQuery
+	}
+	return query, nil
+}
+
+func parseDashboardPageQuery(request *http.Request) (dashboard.PageQuery, error) {
+	values := request.URL.Query()
+	for key, entries := range values {
+		if (key != "limit" && key != "cursor") || len(entries) != 1 || entries[0] == "" {
+			return dashboard.PageQuery{}, dashboard.ErrInvalidQuery
+		}
+	}
+	query := dashboard.PageQuery{Limit: dashboard.DefaultLimit, Cursor: values.Get("cursor")}
+	if raw := values.Get("limit"); raw != "" {
+		limit, err := strconv.Atoi(raw)
+		if err != nil || limit < 1 || limit > dashboard.MaximumLimit || strconv.Itoa(limit) != raw {
+			return dashboard.PageQuery{}, dashboard.ErrInvalidQuery
 		}
 		query.Limit = limit
 	}
