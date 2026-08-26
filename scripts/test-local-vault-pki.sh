@@ -350,6 +350,32 @@ fi
 if [ "$scope" = "released-worker-pair" ]; then
   progress released-worker-pair
   : "${PQC_RELEASE_TEST_DOCKER_CONFIG:?set a private one-host Docker config for released image pulls}"
+  initial_worker_crl="$temporary/worker-client-crl-initial.pem"
+  rotated_worker_crl="$temporary/worker-client-crl-rotated.pem"
+  curl --fail --silent --show-error --cacert "$vault_transport_ca" \
+    https://127.0.0.1:18200/v1/pki/crl/pem > "$initial_worker_crl"
+  crl_rotation_key="$temporary/crl-rotation.key.pem"
+  crl_rotation_csr="$temporary/crl-rotation.csr.pem"
+  openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:secp384r1 -nodes \
+    -keyout "$crl_rotation_key" -out "$crl_rotation_csr" -subj / \
+    -addext "subjectAltName=URI:spiffe://pqcscan.example/organizations/${organization}/runners/crl-rotation" >/dev/null 2>&1
+  chmod 0600 "$crl_rotation_key" "$crl_rotation_csr"
+  docker exec -i "$vault_container" sh -c 'umask 077; cat > /tmp/pqcscan-crl-rotation.csr' < "$crl_rotation_csr"
+  crl_rotation_serial="$(vault write -format=json pki/sign/pqcscan-workload-client \
+    csr=@/tmp/pqcscan-crl-rotation.csr ttl=5m | jq -er '.data.serial_number')"
+  rm -f "$crl_rotation_key" "$crl_rotation_csr"
+  docker exec "$vault_container" rm -f /tmp/pqcscan-crl-rotation.csr
+  vault_quiet write pki/revoke "serial_number=$crl_rotation_serial"
+  unset crl_rotation_serial
+  curl --fail --silent --show-error --cacert "$vault_transport_ca" \
+    https://127.0.0.1:18200/v1/pki/crl/pem > "$rotated_worker_crl"
+  chmod 0444 "$initial_worker_crl" "$rotated_worker_crl"
+  openssl crl -in "$initial_worker_crl" -noout -verify -CAfile "$pki_ca" >/dev/null
+  openssl crl -in "$rotated_worker_crl" -noout -verify -CAfile "$pki_ca" >/dev/null
+  if [ "$(openssl crl -in "$initial_worker_crl" -noout -crlnumber)" = "$(openssl crl -in "$rotated_worker_crl" -noout -crlnumber)" ]; then
+    printf 'Vault CRL rotation did not advance the public CRL number\n' >&2
+    exit 1
+  fi
   PQC_RELEASE_TEST_NAMESPACE="$namespace" \
   PQC_RELEASE_TEST_RELEASE="$worker_release" \
   PQC_RELEASE_TEST_ORGANIZATION="$organization" \
@@ -358,6 +384,8 @@ if [ "$scope" = "released-worker-pair" ]; then
   PQC_RELEASE_TEST_DOCKER_CONFIG="$PQC_RELEASE_TEST_DOCKER_CONFIG" \
   PQC_RELEASE_TEST_HELPER="$temporary/released-worker-pair-helper" \
   PQC_RELEASE_TEST_PROJECTOR="$temporary/pqcscan-enrollment-projector" \
+  PQC_RELEASE_TEST_INITIAL_CRL="$initial_worker_crl" \
+  PQC_RELEASE_TEST_ROTATED_CRL="$rotated_worker_crl" \
   PQC_RELEASE_TEST_TEMPORARY="$temporary" \
   PQC_RELEASE_TEST_HELM="$helm_binary" \
   ./scripts/test-local-released-worker-pair.sh

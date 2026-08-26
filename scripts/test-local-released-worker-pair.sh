@@ -16,6 +16,8 @@ done
 : "${PQC_RELEASE_TEST_DOCKER_CONFIG:?set a private one-host Docker config path}"
 : "${PQC_RELEASE_TEST_HELPER:?set the Linux helper executable path}"
 : "${PQC_RELEASE_TEST_PROJECTOR:?set the host enrollment projector path}"
+: "${PQC_RELEASE_TEST_INITIAL_CRL:?set the initial public CRL path}"
+: "${PQC_RELEASE_TEST_ROTATED_CRL:?set the rotated public CRL path}"
 : "${PQC_RELEASE_TEST_TEMPORARY:?set the private temporary directory}"
 : "${PQC_RELEASE_TEST_HELM:?set the pinned Helm executable path}"
 
@@ -27,11 +29,13 @@ server_issuer="$PQC_RELEASE_TEST_SERVER_ISSUER"
 docker_config="$PQC_RELEASE_TEST_DOCKER_CONFIG"
 helper="$PQC_RELEASE_TEST_HELPER"
 projector="$PQC_RELEASE_TEST_PROJECTOR"
+initial_crl="$PQC_RELEASE_TEST_INITIAL_CRL"
+rotated_crl="$PQC_RELEASE_TEST_ROTATED_CRL"
 temporary="$PQC_RELEASE_TEST_TEMPORARY/released-worker-pair"
 helm_binary="$PQC_RELEASE_TEST_HELM"
 holder_image="alpine:3.22@sha256:14358309a308569c32bdc37e2e0e9694be33a9d99e68afb0f5ff33cc1f695dce"
-worker_image="ghcr.io/fkadusei/pqcscan-worker@sha256:8eb06113d45159034d290f4dcbd4e4c99f8a133d58b6435fd2fdb21eed96147b"
-broker_image="ghcr.io/fkadusei/pqcscan-credential-broker@sha256:3d2461f620d9f5cbd47877970eda640cc6864fc07747df5d02a1c35eac37afa2"
+worker_image="ghcr.io/fkadusei/pqcscan-worker@sha256:cf2ae750f496ddfdb7670e88d467844ec9768a3be4871c425f86e59232f40736"
+broker_image="ghcr.io/fkadusei/pqcscan-credential-broker@sha256:1b7b4bbaa42b47d8463cb60fc2aa0e07d174db9eda4f1ab07e6d4080eb88da3f"
 runtime_class="pqcscan-release-evaluation-runc"
 worker_name="${release}-pqcscan-worker"
 broker_name="${release}-pqcscan-credential-broker"
@@ -71,8 +75,20 @@ trap 'exit 130' HUP INT TERM
 
 mkdir -p "$temporary"
 chmod 0700 "$temporary"
-if [[ ! -x "$helper" || ! -x "$projector" || ! -x "$helm_binary" ]]; then
+if [[ ! -x "$helper" || ! -x "$projector" || ! -x "$helm_binary" || ! -s "$initial_crl" || ! -s "$rotated_crl" ]]; then
   printf 'released pair test executables are unavailable\n' >&2
+  exit 1
+fi
+for crl in "$initial_crl" "$rotated_crl"; do
+  if rg -n 'PRIVATE KEY' "$crl" >/dev/null || ! openssl crl -in "$crl" -noout >/dev/null 2>&1; then
+    printf 'released pair CRL input is not public bounded X.509 CRL material\n' >&2
+    exit 1
+  fi
+done
+initial_crl_number="$(openssl crl -in "$initial_crl" -noout -crlnumber | cut -d= -f2)"
+rotated_crl_number="$(openssl crl -in "$rotated_crl" -noout -crlnumber | cut -d= -f2)"
+if [[ -z "$initial_crl_number" || -z "$rotated_crl_number" || "$initial_crl_number" == "$rotated_crl_number" ]]; then
+  printf 'released pair CRL inputs must be distinct generations\n' >&2
   exit 1
 fi
 if ! jq -e '
@@ -144,6 +160,7 @@ cat > "$broker_config" <<EOF
         "certificate_file": "/run/pqcscan-private/server/tls.crt",
         "private_key_file": "/run/pqcscan-private/server/tls.key",
         "client_ca_file": "/run/pqcscan-private/server/ca.crt",
+        "client_crl_file": "/run/pqcscan-public/client-ca.crl.pem",
         "workload_identity_file": "/run/pqcscan-public/workload-identities.json",
         "reload_interval_seconds": 1, "refresh_before_seconds": 300, "max_staleness_seconds": 30
       }
@@ -194,17 +211,6 @@ spec:
   template:
     spec:
       initContainers:
-        - name: evaluation-filesystem-setup
-          image: $holder_image
-          imagePullPolicy: IfNotPresent
-          command: ["/bin/sh", "-c", "mkdir -p /var/lib/pqcscan/workspaces/private /var/lib/pqcscan/outbox/private && chmod 0700 /var/lib/pqcscan/workspaces/private /var/lib/pqcscan/outbox/private"]
-          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, runAsNonRoot: true, capabilities: {drop: ["ALL"]}}
-          resources:
-            requests: {cpu: 10m, memory: 16Mi, ephemeral-storage: 8Mi}
-            limits: {cpu: 100m, memory: 64Mi, ephemeral-storage: 16Mi}
-          volumeMounts:
-            - {name: workspaces, mountPath: /var/lib/pqcscan/workspaces}
-            - {name: outbox, mountPath: /var/lib/pqcscan/outbox}
         - name: evaluation-material-setup
           image: $worker_image
           imagePullPolicy: IfNotPresent
@@ -346,6 +352,16 @@ prepare_broker_pod() {
   return 1
 }
 
+active_crl="$initial_crl"
+current_registry=""
+
+apply_public_trust() {
+  [[ -s "$current_registry" && -s "$active_crl" ]]
+  kubectl create configmap pqcscan-worker-credential-broker-public-trust --namespace "$namespace" \
+    --from-file=workload-identities.json="$current_registry" \
+    --from-file=client-ca.crl.pem="$active_crl" --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+}
+
 publish_worker_registry() {
   local pod="$1" generation="$2"
   local certificate="$temporary/worker-${generation}.crt"
@@ -364,8 +380,26 @@ EOF
   kill -TERM "$projector_pid" >/dev/null 2>&1 || true
   wait "$projector_pid"
   jq -e --arg uri "$worker_uri" '.schema_version == "1.0.0" and .identities == [{"spiffe_id":$uri,"certificate_sha384":.identities[0].certificate_sha384}] and (.identities[0].certificate_sha384 | test("^[0-9a-f]{96}$"))' "$registry" >/dev/null
-  kubectl create configmap pqcscan-worker-credential-broker-public-trust --namespace "$namespace" \
-    --from-file=workload-identities.json="$registry" --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+  current_registry="$registry"
+  apply_public_trust
+}
+
+publish_crl() {
+  active_crl="$1"
+  apply_public_trust
+  local expected
+  expected="$(openssl dgst -sha256 "$active_crl" | awk '{print $2}')"
+  for _ in {1..120}; do
+    local matched=0 pod observed
+    while IFS= read -r pod; do
+      [[ -n "$pod" ]] || continue
+      observed="$(kubectl -n "$namespace" exec "$pod" -c credential-broker -- sha256sum /run/pqcscan-public/client-ca.crl.pem 2>/dev/null | awk '{print $1}' || true)"
+      [[ "$observed" == "$expected" ]] && matched=$((matched + 1))
+    done < <(broker_pods)
+    [[ "$matched" -eq 2 ]] && return 0
+    sleep 1
+  done
+  return 1
 }
 
 probe_from_worker() {
@@ -411,6 +445,8 @@ kubectl -n "$namespace" rollout status deployment "$broker_name" --timeout=180s 
 progress exact-image-and-mtls
 worker_spec_image="$(kubectl -n "$namespace" get pod "$worker_pod" -o jsonpath='{.spec.containers[?(@.name=="worker")].image}')"
 [[ "$worker_spec_image" == "$worker_image" ]]
+[[ "$(kubectl -n "$namespace" get pod "$worker_pod" -o jsonpath='{.spec.initContainers[?(@.name=="runtime-preparation")].image}')" == "$worker_image" ]]
+[[ "$(kubectl -n "$namespace" get pod "$worker_pod" -o jsonpath='{.status.initContainerStatuses[?(@.name=="runtime-preparation")].state.terminated.exitCode}')" == 0 ]]
 for pod in "${initial_broker_pods[@]}"; do
   [[ "$(kubectl -n "$namespace" get pod "$pod" -o jsonpath='{.spec.containers[?(@.name=="credential-broker")].image}')" == "$broker_image" ]]
 done
@@ -486,6 +522,32 @@ broker_role_output="$(kubectl -n "$namespace" exec "$role_probe_name" -c runtime
 [[ "$(sum_broker_count broker-authorization-count)" -eq "$after_authorizations" ]]
 [[ "$(sum_broker_count provider-request-count)" -eq 0 ]]
 
+progress crl-no-remount-update
+broker_uids_before="$(kubectl -n "$namespace" get pods -l "app.kubernetes.io/name=pqcscan-credential-broker,app.kubernetes.io/instance=$release" -o json | jq -r '.items | sort_by(.metadata.name) | map(.metadata.uid) | join(",")')"
+publish_crl "$rotated_crl"
+for _ in {1..30}; do
+  if probe_from_worker "$worker_pod" "$organization" 403 >/dev/null 2>&1; then break; fi
+  sleep 1
+done
+[[ "$(probe_from_worker "$worker_pod" "$organization" 403)" == "broker_probe_status_403" ]]
+[[ "$(kubectl -n "$namespace" get pods -l "app.kubernetes.io/name=pqcscan-credential-broker,app.kubernetes.io/instance=$release" -o json | jq -r '.items | sort_by(.metadata.name) | map(.metadata.uid) | join(",")')" == "$broker_uids_before" ]]
+
+progress crl-rollback-denial
+publish_crl "$initial_crl"
+sleep 35
+if probe_from_worker "$worker_pod" "$organization" 403 >/dev/null 2>&1; then
+  printf 'credential broker accepted a lower CRL generation after the last-known-good bound\n' >&2
+  exit 1
+fi
+publish_crl "$rotated_crl"
+recovered=false
+for _ in {1..30}; do
+  if probe_from_worker "$worker_pod" "$organization" 403 >/dev/null 2>&1; then recovered=true; break; fi
+  sleep 1
+done
+[[ "$recovered" == true ]]
+[[ "$(kubectl -n "$namespace" get pods -l "app.kubernetes.io/name=pqcscan-credential-broker,app.kubernetes.io/instance=$release" -o json | jq -r '.items | sort_by(.metadata.name) | map(.metadata.uid) | join(",")')" == "$broker_uids_before" ]]
+
 progress broker-single-restart
 old_broker_pod="${initial_broker_pods[0]}"
 kubectl -n "$namespace" delete pod "$old_broker_pod" --wait=false >/dev/null
@@ -531,22 +593,15 @@ done
 start_worker_helper "$worker_pod"
 kubectl -n "$namespace" rollout status deployment "$worker_name" --timeout=180s >/dev/null
 publish_worker_registry "$worker_pod" 2
-progress broker-enrollment-remount
-kubectl -n "$namespace" scale deployment "$broker_name" --replicas=0 >/dev/null
-for _ in {1..120}; do [[ "$(broker_pods | wc -l | tr -d ' ')" -eq 0 ]] && break; sleep 1; done
-kubectl -n "$namespace" scale deployment "$broker_name" --replicas=2 >/dev/null
-for _ in {1..120}; do [[ "$(broker_pods | wc -l | tr -d ' ')" -eq 2 ]] && break; sleep 1; done
-remounted_broker_pods=()
-while IFS= read -r pod; do [[ -n "$pod" ]] && remounted_broker_pods+=("$pod"); done < <(broker_pods)
-[[ "${#remounted_broker_pods[@]}" -eq 2 ]]
-for pod in "${remounted_broker_pods[@]}"; do prepare_broker_pod "$pod"; done
-kubectl -n "$namespace" rollout status deployment "$broker_name" --timeout=180s >/dev/null
+progress broker-enrollment-no-remount
+broker_uids_before="$(kubectl -n "$namespace" get pods -l "app.kubernetes.io/name=pqcscan-credential-broker,app.kubernetes.io/instance=$release" -o json | jq -r '.items | sort_by(.metadata.name) | map(.metadata.uid) | join(",")')"
 recovered=false
 for _ in {1..120}; do
   if probe_from_worker "$worker_pod" "$organization" 403 >/dev/null 2>&1; then recovered=true; break; fi
   sleep 1
 done
 [[ "$recovered" == true ]]
+[[ "$(kubectl -n "$namespace" get pods -l "app.kubernetes.io/name=pqcscan-credential-broker,app.kubernetes.io/instance=$release" -o json | jq -r '.items | sort_by(.metadata.name) | map(.metadata.uid) | join(",")')" == "$broker_uids_before" ]]
 [[ "$(sum_broker_count provider-request-count)" -eq 0 ]]
 
 progress secret-safety
@@ -590,4 +645,4 @@ for _ in {1..60}; do
 done
 [[ -z "$(kubectl -n "$namespace" get certificaterequests -o name 2>/dev/null)" ]]
 
-printf 'exact v0.40.0 worker/broker images started with node-generated identities; mTLS, role/tenant denial, single restart, total outage/recovery, worker re-enrollment, zero provider calls, secret-safe output, and cleanup passed locally.\n'
+printf 'exact v0.41.0 worker/broker images passed same-image runtime init, node-generated identity, mTLS role/tenant denial, no-remount enrollment/CRL rotation, CRL rollback denial, restart/outage recovery, zero provider calls, secret-safe output, and cleanup locally.\n'

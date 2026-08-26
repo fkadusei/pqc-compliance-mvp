@@ -111,18 +111,19 @@ func TestReleasedWorkerPairExecutionHarnessIsExactAndClosed(t *testing.T) {
 	script := read(t, "../../scripts/test-local-released-worker-pair.sh")
 	helper := read(t, "../../scripts/helpers/released-worker-pair/main.go")
 	for _, required := range []string{
-		"sha256:8eb06113d45159034d290f4dcbd4e4c99f8a133d58b6435fd2fdb21eed96147b",
-		"sha256:3d2461f620d9f5cbd47877970eda640cc6864fc07747df5d02a1c35eac37afa2",
+		"sha256:cf2ae750f496ddfdb7670e88d467844ec9768a3be4871c425f86e59232f40736",
+		"sha256:1b7b4bbaa42b47d8463cb60fc2aa0e07d174db9eda4f1ab07e6d4080eb88da3f",
 		"PQC_RELEASE_TEST_DOCKER_CONFIG", "one inline ghcr.io auth entry",
+		"PQC_RELEASE_TEST_INITIAL_CRL", "PQC_RELEASE_TEST_ROTATED_CRL", "client_crl_file",
 		"runtimeClassName", "pqcscan-release-evaluation-runc", "storage.className=standard",
 		"identity.mode=certManagerCSI", "evaluation-material-setup", "init-development",
-		"evaluation-filesystem-setup", "/var/lib/pqcscan/workspaces/private", "/var/lib/pqcscan/outbox/private", "chmod 0700",
+		"runtime-preparation", "/var/lib/pqcscan/workspaces/private", "/var/lib/pqcscan/outbox/private",
 		"broker-material-setup", "emptyDir: {medium: Memory",
 		"broker_probe_status_403", "broker_probe_status_401", "other-org",
 		"broker-role-confusion-probe", "serviceAccountName: $broker_name", "pqcscan.io/workload-role: role-confusion-probe",
 		"provider-request-count", "worker-lease-count", "broker-authorization-count",
 		"broker-single-restart", "broker-outage", "broker-recovery", "worker-restart-and-enrollment",
-		"broker-enrollment-remount",
+		"crl-no-remount-update", "crl-rollback-denial", "broker-enrollment-no-remount", "broker_uids_before",
 		"kubectl delete -f", "kubectl delete runtimeclass", "get certificaterequests",
 		"BEGIN [A-Z ]*PRIVATE KEY", "seed_base64", "PQC_LOCAL_VAULT_SCOPE=released-worker-pair",
 	} {
@@ -133,6 +134,7 @@ func TestReleasedWorkerPairExecutionHarnessIsExactAndClosed(t *testing.T) {
 	for _, forbidden := range []string{
 		"gh auth token", "--docker-password", "aws_kms", "api.github.com", "0.0.0.0/0",
 		"kubectl cp /run/pqcscan-private/tls.key", "kind: Secret", "hostPath:", "set -x",
+		"evaluation-filesystem-setup", "broker-enrollment-remount",
 	} {
 		if strings.Contains(script, forbidden) {
 			t.Fatalf("released worker pair harness contains forbidden authority %q", forbidden)

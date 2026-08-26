@@ -31,10 +31,7 @@ worker_template() {
 
 worker_lint
 worker_lint -f "$worker_chart/values-openshift.yaml"
-if "$helm_bin" template pqcscan "$worker_chart" --namespace pqcscan-worker >/dev/null 2>&1; then
-  printf 'worker release-candidate chart rendered without matching approved digests\n' >&2
-  exit 1
-fi
+"$helm_bin" template pqcscan "$worker_chart" --namespace pqcscan-worker > "$temporary/pinned-worker.yaml"
 "$helm_bin" lint --strict "$admission_chart"
 "$helm_bin" lint --strict "$discovery_chart" \
   --set-string controller.image.digest="$test_digest" \
@@ -86,6 +83,9 @@ require_text() {
     exit 1
   fi
 }
+
+require_text "$temporary/pinned-worker.yaml" 'ghcr.io/fkadusei/pqcscan-worker@sha256:cf2ae750f496ddfdb7670e88d467844ec9768a3be4871c425f86e59232f40736'
+require_text "$temporary/pinned-worker.yaml" 'ghcr.io/fkadusei/pqcscan-credential-broker@sha256:1b7b4bbaa42b47d8463cb60fc2aa0e07d174db9eda4f1ab07e6d4080eb88da3f'
 
 for value in \
   'policy.sigstore.dev/include: "true"' \

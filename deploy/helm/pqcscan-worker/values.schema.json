@@ -38,7 +38,7 @@
         },
         "digest": {
           "type": "string",
-          "pattern": "^$|^sha256:[0-9a-f]{64}$",
+          "pattern": "^sha256:[0-9a-f]{64}$",
           "not": {
             "const": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
           }
@@ -92,7 +92,7 @@
             "repository": {"type": "string", "const": "ghcr.io/fkadusei/pqcscan-credential-broker"},
             "digest": {
               "type": "string",
-              "pattern": "^$|^sha256:[0-9a-f]{64}$",
+              "pattern": "^sha256:[0-9a-f]{64}$",
               "not": {"const": "sha256:0000000000000000000000000000000000000000000000000000000000000000"}
             },
             "pullPolicy": {"type": "string", "enum": ["IfNotPresent", "Always"]}

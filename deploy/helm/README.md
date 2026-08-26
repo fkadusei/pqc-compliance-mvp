@@ -114,7 +114,7 @@ helm template pqcscan-discovery deploy/helm/pqcscan-discovery-workloads \
 
 This mode creates role-specific request and approval RBAC but no issuer, trust bundle, Certificate, Secret, or key body. It requires cert-manager with automatic approval disabled, cert-manager CSI token requests, and approver-policy. It deliberately refuses the OpenShift profile until file ownership and SCC behavior are independently qualified.
 
-Published `v0.40.0` and chart 0.4.1 remain the historical exact locally executed pair. Worker chart 0.5.0 declares appVersion 0.41.0 but intentionally ships with empty worker and broker digests, so it cannot render until matching artifacts are independently verified. It keeps each repository fixed to its role, uses the worker image itself for same-UID `init-runtime`, and mounts public enrollment/optional CRL as one updateable ConfigMap directory. Only exact contained Kubernetes atomic links or safe regular files are accepted. The chart does not add a third projector workload and does not claim that raw ConfigMap enrollment provides generation-bound bundle governance. See ADRs 0101 and 0102.
+Protected `v0.41.0` and worker chart 0.5.1 pin independently verified worker digest `sha256:cf2ae750f496ddfdb7670e88d467844ec9768a3be4871c425f86e59232f40736` and broker digest `sha256:1b7b4bbaa42b47d8463cb60fc2aa0e07d174db9eda4f1ab07e6d4080eb88da3f`. The chart keeps each repository fixed to its role, uses the worker image itself for same-UID `init-runtime`, and mounts public enrollment/optional CRL as one updateable ConfigMap directory. Only exact contained Kubernetes atomic links or safe regular files are accepted. The chart does not add a third projector workload and does not claim that raw ConfigMap enrollment provides generation-bound bundle governance. See ADRs 0101 and 0102.
 
 ## Controlled exact-image local test
 
@@ -125,7 +125,7 @@ PQC_RELEASE_TEST_DOCKER_CONFIG=/absolute/private/config.json \
   make test-local-released-worker-pair-live
 ```
 
-The harness accepts a Docker config path, never a token argument. It creates one temporary kubelet-only pull Secret and deletes it. The test uses evaluation `runc`, standard hostpath storage, memory development keys and denial-only dependencies; it does not enable GitHub, KMS or provider egress and is not production qualification. See ADR 0100.
+The harness accepts a Docker config path, never a token argument. It creates one temporary kubelet-only pull Secret and deletes it. The exact v0.41 pair passed same-image runtime init, node-generated identity, mTLS role/tenant denial, no-remount enrollment/CRL update, lower-CRL rollback closure, restart/outage recovery, zero provider calls, secret canaries and cleanup. The test uses evaluation `runc`, standard hostpath storage, memory development keys and denial-only dependencies; it does not enable GitHub, KMS or provider egress and is not production qualification. See ADRs 0100 and 0102.
 
 ## OpenShift scope and limitations
 
@@ -135,4 +135,4 @@ Successful rendering is not OpenShift qualification. A real supported OpenShift 
 
 ## Production status
 
-This is a production-oriented packaging foundation, not a production-readiness claim. Exact v0.40.0 image execution is qualified only under ADR 0100 evaluation controls. Source 0.41.0/chart 0.5.0 remain an unreleased candidate until protected publication, independent verification, exact digest pinning and the no-remount local gate complete. External cloud-IAM binding, managed result/App custody, exact provider egress/cleanup, production RuntimeClass/encrypted storage/CNI, Kubernetes and OpenShift HA/upgrade/recovery, air-gap trust and independent production approval remain separate work.
+This is a production-oriented packaging foundation, not a production-readiness claim. Exact v0.41.0 image execution and no-remount trust behavior are locally qualified only under ADR 0102 evaluation controls. External cloud-IAM binding, managed result/App custody, exact provider egress/cleanup, production RuntimeClass/encrypted storage/CNI, Kubernetes and OpenShift HA/upgrade/recovery, air-gap trust and independent production approval remain separate work.

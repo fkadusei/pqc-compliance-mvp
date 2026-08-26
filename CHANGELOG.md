@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Published protected v0.41.0 from merged commit `2747788c…`, independently verified exact worker digest `cf2ae750…` and broker digest `1b7b4bba…`, confirmed Linux AMD64/ARM64 with SPDX 2.3 and BuildKit SLSA provenance, and pinned both in chart 0.5.1.
+- Locally qualified the exact pair on Docker Desktop with same-image runtime init, node-generated identity, mTLS role/tenant denial, no-remount enrollment and Vault-signed CRL updates, lower-CRL rollback closure, broker restart/outage recovery, fresh worker enrollment without broker remount, zero provider calls, secret-safe output and complete cleanup. This is evaluation evidence, not production qualification; the immediate product edge moves to dashboard query APIs.
+
 - Added ADR 0102 and prepared source 0.41.0 plus digest-empty worker chart 0.5.0 as the final container-track release candidate. The chart uses the worker image itself for same-UID `init-runtime`; broker public enrollment/CRL return to an updateable directory mount; the 0.41 enrollment loader accepts only exact contained Kubernetes atomic links with before/after stability checks, while the existing CRL loader and lifecycle retain atomic-link checks plus number/content rollback denial. Empty digest defaults prevent deployment before matching artifacts are verified.
 - Confirmed `v0.41.0` is unused, the release environment still permits only `v*.*.*` tags, creation remains maintainer-restricted, and update/deletion/non-fast-forward remain denied without bypass. No tag, image, signature or live no-remount result is claimed by candidate preparation.
 
