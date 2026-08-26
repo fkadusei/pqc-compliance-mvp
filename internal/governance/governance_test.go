@@ -118,6 +118,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V65.html",
 		"docs/CURRENT_ARCHITECTURE_V66.html",
 		"docs/CURRENT_ARCHITECTURE_V67.html",
+		"docs/CURRENT_ARCHITECTURE_V68.html",
 		"docs/PQCSCAN_FRONTEND_ARCHITECTURE.html",
 		"docs/schema/dashboard-portfolio-summary.schema.json",
 		"docs/schema/dashboard-finding-page.schema.json",
@@ -172,6 +173,9 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"internal/webaccess/identity.go",
 		"internal/webaccess/gateway.go",
 		"internal/webaccess/roles.go",
+		"internal/storage/postgres/web_sessions.go",
+		"internal/storage/postgres/migrations/026_web_sessions.sql",
+		"internal/storage/postgres/migrations/027_web_session_organization_cleanup.sql",
 		"internal/storage/postgres/dashboard.go",
 		"docs/schema/broker-trust-bundle.schema.json",
 		"docs/schema/broker-trust-projection-plan.schema.json",
@@ -299,15 +303,15 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-043A` builds the provider-neutral web-access contracts",
-		"**Immediate next slice:** implement `PQC-043B`, PostgreSQL session metadata",
+		"**Current development edge:** `PQC-043B1` adds durable forced-RLS safe web-session metadata",
+		"**Immediate next slice:** implement `PQC-043B2`",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V67.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V67.html", architecture,
-		"PROVIDER-NEUTRAL WEB-ACCESS SECURITY CONTRACTS BUILT", "Web-access contracts",
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V68.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V68.html", architecture,
+		"DURABLE SAFE WEB-SESSION METADATA LOCALLY QUALIFIED", "PostgreSQL session metadata",
 		"Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
@@ -356,7 +360,7 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"built and locally qualified through migration 018",
 		"Authenticated GitHub repository collector runner with server-selected authority, exact broker redemption, provenance, bounded egress and immutable closed coverage",
 		"Retain approved live Vault/GitHub secret rotation, revocation, denial, HA and external audit-correlation evidence",
-		"Implement forced-RLS PostgreSQL session metadata and the first exact OIDC code/PKCE",
+		"Implement the first exact OIDC code/PKCE plus token-custody BFF path",
 		`[&quot;ArrowRight&quot;, &quot;ArrowLeft&quot;, &quot;Home&quot;, &quot;End&quot;]`,
 	)
 	forbidText(t, name, architecture,
@@ -373,7 +377,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V67.html",
+			"CURRENT_ARCHITECTURE_V68.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -871,5 +875,13 @@ func TestCryptoAgilityDocumentationContract(t *testing.T) {
 	)
 	forbidText(t, "internal/webaccess contracts", webAccess,
 		`json:"access_token"`, `json:"refresh_token"`, "RoleSuperuser", "FallbackTokenCustody",
+	)
+	webSessionMigration := readFile(t, root, "internal/storage/postgres/migrations/026_web_sessions.sql")
+	requireText(t, "internal/storage/postgres/migrations/026_web_sessions.sql", webSessionMigration,
+		"FORCE ROW LEVEL SECURITY", "SECURITY DEFINER", "SET search_path = pg_catalog",
+		"REVOKE ALL ON FUNCTION", "bearer cookies and identity-provider token bodies are forbidden",
+	)
+	forbidText(t, "internal/storage/postgres/migrations/026_web_sessions.sql", strings.ToLower(webSessionMigration),
+		"access_token", "refresh_token", "id_token", "cookie_value", "authorization_code", "saml_response",
 	)
 }

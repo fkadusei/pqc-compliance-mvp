@@ -151,10 +151,26 @@ func (record SessionRecord) DefensiveCopy() SessionRecord {
 }
 
 type SessionStore interface {
-	Create(context.Context, SessionRecord) error
+	Create(context.Context, CreateRequest, SessionPolicy) error
 	Load(context.Context, string, CorrelationDigest) (SessionRecord, error)
-	Rotate(context.Context, string, CorrelationDigest, RotationRequest) error
-	Revoke(context.Context, string, CorrelationDigest, RevocationRequest) (SessionRecord, error)
+	Rotate(context.Context, string, CorrelationDigest, RotationRequest, SessionPolicy) error
+	Revoke(context.Context, string, CorrelationDigest, RevocationRequest, SessionPolicy) (SessionRecord, error)
+}
+
+type CreateRequest struct {
+	RequestID string
+	Record    SessionRecord
+}
+
+func ValidateCreateRequest(request CreateRequest, policy SessionPolicy) error {
+	if !tokenPattern.MatchString(request.RequestID) || ValidateSessionRecord(request.Record, policy) != nil || request.Record.State != SessionActive || request.Record.Version != 1 {
+		return ErrInvalidContract
+	}
+	return nil
+}
+
+type SessionLocator interface {
+	Locate(context.Context, CorrelationDigest) (string, error)
 }
 
 type RotationRequest struct {

@@ -347,6 +347,32 @@ func TestCancelledFailureReportMigrationPreservesIdempotency(t *testing.T) {
 	}
 }
 
+func TestWebSessionMigrationIsTenantIsolatedAndSecretFree(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body string
+	for _, migration := range migrations {
+		if migration.version == "026_web_sessions.sql" {
+			body = migration.body
+		}
+	}
+	if body == "" {
+		t.Fatal("web-session migration missing")
+	}
+	for _, fragment := range []string{"CREATE TABLE IF NOT EXISTS web_sessions", "FORCE ROW LEVEL SECURITY", "current_setting('app.organization_id', true)", "SECURITY DEFINER", "SET search_path = pg_catalog", "REVOKE ALL ON FUNCTION", "GRANT SELECT, INSERT, UPDATE ON web_sessions", "bearer cookies and identity-provider token bodies are forbidden"} {
+		if !strings.Contains(body, fragment) {
+			t.Errorf("web-session migration is missing %q", fragment)
+		}
+	}
+	for _, forbidden := range []string{"access_token", "refresh_token", "id_token", "cookie_value", "authorization_code", "saml_response"} {
+		if strings.Contains(strings.ToLower(body), forbidden) {
+			t.Errorf("web-session migration permits secret material through %q", forbidden)
+		}
+	}
+}
+
 func TestWorkerResourceFailureMigrationUsesClosedClassification(t *testing.T) {
 	migrations, err := loadMigrations()
 	if err != nil {
