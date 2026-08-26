@@ -1,5 +1,7 @@
 # Authenticated control-plane API development
 
+The future browser consumes this API only through the same-origin Go BFF selected by ADR 0104. Customer API gateways may provide edge controls but do not replace BFF session handling or control-plane tenant/role authorization. The browser never receives an OAuth/provider token or connects directly to PostgreSQL. See [Detailed Frontend Architecture](PQCSCAN_FRONTEND_ARCHITECTURE.html).
+
 `GET /v1/dashboard/assets/{asset_id}/relationships` returns pages of at most 100 current direct edges with direction, catalog label, related asset, provenance confidence and validity; it excludes attributes and recursive traversal. `GET /v1/dashboard/audit` returns pages of at most 100 organization events with exact totals but no raw details or actor identifier.
 
 `GET /v1/dashboard/assets/{asset_id}/history` returns paginated immutable native/import evidence summaries in descending chronology. `GET /v1/dashboard/assets/{asset_id}/history/compare` requires exact baseline/current source kinds and IDs from that asset and is not limited to the first history page. Reversed chronology and missing/substituted entries fail closed; native/import comparisons return `NON_EQUIVALENT_ACQUISITION` and never claim comparable coverage.

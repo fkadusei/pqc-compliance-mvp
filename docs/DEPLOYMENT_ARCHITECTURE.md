@@ -10,7 +10,9 @@ Use one product codebase and one set of versioned contracts across managed SaaS,
 
 ```mermaid
 flowchart LR
-  A["Organization administrator"] --> CP["Control plane: UI, API, auth, policy, scheduler, audit"]
+  A["Organization users"] --> GW["Customer/vendor gateway or WAF"]
+  GW --> WEB["pqcscan-web: static UI + Go BFF + server sessions"]
+  WEB --> CP["Control plane: API, policy, scheduler, audit"]
   CP --> Q["Leased scan-job queue"]
   Q --> MW["Managed ephemeral worker"]
   Q --> CC["Customer-hosted connector"]
@@ -24,7 +26,7 @@ flowchart LR
   CP --> NT["Audited notification service"]
 ```
 
-The browser creates authorized scan requests; it never receives repository credentials, clones source, probes arbitrary targets, or executes the scanner. The API process does not scan untrusted content. Workers run the same Go engine used by the local CLI.
+ADR 0104 selects one future matched `pqcscan-web` artifact containing a static React/TypeScript/Vite UI and Go BFF. The customer/vendor gateway provides edge controls but does not become tenant/role authority. The BFF is the confidential OIDC client, keeps tokens behind server custody, creates opaque browser sessions and forwards only allowlisted API operations. SAML normally federates through an approved identity broker. The browser never receives OAuth/repository credentials, connects to PostgreSQL, clones source, probes arbitrary targets, calculates posture or executes the scanner. The API process does not scan untrusted content. Workers run the same Go engine used by the local CLI. This frontend/session architecture is selected documentation, not implemented capability.
 
 ## Deployment profiles
 
@@ -41,7 +43,7 @@ The application remains logically organization-scoped in every profile. A self-m
 
 ## Minimal deployable product topology
 
-Start with a modular control-plane service, a separate scanner worker, PostgreSQL, and optional S3-compatible object storage. Use a PostgreSQL job table with leases and idempotency before introducing a dedicated broker. Do not require Redis, Kafka, OpenSearch, or a graph database for the first hosted release.
+Start with the matched static-UI/Go-BFF service, modular control-plane service, a separate scanner worker, PostgreSQL, and optional S3-compatible object storage. PostgreSQL is also the first planned session-metadata adapter behind a provider-neutral interface; production identity-provider token bodies remain behind separately qualified custody and never in browser/database metadata. Use PostgreSQL job tables and session metadata before introducing Redis, Kafka, OpenSearch or a graph database. New infrastructure requires demonstrated need and an ADR.
 
 Development and evaluation can use Docker Compose. The checked-in Kubernetes worker baseline expresses fail-closed pod, runtime, storage, immutable-image, signature-admission, and default-deny network requirements, but deliberately cannot run until site-specific dependencies are supplied and qualified. Separate Helm charts now package the namespaced worker and cluster-scoped signature policy without merging their administrative privileges. Strict values schemas retain the fixed signed-image authority and sandbox controls; a standard Kubernetes profile pins numeric non-root identity, while an OpenShift-compatible profile delegates numeric identity to the platform without requesting `anyuid` or installing a custom SCC. The release profile builds an SBOM/provenance-bearing Linux AMD64/ARM64 worker manifest list and keyless-signs its exact GHCR digest under a closed workflow/tag identity; no long-lived CI signing key exists. The first authorized development release, a controller-specific Cosign v3 bundle policy, local positive/negative private-registry admission, and Helm render/contract gates are complete. Production completion still requires policy-controller distribution and availability qualification, live Kubernetes/OpenShift runtime and egress qualification, air-gap trust qualification, upgrade/recovery testing, and independent release approval. Stateful services may be external customer-managed or cloud-managed endpoints.
 
@@ -55,7 +57,8 @@ Provider interfaces should cover:
 - Artifact storage: S3-compatible first, with Azure Blob/GCS adapters when demanded.
 - Job leasing: PostgreSQL first; cloud queue or NATS adapters later.
 - Secrets and encryption: cloud KMS or customer Vault/HSM integration; no scanner private keys.
-- Identity: OIDC first, then SAML/SCIM provisioning.
+- Browser identity/session: OIDC code plus PKCE through the Go BFF; SAML normally through an approved identity broker; direct SAML and SCIM remain provider-neutral separately qualified adapters.
+- Browser edge: gateway/WAF/Ingress/reverse-proxy contract with trusted proxy identity/header/host/route controls; control plane remains final tenant/RBAC authority.
 - Notifications: SMTP/provider adapter outside the scanner.
 - Observability: OpenTelemetry with tenant-safe logs and optional export.
 

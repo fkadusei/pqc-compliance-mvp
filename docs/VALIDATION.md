@@ -1,5 +1,13 @@
 # Validation Record
 
+## Version 0.42.0 frontend architecture decision — 2026-08-26
+
+ADR 0104 and the self-contained detailed frontend architecture select React 19.2, TypeScript 6.0, Vite 8.1, Node 24 LTS/npm build-only, a separate Go BFF, PostgreSQL-first provider-neutral session metadata, replaceable production token custody, OIDC-native/SAML-brokered identity, gateway-neutral route classes, an OpenAPI-generated client, React Aria/PQCScan-owned design system, compile-time feature modules, safe branding/localization, no service worker/offline evidence cache, WCAG 2.2 AA, privacy-safe telemetry and one matched signed artifact for SaaS, dedicated, BYOC, on-premises and air-gapped delivery.
+
+Governance tests require ADR 0104, Current Architecture V66 and the detailed HTML page; verify the green/yellow/gray legend and prohibit a production-ready overclaim. Structural HTML5 tag/anchor/responsive/external-dependency checks and link/reference drift pass. `make test-governance`, `make test-local`, Windows AMD64/ARM64 `make test-platform-builds`, `go vet ./...`, `go mod tidy -diff` and `git diff --check` pass as the proportional documentation gates.
+
+This is built architecture documentation only. It does not qualify a React workspace, Go BFF, session database, token custody, OIDC/SAML provider, API gateway, browser behavior or deployment artifact. Those remain under `PQC-043` and `PQC-045` through `PQC-050`.
+
 ## Version 0.42.0 dashboard query closure — 2026-08-26
 
 The final `PQC-044` slice adds schema-1.1 inventory posture/provenance and closed type/platform/owner-team/source/PQC/classical/standards filters; strict cursors bound to resource, snapshot, filter, asset and evidence; separate paginated findings and CBOM; paginated immutable history, current one-hop relationships and minimized audit; direct exact evidence comparison beyond the first page; and exact tenant-wide source/visibility/three-posture counts with explicit no-evidence buckets.
