@@ -60,7 +60,7 @@ The same-origin repository strictly validates session, summary, asset-page and a
 
 TanStack Query owns in-memory remote state, cancellation and bounded continuation. The overview requests server summary and maximum-five asset pages of five records each. Loading, empty, unavailable and expired-session states are explicit. No-evidence assets display a separate no-evidence badge rather than a manufactured GRAY posture.
 
-Asset names link to an exact detail route. Detail shows bounded owner contact, platform, the three server posture dimensions, source/trust/visibility, observed time and coverage. Imported evidence retains a visible partial/non-equivalent warning. No raw evidence, report body, snippet, path, semantic fact or remediation enters the browser.
+Asset names link to an exact detail route. The original detail shows bounded owner contact, platform, the three server posture dimensions, source/trust/visibility, observed time and coverage. ADR 0108 advances that same operation to schema 1.1.0 with reviewed context and bounded algorithm summaries without adding a BFF route. Imported evidence retains a visible partial/non-equivalent warning. No raw evidence, report body, snippet, path, semantic fact or remediation enters the browser.
 
 ### Styling follow-up
 

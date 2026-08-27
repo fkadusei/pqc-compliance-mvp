@@ -122,10 +122,12 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V69.html",
 		"docs/CURRENT_ARCHITECTURE_V70.html",
 		"docs/CURRENT_ARCHITECTURE_V71.html",
+		"docs/CURRENT_ARCHITECTURE_V72.html",
 		"docs/PQCSCAN_FRONTEND_ARCHITECTURE.html",
 		"docs/openapi/dashboard-bff.openapi.json",
 		"docs/adr/0106-locked-frontend-workspace-and-contract-generation.md",
 		"docs/adr/0107-authenticated-dashboard-read-bridge.md",
+		"docs/adr/0108-bounded-enterprise-context-and-algorithm-inventory.md",
 		"web/package.json",
 		"web/package-lock.json",
 		"web/tsconfig.json",
@@ -138,6 +140,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"internal/webbff/dashboard.go",
 		"internal/webbff/dashboard_handler.go",
 		"internal/webbff/evaluation_dashboard_reader.go",
+		"internal/dashboard/projection.go",
 		"web/packages/design-tokens/src/tokens.css",
 		"web/packages/frontend-policy/src/index.ts",
 		"web/tooling/check-boundaries.mjs",
@@ -324,8 +327,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-045B` locally qualifies mocked and real authenticated same-origin portfolio/asset-detail reads",
-		"**Immediate next slice:** implement `PQC-047A`",
+		"**Current development edge:** `PQC-047A` locally qualifies reviewed enterprise context and bounded latest-evidence algorithm inventory",
+		"**Immediate next slice:** complete `PQC-045C`",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
@@ -334,9 +337,9 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	openAPI := readFile(t, root, "docs/openapi/dashboard-bff.openapi.json")
 	requireText(t, "docs/openapi/dashboard-bff.openapi.json", openAPI, `"version": "`+version+`"`)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V71.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V71.html", architecture,
-		"AUTHENTICATED DASHBOARD READ PATH LOCALLY QUALIFIED", "Go BFF read allowlist", "PQC-045C",
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V72.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V72.html", architecture,
+		"ENTERPRISE CONTEXT AND ALGORITHM INVENTORY LOCALLY QUALIFIED", "Go BFF allowlist", "PQC-045C",
 		"Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
@@ -404,7 +407,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V71.html",
+			"CURRENT_ARCHITECTURE_V72.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -813,12 +816,17 @@ func TestAWSKMSGitHubAppSigningDocumentationContract(t *testing.T) {
 		"Authenticated same-origin dashboard read bridge", "Three-operation BFF allowlist", "evaluation-static-bearer-dashboard",
 		"Production mode rejects this adapter", "No evidence is not a deterministic posture decision", "PQC-045C",
 	)
+	frontendContextADR := readFile(t, root, "docs/adr/0108-bounded-enterprise-context-and-algorithm-inventory.md")
+	requireText(t, "docs/adr/0108-bounded-enterprise-context-and-algorithm-inventory.md", frontendContextADR,
+		"Bounded enterprise context and cryptographic algorithm inventory", "Preserve the three-operation BFF boundary",
+		"OBSERVED_FINDING", "CBOM_DECLARATION", "NOT_DIRECTORY_VERIFIED", "No database migration",
+	)
 	frontendArchitecture := readFile(t, root, "docs/PQCSCAN_FRONTEND_ARCHITECTURE.html")
 	requireText(t, "docs/PQCSCAN_FRONTEND_ARCHITECTURE.html", frontendArchitecture,
-		"PQCScan frontend architecture", "ADRs 0104–0107 accepted", "End-to-end browser data flow",
+		"PQCScan frontend architecture", "ADRs 0104–0108 accepted", "End-to-end browser data flow",
 		"Architecture status legend", "Legend colors describe architecture implementation status, not RED/YELLOW/GREEN cryptographic posture",
 		"Gateway-neutral deployment contract", "Identity, session and token custody", "Replaceable module structure",
-		"One codebase, multiple deployment profiles", "PQC-045B locally qualified", "No AI-provider dependency",
+		"One codebase, multiple deployment profiles", "PQC-047A locally qualified", "No AI-provider dependency",
 	)
 	if strings.Contains(strings.ToLower(frontendArchitecture), "production ready") {
 		t.Error("frontend architecture must not overclaim production readiness")

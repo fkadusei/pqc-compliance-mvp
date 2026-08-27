@@ -59,7 +59,7 @@ func TestPostgresOIDCBFFLifecycle(t *testing.T) {
 	}
 	now := time.Now().UTC().Truncate(time.Millisecond)
 	controlPlane, err := controlplane.NewServer(controlplane.Config{Authenticator: authenticator, Store: store, Clock: func() time.Time { return now },
-		Compatibility: execution.CompatibilityPolicy{ResultSchemaVersions: []string{execution.ResultSchemaVersion}, ReportSchemaVersions: []string{"1.4.0"}, RunnerVersions: []string{"0.45.0"}, MaxClockSkew: 30 * time.Second}})
+		Compatibility: execution.CompatibilityPolicy{ResultSchemaVersions: []string{execution.ResultSchemaVersion}, ReportSchemaVersions: []string{"1.4.0"}, RunnerVersions: []string{"0.46.0"}, MaxClockSkew: 30 * time.Second}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,7 +90,7 @@ func TestPostgresOIDCBFFLifecycle(t *testing.T) {
 	}
 	for path, fragment := range map[string]string{
 		"/v1/dashboard/portfolio-summary":   `"total_assets":1`,
-		"/v1/dashboard/assets/payments-api": `"email":"alex@example.com"`,
+		"/v1/dashboard/assets/payments-api": `"directory_status":"NOT_DIRECTORY_VERIFIED"`,
 	} {
 		request, _ := http.NewRequest(http.MethodGet, harness.server.URL+path, nil)
 		request.AddCookie(sessionCookie)

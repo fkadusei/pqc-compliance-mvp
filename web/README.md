@@ -1,12 +1,13 @@
 # PQCScan frontend workspace
 
-This is the locked frontend foundation selected by ADRs 0104–0107. It is a static React application intended to be served by the future matched Go `pqcscan-web` artifact. Local development uses deterministic fixtures; production builds default to the authenticated same-origin repository. The current BFF/control-plane integration remains evaluation-only.
+This is the locked frontend foundation selected by ADRs 0104–0108. It is a static React application intended to be served by the future matched Go `pqcscan-web` artifact. Local development uses deterministic fixtures; production builds default to the authenticated same-origin repository. The current BFF/control-plane integration remains evaluation-only.
 
 ## Boundaries
 
 - The browser never connects to PostgreSQL, holds OAuth/provider tokens, chooses tenant/role/policy/provider authority, runs scans or calculates posture.
 - RED, YELLOW, GREEN and GRAY are copied from server DTOs and mapped only to accessible text, symbol and color presentation.
 - Native signed scans, imported partial evidence and no evidence remain distinct.
+- Asset detail validates and displays only server-projected algorithm summaries and seven reviewed enterprise fields; it never parses raw findings/CBOM/semantic facts or computes algorithm posture.
 - No target-controlled HTML, remote modules/assets, service worker, evidence cache, persistent portfolio storage or browser authorization header is allowed.
 - Missing evidence remains a separate state and is never converted into GRAY by the browser.
 - Production Node.js is not introduced. Node 24 and npm 11 are build/test tools only.

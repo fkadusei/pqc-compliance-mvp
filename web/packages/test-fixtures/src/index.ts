@@ -102,13 +102,37 @@ function noEvidenceAsset(id: string, name: string, type: "repository" | "tls-end
 }
 
 function detail(item: AssetPage["items"][number]): AssetDetail {
-  const base: AssetDetail = { schema_version: "1.0.0", snapshot_at: fixturePortfolioSummary.snapshot_at, id: item.id, name: item.name,
-    type: item.type, platform: item.platform, owner: { name: item.owner.name, email: `${item.id}@example.test`, ...(item.owner.team === undefined ? {} : { team: item.owner.team }) }, updated_at: item.updated_at };
+  const base: AssetDetail = { schema_version: "1.1.0", snapshot_at: fixturePortfolioSummary.snapshot_at, id: item.id, name: item.name,
+    type: item.type, platform: item.platform, owner: { name: item.owner.name, email: `${item.id}@example.test`, ...(item.owner.team === undefined ? {} : { team: item.owner.team }),
+      authority: "GOVERNED_ASSET_RECORD", directory_status: "NOT_DIRECTORY_VERIFIED" }, updated_at: item.updated_at,
+    enterprise_context: { version: 1, provenance_kind: item.id === "treasury-batch" ? "import" : "manual", confidence: item.id === "treasury-batch" ? "verified" : "declared",
+      observed_at: item.updated_at, valid_from: "2026-01-01T00:00:00Z", fields: enterpriseFields(item.id) } };
   if (item.latest_evidence === undefined) return base;
   return { ...base, latest_evidence: { ...item.latest_evidence, evidence_id: `fixture-${item.id}`, source_name: item.latest_evidence.source_kind === "NATIVE_SIGNED_SCAN" ? "PQCScan" : "Synthetic CMDB",
     source_version: "fixture-1", ...(item.latest_evidence.source_kind === "NATIVE_SIGNED_SCAN" ? { signature_profile: "ML-DSA-65+Ed25519-v1" } : { integration_id: "fixture-import" }),
     coverage: { state: item.latest_evidence.visibility, files_discovered: 120, files_scanned: item.latest_evidence.visibility === "COMPLETE" ? 120 : 84,
-      files_unsupported: item.latest_evidence.visibility === "COMPLETE" ? 0 : 36, files_failed: 0, certificates_discovered: 3, certificates_analyzed: 3, certificates_failed: 0 } } };
+      files_unsupported: item.latest_evidence.visibility === "COMPLETE" ? 0 : 36, files_failed: 0, certificates_discovered: 3, certificates_analyzed: 3, certificates_failed: 0 },
+    algorithms: algorithmInventory(item.id) } };
+}
+
+function enterpriseFields(assetID: string): NonNullable<AssetDetail["enterprise_context"]>["fields"] {
+  return [
+    { id: "business_criticality", value: assetID === "legacy-signing" ? "critical" : "high" },
+    { id: "business_unit", value: assetID === "payments-api" ? "Payments" : "Enterprise Platform" },
+    { id: "data_classification", value: assetID === "treasury-batch" ? "restricted" : "confidential" },
+    { id: "environment", value: "production" },
+    { id: "regions", values: ["us-east-1", "us-west-2"] },
+  ];
+}
+
+function algorithmInventory(assetID: string): NonNullable<AssetDetail["latest_evidence"]>["algorithms"] {
+  const names = assetID.includes("tls") ? ["ECDSA", "TLS"] : assetID === "payments-api" ? ["AES", "RSA", "SHA-256"] : ["RSA", "SHA-256"];
+  const items = names.map((name) => ({ algorithm: name, categories: [name.startsWith("AES") ? "symmetric" : name.startsWith("SHA") ? "hash" : name.startsWith("TLS") ? "protocol" : "asymmetric"],
+    uses: [name.startsWith("AES") ? "encryption" : name.startsWith("SHA") ? "hashing" : name.startsWith("TLS") ? "transport-protection" : "signing"],
+    evidence_bases: ["OBSERVED_FINDING"] as const, detection_count: 1, suppressed_detections: 0,
+    pqc: { red: name === "RSA" || name === "ECDSA" ? 1 : 0, yellow: name === "TLS" ? 1 : 0,
+      green: name.startsWith("AES") || name.startsWith("SHA") ? 1 : 0, gray: 0 } }));
+  return { total: items.length, truncated: false, items };
 }
 
 function matches(item: AssetPage["items"][number], query: AssetQuery): boolean {

@@ -88,8 +88,8 @@
   tbody tr:hover { background: color-mix(in srgb, var(--pqc-surface-subtle) 65%, transparent); }
   .breadcrumb { display: flex; gap: 0.5rem; margin-bottom: 1rem; color: var(--pqc-text-muted); font-size: 0.78rem; }
   .breadcrumb a { color: var(--pqc-accent); font-weight: 800; }
-  .detailGrid { display: grid; grid-template-columns: minmax(18rem, 0.8fr) minmax(0, 1.4fr); gap: var(--pqc-space-4); margin-bottom: var(--pqc-space-4); }
-  .detailCard, .coverageCard { padding: var(--pqc-space-5); }
+  .detailGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr)); gap: var(--pqc-space-4); margin-bottom: var(--pqc-space-4); }
+  .detailCard, .coverageCard, .algorithmCard { padding: var(--pqc-space-5); }
   .detailCard h2 { margin-bottom: 1rem; }
   .detailList { margin: 0; }
   .detailList div, .coverageList div { display: flex; justify-content: space-between; gap: 1rem; padding: 0.75rem 0; border-bottom: 1px solid var(--pqc-border); }
@@ -100,6 +100,10 @@
   .statusGrid > div > span { color: var(--pqc-text-muted); font-size: 0.7rem; font-weight: 800; text-transform: uppercase; }
   .noEvidenceDetail { display: grid; gap: 1rem; justify-items: start; }
   .noEvidenceDetail p { margin: 0; color: var(--pqc-text-muted); }
+  .mutedCopy, .contextNote { color: var(--pqc-text-muted); }
+  .contextNote { margin: 1rem 0 0; font-size: 0.72rem; }
+  .algorithmCard { min-width: 0; margin-bottom: var(--pqc-space-4); }
+  .algorithmTable { min-width: 56rem; }
   .coverageProgress { width: 100%; height: 0.75rem; margin-bottom: 1rem; border: 0; border-radius: 999px; appearance: none; background: var(--pqc-surface-subtle); }
   .coverageProgress::-webkit-progress-bar { border-radius: inherit; background: var(--pqc-surface-subtle); }
   .coverageProgress::-webkit-progress-value { border-radius: inherit; background: var(--pqc-accent); }

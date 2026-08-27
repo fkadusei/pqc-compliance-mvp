@@ -176,7 +176,7 @@ export interface components {
         /** PQCScan dashboard asset detail */
         readonly "dashboard-asset-detail.schema": {
             /** @constant */
-            readonly schema_version: "1.0.0";
+            readonly schema_version: "1.1.0";
             /** Format: date-time */
             readonly snapshot_at: string;
             readonly id: string;
@@ -188,9 +188,32 @@ export interface components {
                 readonly name: string;
                 readonly email: string;
                 readonly team?: string;
+                /** @constant */
+                readonly authority: "GOVERNED_ASSET_RECORD";
+                /** @constant */
+                readonly directory_status: "NOT_DIRECTORY_VERIFIED";
             };
             /** Format: date-time */
             readonly updated_at: string;
+            readonly enterprise_context?: {
+                readonly version: number;
+                /** @enum {unknown} */
+                readonly provenance_kind: "manual" | "import";
+                /** @enum {unknown} */
+                readonly confidence: "declared" | "verified";
+                /** Format: date-time */
+                readonly observed_at: string;
+                /** Format: date-time */
+                readonly valid_from: string;
+                /** Format: date-time */
+                readonly valid_until?: string;
+                readonly fields: readonly ({
+                    /** @enum {unknown} */
+                    readonly id: "application_id" | "business_criticality" | "business_unit" | "data_classification" | "environment" | "regions" | "service_id";
+                    readonly value?: string;
+                    readonly values?: readonly string[];
+                } & (unknown | unknown))[];
+            };
             readonly latest_evidence?: {
                 /** @enum {unknown} */
                 readonly source_kind: "NATIVE_SIGNED_SCAN" | "EXTERNAL_EVIDENCE_IMPORT";
@@ -221,6 +244,24 @@ export interface components {
                     readonly certificates_discovered: number;
                     readonly certificates_analyzed: number;
                     readonly certificates_failed: number;
+                };
+                readonly algorithms: {
+                    readonly total: number;
+                    readonly truncated: boolean;
+                    readonly items: readonly {
+                        readonly algorithm: string;
+                        readonly categories: readonly string[];
+                        readonly uses: readonly string[];
+                        readonly evidence_bases: readonly ("CBOM_DECLARATION" | "OBSERVED_FINDING")[];
+                        readonly detection_count: number;
+                        readonly suppressed_detections: number;
+                        readonly pqc: {
+                            readonly red: number;
+                            readonly yellow: number;
+                            readonly green: number;
+                            readonly gray: number;
+                        };
+                    }[];
                 };
             };
         };
@@ -400,7 +441,7 @@ export interface operations {
         };
         readonly requestBody?: never;
         readonly responses: {
-            /** @description Current asset detail and latest authoritative evidence */
+            /** @description Current asset detail, reviewed enterprise context and bounded latest-evidence algorithm inventory */
             readonly 200: {
                 headers: {
                     readonly [name: string]: unknown;

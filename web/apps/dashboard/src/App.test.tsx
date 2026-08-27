@@ -53,8 +53,22 @@ describe("PQCScan authenticated read experience", () => {
     await user.click(await screen.findByRole("link", { name: "Payments API" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Payments API" })).toBeVisible();
     expect(screen.getByText("payments-api@example.test")).toBeVisible();
+    expect(screen.getByText("Not directory verified")).toBeVisible();
+    expect(screen.getByText("Business criticality")).toBeVisible();
+    expect(screen.getByText("AES")).toBeVisible();
+    expect(screen.getByText("RSA")).toBeVisible();
+    expect(screen.getByText("SHA-256")).toBeVisible();
+    expect(screen.getByRole("table", { name: "Cryptographic algorithms from the latest authorized evidence" })).toBeVisible();
     expect(screen.getByRole("progressbar", { name: "Files analyzed" })).toHaveAttribute("value", "120");
     expect(screen.getByText("Complete acquisition")).toBeVisible();
+  });
+
+  it("keeps imported algorithm claims visibly non-equivalent", async () => {
+    renderApp("ready", "/assets/treasury-batch");
+    expect(await screen.findByRole("heading", { level: 1, name: "Treasury Batch" })).toBeVisible();
+    expect(screen.getByText("RSA")).toBeVisible();
+    expect(screen.getByText(/This imported record is not equivalent to a native signed scan/)).toBeVisible();
+    expect(screen.getByText(/Imported · verified/)).toBeVisible();
   });
 
   it("renders an unknown valid asset identifier as not found", async () => {

@@ -35,6 +35,8 @@ This installs the exact Node 24/npm lockfile, checks OpenAPI generation drift, T
 
 `PQC-045B` additionally qualifies the exact evaluation read composition against Docker PostgreSQL: browser-shaped session, BFF role/query allowlist, server-only organization-bound static credential, authenticated control-plane API and forced-RLS summary/detail reads. That credential and adapter are evaluation-only. Production must replace them with approved delegated service identity without changing the browser repository or control-plane authority.
 
+`PQC-047A` uses the same local composition to qualify asset-detail 1.1.0 reviewed enterprise context and bounded latest-evidence algorithm inventory. The database test reads a real immutable attribute set and normalized import/native evidence through forced RLS, verifies owner authority, context minimization and algorithm source/count conservation, then exercises the same object through the BFF. This does not qualify production identity, directory verification, imported-evidence equivalence or browser deployment.
+
 ## Local integration profile — real PostgreSQL in Docker
 
 Use only the localhost Docker PostgreSQL profile described in `POSTGRES_DEVELOPMENT.md`:
