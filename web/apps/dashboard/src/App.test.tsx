@@ -57,6 +57,12 @@ describe("PQCScan authenticated read experience", () => {
     expect(screen.getByText("Complete acquisition")).toBeVisible();
   });
 
+  it("renders an unknown valid asset identifier as not found", async () => {
+    renderApp("ready", "/assets/not-a-real-asset");
+    expect(await screen.findByRole("heading", { name: "Page not found" })).toBeVisible();
+    expect(screen.queryByRole("heading", { name: "Dashboard unavailable" })).not.toBeInTheDocument();
+  });
+
   it("renders explicit empty, unavailable and expired-session states", async () => {
     const empty = renderApp("empty");
     expect(await screen.findByRole("heading", { name: "No governed assets" })).toBeVisible();
