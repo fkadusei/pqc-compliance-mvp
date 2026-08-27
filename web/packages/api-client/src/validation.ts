@@ -8,9 +8,12 @@ type AssetDetail = components["schemas"]["dashboard-asset-detail.schema"];
 
 const identifier = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$/u;
 const assetIdentifier = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/u;
+const algorithmDisplay = /^[A-Za-z0-9][A-Za-z0-9 ._+:/#()\-]{0,127}$/u;
 const rfc3339 = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/u;
 const statuses = new Set(["RED", "YELLOW", "GREEN", "GRAY"]);
 const roles = new Set(["organization-admin", "security-analyst", "auditor", "asset-owner", "platform-operator", "executive-viewer"]);
+const contextFieldOrder = ["application_id", "business_criticality", "business_unit", "data_classification", "environment", "regions", "service_id"] as const;
+const evidenceBases = new Set(["CBOM_DECLARATION", "OBSERVED_FINDING"]);
 
 export function parseBrowserSession(value: unknown): BrowserSession {
   const object = strictObject(value, ["authenticated", "organization_id", "subject", "roles", "strength", "expires_at"]);
@@ -44,17 +47,22 @@ export function parseAssetPage(value: unknown): AssetPage {
 }
 
 export function parseAssetDetail(value: unknown): AssetDetail {
-  const object = strictObject(value, ["schema_version", "snapshot_at", "id", "name", "type", "platform", "owner", "updated_at"], ["latest_evidence"]);
-  if (object.schema_version !== "1.0.0" || !dateTime(object.snapshot_at) || !assetID(object.id) || !boundedString(object.name, 1, 256) ||
+  const object = strictObject(value, ["schema_version", "snapshot_at", "id", "name", "type", "platform", "owner", "updated_at"], ["enterprise_context", "latest_evidence"]);
+  if (object.schema_version !== "1.1.0" || !dateTime(object.snapshot_at) || !assetID(object.id) || !boundedString(object.name, 1, 256) ||
     !oneOf(object.type, ["repository", "tls-endpoint"]) || !boundedString(object.platform, 1, 128) || !dateTime(object.updated_at)) fail();
-  const ownerObject = strictObject(object.owner, ["name", "email"], ["team"]);
+  const ownerObject = strictObject(object.owner, ["name", "email", "authority", "directory_status"], ["team"]);
   if (!boundedString(ownerObject.name, 1, 256) || !boundedString(ownerObject.email, 3, 320) ||
+    ownerObject.authority !== "GOVERNED_ASSET_RECORD" || ownerObject.directory_status !== "NOT_DIRECTORY_VERIFIED" ||
     (ownerObject.team !== undefined && !boundedString(ownerObject.team, 1, 256))) fail();
-  const owner = ownerObject.team === undefined ? { name: ownerObject.name, email: ownerObject.email } : { name: ownerObject.name, email: ownerObject.email, team: ownerObject.team };
-  const base: AssetDetail = { schema_version: "1.0.0", snapshot_at: object.snapshot_at, id: object.id, name: object.name,
+  const ownerAuthority = "GOVERNED_ASSET_RECORD" as const;
+  const directoryStatus = "NOT_DIRECTORY_VERIFIED" as const;
+  const owner = ownerObject.team === undefined ? { name: ownerObject.name, email: ownerObject.email, authority: ownerAuthority, directory_status: directoryStatus } :
+    { name: ownerObject.name, email: ownerObject.email, team: ownerObject.team, authority: ownerAuthority, directory_status: directoryStatus };
+  const base: AssetDetail = { schema_version: "1.1.0", snapshot_at: object.snapshot_at, id: object.id, name: object.name,
     type: object.type, platform: object.platform, owner, updated_at: object.updated_at };
-  if (object.latest_evidence === undefined) return base;
-  return { ...base, latest_evidence: parseDetailEvidence(object.latest_evidence) };
+  const withContext = object.enterprise_context === undefined ? base : { ...base, enterprise_context: parseEnterpriseContext(object.enterprise_context, object.snapshot_at) };
+  if (object.latest_evidence === undefined) return withContext;
+  return { ...withContext, latest_evidence: parseDetailEvidence(object.latest_evidence) };
 }
 
 function parseAssetItem(value: unknown): AssetPage["items"][number] {
@@ -79,7 +87,7 @@ function parseEvidenceSummary(value: unknown): NonNullable<AssetPage["items"][nu
 }
 
 function parseDetailEvidence(value: unknown): NonNullable<AssetDetail["latest_evidence"]> {
-  const object = strictObject(value, ["source_kind", "evidence_id", "observed_at", "trust", "visibility", "pqc_status", "classical_status", "standards_status", "coverage"],
+  const object = strictObject(value, ["source_kind", "evidence_id", "observed_at", "trust", "visibility", "pqc_status", "classical_status", "standards_status", "coverage", "algorithms"],
     ["source_name", "source_version", "integration_id", "signature_profile"]);
   const summary = parseEvidenceSummary({ source_kind: object.source_kind, observed_at: object.observed_at, trust: object.trust, visibility: object.visibility,
     pqc_status: object.pqc_status, classical_status: object.classical_status, standards_status: object.standards_status });
@@ -96,7 +104,56 @@ function parseDetailEvidence(value: unknown): NonNullable<AssetDetail["latest_ev
     certificates_failed: countValue(coverageObject.certificates_failed) };
   if (coverage.state !== summary.visibility || coverage.files_scanned > coverage.files_discovered || coverage.certificates_analyzed > coverage.certificates_discovered) fail();
   const optional = Object.fromEntries(["source_name", "source_version", "integration_id", "signature_profile"].filter((key) => object[key] !== undefined).map((key) => [key, object[key]]));
-  return { ...summary, evidence_id: object.evidence_id, ...optional, coverage } as NonNullable<AssetDetail["latest_evidence"]>;
+  return { ...summary, evidence_id: object.evidence_id, ...optional, coverage, algorithms: parseAlgorithmInventory(object.algorithms) } as NonNullable<AssetDetail["latest_evidence"]>;
+}
+
+function parseEnterpriseContext(value: unknown, snapshotAt: string): NonNullable<AssetDetail["enterprise_context"]> {
+  const object = strictObject(value, ["version", "provenance_kind", "confidence", "observed_at", "valid_from", "fields"], ["valid_until"]);
+  if (!positiveInteger(object.version, 2147483647) || !oneOf(object.provenance_kind, ["manual", "import"]) ||
+    !oneOf(object.confidence, ["declared", "verified"]) || !dateTime(object.observed_at) || !dateTime(object.valid_from) ||
+    (object.valid_until !== undefined && (!dateTime(object.valid_until) || Date.parse(object.valid_until) <= Date.parse(object.valid_from))) ||
+    Date.parse(object.observed_at) > Date.parse(snapshotAt) + 5000 || !Array.isArray(object.fields) || object.fields.length < 1 || object.fields.length > 7) fail();
+  let previousFieldIndex = -1;
+  const fields = object.fields.map((candidate) => {
+    const field = strictObject(candidate, ["id"], ["value", "values"]);
+    if (!contextFieldOrder.includes(field.id as typeof contextFieldOrder[number])) fail();
+    const fieldIndex = contextFieldOrder.indexOf(field.id as typeof contextFieldOrder[number]);
+    if (fieldIndex <= previousFieldIndex) fail();
+    previousFieldIndex = fieldIndex;
+    const list = field.values;
+    if (field.id === "regions") {
+      if (field.value !== undefined || !stringArray(list, 1, 16, 256)) fail();
+      return { id: field.id, values: list };
+    }
+    if (list !== undefined || !boundedString(field.value, 1, 256)) fail();
+    return { id: field.id, value: field.value };
+  });
+  const base = { version: object.version, provenance_kind: object.provenance_kind, confidence: object.confidence, observed_at: object.observed_at,
+    valid_from: object.valid_from, fields };
+  return (object.valid_until === undefined ? base : { ...base, valid_until: object.valid_until }) as NonNullable<AssetDetail["enterprise_context"]>;
+}
+
+function parseAlgorithmInventory(value: unknown): NonNullable<AssetDetail["latest_evidence"]>["algorithms"] {
+  const object = strictObject(value, ["total", "truncated", "items"]);
+  if (!count(object.total) || object.total > 10000 || typeof object.truncated !== "boolean" || !Array.isArray(object.items) || object.items.length > 100 ||
+    (!object.truncated && object.total !== object.items.length) || (object.truncated && (object.items.length !== 100 || object.total <= object.items.length))) fail();
+  const rawItems = object.items as unknown[];
+  const items = rawItems.map((candidate, index) => {
+    const item = strictObject(candidate, ["algorithm", "categories", "uses", "evidence_bases", "detection_count", "suppressed_detections", "pqc"]);
+    if (!boundedString(item.algorithm, 1, 128) || !algorithmDisplay.test(item.algorithm) || !stringArray(item.categories, 0, 16, 128) || !stringArray(item.uses, 0, 32, 128) ||
+      !Array.isArray(item.evidence_bases) || item.evidence_bases.length < 1 || item.evidence_bases.length > 2 || !sortedUnique(item.evidence_bases) ||
+      item.evidence_bases.some((basis) => typeof basis !== "string" || !evidenceBases.has(basis)) || !count(item.detection_count) || item.detection_count > 10000 ||
+      !count(item.suppressed_detections) || item.suppressed_detections > item.detection_count) fail();
+    if (index > 0) {
+      const previous = rawItems[index - 1] as Record<string, unknown>;
+      if (typeof previous.algorithm !== "string" || compareAlgorithm(previous.algorithm, item.algorithm) >= 0) fail();
+    }
+    const pqc = countObject(item.pqc, ["red", "yellow", "green", "gray"]);
+    if (Object.values(pqc).some((entry) => entry > 10000) || sum(pqc) !== item.detection_count - item.suppressed_detections) fail();
+    return { algorithm: item.algorithm, categories: item.categories, uses: item.uses, evidence_bases: item.evidence_bases,
+      detection_count: item.detection_count, suppressed_detections: item.suppressed_detections, pqc };
+  });
+  return { total: object.total, truncated: object.truncated, items } as NonNullable<AssetDetail["latest_evidence"]>["algorithms"];
 }
 
 function strictObject(value: unknown, required: readonly string[], optional: readonly string[] = []): Record<string, unknown> {
@@ -115,6 +172,7 @@ function countObject<const T extends readonly string[]>(value: unknown, keys: T)
 
 function sum(value: Record<string, number>): number { return Object.values(value).reduce((total, item) => total + item, 0); }
 function count(value: unknown): value is number { return typeof value === "number" && Number.isSafeInteger(value) && value >= 0; }
+function positiveInteger(value: unknown, maximum: number): value is number { return count(value) && value >= 1 && value <= maximum; }
 function countValue(value: unknown): number { if (!count(value)) fail(); return value; }
 function status(value: unknown): value is "RED" | "YELLOW" | "GREEN" | "GRAY" { return typeof value === "string" && statuses.has(value); }
 function assetID(value: unknown): value is string { return typeof value === "string" && assetIdentifier.test(value); }
@@ -122,4 +180,15 @@ function boundedIdentifier(value: unknown, maximum: number): value is string { r
 function boundedString(value: unknown, minimum: number, maximum: number): value is string { return typeof value === "string" && value.length >= minimum && value.length <= maximum && !/[\u0000-\u001f\u007f]/u.test(value); }
 function dateTime(value: unknown): value is string { return boundedString(value, 1, 64) && rfc3339.test(value) && Number.isFinite(Date.parse(value)); }
 function oneOf<T extends string>(value: unknown, allowed: readonly T[]): value is T { return typeof value === "string" && allowed.includes(value as T); }
+function stringArray(value: unknown, minimum: number, maximum: number, stringMaximum: number): value is string[] {
+  return Array.isArray(value) && value.length >= minimum && value.length <= maximum && value.every((entry) => boundedString(entry, 1, stringMaximum)) && new Set(value).size === value.length;
+}
+function sortedUnique(value: readonly unknown[]): boolean { return value.every((entry, index) => typeof entry === "string" && (index === 0 || (value[index - 1] as string) < entry)); }
+function compareAlgorithm(left: string, right: string): number {
+  const normalizedLeft = left.toLowerCase();
+  const normalizedRight = right.toLowerCase();
+  if (normalizedLeft < normalizedRight) return -1;
+  if (normalizedLeft > normalizedRight) return 1;
+  return left < right ? -1 : left > right ? 1 : 0;
+}
 function fail(): never { throw new DashboardAPIError(502, "invalid_response"); }

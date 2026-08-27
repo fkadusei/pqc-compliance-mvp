@@ -54,3 +54,4 @@ jobs:
       - run: go test ./internal/discovery -run '^$' -fuzz FuzzParseRepositoryObservationEvent -fuzztime 30s
       - run: go test ./internal/webbff -run '^$' -fuzz FuzzDashboardReadResponse -fuzztime 30s
       - run: go test ./internal/webbff -run '^$' -fuzz FuzzDashboardAssetQuery -fuzztime 30s
+      - run: go test ./internal/dashboard -run '^$' -fuzz FuzzBuildAlgorithmInventory -fuzztime 30s

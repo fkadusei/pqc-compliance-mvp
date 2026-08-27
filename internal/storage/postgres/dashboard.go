@@ -181,7 +181,7 @@ func (s *Store) GetDashboardAssetDetail(ctx context.Context, organizationID, ass
 	if err := validateOrganizationID(organizationID); err != nil || !assetIDPattern.MatchString(assetID) || now.IsZero() {
 		return dashboard.AssetDetail{}, dashboard.ErrInvalidQuery
 	}
-	detail := dashboard.AssetDetail{SchemaVersion: dashboard.SchemaVersion, SnapshotAt: now.UTC().Truncate(time.Microsecond)}
+	detail := dashboard.AssetDetail{SchemaVersion: dashboard.AssetDetailSchemaVersion, SnapshotAt: now.UTC().Truncate(time.Microsecond)}
 	err := s.withTenantTx(ctx, organizationID, sql.LevelRepeatableRead, func(tx *sql.Tx) error {
 		err := tx.QueryRowContext(ctx, `SELECT id,name,type,platform,owner_name,owner_email,owner_team,updated_at
 			FROM assets WHERE organization_id=$1 AND id=$2`, organizationID, assetID).Scan(
@@ -193,6 +193,30 @@ func (s *Store) GetDashboardAssetDetail(ctx context.Context, organizationID, ass
 			return fmt.Errorf("get dashboard asset detail: asset: %w", err)
 		}
 		detail.UpdatedAt = detail.UpdatedAt.UTC()
+		detail.Owner.Authority = "GOVERNED_ASSET_RECORD"
+		detail.Owner.DirectoryStatus = "NOT_DIRECTORY_VERIFIED"
+
+		var contextBody []byte
+		var contextDigest, contextState string
+		err = tx.QueryRowContext(ctx, `SELECT attribute_set_json,digest,state FROM asset_attribute_sets
+			WHERE organization_id=$1 AND asset_id=$2 AND valid_from<=$3 AND (valid_until IS NULL OR valid_until>$3)
+			ORDER BY version DESC LIMIT 1`, organizationID, assetID, detail.SnapshotAt).Scan(&contextBody, &contextDigest, &contextState)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("get dashboard asset detail: enterprise context: %w", err)
+		}
+		if err == nil {
+			set, parseErr := assetgraph.ParseAttributeSet(contextBody)
+			if parseErr != nil || set.AssetID != assetID || contextState != assetgraph.StateRegistered || assetgraph.VerifyAttributeSetDigest(set, contextDigest) != nil || set.Provenance.ObservedAt.After(detail.SnapshotAt.Add(5*time.Second)) {
+				return errors.New("get dashboard asset detail: enterprise context failed persisted validation")
+			}
+			projected, projectErr := dashboard.ProjectEnterpriseContext(set)
+			if projectErr != nil {
+				return fmt.Errorf("get dashboard asset detail: enterprise context projection: %w", projectErr)
+			}
+			if len(projected.Fields) > 0 {
+				detail.EnterpriseContext = &projected
+			}
+		}
 
 		var kind, evidenceID string
 		var observedAt time.Time
@@ -239,6 +263,11 @@ func (s *Store) GetDashboardAssetDetail(ctx context.Context, organizationID, ass
 			if summary.Coverage.State != "COMPLETE" {
 				summary.Visibility = "PARTIAL"
 			}
+			inventory, inventoryErr := dashboard.BuildAlgorithmInventory(report.Findings, report.CBOM)
+			if inventoryErr != nil {
+				return fmt.Errorf("get dashboard asset detail: native algorithm inventory: %w", inventoryErr)
+			}
+			summary.Algorithms = inventory
 		case "EXTERNAL_EVIDENCE_IMPORT":
 			var batch evidence.Batch
 			if err := json.Unmarshal(document, &batch); err != nil || evidence.ValidateBatch(batch) != nil {
@@ -247,6 +276,11 @@ func (s *Store) GetDashboardAssetDetail(ctx context.Context, organizationID, ass
 			summary.Trust, summary.Visibility = string(batch.Trust), string(batch.Visibility)
 			summary.PQCStatus, summary.ClassicalStatus, summary.StandardsStatus = batch.ReadinessStatus, batch.ClassicalPosture.Status, batch.StandardsPosture.Status
 			summary.Coverage = summarizeDashboardCoverage(batch.Coverage, len(batch.Notices), false)
+			inventory, inventoryErr := dashboard.BuildAlgorithmInventory(batch.Findings, batch.CBOM)
+			if inventoryErr != nil {
+				return fmt.Errorf("get dashboard asset detail: imported algorithm inventory: %w", inventoryErr)
+			}
+			summary.Algorithms = inventory
 		default:
 			return fmt.Errorf("get dashboard asset detail: unsupported evidence source")
 		}

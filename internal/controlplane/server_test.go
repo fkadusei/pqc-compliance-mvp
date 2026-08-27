@@ -596,18 +596,23 @@ func TestDashboardAssetListIsTenantBoundAndStrict(t *testing.T) {
 
 func TestDashboardAssetDetailPreservesAuthoritativePostureAndProvenance(t *testing.T) {
 	api := newTestAPI(t)
-	api.store.dashboardDetail = dashboard.AssetDetail{SchemaVersion: dashboard.SchemaVersion, SnapshotAt: api.now,
+	api.store.dashboardDetail = dashboard.AssetDetail{SchemaVersion: dashboard.AssetDetailSchemaVersion, SnapshotAt: api.now,
 		ID: "payments", Name: "Payments", Type: "repository", Platform: "GitHub", UpdatedAt: api.now,
-		Owner: dashboard.OwnerDetail{Name: "Alex", Email: "alex@example.com", Team: "Security"},
+		Owner: dashboard.OwnerDetail{Name: "Alex", Email: "alex@example.com", Team: "Security", Authority: "GOVERNED_ASSET_RECORD", DirectoryStatus: "NOT_DIRECTORY_VERIFIED"},
+		EnterpriseContext: &dashboard.EnterpriseContext{Version: 1, ProvenanceKind: "import", Confidence: "verified", ObservedAt: api.now, ValidFrom: api.now,
+			Fields: []dashboard.EnterpriseContextField{{ID: "business_criticality", Value: "high"}}},
 		LatestEvidence: &dashboard.EvidenceSummary{SourceKind: "EXTERNAL_EVIDENCE_IMPORT", EvidenceID: "import-001",
 			ObservedAt: api.now, Trust: "CUSTOMER_ATTESTED", Visibility: "PARTIAL", SourceName: "Vendor",
 			PQCStatus: model.Red, ClassicalStatus: model.Yellow, StandardsStatus: model.Gray,
-			Coverage: dashboard.CoverageSummary{State: "PARTIAL", FilesDiscovered: 2, FilesScanned: 1}}}
+			Coverage:   dashboard.CoverageSummary{State: "PARTIAL", FilesDiscovered: 2, FilesScanned: 1},
+			Algorithms: dashboard.AlgorithmInventory{Total: 1, Items: []dashboard.AlgorithmSummary{{Algorithm: "RSA", Categories: []string{"asymmetric"}, Uses: []string{"signing"}, EvidenceBases: []string{"OBSERVED_FINDING"}, DetectionCount: 2, PQC: dashboard.AlgorithmPostureCounts{Red: 2}}}}}}
 	response := performGET(t, api.server, "/v1/dashboard/assets/payments", api.adminToken)
 	if response.Code != http.StatusOK || api.store.dashboardDetailOrg != "org-001" || api.store.dashboardDetailAsset != "payments" ||
 		!strings.Contains(response.Body.String(), `"source_kind":"EXTERNAL_EVIDENCE_IMPORT"`) ||
 		!strings.Contains(response.Body.String(), `"visibility":"PARTIAL"`) ||
-		!strings.Contains(response.Body.String(), `"pqc_status":"RED"`) {
+		!strings.Contains(response.Body.String(), `"pqc_status":"RED"`) ||
+		!strings.Contains(response.Body.String(), `"algorithm":"RSA"`) ||
+		!strings.Contains(response.Body.String(), `"business_criticality"`) {
 		t.Fatalf("status=%d body=%s", response.Code, response.Body.String())
 	}
 	api.store.dashboardDetailErr = postgres.ErrNotFound

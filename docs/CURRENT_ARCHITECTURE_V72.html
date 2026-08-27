@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PQCScan Current Architecture V72</title>
+  <style>
+    :root{color-scheme:dark;--bg:#081321;--panel:#10233a;--text:#eef6ff;--muted:#afc0d3;--green:#35cf8a;--yellow:#f1bd4a;--gray:#8798ae;--cyan:#4dd6d0}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,sans-serif}.wrap{max-width:1240px;margin:auto;padding:2rem 1rem 4rem}h1{font-size:2.5rem;margin-bottom:.25rem}h2{margin-top:2rem}.muted{color:var(--muted)}.legend{display:flex;gap:1rem;flex-wrap:wrap}.legend span,.box{border:3px solid var(--gray);border-radius:.75rem;padding:.75rem}.legend .green,.box.built{border-color:var(--green)}.legend .yellow,.box.local{border-color:var(--yellow)}.legend .gray,.box.planned{border-color:var(--gray)}.flow{display:grid;grid-template-columns:repeat(6,1fr);gap:.7rem}.box{min-height:160px;background:var(--panel);padding:1rem}.box p{color:var(--muted)}.data,.next{margin-top:1rem;padding:1rem;border-radius:.75rem;background:#0b1c2e}.data{border:1px dashed var(--cyan)}.next{border-left:5px solid var(--gray)}@media(max-width:980px){.flow{grid-template-columns:repeat(2,1fr)}}@media(max-width:600px){.flow{grid-template-columns:1fr}}
+  </style>
+</head>
+<body><main class="wrap">
+  <h1>PQCScan Current Architecture V72</h1>
+  <strong>ENTERPRISE CONTEXT AND ALGORITHM INVENTORY LOCALLY QUALIFIED</strong>
+  <p class="muted">Version 0.46.0. Reviewed context and bounded latest-evidence algorithms now travel through the existing authenticated detail operation. Production delegated identity and packaging remain open.</p>
+  <h2>Architecture status legend</h2>
+  <div class="legend"><span class="green">Green border: built and repository-tested</span><span class="yellow">Yellow border: locally qualified or evaluation-only boundary</span><span class="gray">Gray border: planned or next development work</span></div>
+  <p>Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture.</p>
+  <h2>Authenticated asset-detail flow</h2>
+  <section class="flow">
+    <article class="box local"><strong>React dashboard</strong><p>Strict schema-1.1 context and algorithm table, provenance labels and no client posture calculation.</p></article>
+    <article class="box built"><strong>Runtime DTO validation</strong><p>Owner authority, context vocabulary/type/time and algorithm basis/order/count arithmetic fail closed.</p></article>
+    <article class="box local"><strong>Go BFF allowlist</strong><p>The same three read operations; session and role are revalidated and no artifacts proxy is added.</p></article>
+    <article class="box built"><strong>Control-plane projection</strong><p>Reviewed current context plus normalized finding/CBOM algorithm summary only.</p></article>
+    <article class="box local"><strong>PostgreSQL forced RLS</strong><p>Latest valid digest-verified attributes and latest authorized native/import evidence remain tenant-bound.</p></article>
+    <article class="box built"><strong>Scanner and policy</strong><p>Unchanged deterministic findings and posture remain authoritative; dashboard code cannot override them.</p></article>
+  </section>
+  <div class="data"><strong>Data flow:</strong> accepted native/import evidence + immutable asset context → forced-RLS repeatable-read transaction → reviewed server projection → exact asset-detail 1.1 JSON → no-redirect BFF → strict runtime decoder → escaped accessible presentation. Arbitrary attributes, source IDs, paths, snippets, semantic facts, raw CBOM/findings, remediation, credentials and private-key material do not cross the browser boundary.</div>
+  <h2>Current product boundary</h2>
+  <section class="flow">
+    <article class="box built"><strong>Algorithm inventory</strong><p>Maximum 100 unique algorithms with total/truncation, categories, uses and observed-versus-declared basis.</p></article>
+    <article class="box built"><strong>Posture counts</strong><p>RED, YELLOW, GREEN and GRAY counts are copied independently; suppression remains separately visible.</p></article>
+    <article class="box built"><strong>Enterprise context</strong><p>Seven reviewed fields with version, provenance, confidence and validity; everything else stays server-side.</p></article>
+    <article class="box built"><strong>Owner authority</strong><p>Governed record is visible and explicitly not directory verified.</p></article>
+    <article class="box planned"><strong>Styling review</strong><p>PQC-045C addresses hierarchy, spacing, density, responsive and theme consistency with visual regression.</p></article>
+    <article class="box planned"><strong>Browser qualification</strong><p>PQC-049A adds session/security/accessibility E2E before matched production packaging.</p></article>
+  </section>
+  <div class="next"><strong>Next bounded slice:</strong> complete PQC-045C styling and visual-regression review. Then build the PQC-049A browser/session/accessibility harness. Typed key-size/curve/protocol parameters, relationships/history, directory verification and notification handoff remain separately tracked.</div>
+</main></body>
+</html>

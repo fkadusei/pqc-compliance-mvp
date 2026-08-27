@@ -235,8 +235,16 @@ func TestPostgresControlPlaneLifecycle(t *testing.T) {
 	importDetail, err := store.GetDashboardAssetDetail(ctx, organizationID, job.Asset.ID, inputTime.Add(time.Minute))
 	if err != nil || importDetail.LatestEvidence == nil || importDetail.LatestEvidence.SourceKind != "EXTERNAL_EVIDENCE_IMPORT" ||
 		importDetail.LatestEvidence.Trust != "CUSTOMER_ATTESTED" || importDetail.LatestEvidence.Visibility != "PARTIAL" ||
-		importDetail.LatestEvidence.PQCStatus != model.Red || importDetail.LatestEvidence.Coverage.State != "PARTIAL" {
+		importDetail.LatestEvidence.PQCStatus != model.Red || importDetail.LatestEvidence.Coverage.State != "PARTIAL" ||
+		importDetail.SchemaVersion != dashboard.AssetDetailSchemaVersion || importDetail.Owner.Authority != "GOVERNED_ASSET_RECORD" ||
+		importDetail.Owner.DirectoryStatus != "NOT_DIRECTORY_VERIFIED" || importDetail.EnterpriseContext == nil ||
+		len(importDetail.EnterpriseContext.Fields) != 2 || importDetail.LatestEvidence.Algorithms.Total != 1 ||
+		len(importDetail.LatestEvidence.Algorithms.Items) != 1 || importDetail.LatestEvidence.Algorithms.Items[0].Algorithm != "RSA" ||
+		importDetail.LatestEvidence.Algorithms.Items[0].PQC.Red != 120 {
 		t.Fatalf("import dashboard detail=%+v error=%v", importDetail, err)
+	}
+	if _, err := store.GetDashboardAssetDetail(ctx, "other-"+organizationID, job.Asset.ID, inputTime.Add(time.Minute)); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("cross-tenant dashboard detail error=%v", err)
 	}
 	importPortfolio, err := store.ListDashboardAssets(ctx, organizationID, dashboard.AssetQuery{Limit: 10, Filters: dashboard.AssetFilters{SourceKind: "EXTERNAL_EVIDENCE_IMPORT", PQCStatus: "RED"}}, dashboardNow)
 	if err != nil || len(importPortfolio.Items) != 1 || importPortfolio.Items[0].LatestEvidence == nil || importPortfolio.Items[0].LatestEvidence.SourceKind != "EXTERNAL_EVIDENCE_IMPORT" || importPortfolio.Items[0].LatestEvidence.PQCStatus != model.Red {
@@ -552,7 +560,8 @@ func TestPostgresControlPlaneLifecycle(t *testing.T) {
 	nativeDetail, err := store.GetDashboardAssetDetail(ctx, organizationID, job.Asset.ID, inputTime.Add(3*time.Minute))
 	if err != nil || nativeDetail.LatestEvidence == nil || nativeDetail.LatestEvidence.SourceKind != "NATIVE_SIGNED_SCAN" ||
 		nativeDetail.LatestEvidence.Trust != "LEASE_BOUND_HYBRID_SIGNED" || nativeDetail.LatestEvidence.SignatureProfile != execution.HybridSignatureProfile ||
-		nativeDetail.LatestEvidence.PQCStatus != model.Gray || nativeDetail.LatestEvidence.Visibility != "COMPLETE" {
+		nativeDetail.LatestEvidence.PQCStatus != model.Gray || nativeDetail.LatestEvidence.Visibility != "COMPLETE" ||
+		nativeDetail.LatestEvidence.Algorithms.Total != 0 || len(nativeDetail.LatestEvidence.Algorithms.Items) != 0 {
 		t.Fatalf("native dashboard detail=%+v error=%v", nativeDetail, err)
 	}
 	nativeArtifacts, err := store.GetDashboardAssetArtifacts(ctx, organizationID, job.Asset.ID, inputTime.Add(3*time.Minute))

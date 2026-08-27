@@ -15,11 +15,13 @@ import (
 )
 
 const (
-	SchemaVersion          = "1.0.0"
-	AssetPageSchemaVersion = "1.1.0"
-	DefaultLimit           = 50
-	MaximumLimit           = 100
-	MaximumSnapshotAge     = 15 * time.Minute
+	SchemaVersion             = "1.0.0"
+	AssetPageSchemaVersion    = "1.1.0"
+	AssetDetailSchemaVersion  = "1.1.0"
+	MaximumAlgorithmSummaries = 100
+	DefaultLimit              = 50
+	MaximumLimit              = 100
+	MaximumSnapshotAge        = 15 * time.Minute
 )
 
 const (
@@ -74,9 +76,50 @@ type AssetPage struct {
 }
 
 type OwnerDetail struct {
-	Name  string `json:"name"`
-	Email string `json:"email"`
-	Team  string `json:"team,omitempty"`
+	Name            string `json:"name"`
+	Email           string `json:"email"`
+	Team            string `json:"team,omitempty"`
+	Authority       string `json:"authority"`
+	DirectoryStatus string `json:"directory_status"`
+}
+
+type AlgorithmPostureCounts struct {
+	Red    int `json:"red"`
+	Yellow int `json:"yellow"`
+	Green  int `json:"green"`
+	Gray   int `json:"gray"`
+}
+
+type AlgorithmSummary struct {
+	Algorithm            string                 `json:"algorithm"`
+	Categories           []string               `json:"categories"`
+	Uses                 []string               `json:"uses"`
+	EvidenceBases        []string               `json:"evidence_bases"`
+	DetectionCount       int                    `json:"detection_count"`
+	SuppressedDetections int                    `json:"suppressed_detections"`
+	PQC                  AlgorithmPostureCounts `json:"pqc"`
+}
+
+type AlgorithmInventory struct {
+	Total     int                `json:"total"`
+	Truncated bool               `json:"truncated"`
+	Items     []AlgorithmSummary `json:"items"`
+}
+
+type EnterpriseContextField struct {
+	ID     string   `json:"id"`
+	Value  string   `json:"value,omitempty"`
+	Values []string `json:"values,omitempty"`
+}
+
+type EnterpriseContext struct {
+	Version        int64                    `json:"version"`
+	ProvenanceKind string                   `json:"provenance_kind"`
+	Confidence     string                   `json:"confidence"`
+	ObservedAt     time.Time                `json:"observed_at"`
+	ValidFrom      time.Time                `json:"valid_from"`
+	ValidUntil     *time.Time               `json:"valid_until,omitempty"`
+	Fields         []EnterpriseContextField `json:"fields"`
 }
 
 type CoverageSummary struct {
@@ -91,31 +134,33 @@ type CoverageSummary struct {
 }
 
 type EvidenceSummary struct {
-	SourceKind       string          `json:"source_kind"`
-	EvidenceID       string          `json:"evidence_id"`
-	ObservedAt       time.Time       `json:"observed_at"`
-	Trust            string          `json:"trust"`
-	Visibility       string          `json:"visibility"`
-	SourceName       string          `json:"source_name,omitempty"`
-	SourceVersion    string          `json:"source_version,omitempty"`
-	IntegrationID    string          `json:"integration_id,omitempty"`
-	SignatureProfile string          `json:"signature_profile,omitempty"`
-	PQCStatus        model.Status    `json:"pqc_status"`
-	ClassicalStatus  model.Status    `json:"classical_status"`
-	StandardsStatus  model.Status    `json:"standards_status"`
-	Coverage         CoverageSummary `json:"coverage"`
+	SourceKind       string             `json:"source_kind"`
+	EvidenceID       string             `json:"evidence_id"`
+	ObservedAt       time.Time          `json:"observed_at"`
+	Trust            string             `json:"trust"`
+	Visibility       string             `json:"visibility"`
+	SourceName       string             `json:"source_name,omitempty"`
+	SourceVersion    string             `json:"source_version,omitempty"`
+	IntegrationID    string             `json:"integration_id,omitempty"`
+	SignatureProfile string             `json:"signature_profile,omitempty"`
+	PQCStatus        model.Status       `json:"pqc_status"`
+	ClassicalStatus  model.Status       `json:"classical_status"`
+	StandardsStatus  model.Status       `json:"standards_status"`
+	Coverage         CoverageSummary    `json:"coverage"`
+	Algorithms       AlgorithmInventory `json:"algorithms"`
 }
 
 type AssetDetail struct {
-	SchemaVersion  string           `json:"schema_version"`
-	SnapshotAt     time.Time        `json:"snapshot_at"`
-	ID             string           `json:"id"`
-	Name           string           `json:"name"`
-	Type           string           `json:"type"`
-	Platform       string           `json:"platform"`
-	Owner          OwnerDetail      `json:"owner"`
-	UpdatedAt      time.Time        `json:"updated_at"`
-	LatestEvidence *EvidenceSummary `json:"latest_evidence,omitempty"`
+	SchemaVersion     string             `json:"schema_version"`
+	SnapshotAt        time.Time          `json:"snapshot_at"`
+	ID                string             `json:"id"`
+	Name              string             `json:"name"`
+	Type              string             `json:"type"`
+	Platform          string             `json:"platform"`
+	Owner             OwnerDetail        `json:"owner"`
+	UpdatedAt         time.Time          `json:"updated_at"`
+	EnterpriseContext *EnterpriseContext `json:"enterprise_context,omitempty"`
+	LatestEvidence    *EvidenceSummary   `json:"latest_evidence,omitempty"`
 }
 
 type FindingSummary struct {
