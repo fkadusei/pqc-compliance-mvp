@@ -11,6 +11,7 @@ PQCScan keeps one set of versioned jobs, lease authority, scanner behavior, norm
 - Lease-capability validation, SHA3-384 digest-only persistence, bounded redemption, tenant isolation, and audit decisions.
 - The administrator-governed expected-evidence lifecycle and narrow one-organization discovery-controller reconciliation contract.
 - Exact-retry and replay/idempotency behavior.
+- Browser identity remains server-side: one-time state/login binding, nonce, PKCE S256, governed principal resolution, opaque session/CSRF correlation and no provider-token browser/database persistence.
 
 ## Fast local profile — no production services
 
@@ -35,7 +36,7 @@ make postgres-migrate
 make postgres-test
 ```
 
-The test DSNs must point to the disposable local database. These tests perform real writes and concurrency operations. They verify forced row-level security, active-lease and cancellation checks, digest-only acquisition-capability storage, bounded authorization, audit constraints, and the authenticated HTTP lifecycle. They must never be pointed at production.
+The test DSNs must point to the disposable local database. These tests perform real writes and concurrency operations. They verify forced row-level security, active-lease and cancellation checks, digest-only acquisition-capability storage, bounded authorization, audit constraints, authenticated HTTP lifecycles, safe web-session/CSRF metadata and the exact evaluation BFF login/session/logout composition. They must never be pointed at production.
 
 ## Production profile — replace adapters, not policy
 
@@ -44,6 +45,7 @@ Production replaces development edges as follows:
 | Development/local adapter | Production adapter |
 |---|---|
 | Private static bearer files | OIDC for users; implemented TLS 1.3 mTLS for workers, brokers, and discovery controllers with approved PKI/SPIFFE lifecycle |
+| Evaluation OIDC client secret, in-memory login intent and token custody | Approved OIDC/SAML client authentication plus durable protected intent/token custody, provider lifecycle, HA/recovery and immutable audit correlation |
 | Loopback HTTP and mutually UID/GID-authenticated Unix socket | Same-host dedicated-UID Unix peer credentials, or authenticated encrypted service transport with workload identity and network policy across hosts |
 | Development file signing | Approved purpose-specific KMS/HSM/Vault/platform custody; GitHub App AWS mode uses sign-only imported KMS at runtime plus separately approved import/escrow |
 | Stdout/test audit | Durable append-only centralized audit with alerting and retention |

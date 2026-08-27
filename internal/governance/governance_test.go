@@ -119,6 +119,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V66.html",
 		"docs/CURRENT_ARCHITECTURE_V67.html",
 		"docs/CURRENT_ARCHITECTURE_V68.html",
+		"docs/CURRENT_ARCHITECTURE_V69.html",
 		"docs/PQCSCAN_FRONTEND_ARCHITECTURE.html",
 		"docs/schema/dashboard-portfolio-summary.schema.json",
 		"docs/schema/dashboard-finding-page.schema.json",
@@ -303,15 +304,15 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-043B1` adds durable forced-RLS safe web-session metadata",
-		"**Immediate next slice:** implement `PQC-043B2`",
+		"**Current development edge:** `PQC-043B2` locally qualifies the first strict OIDC",
+		"**Immediate next slice:** implement `PQC-045A`",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V68.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V68.html", architecture,
-		"DURABLE SAFE WEB-SESSION METADATA LOCALLY QUALIFIED", "PostgreSQL session metadata",
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V69.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V69.html", architecture,
+		"FIRST OIDC BFF SESSION PATH LOCALLY QUALIFIED", "PostgreSQL sessions", "PQC-045A",
 		"Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
@@ -360,7 +361,8 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"built and locally qualified through migration 018",
 		"Authenticated GitHub repository collector runner with server-selected authority, exact broker redemption, provenance, bounded egress and immutable closed coverage",
 		"Retain approved live Vault/GitHub secret rotation, revocation, denial, HA and external audit-correlation evidence",
-		"Implement the first exact OIDC code/PKCE plus token-custody BFF path",
+		"Build the locked accessible React/Vite frontend workspace",
+		"Qualify approved production OIDC/SAML client authentication",
 		`[&quot;ArrowRight&quot;, &quot;ArrowLeft&quot;, &quot;Home&quot;, &quot;End&quot;]`,
 	)
 	forbidText(t, name, architecture,
@@ -377,7 +379,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V68.html",
+			"CURRENT_ARCHITECTURE_V69.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -445,7 +447,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 
 	roadmap := readFile(t, root, "ROADMAP.md")
 	requireText(t, "ROADMAP.md", roadmap,
-		"M4 — organization frontend and dashboard (planned)",
+		"M4 — organization frontend and dashboard (in progress)",
 		"M4.0 — architecture and prototype",
 		"M4.4 — frontend quality and security",
 		"M4.5 — packaging and deployment",
@@ -698,14 +700,19 @@ func TestAWSKMSGitHubAppSigningDocumentationContract(t *testing.T) {
 		"Portable frontend and server-session architecture", "React 19.2", "TypeScript 6.0", "Vite 8.1",
 		"Node.js is absent from the production runtime", "pqcscan-web", "SessionTokenCustody",
 		"OIDC-native", "API-gateway compatible and gateway-neutral", "OpenAPI means the vendor-neutral",
-		"no service worker", "Runtime remote modules", "WCAG 2.2 AA", "No frontend, BFF executable/listener, user-session store",
+		"no service worker", "Runtime remote modules", "WCAG 2.2 AA", "No frontend, deployable BFF executable/image",
+	)
+	frontendBFFADR := readFile(t, root, "docs/adr/0105-first-oidc-bff-and-evaluation-custody.md")
+	requireText(t, "docs/adr/0105-first-oidc-bff-and-evaluation-custody.md", frontendBFFADR,
+		"First OIDC BFF and evaluation token-custody path", "PKCE `S256`", "production mode rejects it",
+		"__Host-pqcscan-session", "Session schema compatibility", "cannot support a production-qualified deployment",
 	)
 	frontendArchitecture := readFile(t, root, "docs/PQCSCAN_FRONTEND_ARCHITECTURE.html")
 	requireText(t, "docs/PQCSCAN_FRONTEND_ARCHITECTURE.html", frontendArchitecture,
-		"PQCScan frontend architecture", "ADR 0104 accepted", "End-to-end browser data flow",
+		"PQCScan frontend architecture", "ADRs 0104/0105 accepted", "End-to-end browser data flow",
 		"Architecture status legend", "Legend colors describe architecture implementation status, not RED/YELLOW/GREEN cryptographic posture",
 		"Gateway-neutral deployment contract", "Identity, session and token custody", "Replaceable module structure",
-		"One codebase, multiple deployment profiles", "PQC-043A contracts built", "No AI-provider dependency",
+		"One codebase, multiple deployment profiles", "PQC-043B2 locally qualified", "No AI-provider dependency",
 	)
 	if strings.Contains(strings.ToLower(frontendArchitecture), "production ready") {
 		t.Error("frontend architecture must not overclaim production readiness")
@@ -864,25 +871,30 @@ func TestCryptoAgilityDocumentationContract(t *testing.T) {
 	cryptoDoc := readFile(t, root, "docs/CRYPTO_AGILITY.md")
 	requireText(t, "docs/CRYPTO_AGILITY.md", cryptoDoc,
 		"Browser session correlation", "opaque-random-sha3-384-v1",
-		"Browser identity protocol", "OIDC authorization code plus PKCE S256",
-		"Browser identity-token custody", "Production cannot select an evaluation identity/custody adapter",
+		"Browser identity protocol", "OIDC authorization code plus 256-bit PKCE S256",
+		"Browser identity-token custody", "Production cannot select evaluation identity/intent/custody adapters",
 	)
-	webAccess := readFile(t, root, "internal/webaccess/session.go") + readFile(t, root, "internal/webaccess/identity.go") +
+	webAccess := readFile(t, root, "internal/webaccess/session.go") + readFile(t, root, "internal/webaccess/identity.go") + readFile(t, root, "internal/webaccess/pkce.go") +
 		readFile(t, root, "internal/webaccess/gateway.go") + readFile(t, root, "internal/webaccess/roles.go")
 	requireText(t, "internal/webaccess contracts", webAccess,
 		"type SessionStore interface", "type TokenCustody interface", "SelectTokenCustody",
 		"type IdentityProvider interface", "type GovernanceResolver interface", "SelectIdentityProvider",
+		"type AuthenticationIntentStore interface", "SelectAuthenticationIntentStore", "SessionSchemaVersion = \"1.1.0\"",
 		"type GatewayVerifier interface", "VerifyGatewayRequest", "RoleOrganizationAdministrator",
 	)
 	forbidText(t, "internal/webaccess contracts", webAccess,
 		`json:"access_token"`, `json:"refresh_token"`, "RoleSuperuser", "FallbackTokenCustody",
 	)
 	webSessionMigration := readFile(t, root, "internal/storage/postgres/migrations/026_web_sessions.sql")
+	webSessionCSRFMigration := readFile(t, root, "internal/storage/postgres/migrations/028_web_session_csrf_binding.sql")
 	requireText(t, "internal/storage/postgres/migrations/026_web_sessions.sql", webSessionMigration,
 		"FORCE ROW LEVEL SECURITY", "SECURITY DEFINER", "SET search_path = pg_catalog",
 		"REVOKE ALL ON FUNCTION", "bearer cookies and identity-provider token bodies are forbidden",
 	)
 	forbidText(t, "internal/storage/postgres/migrations/026_web_sessions.sql", strings.ToLower(webSessionMigration),
 		"access_token", "refresh_token", "id_token", "cookie_value", "authorization_code", "saml_response",
+	)
+	requireText(t, "internal/storage/postgres/migrations/028_web_session_csrf_binding.sql", webSessionCSRFMigration,
+		"schema_version IN ('1.0.0','1.1.0')", "csrf_purpose = 'csrf'", "browser CSRF bearer value is never stored",
 	)
 }

@@ -13,6 +13,7 @@ import (
 )
 
 const SchemaVersion = "1.0.0"
+const SessionSchemaVersion = "1.1.0"
 
 const (
 	MaximumIdleTTL     = 12 * time.Hour
@@ -86,6 +87,7 @@ func ValidateSessionPolicy(policy SessionPolicy) error {
 type SessionRecord struct {
 	SchemaVersion     string
 	Key               CorrelationDigest
+	CSRF              CorrelationDigest
 	OrganizationID    string
 	Subject           string
 	ProviderID        string
@@ -105,10 +107,11 @@ type SessionRecord struct {
 }
 
 func ValidateSessionRecord(record SessionRecord, policy SessionPolicy) error {
-	if ValidateSessionPolicy(policy) != nil || record.SchemaVersion != SchemaVersion ||
+	if ValidateSessionPolicy(policy) != nil || record.SchemaVersion != SessionSchemaVersion ||
 		!organizationPattern.MatchString(record.OrganizationID) || !subjectPattern.MatchString(record.Subject) ||
 		!tokenPattern.MatchString(record.ProviderID) || ValidateCustodyReference(record.CustodyReference) != nil ||
 		record.Key.Purpose != PurposeSession || ValidateCorrelationDigest(record.Key) != nil ||
+		record.CSRF.Purpose != PurposeCSRF || ValidateCorrelationDigest(record.CSRF) != nil ||
 		!validStrength(record.Strength) || !validSessionState(record.State) || record.Version == 0 || record.RevocationVersion == 0 ||
 		len(record.Roles) == 0 || ValidateRoles(record.Roles) != nil {
 		return ErrInvalidContract
@@ -185,7 +188,7 @@ func ValidateRotationRequest(current SessionRecord, request RotationRequest, pol
 		!tokenPattern.MatchString(request.RequestID) || request.ExpectedVersion != current.Version || !canonicalTime(request.RequestedAt) ||
 		ValidateSessionForUse(current, policy, request.RequestedAt, current.RevocationVersion) != nil || request.Next.OrganizationID != current.OrganizationID ||
 		request.Next.Subject != current.Subject || request.Next.ProviderID != current.ProviderID || request.Next.Version != current.Version+1 ||
-		request.Next.Key == current.Key || request.Next.CustodyReference == current.CustodyReference || request.Next.State != SessionActive || request.Next.IssuedAt.Before(request.RequestedAt) ||
+		request.Next.Key == current.Key || request.Next.CSRF == current.CSRF || request.Next.CustodyReference == current.CustodyReference || request.Next.State != SessionActive || request.Next.IssuedAt.Before(request.RequestedAt) ||
 		request.Next.RevocationVersion < current.RevocationVersion || (!rolesEqual(request.Next.Roles, current.Roles) && request.Next.RevocationVersion <= current.RevocationVersion) {
 		return ErrInvalidContract
 	}

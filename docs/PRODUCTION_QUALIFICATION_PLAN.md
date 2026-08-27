@@ -57,7 +57,7 @@ Do not begin live qualification until all applicable items are recorded:
 | GitHub App, repository and webhook | [GitHub live qualification](qualification/GITHUB_LIVE_QUALIFICATION.md) | Exact token, governed collector and full evaluation worker scan/acceptance pass; ADR 0095 selects secret-free as built/default and reserves encrypted recovery; released mTLS, webhook, rotation, egress and operations remain |
 | Kubernetes and OpenShift | [Platform qualification](qualification/KUBERNETES_OPENSHIFT_QUALIFICATION.md) | Helm/release/local admission built; production platform evidence pending |
 | PostgreSQL HA and recovery | [PostgreSQL qualification](qualification/POSTGRES_HA_QUALIFICATION.md) | Single-node stop/start locally qualified; HA evidence pending |
-| OIDC and SAML | [Identity qualification](qualification/OIDC_SAML_QUALIFICATION.md) | Planned; implementation must exist before execution |
+| OIDC and SAML | [Identity qualification](qualification/OIDC_SAML_QUALIFICATION.md) | Evaluation OIDC/BFF path locally qualified; approved production identity/custody/gateway/HA implementation and live evidence pending |
 | Workload PKI/SPIFFE | [Workload PKI qualification](qualification/WORKLOAD_PKI_QUALIFICATION.md) and [operations](WORKLOAD_IDENTITY_OPERATIONS.md) | Local CSI/renewal/revocation evidence retained; approved issuer pending |
 | Release and admission | [Release resources](../deploy/release/README.md) and [Helm packaging](../deploy/helm/README.md) | Exact `v0.40.0` worker/broker pair independently verified, locally admitted and locally executed under ADR 0100 evaluation controls; production runtime/storage/custody/egress and independent approval pending |
 | Air-gapped deployment | [Air-gapped qualification](qualification/AIR_GAPPED_QUALIFICATION.md) | Runbook prepared; mirror/offline trust evidence pending |
@@ -172,7 +172,7 @@ Emergency patches require retrospective qualification within the approved except
 
 The runbooks are ready to drive future testing, but execution remains blocked by unavailable approved infrastructure and several unbuilt production features. In particular:
 
-- OIDC/SAML must be implemented before its runbook can execute end to end;
+- the evaluation OIDC/BFF path is built, but approved production OIDC/SAML client authentication, custody, gateway, lifecycle and HA must exist before its runbook can execute end to end;
 - webhook-secret activation/revocation operations are built and locally qualified; live Vault/GitHub evidence remains unavailable;
 - worker and collector credential uncertainty/quarantine are built and exercised through the exact evaluation profile under migrations 024 and 025; released deployment, broader provider denials and production operations remain unavailable;
 - live Vault, GitHub, AWS and Google provider evidence is not retained;
