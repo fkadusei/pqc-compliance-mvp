@@ -1,5 +1,19 @@
 # Validation Record
 
+## Version 0.47.0 typed cryptographic parameters and real-scan dashboard — 2026-08-27
+
+ADR 0109 and `PQC-047A1` add a strict optional `cryptographic_parameters` object to existing report schema 1.4.0. Historical reports without it remain valid. Model/schema/classical/evidence tests cover numeric limits, token and enum closure, empty/unknown/unpaired denial, RSA/finite-field/curve strength, AES mode/GCM tags, digest/padding, PBKDF2, TLS protocol/group and operation/confidence. Metadata-only worker tests prove evidence and semantic facts are removed while typed values survive.
+
+Asset detail advances to 1.2.0. Dashboard projection aggregates sorted unique typed values under a 64-value ceiling with explicit truncation; the browser independently verifies every required array, range, token, enum, ordering and operation/confidence pair before rendering. Synthetic component tests cover display and malformed count/parameter denial.
+
+The final bounded fuzz gates completed 91,422 typed-extractor executions and 407,720 dashboard-aggregation executions without panic or invalid accepted output.
+
+`make test-real-scan-dashboard` passed the exact controlled chain. The production engine scanned all five files in `testdata/repositories/rsa` and produced six RSA findings. Ephemeral ML-DSA-65 and Ed25519 keys signed the metadata-only exact envelope, PostgreSQL accepted it through the normal lease/result transaction, the authenticated API/BFF returned native hybrid-signed evidence, and the React asset page rendered the exact private-temporary response. Assertions proved key sizes `[2048,3072]`, estimated strengths `[112,128]`, PSS, SHA-256 and key-establishment/key-generation/signing operations. The temporary 0600 response and test tenant/keys/rows were removed. No local path, raw fact, source snippet, credential, private key or signature entered the browser response or repository.
+
+The same target passed against the previously authorized `/Users/felixadusei/Development/AI_Engineering/OpenCode/pqc_test` repository through `PQC_REAL_SCAN_REPOSITORY`. The scan found 46 files, analyzed 30 source files, retained partial visibility because three certificate candidates were not analyzed, and returned native hybrid-signed YELLOW PQC, RED classical and RED standards posture. The sanitized detail contained ten algorithms and typed examples including RSA 2048/estimated 112-bit strength, AES-GCM with a 128-bit authentication tag, MD5, PBKDF2, ML-KEM and ML-DSA. React rendered the exact response. The absolute repository path and raw facts were absent. This remains authorized local evidence, not production qualification.
+
+Final full local, PostgreSQL, race, fuzz, platform, governance, vet/tidy/diff, Storybook/audit and GitHub CI results are recorded at closeout. This is local/evaluation qualification, not a deployable interactive browser or production identity/platform qualification.
+
 ## Version 0.46.0 enterprise context and algorithm inventory — 2026-08-27
 
 ADR 0108 and `PQC-047A` retain the three-operation BFF while advancing exact asset detail to schema 1.1.0. The server reads only the latest authorized native report or normalized import, groups bounded canonical algorithms from findings and CBOM declarations, preserves observed-versus-declared basis, separates suppressed detections and copies all four status counts without calculating a new posture. Projection tests cover basis merging, suppression arithmetic, malformed/oversized values and deterministic 100-of-101 truncation. No raw semantic fact, path, snippet, finding/CBOM body, remediation or private evidence enters the DTO.

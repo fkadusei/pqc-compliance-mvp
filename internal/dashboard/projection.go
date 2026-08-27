@@ -38,6 +38,14 @@ type algorithmAccumulator struct {
 	detectionCount       int
 	suppressedDetections int
 	posture              AlgorithmPostureCounts
+	parameters           parameterAccumulator
+}
+
+type parameterAccumulator struct {
+	keySizes, strengths, iterations, tagBits map[int]struct{}
+	curves, modes, paddings, digests         map[string]struct{}
+	protocols, groups, signatures, sets      map[string]struct{}
+	operations                               map[string]AlgorithmOperation
 }
 
 func BuildAlgorithmInventory(findings []model.Finding, components []model.Component) (AlgorithmInventory, error) {
@@ -54,7 +62,7 @@ func BuildAlgorithmInventory(findings []model.Finding, components []model.Compon
 			if len(values) >= maximumProjectionInputs {
 				return nil, errors.New("dashboard algorithm inventory unique algorithm limit exceeded")
 			}
-			value = &algorithmAccumulator{algorithm: algorithm, categories: map[string]struct{}{}, uses: map[string]struct{}{}, bases: map[string]struct{}{}}
+			value = &algorithmAccumulator{algorithm: algorithm, categories: map[string]struct{}{}, uses: map[string]struct{}{}, bases: map[string]struct{}{}, parameters: newParameterAccumulator()}
 			values[algorithm] = value
 		}
 		return value, nil
@@ -81,6 +89,12 @@ func BuildAlgorithmInventory(findings []model.Finding, components []model.Compon
 		if finding.Suppressed {
 			value.suppressedDetections++
 			continue
+		}
+		if finding.Parameters != nil {
+			if finding.Parameters.Validate() != nil {
+				return AlgorithmInventory{}, errors.New("dashboard algorithm inventory contains invalid typed parameters")
+			}
+			value.parameters.add(*finding.Parameters)
 		}
 		switch finding.Status {
 		case model.Red:
@@ -124,9 +138,105 @@ func BuildAlgorithmInventory(findings []model.Finding, components []model.Compon
 	result := AlgorithmInventory{Total: len(ordered), Truncated: len(ordered) > MaximumAlgorithmSummaries, Items: []AlgorithmSummary{}}
 	for _, value := range ordered[:min(len(ordered), MaximumAlgorithmSummaries)] {
 		result.Items = append(result.Items, AlgorithmSummary{Algorithm: value.algorithm, Categories: sortedKeys(value.categories), Uses: sortedKeys(value.uses),
-			EvidenceBases: sortedKeys(value.bases), DetectionCount: value.detectionCount, SuppressedDetections: value.suppressedDetections, PQC: value.posture})
+			EvidenceBases: sortedKeys(value.bases), DetectionCount: value.detectionCount, SuppressedDetections: value.suppressedDetections, PQC: value.posture,
+			Parameters: value.parameters.project()})
 	}
 	return result, nil
+}
+
+func newParameterAccumulator() parameterAccumulator {
+	return parameterAccumulator{keySizes: map[int]struct{}{}, strengths: map[int]struct{}{}, iterations: map[int]struct{}{}, tagBits: map[int]struct{}{},
+		curves: map[string]struct{}{}, modes: map[string]struct{}{}, paddings: map[string]struct{}{}, digests: map[string]struct{}{}, protocols: map[string]struct{}{},
+		groups: map[string]struct{}{}, signatures: map[string]struct{}{}, sets: map[string]struct{}{}, operations: map[string]AlgorithmOperation{}}
+}
+
+func (values *parameterAccumulator) add(parameters model.CryptographicParameters) {
+	addInt(values.keySizes, parameters.KeySizeBits)
+	addInt(values.strengths, parameters.EstimatedSecurityStrengthBits)
+	addInt(values.iterations, parameters.PBKDF2Iterations)
+	addInt(values.tagBits, parameters.AuthenticationTagBits)
+	addString(values.curves, parameters.Curve)
+	addString(values.modes, parameters.CipherMode)
+	addString(values.paddings, parameters.Padding)
+	addString(values.digests, parameters.Digest)
+	addString(values.protocols, parameters.ProtocolVersion)
+	addString(values.groups, parameters.KeyEstablishmentGroup)
+	addString(values.signatures, parameters.SignatureAlgorithm)
+	addString(values.sets, parameters.ParameterSet)
+	if parameters.Operation != "" {
+		key := string(parameters.Operation) + "\x00" + parameters.OperationConfidence
+		values.operations[key] = AlgorithmOperation{Operation: parameters.Operation, Confidence: parameters.OperationConfidence}
+	}
+}
+
+func (values parameterAccumulator) project() AlgorithmParameters {
+	result := AlgorithmParameters{KeySizesBits: sortedInts(values.keySizes), EstimatedSecurityStrengthsBits: sortedInts(values.strengths), Curves: sortedKeys(values.curves),
+		CipherModes: sortedKeys(values.modes), Paddings: sortedKeys(values.paddings), Digests: sortedKeys(values.digests), ProtocolVersions: sortedKeys(values.protocols),
+		KeyEstablishmentGroups: sortedKeys(values.groups), SignatureAlgorithms: sortedKeys(values.signatures), ParameterSets: sortedKeys(values.sets),
+		PBKDF2Iterations: sortedInts(values.iterations), AuthenticationTagBits: sortedInts(values.tagBits), Operations: []AlgorithmOperation{}}
+	operationKeys := make([]string, 0, len(values.operations))
+	for key := range values.operations {
+		operationKeys = append(operationKeys, key)
+	}
+	sort.Strings(operationKeys)
+	for _, key := range operationKeys {
+		result.Operations = append(result.Operations, values.operations[key])
+	}
+	for _, values := range []*[]string{&result.Curves, &result.CipherModes, &result.Paddings, &result.Digests, &result.ProtocolVersions,
+		&result.KeyEstablishmentGroups, &result.SignatureAlgorithms, &result.ParameterSets} {
+		if truncateStrings(values) {
+			result.Truncated = true
+		}
+	}
+	for _, values := range []*[]int{&result.KeySizesBits, &result.EstimatedSecurityStrengthsBits, &result.PBKDF2Iterations, &result.AuthenticationTagBits} {
+		if truncateInts(values) {
+			result.Truncated = true
+		}
+	}
+	if truncateOperations(&result.Operations) {
+		result.Truncated = true
+	}
+	return result
+}
+
+func addInt(target map[int]struct{}, value int) {
+	if value > 0 {
+		target[value] = struct{}{}
+	}
+}
+func addString(target map[string]struct{}, value string) {
+	if value != "" {
+		target[value] = struct{}{}
+	}
+}
+func sortedInts(values map[int]struct{}) []int {
+	result := make([]int, 0, len(values))
+	for value := range values {
+		result = append(result, value)
+	}
+	sort.Ints(result)
+	return result
+}
+func truncateStrings(values *[]string) bool {
+	if len(*values) <= MaximumParameterValues {
+		return false
+	}
+	*values = (*values)[:MaximumParameterValues]
+	return true
+}
+func truncateInts(values *[]int) bool {
+	if len(*values) <= MaximumParameterValues {
+		return false
+	}
+	*values = (*values)[:MaximumParameterValues]
+	return true
+}
+func truncateOperations(values *[]AlgorithmOperation) bool {
+	if len(*values) <= MaximumParameterValues {
+		return false
+	}
+	*values = (*values)[:MaximumParameterValues]
+	return true
 }
 
 func ProjectEnterpriseContext(set assetgraph.AttributeSet) (EnterpriseContext, error) {

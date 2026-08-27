@@ -162,9 +162,10 @@ func TestHTMLSeparatesPQCClassicalAndStandardsPosture(t *testing.T) {
 		Standards: &model.StandardsPosture{Profile: "NIST", Version: "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.1.0", Status: model.Green, Conclusion: "Acceptable under the selected profile."},
 		Findings: []model.Finding{{
 			RuleID: "rsa", RuleVersion: "1.4.0", Algorithm: "RSA", Status: model.Red,
-			Classical: &model.ClassicalAssessment{Status: model.Green, StrengthBits: 112, Reason: "RSA-2048 meets the classical minimum.", Operation: model.OperationVerification, OperationConfidence: "HIGH"},
-			Standards: []model.StandardAssessment{{Profile: "NIST", Version: "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.1.0", Status: model.ComplianceAcceptable, Reference: "NIST FIPS 186-5", Reason: "Key size is acceptable."}},
-			Location:  model.Location{File: "service.go", Line: 8},
+			Parameters: &model.CryptographicParameters{KeySizeBits: 2048, EstimatedSecurityStrengthBits: 112, Padding: "PSS", Digest: "SHA-256", Operation: model.OperationVerification, OperationConfidence: "HIGH"},
+			Classical:  &model.ClassicalAssessment{Status: model.Green, StrengthBits: 112, Reason: "RSA-2048 meets the classical minimum.", Operation: model.OperationVerification, OperationConfidence: "HIGH"},
+			Standards:  []model.StandardAssessment{{Profile: "NIST", Version: "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.1.0", Status: model.ComplianceAcceptable, Reference: "NIST FIPS 186-5", Reason: "Key size is acceptable."}},
+			Location:   model.Location{File: "service.go", Line: 8},
 		}},
 	}
 	if err := HTML(path, report); err != nil {
@@ -174,7 +175,7 @@ func TestHTMLSeparatesPQCClassicalAndStandardsPosture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, value := range []string{"Cryptographic posture", "PQC readiness", "Classical security", "Standards compliance", "independent decisions", "112-bit strength", "Operation:", "verification", "HIGH confidence", "ACCEPTABLE", "NIST FIPS 186-5"} {
+	for _, value := range []string{"Cryptographic posture", "PQC readiness", "Classical security", "Standards compliance", "independent decisions", "112-bit strength", "Key size: 2048 bits", "Padding: PSS", "Digest: SHA-256", "Operation:", "verification", "HIGH confidence", "ACCEPTABLE", "NIST FIPS 186-5"} {
 		if !strings.Contains(string(body), value) {
 			t.Fatalf("HTML omitted multidimensional posture value %q", value)
 		}

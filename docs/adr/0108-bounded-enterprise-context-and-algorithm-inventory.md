@@ -73,12 +73,12 @@ Rejected. Dependency and component declarations do not prove execution or crypto
 
 ### Parse raw semantic facts for key sizes in this slice
 
-Rejected for now. Semantic facts include detector-specific content. A future parameter projection must use an independently reviewed typed allowlist rather than forwarding or heuristically displaying raw facts.
+Rejected for this slice. Semantic facts include detector-specific content. ADR 0109 later adds an independently reviewed typed allowlist at the deterministic evaluator boundary rather than forwarding or heuristically displaying raw facts.
 
 ## Consequences
 
 - Users can now see which normalized algorithms the latest evidence reports for each asset and how those claims were obtained.
 - Reviewed enterprise context becomes useful without turning arbitrary metadata into browser content, scan authority or policy input.
 - No database migration, new product cryptographic use, scanner behavior, policy decision or BFF operation is introduced.
-- Key sizes, curves and protocol parameters are shown only when already part of a canonical algorithm name; a future typed parameter projection remains separate work.
+- At this decision boundary, key sizes, curves and protocol parameters were shown only when already part of a canonical algorithm name. ADR 0109 later supplies the separate typed projection.
 - Full paginated findings/CBOM/history/relationship experiences, directory verification, notifications, styling polish and production browser qualification remain open.

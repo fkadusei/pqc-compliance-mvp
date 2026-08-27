@@ -102,7 +102,7 @@ function noEvidenceAsset(id: string, name: string, type: "repository" | "tls-end
 }
 
 function detail(item: AssetPage["items"][number]): AssetDetail {
-  const base: AssetDetail = { schema_version: "1.1.0", snapshot_at: fixturePortfolioSummary.snapshot_at, id: item.id, name: item.name,
+  const base: AssetDetail = { schema_version: "1.2.0", snapshot_at: fixturePortfolioSummary.snapshot_at, id: item.id, name: item.name,
     type: item.type, platform: item.platform, owner: { name: item.owner.name, email: `${item.id}@example.test`, ...(item.owner.team === undefined ? {} : { team: item.owner.team }),
       authority: "GOVERNED_ASSET_RECORD", directory_status: "NOT_DIRECTORY_VERIFIED" }, updated_at: item.updated_at,
     enterprise_context: { version: 1, provenance_kind: item.id === "treasury-batch" ? "import" : "manual", confidence: item.id === "treasury-batch" ? "verified" : "declared",
@@ -131,8 +131,21 @@ function algorithmInventory(assetID: string): NonNullable<AssetDetail["latest_ev
     uses: [name.startsWith("AES") ? "encryption" : name.startsWith("SHA") ? "hashing" : name.startsWith("TLS") ? "transport-protection" : "signing"],
     evidence_bases: ["OBSERVED_FINDING"] as const, detection_count: 1, suppressed_detections: 0,
     pqc: { red: name === "RSA" || name === "ECDSA" ? 1 : 0, yellow: name === "TLS" ? 1 : 0,
-      green: name.startsWith("AES") || name.startsWith("SHA") ? 1 : 0, gray: 0 } }));
+      green: name.startsWith("AES") || name.startsWith("SHA") ? 1 : 0, gray: 0 }, parameters: fixtureParameters(name) }));
   return { total: items.length, truncated: false, items };
+}
+
+function fixtureParameters(algorithm: string): NonNullable<AssetDetail["latest_evidence"]>["algorithms"]["items"][number]["parameters"] {
+  const empty = { truncated: false, key_sizes_bits: [], estimated_security_strengths_bits: [], curves: [], cipher_modes: [], paddings: [], digests: [], protocol_versions: [],
+    key_establishment_groups: [], signature_algorithms: [], parameter_sets: [], pbkdf2_iterations: [], authentication_tag_bits: [], operations: [] };
+  switch (algorithm) {
+    case "RSA": return { ...empty, key_sizes_bits: [2048, 3072], estimated_security_strengths_bits: [112, 128], paddings: ["PSS"], digests: ["SHA-256"], operations: [{ operation: "key-generation", confidence: "HIGH" }, { operation: "signing", confidence: "HIGH" }] };
+    case "AES": return { ...empty, key_sizes_bits: [256], cipher_modes: ["GCM"], authentication_tag_bits: [128], operations: [{ operation: "encryption", confidence: "HIGH" }] };
+    case "ECDSA": return { ...empty, estimated_security_strengths_bits: [128], curves: ["P-256"], operations: [{ operation: "verification", confidence: "HIGH" }] };
+    case "TLS": return { ...empty, protocol_versions: ["TLS 1.3"], key_establishment_groups: ["X25519MLKEM768"], operations: [{ operation: "transport-protection", confidence: "HIGH" }] };
+    case "SHA-256": return { ...empty, digests: ["SHA-256"], operations: [{ operation: "hashing", confidence: "MEDIUM" }] };
+    default: return empty;
+  }
 }
 
 function matches(item: AssetPage["items"][number], query: AssetQuery): boolean {

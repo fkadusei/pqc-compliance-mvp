@@ -3,19 +3,26 @@
 package webbff
 
 import (
+	"bytes"
 	"context"
+	"crypto/ed25519"
 	"database/sql"
 	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/cloudflare/circl/sign/mldsa/mldsa65"
+	"github.com/example/pqcscan/internal/app"
 	"github.com/example/pqcscan/internal/controlplane"
+	"github.com/example/pqcscan/internal/engine"
 	"github.com/example/pqcscan/internal/execution"
+	"github.com/example/pqcscan/internal/model"
 	"github.com/example/pqcscan/internal/storage/postgres"
 	"github.com/example/pqcscan/internal/webaccess"
 	_ "github.com/jackc/pgx/v5/stdlib"
@@ -50,6 +57,8 @@ func TestPostgresOIDCBFFLifecycle(t *testing.T) {
 	if err := store.UpsertAsset(ctx, organizationID, "admin-001", asset); err != nil {
 		t.Fatal(err)
 	}
+	now := time.Now().UTC().Truncate(time.Millisecond)
+	acceptRealScannedDashboardResult(t, ctx, store, organizationID, asset, now)
 	adminToken := strings.Repeat("a", 40)
 	authenticator, err := controlplane.NewStaticAuthenticator([]controlplane.StaticCredential{{Token: adminToken, Principal: controlplane.Principal{
 		OrganizationID: organizationID, Subject: "admin-001", Type: controlplane.PrincipalUser, Roles: []string{controlplane.RoleOrganizationAdmin},
@@ -57,9 +66,8 @@ func TestPostgresOIDCBFFLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	now := time.Now().UTC().Truncate(time.Millisecond)
 	controlPlane, err := controlplane.NewServer(controlplane.Config{Authenticator: authenticator, Store: store, Clock: func() time.Time { return now },
-		Compatibility: execution.CompatibilityPolicy{ResultSchemaVersions: []string{execution.ResultSchemaVersion}, ReportSchemaVersions: []string{"1.4.0"}, RunnerVersions: []string{"0.46.0"}, MaxClockSkew: 30 * time.Second}})
+		Compatibility: execution.CompatibilityPolicy{ResultSchemaVersions: []string{execution.ResultSchemaVersion}, ReportSchemaVersions: []string{engine.ReportSchemaVersion}, RunnerVersions: []string{app.Version}, MaxClockSkew: 30 * time.Second}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,9 +96,13 @@ func TestPostgresOIDCBFFLifecycle(t *testing.T) {
 	if response.StatusCode != http.StatusOK {
 		t.Fatalf("session status=%d", response.StatusCode)
 	}
+	detailFragment := `"key_sizes_bits":[2048,3072],"estimated_security_strengths_bits":[112,128]`
+	if strings.TrimSpace(os.Getenv("PQC_REAL_SCAN_REPOSITORY")) != "" {
+		detailFragment = `"source_kind":"NATIVE_SIGNED_SCAN"`
+	}
 	for path, fragment := range map[string]string{
 		"/v1/dashboard/portfolio-summary":   `"total_assets":1`,
-		"/v1/dashboard/assets/payments-api": `"directory_status":"NOT_DIRECTORY_VERIFIED"`,
+		"/v1/dashboard/assets/payments-api": detailFragment,
 	} {
 		request, _ := http.NewRequest(http.MethodGet, harness.server.URL+path, nil)
 		request.AddCookie(sessionCookie)
@@ -102,6 +114,15 @@ func TestPostgresOIDCBFFLifecycle(t *testing.T) {
 		response.Body.Close()
 		if response.StatusCode != http.StatusOK || !strings.Contains(string(body), fragment) {
 			t.Fatalf("path=%s status=%d body=%s", path, response.StatusCode, body)
+		}
+		if path == "/v1/dashboard/assets/payments-api" {
+			for _, forbidden := range []string{"semantic_facts", "rsa.GenerateKey", "testdata/repositories", "PRIVATE KEY", `"signatures"`} {
+				if strings.Contains(string(body), forbidden) {
+					t.Fatalf("real scan dashboard detail exposed forbidden material %q", forbidden)
+				}
+			}
+			t.Logf("real scan dashboard detail=%s", body)
+			writeRealScanQualificationOutput(t, body)
 		}
 	}
 
@@ -121,6 +142,116 @@ func TestPostgresOIDCBFFLifecycle(t *testing.T) {
 	}
 }
 
+func writeRealScanQualificationOutput(t *testing.T, body []byte) {
+	t.Helper()
+	output := strings.TrimSpace(os.Getenv("PQC_REAL_SCAN_DASHBOARD_OUTPUT"))
+	if output == "" {
+		return
+	}
+	if !filepath.IsAbs(output) {
+		t.Fatal("PQC_REAL_SCAN_DASHBOARD_OUTPUT must be an absolute private temporary path")
+	}
+	file, err := os.OpenFile(output, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		t.Fatalf("create real scan dashboard qualification output: %v", err)
+	}
+	if _, err := file.Write(body); err != nil {
+		file.Close()
+		t.Fatalf("write real scan dashboard qualification output: %v", err)
+	}
+	if err := file.Close(); err != nil {
+		t.Fatalf("close real scan dashboard qualification output: %v", err)
+	}
+}
+
+func acceptRealScannedDashboardResult(t *testing.T, ctx context.Context, store *postgres.Store, organizationID string, asset execution.AssetContext, now time.Time) {
+	t.Helper()
+	const digest = "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+	const commit = "0123456789abcdef0123456789abcdef01234567"
+	job := execution.ScanJob{SchemaVersion: execution.JobSchemaVersion, JobID: "dashboard-real-scan", OrganizationID: organizationID,
+		RequestedAt: now.Add(-time.Minute), RequestedBy: "admin-001", Deadline: now.Add(10 * time.Minute), ExecutionMode: execution.ExecutionManaged, Asset: asset,
+		Target:  execution.Target{Kind: "repository", Repository: &execution.RepositoryTarget{IntegrationID: "local-real-scan", RepositoryID: "qualification/rsa", Ref: "refs/heads/main", CommitSHA: commit}},
+		Ruleset: execution.RulesetRef{Name: "pqcscan-default", Version: "1.0.0", Digest: digest}, Policy: execution.PolicyRef{Name: "pqc-readiness", Version: "1.0.0", Digest: digest},
+		Evidence: execution.EvidencePolicy{Mode: execution.EvidenceMetadataOnly}}
+	runnerID := "dashboard-runner"
+	edPrivate := ed25519.NewKeyFromSeed(bytes.Repeat([]byte{0x47}, ed25519.SeedSize))
+	var mlSeed [mldsa65.SeedSize]byte
+	for index := range mlSeed {
+		mlSeed[index] = byte(index + 9)
+	}
+	mlPublic, mlPrivate := mldsa65.NewKeyFromSeed(&mlSeed)
+	for _, key := range []execution.RunnerVerificationKey{
+		{OrganizationID: organizationID, RunnerID: runnerID, KeyID: "dashboard-ml-key", Algorithm: execution.SignatureMLDSA65, PublicKey: mlPublic.Bytes(), ValidFrom: now.Add(-time.Hour), ValidUntil: now.Add(time.Hour)},
+		{OrganizationID: organizationID, RunnerID: runnerID, KeyID: "dashboard-ed-key", Algorithm: execution.SignatureEd25519, PublicKey: edPrivate.Public().(ed25519.PublicKey), ValidFrom: now.Add(-time.Hour), ValidUntil: now.Add(time.Hour)},
+	} {
+		if err := store.RegisterRunnerKey(ctx, "admin-001", key); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := store.CreateJob(ctx, job); err != nil {
+		t.Fatal(err)
+	}
+	compatibility := execution.CompatibilityPolicy{ResultSchemaVersions: []string{execution.ResultSchemaVersion}, ReportSchemaVersions: []string{engine.ReportSchemaVersion}, RunnerVersions: []string{app.Version}, MaxClockSkew: 30 * time.Second}
+	signers := execution.HybridSignatureKeyRefs("dashboard-ml-key", "dashboard-ed-key")
+	leased, err := store.LeaseNextJob(ctx, organizationID, runnerID, app.Version, execution.ExecutionManaged, execution.HybridSignatureProfile, signers[:], now, 5*time.Minute, compatibility)
+	if err != nil {
+		t.Fatal(err)
+	}
+	scanEngine, err := engine.NewDefault(app.Version)
+	if err != nil {
+		t.Fatal(err)
+	}
+	scanRoot := realScanRepository(t)
+	reportValue, err := scanEngine.ScanRepository(ctx, engine.RepositoryRequest{Target: scanRoot, Asset: executionAsset(asset)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	completedAt := now.Add(time.Minute)
+	reportValue.Target = job.Target.Repository.RepositoryID + "@" + commit
+	reportValue.GeneratedAt = completedAt
+	reportValue.Asset.LastScanned = completedAt
+	for index := range reportValue.Findings {
+		reportValue.Findings[index].Evidence = ""
+		reportValue.Findings[index].SemanticFacts = nil
+	}
+	envelope := execution.ScanResultEnvelope{SchemaVersion: execution.ResultSchemaVersion, JobID: job.JobID, OrganizationID: organizationID, AssetID: asset.ID,
+		Outcome: execution.OutcomeCompleted, Runner: execution.RunnerIdentity{ID: runnerID, Version: app.Version, Mode: execution.ExecutionManaged},
+		StartedAt: now.Add(time.Second), CompletedAt: completedAt, Target: execution.TargetIdentity{Kind: "repository", RepositoryID: job.Target.Repository.RepositoryID, CommitSHA: commit},
+		Ruleset: job.Ruleset, Policy: job.Policy, Evidence: job.Evidence, Report: reportValue}
+	submission, err := execution.SignHybridResultSubmission(mlPrivate, edPrivate, leased.Lease.ID, leased.Lease.Attempt, strings.Repeat("r", 32), signers[0].KeyID, signers[1].KeyID, completedAt.Add(time.Second), envelope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if decision, err := store.AcceptHybridResult(ctx, organizationID, submission, now.Add(2*time.Minute), compatibility); err != nil || decision.Status != execution.AcceptanceNew {
+		t.Fatalf("accept real scanned result decision=%+v error=%v", decision, err)
+	}
+}
+
+func realScanRepository(t *testing.T) string {
+	t.Helper()
+	configured := strings.TrimSpace(os.Getenv("PQC_REAL_SCAN_REPOSITORY"))
+	if configured == "" {
+		return filepath.Join("..", "..", "testdata", "repositories", "rsa")
+	}
+	if !filepath.IsAbs(configured) || filepath.Clean(configured) != configured {
+		t.Fatal("PQC_REAL_SCAN_REPOSITORY must be a clean absolute path")
+	}
+	info, err := os.Lstat(configured)
+	if err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+		t.Fatal("PQC_REAL_SCAN_REPOSITORY must be an existing non-symlink directory")
+	}
+	resolved, err := filepath.EvalSymlinks(configured)
+	if err != nil || filepath.Clean(resolved) != configured {
+		t.Fatal("PQC_REAL_SCAN_REPOSITORY must have a stable canonical path")
+	}
+	return configured
+}
+
+func executionAsset(asset execution.AssetContext) model.Asset {
+	return model.Asset{ID: asset.ID, Name: asset.Name, Type: asset.Type, Platform: asset.Platform,
+		Owner: &model.Owner{Name: asset.Owner.Name, Email: asset.Owner.Email, Team: asset.Owner.Team}}
+}
+
 func openDB(t *testing.T, ctx context.Context, dsn string) *sql.DB {
 	t.Helper()
 	db, err := sql.Open("pgx", dsn)
@@ -138,10 +269,29 @@ func cleanupOrganization(t *testing.T, db *sql.DB, organizationID string) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	if _, err := db.ExecContext(ctx, `DELETE FROM audit_events WHERE organization_id=$1`, organizationID); err != nil {
-		t.Logf("cleanup audit: %v", err)
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		t.Errorf("cleanup begin: %v", err)
+		return
 	}
-	if _, err := db.ExecContext(ctx, `DELETE FROM organizations WHERE id=$1`, organizationID); err != nil {
-		t.Logf("cleanup organization: %v", err)
+	defer tx.Rollback()
+	for _, statement := range []string{
+		`DELETE FROM result_receipts WHERE organization_id=$1`,
+		`DELETE FROM scan_results WHERE organization_id=$1`,
+		`DELETE FROM scan_leases WHERE organization_id=$1`,
+		`DELETE FROM scan_jobs WHERE organization_id=$1`,
+		`DELETE FROM runner_keys WHERE organization_id=$1`,
+		`DELETE FROM web_sessions WHERE organization_id=$1`,
+		`DELETE FROM assets WHERE organization_id=$1`,
+		`DELETE FROM audit_events WHERE organization_id=$1`,
+		`DELETE FROM organizations WHERE id=$1`,
+	} {
+		if _, err := tx.ExecContext(ctx, statement, organizationID); err != nil {
+			t.Errorf("cleanup statement: %v", err)
+			return
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		t.Errorf("cleanup commit: %v", err)
 	}
 }

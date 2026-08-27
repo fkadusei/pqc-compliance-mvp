@@ -123,17 +123,20 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V70.html",
 		"docs/CURRENT_ARCHITECTURE_V71.html",
 		"docs/CURRENT_ARCHITECTURE_V72.html",
+		"docs/CURRENT_ARCHITECTURE_V73.html",
 		"docs/PQCSCAN_FRONTEND_ARCHITECTURE.html",
 		"docs/openapi/dashboard-bff.openapi.json",
 		"docs/adr/0106-locked-frontend-workspace-and-contract-generation.md",
 		"docs/adr/0107-authenticated-dashboard-read-bridge.md",
 		"docs/adr/0108-bounded-enterprise-context-and-algorithm-inventory.md",
+		"docs/adr/0109-typed-cryptographic-parameters-and-real-scan-dashboard-qualification.md",
 		"web/package.json",
 		"web/package-lock.json",
 		"web/tsconfig.json",
 		"web/apps/dashboard/src/App.tsx",
 		"web/apps/dashboard/src/pages/OverviewPage.tsx",
 		"web/apps/dashboard/src/pages/AssetDetailPage.tsx",
+		"web/apps/dashboard/src/RealScanQualification.test.tsx",
 		"web/packages/api-client/src/generated/schema.ts",
 		"web/packages/api-client/src/dashboard.ts",
 		"web/packages/api-client/src/validation.ts",
@@ -141,6 +144,8 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"internal/webbff/dashboard_handler.go",
 		"internal/webbff/evaluation_dashboard_reader.go",
 		"internal/dashboard/projection.go",
+		"internal/model/cryptographic_parameters.go",
+		"scripts/test-real-scan-dashboard.sh",
 		"web/packages/design-tokens/src/tokens.css",
 		"web/packages/frontend-policy/src/index.ts",
 		"web/tooling/check-boundaries.mjs",
@@ -327,7 +332,7 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-047A` locally qualifies reviewed enterprise context and bounded latest-evidence algorithm inventory",
+		"**Current development edge:** `PQC-047A1` locally qualifies typed cryptographic parameters from a real scan",
 		"**Immediate next slice:** complete `PQC-045C`",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
@@ -337,9 +342,9 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	openAPI := readFile(t, root, "docs/openapi/dashboard-bff.openapi.json")
 	requireText(t, "docs/openapi/dashboard-bff.openapi.json", openAPI, `"version": "`+version+`"`)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V72.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V72.html", architecture,
-		"ENTERPRISE CONTEXT AND ALGORITHM INVENTORY LOCALLY QUALIFIED", "Go BFF allowlist", "PQC-045C",
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V73.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V73.html", architecture,
+		"TYPED PARAMETERS AND REAL-SCAN DASHBOARD PATH LOCALLY QUALIFIED", "Hybrid signed result", "PQC-045C",
 		"Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
@@ -407,7 +412,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V72.html",
+			"CURRENT_ARCHITECTURE_V73.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -821,12 +826,17 @@ func TestAWSKMSGitHubAppSigningDocumentationContract(t *testing.T) {
 		"Bounded enterprise context and cryptographic algorithm inventory", "Preserve the three-operation BFF boundary",
 		"OBSERVED_FINDING", "CBOM_DECLARATION", "NOT_DIRECTORY_VERIFIED", "No database migration",
 	)
+	frontendParameterADR := readFile(t, root, "docs/adr/0109-typed-cryptographic-parameters-and-real-scan-dashboard-qualification.md")
+	requireText(t, "docs/adr/0109-typed-cryptographic-parameters-and-real-scan-dashboard-qualification.md", frontendParameterADR,
+		"Typed cryptographic parameters and real-scan dashboard qualification", "Additive report 1.4.0 parameter object",
+		"Metadata-only transport retains types, not raw facts", "make test-real-scan-dashboard", "must not use an auth bypass",
+	)
 	frontendArchitecture := readFile(t, root, "docs/PQCSCAN_FRONTEND_ARCHITECTURE.html")
 	requireText(t, "docs/PQCSCAN_FRONTEND_ARCHITECTURE.html", frontendArchitecture,
-		"PQCScan frontend architecture", "ADRs 0104–0108 accepted", "End-to-end browser data flow",
+		"PQCScan frontend architecture", "ADRs 0104–0109 accepted", "End-to-end browser data flow",
 		"Architecture status legend", "Legend colors describe architecture implementation status, not RED/YELLOW/GREEN cryptographic posture",
 		"Gateway-neutral deployment contract", "Identity, session and token custody", "Replaceable module structure",
-		"One codebase, multiple deployment profiles", "PQC-047A locally qualified", "No AI-provider dependency",
+		"One codebase, multiple deployment profiles", "PQC-047A1 locally qualified", "No AI-provider dependency",
 	)
 	if strings.Contains(strings.ToLower(frontendArchitecture), "production ready") {
 		t.Error("frontend architecture must not overclaim production readiness")

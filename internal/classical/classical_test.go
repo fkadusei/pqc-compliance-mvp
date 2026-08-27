@@ -100,6 +100,39 @@ func TestOperationAwareLegacyAndUncertainContexts(t *testing.T) {
 	}
 }
 
+func TestTypedCryptographicParametersAreProducedWithoutRawFactForwarding(t *testing.T) {
+	tests := []struct {
+		finding model.Finding
+		check   func(*model.CryptographicParameters) bool
+	}{
+		{finding("rsa", "RSA", "rsa.GenerateKey(rand.Reader, 3072) SHA256 RSASignaturePadding.Pss"), func(value *model.CryptographicParameters) bool {
+			return value.KeySizeBits == 3072 && value.EstimatedSecurityStrengthBits == 128 && value.Digest == "SHA-256" && value.Padding == "PSS" && value.Operation == model.OperationKeyGeneration
+		}},
+		{finding("ecc", "ECC", "public-key=ECDSA-P-256"), func(value *model.CryptographicParameters) bool { return value.Curve == "P-256" }},
+		{finding("aes-gcm", "AES-GCM", "cipher.NewGCMWithTagSize(block, 16)"), func(value *model.CryptographicParameters) bool {
+			return value.CipherMode == "GCM" && value.AuthenticationTagBits == 128
+		}},
+		{finding("pbkdf2", "PBKDF2", "pbkdf2.Key(password, salt, 100000, 32, sha256.New)"), func(value *model.CryptographicParameters) bool {
+			return value.PBKDF2Iterations == 100000 && value.Digest == "SHA-256"
+		}},
+		{model.Finding{RuleID: "tls-protocol", Algorithm: "TLS 1.3", SemanticFacts: []string{"negotiated-protocol=TLS 1.3"}, Status: model.Green}, func(value *model.CryptographicParameters) bool {
+			return value.ProtocolVersion == "TLS 1.3" && value.Operation == model.OperationTransportProtection
+		}},
+		{model.Finding{RuleID: "tls-key-exchange", Algorithm: "X25519MLKEM768", SemanticFacts: []string{"negotiated-group=X25519MLKEM768"}, Status: model.Green}, func(value *model.CryptographicParameters) bool {
+			return value.KeyEstablishmentGroup == "X25519MLKEM768" && value.Operation == model.OperationKeyEstablishment
+		}},
+		{finding("diffie-hellman", "Finite-field Diffie-Hellman", "wrapper(P-256)"), func(value *model.CryptographicParameters) bool { return value.Curve == "" }},
+		{finding("ml-kem", "ML-KEM", "hybrid(X25519, ML-KEM)"), func(value *model.CryptographicParameters) bool { return value.Curve == "" }},
+	}
+	for _, test := range tests {
+		result := (NISTBaseline{}).Evaluate([]model.Finding{test.finding}, completeCoverage(), 0)
+		parameters := result.Findings[0].Parameters
+		if parameters == nil || parameters.Validate() != nil || !test.check(parameters) {
+			t.Fatalf("parameters=%+v finding=%+v", parameters, test.finding)
+		}
+	}
+}
+
 func TestCertificateLifecycleUsesInjectedEvaluationTime(t *testing.T) {
 	evaluationTime := time.Date(2026, 8, 14, 12, 0, 0, 0, time.UTC)
 	base := model.Finding{
@@ -166,3 +199,21 @@ func finding(ruleID, algorithm, fact string) model.Finding {
 }
 
 func completeCoverage() model.Coverage { return model.Coverage{FilesScanned: 1} }
+
+func FuzzTypedCryptographicParameterExtraction(f *testing.F) {
+	f.Add("rsa", "RSA", "rsa.GenerateKey(rand.Reader, 3072)")
+	f.Add("tls-protocol", "TLS 1.3", "negotiated-protocol=TLS 1.3")
+	f.Add("ecc", "ECC", "public-key=ECDSA-P-256")
+	f.Fuzz(func(t *testing.T, ruleID, algorithm, fact string) {
+		if len(ruleID) > 128 || len(algorithm) > 128 || len(fact) > 2048 {
+			return
+		}
+		result := (NISTBaseline{}).Evaluate([]model.Finding{{RuleID: ruleID, Algorithm: algorithm, SemanticFacts: []string{fact}, Status: model.Gray}}, completeCoverage(), 0)
+		if len(result.Findings) != 1 {
+			t.Fatal("typed parameter evaluation changed finding cardinality")
+		}
+		if parameters := result.Findings[0].Parameters; parameters != nil && parameters.Validate() != nil {
+			t.Fatalf("extractor produced invalid parameters: %+v", parameters)
+		}
+	})
+}

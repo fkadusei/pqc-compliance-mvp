@@ -351,6 +351,16 @@ func TestEvidencePolicyTruncatesUTF8WithoutSplitting(t *testing.T) {
 	}
 }
 
+func TestMetadataOnlyEvidenceRetainsTypedCryptographicParameters(t *testing.T) {
+	reportValue := model.Report{Findings: []model.Finding{{Evidence: "rsa.GenerateKey(secret, 3072)", SemanticFacts: []string{"rsa.GenerateKey(secret, 3072)"},
+		Parameters: &model.CryptographicParameters{KeySizeBits: 3072, EstimatedSecurityStrengthBits: 128, Operation: model.OperationKeyGeneration, OperationConfidence: "HIGH"}}}}
+	applyEvidencePolicy(&reportValue, execution.EvidencePolicy{Mode: execution.EvidenceMetadataOnly})
+	finding := reportValue.Findings[0]
+	if finding.Evidence != "" || len(finding.SemanticFacts) != 0 || finding.Parameters == nil || finding.Parameters.KeySizeBits != 3072 || finding.Parameters.EstimatedSecurityStrengthBits != 128 {
+		t.Fatalf("metadata-only typed parameters were lost or raw evidence survived: %+v", finding)
+	}
+}
+
 type fixtureState struct {
 	runner     *Runner
 	job        execution.ScanJob

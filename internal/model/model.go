@@ -98,27 +98,28 @@ type Asset struct {
 }
 
 type Finding struct {
-	ID            string               `json:"id"`
-	RuleID        string               `json:"rule_id"`
-	RuleVersion   string               `json:"rule_version"`
-	Scanner       string               `json:"scanner"`
-	Category      string               `json:"category"`
-	Algorithm     string               `json:"algorithm"`
-	Use           string               `json:"use,omitempty"`
-	QuantumRisk   bool                 `json:"quantum_risk"`
-	Status        Status               `json:"status"`
-	Confidence    string               `json:"confidence"`
-	Detector      string               `json:"detector"`
-	EvidenceKind  string               `json:"evidence_kind"`
-	SemanticFacts []string             `json:"semantic_facts,omitempty"`
-	Location      Location             `json:"location"`
-	Locations     []Location           `json:"locations,omitempty"`
-	Suppressed    bool                 `json:"suppressed,omitempty"`
-	SuppressionID string               `json:"suppression_id,omitempty"`
-	Evidence      string               `json:"evidence,omitempty"`
-	Remediation   string               `json:"remediation,omitempty"`
-	Classical     *ClassicalAssessment `json:"classical_security,omitempty"`
-	Standards     []StandardAssessment `json:"standards,omitempty"`
+	ID            string                   `json:"id"`
+	RuleID        string                   `json:"rule_id"`
+	RuleVersion   string                   `json:"rule_version"`
+	Scanner       string                   `json:"scanner"`
+	Category      string                   `json:"category"`
+	Algorithm     string                   `json:"algorithm"`
+	Use           string                   `json:"use,omitempty"`
+	QuantumRisk   bool                     `json:"quantum_risk"`
+	Status        Status                   `json:"status"`
+	Confidence    string                   `json:"confidence"`
+	Detector      string                   `json:"detector"`
+	EvidenceKind  string                   `json:"evidence_kind"`
+	SemanticFacts []string                 `json:"semantic_facts,omitempty"`
+	Location      Location                 `json:"location"`
+	Locations     []Location               `json:"locations,omitempty"`
+	Suppressed    bool                     `json:"suppressed,omitempty"`
+	SuppressionID string                   `json:"suppression_id,omitempty"`
+	Evidence      string                   `json:"evidence,omitempty"`
+	Remediation   string                   `json:"remediation,omitempty"`
+	Classical     *ClassicalAssessment     `json:"classical_security,omitempty"`
+	Standards     []StandardAssessment     `json:"standards,omitempty"`
+	Parameters    *CryptographicParameters `json:"cryptographic_parameters,omitempty"`
 }
 
 type Suppression struct {

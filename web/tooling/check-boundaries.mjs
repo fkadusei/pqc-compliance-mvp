@@ -55,9 +55,12 @@ if (openapiSummary?.properties?.schema_version?.const !== summarySchema.properti
 if (JSON.stringify(openapiSummary?.required) !== JSON.stringify(summarySchema.required)) failures.push("OpenAPI portfolio required fields drifted from the authoritative JSON schema");
 if (openapi.paths?.["/v1/dashboard/assets"]?.get?.responses?.["200"]?.content?.["application/json"]?.schema?.$ref !== "../schema/dashboard-asset-page.schema.json") failures.push("OpenAPI asset page no longer references the authoritative JSON schema");
 if (openapi.paths?.["/v1/dashboard/assets/{asset_id}"]?.get?.responses?.["200"]?.content?.["application/json"]?.schema?.$ref !== "../schema/dashboard-asset-detail.schema.json") failures.push("OpenAPI asset detail no longer references the authoritative JSON schema");
-if (detailSchema.properties?.schema_version?.const !== "1.1.0") failures.push("asset detail must retain schema 1.1.0 enterprise-context/algorithm contract");
+if (detailSchema.properties?.schema_version?.const !== "1.2.0") failures.push("asset detail must retain schema 1.2.0 enterprise-context/typed-algorithm contract");
 if (!detailSchema.properties?.latest_evidence?.required?.includes("algorithms")) failures.push("asset detail latest evidence must require algorithm inventory");
 if (detailSchema.properties?.latest_evidence?.properties?.algorithms?.properties?.items?.maxItems !== 100) failures.push("asset detail algorithm inventory must remain capped at 100");
+const algorithmItem = detailSchema.properties?.latest_evidence?.properties?.algorithms?.properties?.items?.items;
+if (!algorithmItem?.required?.includes("parameters")) failures.push("asset detail algorithms must require typed parameters");
+if (algorithmItem?.properties?.parameters?.properties?.key_sizes_bits?.maxItems !== 64) failures.push("asset detail typed parameter dimensions must remain capped at 64");
 if (detailSchema.properties?.enterprise_context?.properties?.fields?.maxItems !== 7) failures.push("asset detail enterprise context must remain limited to reviewed fields");
 
 if (failures.length > 0) {
