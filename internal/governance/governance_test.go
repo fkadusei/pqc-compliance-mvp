@@ -120,7 +120,18 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V67.html",
 		"docs/CURRENT_ARCHITECTURE_V68.html",
 		"docs/CURRENT_ARCHITECTURE_V69.html",
+		"docs/CURRENT_ARCHITECTURE_V70.html",
 		"docs/PQCSCAN_FRONTEND_ARCHITECTURE.html",
+		"docs/openapi/dashboard-bff.openapi.json",
+		"docs/adr/0106-locked-frontend-workspace-and-contract-generation.md",
+		"web/package.json",
+		"web/package-lock.json",
+		"web/tsconfig.json",
+		"web/apps/dashboard/src/App.tsx",
+		"web/packages/api-client/src/generated/schema.ts",
+		"web/packages/design-tokens/src/tokens.css",
+		"web/packages/frontend-policy/src/index.ts",
+		"web/tooling/check-boundaries.mjs",
 		"docs/schema/dashboard-portfolio-summary.schema.json",
 		"docs/schema/dashboard-finding-page.schema.json",
 		"docs/schema/dashboard-cbom-page.schema.json",
@@ -304,15 +315,15 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-043B2` locally qualifies the first strict OIDC",
-		"**Immediate next slice:** implement `PQC-045A`",
+		"**Current development edge:** `PQC-045A` builds and cloud-free tests the locked React/Vite frontend workspace",
+		"**Immediate next slice:** implement `PQC-045B`",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V69.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V69.html", architecture,
-		"FIRST OIDC BFF SESSION PATH LOCALLY QUALIFIED", "PostgreSQL sessions", "PQC-045A",
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V70.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V70.html", architecture,
+		"LOCKED FRONTEND FOUNDATION BUILT AND CLOUD-FREE TESTED", "Generated API client", "PQC-045B",
 		"Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
@@ -361,7 +372,7 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"built and locally qualified through migration 018",
 		"Authenticated GitHub repository collector runner with server-selected authority, exact broker redemption, provenance, bounded egress and immutable closed coverage",
 		"Retain approved live Vault/GitHub secret rotation, revocation, denial, HA and external audit-correlation evidence",
-		"Build the locked accessible React/Vite frontend workspace",
+		"Connect mocked then authenticated portfolio and asset-detail reads",
 		"Qualify approved production OIDC/SAML client authentication",
 		`[&quot;ArrowRight&quot;, &quot;ArrowLeft&quot;, &quot;Home&quot;, &quot;End&quot;]`,
 	)
@@ -379,7 +390,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V69.html",
+			"CURRENT_ARCHITECTURE_V70.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -499,6 +510,63 @@ func TestFrontendArchitectureHTMLStructure(t *testing.T) {
 	forbidText(t, name, html, "<script", `src="http`, `href="http`, "Operations & governance", "unsafe-eval is acceptable")
 	forbidText(t, name, html, "accent-red", "--red:")
 	requireText(t, name, html, "@media(max-width:1000px)", "@media(max-width:700px)", "aria-label=\"Architecture sections\"")
+}
+
+func TestFrontendWorkspaceContract(t *testing.T) {
+	root := repositoryRoot(t)
+	packageJSON := readFile(t, root, "web/package.json")
+	requireText(t, "web/package.json", packageJSON,
+		`"node": ">=24.0.0 <25"`, `"typescript": "6.0.3"`, `"vite": "8.1.5"`,
+		`"api:check"`, `"test:boundaries"`, `"storybook:build"`,
+	)
+	dashboardPackage := readFile(t, root, "web/apps/dashboard/package.json")
+	requireText(t, "web/apps/dashboard/package.json", dashboardPackage,
+		`"react": "19.2.8"`, `"react-aria-components": "1.20.0"`, `"react-router": "7.18.2"`,
+	)
+	npmrc := readFile(t, root, "web/.npmrc")
+	requireText(t, "web/.npmrc", npmrc, "engine-strict=true", "ignore-scripts=true", "save-exact=true")
+	lockfile := readFile(t, root, "web/package-lock.json")
+	requireText(t, "web/package-lock.json", lockfile, `"lockfileVersion": 3`, `"integrity":`, `"node": ">=24.0.0 <25"`)
+	tsconfig := readFile(t, root, "web/tsconfig.json")
+	requireText(t, "web/tsconfig.json", tsconfig,
+		`"strict": true`, `"noUncheckedIndexedAccess": true`, `"exactOptionalPropertyTypes": true`, `"isolatedModules": true`,
+	)
+	openapi := readFile(t, root, "docs/openapi/dashboard-bff.openapi.json")
+	requireText(t, "docs/openapi/dashboard-bff.openapi.json", openapi,
+		`"openapi": "3.1.0"`, `"/auth/session"`, `"/v1/dashboard/portfolio-summary"`, `"/v1/dashboard/assets"`,
+		`"__Host-pqcscan-session"`, `"../schema/dashboard-asset-page.schema.json"`,
+	)
+	generated := readFile(t, root, "web/packages/api-client/src/generated/schema.ts")
+	requireText(t, "generated frontend API types", generated,
+		"This file was auto-generated by openapi-typescript", `readonly "/auth/session"`, `readonly "/v1/dashboard/assets"`,
+	)
+	client := readFile(t, root, "web/packages/api-client/src/client.ts")
+	requireText(t, "frontend API client", client, "globalThis.location.origin", `credentials: "same-origin"`, `Accept: "application/json"`)
+	forbidText(t, "frontend API client", client, "Authorization", "Bearer", "localStorage", "sessionStorage")
+	presentation := readFile(t, root, "web/packages/frontend-policy/src/index.ts")
+	requireText(t, "frontend presentation policy", presentation,
+		`"RED" | "YELLOW" | "GREEN" | "GRAY"`, "Unsupported server posture status", "Unsupported evidence source",
+	)
+	forbidText(t, "frontend presentation policy", strings.ToLower(presentation), "score", "threshold", "compliance engine")
+	tokens := readFile(t, root, "web/packages/design-tokens/src/tokens.css")
+	requireText(t, "frontend design tokens", tokens,
+		`[data-theme="dark"]`, "@media (prefers-contrast: more)", "--pqc-accent-text", "--pqc-status-red", "--pqc-status-yellow", "--pqc-status-green", "--pqc-status-gray",
+	)
+	application := readFile(t, root, "web/apps/dashboard/src/App.tsx") + readFile(t, root, "web/apps/dashboard/src/main.tsx")
+	requireText(t, "frontend application", application,
+		"Synthetic organization", "No live API or customer evidence", "Never treated as GREEN", "Native signed scans", "Imported evidence",
+	)
+	forbidText(t, "frontend application", application,
+		"dangerouslySetInnerHTML", "localStorage", "sessionStorage", "indexedDB", "serviceWorker", "Authorization", "Bearer",
+	)
+	tooling := readFile(t, root, "web/tooling/check-boundaries.mjs")
+	requireText(t, "frontend boundary tooling", tooling,
+		"persistent browser storage", "dynamic code execution", "remote runtime asset", "exact version", "generated API types",
+	)
+	workflow := readFile(t, root, ".github/workflows/ci.yml")
+	requireText(t, ".github/workflows/ci.yml", workflow, `node-version: "24.19.0"`, "web/package-lock.json", "make test-frontend")
+	makefile := readFile(t, root, "Makefile")
+	requireText(t, "Makefile", makefile, "frontend-install", "build-frontend", "test-frontend", "audit --omit=dev")
 }
 
 func TestVaultWebhookCustodyDocumentationContract(t *testing.T) {
@@ -700,19 +768,24 @@ func TestAWSKMSGitHubAppSigningDocumentationContract(t *testing.T) {
 		"Portable frontend and server-session architecture", "React 19.2", "TypeScript 6.0", "Vite 8.1",
 		"Node.js is absent from the production runtime", "pqcscan-web", "SessionTokenCustody",
 		"OIDC-native", "API-gateway compatible and gateway-neutral", "OpenAPI means the vendor-neutral",
-		"no service worker", "Runtime remote modules", "WCAG 2.2 AA", "No frontend, deployable BFF executable/image",
+		"no service worker", "Runtime remote modules", "WCAG 2.2 AA", "No authenticated live-tenant frontend, deployable BFF executable/image",
 	)
 	frontendBFFADR := readFile(t, root, "docs/adr/0105-first-oidc-bff-and-evaluation-custody.md")
 	requireText(t, "docs/adr/0105-first-oidc-bff-and-evaluation-custody.md", frontendBFFADR,
 		"First OIDC BFF and evaluation token-custody path", "PKCE `S256`", "production mode rejects it",
 		"__Host-pqcscan-session", "Session schema compatibility", "cannot support a production-qualified deployment",
 	)
+	frontendWorkspaceADR := readFile(t, root, "docs/adr/0106-locked-frontend-workspace-and-contract-generation.md")
+	requireText(t, "docs/adr/0106-locked-frontend-workspace-and-contract-generation.md", frontendWorkspaceADR,
+		"Locked frontend workspace and generated browser contract", "TypeScript 6.0.3", "TypeScript 5.9.3",
+		"No peer override", "same-origin cookie client", "No new PQCScan product cryptographic algorithm",
+	)
 	frontendArchitecture := readFile(t, root, "docs/PQCSCAN_FRONTEND_ARCHITECTURE.html")
 	requireText(t, "docs/PQCSCAN_FRONTEND_ARCHITECTURE.html", frontendArchitecture,
-		"PQCScan frontend architecture", "ADRs 0104/0105 accepted", "End-to-end browser data flow",
+		"PQCScan frontend architecture", "ADRs 0104–0106 accepted", "End-to-end browser data flow",
 		"Architecture status legend", "Legend colors describe architecture implementation status, not RED/YELLOW/GREEN cryptographic posture",
 		"Gateway-neutral deployment contract", "Identity, session and token custody", "Replaceable module structure",
-		"One codebase, multiple deployment profiles", "PQC-043B2 locally qualified", "No AI-provider dependency",
+		"One codebase, multiple deployment profiles", "PQC-045A built", "No AI-provider dependency",
 	)
 	if strings.Contains(strings.ToLower(frontendArchitecture), "production ready") {
 		t.Error("frontend architecture must not overclaim production readiness")

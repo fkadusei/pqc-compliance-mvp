@@ -1,4 +1,7 @@
-.PHONY: build build-db build-api build-worker build-controller build-collector build-credential-broker build-collector-broker build-enrollment-projector test test-local test-governance test-discovery test-platform-builds test-workload-identity test-certificate-lifecycle test-authenticated-service-traffic test-authorized-signer-recovery test-webhook-secret-custody test-signing-custody test-deployment-policy install-helm install-local-csi test-local-csi-live test-local-csi-contract install-local-cert-manager-csi test-local-cert-manager-csi-live install-local-approver-policy test-local-approver-policy-live test-local-approver-policy-denial-live test-local-vault-pki-live test-local-released-worker-pair-live test-helm-package test-kubernetes-signature-admission-live test-discovery-kubernetes-signature-admission-live test-release-policy verify-worker-image verify-worker-broker-image verify-discovery-image test-aws-kms-live test-aws-kms-app-live test-github-app-live test-github-collector-live test-github-worker-live test-google-cloud-kms-live test-credential-flow test-credential-revocation fuzz demo portfolio-test postgres-config postgres-up postgres-stop postgres-migrate postgres-test
+.PHONY: build build-db build-api build-worker build-controller build-collector build-credential-broker build-collector-broker build-enrollment-projector frontend-install build-frontend test-frontend test test-local test-governance test-discovery test-platform-builds test-workload-identity test-certificate-lifecycle test-authenticated-service-traffic test-authorized-signer-recovery test-webhook-secret-custody test-signing-custody test-deployment-policy install-helm install-local-csi test-local-csi-live test-local-csi-contract install-local-cert-manager-csi test-local-cert-manager-csi-live install-local-approver-policy test-local-approver-policy-live test-local-approver-policy-denial-live test-local-vault-pki-live test-local-released-worker-pair-live test-helm-package test-kubernetes-signature-admission-live test-discovery-kubernetes-signature-admission-live test-release-policy verify-worker-image verify-worker-broker-image verify-discovery-image test-aws-kms-live test-aws-kms-app-live test-github-app-live test-github-collector-live test-github-worker-live test-google-cloud-kms-live test-credential-flow test-credential-revocation fuzz demo portfolio-test postgres-config postgres-up postgres-stop postgres-migrate postgres-test
+
+FRONTEND_PATH ?= /opt/homebrew/opt/node@24/bin:$(PATH)
+FRONTEND_NPM = env PATH="$(FRONTEND_PATH)" npm
 build:
 	env GOCACHE=$(CURDIR)/.cache/go-build go build -o bin/pqcscan ./cmd/pqcscan
 build-db:
@@ -17,9 +20,17 @@ build-collector-broker:
 	env GOCACHE=$(CURDIR)/.cache/go-build go build -o bin/pqcscan-collector-broker ./cmd/pqcscan-collector-broker
 build-enrollment-projector:
 	env GOCACHE=$(CURDIR)/.cache/go-build go build -o bin/pqcscan-enrollment-projector ./cmd/pqcscan-enrollment-projector
+frontend-install:
+	cd web && $(FRONTEND_NPM) ci --cache $(CURDIR)/.cache/npm
+build-frontend: frontend-install
+	cd web && $(FRONTEND_NPM) run build
+test-frontend: frontend-install
+	cd web && $(FRONTEND_NPM) run check
+	cd web && $(FRONTEND_NPM) run storybook:build
+	cd web && $(FRONTEND_NPM) audit --omit=dev --audit-level=high
 test:
 	env GOCACHE=$(CURDIR)/.cache/go-build go test ./...
-test-local:
+test-local: test-frontend
 	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 ./...
 	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 ./internal/providerauth ./internal/credentialbroker ./internal/worker ./cmd/pqcscan-credential-broker -run 'Test(Credential|HTTPLease|Broker|GitHub|Unix|RunOnce)' -v
 test-governance:

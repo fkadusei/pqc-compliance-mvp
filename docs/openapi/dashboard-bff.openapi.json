@@ -1,0 +1,144 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "PQCScan browser BFF API",
+    "version": "0.44.0",
+    "description": "Bounded same-origin browser contract. Server responses remain authoritative for tenant, roles, posture, coverage and provenance."
+  },
+  "servers": [{"url": "/"}],
+  "security": [{"browserSession": []}],
+  "paths": {
+    "/auth/session": {
+      "get": {
+        "operationId": "getBrowserSession",
+        "responses": {
+          "200": {"description": "Current governed browser session", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SessionSummary"}}}},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "operationId": "logoutBrowserSession",
+        "parameters": [{"name": "X-PQCScan-CSRF", "in": "header", "required": true, "schema": {"type": "string", "minLength": 43, "maxLength": 43}}],
+        "responses": {
+          "204": {"description": "Session revoked and browser cookies cleared"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "503": {"$ref": "#/components/responses/Unavailable"}
+        }
+      }
+    },
+    "/v1/dashboard/portfolio-summary": {
+      "get": {
+        "operationId": "getPortfolioSummary",
+        "responses": {
+          "200": {"description": "Exact server-computed portfolio summary", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PortfolioSummary"}}}},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      }
+    },
+    "/v1/dashboard/assets": {
+      "get": {
+        "operationId": "listDashboardAssets",
+        "parameters": [
+          {"name": "limit", "in": "query", "schema": {"type": "integer", "minimum": 1, "maximum": 100}},
+          {"name": "cursor", "in": "query", "schema": {"type": "string", "minLength": 1, "maxLength": 2048}},
+          {"name": "type", "in": "query", "schema": {"enum": ["repository", "tls-endpoint"]}},
+          {"name": "platform", "in": "query", "schema": {"type": "string", "minLength": 1, "maxLength": 128}},
+          {"name": "owner_team", "in": "query", "schema": {"type": "string", "minLength": 1, "maxLength": 256}},
+          {"name": "source_kind", "in": "query", "schema": {"enum": ["NATIVE_SIGNED_SCAN", "EXTERNAL_EVIDENCE_IMPORT"]}},
+          {"name": "pqc_status", "in": "query", "schema": {"$ref": "#/components/schemas/PostureStatus"}},
+          {"name": "classical_status", "in": "query", "schema": {"$ref": "#/components/schemas/PostureStatus"}},
+          {"name": "standards_status", "in": "query", "schema": {"$ref": "#/components/schemas/PostureStatus"}}
+        ],
+        "responses": {
+          "200": {"description": "Bounded server-ordered asset page", "content": {"application/json": {"schema": {"$ref": "../schema/dashboard-asset-page.schema.json"}}}},
+          "400": {"$ref": "#/components/responses/InvalidRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "409": {"$ref": "#/components/responses/Conflict"}
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "browserSession": {"type": "apiKey", "in": "cookie", "name": "__Host-pqcscan-session"}
+    },
+    "schemas": {
+      "PostureStatus": {"type": "string", "enum": ["RED", "YELLOW", "GREEN", "GRAY"]},
+      "SourceCounts": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["native", "imported", "no_evidence"],
+        "properties": {"native": {"type": "integer", "minimum": 0}, "imported": {"type": "integer", "minimum": 0}, "no_evidence": {"type": "integer", "minimum": 0}}
+      },
+      "VisibilityCounts": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["complete", "partial", "no_evidence"],
+        "properties": {"complete": {"type": "integer", "minimum": 0}, "partial": {"type": "integer", "minimum": 0}, "no_evidence": {"type": "integer", "minimum": 0}}
+      },
+      "StatusCounts": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["red", "yellow", "green", "gray", "no_evidence"],
+        "properties": {"red": {"type": "integer", "minimum": 0}, "yellow": {"type": "integer", "minimum": 0}, "green": {"type": "integer", "minimum": 0}, "gray": {"type": "integer", "minimum": 0}, "no_evidence": {"type": "integer", "minimum": 0}}
+      },
+      "PortfolioSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["schema_version", "snapshot_at", "total_assets", "source", "visibility", "pqc", "classical", "standards"],
+        "properties": {
+          "schema_version": {"const": "1.0.0"},
+          "snapshot_at": {"type": "string", "format": "date-time"},
+          "total_assets": {"type": "integer", "minimum": 0},
+          "source": {"$ref": "#/components/schemas/SourceCounts"},
+          "visibility": {"$ref": "#/components/schemas/VisibilityCounts"},
+          "pqc": {"$ref": "#/components/schemas/StatusCounts"},
+          "classical": {"$ref": "#/components/schemas/StatusCounts"},
+          "standards": {"$ref": "#/components/schemas/StatusCounts"}
+        }
+      },
+      "SessionSummary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["authenticated", "organization_id", "subject", "roles", "strength", "expires_at"],
+      "properties": {
+        "authenticated": {"const": true},
+        "organization_id": {"type": "string", "minLength": 1, "maxLength": 128},
+        "subject": {"type": "string", "minLength": 1, "maxLength": 256},
+        "roles": {"type": "array", "minItems": 1, "maxItems": 6, "uniqueItems": true, "items": {"enum": ["organization-admin", "security-analyst", "auditor", "asset-owner", "platform-operator", "executive-viewer"]}},
+        "strength": {"enum": ["AAL1", "AAL2", "AAL3"]},
+        "expires_at": {"type": "string", "format": "date-time"}
+      }
+    },
+      "ErrorBody": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["error"],
+      "properties": {
+        "error": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["code", "message"],
+          "properties": {
+            "code": {"type": "string", "minLength": 1, "maxLength": 64},
+            "message": {"type": "string", "minLength": 1, "maxLength": 256}
+          }
+        }
+      }
+      }
+    },
+    "responses": {
+      "InvalidRequest": {"description": "Request rejected", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorBody"}}}},
+      "Unauthenticated": {"description": "No usable browser session", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorBody"}}}},
+      "Forbidden": {"description": "Authenticated principal is not authorized", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorBody"}}}},
+      "Conflict": {"description": "Bound snapshot is stale", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorBody"}}}},
+      "Unavailable": {"description": "Required dependency unavailable", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorBody"}}}}
+    }
+  }
+}

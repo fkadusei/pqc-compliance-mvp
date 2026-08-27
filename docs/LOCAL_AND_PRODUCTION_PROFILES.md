@@ -25,6 +25,14 @@ This uses in-process and loopback mock control-plane/provider servers plus priva
 
 Local Git scanning remains available for repositories already on the machine and does not need a provider credential. The job still identifies a governed repository and immutable commit; operator configuration maps that identity to the local repository.
 
+The frontend foundation remains cloud-free and synthetic:
+
+```bash
+make test-frontend
+```
+
+This installs the exact Node 24/npm lockfile, checks OpenAPI generation drift, TypeScript, unit/component/contract behavior and browser-authority boundaries, builds the dashboard and Storybook, and audits production dependencies. It uses no IdP, live BFF, customer record, remote asset or hosted deployment. A successful frontend build is not authenticated-browser or production qualification.
+
 ## Local integration profile — real PostgreSQL in Docker
 
 Use only the localhost Docker PostgreSQL profile described in `POSTGRES_DEVELOPMENT.md`:
@@ -46,6 +54,7 @@ Production replaces development edges as follows:
 |---|---|
 | Private static bearer files | OIDC for users; implemented TLS 1.3 mTLS for workers, brokers, and discovery controllers with approved PKI/SPIFFE lifecycle |
 | Evaluation OIDC client secret, in-memory login intent and token custody | Approved OIDC/SAML client authentication plus durable protected intent/token custody, provider lifecycle, HA/recovery and immutable audit correlation |
+| Synthetic React overview and standalone Vite/Storybook outputs | Matched signed `pqcscan-web` Go-BFF/static-asset artifact with approved identity, strict headers/cache policy, compatibility gate and independently qualified deployment profile |
 | Loopback HTTP and mutually UID/GID-authenticated Unix socket | Same-host dedicated-UID Unix peer credentials, or authenticated encrypted service transport with workload identity and network policy across hosts |
 | Development file signing | Approved purpose-specific KMS/HSM/Vault/platform custody; GitHub App AWS mode uses sign-only imported KMS at runtime plus separately approved import/escrow |
 | Stdout/test audit | Durable append-only centralized audit with alerting and retention |

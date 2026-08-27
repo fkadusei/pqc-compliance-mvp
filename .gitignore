@@ -19,3 +19,9 @@
 *.tfstate.*
 *.tfplan
 terraform.tfvars
+/web/node_modules/
+/web/**/node_modules/
+/web/dist/
+/web/storybook-static/
+/web/coverage/
+/web/.cache/

@@ -1,0 +1,60 @@
+@layer components {
+  .button {
+    min-height: 2.6rem;
+    border: var(--pqc-border-width) solid transparent;
+    border-radius: var(--pqc-radius-sm);
+    padding: 0.6rem 0.9rem;
+    font: 700 0.86rem/1 var(--pqc-font-sans);
+    cursor: pointer;
+    transition: background 120ms ease, border-color 120ms ease, transform 120ms ease;
+  }
+
+  .button[data-focus-visible] {
+    outline: 3px solid var(--pqc-focus);
+    outline-offset: 2px;
+  }
+
+  .button[data-pressed] { transform: translateY(1px); }
+  .primary { background: var(--pqc-accent); color: var(--pqc-accent-text); }
+  .primary[data-hovered] { background: var(--pqc-accent-strong); }
+  .quiet { color: var(--pqc-text); background: transparent; border-color: var(--pqc-border); }
+  .quiet[data-hovered] { background: var(--pqc-surface-subtle); }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    width: max-content;
+    border: var(--pqc-border-width) solid;
+    border-radius: 999px;
+    padding: 0.3rem 0.55rem;
+    font: 650 0.72rem/1.1 var(--pqc-font-sans);
+    white-space: nowrap;
+  }
+
+  .symbol {
+    display: inline-grid;
+    width: 1rem;
+    height: 1rem;
+    place-items: center;
+    border: 1px solid currentColor;
+    border-radius: 50%;
+    font-size: 0.65rem;
+  }
+
+  .critical { color: var(--pqc-status-red-text); background: var(--pqc-status-red-bg); border-color: var(--pqc-status-red-border); }
+  .transition { color: var(--pqc-status-yellow-text); background: var(--pqc-status-yellow-bg); border-color: var(--pqc-status-yellow-border); }
+  .ready { color: var(--pqc-status-green-text); background: var(--pqc-status-green-bg); border-color: var(--pqc-status-green-border); }
+  .review { color: var(--pqc-status-gray-text); background: var(--pqc-status-gray-bg); border-color: var(--pqc-status-gray-border); }
+
+  .surface {
+    border: var(--pqc-border-width) solid var(--pqc-border);
+    border-radius: var(--pqc-radius-lg);
+    background: var(--pqc-surface-raised);
+    box-shadow: var(--pqc-shadow-card);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button { transition: none; }
+}

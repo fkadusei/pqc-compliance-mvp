@@ -1,0 +1,88 @@
+@layer reset, tokens, base, components, utilities;
+
+@layer tokens {
+  :root {
+    color-scheme: light dark;
+    --pqc-font-sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --pqc-font-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+    --pqc-space-1: 0.25rem;
+    --pqc-space-2: 0.5rem;
+    --pqc-space-3: 0.75rem;
+    --pqc-space-4: 1rem;
+    --pqc-space-5: 1.5rem;
+    --pqc-space-6: 2rem;
+    --pqc-space-7: 3rem;
+    --pqc-radius-sm: 0.5rem;
+    --pqc-radius-md: 0.8rem;
+    --pqc-radius-lg: 1.15rem;
+    --pqc-border-width: 1px;
+    --pqc-shadow-card: 0 18px 45px rgb(2 8 23 / 0.14);
+    --pqc-focus: #2f70d0;
+    --pqc-bg: #f2f5f8;
+    --pqc-surface: #ffffff;
+    --pqc-surface-raised: #ffffff;
+    --pqc-surface-subtle: #e9eef3;
+    --pqc-text: #142033;
+    --pqc-text-muted: #52637a;
+    --pqc-border: #ccd6e1;
+    --pqc-accent: #155e75;
+    --pqc-accent-strong: #0e4a5c;
+    --pqc-accent-text: #ffffff;
+    --pqc-nav: #0a1728;
+    --pqc-nav-raised: #10243c;
+    --pqc-nav-text: #eff7ff;
+    --pqc-status-red-bg: #fce8ea;
+    --pqc-status-red-text: #8d1723;
+    --pqc-status-red-border: #dc7f88;
+    --pqc-status-yellow-bg: #fff5d8;
+    --pqc-status-yellow-text: #714d00;
+    --pqc-status-yellow-border: #d7ad3d;
+    --pqc-status-green-bg: #e1f6eb;
+    --pqc-status-green-text: #145b36;
+    --pqc-status-green-border: #6cb68d;
+    --pqc-status-gray-bg: #e9eef3;
+    --pqc-status-gray-text: #43546a;
+    --pqc-status-gray-border: #9aa8b8;
+  }
+
+  [data-theme="dark"] {
+    --pqc-focus: #7ac7ff;
+    --pqc-bg: #07111f;
+    --pqc-surface: #0d1b2d;
+    --pqc-surface-raised: #11233a;
+    --pqc-surface-subtle: #172b44;
+    --pqc-text: #eef6ff;
+    --pqc-text-muted: #a9bad0;
+    --pqc-border: #2d4865;
+    --pqc-accent: #4dd6d0;
+    --pqc-accent-strong: #8ce8e3;
+    --pqc-accent-text: #051421;
+    --pqc-nav: #050d18;
+    --pqc-nav-raised: #0b1b2e;
+    --pqc-nav-text: #eff7ff;
+    --pqc-status-red-bg: #35171c;
+    --pqc-status-red-text: #ffb0b8;
+    --pqc-status-red-border: #9d4650;
+    --pqc-status-yellow-bg: #322711;
+    --pqc-status-yellow-text: #f9d77a;
+    --pqc-status-yellow-border: #896d29;
+    --pqc-status-green-bg: #102c21;
+    --pqc-status-green-text: #91e1b5;
+    --pqc-status-green-border: #3f805d;
+    --pqc-status-gray-bg: #1b2a3b;
+    --pqc-status-gray-text: #c1ccda;
+    --pqc-status-gray-border: #61738a;
+    --pqc-shadow-card: 0 18px 50px rgb(0 0 0 / 0.28);
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --pqc-border-width: 2px;
+    --pqc-focus: #005fcc;
+  }
+
+  [data-theme="dark"] {
+    --pqc-focus: #9cddff;
+  }
+}
