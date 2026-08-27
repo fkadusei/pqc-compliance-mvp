@@ -6,12 +6,16 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"io"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/example/pqcscan/internal/controlplane"
+	"github.com/example/pqcscan/internal/execution"
 	"github.com/example/pqcscan/internal/storage/postgres"
 	"github.com/example/pqcscan/internal/webaccess"
 	_ "github.com/jackc/pgx/v5/stdlib"
@@ -41,9 +45,37 @@ func TestPostgresOIDCBFFLifecycle(t *testing.T) {
 	if err := store.UpsertOrganization(ctx, postgres.Organization{ID: organizationID, Name: "Web BFF Integration"}); err != nil {
 		t.Fatal(err)
 	}
+	asset := execution.AssetContext{ID: "payments-api", Name: "Payments API", Type: "repository", Platform: "GitHub",
+		Owner: execution.OwnerSnapshot{DirectoryID: "user-002", Name: "Alex Morgan", Email: "alex@example.com", Team: "Payments"}}
+	if err := store.UpsertAsset(ctx, organizationID, "admin-001", asset); err != nil {
+		t.Fatal(err)
+	}
+	adminToken := strings.Repeat("a", 40)
+	authenticator, err := controlplane.NewStaticAuthenticator([]controlplane.StaticCredential{{Token: adminToken, Principal: controlplane.Principal{
+		OrganizationID: organizationID, Subject: "admin-001", Type: controlplane.PrincipalUser, Roles: []string{controlplane.RoleOrganizationAdmin},
+	}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC().Truncate(time.Millisecond)
+	controlPlane, err := controlplane.NewServer(controlplane.Config{Authenticator: authenticator, Store: store, Clock: func() time.Time { return now },
+		Compatibility: execution.CompatibilityPolicy{ResultSchemaVersions: []string{execution.ResultSchemaVersion}, ReportSchemaVersions: []string{"1.4.0"}, RunnerVersions: []string{"0.45.0"}, MaxClockSkew: 30 * time.Second}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	upstreamServer := httptest.NewTLSServer(controlPlane)
+	defer upstreamServer.Close()
+	upstreamClient := upstreamServer.Client()
+	upstreamClient.Timeout = 5 * time.Second
+	credential, _ := webaccess.NewSensitiveValue(adminToken)
+	dashboardReader, err := NewEvaluationDashboardReader(EvaluationDashboardReaderConfig{OrganizationID: organizationID,
+		BaseURL: upstreamServer.URL, Credential: credential}, upstreamClient)
+	if err != nil {
+		t.Fatal(err)
+	}
 	principal := webaccess.GovernedPrincipal{OrganizationID: organizationID, Subject: "user-001",
 		Roles: []webaccess.Role{webaccess.RoleSecurityAnalyst}, RevocationVersion: 1}
-	harness := newHarnessWithBackend(t, webaccess.ModeEvaluation, store, principal)
+	harness := newHarnessWithReader(t, webaccess.ModeEvaluation, store, principal, dashboardReader)
 	sessionCookie, csrfCookie, _, _ := harness.login(t)
 
 	sessionRequest, _ := http.NewRequest(http.MethodGet, harness.server.URL+SessionPath, nil)
@@ -55,6 +87,22 @@ func TestPostgresOIDCBFFLifecycle(t *testing.T) {
 	response.Body.Close()
 	if response.StatusCode != http.StatusOK {
 		t.Fatalf("session status=%d", response.StatusCode)
+	}
+	for path, fragment := range map[string]string{
+		"/v1/dashboard/portfolio-summary":   `"total_assets":1`,
+		"/v1/dashboard/assets/payments-api": `"email":"alex@example.com"`,
+	} {
+		request, _ := http.NewRequest(http.MethodGet, harness.server.URL+path, nil)
+		request.AddCookie(sessionCookie)
+		response, err := harness.client.Do(request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, _ := io.ReadAll(response.Body)
+		response.Body.Close()
+		if response.StatusCode != http.StatusOK || !strings.Contains(string(body), fragment) {
+			t.Fatalf("path=%s status=%d body=%s", path, response.StatusCode, body)
+		}
 	}
 
 	logout, _ := http.NewRequest(http.MethodPost, harness.server.URL+LogoutPath, nil)

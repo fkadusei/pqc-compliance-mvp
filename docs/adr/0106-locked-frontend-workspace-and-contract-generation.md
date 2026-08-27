@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted and built for `PQC-045A`. The workspace, synthetic overview, generated API types, accessible primitives, Storybook catalog and cloud-free tests are built. The browser application remains evaluation-only because it uses deterministic fixtures and is not served by a deployable matched BFF, connected to an approved identity provider or exercised against live tenant data.
+Accepted and built for `PQC-045A`. The workspace, synthetic overview, generated API types, accessible primitives, Storybook catalog and cloud-free tests are built. ADR 0107 now extends this foundation through mock/live repositories and a locally qualified evaluation BFF/control-plane/PostgreSQL read path. The browser application remains evaluation-only because no deployable matched BFF, approved identity/delegation profile or complete browser qualification exists.
 
 ## Context
 
@@ -23,7 +23,7 @@ Create an npm workspace under `web/` with one dashboard application and separate
 
 ### OpenAPI and client boundary
 
-`docs/openapi/dashboard-bff.openapi.json` is the first checked-in OpenAPI 3.1 browser contract. It exposes only current-session/logout and bounded portfolio-summary/asset-list operations. It uses the existing authoritative dashboard JSON schema for the asset page and drift-checks duplicated summary version/required fields.
+`docs/openapi/dashboard-bff.openapi.json` is the first checked-in OpenAPI 3.1 browser contract. ADR 0107 extends it through current-session/logout and bounded portfolio-summary, asset-list and asset-detail operations. It uses the existing authoritative dashboard JSON schemas for asset page/detail and drift-checks duplicated summary version/required fields.
 
 `openapi-typescript` generates immutable TypeScript types into `@pqcscan/api-client`; `openapi-fetch` creates a same-origin cookie client. The client derives its base from the browser origin, sends `credentials: same-origin`, and constructs no bearer or authorization header.
 
@@ -74,7 +74,7 @@ Rejected. No persistence is needed for the first scaffold; future device-only pr
 - PQCScan now has a reproducible, accessible and recognizable frontend foundation that can evolve without changing backend authority.
 - The OpenAPI contract becomes a reviewed compatibility boundary and generated output is drift-tested.
 - The shell is built and cloud-free tested but remains evaluation-only; it does not qualify live tenant data, authentication, browser security, accessibility conformance or deployment packaging.
-- `PQC-045B` can now replace synthetic fixtures with mocked then authenticated same-origin portfolio/detail reads without redesigning the workspace.
+- ADR 0107 uses the seam for mocked then authenticated same-origin portfolio/detail reads without redesigning the workspace.
 - The isolated TypeScript 5.9 generator compatibility boundary is explicit technical debt and cannot spread into application compilation.
 
 No new PQCScan product cryptographic algorithm or key-custody boundary is introduced.

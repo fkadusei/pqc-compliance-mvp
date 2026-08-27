@@ -2,6 +2,8 @@
 
 The future browser consumes this API only through the same-origin Go BFF selected by ADR 0104. Customer API gateways may provide edge controls but do not replace BFF session handling or control-plane tenant/role authorization. The browser never receives an OAuth/provider token or connects directly to PostgreSQL. See [Detailed Frontend Architecture](PQCSCAN_FRONTEND_ARCHITECTURE.html).
 
+ADR 0107 implements the first exact BFF read bridge for `GET /v1/dashboard/portfolio-summary`, `GET /v1/dashboard/assets` and `GET /v1/dashboard/assets/{asset_id}` only. It revalidates the browser session and role, reconstructs the closed query, and calls this API through a server-only organization-bound evaluation credential. No browser header/cookie is forwarded and no arbitrary control-plane route is proxied. Production delegated BFF identity remains required; the evaluation static credential cannot be selected in production mode.
+
 `GET /v1/dashboard/assets/{asset_id}/relationships` returns pages of at most 100 current direct edges with direction, catalog label, related asset, provenance confidence and validity; it excludes attributes and recursive traversal. `GET /v1/dashboard/audit` returns pages of at most 100 organization events with exact totals but no raw details or actor identifier.
 
 `GET /v1/dashboard/assets/{asset_id}/history` returns paginated immutable native/import evidence summaries in descending chronology. `GET /v1/dashboard/assets/{asset_id}/history/compare` requires exact baseline/current source kinds and IDs from that asset and is not limited to the first history page. Reversed chronology and missing/substituted entries fail closed; native/import comparisons return `NON_EQUIVALENT_ACQUISITION` and never claim comparable coverage.

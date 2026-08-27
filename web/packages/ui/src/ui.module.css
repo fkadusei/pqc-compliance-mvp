@@ -15,6 +15,7 @@
   }
 
   .button[data-pressed] { transform: translateY(1px); }
+  .button[data-disabled] { cursor: not-allowed; opacity: 0.55; transform: none; }
   .primary { background: var(--pqc-accent); color: var(--pqc-accent-text); }
   .primary[data-hovered] { background: var(--pqc-accent-strong); }
   .quiet { color: var(--pqc-text); background: transparent; border-color: var(--pqc-border); }
@@ -46,6 +47,7 @@
   .transition { color: var(--pqc-status-yellow-text); background: var(--pqc-status-yellow-bg); border-color: var(--pqc-status-yellow-border); }
   .ready { color: var(--pqc-status-green-text); background: var(--pqc-status-green-bg); border-color: var(--pqc-status-green-border); }
   .review { color: var(--pqc-status-gray-text); background: var(--pqc-status-gray-bg); border-color: var(--pqc-status-gray-border); }
+  .noEvidence { color: var(--pqc-text-muted); background: var(--pqc-surface-subtle); border-color: var(--pqc-border); }
 
   .surface {
     border: var(--pqc-border-width) solid var(--pqc-border);

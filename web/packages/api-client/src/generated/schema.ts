@@ -68,6 +68,22 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/v1/dashboard/assets/{asset_id}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get: operations["getDashboardAssetDetail"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -157,6 +173,57 @@ export interface components {
             }[];
             readonly next_cursor?: string;
         };
+        /** PQCScan dashboard asset detail */
+        readonly "dashboard-asset-detail.schema": {
+            /** @constant */
+            readonly schema_version: "1.0.0";
+            /** Format: date-time */
+            readonly snapshot_at: string;
+            readonly id: string;
+            readonly name: string;
+            /** @enum {unknown} */
+            readonly type: "repository" | "tls-endpoint";
+            readonly platform: string;
+            readonly owner: {
+                readonly name: string;
+                readonly email: string;
+                readonly team?: string;
+            };
+            /** Format: date-time */
+            readonly updated_at: string;
+            readonly latest_evidence?: {
+                /** @enum {unknown} */
+                readonly source_kind: "NATIVE_SIGNED_SCAN" | "EXTERNAL_EVIDENCE_IMPORT";
+                readonly evidence_id: string;
+                /** Format: date-time */
+                readonly observed_at: string;
+                /** @enum {unknown} */
+                readonly trust: "LEASE_BOUND_HYBRID_SIGNED" | "CUSTOMER_ATTESTED";
+                /** @enum {unknown} */
+                readonly visibility: "COMPLETE" | "PARTIAL";
+                readonly source_name?: string;
+                readonly source_version?: string;
+                readonly integration_id?: string;
+                readonly signature_profile?: string;
+                /** @enum {unknown} */
+                readonly pqc_status: "RED" | "YELLOW" | "GREEN" | "GRAY";
+                /** @enum {unknown} */
+                readonly classical_status: "RED" | "YELLOW" | "GREEN" | "GRAY";
+                /** @enum {unknown} */
+                readonly standards_status: "RED" | "YELLOW" | "GREEN" | "GRAY";
+                readonly coverage: {
+                    /** @enum {unknown} */
+                    readonly state: "COMPLETE" | "PARTIAL";
+                    readonly files_discovered: number;
+                    readonly files_scanned: number;
+                    readonly files_unsupported: number;
+                    readonly files_failed: number;
+                    readonly certificates_discovered: number;
+                    readonly certificates_analyzed: number;
+                    readonly certificates_failed: number;
+                };
+            };
+        };
     };
     responses: {
         /** @description Request rejected */
@@ -179,6 +246,15 @@ export interface components {
         };
         /** @description Authenticated principal is not authorized */
         readonly Forbidden: {
+            headers: {
+                readonly [name: string]: unknown;
+            };
+            content: {
+                readonly "application/json": components["schemas"]["ErrorBody"];
+            };
+        };
+        /** @description Governed asset was not found */
+        readonly NotFound: {
             headers: {
                 readonly [name: string]: unknown;
             };
@@ -311,6 +387,32 @@ export interface operations {
             readonly 401: components["responses"]["Unauthenticated"];
             readonly 403: components["responses"]["Forbidden"];
             readonly 409: components["responses"]["Conflict"];
+        };
+    };
+    readonly getDashboardAssetDetail: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly asset_id: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Current asset detail and latest authoritative evidence */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["dashboard-asset-detail.schema"];
+                };
+            };
+            readonly 400: components["responses"]["InvalidRequest"];
+            readonly 401: components["responses"]["Unauthenticated"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
         };
     };
 }

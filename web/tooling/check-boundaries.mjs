@@ -27,13 +27,16 @@ for (const file of walk(sourceRoots)) {
   }
 }
 
+const rootPackage = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
 for (const file of [join(root, "package.json"), ...walk(sourceRoots).filter((name) => name.endsWith("package.json"))]) {
   const pkg = JSON.parse(readFileSync(file, "utf8"));
+  if (typeof pkg.name === "string" && pkg.name.startsWith("@pqcscan/") && pkg.version !== rootPackage.version) failures.push(`${relative(root, file)}: workspace version differs from root ${rootPackage.version}`);
   for (const section of ["dependencies", "devDependencies", "peerDependencies"]) {
     for (const [name, version] of Object.entries(pkg[section] ?? {})) {
       if (typeof version !== "string" || !/^\d+\.\d+\.\d+$/u.test(version)) {
         failures.push(`${relative(root, file)}: ${section}.${name} is not an exact version`);
       }
+      if (name.startsWith("@pqcscan/") && version !== rootPackage.version) failures.push(`${relative(root, file)}: ${section}.${name} does not match workspace version ${rootPackage.version}`);
     }
   }
 }
@@ -50,6 +53,7 @@ const openapiSummary = openapi.components?.schemas?.PortfolioSummary;
 if (openapiSummary?.properties?.schema_version?.const !== summarySchema.properties?.schema_version?.const) failures.push("OpenAPI portfolio schema version drifted from the authoritative JSON schema");
 if (JSON.stringify(openapiSummary?.required) !== JSON.stringify(summarySchema.required)) failures.push("OpenAPI portfolio required fields drifted from the authoritative JSON schema");
 if (openapi.paths?.["/v1/dashboard/assets"]?.get?.responses?.["200"]?.content?.["application/json"]?.schema?.$ref !== "../schema/dashboard-asset-page.schema.json") failures.push("OpenAPI asset page no longer references the authoritative JSON schema");
+if (openapi.paths?.["/v1/dashboard/assets/{asset_id}"]?.get?.responses?.["200"]?.content?.["application/json"]?.schema?.$ref !== "../schema/dashboard-asset-detail.schema.json") failures.push("OpenAPI asset detail no longer references the authoritative JSON schema");
 
 if (failures.length > 0) {
   for (const failure of failures) console.error(failure);

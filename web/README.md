@@ -1,6 +1,6 @@
 # PQCScan frontend workspace
 
-This is the locked `PQC-045A` presentation foundation selected by ADR 0104. It is a static React application intended to be served by the future matched Go `pqcscan-web` artifact. The current overview uses deterministic synthetic fixtures and is evaluation only.
+This is the locked frontend foundation selected by ADRs 0104–0107. It is a static React application intended to be served by the future matched Go `pqcscan-web` artifact. Local development uses deterministic fixtures; production builds default to the authenticated same-origin repository. The current BFF/control-plane integration remains evaluation-only.
 
 ## Boundaries
 
@@ -8,6 +8,7 @@ This is the locked `PQC-045A` presentation foundation selected by ADR 0104. It i
 - RED, YELLOW, GREEN and GRAY are copied from server DTOs and mapped only to accessible text, symbol and color presentation.
 - Native signed scans, imported partial evidence and no evidence remain distinct.
 - No target-controlled HTML, remote modules/assets, service worker, evidence cache, persistent portfolio storage or browser authorization header is allowed.
+- Missing evidence remains a separate state and is never converted into GRAY by the browser.
 - Production Node.js is not introduced. Node 24 and npm 11 are build/test tools only.
 
 ## Workspace
@@ -21,3 +22,5 @@ This is the locked `PQC-045A` presentation foundation selected by ADR 0104. It i
 - `tooling`: dependency and browser-authority drift checks.
 
 The application is type-checked by TypeScript 6.0.3. The isolated OpenAPI generator currently uses TypeScript 5.9.3 because `openapi-typescript` 7.13.0 has not declared TypeScript 6 peer compatibility; generated output is checked into the repository and drift-checked. No peer-dependency override is used.
+
+Known styling concerns are tracked as `PQC-045C` and intentionally remain separate from authenticated data/authority work. The functional read path must stabilize before visual polish and visual-regression qualification.

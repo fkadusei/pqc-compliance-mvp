@@ -1,17 +1,21 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
+import type { DashboardRepository } from "@pqcscan/api-client";
+import { createFixtureDashboardRepository, type FixtureScenario } from "@pqcscan/test-fixtures";
 import { App } from "./App";
 
-function renderApp() {
-  return render(<MemoryRouter><App /></MemoryRouter>);
+function renderApp(scenario: FixtureScenario = "ready", route = "/", repository?: DashboardRepository) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  return render(<QueryClientProvider client={queryClient}><MemoryRouter initialEntries={[route]}><App repository={repository ?? createFixtureDashboardRepository({ scenario })} /></MemoryRouter></QueryClientProvider>);
 }
 
-describe("PQCScan dashboard foundation", () => {
-  it("renders the synthetic portfolio without hiding no-evidence or provenance", () => {
+describe("PQCScan authenticated read experience", () => {
+  it("renders the synthetic portfolio without hiding no-evidence or provenance", async () => {
     renderApp();
-    expect(screen.getByRole("heading", { level: 1, name: "Cryptographic posture" })).toBeVisible();
+    expect(await screen.findByRole("heading", { level: 1, name: "Cryptographic posture" })).toBeVisible();
     expect(screen.getByText("Synthetic organization")).toBeVisible();
     expect(screen.getAllByText("No evidence").length).toBeGreaterThan(0);
     expect(screen.getByText("Native signed scans")).toBeVisible();
@@ -20,22 +24,48 @@ describe("PQCScan dashboard foundation", () => {
     expect(screen.getByText("Never treated as GREEN")).toBeVisible();
   });
 
-  it("keeps PQC, classical and standards dimensions explicit", () => {
+  it("keeps PQC, classical and standards dimensions explicit", async () => {
     renderApp();
-    const table = screen.getByRole("table", { name: /representative synthetic cryptographic assets/i });
+    const table = await screen.findByRole("table", { name: /governed cryptographic assets/i });
     expect(table).toHaveTextContent("PQC");
     expect(table).toHaveTextContent("Classical");
     expect(table).toHaveTextContent("Standards");
     expect(table).toHaveTextContent("Imported evidence");
+    expect(screen.getAllByLabelText("No evidence available")).toHaveLength(3);
   });
 
-  it("supports an accessible in-memory theme change", async () => {
+  it("supports theme change and bounded next-page loading", async () => {
     const user = userEvent.setup();
     const { container } = renderApp();
+    await screen.findByRole("heading", { name: "Cryptographic posture" });
     const app = container.querySelector("[data-theme]");
     expect(app).toHaveAttribute("data-theme", "dark");
     await user.click(screen.getByRole("button", { name: "Switch to light theme" }));
     expect(app).toHaveAttribute("data-theme", "light");
-    expect(screen.getByRole("button", { name: "Switch to dark theme" })).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Load next page" }));
+    expect(await screen.findByText("Customer Portal")).toBeVisible();
+    expect(screen.getByText(/7 loaded across 2 bounded pages/)).toBeVisible();
+  });
+
+  it("navigates to bounded asset detail with ownership, posture and coverage", async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await user.click(await screen.findByRole("link", { name: "Payments API" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Payments API" })).toBeVisible();
+    expect(screen.getByText("payments-api@example.test")).toBeVisible();
+    expect(screen.getByRole("progressbar", { name: "Files analyzed" })).toHaveAttribute("value", "120");
+    expect(screen.getByText("Complete acquisition")).toBeVisible();
+  });
+
+  it("renders explicit empty, unavailable and expired-session states", async () => {
+    const empty = renderApp("empty");
+    expect(await screen.findByRole("heading", { name: "No governed assets" })).toBeVisible();
+    empty.unmount();
+    const unavailable = renderApp("unavailable");
+    expect(await screen.findByRole("heading", { name: "Dashboard unavailable" })).toBeVisible();
+    unavailable.unmount();
+    renderApp("unauthenticated");
+    expect(await screen.findByRole("heading", { name: "Your session is unavailable" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Sign in again" })).toHaveAttribute("href", "/auth/login?return_route=portfolio");
   });
 });
