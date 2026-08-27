@@ -1,36 +1,130 @@
-import type { PostureStatus } from "@pqcscan/frontend-policy";
+import { DashboardAPIError, type AssetDetail, type AssetPage, type AssetQuery, type BrowserSession, type DashboardRepository, type PortfolioSummary } from "@pqcscan/api-client";
 
-export interface PortfolioSummaryFixture {
-  readonly snapshotAt: string;
-  readonly totalAssets: number;
-  readonly source: { readonly native: number; readonly imported: number; readonly noEvidence: number };
-  readonly pqc: Readonly<Record<"red" | "yellow" | "green" | "gray" | "noEvidence", number>>;
+export type FixtureScenario = "ready" | "empty" | "unauthenticated" | "unavailable";
+
+export interface FixtureRepositoryOptions {
+  readonly scenario?: FixtureScenario;
 }
 
-export interface AssetFixture {
-  readonly id: string;
-  readonly name: string;
-  readonly type: "repository" | "tls-endpoint";
-  readonly platform: string;
-  readonly owner: { readonly name: string; readonly team: string };
-  readonly source: "NATIVE_SIGNED_SCAN" | "EXTERNAL_EVIDENCE_IMPORT" | "NO_EVIDENCE";
-  readonly observedAt?: string;
-  readonly pqc: PostureStatus;
-  readonly classical: PostureStatus;
-  readonly standards: PostureStatus;
-}
-
-export const portfolioSummary: PortfolioSummaryFixture = {
-  snapshotAt: "2026-08-27T09:30:00Z",
-  totalAssets: 1284,
-  source: { native: 1007, imported: 191, noEvidence: 86 },
-  pqc: { red: 217, yellow: 684, green: 124, gray: 173, noEvidence: 86 },
+export const fixtureSession: BrowserSession = {
+  authenticated: true,
+  organization_id: "northstar-defense-labs",
+  subject: "evaluation-admin",
+  roles: ["organization-admin"],
+  strength: "AAL2",
+  expires_at: "2026-08-27T17:30:00Z",
 };
 
-export const portfolioAssets: readonly AssetFixture[] = [
-  { id: "identity-service", name: "Identity Service", type: "repository", platform: "GitHub / Kubernetes", owner: { name: "Jordan Lee", team: "Identity" }, source: "NATIVE_SIGNED_SCAN", observedAt: "2026-08-27T08:42:00Z", pqc: "RED", classical: "GREEN", standards: "YELLOW" },
-  { id: "payments-api", name: "Payments API", type: "repository", platform: "GitHub / AWS", owner: { name: "Alex Morgan", team: "Payments" }, source: "NATIVE_SIGNED_SCAN", observedAt: "2026-08-27T08:14:00Z", pqc: "YELLOW", classical: "YELLOW", standards: "YELLOW" },
-  { id: "edge-tls", name: "Public Edge TLS", type: "tls-endpoint", platform: "External TLS", owner: { name: "Priya Shah", team: "Platform Security" }, source: "NATIVE_SIGNED_SCAN", observedAt: "2026-08-27T07:58:00Z", pqc: "YELLOW", classical: "GREEN", standards: "GREEN" },
-  { id: "treasury-batch", name: "Treasury Batch", type: "repository", platform: "Imported CMDB", owner: { name: "Morgan Chen", team: "Treasury" }, source: "EXTERNAL_EVIDENCE_IMPORT", observedAt: "2026-08-26T22:10:00Z", pqc: "GRAY", classical: "GRAY", standards: "GRAY" },
-  { id: "legacy-signing", name: "Legacy Signing Gateway", type: "repository", platform: "Windows Server", owner: { name: "Sam Rivera", team: "Core Infrastructure" }, source: "NO_EVIDENCE", pqc: "GRAY", classical: "GRAY", standards: "GRAY" },
+export const fixturePortfolioSummary: PortfolioSummary = {
+  schema_version: "1.0.0",
+  snapshot_at: "2026-08-27T09:30:00Z",
+  total_assets: 1284,
+  source: { native: 1007, imported: 191, no_evidence: 86 },
+  visibility: { complete: 1007, partial: 191, no_evidence: 86 },
+  pqc: { red: 217, yellow: 684, green: 124, gray: 173, no_evidence: 86 },
+  classical: { red: 91, yellow: 203, green: 731, gray: 173, no_evidence: 86 },
+  standards: { red: 146, yellow: 438, green: 441, gray: 173, no_evidence: 86 },
+};
+
+const assets: AssetPage["items"] = [
+  asset("identity-service", "Identity Service", "repository", "GitHub / Kubernetes", "Jordan Lee", "Identity", "2026-08-27T08:42:00Z", "NATIVE_SIGNED_SCAN", "RED", "GREEN", "YELLOW"),
+  asset("payments-api", "Payments API", "repository", "GitHub / AWS", "Alex Morgan", "Payments", "2026-08-27T08:14:00Z", "NATIVE_SIGNED_SCAN", "YELLOW", "YELLOW", "YELLOW"),
+  asset("edge-tls", "Public Edge TLS", "tls-endpoint", "External TLS", "Priya Shah", "Platform Security", "2026-08-27T07:58:00Z", "NATIVE_SIGNED_SCAN", "YELLOW", "GREEN", "GREEN"),
+  asset("treasury-batch", "Treasury Batch", "repository", "Imported CMDB", "Morgan Chen", "Treasury", "2026-08-26T22:10:00Z", "EXTERNAL_EVIDENCE_IMPORT", "GRAY", "GRAY", "GRAY"),
+  noEvidenceAsset("legacy-signing", "Legacy Signing Gateway", "repository", "Windows Server", "Sam Rivera", "Core Infrastructure"),
+  asset("customer-portal", "Customer Portal", "repository", "GitHub / Azure", "Taylor Brooks", "Digital Channels", "2026-08-26T21:48:00Z", "NATIVE_SIGNED_SCAN", "GREEN", "GREEN", "GREEN"),
+  asset("partner-tls", "Partner Exchange TLS", "tls-endpoint", "External TLS", "Avery Kim", "B2B Platform", "2026-08-26T20:32:00Z", "EXTERNAL_EVIDENCE_IMPORT", "GRAY", "YELLOW", "GRAY"),
 ] as const;
+
+export const fixtureAssetDetails: Readonly<Record<string, AssetDetail>> = Object.fromEntries(assets.map((item) => [item.id, detail(item)]));
+
+export function createFixtureDashboardRepository(options: FixtureRepositoryOptions = {}): DashboardRepository {
+  return new FixtureDashboardRepository(options.scenario ?? "ready");
+}
+
+class FixtureDashboardRepository implements DashboardRepository {
+  readonly mode = "fixture" as const;
+  readonly #scenario: FixtureScenario;
+
+  constructor(scenario: FixtureScenario) {
+    this.#scenario = scenario;
+  }
+
+  async getSession(signal?: AbortSignal): Promise<BrowserSession> {
+    this.#guard(signal);
+    if (this.#scenario === "unauthenticated") throw new DashboardAPIError(401, "unauthenticated");
+    return structuredClone(fixtureSession);
+  }
+
+  async getPortfolioSummary(signal?: AbortSignal): Promise<PortfolioSummary> {
+    this.#guard(signal);
+    if (this.#scenario === "empty") return emptySummary();
+    return structuredClone(fixturePortfolioSummary);
+  }
+
+  async listAssets(query: AssetQuery, signal?: AbortSignal): Promise<AssetPage> {
+    this.#guard(signal);
+    if (this.#scenario === "empty") return { schema_version: "1.1.0", snapshot_at: fixturePortfolioSummary.snapshot_at, items: [] };
+    const filtered = assets.filter((item) => matches(item, query));
+    const offset = query.cursor === undefined ? 0 : query.cursor === "fixture-page-2" ? 5 : -1;
+    if (offset < 0) throw new DashboardAPIError(400, "invalid_cursor");
+    const limit = query.limit ?? 5;
+    const page = filtered.slice(offset, offset + limit);
+    const next = offset + limit < filtered.length ? "fixture-page-2" : undefined;
+    const result: AssetPage = { schema_version: "1.1.0", snapshot_at: fixturePortfolioSummary.snapshot_at, items: page };
+    return structuredClone(next === undefined ? result : { ...result, next_cursor: next });
+  }
+
+  async getAssetDetail(assetID: string, signal?: AbortSignal): Promise<AssetDetail> {
+    this.#guard(signal);
+    const value = fixtureAssetDetails[assetID];
+    if (value === undefined || this.#scenario === "empty") throw new DashboardAPIError(404, "not_found");
+    return structuredClone(value);
+  }
+
+  #guard(signal?: AbortSignal): void {
+    if (signal?.aborted === true) throw new DashboardAPIError(0, "request_cancelled");
+    if (this.#scenario === "unavailable") throw new DashboardAPIError(503, "dashboard_unavailable");
+  }
+}
+
+function asset(id: string, name: string, type: "repository" | "tls-endpoint", platform: string, ownerName: string, ownerTeam: string,
+  observedAt: string, source: "NATIVE_SIGNED_SCAN" | "EXTERNAL_EVIDENCE_IMPORT", pqc: "RED" | "YELLOW" | "GREEN" | "GRAY",
+  classical: "RED" | "YELLOW" | "GREEN" | "GRAY", standards: "RED" | "YELLOW" | "GREEN" | "GRAY"): AssetPage["items"][number] {
+  const imported = source === "EXTERNAL_EVIDENCE_IMPORT";
+  return { id, name, type, platform, owner: { name: ownerName, team: ownerTeam }, updated_at: observedAt,
+    latest_evidence: { source_kind: source, observed_at: observedAt, trust: imported ? "CUSTOMER_ATTESTED" : "LEASE_BOUND_HYBRID_SIGNED",
+      visibility: imported ? "PARTIAL" : "COMPLETE", pqc_status: pqc, classical_status: classical, standards_status: standards } };
+}
+
+function noEvidenceAsset(id: string, name: string, type: "repository" | "tls-endpoint", platform: string, ownerName: string, ownerTeam: string): AssetPage["items"][number] {
+  return { id, name, type, platform, owner: { name: ownerName, team: ownerTeam }, updated_at: "2026-08-20T12:00:00Z" };
+}
+
+function detail(item: AssetPage["items"][number]): AssetDetail {
+  const base: AssetDetail = { schema_version: "1.0.0", snapshot_at: fixturePortfolioSummary.snapshot_at, id: item.id, name: item.name,
+    type: item.type, platform: item.platform, owner: { name: item.owner.name, email: `${item.id}@example.test`, ...(item.owner.team === undefined ? {} : { team: item.owner.team }) }, updated_at: item.updated_at };
+  if (item.latest_evidence === undefined) return base;
+  return { ...base, latest_evidence: { ...item.latest_evidence, evidence_id: `fixture-${item.id}`, source_name: item.latest_evidence.source_kind === "NATIVE_SIGNED_SCAN" ? "PQCScan" : "Synthetic CMDB",
+    source_version: "fixture-1", ...(item.latest_evidence.source_kind === "NATIVE_SIGNED_SCAN" ? { signature_profile: "ML-DSA-65+Ed25519-v1" } : { integration_id: "fixture-import" }),
+    coverage: { state: item.latest_evidence.visibility, files_discovered: 120, files_scanned: item.latest_evidence.visibility === "COMPLETE" ? 120 : 84,
+      files_unsupported: item.latest_evidence.visibility === "COMPLETE" ? 0 : 36, files_failed: 0, certificates_discovered: 3, certificates_analyzed: 3, certificates_failed: 0 } } };
+}
+
+function matches(item: AssetPage["items"][number], query: AssetQuery): boolean {
+  if (query.type !== undefined && item.type !== query.type) return false;
+  if (query.platform !== undefined && item.platform !== query.platform) return false;
+  if (query.owner_team !== undefined && item.owner.team !== query.owner_team) return false;
+  if (query.source_kind !== undefined && item.latest_evidence?.source_kind !== query.source_kind) return false;
+  if (query.pqc_status !== undefined && item.latest_evidence?.pqc_status !== query.pqc_status) return false;
+  if (query.classical_status !== undefined && item.latest_evidence?.classical_status !== query.classical_status) return false;
+  if (query.standards_status !== undefined && item.latest_evidence?.standards_status !== query.standards_status) return false;
+  return true;
+}
+
+function emptySummary(): PortfolioSummary {
+  const status = { red: 0, yellow: 0, green: 0, gray: 0, no_evidence: 0 } as const;
+  return { schema_version: "1.0.0", snapshot_at: fixturePortfolioSummary.snapshot_at, total_assets: 0,
+    source: { native: 0, imported: 0, no_evidence: 0 }, visibility: { complete: 0, partial: 0, no_evidence: 0 },
+    pqc: status, classical: status, standards: status };
+}

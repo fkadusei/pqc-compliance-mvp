@@ -4,7 +4,7 @@
 
 Accepted as the architecture for `PQC-042` and the governing input to `PQC-043` through `PQC-050`.
 
-This ADR began as a decision, not an implementation or production-qualification claim. `PQC-043A` builds the provider-neutral `internal/webaccess` contract; `PQC-043B1/B2` plus ADR 0105 locally qualify forced-RLS safe session/CSRF metadata and the first strict OIDC code/PKCE/JWKS BFF handler through explicitly selected evaluation intent/token custody; and `PQC-045A` plus ADR 0106 build the locked frontend workspace, synthetic overview, generated client, design tokens, primitives, fixtures and CI gates. No authenticated live-tenant frontend, deployable BFF executable/image, production identity/client-auth custody, durable production intent/token custody, trusted-proxy HTTP adapter, signed web artifact or production gateway integration is qualified yet.
+This ADR began as a decision, not an implementation or production-qualification claim. `PQC-043A` builds the provider-neutral `internal/webaccess` contract; `PQC-043B1/B2` plus ADR 0105 locally qualify forced-RLS safe session/CSRF metadata and the first strict OIDC code/PKCE/JWKS BFF handler; `PQC-045A` plus ADR 0106 build the locked frontend foundation; and `PQC-045B` plus ADR 0107 locally qualify evaluation session-to-BFF-to-control-plane/PostgreSQL portfolio/detail reads. No production live-tenant frontend, deployable BFF executable/image, delegated production identity/client-auth custody, durable production intent/token custody, trusted-proxy HTTP adapter, signed web artifact or production gateway integration is qualified yet.
 
 ## Context
 
@@ -236,7 +236,7 @@ Rejected until demonstrated need. PostgreSQL remains the first hosted system of 
 1. `PQC-043A`: strict provider-neutral BFF/session/gateway contracts, threat model, crypto-agility registrations and cloud-free tests.
 2. `PQC-043B`: PostgreSQL session metadata, OIDC adapter, custody seam, logout/revocation and local qualification. The `B1/B2` evaluation path is complete under ADR 0105; production adapters/qualification remain separate.
 3. `PQC-045A`: locked frontend workspace, OpenAPI generation, design tokens, React Aria primitives, deterministic fixtures and Storybook. Built/cloud-free tested under ADR 0106; authenticated data remains next.
-4. `PQC-045B`: read-only portfolio and asset detail against mock then real authenticated APIs.
+4. `PQC-045B`: read-only portfolio and asset detail against mock then real authenticated APIs. Locally qualified under ADR 0107 with evaluation identities; production delegated identity remains open.
 5. `PQC-047`–`PQC-050`: provenance/context, security gates, complete test system, signed multi-profile packaging and live qualification.
 
 Each slice must keep source version, schemas, status, traceability, threats, TODOs, validation evidence and current architecture synchronized. No planned contract is called built before executable tests exist.

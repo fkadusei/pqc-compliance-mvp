@@ -33,6 +33,8 @@ make test-frontend
 
 This installs the exact Node 24/npm lockfile, checks OpenAPI generation drift, TypeScript, unit/component/contract behavior and browser-authority boundaries, builds the dashboard and Storybook, and audits production dependencies. It uses no IdP, live BFF, customer record, remote asset or hosted deployment. A successful frontend build is not authenticated-browser or production qualification.
 
+`PQC-045B` additionally qualifies the exact evaluation read composition against Docker PostgreSQL: browser-shaped session, BFF role/query allowlist, server-only organization-bound static credential, authenticated control-plane API and forced-RLS summary/detail reads. That credential and adapter are evaluation-only. Production must replace them with approved delegated service identity without changing the browser repository or control-plane authority.
+
 ## Local integration profile — real PostgreSQL in Docker
 
 Use only the localhost Docker PostgreSQL profile described in `POSTGRES_DEVELOPMENT.md`:

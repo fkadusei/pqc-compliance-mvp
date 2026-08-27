@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "PQCScan browser BFF API",
-    "version": "0.44.0",
+    "version": "0.45.0",
     "description": "Bounded same-origin browser contract. Server responses remain authoritative for tenant, roles, posture, coverage and provenance."
   },
   "servers": [{"url": "/"}],
@@ -60,6 +60,19 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "409": {"$ref": "#/components/responses/Conflict"}
+        }
+      }
+    },
+    "/v1/dashboard/assets/{asset_id}": {
+      "get": {
+        "operationId": "getDashboardAssetDetail",
+        "parameters": [{"name": "asset_id", "in": "path", "required": true, "schema": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"}}],
+        "responses": {
+          "200": {"description": "Current asset detail and latest authoritative evidence", "content": {"application/json": {"schema": {"$ref": "../schema/dashboard-asset-detail.schema.json"}}}},
+          "400": {"$ref": "#/components/responses/InvalidRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"}
         }
       }
     }
@@ -137,6 +150,7 @@
       "InvalidRequest": {"description": "Request rejected", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorBody"}}}},
       "Unauthenticated": {"description": "No usable browser session", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorBody"}}}},
       "Forbidden": {"description": "Authenticated principal is not authorized", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorBody"}}}},
+      "NotFound": {"description": "Governed asset was not found", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorBody"}}}},
       "Conflict": {"description": "Bound snapshot is stale", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorBody"}}}},
       "Unavailable": {"description": "Required dependency unavailable", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorBody"}}}}
     }

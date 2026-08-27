@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -217,6 +218,72 @@ func TestBFFClosesRoleChangeDuplicateCookiesAndIdentityHeaders(t *testing.T) {
 	}
 }
 
+func TestBFFDashboardReadsRequireSessionRoleAndStrictQuery(t *testing.T) {
+	reader := &fakeDashboardReader{}
+	principal := webaccess.GovernedPrincipal{OrganizationID: "org-001", Subject: "user-001", Roles: []webaccess.Role{webaccess.RoleSecurityAnalyst}, RevocationVersion: 1}
+	harness := newHarnessWithReader(t, webaccess.ModeEvaluation, newMemorySessions(), principal, reader)
+	sessionCookie, _, _, _ := harness.login(t)
+
+	request, _ := http.NewRequest(http.MethodGet, harness.server.URL+"/v1/dashboard/portfolio-summary", nil)
+	request.AddCookie(sessionCookie)
+	response, err := harness.client.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(response.Body)
+	response.Body.Close()
+	if response.StatusCode != http.StatusOK || !strings.Contains(string(body), `"total_assets":1`) || reader.calls.Load() != 1 || reader.last.Operation != DashboardPortfolioSummary {
+		t.Fatalf("status=%d body=%s calls=%d request=%+v", response.StatusCode, body, reader.calls.Load(), reader.last)
+	}
+
+	badQuery, _ := http.NewRequest(http.MethodGet, harness.server.URL+"/v1/dashboard/assets?limit=25&limit=50", nil)
+	badQuery.AddCookie(sessionCookie)
+	response, _ = harness.client.Do(badQuery)
+	response.Body.Close()
+	if response.StatusCode != http.StatusBadRequest || reader.calls.Load() != 1 {
+		t.Fatalf("bad query status=%d calls=%d", response.StatusCode, reader.calls.Load())
+	}
+
+	detail, _ := http.NewRequest(http.MethodGet, harness.server.URL+"/v1/dashboard/assets/asset-001", nil)
+	detail.AddCookie(sessionCookie)
+	response, _ = harness.client.Do(detail)
+	response.Body.Close()
+	if response.StatusCode != http.StatusOK || reader.last.Operation != DashboardAssetDetail || reader.last.AssetID != "asset-001" {
+		t.Fatalf("detail status=%d request=%+v", response.StatusCode, reader.last)
+	}
+}
+
+func TestBFFDashboardRoleScopeClosesBeforeUpstream(t *testing.T) {
+	reader := &fakeDashboardReader{}
+	operator := webaccess.GovernedPrincipal{OrganizationID: "org-001", Subject: "operator-001", Roles: []webaccess.Role{webaccess.RolePlatformOperator}, RevocationVersion: 1}
+	harness := newHarnessWithReader(t, webaccess.ModeEvaluation, newMemorySessions(), operator, reader)
+	sessionCookie, _, _, _ := harness.login(t)
+	request, _ := http.NewRequest(http.MethodGet, harness.server.URL+"/v1/dashboard/assets", nil)
+	request.AddCookie(sessionCookie)
+	response, _ := harness.client.Do(request)
+	response.Body.Close()
+	if response.StatusCode != http.StatusForbidden || reader.calls.Load() != 0 {
+		t.Fatalf("operator status=%d calls=%d", response.StatusCode, reader.calls.Load())
+	}
+
+	executiveReader := &fakeDashboardReader{}
+	executive := webaccess.GovernedPrincipal{OrganizationID: "org-001", Subject: "executive-001", Roles: []webaccess.Role{webaccess.RoleExecutiveViewer}, RevocationVersion: 1}
+	executiveHarness := newHarnessWithReader(t, webaccess.ModeEvaluation, newMemorySessions(), executive, executiveReader)
+	executiveCookie, _, _, _ := executiveHarness.login(t)
+	for path, want := range map[string]int{"/v1/dashboard/portfolio-summary": http.StatusOK, "/v1/dashboard/assets": http.StatusForbidden} {
+		request, _ := http.NewRequest(http.MethodGet, executiveHarness.server.URL+path, nil)
+		request.AddCookie(executiveCookie)
+		response, _ := executiveHarness.client.Do(request)
+		response.Body.Close()
+		if response.StatusCode != want {
+			t.Fatalf("path=%s status=%d want=%d", path, response.StatusCode, want)
+		}
+	}
+	if executiveReader.calls.Load() != 1 {
+		t.Fatalf("executive upstream calls=%d", executiveReader.calls.Load())
+	}
+}
+
 func TestBFFProductionModeCannotUseEvaluationAdapters(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Microsecond)
 	provider := &fakeProvider{now: func() time.Time { return now }}
@@ -243,6 +310,31 @@ type testHarness struct {
 	principals *principals
 }
 
+type fakeDashboardReader struct {
+	calls atomic.Int32
+	last  DashboardReadRequest
+}
+
+func (*fakeDashboardReader) Descriptor() webaccess.AdapterDescriptor {
+	return webaccess.AdapterDescriptor{Name: "evaluation-dashboard", Class: webaccess.ClassEvaluation}
+}
+
+func (reader *fakeDashboardReader) Read(_ context.Context, principal webaccess.GovernedPrincipal, request DashboardReadRequest) (DashboardReadResponse, error) {
+	if principal.OrganizationID != request.OrganizationID {
+		return DashboardReadResponse{}, webaccess.ErrForbidden
+	}
+	reader.calls.Add(1)
+	reader.last = request
+	body := []byte(`{"items":[]}`)
+	if request.Operation == DashboardPortfolioSummary {
+		body = []byte(`{"total_assets":1}`)
+	}
+	if request.Operation == DashboardAssetDetail {
+		body = []byte(`{"id":"` + request.AssetID + `"}`)
+	}
+	return DashboardReadResponse{StatusCode: http.StatusOK, Body: body}, nil
+}
+
 type sessionBackend interface {
 	webaccess.SessionStore
 	webaccess.SessionLocator
@@ -255,6 +347,10 @@ func newHarness(t *testing.T, mode webaccess.DeploymentMode) testHarness {
 }
 
 func newHarnessWithBackend(t *testing.T, mode webaccess.DeploymentMode, sessions sessionBackend, governed webaccess.GovernedPrincipal) testHarness {
+	return newHarnessWithReader(t, mode, sessions, governed, nil)
+}
+
+func newHarnessWithReader(t *testing.T, mode webaccess.DeploymentMode, sessions sessionBackend, governed webaccess.GovernedPrincipal, reader DashboardReader) testHarness {
 	t.Helper()
 	now := func() time.Time { return time.Now().UTC().Truncate(time.Microsecond) }
 	provider := &fakeProvider{now: now}
@@ -269,9 +365,14 @@ func newHarnessWithBackend(t *testing.T, mode webaccess.DeploymentMode, sessions
 		ProviderName: "evaluation-oidc", CustodyName: custodymemory.AdapterName, IntentStoreName: intentmemory.AdapterName,
 		DefaultReturnRoute: "portfolio", ReturnRoutes: map[string]string{"portfolio": "/app"}, IntentTTL: 5 * time.Minute,
 		SessionPolicy: webaccess.SessionPolicy{IdleTTL: 30 * time.Minute, AbsoluteTTL: 8 * time.Hour}}
-	handler, err := New(config, Dependencies{Providers: []webaccess.IdentityProvider{provider}, Custodies: []webaccess.TokenCustody{custody},
+	dependencies := Dependencies{Providers: []webaccess.IdentityProvider{provider}, Custodies: []webaccess.TokenCustody{custody},
 		IntentStores: []webaccess.AuthenticationIntentStore{intents}, Sessions: sessions, SessionLocator: sessions, Governance: principal,
-		SessionAuthority: principal, Now: now})
+		SessionAuthority: principal, Now: now}
+	if reader != nil {
+		config.DashboardReaderName = reader.Descriptor().Name
+		dependencies.DashboardReaders = []DashboardReader{reader}
+	}
+	handler, err := New(config, dependencies)
 	if err != nil {
 		t.Fatal(err)
 	}

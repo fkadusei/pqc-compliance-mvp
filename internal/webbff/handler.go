@@ -29,22 +29,24 @@ const (
 )
 
 type Config struct {
-	Mode               webaccess.DeploymentMode
-	PublicOrigin       string
-	GatewayPolicy      webaccess.GatewayPolicy
-	ProviderName       string
-	CustodyName        string
-	IntentStoreName    string
-	DefaultReturnRoute string
-	ReturnRoutes       map[string]string
-	IntentTTL          time.Duration
-	SessionPolicy      webaccess.SessionPolicy
+	Mode                webaccess.DeploymentMode
+	PublicOrigin        string
+	GatewayPolicy       webaccess.GatewayPolicy
+	ProviderName        string
+	CustodyName         string
+	IntentStoreName     string
+	DashboardReaderName string
+	DefaultReturnRoute  string
+	ReturnRoutes        map[string]string
+	IntentTTL           time.Duration
+	SessionPolicy       webaccess.SessionPolicy
 }
 
 type Dependencies struct {
 	Providers        []webaccess.IdentityProvider
 	Custodies        []webaccess.TokenCustody
 	IntentStores     []webaccess.AuthenticationIntentStore
+	DashboardReaders []DashboardReader
 	Sessions         webaccess.SessionStore
 	SessionLocator   webaccess.SessionLocator
 	Governance       webaccess.GovernanceResolver
@@ -57,6 +59,7 @@ type Handler struct {
 	provider         webaccess.IdentityProvider
 	custody          webaccess.TokenCustody
 	intents          webaccess.AuthenticationIntentStore
+	dashboard        DashboardReader
 	sessions         webaccess.SessionStore
 	locator          webaccess.SessionLocator
 	governance       webaccess.GovernanceResolver
@@ -81,7 +84,18 @@ func New(config Config, dependencies Dependencies) (*Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Handler{config: cloneConfig(config), provider: provider, custody: custody, intents: intents, sessions: dependencies.Sessions,
+	var dashboard DashboardReader
+	if config.DashboardReaderName == "" {
+		if len(dependencies.DashboardReaders) != 0 {
+			return nil, webaccess.ErrInvalidContract
+		}
+	} else {
+		dashboard, err = SelectDashboardReader(config.DashboardReaderName, config.Mode, dependencies.DashboardReaders)
+		if err != nil {
+			return nil, err
+		}
+	}
+	return &Handler{config: cloneConfig(config), provider: provider, custody: custody, intents: intents, dashboard: dashboard, sessions: dependencies.Sessions,
 		locator: dependencies.SessionLocator, governance: dependencies.Governance, sessionAuthority: dependencies.SessionAuthority, now: dependencies.Now}, nil
 }
 
@@ -105,7 +119,9 @@ func (handler *Handler) ServeHTTP(writer http.ResponseWriter, request *http.Requ
 	case LogoutPath:
 		handler.logout(writer, request)
 	default:
-		writeError(writer, http.StatusNotFound, "not_found")
+		if !handler.dashboardRead(writer, request) {
+			writeError(writer, http.StatusNotFound, "not_found")
+		}
 	}
 }
 
@@ -344,6 +360,9 @@ func (handler *Handler) canonicalNow() time.Time {
 }
 
 func validateConfig(config Config) error {
+	if config.DashboardReaderName != "" && webaccess.ValidateAdapterDescriptor(webaccess.AdapterDescriptor{Name: config.DashboardReaderName, Class: webaccess.ClassEvaluation}) != nil {
+		return webaccess.ErrInvalidContract
+	}
 	parsed, err := url.Parse(config.PublicOrigin)
 	if err != nil || parsed.Scheme != "https" || parsed.Host == "" || parsed.User != nil || parsed.Path != "" || parsed.RawQuery != "" || parsed.Fragment != "" ||
 		parsed.Host != strings.ToLower(parsed.Host) || !containsString(config.GatewayPolicy.AllowedHosts, parsed.Host) || !containsRoute(config.GatewayPolicy.AllowedRoutes, webaccess.RouteBrowser) ||
