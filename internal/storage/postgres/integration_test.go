@@ -240,7 +240,9 @@ func TestPostgresControlPlaneLifecycle(t *testing.T) {
 		importDetail.Owner.DirectoryStatus != "NOT_DIRECTORY_VERIFIED" || importDetail.EnterpriseContext == nil ||
 		len(importDetail.EnterpriseContext.Fields) != 2 || importDetail.LatestEvidence.Algorithms.Total != 1 ||
 		len(importDetail.LatestEvidence.Algorithms.Items) != 1 || importDetail.LatestEvidence.Algorithms.Items[0].Algorithm != "RSA" ||
-		importDetail.LatestEvidence.Algorithms.Items[0].PQC.Red != 120 {
+		importDetail.LatestEvidence.Algorithms.Items[0].PQC.Red != 120 || len(importDetail.LatestEvidence.Algorithms.Items[0].Parameters.KeySizesBits) != 1 ||
+		importDetail.LatestEvidence.Algorithms.Items[0].Parameters.KeySizesBits[0] != 1024 || len(importDetail.LatestEvidence.Algorithms.Items[0].Parameters.EstimatedSecurityStrengthsBits) != 1 ||
+		importDetail.LatestEvidence.Algorithms.Items[0].Parameters.EstimatedSecurityStrengthsBits[0] != 80 {
 		t.Fatalf("import dashboard detail=%+v error=%v", importDetail, err)
 	}
 	if _, err := store.GetDashboardAssetDetail(ctx, "other-"+organizationID, job.Asset.ID, inputTime.Add(time.Minute)); !errors.Is(err, ErrNotFound) {

@@ -75,3 +75,20 @@ func TestClassicalAndStandardsPostureValidate(t *testing.T) {
 		t.Fatal("unbounded operation value unexpectedly passed schema")
 	}
 }
+
+func TestTypedCryptographicParametersValidate(t *testing.T) {
+	report := model.Report{SchemaVersion: "1.4.0", ToolVersion: "test", GeneratedAt: time.Now().UTC(), Target: "/tmp/repo",
+		Asset: model.Asset{ID: "repo", Name: "Repo", Type: "repository"}, Status: model.Red,
+		Summary: map[model.Status]int{model.Red: 1}, Coverage: model.Coverage{FilesDiscovered: 1, FilesScanned: 1},
+		Findings: []model.Finding{{ID: "f1", RuleID: "rsa", RuleVersion: "1.5.0", Scanner: "repository", Category: "asymmetric", Algorithm: "RSA", QuantumRisk: true,
+			Status: model.Red, Confidence: "HIGH", Detector: "test", EvidenceKind: "code", Location: model.Location{File: "a.go", Line: 3},
+			Parameters: &model.CryptographicParameters{KeySizeBits: 3072, EstimatedSecurityStrengthBits: 128, Padding: "PSS", Digest: "SHA-256", Operation: model.OperationSigning, OperationConfidence: "HIGH"}}}}
+	body, err := json.Marshal(report)
+	if err != nil || ValidateJSON(body) != nil {
+		t.Fatalf("valid parameter report: marshal=%v validation=%v", err, ValidateJSON(body))
+	}
+	invalid := bytes.Replace(body, []byte(`"key_size_bits":3072`), []byte(`"key_size_bits":999999`), 1)
+	if ValidateJSON(invalid) == nil {
+		t.Fatal("unbounded key size unexpectedly passed schema")
+	}
+}

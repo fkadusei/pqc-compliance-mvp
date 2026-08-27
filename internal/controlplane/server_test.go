@@ -604,8 +604,9 @@ func TestDashboardAssetDetailPreservesAuthoritativePostureAndProvenance(t *testi
 		LatestEvidence: &dashboard.EvidenceSummary{SourceKind: "EXTERNAL_EVIDENCE_IMPORT", EvidenceID: "import-001",
 			ObservedAt: api.now, Trust: "CUSTOMER_ATTESTED", Visibility: "PARTIAL", SourceName: "Vendor",
 			PQCStatus: model.Red, ClassicalStatus: model.Yellow, StandardsStatus: model.Gray,
-			Coverage:   dashboard.CoverageSummary{State: "PARTIAL", FilesDiscovered: 2, FilesScanned: 1},
-			Algorithms: dashboard.AlgorithmInventory{Total: 1, Items: []dashboard.AlgorithmSummary{{Algorithm: "RSA", Categories: []string{"asymmetric"}, Uses: []string{"signing"}, EvidenceBases: []string{"OBSERVED_FINDING"}, DetectionCount: 2, PQC: dashboard.AlgorithmPostureCounts{Red: 2}}}}}}
+			Coverage: dashboard.CoverageSummary{State: "PARTIAL", FilesDiscovered: 2, FilesScanned: 1},
+			Algorithms: dashboard.AlgorithmInventory{Total: 1, Items: []dashboard.AlgorithmSummary{{Algorithm: "RSA", Categories: []string{"asymmetric"}, Uses: []string{"signing"}, EvidenceBases: []string{"OBSERVED_FINDING"}, DetectionCount: 2, PQC: dashboard.AlgorithmPostureCounts{Red: 2},
+				Parameters: dashboard.AlgorithmParameters{KeySizesBits: []int{2048}, EstimatedSecurityStrengthsBits: []int{112}, Curves: []string{}, CipherModes: []string{}, Paddings: []string{"PSS"}, Digests: []string{"SHA-256"}, ProtocolVersions: []string{}, KeyEstablishmentGroups: []string{}, SignatureAlgorithms: []string{}, ParameterSets: []string{}, PBKDF2Iterations: []int{}, AuthenticationTagBits: []int{}, Operations: []dashboard.AlgorithmOperation{{Operation: model.OperationSigning, Confidence: "HIGH"}}}}}}}}
 	response := performGET(t, api.server, "/v1/dashboard/assets/payments", api.adminToken)
 	if response.Code != http.StatusOK || api.store.dashboardDetailOrg != "org-001" || api.store.dashboardDetailAsset != "payments" ||
 		!strings.Contains(response.Body.String(), `"source_kind":"EXTERNAL_EVIDENCE_IMPORT"`) ||

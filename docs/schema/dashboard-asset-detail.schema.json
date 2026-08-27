@@ -1,12 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://pqcscan.example/schemas/dashboard-asset-detail-1.1.0.json",
+  "$id": "https://pqcscan.example/schemas/dashboard-asset-detail-1.2.0.json",
   "title": "PQCScan dashboard asset detail",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema_version", "snapshot_at", "id", "name", "type", "platform", "owner", "updated_at"],
   "properties": {
-    "schema_version": {"const": "1.1.0"},
+    "schema_version": {"const": "1.2.0"},
     "snapshot_at": {"type": "string", "format": "date-time"},
     "id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"},
     "name": {"type": "string", "minLength": 1, "maxLength": 256},
@@ -102,7 +102,7 @@
               "items": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": ["algorithm", "categories", "uses", "evidence_bases", "detection_count", "suppressed_detections", "pqc"],
+                "required": ["algorithm", "categories", "uses", "evidence_bases", "detection_count", "suppressed_detections", "pqc", "parameters"],
                 "properties": {
                   "algorithm": {"type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[A-Za-z0-9][A-Za-z0-9 ._+:/#()\\-]{0,127}$"},
                   "categories": {"type": "array", "maxItems": 16, "uniqueItems": true, "items": {"type": "string", "minLength": 1, "maxLength": 128}},
@@ -119,6 +119,27 @@
                       "yellow": {"type": "integer", "minimum": 0, "maximum": 10000},
                       "green": {"type": "integer", "minimum": 0, "maximum": 10000},
                       "gray": {"type": "integer", "minimum": 0, "maximum": 10000}
+                    }
+                  },
+                  "parameters": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["truncated", "key_sizes_bits", "estimated_security_strengths_bits", "curves", "cipher_modes", "paddings", "digests", "protocol_versions", "key_establishment_groups", "signature_algorithms", "parameter_sets", "pbkdf2_iterations", "authentication_tag_bits", "operations"],
+                    "properties": {
+                      "truncated": {"type": "boolean"},
+                      "key_sizes_bits": {"type": "array", "maxItems": 64, "uniqueItems": true, "items": {"type": "integer", "minimum": 1, "maximum": 65536}},
+                      "estimated_security_strengths_bits": {"type": "array", "maxItems": 64, "uniqueItems": true, "items": {"type": "integer", "minimum": 1, "maximum": 1024}},
+                      "curves": {"type": "array", "maxItems": 64, "uniqueItems": true, "items": {"type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[A-Za-z0-9][A-Za-z0-9 ._+:/#()\\-]{0,127}$"}},
+                      "cipher_modes": {"type": "array", "maxItems": 64, "uniqueItems": true, "items": {"enum": ["GCM", "CBC", "ECB"]}},
+                      "paddings": {"type": "array", "maxItems": 64, "uniqueItems": true, "items": {"enum": ["PSS", "PKCS1v1.5", "OAEP"]}},
+                      "digests": {"type": "array", "maxItems": 64, "uniqueItems": true, "items": {"type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[A-Za-z0-9][A-Za-z0-9 ._+:/#()\\-]{0,127}$"}},
+                      "protocol_versions": {"type": "array", "maxItems": 64, "uniqueItems": true, "items": {"type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[A-Za-z0-9][A-Za-z0-9 ._+:/#()\\-]{0,127}$"}},
+                      "key_establishment_groups": {"type": "array", "maxItems": 64, "uniqueItems": true, "items": {"type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[A-Za-z0-9][A-Za-z0-9 ._+:/#()\\-]{0,127}$"}},
+                      "signature_algorithms": {"type": "array", "maxItems": 64, "uniqueItems": true, "items": {"type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[A-Za-z0-9][A-Za-z0-9 ._+:/#()\\-]{0,127}$"}},
+                      "parameter_sets": {"type": "array", "maxItems": 64, "uniqueItems": true, "items": {"type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[A-Za-z0-9][A-Za-z0-9 ._+:/#()\\-]{0,127}$"}},
+                      "pbkdf2_iterations": {"type": "array", "maxItems": 64, "uniqueItems": true, "items": {"type": "integer", "minimum": 1, "maximum": 1000000000}},
+                      "authentication_tag_bits": {"type": "array", "maxItems": 64, "uniqueItems": true, "items": {"type": "integer", "minimum": 1, "maximum": 1024}},
+                      "operations": {"type": "array", "maxItems": 64, "uniqueItems": true, "items": {"type": "object", "additionalProperties": false, "required": ["operation", "confidence"], "properties": {"operation": {"enum": ["unknown", "key-generation", "signing", "verification", "encryption", "decryption", "legacy-read", "hashing", "non-security-checksum", "message-authentication", "key-derivation", "random-generation", "nonce-generation", "key-establishment", "transport-protection", "certificate-validation", "private-key-storage"]}, "confidence": {"enum": ["LOW", "MEDIUM", "HIGH"]}}}}
                     }
                   }
                 }

@@ -64,8 +64,20 @@ describe("runtime dashboard DTO validation", () => {
     await expect(repository.listAssets({ limit: 5 })).rejects.toEqual(expect.objectContaining({ status: 502, code: "invalid_response" }));
   });
 
+  it("accepts partial native coverage but rejects complete imported evidence", async () => {
+    let body: unknown = { schema_version: "1.1.0", snapshot_at: "2026-08-27T09:30:00Z", items: [{ id: "asset-001", name: "Asset", type: "repository", platform: "GitHub",
+      owner: { name: "Owner" }, updated_at: "2026-08-27T09:00:00Z", latest_evidence: { source_kind: "NATIVE_SIGNED_SCAN", observed_at: "2026-08-27T09:00:00Z",
+        trust: "LEASE_BOUND_HYBRID_SIGNED", visibility: "PARTIAL", pqc_status: "RED", classical_status: "GRAY", standards_status: "GRAY" } }] };
+    const mockFetch: typeof globalThis.fetch = async () => new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+    const repository = createHTTPDashboardRepository(createPQCScanClient(mockFetch));
+    expect((await repository.listAssets({ limit: 5 })).items[0]?.latest_evidence?.visibility).toBe("PARTIAL");
+    body = { ...(body as Record<string, unknown>), items: [{ id: "asset-001", name: "Asset", type: "repository", platform: "GitHub", owner: { name: "Owner" }, updated_at: "2026-08-27T09:00:00Z",
+      latest_evidence: { source_kind: "EXTERNAL_EVIDENCE_IMPORT", observed_at: "2026-08-27T09:00:00Z", trust: "CUSTOMER_ATTESTED", visibility: "COMPLETE", pqc_status: "GRAY", classical_status: "GRAY", standards_status: "GRAY" } }] };
+    await expect(repository.listAssets({ limit: 5 })).rejects.toEqual(expect.objectContaining({ status: 502, code: "invalid_response" }));
+  });
+
   it("accepts bounded algorithm and enterprise context and rejects count substitution", async () => {
-    const body: Record<string, unknown> = { schema_version: "1.1.0", snapshot_at: "2026-08-27T09:30:00Z", id: "asset-001", name: "Asset", type: "repository", platform: "GitHub",
+    const body: Record<string, unknown> = { schema_version: "1.2.0", snapshot_at: "2026-08-27T09:30:00Z", id: "asset-001", name: "Asset", type: "repository", platform: "GitHub",
       owner: { name: "Owner", email: "owner@example.test", authority: "GOVERNED_ASSET_RECORD", directory_status: "NOT_DIRECTORY_VERIFIED" }, updated_at: "2026-08-27T09:00:00Z",
       enterprise_context: { version: 1, provenance_kind: "import", confidence: "verified", observed_at: "2026-08-27T09:00:00Z", valid_from: "2026-01-01T00:00:00Z",
         fields: [{ id: "business_criticality", value: "high" }, { id: "regions", values: ["us-east-1"] }] },
@@ -73,7 +85,9 @@ describe("runtime dashboard DTO validation", () => {
         source_name: "CMDB", integration_id: "cmdb-1", pqc_status: "RED", classical_status: "RED", standards_status: "YELLOW",
         coverage: { state: "PARTIAL", files_discovered: 10, files_scanned: 8, files_unsupported: 2, files_failed: 0, certificates_discovered: 0, certificates_analyzed: 0, certificates_failed: 0 },
         algorithms: { total: 1, truncated: false, items: [{ algorithm: "RSA", categories: ["asymmetric"], uses: ["signing"], evidence_bases: ["OBSERVED_FINDING"],
-          detection_count: 2, suppressed_detections: 0, pqc: { red: 2, yellow: 0, green: 0, gray: 0 } }] } } };
+          detection_count: 2, suppressed_detections: 0, pqc: { red: 2, yellow: 0, green: 0, gray: 0 }, parameters: { truncated: false, key_sizes_bits: [1024], estimated_security_strengths_bits: [80], curves: [],
+            cipher_modes: [], paddings: ["PSS"], digests: ["SHA-256"], protocol_versions: [], key_establishment_groups: [], signature_algorithms: [], parameter_sets: [],
+            pbkdf2_iterations: [], authentication_tag_bits: [], operations: [{ operation: "signing", confidence: "HIGH" }] } }] } } };
     const mockFetch: typeof globalThis.fetch = async () => new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
     const repository = createHTTPDashboardRepository(createPQCScanClient(mockFetch));
     expect((await repository.getAssetDetail("asset-001")).latest_evidence?.algorithms.items[0]?.algorithm).toBe("RSA");
@@ -81,6 +95,10 @@ describe("runtime dashboard DTO validation", () => {
     const inventory = evidence.algorithms as Record<string, unknown>;
     const item = (inventory.items as Array<Record<string, unknown>>)[0]!;
     item.detection_count = 3;
+    await expect(repository.getAssetDetail("asset-001")).rejects.toEqual(expect.objectContaining({ status: 502, code: "invalid_response" }));
+    item.detection_count = 2;
+    const parameters = item.parameters as Record<string, unknown>;
+    parameters.key_sizes_bits = [3072, 2048];
     await expect(repository.getAssetDetail("asset-001")).rejects.toEqual(expect.objectContaining({ status: 502, code: "invalid_response" }));
   });
 });

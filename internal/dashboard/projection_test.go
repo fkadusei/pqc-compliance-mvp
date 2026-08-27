@@ -12,7 +12,7 @@ import (
 
 func TestBuildAlgorithmInventoryPreservesBasisSuppressionAndCounts(t *testing.T) {
 	findings := []model.Finding{
-		{Algorithm: "RSA", Category: "asymmetric", Use: "signing", Status: model.Red},
+		{Algorithm: "RSA", Category: "asymmetric", Use: "signing", Status: model.Red, Parameters: &model.CryptographicParameters{KeySizeBits: 3072, EstimatedSecurityStrengthBits: 128, Padding: "PSS", Operation: model.OperationSigning, OperationConfidence: "HIGH"}},
 		{Algorithm: "RSA", Category: "asymmetric", Use: "verification", Status: model.Yellow, Suppressed: true},
 		{Algorithm: "AES-256-GCM", Category: "symmetric", Use: "encryption", Status: model.Green},
 	}
@@ -23,7 +23,9 @@ func TestBuildAlgorithmInventoryPreservesBasisSuppressionAndCounts(t *testing.T)
 	}
 	rsa := result.Items[2]
 	if rsa.Algorithm != "RSA" || rsa.DetectionCount != 2 || rsa.SuppressedDetections != 1 || rsa.PQC.Red != 1 || rsa.PQC.Yellow != 0 ||
-		len(rsa.EvidenceBases) != 2 || rsa.EvidenceBases[0] != "CBOM_DECLARATION" || rsa.EvidenceBases[1] != "OBSERVED_FINDING" {
+		len(rsa.EvidenceBases) != 2 || rsa.EvidenceBases[0] != "CBOM_DECLARATION" || rsa.EvidenceBases[1] != "OBSERVED_FINDING" ||
+		len(rsa.Parameters.KeySizesBits) != 1 || rsa.Parameters.KeySizesBits[0] != 3072 || len(rsa.Parameters.EstimatedSecurityStrengthsBits) != 1 ||
+		rsa.Parameters.EstimatedSecurityStrengthsBits[0] != 128 || len(rsa.Parameters.Operations) != 1 || rsa.Parameters.Operations[0].Operation != model.OperationSigning {
 		t.Fatalf("RSA summary=%+v", rsa)
 	}
 }
@@ -41,6 +43,9 @@ func TestBuildAlgorithmInventoryRejectsUnboundedOrMalformedInput(t *testing.T) {
 	if _, err := BuildAlgorithmInventory([]model.Finding{{Algorithm: strings.Repeat("a", 129), Status: model.Red}}, nil); err == nil {
 		t.Fatal("oversized algorithm accepted")
 	}
+	if _, err := BuildAlgorithmInventory([]model.Finding{{Algorithm: "RSA", Status: model.Red, Parameters: &model.CryptographicParameters{KeySizeBits: 999999}}}, nil); err == nil {
+		t.Fatal("invalid typed parameters accepted")
+	}
 }
 
 func TestBuildAlgorithmInventoryTruncatesDeterministically(t *testing.T) {
@@ -51,6 +56,19 @@ func TestBuildAlgorithmInventoryTruncatesDeterministically(t *testing.T) {
 	result, err := BuildAlgorithmInventory(nil, components)
 	if err != nil || result.Total != 101 || !result.Truncated || len(result.Items) != 100 || result.Items[0].Algorithm != "algorithm-000" || result.Items[99].Algorithm != "algorithm-099" {
 		t.Fatalf("inventory=%+v error=%v", result, err)
+	}
+}
+
+func TestBuildAlgorithmInventoryBoundsTypedParameterValues(t *testing.T) {
+	findings := make([]model.Finding, 65)
+	for index := range findings {
+		findings[index] = model.Finding{Algorithm: "RSA", Status: model.Red,
+			Parameters: &model.CryptographicParameters{KeySizeBits: index + 1, Operation: model.OperationKeyGeneration, OperationConfidence: "HIGH"}}
+	}
+	result, err := BuildAlgorithmInventory(findings, nil)
+	if err != nil || len(result.Items) != 1 || !result.Items[0].Parameters.Truncated || len(result.Items[0].Parameters.KeySizesBits) != MaximumParameterValues ||
+		result.Items[0].Parameters.KeySizesBits[0] != 1 || result.Items[0].Parameters.KeySizesBits[63] != 64 {
+		t.Fatalf("parameter projection=%+v error=%v", result, err)
 	}
 }
 

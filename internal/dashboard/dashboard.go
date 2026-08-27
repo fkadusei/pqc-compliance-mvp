@@ -17,8 +17,9 @@ import (
 const (
 	SchemaVersion             = "1.0.0"
 	AssetPageSchemaVersion    = "1.1.0"
-	AssetDetailSchemaVersion  = "1.1.0"
+	AssetDetailSchemaVersion  = "1.2.0"
 	MaximumAlgorithmSummaries = 100
+	MaximumParameterValues    = 64
 	DefaultLimit              = 50
 	MaximumLimit              = 100
 	MaximumSnapshotAge        = 15 * time.Minute
@@ -98,6 +99,29 @@ type AlgorithmSummary struct {
 	DetectionCount       int                    `json:"detection_count"`
 	SuppressedDetections int                    `json:"suppressed_detections"`
 	PQC                  AlgorithmPostureCounts `json:"pqc"`
+	Parameters           AlgorithmParameters    `json:"parameters"`
+}
+
+type AlgorithmOperation struct {
+	Operation  model.CryptoOperation `json:"operation"`
+	Confidence string                `json:"confidence"`
+}
+
+type AlgorithmParameters struct {
+	Truncated                      bool                 `json:"truncated"`
+	KeySizesBits                   []int                `json:"key_sizes_bits"`
+	EstimatedSecurityStrengthsBits []int                `json:"estimated_security_strengths_bits"`
+	Curves                         []string             `json:"curves"`
+	CipherModes                    []string             `json:"cipher_modes"`
+	Paddings                       []string             `json:"paddings"`
+	Digests                        []string             `json:"digests"`
+	ProtocolVersions               []string             `json:"protocol_versions"`
+	KeyEstablishmentGroups         []string             `json:"key_establishment_groups"`
+	SignatureAlgorithms            []string             `json:"signature_algorithms"`
+	ParameterSets                  []string             `json:"parameter_sets"`
+	PBKDF2Iterations               []int                `json:"pbkdf2_iterations"`
+	AuthenticationTagBits          []int                `json:"authentication_tag_bits"`
+	Operations                     []AlgorithmOperation `json:"operations"`
 }
 
 type AlgorithmInventory struct {

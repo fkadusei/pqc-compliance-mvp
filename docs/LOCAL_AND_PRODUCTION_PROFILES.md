@@ -37,6 +37,16 @@ This installs the exact Node 24/npm lockfile, checks OpenAPI generation drift, T
 
 `PQC-047A` uses the same local composition to qualify asset-detail 1.1.0 reviewed enterprise context and bounded latest-evidence algorithm inventory. The database test reads a real immutable attribute set and normalized import/native evidence through forced RLS, verifies owner authority, context minimization and algorithm source/count conservation, then exercises the same object through the BFF. This does not qualify production identity, directory verification, imported-evidence equivalence or browser deployment.
 
+`PQC-047A1` advances detail to 1.2.0 and adds `make test-real-scan-dashboard`. The target scans the repository fixture with the production engine, retains strict typed parameters after raw-fact removal, hybrid-signs and accepts the exact result, reads it through PostgreSQL/API/BFF, and gives that exact sanitized response to the React component test. It proves the displayed RSA sizes and strengths are scan-derived. It is automated local qualification, not an interactive production-like listener; ordinary Vite development remains clearly synthetic.
+
+With the disposable PostgreSQL test DSNs already exported, an operator can substitute an authorized local repository without changing the code or response boundary:
+
+```bash
+PQC_REAL_SCAN_REPOSITORY=/absolute/path/to/repository make test-real-scan-dashboard
+```
+
+The path must be clean, absolute, canonical and a non-symlink directory. The dashboard response and logs never contain that path or raw semantic facts. The default fixture retains exact 2048/3072 assertions; a custom repository qualifies its own sanitized native result and React rendering without assuming which parameters will be present.
+
 ## Local integration profile — real PostgreSQL in Docker
 
 Use only the localhost Docker PostgreSQL profile described in `POSTGRES_DEVELOPMENT.md`:

@@ -54,6 +54,7 @@ func (NISTBaseline) EvaluateAt(findings []model.Finding, coverage model.Coverage
 		assessment, standard := assess(annotated[index], context)
 		annotated[index].Classical = &assessment
 		annotated[index].Standards = []model.StandardAssessment{standard}
+		annotated[index].Parameters = extractCryptographicParameters(annotated[index], assessment)
 		if annotated[index].Suppressed {
 			continue
 		}
@@ -66,6 +67,158 @@ func (NISTBaseline) EvaluateAt(findings []model.Finding, coverage model.Coverage
 	return Result{Findings: annotated,
 		Classical: model.ClassicalPosture{Status: classicalStatus, Summary: classicalSummary, Conclusion: classicalConclusion(classicalStatus)},
 		Standards: model.StandardsPosture{Profile: ProfileName, Version: ProfileVersion, Status: standardsStatus, Summary: standardsSummary, Conclusion: standardsConclusion(standardsStatus)},
+	}
+}
+
+func extractCryptographicParameters(finding model.Finding, assessment model.ClassicalAssessment) *model.CryptographicParameters {
+	combined := findingText(finding)
+	parameters := model.CryptographicParameters{Operation: assessment.Operation, OperationConfidence: assessment.OperationConfidence,
+		EstimatedSecurityStrengthBits: assessment.StrengthBits}
+	if bits, ok := rsaBits(combined); ok && (finding.RuleID == "rsa" || strings.EqualFold(finding.Algorithm, "RSA") || strings.Contains(combined, "PUBLIC-KEY=RSA-")) {
+		parameters.KeySizeBits = bits
+		if parameters.EstimatedSecurityStrengthBits == 0 {
+			parameters.EstimatedSecurityStrengthBits = estimatedFiniteFieldStrength(bits)
+		}
+	} else if bits, ok := finiteFieldBits(combined); ok && (finding.RuleID == "dsa" || finding.RuleID == "diffie-hellman" || strings.Contains(combined, "PUBLIC-KEY=DSA")) {
+		parameters.KeySizeBits = bits
+		if parameters.EstimatedSecurityStrengthBits == 0 {
+			parameters.EstimatedSecurityStrengthBits = estimatedFiniteFieldStrength(bits)
+		}
+	}
+	curveApplicable := finding.RuleID == "ecc" || finding.RuleID == "x509-public-key" || finding.RuleID == "tls-peer-certificate" ||
+		containsAny(strings.ToUpper(finding.Algorithm), "ECC", "ECDSA", "ECDH", "X25519", "ED25519")
+	if curve, ok := canonicalCurve(combined); ok && curveApplicable {
+		parameters.Curve = curve
+		if parameters.EstimatedSecurityStrengthBits == 0 {
+			parameters.EstimatedSecurityStrengthBits = estimatedCurveStrength(curve)
+		}
+	}
+	switch finding.RuleID {
+	case "aes-gcm":
+		parameters.CipherMode = "GCM"
+	case "aes-cbc":
+		parameters.CipherMode = "CBC"
+	case "aes-ecb":
+		parameters.CipherMode = "ECB"
+	}
+	parameters.Digest = canonicalDigest(combined, finding.RuleID)
+	parameters.Padding = canonicalPadding(combined)
+	if value, ok := semanticValue(finding, "negotiated-protocol="); ok && safeParameterToken(value) {
+		parameters.ProtocolVersion = value
+	} else if value, ok := semanticValue(finding, "TLS-VERSION="); ok && safeParameterToken(value) {
+		parameters.ProtocolVersion = value
+	}
+	if value, ok := semanticValue(finding, "negotiated-group="); ok && safeParameterToken(value) {
+		parameters.KeyEstablishmentGroup = value
+	}
+	if value, ok := semanticValue(finding, "signature="); ok && safeParameterToken(value) {
+		parameters.SignatureAlgorithm = value
+	} else if value, ok := semanticValue(finding, "SIGNATURE="); ok && safeParameterToken(value) {
+		parameters.SignatureAlgorithm = value
+	}
+	if value, ok := semanticValue(finding, "KEY_SIZE="); ok {
+		if bits, err := strconv.Atoi(value); err == nil && bits > 0 && bits <= 65536 {
+			if parameters.KeySizeBits == 0 {
+				parameters.KeySizeBits = bits
+			}
+		} else if safeParameterToken(value) {
+			parameters.ParameterSet = value
+		}
+	}
+	if iterations, ok := pbkdfIterations(combined); ok && iterations > 0 && iterations <= 1_000_000_000 {
+		parameters.PBKDF2Iterations = iterations
+	}
+	if bits, ok := gcmTagBits(combined); ok && bits > 0 && bits <= 1024 {
+		parameters.AuthenticationTagBits = bits
+	}
+	if err := parameters.Validate(); err != nil {
+		return nil
+	}
+	return &parameters
+}
+
+func estimatedFiniteFieldStrength(bits int) int {
+	switch {
+	case bits >= 15360:
+		return 256
+	case bits >= 7680:
+		return 192
+	case bits >= 3072:
+		return 128
+	case bits >= 2048:
+		return 112
+	case bits >= 1024:
+		return 80
+	case bits >= 512:
+		return 56
+	default:
+		return 0
+	}
+}
+
+func estimatedCurveStrength(curve string) int {
+	switch curve {
+	case "P-192":
+		return 96
+	case "P-224":
+		return 112
+	case "P-256", "X25519", "Ed25519":
+		return 128
+	case "P-384":
+		return 192
+	case "P-521":
+		return 256
+	default:
+		return 0
+	}
+}
+
+var safeParameterTokenPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9 ._+:/#()\-]{0,127}$`)
+
+func safeParameterToken(value string) bool { return safeParameterTokenPattern.MatchString(value) }
+
+func canonicalCurve(value string) (string, bool) {
+	for _, candidate := range []struct {
+		name    string
+		markers []string
+	}{
+		{"X25519", []string{"X25519"}}, {"Ed25519", []string{"ED25519"}},
+		{"P-192", []string{"P-192", "P192", "SECP192", "PRIME192"}}, {"P-224", []string{"P-224", "P224", "SECP224"}},
+		{"P-256", []string{"P-256", "P256", "SECP256", "PRIME256", "NISTP256"}}, {"P-384", []string{"P-384", "P384", "SECP384", "NISTP384"}},
+		{"P-521", []string{"P-521", "P521", "SECP521", "NISTP521"}},
+	} {
+		if containsAny(value, candidate.markers...) {
+			return candidate.name, true
+		}
+	}
+	return "", false
+}
+
+func canonicalDigest(value, ruleID string) string {
+	switch ruleID {
+	case "md5":
+		return "MD5"
+	case "sha1":
+		return "SHA-1"
+	}
+	for _, candidate := range []struct{ name, marker string }{{"SHA-512", "SHA512"}, {"SHA-512", "SHA-512"}, {"SHA-384", "SHA384"}, {"SHA-384", "SHA-384"}, {"SHA-256", "SHA256"}, {"SHA-256", "SHA-256"}, {"SHA-1", "SHA1"}, {"SHA-1", "SHA-1"}, {"MD5", "MD5"}} {
+		if strings.Contains(value, candidate.marker) {
+			return candidate.name
+		}
+	}
+	return ""
+}
+
+func canonicalPadding(value string) string {
+	switch {
+	case containsAny(value, "RSASIGNATUREPADDING.PSS", "RSA_PKCS1_PSS_PADDING", "PSSPARAMETERSPEC"):
+		return "PSS"
+	case containsAny(value, "OAEPWITH", "RSAENCRYPTIONPADDING.OAEP", "RSA_PKCS1_OAEP_PADDING"):
+		return "OAEP"
+	case containsAny(value, "PKCS1V15", "PKCS1V1.5", "PKCS1PADDING", "RSA_PKCS1_PADDING"):
+		return "PKCS1v1.5"
+	default:
+		return ""
 	}
 }
 

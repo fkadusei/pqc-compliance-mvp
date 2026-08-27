@@ -176,7 +176,7 @@ export interface components {
         /** PQCScan dashboard asset detail */
         readonly "dashboard-asset-detail.schema": {
             /** @constant */
-            readonly schema_version: "1.1.0";
+            readonly schema_version: "1.2.0";
             /** Format: date-time */
             readonly snapshot_at: string;
             readonly id: string;
@@ -260,6 +260,27 @@ export interface components {
                             readonly yellow: number;
                             readonly green: number;
                             readonly gray: number;
+                        };
+                        readonly parameters: {
+                            readonly truncated: boolean;
+                            readonly key_sizes_bits: readonly number[];
+                            readonly estimated_security_strengths_bits: readonly number[];
+                            readonly curves: readonly string[];
+                            readonly cipher_modes: readonly ("GCM" | "CBC" | "ECB")[];
+                            readonly paddings: readonly ("PSS" | "PKCS1v1.5" | "OAEP")[];
+                            readonly digests: readonly string[];
+                            readonly protocol_versions: readonly string[];
+                            readonly key_establishment_groups: readonly string[];
+                            readonly signature_algorithms: readonly string[];
+                            readonly parameter_sets: readonly string[];
+                            readonly pbkdf2_iterations: readonly number[];
+                            readonly authentication_tag_bits: readonly number[];
+                            readonly operations: readonly {
+                                /** @enum {unknown} */
+                                readonly operation: "unknown" | "key-generation" | "signing" | "verification" | "encryption" | "decryption" | "legacy-read" | "hashing" | "non-security-checksum" | "message-authentication" | "key-derivation" | "random-generation" | "nonce-generation" | "key-establishment" | "transport-protection" | "certificate-validation" | "private-key-storage";
+                                /** @enum {unknown} */
+                                readonly confidence: "LOW" | "MEDIUM" | "HIGH";
+                            }[];
                         };
                     }[];
                 };

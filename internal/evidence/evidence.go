@@ -347,6 +347,9 @@ func ValidateBatch(batch Batch) error {
 		if finding.Evidence != "" || finding.EvidenceKind != "external-import" || finding.Scanner != batch.Source.Name || finding.ID == "" || !validStatus(finding.Status) {
 			return errors.New("validate normalized evidence: finding contains raw or inconsistent evidence")
 		}
+		if finding.Parameters != nil && finding.Parameters.Validate() != nil {
+			return errors.New("validate normalized evidence: finding contains invalid cryptographic parameters")
+		}
 	}
 	if err := VerifyBatchDigest(batch); err != nil {
 		return fmt.Errorf("validate normalized evidence: %w", err)

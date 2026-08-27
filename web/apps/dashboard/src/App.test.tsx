@@ -58,7 +58,9 @@ describe("PQCScan authenticated read experience", () => {
     expect(screen.getByText("AES")).toBeVisible();
     expect(screen.getByText("RSA")).toBeVisible();
     expect(screen.getByText("SHA-256")).toBeVisible();
-    expect(screen.getByRole("table", { name: "Cryptographic algorithms from the latest authorized evidence" })).toBeVisible();
+    expect(screen.getByText(/Key size: 2,048 bits, 3,072 bits/)).toBeVisible();
+    expect(screen.getByText(/Estimated strength: 112 bits, 128 bits/)).toBeVisible();
+    expect(screen.getByRole("table", { name: "Cryptographic algorithms and typed parameters from the latest authorized evidence" })).toBeVisible();
     expect(screen.getByRole("progressbar", { name: "Files analyzed" })).toHaveAttribute("value", "120");
     expect(screen.getByText("Complete acquisition")).toBeVisible();
   });

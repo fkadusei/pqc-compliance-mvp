@@ -14,6 +14,7 @@ const statuses = new Set(["RED", "YELLOW", "GREEN", "GRAY"]);
 const roles = new Set(["organization-admin", "security-analyst", "auditor", "asset-owner", "platform-operator", "executive-viewer"]);
 const contextFieldOrder = ["application_id", "business_criticality", "business_unit", "data_classification", "environment", "regions", "service_id"] as const;
 const evidenceBases = new Set(["CBOM_DECLARATION", "OBSERVED_FINDING"]);
+const cryptoOperations = new Set(["unknown", "key-generation", "signing", "verification", "encryption", "decryption", "legacy-read", "hashing", "non-security-checksum", "message-authentication", "key-derivation", "random-generation", "nonce-generation", "key-establishment", "transport-protection", "certificate-validation", "private-key-storage"]);
 
 export function parseBrowserSession(value: unknown): BrowserSession {
   const object = strictObject(value, ["authenticated", "organization_id", "subject", "roles", "strength", "expires_at"]);
@@ -48,7 +49,7 @@ export function parseAssetPage(value: unknown): AssetPage {
 
 export function parseAssetDetail(value: unknown): AssetDetail {
   const object = strictObject(value, ["schema_version", "snapshot_at", "id", "name", "type", "platform", "owner", "updated_at"], ["enterprise_context", "latest_evidence"]);
-  if (object.schema_version !== "1.1.0" || !dateTime(object.snapshot_at) || !assetID(object.id) || !boundedString(object.name, 1, 256) ||
+  if (object.schema_version !== "1.2.0" || !dateTime(object.snapshot_at) || !assetID(object.id) || !boundedString(object.name, 1, 256) ||
     !oneOf(object.type, ["repository", "tls-endpoint"]) || !boundedString(object.platform, 1, 128) || !dateTime(object.updated_at)) fail();
   const ownerObject = strictObject(object.owner, ["name", "email", "authority", "directory_status"], ["team"]);
   if (!boundedString(ownerObject.name, 1, 256) || !boundedString(ownerObject.email, 3, 320) ||
@@ -58,7 +59,7 @@ export function parseAssetDetail(value: unknown): AssetDetail {
   const directoryStatus = "NOT_DIRECTORY_VERIFIED" as const;
   const owner = ownerObject.team === undefined ? { name: ownerObject.name, email: ownerObject.email, authority: ownerAuthority, directory_status: directoryStatus } :
     { name: ownerObject.name, email: ownerObject.email, team: ownerObject.team, authority: ownerAuthority, directory_status: directoryStatus };
-  const base: AssetDetail = { schema_version: "1.1.0", snapshot_at: object.snapshot_at, id: object.id, name: object.name,
+  const base: AssetDetail = { schema_version: "1.2.0", snapshot_at: object.snapshot_at, id: object.id, name: object.name,
     type: object.type, platform: object.platform, owner, updated_at: object.updated_at };
   const withContext = object.enterprise_context === undefined ? base : { ...base, enterprise_context: parseEnterpriseContext(object.enterprise_context, object.snapshot_at) };
   if (object.latest_evidence === undefined) return withContext;
@@ -82,7 +83,7 @@ function parseEvidenceSummary(value: unknown): NonNullable<AssetPage["items"][nu
     !oneOf(object.trust, ["LEASE_BOUND_HYBRID_SIGNED", "CUSTOMER_ATTESTED"]) || !oneOf(object.visibility, ["COMPLETE", "PARTIAL"]) ||
     !status(object.pqc_status) || !status(object.classical_status) || !status(object.standards_status)) fail();
   if ((object.source_kind === "NATIVE_SIGNED_SCAN") !== (object.trust === "LEASE_BOUND_HYBRID_SIGNED") ||
-    (object.source_kind === "NATIVE_SIGNED_SCAN") !== (object.visibility === "COMPLETE")) fail();
+    (object.source_kind === "EXTERNAL_EVIDENCE_IMPORT" && object.visibility !== "PARTIAL")) fail();
   return object as NonNullable<AssetPage["items"][number]["latest_evidence"]>;
 }
 
@@ -139,7 +140,7 @@ function parseAlgorithmInventory(value: unknown): NonNullable<AssetDetail["lates
     (!object.truncated && object.total !== object.items.length) || (object.truncated && (object.items.length !== 100 || object.total <= object.items.length))) fail();
   const rawItems = object.items as unknown[];
   const items = rawItems.map((candidate, index) => {
-    const item = strictObject(candidate, ["algorithm", "categories", "uses", "evidence_bases", "detection_count", "suppressed_detections", "pqc"]);
+    const item = strictObject(candidate, ["algorithm", "categories", "uses", "evidence_bases", "detection_count", "suppressed_detections", "pqc", "parameters"]);
     if (!boundedString(item.algorithm, 1, 128) || !algorithmDisplay.test(item.algorithm) || !stringArray(item.categories, 0, 16, 128) || !stringArray(item.uses, 0, 32, 128) ||
       !Array.isArray(item.evidence_bases) || item.evidence_bases.length < 1 || item.evidence_bases.length > 2 || !sortedUnique(item.evidence_bases) ||
       item.evidence_bases.some((basis) => typeof basis !== "string" || !evidenceBases.has(basis)) || !count(item.detection_count) || item.detection_count > 10000 ||
@@ -151,9 +152,40 @@ function parseAlgorithmInventory(value: unknown): NonNullable<AssetDetail["lates
     const pqc = countObject(item.pqc, ["red", "yellow", "green", "gray"]);
     if (Object.values(pqc).some((entry) => entry > 10000) || sum(pqc) !== item.detection_count - item.suppressed_detections) fail();
     return { algorithm: item.algorithm, categories: item.categories, uses: item.uses, evidence_bases: item.evidence_bases,
-      detection_count: item.detection_count, suppressed_detections: item.suppressed_detections, pqc };
+      detection_count: item.detection_count, suppressed_detections: item.suppressed_detections, pqc, parameters: parseAlgorithmParameters(item.parameters) };
   });
   return { total: object.total, truncated: object.truncated, items } as NonNullable<AssetDetail["latest_evidence"]>["algorithms"];
+}
+
+function parseAlgorithmParameters(value: unknown): NonNullable<AssetDetail["latest_evidence"]>["algorithms"]["items"][number]["parameters"] {
+  const object = strictObject(value, ["truncated", "key_sizes_bits", "estimated_security_strengths_bits", "curves", "cipher_modes", "paddings", "digests", "protocol_versions",
+    "key_establishment_groups", "signature_algorithms", "parameter_sets", "pbkdf2_iterations", "authentication_tag_bits", "operations"]);
+  if (typeof object.truncated !== "boolean") fail();
+  const keySizes = boundedIntegerArray(object.key_sizes_bits, 65536);
+  const strengths = boundedIntegerArray(object.estimated_security_strengths_bits, 1024);
+  const iterations = boundedIntegerArray(object.pbkdf2_iterations, 1000000000);
+  const tagBits = boundedIntegerArray(object.authentication_tag_bits, 1024);
+  const curves = sortedParameterTokens(object.curves);
+  const modes = sortedEnumArray(object.cipher_modes, ["CBC", "ECB", "GCM"]);
+  const paddings = sortedEnumArray(object.paddings, ["OAEP", "PKCS1v1.5", "PSS"]);
+  const digests = sortedParameterTokens(object.digests);
+  const protocols = sortedParameterTokens(object.protocol_versions);
+  const groups = sortedParameterTokens(object.key_establishment_groups);
+  const signatures = sortedParameterTokens(object.signature_algorithms);
+  const sets = sortedParameterTokens(object.parameter_sets);
+  if (!Array.isArray(object.operations) || object.operations.length > 64) fail();
+  let previousOperation = "";
+  const operations = object.operations.map((candidate) => {
+    const operation = strictObject(candidate, ["operation", "confidence"]);
+    if (typeof operation.operation !== "string" || !cryptoOperations.has(operation.operation) || !oneOf(operation.confidence, ["LOW", "MEDIUM", "HIGH"])) fail();
+    const key = `${operation.operation}\u0000${operation.confidence}`;
+    if (previousOperation !== "" && previousOperation >= key) fail();
+    previousOperation = key;
+    return { operation: operation.operation, confidence: operation.confidence };
+  });
+  return { truncated: object.truncated, key_sizes_bits: keySizes, estimated_security_strengths_bits: strengths, curves, cipher_modes: modes, paddings,
+    digests, protocol_versions: protocols, key_establishment_groups: groups, signature_algorithms: signatures, parameter_sets: sets,
+    pbkdf2_iterations: iterations, authentication_tag_bits: tagBits, operations } as NonNullable<AssetDetail["latest_evidence"]>["algorithms"]["items"][number]["parameters"];
 }
 
 function strictObject(value: unknown, required: readonly string[], optional: readonly string[] = []): Record<string, unknown> {
@@ -182,6 +214,18 @@ function dateTime(value: unknown): value is string { return boundedString(value,
 function oneOf<T extends string>(value: unknown, allowed: readonly T[]): value is T { return typeof value === "string" && allowed.includes(value as T); }
 function stringArray(value: unknown, minimum: number, maximum: number, stringMaximum: number): value is string[] {
   return Array.isArray(value) && value.length >= minimum && value.length <= maximum && value.every((entry) => boundedString(entry, 1, stringMaximum)) && new Set(value).size === value.length;
+}
+function boundedIntegerArray(value: unknown, maximum: number): number[] {
+  if (!Array.isArray(value) || value.length > 64 || value.some((entry, index) => !positiveInteger(entry, maximum) || (index > 0 && (value[index - 1] as number) >= entry))) fail();
+  return value as number[];
+}
+function sortedParameterTokens(value: unknown): string[] {
+  if (!stringArray(value, 0, 64, 128) || !sortedUnique(value) || value.some((entry) => !algorithmDisplay.test(entry))) fail();
+  return value;
+}
+function sortedEnumArray<T extends string>(value: unknown, allowed: readonly T[]): T[] {
+  if (!Array.isArray(value) || value.length > 64 || !sortedUnique(value) || value.some((entry) => !oneOf(entry, allowed))) fail();
+  return value as T[];
 }
 function sortedUnique(value: readonly unknown[]): boolean { return value.every((entry, index) => typeof entry === "string" && (index === 0 || (value[index - 1] as string) < entry)); }
 function compareAlgorithm(left: string, right: string): number {
