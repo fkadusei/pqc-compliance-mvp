@@ -21,9 +21,18 @@ func authenticationIntent(t *testing.T) AuthenticationIntent {
 	if err != nil {
 		t.Fatal(err)
 	}
+	_, bindingDigest, err := issueCorrelation(bytes.NewReader(bytes.Repeat([]byte{0x33}, opaqueBytes)), PurposeLoginBinding)
+	if err != nil {
+		t.Fatal(err)
+	}
+	verifier, challenge, err := issuePKCE(bytes.NewReader(bytes.Repeat([]byte{0x34}, opaqueBytes)))
+	if err != nil {
+		t.Fatal(err)
+	}
 	now := testTime()
 	return AuthenticationIntent{SchemaVersion: SchemaVersion, ProviderID: "oidc-main", RequestID: "login-001", CallbackID: "oidc-main-callback",
 		ReturnRouteID: "portfolio", State: state, StateDigest: stateDigest, Nonce: nonce, NonceDigest: nonceDigest,
+		LoginBinding: bindingDigest, CodeVerifier: verifier, CodeChallenge: challenge,
 		RequestedAt: now, ExpiresAt: now.Add(5 * time.Minute)}
 }
 

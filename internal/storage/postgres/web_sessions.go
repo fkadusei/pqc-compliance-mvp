@@ -162,7 +162,7 @@ func insertWebSession(ctx context.Context, tx *sql.Tx, record webaccess.SessionR
 	if record.ProviderSession != nil {
 		psProfile, psPurpose, psValue = record.ProviderSession.ProfileVersion, record.ProviderSession.Purpose, record.ProviderSession.Value
 	}
-	_, err := tx.ExecContext(ctx, `INSERT INTO web_sessions(organization_id,digest_profile,digest_purpose,digest_value,schema_version,provider_id,provider_session_profile,provider_session_purpose,provider_session_value,subject,roles_json,strength,state,custody_adapter,custody_reference,custody_version,authenticated_at,issued_at,last_seen_at,idle_expires_at,absolute_expires_at,revoked_at,revocation_version,version,last_request_id,last_request_digest) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26)`, record.OrganizationID, record.Key.ProfileVersion, record.Key.Purpose, record.Key.Value, record.SchemaVersion, record.ProviderID, psProfile, psPurpose, psValue, record.Subject, roles, record.Strength, record.State, record.CustodyReference.Adapter, record.CustodyReference.Value, record.CustodyReference.Version, record.AuthenticatedAt, record.IssuedAt, record.LastSeenAt, record.IdleExpiresAt, record.AbsoluteExpiresAt, record.RevokedAt, record.RevocationVersion, record.Version, requestID, requestDigest)
+	_, err := tx.ExecContext(ctx, `INSERT INTO web_sessions(organization_id,digest_profile,digest_purpose,digest_value,csrf_profile,csrf_purpose,csrf_value,schema_version,provider_id,provider_session_profile,provider_session_purpose,provider_session_value,subject,roles_json,strength,state,custody_adapter,custody_reference,custody_version,authenticated_at,issued_at,last_seen_at,idle_expires_at,absolute_expires_at,revoked_at,revocation_version,version,last_request_id,last_request_digest) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29)`, record.OrganizationID, record.Key.ProfileVersion, record.Key.Purpose, record.Key.Value, record.CSRF.ProfileVersion, record.CSRF.Purpose, record.CSRF.Value, record.SchemaVersion, record.ProviderID, psProfile, psPurpose, psValue, record.Subject, roles, record.Strength, record.State, record.CustodyReference.Adapter, record.CustodyReference.Value, record.CustodyReference.Version, record.AuthenticatedAt, record.IssuedAt, record.LastSeenAt, record.IdleExpiresAt, record.AbsoluteExpiresAt, record.RevokedAt, record.RevocationVersion, record.Version, requestID, requestDigest)
 	if err != nil {
 		return fmt.Errorf("insert web session: %w", err)
 	}
@@ -170,21 +170,26 @@ func insertWebSession(ctx context.Context, tx *sql.Tx, record webaccess.SessionR
 }
 
 func loadWebSession(ctx context.Context, tx *sql.Tx, organizationID string, key webaccess.CorrelationDigest, lock bool) (webaccess.SessionRecord, error) {
-	query := `SELECT schema_version,provider_id,provider_session_profile,provider_session_purpose,provider_session_value,subject,roles_json,strength,state,custody_adapter,custody_reference,custody_version,authenticated_at,issued_at,last_seen_at,idle_expires_at,absolute_expires_at,revoked_at,revocation_version,version FROM web_sessions WHERE organization_id=$1 AND digest_profile=$2 AND digest_purpose=$3 AND digest_value=$4`
+	query := `SELECT csrf_profile,csrf_purpose,csrf_value,schema_version,provider_id,provider_session_profile,provider_session_purpose,provider_session_value,subject,roles_json,strength,state,custody_adapter,custody_reference,custody_version,authenticated_at,issued_at,last_seen_at,idle_expires_at,absolute_expires_at,revoked_at,revocation_version,version FROM web_sessions WHERE organization_id=$1 AND digest_profile=$2 AND digest_purpose=$3 AND digest_value=$4`
 	if lock {
 		query += ` FOR UPDATE`
 	}
 	record := webaccess.SessionRecord{Key: key, OrganizationID: organizationID}
+	var csrfProfile, csrfPurpose, csrfValue sql.NullString
 	var psProfile, psPurpose, psValue sql.NullString
 	var roles []byte
 	var revoked sql.NullTime
-	err := tx.QueryRowContext(ctx, query, organizationID, key.ProfileVersion, key.Purpose, key.Value).Scan(&record.SchemaVersion, &record.ProviderID, &psProfile, &psPurpose, &psValue, &record.Subject, &roles, &record.Strength, &record.State, &record.CustodyReference.Adapter, &record.CustodyReference.Value, &record.CustodyReference.Version, &record.AuthenticatedAt, &record.IssuedAt, &record.LastSeenAt, &record.IdleExpiresAt, &record.AbsoluteExpiresAt, &revoked, &record.RevocationVersion, &record.Version)
+	err := tx.QueryRowContext(ctx, query, organizationID, key.ProfileVersion, key.Purpose, key.Value).Scan(&csrfProfile, &csrfPurpose, &csrfValue, &record.SchemaVersion, &record.ProviderID, &psProfile, &psPurpose, &psValue, &record.Subject, &roles, &record.Strength, &record.State, &record.CustodyReference.Adapter, &record.CustodyReference.Value, &record.CustodyReference.Version, &record.AuthenticatedAt, &record.IssuedAt, &record.LastSeenAt, &record.IdleExpiresAt, &record.AbsoluteExpiresAt, &revoked, &record.RevocationVersion, &record.Version)
 	if errors.Is(err, sql.ErrNoRows) {
 		return webaccess.SessionRecord{}, webaccess.ErrNotFound
 	}
 	if err != nil {
 		return webaccess.SessionRecord{}, err
 	}
+	if !csrfProfile.Valid || !csrfPurpose.Valid || !csrfValue.Valid {
+		return webaccess.SessionRecord{}, webaccess.ErrUnauthenticated
+	}
+	record.CSRF = webaccess.CorrelationDigest{ProfileVersion: csrfProfile.String, Purpose: webaccess.CorrelationPurpose(csrfPurpose.String), Value: csrfValue.String}
 	if err := json.Unmarshal(roles, &record.Roles); err != nil {
 		return webaccess.SessionRecord{}, err
 	}

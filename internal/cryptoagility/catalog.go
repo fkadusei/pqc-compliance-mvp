@@ -87,6 +87,7 @@ var (
 	certificateImports           = []string{"crypto/ecdsa", "crypto/ed25519", "crypto/rsa", "crypto/sha256", "crypto/tls", "crypto/x509"}
 	credentialFingerprintImports = []string{"crypto/sha3", "crypto/subtle"}
 	browserSessionImports        = []string{"crypto/rand", "crypto/sha3", "crypto/subtle"}
+	browserIdentityImports       = []string{"crypto/rand", "crypto/sha256", "crypto/subtle"}
 )
 
 // Current returns a defensive copy of the reviewed catalog. New cryptographic
@@ -201,7 +202,7 @@ var currentCatalog = Catalog{SchemaVersion: SchemaVersion, UseCases: []UseCase{
 		UnknownBehavior: "fail-closed", Fallback: "none",
 	},
 	{
-		ID: "browser-session-correlation", Purpose: "Issue domain-separated opaque browser session, OAuth state, OIDC nonce, and CSRF correlation values",
+		ID: "browser-session-correlation", Purpose: "Issue domain-separated opaque browser session, login binding, OAuth state, OIDC nonce, and CSRF correlation values",
 		Owner: "internal/webaccess", Authority: AuthorityProduct, Selection: SelectionServer,
 		ProfileVersion: "opaque-random-sha3-384-v1", SchemaBinding: "web access contract 1.0.0 CorrelationDigest",
 		ReplacementBoundary: "versioned webaccess correlation profile and bounded live-session verification",
@@ -217,8 +218,13 @@ var currentCatalog = Catalog{SchemaVersion: SchemaVersion, UseCases: []UseCase{
 		ProfileVersion: "oidc-code-pkce-s256-v1", SchemaBinding: "web access contract 1.0.0 IdentityProvider",
 		ReplacementBoundary: "provider-neutral identity adapter and versioned BFF authentication profile",
 		MigrationPlan:       "add and qualify a successor provider protocol/profile, bind it to governed provider configuration, overlap sessions only within their absolute lifetime, revoke the old provider and profile, then remove it without implicit or evaluation fallback",
-		Algorithms:          []Algorithm{{ID: "OIDC-CODE+PKCE-S256", State: StateProviderRequired, Standard: "OpenID Connect Core, OAuth 2.0 authorization code, and RFC 7636 S256", Role: "browser user federation protocol"}},
-		UnknownBehavior:     "fail-closed", Fallback: "none",
+		Algorithms: []Algorithm{
+			{ID: "OIDC-CODE", State: StateProviderRequired, Standard: "OpenID Connect Core authorization code flow", Role: "browser user federation protocol"},
+			{ID: "PKCE-S256", State: StateProviderRequired, Standard: "RFC 7636 S256 with 256-bit OS-CSPRNG verifier", Role: "authorization-code request binding"},
+			{ID: "OIDC-ID-TOKEN-JWS", State: StateProviderRequired, Standard: "OpenID Connect Core and provider-approved asymmetric JWS algorithm", Role: "issuer/audience/subject/nonce authentication"},
+		},
+		SourceFiles: []string{"internal/webaccess/pkce.go", "internal/identityprovider/oidc/provider.go"}, CryptoImports: browserIdentityImports,
+		UnknownBehavior: "fail-closed", Fallback: "none",
 	},
 	{
 		ID: "browser-session-token-custody", Purpose: "Keep identity-provider access and refresh token bodies outside the browser and session metadata",

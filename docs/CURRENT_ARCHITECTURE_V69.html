@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PQCScan Current Architecture V69</title>
+  <style>
+    :root{color-scheme:dark;--bg:#091321;--panel:#11233a;--text:#edf6ff;--muted:#aec0d4;--green:#35cf8a;--yellow:#f1bd4a;--gray:#8798ae;--cyan:#4dd6d0}
+    *{box-sizing:border-box}body{font:15px/1.5 system-ui,sans-serif;max-width:1220px;margin:2rem auto;padding:0 1rem;background:var(--bg);color:var(--text)}h1{font-size:2.35rem;margin-bottom:.35rem}h2{margin-top:2rem}.subtitle{color:var(--muted)}.flow{display:grid;grid-template-columns:repeat(6,1fr);gap:.65rem}.box{border:3px solid var(--gray);border-radius:.8rem;padding:1rem;background:var(--panel);min-height:145px}.built{border-color:var(--green)}.local{border-color:var(--yellow)}.planned{border-color:var(--gray)}.box p{color:var(--muted)}.legend{display:flex;gap:1rem;flex-wrap:wrap}.legend span{padding:.4rem .7rem;border:3px solid;border-radius:.5rem}.green{border-color:var(--green)}.yellow{border-color:var(--yellow)}.gray{border-color:var(--gray)}.data{margin-top:1rem;padding:1rem;border:1px dashed var(--cyan);border-radius:.8rem;background:#0c1c2e}.next{margin-top:1.3rem;padding:1rem;border-left:5px solid var(--gray);background:#0d1d30}@media(max-width:980px){.flow{grid-template-columns:repeat(2,1fr)}}@media(max-width:600px){.flow{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+<main>
+  <h1>PQCScan Current Architecture V69</h1>
+  <strong>FIRST OIDC BFF SESSION PATH LOCALLY QUALIFIED</strong>
+  <p class="subtitle">Version 0.43.0. This snapshot distinguishes built contracts, evaluation/local qualification and planned production/frontend work.</p>
+
+  <h2>Architecture status legend</h2>
+  <div class="legend">
+    <span class="green">Green border: built and repository-tested</span>
+    <span class="yellow">Yellow border: locally qualified or evaluation-only boundary</span>
+    <span class="gray">Gray border: planned or next development work</span>
+  </div>
+  <p>Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture.</p>
+
+  <h2>Browser authentication and dashboard flow</h2>
+  <section class="flow">
+    <article class="box planned"><strong>React dashboard</strong><p>Locked accessible workspace, generated client and views are next.</p></article>
+    <article class="box planned"><strong>Gateway / WAF</strong><p>Production trusted-proxy identity and profile qualification remain.</p></article>
+    <article class="box local"><strong>Go BFF HTTP boundary</strong><p>Fixed login, callback, session and logout routes; hardened cookies, headers and CSRF pass locally.</p></article>
+    <article class="box local"><strong>OIDC + login intent</strong><p>Exact discovery/endpoints/JWKS, code plus PKCE S256, nonce and one-time browser binding use evaluation adapters.</p></article>
+    <article class="box local"><strong>Token custody</strong><p>Bounded exact-authority memory custody is evaluation-only and production-unselectable.</p></article>
+    <article class="box local"><strong>PostgreSQL sessions</strong><p>Forced RLS schema 1.1.0 stores safe metadata and CSRF digest only; real BFF lifecycle passes.</p></article>
+  </section>
+
+  <div class="data"><strong>Authority and data flow:</strong> provider identity → server governance resolution → exact organization/subject/roles/revocation version → token custody reference plus safe PostgreSQL metadata → opaque browser session cookie. Authorization code, PKCE verifier, client secret, access/refresh/ID tokens and CSRF bearer values do not enter PostgreSQL, reports or audit. Browser fields never select tenant, role, provider algorithm or posture.</div>
+
+  <h2>Existing platform behind the session boundary</h2>
+  <section class="flow">
+    <article class="box built"><strong>Dashboard query API</strong><p>Bounded tenant-scoped portfolio, detail, findings, CBOM, history, relationships and audit projections.</p></article>
+    <article class="box built"><strong>Control plane</strong><p>Authenticated governance, jobs, discovery and deterministic policy authority.</p></article>
+    <article class="box built"><strong>Scanner engine</strong><p>Repository, certificate and TLS inventory with deterministic PQC/classical/standards posture.</p></article>
+    <article class="box local"><strong>Workers and collectors</strong><p>Exact evaluation paths and local deployment qualifications; production profiles remain separate.</p></article>
+    <article class="box built"><strong>Imported evidence</strong><p>Explicit provenance and partial visibility never equivalent to native signed scans.</p></article>
+    <article class="box planned"><strong>Production qualification</strong><p>Approved user identity/custody, gateway, HA, recovery, signed web packaging and live platform evidence.</p></article>
+  </section>
+
+  <div class="next"><strong>Next bounded slice: PQC-045A.</strong> Create the locked React/Vite workspace, generated OpenAPI client, design tokens, React Aria primitives, Storybook and deterministic fixtures. Production OIDC/custody qualification continues as a separate evidence track.</div>
+</main>
+</body>
+</html>

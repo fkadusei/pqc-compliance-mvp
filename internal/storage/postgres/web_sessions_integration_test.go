@@ -45,9 +45,13 @@ func TestPostgresWebSessionLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	_, csrf, err := webaccess.IssueCorrelation(webaccess.PurposeCSRF)
+	if err != nil {
+		t.Fatal(err)
+	}
 	now := time.Now().UTC().Truncate(time.Microsecond)
 	policy := webaccess.SessionPolicy{IdleTTL: 30 * time.Minute, AbsoluteTTL: 8 * time.Hour}
-	record := webaccess.SessionRecord{SchemaVersion: webaccess.SchemaVersion, Key: key, OrganizationID: organizationID, Subject: "user-001", ProviderID: "oidc-main", Roles: []webaccess.Role{webaccess.RoleSecurityAnalyst}, Strength: webaccess.StrengthAAL2, State: webaccess.SessionActive, CustodyReference: webaccess.CustodyReference{Adapter: "development-memory", Value: "memory://session/ref-001", Version: 1}, AuthenticatedAt: now, IssuedAt: now, LastSeenAt: now, IdleExpiresAt: now.Add(30 * time.Minute), AbsoluteExpiresAt: now.Add(8 * time.Hour), RevocationVersion: 1, Version: 1}
+	record := webaccess.SessionRecord{SchemaVersion: webaccess.SessionSchemaVersion, Key: key, CSRF: csrf, OrganizationID: organizationID, Subject: "user-001", ProviderID: "oidc-main", Roles: []webaccess.Role{webaccess.RoleSecurityAnalyst}, Strength: webaccess.StrengthAAL2, State: webaccess.SessionActive, CustodyReference: webaccess.CustodyReference{Adapter: "development-memory", Value: "memory://session/ref-001", Version: 1}, AuthenticatedAt: now, IssuedAt: now, LastSeenAt: now, IdleExpiresAt: now.Add(30 * time.Minute), AbsoluteExpiresAt: now.Add(8 * time.Hour), RevocationVersion: 1, Version: 1}
 	create := webaccess.CreateRequest{RequestID: "create-session-001", Record: record}
 	if err := store.Create(ctx, create, policy); err != nil {
 		t.Fatal(err)
@@ -77,6 +81,7 @@ func TestPostgresWebSessionLifecycle(t *testing.T) {
 	next.IssuedAt, next.LastSeenAt = now.Add(2*time.Minute), now.Add(2*time.Minute)
 	next.IdleExpiresAt, next.AbsoluteExpiresAt = next.IssuedAt.Add(policy.IdleTTL), next.IssuedAt.Add(policy.AbsoluteTTL)
 	next.CustodyReference = webaccess.CustodyReference{Adapter: "development-memory", Value: "memory://session/ref-002", Version: 1}
+	_, next.CSRF, _ = webaccess.IssueCorrelation(webaccess.PurposeCSRF)
 	rotate := webaccess.RotationRequest{RequestID: "rotate-session-001", ExpectedVersion: 1, RequestedAt: next.IssuedAt, Next: next}
 	if err := store.Rotate(ctx, organizationID, key, rotate, policy); err != nil {
 		t.Fatal(err)

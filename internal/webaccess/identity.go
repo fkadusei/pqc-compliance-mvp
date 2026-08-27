@@ -26,7 +26,7 @@ type IdentityProviderDescriptor struct {
 
 func ValidateIdentityProviderDescriptor(descriptor IdentityProviderDescriptor) error {
 	if !tokenPattern.MatchString(descriptor.Name) || (descriptor.Class != ClassEvaluation && descriptor.Class != ClassProduction) ||
-		!validIdentityProtocol(descriptor.Protocol) || !validHTTPSOrigin(descriptor.Issuer) || !validHTTPSOrigin(descriptor.AuthorizationOrigin) {
+		!validIdentityProtocol(descriptor.Protocol) || !validHTTPSIssuer(descriptor.Issuer) || !validHTTPSOrigin(descriptor.AuthorizationOrigin) {
 		return ErrInvalidContract
 	}
 	return nil
@@ -42,6 +42,9 @@ type AuthenticationIntent struct {
 	StateDigest   CorrelationDigest
 	Nonce         OpaqueValue
 	NonceDigest   CorrelationDigest
+	LoginBinding  CorrelationDigest
+	CodeVerifier  PKCEVerifier
+	CodeChallenge PKCEChallenge
 	RequestedAt   time.Time
 	ExpiresAt     time.Time
 }
@@ -50,7 +53,9 @@ func ValidateAuthenticationIntent(intent AuthenticationIntent) error {
 	if intent.SchemaVersion != SchemaVersion || !tokenPattern.MatchString(intent.ProviderID) || !tokenPattern.MatchString(intent.RequestID) ||
 		!tokenPattern.MatchString(intent.CallbackID) || !tokenPattern.MatchString(intent.ReturnRouteID) ||
 		intent.StateDigest.Purpose != PurposeOAuthState || intent.NonceDigest.Purpose != PurposeOIDCNonce ||
+		intent.LoginBinding.Purpose != PurposeLoginBinding || ValidateCorrelationDigest(intent.LoginBinding) != nil ||
 		!MatchCorrelation(intent.State, intent.StateDigest) || !MatchCorrelation(intent.Nonce, intent.NonceDigest) ||
+		ValidatePKCE(intent.CodeVerifier, intent.CodeChallenge) != nil ||
 		!canonicalTime(intent.RequestedAt) || !canonicalTime(intent.ExpiresAt) || !intent.ExpiresAt.After(intent.RequestedAt) ||
 		intent.ExpiresAt.Sub(intent.RequestedAt) > 10*time.Minute {
 		return ErrInvalidContract
@@ -169,7 +174,7 @@ type ExternalIdentity struct {
 
 func ValidateExternalIdentity(identity ExternalIdentity) error {
 	if !tokenPattern.MatchString(identity.ProviderID) || !validIdentityProtocol(identity.Protocol) ||
-		!validHTTPSOrigin(identity.Issuer) || identity.Subject.value == "" ||
+		!validHTTPSIssuer(identity.Issuer) || identity.Subject.value == "" ||
 		!canonicalTime(identity.AuthenticatedAt) || !validStrength(identity.Strength) {
 		return ErrInvalidContract
 	}
@@ -205,6 +210,43 @@ type IdentityProvider interface {
 	Begin(context.Context, AuthenticationIntent) (AuthorizationPlan, error)
 	Complete(context.Context, AuthenticationIntent, AuthenticationCallback) (AuthenticationResult, error)
 	Logout(context.Context, ExternalIdentity, CustodyReference) error
+}
+
+type AuthenticationIntentStore interface {
+	Descriptor() AdapterDescriptor
+	Put(context.Context, AuthenticationIntent) error
+	Consume(context.Context, OpaqueValue, OpaqueValue, time.Time) (AuthenticationIntent, error)
+}
+
+func SelectAuthenticationIntentStore(name string, mode DeploymentMode, stores []AuthenticationIntentStore) (AuthenticationIntentStore, error) {
+	if !tokenPattern.MatchString(name) || (mode != ModeEvaluation && mode != ModeProduction) || len(stores) == 0 || len(stores) > 32 {
+		return nil, ErrInvalidContract
+	}
+	var selected AuthenticationIntentStore
+	seen := map[string]struct{}{}
+	for _, store := range stores {
+		if store == nil || ValidateAdapterDescriptor(store.Descriptor()) != nil {
+			return nil, ErrInvalidContract
+		}
+		descriptor := store.Descriptor()
+		if _, exists := seen[descriptor.Name]; exists {
+			return nil, ErrInvalidContract
+		}
+		seen[descriptor.Name] = struct{}{}
+		if descriptor.Name == name {
+			selected = store
+		}
+	}
+	if selected == nil || (mode == ModeProduction && selected.Descriptor().Class != ClassProduction) {
+		return nil, ErrUnavailable
+	}
+	return selected, nil
+}
+
+// SessionPrincipalResolver revalidates current governance authority on every
+// authenticated browser request. Stored roles are never treated as evergreen.
+type SessionPrincipalResolver interface {
+	ResolveSession(context.Context, string, string) (GovernedPrincipal, error)
 }
 
 type GovernedPrincipal struct {
@@ -261,6 +303,12 @@ func validIdentityProtocol(protocol IdentityProtocol) bool {
 func validHTTPSOrigin(value string) bool {
 	parsed, err := url.Parse(value)
 	return err == nil && parsed.Scheme == "https" && parsed.Host != "" && parsed.User == nil && parsed.RawQuery == "" && parsed.Fragment == "" && (parsed.Path == "" || parsed.Path == "/")
+}
+
+func validHTTPSIssuer(value string) bool {
+	parsed, err := url.Parse(value)
+	return err == nil && parsed.Scheme == "https" && parsed.Host != "" && parsed.User == nil && parsed.RawQuery == "" && parsed.Fragment == "" &&
+		!strings.Contains(parsed.Path, "//")
 }
 
 func validHTTPSURL(value string) bool {

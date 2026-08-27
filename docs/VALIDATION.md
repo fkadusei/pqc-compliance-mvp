@@ -1,5 +1,13 @@
 # Validation Record
 
+## Version 0.43.0 first OIDC BFF and evaluation custody path — 2026-08-26
+
+ADR 0105 and `PQC-043B2` add an executable same-origin authentication path without placing provider tokens in the browser or PostgreSQL. The evaluation OIDC adapter pins exact discovery, issuer, authorization, token and JWKS endpoints; refuses redirects; bounds HTTP methods, response sizes and timeout; requires PKCE S256; verifies explicit asymmetric ID-token algorithms, JWKS signature, issuer, audience, expiry, nonce and optional access-token hash; and returns no tenant or role authority. Bounded memory login-intent and token-custody adapters are explicitly evaluation-only, one-time/exact-authority and production-unselectable without fallback.
+
+The Go BFF handler exposes only fixed login, callback, session and logout routes. Tests cover one-time state replay, independent browser binding, PKCE downgrade, discovery/token endpoint substitution, nonce substitution, unsupported algorithms, intent/custody capacity and expiry, cross-authority custody denial, duplicate cookies, identity/forwarded headers, fixed return routes, Secure `__Host-` Lax/Strict cookie attributes, no-store/security headers, CSRF Origin/fetch/header/cookie correlation, current role/revocation closure, secret canaries, session revocation and custody deletion. Migration 028 stores only a labelled CSRF digest under forced RLS session schema 1.1.0; legacy 1.0.0 rows are retained but cannot authenticate.
+
+Focused package tests and the loopback-TLS OIDC/BFF suites pass. `make postgres-migrate` reports migrations current and the complete serial `make postgres-test` set passes against Docker PostgreSQL 17, including `TestPostgresWebSessionLifecycle` and the new `TestPostgresOIDCBFFLifecycle`. `make test-local`, `make test-governance`, Windows AMD64/ARM64 `make test-platform-builds`, race-enabled affected-package tests, a ten-second `FuzzUntrustedWebAccessStrings` run with more than 400,000 executions, `go vet ./...`, `go mod tidy -diff` and `git diff --check` pass. This locally qualifies the evaluation path only. Approved production OIDC/SAML identity, client-auth and token custody, durable intent storage, trusted-proxy HTTP identity, provider refresh/logout, HA/outage/recovery, deployable `pqcscan-web`, signed matched packaging and frontend/browser qualification remain open.
+
 ## Frontend architecture color-legend correction — 2026-08-26
 
 The Runtime and Delivery card now uses planned gray instead of decorative red. Governance rejects `accent-red` and a standalone red design token in the architecture page so implementation-status decoration cannot be confused with RED cryptographic posture.

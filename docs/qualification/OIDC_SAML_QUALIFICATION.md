@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-This runbook is a forward contract for administrator and user identity qualification. Production OIDC/SAML is not implemented yet, so this runbook cannot currently be executed end to end and must not be cited as evidence of identity support. It defines the tests the future implementation must satisfy without changing deterministic posture authority.
+This runbook is the forward contract for administrator and user identity qualification. ADR 0105 now supplies a locally qualified evaluation OIDC code/PKCE/JWKS BFF path, forced-RLS safe session/CSRF metadata and explicit production adapter seams. The exact adapter remains evaluation-only and there is no approved production client authentication, durable production intent/token custody, trusted-proxy HTTP identity, provider refresh/logout, HA/recovery, deployable web artifact or live IdP evidence. This runbook therefore still cannot be cited as production identity evidence or executed end to end for a production profile.
 
 Follow the master [production qualification plan](../PRODUCTION_QUALIFICATION_PLAN.md) and use the [evidence template](../PRODUCTION_QUALIFICATION_EVIDENCE_TEMPLATE.md).
 
@@ -52,4 +52,4 @@ All failures must use generic external errors while retaining bounded internal r
 
 ## Pass criteria
 
-Qualification passes only after the identity implementation exists and protocol conformance, tenant/role isolation, replay/downgrade denial, lifecycle, recovery, privacy and audit tests pass for the exact IdP profile. Documentation, mocks or an IdP login page alone do not qualify OIDC or SAML support.
+Qualification passes only after an approved production identity/custody implementation exists and protocol conformance, tenant/role isolation, replay/downgrade denial, lifecycle, recovery, privacy and audit tests pass for the exact IdP profile. The evaluation adapter, documentation, mocks or an IdP login page alone do not qualify OIDC or SAML support.

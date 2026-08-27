@@ -69,7 +69,11 @@ func validSessionRecord(t *testing.T) (SessionRecord, SessionPolicy) {
 	t.Helper()
 	now := testTime()
 	policy := SessionPolicy{IdleTTL: 30 * time.Minute, AbsoluteTTL: 8 * time.Hour}
-	return SessionRecord{SchemaVersion: SchemaVersion, Key: testSessionDigest(t), OrganizationID: "org-001", Subject: "user-001",
+	_, csrf, err := issueCorrelation(bytes.NewReader(bytes.Repeat([]byte{0x43}, opaqueBytes)), PurposeCSRF)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return SessionRecord{SchemaVersion: SessionSchemaVersion, Key: testSessionDigest(t), CSRF: csrf, OrganizationID: "org-001", Subject: "user-001",
 		ProviderID: "oidc-main", Roles: []Role{RoleSecurityAnalyst}, Strength: StrengthAAL2, State: SessionActive,
 		CustodyReference: CustodyReference{Adapter: "vault-session-custody", Value: "vault://sessions/ref-001", Version: 1}, AuthenticatedAt: now, IssuedAt: now, LastSeenAt: now,
 		IdleExpiresAt: now.Add(30 * time.Minute), AbsoluteExpiresAt: now.Add(8 * time.Hour), RevocationVersion: 1, Version: 1}, policy
@@ -110,6 +114,7 @@ func TestRotationAndRevocationRequestsAreVersionedAndIdempotencyBound(t *testing
 	next := current.DefensiveCopy()
 	next.Key, next.Version, next.IssuedAt, next.LastSeenAt = nextKey, current.Version+1, requestedAt, requestedAt
 	next.CustodyReference = CustodyReference{Adapter: "vault-session-custody", Value: "vault://sessions/ref-002", Version: 1}
+	_, next.CSRF, _ = issueCorrelation(bytes.NewReader(bytes.Repeat([]byte{0x56}, opaqueBytes)), PurposeCSRF)
 	next.IdleExpiresAt, next.AbsoluteExpiresAt = requestedAt.Add(policy.IdleTTL), requestedAt.Add(policy.AbsoluteTTL)
 	rotation := RotationRequest{RequestID: "rotate-session-001", ExpectedVersion: current.Version, RequestedAt: requestedAt, Next: next}
 	if err := ValidateRotationRequest(current, rotation, policy); err != nil {

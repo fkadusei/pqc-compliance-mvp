@@ -352,18 +352,29 @@ func TestWebSessionMigrationIsTenantIsolatedAndSecretFree(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var body string
+	var body, csrfBody string
 	for _, migration := range migrations {
 		if migration.version == "026_web_sessions.sql" {
 			body = migration.body
+		}
+		if migration.version == "028_web_session_csrf_binding.sql" {
+			csrfBody = migration.body
 		}
 	}
 	if body == "" {
 		t.Fatal("web-session migration missing")
 	}
+	if csrfBody == "" {
+		t.Fatal("web-session CSRF migration missing")
+	}
 	for _, fragment := range []string{"CREATE TABLE IF NOT EXISTS web_sessions", "FORCE ROW LEVEL SECURITY", "current_setting('app.organization_id', true)", "SECURITY DEFINER", "SET search_path = pg_catalog", "REVOKE ALL ON FUNCTION", "GRANT SELECT, INSERT, UPDATE ON web_sessions", "bearer cookies and identity-provider token bodies are forbidden"} {
 		if !strings.Contains(body, fragment) {
 			t.Errorf("web-session migration is missing %q", fragment)
+		}
+	}
+	for _, fragment := range []string{"schema_version IN ('1.0.0','1.1.0')", "csrf_profile", "csrf_purpose = 'csrf'", "web_sessions_csrf_unique", "browser CSRF bearer value is never stored"} {
+		if !strings.Contains(csrfBody, fragment) {
+			t.Errorf("web-session CSRF migration is missing %q", fragment)
 		}
 	}
 	for _, forbidden := range []string{"access_token", "refresh_token", "id_token", "cookie_value", "authorization_code", "saml_response"} {

@@ -1,0 +1,343 @@
+package webbff
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"sort"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	intentmemory "github.com/example/pqcscan/internal/authintent/memory"
+	custodymemory "github.com/example/pqcscan/internal/sessioncustody/memory"
+	"github.com/example/pqcscan/internal/webaccess"
+)
+
+type fakeProvider struct{ now func() time.Time }
+
+func (*fakeProvider) Descriptor() webaccess.IdentityProviderDescriptor {
+	return webaccess.IdentityProviderDescriptor{Name: "evaluation-oidc", Class: webaccess.ClassEvaluation, Protocol: webaccess.ProtocolOIDC,
+		Issuer: "https://id.example.com/tenant", AuthorizationOrigin: "https://id.example.com"}
+}
+func (*fakeProvider) Begin(_ context.Context, intent webaccess.AuthenticationIntent) (webaccess.AuthorizationPlan, error) {
+	value, _ := webaccess.NewAuthorizationURL("https://id.example.com/authorize?state=" + url.QueryEscape(intent.State.Reveal()))
+	return webaccess.AuthorizationPlan{ProviderID: "evaluation-oidc", AuthorizationURL: value, RequestID: intent.RequestID}, nil
+}
+func (provider *fakeProvider) Complete(_ context.Context, intent webaccess.AuthenticationIntent, callback webaccess.AuthenticationCallback) (webaccess.AuthenticationResult, error) {
+	if webaccess.ValidateCallbackAgainstIntent(intent, callback) != nil {
+		return webaccess.AuthenticationResult{}, webaccess.ErrUnauthenticated
+	}
+	subject, _ := webaccess.NewSensitiveValue("provider-user-001")
+	access, _ := webaccess.NewSensitiveValue("access-token-canary")
+	refresh, _ := webaccess.NewSensitiveValue("refresh-token-canary")
+	now := provider.now().UTC().Truncate(time.Microsecond)
+	return webaccess.AuthenticationResult{Identity: webaccess.ExternalIdentity{ProviderID: "evaluation-oidc", Protocol: webaccess.ProtocolOIDC,
+		Issuer: "https://id.example.com/tenant", Subject: subject, AuthenticatedAt: intent.RequestedAt, Strength: webaccess.StrengthAAL2},
+		Tokens: webaccess.TokenBundle{AccessToken: access, RefreshToken: refresh, TokenType: "Bearer", Scopes: []string{"openid"}, ExpiresAt: now.Add(time.Hour)}}, nil
+}
+func (*fakeProvider) Logout(context.Context, webaccess.ExternalIdentity, webaccess.CustodyReference) error {
+	return webaccess.ErrUnavailable
+}
+
+type memorySessions struct {
+	mu      sync.Mutex
+	records map[string]webaccess.SessionRecord
+}
+
+func newMemorySessions() *memorySessions {
+	return &memorySessions{records: map[string]webaccess.SessionRecord{}}
+}
+func (store *memorySessions) Create(_ context.Context, request webaccess.CreateRequest, policy webaccess.SessionPolicy) error {
+	if webaccess.ValidateCreateRequest(request, policy) != nil {
+		return webaccess.ErrInvalidContract
+	}
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	if _, exists := store.records[request.Record.Key.Value]; exists {
+		return webaccess.ErrConflict
+	}
+	store.records[request.Record.Key.Value] = request.Record.DefensiveCopy()
+	return nil
+}
+func (store *memorySessions) Load(_ context.Context, organizationID string, key webaccess.CorrelationDigest) (webaccess.SessionRecord, error) {
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	record, exists := store.records[key.Value]
+	if !exists || record.OrganizationID != organizationID {
+		return webaccess.SessionRecord{}, webaccess.ErrNotFound
+	}
+	return record.DefensiveCopy(), nil
+}
+func (*memorySessions) Rotate(context.Context, string, webaccess.CorrelationDigest, webaccess.RotationRequest, webaccess.SessionPolicy) error {
+	return webaccess.ErrUnavailable
+}
+func (store *memorySessions) Revoke(_ context.Context, organizationID string, key webaccess.CorrelationDigest, request webaccess.RevocationRequest, policy webaccess.SessionPolicy) (webaccess.SessionRecord, error) {
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	record, exists := store.records[key.Value]
+	if !exists || record.OrganizationID != organizationID || webaccess.ValidateRevocationRequest(record, request, policy) != nil {
+		return webaccess.SessionRecord{}, webaccess.ErrConflict
+	}
+	record.State = webaccess.SessionRevoked
+	record.Version++
+	record.RevocationVersion++
+	revokedAt := request.RequestedAt
+	record.RevokedAt = &revokedAt
+	store.records[key.Value] = record
+	return record.DefensiveCopy(), nil
+}
+func (store *memorySessions) Locate(_ context.Context, key webaccess.CorrelationDigest) (string, error) {
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	record, exists := store.records[key.Value]
+	if !exists {
+		return "", webaccess.ErrNotFound
+	}
+	return record.OrganizationID, nil
+}
+
+type principals struct {
+	mu      sync.Mutex
+	current webaccess.GovernedPrincipal
+}
+
+func (values *principals) Resolve(context.Context, webaccess.ExternalIdentity) (webaccess.GovernedPrincipal, error) {
+	values.mu.Lock()
+	defer values.mu.Unlock()
+	return copyPrincipal(values.current), nil
+}
+func (values *principals) ResolveSession(_ context.Context, organizationID, subject string) (webaccess.GovernedPrincipal, error) {
+	values.mu.Lock()
+	defer values.mu.Unlock()
+	if values.current.OrganizationID != organizationID || values.current.Subject != subject {
+		return webaccess.GovernedPrincipal{}, webaccess.ErrForbidden
+	}
+	return copyPrincipal(values.current), nil
+}
+func (values *principals) changeRoles(roles []webaccess.Role) {
+	values.mu.Lock()
+	defer values.mu.Unlock()
+	values.current.Roles = append([]webaccess.Role(nil), roles...)
+	values.current.RevocationVersion++
+}
+
+func TestBFFLoginSessionCSRFLogoutAndReplayLifecycle(t *testing.T) {
+	harness := newHarness(t, webaccess.ModeEvaluation)
+	sessionCookie, csrfCookie, state, loginCookie := harness.login(t)
+
+	request, _ := http.NewRequest(http.MethodGet, harness.server.URL+SessionPath, nil)
+	request.AddCookie(sessionCookie)
+	response, err := harness.client.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(response.Body)
+	response.Body.Close()
+	if response.StatusCode != http.StatusOK || strings.Contains(string(body), "token-canary") || response.Header.Get("Cache-Control") != "no-store" {
+		t.Fatalf("session status=%d body=%s", response.StatusCode, body)
+	}
+
+	wrongLogout, _ := http.NewRequest(http.MethodPost, harness.server.URL+LogoutPath, nil)
+	wrongLogout.Header.Set("Origin", harness.server.URL)
+	wrongLogout.Header.Set("Sec-Fetch-Site", "same-origin")
+	wrongLogout.Header.Set("X-PQCScan-CSRF", "wrong")
+	wrongLogout.AddCookie(sessionCookie)
+	wrongLogout.AddCookie(csrfCookie)
+	response, _ = harness.client.Do(wrongLogout)
+	response.Body.Close()
+	if response.StatusCode != http.StatusForbidden {
+		t.Fatalf("wrong CSRF status=%d", response.StatusCode)
+	}
+
+	logout, _ := http.NewRequest(http.MethodPost, harness.server.URL+LogoutPath, nil)
+	logout.Header.Set("Origin", harness.server.URL)
+	logout.Header.Set("Sec-Fetch-Site", "same-origin")
+	logout.Header.Set("X-PQCScan-CSRF", csrfCookie.Value)
+	logout.AddCookie(sessionCookie)
+	logout.AddCookie(csrfCookie)
+	response, err = harness.client.Do(logout)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusNoContent {
+		t.Fatalf("logout status=%d", response.StatusCode)
+	}
+
+	replayURL := harness.server.URL + CallbackPath + "?code=code-001&state=" + url.QueryEscape(state)
+	replay, _ := http.NewRequest(http.MethodGet, replayURL, nil)
+	replay.AddCookie(loginCookie)
+	response, _ = harness.client.Do(replay)
+	response.Body.Close()
+	if response.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("callback replay status=%d", response.StatusCode)
+	}
+}
+
+func TestBFFClosesRoleChangeDuplicateCookiesAndIdentityHeaders(t *testing.T) {
+	harness := newHarness(t, webaccess.ModeEvaluation)
+	sessionCookie, _, _, _ := harness.login(t)
+	harness.principals.changeRoles([]webaccess.Role{webaccess.RoleAuditor})
+	request, _ := http.NewRequest(http.MethodGet, harness.server.URL+SessionPath, nil)
+	request.AddCookie(sessionCookie)
+	response, _ := harness.client.Do(request)
+	response.Body.Close()
+	if response.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("changed authority status=%d", response.StatusCode)
+	}
+
+	identityHeader, _ := http.NewRequest(http.MethodGet, harness.server.URL+LoginPath, nil)
+	identityHeader.Header.Set("X-Organization-ID", "attacker-org")
+	response, _ = harness.client.Do(identityHeader)
+	response.Body.Close()
+	if response.StatusCode != http.StatusForbidden {
+		t.Fatalf("identity-header status=%d", response.StatusCode)
+	}
+
+	duplicate, _ := http.NewRequest(http.MethodGet, harness.server.URL+SessionPath, nil)
+	duplicate.AddCookie(sessionCookie)
+	duplicate.AddCookie(sessionCookie)
+	response, _ = harness.client.Do(duplicate)
+	response.Body.Close()
+	if response.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("duplicate-cookie status=%d", response.StatusCode)
+	}
+
+	oversize, _ := http.NewRequest(http.MethodGet, harness.server.URL+LoginPath+"?return_route="+strings.Repeat("a", 9000), nil)
+	response, _ = harness.client.Do(oversize)
+	response.Body.Close()
+	if response.StatusCode != http.StatusRequestURITooLong {
+		t.Fatalf("oversized-query status=%d", response.StatusCode)
+	}
+}
+
+func TestBFFProductionModeCannotUseEvaluationAdapters(t *testing.T) {
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	provider := &fakeProvider{now: func() time.Time { return now }}
+	custody, _ := custodymemory.New(4, func() time.Time { return now })
+	intents, _ := intentmemory.New(4)
+	sessions := newMemorySessions()
+	principal := &principals{current: webaccess.GovernedPrincipal{OrganizationID: "org-001", Subject: "user-001", Roles: []webaccess.Role{webaccess.RoleSecurityAnalyst}, RevocationVersion: 1}}
+	config := Config{Mode: webaccess.ModeProduction, PublicOrigin: "https://pqcscan.example.com", GatewayPolicy: webaccess.GatewayPolicy{SchemaVersion: webaccess.SchemaVersion,
+		Mode: webaccess.GatewayDirectTLS, AllowedHosts: []string{"pqcscan.example.com"}, AllowedRoutes: []webaccess.RouteClass{webaccess.RouteBrowser}},
+		ProviderName: "evaluation-oidc", CustodyName: custodymemory.AdapterName, IntentStoreName: intentmemory.AdapterName,
+		DefaultReturnRoute: "portfolio", ReturnRoutes: map[string]string{"portfolio": "/app"}, IntentTTL: 5 * time.Minute,
+		SessionPolicy: webaccess.SessionPolicy{IdleTTL: 30 * time.Minute, AbsoluteTTL: 8 * time.Hour}}
+	_, err := New(config, Dependencies{Providers: []webaccess.IdentityProvider{provider}, Custodies: []webaccess.TokenCustody{custody},
+		IntentStores: []webaccess.AuthenticationIntentStore{intents}, Sessions: sessions, SessionLocator: sessions, Governance: principal,
+		SessionAuthority: principal, Now: func() time.Time { return now }})
+	if !errors.Is(err, webaccess.ErrUnavailable) {
+		t.Fatalf("production selected evaluation adapters: %v", err)
+	}
+}
+
+type testHarness struct {
+	server     *httptest.Server
+	client     *http.Client
+	principals *principals
+}
+
+type sessionBackend interface {
+	webaccess.SessionStore
+	webaccess.SessionLocator
+}
+
+func newHarness(t *testing.T, mode webaccess.DeploymentMode) testHarness {
+	t.Helper()
+	principal := webaccess.GovernedPrincipal{OrganizationID: "org-001", Subject: "user-001", Roles: []webaccess.Role{webaccess.RoleSecurityAnalyst}, RevocationVersion: 1}
+	return newHarnessWithBackend(t, mode, newMemorySessions(), principal)
+}
+
+func newHarnessWithBackend(t *testing.T, mode webaccess.DeploymentMode, sessions sessionBackend, governed webaccess.GovernedPrincipal) testHarness {
+	t.Helper()
+	now := func() time.Time { return time.Now().UTC().Truncate(time.Microsecond) }
+	provider := &fakeProvider{now: now}
+	custody, _ := custodymemory.New(32, now)
+	intents, _ := intentmemory.New(32)
+	principal := &principals{current: copyPrincipal(governed)}
+	server := httptest.NewUnstartedServer(nil)
+	host := server.Listener.Addr().String()
+	origin := "https://" + host
+	config := Config{Mode: mode, PublicOrigin: origin, GatewayPolicy: webaccess.GatewayPolicy{SchemaVersion: webaccess.SchemaVersion,
+		Mode: webaccess.GatewayDirectTLS, AllowedHosts: []string{host}, AllowedRoutes: []webaccess.RouteClass{webaccess.RouteBrowser}},
+		ProviderName: "evaluation-oidc", CustodyName: custodymemory.AdapterName, IntentStoreName: intentmemory.AdapterName,
+		DefaultReturnRoute: "portfolio", ReturnRoutes: map[string]string{"portfolio": "/app"}, IntentTTL: 5 * time.Minute,
+		SessionPolicy: webaccess.SessionPolicy{IdleTTL: 30 * time.Minute, AbsoluteTTL: 8 * time.Hour}}
+	handler, err := New(config, Dependencies{Providers: []webaccess.IdentityProvider{provider}, Custodies: []webaccess.TokenCustody{custody},
+		IntentStores: []webaccess.AuthenticationIntentStore{intents}, Sessions: sessions, SessionLocator: sessions, Governance: principal,
+		SessionAuthority: principal, Now: now})
+	if err != nil {
+		t.Fatal(err)
+	}
+	server.Config.Handler = handler
+	server.StartTLS()
+	t.Cleanup(server.Close)
+	client := server.Client()
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	return testHarness{server: server, client: client, principals: principal}
+}
+
+func (harness testHarness) login(t *testing.T) (*http.Cookie, *http.Cookie, string, *http.Cookie) {
+	t.Helper()
+	response, err := harness.client.Get(harness.server.URL + LoginPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusSeeOther {
+		t.Fatalf("login status=%d", response.StatusCode)
+	}
+	location, _ := url.Parse(response.Header.Get("Location"))
+	state := location.Query().Get("state")
+	loginCookie := namedCookie(t, response.Cookies(), loginCookieName)
+	if !loginCookie.HttpOnly || !loginCookie.Secure || loginCookie.SameSite != http.SameSiteLaxMode || state == "" {
+		t.Fatalf("login cookie=%+v location=%s", loginCookie, location)
+	}
+	callback, _ := http.NewRequest(http.MethodGet, harness.server.URL+CallbackPath+"?code=code-001&state="+url.QueryEscape(state), nil)
+	callback.AddCookie(loginCookie)
+	response, err = harness.client.Do(callback)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusSeeOther || response.Header.Get("Location") != "/app" {
+		t.Fatalf("callback status=%d location=%q", response.StatusCode, response.Header.Get("Location"))
+	}
+	sessionCookie := namedCookie(t, response.Cookies(), sessionCookieName)
+	csrfCookie := namedCookie(t, response.Cookies(), csrfCookieName)
+	if !sessionCookie.HttpOnly || !sessionCookie.Secure || sessionCookie.SameSite != http.SameSiteStrictMode ||
+		csrfCookie.HttpOnly || !csrfCookie.Secure || csrfCookie.SameSite != http.SameSiteStrictMode {
+		t.Fatalf("session=%+v csrf=%+v", sessionCookie, csrfCookie)
+	}
+	return sessionCookie, csrfCookie, state, loginCookie
+}
+
+func namedCookie(t *testing.T, cookies []*http.Cookie, name string) *http.Cookie {
+	t.Helper()
+	for _, cookie := range cookies {
+		if cookie.Name == name && cookie.Value != "" {
+			return cookie
+		}
+	}
+	t.Fatalf("cookie %s not found", name)
+	return nil
+}
+
+func copyPrincipal(value webaccess.GovernedPrincipal) webaccess.GovernedPrincipal {
+	value.Roles = append([]webaccess.Role(nil), value.Roles...)
+	sort.Slice(value.Roles, func(i, j int) bool { return value.Roles[i] < value.Roles[j] })
+	return value
+}
+
+func decodeBody(response *http.Response) map[string]any {
+	defer response.Body.Close()
+	var value map[string]any
+	_ = json.NewDecoder(response.Body).Decode(&value)
+	return value
+}

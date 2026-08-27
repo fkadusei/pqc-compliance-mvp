@@ -21,6 +21,7 @@ const (
 	PurposeOAuthState      CorrelationPurpose = "oauth-state"
 	PurposeOIDCNonce       CorrelationPurpose = "oidc-nonce"
 	PurposeCSRF            CorrelationPurpose = "csrf"
+	PurposeLoginBinding    CorrelationPurpose = "login-binding"
 	PurposeProviderSession CorrelationPurpose = "provider-session"
 )
 
@@ -42,6 +43,27 @@ type CorrelationDigest struct {
 
 func IssueCorrelation(purpose CorrelationPurpose) (OpaqueValue, CorrelationDigest, error) {
 	return issueCorrelation(rand.Reader, purpose)
+}
+
+// ParseOpaqueValue accepts only the canonical 256-bit bearer encoding emitted
+// by IssueCorrelation. It does not attach authority; callers must match the
+// value against a purpose-labelled CorrelationDigest.
+func ParseOpaqueValue(value string) (OpaqueValue, error) {
+	decoded, err := base64.RawURLEncoding.DecodeString(value)
+	if err != nil || len(decoded) != opaqueBytes || base64.RawURLEncoding.EncodeToString(decoded) != value {
+		return OpaqueValue{}, ErrInvalidContract
+	}
+	for index := range decoded {
+		decoded[index] = 0
+	}
+	return OpaqueValue{value: value}, nil
+}
+
+func DigestOpaque(value OpaqueValue, purpose CorrelationPurpose) (CorrelationDigest, error) {
+	if value.value == "" || !validCorrelationPurpose(purpose) {
+		return CorrelationDigest{}, ErrInvalidContract
+	}
+	return digestCorrelation(value.value, purpose), nil
 }
 
 func issueCorrelation(reader io.Reader, purpose CorrelationPurpose) (OpaqueValue, CorrelationDigest, error) {
@@ -90,5 +112,6 @@ func CorrelateSensitive(value SensitiveValue, purpose CorrelationPurpose) (Corre
 }
 
 func validCorrelationPurpose(purpose CorrelationPurpose) bool {
-	return purpose == PurposeSession || purpose == PurposeOAuthState || purpose == PurposeOIDCNonce || purpose == PurposeCSRF || purpose == PurposeProviderSession
+	return purpose == PurposeSession || purpose == PurposeOAuthState || purpose == PurposeOIDCNonce || purpose == PurposeCSRF ||
+		purpose == PurposeLoginBinding || purpose == PurposeProviderSession
 }
