@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PQCScan Current Architecture V70</title>
+  <style>
+    :root{color-scheme:dark;--bg:#081321;--panel:#10233a;--text:#eef6ff;--muted:#afc0d3;--green:#35cf8a;--yellow:#f1bd4a;--gray:#8798ae;--cyan:#4dd6d0}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,sans-serif}.wrap{max-width:1240px;margin:auto;padding:2rem 1rem 4rem}h1{font-size:2.5rem;margin-bottom:.25rem}h2{margin-top:2rem}.muted{color:var(--muted)}.legend{display:flex;gap:1rem;flex-wrap:wrap}.legend span,.box{border:3px solid var(--gray);border-radius:.75rem;padding:.75rem}.legend .green,.box.built{border-color:var(--green)}.legend .yellow,.box.local{border-color:var(--yellow)}.legend .gray,.box.planned{border-color:var(--gray)}.flow{display:grid;grid-template-columns:repeat(6,1fr);gap:.7rem}.box{min-height:150px;background:var(--panel);padding:1rem}.box p{color:var(--muted)}.data,.next{margin-top:1rem;padding:1rem;border-radius:.75rem;background:#0b1c2e}.data{border:1px dashed var(--cyan)}.next{border-left:5px solid var(--gray)}@media(max-width:980px){.flow{grid-template-columns:repeat(2,1fr)}}@media(max-width:600px){.flow{grid-template-columns:1fr}}
+  </style>
+</head>
+<body><main class="wrap">
+  <h1>PQCScan Current Architecture V70</h1>
+  <strong>LOCKED FRONTEND FOUNDATION BUILT AND CLOUD-FREE TESTED</strong>
+  <p class="muted">Version 0.44.0. Synthetic presentation is built; authenticated live portfolio integration remains next.</p>
+  <h2>Architecture status legend</h2>
+  <div class="legend"><span class="green">Green border: built and repository-tested</span><span class="yellow">Yellow border: locally qualified or evaluation-only boundary</span><span class="gray">Gray border: planned or next development work</span></div>
+  <p>Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture.</p>
+  <h2>Browser and BFF flow</h2>
+  <section class="flow">
+    <article class="box local"><strong>React dashboard shell</strong><p>Responsive synthetic overview, explicit posture dimensions and provenance. Evaluation only.</p></article>
+    <article class="box built"><strong>Design system</strong><p>Semantic light/dark/high-contrast tokens plus React Aria primitives and Storybook.</p></article>
+    <article class="box built"><strong>Generated API client</strong><p>OpenAPI 3.1 immutable types and same-origin cookie client; no bearer header.</p></article>
+    <article class="box local"><strong>OIDC BFF path</strong><p>Evaluation code/PKCE/JWKS, session cookies, CSRF and forced-RLS metadata remain locally qualified.</p></article>
+    <article class="box built"><strong>Dashboard query API</strong><p>Bounded server-authored portfolio, asset, findings, CBOM, history, relationships and audit.</p></article>
+    <article class="box planned"><strong>Live browser integration</strong><p>Mocked then authenticated portfolio/detail reads, error/expiry states and real BFF proxy.</p></article>
+  </section>
+  <div class="data"><strong>Authority flow:</strong> deterministic scanner/policy → bounded control-plane DTO → same-origin BFF → generated browser client → accessible presentation. The browser never supplies tenant/role/policy authority, calculates posture, connects to PostgreSQL, stores evidence or receives provider tokens.</div>
+  <h2>Delivery status</h2>
+  <section class="flow">
+    <article class="box built"><strong>Exact dependencies</strong><p>Node 24/npm 11 build contract, exact patch pins, lockfile integrity and lifecycle scripts disabled.</p></article>
+    <article class="box built"><strong>Frontend CI</strong><p>Generation drift, TypeScript, tests, boundary guards, dashboard build, Storybook and production audit.</p></article>
+    <article class="box local"><strong>Synthetic fixtures</strong><p>Native, imported and no-evidence examples are deterministic and visibly labelled.</p></article>
+    <article class="box planned"><strong>Browser qualification</strong><p>Playwright/axe, WCAG assessment, CSP, supported browsers and performance budgets remain.</p></article>
+    <article class="box planned"><strong>Matched artifact</strong><p>Go BFF plus static UI image, SBOM/provenance/signing and air-gap delivery remain PQC-050.</p></article>
+    <article class="box planned"><strong>Production identity</strong><p>Approved OIDC/SAML, durable custody, trusted proxy and HA/recovery remain separate qualification.</p></article>
+  </section>
+  <div class="next"><strong>Next bounded slice: PQC-045B.</strong> Connect the portfolio and asset experience first to deterministic mock responses and then to the authenticated same-origin BFF/API, preserving every current authority and provenance boundary.</div>
+</main></body></html>

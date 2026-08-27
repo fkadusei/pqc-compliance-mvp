@@ -1,12 +1,12 @@
 # Current project status
 
 **As of:** 2026-08-26
-**Source version:** `0.43.0`
+**Source version:** `0.44.0`
 **Implementation baseline:** deterministic scanning/policy, enforced cryptographic-use inventory and source gate, authenticated discovery lifecycle, governed webhook-secret activation/revocation plus concrete Vault KV v2 custody, imported-key AWS KMS GitHub App signer contract, signed image admission, exact enrollment projection, normal mTLS traffic, live CSI renewal, locally qualified API/broker client-certificate revocation, API/PostgreSQL outage recovery, collector-broker process recovery, two-replica rolling identity replacement, and authorized evaluation signer recovery
-**Current development edge:** `PQC-043B2` locally qualifies the first strict OIDC code/PKCE/JWKS plus Go BFF cookie/session/logout path with forced-RLS metadata and explicitly selected evaluation intent/token custody
-**Immediate next slice:** implement `PQC-045A`, the locked accessible React/Vite workspace, generated OpenAPI client, design tokens, React Aria primitives, Storybook and deterministic fixtures
+**Current development edge:** `PQC-045A` builds and cloud-free tests the locked React/Vite frontend workspace, OpenAPI-generated same-origin client, design tokens, React Aria primitives, Storybook and deterministic synthetic overview
+**Immediate next slice:** implement `PQC-045B`, replacing synthetic-only presentation with mocked then authenticated same-origin portfolio and asset-detail reads
 
-This file is the canonical plain-language status summary. See [Project charter](PROJECT_CHARTER.md), [Current Architecture V69](CURRENT_ARCHITECTURE_V69.html), [Detailed Frontend Architecture](PQCSCAN_FRONTEND_ARCHITECTURE.html), [Cryptographic agility](CRYPTO_AGILITY.md), and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html). V3 through V68 remain historical snapshots.
+This file is the canonical plain-language status summary. See [Project charter](PROJECT_CHARTER.md), [Current Architecture V70](CURRENT_ARCHITECTURE_V70.html), [Detailed Frontend Architecture](PQCSCAN_FRONTEND_ARCHITECTURE.html), [Cryptographic agility](CRYPTO_AGILITY.md), and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html). V3 through V69 remain historical snapshots.
 
 ## Built and tested
 
@@ -36,6 +36,7 @@ This file is the canonical plain-language status summary. See [Project charter](
 - `PQC-043A` builds `internal/webaccess` schema 1.0.0: safe bounded session metadata/store and custody authority; request-ID/expected-version rotation and revocation; redacted token/callback/authorization URL values; exact identity/custody adapter selection with production-to-evaluation fallback denial; external identity without tenant/roles or raw provider-session ID plus governed-principal resolution; strict gateway direct-TLS/trusted-proxy/evaluation-loopback host/route/proxy/identity-header closure; deterministic organization-admin, analyst, auditor, owner, operator and executive permission scopes; and `opaque-random-sha3-384-v1` session/OAuth-state/OIDC-nonce/CSRF/provider-session correlation. At that slice boundary, OIDC and token-custody were registered contracts only; ADR 0105 supplies the later evaluation implementation.
 - `PQC-043B1` migrations 026/027 plus `internal/storage/postgres/web_sessions.go` implement safe session create/load/locate/rotate/revoke with global high-entropy digest location, tenant forced RLS, exact request-digest replay, changed replay conflict, serializable key-and-custody rotation, revocation-version advancement, secret-free audit, cross-tenant denial and organization cleanup. The schema explicitly has no cookie, authorization code, access/refresh/ID token or SAML response column. This is the safe persistence foundation later composed by `PQC-043B2`.
 - `PQC-043B2` and ADR 0105 add the first executable browser authentication path. `internal/identityprovider/oidc` pins exact discovery/authorization/token/JWKS endpoints, no redirects, bounded responses, explicit asymmetric ID-token algorithms, code plus PKCE S256, nonce, issuer, audience, expiry and optional access-token-hash verification. `internal/webbff` provides fixed login/callback/session/logout routes, Secure `__Host-` login/session/CSRF cookies, no-store/security headers, one-time browser-bound intent, fixed return routes, current governance revalidation, CSRF and closed logout ordering. Migration 028 stores only a labelled CSRF digest under session schema 1.1.0; legacy 1.0.0 sessions cannot authenticate. Bounded memory intent and token-custody adapters are explicitly evaluation-only and unavailable in production mode. The exact loopback-TLS BFF plus disposable PostgreSQL lifecycle passes locally. Production identity/client-auth custody, durable production intent/token custody, trusted-proxy HTTP identity, provider refresh/logout, HA/recovery, deployable `pqcscan-web` packaging and frontend remain unqualified or planned.
+- `PQC-045A` and ADR 0106 build the first browser workspace under `web/`: React 19.2.8, TypeScript 6.0.3 and Vite 8.1.5; exact npm dependencies and lockfile; Node 24/npm 11 build-only enforcement with lifecycle scripts disabled; checked-in OpenAPI 3.1 plus immutable generated types; a same-origin cookie client with no authorization header; semantic light/dark/high-contrast tokens; React Aria button/status/surface primitives; fail-closed status/provenance presentation mappings; deterministic synthetic portfolio/assets; a responsive accessible overview shell; Storybook with accessibility tooling; and frontend CI for generation drift, type checks, unit/component/contract tests, authority/dependency guards, builds and production dependency audit. The OpenAPI generator is isolated on TypeScript 5.9.3 because its current peer contract excludes TypeScript 6; the application remains TypeScript 6 and no override is used. This is built/cloud-free tested evaluation presentation, not authenticated live tenant data, browser conformance or a deployable matched artifact.
 - Continuous-discovery authentication/normalization contracts, deterministic `NEW`/`CHANGED`/`UNCHANGED` reconciliation, immutable forced-RLS observations, and atomic immutable `PENDING` intents for `NEW`/`CHANGED`.
 - Append-only governed dispatch configuration, exact repository mapping, current asset/owner and active compatible policy resolution, immutable job/outcome transactions, SHA3-384 duplicate identity, fixed closed rejection, forced RLS, and cloud-free plus Docker-local test coverage.
 - Provider-neutral HTTP ingress with strict GitHub HMAC-SHA-256 authentication, installation/repository mapping, bounded bodies/concurrency, authenticated-only rate quotas, fixed responses, secret-safe counters, and adversarial tests.
@@ -87,19 +88,19 @@ This file is the canonical plain-language status summary. See [Project charter](
 
 ## Active architecture gap
 
-Continuous discovery has a built provider-authenticated intake and governed worker path. The dashboard read boundary and first evaluation OIDC/BFF session path are locally qualified. The active product gap is now the locked accessible frontend scaffold; approved production identity/custody and BFF deployment remain a separate qualification track.
+Continuous discovery has a built provider-authenticated intake and governed worker path. The dashboard read boundary and first evaluation OIDC/BFF session path are locally qualified, and the locked accessible frontend foundation is built with synthetic fixtures. The active product gap is authenticated portfolio/asset integration; approved production identity/custody and BFF deployment remain a separate qualification track.
 
 ## Next three development slices
 
-1. `PQC-045A`: locked React/Vite workspace, OpenAPI generation, design tokens, React Aria primitives, Storybook and deterministic fixtures.
-2. `PQC-045B`: read-only portfolio and asset detail against mock then real authenticated APIs.
-3. `PQC-049A`: browser/session/accessibility security harness over deterministic fixtures before production identity qualification.
+1. `PQC-045B`: read-only portfolio and asset detail against mock then real authenticated same-origin APIs.
+2. `PQC-047A`: explicit native/import/no-evidence provenance and bounded owner/context presentation over the authenticated read path.
+3. `PQC-049A`: browser/session/accessibility security harness over deterministic and authenticated fixtures before production identity qualification.
 
 Production-worker qualification continues as a separate evidence track and does not block cloud-free dispatcher development.
 
 ## Explicitly deferred
 
-- Organization frontend implementation (`PQC-045`–`PQC-050`), owner notification delivery, directory integration and deployable BFF packaging. The evaluation BFF handler/cookies and memory custody are built; no browser application, production user identity, production intent/token custody or signed matched web artifact is built.
+- Live organization frontend integration (`PQC-045B`–`PQC-050`), owner notification delivery, directory integration and deployable BFF packaging. The synthetic browser scaffold and evaluation BFF handler/cookies/memory custody are built; no production user identity, live tenant browser qualification, production intent/token custody or signed matched web artifact is built.
 - Container image, CI/CD, cloud, Kubernetes, CMDB, KMS/HSM, and broader runtime collectors.
 - Signed CryptoDB/policy activation and offline distribution.
 - Enterprise policy lifecycle, deterministic composition/precedence, assignments, expiring exceptions, impact preview, and curated regional/industry packs (`PQC-026`–`PQC-031`).

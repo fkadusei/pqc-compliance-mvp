@@ -1,0 +1,31 @@
+{
+  "compilerOptions": {
+    "target": "ES2025",
+    "useDefineForClassFields": true,
+    "lib": ["ES2025", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUncheckedSideEffectImports": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    "allowImportingTsExtensions": false,
+    "resolveJsonModule": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "types": ["vite/client", "vitest/globals", "@testing-library/jest-dom/vitest"],
+    "paths": {
+      "@pqcscan/api-client": ["./packages/api-client/src/index.ts"],
+      "@pqcscan/design-tokens": ["./packages/design-tokens/src/index.ts"],
+      "@pqcscan/ui": ["./packages/ui/src/index.ts"],
+      "@pqcscan/frontend-policy": ["./packages/frontend-policy/src/index.ts"],
+      "@pqcscan/test-fixtures": ["./packages/test-fixtures/src/index.ts"]
+    }
+  },
+  "include": ["apps/**/*.ts", "apps/**/*.tsx", "packages/**/*.ts", "packages/**/*.tsx"]
+}

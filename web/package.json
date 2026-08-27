@@ -1,0 +1,44 @@
+{
+  "name": "pqcscan-web-workspace",
+  "version": "0.44.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "npm@11.17.0",
+  "engines": {
+    "node": ">=24.0.0 <25",
+    "npm": ">=11.0.0 <12"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace=@pqcscan/dashboard",
+    "build": "npm run typecheck && npm run build --workspace=@pqcscan/dashboard",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:boundaries": "node ./tooling/check-boundaries.mjs",
+    "api:generate": "npm exec --workspace=@pqcscan/api-client -- openapi-typescript ../../../docs/openapi/dashboard-bff.openapi.json --output ./src/generated/schema.ts --immutable",
+    "api:check": "npm exec --workspace=@pqcscan/api-client -- openapi-typescript ../../../docs/openapi/dashboard-bff.openapi.json --output ./src/generated/schema.ts --immutable --check",
+    "storybook": "storybook dev -p 6006 --config-dir ./apps/dashboard/.storybook",
+    "storybook:build": "HOME=./.cache/storybook-home STORYBOOK_DISABLE_TELEMETRY=1 storybook build --config-dir ./apps/dashboard/.storybook --output-dir ./storybook-static",
+    "check": "npm run api:check && npm run typecheck && npm run test && npm run test:boundaries && npm run build"
+  },
+  "devDependencies": {
+    "@storybook/addon-a11y": "10.5.10",
+    "@storybook/addon-docs": "10.5.10",
+    "@storybook/react-vite": "10.5.10",
+    "@testing-library/jest-dom": "7.0.1",
+    "@testing-library/react": "16.3.2",
+    "@testing-library/user-event": "14.6.6",
+    "@types/node": "24.13.3",
+    "@types/react": "19.2.18",
+    "@types/react-dom": "19.2.5",
+    "@vitejs/plugin-react": "6.1.0",
+    "jsdom": "30.0.1",
+    "storybook": "10.5.10",
+    "typescript": "6.0.3",
+    "vite": "8.1.5",
+    "vitest": "4.1.11"
+  }
+}
