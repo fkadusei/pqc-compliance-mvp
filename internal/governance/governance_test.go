@@ -1,6 +1,8 @@
 package governance_test
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -124,6 +126,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V71.html",
 		"docs/CURRENT_ARCHITECTURE_V72.html",
 		"docs/CURRENT_ARCHITECTURE_V73.html",
+		"docs/CURRENT_ARCHITECTURE_V74.html",
 		"docs/PQCSCAN_FRONTEND_ARCHITECTURE.html",
 		"docs/openapi/dashboard-bff.openapi.json",
 		"docs/adr/0106-locked-frontend-workspace-and-contract-generation.md",
@@ -332,8 +335,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-047A1` locally qualifies typed cryptographic parameters from a real scan",
-		"**Immediate next slice:** complete `PQC-045C`",
+		"**Current development edge:** `PQC-045C` completes the bounded dashboard styling review",
+		"**Immediate next slice:** begin `PQC-049A`",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
@@ -342,9 +345,9 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	openAPI := readFile(t, root, "docs/openapi/dashboard-bff.openapi.json")
 	requireText(t, "docs/openapi/dashboard-bff.openapi.json", openAPI, `"version": "`+version+`"`)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V73.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V73.html", architecture,
-		"TYPED PARAMETERS AND REAL-SCAN DASHBOARD PATH LOCALLY QUALIFIED", "Hybrid signed result", "PQC-045C",
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V74.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V74.html", architecture,
+		"PQCScan Current Architecture V74", "Primary evidence and dashboard data flow", "PQC-045C visual system", "PQC-049A",
 		"Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
@@ -394,7 +397,7 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"Authenticated GitHub repository collector runner with server-selected authority, exact broker redemption, provenance, bounded egress and immutable closed coverage",
 		"Retain approved live Vault/GitHub secret rotation, revocation, denial, HA and external audit-correlation evidence",
 		"Add authenticated enterprise provenance, findings, CBOM, history and relationship context",
-		"Complete the separately tracked PQC-045C styling review",
+		"PQC-045C styling and deterministic visual references are built",
 		"Qualify approved production OIDC/SAML client authentication",
 		`[&quot;ArrowRight&quot;, &quot;ArrowLeft&quot;, &quot;Home&quot;, &quot;End&quot;]`,
 	)
@@ -412,7 +415,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V73.html",
+			"CURRENT_ARCHITECTURE_V74.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -927,6 +930,35 @@ func TestCurrentArchitectureLegendContract(t *testing.T) {
 		"Gray border:",
 		"planned or next development work",
 		"Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture",
+	)
+}
+
+func TestPQC045CVisualReferenceIntegrity(t *testing.T) {
+	root := repositoryRoot(t)
+	manifest := readFile(t, root, "docs/visual-regression/pqc-045c/README.md")
+	references := map[string]string{
+		"asset-algorithm-detail-1440x1200.png":  "be1a57f6ae6edea88a2afe7b55cce1ecccafdd756142c9b693729594157d04f0",
+		"dark-portfolio-1440x1200.png":          "db8aab96fb398df13066cc7f161a66a4fde7f6bfbaca1b117098b76e1d364131",
+		"dark-portfolio-compact-520x900.png":    "00859264cda5c83f5ace50ceea8c02a7736746ca497547ca4df178bd14eaf160",
+		"high-contrast-portfolio-1440x1200.png": "4dcc02b2b9c881039c84e34a8c09ddfb0bc14cd57b86aa8b0ea0cc890ed6d34a",
+		"light-portfolio-1440x1200.png":         "205771d3e25b7b4a1c106c67e8ce5fcc8ca5a1eee476a7ec25f4ab65c723fdea",
+	}
+	for name, want := range references {
+		path := filepath.Join(root, "docs", "visual-regression", "pqc-045c", name)
+		contents, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatalf("read visual reference %s: %v", name, err)
+		}
+		sum := sha256.Sum256(contents)
+		if got := hex.EncodeToString(sum[:]); got != want {
+			t.Errorf("visual reference %s digest=%s want=%s", name, got, want)
+		}
+		requireText(t, "docs/visual-regression/pqc-045c/README.md", manifest, name, want)
+	}
+	stories := readFile(t, root, "web/apps/dashboard/src/App.stories.tsx")
+	requireText(t, "web/apps/dashboard/src/App.stories.tsx", stories,
+		"DarkPortfolio", "LightPortfolio", "HighContrastPortfolio", "AssetAlgorithmDetail",
+		"EmptyPortfolio", "DashboardUnavailable", "SessionUnavailable",
 	)
 }
 

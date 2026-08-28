@@ -81,4 +81,4 @@ Rejected for this slice. Semantic facts include detector-specific content. ADR 0
 - Reviewed enterprise context becomes useful without turning arbitrary metadata into browser content, scan authority or policy input.
 - No database migration, new product cryptographic use, scanner behavior, policy decision or BFF operation is introduced.
 - At this decision boundary, key sizes, curves and protocol parameters were shown only when already part of a canonical algorithm name. ADR 0109 later supplies the separate typed projection.
-- Full paginated findings/CBOM/history/relationship experiences, directory verification, notifications, styling polish and production browser qualification remain open.
+- Full paginated findings/CBOM/history/relationship experiences, directory verification, notifications and production browser qualification remain open. The separately bounded styling polish was completed later under `PQC-045C` without changing this projection.

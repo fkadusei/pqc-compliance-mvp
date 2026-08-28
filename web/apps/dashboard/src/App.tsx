@@ -10,21 +10,29 @@ import { OverviewPage } from "./pages/OverviewPage";
 import { ErrorState, LoadingState, NotFoundState, SessionExpiredState } from "./pages/PageState";
 import styles from "./App.module.css";
 
-type Theme = "light" | "dark";
+export type DashboardTheme = "dark" | "light" | "contrast";
 
-export function App({ repository }: { readonly repository: DashboardRepository }) {
+const themeOrder: readonly DashboardTheme[] = ["dark", "light", "contrast"];
+const themeLabels: Readonly<Record<DashboardTheme, string>> = {
+  dark: "Dark",
+  light: "Light",
+  contrast: "High contrast",
+};
+
+export function App({ repository, initialTheme = "dark" }: { readonly repository: DashboardRepository; readonly initialTheme?: DashboardTheme }) {
   const session = useQuery({ queryKey: ["browser-session"], queryFn: ({ signal }) => repository.getSession(signal) });
   if (session.isPending) return <StateFrame><LoadingState label="Validating browser session" /></StateFrame>;
   if (session.isError) {
     if (session.error instanceof DashboardAPIError && session.error.status === 401) return <StateFrame><SessionExpiredState /></StateFrame>;
     return <StateFrame><ErrorState onRetry={() => { void session.refetch(); }} /></StateFrame>;
   }
-  return <DashboardRepositoryProvider repository={repository}><AuthenticatedShell session={session.data} repository={repository} /></DashboardRepositoryProvider>;
+  return <DashboardRepositoryProvider repository={repository}><AuthenticatedShell session={session.data} repository={repository} initialTheme={initialTheme} /></DashboardRepositoryProvider>;
 }
 
-function AuthenticatedShell({ session, repository }: { readonly session: BrowserSession; readonly repository: DashboardRepository }) {
-  const [theme, setTheme] = useState<Theme>("dark");
-  const nextTheme: Theme = theme === "dark" ? "light" : "dark";
+function AuthenticatedShell({ session, repository, initialTheme }: { readonly session: BrowserSession; readonly repository: DashboardRepository; readonly initialTheme: DashboardTheme }) {
+  const [theme, setTheme] = useState<DashboardTheme>(initialTheme);
+  const themeIndex = themeOrder.indexOf(theme);
+  const nextTheme = themeOrder[(themeIndex + 1) % themeOrder.length] ?? "dark";
   const evaluation = repository.mode === "fixture";
   const initials = session.subject.slice(0, 2).toUpperCase();
   return <div className={styles.app} data-theme={theme}>
@@ -35,7 +43,14 @@ function AuthenticatedShell({ session, repository }: { readonly session: Browser
       <div className={styles.sidebarNote}><span className={styles.connectionDot} aria-hidden="true" /><span><strong>{evaluation ? "Evaluation fixture" : "Authenticated BFF"}</strong><small>{evaluation ? "Synthetic responses only" : "Same-origin session reads"}</small></span></div>
     </aside>
     <div className={styles.workspace}>
-      <header className={styles.topbar}><div><p className={styles.organization}>{session.organization_id} {evaluation && <span>Synthetic organization</span>}</p></div><div className={styles.topActions}><span className={styles.snapshot}>Session expires: {formatTime(session.expires_at)}</span><ActionButton variant="quiet" onPress={() => setTheme(nextTheme)} ariaLabel={`Switch to ${nextTheme} theme`}>{theme === "dark" ? "Light mode" : "Dark mode"}</ActionButton><span className={styles.avatar} aria-label={`Signed in as ${session.subject}`}>{initials}</span></div></header>
+      <header className={styles.topbar}>
+        <div className={styles.topbarContext}><span>Organization workspace</span><p className={styles.organization}>{session.organization_id} {evaluation && <strong>Synthetic organization</strong>}</p></div>
+        <div className={styles.topActions}>
+          <span className={styles.snapshot}><span>Session expires</span><strong>{formatTime(session.expires_at)}</strong></span>
+          <ActionButton variant="quiet" onPress={() => setTheme(nextTheme)} ariaLabel={`Switch to ${themeLabels[nextTheme]} theme`}>Theme: {themeLabels[theme]}</ActionButton>
+          <span className={styles.avatar} aria-label={`Signed in as ${session.subject}`}>{initials}</span>
+        </div>
+      </header>
       <main id="main-content" className={styles.main} tabIndex={-1}><Routes><Route path="/" element={<OverviewPage />} /><Route path="/assets" element={<OverviewPage />} /><Route path="/assets/:assetId" element={<AssetDetailPage />} /><Route path="*" element={<NotFoundState />} /></Routes></main>
     </div>
   </div>;

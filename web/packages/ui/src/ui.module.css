@@ -1,12 +1,12 @@
 @layer components {
   .button {
-    min-height: 2.6rem;
+    min-height: 2.75rem;
     border: var(--pqc-border-width) solid transparent;
     border-radius: var(--pqc-radius-sm);
     padding: 0.6rem 0.9rem;
     font: 700 0.86rem/1 var(--pqc-font-sans);
     cursor: pointer;
-    transition: background 120ms ease, border-color 120ms ease, transform 120ms ease;
+    transition: background 120ms ease, border-color 120ms ease, box-shadow 120ms ease, transform 120ms ease;
   }
 
   .button[data-focus-visible] {
@@ -16,7 +16,7 @@
 
   .button[data-pressed] { transform: translateY(1px); }
   .button[data-disabled] { cursor: not-allowed; opacity: 0.55; transform: none; }
-  .primary { background: var(--pqc-accent); color: var(--pqc-accent-text); }
+  .primary { background: var(--pqc-accent); color: var(--pqc-accent-text); box-shadow: 0 4px 12px color-mix(in srgb, var(--pqc-accent) 22%, transparent); }
   .primary[data-hovered] { background: var(--pqc-accent-strong); }
   .quiet { color: var(--pqc-text); background: transparent; border-color: var(--pqc-border); }
   .quiet[data-hovered] { background: var(--pqc-surface-subtle); }
@@ -28,7 +28,8 @@
     width: max-content;
     border: var(--pqc-border-width) solid;
     border-radius: 999px;
-    padding: 0.3rem 0.55rem;
+    min-height: 1.75rem;
+    padding: 0.3rem 0.6rem;
     font: 650 0.72rem/1.1 var(--pqc-font-sans);
     white-space: nowrap;
   }
@@ -55,6 +56,12 @@
     background: var(--pqc-surface-raised);
     box-shadow: var(--pqc-shadow-card);
   }
+}
+
+[data-theme="contrast"] .button,
+[data-theme="contrast"] .badge,
+[data-theme="contrast"] .surface {
+  box-shadow: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
