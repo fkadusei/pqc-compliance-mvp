@@ -304,10 +304,48 @@ func TestBFFProductionModeCannotUseEvaluationAdapters(t *testing.T) {
 	}
 }
 
+func TestAuthenticatedSessionRequiresLiveExactCustody(t *testing.T) {
+	harness := newHarness(t, webaccess.ModeEvaluation)
+	sessionCookie, _, _, _ := harness.login(t)
+	value, err := webaccess.ParseOpaqueValue(sessionCookie.Value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	digest, _ := webaccess.DigestOpaque(value, webaccess.PurposeSession)
+	organizationID, err := harness.sessions.Locate(t.Context(), digest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	record, err := harness.sessions.Load(t.Context(), organizationID, digest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	authority := webaccess.CustodyAuthority{OrganizationID: record.OrganizationID, SessionKey: record.Key, ProviderID: record.ProviderID}
+	if err := harness.custody.Delete(t.Context(), authority, record.CustodyReference); err != nil {
+		t.Fatal(err)
+	}
+	request, _ := http.NewRequest(http.MethodGet, harness.server.URL+SessionPath, nil)
+	request.AddCookie(sessionCookie)
+	response, err := harness.client.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("missing custody status=%d", response.StatusCode)
+	}
+	revoked, err := harness.sessions.Load(t.Context(), organizationID, digest)
+	if err != nil || revoked.State != webaccess.SessionRevoked || revoked.RevokedAt == nil {
+		t.Fatalf("revoked=%+v error=%v", revoked, err)
+	}
+}
+
 type testHarness struct {
 	server     *httptest.Server
 	client     *http.Client
 	principals *principals
+	custody    *custodymemory.Store
+	sessions   sessionBackend
 }
 
 type fakeDashboardReader struct {
@@ -381,7 +419,7 @@ func newHarnessWithReader(t *testing.T, mode webaccess.DeploymentMode, sessions 
 	t.Cleanup(server.Close)
 	client := server.Client()
 	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-	return testHarness{server: server, client: client, principals: principal}
+	return testHarness{server: server, client: client, principals: principal, custody: custody, sessions: sessions}
 }
 
 func (harness testHarness) login(t *testing.T) (*http.Cookie, *http.Cookie, string, *http.Cookie) {

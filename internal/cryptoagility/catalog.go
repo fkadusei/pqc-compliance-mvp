@@ -88,6 +88,7 @@ var (
 	credentialFingerprintImports = []string{"crypto/sha3", "crypto/subtle"}
 	browserSessionImports        = []string{"crypto/rand", "crypto/sha3", "crypto/subtle"}
 	browserIdentityImports       = []string{"crypto/rand", "crypto/sha256", "crypto/subtle"}
+	browserTransportImports      = []string{"crypto/tls"}
 )
 
 // Current returns a defensive copy of the reviewed catalog. New cryptographic
@@ -234,6 +235,17 @@ var currentCatalog = Catalog{SchemaVersion: SchemaVersion, UseCases: []UseCase{
 		MigrationPlan:       "add and qualify a successor custody profile, rewrap or reauthenticate bounded active sessions under explicit server authority, activate the successor, revoke and destroy old references, then remove the adapter without plaintext or development fallback",
 		Algorithms:          []Algorithm{{ID: "APPROVED-SECRET-CUSTODY", State: StateDeploymentActive, Standard: "deployment-approved KMS/HSM/Vault envelope or opaque custody profile", Role: "identity-provider token confidentiality and integrity"}},
 		UnknownBehavior:     "fail-closed", Fallback: "none",
+	},
+	{
+		ID: "browser-transport", Purpose: "Encrypt and authenticate the same-origin browser-to-BFF transport",
+		Owner: "cmd/pqcscan-web and internal/transporttls", Authority: AuthorityDeployment, Selection: SelectionDeployment,
+		ProfileVersion: "browser-tls13-x509-v1", SchemaBinding: "pqcscan-web configuration 1.0.0 TLS server and public-root client profiles",
+		ReplacementBoundary: "transporttls browser server/root-client provider boundary plus versioned deployment profile",
+		MigrationPlan:       "introduce and qualify a successor browser transport/certificate profile, overlap browser trust and listener compatibility, activate per deployment, then retire the prior profile without protocol downgrade",
+		Algorithms: []Algorithm{{ID: "TLS-1.3", State: StateDeploymentActive, Standard: "RFC 8446", Role: "browser and identity/control dependency transport"},
+			{ID: "X.509-SERVER-CERTIFICATE-PROFILE", State: StateDeploymentActive, Standard: "RFC 5280 plus deployment-approved browser certificate policy", Role: "current server authentication compatibility profile"}},
+		SourceFiles: []string{"cmd/pqcscan-web/main.go", "cmd/pqcscan-web/runtime.go"}, CryptoImports: browserTransportImports,
+		UnknownBehavior: "fail-closed", Fallback: "none",
 	},
 	{
 		ID: "git-object-integrity", Purpose: "Verify downloaded repository blobs against the provider-authorized Git object identity",

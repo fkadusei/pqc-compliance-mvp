@@ -225,6 +225,9 @@ func (f *fakeCustody) Descriptor() AdapterDescriptor { return f.descriptor }
 func (*fakeCustody) Store(context.Context, CustodyAuthority, TokenBundle) (CustodyReference, error) {
 	return CustodyReference{}, ErrUnavailable
 }
+func (*fakeCustody) Validate(context.Context, CustodyAuthority, CustodyReference) error {
+	return ErrUnavailable
+}
 func (*fakeCustody) Load(context.Context, CustodyAuthority, CustodyReference) (TokenBundle, error) {
 	return TokenBundle{}, ErrUnavailable
 }

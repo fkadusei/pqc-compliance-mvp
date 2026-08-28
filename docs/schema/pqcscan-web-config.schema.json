@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pqcscan.example/schemas/pqcscan-web-config-1.0.0.json",
+  "title": "PQCScan evaluation web composition configuration",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "mode", "listen_address", "public_origin", "static", "tls", "oidc", "control_plane", "governance", "session"],
+  "properties": {
+    "schema_version": { "const": "1.0.0" },
+    "mode": { "const": "evaluation" },
+    "listen_address": { "type": "string", "pattern": "^127\\.0\\.0\\.1:[1-9][0-9]{0,4}$", "maxLength": 21 },
+    "public_origin": { "type": "string", "pattern": "^https://127\\.0\\.0\\.1:[1-9][0-9]{0,4}$", "maxLength": 64 },
+    "static": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["directory", "maximum_files", "maximum_file_bytes", "maximum_total_bytes"],
+      "properties": {
+        "directory": { "$ref": "#/$defs/path" },
+        "maximum_files": { "type": "integer", "minimum": 1, "maximum": 2048 },
+        "maximum_file_bytes": { "type": "integer", "minimum": 1024, "maximum": 16777216 },
+        "maximum_total_bytes": { "type": "integer", "minimum": 1024, "maximum": 67108864 }
+      }
+    },
+    "tls": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["certificate_file", "private_key_file"],
+      "properties": {
+        "certificate_file": { "$ref": "#/$defs/path" },
+        "private_key_file": { "$ref": "#/$defs/path" }
+      }
+    },
+    "oidc": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["issuer", "authorization_endpoint", "token_endpoint", "jwks_uri", "client_id", "redirect_uri", "scopes", "supported_signing_algorithms", "authentication_strength", "server_ca_file", "server_name", "request_timeout_seconds"],
+      "properties": {
+        "issuer": { "$ref": "#/$defs/https_url" },
+        "authorization_endpoint": { "$ref": "#/$defs/https_url" },
+        "token_endpoint": { "$ref": "#/$defs/https_url" },
+        "jwks_uri": { "$ref": "#/$defs/https_url" },
+        "client_id": { "$ref": "#/$defs/token" },
+        "redirect_uri": { "type": "string", "pattern": "^https://127\\.0\\.0\\.1:[1-9][0-9]{0,4}/auth/callback$", "maxLength": 128 },
+        "scopes": { "type": "array", "minItems": 1, "maxItems": 32, "uniqueItems": true, "contains": { "const": "openid" }, "items": { "$ref": "#/$defs/token" } },
+        "supported_signing_algorithms": { "type": "array", "minItems": 1, "maxItems": 4, "uniqueItems": true, "items": { "enum": ["EdDSA", "ES256", "PS256", "RS256"] } },
+        "authentication_strength": { "enum": ["AAL1", "AAL2", "AAL3"] },
+        "server_ca_file": { "$ref": "#/$defs/path" },
+        "server_name": { "type": "string", "minLength": 1, "maxLength": 253 },
+        "request_timeout_seconds": { "type": "integer", "minimum": 1, "maximum": 30 }
+      }
+    },
+    "control_plane": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["base_url", "organization_id", "allow_plaintext_loopback", "request_timeout_seconds", "maximum_body_bytes"],
+      "properties": {
+        "base_url": { "type": "string", "format": "uri", "minLength": 1, "maxLength": 2048 },
+        "organization_id": { "$ref": "#/$defs/token" },
+        "allow_plaintext_loopback": { "type": "boolean" },
+        "server_ca_file": { "$ref": "#/$defs/path" },
+        "server_name": { "type": "string", "minLength": 1, "maxLength": 253 },
+        "request_timeout_seconds": { "type": "integer", "minimum": 1, "maximum": 30 },
+        "maximum_body_bytes": { "type": "integer", "minimum": 1024, "maximum": 2097152 }
+      }
+    },
+    "governance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["provider_subject", "application_subject", "roles", "revocation_version"],
+      "properties": {
+        "provider_subject": { "$ref": "#/$defs/token" },
+        "application_subject": { "$ref": "#/$defs/token" },
+        "roles": { "type": "array", "minItems": 1, "maxItems": 6, "uniqueItems": true, "items": { "enum": ["asset-owner", "auditor", "executive-viewer", "organization-admin", "platform-operator", "security-analyst"] } },
+        "revocation_version": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "session": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["intent_ttl_seconds", "idle_ttl_seconds", "absolute_ttl_seconds", "maximum_pending_intents", "maximum_custody_entries"],
+      "properties": {
+        "intent_ttl_seconds": { "type": "integer", "minimum": 60, "maximum": 600 },
+        "idle_ttl_seconds": { "type": "integer", "minimum": 60, "maximum": 43200 },
+        "absolute_ttl_seconds": { "type": "integer", "minimum": 300, "maximum": 86400 },
+        "maximum_pending_intents": { "type": "integer", "minimum": 1, "maximum": 4096 },
+        "maximum_custody_entries": { "type": "integer", "minimum": 1, "maximum": 4096 }
+      }
+    }
+  },
+  "$defs": {
+    "path": { "type": "string", "minLength": 1, "maxLength": 4096 },
+    "token": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/+@-]{0,255}$" },
+    "https_url": { "type": "string", "format": "uri", "pattern": "^https://", "minLength": 1, "maxLength": 2048 }
+  }
+}

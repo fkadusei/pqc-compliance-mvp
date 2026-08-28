@@ -39,6 +39,7 @@ This contract covers cryptography PQCScan performs to protect its own data and a
 | Browser session correlation | Product | 256-bit OS CSPRNG values plus domain-separated SHA3-384 session/login/state/nonce/CSRF/provider-session digests under `opaque-random-sha3-384-v1` | Versioned `webaccess` correlation profile and bounded live-session verification |
 | Browser identity protocol | Provider protocol | OIDC authorization code plus 256-bit PKCE S256, explicit asymmetric provider ID-token JWS and exact JWKS under `oidc-code-pkce-s256-v1` | Provider-neutral identity adapter and BFF authentication profile |
 | Browser identity-token custody | Deployment profile | Explicit approved KMS/HSM/Vault envelope or opaque custody profile | Exact no-fallback `SessionTokenCustody` adapter |
+| Browser transport | Deployment profile | TLS 1.3 plus deployment-approved X.509 server certificate profile under `browser-tls13-x509-v1` | `pqcscan-web` listener and replaceable `transporttls` server/root-client boundary |
 
 ADR 0101 broker trust projection introduces no algorithm choice. Bundle and projected-output state use the registered SHA3-384 immutable-content profile; enrolled certificate fingerprints remain the registered SHA-384 schema 1.0.0 profile; optional CRL signature verification remains within the X.509/TLS workload profile. The deployment cannot select another digest or fall back, and a future successor must migrate bundle state and enrollment schema explicitly.
 

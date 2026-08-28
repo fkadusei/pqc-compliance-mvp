@@ -312,6 +312,11 @@ func (handler *Handler) authenticate(request *http.Request) (webaccess.SessionRe
 		handler.closeInvalidSession(request.Context(), record, webaccess.RevocationSecurity)
 		return webaccess.SessionRecord{}, webaccess.GovernedPrincipal{}, webaccess.ErrUnauthenticated
 	}
+	authority := webaccess.CustodyAuthority{OrganizationID: record.OrganizationID, SessionKey: record.Key, ProviderID: record.ProviderID}
+	if err := handler.custody.Validate(request.Context(), authority, record.CustodyReference); err != nil {
+		handler.closeInvalidSession(request.Context(), record, webaccess.RevocationSecurity)
+		return webaccess.SessionRecord{}, webaccess.GovernedPrincipal{}, webaccess.ErrUnauthenticated
+	}
 	return record, principal, nil
 }
 

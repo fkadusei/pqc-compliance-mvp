@@ -1,6 +1,6 @@
 # PQCScan frontend workspace
 
-This is the locked frontend foundation selected by ADRs 0104–0110. It is a static React application intended to be served by the future matched Go `pqcscan-web` artifact. Local development uses deterministic fixtures; production builds default to the authenticated same-origin repository. The current BFF/control-plane integration remains evaluation-only.
+This is the locked frontend foundation selected by ADRs 0104–0111. It is a static React application served locally by evaluation-only `pqcscan-web`; future production uses a signed matched artifact. Local Vite development uses deterministic fixtures, while production builds default to the authenticated same-origin repository.
 
 ## Boundaries
 
@@ -26,4 +26,6 @@ This is the locked frontend foundation selected by ADRs 0104–0110. It is a sta
 
 The application is type-checked by TypeScript 6.0.3. The isolated OpenAPI generator currently uses TypeScript 5.9.3 because `openapi-typescript` 7.13.0 has not declared TypeScript 6 peer compatibility; generated output is checked into the repository and drift-checked. No peer-dependency override is used.
 
-`PQC-045C` completes the bounded styling pass. `PQC-049A` adds the digest-pinned, no-network local browser runner and separate CI job with nine Chromium tests and five zero-diff Linux baselines. This validates synthetic fixture/same-origin DTO behavior only; complete supported-browser/manual accessibility and real OIDC/BFF/cookie/CSP qualification remain `PQC-049B`, `PQC-047A2`, `PQC-048` and `PQC-050`.
+`PQC-045C` completes the bounded styling pass. `PQC-049A` adds the digest-pinned, no-network local browser runner and separate CI job with nine Chromium tests and five zero-diff Linux baselines. Complete supported-browser/manual accessibility and production OIDC/custody/proxy qualification remain `PQC-049B`, `PQC-048` and `PQC-050`.
+
+`PQC-047A2` adds the first executable same-origin composition. `make build-web` creates `bin/pqcscan-web` plus the real Vite output. The command requires real OIDC/PKCE, TLS 1.3, PostgreSQL session metadata and an exact control-plane reader; it provides no authentication bypass. See `docs/LOCAL_WEB_DASHBOARD.md`. Production identity/custody/proxy and signed packaging remain `PQC-049B`/`PQC-050`.

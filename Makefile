@@ -1,4 +1,4 @@
-.PHONY: build build-db build-api build-worker build-controller build-collector build-credential-broker build-collector-broker build-enrollment-projector frontend-install install-frontend-browser build-frontend test-frontend test-frontend-browser test-frontend-browser-local test test-local test-governance test-discovery test-platform-builds test-workload-identity test-certificate-lifecycle test-authenticated-service-traffic test-authorized-signer-recovery test-webhook-secret-custody test-signing-custody test-deployment-policy install-helm install-local-csi test-local-csi-live test-local-csi-contract install-local-cert-manager-csi test-local-cert-manager-csi-live install-local-approver-policy test-local-approver-policy-live test-local-approver-policy-denial-live test-local-vault-pki-live test-local-released-worker-pair-live test-helm-package test-kubernetes-signature-admission-live test-discovery-kubernetes-signature-admission-live test-release-policy verify-worker-image verify-worker-broker-image verify-discovery-image test-aws-kms-live test-aws-kms-app-live test-github-app-live test-github-collector-live test-github-worker-live test-google-cloud-kms-live test-credential-flow test-credential-revocation fuzz demo portfolio-test postgres-config postgres-up postgres-stop postgres-migrate postgres-test test-real-scan-dashboard
+.PHONY: build build-db build-api build-web build-worker build-controller build-collector build-credential-broker build-collector-broker build-enrollment-projector frontend-install install-frontend-browser build-frontend test-frontend test-frontend-browser test-frontend-browser-local test-web-composition test-local-web-browser test test-local test-governance test-discovery test-platform-builds test-workload-identity test-certificate-lifecycle test-authenticated-service-traffic test-authorized-signer-recovery test-webhook-secret-custody test-signing-custody test-deployment-policy install-helm install-local-csi test-local-csi-live test-local-csi-contract install-local-cert-manager-csi test-local-cert-manager-csi-live install-local-approver-policy test-local-approver-policy-live test-local-approver-policy-denial-live test-local-vault-pki-live test-local-released-worker-pair-live test-helm-package test-kubernetes-signature-admission-live test-discovery-kubernetes-signature-admission-live test-release-policy verify-worker-image verify-worker-broker-image verify-discovery-image test-aws-kms-live test-aws-kms-app-live test-github-app-live test-github-collector-live test-github-worker-live test-google-cloud-kms-live test-credential-flow test-credential-revocation fuzz demo portfolio-test postgres-config postgres-up postgres-stop postgres-migrate postgres-test test-real-scan-dashboard
 
 FRONTEND_PATH ?= /opt/homebrew/opt/node@24/bin:$(PATH)
 FRONTEND_NPM = env PATH="$(FRONTEND_PATH)" npm
@@ -8,6 +8,8 @@ build-db:
 	env GOCACHE=$(CURDIR)/.cache/go-build go build -o bin/pqcscan-db ./cmd/pqcscan-db
 build-api:
 	env GOCACHE=$(CURDIR)/.cache/go-build go build -o bin/pqcscan-api ./cmd/pqcscan-api
+build-web: build-frontend
+	env GOCACHE=$(CURDIR)/.cache/go-build go build -o bin/pqcscan-web ./cmd/pqcscan-web
 build-worker:
 	env GOCACHE=$(CURDIR)/.cache/go-build go build -o bin/pqcscan-worker ./cmd/pqcscan-worker
 build-controller:
@@ -34,6 +36,11 @@ test-frontend-browser: frontend-install
 	cd web && $(FRONTEND_NPM) run test:browser
 test-frontend-browser-local:
 	./scripts/test-frontend-browser-container.sh
+test-web-composition: build-frontend
+	env GOCACHE=$(CURDIR)/.cache/go-build PQC_WEB_STATIC_TEST_DIR=$(CURDIR)/web/dist/dashboard go test ./internal/webapp ./internal/webgovernance ./cmd/pqcscan-web -run 'Test(BuiltDashboardBundle|Static|Composition|Readiness|Web)' -v
+test-local-web-browser: build-frontend
+	test -n "$(PQC_WEB_BROWSER_BINARY)"
+	env GOCACHE=$(CURDIR)/.cache/go-build PQC_WEB_STATIC_TEST_DIR=$(CURDIR)/web/dist/dashboard PQC_WEB_BROWSER_BINARY="$(PQC_WEB_BROWSER_BINARY)" go test -p 1 -tags=postgres_integration ./cmd/pqcscan-web -run TestPostgresPQCScanWebLifecycle -v
 test:
 	env GOCACHE=$(CURDIR)/.cache/go-build go test ./...
 test-local: test-frontend
@@ -136,6 +143,6 @@ postgres-stop:
 postgres-migrate: build-db
 	./bin/pqcscan-db migrate
 postgres-test:
-	env GOCACHE=$(CURDIR)/.cache/go-build go test -p 1 -tags=postgres_integration ./internal/storage/postgres ./internal/controlplane ./internal/webbff -run 'Test(PostgresControlPlaneLifecycle|PostgresGovernedDispatch|PostgresScheduledDiscoveryLifecycle|PostgresAuthenticatedCollectorLifecycle|PostgresWebhookSecretGovernance|PostgresDashboardAssetPaginationAndStaleSnapshot|PostgresWebSessionLifecycle|PostgresOIDCBFFLifecycle|AuthenticatedPostgresLifecycle)' -v
+	env GOCACHE=$(CURDIR)/.cache/go-build go test -p 1 -tags=postgres_integration ./internal/storage/postgres ./internal/controlplane ./internal/webbff ./cmd/pqcscan-web -run 'Test(PostgresControlPlaneLifecycle|PostgresGovernedDispatch|PostgresScheduledDiscoveryLifecycle|PostgresAuthenticatedCollectorLifecycle|PostgresWebhookSecretGovernance|PostgresDashboardAssetPaginationAndStaleSnapshot|PostgresWebSessionLifecycle|PostgresOIDCBFFLifecycle|PostgresPQCScanWebLifecycle|AuthenticatedPostgresLifecycle)' -v
 test-real-scan-dashboard:
 	./scripts/test-real-scan-dashboard.sh
