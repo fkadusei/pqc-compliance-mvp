@@ -25,4 +25,4 @@ This is the locked frontend foundation selected by ADRs 0104–0109. It is a sta
 
 The application is type-checked by TypeScript 6.0.3. The isolated OpenAPI generator currently uses TypeScript 5.9.3 because `openapi-typescript` 7.13.0 has not declared TypeScript 6 peer compatibility; generated output is checked into the repository and drift-checked. No peer-dependency override is used.
 
-Known styling concerns are tracked as `PQC-045C` and intentionally remain separate from authenticated data/authority work. The functional read path must stabilize before visual polish and visual-regression qualification.
+`PQC-045C` completes the bounded styling pass: explicit light/dark/high-contrast presentation, compact responsive navigation, keyboard-scrollable wide tables, expanded deterministic Storybook states and retained synthetic visual references. Controlled browser/session/security/accessibility and pixel-diff qualification remain `PQC-049A`; the visual pass does not change authenticated data or authority.

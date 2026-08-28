@@ -1,5 +1,22 @@
 # Validation Record
 
+## Version 0.48.0 focused dashboard styling and visual references — 2026-08-27
+
+`PQC-045C` changes only the owned presentation layer. No API/report schema, migration, persistence, posture rule, provenance rule, cryptographic profile, tenant authority, network authority, credential boundary or deployment assumption changed. An ADR was therefore not required. The browser continues to copy server status and provenance verbatim, and theme state remains in memory only.
+
+Validation completed:
+
+- `make test-frontend` completed a clean exact-lock install, OpenAPI generation drift check, TypeScript 6 strict compilation, 21 passing frontend tests with the opt-in real-scan test skipped in the ordinary suite, authority/dependency boundary checks, Vite build, seven-state Storybook build and production dependency audit with zero findings.
+- Focused application tests passed eight portfolio/detail/state cases, including dark → light → high-contrast → dark cycling, keyboard-scrollable asset/algorithm table regions, bounded continuation, explicit no-evidence/import semantics and typed algorithm parameters.
+- Google Chrome 151 headless renders were manually reviewed for dark, light and high-contrast desktop portfolio, desktop algorithm detail and the 520 × 900 compact breakpoint. Two defects discovered by rendering—compact-header overflow and colliding detail posture labels—were fixed before the retained set was generated. Five PNGs, dimensions and SHA-256 digests are retained under `docs/visual-regression/pqc-045c`; governance rehashes every file and requires the seven Storybook states.
+- A 390 × 844 command-line bitmap was deliberately rejected as evidence because this local Chrome launch clamped its layout viewport wider than the screenshot surface. Exact phone-device emulation and cross-platform pixel comparison remain `PQC-049A` work.
+- `make test-real-scan-dashboard` passed after loading the existing disposable PostgreSQL test configuration and allowing loopback access. The production engine produced RSA 2048/3072, estimated 112/128-bit strength, PSS, SHA-256 and bounded operations; hybrid acceptance, forced-RLS PostgreSQL, API/BFF projection and exact React rendering all passed under source 0.48.0. The first ordinary invocation lacked DSNs and the first configured sandbox invocation was loopback-blocked; neither is reported as a successful run.
+- `make test-governance` passed, including source/status/V74 alignment, required architecture legend language, frontend contract records, cryptographic-agility gates and visual-reference integrity.
+- `make test-local` passed the complete Go repository suite plus frontend clean-install/check/build/Storybook/audit and focused credential lifecycle suite.
+- `make test-platform-builds` passed Windows AMD64 and ARM64 cross-platform tests. `go vet ./...`, `go mod tidy -diff` and `git diff --check` passed.
+
+This is built/cloud-free presentation evidence and a locally qualified continuation of the existing evaluation scan-to-React path. It is not WCAG 2.2 AA conformance, manual screen-reader qualification, supported-browser qualification, authenticated production browser qualification, production identity/custody, a matched signed web artifact or production qualification. `PQC-049A` is the immediate next browser/session/accessibility/security harness.
+
 ## Version 0.47.0 typed cryptographic parameters and real-scan dashboard — 2026-08-27
 
 ADR 0109 and `PQC-047A1` add a strict optional `cryptographic_parameters` object to existing report schema 1.4.0. Historical reports without it remain valid. Model/schema/classical/evidence tests cover numeric limits, token and enum closure, empty/unknown/unpaired denial, RSA/finite-field/curve strength, AES mode/GCM tags, digest/padding, PBKDF2, TLS protocol/group and operation/confidence. Metadata-only worker tests prove evidence and semantic facts are removed while typed values survive.

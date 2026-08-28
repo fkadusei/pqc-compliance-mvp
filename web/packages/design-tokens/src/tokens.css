@@ -31,6 +31,13 @@
     --pqc-nav: #0a1728;
     --pqc-nav-raised: #10243c;
     --pqc-nav-text: #eff7ff;
+    --pqc-nav-muted: #aebdd0;
+    --pqc-nav-faint: #8295ad;
+    --pqc-nav-border: #2c4d69;
+    --pqc-nav-active: #173f60;
+    --pqc-nav-hover: #12314d;
+    --pqc-nav-accent: #5ee1dc;
+    --pqc-nav-panel: rgb(6 18 31 / 0.82);
     --pqc-status-red-bg: #fce8ea;
     --pqc-status-red-text: #8d1723;
     --pqc-status-red-border: #dc7f88;
@@ -60,6 +67,13 @@
     --pqc-nav: #050d18;
     --pqc-nav-raised: #0b1b2e;
     --pqc-nav-text: #eff7ff;
+    --pqc-nav-muted: #b8c7d9;
+    --pqc-nav-faint: #8ba0b7;
+    --pqc-nav-border: #31516d;
+    --pqc-nav-active: #173f60;
+    --pqc-nav-hover: #102d48;
+    --pqc-nav-accent: #5ee1dc;
+    --pqc-nav-panel: rgb(5 14 25 / 0.86);
     --pqc-status-red-bg: #35171c;
     --pqc-status-red-text: #ffb0b8;
     --pqc-status-red-border: #9d4650;
@@ -73,6 +87,45 @@
     --pqc-status-gray-text: #c1ccda;
     --pqc-status-gray-border: #61738a;
     --pqc-shadow-card: 0 18px 50px rgb(0 0 0 / 0.28);
+  }
+
+  [data-theme="contrast"] {
+    color-scheme: dark;
+    --pqc-border-width: 2px;
+    --pqc-focus: #00e5ff;
+    --pqc-bg: #000000;
+    --pqc-surface: #000000;
+    --pqc-surface-raised: #070707;
+    --pqc-surface-subtle: #171717;
+    --pqc-text: #ffffff;
+    --pqc-text-muted: #e6e6e6;
+    --pqc-border: #ffffff;
+    --pqc-accent: #ffe45c;
+    --pqc-accent-strong: #fff3a6;
+    --pqc-accent-text: #000000;
+    --pqc-nav: #000000;
+    --pqc-nav-raised: #000000;
+    --pqc-nav-text: #ffffff;
+    --pqc-nav-muted: #ffffff;
+    --pqc-nav-faint: #e6e6e6;
+    --pqc-nav-border: #ffffff;
+    --pqc-nav-active: #262626;
+    --pqc-nav-hover: #171717;
+    --pqc-nav-accent: #ffe45c;
+    --pqc-nav-panel: #000000;
+    --pqc-status-red-bg: #2b0000;
+    --pqc-status-red-text: #ffffff;
+    --pqc-status-red-border: #ff6673;
+    --pqc-status-yellow-bg: #2b2100;
+    --pqc-status-yellow-text: #ffffff;
+    --pqc-status-yellow-border: #ffe45c;
+    --pqc-status-green-bg: #002b16;
+    --pqc-status-green-text: #ffffff;
+    --pqc-status-green-border: #54f59a;
+    --pqc-status-gray-bg: #202020;
+    --pqc-status-gray-text: #ffffff;
+    --pqc-status-gray-border: #ffffff;
+    --pqc-shadow-card: none;
   }
 }
 

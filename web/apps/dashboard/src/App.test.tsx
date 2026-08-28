@@ -34,14 +34,25 @@ describe("PQCScan authenticated read experience", () => {
     expect(screen.getAllByLabelText("No evidence available")).toHaveLength(3);
   });
 
-  it("supports theme change and bounded next-page loading", async () => {
+  it("cycles through dark, light and explicit high-contrast themes without persistence", async () => {
     const user = userEvent.setup();
     const { container } = renderApp();
     await screen.findByRole("heading", { name: "Cryptographic posture" });
     const app = container.querySelector("[data-theme]");
     expect(app).toHaveAttribute("data-theme", "dark");
-    await user.click(screen.getByRole("button", { name: "Switch to light theme" }));
+    await user.click(screen.getByRole("button", { name: "Switch to Light theme" }));
     expect(app).toHaveAttribute("data-theme", "light");
+    await user.click(screen.getByRole("button", { name: "Switch to High contrast theme" }));
+    expect(app).toHaveAttribute("data-theme", "contrast");
+    await user.click(screen.getByRole("button", { name: "Switch to Dark theme" }));
+    expect(app).toHaveAttribute("data-theme", "dark");
+  });
+
+  it("keeps wide evidence tables keyboard-scrollable and loads bounded continuation", async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await screen.findByRole("heading", { name: "Cryptographic posture" });
+    expect(screen.getByRole("region", { name: "Scrollable governed asset table" })).toHaveAttribute("tabindex", "0");
     await user.click(screen.getByRole("button", { name: "Load next page" }));
     expect(await screen.findByText("Customer Portal")).toBeVisible();
     expect(screen.getByText(/7 loaded across 2 bounded pages/)).toBeVisible();
@@ -61,6 +72,7 @@ describe("PQCScan authenticated read experience", () => {
     expect(screen.getByText(/Key size: 2,048 bits, 3,072 bits/)).toBeVisible();
     expect(screen.getByText(/Estimated strength: 112 bits, 128 bits/)).toBeVisible();
     expect(screen.getByRole("table", { name: "Cryptographic algorithms and typed parameters from the latest authorized evidence" })).toBeVisible();
+    expect(screen.getByRole("region", { name: "Scrollable cryptographic algorithm table" })).toHaveAttribute("tabindex", "0");
     expect(screen.getByRole("progressbar", { name: "Files analyzed" })).toHaveAttribute("value", "120");
     expect(screen.getByText("Complete acquisition")).toBeVisible();
   });

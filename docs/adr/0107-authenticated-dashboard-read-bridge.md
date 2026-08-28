@@ -66,6 +66,8 @@ Asset names link to an exact detail route. The original detail shows bounded own
 
 User-reported styling concerns are tracked separately as `PQC-045C`. This slice adds only the styles necessary for functional states, pagination and detail layout. Visual polish cannot change authority, evidence meaning or accessible status semantics.
 
+`PQC-045C` was subsequently completed in source version 0.48.0 with explicit three-theme, responsive, table-density, state-catalog and retained synthetic visual-reference work. It did not change this ADR's API, authority, evidence or provenance decisions.
+
 ## Alternatives considered
 
 ### Let the BFF connect directly to PostgreSQL
