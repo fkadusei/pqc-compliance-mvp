@@ -90,6 +90,23 @@ test("algorithm detail preserves typed parameters and accessibility", async ({ p
   await expect(page).toHaveScreenshot("asset-algorithm-detail.png");
 });
 
+test("history comparison and direct relationships preserve bounded browser authority", async ({ page }) => {
+  const fixture = await installBrowserFixture(page);
+  await page.goto("/assets/payments-api/history");
+  await expect(page.getByRole("heading", { level: 1, name: "Scan history and comparison" })).toBeVisible();
+  await expect(page.getByText("Equivalent acquisition class", { exact: false })).toBeVisible();
+  await page.getByRole("combobox", { name: "Baseline evidence" }).selectOption("EXTERNAL_EVIDENCE_IMPORT|fixture-payments-import");
+  await expect(page.getByText("Non-equivalent acquisition classes", { exact: false })).toBeVisible();
+  await assertNoAxeViolations(page);
+  await page.getByRole("link", { name: "Relationships" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Direct asset relationships" })).toBeVisible();
+  await expect(page.getByText(/does not traverse the graph/)).toBeVisible();
+  await assertNoAxeViolations(page);
+  assertNoBrowserAuthority(fixture.requests);
+  expect(fixture.requests.some((request) => new URL(request.url).pathname.endsWith("/history/compare"))).toBe(true);
+  expect(fixture.requests.some((request) => new URL(request.url).pathname.endsWith("/relationships"))).toBe(true);
+});
+
 test("expired session closes before portfolio reads", async ({ page }) => {
   const fixture = await installBrowserFixture(page, "unauthenticated");
   await page.goto("/");

@@ -1,6 +1,6 @@
 # Local authenticated dashboard
 
-`pqcscan-web` composes the built React dashboard with the existing OIDC/session/BFF and control-plane read contracts. It is evaluation-only. It does not provide a development login, pre-seeded session, browser bearer token or direct PostgreSQL access.
+`pqcscan-web` composes the built React dashboard with the existing OIDC/session/BFF and six exact control-plane read contracts, including separately authorized history/comparison and direct relationships. It is evaluation-only. It does not provide a development login, pre-seeded session, browser bearer token or direct PostgreSQL access.
 
 ## What the local profile requires
 

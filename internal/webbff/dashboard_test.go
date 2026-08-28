@@ -52,6 +52,29 @@ func TestDashboardReadContractsAreClosedAndDefensive(t *testing.T) {
 	}
 }
 
+func TestDashboardContextRequestsAreStrictAndBounded(t *testing.T) {
+	valid := []DashboardReadRequest{
+		{SchemaVersion: DashboardReadSchemaVersion, Operation: DashboardAssetHistory, OrganizationID: "org-001", AssetID: "asset-001", Query: "limit=25"},
+		{SchemaVersion: DashboardReadSchemaVersion, Operation: DashboardRelationships, OrganizationID: "org-001", AssetID: "asset-001", Query: "cursor=opaque"},
+		{SchemaVersion: DashboardReadSchemaVersion, Operation: DashboardEvidenceCompare, OrganizationID: "org-001", AssetID: "asset-001", Query: "baseline_id=scan-1&baseline_kind=NATIVE_SIGNED_SCAN&current_id=scan-2&current_kind=NATIVE_SIGNED_SCAN"},
+	}
+	for _, request := range valid {
+		if err := ValidateDashboardReadRequest(request); err != nil {
+			t.Fatalf("valid request=%+v error=%v", request, err)
+		}
+	}
+	invalid := []DashboardReadRequest{
+		{SchemaVersion: DashboardReadSchemaVersion, Operation: DashboardAssetHistory, OrganizationID: "org-001", AssetID: "asset-001", Query: "limit=101"},
+		{SchemaVersion: DashboardReadSchemaVersion, Operation: DashboardRelationships, OrganizationID: "org-001", AssetID: "asset-001", Query: "depth=2"},
+		{SchemaVersion: DashboardReadSchemaVersion, Operation: DashboardEvidenceCompare, OrganizationID: "org-001", AssetID: "asset-001", Query: "baseline_id=scan-1&baseline_kind=NATIVE_SIGNED_SCAN&current_id=bad%2Fid&current_kind=NATIVE_SIGNED_SCAN"},
+	}
+	for _, request := range invalid {
+		if ValidateDashboardReadRequest(request) == nil {
+			t.Fatalf("invalid request accepted: %+v", request)
+		}
+	}
+}
+
 func TestDashboardAssetQueryValidationRejectsAmbiguityAndExpansion(t *testing.T) {
 	for _, valid := range []url.Values{{}, {"limit": {"25"}, "type": {"repository"}, "pqc_status": {"RED"}}, {"cursor": {"opaque"}}} {
 		if err := validateDashboardAssetQuery(valid); err != nil {
@@ -66,6 +89,46 @@ func TestDashboardAssetQueryValidationRejectsAmbiguityAndExpansion(t *testing.T)
 			t.Fatalf("invalid query accepted: %v", invalid)
 		}
 	}
+}
+
+func TestDashboardContextQueryValidationRejectsTraversalAndAmbiguity(t *testing.T) {
+	for _, valid := range []url.Values{{}, {"limit": {"20"}}, {"cursor": {"opaque"}}} {
+		if err := validateDashboardPageQuery(valid); err != nil {
+			t.Fatalf("valid page query=%v error=%v", valid, err)
+		}
+	}
+	for _, invalid := range []url.Values{{"limit": {"020"}}, {"limit": {"101"}}, {"cursor": {"a", "b"}}, {"depth": {"2"}}, {"cursor": {strings.Repeat("x", 2049)}}} {
+		if validateDashboardPageQuery(invalid) == nil {
+			t.Fatalf("invalid page query accepted: %v", invalid)
+		}
+	}
+	validComparison := url.Values{"baseline_kind": {"EXTERNAL_EVIDENCE_IMPORT"}, "baseline_id": {"import-1"}, "current_kind": {"NATIVE_SIGNED_SCAN"}, "current_id": {"job-2"}}
+	if err := validateDashboardComparisonQuery(validComparison); err != nil {
+		t.Fatal(err)
+	}
+	for _, mutate := range []func(url.Values){
+		func(value url.Values) { value.Del("baseline_id") },
+		func(value url.Values) { value["baseline_kind"] = []string{"UNKNOWN"} },
+		func(value url.Values) { value["current_id"] = []string{"job/2"} },
+		func(value url.Values) { value["depth"] = []string{"2"} },
+		func(value url.Values) {
+			value["current_kind"] = []string{"NATIVE_SIGNED_SCAN", "EXTERNAL_EVIDENCE_IMPORT"}
+		},
+	} {
+		candidate := cloneValues(validComparison)
+		mutate(candidate)
+		if validateDashboardComparisonQuery(candidate) == nil {
+			t.Fatalf("invalid comparison query accepted: %v", candidate)
+		}
+	}
+}
+
+func cloneValues(value url.Values) url.Values {
+	result := url.Values{}
+	for key, entries := range value {
+		result[key] = append([]string(nil), entries...)
+	}
+	return result
 }
 
 func TestEvaluationDashboardReaderBindsTenantPathAndCredential(t *testing.T) {

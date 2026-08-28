@@ -85,6 +85,28 @@ describe("PQCScan authenticated read experience", () => {
     expect(screen.getByText(/Imported · verified/)).toBeVisible();
   });
 
+  it("renders immutable history and only server-authored comparison meaning", async () => {
+    const user = userEvent.setup();
+    renderApp("ready", "/assets/payments-api/history");
+    expect(await screen.findByRole("heading", { level: 1, name: "Scan history and comparison" })).toBeVisible();
+    expect(screen.getByRole("region", { name: "Scrollable evidence history table" })).toHaveAttribute("tabindex", "0");
+    expect(await screen.findByText("Equivalent acquisition class", { exact: false })).toBeVisible();
+    await user.selectOptions(screen.getByRole("combobox", { name: "Baseline evidence" }), "EXTERNAL_EVIDENCE_IMPORT|fixture-payments-import");
+    expect(await screen.findByText("Non-equivalent acquisition classes", { exact: false })).toBeVisible();
+    expect(screen.getByText(/Native and imported evidence must not be treated as interchangeable/)).toBeVisible();
+    expect(screen.getAllByText("Server reports a change").length).toBeGreaterThan(0);
+  });
+
+  it("renders only current direct one-hop relationships", async () => {
+    renderApp("ready", "/assets/payments-api/relationships");
+    expect(await screen.findByRole("heading", { level: 1, name: "Direct asset relationships" })).toBeVisible();
+    expect(screen.getByText(/does not traverse the graph/)).toBeVisible();
+    expect(screen.getByRole("region", { name: "Scrollable direct relationship table" })).toHaveAttribute("tabindex", "0");
+    expect(screen.getByRole("link", { name: "Identity Service" })).toHaveAttribute("href", "/assets/identity-service");
+    expect(screen.getByText("calls")).toBeVisible();
+    expect(screen.queryByText("relationship_json")).not.toBeInTheDocument();
+  });
+
   it("renders an unknown valid asset identifier as not found", async () => {
     renderApp("ready", "/assets/not-a-real-asset");
     expect(await screen.findByRole("heading", { name: "Page not found" })).toBeVisible();

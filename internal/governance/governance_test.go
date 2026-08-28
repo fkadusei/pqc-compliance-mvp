@@ -130,6 +130,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V74.html",
 		"docs/CURRENT_ARCHITECTURE_V75.html",
 		"docs/CURRENT_ARCHITECTURE_V76.html",
+		"docs/CURRENT_ARCHITECTURE_V77.html",
 		"docs/PQCSCAN_FRONTEND_ARCHITECTURE.html",
 		"docs/LOCAL_WEB_DASHBOARD.md",
 		"docs/openapi/dashboard-bff.openapi.json",
@@ -139,6 +140,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/adr/0109-typed-cryptographic-parameters-and-real-scan-dashboard-qualification.md",
 		"docs/adr/0110-pinned-browser-accessibility-and-visual-harness.md",
 		"docs/adr/0111-matched-evaluation-web-listener-and-local-composition.md",
+		"docs/adr/0112-separately-authorized-history-comparison-and-relationships.md",
 		"docs/schema/pqcscan-web-config.schema.json",
 		"web/package.json",
 		"web/package-lock.json",
@@ -146,6 +148,8 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"web/apps/dashboard/src/App.tsx",
 		"web/apps/dashboard/src/pages/OverviewPage.tsx",
 		"web/apps/dashboard/src/pages/AssetDetailPage.tsx",
+		"web/apps/dashboard/src/pages/AssetHistoryPage.tsx",
+		"web/apps/dashboard/src/pages/AssetRelationshipsPage.tsx",
 		"web/apps/dashboard/src/RealScanQualification.test.tsx",
 		"web/playwright.config.ts",
 		"web/e2e/dashboard.spec.ts",
@@ -350,8 +354,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-047A2` locally qualifies the real React build",
-		"**Immediate next slice:** build `PQC-047B`",
+		"**Current development edge:** `PQC-047B` locally qualifies separately authorized",
+		"**Immediate next slice:** build `PQC-047C`",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
@@ -360,9 +364,9 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	openAPI := readFile(t, root, "docs/openapi/dashboard-bff.openapi.json")
 	requireText(t, "docs/openapi/dashboard-bff.openapi.json", openAPI, `"version": "`+version+`"`)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V76.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V76.html", architecture,
-		"PQCScan Current Architecture V76", "Authenticated local browser flow", "PQC-047A2 locally qualified", "PQC-047B",
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V77.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V77.html", architecture,
+		"PQCScan Current Architecture V77", "Authenticated context flow", "PQC-047B locally qualified", "PQC-047C",
 		"Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
@@ -411,8 +415,9 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"built and locally qualified through migration 018",
 		"Authenticated GitHub repository collector runner with server-selected authority, exact broker redemption, provenance, bounded egress and immutable closed coverage",
 		"Retain approved live Vault/GitHub secret rotation, revocation, denial, HA and external audit-correlation evidence",
-		"Add authenticated enterprise provenance, findings, CBOM, history and relationship context",
+		"Add full findings/CBOM context while retaining pagination, authority separation and data minimization",
 		"PQC-047A2 evaluation pqcscan-web TLS/OIDC/PKCE/PostgreSQL",
+		"PQC-047B separately authorized six-operation BFF",
 		"Qualify approved production OIDC/SAML client authentication",
 		`[&quot;ArrowRight&quot;, &quot;ArrowLeft&quot;, &quot;Home&quot;, &quot;End&quot;]`,
 	)
@@ -430,7 +435,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V76.html",
+			"CURRENT_ARCHITECTURE_V77.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -586,7 +591,7 @@ func TestFrontendWorkspaceContract(t *testing.T) {
 	forbidText(t, "frontend API client", client, "Authorization", "Bearer", "localStorage", "sessionStorage")
 	validation := readFile(t, root, "web/packages/api-client/src/validation.ts")
 	requireText(t, "frontend runtime DTO validation", validation,
-		"parseBrowserSession", "parsePortfolioSummary", "parseAssetPage", "parseAssetDetail", "invalid_response", "sum(source)", "files_scanned",
+		"parseBrowserSession", "parsePortfolioSummary", "parseAssetPage", "parseAssetDetail", "parseAssetHistory", "parseEvidenceComparison", "parseRelationshipPage", "invalid_response", "sum(source)", "files_scanned",
 	)
 	presentation := readFile(t, root, "web/packages/frontend-policy/src/index.ts")
 	requireText(t, "frontend presentation policy", presentation,
@@ -599,10 +604,12 @@ func TestFrontendWorkspaceContract(t *testing.T) {
 	)
 	application := readFile(t, root, "web/apps/dashboard/src/App.tsx") + readFile(t, root, "web/apps/dashboard/src/main.tsx") +
 		readFile(t, root, "web/apps/dashboard/src/pages/OverviewPage.tsx") + readFile(t, root, "web/apps/dashboard/src/pages/AssetDetailPage.tsx") +
+		readFile(t, root, "web/apps/dashboard/src/pages/AssetHistoryPage.tsx") + readFile(t, root, "web/apps/dashboard/src/pages/AssetRelationshipsPage.tsx") +
 		readFile(t, root, "web/apps/dashboard/src/pages/PageState.tsx")
 	requireText(t, "frontend application", application,
 		"Synthetic organization", "Same-origin session reads", "Never treated as GREEN", "Native signed scans", "Imported evidence",
 		"Your session is unavailable", "Load next page", "No current evidence is available", "Partial evidence:",
+		"Only the server decides whether two acquisitions are equivalent", "does not traverse the graph",
 	)
 	forbidText(t, "frontend application", application,
 		"dangerouslySetInnerHTML", "localStorage", "sessionStorage", "indexedDB", "serviceWorker", "Authorization", "Bearer",
@@ -621,7 +628,7 @@ func TestFrontendWorkspaceContract(t *testing.T) {
 	requireText(t, "frontend browser tests", browserTests,
 		"assertNoBrowserAuthority", "deniedExternalURLs", "localStorage.length", "sessionStorage.length",
 		"navigator.serviceWorker.getRegistrations", "indexedDB.databases", "AxeBuilder", "wcag22aa",
-		"portfolio-phone-390x844.png", "target-shaped HTML is rendered only as inert text",
+		"portfolio-phone-390x844.png", "target-shaped HTML is rendered only as inert text", "history comparison and direct relationships preserve bounded browser authority",
 	)
 	workflow := readFile(t, root, ".github/workflows/ci.yml")
 	requireText(t, ".github/workflows/ci.yml", workflow, `node-version: "24.19.0"`, "web/package-lock.json", "make test-frontend",
@@ -637,7 +644,8 @@ func TestFrontendWorkspaceContract(t *testing.T) {
 	bffDashboard := readFile(t, root, "internal/webbff/dashboard.go") + readFile(t, root, "internal/webbff/dashboard_handler.go") + readFile(t, root, "internal/webbff/evaluation_dashboard_reader.go")
 	requireText(t, "BFF dashboard read boundary", bffDashboard,
 		"type DashboardReader interface", "DashboardPortfolioSummary", "DashboardAssetPage", "DashboardAssetDetail",
-		"SelectDashboardReader", "CapabilityExecutiveSummaryRead", "CapabilityPortfolioRead", "CapabilityAssetRead",
+		"DashboardAssetHistory", "DashboardEvidenceCompare", "DashboardRelationships",
+		"SelectDashboardReader", "CapabilityExecutiveSummaryRead", "CapabilityPortfolioRead", "CapabilityAssetRead", "CapabilityEvidenceHistoryRead", "CapabilityRelationshipRead",
 		"EvaluationDashboardReaderName", "redirects are disabled", `Header.Set("Authorization", "Bearer "+reader.credential.Reveal())`,
 	)
 	forbidText(t, "BFF dashboard read boundary", bffDashboard, "ReverseProxy", "Director func", "X-Organization-ID", "X-Roles")
@@ -924,12 +932,18 @@ func TestAWSKMSGitHubAppSigningDocumentationContract(t *testing.T) {
 		"Matched evaluation web listener and authenticated local composition", "mode: evaluation", "Secret bodies are never permitted in JSON",
 		"Unknown `/auth` or `/v1` paths never fall through", "without an authentication bypass", "No database migration",
 	)
+	frontendRelationshipADR := readFile(t, root, "docs/adr/0112-separately-authorized-history-comparison-and-relationships.md")
+	requireText(t, "docs/adr/0112-separately-authorized-history-comparison-and-relationships.md", frontendRelationshipADR,
+		"Separately authorized history, comparison, and relationship views", "Six-operation closed BFF allowlist",
+		"evidence-history-read", "relationship-read", "Auditors receive minimized history/comparison access but no relationship access",
+		"does not decide equivalence", "No database migration", "No source path, snippet, semantic fact",
+	)
 	frontendArchitecture := readFile(t, root, "docs/PQCSCAN_FRONTEND_ARCHITECTURE.html")
 	requireText(t, "docs/PQCSCAN_FRONTEND_ARCHITECTURE.html", frontendArchitecture,
-		"PQCScan frontend architecture", "ADRs 0104–0111 accepted", "End-to-end browser data flow",
+		"PQCScan frontend architecture", "ADRs 0104–0112 accepted", "End-to-end browser data flow",
 		"Architecture status legend", "Legend colors describe architecture implementation status, not RED/YELLOW/GREEN cryptographic posture",
 		"Gateway-neutral deployment contract", "Identity, session and token custody", "Replaceable module structure",
-		"One codebase, multiple deployment profiles", "PQC-047A2 locally qualified", "PQC-049A browser harness built", "No AI-provider dependency",
+		"One codebase, multiple deployment profiles", "PQC-047B locally qualified", "PQC-049A browser harness built", "No AI-provider dependency",
 	)
 	if strings.Contains(strings.ToLower(frontendArchitecture), "production ready") {
 		t.Error("frontend architecture must not overclaim production readiness")

@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "PQCScan browser BFF API",
-    "version": "0.50.0",
-    "description": "Bounded same-origin browser contract. Server responses remain authoritative for tenant, roles, posture, coverage, provenance, enterprise context, cryptographic algorithm inventory and typed parameters."
+    "version": "0.51.0",
+    "description": "Bounded same-origin browser contract. Server responses remain authoritative for tenant, roles, posture, coverage, provenance, enterprise context, cryptographic algorithm inventory, typed parameters, evidence comparison and direct relationships."
   },
   "servers": [{"url": "/"}],
   "security": [{"browserSession": []}],
@@ -73,6 +73,61 @@
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "404": {"$ref": "#/components/responses/NotFound"}
+        }
+      }
+    },
+    "/v1/dashboard/assets/{asset_id}/history": {
+      "get": {
+        "operationId": "listDashboardAssetHistory",
+        "parameters": [
+          {"name": "asset_id", "in": "path", "required": true, "schema": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"}},
+          {"name": "limit", "in": "query", "schema": {"type": "integer", "minimum": 1, "maximum": 100}},
+          {"name": "cursor", "in": "query", "schema": {"type": "string", "minLength": 1, "maxLength": 2048}}
+        ],
+        "responses": {
+          "200": {"description": "Bounded immutable evidence history ordered by server evidence time", "content": {"application/json": {"schema": {"$ref": "../schema/dashboard-history-page.schema.json"}}}},
+          "400": {"$ref": "#/components/responses/InvalidRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"},
+          "409": {"$ref": "#/components/responses/Conflict"}
+        }
+      }
+    },
+    "/v1/dashboard/assets/{asset_id}/history/compare": {
+      "get": {
+        "operationId": "compareDashboardEvidence",
+        "parameters": [
+          {"name": "asset_id", "in": "path", "required": true, "schema": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"}},
+          {"name": "baseline_kind", "in": "query", "required": true, "schema": {"enum": ["NATIVE_SIGNED_SCAN", "EXTERNAL_EVIDENCE_IMPORT"]}},
+          {"name": "baseline_id", "in": "query", "required": true, "schema": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"}},
+          {"name": "current_kind", "in": "query", "required": true, "schema": {"enum": ["NATIVE_SIGNED_SCAN", "EXTERNAL_EVIDENCE_IMPORT"]}},
+          {"name": "current_id", "in": "query", "required": true, "schema": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"}}
+        ],
+        "responses": {
+          "200": {"description": "Exact same-asset server-authored evidence comparison", "content": {"application/json": {"schema": {"$ref": "../schema/dashboard-evidence-comparison.schema.json"}}}},
+          "400": {"$ref": "#/components/responses/InvalidRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"}
+        }
+      }
+    },
+    "/v1/dashboard/assets/{asset_id}/relationships": {
+      "get": {
+        "operationId": "listDashboardAssetRelationships",
+        "parameters": [
+          {"name": "asset_id", "in": "path", "required": true, "schema": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"}},
+          {"name": "limit", "in": "query", "schema": {"type": "integer", "minimum": 1, "maximum": 100}},
+          {"name": "cursor", "in": "query", "schema": {"type": "string", "minLength": 1, "maxLength": 2048}}
+        ],
+        "responses": {
+          "200": {"description": "Current direct one-hop governed asset relationships", "content": {"application/json": {"schema": {"$ref": "../schema/dashboard-relationship-page.schema.json"}}}},
+          "400": {"$ref": "#/components/responses/InvalidRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"},
+          "409": {"$ref": "#/components/responses/Conflict"}
         }
       }
     }

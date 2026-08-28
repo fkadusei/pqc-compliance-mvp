@@ -84,6 +84,54 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/v1/dashboard/assets/{asset_id}/history": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get: operations["listDashboardAssetHistory"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/v1/dashboard/assets/{asset_id}/history/compare": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get: operations["compareDashboardEvidence"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/v1/dashboard/assets/{asset_id}/relationships": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get: operations["listDashboardAssetRelationships"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -286,6 +334,106 @@ export interface components {
                 };
             };
         };
+        readonly "dashboard-history-page.schema": {
+            /** @constant */
+            readonly schema_version: "1.0.0";
+            /** Format: date-time */
+            readonly snapshot_at: string;
+            readonly asset_id: string;
+            readonly total: number;
+            readonly truncated: boolean;
+            readonly next_cursor?: string;
+            readonly entries: readonly {
+                /** @enum {unknown} */
+                readonly source_kind: "NATIVE_SIGNED_SCAN" | "EXTERNAL_EVIDENCE_IMPORT";
+                readonly evidence_id: string;
+                /** Format: date-time */
+                readonly observed_at: string;
+                /** @enum {unknown} */
+                readonly trust: "LEASE_BOUND_HYBRID_SIGNED" | "CUSTOMER_ATTESTED";
+                /** @enum {unknown} */
+                readonly visibility: "COMPLETE" | "PARTIAL";
+                /** @enum {unknown} */
+                readonly pqc_status: "RED" | "YELLOW" | "GREEN" | "GRAY";
+                /** @enum {unknown} */
+                readonly classical_status: "RED" | "YELLOW" | "GREEN" | "GRAY";
+                /** @enum {unknown} */
+                readonly standards_status: "RED" | "YELLOW" | "GREEN" | "GRAY";
+            }[];
+        };
+        readonly "dashboard-evidence-comparison.schema": {
+            /** @constant */
+            readonly schema_version: "1.0.0";
+            readonly asset_id: string;
+            readonly baseline: {
+                /** @enum {unknown} */
+                readonly source_kind: "NATIVE_SIGNED_SCAN" | "EXTERNAL_EVIDENCE_IMPORT";
+                readonly evidence_id: string;
+                /** Format: date-time */
+                readonly observed_at: string;
+                /** @enum {unknown} */
+                readonly trust: "LEASE_BOUND_HYBRID_SIGNED" | "CUSTOMER_ATTESTED";
+                /** @enum {unknown} */
+                readonly visibility: "COMPLETE" | "PARTIAL";
+                /** @enum {unknown} */
+                readonly pqc_status: "RED" | "YELLOW" | "GREEN" | "GRAY";
+                /** @enum {unknown} */
+                readonly classical_status: "RED" | "YELLOW" | "GREEN" | "GRAY";
+                /** @enum {unknown} */
+                readonly standards_status: "RED" | "YELLOW" | "GREEN" | "GRAY";
+            };
+            readonly current: {
+                /** @enum {unknown} */
+                readonly source_kind: "NATIVE_SIGNED_SCAN" | "EXTERNAL_EVIDENCE_IMPORT";
+                readonly evidence_id: string;
+                /** Format: date-time */
+                readonly observed_at: string;
+                /** @enum {unknown} */
+                readonly trust: "LEASE_BOUND_HYBRID_SIGNED" | "CUSTOMER_ATTESTED";
+                /** @enum {unknown} */
+                readonly visibility: "COMPLETE" | "PARTIAL";
+                /** @enum {unknown} */
+                readonly pqc_status: "RED" | "YELLOW" | "GREEN" | "GRAY";
+                /** @enum {unknown} */
+                readonly classical_status: "RED" | "YELLOW" | "GREEN" | "GRAY";
+                /** @enum {unknown} */
+                readonly standards_status: "RED" | "YELLOW" | "GREEN" | "GRAY";
+            };
+            readonly acquisition_equivalent: boolean;
+            /** @constant */
+            readonly non_equivalence_reason?: "NON_EQUIVALENT_ACQUISITION";
+            readonly pqc_changed: boolean;
+            readonly classical_changed: boolean;
+            readonly standards_changed: boolean;
+        };
+        readonly "dashboard-relationship-page.schema": {
+            /** @constant */
+            readonly schema_version: "1.0.0";
+            /** Format: date-time */
+            readonly snapshot_at: string;
+            readonly asset_id: string;
+            readonly total: number;
+            readonly truncated: boolean;
+            readonly items: readonly {
+                readonly id: string;
+                readonly version: number;
+                /** @enum {unknown} */
+                readonly direction: "OUTBOUND" | "INBOUND";
+                readonly type_id: string;
+                readonly label: string;
+                readonly related_asset_id: string;
+                readonly related_asset_name: string;
+                readonly related_asset_type: string;
+                /** @enum {unknown} */
+                readonly provenance_kind: "manual" | "import";
+                readonly provenance_confidence: string;
+                /** Format: date-time */
+                readonly valid_from: string;
+                /** Format: date-time */
+                readonly valid_until?: string;
+            }[];
+            readonly next_cursor?: string;
+        };
     };
     responses: {
         /** @description Request rejected */
@@ -475,6 +623,97 @@ export interface operations {
             readonly 401: components["responses"]["Unauthenticated"];
             readonly 403: components["responses"]["Forbidden"];
             readonly 404: components["responses"]["NotFound"];
+        };
+    };
+    readonly listDashboardAssetHistory: {
+        readonly parameters: {
+            readonly query?: {
+                readonly limit?: number;
+                readonly cursor?: string;
+            };
+            readonly header?: never;
+            readonly path: {
+                readonly asset_id: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Bounded immutable evidence history ordered by server evidence time */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["dashboard-history-page.schema"];
+                };
+            };
+            readonly 400: components["responses"]["InvalidRequest"];
+            readonly 401: components["responses"]["Unauthenticated"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+        };
+    };
+    readonly compareDashboardEvidence: {
+        readonly parameters: {
+            readonly query: {
+                readonly baseline_kind: "NATIVE_SIGNED_SCAN" | "EXTERNAL_EVIDENCE_IMPORT";
+                readonly baseline_id: string;
+                readonly current_kind: "NATIVE_SIGNED_SCAN" | "EXTERNAL_EVIDENCE_IMPORT";
+                readonly current_id: string;
+            };
+            readonly header?: never;
+            readonly path: {
+                readonly asset_id: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Exact same-asset server-authored evidence comparison */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["dashboard-evidence-comparison.schema"];
+                };
+            };
+            readonly 400: components["responses"]["InvalidRequest"];
+            readonly 401: components["responses"]["Unauthenticated"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+        };
+    };
+    readonly listDashboardAssetRelationships: {
+        readonly parameters: {
+            readonly query?: {
+                readonly limit?: number;
+                readonly cursor?: string;
+            };
+            readonly header?: never;
+            readonly path: {
+                readonly asset_id: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Current direct one-hop governed asset relationships */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["dashboard-relationship-page.schema"];
+                };
+            };
+            readonly 400: components["responses"]["InvalidRequest"];
+            readonly 401: components["responses"]["Unauthenticated"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
         };
     };
 }

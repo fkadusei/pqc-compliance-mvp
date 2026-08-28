@@ -101,4 +101,41 @@ describe("runtime dashboard DTO validation", () => {
     parameters.key_sizes_bits = [3072, 2048];
     await expect(repository.getAssetDetail("asset-001")).rejects.toEqual(expect.objectContaining({ status: 502, code: "invalid_response" }));
   });
+
+  it("validates history ordering, comparison authority and direct relationship bounds", async () => {
+    const entry = (source: "NATIVE_SIGNED_SCAN" | "EXTERNAL_EVIDENCE_IMPORT", id: string, observed: string) => ({ source_kind: source, evidence_id: id, observed_at: observed,
+      trust: source === "NATIVE_SIGNED_SCAN" ? "LEASE_BOUND_HYBRID_SIGNED" : "CUSTOMER_ATTESTED", visibility: source === "NATIVE_SIGNED_SCAN" ? "COMPLETE" : "PARTIAL",
+      pqc_status: source === "NATIVE_SIGNED_SCAN" ? "YELLOW" : "RED", classical_status: "YELLOW", standards_status: "YELLOW" });
+    const current = entry("NATIVE_SIGNED_SCAN", "scan-2", "2026-08-27T09:00:00Z");
+    const baseline = entry("EXTERNAL_EVIDENCE_IMPORT", "import-1", "2026-08-20T09:00:00Z");
+    let body: unknown = { schema_version: "1.0.0", snapshot_at: "2026-08-27T10:00:00Z", asset_id: "asset-001", total: 2, truncated: false, entries: [current, baseline] };
+    const mockFetch: typeof globalThis.fetch = async () => new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+    const repository = createHTTPDashboardRepository(createPQCScanClient(mockFetch));
+    expect((await repository.listAssetHistory("asset-001", { limit: 20 })).entries).toHaveLength(2);
+    body = { schema_version: "1.0.0", snapshot_at: "2026-08-27T10:00:00Z", asset_id: "asset-002", total: 2, truncated: false, entries: [current, baseline] };
+    await expect(repository.listAssetHistory("asset-001", { limit: 20 })).rejects.toEqual(expect.objectContaining({ status: 502, code: "invalid_response" }));
+    body = { schema_version: "1.0.0", asset_id: "asset-001", baseline, current, acquisition_equivalent: false,
+      non_equivalence_reason: "NON_EQUIVALENT_ACQUISITION", pqc_changed: true, classical_changed: false, standards_changed: false };
+    expect((await repository.compareEvidence("asset-001", { baseline_kind: "EXTERNAL_EVIDENCE_IMPORT", baseline_id: "import-1", current_kind: "NATIVE_SIGNED_SCAN", current_id: "scan-2" })).acquisition_equivalent).toBe(false);
+    body = { schema_version: "1.0.0", snapshot_at: "2026-08-27T10:00:00Z", asset_id: "asset-001", total: 1, truncated: false, items: [{ id: "rel-1", version: 1,
+      direction: "OUTBOUND", type_id: "calls", label: "calls", related_asset_id: "asset-002", related_asset_name: "Identity", related_asset_type: "repository",
+      provenance_kind: "manual", provenance_confidence: "verified", valid_from: "2026-01-01T00:00:00Z" }] };
+    expect((await repository.listAssetRelationships("asset-001", { limit: 20 })).items[0]?.related_asset_id).toBe("asset-002");
+    const relationship = (body as { items: Array<Record<string, unknown>> }).items[0]!;
+    relationship.attributes = { credential: "forbidden" };
+    await expect(repository.listAssetRelationships("asset-001", { limit: 20 })).rejects.toEqual(expect.objectContaining({ status: 502, code: "invalid_response" }));
+  });
+
+  it("rejects reordered history and client-substituted equivalence", async () => {
+    const current = { source_kind: "NATIVE_SIGNED_SCAN", evidence_id: "scan-2", observed_at: "2026-08-27T09:00:00Z", trust: "LEASE_BOUND_HYBRID_SIGNED", visibility: "COMPLETE",
+      pqc_status: "YELLOW", classical_status: "GREEN", standards_status: "GREEN" };
+    const baseline = { ...current, evidence_id: "scan-1", observed_at: "2026-08-20T09:00:00Z", pqc_status: "RED" };
+    let body: unknown = { schema_version: "1.0.0", snapshot_at: "2026-08-27T10:00:00Z", asset_id: "asset-001", total: 2, truncated: false, entries: [baseline, current] };
+    const mockFetch: typeof globalThis.fetch = async () => new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+    const repository = createHTTPDashboardRepository(createPQCScanClient(mockFetch));
+    await expect(repository.listAssetHistory("asset-001", { limit: 20 })).rejects.toEqual(expect.objectContaining({ status: 502, code: "invalid_response" }));
+    body = { schema_version: "1.0.0", asset_id: "asset-001", baseline, current, acquisition_equivalent: false,
+      non_equivalence_reason: "NON_EQUIVALENT_ACQUISITION", pqc_changed: true, classical_changed: false, standards_changed: false };
+    await expect(repository.compareEvidence("asset-001", { baseline_kind: "NATIVE_SIGNED_SCAN", baseline_id: "scan-1", current_kind: "NATIVE_SIGNED_SCAN", current_id: "scan-2" })).rejects.toEqual(expect.objectContaining({ status: 502, code: "invalid_response" }));
+  });
 });
