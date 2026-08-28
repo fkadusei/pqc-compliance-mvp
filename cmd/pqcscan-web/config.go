@@ -21,21 +21,25 @@ import (
 )
 
 const (
-	webConfigSchemaVersion = "1.0.0"
+	webConfigSchemaVersion = "1.1.0"
 	maximumWebConfigBytes  = 1 << 20
+	oidcIdentityProfile    = "oidc_authorization_code_pkce_v1"
+	localIdentityProfile   = "local_password_evaluation_v1"
 )
 
 type fileConfig struct {
-	SchemaVersion string                 `json:"schema_version"`
-	Mode          string                 `json:"mode"`
-	ListenAddress string                 `json:"listen_address"`
-	PublicOrigin  string                 `json:"public_origin"`
-	Static        staticFileConfig       `json:"static"`
-	TLS           serverTLSFileConfig    `json:"tls"`
-	OIDC          oidcFileConfig         `json:"oidc"`
-	ControlPlane  controlPlaneFileConfig `json:"control_plane"`
-	Governance    governanceFileConfig   `json:"governance"`
-	Session       sessionFileConfig      `json:"session"`
+	SchemaVersion   string                  `json:"schema_version"`
+	Mode            string                  `json:"mode"`
+	IdentityProfile string                  `json:"identity_profile"`
+	ListenAddress   string                  `json:"listen_address"`
+	PublicOrigin    string                  `json:"public_origin"`
+	Static          staticFileConfig        `json:"static"`
+	TLS             serverTLSFileConfig     `json:"tls"`
+	OIDC            oidcFileConfig          `json:"oidc"`
+	ControlPlane    controlPlaneFileConfig  `json:"control_plane"`
+	Governance      governanceFileConfig    `json:"governance"`
+	LocalIdentity   localIdentityFileConfig `json:"local_identity"`
+	Session         sessionFileConfig       `json:"session"`
 }
 
 type staticFileConfig struct {
@@ -51,18 +55,18 @@ type serverTLSFileConfig struct {
 }
 
 type oidcFileConfig struct {
-	Issuer                     string   `json:"issuer"`
-	AuthorizationEndpoint      string   `json:"authorization_endpoint"`
-	TokenEndpoint              string   `json:"token_endpoint"`
-	JWKSURI                    string   `json:"jwks_uri"`
-	ClientID                   string   `json:"client_id"`
-	RedirectURI                string   `json:"redirect_uri"`
-	Scopes                     []string `json:"scopes"`
-	SupportedSigningAlgorithms []string `json:"supported_signing_algorithms"`
-	AuthenticationStrength     string   `json:"authentication_strength"`
-	ServerCAFile               string   `json:"server_ca_file"`
-	ServerName                 string   `json:"server_name"`
-	RequestTimeoutSeconds      int      `json:"request_timeout_seconds"`
+	Issuer                     string   `json:"issuer,omitempty"`
+	AuthorizationEndpoint      string   `json:"authorization_endpoint,omitempty"`
+	TokenEndpoint              string   `json:"token_endpoint,omitempty"`
+	JWKSURI                    string   `json:"jwks_uri,omitempty"`
+	ClientID                   string   `json:"client_id,omitempty"`
+	RedirectURI                string   `json:"redirect_uri,omitempty"`
+	Scopes                     []string `json:"scopes,omitempty"`
+	SupportedSigningAlgorithms []string `json:"supported_signing_algorithms,omitempty"`
+	AuthenticationStrength     string   `json:"authentication_strength,omitempty"`
+	ServerCAFile               string   `json:"server_ca_file,omitempty"`
+	ServerName                 string   `json:"server_name,omitempty"`
+	RequestTimeoutSeconds      int      `json:"request_timeout_seconds,omitempty"`
 }
 
 type controlPlaneFileConfig struct {
@@ -76,10 +80,17 @@ type controlPlaneFileConfig struct {
 }
 
 type governanceFileConfig struct {
-	ProviderSubject    string   `json:"provider_subject"`
-	ApplicationSubject string   `json:"application_subject"`
-	Roles              []string `json:"roles"`
-	RevocationVersion  uint64   `json:"revocation_version"`
+	ProviderSubject    string   `json:"provider_subject,omitempty"`
+	ApplicationSubject string   `json:"application_subject,omitempty"`
+	Roles              []string `json:"roles,omitempty"`
+	RevocationVersion  uint64   `json:"revocation_version,omitempty"`
+}
+
+type localIdentityFileConfig struct {
+	OrganizationID      string `json:"organization_id,omitempty"`
+	FormTTLSeconds      int    `json:"form_ttl_seconds,omitempty"`
+	MaximumPendingForms int    `json:"maximum_pending_forms,omitempty"`
+	MaximumConcurrent   int    `json:"maximum_concurrent,omitempty"`
 }
 
 type sessionFileConfig struct {
@@ -127,18 +138,28 @@ func loadConfig(path string) (fileConfig, error) {
 	return config, nil
 }
 
-func loadRuntimeSecrets() (runtimeSecrets, error) {
+func loadRuntimeSecrets(config fileConfig) (runtimeSecrets, error) {
 	dsn := strings.TrimSpace(os.Getenv("PQC_WEB_POSTGRES_DSN"))
-	oidcSecret, oidcErr := webaccess.NewSensitiveValue(strings.TrimSpace(os.Getenv("PQC_WEB_OIDC_CLIENT_SECRET")))
 	controlToken, controlErr := webaccess.NewSensitiveValue(strings.TrimSpace(os.Getenv("PQC_WEB_CONTROL_PLANE_BEARER")))
-	if dsn == "" || oidcErr != nil || controlErr != nil || len(controlToken.Reveal()) < 32 {
+	if dsn == "" || controlErr != nil || len(controlToken.Reveal()) < 32 {
 		return runtimeSecrets{}, errors.New("pqcscan-web secrets: required evaluation custody is unavailable")
 	}
-	return runtimeSecrets{PostgresDSN: dsn, OIDCClientSecret: oidcSecret, ControlPlaneToken: controlToken}, nil
+	secrets := runtimeSecrets{PostgresDSN: dsn, ControlPlaneToken: controlToken}
+	if config.IdentityProfile == oidcIdentityProfile {
+		oidcSecret, err := webaccess.NewSensitiveValue(strings.TrimSpace(os.Getenv("PQC_WEB_OIDC_CLIENT_SECRET")))
+		if err != nil {
+			return runtimeSecrets{}, errors.New("pqcscan-web secrets: required evaluation custody is unavailable")
+		}
+		secrets.OIDCClientSecret = oidcSecret
+	} else if config.IdentityProfile != localIdentityProfile {
+		return runtimeSecrets{}, errors.New("pqcscan-web secrets: identity profile unavailable")
+	}
+	return secrets, nil
 }
 
 func validateFileConfig(config fileConfig) error {
-	if config.SchemaVersion != webConfigSchemaVersion || config.Mode != string(webaccess.ModeEvaluation) || validateLoopbackListener(config.ListenAddress) != nil {
+	if config.SchemaVersion != webConfigSchemaVersion || config.Mode != string(webaccess.ModeEvaluation) || validateLoopbackListener(config.ListenAddress) != nil ||
+		(config.IdentityProfile != oidcIdentityProfile && config.IdentityProfile != localIdentityProfile) {
 		return webaccess.ErrInvalidContract
 	}
 	public, err := url.Parse(config.PublicOrigin)
@@ -150,41 +171,66 @@ func validateFileConfig(config fileConfig) error {
 		config.Static.MaximumTotalBytes < config.Static.MaximumFileBytes || config.Static.MaximumTotalBytes > 64<<20 {
 		return webaccess.ErrInvalidContract
 	}
-	if !allNonEmpty(config.TLS.CertificateFile, config.TLS.PrivateKeyFile, config.OIDC.ServerCAFile, config.OIDC.ServerName) {
+	if !allNonEmpty(config.TLS.CertificateFile, config.TLS.PrivateKeyFile) {
 		return webaccess.ErrInvalidContract
 	}
-	if !allCleanAbsolute(config.TLS.CertificateFile, config.TLS.PrivateKeyFile, config.OIDC.ServerCAFile) {
-		return webaccess.ErrInvalidContract
-	}
-	if config.OIDC.RedirectURI != config.PublicOrigin+webbff.CallbackPath || config.OIDC.RequestTimeoutSeconds < 1 || config.OIDC.RequestTimeoutSeconds > 30 {
-		return webaccess.ErrInvalidContract
-	}
-	strength, err := authenticationStrength(config.OIDC.AuthenticationStrength)
-	if err != nil {
-		return err
-	}
-	dummySecret, _ := webaccess.NewSensitiveValue("validation-only")
-	if validateOIDCShape(config.OIDC, dummySecret, strength) != nil {
+	if !allCleanAbsolute(config.TLS.CertificateFile, config.TLS.PrivateKeyFile) {
 		return webaccess.ErrInvalidContract
 	}
 	if config.ControlPlane.OrganizationID == "" || config.ControlPlane.RequestTimeoutSeconds < 1 || config.ControlPlane.RequestTimeoutSeconds > 30 ||
 		config.ControlPlane.MaximumBodyBytes < 1024 || config.ControlPlane.MaximumBodyBytes > webbff.MaximumDashboardResponseBytes || validateControlPlaneURL(config.ControlPlane) != nil {
 		return webaccess.ErrInvalidContract
 	}
-	roles, err := parseRoles(config.Governance.Roles)
-	if err != nil || config.Governance.RevocationVersion == 0 || config.Governance.ProviderSubject == "" || config.Governance.ApplicationSubject == "" {
-		return webaccess.ErrInvalidContract
-	}
-	principal := webaccess.GovernedPrincipal{OrganizationID: config.ControlPlane.OrganizationID, Subject: config.Governance.ApplicationSubject, Roles: roles, RevocationVersion: config.Governance.RevocationVersion}
-	if webaccess.ValidateGovernedPrincipal(principal) != nil {
-		return webaccess.ErrInvalidContract
-	}
 	policy := webaccess.SessionPolicy{IdleTTL: seconds(config.Session.IdleTTLSeconds), AbsoluteTTL: seconds(config.Session.AbsoluteTTLSeconds)}
-	if config.Session.IntentTTLSeconds < 60 || config.Session.IntentTTLSeconds > 600 || config.Session.MaximumPendingIntents < 1 || config.Session.MaximumPendingIntents > 4096 ||
-		config.Session.MaximumCustodyEntries < 1 || config.Session.MaximumCustodyEntries > 4096 || webaccess.ValidateSessionPolicy(policy) != nil {
+	if webaccess.ValidateSessionPolicy(policy) != nil {
 		return webaccess.ErrInvalidContract
+	}
+	if config.IdentityProfile == oidcIdentityProfile {
+		if !allNonEmpty(config.OIDC.ServerCAFile, config.OIDC.ServerName) || !allCleanAbsolute(config.OIDC.ServerCAFile) ||
+			config.OIDC.RedirectURI != config.PublicOrigin+webbff.CallbackPath || config.OIDC.RequestTimeoutSeconds < 1 || config.OIDC.RequestTimeoutSeconds > 30 ||
+			!zeroLocalIdentity(config.LocalIdentity) {
+			return webaccess.ErrInvalidContract
+		}
+		strength, err := authenticationStrength(config.OIDC.AuthenticationStrength)
+		if err != nil {
+			return err
+		}
+		dummySecret, _ := webaccess.NewSensitiveValue("validation-only")
+		if validateOIDCShape(config.OIDC, dummySecret, strength) != nil {
+			return webaccess.ErrInvalidContract
+		}
+		roles, err := parseRoles(config.Governance.Roles)
+		if err != nil || config.Governance.RevocationVersion == 0 || config.Governance.ProviderSubject == "" || config.Governance.ApplicationSubject == "" {
+			return webaccess.ErrInvalidContract
+		}
+		principal := webaccess.GovernedPrincipal{OrganizationID: config.ControlPlane.OrganizationID, Subject: config.Governance.ApplicationSubject, Roles: roles, RevocationVersion: config.Governance.RevocationVersion}
+		if webaccess.ValidateGovernedPrincipal(principal) != nil || config.Session.IntentTTLSeconds < 60 || config.Session.IntentTTLSeconds > 600 ||
+			config.Session.MaximumPendingIntents < 1 || config.Session.MaximumPendingIntents > 4096 || config.Session.MaximumCustodyEntries < 1 || config.Session.MaximumCustodyEntries > 4096 {
+			return webaccess.ErrInvalidContract
+		}
+	} else {
+		if !zeroOIDC(config.OIDC) || !zeroGovernance(config.Governance) || config.LocalIdentity.OrganizationID != config.ControlPlane.OrganizationID ||
+			webaccess.ValidateOrganizationID(config.LocalIdentity.OrganizationID) != nil || config.LocalIdentity.FormTTLSeconds < 60 || config.LocalIdentity.FormTTLSeconds > 600 ||
+			config.LocalIdentity.MaximumPendingForms < 1 || config.LocalIdentity.MaximumPendingForms > 4096 || config.LocalIdentity.MaximumConcurrent < 1 || config.LocalIdentity.MaximumConcurrent > 64 ||
+			config.Session.IntentTTLSeconds != 0 || config.Session.MaximumPendingIntents != 0 || config.Session.MaximumCustodyEntries != 0 {
+			return webaccess.ErrInvalidContract
+		}
 	}
 	return nil
+}
+
+func zeroLocalIdentity(value localIdentityFileConfig) bool {
+	return value == (localIdentityFileConfig{})
+}
+
+func zeroGovernance(value governanceFileConfig) bool {
+	return value.ProviderSubject == "" && value.ApplicationSubject == "" && len(value.Roles) == 0 && value.RevocationVersion == 0
+}
+
+func zeroOIDC(value oidcFileConfig) bool {
+	return value.Issuer == "" && value.AuthorizationEndpoint == "" && value.TokenEndpoint == "" && value.JWKSURI == "" && value.ClientID == "" &&
+		value.RedirectURI == "" && len(value.Scopes) == 0 && len(value.SupportedSigningAlgorithms) == 0 && value.AuthenticationStrength == "" &&
+		value.ServerCAFile == "" && value.ServerName == "" && value.RequestTimeoutSeconds == 0
 }
 
 func validateOIDCShape(config oidcFileConfig, secret webaccess.SensitiveValue, strength webaccess.AuthenticationStrength) error {

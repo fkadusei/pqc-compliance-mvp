@@ -10,7 +10,9 @@ import (
 	"net/url"
 	"time"
 
+	localintentmemory "github.com/example/pqcscan/internal/authintent/localmemory"
 	intentmemory "github.com/example/pqcscan/internal/authintent/memory"
+	"github.com/example/pqcscan/internal/identityprovider/localpassword"
 	"github.com/example/pqcscan/internal/identityprovider/oidc"
 	custodymemory "github.com/example/pqcscan/internal/sessioncustody/memory"
 	"github.com/example/pqcscan/internal/storage/postgres"
@@ -29,7 +31,8 @@ type runtimeComposition struct {
 }
 
 func buildRuntime(ctx context.Context, config fileConfig, secrets runtimeSecrets) (*runtimeComposition, error) {
-	if ctx == nil || ctx.Err() != nil || validateFileConfig(config) != nil || secrets.PostgresDSN == "" || len(secrets.OIDCClientSecret.Reveal()) < 1 || len(secrets.ControlPlaneToken.Reveal()) < 32 {
+	if ctx == nil || ctx.Err() != nil || validateFileConfig(config) != nil || secrets.PostgresDSN == "" || len(secrets.ControlPlaneToken.Reveal()) < 32 ||
+		(config.IdentityProfile == oidcIdentityProfile && len(secrets.OIDCClientSecret.Reveal()) < 1) {
 		return nil, errors.New("pqcscan-web runtime: configuration unavailable")
 	}
 	database, err := sql.Open("pgx", secrets.PostgresDSN)
@@ -64,41 +67,6 @@ func buildRuntime(ctx context.Context, config fileConfig, secrets runtimeSecrets
 		return nil, errors.New("pqcscan-web runtime: browser TLS unavailable")
 	}
 
-	oidcClient, err := rootHTTPClient(config.OIDC.ServerCAFile, config.OIDC.ServerName, time.Duration(config.OIDC.RequestTimeoutSeconds)*time.Second)
-	if err != nil {
-		database.Close()
-		return nil, errors.New("pqcscan-web runtime: OIDC transport unavailable")
-	}
-	strength, _ := authenticationStrength(config.OIDC.AuthenticationStrength)
-	provider, err := oidc.New(ctx, oidc.Config{Name: oidc.AdapterName, Issuer: config.OIDC.Issuer,
-		AuthorizationEndpoint: config.OIDC.AuthorizationEndpoint, TokenEndpoint: config.OIDC.TokenEndpoint, JWKSURI: config.OIDC.JWKSURI,
-		ClientID: config.OIDC.ClientID, ClientSecret: secrets.OIDCClientSecret, RedirectURI: config.OIDC.RedirectURI,
-		Scopes: append([]string(nil), config.OIDC.Scopes...), SupportedSigningAlgorithms: append([]string(nil), config.OIDC.SupportedSigningAlgorithms...), Strength: strength}, oidcClient, time.Now)
-	if err != nil {
-		database.Close()
-		return nil, errors.New("pqcscan-web runtime: OIDC provider unavailable")
-	}
-
-	roles, _ := parseRoles(config.Governance.Roles)
-	principal := webaccess.GovernedPrincipal{OrganizationID: config.ControlPlane.OrganizationID, Subject: config.Governance.ApplicationSubject,
-		Roles: roles, RevocationVersion: config.Governance.RevocationVersion}
-	governance, err := webgovernance.NewStaticEvaluationResolver(webaccess.ModeEvaluation, []webgovernance.Mapping{{ProviderID: oidc.AdapterName,
-		Issuer: config.OIDC.Issuer, ProviderSubject: config.Governance.ProviderSubject, Principal: principal}})
-	if err != nil {
-		database.Close()
-		return nil, errors.New("pqcscan-web runtime: governance mapping unavailable")
-	}
-	intents, err := intentmemory.New(config.Session.MaximumPendingIntents)
-	if err != nil {
-		database.Close()
-		return nil, errors.New("pqcscan-web runtime: intent store unavailable")
-	}
-	custody, err := custodymemory.New(config.Session.MaximumCustodyEntries, time.Now)
-	if err != nil {
-		database.Close()
-		return nil, errors.New("pqcscan-web runtime: token custody unavailable")
-	}
-
 	controlClient, err := controlPlaneHTTPClient(config.ControlPlane)
 	if err != nil {
 		database.Close()
@@ -113,15 +81,67 @@ func buildRuntime(ctx context.Context, config fileConfig, secrets runtimeSecrets
 
 	policy := webaccess.SessionPolicy{IdleTTL: time.Duration(config.Session.IdleTTLSeconds) * time.Second,
 		AbsoluteTTL: time.Duration(config.Session.AbsoluteTTLSeconds) * time.Second}
-	bff, err := webbff.New(webbff.Config{Mode: webaccess.ModeEvaluation, PublicOrigin: config.PublicOrigin,
+	bffConfig := webbff.Config{Mode: webaccess.ModeEvaluation, PublicOrigin: config.PublicOrigin,
 		GatewayPolicy: webaccess.GatewayPolicy{SchemaVersion: webaccess.SchemaVersion, Mode: webaccess.GatewayDirectTLS,
 			AllowedHosts: []string{config.ListenAddress}, AllowedRoutes: []webaccess.RouteClass{webaccess.RouteBrowser}},
-		ProviderName: oidc.AdapterName, CustodyName: custodymemory.AdapterName, IntentStoreName: intentmemory.AdapterName,
 		DashboardReaderName: webbff.EvaluationDashboardReaderName, DefaultReturnRoute: "portfolio", ReturnRoutes: map[string]string{"portfolio": "/"},
-		IntentTTL: time.Duration(config.Session.IntentTTLSeconds) * time.Second, SessionPolicy: policy},
-		webbff.Dependencies{Providers: []webaccess.IdentityProvider{provider}, Custodies: []webaccess.TokenCustody{custody},
-			IntentStores: []webaccess.AuthenticationIntentStore{intents}, DashboardReaders: []webbff.DashboardReader{dashboard},
-			Sessions: store, SessionLocator: store, Governance: governance, SessionAuthority: governance, Now: time.Now})
+		SessionPolicy: policy}
+	dependencies := webbff.Dependencies{DashboardReaders: []webbff.DashboardReader{dashboard}, Sessions: store, SessionLocator: store, Now: time.Now}
+	if config.IdentityProfile == oidcIdentityProfile {
+		oidcClient, clientErr := rootHTTPClient(config.OIDC.ServerCAFile, config.OIDC.ServerName, time.Duration(config.OIDC.RequestTimeoutSeconds)*time.Second)
+		if clientErr != nil {
+			database.Close()
+			return nil, errors.New("pqcscan-web runtime: OIDC transport unavailable")
+		}
+		strength, _ := authenticationStrength(config.OIDC.AuthenticationStrength)
+		provider, providerErr := oidc.New(ctx, oidc.Config{Name: oidc.AdapterName, Issuer: config.OIDC.Issuer,
+			AuthorizationEndpoint: config.OIDC.AuthorizationEndpoint, TokenEndpoint: config.OIDC.TokenEndpoint, JWKSURI: config.OIDC.JWKSURI,
+			ClientID: config.OIDC.ClientID, ClientSecret: secrets.OIDCClientSecret, RedirectURI: config.OIDC.RedirectURI,
+			Scopes: append([]string(nil), config.OIDC.Scopes...), SupportedSigningAlgorithms: append([]string(nil), config.OIDC.SupportedSigningAlgorithms...), Strength: strength}, oidcClient, time.Now)
+		if providerErr != nil {
+			database.Close()
+			return nil, errors.New("pqcscan-web runtime: OIDC provider unavailable")
+		}
+		roles, _ := parseRoles(config.Governance.Roles)
+		principal := webaccess.GovernedPrincipal{OrganizationID: config.ControlPlane.OrganizationID, Subject: config.Governance.ApplicationSubject,
+			Roles: roles, RevocationVersion: config.Governance.RevocationVersion}
+		governance, governanceErr := webgovernance.NewStaticEvaluationResolver(webaccess.ModeEvaluation, []webgovernance.Mapping{{ProviderID: oidc.AdapterName,
+			Issuer: config.OIDC.Issuer, ProviderSubject: config.Governance.ProviderSubject, Principal: principal}})
+		if governanceErr != nil {
+			database.Close()
+			return nil, errors.New("pqcscan-web runtime: governance mapping unavailable")
+		}
+		intents, intentErr := intentmemory.New(config.Session.MaximumPendingIntents)
+		custody, custodyErr := custodymemory.New(config.Session.MaximumCustodyEntries, time.Now)
+		if intentErr != nil || custodyErr != nil {
+			database.Close()
+			return nil, errors.New("pqcscan-web runtime: authentication state unavailable")
+		}
+		bffConfig.ProviderName = oidc.AdapterName
+		bffConfig.CustodyName = custodymemory.AdapterName
+		bffConfig.IntentStoreName = intentmemory.AdapterName
+		bffConfig.IntentTTL = time.Duration(config.Session.IntentTTLSeconds) * time.Second
+		dependencies.Providers = []webaccess.IdentityProvider{provider}
+		dependencies.Custodies = []webaccess.TokenCustody{custody}
+		dependencies.IntentStores = []webaccess.AuthenticationIntentStore{intents}
+		dependencies.Governance = governance
+		dependencies.SessionAuthority = governance
+	} else {
+		provider, providerErr := localpassword.New(webaccess.ModeEvaluation, store)
+		forms, formErr := localintentmemory.New(config.LocalIdentity.MaximumPendingForms)
+		if providerErr != nil || formErr != nil {
+			database.Close()
+			return nil, errors.New("pqcscan-web runtime: local identity unavailable")
+		}
+		bffConfig.ProviderName = localpassword.AdapterName
+		bffConfig.LocalFormStoreName = localintentmemory.AdapterName
+		bffConfig.LocalFormTTL = time.Duration(config.LocalIdentity.FormTTLSeconds) * time.Second
+		bffConfig.LocalMaximumConcurrent = config.LocalIdentity.MaximumConcurrent
+		bffConfig.LocalOrganizationID = config.LocalIdentity.OrganizationID
+		dependencies.LocalProviders = []webbff.LocalIdentityProvider{provider}
+		dependencies.LocalFormStores = []webaccess.LocalFormIntentStore{forms}
+	}
+	bff, err := webbff.New(bffConfig, dependencies)
 	if err != nil {
 		database.Close()
 		return nil, errors.New("pqcscan-web runtime: BFF unavailable")

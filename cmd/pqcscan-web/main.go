@@ -45,7 +45,7 @@ func run(ctx context.Context, args []string, output, errorOutput io.Writer) erro
 	if err != nil {
 		return err
 	}
-	secrets, err := loadRuntimeSecrets()
+	secrets, err := loadRuntimeSecrets(config)
 	if err != nil {
 		return err
 	}

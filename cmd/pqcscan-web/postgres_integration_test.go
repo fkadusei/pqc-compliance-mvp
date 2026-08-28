@@ -27,6 +27,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -38,12 +39,15 @@ import (
 	"github.com/example/pqcscan/internal/engine"
 	"github.com/example/pqcscan/internal/evidence"
 	"github.com/example/pqcscan/internal/execution"
+	"github.com/example/pqcscan/internal/identityprovider/localpassword"
 	"github.com/example/pqcscan/internal/storage/postgres"
 	"github.com/example/pqcscan/internal/transporttls"
 	"github.com/example/pqcscan/internal/webaccess"
 	"github.com/example/pqcscan/internal/webbff"
 	jose "github.com/go-jose/go-jose/v4"
 )
+
+var localWebFormToken = regexp.MustCompile(`name="form_token" value="([A-Za-z0-9_-]+)"`)
 
 func TestPostgresPQCScanWebLifecycle(t *testing.T) {
 	adminDSN := strings.TrimSpace(os.Getenv("PQC_POSTGRES_ADMIN_TEST_DSN"))
@@ -106,7 +110,7 @@ func TestPostgresPQCScanWebLifecycle(t *testing.T) {
 	defer listener.Close()
 	address := listener.Addr().String()
 	origin := "https://" + address
-	config := fileConfig{SchemaVersion: webConfigSchemaVersion, Mode: "evaluation", ListenAddress: address, PublicOrigin: origin,
+	config := fileConfig{SchemaVersion: webConfigSchemaVersion, Mode: "evaluation", IdentityProfile: oidcIdentityProfile, ListenAddress: address, PublicOrigin: origin,
 		Static: staticFileConfig{Directory: staticRoot, MaximumFiles: 32, MaximumFileBytes: 1 << 20, MaximumTotalBytes: 2 << 20},
 		TLS:    serverTLSFileConfig{CertificateFile: webTLS.certificate, PrivateKeyFile: webTLS.privateKey},
 		OIDC: oidcFileConfig{Issuer: idp.server.URL, AuthorizationEndpoint: idp.server.URL + "/authorize", TokenEndpoint: idp.server.URL + "/token", JWKSURI: idp.server.URL + "/jwks",
@@ -200,6 +204,216 @@ func TestPostgresPQCScanWebLifecycle(t *testing.T) {
 		}
 	default:
 	}
+}
+
+func TestPostgresLocalPQCScanWebLifecycle(t *testing.T) {
+	adminDSN := strings.TrimSpace(os.Getenv("PQC_POSTGRES_ADMIN_TEST_DSN"))
+	appDSN := strings.TrimSpace(os.Getenv("PQC_POSTGRES_APP_TEST_DSN"))
+	if adminDSN == "" || appDSN == "" {
+		t.Skip("set PostgreSQL integration DSNs")
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
+	defer cancel()
+	adminDB := openWebDB(t, ctx, adminDSN)
+	defer adminDB.Close()
+	if err := postgres.ApplyMigrations(ctx, adminDB); err != nil {
+		t.Fatal(err)
+	}
+	appDB := openWebDB(t, ctx, appDSN)
+	store, err := postgres.New(appDB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	organizationID := fmt.Sprintf("local-webapp-%d", time.Now().UnixNano())
+	accountID := fmt.Sprintf("admin-%d", time.Now().UnixNano())
+	defer cleanupWebOrganization(t, adminDB, organizationID)
+	if err := store.UpsertOrganization(ctx, postgres.Organization{ID: organizationID, Name: "Local Web Composition"}); err != nil {
+		t.Fatal(err)
+	}
+	activation, activationDigest, err := webaccess.IssueCorrelation(webaccess.PurposeLocalActivation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	provider, err := localpassword.New(webaccess.ModeEvaluation, store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	if _, err := provider.Provision(ctx, localpassword.ProvisionRequest{SchemaVersion: localpassword.SchemaVersion, OrganizationID: organizationID,
+		AccountID: accountID, Username: "admin.one", ApplicationSubject: "admin-one", Roles: []webaccess.Role{webaccess.RoleOrganizationAdministrator},
+		ActivationDigest: activationDigest, RequestedAt: now, ActivationExpiresAt: now.Add(localpassword.ActivationTTL)}); err != nil {
+		t.Fatal(err)
+	}
+	if err := appDB.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	controlToken := strings.Repeat("l", 48)
+	controlDB := openWebDB(t, ctx, appDSN)
+	defer controlDB.Close()
+	controlStore, _ := postgres.New(controlDB)
+	authenticator, _ := controlplane.NewStaticAuthenticator([]controlplane.StaticCredential{{Token: controlToken, Principal: controlplane.Principal{
+		OrganizationID: organizationID, Subject: "admin-one", Type: controlplane.PrincipalUser, Roles: []string{controlplane.RoleOrganizationAdmin}}}})
+	control, err := controlplane.NewServer(controlplane.Config{Authenticator: authenticator, Store: controlStore,
+		Compatibility: execution.CompatibilityPolicy{ResultSchemaVersions: []string{execution.ResultSchemaVersion}, ReportSchemaVersions: []string{engine.ReportSchemaVersion}, RunnerVersions: []string{app.Version}, MaxClockSkew: 30 * time.Second}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	controlServer := httptest.NewServer(control)
+	defer controlServer.Close()
+
+	webTLS := issueWebTLS(t)
+	staticRoot := webStaticFixture(t)
+	bearer, _ := webaccessSensitive(controlToken)
+	secrets := runtimeSecrets{PostgresDSN: appDSN, ControlPlaneToken: bearer}
+	newConfig := func(address string) fileConfig {
+		return fileConfig{SchemaVersion: webConfigSchemaVersion, Mode: "evaluation", IdentityProfile: localIdentityProfile,
+			ListenAddress: address, PublicOrigin: "https://" + address,
+			Static:        staticFileConfig{Directory: staticRoot, MaximumFiles: 32, MaximumFileBytes: 1 << 20, MaximumTotalBytes: 2 << 20},
+			TLS:           serverTLSFileConfig{CertificateFile: webTLS.certificate, PrivateKeyFile: webTLS.privateKey},
+			ControlPlane:  controlPlaneFileConfig{BaseURL: controlServer.URL, OrganizationID: organizationID, AllowPlaintextLoopback: true, RequestTimeoutSeconds: 5, MaximumBodyBytes: 2 << 20},
+			LocalIdentity: localIdentityFileConfig{OrganizationID: organizationID, FormTTLSeconds: 300, MaximumPendingForms: 32, MaximumConcurrent: 2},
+			Session:       sessionFileConfig{IdleTTLSeconds: 1800, AbsoluteTTLSeconds: 28800}}
+	}
+	start := func() (string, *http.Server, *runtimeComposition) {
+		listener, listenErr := net.Listen("tcp4", "127.0.0.1:0")
+		if listenErr != nil {
+			t.Fatal(listenErr)
+		}
+		address := listener.Addr().String()
+		runtime, runtimeErr := buildRuntime(ctx, newConfig(address), secrets)
+		if runtimeErr != nil {
+			listener.Close()
+			t.Fatal(runtimeErr)
+		}
+		server := &http.Server{Handler: runtime.handler, TLSConfig: runtime.tlsConfig}
+		go func() { _ = server.Serve(tlsListener(listener, runtime.tlsConfig)) }()
+		return "https://" + address, server, runtime
+	}
+
+	browserTLS, err := transporttls.LoadRootClient(webTLS.ca, "127.0.0.1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	browserTransport, _ := transporttls.NewRootHTTPTransport(browserTLS)
+	jar, _ := cookiejar.New(nil)
+	browser := &http.Client{Transport: browserTransport, Timeout: 10 * time.Second, Jar: jar,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+
+	origin, server, runtime := start()
+	response, err := browser.Get(origin + webbff.LocalActivationPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(response.Body)
+	response.Body.Close()
+	match := localWebFormToken.FindSubmatch(body)
+	if response.StatusCode != http.StatusOK || len(match) != 2 || strings.Contains(string(body), activation.Reveal()) {
+		t.Fatalf("activation form status=%d body=%s", response.StatusCode, body)
+	}
+	values := url.Values{"activation_token": {activation.Reveal()}, "form_token": {string(match[1])}, "username": {"admin.one"}, "password": {"correct horse battery staple"}}
+	request, _ := http.NewRequest(http.MethodPost, origin+webbff.LocalActivationPath, strings.NewReader(values.Encode()))
+	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	request.Header.Set("Origin", origin)
+	request.Header.Set("Sec-Fetch-Site", "same-origin")
+	response, err = browser.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusSeeOther || response.Header.Get("Location") != "/" {
+		t.Fatalf("activation status=%d location=%q", response.StatusCode, response.Header.Get("Location"))
+	}
+	response, err = browser.Get(origin + webbff.SessionPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ = io.ReadAll(response.Body)
+	response.Body.Close()
+	if response.StatusCode != http.StatusOK || !strings.Contains(string(body), `"subject":"admin-one"`) || strings.Contains(string(body), activation.Reveal()) {
+		t.Fatalf("session status=%d body=%s", response.StatusCode, body)
+	}
+	webURL, _ := url.Parse(origin)
+	csrf := ""
+	for _, cookie := range jar.Cookies(webURL) {
+		if cookie.Name == "__Host-pqcscan-csrf" {
+			csrf = cookie.Value
+		}
+	}
+	logout, _ := http.NewRequest(http.MethodPost, origin+webbff.LogoutPath, nil)
+	logout.Header.Set("Origin", origin)
+	logout.Header.Set("Sec-Fetch-Site", "same-origin")
+	logout.Header.Set("X-PQCScan-CSRF", csrf)
+	response, err = browser.Do(logout)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusNoContent {
+		t.Fatalf("logout status=%d", response.StatusCode)
+	}
+	response, err = browser.Get(origin + webbff.LoginPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ = io.ReadAll(response.Body)
+	response.Body.Close()
+	match = localWebFormToken.FindSubmatch(body)
+	if response.StatusCode != http.StatusOK || len(match) != 2 {
+		t.Fatalf("login form status=%d body=%s", response.StatusCode, body)
+	}
+	values = url.Values{"form_token": {string(match[1])}, "username": {"admin.one"}, "password": {"correct horse battery staple"}}
+	request, _ = http.NewRequest(http.MethodPost, origin+webbff.LoginPath, strings.NewReader(values.Encode()))
+	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	request.Header.Set("Origin", origin)
+	request.Header.Set("Sec-Fetch-Site", "same-origin")
+	response, err = browser.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusSeeOther {
+		t.Fatalf("password login status=%d", response.StatusCode)
+	}
+
+	shutdown, stop := context.WithTimeout(context.Background(), 5*time.Second)
+	if err := server.Shutdown(shutdown); err != nil {
+		stop()
+		t.Fatal(err)
+	}
+	stop()
+	if err := runtime.Close(); err != nil {
+		t.Fatal(err)
+	}
+	origin, server, runtime = start()
+	defer func() {
+		shutdown, stop := context.WithTimeout(context.Background(), 5*time.Second)
+		defer stop()
+		_ = server.Shutdown(shutdown)
+		_ = runtime.Close()
+	}()
+	response, err = browser.Get(origin + webbff.SessionPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ = io.ReadAll(response.Body)
+	response.Body.Close()
+	if response.StatusCode != http.StatusOK || !strings.Contains(string(body), `"authenticated":true`) {
+		t.Fatalf("restart session status=%d body=%s", response.StatusCode, body)
+	}
+	for _, canary := range []string{activation.Reveal(), "correct horse battery staple"} {
+		var persisted int
+		err := adminDB.QueryRowContext(ctx, `SELECT
+			(SELECT count(*) FROM web_local_accounts value WHERE organization_id=$1 AND position($2 in row_to_json(value)::text)>0) +
+			(SELECT count(*) FROM web_local_principals value WHERE organization_id=$1 AND position($2 in row_to_json(value)::text)>0) +
+			(SELECT count(*) FROM web_local_login_sources value WHERE organization_id=$1 AND position($2 in row_to_json(value)::text)>0) +
+			(SELECT count(*) FROM web_sessions value WHERE organization_id=$1 AND position($2 in row_to_json(value)::text)>0) +
+			(SELECT count(*) FROM audit_events value WHERE organization_id=$1 AND position($2 in row_to_json(value)::text)>0)`, organizationID, canary).Scan(&persisted)
+		if err != nil || persisted != 0 {
+			t.Fatal("local browser secret canary persisted")
+		}
+	}
+	qualifyLocalFormBrowser(t, ctx, origin)
 }
 
 // Helpers below are test-only and never become product identity or custody adapters.
@@ -347,7 +561,7 @@ func cleanupWebOrganization(t *testing.T, database *sql.DB, organizationID strin
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	for _, statement := range []string{"DELETE FROM web_sessions WHERE organization_id=$1", "DELETE FROM evidence_imports WHERE organization_id=$1", "DELETE FROM assets WHERE organization_id=$1", "DELETE FROM audit_events WHERE organization_id=$1", "DELETE FROM organizations WHERE id=$1"} {
+	for _, statement := range []string{"DELETE FROM web_sessions WHERE organization_id=$1", "DELETE FROM web_local_principals WHERE organization_id=$1", "DELETE FROM web_local_login_sources WHERE organization_id=$1", "DELETE FROM web_local_accounts WHERE organization_id=$1", "DELETE FROM evidence_imports WHERE organization_id=$1", "DELETE FROM assets WHERE organization_id=$1", "DELETE FROM audit_events WHERE organization_id=$1", "DELETE FROM organizations WHERE id=$1"} {
 		_, _ = database.ExecContext(ctx, statement, organizationID)
 	}
 }
@@ -395,6 +609,51 @@ func qualifyInteractiveBrowser(t *testing.T, ctx context.Context, database *sql.
 	if command.ProcessState == nil {
 		_ = command.Process.Kill()
 		<-done
+	}
+}
+
+func qualifyLocalFormBrowser(t *testing.T, ctx context.Context, origin string) {
+	t.Helper()
+	binary := strings.TrimSpace(os.Getenv("PQC_WEB_BROWSER_BINARY"))
+	if binary == "" {
+		return
+	}
+	if !filepath.IsAbs(binary) || filepath.Clean(binary) != binary {
+		t.Fatal("PQC_WEB_BROWSER_BINARY must be one clean absolute path")
+	}
+	browserContext, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+	screenshot := filepath.Join(t.TempDir(), "local-login-form.png")
+	command := exec.CommandContext(browserContext, binary, "--headless=new", "--disable-gpu", "--ignore-certificate-errors",
+		"--disable-background-networking", "--no-first-run", "--no-default-browser-check", "--user-data-dir="+t.TempDir(),
+		"--window-size=900,700", "--virtual-time-budget=3000", "--screenshot="+screenshot, origin+webbff.LoginPath)
+	command.Stdout = io.Discard
+	command.Stderr = io.Discard
+	if err := command.Start(); err != nil {
+		t.Fatal("start local form browser qualification")
+	}
+	done := make(chan error, 1)
+	go func() { done <- command.Wait() }()
+	ticker := time.NewTicker(200 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		info, err := os.Stat(screenshot)
+		if err == nil && info.Mode().IsRegular() && info.Size() >= 5<<10 && info.Size() <= 4<<20 {
+			if command.ProcessState == nil {
+				_ = command.Process.Kill()
+				<-done
+			}
+			return
+		}
+		select {
+		case <-browserContext.Done():
+			_ = command.Process.Kill()
+			<-done
+			t.Fatal("local form browser qualification deadline exceeded")
+		case <-done:
+			t.Fatal("local form browser qualification exited before screenshot")
+		case <-ticker.C:
+		}
 	}
 }
 

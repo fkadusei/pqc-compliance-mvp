@@ -40,7 +40,7 @@ test-web-composition: build-frontend
 	env GOCACHE=$(CURDIR)/.cache/go-build PQC_WEB_STATIC_TEST_DIR=$(CURDIR)/web/dist/dashboard go test ./internal/webapp ./internal/webgovernance ./cmd/pqcscan-web -run 'Test(BuiltDashboardBundle|Static|Composition|Readiness|Web)' -v
 test-local-web-browser: build-frontend
 	test -n "$(PQC_WEB_BROWSER_BINARY)"
-	env GOCACHE=$(CURDIR)/.cache/go-build PQC_WEB_STATIC_TEST_DIR=$(CURDIR)/web/dist/dashboard PQC_WEB_BROWSER_BINARY="$(PQC_WEB_BROWSER_BINARY)" go test -p 1 -tags=postgres_integration ./cmd/pqcscan-web -run TestPostgresPQCScanWebLifecycle -v
+	env GOCACHE=$(CURDIR)/.cache/go-build PQC_WEB_STATIC_TEST_DIR=$(CURDIR)/web/dist/dashboard PQC_WEB_BROWSER_BINARY="$(PQC_WEB_BROWSER_BINARY)" go test -p 1 -tags=postgres_integration ./cmd/pqcscan-web -run 'TestPostgres(PQCScanWebLifecycle|LocalPQCScanWebLifecycle)' -v
 test:
 	env GOCACHE=$(CURDIR)/.cache/go-build go test ./...
 test-local: test-frontend
@@ -143,6 +143,6 @@ postgres-stop:
 postgres-migrate: build-db
 	./bin/pqcscan-db migrate
 postgres-test:
-	env GOCACHE=$(CURDIR)/.cache/go-build go test -p 1 -tags=postgres_integration ./internal/storage/postgres ./internal/controlplane ./internal/webbff ./cmd/pqcscan-db ./cmd/pqcscan-web -run 'Test(PostgresControlPlaneLifecycle|PostgresGovernedDispatch|PostgresScheduledDiscoveryLifecycle|PostgresAuthenticatedCollectorLifecycle|PostgresWebhookSecretGovernance|PostgresDashboardAssetPaginationAndStaleSnapshot|PostgresWebSessionLifecycle|PostgresLocalEvaluationIdentityLifecycle|PostgresOIDCBFFLifecycle|PostgresLocalAdminProvisioningCLI|PostgresPQCScanWebLifecycle|AuthenticatedPostgresLifecycle)' -v
+	env GOCACHE=$(CURDIR)/.cache/go-build go test -p 1 -tags=postgres_integration ./internal/storage/postgres ./internal/controlplane ./internal/webbff ./cmd/pqcscan-db ./cmd/pqcscan-web -run 'Test(PostgresControlPlaneLifecycle|PostgresGovernedDispatch|PostgresScheduledDiscoveryLifecycle|PostgresAuthenticatedCollectorLifecycle|PostgresWebhookSecretGovernance|PostgresDashboardAssetPaginationAndStaleSnapshot|PostgresWebSessionLifecycle|PostgresLocalEvaluationIdentityLifecycle|PostgresOIDCBFFLifecycle|PostgresLocalAdminProvisioningCLI|PostgresPQCScanWebLifecycle|PostgresLocalPQCScanWebLifecycle|AuthenticatedPostgresLifecycle)' -v
 test-real-scan-dashboard:
 	./scripts/test-real-scan-dashboard.sh

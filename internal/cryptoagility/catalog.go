@@ -204,7 +204,7 @@ var currentCatalog = Catalog{SchemaVersion: SchemaVersion, UseCases: []UseCase{
 		UnknownBehavior: "fail-closed", Fallback: "none",
 	},
 	{
-		ID: "browser-session-correlation", Purpose: "Issue domain-separated opaque browser session, login binding, OAuth state, OIDC nonce, and CSRF correlation values",
+		ID: "browser-session-correlation", Purpose: "Issue domain-separated opaque browser session, login binding, local form, OAuth state, OIDC nonce, and CSRF correlation values",
 		Owner: "internal/webaccess", Authority: AuthorityProduct, Selection: SelectionServer,
 		ProfileVersion: "opaque-random-sha3-384-v1", SchemaBinding: "web access contract 1.0.0 CorrelationDigest",
 		ReplacementBoundary: "versioned webaccess correlation profile and bounded live-session verification",
@@ -240,7 +240,7 @@ var currentCatalog = Catalog{SchemaVersion: SchemaVersion, UseCases: []UseCase{
 	{
 		ID: "browser-transport", Purpose: "Encrypt and authenticate the same-origin browser-to-BFF transport",
 		Owner: "cmd/pqcscan-web and internal/transporttls", Authority: AuthorityDeployment, Selection: SelectionDeployment,
-		ProfileVersion: "browser-tls13-x509-v1", SchemaBinding: "pqcscan-web configuration 1.0.0 TLS server and public-root client profiles",
+		ProfileVersion: "browser-tls13-x509-v1", SchemaBinding: "pqcscan-web configuration 1.1.0 TLS server and public-root client profiles",
 		ReplacementBoundary: "transporttls browser server/root-client provider boundary plus versioned deployment profile",
 		MigrationPlan:       "introduce and qualify a successor browser transport/certificate profile, overlap browser trust and listener compatibility, activate per deployment, then retire the prior profile without protocol downgrade",
 		Algorithms: []Algorithm{{ID: "TLS-1.3", State: StateDeploymentActive, Standard: "RFC 8446", Role: "browser and identity/control dependency transport"},
