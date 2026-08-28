@@ -31,6 +31,13 @@ var (
 	ErrForbidden       = errors.New("web access: operation forbidden")
 )
 
+func ValidateOrganizationID(value string) error {
+	if !organizationPattern.MatchString(value) {
+		return ErrInvalidContract
+	}
+	return nil
+}
+
 var (
 	organizationPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`)
 	subjectPattern      = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:@-]{0,255}$`)

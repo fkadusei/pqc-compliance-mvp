@@ -133,6 +133,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V77.html",
 		"docs/CURRENT_ARCHITECTURE_V78.html",
 		"docs/CURRENT_ARCHITECTURE_V79.html",
+		"docs/CURRENT_ARCHITECTURE_V80.html",
 		"docs/ADMINISTRATION_ARCHITECTURE.md",
 		"docs/LOCAL_IDENTITY_OPERATIONS.md",
 		"docs/qualification/LDAP_ACTIVE_DIRECTORY.md",
@@ -148,6 +149,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/adr/0112-separately-authorized-history-comparison-and-relationships.md",
 		"docs/adr/0113-governed-administration-and-identity-profiles.md",
 		"docs/adr/0114-local-evaluation-identity-bootstrap-foundation.md",
+		"docs/adr/0115-explicit-local-browser-identity-composition.md",
 		"docs/schema/pqcscan-web-config.schema.json",
 		"web/package.json",
 		"web/package-lock.json",
@@ -163,10 +165,14 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"scripts/test-frontend-browser-container.sh",
 		"cmd/pqcscan-web/main.go",
 		"cmd/pqcscan-web/config.go",
+		"configs/pqcscan-web.local-evaluation.example.json",
 		"cmd/pqcscan-db/main.go",
 		"internal/identityprovider/localpassword/password.go",
 		"internal/identityprovider/localpassword/provider.go",
 		"internal/identityprovider/localpassword/types.go",
+		"internal/authintent/localmemory/memory.go",
+		"internal/webaccess/local_form.go",
+		"internal/webbff/local_handler.go",
 		"internal/storage/postgres/local_password.go",
 		"internal/storage/postgres/migrations/029_local_evaluation_identity.sql",
 		"internal/webapp/static.go",
@@ -372,8 +378,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-043C1A` locally qualifies",
-		"**Immediate next slice:** build `PQC-043C1B`",
+		"**Current development edge:** `PQC-043C1A/B` locally qualify",
+		"**Immediate next slice:** build `PQC-043C1C`",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
@@ -382,9 +388,9 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	openAPI := readFile(t, root, "docs/openapi/dashboard-bff.openapi.json")
 	requireText(t, "docs/openapi/dashboard-bff.openapi.json", openAPI, `"version": "`+version+`"`)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V79.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V79.html", architecture,
-		"PQCScan Current Architecture V79", "Evaluation bootstrap and identity flow", "PQC-043C1A locally qualified", "PQC-043C1B",
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V80.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V80.html", architecture,
+		"PQCScan Current Architecture V80", "Evaluation local identity data flow", "PQC-043C1A/B locally qualified", "PQC-043C1C",
 		"Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
@@ -437,8 +443,8 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"PQC-047A2 evaluation pqcscan-web TLS/OIDC/PKCE/PostgreSQL",
 		"PQC-047B separately authorized six-operation BFF",
 		"ADR 0113 and Administration Architecture define platform-versus-organization scope",
-		"PQC-043C1A/ADR 0114 locally qualify evaluation-only multi-admin provisioning",
-		"Build PQC-043C1B TLS-only browser activation/login",
+		"PQC-043C1A/B and ADRs 0114/0115 locally qualify evaluation-only multi-admin provisioning",
+		"Build PQC-043C1C recovery/password/disable/add-remove/last-admin lifecycle",
 		"Build and qualify production OIDC/SAML plus strict LDAP/Active Directory identity",
 		`[&quot;ArrowRight&quot;, &quot;ArrowLeft&quot;, &quot;Home&quot;, &quot;End&quot;]`,
 	)
@@ -456,7 +462,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V79.html",
+			"CURRENT_ARCHITECTURE_V80.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -695,7 +701,7 @@ func TestPQCScanWebCompositionContract(t *testing.T) {
 	config := readFile(t, root, "cmd/pqcscan-web/config.go")
 	runtimeSource := readFile(t, root, "cmd/pqcscan-web/runtime.go") + readFile(t, root, "cmd/pqcscan-web/main.go")
 	requireText(t, "pqcscan-web config", config,
-		`webConfigSchemaVersion = "1.0.0"`, `Mode != string(webaccess.ModeEvaluation)`, `PQC_WEB_POSTGRES_DSN`,
+		`webConfigSchemaVersion = "1.1.0"`, `Mode != string(webaccess.ModeEvaluation)`, `PQC_WEB_POSTGRES_DSN`,
 		`PQC_WEB_OIDC_CLIENT_SECRET`, `PQC_WEB_CONTROL_PLANE_BEARER`, `validateLoopbackListener`, `RedirectURI != config.PublicOrigin+webbff.CallbackPath`,
 	)
 	forbidText(t, "pqcscan-web config", config, `json:"client_secret"`, `json:"postgres_dsn"`, `json:"bearer"`)
@@ -712,26 +718,28 @@ func TestPQCScanWebCompositionContract(t *testing.T) {
 	requireText(t, "internal/webgovernance/static.go", governance,
 		"mode != webaccess.ModeEvaluation", "mapping.ProviderID", "mapping.Issuer", "mapping.ProviderSubject", "ResolveSession", "copyPrincipal",
 	)
-	bff := readFile(t, root, "internal/webbff/handler.go")
-	requireText(t, "internal/webbff/handler.go", bff, "handler.custody.Validate", "RevocationSecurity", "closeInvalidSession")
+	bff := readFile(t, root, "internal/webbff/handler.go") + readFile(t, root, "internal/webbff/local_handler.go")
+	requireText(t, "internal/webbff authentication", bff, "validateSessionReference", "localProvider.ValidateSession", "RevocationSecurity", "closeInvalidSession", "maximumLocalFormBytes", "acquireLocalSlot")
 	schema := []byte(readFile(t, root, "docs/schema/pqcscan-web-config.schema.json"))
 	if !json.Valid(schema) {
 		t.Fatal("pqcscan-web configuration schema is invalid JSON")
 	}
 	requireText(t, "docs/schema/pqcscan-web-config.schema.json", string(schema),
-		`"additionalProperties": false`, `"mode": { "const": "evaluation" }`, `"supported_signing_algorithms"`, `"private_key_file"`)
+		`"additionalProperties": false`, `"mode": { "const": "evaluation" }`, `"identity_profile"`, `"local_password_evaluation_v1"`, `"supported_signing_algorithms"`, `"private_key_file"`)
 	forbidText(t, "docs/schema/pqcscan-web-config.schema.json", string(schema), "client_secret", "postgres_dsn", "control_plane_bearer")
 	example := readFile(t, root, "configs/pqcscan-web.evaluation.example.json")
 	forbidText(t, "configs/pqcscan-web.evaluation.example.json", example, "client_secret", "postgres_dsn", "bearer")
+	localExample := readFile(t, root, "configs/pqcscan-web.local-evaluation.example.json")
+	forbidText(t, "configs/pqcscan-web.local-evaluation.example.json", localExample, "client_secret", "postgres_dsn", "bearer")
 	integration := readFile(t, root, "cmd/pqcscan-web/postgres_integration_test.go")
 	requireText(t, "cmd/pqcscan-web/postgres_integration_test.go", integration,
-		"TestPostgresPQCScanWebLifecycle", "code_challenge_method", "__Host-pqcscan-csrf", "local browser qualification", "state='ACTIVE'",
+		"TestPostgresPQCScanWebLifecycle", "TestPostgresLocalPQCScanWebLifecycle", "code_challenge_method", "__Host-pqcscan-csrf", "local browser qualification", "state='ACTIVE'",
 	)
 	makefile := readFile(t, root, "Makefile")
 	requireText(t, "Makefile", makefile, "build-web", "test-web-composition", "test-local-web-browser", "PostgresPQCScanWebLifecycle")
 	runbook := readFile(t, root, "docs/LOCAL_WEB_DASHBOARD.md")
 	requireText(t, "docs/LOCAL_WEB_DASHBOARD.md", runbook,
-		"does not provide a development login", "PQC_WEB_POSTGRES_DSN", "PQC_WEB_OIDC_CLIENT_SECRET", "PQC_WEB_CONTROL_PLANE_BEARER", "make test-local-web-browser")
+		"local_password_evaluation_v1", "PQC_WEB_POSTGRES_DSN", "PQC_WEB_OIDC_CLIENT_SECRET", "PQC_WEB_CONTROL_PLANE_BEARER", "make test-local-web-browser")
 }
 
 func TestLocalEvaluationIdentityFoundationContract(t *testing.T) {
@@ -744,8 +752,8 @@ func TestLocalEvaluationIdentityFoundationContract(t *testing.T) {
 	)
 	operations := readFile(t, root, "docs/LOCAL_IDENTITY_OPERATIONS.md")
 	requireText(t, "docs/LOCAL_IDENTITY_OPERATIONS.md", operations,
-		"There is no browser local-password page yet", "provision-local-admin", "activation-output", "private `0600` activation files",
-		"two independently provisioned organization administrators", "PQC-043C1B",
+		"local_password_evaluation_v1", "provision-local-admin", "activation-output", "private `0600` activation files",
+		"two independently provisioned organization administrators", "TestPostgresLocalPQCScanWebLifecycle", "PQC-043C1C",
 	)
 	directoryPlan := readFile(t, root, "docs/qualification/LDAP_ACTIVE_DIRECTORY.md")
 	requireText(t, "docs/qualification/LDAP_ACTIVE_DIRECTORY.md", directoryPlan,
@@ -779,6 +787,44 @@ func TestLocalEvaluationIdentityFoundationContract(t *testing.T) {
 	requireText(t, "crypto agility catalog", catalog,
 		`ID: "local-password-verification"`, "argon2id-rfc9106-evaluation-v1", "ARGON2ID", "RFC 9106",
 		"localpassword verifier service", "without production or provider fallback",
+	)
+}
+
+func TestLocalBrowserIdentityCompositionContract(t *testing.T) {
+	root := repositoryRoot(t)
+	adr := readFile(t, root, "docs/adr/0115-explicit-local-browser-identity-composition.md")
+	requireText(t, "ADR 0115", adr,
+		"Explicit local browser identity composition", "Closed profile selection", "One-time browser-bound forms",
+		"Bounded verification and generic failure", "without OAuth fabrication", "local_password_evaluation_v1",
+		"entire local POST lifecycle", "no fallback", "not a production password profile",
+	)
+	contract := readFile(t, root, "internal/webaccess/local_form.go") + readFile(t, root, "internal/authintent/localmemory/memory.go")
+	requireText(t, "local form contract", contract,
+		"type LocalFormIntent struct", "PurposeLocalForm", "PurposeLoginBinding", "LocalFormLogin", "LocalFormActivation",
+		"SelectLocalFormIntentStore", "delete(store.intents", "ModeProduction", "ErrUnavailable",
+	)
+	handler := readFile(t, root, "internal/webbff/local_handler.go") + readFile(t, root, "internal/webbff/handler.go") + readFile(t, root, "internal/webbff/local_identity.go")
+	requireText(t, "local BFF", handler,
+		"/auth/local/activate", "maximumLocalFormBytes = 4096", "application/x-www-form-urlencoded", "same-origin",
+		"acquireLocalSlot", "localProvider.Authenticate", "localProvider.Activate", "establishLocalSession",
+		"localProvider.ValidateSession", "LocalOrganizationID", "len(dependencies.Providers) != 0", "ModeEvaluation",
+	)
+	forbidText(t, "local BFF", handler, "access_token", "refresh_token", "localStorage")
+	runtime := readFile(t, root, "cmd/pqcscan-web/config.go") + readFile(t, root, "cmd/pqcscan-web/runtime.go")
+	requireText(t, "local web runtime", runtime,
+		`webConfigSchemaVersion = "1.1.0"`, "identity_profile", "local_password_evaluation_v1", "oidc_authorization_code_pkce_v1",
+		"zeroOIDC", "zeroGovernance", "LocalIdentity.OrganizationID != config.ControlPlane.OrganizationID",
+		"localpassword.New", "localintentmemory.New", "config.IdentityProfile == oidcIdentityProfile",
+	)
+	tests := readFile(t, root, "internal/webbff/local_handler_test.go") + readFile(t, root, "cmd/pqcscan-web/postgres_integration_test.go")
+	requireText(t, "local browser tests", tests,
+		"TestLocalPasswordWorkIsConcurrencyBounded", "TestLocalProfileProductionAndAdapterMixingClose",
+		"TestPostgresLocalPQCScanWebLifecycle", "password login", "restart session", "qualifyLocalFormBrowser",
+	)
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V80.html")
+	requireText(t, "Current Architecture V80", architecture,
+		"Architecture status legend", "Green border", "Yellow border", "Gray border",
+		"Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture", "PQC-043C1C",
 	)
 }
 
@@ -1044,10 +1090,10 @@ func TestAWSKMSGitHubAppSigningDocumentationContract(t *testing.T) {
 	)
 	frontendArchitecture := readFile(t, root, "docs/PQCSCAN_FRONTEND_ARCHITECTURE.html")
 	requireText(t, "docs/PQCSCAN_FRONTEND_ARCHITECTURE.html", frontendArchitecture,
-		"PQCScan frontend architecture", "ADRs 0104–0114 accepted", "End-to-end browser data flow", "Governed administration architecture",
+		"PQCScan frontend architecture", "ADRs 0104–0115 accepted", "End-to-end browser data flow", "Governed administration architecture",
 		"Architecture status legend", "Legend colors describe architecture implementation status, not RED/YELLOW/GREEN cryptographic posture",
 		"Gateway-neutral deployment contract", "Identity, session and token custody", "Replaceable module structure",
-		"One codebase, multiple deployment profiles", "PQC-047B locally qualified", "PQC-043C1A locally qualified", "No AI-provider dependency",
+		"One codebase, multiple deployment profiles", "PQC-047B locally qualified", "PQC-043C1A/B locally qualified", "No AI-provider dependency",
 	)
 	if strings.Contains(strings.ToLower(frontendArchitecture), "production ready") {
 		t.Error("frontend architecture must not overclaim production readiness")
@@ -1260,7 +1306,7 @@ func TestCryptoAgilityDocumentationContract(t *testing.T) {
 	requireText(t, "docs/CRYPTO_AGILITY.md", cryptoDoc,
 		"Browser session correlation", "opaque-random-sha3-384-v1",
 		"Browser identity protocol", "OIDC authorization code plus 256-bit PKCE S256",
-		"Browser identity-token custody", "Production cannot select evaluation identity/intent/custody adapters",
+		"Browser identity-token custody", "Production cannot select them or fall back",
 	)
 	webAccess := readFile(t, root, "internal/webaccess/session.go") + readFile(t, root, "internal/webaccess/identity.go") + readFile(t, root, "internal/webaccess/pkce.go") +
 		readFile(t, root, "internal/webaccess/gateway.go") + readFile(t, root, "internal/webaccess/roles.go")

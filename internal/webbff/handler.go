@@ -14,38 +14,48 @@ import (
 	"strings"
 	"time"
 
+	"github.com/example/pqcscan/internal/identityprovider/localpassword"
 	"github.com/example/pqcscan/internal/webaccess"
 )
 
 const (
-	LoginPath    = "/auth/login"
-	CallbackPath = "/auth/callback"
-	SessionPath  = "/auth/session"
-	LogoutPath   = "/auth/logout"
+	LoginPath           = "/auth/login"
+	CallbackPath        = "/auth/callback"
+	LocalActivationPath = "/auth/local/activate"
+	SessionPath         = "/auth/session"
+	LogoutPath          = "/auth/logout"
 
-	loginCookieName   = "__Host-pqcscan-login"
-	sessionCookieName = "__Host-pqcscan-session"
-	csrfCookieName    = "__Host-pqcscan-csrf"
+	loginCookieName       = "__Host-pqcscan-login"
+	localFormCookieName   = "__Host-pqcscan-local-form"
+	sessionCookieName     = "__Host-pqcscan-session"
+	csrfCookieName        = "__Host-pqcscan-csrf"
+	maximumLocalFormBytes = 4096
 )
 
 type Config struct {
-	Mode                webaccess.DeploymentMode
-	PublicOrigin        string
-	GatewayPolicy       webaccess.GatewayPolicy
-	ProviderName        string
-	CustodyName         string
-	IntentStoreName     string
-	DashboardReaderName string
-	DefaultReturnRoute  string
-	ReturnRoutes        map[string]string
-	IntentTTL           time.Duration
-	SessionPolicy       webaccess.SessionPolicy
+	Mode                   webaccess.DeploymentMode
+	PublicOrigin           string
+	GatewayPolicy          webaccess.GatewayPolicy
+	ProviderName           string
+	CustodyName            string
+	IntentStoreName        string
+	DashboardReaderName    string
+	DefaultReturnRoute     string
+	ReturnRoutes           map[string]string
+	IntentTTL              time.Duration
+	LocalFormStoreName     string
+	LocalFormTTL           time.Duration
+	LocalMaximumConcurrent int
+	LocalOrganizationID    string
+	SessionPolicy          webaccess.SessionPolicy
 }
 
 type Dependencies struct {
 	Providers        []webaccess.IdentityProvider
 	Custodies        []webaccess.TokenCustody
 	IntentStores     []webaccess.AuthenticationIntentStore
+	LocalProviders   []LocalIdentityProvider
+	LocalFormStores  []webaccess.LocalFormIntentStore
 	DashboardReaders []DashboardReader
 	Sessions         webaccess.SessionStore
 	SessionLocator   webaccess.SessionLocator
@@ -57,8 +67,11 @@ type Dependencies struct {
 type Handler struct {
 	config           Config
 	provider         webaccess.IdentityProvider
+	localProvider    LocalIdentityProvider
 	custody          webaccess.TokenCustody
 	intents          webaccess.AuthenticationIntentStore
+	localForms       webaccess.LocalFormIntentStore
+	localSlots       chan struct{}
 	dashboard        DashboardReader
 	sessions         webaccess.SessionStore
 	locator          webaccess.SessionLocator
@@ -68,21 +81,48 @@ type Handler struct {
 }
 
 func New(config Config, dependencies Dependencies) (*Handler, error) {
-	if validateConfig(config) != nil || dependencies.Sessions == nil || dependencies.SessionLocator == nil || dependencies.Governance == nil ||
-		dependencies.SessionAuthority == nil || dependencies.Now == nil {
+	if validateConfig(config) != nil || dependencies.Sessions == nil || dependencies.SessionLocator == nil || dependencies.Now == nil {
 		return nil, webaccess.ErrInvalidContract
 	}
-	provider, err := webaccess.SelectIdentityProvider(config.ProviderName, config.Mode, dependencies.Providers)
-	if err != nil {
-		return nil, err
-	}
-	custody, err := webaccess.SelectTokenCustody(config.CustodyName, config.Mode, dependencies.Custodies)
-	if err != nil {
-		return nil, err
-	}
-	intents, err := webaccess.SelectAuthenticationIntentStore(config.IntentStoreName, config.Mode, dependencies.IntentStores)
-	if err != nil {
-		return nil, err
+	var provider webaccess.IdentityProvider
+	var localProvider LocalIdentityProvider
+	var custody webaccess.TokenCustody
+	var intents webaccess.AuthenticationIntentStore
+	var localForms webaccess.LocalFormIntentStore
+	var sessionAuthority webaccess.SessionPrincipalResolver
+	var err error
+	if config.ProviderName == localpassword.AdapterName {
+		if len(dependencies.Providers) != 0 || len(dependencies.Custodies) != 0 || len(dependencies.IntentStores) != 0 ||
+			dependencies.Governance != nil || dependencies.SessionAuthority != nil || config.CustodyName != "" || config.IntentStoreName != "" {
+			return nil, webaccess.ErrInvalidContract
+		}
+		localProvider, err = selectLocalIdentityProvider(config.ProviderName, config.Mode, dependencies.LocalProviders)
+		if err != nil {
+			return nil, err
+		}
+		localForms, err = webaccess.SelectLocalFormIntentStore(config.LocalFormStoreName, config.Mode, dependencies.LocalFormStores)
+		if err != nil {
+			return nil, err
+		}
+		sessionAuthority = localProvider
+	} else {
+		if len(dependencies.LocalProviders) != 0 || len(dependencies.LocalFormStores) != 0 || config.LocalFormStoreName != "" ||
+			config.LocalFormTTL != 0 || config.LocalMaximumConcurrent != 0 || dependencies.Governance == nil || dependencies.SessionAuthority == nil {
+			return nil, webaccess.ErrInvalidContract
+		}
+		provider, err = webaccess.SelectIdentityProvider(config.ProviderName, config.Mode, dependencies.Providers)
+		if err != nil {
+			return nil, err
+		}
+		custody, err = webaccess.SelectTokenCustody(config.CustodyName, config.Mode, dependencies.Custodies)
+		if err != nil {
+			return nil, err
+		}
+		intents, err = webaccess.SelectAuthenticationIntentStore(config.IntentStoreName, config.Mode, dependencies.IntentStores)
+		if err != nil {
+			return nil, err
+		}
+		sessionAuthority = dependencies.SessionAuthority
 	}
 	var dashboard DashboardReader
 	if config.DashboardReaderName == "" {
@@ -95,8 +135,13 @@ func New(config Config, dependencies Dependencies) (*Handler, error) {
 			return nil, err
 		}
 	}
-	return &Handler{config: cloneConfig(config), provider: provider, custody: custody, intents: intents, dashboard: dashboard, sessions: dependencies.Sessions,
-		locator: dependencies.SessionLocator, governance: dependencies.Governance, sessionAuthority: dependencies.SessionAuthority, now: dependencies.Now}, nil
+	handler := &Handler{config: cloneConfig(config), provider: provider, localProvider: localProvider, custody: custody, intents: intents,
+		localForms: localForms, dashboard: dashboard, sessions: dependencies.Sessions, locator: dependencies.SessionLocator,
+		governance: dependencies.Governance, sessionAuthority: sessionAuthority, now: dependencies.Now}
+	if localProvider != nil {
+		handler.localSlots = make(chan struct{}, config.LocalMaximumConcurrent)
+	}
+	return handler, nil
 }
 
 func (handler *Handler) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
@@ -113,7 +158,17 @@ func (handler *Handler) ServeHTTP(writer http.ResponseWriter, request *http.Requ
 	case LoginPath:
 		handler.login(writer, request)
 	case CallbackPath:
-		handler.callback(writer, request)
+		if handler.provider == nil {
+			writeError(writer, http.StatusNotFound, "not_found")
+		} else {
+			handler.callback(writer, request)
+		}
+	case LocalActivationPath:
+		if handler.localProvider == nil {
+			writeError(writer, http.StatusNotFound, "not_found")
+		} else {
+			handler.localActivation(writer, request)
+		}
 	case SessionPath:
 		handler.session(writer, request)
 	case LogoutPath:
@@ -126,6 +181,14 @@ func (handler *Handler) ServeHTTP(writer http.ResponseWriter, request *http.Requ
 }
 
 func (handler *Handler) login(writer http.ResponseWriter, request *http.Request) {
+	if handler.localProvider != nil {
+		handler.localLogin(writer, request)
+		return
+	}
+	handler.oidcLogin(writer, request)
+}
+
+func (handler *Handler) oidcLogin(writer http.ResponseWriter, request *http.Request) {
 	query := request.URL.Query()
 	if request.Method != http.MethodGet || request.ContentLength > 0 || (len(query) != 0 && !exactQuery(query, []string{"return_route"})) {
 		writeError(writer, http.StatusBadRequest, "invalid_request")
@@ -274,7 +337,7 @@ func (handler *Handler) logout(writer http.ResponseWriter, request *http.Request
 		return
 	}
 	authority := webaccess.CustodyAuthority{OrganizationID: record.OrganizationID, SessionKey: record.Key, ProviderID: record.ProviderID}
-	if err := handler.custody.Delete(context.WithoutCancel(request.Context()), authority, record.CustodyReference); err != nil && !errors.Is(err, webaccess.ErrNotFound) {
+	if err := handler.deleteSessionReference(context.WithoutCancel(request.Context()), authority, record.CustodyReference); err != nil && !errors.Is(err, webaccess.ErrNotFound) {
 		writeError(writer, http.StatusServiceUnavailable, "logout_cleanup_pending")
 		return
 	}
@@ -313,7 +376,7 @@ func (handler *Handler) authenticate(request *http.Request) (webaccess.SessionRe
 		return webaccess.SessionRecord{}, webaccess.GovernedPrincipal{}, webaccess.ErrUnauthenticated
 	}
 	authority := webaccess.CustodyAuthority{OrganizationID: record.OrganizationID, SessionKey: record.Key, ProviderID: record.ProviderID}
-	if err := handler.custody.Validate(request.Context(), authority, record.CustodyReference); err != nil {
+	if err := handler.validateSessionReference(request.Context(), authority, record.CustodyReference); err != nil {
 		handler.closeInvalidSession(request.Context(), record, webaccess.RevocationSecurity)
 		return webaccess.SessionRecord{}, webaccess.GovernedPrincipal{}, webaccess.ErrUnauthenticated
 	}
@@ -329,7 +392,31 @@ func (handler *Handler) closeInvalidSession(ctx context.Context, record webacces
 		Reason: reason, RequestedAt: now}
 	_, _ = handler.sessions.Revoke(context.WithoutCancel(ctx), record.OrganizationID, record.Key, request, handler.config.SessionPolicy)
 	authority := webaccess.CustodyAuthority{OrganizationID: record.OrganizationID, SessionKey: record.Key, ProviderID: record.ProviderID}
-	_ = handler.custody.Delete(context.WithoutCancel(ctx), authority, record.CustodyReference)
+	_ = handler.deleteSessionReference(context.WithoutCancel(ctx), authority, record.CustodyReference)
+}
+
+func (handler *Handler) validateSessionReference(ctx context.Context, authority webaccess.CustodyAuthority, reference webaccess.CustodyReference) error {
+	if handler.localProvider != nil {
+		return handler.localProvider.ValidateSession(ctx, authority, reference)
+	}
+	if handler.custody == nil {
+		return webaccess.ErrUnauthenticated
+	}
+	return handler.custody.Validate(ctx, authority, reference)
+}
+
+func (handler *Handler) deleteSessionReference(ctx context.Context, authority webaccess.CustodyAuthority, reference webaccess.CustodyReference) error {
+	if handler.localProvider != nil {
+		if webaccess.ValidateCustodyAuthority(authority) != nil || webaccess.ValidateCustodyReference(reference) != nil ||
+			authority.ProviderID != localpassword.AdapterName || reference.Adapter != localpassword.AdapterName || !strings.HasPrefix(reference.Value, "local-account:") {
+			return webaccess.ErrNotFound
+		}
+		return nil
+	}
+	if handler.custody == nil {
+		return webaccess.ErrNotFound
+	}
+	return handler.custody.Delete(ctx, authority, reference)
 }
 
 func (handler *Handler) verifyGateway(request *http.Request) error {
@@ -371,9 +458,19 @@ func validateConfig(config Config) error {
 	parsed, err := url.Parse(config.PublicOrigin)
 	if err != nil || parsed.Scheme != "https" || parsed.Host == "" || parsed.User != nil || parsed.Path != "" || parsed.RawQuery != "" || parsed.Fragment != "" ||
 		parsed.Host != strings.ToLower(parsed.Host) || !containsString(config.GatewayPolicy.AllowedHosts, parsed.Host) || !containsRoute(config.GatewayPolicy.AllowedRoutes, webaccess.RouteBrowser) ||
-		config.IntentTTL < time.Minute || config.IntentTTL > 10*time.Minute || webaccess.ValidateSessionPolicy(config.SessionPolicy) != nil ||
-		webaccess.ValidateGatewayPolicy(config.GatewayPolicy) != nil || config.GatewayPolicy.Mode == webaccess.GatewayTrustedProxy ||
+		webaccess.ValidateSessionPolicy(config.SessionPolicy) != nil || webaccess.ValidateGatewayPolicy(config.GatewayPolicy) != nil || config.GatewayPolicy.Mode == webaccess.GatewayTrustedProxy ||
 		len(config.ReturnRoutes) < 1 || len(config.ReturnRoutes) > 64 {
+		return webaccess.ErrInvalidContract
+	}
+	if config.ProviderName == localpassword.AdapterName {
+		if config.Mode != webaccess.ModeEvaluation || config.CustodyName != "" || config.IntentStoreName != "" || config.IntentTTL != 0 ||
+			config.LocalFormStoreName == "" || config.LocalFormTTL < time.Minute || config.LocalFormTTL > 10*time.Minute ||
+			config.LocalMaximumConcurrent < 1 || config.LocalMaximumConcurrent > 64 || webaccess.ValidateOrganizationID(config.LocalOrganizationID) != nil {
+			return webaccess.ErrInvalidContract
+		}
+	} else if config.ProviderName == "" || config.CustodyName == "" || config.IntentStoreName == "" ||
+		config.IntentTTL < time.Minute || config.IntentTTL > 10*time.Minute || config.LocalFormStoreName != "" ||
+		config.LocalFormTTL != 0 || config.LocalMaximumConcurrent != 0 || config.LocalOrganizationID != "" {
 		return webaccess.ErrInvalidContract
 	}
 	if _, exists := config.ReturnRoutes[config.DefaultReturnRoute]; !exists {

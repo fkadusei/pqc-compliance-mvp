@@ -1,19 +1,19 @@
 # Local authenticated dashboard
 
-`pqcscan-web` composes the built React dashboard with the existing OIDC/session/BFF and six exact control-plane read contracts, including separately authorized history/comparison and direct relationships. It is evaluation-only. It does not provide a development login, pre-seeded session, browser bearer token or direct PostgreSQL access.
+`pqcscan-web` composes the built React dashboard with one explicitly selected evaluation identity profile, the opaque-session BFF and six exact control-plane read contracts, including separately authorized history/comparison and direct relationships. It is evaluation-only. It provides no pre-seeded session, browser bearer token or direct PostgreSQL access.
 
-It also does not yet provide an administration page, local username/password browser login, LDAP/Active Directory configuration or browser configuration mutations. Source 0.52.0/ADR 0114 build only the local installer/verifier/PostgreSQL foundation; `PQC-043C1B` remains required before an activation file can create a browser session. Current JSON/environment setup remains deployment-operator configuration and must not be mistaken for the future organization admin console.
+Source 0.53.0/ADR 0115 adds the local evaluation activation/login route. It does not add an administration page, local account lifecycle, MFA, LDAP/Active Directory configuration or browser configuration mutations. Current JSON/environment setup remains deployment-operator configuration and must not be mistaken for the future organization admin console.
 
 ## What the local profile requires
 
 - PostgreSQL migrations current and an application DSN for session metadata.
 - A running PQCScan control-plane API with one organization-bound evaluation bearer.
-- A standards-compliant HTTPS OIDC provider/client configured for authorization code, PKCE S256 and the exact redirect `https://127.0.0.1:8443/auth/callback`.
+- Exactly one identity profile: `oidc_authorization_code_pkce_v1` for standards-compliant HTTPS OIDC, or `local_password_evaluation_v1` for installer-provisioned local evaluation administrators.
 - A TLS 1.3 server certificate valid for `127.0.0.1`, its private-key file with approved private permissions, and a public CA file trusted by the browser.
 - The production frontend build under `web/dist/dashboard`.
-- One protected non-secret configuration derived from `configs/pqcscan-web.evaluation.example.json`.
+- One protected non-secret configuration derived from `configs/pqcscan-web.evaluation.example.json` for OIDC or `configs/pqcscan-web.local-evaluation.example.json` for local evaluation.
 
-PQCScan deliberately does not ship a credential-free synthetic identity provider for interactive use. The synthetic OIDC issuer in automated tests is test code only.
+PQCScan deliberately does not ship a credential-free synthetic identity provider or first-browser administrator. The synthetic OIDC issuer in automated tests is test code only; local administrators must be provisioned by the installer command.
 
 ## Build and prepare
 
@@ -25,9 +25,9 @@ cp configs/pqcscan-web.evaluation.example.json /absolute/private/pqcscan-web.jso
 chmod 600 /absolute/private/pqcscan-web.json
 ```
 
-Update the copy with canonical absolute paths, the exact OIDC endpoints/client ID/provider subject, the governed organization/application subject and sorted effective roles. Do not add secret fields; unknown fields are rejected.
+For OIDC, update the copy with canonical absolute paths, exact endpoints/client ID/provider subject, governed organization/application subject and sorted effective roles. For local evaluation, copy the local example, keep `oidc` and `governance` empty, and bind `local_identity.organization_id` exactly to the control-plane organization. Do not add secret fields; unknown or mixed-profile fields are rejected.
 
-Supply the three required evaluation secrets through the fixed process environment. Avoid command-line arguments and shell history:
+Supply the fixed evaluation secrets through the protected process environment. Local evaluation does not require or read the OIDC client secret:
 
 ```bash
 export PQC_WEB_POSTGRES_DSN='set through your protected local environment'
@@ -41,7 +41,7 @@ Then run:
 ./bin/pqcscan-web run --config /absolute/private/pqcscan-web.json
 ```
 
-Open `https://127.0.0.1:8443/`. The browser must trust the configured local CA. Selecting sign-in follows the real OIDC redirect and returns Secure `__Host-` cookies. The UI then reads the exact organization through the BFF and control-plane API.
+Open `https://127.0.0.1:8443/`. The browser must trust the configured local CA. OIDC follows the configured redirect. Local users first consume their installer credential at `/auth/local/activate`, then use `/auth/login`. Both profiles return the same Secure opaque `__Host-` session/CSRF cookies and read the exact organization through the BFF and control-plane API.
 
 ## Expected behavior
 
@@ -51,13 +51,13 @@ Open `https://127.0.0.1:8443/`. The browser must trust the configured local CA. 
 - `/livez` reports process liveness; `/readyz` closes when PostgreSQL is unavailable.
 - No OAuth token or control-plane bearer reaches the browser.
 - Unknown, expired or revoked sessions receive a generic unauthenticated response.
-- Restarting the evaluation process loses in-memory token custody; users must authenticate again.
+- Restarting the OIDC evaluation process loses in-memory token custody and requires authentication again. Local sessions remain valid only while the PostgreSQL account, principal, credential version and session remain current; pending one-time forms fail closed across restart.
 
 ## Automated qualification
 
-With disposable PostgreSQL DSNs loaded, `make postgres-test` includes `TestPostgresPQCScanWebLifecycle`. It uses a test-only TLS OIDC issuer and proves real discovery, PKCE, code exchange, client authentication, signed ID-token/nonce/issuer/audience verification, PostgreSQL session creation, Secure cookies, portfolio/detail reads, CSRF logout and revoked-session denial.
+With disposable PostgreSQL DSNs loaded, `make postgres-test` includes both web lifecycles. `TestPostgresPQCScanWebLifecycle` proves real OIDC discovery, PKCE, code exchange, signed identity, PostgreSQL session creation and logout. `TestPostgresLocalPQCScanWebLifecycle` proves one-use TLS activation, password login, source/account controls, Secure cookies, logout and session survival through web-process restart.
 
-The opt-in browser completion gate additionally builds the real React bundle, launches the configured local browser through `/auth/login`, requires a bounded dashboard screenshot and verifies that the browser created exactly one active PostgreSQL session through OIDC:
+The opt-in browser completion gate additionally builds the real React bundle, completes OIDC in a configured local browser, and renders the real local server login form under Chrome. Credential submission remains covered by the exact TLS/PostgreSQL HTTP lifecycle:
 
 ```bash
 make test-local-web-browser PQC_WEB_BROWSER_BINARY='/absolute/path/to/your/browser'

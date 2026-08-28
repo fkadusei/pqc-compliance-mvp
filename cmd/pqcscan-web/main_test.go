@@ -64,10 +64,50 @@ func TestWebConfigRejectsSubstitutedAuthorityAndUnsafeTransport(t *testing.T) {
 	}
 }
 
+func TestWebConfigAcceptsOnlyClosedLocalIdentityProfile(t *testing.T) {
+	config := validFileConfig(t)
+	config.IdentityProfile = localIdentityProfile
+	config.OIDC = oidcFileConfig{}
+	config.Governance = governanceFileConfig{}
+	config.LocalIdentity = localIdentityFileConfig{OrganizationID: config.ControlPlane.OrganizationID, FormTTLSeconds: 300, MaximumPendingForms: 32, MaximumConcurrent: 4}
+	config.Session.IntentTTLSeconds = 0
+	config.Session.MaximumPendingIntents = 0
+	config.Session.MaximumCustodyEntries = 0
+	if err := validateFileConfig(config); err != nil {
+		t.Fatalf("local profile rejected: %v", err)
+	}
+	if loaded, err := loadConfig(writeConfig(t, config)); err != nil || loaded.IdentityProfile != localIdentityProfile {
+		t.Fatalf("local profile did not round trip: loaded=%+v error=%v", loaded, err)
+	}
+	config.OIDC.ClientID = "mixed-provider"
+	if err := validateFileConfig(config); err == nil {
+		t.Fatal("local profile accepted OIDC configuration")
+	}
+	config.OIDC = oidcFileConfig{}
+	config.LocalIdentity.OrganizationID = "substituted-org"
+	if err := validateFileConfig(config); err == nil {
+		t.Fatal("local profile accepted organization substitution")
+	}
+}
+
+func TestLocalRuntimeSecretsDoNotRequireOrReadOIDCSecret(t *testing.T) {
+	t.Setenv("PQC_WEB_POSTGRES_DSN", "postgres-evaluation-dsn")
+	t.Setenv("PQC_WEB_CONTROL_PLANE_BEARER", strings.Repeat("c", 48))
+	t.Setenv("PQC_WEB_OIDC_CLIENT_SECRET", " should-not-be-read ")
+	secrets, err := loadRuntimeSecrets(fileConfig{IdentityProfile: localIdentityProfile})
+	if err != nil || secrets.OIDCClientSecret.Reveal() != "" || secrets.PostgresDSN == "" {
+		t.Fatalf("local secrets=%+v error=%v", secrets, err)
+	}
+	t.Setenv("PQC_WEB_OIDC_CLIENT_SECRET", "")
+	if _, err := loadRuntimeSecrets(fileConfig{IdentityProfile: oidcIdentityProfile}); err == nil {
+		t.Fatal("OIDC profile accepted missing client secret")
+	}
+}
+
 func validFileConfig(t *testing.T) fileConfig {
 	t.Helper()
 	root, _ := filepath.EvalSymlinks(t.TempDir())
-	return fileConfig{SchemaVersion: webConfigSchemaVersion, Mode: "evaluation", ListenAddress: "127.0.0.1:8443", PublicOrigin: "https://127.0.0.1:8443",
+	return fileConfig{SchemaVersion: webConfigSchemaVersion, Mode: "evaluation", IdentityProfile: oidcIdentityProfile, ListenAddress: "127.0.0.1:8443", PublicOrigin: "https://127.0.0.1:8443",
 		Static: staticFileConfig{Directory: root, MaximumFiles: 512, MaximumFileBytes: 4 << 20, MaximumTotalBytes: 16 << 20},
 		TLS:    serverTLSFileConfig{CertificateFile: filepath.Join(root, "web.pem"), PrivateKeyFile: filepath.Join(root, "web-key.pem")},
 		OIDC: oidcFileConfig{Issuer: "https://id.example.test", AuthorizationEndpoint: "https://id.example.test/authorize", TokenEndpoint: "https://id.example.test/token", JWKSURI: "https://id.example.test/jwks",

@@ -2,7 +2,7 @@
 
 ## Purpose and status
 
-This document is the canonical administration-console blueprint selected by ADR 0113. ADR 0114/PQC-043C1A now build the non-browser local evaluation bootstrap/verifier/persistence foundation. It does not claim that an administration page, browser local-password login, LDAP/Active Directory adapter, MFA, configuration mutation, or production identity is built.
+This document is the canonical administration-console blueprint selected by ADR 0113. ADRs 0114/0115 and `PQC-043C1A/B` now build the local evaluation bootstrap, verifier, persistence and strict TLS browser composition. It does not claim that an administration page, local account-management UI, LDAP/Active Directory adapter, MFA, configuration mutation, or production identity is built.
 
 The current React dashboard is read-only. Its `Policies` and `Audit` navigation entries remain planned labels. Existing administrator APIs do not authorize a generic browser settings proxy.
 
@@ -220,9 +220,9 @@ The macOS/OpenLDAP/Samba/Windows Server/live-provider ladder and its exact claim
 
 ## Tracked implementation order
 
-1. `PQC-043C1A` (built): evaluation-only bootstrap/verifier/persistence foundation and multi-admin provisioning CLI.
-2. `PQC-043C1B`: TLS-only browser activation/login and existing session composition.
-3. `PQC-043C1C`: local account/recovery/add-remove/last-admin lifecycle.
+1. `PQC-043C1A` (locally qualified): evaluation-only bootstrap/verifier/persistence foundation and multi-admin provisioning CLI.
+2. `PQC-043C1B` (locally qualified): explicit local web profile, TLS-only browser activation/login and existing opaque-session composition.
+3. `PQC-043C1C` (next): local account/recovery/add-remove/last-admin lifecycle.
 4. `PQC-046B`: administration shell and read-only configuration/provider/health inventory.
 5. `PQC-043C2`: production federation/directory provider contracts and strict LDAP/Active Directory adapter.
 6. `PQC-046C`: identity-provider and immutable subject/group-role mapping administration.

@@ -2,9 +2,9 @@
 
 ## Current boundary
 
-Source version 0.52.0 builds `PQC-043C1A`: one-use local administrator provisioning, Argon2id activation/authentication service, forced-RLS persistence and session-validation references. It is evaluation-only.
+Source version 0.53.0 builds `PQC-043C1A/B`: one-use local administrator provisioning, Argon2id activation/authentication, forced-RLS persistence and explicit TLS browser composition. It remains evaluation-only and cannot be selected in production mode.
 
-There is no browser local-password page yet. Do not expect the activation file to work at `/auth/login`; `PQC-043C1B` will add the TLS-only activation/login/session composition. Existing `pqcscan-web` remains OIDC-only.
+The selected deployment profile owns the routes. `local_password_evaluation_v1` serves `/auth/local/activate` and `/auth/login`; `oidc_authorization_code_pkce_v1` retains the OIDC redirect/callback path. They never fall back to or combine with one another.
 
 ## Provisioning prerequisites
 
@@ -30,11 +30,19 @@ chmod 700 "$activation_dir"
   --activation-output "$activation_dir/admin-one.activation"
 ```
 
-The activation file is a short-lived bearer secret. Do not print, paste, commit, attach, log, screenshot or send it through chat/tickets. Keep it in approved temporary custody and delete it after `PQC-043C1B` consumes it. The database stores only a purpose-labelled digest.
+The activation file is a short-lived bearer secret. Do not print, commit, attach, log, screenshot or send it through chat/tickets. Deliver it only through the approved temporary credential channel for the controlled environment and delete it immediately after successful activation. The database stores only a purpose-labelled digest.
 
 Provision another administrator by repeating the command with distinct account, username, subject and output file values. The initial administrator is not a permanent root account.
 
 If a pending activation expires or its file is lost, repeat the exact same account/username/subject command with a different new output path. This atomically replaces only pending activation authority and invalidates the earlier bearer. An active account or changed identity mapping conflicts rather than being overwritten.
+
+## Configure the local web profile
+
+Start from `configs/pqcscan-web.local-evaluation.example.json`. Set the same exact organization in `control_plane.organization_id` and `local_identity.organization_id`; use the built dashboard directory and operator-provisioned TLS files. Keep `oidc` and `governance` empty. Local mode needs `PQC_WEB_POSTGRES_DSN` and `PQC_WEB_CONTROL_PLANE_BEARER`; it deliberately does not read `PQC_WEB_OIDC_CLIENT_SECRET`.
+
+Run `pqcscan-web` only on the configured loopback TLS origin. Open `/auth/local/activate`, enter the provisioned username, the one-use activation value and a policy-compliant password. Success creates the normal opaque session and consumes activation authority. Future sign-ins use `/auth/login`. Neither form accepts organization, roles, redirect URLs or provider configuration.
+
+The server accepts at most 4 KiB of exact form data, requires same-origin submission and consumes one browser-bound form intent. Account/source throttling and bounded Argon2 concurrency remain active. Authentication failures are intentionally generic.
 
 ## Automated qualification
 
@@ -59,11 +67,13 @@ The focused lifecycle proves:
 
 `TestPostgresLocalAdminProvisioningCLI` separately proves new private `0600` activation files, canonical token encoding, multiple CLI-provisioned admins and no bearer in command output/database.
 
+`TestPostgresLocalPQCScanWebLifecycle` additionally proves TLS activation, logout, password login, opaque cookies and session survival across a complete `pqcscan-web` composition restart. The opt-in browser gate renders the real server form with no tenant or activation value.
+
 ## Limitations and next step
 
-- No browser activation/login form or session creation is built.
 - No password change, account disable, administrator add/remove UI or last-admin guard is built.
 - No MFA, LDAP/AD, OIDC production identity or break-glass path is built.
 - Local password cannot be selected in production.
+- The initial server-rendered form is functional and security-bounded; final React/design-system styling remains separate work.
 
-Next, `PQC-043C1B` will add strict TLS-only local activation/login forms, form CSRF, body/concurrency limits, generic presentation, existing session-cookie creation, local-account validation on every request and logout/session-revocation tests without changing OIDC behavior.
+Next, `PQC-043C1C` adds password change, account disablement, post-activation recovery, administrator add/remove, final-active-administrator protection and exact session invalidation.

@@ -1,0 +1,39 @@
+{
+  "schema_version": "1.1.0",
+  "mode": "evaluation",
+  "identity_profile": "local_password_evaluation_v1",
+  "listen_address": "127.0.0.1:8443",
+  "public_origin": "https://127.0.0.1:8443",
+  "static": {
+    "directory": "/absolute/path/to/PQC_MVP_Development/web/dist/dashboard",
+    "maximum_files": 512,
+    "maximum_file_bytes": 4194304,
+    "maximum_total_bytes": 16777216
+  },
+  "tls": {
+    "certificate_file": "/absolute/private/web-server.pem",
+    "private_key_file": "/absolute/private/web-server-key.pem"
+  },
+  "oidc": {},
+  "control_plane": {
+    "base_url": "http://127.0.0.1:8080",
+    "organization_id": "replace-with-organization-id",
+    "allow_plaintext_loopback": true,
+    "request_timeout_seconds": 5,
+    "maximum_body_bytes": 2097152
+  },
+  "governance": {},
+  "local_identity": {
+    "organization_id": "replace-with-organization-id",
+    "form_ttl_seconds": 300,
+    "maximum_pending_forms": 32,
+    "maximum_concurrent": 4
+  },
+  "session": {
+    "intent_ttl_seconds": 0,
+    "idle_ttl_seconds": 1800,
+    "absolute_ttl_seconds": 28800,
+    "maximum_pending_intents": 0,
+    "maximum_custody_entries": 0
+  }
+}

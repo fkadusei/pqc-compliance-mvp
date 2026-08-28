@@ -1,13 +1,14 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://pqcscan.example/schemas/pqcscan-web-config-1.0.0.json",
+  "$id": "https://pqcscan.example/schemas/pqcscan-web-config-1.1.0.json",
   "title": "PQCScan evaluation web composition configuration",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema_version", "mode", "listen_address", "public_origin", "static", "tls", "oidc", "control_plane", "governance", "session"],
+  "required": ["schema_version", "mode", "identity_profile", "listen_address", "public_origin", "static", "tls", "oidc", "control_plane", "governance", "local_identity", "session"],
   "properties": {
-    "schema_version": { "const": "1.0.0" },
+    "schema_version": { "const": "1.1.0" },
     "mode": { "const": "evaluation" },
+    "identity_profile": { "enum": ["oidc_authorization_code_pkce_v1", "local_password_evaluation_v1"] },
     "listen_address": { "type": "string", "pattern": "^127\\.0\\.0\\.1:[1-9][0-9]{0,4}$", "maxLength": 21 },
     "public_origin": { "type": "string", "pattern": "^https://127\\.0\\.0\\.1:[1-9][0-9]{0,4}$", "maxLength": 64 },
     "static": {
@@ -33,7 +34,6 @@
     "oidc": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["issuer", "authorization_endpoint", "token_endpoint", "jwks_uri", "client_id", "redirect_uri", "scopes", "supported_signing_algorithms", "authentication_strength", "server_ca_file", "server_name", "request_timeout_seconds"],
       "properties": {
         "issuer": { "$ref": "#/$defs/https_url" },
         "authorization_endpoint": { "$ref": "#/$defs/https_url" },
@@ -66,7 +66,6 @@
     "governance": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["provider_subject", "application_subject", "roles", "revocation_version"],
       "properties": {
         "provider_subject": { "$ref": "#/$defs/token" },
         "application_subject": { "$ref": "#/$defs/token" },
@@ -74,19 +73,50 @@
         "revocation_version": { "type": "integer", "minimum": 1 }
       }
     },
+    "local_identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "organization_id": { "$ref": "#/$defs/token" },
+        "form_ttl_seconds": { "type": "integer", "minimum": 0, "maximum": 600 },
+        "maximum_pending_forms": { "type": "integer", "minimum": 0, "maximum": 4096 },
+        "maximum_concurrent": { "type": "integer", "minimum": 0, "maximum": 64 }
+      }
+    },
     "session": {
       "type": "object",
       "additionalProperties": false,
       "required": ["intent_ttl_seconds", "idle_ttl_seconds", "absolute_ttl_seconds", "maximum_pending_intents", "maximum_custody_entries"],
       "properties": {
-        "intent_ttl_seconds": { "type": "integer", "minimum": 60, "maximum": 600 },
+        "intent_ttl_seconds": { "type": "integer", "minimum": 0, "maximum": 600 },
         "idle_ttl_seconds": { "type": "integer", "minimum": 60, "maximum": 43200 },
         "absolute_ttl_seconds": { "type": "integer", "minimum": 300, "maximum": 86400 },
-        "maximum_pending_intents": { "type": "integer", "minimum": 1, "maximum": 4096 },
-        "maximum_custody_entries": { "type": "integer", "minimum": 1, "maximum": 4096 }
+        "maximum_pending_intents": { "type": "integer", "minimum": 0, "maximum": 4096 },
+        "maximum_custody_entries": { "type": "integer", "minimum": 0, "maximum": 4096 }
       }
     }
   },
+  "allOf": [
+    {
+      "if": { "properties": { "identity_profile": { "const": "local_password_evaluation_v1" } } },
+      "then": {
+        "properties": {
+          "oidc": { "maxProperties": 0 },
+          "governance": { "maxProperties": 0 },
+          "local_identity": { "required": ["organization_id", "form_ttl_seconds", "maximum_pending_forms", "maximum_concurrent"], "minProperties": 4 },
+          "session": { "properties": { "intent_ttl_seconds": { "const": 0 }, "maximum_pending_intents": { "const": 0 }, "maximum_custody_entries": { "const": 0 } } }
+        }
+      },
+      "else": {
+        "properties": {
+          "oidc": { "required": ["issuer", "authorization_endpoint", "token_endpoint", "jwks_uri", "client_id", "redirect_uri", "scopes", "supported_signing_algorithms", "authentication_strength", "server_ca_file", "server_name", "request_timeout_seconds"], "minProperties": 12 },
+          "governance": { "required": ["provider_subject", "application_subject", "roles", "revocation_version"], "minProperties": 4 },
+          "local_identity": { "maxProperties": 0 },
+          "session": { "properties": { "intent_ttl_seconds": { "minimum": 60 }, "maximum_pending_intents": { "minimum": 1 }, "maximum_custody_entries": { "minimum": 1 } } }
+        }
+      }
+    }
+  ],
   "$defs": {
     "path": { "type": "string", "minLength": 1, "maxLength": 4096 },
     "token": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/+@-]{0,255}$" },
