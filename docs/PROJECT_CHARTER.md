@@ -26,6 +26,7 @@ When two authoritative documents conflict, stop the affected change, preserve th
 - Every cryptographic use by PQCScan is registered and tied to an algorithm-labelled versioned profile, authority source, replacement boundary, and migration plan. Algorithms are never tenant- or target-selected; unknown product algorithms fail closed, and compatibility cannot silently restore old issuance.
 - Scanner components remain modular and loosely coupled through strict schemas and interfaces. Collector observations do not directly become compliance decisions.
 - PostgreSQL remains the first hosted system of record and job queue. New infrastructure dependencies require demonstrated need and an ADR.
+- Administration remains domain-specific and least-privileged: deployment/platform authority is separate from organization authority; first-admin identity is installer-governed; configured identity providers never fall back; browser mutations are strict, versioned, idempotent and audited; and secret/private-key/password bodies never enter browser configuration or generic settings storage.
 - Assets retain stable identity, a person owner with an email where governance requires one, platform context, provenance, and immutable historical state.
 - Security-relevant errors use closed classifications at trust boundaries; raw provider content, credentials, secrets, local paths, and private evidence do not enter logs or audit records.
 

@@ -1,5 +1,19 @@
 # Validation Record
 
+## Governed administration and enterprise identity architecture — 2026-08-28
+
+ADR 0113 and `ADMINISTRATION_ARCHITECTURE.md` add a decision/tracking slice only. No command, route, password verifier, LDAP/Active Directory adapter, MFA mechanism, secret provider, API/schema, database migration, role permission, session behavior, scanner, posture rule or deployment artifact changed. Source version remains 0.51.0.
+
+Validated governance evidence:
+
+- The administration document records separate deployment/platform and organization personas; explicit local-evaluation, OIDC, SAML-brokered, LDAP/Active Directory and reserved provider profiles; installer-owned first-admin bootstrap; no fallback/arbitrary central SQL; authentication/governance/owner-directory separation; secret-reference-only configuration; a complete UI-versus-deployment authority matrix; domain modules; idempotent expected-version mutation rules; threat/testing matrix; and ordered implementation IDs.
+- `TODOS.md`, `BACKLOG.md` and `ROADMAP.md` decompose `PQC-043C1`–`C3`, `PQC-046B`–`F` and `PQC-047C1/C2`. Current status moves the immediate slice to evaluation-only bootstrap/password identity, followed by the read-only admin shell and production federation/directory adapter.
+- The charter now makes least-privilege domain administration, platform/organization separation, installer-owned bootstrap, no identity fallback, strict audited browser mutations and secret-body exclusion durable invariants. HLD/LLD, threat model, crypto-agility, traceability, README/runbook, detailed/tabbed frontend architecture, ADR 0113 and Current Architecture V78 agree that this is built documentation only. V78 includes the required green/yellow/gray implementation-status legend and states that those colors are not cryptographic posture.
+- Governance tests require the new files, profile names, no-fallback/first-browser/arbitrary-SQL/secret-boundary statements, full task decomposition and status vocabulary. They also reject claims that local password is production ready, the first user becomes admin, provider failure falls back, or arbitrary SQL is allowed.
+- Closeout gates passed: `make test-governance`, `make test-local`, `make test-platform-builds`, `go vet ./...`, `go mod tidy -diff` with the frontend tree temporarily hidden from Go 1.26 module discovery, and `git diff --check`. Frontend contract/build/audit and the complete Go suite remain green; Windows AMD64/ARM64 cross-platform tests pass.
+
+No production qualification is claimed. Local password, LDAP/AD, production OIDC/SAML, WebAuthn/FIDO2, bootstrap, admin navigation, configuration reads/mutations, secret references, directory owners and notification handoff remain planned and each requires its own implementation, adversarial tests and provider qualification.
+
 ## Version 0.51.0 authorized history, comparison, and relationships — 2026-08-28
 
 `PQC-047B` and ADR 0112 expose three previously built minimized control-plane projections through new exact BFF and React operations. No database migration, report schema, scanner/collector/remediation authority, posture rule, graph dependency, credential format, private-key handling, or product cryptographic profile changed.

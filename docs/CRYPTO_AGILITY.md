@@ -45,6 +45,8 @@ ADR 0101 broker trust projection introduces no algorithm choice. Bundle and proj
 
 ADRs 0104/0105 implement three closed browser-security profiles. `opaque-random-sha3-384-v1` issues fixed 256-bit OS-CSPRNG bearer values and domain-separates session, login binding, OAuth state, OIDC nonce, CSRF and provider-session correlations before SHA3-384. `oidc-code-pkce-s256-v1` now uses a 256-bit OS-CSPRNG verifier, mandatory RFC 7636 S256, exact discovery/endpoints/JWKS and an operator-approved explicit asymmetric ID-token JWS allowlist. Algorithms remain provider protocol requirements rather than tenant or browser choices; `plain`, `none`, symmetric ID-token signing, unknown profiles and implicit library defaults fail closed. The first identity and token-custody adapters are evaluation-only. Production cannot select evaluation identity/intent/custody adapters or fall back when a configured provider is unavailable. Future token-custody encryption/signing algorithms remain deployment-labelled and require concrete adapter qualification before use.
 
+ADR 0113 introduces no password algorithm or cryptographic dependency. Before `local_password_evaluation_v1` can be implemented, its adaptive verifier, salt, optional external pepper, parameter bounds, authority, replacement seam, rehash/migration and downgrade closure must be registered as a new product cryptographic use. A fast content digest cannot be reused as a password verifier, production cannot select the evaluation adapter, and LDAP/OIDC provider protocol algorithms cannot silently fall back to local password verification.
+
 The executable catalog is authoritative for code coverage and contains the complete source-file mapping and migration text.
 
 ## Known migration debt

@@ -131,6 +131,8 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V75.html",
 		"docs/CURRENT_ARCHITECTURE_V76.html",
 		"docs/CURRENT_ARCHITECTURE_V77.html",
+		"docs/CURRENT_ARCHITECTURE_V78.html",
+		"docs/ADMINISTRATION_ARCHITECTURE.md",
 		"docs/PQCSCAN_FRONTEND_ARCHITECTURE.html",
 		"docs/LOCAL_WEB_DASHBOARD.md",
 		"docs/openapi/dashboard-bff.openapi.json",
@@ -141,6 +143,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/adr/0110-pinned-browser-accessibility-and-visual-harness.md",
 		"docs/adr/0111-matched-evaluation-web-listener-and-local-composition.md",
 		"docs/adr/0112-separately-authorized-history-comparison-and-relationships.md",
+		"docs/adr/0113-governed-administration-and-identity-profiles.md",
 		"docs/schema/pqcscan-web-config.schema.json",
 		"web/package.json",
 		"web/package-lock.json",
@@ -276,6 +279,8 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"Private-key bodies never enter the platform",
 		"Every cryptographic use by PQCScan is registered",
 		"Algorithms are never tenant- or target-selected",
+		"Administration remains domain-specific and least-privileged",
+		"configured identity providers never fall back",
 		"Status vocabulary",
 		"Definition of done",
 	)
@@ -354,8 +359,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-047B` locally qualifies separately authorized",
-		"**Immediate next slice:** build `PQC-047C`",
+		"**Current development edge:** ADR 0113 and `PQC-043C`/`PQC-046A` establish",
+		"**Immediate next slice:** build `PQC-043C1`",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
@@ -364,9 +369,9 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	openAPI := readFile(t, root, "docs/openapi/dashboard-bff.openapi.json")
 	requireText(t, "docs/openapi/dashboard-bff.openapi.json", openAPI, `"version": "`+version+`"`)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V77.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V77.html", architecture,
-		"PQCScan Current Architecture V77", "Authenticated context flow", "PQC-047B locally qualified", "PQC-047C",
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V78.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V78.html", architecture,
+		"PQCScan Current Architecture V78", "Administration and identity flow", "administration page and new identity adapters remain planned", "PQC-043C1",
 		"Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
@@ -418,7 +423,9 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"Add full findings/CBOM context while retaining pagination, authority separation and data minimization",
 		"PQC-047A2 evaluation pqcscan-web TLS/OIDC/PKCE/PostgreSQL",
 		"PQC-047B separately authorized six-operation BFF",
-		"Qualify approved production OIDC/SAML client authentication",
+		"ADR 0113 and Administration Architecture define platform-versus-organization scope",
+		"Build PQC-043C1 installer-owned local evaluation bootstrap/password identity",
+		"Build and qualify production OIDC/SAML plus strict LDAP/Active Directory identity",
 		`[&quot;ArrowRight&quot;, &quot;ArrowLeft&quot;, &quot;Home&quot;, &quot;End&quot;]`,
 	)
 	forbidText(t, name, architecture,
@@ -435,7 +442,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V77.html",
+			"CURRENT_ARCHITECTURE_V78.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -463,6 +470,18 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 		"Publish matching command-capable v0.40.0 worker/broker images",
 		"Execute that exact released pair in a disposable cluster",
 		"Live managed signing-provider qualification",
+		"PQC-043C — Local and enterprise administrator identity architecture",
+		"PQC-043C1 — Local evaluation bootstrap and password identity",
+		"PQC-043C2 — Production federation and directory identity",
+		"PQC-043C3 — Administrator MFA, step-up and recovery",
+		"PQC-046A — Administration architecture and authority matrix",
+		"PQC-046B — Administration shell and read-only inventory",
+		"PQC-046C — Identity and access administration",
+		"PQC-046D — Integration, scanning and discovery administration",
+		"PQC-046E — Policy and evidence administration",
+		"PQC-046F — Operations, audit and configuration history",
+		"PQC-047C1 — Verified owner directory",
+		"PQC-047C2 — Notification request and delivery status",
 		"Live Kubernetes and OpenShift qualification",
 		"Production operations and release approval",
 		"Enforce complete product crypto agility (`PQC-041`)",
@@ -938,12 +957,29 @@ func TestAWSKMSGitHubAppSigningDocumentationContract(t *testing.T) {
 		"evidence-history-read", "relationship-read", "Auditors receive minimized history/comparison access but no relationship access",
 		"does not decide equivalence", "No database migration", "No source path, snippet, semantic fact",
 	)
+	frontendAdministrationADR := readFile(t, root, "docs/adr/0113-governed-administration-and-identity-profiles.md")
+	requireText(t, "docs/adr/0113-governed-administration-and-identity-profiles.md", frontendAdministrationADR,
+		"Governed administration console and explicit identity profiles", "Two administration planes",
+		"local_password_evaluation_v1", "ldap_directory_bind_v1", "No browser visitor may claim the first administrator",
+		"failure never falls back to another profile", "PQCScan will not connect to arbitrary organization user tables through configurable SQL",
+		"Secret-reference-only browser configuration", "Authentication directory and owner directory remain separate", "built documentation only",
+	)
+	administration := readFile(t, root, "docs/ADMINISTRATION_ARCHITECTURE.md")
+	requireText(t, "docs/ADMINISTRATION_ARCHITECTURE.md", administration,
+		"PQCScan administration architecture", "The current React dashboard is read-only", "Configuration authority matrix",
+		"Deployment administrator", "Organization administrator", "Developer workstation", "No unauthenticated `/setup` route",
+		"PQC-043C1", "PQC-046B", "PQC-043C2", "PQC-046C", "PQC-047C1", "PQC-047C2",
+		"The installer creates the organization", "never sees the referenced value", "cannot authenticate sessions or assign roles",
+	)
+	forbidText(t, "docs/ADMINISTRATION_ARCHITECTURE.md", administration,
+		"local password is production-ready", "first user becomes admin", "fallback to local password", "arbitrary SQL query",
+	)
 	frontendArchitecture := readFile(t, root, "docs/PQCSCAN_FRONTEND_ARCHITECTURE.html")
 	requireText(t, "docs/PQCSCAN_FRONTEND_ARCHITECTURE.html", frontendArchitecture,
-		"PQCScan frontend architecture", "ADRs 0104–0112 accepted", "End-to-end browser data flow",
+		"PQCScan frontend architecture", "ADRs 0104–0113 accepted", "End-to-end browser data flow", "Governed administration architecture",
 		"Architecture status legend", "Legend colors describe architecture implementation status, not RED/YELLOW/GREEN cryptographic posture",
 		"Gateway-neutral deployment contract", "Identity, session and token custody", "Replaceable module structure",
-		"One codebase, multiple deployment profiles", "PQC-047B locally qualified", "PQC-049A browser harness built", "No AI-provider dependency",
+		"One codebase, multiple deployment profiles", "PQC-047B locally qualified", "Administration architecture built", "No AI-provider dependency",
 	)
 	if strings.Contains(strings.ToLower(frontendArchitecture), "production ready") {
 		t.Error("frontend architecture must not overclaim production readiness")
