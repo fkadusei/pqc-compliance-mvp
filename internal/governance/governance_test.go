@@ -134,6 +134,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V78.html",
 		"docs/CURRENT_ARCHITECTURE_V79.html",
 		"docs/CURRENT_ARCHITECTURE_V80.html",
+		"docs/CURRENT_ARCHITECTURE_V81.html",
 		"docs/ADMINISTRATION_ARCHITECTURE.md",
 		"docs/LOCAL_IDENTITY_OPERATIONS.md",
 		"docs/qualification/LDAP_ACTIVE_DIRECTORY.md",
@@ -162,6 +163,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"web/apps/dashboard/src/RealScanQualification.test.tsx",
 		"web/playwright.config.ts",
 		"web/e2e/dashboard.spec.ts",
+		"web/tooling/qualify-local-login.mjs",
 		"scripts/test-frontend-browser-container.sh",
 		"cmd/pqcscan-web/main.go",
 		"cmd/pqcscan-web/config.go",
@@ -388,9 +390,9 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	openAPI := readFile(t, root, "docs/openapi/dashboard-bff.openapi.json")
 	requireText(t, "docs/openapi/dashboard-bff.openapi.json", openAPI, `"version": "`+version+`"`)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V80.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V80.html", architecture,
-		"PQCScan Current Architecture V80", "Evaluation local identity data flow", "PQC-043C1A/B locally qualified", "PQC-043C1C",
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V81.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V81.html", architecture,
+		"PQCScan Current Architecture V81", "Corrected browser form flow", "PQC-043C1A/B locally qualified", "PQC-043C1C",
 		"Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
@@ -462,7 +464,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V80.html",
+			"CURRENT_ARCHITECTURE_V81.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -807,7 +809,7 @@ func TestLocalBrowserIdentityCompositionContract(t *testing.T) {
 	requireText(t, "local BFF", handler,
 		"/auth/local/activate", "maximumLocalFormBytes = 4096", "application/x-www-form-urlencoded", "same-origin",
 		"acquireLocalSlot", "localProvider.Authenticate", "localProvider.Activate", "establishLocalSession",
-		"localProvider.ValidateSession", "LocalOrganizationID", "len(dependencies.Providers) != 0", "ModeEvaluation",
+		"localProvider.ValidateSession", "LocalOrganizationID", "len(dependencies.Providers) != 0", "ModeEvaluation", `Header().Set("Referrer-Policy", "same-origin")`,
 	)
 	forbidText(t, "local BFF", handler, "access_token", "refresh_token", "localStorage")
 	runtime := readFile(t, root, "cmd/pqcscan-web/config.go") + readFile(t, root, "cmd/pqcscan-web/runtime.go")
@@ -816,13 +818,14 @@ func TestLocalBrowserIdentityCompositionContract(t *testing.T) {
 		"zeroOIDC", "zeroGovernance", "LocalIdentity.OrganizationID != config.ControlPlane.OrganizationID",
 		"localpassword.New", "localintentmemory.New", "config.IdentityProfile == oidcIdentityProfile",
 	)
-	tests := readFile(t, root, "internal/webbff/local_handler_test.go") + readFile(t, root, "cmd/pqcscan-web/postgres_integration_test.go")
+	tests := readFile(t, root, "internal/webbff/local_handler_test.go") + readFile(t, root, "cmd/pqcscan-web/postgres_integration_test.go") + readFile(t, root, "web/tooling/qualify-local-login.mjs")
 	requireText(t, "local browser tests", tests,
 		"TestLocalPasswordWorkIsConcurrencyBounded", "TestLocalProfileProductionAndAdapterMixingClose",
-		"TestPostgresLocalPQCScanWebLifecycle", "password login", "restart session", "qualifyLocalFormBrowser",
+		"TestPostgresLocalPQCScanWebLifecycle", "password login", "restart session", "qualifyLocalLoginBrowser",
+		"request.allHeaders", "formCookiePresent", `metadata.origin !== origin`, `httpStatus: response.status()`,
 	)
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V80.html")
-	requireText(t, "Current Architecture V80", architecture,
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V81.html")
+	requireText(t, "Current Architecture V81", architecture,
 		"Architecture status legend", "Green border", "Yellow border", "Gray border",
 		"Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture", "PQC-043C1C",
 	)

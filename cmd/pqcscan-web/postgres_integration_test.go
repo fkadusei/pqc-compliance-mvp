@@ -3,6 +3,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
@@ -413,7 +414,7 @@ func TestPostgresLocalPQCScanWebLifecycle(t *testing.T) {
 			t.Fatal("local browser secret canary persisted")
 		}
 	}
-	qualifyLocalFormBrowser(t, ctx, origin)
+	qualifyLocalLoginBrowser(t, ctx, origin, "correct horse battery staple")
 }
 
 // Helpers below are test-only and never become product identity or custody adapters.
@@ -612,7 +613,7 @@ func qualifyInteractiveBrowser(t *testing.T, ctx context.Context, database *sql.
 	}
 }
 
-func qualifyLocalFormBrowser(t *testing.T, ctx context.Context, origin string) {
+func qualifyLocalLoginBrowser(t *testing.T, ctx context.Context, origin, password string) {
 	t.Helper()
 	binary := strings.TrimSpace(os.Getenv("PQC_WEB_BROWSER_BINARY"))
 	if binary == "" {
@@ -621,39 +622,43 @@ func qualifyLocalFormBrowser(t *testing.T, ctx context.Context, origin string) {
 	if !filepath.IsAbs(binary) || filepath.Clean(binary) != binary {
 		t.Fatal("PQC_WEB_BROWSER_BINARY must be one clean absolute path")
 	}
-	browserContext, cancel := context.WithTimeout(ctx, 20*time.Second)
-	defer cancel()
-	screenshot := filepath.Join(t.TempDir(), "local-login-form.png")
-	command := exec.CommandContext(browserContext, binary, "--headless=new", "--disable-gpu", "--ignore-certificate-errors",
-		"--disable-background-networking", "--no-first-run", "--no-default-browser-check", "--user-data-dir="+t.TempDir(),
-		"--window-size=900,700", "--virtual-time-budget=3000", "--screenshot="+screenshot, origin+webbff.LoginPath)
-	command.Stdout = io.Discard
-	command.Stderr = io.Discard
-	if err := command.Start(); err != nil {
-		t.Fatal("start local form browser qualification")
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Fatal("local browser qualification requires Node.js")
 	}
-	done := make(chan error, 1)
-	go func() { done <- command.Wait() }()
-	ticker := time.NewTicker(200 * time.Millisecond)
-	defer ticker.Stop()
-	for {
-		info, err := os.Stat(screenshot)
-		if err == nil && info.Mode().IsRegular() && info.Size() >= 5<<10 && info.Size() <= 4<<20 {
-			if command.ProcessState == nil {
-				_ = command.Process.Kill()
-				<-done
-			}
-			return
-		}
-		select {
-		case <-browserContext.Done():
-			_ = command.Process.Kill()
-			<-done
-			t.Fatal("local form browser qualification deadline exceeded")
-		case <-done:
-			t.Fatal("local form browser qualification exited before screenshot")
-		case <-ticker.C:
-		}
+	passwordFile := filepath.Join(t.TempDir(), "local-password.fixture")
+	if err := os.WriteFile(passwordFile, []byte(password), 0o600); err != nil {
+		t.Fatal("write local browser password fixture")
+	}
+	script, err := filepath.Abs(filepath.Join("..", "..", "web", "tooling", "qualify-local-login.mjs"))
+	if err != nil || filepath.Clean(script) != script {
+		t.Fatal("resolve local browser qualification script")
+	}
+	browserContext, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	command := exec.CommandContext(browserContext, node, script)
+	command.Env = []string{"HOME=" + os.Getenv("HOME"), "PATH=" + os.Getenv("PATH"), "TMPDIR=" + os.TempDir(), "LANG=C",
+		"PQC_LOCAL_AUTH_ORIGIN=" + origin, "PQC_LOCAL_AUTH_PASSWORD_FILE=" + passwordFile, "PQC_LOCAL_AUTH_BROWSER_BINARY=" + binary}
+	var output bytes.Buffer
+	command.Stdout = &output
+	command.Stderr = io.Discard
+	if err := command.Run(); err != nil {
+		t.Fatalf("local browser login qualification failed: %s", output.String())
+	}
+	var result struct {
+		HTTPStatus int `json:"httpStatus"`
+		Metadata   struct {
+			Origin            string   `json:"origin"`
+			SecFetchSite      string   `json:"secFetchSite"`
+			ContentType       string   `json:"contentType"`
+			FormCookiePresent bool     `json:"formCookiePresent"`
+			Fields            []string `json:"fields"`
+		} `json:"metadata"`
+	}
+	if json.Unmarshal(output.Bytes(), &result) != nil || result.HTTPStatus != http.StatusSeeOther || result.Metadata.Origin != origin ||
+		result.Metadata.SecFetchSite != "same-origin" || result.Metadata.ContentType != "application/x-www-form-urlencoded" ||
+		!result.Metadata.FormCookiePresent || strings.Join(result.Metadata.Fields, ",") != "form_token,password,username" {
+		t.Fatalf("local browser login metadata is invalid: %s", output.String())
 	}
 }
 
