@@ -101,6 +101,11 @@ func (handler *Handler) issueLocalForm(writer http.ResponseWriter, request *http
 	if kind == webaccess.LocalFormActivation {
 		view = localFormView{Title: "Activate account", Action: LocalActivationPath, Submit: "Activate", FormToken: formValue.Reveal(), Activation: true}
 	}
+	// Fetch serializes the Origin header for a non-CORS form navigation using
+	// the response referrer policy. The global no-referrer policy therefore
+	// produces Origin: null in real browsers. same-origin retains no cross-site
+	// referrer while preserving the exact Origin required by this POST boundary.
+	writer.Header().Set("Referrer-Policy", "same-origin")
 	writer.Header().Set("Content-Type", "text/html; charset=utf-8")
 	writer.WriteHeader(http.StatusOK)
 	_ = localCredentialForm.Execute(writer, view)

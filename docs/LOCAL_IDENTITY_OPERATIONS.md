@@ -2,7 +2,7 @@
 
 ## Current boundary
 
-Source version 0.53.0 builds `PQC-043C1A/B`: one-use local administrator provisioning, Argon2id activation/authentication, forced-RLS persistence and explicit TLS browser composition. It remains evaluation-only and cannot be selected in production mode.
+Source version 0.53.1 builds `PQC-043C1A/B`: one-use local administrator provisioning, Argon2id activation/authentication, forced-RLS persistence and explicit TLS browser composition. It remains evaluation-only and cannot be selected in production mode.
 
 The selected deployment profile owns the routes. `local_password_evaluation_v1` serves `/auth/local/activate` and `/auth/login`; `oidc_authorization_code_pkce_v1` retains the OIDC redirect/callback path. They never fall back to or combine with one another.
 
@@ -44,6 +44,8 @@ Run `pqcscan-web` only on the configured loopback TLS origin. Open `/auth/local/
 
 The server accepts at most 4 KiB of exact form data, requires same-origin submission and consumes one browser-bound form intent. Account/source throttling and bounded Argon2 concurrency remain active. Authentication failures are intentionally generic.
 
+Use a browser that trusts the configured test CA normally; do not use a certificate interstitial, saved `file:` page or opaque/sandboxed context. Credential-form responses use `Referrer-Policy: same-origin` so Chrome/Safari send the exact HTTPS Origin required by the BFF while cross-origin navigation receives no referrer. Version 0.53.0 incorrectly inherited global `no-referrer`, causing real browsers to send `Origin: null`; 0.53.1 fixes and regression-tests this behavior.
+
 ## Automated qualification
 
 With the disposable PostgreSQL environment and test DSNs configured:
@@ -67,7 +69,7 @@ The focused lifecycle proves:
 
 `TestPostgresLocalAdminProvisioningCLI` separately proves new private `0600` activation files, canonical token encoding, multiple CLI-provisioned admins and no bearer in command output/database.
 
-`TestPostgresLocalPQCScanWebLifecycle` additionally proves TLS activation, logout, password login, opaque cookies and session survival across a complete `pqcscan-web` composition restart. The opt-in browser gate renders the real server form with no tenant or activation value.
+`TestPostgresLocalPQCScanWebLifecycle` additionally proves TLS activation, logout, password login, opaque cookies and session survival across a complete `pqcscan-web` composition restart. The opt-in real-Chrome gate submits the server form and asserts exact Origin, same-origin Fetch Metadata, secure binding cookie, exact field names and `303` without logging password values.
 
 ## Limitations and next step
 

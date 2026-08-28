@@ -2,7 +2,7 @@
 
 `pqcscan-web` composes the built React dashboard with one explicitly selected evaluation identity profile, the opaque-session BFF and six exact control-plane read contracts, including separately authorized history/comparison and direct relationships. It is evaluation-only. It provides no pre-seeded session, browser bearer token or direct PostgreSQL access.
 
-Source 0.53.0/ADR 0115 adds the local evaluation activation/login route. It does not add an administration page, local account lifecycle, MFA, LDAP/Active Directory configuration or browser configuration mutations. Current JSON/environment setup remains deployment-operator configuration and must not be mistaken for the future organization admin console.
+Source 0.53.1/ADR 0115 adds and real-browser-qualifies the local evaluation activation/login route. It does not add an administration page, local account lifecycle, MFA, LDAP/Active Directory configuration or browser configuration mutations. Current JSON/environment setup remains deployment-operator configuration and must not be mistaken for the future organization admin console.
 
 ## What the local profile requires
 
@@ -57,7 +57,7 @@ Open `https://127.0.0.1:8443/`. The browser must trust the configured local CA. 
 
 With disposable PostgreSQL DSNs loaded, `make postgres-test` includes both web lifecycles. `TestPostgresPQCScanWebLifecycle` proves real OIDC discovery, PKCE, code exchange, signed identity, PostgreSQL session creation and logout. `TestPostgresLocalPQCScanWebLifecycle` proves one-use TLS activation, password login, source/account controls, Secure cookies, logout and session survival through web-process restart.
 
-The opt-in browser completion gate additionally builds the real React bundle, completes OIDC in a configured local browser, and renders the real local server login form under Chrome. Credential submission remains covered by the exact TLS/PostgreSQL HTTP lifecycle:
+The opt-in browser completion gate additionally builds the real React bundle, completes OIDC in a configured local browser, and submits the real local login form under Chrome. It requires `Referrer-Policy: same-origin`, exact HTTPS Origin, same-origin Fetch Metadata, secure form cookie, exact field names and a `303` result while password bytes remain in a private test file:
 
 ```bash
 make test-local-web-browser PQC_WEB_BROWSER_BINARY='/absolute/path/to/your/browser'

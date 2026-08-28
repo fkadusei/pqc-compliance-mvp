@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted and implemented for `PQC-043C1B` in source version 0.53.0. The evaluation-only local activation, password login, opaque-session composition and restart lifecycle are locally qualified with PostgreSQL and TLS. This is not a production password profile, MFA, account recovery or complete administrator lifecycle.
+Accepted and implemented for `PQC-043C1B` in source version 0.53.1. The evaluation-only local activation, password login, opaque-session composition and restart lifecycle are locally qualified with PostgreSQL, TLS and real-browser POST evidence. This is not a production password profile, MFA, account recovery or complete administrator lifecycle.
 
 ## Context
 
@@ -25,6 +25,8 @@ Local mode owns `GET/POST /auth/login` and `GET/POST /auth/local/activate`. GET 
 
 POST accepts only exact `application/x-www-form-urlencoded`, one value per allowlisted field, no query, exact same origin, same-origin fetch metadata when supplied and at most 4 KiB. Unknown/duplicate/empty fields, wrong media, cross-origin requests, stale/replayed/binding-substituted forms and oversized bodies fail before identity verification. Password and activation strings are dropped from parsed values as soon as redacted provider types are created; bodies are zeroed and never logged, audited or persisted.
 
+The global browser response policy remains `Referrer-Policy: no-referrer`, but the two local credential forms override it with `same-origin`. Under the Fetch form-navigation algorithm, `no-referrer` serializes the POST `Origin` as `null`; both Chrome and Safari therefore failed the exact-origin check before credential verification even with a trusted certificate. `same-origin` preserves the exact HTTPS Origin for the same-origin form POST while still suppressing referrer information on cross-origin navigation. The one-time form token, independent HttpOnly binding cookie, SameSite Strict, exact Origin and optional Fetch Metadata checks all remain required. Version 0.53.1 adds a permanent real-Chrome login regression that asserts the header, cookie, field set and redirect against PostgreSQL.
+
 ### Bounded verification and generic failure
 
 One handler semaphore, fixed by operator configuration from one through 64, covers the entire local POST lifecycle: parse, one-time intent consume, Argon2id activation/authentication and session creation. Saturation returns a generic bounded retry response without beginning verification or consuming the form. The source address comes only from the directly authenticated TLS connection and is transformed through the registered pseudonymous source digest. Authentication, activation, password-policy, account state and throttle failures share one public response.
@@ -43,6 +45,7 @@ The first forms are minimal server-rendered HTML under the existing no-store, no
 - Multiple administrators work because authority remains in migration 029 principal mappings rather than a singleton bootstrap account.
 - Local sessions survive a web-process restart without OAuth token custody because their exact versioned account reference is non-secret and revalidated in PostgreSQL.
 - OIDC behavior is unchanged except for the explicit schema-1.1 profile selector; old 1.0 configuration must be deliberately upgraded.
+- Local form responses deliberately use `same-origin` referrer policy; all other BFF responses retain `no-referrer`.
 - Pending local form intents are evaluation memory state and fail closed on restart. Activation authority remains reissuable through the installer command.
 - Password change, disablement, post-activation recovery, administrator add/remove, last-active-administrator protection and MFA remain `PQC-043C1C/C3`.
 

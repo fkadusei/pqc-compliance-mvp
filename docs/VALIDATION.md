@@ -1,5 +1,22 @@
 # Validation Record
 
+## Version 0.53.1 real-browser local-form Origin closure — 2026-08-28
+
+Manual Chrome and Safari activation exposed a browser-security defect that HTTP-client and screenshot-only gates had missed. `setSecurityHeaders` applied `Referrer-Policy: no-referrer` to the local HTML form. For non-CORS HTML form navigation, Fetch therefore serialized the POST `Origin` as `null`; the BFF correctly rejected it before PostgreSQL, leaving activation/login failure counters at zero. A protected curl request with an explicitly supplied exact Origin succeeded, isolating the difference.
+
+The local login and activation GET responses now override only that header with `Referrer-Policy: same-origin`. This preserves the exact `https://127.0.0.1:<port>` Origin required by the POST boundary while suppressing referrer information on cross-origin navigation. Global BFF/API responses retain `no-referrer`; one-time form token, independent HttpOnly SameSite-Strict binding cookie, exact Origin, optional same-origin Fetch Metadata, exact fields/media/body limit and whole-request Argon2 semaphore remain unchanged.
+
+Validation evidence:
+
+- The defect was reproduced with a real system Chrome request containing `Origin: null`; the account remained `PENDING_ACTIVATION|0|0`.
+- After the fix, the same protected real-Chrome activation returned `303` with exact HTTPS Origin, `Sec-Fetch-Site: same-origin`, URL-encoded media, present `__Host-pqcscan-local-form` cookie and exactly `activation_token`, `form_token`, `password`, and `username`; PostgreSQL became `ACTIVE|0|1`.
+- The permanent `web/tooling/qualify-local-login.mjs` regression reads its password from a private bounded file, forwards no database/provider environment, logs only non-secret request metadata and fails unless real Chrome produces exact Origin, Fetch Metadata, binding cookie, exact three-field login body and `303`.
+- `make test-local-web-browser` passed the OIDC Chrome lifecycle and corrected local Chrome/PostgreSQL login lifecycle. Focused race-enabled BFF/web tests and script syntax validation passed.
+- The complete serial `make postgres-test`, `make test-local`, `make test-platform-builds`, `make test-governance`, `go vet ./...`, `go mod tidy -diff` and `git diff --check` gates passed after the final documentation/version synchronization. Frontend install/build/type/unit/Storybook/boundary checks and the production dependency audit remained green with zero findings.
+- The exact ephemeral macOS test CA was removed by recorded SHA-1 fingerprint after validation; Keychain returned no matching certificate/trust record. Test listeners were stopped, the disposable organization/session/identity/audit rows deleted, clipboard cleared and all generated activation/password/API/TLS/cookie files destroyed. PostgreSQL and unrelated processes/data were retained.
+
+This is a **locally qualified evaluation browser compatibility fix**, not production identity or supported-browser qualification. Complete Safari/enterprise-browser automation, production CA/gateway/proxy, MFA and local account lifecycle remain open.
+
 ## Version 0.53.0 explicit local browser identity composition — 2026-08-28
 
 `PQC-043C1B` and ADR 0115 add the evaluation-only local browser activation/login path. Web configuration schema 1.1.0 now selects exactly one OIDC or local profile. This slice does not make local password production-selectable, add MFA/account recovery/account administration, change deterministic posture, move password handling into React or introduce an OAuth token for local identity.

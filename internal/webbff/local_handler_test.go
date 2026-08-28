@@ -310,7 +310,8 @@ func (harness localHarness) form(t *testing.T, path string) (string, *http.Cooki
 	body, _ := io.ReadAll(response.Body)
 	response.Body.Close()
 	match := formTokenPattern.FindSubmatch(body)
-	if response.StatusCode != http.StatusOK || len(match) != 2 || response.Header.Get("Cache-Control") != "no-store" || strings.Contains(string(body), "organization_id") {
+	if response.StatusCode != http.StatusOK || len(match) != 2 || response.Header.Get("Cache-Control") != "no-store" ||
+		response.Header.Get("Referrer-Policy") != "same-origin" || strings.Contains(string(body), "organization_id") {
 		t.Fatalf("form status=%d body=%s", response.StatusCode, body)
 	}
 	return string(match[1]), namedCookie(t, response.Cookies(), localFormCookieName)
