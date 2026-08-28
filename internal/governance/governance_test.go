@@ -615,7 +615,7 @@ func TestFrontendWorkspaceContract(t *testing.T) {
 	)
 	workflow := readFile(t, root, ".github/workflows/ci.yml")
 	requireText(t, ".github/workflows/ci.yml", workflow, `node-version: "24.19.0"`, "web/package-lock.json", "make test-frontend",
-		"mcr.microsoft.com/playwright@sha256:9bd26ad900bb5e0f4dee75839e957a89ae89c2b7ab1e76050e559790e946b948", "make test-frontend-browser")
+		"mcr.microsoft.com/playwright@sha256:9bd26ad900bb5e0f4dee75839e957a89ae89c2b7ab1e76050e559790e946b948", "npm ci --ignore-scripts", "npm run test:browser", "working-directory: web")
 	makefile := readFile(t, root, "Makefile")
 	requireText(t, "Makefile", makefile, "frontend-install", "build-frontend", "test-frontend", "test-frontend-browser", "test-frontend-browser-local", "audit --omit=dev")
 	containerRunner := readFile(t, root, "scripts/test-frontend-browser-container.sh")

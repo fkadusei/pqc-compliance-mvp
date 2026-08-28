@@ -48,7 +48,10 @@ jobs:
           node-version: "24.19.0"
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - run: make test-frontend-browser
+      - run: npm ci --ignore-scripts
+        working-directory: web
+      - run: npm run test:browser
+        working-directory: web
 
   fuzz:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
