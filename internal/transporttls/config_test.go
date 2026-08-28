@@ -144,6 +144,56 @@ func TestGeneratedLocalCertificatesExerciseMutualTLS13(t *testing.T) {
 	}
 }
 
+func TestRootOnlyClientExercisesTLS13WithoutClientIdentity(t *testing.T) {
+	fixture := newCertificateFixture(t)
+	serverTLS, err := LoadServer(fixture.serverCertFile, fixture.serverKeyFile, fixture.caFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewUnstartedServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if request.TLS == nil || request.TLS.Version != tls.VersionTLS13 || len(request.TLS.PeerCertificates) != 0 {
+			http.Error(writer, "unexpected transport identity", http.StatusUnauthorized)
+			return
+		}
+		writer.WriteHeader(http.StatusNoContent)
+	}))
+	server.TLS = serverTLS
+	server.StartTLS()
+	defer server.Close()
+	clientTLS, err := LoadRootClient(fixture.caFile, "localhost")
+	if err != nil {
+		t.Fatal(err)
+	}
+	transport, err := NewRootHTTPTransport(clientTLS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response, err := (&http.Client{Transport: transport, Timeout: 5 * time.Second}).Get(server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusNoContent {
+		t.Fatalf("status=%d", response.StatusCode)
+	}
+	if _, err := NewRootHTTPTransport(&tls.Config{MinVersion: tls.VersionTLS13}); err == nil { // #nosec G402 -- negative test fixture.
+		t.Fatal("incomplete root-only client accepted")
+	}
+}
+
+func TestBrowserServerRequiresExactCurrentServerPurpose(t *testing.T) {
+	fixture := newCertificateFixture(t)
+	if _, err := LoadBrowserServer(fixture.serverCertFile, fixture.serverKeyFile, "localhost", time.Now); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadBrowserServer(fixture.serverCertFile, fixture.serverKeyFile, "substituted.example", time.Now); err == nil {
+		t.Fatal("substituted browser server name accepted")
+	}
+	if _, err := LoadBrowserServer(fixture.clientCertFile, fixture.clientKeyFile, "localhost", time.Now); err == nil {
+		t.Fatal("client-purpose certificate accepted as browser server")
+	}
+}
+
 func TestLifecycleHTTPTransportPinsClientAndServerSPIFFEIdentities(t *testing.T) {
 	fixture := newCertificateFixture(t)
 	serverTLS, err := LoadServer(fixture.serverCertFile, fixture.serverKeyFile, fixture.caFile)

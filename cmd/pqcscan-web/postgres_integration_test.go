@@ -1,0 +1,408 @@
+//go:build postgres_integration
+
+package main
+
+import (
+	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/sha256"
+	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"database/sql"
+	"encoding/base64"
+	"encoding/json"
+	"encoding/pem"
+	"fmt"
+	"io"
+	"math/big"
+	"net"
+	"net/http"
+	"net/http/cookiejar"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/example/pqcscan/internal/app"
+	"github.com/example/pqcscan/internal/contentdigest"
+	"github.com/example/pqcscan/internal/controlplane"
+	"github.com/example/pqcscan/internal/engine"
+	"github.com/example/pqcscan/internal/evidence"
+	"github.com/example/pqcscan/internal/execution"
+	"github.com/example/pqcscan/internal/storage/postgres"
+	"github.com/example/pqcscan/internal/transporttls"
+	"github.com/example/pqcscan/internal/webaccess"
+	"github.com/example/pqcscan/internal/webbff"
+	jose "github.com/go-jose/go-jose/v4"
+)
+
+func TestPostgresPQCScanWebLifecycle(t *testing.T) {
+	adminDSN := strings.TrimSpace(os.Getenv("PQC_POSTGRES_ADMIN_TEST_DSN"))
+	appDSN := strings.TrimSpace(os.Getenv("PQC_POSTGRES_APP_TEST_DSN"))
+	if adminDSN == "" || appDSN == "" {
+		t.Skip("set PostgreSQL integration DSNs")
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
+	defer cancel()
+	adminDB := openWebDB(t, ctx, adminDSN)
+	defer adminDB.Close()
+	if err := postgres.ApplyMigrations(ctx, adminDB); err != nil {
+		t.Fatal(err)
+	}
+	appDB := openWebDB(t, ctx, appDSN)
+	defer appDB.Close()
+	store, err := postgres.New(appDB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	organizationID := fmt.Sprintf("webapp-%d", time.Now().UnixNano())
+	defer cleanupWebOrganization(t, adminDB, organizationID)
+	if err := store.UpsertOrganization(ctx, postgres.Organization{ID: organizationID, Name: "Web Composition"}); err != nil {
+		t.Fatal(err)
+	}
+	asset := execution.AssetContext{ID: "payments-api", Name: "Payments API", Type: "repository", Platform: "GitHub",
+		Owner: execution.OwnerSnapshot{DirectoryID: "user-001", Name: "Alex Morgan", Email: "alex@example.test", Team: "Payments"}}
+	if err := store.UpsertAsset(ctx, organizationID, "admin-001", asset); err != nil {
+		t.Fatal(err)
+	}
+	registerWebEvidence(t, ctx, store, organizationID, asset.ID)
+
+	controlToken := strings.Repeat("c", 48)
+	authenticator, _ := controlplane.NewStaticAuthenticator([]controlplane.StaticCredential{{Token: controlToken, Principal: controlplane.Principal{
+		OrganizationID: organizationID, Subject: "admin-001", Type: controlplane.PrincipalUser, Roles: []string{controlplane.RoleOrganizationAdmin}}}})
+	control, err := controlplane.NewServer(controlplane.Config{Authenticator: authenticator, Store: store,
+		Compatibility: execution.CompatibilityPolicy{ResultSchemaVersions: []string{execution.ResultSchemaVersion}, ReportSchemaVersions: []string{engine.ReportSchemaVersion}, RunnerVersions: []string{app.Version}, MaxClockSkew: 30 * time.Second}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	controlServer := httptest.NewServer(control)
+	defer controlServer.Close()
+
+	idp := newSyntheticOIDC(t)
+	defer idp.Close()
+	webTLS := issueWebTLS(t)
+	staticRoot := strings.TrimSpace(os.Getenv("PQC_WEB_STATIC_TEST_DIR"))
+	indexMarker := "pqcscan-live-index"
+	if staticRoot == "" {
+		staticRoot = webStaticFixture(t)
+	} else if !filepath.IsAbs(staticRoot) || filepath.Clean(staticRoot) != staticRoot {
+		t.Fatal("PQC_WEB_STATIC_TEST_DIR must be one clean absolute path")
+	} else {
+		indexMarker = `id="root"`
+	}
+	listener, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	address := listener.Addr().String()
+	origin := "https://" + address
+	config := fileConfig{SchemaVersion: webConfigSchemaVersion, Mode: "evaluation", ListenAddress: address, PublicOrigin: origin,
+		Static: staticFileConfig{Directory: staticRoot, MaximumFiles: 32, MaximumFileBytes: 1 << 20, MaximumTotalBytes: 2 << 20},
+		TLS:    serverTLSFileConfig{CertificateFile: webTLS.certificate, PrivateKeyFile: webTLS.privateKey},
+		OIDC: oidcFileConfig{Issuer: idp.server.URL, AuthorizationEndpoint: idp.server.URL + "/authorize", TokenEndpoint: idp.server.URL + "/token", JWKSURI: idp.server.URL + "/jwks",
+			ClientID: "pqcscan-local", RedirectURI: origin + webbff.CallbackPath, Scopes: []string{"openid", "profile"}, SupportedSigningAlgorithms: []string{"RS256"},
+			AuthenticationStrength: "AAL2", ServerCAFile: idp.caFile, ServerName: "127.0.0.1", RequestTimeoutSeconds: 5},
+		ControlPlane: controlPlaneFileConfig{BaseURL: controlServer.URL, OrganizationID: organizationID, AllowPlaintextLoopback: true, RequestTimeoutSeconds: 5, MaximumBodyBytes: 2 << 20},
+		Governance:   governanceFileConfig{ProviderSubject: "provider-user-001", ApplicationSubject: "user-001", Roles: []string{"security-analyst"}, RevocationVersion: 1},
+		Session:      sessionFileConfig{IntentTTLSeconds: 300, IdleTTLSeconds: 1800, AbsoluteTTLSeconds: 28800, MaximumPendingIntents: 32, MaximumCustodyEntries: 32}}
+	secret, _ := webaccessSensitive("client-secret-evaluation")
+	bearer, _ := webaccessSensitive(controlToken)
+	runtime, err := buildRuntime(ctx, config, runtimeSecrets{PostgresDSN: appDSN, OIDCClientSecret: secret, ControlPlaneToken: bearer})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer runtime.Close()
+	server := &http.Server{Handler: runtime.handler, TLSConfig: runtime.tlsConfig}
+	serveErrors := make(chan error, 1)
+	go func() { serveErrors <- server.Serve(tlsListener(listener, runtime.tlsConfig)) }()
+	defer func() {
+		shutdown, stop := context.WithTimeout(context.Background(), 5*time.Second)
+		defer stop()
+		_ = server.Shutdown(shutdown)
+	}()
+
+	browserRoots := filepath.Join(t.TempDir(), "browser-roots.pem")
+	idpCertificate := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: idp.server.Certificate().Raw})
+	webCA, _ := os.ReadFile(webTLS.ca)
+	if err := os.WriteFile(browserRoots, append(webCA, idpCertificate...), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	browserTLS, err := transporttls.LoadRootClient(browserRoots, "127.0.0.1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	browserTransport, _ := transporttls.NewRootHTTPTransport(browserTLS)
+	jar, _ := cookiejar.New(nil)
+	browser := &http.Client{Transport: browserTransport, Timeout: 10 * time.Second, Jar: jar}
+	response, err := browser.Get(origin + webbff.LoginPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(response.Body)
+	response.Body.Close()
+	if response.StatusCode != http.StatusOK || !strings.Contains(string(body), indexMarker) || response.TLS == nil || response.TLS.Version != tls.VersionTLS13 ||
+		response.Header.Get("Cache-Control") != "no-store" || !strings.Contains(response.Header.Get("Content-Security-Policy"), "frame-ancestors 'none'") {
+		t.Fatalf("login flow status=%d body=%q", response.StatusCode, body)
+	}
+	for path, fragment := range map[string]string{"/auth/session": `"authenticated":true`, "/v1/dashboard/portfolio-summary": `"total_assets":1`, "/v1/dashboard/assets/payments-api": `"source_kind":"EXTERNAL_EVIDENCE_IMPORT"`} {
+		response, err = browser.Get(origin + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, _ = io.ReadAll(response.Body)
+		response.Body.Close()
+		if response.StatusCode != http.StatusOK || !strings.Contains(string(body), fragment) {
+			t.Fatalf("path=%s status=%d body=%s", path, response.StatusCode, body)
+		}
+	}
+	csrf := ""
+	webURL, _ := url.Parse(origin)
+	for _, cookie := range jar.Cookies(webURL) {
+		if cookie.Name == "__Host-pqcscan-csrf" {
+			csrf = cookie.Value
+		}
+	}
+	logout, _ := http.NewRequest(http.MethodPost, origin+webbff.LogoutPath, nil)
+	logout.Header.Set("Origin", origin)
+	logout.Header.Set("Sec-Fetch-Site", "same-origin")
+	logout.Header.Set("X-PQCScan-CSRF", csrf)
+	response, err = browser.Do(logout)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusNoContent {
+		t.Fatalf("logout status=%d", response.StatusCode)
+	}
+	response, err = browser.Get(origin + "/v1/dashboard/portfolio-summary")
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("revoked session status=%d", response.StatusCode)
+	}
+	qualifyInteractiveBrowser(t, ctx, adminDB, organizationID, origin)
+	select {
+	case err := <-serveErrors:
+		if err != nil && err != http.ErrServerClosed {
+			t.Fatal(err)
+		}
+	default:
+	}
+}
+
+// Helpers below are test-only and never become product identity or custody adapters.
+type syntheticOIDC struct {
+	server *httptest.Server
+	caFile string
+}
+
+func newSyntheticOIDC(t *testing.T) syntheticOIDC {
+	t.Helper()
+	key, _ := rsa.GenerateKey(rand.Reader, 2048)
+	signer, _ := jose.NewSigner(jose.SigningKey{Algorithm: jose.RS256, Key: key}, (&jose.SignerOptions{}).WithType("JWT").WithHeader("kid", "test-key"))
+	type grant struct{ nonce, challenge string }
+	grants := map[string]grant{}
+	var mutex sync.Mutex
+	var server *httptest.Server
+	server = httptest.NewTLSServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		writer.Header().Set("Content-Type", "application/json")
+		switch request.URL.Path {
+		case "/.well-known/openid-configuration":
+			_ = json.NewEncoder(writer).Encode(map[string]any{"issuer": server.URL, "authorization_endpoint": server.URL + "/authorize", "token_endpoint": server.URL + "/token", "jwks_uri": server.URL + "/jwks", "code_challenge_methods_supported": []string{"S256"}, "id_token_signing_alg_values_supported": []string{"RS256"}})
+		case "/jwks":
+			_ = json.NewEncoder(writer).Encode(jose.JSONWebKeySet{Keys: []jose.JSONWebKey{{Key: &key.PublicKey, KeyID: "test-key", Algorithm: "RS256", Use: "sig"}}})
+		case "/authorize":
+			query := request.URL.Query()
+			if query.Get("client_id") != "pqcscan-local" || query.Get("code_challenge_method") != "S256" || query.Get("state") == "" || query.Get("nonce") == "" || query.Get("code_challenge") == "" {
+				writer.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			code := "code-" + query.Get("state")[:16]
+			mutex.Lock()
+			grants[code] = grant{nonce: query.Get("nonce"), challenge: query.Get("code_challenge")}
+			mutex.Unlock()
+			redirect, _ := url.Parse(query.Get("redirect_uri"))
+			values := redirect.Query()
+			values.Set("code", code)
+			values.Set("state", query.Get("state"))
+			redirect.RawQuery = values.Encode()
+			http.Redirect(writer, request, redirect.String(), http.StatusSeeOther)
+		case "/token":
+			clientID, clientSecret, ok := request.BasicAuth()
+			if !ok || clientID != "pqcscan-local" || clientSecret != "client-secret-evaluation" || request.ParseForm() != nil {
+				writer.WriteHeader(http.StatusUnauthorized)
+				return
+			}
+			code := request.Form.Get("code")
+			mutex.Lock()
+			value, exists := grants[code]
+			delete(grants, code)
+			mutex.Unlock()
+			digest := sha256.Sum256([]byte(request.Form.Get("code_verifier")))
+			if !exists || request.Form.Get("grant_type") != "authorization_code" || base64.RawURLEncoding.EncodeToString(digest[:]) != value.challenge {
+				writer.WriteHeader(http.StatusUnauthorized)
+				return
+			}
+			now := time.Now().UTC()
+			claims, _ := json.Marshal(map[string]any{"iss": server.URL, "sub": "provider-user-001", "aud": "pqcscan-local", "exp": now.Add(time.Hour).Unix(), "iat": now.Unix(), "nonce": value.nonce, "sid": "synthetic-session"})
+			signed, _ := signer.Sign(claims)
+			compact, _ := signed.CompactSerialize()
+			_ = json.NewEncoder(writer).Encode(map[string]any{"access_token": "synthetic-access-token", "refresh_token": "synthetic-refresh-token", "token_type": "Bearer", "expires_in": 3600, "id_token": compact})
+		default:
+			writer.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	caFile := filepath.Join(t.TempDir(), "idp-ca.pem")
+	if err := os.WriteFile(caFile, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: server.Certificate().Raw}), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return syntheticOIDC{server: server, caFile: caFile}
+}
+
+func (provider syntheticOIDC) Close() { provider.server.Close() }
+
+type webTLSFixture struct{ ca, certificate, privateKey string }
+
+func issueWebTLS(t *testing.T) webTLSFixture {
+	t.Helper()
+	now := time.Now().UTC()
+	caKey, _ := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
+	caTemplate := &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "PQCScan Web Test CA"}, NotBefore: now.Add(-time.Minute), NotAfter: now.Add(time.Hour), IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign}
+	caDER, _ := x509.CreateCertificate(rand.Reader, caTemplate, caTemplate, &caKey.PublicKey, caKey)
+	ca, _ := x509.ParseCertificate(caDER)
+	serverKey, _ := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
+	serverTemplate := &x509.Certificate{SerialNumber: big.NewInt(2), Subject: pkix.Name{CommonName: "pqcscan-web"}, NotBefore: now.Add(-time.Minute), NotAfter: now.Add(time.Hour), KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}, IPAddresses: []net.IP{net.ParseIP("127.0.0.1")}}
+	serverDER, _ := x509.CreateCertificate(rand.Reader, serverTemplate, ca, &serverKey.PublicKey, caKey)
+	keyDER, _ := x509.MarshalPKCS8PrivateKey(serverKey)
+	directory := t.TempDir()
+	write := func(name string, body []byte, mode os.FileMode) string {
+		path := filepath.Join(directory, name)
+		if err := os.WriteFile(path, body, mode); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	return webTLSFixture{ca: write("ca.pem", pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: caDER}), 0o600),
+		certificate: write("web.pem", pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: serverDER}), 0o600),
+		privateKey:  write("web-key.pem", pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: keyDER}), 0o600)}
+}
+
+func webStaticFixture(t *testing.T) string {
+	t.Helper()
+	directory, _ := filepath.EvalSymlinks(t.TempDir())
+	if err := os.Mkdir(filepath.Join(directory, "assets"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(directory, "index.html"), []byte("<!doctype html><title>PQCScan</title><main>pqcscan-live-index</main>"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return directory
+}
+
+func registerWebEvidence(t *testing.T, ctx context.Context, store *postgres.Store, organizationID, assetID string) {
+	t.Helper()
+	payload := json.RawMessage(`{"version":"2.1.0","runs":[{"results":[{"ruleId":"rsa","properties":{"key_bits":1024}}]}]}`)
+	digest, _ := contentdigest.Compute(payload, contentdigest.DefaultAlgorithm)
+	gateway, _ := evidence.NewDefault()
+	batch, err := gateway.Normalize(ctx, evidence.Envelope{SchemaVersion: evidence.SchemaVersion, ImportID: "web-import", AssetID: assetID, Format: evidence.FormatSARIF,
+		Source: evidence.Source{Name: "Synthetic Scanner", Version: "1.0.0", IntegrationID: "web-integration"}, Target: evidence.Target{Kind: "repository", Identifier: "example/payments"}, CollectedAt: time.Now().UTC(), PayloadDigest: digest, Payload: payload})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.RegisterEvidenceImport(ctx, organizationID, "admin-001", batch); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func webaccessSensitive(value string) (webaccess.SensitiveValue, error) {
+	return webaccess.NewSensitiveValue(value)
+}
+
+func tlsListener(listener net.Listener, config *tls.Config) net.Listener {
+	return tls.NewListener(listener, config)
+}
+
+func openWebDB(t *testing.T, ctx context.Context, dsn string) *sql.DB {
+	t.Helper()
+	database, err := sql.Open("pgx", dsn)
+	if err != nil || database.PingContext(ctx) != nil {
+		t.Fatal("open web integration database")
+	}
+	return database
+}
+
+func cleanupWebOrganization(t *testing.T, database *sql.DB, organizationID string) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	for _, statement := range []string{"DELETE FROM web_sessions WHERE organization_id=$1", "DELETE FROM evidence_imports WHERE organization_id=$1", "DELETE FROM assets WHERE organization_id=$1", "DELETE FROM audit_events WHERE organization_id=$1", "DELETE FROM organizations WHERE id=$1"} {
+		_, _ = database.ExecContext(ctx, statement, organizationID)
+	}
+}
+
+func qualifyInteractiveBrowser(t *testing.T, ctx context.Context, database *sql.DB, organizationID, origin string) {
+	t.Helper()
+	binary := strings.TrimSpace(os.Getenv("PQC_WEB_BROWSER_BINARY"))
+	if binary == "" {
+		return
+	}
+	if !filepath.IsAbs(binary) || filepath.Clean(binary) != binary {
+		t.Fatal("PQC_WEB_BROWSER_BINARY must be one clean absolute path")
+	}
+	browserContext, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+	screenshot := filepath.Join(t.TempDir(), "authenticated-dashboard.png")
+	command := exec.CommandContext(browserContext, binary, "--headless=new", "--disable-gpu", "--ignore-certificate-errors", "--hide-scrollbars",
+		"--disable-background-networking", "--no-first-run", "--no-default-browser-check", "--user-data-dir="+t.TempDir(),
+		"--window-size=1440,1200", "--virtual-time-budget=8000", "--screenshot="+screenshot, origin+webbff.LoginPath)
+	command.Stdout = io.Discard
+	command.Stderr = io.Discard
+	if err := command.Start(); err != nil {
+		t.Fatal("start local browser qualification")
+	}
+	done := make(chan error, 1)
+	go func() { done <- command.Wait() }()
+	ticker := time.NewTicker(200 * time.Millisecond)
+	defer ticker.Stop()
+	qualified := false
+	for !qualified {
+		select {
+		case <-browserContext.Done():
+			_ = command.Process.Kill()
+			<-done
+			t.Fatal("local browser qualification deadline exceeded")
+		case <-done:
+			qualified = browserQualificationComplete(ctx, database, organizationID, screenshot)
+			if !qualified {
+				t.Fatal("local browser qualification exited before completion")
+			}
+		case <-ticker.C:
+			qualified = browserQualificationComplete(ctx, database, organizationID, screenshot)
+		}
+	}
+	if command.ProcessState == nil {
+		_ = command.Process.Kill()
+		<-done
+	}
+}
+
+func browserQualificationComplete(ctx context.Context, database *sql.DB, organizationID, screenshot string) bool {
+	info, err := os.Stat(screenshot)
+	if err != nil || !info.Mode().IsRegular() || info.Size() < 20<<10 || info.Size() > 4<<20 {
+		return false
+	}
+	var active int
+	return database.QueryRowContext(ctx, `SELECT count(*) FROM web_sessions WHERE organization_id=$1 AND state='ACTIVE'`, organizationID).Scan(&active) == nil && active == 1
+}

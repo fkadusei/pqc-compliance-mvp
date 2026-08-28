@@ -3,6 +3,7 @@ package governance_test
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -128,13 +129,17 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V73.html",
 		"docs/CURRENT_ARCHITECTURE_V74.html",
 		"docs/CURRENT_ARCHITECTURE_V75.html",
+		"docs/CURRENT_ARCHITECTURE_V76.html",
 		"docs/PQCSCAN_FRONTEND_ARCHITECTURE.html",
+		"docs/LOCAL_WEB_DASHBOARD.md",
 		"docs/openapi/dashboard-bff.openapi.json",
 		"docs/adr/0106-locked-frontend-workspace-and-contract-generation.md",
 		"docs/adr/0107-authenticated-dashboard-read-bridge.md",
 		"docs/adr/0108-bounded-enterprise-context-and-algorithm-inventory.md",
 		"docs/adr/0109-typed-cryptographic-parameters-and-real-scan-dashboard-qualification.md",
 		"docs/adr/0110-pinned-browser-accessibility-and-visual-harness.md",
+		"docs/adr/0111-matched-evaluation-web-listener-and-local-composition.md",
+		"docs/schema/pqcscan-web-config.schema.json",
 		"web/package.json",
 		"web/package-lock.json",
 		"web/tsconfig.json",
@@ -145,6 +150,11 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"web/playwright.config.ts",
 		"web/e2e/dashboard.spec.ts",
 		"scripts/test-frontend-browser-container.sh",
+		"cmd/pqcscan-web/main.go",
+		"cmd/pqcscan-web/config.go",
+		"internal/webapp/static.go",
+		"internal/webgovernance/static.go",
+		"configs/pqcscan-web.evaluation.example.json",
 		"web/packages/api-client/src/generated/schema.ts",
 		"web/packages/api-client/src/dashboard.ts",
 		"web/packages/api-client/src/validation.ts",
@@ -340,8 +350,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-049A` builds the pinned cloud-free Chromium",
-		"**Immediate next slice:** build `PQC-047A2`",
+		"**Current development edge:** `PQC-047A2` locally qualifies the real React build",
+		"**Immediate next slice:** build `PQC-047B`",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
@@ -350,9 +360,9 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	openAPI := readFile(t, root, "docs/openapi/dashboard-bff.openapi.json")
 	requireText(t, "docs/openapi/dashboard-bff.openapi.json", openAPI, `"version": "`+version+`"`)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V75.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V75.html", architecture,
-		"PQCScan Current Architecture V75", "Authoritative product data flow", "PQC-049A browser harness", "PQC-047A2",
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V76.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V76.html", architecture,
+		"PQCScan Current Architecture V76", "Authenticated local browser flow", "PQC-047A2 locally qualified", "PQC-047B",
 		"Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
@@ -402,7 +412,7 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"Authenticated GitHub repository collector runner with server-selected authority, exact broker redemption, provenance, bounded egress and immutable closed coverage",
 		"Retain approved live Vault/GitHub secret rotation, revocation, denial, HA and external audit-correlation evidence",
 		"Add authenticated enterprise provenance, findings, CBOM, history and relationship context",
-		"PQC-049A pinned Chromium, axe, request/storage/session-state",
+		"PQC-047A2 evaluation pqcscan-web TLS/OIDC/PKCE/PostgreSQL",
 		"Qualify approved production OIDC/SAML client authentication",
 		`[&quot;ArrowRight&quot;, &quot;ArrowLeft&quot;, &quot;Home&quot;, &quot;End&quot;]`,
 	)
@@ -420,7 +430,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V75.html",
+			"CURRENT_ARCHITECTURE_V76.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -633,6 +643,50 @@ func TestFrontendWorkspaceContract(t *testing.T) {
 	forbidText(t, "BFF dashboard read boundary", bffDashboard, "ReverseProxy", "Director func", "X-Organization-ID", "X-Roles")
 }
 
+func TestPQCScanWebCompositionContract(t *testing.T) {
+	root := repositoryRoot(t)
+	config := readFile(t, root, "cmd/pqcscan-web/config.go")
+	runtimeSource := readFile(t, root, "cmd/pqcscan-web/runtime.go") + readFile(t, root, "cmd/pqcscan-web/main.go")
+	requireText(t, "pqcscan-web config", config,
+		`webConfigSchemaVersion = "1.0.0"`, `Mode != string(webaccess.ModeEvaluation)`, `PQC_WEB_POSTGRES_DSN`,
+		`PQC_WEB_OIDC_CLIENT_SECRET`, `PQC_WEB_CONTROL_PLANE_BEARER`, `validateLoopbackListener`, `RedirectURI != config.PublicOrigin+webbff.CallbackPath`,
+	)
+	forbidText(t, "pqcscan-web config", config, `json:"client_secret"`, `json:"postgres_dsn"`, `json:"bearer"`)
+	requireText(t, "pqcscan-web runtime", runtimeSource,
+		"LoadBrowserServer", "LoadRootClient", "oidc.New", "postgres.New", "NewStaticEvaluationResolver", "NewEvaluationDashboardReader",
+		"webbff.New", "webapp.New", "GatewayDirectTLS", "tls.NewListener", "MaxHeaderBytes: 32 << 10",
+	)
+	static := readFile(t, root, "internal/webapp/static.go") + readFile(t, root, "internal/webapp/handler.go")
+	requireText(t, "internal/webapp", static,
+		"filepath.WalkDir", "symbolic links are forbidden", "file changed during read", "public, max-age=31536000, immutable",
+		"frame-ancestors 'none'", `strings.HasPrefix(request.URL.Path, "/auth/")`, `strings.HasPrefix(request.URL.Path, "/v1/")`,
+	)
+	governance := readFile(t, root, "internal/webgovernance/static.go")
+	requireText(t, "internal/webgovernance/static.go", governance,
+		"mode != webaccess.ModeEvaluation", "mapping.ProviderID", "mapping.Issuer", "mapping.ProviderSubject", "ResolveSession", "copyPrincipal",
+	)
+	bff := readFile(t, root, "internal/webbff/handler.go")
+	requireText(t, "internal/webbff/handler.go", bff, "handler.custody.Validate", "RevocationSecurity", "closeInvalidSession")
+	schema := []byte(readFile(t, root, "docs/schema/pqcscan-web-config.schema.json"))
+	if !json.Valid(schema) {
+		t.Fatal("pqcscan-web configuration schema is invalid JSON")
+	}
+	requireText(t, "docs/schema/pqcscan-web-config.schema.json", string(schema),
+		`"additionalProperties": false`, `"mode": { "const": "evaluation" }`, `"supported_signing_algorithms"`, `"private_key_file"`)
+	forbidText(t, "docs/schema/pqcscan-web-config.schema.json", string(schema), "client_secret", "postgres_dsn", "control_plane_bearer")
+	example := readFile(t, root, "configs/pqcscan-web.evaluation.example.json")
+	forbidText(t, "configs/pqcscan-web.evaluation.example.json", example, "client_secret", "postgres_dsn", "bearer")
+	integration := readFile(t, root, "cmd/pqcscan-web/postgres_integration_test.go")
+	requireText(t, "cmd/pqcscan-web/postgres_integration_test.go", integration,
+		"TestPostgresPQCScanWebLifecycle", "code_challenge_method", "__Host-pqcscan-csrf", "local browser qualification", "state='ACTIVE'",
+	)
+	makefile := readFile(t, root, "Makefile")
+	requireText(t, "Makefile", makefile, "build-web", "test-web-composition", "test-local-web-browser", "PostgresPQCScanWebLifecycle")
+	runbook := readFile(t, root, "docs/LOCAL_WEB_DASHBOARD.md")
+	requireText(t, "docs/LOCAL_WEB_DASHBOARD.md", runbook,
+		"does not provide a development login", "PQC_WEB_POSTGRES_DSN", "PQC_WEB_OIDC_CLIENT_SECRET", "PQC_WEB_CONTROL_PLANE_BEARER", "make test-local-web-browser")
+}
+
 func TestVaultWebhookCustodyDocumentationContract(t *testing.T) {
 	root := repositoryRoot(t)
 	adr := readFile(t, root, "docs/adr/0088-vault-kv-v2-webhook-secret-custody.md")
@@ -832,7 +886,7 @@ func TestAWSKMSGitHubAppSigningDocumentationContract(t *testing.T) {
 		"Portable frontend and server-session architecture", "React 19.2", "TypeScript 6.0", "Vite 8.1",
 		"Node.js is absent from the production runtime", "pqcscan-web", "SessionTokenCustody",
 		"OIDC-native", "API-gateway compatible and gateway-neutral", "OpenAPI means the vendor-neutral",
-		"no service worker", "Runtime remote modules", "WCAG 2.2 AA", "No production live-tenant frontend, deployable BFF executable/image",
+		"no service worker", "Runtime remote modules", "WCAG 2.2 AA", "No production live-tenant frontend, signed BFF image",
 	)
 	frontendBFFADR := readFile(t, root, "docs/adr/0105-first-oidc-bff-and-evaluation-custody.md")
 	requireText(t, "docs/adr/0105-first-oidc-bff-and-evaluation-custody.md", frontendBFFADR,
@@ -865,12 +919,17 @@ func TestAWSKMSGitHubAppSigningDocumentationContract(t *testing.T) {
 		"sha256:9bd26ad900bb5e0f4dee75839e957a89ae89c2b7ab1e76050e559790e946b948",
 		"--network none", "read-only repository mount", "not WCAG 2.2 AA conformance", "No report/API schema",
 	)
+	frontendCompositionADR := readFile(t, root, "docs/adr/0111-matched-evaluation-web-listener-and-local-composition.md")
+	requireText(t, "docs/adr/0111-matched-evaluation-web-listener-and-local-composition.md", frontendCompositionADR,
+		"Matched evaluation web listener and authenticated local composition", "mode: evaluation", "Secret bodies are never permitted in JSON",
+		"Unknown `/auth` or `/v1` paths never fall through", "without an authentication bypass", "No database migration",
+	)
 	frontendArchitecture := readFile(t, root, "docs/PQCSCAN_FRONTEND_ARCHITECTURE.html")
 	requireText(t, "docs/PQCSCAN_FRONTEND_ARCHITECTURE.html", frontendArchitecture,
-		"PQCScan frontend architecture", "ADRs 0104–0110 accepted", "End-to-end browser data flow",
+		"PQCScan frontend architecture", "ADRs 0104–0111 accepted", "End-to-end browser data flow",
 		"Architecture status legend", "Legend colors describe architecture implementation status, not RED/YELLOW/GREEN cryptographic posture",
 		"Gateway-neutral deployment contract", "Identity, session and token custody", "Replaceable module structure",
-		"One codebase, multiple deployment profiles", "PQC-047A1 locally qualified", "PQC-049A browser harness built", "No AI-provider dependency",
+		"One codebase, multiple deployment profiles", "PQC-047A2 locally qualified", "PQC-049A browser harness built", "No AI-provider dependency",
 	)
 	if strings.Contains(strings.ToLower(frontendArchitecture), "production ready") {
 		t.Error("frontend architecture must not overclaim production readiness")

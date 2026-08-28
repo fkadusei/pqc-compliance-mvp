@@ -84,6 +84,29 @@ func (store *Store) Load(ctx context.Context, authority webaccess.CustodyAuthori
 	return value.bundle.DefensiveCopy(), nil
 }
 
+func (store *Store) Validate(ctx context.Context, authority webaccess.CustodyAuthority, reference webaccess.CustodyReference) error {
+	if err := ctx.Err(); err != nil {
+		return webaccess.ErrUnavailable
+	}
+	if webaccess.ValidateCustodyAuthority(authority) != nil || webaccess.ValidateCustodyReference(reference) != nil || reference.Adapter != AdapterName {
+		return webaccess.ErrInvalidContract
+	}
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	value, exists := store.references[reference.Value]
+	if !exists {
+		return webaccess.ErrNotFound
+	}
+	if value.authority != authority {
+		return webaccess.ErrForbidden
+	}
+	if !value.bundle.ExpiresAt.After(store.now().UTC()) {
+		delete(store.references, reference.Value)
+		return webaccess.ErrUnauthenticated
+	}
+	return nil
+}
+
 func (store *Store) Delete(ctx context.Context, authority webaccess.CustodyAuthority, reference webaccess.CustodyReference) error {
 	if err := ctx.Err(); err != nil {
 		return webaccess.ErrUnavailable

@@ -317,6 +317,7 @@ func ValidateCustodyReference(reference CustodyReference) error {
 type TokenCustody interface {
 	Descriptor() AdapterDescriptor
 	Store(context.Context, CustodyAuthority, TokenBundle) (CustodyReference, error)
+	Validate(context.Context, CustodyAuthority, CustodyReference) error
 	Load(context.Context, CustodyAuthority, CustodyReference) (TokenBundle, error)
 	Delete(context.Context, CustodyAuthority, CustodyReference) error
 }

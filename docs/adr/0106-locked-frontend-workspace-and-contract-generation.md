@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted and built for `PQC-045A`. The workspace, synthetic overview, generated API types, accessible primitives, Storybook catalog and cloud-free tests are built. ADR 0107 extends this foundation through mock/live repositories and a locally qualified evaluation BFF/control-plane/PostgreSQL read path; ADR 0110 adds the first pinned synthetic Chromium/axe/request/visual harness. The browser application remains evaluation-only because no deployable matched BFF, approved identity/delegation profile or complete browser/manual-accessibility qualification exists.
+Accepted and built for `PQC-045A`. The workspace, synthetic overview, generated API types, accessible primitives, Storybook catalog and cloud-free tests are built. ADR 0107 extends this foundation through authenticated reads; ADR 0110 adds the pinned browser harness; ADR 0111 locally composes the real build with evaluation `pqcscan-web`. The application remains evaluation-only because no signed production BFF artifact, approved identity/delegation/custody profile or complete browser/manual-accessibility qualification exists.
 
 ## Context
 

@@ -1,5 +1,26 @@
 # Validation Record
 
+## Version 0.50.0 authenticated local web composition — 2026-08-28
+
+`PQC-047A2` and ADR 0111 add the evaluation-only `pqcscan-web` composition. No report/dashboard DTO or database migration, scan/collector/remediation authority, posture/provenance rule or production identity/custody adapter changed. Browser-facing TLS is registered as the replaceable deployment profile `browser-tls13-x509-v1`.
+
+Passed focused evidence:
+
+- `make test-web-composition` performed an exact frontend install/build, loaded the real Vite output through the bounded static snapshot, served every exact asset with immutable policy and passed static traversal/symlink/TOCTOU/media/CSP/cache, BFF/API route-separation, readiness, static-governance and strict command configuration tests.
+- Unit/adversarial tests reject production selection of evaluation composition, non-loopback listen, redirect substitution, unsigned ID-token algorithms, unsorted role authority, remote plaintext control plane, duplicate/wrong identity mappings, missing dependencies, probe mutation, unsafe static roots/files and substituted browser TLS certificate name/purpose.
+- `make postgres-migrate` reported current migrations. The complete serial `make postgres-test` suite passed, including `TestPostgresPQCScanWebLifecycle` in 1.26 seconds alongside all existing control-plane/dashboard/session/discovery lifecycles.
+- The full local web lifecycle used a test-only TLS OIDC issuer but the real OIDC adapter: exact discovery/endpoints/JWKS, client authentication, authorization code, PKCE S256, one-time code, RS256 ID token, issuer/audience/nonce/time verification and bounded access/refresh token response. No session row or cookie was fabricated.
+- The lifecycle served TLS 1.3 with an exact current server-auth certificate, established Secure `__Host-` login/session/CSRF cookies, mapped only the exact authenticated provider subject to operator governance, persisted safe session metadata under forced RLS, read imported partial evidence through the exact BFF/control-plane path, completed CSRF logout and denied the revoked session.
+- The opt-in Chrome gate built/executed the real React bundle through `/auth/login`, required a bounded rendered screenshot and verified exactly one browser-created active PostgreSQL session. Chrome process completion is bounded to 20 seconds and explicitly terminated/reaped after authoritative screenshot/session signals.
+- Composition review exposed an older session weakness: PostgreSQL/governance could authorize a cookie after in-memory token custody was lost on restart. `Handler.authenticate` now calls exact-authority custody `Validate` on every authenticated request without copying token bodies; missing, expired or unavailable custody revokes and denies the session. Focused BFF tests prove the stored session becomes revoked.
+- `transporttls.LoadBrowserServer` requires TLS 1.3, exact host, current validity and server-auth purpose with no browser client certificate. `LoadRootClient`/`NewRootHTTPTransport` provide no-proxy exact-root OIDC/control-plane transport. Private-key PEM is bounded, permission-checked, parsed only inside TLS custody and zeroed after loading.
+
+Closeout gates passed: `make test-governance`, `make test-local`, `make test-platform-builds`, `go vet ./...`, `go mod tidy -diff` and `git diff --check`. The pinned PQC-049A browser suite remains green with nine Chromium tests and zero visual differences.
+
+Limitations remain explicit: interactive use requires an operator-supplied real OIDC provider and trusted browser CA; PQCScan ships no credential-free local identity provider. The three evaluation secrets use fixed process-environment boundaries; token custody is memory-only and sessions intentionally fail after custody loss. Production delegated identity, durable KMS/HSM/Vault token custody, trusted proxy/gateway, embedded signed assets, compatibility/upgrade closure, HA/recovery, supported browsers and live OIDC/SAML qualification remain open.
+
+This supports a **locally qualified evaluation web composition** claim only, not production qualification.
+
 ## Version 0.49.0 pinned browser, accessibility and visual harness — 2026-08-27
 
 `PQC-049A` and ADR 0110 add a test-only browser boundary. No report/API schema, database migration, posture/provenance rule, product cryptographic profile, tenant/role authority, credential path, provider integration or production runtime changed. Playwright, axe and the browser image remain development/CI inputs and are absent from the production dependency/artifact boundary.

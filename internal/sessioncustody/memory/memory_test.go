@@ -24,8 +24,14 @@ func TestEvaluationCustodyBindsAuthorityBoundsCapacityAndDeletes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := store.Validate(t.Context(), authority, reference); err != nil {
+		t.Fatalf("validate error=%v", err)
+	}
 	other := authority
 	other.OrganizationID = "org-002"
+	if err := store.Validate(t.Context(), other, reference); !errors.Is(err, webaccess.ErrForbidden) {
+		t.Fatalf("cross-authority validate error=%v", err)
+	}
 	if _, err := store.Load(t.Context(), other, reference); !errors.Is(err, webaccess.ErrForbidden) {
 		t.Fatalf("cross-authority load error=%v", err)
 	}
@@ -55,8 +61,11 @@ func TestEvaluationCustodyExpiresClosedAndProductionSelectionRejectsIt(t *testin
 		t.Fatal(err)
 	}
 	now = now.Add(time.Minute)
-	if _, err := store.Load(t.Context(), authority, reference); !errors.Is(err, webaccess.ErrUnauthenticated) {
-		t.Fatalf("expired load error=%v", err)
+	if err := store.Validate(t.Context(), authority, reference); !errors.Is(err, webaccess.ErrUnauthenticated) {
+		t.Fatalf("expired validate error=%v", err)
+	}
+	if _, err := store.Load(t.Context(), authority, reference); !errors.Is(err, webaccess.ErrNotFound) {
+		t.Fatalf("expired reference retained after validation: %v", err)
 	}
 	if _, err := webaccess.SelectTokenCustody(AdapterName, webaccess.ModeProduction, []webaccess.TokenCustody{store}); !errors.Is(err, webaccess.ErrUnavailable) {
 		t.Fatalf("production selected evaluation custody: %v", err)
