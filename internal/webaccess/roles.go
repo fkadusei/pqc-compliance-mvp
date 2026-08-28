@@ -19,6 +19,8 @@ const (
 	CapabilityPortfolioRead         Capability = "portfolio-read"
 	CapabilityAssetRead             Capability = "asset-read"
 	CapabilityTechnicalEvidenceRead Capability = "technical-evidence-read"
+	CapabilityEvidenceHistoryRead   Capability = "evidence-history-read"
+	CapabilityRelationshipRead      Capability = "relationship-read"
 	CapabilityAuditRead             Capability = "audit-read"
 	CapabilityOrganizationGovern    Capability = "organization-govern"
 	CapabilityPolicyGovern          Capability = "policy-govern"
@@ -44,19 +46,22 @@ type Permission struct {
 var rolePermissions = map[Role]map[Capability]ResourceScope{
 	RoleOrganizationAdministrator: {
 		CapabilityPortfolioRead: ScopeOrganization, CapabilityAssetRead: ScopeOrganization,
-		CapabilityTechnicalEvidenceRead: ScopeOrganization, CapabilityAuditRead: ScopeOrganization,
+		CapabilityTechnicalEvidenceRead: ScopeOrganization, CapabilityEvidenceHistoryRead: ScopeOrganization,
+		CapabilityRelationshipRead: ScopeOrganization, CapabilityAuditRead: ScopeOrganization,
 		CapabilityOrganizationGovern: ScopeOrganization, CapabilityPolicyGovern: ScopeOrganization,
 		CapabilityScanOperate: ScopeOrganization, CapabilityAssignedAssetRead: ScopeOrganization,
 		CapabilityExecutiveSummaryRead: ScopeOrganization,
 	},
 	RoleSecurityAnalyst: {
 		CapabilityPortfolioRead: ScopeOrganization, CapabilityAssetRead: ScopeOrganization,
-		CapabilityTechnicalEvidenceRead: ScopeOrganization, CapabilityAuditRead: ScopeMinimized,
+		CapabilityTechnicalEvidenceRead: ScopeOrganization, CapabilityEvidenceHistoryRead: ScopeOrganization,
+		CapabilityRelationshipRead: ScopeOrganization, CapabilityAuditRead: ScopeMinimized,
 		CapabilityExecutiveSummaryRead: ScopeOrganization,
 	},
 	RoleAuditor: {
 		CapabilityPortfolioRead: ScopeOrganization, CapabilityAssetRead: ScopeOrganization,
-		CapabilityTechnicalEvidenceRead: ScopeMinimized, CapabilityAuditRead: ScopeOrganization,
+		CapabilityTechnicalEvidenceRead: ScopeMinimized, CapabilityEvidenceHistoryRead: ScopeMinimized,
+		CapabilityAuditRead:            ScopeOrganization,
 		CapabilityExecutiveSummaryRead: ScopeOrganization,
 	},
 	RoleAssetOwner: {

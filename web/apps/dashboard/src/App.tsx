@@ -6,6 +6,8 @@ import { ActionButton } from "@pqcscan/ui";
 import { DashboardRepositoryProvider } from "./data/DashboardContext";
 import { formatTime } from "./data/format";
 import { AssetDetailPage } from "./pages/AssetDetailPage";
+import { AssetHistoryPage } from "./pages/AssetHistoryPage";
+import { AssetRelationshipsPage } from "./pages/AssetRelationshipsPage";
 import { OverviewPage } from "./pages/OverviewPage";
 import { ErrorState, LoadingState, NotFoundState, SessionExpiredState } from "./pages/PageState";
 import styles from "./App.module.css";
@@ -51,7 +53,7 @@ function AuthenticatedShell({ session, repository, initialTheme }: { readonly se
           <span className={styles.avatar} aria-label={`Signed in as ${session.subject}`}>{initials}</span>
         </div>
       </header>
-      <main id="main-content" className={styles.main} tabIndex={-1}><Routes><Route path="/" element={<OverviewPage />} /><Route path="/assets" element={<OverviewPage />} /><Route path="/assets/:assetId" element={<AssetDetailPage />} /><Route path="*" element={<NotFoundState />} /></Routes></main>
+      <main id="main-content" className={styles.main} tabIndex={-1}><Routes><Route path="/" element={<OverviewPage />} /><Route path="/assets" element={<OverviewPage />} /><Route path="/assets/:assetId" element={<AssetDetailPage />} /><Route path="/assets/:assetId/history" element={<AssetHistoryPage />} /><Route path="/assets/:assetId/relationships" element={<AssetRelationshipsPage />} /><Route path="*" element={<NotFoundState />} /></Routes></main>
     </div>
   </div>;
 }

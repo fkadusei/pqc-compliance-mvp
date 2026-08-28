@@ -5,6 +5,10 @@ type BrowserSession = components["schemas"]["SessionSummary"];
 type PortfolioSummary = components["schemas"]["PortfolioSummary"];
 type AssetPage = components["schemas"]["dashboard-asset-page.schema"];
 type AssetDetail = components["schemas"]["dashboard-asset-detail.schema"];
+type AssetHistory = components["schemas"]["dashboard-history-page.schema"];
+type EvidenceHistoryEntry = AssetHistory["entries"][number];
+type EvidenceComparison = components["schemas"]["dashboard-evidence-comparison.schema"];
+type RelationshipPage = components["schemas"]["dashboard-relationship-page.schema"];
 
 const identifier = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$/u;
 const assetIdentifier = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/u;
@@ -64,6 +68,87 @@ export function parseAssetDetail(value: unknown): AssetDetail {
   const withContext = object.enterprise_context === undefined ? base : { ...base, enterprise_context: parseEnterpriseContext(object.enterprise_context, object.snapshot_at) };
   if (object.latest_evidence === undefined) return withContext;
   return { ...withContext, latest_evidence: parseDetailEvidence(object.latest_evidence) };
+}
+
+export function parseAssetHistory(value: unknown): AssetHistory {
+  const object = strictObject(value, ["schema_version", "snapshot_at", "asset_id", "total", "truncated", "entries"], ["next_cursor"]);
+  if (object.schema_version !== "1.0.0" || !dateTime(object.snapshot_at) || !assetID(object.asset_id) || !count(object.total) ||
+    typeof object.truncated !== "boolean" || !Array.isArray(object.entries) || object.entries.length > 100 || object.entries.length > object.total ||
+    (object.next_cursor !== undefined && !boundedString(object.next_cursor, 1, 2048)) || (object.next_cursor !== undefined) !== object.truncated) fail();
+  const entries = object.entries.map(parseEvidenceHistoryEntry);
+  for (let index = 1; index < entries.length; index += 1) {
+    const previous = entries[index - 1]!;
+    const current = entries[index]!;
+    if (compareHistoryEntry(previous, current) >= 0) fail();
+  }
+  const base: AssetHistory = { schema_version: "1.0.0", snapshot_at: object.snapshot_at, asset_id: object.asset_id,
+    total: object.total, truncated: object.truncated, entries };
+  return object.next_cursor === undefined ? base : { ...base, next_cursor: object.next_cursor };
+}
+
+export function parseEvidenceComparison(value: unknown): EvidenceComparison {
+  const object = strictObject(value, ["schema_version", "asset_id", "baseline", "current", "acquisition_equivalent", "pqc_changed", "classical_changed", "standards_changed"], ["non_equivalence_reason"]);
+  if (object.schema_version !== "1.0.0" || !assetID(object.asset_id) || typeof object.acquisition_equivalent !== "boolean" ||
+    typeof object.pqc_changed !== "boolean" || typeof object.classical_changed !== "boolean" || typeof object.standards_changed !== "boolean") fail();
+  const baseline = parseEvidenceHistoryEntry(object.baseline);
+  const current = parseEvidenceHistoryEntry(object.current);
+  const equivalent = baseline.source_kind === current.source_kind;
+  if (Date.parse(baseline.observed_at) > Date.parse(current.observed_at) || object.acquisition_equivalent !== equivalent ||
+    (equivalent && object.non_equivalence_reason !== undefined) || (!equivalent && object.non_equivalence_reason !== "NON_EQUIVALENT_ACQUISITION") ||
+    object.pqc_changed !== (baseline.pqc_status !== current.pqc_status) ||
+    object.classical_changed !== (baseline.classical_status !== current.classical_status) ||
+    object.standards_changed !== (baseline.standards_status !== current.standards_status)) fail();
+  const base = { schema_version: "1.0.0" as const, asset_id: object.asset_id, baseline, current,
+    acquisition_equivalent: object.acquisition_equivalent, pqc_changed: object.pqc_changed,
+    classical_changed: object.classical_changed, standards_changed: object.standards_changed };
+  return (object.non_equivalence_reason === undefined ? base : { ...base, non_equivalence_reason: "NON_EQUIVALENT_ACQUISITION" as const });
+}
+
+export function parseRelationshipPage(value: unknown): RelationshipPage {
+  const object = strictObject(value, ["schema_version", "snapshot_at", "asset_id", "total", "truncated", "items"], ["next_cursor"]);
+  if (object.schema_version !== "1.0.0" || !dateTime(object.snapshot_at) || !assetID(object.asset_id) || !count(object.total) ||
+    typeof object.truncated !== "boolean" || !Array.isArray(object.items) || object.items.length > 100 || object.items.length > object.total ||
+    (object.next_cursor !== undefined && !boundedString(object.next_cursor, 1, 2048)) || (object.next_cursor !== undefined) !== object.truncated) fail();
+  const items = object.items.map((candidate) => {
+    const item = strictObject(candidate, ["id", "version", "direction", "type_id", "label", "related_asset_id", "related_asset_name", "related_asset_type", "provenance_kind", "provenance_confidence", "valid_from"], ["valid_until"]);
+    if (!boundedIdentifier(item.id, 128) || !positiveInteger(item.version, Number.MAX_SAFE_INTEGER) || !oneOf(item.direction, ["OUTBOUND", "INBOUND"]) ||
+      !boundedIdentifier(item.type_id, 64) || !boundedString(item.label, 1, 128) || !assetID(item.related_asset_id) ||
+      item.related_asset_id === object.asset_id || !boundedString(item.related_asset_name, 1, 256) || !oneOf(item.related_asset_type, ["repository", "tls-endpoint"]) ||
+      !oneOf(item.provenance_kind, ["manual", "import"]) || !oneOf(item.provenance_confidence, ["declared", "verified"]) || !dateTime(item.valid_from) ||
+      Date.parse(item.valid_from as string) > Date.parse(object.snapshot_at as string)) fail();
+    if (item.valid_until !== undefined) {
+      if (!dateTime(item.valid_until) || Date.parse(item.valid_until as string) <= Date.parse(object.snapshot_at as string)) fail();
+    }
+    const base = { id: item.id, version: item.version, direction: item.direction, type_id: item.type_id, label: item.label,
+      related_asset_id: item.related_asset_id, related_asset_name: item.related_asset_name, related_asset_type: item.related_asset_type,
+      provenance_kind: item.provenance_kind, provenance_confidence: item.provenance_confidence, valid_from: item.valid_from };
+    return item.valid_until === undefined ? base : { ...base, valid_until: item.valid_until };
+  });
+  for (let index = 1; index < items.length; index += 1) {
+    const previous = items[index - 1]!;
+    const current = items[index]!;
+    if (previous.type_id > current.type_id || (previous.type_id === current.type_id && previous.id >= current.id)) fail();
+  }
+  const base: RelationshipPage = { schema_version: "1.0.0", snapshot_at: object.snapshot_at, asset_id: object.asset_id,
+    total: object.total, truncated: object.truncated, items: items as RelationshipPage["items"] };
+  return object.next_cursor === undefined ? base : { ...base, next_cursor: object.next_cursor };
+}
+
+function parseEvidenceHistoryEntry(value: unknown): EvidenceHistoryEntry {
+  const object = strictObject(value, ["source_kind", "evidence_id", "observed_at", "trust", "visibility", "pqc_status", "classical_status", "standards_status"]);
+  const summary = parseEvidenceSummary({ source_kind: object.source_kind, observed_at: object.observed_at, trust: object.trust, visibility: object.visibility,
+    pqc_status: object.pqc_status, classical_status: object.classical_status, standards_status: object.standards_status });
+  if (!boundedIdentifier(object.evidence_id, 128)) fail();
+  return { ...summary, evidence_id: object.evidence_id };
+}
+
+function compareHistoryEntry(left: EvidenceHistoryEntry, right: EvidenceHistoryEntry): number {
+  const leftTime = Date.parse(left.observed_at);
+  const rightTime = Date.parse(right.observed_at);
+  if (leftTime !== rightTime) return rightTime - leftTime;
+  if (left.source_kind !== right.source_kind) return left.source_kind > right.source_kind ? -1 : 1;
+  if (left.evidence_id !== right.evidence_id) return left.evidence_id > right.evidence_id ? -1 : 1;
+  return 0;
 }
 
 function parseAssetItem(value: unknown): AssetPage["items"][number] {

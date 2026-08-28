@@ -19,8 +19,11 @@ import (
 
 	"github.com/cloudflare/circl/sign/mldsa/mldsa65"
 	"github.com/example/pqcscan/internal/app"
+	"github.com/example/pqcscan/internal/assetgraph"
+	"github.com/example/pqcscan/internal/contentdigest"
 	"github.com/example/pqcscan/internal/controlplane"
 	"github.com/example/pqcscan/internal/engine"
+	"github.com/example/pqcscan/internal/evidence"
 	"github.com/example/pqcscan/internal/execution"
 	"github.com/example/pqcscan/internal/model"
 	"github.com/example/pqcscan/internal/storage/postgres"
@@ -59,6 +62,7 @@ func TestPostgresOIDCBFFLifecycle(t *testing.T) {
 	}
 	now := time.Now().UTC().Truncate(time.Millisecond)
 	acceptRealScannedDashboardResult(t, ctx, store, organizationID, asset, now)
+	seedDashboardHistoryAndRelationship(t, ctx, store, organizationID, asset, now)
 	adminToken := strings.Repeat("a", 40)
 	authenticator, err := controlplane.NewStaticAuthenticator([]controlplane.StaticCredential{{Token: adminToken, Principal: controlplane.Principal{
 		OrganizationID: organizationID, Subject: "admin-001", Type: controlplane.PrincipalUser, Roles: []string{controlplane.RoleOrganizationAdmin},
@@ -66,7 +70,7 @@ func TestPostgresOIDCBFFLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	controlPlane, err := controlplane.NewServer(controlplane.Config{Authenticator: authenticator, Store: store, Clock: func() time.Time { return now },
+	controlPlane, err := controlplane.NewServer(controlplane.Config{Authenticator: authenticator, Store: store, Clock: func() time.Time { return now.Add(3 * time.Minute) },
 		Compatibility: execution.CompatibilityPolicy{ResultSchemaVersions: []string{execution.ResultSchemaVersion}, ReportSchemaVersions: []string{engine.ReportSchemaVersion}, RunnerVersions: []string{app.Version}, MaxClockSkew: 30 * time.Second}})
 	if err != nil {
 		t.Fatal(err)
@@ -101,8 +105,11 @@ func TestPostgresOIDCBFFLifecycle(t *testing.T) {
 		detailFragment = `"source_kind":"NATIVE_SIGNED_SCAN"`
 	}
 	for path, fragment := range map[string]string{
-		"/v1/dashboard/portfolio-summary":   `"total_assets":1`,
-		"/v1/dashboard/assets/payments-api": detailFragment,
+		"/v1/dashboard/portfolio-summary":                    `"total_assets":2`,
+		"/v1/dashboard/assets/payments-api":                  detailFragment,
+		"/v1/dashboard/assets/payments-api/history?limit=20": `"total":2`,
+		"/v1/dashboard/assets/payments-api/history/compare?baseline_kind=EXTERNAL_EVIDENCE_IMPORT&baseline_id=dashboard-import-001&current_kind=NATIVE_SIGNED_SCAN&current_id=dashboard-real-scan": `"non_equivalence_reason":"NON_EQUIVALENT_ACQUISITION"`,
+		"/v1/dashboard/assets/payments-api/relationships?limit=20": `"related_asset_id":"identity-service"`,
 	} {
 		request, _ := http.NewRequest(http.MethodGet, harness.server.URL+path, nil)
 		request.AddCookie(sessionCookie)
@@ -139,6 +146,42 @@ func TestPostgresOIDCBFFLifecycle(t *testing.T) {
 	response.Body.Close()
 	if response.StatusCode != http.StatusNoContent {
 		t.Fatalf("logout status=%d", response.StatusCode)
+	}
+}
+
+func seedDashboardHistoryAndRelationship(t *testing.T, ctx context.Context, store *postgres.Store, organizationID string, asset execution.AssetContext, now time.Time) {
+	t.Helper()
+	identity := execution.AssetContext{ID: "identity-service", Name: "Identity Service", Type: "repository", Platform: "GitHub",
+		Owner: execution.OwnerSnapshot{DirectoryID: "user-003", Name: "Jordan Lee", Email: "jordan@example.com", Team: "Identity"}}
+	if err := store.UpsertAsset(ctx, organizationID, "admin-001", identity); err != nil {
+		t.Fatal(err)
+	}
+	relationship := assetgraph.Relationship{SchemaVersion: assetgraph.SchemaVersion, ID: "payments-calls-identity", Version: 1,
+		SourceAssetID: asset.ID, TargetAssetID: identity.ID, TypeID: "calls",
+		Attributes: map[string]any{},
+		Provenance: assetgraph.Provenance{Kind: "manual", SourceID: "admin-001", ObservedAt: now.Add(-2 * time.Hour), Confidence: "verified"},
+		ValidFrom:  now.Add(-2 * time.Hour)}
+	if _, err := store.RegisterAssetRelationship(ctx, organizationID, "admin-001", relationship); err != nil {
+		t.Fatal(err)
+	}
+	payload := []byte(`{"version":"2.1.0","runs":[{"results":[{"ruleId":"rsa","properties":{"key_bits":1024}}]}]}`)
+	digest, err := contentdigest.Compute(payload, contentdigest.DefaultAlgorithm)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gateway, err := evidence.NewDefault()
+	if err != nil {
+		t.Fatal(err)
+	}
+	batch, err := gateway.Normalize(ctx, evidence.Envelope{SchemaVersion: evidence.SchemaVersion, ImportID: "dashboard-import-001", AssetID: asset.ID,
+		Format: evidence.FormatSARIF, Source: evidence.Source{Name: "Synthetic Qualification Import", Version: "1.0.0", IntegrationID: "qualification-import"},
+		Target: evidence.Target{Kind: "repository", Identifier: "qualification/payments", Revision: "baseline"}, CollectedAt: now.Add(-time.Hour),
+		PayloadDigest: digest, Payload: payload})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.RegisterEvidenceImport(ctx, organizationID, "admin-001", batch); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -282,6 +325,8 @@ func cleanupOrganization(t *testing.T, db *sql.DB, organizationID string) {
 		`DELETE FROM scan_jobs WHERE organization_id=$1`,
 		`DELETE FROM runner_keys WHERE organization_id=$1`,
 		`DELETE FROM web_sessions WHERE organization_id=$1`,
+		`DELETE FROM evidence_imports WHERE organization_id=$1`,
+		`DELETE FROM asset_relationships WHERE organization_id=$1`,
 		`DELETE FROM assets WHERE organization_id=$1`,
 		`DELETE FROM audit_events WHERE organization_id=$1`,
 		`DELETE FROM organizations WHERE id=$1`,

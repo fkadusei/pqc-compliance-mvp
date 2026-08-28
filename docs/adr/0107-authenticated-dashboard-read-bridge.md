@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted and built for `PQC-045B`. The exact evaluation path is locally qualified from a browser-shaped session through the Go BFF, static organization-bound upstream credential, real authenticated control-plane API and forced-RLS PostgreSQL. Production delegated service identity, approved OIDC/custody, deployable matched web packaging and complete browser qualification remain open.
+Accepted and built for `PQC-045B`. The exact evaluation path is locally qualified from a browser-shaped session through the Go BFF, static organization-bound upstream credential, real authenticated control-plane API and forced-RLS PostgreSQL. ADR 0112 later expands the closed read allowlist from three to six operations without changing this initial bridge decision. Production delegated service identity, approved OIDC/custody, deployable matched web packaging and complete browser qualification remain open.
 
 ## Context
 
@@ -95,7 +95,7 @@ Rejected. Network JSON is untrusted at runtime; compile-time types cannot reject
 - The browser can now exercise real tenant-scoped read APIs through the locally qualified BFF/session path without receiving upstream authority.
 - The evaluation static credential is a contained bridge, not a production identity solution.
 - Portfolio pagination and asset detail are functional against fixtures and the real local API/PostgreSQL path.
-- Assigned-asset owner reads, findings/CBOM/history/relationship views, production delegated BFF identity, full browser security/accessibility and matched packaging remain separate work.
+- Assigned-asset owner reads, findings/CBOM, production delegated BFF identity, full browser security/accessibility and matched packaging remain separate work. History/relationship views are subsequently built under ADR 0112.
 - Styling improvements remain visible backlog rather than being lost or mixed into security work.
 
 No new PQCScan product cryptographic algorithm or key-custody format is introduced.

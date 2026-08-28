@@ -251,6 +251,34 @@ func TestBFFDashboardReadsRequireSessionRoleAndStrictQuery(t *testing.T) {
 	if response.StatusCode != http.StatusOK || reader.last.Operation != DashboardAssetDetail || reader.last.AssetID != "asset-001" {
 		t.Fatalf("detail status=%d request=%+v", response.StatusCode, reader.last)
 	}
+
+	for path, operation := range map[string]DashboardOperation{
+		"/v1/dashboard/assets/asset-001/history?limit=20": DashboardAssetHistory,
+		"/v1/dashboard/assets/asset-001/history/compare?baseline_kind=NATIVE_SIGNED_SCAN&baseline_id=scan-1&current_kind=NATIVE_SIGNED_SCAN&current_id=scan-2": DashboardEvidenceCompare,
+		"/v1/dashboard/assets/asset-001/relationships?limit=20": DashboardRelationships,
+	} {
+		request, _ := http.NewRequest(http.MethodGet, harness.server.URL+path, nil)
+		request.AddCookie(sessionCookie)
+		response, _ := harness.client.Do(request)
+		response.Body.Close()
+		if response.StatusCode != http.StatusOK || reader.last.Operation != operation || reader.last.AssetID != "asset-001" {
+			t.Fatalf("path=%s status=%d request=%+v", path, response.StatusCode, reader.last)
+		}
+	}
+	calls := reader.calls.Load()
+	for _, path := range []string{
+		"/v1/dashboard/assets/asset-001/history?depth=2",
+		"/v1/dashboard/assets/asset-001/relationships?limit=20&limit=30",
+		"/v1/dashboard/assets/asset-001/history/compare?baseline_kind=NATIVE_SIGNED_SCAN&baseline_id=scan-1&current_kind=NATIVE_SIGNED_SCAN&current_id=bad%2Fid",
+	} {
+		request, _ := http.NewRequest(http.MethodGet, harness.server.URL+path, nil)
+		request.AddCookie(sessionCookie)
+		response, _ := harness.client.Do(request)
+		response.Body.Close()
+		if response.StatusCode != http.StatusBadRequest || reader.calls.Load() != calls {
+			t.Fatalf("path=%s status=%d calls=%d", path, response.StatusCode, reader.calls.Load())
+		}
+	}
 }
 
 func TestBFFDashboardRoleScopeClosesBeforeUpstream(t *testing.T) {
@@ -281,6 +309,40 @@ func TestBFFDashboardRoleScopeClosesBeforeUpstream(t *testing.T) {
 	}
 	if executiveReader.calls.Load() != 1 {
 		t.Fatalf("executive upstream calls=%d", executiveReader.calls.Load())
+	}
+}
+
+func TestBFFContextCapabilitiesAreIndependent(t *testing.T) {
+	auditorReader := &fakeDashboardReader{}
+	auditor := webaccess.GovernedPrincipal{OrganizationID: "org-001", Subject: "auditor-001", Roles: []webaccess.Role{webaccess.RoleAuditor}, RevocationVersion: 1}
+	auditorHarness := newHarnessWithReader(t, webaccess.ModeEvaluation, newMemorySessions(), auditor, auditorReader)
+	auditorCookie, _, _, _ := auditorHarness.login(t)
+	for path, want := range map[string]int{
+		"/v1/dashboard/assets/asset-001/history":       http.StatusOK,
+		"/v1/dashboard/assets/asset-001/relationships": http.StatusForbidden,
+	} {
+		request, _ := http.NewRequest(http.MethodGet, auditorHarness.server.URL+path, nil)
+		request.AddCookie(auditorCookie)
+		response, _ := auditorHarness.client.Do(request)
+		response.Body.Close()
+		if response.StatusCode != want {
+			t.Fatalf("auditor path=%s status=%d want=%d", path, response.StatusCode, want)
+		}
+	}
+	if auditorReader.calls.Load() != 1 {
+		t.Fatalf("auditor upstream calls=%d want=1", auditorReader.calls.Load())
+	}
+
+	analystReader := &fakeDashboardReader{}
+	analyst := webaccess.GovernedPrincipal{OrganizationID: "org-001", Subject: "analyst-001", Roles: []webaccess.Role{webaccess.RoleSecurityAnalyst}, RevocationVersion: 1}
+	analystHarness := newHarnessWithReader(t, webaccess.ModeEvaluation, newMemorySessions(), analyst, analystReader)
+	analystCookie, _, _, _ := analystHarness.login(t)
+	request, _ := http.NewRequest(http.MethodGet, analystHarness.server.URL+"/v1/dashboard/assets/asset-001/relationships", nil)
+	request.AddCookie(analystCookie)
+	response, _ := analystHarness.client.Do(request)
+	response.Body.Close()
+	if response.StatusCode != http.StatusOK || analystReader.calls.Load() != 1 {
+		t.Fatalf("analyst relationship status=%d calls=%d", response.StatusCode, analystReader.calls.Load())
 	}
 }
 

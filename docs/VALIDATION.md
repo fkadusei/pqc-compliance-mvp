@@ -1,5 +1,22 @@
 # Validation Record
 
+## Version 0.51.0 authorized history, comparison, and relationships — 2026-08-28
+
+`PQC-047B` and ADR 0112 expose three previously built minimized control-plane projections through new exact BFF and React operations. No database migration, report schema, scanner/collector/remediation authority, posture rule, graph dependency, credential format, private-key handling, or product cryptographic profile changed.
+
+Passed focused evidence:
+
+- Go role/BFF tests prove separate `evidence-history-read` and `relationship-read` capabilities. Organization administrators and analysts receive both; auditors receive minimized history only; executives, platform operators and unassigned owners are denied before upstream access. Strict route tests reject duplicate/unknown/oversized page fields, depth/traversal input, malformed source kinds and evidence IDs, encoded path ambiguity, tenant substitution, redirects and malformed provider responses. Focused race tests passed. Five-second page-query and comparison-query fuzz gates executed 155,772 and 181,663 inputs respectively without failure.
+- The real serial PostgreSQL suite passed with migrations current. `TestPostgresOIDCBFFLifecycle` creates a native signed result, an older customer-attested import and a governed direct relationship, then reads history, cross-source `NON_EQUIVALENT_ACQUISITION` comparison and the related asset through the authenticated session, evaluation reader, control-plane API and forced-RLS store. The complete storage, API, session, discovery and `pqcscan-web` lifecycles also passed.
+- `make test-frontend` passed OpenAPI generation drift, TypeScript, 25 unit/component/runtime-contract tests plus one correctly skipped opt-in real-scan test, authority/dependency boundaries, Vite/Storybook builds and the production-only dependency audit with zero findings. Runtime tests reject history reordering, native/import inconsistency, false acquisition equivalence/change flags, cross-asset responses, relationship attributes, invalid validity and count/cursor substitution.
+- The pinned, read-only, no-network Playwright container passed ten Chromium tests. The new test exercises same-origin history, server comparison, native/import non-equivalence, direct relationships, axe checks and browser-authority closure. The asset-detail reference was intentionally regenerated after review because the new Overview/History/Relationships navigation changes that page; the final full suite has zero visual differences.
+- `make test-web-composition` passed the real built-bundle/static/BFF route-separation/configuration gates. The opt-in real Chrome `TestPostgresPQCScanWebLifecycle` passed against the built 0.51.0 React output, synthetic TLS OIDC provider, real cookies, PostgreSQL session and control-plane reads.
+- Closeout gates passed: `make test-governance`, `make test-local`, `make test-platform-builds`, `go vet ./...`, `go mod tidy -diff` and `git diff --check`. Windows AMD64 and ARM64 cross-platform tests include the expanded BFF and client contracts.
+
+Security and product limitations remain explicit: the relationship view is current and direct one-hop only; it exposes no relationship attributes and never triggers traversal or scanning. Comparison contains server posture-change booleans rather than finding/report diffs and never makes native/import acquisition equivalent. History/relationship browser state is capped at five pages of 20 records. Production delegated BFF identity, assigned-owner scope, complete supported-browser/manual accessibility/performance qualification and signed packaging remain open.
+
+This supports a **locally qualified enterprise-context experience under evaluation identity/custody** claim only, not production qualification.
+
 ## Version 0.50.0 authenticated local web composition — 2026-08-28
 
 `PQC-047A2` and ADR 0111 add the evaluation-only `pqcscan-web` composition. No report/dashboard DTO or database migration, scan/collector/remediation authority, posture/provenance rule or production identity/custody adapter changed. Browser-facing TLS is registered as the replaceable deployment profile `browser-tls13-x509-v1`.

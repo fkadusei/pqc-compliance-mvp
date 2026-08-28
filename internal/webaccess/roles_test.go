@@ -34,6 +34,8 @@ func TestRolesCannotCrossAuthorityBoundaries(t *testing.T) {
 		{RoleAssetOwner, CapabilityPortfolioRead},
 		{RolePlatformOperator, CapabilityPolicyGovern},
 		{RolePlatformOperator, CapabilityTechnicalEvidenceRead},
+		{RoleAuditor, CapabilityRelationshipRead},
+		{RoleAssetOwner, CapabilityEvidenceHistoryRead},
 		{RoleExecutiveViewer, CapabilityAssetRead},
 		{"superuser", CapabilityOrganizationGovern},
 	}
@@ -49,6 +51,14 @@ func TestRolesCannotCrossAuthorityBoundaries(t *testing.T) {
 	permission, err = AuthorizeRole(RoleExecutiveViewer, CapabilityExecutiveSummaryRead)
 	if err != nil || permission.Scope != ScopeMinimized {
 		t.Fatalf("executive permission=%+v error=%v", permission, err)
+	}
+	permission, err = AuthorizeRole(RoleAuditor, CapabilityEvidenceHistoryRead)
+	if err != nil || permission.Scope != ScopeMinimized {
+		t.Fatalf("auditor history permission=%+v error=%v", permission, err)
+	}
+	permission, err = AuthorizeRole(RoleSecurityAnalyst, CapabilityRelationshipRead)
+	if err != nil || permission.Scope != ScopeOrganization {
+		t.Fatalf("analyst relationship permission=%+v error=%v", permission, err)
 	}
 }
 

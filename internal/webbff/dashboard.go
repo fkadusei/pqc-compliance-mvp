@@ -22,10 +22,14 @@ const (
 	DashboardPortfolioSummary DashboardOperation = "PORTFOLIO_SUMMARY"
 	DashboardAssetPage        DashboardOperation = "ASSET_PAGE"
 	DashboardAssetDetail      DashboardOperation = "ASSET_DETAIL"
+	DashboardAssetHistory     DashboardOperation = "ASSET_HISTORY"
+	DashboardEvidenceCompare  DashboardOperation = "EVIDENCE_COMPARE"
+	DashboardRelationships    DashboardOperation = "ASSET_RELATIONSHIPS"
 )
 
 var dashboardAssetPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`)
 var dashboardOrganizationPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`)
+var dashboardEvidencePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`)
 
 type DashboardReadRequest struct {
 	SchemaVersion  string
@@ -50,6 +54,14 @@ func ValidateDashboardReadRequest(request DashboardReadRequest) error {
 		}
 	case DashboardAssetDetail:
 		if !dashboardAssetPattern.MatchString(request.AssetID) || request.Query != "" {
+			return webaccess.ErrInvalidContract
+		}
+	case DashboardAssetHistory, DashboardRelationships:
+		if !dashboardAssetPattern.MatchString(request.AssetID) || validateDashboardPageQueryString(request.Query) != nil {
+			return webaccess.ErrInvalidContract
+		}
+	case DashboardEvidenceCompare:
+		if !dashboardAssetPattern.MatchString(request.AssetID) || validateDashboardComparisonQueryString(request.Query) != nil {
 			return webaccess.ErrInvalidContract
 		}
 	default:

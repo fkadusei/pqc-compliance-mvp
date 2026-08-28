@@ -75,6 +75,12 @@ func (reader *EvaluationDashboardReader) Read(ctx context.Context, principal web
 		path = "/v1/dashboard/assets"
 	case DashboardAssetDetail:
 		path = "/v1/dashboard/assets/" + url.PathEscape(request.AssetID)
+	case DashboardAssetHistory:
+		path = "/v1/dashboard/assets/" + url.PathEscape(request.AssetID) + "/history"
+	case DashboardEvidenceCompare:
+		path = "/v1/dashboard/assets/" + url.PathEscape(request.AssetID) + "/history/compare"
+	case DashboardRelationships:
+		path = "/v1/dashboard/assets/" + url.PathEscape(request.AssetID) + "/relationships"
 	default:
 		return DashboardReadResponse{}, webaccess.ErrInvalidContract
 	}

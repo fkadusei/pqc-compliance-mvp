@@ -1,4 +1,4 @@
-import { DashboardAPIError, type AssetDetail, type AssetPage, type AssetQuery, type BrowserSession, type DashboardRepository, type PortfolioSummary } from "@pqcscan/api-client";
+import { DashboardAPIError, type AssetDetail, type AssetHistory, type AssetPage, type AssetQuery, type BrowserSession, type DashboardPageQuery, type DashboardRepository, type EvidenceComparison, type EvidenceComparisonQuery, type EvidenceHistoryEntry, type PortfolioSummary, type RelationshipPage } from "@pqcscan/api-client";
 
 export type FixtureScenario = "ready" | "empty" | "unauthenticated" | "unavailable";
 
@@ -82,10 +82,84 @@ class FixtureDashboardRepository implements DashboardRepository {
     return structuredClone(value);
   }
 
+  async listAssetHistory(assetID: string, query: DashboardPageQuery, signal?: AbortSignal): Promise<AssetHistory> {
+    this.#guard(signal);
+    if (fixtureAssetDetails[assetID] === undefined || this.#scenario === "empty") throw new DashboardAPIError(404, "not_found");
+    const values = historyFor(assetID);
+    const offset = pageOffset(query.cursor, "history");
+    const limit = query.limit ?? 20;
+    const entries = values.slice(offset, offset + limit);
+    const nextCursor = offset + limit < values.length ? `history-${offset + limit}` : undefined;
+    const base: AssetHistory = { schema_version: "1.0.0", snapshot_at: fixturePortfolioSummary.snapshot_at, asset_id: assetID,
+      total: values.length, truncated: nextCursor !== undefined, entries };
+    return structuredClone(nextCursor === undefined ? base : { ...base, next_cursor: nextCursor });
+  }
+
+  async compareEvidence(assetID: string, query: EvidenceComparisonQuery, signal?: AbortSignal): Promise<EvidenceComparison> {
+    this.#guard(signal);
+    const entries = historyFor(assetID);
+    const baseline = entries.find((item) => item.source_kind === query.baseline_kind && item.evidence_id === query.baseline_id);
+    const current = entries.find((item) => item.source_kind === query.current_kind && item.evidence_id === query.current_id);
+    if (baseline === undefined || current === undefined) throw new DashboardAPIError(404, "not_found");
+    if (Date.parse(baseline.observed_at) > Date.parse(current.observed_at)) throw new DashboardAPIError(400, "invalid_query");
+    const equivalent = baseline.source_kind === current.source_kind;
+    const base = { schema_version: "1.0.0" as const, asset_id: assetID, baseline, current, acquisition_equivalent: equivalent,
+      pqc_changed: baseline.pqc_status !== current.pqc_status, classical_changed: baseline.classical_status !== current.classical_status,
+      standards_changed: baseline.standards_status !== current.standards_status };
+    return structuredClone(equivalent ? base : { ...base, non_equivalence_reason: "NON_EQUIVALENT_ACQUISITION" as const });
+  }
+
+  async listAssetRelationships(assetID: string, query: DashboardPageQuery, signal?: AbortSignal): Promise<RelationshipPage> {
+    this.#guard(signal);
+    if (fixtureAssetDetails[assetID] === undefined || this.#scenario === "empty") throw new DashboardAPIError(404, "not_found");
+    const values = relationshipsFor(assetID);
+    const offset = pageOffset(query.cursor, "relationships");
+    const limit = query.limit ?? 20;
+    const items = values.slice(offset, offset + limit);
+    const nextCursor = offset + limit < values.length ? `relationships-${offset + limit}` : undefined;
+    const base: RelationshipPage = { schema_version: "1.0.0", snapshot_at: fixturePortfolioSummary.snapshot_at, asset_id: assetID,
+      total: values.length, truncated: nextCursor !== undefined, items };
+    return structuredClone(nextCursor === undefined ? base : { ...base, next_cursor: nextCursor });
+  }
+
   #guard(signal?: AbortSignal): void {
     if (signal?.aborted === true) throw new DashboardAPIError(0, "request_cancelled");
     if (this.#scenario === "unavailable") throw new DashboardAPIError(503, "dashboard_unavailable");
   }
+}
+
+function pageOffset(cursor: string | undefined, resource: "history" | "relationships"): number {
+  if (cursor === undefined) return 0;
+  const match = new RegExp(`^${resource}-(\\d{1,3})$`, "u").exec(cursor);
+  if (match === null) throw new DashboardAPIError(400, "invalid_cursor");
+  return Number.parseInt(match[1]!, 10);
+}
+
+function historyFor(assetID: string): EvidenceHistoryEntry[] {
+  const current = fixtureAssetDetails[assetID]?.latest_evidence;
+  if (current === undefined) return [];
+  const latest: EvidenceHistoryEntry = { source_kind: current.source_kind, evidence_id: current.evidence_id, observed_at: current.observed_at,
+    trust: current.trust, visibility: current.visibility, pqc_status: current.pqc_status, classical_status: current.classical_status, standards_status: current.standards_status };
+  if (assetID !== "payments-api") return [latest];
+  return [latest,
+    { source_kind: "NATIVE_SIGNED_SCAN", evidence_id: "fixture-payments-previous", observed_at: "2026-08-20T08:14:00Z", trust: "LEASE_BOUND_HYBRID_SIGNED", visibility: "COMPLETE",
+      pqc_status: "RED", classical_status: "YELLOW", standards_status: "YELLOW" },
+    { source_kind: "EXTERNAL_EVIDENCE_IMPORT", evidence_id: "fixture-payments-import", observed_at: "2026-08-13T08:14:00Z", trust: "CUSTOMER_ATTESTED", visibility: "PARTIAL",
+      pqc_status: "RED", classical_status: "RED", standards_status: "YELLOW" }];
+}
+
+function relationshipsFor(assetID: string): RelationshipPage["items"] {
+  if (assetID === "payments-api") return [
+    { id: "payments-calls-identity", version: 2, direction: "OUTBOUND", type_id: "calls", label: "calls", related_asset_id: "identity-service",
+      related_asset_name: "Identity Service", related_asset_type: "repository", provenance_kind: "manual", provenance_confidence: "verified", valid_from: "2026-01-01T00:00:00Z" },
+    { id: "payments-depends-edge", version: 1, direction: "OUTBOUND", type_id: "depends-on", label: "depends on", related_asset_id: "edge-tls",
+      related_asset_name: "Public Edge TLS", related_asset_type: "tls-endpoint", provenance_kind: "import", provenance_confidence: "declared", valid_from: "2026-02-01T00:00:00Z" },
+  ];
+  if (assetID === "identity-service") return [
+    { id: "payments-calls-identity", version: 2, direction: "INBOUND", type_id: "calls", label: "is called by", related_asset_id: "payments-api",
+      related_asset_name: "Payments API", related_asset_type: "repository", provenance_kind: "manual", provenance_confidence: "verified", valid_from: "2026-01-01T00:00:00Z" },
+  ];
+  return [];
 }
 
 function asset(id: string, name: string, type: "repository" | "tls-endpoint", platform: string, ownerName: string, ownerTeam: string,

@@ -19,6 +19,9 @@ describe("real scan dashboard qualification", () => {
       getPortfolioSummary: async () => emptySummary,
       listAssets: async () => emptyPage,
       getAssetDetail: (assetID, signal) => upstream.getAssetDetail(assetID, signal),
+      listAssetHistory: (assetID, query, signal) => upstream.listAssetHistory(assetID, query, signal),
+      compareEvidence: (assetID, query, signal) => upstream.compareEvidence(assetID, query, signal),
+      listAssetRelationships: (assetID, query, signal) => upstream.listAssetRelationships(assetID, query, signal),
     };
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
     render(<QueryClientProvider client={queryClient}><MemoryRouter initialEntries={["/assets/payments-api"]}><App repository={repository} /></MemoryRouter></QueryClientProvider>);

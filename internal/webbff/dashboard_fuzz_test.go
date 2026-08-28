@@ -32,3 +32,26 @@ func FuzzDashboardAssetQuery(f *testing.F) {
 		_ = validateDashboardAssetQuery(values)
 	})
 }
+
+func FuzzDashboardContextQuery(f *testing.F) {
+	f.Add("limit", "20", false)
+	f.Add("depth", "2", false)
+	f.Add("cursor", "opaque", true)
+	f.Fuzz(func(t *testing.T, key, value string, duplicate bool) {
+		values := url.Values{key: {value}}
+		if duplicate {
+			values[key] = append(values[key], value)
+		}
+		_ = validateDashboardPageQuery(values)
+	})
+}
+
+func FuzzDashboardComparisonQuery(f *testing.F) {
+	f.Add("NATIVE_SIGNED_SCAN", "scan-1", "EXTERNAL_EVIDENCE_IMPORT", "import-2")
+	f.Fuzz(func(t *testing.T, baselineKind, baselineID, currentKind, currentID string) {
+		_ = validateDashboardComparisonQuery(url.Values{
+			"baseline_kind": {baselineKind}, "baseline_id": {baselineID},
+			"current_kind": {currentKind}, "current_id": {currentID},
+		})
+	})
+}

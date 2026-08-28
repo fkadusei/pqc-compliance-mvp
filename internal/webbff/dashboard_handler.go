@@ -24,7 +24,7 @@ func (handler *Handler) dashboardRead(writer http.ResponseWriter, request *http.
 		return true
 	}
 	query := request.URL.Query()
-	if (operation == DashboardAssetPage && validateDashboardAssetQuery(query) != nil) || (operation != DashboardAssetPage && !exactQuery(query, nil)) {
+	if validateDashboardOperationQuery(operation, query) != nil {
 		writeError(writer, http.StatusBadRequest, "invalid_request")
 		return true
 	}
@@ -73,7 +73,24 @@ func dashboardOperation(path string) (DashboardOperation, string, bool) {
 	if !strings.HasPrefix(path, prefix) {
 		return "", "", false
 	}
-	assetID := strings.TrimPrefix(path, prefix)
+	remainder := strings.TrimPrefix(path, prefix)
+	for _, suffix := range []struct {
+		value     string
+		operation DashboardOperation
+	}{
+		{"/history/compare", DashboardEvidenceCompare},
+		{"/history", DashboardAssetHistory},
+		{"/relationships", DashboardRelationships},
+	} {
+		if strings.HasSuffix(remainder, suffix.value) {
+			assetID := strings.TrimSuffix(remainder, suffix.value)
+			if dashboardAssetPattern.MatchString(assetID) {
+				return suffix.operation, assetID, true
+			}
+			return "", "", false
+		}
+	}
+	assetID := remainder
 	if !dashboardAssetPattern.MatchString(assetID) {
 		return "", "", false
 	}
@@ -94,9 +111,92 @@ func authorizeDashboardRead(principal webaccess.GovernedPrincipal, operation Das
 	case DashboardAssetDetail:
 		_, err := webaccess.AuthorizePrincipal(principal, webaccess.CapabilityAssetRead)
 		return err
+	case DashboardAssetHistory, DashboardEvidenceCompare:
+		_, err := webaccess.AuthorizePrincipal(principal, webaccess.CapabilityEvidenceHistoryRead)
+		return err
+	case DashboardRelationships:
+		_, err := webaccess.AuthorizePrincipal(principal, webaccess.CapabilityRelationshipRead)
+		return err
 	default:
 		return webaccess.ErrForbidden
 	}
+}
+
+func validateDashboardOperationQuery(operation DashboardOperation, values url.Values) error {
+	switch operation {
+	case DashboardAssetPage:
+		return validateDashboardAssetQuery(values)
+	case DashboardAssetDetail, DashboardPortfolioSummary:
+		if exactQuery(values, nil) {
+			return nil
+		}
+	case DashboardAssetHistory, DashboardRelationships:
+		return validateDashboardPageQuery(values)
+	case DashboardEvidenceCompare:
+		return validateDashboardComparisonQuery(values)
+	}
+	return webaccess.ErrInvalidContract
+}
+
+func validateDashboardPageQuery(values url.Values) error {
+	allowed := map[string]struct{}{"limit": {}, "cursor": {}}
+	if len(values) > len(allowed) {
+		return webaccess.ErrInvalidContract
+	}
+	for key, entries := range values {
+		if _, ok := allowed[key]; !ok || len(entries) != 1 || entries[0] == "" || !utf8.ValidString(entries[0]) || strings.ContainsAny(entries[0], "\x00\r\n") {
+			return webaccess.ErrInvalidContract
+		}
+		switch key {
+		case "limit":
+			parsed, err := strconv.Atoi(entries[0])
+			if err != nil || parsed < 1 || parsed > 100 || strconv.Itoa(parsed) != entries[0] {
+				return webaccess.ErrInvalidContract
+			}
+		case "cursor":
+			if len(entries[0]) > 2048 {
+				return webaccess.ErrInvalidContract
+			}
+		}
+	}
+	return nil
+}
+
+func validateDashboardComparisonQuery(values url.Values) error {
+	allowed := map[string]struct{}{"baseline_kind": {}, "baseline_id": {}, "current_kind": {}, "current_id": {}}
+	if len(values) != len(allowed) {
+		return webaccess.ErrInvalidContract
+	}
+	for key := range allowed {
+		entries, ok := values[key]
+		if !ok || len(entries) != 1 || entries[0] == "" || strings.ContainsAny(entries[0], "\x00\r\n") {
+			return webaccess.ErrInvalidContract
+		}
+		if strings.HasSuffix(key, "_kind") {
+			if entries[0] != "NATIVE_SIGNED_SCAN" && entries[0] != "EXTERNAL_EVIDENCE_IMPORT" {
+				return webaccess.ErrInvalidContract
+			}
+		} else if !dashboardEvidencePattern.MatchString(entries[0]) {
+			return webaccess.ErrInvalidContract
+		}
+	}
+	return nil
+}
+
+func validateDashboardPageQueryString(raw string) error {
+	values, err := url.ParseQuery(raw)
+	if err != nil {
+		return webaccess.ErrInvalidContract
+	}
+	return validateDashboardPageQuery(values)
+}
+
+func validateDashboardComparisonQueryString(raw string) error {
+	values, err := url.ParseQuery(raw)
+	if err != nil {
+		return webaccess.ErrInvalidContract
+	}
+	return validateDashboardComparisonQuery(values)
 }
 
 func validateDashboardAssetQuery(values url.Values) error {

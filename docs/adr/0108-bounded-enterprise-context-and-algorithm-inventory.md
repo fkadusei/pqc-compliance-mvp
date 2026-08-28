@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted and built for `PQC-047A`. The asset-detail 1.1.0 projection is locally qualified through deterministic fixtures and the evaluation browser-session/BFF/control-plane/forced-RLS PostgreSQL path. Production delegated identity, directory verification, relationship presentation, complete browser qualification and matched packaging remain open.
+Accepted and built for `PQC-047A`. The asset-detail 1.1.0 projection is locally qualified through deterministic fixtures and the evaluation browser-session/BFF/control-plane/forced-RLS PostgreSQL path. Relationship presentation is subsequently built under ADR 0112. Production delegated identity, directory verification, complete browser qualification and matched packaging remain open.
 
 ## Context
 

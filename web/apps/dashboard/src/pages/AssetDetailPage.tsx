@@ -7,6 +7,7 @@ import { useDashboardRepository } from "../data/DashboardContext";
 import { formatTime, numberFormat } from "../data/format";
 import styles from "../App.module.css";
 import { ErrorState, LoadingState, NotFoundState } from "./PageState";
+import { AssetNavigation } from "./AssetNavigation";
 
 const assetIDPattern = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/u;
 
@@ -29,6 +30,7 @@ export function AssetDetailPage() {
   return <>
     <div className={styles.breadcrumb}><Link to="/">Overview</Link><span aria-hidden="true">/</span><span>{asset.name}</span></div>
     <section className={styles.intro} aria-labelledby="asset-title"><div><p className={styles.eyebrow}>Governed asset</p><h1 id="asset-title">{asset.name}</h1><p>{asset.type} · {asset.platform} · Updated {formatTime(asset.updated_at)}</p></div>{evidence === undefined ? <EvidenceAbsentBadge /> : <StatusBadge status={evidence.pqc_status} />}</section>
+    <AssetNavigation assetID={asset.id} />
     <div className={styles.detailGrid}>
       <Surface className={styles.detailCard!} label="Asset ownership"><p className={styles.eyebrow}>Ownership</p><h2>{asset.owner.name}</h2><dl className={styles.detailList}><div><dt>Email</dt><dd>{asset.owner.email}</dd></div><div><dt>Team</dt><dd>{asset.owner.team ?? "Not provided"}</dd></div><div><dt>Platform</dt><dd>{asset.platform}</dd></div><div><dt>Authority</dt><dd>Governed asset record</dd></div><div><dt>Directory</dt><dd>Not directory verified</dd></div></dl></Surface>
       <Surface className={styles.detailCard!} label="Latest evidence posture"><p className={styles.eyebrow}>Latest evidence</p>{evidence === undefined ? <NoEvidenceDetail /> : <><div className={styles.statusGrid}><div><span>PQC</span><StatusBadge status={evidence.pqc_status} compact /></div><div><span>Classical</span><StatusBadge status={evidence.classical_status} compact /></div><div><span>Standards</span><StatusBadge status={evidence.standards_status} compact /></div></div><dl className={styles.detailList}><div><dt>Source</dt><dd>{sourceLabel(evidence.source_kind)}</dd></div><div><dt>Visibility</dt><dd>{enumLabel(evidence.visibility)}</dd></div><div><dt>Trust</dt><dd>{enumLabel(evidence.trust)}</dd></div><div><dt>Observed</dt><dd>{formatTime(evidence.observed_at)}</dd></div></dl>{evidence.source_kind === "EXTERNAL_EVIDENCE_IMPORT" && <p className={styles.callout}><strong>Partial evidence:</strong> This imported record is not equivalent to a native signed scan.</p>}</>}</Surface>
