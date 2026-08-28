@@ -127,12 +127,14 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V72.html",
 		"docs/CURRENT_ARCHITECTURE_V73.html",
 		"docs/CURRENT_ARCHITECTURE_V74.html",
+		"docs/CURRENT_ARCHITECTURE_V75.html",
 		"docs/PQCSCAN_FRONTEND_ARCHITECTURE.html",
 		"docs/openapi/dashboard-bff.openapi.json",
 		"docs/adr/0106-locked-frontend-workspace-and-contract-generation.md",
 		"docs/adr/0107-authenticated-dashboard-read-bridge.md",
 		"docs/adr/0108-bounded-enterprise-context-and-algorithm-inventory.md",
 		"docs/adr/0109-typed-cryptographic-parameters-and-real-scan-dashboard-qualification.md",
+		"docs/adr/0110-pinned-browser-accessibility-and-visual-harness.md",
 		"web/package.json",
 		"web/package-lock.json",
 		"web/tsconfig.json",
@@ -140,6 +142,9 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"web/apps/dashboard/src/pages/OverviewPage.tsx",
 		"web/apps/dashboard/src/pages/AssetDetailPage.tsx",
 		"web/apps/dashboard/src/RealScanQualification.test.tsx",
+		"web/playwright.config.ts",
+		"web/e2e/dashboard.spec.ts",
+		"scripts/test-frontend-browser-container.sh",
 		"web/packages/api-client/src/generated/schema.ts",
 		"web/packages/api-client/src/dashboard.ts",
 		"web/packages/api-client/src/validation.ts",
@@ -335,8 +340,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-045C` completes the bounded dashboard styling review",
-		"**Immediate next slice:** begin `PQC-049A`",
+		"**Current development edge:** `PQC-049A` builds the pinned cloud-free Chromium",
+		"**Immediate next slice:** build `PQC-047A2`",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
@@ -345,9 +350,9 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	openAPI := readFile(t, root, "docs/openapi/dashboard-bff.openapi.json")
 	requireText(t, "docs/openapi/dashboard-bff.openapi.json", openAPI, `"version": "`+version+`"`)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V74.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V74.html", architecture,
-		"PQCScan Current Architecture V74", "Primary evidence and dashboard data flow", "PQC-045C visual system", "PQC-049A",
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V75.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V75.html", architecture,
+		"PQCScan Current Architecture V75", "Authoritative product data flow", "PQC-049A browser harness", "PQC-047A2",
 		"Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
@@ -397,7 +402,7 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"Authenticated GitHub repository collector runner with server-selected authority, exact broker redemption, provenance, bounded egress and immutable closed coverage",
 		"Retain approved live Vault/GitHub secret rotation, revocation, denial, HA and external audit-correlation evidence",
 		"Add authenticated enterprise provenance, findings, CBOM, history and relationship context",
-		"PQC-045C styling and deterministic visual references are built",
+		"PQC-049A pinned Chromium, axe, request/storage/session-state",
 		"Qualify approved production OIDC/SAML client authentication",
 		`[&quot;ArrowRight&quot;, &quot;ArrowLeft&quot;, &quot;Home&quot;, &quot;End&quot;]`,
 	)
@@ -415,7 +420,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V74.html",
+			"CURRENT_ARCHITECTURE_V75.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -542,11 +547,12 @@ func TestFrontendWorkspaceContract(t *testing.T) {
 	packageJSON := readFile(t, root, "web/package.json")
 	requireText(t, "web/package.json", packageJSON,
 		`"node": ">=24.0.0 <25"`, `"typescript": "6.0.3"`, `"vite": "8.1.5"`,
-		`"api:check"`, `"test:boundaries"`, `"storybook:build"`,
+		`"api:check"`, `"test:boundaries"`, `"storybook:build"`, `"test:browser"`,
+		`"@playwright/test": "1.60.0"`, `"@axe-core/playwright": "4.12.1"`, `"playwright-core": "1.60.0"`,
 	)
 	dashboardPackage := readFile(t, root, "web/apps/dashboard/package.json")
 	requireText(t, "web/apps/dashboard/package.json", dashboardPackage,
-		`"react": "19.2.8"`, `"react-aria-components": "1.20.0"`, `"react-router": "7.18.2"`,
+		`"react": "19.2.8"`, `"react-aria-components": "1.20.0"`, `"react-router": "7.18.2"`, `"dev:same-origin"`,
 	)
 	npmrc := readFile(t, root, "web/.npmrc")
 	requireText(t, "web/.npmrc", npmrc, "engine-strict=true", "ignore-scripts=true", "save-exact=true")
@@ -593,12 +599,31 @@ func TestFrontendWorkspaceContract(t *testing.T) {
 	)
 	tooling := readFile(t, root, "web/tooling/check-boundaries.mjs")
 	requireText(t, "frontend boundary tooling", tooling,
-		"persistent browser storage", "dynamic code execution", "remote runtime asset", "exact version", "generated API types",
+		"persistent browser storage", "dynamic code execution", "remote runtime asset", "exact version", "generated API types", `join(root, "e2e")`,
+	)
+	browserConfig := readFile(t, root, "web/playwright.config.ts")
+	requireText(t, "web/playwright.config.ts", browserConfig,
+		`workers: 1`, `retries: 0`, `maxDiffPixels: 0`, `serviceWorkers: "block"`, `reuseExistingServer: false`,
+		`127.0.0.1:5174`, `127.0.0.1:5175`, `chromium-pinned`,
+	)
+	forbidText(t, "web/playwright.config.ts", browserConfig, `channel:`, `reuseExistingServer: true`, `https://`)
+	browserTests := readFile(t, root, "web/e2e/dashboard.spec.ts") + readFile(t, root, "web/e2e/bff-fixtures.ts")
+	requireText(t, "frontend browser tests", browserTests,
+		"assertNoBrowserAuthority", "deniedExternalURLs", "localStorage.length", "sessionStorage.length",
+		"navigator.serviceWorker.getRegistrations", "indexedDB.databases", "AxeBuilder", "wcag22aa",
+		"portfolio-phone-390x844.png", "target-shaped HTML is rendered only as inert text",
 	)
 	workflow := readFile(t, root, ".github/workflows/ci.yml")
-	requireText(t, ".github/workflows/ci.yml", workflow, `node-version: "24.19.0"`, "web/package-lock.json", "make test-frontend")
+	requireText(t, ".github/workflows/ci.yml", workflow, `node-version: "24.19.0"`, "web/package-lock.json", "make test-frontend",
+		"mcr.microsoft.com/playwright@sha256:9bd26ad900bb5e0f4dee75839e957a89ae89c2b7ab1e76050e559790e946b948", "make test-frontend-browser")
 	makefile := readFile(t, root, "Makefile")
-	requireText(t, "Makefile", makefile, "frontend-install", "build-frontend", "test-frontend", "audit --omit=dev")
+	requireText(t, "Makefile", makefile, "frontend-install", "build-frontend", "test-frontend", "test-frontend-browser", "test-frontend-browser-local", "audit --omit=dev")
+	containerRunner := readFile(t, root, "scripts/test-frontend-browser-container.sh")
+	requireText(t, "scripts/test-frontend-browser-container.sh", containerRunner,
+		"9bd26ad900bb5e0f4dee75839e957a89ae89c2b7ab1e76050e559790e946b948", `:/workspace:ro`, "--network none",
+		"--tmpfs /tmp/pqcscan-browser-results:rw,noexec,nosuid,nodev,size=256m", "npm ci --ignore-scripts", "npm run test:browser",
+	)
+	forbidText(t, "scripts/test-frontend-browser-container.sh", containerRunner, "--env-file", "--privileged", "/var/run/docker.sock")
 	bffDashboard := readFile(t, root, "internal/webbff/dashboard.go") + readFile(t, root, "internal/webbff/dashboard_handler.go") + readFile(t, root, "internal/webbff/evaluation_dashboard_reader.go")
 	requireText(t, "BFF dashboard read boundary", bffDashboard,
 		"type DashboardReader interface", "DashboardPortfolioSummary", "DashboardAssetPage", "DashboardAssetDetail",
@@ -834,12 +859,18 @@ func TestAWSKMSGitHubAppSigningDocumentationContract(t *testing.T) {
 		"Typed cryptographic parameters and real-scan dashboard qualification", "Additive report 1.4.0 parameter object",
 		"Metadata-only transport retains types, not raw facts", "make test-real-scan-dashboard", "must not use an auth bypass",
 	)
+	frontendBrowserADR := readFile(t, root, "docs/adr/0110-pinned-browser-accessibility-and-visual-harness.md")
+	requireText(t, "docs/adr/0110-pinned-browser-accessibility-and-visual-harness.md", frontendBrowserADR,
+		"Pinned browser, accessibility and visual harness", "playwright-core` `1.60.0` as an explicit direct pin",
+		"sha256:9bd26ad900bb5e0f4dee75839e957a89ae89c2b7ab1e76050e559790e946b948",
+		"--network none", "read-only repository mount", "not WCAG 2.2 AA conformance", "No report/API schema",
+	)
 	frontendArchitecture := readFile(t, root, "docs/PQCSCAN_FRONTEND_ARCHITECTURE.html")
 	requireText(t, "docs/PQCSCAN_FRONTEND_ARCHITECTURE.html", frontendArchitecture,
-		"PQCScan frontend architecture", "ADRs 0104–0109 accepted", "End-to-end browser data flow",
+		"PQCScan frontend architecture", "ADRs 0104–0110 accepted", "End-to-end browser data flow",
 		"Architecture status legend", "Legend colors describe architecture implementation status, not RED/YELLOW/GREEN cryptographic posture",
 		"Gateway-neutral deployment contract", "Identity, session and token custody", "Replaceable module structure",
-		"One codebase, multiple deployment profiles", "PQC-047A1 locally qualified", "No AI-provider dependency",
+		"One codebase, multiple deployment profiles", "PQC-047A1 locally qualified", "PQC-049A browser harness built", "No AI-provider dependency",
 	)
 	if strings.Contains(strings.ToLower(frontendArchitecture), "production ready") {
 		t.Error("frontend architecture must not overclaim production readiness")
@@ -960,6 +991,30 @@ func TestPQC045CVisualReferenceIntegrity(t *testing.T) {
 		"DarkPortfolio", "LightPortfolio", "HighContrastPortfolio", "AssetAlgorithmDetail",
 		"EmptyPortfolio", "DashboardUnavailable", "SessionUnavailable",
 	)
+}
+
+func TestPQC049ABrowserSnapshotContract(t *testing.T) {
+	root := repositoryRoot(t)
+	names := []string{
+		"asset-algorithm-detail.png",
+		"portfolio-dark.png",
+		"portfolio-high-contrast.png",
+		"portfolio-light.png",
+		"portfolio-phone-390x844.png",
+	}
+	for _, name := range names {
+		contents, err := os.ReadFile(filepath.Join(root, "web", "e2e", "__screenshots__", "chromium-pinned", name))
+		if err != nil {
+			t.Fatalf("read browser snapshot %s: %v", name, err)
+		}
+		if len(contents) < 1024 || string(contents[:8]) != "\x89PNG\r\n\x1a\n" {
+			t.Errorf("browser snapshot %s is not a non-empty PNG", name)
+		}
+	}
+	tests := readFile(t, root, "web/e2e/dashboard.spec.ts")
+	for _, name := range names {
+		requireText(t, "web/e2e/dashboard.spec.ts", tests, name)
+	}
 }
 
 func TestRepositorySkillsAreCompleteAndBounded(t *testing.T) {

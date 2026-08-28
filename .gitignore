@@ -25,3 +25,6 @@ terraform.tfvars
 /web/storybook-static/
 /web/coverage/
 /web/.cache/
+/web/test-results/
+/web/playwright-report/
+/web/blob-report/

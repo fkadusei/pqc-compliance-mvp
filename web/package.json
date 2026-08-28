@@ -1,6 +1,6 @@
 {
   "name": "pqcscan-web-workspace",
-  "version": "0.48.0",
+  "version": "0.49.0",
   "private": true,
   "type": "module",
   "packageManager": "npm@11.17.0",
@@ -17,6 +17,9 @@
     "build": "npm run typecheck && npm run build --workspace=@pqcscan/dashboard",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:browser": "playwright test",
+    "test:browser:update": "playwright test --update-snapshots",
+    "playwright:install": "playwright install chromium",
     "test:boundaries": "node ./tooling/check-boundaries.mjs",
     "api:generate": "npm exec --workspace=@pqcscan/api-client -- openapi-typescript ../../../docs/openapi/dashboard-bff.openapi.json --output ./src/generated/schema.ts --immutable",
     "api:check": "npm exec --workspace=@pqcscan/api-client -- openapi-typescript ../../../docs/openapi/dashboard-bff.openapi.json --output ./src/generated/schema.ts --immutable --check",
@@ -25,6 +28,8 @@
     "check": "npm run api:check && npm run typecheck && npm run test && npm run test:boundaries && npm run build"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.12.1",
+    "@playwright/test": "1.60.0",
     "@storybook/addon-a11y": "10.5.10",
     "@storybook/addon-docs": "10.5.10",
     "@storybook/react-vite": "10.5.10",
@@ -36,6 +41,7 @@
     "@types/react-dom": "19.2.5",
     "@vitejs/plugin-react": "6.1.0",
     "jsdom": "30.0.1",
+    "playwright-core": "1.60.0",
     "storybook": "10.5.10",
     "typescript": "6.0.3",
     "vite": "8.1.5",

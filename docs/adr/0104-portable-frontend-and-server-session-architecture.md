@@ -4,7 +4,7 @@
 
 Accepted as the architecture for `PQC-042` and the governing input to `PQC-043` through `PQC-050`.
 
-This ADR began as a decision, not an implementation or production-qualification claim. `PQC-043A` builds the provider-neutral `internal/webaccess` contract; `PQC-043B1/B2` plus ADR 0105 locally qualify forced-RLS safe session/CSRF metadata and the first strict OIDC code/PKCE/JWKS BFF handler; `PQC-045A` plus ADR 0106 build the locked frontend foundation; and `PQC-045B` plus ADR 0107 locally qualify evaluation session-to-BFF-to-control-plane/PostgreSQL portfolio/detail reads. No production live-tenant frontend, deployable BFF executable/image, delegated production identity/client-auth custody, durable production intent/token custody, trusted-proxy HTTP adapter, signed web artifact or production gateway integration is qualified yet.
+This ADR began as a decision, not an implementation or production-qualification claim. `PQC-043A` builds the provider-neutral `internal/webaccess` contract; `PQC-043B1/B2` plus ADR 0105 locally qualify forced-RLS safe session/CSRF metadata and the first strict OIDC code/PKCE/JWKS BFF handler; `PQC-045A` plus ADR 0106 build the locked frontend foundation; `PQC-045B` plus ADR 0107 locally qualify evaluation session-to-BFF-to-control-plane/PostgreSQL portfolio/detail reads; and `PQC-049A` plus ADR 0110 build the first pinned synthetic Chromium/axe/request/visual harness. No production live-tenant frontend, deployable BFF executable/image, delegated production identity/client-auth custody, durable production intent/token custody, trusted-proxy HTTP adapter, complete supported-browser/manual accessibility qualification, signed web artifact or production gateway integration is qualified yet.
 
 ## Context
 
@@ -158,7 +158,7 @@ OWASP recommends strict CSP as defense in depth: <https://cheatsheetseries.owasp
 
 WCAG 2.2 AA applies to complete responsive pages, not only components: <https://www.w3.org/TR/WCAG22/>. Keyboard, screen reader, visible focus, zoom/reflow, reduced motion, target size, non-drag alternatives and accessible authentication are release requirements.
 
-The test system uses Vitest and Testing Library for unit/component behavior, Storybook for component states and accessibility checks, Mock Service Worker for deterministic API fixtures, and Playwright plus axe-core for real-browser, session, role, CSRF, XSS, accessibility, responsive and visual-regression flows. Automated accessibility checks do not replace manual assessment and inclusive user testing.
+The test system uses Vitest and Testing Library for unit/component behavior, Storybook for component states and accessibility checks, Mock Service Worker for deterministic API fixtures, and Playwright plus axe-core for real-browser, session, role, CSRF, XSS, accessibility, responsive and visual-regression flows. ADR 0110 implements the first exact-version Chromium/axe/synthetic same-origin subset with a pinned Linux container and zero-diff baselines. Automated accessibility checks do not replace manual assessment and inclusive user testing.
 
 ### Module and repository boundaries
 

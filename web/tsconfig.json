@@ -27,5 +27,5 @@
       "@pqcscan/test-fixtures": ["./packages/test-fixtures/src/index.ts"]
     }
   },
-  "include": ["apps/**/*.ts", "apps/**/*.tsx", "packages/**/*.ts", "packages/**/*.tsx"]
+  "include": ["apps/**/*.ts", "apps/**/*.tsx", "packages/**/*.ts", "packages/**/*.tsx", "e2e/**/*.ts", "playwright.config.ts"]
 }
