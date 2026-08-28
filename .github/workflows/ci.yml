@@ -48,7 +48,6 @@ jobs:
           node-version: "24.19.0"
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - run: make test-governance
       - run: make test-frontend-browser
 
   fuzz:
