@@ -1,6 +1,6 @@
 # PQCScan frontend workspace
 
-This is the locked frontend foundation selected by ADRs 0104–0112. It is a static React application served locally by evaluation-only `pqcscan-web`; future production uses a signed matched artifact. Local Vite development uses deterministic fixtures, while production builds default to the authenticated same-origin repository.
+This is the locked frontend foundation selected by ADRs 0104–0113. It is a static React application served locally by evaluation-only `pqcscan-web`; future production uses a signed matched artifact. Local Vite development uses deterministic fixtures, while production builds default to the authenticated same-origin repository.
 
 ## Boundaries
 
@@ -30,3 +30,5 @@ The application is type-checked by TypeScript 6.0.3. The isolated OpenAPI genera
 `PQC-045C` completes the bounded styling pass. `PQC-049A` adds the digest-pinned, no-network local browser runner and separate CI job; `PQC-047B` extends it to ten Chromium tests covering separately authorized history/comparison and direct relationships. Complete supported-browser/manual accessibility and production OIDC/custody/proxy qualification remain `PQC-049B`, `PQC-048` and `PQC-050`.
 
 `PQC-047A2` adds the first executable same-origin composition. `make build-web` creates `bin/pqcscan-web` plus the real Vite output. The command requires real OIDC/PKCE, TLS 1.3, PostgreSQL session metadata and an exact control-plane reader; it provides no authentication bypass. See `docs/LOCAL_WEB_DASHBOARD.md`. Production identity/custody/proxy and signed packaging remain `PQC-049B`/`PQC-050`.
+
+There is no executable administration page today. ADR 0113 and `docs/ADMINISTRATION_ARCHITECTURE.md` define the future domain-specific admin modules, platform-versus-organization roles, explicit local-evaluation versus production enterprise identity profiles, installer bootstrap, secret-reference-only fields, idempotent expected-version mutation rules and ordered `PQC-043C`/`PQC-046`/`PQC-047C` implementation slices. No generic settings proxy or secret-management UI is permitted.
