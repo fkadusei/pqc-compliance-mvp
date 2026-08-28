@@ -1,5 +1,30 @@
 # Validation Record
 
+## Version 0.49.0 pinned browser, accessibility and visual harness — 2026-08-27
+
+`PQC-049A` and ADR 0110 add a test-only browser boundary. No report/API schema, database migration, posture/provenance rule, product cryptographic profile, tenant/role authority, credential path, provider integration or production runtime changed. Playwright, axe and the browser image remain development/CI inputs and are absent from the production dependency/artifact boundary.
+
+Passed evidence:
+
+- Exact `@playwright/test` 1.60.0, `@axe-core/playwright` 4.12.1 and direct `playwright-core` 1.60.0 resolve to one core version. The direct pin corrected npm's first broad-peer resolution of a second Playwright Core 1.62.1 and prevents silent runner/adapter drift. Exact lockfile install audited 315 container packages with zero findings; the ordinary production-only audit remains zero findings.
+- Microsoft Playwright `v1.60.0-noble` was pulled and inspected as an ARM64 member of immutable multi-architecture manifest `sha256:9bd26ad900bb5e0f4dee75839e957a89ae89c2b7ab1e76050e559790e946b948`. The separate CI job pins the same manifest and exact Node 24.19.0 without changing the existing Go/Helm/release job.
+- `make test-frontend-browser-local` passed nine tests in 13.6 seconds. The install phase used isolated dependency/cache volumes; the browser phase mounted repository source/baselines read-only, forwarded no host environment, used bounded no-execute tmpfs results and ran with `--network none`.
+- Chromium verified visibly separate fixture mode with no BFF requests and production-default same-origin mode with only exact synthetic session/summary/page/detail GETs. Every non-loopback origin was denied. Browser API requests contained no `Authorization`, organization, user or role header/query authority.
+- Chromium verified zero local storage, session storage, IndexedDB databases and service-worker registrations; session denial occurred before portfolio reads; empty, unavailable and unknown-field responses remained closed; target-shaped `</script><img onerror>` content remained inert text.
+- Keyboard focus reached the visible skip link and moved to main content. Automated axe WCAG-tag checks passed on dark, light, high-contrast and typed algorithm-detail pages. The first browser run found a serious `aria-prohibited-attr` violation on a generic algorithm-count span; adding an explicit labelled group role corrected it, and the final axe run is clean.
+- Exact 390 × 844 Chromium reflow has no page-level horizontal overflow while the wide asset table remains intentionally contained and keyboard-scrollable. Five reviewed canonical Linux images—dark, light, high contrast, phone and typed algorithm detail—pass Playwright comparison with zero changed pixels.
+- `make test-governance` passes source/status/V75/ADR/CI/Make/dependency/image/browser/snapshot alignment. `make test-local` passes exact frontend install/OpenAPI drift/TypeScript/21 unit tests plus one correctly skipped opt-in real-scan test, authority boundaries, Vite/Storybook builds, production audit, the complete Go suite and focused credential lifecycle suite.
+- `make test-platform-builds` passes Windows AMD64/ARM64 cross-platform tests. `go vet ./...`, `go mod tidy -diff` and `git diff --check` pass.
+
+Accurately bounded limitations:
+
+- Automated axe is not WCAG 2.2 AA conformance and does not replace manual keyboard, screen-reader, zoom/reflow or inclusive user assessment.
+- This slice uses synthetic authenticated DTO interception, not real cookies, OIDC/SAML, PostgreSQL, CSP/Trusted Types, CSRF, gateway identity or a matched `pqcscan-web` listener. `PQC-047A2` is the next composition slice.
+- Firefox, WebKit/Safari, approved enterprise browsers, multi-tab rotation/revocation, slow-network/large-portfolio performance, upgrade/rollback and production identity remain `PQC-048`, `PQC-049B` and `PQC-050` work.
+- CI retains no uploaded browser trace, report or customer evidence. The harness is intentionally not configurable to point at a live tenant.
+
+This supports a **built cloud-free synthetic browser harness** claim only, not production qualification.
+
 ## Version 0.48.0 focused dashboard styling and visual references — 2026-08-27
 
 `PQC-045C` changes only the owned presentation layer. No API/report schema, migration, persistence, posture rule, provenance rule, cryptographic profile, tenant authority, network authority, credential boundary or deployment assumption changed. An ADR was therefore not required. The browser continues to copy server status and provenance verbatim, and theme state remains in memory only.

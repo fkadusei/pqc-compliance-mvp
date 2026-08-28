@@ -1,6 +1,6 @@
 # PQCScan frontend workspace
 
-This is the locked frontend foundation selected by ADRs 0104–0109. It is a static React application intended to be served by the future matched Go `pqcscan-web` artifact. Local development uses deterministic fixtures; production builds default to the authenticated same-origin repository. The current BFF/control-plane integration remains evaluation-only.
+This is the locked frontend foundation selected by ADRs 0104–0110. It is a static React application intended to be served by the future matched Go `pqcscan-web` artifact. Local development uses deterministic fixtures; production builds default to the authenticated same-origin repository. The current BFF/control-plane integration remains evaluation-only.
 
 ## Boundaries
 
@@ -22,7 +22,8 @@ This is the locked frontend foundation selected by ADRs 0104–0109. It is a sta
 - `packages/frontend-policy`: presentation mappings only, never compliance decisions.
 - `packages/test-fixtures`: deterministic synthetic server responses.
 - `tooling`: dependency and browser-authority drift checks.
+- `e2e`: pinned synthetic Playwright/axe/request-boundary/responsive/visual browser harness.
 
 The application is type-checked by TypeScript 6.0.3. The isolated OpenAPI generator currently uses TypeScript 5.9.3 because `openapi-typescript` 7.13.0 has not declared TypeScript 6 peer compatibility; generated output is checked into the repository and drift-checked. No peer-dependency override is used.
 
-`PQC-045C` completes the bounded styling pass: explicit light/dark/high-contrast presentation, compact responsive navigation, keyboard-scrollable wide tables, expanded deterministic Storybook states and retained synthetic visual references. Controlled browser/session/security/accessibility and pixel-diff qualification remain `PQC-049A`; the visual pass does not change authenticated data or authority.
+`PQC-045C` completes the bounded styling pass. `PQC-049A` adds the digest-pinned, no-network local browser runner and separate CI job with nine Chromium tests and five zero-diff Linux baselines. This validates synthetic fixture/same-origin DTO behavior only; complete supported-browser/manual accessibility and real OIDC/BFF/cookie/CSP qualification remain `PQC-049B`, `PQC-047A2`, `PQC-048` and `PQC-050`.

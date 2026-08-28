@@ -53,7 +53,7 @@ function enumLabel(value: string): string {
 }
 
 function PostureCounts({ value }: { readonly value: { readonly red: number; readonly yellow: number; readonly green: number; readonly gray: number } }) {
-  return <span className={styles.postureCounts} aria-label={`RED ${value.red}, YELLOW ${value.yellow}, GREEN ${value.green}, GRAY ${value.gray}`}>
+  return <span className={styles.postureCounts} role="group" aria-label={`RED ${value.red}, YELLOW ${value.yellow}, GREEN ${value.green}, GRAY ${value.gray}`}>
     {(["RED", "YELLOW", "GREEN", "GRAY"] as const).map((status) => <span className={styles.postureCount} data-status={status} key={status} aria-hidden="true">{status} {numberFormat.format(value[status.toLowerCase() as "red" | "yellow" | "green" | "gray"])}</span>)}
   </span>;
 }

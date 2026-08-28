@@ -1,14 +1,14 @@
 {
   "name": "@pqcscan/dashboard",
-  "version": "0.48.0",
+  "version": "0.49.0",
   "private": true,
   "type": "module",
   "dependencies": {
-    "@pqcscan/api-client": "0.48.0",
-    "@pqcscan/design-tokens": "0.48.0",
-    "@pqcscan/frontend-policy": "0.48.0",
-    "@pqcscan/test-fixtures": "0.48.0",
-    "@pqcscan/ui": "0.48.0",
+    "@pqcscan/api-client": "0.49.0",
+    "@pqcscan/design-tokens": "0.49.0",
+    "@pqcscan/frontend-policy": "0.49.0",
+    "@pqcscan/test-fixtures": "0.49.0",
+    "@pqcscan/ui": "0.49.0",
     "@tanstack/react-query": "5.102.6",
     "@tanstack/react-table": "9.2.3",
     "react": "19.2.8",
@@ -18,6 +18,7 @@
   },
   "scripts": {
     "dev": "VITE_PQCSCAN_DATA_MODE=fixtures vite --host 127.0.0.1 --port 5174 --strictPort",
+    "dev:same-origin": "VITE_PQCSCAN_DATA_MODE=same-origin vite --host 127.0.0.1 --port 5175 --strictPort",
     "build": "vite build"
   }
 }

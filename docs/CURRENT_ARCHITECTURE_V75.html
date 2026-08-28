@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PQCScan Current Architecture V75</title>
+  <style>
+    :root{color-scheme:dark;--bg:#06101d;--panel:#10233a;--text:#eef6ff;--muted:#afc0d3;--green:#35cf8a;--yellow:#f1bd4a;--gray:#8798ae;--cyan:#4dd6d0;--violet:#a78bfa}*{box-sizing:border-box}body{margin:0;min-width:320px;background:radial-gradient(circle at 85% 0,#152c50 0,transparent 35rem),var(--bg);color:var(--text);font:15px/1.5 system-ui,sans-serif}.wrap{width:min(1220px,calc(100% - 2rem));margin:auto;padding:2rem 0 4rem}h1{margin:.2rem 0 .5rem;font-size:clamp(2.3rem,6vw,4.5rem);line-height:1;letter-spacing:-.05em}h2{margin:2rem 0 .8rem}.muted{color:var(--muted)}.eyebrow{color:var(--cyan);font-size:.72rem;font-weight:900;letter-spacing:.13em;text-transform:uppercase}.legend,.flow,.grid,.next{display:grid;gap:.8rem}.legend{grid-template-columns:repeat(3,1fr)}.legend span,.box{border:3px solid var(--gray);border-radius:.8rem;padding:.85rem}.legend .green,.box.built{border-color:var(--green)}.legend .yellow,.box.local{border-color:var(--yellow)}.legend .gray,.box.planned{border-color:var(--gray)}.notice{margin-top:1rem;padding:.85rem;border-left:5px solid var(--cyan);background:#091929}.flow{grid-template-columns:repeat(9,minmax(0,1fr));align-items:stretch}.box{min-width:0;background:linear-gradient(145deg,#132b48,var(--panel));padding:1rem}.box p,.box li{color:var(--muted)}.node{grid-column:span 2;text-align:center}.arrow{display:grid;place-items:center;color:var(--cyan);font-size:1.5rem;font-weight:900}.grid,.next{grid-template-columns:repeat(3,1fr)}.testlane{margin-top:1rem;border:2px dashed var(--violet);border-radius:.8rem;padding:1rem;background:#0b1b2d}.number{display:inline-grid;width:1.7rem;height:1.7rem;margin-right:.4rem;place-items:center;border-radius:50%;background:var(--cyan);color:#04111c}code{color:#a9f4ef}footer{margin-top:2rem;color:var(--muted);font-size:.78rem}@media(max-width:850px){.legend,.grid,.next,.flow{grid-template-columns:1fr}.node{grid-column:auto}.arrow{transform:rotate(90deg)}}
+  </style>
+</head>
+<body>
+<main class="wrap">
+  <p class="eyebrow">Current Architecture V75 · Source 0.49.0 · 27 August 2026</p>
+  <h1>Browser evidence joins the flow</h1>
+  <p class="muted">The deterministic scan-to-dashboard path remains unchanged. A separate pinned, cloud-free browser lane now tests the presentation boundary without receiving tenant, policy, credential or posture authority.</p>
+
+  <h2>Architecture status legend</h2>
+  <div class="legend"><span class="green">Green border: built and repository-tested</span><span class="yellow">Yellow border: locally qualified or evaluation-only boundary</span><span class="gray">Gray border: planned or next development work</span></div>
+  <p class="notice"><strong>Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture.</strong> Only deterministic, versioned server policy produces posture.</p>
+
+  <h2>Authoritative product data flow</h2>
+  <section class="flow" aria-label="PQCScan product data flow">
+    <article class="box built node"><strong>Acquisition + Q-Discover</strong><p>Read-only repository, TLS, certificate or reviewed import evidence</p></article><div class="arrow" aria-hidden="true">→</div>
+    <article class="box built node"><strong>Deterministic Q-Policy</strong><p>Separate PQC, classical and standards decisions</p></article><div class="arrow" aria-hidden="true">→</div>
+    <article class="box local node"><strong>Signed acceptance + PostgreSQL</strong><p>Hybrid result, forced RLS and bounded projections</p></article><div class="arrow" aria-hidden="true">→</div>
+    <article class="box local node"><strong>API + Go BFF + React</strong><p>Current session authority and server-authored DTOs</p></article>
+  </section>
+  <div class="testlane"><strong>Independent test lane:</strong> exact synthetic DTOs → fixture or same-origin repository → pinned Chromium 1.60 → request/storage/keyboard/axe/reflow/state assertions → five zero-diff Linux baselines. The lane cannot scan, mutate posture, call a provider, reach PostgreSQL, or qualify production identity.</div>
+
+  <h2>Current system state</h2>
+  <section class="grid">
+    <article class="box built"><strong>Scanner and policy engine</strong><p>Go CLI, normalized findings/CBOM, typed parameters and deterministic posture remain authoritative.</p></article>
+    <article class="box local"><strong>Hosted read path</strong><p>Evaluation OIDC/session/BFF, authenticated control API and forced-RLS PostgreSQL are locally qualified.</p></article>
+    <article class="box built"><strong>PQC-049A browser harness</strong><p>Nine Chromium tests, three-theme/detail axe, exact 390-pixel reflow, XSS/state/request/storage closure and five visual baselines.</p></article>
+    <article class="box built"><strong>Reproducible browser environment</strong><p>Exact npm lock, direct Playwright Core pin, immutable Noble manifest, separate CI job and no-network read-only local run.</p></article>
+    <article class="box planned"><strong>Interactive local web composition</strong><p>No matched <code>pqcscan-web</code> listener/static/session composition exists yet. PQC-047A2 is next.</p></article>
+    <article class="box planned"><strong>Complete browser qualification</strong><p>Firefox/WebKit, real cookies/CSP/session, manual WCAG/screen reader, performance and production identity remain open.</p></article>
+  </section>
+
+  <h2>Next bounded slices</h2>
+  <section class="next">
+    <article class="box planned"><strong><span class="number">1</span>PQC-047A2</strong><p>Serve the built UI through the existing evaluation session/BFF contract without an authentication bypass.</p></article>
+    <article class="box planned"><strong><span class="number">2</span>PQC-047B</strong><p>Add authorized one-hop relationship and evidence history/comparison views.</p></article>
+    <article class="box planned"><strong><span class="number">3</span>PQC-049B</strong><p>Expand to supported browsers, manual accessibility, real session/CSP/security and performance evidence.</p></article>
+  </section>
+  <footer>PQCScan Current Architecture V75 · historical snapshots remain unchanged · built/local/planned vocabulary follows docs/PROJECT_CHARTER.md</footer>
+</main>
+</body>
+</html>
