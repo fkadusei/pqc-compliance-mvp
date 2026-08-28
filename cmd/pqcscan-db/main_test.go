@@ -3,6 +3,8 @@ package main
 import (
 	"bytes"
 	"context"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -20,5 +22,38 @@ func TestRunRejectsMissingCommandAndDSN(t *testing.T) {
 	}
 	if err := run(context.Background(), []string{"provision-organization", "--id", "org-001"}, &bytes.Buffer{}); err == nil || !strings.Contains(err.Error(), "usage") {
 		t.Fatalf("expected incomplete-provision usage error, got %v", err)
+	}
+	if err := run(context.Background(), []string{"provision-local-admin", "--organization-id", "org-001"}, &bytes.Buffer{}); err == nil || !strings.Contains(err.Error(), "usage") {
+		t.Fatalf("expected incomplete-local-admin usage error, got %v", err)
+	}
+}
+
+func TestActivationFileIsPrivateExclusiveAndSecretSafe(t *testing.T) {
+	directory := t.TempDir()
+	if err := os.Chmod(directory, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(directory, "activation")
+	secret := "activation-canary-value"
+	if err := writeActivationFile(path, secret); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Lstat(path)
+	if err != nil || !info.Mode().IsRegular() || info.Mode().Perm() != 0o600 {
+		t.Fatalf("info=%v error=%v", info, err)
+	}
+	body, _ := os.ReadFile(path)
+	if string(body) != secret+"\n" {
+		t.Fatal("activation file content mismatch")
+	}
+	if err := writeActivationFile(path, "replacement"); err == nil || strings.Contains(err.Error(), secret) {
+		t.Fatalf("exclusive error=%v", err)
+	}
+	public := filepath.Join(directory, "public")
+	if err := os.Mkdir(public, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeActivationFile(filepath.Join(public, "activation"), secret); err == nil {
+		t.Fatal("public activation directory accepted")
 	}
 }

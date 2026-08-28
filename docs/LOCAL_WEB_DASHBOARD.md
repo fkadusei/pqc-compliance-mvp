@@ -2,7 +2,7 @@
 
 `pqcscan-web` composes the built React dashboard with the existing OIDC/session/BFF and six exact control-plane read contracts, including separately authorized history/comparison and direct relationships. It is evaluation-only. It does not provide a development login, pre-seeded session, browser bearer token or direct PostgreSQL access.
 
-It also does not yet provide an administration page, local username/password login, LDAP/Active Directory configuration or browser configuration mutations. ADR 0113 and `ADMINISTRATION_ARCHITECTURE.md` track those as separate bounded slices. Current JSON/environment setup remains deployment-operator configuration and must not be mistaken for the future organization admin console.
+It also does not yet provide an administration page, local username/password browser login, LDAP/Active Directory configuration or browser configuration mutations. Source 0.52.0/ADR 0114 build only the local installer/verifier/PostgreSQL foundation; `PQC-043C1B` remains required before an activation file can create a browser session. Current JSON/environment setup remains deployment-operator configuration and must not be mistaken for the future organization admin console.
 
 ## What the local profile requires
 

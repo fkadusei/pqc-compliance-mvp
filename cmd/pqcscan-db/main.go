@@ -8,10 +8,14 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
+	"github.com/example/pqcscan/internal/identityprovider/localpassword"
 	"github.com/example/pqcscan/internal/storage/postgres"
+	"github.com/example/pqcscan/internal/webaccess"
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
@@ -24,10 +28,11 @@ func main() {
 
 func run(parent context.Context, args []string, output io.Writer) error {
 	if len(args) == 0 {
-		return errors.New("usage: pqcscan-db migrate | provision-organization --id ID --name NAME")
+		return databaseUsage()
 	}
 	command := args[0]
 	var organization postgres.Organization
+	var localAdmin localAdminOptions
 	switch command {
 	case "migrate":
 		if len(args) != 1 {
@@ -41,8 +46,20 @@ func run(parent context.Context, args []string, output io.Writer) error {
 		if err := flags.Parse(args[1:]); err != nil || flags.NArg() != 0 || organization.ID == "" || organization.Name == "" {
 			return errors.New("usage: pqcscan-db provision-organization --id ID --name NAME")
 		}
+	case "provision-local-admin":
+		flags := flag.NewFlagSet("provision-local-admin", flag.ContinueOnError)
+		flags.SetOutput(io.Discard)
+		flags.StringVar(&localAdmin.OrganizationID, "organization-id", "", "organization identifier")
+		flags.StringVar(&localAdmin.AccountID, "account-id", "", "immutable local account identifier")
+		flags.StringVar(&localAdmin.Username, "username", "", "local evaluation username")
+		flags.StringVar(&localAdmin.ApplicationSubject, "subject", "", "governed application subject")
+		flags.StringVar(&localAdmin.ActivationOutput, "activation-output", "", "new private absolute activation file")
+		if err := flags.Parse(args[1:]); err != nil || flags.NArg() != 0 || localAdmin.OrganizationID == "" || localAdmin.AccountID == "" ||
+			localAdmin.Username == "" || localAdmin.ApplicationSubject == "" || localAdmin.ActivationOutput == "" {
+			return localAdminUsage()
+		}
 	default:
-		return errors.New("usage: pqcscan-db migrate | provision-organization --id ID --name NAME")
+		return databaseUsage()
 	}
 	dsn := strings.TrimSpace(os.Getenv("PQC_POSTGRES_ADMIN_DSN"))
 	if dsn == "" {
@@ -77,6 +94,76 @@ func run(parent context.Context, args []string, output io.Writer) error {
 		}
 		fmt.Fprintf(output, "Organization %s is provisioned\n", organization.ID)
 		return nil
+	case "provision-local-admin":
+		store, err := postgres.New(db)
+		if err != nil {
+			return err
+		}
+		provider, err := localpassword.New(webaccess.ModeEvaluation, store)
+		if err != nil {
+			return err
+		}
+		activation, digest, err := webaccess.IssueCorrelation(webaccess.PurposeLocalActivation)
+		if err != nil {
+			return errors.New("provision local administrator: activation generation failed")
+		}
+		if err := writeActivationFile(localAdmin.ActivationOutput, activation.Reveal()); err != nil {
+			return err
+		}
+		now := time.Now().UTC().Truncate(time.Microsecond)
+		request := localpassword.ProvisionRequest{SchemaVersion: localpassword.SchemaVersion, OrganizationID: localAdmin.OrganizationID,
+			AccountID: localAdmin.AccountID, Username: strings.ToLower(localAdmin.Username), ApplicationSubject: localAdmin.ApplicationSubject,
+			Roles: []webaccess.Role{webaccess.RoleOrganizationAdministrator}, ActivationDigest: digest, RequestedAt: now,
+			ActivationExpiresAt: now.Add(localpassword.ActivationTTL)}
+		if _, err := provider.Provision(ctx, request); err != nil {
+			_ = os.Remove(localAdmin.ActivationOutput)
+			return err
+		}
+		fmt.Fprintln(output, "Local evaluation administrator activation is provisioned; protect and consume the activation file before expiry")
+		return nil
 	}
 	return errors.New("unreachable database command")
+}
+
+type localAdminOptions struct {
+	OrganizationID     string
+	AccountID          string
+	Username           string
+	ApplicationSubject string
+	ActivationOutput   string
+}
+
+func databaseUsage() error {
+	return errors.New("usage: pqcscan-db migrate | provision-organization --id ID --name NAME | provision-local-admin --organization-id ID --account-id ID --username USER --subject SUBJECT --activation-output ABSOLUTE_FILE")
+}
+
+func localAdminUsage() error {
+	return errors.New("usage: pqcscan-db provision-local-admin --organization-id ID --account-id ID --username USER --subject SUBJECT --activation-output ABSOLUTE_FILE")
+}
+
+func writeActivationFile(path, value string) error {
+	if !filepath.IsAbs(path) || filepath.Clean(path) != path || strings.TrimSpace(value) == "" {
+		return errors.New("provision local administrator: activation output must be a clean absolute new file")
+	}
+	parent := filepath.Dir(path)
+	info, err := os.Lstat(parent)
+	if err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 || (runtime.GOOS != "windows" && info.Mode().Perm()&0o077 != 0) {
+		return errors.New("provision local administrator: activation directory must be private, existing and non-symlink")
+	}
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return errors.New("provision local administrator: create activation file")
+	}
+	written := false
+	defer func() {
+		_ = file.Close()
+		if !written {
+			_ = os.Remove(path)
+		}
+	}()
+	if _, err := io.WriteString(file, value+"\n"); err != nil || file.Sync() != nil || file.Close() != nil {
+		return errors.New("provision local administrator: write activation file")
+	}
+	written = true
+	return nil
 }

@@ -1,5 +1,23 @@
 # Validation Record
 
+## Version 0.52.0 local administrator bootstrap foundation — 2026-08-28
+
+`PQC-043C1A` and ADR 0114 add the evaluation-only local-password identity core, forced-RLS persistence and an operator provisioning command. This slice does not add a browser password route, change the OIDC-only `pqcscan-web` listener, select local passwords in production, add MFA or LDAP/Active Directory, or change scanner, evidence or deterministic posture behavior.
+
+Passed security and functional evidence:
+
+- Unit and adversarial tests cover NFC password handling, 15–128-rune and 1,024-byte bounds, breached/context password rejection, RFC 9106 Argon2id records, OS-CSPRNG salts, constant-time comparison, redaction/destruction and production-construction denial. Unknown and malformed users execute the same placeholder-verifier path and return the same public authentication error as incorrect passwords.
+- The real serial PostgreSQL suite passed with migration 029 current. Its lifecycle provisions two distinct administrators, proves exact idempotent retry and changed-identity conflict, reissues an unexpired pending activation safely, rejects the stale token, permits exactly one winner under concurrent activation, erases activation authority after use, denies replay, authenticates the active account, enforces bounded account/source throttles, recovers after the clock advances and preserves forced tenant isolation.
+- The actual `pqcscan-db provision-local-admin` integration test creates private `0600` activation files below a private directory, emits no activation token on stdout, rejects overwrite, reissues a fresh token only for the exact pending identity and leaves no bearer-shaped database value. The command accepts no password or activation-token argument and removes a newly created file if persistence fails.
+- Persistence canary checks inspect local-account, principal, source-throttle and audit rows and find no plaintext password, activation token, bearer token or source address. Login sources are stored only as organization-scoped, domain-separated SHA3-384 pseudonymous digests. Multiple administrators are supported; no first-user implicit elevation or last-admin mutation exists in this slice.
+- The password verifier is registered in the crypto-agility catalog as `local-password-verification` with explicit Argon2id, OS-CSPRNG and SHA3-384 primitives, source mappings, migration rules and no silent fallback. The non-secret local session reference is versioned and provider-bound; no OAuth access or refresh token is fabricated.
+- Focused race-enabled tests passed for the identity core, PostgreSQL store and provisioning command. A five-second password-policy fuzz run completed about 1.14 million executions without failure.
+- `make test-local` passed the exact frontend install, OpenAPI drift check, TypeScript, 25 frontend tests plus one correctly skipped opt-in test, dependency boundaries, Vite and Storybook builds, production dependency audit with zero findings, the complete Go package suite and focused credential lifecycle tests.
+- `make test-platform-builds` passed Windows AMD64 and ARM64 cross-platform tests. `go vet ./...`, `go mod tidy -diff` and `git diff --check` passed. The final full PostgreSQL and local gates were run after pending-activation reissue support was added.
+- `docs/qualification/LDAP_ACTIVE_DIRECTORY.md` records the non-production fake/OpenLDAP/Samba ladder available from macOS, the required Windows Server AD DS VM step and the later approved live-provider qualification. None of these directory-provider stages is claimed complete by this slice.
+
+No production qualification is claimed. Browser activation/login/session composition is `PQC-043C1B`; password change, disable, administrator add/remove, last-administrator protection and post-activation recovery are `PQC-043C1C`. LDAP/Active Directory, production federation, MFA/WebAuthn, durable production custody and the read-only administration shell remain open. The status is **locally qualified evaluation identity foundation**, not production-ready authentication.
+
 ## Governed administration and enterprise identity architecture — 2026-08-28
 
 ADR 0113 and `ADMINISTRATION_ARCHITECTURE.md` add a decision/tracking slice only. No command, route, password verifier, LDAP/Active Directory adapter, MFA mechanism, secret provider, API/schema, database migration, role permission, session behavior, scanner, posture rule or deployment artifact changed. Source version remains 0.51.0.

@@ -89,6 +89,7 @@ var (
 	browserSessionImports        = []string{"crypto/rand", "crypto/sha3", "crypto/subtle"}
 	browserIdentityImports       = []string{"crypto/rand", "crypto/sha256", "crypto/subtle"}
 	browserTransportImports      = []string{"crypto/tls"}
+	localPasswordImports         = []string{"crypto/rand", "crypto/sha3", "crypto/subtle", "golang.org/x/crypto/argon2"}
 )
 
 // Current returns a defensive copy of the reviewed catalog. New cryptographic
@@ -246,6 +247,21 @@ var currentCatalog = Catalog{SchemaVersion: SchemaVersion, UseCases: []UseCase{
 			{ID: "X.509-SERVER-CERTIFICATE-PROFILE", State: StateDeploymentActive, Standard: "RFC 5280 plus deployment-approved browser certificate policy", Role: "current server authentication compatibility profile"}},
 		SourceFiles: []string{"cmd/pqcscan-web/main.go", "cmd/pqcscan-web/runtime.go"}, CryptoImports: browserTransportImports,
 		UnknownBehavior: "fail-closed", Fallback: "none",
+	},
+	{
+		ID: "local-password-verification", Purpose: "Evaluation-only local administrator activation, password verification, and source throttling correlation",
+		Owner: "internal/identityprovider/localpassword", Authority: AuthorityProduct, Selection: SelectionServer,
+		ProfileVersion: "argon2id-rfc9106-evaluation-v1", SchemaBinding: "local identity schema 1.0.0 and PostgreSQL migration 029",
+		ReplacementBoundary: "localpassword verifier service plus algorithm-labelled account record and explicit evaluation identity profile",
+		MigrationPlan:       "add a reviewed successor verifier record/schema, verify and rehash only after successful authentication under server authority, stop old issuance, revoke or migrate bounded evaluation accounts, then remove the old verifier without production or provider fallback",
+		Algorithms: []Algorithm{
+			{ID: "ARGON2ID", State: StateIssueActive, Standard: "RFC 9106", Role: "salted adaptive password verifier"},
+			{ID: "OS-CSPRNG", State: StatePlatformRequired, Standard: "Go crypto/rand platform contract", Role: "per-account 128-bit salt"},
+			{ID: "SHA3-384", State: StateIssueActive, Standard: "FIPS 202", Role: "domain-separated non-bearer login source correlation"},
+		},
+		SourceFiles: []string{"internal/identityprovider/localpassword/password.go", "internal/identityprovider/localpassword/types.go",
+			"internal/webaccess/crypto.go"},
+		CryptoImports: localPasswordImports, UnknownBehavior: "fail-closed", Fallback: "none",
 	},
 	{
 		ID: "git-object-integrity", Purpose: "Verify downloaded repository blobs against the provider-authorized Git object identity",
