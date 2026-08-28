@@ -2,7 +2,7 @@
 
 ## Purpose and status
 
-This document is the canonical administration-console blueprint selected by ADR 0113. It tracks planned authority and implementation order; it does not claim that an administration page, local password login, LDAP/Active Directory adapter, MFA, configuration mutation, or production identity is built.
+This document is the canonical administration-console blueprint selected by ADR 0113. ADR 0114/PQC-043C1A now build the non-browser local evaluation bootstrap/verifier/persistence foundation. It does not claim that an administration page, browser local-password login, LDAP/Active Directory adapter, MFA, configuration mutation, or production identity is built.
 
 The current React dashboard is read-only. Its `Policies` and `Audit` navigation entries remain planned labels. Existing administrator APIs do not authorize a generic browser settings proxy.
 
@@ -216,18 +216,22 @@ Every implementation slice requires positive and negative tests for:
 
 Local mocks and disposable directories support built/local claims only. Production qualification requires approved provider instances, least-privilege denial, external audit correlation, password/MFA and directory lifecycle, rotation/revocation, outage/throttling, recovery, upgrade and independent approval.
 
+The macOS/OpenLDAP/Samba/Windows Server/live-provider ladder and its exact claim boundaries are retained in [LDAP and Active Directory qualification](qualification/LDAP_ACTIVE_DIRECTORY.md).
+
 ## Tracked implementation order
 
-1. `PQC-043C1`: evaluation-only bootstrap plan, one-use activation and local password identity adapter.
-2. `PQC-046B`: administration shell and read-only configuration/provider/health inventory.
-3. `PQC-043C2`: production federation/directory provider contracts and strict LDAP/Active Directory adapter.
-4. `PQC-046C`: identity-provider and immutable subject/group-role mapping administration.
-5. `PQC-043C3`: administrator WebAuthn/FIDO2 MFA, step-up, recovery and session-revocation lifecycle.
-6. `PQC-046D`: integration, scan, schedule, job and failure administration.
-7. `PQC-046E`: policy, assignment, exception and import-review administration.
-8. `PQC-047C1`: verified owner-directory projection and unresolved-owner experience.
-9. `PQC-047C2`: idempotent audited notification-request handoff and delivery-status experience.
-10. `PQC-046F`: minimized operations/audit/configuration history plus recovery-safe rollback views.
-11. `PQC-049B`/`PQC-050`: supported-browser/manual security/accessibility/performance and signed deployment qualification.
+1. `PQC-043C1A` (built): evaluation-only bootstrap/verifier/persistence foundation and multi-admin provisioning CLI.
+2. `PQC-043C1B`: TLS-only browser activation/login and existing session composition.
+3. `PQC-043C1C`: local account/recovery/add-remove/last-admin lifecycle.
+4. `PQC-046B`: administration shell and read-only configuration/provider/health inventory.
+5. `PQC-043C2`: production federation/directory provider contracts and strict LDAP/Active Directory adapter.
+6. `PQC-046C`: identity-provider and immutable subject/group-role mapping administration.
+7. `PQC-043C3`: administrator WebAuthn/FIDO2 MFA, step-up, recovery and session-revocation lifecycle.
+8. `PQC-046D`: integration, scan, schedule, job and failure administration.
+9. `PQC-046E`: policy, assignment, exception and import-review administration.
+10. `PQC-047C1`: verified owner-directory projection and unresolved-owner experience.
+11. `PQC-047C2`: idempotent audited notification-request handoff and delivery-status experience.
+12. `PQC-046F`: minimized operations/audit/configuration history plus recovery-safe rollback views.
+13. `PQC-049B`/`PQC-050`: supported-browser/manual security/accessibility/performance and signed deployment qualification.
 
 This sequence may be executed in smaller pull requests, but IDs and boundaries must not be collapsed or marked complete by scaffolds.

@@ -58,6 +58,7 @@ Do not begin live qualification until all applicable items are recorded:
 | Kubernetes and OpenShift | [Platform qualification](qualification/KUBERNETES_OPENSHIFT_QUALIFICATION.md) | Helm/release/local admission built; production platform evidence pending |
 | PostgreSQL HA and recovery | [PostgreSQL qualification](qualification/POSTGRES_HA_QUALIFICATION.md) | Single-node stop/start locally qualified; HA evidence pending |
 | OIDC and SAML | [Identity qualification](qualification/OIDC_SAML_QUALIFICATION.md) | Evaluation OIDC/BFF path locally qualified; approved production identity/custody/gateway/HA implementation and live evidence pending |
+| LDAP and Active Directory | [LDAP/AD qualification](qualification/LDAP_ACTIVE_DIRECTORY.md) | macOS/OpenLDAP/Samba/Windows AD/live ladder documented; no LDAP adapter or directory environment is built |
 | Workload PKI/SPIFFE | [Workload PKI qualification](qualification/WORKLOAD_PKI_QUALIFICATION.md) and [operations](WORKLOAD_IDENTITY_OPERATIONS.md) | Local CSI/renewal/revocation evidence retained; approved issuer pending |
 | Release and admission | [Release resources](../deploy/release/README.md) and [Helm packaging](../deploy/helm/README.md) | Exact `v0.40.0` worker/broker pair independently verified, locally admitted and locally executed under ADR 0100 evaluation controls; production runtime/storage/custody/egress and independent approval pending |
 | Air-gapped deployment | [Air-gapped qualification](qualification/AIR_GAPPED_QUALIFICATION.md) | Runbook prepared; mirror/offline trust evidence pending |

@@ -143,6 +143,6 @@ postgres-stop:
 postgres-migrate: build-db
 	./bin/pqcscan-db migrate
 postgres-test:
-	env GOCACHE=$(CURDIR)/.cache/go-build go test -p 1 -tags=postgres_integration ./internal/storage/postgres ./internal/controlplane ./internal/webbff ./cmd/pqcscan-web -run 'Test(PostgresControlPlaneLifecycle|PostgresGovernedDispatch|PostgresScheduledDiscoveryLifecycle|PostgresAuthenticatedCollectorLifecycle|PostgresWebhookSecretGovernance|PostgresDashboardAssetPaginationAndStaleSnapshot|PostgresWebSessionLifecycle|PostgresOIDCBFFLifecycle|PostgresPQCScanWebLifecycle|AuthenticatedPostgresLifecycle)' -v
+	env GOCACHE=$(CURDIR)/.cache/go-build go test -p 1 -tags=postgres_integration ./internal/storage/postgres ./internal/controlplane ./internal/webbff ./cmd/pqcscan-db ./cmd/pqcscan-web -run 'Test(PostgresControlPlaneLifecycle|PostgresGovernedDispatch|PostgresScheduledDiscoveryLifecycle|PostgresAuthenticatedCollectorLifecycle|PostgresWebhookSecretGovernance|PostgresDashboardAssetPaginationAndStaleSnapshot|PostgresWebSessionLifecycle|PostgresLocalEvaluationIdentityLifecycle|PostgresOIDCBFFLifecycle|PostgresLocalAdminProvisioningCLI|PostgresPQCScanWebLifecycle|AuthenticatedPostgresLifecycle)' -v
 test-real-scan-dashboard:
 	./scripts/test-real-scan-dashboard.sh

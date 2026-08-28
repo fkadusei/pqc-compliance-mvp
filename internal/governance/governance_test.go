@@ -132,7 +132,10 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V76.html",
 		"docs/CURRENT_ARCHITECTURE_V77.html",
 		"docs/CURRENT_ARCHITECTURE_V78.html",
+		"docs/CURRENT_ARCHITECTURE_V79.html",
 		"docs/ADMINISTRATION_ARCHITECTURE.md",
+		"docs/LOCAL_IDENTITY_OPERATIONS.md",
+		"docs/qualification/LDAP_ACTIVE_DIRECTORY.md",
 		"docs/PQCSCAN_FRONTEND_ARCHITECTURE.html",
 		"docs/LOCAL_WEB_DASHBOARD.md",
 		"docs/openapi/dashboard-bff.openapi.json",
@@ -144,6 +147,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/adr/0111-matched-evaluation-web-listener-and-local-composition.md",
 		"docs/adr/0112-separately-authorized-history-comparison-and-relationships.md",
 		"docs/adr/0113-governed-administration-and-identity-profiles.md",
+		"docs/adr/0114-local-evaluation-identity-bootstrap-foundation.md",
 		"docs/schema/pqcscan-web-config.schema.json",
 		"web/package.json",
 		"web/package-lock.json",
@@ -159,6 +163,12 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"scripts/test-frontend-browser-container.sh",
 		"cmd/pqcscan-web/main.go",
 		"cmd/pqcscan-web/config.go",
+		"cmd/pqcscan-db/main.go",
+		"internal/identityprovider/localpassword/password.go",
+		"internal/identityprovider/localpassword/provider.go",
+		"internal/identityprovider/localpassword/types.go",
+		"internal/storage/postgres/local_password.go",
+		"internal/storage/postgres/migrations/029_local_evaluation_identity.sql",
 		"internal/webapp/static.go",
 		"internal/webgovernance/static.go",
 		"configs/pqcscan-web.evaluation.example.json",
@@ -311,6 +321,9 @@ func TestProductionQualificationDocumentationContract(t *testing.T) {
 	)
 
 	runbooks := map[string][]string{
+		"docs/qualification/LDAP_ACTIVE_DIRECTORY.md": {
+			"future qualification plan", "Qualification ladder", "Generic LDAP gate", "Microsoft AD DS VM gate", "Live provider qualification",
+		},
 		"docs/qualification/VAULT_WEBHOOK_LIVE_QUALIFICATION.md": {
 			"executable future runbook", "Mandatory denial tests", "Rotation, outage and recovery", "Pass criteria",
 		},
@@ -359,8 +372,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** ADR 0113 and `PQC-043C`/`PQC-046A` establish",
-		"**Immediate next slice:** build `PQC-043C1`",
+		"**Current development edge:** `PQC-043C1A` locally qualifies",
+		"**Immediate next slice:** build `PQC-043C1B`",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
@@ -369,9 +382,9 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	openAPI := readFile(t, root, "docs/openapi/dashboard-bff.openapi.json")
 	requireText(t, "docs/openapi/dashboard-bff.openapi.json", openAPI, `"version": "`+version+`"`)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V78.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V78.html", architecture,
-		"PQCScan Current Architecture V78", "Administration and identity flow", "administration page and new identity adapters remain planned", "PQC-043C1",
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V79.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V79.html", architecture,
+		"PQCScan Current Architecture V79", "Evaluation bootstrap and identity flow", "PQC-043C1A locally qualified", "PQC-043C1B",
 		"Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
@@ -424,7 +437,8 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"PQC-047A2 evaluation pqcscan-web TLS/OIDC/PKCE/PostgreSQL",
 		"PQC-047B separately authorized six-operation BFF",
 		"ADR 0113 and Administration Architecture define platform-versus-organization scope",
-		"Build PQC-043C1 installer-owned local evaluation bootstrap/password identity",
+		"PQC-043C1A/ADR 0114 locally qualify evaluation-only multi-admin provisioning",
+		"Build PQC-043C1B TLS-only browser activation/login",
 		"Build and qualify production OIDC/SAML plus strict LDAP/Active Directory identity",
 		`[&quot;ArrowRight&quot;, &quot;ArrowLeft&quot;, &quot;Home&quot;, &quot;End&quot;]`,
 	)
@@ -442,7 +456,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V78.html",
+			"CURRENT_ARCHITECTURE_V79.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -472,7 +486,13 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 		"Live managed signing-provider qualification",
 		"PQC-043C — Local and enterprise administrator identity architecture",
 		"PQC-043C1 — Local evaluation bootstrap and password identity",
+		"PQC-043C1A — Bootstrap, verifier and persistence foundation",
+		"PQC-043C1B — Browser activation/login and session composition",
+		"PQC-043C1C — Local account lifecycle and safe recovery",
 		"PQC-043C2 — Production federation and directory identity",
+		"digest-pinned, isolated, disposable OpenLDAP",
+		"Samba AD-compatible SID/objectGUID/UPN/nested-group compatibility",
+		"macOS-hosted Windows Server AD DS VM runbook",
 		"PQC-043C3 — Administrator MFA, step-up and recovery",
 		"PQC-046A — Administration architecture and authority matrix",
 		"PQC-046B — Administration shell and read-only inventory",
@@ -712,6 +732,54 @@ func TestPQCScanWebCompositionContract(t *testing.T) {
 	runbook := readFile(t, root, "docs/LOCAL_WEB_DASHBOARD.md")
 	requireText(t, "docs/LOCAL_WEB_DASHBOARD.md", runbook,
 		"does not provide a development login", "PQC_WEB_POSTGRES_DSN", "PQC_WEB_OIDC_CLIENT_SECRET", "PQC_WEB_CONTROL_PLANE_BEARER", "make test-local-web-browser")
+}
+
+func TestLocalEvaluationIdentityFoundationContract(t *testing.T) {
+	root := repositoryRoot(t)
+	adr := readFile(t, root, "docs/adr/0114-local-evaluation-identity-bootstrap-foundation.md")
+	requireText(t, "docs/adr/0114-local-evaluation-identity-bootstrap-foundation.md", adr,
+		"Local evaluation identity bootstrap foundation", "Deliberate `C1A`/`C1B` split", "Evaluation-only adapter",
+		"argon2id-rfc9106-evaluation-v1", "transactionally single-winner", "Multiple local evaluation administrators",
+		"no ordinary browser route can submit or verify a local password", "No first-browser authority", "no fallback",
+	)
+	operations := readFile(t, root, "docs/LOCAL_IDENTITY_OPERATIONS.md")
+	requireText(t, "docs/LOCAL_IDENTITY_OPERATIONS.md", operations,
+		"There is no browser local-password page yet", "provision-local-admin", "activation-output", "private `0600` activation files",
+		"two independently provisioned organization administrators", "PQC-043C1B",
+	)
+	directoryPlan := readFile(t, root, "docs/qualification/LDAP_ACTIVE_DIRECTORY.md")
+	requireText(t, "docs/qualification/LDAP_ACTIVE_DIRECTORY.md", directoryPlan,
+		"macOS does not require the Mac to join a domain", "OpenLDAP", "Samba AD-compatible", "Windows Server AD DS VM",
+		"Production-representative evidence", "not Microsoft AD qualification", "at least two organization administrators", "no public egress",
+	)
+	migration := readFile(t, root, "internal/storage/postgres/migrations/029_local_evaluation_identity.sql")
+	requireText(t, "migration 029", migration,
+		"web_local_accounts", "web_local_principals", "web_local_login_sources", "PENDING_ACTIVATION",
+		"argon2id-rfc9106-evaluation-v1", "octet_length(verifier_salt) = 16", "verifier_memory_kib = 19456",
+		"FORCE ROW LEVEL SECURITY", "current_setting('app.organization_id', true)",
+		"multiple organization administrators are supported", "plaintext passwords and activation bearers are forbidden",
+	)
+	forbidText(t, "migration 029", strings.ToLower(migration), "plaintext_password", "password_body", "activation_bearer", "private_key")
+	provider := readFile(t, root, "internal/identityprovider/localpassword/provider.go")
+	password := readFile(t, root, "internal/identityprovider/localpassword/password.go")
+	types := readFile(t, root, "internal/identityprovider/localpassword/types.go")
+	requireText(t, "local identity provider", provider+password+types,
+		"mode != webaccess.ModeEvaluation", "argon2.IDKey", "subtle.ConstantTimeCompare", "VerifierMemoryKiB", "19 * 1024",
+		"invalid-user-placeholder", "local-account:", "StrengthAAL1", "[REDACTED]", "PurposeLocalActivation",
+	)
+	cli := readFile(t, root, "cmd/pqcscan-db/main.go")
+	requireText(t, "pqcscan-db local admin", cli,
+		"provision-local-admin", "activation-output", "IssueCorrelation(webaccess.PurposeLocalActivation)", "os.O_EXCL", "0o600",
+		"Local evaluation administrator activation is provisioned",
+	)
+	forbidText(t, "pqcscan-db local admin", cli, `"--password"`, `StringVar(&localAdmin.Password`)
+	makefile := readFile(t, root, "Makefile")
+	requireText(t, "Makefile", makefile, "PostgresLocalEvaluationIdentityLifecycle", "PostgresLocalAdminProvisioningCLI")
+	catalog := readFile(t, root, "internal/cryptoagility/catalog.go")
+	requireText(t, "crypto agility catalog", catalog,
+		`ID: "local-password-verification"`, "argon2id-rfc9106-evaluation-v1", "ARGON2ID", "RFC 9106",
+		"localpassword verifier service", "without production or provider fallback",
+	)
 }
 
 func TestVaultWebhookCustodyDocumentationContract(t *testing.T) {
@@ -976,10 +1044,10 @@ func TestAWSKMSGitHubAppSigningDocumentationContract(t *testing.T) {
 	)
 	frontendArchitecture := readFile(t, root, "docs/PQCSCAN_FRONTEND_ARCHITECTURE.html")
 	requireText(t, "docs/PQCSCAN_FRONTEND_ARCHITECTURE.html", frontendArchitecture,
-		"PQCScan frontend architecture", "ADRs 0104–0113 accepted", "End-to-end browser data flow", "Governed administration architecture",
+		"PQCScan frontend architecture", "ADRs 0104–0114 accepted", "End-to-end browser data flow", "Governed administration architecture",
 		"Architecture status legend", "Legend colors describe architecture implementation status, not RED/YELLOW/GREEN cryptographic posture",
 		"Gateway-neutral deployment contract", "Identity, session and token custody", "Replaceable module structure",
-		"One codebase, multiple deployment profiles", "PQC-047B locally qualified", "Administration architecture built", "No AI-provider dependency",
+		"One codebase, multiple deployment profiles", "PQC-047B locally qualified", "PQC-043C1A locally qualified", "No AI-provider dependency",
 	)
 	if strings.Contains(strings.ToLower(frontendArchitecture), "production ready") {
 		t.Error("frontend architecture must not overclaim production readiness")

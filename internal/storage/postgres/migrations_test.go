@@ -260,6 +260,46 @@ func TestAssetGraphMigrationIsImmutableTenantScopedAndReferential(t *testing.T) 
 	}
 }
 
+func TestLocalEvaluationIdentityMigrationIsBoundedAndSecretSafe(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body string
+	for _, candidate := range migrations {
+		if candidate.version == "029_local_evaluation_identity.sql" {
+			body = candidate.body
+		}
+	}
+	if body == "" {
+		t.Fatal("local evaluation identity migration is missing")
+	}
+	for _, fragment := range []string{
+		"CREATE TABLE IF NOT EXISTS web_local_accounts",
+		"CREATE TABLE IF NOT EXISTS web_local_principals",
+		"CREATE TABLE IF NOT EXISTS web_local_login_sources",
+		"argon2id-rfc9106-evaluation-v1",
+		"PENDING_ACTIVATION",
+		"UNIQUE (account_id)",
+		"UNIQUE (organization_id,username)",
+		"multiple organization administrators are supported",
+		"FORCE ROW LEVEL SECURITY",
+		"current_setting('app.organization_id', true)",
+		"GRANT SELECT, INSERT, UPDATE ON web_local_accounts, web_local_login_sources TO pqcscan_app",
+		"GRANT SELECT, INSERT ON web_local_principals TO pqcscan_app",
+		"REVOKE UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON web_local_principals FROM pqcscan_app",
+	} {
+		if !strings.Contains(body, fragment) {
+			t.Errorf("local identity migration is missing %q", fragment)
+		}
+	}
+	for _, forbidden := range []string{"plaintext_password", "password_body", "activation_bearer", "private_key"} {
+		if strings.Contains(strings.ToLower(body), forbidden) {
+			t.Errorf("local identity migration contains forbidden field %q", forbidden)
+		}
+	}
+}
+
 func TestExternalEvidenceMigrationStoresOnlyNormalizedTenantScopedRecords(t *testing.T) {
 	migrations, err := loadMigrations()
 	if err != nil {
