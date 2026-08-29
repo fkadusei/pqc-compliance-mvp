@@ -2,7 +2,7 @@
 
 ## Current boundary
 
-Source version 0.55.0 builds `PQC-043C1A/B/C1/C2`: one-use local administrator provisioning, Argon2id activation/authentication, forced-RLS persistence, explicit TLS browser composition, versioned account lifecycle, current-password change and operator-owned one-use recovery. It remains evaluation-only and cannot be selected in production mode.
+Source version 0.56.0 builds `PQC-043C1A/B/C1/C2/C3`: local administrator provisioning, activation/authentication, password/recovery and governed peer-administrator management over forced-RLS persistence. It remains evaluation-only and cannot be selected in production mode.
 
 The selected deployment profile owns the routes. `local_password_evaluation_v1` serves `/auth/local/activate` and `/auth/login`; `oidc_authorization_code_pkce_v1` retains the OIDC redirect/callback path. They never fall back to or combine with one another.
 
@@ -121,9 +121,11 @@ The focused lifecycle proves:
 
 ## Limitations and next step
 
-- Password-change/recovery browser composition, operator disable/removal and final-admin guard are built; governed peer-administrator management UI is not.
+- Password-change/recovery and governed peer-administrator add/disable/remove UI are built with final-admin protection.
 - No MFA, LDAP/AD, OIDC production identity or break-glass path is built.
 - Local password cannot be selected in production.
 - The initial server-rendered form is functional and security-bounded; final React/design-system styling remains separate work.
 
-Next, `PQC-043C1C3` adds governed administrator-management operations and UI, followed by the read-only administration shell under `PQC-046B`.
+After signing in, open `/admin/local/administrators`. Each peer mutation requires the current password. Add shows a one-time evaluation activation credential; deliver it through an approved temporary channel. Self-disable/remove is denied, and concurrent operations preserve one active administrator.
+
+Next, `PQC-046B` adds the broader read-only administration shell and safe provider/configuration health inventory.

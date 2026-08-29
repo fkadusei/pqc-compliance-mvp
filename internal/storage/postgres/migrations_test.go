@@ -48,6 +48,30 @@ func TestLocalIdentityLifecycleMigrationIsVersionedTenantScopedAndSecretFree(t *
 	}
 }
 
+func TestLocalAdministratorMutationMigrationIsImmutableTenantScopedAndSecretFree(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body string
+	for _, migration := range migrations {
+		if migration.version == "031_local_administrator_mutations.sql" {
+			body = migration.body
+		}
+	}
+	for _, fragment := range []string{"web_local_administrator_mutations", "FORCE ROW LEVEL SECURITY", "request_json",
+		"outcome_json", "GRANT SELECT, INSERT", "REVOKE UPDATE, DELETE, TRUNCATE", "password and activation bearer bodies are forbidden"} {
+		if !strings.Contains(body, fragment) {
+			t.Errorf("administrator mutation migration is missing %q", fragment)
+		}
+	}
+	for _, forbidden := range []string{"plaintext_password", "current_password", "activation_bearer", "token_value"} {
+		if strings.Contains(body, forbidden) {
+			t.Errorf("administrator mutation migration contains forbidden field %q", forbidden)
+		}
+	}
+}
+
 func TestInitialMigrationEnforcesTenantAndAcceptanceBoundaries(t *testing.T) {
 	migrations, err := loadMigrations()
 	if err != nil {

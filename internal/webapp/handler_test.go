@@ -14,7 +14,7 @@ func TestCompositionKeepsBFFAndStaticRoutesSeparate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for path, want := range map[string]int{"/auth/login": http.StatusTeapot, "/auth/unknown": http.StatusTeapot, "/v1/dashboard/assets": http.StatusTeapot, "/v1/unknown": http.StatusTeapot, "/": http.StatusAccepted, "/assets/item": http.StatusAccepted, "/livez": http.StatusOK, "/readyz": http.StatusOK} {
+	for path, want := range map[string]int{"/auth/login": http.StatusTeapot, "/auth/unknown": http.StatusTeapot, "/admin/local/administrators": http.StatusTeapot, "/admin/unknown": http.StatusTeapot, "/v1/dashboard/assets": http.StatusTeapot, "/v1/unknown": http.StatusTeapot, "/": http.StatusAccepted, "/assets/item": http.StatusAccepted, "/livez": http.StatusOK, "/readyz": http.StatusOK} {
 		response := httptest.NewRecorder()
 		handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, path, nil))
 		if response.Code != want {

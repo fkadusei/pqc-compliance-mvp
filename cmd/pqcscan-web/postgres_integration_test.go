@@ -50,6 +50,8 @@ import (
 
 var localWebFormToken = regexp.MustCompile(`name="form_token" value="([A-Za-z0-9_-]+)"`)
 
+const browserRecoveredLocalPassword = "browser recovered local password 2026"
+
 func TestPostgresPQCScanWebLifecycle(t *testing.T) {
 	adminDSN := strings.TrimSpace(os.Getenv("PQC_POSTGRES_ADMIN_TEST_DSN"))
 	appDSN := strings.TrimSpace(os.Getenv("PQC_POSTGRES_APP_TEST_DSN"))
@@ -526,6 +528,7 @@ func TestPostgresLocalPQCScanWebLifecycle(t *testing.T) {
 		t.Fatalf("recovered session status=%d", response.StatusCode)
 	}
 	browserCanaries := qualifyLocalLifecycleBrowser(t, ctx, origin, recoveryProvider, organizationID, accountID, recoveredPassword)
+	browserCanaries = append(browserCanaries, qualifyLocalAdministrationBrowser(t, ctx, origin, recoveryProvider, organizationID, browserRecoveredLocalPassword)...)
 	canaries := []string{activation.Reveal(), "correct horse battery staple", changedPassword, recovery.Reveal(), recoveredPassword}
 	canaries = append(canaries, browserCanaries...)
 	for _, canary := range canaries {
@@ -687,7 +690,7 @@ func cleanupWebOrganization(t *testing.T, database *sql.DB, organizationID strin
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	for _, statement := range []string{"DELETE FROM web_sessions WHERE organization_id=$1", "DELETE FROM web_local_principals WHERE organization_id=$1", "DELETE FROM web_local_login_sources WHERE organization_id=$1", "DELETE FROM web_local_accounts WHERE organization_id=$1", "DELETE FROM evidence_imports WHERE organization_id=$1", "DELETE FROM assets WHERE organization_id=$1", "DELETE FROM audit_events WHERE organization_id=$1", "DELETE FROM organizations WHERE id=$1"} {
+	for _, statement := range []string{"DELETE FROM web_sessions WHERE organization_id=$1", "DELETE FROM web_local_administrator_mutations WHERE organization_id=$1", "DELETE FROM web_local_principals WHERE organization_id=$1", "DELETE FROM web_local_login_sources WHERE organization_id=$1", "DELETE FROM web_local_accounts WHERE organization_id=$1", "DELETE FROM evidence_imports WHERE organization_id=$1", "DELETE FROM assets WHERE organization_id=$1", "DELETE FROM audit_events WHERE organization_id=$1", "DELETE FROM organizations WHERE id=$1"} {
 		_, _ = database.ExecContext(ctx, statement, organizationID)
 	}
 }
@@ -879,7 +882,7 @@ func qualifyLocalLifecycleBrowser(t *testing.T, ctx context.Context, origin stri
 		RecoveryDigest: secondRecoveryDigest, RequestedAt: now, RecoveryExpiresAt: now.Add(localpassword.ActivationTTL)}); err != nil {
 		t.Fatal(err)
 	}
-	browserRecoveredPassword := "browser recovered local password 2026"
+	browserRecoveredPassword := browserRecoveredLocalPassword
 	recoveryFile := writePrivate("recovery.fixture", secondRecovery.Reveal())
 	recoveredFile := writePrivate("recovered-password.fixture", browserRecoveredPassword)
 	runBrowser("recovery", "", recoveredFile, recoveryFile, [][]string{
@@ -890,6 +893,86 @@ func qualifyLocalLifecycleBrowser(t *testing.T, ctx context.Context, origin stri
 		t.Fatalf("browser recovery status=%+v error=%v", status, err)
 	}
 	return []string{browserChangedPassword, secondRecovery.Reveal(), browserRecoveredPassword}
+}
+
+func qualifyLocalAdministrationBrowser(t *testing.T, ctx context.Context, origin string, provider *localpassword.Provider,
+	organizationID, actorPassword string) []string {
+	t.Helper()
+	binary := strings.TrimSpace(os.Getenv("PQC_WEB_BROWSER_BINARY"))
+	if binary == "" {
+		return nil
+	}
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Fatal(err)
+	}
+	script, _ := filepath.Abs(filepath.Join("..", "..", "web", "tooling", "qualify-local-administration.mjs"))
+	directory := t.TempDir()
+	actorFile := filepath.Join(directory, "actor-password.fixture")
+	peerFile := filepath.Join(directory, "peer-password.fixture")
+	activationFile := filepath.Join(directory, "activation.capture")
+	peerPassword := "browser peer administrator password 2026"
+	if os.WriteFile(actorFile, []byte(actorPassword), 0o600) != nil || os.WriteFile(peerFile, []byte(peerPassword), 0o600) != nil {
+		t.Fatal("write local administration browser fixtures")
+	}
+	browserContext, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	command := exec.CommandContext(browserContext, node, script)
+	command.Env = []string{"HOME=" + os.Getenv("HOME"), "PATH=" + os.Getenv("PATH"), "TMPDIR=" + os.TempDir(), "LANG=C",
+		"PQC_LOCAL_ADMIN_ORIGIN=" + origin, "PQC_LOCAL_ADMIN_ACTOR_PASSWORD_FILE=" + actorFile,
+		"PQC_LOCAL_ADMIN_PEER_PASSWORD_FILE=" + peerFile, "PQC_LOCAL_ADMIN_ACTIVATION_CAPTURE_FILE=" + activationFile,
+		"PQC_LOCAL_ADMIN_BROWSER_BINARY=" + binary}
+	var output bytes.Buffer
+	var stderr bytes.Buffer
+	command.Stdout = &output
+	command.Stderr = &stderr
+	if err := command.Run(); err != nil {
+		t.Fatalf("local administration browser qualification failed: %s %s", output.String(), stderr.String())
+	}
+	var result struct {
+		RemovedVisible bool `json:"removedVisible"`
+		Events         []struct {
+			Status               int      `json:"status"`
+			Pathname             string   `json:"pathname"`
+			Origin               string   `json:"origin"`
+			SecFetchSite         string   `json:"secFetchSite"`
+			FormCookiePresent    bool     `json:"formCookiePresent"`
+			SessionCookiePresent bool     `json:"sessionCookiePresent"`
+			CSRFCookiePresent    bool     `json:"csrfCookiePresent"`
+			Fields               []string `json:"fields"`
+		} `json:"events"`
+	}
+	expectedPaths := []string{"/auth/login", "/admin/local/administrators/add", "/auth/local/activate",
+		"/admin/local/administrators/disable", "/admin/local/administrators/remove"}
+	expectedFields := [][]string{{"form_token", "password", "username"}, {"account_id", "current_password", "form_token", "subject", "username"},
+		{"activation_token", "form_token", "password", "username"}, {"confirmation", "current_password", "form_token"},
+		{"confirmation", "current_password", "form_token"}}
+	if json.Unmarshal(output.Bytes(), &result) != nil || !result.RemovedVisible || len(result.Events) != len(expectedPaths) {
+		t.Fatalf("local administration browser result is invalid: %s", output.String())
+	}
+	for index, event := range result.Events {
+		if event.Pathname != expectedPaths[index] || event.Origin != origin || event.SecFetchSite != "same-origin" ||
+			!event.FormCookiePresent || strings.Join(event.Fields, ",") != strings.Join(expectedFields[index], ",") {
+			t.Fatalf("local administration browser metadata is invalid: %s", output.String())
+		}
+		authenticatedMutation := index == 1 || index == 3 || index == 4
+		if authenticatedMutation != (event.SessionCookiePresent && event.CSRFCookiePresent) {
+			t.Fatalf("local administration cookie authority is invalid: %s", output.String())
+		}
+	}
+	status, err := provider.AccountStatus(ctx, organizationID, "browser-admin-002")
+	if err != nil || status.State != localpassword.AccountRemoved {
+		t.Fatalf("browser-managed administrator status=%+v error=%v", status, err)
+	}
+	activationBody, err := os.ReadFile(activationFile)
+	if err != nil || len(activationBody) != 43 {
+		t.Fatal("read browser activation capture")
+	}
+	activation := string(activationBody)
+	for index := range activationBody {
+		activationBody[index] = 0
+	}
+	return []string{peerPassword, activation}
 }
 
 func namedResponseCookie(t *testing.T, cookies []*http.Cookie, name string) *http.Cookie {

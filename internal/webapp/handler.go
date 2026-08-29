@@ -27,7 +27,9 @@ func (handler *Handler) ServeHTTP(writer http.ResponseWriter, request *http.Requ
 		handler.probe(writer, request)
 		return
 	}
-	if request.URL.Path == "/auth" || strings.HasPrefix(request.URL.Path, "/auth/") || request.URL.Path == "/v1" || strings.HasPrefix(request.URL.Path, "/v1/") {
+	if request.URL.Path == "/auth" || strings.HasPrefix(request.URL.Path, "/auth/") ||
+		request.URL.Path == "/admin" || strings.HasPrefix(request.URL.Path, "/admin/") ||
+		request.URL.Path == "/v1" || strings.HasPrefix(request.URL.Path, "/v1/") {
 		handler.bff.ServeHTTP(writer, request)
 		return
 	}

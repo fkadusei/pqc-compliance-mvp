@@ -81,6 +81,8 @@ func validKind(kind webaccess.LocalFormKind) bool {
 	switch kind {
 	case webaccess.LocalFormLogin, webaccess.LocalFormActivation, webaccess.LocalFormPasswordChange, webaccess.LocalFormRecovery:
 		return true
+	case webaccess.LocalFormAdministratorAdd, webaccess.LocalFormAdministratorDisable, webaccess.LocalFormAdministratorRemove:
+		return true
 	default:
 		return false
 	}

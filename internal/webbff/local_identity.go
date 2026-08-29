@@ -16,6 +16,8 @@ type LocalIdentityProvider interface {
 	ChangePassword(context.Context, localpassword.PasswordChangeRequest) (localpassword.AuthenticationResult, error)
 	CompleteRecovery(context.Context, localpassword.RecoveryRequest) (localpassword.AuthenticationResult, error)
 	AccountStatus(context.Context, string, string) (localpassword.AccountStatus, error)
+	ListAdministrators(context.Context, string, int) ([]localpassword.AccountStatus, error)
+	ApplyAdministratorMutation(context.Context, localpassword.AdministratorMutationRequest) (localpassword.AdministratorMutationResult, error)
 	ResolveSession(context.Context, string, string) (webaccess.GovernedPrincipal, error)
 	ValidateSession(context.Context, webaccess.CustodyAuthority, webaccess.CustodyReference) error
 }

@@ -309,6 +309,8 @@ type Store interface {
 	ChangePassword(context.Context, PasswordChangeRequest, VerifierRecord, VerifierRecord, func(VerifierRecord) bool, func(VerifierRecord) bool) (Principal, error)
 	ApplyLifecycle(context.Context, LifecycleRequest) (Principal, error)
 	AccountStatus(context.Context, string, string) (AccountStatus, error)
+	ListAdministrators(context.Context, string, int) ([]AccountStatus, error)
+	ApplyAdministratorMutation(context.Context, AdministratorMutationRequest) (AdministratorMutationResult, error)
 }
 
 func NormalizeUsername(value string) (string, error) {

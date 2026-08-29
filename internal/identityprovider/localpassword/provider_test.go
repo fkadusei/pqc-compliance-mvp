@@ -83,6 +83,16 @@ func (store *fakeStore) AccountStatus(context.Context, string, string) (AccountS
 		LifecycleVersion: value.LifecycleVersion, RevocationVersion: value.RevocationVersion}, nil
 }
 
+func (store *fakeStore) ListAdministrators(context.Context, string, int) ([]AccountStatus, error) {
+	status, _ := store.AccountStatus(context.Background(), "", "")
+	return []AccountStatus{status}, nil
+}
+
+func (store *fakeStore) ApplyAdministratorMutation(_ context.Context, _ AdministratorMutationRequest) (AdministratorMutationResult, error) {
+	status, _ := store.AccountStatus(context.Background(), "", "")
+	return AdministratorMutationResult{Status: status}, nil
+}
+
 func TestProviderAuthenticatesAndActivatesWithoutProductionFallback(t *testing.T) {
 	if _, err := New(webaccess.ModeProduction, &fakeStore{}); !errors.Is(err, webaccess.ErrUnavailable) {
 		t.Fatalf("production error=%v", err)
