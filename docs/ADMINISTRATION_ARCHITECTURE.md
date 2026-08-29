@@ -6,6 +6,8 @@ This document is the canonical administration-console blueprint selected by ADR 
 
 The current React dashboard is read-only. Its `Policies` and `Audit` navigation entries remain planned labels. Existing administrator APIs do not authorize a generic browser settings proxy.
 
+Mandatory security audit, minimized user activity, configurable diagnostics and future sink/retention governance are separated by [Administrator activity logging](ADMIN_ACTIVITY_LOGGING.md) and ADR 0120. Diagnostic levels never suppress audit.
+
 ## Personas and scopes
 
 | Persona | Scope | May manage | Must not gain implicitly |

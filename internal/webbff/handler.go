@@ -28,6 +28,7 @@ const (
 	LocalAdministratorAddPath     = "/admin/local/administrators/add"
 	LocalAdministratorDisablePath = "/admin/local/administrators/disable"
 	LocalAdministratorRemovePath  = "/admin/local/administrators/remove"
+	AdministrationPath            = "/admin"
 	SessionPath                   = "/auth/session"
 	LogoutPath                    = "/auth/logout"
 
@@ -161,6 +162,8 @@ func (handler *Handler) ServeHTTP(writer http.ResponseWriter, request *http.Requ
 		return
 	}
 	switch request.URL.Path {
+	case AdministrationPath:
+		handler.administrationShell(writer, request)
 	case LoginPath:
 		handler.login(writer, request)
 	case CallbackPath:

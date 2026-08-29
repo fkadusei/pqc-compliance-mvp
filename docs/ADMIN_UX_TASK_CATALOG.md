@@ -160,6 +160,8 @@ Only deterministic versioned policy produces cryptographic posture. AI and other
 
 ## Notifications, operations and audit
 
+Audit is mandatory and level-independent. User activity is minimized; diagnostic `ERROR`/`WARN`/`INFO` and time-bounded `DEBUG` are separate governed controls. See `ADMIN_ACTIVITY_LOGGING.md`.
+
 | ID | Task | Persona | Risk | Agent | Delivery |
 |---|---|---|---|---|---|
 | `ADM-NTF-001` | View approved templates, notification policy and provider-reference state | ORG | R0 | OBSERVE | `PQC-047C2` |
