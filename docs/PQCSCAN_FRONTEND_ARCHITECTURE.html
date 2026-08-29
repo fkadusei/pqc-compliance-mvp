@@ -24,7 +24,7 @@
 <body>
 <main class="wrap">
   <header class="hero">
-    <div class="eyebrow"><span class="chip"><i class="dot"></i>ADRs 0104–0118 accepted</span><span class="chip">PQC-043C1A/B/C1/C2 locally qualified</span><span class="chip">PQC-047B locally qualified</span><span class="chip">28 August 2026</span></div>
+    <div class="eyebrow"><span class="chip"><i class="dot"></i>ADRs 0104–0119 accepted</span><span class="chip">PQC-043C1A/B/C1/C2/C3 locally qualified</span><span class="chip">PQC-047B locally qualified</span><span class="chip">28 August 2026</span></div>
     <h1>PQCScan frontend architecture</h1>
     <p>A portable, highly polished enterprise dashboard built as a static React application behind a Go Backend-for-Frontend. The design keeps OAuth tokens, tenant authority, posture decisions, provider credentials and private evidence out of the browser while supporting SaaS, dedicated, customer-cloud, on-premises and air-gapped delivery.</p>
     <div class="decision"><div><strong>React 19.2</strong><span>Presentation</span></div><div><strong>TypeScript 6.0</strong><span>Strict contracts</span></div><div><strong>Vite 8.1</strong><span>Static build</span></div><div><strong>Go BFF</strong><span>Session boundary</span></div><div><strong>OpenAPI 3.1</strong><span>Vendor-neutral API</span></div></div>
@@ -96,7 +96,7 @@
 
   <section id="next" class="next"><h2>Implementation sequence</h2><div class="grid two"><article class="card"><h3><span class="number">1</span>Local credential lifecycle</h3><p><span class="yes">Locally qualified.</span> C1A/B/C1/C2 provide activation/login, lifecycle versions, current-password change, private operator recovery, fresh sessions, disable/remove and final-admin protection.</p></article><article class="card"><h3><span class="number">2</span>Peer-admin lifecycle</h3><p><span class="warn">Next.</span> C1C3 adds governed administrator add/status/disable/remove mutations and UI.</p></article><article class="card"><h3><span class="number">3</span>Administration shell</h3><p>PQC-046B adds role-aware navigation and read-only configuration/provider/health inventory with no secret values.</p></article><article class="card"><h3><span class="number">4</span>Enterprise identity and operations</h3><p>PQC-043C2/C3 add qualified OIDC/SAML/LDAP/AD plus MFA; PQC-046C–F and PQC-047C add governed mutations, owners and notifications.</p></article></div></section>
 
-  <footer class="footer">PQCScan Frontend Architecture • ADRs 0104–0118 • C1A/B/C1/C2 local credential lifecycle locally qualified; peer-admin UI remains planned • PQC-047B locally qualified • No AI-provider dependency</footer>
+  <footer class="footer">PQCScan Frontend Architecture • ADRs 0104–0119 • C1A/B/C1/C2 local credential lifecycle locally qualified; peer-admin UI remains planned • PQC-047B locally qualified • No AI-provider dependency</footer>
 </main>
 </body>
 </html>

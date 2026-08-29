@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"regexp"
+	"sort"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -22,12 +23,13 @@ import (
 var formTokenPattern = regexp.MustCompile(`name="form_token" value="([A-Za-z0-9_-]+)"`)
 
 type fakeLocalIdentity struct {
-	mu        sync.Mutex
-	principal webaccess.GovernedPrincipal
-	status    localpassword.AccountStatus
-	fail      atomic.Bool
-	entered   chan struct{}
-	release   chan struct{}
+	mu             sync.Mutex
+	principal      webaccess.GovernedPrincipal
+	status         localpassword.AccountStatus
+	administrators map[string]localpassword.AccountStatus
+	fail           atomic.Bool
+	entered        chan struct{}
+	release        chan struct{}
 }
 
 func (*fakeLocalIdentity) Descriptor() webaccess.AdapterDescriptor {
@@ -96,10 +98,59 @@ func (provider *fakeLocalIdentity) beginRecovery() {
 func (provider *fakeLocalIdentity) AccountStatus(_ context.Context, organizationID, accountID string) (localpassword.AccountStatus, error) {
 	provider.mu.Lock()
 	defer provider.mu.Unlock()
-	if provider.fail.Load() || organizationID != provider.status.OrganizationID || accountID != provider.status.AccountID {
+	if provider.fail.Load() || organizationID != provider.status.OrganizationID {
 		return localpassword.AccountStatus{}, webaccess.ErrUnauthenticated
 	}
+	if accountID != provider.status.AccountID {
+		status, ok := provider.administrators[accountID]
+		if !ok {
+			return localpassword.AccountStatus{}, webaccess.ErrUnauthenticated
+		}
+		return status, nil
+	}
 	return provider.status, nil
+}
+
+func (provider *fakeLocalIdentity) ListAdministrators(_ context.Context, organizationID string, limit int) ([]localpassword.AccountStatus, error) {
+	provider.mu.Lock()
+	defer provider.mu.Unlock()
+	if provider.fail.Load() || organizationID != provider.status.OrganizationID || limit < 1 {
+		return nil, webaccess.ErrUnavailable
+	}
+	values := []localpassword.AccountStatus{provider.status}
+	for _, status := range provider.administrators {
+		values = append(values, status)
+	}
+	sort.Slice(values, func(i, j int) bool { return values[i].AccountID < values[j].AccountID })
+	return values, nil
+}
+
+func (provider *fakeLocalIdentity) ApplyAdministratorMutation(_ context.Context, request localpassword.AdministratorMutationRequest) (localpassword.AdministratorMutationResult, error) {
+	provider.mu.Lock()
+	defer provider.mu.Unlock()
+	if request.ActorAccountID != provider.status.AccountID || request.ActorSubject != provider.status.ApplicationSubject {
+		return localpassword.AdministratorMutationResult{}, webaccess.ErrConflict
+	}
+	if request.Action == localpassword.AdministratorAdd {
+		status := localpassword.AccountStatus{OrganizationID: request.OrganizationID, AccountID: request.TargetAccountID,
+			Username: request.TargetUsername, ApplicationSubject: request.TargetSubject, State: localpassword.AccountPendingActivation,
+			LifecycleVersion: 1, RevocationVersion: 1}
+		provider.administrators[status.AccountID] = status
+		return localpassword.AdministratorMutationResult{Status: status}, nil
+	}
+	status, ok := provider.administrators[request.TargetAccountID]
+	if !ok || status.LifecycleVersion != request.ExpectedTargetLifecycleVersion {
+		return localpassword.AdministratorMutationResult{}, webaccess.ErrConflict
+	}
+	status.CredentialVersion++
+	status.LifecycleVersion++
+	status.RevocationVersion++
+	status.State = localpassword.AccountDisabled
+	if request.Action == localpassword.AdministratorRemove {
+		status.State = localpassword.AccountRemoved
+	}
+	provider.administrators[status.AccountID] = status
+	return localpassword.AdministratorMutationResult{Status: status}, nil
 }
 
 func (provider *fakeLocalIdentity) ResolveSession(_ context.Context, organizationID, subject string) (webaccess.GovernedPrincipal, error) {
@@ -149,7 +200,7 @@ func newLocalHarness(t *testing.T, maximumConcurrent int) localHarness {
 	provider := &fakeLocalIdentity{principal: webaccess.GovernedPrincipal{OrganizationID: "org-001", Subject: "admin-one",
 		Roles: []webaccess.Role{webaccess.RoleOrganizationAdministrator}, RevocationVersion: 1},
 		status: localpassword.AccountStatus{OrganizationID: "org-001", AccountID: "admin-001", Username: "admin.one",
-			ApplicationSubject: "admin-one", State: localpassword.AccountActive, CredentialVersion: 1, LifecycleVersion: 2, RevocationVersion: 1}}
+			ApplicationSubject: "admin-one", State: localpassword.AccountActive, CredentialVersion: 1, LifecycleVersion: 2, RevocationVersion: 1}, administrators: map[string]localpassword.AccountStatus{}}
 	forms, _ := localintentmemory.New(32)
 	sessions := newMemorySessions()
 	handler, err := New(Config{Mode: webaccess.ModeEvaluation, PublicOrigin: origin,
@@ -321,6 +372,65 @@ func TestLocalRecoveryCreatesFreshSessionAndRejectsMismatch(t *testing.T) {
 	}
 }
 
+func TestLocalPeerAdministratorAddDisableRemoveUI(t *testing.T) {
+	harness := newLocalHarness(t, 2)
+	loginToken, loginFormCookie := harness.form(t, LoginPath)
+	login := harness.submit(t, LoginPath, loginFormCookie, url.Values{"form_token": {loginToken}, "username": {"admin.one"}, "password": {"correct horse battery staple"}})
+	login.Body.Close()
+	session := namedCookie(t, login.Cookies(), sessionCookieName)
+	csrf := namedCookie(t, login.Cookies(), csrfCookieName)
+	listRequest, _ := http.NewRequest(http.MethodGet, harness.server.URL+LocalAdministratorsPath, nil)
+	listRequest.AddCookie(session)
+	listRequest.AddCookie(csrf)
+	listResponse, _ := harness.client.Do(listRequest)
+	listBody, _ := io.ReadAll(listResponse.Body)
+	listResponse.Body.Close()
+	if listResponse.StatusCode != http.StatusOK || !strings.Contains(string(listBody), "admin-001") {
+		t.Fatalf("administrator list status=%d", listResponse.StatusCode)
+	}
+	addToken, addCookie := harness.authenticatedForm(t, LocalAdministratorAddPath, session, csrf)
+	addValues := url.Values{"account_id": {"admin-002"}, "current_password": {"correct horse battery staple"},
+		"form_token": {addToken}, "subject": {"admin-two"}, "username": {"admin.two"}}
+	added := harness.submitWithCookies(t, LocalAdministratorAddPath, []*http.Cookie{session, csrf, addCookie}, addValues)
+	addedBody, _ := io.ReadAll(added.Body)
+	added.Body.Close()
+	if added.StatusCode != http.StatusOK || !strings.Contains(string(addedBody), "shown once") || strings.Contains(string(addedBody), "correct horse") {
+		t.Fatalf("add administrator status=%d", added.StatusCode)
+	}
+	replay := harness.submitWithCookies(t, LocalAdministratorAddPath, []*http.Cookie{session, csrf, addCookie}, addValues)
+	replay.Body.Close()
+	if replay.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("add replay status=%d", replay.StatusCode)
+	}
+	harness.provider.mu.Lock()
+	peer := harness.provider.administrators["admin-002"]
+	peer.State, peer.CredentialVersion, peer.LifecycleVersion = localpassword.AccountActive, 1, 2
+	harness.provider.administrators[peer.AccountID] = peer
+	harness.provider.mu.Unlock()
+	disableToken, disableCookie := harness.authenticatedForm(t, LocalAdministratorDisablePath+"?account_id=admin-002", session, csrf)
+	disabled := harness.submitWithCookies(t, LocalAdministratorDisablePath, []*http.Cookie{session, csrf, disableCookie}, url.Values{
+		"confirmation": {"DISABLE"}, "current_password": {"correct horse battery staple"}, "form_token": {disableToken}})
+	disabled.Body.Close()
+	if disabled.StatusCode != http.StatusSeeOther {
+		t.Fatalf("disable administrator status=%d", disabled.StatusCode)
+	}
+	removeToken, removeCookie := harness.authenticatedForm(t, LocalAdministratorRemovePath+"?account_id=admin-002", session, csrf)
+	removed := harness.submitWithCookies(t, LocalAdministratorRemovePath, []*http.Cookie{session, csrf, removeCookie}, url.Values{
+		"confirmation": {"REMOVE"}, "current_password": {"correct horse battery staple"}, "form_token": {removeToken}})
+	removed.Body.Close()
+	if removed.StatusCode != http.StatusSeeOther {
+		t.Fatalf("remove administrator status=%d", removed.StatusCode)
+	}
+	selfRequest, _ := http.NewRequest(http.MethodGet, harness.server.URL+LocalAdministratorDisablePath+"?account_id=admin-001", nil)
+	selfRequest.AddCookie(session)
+	selfRequest.AddCookie(csrf)
+	selfResponse, _ := harness.client.Do(selfRequest)
+	selfResponse.Body.Close()
+	if selfResponse.StatusCode != http.StatusConflict {
+		t.Fatalf("self-disable form status=%d", selfResponse.StatusCode)
+	}
+}
+
 func TestLocalFormsCloseCSRFUnknownFieldsAndProviderFailureGenerically(t *testing.T) {
 	harness := newLocalHarness(t, 2)
 	formToken, formCookie := harness.form(t, LoginPath)
@@ -396,7 +506,7 @@ func TestLocalProfileProductionAndAdapterMixingClose(t *testing.T) {
 	sessions := newMemorySessions()
 	provider := &fakeLocalIdentity{principal: webaccess.GovernedPrincipal{OrganizationID: "org-001", Subject: "admin-one", Roles: []webaccess.Role{webaccess.RoleOrganizationAdministrator}, RevocationVersion: 1},
 		status: localpassword.AccountStatus{OrganizationID: "org-001", AccountID: "admin-001", Username: "admin.one", ApplicationSubject: "admin-one",
-			State: localpassword.AccountActive, CredentialVersion: 1, LifecycleVersion: 2, RevocationVersion: 1}}
+			State: localpassword.AccountActive, CredentialVersion: 1, LifecycleVersion: 2, RevocationVersion: 1}, administrators: map[string]localpassword.AccountStatus{}}
 	_, err := New(config, Dependencies{LocalProviders: []LocalIdentityProvider{provider}, LocalFormStores: []webaccess.LocalFormIntentStore{forms}, Sessions: sessions, SessionLocator: sessions, Now: time.Now})
 	if err == nil {
 		t.Fatal("production selected local evaluation identity")

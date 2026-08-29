@@ -92,6 +92,8 @@ The landing experience prioritizes actions requiring attention: unavailable iden
 
 `ADM-IAM-001` through `ADM-IAM-003` are locally qualified in the evaluation-only local identity profile by `PQC-043C1C2`/ADR 0118. Their production status remains unqualified and local password remains production-unselectable.
 
+`ADM-IAM-004` through `ADM-IAM-008` are locally qualified for the evaluation local-account profile by `PQC-043C1C3`/ADR 0119, except production MFA/two-person approval enforcement. External identity mappings remain `PQC-046C`.
+
 The final-active-administrator invariant applies to every disable, removal, mapping and directory synchronization path. An agent cannot approve its own sponsorship, role, delegation or recovery.
 
 ## Identity providers and directories

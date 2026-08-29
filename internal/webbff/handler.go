@@ -19,13 +19,17 @@ import (
 )
 
 const (
-	LoginPath           = "/auth/login"
-	CallbackPath        = "/auth/callback"
-	LocalActivationPath = "/auth/local/activate"
-	LocalPasswordPath   = "/auth/local/password"
-	LocalRecoveryPath   = "/auth/local/recover"
-	SessionPath         = "/auth/session"
-	LogoutPath          = "/auth/logout"
+	LoginPath                     = "/auth/login"
+	CallbackPath                  = "/auth/callback"
+	LocalActivationPath           = "/auth/local/activate"
+	LocalPasswordPath             = "/auth/local/password"
+	LocalRecoveryPath             = "/auth/local/recover"
+	LocalAdministratorsPath       = "/admin/local/administrators"
+	LocalAdministratorAddPath     = "/admin/local/administrators/add"
+	LocalAdministratorDisablePath = "/admin/local/administrators/disable"
+	LocalAdministratorRemovePath  = "/admin/local/administrators/remove"
+	SessionPath                   = "/auth/session"
+	LogoutPath                    = "/auth/logout"
 
 	loginCookieName       = "__Host-pqcscan-login"
 	localFormCookieName   = "__Host-pqcscan-local-form"
@@ -182,6 +186,30 @@ func (handler *Handler) ServeHTTP(writer http.ResponseWriter, request *http.Requ
 			writeError(writer, http.StatusNotFound, "not_found")
 		} else {
 			handler.localRecovery(writer, request)
+		}
+	case LocalAdministratorsPath:
+		if handler.localProvider == nil {
+			writeError(writer, http.StatusNotFound, "not_found")
+		} else {
+			handler.localAdministrators(writer, request)
+		}
+	case LocalAdministratorAddPath:
+		if handler.localProvider == nil {
+			writeError(writer, http.StatusNotFound, "not_found")
+		} else {
+			handler.localAdministratorMutation(writer, request, localpassword.AdministratorAdd)
+		}
+	case LocalAdministratorDisablePath:
+		if handler.localProvider == nil {
+			writeError(writer, http.StatusNotFound, "not_found")
+		} else {
+			handler.localAdministratorMutation(writer, request, localpassword.AdministratorDisable)
+		}
+	case LocalAdministratorRemovePath:
+		if handler.localProvider == nil {
+			writeError(writer, http.StatusNotFound, "not_found")
+		} else {
+			handler.localAdministratorMutation(writer, request, localpassword.AdministratorRemove)
 		}
 	case SessionPath:
 		handler.session(writer, request)

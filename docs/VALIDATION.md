@@ -1,5 +1,13 @@
 # Validation Record
 
+## Version 0.56.0 governed peer-administrator management — 2026-08-29
+
+`PQC-043C1C3`, ADR 0119 and migration 031 add evaluation-only peer-administrator inventory/add/disable/remove. Every mutation requires live organization-admin session, CSRF, one-time form and current-password step-up; actor/tenant/roles and versions are server-derived. Self-action is denied and final-admin locks remain deterministic. Add shows one activation credential once and stores only its digest. Immutable forced-RLS receipts make exact replay safe, changed reuse conflict, and mutation/audit/receipt atomic.
+
+Focused unit/BFF tests pass add/replay/list/disable/remove/self-denial. The uncached PostgreSQL lifecycle passes exact/changed replay, pending add/activation, disable/remove, concurrent final-admin preservation, RLS default denial and credential canaries. Actual Chrome passes login, add, peer activation, disable, removal, exact Origin/cookie/field authority and final REMOVED visibility. The first Chrome run exposed that `/admin/*` was not reserved by the composite handler; the route boundary was corrected and regression-tested before the passing rerun.
+
+Final gates passed: `make test-governance`, complete `make test-local` with zero production dependency findings, Windows AMD64/ARM64 `make test-platform-builds`, affected race suites, migrations current plus complete `make postgres-test`, actual Chrome peer-admin lifecycle, `go vet ./...`, `go mod tidy -diff` and `git diff --check`. No provider-live or deployment gate applies. This is locally qualified evaluation identity only, not production MFA, two-person approval or production identity.
+
 ## Version 0.55.0 browser password change and one-use recovery — 2026-08-28
 
 `PQC-043C1C2` and ADR 0118 compose the migration-030 lifecycle core into strict evaluation-only browser and operator workflows. No migration, policy/posture rule, scanner/collector behavior, production identity, agent capability or new product cryptographic profile is added.

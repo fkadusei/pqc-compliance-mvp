@@ -2,7 +2,7 @@
 
 `pqcscan-web` composes the built React dashboard with one explicitly selected evaluation identity profile, the opaque-session BFF and six exact control-plane read contracts, including separately authorized history/comparison and direct relationships. It is evaluation-only. It provides no pre-seeded session, browser bearer token or direct PostgreSQL access.
 
-Source 0.55.0/ADRs 0115–0118 real-browser-qualifies local activation/login/current-password change/operator recovery, fresh session rotation and old-cookie denial over the versioned lifecycle core. It does not add peer-administrator management, MFA, LDAP/Active Directory configuration or general browser configuration mutations. Current JSON/environment setup remains deployment-operator configuration and must not be mistaken for the future organization admin console.
+Source 0.56.0/ADRs 0115–0119 real-browser-qualifies local activation/login/password/recovery plus peer-administrator add/disable/remove over forced-RLS receipts. It does not add production MFA, LDAP/Active Directory configuration or general browser configuration mutations.
 
 ## What the local profile requires
 

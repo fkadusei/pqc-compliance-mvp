@@ -138,6 +138,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V82.html",
 		"docs/CURRENT_ARCHITECTURE_V83.html",
 		"docs/CURRENT_ARCHITECTURE_V84.html",
+		"docs/CURRENT_ARCHITECTURE_V85.html",
 		"docs/ADMINISTRATION_ARCHITECTURE.md",
 		"docs/ADMIN_UX_TASK_CATALOG.md",
 		"docs/LOCAL_IDENTITY_OPERATIONS.md",
@@ -158,6 +159,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/adr/0116-local-administrator-lifecycle-core.md",
 		"docs/adr/0117-sponsored-agent-administration.md",
 		"docs/adr/0118-browser-password-change-and-recovery-composition.md",
+		"docs/adr/0119-governed-peer-administrator-management.md",
 		"docs/schema/pqcscan-web-config.schema.json",
 		"web/package.json",
 		"web/package-lock.json",
@@ -389,8 +391,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-043C1C2` locally qualifies",
-		"**Immediate next slice:** build `PQC-043C1C3`",
+		"**Current development edge:** `PQC-043C1C3` locally qualifies",
+		"**Immediate next slice:** build `PQC-046B`",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
@@ -399,9 +401,9 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	openAPI := readFile(t, root, "docs/openapi/dashboard-bff.openapi.json")
 	requireText(t, "docs/openapi/dashboard-bff.openapi.json", openAPI, `"version": "`+version+`"`)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V84.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V84.html", architecture,
-		"PQCScan Current Architecture V84", "Credential lifecycle flow", "Real Chrome qualification", "PQC-043C1C3",
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V85.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V85.html", architecture,
+		"PQCScan Current Architecture V85", "Peer-administration flow", "Real browser", "PQC-046B",
 		"Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
@@ -454,9 +456,9 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"PQC-047A2 evaluation pqcscan-web TLS/OIDC/PKCE/PostgreSQL",
 		"PQC-047B separately authorized six-operation BFF",
 		"ADR 0113 and Administration Architecture define platform-versus-organization scope",
-		"PQC-043C1A/B/C1/C2 and ADRs 0114–0118 locally qualify evaluation multi-admin activation/login",
+		"PQC-043C1A/B/C1/C2/C3 and ADRs 0114–0119 locally qualify evaluation activation/login/password/recovery plus peer-admin",
 		"ADR 0117 and the Administration UX Task Catalog define stable task/risk/approval contracts",
-		"Build PQC-043C1C3 governed peer-administrator UI",
+		"Build PQC-046B role-aware read-only administration shell",
 		"Build and qualify production OIDC/SAML plus strict LDAP/Active Directory identity",
 		`[&quot;ArrowRight&quot;, &quot;ArrowLeft&quot;, &quot;Home&quot;, &quot;End&quot;]`,
 	)
@@ -474,7 +476,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V84.html",
+			"CURRENT_ARCHITECTURE_V85.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -929,6 +931,28 @@ func TestLocalBrowserPasswordChangeAndRecoveryContract(t *testing.T) {
 	)
 }
 
+func TestGovernedPeerAdministratorContract(t *testing.T) {
+	root := repositoryRoot(t)
+	adr := readFile(t, root, "docs/adr/0119-governed-peer-administrator-management.md")
+	requireText(t, "ADR 0119", adr, "Governed peer-administrator management", "current-password step-up",
+		"Self-disable/remove is prohibited", "Migration 031", "returned once", "Production identity, MFA")
+	migration := readFile(t, root, "internal/storage/postgres/migrations/031_local_administrator_mutations.sql")
+	requireText(t, "migration 031", migration, "web_local_administrator_mutations", "FORCE ROW LEVEL SECURITY",
+		"GRANT SELECT, INSERT", "REVOKE UPDATE, DELETE, TRUNCATE", "password and activation bearer bodies are forbidden")
+	code := readFile(t, root, "internal/identityprovider/localpassword/administration.go") +
+		readFile(t, root, "internal/storage/postgres/local_administration.go") +
+		readFile(t, root, "internal/webbff/local_administration_handler.go") + readFile(t, root, "internal/webapp/handler.go")
+	requireText(t, "peer administration code", code, "AdministratorMutationRequest", "ApplyAdministratorMutation",
+		"ListAdministrators", "LocalAdministratorsPath", "current_password", "activation_already_issued",
+		"pg_advisory_xact_lock", "webaccess.ErrConflict", `strings.HasPrefix(request.URL.Path, "/admin/")`)
+	forbidText(t, "peer administration code", strings.ToLower(code), "plaintext_password", "activation_bearer", "localstorage")
+	tests := readFile(t, root, "internal/storage/postgres/local_administration_integration_test.go") +
+		readFile(t, root, "internal/webbff/local_handler_test.go") + readFile(t, root, "web/tooling/qualify-local-administration.mjs")
+	requireText(t, "peer administration tests", tests, "TestPostgresGovernedLocalAdministratorMutations",
+		"TestLocalPeerAdministratorAddDisableRemoveUI", "concurrent peer disable successes", "removedVisible",
+		"sessionCookiePresent", "activation_credential")
+}
+
 func TestAdministrationTaskAndAgentGovernanceContract(t *testing.T) {
 	root := repositoryRoot(t)
 	catalog := readFile(t, root, "docs/ADMIN_UX_TASK_CATALOG.md")
@@ -1229,10 +1253,10 @@ func TestAWSKMSGitHubAppSigningDocumentationContract(t *testing.T) {
 	)
 	frontendArchitecture := readFile(t, root, "docs/PQCSCAN_FRONTEND_ARCHITECTURE.html")
 	requireText(t, "docs/PQCSCAN_FRONTEND_ARCHITECTURE.html", frontendArchitecture,
-		"PQCScan frontend architecture", "ADRs 0104–0118 accepted", "End-to-end browser data flow", "Governed administration architecture",
+		"PQCScan frontend architecture", "ADRs 0104–0119 accepted", "End-to-end browser data flow", "Governed administration architecture",
 		"Architecture status legend", "Legend colors describe architecture implementation status, not RED/YELLOW/GREEN cryptographic posture",
 		"Gateway-neutral deployment contract", "Identity, session and token custody", "Replaceable module structure",
-		"One codebase, multiple deployment profiles", "PQC-047B locally qualified", "PQC-043C1A/B/C1/C2 locally qualified", "No AI-provider dependency",
+		"One codebase, multiple deployment profiles", "PQC-047B locally qualified", "PQC-043C1A/B/C1/C2/C3 locally qualified", "No AI-provider dependency",
 	)
 	if strings.Contains(strings.ToLower(frontendArchitecture), "production ready") {
 		t.Error("frontend architecture must not overclaim production readiness")
