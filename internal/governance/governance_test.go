@@ -136,7 +136,9 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V80.html",
 		"docs/CURRENT_ARCHITECTURE_V81.html",
 		"docs/CURRENT_ARCHITECTURE_V82.html",
+		"docs/CURRENT_ARCHITECTURE_V83.html",
 		"docs/ADMINISTRATION_ARCHITECTURE.md",
+		"docs/ADMIN_UX_TASK_CATALOG.md",
 		"docs/LOCAL_IDENTITY_OPERATIONS.md",
 		"docs/qualification/LDAP_ACTIVE_DIRECTORY.md",
 		"docs/PQCSCAN_FRONTEND_ARCHITECTURE.html",
@@ -153,6 +155,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/adr/0114-local-evaluation-identity-bootstrap-foundation.md",
 		"docs/adr/0115-explicit-local-browser-identity-composition.md",
 		"docs/adr/0116-local-administrator-lifecycle-core.md",
+		"docs/adr/0117-sponsored-agent-administration.md",
 		"docs/schema/pqcscan-web-config.schema.json",
 		"web/package.json",
 		"web/package-lock.json",
@@ -393,9 +396,9 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	openAPI := readFile(t, root, "docs/openapi/dashboard-bff.openapi.json")
 	requireText(t, "docs/openapi/dashboard-bff.openapi.json", openAPI, `"version": "`+version+`"`)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V82.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V82.html", architecture,
-		"PQCScan Current Architecture V82", "Lifecycle authority flow", "C1C1 locally qualified", "PQC-043C1C2",
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V83.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V83.html", architecture,
+		"PQCScan Current Architecture V83", "Human and future-agent administration flow", "Canonical task catalog", "PQC-043C1C2",
 		"Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
@@ -449,6 +452,7 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"PQC-047B separately authorized six-operation BFF",
 		"ADR 0113 and Administration Architecture define platform-versus-organization scope",
 		"PQC-043C1A/B/C1 and ADRs 0114–0116 locally qualify evaluation multi-admin activation/login",
+		"ADR 0117 and the Administration UX Task Catalog define stable task/risk/approval contracts",
 		"Build PQC-043C1C2 browser password/recovery and C1C3 governed administrator UI",
 		"Build and qualify production OIDC/SAML plus strict LDAP/Active Directory identity",
 		`[&quot;ArrowRight&quot;, &quot;ArrowLeft&quot;, &quot;Home&quot;, &quot;End&quot;]`,
@@ -467,7 +471,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V82.html",
+			"CURRENT_ARCHITECTURE_V83.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -873,6 +877,44 @@ func TestLocalAdministratorLifecycleCoreContract(t *testing.T) {
 	requireText(t, "Current Architecture V82", architecture,
 		"Architecture status legend", "Green border", "Yellow border", "Gray border",
 		"Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture", "PQC-043C1C2",
+	)
+}
+
+func TestAdministrationTaskAndAgentGovernanceContract(t *testing.T) {
+	root := repositoryRoot(t)
+	catalog := readFile(t, root, "docs/ADMIN_UX_TASK_CATALOG.md")
+	requireText(t, "admin task catalog", catalog,
+		"canonical task inventory", "Required task contract", "Risk and agent eligibility",
+		"ADM-IAM-004", "ADM-IDP-005", "ADM-SCN-002", "ADM-POL-004", "ADM-AUD-001",
+		"OBSERVE", "PROPOSE", "EXECUTE", "HUMAN_ONLY", "Agent administration contract",
+		"HUMAN", "WORKLOAD", "AUTOMATION", "AI_AGENT", "Separate ingress, shared domain operation",
+		"Prompt, tool-output and evidence injection cannot create authority", "No autonomous administrative agent is built or production qualified",
+	)
+	adr := readFile(t, root, "docs/adr/0117-sponsored-agent-administration.md")
+	requireText(t, "ADR 0117", adr,
+		"Sponsored non-human administration and bounded delegation", "Agents are distinct principals",
+		"Authority is delegated, not inherited", "Separate ingress, common domain operations",
+		"Risk-tiered autonomy", "Deterministic authority remains separate from AI",
+		"Prompt and tool output are untrusted", "Human accountability and audit",
+	)
+	administration := readFile(t, root, "docs/ADMINISTRATION_ARCHITECTURE.md")
+	requireText(t, "administration architecture", administration,
+		"Administration UX Task Catalog", "Sponsored administrative agent", "short-lived server-side grant",
+		"separate workload-authenticated ingress", "cannot present human passwords",
+	)
+	threats := readFile(t, root, "docs/THREAT_MODEL.md")
+	requireText(t, "threat model", threats,
+		"Administrative agent impersonates a human", "prompt or tool output instructs an administrative agent",
+		"Agent loops, races or fan-out", "AI agent changes posture",
+	)
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V83.html")
+	requireText(t, "Current Architecture V83", architecture,
+		"Architecture status legend", "Green border", "Yellow border", "Gray border",
+		"Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture",
+		"agent design is documentation only",
+	)
+	forbidText(t, "agent governance", strings.ToLower(catalog+adr),
+		"agent may assign green", "agent can assign green", "universal agent administrator", "reuse the human password",
 	)
 }
 
