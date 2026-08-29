@@ -2,7 +2,9 @@ package webbff
 
 import (
 	"encoding/json"
+	"errors"
 	"html/template"
+	"io"
 	"net/http"
 
 	"github.com/example/pqcscan/internal/administration"
@@ -23,7 +25,7 @@ type administrationStatusView struct {
 }
 
 func (handler *Handler) administrationShell(writer http.ResponseWriter, request *http.Request) {
-	if request.Method != http.MethodGet || administrationRequestHasBody(request) || request.URL.RawQuery != "" {
+	if request.Method != http.MethodGet || administrationRequestDeclaresBody(request) || request.URL.RawQuery != "" {
 		writeError(writer, http.StatusBadRequest, "invalid_request")
 		return
 	}
@@ -31,6 +33,10 @@ func (handler *Handler) administrationShell(writer http.ResponseWriter, request 
 	if err != nil {
 		clearSessionCookies(writer)
 		writeError(writer, http.StatusUnauthorized, "unauthenticated")
+		return
+	}
+	if administrationRequestHasBody(request) {
+		writeError(writer, http.StatusBadRequest, "invalid_request")
 		return
 	}
 	if !principalHasRole(principal, webaccess.RoleOrganizationAdministrator) && !principalHasRole(principal, webaccess.RolePlatformOperator) {
@@ -54,7 +60,7 @@ func (handler *Handler) administrationShell(writer http.ResponseWriter, request 
 }
 
 func (handler *Handler) administrationStatus(writer http.ResponseWriter, request *http.Request) {
-	if request.Method != http.MethodGet || administrationRequestHasBody(request) || request.URL.RawQuery != "" {
+	if request.Method != http.MethodGet || administrationRequestDeclaresBody(request) || request.URL.RawQuery != "" {
 		writeError(writer, http.StatusBadRequest, "invalid_request")
 		return
 	}
@@ -62,6 +68,10 @@ func (handler *Handler) administrationStatus(writer http.ResponseWriter, request
 	if err != nil {
 		clearSessionCookies(writer)
 		writeError(writer, http.StatusUnauthorized, "unauthenticated")
+		return
+	}
+	if administrationRequestHasBody(request) {
+		writeError(writer, http.StatusBadRequest, "invalid_request")
 		return
 	}
 	if !principalHasRole(principal, webaccess.RoleOrganizationAdministrator) && !principalHasRole(principal, webaccess.RolePlatformOperator) {
@@ -141,5 +151,21 @@ func administrationAreaLabel(area administration.Area) string {
 }
 
 func administrationRequestHasBody(request *http.Request) bool {
-	return request.ContentLength != 0 || (request.Body != nil && request.Body != http.NoBody)
+	if administrationRequestDeclaresBody(request) {
+		return true
+	}
+	if request.Body == nil || request.Body == http.NoBody {
+		return false
+	}
+	// HTTP/2 may represent a bodyless navigation with an unknown content
+	// length and a non-NoBody stream. Probe one bounded byte so an immediate
+	// EOF stays bodyless while any content or reader failure closes the request.
+	var probe [1]byte
+	read, err := request.Body.Read(probe[:])
+	probe[0] = 0
+	return read != 0 || !errors.Is(err, io.EOF)
+}
+
+func administrationRequestDeclaresBody(request *http.Request) bool {
+	return request.ContentLength > 0 || len(request.TransferEncoding) != 0
 }

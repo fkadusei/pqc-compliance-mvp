@@ -2,7 +2,7 @@
 
 `pqcscan-web` composes the built React dashboard with one explicitly selected evaluation identity profile, the opaque-session BFF, six exact dashboard reads and the separate role-scoped administration status contract. It is evaluation-only. It provides no pre-seeded session, browser bearer token or direct PostgreSQL access.
 
-Source 0.58.1 retains the locally qualified activation/login/password/recovery and peer-administrator lifecycle, adds B1/B2A administration status, and adds the reusable protected manual launcher. It does not add production MFA, LDAP/Active Directory configuration or general browser configuration mutations.
+Source 0.58.2 retains the locally qualified activation/login/password/recovery and peer-administrator lifecycle, B1/B2A administration status and the protected manual launcher. It also accepts legitimate HTTP/2 bodyless administration navigation without weakening request-body rejection. It does not add production MFA, LDAP/Active Directory configuration or general browser configuration mutations.
 
 ## One-command manual environment
 

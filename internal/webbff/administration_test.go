@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -18,6 +19,19 @@ type fakeAdministrationReader struct {
 	snapshot administration.StatusSnapshot
 	calls    atomic.Int32
 }
+
+type trackedRequestBody struct{ reads atomic.Int32 }
+
+func (body *trackedRequestBody) Read(buffer []byte) (int, error) {
+	body.reads.Add(1)
+	if len(buffer) != 0 {
+		buffer[0] = 'x'
+		return 1, nil
+	}
+	return 0, nil
+}
+
+func (*trackedRequestBody) Close() error { return nil }
 
 func (*fakeAdministrationReader) Descriptor() webaccess.AdapterDescriptor {
 	return webaccess.AdapterDescriptor{Name: "evaluation-fake-administration", Class: webaccess.ClassEvaluation}
@@ -163,6 +177,41 @@ func TestAdministrationStatusDeniesNonAdministratorBeforeReader(t *testing.T) {
 	}
 	if reader.calls.Load() != 0 {
 		t.Fatal("non-administrator reached administration reader")
+	}
+}
+
+func TestAdministrationBodyGuardAcceptsHTTP2StyleBodylessNavigation(t *testing.T) {
+	bodyless := httptest.NewRequest(http.MethodGet, "https://example.test/admin", nil)
+	bodyless.ContentLength = -1
+	bodyless.Body = io.NopCloser(strings.NewReader(""))
+	if administrationRequestHasBody(bodyless) {
+		t.Fatal("HTTP/2-style empty navigation was treated as a request body")
+	}
+
+	unknownLengthBody := httptest.NewRequest(http.MethodGet, "https://example.test/admin", nil)
+	unknownLengthBody.ContentLength = -1
+	unknownLengthBody.Body = io.NopCloser(strings.NewReader("x"))
+	if !administrationRequestHasBody(unknownLengthBody) {
+		t.Fatal("unknown-length request content was accepted")
+	}
+
+	chunked := httptest.NewRequest(http.MethodGet, "https://example.test/admin", nil)
+	chunked.ContentLength = -1
+	chunked.TransferEncoding = []string{"chunked"}
+	if !administrationRequestHasBody(chunked) {
+		t.Fatal("chunked request was accepted")
+	}
+}
+
+func TestAdministrationDoesNotProbeUnknownBodyBeforeAuthentication(t *testing.T) {
+	body := &trackedRequestBody{}
+	request := httptest.NewRequest(http.MethodGet, "https://example.test/admin", nil)
+	request.ContentLength = -1
+	request.Body = body
+	response := httptest.NewRecorder()
+	(&Handler{}).administrationShell(response, request)
+	if response.Code != http.StatusUnauthorized || body.reads.Load() != 0 {
+		t.Fatalf("status=%d body reads=%d", response.Code, body.reads.Load())
 	}
 }
 
