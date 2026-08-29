@@ -12,7 +12,7 @@ import (
 	"strings"
 )
 
-const SchemaVersion = "1.0.0"
+const SchemaVersion = "1.1.0"
 
 type Authority string
 
@@ -61,6 +61,7 @@ type UseCase struct {
 	MigrationPlan       string
 	Algorithms          []Algorithm
 	SourceFiles         []string
+	OperationalSources  []string
 	CryptoImports       []string
 	TenantSelectable    bool
 	UnknownBehavior     string
@@ -245,7 +246,8 @@ var currentCatalog = Catalog{SchemaVersion: SchemaVersion, UseCases: []UseCase{
 		MigrationPlan:       "introduce and qualify a successor browser transport/certificate profile, overlap browser trust and listener compatibility, activate per deployment, then retire the prior profile without protocol downgrade",
 		Algorithms: []Algorithm{{ID: "TLS-1.3", State: StateDeploymentActive, Standard: "RFC 8446", Role: "browser and identity/control dependency transport"},
 			{ID: "X.509-SERVER-CERTIFICATE-PROFILE", State: StateDeploymentActive, Standard: "RFC 5280 plus deployment-approved browser certificate policy", Role: "current server authentication compatibility profile"}},
-		SourceFiles: []string{"cmd/pqcscan-web/main.go", "cmd/pqcscan-web/runtime.go"}, CryptoImports: browserTransportImports,
+		SourceFiles:        []string{"cmd/pqcscan-web/main.go", "cmd/pqcscan-web/runtime.go"},
+		OperationalSources: []string{"scripts/start-local-web.sh"}, CryptoImports: browserTransportImports,
 		UnknownBehavior: "fail-closed", Fallback: "none",
 	},
 	{
@@ -345,6 +347,16 @@ func Validate(catalog Catalog) error {
 				return fmt.Errorf("crypto agility: unsafe source mapping in %q", useCase.ID)
 			}
 		}
+		seenOperationalSources := map[string]struct{}{}
+		for _, source := range useCase.OperationalSources {
+			if operationalSourceUnsafe(source) {
+				return fmt.Errorf("crypto agility: unsafe operational source mapping in %q", useCase.ID)
+			}
+			if _, exists := seenOperationalSources[source]; exists {
+				return fmt.Errorf("crypto agility: duplicate operational source mapping in %q", useCase.ID)
+			}
+			seenOperationalSources[source] = struct{}{}
+		}
 		seenImports := map[string]struct{}{}
 		for _, importPath := range useCase.CryptoImports {
 			if !isCryptographicImport(importPath) {
@@ -366,6 +378,19 @@ func CoveredSourceFiles(catalog Catalog) map[string][]string {
 	covered := map[string][]string{}
 	for _, useCase := range catalog.UseCases {
 		for _, source := range useCase.SourceFiles {
+			covered[source] = append(covered[source], useCase.ID)
+		}
+	}
+	for source := range covered {
+		sort.Strings(covered[source])
+	}
+	return covered
+}
+
+func CoveredOperationalSources(catalog Catalog) map[string][]string {
+	covered := map[string][]string{}
+	for _, useCase := range catalog.UseCases {
+		for _, source := range useCase.OperationalSources {
 			covered[source] = append(covered[source], useCase.ID)
 		}
 	}
@@ -418,6 +443,11 @@ func filepathUnsafe(path string) bool {
 	return strings.HasPrefix(path, "/") || strings.Contains(path, "\\") || strings.Contains(path, "..") || !strings.HasSuffix(path, ".go")
 }
 
+func operationalSourceUnsafe(path string) bool {
+	return path == "" || strings.HasPrefix(path, "/") || strings.Contains(path, "\\") || strings.Contains(path, "..") ||
+		!strings.HasPrefix(path, "scripts/") || !strings.HasSuffix(path, ".sh")
+}
+
 func isCryptographicImport(path string) bool {
 	return path == "crypto" || strings.HasPrefix(path, "crypto/") || strings.HasPrefix(path, "golang.org/x/crypto/") ||
 		strings.HasPrefix(path, "github.com/cloudflare/circl/")
@@ -429,6 +459,7 @@ func cloneCatalog(input Catalog) Catalog {
 		output.UseCases[index] = useCase
 		output.UseCases[index].Algorithms = append([]Algorithm(nil), useCase.Algorithms...)
 		output.UseCases[index].SourceFiles = append([]string(nil), useCase.SourceFiles...)
+		output.UseCases[index].OperationalSources = append([]string(nil), useCase.OperationalSources...)
 		output.UseCases[index].CryptoImports = append([]string(nil), useCase.CryptoImports...)
 	}
 	return output

@@ -35,4 +35,6 @@ Source 0.57.0 adds a minimal authenticated, role-aware `/admin` shell in the Go 
 
 Source 0.58.0 adds strict administration-status schema 1.0.0 and the authenticated same-origin `GET /v1/administration/status` contract. The server chooses tenant-bound organization or tenant-free platform scope from current roles. The evaluation startup adapter uses explicit `UNKNOWN` and `NOT_APPLICABLE`; it is not an authoritative PostgreSQL/live-health reader and is forbidden in production. React administration styling and B2B live readers remain later slices.
 
+Source 0.58.1 adds `scripts/start-local-web.sh` as the protected reusable manual environment for the existing evaluation composition. It builds and starts PostgreSQL/API/BFF/static UI/local identity with private ignored state and no credential output. It is not a production installer or service manager.
+
 Source 0.56.0 adds `PQC-043C1C3` server-rendered peer-administrator inventory/add/disable/remove over the lifecycle core. Password and activation bodies remain outside React/browser storage.

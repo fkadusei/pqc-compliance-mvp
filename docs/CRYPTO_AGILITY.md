@@ -9,9 +9,9 @@ This contract covers cryptography PQCScan performs to protect its own data and a
 ## Enforced rules
 
 1. Every product cryptographic use case has a stable ID in `internal/cryptoagility`.
-2. Every entry names its current algorithm/profile, authority source, schema binding, owner, replacement boundary, migration plan, downgrade behavior, and implementation files.
+2. Every entry names its current algorithm/profile, authority source, schema binding, owner, replacement boundary, migration plan, downgrade behavior, compiled implementation files, and any reviewed operational cryptographic sources.
 3. Tenant-selected algorithms and silent fallback are forbidden. Unknown product algorithms fail closed; unknown scanned evidence remains explicitly unknown/GRAY.
-4. New production Go files or new cryptographic import paths in already-mapped files fail the governance suite until both the source and exact dependency are allowlisted by a registered use case.
+4. New production Go files or new cryptographic import paths in already-mapped files fail the governance suite until both the source and exact dependency are allowlisted by a registered use case. Non-Go operational cryptographic sources use a separate schema-1.1 path registry, never the Go import allowlist, and fail on unsafe, duplicate, missing or symlinked files.
 5. Product-controlled algorithms use versioned profiles or closed registries. New issuance and legacy verification are separate states.
 6. Protocol-required algorithms are isolated to their provider adapter and cannot define PQCScan result, posture, tenant, or policy security.
 7. Keys and signatures remain algorithm-bound. A migration registers new key material and profiles; it never reinterprets an existing key under a new algorithm.
@@ -47,7 +47,7 @@ ADRs 0104/0105/0115 implement closed browser-security profiles. `opaque-random-s
 
 ADR 0113 introduced no password algorithm. ADRs 0114/0116 register and implement `local-password-verification` profile `argon2id-rfc9106-evaluation-v1`: Argon2id with 19 MiB, two iterations, one lane, a fresh 16-byte OS-CSPRNG salt and 32-byte verifier; SHA3-384 is used only for domain-separated non-bearer source/activation/recovery correlation. Migrations 029/030 bind exact parameters, lifecycle states and algorithm label. ADR 0118 composes the existing profiles through browser password/recovery forms and introduces no new algorithm; confirmation comparison stays behind the already registered local-password component. Password change/recovery create a fresh salt and advance credential versions; removal erases verifier material. A successor requires a schema/profile migration and rehash only after successful authentication; fast content digests and reversible encryption remain forbidden. Production cannot select this evaluation adapter, and LDAP/OIDC failures cannot fall back to it. External pepper custody remains an explicit future decision rather than hidden key material.
 
-The executable catalog is authoritative for code coverage and contains the complete source-file mapping and migration text.
+The executable schema-1.1 catalog is authoritative for code coverage and contains the complete compiled-source, reviewed operational-source and migration mapping. `scripts/start-local-web.sh` is registered under `browser-transport`; its evaluation ECDSA P-384/SHA-384 certificate generation is not user-selectable and a successor must migrate through `browser-tls13-x509-v1` rather than silently changing the script.
 
 ## Known migration debt
 
