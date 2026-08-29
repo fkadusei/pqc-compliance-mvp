@@ -1,12 +1,12 @@
 # Current project status
 
-**As of:** 2026-08-28
-**Source version:** `0.56.0`
+**As of:** 2026-08-29
+**Source version:** `0.57.0`
 **Implementation baseline:** deterministic scanning/policy, enforced cryptographic-use inventory and source gate, authenticated discovery lifecycle, governed webhook-secret activation/revocation plus concrete Vault KV v2 custody, imported-key AWS KMS GitHub App signer contract, signed image admission, exact enrollment projection, normal mTLS traffic, live CSI renewal, locally qualified API/broker client-certificate revocation, API/PostgreSQL outage recovery, collector-broker process recovery, two-replica rolling identity replacement, and authorized evaluation signer recovery
-**Current development edge:** `PQC-043C1C3` locally qualifies governed peer-administrator inventory/add/disable/remove UI, current-password step-up, durable idempotency and final-admin protection
-**Immediate next slice:** build `PQC-046B`, the role-aware read-only administration shell and safe provider/configuration health inventory
+**Current development edge:** `PQC-046B1` builds the role-aware secret-free administration shell and mandatory-audit versus configurable-diagnostic logging boundary
+**Immediate next slice:** build `PQC-046B2`, bounded provider/configuration/integration/schedule/policy/notification/log-sink health projections
 
-This file is the canonical plain-language status summary. See [Project charter](PROJECT_CHARTER.md), [Current Architecture V85](CURRENT_ARCHITECTURE_V85.html), [Administration Architecture](ADMINISTRATION_ARCHITECTURE.md), [Administration UX Task Catalog](ADMIN_UX_TASK_CATALOG.md), [Local Identity Operations](LOCAL_IDENTITY_OPERATIONS.md), [Detailed Frontend Architecture](PQCSCAN_FRONTEND_ARCHITECTURE.html), [Cryptographic agility](CRYPTO_AGILITY.md), and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html). V3 through V84 remain historical snapshots.
+This file is the canonical plain-language status summary. See [Project charter](PROJECT_CHARTER.md), [Current Architecture V86](CURRENT_ARCHITECTURE_V86.html), [Administration Architecture](ADMINISTRATION_ARCHITECTURE.md), [Administration UX Task Catalog](ADMIN_UX_TASK_CATALOG.md), [Local Identity Operations](LOCAL_IDENTITY_OPERATIONS.md), [Detailed Frontend Architecture](PQCSCAN_FRONTEND_ARCHITECTURE.html), [Cryptographic agility](CRYPTO_AGILITY.md), and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html). V3 through V85 remain historical snapshots.
 
 ## Built and tested
 

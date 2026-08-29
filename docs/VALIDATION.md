@@ -1,5 +1,9 @@
 # Validation Record
 
+## Version 0.57.0 administration shell and logging governance — 2026-08-29
+
+`PQC-046B1` adds the authenticated role-aware secret-free `/admin` shell and ADR 0120's mandatory-audit/user-activity/configurable-diagnostics separation. No runtime log-level mutation, sink credential, external export or production qualification is added. Unit/BFF, governance, complete local, platform, vet/tidy and diff gates pass; provider/configuration health remains B2.
+
 ## Version 0.56.0 governed peer-administrator management — 2026-08-29
 
 `PQC-043C1C3`, ADR 0119 and migration 031 add evaluation-only peer-administrator inventory/add/disable/remove. Every mutation requires live organization-admin session, CSRF, one-time form and current-password step-up; actor/tenant/roles and versions are server-derived. Self-action is denied and final-admin locks remain deterministic. Add shows one activation credential once and stores only its digest. Immutable forced-RLS receipts make exact replay safe, changed reuse conflict, and mutation/audit/receipt atomic.

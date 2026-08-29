@@ -229,6 +229,73 @@ func TestBFFClosesRoleChangeDuplicateCookiesAndIdentityHeaders(t *testing.T) {
 	}
 }
 
+func TestAdministrationShellRequiresCurrentAdministrativeRoleAndClosedRequest(t *testing.T) {
+	for name, role := range map[string]webaccess.Role{
+		"organization administrator": webaccess.RoleOrganizationAdministrator,
+		"platform operator":          webaccess.RolePlatformOperator,
+	} {
+		t.Run(name, func(t *testing.T) {
+			principal := webaccess.GovernedPrincipal{OrganizationID: "org-001", Subject: "admin-001", Roles: []webaccess.Role{role}, RevocationVersion: 1}
+			harness := newHarnessWithBackend(t, webaccess.ModeEvaluation, newMemorySessions(), principal)
+			sessionCookie, _, _, _ := harness.login(t)
+			request, _ := http.NewRequest(http.MethodGet, harness.server.URL+AdministrationPath, nil)
+			request.AddCookie(sessionCookie)
+			response, err := harness.client.Do(request)
+			if err != nil {
+				t.Fatal(err)
+			}
+			body, _ := io.ReadAll(response.Body)
+			response.Body.Close()
+			if response.StatusCode != http.StatusOK || !strings.Contains(string(body), "org-001") || !strings.Contains(string(body), "evaluation-oidc") ||
+				strings.Contains(string(body), "Administrators</a>") || strings.Contains(string(body), "secret-canary") {
+				t.Fatalf("administration shell status=%d body=%s", response.StatusCode, body)
+			}
+		})
+	}
+
+	analyst := webaccess.GovernedPrincipal{OrganizationID: "org-001", Subject: "analyst-001", Roles: []webaccess.Role{webaccess.RoleSecurityAnalyst}, RevocationVersion: 1}
+	harness := newHarnessWithBackend(t, webaccess.ModeEvaluation, newMemorySessions(), analyst)
+	sessionCookie, _, _, _ := harness.login(t)
+	for name, request := range map[string]*http.Request{
+		"query":  mustRequest(t, http.MethodGet, harness.server.URL+AdministrationPath+"?organization=attacker", ""),
+		"method": mustRequest(t, http.MethodPost, harness.server.URL+AdministrationPath, ""),
+		"body":   mustRequest(t, http.MethodGet, harness.server.URL+AdministrationPath, "unexpected"),
+	} {
+		t.Run(name, func(t *testing.T) {
+			request.AddCookie(sessionCookie)
+			response, err := harness.client.Do(request)
+			if err != nil {
+				t.Fatal(err)
+			}
+			response.Body.Close()
+			if response.StatusCode != http.StatusBadRequest {
+				t.Fatalf("status=%d", response.StatusCode)
+			}
+		})
+	}
+	denied, _ := http.NewRequest(http.MethodGet, harness.server.URL+AdministrationPath, nil)
+	denied.AddCookie(sessionCookie)
+	response, _ := harness.client.Do(denied)
+	response.Body.Close()
+	if response.StatusCode != http.StatusForbidden {
+		t.Fatalf("non-administrator status=%d", response.StatusCode)
+	}
+	response, _ = harness.client.Get(harness.server.URL + AdministrationPath)
+	response.Body.Close()
+	if response.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("anonymous status=%d", response.StatusCode)
+	}
+}
+
+func mustRequest(t *testing.T, method, target, body string) *http.Request {
+	t.Helper()
+	request, err := http.NewRequest(method, target, strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return request
+}
+
 func TestBFFDashboardReadsRequireSessionRoleAndStrictQuery(t *testing.T) {
 	reader := &fakeDashboardReader{}
 	principal := webaccess.GovernedPrincipal{OrganizationID: "org-001", Subject: "user-001", Roles: []webaccess.Role{webaccess.RoleSecurityAnalyst}, RevocationVersion: 1}

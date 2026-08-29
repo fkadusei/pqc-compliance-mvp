@@ -139,8 +139,10 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V83.html",
 		"docs/CURRENT_ARCHITECTURE_V84.html",
 		"docs/CURRENT_ARCHITECTURE_V85.html",
+		"docs/CURRENT_ARCHITECTURE_V86.html",
 		"docs/ADMINISTRATION_ARCHITECTURE.md",
 		"docs/ADMIN_UX_TASK_CATALOG.md",
+		"docs/ADMIN_ACTIVITY_LOGGING.md",
 		"docs/LOCAL_IDENTITY_OPERATIONS.md",
 		"docs/qualification/LDAP_ACTIVE_DIRECTORY.md",
 		"docs/PQCSCAN_FRONTEND_ARCHITECTURE.html",
@@ -160,6 +162,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/adr/0117-sponsored-agent-administration.md",
 		"docs/adr/0118-browser-password-change-and-recovery-composition.md",
 		"docs/adr/0119-governed-peer-administrator-management.md",
+		"docs/adr/0120-audit-activity-and-diagnostic-log-separation.md",
 		"docs/schema/pqcscan-web-config.schema.json",
 		"web/package.json",
 		"web/package-lock.json",
@@ -391,8 +394,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-043C1C3` locally qualifies",
-		"**Immediate next slice:** build `PQC-046B`",
+		"**Current development edge:** `PQC-046B1` builds",
+		"**Immediate next slice:** build `PQC-046B2`",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
@@ -401,9 +404,9 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	openAPI := readFile(t, root, "docs/openapi/dashboard-bff.openapi.json")
 	requireText(t, "docs/openapi/dashboard-bff.openapi.json", openAPI, `"version": "`+version+`"`)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V85.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V85.html", architecture,
-		"PQCScan Current Architecture V85", "Peer-administration flow", "Real browser", "PQC-046B",
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V86.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V86.html", architecture,
+		"PQCScan Current Architecture V86", "administration shell", "Mandatory audit", "Next B2",
 		"Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
@@ -476,7 +479,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V85.html",
+			"CURRENT_ARCHITECTURE_V86.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -951,6 +954,17 @@ func TestGovernedPeerAdministratorContract(t *testing.T) {
 	requireText(t, "peer administration tests", tests, "TestPostgresGovernedLocalAdministratorMutations",
 		"TestLocalPeerAdministratorAddDisableRemoveUI", "concurrent peer disable successes", "removedVisible",
 		"sessionCookiePresent", "activation_credential")
+}
+
+func TestAdministrationShellAndLoggingBoundary(t *testing.T) {
+	root := repositoryRoot(t)
+	doc := readFile(t, root, "docs/ADMIN_ACTIVITY_LOGGING.md")
+	adr := readFile(t, root, "docs/adr/0120-audit-activity-and-diagnostic-log-separation.md")
+	requireText(t, "admin logging", doc+adr, "Security audit", "User activity", "Diagnostic logs", "Metrics/traces",
+		"cannot be disabled", "ERROR", "WARN", "INFO", "DEBUG", "Passwords", "PQC-046F")
+	shell := readFile(t, root, "internal/webbff/administration_shell.go") + readFile(t, root, "internal/webbff/handler.go")
+	requireText(t, "admin shell", shell, "AdministrationPath", "administrationShell", "RoleOrganizationAdministrator",
+		"RolePlatformOperator", "Audit and user activity", "No secret values")
 }
 
 func TestAdministrationTaskAndAgentGovernanceContract(t *testing.T) {

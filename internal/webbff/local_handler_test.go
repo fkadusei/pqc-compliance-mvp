@@ -379,6 +379,14 @@ func TestLocalPeerAdministratorAddDisableRemoveUI(t *testing.T) {
 	login.Body.Close()
 	session := namedCookie(t, login.Cookies(), sessionCookieName)
 	csrf := namedCookie(t, login.Cookies(), csrfCookieName)
+	shellRequest, _ := http.NewRequest(http.MethodGet, harness.server.URL+AdministrationPath, nil)
+	shellRequest.AddCookie(session)
+	shellResponse, _ := harness.client.Do(shellRequest)
+	shellBody, _ := io.ReadAll(shellResponse.Body)
+	shellResponse.Body.Close()
+	if shellResponse.StatusCode != http.StatusOK || !strings.Contains(string(shellBody), "Audit and user activity") || strings.Contains(string(shellBody), "current_password") {
+		t.Fatalf("administration shell status=%d", shellResponse.StatusCode)
+	}
 	listRequest, _ := http.NewRequest(http.MethodGet, harness.server.URL+LocalAdministratorsPath, nil)
 	listRequest.AddCookie(session)
 	listRequest.AddCookie(csrf)
