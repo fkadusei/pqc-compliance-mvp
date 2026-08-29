@@ -1,12 +1,12 @@
 # Current project status
 
 **As of:** 2026-08-29
-**Source version:** `0.58.2`
+**Source version:** `0.59.0`
 **Implementation baseline:** deterministic scanning/policy, enforced cryptographic-use inventory and source gate, authenticated discovery lifecycle, governed webhook-secret activation/revocation plus concrete Vault KV v2 custody, imported-key AWS KMS GitHub App signer contract, signed image admission, exact enrollment projection, normal mTLS traffic, live CSI renewal, locally qualified API/broker client-certificate revocation, API/PostgreSQL outage recovery, collector-broker process recovery, two-replica rolling identity replacement, and authorized evaluation signer recovery
-**Current development edge:** `PQC-046B2A1` fixes real HTTP/2 bodyless administration navigation while retaining strict no-body closure
-**Immediate next slice:** build `PQC-046B2B`, authoritative forced-RLS organization inventory and live dependency health readers
+**Current development edge:** `PQC-046B2B1` builds authoritative forced-RLS organization administration inventory through the control plane and BFF
+**Immediate next slice:** build `PQC-046B2B2`, bounded freshness-aware live platform dependency health
 
-This file is the canonical plain-language status summary. See [Project charter](PROJECT_CHARTER.md), [Current Architecture V89](CURRENT_ARCHITECTURE_V89.html), [Administration Architecture](ADMINISTRATION_ARCHITECTURE.md), [Administration UX Task Catalog](ADMIN_UX_TASK_CATALOG.md), [Local Identity Operations](LOCAL_IDENTITY_OPERATIONS.md), [Detailed Frontend Architecture](PQCSCAN_FRONTEND_ARCHITECTURE.html), [Cryptographic agility](CRYPTO_AGILITY.md), and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html). V3 through V88 remain historical snapshots.
+This file is the canonical plain-language status summary. See [Project charter](PROJECT_CHARTER.md), [Current Architecture V90](CURRENT_ARCHITECTURE_V90.html), [Administration Architecture](ADMINISTRATION_ARCHITECTURE.md), [Administration UX Task Catalog](ADMIN_UX_TASK_CATALOG.md), [Local Identity Operations](LOCAL_IDENTITY_OPERATIONS.md), [Detailed Frontend Architecture](PQCSCAN_FRONTEND_ARCHITECTURE.html), [Cryptographic agility](CRYPTO_AGILITY.md), and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html). V3 through V89 remain historical snapshots.
 
 ## Built and tested
 
@@ -54,6 +54,7 @@ This file is the canonical plain-language status summary. See [Project charter](
 - `PQC-046B1/B2A` and ADRs 0120/0121 add the authenticated role-aware administration shell plus strict status schema 1.0.0. `GET /v1/administration/status` accepts no query or body and derives organization-versus-platform scope from current governance. Platform output carries no organization identifier. Exactly seven ordered closed records distinguish configuration from health; missing live authority remains `UNKNOWN`, and unbuilt notification/logging controls remain `NOT_APPLICABLE`. The evaluation adapter reports startup-safe facts only and production cannot select it. Forced-RLS inventory and live dependency probes remain B2B.
 - `PQC-049A1` adds one protected reusable manual launcher for the complete local evaluation browser path. It discovers Docker without changing the user's shell, starts localhost PostgreSQL, reconciles only the two expected database role passwords, applies migrations, builds current binaries/static assets, provisions a stable organization and local administrator, creates ECDSA P-384 localhost TLS plus a dynamic internal API bearer, and validates readiness. Runtime files are ignored and private; start is idempotent; occupied ports and unowned PIDs fail closed; stop uses TERM only for exact owned binaries and preserves PostgreSQL. Activation can enter the macOS clipboard without terminal output and has an explicit file/clipboard cleanup. The launcher installs no trust and is not a production profile.
 - `PQC-046B2A1` corrects the no-body guard for real HTTP/2 browser navigation. Unknown-length non-`NoBody` streams receive one bounded byte probe: immediate EOF is bodyless, while content, transfer encoding, positive length or reader failure rejects. The byte is cleared and never logged. The full TLS BFF suite now negotiates HTTP/2. The user's real failure reproduced independently, and the fixed real listener returned signed-out `401` instead of malformed `400`; authenticated role tests remain successful.
+- `PQC-046B2B1`, ADR 0123 and status schema 1.1 add authoritative organization inventory. A repeatable-read forced-RLS PostgreSQL projection reports only governed current integration/schedule presence, immutable policy registration and queryable audit persistence. An organization-admin-only control-plane route derives tenant from authentication. The BFF binds the existing server credential, refuses redirects and revalidates schema/scope/tenant before overlaying only its configured identity-profile version. Cross-tenant configured/empty tests pass. No count, identifier, activation claim, live provider health, secret, evidence or mutation is exposed.
 - Continuous-discovery authentication/normalization contracts, deterministic `NEW`/`CHANGED`/`UNCHANGED` reconciliation, immutable forced-RLS observations, and atomic immutable `PENDING` intents for `NEW`/`CHANGED`.
 - Append-only governed dispatch configuration, exact repository mapping, current asset/owner and active compatible policy resolution, immutable job/outcome transactions, SHA3-384 duplicate identity, fixed closed rejection, forced RLS, and cloud-free plus Docker-local test coverage.
 - Provider-neutral HTTP ingress with strict GitHub HMAC-SHA-256 authentication, installation/repository mapping, bounded bodies/concurrency, authenticated-only rate quotas, fixed responses, secret-safe counters, and adversarial tests.
@@ -109,7 +110,7 @@ Continuous discovery and the evaluation OIDC/BFF dashboard remain locally qualif
 
 ## Next three development slices
 
-1. `PQC-046B2B`: authoritative forced-RLS administration inventory plus live dependency health readers through the strict B2A contract.
+1. `PQC-046B2B2`: bounded freshness-aware live control-plane/PostgreSQL/worker/collector/audit-delivery health for platform operators.
 2. `PQC-043C2`: production federation/directory contracts and strict LDAP/Active Directory adapter qualification.
 3. `PQC-046C`: identity-provider and immutable subject/group-role mapping administration.
 

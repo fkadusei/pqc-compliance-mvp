@@ -1,12 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://pqcscan.example/schemas/administration-status-1.0.0.json",
+  "$id": "https://pqcscan.example/schemas/administration-status-1.1.0.json",
   "title": "PQCScan Administration Status Snapshot",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema_version", "scope", "generated_at", "records"],
   "properties": {
-    "schema_version": {"const": "1.0.0"},
+    "schema_version": {"const": "1.1.0"},
     "scope": {"enum": ["ORGANIZATION_ADMINISTRATION", "PLATFORM_OPERATIONS"]},
     "organization_id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"},
     "generated_at": {"type": "string", "format": "date-time"},
@@ -72,7 +72,8 @@
         "reason_code": {
           "enum": [
             "CAPABILITY_NOT_BUILT", "CONFIGURATION_PRESENT_LIVE_CHECK_PENDING", "GOVERNED_STATE_NOT_CONNECTED",
-            "LIVE_CHECK_HEALTHY", "LIVE_CHECK_DEGRADED", "LIVE_CHECK_UNAVAILABLE"
+            "LIVE_CHECK_HEALTHY", "LIVE_CHECK_DEGRADED", "LIVE_CHECK_UNAVAILABLE",
+            "GOVERNED_CONFIGURATION_PRESENT", "NO_GOVERNED_CONFIGURATION"
           ]
         },
         "configuration_version": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$"},
@@ -108,6 +109,20 @@
         {
           "if": {"properties": {"reason_code": {"const": "LIVE_CHECK_UNAVAILABLE"}}},
           "then": {"properties": {"configuration_state": {"const": "CONFIGURED"}, "health_state": {"const": "UNAVAILABLE"}}}
+        },
+        {
+          "if": {"properties": {"reason_code": {"const": "GOVERNED_CONFIGURATION_PRESENT"}}},
+          "then": {
+            "properties": {"configuration_state": {"const": "CONFIGURED"}, "health_state": {"const": "UNKNOWN"}},
+            "not": {"required": ["configuration_version"]}
+          }
+        },
+        {
+          "if": {"properties": {"reason_code": {"const": "NO_GOVERNED_CONFIGURATION"}}},
+          "then": {
+            "properties": {"configuration_state": {"const": "NOT_CONFIGURED"}, "health_state": {"const": "NOT_APPLICABLE"}},
+            "not": {"required": ["configuration_version"]}
+          }
         }
       ]
     }

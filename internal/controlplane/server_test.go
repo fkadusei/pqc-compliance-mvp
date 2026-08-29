@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/cloudflare/circl/sign/mldsa/mldsa65"
+	"github.com/example/pqcscan/internal/administration"
 	"github.com/example/pqcscan/internal/assetgraph"
 	"github.com/example/pqcscan/internal/contentdigest"
 	"github.com/example/pqcscan/internal/dashboard"
@@ -61,6 +62,9 @@ type fakeStore struct {
 	dashboardRelationshipsErr   error
 	dashboardAudit              dashboard.AuditPage
 	dashboardAuditErr           error
+	administrationOrg           string
+	administrationStatus        administration.StatusSnapshot
+	administrationErr           error
 	attributeOrg                string
 	attributeActor              string
 	registeredAttribute         assetgraph.AttributeSet
@@ -270,6 +274,10 @@ func (f *fakeStore) ListDashboardAssetRelationships(_ context.Context, _, _ stri
 }
 func (f *fakeStore) ListDashboardAudit(_ context.Context, _ string, _ dashboard.PageQuery, _ time.Time) (dashboard.AuditPage, error) {
 	return f.dashboardAudit, f.dashboardAuditErr
+}
+func (f *fakeStore) GetOrganizationAdministrationStatus(_ context.Context, organizationID string, _ time.Time) (administration.StatusSnapshot, error) {
+	f.administrationOrg = organizationID
+	return f.administrationStatus.DefensiveCopy(), f.administrationErr
 }
 func (f *fakeStore) RegisterAssetAttributeSet(_ context.Context, organizationID, actorID string, set assetgraph.AttributeSet) (assetgraph.AttributeSetRecord, error) {
 	f.attributeOrg, f.attributeActor, f.registeredAttribute = organizationID, actorID, set
@@ -591,6 +599,29 @@ func TestDashboardAssetListIsTenantBoundAndStrict(t *testing.T) {
 	response = performGET(t, api.server, "/v1/dashboard/assets", api.adminToken)
 	if response.Code != http.StatusConflict || !strings.Contains(response.Body.String(), `"code":"stale_snapshot"`) {
 		t.Fatalf("stale status=%d body=%s", response.Code, response.Body.String())
+	}
+}
+
+func TestOrganizationAdministrationStatusIsTenantBoundReadOnlyAndRoleRestricted(t *testing.T) {
+	api := newTestAPI(t)
+	status, err := administration.BuildOrganizationStatusSnapshot("org-001", api.now, administration.OrganizationStatusFacts{
+		IntegrationsConfigured: true, SchedulesConfigured: true, PoliciesConfigured: true, AuditAvailable: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	api.store.administrationStatus = status
+	response := performGET(t, api.server, "/v1/administration/status", api.adminToken)
+	if response.Code != http.StatusOK || api.store.administrationOrg != "org-001" ||
+		!strings.Contains(response.Body.String(), `"reason_code":"GOVERNED_CONFIGURATION_PRESENT"`) ||
+		strings.Contains(response.Body.String(), "secret-canary") {
+		t.Fatalf("status=%d body=%s org=%q", response.Code, response.Body.String(), api.store.administrationOrg)
+	}
+	if denied := performGET(t, api.server, "/v1/administration/status", api.runnerToken); denied.Code != http.StatusForbidden {
+		t.Fatalf("runner status=%d", denied.Code)
+	}
+	if invalid := performGET(t, api.server, "/v1/administration/status?organization_id=other", api.adminToken); invalid.Code != http.StatusBadRequest {
+		t.Fatalf("browser-selected tenant status=%d", invalid.Code)
 	}
 }
 

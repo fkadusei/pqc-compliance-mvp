@@ -1,5 +1,9 @@
 # Validation Record
 
+## Version 0.59.0 authoritative organization administration status — 2026-08-29
+
+`PQC-046B2B1`, ADR 0123 and schema 1.1 add deterministic governed-present/absent reasons, a repeatable-read forced-RLS PostgreSQL projection, organization-admin-only control-plane route and strict organization-bound BFF upstream adapter. Focused builder/API/BFF/runtime tests and a disposable configured-versus-empty cross-tenant PostgreSQL lifecycle pass. `make test-local`, the complete `postgres-test` suite, `make test-governance`, Windows AMD64/ARM64 cross-builds, `go vet`, module-tidy drift and diff checks pass. Live platform dependency health and production qualification remain open.
+
 ## Version 0.58.2 HTTP/2 bodyless administration navigation — 2026-08-29
 
 The user's real `https://127.0.0.1:8443/admin` request and an independent `curl --http2` request both reproduced `400 invalid_request` against source 0.58.1. The guard had treated every unknown content length/non-`NoBody` stream as content. `PQC-046B2A1` rejects declared bodies before authentication, authenticates before probing unknown streams, adds the bounded EOF probe and enables HTTP/2 on the complete BFF TLS harness. Focused empty-stream/content/chunked, no-pre-auth-read and all administration tests pass. A temporary fixed 0.58.2 listener on port 18443, using the same protected API/PostgreSQL authority without disturbing the user's 8443 process, returned the expected `401` over HTTP/2 when signed out. `make test-local`, `make test-web-composition`, all ten pinned Chromium tests, `make test-governance`, Windows AMD64/ARM64 cross-builds, `go vet`, module-tidy drift and diff checks pass; no production qualification is claimed.

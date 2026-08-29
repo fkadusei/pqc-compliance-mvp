@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/example/pqcscan/internal/administration"
 	"github.com/example/pqcscan/internal/assetgraph"
 	"github.com/example/pqcscan/internal/dashboard"
 	"github.com/example/pqcscan/internal/discovery"
@@ -42,6 +43,7 @@ type Store interface {
 	CompareDashboardEvidence(context.Context, string, string, dashboard.EvidenceRef, dashboard.EvidenceRef, time.Time) (dashboard.EvidenceComparison, error)
 	ListDashboardAssetRelationships(context.Context, string, string, dashboard.PageQuery, time.Time) (dashboard.RelationshipPage, error)
 	ListDashboardAudit(context.Context, string, dashboard.PageQuery, time.Time) (dashboard.AuditPage, error)
+	GetOrganizationAdministrationStatus(context.Context, string, time.Time) (administration.StatusSnapshot, error)
 	RegisterAssetAttributeSet(context.Context, string, string, assetgraph.AttributeSet) (assetgraph.AttributeSetRecord, error)
 	GetAssetAttributeSet(context.Context, string, string, int64) (assetgraph.AttributeSetRecord, error)
 	RegisterAssetRelationship(context.Context, string, string, assetgraph.Relationship) (assetgraph.RelationshipRecord, error)
@@ -155,6 +157,7 @@ func NewServer(config Config) (*Server, error) {
 	mux.Handle("GET /v1/dashboard/assets/{asset_id}/history/compare", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.compareDashboardEvidence)))
 	mux.Handle("GET /v1/dashboard/assets/{asset_id}/relationships", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.getDashboardAssetRelationships)))
 	mux.Handle("GET /v1/dashboard/audit", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.getDashboardAudit)))
+	mux.Handle("GET /v1/administration/status", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.getOrganizationAdministrationStatus)))
 	mux.Handle("POST /v1/assets/{asset_id}/attribute-sets", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.registerAssetAttributeSet)))
 	mux.Handle("GET /v1/assets/{asset_id}/attribute-sets/{version}", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.getAssetAttributeSet)))
 	mux.Handle("GET /v1/asset-relationship-types", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.getAssetRelationshipTypes)))
@@ -281,6 +284,20 @@ func (s *Server) getDashboardPortfolioSummary(writer http.ResponseWriter, reques
 	p := principalFrom(request)
 	value, err := s.store.GetDashboardPortfolioSummary(request.Context(), p.OrganizationID, s.clock().UTC())
 	s.writeDashboardRead(writer, request, value, err)
+}
+
+func (s *Server) getOrganizationAdministrationStatus(writer http.ResponseWriter, request *http.Request) {
+	if len(request.URL.Query()) != 0 || request.ContentLength > 0 {
+		writeAPIError(writer, request, http.StatusBadRequest, "invalid_request", "administration status request is invalid")
+		return
+	}
+	principal := principalFrom(request)
+	value, err := s.store.GetOrganizationAdministrationStatus(request.Context(), principal.OrganizationID, s.clock().UTC())
+	if err != nil {
+		writeAPIError(writer, request, http.StatusInternalServerError, "internal_error", "the request could not be completed")
+		return
+	}
+	writeJSON(writer, http.StatusOK, value)
 }
 
 func (s *Server) getDashboardAssetFindings(writer http.ResponseWriter, request *http.Request) {
