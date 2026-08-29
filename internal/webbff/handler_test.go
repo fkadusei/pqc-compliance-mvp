@@ -566,6 +566,7 @@ func newHarnessWithReaders(t *testing.T, mode webaccess.DeploymentMode, sessions
 		t.Fatal(err)
 	}
 	server.Config.Handler = handler
+	server.EnableHTTP2 = true
 	server.StartTLS()
 	t.Cleanup(server.Close)
 	client := server.Client()

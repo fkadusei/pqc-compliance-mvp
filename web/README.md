@@ -37,4 +37,6 @@ Source 0.58.0 adds strict administration-status schema 1.0.0 and the authenticat
 
 Source 0.58.1 adds `scripts/start-local-web.sh` as the protected reusable manual environment for the existing evaluation composition. It builds and starts PostgreSQL/API/BFF/static UI/local identity with private ignored state and no credential output. It is not a production installer or service manager.
 
+Source 0.58.2 fixes HTTP/2 bodyless `/admin` navigation and enables HTTP/2 across the complete BFF TLS test harness. Positive-length, transfer-encoded and actual unknown-length content remain rejected.
+
 Source 0.56.0 adds `PQC-043C1C3` server-rendered peer-administrator inventory/add/disable/remove over the lifecycle core. Password and activation bodies remain outside React/browser storage.
