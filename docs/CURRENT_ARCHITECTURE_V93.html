@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PQCScan Current Architecture V93</title>
+  <style>
+    :root{color-scheme:dark;--bg:#07111f;--panel:#0d1b2e;--text:#e8f1ff;--muted:#9bb0ca;--line:#36516f;--green:#38d996;--yellow:#f3c969;--gray:#8ba0b8;--blue:#62b3ff}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#102848 0,#07111f 52%);color:var(--text);font:15px/1.5 Inter,ui-sans-serif,system-ui,sans-serif}
+    main{max-width:1440px;margin:auto;padding:32px}.eyebrow{color:var(--blue);font-weight:800;letter-spacing:.12em;text-transform:uppercase}h1{font-size:clamp(30px,4vw,52px);margin:.2em 0}.sub{max-width:980px;color:var(--muted);font-size:17px}
+    .legend,.flow{display:flex;flex-wrap:wrap;gap:12px;margin:22px 0}.legend span,.flow span{background:#091727;border:1px solid var(--line);border-radius:999px;padding:7px 12px}.legend i{display:inline-block;width:12px;height:12px;border:3px solid;margin-right:7px;vertical-align:-1px;border-radius:3px}.g{border-color:var(--green)!important}.y{border-color:var(--yellow)!important}.x{border-color:var(--gray)!important}
+    .grid{display:grid;grid-template-columns:repeat(12,1fr);gap:16px}.lane{grid-column:span 12;background:rgba(13,27,46,.72);border:1px solid #1e3856;border-radius:18px;padding:18px}.lane h2{margin:0 0 14px;color:#cfe4ff}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}.card{background:#0a1728;border:3px solid var(--gray);border-radius:14px;padding:14px;min-height:128px}.card h3{margin:0 0 7px;font-size:16px}.card p{margin:0;color:var(--muted);font-size:13px}.tag{display:inline-block;margin-top:10px;border-radius:999px;padding:3px 8px;background:#122844;color:#bdd8f7;font-size:11px;font-weight:800}
+    .arrow{text-align:center;color:var(--blue);font-size:25px;line-height:1;margin:9px}.note{margin-top:22px;padding:16px;border-left:4px solid var(--yellow);background:#101d2d;border-radius:8px;color:#c9d8ea}code{color:#bde8ff}footer{margin-top:26px;color:var(--muted)}
+  </style>
+</head>
+<body><main>
+  <div class="eyebrow">Current implementation snapshot · source 0.61.0 · 2026-08-29</div>
+  <h1>PQCScan production architecture and current data flow</h1>
+  <p class="sub">V93 adds authenticated worker and collector freshness. Architecture colors describe implementation status only; they are not RED/YELLOW/GREEN/GRAY cryptographic posture. Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture.</p>
+  <div class="legend" aria-label="Architecture status legend">
+    <span><i class="g"></i>Green border: built and repository-tested</span>
+    <span><i class="y"></i>Yellow border: locally qualified or evaluation-only boundary</span>
+    <span><i class="x"></i>Gray border: planned or next development work</span>
+  </div>
+
+  <section class="lane"><h2>1. Governed users and acquisition</h2><div class="cards">
+    <article class="card y"><h3>Administrators and users</h3><p>Evaluation local multi-admin and OIDC paths; production OIDC/SAML/LDAP/AD and MFA are next.</p><span class="tag">Browser TLS → Go BFF</span></article>
+    <article class="card g"><h3>Native collectors</h3><p>Repository events and approved GitHub collection remain read-only, bounded and provenance-bearing.</p><span class="tag">mTLS or evaluation bearer</span></article>
+    <article class="card g"><h3>Workers</h3><p>Lease, acquire, scan, clean, hybrid-sign and upload one governed job at a time.</p><span class="tag">mTLS or evaluation bearer</span></article>
+    <article class="card y"><h3>Imported evidence</h3><p>Reviewed normalized imports stay distinct and partial; they cannot manufacture native GREEN.</p><span class="tag">Authenticated JSON API</span></article>
+  </div></section>
+  <div class="arrow" aria-hidden="true">↓ authenticated requests and normalized observations</div>
+
+  <section class="lane"><h2>2. Control plane, authority and persistence</h2><div class="cards">
+    <article class="card g"><h3>Go control-plane API</h3><p>Authenticates roles, derives tenant and authority server-side, enforces strict schemas and closed errors.</p><span class="tag">HTTPS / TLS 1.3 mTLS</span></article>
+    <article class="card g"><h3>Deterministic engine</h3><p>Versioned rules alone decide cryptographic posture. AI has no decision authority.</p><span class="tag">In-process Go contracts</span></article>
+    <article class="card g"><h3>PostgreSQL</h3><p>System of record and job queue with organization-bearing keys, forced RLS, immutable evidence and audit.</p><span class="tag">PostgreSQL protocol + TLS in production</span></article>
+    <article class="card y"><h3>Credential and signing custody</h3><p>Provider-neutral seams, Vault/KMS contracts and live exact qualification slices; full production profiles remain open.</p><span class="tag">mTLS / provider APIs</span></article>
+  </div></section>
+  <div class="arrow" aria-hidden="true">↓ minimized read models and operational state</div>
+
+  <section class="lane"><h2>3. Platform health path added in V93</h2><div class="cards">
+    <article class="card g"><h3>Successful workload contact</h3><p>Only authenticated 2xx runner or collector operations qualify. Failed or wrong-role calls do not refresh state.</p><span class="tag">server receipt time</span></article>
+    <article class="card g"><h3>Tenant-isolated heartbeat table</h3><p>Stores component type, authenticated identity and timestamp under forced RLS; writes are bounded and throttled.</p><span class="tag">migration 032</span></article>
+    <article class="card g"><h3>Tenant-free aggregate authority</h3><p>A pinned function returns only latest worker/collector timestamps. No tenant, ID, count, job or evidence crosses.</p><span class="tag">SECURITY DEFINER fixed projection</span></article>
+    <article class="card g"><h3>Separate platform reader</h3><p>An exact tenant-free role calls one fixed route. The BFF maps fresh, stale, missing or blocked evidence.</p><span class="tag">distinct bearer in evaluation</span></article>
+  </div></section>
+  <div class="arrow" aria-hidden="true">↓ strict, tenant-free status snapshot</div>
+
+  <section class="lane"><h2>4. Dashboard and administration</h2><div class="cards">
+    <article class="card g"><h3>Go BFF</h3><p>Server-side sessions, role checks, bounded upstream reads, CSP and no browser bearer or direct database access.</p><span class="tag">same-origin HTTPS</span></article>
+    <article class="card g"><h3>React dashboard</h3><p>Assets, posture, algorithms, key sizes, findings, CBOM, history and relationships from strict DTOs.</p><span class="tag">React 19 · TypeScript 6 · Vite 8</span></article>
+    <article class="card g"><h3>Administration status</h3><p>Organization inventory plus API, PostgreSQL, worker and collector state with honest unknown/unavailable semantics.</p><span class="tag">status schema 1.2.0</span></article>
+    <article class="card x"><h3>Next: enterprise identity</h3><p>Provider-neutral production federation/directory contracts, strict LDAP/Active Directory qualification, then mapping administration and MFA.</p><span class="tag">PQC-043C2 → PQC-046C</span></article>
+  </div></section>
+
+  <p class="note"><strong>Important limit:</strong> FRESH means at least one authenticated worker or collector contacted the control plane within ten minutes. It does not prove every desired replica is running. Production delegated platform identity, fleet-capacity authority, audit-delivery health and live HA/load/clock qualification remain open.</p>
+  <footer>Historical snapshots remain unchanged. Canonical narrative authority: PROJECT_CHARTER.md, STATUS.md, HLD.md, LLD.md, THREAT_MODEL.md, TRACEABILITY.md and ADR 0125.</footer>
+</main></body></html>

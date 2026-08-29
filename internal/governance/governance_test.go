@@ -148,6 +148,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V90.html",
 		"docs/CURRENT_ARCHITECTURE_V91.html",
 		"docs/CURRENT_ARCHITECTURE_V92.html",
+		"docs/CURRENT_ARCHITECTURE_V93.html",
 		"docs/ADMINISTRATION_ARCHITECTURE.md",
 		"docs/ADMIN_UX_TASK_CATALOG.md",
 		"docs/ADMIN_ACTIVITY_LOGGING.md",
@@ -175,7 +176,9 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/adr/0122-operational-cryptographic-source-registration.md",
 		"docs/adr/0123-authoritative-organization-administration-status.md",
 		"docs/adr/0124-bounded-live-platform-dependency-probes.md",
+		"docs/adr/0125-authenticated-aggregate-workload-freshness.md",
 		"docs/schema/administration-status.schema.json",
+		"docs/schema/platform-component-freshness.schema.json",
 		"docs/schema/pqcscan-web-config.schema.json",
 		"web/package.json",
 		"web/package-lock.json",
@@ -408,8 +411,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-046B2B2A` builds",
-		"**Immediate next slice:** build `PQC-046B2B2B`",
+		"**Current development edge:** `PQC-046B2B2B` builds",
+		"**Immediate next slice:** build `PQC-043C2`",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
@@ -418,10 +421,10 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	openAPI := readFile(t, root, "docs/openapi/dashboard-bff.openapi.json")
 	requireText(t, "docs/openapi/dashboard-bff.openapi.json", openAPI, `"version": "`+version+`"`)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V92.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V92.html", architecture,
-		"PQCScan Current Architecture V92", "Control-plane liveness", "Blocked is unknown", "Next B2B2B",
-		"Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture",
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V93.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V93.html", architecture,
+		"PQCScan Current Architecture V93", "Platform health path added in V93", "Next: enterprise identity",
+		"Architecture colors describe implementation status only; they are not RED/YELLOW/GREEN/GRAY cryptographic posture",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
 		t.Error("current architecture must use qualified status vocabulary, not an unbounded production-ready claim")
@@ -493,7 +496,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V92.html",
+			"CURRENT_ARCHITECTURE_V93.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -1063,6 +1066,29 @@ func TestLivePlatformDependencyHealthBoundary(t *testing.T) {
 		"/livez", "/readyz", "Authorization", "CheckRedirect", "1024", "RolePlatformOperator")
 	tests := readFile(t, root, "internal/administration/status_test.go") + readFile(t, root, "internal/webbff/control_plane_administration_reader_test.go")
 	requireText(t, "platform dependency tests", tests, "SeparatesHealthyUnavailableAndBlocked", "ScopePlatform", "operator-context")
+}
+
+func TestAuthenticatedPlatformWorkloadFreshnessBoundary(t *testing.T) {
+	root := repositoryRoot(t)
+	code := readFile(t, root, "internal/platformhealth/freshness.go") + readFile(t, root, "internal/administration/status.go") + readFile(t, root, "internal/storage/postgres/platform_health.go") +
+		readFile(t, root, "internal/controlplane/auth.go") + readFile(t, root, "internal/controlplane/server.go") +
+		readFile(t, root, "internal/webbff/control_plane_administration_reader.go")
+	requireText(t, "platform workload freshness", code, "AUTHENTICATED_HEARTBEAT_FRESH", "platform-health-reader",
+		"/v1/platform/component-freshness", "maximumHeartbeatAttemptEntries", "context.WithTimeout", "DisallowUnknownFields", "2049")
+	forbidText(t, "platform workload freshness", strings.ToLower(code), "customer_evidence", "private_key_body", "token_value")
+	migration := readFile(t, root, "internal/storage/postgres/migrations/032_platform_component_freshness.sql")
+	requireText(t, "platform workload freshness migration", migration, "FORCE ROW LEVEL SECURITY", "SECURITY DEFINER",
+		"SET search_path = pg_catalog", "max(heartbeat.last_seen_at)", "REVOKE ALL ON FUNCTION")
+	schema := readFile(t, root, "docs/schema/platform-component-freshness.schema.json")
+	if !json.Valid([]byte(schema)) {
+		t.Fatal("platform component freshness schema must be valid JSON")
+	}
+	requireText(t, "platform workload freshness schema", schema, "platform-component-freshness-1.0.0.json", "FRESH", "STALE", "UNKNOWN", "observed_at")
+	forbidText(t, "platform workload freshness schema", strings.ToLower(schema), "organization_id", "component_id", "count", "job", "evidence")
+	tests := readFile(t, root, "internal/storage/postgres/platform_health_integration_test.go") +
+		readFile(t, root, "internal/controlplane/server_test.go") + readFile(t, root, "internal/webbff/control_plane_administration_reader_test.go")
+	requireText(t, "platform workload freshness tests", tests, "TenantWrittenAndAggregateRead", "organization admin", "secret-canary",
+		"unbounded repeated heartbeat writes", "ReasonDependencyCheckBlocked")
 }
 
 func TestAdministrationTaskAndAgentGovernanceContract(t *testing.T) {

@@ -194,6 +194,7 @@ func cleanupLocalCLIOrganization(t *testing.T, db *sql.DB, organizationID string
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	for _, statement := range []string{
+		`DELETE FROM platform_component_heartbeats WHERE organization_id=$1`,
 		`DELETE FROM web_local_login_sources WHERE organization_id=$1`,
 		`DELETE FROM web_local_administrator_mutations WHERE organization_id=$1`,
 		`DELETE FROM web_local_principals WHERE organization_id=$1`,

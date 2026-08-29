@@ -30,6 +30,31 @@ func TestStaticAuthenticator(t *testing.T) {
 	}
 }
 
+func TestPlatformHealthReaderIsTenantFreeAndExactlyScoped(t *testing.T) {
+	token := strings.Repeat("p", 32)
+	authenticator, err := NewStaticAuthenticator([]StaticCredential{{Token: token, Principal: Principal{
+		Subject: "platform-web-001", Type: PrincipalPlatformHealthReader, Roles: []string{RolePlatformHealthReader},
+	}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	principal, err := authenticator.Authenticate(t.Context(), token)
+	if err != nil || principal.OrganizationID != "" || !principal.HasRole(RolePlatformHealthReader) {
+		t.Fatalf("principal=%+v error=%v", principal, err)
+	}
+	for name, principal := range map[string]Principal{
+		"tenant attached":     {OrganizationID: "org-001", Subject: "platform-web-001", Type: PrincipalPlatformHealthReader, Roles: []string{RolePlatformHealthReader}},
+		"organization role":   {Subject: "platform-web-001", Type: PrincipalPlatformHealthReader, Roles: []string{RolePlatformHealthReader, RoleOrganizationAdmin}},
+		"reader role on user": {OrganizationID: "org-001", Subject: "user-001", Type: PrincipalUser, Roles: []string{RoleOrganizationAdmin, RolePlatformHealthReader}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := NewStaticAuthenticator([]StaticCredential{{Token: token, Principal: principal}}); err == nil {
+				t.Fatal("invalid platform authority accepted")
+			}
+		})
+	}
+}
+
 func TestStaticAuthenticatorRejectsUnsafeConfiguration(t *testing.T) {
 	valid := Principal{OrganizationID: "org-001", Subject: "runner-001", Type: PrincipalRunner, Roles: []string{RoleRunner}}
 	tests := []struct {

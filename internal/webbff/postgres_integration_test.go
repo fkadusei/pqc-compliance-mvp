@@ -319,6 +319,7 @@ func cleanupOrganization(t *testing.T, db *sql.DB, organizationID string) {
 	}
 	defer tx.Rollback()
 	for _, statement := range []string{
+		`DELETE FROM platform_component_heartbeats WHERE organization_id=$1`,
 		`DELETE FROM result_receipts WHERE organization_id=$1`,
 		`DELETE FROM scan_results WHERE organization_id=$1`,
 		`DELETE FROM scan_leases WHERE organization_id=$1`,

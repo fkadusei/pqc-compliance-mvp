@@ -12,17 +12,19 @@ import (
 type PrincipalType string
 
 const (
-	PrincipalUser                PrincipalType = "user"
-	PrincipalRunner              PrincipalType = "runner"
-	PrincipalCredentialBroker    PrincipalType = "credential-broker"
-	PrincipalDiscoveryController PrincipalType = "discovery-controller"
-	PrincipalRepositoryCollector PrincipalType = "repository-collector"
+	PrincipalUser                 PrincipalType = "user"
+	PrincipalRunner               PrincipalType = "runner"
+	PrincipalCredentialBroker     PrincipalType = "credential-broker"
+	PrincipalDiscoveryController  PrincipalType = "discovery-controller"
+	PrincipalRepositoryCollector  PrincipalType = "repository-collector"
+	PrincipalPlatformHealthReader PrincipalType = "platform-health-reader"
 
-	RoleOrganizationAdmin   = "organization-admin"
-	RoleRunner              = "runner"
-	RoleCredentialBroker    = "credential-broker"
-	RoleDiscoveryController = "discovery-controller"
-	RoleRepositoryCollector = "repository-collector"
+	RoleOrganizationAdmin    = "organization-admin"
+	RoleRunner               = "runner"
+	RoleCredentialBroker     = "credential-broker"
+	RoleDiscoveryController  = "discovery-controller"
+	RoleRepositoryCollector  = "repository-collector"
+	RolePlatformHealthReader = "platform-health-reader"
 )
 
 var (
@@ -119,7 +121,14 @@ func (a *StaticAuthenticator) Authenticate(_ context.Context, token string) (Pri
 }
 
 func validatePrincipal(principal Principal) error {
-	if !organizationPattern.MatchString(principal.OrganizationID) || !subjectPattern.MatchString(principal.Subject) {
+	if !subjectPattern.MatchString(principal.Subject) {
+		return errors.New("control plane: invalid principal organization or subject")
+	}
+	if principal.Type == PrincipalPlatformHealthReader {
+		if principal.OrganizationID != "" || len(principal.Roles) != 1 || principal.Roles[0] != RolePlatformHealthReader {
+			return errors.New("control plane: platform-health-reader principal must be tenant-free with exactly its reader role")
+		}
+	} else if !organizationPattern.MatchString(principal.OrganizationID) {
 		return errors.New("control plane: invalid principal organization or subject")
 	}
 	switch principal.Type {
@@ -143,13 +152,18 @@ func validatePrincipal(principal Principal) error {
 		if len(principal.Roles) != 1 || principal.Roles[0] != RoleRepositoryCollector {
 			return errors.New("control plane: repository-collector principal requires exactly the repository-collector role")
 		}
+	case PrincipalPlatformHealthReader:
+		// Tenant-free exact role constraints are enforced above.
 	default:
 		return errors.New("control plane: invalid principal type")
 	}
 	for _, role := range principal.Roles {
 		if role != RoleOrganizationAdmin && role != RoleRunner && role != RoleCredentialBroker &&
-			role != RoleDiscoveryController && role != RoleRepositoryCollector {
+			role != RoleDiscoveryController && role != RoleRepositoryCollector && role != RolePlatformHealthReader {
 			return errors.New("control plane: unsupported principal role")
+		}
+		if role == RolePlatformHealthReader && principal.Type != PrincipalPlatformHealthReader {
+			return errors.New("control plane: platform health role cannot be combined with tenant authority")
 		}
 	}
 	return nil

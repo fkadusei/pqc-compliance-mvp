@@ -1,5 +1,15 @@
 # Validation Record
 
+## Version 0.61.0 authenticated aggregate workload freshness — 2026-08-29
+
+`PQC-046B2B2B`, ADR 0125, migration 032 and administration schema 1.2.0 add tenant-isolated successful-workload heartbeat writes plus a separately authenticated tenant-free latest-timestamp read. Cloud-free tests pass fresh/stale/unknown chronology, future/replay/substituted-label rejection, exact platform role, organization-role denial, query/body rejection, successful-only write behavior, bounded write throttling, telemetry-failure non-interference and secret/error canaries. The BFF independently recomputes the fixed ten-minute state and rejects snapshots older than 30 seconds.
+
+The complete disposable Docker-PostgreSQL suite passed with migrations current. The new lifecycle proves forced-RLS worker/collector writes, no-context zero-row access, identifier-free security-definer aggregation, fresh-to-stale transitions and cleanup; all existing storage, control-plane, OIDC/local-web and database-CLI lifecycles also passed. The first in-sandbox attempt was environment-blocked from loopback and is not counted; the approved local rerun passed.
+
+Final gates passed: `make test-governance`, `make test-local`, `make test-platform-builds` for Windows AMD64/ARM64, `make test-discovery`, `make test-frontend`, `go vet ./...`, `go mod tidy -diff`, `git diff --check`, current API/web/CLI builds and source 0.61.0. Frontend installation reported zero production dependency vulnerabilities. As required by the repository's known Go 1.26 behavior, vet/tidy used the safe temporary `web/node_modules` rename and restored the directory intact; the direct post-frontend-install attempt that walked JavaScript dependencies is not counted. The reusable launcher built source 0.61.0, migrated/provisioned PostgreSQL and reached exact API/web readiness during its invocation with distinct generated organization/platform credentials; this tool environment reaps background children after the invoking command exits, so persistent manual browser availability was not claimed.
+
+This supports a **built and Docker-PostgreSQL locally qualified** claim only. Fresh proves at least one authenticated component contacted the control plane within ten minutes; desired replica completeness, production delegated platform identity, workload enrollment/revocation telemetry, HA/load/clock qualification, audit-delivery health and independent production approval remain open.
+
 ## Version 0.60.0 bounded live platform dependency probes — 2026-08-29
 
 `PQC-046B2B2A` and ADR 0124 add deterministic platform health plus exact no-bearer `/livez`/`/readyz` probes. Focused builder/BFF/runtime tests pass for healthy API/database, tenant-free output, role denial and blocked semantics. `make test-local`, `make test-governance`, Windows AMD64/ARM64 cross-builds, `go vet`, module-tidy drift and diff checks pass. Worker/collector freshness, audit delivery, diagnostics and production qualification remain open.

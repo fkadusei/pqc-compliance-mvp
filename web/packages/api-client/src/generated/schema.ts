@@ -209,15 +209,15 @@ export interface components {
             /** @enum {unknown} */
             readonly health_state: "HEALTHY" | "DEGRADED" | "UNAVAILABLE" | "UNKNOWN" | "NOT_APPLICABLE";
             /** @enum {unknown} */
-            readonly reason_code: "CAPABILITY_NOT_BUILT" | "CONFIGURATION_PRESENT_LIVE_CHECK_PENDING" | "GOVERNED_STATE_NOT_CONNECTED" | "LIVE_CHECK_HEALTHY" | "LIVE_CHECK_DEGRADED" | "LIVE_CHECK_UNAVAILABLE" | "GOVERNED_CONFIGURATION_PRESENT" | "NO_GOVERNED_CONFIGURATION" | "DEPENDENCY_CHECK_BLOCKED";
+            readonly reason_code: "CAPABILITY_NOT_BUILT" | "CONFIGURATION_PRESENT_LIVE_CHECK_PENDING" | "GOVERNED_STATE_NOT_CONNECTED" | "LIVE_CHECK_HEALTHY" | "LIVE_CHECK_DEGRADED" | "LIVE_CHECK_UNAVAILABLE" | "GOVERNED_CONFIGURATION_PRESENT" | "NO_GOVERNED_CONFIGURATION" | "DEPENDENCY_CHECK_BLOCKED" | "AUTHENTICATED_HEARTBEAT_FRESH" | "AUTHENTICATED_HEARTBEAT_STALE" | "AUTHENTICATED_HEARTBEAT_NOT_OBSERVED";
             readonly configuration_version?: string;
             /** Format: date-time */
             readonly observed_at: string;
-        } & (unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown);
+        } & (unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown);
         /** PQCScan Administration Status Snapshot */
         readonly "administration-status.schema": {
             /** @constant */
-            readonly schema_version: "1.1.0";
+            readonly schema_version: "1.2.0";
             /** @enum {unknown} */
             readonly scope: "ORGANIZATION_ADMINISTRATION" | "PLATFORM_OPERATIONS";
             readonly organization_id?: string;
@@ -233,11 +233,11 @@ export interface components {
                     /** @enum {unknown} */
                     readonly health_state: "HEALTHY" | "DEGRADED" | "UNAVAILABLE" | "UNKNOWN" | "NOT_APPLICABLE";
                     /** @enum {unknown} */
-                    readonly reason_code: "CAPABILITY_NOT_BUILT" | "CONFIGURATION_PRESENT_LIVE_CHECK_PENDING" | "GOVERNED_STATE_NOT_CONNECTED" | "LIVE_CHECK_HEALTHY" | "LIVE_CHECK_DEGRADED" | "LIVE_CHECK_UNAVAILABLE" | "GOVERNED_CONFIGURATION_PRESENT" | "NO_GOVERNED_CONFIGURATION" | "DEPENDENCY_CHECK_BLOCKED";
+                    readonly reason_code: "CAPABILITY_NOT_BUILT" | "CONFIGURATION_PRESENT_LIVE_CHECK_PENDING" | "GOVERNED_STATE_NOT_CONNECTED" | "LIVE_CHECK_HEALTHY" | "LIVE_CHECK_DEGRADED" | "LIVE_CHECK_UNAVAILABLE" | "GOVERNED_CONFIGURATION_PRESENT" | "NO_GOVERNED_CONFIGURATION" | "DEPENDENCY_CHECK_BLOCKED" | "AUTHENTICATED_HEARTBEAT_FRESH" | "AUTHENTICATED_HEARTBEAT_STALE" | "AUTHENTICATED_HEARTBEAT_NOT_OBSERVED";
                     readonly configuration_version?: string;
                     /** Format: date-time */
                     readonly observed_at: string;
-                } & (unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown);
+                } & (unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown);
             };
         } & unknown;
         /** PQCScan dashboard asset page */

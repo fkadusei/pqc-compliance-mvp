@@ -1,5 +1,7 @@
 # Changelog
 
+- Added `PQC-046B2B2B`, ADR 0125 and source 0.61.0: successful authenticated worker/collector contact now produces throttled server-time heartbeat metadata under forced RLS; a pinned security-definer function returns only latest component timestamps; a distinct tenant-free exact-role credential reads the fixed aggregate; administration schema 1.2 maps fresh/stale/not-observed/blocked states; and strict tests cover role/tenant/query/body/schema/chronology/secret boundaries plus Docker-PostgreSQL RLS. Fresh proves at least one recent component, not complete fleet capacity. Audit delivery and production identity/qualification remain open.
+
 ## Unreleased
 
 - Added `PQC-046B2B2A`, ADR 0124 and source 0.60.0: bounded no-bearer exact-JSON control-plane `/livez` and PostgreSQL `/readyz` probes for platform status; separate HEALTHY/UNAVAILABLE/BLOCKED semantics; tenant-free output; no redirects; 1 KiB response cap; and healthy/unavailable/blocked/role/cancellation tests. Worker/collector freshness remains B2B2B; audit delivery and diagnostics remain unbuilt.

@@ -20,6 +20,31 @@ func TestMigrationCatalogIsOrderedAndChecksummed(t *testing.T) {
 	}
 }
 
+func TestPlatformHeartbeatMigrationIsTenantIsolatedAndAggregateOnly(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body string
+	for _, migration := range migrations {
+		if migration.version == "032_platform_component_freshness.sql" {
+			body = migration.body
+		}
+	}
+	for _, fragment := range []string{"platform_component_heartbeats", "FORCE ROW LEVEL SECURITY",
+		"current_setting('app.organization_id', true)", "SECURITY DEFINER", "SET search_path = pg_catalog",
+		"REVOKE ALL ON FUNCTION", "max(heartbeat.last_seen_at)", "no organization, workload identity, or count"} {
+		if !strings.Contains(body, fragment) {
+			t.Errorf("platform freshness migration is missing %q", fragment)
+		}
+	}
+	for _, forbidden := range []string{"token_value", "credential_body", "private_key", "repository_id", "job_id", "evidence_json"} {
+		if strings.Contains(body, forbidden) {
+			t.Errorf("platform freshness migration contains forbidden data field %q", forbidden)
+		}
+	}
+}
+
 func TestLocalIdentityLifecycleMigrationIsVersionedTenantScopedAndSecretFree(t *testing.T) {
 	migrations, err := loadMigrations()
 	if err != nil {
