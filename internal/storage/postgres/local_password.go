@@ -440,7 +440,8 @@ func (s *Store) ApplyLifecycle(ctx context.Context, request localpassword.Lifecy
 			return err
 		}
 		principal = loaded
-		if principal.LifecycleVersion != request.ExpectedLifecycleVersion || principal.State == localpassword.AccountRemoved {
+		if len(principal.Roles) != 1 || principal.Roles[0] != webaccess.RoleOrganizationAdministrator ||
+			principal.LifecycleVersion != request.ExpectedLifecycleVersion || principal.State == localpassword.AccountRemoved {
 			return ErrConflict
 		}
 		if request.Action == localpassword.LifecycleDisable &&
@@ -598,7 +599,7 @@ func loadLocalPrincipalByAccount(ctx context.Context, tx *sql.Tx, organizationID
 func lockActiveLocalAdministrators(ctx context.Context, tx *sql.Tx, organizationID string) ([]string, error) {
 	rows, err := tx.QueryContext(ctx, `SELECT a.account_id FROM web_local_accounts a JOIN web_local_principals p
 		ON p.organization_id=a.organization_id AND p.account_id=a.account_id
-		WHERE a.organization_id=$1 AND a.state=$2 AND p.roles_json @> '["organization-admin"]'::jsonb
+		WHERE a.organization_id=$1 AND a.state=$2 AND p.roles_json='["organization-admin"]'::jsonb
 		ORDER BY a.account_id FOR UPDATE OF a,p`, organizationID, localpassword.AccountActive)
 	if err != nil {
 		return nil, fmt.Errorf("local identity lifecycle: lock active administrators: %w", err)

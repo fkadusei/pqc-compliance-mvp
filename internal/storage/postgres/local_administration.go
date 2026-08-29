@@ -29,6 +29,7 @@ func (s *Store) ListAdministrators(ctx context.Context, organizationID string, l
 		rows, err := tx.QueryContext(ctx, `SELECT a.organization_id,a.account_id,a.username,p.application_subject,a.state,
 			a.credential_version,a.lifecycle_version,p.revocation_version FROM web_local_accounts a JOIN web_local_principals p
 			ON p.organization_id=a.organization_id AND p.account_id=a.account_id WHERE a.organization_id=$1
+			AND p.roles_json='["organization-admin"]'::jsonb
 			ORDER BY a.account_id LIMIT $2`, organizationID, limit)
 		if err != nil {
 			return err
@@ -165,7 +166,8 @@ func addLocalAdministrator(ctx context.Context, tx *sql.Tx, request localpasswor
 func mutateLocalAdministrator(ctx context.Context, tx *sql.Tx, request localpassword.AdministratorMutationRequest,
 	activeAccounts []string) (localpassword.AccountStatus, error) {
 	target, err := loadLocalPrincipalByAccount(ctx, tx, request.OrganizationID, request.TargetAccountID, true)
-	if err != nil || target.LifecycleVersion != request.ExpectedTargetLifecycleVersion || target.State == localpassword.AccountRemoved {
+	if err != nil || len(target.Roles) != 1 || target.Roles[0] != webaccess.RoleOrganizationAdministrator ||
+		target.LifecycleVersion != request.ExpectedTargetLifecycleVersion || target.State == localpassword.AccountRemoved {
 		return localpassword.AccountStatus{}, webaccess.ErrConflict
 	}
 	remaining := len(activeAccounts)

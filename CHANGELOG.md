@@ -1,5 +1,7 @@
 # Changelog
 
+- Added `PQC-046B2A3`, ADR 0126 and source 0.61.1: explicit administration scope/role UX; a non-combinable `DEPLOYMENT` platform role; a separate exact-role local platform-operator installer/launcher activation; secret-free local identity status; exact organization-admin inventory/lifecycle filtering; and real PostgreSQL/TLS/BFF proof that the operator sees Workers/Collectors while customer portfolio access is denied. Local platform password identity remains evaluation only.
+
 - Added `PQC-046B2B2B`, ADR 0125 and source 0.61.0: successful authenticated worker/collector contact now produces throttled server-time heartbeat metadata under forced RLS; a pinned security-definer function returns only latest component timestamps; a distinct tenant-free exact-role credential reads the fixed aggregate; administration schema 1.2 maps fresh/stale/not-observed/blocked states; and strict tests cover role/tenant/query/body/schema/chronology/secret boundaries plus Docker-PostgreSQL RLS. Fresh proves at least one recent component, not complete fleet capacity. Audit delivery and production identity/qualification remain open.
 
 ## Unreleased

@@ -2,7 +2,7 @@
 
 `pqcscan-web` composes the built React dashboard with one explicitly selected evaluation identity profile, the opaque-session BFF, six exact dashboard reads and the separate role-scoped administration status contract. It is evaluation-only. It provides no pre-seeded session, browser bearer token or direct PostgreSQL access.
 
-Source 0.58.2 retains the locally qualified activation/login/password/recovery and peer-administrator lifecycle, B1/B2A administration status and the protected manual launcher. It also accepts legitimate HTTP/2 bodyless administration navigation without weakening request-body rejection. It does not add production MFA, LDAP/Active Directory configuration or general browser configuration mutations.
+Source 0.61.1 retains the locally qualified activation/login/password/recovery and peer-administrator lifecycle, authoritative administration status and the protected manual launcher. ADR 0126 adds explicit scope/role labels plus a separate evaluation platform-operator identity so worker/collector health can be inspected manually without granting it to organization administrators. It does not add production MFA, LDAP/Active Directory configuration or general browser configuration mutations.
 
 ## One-command manual environment
 
@@ -12,7 +12,7 @@ For routine manual UI testing, keep a protected repository `.env` with the Postg
 ./scripts/start-local-web.sh
 ```
 
-The launcher builds the current API/database/web binaries and frontend, starts localhost PostgreSQL, applies migrations, provisions the stable `pqcscan-local` organization and local evaluation administrator, generates a fresh internal API bearer, creates a 30-day ECDSA P-384 local CA/server certificate, and starts the API on `127.0.0.1:18080` plus the browser service on `https://127.0.0.1:8443`. It prints no database password, bearer, private key or activation value.
+The launcher builds the current API/database/web binaries and frontend, starts localhost PostgreSQL, applies migrations, provisions the stable `pqcscan-local` identity partition, one organization administrator and one exact-role platform operator, generates distinct organization/platform internal API bearers, creates a 30-day ECDSA P-384 local CA/server certificate, and starts the API on `127.0.0.1:18080` plus the browser service on `https://127.0.0.1:8443`. It prints no database password, bearer, private key or activation value.
 
 On first use, copy the pending activation value to the macOS clipboard without displaying it:
 
@@ -27,6 +27,20 @@ Open `https://127.0.0.1:8443/auth/local/activate`, paste the value, choose the l
 ```
 
 After activation, use `https://127.0.0.1:8443/auth/login`. The dashboard is `/` and the administration shell is `/admin`.
+
+For the separate platform-health persona, use an isolated browser profile or sign out first. Copy its independent activation without displaying it:
+
+```bash
+./scripts/start-local-web.sh platform-activation
+```
+
+Open the URL printed by the command, use username `platform.operator`, choose a different test password and activate. Then remove that activation file and clear the clipboard:
+
+```bash
+./scripts/start-local-web.sh clear-platform-activation
+```
+
+The platform operator returns to `/admin`, where the page clearly says `Platform operations` and includes Workers and Collectors. It cannot read the customer portfolio, policies, evidence or organization-administrator page. The organization administrator page clearly says `Organization administration` and explains why deployment-wide services are not shown.
 
 Useful lifecycle commands are:
 
@@ -43,12 +57,12 @@ Protected runtime state lives under the ignored `.local/manual-web` directory wi
 
 - PostgreSQL migrations current and an application DSN for session metadata.
 - A running PQCScan control-plane API with one organization-bound evaluation bearer.
-- Exactly one identity profile: `oidc_authorization_code_pkce_v1` for standards-compliant HTTPS OIDC, or `local_password_evaluation_v1` for installer-provisioned local evaluation administrators.
+- Exactly one identity profile: `oidc_authorization_code_pkce_v1` for standards-compliant HTTPS OIDC, or `local_password_evaluation_v1` for separately provisioned local evaluation organization/platform personas.
 - A TLS 1.3 server certificate valid for `127.0.0.1`, its private-key file with approved private permissions, and a public CA file trusted by the browser.
 - The production frontend build under `web/dist/dashboard`.
 - One protected non-secret configuration derived from `configs/pqcscan-web.evaluation.example.json` for OIDC or `configs/pqcscan-web.local-evaluation.example.json` for local evaluation.
 
-PQCScan deliberately does not ship a credential-free synthetic identity provider or first-browser administrator. The synthetic OIDC issuer in automated tests is test code only; local administrators must be provisioned by the installer command.
+PQCScan deliberately does not ship a credential-free synthetic identity provider or first-browser administrator. The synthetic OIDC issuer in automated tests is test code only; local organization and platform identities must be separately provisioned by installer commands. Platform and customer roles cannot be combined.
 
 ## Manual composition without the launcher
 
@@ -93,7 +107,7 @@ Open `https://127.0.0.1:8443/`. The browser must trust the configured local CA. 
 
 ## Automated qualification
 
-With disposable PostgreSQL DSNs loaded, `make postgres-test` includes both web lifecycles. `TestPostgresPQCScanWebLifecycle` proves real OIDC discovery, PKCE, code exchange, signed identity, PostgreSQL session creation and logout. `TestPostgresLocalPQCScanWebLifecycle` proves one-use TLS activation, password login, source/account controls, Secure cookies, logout and session survival through web-process restart.
+With disposable PostgreSQL DSNs loaded, `make postgres-test` includes both web lifecycles. `TestPostgresPQCScanWebLifecycle` proves real OIDC discovery, PKCE, code exchange, signed identity, PostgreSQL session creation and logout. `TestPostgresLocalPQCScanWebLifecycle` proves separate organization/platform one-use activation, role/scope rendering, worker/collector visibility, customer-portfolio denial, password login, source/account controls, Secure cookies, logout and session survival through web-process restart.
 
 The opt-in browser completion gate additionally builds the real React bundle, completes OIDC in a configured local browser, and submits the real local login form under Chrome. It requires `Referrer-Policy: same-origin`, exact HTTPS Origin, same-origin Fetch Metadata, secure form cookie, exact field names and a `303` result while password bytes remain in a private test file:
 

@@ -11,6 +11,9 @@ ORGANIZATION_NAME="${PQC_LOCAL_WEB_ORGANIZATION_NAME:-PQCScan Local Manual Testi
 ACCOUNT_ID="${PQC_LOCAL_WEB_ACCOUNT_ID:-local-admin}"
 ADMIN_USERNAME="${PQC_LOCAL_WEB_USERNAME:-admin}"
 ADMIN_SUBJECT="${PQC_LOCAL_WEB_SUBJECT:-local-admin-subject}"
+PLATFORM_ACCOUNT_ID="${PQC_LOCAL_PLATFORM_ACCOUNT_ID:-local-platform-operator}"
+PLATFORM_USERNAME="${PQC_LOCAL_PLATFORM_USERNAME:-platform.operator}"
+PLATFORM_SUBJECT="${PQC_LOCAL_PLATFORM_SUBJECT:-local-platform-operator-subject}"
 
 API_PORT="${PQC_LOCAL_WEB_API_PORT:-18080}"
 WEB_PORT="${PQC_LOCAL_WEB_PORT:-8443}"
@@ -27,6 +30,7 @@ WEB_LOG_FILE="$STATE_ROOT/web.log"
 API_CREDENTIALS_FILE="$STATE_ROOT/api-credentials.json"
 WEB_CONFIG_FILE="$STATE_ROOT/pqcscan-web.json"
 ACTIVATION_FILE="$STATE_ROOT/local-admin.activation"
+PLATFORM_ACTIVATION_FILE="$STATE_ROOT/local-platform-operator.activation"
 CA_CERT_FILE="$STATE_ROOT/local-web-ca.pem"
 SERVER_CERT_FILE="$STATE_ROOT/web-server.pem"
 SERVER_KEY_FILE="$STATE_ROOT/web-server-key.pem"
@@ -37,13 +41,15 @@ PLATFORM_CONTROL_PLANE_TOKEN=""
 
 usage() {
   cat <<'EOF'
-Usage: ./scripts/start-local-web.sh [start|stop|status|activation|clear-activation]
+Usage: ./scripts/start-local-web.sh [start|stop|status|activation|clear-activation|platform-activation|clear-platform-activation]
 
   start              Build and start the complete local evaluation web environment (default)
   stop               Stop only the API and web processes started by this script
   status             Show process state and manual-testing URLs
   activation         Copy the pending local-admin activation credential to the macOS clipboard
   clear-activation   Remove the exact activation file and clear the macOS clipboard
+  platform-activation       Copy the separate platform-operator activation credential
+  clear-platform-activation Remove the platform-operator activation file and clear the clipboard
 
 Optional non-secret overrides:
   PQC_LOCAL_WEB_ORGANIZATION_ID
@@ -51,6 +57,9 @@ Optional non-secret overrides:
   PQC_LOCAL_WEB_ACCOUNT_ID
   PQC_LOCAL_WEB_USERNAME
   PQC_LOCAL_WEB_SUBJECT
+  PQC_LOCAL_PLATFORM_ACCOUNT_ID
+  PQC_LOCAL_PLATFORM_USERNAME
+  PQC_LOCAL_PLATFORM_SUBJECT
   PQC_LOCAL_WEB_API_PORT       default 18080
   PQC_LOCAL_WEB_PORT           default 8443
 EOF
@@ -182,6 +191,7 @@ status() {
   printf 'Activation:        %s/auth/local/activate\n' "$WEB_URL"
   [[ -f "$CA_CERT_FILE" && ! -L "$CA_CERT_FILE" ]] && printf 'Local browser CA:  %s\n' "$CA_CERT_FILE"
   [[ -f "$ACTIVATION_FILE" && ! -L "$ACTIVATION_FILE" ]] && printf 'Activation state:  protected credential is available; run %s activation\n' "$0"
+  [[ -f "$PLATFORM_ACTIVATION_FILE" && ! -L "$PLATFORM_ACTIVATION_FILE" ]] && printf 'Platform activation: protected credential is available; run %s platform-activation\n' "$0"
   [[ "$api_state" == "RUNNING" && "$web_state" == "RUNNING" ]]
 }
 
@@ -194,6 +204,15 @@ copy_activation() {
   printf 'Paste it at %s/auth/local/activate and then run: %s clear-activation\n' "$WEB_URL" "$0"
 }
 
+copy_platform_activation() {
+  prepare_state_root
+  require_private_file "$PLATFORM_ACTIVATION_FILE"
+  command -v pbcopy >/dev/null 2>&1 || fail "pbcopy is required for clipboard-safe activation handoff"
+  pbcopy < "$PLATFORM_ACTIVATION_FILE"
+  printf 'Platform-operator activation credential copied without printing it.\n'
+  printf 'Use username %s and paste it at %s/auth/local/activate?return_route=administration, then run: %s clear-platform-activation\n' "$PLATFORM_USERNAME" "$WEB_URL" "$0"
+}
+
 clear_activation() {
   prepare_state_root
   rm -f -- "$ACTIVATION_FILE"
@@ -201,6 +220,15 @@ clear_activation() {
     printf '' | pbcopy
   fi
   printf 'The exact local activation file was removed and the clipboard was cleared.\n'
+}
+
+clear_platform_activation() {
+  prepare_state_root
+  rm -f -- "$PLATFORM_ACTIVATION_FILE"
+  if command -v pbcopy >/dev/null 2>&1; then
+    printf '' | pbcopy
+  fi
+  printf 'The exact platform-operator activation file was removed and the clipboard was cleared.\n'
 }
 
 load_environment() {
@@ -226,6 +254,10 @@ load_environment() {
   [[ "$ACCOUNT_ID" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$ ]] || fail "PQC_LOCAL_WEB_ACCOUNT_ID is invalid"
   [[ "$ADMIN_USERNAME" =~ ^[a-z0-9][a-z0-9._-]{0,63}$ ]] || fail "PQC_LOCAL_WEB_USERNAME must be lowercase and identifier-safe"
   [[ "$ADMIN_SUBJECT" =~ ^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,255}$ ]] || fail "PQC_LOCAL_WEB_SUBJECT is invalid"
+  [[ "$PLATFORM_ACCOUNT_ID" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$ ]] || fail "PQC_LOCAL_PLATFORM_ACCOUNT_ID is invalid"
+  [[ "$PLATFORM_USERNAME" =~ ^[a-z0-9][a-z0-9._-]{0,63}$ ]] || fail "PQC_LOCAL_PLATFORM_USERNAME must be lowercase and identifier-safe"
+  [[ "$PLATFORM_SUBJECT" =~ ^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,255}$ ]] || fail "PQC_LOCAL_PLATFORM_SUBJECT is invalid"
+  [[ "$PLATFORM_ACCOUNT_ID" != "$ACCOUNT_ID" && "$PLATFORM_USERNAME" != "$ADMIN_USERNAME" && "$PLATFORM_SUBJECT" != "$ADMIN_SUBJECT" ]] || fail "local organization and platform identities must be distinct"
   [[ "$ORGANIZATION_NAME" != *$'\n'* && "$ORGANIZATION_NAME" != *$'\r'* && ${#ORGANIZATION_NAME} -le 256 ]] || fail "PQC_LOCAL_WEB_ORGANIZATION_NAME is invalid"
 }
 
@@ -379,6 +411,42 @@ ensure_local_admin() {
   esac
 }
 
+ensure_local_platform_operator() {
+  local admin_dsn="$1"
+  local status_json=""
+  local state=""
+  status_json="$(PQC_POSTGRES_ADMIN_DSN="$admin_dsn" "$DB_BINARY" local-identity-status \
+    --organization-id "$ORGANIZATION_ID" --account-id "$PLATFORM_ACCOUNT_ID" 2>/dev/null || true)"
+  if [[ -n "$status_json" ]]; then
+    [[ "$status_json" == *'"roles":["platform-operator"]'* ]] || fail "existing local platform identity does not have the exact platform-operator role"
+    state="$(printf '%s' "$status_json" | sed -n 's/.*"state":"\([A-Z_]*\)".*/\1/p')"
+    [[ -n "$state" ]] || fail "existing local platform-operator status could not be parsed safely"
+  fi
+  case "$state" in
+    "")
+      rm -f -- "$PLATFORM_ACTIVATION_FILE"
+      PQC_POSTGRES_ADMIN_DSN="$admin_dsn" "$DB_BINARY" provision-local-platform-operator \
+        --organization-id "$ORGANIZATION_ID" --account-id "$PLATFORM_ACCOUNT_ID" --username "$PLATFORM_USERNAME" \
+        --subject "$PLATFORM_SUBJECT" --activation-output "$PLATFORM_ACTIVATION_FILE" >/dev/null
+      ;;
+    PENDING_ACTIVATION)
+      rm -f -- "$PLATFORM_ACTIVATION_FILE"
+      PQC_POSTGRES_ADMIN_DSN="$admin_dsn" "$DB_BINARY" provision-local-platform-operator \
+        --organization-id "$ORGANIZATION_ID" --account-id "$PLATFORM_ACCOUNT_ID" --username "$PLATFORM_USERNAME" \
+        --subject "$PLATFORM_SUBJECT" --activation-output "$PLATFORM_ACTIVATION_FILE" >/dev/null
+      ;;
+    ACTIVE)
+      rm -f -- "$PLATFORM_ACTIVATION_FILE"
+      ;;
+    DISABLED|RECOVERY_PENDING|REMOVED)
+      fail "local platform operator $PLATFORM_ACCOUNT_ID is $state; use the governed identity lifecycle rather than an automatic reset"
+      ;;
+    *)
+      fail "local platform operator returned an unsupported state"
+      ;;
+  esac
+}
+
 on_start_error() {
   local line="$1"
   if (( STARTING == 1 )); then
@@ -451,6 +519,7 @@ SQL
   PQC_POSTGRES_ADMIN_DSN="$admin_dsn" "$DB_BINARY" provision-organization \
     --id "$ORGANIZATION_ID" --name "$ORGANIZATION_NAME" >/dev/null
   ensure_local_admin "$admin_dsn"
+  ensure_local_platform_operator "$admin_dsn"
 
   generate_tls_material "$openssl_binary"
   CONTROL_PLANE_TOKEN="$($openssl_binary rand -hex 32)"
@@ -495,6 +564,11 @@ SQL
   else
     printf '\nSign in with username %s at %s/auth/login\n' "$ADMIN_USERNAME" "$WEB_URL"
   fi
+  if [[ -f "$PLATFORM_ACTIVATION_FILE" ]]; then
+    printf 'Platform health testing requires separate activation. Run: %s platform-activation\n' "$0"
+  else
+    printf 'For platform health, use a separate browser profile and sign in as %s at %s/auth/login?return_route=administration\n' "$PLATFORM_USERNAME" "$WEB_URL"
+  fi
   printf 'If the browser does not trust the evaluation CA, use an isolated browser profile and review %s before trusting it.\n' "$CA_CERT_FILE"
 }
 
@@ -522,6 +596,14 @@ case "$command" in
   clear-activation)
     [[ $# -eq 1 ]] || { usage >&2; exit 2; }
     clear_activation
+    ;;
+  platform-activation)
+    [[ $# -eq 1 ]] || { usage >&2; exit 2; }
+    copy_platform_activation
+    ;;
+  clear-platform-activation)
+    [[ $# -eq 1 ]] || { usage >&2; exit 2; }
+    clear_platform_activation
     ;;
   -h|--help|help)
     usage

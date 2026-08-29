@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pqcscan.example/schemas/local-identity-status-1.0.0.json",
+  "title": "PQCScan Local Evaluation Identity Status",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "organization_id", "account_id", "username", "application_subject", "roles", "state", "credential_version", "lifecycle_version", "revocation_version"],
+  "properties": {
+    "schema_version": {"const": "1.0.0"},
+    "organization_id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"},
+    "account_id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@-]{0,127}$"},
+    "username": {"type": "string", "pattern": "^[a-z0-9][a-z0-9._@-]{2,63}$"},
+    "application_subject": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@-]{0,255}$"},
+    "roles": {
+      "type": "array",
+      "uniqueItems": true,
+      "oneOf": [
+        {"minItems": 1, "maxItems": 1, "prefixItems": [{"const": "platform-operator"}]},
+        {"minItems": 1, "maxItems": 5, "items": {"enum": ["asset-owner", "auditor", "executive-viewer", "organization-admin", "security-analyst"]}}
+      ]
+    },
+    "state": {"enum": ["PENDING_ACTIVATION", "ACTIVE", "DISABLED", "RECOVERY_PENDING", "REMOVED"]},
+    "credential_version": {"type": "integer", "minimum": 0},
+    "lifecycle_version": {"type": "integer", "minimum": 1},
+    "revocation_version": {"type": "integer", "minimum": 1}
+  }
+}

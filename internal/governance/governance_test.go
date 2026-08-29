@@ -149,6 +149,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V91.html",
 		"docs/CURRENT_ARCHITECTURE_V92.html",
 		"docs/CURRENT_ARCHITECTURE_V93.html",
+		"docs/CURRENT_ARCHITECTURE_V94.html",
 		"docs/ADMINISTRATION_ARCHITECTURE.md",
 		"docs/ADMIN_UX_TASK_CATALOG.md",
 		"docs/ADMIN_ACTIVITY_LOGGING.md",
@@ -177,8 +178,10 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/adr/0123-authoritative-organization-administration-status.md",
 		"docs/adr/0124-bounded-live-platform-dependency-probes.md",
 		"docs/adr/0125-authenticated-aggregate-workload-freshness.md",
+		"docs/adr/0126-explicit-administration-scope-and-local-platform-operator.md",
 		"docs/schema/administration-status.schema.json",
 		"docs/schema/platform-component-freshness.schema.json",
+		"docs/schema/local-identity-status.schema.json",
 		"docs/schema/pqcscan-web-config.schema.json",
 		"web/package.json",
 		"web/package-lock.json",
@@ -411,7 +414,7 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-046B2B2B` builds",
+		"**Current development edge:** `PQC-046B2A3` makes",
 		"**Immediate next slice:** build `PQC-043C2`",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
@@ -421,9 +424,9 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	openAPI := readFile(t, root, "docs/openapi/dashboard-bff.openapi.json")
 	requireText(t, "docs/openapi/dashboard-bff.openapi.json", openAPI, `"version": "`+version+`"`)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V93.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V93.html", architecture,
-		"PQCScan Current Architecture V93", "Platform health path added in V93", "Next: enterprise identity",
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V94.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V94.html", architecture,
+		"PQCScan Current Architecture V94", "Separate human personas", "Production identity",
 		"Architecture colors describe implementation status only; they are not RED/YELLOW/GREEN/GRAY cryptographic posture",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
@@ -496,7 +499,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V93.html",
+			"CURRENT_ARCHITECTURE_V94.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -542,6 +545,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 		"PQC-046B2A — Strict role-scoped status projection",
 		"PQC-046B2A1 — HTTP/2 bodyless navigation hardening",
 		"PQC-046B2A2 — Human login redirect",
+		"PQC-046B2A3 — Explicit scope UX and local platform-operator evaluation",
 		"PQC-046B2B1 — Authoritative organization inventory",
 		"PQC-046B2B2 — Live platform dependency health",
 		"PQC-046B2B — Authoritative health readers",
@@ -1031,9 +1035,10 @@ func TestReusableLocalWebLauncherBoundary(t *testing.T) {
 	requireText(t, "local web launcher", launcher,
 		"set -Eeuo pipefail", "umask 077", ".local/manual-web", "PQC_LOCAL_WEB_API_PORT:-18080",
 		"local_password_evaluation_v1", "PQC_WEB_CONTROL_PLANE_BEARER", "owned_process_running",
-		"did not stop; no forced kill was used", "secp384r1", "browser-tls13-x509-v1", "clear-activation", "pbcopy <")
+		"did not stop; no forced kill was used", "secp384r1", "browser-tls13-x509-v1", "clear-activation", "pbcopy <",
+		"provision-local-platform-operator", "platform-activation", "clear-platform-activation", `"roles":["platform-operator"]`)
 	forbidText(t, "local web launcher", launcher, "set -x", "rm -rf", "kill -KILL", "docker compose down",
-		"echo $CONTROL_PLANE_TOKEN", "cat \"$ACTIVATION_FILE\"")
+		"echo $CONTROL_PLANE_TOKEN", "cat \"$ACTIVATION_FILE\"", "cat \"$PLATFORM_ACTIVATION_FILE\"")
 	docs := readFile(t, root, "docs/LOCAL_WEB_DASHBOARD.md") + readFile(t, root, "docs/THREAT_MODEL.md") +
 		readFile(t, root, "docs/TRACEABILITY.md")
 	requireText(t, "local web launcher docs", docs, "./scripts/start-local-web.sh", "PQC-049A1", "127.0.0.1:18080",
@@ -1089,6 +1094,32 @@ func TestAuthenticatedPlatformWorkloadFreshnessBoundary(t *testing.T) {
 		readFile(t, root, "internal/controlplane/server_test.go") + readFile(t, root, "internal/webbff/control_plane_administration_reader_test.go")
 	requireText(t, "platform workload freshness tests", tests, "TenantWrittenAndAggregateRead", "organization admin", "secret-canary",
 		"unbounded repeated heartbeat writes", "ReasonDependencyCheckBlocked")
+}
+
+func TestExplicitAdministrationPersonaAndLocalPlatformOperatorBoundary(t *testing.T) {
+	root := repositoryRoot(t)
+	roles := readFile(t, root, "internal/webaccess/roles.go")
+	requireText(t, "platform role boundary", roles, "ScopeDeployment", "RolePlatformOperator", "len(roles) != 1")
+	shell := readFile(t, root, "internal/webbff/administration_shell.go")
+	requireText(t, "administration persona shell", shell, "Active administration scope", "Signed-in role",
+		"Organization administrator", "Platform operator", "Workers and Collectors are deployment-wide services",
+		"does not grant access to customer organization assets")
+	installer := readFile(t, root, "cmd/pqcscan-db/main.go") + readFile(t, root, "internal/storage/postgres/local_identity_status.go")
+	requireText(t, "local platform installer", installer, "provision-local-platform-operator", "local-identity-status",
+		"RolePlatformOperator", "LocalIdentityStatusSchemaVersion", "GetLocalIdentityStatus")
+	statusSchema := readFile(t, root, "docs/schema/local-identity-status.schema.json")
+	if !json.Valid([]byte(statusSchema)) {
+		t.Fatal("local identity status schema must be valid JSON")
+	}
+	requireText(t, "local identity status schema", statusSchema, "local-identity-status-1.0.0.json", "platform-operator", "organization-admin", "RECOVERY_PENDING")
+	forbidText(t, "local identity status schema", strings.ToLower(statusSchema), "password", "verifier", "activation_digest", "recovery_digest", "token")
+	storage := readFile(t, root, "internal/storage/postgres/local_administration.go") + readFile(t, root, "internal/storage/postgres/local_password.go")
+	requireText(t, "local platform role isolation", storage, `roles_json='["organization-admin"]'::jsonb`,
+		"target.Roles[0] != webaccess.RoleOrganizationAdministrator", "principal.Roles[0] != webaccess.RoleOrganizationAdministrator")
+	tests := readFile(t, root, "cmd/pqcscan-db/postgres_integration_test.go") + readFile(t, root, "cmd/pqcscan-web/postgres_integration_test.go") +
+		readFile(t, root, "internal/webbff/administration_test.go") + readFile(t, root, "internal/webaccess/roles_test.go")
+	requireText(t, "local platform persona tests", tests, "mixed platform/customer roles accepted", "platform operator received customer portfolio",
+		"organization administrator list included platform operator", "Platform operations", "Workers and Collectors are deployment-wide services")
 }
 
 func TestAdministrationTaskAndAgentGovernanceContract(t *testing.T) {

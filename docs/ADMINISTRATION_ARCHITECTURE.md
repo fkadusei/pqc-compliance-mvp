@@ -2,7 +2,7 @@
 
 ## Purpose and status
 
-This document is the canonical administration-console blueprint selected by ADR 0113. [Administration UX Task Catalog](ADMIN_UX_TASK_CATALOG.md) is the canonical operation/risk/agent-eligibility inventory, and ADR 0117 defines future sponsored non-human administration. ADRs 0114–0121 now cover the local evaluation credential/peer-admin lifecycle, authenticated administration shell, logging boundary and strict role-scoped startup-status projection. LDAP/Active Directory, MFA, sponsored-agent runtime, general configuration mutation, authoritative health readers and production identity remain unbuilt.
+This document is the canonical administration-console blueprint selected by ADR 0113. [Administration UX Task Catalog](ADMIN_UX_TASK_CATALOG.md) is the canonical operation/risk/agent-eligibility inventory, and ADR 0117 defines future sponsored non-human administration. ADRs 0114–0126 now cover the local evaluation credential/peer-admin lifecycle, explicit organization/deployment personas, a separately activatable evaluation platform operator, authenticated administration shell, logging boundary, authoritative organization status and live API/PostgreSQL/worker/collector health. LDAP/Active Directory, MFA, sponsored-agent runtime, general configuration mutation, audit-delivery health and production identity remain unbuilt.
 
 The current React dashboard remains read-only. The Go BFF now serves `/admin` and strict `GET /v1/administration/status`; B2A exposes only startup-safe closed state and explicitly marks unconnected live state unknown. Its `Policies` and `Audit` React navigation entries remain planned labels. Existing administrator APIs do not authorize a generic browser settings proxy.
 
@@ -19,6 +19,8 @@ Mandatory security audit, minimized user activity, configurable diagnostics and 
 | Platform operator | Deployment health | Worker/collector/job health and failure operations | Customer policy/posture or organization administration |
 | Asset owner | Assigned assets | Later bounded owner acknowledgement and notification preferences | Portfolio, role mapping or unrelated assets |
 | Sponsored administrative agent | One exact delegation | Observe, propose or execute an individually approved catalog task within bounded scope | Human identity/session, universal admin, self-approval, posture or authority derived from prompts/target content |
+
+ADR 0126 makes the platform operator an exact, non-combinable `DEPLOYMENT` role. The local evaluation launcher provisions it as a separate identity and browser persona; sharing the local forced-RLS identity partition does not grant organization scope. Organization-administrator inventory and mutations select exact organization-admin roles and cannot target the platform operator.
 
 Managed support is not a permanent cross-tenant role. Future support access requires a customer-approved, expiry-bound delegation record with purpose and immutable audit.
 

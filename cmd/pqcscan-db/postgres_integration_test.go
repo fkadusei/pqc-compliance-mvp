@@ -85,6 +85,26 @@ func TestPostgresLocalAdminProvisioningCLI(t *testing.T) {
 		"--username", "admin.two", "--subject", "admin-two", "--activation-output", secondPath}, &output); err != nil {
 		t.Fatal(err)
 	}
+	operatorPath := filepath.Join(directory, "platform-operator.activation")
+	output.Reset()
+	if err := run(ctx, []string{"provision-local-platform-operator", "--organization-id", organizationID,
+		"--account-id", organizationID + "-platform-operator", "--username", "platform.operator", "--subject", "platform-operator",
+		"--activation-output", operatorPath}, &output); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(output.String(), organizationID) {
+		t.Fatalf("platform provisioning leaked organization identity: %q", output.String())
+	}
+	output.Reset()
+	if err := run(ctx, []string{"local-identity-status", "--organization-id", organizationID,
+		"--account-id", organizationID + "-platform-operator"}, &output); err != nil {
+		t.Fatal(err)
+	}
+	var operatorStatus postgres.LocalIdentityStatus
+	if json.Unmarshal(output.Bytes(), &operatorStatus) != nil || operatorStatus.State != localpassword.AccountPendingActivation ||
+		len(operatorStatus.Roles) != 1 || operatorStatus.Roles[0] != webaccess.RolePlatformOperator {
+		t.Fatalf("platform status=%+v output=%q", operatorStatus, output.String())
+	}
 	var accounts, principals int
 	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM web_local_accounts WHERE organization_id=$1`, organizationID).Scan(&accounts); err != nil {
 		t.Fatal(err)
@@ -92,7 +112,7 @@ func TestPostgresLocalAdminProvisioningCLI(t *testing.T) {
 	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM web_local_principals WHERE organization_id=$1`, organizationID).Scan(&principals); err != nil {
 		t.Fatal(err)
 	}
-	if accounts != 2 || principals != 2 {
+	if accounts != 3 || principals != 3 {
 		t.Fatalf("accounts=%d principals=%d", accounts, principals)
 	}
 	var stored string
@@ -120,6 +140,29 @@ func TestPostgresLocalAdminProvisioningCLI(t *testing.T) {
 		t.Fatal(err)
 	}
 	secondPassword.Destroy()
+	operatorBody, _ := os.ReadFile(operatorPath)
+	operatorToken := strings.TrimSpace(string(operatorBody))
+	operatorValue, _ := webaccess.ParseOpaqueValue(operatorToken)
+	operatorPassword, _ := localpassword.NewPassword([]byte("cli-platform-operator-password-2026"))
+	if _, err := provider.Activate(ctx, localpassword.ActivationRequest{SchemaVersion: localpassword.SchemaVersion,
+		OrganizationID: organizationID, Username: "platform.operator", Activation: operatorValue, NewPassword: operatorPassword,
+		RequestedAt: time.Now().UTC().Add(2 * time.Second).Truncate(time.Microsecond)}); err != nil {
+		t.Fatal(err)
+	}
+	operatorPassword.Destroy()
+	resolvedOperator, err := store.ResolveSession(ctx, organizationID, "platform-operator")
+	if err != nil || len(resolvedOperator.Roles) != 1 || resolvedOperator.Roles[0] != webaccess.RolePlatformOperator {
+		t.Fatalf("resolved platform operator=%+v error=%v", resolvedOperator, err)
+	}
+	administrators, err := provider.ListAdministrators(ctx, organizationID, 100)
+	if err != nil || len(administrators) != 2 {
+		t.Fatalf("organization administrator list included platform operator: values=%+v error=%v", administrators, err)
+	}
+	output.Reset()
+	if err := run(ctx, []string{"disable-local-admin", "--organization-id", organizationID,
+		"--account-id", operatorStatus.AccountID, "--expected-version", "2"}, &output); !errors.Is(err, postgres.ErrConflict) {
+		t.Fatalf("organization-admin lifecycle command affected platform operator: %v", err)
+	}
 	output.Reset()
 	if err := run(ctx, []string{"local-admin-status", "--organization-id", organizationID, "--account-id", organizationID + "-admin-one"}, &output); err != nil {
 		t.Fatal(err)
