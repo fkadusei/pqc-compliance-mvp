@@ -1,0 +1,187 @@
+// Package administration defines secret-free, role-scoped administration
+// projections. It contains no provider credentials or configuration bodies.
+package administration
+
+import (
+	"errors"
+	"regexp"
+	"sort"
+	"time"
+)
+
+const StatusSchemaVersion = "1.0.0"
+
+const MaximumStatusRecords = 16
+
+type Scope string
+
+const (
+	ScopeOrganization Scope = "ORGANIZATION_ADMINISTRATION"
+	ScopePlatform     Scope = "PLATFORM_OPERATIONS"
+)
+
+type Area string
+
+const (
+	AreaAuditDelivery     Area = "AUDIT_DELIVERY"
+	AreaCollectors        Area = "COLLECTORS"
+	AreaControlPlane      Area = "CONTROL_PLANE"
+	AreaDiagnosticLogging Area = "DIAGNOSTIC_LOGGING"
+	AreaIdentityProvider  Area = "IDENTITY_PROVIDER"
+	AreaIntegrations      Area = "INTEGRATIONS"
+	AreaNotifications     Area = "NOTIFICATIONS"
+	AreaPolicies          Area = "POLICIES"
+	AreaPostgreSQL        Area = "POSTGRESQL"
+	AreaSchedules         Area = "SCHEDULES"
+	AreaSecurityAudit     Area = "SECURITY_AUDIT"
+	AreaWebBFF            Area = "WEB_BFF"
+	AreaWorkers           Area = "WORKERS"
+)
+
+type ConfigurationState string
+
+const (
+	ConfigurationConfigured    ConfigurationState = "CONFIGURED"
+	ConfigurationNotConfigured ConfigurationState = "NOT_CONFIGURED"
+	ConfigurationUnknown       ConfigurationState = "UNKNOWN"
+)
+
+type HealthState string
+
+const (
+	HealthHealthy       HealthState = "HEALTHY"
+	HealthDegraded      HealthState = "DEGRADED"
+	HealthUnavailable   HealthState = "UNAVAILABLE"
+	HealthUnknown       HealthState = "UNKNOWN"
+	HealthNotApplicable HealthState = "NOT_APPLICABLE"
+)
+
+type ReasonCode string
+
+const (
+	ReasonCapabilityNotBuilt            ReasonCode = "CAPABILITY_NOT_BUILT"
+	ReasonConfigurationPresentCheckOpen ReasonCode = "CONFIGURATION_PRESENT_LIVE_CHECK_PENDING"
+	ReasonGovernedStateNotConnected     ReasonCode = "GOVERNED_STATE_NOT_CONNECTED"
+	ReasonLiveCheckHealthy              ReasonCode = "LIVE_CHECK_HEALTHY"
+	ReasonLiveCheckDegraded             ReasonCode = "LIVE_CHECK_DEGRADED"
+	ReasonLiveCheckUnavailable          ReasonCode = "LIVE_CHECK_UNAVAILABLE"
+)
+
+type StatusRecord struct {
+	Area                 Area               `json:"area"`
+	ConfigurationState   ConfigurationState `json:"configuration_state"`
+	HealthState          HealthState        `json:"health_state"`
+	ReasonCode           ReasonCode         `json:"reason_code"`
+	ConfigurationVersion string             `json:"configuration_version,omitempty"`
+	ObservedAt           time.Time          `json:"observed_at"`
+}
+
+type StatusSnapshot struct {
+	SchemaVersion  string         `json:"schema_version"`
+	Scope          Scope          `json:"scope"`
+	OrganizationID string         `json:"organization_id,omitempty"`
+	GeneratedAt    time.Time      `json:"generated_at"`
+	Records        []StatusRecord `json:"records"`
+}
+
+var identifierPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`)
+var versionPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$`)
+
+var organizationAreas = map[Area]struct{}{
+	AreaDiagnosticLogging: {}, AreaIdentityProvider: {}, AreaIntegrations: {}, AreaNotifications: {}, AreaPolicies: {}, AreaSchedules: {}, AreaSecurityAudit: {},
+}
+
+var platformAreas = map[Area]struct{}{
+	AreaAuditDelivery: {}, AreaCollectors: {}, AreaControlPlane: {}, AreaDiagnosticLogging: {}, AreaPostgreSQL: {}, AreaWebBFF: {}, AreaWorkers: {},
+}
+
+func ValidateStatusSnapshot(snapshot StatusSnapshot) error {
+	if snapshot.SchemaVersion != StatusSchemaVersion || !canonicalTime(snapshot.GeneratedAt) || len(snapshot.Records) < 1 || len(snapshot.Records) > MaximumStatusRecords {
+		return errors.New("administration: invalid status snapshot")
+	}
+	areas := organizationAreas
+	if snapshot.Scope == ScopeOrganization {
+		if !identifierPattern.MatchString(snapshot.OrganizationID) {
+			return errors.New("administration: invalid organization scope")
+		}
+	} else if snapshot.Scope == ScopePlatform {
+		if snapshot.OrganizationID != "" {
+			return errors.New("administration: platform scope contains organization")
+		}
+		areas = platformAreas
+	} else {
+		return errors.New("administration: invalid scope")
+	}
+	if len(snapshot.Records) != len(areas) || !sort.SliceIsSorted(snapshot.Records, func(i, j int) bool { return snapshot.Records[i].Area < snapshot.Records[j].Area }) {
+		return errors.New("administration: incomplete or unordered status")
+	}
+	seen := map[Area]struct{}{}
+	for _, record := range snapshot.Records {
+		if _, allowed := areas[record.Area]; !allowed {
+			return errors.New("administration: status area is outside scope")
+		}
+		if _, exists := seen[record.Area]; exists {
+			return errors.New("administration: duplicate status area")
+		}
+		seen[record.Area] = struct{}{}
+		if validateStatusRecord(record, snapshot.GeneratedAt) != nil {
+			return errors.New("administration: invalid status record")
+		}
+	}
+	return nil
+}
+
+func validateStatusRecord(record StatusRecord, generatedAt time.Time) error {
+	if !canonicalTime(record.ObservedAt) || record.ObservedAt.After(generatedAt) ||
+		(record.ConfigurationVersion != "" && !versionPattern.MatchString(record.ConfigurationVersion)) {
+		return errors.New("administration: invalid status time or version")
+	}
+	switch record.ConfigurationState {
+	case ConfigurationConfigured, ConfigurationNotConfigured, ConfigurationUnknown:
+	default:
+		return errors.New("administration: invalid configuration state")
+	}
+	switch record.HealthState {
+	case HealthHealthy, HealthDegraded, HealthUnavailable, HealthUnknown, HealthNotApplicable:
+	default:
+		return errors.New("administration: invalid health state")
+	}
+	switch record.ReasonCode {
+	case ReasonCapabilityNotBuilt:
+		if record.ConfigurationState != ConfigurationNotConfigured || record.HealthState != HealthNotApplicable || record.ConfigurationVersion != "" {
+			return errors.New("administration: invalid unbuilt status")
+		}
+	case ReasonConfigurationPresentCheckOpen:
+		if record.ConfigurationState != ConfigurationConfigured || record.HealthState != HealthUnknown {
+			return errors.New("administration: invalid pending health status")
+		}
+	case ReasonGovernedStateNotConnected:
+		if record.ConfigurationState != ConfigurationUnknown || record.HealthState != HealthUnknown || record.ConfigurationVersion != "" {
+			return errors.New("administration: invalid disconnected status")
+		}
+	case ReasonLiveCheckHealthy:
+		if record.ConfigurationState != ConfigurationConfigured || record.HealthState != HealthHealthy {
+			return errors.New("administration: invalid healthy status")
+		}
+	case ReasonLiveCheckDegraded:
+		if record.ConfigurationState != ConfigurationConfigured || record.HealthState != HealthDegraded {
+			return errors.New("administration: invalid degraded status")
+		}
+	case ReasonLiveCheckUnavailable:
+		if record.ConfigurationState != ConfigurationConfigured || record.HealthState != HealthUnavailable {
+			return errors.New("administration: invalid unavailable status")
+		}
+	default:
+		return errors.New("administration: invalid reason code")
+	}
+	return nil
+}
+
+func (snapshot StatusSnapshot) DefensiveCopy() StatusSnapshot {
+	snapshot.Records = append([]StatusRecord(nil), snapshot.Records...)
+	return snapshot
+}
+
+func canonicalTime(value time.Time) bool {
+	return !value.IsZero() && value.Location() == time.UTC && value.Nanosecond()%1000 == 0
+}

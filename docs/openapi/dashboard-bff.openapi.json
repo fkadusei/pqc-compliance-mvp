@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "PQCScan browser BFF API",
-    "version": "0.57.0",
-    "description": "Bounded same-origin browser contract. Server responses remain authoritative for tenant, roles, posture, coverage, provenance, enterprise context, cryptographic algorithm inventory, typed parameters, evidence comparison and direct relationships."
+    "version": "0.58.0",
+    "description": "Bounded same-origin browser contract. Server responses remain authoritative for tenant, roles, posture, coverage, provenance, enterprise context, cryptographic algorithm inventory, typed parameters, evidence comparison, direct relationships and role-scoped administration status."
   },
   "servers": [{"url": "/"}],
   "security": [{"browserSession": []}],
@@ -24,6 +24,19 @@
         "parameters": [{"name": "X-PQCScan-CSRF", "in": "header", "required": true, "schema": {"type": "string", "minLength": 43, "maxLength": 43}}],
         "responses": {
           "204": {"description": "Session revoked and browser cookies cleared"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "503": {"$ref": "#/components/responses/Unavailable"}
+        }
+      }
+    },
+    "/v1/administration/status": {
+      "get": {
+        "operationId": "getAdministrationStatus",
+        "description": "Returns the server-selected organization-administration or platform-operations status projection. Query parameters and request bodies are prohibited.",
+        "responses": {
+          "200": {"description": "Strict secret-free role-scoped administration status", "content": {"application/json": {"schema": {"$ref": "../schema/administration-status.schema.json"}}}},
+          "400": {"$ref": "#/components/responses/InvalidRequest"},
           "401": {"$ref": "#/components/responses/Unauthenticated"},
           "403": {"$ref": "#/components/responses/Forbidden"},
           "503": {"$ref": "#/components/responses/Unavailable"}

@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"time"
 
+	"github.com/example/pqcscan/internal/app"
 	localintentmemory "github.com/example/pqcscan/internal/authintent/localmemory"
 	intentmemory "github.com/example/pqcscan/internal/authintent/memory"
 	"github.com/example/pqcscan/internal/identityprovider/localpassword"
@@ -78,15 +79,24 @@ func buildRuntime(ctx context.Context, config fileConfig, secrets runtimeSecrets
 		database.Close()
 		return nil, errors.New("pqcscan-web runtime: dashboard reader unavailable")
 	}
+	administrationReader, err := webbff.NewEvaluationAdministrationReader(webbff.EvaluationAdministrationReaderConfig{
+		OrganizationID: config.ControlPlane.OrganizationID, IdentityConfigurationVersion: webConfigSchemaVersion,
+		ProductVersion: app.Version, Now: time.Now})
+	if err != nil {
+		database.Close()
+		return nil, errors.New("pqcscan-web runtime: administration reader unavailable")
+	}
 
 	policy := webaccess.SessionPolicy{IdleTTL: time.Duration(config.Session.IdleTTLSeconds) * time.Second,
 		AbsoluteTTL: time.Duration(config.Session.AbsoluteTTLSeconds) * time.Second}
 	bffConfig := webbff.Config{Mode: webaccess.ModeEvaluation, PublicOrigin: config.PublicOrigin,
 		GatewayPolicy: webaccess.GatewayPolicy{SchemaVersion: webaccess.SchemaVersion, Mode: webaccess.GatewayDirectTLS,
 			AllowedHosts: []string{config.ListenAddress}, AllowedRoutes: []webaccess.RouteClass{webaccess.RouteBrowser}},
-		DashboardReaderName: webbff.EvaluationDashboardReaderName, DefaultReturnRoute: "portfolio", ReturnRoutes: map[string]string{"portfolio": "/"},
+		DashboardReaderName: webbff.EvaluationDashboardReaderName, AdministrationReaderName: webbff.EvaluationAdministrationReaderName,
+		DefaultReturnRoute: "portfolio", ReturnRoutes: map[string]string{"portfolio": "/"},
 		SessionPolicy: policy}
-	dependencies := webbff.Dependencies{DashboardReaders: []webbff.DashboardReader{dashboard}, Sessions: store, SessionLocator: store, Now: time.Now}
+	dependencies := webbff.Dependencies{DashboardReaders: []webbff.DashboardReader{dashboard}, AdministrationReaders: []webbff.AdministrationReader{administrationReader},
+		Sessions: store, SessionLocator: store, Now: time.Now}
 	if config.IdentityProfile == oidcIdentityProfile {
 		oidcClient, clientErr := rootHTTPClient(config.OIDC.ServerCAFile, config.OIDC.ServerName, time.Duration(config.OIDC.RequestTimeoutSeconds)*time.Second)
 		if clientErr != nil {

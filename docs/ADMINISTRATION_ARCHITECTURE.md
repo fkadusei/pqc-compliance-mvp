@@ -2,9 +2,9 @@
 
 ## Purpose and status
 
-This document is the canonical administration-console blueprint selected by ADR 0113. [Administration UX Task Catalog](ADMIN_UX_TASK_CATALOG.md) is the canonical operation/risk/agent-eligibility inventory, and ADR 0117 defines future sponsored non-human administration. ADRs 0114–0118 and `PQC-043C1A/B/C1/C2` build the local evaluation bootstrap, verifier, persistence, strict TLS browser composition, lifecycle core, current-password change and operator recovery. They do not claim that a peer-administrator management page, LDAP/Active Directory adapter, MFA, agent runtime, general configuration mutation or production identity is built.
+This document is the canonical administration-console blueprint selected by ADR 0113. [Administration UX Task Catalog](ADMIN_UX_TASK_CATALOG.md) is the canonical operation/risk/agent-eligibility inventory, and ADR 0117 defines future sponsored non-human administration. ADRs 0114–0121 now cover the local evaluation credential/peer-admin lifecycle, authenticated administration shell, logging boundary and strict role-scoped startup-status projection. LDAP/Active Directory, MFA, sponsored-agent runtime, general configuration mutation, authoritative health readers and production identity remain unbuilt.
 
-The current React dashboard is read-only. Its `Policies` and `Audit` navigation entries remain planned labels. Existing administrator APIs do not authorize a generic browser settings proxy.
+The current React dashboard remains read-only. The Go BFF now serves `/admin` and strict `GET /v1/administration/status`; B2A exposes only startup-safe closed state and explicitly marks unconnected live state unknown. Its `Policies` and `Audit` React navigation entries remain planned labels. Existing administrator APIs do not authorize a generic browser settings proxy.
 
 Mandatory security audit, minimized user activity, configurable diagnostics and future sink/retention governance are separated by [Administrator activity logging](ADMIN_ACTIVITY_LOGGING.md) and ADR 0120. Diagnostic levels never suppress audit.
 
@@ -239,16 +239,17 @@ The macOS/OpenLDAP/Samba/Windows Server/live-provider ladder and its exact claim
 2. `PQC-043C1B` (locally qualified): explicit local web profile, TLS-only browser activation/login and existing opaque-session composition.
 3. `PQC-043C1C1/C1C2/C1C3` (locally qualified): lifecycle persistence, password/recovery, fresh sessions and governed peer-admin add/disable/remove with immutable receipts and final-admin protection.
 4. `PQC-046A1` (built documentation): canonical admin task catalog plus sponsored non-human principal/delegation architecture. No agent runtime or authority is implemented.
-5. `PQC-046B`: administration shell and read-only configuration/provider/health inventory.
-6. `PQC-043C2`: production federation/directory provider contracts and strict LDAP/Active Directory adapter.
-7. `PQC-046C`: identity-provider and immutable subject/group-role mapping administration.
-8. `PQC-043C3`: administrator WebAuthn/FIDO2 MFA, step-up, recovery and session-revocation lifecycle.
-9. `PQC-046D`: integration, scan, schedule, job and failure administration.
-10. `PQC-046E`: policy, assignment, exception and import-review administration.
-11. `PQC-047C1`: verified owner-directory projection and unresolved-owner experience.
-12. `PQC-047C2`: idempotent audited notification-request handoff and delivery-status experience.
-13. `PQC-046F`: minimized operations/audit/configuration history plus recovery-safe rollback views.
-14. `PQC-049B`/`PQC-050`: supported-browser/manual security/accessibility/performance and signed deployment qualification.
-15. After human identity, MFA, approval and administration operations mature, add non-human principal/delegation contracts, then `OBSERVE`, `PROPOSE` and individually qualified `EXECUTE` agent tasks in that order.
+5. `PQC-046B1/B2A` (built): administration shell, logging boundary and strict role-scoped evaluation startup projection.
+6. `PQC-046B2B`: authoritative forced-RLS organization inventory and live dependency health readers.
+7. `PQC-043C2`: production federation/directory provider contracts and strict LDAP/Active Directory adapter.
+8. `PQC-046C`: identity-provider and immutable subject/group-role mapping administration.
+9. `PQC-043C3`: administrator WebAuthn/FIDO2 MFA, step-up, recovery and session-revocation lifecycle.
+10. `PQC-046D`: integration, scan, schedule, job and failure administration.
+11. `PQC-046E`: policy, assignment, exception and import-review administration.
+12. `PQC-047C1`: verified owner-directory projection and unresolved-owner experience.
+13. `PQC-047C2`: idempotent audited notification-request handoff and delivery-status experience.
+14. `PQC-046F`: minimized operations/audit/configuration history plus recovery-safe rollback views.
+15. `PQC-049B`/`PQC-050`: supported-browser/manual security/accessibility/performance and signed deployment qualification.
+16. After human identity, MFA, approval and administration operations mature, add non-human principal/delegation contracts, then `OBSERVE`, `PROPOSE` and individually qualified `EXECUTE` agent tasks in that order.
 
 This sequence may be executed in smaller pull requests, but IDs and boundaries must not be collapsed or marked complete by scaffolds.

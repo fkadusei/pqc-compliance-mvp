@@ -33,4 +33,6 @@ The application is type-checked by TypeScript 6.0.3. The isolated OpenAPI genera
 
 Source 0.57.0 adds a minimal authenticated, role-aware `/admin` shell in the Go BFF. It exposes only safe organization/profile context and links to the already-built local administrator lifecycle when that provider is active. The React administration workspace, read-only health projections and styling remain later slices. No generic settings proxy or secret-management UI is permitted.
 
+Source 0.58.0 adds strict administration-status schema 1.0.0 and the authenticated same-origin `GET /v1/administration/status` contract. The server chooses tenant-bound organization or tenant-free platform scope from current roles. The evaluation startup adapter uses explicit `UNKNOWN` and `NOT_APPLICABLE`; it is not an authoritative PostgreSQL/live-health reader and is forbidden in production. React administration styling and B2B live readers remain later slices.
+
 Source 0.56.0 adds `PQC-043C1C3` server-rendered peer-administrator inventory/add/disable/remove over the lifecycle core. Password and activation bodies remain outside React/browser storage.

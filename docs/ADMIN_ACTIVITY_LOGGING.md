@@ -41,4 +41,4 @@ Provider-neutral sinks support managed, dedicated, BYOC, on-premises and air-gap
 
 ## Delivery order
 
-`PQC-046B2` exposes read-only audit/activity/log-level/sink-health status without values or raw details. `PQC-046F` adds governed diagnostic-level windows, retention/legal hold, export and delivery recovery. Each intervening administration slice emits its own mandatory audit events before its mutation can be called complete.
+`PQC-046B2A` defines the closed read-only status shape and marks logging controls unbuilt; `PQC-046B2B` connects authoritative audit/activity/log-level/sink-health readers without values or raw details. `PQC-046F` adds governed diagnostic-level windows, retention/legal hold, export and delivery recovery. Each intervening administration slice emits its own mandatory audit events before its mutation can be called complete.
