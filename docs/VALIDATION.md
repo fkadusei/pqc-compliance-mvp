@@ -1,5 +1,25 @@
 # Validation Record
 
+## Governed administration task catalog and sponsored-agent architecture — 2026-08-28
+
+ADR 0117 and `ADMIN_UX_TASK_CATALOG.md` add a decision/tracking slice only. No executable, principal, role permission, database schema/migration, agent ingress/runtime, model/provider dependency, administrative mutation, cryptographic primitive, posture rule or production qualification changed. Source version remains 0.54.0 and `PQC-043C1C2` remains the immediate implementation slice.
+
+Validated design evidence:
+
+- Stable tasks cover administration overview, people/access, identity providers, assets/ownership, integrations, scans/discovery, policy, evidence/imports, notifications, operations and audit. Each future task must declare persona, capability, tenant/resource scope, strict schema, idempotency/expected-version behavior, R0–R3 risk, step-up/approval, secret/data limits, failure states, test plan and `OBSERVE`/`PROPOSE`/bounded `EXECUTE`/`HUMAN_ONLY` eligibility.
+- ADR 0117 keeps human, workload, automation and AI-agent principals distinct. Future agents require an accountable human sponsor, separate workload-authenticated ingress and an exact expiry/resource/purpose/version/approval/operation-bound server delegation before reaching the same domain operation, forced-RLS transaction and immutable safe audit used by people.
+- The threat model now closes human-session impersonation, universal agent admin, self-sponsorship/approval, confused deputy, prompt/tool/evidence injection, stale approval, runaway fan-out and AI posture authority. Agents cannot derive tenant, role, target, credential, network, policy, cryptographic profile or posture from prompts, model/tool output or target/evidence content.
+- The charter, HLD, LLD, status, traceability, TODO/backlog/roadmap, administration architecture, tabbed architecture and Current Architecture V83 agree that agent enablement follows human identity, MFA, approval and domain-administration maturity. V83 includes the required green/yellow/gray implementation-status legend and states that those colors are not cryptographic posture.
+
+Validation results:
+
+- `make test-governance` passed the new catalog/ADR/threat/status/architecture contracts and the existing crypto-agility governance suite.
+- `make test-local` passed the clean frontend install, OpenAPI drift, TypeScript, 25 frontend tests plus one correctly skipped opt-in test, authority/dependency guards, Vite/Storybook builds, production dependency audit with zero findings, complete Go suite and focused credential-flow regression. Its first sandboxed run reached the audit step after all frontend build/tests passed but could not resolve the npm advisory endpoint; the complete identical gate then passed with approved network access.
+- `make test-platform-builds` passed Windows AMD64 and ARM64 cross-platform tests. `go vet ./...` and `go mod tidy -diff` passed with the frontend tree temporarily renamed and restored intact to avoid the known Go 1.26 `node_modules` discovery issue. `git diff --check` passed.
+- PostgreSQL, provider-live, workload-identity and deployment gates were not run because this slice adds no schema, persistence, executable, provider, cryptographic profile, workload or deployment behavior and makes no local or production qualification claim.
+
+This slice can claim only **built documentation**, not an agent capability or production identity.
+
 ## Version 0.54.0 local administrator lifecycle core — 2026-08-28
 
 `PQC-043C1C1`, ADR 0116 and migration 030 add the evaluation local-account lifecycle core without exposing a new browser/admin mutation surface. No password or recovery body, identity-provider fallback, production local-password selection, MFA, role mutation, generic settings endpoint or posture behavior changed.

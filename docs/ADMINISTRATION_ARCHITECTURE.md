@@ -2,7 +2,7 @@
 
 ## Purpose and status
 
-This document is the canonical administration-console blueprint selected by ADR 0113. ADRs 0114/0115 and `PQC-043C1A/B` now build the local evaluation bootstrap, verifier, persistence and strict TLS browser composition. It does not claim that an administration page, local account-management UI, LDAP/Active Directory adapter, MFA, configuration mutation, or production identity is built.
+This document is the canonical administration-console blueprint selected by ADR 0113. [Administration UX Task Catalog](ADMIN_UX_TASK_CATALOG.md) is the canonical operation/risk/agent-eligibility inventory, and ADR 0117 defines future sponsored non-human administration. ADRs 0114–0116 and `PQC-043C1A/B/C1` build the local evaluation bootstrap, verifier, persistence, strict TLS browser composition and lifecycle core. They do not claim that an administration page, local account-management UI, LDAP/Active Directory adapter, MFA, agent runtime, configuration mutation, or production identity is built.
 
 The current React dashboard is read-only. Its `Policies` and `Audit` navigation entries remain planned labels. Existing administrator APIs do not authorize a generic browser settings proxy.
 
@@ -16,8 +16,11 @@ The current React dashboard is read-only. Its `Policies` and `Audit` navigation 
 | Auditor | One organization | Read minimized evidence versions and immutable audit | Mutations or relationships beyond granted capability |
 | Platform operator | Deployment health | Worker/collector/job health and failure operations | Customer policy/posture or organization administration |
 | Asset owner | Assigned assets | Later bounded owner acknowledgement and notification preferences | Portfolio, role mapping or unrelated assets |
+| Sponsored administrative agent | One exact delegation | Observe, propose or execute an individually approved catalog task within bounded scope | Human identity/session, universal admin, self-approval, posture or authority derived from prompts/target content |
 
 Managed support is not a permanent cross-tenant role. Future support access requires a customer-approved, expiry-bound delegation record with purpose and immutable audit.
+
+An administrative agent is not a human role. It is a distinct non-human principal with one accountable sponsor, a registered type/version, a current workload identity and an exact expiry-bound delegation. Human browsers and agents authenticate through separate entry points but converge on the same strict domain operation. The gateway remains an edge control; server governance remains final authority.
 
 ## Component and data flow
 
@@ -45,6 +48,11 @@ Browser -> TLS/gateway -> Go BFF -> domain administration APIs
                                   |
                                   v
                       forced-RLS PostgreSQL + immutable audit
+
+Sponsored agent -> workload identity -> agent/API ingress -> delegation resolver
+                                                        |
+                                                        v
+                                          same domain administration APIs
 ```
 
 Authentication proves a subject. Governance grants tenant and capability. Directory ownership verifies a person. Secret custody supplies protected material to server adapters. None of those sources may silently substitute for another.
@@ -181,6 +189,10 @@ The server derives organization and actor from the current session, reloads gove
 
 High-impact actions require step-up MFA once available: identity-provider activation, administrator role change, recovery, break-glass enablement, policy activation/rollback, secret-reference rotation, broad target scope, destructive retention and notification-provider activation.
 
+The task catalog classifies every future operation by persona, capability, resource scope, risk, step-up/approval and agent eligibility. Agent `EXECUTE` eligibility never creates standing access: it requires a short-lived server-side grant binding agent, sponsor, organization, capability, resources, purpose, expected versions, approval, expiry and operation ceilings. Agents cannot approve, sponsor, extend or re-delegate themselves. State drift makes approval stale.
+
+Browser sessions and agent credentials are not interchangeable. Agents use a separate workload-authenticated ingress and cannot present human passwords, copied browser cookies or human bearer tokens. Prompt text, model reasoning, repository content, certificate fields, imported evidence, tool output and asset metadata are always untrusted data and cannot supply tenant, role, target, credential, policy, posture or network authority.
+
 ## Secret and private-data boundary
 
 The browser may see reference IDs and generic status such as `CONFIGURED`, `UNAVAILABLE`, `ROTATION_DUE` or `REVOKED`. It never sees the referenced value. Secret resolution occurs only in the adapter that needs it, using a purpose-bound workload identity.
@@ -212,6 +224,7 @@ Every implementation slice requires positive and negative tests for:
 - secret/private-key/password/provider-assertion canaries in APIs, database, logs, audit and browser;
 - cross-tenant RLS and browser route denial;
 - no posture, scan-target, policy or credential authority derived from UI/directory owner records; and
+- non-human identity/sponsor/delegation substitution, self-approval, prompt/tool injection, stale approval, excessive calls/resources, kill-switch and human-session impersonation; and
 - SaaS, dedicated, BYOC, on-premises and air-gapped profile-specific installation, upgrade, rollback and recovery.
 
 Local mocks and disposable directories support built/local claims only. Production qualification requires approved provider instances, least-privilege denial, external audit correlation, password/MFA and directory lifecycle, rotation/revocation, outage/throttling, recovery, upgrade and independent approval.
@@ -223,15 +236,17 @@ The macOS/OpenLDAP/Samba/Windows Server/live-provider ladder and its exact claim
 1. `PQC-043C1A` (locally qualified): evaluation-only bootstrap/verifier/persistence foundation and multi-admin provisioning CLI.
 2. `PQC-043C1B` (locally qualified): explicit local web profile, TLS-only browser activation/login and existing opaque-session composition.
 3. `PQC-043C1C1` (locally qualified): lifecycle persistence, recovery/password core, operator disable/remove and final-admin protection. `C1C2/C3` remain browser/admin composition.
-4. `PQC-046B`: administration shell and read-only configuration/provider/health inventory.
-5. `PQC-043C2`: production federation/directory provider contracts and strict LDAP/Active Directory adapter.
-6. `PQC-046C`: identity-provider and immutable subject/group-role mapping administration.
-7. `PQC-043C3`: administrator WebAuthn/FIDO2 MFA, step-up, recovery and session-revocation lifecycle.
-8. `PQC-046D`: integration, scan, schedule, job and failure administration.
-9. `PQC-046E`: policy, assignment, exception and import-review administration.
-10. `PQC-047C1`: verified owner-directory projection and unresolved-owner experience.
-11. `PQC-047C2`: idempotent audited notification-request handoff and delivery-status experience.
-12. `PQC-046F`: minimized operations/audit/configuration history plus recovery-safe rollback views.
-13. `PQC-049B`/`PQC-050`: supported-browser/manual security/accessibility/performance and signed deployment qualification.
+4. `PQC-046A1` (built documentation): canonical admin task catalog plus sponsored non-human principal/delegation architecture. No agent runtime or authority is implemented.
+5. `PQC-046B`: administration shell and read-only configuration/provider/health inventory.
+6. `PQC-043C2`: production federation/directory provider contracts and strict LDAP/Active Directory adapter.
+7. `PQC-046C`: identity-provider and immutable subject/group-role mapping administration.
+8. `PQC-043C3`: administrator WebAuthn/FIDO2 MFA, step-up, recovery and session-revocation lifecycle.
+9. `PQC-046D`: integration, scan, schedule, job and failure administration.
+10. `PQC-046E`: policy, assignment, exception and import-review administration.
+11. `PQC-047C1`: verified owner-directory projection and unresolved-owner experience.
+12. `PQC-047C2`: idempotent audited notification-request handoff and delivery-status experience.
+13. `PQC-046F`: minimized operations/audit/configuration history plus recovery-safe rollback views.
+14. `PQC-049B`/`PQC-050`: supported-browser/manual security/accessibility/performance and signed deployment qualification.
+15. After human identity, MFA, approval and administration operations mature, add non-human principal/delegation contracts, then `OBSERVE`, `PROPOSE` and individually qualified `EXECUTE` agent tasks in that order.
 
 This sequence may be executed in smaller pull requests, but IDs and boundaries must not be collapsed or marked complete by scaffolds.

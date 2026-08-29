@@ -4,6 +4,8 @@
 
 Accepted as architecture and tracked implementation order. This decision is built documentation only. No administration mutation, local password verifier, LDAP/Active Directory adapter, MFA mechanism, secret store, schema, migration, or production identity qualification is implemented by this ADR.
 
+ADR 0117 and `ADMIN_UX_TASK_CATALOG.md` refine this decision with stable operation/risk/approval contracts and a future sponsored non-human administration boundary. They do not change the human identity profiles or implement an agent capability.
+
 ## Context
 
 PQCScan has an authenticated read-only dashboard, six governed browser roles, an evaluation OIDC/session path, and many administrator-only control-plane APIs. It does not yet have an administration page. The product must support local lower-environment testing while production customers use organization-controlled identity such as OIDC, SAML, LDAP, Active Directory, or an approved broker in front of another central identity database.
