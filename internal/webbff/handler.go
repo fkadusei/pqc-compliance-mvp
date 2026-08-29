@@ -22,6 +22,8 @@ const (
 	LoginPath           = "/auth/login"
 	CallbackPath        = "/auth/callback"
 	LocalActivationPath = "/auth/local/activate"
+	LocalPasswordPath   = "/auth/local/password"
+	LocalRecoveryPath   = "/auth/local/recover"
 	SessionPath         = "/auth/session"
 	LogoutPath          = "/auth/logout"
 
@@ -168,6 +170,18 @@ func (handler *Handler) ServeHTTP(writer http.ResponseWriter, request *http.Requ
 			writeError(writer, http.StatusNotFound, "not_found")
 		} else {
 			handler.localActivation(writer, request)
+		}
+	case LocalPasswordPath:
+		if handler.localProvider == nil {
+			writeError(writer, http.StatusNotFound, "not_found")
+		} else {
+			handler.localPasswordChange(writer, request)
+		}
+	case LocalRecoveryPath:
+		if handler.localProvider == nil {
+			writeError(writer, http.StatusNotFound, "not_found")
+		} else {
+			handler.localRecovery(writer, request)
 		}
 	case SessionPath:
 		handler.session(writer, request)

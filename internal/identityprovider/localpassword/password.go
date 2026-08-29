@@ -22,6 +22,13 @@ type verifier struct{}
 
 func newVerifier() verifier { return verifier{} }
 
+func PasswordsEqual(left, right *Password) bool {
+	if left == nil || right == nil || len(left.bytes()) != len(right.bytes()) {
+		return false
+	}
+	return subtle.ConstantTimeCompare(left.bytes(), right.bytes()) == 1
+}
+
 func (verifier) validatePassword(password *Password, username string) ([]byte, error) {
 	if password == nil || len(password.bytes()) < 1 || len(password.bytes()) > MaximumPasswordBytes || !utf8.Valid(password.bytes()) {
 		return nil, webaccess.ErrInvalidContract

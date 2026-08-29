@@ -137,6 +137,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V81.html",
 		"docs/CURRENT_ARCHITECTURE_V82.html",
 		"docs/CURRENT_ARCHITECTURE_V83.html",
+		"docs/CURRENT_ARCHITECTURE_V84.html",
 		"docs/ADMINISTRATION_ARCHITECTURE.md",
 		"docs/ADMIN_UX_TASK_CATALOG.md",
 		"docs/LOCAL_IDENTITY_OPERATIONS.md",
@@ -156,6 +157,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/adr/0115-explicit-local-browser-identity-composition.md",
 		"docs/adr/0116-local-administrator-lifecycle-core.md",
 		"docs/adr/0117-sponsored-agent-administration.md",
+		"docs/adr/0118-browser-password-change-and-recovery-composition.md",
 		"docs/schema/pqcscan-web-config.schema.json",
 		"web/package.json",
 		"web/package-lock.json",
@@ -169,6 +171,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"web/playwright.config.ts",
 		"web/e2e/dashboard.spec.ts",
 		"web/tooling/qualify-local-login.mjs",
+		"web/tooling/qualify-local-lifecycle.mjs",
 		"scripts/test-frontend-browser-container.sh",
 		"cmd/pqcscan-web/main.go",
 		"cmd/pqcscan-web/config.go",
@@ -386,8 +389,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-043C1C1` locally qualifies",
-		"**Immediate next slice:** build `PQC-043C1C2`",
+		"**Current development edge:** `PQC-043C1C2` locally qualifies",
+		"**Immediate next slice:** build `PQC-043C1C3`",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
@@ -396,9 +399,9 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	openAPI := readFile(t, root, "docs/openapi/dashboard-bff.openapi.json")
 	requireText(t, "docs/openapi/dashboard-bff.openapi.json", openAPI, `"version": "`+version+`"`)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V83.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V83.html", architecture,
-		"PQCScan Current Architecture V83", "Human and future-agent administration flow", "Canonical task catalog", "PQC-043C1C2",
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V84.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V84.html", architecture,
+		"PQCScan Current Architecture V84", "Credential lifecycle flow", "Real Chrome qualification", "PQC-043C1C3",
 		"Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
@@ -451,9 +454,9 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"PQC-047A2 evaluation pqcscan-web TLS/OIDC/PKCE/PostgreSQL",
 		"PQC-047B separately authorized six-operation BFF",
 		"ADR 0113 and Administration Architecture define platform-versus-organization scope",
-		"PQC-043C1A/B/C1 and ADRs 0114–0116 locally qualify evaluation multi-admin activation/login",
+		"PQC-043C1A/B/C1/C2 and ADRs 0114–0118 locally qualify evaluation multi-admin activation/login",
 		"ADR 0117 and the Administration UX Task Catalog define stable task/risk/approval contracts",
-		"Build PQC-043C1C2 browser password/recovery and C1C3 governed administrator UI",
+		"Build PQC-043C1C3 governed peer-administrator UI",
 		"Build and qualify production OIDC/SAML plus strict LDAP/Active Directory identity",
 		`[&quot;ArrowRight&quot;, &quot;ArrowLeft&quot;, &quot;Home&quot;, &quot;End&quot;]`,
 	)
@@ -471,7 +474,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V83.html",
+			"CURRENT_ARCHITECTURE_V84.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -867,7 +870,7 @@ func TestLocalAdministratorLifecycleCoreContract(t *testing.T) {
 		"local-admin-status", "disable-local-admin", "remove-local-admin", "expected-version",
 		"Local evaluation administrator lifecycle update completed",
 	)
-	forbidText(t, "local lifecycle CLI", cli, "begin-local-admin-recovery", `"--password"`)
+	forbidText(t, "local lifecycle CLI", cli, `"--password"`)
 	tests := readFile(t, root, "internal/storage/postgres/local_password_integration_test.go") + readFile(t, root, "cmd/pqcscan-db/postgres_integration_test.go")
 	requireText(t, "local lifecycle tests", tests,
 		"TestPostgresLocalAccountLifecycleCore", "recovery replay", "disabled account session remains valid",
@@ -877,6 +880,52 @@ func TestLocalAdministratorLifecycleCoreContract(t *testing.T) {
 	requireText(t, "Current Architecture V82", architecture,
 		"Architecture status legend", "Green border", "Yellow border", "Gray border",
 		"Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture", "PQC-043C1C2",
+	)
+}
+
+func TestLocalBrowserPasswordChangeAndRecoveryContract(t *testing.T) {
+	root := repositoryRoot(t)
+	adr := readFile(t, root, "docs/adr/0118-browser-password-change-and-recovery-composition.md")
+	requireText(t, "ADR 0118", adr,
+		"Browser password change and one-use recovery composition", "Closed local routes and form kinds",
+		"Authenticated password change and atomic session rotation", "Installer/operator-owned recovery initiation",
+		"Recovery completion and fresh session", "No migration or new product cryptographic use",
+		"local_password_evaluation_v1", "not production password authentication or MFA",
+	)
+	forms := readFile(t, root, "internal/webaccess/local_form.go") + readFile(t, root, "internal/authintent/localmemory/memory.go")
+	requireText(t, "local lifecycle form contracts", forms,
+		"LocalFormPasswordChange", "LocalFormRecovery", "SessionKey", "ExpectedCredentialVersion",
+		"ExpectedLifecycleVersion", "validLocalFormKind", "validKind",
+	)
+	handler := readFile(t, root, "internal/webbff/local_handler.go") + readFile(t, root, "internal/webbff/handler.go") + readFile(t, root, "internal/webbff/local_identity.go")
+	requireText(t, "local lifecycle BFF", handler,
+		"/auth/local/password", "/auth/local/recover", "validateSessionCSRF", "localAccountStatus",
+		"localpassword.PasswordsEqual", "localProvider.ChangePassword", "localProvider.CompleteRecovery",
+		"rotateLocalSession", "sessions.Rotate", "maximumLocalFormBytes", "acquireLocalSlot",
+	)
+	forbidText(t, "local lifecycle BFF", handler, "access_token", "refresh_token", "localStorage")
+	cli := readFile(t, root, "cmd/pqcscan-db/main.go")
+	requireText(t, "local recovery CLI", cli,
+		"begin-local-admin-recovery", "recovery-output", "IssueCorrelation(webaccess.PurposeLocalRecovery)",
+		"writeRecoveryFile", "os.O_EXCL", "Local evaluation administrator recovery is provisioned",
+	)
+	forbidText(t, "local recovery CLI", cli, `"--password"`, "recovery-token-output")
+	tests := readFile(t, root, "internal/webbff/local_handler_test.go") + readFile(t, root, "cmd/pqcscan-db/postgres_integration_test.go") +
+		readFile(t, root, "cmd/pqcscan-web/postgres_integration_test.go") + readFile(t, root, "web/tooling/qualify-local-lifecycle.mjs")
+	requireText(t, "local lifecycle qualification", tests,
+		"TestLocalPasswordChangeRotatesSessionAndClosesReplay", "TestLocalPasswordChangeRequiresCSRFAndExactSessionBinding",
+		"TestLocalRecoveryCreatesFreshSessionAndRejectsMismatch", "begin-local-admin-recovery", "pre-recovery session",
+		"password-change", "recovery", "sessionCookiePresent", "csrfCookiePresent", "password-change browser request lacks authenticated cookies",
+	)
+	operations := readFile(t, root, "docs/LOCAL_IDENTITY_OPERATIONS.md")
+	requireText(t, "local identity operations", operations,
+		"begin-local-admin-recovery", "/auth/local/password", "/auth/local/recover", "previous cookie fails immediately",
+		"delete it immediately after successful recovery", "qualify-local-lifecycle.mjs",
+	)
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V84.html")
+	requireText(t, "Current Architecture V84", architecture,
+		"Architecture status legend", "Green border", "Yellow border", "Gray border",
+		"Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture", "PQC-043C1C3",
 	)
 }
 
@@ -1180,10 +1229,10 @@ func TestAWSKMSGitHubAppSigningDocumentationContract(t *testing.T) {
 	)
 	frontendArchitecture := readFile(t, root, "docs/PQCSCAN_FRONTEND_ARCHITECTURE.html")
 	requireText(t, "docs/PQCSCAN_FRONTEND_ARCHITECTURE.html", frontendArchitecture,
-		"PQCScan frontend architecture", "ADRs 0104–0116 accepted", "End-to-end browser data flow", "Governed administration architecture",
+		"PQCScan frontend architecture", "ADRs 0104–0118 accepted", "End-to-end browser data flow", "Governed administration architecture",
 		"Architecture status legend", "Legend colors describe architecture implementation status, not RED/YELLOW/GREEN cryptographic posture",
 		"Gateway-neutral deployment contract", "Identity, session and token custody", "Replaceable module structure",
-		"One codebase, multiple deployment profiles", "PQC-047B locally qualified", "PQC-043C1A/B/C1 locally qualified", "No AI-provider dependency",
+		"One codebase, multiple deployment profiles", "PQC-047B locally qualified", "PQC-043C1A/B/C1/C2 locally qualified", "No AI-provider dependency",
 	)
 	if strings.Contains(strings.ToLower(frontendArchitecture), "production ready") {
 		t.Error("frontend architecture must not overclaim production readiness")

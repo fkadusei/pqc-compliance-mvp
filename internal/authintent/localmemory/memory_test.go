@@ -2,6 +2,7 @@ package localmemory
 
 import (
 	"errors"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -85,5 +86,38 @@ func TestLocalFormIntentCapacityAndExpiryClose(t *testing.T) {
 	}
 	if err := store.Put(t.Context(), second); err != nil {
 		t.Fatalf("expired intent did not release capacity: %v", err)
+	}
+}
+
+func TestLocalLifecycleFormKindsAndSessionBinding(t *testing.T) {
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	store, _ := New(4)
+	for _, kind := range []webaccess.LocalFormKind{webaccess.LocalFormRecovery, webaccess.LocalFormPasswordChange} {
+		intent, token, binding := makeIntent(t, now, kind)
+		var expectedSession webaccess.CorrelationDigest
+		if kind == webaccess.LocalFormPasswordChange {
+			_, sessionDigest, _ := webaccess.IssueCorrelation(webaccess.PurposeSession)
+			intent.SessionKey = &sessionDigest
+			expectedSession = sessionDigest
+			intent.ExpectedCredentialVersion = 1
+			intent.ExpectedLifecycleVersion = 2
+		}
+		if err := store.Put(t.Context(), intent); err != nil {
+			t.Fatalf("put kind=%s: %v", kind, err)
+		}
+		if intent.SessionKey != nil {
+			intent.SessionKey.Value = strings.Repeat("0", 96)
+		}
+		consumed, err := store.Consume(t.Context(), token, binding, kind, now.Add(time.Second))
+		if err != nil {
+			t.Fatalf("consume kind=%s: %v", kind, err)
+		}
+		if kind == webaccess.LocalFormPasswordChange && (consumed.SessionKey == nil || *consumed.SessionKey != expectedSession) {
+			t.Fatal("stored password-change session binding was mutated by caller")
+		}
+	}
+	invalid, _, _ := makeIntent(t, now, webaccess.LocalFormPasswordChange)
+	if err := store.Put(t.Context(), invalid); !errors.Is(err, webaccess.ErrInvalidContract) {
+		t.Fatalf("password change without session binding error=%v", err)
 	}
 }

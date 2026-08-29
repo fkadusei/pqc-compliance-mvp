@@ -90,6 +90,8 @@ The landing experience prioritizes actions requiring attention: unavailable iden
 | `ADM-IAM-013` | Enroll, rotate or revoke an administrator authenticator | IAM, subject | R3 | HUMAN_ONLY | `PQC-043C3` |
 | `ADM-IAM-014` | Activate time-bound privileged authority | eligible human | R3 | HUMAN_ONLY | future governance |
 
+`ADM-IAM-001` through `ADM-IAM-003` are locally qualified in the evaluation-only local identity profile by `PQC-043C1C2`/ADR 0118. Their production status remains unqualified and local password remains production-unselectable.
+
 The final-active-administrator invariant applies to every disable, removal, mapping and directory synchronization path. An agent cannot approve its own sponsorship, role, delegation or recovery.
 
 ## Identity providers and directories

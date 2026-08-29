@@ -8,33 +8,60 @@ import (
 type LocalFormKind string
 
 const (
-	LocalFormLogin      LocalFormKind = "LOGIN"
-	LocalFormActivation LocalFormKind = "ACTIVATION"
+	LocalFormLogin          LocalFormKind = "LOGIN"
+	LocalFormActivation     LocalFormKind = "ACTIVATION"
+	LocalFormPasswordChange LocalFormKind = "PASSWORD_CHANGE"
+	LocalFormRecovery       LocalFormKind = "RECOVERY"
 )
 
 type LocalFormIntent struct {
-	SchemaVersion string
-	ProviderID    string
-	RequestID     string
-	Kind          LocalFormKind
-	ReturnRouteID string
-	FormToken     CorrelationDigest
-	LoginBinding  CorrelationDigest
-	RequestedAt   time.Time
-	ExpiresAt     time.Time
+	SchemaVersion             string
+	ProviderID                string
+	RequestID                 string
+	Kind                      LocalFormKind
+	ReturnRouteID             string
+	FormToken                 CorrelationDigest
+	LoginBinding              CorrelationDigest
+	SessionKey                *CorrelationDigest
+	ExpectedCredentialVersion uint64
+	ExpectedLifecycleVersion  uint64
+	RequestedAt               time.Time
+	ExpiresAt                 time.Time
+}
+
+func (intent LocalFormIntent) DefensiveCopy() LocalFormIntent {
+	copyIntent := intent
+	if intent.SessionKey != nil {
+		value := *intent.SessionKey
+		copyIntent.SessionKey = &value
+	}
+	return copyIntent
 }
 
 func ValidateLocalFormIntent(intent LocalFormIntent) error {
+	passwordChange := intent.Kind == LocalFormPasswordChange
 	if intent.SchemaVersion != SchemaVersion || !tokenPattern.MatchString(intent.ProviderID) ||
 		!tokenPattern.MatchString(intent.RequestID) || !tokenPattern.MatchString(intent.ReturnRouteID) ||
-		(intent.Kind != LocalFormLogin && intent.Kind != LocalFormActivation) ||
+		!validLocalFormKind(intent.Kind) ||
 		intent.FormToken.Purpose != PurposeLocalForm || ValidateCorrelationDigest(intent.FormToken) != nil ||
 		intent.LoginBinding.Purpose != PurposeLoginBinding || ValidateCorrelationDigest(intent.LoginBinding) != nil ||
+		(passwordChange && (intent.SessionKey == nil || intent.SessionKey.Purpose != PurposeSession ||
+			ValidateCorrelationDigest(*intent.SessionKey) != nil || intent.ExpectedCredentialVersion == 0 || intent.ExpectedLifecycleVersion == 0)) ||
+		(!passwordChange && (intent.SessionKey != nil || intent.ExpectedCredentialVersion != 0 || intent.ExpectedLifecycleVersion != 0)) ||
 		!canonicalTime(intent.RequestedAt) || !canonicalTime(intent.ExpiresAt) ||
 		!intent.ExpiresAt.After(intent.RequestedAt) || intent.ExpiresAt.Sub(intent.RequestedAt) > 10*time.Minute {
 		return ErrInvalidContract
 	}
 	return nil
+}
+
+func validLocalFormKind(kind LocalFormKind) bool {
+	switch kind {
+	case LocalFormLogin, LocalFormActivation, LocalFormPasswordChange, LocalFormRecovery:
+		return true
+	default:
+		return false
+	}
 }
 
 type LocalFormIntentStore interface {

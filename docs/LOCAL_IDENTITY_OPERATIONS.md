@@ -2,7 +2,7 @@
 
 ## Current boundary
 
-Source version 0.54.0 builds `PQC-043C1A/B/C1`: one-use local administrator provisioning, Argon2id activation/authentication, forced-RLS persistence, explicit TLS browser composition and the versioned account-lifecycle core. It remains evaluation-only and cannot be selected in production mode.
+Source version 0.55.0 builds `PQC-043C1A/B/C1/C2`: one-use local administrator provisioning, Argon2id activation/authentication, forced-RLS persistence, explicit TLS browser composition, versioned account lifecycle, current-password change and operator-owned one-use recovery. It remains evaluation-only and cannot be selected in production mode.
 
 The selected deployment profile owns the routes. `local_password_evaluation_v1` serves `/auth/local/activate` and `/auth/login`; `oidc_authorization_code_pkce_v1` retains the OIDC redirect/callback path. They never fall back to or combine with one another.
 
@@ -66,13 +66,27 @@ Terminal removal uses the current version after disable:
 
 Disable and removal immediately invalidate sessions through state plus credential/revocation-version changes. Removal erases verifier material and cannot be reversed. Both commands reject stale versions and the final active administrator. Keep at least two active local administrators before exercising either operation.
 
-Recovery and password-change provider/store contracts are built and tested, but recovery initiation is deliberately not exposed by CLI until `PQC-043C1C2` provides the browser completion route. Do not edit PostgreSQL to invoke recovery.
+Begin recovery only after reading the current lifecycle version:
+
+```bash
+./bin/pqcscan-db begin-local-admin-recovery \
+  --organization-id example-org \
+  --account-id local-admin-001 \
+  --expected-version 2 \
+  --recovery-output "$activation_dir/admin-one.recovery"
+```
+
+The command creates a new exclusive `0600` recovery file before atomically placing the account in `RECOVERY_PENDING`. It stores only a purpose-labelled digest, invalidates existing sessions immediately and emits no identifier or bearer. Deliver the file through the approved temporary credential channel and delete it immediately after successful recovery. If it expires or is lost, read the new lifecycle version and reissue to a different new output path; the earlier bearer becomes invalid. Do not edit PostgreSQL to initiate or complete recovery.
 
 ## Configure the local web profile
 
 Start from `configs/pqcscan-web.local-evaluation.example.json`. Set the same exact organization in `control_plane.organization_id` and `local_identity.organization_id`; use the built dashboard directory and operator-provisioned TLS files. Keep `oidc` and `governance` empty. Local mode needs `PQC_WEB_POSTGRES_DSN` and `PQC_WEB_CONTROL_PLANE_BEARER`; it deliberately does not read `PQC_WEB_OIDC_CLIENT_SECRET`.
 
 Run `pqcscan-web` only on the configured loopback TLS origin. Open `/auth/local/activate`, enter the provisioned username, the one-use activation value and a policy-compliant password. Success creates the normal opaque session and consumes activation authority. Future sign-ins use `/auth/login`. Neither form accepts organization, roles, redirect URLs or provider configuration.
+
+An authenticated local administrator changes their password at `/auth/local/password`. The form requires the live session and CSRF cookie plus current password, new password and confirmation; account, subject and expected versions come only from server state. Success rotates the opaque session and CSRF identifiers. The previous cookie fails immediately. If session rotation fails after the password commit, sign in again with the new password.
+
+After the operator command above, open `/auth/local/recover`. Enter the username, one-use recovery value and new password/confirmation. Success consumes recovery authority and creates a fresh session. The browser cannot initiate recovery, choose an organization/account ID or infer whether a username exists. Wrong, expired, mismatched and replayed inputs share one generic error.
 
 The server accepts at most 4 KiB of exact form data, requires same-origin submission and consumes one browser-bound form intent. Account/source throttling and bounded Argon2 concurrency remain active. Authentication failures are intentionally generic.
 
@@ -103,11 +117,13 @@ The focused lifecycle proves:
 
 `TestPostgresLocalPQCScanWebLifecycle` additionally proves TLS activation, logout, password login, opaque cookies and session survival across a complete `pqcscan-web` composition restart. The opt-in real-Chrome gate submits the server form and asserts exact Origin, same-origin Fetch Metadata, secure binding cookie, exact field names and `303` without logging password values.
 
+`PQC-043C1C2` in source 0.55.0 extends that lifecycle through current-password change, versioned session/CSRF rotation, old-cookie denial, operator recovery initiation, immediate pre-recovery session denial, one-use completion/replay denial and fresh recovered session. `qualify-local-lifecycle.mjs` drives both new forms in actual Chrome using private temporary credential files and reports header/cookie/field/status metadata only.
+
 ## Limitations and next step
 
-- Password-change/recovery core, operator disable/removal and final-admin guard are built; browser password/recovery and administrator-management UI are not.
+- Password-change/recovery browser composition, operator disable/removal and final-admin guard are built; governed peer-administrator management UI is not.
 - No MFA, LDAP/AD, OIDC production identity or break-glass path is built.
 - Local password cannot be selected in production.
 - The initial server-rendered form is functional and security-bounded; final React/design-system styling remains separate work.
 
-Next, `PQC-043C1C2` adds current-password change and one-use recovery browser flows; `PQC-043C1C3` adds governed administrator-management operations and UI.
+Next, `PQC-043C1C3` adds governed administrator-management operations and UI, followed by the read-only administration shell under `PQC-046B`.

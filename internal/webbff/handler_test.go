@@ -75,8 +75,19 @@ func (store *memorySessions) Load(_ context.Context, organizationID string, key 
 	}
 	return record.DefensiveCopy(), nil
 }
-func (*memorySessions) Rotate(context.Context, string, webaccess.CorrelationDigest, webaccess.RotationRequest, webaccess.SessionPolicy) error {
-	return webaccess.ErrUnavailable
+func (store *memorySessions) Rotate(_ context.Context, organizationID string, key webaccess.CorrelationDigest, request webaccess.RotationRequest, policy webaccess.SessionPolicy) error {
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	current, exists := store.records[key.Value]
+	if !exists || current.OrganizationID != organizationID || webaccess.ValidateRotationRequest(current, request, policy) != nil {
+		return webaccess.ErrConflict
+	}
+	if _, exists := store.records[request.Next.Key.Value]; exists {
+		return webaccess.ErrConflict
+	}
+	delete(store.records, key.Value)
+	store.records[request.Next.Key.Value] = request.Next.DefensiveCopy()
+	return nil
 }
 func (store *memorySessions) Revoke(_ context.Context, organizationID string, key webaccess.CorrelationDigest, request webaccess.RevocationRequest, policy webaccess.SessionPolicy) (webaccess.SessionRecord, error) {
 	store.mu.Lock()
