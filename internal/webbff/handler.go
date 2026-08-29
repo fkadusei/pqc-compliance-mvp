@@ -29,6 +29,7 @@ const (
 	LocalAdministratorDisablePath = "/admin/local/administrators/disable"
 	LocalAdministratorRemovePath  = "/admin/local/administrators/remove"
 	AdministrationPath            = "/admin"
+	AdministrationStatusPath      = "/v1/administration/status"
 	SessionPath                   = "/auth/session"
 	LogoutPath                    = "/auth/logout"
 
@@ -40,35 +41,37 @@ const (
 )
 
 type Config struct {
-	Mode                   webaccess.DeploymentMode
-	PublicOrigin           string
-	GatewayPolicy          webaccess.GatewayPolicy
-	ProviderName           string
-	CustodyName            string
-	IntentStoreName        string
-	DashboardReaderName    string
-	DefaultReturnRoute     string
-	ReturnRoutes           map[string]string
-	IntentTTL              time.Duration
-	LocalFormStoreName     string
-	LocalFormTTL           time.Duration
-	LocalMaximumConcurrent int
-	LocalOrganizationID    string
-	SessionPolicy          webaccess.SessionPolicy
+	Mode                     webaccess.DeploymentMode
+	PublicOrigin             string
+	GatewayPolicy            webaccess.GatewayPolicy
+	ProviderName             string
+	CustodyName              string
+	IntentStoreName          string
+	DashboardReaderName      string
+	AdministrationReaderName string
+	DefaultReturnRoute       string
+	ReturnRoutes             map[string]string
+	IntentTTL                time.Duration
+	LocalFormStoreName       string
+	LocalFormTTL             time.Duration
+	LocalMaximumConcurrent   int
+	LocalOrganizationID      string
+	SessionPolicy            webaccess.SessionPolicy
 }
 
 type Dependencies struct {
-	Providers        []webaccess.IdentityProvider
-	Custodies        []webaccess.TokenCustody
-	IntentStores     []webaccess.AuthenticationIntentStore
-	LocalProviders   []LocalIdentityProvider
-	LocalFormStores  []webaccess.LocalFormIntentStore
-	DashboardReaders []DashboardReader
-	Sessions         webaccess.SessionStore
-	SessionLocator   webaccess.SessionLocator
-	Governance       webaccess.GovernanceResolver
-	SessionAuthority webaccess.SessionPrincipalResolver
-	Now              func() time.Time
+	Providers             []webaccess.IdentityProvider
+	Custodies             []webaccess.TokenCustody
+	IntentStores          []webaccess.AuthenticationIntentStore
+	LocalProviders        []LocalIdentityProvider
+	LocalFormStores       []webaccess.LocalFormIntentStore
+	DashboardReaders      []DashboardReader
+	AdministrationReaders []AdministrationReader
+	Sessions              webaccess.SessionStore
+	SessionLocator        webaccess.SessionLocator
+	Governance            webaccess.GovernanceResolver
+	SessionAuthority      webaccess.SessionPrincipalResolver
+	Now                   func() time.Time
 }
 
 type Handler struct {
@@ -80,6 +83,7 @@ type Handler struct {
 	localForms       webaccess.LocalFormIntentStore
 	localSlots       chan struct{}
 	dashboard        DashboardReader
+	administration   AdministrationReader
 	sessions         webaccess.SessionStore
 	locator          webaccess.SessionLocator
 	governance       webaccess.GovernanceResolver
@@ -142,8 +146,19 @@ func New(config Config, dependencies Dependencies) (*Handler, error) {
 			return nil, err
 		}
 	}
+	var administrationReader AdministrationReader
+	if config.AdministrationReaderName == "" {
+		if len(dependencies.AdministrationReaders) != 0 {
+			return nil, webaccess.ErrInvalidContract
+		}
+	} else {
+		administrationReader, err = SelectAdministrationReader(config.AdministrationReaderName, config.Mode, dependencies.AdministrationReaders)
+		if err != nil {
+			return nil, err
+		}
+	}
 	handler := &Handler{config: cloneConfig(config), provider: provider, localProvider: localProvider, custody: custody, intents: intents,
-		localForms: localForms, dashboard: dashboard, sessions: dependencies.Sessions, locator: dependencies.SessionLocator,
+		localForms: localForms, dashboard: dashboard, administration: administrationReader, sessions: dependencies.Sessions, locator: dependencies.SessionLocator,
 		governance: dependencies.Governance, sessionAuthority: sessionAuthority, now: dependencies.Now}
 	if localProvider != nil {
 		handler.localSlots = make(chan struct{}, config.LocalMaximumConcurrent)
@@ -164,6 +179,8 @@ func (handler *Handler) ServeHTTP(writer http.ResponseWriter, request *http.Requ
 	switch request.URL.Path {
 	case AdministrationPath:
 		handler.administrationShell(writer, request)
+	case AdministrationStatusPath:
+		handler.administrationStatus(writer, request)
 	case LoginPath:
 		handler.login(writer, request)
 	case CallbackPath:
@@ -497,7 +514,8 @@ func (handler *Handler) canonicalNow() time.Time {
 }
 
 func validateConfig(config Config) error {
-	if config.DashboardReaderName != "" && webaccess.ValidateAdapterDescriptor(webaccess.AdapterDescriptor{Name: config.DashboardReaderName, Class: webaccess.ClassEvaluation}) != nil {
+	if (config.DashboardReaderName != "" && webaccess.ValidateAdapterDescriptor(webaccess.AdapterDescriptor{Name: config.DashboardReaderName, Class: webaccess.ClassEvaluation}) != nil) ||
+		(config.AdministrationReaderName != "" && webaccess.ValidateAdapterDescriptor(webaccess.AdapterDescriptor{Name: config.AdministrationReaderName, Class: webaccess.ClassEvaluation}) != nil) {
 		return webaccess.ErrInvalidContract
 	}
 	parsed, err := url.Parse(config.PublicOrigin)

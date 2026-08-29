@@ -1,5 +1,9 @@
 # Validation Record
 
+## Version 0.58.0 role-scoped administration status — 2026-08-29
+
+`PQC-046B2A`, ADR 0121 and schema 1.0.0 add the authenticated organization/platform status projection and evaluation startup reader. Focused administration/BFF/runtime and race tests pass for complete ordered schema, contradictory-state rejection, tenant/scope/role/reader-response substitution, query/body/chunked-body rejection, tenant-free platform output, production-adapter denial and private-value canaries. `make test-local`, `make test-web-composition`, all 10 pinned Chromium tests, `make test-governance`, Windows AMD64/ARM64 cross-builds, `go vet`, module-tidy drift and diff checks pass. No authoritative PostgreSQL inventory, live dependency health or production qualification is claimed.
+
 ## Version 0.57.0 administration shell and logging governance — 2026-08-29
 
 `PQC-046B1` adds the authenticated role-aware secret-free `/admin` shell and ADR 0120's mandatory-audit/user-activity/configurable-diagnostics separation. No runtime log-level mutation, sink credential, external export or production qualification is added. Unit/BFF, governance, complete local, platform, vet/tidy and diff gates pass; provider/configuration health remains B2.

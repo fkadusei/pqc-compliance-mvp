@@ -36,6 +36,23 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/v1/administration/status": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /** @description Returns the server-selected organization-administration or platform-operations status projection. Query parameters and request bodies are prohibited. */
+        readonly get: operations["getAdministrationStatus"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/v1/dashboard/portfolio-summary": {
         readonly parameters: {
             readonly query?: never;
@@ -184,6 +201,45 @@ export interface components {
                 readonly message: string;
             };
         };
+        readonly status_record: {
+            /** @enum {unknown} */
+            readonly area: "AUDIT_DELIVERY" | "COLLECTORS" | "CONTROL_PLANE" | "DIAGNOSTIC_LOGGING" | "IDENTITY_PROVIDER" | "INTEGRATIONS" | "NOTIFICATIONS" | "POLICIES" | "POSTGRESQL" | "SCHEDULES" | "SECURITY_AUDIT" | "WEB_BFF" | "WORKERS";
+            /** @enum {unknown} */
+            readonly configuration_state: "CONFIGURED" | "NOT_CONFIGURED" | "UNKNOWN";
+            /** @enum {unknown} */
+            readonly health_state: "HEALTHY" | "DEGRADED" | "UNAVAILABLE" | "UNKNOWN" | "NOT_APPLICABLE";
+            /** @enum {unknown} */
+            readonly reason_code: "CAPABILITY_NOT_BUILT" | "CONFIGURATION_PRESENT_LIVE_CHECK_PENDING" | "GOVERNED_STATE_NOT_CONNECTED" | "LIVE_CHECK_HEALTHY" | "LIVE_CHECK_DEGRADED" | "LIVE_CHECK_UNAVAILABLE";
+            readonly configuration_version?: string;
+            /** Format: date-time */
+            readonly observed_at: string;
+        } & (unknown & unknown & unknown & unknown & unknown & unknown);
+        /** PQCScan Administration Status Snapshot */
+        readonly "administration-status.schema": {
+            /** @constant */
+            readonly schema_version: "1.0.0";
+            /** @enum {unknown} */
+            readonly scope: "ORGANIZATION_ADMINISTRATION" | "PLATFORM_OPERATIONS";
+            readonly organization_id?: string;
+            /** Format: date-time */
+            readonly generated_at: string;
+            readonly records: readonly components["schemas"]["status_record"][];
+            $defs: {
+                readonly status_record: {
+                    /** @enum {unknown} */
+                    readonly area: "AUDIT_DELIVERY" | "COLLECTORS" | "CONTROL_PLANE" | "DIAGNOSTIC_LOGGING" | "IDENTITY_PROVIDER" | "INTEGRATIONS" | "NOTIFICATIONS" | "POLICIES" | "POSTGRESQL" | "SCHEDULES" | "SECURITY_AUDIT" | "WEB_BFF" | "WORKERS";
+                    /** @enum {unknown} */
+                    readonly configuration_state: "CONFIGURED" | "NOT_CONFIGURED" | "UNKNOWN";
+                    /** @enum {unknown} */
+                    readonly health_state: "HEALTHY" | "DEGRADED" | "UNAVAILABLE" | "UNKNOWN" | "NOT_APPLICABLE";
+                    /** @enum {unknown} */
+                    readonly reason_code: "CAPABILITY_NOT_BUILT" | "CONFIGURATION_PRESENT_LIVE_CHECK_PENDING" | "GOVERNED_STATE_NOT_CONNECTED" | "LIVE_CHECK_HEALTHY" | "LIVE_CHECK_DEGRADED" | "LIVE_CHECK_UNAVAILABLE";
+                    readonly configuration_version?: string;
+                    /** Format: date-time */
+                    readonly observed_at: string;
+                } & (unknown & unknown & unknown & unknown & unknown & unknown);
+            };
+        } & unknown;
         /** PQCScan dashboard asset page */
         readonly "dashboard-asset-page.schema": {
             /** @constant */
@@ -538,6 +594,30 @@ export interface operations {
                 };
                 content?: never;
             };
+            readonly 401: components["responses"]["Unauthenticated"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 503: components["responses"]["Unavailable"];
+        };
+    };
+    readonly getAdministrationStatus: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Strict secret-free role-scoped administration status */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["administration-status.schema"];
+                };
+            };
+            readonly 400: components["responses"]["InvalidRequest"];
             readonly 401: components["responses"]["Unauthenticated"];
             readonly 403: components["responses"]["Forbidden"];
             readonly 503: components["responses"]["Unavailable"];

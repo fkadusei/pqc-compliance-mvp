@@ -10,6 +10,8 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/google/jsonschema-go/jsonschema"
 )
 
 func repositoryRoot(t *testing.T) string {
@@ -140,6 +142,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V84.html",
 		"docs/CURRENT_ARCHITECTURE_V85.html",
 		"docs/CURRENT_ARCHITECTURE_V86.html",
+		"docs/CURRENT_ARCHITECTURE_V87.html",
 		"docs/ADMINISTRATION_ARCHITECTURE.md",
 		"docs/ADMIN_UX_TASK_CATALOG.md",
 		"docs/ADMIN_ACTIVITY_LOGGING.md",
@@ -163,6 +166,8 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/adr/0118-browser-password-change-and-recovery-composition.md",
 		"docs/adr/0119-governed-peer-administrator-management.md",
 		"docs/adr/0120-audit-activity-and-diagnostic-log-separation.md",
+		"docs/adr/0121-role-scoped-administration-status-projection.md",
+		"docs/schema/administration-status.schema.json",
 		"docs/schema/pqcscan-web-config.schema.json",
 		"web/package.json",
 		"web/package-lock.json",
@@ -394,8 +399,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-046B1` builds",
-		"**Immediate next slice:** build `PQC-046B2`",
+		"**Current development edge:** `PQC-046B2A` builds",
+		"**Immediate next slice:** build `PQC-046B2B`",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
@@ -404,9 +409,9 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	openAPI := readFile(t, root, "docs/openapi/dashboard-bff.openapi.json")
 	requireText(t, "docs/openapi/dashboard-bff.openapi.json", openAPI, `"version": "`+version+`"`)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V86.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V86.html", architecture,
-		"PQCScan Current Architecture V86", "administration shell", "Mandatory audit", "Next B2",
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V87.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V87.html", architecture,
+		"PQCScan Current Architecture V87", "Role-scoped administration status", "UNKNOWN", "Next B2B",
 		"Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
@@ -479,7 +484,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V86.html",
+			"CURRENT_ARCHITECTURE_V87.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -522,6 +527,8 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 		"PQC-043C3 — Administrator MFA, step-up and recovery",
 		"PQC-046A — Administration architecture and authority matrix",
 		"PQC-046B — Administration shell and read-only inventory",
+		"PQC-046B2A — Strict role-scoped status projection",
+		"PQC-046B2B — Authoritative health readers",
 		"PQC-046C — Identity and access administration",
 		"PQC-046D — Integration, scanning and discovery administration",
 		"PQC-046E — Policy and evidence administration",
@@ -967,6 +974,34 @@ func TestAdministrationShellAndLoggingBoundary(t *testing.T) {
 		"RolePlatformOperator", "Audit and user activity", "No secret values")
 }
 
+func TestRoleScopedAdministrationStatusBoundary(t *testing.T) {
+	root := repositoryRoot(t)
+	contract := readFile(t, root, "internal/administration/status.go") +
+		readFile(t, root, "internal/webbff/administration.go") + readFile(t, root, "internal/webbff/administration_shell.go")
+	requireText(t, "administration status contract", contract,
+		"StatusSchemaVersion", "ORGANIZATION_ADMINISTRATION", "PLATFORM_OPERATIONS", "NOT_APPLICABLE", "UNKNOWN",
+		"ReasonGovernedStateNotConnected", "AdministrationStatusPath", "AdministrationReader", "ModeProduction",
+		"administrationRequestHasBody", "OrganizationID: request.OrganizationID")
+	forbidText(t, "administration status contract", strings.ToLower(contract), "secret_reference", "raw_error", "private_key", "credential_body")
+	schema := readFile(t, root, "docs/schema/administration-status.schema.json")
+	if !json.Valid([]byte(schema)) {
+		t.Fatal("administration status schema must be valid JSON")
+	}
+	var parsedSchema jsonschema.Schema
+	if err := json.Unmarshal([]byte(schema), &parsedSchema); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := parsedSchema.Resolve(nil); err != nil {
+		t.Fatalf("administration status schema must resolve: %v", err)
+	}
+	docs := readFile(t, root, "docs/adr/0121-role-scoped-administration-status-projection.md") + schema
+	requireText(t, "administration status docs", docs, "PQC-046B2A", "PQC-046B2B", "CONFIGURED", "HEALTHY",
+		"UNKNOWN", "NOT_APPLICABLE", "Free-form", "no organization identifier", "production")
+	tests := readFile(t, root, "internal/administration/status_test.go") + readFile(t, root, "internal/webbff/administration_test.go")
+	requireText(t, "administration status tests", tests, "wrong tenant", "role confusion", "scope substitution",
+		"chunked body status", "evaluation reader selected in production", "secret-canary")
+}
+
 func TestAdministrationTaskAndAgentGovernanceContract(t *testing.T) {
 	root := repositoryRoot(t)
 	catalog := readFile(t, root, "docs/ADMIN_UX_TASK_CATALOG.md")
@@ -1257,7 +1292,7 @@ func TestAWSKMSGitHubAppSigningDocumentationContract(t *testing.T) {
 	)
 	administration := readFile(t, root, "docs/ADMINISTRATION_ARCHITECTURE.md")
 	requireText(t, "docs/ADMINISTRATION_ARCHITECTURE.md", administration,
-		"PQCScan administration architecture", "The current React dashboard is read-only", "Configuration authority matrix",
+		"PQCScan administration architecture", "The current React dashboard remains read-only", "Configuration authority matrix",
 		"Deployment administrator", "Organization administrator", "Developer workstation", "No unauthenticated `/setup` route",
 		"PQC-043C1", "PQC-046B", "PQC-043C2", "PQC-046C", "PQC-047C1", "PQC-047C2",
 		"The installer creates the organization", "never sees the referenced value", "cannot authenticate sessions or assign roles",

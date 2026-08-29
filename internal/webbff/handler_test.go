@@ -246,7 +246,9 @@ func TestAdministrationShellRequiresCurrentAdministrativeRoleAndClosedRequest(t 
 			}
 			body, _ := io.ReadAll(response.Body)
 			response.Body.Close()
-			if response.StatusCode != http.StatusOK || !strings.Contains(string(body), "org-001") || !strings.Contains(string(body), "evaluation-oidc") ||
+			containsOrganization := strings.Contains(string(body), "org-001")
+			if response.StatusCode != http.StatusOK || (role == webaccess.RoleOrganizationAdministrator && !containsOrganization) ||
+				(role == webaccess.RolePlatformOperator && containsOrganization) || !strings.Contains(string(body), "evaluation-oidc") ||
 				strings.Contains(string(body), "Administrators</a>") || strings.Contains(string(body), "secret-canary") {
 				t.Fatalf("administration shell status=%d body=%s", response.StatusCode, body)
 			}
@@ -529,6 +531,11 @@ func newHarnessWithBackend(t *testing.T, mode webaccess.DeploymentMode, sessions
 }
 
 func newHarnessWithReader(t *testing.T, mode webaccess.DeploymentMode, sessions sessionBackend, governed webaccess.GovernedPrincipal, reader DashboardReader) testHarness {
+	return newHarnessWithReaders(t, mode, sessions, governed, reader, nil)
+}
+
+func newHarnessWithReaders(t *testing.T, mode webaccess.DeploymentMode, sessions sessionBackend, governed webaccess.GovernedPrincipal,
+	reader DashboardReader, administrationReader AdministrationReader) testHarness {
 	t.Helper()
 	now := func() time.Time { return time.Now().UTC().Truncate(time.Microsecond) }
 	provider := &fakeProvider{now: now}
@@ -549,6 +556,10 @@ func newHarnessWithReader(t *testing.T, mode webaccess.DeploymentMode, sessions 
 	if reader != nil {
 		config.DashboardReaderName = reader.Descriptor().Name
 		dependencies.DashboardReaders = []DashboardReader{reader}
+	}
+	if administrationReader != nil {
+		config.AdministrationReaderName = administrationReader.Descriptor().Name
+		dependencies.AdministrationReaders = []AdministrationReader{administrationReader}
 	}
 	handler, err := New(config, dependencies)
 	if err != nil {

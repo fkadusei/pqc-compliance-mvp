@@ -10,4 +10,4 @@ Security audit is mandatory, immutable, tenant-scoped and independent of diagnos
 
 ## Consequences
 
-`PQC-046B2` shows read-only status; `PQC-046F` later governs levels, retention and exports. An unavailable external sink cannot erase or bypass PostgreSQL-first privileged audit. No new runtime logger, sink, schema or production qualification is implemented by this ADR.
+`PQC-046B2A` defines closed read-only status and `PQC-046B2B` adds authoritative readers; `PQC-046F` later governs levels, retention and exports. An unavailable external sink cannot erase or bypass PostgreSQL-first privileged audit. No new runtime logger, sink, schema or production qualification is implemented by this ADR.

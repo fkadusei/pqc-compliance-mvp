@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pqcscan.example/schemas/administration-status-1.0.0.json",
+  "title": "PQCScan Administration Status Snapshot",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "scope", "generated_at", "records"],
+  "properties": {
+    "schema_version": {"const": "1.0.0"},
+    "scope": {"enum": ["ORGANIZATION_ADMINISTRATION", "PLATFORM_OPERATIONS"]},
+    "organization_id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"},
+    "generated_at": {"type": "string", "format": "date-time"},
+    "records": {
+      "type": "array",
+      "minItems": 7,
+      "maxItems": 7,
+      "uniqueItems": true,
+      "items": {"$ref": "#/$defs/status_record"}
+    }
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"scope": {"const": "ORGANIZATION_ADMINISTRATION"}}},
+      "then": {
+        "required": ["organization_id"],
+        "properties": {
+          "records": {
+            "prefixItems": [
+              {"properties": {"area": {"const": "DIAGNOSTIC_LOGGING"}}},
+              {"properties": {"area": {"const": "IDENTITY_PROVIDER"}}},
+              {"properties": {"area": {"const": "INTEGRATIONS"}}},
+              {"properties": {"area": {"const": "NOTIFICATIONS"}}},
+              {"properties": {"area": {"const": "POLICIES"}}},
+              {"properties": {"area": {"const": "SCHEDULES"}}},
+              {"properties": {"area": {"const": "SECURITY_AUDIT"}}}
+            ]
+          }
+        }
+      },
+      "else": {
+        "not": {"required": ["organization_id"]},
+        "properties": {
+          "records": {
+            "prefixItems": [
+              {"properties": {"area": {"const": "AUDIT_DELIVERY"}}},
+              {"properties": {"area": {"const": "COLLECTORS"}}},
+              {"properties": {"area": {"const": "CONTROL_PLANE"}}},
+              {"properties": {"area": {"const": "DIAGNOSTIC_LOGGING"}}},
+              {"properties": {"area": {"const": "POSTGRESQL"}}},
+              {"properties": {"area": {"const": "WEB_BFF"}}},
+              {"properties": {"area": {"const": "WORKERS"}}}
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "status_record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["area", "configuration_state", "health_state", "reason_code", "observed_at"],
+      "properties": {
+        "area": {
+          "enum": [
+            "AUDIT_DELIVERY", "COLLECTORS", "CONTROL_PLANE", "DIAGNOSTIC_LOGGING", "IDENTITY_PROVIDER",
+            "INTEGRATIONS", "NOTIFICATIONS", "POLICIES", "POSTGRESQL", "SCHEDULES", "SECURITY_AUDIT", "WEB_BFF", "WORKERS"
+          ]
+        },
+        "configuration_state": {"enum": ["CONFIGURED", "NOT_CONFIGURED", "UNKNOWN"]},
+        "health_state": {"enum": ["HEALTHY", "DEGRADED", "UNAVAILABLE", "UNKNOWN", "NOT_APPLICABLE"]},
+        "reason_code": {
+          "enum": [
+            "CAPABILITY_NOT_BUILT", "CONFIGURATION_PRESENT_LIVE_CHECK_PENDING", "GOVERNED_STATE_NOT_CONNECTED",
+            "LIVE_CHECK_HEALTHY", "LIVE_CHECK_DEGRADED", "LIVE_CHECK_UNAVAILABLE"
+          ]
+        },
+        "configuration_version": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$"},
+        "observed_at": {"type": "string", "format": "date-time"}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"reason_code": {"const": "CAPABILITY_NOT_BUILT"}}},
+          "then": {
+            "properties": {"configuration_state": {"const": "NOT_CONFIGURED"}, "health_state": {"const": "NOT_APPLICABLE"}},
+            "not": {"required": ["configuration_version"]}
+          }
+        },
+        {
+          "if": {"properties": {"reason_code": {"const": "CONFIGURATION_PRESENT_LIVE_CHECK_PENDING"}}},
+          "then": {"properties": {"configuration_state": {"const": "CONFIGURED"}, "health_state": {"const": "UNKNOWN"}}}
+        },
+        {
+          "if": {"properties": {"reason_code": {"const": "GOVERNED_STATE_NOT_CONNECTED"}}},
+          "then": {
+            "properties": {"configuration_state": {"const": "UNKNOWN"}, "health_state": {"const": "UNKNOWN"}},
+            "not": {"required": ["configuration_version"]}
+          }
+        },
+        {
+          "if": {"properties": {"reason_code": {"const": "LIVE_CHECK_HEALTHY"}}},
+          "then": {"properties": {"configuration_state": {"const": "CONFIGURED"}, "health_state": {"const": "HEALTHY"}}}
+        },
+        {
+          "if": {"properties": {"reason_code": {"const": "LIVE_CHECK_DEGRADED"}}},
+          "then": {"properties": {"configuration_state": {"const": "CONFIGURED"}, "health_state": {"const": "DEGRADED"}}}
+        },
+        {
+          "if": {"properties": {"reason_code": {"const": "LIVE_CHECK_UNAVAILABLE"}}},
+          "then": {"properties": {"configuration_state": {"const": "CONFIGURED"}, "health_state": {"const": "UNAVAILABLE"}}}
+        }
+      ]
+    }
+  }
+}
