@@ -284,8 +284,8 @@ func TestAdministrationShellRequiresCurrentAdministrativeRoleAndClosedRequest(t 
 	}
 	response, _ = harness.client.Get(harness.server.URL + AdministrationPath)
 	response.Body.Close()
-	if response.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("anonymous status=%d", response.StatusCode)
+	if response.StatusCode != http.StatusSeeOther || response.Header.Get("Location") != LoginPath+"?return_route="+AdministrationReturnRoute {
+		t.Fatalf("anonymous status=%d location=%q", response.StatusCode, response.Header.Get("Location"))
 	}
 }
 
@@ -436,7 +436,7 @@ func TestBFFProductionModeCannotUseEvaluationAdapters(t *testing.T) {
 	config := Config{Mode: webaccess.ModeProduction, PublicOrigin: "https://pqcscan.example.com", GatewayPolicy: webaccess.GatewayPolicy{SchemaVersion: webaccess.SchemaVersion,
 		Mode: webaccess.GatewayDirectTLS, AllowedHosts: []string{"pqcscan.example.com"}, AllowedRoutes: []webaccess.RouteClass{webaccess.RouteBrowser}},
 		ProviderName: "evaluation-oidc", CustodyName: custodymemory.AdapterName, IntentStoreName: intentmemory.AdapterName,
-		DefaultReturnRoute: "portfolio", ReturnRoutes: map[string]string{"portfolio": "/app"}, IntentTTL: 5 * time.Minute,
+		DefaultReturnRoute: "portfolio", ReturnRoutes: map[string]string{"portfolio": "/app", AdministrationReturnRoute: AdministrationPath}, IntentTTL: 5 * time.Minute,
 		SessionPolicy: webaccess.SessionPolicy{IdleTTL: 30 * time.Minute, AbsoluteTTL: 8 * time.Hour}}
 	_, err := New(config, Dependencies{Providers: []webaccess.IdentityProvider{provider}, Custodies: []webaccess.TokenCustody{custody},
 		IntentStores: []webaccess.AuthenticationIntentStore{intents}, Sessions: sessions, SessionLocator: sessions, Governance: principal,

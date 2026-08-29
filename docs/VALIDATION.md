@@ -1,5 +1,9 @@
 # Validation Record
 
+## Version 0.59.1 administration login redirect — 2026-08-29
+
+`PQC-046B2A2` adds the fixed administration return route and HTML-only 303 login redirect. Focused HTTP/2 BFF and local-password tests pass for signed-out redirect, exact location, successful login return to `/admin`, authenticated page, wrong-role 403 and retained JSON 401. `make test-local`, `make test-governance`, Windows AMD64/ARM64 cross-builds, `go vet`, module-tidy drift and diff checks pass; no production qualification is claimed.
+
 ## Version 0.59.0 authoritative organization administration status — 2026-08-29
 
 `PQC-046B2B1`, ADR 0123 and schema 1.1 add deterministic governed-present/absent reasons, a repeatable-read forced-RLS PostgreSQL projection, organization-admin-only control-plane route and strict organization-bound BFF upstream adapter. Focused builder/API/BFF/runtime tests and a disposable configured-versus-empty cross-tenant PostgreSQL lifecycle pass. `make test-local`, the complete `postgres-test` suite, `make test-governance`, Windows AMD64/ARM64 cross-builds, `go vet`, module-tidy drift and diff checks pass. Live platform dependency health and production qualification remain open.

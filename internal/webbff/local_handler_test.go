@@ -208,7 +208,7 @@ func newLocalHarness(t *testing.T, maximumConcurrent int) localHarness {
 			AllowedHosts: []string{host}, AllowedRoutes: []webaccess.RouteClass{webaccess.RouteBrowser}},
 		ProviderName: localpassword.AdapterName, LocalFormStoreName: localintentmemory.AdapterName, LocalFormTTL: 5 * time.Minute,
 		LocalMaximumConcurrent: maximumConcurrent, LocalOrganizationID: "org-001", DefaultReturnRoute: "portfolio",
-		ReturnRoutes: map[string]string{"portfolio": "/app"}, SessionPolicy: webaccess.SessionPolicy{IdleTTL: 30 * time.Minute, AbsoluteTTL: 8 * time.Hour}},
+		ReturnRoutes: map[string]string{"portfolio": "/app", AdministrationReturnRoute: AdministrationPath}, SessionPolicy: webaccess.SessionPolicy{IdleTTL: 30 * time.Minute, AbsoluteTTL: 8 * time.Hour}},
 		Dependencies{LocalProviders: []LocalIdentityProvider{provider}, LocalFormStores: []webaccess.LocalFormIntentStore{forms},
 			Sessions: sessions, SessionLocator: sessions, Now: func() time.Time { return time.Now().UTC().Truncate(time.Microsecond) }})
 	if err != nil {
@@ -374,9 +374,13 @@ func TestLocalRecoveryCreatesFreshSessionAndRejectsMismatch(t *testing.T) {
 
 func TestLocalPeerAdministratorAddDisableRemoveUI(t *testing.T) {
 	harness := newLocalHarness(t, 2)
-	loginToken, loginFormCookie := harness.form(t, LoginPath)
+	loginPath := LoginPath + "?return_route=" + AdministrationReturnRoute
+	loginToken, loginFormCookie := harness.form(t, loginPath)
 	login := harness.submit(t, LoginPath, loginFormCookie, url.Values{"form_token": {loginToken}, "username": {"admin.one"}, "password": {"correct horse battery staple"}})
 	login.Body.Close()
+	if login.StatusCode != http.StatusSeeOther || login.Header.Get("Location") != AdministrationPath {
+		t.Fatalf("administration login status=%d location=%q", login.StatusCode, login.Header.Get("Location"))
+	}
 	session := namedCookie(t, login.Cookies(), sessionCookieName)
 	csrf := namedCookie(t, login.Cookies(), csrfCookieName)
 	shellRequest, _ := http.NewRequest(http.MethodGet, harness.server.URL+AdministrationPath, nil)

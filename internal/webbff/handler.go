@@ -30,6 +30,7 @@ const (
 	LocalAdministratorRemovePath  = "/admin/local/administrators/remove"
 	AdministrationPath            = "/admin"
 	AdministrationStatusPath      = "/v1/administration/status"
+	AdministrationReturnRoute     = "administration"
 	SessionPath                   = "/auth/session"
 	LogoutPath                    = "/auth/logout"
 

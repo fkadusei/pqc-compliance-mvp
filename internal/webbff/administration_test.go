@@ -210,8 +210,8 @@ func TestAdministrationDoesNotProbeUnknownBodyBeforeAuthentication(t *testing.T)
 	request.Body = body
 	response := httptest.NewRecorder()
 	(&Handler{}).administrationShell(response, request)
-	if response.Code != http.StatusUnauthorized || body.reads.Load() != 0 {
-		t.Fatalf("status=%d body reads=%d", response.Code, body.reads.Load())
+	if response.Code != http.StatusSeeOther || response.Header().Get("Location") != LoginPath+"?return_route="+AdministrationReturnRoute || body.reads.Load() != 0 {
+		t.Fatalf("status=%d location=%q body reads=%d", response.Code, response.Header().Get("Location"), body.reads.Load())
 	}
 }
 
