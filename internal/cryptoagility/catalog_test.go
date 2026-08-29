@@ -34,11 +34,25 @@ func TestCurrentCatalogIsClosedAndDefensive(t *testing.T) {
 	}
 	catalog.UseCases[0].Algorithms[0].ID = "changed"
 	catalog.UseCases[0].CryptoImports[0] = "crypto/md5"
+	operationalIndex := -1
+	for index := range catalog.UseCases {
+		if len(catalog.UseCases[index].OperationalSources) != 0 {
+			operationalIndex = index
+			catalog.UseCases[index].OperationalSources[0] = "scripts/changed.sh"
+			break
+		}
+	}
+	if operationalIndex < 0 {
+		t.Fatal("catalog has no operational cryptographic source")
+	}
 	if Current().UseCases[0].Algorithms[0].ID == "changed" {
 		t.Fatal("catalog shares mutable algorithm state")
 	}
 	if Current().UseCases[0].CryptoImports[0] == "crypto/md5" {
 		t.Fatal("catalog shares mutable import state")
+	}
+	if Current().UseCases[operationalIndex].OperationalSources[0] == "scripts/changed.sh" {
+		t.Fatal("catalog shares mutable operational source state")
 	}
 }
 
@@ -52,7 +66,11 @@ func TestCatalogRejectsUnsafeAlgorithmGovernance(t *testing.T) {
 		"duplicate algorithm": func(catalog *Catalog) {
 			catalog.UseCases[0].Algorithms = append(catalog.UseCases[0].Algorithms, catalog.UseCases[0].Algorithms[0])
 		},
-		"unsafe source":  func(catalog *Catalog) { catalog.UseCases[0].SourceFiles = []string{"../private.go"} },
+		"unsafe source":             func(catalog *Catalog) { catalog.UseCases[0].SourceFiles = []string{"../private.go"} },
+		"unsafe operational source": func(catalog *Catalog) { catalog.UseCases[0].OperationalSources = []string{"../private.sh"} },
+		"duplicate operational source": func(catalog *Catalog) {
+			catalog.UseCases[0].OperationalSources = []string{"scripts/example.sh", "scripts/example.sh"}
+		},
 		"invalid import": func(catalog *Catalog) { catalog.UseCases[0].CryptoImports = []string{"net/http"} },
 		"duplicate import": func(catalog *Catalog) {
 			catalog.UseCases[0].CryptoImports = append(catalog.UseCases[0].CryptoImports, catalog.UseCases[0].CryptoImports[0])
@@ -66,6 +84,20 @@ func TestCatalogRejectsUnsafeAlgorithmGovernance(t *testing.T) {
 				t.Fatal("unsafe crypto agility catalog accepted")
 			}
 		})
+	}
+}
+
+func TestRegisteredOperationalCryptoSourcesExist(t *testing.T) {
+	root := repositoryRoot(t)
+	covered := CoveredOperationalSources(Current())
+	if got := covered["scripts/start-local-web.sh"]; len(got) != 1 || got[0] != "browser-transport" {
+		t.Fatalf("local web launcher operational profile=%v", got)
+	}
+	for source := range covered {
+		info, err := os.Lstat(filepath.Join(root, filepath.FromSlash(source)))
+		if err != nil || !info.Mode().IsRegular() || info.Mode()&os.ModeSymlink != 0 {
+			t.Fatalf("operational cryptographic source %q is unavailable or unsafe", source)
+		}
 	}
 }
 

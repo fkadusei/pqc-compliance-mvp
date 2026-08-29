@@ -4,6 +4,7 @@
 /pqcscan-output/
 /examples/output/
 /.cache/
+/.local/
 /test-results/
 *.db
 .env

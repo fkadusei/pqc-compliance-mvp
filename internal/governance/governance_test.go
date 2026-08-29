@@ -143,6 +143,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V85.html",
 		"docs/CURRENT_ARCHITECTURE_V86.html",
 		"docs/CURRENT_ARCHITECTURE_V87.html",
+		"docs/CURRENT_ARCHITECTURE_V88.html",
 		"docs/ADMINISTRATION_ARCHITECTURE.md",
 		"docs/ADMIN_UX_TASK_CATALOG.md",
 		"docs/ADMIN_ACTIVITY_LOGGING.md",
@@ -167,6 +168,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/adr/0119-governed-peer-administrator-management.md",
 		"docs/adr/0120-audit-activity-and-diagnostic-log-separation.md",
 		"docs/adr/0121-role-scoped-administration-status-projection.md",
+		"docs/adr/0122-operational-cryptographic-source-registration.md",
 		"docs/schema/administration-status.schema.json",
 		"docs/schema/pqcscan-web-config.schema.json",
 		"web/package.json",
@@ -183,6 +185,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"web/tooling/qualify-local-login.mjs",
 		"web/tooling/qualify-local-lifecycle.mjs",
 		"scripts/test-frontend-browser-container.sh",
+		"scripts/start-local-web.sh",
 		"cmd/pqcscan-web/main.go",
 		"cmd/pqcscan-web/config.go",
 		"configs/pqcscan-web.local-evaluation.example.json",
@@ -399,7 +402,7 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-046B2A` builds",
+		"**Current development edge:** `PQC-049A1` builds",
 		"**Immediate next slice:** build `PQC-046B2B`",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
@@ -409,9 +412,9 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	openAPI := readFile(t, root, "docs/openapi/dashboard-bff.openapi.json")
 	requireText(t, "docs/openapi/dashboard-bff.openapi.json", openAPI, `"version": "`+version+`"`)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V87.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V87.html", architecture,
-		"PQCScan Current Architecture V87", "Role-scoped administration status", "UNKNOWN", "Next B2B",
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V88.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V88.html", architecture,
+		"PQCScan Current Architecture V88", "local manual web composition", "Protected state", "Next B2B",
 		"Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
@@ -484,7 +487,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V87.html",
+			"CURRENT_ARCHITECTURE_V88.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -529,6 +532,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 		"PQC-046B — Administration shell and read-only inventory",
 		"PQC-046B2A — Strict role-scoped status projection",
 		"PQC-046B2B — Authoritative health readers",
+		"PQC-049A1 — Reusable local manual-web launcher",
 		"PQC-046C — Identity and access administration",
 		"PQC-046D — Integration, scanning and discovery administration",
 		"PQC-046E — Policy and evidence administration",
@@ -1000,6 +1004,27 @@ func TestRoleScopedAdministrationStatusBoundary(t *testing.T) {
 	tests := readFile(t, root, "internal/administration/status_test.go") + readFile(t, root, "internal/webbff/administration_test.go")
 	requireText(t, "administration status tests", tests, "wrong tenant", "role confusion", "scope substitution",
 		"chunked body status", "evaluation reader selected in production", "secret-canary")
+}
+
+func TestReusableLocalWebLauncherBoundary(t *testing.T) {
+	root := repositoryRoot(t)
+	launcher := readFile(t, root, "scripts/start-local-web.sh")
+	requireText(t, "local web launcher", launcher,
+		"set -Eeuo pipefail", "umask 077", ".local/manual-web", "PQC_LOCAL_WEB_API_PORT:-18080",
+		"local_password_evaluation_v1", "PQC_WEB_CONTROL_PLANE_BEARER", "owned_process_running",
+		"did not stop; no forced kill was used", "secp384r1", "browser-tls13-x509-v1", "clear-activation", "pbcopy <")
+	forbidText(t, "local web launcher", launcher, "set -x", "rm -rf", "kill -KILL", "docker compose down",
+		"echo $CONTROL_PLANE_TOKEN", "cat \"$ACTIVATION_FILE\"")
+	docs := readFile(t, root, "docs/LOCAL_WEB_DASHBOARD.md") + readFile(t, root, "docs/THREAT_MODEL.md") +
+		readFile(t, root, "docs/TRACEABILITY.md")
+	requireText(t, "local web launcher docs", docs, "./scripts/start-local-web.sh", "PQC-049A1", "127.0.0.1:18080",
+		"0700", "0600", "evaluation-only", "never forcibly kills", "not a production deployment profile")
+	tests := readFile(t, root, "scripts/start_local_web_test.go")
+	requireText(t, "local web launcher tests", tests, "bash", "-n", "set -x", "rm -rf", "kill -KILL")
+	crypto := readFile(t, root, "internal/cryptoagility/catalog.go") + readFile(t, root, "docs/CRYPTO_AGILITY.md") +
+		readFile(t, root, "docs/adr/0122-operational-cryptographic-source-registration.md")
+	requireText(t, "local web launcher crypto agility", crypto, "SchemaVersion = \"1.1.0\"", "OperationalSources",
+		"scripts/start-local-web.sh", "browser-transport", "browser-tls13-x509-v1", "non-user-selectable")
 }
 
 func TestAdministrationTaskAndAgentGovernanceContract(t *testing.T) {
@@ -1503,11 +1528,12 @@ func TestCryptoAgilityDocumentationContract(t *testing.T) {
 	)
 	catalog := readFile(t, root, "internal/cryptoagility/catalog.go")
 	requireText(t, "internal/cryptoagility/catalog.go", catalog,
-		"SchemaVersion = \"1.0.0\"",
+		"SchemaVersion = \"1.1.0\"",
 		"TenantSelectable",
 		"ReplacementBoundary",
 		"MigrationPlan",
 		"CryptoImports",
+		"OperationalSources",
 		"UnknownBehavior",
 		"Fallback",
 		"browser-session-correlation",

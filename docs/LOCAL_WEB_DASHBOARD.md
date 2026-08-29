@@ -1,8 +1,43 @@
 # Local authenticated dashboard
 
-`pqcscan-web` composes the built React dashboard with one explicitly selected evaluation identity profile, the opaque-session BFF and six exact control-plane read contracts, including separately authorized history/comparison and direct relationships. It is evaluation-only. It provides no pre-seeded session, browser bearer token or direct PostgreSQL access.
+`pqcscan-web` composes the built React dashboard with one explicitly selected evaluation identity profile, the opaque-session BFF, six exact dashboard reads and the separate role-scoped administration status contract. It is evaluation-only. It provides no pre-seeded session, browser bearer token or direct PostgreSQL access.
 
-Source 0.56.0/ADRs 0115–0119 real-browser-qualifies local activation/login/password/recovery plus peer-administrator add/disable/remove over forced-RLS receipts. It does not add production MFA, LDAP/Active Directory configuration or general browser configuration mutations.
+Source 0.58.1 retains the locally qualified activation/login/password/recovery and peer-administrator lifecycle, adds B1/B2A administration status, and adds the reusable protected manual launcher. It does not add production MFA, LDAP/Active Directory configuration or general browser configuration mutations.
+
+## One-command manual environment
+
+For routine manual UI testing, keep a protected repository `.env` with the PostgreSQL values from `.env.example`, start Docker Desktop, and run from the repository root:
+
+```bash
+./scripts/start-local-web.sh
+```
+
+The launcher builds the current API/database/web binaries and frontend, starts localhost PostgreSQL, applies migrations, provisions the stable `pqcscan-local` organization and local evaluation administrator, generates a fresh internal API bearer, creates a 30-day ECDSA P-384 local CA/server certificate, and starts the API on `127.0.0.1:18080` plus the browser service on `https://127.0.0.1:8443`. It prints no database password, bearer, private key or activation value.
+
+On first use, copy the pending activation value to the macOS clipboard without displaying it:
+
+```bash
+./scripts/start-local-web.sh activation
+```
+
+Open `https://127.0.0.1:8443/auth/local/activate`, paste the value, choose the local administrator password, then remove the consumed file and clear the clipboard:
+
+```bash
+./scripts/start-local-web.sh clear-activation
+```
+
+After activation, use `https://127.0.0.1:8443/auth/login`. The dashboard is `/` and the administration shell is `/admin`.
+
+Useful lifecycle commands are:
+
+```bash
+./scripts/start-local-web.sh status
+./scripts/start-local-web.sh stop
+```
+
+`start` is idempotent while both owned processes are running. `stop` terminates only PIDs whose process command matches the exact repository API/web binary; it never forcibly kills another process and deliberately leaves PostgreSQL running so manual data persists. If ports are occupied by an unowned process, startup fails instead of taking over. Override the default ports only with `PQC_LOCAL_WEB_API_PORT` and `PQC_LOCAL_WEB_PORT`.
+
+Protected runtime state lives under the ignored `.local/manual-web` directory with `0700`/`0600` permissions. The generated CA is evaluation-only and is not installed into the operating-system trust store automatically. Review it before trusting it in an isolated browser profile. This launcher is not a production deployment profile.
 
 ## What the local profile requires
 
@@ -15,7 +50,7 @@ Source 0.56.0/ADRs 0115–0119 real-browser-qualifies local activation/login/pas
 
 PQCScan deliberately does not ship a credential-free synthetic identity provider or first-browser administrator. The synthetic OIDC issuer in automated tests is test code only; local administrators must be provisioned by the installer command.
 
-## Build and prepare
+## Manual composition without the launcher
 
 From the repository root:
 
