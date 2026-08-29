@@ -135,6 +135,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V79.html",
 		"docs/CURRENT_ARCHITECTURE_V80.html",
 		"docs/CURRENT_ARCHITECTURE_V81.html",
+		"docs/CURRENT_ARCHITECTURE_V82.html",
 		"docs/ADMINISTRATION_ARCHITECTURE.md",
 		"docs/LOCAL_IDENTITY_OPERATIONS.md",
 		"docs/qualification/LDAP_ACTIVE_DIRECTORY.md",
@@ -151,6 +152,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/adr/0113-governed-administration-and-identity-profiles.md",
 		"docs/adr/0114-local-evaluation-identity-bootstrap-foundation.md",
 		"docs/adr/0115-explicit-local-browser-identity-composition.md",
+		"docs/adr/0116-local-administrator-lifecycle-core.md",
 		"docs/schema/pqcscan-web-config.schema.json",
 		"web/package.json",
 		"web/package-lock.json",
@@ -176,6 +178,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"internal/webaccess/local_form.go",
 		"internal/webbff/local_handler.go",
 		"internal/storage/postgres/local_password.go",
+		"internal/storage/postgres/migrations/030_local_identity_lifecycle.sql",
 		"internal/storage/postgres/migrations/029_local_evaluation_identity.sql",
 		"internal/webapp/static.go",
 		"internal/webgovernance/static.go",
@@ -380,8 +383,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-043C1A/B` locally qualify",
-		"**Immediate next slice:** build `PQC-043C1C`",
+		"**Current development edge:** `PQC-043C1C1` locally qualifies",
+		"**Immediate next slice:** build `PQC-043C1C2`",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
@@ -390,9 +393,9 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	openAPI := readFile(t, root, "docs/openapi/dashboard-bff.openapi.json")
 	requireText(t, "docs/openapi/dashboard-bff.openapi.json", openAPI, `"version": "`+version+`"`)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V81.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V81.html", architecture,
-		"PQCScan Current Architecture V81", "Corrected browser form flow", "PQC-043C1A/B locally qualified", "PQC-043C1C",
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V82.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V82.html", architecture,
+		"PQCScan Current Architecture V82", "Lifecycle authority flow", "C1C1 locally qualified", "PQC-043C1C2",
 		"Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
@@ -445,8 +448,8 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"PQC-047A2 evaluation pqcscan-web TLS/OIDC/PKCE/PostgreSQL",
 		"PQC-047B separately authorized six-operation BFF",
 		"ADR 0113 and Administration Architecture define platform-versus-organization scope",
-		"PQC-043C1A/B and ADRs 0114/0115 locally qualify evaluation-only multi-admin provisioning",
-		"Build PQC-043C1C recovery/password/disable/add-remove/last-admin lifecycle",
+		"PQC-043C1A/B/C1 and ADRs 0114–0116 locally qualify evaluation multi-admin activation/login",
+		"Build PQC-043C1C2 browser password/recovery and C1C3 governed administrator UI",
 		"Build and qualify production OIDC/SAML plus strict LDAP/Active Directory identity",
 		`[&quot;ArrowRight&quot;, &quot;ArrowLeft&quot;, &quot;Home&quot;, &quot;End&quot;]`,
 	)
@@ -464,7 +467,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V81.html",
+			"CURRENT_ARCHITECTURE_V82.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -497,6 +500,9 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 		"PQC-043C1A — Bootstrap, verifier and persistence foundation",
 		"PQC-043C1B — Browser activation/login and session composition",
 		"PQC-043C1C — Local account lifecycle and safe recovery",
+		"PQC-043C1C1 — Lifecycle persistence and operator core",
+		"PQC-043C1C2 — Browser password change and recovery",
+		"PQC-043C1C3 — Governed administrator management",
 		"PQC-043C2 — Production federation and directory identity",
 		"digest-pinned, isolated, disposable OpenLDAP",
 		"Samba AD-compatible SID/objectGUID/UPN/nested-group compatibility",
@@ -755,7 +761,7 @@ func TestLocalEvaluationIdentityFoundationContract(t *testing.T) {
 	operations := readFile(t, root, "docs/LOCAL_IDENTITY_OPERATIONS.md")
 	requireText(t, "docs/LOCAL_IDENTITY_OPERATIONS.md", operations,
 		"local_password_evaluation_v1", "provision-local-admin", "activation-output", "private `0600` activation files",
-		"two independently provisioned organization administrators", "TestPostgresLocalPQCScanWebLifecycle", "PQC-043C1C",
+		"two independently provisioned organization administrators", "TestPostgresLocalPQCScanWebLifecycle", "PQC-043C1C2",
 	)
 	directoryPlan := readFile(t, root, "docs/qualification/LDAP_ACTIVE_DIRECTORY.md")
 	requireText(t, "docs/qualification/LDAP_ACTIVE_DIRECTORY.md", directoryPlan,
@@ -784,7 +790,7 @@ func TestLocalEvaluationIdentityFoundationContract(t *testing.T) {
 	)
 	forbidText(t, "pqcscan-db local admin", cli, `"--password"`, `StringVar(&localAdmin.Password`)
 	makefile := readFile(t, root, "Makefile")
-	requireText(t, "Makefile", makefile, "PostgresLocalEvaluationIdentityLifecycle", "PostgresLocalAdminProvisioningCLI")
+	requireText(t, "Makefile", makefile, "PostgresLocalEvaluationIdentityLifecycle", "PostgresLocalAccountLifecycleCore", "PostgresLocalAdminProvisioningCLI")
 	catalog := readFile(t, root, "internal/cryptoagility/catalog.go")
 	requireText(t, "crypto agility catalog", catalog,
 		`ID: "local-password-verification"`, "argon2id-rfc9106-evaluation-v1", "ARGON2ID", "RFC 9106",
@@ -828,6 +834,45 @@ func TestLocalBrowserIdentityCompositionContract(t *testing.T) {
 	requireText(t, "Current Architecture V81", architecture,
 		"Architecture status legend", "Green border", "Yellow border", "Gray border",
 		"Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture", "PQC-043C1C",
+	)
+}
+
+func TestLocalAdministratorLifecycleCoreContract(t *testing.T) {
+	root := repositoryRoot(t)
+	adr := readFile(t, root, "docs/adr/0116-local-administrator-lifecycle-core.md")
+	requireText(t, "ADR 0116", adr,
+		"Local administrator lifecycle core", "Deliberate C1C decomposition", "Versioned lifecycle states",
+		"One-use recovery authority", "Password change", "Final-active-administrator protection",
+		"Recovery initiation is not exposed", "REMOVED", "column-level UPDATE only",
+	)
+	migration := readFile(t, root, "internal/storage/postgres/migrations/030_local_identity_lifecycle.sql")
+	requireText(t, "migration 030", migration,
+		"lifecycle_version", "RECOVERY_PENDING", "REMOVED", "local-recovery", "recovery_failures BETWEEN 0 AND 10",
+		"GRANT UPDATE (revocation_version)", "verifier_digest IS NULL", "removed_at",
+	)
+	forbidText(t, "migration 030", strings.ToLower(migration), "recovery_bearer", "plaintext_password", "password_body", "token_value")
+	core := readFile(t, root, "internal/identityprovider/localpassword/types.go") + readFile(t, root, "internal/identityprovider/localpassword/provider.go") +
+		readFile(t, root, "internal/storage/postgres/local_password.go")
+	requireText(t, "local lifecycle core", core,
+		"RecoveryProvisionRequest", "PasswordChangeRequest", "LifecycleDisable", "LifecycleRemove", "AccountStatus",
+		"BeginRecovery", "CompleteRecovery", "ChangePassword", "ApplyLifecycle", "lockActiveLocalAdministrators",
+		"credential_version=credential_version+1", "revocation_version=revocation_version+1", "final active administrator",
+	)
+	cli := readFile(t, root, "cmd/pqcscan-db/main.go")
+	requireText(t, "local lifecycle CLI", cli,
+		"local-admin-status", "disable-local-admin", "remove-local-admin", "expected-version",
+		"Local evaluation administrator lifecycle update completed",
+	)
+	forbidText(t, "local lifecycle CLI", cli, "begin-local-admin-recovery", `"--password"`)
+	tests := readFile(t, root, "internal/storage/postgres/local_password_integration_test.go") + readFile(t, root, "cmd/pqcscan-db/postgres_integration_test.go")
+	requireText(t, "local lifecycle tests", tests,
+		"TestPostgresLocalAccountLifecycleCore", "recovery replay", "disabled account session remains valid",
+		"concurrent disable winners", "removed verifier rows", "final administrator disable",
+	)
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V82.html")
+	requireText(t, "Current Architecture V82", architecture,
+		"Architecture status legend", "Green border", "Yellow border", "Gray border",
+		"Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture", "PQC-043C1C2",
 	)
 }
 
@@ -1093,10 +1138,10 @@ func TestAWSKMSGitHubAppSigningDocumentationContract(t *testing.T) {
 	)
 	frontendArchitecture := readFile(t, root, "docs/PQCSCAN_FRONTEND_ARCHITECTURE.html")
 	requireText(t, "docs/PQCSCAN_FRONTEND_ARCHITECTURE.html", frontendArchitecture,
-		"PQCScan frontend architecture", "ADRs 0104–0115 accepted", "End-to-end browser data flow", "Governed administration architecture",
+		"PQCScan frontend architecture", "ADRs 0104–0116 accepted", "End-to-end browser data flow", "Governed administration architecture",
 		"Architecture status legend", "Legend colors describe architecture implementation status, not RED/YELLOW/GREEN cryptographic posture",
 		"Gateway-neutral deployment contract", "Identity, session and token custody", "Replaceable module structure",
-		"One codebase, multiple deployment profiles", "PQC-047B locally qualified", "PQC-043C1A/B locally qualified", "No AI-provider dependency",
+		"One codebase, multiple deployment profiles", "PQC-047B locally qualified", "PQC-043C1A/B/C1 locally qualified", "No AI-provider dependency",
 	)
 	if strings.Contains(strings.ToLower(frontendArchitecture), "production ready") {
 		t.Error("frontend architecture must not overclaim production readiness")

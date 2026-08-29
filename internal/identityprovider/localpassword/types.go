@@ -41,6 +41,8 @@ const (
 	AccountPendingActivation AccountState = "PENDING_ACTIVATION"
 	AccountActive            AccountState = "ACTIVE"
 	AccountDisabled          AccountState = "DISABLED"
+	AccountRecoveryPending   AccountState = "RECOVERY_PENDING"
+	AccountRemoved           AccountState = "REMOVED"
 )
 
 var (
@@ -110,13 +112,16 @@ type Principal struct {
 	Roles              []webaccess.Role
 	RevocationVersion  uint64
 	CredentialVersion  uint64
+	LifecycleVersion   uint64
 	State              AccountState
 }
 
 func ValidatePrincipal(principal Principal) error {
 	if !accountIDPattern.MatchString(principal.AccountID) || !usernamePattern.MatchString(principal.Username) ||
 		strings.ToLower(principal.Username) != principal.Username || principal.CredentialVersion > 1<<62 || principal.RevocationVersion == 0 ||
-		(principal.State != AccountPendingActivation && principal.State != AccountActive && principal.State != AccountDisabled) ||
+		principal.LifecycleVersion == 0 ||
+		(principal.State != AccountPendingActivation && principal.State != AccountActive && principal.State != AccountDisabled &&
+			principal.State != AccountRecoveryPending && principal.State != AccountRemoved) ||
 		webaccess.ValidateRoles(principal.Roles) != nil {
 		return webaccess.ErrInvalidContract
 	}
@@ -128,7 +133,7 @@ func ValidatePrincipal(principal Principal) error {
 	if principal.State == AccountPendingActivation && principal.CredentialVersion != 0 {
 		return webaccess.ErrInvalidContract
 	}
-	if principal.State == AccountActive && principal.CredentialVersion == 0 {
+	if (principal.State == AccountActive || principal.State == AccountDisabled || principal.State == AccountRecoveryPending || principal.State == AccountRemoved) && principal.CredentialVersion == 0 {
 		return webaccess.ErrInvalidContract
 	}
 	if principal.State == AccountDisabled && principal.CredentialVersion == 0 {
@@ -194,6 +199,96 @@ type AuthenticationResult struct {
 	Strength         webaccess.AuthenticationStrength
 }
 
+type RecoveryProvisionRequest struct {
+	SchemaVersion            string
+	OrganizationID           string
+	AccountID                string
+	ExpectedLifecycleVersion uint64
+	RecoveryDigest           webaccess.CorrelationDigest
+	RequestedAt              time.Time
+	RecoveryExpiresAt        time.Time
+}
+
+func ValidateRecoveryProvisionRequest(request RecoveryProvisionRequest) error {
+	if request.SchemaVersion != SchemaVersion || !accountIDPattern.MatchString(request.AccountID) || request.ExpectedLifecycleVersion == 0 ||
+		request.RecoveryDigest.Purpose != webaccess.PurposeLocalRecovery || webaccess.ValidateCorrelationDigest(request.RecoveryDigest) != nil ||
+		request.RequestedAt.IsZero() || request.RequestedAt.Location() != time.UTC || request.RecoveryExpiresAt.IsZero() ||
+		request.RecoveryExpiresAt.Location() != time.UTC || !request.RecoveryExpiresAt.After(request.RequestedAt) ||
+		request.RecoveryExpiresAt.Sub(request.RequestedAt) > ActivationTTL || webaccess.ValidateOrganizationID(request.OrganizationID) != nil {
+		return webaccess.ErrInvalidContract
+	}
+	return nil
+}
+
+type RecoveryRequest struct {
+	SchemaVersion  string
+	OrganizationID string
+	Username       string
+	Recovery       webaccess.OpaqueValue
+	NewPassword    *Password
+	RequestedAt    time.Time
+}
+
+type PasswordChangeRequest struct {
+	SchemaVersion             string
+	OrganizationID            string
+	AccountID                 string
+	Username                  string
+	ApplicationSubject        string
+	CurrentPassword           *Password
+	NewPassword               *Password
+	SourceDigest              string
+	ExpectedCredentialVersion uint64
+	ExpectedLifecycleVersion  uint64
+	RequestedAt               time.Time
+}
+
+type LifecycleAction string
+
+const (
+	LifecycleDisable LifecycleAction = "DISABLE"
+	LifecycleRemove  LifecycleAction = "REMOVE"
+)
+
+type LifecycleRequest struct {
+	SchemaVersion            string
+	OrganizationID           string
+	AccountID                string
+	ExpectedLifecycleVersion uint64
+	Action                   LifecycleAction
+	ActorID                  string
+	RequestedAt              time.Time
+}
+
+func ValidateLifecycleRequest(request LifecycleRequest) error {
+	if request.SchemaVersion != SchemaVersion || webaccess.ValidateOrganizationID(request.OrganizationID) != nil ||
+		!accountIDPattern.MatchString(request.AccountID) || request.ExpectedLifecycleVersion == 0 ||
+		(request.Action != LifecycleDisable && request.Action != LifecycleRemove) || !accountIDPattern.MatchString(request.ActorID) ||
+		request.RequestedAt.IsZero() || request.RequestedAt.Location() != time.UTC {
+		return webaccess.ErrInvalidContract
+	}
+	return nil
+}
+
+type AccountStatus struct {
+	OrganizationID     string       `json:"organization_id"`
+	AccountID          string       `json:"account_id"`
+	Username           string       `json:"username"`
+	ApplicationSubject string       `json:"application_subject"`
+	State              AccountState `json:"state"`
+	CredentialVersion  uint64       `json:"credential_version"`
+	LifecycleVersion   uint64       `json:"lifecycle_version"`
+	RevocationVersion  uint64       `json:"revocation_version"`
+}
+
+func ValidateAccountStatus(status AccountStatus) error {
+	principal := Principal{OrganizationID: status.OrganizationID, AccountID: status.AccountID, Username: status.Username,
+		ApplicationSubject: status.ApplicationSubject, Roles: []webaccess.Role{webaccess.RoleOrganizationAdministrator},
+		RevocationVersion: status.RevocationVersion, CredentialVersion: status.CredentialVersion,
+		LifecycleVersion: status.LifecycleVersion, State: status.State}
+	return ValidatePrincipal(principal)
+}
+
 func ValidateAuthenticationResult(result AuthenticationResult) error {
 	if webaccess.ValidateGovernedPrincipal(result.Principal) != nil || result.ProviderID != AdapterName ||
 		webaccess.ValidateCustodyReference(result.CustodyReference) != nil || result.AuthenticatedAt.IsZero() ||
@@ -209,6 +304,11 @@ type Store interface {
 	Authenticate(context.Context, AuthenticationRequest, VerifierRecord, func(VerifierRecord) bool) (Principal, error)
 	ResolveSession(context.Context, string, string) (webaccess.GovernedPrincipal, error)
 	ValidateSession(context.Context, webaccess.CustodyAuthority, webaccess.CustodyReference) error
+	BeginRecovery(context.Context, RecoveryProvisionRequest) (Principal, error)
+	CompleteRecovery(context.Context, RecoveryRequest, VerifierRecord) (Principal, error)
+	ChangePassword(context.Context, PasswordChangeRequest, VerifierRecord, VerifierRecord, func(VerifierRecord) bool, func(VerifierRecord) bool) (Principal, error)
+	ApplyLifecycle(context.Context, LifecycleRequest) (Principal, error)
+	AccountStatus(context.Context, string, string) (AccountStatus, error)
 }
 
 func NormalizeUsername(value string) (string, error) {

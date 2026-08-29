@@ -53,13 +53,43 @@ func (*fakeStore) ValidateSession(context.Context, webaccess.CustodyAuthority, w
 	return nil
 }
 
+func (store *fakeStore) BeginRecovery(context.Context, RecoveryProvisionRequest) (Principal, error) {
+	return store.principal.value.DefensiveCopy(), nil
+}
+
+func (store *fakeStore) CompleteRecovery(context.Context, RecoveryRequest, VerifierRecord) (Principal, error) {
+	return store.principal.value.DefensiveCopy(), nil
+}
+
+func (store *fakeStore) ChangePassword(_ context.Context, _ PasswordChangeRequest, _, _ VerifierRecord,
+	verifyCurrent, _ func(VerifierRecord) bool) (Principal, error) {
+	password, _ := NewPassword([]byte("correct horse battery staple 2026"))
+	record, _ := newVerifier().create(password, "admin.one")
+	password.Destroy()
+	if !verifyCurrent(record) {
+		return Principal{}, webaccess.ErrUnauthenticated
+	}
+	return store.principal.value.DefensiveCopy(), nil
+}
+
+func (store *fakeStore) ApplyLifecycle(context.Context, LifecycleRequest) (Principal, error) {
+	return store.principal.value.DefensiveCopy(), nil
+}
+
+func (store *fakeStore) AccountStatus(context.Context, string, string) (AccountStatus, error) {
+	value := store.principal.value
+	return AccountStatus{OrganizationID: value.OrganizationID, AccountID: value.AccountID, Username: value.Username,
+		ApplicationSubject: value.ApplicationSubject, State: value.State, CredentialVersion: value.CredentialVersion,
+		LifecycleVersion: value.LifecycleVersion, RevocationVersion: value.RevocationVersion}, nil
+}
+
 func TestProviderAuthenticatesAndActivatesWithoutProductionFallback(t *testing.T) {
 	if _, err := New(webaccess.ModeProduction, &fakeStore{}); !errors.Is(err, webaccess.ErrUnavailable) {
 		t.Fatalf("production error=%v", err)
 	}
 	now := time.Date(2026, 8, 28, 18, 0, 0, 0, time.UTC)
 	principal := Principal{OrganizationID: "org-001", AccountID: "account-001", Username: "admin.one", ApplicationSubject: "admin-001",
-		Roles: []webaccess.Role{webaccess.RoleOrganizationAdministrator}, RevocationVersion: 1, CredentialVersion: 1, State: AccountActive}
+		Roles: []webaccess.Role{webaccess.RoleOrganizationAdministrator}, RevocationVersion: 1, CredentialVersion: 1, LifecycleVersion: 2, State: AccountActive}
 	store := &fakeStore{principal: localpasswordPrincipalFixture{value: principal}}
 	provider, err := New(webaccess.ModeEvaluation, store)
 	if err != nil || provider.Descriptor().Class != webaccess.ClassEvaluation {

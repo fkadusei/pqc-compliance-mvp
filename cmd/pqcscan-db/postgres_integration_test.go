@@ -6,6 +6,8 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -13,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/example/pqcscan/internal/identityprovider/localpassword"
 	"github.com/example/pqcscan/internal/storage/postgres"
 	"github.com/example/pqcscan/internal/webaccess"
 	_ "github.com/jackc/pgx/v5/stdlib"
@@ -98,6 +101,50 @@ func TestPostgresLocalAdminProvisioningCLI(t *testing.T) {
 	}
 	if strings.Contains(stored, token) || strings.Contains(stored, reissuedToken) {
 		t.Fatal("activation bearer persisted")
+	}
+	provider, _ := localpassword.New(webaccess.ModeEvaluation, store)
+	reissuedValue, _ := webaccess.ParseOpaqueValue(reissuedToken)
+	firstPassword, _ := localpassword.NewPassword([]byte("cli-first-lifecycle-password-2026"))
+	if _, err := provider.Activate(ctx, localpassword.ActivationRequest{SchemaVersion: localpassword.SchemaVersion,
+		OrganizationID: organizationID, Username: "admin.one", Activation: reissuedValue, NewPassword: firstPassword,
+		RequestedAt: time.Now().UTC().Truncate(time.Microsecond)}); err != nil {
+		t.Fatal(err)
+	}
+	firstPassword.Destroy()
+	secondBody, _ := os.ReadFile(secondPath)
+	secondValue, _ := webaccess.ParseOpaqueValue(strings.TrimSpace(string(secondBody)))
+	secondPassword, _ := localpassword.NewPassword([]byte("cli-second-lifecycle-password-2026"))
+	if _, err := provider.Activate(ctx, localpassword.ActivationRequest{SchemaVersion: localpassword.SchemaVersion,
+		OrganizationID: organizationID, Username: "admin.two", Activation: secondValue, NewPassword: secondPassword,
+		RequestedAt: time.Now().UTC().Add(time.Second).Truncate(time.Microsecond)}); err != nil {
+		t.Fatal(err)
+	}
+	secondPassword.Destroy()
+	output.Reset()
+	if err := run(ctx, []string{"local-admin-status", "--organization-id", organizationID, "--account-id", organizationID + "-admin-one"}, &output); err != nil {
+		t.Fatal(err)
+	}
+	var firstStatus localpassword.AccountStatus
+	if json.Unmarshal(output.Bytes(), &firstStatus) != nil || firstStatus.State != localpassword.AccountActive || firstStatus.LifecycleVersion != 2 {
+		t.Fatalf("first status=%+v output=%q", firstStatus, output.String())
+	}
+	output.Reset()
+	if err := run(ctx, []string{"disable-local-admin", "--organization-id", organizationID, "--account-id", firstStatus.AccountID,
+		"--expected-version", "2"}, &output); err != nil || strings.Contains(output.String(), organizationID) {
+		t.Fatalf("disable output=%q error=%v", output.String(), err)
+	}
+	if err := run(ctx, []string{"disable-local-admin", "--organization-id", organizationID, "--account-id", organizationID + "-admin-two",
+		"--expected-version", "2"}, &output); !errors.Is(err, postgres.ErrConflict) {
+		t.Fatalf("final administrator disable error=%v", err)
+	}
+	output.Reset()
+	if err := run(ctx, []string{"remove-local-admin", "--organization-id", organizationID, "--account-id", firstStatus.AccountID,
+		"--expected-version", "3"}, &output); err != nil {
+		t.Fatal(err)
+	}
+	status, err := provider.AccountStatus(ctx, organizationID, firstStatus.AccountID)
+	if err != nil || status.State != localpassword.AccountRemoved || status.LifecycleVersion != 4 {
+		t.Fatalf("removed status=%+v error=%v", status, err)
 	}
 }
 

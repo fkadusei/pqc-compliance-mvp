@@ -20,6 +20,34 @@ func TestMigrationCatalogIsOrderedAndChecksummed(t *testing.T) {
 	}
 }
 
+func TestLocalIdentityLifecycleMigrationIsVersionedTenantScopedAndSecretFree(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body string
+	for _, migration := range migrations {
+		if migration.version == "030_local_identity_lifecycle.sql" {
+			body = migration.body
+			break
+		}
+	}
+	if body == "" {
+		t.Fatal("local identity lifecycle migration is missing")
+	}
+	for _, fragment := range []string{"lifecycle_version", "RECOVERY_PENDING", "REMOVED", "recovery_digest", "local-recovery",
+		"recovery_failures BETWEEN 0 AND 10", "GRANT UPDATE (revocation_version)", "removed_at", "verifier_digest IS NULL"} {
+		if !strings.Contains(body, fragment) {
+			t.Errorf("local lifecycle migration is missing %q", fragment)
+		}
+	}
+	for _, forbidden := range []string{"recovery_bearer", "password_body", "plaintext_password", "token_value"} {
+		if strings.Contains(body, forbidden) {
+			t.Errorf("local lifecycle migration contains forbidden field %q", forbidden)
+		}
+	}
+}
+
 func TestInitialMigrationEnforcesTenantAndAcceptanceBoundaries(t *testing.T) {
 	migrations, err := loadMigrations()
 	if err != nil {

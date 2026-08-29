@@ -2,7 +2,7 @@
 
 ## Current boundary
 
-Source version 0.53.1 builds `PQC-043C1A/B`: one-use local administrator provisioning, Argon2id activation/authentication, forced-RLS persistence and explicit TLS browser composition. It remains evaluation-only and cannot be selected in production mode.
+Source version 0.54.0 builds `PQC-043C1A/B/C1`: one-use local administrator provisioning, Argon2id activation/authentication, forced-RLS persistence, explicit TLS browser composition and the versioned account-lifecycle core. It remains evaluation-only and cannot be selected in production mode.
 
 The selected deployment profile owns the routes. `local_password_evaluation_v1` serves `/auth/local/activate` and `/auth/login`; `oidc_authorization_code_pkce_v1` retains the OIDC redirect/callback path. They never fall back to or combine with one another.
 
@@ -35,6 +35,38 @@ The activation file is a short-lived bearer secret. Do not print, commit, attach
 Provision another administrator by repeating the command with distinct account, username, subject and output file values. The initial administrator is not a permanent root account.
 
 If a pending activation expires or its file is lost, repeat the exact same account/username/subject command with a different new output path. This atomically replaces only pending activation authority and invalidates the earlier bearer. An active account or changed identity mapping conflicts rather than being overwritten.
+
+## Operator lifecycle commands
+
+Read safe current state and versions before any mutation:
+
+```bash
+./bin/pqcscan-db local-admin-status \
+  --organization-id example-org \
+  --account-id local-admin-001
+```
+
+The JSON contains identifiers, state and credential/lifecycle/revocation versions, never a verifier, token or password. Disable requires the exact returned lifecycle version:
+
+```bash
+./bin/pqcscan-db disable-local-admin \
+  --organization-id example-org \
+  --account-id local-admin-001 \
+  --expected-version 2
+```
+
+Terminal removal uses the current version after disable:
+
+```bash
+./bin/pqcscan-db remove-local-admin \
+  --organization-id example-org \
+  --account-id local-admin-001 \
+  --expected-version 3
+```
+
+Disable and removal immediately invalidate sessions through state plus credential/revocation-version changes. Removal erases verifier material and cannot be reversed. Both commands reject stale versions and the final active administrator. Keep at least two active local administrators before exercising either operation.
+
+Recovery and password-change provider/store contracts are built and tested, but recovery initiation is deliberately not exposed by CLI until `PQC-043C1C2` provides the browser completion route. Do not edit PostgreSQL to invoke recovery.
 
 ## Configure the local web profile
 
@@ -73,9 +105,9 @@ The focused lifecycle proves:
 
 ## Limitations and next step
 
-- No password change, account disable, administrator add/remove UI or last-admin guard is built.
+- Password-change/recovery core, operator disable/removal and final-admin guard are built; browser password/recovery and administrator-management UI are not.
 - No MFA, LDAP/AD, OIDC production identity or break-glass path is built.
 - Local password cannot be selected in production.
 - The initial server-rendered form is functional and security-bounded; final React/design-system styling remains separate work.
 
-Next, `PQC-043C1C` adds password change, account disablement, post-activation recovery, administrator add/remove, final-active-administrator protection and exact session invalidation.
+Next, `PQC-043C1C2` adds current-password change and one-use recovery browser flows; `PQC-043C1C3` adds governed administrator-management operations and UI.

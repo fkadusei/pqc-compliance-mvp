@@ -200,3 +200,208 @@ func TestPostgresLocalEvaluationIdentityLifecycle(t *testing.T) {
 		t.Fatalf("active administrators=%d error=%v", activeAdmins, err)
 	}
 }
+
+func TestPostgresLocalAccountLifecycleCore(t *testing.T) {
+	adminDSN := strings.TrimSpace(os.Getenv("PQC_POSTGRES_ADMIN_TEST_DSN"))
+	appDSN := strings.TrimSpace(os.Getenv("PQC_POSTGRES_APP_TEST_DSN"))
+	if adminDSN == "" || appDSN == "" {
+		t.Skip("set PostgreSQL integration DSNs")
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
+	defer cancel()
+	adminDB := openIntegrationDB(t, ctx, adminDSN)
+	defer adminDB.Close()
+	if err := ApplyMigrations(ctx, adminDB); err != nil {
+		t.Fatal(err)
+	}
+	appDB := openIntegrationDB(t, ctx, appDSN)
+	defer appDB.Close()
+	store, _ := New(appDB)
+	provider, _ := localpassword.New(webaccess.ModeEvaluation, store)
+	organizationID, _ := randomID("local-life-")
+	defer cleanupIntegrationOrganization(t, adminDB, organizationID)
+	if err := store.UpsertOrganization(ctx, Organization{ID: organizationID, Name: "Local Lifecycle Integration"}); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	activate := func(accountID, username, subject, passwordText string, offset time.Duration) localpassword.AuthenticationResult {
+		activation, digest, _ := webaccess.IssueCorrelation(webaccess.PurposeLocalActivation)
+		request := localpassword.ProvisionRequest{SchemaVersion: localpassword.SchemaVersion, OrganizationID: organizationID,
+			AccountID: accountID, Username: username, ApplicationSubject: subject,
+			Roles: []webaccess.Role{webaccess.RoleOrganizationAdministrator}, ActivationDigest: digest,
+			RequestedAt: now.Add(offset), ActivationExpiresAt: now.Add(offset + localpassword.ActivationTTL)}
+		if _, err := provider.Provision(ctx, request); err != nil {
+			t.Fatal(err)
+		}
+		password, _ := localpassword.NewPassword([]byte(passwordText))
+		defer password.Destroy()
+		result, err := provider.Activate(ctx, localpassword.ActivationRequest{SchemaVersion: localpassword.SchemaVersion,
+			OrganizationID: organizationID, Username: username, Activation: activation, NewPassword: password,
+			RequestedAt: now.Add(offset + time.Second)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return result
+	}
+	accountOne := organizationID + "-one"
+	accountTwo := organizationID + "-two"
+	passwordOne := "lifecycle-first-password-canary-2026"
+	passwordTwo := "lifecycle-second-password-canary-2026"
+	resultOne := activate(accountOne, "admin.one", "admin-one", passwordOne, 0)
+	_ = activate(accountTwo, "admin.two", "admin-two", passwordTwo, 2*time.Second)
+	statusOne, err := provider.AccountStatus(ctx, organizationID, accountOne)
+	if err != nil || statusOne.State != localpassword.AccountActive || statusOne.CredentialVersion != 1 || statusOne.LifecycleVersion != 2 {
+		t.Fatalf("initial status=%+v error=%v", statusOne, err)
+	}
+	_, sessionDigest, _ := webaccess.IssueCorrelation(webaccess.PurposeSession)
+	authority := webaccess.CustodyAuthority{OrganizationID: organizationID, SessionKey: sessionDigest, ProviderID: localpassword.AdapterName}
+	if err := provider.ValidateSession(ctx, authority, resultOne.CustodyReference); err != nil {
+		t.Fatal(err)
+	}
+	source, _ := localpassword.DigestLoginSource(netip.MustParseAddr("127.0.0.8"))
+	reuseCurrent, _ := localpassword.NewPassword([]byte(passwordOne))
+	reuseNext, _ := localpassword.NewPassword([]byte(passwordOne))
+	if _, err := provider.ChangePassword(ctx, localpassword.PasswordChangeRequest{SchemaVersion: localpassword.SchemaVersion,
+		OrganizationID: organizationID, AccountID: accountOne, Username: "admin.one", ApplicationSubject: "admin-one",
+		CurrentPassword: reuseCurrent, NewPassword: reuseNext, SourceDigest: source,
+		ExpectedCredentialVersion: 1, ExpectedLifecycleVersion: 2, RequestedAt: now.Add(4500 * time.Millisecond)}); !errors.Is(err, webaccess.ErrUnauthenticated) {
+		t.Fatalf("password reuse error=%v", err)
+	}
+	reuseCurrent.Destroy()
+	reuseNext.Destroy()
+	currentPassword, _ := localpassword.NewPassword([]byte(passwordOne))
+	changedPasswordText := "changed-local-password-canary-2026"
+	changedPassword, _ := localpassword.NewPassword([]byte(changedPasswordText))
+	changed, err := provider.ChangePassword(ctx, localpassword.PasswordChangeRequest{SchemaVersion: localpassword.SchemaVersion,
+		OrganizationID: organizationID, AccountID: accountOne, Username: "admin.one", ApplicationSubject: "admin-one",
+		CurrentPassword: currentPassword, NewPassword: changedPassword, SourceDigest: source,
+		ExpectedCredentialVersion: 1, ExpectedLifecycleVersion: 2, RequestedAt: now.Add(5 * time.Second)})
+	currentPassword.Destroy()
+	changedPassword.Destroy()
+	if err != nil || changed.CustodyReference.Version != 2 {
+		t.Fatalf("changed=%+v error=%v", changed, err)
+	}
+	if err := provider.ValidateSession(ctx, authority, resultOne.CustodyReference); !errors.Is(err, webaccess.ErrUnauthenticated) {
+		t.Fatalf("old password session remains valid: %v", err)
+	}
+
+	recovery, recoveryDigest, _ := webaccess.IssueCorrelation(webaccess.PurposeLocalRecovery)
+	recoveryPrincipal, err := provider.BeginRecovery(ctx, localpassword.RecoveryProvisionRequest{SchemaVersion: localpassword.SchemaVersion,
+		OrganizationID: organizationID, AccountID: accountOne, ExpectedLifecycleVersion: 3, RecoveryDigest: recoveryDigest,
+		RequestedAt: now.Add(6 * time.Second), RecoveryExpiresAt: now.Add(6*time.Second + localpassword.ActivationTTL)})
+	if err != nil || recoveryPrincipal.State != localpassword.AccountRecoveryPending || recoveryPrincipal.RevocationVersion != 3 {
+		t.Fatalf("recovery principal=%+v error=%v", recoveryPrincipal, err)
+	}
+	wrongRecovery, _, _ := webaccess.IssueCorrelation(webaccess.PurposeLocalRecovery)
+	recoveryPasswordText := "recovered-local-password-canary-2026"
+	wrongRecoveryPassword, _ := localpassword.NewPassword([]byte(recoveryPasswordText))
+	if _, err := provider.CompleteRecovery(ctx, localpassword.RecoveryRequest{SchemaVersion: localpassword.SchemaVersion,
+		OrganizationID: organizationID, Username: "admin.one", Recovery: wrongRecovery, NewPassword: wrongRecoveryPassword,
+		RequestedAt: now.Add(7 * time.Second)}); !errors.Is(err, webaccess.ErrUnauthenticated) {
+		t.Fatalf("wrong recovery error=%v", err)
+	}
+	wrongRecoveryPassword.Destroy()
+	recoveryPassword, _ := localpassword.NewPassword([]byte(recoveryPasswordText))
+	recovered, err := provider.CompleteRecovery(ctx, localpassword.RecoveryRequest{SchemaVersion: localpassword.SchemaVersion,
+		OrganizationID: organizationID, Username: "admin.one", Recovery: recovery, NewPassword: recoveryPassword,
+		RequestedAt: now.Add(8 * time.Second)})
+	recoveryPassword.Destroy()
+	if err != nil || recovered.CustodyReference.Version != 3 {
+		t.Fatalf("recovered=%+v error=%v", recovered, err)
+	}
+	replayRecoveryPassword, _ := localpassword.NewPassword([]byte("recovery-replay-password-canary-2026"))
+	if _, err := provider.CompleteRecovery(ctx, localpassword.RecoveryRequest{SchemaVersion: localpassword.SchemaVersion,
+		OrganizationID: organizationID, Username: "admin.one", Recovery: recovery, NewPassword: replayRecoveryPassword,
+		RequestedAt: now.Add(8500 * time.Millisecond)}); !errors.Is(err, webaccess.ErrUnauthenticated) {
+		t.Fatalf("recovery replay error=%v", err)
+	}
+	replayRecoveryPassword.Destroy()
+	statusOne, _ = provider.AccountStatus(ctx, organizationID, accountOne)
+	if statusOne.State != localpassword.AccountActive || statusOne.LifecycleVersion != 5 || statusOne.RevocationVersion != 3 {
+		t.Fatalf("recovered status=%+v", statusOne)
+	}
+
+	disabled, err := provider.ApplyLifecycle(ctx, localpassword.LifecycleRequest{SchemaVersion: localpassword.SchemaVersion,
+		OrganizationID: organizationID, AccountID: accountOne, ExpectedLifecycleVersion: 5, Action: localpassword.LifecycleDisable,
+		ActorID: "pqcscan-db", RequestedAt: now.Add(9 * time.Second)})
+	if err != nil || disabled.State != localpassword.AccountDisabled {
+		t.Fatalf("disabled=%+v error=%v", disabled, err)
+	}
+	if err := provider.ValidateSession(ctx, authority, recovered.CustodyReference); !errors.Is(err, webaccess.ErrUnauthenticated) {
+		t.Fatalf("disabled account session remains valid: %v", err)
+	}
+	statusTwo, _ := provider.AccountStatus(ctx, organizationID, accountTwo)
+	if _, err := provider.ApplyLifecycle(ctx, localpassword.LifecycleRequest{SchemaVersion: localpassword.SchemaVersion,
+		OrganizationID: organizationID, AccountID: accountTwo, ExpectedLifecycleVersion: statusTwo.LifecycleVersion,
+		Action: localpassword.LifecycleDisable, ActorID: "pqcscan-db", RequestedAt: now.Add(10 * time.Second)}); !errors.Is(err, ErrConflict) {
+		t.Fatalf("final active administrator disable error=%v", err)
+	}
+
+	recoveryTwo, recoveryDigestTwo, _ := webaccess.IssueCorrelation(webaccess.PurposeLocalRecovery)
+	started, err := provider.BeginRecovery(ctx, localpassword.RecoveryProvisionRequest{SchemaVersion: localpassword.SchemaVersion,
+		OrganizationID: organizationID, AccountID: accountOne, ExpectedLifecycleVersion: disabled.LifecycleVersion,
+		RecoveryDigest: recoveryDigestTwo, RequestedAt: now.Add(11 * time.Second), RecoveryExpiresAt: now.Add(11*time.Second + localpassword.ActivationTTL)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	secondRecoveryPassword, _ := localpassword.NewPassword([]byte("recovered-again-local-password-2026"))
+	recoveredAgain, err := provider.CompleteRecovery(ctx, localpassword.RecoveryRequest{SchemaVersion: localpassword.SchemaVersion,
+		OrganizationID: organizationID, Username: "admin.one", Recovery: recoveryTwo, NewPassword: secondRecoveryPassword,
+		RequestedAt: now.Add(12 * time.Second)})
+	secondRecoveryPassword.Destroy()
+	if err != nil || started.State != localpassword.AccountRecoveryPending || recoveredAgain.CustodyReference.Version != 5 {
+		t.Fatalf("recovered again=%+v started=%+v error=%v", recoveredAgain, started, err)
+	}
+
+	statusOne, _ = provider.AccountStatus(ctx, organizationID, accountOne)
+	statusTwo, _ = provider.AccountStatus(ctx, organizationID, accountTwo)
+	type lifecycleOutcome struct {
+		accountID string
+		value     localpassword.Principal
+		err       error
+	}
+	startRace := make(chan struct{})
+	outcomes := make(chan lifecycleOutcome, 2)
+	for _, candidate := range []localpassword.AccountStatus{statusOne, statusTwo} {
+		candidate := candidate
+		go func() {
+			<-startRace
+			value, err := provider.ApplyLifecycle(ctx, localpassword.LifecycleRequest{SchemaVersion: localpassword.SchemaVersion,
+				OrganizationID: organizationID, AccountID: candidate.AccountID, ExpectedLifecycleVersion: candidate.LifecycleVersion,
+				Action: localpassword.LifecycleDisable, ActorID: "pqcscan-db", RequestedAt: now.Add(13 * time.Second)})
+			outcomes <- lifecycleOutcome{accountID: candidate.AccountID, value: value, err: err}
+		}()
+	}
+	close(startRace)
+	var winner lifecycleOutcome
+	var winners int
+	for range 2 {
+		outcome := <-outcomes
+		if outcome.err == nil {
+			winner, winners = outcome, winners+1
+		} else if !errors.Is(outcome.err, ErrConflict) {
+			t.Fatalf("unexpected concurrent lifecycle error=%v", outcome.err)
+		}
+	}
+	if winners != 1 {
+		t.Fatalf("concurrent disable winners=%d", winners)
+	}
+	removed, err := provider.ApplyLifecycle(ctx, localpassword.LifecycleRequest{SchemaVersion: localpassword.SchemaVersion,
+		OrganizationID: organizationID, AccountID: winner.accountID, ExpectedLifecycleVersion: winner.value.LifecycleVersion,
+		Action: localpassword.LifecycleRemove, ActorID: "pqcscan-db", RequestedAt: now.Add(14 * time.Second)})
+	if err != nil || removed.State != localpassword.AccountRemoved {
+		t.Fatalf("removed=%+v error=%v", removed, err)
+	}
+	var verifierRows int
+	if err := adminDB.QueryRowContext(ctx, `SELECT count(*) FROM web_local_accounts WHERE organization_id=$1 AND account_id=$2
+		AND verifier_digest IS NOT NULL`, organizationID, winner.accountID).Scan(&verifierRows); err != nil || verifierRows != 0 {
+		t.Fatalf("removed verifier rows=%d error=%v", verifierRows, err)
+	}
+	for _, forbidden := range []string{changedPasswordText, recoveryPasswordText, recovery.Reveal(), recoveryTwo.Reveal()} {
+		var count int
+		if err := adminDB.QueryRowContext(ctx, `SELECT count(*) FROM audit_events WHERE organization_id=$1
+			AND position($2 in row_to_json(audit_events)::text)>0`, organizationID, forbidden).Scan(&count); err != nil || count != 0 {
+			t.Fatal("local lifecycle audit contains forbidden credential material")
+		}
+	}
+}

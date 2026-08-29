@@ -1,5 +1,20 @@
 # Validation Record
 
+## Version 0.54.0 local administrator lifecycle core — 2026-08-28
+
+`PQC-043C1C1`, ADR 0116 and migration 030 add the evaluation local-account lifecycle core without exposing a new browser/admin mutation surface. No password or recovery body, identity-provider fallback, production local-password selection, MFA, role mutation, generic settings endpoint or posture behavior changed.
+
+Passed focused evidence:
+
+- Migration 030 adds positive optimistic lifecycle versions, distinct purpose-labelled recovery digest/expiry/failure state, `RECOVERY_PENDING`, terminal `REMOVED`, strict state/material constraints and only column-level `revocation_version` update authority on otherwise immutable principals. Migration drift tests reject password/recovery-bearer fields and broad principal updates.
+- The real PostgreSQL lifecycle activates two administrators; changes a password with current-password verification and password-reuse denial seam; invalidates the prior credential-version session; begins recovery, immediately invalidates governance sessions, rejects a wrong token, completes once with a fresh Argon2 salt/verifier and rejects replay; disables/re-recovers an account; and verifies state/credential/lifecycle/revocation progression.
+- Two concurrent attempts to disable the two remaining active administrators produce exactly one winner. Deterministic serializable locks then reject disabling/removing the final active administrator. Terminal removal advances versions and leaves no verifier digest while retaining safe identity/audit metadata.
+- Persistence/audit canaries contain no old/new/recovery password or recovery bearer. Existing account/source throttles and generic errors remain active for current-password checks. Recovery uses the registered correlation profile under the distinct `local-recovery` purpose; removal erases all verifier and activation/recovery authority.
+- The real CLI lifecycle provisions and activates two administrators, emits safe JSON status, requires exact expected lifecycle version, disables one, denies final-admin disable, terminally removes the disabled account and returns generic mutation output without identifiers or credentials. The CLI deliberately exposes no password argument and no recovery initiation until C1C2 can complete recovery through a supported browser path.
+- Closeout gates passed: the complete serial `make postgres-test`, focused race-enabled local-provider/store/CLI tests, `make test-local`, Windows AMD64/ARM64 `make test-platform-builds`, `make test-governance`, `go vet ./...`, `go mod tidy -diff` and `git diff --check`. Frontend install/build/type/unit/Storybook/boundary checks and the production dependency audit remained green with zero findings.
+
+Known limitations: C1C2 must add current-password change and one-use recovery browser forms plus fresh-session rotation and real-browser qualification. C1C3 must add authenticated domain-specific administrator add/status/disable/remove operations, idempotency, optional two-admin approval seam, UI and future MFA step-up. This is a **locally qualified evaluation lifecycle core**, not production identity or complete account administration.
+
 ## Version 0.53.1 real-browser local-form Origin closure — 2026-08-28
 
 Manual Chrome and Safari activation exposed a browser-security defect that HTTP-client and screenshot-only gates had missed. `setSecurityHeaders` applied `Referrer-Policy: no-referrer` to the local HTML form. For non-CORS HTML form navigation, Fetch therefore serialized the POST `Origin` as `null`; the BFF correctly rejected it before PostgreSQL, leaving activation/login failure counters at zero. A protected curl request with an explicitly supplied exact Origin succeeded, isolating the difference.
