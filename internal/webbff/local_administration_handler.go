@@ -26,9 +26,13 @@ func (handler *Handler) localAdministrators(writer http.ResponseWriter, request 
 		return
 	}
 	record, principal, err := handler.authenticate(request)
-	if err != nil || handler.validateSessionCSRF(request, record) != nil || !principalHasRole(principal, webaccess.RoleOrganizationAdministrator) {
+	if err != nil || handler.validateSessionCSRF(request, record) != nil {
 		clearSessionCookies(writer)
 		writeError(writer, http.StatusUnauthorized, "unauthenticated")
+		return
+	}
+	if !principalHasRole(principal, webaccess.RoleOrganizationAdministrator) {
+		writeError(writer, http.StatusForbidden, "forbidden")
 		return
 	}
 	values, err := handler.localProvider.ListAdministrators(request.Context(), record.OrganizationID, 100)
@@ -71,9 +75,13 @@ func (handler *Handler) issueLocalAdministratorForm(writer http.ResponseWriter, 
 		return
 	}
 	record, principal, err := handler.authenticate(request)
-	if err != nil || handler.validateSessionCSRF(request, record) != nil || !principalHasRole(principal, webaccess.RoleOrganizationAdministrator) {
+	if err != nil || handler.validateSessionCSRF(request, record) != nil {
 		clearSessionCookies(writer)
 		writeError(writer, http.StatusUnauthorized, "unauthenticated")
+		return
+	}
+	if !principalHasRole(principal, webaccess.RoleOrganizationAdministrator) {
+		writeError(writer, http.StatusForbidden, "forbidden")
 		return
 	}
 	actor, err := handler.localAccountStatus(request, record, principal)
@@ -122,9 +130,13 @@ func (handler *Handler) issueLocalAdministratorForm(writer http.ResponseWriter, 
 
 func (handler *Handler) consumeLocalAdministratorMutation(writer http.ResponseWriter, request *http.Request, action localpassword.AdministratorAction, kind webaccess.LocalFormKind) {
 	record, principal, err := handler.authenticate(request)
-	if err != nil || handler.validateSessionCSRF(request, record) != nil || !principalHasRole(principal, webaccess.RoleOrganizationAdministrator) {
+	if err != nil || handler.validateSessionCSRF(request, record) != nil {
 		clearSessionCookies(writer)
 		writeError(writer, http.StatusUnauthorized, "authentication_failed")
+		return
+	}
+	if !principalHasRole(principal, webaccess.RoleOrganizationAdministrator) {
+		writeError(writer, http.StatusForbidden, "forbidden")
 		return
 	}
 	fields := []string{"account_id", "current_password", "form_token", "subject", "username"}

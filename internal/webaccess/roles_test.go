@@ -3,6 +3,7 @@ package webaccess
 import (
 	"errors"
 	"reflect"
+	"sort"
 	"testing"
 )
 
@@ -59,6 +60,26 @@ func TestRolesCannotCrossAuthorityBoundaries(t *testing.T) {
 	permission, err = AuthorizeRole(RoleSecurityAnalyst, CapabilityRelationshipRead)
 	if err != nil || permission.Scope != ScopeOrganization {
 		t.Fatalf("analyst relationship permission=%+v error=%v", permission, err)
+	}
+	permission, err = AuthorizeRole(RolePlatformOperator, CapabilityScanOperate)
+	if err != nil || permission.Scope != ScopeDeployment {
+		t.Fatalf("platform permission=%+v error=%v", permission, err)
+	}
+}
+
+func TestPlatformOperatorCannotBeCombinedWithCustomerRoles(t *testing.T) {
+	for _, roles := range [][]Role{
+		{RoleOrganizationAdministrator, RolePlatformOperator},
+		{RolePlatformOperator, RoleSecurityAnalyst},
+		{RoleAssetOwner, RolePlatformOperator},
+	} {
+		sort.Slice(roles, func(i, j int) bool { return roles[i] < roles[j] })
+		if ValidateRoles(roles) == nil {
+			t.Fatalf("mixed platform/customer roles accepted: %v", roles)
+		}
+	}
+	if ValidateRoles([]Role{RolePlatformOperator}) != nil {
+		t.Fatal("exact platform-operator role rejected")
 	}
 }
 

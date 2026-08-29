@@ -252,6 +252,16 @@ func TestPostgresLocalPQCScanWebLifecycle(t *testing.T) {
 		ActivationDigest: activationDigest, RequestedAt: now, ActivationExpiresAt: now.Add(localpassword.ActivationTTL)}); err != nil {
 		t.Fatal(err)
 	}
+	operatorActivation, operatorActivationDigest, err := webaccess.IssueCorrelation(webaccess.PurposeLocalActivation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.Provision(ctx, localpassword.ProvisionRequest{SchemaVersion: localpassword.SchemaVersion, OrganizationID: organizationID,
+		AccountID: accountID + "-platform", Username: "platform.operator", ApplicationSubject: "platform-operator",
+		Roles: []webaccess.Role{webaccess.RolePlatformOperator}, ActivationDigest: operatorActivationDigest,
+		RequestedAt: now, ActivationExpiresAt: now.Add(localpassword.ActivationTTL)}); err != nil {
+		t.Fatal(err)
+	}
 	if err := appDB.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -313,7 +323,64 @@ func TestPostgresLocalPQCScanWebLifecycle(t *testing.T) {
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 
 	origin, server, runtime := start()
-	response, err := browser.Get(origin + webbff.LocalActivationPath)
+	operatorJar, _ := cookiejar.New(nil)
+	operatorBrowser := &http.Client{Transport: browserTransport, Timeout: 10 * time.Second, Jar: operatorJar,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	response, err := operatorBrowser.Get(origin + webbff.LocalActivationPath + "?return_route=" + webbff.AdministrationReturnRoute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	operatorBody, _ := io.ReadAll(response.Body)
+	response.Body.Close()
+	operatorMatch := localWebFormToken.FindSubmatch(operatorBody)
+	if response.StatusCode != http.StatusOK || len(operatorMatch) != 2 || strings.Contains(string(operatorBody), operatorActivation.Reveal()) {
+		t.Fatalf("platform activation form status=%d body=%s", response.StatusCode, operatorBody)
+	}
+	operatorPassword := "local platform operator password 2026"
+	operatorValues := url.Values{"activation_token": {operatorActivation.Reveal()}, "form_token": {string(operatorMatch[1])},
+		"username": {"platform.operator"}, "password": {operatorPassword}}
+	operatorRequest, _ := http.NewRequest(http.MethodPost, origin+webbff.LocalActivationPath, strings.NewReader(operatorValues.Encode()))
+	operatorRequest.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	operatorRequest.Header.Set("Origin", origin)
+	operatorRequest.Header.Set("Sec-Fetch-Site", "same-origin")
+	response, err = operatorBrowser.Do(operatorRequest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusSeeOther || response.Header.Get("Location") != webbff.AdministrationPath {
+		t.Fatalf("platform activation status=%d location=%q", response.StatusCode, response.Header.Get("Location"))
+	}
+	response, err = operatorBrowser.Get(origin + webbff.AdministrationPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	operatorBody, _ = io.ReadAll(response.Body)
+	response.Body.Close()
+	if response.StatusCode != http.StatusOK || !strings.Contains(string(operatorBody), "Platform operations") ||
+		!strings.Contains(string(operatorBody), "Platform operator") || !strings.Contains(string(operatorBody), "Workers") ||
+		!strings.Contains(string(operatorBody), "Collectors") || strings.Contains(string(operatorBody), organizationID) ||
+		strings.Contains(string(operatorBody), "Organization administrators") {
+		t.Fatalf("platform administration status=%d body=%s", response.StatusCode, operatorBody)
+	}
+	response, err = operatorBrowser.Get(origin + "/v1/dashboard/portfolio-summary")
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusForbidden {
+		t.Fatalf("platform operator received customer portfolio status=%d", response.StatusCode)
+	}
+	response, err = operatorBrowser.Get(origin + webbff.LocalAdministratorsPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusForbidden {
+		t.Fatalf("platform operator reached organization administrator management status=%d", response.StatusCode)
+	}
+
+	response, err = browser.Get(origin + webbff.LocalActivationPath)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -538,7 +605,8 @@ func TestPostgresLocalPQCScanWebLifecycle(t *testing.T) {
 	}
 	browserCanaries := qualifyLocalLifecycleBrowser(t, ctx, origin, recoveryProvider, organizationID, accountID, recoveredPassword)
 	browserCanaries = append(browserCanaries, qualifyLocalAdministrationBrowser(t, ctx, origin, recoveryProvider, organizationID, browserRecoveredLocalPassword)...)
-	canaries := []string{activation.Reveal(), "correct horse battery staple", changedPassword, recovery.Reveal(), recoveredPassword}
+	canaries := []string{activation.Reveal(), operatorActivation.Reveal(), operatorPassword,
+		"correct horse battery staple", changedPassword, recovery.Reveal(), recoveredPassword}
 	canaries = append(canaries, browserCanaries...)
 	for _, canary := range canaries {
 		var persisted int

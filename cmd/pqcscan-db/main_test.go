@@ -26,7 +26,11 @@ func TestRunRejectsMissingCommandAndDSN(t *testing.T) {
 	if err := run(context.Background(), []string{"provision-local-admin", "--organization-id", "org-001"}, &bytes.Buffer{}); err == nil || !strings.Contains(err.Error(), "usage") {
 		t.Fatalf("expected incomplete-local-admin usage error, got %v", err)
 	}
+	if err := run(context.Background(), []string{"provision-local-platform-operator", "--organization-id", "org-001"}, &bytes.Buffer{}); err == nil || !strings.Contains(err.Error(), "usage") {
+		t.Fatalf("expected incomplete local platform-operator usage error, got %v", err)
+	}
 	for _, args := range [][]string{{"local-admin-status", "--organization-id", "org-001"},
+		{"local-identity-status", "--organization-id", "org-001"},
 		{"begin-local-admin-recovery", "--organization-id", "org-001", "--account-id", "admin-001", "--expected-version", "2"},
 		{"disable-local-admin", "--organization-id", "org-001", "--account-id", "admin-001"},
 		{"remove-local-admin", "--organization-id", "org-001", "--account-id", "admin-001"}} {

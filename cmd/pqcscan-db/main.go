@@ -48,8 +48,8 @@ func run(parent context.Context, args []string, output io.Writer) error {
 		if err := flags.Parse(args[1:]); err != nil || flags.NArg() != 0 || organization.ID == "" || organization.Name == "" {
 			return errors.New("usage: pqcscan-db provision-organization --id ID --name NAME")
 		}
-	case "provision-local-admin":
-		flags := flag.NewFlagSet("provision-local-admin", flag.ContinueOnError)
+	case "provision-local-admin", "provision-local-platform-operator":
+		flags := flag.NewFlagSet(command, flag.ContinueOnError)
 		flags.SetOutput(io.Discard)
 		flags.StringVar(&localAdmin.OrganizationID, "organization-id", "", "organization identifier")
 		flags.StringVar(&localAdmin.AccountID, "account-id", "", "immutable local account identifier")
@@ -58,15 +58,15 @@ func run(parent context.Context, args []string, output io.Writer) error {
 		flags.StringVar(&localAdmin.ActivationOutput, "activation-output", "", "new private absolute activation file")
 		if err := flags.Parse(args[1:]); err != nil || flags.NArg() != 0 || localAdmin.OrganizationID == "" || localAdmin.AccountID == "" ||
 			localAdmin.Username == "" || localAdmin.ApplicationSubject == "" || localAdmin.ActivationOutput == "" {
-			return localAdminUsage()
+			return localIdentityProvisionUsage(command)
 		}
-	case "local-admin-status":
-		flags := flag.NewFlagSet("local-admin-status", flag.ContinueOnError)
+	case "local-admin-status", "local-identity-status":
+		flags := flag.NewFlagSet(command, flag.ContinueOnError)
 		flags.SetOutput(io.Discard)
 		flags.StringVar(&localLifecycle.OrganizationID, "organization-id", "", "organization identifier")
 		flags.StringVar(&localLifecycle.AccountID, "account-id", "", "immutable local account identifier")
 		if err := flags.Parse(args[1:]); err != nil || flags.NArg() != 0 || localLifecycle.OrganizationID == "" || localLifecycle.AccountID == "" {
-			return localLifecycleUsage(command)
+			return localIdentityStatusUsage(command)
 		}
 	case "begin-local-admin-recovery", "disable-local-admin", "remove-local-admin":
 		flags := flag.NewFlagSet(command, flag.ContinueOnError)
@@ -118,7 +118,7 @@ func run(parent context.Context, args []string, output io.Writer) error {
 		}
 		fmt.Fprintf(output, "Organization %s is provisioned\n", organization.ID)
 		return nil
-	case "provision-local-admin":
+	case "provision-local-admin", "provision-local-platform-operator":
 		store, err := postgres.New(db)
 		if err != nil {
 			return err
@@ -127,24 +127,44 @@ func run(parent context.Context, args []string, output io.Writer) error {
 		if err != nil {
 			return err
 		}
+		role := webaccess.RoleOrganizationAdministrator
+		label := "administrator"
+		if command == "provision-local-platform-operator" {
+			role = webaccess.RolePlatformOperator
+			label = "platform operator"
+		}
 		activation, digest, err := webaccess.IssueCorrelation(webaccess.PurposeLocalActivation)
 		if err != nil {
-			return errors.New("provision local administrator: activation generation failed")
+			return fmt.Errorf("provision local %s: activation generation failed", label)
 		}
-		if err := writeActivationFile(localAdmin.ActivationOutput, activation.Reveal()); err != nil {
+		if err := writePrivateLocalCredentialFile("provision local "+label, localAdmin.ActivationOutput, activation.Reveal()); err != nil {
 			return err
 		}
 		now := time.Now().UTC().Truncate(time.Microsecond)
 		request := localpassword.ProvisionRequest{SchemaVersion: localpassword.SchemaVersion, OrganizationID: localAdmin.OrganizationID,
 			AccountID: localAdmin.AccountID, Username: strings.ToLower(localAdmin.Username), ApplicationSubject: localAdmin.ApplicationSubject,
-			Roles: []webaccess.Role{webaccess.RoleOrganizationAdministrator}, ActivationDigest: digest, RequestedAt: now,
+			Roles: []webaccess.Role{role}, ActivationDigest: digest, RequestedAt: now,
 			ActivationExpiresAt: now.Add(localpassword.ActivationTTL)}
 		if _, err := provider.Provision(ctx, request); err != nil {
 			_ = os.Remove(localAdmin.ActivationOutput)
 			return err
 		}
-		fmt.Fprintln(output, "Local evaluation administrator activation is provisioned; protect and consume the activation file before expiry")
+		if role == webaccess.RoleOrganizationAdministrator {
+			fmt.Fprintln(output, "Local evaluation administrator activation is provisioned; protect and consume the activation file before expiry")
+		} else {
+			fmt.Fprintln(output, "Local evaluation platform operator activation is provisioned; protect and consume the activation file before expiry")
+		}
 		return nil
+	case "local-identity-status":
+		store, err := postgres.New(db)
+		if err != nil {
+			return err
+		}
+		status, err := store.GetLocalIdentityStatus(ctx, localLifecycle.OrganizationID, localLifecycle.AccountID)
+		if err != nil {
+			return err
+		}
+		return json.NewEncoder(output).Encode(status)
 	case "local-admin-status", "begin-local-admin-recovery", "disable-local-admin", "remove-local-admin":
 		store, err := postgres.New(db)
 		if err != nil {
@@ -214,12 +234,16 @@ type localLifecycleOptions struct {
 }
 
 func databaseUsage() error {
-	return errors.New("usage: pqcscan-db migrate | provision-organization ... | provision-local-admin ... | local-admin-status ... | begin-local-admin-recovery ... | disable-local-admin ... | remove-local-admin ...")
+	return errors.New("usage: pqcscan-db migrate | provision-organization ... | provision-local-admin ... | provision-local-platform-operator ... | local-identity-status ... | local-admin-status ... | begin-local-admin-recovery ... | disable-local-admin ... | remove-local-admin ...")
+}
+
+func localIdentityStatusUsage(command string) error {
+	return fmt.Errorf("usage: pqcscan-db %s --organization-id ID --account-id ID", command)
 }
 
 func localLifecycleUsage(command string) error {
 	if command == "local-admin-status" {
-		return errors.New("usage: pqcscan-db local-admin-status --organization-id ID --account-id ID")
+		return localIdentityStatusUsage(command)
 	}
 	if command == "begin-local-admin-recovery" {
 		return errors.New("usage: pqcscan-db begin-local-admin-recovery --organization-id ID --account-id ID --expected-version VERSION --recovery-output ABSOLUTE_FILE")
@@ -227,8 +251,8 @@ func localLifecycleUsage(command string) error {
 	return fmt.Errorf("usage: pqcscan-db %s --organization-id ID --account-id ID --expected-version VERSION", command)
 }
 
-func localAdminUsage() error {
-	return errors.New("usage: pqcscan-db provision-local-admin --organization-id ID --account-id ID --username USER --subject SUBJECT --activation-output ABSOLUTE_FILE")
+func localIdentityProvisionUsage(command string) error {
+	return fmt.Errorf("usage: pqcscan-db %s --organization-id ID --account-id ID --username USER --subject SUBJECT --activation-output ABSOLUTE_FILE", command)
 }
 
 func writeActivationFile(path, value string) error {

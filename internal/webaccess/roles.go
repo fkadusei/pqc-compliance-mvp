@@ -33,6 +33,7 @@ type ResourceScope string
 
 const (
 	ScopeOrganization ResourceScope = "ORGANIZATION"
+	ScopeDeployment   ResourceScope = "DEPLOYMENT"
 	ScopeAssigned     ResourceScope = "ASSIGNED_ASSET"
 	ScopeMinimized    ResourceScope = "MINIMIZED"
 )
@@ -68,7 +69,7 @@ var rolePermissions = map[Role]map[Capability]ResourceScope{
 		CapabilityAssignedAssetRead: ScopeAssigned,
 	},
 	RolePlatformOperator: {
-		CapabilityScanOperate: ScopeOrganization,
+		CapabilityScanOperate: ScopeDeployment,
 	},
 	RoleExecutiveViewer: {
 		CapabilityExecutiveSummaryRead: ScopeMinimized,
@@ -88,6 +89,9 @@ func ValidateRoles(roles []Role) error {
 			return ErrInvalidContract
 		}
 		seen[role] = struct{}{}
+	}
+	if _, platform := seen[RolePlatformOperator]; platform && len(roles) != 1 {
+		return ErrInvalidContract
 	}
 	return nil
 }
@@ -142,6 +146,8 @@ func RoleMatrix() []Permission {
 
 func scopeRank(scope ResourceScope) int {
 	switch scope {
+	case ScopeDeployment:
+		return 4
 	case ScopeOrganization:
 		return 3
 	case ScopeAssigned:

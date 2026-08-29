@@ -1,5 +1,17 @@
 # Validation Record
 
+## Version 0.61.1 explicit administration scope and local platform operator — 2026-08-29
+
+`PQC-046B2A3` and ADR 0126 add explicit organization/deployment scope and role labels plus a separately provisioned evaluation platform operator. Cloud-free tests pass non-combinable platform/customer roles, the exact `DEPLOYMENT` resource scope, role-specific shell language, tenant-free platform output and organization-admin-only local administration behavior.
+
+The complete disposable Docker-PostgreSQL suite passed with migrations current. The CLI lifecycle provisions a private exact-role platform activation, returns a secret-free schema-1.0.0 identity status, activates the account and resolves only `platform-operator`. Organization administrator inventory excludes the account and admin lifecycle commands reject it. The real local PostgreSQL/TLS/BFF lifecycle activates a second browser persona through the fixed administration return route, renders Workers/Collectors and scope labels, omits organization identity and administrator management, denies both customer portfolio and organization-administrator management with explicit `403`, and retains activation/password canary absence across identity, session and audit tables.
+
+The updated reusable launcher built source 0.61.1, reconciled a distinct `platform.operator` account, wrote its activation only to a `0600` file and reached exact API/web readiness during its invocation. A separate secret-free status check confirmed schema 1.0.0, exact `platform-operator` role and `PENDING_ACTIVATION`. This tool environment reaps background children after the invoking command exits, so persistent manual browser availability is not claimed; the protected activation remains for the user-controlled launcher run/reissue.
+
+Final gates passed: `make test-governance`, `make test-local`, `make test-platform-builds` for Windows AMD64/ARM64, `make test-web-composition`, `make test-frontend`, complete `make postgres-test`, `go vet ./...`, `go mod tidy -diff` and `git diff --check`. Vet/tidy used the documented temporary `web/node_modules` rename and restored it intact. Frontend installation/audit reported zero production dependency vulnerabilities. No parser, provider, workload-certificate, signing, container or cloud adapter changed, so their live/opt-in gates were not applicable.
+
+This supports a **locally qualified evaluation-only administration identity** claim. Local password remains production-unselectable. Production OIDC/SAML/LDAP/Active Directory mappings, MFA, platform-account recovery/lifecycle, delegated support, audit-delivery health and independent production approval remain open.
+
 ## Version 0.61.0 authenticated aggregate workload freshness — 2026-08-29
 
 `PQC-046B2B2B`, ADR 0125, migration 032 and administration schema 1.2.0 add tenant-isolated successful-workload heartbeat writes plus a separately authenticated tenant-free latest-timestamp read. Cloud-free tests pass fresh/stale/unknown chronology, future/replay/substituted-label rejection, exact platform role, organization-role denial, query/body rejection, successful-only write behavior, bounded write throttling, telemetry-failure non-interference and secret/error canaries. The BFF independently recomputes the fixed ten-minute state and rejects snapshots older than 30 seconds.

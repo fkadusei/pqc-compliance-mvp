@@ -126,7 +126,9 @@ func TestAdministrationStatusRouteAndShellAreRoleScopedAndSecretFree(t *testing.
 	body, _ = io.ReadAll(response.Body)
 	response.Body.Close()
 	if response.StatusCode != http.StatusOK || !strings.Contains(string(body), "Configuration and health") ||
-		!strings.Contains(string(body), "Identity provider") || !strings.Contains(string(body), "UNKNOWN") || strings.Contains(string(body), "secret-canary") {
+		!strings.Contains(string(body), "Identity provider") || !strings.Contains(string(body), "UNKNOWN") ||
+		!strings.Contains(string(body), "Active administration scope") || !strings.Contains(string(body), "Organization administrator") ||
+		!strings.Contains(string(body), "Workers and Collectors are deployment-wide services") || strings.Contains(string(body), "secret-canary") {
 		t.Fatalf("shell status=%d body=%s", response.StatusCode, body)
 	}
 
@@ -159,6 +161,17 @@ func TestAdministrationStatusRouteAndShellAreRoleScopedAndSecretFree(t *testing.
 	if response.StatusCode != http.StatusOK || !strings.Contains(string(body), `"scope":"PLATFORM_OPERATIONS"`) ||
 		strings.Contains(string(body), "organization_id") || strings.Contains(string(body), "operator-context") {
 		t.Fatalf("platform status=%d body=%s", response.StatusCode, body)
+	}
+	operatorShellRequest, _ := http.NewRequest(http.MethodGet, operatorHarness.server.URL+AdministrationPath, nil)
+	operatorShellRequest.AddCookie(operatorSession)
+	response, _ = operatorHarness.client.Do(operatorShellRequest)
+	body, _ = io.ReadAll(response.Body)
+	response.Body.Close()
+	if response.StatusCode != http.StatusOK || !strings.Contains(string(body), "Platform operations") ||
+		!strings.Contains(string(body), "Platform operator") || !strings.Contains(string(body), "Workers") ||
+		!strings.Contains(string(body), "Collectors") || !strings.Contains(string(body), "does not grant access to customer organization assets") ||
+		strings.Contains(string(body), "operator-context") || strings.Contains(string(body), "Organization administrators") {
+		t.Fatalf("platform shell=%d body=%s", response.StatusCode, body)
 	}
 }
 

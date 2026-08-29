@@ -11,13 +11,15 @@ import (
 	"github.com/example/pqcscan/internal/webaccess"
 )
 
-var administrationShellPage = template.Must(template.New("administration-shell").Parse(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Administration | PQCScan</title></head><body><main><h1>Administration</h1><p>Scope: {{.ScopeLabel}}</p>{{if .OrganizationID}}<p>Organization: {{.OrganizationID}}</p>{{end}}<p>Identity profile: {{.ProviderID}}</p><nav aria-label="Administration"><ul>{{if .LocalAdministrators}}<li><a href="` + LocalAdministratorsPath + `">Administrators</a></li>{{end}}<li>Identity and access — planned</li><li>Integrations and schedules — planned</li><li>Policies and evidence — planned</li><li>Audit and user activity — planned</li><li>Diagnostic logging and sink health — planned</li></ul></nav><h2>Configuration and health</h2>{{if .StatusAvailable}}<table><thead><tr><th>Area</th><th>Configuration</th><th>Health</th><th>Reason</th></tr></thead><tbody>{{range .Records}}<tr><td>{{.Label}}</td><td>{{.Configuration}}</td><td>{{.Health}}</td><td>{{.Reason}}</td></tr>{{end}}</tbody></table><p><a href="` + AdministrationStatusPath + `">View the strict JSON projection</a></p>{{else}}<p>Administration status is unavailable. No health inference has been made.</p>{{end}}<p>No secret values are exposed by this page.</p></main></body></html>`))
+var administrationShellPage = template.Must(template.New("administration-shell").Parse(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{{.Heading}} | PQCScan</title><style>body{font-family:system-ui,sans-serif;max-width:1100px;margin:0 auto;padding:2rem;line-height:1.5;color:#172033}h1{margin-bottom:.5rem}.scope{border:2px solid #2764c5;border-radius:12px;padding:1rem 1.25rem;background:#f4f8ff}.scope dl{display:grid;grid-template-columns:max-content 1fr;gap:.35rem 1rem}.scope dt{font-weight:700}.scope dd{margin:0}.notice{border-left:4px solid #d39316;padding:.75rem 1rem;background:#fff8e8}table{border-collapse:collapse;width:100%}th,td{text-align:left;border-bottom:1px solid #ccd5e3;padding:.65rem}.muted{color:#526179}</style></head><body><main><h1>{{.Heading}}</h1><section class="scope" aria-labelledby="active-scope"><h2 id="active-scope">Active administration scope</h2><dl><dt>Scope</dt><dd>{{.ScopeLabel}}</dd><dt>Signed-in role</dt><dd>{{.RoleLabel}}</dd>{{if .OrganizationID}}<dt>Organization</dt><dd>{{.OrganizationID}}</dd>{{end}}<dt>Identity profile</dt><dd>{{.ProviderID}}</dd></dl><p class="notice">{{.ScopeExplanation}}</p></section><nav aria-label="Administration"><h2>Available administration areas</h2><ul>{{if .LocalAdministrators}}<li><a href="` + LocalAdministratorsPath + `">Organization administrators</a></li>{{end}}<li>Identity and access — planned</li><li>Integrations and schedules — planned</li><li>Policies and evidence — planned</li><li>Audit and user activity — planned</li><li>Diagnostic logging and sink health — planned</li></ul></nav><h2>Configuration and health</h2>{{if .StatusAvailable}}<table><thead><tr><th>Area</th><th>Configuration</th><th>Health</th><th>Reason</th></tr></thead><tbody>{{range .Records}}<tr><td>{{.Label}}</td><td>{{.Configuration}}</td><td>{{.Health}}</td><td>{{.Reason}}</td></tr>{{end}}</tbody></table><p><a href="` + AdministrationStatusPath + `">View the strict JSON projection</a></p>{{else}}<p>Administration status is unavailable. No health inference has been made.</p>{{end}}<p class="muted">No secret values are exposed by this page.</p></main></body></html>`))
 
 type administrationShellView struct {
-	ScopeLabel, OrganizationID, ProviderID string
-	LocalAdministrators                    bool
-	StatusAvailable                        bool
-	Records                                []administrationStatusView
+	Heading, ScopeLabel, RoleLabel   string
+	ScopeExplanation, OrganizationID string
+	ProviderID                       string
+	LocalAdministrators              bool
+	StatusAvailable                  bool
+	Records                          []administrationStatusView
 }
 
 type administrationStatusView struct {
@@ -44,9 +46,14 @@ func (handler *Handler) administrationShell(writer http.ResponseWriter, request 
 		return
 	}
 	scope, organizationID := administrationScope(principal)
-	view := administrationShellView{ScopeLabel: "Deployment operations", ProviderID: record.ProviderID}
+	view := administrationShellView{Heading: "Platform operations", ScopeLabel: "Deployment-wide platform operations",
+		RoleLabel: "Platform operator", ProviderID: record.ProviderID,
+		ScopeExplanation: "This role can inspect deployment service health, including Workers and Collectors. It does not grant access to customer organization assets, evidence, policies, or administrator management."}
 	if scope == administration.ScopeOrganization {
-		view.ScopeLabel = "Organization administration"
+		view.Heading = "Organization administration"
+		view.ScopeLabel = "One customer organization"
+		view.RoleLabel = "Organization administrator"
+		view.ScopeExplanation = "Workers and Collectors are deployment-wide services and are intentionally not shown in this organization-scoped view. Sign out and use a separately provisioned platform-operator identity to inspect platform health."
 		view.OrganizationID = organizationID
 		view.LocalAdministrators = handler.localProvider != nil
 	}
