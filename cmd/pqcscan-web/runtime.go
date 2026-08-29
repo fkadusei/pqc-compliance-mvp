@@ -79,9 +79,10 @@ func buildRuntime(ctx context.Context, config fileConfig, secrets runtimeSecrets
 		database.Close()
 		return nil, errors.New("pqcscan-web runtime: dashboard reader unavailable")
 	}
-	administrationReader, err := webbff.NewEvaluationAdministrationReader(webbff.EvaluationAdministrationReaderConfig{
-		OrganizationID: config.ControlPlane.OrganizationID, IdentityConfigurationVersion: webConfigSchemaVersion,
-		ProductVersion: app.Version, Now: time.Now})
+	administrationReader, err := webbff.NewEvaluationControlPlaneAdministrationReader(webbff.EvaluationControlPlaneAdministrationReaderConfig{
+		OrganizationID: config.ControlPlane.OrganizationID, BaseURL: config.ControlPlane.BaseURL, Credential: secrets.ControlPlaneToken,
+		IdentityConfigurationVersion: webConfigSchemaVersion, ProductVersion: app.Version,
+		MaximumBodyBytes: 32 << 10, Now: time.Now}, controlClient)
 	if err != nil {
 		database.Close()
 		return nil, errors.New("pqcscan-web runtime: administration reader unavailable")
@@ -92,7 +93,7 @@ func buildRuntime(ctx context.Context, config fileConfig, secrets runtimeSecrets
 	bffConfig := webbff.Config{Mode: webaccess.ModeEvaluation, PublicOrigin: config.PublicOrigin,
 		GatewayPolicy: webaccess.GatewayPolicy{SchemaVersion: webaccess.SchemaVersion, Mode: webaccess.GatewayDirectTLS,
 			AllowedHosts: []string{config.ListenAddress}, AllowedRoutes: []webaccess.RouteClass{webaccess.RouteBrowser}},
-		DashboardReaderName: webbff.EvaluationDashboardReaderName, AdministrationReaderName: webbff.EvaluationAdministrationReaderName,
+		DashboardReaderName: webbff.EvaluationDashboardReaderName, AdministrationReaderName: webbff.EvaluationControlPlaneAdministrationReaderName,
 		DefaultReturnRoute: "portfolio", ReturnRoutes: map[string]string{"portfolio": "/"},
 		SessionPolicy: policy}
 	dependencies := webbff.Dependencies{DashboardReaders: []webbff.DashboardReader{dashboard}, AdministrationReaders: []webbff.AdministrationReader{administrationReader},

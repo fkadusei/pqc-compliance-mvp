@@ -51,6 +51,28 @@ func TestPlatformSnapshotRejectsOrganizationAndAcceptsCompleteClosedAreas(t *tes
 	}
 }
 
+func TestBuildOrganizationStatusSnapshotPreservesAuthoritativeAbsenceWithoutClaimingHealth(t *testing.T) {
+	now := time.Date(2026, 8, 29, 19, 0, 0, 0, time.UTC)
+	snapshot, err := BuildOrganizationStatusSnapshot("org-001", now, OrganizationStatusFacts{
+		IntegrationsConfigured: true, PoliciesConfigured: true, AuditAvailable: true,
+	})
+	if err != nil || ValidateStatusSnapshot(snapshot) != nil {
+		t.Fatalf("snapshot=%+v error=%v", snapshot, err)
+	}
+	states := map[Area]StatusRecord{}
+	for _, record := range snapshot.Records {
+		states[record.Area] = record
+	}
+	if states[AreaIntegrations].ReasonCode != ReasonGovernedConfigurationPresent || states[AreaIntegrations].HealthState != HealthUnknown ||
+		states[AreaSchedules].ReasonCode != ReasonNoGovernedConfiguration || states[AreaSchedules].HealthState != HealthNotApplicable ||
+		states[AreaSecurityAudit].HealthState != HealthHealthy {
+		t.Fatalf("authoritative states=%+v", states)
+	}
+	if _, err := BuildOrganizationStatusSnapshot("org-001", now, OrganizationStatusFacts{}); err == nil {
+		t.Fatal("unavailable audit persistence accepted")
+	}
+}
+
 func organizationRecords(now time.Time) []StatusRecord {
 	return []StatusRecord{
 		{Area: AreaDiagnosticLogging, ConfigurationState: ConfigurationNotConfigured, HealthState: HealthNotApplicable, ReasonCode: ReasonCapabilityNotBuilt, ObservedAt: now},

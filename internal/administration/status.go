@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-const StatusSchemaVersion = "1.0.0"
+const StatusSchemaVersion = "1.1.0"
 
 const MaximumStatusRecords = 16
 
@@ -65,7 +65,16 @@ const (
 	ReasonLiveCheckHealthy              ReasonCode = "LIVE_CHECK_HEALTHY"
 	ReasonLiveCheckDegraded             ReasonCode = "LIVE_CHECK_DEGRADED"
 	ReasonLiveCheckUnavailable          ReasonCode = "LIVE_CHECK_UNAVAILABLE"
+	ReasonGovernedConfigurationPresent  ReasonCode = "GOVERNED_CONFIGURATION_PRESENT"
+	ReasonNoGovernedConfiguration       ReasonCode = "NO_GOVERNED_CONFIGURATION"
 )
+
+type OrganizationStatusFacts struct {
+	IntegrationsConfigured bool
+	SchedulesConfigured    bool
+	PoliciesConfigured     bool
+	AuditAvailable         bool
+}
 
 type StatusRecord struct {
 	Area                 Area               `json:"area"`
@@ -171,10 +180,51 @@ func validateStatusRecord(record StatusRecord, generatedAt time.Time) error {
 		if record.ConfigurationState != ConfigurationConfigured || record.HealthState != HealthUnavailable {
 			return errors.New("administration: invalid unavailable status")
 		}
+	case ReasonGovernedConfigurationPresent:
+		if record.ConfigurationState != ConfigurationConfigured || record.HealthState != HealthUnknown || record.ConfigurationVersion != "" {
+			return errors.New("administration: invalid governed configuration status")
+		}
+	case ReasonNoGovernedConfiguration:
+		if record.ConfigurationState != ConfigurationNotConfigured || record.HealthState != HealthNotApplicable || record.ConfigurationVersion != "" {
+			return errors.New("administration: invalid missing governed configuration status")
+		}
 	default:
 		return errors.New("administration: invalid reason code")
 	}
 	return nil
+}
+
+func BuildOrganizationStatusSnapshot(organizationID string, generatedAt time.Time, facts OrganizationStatusFacts) (StatusSnapshot, error) {
+	configured := func(area Area, present bool) StatusRecord {
+		record := StatusRecord{Area: area, ConfigurationState: ConfigurationNotConfigured, HealthState: HealthNotApplicable,
+			ReasonCode: ReasonNoGovernedConfiguration, ObservedAt: generatedAt}
+		if present {
+			record.ConfigurationState = ConfigurationConfigured
+			record.HealthState = HealthUnknown
+			record.ReasonCode = ReasonGovernedConfigurationPresent
+		}
+		return record
+	}
+	records := []StatusRecord{
+		{Area: AreaDiagnosticLogging, ConfigurationState: ConfigurationNotConfigured, HealthState: HealthNotApplicable, ReasonCode: ReasonCapabilityNotBuilt, ObservedAt: generatedAt},
+		{Area: AreaIdentityProvider, ConfigurationState: ConfigurationUnknown, HealthState: HealthUnknown, ReasonCode: ReasonGovernedStateNotConnected, ObservedAt: generatedAt},
+		configured(AreaIntegrations, facts.IntegrationsConfigured),
+		{Area: AreaNotifications, ConfigurationState: ConfigurationNotConfigured, HealthState: HealthNotApplicable, ReasonCode: ReasonCapabilityNotBuilt, ObservedAt: generatedAt},
+		configured(AreaPolicies, facts.PoliciesConfigured),
+		configured(AreaSchedules, facts.SchedulesConfigured),
+		{Area: AreaSecurityAudit, ConfigurationState: ConfigurationConfigured, HealthState: HealthHealthy, ReasonCode: ReasonLiveCheckHealthy,
+			ConfigurationVersion: StatusSchemaVersion, ObservedAt: generatedAt},
+	}
+	if !facts.AuditAvailable {
+		return StatusSnapshot{}, errors.New("administration: audit persistence is unavailable")
+	}
+	sort.Slice(records, func(i, j int) bool { return records[i].Area < records[j].Area })
+	snapshot := StatusSnapshot{SchemaVersion: StatusSchemaVersion, Scope: ScopeOrganization, OrganizationID: organizationID,
+		GeneratedAt: generatedAt, Records: records}
+	if err := ValidateStatusSnapshot(snapshot); err != nil {
+		return StatusSnapshot{}, err
+	}
+	return snapshot, nil
 }
 
 func (snapshot StatusSnapshot) DefensiveCopy() StatusSnapshot {
