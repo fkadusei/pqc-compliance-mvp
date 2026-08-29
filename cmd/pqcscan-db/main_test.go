@@ -26,6 +26,13 @@ func TestRunRejectsMissingCommandAndDSN(t *testing.T) {
 	if err := run(context.Background(), []string{"provision-local-admin", "--organization-id", "org-001"}, &bytes.Buffer{}); err == nil || !strings.Contains(err.Error(), "usage") {
 		t.Fatalf("expected incomplete-local-admin usage error, got %v", err)
 	}
+	for _, args := range [][]string{{"local-admin-status", "--organization-id", "org-001"},
+		{"disable-local-admin", "--organization-id", "org-001", "--account-id", "admin-001"},
+		{"remove-local-admin", "--organization-id", "org-001", "--account-id", "admin-001"}} {
+		if err := run(context.Background(), args, &bytes.Buffer{}); err == nil || !strings.Contains(err.Error(), "usage") {
+			t.Fatalf("expected lifecycle usage error for %v, got %v", args, err)
+		}
+	}
 }
 
 func TestActivationFileIsPrivateExclusiveAndSecretSafe(t *testing.T) {

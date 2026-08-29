@@ -222,7 +222,7 @@ The macOS/OpenLDAP/Samba/Windows Server/live-provider ladder and its exact claim
 
 1. `PQC-043C1A` (locally qualified): evaluation-only bootstrap/verifier/persistence foundation and multi-admin provisioning CLI.
 2. `PQC-043C1B` (locally qualified): explicit local web profile, TLS-only browser activation/login and existing opaque-session composition.
-3. `PQC-043C1C` (next): local account/recovery/add-remove/last-admin lifecycle.
+3. `PQC-043C1C1` (locally qualified): lifecycle persistence, recovery/password core, operator disable/remove and final-admin protection. `C1C2/C3` remain browser/admin composition.
 4. `PQC-046B`: administration shell and read-only configuration/provider/health inventory.
 5. `PQC-043C2`: production federation/directory provider contracts and strict LDAP/Active Directory adapter.
 6. `PQC-046C`: identity-provider and immutable subject/group-role mapping administration.

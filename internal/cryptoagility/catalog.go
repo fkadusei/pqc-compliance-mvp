@@ -249,15 +249,15 @@ var currentCatalog = Catalog{SchemaVersion: SchemaVersion, UseCases: []UseCase{
 		UnknownBehavior: "fail-closed", Fallback: "none",
 	},
 	{
-		ID: "local-password-verification", Purpose: "Evaluation-only local administrator activation, password verification, and source throttling correlation",
+		ID: "local-password-verification", Purpose: "Evaluation-only local administrator activation, password verification/change, recovery, and source throttling correlation",
 		Owner: "internal/identityprovider/localpassword", Authority: AuthorityProduct, Selection: SelectionServer,
-		ProfileVersion: "argon2id-rfc9106-evaluation-v1", SchemaBinding: "local identity schema 1.0.0 and PostgreSQL migration 029",
+		ProfileVersion: "argon2id-rfc9106-evaluation-v1", SchemaBinding: "local identity schema 1.0.0 and PostgreSQL migrations 029/030",
 		ReplacementBoundary: "localpassword verifier service plus algorithm-labelled account record and explicit evaluation identity profile",
 		MigrationPlan:       "add a reviewed successor verifier record/schema, verify and rehash only after successful authentication under server authority, stop old issuance, revoke or migrate bounded evaluation accounts, then remove the old verifier without production or provider fallback",
 		Algorithms: []Algorithm{
 			{ID: "ARGON2ID", State: StateIssueActive, Standard: "RFC 9106", Role: "salted adaptive password verifier"},
 			{ID: "OS-CSPRNG", State: StatePlatformRequired, Standard: "Go crypto/rand platform contract", Role: "per-account 128-bit salt"},
-			{ID: "SHA3-384", State: StateIssueActive, Standard: "FIPS 202", Role: "domain-separated non-bearer login source correlation"},
+			{ID: "SHA3-384", State: StateIssueActive, Standard: "FIPS 202", Role: "domain-separated non-bearer login source and one-use activation/recovery correlation"},
 		},
 		SourceFiles: []string{"internal/identityprovider/localpassword/password.go", "internal/identityprovider/localpassword/types.go",
 			"internal/webaccess/crypto.go"},

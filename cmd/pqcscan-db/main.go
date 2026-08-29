@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -33,6 +34,7 @@ func run(parent context.Context, args []string, output io.Writer) error {
 	command := args[0]
 	var organization postgres.Organization
 	var localAdmin localAdminOptions
+	var localLifecycle localLifecycleOptions
 	switch command {
 	case "migrate":
 		if len(args) != 1 {
@@ -57,6 +59,24 @@ func run(parent context.Context, args []string, output io.Writer) error {
 		if err := flags.Parse(args[1:]); err != nil || flags.NArg() != 0 || localAdmin.OrganizationID == "" || localAdmin.AccountID == "" ||
 			localAdmin.Username == "" || localAdmin.ApplicationSubject == "" || localAdmin.ActivationOutput == "" {
 			return localAdminUsage()
+		}
+	case "local-admin-status":
+		flags := flag.NewFlagSet("local-admin-status", flag.ContinueOnError)
+		flags.SetOutput(io.Discard)
+		flags.StringVar(&localLifecycle.OrganizationID, "organization-id", "", "organization identifier")
+		flags.StringVar(&localLifecycle.AccountID, "account-id", "", "immutable local account identifier")
+		if err := flags.Parse(args[1:]); err != nil || flags.NArg() != 0 || localLifecycle.OrganizationID == "" || localLifecycle.AccountID == "" {
+			return localLifecycleUsage(command)
+		}
+	case "disable-local-admin", "remove-local-admin":
+		flags := flag.NewFlagSet(command, flag.ContinueOnError)
+		flags.SetOutput(io.Discard)
+		flags.StringVar(&localLifecycle.OrganizationID, "organization-id", "", "organization identifier")
+		flags.StringVar(&localLifecycle.AccountID, "account-id", "", "immutable local account identifier")
+		flags.Uint64Var(&localLifecycle.ExpectedLifecycleVersion, "expected-version", 0, "expected local account lifecycle version")
+		if err := flags.Parse(args[1:]); err != nil || flags.NArg() != 0 || localLifecycle.OrganizationID == "" ||
+			localLifecycle.AccountID == "" || localLifecycle.ExpectedLifecycleVersion == 0 {
+			return localLifecycleUsage(command)
 		}
 	default:
 		return databaseUsage()
@@ -121,6 +141,35 @@ func run(parent context.Context, args []string, output io.Writer) error {
 		}
 		fmt.Fprintln(output, "Local evaluation administrator activation is provisioned; protect and consume the activation file before expiry")
 		return nil
+	case "local-admin-status", "disable-local-admin", "remove-local-admin":
+		store, err := postgres.New(db)
+		if err != nil {
+			return err
+		}
+		provider, err := localpassword.New(webaccess.ModeEvaluation, store)
+		if err != nil {
+			return err
+		}
+		if command == "local-admin-status" {
+			status, err := provider.AccountStatus(ctx, localLifecycle.OrganizationID, localLifecycle.AccountID)
+			if err != nil {
+				return err
+			}
+			return json.NewEncoder(output).Encode(status)
+		}
+		action := localpassword.LifecycleDisable
+		if command == "remove-local-admin" {
+			action = localpassword.LifecycleRemove
+		}
+		_, err = provider.ApplyLifecycle(ctx, localpassword.LifecycleRequest{SchemaVersion: localpassword.SchemaVersion,
+			OrganizationID: localLifecycle.OrganizationID, AccountID: localLifecycle.AccountID,
+			ExpectedLifecycleVersion: localLifecycle.ExpectedLifecycleVersion, Action: action,
+			ActorID: "pqcscan-db", RequestedAt: time.Now().UTC().Truncate(time.Microsecond)})
+		if err != nil {
+			return err
+		}
+		fmt.Fprintln(output, "Local evaluation administrator lifecycle update completed")
+		return nil
 	}
 	return errors.New("unreachable database command")
 }
@@ -133,8 +182,21 @@ type localAdminOptions struct {
 	ActivationOutput   string
 }
 
+type localLifecycleOptions struct {
+	OrganizationID           string
+	AccountID                string
+	ExpectedLifecycleVersion uint64
+}
+
 func databaseUsage() error {
-	return errors.New("usage: pqcscan-db migrate | provision-organization --id ID --name NAME | provision-local-admin --organization-id ID --account-id ID --username USER --subject SUBJECT --activation-output ABSOLUTE_FILE")
+	return errors.New("usage: pqcscan-db migrate | provision-organization ... | provision-local-admin ... | local-admin-status ... | disable-local-admin ... | remove-local-admin ...")
+}
+
+func localLifecycleUsage(command string) error {
+	if command == "local-admin-status" {
+		return errors.New("usage: pqcscan-db local-admin-status --organization-id ID --account-id ID")
+	}
+	return fmt.Errorf("usage: pqcscan-db %s --organization-id ID --account-id ID --expected-version VERSION", command)
 }
 
 func localAdminUsage() error {

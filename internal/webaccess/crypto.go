@@ -25,6 +25,7 @@ const (
 	PurposeProviderSession CorrelationPurpose = "provider-session"
 	PurposeLocalActivation CorrelationPurpose = "local-activation"
 	PurposeLocalForm       CorrelationPurpose = "local-form"
+	PurposeLocalRecovery   CorrelationPurpose = "local-recovery"
 )
 
 var digestValuePattern = regexp.MustCompile(`^[0-9a-f]{96}$`)
@@ -115,5 +116,5 @@ func CorrelateSensitive(value SensitiveValue, purpose CorrelationPurpose) (Corre
 
 func validCorrelationPurpose(purpose CorrelationPurpose) bool {
 	return purpose == PurposeSession || purpose == PurposeOAuthState || purpose == PurposeOIDCNonce || purpose == PurposeCSRF ||
-		purpose == PurposeLoginBinding || purpose == PurposeProviderSession || purpose == PurposeLocalActivation || purpose == PurposeLocalForm
+		purpose == PurposeLoginBinding || purpose == PurposeProviderSession || purpose == PurposeLocalActivation || purpose == PurposeLocalForm || purpose == PurposeLocalRecovery
 }

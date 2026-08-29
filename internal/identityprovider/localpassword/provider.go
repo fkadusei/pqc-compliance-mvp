@@ -85,6 +85,76 @@ func (provider *Provider) Authenticate(ctx context.Context, request Authenticati
 	return authenticationResult(principal, request.RequestedAt)
 }
 
+func (provider *Provider) BeginRecovery(ctx context.Context, request RecoveryProvisionRequest) (Principal, error) {
+	if provider == nil || provider.store == nil || ValidateRecoveryProvisionRequest(request) != nil {
+		return Principal{}, webaccess.ErrInvalidContract
+	}
+	return provider.store.BeginRecovery(ctx, request)
+}
+
+func (provider *Provider) CompleteRecovery(ctx context.Context, request RecoveryRequest) (AuthenticationResult, error) {
+	if provider == nil || provider.store == nil || request.SchemaVersion != SchemaVersion || request.NewPassword == nil ||
+		request.Recovery.Reveal() == "" || request.RequestedAt.IsZero() || request.RequestedAt.Location() != time.UTC {
+		return AuthenticationResult{}, webaccess.ErrUnauthenticated
+	}
+	username, err := NormalizeUsername(request.Username)
+	if err != nil {
+		return AuthenticationResult{}, webaccess.ErrUnauthenticated
+	}
+	request.Username = username
+	record, err := provider.verifier.create(request.NewPassword, username)
+	if err != nil {
+		return AuthenticationResult{}, webaccess.ErrUnauthenticated
+	}
+	defer zero(record.Salt)
+	defer zero(record.Digest)
+	principal, err := provider.store.CompleteRecovery(ctx, request, record)
+	if err != nil {
+		return AuthenticationResult{}, webaccess.ErrUnauthenticated
+	}
+	return authenticationResult(principal, request.RequestedAt)
+}
+
+func (provider *Provider) ChangePassword(ctx context.Context, request PasswordChangeRequest) (AuthenticationResult, error) {
+	if provider == nil || provider.store == nil || request.SchemaVersion != SchemaVersion || request.CurrentPassword == nil || request.NewPassword == nil ||
+		request.ExpectedCredentialVersion == 0 || request.ExpectedLifecycleVersion == 0 || ValidateSourceDigest(request.SourceDigest) != nil ||
+		request.RequestedAt.IsZero() || request.RequestedAt.Location() != time.UTC {
+		return AuthenticationResult{}, webaccess.ErrUnauthenticated
+	}
+	username, err := NormalizeUsername(request.Username)
+	if err != nil || !accountIDPattern.MatchString(request.AccountID) {
+		return AuthenticationResult{}, webaccess.ErrUnauthenticated
+	}
+	request.Username = username
+	record, err := provider.verifier.create(request.NewPassword, username)
+	if err != nil {
+		return AuthenticationResult{}, webaccess.ErrUnauthenticated
+	}
+	defer zero(record.Salt)
+	defer zero(record.Digest)
+	principal, err := provider.store.ChangePassword(ctx, request, provider.dummy.DefensiveCopy(), record,
+		func(current VerifierRecord) bool { return provider.verifier.verify(request.CurrentPassword, current) },
+		func(current VerifierRecord) bool { return provider.verifier.verify(request.NewPassword, current) })
+	if err != nil {
+		return AuthenticationResult{}, webaccess.ErrUnauthenticated
+	}
+	return authenticationResult(principal, request.RequestedAt)
+}
+
+func (provider *Provider) ApplyLifecycle(ctx context.Context, request LifecycleRequest) (Principal, error) {
+	if provider == nil || provider.store == nil || ValidateLifecycleRequest(request) != nil {
+		return Principal{}, webaccess.ErrInvalidContract
+	}
+	return provider.store.ApplyLifecycle(ctx, request)
+}
+
+func (provider *Provider) AccountStatus(ctx context.Context, organizationID, accountID string) (AccountStatus, error) {
+	if provider == nil || provider.store == nil {
+		return AccountStatus{}, webaccess.ErrUnavailable
+	}
+	return provider.store.AccountStatus(ctx, organizationID, accountID)
+}
+
 func (provider *Provider) ResolveSession(ctx context.Context, organizationID, subject string) (webaccess.GovernedPrincipal, error) {
 	if provider == nil || provider.store == nil {
 		return webaccess.GovernedPrincipal{}, webaccess.ErrUnauthenticated
