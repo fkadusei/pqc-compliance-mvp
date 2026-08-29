@@ -68,14 +68,18 @@ func run(parent context.Context, args []string, output io.Writer) error {
 		if err := flags.Parse(args[1:]); err != nil || flags.NArg() != 0 || localLifecycle.OrganizationID == "" || localLifecycle.AccountID == "" {
 			return localLifecycleUsage(command)
 		}
-	case "disable-local-admin", "remove-local-admin":
+	case "begin-local-admin-recovery", "disable-local-admin", "remove-local-admin":
 		flags := flag.NewFlagSet(command, flag.ContinueOnError)
 		flags.SetOutput(io.Discard)
 		flags.StringVar(&localLifecycle.OrganizationID, "organization-id", "", "organization identifier")
 		flags.StringVar(&localLifecycle.AccountID, "account-id", "", "immutable local account identifier")
 		flags.Uint64Var(&localLifecycle.ExpectedLifecycleVersion, "expected-version", 0, "expected local account lifecycle version")
+		if command == "begin-local-admin-recovery" {
+			flags.StringVar(&localLifecycle.RecoveryOutput, "recovery-output", "", "new private absolute recovery file")
+		}
 		if err := flags.Parse(args[1:]); err != nil || flags.NArg() != 0 || localLifecycle.OrganizationID == "" ||
-			localLifecycle.AccountID == "" || localLifecycle.ExpectedLifecycleVersion == 0 {
+			localLifecycle.AccountID == "" || localLifecycle.ExpectedLifecycleVersion == 0 ||
+			(command == "begin-local-admin-recovery" && localLifecycle.RecoveryOutput == "") {
 			return localLifecycleUsage(command)
 		}
 	default:
@@ -141,7 +145,7 @@ func run(parent context.Context, args []string, output io.Writer) error {
 		}
 		fmt.Fprintln(output, "Local evaluation administrator activation is provisioned; protect and consume the activation file before expiry")
 		return nil
-	case "local-admin-status", "disable-local-admin", "remove-local-admin":
+	case "local-admin-status", "begin-local-admin-recovery", "disable-local-admin", "remove-local-admin":
 		store, err := postgres.New(db)
 		if err != nil {
 			return err
@@ -156,6 +160,26 @@ func run(parent context.Context, args []string, output io.Writer) error {
 				return err
 			}
 			return json.NewEncoder(output).Encode(status)
+		}
+		if command == "begin-local-admin-recovery" {
+			recovery, digest, err := webaccess.IssueCorrelation(webaccess.PurposeLocalRecovery)
+			if err != nil {
+				return errors.New("begin local administrator recovery: credential generation failed")
+			}
+			if err := writeRecoveryFile(localLifecycle.RecoveryOutput, recovery.Reveal()); err != nil {
+				return err
+			}
+			now := time.Now().UTC().Truncate(time.Microsecond)
+			_, err = provider.BeginRecovery(ctx, localpassword.RecoveryProvisionRequest{SchemaVersion: localpassword.SchemaVersion,
+				OrganizationID: localLifecycle.OrganizationID, AccountID: localLifecycle.AccountID,
+				ExpectedLifecycleVersion: localLifecycle.ExpectedLifecycleVersion, RecoveryDigest: digest,
+				RequestedAt: now, RecoveryExpiresAt: now.Add(localpassword.ActivationTTL)})
+			if err != nil {
+				_ = os.Remove(localLifecycle.RecoveryOutput)
+				return err
+			}
+			fmt.Fprintln(output, "Local evaluation administrator recovery is provisioned; protect and consume the recovery file before expiry")
+			return nil
 		}
 		action := localpassword.LifecycleDisable
 		if command == "remove-local-admin" {
@@ -186,15 +210,19 @@ type localLifecycleOptions struct {
 	OrganizationID           string
 	AccountID                string
 	ExpectedLifecycleVersion uint64
+	RecoveryOutput           string
 }
 
 func databaseUsage() error {
-	return errors.New("usage: pqcscan-db migrate | provision-organization ... | provision-local-admin ... | local-admin-status ... | disable-local-admin ... | remove-local-admin ...")
+	return errors.New("usage: pqcscan-db migrate | provision-organization ... | provision-local-admin ... | local-admin-status ... | begin-local-admin-recovery ... | disable-local-admin ... | remove-local-admin ...")
 }
 
 func localLifecycleUsage(command string) error {
 	if command == "local-admin-status" {
 		return errors.New("usage: pqcscan-db local-admin-status --organization-id ID --account-id ID")
+	}
+	if command == "begin-local-admin-recovery" {
+		return errors.New("usage: pqcscan-db begin-local-admin-recovery --organization-id ID --account-id ID --expected-version VERSION --recovery-output ABSOLUTE_FILE")
 	}
 	return fmt.Errorf("usage: pqcscan-db %s --organization-id ID --account-id ID --expected-version VERSION", command)
 }
@@ -204,17 +232,25 @@ func localAdminUsage() error {
 }
 
 func writeActivationFile(path, value string) error {
+	return writePrivateLocalCredentialFile("provision local administrator", path, value)
+}
+
+func writeRecoveryFile(path, value string) error {
+	return writePrivateLocalCredentialFile("begin local administrator recovery", path, value)
+}
+
+func writePrivateLocalCredentialFile(action, path, value string) error {
 	if !filepath.IsAbs(path) || filepath.Clean(path) != path || strings.TrimSpace(value) == "" {
-		return errors.New("provision local administrator: activation output must be a clean absolute new file")
+		return fmt.Errorf("%s: credential output must be a clean absolute new file", action)
 	}
 	parent := filepath.Dir(path)
 	info, err := os.Lstat(parent)
 	if err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 || (runtime.GOOS != "windows" && info.Mode().Perm()&0o077 != 0) {
-		return errors.New("provision local administrator: activation directory must be private, existing and non-symlink")
+		return fmt.Errorf("%s: credential directory must be private, existing and non-symlink", action)
 	}
 	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
-		return errors.New("provision local administrator: create activation file")
+		return fmt.Errorf("%s: create credential file", action)
 	}
 	written := false
 	defer func() {
@@ -224,7 +260,7 @@ func writeActivationFile(path, value string) error {
 		}
 	}()
 	if _, err := io.WriteString(file, value+"\n"); err != nil || file.Sync() != nil || file.Close() != nil {
-		return errors.New("provision local administrator: write activation file")
+		return fmt.Errorf("%s: write credential file", action)
 	}
 	written = true
 	return nil

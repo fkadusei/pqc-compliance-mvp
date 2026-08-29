@@ -13,6 +13,9 @@ type LocalIdentityProvider interface {
 	Descriptor() webaccess.AdapterDescriptor
 	Activate(context.Context, localpassword.ActivationRequest) (localpassword.AuthenticationResult, error)
 	Authenticate(context.Context, localpassword.AuthenticationRequest) (localpassword.AuthenticationResult, error)
+	ChangePassword(context.Context, localpassword.PasswordChangeRequest) (localpassword.AuthenticationResult, error)
+	CompleteRecovery(context.Context, localpassword.RecoveryRequest) (localpassword.AuthenticationResult, error)
+	AccountStatus(context.Context, string, string) (localpassword.AccountStatus, error)
 	ResolveSession(context.Context, string, string) (webaccess.GovernedPrincipal, error)
 	ValidateSession(context.Context, webaccess.CustodyAuthority, webaccess.CustodyReference) error
 }

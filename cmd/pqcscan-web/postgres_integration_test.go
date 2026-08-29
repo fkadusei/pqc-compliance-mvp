@@ -376,6 +376,53 @@ func TestPostgresLocalPQCScanWebLifecycle(t *testing.T) {
 	if response.StatusCode != http.StatusSeeOther {
 		t.Fatalf("password login status=%d", response.StatusCode)
 	}
+	oldSession := namedResponseCookie(t, response.Cookies(), "__Host-pqcscan-session")
+	response, err = browser.Get(origin + webbff.LocalPasswordPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ = io.ReadAll(response.Body)
+	response.Body.Close()
+	match = localWebFormToken.FindSubmatch(body)
+	if response.StatusCode != http.StatusOK || len(match) != 2 || !strings.Contains(string(body), `name="current_password"`) ||
+		strings.Contains(string(body), organizationID) {
+		t.Fatalf("password-change form status=%d", response.StatusCode)
+	}
+	changedPassword := "changed horse battery staple 2026"
+	values = url.Values{"confirm_password": {changedPassword}, "current_password": {"correct horse battery staple"},
+		"form_token": {string(match[1])}, "new_password": {changedPassword}}
+	request, _ = http.NewRequest(http.MethodPost, origin+webbff.LocalPasswordPath, strings.NewReader(values.Encode()))
+	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	request.Header.Set("Origin", origin)
+	request.Header.Set("Sec-Fetch-Site", "same-origin")
+	response, err = browser.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusSeeOther || namedResponseCookie(t, response.Cookies(), "__Host-pqcscan-session").Value == oldSession.Value {
+		t.Fatalf("password-change status=%d", response.StatusCode)
+	}
+	oldSessionRequest, _ := http.NewRequest(http.MethodGet, origin+webbff.SessionPath, nil)
+	oldSessionRequest.AddCookie(oldSession)
+	oldSessionClient := &http.Client{Transport: browserTransport, Timeout: 10 * time.Second,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	oldSessionResponse, err := oldSessionClient.Do(oldSessionRequest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldSessionResponse.Body.Close()
+	if oldSessionResponse.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("old password session status=%d", oldSessionResponse.StatusCode)
+	}
+	response, err = browser.Get(origin + webbff.SessionPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("rotated password session status=%d", response.StatusCode)
+	}
 
 	shutdown, stop := context.WithTimeout(context.Background(), 5*time.Second)
 	if err := server.Shutdown(shutdown); err != nil {
@@ -402,7 +449,86 @@ func TestPostgresLocalPQCScanWebLifecycle(t *testing.T) {
 	if response.StatusCode != http.StatusOK || !strings.Contains(string(body), `"authenticated":true`) {
 		t.Fatalf("restart session status=%d body=%s", response.StatusCode, body)
 	}
-	for _, canary := range []string{activation.Reveal(), "correct horse battery staple"} {
+	recoveryDB := openWebDB(t, ctx, appDSN)
+	defer recoveryDB.Close()
+	recoveryStore, _ := postgres.New(recoveryDB)
+	recoveryProvider, _ := localpassword.New(webaccess.ModeEvaluation, recoveryStore)
+	status, err := recoveryProvider.AccountStatus(ctx, organizationID, accountID)
+	if err != nil || status.State != localpassword.AccountActive || status.CredentialVersion != 2 || status.LifecycleVersion != 3 {
+		t.Fatalf("pre-recovery status=%+v error=%v", status, err)
+	}
+	recovery, recoveryDigest, _ := webaccess.IssueCorrelation(webaccess.PurposeLocalRecovery)
+	recoveryRequestedAt := time.Now().UTC().Truncate(time.Microsecond)
+	if _, err := recoveryProvider.BeginRecovery(ctx, localpassword.RecoveryProvisionRequest{SchemaVersion: localpassword.SchemaVersion,
+		OrganizationID: organizationID, AccountID: accountID, ExpectedLifecycleVersion: status.LifecycleVersion,
+		RecoveryDigest: recoveryDigest, RequestedAt: recoveryRequestedAt,
+		RecoveryExpiresAt: recoveryRequestedAt.Add(localpassword.ActivationTTL)}); err != nil {
+		t.Fatal(err)
+	}
+	preRecoverySession := namedJarCookie(t, jar, origin, "__Host-pqcscan-session")
+	oldRecoveryRequest, _ := http.NewRequest(http.MethodGet, origin+webbff.SessionPath, nil)
+	oldRecoveryRequest.AddCookie(preRecoverySession)
+	oldRecoveryResponse, err := oldSessionClient.Do(oldRecoveryRequest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldRecoveryResponse.Body.Close()
+	if oldRecoveryResponse.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("pre-recovery session status=%d", oldRecoveryResponse.StatusCode)
+	}
+	response, err = browser.Get(origin + webbff.LocalRecoveryPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ = io.ReadAll(response.Body)
+	response.Body.Close()
+	match = localWebFormToken.FindSubmatch(body)
+	if response.StatusCode != http.StatusOK || len(match) != 2 || strings.Contains(string(body), recovery.Reveal()) {
+		t.Fatalf("recovery form status=%d", response.StatusCode)
+	}
+	recoveredPassword := "recovered horse battery staple 2026"
+	values = url.Values{"confirm_password": {recoveredPassword}, "form_token": {string(match[1])}, "new_password": {recoveredPassword},
+		"recovery_token": {recovery.Reveal()}, "username": {"admin.one"}}
+	request, _ = http.NewRequest(http.MethodPost, origin+webbff.LocalRecoveryPath, strings.NewReader(values.Encode()))
+	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	request.Header.Set("Origin", origin)
+	request.Header.Set("Sec-Fetch-Site", "same-origin")
+	response, err = browser.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusSeeOther {
+		t.Fatalf("recovery status=%d", response.StatusCode)
+	}
+	replay, _ := http.NewRequest(http.MethodPost, origin+webbff.LocalRecoveryPath, strings.NewReader(values.Encode()))
+	replay.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	replay.Header.Set("Origin", origin)
+	replay.Header.Set("Sec-Fetch-Site", "same-origin")
+	replayResponse, err := browser.Do(replay)
+	if err != nil {
+		t.Fatal(err)
+	}
+	replayResponse.Body.Close()
+	if replayResponse.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("recovery replay status=%d", replayResponse.StatusCode)
+	}
+	status, err = recoveryProvider.AccountStatus(ctx, organizationID, accountID)
+	if err != nil || status.State != localpassword.AccountActive || status.CredentialVersion != 3 || status.LifecycleVersion != 5 {
+		t.Fatalf("recovered status=%+v error=%v", status, err)
+	}
+	response, err = browser.Get(origin + webbff.SessionPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("recovered session status=%d", response.StatusCode)
+	}
+	browserCanaries := qualifyLocalLifecycleBrowser(t, ctx, origin, recoveryProvider, organizationID, accountID, recoveredPassword)
+	canaries := []string{activation.Reveal(), "correct horse battery staple", changedPassword, recovery.Reveal(), recoveredPassword}
+	canaries = append(canaries, browserCanaries...)
+	for _, canary := range canaries {
 		var persisted int
 		err := adminDB.QueryRowContext(ctx, `SELECT
 			(SELECT count(*) FROM web_local_accounts value WHERE organization_id=$1 AND position($2 in row_to_json(value)::text)>0) +
@@ -414,7 +540,6 @@ func TestPostgresLocalPQCScanWebLifecycle(t *testing.T) {
 			t.Fatal("local browser secret canary persisted")
 		}
 	}
-	qualifyLocalLoginBrowser(t, ctx, origin, "correct horse battery staple")
 }
 
 // Helpers below are test-only and never become product identity or custody adapters.
@@ -660,6 +785,139 @@ func qualifyLocalLoginBrowser(t *testing.T, ctx context.Context, origin, passwor
 		!result.Metadata.FormCookiePresent || strings.Join(result.Metadata.Fields, ",") != "form_token,password,username" {
 		t.Fatalf("local browser login metadata is invalid: %s", output.String())
 	}
+}
+
+func qualifyLocalLifecycleBrowser(t *testing.T, ctx context.Context, origin string, provider *localpassword.Provider,
+	organizationID, accountID, currentPassword string) []string {
+	t.Helper()
+	binary := strings.TrimSpace(os.Getenv("PQC_WEB_BROWSER_BINARY"))
+	if binary == "" {
+		return nil
+	}
+	if !filepath.IsAbs(binary) || filepath.Clean(binary) != binary {
+		t.Fatal("PQC_WEB_BROWSER_BINARY must be one clean absolute path")
+	}
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Fatal("local browser qualification requires Node.js")
+	}
+	script, err := filepath.Abs(filepath.Join("..", "..", "web", "tooling", "qualify-local-lifecycle.mjs"))
+	if err != nil || filepath.Clean(script) != script {
+		t.Fatal("resolve local lifecycle browser qualification script")
+	}
+	directory := t.TempDir()
+	writePrivate := func(name, value string) string {
+		path := filepath.Join(directory, name)
+		if err := os.WriteFile(path, []byte(value), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	type browserResult struct {
+		Mode          string `json:"mode"`
+		SessionStatus int    `json:"sessionStatus"`
+		Results       []struct {
+			HTTPStatus int `json:"httpStatus"`
+			Metadata   struct {
+				Origin               string   `json:"origin"`
+				SecFetchSite         string   `json:"secFetchSite"`
+				ContentType          string   `json:"contentType"`
+				FormCookiePresent    bool     `json:"formCookiePresent"`
+				SessionCookiePresent bool     `json:"sessionCookiePresent"`
+				CSRFCookiePresent    bool     `json:"csrfCookiePresent"`
+				Fields               []string `json:"fields"`
+			} `json:"metadata"`
+		} `json:"results"`
+	}
+	runBrowser := func(mode, currentFile, nextFile, recoveryFile string, expectedFields [][]string) {
+		browserContext, cancel := context.WithTimeout(ctx, 30*time.Second)
+		defer cancel()
+		command := exec.CommandContext(browserContext, node, script)
+		command.Env = []string{"HOME=" + os.Getenv("HOME"), "PATH=" + os.Getenv("PATH"), "TMPDIR=" + os.TempDir(), "LANG=C",
+			"PQC_LOCAL_AUTH_ORIGIN=" + origin, "PQC_LOCAL_AUTH_MODE=" + mode, "PQC_LOCAL_AUTH_USERNAME=admin.one",
+			"PQC_LOCAL_AUTH_CURRENT_PASSWORD_FILE=" + currentFile, "PQC_LOCAL_AUTH_NEW_PASSWORD_FILE=" + nextFile,
+			"PQC_LOCAL_AUTH_RECOVERY_FILE=" + recoveryFile, "PQC_LOCAL_AUTH_BROWSER_BINARY=" + binary}
+		var output bytes.Buffer
+		command.Stdout = &output
+		command.Stderr = io.Discard
+		if err := command.Run(); err != nil {
+			t.Fatalf("local lifecycle browser qualification failed: %s", output.String())
+		}
+		var result browserResult
+		if json.Unmarshal(output.Bytes(), &result) != nil || result.Mode != mode || result.SessionStatus != http.StatusOK || len(result.Results) != len(expectedFields) {
+			t.Fatalf("local lifecycle browser result is invalid: %s", output.String())
+		}
+		for index, entry := range result.Results {
+			if entry.HTTPStatus != http.StatusSeeOther || entry.Metadata.Origin != origin || entry.Metadata.SecFetchSite != "same-origin" ||
+				entry.Metadata.ContentType != "application/x-www-form-urlencoded" || !entry.Metadata.FormCookiePresent ||
+				strings.Join(entry.Metadata.Fields, ",") != strings.Join(expectedFields[index], ",") {
+				t.Fatalf("local lifecycle browser metadata is invalid: %s", output.String())
+			}
+		}
+		if mode == "password-change" && (!result.Results[1].Metadata.SessionCookiePresent || !result.Results[1].Metadata.CSRFCookiePresent) {
+			t.Fatalf("password-change browser request lacks authenticated cookies: %s", output.String())
+		}
+		if mode == "recovery" && (result.Results[0].Metadata.SessionCookiePresent || result.Results[0].Metadata.CSRFCookiePresent) {
+			t.Fatalf("recovery browser request unexpectedly carried session authority: %s", output.String())
+		}
+	}
+	browserChangedPassword := "browser changed local password 2026"
+	currentFile := writePrivate("current-password.fixture", currentPassword)
+	changedFile := writePrivate("changed-password.fixture", browserChangedPassword)
+	runBrowser("password-change", currentFile, changedFile, "", [][]string{
+		{"form_token", "password", "username"},
+		{"confirm_password", "current_password", "form_token", "new_password"},
+	})
+	status, err := provider.AccountStatus(ctx, organizationID, accountID)
+	if err != nil || status.State != localpassword.AccountActive {
+		t.Fatalf("browser password-change status=%+v error=%v", status, err)
+	}
+	secondRecovery, secondRecoveryDigest, _ := webaccess.IssueCorrelation(webaccess.PurposeLocalRecovery)
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	if _, err := provider.BeginRecovery(ctx, localpassword.RecoveryProvisionRequest{SchemaVersion: localpassword.SchemaVersion,
+		OrganizationID: organizationID, AccountID: accountID, ExpectedLifecycleVersion: status.LifecycleVersion,
+		RecoveryDigest: secondRecoveryDigest, RequestedAt: now, RecoveryExpiresAt: now.Add(localpassword.ActivationTTL)}); err != nil {
+		t.Fatal(err)
+	}
+	browserRecoveredPassword := "browser recovered local password 2026"
+	recoveryFile := writePrivate("recovery.fixture", secondRecovery.Reveal())
+	recoveredFile := writePrivate("recovered-password.fixture", browserRecoveredPassword)
+	runBrowser("recovery", "", recoveredFile, recoveryFile, [][]string{
+		{"confirm_password", "form_token", "new_password", "recovery_token", "username"},
+	})
+	status, err = provider.AccountStatus(ctx, organizationID, accountID)
+	if err != nil || status.State != localpassword.AccountActive {
+		t.Fatalf("browser recovery status=%+v error=%v", status, err)
+	}
+	return []string{browserChangedPassword, secondRecovery.Reveal(), browserRecoveredPassword}
+}
+
+func namedResponseCookie(t *testing.T, cookies []*http.Cookie, name string) *http.Cookie {
+	t.Helper()
+	var found *http.Cookie
+	for _, cookie := range cookies {
+		if cookie.Name != name {
+			continue
+		}
+		if found != nil || cookie.Value == "" {
+			t.Fatalf("response cookie %s is missing, empty, or duplicated", name)
+		}
+		copyCookie := *cookie
+		found = &copyCookie
+	}
+	if found == nil {
+		t.Fatalf("response cookie %s is missing", name)
+	}
+	return found
+}
+
+func namedJarCookie(t *testing.T, jar http.CookieJar, origin, name string) *http.Cookie {
+	t.Helper()
+	parsed, err := url.Parse(origin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return namedResponseCookie(t, jar.Cookies(parsed), name)
 }
 
 func browserQualificationComplete(ctx context.Context, database *sql.DB, organizationID, screenshot string) bool {

@@ -128,9 +128,50 @@ func TestPostgresLocalAdminProvisioningCLI(t *testing.T) {
 	if json.Unmarshal(output.Bytes(), &firstStatus) != nil || firstStatus.State != localpassword.AccountActive || firstStatus.LifecycleVersion != 2 {
 		t.Fatalf("first status=%+v output=%q", firstStatus, output.String())
 	}
+	recoveryPath := filepath.Join(directory, "admin-one.recovery")
+	output.Reset()
+	if err := run(ctx, []string{"begin-local-admin-recovery", "--organization-id", organizationID, "--account-id", firstStatus.AccountID,
+		"--expected-version", "2", "--recovery-output", recoveryPath}, &output); err != nil {
+		t.Fatal(err)
+	}
+	recoveryBody, err := os.ReadFile(recoveryPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	recoveryToken := strings.TrimSpace(string(recoveryBody))
+	recoveryValue, recoveryErr := webaccess.ParseOpaqueValue(recoveryToken)
+	recoveryInfo, _ := os.Stat(recoveryPath)
+	if recoveryErr != nil || recoveryInfo == nil || recoveryInfo.Mode().Perm() != 0o600 || strings.Contains(output.String(), recoveryToken) ||
+		strings.Contains(output.String(), organizationID) {
+		t.Fatalf("recovery output=%q token_error=%v info=%v", output.String(), recoveryErr, recoveryInfo)
+	}
+	recoveryStatus, err := provider.AccountStatus(ctx, organizationID, firstStatus.AccountID)
+	if err != nil || recoveryStatus.State != localpassword.AccountRecoveryPending || recoveryStatus.LifecycleVersion != 3 {
+		t.Fatalf("recovery status=%+v error=%v", recoveryStatus, err)
+	}
+	staleRecoveryPath := filepath.Join(directory, "stale.recovery")
+	if err := run(ctx, []string{"begin-local-admin-recovery", "--organization-id", organizationID, "--account-id", firstStatus.AccountID,
+		"--expected-version", "2", "--recovery-output", staleRecoveryPath}, &output); !errors.Is(err, postgres.ErrConflict) {
+		t.Fatalf("stale recovery error=%v", err)
+	}
+	if _, err := os.Stat(staleRecoveryPath); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("stale recovery output was not removed: %v", err)
+	}
+	recoveredPassword, _ := localpassword.NewPassword([]byte("cli-recovered-lifecycle-password-2026"))
+	if _, err := provider.CompleteRecovery(ctx, localpassword.RecoveryRequest{SchemaVersion: localpassword.SchemaVersion,
+		OrganizationID: organizationID, Username: "admin.one", Recovery: recoveryValue, NewPassword: recoveredPassword,
+		RequestedAt: time.Now().UTC().Add(2 * time.Second).Truncate(time.Microsecond)}); err != nil {
+		t.Fatal(err)
+	}
+	recoveredPassword.Destroy()
+	var recoveryPersisted int
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM web_local_accounts value WHERE organization_id=$1 AND position($2 in row_to_json(value)::text)>0`,
+		organizationID, recoveryToken).Scan(&recoveryPersisted); err != nil || recoveryPersisted != 0 {
+		t.Fatal("recovery bearer persisted")
+	}
 	output.Reset()
 	if err := run(ctx, []string{"disable-local-admin", "--organization-id", organizationID, "--account-id", firstStatus.AccountID,
-		"--expected-version", "2"}, &output); err != nil || strings.Contains(output.String(), organizationID) {
+		"--expected-version", "4"}, &output); err != nil || strings.Contains(output.String(), organizationID) {
 		t.Fatalf("disable output=%q error=%v", output.String(), err)
 	}
 	if err := run(ctx, []string{"disable-local-admin", "--organization-id", organizationID, "--account-id", organizationID + "-admin-two",
@@ -139,11 +180,11 @@ func TestPostgresLocalAdminProvisioningCLI(t *testing.T) {
 	}
 	output.Reset()
 	if err := run(ctx, []string{"remove-local-admin", "--organization-id", organizationID, "--account-id", firstStatus.AccountID,
-		"--expected-version", "3"}, &output); err != nil {
+		"--expected-version", "5"}, &output); err != nil {
 		t.Fatal(err)
 	}
 	status, err := provider.AccountStatus(ctx, organizationID, firstStatus.AccountID)
-	if err != nil || status.State != localpassword.AccountRemoved || status.LifecycleVersion != 4 {
+	if err != nil || status.State != localpassword.AccountRemoved || status.LifecycleVersion != 6 {
 		t.Fatalf("removed status=%+v error=%v", status, err)
 	}
 }

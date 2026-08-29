@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -21,7 +22,9 @@ import (
 var formTokenPattern = regexp.MustCompile(`name="form_token" value="([A-Za-z0-9_-]+)"`)
 
 type fakeLocalIdentity struct {
+	mu        sync.Mutex
 	principal webaccess.GovernedPrincipal
+	status    localpassword.AccountStatus
 	fail      atomic.Bool
 	entered   chan struct{}
 	release   chan struct{}
@@ -52,7 +55,56 @@ func (provider *fakeLocalIdentity) Authenticate(_ context.Context, request local
 	return provider.result(request.RequestedAt), nil
 }
 
+func (provider *fakeLocalIdentity) ChangePassword(_ context.Context, request localpassword.PasswordChangeRequest) (localpassword.AuthenticationResult, error) {
+	provider.mu.Lock()
+	defer provider.mu.Unlock()
+	if provider.fail.Load() || request.OrganizationID != provider.principal.OrganizationID || request.AccountID != provider.status.AccountID ||
+		request.ApplicationSubject != provider.principal.Subject || request.CurrentPassword == nil || request.NewPassword == nil ||
+		request.ExpectedCredentialVersion != provider.status.CredentialVersion || request.ExpectedLifecycleVersion != provider.status.LifecycleVersion {
+		return localpassword.AuthenticationResult{}, webaccess.ErrUnauthenticated
+	}
+	provider.status.CredentialVersion++
+	provider.status.LifecycleVersion++
+	provider.status.RevocationVersion++
+	provider.principal.RevocationVersion++
+	return provider.resultLocked(request.RequestedAt), nil
+}
+
+func (provider *fakeLocalIdentity) CompleteRecovery(_ context.Context, request localpassword.RecoveryRequest) (localpassword.AuthenticationResult, error) {
+	provider.mu.Lock()
+	defer provider.mu.Unlock()
+	if provider.fail.Load() || request.OrganizationID != provider.principal.OrganizationID || request.Username != provider.status.Username ||
+		provider.status.State != localpassword.AccountRecoveryPending ||
+		request.Recovery.Reveal() == "" || request.NewPassword == nil {
+		return localpassword.AuthenticationResult{}, webaccess.ErrUnauthenticated
+	}
+	provider.status.State = localpassword.AccountActive
+	provider.status.CredentialVersion++
+	provider.status.LifecycleVersion++
+	return provider.resultLocked(request.RequestedAt), nil
+}
+
+func (provider *fakeLocalIdentity) beginRecovery() {
+	provider.mu.Lock()
+	defer provider.mu.Unlock()
+	provider.status.State = localpassword.AccountRecoveryPending
+	provider.status.LifecycleVersion++
+	provider.status.RevocationVersion++
+	provider.principal.RevocationVersion++
+}
+
+func (provider *fakeLocalIdentity) AccountStatus(_ context.Context, organizationID, accountID string) (localpassword.AccountStatus, error) {
+	provider.mu.Lock()
+	defer provider.mu.Unlock()
+	if provider.fail.Load() || organizationID != provider.status.OrganizationID || accountID != provider.status.AccountID {
+		return localpassword.AccountStatus{}, webaccess.ErrUnauthenticated
+	}
+	return provider.status, nil
+}
+
 func (provider *fakeLocalIdentity) ResolveSession(_ context.Context, organizationID, subject string) (webaccess.GovernedPrincipal, error) {
+	provider.mu.Lock()
+	defer provider.mu.Unlock()
 	if provider.fail.Load() || organizationID != provider.principal.OrganizationID || subject != provider.principal.Subject {
 		return webaccess.GovernedPrincipal{}, webaccess.ErrUnauthenticated
 	}
@@ -60,16 +112,25 @@ func (provider *fakeLocalIdentity) ResolveSession(_ context.Context, organizatio
 }
 
 func (provider *fakeLocalIdentity) ValidateSession(_ context.Context, authority webaccess.CustodyAuthority, reference webaccess.CustodyReference) error {
+	provider.mu.Lock()
+	defer provider.mu.Unlock()
 	if provider.fail.Load() || authority.OrganizationID != provider.principal.OrganizationID || authority.ProviderID != localpassword.AdapterName ||
-		reference.Adapter != localpassword.AdapterName || reference.Value != "local-account:admin-001" || reference.Version != 1 {
+		reference.Adapter != localpassword.AdapterName || reference.Value != "local-account:"+provider.status.AccountID ||
+		reference.Version != provider.status.CredentialVersion || provider.status.State != localpassword.AccountActive {
 		return webaccess.ErrUnauthenticated
 	}
 	return nil
 }
 
 func (provider *fakeLocalIdentity) result(now time.Time) localpassword.AuthenticationResult {
+	provider.mu.Lock()
+	defer provider.mu.Unlock()
+	return provider.resultLocked(now)
+}
+
+func (provider *fakeLocalIdentity) resultLocked(now time.Time) localpassword.AuthenticationResult {
 	return localpassword.AuthenticationResult{Principal: copyPrincipal(provider.principal), ProviderID: localpassword.AdapterName,
-		CustodyReference: webaccess.CustodyReference{Adapter: localpassword.AdapterName, Value: "local-account:admin-001", Version: 1},
+		CustodyReference: webaccess.CustodyReference{Adapter: localpassword.AdapterName, Value: "local-account:" + provider.status.AccountID, Version: provider.status.CredentialVersion},
 		AuthenticatedAt:  now, Strength: webaccess.StrengthAAL1}
 }
 
@@ -86,7 +147,9 @@ func newLocalHarness(t *testing.T, maximumConcurrent int) localHarness {
 	host := server.Listener.Addr().String()
 	origin := "https://" + host
 	provider := &fakeLocalIdentity{principal: webaccess.GovernedPrincipal{OrganizationID: "org-001", Subject: "admin-one",
-		Roles: []webaccess.Role{webaccess.RoleOrganizationAdministrator}, RevocationVersion: 1}}
+		Roles: []webaccess.Role{webaccess.RoleOrganizationAdministrator}, RevocationVersion: 1},
+		status: localpassword.AccountStatus{OrganizationID: "org-001", AccountID: "admin-001", Username: "admin.one",
+			ApplicationSubject: "admin-one", State: localpassword.AccountActive, CredentialVersion: 1, LifecycleVersion: 2, RevocationVersion: 1}}
 	forms, _ := localintentmemory.New(32)
 	sessions := newMemorySessions()
 	handler, err := New(Config{Mode: webaccess.ModeEvaluation, PublicOrigin: origin,
@@ -165,6 +228,99 @@ func TestLocalActivationCreatesSessionAndFormReplayCloses(t *testing.T) {
 	}
 }
 
+func TestLocalPasswordChangeRotatesSessionAndClosesReplay(t *testing.T) {
+	harness := newLocalHarness(t, 2)
+	loginToken, loginFormCookie := harness.form(t, LoginPath)
+	login := harness.submit(t, LoginPath, loginFormCookie, url.Values{"form_token": {loginToken}, "username": {"admin.one"}, "password": {"correct horse battery staple"}})
+	login.Body.Close()
+	oldSession := namedCookie(t, login.Cookies(), sessionCookieName)
+	oldCSRF := namedCookie(t, login.Cookies(), csrfCookieName)
+	formToken, formCookie := harness.authenticatedForm(t, LocalPasswordPath, oldSession, oldCSRF)
+	values := url.Values{"confirm_password": {"next correct horse battery staple"}, "current_password": {"correct horse battery staple"},
+		"form_token": {formToken}, "new_password": {"next correct horse battery staple"}}
+	response := harness.submitWithCookies(t, LocalPasswordPath, []*http.Cookie{oldSession, oldCSRF, formCookie}, values)
+	response.Body.Close()
+	if response.StatusCode != http.StatusSeeOther {
+		t.Fatalf("password change status=%d", response.StatusCode)
+	}
+	newSession := namedCookie(t, response.Cookies(), sessionCookieName)
+	if newSession.Value == oldSession.Value {
+		t.Fatal("password change did not rotate session")
+	}
+	oldRequest, _ := http.NewRequest(http.MethodGet, harness.server.URL+SessionPath, nil)
+	oldRequest.AddCookie(oldSession)
+	oldResponse, _ := harness.client.Do(oldRequest)
+	oldResponse.Body.Close()
+	if oldResponse.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("old session status=%d", oldResponse.StatusCode)
+	}
+	newRequest, _ := http.NewRequest(http.MethodGet, harness.server.URL+SessionPath, nil)
+	newRequest.AddCookie(newSession)
+	newResponse, _ := harness.client.Do(newRequest)
+	newResponse.Body.Close()
+	if newResponse.StatusCode != http.StatusOK {
+		t.Fatalf("new session status=%d", newResponse.StatusCode)
+	}
+	replay := harness.submitWithCookies(t, LocalPasswordPath, []*http.Cookie{oldSession, oldCSRF, formCookie}, values)
+	replay.Body.Close()
+	if replay.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("password-change replay status=%d", replay.StatusCode)
+	}
+}
+
+func TestLocalPasswordChangeRequiresCSRFAndExactSessionBinding(t *testing.T) {
+	harness := newLocalHarness(t, 2)
+	login := func() (*http.Cookie, *http.Cookie) {
+		token, formCookie := harness.form(t, LoginPath)
+		response := harness.submit(t, LoginPath, formCookie, url.Values{"form_token": {token}, "username": {"admin.one"}, "password": {"correct horse battery staple"}})
+		response.Body.Close()
+		return namedCookie(t, response.Cookies(), sessionCookieName), namedCookie(t, response.Cookies(), csrfCookieName)
+	}
+	firstSession, firstCSRF := login()
+	missingCSRF, _ := http.NewRequest(http.MethodGet, harness.server.URL+LocalPasswordPath, nil)
+	missingCSRF.AddCookie(firstSession)
+	response, _ := harness.client.Do(missingCSRF)
+	response.Body.Close()
+	if response.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("missing-CSRF password form status=%d", response.StatusCode)
+	}
+	formToken, formCookie := harness.authenticatedForm(t, LocalPasswordPath, firstSession, firstCSRF)
+	secondSession, secondCSRF := login()
+	values := url.Values{"confirm_password": {"next correct horse battery staple"}, "current_password": {"correct horse battery staple"},
+		"form_token": {formToken}, "new_password": {"next correct horse battery staple"}}
+	response = harness.submitWithCookies(t, LocalPasswordPath, []*http.Cookie{secondSession, secondCSRF, formCookie}, values)
+	response.Body.Close()
+	if response.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("substituted-session password change status=%d", response.StatusCode)
+	}
+}
+
+func TestLocalRecoveryCreatesFreshSessionAndRejectsMismatch(t *testing.T) {
+	harness := newLocalHarness(t, 2)
+	harness.provider.beginRecovery()
+	formToken, formCookie := harness.form(t, LocalRecoveryPath)
+	mismatch := url.Values{"confirm_password": {"different recovery password 2026"}, "form_token": {formToken},
+		"new_password": {"recovered local password 2026"}, "recovery_token": {mustRecoveryOpaque(t)}, "username": {"admin.one"}}
+	response := harness.submit(t, LocalRecoveryPath, formCookie, mismatch)
+	response.Body.Close()
+	if response.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("mismatched recovery status=%d", response.StatusCode)
+	}
+	formToken, formCookie = harness.form(t, LocalRecoveryPath)
+	values := url.Values{"confirm_password": {"recovered local password 2026"}, "form_token": {formToken},
+		"new_password": {"recovered local password 2026"}, "recovery_token": {mustRecoveryOpaque(t)}, "username": {"admin.one"}}
+	response = harness.submit(t, LocalRecoveryPath, formCookie, values)
+	response.Body.Close()
+	if response.StatusCode != http.StatusSeeOther || namedCookie(t, response.Cookies(), sessionCookieName).Value == "" {
+		t.Fatalf("recovery status=%d", response.StatusCode)
+	}
+	replay := harness.submit(t, LocalRecoveryPath, formCookie, values)
+	replay.Body.Close()
+	if replay.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("recovery replay status=%d", replay.StatusCode)
+	}
+}
+
 func TestLocalFormsCloseCSRFUnknownFieldsAndProviderFailureGenerically(t *testing.T) {
 	harness := newLocalHarness(t, 2)
 	formToken, formCookie := harness.form(t, LoginPath)
@@ -238,7 +394,9 @@ func TestLocalProfileProductionAndAdapterMixingClose(t *testing.T) {
 		SessionPolicy: webaccess.SessionPolicy{IdleTTL: 30 * time.Minute, AbsoluteTTL: 8 * time.Hour}}
 	forms, _ := localintentmemory.New(2)
 	sessions := newMemorySessions()
-	provider := &fakeLocalIdentity{principal: webaccess.GovernedPrincipal{OrganizationID: "org-001", Subject: "admin-one", Roles: []webaccess.Role{webaccess.RoleOrganizationAdministrator}, RevocationVersion: 1}}
+	provider := &fakeLocalIdentity{principal: webaccess.GovernedPrincipal{OrganizationID: "org-001", Subject: "admin-one", Roles: []webaccess.Role{webaccess.RoleOrganizationAdministrator}, RevocationVersion: 1},
+		status: localpassword.AccountStatus{OrganizationID: "org-001", AccountID: "admin-001", Username: "admin.one", ApplicationSubject: "admin-one",
+			State: localpassword.AccountActive, CredentialVersion: 1, LifecycleVersion: 2, RevocationVersion: 1}}
 	_, err := New(config, Dependencies{LocalProviders: []LocalIdentityProvider{provider}, LocalFormStores: []webaccess.LocalFormIntentStore{forms}, Sessions: sessions, SessionLocator: sessions, Now: time.Now})
 	if err == nil {
 		t.Fatal("production selected local evaluation identity")
@@ -318,12 +476,36 @@ func (harness localHarness) form(t *testing.T, path string) (string, *http.Cooki
 }
 
 func (harness localHarness) submit(t *testing.T, path string, cookie *http.Cookie, values url.Values) *http.Response {
+	return harness.submitWithCookies(t, path, []*http.Cookie{cookie}, values)
+}
+
+func (harness localHarness) authenticatedForm(t *testing.T, path string, session, csrf *http.Cookie) (string, *http.Cookie) {
+	t.Helper()
+	request, _ := http.NewRequest(http.MethodGet, harness.server.URL+path, nil)
+	request.AddCookie(session)
+	request.AddCookie(csrf)
+	response, err := harness.client.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(response.Body)
+	response.Body.Close()
+	match := formTokenPattern.FindSubmatch(body)
+	if response.StatusCode != http.StatusOK || len(match) != 2 || strings.Contains(string(body), "organization_id") {
+		t.Fatalf("authenticated form status=%d", response.StatusCode)
+	}
+	return string(match[1]), namedCookie(t, response.Cookies(), localFormCookieName)
+}
+
+func (harness localHarness) submitWithCookies(t *testing.T, path string, cookies []*http.Cookie, values url.Values) *http.Response {
 	t.Helper()
 	request, _ := http.NewRequest(http.MethodPost, harness.server.URL+path, strings.NewReader(values.Encode()))
 	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	request.Header.Set("Origin", harness.server.URL)
 	request.Header.Set("Sec-Fetch-Site", "same-origin")
-	request.AddCookie(cookie)
+	for _, cookie := range cookies {
+		request.AddCookie(cookie)
+	}
 	response, err := harness.client.Do(request)
 	if err != nil {
 		t.Fatal(err)
@@ -334,6 +516,15 @@ func (harness localHarness) submit(t *testing.T, path string, cookie *http.Cooki
 func mustOpaque(t *testing.T) string {
 	t.Helper()
 	value, _, err := webaccess.IssueCorrelation(webaccess.PurposeLocalActivation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return value.Reveal()
+}
+
+func mustRecoveryOpaque(t *testing.T) string {
+	t.Helper()
+	value, _, err := webaccess.IssueCorrelation(webaccess.PurposeLocalRecovery)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -360,6 +551,36 @@ func FuzzExactLocalFormFields(f *testing.F) {
 		accepted := exactForm(values, []string{"form_token", "password", "username"})
 		if accepted && (len(values) != 3 || len(values["form_token"]) != 1 || len(values["password"]) != 1 || len(values["username"]) != 1) {
 			t.Fatal("non-exact form accepted")
+		}
+	})
+}
+
+func FuzzExactLocalLifecycleFormFields(f *testing.F) {
+	f.Add(uint8(0), "confirm_password=next+password+2026&current_password=current+password+2026&form_token=a&new_password=next+password+2026")
+	f.Add(uint8(1), "confirm_password=next+password+2026&form_token=a&new_password=next+password+2026&recovery_token=b&username=admin.one")
+	f.Add(uint8(0), "confirm_password=a&form_token=b&new_password=c")
+	f.Add(uint8(1), "extra=value&form_token=a")
+	f.Fuzz(func(t *testing.T, selector uint8, body string) {
+		if len(body) > maximumLocalFormBytes {
+			t.Skip()
+		}
+		fields := []string{"confirm_password", "current_password", "form_token", "new_password"}
+		if selector%2 == 1 {
+			fields = []string{"confirm_password", "form_token", "new_password", "recovery_token", "username"}
+		}
+		values, err := url.ParseQuery(body)
+		if err != nil {
+			return
+		}
+		if exactForm(values, fields) {
+			if len(values) != len(fields) {
+				t.Fatal("non-exact lifecycle form accepted")
+			}
+			for _, field := range fields {
+				if len(values[field]) != 1 || values[field][0] == "" {
+					t.Fatal("invalid lifecycle field accepted")
+				}
+			}
 		}
 	})
 }

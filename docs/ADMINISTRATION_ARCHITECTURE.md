@@ -2,7 +2,7 @@
 
 ## Purpose and status
 
-This document is the canonical administration-console blueprint selected by ADR 0113. [Administration UX Task Catalog](ADMIN_UX_TASK_CATALOG.md) is the canonical operation/risk/agent-eligibility inventory, and ADR 0117 defines future sponsored non-human administration. ADRs 0114–0116 and `PQC-043C1A/B/C1` build the local evaluation bootstrap, verifier, persistence, strict TLS browser composition and lifecycle core. They do not claim that an administration page, local account-management UI, LDAP/Active Directory adapter, MFA, agent runtime, configuration mutation, or production identity is built.
+This document is the canonical administration-console blueprint selected by ADR 0113. [Administration UX Task Catalog](ADMIN_UX_TASK_CATALOG.md) is the canonical operation/risk/agent-eligibility inventory, and ADR 0117 defines future sponsored non-human administration. ADRs 0114–0118 and `PQC-043C1A/B/C1/C2` build the local evaluation bootstrap, verifier, persistence, strict TLS browser composition, lifecycle core, current-password change and operator recovery. They do not claim that a peer-administrator management page, LDAP/Active Directory adapter, MFA, agent runtime, general configuration mutation or production identity is built.
 
 The current React dashboard is read-only. Its `Policies` and `Audit` navigation entries remain planned labels. Existing administrator APIs do not authorize a generic browser settings proxy.
 
@@ -235,7 +235,7 @@ The macOS/OpenLDAP/Samba/Windows Server/live-provider ladder and its exact claim
 
 1. `PQC-043C1A` (locally qualified): evaluation-only bootstrap/verifier/persistence foundation and multi-admin provisioning CLI.
 2. `PQC-043C1B` (locally qualified): explicit local web profile, TLS-only browser activation/login and existing opaque-session composition.
-3. `PQC-043C1C1` (locally qualified): lifecycle persistence, recovery/password core, operator disable/remove and final-admin protection. `C1C2/C3` remain browser/admin composition.
+3. `PQC-043C1C1/C1C2` (locally qualified): lifecycle persistence, current-password change, one-use operator recovery, fresh session rotation, operator disable/remove and final-admin protection. `C1C3` remains governed peer-admin composition.
 4. `PQC-046A1` (built documentation): canonical admin task catalog plus sponsored non-human principal/delegation architecture. No agent runtime or authority is implemented.
 5. `PQC-046B`: administration shell and read-only configuration/provider/health inventory.
 6. `PQC-043C2`: production federation/directory provider contracts and strict LDAP/Active Directory adapter.

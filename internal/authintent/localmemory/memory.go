@@ -45,7 +45,7 @@ func (store *Store) Put(ctx context.Context, intent webaccess.LocalFormIntent) e
 	if _, exists := store.intents[intent.FormToken.Value]; exists {
 		return webaccess.ErrConflict
 	}
-	store.intents[intent.FormToken.Value] = intent
+	store.intents[intent.FormToken.Value] = intent.DefensiveCopy()
 	return nil
 }
 
@@ -53,8 +53,7 @@ func (store *Store) Consume(ctx context.Context, token, binding webaccess.Opaque
 	if ctx == nil || ctx.Err() != nil {
 		return webaccess.LocalFormIntent{}, webaccess.ErrUnavailable
 	}
-	if now.IsZero() || now.Location() != time.UTC || now.Nanosecond()%1000 != 0 ||
-		(kind != webaccess.LocalFormLogin && kind != webaccess.LocalFormActivation) {
+	if now.IsZero() || now.Location() != time.UTC || now.Nanosecond()%1000 != 0 || !validKind(kind) {
 		return webaccess.LocalFormIntent{}, webaccess.ErrInvalidContract
 	}
 	digest, err := webaccess.DigestOpaque(token, webaccess.PurposeLocalForm)
@@ -75,7 +74,16 @@ func (store *Store) Consume(ctx context.Context, token, binding webaccess.Opaque
 		return webaccess.LocalFormIntent{}, webaccess.ErrUnauthenticated
 	}
 	delete(store.intents, digest.Value)
-	return intent, nil
+	return intent.DefensiveCopy(), nil
+}
+
+func validKind(kind webaccess.LocalFormKind) bool {
+	switch kind {
+	case webaccess.LocalFormLogin, webaccess.LocalFormActivation, webaccess.LocalFormPasswordChange, webaccess.LocalFormRecovery:
+		return true
+	default:
+		return false
+	}
 }
 
 func (store *Store) deleteExpiredLocked(now time.Time) {

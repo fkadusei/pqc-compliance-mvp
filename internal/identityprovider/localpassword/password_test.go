@@ -35,6 +35,18 @@ func TestArgon2IDVerifierIsStrictAndRedacted(t *testing.T) {
 	}
 }
 
+func TestPasswordConfirmationComparisonIsClosed(t *testing.T) {
+	left, _ := NewPassword([]byte("same password confirmation 2026"))
+	right, _ := NewPassword([]byte("same password confirmation 2026"))
+	different, _ := NewPassword([]byte("other password confirmation 2026"))
+	defer left.Destroy()
+	defer right.Destroy()
+	defer different.Destroy()
+	if !PasswordsEqual(left, right) || PasswordsEqual(left, different) || PasswordsEqual(nil, right) {
+		t.Fatal("password confirmation comparison is invalid")
+	}
+}
+
 func TestPasswordPolicyAllowsPassphrasesAndRejectsUnsafeValues(t *testing.T) {
 	verifier := newVerifier()
 	valid, _ := NewPassword([]byte("Très long local test passphrase 2026"))

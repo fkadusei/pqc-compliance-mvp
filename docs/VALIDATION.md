@@ -1,5 +1,28 @@
 # Validation Record
 
+## Version 0.55.0 browser password change and one-use recovery — 2026-08-28
+
+`PQC-043C1C2` and ADR 0118 compose the migration-030 lifecycle core into strict evaluation-only browser and operator workflows. No migration, policy/posture rule, scanner/collector behavior, production identity, agent capability or new product cryptographic profile is added.
+
+Verified implementation evidence:
+
+- Local form contracts accept two new closed kinds. Password-change intents alone bind a current session digest plus exact credential/lifecycle versions; public login, activation and recovery intents reject those authority fields. The bounded memory store consumes every kind once and remains production-unselectable.
+- `/auth/local/password` requires the live local session and matching CSRF cookie on GET/POST, derives organization/subject/account/versions from server state, accepts four exact fields, compares confirmation through the registered local-password component, uses the shared whole-request Argon2 semaphore and invokes versioned `ChangePassword`. Success rotates session and CSRF digests through `SessionStore.Rotate`; the exact old cookie returns unauthorized.
+- `pqcscan-db begin-local-admin-recovery` requires an expected lifecycle version and writes one new exclusive `0600` bearer file before storing only its purpose-labelled digest. Persistence failure removes the new file. Beginning recovery makes the account non-authenticating and invalidates sessions. `/auth/local/recover` accepts five exact fields, consumes the operator bearer once, installs a fresh verifier and creates a fresh session; mismatch and replay fail generically.
+- Focused cloud-free tests passed for local-password, form-intent, BFF and CLI packages. They cover password confirmation, CSRF absence, session substitution, form replay, recovery mismatch/replay, session rotation and shared concurrency. The crypto-agility gate caught a direct `crypto/subtle` import in the BFF; constant-time confirmation was moved behind the already registered local-password cryptographic source and the gate then passed.
+- The complete real Docker PostgreSQL suite passed with migrations current. `TestPostgresLocalAdminProvisioningCLI` proves private recovery-file mode, safe output, digest-only storage and lifecycle continuation. `TestPostgresLocalPQCScanWebLifecycle` proves TLS activation/login, password change, old-session denial, web restart, recovery initiation, immediate session denial, recovery completion/replay, fresh session and private-value canaries.
+- The opt-in actual Chrome/PostgreSQL/TLS lifecycle passed both new forms. It verified exact Origin, same-origin Fetch Metadata, URL-encoded media, HttpOnly form binding, authenticated session/CSRF cookies on password change, exact field sets, `303` results and final authenticated sessions while reading credentials only from private temporary files. The first run exposed a test chronology defect where two clock reads could exceed the exact recovery TTL by microseconds; one canonical timestamp now derives both request and expiry, and the rerun passed.
+
+Final proportional validation:
+
+- `make test-local` passed clean frontend installation, OpenAPI drift, TypeScript, 25 frontend tests plus one correctly skipped opt-in test, authority/dependency guards, Vite/Storybook builds, production dependency audit with zero findings, the complete uncached Go suite and focused credential flow. `make test-governance` passed the new ADR/route/CLI/status/diagram contracts and closed crypto-agility source gate.
+- Race-enabled affected-package tests passed for local-password, web-access, form-intent, BFF, database CLI and web composition. The single-worker five-second lifecycle-form fuzz gate passed 14,360 executions plus 68 retained interesting inputs. A first parallel run executed about 297,000 inputs without an assertion failure but ended on the Go fuzz harness context deadline; it is not counted as passed.
+- `make test-platform-builds` passed Windows AMD64 and ARM64. `go vet ./...` and `go mod tidy -diff` passed with the frontend tree temporarily renamed and restored intact for the known Go 1.26 `node_modules` discovery behavior. Affected `pqcscan-db` and `pqcscan-web` builds passed and report source 0.55.0. `git diff --check` passed after final synchronization.
+- The complete PostgreSQL suite passed with migrations current. A combined attempt that globally set `PQC_WEB_BROWSER_BINARY` also activated the unrelated OIDC screenshot gate and timed out there while the local Chrome lifecycle passed; it is not counted as a full-suite pass. The correctly separated full PostgreSQL run passed, followed by uncached `TestPostgresLocalPQCScanWebLifecycle` with actual Chrome and uncached `TestPostgresLocalAdminProvisioningCLI`, both passing.
+- Provider-live, workload-identity, signing, Kubernetes and deployment gates were not rerun because this slice changes no provider, workload, cryptographic profile, deployment artifact or production-qualification claim.
+
+This supports a **locally qualified evaluation identity** claim only. Production local passwords, MFA, peer-admin management, email/self-service recovery and production federation/directory identity remain unqualified or planned.
+
 ## Governed administration task catalog and sponsored-agent architecture — 2026-08-28
 
 ADR 0117 and `ADMIN_UX_TASK_CATALOG.md` add a decision/tracking slice only. No executable, principal, role permission, database schema/migration, agent ingress/runtime, model/provider dependency, administrative mutation, cryptographic primitive, posture rule or production qualification changed. Source version remains 0.54.0 and `PQC-043C1C2` remains the immediate implementation slice.
