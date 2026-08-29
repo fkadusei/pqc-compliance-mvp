@@ -1,12 +1,12 @@
 # Current project status
 
 **As of:** 2026-08-29
-**Source version:** `0.59.1`
+**Source version:** `0.60.0`
 **Implementation baseline:** deterministic scanning/policy, enforced cryptographic-use inventory and source gate, authenticated discovery lifecycle, governed webhook-secret activation/revocation plus concrete Vault KV v2 custody, imported-key AWS KMS GitHub App signer contract, signed image admission, exact enrollment projection, normal mTLS traffic, live CSI renewal, locally qualified API/broker client-certificate revocation, API/PostgreSQL outage recovery, collector-broker process recovery, two-replica rolling identity replacement, and authorized evaluation signer recovery
-**Current development edge:** `PQC-046B2A2` redirects signed-out human administration navigation through the fixed login return route
-**Immediate next slice:** build `PQC-046B2B2`, bounded freshness-aware live platform dependency health
+**Current development edge:** `PQC-046B2B2A` builds bounded live control-plane and PostgreSQL platform health probes
+**Immediate next slice:** build `PQC-046B2B2B`, authenticated tenant-free worker and collector freshness authority
 
-This file is the canonical plain-language status summary. See [Project charter](PROJECT_CHARTER.md), [Current Architecture V91](CURRENT_ARCHITECTURE_V91.html), [Administration Architecture](ADMINISTRATION_ARCHITECTURE.md), [Administration UX Task Catalog](ADMIN_UX_TASK_CATALOG.md), [Local Identity Operations](LOCAL_IDENTITY_OPERATIONS.md), [Detailed Frontend Architecture](PQCSCAN_FRONTEND_ARCHITECTURE.html), [Cryptographic agility](CRYPTO_AGILITY.md), and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html). V3 through V90 remain historical snapshots.
+This file is the canonical plain-language status summary. See [Project charter](PROJECT_CHARTER.md), [Current Architecture V92](CURRENT_ARCHITECTURE_V92.html), [Administration Architecture](ADMINISTRATION_ARCHITECTURE.md), [Administration UX Task Catalog](ADMIN_UX_TASK_CATALOG.md), [Local Identity Operations](LOCAL_IDENTITY_OPERATIONS.md), [Detailed Frontend Architecture](PQCSCAN_FRONTEND_ARCHITECTURE.html), [Cryptographic agility](CRYPTO_AGILITY.md), and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html). V3 through V91 remain historical snapshots.
 
 ## Built and tested
 
@@ -56,6 +56,7 @@ This file is the canonical plain-language status summary. See [Project charter](
 - `PQC-046B2A1` corrects the no-body guard for real HTTP/2 browser navigation. Unknown-length non-`NoBody` streams receive one bounded byte probe: immediate EOF is bodyless, while content, transfer encoding, positive length or reader failure rejects. The byte is cleared and never logged. The full TLS BFF suite now negotiates HTTP/2. The user's real failure reproduced independently, and the fixed real listener returned signed-out `401` instead of malformed `400`; authenticated role tests remain successful.
 - `PQC-046B2B1`, ADR 0123 and status schema 1.1 add authoritative organization inventory. A repeatable-read forced-RLS PostgreSQL projection reports only governed current integration/schedule presence, immutable policy registration and queryable audit persistence. An organization-admin-only control-plane route derives tenant from authentication. The BFF binds the existing server credential, refuses redirects and revalidates schema/scope/tenant before overlaying only its configured identity-profile version. Cross-tenant configured/empty tests pass. No count, identifier, activation claim, live provider health, secret, evidence or mutation is exposed.
 - `PQC-046B2A2` makes the human administration shell behave like a web application: signed-out `/admin` clears stale cookies and redirects to the fixed `administration` login return route, while successful local/OIDC login returns to `/admin`. The return-route registry prevents arbitrary URLs. JSON status remains `401` and wrong-role access remains `403`.
+- `PQC-046B2B2A`, ADR 0124 and source 0.60.0 add bounded live platform health. Platform operators receive BFF self-health plus exact configured-origin control-plane liveness and PostgreSQL readiness. Probes send no bearer, refuse redirects, cap exact JSON at 1 KiB and emit no tenant data. API outage makes PostgreSQL blocked/unknown instead of falsely unavailable. Worker/collector remain unknown; audit delivery and diagnostics remain unbuilt.
 - Continuous-discovery authentication/normalization contracts, deterministic `NEW`/`CHANGED`/`UNCHANGED` reconciliation, immutable forced-RLS observations, and atomic immutable `PENDING` intents for `NEW`/`CHANGED`.
 - Append-only governed dispatch configuration, exact repository mapping, current asset/owner and active compatible policy resolution, immutable job/outcome transactions, SHA3-384 duplicate identity, fixed closed rejection, forced RLS, and cloud-free plus Docker-local test coverage.
 - Provider-neutral HTTP ingress with strict GitHub HMAC-SHA-256 authentication, installation/repository mapping, bounded bodies/concurrency, authenticated-only rate quotas, fixed responses, secret-safe counters, and adversarial tests.
@@ -111,7 +112,7 @@ Continuous discovery and the evaluation OIDC/BFF dashboard remain locally qualif
 
 ## Next three development slices
 
-1. `PQC-046B2B2`: bounded freshness-aware live control-plane/PostgreSQL/worker/collector/audit-delivery health for platform operators.
+1. `PQC-046B2B2B`: authenticated tenant-free worker and collector freshness authority.
 2. `PQC-043C2`: production federation/directory contracts and strict LDAP/Active Directory adapter qualification.
 3. `PQC-046C`: identity-provider and immutable subject/group-role mapping administration.
 

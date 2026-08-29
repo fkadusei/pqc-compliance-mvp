@@ -67,6 +67,7 @@ const (
 	ReasonLiveCheckUnavailable          ReasonCode = "LIVE_CHECK_UNAVAILABLE"
 	ReasonGovernedConfigurationPresent  ReasonCode = "GOVERNED_CONFIGURATION_PRESENT"
 	ReasonNoGovernedConfiguration       ReasonCode = "NO_GOVERNED_CONFIGURATION"
+	ReasonDependencyCheckBlocked        ReasonCode = "DEPENDENCY_CHECK_BLOCKED"
 )
 
 type OrganizationStatusFacts struct {
@@ -188,10 +189,53 @@ func validateStatusRecord(record StatusRecord, generatedAt time.Time) error {
 		if record.ConfigurationState != ConfigurationNotConfigured || record.HealthState != HealthNotApplicable || record.ConfigurationVersion != "" {
 			return errors.New("administration: invalid missing governed configuration status")
 		}
+	case ReasonDependencyCheckBlocked:
+		if record.ConfigurationState != ConfigurationConfigured || record.HealthState != HealthUnknown {
+			return errors.New("administration: invalid blocked dependency status")
+		}
 	default:
 		return errors.New("administration: invalid reason code")
 	}
 	return nil
+}
+
+type PlatformStatusFacts struct {
+	ControlPlane   HealthState
+	PostgreSQL     HealthState
+	ProductVersion string
+}
+
+func BuildPlatformStatusSnapshot(generatedAt time.Time, facts PlatformStatusFacts) (StatusSnapshot, error) {
+	dependency := func(area Area, state HealthState) StatusRecord {
+		reason := ReasonDependencyCheckBlocked
+		if state == HealthHealthy {
+			reason = ReasonLiveCheckHealthy
+		} else if state == HealthUnavailable {
+			reason = ReasonLiveCheckUnavailable
+		}
+		return StatusRecord{Area: area, ConfigurationState: ConfigurationConfigured, HealthState: state, ReasonCode: reason, ObservedAt: generatedAt}
+	}
+	if !canonicalTime(generatedAt) || (facts.ControlPlane != HealthHealthy && facts.ControlPlane != HealthUnavailable) ||
+		(facts.PostgreSQL != HealthHealthy && facts.PostgreSQL != HealthUnavailable && facts.PostgreSQL != HealthUnknown) ||
+		!versionPattern.MatchString(facts.ProductVersion) {
+		return StatusSnapshot{}, errors.New("administration: invalid platform status facts")
+	}
+	records := []StatusRecord{
+		{Area: AreaAuditDelivery, ConfigurationState: ConfigurationNotConfigured, HealthState: HealthNotApplicable, ReasonCode: ReasonCapabilityNotBuilt, ObservedAt: generatedAt},
+		{Area: AreaCollectors, ConfigurationState: ConfigurationUnknown, HealthState: HealthUnknown, ReasonCode: ReasonGovernedStateNotConnected, ObservedAt: generatedAt},
+		dependency(AreaControlPlane, facts.ControlPlane),
+		{Area: AreaDiagnosticLogging, ConfigurationState: ConfigurationNotConfigured, HealthState: HealthNotApplicable, ReasonCode: ReasonCapabilityNotBuilt, ObservedAt: generatedAt},
+		dependency(AreaPostgreSQL, facts.PostgreSQL),
+		{Area: AreaWebBFF, ConfigurationState: ConfigurationConfigured, HealthState: HealthHealthy, ReasonCode: ReasonLiveCheckHealthy,
+			ConfigurationVersion: facts.ProductVersion, ObservedAt: generatedAt},
+		{Area: AreaWorkers, ConfigurationState: ConfigurationUnknown, HealthState: HealthUnknown, ReasonCode: ReasonGovernedStateNotConnected, ObservedAt: generatedAt},
+	}
+	sort.Slice(records, func(i, j int) bool { return records[i].Area < records[j].Area })
+	snapshot := StatusSnapshot{SchemaVersion: StatusSchemaVersion, Scope: ScopePlatform, GeneratedAt: generatedAt, Records: records}
+	if err := ValidateStatusSnapshot(snapshot); err != nil {
+		return StatusSnapshot{}, err
+	}
+	return snapshot, nil
 }
 
 func BuildOrganizationStatusSnapshot(organizationID string, generatedAt time.Time, facts OrganizationStatusFacts) (StatusSnapshot, error) {

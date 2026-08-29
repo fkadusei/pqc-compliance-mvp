@@ -73,6 +73,28 @@ func TestBuildOrganizationStatusSnapshotPreservesAuthoritativeAbsenceWithoutClai
 	}
 }
 
+func TestBuildPlatformStatusSnapshotSeparatesHealthyUnavailableAndBlocked(t *testing.T) {
+	now := time.Date(2026, 8, 29, 21, 0, 0, 0, time.UTC)
+	snapshot, err := BuildPlatformStatusSnapshot(now, PlatformStatusFacts{ControlPlane: HealthHealthy, PostgreSQL: HealthUnavailable, ProductVersion: "0.60.0"})
+	if err != nil || ValidateStatusSnapshot(snapshot) != nil || statusByArea(snapshot, AreaControlPlane).ReasonCode != ReasonLiveCheckHealthy ||
+		statusByArea(snapshot, AreaPostgreSQL).ReasonCode != ReasonLiveCheckUnavailable || snapshot.OrganizationID != "" {
+		t.Fatalf("snapshot=%+v error=%v", snapshot, err)
+	}
+	blocked, err := BuildPlatformStatusSnapshot(now, PlatformStatusFacts{ControlPlane: HealthUnavailable, PostgreSQL: HealthUnknown, ProductVersion: "0.60.0"})
+	if err != nil || statusByArea(blocked, AreaPostgreSQL).ReasonCode != ReasonDependencyCheckBlocked {
+		t.Fatalf("blocked=%+v error=%v", blocked, err)
+	}
+}
+
+func statusByArea(snapshot StatusSnapshot, area Area) StatusRecord {
+	for _, record := range snapshot.Records {
+		if record.Area == area {
+			return record
+		}
+	}
+	return StatusRecord{}
+}
+
 func organizationRecords(now time.Time) []StatusRecord {
 	return []StatusRecord{
 		{Area: AreaDiagnosticLogging, ConfigurationState: ConfigurationNotConfigured, HealthState: HealthNotApplicable, ReasonCode: ReasonCapabilityNotBuilt, ObservedAt: now},

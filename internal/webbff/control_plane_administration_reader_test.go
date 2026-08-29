@@ -18,6 +18,19 @@ func TestControlPlaneAdministrationReaderVerifiesTenantAuthorityAndOverlaysIdent
 		IntegrationsConfigured: true, PoliciesConfigured: true, AuditAvailable: true,
 	})
 	upstream := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if request.URL.Path == "/livez" || request.URL.Path == "/readyz" {
+			if request.Header.Get("Authorization") != "" {
+				writer.WriteHeader(http.StatusForbidden)
+				return
+			}
+			writer.Header().Set("Content-Type", "application/json")
+			if request.URL.Path == "/livez" {
+				_, _ = writer.Write([]byte(`{"status":"live"}`))
+			} else {
+				_, _ = writer.Write([]byte(`{"status":"ready"}`))
+			}
+			return
+		}
 		if request.URL.Path != "/v1/administration/status" || request.URL.RawQuery != "" || request.Header.Get("Authorization") != "Bearer "+strings.Repeat("t", 32) {
 			writer.WriteHeader(http.StatusForbidden)
 			return
@@ -54,4 +67,22 @@ func TestControlPlaneAdministrationReaderVerifiesTenantAuthorityAndOverlaysIdent
 		Scope: administration.ScopeOrganization, OrganizationID: "org-001"}); err == nil {
 		t.Fatal("wrong tenant reached organization status")
 	}
+	operator := webaccess.GovernedPrincipal{OrganizationID: "operator-context", Subject: "operator-001",
+		Roles: []webaccess.Role{webaccess.RolePlatformOperator}, RevocationVersion: 1}
+	platform, err := reader.Read(t.Context(), operator, AdministrationReadRequest{SchemaVersion: AdministrationReadSchemaVersion,
+		Scope: administration.ScopePlatform})
+	if err != nil || administration.ValidateStatusSnapshot(platform) != nil ||
+		statusForArea(platform, administration.AreaControlPlane).HealthState != administration.HealthHealthy ||
+		statusForArea(platform, administration.AreaPostgreSQL).HealthState != administration.HealthHealthy || platform.OrganizationID != "" {
+		t.Fatalf("platform=%+v error=%v", platform, err)
+	}
+}
+
+func statusForArea(snapshot administration.StatusSnapshot, area administration.Area) administration.StatusRecord {
+	for _, record := range snapshot.Records {
+		if record.Area == area {
+			return record
+		}
+	}
+	return administration.StatusRecord{}
 }

@@ -209,11 +209,11 @@ export interface components {
             /** @enum {unknown} */
             readonly health_state: "HEALTHY" | "DEGRADED" | "UNAVAILABLE" | "UNKNOWN" | "NOT_APPLICABLE";
             /** @enum {unknown} */
-            readonly reason_code: "CAPABILITY_NOT_BUILT" | "CONFIGURATION_PRESENT_LIVE_CHECK_PENDING" | "GOVERNED_STATE_NOT_CONNECTED" | "LIVE_CHECK_HEALTHY" | "LIVE_CHECK_DEGRADED" | "LIVE_CHECK_UNAVAILABLE" | "GOVERNED_CONFIGURATION_PRESENT" | "NO_GOVERNED_CONFIGURATION";
+            readonly reason_code: "CAPABILITY_NOT_BUILT" | "CONFIGURATION_PRESENT_LIVE_CHECK_PENDING" | "GOVERNED_STATE_NOT_CONNECTED" | "LIVE_CHECK_HEALTHY" | "LIVE_CHECK_DEGRADED" | "LIVE_CHECK_UNAVAILABLE" | "GOVERNED_CONFIGURATION_PRESENT" | "NO_GOVERNED_CONFIGURATION" | "DEPENDENCY_CHECK_BLOCKED";
             readonly configuration_version?: string;
             /** Format: date-time */
             readonly observed_at: string;
-        } & (unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown);
+        } & (unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown);
         /** PQCScan Administration Status Snapshot */
         readonly "administration-status.schema": {
             /** @constant */
@@ -233,11 +233,11 @@ export interface components {
                     /** @enum {unknown} */
                     readonly health_state: "HEALTHY" | "DEGRADED" | "UNAVAILABLE" | "UNKNOWN" | "NOT_APPLICABLE";
                     /** @enum {unknown} */
-                    readonly reason_code: "CAPABILITY_NOT_BUILT" | "CONFIGURATION_PRESENT_LIVE_CHECK_PENDING" | "GOVERNED_STATE_NOT_CONNECTED" | "LIVE_CHECK_HEALTHY" | "LIVE_CHECK_DEGRADED" | "LIVE_CHECK_UNAVAILABLE" | "GOVERNED_CONFIGURATION_PRESENT" | "NO_GOVERNED_CONFIGURATION";
+                    readonly reason_code: "CAPABILITY_NOT_BUILT" | "CONFIGURATION_PRESENT_LIVE_CHECK_PENDING" | "GOVERNED_STATE_NOT_CONNECTED" | "LIVE_CHECK_HEALTHY" | "LIVE_CHECK_DEGRADED" | "LIVE_CHECK_UNAVAILABLE" | "GOVERNED_CONFIGURATION_PRESENT" | "NO_GOVERNED_CONFIGURATION" | "DEPENDENCY_CHECK_BLOCKED";
                     readonly configuration_version?: string;
                     /** Format: date-time */
                     readonly observed_at: string;
-                } & (unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown);
+                } & (unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown & unknown);
             };
         } & unknown;
         /** PQCScan dashboard asset page */

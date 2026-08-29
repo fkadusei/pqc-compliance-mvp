@@ -147,6 +147,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V89.html",
 		"docs/CURRENT_ARCHITECTURE_V90.html",
 		"docs/CURRENT_ARCHITECTURE_V91.html",
+		"docs/CURRENT_ARCHITECTURE_V92.html",
 		"docs/ADMINISTRATION_ARCHITECTURE.md",
 		"docs/ADMIN_UX_TASK_CATALOG.md",
 		"docs/ADMIN_ACTIVITY_LOGGING.md",
@@ -173,6 +174,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/adr/0121-role-scoped-administration-status-projection.md",
 		"docs/adr/0122-operational-cryptographic-source-registration.md",
 		"docs/adr/0123-authoritative-organization-administration-status.md",
+		"docs/adr/0124-bounded-live-platform-dependency-probes.md",
 		"docs/schema/administration-status.schema.json",
 		"docs/schema/pqcscan-web-config.schema.json",
 		"web/package.json",
@@ -406,8 +408,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-046B2A2` redirects",
-		"**Immediate next slice:** build `PQC-046B2B2`",
+		"**Current development edge:** `PQC-046B2B2A` builds",
+		"**Immediate next slice:** build `PQC-046B2B2B`",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
@@ -416,9 +418,9 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	openAPI := readFile(t, root, "docs/openapi/dashboard-bff.openapi.json")
 	requireText(t, "docs/openapi/dashboard-bff.openapi.json", openAPI, `"version": "`+version+`"`)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V91.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V91.html", architecture,
-		"PQCScan Current Architecture V91", "HTML redirect", "JSON boundary retained", "Next B2B2",
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V92.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V92.html", architecture,
+		"PQCScan Current Architecture V92", "Control-plane liveness", "Blocked is unknown", "Next B2B2B",
 		"Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
@@ -491,7 +493,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V91.html",
+			"CURRENT_ARCHITECTURE_V92.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -541,6 +543,8 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 		"PQC-046B2B2 — Live platform dependency health",
 		"PQC-046B2B — Authoritative health readers",
 		"PQC-049A1 — Reusable local manual-web launcher",
+		"PQC-046B2B2A — Control-plane and PostgreSQL live probes",
+		"PQC-046B2B2B — Worker and collector freshness authority",
 		"PQC-046C — Identity and access administration",
 		"PQC-046D — Integration, scanning and discovery administration",
 		"PQC-046E — Policy and evidence administration",
@@ -1050,6 +1054,15 @@ func TestAuthoritativeOrganizationAdministrationStatusBoundary(t *testing.T) {
 	tests := readFile(t, root, "internal/storage/postgres/administration_integration_test.go") +
 		readFile(t, root, "internal/webbff/control_plane_administration_reader_test.go")
 	requireText(t, "authoritative organization status tests", tests, "TenantIsolated", "wrong tenant", "ReasonNoGovernedConfiguration")
+}
+
+func TestLivePlatformDependencyHealthBoundary(t *testing.T) {
+	root := repositoryRoot(t)
+	code := readFile(t, root, "internal/administration/status.go") + readFile(t, root, "internal/webbff/control_plane_administration_reader.go")
+	requireText(t, "platform dependency health", code, "BuildPlatformStatusSnapshot", "DEPENDENCY_CHECK_BLOCKED",
+		"/livez", "/readyz", "Authorization", "CheckRedirect", "1024", "RolePlatformOperator")
+	tests := readFile(t, root, "internal/administration/status_test.go") + readFile(t, root, "internal/webbff/control_plane_administration_reader_test.go")
+	requireText(t, "platform dependency tests", tests, "SeparatesHealthyUnavailableAndBlocked", "ScopePlatform", "operator-context")
 }
 
 func TestAdministrationTaskAndAgentGovernanceContract(t *testing.T) {

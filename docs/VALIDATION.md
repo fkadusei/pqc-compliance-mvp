@@ -1,5 +1,9 @@
 # Validation Record
 
+## Version 0.60.0 bounded live platform dependency probes — 2026-08-29
+
+`PQC-046B2B2A` and ADR 0124 add deterministic platform health plus exact no-bearer `/livez`/`/readyz` probes. Focused builder/BFF/runtime tests pass for healthy API/database, tenant-free output, role denial and blocked semantics. `make test-local`, `make test-governance`, Windows AMD64/ARM64 cross-builds, `go vet`, module-tidy drift and diff checks pass. Worker/collector freshness, audit delivery, diagnostics and production qualification remain open.
+
 ## Version 0.59.1 administration login redirect — 2026-08-29
 
 `PQC-046B2A2` adds the fixed administration return route and HTML-only 303 login redirect. Focused HTTP/2 BFF and local-password tests pass for signed-out redirect, exact location, successful login return to `/admin`, authenticated page, wrong-role 403 and retained JSON 401. `make test-local`, `make test-governance`, Windows AMD64/ARM64 cross-builds, `go vet`, module-tidy drift and diff checks pass; no production qualification is claimed.

@@ -70,10 +70,27 @@ func (reader *EvaluationControlPlaneAdministrationReader) Descriptor() webaccess
 
 func (reader *EvaluationControlPlaneAdministrationReader) Read(ctx context.Context, principal webaccess.GovernedPrincipal,
 	request AdministrationReadRequest) (administration.StatusSnapshot, error) {
-	if request.Scope == administration.ScopePlatform {
-		return reader.static.Read(ctx, principal, request)
+	if ctx == nil || ctx.Err() != nil {
+		return administration.StatusSnapshot{}, webaccess.ErrUnavailable
 	}
-	if ctx == nil || ctx.Err() != nil || webaccess.ValidateGovernedPrincipal(principal) != nil || ValidateAdministrationReadRequest(request) != nil ||
+	if request.Scope == administration.ScopePlatform {
+		if webaccess.ValidateGovernedPrincipal(principal) != nil || ValidateAdministrationReadRequest(request) != nil ||
+			!principalHasRole(principal, webaccess.RolePlatformOperator) {
+			return administration.StatusSnapshot{}, webaccess.ErrForbidden
+		}
+		controlState := reader.probe(ctx, "/livez", "live")
+		if ctx.Err() != nil {
+			return administration.StatusSnapshot{}, webaccess.ErrUnavailable
+		}
+		postgresState := administration.HealthUnknown
+		if controlState == administration.HealthHealthy {
+			postgresState = reader.probe(ctx, "/readyz", "ready")
+		}
+		return administration.BuildPlatformStatusSnapshot(reader.static.now().UTC().Truncate(time.Microsecond), administration.PlatformStatusFacts{
+			ControlPlane: controlState, PostgreSQL: postgresState, ProductVersion: reader.static.productVersion,
+		})
+	}
+	if webaccess.ValidateGovernedPrincipal(principal) != nil || ValidateAdministrationReadRequest(request) != nil ||
 		request.Scope != administration.ScopeOrganization || request.OrganizationID != reader.organizationID ||
 		principal.OrganizationID != reader.organizationID || !principalHasRole(principal, webaccess.RoleOrganizationAdministrator) {
 		return administration.StatusSnapshot{}, webaccess.ErrForbidden
@@ -116,4 +133,38 @@ func (reader *EvaluationControlPlaneAdministrationReader) Read(ctx context.Conte
 		return administration.StatusSnapshot{}, webaccess.ErrUnavailable
 	}
 	return snapshot.DefensiveCopy(), nil
+}
+
+func (reader *EvaluationControlPlaneAdministrationReader) probe(ctx context.Context, path, healthyValue string) administration.HealthState {
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, reader.baseURL+path, nil)
+	if err != nil {
+		return administration.HealthUnavailable
+	}
+	request.Header.Set("Accept", "application/json")
+	response, err := reader.client.Do(request)
+	if err != nil {
+		return administration.HealthUnavailable
+	}
+	defer response.Body.Close()
+	mediaType, _, mediaErr := mime.ParseMediaType(response.Header.Get("Content-Type"))
+	if mediaErr != nil || mediaType != "application/json" || response.ContentLength > 1024 ||
+		(response.StatusCode != http.StatusOK && response.StatusCode != http.StatusServiceUnavailable) {
+		return administration.HealthUnavailable
+	}
+	body, err := io.ReadAll(io.LimitReader(response.Body, 1025))
+	if err != nil || len(body) > 1024 {
+		return administration.HealthUnavailable
+	}
+	decoder := json.NewDecoder(strings.NewReader(string(body)))
+	decoder.DisallowUnknownFields()
+	var value struct {
+		Status string `json:"status"`
+	}
+	if decoder.Decode(&value) != nil || decoder.Decode(&struct{}{}) != io.EOF {
+		return administration.HealthUnavailable
+	}
+	if response.StatusCode == http.StatusOK && value.Status == healthyValue {
+		return administration.HealthHealthy
+	}
+	return administration.HealthUnavailable
 }
