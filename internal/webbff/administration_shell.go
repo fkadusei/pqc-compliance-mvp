@@ -32,7 +32,7 @@ func (handler *Handler) administrationShell(writer http.ResponseWriter, request 
 	record, principal, err := handler.authenticate(request)
 	if err != nil {
 		clearSessionCookies(writer)
-		writeError(writer, http.StatusUnauthorized, "unauthenticated")
+		http.Redirect(writer, request, LoginPath+"?return_route="+AdministrationReturnRoute, http.StatusSeeOther)
 		return
 	}
 	if administrationRequestHasBody(request) {

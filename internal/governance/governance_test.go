@@ -146,6 +146,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V88.html",
 		"docs/CURRENT_ARCHITECTURE_V89.html",
 		"docs/CURRENT_ARCHITECTURE_V90.html",
+		"docs/CURRENT_ARCHITECTURE_V91.html",
 		"docs/ADMINISTRATION_ARCHITECTURE.md",
 		"docs/ADMIN_UX_TASK_CATALOG.md",
 		"docs/ADMIN_ACTIVITY_LOGGING.md",
@@ -405,7 +406,7 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-046B2B1` builds",
+		"**Current development edge:** `PQC-046B2A2` redirects",
 		"**Immediate next slice:** build `PQC-046B2B2`",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
@@ -415,9 +416,9 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	openAPI := readFile(t, root, "docs/openapi/dashboard-bff.openapi.json")
 	requireText(t, "docs/openapi/dashboard-bff.openapi.json", openAPI, `"version": "`+version+`"`)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V90.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V90.html", architecture,
-		"PQCScan Current Architecture V90", "Forced-RLS inventory", "Honest semantics", "Next B2B2",
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V91.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V91.html", architecture,
+		"PQCScan Current Architecture V91", "HTML redirect", "JSON boundary retained", "Next B2B2",
 		"Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
@@ -490,7 +491,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V90.html",
+			"CURRENT_ARCHITECTURE_V91.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -535,6 +536,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 		"PQC-046B — Administration shell and read-only inventory",
 		"PQC-046B2A — Strict role-scoped status projection",
 		"PQC-046B2A1 — HTTP/2 bodyless navigation hardening",
+		"PQC-046B2A2 — Human login redirect",
 		"PQC-046B2B1 — Authoritative organization inventory",
 		"PQC-046B2B2 — Live platform dependency health",
 		"PQC-046B2B — Authoritative health readers",
@@ -981,7 +983,8 @@ func TestAdministrationShellAndLoggingBoundary(t *testing.T) {
 		"cannot be disabled", "ERROR", "WARN", "INFO", "DEBUG", "Passwords", "PQC-046F")
 	shell := readFile(t, root, "internal/webbff/administration_shell.go") + readFile(t, root, "internal/webbff/handler.go")
 	requireText(t, "admin shell", shell, "AdministrationPath", "administrationShell", "RoleOrganizationAdministrator",
-		"RolePlatformOperator", "Audit and user activity", "No secret values")
+		"RolePlatformOperator", "AdministrationReturnRoute", "?return_route=", "StatusSeeOther",
+		"Audit and user activity", "No secret values")
 }
 
 func TestRoleScopedAdministrationStatusBoundary(t *testing.T) {

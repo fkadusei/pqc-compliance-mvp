@@ -94,7 +94,7 @@ func buildRuntime(ctx context.Context, config fileConfig, secrets runtimeSecrets
 		GatewayPolicy: webaccess.GatewayPolicy{SchemaVersion: webaccess.SchemaVersion, Mode: webaccess.GatewayDirectTLS,
 			AllowedHosts: []string{config.ListenAddress}, AllowedRoutes: []webaccess.RouteClass{webaccess.RouteBrowser}},
 		DashboardReaderName: webbff.EvaluationDashboardReaderName, AdministrationReaderName: webbff.EvaluationControlPlaneAdministrationReaderName,
-		DefaultReturnRoute: "portfolio", ReturnRoutes: map[string]string{"portfolio": "/"},
+		DefaultReturnRoute: "portfolio", ReturnRoutes: map[string]string{"portfolio": "/", webbff.AdministrationReturnRoute: webbff.AdministrationPath},
 		SessionPolicy: policy}
 	dependencies := webbff.Dependencies{DashboardReaders: []webbff.DashboardReader{dashboard}, AdministrationReaders: []webbff.AdministrationReader{administrationReader},
 		Sessions: store, SessionLocator: store, Now: time.Now}
