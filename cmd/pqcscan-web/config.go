@@ -102,9 +102,10 @@ type sessionFileConfig struct {
 }
 
 type runtimeSecrets struct {
-	PostgresDSN       string
-	OIDCClientSecret  webaccess.SensitiveValue
-	ControlPlaneToken webaccess.SensitiveValue
+	PostgresDSN               string
+	OIDCClientSecret          webaccess.SensitiveValue
+	ControlPlaneToken         webaccess.SensitiveValue
+	PlatformControlPlaneToken webaccess.SensitiveValue
 }
 
 func loadConfig(path string) (fileConfig, error) {
@@ -141,10 +142,12 @@ func loadConfig(path string) (fileConfig, error) {
 func loadRuntimeSecrets(config fileConfig) (runtimeSecrets, error) {
 	dsn := strings.TrimSpace(os.Getenv("PQC_WEB_POSTGRES_DSN"))
 	controlToken, controlErr := webaccess.NewSensitiveValue(strings.TrimSpace(os.Getenv("PQC_WEB_CONTROL_PLANE_BEARER")))
-	if dsn == "" || controlErr != nil || len(controlToken.Reveal()) < 32 {
+	platformToken, platformErr := webaccess.NewSensitiveValue(strings.TrimSpace(os.Getenv("PQC_WEB_PLATFORM_CONTROL_PLANE_BEARER")))
+	if dsn == "" || controlErr != nil || platformErr != nil || len(controlToken.Reveal()) < 32 || len(platformToken.Reveal()) < 32 ||
+		controlToken.Reveal() == platformToken.Reveal() {
 		return runtimeSecrets{}, errors.New("pqcscan-web secrets: required evaluation custody is unavailable")
 	}
-	secrets := runtimeSecrets{PostgresDSN: dsn, ControlPlaneToken: controlToken}
+	secrets := runtimeSecrets{PostgresDSN: dsn, ControlPlaneToken: controlToken, PlatformControlPlaneToken: platformToken}
 	if config.IdentityProfile == oidcIdentityProfile {
 		oidcSecret, err := webaccess.NewSensitiveValue(strings.TrimSpace(os.Getenv("PQC_WEB_OIDC_CLIENT_SECRET")))
 		if err != nil {

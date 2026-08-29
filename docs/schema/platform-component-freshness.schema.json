@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pqcscan.example/schemas/platform-component-freshness-1.0.0.json",
+  "title": "PQCScan Tenant-Free Platform Component Freshness",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "generated_at", "worker", "collector"],
+  "properties": {
+    "schema_version": {"const": "1.0.0"},
+    "generated_at": {"type": "string", "format": "date-time"},
+    "worker": {"$ref": "#/$defs/aggregate"},
+    "collector": {"$ref": "#/$defs/aggregate"}
+  },
+  "$defs": {
+    "aggregate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state"],
+      "properties": {
+        "state": {"enum": ["FRESH", "STALE", "UNKNOWN"]},
+        "observed_at": {"type": "string", "format": "date-time"}
+      },
+      "if": {"properties": {"state": {"const": "UNKNOWN"}}},
+      "then": {"not": {"required": ["observed_at"]}},
+      "else": {"required": ["observed_at"]}
+    }
+  }
+}

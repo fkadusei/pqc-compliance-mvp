@@ -93,11 +93,17 @@ func TestWebConfigAcceptsOnlyClosedLocalIdentityProfile(t *testing.T) {
 func TestLocalRuntimeSecretsDoNotRequireOrReadOIDCSecret(t *testing.T) {
 	t.Setenv("PQC_WEB_POSTGRES_DSN", "postgres-evaluation-dsn")
 	t.Setenv("PQC_WEB_CONTROL_PLANE_BEARER", strings.Repeat("c", 48))
+	t.Setenv("PQC_WEB_PLATFORM_CONTROL_PLANE_BEARER", strings.Repeat("p", 48))
 	t.Setenv("PQC_WEB_OIDC_CLIENT_SECRET", " should-not-be-read ")
 	secrets, err := loadRuntimeSecrets(fileConfig{IdentityProfile: localIdentityProfile})
-	if err != nil || secrets.OIDCClientSecret.Reveal() != "" || secrets.PostgresDSN == "" {
+	if err != nil || secrets.OIDCClientSecret.Reveal() != "" || secrets.PostgresDSN == "" || secrets.PlatformControlPlaneToken.Reveal() == "" {
 		t.Fatalf("local secrets=%+v error=%v", secrets, err)
 	}
+	t.Setenv("PQC_WEB_PLATFORM_CONTROL_PLANE_BEARER", strings.Repeat("c", 48))
+	if _, err := loadRuntimeSecrets(fileConfig{IdentityProfile: localIdentityProfile}); err == nil {
+		t.Fatal("organization and tenant-free readers accepted one shared credential")
+	}
+	t.Setenv("PQC_WEB_PLATFORM_CONTROL_PLANE_BEARER", strings.Repeat("p", 48))
 	t.Setenv("PQC_WEB_OIDC_CLIENT_SECRET", "")
 	if _, err := loadRuntimeSecrets(fileConfig{IdentityProfile: oidcIdentityProfile}); err == nil {
 		t.Fatal("OIDC profile accepted missing client secret")

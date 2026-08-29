@@ -3,6 +3,8 @@ package administration
 import (
 	"testing"
 	"time"
+
+	"github.com/example/pqcscan/internal/platformhealth"
 )
 
 func TestStatusSnapshotValidationClosesScopeStateAndFreeFormFields(t *testing.T) {
@@ -75,14 +77,35 @@ func TestBuildOrganizationStatusSnapshotPreservesAuthoritativeAbsenceWithoutClai
 
 func TestBuildPlatformStatusSnapshotSeparatesHealthyUnavailableAndBlocked(t *testing.T) {
 	now := time.Date(2026, 8, 29, 21, 0, 0, 0, time.UTC)
-	snapshot, err := BuildPlatformStatusSnapshot(now, PlatformStatusFacts{ControlPlane: HealthHealthy, PostgreSQL: HealthUnavailable, ProductVersion: "0.60.0"})
+	snapshot, err := BuildPlatformStatusSnapshot(now, PlatformStatusFacts{ControlPlane: HealthHealthy, PostgreSQL: HealthUnavailable, ProductVersion: "0.61.0"})
 	if err != nil || ValidateStatusSnapshot(snapshot) != nil || statusByArea(snapshot, AreaControlPlane).ReasonCode != ReasonLiveCheckHealthy ||
 		statusByArea(snapshot, AreaPostgreSQL).ReasonCode != ReasonLiveCheckUnavailable || snapshot.OrganizationID != "" {
 		t.Fatalf("snapshot=%+v error=%v", snapshot, err)
 	}
-	blocked, err := BuildPlatformStatusSnapshot(now, PlatformStatusFacts{ControlPlane: HealthUnavailable, PostgreSQL: HealthUnknown, ProductVersion: "0.60.0"})
+	blocked, err := BuildPlatformStatusSnapshot(now, PlatformStatusFacts{ControlPlane: HealthUnavailable, PostgreSQL: HealthUnknown, ProductVersion: "0.61.0"})
 	if err != nil || statusByArea(blocked, AreaPostgreSQL).ReasonCode != ReasonDependencyCheckBlocked {
 		t.Fatalf("blocked=%+v error=%v", blocked, err)
+	}
+}
+
+func TestBuildPlatformStatusSnapshotMapsOnlyValidatedAggregateFreshness(t *testing.T) {
+	now := time.Date(2026, 8, 29, 21, 0, 0, 0, time.UTC)
+	snapshot, err := BuildPlatformStatusSnapshot(now, PlatformStatusFacts{ControlPlane: HealthHealthy, PostgreSQL: HealthHealthy,
+		FreshnessAvailable: true,
+		Worker:             platformhealth.Aggregate{State: platformhealth.StateFresh, ObservedAt: now.Add(-time.Minute)},
+		Collector:          platformhealth.Aggregate{State: platformhealth.StateStale, ObservedAt: now.Add(-11 * time.Minute)},
+		ProductVersion:     "0.61.0"})
+	if err != nil || statusByArea(snapshot, AreaWorkers).ReasonCode != ReasonAuthenticatedHeartbeatFresh ||
+		statusByArea(snapshot, AreaWorkers).HealthState != HealthHealthy ||
+		statusByArea(snapshot, AreaCollectors).ReasonCode != ReasonAuthenticatedHeartbeatStale ||
+		statusByArea(snapshot, AreaCollectors).HealthState != HealthUnavailable {
+		t.Fatalf("snapshot=%+v error=%v", snapshot, err)
+	}
+	unknown, err := BuildPlatformStatusSnapshot(now, PlatformStatusFacts{ControlPlane: HealthHealthy, PostgreSQL: HealthHealthy,
+		FreshnessAvailable: true, Worker: platformhealth.Aggregate{State: platformhealth.StateUnknown},
+		Collector: platformhealth.Aggregate{State: platformhealth.StateUnknown}, ProductVersion: "0.61.0"})
+	if err != nil || statusByArea(unknown, AreaWorkers).ReasonCode != ReasonAuthenticatedHeartbeatMissing {
+		t.Fatalf("unknown=%+v error=%v", unknown, err)
 	}
 }
 

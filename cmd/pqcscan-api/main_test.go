@@ -33,12 +33,12 @@ func (pinger probePinger) PingContext(context.Context) error {
 func TestLoadCredentialsRequiresPrivateRegularFile(t *testing.T) {
 	directory := t.TempDir()
 	path := filepath.Join(directory, "credentials.json")
-	body := `{"credentials":[{"token":"` + strings.Repeat("a", 32) + `","organization_id":"org-001","subject":"user-001","principal_type":"user","roles":["organization-admin"]}]}`
+	body := `{"credentials":[{"token":"` + strings.Repeat("a", 32) + `","organization_id":"org-001","subject":"user-001","principal_type":"user","roles":["organization-admin"]},{"token":"` + strings.Repeat("p", 32) + `","organization_id":"","subject":"platform-web-001","principal_type":"platform-health-reader","roles":["platform-health-reader"]}]}`
 	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	credentials, err := loadCredentials(path)
-	if err != nil || len(credentials) != 1 || credentials[0].Principal.OrganizationID != "org-001" {
+	if err != nil || len(credentials) != 2 || credentials[0].Principal.OrganizationID != "org-001" || credentials[1].Principal.OrganizationID != "" {
 		t.Fatalf("valid credentials rejected: credentials=%+v err=%v", credentials, err)
 	}
 	if err := os.Chmod(path, 0o644); err != nil {

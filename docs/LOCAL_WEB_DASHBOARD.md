@@ -68,7 +68,10 @@ Supply the fixed evaluation secrets through the protected process environment. L
 export PQC_WEB_POSTGRES_DSN='set through your protected local environment'
 export PQC_WEB_OIDC_CLIENT_SECRET='set through your protected local environment'
 export PQC_WEB_CONTROL_PLANE_BEARER='set through your protected local environment'
+export PQC_WEB_PLATFORM_CONTROL_PLANE_BEARER='set to a different tenant-free platform-health-reader credential'
 ```
+
+The two control-plane bearers must be distinct. The ordinary bearer is bound to one organization administrator; the platform bearer must use an empty organization and exactly the `platform-health-reader` principal type and role. The reusable launcher creates both automatically without printing them.
 
 Then run:
 

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/example/pqcscan/internal/administration"
+	"github.com/example/pqcscan/internal/platformhealth"
 	"github.com/example/pqcscan/internal/webaccess"
 )
 
@@ -21,6 +22,7 @@ type EvaluationControlPlaneAdministrationReaderConfig struct {
 	OrganizationID               string
 	BaseURL                      string
 	Credential                   webaccess.SensitiveValue
+	PlatformCredential           webaccess.SensitiveValue
 	IdentityConfigurationVersion string
 	ProductVersion               string
 	MaximumBodyBytes             int64
@@ -28,20 +30,22 @@ type EvaluationControlPlaneAdministrationReaderConfig struct {
 }
 
 type EvaluationControlPlaneAdministrationReader struct {
-	descriptor     webaccess.AdapterDescriptor
-	organizationID string
-	baseURL        string
-	credential     webaccess.SensitiveValue
-	maximumBody    int64
-	client         *http.Client
-	static         *EvaluationAdministrationReader
+	descriptor         webaccess.AdapterDescriptor
+	organizationID     string
+	baseURL            string
+	credential         webaccess.SensitiveValue
+	platformCredential webaccess.SensitiveValue
+	maximumBody        int64
+	client             *http.Client
+	static             *EvaluationAdministrationReader
 }
 
 func NewEvaluationControlPlaneAdministrationReader(config EvaluationControlPlaneAdministrationReaderConfig, client *http.Client) (*EvaluationControlPlaneAdministrationReader, error) {
 	static, err := NewEvaluationAdministrationReader(EvaluationAdministrationReaderConfig{OrganizationID: config.OrganizationID,
 		IdentityConfigurationVersion: config.IdentityConfigurationVersion, ProductVersion: config.ProductVersion, Now: config.Now})
-	if err != nil || len(config.Credential.Reveal()) < 32 || len(config.Credential.Reveal()) > 4096 || client == nil || client.Transport == nil ||
-		client.Timeout < time.Second || client.Timeout > 30*time.Second {
+	if err != nil || len(config.Credential.Reveal()) < 32 || len(config.Credential.Reveal()) > 4096 ||
+		len(config.PlatformCredential.Reveal()) < 32 || len(config.PlatformCredential.Reveal()) > 4096 || client == nil || client.Transport == nil ||
+		client.Timeout < time.Second || client.Timeout > 30*time.Second || config.Credential.Reveal() == config.PlatformCredential.Reveal() {
 		return nil, webaccess.ErrInvalidContract
 	}
 	parsed, err := url.Parse(config.BaseURL)
@@ -61,7 +65,7 @@ func NewEvaluationControlPlaneAdministrationReader(config EvaluationControlPlane
 	}
 	return &EvaluationControlPlaneAdministrationReader{descriptor: webaccess.AdapterDescriptor{Name: EvaluationControlPlaneAdministrationReaderName, Class: webaccess.ClassEvaluation},
 		organizationID: config.OrganizationID, baseURL: strings.TrimSuffix(config.BaseURL, "/"), credential: config.Credential,
-		maximumBody: config.MaximumBodyBytes, client: &closedClient, static: static}, nil
+		platformCredential: config.PlatformCredential, maximumBody: config.MaximumBodyBytes, client: &closedClient, static: static}, nil
 }
 
 func (reader *EvaluationControlPlaneAdministrationReader) Descriptor() webaccess.AdapterDescriptor {
@@ -86,8 +90,14 @@ func (reader *EvaluationControlPlaneAdministrationReader) Read(ctx context.Conte
 		if controlState == administration.HealthHealthy {
 			postgresState = reader.probe(ctx, "/readyz", "ready")
 		}
+		var freshness platformhealth.Snapshot
+		freshnessAvailable := false
+		if controlState == administration.HealthHealthy && postgresState == administration.HealthHealthy {
+			freshness, freshnessAvailable = reader.readFreshness(ctx)
+		}
 		return administration.BuildPlatformStatusSnapshot(reader.static.now().UTC().Truncate(time.Microsecond), administration.PlatformStatusFacts{
-			ControlPlane: controlState, PostgreSQL: postgresState, ProductVersion: reader.static.productVersion,
+			ControlPlane: controlState, PostgreSQL: postgresState, FreshnessAvailable: freshnessAvailable,
+			Worker: freshness.Worker, Collector: freshness.Collector, ProductVersion: reader.static.productVersion,
 		})
 	}
 	if webaccess.ValidateGovernedPrincipal(principal) != nil || ValidateAdministrationReadRequest(request) != nil ||
@@ -133,6 +143,36 @@ func (reader *EvaluationControlPlaneAdministrationReader) Read(ctx context.Conte
 		return administration.StatusSnapshot{}, webaccess.ErrUnavailable
 	}
 	return snapshot.DefensiveCopy(), nil
+}
+
+func (reader *EvaluationControlPlaneAdministrationReader) readFreshness(ctx context.Context) (platformhealth.Snapshot, bool) {
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, reader.baseURL+"/v1/platform/component-freshness", nil)
+	if err != nil {
+		return platformhealth.Snapshot{}, false
+	}
+	request.Header.Set("Accept", "application/json")
+	request.Header.Set("Authorization", "Bearer "+reader.platformCredential.Reveal())
+	response, err := reader.client.Do(request)
+	if err != nil {
+		return platformhealth.Snapshot{}, false
+	}
+	defer response.Body.Close()
+	mediaType, _, mediaErr := mime.ParseMediaType(response.Header.Get("Content-Type"))
+	if response.StatusCode != http.StatusOK || mediaErr != nil || mediaType != "application/json" || response.ContentLength > 2048 {
+		return platformhealth.Snapshot{}, false
+	}
+	body, err := io.ReadAll(io.LimitReader(response.Body, 2049))
+	if err != nil || len(body) > 2048 {
+		return platformhealth.Snapshot{}, false
+	}
+	decoder := json.NewDecoder(strings.NewReader(string(body)))
+	decoder.DisallowUnknownFields()
+	var snapshot platformhealth.Snapshot
+	if decoder.Decode(&snapshot) != nil || decoder.Decode(&struct{}{}) != io.EOF ||
+		platformhealth.ValidateSnapshotAt(snapshot, reader.static.now().UTC().Truncate(time.Microsecond), platformhealth.DefaultFreshnessWindow) != nil {
+		return platformhealth.Snapshot{}, false
+	}
+	return snapshot.DefensiveCopy(), true
 }
 
 func (reader *EvaluationControlPlaneAdministrationReader) probe(ctx context.Context, path, healthyValue string) administration.HealthState {

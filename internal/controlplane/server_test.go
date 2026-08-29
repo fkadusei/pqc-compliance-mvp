@@ -6,6 +6,7 @@ import (
 	"crypto/ed25519"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -22,6 +23,7 @@ import (
 	"github.com/example/pqcscan/internal/evidence"
 	"github.com/example/pqcscan/internal/execution"
 	"github.com/example/pqcscan/internal/model"
+	"github.com/example/pqcscan/internal/platformhealth"
 	"github.com/example/pqcscan/internal/policyprofile"
 	"github.com/example/pqcscan/internal/providerauth"
 	"github.com/example/pqcscan/internal/storage/postgres"
@@ -65,6 +67,14 @@ type fakeStore struct {
 	administrationOrg           string
 	administrationStatus        administration.StatusSnapshot
 	administrationErr           error
+	platformFreshness           platformhealth.Snapshot
+	platformFreshnessErr        error
+	platformHeartbeatOrg        string
+	platformHeartbeatComponent  platformhealth.Component
+	platformHeartbeatActor      string
+	platformHeartbeatAt         time.Time
+	platformHeartbeatCalls      int
+	platformHeartbeatErr        error
 	attributeOrg                string
 	attributeActor              string
 	registeredAttribute         assetgraph.AttributeSet
@@ -494,6 +504,14 @@ func (f *fakeStore) AcceptHybridResult(_ context.Context, organizationID string,
 	f.acceptedHybridOrg, f.acceptedHybrid = organizationID, submission
 	return f.acceptDecision, f.acceptErr
 }
+func (f *fakeStore) RecordPlatformComponentHeartbeat(_ context.Context, organizationID string, component platformhealth.Component, componentID string, observedAt time.Time) error {
+	f.platformHeartbeatOrg, f.platformHeartbeatComponent, f.platformHeartbeatActor, f.platformHeartbeatAt = organizationID, component, componentID, observedAt
+	f.platformHeartbeatCalls++
+	return f.platformHeartbeatErr
+}
+func (f *fakeStore) GetPlatformComponentFreshness(_ context.Context, _ time.Time, _ time.Duration) (platformhealth.Snapshot, error) {
+	return f.platformFreshness, f.platformFreshnessErr
+}
 
 type testAPI struct {
 	server          *Server
@@ -503,6 +521,7 @@ type testAPI struct {
 	brokerToken     string
 	controllerToken string
 	collectorToken  string
+	platformToken   string
 	now             time.Time
 }
 
@@ -513,12 +532,14 @@ func newTestAPI(t *testing.T) testAPI {
 	brokerToken := strings.Repeat("b", 32)
 	controllerToken := strings.Repeat("c", 32)
 	collectorToken := strings.Repeat("d", 32)
+	platformToken := strings.Repeat("p", 32)
 	authenticator, err := NewStaticAuthenticator([]StaticCredential{
 		{Token: adminToken, Principal: Principal{OrganizationID: "org-001", Subject: "user-001", Type: PrincipalUser, Roles: []string{RoleOrganizationAdmin}}},
 		{Token: runnerToken, Principal: Principal{OrganizationID: "org-001", Subject: "runner-001", Type: PrincipalRunner, Roles: []string{RoleRunner}}},
 		{Token: brokerToken, Principal: Principal{OrganizationID: "org-001", Subject: "broker-001", Type: PrincipalCredentialBroker, Roles: []string{RoleCredentialBroker}}},
 		{Token: controllerToken, Principal: Principal{OrganizationID: "org-001", Subject: "controller-001", Type: PrincipalDiscoveryController, Roles: []string{RoleDiscoveryController}}},
 		{Token: collectorToken, Principal: Principal{OrganizationID: "org-001", Subject: "collector-001", Type: PrincipalRepositoryCollector, Roles: []string{RoleRepositoryCollector}}},
+		{Token: platformToken, Principal: Principal{Subject: "platform-web-001", Type: PrincipalPlatformHealthReader, Roles: []string{RolePlatformHealthReader}}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -532,7 +553,7 @@ func newTestAPI(t *testing.T) testAPI {
 		t.Fatal(err)
 	}
 	return testAPI{server: server, store: store, adminToken: adminToken, runnerToken: runnerToken, brokerToken: brokerToken,
-		controllerToken: controllerToken, collectorToken: collectorToken, now: now}
+		controllerToken: controllerToken, collectorToken: collectorToken, platformToken: platformToken, now: now}
 }
 
 func TestAuthenticationAndAuthorizationBoundaries(t *testing.T) {
@@ -622,6 +643,70 @@ func TestOrganizationAdministrationStatusIsTenantBoundReadOnlyAndRoleRestricted(
 	}
 	if invalid := performGET(t, api.server, "/v1/administration/status?organization_id=other", api.adminToken); invalid.Code != http.StatusBadRequest {
 		t.Fatalf("browser-selected tenant status=%d", invalid.Code)
+	}
+}
+
+func TestPlatformFreshnessIsSeparatelyAuthenticatedTenantFreeAndRecordsOnlySuccessfulWorkloadContact(t *testing.T) {
+	api := newTestAPI(t)
+	snapshot, err := platformhealth.BuildSnapshot(api.now, 10*time.Minute, api.now.Add(-time.Minute), api.now.Add(-2*time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	api.store.platformFreshness = snapshot
+	response := performGET(t, api.server, "/v1/platform/component-freshness", api.platformToken)
+	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `"worker":{"state":"FRESH"`) ||
+		strings.Contains(response.Body.String(), "org-001") || strings.Contains(response.Body.String(), "runner-001") ||
+		strings.Contains(response.Body.String(), "count") {
+		t.Fatalf("status=%d body=%s", response.Code, response.Body.String())
+	}
+	for name, token := range map[string]string{"organization admin": api.adminToken, "runner": api.runnerToken, "collector": api.collectorToken} {
+		t.Run(name, func(t *testing.T) {
+			if denied := performGET(t, api.server, "/v1/platform/component-freshness", token); denied.Code != http.StatusForbidden {
+				t.Fatalf("status=%d body=%s", denied.Code, denied.Body.String())
+			}
+		})
+	}
+	request := httptest.NewRequest(http.MethodGet, "/v1/platform/component-freshness?tenant=org-001", nil)
+	request.Header.Set("Authorization", "Bearer "+api.platformToken)
+	invalid := httptest.NewRecorder()
+	api.server.ServeHTTP(invalid, request)
+	if invalid.Code != http.StatusBadRequest {
+		t.Fatalf("browser-selected tenant query accepted: %d", invalid.Code)
+	}
+	unknownBodyRequest := httptest.NewRequest(http.MethodGet, "/v1/platform/component-freshness", strings.NewReader("secret-canary"))
+	unknownBodyRequest.ContentLength = -1
+	unknownBodyRequest.Header.Set("Authorization", "Bearer "+api.platformToken)
+	unknownBody := httptest.NewRecorder()
+	api.server.ServeHTTP(unknownBody, unknownBodyRequest)
+	if unknownBody.Code != http.StatusBadRequest || strings.Contains(unknownBody.Body.String(), "secret-canary") {
+		t.Fatalf("unknown-length body accepted or leaked: status=%d body=%s", unknownBody.Code, unknownBody.Body.String())
+	}
+
+	badLease := performJSON(t, api.server, http.MethodPost, "/v1/runner/leases", api.runnerToken, map[string]any{"ttl_seconds": 1})
+	if badLease.Code != http.StatusBadRequest || api.store.platformHeartbeatCalls != 0 {
+		t.Fatalf("failed operation recorded freshness: status=%d calls=%d", badLease.Code, api.store.platformHeartbeatCalls)
+	}
+	api.store.leaseErr = postgres.ErrNoJobAvailable
+	validLease := performJSON(t, api.server, http.MethodPost, "/v1/runner/leases", api.runnerToken, map[string]any{
+		"runner_version": "0.24.0", "execution_mode": "managed", "signature_profile": execution.HybridSignatureProfile,
+		"signers": []execution.SignatureKeyRef{{KeyID: "ml-001", Algorithm: execution.SignatureMLDSA65}, {KeyID: "ed-001", Algorithm: execution.SignatureEd25519}}, "ttl_seconds": 300,
+	})
+	if validLease.Code != http.StatusNoContent || api.store.platformHeartbeatCalls != 1 || api.store.platformHeartbeatOrg != "org-001" ||
+		api.store.platformHeartbeatActor != "runner-001" || api.store.platformHeartbeatComponent != platformhealth.ComponentWorker {
+		t.Fatalf("worker contact status=%d heartbeat=%+v", validLease.Code, api.store)
+	}
+	if repeated := performJSON(t, api.server, http.MethodPost, "/v1/runner/leases", api.runnerToken, map[string]any{
+		"runner_version": "0.24.0", "execution_mode": "managed", "signature_profile": execution.HybridSignatureProfile,
+		"signers": []execution.SignatureKeyRef{{KeyID: "ml-001", Algorithm: execution.SignatureMLDSA65}, {KeyID: "ed-001", Algorithm: execution.SignatureEd25519}}, "ttl_seconds": 300,
+	}); repeated.Code != http.StatusNoContent || api.store.platformHeartbeatCalls != 1 {
+		t.Fatalf("unbounded repeated heartbeat writes: status=%d calls=%d", repeated.Code, api.store.platformHeartbeatCalls)
+	}
+	api.store.collectorLeaseErr = discovery.ErrNoCollectorRunAvailable
+	api.store.platformHeartbeatErr = errors.New("password=secret-canary")
+	collector := performJSON(t, api.server, http.MethodPost, "/v1/collector/runs/lease", api.collectorToken, map[string]any{})
+	if collector.Code != http.StatusNoContent || api.store.platformHeartbeatCalls != 2 ||
+		api.store.platformHeartbeatComponent != platformhealth.ComponentCollector || api.store.platformHeartbeatActor != "collector-001" {
+		t.Fatalf("collector contact status=%d heartbeat=%+v", collector.Code, api.store)
 	}
 }
 

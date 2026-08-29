@@ -84,8 +84,11 @@ func TestPostgresPQCScanWebLifecycle(t *testing.T) {
 	registerWebEvidence(t, ctx, store, organizationID, asset.ID)
 
 	controlToken := strings.Repeat("c", 48)
-	authenticator, _ := controlplane.NewStaticAuthenticator([]controlplane.StaticCredential{{Token: controlToken, Principal: controlplane.Principal{
-		OrganizationID: organizationID, Subject: "admin-001", Type: controlplane.PrincipalUser, Roles: []string{controlplane.RoleOrganizationAdmin}}}})
+	platformToken := strings.Repeat("p", 48)
+	authenticator, _ := controlplane.NewStaticAuthenticator([]controlplane.StaticCredential{
+		{Token: controlToken, Principal: controlplane.Principal{OrganizationID: organizationID, Subject: "admin-001", Type: controlplane.PrincipalUser, Roles: []string{controlplane.RoleOrganizationAdmin}}},
+		{Token: platformToken, Principal: controlplane.Principal{Subject: "platform-web-001", Type: controlplane.PrincipalPlatformHealthReader, Roles: []string{controlplane.RolePlatformHealthReader}}},
+	})
 	control, err := controlplane.NewServer(controlplane.Config{Authenticator: authenticator, Store: store,
 		Compatibility: execution.CompatibilityPolicy{ResultSchemaVersions: []string{execution.ResultSchemaVersion}, ReportSchemaVersions: []string{engine.ReportSchemaVersion}, RunnerVersions: []string{app.Version}, MaxClockSkew: 30 * time.Second}})
 	if err != nil {
@@ -124,7 +127,9 @@ func TestPostgresPQCScanWebLifecycle(t *testing.T) {
 		Session:      sessionFileConfig{IntentTTLSeconds: 300, IdleTTLSeconds: 1800, AbsoluteTTLSeconds: 28800, MaximumPendingIntents: 32, MaximumCustodyEntries: 32}}
 	secret, _ := webaccessSensitive("client-secret-evaluation")
 	bearer, _ := webaccessSensitive(controlToken)
-	runtime, err := buildRuntime(ctx, config, runtimeSecrets{PostgresDSN: appDSN, OIDCClientSecret: secret, ControlPlaneToken: bearer})
+	platformBearer, _ := webaccessSensitive(platformToken)
+	runtime, err := buildRuntime(ctx, config, runtimeSecrets{PostgresDSN: appDSN, OIDCClientSecret: secret,
+		ControlPlaneToken: bearer, PlatformControlPlaneToken: platformBearer})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -252,11 +257,14 @@ func TestPostgresLocalPQCScanWebLifecycle(t *testing.T) {
 	}
 
 	controlToken := strings.Repeat("l", 48)
+	platformToken := strings.Repeat("q", 48)
 	controlDB := openWebDB(t, ctx, appDSN)
 	defer controlDB.Close()
 	controlStore, _ := postgres.New(controlDB)
-	authenticator, _ := controlplane.NewStaticAuthenticator([]controlplane.StaticCredential{{Token: controlToken, Principal: controlplane.Principal{
-		OrganizationID: organizationID, Subject: "admin-one", Type: controlplane.PrincipalUser, Roles: []string{controlplane.RoleOrganizationAdmin}}}})
+	authenticator, _ := controlplane.NewStaticAuthenticator([]controlplane.StaticCredential{
+		{Token: controlToken, Principal: controlplane.Principal{OrganizationID: organizationID, Subject: "admin-one", Type: controlplane.PrincipalUser, Roles: []string{controlplane.RoleOrganizationAdmin}}},
+		{Token: platformToken, Principal: controlplane.Principal{Subject: "platform-web-001", Type: controlplane.PrincipalPlatformHealthReader, Roles: []string{controlplane.RolePlatformHealthReader}}},
+	})
 	control, err := controlplane.NewServer(controlplane.Config{Authenticator: authenticator, Store: controlStore,
 		Compatibility: execution.CompatibilityPolicy{ResultSchemaVersions: []string{execution.ResultSchemaVersion}, ReportSchemaVersions: []string{engine.ReportSchemaVersion}, RunnerVersions: []string{app.Version}, MaxClockSkew: 30 * time.Second}})
 	if err != nil {
@@ -268,7 +276,8 @@ func TestPostgresLocalPQCScanWebLifecycle(t *testing.T) {
 	webTLS := issueWebTLS(t)
 	staticRoot := webStaticFixture(t)
 	bearer, _ := webaccessSensitive(controlToken)
-	secrets := runtimeSecrets{PostgresDSN: appDSN, ControlPlaneToken: bearer}
+	platformBearer, _ := webaccessSensitive(platformToken)
+	secrets := runtimeSecrets{PostgresDSN: appDSN, ControlPlaneToken: bearer, PlatformControlPlaneToken: platformBearer}
 	newConfig := func(address string) fileConfig {
 		return fileConfig{SchemaVersion: webConfigSchemaVersion, Mode: "evaluation", IdentityProfile: localIdentityProfile,
 			ListenAddress: address, PublicOrigin: "https://" + address,
@@ -690,7 +699,7 @@ func cleanupWebOrganization(t *testing.T, database *sql.DB, organizationID strin
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	for _, statement := range []string{"DELETE FROM web_sessions WHERE organization_id=$1", "DELETE FROM web_local_administrator_mutations WHERE organization_id=$1", "DELETE FROM web_local_principals WHERE organization_id=$1", "DELETE FROM web_local_login_sources WHERE organization_id=$1", "DELETE FROM web_local_accounts WHERE organization_id=$1", "DELETE FROM evidence_imports WHERE organization_id=$1", "DELETE FROM assets WHERE organization_id=$1", "DELETE FROM audit_events WHERE organization_id=$1", "DELETE FROM organizations WHERE id=$1"} {
+	for _, statement := range []string{"DELETE FROM platform_component_heartbeats WHERE organization_id=$1", "DELETE FROM web_sessions WHERE organization_id=$1", "DELETE FROM web_local_administrator_mutations WHERE organization_id=$1", "DELETE FROM web_local_principals WHERE organization_id=$1", "DELETE FROM web_local_login_sources WHERE organization_id=$1", "DELETE FROM web_local_accounts WHERE organization_id=$1", "DELETE FROM evidence_imports WHERE organization_id=$1", "DELETE FROM assets WHERE organization_id=$1", "DELETE FROM audit_events WHERE organization_id=$1", "DELETE FROM organizations WHERE id=$1"} {
 		_, _ = database.ExecContext(ctx, statement, organizationID)
 	}
 }

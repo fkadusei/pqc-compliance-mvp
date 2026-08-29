@@ -33,6 +33,7 @@ SERVER_KEY_FILE="$STATE_ROOT/web-server-key.pem"
 
 STARTING=0
 CONTROL_PLANE_TOKEN=""
+PLATFORM_CONTROL_PLANE_TOKEN=""
 
 usage() {
   cat <<'EOF'
@@ -267,6 +268,7 @@ EOF
 
 write_api_credentials() {
   local token="$1"
+  local platform_token="$2"
   local temporary="$API_CREDENTIALS_FILE.tmp"
   cat > "$temporary" <<EOF
 {
@@ -277,6 +279,13 @@ write_api_credentials() {
       "subject": "local-web-control-plane",
       "principal_type": "user",
       "roles": ["organization-admin"]
+    },
+    {
+      "token": "$platform_token",
+      "organization_id": "",
+      "subject": "local-web-platform-health",
+      "principal_type": "platform-health-reader",
+      "roles": ["platform-health-reader"]
     }
   ]
 }
@@ -376,6 +385,7 @@ on_start_error() {
     stop_services true >/dev/null 2>&1 || true
   fi
   CONTROL_PLANE_TOKEN=""
+  PLATFORM_CONTROL_PLANE_TOKEN=""
   unset PQCSCAN_RESET_ADMIN_PASSWORD PQCSCAN_RESET_APP_PASSWORD 2>/dev/null || true
   printf 'Local web startup failed near line %s. Logs remain private under %s.\n' "$line" "$STATE_ROOT" >&2
 }
@@ -444,8 +454,10 @@ SQL
 
   generate_tls_material "$openssl_binary"
   CONTROL_PLANE_TOKEN="$($openssl_binary rand -hex 32)"
+  PLATFORM_CONTROL_PLANE_TOKEN="$($openssl_binary rand -hex 32)"
   [[ ${#CONTROL_PLANE_TOKEN} -eq 64 ]] || fail "control-plane credential generation failed"
-  write_api_credentials "$CONTROL_PLANE_TOKEN"
+  [[ ${#PLATFORM_CONTROL_PLANE_TOKEN} -eq 64 && "$PLATFORM_CONTROL_PLANE_TOKEN" != "$CONTROL_PLANE_TOKEN" ]] || fail "platform control-plane credential generation failed"
+  write_api_credentials "$CONTROL_PLANE_TOKEN" "$PLATFORM_CONTROL_PLANE_TOKEN"
   write_web_config
 
   : > "$API_LOG_FILE"
@@ -465,11 +477,13 @@ SQL
   (
     export PQC_WEB_POSTGRES_DSN="$app_dsn"
     export PQC_WEB_CONTROL_PLANE_BEARER="$CONTROL_PLANE_TOKEN"
+    export PQC_WEB_PLATFORM_CONTROL_PLANE_BEARER="$PLATFORM_CONTROL_PLANE_TOKEN"
     exec nohup "$WEB_BINARY" run --config "$WEB_CONFIG_FILE"
   ) >"$WEB_LOG_FILE" 2>&1 </dev/null &
   printf '%s\n' "$!" > "$WEB_PID_FILE"
   chmod 600 "$WEB_PID_FILE"
   CONTROL_PLANE_TOKEN=""
+  PLATFORM_CONTROL_PLANE_TOKEN=""
   wait_for_http "$WEB_URL/readyz" "$WEB_PID_FILE" "$WEB_BINARY" "$CA_CERT_FILE" || fail "local web service did not become ready"
 
   STARTING=0

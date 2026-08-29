@@ -297,6 +297,7 @@ func openAPIIntegrationDB(t *testing.T, ctx context.Context, dsn string) *sql.DB
 func cleanupAPIOrganization(t *testing.T, database *sql.DB, organizationID string) {
 	t.Helper()
 	for _, statement := range []string{
+		`DELETE FROM platform_component_heartbeats WHERE organization_id=$1`,
 		`DELETE FROM result_receipts WHERE organization_id=$1`, `DELETE FROM scan_results WHERE organization_id=$1`,
 		`DELETE FROM scan_job_failures WHERE organization_id=$1`,
 		`DELETE FROM scan_leases WHERE organization_id=$1`, `DELETE FROM scan_jobs WHERE organization_id=$1`,

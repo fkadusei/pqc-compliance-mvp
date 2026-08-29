@@ -33,6 +33,7 @@ type runtimeComposition struct {
 
 func buildRuntime(ctx context.Context, config fileConfig, secrets runtimeSecrets) (*runtimeComposition, error) {
 	if ctx == nil || ctx.Err() != nil || validateFileConfig(config) != nil || secrets.PostgresDSN == "" || len(secrets.ControlPlaneToken.Reveal()) < 32 ||
+		len(secrets.PlatformControlPlaneToken.Reveal()) < 32 || secrets.ControlPlaneToken.Reveal() == secrets.PlatformControlPlaneToken.Reveal() ||
 		(config.IdentityProfile == oidcIdentityProfile && len(secrets.OIDCClientSecret.Reveal()) < 1) {
 		return nil, errors.New("pqcscan-web runtime: configuration unavailable")
 	}
@@ -81,6 +82,7 @@ func buildRuntime(ctx context.Context, config fileConfig, secrets runtimeSecrets
 	}
 	administrationReader, err := webbff.NewEvaluationControlPlaneAdministrationReader(webbff.EvaluationControlPlaneAdministrationReaderConfig{
 		OrganizationID: config.ControlPlane.OrganizationID, BaseURL: config.ControlPlane.BaseURL, Credential: secrets.ControlPlaneToken,
+		PlatformCredential:           secrets.PlatformControlPlaneToken,
 		IdentityConfigurationVersion: webConfigSchemaVersion, ProductVersion: app.Version,
 		MaximumBodyBytes: 32 << 10, Now: time.Now}, controlClient)
 	if err != nil {

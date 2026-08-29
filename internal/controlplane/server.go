@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/example/pqcscan/internal/administration"
@@ -23,6 +24,7 @@ import (
 	"github.com/example/pqcscan/internal/dispatch"
 	"github.com/example/pqcscan/internal/evidence"
 	"github.com/example/pqcscan/internal/execution"
+	"github.com/example/pqcscan/internal/platformhealth"
 	"github.com/example/pqcscan/internal/policyprofile"
 	"github.com/example/pqcscan/internal/providerauth"
 	"github.com/example/pqcscan/internal/storage/postgres"
@@ -88,26 +90,35 @@ type Store interface {
 }
 
 type Config struct {
-	Authenticator         Authenticator
-	WorkloadAuthenticator WorkloadAuthenticator
-	DiscoveryHandler      http.Handler
-	Store                 Store
-	Compatibility         execution.CompatibilityPolicy
-	Clock                 func() time.Time
-	MaxBodyBytes          int64
-	MaxJobAttempts        uint64
+	Authenticator           Authenticator
+	WorkloadAuthenticator   WorkloadAuthenticator
+	DiscoveryHandler        http.Handler
+	Store                   Store
+	Compatibility           execution.CompatibilityPolicy
+	Clock                   func() time.Time
+	MaxBodyBytes            int64
+	MaxJobAttempts          uint64
+	PlatformFreshnessWindow time.Duration
+}
+
+type platformHealthStore interface {
+	RecordPlatformComponentHeartbeat(context.Context, string, platformhealth.Component, string, time.Time) error
+	GetPlatformComponentFreshness(context.Context, time.Time, time.Duration) (platformhealth.Snapshot, error)
 }
 
 type Server struct {
-	authenticator         Authenticator
-	workloadAuthenticator WorkloadAuthenticator
-	store                 Store
-	compatibility         execution.CompatibilityPolicy
-	clock                 func() time.Time
-	maxBodyBytes          int64
-	maxJobAttempts        uint64
-	evidence              *evidence.Gateway
-	handler               http.Handler
+	authenticator           Authenticator
+	workloadAuthenticator   WorkloadAuthenticator
+	store                   Store
+	compatibility           execution.CompatibilityPolicy
+	clock                   func() time.Time
+	maxBodyBytes            int64
+	maxJobAttempts          uint64
+	platformFreshnessWindow time.Duration
+	heartbeatMu             sync.Mutex
+	heartbeatAttempts       map[string]time.Time
+	evidence                *evidence.Gateway
+	handler                 http.Handler
 }
 
 func NewServer(config Config) (*Server, error) {
@@ -132,13 +143,20 @@ func NewServer(config Config) (*Server, error) {
 	if config.MaxJobAttempts < 1 || config.MaxJobAttempts > 100 {
 		return nil, errors.New("control plane: max job attempts must be between 1 and 100")
 	}
+	if config.PlatformFreshnessWindow == 0 {
+		config.PlatformFreshnessWindow = platformhealth.DefaultFreshnessWindow
+	}
+	if config.PlatformFreshnessWindow != platformhealth.DefaultFreshnessWindow {
+		return nil, errors.New("control plane: platform freshness window must use the reviewed ten-minute profile")
+	}
 	evidenceGateway, err := evidence.NewDefault()
 	if err != nil {
 		return nil, fmt.Errorf("control plane: initialize evidence gateway: %w", err)
 	}
 	server := &Server{authenticator: config.Authenticator, workloadAuthenticator: config.WorkloadAuthenticator, store: config.Store,
 		compatibility: config.Compatibility, clock: config.Clock, maxBodyBytes: config.MaxBodyBytes,
-		maxJobAttempts: config.MaxJobAttempts, evidence: evidenceGateway}
+		maxJobAttempts: config.MaxJobAttempts, platformFreshnessWindow: config.PlatformFreshnessWindow,
+		heartbeatAttempts: make(map[string]time.Time), evidence: evidenceGateway}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", server.health)
 	if config.DiscoveryHandler != nil {
@@ -158,6 +176,7 @@ func NewServer(config Config) (*Server, error) {
 	mux.Handle("GET /v1/dashboard/assets/{asset_id}/relationships", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.getDashboardAssetRelationships)))
 	mux.Handle("GET /v1/dashboard/audit", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.getDashboardAudit)))
 	mux.Handle("GET /v1/administration/status", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.getOrganizationAdministrationStatus)))
+	mux.Handle("GET /v1/platform/component-freshness", server.authorize(RolePlatformHealthReader, PrincipalPlatformHealthReader, http.HandlerFunc(server.getPlatformComponentFreshness)))
 	mux.Handle("POST /v1/assets/{asset_id}/attribute-sets", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.registerAssetAttributeSet)))
 	mux.Handle("GET /v1/assets/{asset_id}/attribute-sets/{version}", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.getAssetAttributeSet)))
 	mux.Handle("GET /v1/asset-relationship-types", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.getAssetRelationshipTypes)))
@@ -441,11 +460,31 @@ func parseDashboardPageQuery(request *http.Request) (dashboard.PageQuery, error)
 type principalContextKey struct{}
 type requestIDContextKey struct{}
 
+type responseStatusRecorder struct {
+	http.ResponseWriter
+	status int
+}
+
+func (writer *responseStatusRecorder) WriteHeader(status int) {
+	if writer.status != 0 {
+		return
+	}
+	writer.status = status
+	writer.ResponseWriter.WriteHeader(status)
+}
+
+func (writer *responseStatusRecorder) Write(body []byte) (int, error) {
+	if writer.status == 0 {
+		writer.status = http.StatusOK
+	}
+	return writer.ResponseWriter.Write(body)
+}
+
 func (s *Server) authorize(role string, principalType PrincipalType, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		principal, err := s.authenticate(request, principalType)
 		if err != nil {
-			if s.workloadAuthenticator == nil || principalType == PrincipalUser {
+			if s.workloadAuthenticator == nil || principalType == PrincipalUser || principalType == PrincipalPlatformHealthReader {
 				writer.Header().Set("WWW-Authenticate", "Bearer")
 			}
 			writeAPIError(writer, request, http.StatusUnauthorized, "unauthenticated", "valid authentication is required")
@@ -455,12 +494,60 @@ func (s *Server) authorize(role string, principalType PrincipalType, next http.H
 			writeAPIError(writer, request, http.StatusForbidden, "forbidden", "the authenticated principal cannot perform this operation")
 			return
 		}
-		next.ServeHTTP(writer, request.WithContext(context.WithValue(request.Context(), principalContextKey{}, principal)))
+		statusWriter := &responseStatusRecorder{ResponseWriter: writer}
+		next.ServeHTTP(statusWriter, request.WithContext(context.WithValue(request.Context(), principalContextKey{}, principal)))
+		if statusWriter.status >= 200 && statusWriter.status < 300 {
+			healthStore, ok := s.store.(platformHealthStore)
+			if !ok {
+				return
+			}
+			component := platformhealth.Component("")
+			if principal.Type == PrincipalRunner {
+				component = platformhealth.ComponentWorker
+			} else if principal.Type == PrincipalRepositoryCollector {
+				component = platformhealth.ComponentCollector
+			}
+			if component != "" {
+				// Operational freshness must never affect the workload operation.
+				// Writes are bounded and throttled; failure leaves the aggregate
+				// stale/unknown instead of changing the operation result.
+				observedAt := s.clock().UTC().Truncate(time.Microsecond)
+				if s.shouldRecordHeartbeat(principal, component, observedAt) {
+					recordContext, cancel := context.WithTimeout(context.WithoutCancel(request.Context()), time.Second)
+					_ = healthStore.RecordPlatformComponentHeartbeat(recordContext, principal.OrganizationID, component, principal.Subject, observedAt)
+					cancel()
+				}
+			}
+		}
 	})
 }
 
+const maximumHeartbeatAttemptEntries = 4096
+
+func (s *Server) shouldRecordHeartbeat(principal Principal, component platformhealth.Component, now time.Time) bool {
+	key := principal.OrganizationID + "\x00" + string(component) + "\x00" + principal.Subject
+	minimumInterval := s.platformFreshnessWindow / 3
+	s.heartbeatMu.Lock()
+	defer s.heartbeatMu.Unlock()
+	if previous, exists := s.heartbeatAttempts[key]; exists && now.Sub(previous) < minimumInterval {
+		return false
+	}
+	if len(s.heartbeatAttempts) >= maximumHeartbeatAttemptEntries {
+		var oldestKey string
+		var oldest time.Time
+		for candidate, attemptedAt := range s.heartbeatAttempts {
+			if oldestKey == "" || attemptedAt.Before(oldest) {
+				oldestKey, oldest = candidate, attemptedAt
+			}
+		}
+		delete(s.heartbeatAttempts, oldestKey)
+	}
+	s.heartbeatAttempts[key] = now
+	return true
+}
+
 func (s *Server) authenticate(request *http.Request, principalType PrincipalType) (Principal, error) {
-	if principalType != PrincipalUser && s.workloadAuthenticator != nil {
+	if principalType != PrincipalUser && principalType != PrincipalPlatformHealthReader && s.workloadAuthenticator != nil {
 		if request.Header.Get("Authorization") != "" {
 			return Principal{}, ErrUnauthenticated
 		}
@@ -471,6 +558,33 @@ func (s *Server) authenticate(request *http.Request, principalType PrincipalType
 		return Principal{}, ErrUnauthenticated
 	}
 	return s.authenticator.Authenticate(request.Context(), token)
+}
+
+func (s *Server) getPlatformComponentFreshness(writer http.ResponseWriter, request *http.Request) {
+	if len(request.URL.Query()) != 0 || request.ContentLength > 0 || len(request.TransferEncoding) != 0 {
+		writeAPIError(writer, request, http.StatusBadRequest, "invalid_request", "platform freshness request is invalid")
+		return
+	}
+	if request.Body != nil && request.Body != http.NoBody {
+		var probe [1]byte
+		count, readErr := request.Body.Read(probe[:])
+		probe[0] = 0
+		if count != 0 || readErr != io.EOF {
+			writeAPIError(writer, request, http.StatusBadRequest, "invalid_request", "platform freshness request is invalid")
+			return
+		}
+	}
+	healthStore, ok := s.store.(platformHealthStore)
+	if !ok {
+		writeAPIError(writer, request, http.StatusServiceUnavailable, "unavailable", "platform freshness is unavailable")
+		return
+	}
+	value, err := healthStore.GetPlatformComponentFreshness(request.Context(), s.clock().UTC().Truncate(time.Microsecond), s.platformFreshnessWindow)
+	if err != nil || platformhealth.ValidateSnapshot(value) != nil {
+		writeAPIError(writer, request, http.StatusServiceUnavailable, "unavailable", "platform freshness is unavailable")
+		return
+	}
+	writeJSON(writer, http.StatusOK, value)
 }
 
 func bearerToken(header string) (string, bool) {
