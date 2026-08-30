@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pqcscan.example/schemas/production-identity-profile-1.0.0.json",
+  "title": "PQCScan Deployment and Production Identity Profile",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "deployment_profile", "activation_state"],
+  "properties": {
+    "schema_version": {"const": "1.0.0"},
+    "deployment_profile": {"enum": ["local_evaluation", "production_user", "production_admin"]},
+    "primary_identity_profile": {"enum": ["local_password_evaluation_v1", "local_managed_v1", "oidc_v1", "saml_brokered_v1", "ldap_v1", "active_directory_v1"]},
+    "mfa_profile": {"enum": ["none", "webauthn_v1", "totp_v1", "identity_provider_aal2_v1"]},
+    "assurance_policy": {"enum": ["baseline", "enhanced", "high_assurance"]},
+    "activation_state": {"enum": ["EVALUATION_ACTIVE", "UNINITIALIZED", "INSTALLER_BOOTSTRAP", "IDENTITY_STAGED", "IDENTITY_PROVEN", "PRODUCTION_ACTIVE"]}
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"deployment_profile": {"const": "local_evaluation"}}},
+      "then": {
+        "required": ["primary_identity_profile", "mfa_profile", "assurance_policy"],
+        "properties": {"activation_state": {"const": "EVALUATION_ACTIVE"}}
+      },
+      "else": {
+        "properties": {"activation_state": {"not": {"const": "EVALUATION_ACTIVE"}}}
+      }
+    },
+    {
+      "if": {"properties": {"activation_state": {"enum": ["UNINITIALIZED", "INSTALLER_BOOTSTRAP"]}}},
+      "then": {
+        "not": {"anyOf": [
+          {"required": ["primary_identity_profile"]},
+          {"required": ["mfa_profile"]},
+          {"required": ["assurance_policy"]}
+        ]}
+      },
+      "else": {
+        "required": ["primary_identity_profile", "mfa_profile", "assurance_policy"]
+      }
+    },
+    {
+      "if": {"properties": {"deployment_profile": {"enum": ["production_user", "production_admin"]}, "activation_state": {"enum": ["IDENTITY_STAGED", "IDENTITY_PROVEN", "PRODUCTION_ACTIVE"]}}},
+      "then": {"properties": {"primary_identity_profile": {"enum": ["local_managed_v1", "oidc_v1", "saml_brokered_v1", "ldap_v1", "active_directory_v1"]}}}
+    },
+    {
+      "if": {"properties": {"assurance_policy": {"const": "enhanced"}}},
+      "then": {"properties": {"mfa_profile": {"not": {"const": "none"}}}}
+    },
+    {
+      "if": {"properties": {"assurance_policy": {"const": "high_assurance"}}},
+      "then": {"properties": {"mfa_profile": {"enum": ["webauthn_v1", "identity_provider_aal2_v1"]}}}
+    },
+    {
+      "if": {"properties": {"mfa_profile": {"const": "identity_provider_aal2_v1"}}},
+      "then": {"properties": {"primary_identity_profile": {"enum": ["oidc_v1", "saml_brokered_v1"]}}}
+    },
+    {
+      "if": {"properties": {"primary_identity_profile": {"const": "local_password_evaluation_v1"}}},
+      "then": {"properties": {"mfa_profile": {"const": "none"}, "assurance_policy": {"const": "baseline"}}}
+    }
+  ]
+}

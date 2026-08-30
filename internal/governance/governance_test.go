@@ -151,6 +151,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V93.html",
 		"docs/CURRENT_ARCHITECTURE_V94.html",
 		"docs/CURRENT_ARCHITECTURE_V95.html",
+		"docs/CURRENT_ARCHITECTURE_V96.html",
 		"docs/PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md",
 		"docs/ADMINISTRATION_ARCHITECTURE.md",
 		"docs/ADMIN_UX_TASK_CATALOG.md",
@@ -185,9 +186,11 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/adr/0128-installer-bootstrap-and-atomic-production-identity-activation.md",
 		"docs/adr/0129-optional-production-identity-and-assurance-profiles.md",
 		"docs/adr/0130-emergency-administrative-recovery-and-break-glass.md",
+		"docs/adr/0131-closed-production-identity-profile-contract.md",
 		"docs/schema/administration-status.schema.json",
 		"docs/schema/platform-component-freshness.schema.json",
 		"docs/schema/local-identity-status.schema.json",
+		"docs/schema/production-identity-profile.schema.json",
 		"docs/schema/pqcscan-web-config.schema.json",
 		"web/package.json",
 		"web/package-lock.json",
@@ -420,8 +423,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-046A2` fixes",
-		"**Immediate next slice:** build `PQC-043C2A1`",
+		"**Current development edge:** `PQC-043C2A1` builds",
+		"**Immediate next slice:** build `PQC-043C2A2`",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
@@ -430,9 +433,9 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	openAPI := readFile(t, root, "docs/openapi/dashboard-bff.openapi.json")
 	requireText(t, "docs/openapi/dashboard-bff.openapi.json", openAPI, `"version": "`+version+`"`)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V95.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V95.html", architecture,
-		"PQCScan Current Architecture V95", "Deployment access planes", "EMERGENCY_ADMIN", "PQC-043C2A1",
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V96.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V96.html", architecture,
+		"PQCScan Current Architecture V96", "Closed production identity profile contract", "Derived route authority", "PQC-043C2A2",
 		"Architecture colors describe implementation status only; they are not RED/YELLOW/GREEN/GRAY cryptographic posture",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
@@ -505,7 +508,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V95.html",
+			"CURRENT_ARCHITECTURE_V96.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -1152,8 +1155,34 @@ func TestProductionIdentityPrivilegedAccessBootstrapAndBreakGlassGovernance(t *t
 	requireText(t, "production identity governance ADRs", adrs, "privileged mutation handlers", "real identity proof",
 		"External infrastructure is optional", "lower-assurance/non-phishing-resistant", "dual control", "No production emergency principal")
 	status := readFile(t, root, "docs/STATUS.md")
-	requireText(t, "production identity governance status", status, "built documentation only", "No runtime profile contract",
-		"PQC-043C2A1", "The current local password adapter remains evaluation-only")
+	requireText(t, "production identity governance status", status, "C2A1 now implements only their pure profile/state/route vocabulary",
+		"No production adapter", "PQC-043C2A1", "The current local password adapter remains evaluation-only")
+}
+
+func TestClosedProductionIdentityProfileContract(t *testing.T) {
+	root := repositoryRoot(t)
+	code := readFile(t, root, "internal/identityprofile/contract.go")
+	requireText(t, "production identity profile contract", code,
+		"SchemaVersion", "MaximumContractBytes", "local_evaluation", "production_user", "production_admin",
+		"local_password_evaluation_v1", "local_managed_v1", "oidc_v1", "saml_brokered_v1", "ldap_v1", "active_directory_v1",
+		"webauthn_v1", "totp_v1", "identity_provider_aal2_v1", "baseline", "enhanced", "high_assurance",
+		"EVALUATION_ACTIVE", "INSTALLER_BOOTSTRAP", "IDENTITY_STAGED", "IDENTITY_PROVEN", "PRODUCTION_ACTIVE",
+		"DisallowUnknownFields", "ValidateTransition", "AllowedRouteClasses", "RouteAdminMutation", "RouteUserRead", "DefensiveCopy")
+	forbidText(t, "production identity profile contract", strings.ToLower(code),
+		"password string", "client_secret", "token_value", "organizationid", "network_cidr", "endpoint_url")
+	schema := readFile(t, root, "docs/schema/production-identity-profile.schema.json")
+	if !json.Valid([]byte(schema)) {
+		t.Fatal("production identity profile schema must be valid JSON")
+	}
+	requireText(t, "production identity profile schema", schema, "production-identity-profile-1.0.0.json",
+		"additionalProperties", "local_managed_v1", "identity_provider_aal2_v1", "high_assurance", "INSTALLER_BOOTSTRAP")
+	tests := readFile(t, root, "internal/identityprofile/contract_test.go")
+	requireText(t, "production identity profile tests", tests, "OptionalProductionIdentityAndAssuranceProfiles",
+		"RejectsDowngradeMixedAndContradictoryProfiles", "BootstrapTransitionIsAdjacentImmutableAndIdempotent",
+		"PublicProfileCannotRegisterAdminMutations", "StrictParserBoundsUnknownFieldsTrailingDataAndSecrets",
+		"CatalogIsCanonicalAndDefensivelyCopied", "FuzzParseContract")
+	adr := readFile(t, root, "docs/adr/0131-closed-production-identity-profile-contract.md")
+	requireText(t, "ADR 0131", adr, "Accepted and implemented", "pure contract foundation", "no production listener")
 }
 
 func TestAdministrationTaskAndAgentGovernanceContract(t *testing.T) {

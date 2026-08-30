@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted as planned product behavior. No production-managed local, LDAP/AD, SAML or MFA adapter is implemented.
+Accepted. Closed identity/MFA/assurance selection and compatibility are implemented by `PQC-043C2A1`; no production-managed local, LDAP/AD, SAML or MFA adapter is implemented.
 
 ## Decision
 

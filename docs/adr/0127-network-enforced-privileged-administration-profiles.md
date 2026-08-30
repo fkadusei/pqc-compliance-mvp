@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted as a planned production boundary. No production listener or gateway enforcement is implemented.
+Accepted. The closed profile and derived-route contract is implemented by `PQC-043C2A1`; no production listener or gateway enforcement is implemented.
 
 ## Decision
 

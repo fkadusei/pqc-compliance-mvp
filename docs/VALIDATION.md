@@ -1,5 +1,15 @@
 # Validation Record
 
+## Version 0.62.0 closed production identity profile contract — 2026-08-29
+
+`PQC-043C2A1`, ADR 0131 and schema 1.0.0 add the pure `internal/identityprofile` contract. Tests pass valid production-managed local/external and optional MFA/assurance combinations; reject evaluation identity in production, unknown profiles, enhanced-without-MFA, high-assurance TOTP, invalid upstream assurance and bootstrap contradictions; enforce adjacent/idempotent bootstrap transitions and reject skip/backward/deployment/identity substitution; derive evaluation/user/admin/setup route classes so active public user cannot receive admin mutation; reject empty/oversized/unknown/trailing/secret-bearing JSON; and prove defensive catalog copies.
+
+The bounded single-worker fuzz gate passed 232,240 executions in five seconds with 89 new interesting inputs beyond two seeds. The contract contains no tenant, role, endpoint, network, provider metadata, password, token or secret field. It performs no authentication, network, persistence, secret resolution, listener or route registration.
+
+Final gates passed: `make test-governance`, complete `make test-local`, Windows AMD64/ARM64 `make test-platform-builds`, the focused race-enabled contract suite and fuzz gate, `go vet ./...`, `go mod tidy -diff` and `git diff --check`. The first sandboxed frontend audit was DNS-blocked and is not counted; the approved rerun and complete approved `make test-local` passed with zero production dependency vulnerabilities. Vet/tidy used the documented temporary `web/node_modules` rename and restored it intact. No PostgreSQL/provider/workload/deployment live gate applies because this slice adds no persistence, adapter, infrastructure or production claim.
+
+This is a **built cloud-free contract foundation**, not production identity qualification. `PQC-043C2A2` production-managed local identity is next.
+
 ## Production identity, privileged access, bootstrap and break-glass governance — 2026-08-29
 
 `PQC-046A2`, the charter, `PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md`, ADRs 0127–0130, the decomposed TODO/roadmap and Current Architecture V95 now agree on the planned production direction. Customer infrastructure controls private administration reachability while PQCScan remains final authorization; closed local-evaluation/user/admin profiles prevent public mutation registration; installer bootstrap stages/proves identity before atomic activation closes setup; production-managed local identity is a first-class option alongside optional OIDC/SAML/LDAP/AD; MFA and assurance are independently optional and separate from cryptographic posture; and `EMERGENCY_ADMIN` is explicit, independent, private, short-lived, capability-bounded and audited.
