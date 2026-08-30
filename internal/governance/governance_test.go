@@ -151,7 +151,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V93.html",
 		"docs/CURRENT_ARCHITECTURE_V94.html",
 		"docs/CURRENT_ARCHITECTURE_V95.html",
-		"docs/CURRENT_ARCHITECTURE_V96.html",
+		"docs/CURRENT_ARCHITECTURE_V97.html",
 		"docs/PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md",
 		"docs/ADMINISTRATION_ARCHITECTURE.md",
 		"docs/ADMIN_UX_TASK_CATALOG.md",
@@ -423,8 +423,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-043C2A1` builds",
-		"**Immediate next slice:** build `PQC-043C2A2`",
+		"**Current development edge:** `PQC-043C2A2A` builds",
+		"**Immediate next slice:** build `PQC-043C2A2B`",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
@@ -433,9 +433,9 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	openAPI := readFile(t, root, "docs/openapi/dashboard-bff.openapi.json")
 	requireText(t, "docs/openapi/dashboard-bff.openapi.json", openAPI, `"version": "`+version+`"`)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V96.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V96.html", architecture,
-		"PQCScan Current Architecture V96", "Closed production identity profile contract", "Derived route authority", "PQC-043C2A2",
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V97.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V97.html", architecture,
+		"PQCScan Current Architecture V97", "Production-managed local password foundation", "PQC-043C2A2A", "PQC-043C2A2B",
 		"Architecture colors describe implementation status only; they are not RED/YELLOW/GREEN/GRAY cryptographic posture",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
@@ -508,7 +508,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V96.html",
+			"CURRENT_ARCHITECTURE_V97.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -1156,7 +1156,7 @@ func TestProductionIdentityPrivilegedAccessBootstrapAndBreakGlassGovernance(t *t
 		"External infrastructure is optional", "lower-assurance/non-phishing-resistant", "dual control", "No production emergency principal")
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "production identity governance status", status, "C2A1 now implements only their pure profile/state/route vocabulary",
-		"No production adapter", "PQC-043C2A1", "The current local password adapter remains evaluation-only")
+		"No production adapter", "PQC-043C2A1", "evaluation password adapter remains separate and unavailable to production")
 }
 
 func TestClosedProductionIdentityProfileContract(t *testing.T) {
@@ -1183,6 +1183,27 @@ func TestClosedProductionIdentityProfileContract(t *testing.T) {
 		"CatalogIsCanonicalAndDefensivelyCopied", "FuzzParseContract")
 	adr := readFile(t, root, "docs/adr/0131-closed-production-identity-profile-contract.md")
 	requireText(t, "ADR 0131", adr, "Accepted and implemented", "pure contract foundation", "no production listener")
+}
+
+func TestProductionManagedLocalPasswordFoundation(t *testing.T) {
+	root := repositoryRoot(t)
+	types := readFile(t, root, "internal/identityprovider/localmanaged/types.go")
+	service := readFile(t, root, "internal/identityprovider/localmanaged/service.go")
+	blocklist := readFile(t, root, "internal/identityprovider/localmanaged/blocklist.go")
+	requireText(t, "production local password contract", types+service+blocklist,
+		"argon2id-rfc9106-production-v1", "nist-sp800-63b-4-single-factor-v1", "normalized-exact-blocklist-v1",
+		"MinimumPasswordRunes = 15", "MaximumPasswordRunes = 128", "VerifierMemoryKiB", "64 * 1024",
+		"VerifierIterations", "VerifierParallelism", "MaximumConcurrentVerifications", "CanonicalBlocklistDigest",
+		"SHA3_384", "NewBlocklistSnapshot", "NewService", "argon2.IDKey", "subtle.ConstantTimeCompare", "Destroy")
+	forbidText(t, "production local password contract", strings.ToLower(types+service+blocklist),
+		"local-password-evaluation", "password string", "default password", "automatic fallback")
+	tests := readFile(t, root, "internal/identityprovider/localmanaged/service_test.go")
+	requireText(t, "production local password tests", tests,
+		"ProductionVerifierIsDistinctStrictAndRedacted", "PasswordPolicyUsesLengthUnicodeAndExactBlocklistWithoutCompositionRules",
+		"BlocklistSnapshotIsCanonicalBoundedAndDefensive", "ConcurrencyCeilingAndCancellationCloseBeforeArgon2", "FuzzPasswordConstruction")
+	adr := readFile(t, root, "docs/adr/0132-production-managed-local-password-foundation.md")
+	requireText(t, "ADR 0132", adr, "Accepted and implemented", "does not import, wrap, rename or fall back",
+		"not yet connected to production persistence", "PQC-043C2A2B")
 }
 
 func TestAdministrationTaskAndAgentGovernanceContract(t *testing.T) {

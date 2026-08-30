@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PQCScan Current Architecture V97</title>
+<style>
+:root{color-scheme:dark;--bg:#07111f;--panel:#0a1728;--text:#e8f1ff;--muted:#9bb0ca;--green:#38d996;--yellow:#f3c969;--gray:#8ba0b8;--blue:#62b3ff}*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#102848,var(--bg) 58%);color:var(--text);font:15px/1.5 Inter,system-ui,sans-serif}main{max-width:1400px;margin:auto;padding:32px}.eyebrow{color:var(--blue);font-weight:800;letter-spacing:.12em;text-transform:uppercase}h1{font-size:clamp(30px,4vw,50px);margin:.2em 0}.sub{max-width:1100px;color:var(--muted);font-size:17px}.legend{display:flex;flex-wrap:wrap;gap:12px;margin:22px 0}.legend span{background:#091727;border:1px solid #36516f;border-radius:999px;padding:7px 12px}.legend i{display:inline-block;width:12px;height:12px;border:3px solid;margin-right:7px;vertical-align:-1px;border-radius:3px}.g{border-color:var(--green)!important}.y{border-color:var(--yellow)!important}.x{border-color:var(--gray)!important}.lane{background:rgba(13,27,46,.8);border:1px solid #1e3856;border-radius:18px;padding:18px;margin:16px 0}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}.card{background:var(--panel);border:3px solid var(--gray);border-radius:14px;padding:14px;min-height:150px}.card h3{margin:0 0 7px}.card p{margin:0;color:var(--muted);font-size:13px}.tag{display:inline-block;margin-top:10px;border-radius:999px;padding:3px 8px;background:#122844;color:#bdd8f7;font-size:11px;font-weight:800}.arrow{text-align:center;color:var(--blue);font-size:25px}.note{padding:16px;border-left:4px solid var(--yellow);background:#101d2d;border-radius:8px;color:#c9d8ea}footer{margin-top:26px;color:var(--muted)}
+</style></head><body><main>
+<div class="eyebrow">Current implementation snapshot · source 0.63.0 · 2026-08-30</div>
+<h1>Production-managed local password foundation</h1>
+<p class="sub">V97 adds the password and compromised/common-password screening core beneath the closed production identity profile. It does not activate a production login. Architecture colors describe implementation status only; they are not RED/YELLOW/GREEN/GRAY cryptographic posture. Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture.</p>
+<div class="legend" aria-label="Architecture status legend"><span><i class="g"></i>Green border: built and repository-tested</span><span><i class="y"></i>Yellow border: locally qualified or evaluation-only boundary</span><span><i class="x"></i>Gray border: planned or next development work</span></div>
+
+<section class="lane"><h2>Existing authority foundation</h2><div class="cards">
+<article class="card g"><h3>Closed identity profile</h3><p>Production user/admin, managed local or external primary identity, optional MFA/assurance, adjacent bootstrap states and derived route classes.</p><span class="tag">PQC-043C2A1</span></article>
+<article class="card y"><h3>Evaluation identity</h3><p>The executable local browser/account lifecycle remains explicitly evaluation-only and cannot be selected by production.</p><span class="tag">separate adapter</span></article>
+<article class="card x"><h3>Production listener/routes</h3><p>No production listener, setup route or login handler consumes the profile or password service yet.</p><span class="tag">planned</span></article>
+</div></section><div class="arrow">↓ server-selected local_managed_v1 · no fallback</div>
+
+<section class="lane"><h2>Built in PQC-043C2A2A</h2><div class="cards">
+<article class="card g"><h3>Production password value</h3><p>Memory-owned, explicitly destroyable and redacted. 15–128 Unicode code points, NFC, spaces/symbols accepted and no composition rules.</p><span class="tag">NIST SP 800-63B-4</span></article>
+<article class="card g"><h3>Immutable blocklist</h3><p>Mandatory normalized unique common/expected/compromised entries, bounded to one million/64 MiB and bound by canonical SHA3-384 content identity.</p><span class="tag">exact full-value screen</span></article>
+<article class="card g"><h3>Replaceable verifier</h3><p>Argon2id, 64 MiB, three passes, four lanes, fresh 128-bit salt and 256-bit output. Records bind exact profile, policy and blocklist.</p><span class="tag">RFC 9106 profile</span></article>
+<article class="card g"><h3>Resource closure</h3><p>Startup requires an explicit one-to-four-operation ceiling. Waiting honors cancellation; parameter substitution and downgrade fail closed.</p><span class="tag">cloud-free tested</span></article>
+</div></section><div class="arrow">↓ next: wrap cryptography in governed identity state</div>
+
+<section class="lane"><h2>Next production local slices</h2><div class="cards">
+<article class="card x"><h3>Account lifecycle</h3><p>Forced-RLS named users and separate admins, verifier persistence, dummy verification, source/account throttling and safe immutable audit.</p><span class="tag">PQC-043C2A2B</span></article>
+<article class="card x"><h3>Session and recovery</h3><p>Versioned session revocation, disable/remove, operator-governed recovery and final-admin protection without password-body persistence.</p><span class="tag">PQC-043C2A2B</span></article>
+<article class="card x"><h3>Composition/qualification</h3><p>Governed blocklist delivery, private listener/browser integration, HA/outage/resource tests and approved production-representative evidence.</p><span class="tag">PQC-043C2A2C</span></article>
+<article class="card x"><h3>Atomic activation</h3><p>Persist provider versions and proof receipts, map first admins, prove assurance/recovery readiness, consume bootstrap and close setup.</p><span class="tag">PQC-043C2A3</span></article>
+</div></section>
+<p class="note"><strong>Built, not production qualified:</strong> no account row, password endpoint, session, recovery operation or production browser route was added. A small built-in password list is deliberately not used as a production fallback; an adequate reviewed blocklist source must be governed and qualified.</p>
+<footer>Canonical authority: PROJECT_CHARTER.md, PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md, ADRs 0127–0132, STATUS.md and TODOS.md. V3–V96 remain historical.</footer>
+</main></body></html>

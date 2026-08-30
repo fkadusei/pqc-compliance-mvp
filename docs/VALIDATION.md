@@ -1,5 +1,13 @@
 # Validation Record
 
+## Version 0.63.0 production-managed local password foundation — 2026-08-30
+
+`PQC-043C2A2A` and ADR 0132 add the separate `internal/identityprovider/localmanaged` foundation. Tests prove exact RFC 9106 Argon2id parameters, fresh deterministic test salts, correct/wrong password behavior, constant-time comparison, redacted password/verifier formatting, caller destruction, parameter-downgrade denial, 15–128-code-point Unicode/NFC/no-composition behavior, full-value blocklist and context-name rejection, canonical SHA3-384 blocklist identity plus temporary domain-separated membership indexing, changed-digest and normalized-duplicate denial, caller-copy isolation, maximum concurrency and cancellation closure. The final three-second fuzz campaign completed 461,012 executions against the retained 52-input corpus. The focused race-enabled package, crypto-agility and governance suites passed.
+
+Final gates passed: `make test-governance`, complete `make test-local` including 25 frontend tests, builds and zero production dependency vulnerabilities, Windows AMD64/ARM64 `make test-platform-builds`, focused race/fuzz gates, `go vet ./...`, `go mod tidy -diff`, `make build`, `git diff --check` and source version output 0.63.0. No PostgreSQL, browser composition, provider, workload, container or cloud live gate applies because this slice adds no persistence, listener, account lifecycle, external dependency or production qualification claim.
+
+This is a **built cloud-free password/screening foundation**, not a production login or production-qualified identity adapter. An adequate governed blocklist source, forced-RLS named account lifecycle, dummy verification, account/source throttling, sessions/revocation, recovery, audit, private listener/browser composition, HA/resource testing and approved deployment evidence remain `PQC-043C2A2B/C`.
+
 ## Version 0.62.0 closed production identity profile contract — 2026-08-29
 
 `PQC-043C2A1`, ADR 0131 and schema 1.0.0 add the pure `internal/identityprofile` contract. Tests pass valid production-managed local/external and optional MFA/assurance combinations; reject evaluation identity in production, unknown profiles, enhanced-without-MFA, high-assurance TOTP, invalid upstream assurance and bootstrap contradictions; enforce adjacent/idempotent bootstrap transitions and reject skip/backward/deployment/identity substitution; derive evaluation/user/admin/setup route classes so active public user cannot receive admin mutation; reject empty/oversized/unknown/trailing/secret-bearing JSON; and prove defensive catalog copies.
