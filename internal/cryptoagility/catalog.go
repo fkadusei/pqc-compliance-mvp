@@ -277,7 +277,8 @@ var currentCatalog = Catalog{SchemaVersion: SchemaVersion, UseCases: []UseCase{
 			{ID: "OS-CSPRNG", State: StatePlatformRequired, Standard: "Go crypto/rand platform contract", Role: "per-account 128-bit salt"},
 			{ID: "SHA3-384", State: StateIssueActive, Standard: "FIPS 202", Role: "algorithm-labelled immutable snapshot identity and ephemeral domain-separated in-process membership index"},
 		},
-		SourceFiles:   []string{"internal/identityprovider/localmanaged/blocklist.go", "internal/identityprovider/localmanaged/service.go"},
+		SourceFiles: []string{"internal/identityprovider/localmanaged/blocklist.go", "internal/identityprovider/localmanaged/service.go",
+			"internal/identityprovider/localmanaged/types.go"},
 		CryptoImports: productionLocalPasswordImports, UnknownBehavior: "fail-closed", Fallback: "none",
 	},
 	{

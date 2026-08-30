@@ -1,0 +1,290 @@
+package postgres
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/example/pqcscan/internal/identityprovider/localmanaged"
+	"github.com/example/pqcscan/internal/webaccess"
+)
+
+const (
+	managedAccountFailureLimit = 5
+	managedSourceFailureLimit  = 20
+	managedFailureWindow       = 15 * time.Minute
+	managedBlockedDuration     = 5 * time.Minute
+)
+
+func (s *Store) StageManagedAccount(ctx context.Context, request localmanaged.StageAccountRequest, verifier localmanaged.VerifierRecord) (localmanaged.Principal, error) {
+	if localmanaged.ValidateStageAccountRequest(request) != nil || localmanaged.ValidateVerifierRecord(verifier) != nil || validateOrganizationID(request.OrganizationID) != nil {
+		return localmanaged.Principal{}, localmanaged.ErrInvalidContract
+	}
+	roles, err := json.Marshal(request.Roles)
+	if err != nil {
+		return localmanaged.Principal{}, localmanaged.ErrInvalidContract
+	}
+	principal := localmanaged.Principal{OrganizationID: request.OrganizationID, AccountID: request.AccountID, Username: request.Username,
+		ApplicationSubject: request.ApplicationSubject, Roles: append([]webaccess.Role(nil), request.Roles...), RevocationVersion: 1,
+		CredentialVersion: 1, LifecycleVersion: 1, State: localmanaged.AccountStaged}
+	err = s.withTenantTx(ctx, request.OrganizationID, sql.LevelSerializable, func(tx *sql.Tx) error {
+		if err := requireLocalOrganization(ctx, tx, request.OrganizationID); err != nil {
+			return err
+		}
+		result, err := tx.ExecContext(ctx, `INSERT INTO web_production_local_accounts(
+			organization_id,account_id,schema_version,username,state,verifier_profile,password_policy_version,blocklist_profile_version,
+			blocklist_version,blocklist_content_digest,verifier_salt,verifier_digest,verifier_memory_kib,verifier_iterations,
+			verifier_parallelism,verifier_key_bytes,credential_version,lifecycle_version,staged_at,updated_at)
+			VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,1,1,$17,$17) ON CONFLICT DO NOTHING`,
+			request.OrganizationID, request.AccountID, localmanaged.SchemaVersion, request.Username, localmanaged.AccountStaged,
+			verifier.ProfileVersion, verifier.PasswordPolicyVersion, verifier.BlocklistProfileVersion, verifier.BlocklistVersion,
+			verifier.BlocklistContentDigest, verifier.Salt, verifier.Digest, verifier.MemoryKiB, verifier.Iterations,
+			verifier.Parallelism, verifier.KeyBytes, request.RequestedAt)
+		if err != nil {
+			return fmt.Errorf("stage production local account: insert: %w", err)
+		}
+		rows, err := result.RowsAffected()
+		if err != nil {
+			return fmt.Errorf("stage production local account: inspect insert: %w", err)
+		}
+		if rows == 0 {
+			loaded, record, err := loadManagedPrincipalByAccount(ctx, tx, request.OrganizationID, request.AccountID, true)
+			if err != nil || loaded.Username != request.Username || loaded.ApplicationSubject != request.ApplicationSubject ||
+				loaded.State != localmanaged.AccountStaged || !localRolesEqual(loaded.Roles, request.Roles) || !managedVerifierEqual(record, verifier) {
+				return fmt.Errorf("stage production local account: changed replay: %w", ErrConflict)
+			}
+			principal = loaded
+			return nil
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO web_production_local_principals(
+			organization_id,account_id,application_subject,roles_json,revocation_version,created_at) VALUES($1,$2,$3,$4,1,$5)`,
+			request.OrganizationID, request.AccountID, request.ApplicationSubject, roles, request.RequestedAt); err != nil {
+			return fmt.Errorf("stage production local account: insert principal: %w", err)
+		}
+		return insertAudit(ctx, tx, request.OrganizationID, "system", "installer", "production_local_identity.staged",
+			"production_local_identity", request.AccountID, map[string]any{"username": request.Username,
+				"application_subject": request.ApplicationSubject, "roles": request.Roles, "state": localmanaged.AccountStaged,
+				"verifier_profile": verifier.ProfileVersion, "password_policy_version": verifier.PasswordPolicyVersion,
+				"blocklist_version": verifier.BlocklistVersion, "blocklist_content_digest": verifier.BlocklistContentDigest})
+	})
+	if err != nil {
+		return localmanaged.Principal{}, err
+	}
+	return principal.DefensiveCopy(), nil
+}
+
+func (s *Store) AuthenticateManagedAccount(ctx context.Context, request localmanaged.AuthenticationRequest, dummy localmanaged.VerifierRecord,
+	verify func(context.Context, localmanaged.VerifierRecord) (bool, error)) (localmanaged.Principal, error) {
+	if validateOrganizationID(request.OrganizationID) != nil || localmanaged.ValidateSourceDigest(request.SourceDigest) != nil ||
+		localmanaged.ValidateVerifierRecord(dummy) != nil || verify == nil || request.RequestedAt.IsZero() || request.RequestedAt.Location() != time.UTC {
+		return localmanaged.Principal{}, webaccess.ErrUnauthenticated
+	}
+	var principal localmanaged.Principal
+	var denied bool
+	err := s.withTenantTx(ctx, request.OrganizationID, sql.LevelSerializable, func(tx *sql.Tx) error {
+		if err := requireLocalOrganization(ctx, tx, request.OrganizationID); err != nil {
+			if _, verifyErr := verify(ctx, dummy); verifyErr != nil {
+				return verifyErr
+			}
+			denied = true
+			return nil
+		}
+		sourceFailures, sourceWindow, sourceBlocked, err := lockManagedSource(ctx, tx, request.OrganizationID, request.SourceDigest, request.RequestedAt)
+		if err != nil {
+			return err
+		}
+		if sourceBlocked.Valid && request.RequestedAt.Before(sourceBlocked.Time) {
+			if _, verifyErr := verify(ctx, dummy); verifyErr != nil {
+				return verifyErr
+			}
+			denied = true
+			return nil
+		}
+		loaded, record, accountFailures, accountWindow, accountBlocked, err := loadManagedPrincipalForAuthentication(ctx, tx, request.OrganizationID, request.Username)
+		exists := err == nil
+		if err != nil && !errors.Is(err, ErrNotFound) {
+			return err
+		}
+		candidate := dummy
+		if exists {
+			principal, candidate = loaded, record
+		}
+		verified, verifyErr := verify(ctx, candidate)
+		if verifyErr != nil {
+			return verifyErr
+		}
+		if !exists || principal.State != localmanaged.AccountActive || (accountBlocked.Valid && request.RequestedAt.Before(accountBlocked.Time)) || !verified {
+			if exists {
+				if err := updateManagedFailure(ctx, tx, "web_production_local_accounts", "account_id", request.OrganizationID,
+					principal.AccountID, accountFailures, accountWindow, managedAccountFailureLimit, request.RequestedAt); err != nil {
+					return err
+				}
+			}
+			if err := updateManagedFailure(ctx, tx, "web_production_local_login_sources", "source_digest", request.OrganizationID,
+				request.SourceDigest, sourceFailures, sourceWindow, managedSourceFailureLimit, request.RequestedAt); err != nil {
+				return err
+			}
+			denied = true
+			return nil
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE web_production_local_accounts SET login_failures=0,login_window_started_at=NULL,
+			blocked_until=NULL,updated_at=$3 WHERE organization_id=$1 AND account_id=$2`, request.OrganizationID, principal.AccountID, request.RequestedAt); err != nil {
+			return fmt.Errorf("authenticate production local account: reset throttle: %w", err)
+		}
+		return insertAudit(ctx, tx, request.OrganizationID, "user", principal.ApplicationSubject, "production_local_identity.authenticated",
+			"production_local_identity", principal.AccountID, map[string]any{"credential_version": principal.CredentialVersion})
+	})
+	if err != nil {
+		return localmanaged.Principal{}, err
+	}
+	if denied {
+		return localmanaged.Principal{}, webaccess.ErrUnauthenticated
+	}
+	return principal.DefensiveCopy(), nil
+}
+
+func (s *Store) ResolveManagedSession(ctx context.Context, organizationID, subject string) (webaccess.GovernedPrincipal, error) {
+	var principal localmanaged.Principal
+	err := s.withTenantTx(ctx, organizationID, sql.LevelReadCommitted, func(tx *sql.Tx) error {
+		loaded, _, err := loadManagedPrincipalBySubject(ctx, tx, organizationID, subject)
+		principal = loaded
+		return err
+	})
+	if err != nil || principal.State != localmanaged.AccountActive {
+		return webaccess.GovernedPrincipal{}, webaccess.ErrUnauthenticated
+	}
+	return webaccess.GovernedPrincipal{OrganizationID: organizationID, Subject: principal.ApplicationSubject,
+		Roles: append([]webaccess.Role(nil), principal.Roles...), RevocationVersion: principal.RevocationVersion}, nil
+}
+
+func (s *Store) ValidateManagedSession(ctx context.Context, authority webaccess.CustodyAuthority, reference webaccess.CustodyReference) error {
+	accountID := strings.TrimPrefix(reference.Value, "production-local-account:")
+	if accountID == reference.Value || localmanaged.ValidateAccountID(accountID) != nil || authority.OrganizationID == "" {
+		return webaccess.ErrUnauthenticated
+	}
+	return s.withTenantTx(ctx, authority.OrganizationID, sql.LevelReadCommitted, func(tx *sql.Tx) error {
+		var state string
+		var version uint64
+		if err := tx.QueryRowContext(ctx, `SELECT state,credential_version FROM web_production_local_accounts WHERE organization_id=$1 AND account_id=$2`, authority.OrganizationID, accountID).Scan(&state, &version); err != nil {
+			return webaccess.ErrUnauthenticated
+		}
+		if state != string(localmanaged.AccountActive) || version != reference.Version {
+			return webaccess.ErrUnauthenticated
+		}
+		return nil
+	})
+}
+
+func loadManagedPrincipalByAccount(ctx context.Context, tx *sql.Tx, organizationID, accountID string, lock bool) (localmanaged.Principal, localmanaged.VerifierRecord, error) {
+	query := `SELECT a.account_id,a.username,a.state,a.credential_version,a.lifecycle_version,p.application_subject,p.roles_json,p.revocation_version,
+		a.schema_version,a.verifier_profile,a.password_policy_version,a.blocklist_profile_version,a.blocklist_version,a.blocklist_content_digest,
+		a.verifier_salt,a.verifier_digest,a.verifier_memory_kib,a.verifier_iterations,a.verifier_parallelism,a.verifier_key_bytes
+		FROM web_production_local_accounts a JOIN web_production_local_principals p ON p.organization_id=a.organization_id AND p.account_id=a.account_id
+		WHERE a.organization_id=$1 AND a.account_id=$2`
+	if lock {
+		query += ` FOR UPDATE OF a`
+	}
+	return scanManagedPrincipal(tx.QueryRowContext(ctx, query, organizationID, accountID), organizationID, accountID)
+}
+
+func loadManagedPrincipalBySubject(ctx context.Context, tx *sql.Tx, organizationID, subject string) (localmanaged.Principal, localmanaged.VerifierRecord, error) {
+	query := `SELECT a.account_id,a.username,a.state,a.credential_version,a.lifecycle_version,p.application_subject,p.roles_json,p.revocation_version,
+		a.schema_version,a.verifier_profile,a.password_policy_version,a.blocklist_profile_version,a.blocklist_version,a.blocklist_content_digest,
+		a.verifier_salt,a.verifier_digest,a.verifier_memory_kib,a.verifier_iterations,a.verifier_parallelism,a.verifier_key_bytes
+		FROM web_production_local_accounts a JOIN web_production_local_principals p ON p.organization_id=a.organization_id AND p.account_id=a.account_id
+		WHERE a.organization_id=$1 AND p.application_subject=$2`
+	return scanManagedPrincipal(tx.QueryRowContext(ctx, query, organizationID, subject), organizationID, "")
+}
+
+func loadManagedPrincipalForAuthentication(ctx context.Context, tx *sql.Tx, organizationID, username string) (localmanaged.Principal, localmanaged.VerifierRecord, int, sql.NullTime, sql.NullTime, error) {
+	var accountID string
+	if err := tx.QueryRowContext(ctx, `SELECT account_id FROM web_production_local_accounts WHERE organization_id=$1 AND username=$2 FOR UPDATE`, organizationID, username).Scan(&accountID); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return localmanaged.Principal{}, localmanaged.VerifierRecord{}, 0, sql.NullTime{}, sql.NullTime{}, ErrNotFound
+		}
+		return localmanaged.Principal{}, localmanaged.VerifierRecord{}, 0, sql.NullTime{}, sql.NullTime{}, err
+	}
+	principal, record, err := loadManagedPrincipalByAccount(ctx, tx, organizationID, accountID, false)
+	if err != nil {
+		return localmanaged.Principal{}, localmanaged.VerifierRecord{}, 0, sql.NullTime{}, sql.NullTime{}, err
+	}
+	var failures int
+	var window, blocked sql.NullTime
+	if err := tx.QueryRowContext(ctx, `SELECT login_failures,login_window_started_at,blocked_until FROM web_production_local_accounts WHERE organization_id=$1 AND account_id=$2`, organizationID, accountID).Scan(&failures, &window, &blocked); err != nil {
+		return localmanaged.Principal{}, localmanaged.VerifierRecord{}, 0, sql.NullTime{}, sql.NullTime{}, err
+	}
+	return principal, record, failures, window, blocked, nil
+}
+
+func scanManagedPrincipal(row rowScanner, organizationID, expectedAccountID string) (localmanaged.Principal, localmanaged.VerifierRecord, error) {
+	var principal localmanaged.Principal
+	var record localmanaged.VerifierRecord
+	var roles []byte
+	var state string
+	if err := row.Scan(&principal.AccountID, &principal.Username, &state, &principal.CredentialVersion, &principal.LifecycleVersion, &principal.ApplicationSubject, &roles, &principal.RevocationVersion,
+		&record.SchemaVersion, &record.ProfileVersion, &record.PasswordPolicyVersion, &record.BlocklistProfileVersion, &record.BlocklistVersion, &record.BlocklistContentDigest,
+		&record.Salt, &record.Digest, &record.MemoryKiB, &record.Iterations, &record.Parallelism, &record.KeyBytes); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return principal, record, ErrNotFound
+		}
+		return principal, record, err
+	}
+	principal.OrganizationID, principal.State = organizationID, localmanaged.AccountState(state)
+	if expectedAccountID != "" && principal.AccountID != expectedAccountID {
+		return principal, record, ErrConflict
+	}
+	if json.Unmarshal(roles, &principal.Roles) != nil || localmanaged.ValidatePrincipal(principal) != nil || localmanaged.ValidateVerifierRecord(record) != nil {
+		return principal, record, ErrConflict
+	}
+	return principal, record, nil
+}
+
+func lockManagedSource(ctx context.Context, tx *sql.Tx, organizationID, digest string, now time.Time) (int, sql.NullTime, sql.NullTime, error) {
+	_, err := tx.ExecContext(ctx, `INSERT INTO web_production_local_login_sources(organization_id,source_digest,failures,window_started_at,updated_at)
+		VALUES($1,$2,0,$3,$3) ON CONFLICT DO NOTHING`, organizationID, digest, now)
+	if err != nil {
+		return 0, sql.NullTime{}, sql.NullTime{}, err
+	}
+	var failures int
+	var window time.Time
+	var blocked sql.NullTime
+	if err := tx.QueryRowContext(ctx, `SELECT failures,window_started_at,blocked_until FROM web_production_local_login_sources WHERE organization_id=$1 AND source_digest=$2 FOR UPDATE`, organizationID, digest).Scan(&failures, &window, &blocked); err != nil {
+		return 0, sql.NullTime{}, sql.NullTime{}, err
+	}
+	return failures, sql.NullTime{Time: window, Valid: true}, blocked, nil
+}
+
+func updateManagedFailure(ctx context.Context, tx *sql.Tx, table, keyColumn, organizationID, key string, failures int, window sql.NullTime, limit int, now time.Time) error {
+	if table != "web_production_local_accounts" && table != "web_production_local_login_sources" {
+		return ErrConflict
+	}
+	if keyColumn != "account_id" && keyColumn != "source_digest" {
+		return ErrConflict
+	}
+	if !window.Valid || now.Sub(window.Time) >= managedFailureWindow {
+		failures, window = 0, sql.NullTime{Time: now, Valid: true}
+	}
+	failures++
+	var blocked any
+	if failures >= limit {
+		failures, blocked = limit, now.Add(managedBlockedDuration)
+	}
+	query := fmt.Sprintf(`UPDATE %s SET %s=$3,window_started_at=$4,blocked_until=$5,updated_at=$6 WHERE organization_id=$1 AND %s=$2`, table,
+		map[string]string{"web_production_local_accounts": "login_failures", "web_production_local_login_sources": "failures"}[table], keyColumn)
+	if table == "web_production_local_accounts" {
+		query = fmt.Sprintf(`UPDATE %s SET login_failures=$3,login_window_started_at=$4,blocked_until=$5,updated_at=$6 WHERE organization_id=$1 AND %s=$2`, table, keyColumn)
+	}
+	_, err := tx.ExecContext(ctx, query, organizationID, key, failures, window.Time, blocked, now)
+	return err
+}
+
+func managedVerifierEqual(left, right localmanaged.VerifierRecord) bool {
+	return left.SchemaVersion == right.SchemaVersion && left.ProfileVersion == right.ProfileVersion && left.PasswordPolicyVersion == right.PasswordPolicyVersion &&
+		left.BlocklistProfileVersion == right.BlocklistProfileVersion && left.BlocklistVersion == right.BlocklistVersion && left.BlocklistContentDigest == right.BlocklistContentDigest &&
+		string(left.Salt) == string(right.Salt) && string(left.Digest) == string(right.Digest) && left.MemoryKiB == right.MemoryKiB &&
+		left.Iterations == right.Iterations && left.Parallelism == right.Parallelism && left.KeyBytes == right.KeyBytes
+}

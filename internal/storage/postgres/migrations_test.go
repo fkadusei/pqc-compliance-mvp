@@ -377,6 +377,48 @@ func TestLocalEvaluationIdentityMigrationIsBoundedAndSecretSafe(t *testing.T) {
 	}
 }
 
+func TestProductionLocalIdentityMigrationIsSeparatedForcedRLSAndSecretSafe(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body string
+	for _, candidate := range migrations {
+		if candidate.version == "033_production_local_identity_foundation.sql" {
+			body = candidate.body
+		}
+	}
+	if body == "" {
+		t.Fatal("production local identity migration is missing")
+	}
+	for _, fragment := range []string{"web_production_local_accounts", "web_production_local_principals",
+		"web_production_local_login_sources", "argon2id-rfc9106-production-v1", "nist-sp800-63b-4-single-factor-v1",
+		"normalized-exact-blocklist-v1", "verifier_memory_kib = 65536", "STAGED", "ACTIVE", "FORCE ROW LEVEL SECURITY",
+		"current_setting('app.organization_id', true)", "GRANT SELECT, INSERT ON web_production_local_principals TO pqcscan_app",
+		"password bodies and evaluation verifier material are forbidden"} {
+		if !strings.Contains(body, fragment) {
+			t.Errorf("production local identity migration is missing %q", fragment)
+		}
+	}
+	for _, forbidden := range []string{"plaintext_password", "password_body text", "activation_bearer", "recovery_bearer", "private_key"} {
+		if strings.Contains(strings.ToLower(body), forbidden) {
+			t.Errorf("production local identity migration contains forbidden field %q", forbidden)
+		}
+	}
+	var hardening string
+	for _, candidate := range migrations {
+		if candidate.version == "034_production_local_identity_least_privilege.sql" {
+			hardening = candidate.body
+		}
+	}
+	for _, fragment := range []string{"DROP CONSTRAINT IF EXISTS web_production_local_accounts_account_id_key", "REVOKE UPDATE",
+		"GRANT UPDATE (login_failures,login_window_started_at,blocked_until,updated_at)", "cross-tenant existence oracles"} {
+		if !strings.Contains(hardening, fragment) {
+			t.Errorf("production local hardening migration is missing %q", fragment)
+		}
+	}
+}
+
 func TestExternalEvidenceMigrationStoresOnlyNormalizedTenantScopedRecords(t *testing.T) {
 	migrations, err := loadMigrations()
 	if err != nil {

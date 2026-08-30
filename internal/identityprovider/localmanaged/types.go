@@ -5,12 +5,20 @@
 package localmanaged
 
 import (
+	"context"
+	"crypto/sha3"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"net/netip"
 	"regexp"
+	"sort"
+	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/example/pqcscan/internal/contentdigest"
+	"github.com/example/pqcscan/internal/webaccess"
 )
 
 const (
@@ -36,6 +44,12 @@ const (
 )
 
 var identifierPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$`)
+
+var (
+	accountIDPattern    = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`)
+	usernamePattern     = regexp.MustCompile(`^[a-z0-9][a-z0-9._@-]{2,63}$`)
+	sourceDigestPattern = regexp.MustCompile(`^[0-9a-f]{96}$`)
+)
 
 var (
 	ErrInvalidContract = errors.New("production local identity: invalid contract")
@@ -142,4 +156,120 @@ func zero(value []byte) {
 	for index := range value {
 		value[index] = 0
 	}
+}
+
+type AccountState string
+
+const (
+	AccountStaged   AccountState = "STAGED"
+	AccountActive   AccountState = "ACTIVE"
+	AccountDisabled AccountState = "DISABLED"
+	AccountRemoved  AccountState = "REMOVED"
+)
+
+type Principal struct {
+	OrganizationID     string
+	AccountID          string
+	Username           string
+	ApplicationSubject string
+	Roles              []webaccess.Role
+	RevocationVersion  uint64
+	CredentialVersion  uint64
+	LifecycleVersion   uint64
+	State              AccountState
+}
+
+func ValidatePrincipal(principal Principal) error {
+	if webaccess.ValidateOrganizationID(principal.OrganizationID) != nil || !accountIDPattern.MatchString(principal.AccountID) ||
+		!usernamePattern.MatchString(principal.Username) || webaccess.ValidateRoles(principal.Roles) != nil ||
+		!sort.SliceIsSorted(principal.Roles, func(i, j int) bool { return principal.Roles[i] < principal.Roles[j] }) ||
+		principal.RevocationVersion == 0 || principal.CredentialVersion == 0 || principal.LifecycleVersion == 0 ||
+		(principal.State != AccountStaged && principal.State != AccountActive && principal.State != AccountDisabled && principal.State != AccountRemoved) {
+		return ErrInvalidContract
+	}
+	return webaccess.ValidateGovernedPrincipal(webaccess.GovernedPrincipal{OrganizationID: principal.OrganizationID,
+		Subject: principal.ApplicationSubject, Roles: append([]webaccess.Role(nil), principal.Roles...), RevocationVersion: principal.RevocationVersion})
+}
+
+func (principal Principal) DefensiveCopy() Principal {
+	principal.Roles = append([]webaccess.Role(nil), principal.Roles...)
+	return principal
+}
+
+type StageAccountRequest struct {
+	SchemaVersion      string
+	OrganizationID     string
+	AccountID          string
+	Username           string
+	ApplicationSubject string
+	Roles              []webaccess.Role
+	Password           *Password
+	RequestedAt        time.Time
+}
+
+func ValidateStageAccountRequest(request StageAccountRequest) error {
+	if request.SchemaVersion != SchemaVersion || webaccess.ValidateOrganizationID(request.OrganizationID) != nil ||
+		!accountIDPattern.MatchString(request.AccountID) || !usernamePattern.MatchString(request.Username) || request.Password == nil ||
+		webaccess.ValidateRoles(request.Roles) != nil || !sort.SliceIsSorted(request.Roles, func(i, j int) bool { return request.Roles[i] < request.Roles[j] }) ||
+		request.RequestedAt.IsZero() || request.RequestedAt.Location() != time.UTC {
+		return ErrInvalidContract
+	}
+	return webaccess.ValidateGovernedPrincipal(webaccess.GovernedPrincipal{OrganizationID: request.OrganizationID,
+		Subject: request.ApplicationSubject, Roles: append([]webaccess.Role(nil), request.Roles...), RevocationVersion: 1})
+}
+
+type AuthenticationRequest struct {
+	SchemaVersion  string
+	OrganizationID string
+	Username       string
+	Password       *Password
+	SourceDigest   string
+	RequestedAt    time.Time
+}
+
+type AuthenticationResult struct {
+	Principal        webaccess.GovernedPrincipal
+	ProviderID       string
+	CustodyReference webaccess.CustodyReference
+	AuthenticatedAt  time.Time
+	Strength         webaccess.AuthenticationStrength
+}
+
+type Store interface {
+	StageManagedAccount(context.Context, StageAccountRequest, VerifierRecord) (Principal, error)
+	AuthenticateManagedAccount(context.Context, AuthenticationRequest, VerifierRecord, func(context.Context, VerifierRecord) (bool, error)) (Principal, error)
+	ResolveManagedSession(context.Context, string, string) (webaccess.GovernedPrincipal, error)
+	ValidateManagedSession(context.Context, webaccess.CustodyAuthority, webaccess.CustodyReference) error
+}
+
+func NormalizeUsername(value string) (string, error) {
+	value = strings.ToLower(strings.TrimSpace(value))
+	if !usernamePattern.MatchString(value) {
+		return "", ErrInvalidContract
+	}
+	return value, nil
+}
+
+func DigestLoginSource(address netip.Addr) (string, error) {
+	if !address.IsValid() {
+		return "", ErrInvalidContract
+	}
+	hash := sha3.New384()
+	_, _ = hash.Write([]byte("pqcscan:production-local-password:login-source:v1\x00"))
+	_, _ = hash.Write([]byte(address.Unmap().String()))
+	return hex.EncodeToString(hash.Sum(nil)), nil
+}
+
+func ValidateSourceDigest(value string) error {
+	if !sourceDigestPattern.MatchString(value) {
+		return ErrInvalidContract
+	}
+	return nil
+}
+
+func ValidateAccountID(value string) error {
+	if !accountIDPattern.MatchString(value) {
+		return ErrInvalidContract
+	}
+	return nil
 }

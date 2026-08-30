@@ -151,7 +151,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V93.html",
 		"docs/CURRENT_ARCHITECTURE_V94.html",
 		"docs/CURRENT_ARCHITECTURE_V95.html",
-		"docs/CURRENT_ARCHITECTURE_V97.html",
+		"docs/CURRENT_ARCHITECTURE_V98.html",
 		"docs/PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md",
 		"docs/ADMINISTRATION_ARCHITECTURE.md",
 		"docs/ADMIN_UX_TASK_CATALOG.md",
@@ -423,8 +423,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-043C2A2A` builds",
-		"**Immediate next slice:** build `PQC-043C2A2B`",
+		"**Current development edge:** `PQC-043C2A2B1` builds",
+		"**Immediate next slice:** build `PQC-043C2A2B2`",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
@@ -433,9 +433,9 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	openAPI := readFile(t, root, "docs/openapi/dashboard-bff.openapi.json")
 	requireText(t, "docs/openapi/dashboard-bff.openapi.json", openAPI, `"version": "`+version+`"`)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V97.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V97.html", architecture,
-		"PQCScan Current Architecture V97", "Production-managed local password foundation", "PQC-043C2A2A", "PQC-043C2A2B",
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V98.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V98.html", architecture,
+		"PQCScan Current Architecture V98", "Tenant-isolated production local account foundation", "PQC-043C2A2B1", "PQC-043C2A2B2",
 		"Architecture colors describe implementation status only; they are not RED/YELLOW/GREEN/GRAY cryptographic posture",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
@@ -508,7 +508,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V97.html",
+			"CURRENT_ARCHITECTURE_V98.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -1204,6 +1204,29 @@ func TestProductionManagedLocalPasswordFoundation(t *testing.T) {
 	adr := readFile(t, root, "docs/adr/0132-production-managed-local-password-foundation.md")
 	requireText(t, "ADR 0132", adr, "Accepted and implemented", "does not import, wrap, rename or fall back",
 		"not yet connected to production persistence", "PQC-043C2A2B")
+}
+
+func TestProductionLocalAccountPersistenceAndAuthenticationFoundation(t *testing.T) {
+	root := repositoryRoot(t)
+	provider := readFile(t, root, "internal/identityprovider/localmanaged/provider.go")
+	store := readFile(t, root, "internal/storage/postgres/production_local_identity.go")
+	migration := readFile(t, root, "internal/storage/postgres/migrations/033_production_local_identity_foundation.sql")
+	hardening := readFile(t, root, "internal/storage/postgres/migrations/034_production_local_identity_least_privilege.sql")
+	requireText(t, "production local identity persistence", provider+store+migration+hardening,
+		"StageManagedAccount", "AuthenticateManagedAccount", "ResolveManagedSession", "ValidateManagedSession",
+		"web_production_local_accounts", "web_production_local_principals", "web_production_local_login_sources",
+		"FORCE ROW LEVEL SECURITY", "argon2id-rfc9106-production-v1", "STAGED", "ACTIVE",
+		"managedAccountFailureLimit = 5", "managedSourceFailureLimit  = 20", "production_local_identity.authenticated",
+		"DROP CONSTRAINT IF EXISTS web_production_local_accounts_account_id_key", "REVOKE UPDATE", "GRANT UPDATE")
+	forbidText(t, "production local identity persistence", strings.ToLower(provider+store+migration+hardening),
+		"plaintext_password", "local-password-evaluation", "automatic fallback", "first browser becomes")
+	integration := readFile(t, root, "internal/storage/postgres/production_local_identity_integration_test.go")
+	requireText(t, "production local identity integration", integration,
+		"PostgresProductionLocalIdentityFoundation", "staged account authenticated", "forced RLS without tenant",
+		"production identity persisted password or evaluation verifier material", "blocked account authenticated", "ValidateSession")
+	adr := readFile(t, root, "docs/adr/0133-production-local-account-persistence-and-authentication.md")
+	requireText(t, "ADR 0133", adr, "Accepted and implemented", "no application transition to `ACTIVE`",
+		"database administrator only", "PQC-043C2A2B2")
 }
 
 func TestAdministrationTaskAndAgentGovernanceContract(t *testing.T) {

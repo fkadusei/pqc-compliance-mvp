@@ -28,11 +28,13 @@ Exactly one primary profile is active. External infrastructure is optional:
 |---|---|
 | `local_managed_v1` | Password/screening foundation built; account lifecycle and production composition planned |
 | `oidc_v1` | Planned production OIDC federation |
-| `saml_brokered_v1` | Planned approved SAML-to-OIDC broker path |
+| `saml_brokered_v1` | Planned approved SAML 2.0-to-OIDC broker path; SAML 1.x unsupported |
 | `ldap_v1` | Planned strict LDAP directory authentication |
 | `active_directory_v1` | Planned strict AD-compatible directory authentication |
 
 The current `local_password_evaluation_v1` is never promoted into production. ADR 0132 supplies the separate `local_managed_v1` verifier/screening foundation; account persistence, bootstrap, sessions, recovery, audit, composition and qualification remain separate work. Provider outage never selects another profile automatically.
+
+`saml_brokered_v1` means SAML 2.0 federation specifically. SAML 1.x is unsupported. The preferred application boundary is an approved broker that validates SAML 2.0 and emits the pinned OIDC profile; any future native SAML 2.0 adapter requires its own contract and qualification.
 
 ### MFA profile
 
