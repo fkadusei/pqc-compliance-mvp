@@ -150,6 +150,8 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V92.html",
 		"docs/CURRENT_ARCHITECTURE_V93.html",
 		"docs/CURRENT_ARCHITECTURE_V94.html",
+		"docs/CURRENT_ARCHITECTURE_V95.html",
+		"docs/PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md",
 		"docs/ADMINISTRATION_ARCHITECTURE.md",
 		"docs/ADMIN_UX_TASK_CATALOG.md",
 		"docs/ADMIN_ACTIVITY_LOGGING.md",
@@ -179,6 +181,10 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/adr/0124-bounded-live-platform-dependency-probes.md",
 		"docs/adr/0125-authenticated-aggregate-workload-freshness.md",
 		"docs/adr/0126-explicit-administration-scope-and-local-platform-operator.md",
+		"docs/adr/0127-network-enforced-privileged-administration-profiles.md",
+		"docs/adr/0128-installer-bootstrap-and-atomic-production-identity-activation.md",
+		"docs/adr/0129-optional-production-identity-and-assurance-profiles.md",
+		"docs/adr/0130-emergency-administrative-recovery-and-break-glass.md",
 		"docs/schema/administration-status.schema.json",
 		"docs/schema/platform-component-freshness.schema.json",
 		"docs/schema/local-identity-status.schema.json",
@@ -414,8 +420,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-046B2A3` makes",
-		"**Immediate next slice:** build `PQC-043C2`",
+		"**Current development edge:** `PQC-046A2` fixes",
+		"**Immediate next slice:** build `PQC-043C2A1`",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
@@ -424,9 +430,9 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	openAPI := readFile(t, root, "docs/openapi/dashboard-bff.openapi.json")
 	requireText(t, "docs/openapi/dashboard-bff.openapi.json", openAPI, `"version": "`+version+`"`)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V94.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V94.html", architecture,
-		"PQCScan Current Architecture V94", "Separate human personas", "Production identity",
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V95.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V95.html", architecture,
+		"PQCScan Current Architecture V95", "Deployment access planes", "EMERGENCY_ADMIN", "PQC-043C2A1",
 		"Architecture colors describe implementation status only; they are not RED/YELLOW/GREEN/GRAY cryptographic posture",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
@@ -499,7 +505,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V94.html",
+			"CURRENT_ARCHITECTURE_V95.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -535,12 +541,18 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 		"PQC-043C1C1 — Lifecycle persistence and operator core",
 		"PQC-043C1C2 — Browser password change and recovery",
 		"PQC-043C1C3 — Governed administrator management",
-		"PQC-043C2 — Production federation and directory identity",
+		"PQC-043C2 — Production human identity profiles",
+		"PQC-043C2A1 — Closed deployment/identity/bootstrap/assurance contracts",
+		"PQC-043C2A2 — Production local verifier and account lifecycle",
+		"PQC-043C2B — Production OIDC and SAML-brokered federation",
+		"PQC-043C2C — Production LDAP and Active Directory",
 		"digest-pinned, isolated, disposable OpenLDAP",
 		"Samba AD-compatible SID/objectGUID/UPN/nested-group compatibility",
 		"macOS-hosted Windows Server AD DS VM runbook",
-		"PQC-043C3 — Administrator MFA, step-up and recovery",
+		"PQC-043C3 — Optional MFA, step-up and authenticator lifecycle",
+		"PQC-043C4 — Emergency administrative recovery and break glass",
 		"PQC-046A — Administration architecture and authority matrix",
+		"PQC-046A2 — Production privileged-access, bootstrap, optional identity and break-glass governance",
 		"PQC-046B — Administration shell and read-only inventory",
 		"PQC-046B2A — Strict role-scoped status projection",
 		"PQC-046B2A1 — HTTP/2 bodyless navigation hardening",
@@ -1120,6 +1132,28 @@ func TestExplicitAdministrationPersonaAndLocalPlatformOperatorBoundary(t *testin
 		readFile(t, root, "internal/webbff/administration_test.go") + readFile(t, root, "internal/webaccess/roles_test.go")
 	requireText(t, "local platform persona tests", tests, "mixed platform/customer roles accepted", "platform operator received customer portfolio",
 		"organization administrator list included platform operator", "Platform operations", "Workers and Collectors are deployment-wide services")
+}
+
+func TestProductionIdentityPrivilegedAccessBootstrapAndBreakGlassGovernance(t *testing.T) {
+	root := repositoryRoot(t)
+	design := readFile(t, root, "docs/PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md")
+	requireText(t, "production identity and privileged access design", design,
+		"local_evaluation", "production_user", "production_admin", "local_managed_v1", "oidc_v1", "saml_brokered_v1",
+		"ldap_v1", "active_directory_v1", "webauthn_v1", "totp_v1", "identity_provider_aal2_v1",
+		"baseline", "enhanced", "high_assurance", "INSTALLER_BOOTSTRAP", "IDENTITY_PROVEN", "PRODUCTION_ACTIVE",
+		"EMERGENCY_ADMIN", "PENDING_APPROVAL", "RECOVERY_COMPLETED", "No production-to-evaluation fallback",
+		"PQC-043C2A1", "PQC-043C4")
+	forbidText(t, "production identity and privileged access design", strings.ToLower(design),
+		"first browser becomes", "automatic fallback to local", "network location grants authority")
+	adrs := readFile(t, root, "docs/adr/0127-network-enforced-privileged-administration-profiles.md") +
+		readFile(t, root, "docs/adr/0128-installer-bootstrap-and-atomic-production-identity-activation.md") +
+		readFile(t, root, "docs/adr/0129-optional-production-identity-and-assurance-profiles.md") +
+		readFile(t, root, "docs/adr/0130-emergency-administrative-recovery-and-break-glass.md")
+	requireText(t, "production identity governance ADRs", adrs, "privileged mutation handlers", "real identity proof",
+		"External infrastructure is optional", "lower-assurance/non-phishing-resistant", "dual control", "No production emergency principal")
+	status := readFile(t, root, "docs/STATUS.md")
+	requireText(t, "production identity governance status", status, "built documentation only", "No runtime profile contract",
+		"PQC-043C2A1", "The current local password adapter remains evaluation-only")
 }
 
 func TestAdministrationTaskAndAgentGovernanceContract(t *testing.T) {
