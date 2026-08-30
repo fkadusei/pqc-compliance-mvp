@@ -1,5 +1,13 @@
 # Validation Record
 
+## Production identity, privileged access, bootstrap and break-glass governance — 2026-08-29
+
+`PQC-046A2`, the charter, `PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md`, ADRs 0127–0130, the decomposed TODO/roadmap and Current Architecture V95 now agree on the planned production direction. Customer infrastructure controls private administration reachability while PQCScan remains final authorization; closed local-evaluation/user/admin profiles prevent public mutation registration; installer bootstrap stages/proves identity before atomic activation closes setup; production-managed local identity is a first-class option alongside optional OIDC/SAML/LDAP/AD; MFA and assurance are independently optional and separate from cryptographic posture; and `EMERGENCY_ADMIN` is explicit, independent, private, short-lived, capability-bounded and audited.
+
+This slice changes governance documentation and tests only. Source remains 0.61.1. No runtime profile contract, listener, provider adapter, production local verifier, persistence migration, bootstrap authority, MFA authenticator, emergency principal/session or live qualification was added. `PQC-043C2A1` is the immediate executable slice.
+
+Validation passed: `make test-governance`, complete `make test-local`, Windows AMD64/ARM64 `make test-platform-builds`, `go vet ./...`, `go mod tidy -diff` and `git diff --check`. Vet/tidy used the documented temporary `web/node_modules` rename and restored it intact. Frontend installation/audit reported zero production dependency vulnerabilities. PostgreSQL/provider/workload/deployment live gates were not rerun because this slice changes no executable, persistence, provider, infrastructure or production claim.
+
 ## Version 0.61.1 explicit administration scope and local platform operator — 2026-08-29
 
 `PQC-046B2A3` and ADR 0126 add explicit organization/deployment scope and role labels plus a separately provisioned evaluation platform operator. Cloud-free tests pass non-combinable platform/customer roles, the exact `DEPLOYMENT` resource scope, role-specific shell language, tenant-free platform output and organization-admin-only local administration behavior.

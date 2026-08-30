@@ -1,0 +1,136 @@
+# Production identity, privileged access and emergency recovery
+
+## Purpose and status
+
+This is the canonical design authority for production human identity and privileged administration. ADRs 0127–0130 fix the decisions. The contracts and adapters described here are planned unless `STATUS.md` explicitly says otherwise. Source 0.61.1 still provides evaluation local identity and OIDC composition only; no production identity, private administration listener, bootstrap promotion or break-glass runtime is implemented.
+
+## Independent configuration axes
+
+PQCScan must not collapse deployment exposure, primary identity, MFA and assurance into one boolean.
+
+### Deployment profile
+
+Exactly one closed profile applies at process startup:
+
+| Profile | Reachability and routes |
+|---|---|
+| `local_evaluation` | Loopback only; evaluation user and administration routes |
+| `production_user` | Customer-configured user ingress; posture-viewing routes; privileged mutations absent |
+| `production_admin` | Customer private administration ingress; privileged routes only |
+
+Future combined-private deployment requires a separate decision and qualification. Unknown profiles and mixed route authority fail startup.
+
+### Primary identity profile
+
+Exactly one primary profile is active. External infrastructure is optional:
+
+| Profile | Purpose |
+|---|---|
+| `local_managed_v1` | Planned production-managed local accounts |
+| `oidc_v1` | Planned production OIDC federation |
+| `saml_brokered_v1` | Planned approved SAML-to-OIDC broker path |
+| `ldap_v1` | Planned strict LDAP directory authentication |
+| `active_directory_v1` | Planned strict AD-compatible directory authentication |
+
+The current `local_password_evaluation_v1` is never promoted into production. `local_managed_v1` requires a separate implementation, verifier profile and qualification. Provider outage never selects another profile automatically.
+
+### MFA profile
+
+MFA is a separate optional profile:
+
+| Profile | Assurance meaning |
+|---|---|
+| `none` | Password or primary-provider factor only; baseline/lower assurance |
+| `webauthn_v1` | Planned phishing-resistant local/RP authentication |
+| `totp_v1` | Planned reviewed compatibility option; not phishing-resistant |
+| `identity_provider_aal2_v1` | Planned validated upstream assurance claim |
+
+Missing MFA does not make the product unusable. The administration UI reports authentication assurance separately from cryptographic posture. Customer policy may require stronger assurance for specific operations.
+
+### Assurance policy
+
+| Policy | Minimum intended controls |
+|---|---|
+| `baseline` | Any approved primary profile; MFA optional; private admin network |
+| `enhanced` | MFA required for administrators; private admin network |
+| `high_assurance` | Phishing-resistant administrator MFA, privileged management environment and dual-control emergency recovery |
+
+Assurance is deployment-governed and audited. It cannot change RED/YELLOW/GREEN/GRAY cryptographic posture.
+
+## Network and application responsibility
+
+Customer infrastructure controls whether the administration plane is reachable: private DNS, internal load balancer, management VLAN, firewall, VPN/ZTNA, private endpoint and Kubernetes NetworkPolicy. PQCScan does not manage customer firewalls or browser-provided IP allowlists.
+
+PQCScan remains final authority for identity, exact role, tenant/resource scope, session, step-up, expected version, idempotency, operation authorization and immutable safe audit. Network location is required by the deployment but never sufficient authorization.
+
+The recommended production shape uses separate listeners or deployments from one signed codebase:
+
+```text
+public/user gateway -> production_user BFF -> read routes only
+private/admin gateway -> production_admin BFF -> administration routes only
+```
+
+The public process does not register privileged mutation handlers. The admin process requires trusted gateway or mTLS transport when implemented. Direct service bypass, spoofed proxy headers and insecure fallback fail closed.
+
+## Bootstrap and production activation
+
+Bootstrap is a temporary lifecycle state, not a permanent deployment profile or local fallback:
+
+```text
+UNINITIALIZED -> INSTALLER_BOOTSTRAP -> IDENTITY_STAGED -> IDENTITY_PROVEN -> PRODUCTION_ACTIVE
+```
+
+An installer creates one short-lived, one-use setup authority through local console or the private management network. Only its digest/public authority persists. The narrow setup session may stage/test identity metadata, map the first administrators, validate configured MFA/recovery and activate the exact staged version. It cannot read customer evidence, create scans, change posture/policy or perform remediation.
+
+Production activation requires exact staged version/digest, a real login proof, immutable subject mapping, required assurance, recovery readiness and optional second approval. Activation atomically revokes bootstrap sessions, consumes setup authority, closes setup routes and records immutable audit. Provider failure after activation never reopens bootstrap or local identity automatically.
+
+## Production-managed local identity
+
+Organizations without external identity infrastructure may select `local_managed_v1`. It must provide named users, separate privileged accounts, protected bootstrap, versioned salted password hashing, compromised/common-password blocklist, minimum single-factor length, bounded verification/concurrency, account/source throttling, session rotation/revocation, governed recovery and immutable audit. Password bodies never enter configuration, storage, logs or audit.
+
+Password-only production is allowed under `baseline` and shown as lower assurance/non-phishing-resistant. MFA remains recommended and customer policy can require it. Local-to-external migration stages and proves the external provider and administrators before atomic activation and local-session revocation; no outage fallback exists.
+
+## External identity profiles
+
+OIDC/SAML and LDAP/AD are optional alternatives. Each provider is staged and qualified independently. Identity providers authenticate immutable subjects; PQCScan governance maps subject/group authority to organization and exact roles. Provider claims never directly create tenant or application authority.
+
+Secrets are deployment-custodied references only. LDAP/AD requires confidential authenticated transport, exact CA/name, escaped bounded lookup, empty-password/referral denial, immutable SID/objectGUID/entryUUID mapping, throttling and generic errors. SAML normally enters through an approved OIDC broker.
+
+## Emergency break glass
+
+Break glass is a separate recovery profile and actor, never an ordinary or standing local administrator:
+
+```text
+DISABLED -> PENDING_APPROVAL -> EMERGENCY_ACTIVE -> EXPIRED | CANCELLED | RECOVERY_COMPLETED -> CLOSED
+```
+
+The actor type is `EMERGENCY_ADMIN`. Activation requires the private/local management environment plus independent offline recovery authority. Enhanced/high-assurance deployments require two-person control; high assurance should use hardware/offline custodians. Sessions are visibly marked, short-lived, non-renewable without fresh approval and narrowly capability-bound.
+
+Ordinary allowed recovery actions are identity metadata inspection, provider staging/testing/known-good rollback, immutable mapping repair, session revocation, MFA rebind, production identity reactivation, emergency audit inspection and closure. Posture changes, suppressions, evidence export, policy exceptions, arbitrary scans, signing/custody changes and remediation remain prohibited unless a separately approved task-specific emergency capability exists.
+
+Emergency initiation, approvals, login, every operation/denial, identity proof, closure and recovery-material rotation are durably audited. Local audit remains mandatory when an external sink is down and forwards after recovery. Break glass assumes the application database/control plane is available; database or cluster loss uses infrastructure disaster-recovery runbooks.
+
+## Failure and downgrade rules
+
+- No production-to-evaluation fallback.
+- No provider-outage fallback.
+- No first-browser ownership or default password.
+- No browser-selected deployment, identity, MFA, assurance, bootstrap or emergency profile.
+- No public listener privileged mutation handlers.
+- No network location as sole authorization.
+- No mixed platform/customer roles.
+- No bootstrap session after production activation.
+- No automatic emergency activation.
+- Unknown, stale, ambiguous or unavailable identity/recovery authority fails closed.
+
+## Development mapping
+
+- `PQC-046A2`: this privileged-access and deployment-profile governance decision.
+- `PQC-043C2A1`: immediate executable closed profile/bootstrap/assurance contract.
+- `PQC-043C2A2`: production-managed local identity.
+- `PQC-043C2B`: OIDC and SAML-brokered production federation.
+- `PQC-043C2C`: LDAP and Active Directory.
+- `PQC-043C3`: optional MFA, step-up and authenticator lifecycle.
+- `PQC-043C4`: emergency administrative recovery and break glass.
+- `PQC-046C`: staged provider configuration, immutable mappings and atomic activation.
+- `PQC-050`: production listener/gateway packaging and qualification.
