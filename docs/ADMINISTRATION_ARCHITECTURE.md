@@ -243,7 +243,7 @@ The macOS/OpenLDAP/Samba/Windows Server/live-provider ladder and its exact claim
 4. `PQC-046A1` (built documentation): canonical admin task catalog plus sponsored non-human principal/delegation architecture. No agent runtime or authority is implemented.
 5. `PQC-046B1/B2A` (built): administration shell, logging boundary and strict role-scoped evaluation startup projection.
 6. `PQC-046B2B`: authoritative forced-RLS organization inventory and live dependency health readers.
-7. `PQC-043C2A1`: closed deployment/identity/bootstrap/assurance contracts.
+7. `PQC-043C2A1` (built): closed deployment/identity/bootstrap/assurance and derived-route contract; no production runtime.
 8. `PQC-043C2A2/A3`: production-managed local identity plus staged proof/activation.
 9. `PQC-043C2B/C`: production OIDC/SAML and LDAP/Active Directory adapters.
 10. `PQC-046C`: identity-provider and immutable subject/group-role mapping administration.

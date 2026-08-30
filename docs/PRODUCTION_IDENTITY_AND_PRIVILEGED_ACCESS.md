@@ -2,7 +2,7 @@
 
 ## Purpose and status
 
-This is the canonical design authority for production human identity and privileged administration. ADRs 0127–0130 fix the decisions. The contracts and adapters described here are planned unless `STATUS.md` explicitly says otherwise. Source 0.61.1 still provides evaluation local identity and OIDC composition only; no production identity, private administration listener, bootstrap promotion or break-glass runtime is implemented.
+This is the canonical design authority for production human identity and privileged administration. ADRs 0127–0131 fix the decisions. Source 0.62.0 builds only the closed deployment/identity/MFA/assurance/bootstrap contract and derived route classes. Evaluation identity remains the only executable user identity; no production identity adapter, private administration listener, bootstrap authority/persistence/promotion or break-glass runtime is implemented.
 
 ## Independent configuration axes
 
@@ -126,7 +126,7 @@ Emergency initiation, approvals, login, every operation/denial, identity proof, 
 ## Development mapping
 
 - `PQC-046A2`: this privileged-access and deployment-profile governance decision.
-- `PQC-043C2A1`: immediate executable closed profile/bootstrap/assurance contract.
+- `PQC-043C2A1`: built pure closed profile/bootstrap/assurance and derived-route contract; no runtime activation.
 - `PQC-043C2A2`: production-managed local identity.
 - `PQC-043C2B`: OIDC and SAML-brokered production federation.
 - `PQC-043C2C`: LDAP and Active Directory.

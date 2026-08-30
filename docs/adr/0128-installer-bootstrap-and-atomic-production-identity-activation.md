@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted as a planned production lifecycle. Existing local evaluation activation is not production bootstrap.
+Accepted. Adjacent bootstrap-state validation is implemented by `PQC-043C2A1`; persistence, proof, authority and activation remain planned. Existing local evaluation activation is not production bootstrap.
 
 ## Decision
 
