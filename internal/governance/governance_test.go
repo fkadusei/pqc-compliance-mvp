@@ -151,7 +151,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V93.html",
 		"docs/CURRENT_ARCHITECTURE_V94.html",
 		"docs/CURRENT_ARCHITECTURE_V95.html",
-		"docs/CURRENT_ARCHITECTURE_V98.html",
+		"docs/CURRENT_ARCHITECTURE_V99.html",
 		"docs/PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md",
 		"docs/ADMINISTRATION_ARCHITECTURE.md",
 		"docs/ADMIN_UX_TASK_CATALOG.md",
@@ -423,8 +423,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-043C2A2B1` builds",
-		"**Immediate next slice:** build `PQC-043C2A2B2`",
+		"**Current development edge:** `PQC-043C2A2B2A` builds",
+		"**Immediate next slice:** build `PQC-043C2A2B2B`",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
@@ -433,9 +433,9 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	openAPI := readFile(t, root, "docs/openapi/dashboard-bff.openapi.json")
 	requireText(t, "docs/openapi/dashboard-bff.openapi.json", openAPI, `"version": "`+version+`"`)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V98.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V98.html", architecture,
-		"PQCScan Current Architecture V98", "Tenant-isolated production local account foundation", "PQC-043C2A2B1", "PQC-043C2A2B2",
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V99.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V99.html", architecture,
+		"PQCScan Current Architecture V99", "Revoking production local account lifecycle", "PQC-043C2A2B2A", "PQC-043C2A2B2B",
 		"Architecture colors describe implementation status only; they are not RED/YELLOW/GREEN/GRAY cryptographic posture",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
@@ -508,7 +508,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V98.html",
+			"CURRENT_ARCHITECTURE_V99.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -1227,6 +1227,30 @@ func TestProductionLocalAccountPersistenceAndAuthenticationFoundation(t *testing
 	adr := readFile(t, root, "docs/adr/0133-production-local-account-persistence-and-authentication.md")
 	requireText(t, "ADR 0133", adr, "Accepted and implemented", "no application transition to `ACTIVE`",
 		"database administrator only", "PQC-043C2A2B2")
+}
+
+func TestProductionLocalLifecycleAndRevocation(t *testing.T) {
+	root := repositoryRoot(t)
+	types := readFile(t, root, "internal/identityprovider/localmanaged/types.go")
+	provider := readFile(t, root, "internal/identityprovider/localmanaged/provider.go")
+	store := readFile(t, root, "internal/storage/postgres/production_local_identity.go")
+	migration := readFile(t, root, "internal/storage/postgres/migrations/035_production_local_lifecycle.sql")
+	requireText(t, "production local lifecycle", types+provider+store+migration,
+		"LifecycleDisable", "LifecycleRemove", "ExpectedActorCredentialVersion", "ExpectedActorLifecycleVersion",
+		"ExpectedActorRevocationVersion", "ExpectedTargetLifecycleVersion", "ApplyManagedLifecycle",
+		"web_production_local_lifecycle_receipts", "pg_advisory_xact_lock", "lockActiveManagedAdministrators",
+		"final active administrator", "credential_version=credential_version+1", "revocation_version=revocation_version+1",
+		"verifier_profile=NULL", "production_local_identity.disabled", "production_local_identity.removed",
+		"FORCE ROW LEVEL SECURITY", "REVOKE UPDATE, DELETE")
+	forbidText(t, "production local lifecycle", strings.ToLower(types+provider+store+migration),
+		"password_body", "recovery_bearer", "automatic re-enable", "browser supplied actor")
+	integration := readFile(t, root, "internal/storage/postgres/production_local_identity_integration_test.go")
+	requireText(t, "production local lifecycle integration", integration,
+		"PostgresProductionLocalLifecycle", "changed request replay", "disabled session remained valid",
+		"removed verifier erased", "concurrent final-admin protection", "lifecycle receipt contains password material")
+	adr := readFile(t, root, "docs/adr/0134-production-local-lifecycle-and-revocation.md")
+	requireText(t, "ADR 0134", adr, "Accepted and implemented", "Self-mutation is denied",
+		"final active administrator", "PQC-043C2A2B2B")
 }
 
 func TestAdministrationTaskAndAgentGovernanceContract(t *testing.T) {

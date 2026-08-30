@@ -419,6 +419,31 @@ func TestProductionLocalIdentityMigrationIsSeparatedForcedRLSAndSecretSafe(t *te
 	}
 }
 
+func TestProductionLocalLifecycleMigrationIsImmutableForcedRLSAndBounded(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body string
+	for _, candidate := range migrations {
+		if candidate.version == "035_production_local_lifecycle.sql" {
+			body = candidate.body
+		}
+	}
+	for _, fragment := range []string{"web_production_local_lifecycle_receipts", "DISABLE", "REMOVE",
+		"FORCE ROW LEVEL SECURITY", "GRANT SELECT, INSERT", "REVOKE UPDATE, DELETE", "GRANT UPDATE (state,credential_version,lifecycle_version",
+		"GRANT UPDATE (revocation_version)", "password, recovery and verifier bodies are forbidden"} {
+		if !strings.Contains(body, fragment) {
+			t.Errorf("production local lifecycle migration is missing %q", fragment)
+		}
+	}
+	for _, forbidden := range []string{"password_body", "recovery_bearer", "plaintext_password"} {
+		if strings.Contains(strings.ToLower(body), forbidden) {
+			t.Errorf("production local lifecycle migration contains %q", forbidden)
+		}
+	}
+}
+
 func TestExternalEvidenceMigrationStoresOnlyNormalizedTenantScopedRecords(t *testing.T) {
 	migrations, err := loadMigrations()
 	if err != nil {

@@ -1,5 +1,13 @@
 # Validation Record
 
+## Version 0.65.0 production local lifecycle and revocation — 2026-08-30
+
+`PQC-043C2A2B2A`, ADR 0134 and migration 035 add exact-version production local disable/remove with immutable forced-RLS idempotency receipts. Tests cover actor and target version binding, self-action denial, exact replay, changed request-ID reuse conflict, active-state closure, deterministic final-active-administrator locking, credential/lifecycle/principal revocation, immediate old-session denial, terminal verifier/policy/blocklist erasure and password-canary absence from receipts. A concurrent cross-disable test leaves exactly one active administrator and one successful mutation.
+
+The focused production local identity/lifecycle tests and complete `make postgres-test` suite passed against disposable PostgreSQL with migrations current. The complete loopback/Unix-socket Go suite passed outside the restricted sandbox. Frontend install/check/build/Storybook and production audit passed with zero vulnerabilities. Focused race-enabled localmanaged/PostgreSQL/crypto-agility/governance tests, Windows AMD64/ARM64 platform builds, `go vet ./...`, `go mod tidy -diff`, `make build`, `git diff --check` and source output 0.65.0 passed.
+
+This is **built and disposable-PostgreSQL locally exercised**, not a production browser lifecycle or production-qualified adapter. Password change, one-use recovery, authenticated private handler/step-up, activation, MFA, HA/load/backup/restore and independent production approval remain open.
+
 ## Version 0.64.0 production local account and authentication foundation — 2026-08-30
 
 `PQC-043C2A2B1`, ADR 0133 and migrations 033/034 add separate production-managed local account, immutable principal and privacy-minimized source-throttle state. Cloud-free tests validate exact production verifier/policy/blocklist constraints, forced RLS, prohibited secret fields, separate evaluation tables, removal of global account uniqueness and column-only application updates. The provider/store stages screened named accounts, denies `STAGED`, performs real or valid dummy Argon2 verification, serializes five-account/twenty-source throttles, returns generic denial, binds active sessions to credential/revocation versions and writes minimized success audit.

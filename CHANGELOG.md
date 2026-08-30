@@ -1,5 +1,7 @@
 # Changelog
 
+- Added `PQC-043C2A2B2A`, ADR 0134, migration 035 and source 0.65.0: expected-version production local disable/remove, exact replay and changed-reuse rejection, actor/self/tenant closure, deterministic final-administrator protection, atomic credential/lifecycle/principal revocation, immediate old-session denial, verifier erasure on removal, immutable forced-RLS receipts and minimized actor audit. Password change, recovery, activation and browser routes remain unavailable.
+
 - Added `PQC-043C2A2B1`, ADR 0133, migrations 033/034 and source 0.64.0: separate forced-RLS production local account/principal/source state, immutable mappings, exact production verifier metadata, staged-account denial, real/dummy bounded authentication, five-account/twenty-source throttles, version-bound active session references, minimized audit, removal of cross-tenant global account uniqueness and column-only application updates. Production activation, browser routes and lifecycle/recovery mutations remain unavailable.
 
 - Added `PQC-043C2A2A`, ADR 0132 and source 0.63.0: a production-managed local password foundation separate from evaluation identity, with exact RFC 9106 Argon2id parameters, NIST SP 800-63B-4 length/NFC/no-composition rules, mandatory immutable SHA3-384-labelled blocklist snapshots, policy/blocklist-bound verifier records, redacted/destroyable password material, constant-time verification and bounded concurrency/cancellation. No production persistence, browser route, login, account lifecycle, recovery or qualification is claimed.

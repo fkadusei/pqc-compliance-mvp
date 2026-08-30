@@ -13,6 +13,14 @@ import (
 	"github.com/example/pqcscan/internal/webaccess"
 )
 
+type retryableManagedLifecycleConflict struct{ cause error }
+
+func (err retryableManagedLifecycleConflict) Error() string {
+	return "production local lifecycle: concurrent commit"
+}
+func (err retryableManagedLifecycleConflict) Unwrap() error    { return err.cause }
+func (err retryableManagedLifecycleConflict) SQLState() string { return "40001" }
+
 const (
 	managedAccountFailureLimit = 5
 	managedSourceFailureLimit  = 20
@@ -287,4 +295,136 @@ func managedVerifierEqual(left, right localmanaged.VerifierRecord) bool {
 		left.BlocklistProfileVersion == right.BlocklistProfileVersion && left.BlocklistVersion == right.BlocklistVersion && left.BlocklistContentDigest == right.BlocklistContentDigest &&
 		string(left.Salt) == string(right.Salt) && string(left.Digest) == string(right.Digest) && left.MemoryKiB == right.MemoryKiB &&
 		left.Iterations == right.Iterations && left.Parallelism == right.Parallelism && left.KeyBytes == right.KeyBytes
+}
+
+func (s *Store) ApplyManagedLifecycle(ctx context.Context, request localmanaged.LifecycleRequest) (localmanaged.LifecycleResult, error) {
+	if localmanaged.ValidateLifecycleRequest(request) != nil {
+		return localmanaged.LifecycleResult{}, localmanaged.ErrInvalidContract
+	}
+	requestJSON, err := json.Marshal(request)
+	if err != nil || len(requestJSON) > 16<<10 {
+		return localmanaged.LifecycleResult{}, localmanaged.ErrInvalidContract
+	}
+	var result localmanaged.LifecycleResult
+	err = s.withTenantTx(ctx, request.OrganizationID, sql.LevelSerializable, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1,35035))`,
+			request.OrganizationID+"\n"+request.RequestID); err != nil {
+			return err
+		}
+		var storedRequest, storedOutcome []byte
+		err := tx.QueryRowContext(ctx, `SELECT request_json,outcome_json FROM web_production_local_lifecycle_receipts
+			WHERE organization_id=$1 AND request_id=$2`, request.OrganizationID, request.RequestID).Scan(&storedRequest, &storedOutcome)
+		if err == nil {
+			if !jsonEquivalent(storedRequest, requestJSON) || json.Unmarshal(storedOutcome, &result.Principal) != nil ||
+				localmanaged.ValidatePrincipal(result.Principal) != nil {
+				return webaccess.ErrConflict
+			}
+			result.Replayed = true
+			return nil
+		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+		if err := requireLocalOrganization(ctx, tx, request.OrganizationID); err != nil {
+			return err
+		}
+		activeAdministrators, err := lockActiveManagedAdministrators(ctx, tx, request.OrganizationID)
+		if err != nil {
+			return err
+		}
+		actor, _, err := loadManagedPrincipalByAccount(ctx, tx, request.OrganizationID, request.ActorAccountID, true)
+		if err != nil || actor.State != localmanaged.AccountActive || actor.ApplicationSubject != request.ActorSubject ||
+			actor.CredentialVersion != request.ExpectedActorCredentialVersion || actor.LifecycleVersion != request.ExpectedActorLifecycleVersion ||
+			actor.RevocationVersion != request.ExpectedActorRevocationVersion || len(actor.Roles) != 1 ||
+			actor.Roles[0] != webaccess.RoleOrganizationAdministrator {
+			return webaccess.ErrConflict
+		}
+		target, _, err := loadManagedPrincipalByAccount(ctx, tx, request.OrganizationID, request.TargetAccountID, true)
+		if err != nil || target.ApplicationSubject == actor.ApplicationSubject ||
+			target.LifecycleVersion != request.ExpectedTargetLifecycleVersion {
+			return webaccess.ErrConflict
+		}
+		if target.State != localmanaged.AccountActive && (request.Action != localmanaged.LifecycleRemove || target.State != localmanaged.AccountDisabled) {
+			return webaccess.ErrConflict
+		}
+		if hasManagedRole(target.Roles, webaccess.RoleOrganizationAdministrator) && target.State == localmanaged.AccountActive && len(activeAdministrators) <= 1 {
+			return fmt.Errorf("production local lifecycle: final active administrator: %w", webaccess.ErrConflict)
+		}
+		nextState, auditAction := localmanaged.AccountDisabled, "production_local_identity.disabled"
+		query := `UPDATE web_production_local_accounts SET state=$3,credential_version=credential_version+1,
+			lifecycle_version=lifecycle_version+1,login_failures=0,login_window_started_at=NULL,blocked_until=NULL,updated_at=$4`
+		if request.Action == localmanaged.LifecycleRemove {
+			nextState, auditAction = localmanaged.AccountRemoved, "production_local_identity.removed"
+			query += `,verifier_profile=NULL,password_policy_version=NULL,blocklist_profile_version=NULL,blocklist_version=NULL,
+				blocklist_content_digest=NULL,verifier_salt=NULL,verifier_digest=NULL,verifier_memory_kib=NULL,
+				verifier_iterations=NULL,verifier_parallelism=NULL,verifier_key_bytes=NULL,removed_at=$4`
+		}
+		query += ` WHERE organization_id=$1 AND account_id=$2 AND lifecycle_version=$5`
+		updated, err := tx.ExecContext(ctx, query, request.OrganizationID, request.TargetAccountID, nextState,
+			request.RequestedAt, request.ExpectedTargetLifecycleVersion)
+		if err != nil {
+			return err
+		}
+		if err := requireOneRow(updated, "production local lifecycle"); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE web_production_local_principals SET revocation_version=revocation_version+1
+			WHERE organization_id=$1 AND account_id=$2`, request.OrganizationID, request.TargetAccountID); err != nil {
+			return err
+		}
+		target.State, target.CredentialVersion, target.LifecycleVersion, target.RevocationVersion =
+			nextState, target.CredentialVersion+1, target.LifecycleVersion+1, target.RevocationVersion+1
+		result.Principal = target.DefensiveCopy()
+		outcomeJSON, err := json.Marshal(result.Principal)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO web_production_local_lifecycle_receipts(
+			organization_id,request_id,schema_version,action,actor_account_id,actor_subject,target_account_id,
+			request_json,outcome_json,created_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`, request.OrganizationID,
+			request.RequestID, request.SchemaVersion, request.Action, request.ActorAccountID, request.ActorSubject,
+			request.TargetAccountID, requestJSON, outcomeJSON, request.RequestedAt); err != nil {
+			if hasSQLState(err, "23505") {
+				return retryableManagedLifecycleConflict{cause: err}
+			}
+			return err
+		}
+		return insertAudit(ctx, tx, request.OrganizationID, "user", request.ActorSubject, auditAction,
+			"production_local_identity", request.TargetAccountID, map[string]any{"state": nextState,
+				"credential_version": target.CredentialVersion, "lifecycle_version": target.LifecycleVersion,
+				"revocation_version": target.RevocationVersion})
+	})
+	if err != nil {
+		return localmanaged.LifecycleResult{}, err
+	}
+	return result, nil
+}
+
+func lockActiveManagedAdministrators(ctx context.Context, tx *sql.Tx, organizationID string) ([]string, error) {
+	rows, err := tx.QueryContext(ctx, `SELECT a.account_id FROM web_production_local_accounts a
+		JOIN web_production_local_principals p ON p.organization_id=a.organization_id AND p.account_id=a.account_id
+		WHERE a.organization_id=$1 AND a.state='ACTIVE' AND p.roles_json @> '["organization-admin"]'::jsonb
+		ORDER BY a.account_id FOR UPDATE OF a,p`, organizationID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var accounts []string
+	for rows.Next() {
+		var accountID string
+		if err := rows.Scan(&accountID); err != nil {
+			return nil, err
+		}
+		accounts = append(accounts, accountID)
+	}
+	return accounts, rows.Err()
+}
+
+func hasManagedRole(roles []webaccess.Role, want webaccess.Role) bool {
+	for _, role := range roles {
+		if role == want {
+			return true
+		}
+	}
+	return false
 }

@@ -81,6 +81,13 @@ func (provider *Provider) ValidateSession(ctx context.Context, authority webacce
 	return provider.store.ValidateManagedSession(ctx, authority, reference)
 }
 
+func (provider *Provider) ApplyLifecycle(ctx context.Context, request LifecycleRequest) (LifecycleResult, error) {
+	if provider == nil || provider.store == nil || ValidateLifecycleRequest(request) != nil {
+		return LifecycleResult{}, ErrInvalidContract
+	}
+	return provider.store.ApplyManagedLifecycle(ctx, request)
+}
+
 func managedAuthenticationResult(principal Principal, authenticatedAt time.Time) (AuthenticationResult, error) {
 	if ValidatePrincipal(principal) != nil || principal.State != AccountActive {
 		return AuthenticationResult{}, webaccess.ErrUnauthenticated

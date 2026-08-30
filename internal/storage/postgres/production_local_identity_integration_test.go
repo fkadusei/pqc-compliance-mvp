@@ -8,6 +8,7 @@ import (
 	"net/netip"
 	"os"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -112,5 +113,149 @@ func TestPostgresProductionLocalIdentityFoundation(t *testing.T) {
 	var stagedAudit, authenticatedAudit int
 	if err := adminDB.QueryRowContext(ctx, `SELECT count(*) FILTER (WHERE action='production_local_identity.staged'),count(*) FILTER (WHERE action='production_local_identity.authenticated') FROM audit_events WHERE organization_id=$1`, organizationID).Scan(&stagedAudit, &authenticatedAudit); err != nil || stagedAudit != 1 || authenticatedAudit != 1 {
 		t.Fatalf("audit staged=%d authenticated=%d error=%v", stagedAudit, authenticatedAudit, err)
+	}
+}
+
+func TestPostgresProductionLocalLifecycle(t *testing.T) {
+	adminDSN, appDSN := strings.TrimSpace(os.Getenv("PQC_POSTGRES_ADMIN_TEST_DSN")), strings.TrimSpace(os.Getenv("PQC_POSTGRES_APP_TEST_DSN"))
+	if adminDSN == "" || appDSN == "" {
+		t.Skip("set PostgreSQL integration DSNs")
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
+	defer cancel()
+	adminDB := openIntegrationDB(t, ctx, adminDSN)
+	defer adminDB.Close()
+	if err := ApplyMigrations(ctx, adminDB); err != nil {
+		t.Fatal(err)
+	}
+	appDB := openIntegrationDB(t, ctx, appDSN)
+	defer appDB.Close()
+	store, _ := New(appDB)
+	organizationID, _ := randomID("prod-lifecycle-")
+	defer cleanupIntegrationOrganization(t, adminDB, organizationID)
+	if err := store.UpsertOrganization(ctx, Organization{ID: organizationID, Name: "Production Local Lifecycle"}); err != nil {
+		t.Fatal(err)
+	}
+	entries := []string{"password password password", "correct horse battery staple"}
+	digest, _ := localmanaged.CanonicalBlocklistDigest(entries)
+	blocklist, _ := localmanaged.NewBlocklistSnapshot(localmanaged.BlocklistDescriptor{SchemaVersion: localmanaged.SchemaVersion,
+		ProfileVersion: localmanaged.BlocklistProfileVersion, Adapter: "integration-reviewed", Version: "2026-08-30",
+		ContentDigest: digest, EntryCount: len(entries)}, entries)
+	service, _ := localmanaged.NewService(blocklist, 2)
+	provider, _ := localmanaged.NewProvider(store, service)
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	type accountFixture struct {
+		id, username, subject, passwordText string
+		password                            *localmanaged.Password
+		result                              localmanaged.AuthenticationResult
+	}
+	accounts := []accountFixture{
+		{id: organizationID + "-admin-one", username: "admin.one", subject: "prod-admin-one", passwordText: "production lifecycle password one 2026"},
+		{id: organizationID + "-admin-two", username: "admin.two", subject: "prod-admin-two", passwordText: "production lifecycle password two 2026"},
+		{id: organizationID + "-admin-three", username: "admin.three", subject: "prod-admin-three", passwordText: "production lifecycle password three 2026"},
+	}
+	for index := range accounts {
+		account := &accounts[index]
+		account.password, _ = localmanaged.NewPassword([]byte(account.passwordText))
+		defer account.password.Destroy()
+		request := localmanaged.StageAccountRequest{SchemaVersion: localmanaged.SchemaVersion, OrganizationID: organizationID,
+			AccountID: account.id, Username: account.username, ApplicationSubject: account.subject,
+			Roles: []webaccess.Role{webaccess.RoleOrganizationAdministrator}, Password: account.password, RequestedAt: now.Add(time.Duration(index) * time.Second)}
+		if _, err := provider.StageAccount(ctx, request); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := adminDB.ExecContext(ctx, `UPDATE web_production_local_accounts SET state='ACTIVE',activated_at=$3,updated_at=$3
+			WHERE organization_id=$1 AND account_id=$2`, organizationID, account.id, now.Add(4*time.Second)); err != nil {
+			t.Fatal(err)
+		}
+		source, _ := localmanaged.DigestLoginSource(netip.AddrFrom4([4]byte{192, 0, 2, byte(50 + index)}))
+		authenticated, err := provider.Authenticate(ctx, localmanaged.AuthenticationRequest{SchemaVersion: localmanaged.SchemaVersion,
+			OrganizationID: organizationID, Username: account.username, Password: account.password, SourceDigest: source,
+			RequestedAt: now.Add(time.Duration(5+index) * time.Second)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		account.result = authenticated
+	}
+	request := localmanaged.LifecycleRequest{SchemaVersion: localmanaged.SchemaVersion, RequestID: "disable-admin-two",
+		OrganizationID: organizationID, ActorAccountID: accounts[0].id, ActorSubject: accounts[0].subject,
+		ExpectedActorCredentialVersion: 1, ExpectedActorLifecycleVersion: 1, ExpectedActorRevocationVersion: 1,
+		TargetAccountID: accounts[1].id, ExpectedTargetLifecycleVersion: 1, Action: localmanaged.LifecycleDisable,
+		RequestedAt: now.Add(10 * time.Second)}
+	disabled, err := provider.ApplyLifecycle(ctx, request)
+	if err != nil || disabled.Principal.State != localmanaged.AccountDisabled || disabled.Principal.CredentialVersion != 2 || disabled.Replayed {
+		t.Fatalf("disable=%+v error=%v", disabled, err)
+	}
+	replayed, err := provider.ApplyLifecycle(ctx, request)
+	if err != nil || !replayed.Replayed || replayed.Principal.AccountID != disabled.Principal.AccountID ||
+		replayed.Principal.LifecycleVersion != disabled.Principal.LifecycleVersion {
+		t.Fatalf("disable replay=%+v error=%v", replayed, err)
+	}
+	changed := request
+	changed.Action = localmanaged.LifecycleRemove
+	if _, err := provider.ApplyLifecycle(ctx, changed); !errors.Is(err, webaccess.ErrConflict) {
+		t.Fatalf("changed request replay error=%v", err)
+	}
+	if err := provider.ValidateSession(ctx, webaccess.CustodyAuthority{ProviderID: localmanaged.AdapterName, OrganizationID: organizationID},
+		accounts[1].result.CustodyReference); !errors.Is(err, webaccess.ErrUnauthenticated) {
+		t.Fatalf("disabled session remained valid: %v", err)
+	}
+	remove := request
+	remove.RequestID, remove.Action, remove.ExpectedTargetLifecycleVersion, remove.RequestedAt =
+		"remove-admin-two", localmanaged.LifecycleRemove, 2, now.Add(11*time.Second)
+	removed, err := provider.ApplyLifecycle(ctx, remove)
+	if err != nil || removed.Principal.State != localmanaged.AccountRemoved || removed.Principal.CredentialVersion != 3 {
+		t.Fatalf("remove=%+v error=%v", removed, err)
+	}
+	var verifierErased bool
+	if err := adminDB.QueryRowContext(ctx, `SELECT verifier_digest IS NULL AND verifier_salt IS NULL FROM web_production_local_accounts
+		WHERE organization_id=$1 AND account_id=$2`, organizationID, accounts[1].id).Scan(&verifierErased); err != nil || !verifierErased {
+		t.Fatalf("removed verifier erased=%v error=%v", verifierErased, err)
+	}
+
+	requests := []localmanaged.LifecycleRequest{
+		{SchemaVersion: localmanaged.SchemaVersion, RequestID: "concurrent-disable-three", OrganizationID: organizationID,
+			ActorAccountID: accounts[0].id, ActorSubject: accounts[0].subject, ExpectedActorCredentialVersion: 1,
+			ExpectedActorLifecycleVersion: 1, ExpectedActorRevocationVersion: 1, TargetAccountID: accounts[2].id,
+			ExpectedTargetLifecycleVersion: 1, Action: localmanaged.LifecycleDisable, RequestedAt: now.Add(12 * time.Second)},
+		{SchemaVersion: localmanaged.SchemaVersion, RequestID: "concurrent-disable-one", OrganizationID: organizationID,
+			ActorAccountID: accounts[2].id, ActorSubject: accounts[2].subject, ExpectedActorCredentialVersion: 1,
+			ExpectedActorLifecycleVersion: 1, ExpectedActorRevocationVersion: 1, TargetAccountID: accounts[0].id,
+			ExpectedTargetLifecycleVersion: 1, Action: localmanaged.LifecycleDisable, RequestedAt: now.Add(12 * time.Second)},
+	}
+	start := make(chan struct{})
+	results := make(chan error, 2)
+	var wait sync.WaitGroup
+	for _, candidate := range requests {
+		candidate := candidate
+		wait.Add(1)
+		go func() { defer wait.Done(); <-start; _, err := provider.ApplyLifecycle(ctx, candidate); results <- err }()
+	}
+	close(start)
+	wait.Wait()
+	close(results)
+	successes := 0
+	for err := range results {
+		if err == nil {
+			successes++
+		}
+	}
+	if successes != 1 {
+		t.Fatalf("concurrent final-admin protection successes=%d want=1", successes)
+	}
+	var active, receipts int
+	if err := adminDB.QueryRowContext(ctx, `SELECT count(*) FROM web_production_local_accounts WHERE organization_id=$1 AND state='ACTIVE'`, organizationID).Scan(&active); err != nil || active != 1 {
+		t.Fatalf("active administrators=%d error=%v", active, err)
+	}
+	if err := adminDB.QueryRowContext(ctx, `SELECT count(*) FROM web_production_local_lifecycle_receipts WHERE organization_id=$1`, organizationID).Scan(&receipts); err != nil || receipts != 3 {
+		t.Fatalf("lifecycle receipts=%d error=%v", receipts, err)
+	}
+	var unsafeText string
+	_ = adminDB.QueryRowContext(ctx, `SELECT coalesce(string_agg(request_json::text || outcome_json::text,' '),'')
+		FROM web_production_local_lifecycle_receipts WHERE organization_id=$1`, organizationID).Scan(&unsafeText)
+	for _, account := range accounts {
+		if strings.Contains(unsafeText, account.passwordText) {
+			t.Fatal("lifecycle receipt contains password material")
+		}
 	}
 }

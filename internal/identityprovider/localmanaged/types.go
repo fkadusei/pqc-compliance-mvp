@@ -240,6 +240,49 @@ type Store interface {
 	AuthenticateManagedAccount(context.Context, AuthenticationRequest, VerifierRecord, func(context.Context, VerifierRecord) (bool, error)) (Principal, error)
 	ResolveManagedSession(context.Context, string, string) (webaccess.GovernedPrincipal, error)
 	ValidateManagedSession(context.Context, webaccess.CustodyAuthority, webaccess.CustodyReference) error
+	ApplyManagedLifecycle(context.Context, LifecycleRequest) (LifecycleResult, error)
+}
+
+type LifecycleAction string
+
+const (
+	LifecycleDisable LifecycleAction = "DISABLE"
+	LifecycleRemove  LifecycleAction = "REMOVE"
+)
+
+type LifecycleRequest struct {
+	SchemaVersion                  string
+	RequestID                      string
+	OrganizationID                 string
+	ActorAccountID                 string
+	ActorSubject                   string
+	ExpectedActorCredentialVersion uint64
+	ExpectedActorLifecycleVersion  uint64
+	ExpectedActorRevocationVersion uint64
+	TargetAccountID                string
+	ExpectedTargetLifecycleVersion uint64
+	Action                         LifecycleAction
+	RequestedAt                    time.Time
+}
+
+func ValidateLifecycleRequest(request LifecycleRequest) error {
+	if request.SchemaVersion != SchemaVersion || !accountIDPattern.MatchString(request.RequestID) ||
+		webaccess.ValidateOrganizationID(request.OrganizationID) != nil || !accountIDPattern.MatchString(request.ActorAccountID) ||
+		!accountIDPattern.MatchString(request.TargetAccountID) || request.ActorAccountID == request.TargetAccountID ||
+		request.ExpectedActorCredentialVersion == 0 || request.ExpectedActorLifecycleVersion == 0 ||
+		request.ExpectedActorRevocationVersion == 0 || request.ExpectedTargetLifecycleVersion == 0 ||
+		(request.Action != LifecycleDisable && request.Action != LifecycleRemove) || request.RequestedAt.IsZero() ||
+		request.RequestedAt.Location() != time.UTC {
+		return ErrInvalidContract
+	}
+	return webaccess.ValidateGovernedPrincipal(webaccess.GovernedPrincipal{OrganizationID: request.OrganizationID,
+		Subject: request.ActorSubject, Roles: []webaccess.Role{webaccess.RoleOrganizationAdministrator},
+		RevocationVersion: request.ExpectedActorRevocationVersion})
+}
+
+type LifecycleResult struct {
+	Principal Principal
+	Replayed  bool
 }
 
 func NormalizeUsername(value string) (string, error) {
