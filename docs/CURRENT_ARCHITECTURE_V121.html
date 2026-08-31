@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PQCScan Current Architecture V121</title>
+  <style>
+    :root{color-scheme:dark;background:#07111f;color:#e8eef8;font-family:Inter,system-ui,sans-serif}body{max-width:1200px;margin:auto;padding:32px}h1{margin-bottom:4px}.sub,.small{color:#a8b7cc}.grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}.legend{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:22px 0}.box{background:#101d30;border:3px solid #94a3b8;border-radius:14px;padding:15px;box-shadow:0 14px 28px #0005}.built{border-color:#22c55e}.evaluation{border-color:#fbbf24}.planned{border-color:#94a3b8}.arrow{color:#60a5fa;text-align:center;font-size:24px}.note{margin:20px 0;padding:14px 18px;background:#0d1b2e;border-left:5px solid #38bdf8;border-radius:8px}.warn{border-left-color:#fbbf24}code{color:#93c5fd}@media(max-width:900px){.grid,.legend{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <h1>PQCScan Current Architecture V121</h1>
+  <p class="sub">Immutable managed-local staged identity proof · source 0.86.0</p>
+  <h2>Architecture status legend</h2>
+  <div class="legend">
+    <div class="box built"><strong>Green border:</strong><br>built and repository-tested</div>
+    <div class="box evaluation"><strong>Yellow border:</strong><br>locally qualified or evaluation-only boundary</div>
+    <div class="box planned"><strong>Gray border:</strong><br>planned or next development work</div>
+  </div>
+  <p class="note">Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture. Architecture colors show implementation maturity only and are never cryptographic posture decisions.</p>
+
+  <h2>Five required proof facts</h2>
+  <div class="grid">
+    <div class="box built"><strong>Provider configuration</strong><p>Append-only monotonic managed-local versions; only the latest profile/version/SHA3-384 digest may issue proof.</p></div>
+    <div class="box built"><strong>Authentication</strong><p>Real production verifier and throttles; the staged primary administrator receives no session.</p></div>
+    <div class="box built"><strong>Administrator group</strong><p>Exact staged group, membership and account versions; stored account roles remain non-authoritative.</p></div>
+    <div class="box built"><strong>Assurance</strong><p>Managed-local schema 1.0 proves AAL1, no MFA and baseline assurance only.</p></div>
+    <div class="box built"><strong>Recovery readiness</strong><p>A distinct group member must also prove control of a real staged credential.</p></div>
+  </div>
+
+  <h2>Data and authority flow</h2>
+  <div class="grid">
+    <div class="box planned"><strong>Private bootstrap authority</strong><p>Future one-use installer custody supplies server-owned staging operations.</p></div>
+    <div class="box built"><strong>Staged configuration</strong><p>Forced-RLS immutable profile/provider/version/digest/MFA/assurance record.</p></div>
+    <div class="box built"><strong>Proof-only authentication</strong><p>Primary and peer credentials stay in caller-owned memory and are never persisted.</p></div>
+    <div class="box built"><strong>Proof set and receipts</strong><p>Exactly five same-expiry facts, maximum ten minutes, exact replay and append-only revocation.</p></div>
+    <div class="box planned"><strong>Atomic activation</strong><p>Next: reload all current authority, consume bootstrap and close setup routes in one transaction.</p></div>
+  </div>
+
+  <h2>Closed failure behavior</h2>
+  <div class="legend">
+    <div class="box built"><strong>Database enforcement</strong><p>Direct-SQL stale, secret-shaped, single-member or incomplete proof issuance fails.</p></div>
+    <div class="box built"><strong>Current-state reload</strong><p>Expired, revoked, cross-tenant, changed group/account/configuration or substituted activation expectations fail.</p></div>
+    <div class="box evaluation"><strong>Qualification boundary</strong><p>Disposable PostgreSQL and managed-local baseline only. No external provider or production ingress qualification.</p></div>
+  </div>
+
+  <p class="note warn"><strong>No activation claim:</strong> every account, group and profile remains staged. No bootstrap credential, production browser route, setup closure, OIDC/SAML/LDAP/AD proof producer, MFA or break glass is enabled.</p>
+  <p class="small">Current edge: <code>PQC-043C2A3B</code>. Next: <code>PQC-043C2A3C</code> atomic activation and bootstrap closure. Not production qualified.</p>
+</body>
+</html>

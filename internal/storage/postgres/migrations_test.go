@@ -478,6 +478,132 @@ func TestAdministratorGroupAuthorityMigrationIsForcedRLSVersionedAndSecretSafe(t
 	}
 }
 
+func TestStagedIdentityProofMigrationIsImmutableForcedRLSAndSecretSafe(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body string
+	for _, candidate := range migrations {
+		if candidate.version == "047_staged_identity_proof_receipts.sql" {
+			body = candidate.body
+		}
+	}
+	if body == "" {
+		t.Fatal("staged identity proof migration is missing")
+	}
+	for _, fragment := range []string{"web_identity_proof_sets", "web_identity_proof_receipts", "web_identity_proof_revocations",
+		"PROVIDER_CONFIGURATION", "AUTHENTICATION", "ADMINISTRATOR_GROUP", "ASSURANCE", "RECOVERY_READINESS",
+		"local_managed_v1", "LOCAL_PEER_ADMINISTRATOR_V1", "sha3-384", "interval '10 minutes'",
+		"FORCE ROW LEVEL SECURITY", "current_setting('app.organization_id', true)", "GRANT SELECT, INSERT",
+		"REVOKE UPDATE, DELETE, TRUNCATE", "credential, token, assertion, cookie, recovery capability and private material bodies are forbidden"} {
+		if !strings.Contains(body, fragment) {
+			t.Errorf("staged identity proof migration is missing %q", fragment)
+		}
+	}
+	for _, forbidden := range []string{"password_body", "plaintext_password", "access_token", "id_token", "saml_assertion", "recovery_bearer", "private_key"} {
+		if strings.Contains(strings.ToLower(body), forbidden) {
+			t.Errorf("staged identity proof migration contains forbidden field %q", forbidden)
+		}
+	}
+	var authority string
+	for _, candidate := range migrations {
+		if candidate.version == "048_identity_proof_database_authority.sql" {
+			authority = candidate.body
+		}
+	}
+	for _, fragment := range []string{"pqcscan_validate_identity_proof_set_authority", "identity proof recovery readiness is insufficient",
+		"pqcscan_require_complete_identity_proof_set", "DEFERRABLE INITIALLY DEFERRED", "receipt_count <> 5", "kind_count <> 5",
+		"exact staged local group, account, versions and peer recovery readiness", "password_body", "access_token", "saml_assertion"} {
+		if !strings.Contains(authority, fragment) {
+			t.Errorf("identity proof database authority migration is missing %q", fragment)
+		}
+	}
+	if strings.Contains(strings.ToUpper(authority), "SECURITY DEFINER") {
+		t.Error("identity proof database authority must not use security-definer functions")
+	}
+	var peer string
+	for _, candidate := range migrations {
+		if candidate.version == "049_identity_proof_peer_control.sql" {
+			peer = candidate.body
+		}
+	}
+	for _, fragment := range []string{"recovery_account_id", "recovery_application_subject", "recovery_credential_version",
+		"recovery_lifecycle_version", "recovery_revocation_version", "distinct_recovery_identity_check",
+		"web_identity_proof_sets_recovery_principal_fkey", "NOT EXISTS", "recovery_username",
+		"real credential control was proven for managed-local recovery readiness"} {
+		if !strings.Contains(peer, fragment) {
+			t.Errorf("identity proof peer-control migration is missing %q", fragment)
+		}
+	}
+	var configuration string
+	for _, candidate := range migrations {
+		if candidate.version == "050_staged_identity_configuration_authority.sql" {
+			configuration = candidate.body
+		}
+	}
+	for _, fragment := range []string{"web_staged_identity_configurations", "IDENTITY_STAGED",
+		"web_identity_proof_sets_staged_configuration_fkey", "pqcscan_require_staged_identity_configuration",
+		"identity proof configuration is unstaged or substituted", "FORCE ROW LEVEL SECURITY", "GRANT SELECT, INSERT",
+		"REVOKE UPDATE, DELETE, TRUNCATE", "endpoints, credentials, tokens, assertions and secret references are outside"} {
+		if !strings.Contains(configuration, fragment) {
+			t.Errorf("staged identity configuration migration is missing %q", fragment)
+		}
+	}
+	var versioned string
+	for _, candidate := range migrations {
+		if candidate.version == "051_versioned_staged_identity_configurations.sql" {
+			versioned = candidate.body
+		}
+	}
+	for _, fragment := range []string{"PRIMARY KEY (organization_id,provider_config_version)",
+		"SELECT max(latest.provider_config_version)", "unstaged, superseded or substituted",
+		"Append-only monotonic staged human-identity configurations", "only the latest version may produce a new proof set"} {
+		if !strings.Contains(versioned, fragment) {
+			t.Errorf("versioned staged configuration migration is missing %q", fragment)
+		}
+	}
+	var monotonic string
+	for _, candidate := range migrations {
+		if candidate.version == "052_staged_configuration_monotonicity.sql" {
+			monotonic = candidate.body
+		}
+	}
+	for _, fragment := range []string{"pqcscan_require_next_staged_identity_configuration",
+		"provider_config_version <> latest_version + 1", "rollback, duplicate and gapped staged configuration versions",
+		"bypasses application orchestration"} {
+		if !strings.Contains(monotonic, fragment) {
+			t.Errorf("staged configuration monotonicity migration is missing %q", fragment)
+		}
+	}
+	var requestSchemas string
+	for _, candidate := range migrations {
+		if candidate.version == "053_identity_proof_request_schemas.sql" {
+			requestSchemas = candidate.body
+		}
+	}
+	for _, fragment := range []string{"jsonb_object_length(NEW.request_json) <> 11", "jsonb_object_length(NEW.request_json) <> 24",
+		"jsonb_object_length(NEW.request_json) <> 6", "pqcscan_validate_staged_identity_configuration_request",
+		"pqcscan_validate_identity_proof_request_schema", "pqcscan_validate_identity_proof_revocation_request",
+		"Exact-key typed envelope prevents arbitrary or nested request content"} {
+		if !strings.Contains(requestSchemas, fragment) {
+			t.Errorf("identity proof request schema migration is missing %q", fragment)
+		}
+	}
+	var portable string
+	for _, candidate := range migrations {
+		if candidate.version == "054_portable_exact_json_object_keys.sql" {
+			portable = candidate.body
+		}
+	}
+	for _, fragment := range []string{"pqcscan_jsonb_has_exact_keys", "jsonb_object_keys(value)", "unnest(expected)",
+		"NOT pqcscan_jsonb_has_exact_keys", "rejects missing, extra and nested top-level authority fields"} {
+		if !strings.Contains(portable, fragment) {
+			t.Errorf("portable identity proof request schema migration is missing %q", fragment)
+		}
+	}
+}
+
 func TestProductionLocalLifecycleMigrationIsImmutableForcedRLSAndBounded(t *testing.T) {
 	migrations, err := loadMigrations()
 	if err != nil {

@@ -163,6 +163,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V118.html",
 		"docs/CURRENT_ARCHITECTURE_V119.html",
 		"docs/CURRENT_ARCHITECTURE_V120.html",
+		"docs/CURRENT_ARCHITECTURE_V121.html",
 		"docs/PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md",
 		"docs/ADMINISTRATION_ARCHITECTURE.md",
 		"docs/ADMIN_UX_TASK_CATALOG.md",
@@ -444,8 +445,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-043C2A3A` builds",
-		"**Immediate next slice:** build `PQC-043C2A3B`",
+		"**Current development edge:** `PQC-043C2A3B` builds",
+		"**Immediate next slice:** build `PQC-043C2A3C`",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
@@ -454,9 +455,9 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	openAPI := readFile(t, root, "docs/openapi/dashboard-bff.openapi.json")
 	requireText(t, "docs/openapi/dashboard-bff.openapi.json", openAPI, `"version": "`+version+`"`)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V120.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V120.html", architecture,
-		"PQCScan Current Architecture V120", "PQC-043C2A3A", "immutable staged proof receipts",
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V121.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V121.html", architecture,
+		"PQCScan Current Architecture V121", "PQC-043C2A3B", "atomic activation",
 		"Architecture colors show implementation maturity only",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
@@ -529,7 +530,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V120.html",
+			"CURRENT_ARCHITECTURE_V121.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -1176,8 +1177,8 @@ func TestProductionIdentityPrivilegedAccessBootstrapAndBreakGlassGovernance(t *t
 	requireText(t, "production identity governance ADRs", adrs, "privileged mutation handlers", "real identity proof",
 		"External infrastructure is optional", "lower-assurance/non-phishing-resistant", "dual control", "No production emergency principal")
 	status := readFile(t, root, "docs/STATUS.md")
-	requireText(t, "production identity governance status", status, "profile contract, managed-local components and staged group authority are built",
-		"Bootstrap custody/proofs/activation", "PQC-043C2A1", "evaluation password adapter remains separate and unavailable to production")
+	requireText(t, "production identity governance status", status, "staged group authority and managed-local proof receipts are built",
+		"Bootstrap custody/activation", "PQC-043C2A1", "evaluation password adapter remains separate and unavailable to production")
 }
 
 func TestGroupFirstProductionAdministratorAuthorityGovernance(t *testing.T) {
@@ -1207,6 +1208,44 @@ func TestGroupFirstProductionAdministratorAuthorityGovernance(t *testing.T) {
 	design := readFile(t, root, "docs/adr/0154-group-first-production-administrator-authority.md")
 	requireText(t, "administrator group ADR", design, "installer", "Group-first", "display names", "final-member",
 		"proof receipts and atomic production activation are not yet implemented", "Break glass remains a separate actor")
+}
+
+func TestImmutableStagedIdentityProofGovernance(t *testing.T) {
+	root := repositoryRoot(t)
+	contract := readFile(t, root, "internal/identityproof/proof.go")
+	requireText(t, "identity proof contract", contract,
+		"MaximumProofTTL", "PROVIDER_CONFIGURATION", "AUTHENTICATION", "ADMINISTRATOR_GROUP", "ASSURANCE",
+		"RECOVERY_READINESS", "LOCAL_PEER_ADMINISTRATOR_V1", "StageConfigurationRequest", "LocalManagedRequest",
+		"RecoveryAccountID", "RecoverySubject", "ProveStaged", "ValidateForActivation", "RevocationOperator")
+	local := readFile(t, root, "internal/identityprovider/localmanaged/provider.go") +
+		readFile(t, root, "internal/storage/postgres/production_local_identity.go")
+	requireText(t, "staged local authentication", local, "ProveStaged", "ProveStagedManagedAccount",
+		"principal.State != localmanaged.AccountStaged", "staged_authentication_proven", `"session_issued": false`)
+	store := readFile(t, root, "internal/storage/postgres/identity_proofs.go")
+	requireText(t, "identity proof persistence", store, "StageIdentityConfiguration", "ResolveStagedIdentityConfiguration",
+		"RecordIdentityProofSet", "ResolveStagedAdministratorProof", "LoadIdentityProofSet", "RevokeIdentityProofSet",
+		"pg_advisory_xact_lock", "sql.LevelReadCommitted", "loadManagedPrincipalByAccount", "RecoveryAccountID",
+		"RecoveryEligibleMembers", "proofSetsEqual")
+	migrations := ""
+	for _, version := range []string{"047_staged_identity_proof_receipts.sql", "048_identity_proof_database_authority.sql",
+		"049_identity_proof_peer_control.sql", "050_staged_identity_configuration_authority.sql",
+		"051_versioned_staged_identity_configurations.sql", "052_staged_configuration_monotonicity.sql",
+		"053_identity_proof_request_schemas.sql", "054_portable_exact_json_object_keys.sql"} {
+		migrations += readFile(t, root, "internal/storage/postgres/migrations/"+version)
+	}
+	requireText(t, "identity proof migrations", migrations, "FORCE ROW LEVEL SECURITY", "web_staged_identity_configurations",
+		"web_identity_proof_sets", "web_identity_proof_receipts", "web_identity_proof_revocations",
+		"DEFERRABLE INITIALLY DEFERRED", "identity proof recovery readiness is insufficient",
+		"recovery_account_id", "recovery_application_subject", "pqcscan_require_staged_identity_configuration",
+		"SELECT max(latest.provider_config_version)", "pqcscan_require_next_staged_identity_configuration",
+		"pqcscan_jsonb_has_exact_keys", "rejects missing, extra and nested top-level authority fields",
+		"REVOKE UPDATE, DELETE, TRUNCATE")
+	forbidText(t, "identity proof schema", strings.ToLower(readFile(t, root,
+		"internal/storage/postgres/migrations/047_staged_identity_proof_receipts.sql")),
+		"password_body", "plaintext_password", "access_token", "id_token", "saml_assertion", "recovery_bearer", "private_key")
+	adr := readFile(t, root, "docs/adr/0155-immutable-staged-identity-proof-receipts.md")
+	requireText(t, "identity proof ADR", adr, "distinct recovery account", "issues no session", "maximum ten-minute expiry",
+		"same five semantic facts", "No production activation")
 }
 
 func TestClosedProductionIdentityProfileContract(t *testing.T) {
