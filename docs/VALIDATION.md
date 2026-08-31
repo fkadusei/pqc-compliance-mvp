@@ -1,5 +1,11 @@
 # Validation Record
 
+## Version 0.84.0 manual private recovery environment — 2026-08-31
+
+The manual helper compiles and Bash syntax passes. A controlled lifecycle starts the exact PostgreSQL/provider/file composition on disposable self-signed private HTTPS, reports a URL, verifies process ownership in status, and stops/cleans state. The Codex command runner terminates detached children between tool calls, so persistent interactive use is qualified for a user terminal, not the command sandbox. Generated passwords and recovery values remain protected files and are copied to the clipboard only on explicit commands.
+
+Passed gates: helper compile; Bash syntax; controlled start/running/status/HTTPS-form/stop/cleanup smoke test; `make test-governance`; `make test-local`; Windows AMD64/ARM64 cross-builds; `go vet ./...`; `go mod tidy -diff`; `make build`; version and diff checks.
+
 ## Version 0.83.0 provider and private-file fault recovery — 2026-08-31
 
 The exact PostgreSQL/provider/file integration test now injects an activation-commit crash, provider-status outage and private-file deletion outage. Provider failure leaves FILE_PUBLISHED; restoration reaches RECOVERY_ACTIVATED. After provider cancellation, deletion failure leaves CLEANUP_REQUIRED/EXPIRED; restoration deletes the file and closes EXPIRED. No bearer/error canary or false success is produced.

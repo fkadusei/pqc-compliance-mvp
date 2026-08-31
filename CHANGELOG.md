@@ -1,5 +1,7 @@
 # Changelog
 
+- Added `PQC-043C2A2C2B2C3C`, ADR 0153 and source 0.84.0: a manually runnable evaluation-only private HTTPS recovery environment with real PostgreSQL/provider/file composition, protected generated credentials, operator recovery retrieval, real forms and ownership-safe start/status/stop cleanup.
+
 - Added `PQC-043C2A2C2B2C3B2B2B`, ADR 0152 and source 0.83.0: controlled provider-status and private-file deletion failures preserve nonterminal/cleanup state and reconcile only after restoration, with no false terminal success.
 
 - Added `PQC-043C2A2C2B2C3B2B2A`, ADR 0151 and source 0.82.0: the exact composed recovery supervisor survives a live Docker PostgreSQL stop/start, closes identifier-free readiness and restores it without process restart. Controlled provider/file failure remains next.
