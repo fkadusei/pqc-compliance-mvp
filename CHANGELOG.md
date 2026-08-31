@@ -1,5 +1,7 @@
 # Changelog
 
+- Added `PQC-043C2A2C2B2B2C`, ADR 0144 and source 0.75.0: immediate single-cycle recovery reconciliation, capped dependency backoff, failure-closed identifier-free readiness, non-overlap, bounded cancellation and repeated failure/recovery tests. No browser handler, listener or new authority is added.
+
 - Added `PQC-043C2A2C2B2B2A`, ADR 0143, migration 040 and source 0.74.0: digest-only recovery coordinator, ordered publication/activation, exact activation-status crash recovery, cancel-before-expiry cleanup and retrieval deletion/closure.
 
 - Added `PQC-043C2A2C2B2B1`, ADR 0142, migration 039 and source 0.73.0: explicit CLEANUP_REQUIRED state forces verified deletion before FAILED/EXPIRED recovery issuance closure.

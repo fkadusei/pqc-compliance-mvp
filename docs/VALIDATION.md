@@ -1,5 +1,11 @@
 # Validation Record
 
+## Version 0.75.0 supervised recovery reconciler — 2026-08-30
+
+`PQC-043C2A2C2B2B2C` and ADR 0144 add the cloud-free supervised runtime around the existing tenant-bound one-cycle reconciler. Race-enabled tests prove immediate startup, exactly one cycle at a time, capped exponential backoff, threshold-based readiness closure, success-only readiness recovery, safe duplicate-serve denial, cancellation and a fixed shutdown-timeout path when an adapter ignores cancellation. Events and status have closed fields and retain no raw errors, tenant/account/request IDs, paths, capabilities or provider content. The proportional repository gates recorded below passed. No handler, listener, live outage drill or production qualification is claimed.
+
+Passed gates: `go test -count=1 -race ./internal/recoveryissuance`, `make test-governance`, `make test-local`, `make test-frontend`, `make test-platform-builds` for Windows AMD64/ARM64, `go vet ./...`, `go mod tidy -diff`, `make build`, and `git diff --check`. The first attempt to run the two npm-installing gates concurrently caused local `npm ci` symlink contention; both gates were rerun sequentially and passed. No schema or persistence behavior changed, so the disposable PostgreSQL integration suite was not rerun; the source-0.74.0 concrete coordinator/adapter evidence remains the persistence boundary. No opt-in live-provider or production qualification gate was run.
+
 ## Version 0.74.0 recovery issuance coordinator — 2026-08-30
 
 Race-enabled coordinator tests pass activation-commit crash recovery, cancel/delete/EXPIRED closure and orphan polling. Focused PostgreSQL tests pass digest/outcome persistence, bounded expired open listing and exact managed-local status/cancel. Platform/governance/vet/build checks pass. Long-running supervision remains unbuilt.
