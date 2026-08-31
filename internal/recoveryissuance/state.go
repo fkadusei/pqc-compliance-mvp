@@ -21,6 +21,7 @@ const (
 	FilePublished     State = "FILE_PUBLISHED"
 	RecoveryActivated State = "RECOVERY_ACTIVATED"
 	Retrieved         State = "RETRIEVED"
+	CleanupRequired   State = "CLEANUP_REQUIRED"
 	Deleted           State = "DELETED"
 	Closed            State = "CLOSED"
 )
@@ -55,6 +56,12 @@ func ValidateTransition(current, next Record) error {
 	}
 	want := map[State]State{Authorized: FilePublished, FilePublished: RecoveryActivated,
 		RecoveryActivated: Retrieved, Retrieved: Deleted, Deleted: Closed}[current.State]
+	if (current.State == Authorized || current.State == FilePublished || current.State == RecoveryActivated) && next.State == CleanupRequired {
+		want = CleanupRequired
+	}
+	if current.State == CleanupRequired {
+		want = Deleted
+	}
 	if want == "" || next.State != want || next.Version != current.Version+1 {
 		return errors.New("recovery issuance: invalid transition")
 	}
@@ -62,5 +69,5 @@ func ValidateTransition(current, next Record) error {
 }
 
 func knownState(state State) bool {
-	return state == Authorized || state == FilePublished || state == RecoveryActivated || state == Retrieved || state == Deleted || state == Closed
+	return state == Authorized || state == FilePublished || state == RecoveryActivated || state == Retrieved || state == CleanupRequired || state == Deleted || state == Closed
 }

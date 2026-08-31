@@ -151,7 +151,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V93.html",
 		"docs/CURRENT_ARCHITECTURE_V94.html",
 		"docs/CURRENT_ARCHITECTURE_V95.html",
-		"docs/CURRENT_ARCHITECTURE_V106.html",
+		"docs/CURRENT_ARCHITECTURE_V107.html",
 		"docs/PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md",
 		"docs/ADMINISTRATION_ARCHITECTURE.md",
 		"docs/ADMIN_UX_TASK_CATALOG.md",
@@ -423,8 +423,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-043C2A2C2B2A` builds",
-		"**Immediate next slice:** build `PQC-043C2A2C2B2B`",
+		"**Current development edge:** `PQC-043C2A2C2B2B1` forces",
+		"**Immediate next slice:** build `PQC-043C2A2C2B2B2`",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
@@ -433,9 +433,9 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	openAPI := readFile(t, root, "docs/openapi/dashboard-bff.openapi.json")
 	requireText(t, "docs/openapi/dashboard-bff.openapi.json", openAPI, `"version": "`+version+`"`)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V106.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V106.html", architecture,
-		"PQCScan Current Architecture V106", "Bearer-free recovery issuance ledger", "PQC-043C2A2C2B2A", "PQC-043C2A2C2B2B",
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V107.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V107.html", architecture,
+		"PQCScan Current Architecture V107", "Recovery issuance cleanup state", "PQC-043C2A2C2B2B1", "PQC-043C2A2C2B2B2",
 		"Architecture colors describe implementation status only; they are not RED/YELLOW/GREEN/GRAY cryptographic posture",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
@@ -508,7 +508,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V106.html",
+			"CURRENT_ARCHITECTURE_V107.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}

@@ -1,12 +1,12 @@
 # Current project status
 
 **As of:** 2026-08-30
-**Source version:** `0.72.0`
+**Source version:** `0.73.0`
 **Implementation baseline:** deterministic scanning/policy, enforced cryptographic-use inventory and source gate, authenticated discovery lifecycle, governed webhook-secret activation/revocation plus concrete Vault KV v2 custody, imported-key AWS KMS GitHub App signer contract, signed image admission, exact enrollment projection, normal mTLS traffic, live CSI renewal, locally qualified API/broker client-certificate revocation, API/PostgreSQL outage recovery, collector-broker process recovery, two-replica rolling identity replacement, and authorized evaluation signer recovery
-**Current development edge:** `PQC-043C2A2C2B2A` builds bearer-free recovery issuance state and forced-RLS ledger
-**Immediate next slice:** build `PQC-043C2A2C2B2B`, coordinator, compensation and orphan reconciliation
+**Current development edge:** `PQC-043C2A2C2B2B1` forces cleanup before failed/expired issuance closure
+**Immediate next slice:** build `PQC-043C2A2C2B2B2`, coordinator and startup reconciler
 
-This file is the canonical plain-language status summary. See [Project charter](PROJECT_CHARTER.md), [Current Architecture V106](CURRENT_ARCHITECTURE_V106.html), [Production Identity and Privileged Access](PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md), [Administration Architecture](ADMINISTRATION_ARCHITECTURE.md), [Administration UX Task Catalog](ADMIN_UX_TASK_CATALOG.md), [Local Identity Operations](LOCAL_IDENTITY_OPERATIONS.md), [Detailed Frontend Architecture](PQCSCAN_FRONTEND_ARCHITECTURE.html), [Cryptographic agility](CRYPTO_AGILITY.md), and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html). V3 through V105 remain historical snapshots.
+This file is the canonical plain-language status summary. See [Project charter](PROJECT_CHARTER.md), [Current Architecture V107](CURRENT_ARCHITECTURE_V107.html), [Production Identity and Privileged Access](PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md), [Administration Architecture](ADMINISTRATION_ARCHITECTURE.md), [Administration UX Task Catalog](ADMIN_UX_TASK_CATALOG.md), [Local Identity Operations](LOCAL_IDENTITY_OPERATIONS.md), [Detailed Frontend Architecture](PQCSCAN_FRONTEND_ARCHITECTURE.html), [Cryptographic agility](CRYPTO_AGILITY.md), and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html). V3 through V106 remain historical snapshots.
 
 ## Built and tested
 
@@ -71,6 +71,7 @@ This file is the canonical plain-language status summary. See [Project charter](
 - `PQC-043C2A2C2A`, ADR 0139 and source 0.70.0 build the closed managed-local route/control set. Active user gets login/password/recovery-complete only; active administration adds recovery-begin/disable/remove, all private-only. Every route is POST, one-time-form and 4-KiB bounded; mutations require session/CSRF/current-password step-up, and recovery begin requires private one-time-file handoff. Evaluation/external/inactive/public-admin substitution fails. No handler, listener, capability or activation exists.
 - `PQC-043C2A2C2B1`, ADR 0140 and source 0.71.0 build private recovery capability file custody. Exclusive `0600` publication under an absolute `0700` root, bounded IDs/body, overwrite/traversal/symlink/mode denial, secret-free errors and exact verified deletion pass cloud-free tests. The bearer is never returned to a browser. Windows fails closed pending ACL qualification; handlers and delivery acknowledgment remain absent.
 - `PQC-043C2A2C2B2A`, ADR 0141, migration 038 and source 0.72.0 build the bearer-free recovery issuance ledger. Adjacent versioned AUTHORIZED through CLOSED transitions, immutable tenant/request/account identity, exact replay, terminal outcomes, forced RLS and append-only events pass disposable PostgreSQL. No bearer or file path is stored. Coordinator/reconciliation and handlers remain absent.
+- `PQC-043C2A2C2B2B1`, ADR 0142, migration 039 and source 0.73.0 add CLEANUP_REQUIRED. Authorized/published/activated failure or expiry must pass cleanup and verified deletion before CLOSED; direct terminal skips fail. Coordinator/reconciliation remains absent.
 - Continuous-discovery authentication/normalization contracts, deterministic `NEW`/`CHANGED`/`UNCHANGED` reconciliation, immutable forced-RLS observations, and atomic immutable `PENDING` intents for `NEW`/`CHANGED`.
 - Append-only governed dispatch configuration, exact repository mapping, current asset/owner and active compatible policy resolution, immutable job/outcome transactions, SHA3-384 duplicate identity, fixed closed rejection, forced RLS, and cloud-free plus Docker-local test coverage.
 - Provider-neutral HTTP ingress with strict GitHub HMAC-SHA-256 authentication, installation/repository mapping, bounded bodies/concurrency, authenticated-only rate quotas, fixed responses, secret-safe counters, and adversarial tests.

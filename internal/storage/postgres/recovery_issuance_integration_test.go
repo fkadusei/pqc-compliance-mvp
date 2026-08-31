@@ -52,4 +52,20 @@ func TestPostgresRecoveryIssuanceLifecycle(t *testing.T) {
 	if err := admin.QueryRowContext(ctx, `SELECT count(*) FROM recovery_issuance_events WHERE organization_id=$1`, org).Scan(&events); err != nil || events != 6 {
 		t.Fatalf("events=%d err=%v", events, err)
 	}
+	failure := recoveryissuance.Record{SchemaVersion: recoveryissuance.SchemaVersion, OrganizationID: org, RequestID: "request-expired", AccountID: "account-2", State: recoveryissuance.Authorized, Version: 1}
+	if err := store.CreateRecoveryIssuance(ctx, failure, now.Add(time.Minute), now); err != nil {
+		t.Fatal(err)
+	}
+	for _, state := range []recoveryissuance.State{recoveryissuance.CleanupRequired, recoveryissuance.Deleted, recoveryissuance.Closed} {
+		next := failure
+		next.State = state
+		next.Version++
+		if state == recoveryissuance.Closed {
+			next.Outcome = recoveryissuance.OutcomeExpired
+		}
+		if err := store.TransitionRecoveryIssuance(ctx, failure, next, now.Add(time.Duration(next.Version)*time.Second)); err != nil {
+			t.Fatal(err)
+		}
+		failure = next
+	}
 }

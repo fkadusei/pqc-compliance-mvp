@@ -23,3 +23,29 @@ func TestLifecycleIsAdjacentImmutableAndBearerFree(t *testing.T) {
 		t.Fatal("backward transition accepted")
 	}
 }
+
+func TestFailureAndExpiryRequireCleanupBeforeClosure(t *testing.T) {
+	for _, start := range []State{Authorized, FilePublished, RecoveryActivated} {
+		current := Record{SchemaVersion: SchemaVersion, OrganizationID: "org", RequestID: "req", AccountID: "acct", State: start, Version: 1}
+		cleanup := current
+		cleanup.State = CleanupRequired
+		cleanup.Version++
+		deleted := cleanup
+		deleted.State = Deleted
+		deleted.Version++
+		closed := deleted
+		closed.State = Closed
+		closed.Version++
+		closed.Outcome = OutcomeExpired
+		if ValidateTransition(current, cleanup) != nil || ValidateTransition(cleanup, deleted) != nil || ValidateTransition(deleted, closed) != nil {
+			t.Fatal("cleanup path rejected")
+		}
+		skip := current
+		skip.State = Closed
+		skip.Version++
+		skip.Outcome = OutcomeFailed
+		if ValidateTransition(current, skip) == nil {
+			t.Fatal("cleanup skip accepted")
+		}
+	}
+}

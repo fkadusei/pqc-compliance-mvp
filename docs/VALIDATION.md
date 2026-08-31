@@ -1,5 +1,9 @@
 # Validation Record
 
+## Version 0.73.0 recovery issuance cleanup state — 2026-08-30
+
+Unit and disposable PostgreSQL tests pass cleanup-required, deleted and expired closure plus direct-skip denial. Governance, race, platform, vet, tidy, build/version and diff gates passed. Coordinator remains unbuilt.
+
 ## Version 0.72.0 recovery issuance ledger — 2026-08-30
 
 State/unit and disposable PostgreSQL tests pass adjacent/replay/backward closure, forced-RLS current records and six append-only events through successful CLOSED. The ledger is bearer/path free. Governance, platform, vet, tidy, build and diff gates passed. Coordinator/reconciliation remains unbuilt.
