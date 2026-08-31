@@ -2,7 +2,7 @@
 
 ## Purpose and status
 
-This document is the canonical administration-console blueprint selected by ADR 0113. [Administration UX Task Catalog](ADMIN_UX_TASK_CATALOG.md) is the canonical operation/risk/agent-eligibility inventory, ADR 0117 defines future sponsored non-human administration, and [Production Identity and Privileged Access](PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md) governs ADRs 0127–0130. ADRs 0114–0126 cover the local evaluation lifecycle/personas and live status. Production profile contracts, managed local/external identity, bootstrap activation, MFA, break glass, sponsored-agent runtime, general configuration mutation and audit-delivery health remain unbuilt.
+This document is the canonical administration-console blueprint selected by ADR 0113. [Administration UX Task Catalog](ADMIN_UX_TASK_CATALOG.md) is the canonical operation/risk/agent-eligibility inventory, ADR 0117 defines future sponsored non-human administration, and [Production Identity and Privileged Access](PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md) governs ADRs 0127–0131 and 0154. ADRs 0114–0126 cover the local evaluation lifecycle/personas and live status. The production managed-local component lifecycle and group-first administrator authority foundation are built; bootstrap custody/proofs/activation, external identity, MFA, break glass, sponsored-agent runtime, general configuration mutation and audit-delivery health remain unbuilt.
 
 The current React dashboard remains read-only. The Go BFF now serves `/admin` and strict `GET /v1/administration/status`; B2A exposes only startup-safe closed state and explicitly marks unconnected live state unknown. Its `Policies` and `Audit` React navigation entries remain planned labels. Existing administrator APIs do not authorize a generic browser settings proxy.
 
@@ -77,10 +77,10 @@ The selected profile is operator-owned and closed. Provider outage, expired trus
 ## First-launch lifecycle
 
 1. The installer creates the organization and deployment identity profile before enabling public browser access.
-2. It provisions an exact immutable administrator subject or group mapping. Evaluation may instead create a one-time activation record.
+2. It stages one exact organization administrator group with either initial managed-local membership or one immutable external-provider group mapping. The installer is not retained as application authority. Evaluation may instead create a one-time activation record.
 3. The setup listener, when used, is isolated, expiry-bound and accepts no browser-selected tenant, role, provider endpoint or secret body.
 4. The administrator proves the configured identity and obtains the normal server-side session.
-5. Production setup verifies at least one external administrator and provider health.
+5. Production setup verifies at least one administrator-group member, exact provider/group authority when external, and provider health.
 6. Any setup capability is consumed and permanently disabled.
 7. Recovery requires a separate operator ceremony and revokes affected sessions.
 

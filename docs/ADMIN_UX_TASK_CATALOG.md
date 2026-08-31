@@ -78,7 +78,7 @@ The landing experience prioritizes actions requiring attention: unavailable iden
 | `ADM-IAM-001` | Change the current local evaluation password and rotate the session | ORG self | R2 | HUMAN_ONLY | `PQC-043C1C2` |
 | `ADM-IAM-002` | Initiate one-use local evaluation recovery through operator governance | DEPLOY | R2 | PROPOSE | `PQC-043C1C2` |
 | `ADM-IAM-003` | Complete one-use recovery and issue a fresh session | ORG subject | R2 | HUMAN_ONLY | `PQC-043C1C2` |
-| `ADM-IAM-004` | Add a governed administrator account or immutable external subject mapping | IAM | R3 | PROPOSE | `PQC-043C1C3/046C` |
+| `ADM-IAM-004` | Add a governed account to the administrator group or stage an exact external group mapping | IAM | R3 | PROPOSE | `PQC-043C1C3/043C2A3A/046C` |
 | `ADM-IAM-005` | View account, role, lifecycle, MFA and session status | IAM, AUDITOR | R0 | OBSERVE | `PQC-043C1C3/046C` |
 | `ADM-IAM-006` | Disable an administrator and revoke current sessions | IAM | R3 | PROPOSE | `PQC-043C1C3/046C` |
 | `ADM-IAM-007` | Terminally remove a local verifier while retaining safe history | IAM | R3 | PROPOSE | `PQC-043C1C3` |

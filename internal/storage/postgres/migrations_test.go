@@ -419,6 +419,65 @@ func TestProductionLocalIdentityMigrationIsSeparatedForcedRLSAndSecretSafe(t *te
 	}
 }
 
+func TestAdministratorGroupAuthorityMigrationIsForcedRLSVersionedAndSecretSafe(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body string
+	for _, candidate := range migrations {
+		if candidate.version == "044_administrator_group_authority.sql" {
+			body = candidate.body
+		}
+	}
+	if body == "" {
+		t.Fatal("administrator group authority migration is missing")
+	}
+	for _, fragment := range []string{
+		"web_administrator_groups", "web_administrator_group_memberships", "web_administrator_group_receipts",
+		"organization-administrators", "LOCAL_MEMBERSHIP", "EXTERNAL_PROVIDER_GROUP", "organization-admin",
+		"membership_version", "FORCE ROW LEVEL SECURITY", "current_setting('app.organization_id', true)",
+		"pqcscan_require_local_administrator_group", "web_production_local_principals_membership_identity_key",
+		"GRANT UPDATE (version,membership_version,updated_at)", "REVOKE UPDATE, DELETE, TRUNCATE",
+		"names and target/provider claims cannot grant authority", "Append-only secret-free idempotency outcomes",
+	} {
+		if !strings.Contains(body, fragment) {
+			t.Errorf("administrator group authority migration is missing %q", fragment)
+		}
+	}
+	for _, forbidden := range []string{"password_body", "plaintext_password", "activation_bearer", "private_key", "token_body"} {
+		if strings.Contains(strings.ToLower(body), forbidden) {
+			t.Errorf("administrator group authority migration contains forbidden field %q", forbidden)
+		}
+	}
+	var cleanup string
+	for _, candidate := range migrations {
+		if candidate.version == "045_administrator_group_admin_cleanup.sql" {
+			cleanup = candidate.body
+		}
+	}
+	for _, fragment := range []string{"current_user = 'pqcscan_app'", "separately governed database administrator", "RETURN OLD"} {
+		if !strings.Contains(cleanup, fragment) {
+			t.Errorf("administrator group cleanup migration is missing %q", fragment)
+		}
+	}
+	if strings.Contains(strings.ToUpper(cleanup), "SECURITY DEFINER") {
+		t.Error("administrator group cleanup function must not gain security-definer authority")
+	}
+	var canonicalization string
+	for _, candidate := range migrations {
+		if candidate.version == "046_administrator_group_text_canonicalization.sql" {
+			canonicalization = candidate.body
+		}
+	}
+	for _, fragment := range []string{"display_name = btrim(display_name)", "external_group_id = btrim(external_group_id)",
+		"[[:cntrl:]]", "mutable display text, controls and surrounding whitespace are forbidden"} {
+		if !strings.Contains(canonicalization, fragment) {
+			t.Errorf("administrator group canonicalization migration is missing %q", fragment)
+		}
+	}
+}
+
 func TestProductionLocalLifecycleMigrationIsImmutableForcedRLSAndBounded(t *testing.T) {
 	migrations, err := loadMigrations()
 	if err != nil {

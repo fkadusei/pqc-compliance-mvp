@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PQCScan Current Architecture V120</title>
+  <style>
+    :root{color-scheme:dark;background:#08111f;color:#e6edf7;font-family:Inter,system-ui,sans-serif}body{max-width:1180px;margin:auto;padding:32px}h1{margin-bottom:6px}.sub{color:#9fb0c7}.legend,.flow{display:grid;gap:14px}.legend{grid-template-columns:repeat(3,minmax(0,1fr));margin:24px 0}.flow{grid-template-columns:repeat(4,minmax(0,1fr));align-items:stretch}.box{background:#101c2e;border:3px solid #64748b;border-radius:14px;padding:16px;box-shadow:0 12px 30px #0005}.built{border-color:#22c55e}.evaluation{border-color:#fbbf24}.planned{border-color:#94a3b8}.arrow{display:flex;align-items:center;justify-content:center;color:#60a5fa;font-size:26px}.row{display:grid;grid-template-columns:1fr 70px 1fr;gap:10px;margin:20px 0}.note{background:#0b1728;border-left:5px solid #38bdf8;padding:14px 18px;border-radius:8px}.warning{border-left-color:#fbbf24}.small{font-size:.9rem;color:#b8c5d6}code{color:#93c5fd}@media(max-width:800px){.legend,.flow{grid-template-columns:1fr}.row{grid-template-columns:1fr}.arrow{transform:rotate(90deg)}}
+  </style>
+</head>
+<body>
+  <h1>PQCScan Current Architecture V120</h1>
+  <p class="sub">Group-first production administrator authority foundation · source 0.85.0</p>
+
+  <h2>Architecture status legend</h2>
+  <div class="legend">
+    <div class="box built"><strong>Green border:</strong><br>built and repository-tested</div>
+    <div class="box evaluation"><strong>Yellow border:</strong><br>locally qualified or evaluation-only boundary</div>
+    <div class="box planned"><strong>Gray border:</strong><br>planned or next development work</div>
+  </div>
+  <p class="note">Architecture colors show implementation maturity only. They are not PQCScan RED, YELLOW, GREEN, or GRAY cryptographic posture. Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture.</p>
+
+  <h2>Administrator authority flow</h2>
+  <div class="flow">
+    <div class="box planned"><strong>Installer bootstrap</strong><p>Temporary, one-use setup authority and custody are still planned.</p></div>
+    <div class="box built"><strong>Governed administrator group</strong><p>One organization-scoped <code>organization-administrators</code> group with exact local or external source binding.</p></div>
+    <div class="box built"><strong>Membership and role resolver</strong><p>Expected-version mutations, RLS, receipts, audit, revocation and final-member protection. Effective role is group-derived.</p></div>
+    <div class="box planned"><strong>Proof and activation</strong><p>Login, group, assurance and recovery receipts followed by atomic activation and setup closure.</p></div>
+  </div>
+
+  <div class="row">
+    <div class="box built"><strong>Local authority source</strong><p>Exact staged managed-local account and subject. Stored account roles do not grant production administrator authority.</p></div>
+    <div class="arrow">→</div>
+    <div class="box built"><strong>External authority source contract</strong><p>Exact provider ID plus stable external group ID. No wildcard, regex, display-name or browser-selected mapping.</p></div>
+  </div>
+
+  <h2>Persistence and trust boundaries</h2>
+  <div class="flow">
+    <div class="box built"><strong>PostgreSQL migrations 044-046</strong><p>Forced-RLS group, membership and secret-free receipt records with organization-bearing keys.</p></div>
+    <div class="box built"><strong>Mutation authority</strong><p>Installer kind while staged; current same-group administrator while active. Exact request and versions are mandatory.</p></div>
+    <div class="box built"><strong>Session closure seam</strong><p>Membership changes advance principal revocation. Removed members cannot resolve an effective administrator role.</p></div>
+    <div class="box evaluation"><strong>Manual recovery environment</strong><p>Exact recovery components remain locally testable with self-signed localhost TLS, not production packaging.</p></div>
+  </div>
+
+  <p class="note warning"><strong>Current limitation:</strong> administrator groups remain staged. No code path currently activates the group or production profile. Bootstrap custody, immutable proof receipts, atomic activation, approved private ingress, external identity adapters, MFA, and break glass remain separate work.</p>
+  <p class="small">Current development edge: <code>PQC-043C2A3A</code>. Next: <code>PQC-043C2A3B</code> immutable staged proof receipts, then <code>PQC-043C2A3C</code> atomic activation. Not production qualified.</p>
+</body>
+</html>

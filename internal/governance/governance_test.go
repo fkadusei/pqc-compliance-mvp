@@ -162,6 +162,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V117.html",
 		"docs/CURRENT_ARCHITECTURE_V118.html",
 		"docs/CURRENT_ARCHITECTURE_V119.html",
+		"docs/CURRENT_ARCHITECTURE_V120.html",
 		"docs/PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md",
 		"docs/ADMINISTRATION_ARCHITECTURE.md",
 		"docs/ADMIN_UX_TASK_CATALOG.md",
@@ -443,8 +444,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-043C2A2C2B2C3C` packages",
-		"**Immediate next slice:** build `PQC-043C2A3`",
+		"**Current development edge:** `PQC-043C2A3A` builds",
+		"**Immediate next slice:** build `PQC-043C2A3B`",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
@@ -453,10 +454,10 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	openAPI := readFile(t, root, "docs/openapi/dashboard-bff.openapi.json")
 	requireText(t, "docs/openapi/dashboard-bff.openapi.json", openAPI, `"version": "`+version+`"`)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V119.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V119.html", architecture,
-		"PQCScan Current Architecture V119", "PQC-043C2A2C2B2C3C", "staged identity proof",
-		"Architecture colors describe implementation status only; they are not RED/YELLOW/GREEN/GRAY cryptographic posture",
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V120.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V120.html", architecture,
+		"PQCScan Current Architecture V120", "PQC-043C2A3A", "immutable staged proof receipts",
+		"Architecture colors show implementation maturity only",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
 		t.Error("current architecture must use qualified status vocabulary, not an unbounded production-ready claim")
@@ -528,7 +529,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V119.html",
+			"CURRENT_ARCHITECTURE_V120.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -1175,8 +1176,37 @@ func TestProductionIdentityPrivilegedAccessBootstrapAndBreakGlassGovernance(t *t
 	requireText(t, "production identity governance ADRs", adrs, "privileged mutation handlers", "real identity proof",
 		"External infrastructure is optional", "lower-assurance/non-phishing-resistant", "dual control", "No production emergency principal")
 	status := readFile(t, root, "docs/STATUS.md")
-	requireText(t, "production identity governance status", status, "C2A1 now implements only their pure profile/state/route vocabulary",
-		"No production adapter", "PQC-043C2A1", "evaluation password adapter remains separate and unavailable to production")
+	requireText(t, "production identity governance status", status, "profile contract, managed-local components and staged group authority are built",
+		"Bootstrap custody/proofs/activation", "PQC-043C2A1", "evaluation password adapter remains separate and unavailable to production")
+}
+
+func TestGroupFirstProductionAdministratorAuthorityGovernance(t *testing.T) {
+	root := repositoryRoot(t)
+	contract := readFile(t, root, "internal/adminauthority/authority.go")
+	requireText(t, "administrator group contract", contract,
+		`BuiltInGroupID     = "organization-administrators"`, `LocalProviderID    = "local-managed"`,
+		`SourceLocalMembership`, `SourceExternalProviderGroup`, `GroupStaged`, `GroupActive`,
+		`MembershipActive`, `MembershipRemoved`, `ExpectedGroupVersion`, `ExpectedMembershipVersion`,
+		`RoleOrganizationAdministrator`, `DefensiveCopy`)
+	store := readFile(t, root, "internal/storage/postgres/administrator_groups.go")
+	requireText(t, "administrator group persistence", store,
+		"StageAdministratorGroup", "ApplyAdministratorMembership", "ResolveAdministratorGroupPrincipal",
+		"pg_advisory_xact_lock", "request.ActorKind != adminauthority.ActorInstaller",
+		"request.ActorKind != adminauthority.ActorAdministrator", "revocation_version=revocation_version+1",
+		"if active <= 1", "jsonEquivalent", "roles stored on the account")
+	migrations := readFile(t, root, "internal/storage/postgres/migrations/044_administrator_group_authority.sql") +
+		readFile(t, root, "internal/storage/postgres/migrations/045_administrator_group_admin_cleanup.sql") +
+		readFile(t, root, "internal/storage/postgres/migrations/046_administrator_group_text_canonicalization.sql")
+	requireText(t, "administrator group migrations", migrations,
+		"FORCE ROW LEVEL SECURITY", "web_administrator_groups", "web_administrator_group_memberships",
+		"web_administrator_group_receipts", "LOCAL_MEMBERSHIP", "EXTERNAL_PROVIDER_GROUP",
+		"GRANT UPDATE (version,membership_version,updated_at)", "current_user = 'pqcscan_app'",
+		"separately governed database administrator", "external_group_id = btrim(external_group_id)")
+	forbidText(t, "administrator group migrations", strings.ToLower(migrations),
+		"password_body", "plaintext_password", "activation_bearer", "private_key", "security definer")
+	design := readFile(t, root, "docs/adr/0154-group-first-production-administrator-authority.md")
+	requireText(t, "administrator group ADR", design, "installer", "Group-first", "display names", "final-member",
+		"proof receipts and atomic production activation are not yet implemented", "Break glass remains a separate actor")
 }
 
 func TestClosedProductionIdentityProfileContract(t *testing.T) {
