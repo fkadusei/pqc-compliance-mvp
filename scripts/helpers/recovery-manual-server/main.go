@@ -30,7 +30,7 @@ type pageData struct {
 	Fields                            []string
 }
 
-var page = template.Must(template.New("recovery").Parse(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>{{.Title}} | PQCScan evaluation</title></head><body><main><h1>{{.Title}}</h1><p><strong>Evaluation-only private recovery harness.</strong></p>{{if .Message}}<p>{{.Message}}</p>{{end}}{{if .Action}}<form id="recovery" method="post" action="{{.Action}}"><input type="hidden" name="form_token" value="{{.FormToken}}">{{range .Fields}}<label>{{.}} <input type="password" name="{{.}}" required></label><br>{{end}}<button type="submit">Continue</button></form><p id="result"></p><script>document.getElementById('recovery').addEventListener('submit',async(e)=>{e.preventDefault();const r=await fetch(e.target.action,{method:'POST',body:new URLSearchParams(new FormData(e.target))});if(r.status===204){location.href='{{if eq .Action "/admin/local-managed/recovery/begin"}}/complete{{else}}/done{{end}}'}else{document.getElementById('result').textContent='Request failed safely ('+r.status+').';}});</script>{{end}}</main></body></html>`))
+var page = template.Must(template.New("recovery").Parse(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>{{.Title}} | PQCScan evaluation</title></head><body><main><h1>{{.Title}}</h1><p><strong>Evaluation-only private recovery harness.</strong></p>{{if .Message}}<p>{{.Message}}</p>{{end}}{{if .Action}}<form id="recovery" method="post" action="{{.Action}}"><input type="hidden" name="form_token" value="{{.FormToken}}">{{range .Fields}}<label>{{.}} <input type="password" name="{{.}}" required></label><br>{{end}}<button type="submit">Continue</button></form><p id="result"></p><script>document.getElementById('recovery').addEventListener('submit',async(e)=>{e.preventDefault();const r=await fetch(e.target.action,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(new FormData(e.target)).toString()});if(r.status===204){location.href='{{if eq .Action "/admin/local-managed/recovery/begin"}}/complete{{else}}/done{{end}}'}else{document.getElementById('result').textContent='Request failed safely ('+r.status+').';}});</script>{{end}}</main></body></html>`))
 
 func main() {
 	stateRoot := strings.TrimSpace(os.Getenv("PQC_RECOVERY_MANUAL_STATE"))
@@ -60,7 +60,7 @@ func main() {
 	defer actorPassword.Destroy()
 	session, sessionDigest, _ := webaccess.IssueCorrelation(webaccess.PurposeSession)
 	csrf, csrfDigest, _ := webaccess.IssueCorrelation(webaccess.PurposeCSRF)
-	now := actorResult.AuthenticatedAt.Add(time.Second)
+	now := time.Now().UTC().Truncate(time.Microsecond)
 	policy := webaccess.SessionPolicy{IdleTTL: 30 * time.Minute, AbsoluteTTL: 8 * time.Hour}
 	record := webaccess.SessionRecord{SchemaVersion: webaccess.SessionSchemaVersion, Key: sessionDigest, CSRF: csrfDigest,
 		OrganizationID: organizationID, Subject: actorResult.Principal.Subject, ProviderID: localmanaged.AdapterName,
@@ -156,25 +156,26 @@ func setup(ctx context.Context, admin *sql.DB, store *postgres.Store, org, actor
 	actorPassword, _ := localmanaged.NewPassword([]byte(actorText))
 	targetPassword, _ := localmanaged.NewPassword([]byte(targetText))
 	defer targetPassword.Destroy()
-	now := time.Now().UTC().Truncate(time.Microsecond)
 	var target localmanaged.Principal
 	for index, value := range []struct {
 		id, username, subject string
 		password              *localmanaged.Password
 	}{{org + "-actor", "actor.admin", "manual-actor", actorPassword}, {org + "-target", "target.admin", "manual-target", targetPassword}} {
+		requestedAt := time.Now().UTC().Truncate(time.Microsecond)
 		principal, err := provider.StageAccount(ctx, localmanaged.StageAccountRequest{SchemaVersion: localmanaged.SchemaVersion, OrganizationID: org,
-			AccountID: value.id, Username: value.username, ApplicationSubject: value.subject, Roles: []webaccess.Role{webaccess.RoleOrganizationAdministrator}, Password: value.password, RequestedAt: now.Add(time.Duration(index) * time.Second)})
+			AccountID: value.id, Username: value.username, ApplicationSubject: value.subject, Roles: []webaccess.Role{webaccess.RoleOrganizationAdministrator}, Password: value.password, RequestedAt: requestedAt})
 		if err != nil {
 			fail("account unavailable")
 		}
-		_, _ = admin.ExecContext(ctx, `UPDATE web_production_local_accounts SET state='ACTIVE',activated_at=$3,updated_at=$3 WHERE organization_id=$1 AND account_id=$2`, org, value.id, now.Add(2*time.Second))
+		activatedAt := time.Now().UTC().Truncate(time.Microsecond)
+		_, _ = admin.ExecContext(ctx, `UPDATE web_production_local_accounts SET state='ACTIVE',activated_at=$3,updated_at=$3 WHERE organization_id=$1 AND account_id=$2`, org, value.id, activatedAt)
 		if index == 1 {
 			principal.State = localmanaged.AccountActive
 			target = principal
 		}
 	}
 	source, _ := localmanaged.DigestLoginSource(netip.MustParseAddr("127.0.0.1"))
-	result, err := provider.Authenticate(ctx, localmanaged.AuthenticationRequest{SchemaVersion: localmanaged.SchemaVersion, OrganizationID: org, Username: "actor.admin", Password: actorPassword, SourceDigest: source, RequestedAt: now.Add(3 * time.Second)})
+	result, err := provider.Authenticate(ctx, localmanaged.AuthenticationRequest{SchemaVersion: localmanaged.SchemaVersion, OrganizationID: org, Username: "actor.admin", Password: actorPassword, SourceDigest: source, RequestedAt: time.Now().UTC().Truncate(time.Microsecond)})
 	if err != nil {
 		fail("authentication unavailable")
 	}

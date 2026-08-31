@@ -2,7 +2,7 @@
 
 This is an evaluation-only private localhost environment using the exact managed-local PostgreSQL/provider/file recovery composition. It is not production packaging.
 
-Source 0.84.1 and later require exact page routing so browser favicon requests cannot rotate one-time form bindings.
+Source 0.84.2 and later require exact page routing, exact form media and real account/authentication/session chronology so incidental browser requests cannot rotate bindings and newly issued sessions are immediately valid.
 
 Run one command at a time from the repository root:
 

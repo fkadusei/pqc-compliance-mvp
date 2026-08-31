@@ -1,7 +1,7 @@
 # Current project status
 
 **As of:** 2026-08-31
-**Source version:** `0.84.1`
+**Source version:** `0.84.2`
 **Implementation baseline:** deterministic scanning/policy, enforced cryptographic-use inventory and source gate, authenticated discovery lifecycle, governed webhook-secret activation/revocation plus concrete Vault KV v2 custody, imported-key AWS KMS GitHub App signer contract, signed image admission, exact enrollment projection, normal mTLS traffic, live CSI renewal, locally qualified API/broker client-certificate revocation, API/PostgreSQL outage recovery, collector-broker process recovery, two-replica rolling identity replacement, and authorized evaluation signer recovery
 **Current development edge:** `PQC-043C2A2C2B2C3C` packages the manual evaluation-only private recovery environment
 **Immediate next slice:** build `PQC-043C2A3`, staged identity proof and atomic production activation
@@ -81,7 +81,7 @@ This file is the canonical plain-language status summary. See [Project charter](
 - `PQC-043C2A2C2B2C3B2B1`, ADR 0150 and source 0.81.0 locally qualify the exact composed graph across begin, full reconstruction, completion, private-file deletion, SUCCESS closure and old/new password behavior using real PostgreSQL and managed-local provider state. Live dependency outage recovery remains absent.
 - `PQC-043C2A2C2B2C3B2B2A`, ADR 0151 and source 0.82.0 locally qualify the exact composed supervisor through live Docker PostgreSQL stop/start. The probe stays alive, readiness closes and restores without restart, and status/output remain identifier/secret-free. Provider/file fault recovery remains absent.
 - `PQC-043C2A2C2B2C3B2B2B`, ADR 0152 and source 0.83.0 locally qualify controlled provider-status and private-file deletion failure. State remains nonterminal/cleanup-required while unavailable and closes EXPIRED only after restoration and verified deletion; no false success occurs.
-- `PQC-043C2A2C2B2C3C`, ADR 0153 and source 0.84.0 package an evaluation-only exact manual environment with disposable PostgreSQL accounts/session, self-signed private HTTPS pages, protected password/recovery clipboard commands and ownership-safe cleanup. It is not a deployable production listener.
+- `PQC-043C2A2C2B2C3C`, ADR 0153 and sources 0.84.0–0.84.2 package an evaluation-only exact manual environment with disposable PostgreSQL accounts/session, self-signed private HTTPS pages, protected password/recovery clipboard commands and ownership-safe cleanup. Exact page routing, browser form media and real record chronology pass a real Chrome begin-to-completion recovery. It is not a deployable production listener.
 - Continuous-discovery authentication/normalization contracts, deterministic `NEW`/`CHANGED`/`UNCHANGED` reconciliation, immutable forced-RLS observations, and atomic immutable `PENDING` intents for `NEW`/`CHANGED`.
 - Append-only governed dispatch configuration, exact repository mapping, current asset/owner and active compatible policy resolution, immutable job/outcome transactions, SHA3-384 duplicate identity, fixed closed rejection, forced RLS, and cloud-free plus Docker-local test coverage.
 - Provider-neutral HTTP ingress with strict GitHub HMAC-SHA-256 authentication, installation/repository mapping, bounded bodies/concurrency, authenticated-only rate quotas, fixed responses, secret-safe counters, and adversarial tests.

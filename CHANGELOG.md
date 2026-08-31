@@ -1,5 +1,7 @@
 # Changelog
 
+- Fixed the manual recovery browser flow in source 0.84.2: the page sends an exact form media type and the disposable account, authentication and session records use real creation chronology rather than future fixture timestamps. A real Chrome begin-to-completion recovery now succeeds without weakening session validation.
+
 - Fixed the manual recovery root route in source 0.84.1: browser `/favicon.ico` requests now return 404 instead of issuing a second form and overwriting the one-time form-binding cookie. The original form now submits successfully with 204.
 
 - Added `PQC-043C2A2C2B2C3C`, ADR 0153 and source 0.84.0: a manually runnable evaluation-only private HTTPS recovery environment with real PostgreSQL/provider/file composition, protected generated credentials, operator recovery retrieval, real forms and ownership-safe start/status/stop cleanup.

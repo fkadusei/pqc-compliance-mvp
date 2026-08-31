@@ -13,3 +13,5 @@ Package the exact composition in a helper that provisions two disposable managed
 Humans can inspect the current flow without weakening production contracts. Self-signed TLS, generated local accounts and file/clipboard custody remain evaluation-only; production listener packaging, installer activation and approved TLS/identity custody remain future work.
 
 Source 0.84.1 fixes page routing to exact `/`; incidental browser asset requests return 404 and cannot issue or overwrite a form-binding cookie.
+
+Source 0.84.2 fixes the executable evaluation harness without changing the decision: browser JavaScript sends the exact form media type, and account staging, activation, authentication and session issuance use actual sequential UTC timestamps rather than future fixture times. Production session chronology remains strict.

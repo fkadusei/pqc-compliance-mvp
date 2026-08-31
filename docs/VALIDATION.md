@@ -1,5 +1,11 @@
 # Validation Record
 
+## Version 0.84.2 manual recovery browser chronology fix — 2026-08-31
+
+The disposable manual harness now emits the exact `application/x-www-form-urlencoded` request media type and uses actual sequential UTC timestamps for staged accounts, activation, authentication and session issuance. A real headless Google Chrome run completed the exact PostgreSQL/provider/private-file flow: begin returned 204, the private capability appeared, completion returned 204, the success page loaded and the capability file was deleted. The harness was stopped and disposable state removed. Session validation was not relaxed.
+
+Passed gates: real headless-Chrome begin/completion/deletion regression against disposable Docker PostgreSQL; helper compile; `make test-governance`; `make test-local` including the uncached Go and frontend contract/type/test/build/audit suites; Windows AMD64/ARM64 cross-builds; `go vet ./...`; `go mod tidy -diff`; `make build`; version and diff checks. No production listener, approved TLS, installer activation or production qualification is claimed.
+
 ## Version 0.84.1 manual recovery favicon binding fix — 2026-08-31
 
 A controlled HTTPS regression requested the begin page, then `/favicon.ico`, and submitted the original token/cookie/current-password combination. The favicon returned 404 without rotating the binding and begin returned 204. Disposable state was stopped and removed.
