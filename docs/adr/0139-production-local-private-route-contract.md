@@ -12,4 +12,4 @@ Evaluation, external-provider, inactive and mismatched bindings cannot construct
 
 ## Consequences
 
-`PQC-043C2A2C2B` will implement handlers and disposable production-profile web qualification against this exact contract. Activation remains `PQC-043C2A3`.
+`PQC-043C2A2C2B2` will implement handlers and disposable production-profile web qualification against this exact contract. Activation remains `PQC-043C2A3`.

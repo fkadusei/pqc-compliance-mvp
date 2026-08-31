@@ -1,5 +1,7 @@
 # Changelog
 
+- Added `PQC-043C2A2C2B1`, ADR 0140 and source 0.71.0: exclusive private recovery-capability files, bounded IDs/body, `0700` root/`0600` file checks, overwrite/traversal/symlink denial, secret-free errors and verified deletion. No browser bearer response, handler or production claim is added.
+
 - Added `PQC-043C2A2C2A`, ADR 0139 and source 0.70.0: fixed managed-local user/admin POST route derivation with private admin closure, one-time forms, 4-KiB bodies, session/CSRF/current-password step-up and private recovery-capability handoff; evaluation/external/inactive substitution fails. No handler, listener, capability or activation is added.
 
 - Added `PQC-043C2A1A`, ADR 0138 and source 0.69.0: strict user/administration access-plane bindings permit different explicit providers across planes while enforcing one primary provider per plane; evaluation contracts explicitly accept OIDC, SAML 2.0-brokered, LDAP, AD, managed local, WebAuthn, TOTP and upstream AAL2. Duplicate/browser-selected/mismatched/evaluation-in-production bindings fail. No adapter, account linking, fallback or production qualification is added.

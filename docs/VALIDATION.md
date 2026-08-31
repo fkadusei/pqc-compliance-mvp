@@ -1,5 +1,9 @@
 # Validation Record
 
+## Version 0.71.0 private recovery capability file handoff — 2026-08-30
+
+`PQC-043C2A2C2B1` and ADR 0140 add exclusive private recovery capability publication and verified deletion. Race-enabled tests pass `0700`/`0600`, exact bearer write, duplicate/traversal/symlink/unsafe-mode denial, deletion and error canaries. Governance, full local/frontend, Windows cross-build, vet, tidy, build/version and diff gates passed. This is built cloud-free custody, not a browser handler or production-qualified delivery.
+
 ## Version 0.70.0 production local private route contract — 2026-08-30
 
 `PQC-043C2A2C2A` and ADR 0139 add fixed active managed-local route/control derivation. Tests prove user-plane exclusion of administration operations, private-only administration routes, POST/4-KiB/one-time-form bounds, session/CSRF/current-password step-up for mutations, private one-time-file recovery handoff and evaluation/external/inactive/public-control substitution denial.
