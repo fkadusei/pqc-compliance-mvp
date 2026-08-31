@@ -1,5 +1,11 @@
 # Validation Record
 
+## Version 0.70.0 production local private route contract — 2026-08-30
+
+`PQC-043C2A2C2A` and ADR 0139 add fixed active managed-local route/control derivation. Tests prove user-plane exclusion of administration operations, private-only administration routes, POST/4-KiB/one-time-form bounds, session/CSRF/current-password step-up for mutations, private one-time-file recovery handoff and evaluation/external/inactive/public-control substitution denial.
+
+Focused race-enabled route tests, governance/crypto-agility gates, full local/frontend and platform gates, `go vet ./...`, `go mod tidy -diff`, build/version and diff checks passed. This is a **built cloud-free route contract**, not registered handlers or production qualification. Handler execution, capability file custody and private browser/PostgreSQL lifecycle remain `PQC-043C2A2C2B`.
+
 ## Version 0.69.0 access-plane and explicit evaluation identity profiles — 2026-08-30
 
 `PQC-043C2A1A` and ADR 0138 add strict user/administration access-plane bindings plus explicit evaluation coverage for managed local, OIDC, SAML 2.0-brokered, LDAP, Active Directory, WebAuthn, TOTP and upstream AAL2. Tests accept different explicit providers across the two planes and reject duplicate providers on one plane, browser-selected/unknown planes, profile/plane mismatch, evaluation insertion into a production binding, noncanonical order, unknown/trailing/oversized input and shared mutable results.
