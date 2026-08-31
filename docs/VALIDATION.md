@@ -1,5 +1,11 @@
 # Validation Record
 
+## Version 0.82.0 live recovery-supervisor PostgreSQL outage — 2026-08-31
+
+`scripts/test-production-recovery-outage.sh` ran the exact composition supervisor through a real Docker PostgreSQL stop/start. The probe remained alive, readiness closed after the configured threshold and restored after PostgreSQL returned without probe restart. Status/output are identifier- and secret-free; disposable state and organization are removed. Controlled provider/file failure remains C3B2B2B.
+
+Passed gates: live authorized outage script; helper compile and shell syntax; `make test-governance`; `make test-local`; Windows AMD64/ARM64 cross-builds; `go vet ./...`; `go mod tidy -diff`; `make build`; version and diff checks. No provider/private-file fault injection was claimed.
+
 ## Version 0.81.0 exact recovery restart and file cleanup — 2026-08-31
 
 The opt-in `test-production-recovery-restart` gate passed against Docker PostgreSQL and the exact source-0.79 composition. It issued a real form/session, began recovery through the managed-local provider, read the protected `0600` file as the simulated operator, reconstructed every adapter, completed recovery, verified file absence and SUCCESS ledger closure, accepted the new password and denied the old. Live dependency outage/supervisor recovery remains C3B2B2.

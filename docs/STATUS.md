@@ -1,12 +1,12 @@
 # Current project status
 
 **As of:** 2026-08-31
-**Source version:** `0.81.0`
+**Source version:** `0.82.0`
 **Implementation baseline:** deterministic scanning/policy, enforced cryptographic-use inventory and source gate, authenticated discovery lifecycle, governed webhook-secret activation/revocation plus concrete Vault KV v2 custody, imported-key AWS KMS GitHub App signer contract, signed image admission, exact enrollment projection, normal mTLS traffic, live CSI renewal, locally qualified API/broker client-certificate revocation, API/PostgreSQL outage recovery, collector-broker process recovery, two-replica rolling identity replacement, and authorized evaluation signer recovery
-**Current development edge:** `PQC-043C2A2C2B2C3B2B1` locally qualifies exact graph restart and private-file cleanup
-**Immediate next slice:** build `PQC-043C2A2C2B2C3B2B2`, live dependency outage and supervisor recovery
+**Current development edge:** `PQC-043C2A2C2B2C3B2B2A` locally qualifies live PostgreSQL outage and supervisor readiness recovery
+**Immediate next slice:** build `PQC-043C2A2C2B2C3B2B2B`, controlled provider/private-file failure recovery
 
-This file is the canonical plain-language status summary. See [Project charter](PROJECT_CHARTER.md), [Current Architecture V116](CURRENT_ARCHITECTURE_V116.html), [Production Identity and Privileged Access](PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md), [Administration Architecture](ADMINISTRATION_ARCHITECTURE.md), [Administration UX Task Catalog](ADMIN_UX_TASK_CATALOG.md), [Local Identity Operations](LOCAL_IDENTITY_OPERATIONS.md), [Detailed Frontend Architecture](PQCSCAN_FRONTEND_ARCHITECTURE.html), [Cryptographic agility](CRYPTO_AGILITY.md), and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html). V3 through V115 remain historical snapshots.
+This file is the canonical plain-language status summary. See [Project charter](PROJECT_CHARTER.md), [Current Architecture V117](CURRENT_ARCHITECTURE_V117.html), [Production Identity and Privileged Access](PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md), [Administration Architecture](ADMINISTRATION_ARCHITECTURE.md), [Administration UX Task Catalog](ADMIN_UX_TASK_CATALOG.md), [Local Identity Operations](LOCAL_IDENTITY_OPERATIONS.md), [Detailed Frontend Architecture](PQCSCAN_FRONTEND_ARCHITECTURE.html), [Cryptographic agility](CRYPTO_AGILITY.md), and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html). V3 through V116 remain historical snapshots.
 
 ## Built and tested
 
@@ -79,6 +79,7 @@ This file is the canonical plain-language status summary. See [Project charter](
 - `PQC-043C2A2C2B2C3B1`, ADR 0148 and source 0.79.0 build one exact recovery runtime composition seam over the real durable store, managed-local provider, private file handoff, coordinator/workflow, supervisor, issuer, session authorizer, handler and isolated private mux. Public-user binding fails. It opens no listener and has no browser/outage qualification.
 - `PQC-043C2A2C2B2C3B2A`, ADR 0149 and source 0.80.0 locally qualify real Chrome form transport over disposable private TLS: begin/completion succeed with browser Origin/cookies/media, replay fails and a separate public listener returns 404. The terminal workflow is a production-class test double; exact composed restart/file/dependency recovery remains absent.
 - `PQC-043C2A2C2B2C3B2B1`, ADR 0150 and source 0.81.0 locally qualify the exact composed graph across begin, full reconstruction, completion, private-file deletion, SUCCESS closure and old/new password behavior using real PostgreSQL and managed-local provider state. Live dependency outage recovery remains absent.
+- `PQC-043C2A2C2B2C3B2B2A`, ADR 0151 and source 0.82.0 locally qualify the exact composed supervisor through live Docker PostgreSQL stop/start. The probe stays alive, readiness closes and restores without restart, and status/output remain identifier/secret-free. Provider/file fault recovery remains absent.
 - Continuous-discovery authentication/normalization contracts, deterministic `NEW`/`CHANGED`/`UNCHANGED` reconciliation, immutable forced-RLS observations, and atomic immutable `PENDING` intents for `NEW`/`CHANGED`.
 - Append-only governed dispatch configuration, exact repository mapping, current asset/owner and active compatible policy resolution, immutable job/outcome transactions, SHA3-384 duplicate identity, fixed closed rejection, forced RLS, and cloud-free plus Docker-local test coverage.
 - Provider-neutral HTTP ingress with strict GitHub HMAC-SHA-256 authentication, installation/repository mapping, bounded bodies/concurrency, authenticated-only rate quotas, fixed responses, secret-safe counters, and adversarial tests.
@@ -134,7 +135,7 @@ Continuous discovery and the evaluation OIDC/BFF dashboard remain locally qualif
 
 ## Next three development slices
 
-1. `PQC-043C2A2C2B2C3B2B2`: qualify live PostgreSQL/provider/file outage and supervisor recovery.
+1. `PQC-043C2A2C2B2C3B2B2B`: qualify controlled provider/private-file failure recovery.
 2. `PQC-043C2A2C2`: complete private BFF composition and disposable production-profile browser qualification.
 3. `PQC-043C2A3`: staged identity proof and atomic production activation.
 
