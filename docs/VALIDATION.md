@@ -2,7 +2,7 @@
 
 ## Version 0.74.0 recovery issuance coordinator — 2026-08-30
 
-Race-enabled coordinator tests pass activation-commit crash recovery and cancel/delete/EXPIRED closure. Capability digest persistence and platform/governance/vet/build checks pass. Concrete adapters/polling remain unbuilt.
+Race-enabled coordinator tests pass activation-commit crash recovery, cancel/delete/EXPIRED closure and orphan polling. Focused PostgreSQL tests pass digest/outcome persistence, bounded expired open listing and exact managed-local status/cancel. Platform/governance/vet/build checks pass. Long-running supervision remains unbuilt.
 
 ## Version 0.73.0 recovery issuance cleanup state — 2026-08-30
 

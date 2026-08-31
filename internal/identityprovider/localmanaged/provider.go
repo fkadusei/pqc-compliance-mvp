@@ -143,6 +143,19 @@ func (provider *Provider) CompleteRecovery(ctx context.Context, request Recovery
 		})
 }
 
+func (provider *Provider) RecoveryStatus(ctx context.Context, request RecoveryStatusRequest) (RecoveryActivationStatus, error) {
+	if provider == nil || provider.store == nil {
+		return RecoveryConflict, ErrUnavailable
+	}
+	return provider.store.ManagedRecoveryStatus(ctx, request)
+}
+func (provider *Provider) CancelRecovery(ctx context.Context, request RecoveryCancellationRequest) error {
+	if provider == nil || provider.store == nil {
+		return ErrUnavailable
+	}
+	return provider.store.CancelManagedRecovery(ctx, request)
+}
+
 func managedAuthenticationResult(principal Principal, authenticatedAt time.Time) (AuthenticationResult, error) {
 	if ValidatePrincipal(principal) != nil || principal.State != AccountActive {
 		return AuthenticationResult{}, webaccess.ErrUnauthenticated

@@ -831,3 +831,77 @@ func insertManagedRecoveryReceipt(ctx context.Context, tx *sql.Tx, organizationI
 	}
 	return err
 }
+
+func (s *Store) ManagedRecoveryStatus(ctx context.Context, request localmanaged.RecoveryStatusRequest) (localmanaged.RecoveryActivationStatus, error) {
+	if validateOrganizationID(request.OrganizationID) != nil || localmanaged.ValidateAccountID(request.AccountID) != nil || localmanaged.ValidateAccountID(request.RequestID) != nil || localmanaged.ValidateSourceDigest(request.CapabilityDigest) != nil {
+		return localmanaged.RecoveryConflict, localmanaged.ErrInvalidContract
+	}
+	status := localmanaged.RecoveryNotActive
+	err := s.withTenantTx(ctx, request.OrganizationID, sql.LevelReadCommitted, func(tx *sql.Tx) error {
+		var target, state, digest string
+		err := tx.QueryRowContext(ctx, `SELECT r.target_account_id,a.state,coalesce(a.recovery_digest,'') FROM web_production_local_recovery_receipts r
+			JOIN web_production_local_accounts a ON a.organization_id=r.organization_id AND a.account_id=r.target_account_id
+			WHERE r.organization_id=$1 AND r.request_id=$2 AND r.action='RECOVERY_BEGIN'`, request.OrganizationID, request.RequestID).Scan(&target, &state, &digest)
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if target != request.AccountID {
+			status = localmanaged.RecoveryConflict
+			return nil
+		}
+		if state == string(localmanaged.AccountRecoveryPending) {
+			if digest == request.CapabilityDigest {
+				status = localmanaged.RecoveryExact
+			} else {
+				status = localmanaged.RecoveryConflict
+			}
+		}
+		return nil
+	})
+	return status, err
+}
+
+func (s *Store) CancelManagedRecovery(ctx context.Context, request localmanaged.RecoveryCancellationRequest) error {
+	if request.RequestedAt.IsZero() || request.RequestedAt.Location() != time.UTC {
+		return localmanaged.ErrInvalidContract
+	}
+	return s.withTenantTx(ctx, request.OrganizationID, sql.LevelSerializable, func(tx *sql.Tx) error {
+		var state, digest, returnState string
+		var credential, lifecycle, revocation uint64
+		err := tx.QueryRowContext(ctx, `SELECT a.state,coalesce(a.recovery_digest,''),coalesce(a.recovery_return_state,''),a.credential_version,a.lifecycle_version,p.revocation_version
+			FROM web_production_local_accounts a JOIN web_production_local_principals p ON p.organization_id=a.organization_id AND p.account_id=a.account_id
+			WHERE a.organization_id=$1 AND a.account_id=$2 FOR UPDATE OF a,p`, request.OrganizationID, request.AccountID).Scan(&state, &digest, &returnState, &credential, &lifecycle, &revocation)
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if state != string(localmanaged.AccountRecoveryPending) {
+			return nil
+		}
+		if digest != request.CapabilityDigest || (returnState != string(localmanaged.AccountActive) && returnState != string(localmanaged.AccountDisabled)) {
+			return webaccess.ErrConflict
+		}
+		res, err := tx.ExecContext(ctx, `UPDATE web_production_local_accounts SET state=$3,recovery_profile=NULL,recovery_purpose=NULL,recovery_digest=NULL,
+			recovery_expires_at=NULL,recovery_failures=0,recovery_return_state=NULL,credential_version=credential_version+1,lifecycle_version=lifecycle_version+1,updated_at=$4
+			WHERE organization_id=$1 AND account_id=$2`, request.OrganizationID, request.AccountID, returnState, request.RequestedAt)
+		if err != nil {
+			return err
+		}
+		if err = requireOneRow(res, "cancel managed recovery"); err != nil {
+			return err
+		}
+		res, err = tx.ExecContext(ctx, `UPDATE web_production_local_principals SET revocation_version=revocation_version+1 WHERE organization_id=$1 AND account_id=$2`, request.OrganizationID, request.AccountID)
+		if err != nil {
+			return err
+		}
+		if err = requireOneRow(res, "cancel managed recovery revocation"); err != nil {
+			return err
+		}
+		return insertAudit(ctx, tx, request.OrganizationID, "system", "recovery-reconciler", "production_local_identity.recovery_cancelled", "production_local_identity", request.AccountID, map[string]any{"state": returnState, "credential_version": credential + 1, "lifecycle_version": lifecycle + 1, "revocation_version": revocation + 1})
+	})
+}

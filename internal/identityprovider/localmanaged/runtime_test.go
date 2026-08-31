@@ -44,6 +44,12 @@ func (runtimeTestStore) CompleteManagedRecovery(context.Context, RecoveryComplet
 func (runtimeTestStore) LookupManagedRecoveryCompletion(context.Context, RecoveryCompletionRequest) (LifecycleResult, bool, error) {
 	return LifecycleResult{}, false, errors.New("unused")
 }
+func (runtimeTestStore) ManagedRecoveryStatus(context.Context, RecoveryStatusRequest) (RecoveryActivationStatus, error) {
+	return RecoveryNotActive, errors.New("unused")
+}
+func (runtimeTestStore) CancelManagedRecovery(context.Context, RecoveryCancellationRequest) error {
+	return errors.New("unused")
+}
 
 func runtimeFixture(t *testing.T) (RuntimeConfig, []byte) {
 	t.Helper()

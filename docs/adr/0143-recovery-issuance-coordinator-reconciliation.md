@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted and implemented for `PQC-043C2A2C2B2B2A` with source 0.74.0. Coordinator and activation-status reconciliation contracts are built/cloud-free tested; concrete provider adapter and open-record polling remain next.
+Accepted and implemented for `PQC-043C2A2C2B2B2` with source 0.74.0. Coordinator, concrete managed-local activation status/cancel, PostgreSQL ledger/open listing and one-cycle reconciliation are built and tested; long-running supervision remains next.
 
 ## Decision
 
@@ -10,4 +10,4 @@ The ledger stores only the purpose-labelled capability digest. Coordinator order
 
 ## Consequences
 
-The provider adapter must implement exact status/cancel and the PostgreSQL ledger adapter must list open records before handlers ship.
+A supervised bounded retry/backoff loop and handler lifecycle integration remain before handlers ship.

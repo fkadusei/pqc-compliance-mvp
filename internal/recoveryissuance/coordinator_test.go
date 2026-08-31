@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"github.com/example/pqcscan/internal/webaccess"
+	"strings"
 	"testing"
 	"time"
 )
@@ -91,5 +92,24 @@ func TestCoordinatorExpiryCancelsDeletesAndCloses(t *testing.T) {
 	}
 	if ledger.current.State != Closed || ledger.current.Outcome != OutcomeExpired || handoff.exists || !activator.cancelled {
 		t.Fatal("expired activation was not safely closed")
+	}
+}
+
+type fakeOpenSource struct{ records []OpenRecord }
+
+func (f fakeOpenSource) ListOpenRecoveryIssuances(context.Context, string, time.Time, int) ([]OpenRecord, error) {
+	return f.records, nil
+}
+func TestReconcilerPollsAndClosesOrphanedAuthorization(t *testing.T) {
+	ledger := &fakeLedger{current: Record{SchemaVersion: SchemaVersion, OrganizationID: "org", RequestID: "orphan", AccountID: "acct", CapabilityDigest: strings.Repeat("d", 96), State: Authorized, Version: 1}}
+	handoff := &fakeHandoff{}
+	activator := &fakeActivator{status: ActivationNotActive}
+	c, _ := NewCoordinator(ledger, handoff, activator)
+	r := Reconciler{Coordinator: c, Source: fakeOpenSource{records: []OpenRecord{{Record: ledger.current}}}, OrganizationID: "org", Limit: 10}
+	if err := r.RunOnce(context.Background(), time.Now().UTC()); err != nil {
+		t.Fatal(err)
+	}
+	if ledger.current.State != Closed || ledger.current.Outcome != OutcomeFailed {
+		t.Fatal("orphan was not closed")
 	}
 }

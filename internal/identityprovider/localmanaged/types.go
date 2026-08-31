@@ -255,6 +255,22 @@ type Store interface {
 	CompleteManagedRecovery(context.Context, RecoveryCompletionRequest, VerifierRecord,
 		func(context.Context, VerifierRecord) (bool, error)) (LifecycleResult, error)
 	LookupManagedRecoveryCompletion(context.Context, RecoveryCompletionRequest) (LifecycleResult, bool, error)
+	ManagedRecoveryStatus(context.Context, RecoveryStatusRequest) (RecoveryActivationStatus, error)
+	CancelManagedRecovery(context.Context, RecoveryCancellationRequest) error
+}
+
+type RecoveryActivationStatus string
+
+const (
+	RecoveryNotActive RecoveryActivationStatus = "NOT_ACTIVE"
+	RecoveryExact     RecoveryActivationStatus = "EXACT"
+	RecoveryConflict  RecoveryActivationStatus = "CONFLICT"
+)
+
+type RecoveryStatusRequest struct{ OrganizationID, RequestID, AccountID, CapabilityDigest string }
+type RecoveryCancellationRequest struct {
+	RecoveryStatusRequest
+	RequestedAt time.Time
 }
 
 type LifecycleAction string
