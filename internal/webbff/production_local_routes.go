@@ -99,5 +99,56 @@ func ValidateProductionLocalRoutes(routes []ProductionLocalRoute) error {
 	if len(routes) == 6 && routes[0].Plane != identityprofile.PlaneAdministration {
 		return errors.New("production local routes: expanded set is not administration plane")
 	}
+	expected := expectedProductionLocalRoutes(routes[0].Plane)
+	if len(expected) != len(routes) {
+		return errors.New("production local routes: unexpected route set")
+	}
+	for index := range expected {
+		if expected[index] != routes[index] {
+			return errors.New("production local routes: substituted route")
+		}
+	}
 	return nil
+}
+
+func expectedProductionLocalRoutes(plane identityprofile.AccessPlane) []ProductionLocalRoute {
+	private := plane == identityprofile.PlaneAdministration
+	routes := []ProductionLocalRoute{
+		managedRoute(RouteManagedLogin, "/auth/local-managed/login", plane, private, false, false, true, false, HandoffNone),
+		managedRoute(RouteManagedPasswordChange, "/auth/local-managed/password", plane, private, true, true, true, true, HandoffNone),
+		managedRoute(RouteManagedRecoveryComplete, "/auth/local-managed/recovery/complete", plane, private, false, false, true, false, HandoffNone),
+	}
+	if private {
+		routes = append(routes,
+			managedRoute(RouteManagedRecoveryBegin, "/admin/local-managed/recovery/begin", plane, true, true, true, true, true, HandoffPrivateOneTimeFile),
+			managedRoute(RouteManagedDisable, "/admin/local-managed/accounts/disable", plane, true, true, true, true, true, HandoffNone),
+			managedRoute(RouteManagedRemove, "/admin/local-managed/accounts/remove", plane, true, true, true, true, true, HandoffNone))
+	}
+	return routes
+}
+
+// NewPrivateProductionRecoveryMux returns an isolated mux containing only the
+// two recovery handlers from the exact private administration route set. A
+// caller mounts the completed child as one unit, avoiding partial registration.
+func NewPrivateProductionRecoveryMux(routes []ProductionLocalRoute, handler *ProductionRecoveryHandler) (http.Handler, error) {
+	if handler == nil || len(routes) != 6 || ValidateProductionLocalRoutes(routes) != nil ||
+		routes[0].Plane != identityprofile.PlaneAdministration {
+		return nil, errors.New("production local routes: private recovery registration denied")
+	}
+	var beginPath, completePath string
+	for _, route := range routes {
+		switch route.ID {
+		case RouteManagedRecoveryBegin:
+			beginPath = route.Path
+		case RouteManagedRecoveryComplete:
+			completePath = route.Path
+		}
+	}
+	if beginPath == "" || completePath == "" {
+		return nil, errors.New("production local routes: recovery routes unavailable")
+	}
+	mux := http.NewServeMux()
+	mux.Handle(beginPath, handler)
+	mux.Handle(completePath, handler)
+	return mux, nil
 }

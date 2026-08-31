@@ -11,45 +11,19 @@ import (
 	"time"
 
 	"github.com/example/pqcscan/internal/identityprovider/localmanaged"
+	"github.com/example/pqcscan/internal/recoveryform"
 	"github.com/example/pqcscan/internal/recoveryissuance"
 	"github.com/example/pqcscan/internal/webaccess"
 )
 
-const ProductionRecoveryHandlerSchemaVersion = "1.0.0"
+const ProductionRecoveryHandlerSchemaVersion = recoveryform.SchemaVersion
 
-type RecoveryBeginFormIntent struct {
-	SchemaVersion                  string
-	RequestID                      string
-	OrganizationID                 string
-	SessionKey                     webaccess.CorrelationDigest
-	ExpectedActorCredentialVersion uint64
-	ExpectedActorLifecycleVersion  uint64
-	ExpectedActorRevocationVersion uint64
-	TargetAccountID                string
-	ExpectedTargetLifecycleVersion uint64
-	RequestedAt                    time.Time
-	ExpiresAt                      time.Time
-}
-
-type RecoveryCompleteFormIntent struct {
-	SchemaVersion             string
-	RecoveryRequestID         string
-	CompletionRequestID       string
-	OrganizationID            string
-	AccountID                 string
-	Username                  string
-	ExpectedCredentialVersion uint64
-	ExpectedLifecycleVersion  uint64
-	ExpectedRevocationVersion uint64
-	RequestedAt               time.Time
-	ExpiresAt                 time.Time
-}
-
-type RecoveryFormAuthority interface {
-	Descriptor() webaccess.AdapterDescriptor
-	ConsumeRecoveryBegin(context.Context, webaccess.OpaqueValue, webaccess.OpaqueValue, time.Time) (RecoveryBeginFormIntent, error)
-	ConsumeRecoveryComplete(context.Context, webaccess.OpaqueValue, webaccess.OpaqueValue, time.Time) (RecoveryCompleteFormIntent, error)
-}
+type RecoveryBeginFormIntent = recoveryform.BeginIntent
+type RecoveryCompleteFormIntent = recoveryform.CompleteIntent
+type RecoveryBeginFormRecord = recoveryform.BeginRecord
+type RecoveryCompleteFormRecord = recoveryform.CompleteRecord
+type RecoveryFormAuthority = recoveryform.Authority
+type RecoveryFormWriter = recoveryform.Writer
 
 type RecoverySessionRequest struct {
 	Session         webaccess.OpaqueValue
@@ -170,7 +144,7 @@ func (handler *ProductionRecoveryHandler) begin(writer http.ResponseWriter, requ
 		return
 	}
 	actor, err := handler.sessions.AuthorizeRecoveryBegin(request.Context(), RecoverySessionRequest{Session: session, CSRF: csrf,
-		CurrentPassword: currentPassword, SourceDigest: sourceDigest, RequestedAt: intent.RequestedAt})
+		CurrentPassword: currentPassword, SourceDigest: sourceDigest, RequestedAt: handler.canonicalNow()})
 	if err != nil || validateRecoveryActor(actor, intent) != nil {
 		writeError(writer, http.StatusUnauthorized, "authentication_failed")
 		return
@@ -295,32 +269,25 @@ func validateRecoveryActor(actor RecoveryActor, intent RecoveryBeginFormIntent) 
 }
 
 func validateRecoveryBeginIntent(intent RecoveryBeginFormIntent, organizationID string, now time.Time) error {
-	if intent.SchemaVersion != ProductionRecoveryHandlerSchemaVersion || intent.OrganizationID != organizationID ||
-		intent.SessionKey.Purpose != webaccess.PurposeSession || webaccess.ValidateCorrelationDigest(intent.SessionKey) != nil ||
-		len(intent.RequestID) > 96 || localmanaged.ValidateAccountID(intent.RequestID) != nil ||
-		localmanaged.ValidateAccountID(intent.TargetAccountID) != nil || intent.ExpectedActorCredentialVersion == 0 ||
-		intent.ExpectedActorLifecycleVersion == 0 || intent.ExpectedActorRevocationVersion == 0 ||
-		intent.ExpectedTargetLifecycleVersion == 0 || !validRecoveryFormTime(intent.RequestedAt, intent.ExpiresAt, now) {
+	if intent.OrganizationID != organizationID || recoveryform.ValidateBeginIntent(intent, now) != nil {
 		return webaccess.ErrInvalidContract
 	}
 	return nil
+}
+
+func ValidateRecoveryBeginFormRecord(record RecoveryBeginFormRecord) error {
+	return recoveryform.ValidateBeginRecord(record)
 }
 
 func validateRecoveryCompleteIntent(intent RecoveryCompleteFormIntent, organizationID string, now time.Time) error {
-	want, requestErr := recoveryissuance.CompletionRequestID(intent.RecoveryRequestID)
-	username, usernameErr := localmanaged.NormalizeUsername(intent.Username)
-	if intent.SchemaVersion != ProductionRecoveryHandlerSchemaVersion || intent.OrganizationID != organizationID || requestErr != nil ||
-		intent.CompletionRequestID != want || localmanaged.ValidateAccountID(intent.AccountID) != nil || usernameErr != nil ||
-		username != intent.Username || intent.ExpectedCredentialVersion == 0 || intent.ExpectedLifecycleVersion == 0 ||
-		intent.ExpectedRevocationVersion == 0 || !validRecoveryFormTime(intent.RequestedAt, intent.ExpiresAt, now) {
+	if intent.OrganizationID != organizationID || recoveryform.ValidateCompleteIntent(intent, now) != nil {
 		return webaccess.ErrInvalidContract
 	}
 	return nil
 }
 
-func validRecoveryFormTime(requestedAt, expiresAt, now time.Time) bool {
-	return !requestedAt.IsZero() && requestedAt.Location() == time.UTC && !expiresAt.IsZero() && expiresAt.Location() == time.UTC &&
-		expiresAt.After(requestedAt) && expiresAt.Sub(requestedAt) <= 10*time.Minute && !now.Before(requestedAt) && now.Before(expiresAt)
+func ValidateRecoveryCompleteFormRecord(record RecoveryCompleteFormRecord) error {
+	return recoveryform.ValidateCompleteRecord(record)
 }
 
 func managedRecoverySource(remoteAddress string) (string, error) {

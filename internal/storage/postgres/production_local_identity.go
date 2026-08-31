@@ -169,6 +169,22 @@ func (s *Store) ResolveManagedSession(ctx context.Context, organizationID, subje
 		Roles: append([]webaccess.Role(nil), principal.Roles...), RevocationVersion: principal.RevocationVersion}, nil
 }
 
+func (s *Store) ResolveManagedRecoveryActor(ctx context.Context, organizationID, subject string) (localmanaged.Principal, error) {
+	if validateOrganizationID(organizationID) != nil || subject == "" {
+		return localmanaged.Principal{}, webaccess.ErrInvalidContract
+	}
+	var principal localmanaged.Principal
+	err := s.withTenantTx(ctx, organizationID, sql.LevelReadCommitted, func(tx *sql.Tx) error {
+		loaded, _, err := loadManagedPrincipalBySubject(ctx, tx, organizationID, subject)
+		principal = loaded
+		return err
+	})
+	if err != nil || localmanaged.ValidatePrincipal(principal) != nil {
+		return localmanaged.Principal{}, webaccess.ErrUnauthenticated
+	}
+	return principal.DefensiveCopy(), nil
+}
+
 func (s *Store) ValidateManagedSession(ctx context.Context, authority webaccess.CustodyAuthority, reference webaccess.CustodyReference) error {
 	accountID := strings.TrimPrefix(reference.Value, "production-local-account:")
 	if accountID == reference.Value || localmanaged.ValidateAccountID(accountID) != nil || authority.OrganizationID == "" {

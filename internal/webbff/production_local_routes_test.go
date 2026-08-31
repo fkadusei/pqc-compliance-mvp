@@ -1,6 +1,8 @@
 package webbff
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"github.com/example/pqcscan/internal/identityprofile"
@@ -14,6 +16,42 @@ func managedBinding(plane identityprofile.AccessPlane) identityprofile.PlaneBind
 	return identityprofile.PlaneBinding{Plane: plane, Profile: identityprofile.Contract{SchemaVersion: identityprofile.SchemaVersion,
 		Deployment: deployment, PrimaryIdentity: identityprofile.IdentityLocalManaged, MFA: identityprofile.MFANone,
 		Assurance: identityprofile.AssuranceBaseline, Activation: identityprofile.ActivationProductionActive}}
+}
+
+func TestPrivateProductionRecoveryRegistrationRequiresExactAdministrationSet(t *testing.T) {
+	harness := newRecoveryHandlerHarness(t)
+	adminRoutes, _ := ProductionLocalRoutes(managedBinding(identityprofile.PlaneAdministration))
+	mux, err := NewPrivateProductionRecoveryMux(adminRoutes, harness.handler)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response := httptest.NewRecorder()
+	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "https://admin.example.test/admin/local-managed/recovery/begin", nil))
+	if response.Code == http.StatusNotFound {
+		t.Fatal("private recovery route was not registered")
+	}
+	unknown := httptest.NewRecorder()
+	mux.ServeHTTP(unknown, httptest.NewRequest(http.MethodPost, "https://admin.example.test/admin/local-managed/accounts/remove", nil))
+	if unknown.Code != http.StatusNotFound {
+		t.Fatalf("unrequested administration route registered: %d", unknown.Code)
+	}
+	userRoutes, _ := ProductionLocalRoutes(managedBinding(identityprofile.PlaneUser))
+	if _, err := NewPrivateProductionRecoveryMux(userRoutes, harness.handler); err == nil {
+		t.Fatal("public user-plane route set accepted")
+	}
+	substituted := append([]ProductionLocalRoute(nil), adminRoutes...)
+	substituted[3].Path = "/admin/substituted/recovery"
+	if ValidateProductionLocalRoutes(substituted) == nil {
+		t.Fatal("substituted recovery route accepted")
+	}
+	if _, err := NewPrivateProductionRecoveryMux(substituted, harness.handler); err == nil {
+		t.Fatal("substituted recovery route accepted")
+	}
+	reordered := append([]ProductionLocalRoute(nil), adminRoutes...)
+	reordered[3], reordered[4] = reordered[4], reordered[3]
+	if ValidateProductionLocalRoutes(reordered) == nil {
+		t.Fatal("reordered route authority accepted")
+	}
 }
 
 func TestProductionLocalAdministrationRoutesArePrivateAndControlBound(t *testing.T) {

@@ -1,12 +1,12 @@
 # Current project status
 
 **As of:** 2026-08-31
-**Source version:** `0.76.0`
+**Source version:** `0.77.0`
 **Implementation baseline:** deterministic scanning/policy, enforced cryptographic-use inventory and source gate, authenticated discovery lifecycle, governed webhook-secret activation/revocation plus concrete Vault KV v2 custody, imported-key AWS KMS GitHub App signer contract, signed image admission, exact enrollment projection, normal mTLS traffic, live CSI renewal, locally qualified API/broker client-certificate revocation, API/PostgreSQL outage recovery, collector-broker process recovery, two-replica rolling identity replacement, and authorized evaluation signer recovery
-**Current development edge:** `PQC-043C2A2C2B2C1` builds the closed private recovery handler and coordinator workflow contract
-**Immediate next slice:** build `PQC-043C2A2C2B2C2`, durable production recovery adapters and private registration
+**Current development edge:** `PQC-043C2A2C2B2C2` builds durable production recovery adapters and exact private registration
+**Immediate next slice:** build `PQC-043C2A2C2B2C3`, disposable private-browser recovery composition
 
-This file is the canonical plain-language status summary. See [Project charter](PROJECT_CHARTER.md), [Current Architecture V111](CURRENT_ARCHITECTURE_V111.html), [Production Identity and Privileged Access](PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md), [Administration Architecture](ADMINISTRATION_ARCHITECTURE.md), [Administration UX Task Catalog](ADMIN_UX_TASK_CATALOG.md), [Local Identity Operations](LOCAL_IDENTITY_OPERATIONS.md), [Detailed Frontend Architecture](PQCSCAN_FRONTEND_ARCHITECTURE.html), [Cryptographic agility](CRYPTO_AGILITY.md), and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html). V3 through V110 remain historical snapshots.
+This file is the canonical plain-language status summary. See [Project charter](PROJECT_CHARTER.md), [Current Architecture V112](CURRENT_ARCHITECTURE_V112.html), [Production Identity and Privileged Access](PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md), [Administration Architecture](ADMINISTRATION_ARCHITECTURE.md), [Administration UX Task Catalog](ADMIN_UX_TASK_CATALOG.md), [Local Identity Operations](LOCAL_IDENTITY_OPERATIONS.md), [Detailed Frontend Architecture](PQCSCAN_FRONTEND_ARCHITECTURE.html), [Cryptographic agility](CRYPTO_AGILITY.md), and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html). V3 through V111 remain historical snapshots.
 
 ## Built and tested
 
@@ -74,6 +74,7 @@ This file is the canonical plain-language status summary. See [Project charter](
 - `PQC-043C2A2C2B2B1`, ADR 0142, migration 039 and source 0.73.0 add CLEANUP_REQUIRED. Authorized/published/activated failure or expiry must pass cleanup and verified deletion before CLOSED; direct terminal skips fail. Coordinator/reconciliation remains absent.
 - `PQC-043C2A2C2B2B2C`, ADR 0144 and source 0.75.0 add supervised recovery reconciliation around the digest-only coordinator and concrete adapters. The first cycle is immediate; cycles never overlap; success resets bounded polling and is the only readiness-open transition; repeated dependency failures close readiness and retry indefinitely with capped exponential backoff; cancellation has reviewed grace/abort bounds. Status and events contain no tenant/account/request/path/capability/provider detail or raw errors. Private handlers/listener and live outage qualification remain absent.
 - `PQC-043C2A2C2B2C1`, ADR 0145 and source 0.76.0 build the private recovery handler/workflow contract. Two fixed POST-only routes enforce production-class form/session authority, exact managed-local session selection, Origin/media/cookie/body/field limits, CSRF/current-password step-up, server-authored actor/target/request/version authority, bounded concurrency, generic failures and empty success. Completion marks retrieval and deletes/closes only after exact provider success. No route is registered; durable form/session/authority adapters and browser/PostgreSQL qualification remain absent.
+- `PQC-043C2A2C2B2C2`, ADR 0146, migrations 042/043 and source 0.77.0 build durable production recovery dependencies. Forced-RLS tables retain only form/binding digests and safe exact peer/target/version authority; exact replay, changed conflict, bounded active rows, atomic consumption and trigger-enforced no-reopen pass disposable PostgreSQL. The real managed-local adapter reloads session/role/account/custody/CSRF and proves current password. Exact private registration rejects user/evaluation/partial/reordered/substituted route sets. No form issuer, complete runtime graph or deployable private listener exists.
 - Continuous-discovery authentication/normalization contracts, deterministic `NEW`/`CHANGED`/`UNCHANGED` reconciliation, immutable forced-RLS observations, and atomic immutable `PENDING` intents for `NEW`/`CHANGED`.
 - Append-only governed dispatch configuration, exact repository mapping, current asset/owner and active compatible policy resolution, immutable job/outcome transactions, SHA3-384 duplicate identity, fixed closed rejection, forced RLS, and cloud-free plus Docker-local test coverage.
 - Provider-neutral HTTP ingress with strict GitHub HMAC-SHA-256 authentication, installation/repository mapping, bounded bodies/concurrency, authenticated-only rate quotas, fixed responses, secret-safe counters, and adversarial tests.
@@ -125,11 +126,11 @@ This file is the canonical plain-language status summary. See [Project charter](
 
 ## Active architecture gap
 
-Continuous discovery and the evaluation OIDC/BFF dashboard remain locally qualified. Production-managed local identity now has a complete provider/PostgreSQL lifecycle, strict runtime/blocklist composition, private file/digest custody, supervised reconciliation and a closed private handler/workflow contract. It still has no durable production form/session/authority adapters, registered production route, disposable browser qualification, application activation or deployable private listener. Those boundaries, external adapters, optional MFA and break glass remain open before production identity administration and privileged mutations.
+Continuous discovery and the evaluation OIDC/BFF dashboard remain locally qualified. Production-managed local identity now has a complete provider/PostgreSQL lifecycle, strict runtime/blocklist composition, private file/digest custody, supervised reconciliation, closed handlers, durable form/authority and exact session/private-registration adapters. It still has no form-issuance pages, complete runtime graph, disposable private-browser qualification, application activation or deployable private listener. Those boundaries, external adapters, optional MFA and break glass remain open before production identity administration and privileged mutations.
 
 ## Next three development slices
 
-1. `PQC-043C2A2C2B2C2`: durable forced-RLS recovery form/authority plus exact managed-local session-step-up adapters and private registration.
+1. `PQC-043C2A2C2B2C3`: issue real forms, compose the private runtime and qualify browser/restart/file/dependency behavior.
 2. `PQC-043C2A2C2`: complete private BFF composition and disposable production-profile browser qualification.
 3. `PQC-043C2A3`: staged identity proof and atomic production activation.
 

@@ -112,6 +112,34 @@ func (s *Store) ListOpenRecoveryIssuances(ctx context.Context, organizationID st
 	return values, err
 }
 
+func (s *Store) GetRecoveryIssuance(ctx context.Context, organizationID, requestID string) (recoveryissuance.Record, error) {
+	if validateOrganizationID(organizationID) != nil || localRecoveryRequestID(requestID) != nil {
+		return recoveryissuance.Record{}, ErrInvalidInput
+	}
+	var record recoveryissuance.Record
+	err := s.withTenantTx(ctx, organizationID, sql.LevelReadCommitted, func(tx *sql.Tx) error {
+		var outcome sql.NullString
+		err := tx.QueryRowContext(ctx, `SELECT schema_version,organization_id,request_id,account_id,state,version,outcome,capability_digest
+			FROM recovery_issuances WHERE organization_id=$1 AND request_id=$2`, organizationID, requestID).
+			Scan(&record.SchemaVersion, &record.OrganizationID, &record.RequestID, &record.AccountID, &record.State,
+				&record.Version, &outcome, &record.CapabilityDigest)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		if outcome.Valid {
+			record.Outcome = recoveryissuance.Outcome(outcome.String)
+		}
+		if recoveryissuance.ValidateRecord(record) != nil {
+			return ErrConflict
+		}
+		return nil
+	})
+	return record, err
+}
+
 type RecoveryIssuanceLedger struct{ Store *Store }
 
 func (ledger RecoveryIssuanceLedger) Create(ctx context.Context, record recoveryissuance.Record, expires, at time.Time) error {
