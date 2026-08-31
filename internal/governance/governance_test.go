@@ -151,7 +151,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V93.html",
 		"docs/CURRENT_ARCHITECTURE_V94.html",
 		"docs/CURRENT_ARCHITECTURE_V95.html",
-		"docs/CURRENT_ARCHITECTURE_V105.html",
+		"docs/CURRENT_ARCHITECTURE_V106.html",
 		"docs/PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md",
 		"docs/ADMINISTRATION_ARCHITECTURE.md",
 		"docs/ADMIN_UX_TASK_CATALOG.md",
@@ -423,8 +423,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-043C2A2C2B1` builds",
-		"**Immediate next slice:** build `PQC-043C2A2C2B2`",
+		"**Current development edge:** `PQC-043C2A2C2B2A` builds",
+		"**Immediate next slice:** build `PQC-043C2A2C2B2B`",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
@@ -433,9 +433,9 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	openAPI := readFile(t, root, "docs/openapi/dashboard-bff.openapi.json")
 	requireText(t, "docs/openapi/dashboard-bff.openapi.json", openAPI, `"version": "`+version+`"`)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V105.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V105.html", architecture,
-		"PQCScan Current Architecture V105", "Private recovery capability handoff", "PQC-043C2A2C2B1", "PQC-043C2A2C2B2",
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V106.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V106.html", architecture,
+		"PQCScan Current Architecture V106", "Bearer-free recovery issuance ledger", "PQC-043C2A2C2B2A", "PQC-043C2A2C2B2B",
 		"Architecture colors describe implementation status only; they are not RED/YELLOW/GREEN/GRAY cryptographic posture",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
@@ -508,7 +508,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V105.html",
+			"CURRENT_ARCHITECTURE_V106.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -1359,6 +1359,16 @@ func TestPrivateRecoveryCapabilityFileHandoff(t *testing.T) {
 		"error exposed bearer")
 	adr := readFile(t, root, "docs/adr/0140-private-recovery-capability-file-handoff.md")
 	requireText(t, "ADR 0140", adr, "Accepted and implemented", "never returns its bearer to a browser", "PQC-043C2A2C2B2")
+}
+
+func TestRecoveryIssuanceLedger(t *testing.T) {
+	root := repositoryRoot(t)
+	code := readFile(t, root, "internal/recoveryissuance/state.go") + readFile(t, root, "internal/storage/postgres/recovery_issuance.go")
+	migration := readFile(t, root, "internal/storage/postgres/migrations/038_recovery_issuance_lifecycle.sql")
+	requireText(t, "recovery issuance ledger", code+migration, "AUTHORIZED", "FILE_PUBLISHED", "RECOVERY_ACTIVATED",
+		"RETRIEVED", "DELETED", "CLOSED", "OutcomeExpired", "ValidateTransition", "recovery_issuance_events",
+		"FORCE ROW LEVEL SECURITY", "Bearer-free")
+	forbidText(t, "recovery issuance ledger", strings.ToLower(migration), "bearer_value", "capability_body", "file_path")
 }
 
 func TestAdministrationTaskAndAgentGovernanceContract(t *testing.T) {

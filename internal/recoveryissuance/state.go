@@ -1,0 +1,66 @@
+// Package recoveryissuance defines the bearer-free recovery handoff lifecycle.
+package recoveryissuance
+
+import "errors"
+
+const SchemaVersion = "1.0.0"
+
+type Outcome string
+
+const (
+	OutcomeNone    Outcome = ""
+	OutcomeSuccess Outcome = "SUCCESS"
+	OutcomeFailed  Outcome = "FAILED"
+	OutcomeExpired Outcome = "EXPIRED"
+)
+
+type State string
+
+const (
+	Authorized        State = "AUTHORIZED"
+	FilePublished     State = "FILE_PUBLISHED"
+	RecoveryActivated State = "RECOVERY_ACTIVATED"
+	Retrieved         State = "RETRIEVED"
+	Deleted           State = "DELETED"
+	Closed            State = "CLOSED"
+)
+
+type Record struct {
+	SchemaVersion  string
+	OrganizationID string
+	RequestID      string
+	AccountID      string
+	State          State
+	Version        uint64
+	Outcome        Outcome
+}
+
+func ValidateRecord(record Record) error {
+	if record.SchemaVersion != SchemaVersion || record.OrganizationID == "" || record.RequestID == "" ||
+		record.AccountID == "" || record.Version == 0 || !knownState(record.State) ||
+		(record.State == Closed && record.Outcome == OutcomeNone) || (record.State != Closed && record.Outcome != OutcomeNone) {
+		return errors.New("recovery issuance: invalid record")
+	}
+	return nil
+}
+
+func ValidateTransition(current, next Record) error {
+	if ValidateRecord(current) != nil || ValidateRecord(next) != nil || next.SchemaVersion != current.SchemaVersion ||
+		current.OrganizationID == "" || current.RequestID == "" || current.AccountID == "" ||
+		next.OrganizationID != current.OrganizationID || next.RequestID != current.RequestID || next.AccountID != current.AccountID {
+		return errors.New("recovery issuance: invalid authority")
+	}
+	if current == next {
+		return nil
+	}
+	want := map[State]State{Authorized: FilePublished, FilePublished: RecoveryActivated,
+		RecoveryActivated: Retrieved, Retrieved: Deleted, Deleted: Closed}[current.State]
+	if want == "" || next.State != want || next.Version != current.Version+1 {
+		return errors.New("recovery issuance: invalid transition")
+	}
+	return nil
+}
+
+func knownState(state State) bool {
+	return state == Authorized || state == FilePublished || state == RecoveryActivated || state == Retrieved || state == Deleted || state == Closed
+}

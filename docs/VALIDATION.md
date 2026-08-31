@@ -1,5 +1,9 @@
 # Validation Record
 
+## Version 0.72.0 recovery issuance ledger — 2026-08-30
+
+State/unit and disposable PostgreSQL tests pass adjacent/replay/backward closure, forced-RLS current records and six append-only events through successful CLOSED. The ledger is bearer/path free. Governance, platform, vet, tidy, build and diff gates passed. Coordinator/reconciliation remains unbuilt.
+
 ## Version 0.71.0 private recovery capability file handoff — 2026-08-30
 
 `PQC-043C2A2C2B1` and ADR 0140 add exclusive private recovery capability publication and verified deletion. Race-enabled tests pass `0700`/`0600`, exact bearer write, duplicate/traversal/symlink/unsafe-mode denial, deletion and error canaries. Governance, full local/frontend, Windows cross-build, vet, tidy, build/version and diff gates passed. This is built cloud-free custody, not a browser handler or production-qualified delivery.
