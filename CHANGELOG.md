@@ -1,5 +1,7 @@
 # Changelog
 
+- Added `PQC-043C2A2C2B2C3B1`, ADR 0148 and source 0.79.0: one exact production recovery runtime constructor wires the real durable/session/provider/file/coordinator/supervisor/issuer/handler/private-mux graph and rejects public-user authority. It opens no listener; TLS/browser/outage qualification remains next.
+
 - Added `PQC-043C2A2C2B2C3A`, ADR 0147 and source 0.78.0: production recovery begin/completion form issuance returns only opaque browser form/binding values while persisting digests and server-authored tenant/session/account/version/route authority. Runtime/private-browser qualification remains next.
 
 - Added `PQC-043C2A2C2B2C2`, ADR 0146, migrations 042/043 and source 0.77.0: forced-RLS recovery form/authority persistence, exact replay and no-reopen consumption, bounded tenant adapter, real managed-local session/CSRF/current-password authorization, exact private administration route registration and disposable PostgreSQL regression evidence. No browser form issuer, deployable private listener or production qualification is added.

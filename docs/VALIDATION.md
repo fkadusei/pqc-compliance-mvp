@@ -1,5 +1,11 @@
 # Validation Record
 
+## Version 0.79.0 exact production recovery composition — 2026-08-31
+
+`PQC-043C2A2C2B2C3B1` and ADR 0148 add one executable constructor over the already-qualified component contracts. Race tests construct the exact administration graph and deny public-user substitution. The constructor opens no listener and claims no TLS/browser/outage qualification. Full gates are recorded below.
+
+Passed gates: focused composition race test; `make test-governance`; `make test-local`; Windows AMD64/ARM64 cross-builds; `go vet ./...`; `go mod tidy -diff`; `make build`; version and diff checks. No persistence, migration or live-provider behavior changed. Actual private TLS/browser/restart/file/outage qualification remains C3B2.
+
 ## Version 0.78.0 production recovery form issuance — 2026-08-31
 
 `PQC-043C2A2C2B2C3A` and ADR 0147 add bounded server-authored begin/completion form issuance. Race tests pass valid digest records and reject cross-tenant authority while proving the browser presentation contains only opaque form/binding values, fixed actions and expiry. Full gates follow below. No private listener, real browser, process restart or dependency-outage qualification is claimed.
