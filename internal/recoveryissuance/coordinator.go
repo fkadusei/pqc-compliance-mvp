@@ -135,6 +135,20 @@ func (c *Coordinator) Reconcile(ctx context.Context, open OpenRecord, now time.T
 	return nil
 }
 
+// MarkRetrieved records successful provider consumption before deleting the
+// private handoff file and closing the issuance. Exact replay is delegated to
+// the ledger transition contract; no bearer is accepted by this method.
+func (c *Coordinator) MarkRetrieved(ctx context.Context, current Record, now time.Time) error {
+	if current.State != RecoveryActivated || now.IsZero() || now.Location() != time.UTC {
+		return context.Canceled
+	}
+	retrieved := advance(current, Retrieved)
+	if err := c.ledger.Transition(ctx, current, retrieved, now); err != nil {
+		return err
+	}
+	return c.Reconcile(ctx, OpenRecord{Record: retrieved}, now)
+}
+
 func (c *Coordinator) cleanup(ctx context.Context, r Record, out Outcome, now time.Time) error {
 	n := advance(r, CleanupRequired)
 	n.Outcome = out

@@ -1,5 +1,11 @@
 # Validation Record
 
+## Version 0.76.0 private production-local recovery handler contract — 2026-08-31
+
+`PQC-043C2A2C2B2C1` and ADR 0145 add the built/cloud-free handler and coordinator workflow contract. Focused race tests pass server-authored begin and provider-complete-to-retrieval/deletion closure; fixed empty responses; exact managed-local production adapter selection; current-password/session/CSRF/form authority; actor/role/tenant/target/version substitution denial; query/Origin/Fetch-Metadata/media/field/body bounds; one-use replay denial; password-confirmation mismatch; concurrency limits; and bearer/password/raw dependency canaries. The full proportional gates are recorded after final execution below. No production form/session/authority adapter, migration, route registration, private listener, real browser, disposable PostgreSQL lifecycle or production qualification is claimed.
+
+Passed gates: focused `go test -count=1 -race` for `internal/recoveryissuance` and `internal/webbff`; `make test-governance`; `make test-local` including the full uncached Go suite, frontend generated-contract check, type check, 25 frontend tests, authority/dependency boundary check, dashboard/Storybook builds and zero high production dependency vulnerabilities; `make test-platform-builds` for Windows AMD64/ARM64; `go vet ./...`; `go mod tidy -diff`; `make build`; version check; and `git diff --check`. No schema or persistence implementation changed, so PostgreSQL migration/integration gates were not run. No opt-in cloud/live-provider or production qualification gate was run.
+
 ## Version 0.75.0 supervised recovery reconciler — 2026-08-30
 
 `PQC-043C2A2C2B2B2C` and ADR 0144 add the cloud-free supervised runtime around the existing tenant-bound one-cycle reconciler. Race-enabled tests prove immediate startup, exactly one cycle at a time, capped exponential backoff, threshold-based readiness closure, success-only readiness recovery, safe duplicate-serve denial, cancellation and a fixed shutdown-timeout path when an adapter ignores cancellation. Events and status have closed fields and retain no raw errors, tenant/account/request IDs, paths, capabilities or provider content. The proportional repository gates recorded below passed. No handler, listener, live outage drill or production qualification is claimed.

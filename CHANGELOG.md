@@ -1,5 +1,7 @@
 # Changelog
 
+- Added `PQC-043C2A2C2B2C1`, ADR 0145 and source 0.76.0: fixed private POST-only production-local recovery begin/completion handlers, production-class form/session authority seams, exact server-authored actor/target/version/request binding, coordinator-backed publication/activation/retrieval/deletion, generic errors, secret canaries and adversarial concurrency/replay/substitution tests. Durable adapters, registration and browser qualification remain next.
+
 - Added `PQC-043C2A2C2B2B2C`, ADR 0144 and source 0.75.0: immediate single-cycle recovery reconciliation, capped dependency backoff, failure-closed identifier-free readiness, non-overlap, bounded cancellation and repeated failure/recovery tests. No browser handler, listener or new authority is added.
 
 - Added `PQC-043C2A2C2B2B2A`, ADR 0143, migration 040 and source 0.74.0: digest-only recovery coordinator, ordered publication/activation, exact activation-status crash recovery, cancel-before-expiry cleanup and retrieval deletion/closure.

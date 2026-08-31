@@ -171,6 +171,18 @@ func TestConcurrencyCeilingAndCancellationCloseBeforeArgon2(t *testing.T) {
 	}
 }
 
+func TestPasswordConfirmationUsesExactRedactedComparison(t *testing.T) {
+	left, _ := NewPassword([]byte("a confirmed production password 2026"))
+	right, _ := NewPassword([]byte("a confirmed production password 2026"))
+	different, _ := NewPassword([]byte("a different production password 2026"))
+	defer left.Destroy()
+	defer right.Destroy()
+	defer different.Destroy()
+	if !PasswordsEqual(left, right) || PasswordsEqual(left, different) || PasswordsEqual(nil, right) {
+		t.Fatal("password confirmation comparison is not exact")
+	}
+}
+
 func FuzzPasswordConstruction(f *testing.F) {
 	f.Add([]byte("a calm and sufficiently long passphrase"))
 	f.Add([]byte("short"))

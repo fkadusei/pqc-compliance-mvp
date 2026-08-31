@@ -9,10 +9,10 @@ import (
 )
 
 type fakeAuthority struct {
-	request localmanaged.RecoveryProvisionRequest
+	request BeginRequest
 }
 
-func (f fakeAuthority) ResolveRecoveryAuthority(context.Context, string) (localmanaged.RecoveryProvisionRequest, error) {
+func (f fakeAuthority) ResolveRecoveryAuthority(context.Context, string) (BeginRequest, error) {
 	return f.request, nil
 }
 
@@ -35,10 +35,13 @@ func (f *fakeManagedProvider) CancelRecovery(context.Context, localmanaged.Recov
 }
 func TestManagedLocalActivatorBindsAuthorityStatusAndCancellation(t *testing.T) {
 	p := &fakeManagedProvider{status: localmanaged.RecoveryExact}
-	source := fakeAuthority{request: localmanaged.RecoveryProvisionRequest{OrganizationID: "org", TargetAccountID: "acct"}}
+	source := fakeAuthority{request: BeginRequest{SchemaVersion: SchemaVersion, RequestID: "req", OrganizationID: "org",
+		ActorAccountID: "actor", ActorSubject: "subject", ExpectedActorCredentialVersion: 1,
+		ExpectedActorLifecycleVersion: 1, ExpectedActorRevocationVersion: 1, TargetAccountID: "acct",
+		ExpectedTargetLifecycleVersion: 1, RequestedAt: time.Now().UTC()}}
 	a := ManagedLocalActivator{Provider: p, Source: source}
 	_, d, _ := webaccess.IssueCorrelation(webaccess.PurposeLocalRecovery)
-	exp := time.Now().UTC().Add(time.Hour)
+	exp := time.Now().UTC().Add(20 * time.Minute)
 	if err := a.Activate(context.Background(), "req", d, exp); err != nil || p.begun.RequestID != "req" || p.begun.RecoveryDigest != d {
 		t.Fatal("activation authority not bound")
 	}

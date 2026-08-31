@@ -13,7 +13,7 @@ type ManagedLocalProvider interface {
 	CancelRecovery(context.Context, localmanaged.RecoveryCancellationRequest) error
 }
 type RecoveryAuthoritySource interface {
-	ResolveRecoveryAuthority(context.Context, string) (localmanaged.RecoveryProvisionRequest, error)
+	ResolveRecoveryAuthority(context.Context, string) (BeginRequest, error)
 }
 type ManagedLocalActivator struct {
 	Provider ManagedLocalProvider
@@ -21,13 +21,14 @@ type ManagedLocalActivator struct {
 }
 
 func (a ManagedLocalActivator) Activate(ctx context.Context, requestID string, digest webaccess.CorrelationDigest, expires time.Time) error {
-	r, err := a.Source.ResolveRecoveryAuthority(ctx, requestID)
+	authority, err := a.Source.ResolveRecoveryAuthority(ctx, requestID)
 	if err != nil {
 		return err
 	}
-	r.RequestID = requestID
-	r.RecoveryDigest = digest
-	r.RecoveryExpiresAt = expires
+	r, err := authority.provision(digest, expires)
+	if err != nil {
+		return err
+	}
 	_, err = a.Provider.BeginRecovery(ctx, r)
 	return err
 }

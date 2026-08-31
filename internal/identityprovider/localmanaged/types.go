@@ -7,6 +7,7 @@ package localmanaged
 import (
 	"context"
 	"crypto/sha3"
+	"crypto/subtle"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -83,6 +84,13 @@ func (password *Password) Destroy() {
 	}
 	zero(password.value)
 	password.value = nil
+}
+
+func PasswordsEqual(left, right *Password) bool {
+	if left == nil || right == nil || len(left.bytes()) != len(right.bytes()) {
+		return false
+	}
+	return subtle.ConstantTimeCompare(left.bytes(), right.bytes()) == 1
 }
 
 func (*Password) String() string   { return "[REDACTED]" }
