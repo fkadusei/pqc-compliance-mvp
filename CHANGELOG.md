@@ -1,5 +1,7 @@
 # Changelog
 
+- Added `PQC-043C2A2C2B2C3B2B1`, ADR 0150 and source 0.81.0: the exact composed graph passes real PostgreSQL/provider/private-file begin, full composition restart, completion, verified file deletion, SUCCESS ledger closure and old/new password denial/acceptance. Live dependency outage recovery remains next.
+
 - Added `PQC-043C2A2C2B2C3B2A`, ADR 0149 and source 0.80.0: real headless-Chrome qualification of private TLS begin/completion forms, browser Origin/cookies, replay denial, empty success and separate public-listener 404. Restart/file/provider/PostgreSQL recovery remains next.
 
 - Added `PQC-043C2A2C2B2C3B1`, ADR 0148 and source 0.79.0: one exact production recovery runtime constructor wires the real durable/session/provider/file/coordinator/supervisor/issuer/handler/private-mux graph and rejects public-user authority. It opens no listener; TLS/browser/outage qualification remains next.

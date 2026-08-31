@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "PQCScan browser BFF API",
-    "version": "0.80.0",
+    "version": "0.81.0",
     "description": "Bounded same-origin browser contract. Server responses remain authoritative for tenant, roles, posture, coverage, provenance, enterprise context, cryptographic algorithm inventory, typed parameters, evidence comparison, direct relationships and role-scoped administration status."
   },
   "servers": [{"url": "/"}],

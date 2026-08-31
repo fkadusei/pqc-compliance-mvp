@@ -1,5 +1,11 @@
 # Validation Record
 
+## Version 0.81.0 exact recovery restart and file cleanup — 2026-08-31
+
+The opt-in `test-production-recovery-restart` gate passed against Docker PostgreSQL and the exact source-0.79 composition. It issued a real form/session, began recovery through the managed-local provider, read the protected `0600` file as the simulated operator, reconstructed every adapter, completed recovery, verified file absence and SUCCESS ledger closure, accepted the new password and denied the old. Live dependency outage/supervisor recovery remains C3B2B2.
+
+Passed gates: focused exact restart/file test and full serial `make postgres-test`; `make test-governance`; `make test-local`; Windows AMD64/ARM64 cross-builds; `go vet ./...`; `go mod tidy -diff`; `make build`; version and diff checks. No live dependency outage was claimed or run.
+
 ## Version 0.80.0 private recovery browser qualification — 2026-08-31
 
 The opt-in `test-production-recovery-browser` gate launched real Google Chrome against disposable private/public TLS servers. Begin and completion returned empty 204 through actual browser form serialization, replay failed, and the public listener returned 404. The harness uses production-class contracts with fake terminal workflow dependencies; exact PostgreSQL/provider/file composition and restart/outage qualification remain separate C3B2B work.
