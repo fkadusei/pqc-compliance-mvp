@@ -142,6 +142,127 @@ func TestExactRecoveryCompositionSurvivesRestartAndDeletesHandoff(t *testing.T) 
 		RequestedAt: clock.Add(3 * time.Second)}); !errors.Is(err, webaccess.ErrUnauthenticated) {
 		t.Fatalf("old password accepted: %v", err)
 	}
+	qualifyProviderAndFileRecovery(t, ctx, store, provider, handoff, root, organizationID, target.ApplicationSubject, clock.Add(10*time.Second))
+}
+
+type faultLedger struct {
+	base           postgres.RecoveryIssuanceLedger
+	failActivation bool
+}
+
+func (ledger *faultLedger) Create(ctx context.Context, record recoveryissuance.Record, expires, at time.Time) error {
+	return ledger.base.Create(ctx, record, expires, at)
+}
+func (ledger *faultLedger) Transition(ctx context.Context, current, next recoveryissuance.Record, at time.Time) error {
+	if ledger.failActivation && next.State == recoveryissuance.RecoveryActivated {
+		ledger.failActivation = false
+		return errors.New("injected activation commit failure")
+	}
+	return ledger.base.Transition(ctx, current, next, at)
+}
+
+type faultProvider struct {
+	base       *localmanaged.Provider
+	failStatus bool
+}
+
+func (provider *faultProvider) BeginRecovery(ctx context.Context, request localmanaged.RecoveryProvisionRequest) (localmanaged.LifecycleResult, error) {
+	return provider.base.BeginRecovery(ctx, request)
+}
+func (provider *faultProvider) RecoveryStatus(ctx context.Context, request localmanaged.RecoveryStatusRequest) (localmanaged.RecoveryActivationStatus, error) {
+	if provider.failStatus {
+		return localmanaged.RecoveryConflict, errors.New("injected provider outage")
+	}
+	return provider.base.RecoveryStatus(ctx, request)
+}
+func (provider *faultProvider) CancelRecovery(ctx context.Context, request localmanaged.RecoveryCancellationRequest) error {
+	return provider.base.CancelRecovery(ctx, request)
+}
+
+type faultHandoff struct {
+	base       *capabilityhandoff.Store
+	failDelete bool
+}
+
+func (handoff *faultHandoff) Publish(ctx context.Context, id string, value webaccess.OpaqueValue) error {
+	return handoff.base.Publish(ctx, id, value)
+}
+func (handoff *faultHandoff) Exists(ctx context.Context, id string) (bool, error) {
+	return handoff.base.Exists(ctx, id)
+}
+func (handoff *faultHandoff) Delete(ctx context.Context, id string) error {
+	if handoff.failDelete {
+		return errors.New("injected handoff outage")
+	}
+	return handoff.base.Delete(ctx, id)
+}
+
+func qualifyProviderAndFileRecovery(t *testing.T, ctx context.Context, store *postgres.Store, provider *localmanaged.Provider,
+	handoff *capabilityhandoff.Store, root, organizationID, targetSubject string, now time.Time) {
+	t.Helper()
+	actor, err := store.ResolveManagedRecoveryActor(ctx, organizationID, "runtime-actor")
+	if err != nil {
+		t.Fatal(err)
+	}
+	target, err := store.ResolveManagedRecoveryActor(ctx, organizationID, targetSubject)
+	if err != nil {
+		t.Fatal(err)
+	}
+	authorities, _ := postgres.NewProductionRecoveryStore(store, organizationID, 10)
+	request := recoveryissuance.BeginRequest{SchemaVersion: recoveryissuance.SchemaVersion, RequestID: "fault-recovery-001",
+		OrganizationID: organizationID, ActorAccountID: actor.AccountID, ActorSubject: actor.ApplicationSubject,
+		ExpectedActorCredentialVersion: actor.CredentialVersion, ExpectedActorLifecycleVersion: actor.LifecycleVersion,
+		ExpectedActorRevocationVersion: actor.RevocationVersion, TargetAccountID: target.AccountID,
+		ExpectedTargetLifecycleVersion: target.LifecycleVersion, RequestedAt: now}
+	if err := authorities.PutRecoveryAuthority(ctx, request); err != nil {
+		t.Fatal(err)
+	}
+	ledger := &faultLedger{base: postgres.RecoveryIssuanceLedger{Store: store}, failActivation: true}
+	faultyProvider := &faultProvider{base: provider}
+	faultyHandoff := &faultHandoff{base: handoff}
+	coordinator, _ := recoveryissuance.NewCoordinator(ledger, faultyHandoff,
+		recoveryissuance.ManagedLocalActivator{Provider: faultyProvider, Source: authorities})
+	record := recoveryissuance.Record{SchemaVersion: recoveryissuance.SchemaVersion, OrganizationID: organizationID,
+		RequestID: request.RequestID, AccountID: target.AccountID, State: recoveryissuance.Authorized, Version: 1}
+	if err := coordinator.Start(ctx, record, now.Add(localmanaged.RecoveryTTL), now); err == nil {
+		t.Fatal("activation commit failure was not injected")
+	}
+	reconciler := recoveryissuance.Reconciler{Coordinator: coordinator, Source: store, OrganizationID: organizationID, Limit: 10}
+	faultyProvider.failStatus = true
+	if err := reconciler.RunOnce(ctx, now.Add(time.Second)); err == nil {
+		t.Fatal("provider outage did not hold reconciliation open")
+	}
+	stored, _ := store.GetRecoveryIssuance(ctx, organizationID, request.RequestID)
+	if stored.State != recoveryissuance.FilePublished {
+		t.Fatalf("provider outage changed state: %s", stored.State)
+	}
+	faultyProvider.failStatus = false
+	if err := reconciler.RunOnce(ctx, now.Add(2*time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	stored, _ = store.GetRecoveryIssuance(ctx, organizationID, request.RequestID)
+	if stored.State != recoveryissuance.RecoveryActivated {
+		t.Fatalf("provider recovery state=%s", stored.State)
+	}
+	faultyHandoff.failDelete = true
+	if err := coordinator.Reconcile(ctx, recoveryissuance.OpenRecord{Record: stored, Expired: true}, now.Add(3*time.Second)); err == nil {
+		t.Fatal("handoff deletion failure was not surfaced")
+	}
+	stored, _ = store.GetRecoveryIssuance(ctx, organizationID, request.RequestID)
+	if stored.State != recoveryissuance.CleanupRequired || stored.Outcome != recoveryissuance.OutcomeExpired {
+		t.Fatalf("cleanup state=%+v", stored)
+	}
+	faultyHandoff.failDelete = false
+	if err := reconciler.RunOnce(ctx, now.Add(4*time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	stored, _ = store.GetRecoveryIssuance(ctx, organizationID, request.RequestID)
+	if stored.State != recoveryissuance.Closed || stored.Outcome != recoveryissuance.OutcomeExpired {
+		t.Fatalf("restored cleanup state=%+v", stored)
+	}
+	if _, err := os.Stat(filepath.Join(root, "recovery-"+request.RequestID+".cap")); !os.IsNotExist(err) {
+		t.Fatalf("fault recovery handoff remained: %v", err)
+	}
 }
 
 func recoveryRuntimeConfig(org string, policy webaccess.SessionPolicy) Config {

@@ -1,5 +1,7 @@
 # Changelog
 
+- Added `PQC-043C2A2C2B2C3B2B2B`, ADR 0152 and source 0.83.0: controlled provider-status and private-file deletion failures preserve nonterminal/cleanup state and reconcile only after restoration, with no false terminal success.
+
 - Added `PQC-043C2A2C2B2C3B2B2A`, ADR 0151 and source 0.82.0: the exact composed recovery supervisor survives a live Docker PostgreSQL stop/start, closes identifier-free readiness and restores it without process restart. Controlled provider/file failure remains next.
 
 - Added `PQC-043C2A2C2B2C3B2B1`, ADR 0150 and source 0.81.0: the exact composed graph passes real PostgreSQL/provider/private-file begin, full composition restart, completion, verified file deletion, SUCCESS ledger closure and old/new password denial/acceptance. Live dependency outage recovery remains next.

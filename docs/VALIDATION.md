@@ -1,5 +1,11 @@
 # Validation Record
 
+## Version 0.83.0 provider and private-file fault recovery — 2026-08-31
+
+The exact PostgreSQL/provider/file integration test now injects an activation-commit crash, provider-status outage and private-file deletion outage. Provider failure leaves FILE_PUBLISHED; restoration reaches RECOVERY_ACTIVATED. After provider cancellation, deletion failure leaves CLEANUP_REQUIRED/EXPIRED; restoration deletes the file and closes EXPIRED. No bearer/error canary or false success is produced.
+
+Passed gates: focused authorized PostgreSQL/provider/file fault test; `make test-governance`; `make test-local`; Windows AMD64/ARM64 cross-builds; `go vet ./...`; `go mod tidy -diff`; `make build`; version and diff checks.
+
 ## Version 0.82.0 live recovery-supervisor PostgreSQL outage — 2026-08-31
 
 `scripts/test-production-recovery-outage.sh` ran the exact composition supervisor through a real Docker PostgreSQL stop/start. The probe remained alive, readiness closed after the configured threshold and restored after PostgreSQL returned without probe restart. Status/output are identifier- and secret-free; disposable state and organization are removed. Controlled provider/file failure remains C3B2B2B.
