@@ -1,5 +1,9 @@
 # Validation Record
 
+## Version 0.84.1 manual recovery favicon binding fix — 2026-08-31
+
+A controlled HTTPS regression requested the begin page, then `/favicon.ico`, and submitted the original token/cookie/current-password combination. The favicon returned 404 without rotating the binding and begin returned 204. Disposable state was stopped and removed.
+
 ## Version 0.84.0 manual private recovery environment — 2026-08-31
 
 The manual helper compiles and Bash syntax passes. A controlled lifecycle starts the exact PostgreSQL/provider/file composition on disposable self-signed private HTTPS, reports a URL, verifies process ownership in status, and stops/cleans state. The Codex command runner terminates detached children between tool calls, so persistent interactive use is qualified for a user terminal, not the command sandbox. Generated passwords and recovery values remain protected files and are copied to the clipboard only on explicit commands.

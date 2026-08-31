@@ -2,6 +2,8 @@
 
 This is an evaluation-only private localhost environment using the exact managed-local PostgreSQL/provider/file recovery composition. It is not production packaging.
 
+Source 0.84.1 and later require exact page routing so browser favicon requests cannot rotate one-time form bindings.
+
 Run one command at a time from the repository root:
 
 1. Start: `./scripts/manual-production-recovery.sh start`

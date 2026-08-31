@@ -97,6 +97,10 @@ func main() {
 	mux.Handle("/admin/local-managed/recovery/begin", composition.Handler)
 	mux.Handle("/auth/local-managed/recovery/complete", composition.Handler)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/" {
+			http.NotFound(w, r)
+			return
+		}
 		presentation, err := composition.Issuer.IssueBegin(r.Context(), webbff.RecoveryBeginFormAuthority{OrganizationID: organizationID,
 			SessionKey: sessionDigest, ExpectedActorCredentialVersion: 1, ExpectedActorLifecycleVersion: 1,
 			ExpectedActorRevocationVersion: 1, TargetAccountID: target.AccountID, ExpectedTargetLifecycleVersion: 1})

@@ -1,7 +1,7 @@
 # Current project status
 
 **As of:** 2026-08-31
-**Source version:** `0.84.0`
+**Source version:** `0.84.1`
 **Implementation baseline:** deterministic scanning/policy, enforced cryptographic-use inventory and source gate, authenticated discovery lifecycle, governed webhook-secret activation/revocation plus concrete Vault KV v2 custody, imported-key AWS KMS GitHub App signer contract, signed image admission, exact enrollment projection, normal mTLS traffic, live CSI renewal, locally qualified API/broker client-certificate revocation, API/PostgreSQL outage recovery, collector-broker process recovery, two-replica rolling identity replacement, and authorized evaluation signer recovery
 **Current development edge:** `PQC-043C2A2C2B2C3C` packages the manual evaluation-only private recovery environment
 **Immediate next slice:** build `PQC-043C2A3`, staged identity proof and atomic production activation

@@ -1,5 +1,7 @@
 # Changelog
 
+- Fixed the manual recovery root route in source 0.84.1: browser `/favicon.ico` requests now return 404 instead of issuing a second form and overwriting the one-time form-binding cookie. The original form now submits successfully with 204.
+
 - Added `PQC-043C2A2C2B2C3C`, ADR 0153 and source 0.84.0: a manually runnable evaluation-only private HTTPS recovery environment with real PostgreSQL/provider/file composition, protected generated credentials, operator recovery retrieval, real forms and ownership-safe start/status/stop cleanup.
 
 - Added `PQC-043C2A2C2B2C3B2B2B`, ADR 0152 and source 0.83.0: controlled provider-status and private-file deletion failures preserve nonterminal/cleanup state and reconcile only after restoration, with no false terminal success.
