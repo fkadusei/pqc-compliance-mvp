@@ -1,5 +1,13 @@
 # Validation Record
 
+## Version 0.69.0 access-plane and explicit evaluation identity profiles — 2026-08-30
+
+`PQC-043C2A1A` and ADR 0138 add strict user/administration access-plane bindings plus explicit evaluation coverage for managed local, OIDC, SAML 2.0-brokered, LDAP, Active Directory, WebAuthn, TOTP and upstream AAL2. Tests accept different explicit providers across the two planes and reject duplicate providers on one plane, browser-selected/unknown planes, profile/plane mismatch, evaluation insertion into a production binding, noncanonical order, unknown/trailing/oversized input and shared mutable results.
+
+Frontend install/check/build/Storybook and production audit passed with zero vulnerabilities. The complete loopback/Unix-socket Go suite, focused race-enabled identityprofile/crypto-agility/governance tests, Windows AMD64/ARM64 builds, `go vet ./...`, `go mod tidy -diff`, `make build`, `git diff --check` and source output 0.69.0 passed. No persistence or provider live gate applies because this slice adds a pure authority contract and regression matrix only.
+
+This is a **built cloud-free authority contract**, not executable SAML/LDAP/AD/MFA support or production qualification. Adapter-specific disposable harnesses, private BFF composition and live-provider evidence remain open.
+
 ## Version 0.68.0 production local runtime composition — 2026-08-30
 
 `PQC-043C2A2C1` and ADR 0137 add strict production-local runtime configuration, governed blocklist loading, provider construction and derived routes. Tests accept exact production-admin `local_managed_v1` and reject evaluation/OIDC substitution, relative paths, changed descriptors, unsafe concurrency, group/world-writable files, symlinks, unknown secret-bearing fields, trailing input and oversized configuration. The loader verifies stable file identity/size/modification, strict JSON and canonical SHA3-384, clears raw entries and returns defensive route authority. Windows runtime loading fails closed pending ACL validation.

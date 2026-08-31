@@ -151,7 +151,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V93.html",
 		"docs/CURRENT_ARCHITECTURE_V94.html",
 		"docs/CURRENT_ARCHITECTURE_V95.html",
-		"docs/CURRENT_ARCHITECTURE_V102.html",
+		"docs/CURRENT_ARCHITECTURE_V103.html",
 		"docs/PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md",
 		"docs/ADMINISTRATION_ARCHITECTURE.md",
 		"docs/ADMIN_UX_TASK_CATALOG.md",
@@ -423,7 +423,7 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-043C2A2C1` builds",
+		"**Current development edge:** `PQC-043C2A1A` formalizes",
 		"**Immediate next slice:** build `PQC-043C2A2C2`",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
@@ -433,9 +433,9 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	openAPI := readFile(t, root, "docs/openapi/dashboard-bff.openapi.json")
 	requireText(t, "docs/openapi/dashboard-bff.openapi.json", openAPI, `"version": "`+version+`"`)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V102.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V102.html", architecture,
-		"PQCScan Current Architecture V102", "Strict production local runtime composition", "PQC-043C2A2C1", "PQC-043C2A2C2",
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V103.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V103.html", architecture,
+		"PQCScan Current Architecture V103", "Explicit identity profiles by access plane", "PQC-043C2A1A", "PQC-043C2A2C2",
 		"Architecture colors describe implementation status only; they are not RED/YELLOW/GREEN/GRAY cryptographic posture",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
@@ -508,7 +508,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V102.html",
+			"CURRENT_ARCHITECTURE_V103.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -1315,6 +1315,25 @@ func TestProductionLocalRuntimeComposition(t *testing.T) {
 	adr := readFile(t, root, "docs/adr/0137-production-local-runtime-composition.md")
 	requireText(t, "ADR 0137", adr, "Accepted and implemented", "register HTTP handlers",
 		"Windows production blocklist loading fails closed", "PQC-043C2A2C2")
+}
+
+func TestAccessPlaneAndExplicitEvaluationIdentityProfiles(t *testing.T) {
+	root := repositoryRoot(t)
+	planes := readFile(t, root, "internal/identityprofile/planes.go")
+	planeTests := readFile(t, root, "internal/identityprofile/planes_test.go")
+	profileTests := readFile(t, root, "internal/identityprofile/contract_test.go")
+	requireText(t, "access-plane identity contract", planes+planeTests+profileTests,
+		"AccessPlaneSchemaVersion", "PlaneAdministration", "PlaneUser", "DeploymentBindings",
+		"DeploymentProductionAdmin", "DeploymentProductionUser", "DeploymentLocalEvaluation",
+		"IdentityOIDC", "IdentitySAMLBrokered", "IdentityLDAP", "IdentityActiveDirectory", "IdentityLocalManaged",
+		"MFAWebAuthn", "MFATOTP", "MFAIdentityProviderAAL2", "TestDeploymentBindingsAllowDifferentExplicitProvidersAcrossPlanes",
+		"duplicate administration providers", "evaluation in production set", "browser selected plane",
+		"DisallowUnknownFields", "DefensiveCopy")
+	forbidText(t, "access-plane identity contract", strings.ToLower(planes),
+		"browser chooses provider", "automatic fallback", "link subjects automatically")
+	adr := readFile(t, root, "docs/adr/0138-access-plane-and-evaluation-identity-profiles.md")
+	requireText(t, "ADR 0138", adr, "Accepted and implemented", "independent axes",
+		"one primary application-facing provider", "multiple upstream methods behind", "PQC-043C2A2C2")
 }
 
 func TestAdministrationTaskAndAgentGovernanceContract(t *testing.T) {

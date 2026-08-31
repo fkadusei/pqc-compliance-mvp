@@ -22,7 +22,7 @@ Future combined-private deployment requires a separate decision and qualificatio
 
 ### Primary identity profile
 
-Exactly one primary profile is active. External infrastructure is optional:
+Exactly one primary profile is active per access plane. The public user and private administration planes may use different explicitly configured profiles. External infrastructure is optional:
 
 | Profile | Purpose |
 |---|---|
@@ -35,6 +35,12 @@ Exactly one primary profile is active. External infrastructure is optional:
 The current `local_password_evaluation_v1` is never promoted into production. ADR 0132 supplies the separate `local_managed_v1` verifier/screening foundation; account persistence, bootstrap, sessions, recovery, audit, composition and qualification remain separate work. Provider outage never selects another profile automatically.
 
 `saml_brokered_v1` means SAML 2.0 federation specifically. SAML 1.x is unsupported. The preferred application boundary is an approved broker that validates SAML 2.0 and emits the pinned OIDC profile; any future native SAML 2.0 adapter requires its own contract and qualification.
+
+### Evaluation and test environments
+
+Evaluation is not limited to the evaluation password adapter. Development, evaluation and CI environments may explicitly select OIDC, SAML 2.0-brokered, LDAP, Active Directory, managed local, WebAuthn, TOTP or validated upstream AAL2 profiles. They may also run an exact production profile against disposable infrastructure. The selected provider never changes automatically, and test success is not production qualification.
+
+One primary provider remains bound to each PQCScan access plane. Different providers may serve the user and administration planes. Multiple upstream authentication choices may be offered by the configured broker/IdP; PQCScan does not directly offer a weakest-provider chooser or automatically link subjects across providers.
 
 ### MFA profile
 
