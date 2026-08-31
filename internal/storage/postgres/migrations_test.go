@@ -465,6 +465,28 @@ func TestProductionLocalPasswordChangeMigrationIsOneUseAndSecretSafe(t *testing.
 	}
 }
 
+func TestProductionLocalRecoveryMigrationIsOneUseRevokingAndSecretSafe(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body string
+	for _, candidate := range migrations {
+		if candidate.version == "037_production_local_recovery.sql" {
+			body = candidate.body
+		}
+	}
+	for _, fragment := range []string{"RECOVERY_PENDING", "recovery_failures BETWEEN 0 AND 10",
+		"opaque-random-sha3-384-v1", "local-recovery", "recovery_return_state IN ('ACTIVE','DISABLED')",
+		"web_production_local_accounts_recovery_digest_key", "web_production_local_recovery_receipts",
+		"RECOVERY_BEGIN", "RECOVERY_COMPLETE", "FORCE ROW LEVEL SECURITY", "GRANT SELECT, INSERT",
+		"recovery bearer and password/verifier bodies are forbidden"} {
+		if !strings.Contains(body, fragment) {
+			t.Errorf("production local recovery migration is missing %q", fragment)
+		}
+	}
+}
+
 func TestExternalEvidenceMigrationStoresOnlyNormalizedTenantScopedRecords(t *testing.T) {
 	migrations, err := loadMigrations()
 	if err != nil {

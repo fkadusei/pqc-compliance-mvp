@@ -1,5 +1,13 @@
 # Validation Record
 
+## Version 0.67.0 production local governed recovery — 2026-08-30
+
+`PQC-043C2A2B2B2`, ADR 0136 and migration 037 add peer-admin governed recovery with JSON-excluded capability/password values, at-most-30-minute purpose-labelled capability digest, ten-failure limit, non-authenticating recovery state and active/disabled return-state preservation. Tests cover exact begin/complete replay, changed begin conflict, self/final-admin closure, immediate old-session denial, wrong capability failure, current-password reuse rejection, fresh screened verifier, recovered-password authentication, recovery cleanup, receipt counts and password-canary absence.
+
+The focused lifecycle and complete `make postgres-test` suites passed with migrations current. Frontend install/check/build/Storybook and production audit passed with zero vulnerabilities. The complete loopback/Unix-socket Go suite, focused race-enabled localmanaged/PostgreSQL/crypto-agility/governance tests, Windows AMD64/ARM64 builds, `go vet ./...`, `go mod tidy -diff`, `make build`, `git diff --check` and source output 0.67.0 passed.
+
+This is **built and disposable-PostgreSQL locally exercised**, not a production recovery delivery or production-qualified adapter. Private authenticated UI/step-up, protected capability handoff/deletion, application activation, MFA, single-admin emergency recovery and production HA/load/backup/restore evidence remain open.
+
 ## Version 0.66.0 production local password change — 2026-08-30
 
 `PQC-043C2A2B2B1`, ADR 0135 and migration 036 add current-password change with JSON-excluded password values, one-use local-form intent, exact account/subject/version/source binding and forced-RLS immutable receipts. Receipt preflight returns completed exact replay before new screening/hashing. Tests reject changed request reuse, the same intent under another request, wrong/current-password reuse and stale session authority; they accept a fresh blocklist-screened Argon2id replacement and authenticate only the new password. Mutation, credential/lifecycle/principal revocation, receipt and minimized audit commit atomically, and password canaries remain absent from receipts.

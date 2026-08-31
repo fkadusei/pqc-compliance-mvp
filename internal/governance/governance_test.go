@@ -151,7 +151,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V93.html",
 		"docs/CURRENT_ARCHITECTURE_V94.html",
 		"docs/CURRENT_ARCHITECTURE_V95.html",
-		"docs/CURRENT_ARCHITECTURE_V100.html",
+		"docs/CURRENT_ARCHITECTURE_V101.html",
 		"docs/PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md",
 		"docs/ADMINISTRATION_ARCHITECTURE.md",
 		"docs/ADMIN_UX_TASK_CATALOG.md",
@@ -423,8 +423,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-043C2A2B2B1` builds",
-		"**Immediate next slice:** build `PQC-043C2A2B2B2`",
+		"**Current development edge:** `PQC-043C2A2B2B2` completes",
+		"**Immediate next slice:** build `PQC-043C2A2C`",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
@@ -433,9 +433,9 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	openAPI := readFile(t, root, "docs/openapi/dashboard-bff.openapi.json")
 	requireText(t, "docs/openapi/dashboard-bff.openapi.json", openAPI, `"version": "`+version+`"`)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V100.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V100.html", architecture,
-		"PQCScan Current Architecture V100", "Screened production local password change", "PQC-043C2A2B2B1", "PQC-043C2A2B2B2",
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V101.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V101.html", architecture,
+		"PQCScan Current Architecture V101", "Governed production local recovery", "PQC-043C2A2B2B2", "PQC-043C2A2C",
 		"Architecture colors describe implementation status only; they are not RED/YELLOW/GREEN/GRAY cryptographic posture",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
@@ -508,7 +508,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V100.html",
+			"CURRENT_ARCHITECTURE_V101.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -1274,6 +1274,30 @@ func TestProductionLocalPasswordChange(t *testing.T) {
 	adr := readFile(t, root, "docs/adr/0135-production-local-password-change.md")
 	requireText(t, "ADR 0135", adr, "Accepted and implemented", "before screening or hashing",
 		"password bodies", "PQC-043C2A2B2B2")
+}
+
+func TestProductionLocalGovernedRecovery(t *testing.T) {
+	root := repositoryRoot(t)
+	types := readFile(t, root, "internal/identityprovider/localmanaged/types.go")
+	provider := readFile(t, root, "internal/identityprovider/localmanaged/provider.go")
+	store := readFile(t, root, "internal/storage/postgres/production_local_identity.go")
+	migration := readFile(t, root, "internal/storage/postgres/migrations/037_production_local_recovery.sql")
+	requireText(t, "production local recovery", types+provider+store+migration,
+		"AccountRecoveryPending", "RecoveryTTL", "RecoveryProvisionRequest", "RecoveryCompletionRequest",
+		"PurposeLocalRecovery", `json:"-"`, "BeginManagedRecovery", "CompleteManagedRecovery",
+		"LookupManagedRecoveryCompletion", "recovery_failures BETWEEN 0 AND 10", "recovery_return_state",
+		"web_production_local_accounts_recovery_digest_key", "web_production_local_recovery_receipts",
+		"RECOVERY_BEGIN", "RECOVERY_COMPLETE", "final active administrator", "production_local_identity.recovery_begun",
+		"production_local_identity.recovery_completed", "FORCE ROW LEVEL SECURITY", "REVOKE UPDATE, DELETE")
+	forbidText(t, "production local recovery", strings.ToLower(types+provider+store+migration),
+		"recovery_bearer text", "password_body", "email recovery", "automatic break glass")
+	integration := readFile(t, root, "internal/storage/postgres/production_local_identity_integration_test.go")
+	requireText(t, "production local recovery integration", integration,
+		"begin recovery replay", "changed recovery begin", "pre-recovery session remained valid",
+		"wrong recovery capability", "complete recovery replay", "recoveredPassword", "recovery receipts")
+	adr := readFile(t, root, "docs/adr/0136-production-local-governed-recovery.md")
+	requireText(t, "ADR 0136", adr, "Accepted and implemented", "not self-service", "Single-administrator recovery",
+		"PQC-043C2A2C")
 }
 
 func TestAdministrationTaskAndAgentGovernanceContract(t *testing.T) {

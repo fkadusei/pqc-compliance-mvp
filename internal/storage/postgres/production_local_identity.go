@@ -608,3 +608,226 @@ func (s *Store) LookupManagedPasswordChange(ctx context.Context, request localma
 	})
 	return result, found, err
 }
+
+func (s *Store) BeginManagedRecovery(ctx context.Context, request localmanaged.RecoveryProvisionRequest) (localmanaged.LifecycleResult, error) {
+	if localmanaged.ValidateRecoveryProvisionRequest(request) != nil {
+		return localmanaged.LifecycleResult{}, localmanaged.ErrInvalidContract
+	}
+	requestJSON, _ := json.Marshal(request)
+	var result localmanaged.LifecycleResult
+	err := s.withTenantTx(ctx, request.OrganizationID, sql.LevelSerializable, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1,37037))`, request.OrganizationID+"\n"+request.RequestID); err != nil {
+			return err
+		}
+		if replay, found, err := loadManagedRecoveryReceipt(ctx, tx, request.OrganizationID, request.RequestID, requestJSON); err != nil {
+			return err
+		} else if found {
+			result, result.Replayed = replay, true
+			return nil
+		}
+		activeAdministrators, err := lockActiveManagedAdministrators(ctx, tx, request.OrganizationID)
+		if err != nil {
+			return err
+		}
+		actor, _, err := loadManagedPrincipalByAccount(ctx, tx, request.OrganizationID, request.ActorAccountID, true)
+		if err != nil || actor.State != localmanaged.AccountActive || actor.ApplicationSubject != request.ActorSubject ||
+			actor.CredentialVersion != request.ExpectedActorCredentialVersion || actor.LifecycleVersion != request.ExpectedActorLifecycleVersion ||
+			actor.RevocationVersion != request.ExpectedActorRevocationVersion || len(actor.Roles) != 1 ||
+			actor.Roles[0] != webaccess.RoleOrganizationAdministrator {
+			return webaccess.ErrConflict
+		}
+		target, _, err := loadManagedPrincipalByAccount(ctx, tx, request.OrganizationID, request.TargetAccountID, true)
+		if err != nil || target.LifecycleVersion != request.ExpectedTargetLifecycleVersion ||
+			(target.State != localmanaged.AccountActive && target.State != localmanaged.AccountDisabled) {
+			return webaccess.ErrConflict
+		}
+		if target.State == localmanaged.AccountActive && hasManagedRole(target.Roles, webaccess.RoleOrganizationAdministrator) && len(activeAdministrators) <= 1 {
+			return fmt.Errorf("production local recovery: final active administrator: %w", webaccess.ErrConflict)
+		}
+		updated, err := tx.ExecContext(ctx, `UPDATE web_production_local_accounts SET state=$3,recovery_profile=$4,
+			recovery_purpose=$5,recovery_digest=$6,recovery_expires_at=$7,recovery_failures=0,recovery_return_state=$8,
+			credential_version=credential_version+1,lifecycle_version=lifecycle_version+1,login_failures=0,
+			login_window_started_at=NULL,blocked_until=NULL,updated_at=$9 WHERE organization_id=$1 AND account_id=$2 AND lifecycle_version=$10`,
+			request.OrganizationID, request.TargetAccountID, localmanaged.AccountRecoveryPending, request.RecoveryDigest.ProfileVersion,
+			request.RecoveryDigest.Purpose, request.RecoveryDigest.Value, request.RecoveryExpiresAt, target.State,
+			request.RequestedAt, request.ExpectedTargetLifecycleVersion)
+		if err != nil {
+			return err
+		}
+		if err := requireOneRow(updated, "production local recovery begin"); err != nil {
+			return err
+		}
+		principalUpdate, err := tx.ExecContext(ctx, `UPDATE web_production_local_principals SET revocation_version=revocation_version+1
+			WHERE organization_id=$1 AND account_id=$2`, request.OrganizationID, request.TargetAccountID)
+		if err != nil {
+			return err
+		}
+		if err := requireOneRow(principalUpdate, "production local recovery begin revocation"); err != nil {
+			return err
+		}
+		target.State, target.CredentialVersion, target.LifecycleVersion, target.RevocationVersion =
+			localmanaged.AccountRecoveryPending, target.CredentialVersion+1, target.LifecycleVersion+1, target.RevocationVersion+1
+		result.Principal = target.DefensiveCopy()
+		if err := insertManagedRecoveryReceipt(ctx, tx, request.OrganizationID, request.RequestID, "RECOVERY_BEGIN",
+			request.ActorAccountID, request.ActorSubject, request.TargetAccountID, requestJSON, result.Principal, request.RequestedAt); err != nil {
+			return err
+		}
+		return insertAudit(ctx, tx, request.OrganizationID, "user", request.ActorSubject, "production_local_identity.recovery_begun",
+			"production_local_identity", request.TargetAccountID, map[string]any{"state": target.State,
+				"credential_version": target.CredentialVersion, "lifecycle_version": target.LifecycleVersion,
+				"revocation_version": target.RevocationVersion, "recovery_expires_at": request.RecoveryExpiresAt})
+	})
+	return result, err
+}
+
+func (s *Store) LookupManagedRecoveryCompletion(ctx context.Context, request localmanaged.RecoveryCompletionRequest) (localmanaged.LifecycleResult, bool, error) {
+	if localmanaged.ValidateRecoveryCompletionRequest(request) != nil {
+		return localmanaged.LifecycleResult{}, false, localmanaged.ErrInvalidContract
+	}
+	requestJSON, _ := json.Marshal(request)
+	var result localmanaged.LifecycleResult
+	found := false
+	err := s.withTenantTx(ctx, request.OrganizationID, sql.LevelReadCommitted, func(tx *sql.Tx) error {
+		replay, present, err := loadManagedRecoveryReceipt(ctx, tx, request.OrganizationID, request.RequestID, requestJSON)
+		if err == nil && present {
+			result, result.Replayed, found = replay, true, true
+		}
+		return err
+	})
+	return result, found, err
+}
+
+func (s *Store) CompleteManagedRecovery(ctx context.Context, request localmanaged.RecoveryCompletionRequest, next localmanaged.VerifierRecord,
+	verifyNew func(context.Context, localmanaged.VerifierRecord) (bool, error)) (localmanaged.LifecycleResult, error) {
+	if localmanaged.ValidateRecoveryCompletionRequest(request) != nil || localmanaged.ValidateVerifierRecord(next) != nil || verifyNew == nil {
+		return localmanaged.LifecycleResult{}, webaccess.ErrUnauthenticated
+	}
+	requestJSON, _ := json.Marshal(request)
+	var result localmanaged.LifecycleResult
+	var denied bool
+	err := s.withTenantTx(ctx, request.OrganizationID, sql.LevelSerializable, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1,37038))`, request.OrganizationID+"\n"+request.RequestID); err != nil {
+			return err
+		}
+		if replay, found, err := loadManagedRecoveryReceipt(ctx, tx, request.OrganizationID, request.RequestID, requestJSON); err != nil {
+			return err
+		} else if found {
+			result, result.Replayed = replay, true
+			return nil
+		}
+		principal, current, err := loadManagedPrincipalByAccount(ctx, tx, request.OrganizationID, request.AccountID, true)
+		if err != nil {
+			denied = true
+			return nil
+		}
+		var profile, purpose, storedDigest, returnState string
+		var expires time.Time
+		var failures int
+		if err := tx.QueryRowContext(ctx, `SELECT recovery_profile,recovery_purpose,recovery_digest,recovery_expires_at,
+			recovery_failures,recovery_return_state FROM web_production_local_accounts WHERE organization_id=$1 AND account_id=$2`,
+			request.OrganizationID, request.AccountID).Scan(&profile, &purpose, &storedDigest, &expires, &failures, &returnState); err != nil {
+			denied = true
+			return nil
+		}
+		matched := webaccess.MatchCorrelation(request.Recovery, webaccess.CorrelationDigest{ProfileVersion: profile,
+			Purpose: webaccess.CorrelationPurpose(purpose), Value: storedDigest})
+		if principal.State != localmanaged.AccountRecoveryPending || principal.Username != request.Username ||
+			principal.CredentialVersion != request.ExpectedCredentialVersion || principal.LifecycleVersion != request.ExpectedLifecycleVersion ||
+			principal.RevocationVersion != request.ExpectedRevocationVersion || failures >= 10 || !request.RequestedAt.Before(expires) || !matched {
+			if principal.State == localmanaged.AccountRecoveryPending && failures < 10 {
+				if _, updateErr := tx.ExecContext(ctx, `UPDATE web_production_local_accounts SET recovery_failures=recovery_failures+1,updated_at=$3
+					WHERE organization_id=$1 AND account_id=$2`, request.OrganizationID, request.AccountID, request.RequestedAt); updateErr != nil {
+					return updateErr
+				}
+			}
+			denied = true
+			return nil
+		}
+		reused, err := verifyNew(ctx, current)
+		if err != nil {
+			return err
+		}
+		if reused {
+			return localmanaged.ErrPasswordReused
+		}
+		nextState := localmanaged.AccountState(returnState)
+		if nextState != localmanaged.AccountActive && nextState != localmanaged.AccountDisabled {
+			return webaccess.ErrConflict
+		}
+		updated, err := tx.ExecContext(ctx, `UPDATE web_production_local_accounts SET state=$3,verifier_profile=$4,
+			password_policy_version=$5,blocklist_profile_version=$6,blocklist_version=$7,blocklist_content_digest=$8,
+			verifier_salt=$9,verifier_digest=$10,verifier_memory_kib=$11,verifier_iterations=$12,verifier_parallelism=$13,
+			verifier_key_bytes=$14,recovery_profile=NULL,recovery_purpose=NULL,recovery_digest=NULL,recovery_expires_at=NULL,
+			recovery_failures=0,recovery_return_state=NULL,credential_version=credential_version+1,lifecycle_version=lifecycle_version+1,
+			updated_at=$15 WHERE organization_id=$1 AND account_id=$2 AND lifecycle_version=$16`, request.OrganizationID,
+			request.AccountID, nextState, next.ProfileVersion, next.PasswordPolicyVersion, next.BlocklistProfileVersion,
+			next.BlocklistVersion, next.BlocklistContentDigest, next.Salt, next.Digest, next.MemoryKiB, next.Iterations,
+			next.Parallelism, next.KeyBytes, request.RequestedAt, request.ExpectedLifecycleVersion)
+		if err != nil {
+			return err
+		}
+		if err := requireOneRow(updated, "production local recovery complete"); err != nil {
+			return err
+		}
+		principalUpdate, err := tx.ExecContext(ctx, `UPDATE web_production_local_principals SET revocation_version=revocation_version+1
+			WHERE organization_id=$1 AND account_id=$2 AND revocation_version=$3`, request.OrganizationID, request.AccountID,
+			request.ExpectedRevocationVersion)
+		if err != nil {
+			return err
+		}
+		if err := requireOneRow(principalUpdate, "production local recovery complete revocation"); err != nil {
+			return err
+		}
+		principal.State, principal.CredentialVersion, principal.LifecycleVersion, principal.RevocationVersion =
+			nextState, principal.CredentialVersion+1, principal.LifecycleVersion+1, principal.RevocationVersion+1
+		result.Principal = principal.DefensiveCopy()
+		if err := insertManagedRecoveryReceipt(ctx, tx, request.OrganizationID, request.RequestID, "RECOVERY_COMPLETE",
+			"", "", request.AccountID, requestJSON, result.Principal, request.RequestedAt); err != nil {
+			return err
+		}
+		return insertAudit(ctx, tx, request.OrganizationID, "system", "production-local-recovery",
+			"production_local_identity.recovery_completed", "production_local_identity", request.AccountID,
+			map[string]any{"state": nextState, "credential_version": principal.CredentialVersion,
+				"lifecycle_version": principal.LifecycleVersion, "revocation_version": principal.RevocationVersion,
+				"verifier_profile": next.ProfileVersion, "blocklist_version": next.BlocklistVersion})
+	})
+	if err != nil {
+		return localmanaged.LifecycleResult{}, err
+	}
+	if denied {
+		return localmanaged.LifecycleResult{}, webaccess.ErrUnauthenticated
+	}
+	return result, nil
+}
+
+func loadManagedRecoveryReceipt(ctx context.Context, tx *sql.Tx, organizationID, requestID string, requestJSON []byte) (localmanaged.LifecycleResult, bool, error) {
+	var storedRequest, storedOutcome []byte
+	err := tx.QueryRowContext(ctx, `SELECT request_json,outcome_json FROM web_production_local_recovery_receipts
+		WHERE organization_id=$1 AND request_id=$2`, organizationID, requestID).Scan(&storedRequest, &storedOutcome)
+	if errors.Is(err, sql.ErrNoRows) {
+		return localmanaged.LifecycleResult{}, false, nil
+	}
+	var result localmanaged.LifecycleResult
+	if err != nil || !jsonEquivalent(storedRequest, requestJSON) || json.Unmarshal(storedOutcome, &result.Principal) != nil ||
+		localmanaged.ValidatePrincipal(result.Principal) != nil {
+		return localmanaged.LifecycleResult{}, false, webaccess.ErrConflict
+	}
+	return result, true, nil
+}
+
+func insertManagedRecoveryReceipt(ctx context.Context, tx *sql.Tx, organizationID, requestID, action,
+	actorAccountID, actorSubject, targetAccountID string, requestJSON []byte, outcome localmanaged.Principal, createdAt time.Time) error {
+	outcomeJSON, _ := json.Marshal(outcome)
+	var actorAccount, actor any
+	if actorAccountID != "" {
+		actorAccount, actor = actorAccountID, actorSubject
+	}
+	_, err := tx.ExecContext(ctx, `INSERT INTO web_production_local_recovery_receipts(
+		organization_id,request_id,schema_version,action,actor_account_id,actor_subject,target_account_id,
+		request_json,outcome_json,created_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`, organizationID,
+		requestID, localmanaged.SchemaVersion, action, actorAccount, actor, targetAccountID, requestJSON, outcomeJSON, createdAt)
+	if hasSQLState(err, "23505") {
+		return webaccess.ErrConflict
+	}
+	return err
+}

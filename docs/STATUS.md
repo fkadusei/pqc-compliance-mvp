@@ -1,12 +1,12 @@
 # Current project status
 
 **As of:** 2026-08-30
-**Source version:** `0.66.0`
+**Source version:** `0.67.0`
 **Implementation baseline:** deterministic scanning/policy, enforced cryptographic-use inventory and source gate, authenticated discovery lifecycle, governed webhook-secret activation/revocation plus concrete Vault KV v2 custody, imported-key AWS KMS GitHub App signer contract, signed image admission, exact enrollment projection, normal mTLS traffic, live CSI renewal, locally qualified API/broker client-certificate revocation, API/PostgreSQL outage recovery, collector-broker process recovery, two-replica rolling identity replacement, and authorized evaluation signer recovery
-**Current development edge:** `PQC-043C2A2B2B1` builds screened, intent-bound current-password change and atomic revocation
-**Immediate next slice:** build `PQC-043C2A2B2B2`, operator-governed one-use recovery
+**Current development edge:** `PQC-043C2A2B2B2` completes the provider/PostgreSQL local lifecycle with governed one-use recovery
+**Immediate next slice:** build `PQC-043C2A2C`, private production-local composition and qualification harness
 
-This file is the canonical plain-language status summary. See [Project charter](PROJECT_CHARTER.md), [Current Architecture V100](CURRENT_ARCHITECTURE_V100.html), [Production Identity and Privileged Access](PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md), [Administration Architecture](ADMINISTRATION_ARCHITECTURE.md), [Administration UX Task Catalog](ADMIN_UX_TASK_CATALOG.md), [Local Identity Operations](LOCAL_IDENTITY_OPERATIONS.md), [Detailed Frontend Architecture](PQCSCAN_FRONTEND_ARCHITECTURE.html), [Cryptographic agility](CRYPTO_AGILITY.md), and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html). V3 through V99 remain historical snapshots.
+This file is the canonical plain-language status summary. See [Project charter](PROJECT_CHARTER.md), [Current Architecture V101](CURRENT_ARCHITECTURE_V101.html), [Production Identity and Privileged Access](PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md), [Administration Architecture](ADMINISTRATION_ARCHITECTURE.md), [Administration UX Task Catalog](ADMIN_UX_TASK_CATALOG.md), [Local Identity Operations](LOCAL_IDENTITY_OPERATIONS.md), [Detailed Frontend Architecture](PQCSCAN_FRONTEND_ARCHITECTURE.html), [Cryptographic agility](CRYPTO_AGILITY.md), and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html). V3 through V100 remain historical snapshots.
 
 ## Built and tested
 
@@ -65,6 +65,7 @@ This file is the canonical plain-language status summary. See [Project charter](
 - `PQC-043C2A2B1`, ADR 0133, migrations 033/034 and source 0.64.0 build the separate production local account/authentication foundation. Forced-RLS organization-bearing accounts, immutable principals and privacy-minimized source throttle rows store only exact production verifier/policy/blocklist metadata. `STAGED` accounts cannot authenticate; active-account behavior is exercised only through administrator fixture setup because application activation remains absent. Real/dummy Argon2 verification, five-account/twenty-source limits, generic denial, exact active credential/revocation session references and minimized successful-authentication audit pass disposable PostgreSQL tests. The application role has only throttle-column updates, and global account uniqueness is removed to avoid cross-tenant existence leakage. No production listener, browser route, account mutation/recovery or activation authority exists.
 - `PQC-043C2A2B2A`, ADR 0134, migration 035 and source 0.65.0 build production local disable/remove and revocation. Exact tenant/request/actor/target/version contracts deny self-action and stale authority. Forced-RLS immutable receipts make exact replay safe and changed reuse conflict. Deterministic active-administrator locks preserve one active administrator under concurrent cross-disable. Disable/remove atomically advance credential/lifecycle/principal revocation so old sessions fail; removal erases all verifier/policy/blocklist fields. Receipt, mutation and minimized actor audit commit together. Disposable PostgreSQL tests prove replay, conflict, old-session denial, erasure and concurrency. Password change, recovery, activation and browser routes remain absent.
 - `PQC-043C2A2B2B1`, ADR 0135, migration 036 and source 0.66.0 build current-password change. Exact receipt preflight precedes screening so completed replay survives restart/blocklist change. One-use tenant intent, request/account/username/subject and current versions bind the ceremony; changed request or reused intent conflicts. Current password is verified, the new password is screened and checked against the current verifier, a fresh Argon2id record is installed, and credential/lifecycle/principal revocation advances atomically so old sessions fail. Password bodies are JSON-excluded and absent from receipts/audit. Disposable PostgreSQL proves exact replay, conflict, reuse denial and new-password authentication. Recovery, activation and browser routes remain absent.
+- `PQC-043C2A2B2B2`, ADR 0136, migration 037 and source 0.67.0 build peer-admin governed recovery. An exact active peer administrator issues only a one-use SHA3-384 capability digest with at-most-30-minute expiry; self/final-admin recovery closes. Begin preserves active/disabled return state, enters non-authenticating recovery and revokes sessions. Completion permits ten failures, validates exact state/versions/expiry/capability, screens and rejects reuse, installs a fresh verifier, restores only the prior state, advances revocation again and clears recovery. Exact begin/complete replay, changed conflict, wrong capability, old-session denial and secret canaries pass disposable PostgreSQL. Email, self-service, browser delivery, activation and break glass remain absent.
 - Continuous-discovery authentication/normalization contracts, deterministic `NEW`/`CHANGED`/`UNCHANGED` reconciliation, immutable forced-RLS observations, and atomic immutable `PENDING` intents for `NEW`/`CHANGED`.
 - Append-only governed dispatch configuration, exact repository mapping, current asset/owner and active compatible policy resolution, immutable job/outcome transactions, SHA3-384 duplicate identity, fixed closed rejection, forced RLS, and cloud-free plus Docker-local test coverage.
 - Provider-neutral HTTP ingress with strict GitHub HMAC-SHA-256 authentication, installation/repository mapping, bounded bodies/concurrency, authenticated-only rate quotas, fixed responses, secret-safe counters, and adversarial tests.
@@ -116,13 +117,13 @@ This file is the canonical plain-language status summary. See [Project charter](
 
 ## Active architecture gap
 
-Continuous discovery and the evaluation OIDC/BFF dashboard remain locally qualified. Production identity now has a closed profile contract, separate password/screening core, forced-RLS authentication, revoking disable/remove and current-password change. It still has no governed recovery ceremony, application activation, production browser route or deployable listener. Those boundaries, external adapters, optional MFA and break glass remain open before production identity administration and privileged mutations.
+Continuous discovery and the evaluation OIDC/BFF dashboard remain locally qualified. Production-managed local identity now has a complete provider/PostgreSQL verifier, authentication, disable/remove, password-change and peer-recovery lifecycle. It still has no production browser composition, governed capability delivery, application activation or deployable listener. Those boundaries, external adapters, optional MFA and break glass remain open before production identity administration and privileged mutations.
 
 ## Next three development slices
 
-1. `PQC-043C2A2B2B2`: operator-governed one-use recovery.
-2. `PQC-043C2A2C`: production local composition and qualification.
-3. `PQC-043C2A3`: staged identity proof and atomic production activation.
+1. `PQC-043C2A2C`: private production-local composition and qualification harness.
+2. `PQC-043C2A3`: staged identity proof and atomic production activation.
+3. `PQC-043C2B`: production OIDC and SAML 2.0-brokered federation.
 
 Production-worker qualification continues as a separate evidence track and does not block cloud-free dispatcher development.
 

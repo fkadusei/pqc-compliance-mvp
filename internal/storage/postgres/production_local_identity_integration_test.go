@@ -225,6 +225,55 @@ func TestPostgresProductionLocalLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	preRecoverySession := accounts[2].result.CustodyReference
+	recoveryBearer, recoveryDigest, _ := webaccess.IssueCorrelation(webaccess.PurposeLocalRecovery)
+	beginRecovery := localmanaged.RecoveryProvisionRequest{SchemaVersion: localmanaged.SchemaVersion,
+		RequestID: "begin-admin-three-recovery", OrganizationID: organizationID, ActorAccountID: accounts[0].id,
+		ActorSubject: accounts[0].subject, ExpectedActorCredentialVersion: 1, ExpectedActorLifecycleVersion: 1,
+		ExpectedActorRevocationVersion: 1, TargetAccountID: accounts[2].id, ExpectedTargetLifecycleVersion: 2,
+		RecoveryDigest: recoveryDigest, RequestedAt: now.Add(20 * time.Second), RecoveryExpiresAt: now.Add(20*time.Second + localmanaged.RecoveryTTL)}
+	begun, err := provider.BeginRecovery(ctx, beginRecovery)
+	if err != nil || begun.Principal.State != localmanaged.AccountRecoveryPending || begun.Principal.CredentialVersion != 3 {
+		t.Fatalf("begin recovery=%+v error=%v", begun, err)
+	}
+	if replay, err := provider.BeginRecovery(ctx, beginRecovery); err != nil || !replay.Replayed {
+		t.Fatalf("begin recovery replay=%+v error=%v", replay, err)
+	}
+	changedBegin := beginRecovery
+	changedBegin.RecoveryExpiresAt = changedBegin.RecoveryExpiresAt.Add(-time.Second)
+	if _, err := provider.BeginRecovery(ctx, changedBegin); !errors.Is(err, webaccess.ErrConflict) {
+		t.Fatalf("changed recovery begin error=%v", err)
+	}
+	if err := provider.ValidateSession(ctx, webaccess.CustodyAuthority{ProviderID: localmanaged.AdapterName, OrganizationID: organizationID},
+		preRecoverySession); !errors.Is(err, webaccess.ErrUnauthenticated) {
+		t.Fatalf("pre-recovery session remained valid: %v", err)
+	}
+	wrongRecovery, _, _ := webaccess.IssueCorrelation(webaccess.PurposeLocalRecovery)
+	recoveredPassword, _ := localmanaged.NewPassword([]byte("production recovered password three 2026"))
+	defer recoveredPassword.Destroy()
+	wrongCompletion := localmanaged.RecoveryCompletionRequest{SchemaVersion: localmanaged.SchemaVersion,
+		RequestID: "wrong-admin-three-recovery", OrganizationID: organizationID, AccountID: accounts[2].id,
+		Username: accounts[2].username, ExpectedCredentialVersion: 3, ExpectedLifecycleVersion: 3,
+		ExpectedRevocationVersion: 3, Recovery: wrongRecovery, NewPassword: recoveredPassword, RequestedAt: now.Add(21 * time.Second)}
+	if _, err := provider.CompleteRecovery(ctx, wrongCompletion); !errors.Is(err, webaccess.ErrUnauthenticated) {
+		t.Fatalf("wrong recovery capability error=%v", err)
+	}
+	completion := wrongCompletion
+	completion.RequestID, completion.Recovery, completion.RequestedAt = "complete-admin-three-recovery", recoveryBearer, now.Add(22*time.Second)
+	completed, err := provider.CompleteRecovery(ctx, completion)
+	if err != nil || completed.Principal.State != localmanaged.AccountActive || completed.Principal.CredentialVersion != 4 {
+		t.Fatalf("complete recovery=%+v error=%v", completed, err)
+	}
+	if replay, err := provider.CompleteRecovery(ctx, completion); err != nil || !replay.Replayed || replay.Principal.CredentialVersion != 4 {
+		t.Fatalf("complete recovery replay=%+v error=%v", replay, err)
+	}
+	recoveredSource, _ := localmanaged.DigestLoginSource(netip.MustParseAddr("192.0.2.81"))
+	accounts[2].result, err = provider.Authenticate(ctx, localmanaged.AuthenticationRequest{SchemaVersion: localmanaged.SchemaVersion,
+		OrganizationID: organizationID, Username: accounts[2].username, Password: recoveredPassword,
+		SourceDigest: recoveredSource, RequestedAt: now.Add(23 * time.Second)})
+	if err != nil {
+		t.Fatal(err)
+	}
 	request := localmanaged.LifecycleRequest{SchemaVersion: localmanaged.SchemaVersion, RequestID: "disable-admin-two",
 		OrganizationID: organizationID, ActorAccountID: accounts[0].id, ActorSubject: accounts[0].subject,
 		ExpectedActorCredentialVersion: 1, ExpectedActorLifecycleVersion: 1, ExpectedActorRevocationVersion: 1,
@@ -248,11 +297,31 @@ func TestPostgresProductionLocalLifecycle(t *testing.T) {
 		accounts[1].result.CustodyReference); !errors.Is(err, webaccess.ErrUnauthenticated) {
 		t.Fatalf("disabled session remained valid: %v", err)
 	}
+	disabledRecoveryBearer, disabledRecoveryDigest, _ := webaccess.IssueCorrelation(webaccess.PurposeLocalRecovery)
+	disabledBegin := localmanaged.RecoveryProvisionRequest{SchemaVersion: localmanaged.SchemaVersion,
+		RequestID: "begin-disabled-admin-two-recovery", OrganizationID: organizationID, ActorAccountID: accounts[0].id,
+		ActorSubject: accounts[0].subject, ExpectedActorCredentialVersion: 1, ExpectedActorLifecycleVersion: 1,
+		ExpectedActorRevocationVersion: 1, TargetAccountID: accounts[1].id, ExpectedTargetLifecycleVersion: 2,
+		RecoveryDigest: disabledRecoveryDigest, RequestedAt: now.Add(24 * time.Second),
+		RecoveryExpiresAt: now.Add(24*time.Second + localmanaged.RecoveryTTL)}
+	if begun, err := provider.BeginRecovery(ctx, disabledBegin); err != nil || begun.Principal.State != localmanaged.AccountRecoveryPending {
+		t.Fatalf("disabled recovery begin=%+v error=%v", begun, err)
+	}
+	disabledRecoveredPassword, _ := localmanaged.NewPassword([]byte("production disabled recovered password two 2026"))
+	defer disabledRecoveredPassword.Destroy()
+	disabledCompletion := localmanaged.RecoveryCompletionRequest{SchemaVersion: localmanaged.SchemaVersion,
+		RequestID: "complete-disabled-admin-two-recovery", OrganizationID: organizationID, AccountID: accounts[1].id,
+		Username: accounts[1].username, ExpectedCredentialVersion: 3, ExpectedLifecycleVersion: 3,
+		ExpectedRevocationVersion: 3, Recovery: disabledRecoveryBearer, NewPassword: disabledRecoveredPassword,
+		RequestedAt: now.Add(25 * time.Second)}
+	if completed, err := provider.CompleteRecovery(ctx, disabledCompletion); err != nil || completed.Principal.State != localmanaged.AccountDisabled {
+		t.Fatalf("disabled recovery restored wrong state=%+v error=%v", completed, err)
+	}
 	remove := request
 	remove.RequestID, remove.Action, remove.ExpectedTargetLifecycleVersion, remove.RequestedAt =
-		"remove-admin-two", localmanaged.LifecycleRemove, 2, now.Add(11*time.Second)
+		"remove-admin-two", localmanaged.LifecycleRemove, 4, now.Add(31*time.Second)
 	removed, err := provider.ApplyLifecycle(ctx, remove)
-	if err != nil || removed.Principal.State != localmanaged.AccountRemoved || removed.Principal.CredentialVersion != 3 {
+	if err != nil || removed.Principal.State != localmanaged.AccountRemoved || removed.Principal.CredentialVersion != 5 {
 		t.Fatalf("remove=%+v error=%v", removed, err)
 	}
 	var verifierErased bool
@@ -265,10 +334,10 @@ func TestPostgresProductionLocalLifecycle(t *testing.T) {
 		{SchemaVersion: localmanaged.SchemaVersion, RequestID: "concurrent-disable-three", OrganizationID: organizationID,
 			ActorAccountID: accounts[0].id, ActorSubject: accounts[0].subject, ExpectedActorCredentialVersion: 1,
 			ExpectedActorLifecycleVersion: 1, ExpectedActorRevocationVersion: 1, TargetAccountID: accounts[2].id,
-			ExpectedTargetLifecycleVersion: 2, Action: localmanaged.LifecycleDisable, RequestedAt: now.Add(12 * time.Second)},
+			ExpectedTargetLifecycleVersion: 4, Action: localmanaged.LifecycleDisable, RequestedAt: now.Add(32 * time.Second)},
 		{SchemaVersion: localmanaged.SchemaVersion, RequestID: "concurrent-disable-one", OrganizationID: organizationID,
-			ActorAccountID: accounts[2].id, ActorSubject: accounts[2].subject, ExpectedActorCredentialVersion: 2,
-			ExpectedActorLifecycleVersion: 2, ExpectedActorRevocationVersion: 2, TargetAccountID: accounts[0].id,
+			ActorAccountID: accounts[2].id, ActorSubject: accounts[2].subject, ExpectedActorCredentialVersion: 4,
+			ExpectedActorLifecycleVersion: 4, ExpectedActorRevocationVersion: 4, TargetAccountID: accounts[0].id,
 			ExpectedTargetLifecycleVersion: 1, Action: localmanaged.LifecycleDisable, RequestedAt: now.Add(12 * time.Second)},
 	}
 	start := make(chan struct{})
@@ -291,17 +360,21 @@ func TestPostgresProductionLocalLifecycle(t *testing.T) {
 	if successes != 1 {
 		t.Fatalf("concurrent final-admin protection successes=%d want=1", successes)
 	}
-	var active, receipts int
+	var active, receipts, recoveryReceipts int
 	if err := adminDB.QueryRowContext(ctx, `SELECT count(*) FROM web_production_local_accounts WHERE organization_id=$1 AND state='ACTIVE'`, organizationID).Scan(&active); err != nil || active != 1 {
 		t.Fatalf("active administrators=%d error=%v", active, err)
 	}
 	if err := adminDB.QueryRowContext(ctx, `SELECT count(*) FROM web_production_local_lifecycle_receipts WHERE organization_id=$1`, organizationID).Scan(&receipts); err != nil || receipts != 3 {
 		t.Fatalf("lifecycle receipts=%d error=%v", receipts, err)
 	}
+	if err := adminDB.QueryRowContext(ctx, `SELECT count(*) FROM web_production_local_recovery_receipts WHERE organization_id=$1`, organizationID).Scan(&recoveryReceipts); err != nil || recoveryReceipts != 4 {
+		t.Fatalf("recovery receipts=%d error=%v", recoveryReceipts, err)
+	}
 	var unsafeText string
 	_ = adminDB.QueryRowContext(ctx, `SELECT coalesce(string_agg(value,' '),'') FROM (
 		SELECT request_json::text || outcome_json::text AS value FROM web_production_local_lifecycle_receipts WHERE organization_id=$1
 		UNION ALL SELECT request_json::text || outcome_json::text FROM web_production_local_credential_receipts WHERE organization_id=$1
+		UNION ALL SELECT request_json::text || outcome_json::text FROM web_production_local_recovery_receipts WHERE organization_id=$1
 	) receipts`, organizationID).Scan(&unsafeText)
 	for _, account := range accounts {
 		if strings.Contains(unsafeText, account.passwordText) {

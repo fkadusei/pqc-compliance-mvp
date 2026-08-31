@@ -115,6 +115,34 @@ func (provider *Provider) ChangePassword(ctx context.Context, request PasswordCh
 	return managedAuthenticationResult(result.Principal, request.RequestedAt)
 }
 
+func (provider *Provider) BeginRecovery(ctx context.Context, request RecoveryProvisionRequest) (LifecycleResult, error) {
+	if provider == nil || provider.store == nil || ValidateRecoveryProvisionRequest(request) != nil {
+		return LifecycleResult{}, ErrInvalidContract
+	}
+	return provider.store.BeginManagedRecovery(ctx, request)
+}
+
+func (provider *Provider) CompleteRecovery(ctx context.Context, request RecoveryCompletionRequest) (LifecycleResult, error) {
+	if provider == nil || provider.store == nil || provider.service == nil || ValidateRecoveryCompletionRequest(request) != nil {
+		return LifecycleResult{}, webaccess.ErrUnauthenticated
+	}
+	if replay, found, err := provider.store.LookupManagedRecoveryCompletion(ctx, request); err != nil {
+		return LifecycleResult{}, err
+	} else if found {
+		return replay, nil
+	}
+	next, err := provider.service.Create(ctx, request.NewPassword, request.Username)
+	if err != nil {
+		return LifecycleResult{}, err
+	}
+	defer zero(next.Salt)
+	defer zero(next.Digest)
+	return provider.store.CompleteManagedRecovery(ctx, request, next,
+		func(verifyContext context.Context, record VerifierRecord) (bool, error) {
+			return provider.service.Verify(verifyContext, request.NewPassword, record)
+		})
+}
+
 func managedAuthenticationResult(principal Principal, authenticatedAt time.Time) (AuthenticationResult, error) {
 	if ValidatePrincipal(principal) != nil || principal.State != AccountActive {
 		return AuthenticationResult{}, webaccess.ErrUnauthenticated

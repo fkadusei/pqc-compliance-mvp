@@ -1,5 +1,7 @@
 # Changelog
 
+- Added `PQC-043C2A2B2B2`, ADR 0136, migration 037 and source 0.67.0: peer-admin production recovery with exact actor/target versions, self/final-admin denial, one-use 30-minute capability digest, non-authenticating recovery state, immediate session revocation, bounded failures, exact begin/complete replay, screened non-reused fresh verifier, prior active/disabled state restoration and secret-free atomic receipts/audit. Email, self-service, browser and break-glass recovery remain unavailable.
+
 - Added `PQC-043C2A2B2B1`, ADR 0135, migration 036 and source 0.66.0: production local current-password change with one-use form intent, receipt preflight, exact replay, changed/reused-intent conflict, current-password verification, blocklist screening, password-reuse rejection, fresh Argon2id verifier, atomic credential/lifecycle/principal revocation, old-session denial and secret-free receipt/audit. Recovery, activation and browser routes remain unavailable.
 
 - Added `PQC-043C2A2B2A`, ADR 0134, migration 035 and source 0.65.0: expected-version production local disable/remove, exact replay and changed-reuse rejection, actor/self/tenant closure, deterministic final-administrator protection, atomic credential/lifecycle/principal revocation, immediate old-session denial, verifier erasure on removal, immutable forced-RLS receipts and minimized actor audit. Password change, recovery, activation and browser routes remain unavailable.
