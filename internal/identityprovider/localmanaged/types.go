@@ -55,6 +55,7 @@ var (
 	ErrInvalidContract = errors.New("production local identity: invalid contract")
 	ErrUnavailable     = errors.New("production local identity: unavailable")
 	ErrPasswordBlocked = errors.New("production local identity: password is blocked")
+	ErrPasswordReused  = errors.New("production local identity: password was already in use")
 )
 
 // Password owns a caller-supplied password copy so that it can be explicitly
@@ -241,6 +242,9 @@ type Store interface {
 	ResolveManagedSession(context.Context, string, string) (webaccess.GovernedPrincipal, error)
 	ValidateManagedSession(context.Context, webaccess.CustodyAuthority, webaccess.CustodyReference) error
 	ApplyManagedLifecycle(context.Context, LifecycleRequest) (LifecycleResult, error)
+	ChangeManagedPassword(context.Context, PasswordChangeRequest, VerifierRecord, VerifierRecord,
+		func(context.Context, VerifierRecord) (bool, error), func(context.Context, VerifierRecord) (bool, error)) (LifecycleResult, error)
+	LookupManagedPasswordChange(context.Context, PasswordChangeRequest) (LifecycleResult, bool, error)
 }
 
 type LifecycleAction string
@@ -283,6 +287,37 @@ func ValidateLifecycleRequest(request LifecycleRequest) error {
 type LifecycleResult struct {
 	Principal Principal
 	Replayed  bool
+}
+
+type PasswordChangeRequest struct {
+	SchemaVersion             string
+	RequestID                 string
+	OrganizationID            string
+	AccountID                 string
+	Username                  string
+	ApplicationSubject        string
+	IntentDigest              webaccess.CorrelationDigest
+	SourceDigest              string
+	ExpectedCredentialVersion uint64
+	ExpectedLifecycleVersion  uint64
+	ExpectedRevocationVersion uint64
+	CurrentPassword           *Password `json:"-"`
+	NewPassword               *Password `json:"-"`
+	RequestedAt               time.Time
+}
+
+func ValidatePasswordChangeRequest(request PasswordChangeRequest) error {
+	if request.SchemaVersion != SchemaVersion || !accountIDPattern.MatchString(request.RequestID) ||
+		webaccess.ValidateOrganizationID(request.OrganizationID) != nil || !accountIDPattern.MatchString(request.AccountID) || !usernamePattern.MatchString(request.Username) ||
+		request.ExpectedCredentialVersion == 0 || request.ExpectedLifecycleVersion == 0 || request.ExpectedRevocationVersion == 0 ||
+		request.CurrentPassword == nil || request.NewPassword == nil || ValidateSourceDigest(request.SourceDigest) != nil ||
+		request.IntentDigest.Purpose != webaccess.PurposeLocalForm || webaccess.ValidateCorrelationDigest(request.IntentDigest) != nil ||
+		request.RequestedAt.IsZero() || request.RequestedAt.Location() != time.UTC {
+		return ErrInvalidContract
+	}
+	return webaccess.ValidateGovernedPrincipal(webaccess.GovernedPrincipal{OrganizationID: request.OrganizationID,
+		Subject: request.ApplicationSubject, Roles: []webaccess.Role{webaccess.RoleOrganizationAdministrator},
+		RevocationVersion: request.ExpectedRevocationVersion})
 }
 
 func NormalizeUsername(value string) (string, error) {

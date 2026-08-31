@@ -368,8 +368,12 @@ func (s *Store) ApplyManagedLifecycle(ctx context.Context, request localmanaged.
 		if err := requireOneRow(updated, "production local lifecycle"); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE web_production_local_principals SET revocation_version=revocation_version+1
-			WHERE organization_id=$1 AND account_id=$2`, request.OrganizationID, request.TargetAccountID); err != nil {
+		principalUpdate, err := tx.ExecContext(ctx, `UPDATE web_production_local_principals SET revocation_version=revocation_version+1
+			WHERE organization_id=$1 AND account_id=$2`, request.OrganizationID, request.TargetAccountID)
+		if err != nil {
+			return err
+		}
+		if err := requireOneRow(principalUpdate, "production local lifecycle principal revocation"); err != nil {
 			return err
 		}
 		target.State, target.CredentialVersion, target.LifecycleVersion, target.RevocationVersion =
@@ -427,4 +431,180 @@ func hasManagedRole(roles []webaccess.Role, want webaccess.Role) bool {
 		}
 	}
 	return false
+}
+
+func (s *Store) ChangeManagedPassword(ctx context.Context, request localmanaged.PasswordChangeRequest,
+	dummy, next localmanaged.VerifierRecord, verifyCurrent, verifyNew func(context.Context, localmanaged.VerifierRecord) (bool, error)) (localmanaged.LifecycleResult, error) {
+	if localmanaged.ValidatePasswordChangeRequest(request) != nil || localmanaged.ValidateVerifierRecord(dummy) != nil ||
+		localmanaged.ValidateVerifierRecord(next) != nil || verifyCurrent == nil || verifyNew == nil {
+		return localmanaged.LifecycleResult{}, localmanaged.ErrInvalidContract
+	}
+	requestJSON, err := json.Marshal(request)
+	if err != nil || len(requestJSON) > 16<<10 {
+		return localmanaged.LifecycleResult{}, localmanaged.ErrInvalidContract
+	}
+	var result localmanaged.LifecycleResult
+	var denied bool
+	err = s.withTenantTx(ctx, request.OrganizationID, sql.LevelSerializable, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1,36036))`, request.OrganizationID+"\n"+request.RequestID); err != nil {
+			return err
+		}
+		var storedRequest, storedOutcome []byte
+		err := tx.QueryRowContext(ctx, `SELECT request_json,outcome_json FROM web_production_local_credential_receipts
+			WHERE organization_id=$1 AND request_id=$2`, request.OrganizationID, request.RequestID).Scan(&storedRequest, &storedOutcome)
+		if err == nil {
+			if !jsonEquivalent(storedRequest, requestJSON) || json.Unmarshal(storedOutcome, &result.Principal) != nil ||
+				localmanaged.ValidatePrincipal(result.Principal) != nil {
+				return webaccess.ErrConflict
+			}
+			result.Replayed = true
+			return nil
+		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+		var priorRequestID string
+		err = tx.QueryRowContext(ctx, `SELECT request_id FROM web_production_local_credential_receipts
+			WHERE organization_id=$1 AND intent_digest=$2`, request.OrganizationID, request.IntentDigest.Value).Scan(&priorRequestID)
+		if err == nil || !errors.Is(err, sql.ErrNoRows) {
+			return webaccess.ErrConflict
+		}
+		if err := requireLocalOrganization(ctx, tx, request.OrganizationID); err != nil {
+			return err
+		}
+		sourceFailures, sourceWindow, sourceBlocked, err := lockManagedSource(ctx, tx, request.OrganizationID, request.SourceDigest, request.RequestedAt)
+		if err != nil {
+			return err
+		}
+		principal, current, err := loadManagedPrincipalByAccount(ctx, tx, request.OrganizationID, request.AccountID, true)
+		if err != nil {
+			if _, verifyErr := verifyCurrent(ctx, dummy); verifyErr != nil {
+				return verifyErr
+			}
+			denied = true
+			return nil
+		}
+		var failures int
+		var window, blocked sql.NullTime
+		if err := tx.QueryRowContext(ctx, `SELECT login_failures,login_window_started_at,blocked_until
+			FROM web_production_local_accounts WHERE organization_id=$1 AND account_id=$2`, request.OrganizationID, request.AccountID).
+			Scan(&failures, &window, &blocked); err != nil {
+			return err
+		}
+		if principal.State != localmanaged.AccountActive || principal.Username != request.Username ||
+			principal.ApplicationSubject != request.ApplicationSubject || principal.CredentialVersion != request.ExpectedCredentialVersion ||
+			principal.LifecycleVersion != request.ExpectedLifecycleVersion || principal.RevocationVersion != request.ExpectedRevocationVersion ||
+			(sourceBlocked.Valid && request.RequestedAt.Before(sourceBlocked.Time)) || (blocked.Valid && request.RequestedAt.Before(blocked.Time)) {
+			if _, verifyErr := verifyCurrent(ctx, dummy); verifyErr != nil {
+				return verifyErr
+			}
+			denied = true
+			return nil
+		}
+		verified, verifyErr := verifyCurrent(ctx, current)
+		if verifyErr != nil {
+			return verifyErr
+		}
+		if !verified {
+			if err := updateManagedFailure(ctx, tx, "web_production_local_accounts", "account_id", request.OrganizationID,
+				request.AccountID, failures, window, managedAccountFailureLimit, request.RequestedAt); err != nil {
+				return err
+			}
+			if err := updateManagedFailure(ctx, tx, "web_production_local_login_sources", "source_digest", request.OrganizationID,
+				request.SourceDigest, sourceFailures, sourceWindow, managedSourceFailureLimit, request.RequestedAt); err != nil {
+				return err
+			}
+			denied = true
+			return nil
+		}
+		reused, verifyErr := verifyNew(ctx, current)
+		if verifyErr != nil {
+			return verifyErr
+		}
+		if reused {
+			return localmanaged.ErrPasswordReused
+		}
+		updated, err := tx.ExecContext(ctx, `UPDATE web_production_local_accounts SET verifier_profile=$3,password_policy_version=$4,
+			blocklist_profile_version=$5,blocklist_version=$6,blocklist_content_digest=$7,verifier_salt=$8,verifier_digest=$9,
+			verifier_memory_kib=$10,verifier_iterations=$11,verifier_parallelism=$12,verifier_key_bytes=$13,
+			credential_version=credential_version+1,lifecycle_version=lifecycle_version+1,login_failures=0,
+			login_window_started_at=NULL,blocked_until=NULL,updated_at=$14 WHERE organization_id=$1 AND account_id=$2 AND
+			credential_version=$15 AND lifecycle_version=$16`, request.OrganizationID, request.AccountID, next.ProfileVersion,
+			next.PasswordPolicyVersion, next.BlocklistProfileVersion, next.BlocklistVersion, next.BlocklistContentDigest,
+			next.Salt, next.Digest, next.MemoryKiB, next.Iterations, next.Parallelism, next.KeyBytes, request.RequestedAt,
+			request.ExpectedCredentialVersion, request.ExpectedLifecycleVersion)
+		if err != nil {
+			return err
+		}
+		if err := requireOneRow(updated, "production local password change"); err != nil {
+			return err
+		}
+		principalUpdate, err := tx.ExecContext(ctx, `UPDATE web_production_local_principals SET revocation_version=revocation_version+1
+			WHERE organization_id=$1 AND account_id=$2 AND revocation_version=$3`, request.OrganizationID, request.AccountID,
+			request.ExpectedRevocationVersion)
+		if err != nil {
+			return err
+		}
+		if err := requireOneRow(principalUpdate, "production local password principal revocation"); err != nil {
+			return err
+		}
+		principal.CredentialVersion++
+		principal.LifecycleVersion++
+		principal.RevocationVersion++
+		result.Principal = principal.DefensiveCopy()
+		outcomeJSON, _ := json.Marshal(result.Principal)
+		if _, err := tx.ExecContext(ctx, `INSERT INTO web_production_local_credential_receipts(
+			organization_id,request_id,schema_version,action,account_id,application_subject,intent_profile,intent_purpose,
+			intent_digest,request_json,outcome_json,created_at) VALUES($1,$2,$3,'PASSWORD_CHANGE',$4,$5,$6,$7,$8,$9,$10,$11)`,
+			request.OrganizationID, request.RequestID, request.SchemaVersion, request.AccountID, request.ApplicationSubject,
+			request.IntentDigest.ProfileVersion, request.IntentDigest.Purpose, request.IntentDigest.Value, requestJSON, outcomeJSON,
+			request.RequestedAt); err != nil {
+			if hasSQLState(err, "23505") {
+				return webaccess.ErrConflict
+			}
+			return err
+		}
+		return insertAudit(ctx, tx, request.OrganizationID, "user", request.ApplicationSubject,
+			"production_local_identity.password_changed", "production_local_identity", request.AccountID,
+			map[string]any{"credential_version": principal.CredentialVersion, "lifecycle_version": principal.LifecycleVersion,
+				"revocation_version": principal.RevocationVersion, "verifier_profile": next.ProfileVersion,
+				"password_policy_version": next.PasswordPolicyVersion, "blocklist_version": next.BlocklistVersion})
+	})
+	if err != nil {
+		return localmanaged.LifecycleResult{}, err
+	}
+	if denied {
+		return localmanaged.LifecycleResult{}, webaccess.ErrUnauthenticated
+	}
+	return result, nil
+}
+
+func (s *Store) LookupManagedPasswordChange(ctx context.Context, request localmanaged.PasswordChangeRequest) (localmanaged.LifecycleResult, bool, error) {
+	if localmanaged.ValidatePasswordChangeRequest(request) != nil {
+		return localmanaged.LifecycleResult{}, false, localmanaged.ErrInvalidContract
+	}
+	requestJSON, err := json.Marshal(request)
+	if err != nil || len(requestJSON) > 16<<10 {
+		return localmanaged.LifecycleResult{}, false, localmanaged.ErrInvalidContract
+	}
+	var result localmanaged.LifecycleResult
+	found := false
+	err = s.withTenantTx(ctx, request.OrganizationID, sql.LevelReadCommitted, func(tx *sql.Tx) error {
+		var storedRequest, storedOutcome []byte
+		err := tx.QueryRowContext(ctx, `SELECT request_json,outcome_json FROM web_production_local_credential_receipts
+			WHERE organization_id=$1 AND request_id=$2`, request.OrganizationID, request.RequestID).Scan(&storedRequest, &storedOutcome)
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if !jsonEquivalent(storedRequest, requestJSON) || json.Unmarshal(storedOutcome, &result.Principal) != nil ||
+			localmanaged.ValidatePrincipal(result.Principal) != nil {
+			return webaccess.ErrConflict
+		}
+		result.Replayed, found = true, true
+		return nil
+	})
+	return result, found, err
 }

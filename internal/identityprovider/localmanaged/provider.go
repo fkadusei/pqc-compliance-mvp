@@ -88,6 +88,33 @@ func (provider *Provider) ApplyLifecycle(ctx context.Context, request LifecycleR
 	return provider.store.ApplyManagedLifecycle(ctx, request)
 }
 
+func (provider *Provider) ChangePassword(ctx context.Context, request PasswordChangeRequest) (AuthenticationResult, error) {
+	if provider == nil || provider.store == nil || provider.service == nil || ValidatePasswordChangeRequest(request) != nil {
+		return AuthenticationResult{}, webaccess.ErrUnauthenticated
+	}
+	if replay, found, err := provider.store.LookupManagedPasswordChange(ctx, request); err != nil {
+		return AuthenticationResult{}, err
+	} else if found {
+		return managedAuthenticationResult(replay.Principal, request.RequestedAt)
+	}
+	next, err := provider.service.Create(ctx, request.NewPassword, request.Username)
+	if err != nil {
+		return AuthenticationResult{}, err
+	}
+	defer zero(next.Salt)
+	defer zero(next.Digest)
+	result, err := provider.store.ChangeManagedPassword(ctx, request, provider.dummy.DefensiveCopy(), next,
+		func(verifyContext context.Context, record VerifierRecord) (bool, error) {
+			return provider.service.Verify(verifyContext, request.CurrentPassword, record)
+		}, func(verifyContext context.Context, record VerifierRecord) (bool, error) {
+			return provider.service.Verify(verifyContext, request.NewPassword, record)
+		})
+	if err != nil {
+		return AuthenticationResult{}, err
+	}
+	return managedAuthenticationResult(result.Principal, request.RequestedAt)
+}
+
 func managedAuthenticationResult(principal Principal, authenticatedAt time.Time) (AuthenticationResult, error) {
 	if ValidatePrincipal(principal) != nil || principal.State != AccountActive {
 		return AuthenticationResult{}, webaccess.ErrUnauthenticated

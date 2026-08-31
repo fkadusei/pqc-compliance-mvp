@@ -444,6 +444,27 @@ func TestProductionLocalLifecycleMigrationIsImmutableForcedRLSAndBounded(t *test
 	}
 }
 
+func TestProductionLocalPasswordChangeMigrationIsOneUseAndSecretSafe(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body string
+	for _, candidate := range migrations {
+		if candidate.version == "036_production_local_password_change.sql" {
+			body += candidate.body
+		}
+	}
+	for _, fragment := range []string{"web_production_local_credential_receipts", "PASSWORD_CHANGE",
+		"opaque-random-sha3-384-v1", "local-form", "UNIQUE (organization_id,intent_digest)",
+		"FORCE ROW LEVEL SECURITY", "GRANT SELECT, INSERT", "REVOKE UPDATE, DELETE",
+		"current/new password and verifier bodies are forbidden"} {
+		if !strings.Contains(body, fragment) {
+			t.Errorf("production local password-change migration is missing %q", fragment)
+		}
+	}
+}
+
 func TestExternalEvidenceMigrationStoresOnlyNormalizedTenantScopedRecords(t *testing.T) {
 	migrations, err := loadMigrations()
 	if err != nil {

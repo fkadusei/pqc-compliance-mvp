@@ -1,5 +1,13 @@
 # Validation Record
 
+## Version 0.66.0 production local password change — 2026-08-30
+
+`PQC-043C2A2B2B1`, ADR 0135 and migration 036 add current-password change with JSON-excluded password values, one-use local-form intent, exact account/subject/version/source binding and forced-RLS immutable receipts. Receipt preflight returns completed exact replay before new screening/hashing. Tests reject changed request reuse, the same intent under another request, wrong/current-password reuse and stale session authority; they accept a fresh blocklist-screened Argon2id replacement and authenticate only the new password. Mutation, credential/lifecycle/principal revocation, receipt and minimized audit commit atomically, and password canaries remain absent from receipts.
+
+The focused lifecycle and complete `make postgres-test` suites passed with migrations current. Frontend install/check/build/Storybook and production audit passed with zero vulnerabilities. The complete loopback/Unix-socket Go suite, focused race-enabled localmanaged/PostgreSQL/crypto-agility/governance tests, Windows AMD64/ARM64 builds, `go vet ./...`, `go mod tidy -diff`, `make build`, `git diff --check` and source output 0.66.0 passed.
+
+This is **built and disposable-PostgreSQL locally exercised**, not a production browser credential ceremony or production-qualified adapter. Operator-governed recovery, authenticated CSRF/step-up composition, activation, MFA, blocklist distribution and production HA/load/backup/restore evidence remain open.
+
 ## Version 0.65.0 production local lifecycle and revocation — 2026-08-30
 
 `PQC-043C2A2B2A`, ADR 0134 and migration 035 add exact-version production local disable/remove with immutable forced-RLS idempotency receipts. Tests cover actor and target version binding, self-action denial, exact replay, changed request-ID reuse conflict, active-state closure, deterministic final-active-administrator locking, credential/lifecycle/principal revocation, immediate old-session denial, terminal verifier/policy/blocklist erasure and password-canary absence from receipts. A concurrent cross-disable test leaves exactly one active administrator and one successful mutation.

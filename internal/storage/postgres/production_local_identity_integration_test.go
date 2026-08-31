@@ -177,6 +177,54 @@ func TestPostgresProductionLocalLifecycle(t *testing.T) {
 		}
 		account.result = authenticated
 	}
+	oldThirdSession := accounts[2].result.CustodyReference
+	newThirdPassword, _ := localmanaged.NewPassword([]byte("production lifecycle replacement password three 2026"))
+	defer newThirdPassword.Destroy()
+	_, intentDigest, _ := webaccess.IssueCorrelation(webaccess.PurposeLocalForm)
+	change := localmanaged.PasswordChangeRequest{SchemaVersion: localmanaged.SchemaVersion, RequestID: "change-admin-three-password",
+		OrganizationID: organizationID, AccountID: accounts[2].id, Username: accounts[2].username,
+		ApplicationSubject: accounts[2].subject, IntentDigest: intentDigest,
+		SourceDigest: strings.Repeat("7", 96), ExpectedCredentialVersion: 1, ExpectedLifecycleVersion: 1,
+		ExpectedRevocationVersion: 1, CurrentPassword: accounts[2].password, NewPassword: newThirdPassword,
+		RequestedAt: now.Add(9 * time.Second)}
+	changedPasswordResult, err := provider.ChangePassword(ctx, change)
+	if err != nil || changedPasswordResult.CustodyReference.Version != 2 || changedPasswordResult.Principal.RevocationVersion != 2 {
+		t.Fatalf("password change=%+v error=%v", changedPasswordResult, err)
+	}
+	if err := provider.ValidateSession(ctx, webaccess.CustodyAuthority{ProviderID: localmanaged.AdapterName, OrganizationID: organizationID},
+		oldThirdSession); !errors.Is(err, webaccess.ErrUnauthenticated) {
+		t.Fatalf("old password-change session remained valid: %v", err)
+	}
+	replayedPasswordResult, err := provider.ChangePassword(ctx, change)
+	if err != nil || replayedPasswordResult.CustodyReference.Version != 2 {
+		t.Fatalf("password change replay=%+v error=%v", replayedPasswordResult, err)
+	}
+	_, changedIntent, _ := webaccess.IssueCorrelation(webaccess.PurposeLocalForm)
+	changedRequest := change
+	changedRequest.IntentDigest = changedIntent
+	if _, err := provider.ChangePassword(ctx, changedRequest); !errors.Is(err, webaccess.ErrConflict) {
+		t.Fatalf("changed password request replay error=%v", err)
+	}
+	reusedIntent := change
+	reusedIntent.RequestID = "different-request-same-intent"
+	if _, err := provider.ChangePassword(ctx, reusedIntent); !errors.Is(err, webaccess.ErrConflict) {
+		t.Fatalf("reused password intent error=%v", err)
+	}
+	_, reuseDigest, _ := webaccess.IssueCorrelation(webaccess.PurposeLocalForm)
+	reuse := change
+	reuse.RequestID, reuse.IntentDigest = "reuse-current-password", reuseDigest
+	reuse.ExpectedCredentialVersion, reuse.ExpectedLifecycleVersion, reuse.ExpectedRevocationVersion = 2, 2, 2
+	reuse.CurrentPassword, reuse.NewPassword, reuse.RequestedAt = newThirdPassword, newThirdPassword, now.Add(10*time.Second)
+	if _, err := provider.ChangePassword(ctx, reuse); !errors.Is(err, localmanaged.ErrPasswordReused) {
+		t.Fatalf("reused current password error=%v", err)
+	}
+	newSource, _ := localmanaged.DigestLoginSource(netip.MustParseAddr("192.0.2.80"))
+	accounts[2].result, err = provider.Authenticate(ctx, localmanaged.AuthenticationRequest{SchemaVersion: localmanaged.SchemaVersion,
+		OrganizationID: organizationID, Username: accounts[2].username, Password: newThirdPassword, SourceDigest: newSource,
+		RequestedAt: now.Add(11 * time.Second)})
+	if err != nil {
+		t.Fatal(err)
+	}
 	request := localmanaged.LifecycleRequest{SchemaVersion: localmanaged.SchemaVersion, RequestID: "disable-admin-two",
 		OrganizationID: organizationID, ActorAccountID: accounts[0].id, ActorSubject: accounts[0].subject,
 		ExpectedActorCredentialVersion: 1, ExpectedActorLifecycleVersion: 1, ExpectedActorRevocationVersion: 1,
@@ -217,10 +265,10 @@ func TestPostgresProductionLocalLifecycle(t *testing.T) {
 		{SchemaVersion: localmanaged.SchemaVersion, RequestID: "concurrent-disable-three", OrganizationID: organizationID,
 			ActorAccountID: accounts[0].id, ActorSubject: accounts[0].subject, ExpectedActorCredentialVersion: 1,
 			ExpectedActorLifecycleVersion: 1, ExpectedActorRevocationVersion: 1, TargetAccountID: accounts[2].id,
-			ExpectedTargetLifecycleVersion: 1, Action: localmanaged.LifecycleDisable, RequestedAt: now.Add(12 * time.Second)},
+			ExpectedTargetLifecycleVersion: 2, Action: localmanaged.LifecycleDisable, RequestedAt: now.Add(12 * time.Second)},
 		{SchemaVersion: localmanaged.SchemaVersion, RequestID: "concurrent-disable-one", OrganizationID: organizationID,
-			ActorAccountID: accounts[2].id, ActorSubject: accounts[2].subject, ExpectedActorCredentialVersion: 1,
-			ExpectedActorLifecycleVersion: 1, ExpectedActorRevocationVersion: 1, TargetAccountID: accounts[0].id,
+			ActorAccountID: accounts[2].id, ActorSubject: accounts[2].subject, ExpectedActorCredentialVersion: 2,
+			ExpectedActorLifecycleVersion: 2, ExpectedActorRevocationVersion: 2, TargetAccountID: accounts[0].id,
 			ExpectedTargetLifecycleVersion: 1, Action: localmanaged.LifecycleDisable, RequestedAt: now.Add(12 * time.Second)},
 	}
 	start := make(chan struct{})
@@ -251,8 +299,10 @@ func TestPostgresProductionLocalLifecycle(t *testing.T) {
 		t.Fatalf("lifecycle receipts=%d error=%v", receipts, err)
 	}
 	var unsafeText string
-	_ = adminDB.QueryRowContext(ctx, `SELECT coalesce(string_agg(request_json::text || outcome_json::text,' '),'')
-		FROM web_production_local_lifecycle_receipts WHERE organization_id=$1`, organizationID).Scan(&unsafeText)
+	_ = adminDB.QueryRowContext(ctx, `SELECT coalesce(string_agg(value,' '),'') FROM (
+		SELECT request_json::text || outcome_json::text AS value FROM web_production_local_lifecycle_receipts WHERE organization_id=$1
+		UNION ALL SELECT request_json::text || outcome_json::text FROM web_production_local_credential_receipts WHERE organization_id=$1
+	) receipts`, organizationID).Scan(&unsafeText)
 	for _, account := range accounts {
 		if strings.Contains(unsafeText, account.passwordText) {
 			t.Fatal("lifecycle receipt contains password material")
