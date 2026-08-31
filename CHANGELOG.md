@@ -1,5 +1,53 @@
 # Changelog
 
+- Fixed the manual recovery browser flow in source 0.84.2: the page sends an exact form media type and the disposable account, authentication and session records use real creation chronology rather than future fixture timestamps. A real Chrome begin-to-completion recovery now succeeds without weakening session validation.
+
+- Fixed the manual recovery root route in source 0.84.1: browser `/favicon.ico` requests now return 404 instead of issuing a second form and overwriting the one-time form-binding cookie. The original form now submits successfully with 204.
+
+- Added `PQC-043C2A2C2B2C3C`, ADR 0153 and source 0.84.0: a manually runnable evaluation-only private HTTPS recovery environment with real PostgreSQL/provider/file composition, protected generated credentials, operator recovery retrieval, real forms and ownership-safe start/status/stop cleanup.
+
+- Added `PQC-043C2A2C2B2C3B2B2B`, ADR 0152 and source 0.83.0: controlled provider-status and private-file deletion failures preserve nonterminal/cleanup state and reconcile only after restoration, with no false terminal success.
+
+- Added `PQC-043C2A2C2B2C3B2B2A`, ADR 0151 and source 0.82.0: the exact composed recovery supervisor survives a live Docker PostgreSQL stop/start, closes identifier-free readiness and restores it without process restart. Controlled provider/file failure remains next.
+
+- Added `PQC-043C2A2C2B2C3B2B1`, ADR 0150 and source 0.81.0: the exact composed graph passes real PostgreSQL/provider/private-file begin, full composition restart, completion, verified file deletion, SUCCESS ledger closure and old/new password denial/acceptance. Live dependency outage recovery remains next.
+
+- Added `PQC-043C2A2C2B2C3B2A`, ADR 0149 and source 0.80.0: real headless-Chrome qualification of private TLS begin/completion forms, browser Origin/cookies, replay denial, empty success and separate public-listener 404. Restart/file/provider/PostgreSQL recovery remains next.
+
+- Added `PQC-043C2A2C2B2C3B1`, ADR 0148 and source 0.79.0: one exact production recovery runtime constructor wires the real durable/session/provider/file/coordinator/supervisor/issuer/handler/private-mux graph and rejects public-user authority. It opens no listener; TLS/browser/outage qualification remains next.
+
+- Added `PQC-043C2A2C2B2C3A`, ADR 0147 and source 0.78.0: production recovery begin/completion form issuance returns only opaque browser form/binding values while persisting digests and server-authored tenant/session/account/version/route authority. Runtime/private-browser qualification remains next.
+
+- Added `PQC-043C2A2C2B2C2`, ADR 0146, migrations 042/043 and source 0.77.0: forced-RLS recovery form/authority persistence, exact replay and no-reopen consumption, bounded tenant adapter, real managed-local session/CSRF/current-password authorization, exact private administration route registration and disposable PostgreSQL regression evidence. No browser form issuer, deployable private listener or production qualification is added.
+
+- Added `PQC-043C2A2C2B2C1`, ADR 0145 and source 0.76.0: fixed private POST-only production-local recovery begin/completion handlers, production-class form/session authority seams, exact server-authored actor/target/version/request binding, coordinator-backed publication/activation/retrieval/deletion, generic errors, secret canaries and adversarial concurrency/replay/substitution tests. Durable adapters, registration and browser qualification remain next.
+
+- Added `PQC-043C2A2C2B2B2C`, ADR 0144 and source 0.75.0: immediate single-cycle recovery reconciliation, capped dependency backoff, failure-closed identifier-free readiness, non-overlap, bounded cancellation and repeated failure/recovery tests. No browser handler, listener or new authority is added.
+
+- Added `PQC-043C2A2C2B2B2A`, ADR 0143, migration 040 and source 0.74.0: digest-only recovery coordinator, ordered publication/activation, exact activation-status crash recovery, cancel-before-expiry cleanup and retrieval deletion/closure.
+
+- Added `PQC-043C2A2C2B2B1`, ADR 0142, migration 039 and source 0.73.0: explicit CLEANUP_REQUIRED state forces verified deletion before FAILED/EXPIRED recovery issuance closure.
+
+- Added `PQC-043C2A2C2B2A`, ADR 0141, migration 038 and source 0.72.0: bearer-free adjacent recovery issuance state, forced-RLS current records, append-only events, expiry, exact replay and terminal SUCCESS/FAILED/EXPIRED outcomes. Filesystem/provider coordination remains next.
+
+- Added `PQC-043C2A2C2B1`, ADR 0140 and source 0.71.0: exclusive private recovery-capability files, bounded IDs/body, `0700` root/`0600` file checks, overwrite/traversal/symlink denial, secret-free errors and verified deletion. No browser bearer response, handler or production claim is added.
+
+- Added `PQC-043C2A2C2A`, ADR 0139 and source 0.70.0: fixed managed-local user/admin POST route derivation with private admin closure, one-time forms, 4-KiB bodies, session/CSRF/current-password step-up and private recovery-capability handoff; evaluation/external/inactive substitution fails. No handler, listener, capability or activation is added.
+
+- Added `PQC-043C2A1A`, ADR 0138 and source 0.69.0: strict user/administration access-plane bindings permit different explicit providers across planes while enforcing one primary provider per plane; evaluation contracts explicitly accept OIDC, SAML 2.0-brokered, LDAP, AD, managed local, WebAuthn, TOTP and upstream AAL2. Duplicate/browser-selected/mismatched/evaluation-in-production bindings fail. No adapter, account linking, fallback or production qualification is added.
+
+- Added `PQC-043C2A2C1`, ADR 0137 and source 0.68.0: strict production-local runtime configuration, exact `local_managed_v1` compatibility, bounded regular non-symlink blocklist loading, permission and file-identity checks, canonical digest/descriptor binding, production provider construction and server-derived defensive route classes. Evaluation/external identity fallback, unsafe files, unknown fields and Windows runtime loading fail closed. No browser route, secret, listener or activation is added.
+
+- Added `PQC-043C2A2B2B2`, ADR 0136, migration 037 and source 0.67.0: peer-admin production recovery with exact actor/target versions, self/final-admin denial, one-use 30-minute capability digest, non-authenticating recovery state, immediate session revocation, bounded failures, exact begin/complete replay, screened non-reused fresh verifier, prior active/disabled state restoration and secret-free atomic receipts/audit. Email, self-service, browser and break-glass recovery remain unavailable.
+
+- Added `PQC-043C2A2B2B1`, ADR 0135, migration 036 and source 0.66.0: production local current-password change with one-use form intent, receipt preflight, exact replay, changed/reused-intent conflict, current-password verification, blocklist screening, password-reuse rejection, fresh Argon2id verifier, atomic credential/lifecycle/principal revocation, old-session denial and secret-free receipt/audit. Recovery, activation and browser routes remain unavailable.
+
+- Added `PQC-043C2A2B2A`, ADR 0134, migration 035 and source 0.65.0: expected-version production local disable/remove, exact replay and changed-reuse rejection, actor/self/tenant closure, deterministic final-administrator protection, atomic credential/lifecycle/principal revocation, immediate old-session denial, verifier erasure on removal, immutable forced-RLS receipts and minimized actor audit. Password change, recovery, activation and browser routes remain unavailable.
+
+- Added `PQC-043C2A2B1`, ADR 0133, migrations 033/034 and source 0.64.0: separate forced-RLS production local account/principal/source state, immutable mappings, exact production verifier metadata, staged-account denial, real/dummy bounded authentication, five-account/twenty-source throttles, version-bound active session references, minimized audit, removal of cross-tenant global account uniqueness and column-only application updates. Production activation, browser routes and lifecycle/recovery mutations remain unavailable.
+
+- Added `PQC-043C2A2A`, ADR 0132 and source 0.63.0: a production-managed local password foundation separate from evaluation identity, with exact RFC 9106 Argon2id parameters, NIST SP 800-63B-4 length/NFC/no-composition rules, mandatory immutable SHA3-384-labelled blocklist snapshots, policy/blocklist-bound verifier records, redacted/destroyable password material, constant-time verification and bounded concurrency/cancellation. No production persistence, browser route, login, account lifecycle, recovery or qualification is claimed.
+
 - Added `PQC-043C2A1`, ADR 0131, schema 1.0.0 and source 0.62.0: a bounded strict production identity contract with closed deployment/local-or-external identity/MFA/assurance/activation vocabularies, compatibility rules, adjacent and idempotent bootstrap transitions, post-stage immutability, derived public-user/admin/setup route classes, defensive catalog copies, secret/authority-field exclusion, adversarial tests and fuzz seeds. No production route, provider, persistence, bootstrap authority, MFA or emergency runtime is activated.
 
 - Accepted the documentation-only `PQC-046A2` governance package without changing source version 0.61.1: `PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md`, ADRs 0127–0130 and Current Architecture V95 fix private-admin/public-user deployment profiles, installer bootstrap and atomic activation, optional production-managed local or external primary identity, independent optional MFA/assurance, and distinct bounded emergency break glass. Immediate implementation is `PQC-043C2A1`; no production identity/listener/bootstrap/MFA/emergency runtime is claimed.

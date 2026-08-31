@@ -151,7 +151,17 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V93.html",
 		"docs/CURRENT_ARCHITECTURE_V94.html",
 		"docs/CURRENT_ARCHITECTURE_V95.html",
-		"docs/CURRENT_ARCHITECTURE_V96.html",
+		"docs/CURRENT_ARCHITECTURE_V109.html",
+		"docs/CURRENT_ARCHITECTURE_V110.html",
+		"docs/CURRENT_ARCHITECTURE_V111.html",
+		"docs/CURRENT_ARCHITECTURE_V112.html",
+		"docs/CURRENT_ARCHITECTURE_V113.html",
+		"docs/CURRENT_ARCHITECTURE_V114.html",
+		"docs/CURRENT_ARCHITECTURE_V115.html",
+		"docs/CURRENT_ARCHITECTURE_V116.html",
+		"docs/CURRENT_ARCHITECTURE_V117.html",
+		"docs/CURRENT_ARCHITECTURE_V118.html",
+		"docs/CURRENT_ARCHITECTURE_V119.html",
 		"docs/PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md",
 		"docs/ADMINISTRATION_ARCHITECTURE.md",
 		"docs/ADMIN_UX_TASK_CATALOG.md",
@@ -187,6 +197,16 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/adr/0129-optional-production-identity-and-assurance-profiles.md",
 		"docs/adr/0130-emergency-administrative-recovery-and-break-glass.md",
 		"docs/adr/0131-closed-production-identity-profile-contract.md",
+		"docs/adr/0144-supervised-recovery-reconciler-runtime.md",
+		"docs/adr/0145-private-production-local-recovery-handler-contract.md",
+		"docs/adr/0146-durable-production-recovery-adapters.md",
+		"docs/adr/0147-production-recovery-form-issuance.md",
+		"docs/adr/0148-exact-production-recovery-composition.md",
+		"docs/adr/0149-private-recovery-browser-qualification.md",
+		"docs/adr/0150-exact-recovery-restart-file-qualification.md",
+		"docs/adr/0151-live-recovery-supervisor-postgres-outage.md",
+		"docs/adr/0152-provider-file-fault-recovery.md",
+		"docs/adr/0153-manual-private-recovery-evaluation.md",
 		"docs/schema/administration-status.schema.json",
 		"docs/schema/platform-component-freshness.schema.json",
 		"docs/schema/local-identity-status.schema.json",
@@ -423,8 +443,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-043C2A1` builds",
-		"**Immediate next slice:** build `PQC-043C2A2`",
+		"**Current development edge:** `PQC-043C2A2C2B2C3C` packages",
+		"**Immediate next slice:** build `PQC-043C2A3`",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
@@ -433,9 +453,9 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	openAPI := readFile(t, root, "docs/openapi/dashboard-bff.openapi.json")
 	requireText(t, "docs/openapi/dashboard-bff.openapi.json", openAPI, `"version": "`+version+`"`)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V96.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V96.html", architecture,
-		"PQCScan Current Architecture V96", "Closed production identity profile contract", "Derived route authority", "PQC-043C2A2",
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V119.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V119.html", architecture,
+		"PQCScan Current Architecture V119", "PQC-043C2A2C2B2C3C", "staged identity proof",
 		"Architecture colors describe implementation status only; they are not RED/YELLOW/GREEN/GRAY cryptographic posture",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
@@ -508,7 +528,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V96.html",
+			"CURRENT_ARCHITECTURE_V119.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -1156,7 +1176,7 @@ func TestProductionIdentityPrivilegedAccessBootstrapAndBreakGlassGovernance(t *t
 		"External infrastructure is optional", "lower-assurance/non-phishing-resistant", "dual control", "No production emergency principal")
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "production identity governance status", status, "C2A1 now implements only their pure profile/state/route vocabulary",
-		"No production adapter", "PQC-043C2A1", "The current local password adapter remains evaluation-only")
+		"No production adapter", "PQC-043C2A1", "evaluation password adapter remains separate and unavailable to production")
 }
 
 func TestClosedProductionIdentityProfileContract(t *testing.T) {
@@ -1183,6 +1203,196 @@ func TestClosedProductionIdentityProfileContract(t *testing.T) {
 		"CatalogIsCanonicalAndDefensivelyCopied", "FuzzParseContract")
 	adr := readFile(t, root, "docs/adr/0131-closed-production-identity-profile-contract.md")
 	requireText(t, "ADR 0131", adr, "Accepted and implemented", "pure contract foundation", "no production listener")
+}
+
+func TestProductionManagedLocalPasswordFoundation(t *testing.T) {
+	root := repositoryRoot(t)
+	types := readFile(t, root, "internal/identityprovider/localmanaged/types.go")
+	service := readFile(t, root, "internal/identityprovider/localmanaged/service.go")
+	blocklist := readFile(t, root, "internal/identityprovider/localmanaged/blocklist.go")
+	requireText(t, "production local password contract", types+service+blocklist,
+		"argon2id-rfc9106-production-v1", "nist-sp800-63b-4-single-factor-v1", "normalized-exact-blocklist-v1",
+		"MinimumPasswordRunes = 15", "MaximumPasswordRunes = 128", "VerifierMemoryKiB", "64 * 1024",
+		"VerifierIterations", "VerifierParallelism", "MaximumConcurrentVerifications", "CanonicalBlocklistDigest",
+		"SHA3_384", "NewBlocklistSnapshot", "NewService", "argon2.IDKey", "subtle.ConstantTimeCompare", "Destroy")
+	forbidText(t, "production local password contract", strings.ToLower(types+service+blocklist),
+		"local-password-evaluation", "password string", "default password", "automatic fallback")
+	tests := readFile(t, root, "internal/identityprovider/localmanaged/service_test.go")
+	requireText(t, "production local password tests", tests,
+		"ProductionVerifierIsDistinctStrictAndRedacted", "PasswordPolicyUsesLengthUnicodeAndExactBlocklistWithoutCompositionRules",
+		"BlocklistSnapshotIsCanonicalBoundedAndDefensive", "ConcurrencyCeilingAndCancellationCloseBeforeArgon2", "FuzzPasswordConstruction")
+	adr := readFile(t, root, "docs/adr/0132-production-managed-local-password-foundation.md")
+	requireText(t, "ADR 0132", adr, "Accepted and implemented", "does not import, wrap, rename or fall back",
+		"not yet connected to production persistence", "PQC-043C2A2B")
+}
+
+func TestProductionLocalAccountPersistenceAndAuthenticationFoundation(t *testing.T) {
+	root := repositoryRoot(t)
+	provider := readFile(t, root, "internal/identityprovider/localmanaged/provider.go")
+	store := readFile(t, root, "internal/storage/postgres/production_local_identity.go")
+	migration := readFile(t, root, "internal/storage/postgres/migrations/033_production_local_identity_foundation.sql")
+	hardening := readFile(t, root, "internal/storage/postgres/migrations/034_production_local_identity_least_privilege.sql")
+	requireText(t, "production local identity persistence", provider+store+migration+hardening,
+		"StageManagedAccount", "AuthenticateManagedAccount", "ResolveManagedSession", "ValidateManagedSession",
+		"web_production_local_accounts", "web_production_local_principals", "web_production_local_login_sources",
+		"FORCE ROW LEVEL SECURITY", "argon2id-rfc9106-production-v1", "STAGED", "ACTIVE",
+		"managedAccountFailureLimit = 5", "managedSourceFailureLimit  = 20", "production_local_identity.authenticated",
+		"DROP CONSTRAINT IF EXISTS web_production_local_accounts_account_id_key", "REVOKE UPDATE", "GRANT UPDATE")
+	forbidText(t, "production local identity persistence", strings.ToLower(provider+store+migration+hardening),
+		"plaintext_password", "local-password-evaluation", "automatic fallback", "first browser becomes")
+	integration := readFile(t, root, "internal/storage/postgres/production_local_identity_integration_test.go")
+	requireText(t, "production local identity integration", integration,
+		"PostgresProductionLocalIdentityFoundation", "staged account authenticated", "forced RLS without tenant",
+		"production identity persisted password or evaluation verifier material", "blocked account authenticated", "ValidateSession")
+	adr := readFile(t, root, "docs/adr/0133-production-local-account-persistence-and-authentication.md")
+	requireText(t, "ADR 0133", adr, "Accepted and implemented", "no application transition to `ACTIVE`",
+		"database administrator only", "PQC-043C2A2B2")
+}
+
+func TestProductionLocalLifecycleAndRevocation(t *testing.T) {
+	root := repositoryRoot(t)
+	types := readFile(t, root, "internal/identityprovider/localmanaged/types.go")
+	provider := readFile(t, root, "internal/identityprovider/localmanaged/provider.go")
+	store := readFile(t, root, "internal/storage/postgres/production_local_identity.go")
+	migration := readFile(t, root, "internal/storage/postgres/migrations/035_production_local_lifecycle.sql")
+	requireText(t, "production local lifecycle", types+provider+store+migration,
+		"LifecycleDisable", "LifecycleRemove", "ExpectedActorCredentialVersion", "ExpectedActorLifecycleVersion",
+		"ExpectedActorRevocationVersion", "ExpectedTargetLifecycleVersion", "ApplyManagedLifecycle",
+		"web_production_local_lifecycle_receipts", "pg_advisory_xact_lock", "lockActiveManagedAdministrators",
+		"final active administrator", "credential_version=credential_version+1", "revocation_version=revocation_version+1",
+		"verifier_profile=NULL", "production_local_identity.disabled", "production_local_identity.removed",
+		"FORCE ROW LEVEL SECURITY", "REVOKE UPDATE, DELETE")
+	forbidText(t, "production local lifecycle", strings.ToLower(types+provider+store+migration),
+		"password_body", "recovery_bearer", "automatic re-enable", "browser supplied actor")
+	integration := readFile(t, root, "internal/storage/postgres/production_local_identity_integration_test.go")
+	requireText(t, "production local lifecycle integration", integration,
+		"PostgresProductionLocalLifecycle", "changed request replay", "disabled session remained valid",
+		"removed verifier erased", "concurrent final-admin protection", "lifecycle receipt contains password material")
+	adr := readFile(t, root, "docs/adr/0134-production-local-lifecycle-and-revocation.md")
+	requireText(t, "ADR 0134", adr, "Accepted and implemented", "Self-mutation is denied",
+		"final active administrator", "PQC-043C2A2B2B")
+}
+
+func TestProductionLocalPasswordChange(t *testing.T) {
+	root := repositoryRoot(t)
+	types := readFile(t, root, "internal/identityprovider/localmanaged/types.go")
+	provider := readFile(t, root, "internal/identityprovider/localmanaged/provider.go")
+	store := readFile(t, root, "internal/storage/postgres/production_local_identity.go")
+	migration := readFile(t, root, "internal/storage/postgres/migrations/036_production_local_password_change.sql")
+	requireText(t, "production local password change", types+provider+store+migration,
+		"PasswordChangeRequest", "CurrentPassword", "NewPassword", `json:"-"`, "PurposeLocalForm",
+		"LookupManagedPasswordChange", "ChangeManagedPassword", "ErrPasswordReused", "verifyCurrent", "verifyNew",
+		"web_production_local_credential_receipts", "UNIQUE (organization_id,intent_digest)",
+		"production_local_identity.password_changed", "credential_version=credential_version+1",
+		"revocation_version=revocation_version+1", "FORCE ROW LEVEL SECURITY", "REVOKE UPDATE, DELETE")
+	forbidText(t, "production local password change", strings.ToLower(types+provider+store+migration),
+		"plaintext_password", "password_body text", "new_password text", "automatic fallback")
+	integration := readFile(t, root, "internal/storage/postgres/production_local_identity_integration_test.go")
+	requireText(t, "production local password-change integration", integration,
+		"password change replay", "changed password request replay", "reused password intent",
+		"reused current password", "old password-change session remained valid", "newThirdPassword")
+	adr := readFile(t, root, "docs/adr/0135-production-local-password-change.md")
+	requireText(t, "ADR 0135", adr, "Accepted and implemented", "before screening or hashing",
+		"password bodies", "PQC-043C2A2B2B2")
+}
+
+func TestProductionLocalGovernedRecovery(t *testing.T) {
+	root := repositoryRoot(t)
+	types := readFile(t, root, "internal/identityprovider/localmanaged/types.go")
+	provider := readFile(t, root, "internal/identityprovider/localmanaged/provider.go")
+	store := readFile(t, root, "internal/storage/postgres/production_local_identity.go")
+	migration := readFile(t, root, "internal/storage/postgres/migrations/037_production_local_recovery.sql")
+	requireText(t, "production local recovery", types+provider+store+migration,
+		"AccountRecoveryPending", "RecoveryTTL", "RecoveryProvisionRequest", "RecoveryCompletionRequest",
+		"PurposeLocalRecovery", `json:"-"`, "BeginManagedRecovery", "CompleteManagedRecovery",
+		"LookupManagedRecoveryCompletion", "recovery_failures BETWEEN 0 AND 10", "recovery_return_state",
+		"web_production_local_accounts_recovery_digest_key", "web_production_local_recovery_receipts",
+		"RECOVERY_BEGIN", "RECOVERY_COMPLETE", "final active administrator", "production_local_identity.recovery_begun",
+		"production_local_identity.recovery_completed", "FORCE ROW LEVEL SECURITY", "REVOKE UPDATE, DELETE")
+	forbidText(t, "production local recovery", strings.ToLower(types+provider+store+migration),
+		"recovery_bearer text", "password_body", "email recovery", "automatic break glass")
+	integration := readFile(t, root, "internal/storage/postgres/production_local_identity_integration_test.go")
+	requireText(t, "production local recovery integration", integration,
+		"begin recovery replay", "changed recovery begin", "pre-recovery session remained valid",
+		"wrong recovery capability", "complete recovery replay", "recoveredPassword", "recovery receipts")
+	adr := readFile(t, root, "docs/adr/0136-production-local-governed-recovery.md")
+	requireText(t, "ADR 0136", adr, "Accepted and implemented", "not self-service", "Single-administrator recovery",
+		"PQC-043C2A2C")
+}
+
+func TestProductionLocalRuntimeComposition(t *testing.T) {
+	root := repositoryRoot(t)
+	runtimeCode := readFile(t, root, "internal/identityprovider/localmanaged/runtime.go")
+	tests := readFile(t, root, "internal/identityprovider/localmanaged/runtime_test.go")
+	requireText(t, "production local runtime composition", runtimeCode+tests,
+		"RuntimeSchemaVersion", "MaximumRuntimeConfigBytes", "MaximumBlocklistFileBytes", "RuntimeConfig",
+		"IdentityLocalManaged", "DeploymentProductionAdmin", "DeploymentProductionUser", "filepath.IsAbs",
+		"DisallowUnknownFields", "loadBlocklistFile", "os.Lstat", "os.SameFile", "Mode().Perm()&0o022",
+		"CanonicalBlocklistDigest", "ComposeRuntime", "AllowedRouteClasses", "ClassProduction",
+		"evaluation deployment", "oidc substitution", "changed digest", "symlink blocklist", "group/world writable")
+	forbidText(t, "production local runtime composition", strings.ToLower(runtimeCode),
+		"local-password-evaluation", "default blocklist", "fallback", "client_secret", "database_password")
+	adr := readFile(t, root, "docs/adr/0137-production-local-runtime-composition.md")
+	requireText(t, "ADR 0137", adr, "Accepted and implemented", "register HTTP handlers",
+		"Windows production blocklist loading fails closed", "PQC-043C2A2C2")
+}
+
+func TestAccessPlaneAndExplicitEvaluationIdentityProfiles(t *testing.T) {
+	root := repositoryRoot(t)
+	planes := readFile(t, root, "internal/identityprofile/planes.go")
+	planeTests := readFile(t, root, "internal/identityprofile/planes_test.go")
+	profileTests := readFile(t, root, "internal/identityprofile/contract_test.go")
+	requireText(t, "access-plane identity contract", planes+planeTests+profileTests,
+		"AccessPlaneSchemaVersion", "PlaneAdministration", "PlaneUser", "DeploymentBindings",
+		"DeploymentProductionAdmin", "DeploymentProductionUser", "DeploymentLocalEvaluation",
+		"IdentityOIDC", "IdentitySAMLBrokered", "IdentityLDAP", "IdentityActiveDirectory", "IdentityLocalManaged",
+		"MFAWebAuthn", "MFATOTP", "MFAIdentityProviderAAL2", "TestDeploymentBindingsAllowDifferentExplicitProvidersAcrossPlanes",
+		"duplicate administration providers", "evaluation in production set", "browser selected plane",
+		"DisallowUnknownFields", "DefensiveCopy")
+	forbidText(t, "access-plane identity contract", strings.ToLower(planes),
+		"browser chooses provider", "automatic fallback", "link subjects automatically")
+	adr := readFile(t, root, "docs/adr/0138-access-plane-and-evaluation-identity-profiles.md")
+	requireText(t, "ADR 0138", adr, "Accepted and implemented", "independent axes",
+		"one primary application-facing provider", "multiple upstream methods behind", "PQC-043C2A2C2")
+}
+
+func TestProductionLocalPrivateRouteContract(t *testing.T) {
+	root := repositoryRoot(t)
+	code := readFile(t, root, "internal/webbff/production_local_routes.go")
+	tests := readFile(t, root, "internal/webbff/production_local_routes_test.go")
+	requireText(t, "production local private routes", code+tests,
+		"ProductionLocalRouteSchemaVersion", "RouteManagedLogin", "RouteManagedPasswordChange",
+		"RouteManagedRecoveryComplete", "RouteManagedRecoveryBegin", "RouteManagedDisable", "RouteManagedRemove",
+		"HandoffPrivateOneTimeFile", "PrivateOnly", "SessionRequired", "CSRFRequired", "FormIntentRequired",
+		"CurrentPasswordStepUp", "MaximumBodyBytes", "http.MethodPost", "maximumLocalFormBytes",
+		"ProductionLocalUserPlaneCannotRegisterAdministrationRoutes", "public recovery capability route")
+	adr := readFile(t, root, "docs/adr/0139-production-local-private-route-contract.md")
+	requireText(t, "ADR 0139", adr, "Accepted and implemented", "registers no handler", "PQC-043C2A2C2B")
+}
+
+func TestPrivateRecoveryCapabilityFileHandoff(t *testing.T) {
+	root := repositoryRoot(t)
+	code := readFile(t, root, "internal/capabilityhandoff/file.go")
+	tests := readFile(t, root, "internal/capabilityhandoff/file_test.go")
+	requireText(t, "private capability handoff", code+tests, "private-one-time-file-v1", "os.O_EXCL", "0o700", "0o600",
+		"recovery-", "exclusive create failed", "unsafe file", "capability overwrite accepted", "symlink deletion accepted",
+		"error exposed bearer")
+	adr := readFile(t, root, "docs/adr/0140-private-recovery-capability-file-handoff.md")
+	requireText(t, "ADR 0140", adr, "Accepted and implemented", "never returns its bearer to a browser", "PQC-043C2A2C2B2")
+}
+
+func TestRecoveryIssuanceLedger(t *testing.T) {
+	root := repositoryRoot(t)
+	code := readFile(t, root, "internal/recoveryissuance/state.go") + readFile(t, root, "internal/storage/postgres/recovery_issuance.go")
+	code += readFile(t, root, "internal/recoveryissuance/coordinator.go")
+	code += readFile(t, root, "internal/recoveryissuance/localmanaged_activator.go") + readFile(t, root, "internal/recoveryissuance/reconciler.go")
+	migration := readFile(t, root, "internal/storage/postgres/migrations/038_recovery_issuance_lifecycle.sql") +
+		readFile(t, root, "internal/storage/postgres/migrations/040_recovery_issuance_capability_digest.sql") +
+		readFile(t, root, "internal/storage/postgres/migrations/041_recovery_issuance_cleanup_outcome.sql")
+	requireText(t, "recovery issuance ledger", code+migration, "AUTHORIZED", "FILE_PUBLISHED", "RECOVERY_ACTIVATED",
+		"RETRIEVED", "DELETED", "CLOSED", "OutcomeExpired", "ValidateTransition", "recovery_issuance_events",
+		"FORCE ROW LEVEL SECURITY", "Bearer-free", "ActivationExact", "ActivationConflict", "ManagedLocalActivator", "CancelRecovery", "ListOpenRecoveryIssuances", "RunOnce")
+	forbidText(t, "recovery issuance ledger", strings.ToLower(migration), "bearer_value", "capability_body", "file_path")
 }
 
 func TestAdministrationTaskAndAgentGovernanceContract(t *testing.T) {

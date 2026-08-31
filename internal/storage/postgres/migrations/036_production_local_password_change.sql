@@ -1,0 +1,29 @@
+CREATE TABLE IF NOT EXISTS web_production_local_credential_receipts (
+    organization_id text NOT NULL REFERENCES organizations(id) ON DELETE RESTRICT,
+    request_id text NOT NULL CHECK (request_id ~ '^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$'),
+    schema_version text NOT NULL CHECK (schema_version = '1.0.0'),
+    action text NOT NULL CHECK (action = 'PASSWORD_CHANGE'),
+    account_id text NOT NULL,
+    application_subject text NOT NULL,
+    intent_profile text NOT NULL CHECK (intent_profile = 'opaque-random-sha3-384-v1'),
+    intent_purpose text NOT NULL CHECK (intent_purpose = 'local-form'),
+    intent_digest text NOT NULL CHECK (intent_digest ~ '^[0-9a-f]{96}$'),
+    request_json jsonb NOT NULL CHECK (jsonb_typeof(request_json) = 'object'),
+    outcome_json jsonb NOT NULL CHECK (jsonb_typeof(outcome_json) = 'object'),
+    created_at timestamptz NOT NULL,
+    PRIMARY KEY (organization_id,request_id),
+    UNIQUE (organization_id,intent_digest),
+    FOREIGN KEY (organization_id,account_id) REFERENCES web_production_local_principals(organization_id,account_id) ON DELETE RESTRICT
+);
+
+ALTER TABLE web_production_local_credential_receipts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE web_production_local_credential_receipts FORCE ROW LEVEL SECURITY;
+CREATE POLICY web_production_local_credential_receipts_tenant_isolation ON web_production_local_credential_receipts
+    USING (organization_id = nullif(current_setting('app.organization_id', true), ''))
+    WITH CHECK (organization_id = nullif(current_setting('app.organization_id', true), ''));
+
+GRANT SELECT, INSERT ON web_production_local_credential_receipts TO pqcscan_app;
+REVOKE UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON web_production_local_credential_receipts FROM pqcscan_app;
+
+COMMENT ON TABLE web_production_local_credential_receipts IS
+    'Immutable tenant-scoped password-change receipts; current/new password and verifier bodies are forbidden';

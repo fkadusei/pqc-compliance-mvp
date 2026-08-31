@@ -36,6 +36,12 @@ test-frontend-browser: frontend-install
 	cd web && $(FRONTEND_NPM) run test:browser
 test-frontend-browser-local:
 	./scripts/test-frontend-browser-container.sh
+
+test-production-recovery-browser:
+	env GOCACHE=$(CURDIR)/.cache/go-build PQC_RECOVERY_BROWSER_BINARY="$${PQC_RECOVERY_BROWSER_BINARY:-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}" go test -tags=browser_integration ./internal/webbff -run TestProductionRecoveryRealBrowserAndPublicDenial -count=1 -v
+
+test-production-recovery-restart:
+	env GOCACHE=$(CURDIR)/.cache/go-build go test -tags=postgres_integration ./internal/recoveryruntime -run TestExactRecoveryCompositionSurvivesRestartAndDeletesHandoff -count=1 -v
 test-web-composition: build-frontend
 	env GOCACHE=$(CURDIR)/.cache/go-build PQC_WEB_STATIC_TEST_DIR=$(CURDIR)/web/dist/dashboard go test ./internal/webapp ./internal/webgovernance ./cmd/pqcscan-web -run 'Test(BuiltDashboardBundle|Static|Composition|Readiness|Web)' -v
 test-local-web-browser: build-frontend
@@ -149,6 +155,6 @@ postgres-stop:
 postgres-migrate: build-db
 	./bin/pqcscan-db migrate
 postgres-test:
-	env GOCACHE=$(CURDIR)/.cache/go-build go test -p 1 -tags=postgres_integration ./internal/storage/postgres ./internal/controlplane ./internal/webbff ./cmd/pqcscan-db ./cmd/pqcscan-web -run 'Test(PostgresControlPlaneLifecycle|PostgresGovernedDispatch|PostgresScheduledDiscoveryLifecycle|PostgresAuthenticatedCollectorLifecycle|PostgresWebhookSecretGovernance|PostgresDashboardAssetPaginationAndStaleSnapshot|PostgresOrganizationAdministrationStatus|PostgresPlatformComponentFreshness|PostgresWebSessionLifecycle|PostgresLocalEvaluationIdentityLifecycle|PostgresLocalAccountLifecycleCore|PostgresGovernedLocalAdministratorMutations|PostgresOIDCBFFLifecycle|PostgresLocalAdminProvisioningCLI|PostgresPQCScanWebLifecycle|PostgresLocalPQCScanWebLifecycle|AuthenticatedPostgresLifecycle)' -v
+	env GOCACHE=$(CURDIR)/.cache/go-build go test -p 1 -tags=postgres_integration ./internal/storage/postgres ./internal/controlplane ./internal/webbff ./internal/recoveryruntime ./cmd/pqcscan-db ./cmd/pqcscan-web -run 'Test(PostgresControlPlaneLifecycle|PostgresGovernedDispatch|PostgresScheduledDiscoveryLifecycle|PostgresAuthenticatedCollectorLifecycle|PostgresWebhookSecretGovernance|PostgresDashboardAssetPaginationAndStaleSnapshot|PostgresOrganizationAdministrationStatus|PostgresPlatformComponentFreshness|PostgresWebSessionLifecycle|PostgresLocalEvaluationIdentityLifecycle|PostgresLocalAccountLifecycleCore|PostgresGovernedLocalAdministratorMutations|PostgresProductionLocalIdentityFoundation|PostgresProductionLocalLifecycle|PostgresProductionRecoveryHandlerAdapters|PostgresRecoveryIssuanceLifecycle|ExactRecoveryCompositionSurvivesRestartAndDeletesHandoff|PostgresOIDCBFFLifecycle|PostgresLocalAdminProvisioningCLI|PostgresPQCScanWebLifecycle|PostgresLocalPQCScanWebLifecycle|AuthenticatedPostgresLifecycle)' -v
 test-real-scan-dashboard:
 	./scripts/test-real-scan-dashboard.sh

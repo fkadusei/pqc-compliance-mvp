@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PQCScan Current Architecture V110</title>
+  <style>
+    body{font-family:system-ui,sans-serif;background:#09111f;color:#e8eef8;max-width:1100px;margin:auto;padding:32px}
+    h1{color:#82d8ff}.legend,.flow{display:grid;gap:14px}.legend{grid-template-columns:repeat(3,1fr);margin:22px 0}.box{background:#111d31;border:3px solid #718096;border-radius:14px;padding:16px}.built{border-color:#34d399}.evaluation{border-color:#fbbf24}.planned{border-color:#94a3b8}.flow{grid-template-columns:repeat(5,1fr);align-items:stretch}.arrow{text-align:center;color:#82d8ff;font-size:24px;margin:8px}.note{background:#14233a;padding:16px;border-radius:12px}@media(max-width:850px){.legend,.flow{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <h1>PQCScan Current Architecture V110</h1>
+  <p>Source 0.75.0. Supervised production-local recovery reconciliation is built and cloud-free tested.</p>
+  <section class="legend" aria-label="Architecture status legend">
+    <div class="box built"><strong>Green border:</strong><br>built and repository-tested</div>
+    <div class="box evaluation"><strong>Yellow border:</strong><br>locally qualified or evaluation-only boundary</div>
+    <div class="box planned"><strong>Gray border:</strong><br>planned or next development work</div>
+  </section>
+  <p class="note"><strong>Legend:</strong> Architecture colors describe implementation status only; they are not RED/YELLOW/GREEN/GRAY cryptographic posture. Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture.</p>
+  <h2>Recovery data flow</h2>
+  <section class="flow" aria-label="Recovery reconciliation flow">
+    <div class="box planned"><strong>Private admin handler</strong><br>PQC-043C2A2C2B2C next</div>
+    <div class="box built"><strong>Bearer-free ledger</strong><br>Forced RLS, digest only</div>
+    <div class="box built"><strong>0600 file handoff</strong><br>No browser response</div>
+    <div class="box built"><strong>Managed-local provider</strong><br>Exact status and cancel</div>
+    <div class="box built"><strong>Supervisor</strong><br>Immediate cycle, capped backoff, closed readiness</div>
+  </section>
+  <div class="arrow">handler → ledger → handoff → provider; supervisor reconciles ledger ↔ handoff ↔ provider</div>
+  <h2>Current boundary</h2>
+  <div class="box built"><strong>PQC-043C2A2C2B2B2C complete</strong><br>One cycle at a time; failures retry with capped backoff; readiness closes after the reviewed threshold and recovers only after success; shutdown is cancellation-aware and bounded; status/events contain no recovery authority or raw errors.</div>
+  <h2>Next bounded slice</h2>
+  <div class="box planned"><strong>PQC-043C2A2C2B2C</strong><br>Compose authenticated private recovery handlers and exact retrieval acknowledgment. The bearer must remain file-only and absent from browser responses, logs, audit and PostgreSQL.</div>
+  <p class="note">This snapshot says <strong>built</strong> and <strong>cloud-free tested</strong>, not production qualified. Live PostgreSQL/filesystem/provider outage drills, private-listener packaging and browser qualification remain open.</p>
+</body>
+</html>

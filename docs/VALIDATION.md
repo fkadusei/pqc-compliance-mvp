@@ -1,5 +1,155 @@
 # Validation Record
 
+## Version 0.84.2 manual recovery browser chronology fix — 2026-08-31
+
+The disposable manual harness now emits the exact `application/x-www-form-urlencoded` request media type and uses actual sequential UTC timestamps for staged accounts, activation, authentication and session issuance. A real headless Google Chrome run completed the exact PostgreSQL/provider/private-file flow: begin returned 204, the private capability appeared, completion returned 204, the success page loaded and the capability file was deleted. The harness was stopped and disposable state removed. Session validation was not relaxed.
+
+Passed gates: real headless-Chrome begin/completion/deletion regression against disposable Docker PostgreSQL; helper compile; `make test-governance`; `make test-local` including the uncached Go and frontend contract/type/test/build/audit suites; Windows AMD64/ARM64 cross-builds; `go vet ./...`; `go mod tidy -diff`; `make build`; version and diff checks. No production listener, approved TLS, installer activation or production qualification is claimed.
+
+## Version 0.84.1 manual recovery favicon binding fix — 2026-08-31
+
+A controlled HTTPS regression requested the begin page, then `/favicon.ico`, and submitted the original token/cookie/current-password combination. The favicon returned 404 without rotating the binding and begin returned 204. Disposable state was stopped and removed.
+
+## Version 0.84.0 manual private recovery environment — 2026-08-31
+
+The manual helper compiles and Bash syntax passes. A controlled lifecycle starts the exact PostgreSQL/provider/file composition on disposable self-signed private HTTPS, reports a URL, verifies process ownership in status, and stops/cleans state. The Codex command runner terminates detached children between tool calls, so persistent interactive use is qualified for a user terminal, not the command sandbox. Generated passwords and recovery values remain protected files and are copied to the clipboard only on explicit commands.
+
+Passed gates: helper compile; Bash syntax; controlled start/running/status/HTTPS-form/stop/cleanup smoke test; `make test-governance`; `make test-local`; Windows AMD64/ARM64 cross-builds; `go vet ./...`; `go mod tidy -diff`; `make build`; version and diff checks.
+
+## Version 0.83.0 provider and private-file fault recovery — 2026-08-31
+
+The exact PostgreSQL/provider/file integration test now injects an activation-commit crash, provider-status outage and private-file deletion outage. Provider failure leaves FILE_PUBLISHED; restoration reaches RECOVERY_ACTIVATED. After provider cancellation, deletion failure leaves CLEANUP_REQUIRED/EXPIRED; restoration deletes the file and closes EXPIRED. No bearer/error canary or false success is produced.
+
+Passed gates: focused authorized PostgreSQL/provider/file fault test; `make test-governance`; `make test-local`; Windows AMD64/ARM64 cross-builds; `go vet ./...`; `go mod tidy -diff`; `make build`; version and diff checks.
+
+## Version 0.82.0 live recovery-supervisor PostgreSQL outage — 2026-08-31
+
+`scripts/test-production-recovery-outage.sh` ran the exact composition supervisor through a real Docker PostgreSQL stop/start. The probe remained alive, readiness closed after the configured threshold and restored after PostgreSQL returned without probe restart. Status/output are identifier- and secret-free; disposable state and organization are removed. Controlled provider/file failure remains C3B2B2B.
+
+Passed gates: live authorized outage script; helper compile and shell syntax; `make test-governance`; `make test-local`; Windows AMD64/ARM64 cross-builds; `go vet ./...`; `go mod tidy -diff`; `make build`; version and diff checks. No provider/private-file fault injection was claimed.
+
+## Version 0.81.0 exact recovery restart and file cleanup — 2026-08-31
+
+The opt-in `test-production-recovery-restart` gate passed against Docker PostgreSQL and the exact source-0.79 composition. It issued a real form/session, began recovery through the managed-local provider, read the protected `0600` file as the simulated operator, reconstructed every adapter, completed recovery, verified file absence and SUCCESS ledger closure, accepted the new password and denied the old. Live dependency outage/supervisor recovery remains C3B2B2.
+
+Passed gates: focused exact restart/file test and full serial `make postgres-test`; `make test-governance`; `make test-local`; Windows AMD64/ARM64 cross-builds; `go vet ./...`; `go mod tidy -diff`; `make build`; version and diff checks. No live dependency outage was claimed or run.
+
+## Version 0.80.0 private recovery browser qualification — 2026-08-31
+
+The opt-in `test-production-recovery-browser` gate launched real Google Chrome against disposable private/public TLS servers. Begin and completion returned empty 204 through actual browser form serialization, replay failed, and the public listener returned 404. The harness uses production-class contracts with fake terminal workflow dependencies; exact PostgreSQL/provider/file composition and restart/outage qualification remain separate C3B2B work.
+
+Passed gates: the authorized real-Chrome browser gate; `make test-governance`; `make test-local`; Windows AMD64/ARM64 cross-builds; `go vet ./...`; `go mod tidy -diff`; `make build`; version and diff checks. The tagged browser gate is opt-in because it requires an installed browser and loopback permission. No production qualification is claimed.
+
+## Version 0.79.0 exact production recovery composition — 2026-08-31
+
+`PQC-043C2A2C2B2C3B1` and ADR 0148 add one executable constructor over the already-qualified component contracts. Race tests construct the exact administration graph and deny public-user substitution. The constructor opens no listener and claims no TLS/browser/outage qualification. Full gates are recorded below.
+
+Passed gates: focused composition race test; `make test-governance`; `make test-local`; Windows AMD64/ARM64 cross-builds; `go vet ./...`; `go mod tidy -diff`; `make build`; version and diff checks. No persistence, migration or live-provider behavior changed. Actual private TLS/browser/restart/file/outage qualification remains C3B2.
+
+## Version 0.78.0 production recovery form issuance — 2026-08-31
+
+`PQC-043C2A2C2B2C3A` and ADR 0147 add bounded server-authored begin/completion form issuance. Race tests pass valid digest records and reject cross-tenant authority while proving the browser presentation contains only opaque form/binding values, fixed actions and expiry. Full gates follow below. No private listener, real browser, process restart or dependency-outage qualification is claimed.
+
+Passed gates: focused race tests; `make test-governance`; `make test-local` with the uncached Go and frontend contract/type/test/build/audit suites; Windows AMD64/ARM64 cross-builds; `go vet ./...`; `go mod tidy -diff`; `make build`; version and diff checks. The source-0.77 PostgreSQL adapter evidence remains unchanged; no migration or persistence behavior changed in this slice. No live-provider or production qualification gate was run.
+
+## Version 0.77.0 durable production recovery adapters — 2026-08-31
+
+`PQC-043C2A2C2B2C2`, ADR 0146 and migrations 042/043 implement the tenant-bound production form/authority, session/current-password and exact route-registration adapters. The focused Docker-PostgreSQL lifecycle passes exact authority/form replay, changed replay conflict, wrong-binding preservation, one-use consumption after adapter restart, active-form ceiling, database-triggered reopen denial, no-tenant and cross-tenant RLS, forbidden application authority updates, safe schema/row canaries, exact issuance loading, current session/CSRF/current password success, wrong CSRF/password and expired-session denial. The complete serial `make postgres-test` suite passed across storage, control plane, BFF, database CLI and web executable. Full repository gates are recorded after final execution below. No browser form issuer, complete runtime graph, private listener, live browser or production qualification is claimed.
+
+Passed gates: migration 042/043 through `make postgres-migrate`; focused and complete serial `make postgres-test` against Docker PostgreSQL; focused `go test -count=1 -race` across recovery form, issuance, BFF and storage packages; `make test-governance`; `make test-local` including the full uncached Go suite, frontend generated-contract/type/25-test/authority checks, dashboard and Storybook builds and zero high production dependency vulnerabilities; `make test-platform-builds` for Windows AMD64/ARM64; `go vet ./...`; `go mod tidy -diff`; `make build`; version check; and `git diff --check`. The first non-escalated PostgreSQL attempt was environment-blocked by sandbox loopback and also exposed a test import cycle; the form contracts were moved to the neutral `internal/recoveryform` package, then the authorized local PostgreSQL gates passed. No opt-in cloud/live-provider or production qualification gate was run.
+
+## Version 0.76.0 private production-local recovery handler contract — 2026-08-31
+
+`PQC-043C2A2C2B2C1` and ADR 0145 add the built/cloud-free handler and coordinator workflow contract. Focused race tests pass server-authored begin and provider-complete-to-retrieval/deletion closure; fixed empty responses; exact managed-local production adapter selection; current-password/session/CSRF/form authority; actor/role/tenant/target/version substitution denial; query/Origin/Fetch-Metadata/media/field/body bounds; one-use replay denial; password-confirmation mismatch; concurrency limits; and bearer/password/raw dependency canaries. The full proportional gates are recorded after final execution below. No production form/session/authority adapter, migration, route registration, private listener, real browser, disposable PostgreSQL lifecycle or production qualification is claimed.
+
+Passed gates: focused `go test -count=1 -race` for `internal/recoveryissuance` and `internal/webbff`; `make test-governance`; `make test-local` including the full uncached Go suite, frontend generated-contract check, type check, 25 frontend tests, authority/dependency boundary check, dashboard/Storybook builds and zero high production dependency vulnerabilities; `make test-platform-builds` for Windows AMD64/ARM64; `go vet ./...`; `go mod tidy -diff`; `make build`; version check; and `git diff --check`. No schema or persistence implementation changed, so PostgreSQL migration/integration gates were not run. No opt-in cloud/live-provider or production qualification gate was run.
+
+## Version 0.75.0 supervised recovery reconciler — 2026-08-30
+
+`PQC-043C2A2C2B2B2C` and ADR 0144 add the cloud-free supervised runtime around the existing tenant-bound one-cycle reconciler. Race-enabled tests prove immediate startup, exactly one cycle at a time, capped exponential backoff, threshold-based readiness closure, success-only readiness recovery, safe duplicate-serve denial, cancellation and a fixed shutdown-timeout path when an adapter ignores cancellation. Events and status have closed fields and retain no raw errors, tenant/account/request IDs, paths, capabilities or provider content. The proportional repository gates recorded below passed. No handler, listener, live outage drill or production qualification is claimed.
+
+Passed gates: `go test -count=1 -race ./internal/recoveryissuance`, `make test-governance`, `make test-local`, `make test-frontend`, `make test-platform-builds` for Windows AMD64/ARM64, `go vet ./...`, `go mod tidy -diff`, `make build`, and `git diff --check`. The first attempt to run the two npm-installing gates concurrently caused local `npm ci` symlink contention; both gates were rerun sequentially and passed. No schema or persistence behavior changed, so the disposable PostgreSQL integration suite was not rerun; the source-0.74.0 concrete coordinator/adapter evidence remains the persistence boundary. No opt-in live-provider or production qualification gate was run.
+
+## Version 0.74.0 recovery issuance coordinator — 2026-08-30
+
+Race-enabled coordinator tests pass activation-commit crash recovery, cancel/delete/EXPIRED closure and orphan polling. Focused PostgreSQL tests pass digest/outcome persistence, bounded expired open listing and exact managed-local status/cancel. Platform/governance/vet/build checks pass. Long-running supervision remains unbuilt.
+
+## Version 0.73.0 recovery issuance cleanup state — 2026-08-30
+
+Unit and disposable PostgreSQL tests pass cleanup-required, deleted and expired closure plus direct-skip denial. Governance, race, platform, vet, tidy, build/version and diff gates passed. Coordinator remains unbuilt.
+
+## Version 0.72.0 recovery issuance ledger — 2026-08-30
+
+State/unit and disposable PostgreSQL tests pass adjacent/replay/backward closure, forced-RLS current records and six append-only events through successful CLOSED. The ledger is bearer/path free. Governance, platform, vet, tidy, build and diff gates passed. Coordinator/reconciliation remains unbuilt.
+
+## Version 0.71.0 private recovery capability file handoff — 2026-08-30
+
+`PQC-043C2A2C2B1` and ADR 0140 add exclusive private recovery capability publication and verified deletion. Race-enabled tests pass `0700`/`0600`, exact bearer write, duplicate/traversal/symlink/unsafe-mode denial, deletion and error canaries. Governance, full local/frontend, Windows cross-build, vet, tidy, build/version and diff gates passed. This is built cloud-free custody, not a browser handler or production-qualified delivery.
+
+## Version 0.70.0 production local private route contract — 2026-08-30
+
+`PQC-043C2A2C2A` and ADR 0139 add fixed active managed-local route/control derivation. Tests prove user-plane exclusion of administration operations, private-only administration routes, POST/4-KiB/one-time-form bounds, session/CSRF/current-password step-up for mutations, private one-time-file recovery handoff and evaluation/external/inactive/public-control substitution denial.
+
+Focused race-enabled route tests, governance/crypto-agility gates, full local/frontend and platform gates, `go vet ./...`, `go mod tidy -diff`, build/version and diff checks passed. This is a **built cloud-free route contract**, not registered handlers or production qualification. Handler execution, capability file custody and private browser/PostgreSQL lifecycle remain `PQC-043C2A2C2B`.
+
+## Version 0.69.0 access-plane and explicit evaluation identity profiles — 2026-08-30
+
+`PQC-043C2A1A` and ADR 0138 add strict user/administration access-plane bindings plus explicit evaluation coverage for managed local, OIDC, SAML 2.0-brokered, LDAP, Active Directory, WebAuthn, TOTP and upstream AAL2. Tests accept different explicit providers across the two planes and reject duplicate providers on one plane, browser-selected/unknown planes, profile/plane mismatch, evaluation insertion into a production binding, noncanonical order, unknown/trailing/oversized input and shared mutable results.
+
+Frontend install/check/build/Storybook and production audit passed with zero vulnerabilities. The complete loopback/Unix-socket Go suite, focused race-enabled identityprofile/crypto-agility/governance tests, Windows AMD64/ARM64 builds, `go vet ./...`, `go mod tidy -diff`, `make build`, `git diff --check` and source output 0.69.0 passed. No persistence or provider live gate applies because this slice adds a pure authority contract and regression matrix only.
+
+This is a **built cloud-free authority contract**, not executable SAML/LDAP/AD/MFA support or production qualification. Adapter-specific disposable harnesses, private BFF composition and live-provider evidence remain open.
+
+## Version 0.68.0 production local runtime composition — 2026-08-30
+
+`PQC-043C2A2C1` and ADR 0137 add strict production-local runtime configuration, governed blocklist loading, provider construction and derived routes. Tests accept exact production-admin `local_managed_v1` and reject evaluation/OIDC substitution, relative paths, changed descriptors, unsafe concurrency, group/world-writable files, symlinks, unknown secret-bearing fields, trailing input and oversized configuration. The loader verifies stable file identity/size/modification, strict JSON and canonical SHA3-384, clears raw entries and returns defensive route authority. Windows runtime loading fails closed pending ACL validation.
+
+`make test-local` frontend install/check/build/Storybook and production audit passed with zero vulnerabilities; the complete loopback/Unix-socket Go suite passed separately. Focused race-enabled localmanaged/identityprofile/crypto-agility/governance tests, Windows AMD64/ARM64 builds, `go vet ./...`, `go mod tidy -diff`, `make build`, `git diff --check` and source output 0.68.0 passed. No PostgreSQL migration/provider live gate applies because this slice changes no persistence or external provider.
+
+This is a **built cloud-free runtime composition seam**, not a production browser path or production-qualified identity deployment. Private BFF handlers, CSRF/step-up, capability handoff/deletion, activation, signed blocklist distribution and production platform evidence remain open.
+
+## Version 0.67.0 production local governed recovery — 2026-08-30
+
+`PQC-043C2A2B2B2`, ADR 0136 and migration 037 add peer-admin governed recovery with JSON-excluded capability/password values, at-most-30-minute purpose-labelled capability digest, ten-failure limit, non-authenticating recovery state and active/disabled return-state preservation. Tests cover exact begin/complete replay, changed begin conflict, self/final-admin closure, immediate old-session denial, wrong capability failure, current-password reuse rejection, fresh screened verifier, recovered-password authentication, recovery cleanup, receipt counts and password-canary absence.
+
+The focused lifecycle and complete `make postgres-test` suites passed with migrations current. Frontend install/check/build/Storybook and production audit passed with zero vulnerabilities. The complete loopback/Unix-socket Go suite, focused race-enabled localmanaged/PostgreSQL/crypto-agility/governance tests, Windows AMD64/ARM64 builds, `go vet ./...`, `go mod tidy -diff`, `make build`, `git diff --check` and source output 0.67.0 passed.
+
+This is **built and disposable-PostgreSQL locally exercised**, not a production recovery delivery or production-qualified adapter. Private authenticated UI/step-up, protected capability handoff/deletion, application activation, MFA, single-admin emergency recovery and production HA/load/backup/restore evidence remain open.
+
+## Version 0.66.0 production local password change — 2026-08-30
+
+`PQC-043C2A2B2B1`, ADR 0135 and migration 036 add current-password change with JSON-excluded password values, one-use local-form intent, exact account/subject/version/source binding and forced-RLS immutable receipts. Receipt preflight returns completed exact replay before new screening/hashing. Tests reject changed request reuse, the same intent under another request, wrong/current-password reuse and stale session authority; they accept a fresh blocklist-screened Argon2id replacement and authenticate only the new password. Mutation, credential/lifecycle/principal revocation, receipt and minimized audit commit atomically, and password canaries remain absent from receipts.
+
+The focused lifecycle and complete `make postgres-test` suites passed with migrations current. Frontend install/check/build/Storybook and production audit passed with zero vulnerabilities. The complete loopback/Unix-socket Go suite, focused race-enabled localmanaged/PostgreSQL/crypto-agility/governance tests, Windows AMD64/ARM64 builds, `go vet ./...`, `go mod tidy -diff`, `make build`, `git diff --check` and source output 0.66.0 passed.
+
+This is **built and disposable-PostgreSQL locally exercised**, not a production browser credential ceremony or production-qualified adapter. Operator-governed recovery, authenticated CSRF/step-up composition, activation, MFA, blocklist distribution and production HA/load/backup/restore evidence remain open.
+
+## Version 0.65.0 production local lifecycle and revocation — 2026-08-30
+
+`PQC-043C2A2B2A`, ADR 0134 and migration 035 add exact-version production local disable/remove with immutable forced-RLS idempotency receipts. Tests cover actor and target version binding, self-action denial, exact replay, changed request-ID reuse conflict, active-state closure, deterministic final-active-administrator locking, credential/lifecycle/principal revocation, immediate old-session denial, terminal verifier/policy/blocklist erasure and password-canary absence from receipts. A concurrent cross-disable test leaves exactly one active administrator and one successful mutation.
+
+The focused production local identity/lifecycle tests and complete `make postgres-test` suite passed against disposable PostgreSQL with migrations current. The complete loopback/Unix-socket Go suite passed outside the restricted sandbox. Frontend install/check/build/Storybook and production audit passed with zero vulnerabilities. Focused race-enabled localmanaged/PostgreSQL/crypto-agility/governance tests, Windows AMD64/ARM64 platform builds, `go vet ./...`, `go mod tidy -diff`, `make build`, `git diff --check` and source output 0.65.0 passed.
+
+This is **built and disposable-PostgreSQL locally exercised**, not a production browser lifecycle or production-qualified adapter. Password change, one-use recovery, authenticated private handler/step-up, activation, MFA, HA/load/backup/restore and independent production approval remain open.
+
+## Version 0.64.0 production local account and authentication foundation — 2026-08-30
+
+`PQC-043C2A2B1`, ADR 0133 and migrations 033/034 add separate production-managed local account, immutable principal and privacy-minimized source-throttle state. Cloud-free tests validate exact production verifier/policy/blocklist constraints, forced RLS, prohibited secret fields, separate evaluation tables, removal of global account uniqueness and column-only application updates. The provider/store stages screened named accounts, denies `STAGED`, performs real or valid dummy Argon2 verification, serializes five-account/twenty-source throttles, returns generic denial, binds active sessions to credential/revocation versions and writes minimized success audit.
+
+The focused disposable PostgreSQL lifecycle passed staging, no-tenant RLS zero visibility, password/evaluation-verifier canaries, staged denial, administrator-fixture activation, successful authentication, version-bound session validation, five-failure blocking and exact audit counts. The administrator SQL transition is test setup only; no product activation authority or route was added. The complete `make postgres-test` regression passed all storage, control-plane, BFF, CLI and web lifecycles with the new test included.
+
+Final validation passed `make test-governance`, frontend install/check/build/Storybook and production audit with zero vulnerabilities, the complete escalated loopback/Unix-socket Go suite, Windows AMD64/ARM64 `make test-platform-builds`, focused race-enabled localmanaged/PostgreSQL/crypto-agility/governance tests, `go vet ./...`, `go mod tidy -diff`, `make build`, `git diff --check` and source output 0.64.0. The first unprivileged Go run was environment-blocked from binding loopback/Unix sockets and is not counted; its failures were sandbox restrictions, not product failures.
+
+This is **built and disposable-PostgreSQL locally exercised**, not a production login or production-qualified identity adapter. Expected-version password/lifecycle/recovery mutation, final-administrator protection, atomic principal/session revocation, application activation, governed blocklist delivery, private browser composition and production HA/load/backup/restore qualification remain open.
+
+## Version 0.63.0 production-managed local password foundation — 2026-08-30
+
+`PQC-043C2A2A` and ADR 0132 add the separate `internal/identityprovider/localmanaged` foundation. Tests prove exact RFC 9106 Argon2id parameters, fresh deterministic test salts, correct/wrong password behavior, constant-time comparison, redacted password/verifier formatting, caller destruction, parameter-downgrade denial, 15–128-code-point Unicode/NFC/no-composition behavior, full-value blocklist and context-name rejection, canonical SHA3-384 blocklist identity plus temporary domain-separated membership indexing, changed-digest and normalized-duplicate denial, caller-copy isolation, maximum concurrency and cancellation closure. The final three-second fuzz campaign completed 461,012 executions against the retained 52-input corpus. The focused race-enabled package, crypto-agility and governance suites passed.
+
+Final gates passed: `make test-governance`, complete `make test-local` including 25 frontend tests, builds and zero production dependency vulnerabilities, Windows AMD64/ARM64 `make test-platform-builds`, focused race/fuzz gates, `go vet ./...`, `go mod tidy -diff`, `make build`, `git diff --check` and source version output 0.63.0. No PostgreSQL, browser composition, provider, workload, container or cloud live gate applies because this slice adds no persistence, listener, account lifecycle, external dependency or production qualification claim.
+
+This is a **built cloud-free password/screening foundation**, not a production login or production-qualified identity adapter. An adequate governed blocklist source, forced-RLS named account lifecycle, dummy verification, account/source throttling, sessions/revocation, recovery, audit, private listener/browser composition, HA/resource testing and approved deployment evidence remain `PQC-043C2A2B/C`.
+
 ## Version 0.62.0 closed production identity profile contract — 2026-08-29
 
 `PQC-043C2A1`, ADR 0131 and schema 1.0.0 add the pure `internal/identityprofile` contract. Tests pass valid production-managed local/external and optional MFA/assurance combinations; reject evaluation identity in production, unknown profiles, enhanced-without-MFA, high-assurance TOTP, invalid upstream assurance and bootstrap contradictions; enforce adjacent/idempotent bootstrap transitions and reject skip/backward/deployment/identity substitution; derive evaluation/user/admin/setup route classes so active public user cannot receive admin mutation; reject empty/oversized/unknown/trailing/secret-bearing JSON; and prove defensive catalog copies.

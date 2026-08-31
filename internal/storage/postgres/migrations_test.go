@@ -377,6 +377,116 @@ func TestLocalEvaluationIdentityMigrationIsBoundedAndSecretSafe(t *testing.T) {
 	}
 }
 
+func TestProductionLocalIdentityMigrationIsSeparatedForcedRLSAndSecretSafe(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body string
+	for _, candidate := range migrations {
+		if candidate.version == "033_production_local_identity_foundation.sql" {
+			body = candidate.body
+		}
+	}
+	if body == "" {
+		t.Fatal("production local identity migration is missing")
+	}
+	for _, fragment := range []string{"web_production_local_accounts", "web_production_local_principals",
+		"web_production_local_login_sources", "argon2id-rfc9106-production-v1", "nist-sp800-63b-4-single-factor-v1",
+		"normalized-exact-blocklist-v1", "verifier_memory_kib = 65536", "STAGED", "ACTIVE", "FORCE ROW LEVEL SECURITY",
+		"current_setting('app.organization_id', true)", "GRANT SELECT, INSERT ON web_production_local_principals TO pqcscan_app",
+		"password bodies and evaluation verifier material are forbidden"} {
+		if !strings.Contains(body, fragment) {
+			t.Errorf("production local identity migration is missing %q", fragment)
+		}
+	}
+	for _, forbidden := range []string{"plaintext_password", "password_body text", "activation_bearer", "recovery_bearer", "private_key"} {
+		if strings.Contains(strings.ToLower(body), forbidden) {
+			t.Errorf("production local identity migration contains forbidden field %q", forbidden)
+		}
+	}
+	var hardening string
+	for _, candidate := range migrations {
+		if candidate.version == "034_production_local_identity_least_privilege.sql" {
+			hardening = candidate.body
+		}
+	}
+	for _, fragment := range []string{"DROP CONSTRAINT IF EXISTS web_production_local_accounts_account_id_key", "REVOKE UPDATE",
+		"GRANT UPDATE (login_failures,login_window_started_at,blocked_until,updated_at)", "cross-tenant existence oracles"} {
+		if !strings.Contains(hardening, fragment) {
+			t.Errorf("production local hardening migration is missing %q", fragment)
+		}
+	}
+}
+
+func TestProductionLocalLifecycleMigrationIsImmutableForcedRLSAndBounded(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body string
+	for _, candidate := range migrations {
+		if candidate.version == "035_production_local_lifecycle.sql" {
+			body = candidate.body
+		}
+	}
+	for _, fragment := range []string{"web_production_local_lifecycle_receipts", "DISABLE", "REMOVE",
+		"FORCE ROW LEVEL SECURITY", "GRANT SELECT, INSERT", "REVOKE UPDATE, DELETE", "GRANT UPDATE (state,credential_version,lifecycle_version",
+		"GRANT UPDATE (revocation_version)", "password, recovery and verifier bodies are forbidden"} {
+		if !strings.Contains(body, fragment) {
+			t.Errorf("production local lifecycle migration is missing %q", fragment)
+		}
+	}
+	for _, forbidden := range []string{"password_body", "recovery_bearer", "plaintext_password"} {
+		if strings.Contains(strings.ToLower(body), forbidden) {
+			t.Errorf("production local lifecycle migration contains %q", forbidden)
+		}
+	}
+}
+
+func TestProductionLocalPasswordChangeMigrationIsOneUseAndSecretSafe(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body string
+	for _, candidate := range migrations {
+		if candidate.version == "036_production_local_password_change.sql" {
+			body += candidate.body
+		}
+	}
+	for _, fragment := range []string{"web_production_local_credential_receipts", "PASSWORD_CHANGE",
+		"opaque-random-sha3-384-v1", "local-form", "UNIQUE (organization_id,intent_digest)",
+		"FORCE ROW LEVEL SECURITY", "GRANT SELECT, INSERT", "REVOKE UPDATE, DELETE",
+		"current/new password and verifier bodies are forbidden"} {
+		if !strings.Contains(body, fragment) {
+			t.Errorf("production local password-change migration is missing %q", fragment)
+		}
+	}
+}
+
+func TestProductionLocalRecoveryMigrationIsOneUseRevokingAndSecretSafe(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body string
+	for _, candidate := range migrations {
+		if candidate.version == "037_production_local_recovery.sql" {
+			body = candidate.body
+		}
+	}
+	for _, fragment := range []string{"RECOVERY_PENDING", "recovery_failures BETWEEN 0 AND 10",
+		"opaque-random-sha3-384-v1", "local-recovery", "recovery_return_state IN ('ACTIVE','DISABLED')",
+		"web_production_local_accounts_recovery_digest_key", "web_production_local_recovery_receipts",
+		"RECOVERY_BEGIN", "RECOVERY_COMPLETE", "FORCE ROW LEVEL SECURITY", "GRANT SELECT, INSERT",
+		"recovery bearer and password/verifier bodies are forbidden"} {
+		if !strings.Contains(body, fragment) {
+			t.Errorf("production local recovery migration is missing %q", fragment)
+		}
+	}
+}
+
 func TestExternalEvidenceMigrationStoresOnlyNormalizedTenantScopedRecords(t *testing.T) {
 	migrations, err := loadMigrations()
 	if err != nil {

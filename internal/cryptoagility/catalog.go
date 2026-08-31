@@ -76,21 +76,22 @@ type Catalog struct {
 var tokenPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._+:/-]{0,127}$`)
 
 var (
-	contentDigestImports         = []string{"crypto/sha256", "crypto/sha3", "crypto/sha512", "crypto/subtle"}
-	resultImports                = []string{"crypto/ed25519", "crypto/rand", "crypto/sha256", "crypto/sha3", "crypto/x509", "crypto/x509/pkix", "github.com/cloudflare/circl/sign/mldsa/mldsa65"}
-	githubAppImports             = []string{"crypto", "crypto/rand", "crypto/rsa", "crypto/sha256", "crypto/subtle", "crypto/x509"}
-	webhookImports               = []string{"crypto/hmac", "crypto/sha256"}
-	transportImports             = []string{"crypto", "crypto/tls", "crypto/x509", "crypto/x509/pkix"}
-	fingerprintImports           = []string{"crypto/sha512", "crypto/subtle", "crypto/tls", "crypto/x509"}
-	staticAuthImports            = []string{"crypto/sha256", "crypto/subtle"}
-	randomImports                = []string{"crypto/rand"}
-	gitObjectImports             = []string{"crypto/sha1", "crypto/sha256"}
-	certificateImports           = []string{"crypto/ecdsa", "crypto/ed25519", "crypto/rsa", "crypto/sha256", "crypto/tls", "crypto/x509"}
-	credentialFingerprintImports = []string{"crypto/sha3", "crypto/subtle"}
-	browserSessionImports        = []string{"crypto/rand", "crypto/sha3", "crypto/subtle"}
-	browserIdentityImports       = []string{"crypto/rand", "crypto/sha256", "crypto/subtle"}
-	browserTransportImports      = []string{"crypto/tls"}
-	localPasswordImports         = []string{"crypto/rand", "crypto/sha3", "crypto/subtle", "golang.org/x/crypto/argon2"}
+	contentDigestImports           = []string{"crypto/sha256", "crypto/sha3", "crypto/sha512", "crypto/subtle"}
+	resultImports                  = []string{"crypto/ed25519", "crypto/rand", "crypto/sha256", "crypto/sha3", "crypto/x509", "crypto/x509/pkix", "github.com/cloudflare/circl/sign/mldsa/mldsa65"}
+	githubAppImports               = []string{"crypto", "crypto/rand", "crypto/rsa", "crypto/sha256", "crypto/subtle", "crypto/x509"}
+	webhookImports                 = []string{"crypto/hmac", "crypto/sha256"}
+	transportImports               = []string{"crypto", "crypto/tls", "crypto/x509", "crypto/x509/pkix"}
+	fingerprintImports             = []string{"crypto/sha512", "crypto/subtle", "crypto/tls", "crypto/x509"}
+	staticAuthImports              = []string{"crypto/sha256", "crypto/subtle"}
+	randomImports                  = []string{"crypto/rand"}
+	gitObjectImports               = []string{"crypto/sha1", "crypto/sha256"}
+	certificateImports             = []string{"crypto/ecdsa", "crypto/ed25519", "crypto/rsa", "crypto/sha256", "crypto/tls", "crypto/x509"}
+	credentialFingerprintImports   = []string{"crypto/sha3", "crypto/subtle"}
+	browserSessionImports          = []string{"crypto/rand", "crypto/sha3", "crypto/subtle"}
+	browserIdentityImports         = []string{"crypto/rand", "crypto/sha256", "crypto/subtle"}
+	browserTransportImports        = []string{"crypto/tls"}
+	localPasswordImports           = []string{"crypto/rand", "crypto/sha3", "crypto/subtle", "golang.org/x/crypto/argon2"}
+	productionLocalPasswordImports = []string{"crypto/rand", "crypto/sha3", "crypto/subtle", "golang.org/x/crypto/argon2"}
 )
 
 // Current returns a defensive copy of the reviewed catalog. New cryptographic
@@ -264,6 +265,21 @@ var currentCatalog = Catalog{SchemaVersion: SchemaVersion, UseCases: []UseCase{
 		SourceFiles: []string{"internal/identityprovider/localpassword/password.go", "internal/identityprovider/localpassword/types.go",
 			"internal/webaccess/crypto.go"},
 		CryptoImports: localPasswordImports, UnknownBehavior: "fail-closed", Fallback: "none",
+	},
+	{
+		ID: "production-local-password-verification", Purpose: "Production-managed local password screening and algorithm-labelled adaptive verification",
+		Owner: "internal/identityprovider/localmanaged", Authority: AuthorityProduct, Selection: SelectionServer,
+		ProfileVersion: "argon2id-rfc9106-production-v1", SchemaBinding: "production-managed local verifier schema 1.0.0",
+		ReplacementBoundary: "localmanaged verifier service, immutable blocklist descriptor, algorithm-labelled verifier record, and explicit local_managed_v1 identity profile",
+		MigrationPlan:       "register and qualify a successor verifier profile, issue it only after server activation, rehash after successful current-profile authentication under bounded authority, retain exact old verification only for a governed migration window, then revoke and remove it without evaluation or provider fallback",
+		Algorithms: []Algorithm{
+			{ID: "ARGON2ID", State: StateIssueActive, Standard: "RFC 9106 second recommended profile", Role: "64-MiB, three-pass, four-lane salted adaptive password verifier"},
+			{ID: "OS-CSPRNG", State: StatePlatformRequired, Standard: "Go crypto/rand platform contract", Role: "per-account 128-bit salt"},
+			{ID: "SHA3-384", State: StateIssueActive, Standard: "FIPS 202", Role: "algorithm-labelled immutable snapshot identity and ephemeral domain-separated in-process membership index"},
+		},
+		SourceFiles: []string{"internal/identityprovider/localmanaged/blocklist.go", "internal/identityprovider/localmanaged/service.go",
+			"internal/identityprovider/localmanaged/types.go"},
+		CryptoImports: productionLocalPasswordImports, UnknownBehavior: "fail-closed", Fallback: "none",
 	},
 	{
 		ID: "git-object-integrity", Purpose: "Verify downloaded repository blobs against the provider-authorized Git object identity",

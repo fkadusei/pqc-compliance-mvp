@@ -30,6 +30,26 @@ func TestContractAcceptsOptionalProductionIdentityAndAssuranceProfiles(t *testin
 	}
 }
 
+func TestEvaluationCanExplicitlyExerciseEnterpriseIdentityAndMFAProfiles(t *testing.T) {
+	profiles := []Contract{
+		{SchemaVersion: SchemaVersion, Deployment: DeploymentLocalEvaluation, PrimaryIdentity: IdentityOIDC,
+			MFA: MFAIdentityProviderAAL2, Assurance: AssuranceHigh, Activation: ActivationEvaluationActive},
+		{SchemaVersion: SchemaVersion, Deployment: DeploymentLocalEvaluation, PrimaryIdentity: IdentitySAMLBrokered,
+			MFA: MFAIdentityProviderAAL2, Assurance: AssuranceHigh, Activation: ActivationEvaluationActive},
+		{SchemaVersion: SchemaVersion, Deployment: DeploymentLocalEvaluation, PrimaryIdentity: IdentityLDAP,
+			MFA: MFATOTP, Assurance: AssuranceEnhanced, Activation: ActivationEvaluationActive},
+		{SchemaVersion: SchemaVersion, Deployment: DeploymentLocalEvaluation, PrimaryIdentity: IdentityActiveDirectory,
+			MFA: MFAWebAuthn, Assurance: AssuranceHigh, Activation: ActivationEvaluationActive},
+		{SchemaVersion: SchemaVersion, Deployment: DeploymentLocalEvaluation, PrimaryIdentity: IdentityLocalManaged,
+			MFA: MFANone, Assurance: AssuranceBaseline, Activation: ActivationEvaluationActive},
+	}
+	for _, profile := range profiles {
+		if err := ValidateContract(profile); err != nil {
+			t.Errorf("explicit evaluation profile=%+v error=%v", profile, err)
+		}
+	}
+}
+
 func TestContractRejectsDowngradeMixedAndContradictoryProfiles(t *testing.T) {
 	base := Contract{SchemaVersion: SchemaVersion, Deployment: DeploymentProductionAdmin, PrimaryIdentity: IdentityLocalManaged,
 		MFA: MFANone, Assurance: AssuranceBaseline, Activation: ActivationProductionActive}

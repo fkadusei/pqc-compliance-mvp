@@ -22,17 +22,25 @@ Future combined-private deployment requires a separate decision and qualificatio
 
 ### Primary identity profile
 
-Exactly one primary profile is active. External infrastructure is optional:
+Exactly one primary profile is active per access plane. The public user and private administration planes may use different explicitly configured profiles. External infrastructure is optional:
 
 | Profile | Purpose |
 |---|---|
-| `local_managed_v1` | Planned production-managed local accounts |
+| `local_managed_v1` | Password/screening foundation built; account lifecycle and production composition planned |
 | `oidc_v1` | Planned production OIDC federation |
-| `saml_brokered_v1` | Planned approved SAML-to-OIDC broker path |
+| `saml_brokered_v1` | Planned approved SAML 2.0-to-OIDC broker path; SAML 1.x unsupported |
 | `ldap_v1` | Planned strict LDAP directory authentication |
 | `active_directory_v1` | Planned strict AD-compatible directory authentication |
 
-The current `local_password_evaluation_v1` is never promoted into production. `local_managed_v1` requires a separate implementation, verifier profile and qualification. Provider outage never selects another profile automatically.
+The current `local_password_evaluation_v1` is never promoted into production. ADR 0132 supplies the separate `local_managed_v1` verifier/screening foundation; account persistence, bootstrap, sessions, recovery, audit, composition and qualification remain separate work. Provider outage never selects another profile automatically.
+
+`saml_brokered_v1` means SAML 2.0 federation specifically. SAML 1.x is unsupported. The preferred application boundary is an approved broker that validates SAML 2.0 and emits the pinned OIDC profile; any future native SAML 2.0 adapter requires its own contract and qualification.
+
+### Evaluation and test environments
+
+Evaluation is not limited to the evaluation password adapter. Development, evaluation and CI environments may explicitly select OIDC, SAML 2.0-brokered, LDAP, Active Directory, managed local, WebAuthn, TOTP or validated upstream AAL2 profiles. They may also run an exact production profile against disposable infrastructure. The selected provider never changes automatically, and test success is not production qualification.
+
+One primary provider remains bound to each PQCScan access plane. Different providers may serve the user and administration planes. Multiple upstream authentication choices may be offered by the configured broker/IdP; PQCScan does not directly offer a weakest-provider chooser or automatically link subjects across providers.
 
 ### MFA profile
 
@@ -86,7 +94,7 @@ Production activation requires exact staged version/digest, a real login proof, 
 
 ## Production-managed local identity
 
-Organizations without external identity infrastructure may select `local_managed_v1`. It must provide named users, separate privileged accounts, protected bootstrap, versioned salted password hashing, compromised/common-password blocklist, minimum single-factor length, bounded verification/concurrency, account/source throttling, session rotation/revocation, governed recovery and immutable audit. Password bodies never enter configuration, storage, logs or audit.
+Organizations without external identity infrastructure may select `local_managed_v1`. ADR 0132 now builds its separate versioned salted password hashing, minimum single-factor length, mandatory compromised/common/expected-password blocklist and bounded verification/concurrency core. It still must add named users, separate privileged accounts, protected bootstrap, account/source throttling, session rotation/revocation, governed recovery and immutable audit before composition. Password bodies never enter configuration, storage, logs or audit.
 
 Password-only production is allowed under `baseline` and shown as lower assurance/non-phishing-resistant. MFA remains recommended and customer policy can require it. Local-to-external migration stages and proves the external provider and administrators before atomic activation and local-session revocation; no outage fallback exists.
 

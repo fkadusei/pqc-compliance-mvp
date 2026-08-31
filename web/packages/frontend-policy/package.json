@@ -1,6 +1,6 @@
 {
   "name": "@pqcscan/frontend-policy",
-  "version": "0.62.0",
+  "version": "0.84.2",
   "private": true,
   "type": "module",
   "exports": {

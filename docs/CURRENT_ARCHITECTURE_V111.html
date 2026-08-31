@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PQCScan Current Architecture V111</title>
+  <style>
+    body{font-family:system-ui,sans-serif;background:#09111f;color:#e8eef8;max-width:1120px;margin:auto;padding:32px}h1{color:#82d8ff}.legend,.flow{display:grid;gap:14px}.legend{grid-template-columns:repeat(3,1fr);margin:22px 0}.flow{grid-template-columns:repeat(6,1fr)}.box{background:#111d31;border:3px solid #94a3b8;border-radius:14px;padding:15px}.built{border-color:#34d399}.evaluation{border-color:#fbbf24}.planned{border-color:#94a3b8}.note{background:#14233a;padding:16px;border-radius:12px}.arrow{text-align:center;color:#82d8ff;margin:12px}@media(max-width:900px){.legend,.flow{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <h1>PQCScan Current Architecture V111</h1>
+  <p>Source 0.76.0. The private production-local recovery handler and coordinator workflow contract are built and cloud-free tested.</p>
+  <section class="legend" aria-label="Architecture status legend">
+    <div class="box built"><strong>Green border:</strong><br>built and repository-tested</div>
+    <div class="box evaluation"><strong>Yellow border:</strong><br>locally qualified or evaluation-only boundary</div>
+    <div class="box planned"><strong>Gray border:</strong><br>planned or next development work</div>
+  </section>
+  <p class="note">Architecture colors describe implementation status only; they are not RED/YELLOW/GREEN/GRAY cryptographic posture. Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture.</p>
+  <h2>Private recovery data flow</h2>
+  <section class="flow" aria-label="Private recovery flow">
+    <div class="box planned"><strong>Durable form/session adapters</strong><br>B2C2 next</div>
+    <div class="box built"><strong>POST-only handler</strong><br>Origin, form, CSRF, step-up</div>
+    <div class="box built"><strong>Handler workflow</strong><br>Server-authored authority</div>
+    <div class="box built"><strong>Ledger + coordinator</strong><br>Crash-consistent state</div>
+    <div class="box built"><strong>0600 handoff</strong><br>Bearer never returned</div>
+    <div class="box built"><strong>Managed-local provider</strong><br>Exact completion</div>
+  </section>
+  <div class="arrow">private form authority → handler → workflow → ledger/file/provider → RETRIEVED → verified deletion → CLOSED</div>
+  <h2>Built in PQC-043C2A2C2B2C1</h2>
+  <div class="box built">Fixed begin and completion routes; no browser tenant/actor/target/version/request authority; production-class adapter selection; current-password step-up; bounded bodies/concurrency; replay and substitution denial; empty success; generic errors; bearer/password/raw-error canaries.</div>
+  <h2>Next bounded slice</h2>
+  <div class="box planned"><strong>PQC-043C2A2C2B2C2</strong><br>Forced-RLS one-use form and recovery-authority persistence, exact managed-local session/current-password adapter, private-profile route registration and restart-safe replay.</div>
+  <p class="note">No handler is registered in a listener yet. This is built/cloud-free contract evidence, not a production-qualified recovery deployment.</p>
+</body>
+</html>
