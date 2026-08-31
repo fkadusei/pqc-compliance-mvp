@@ -1,5 +1,7 @@
 # Changelog
 
+- Added `PQC-043C2A2C2B2C3A`, ADR 0147 and source 0.78.0: production recovery begin/completion form issuance returns only opaque browser form/binding values while persisting digests and server-authored tenant/session/account/version/route authority. Runtime/private-browser qualification remains next.
+
 - Added `PQC-043C2A2C2B2C2`, ADR 0146, migrations 042/043 and source 0.77.0: forced-RLS recovery form/authority persistence, exact replay and no-reopen consumption, bounded tenant adapter, real managed-local session/CSRF/current-password authorization, exact private administration route registration and disposable PostgreSQL regression evidence. No browser form issuer, deployable private listener or production qualification is added.
 
 - Added `PQC-043C2A2C2B2C1`, ADR 0145 and source 0.76.0: fixed private POST-only production-local recovery begin/completion handlers, production-class form/session authority seams, exact server-authored actor/target/version/request binding, coordinator-backed publication/activation/retrieval/deletion, generic errors, secret canaries and adversarial concurrency/replay/substitution tests. Durable adapters, registration and browser qualification remain next.

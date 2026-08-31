@@ -1,5 +1,11 @@
 # Validation Record
 
+## Version 0.78.0 production recovery form issuance — 2026-08-31
+
+`PQC-043C2A2C2B2C3A` and ADR 0147 add bounded server-authored begin/completion form issuance. Race tests pass valid digest records and reject cross-tenant authority while proving the browser presentation contains only opaque form/binding values, fixed actions and expiry. Full gates follow below. No private listener, real browser, process restart or dependency-outage qualification is claimed.
+
+Passed gates: focused race tests; `make test-governance`; `make test-local` with the uncached Go and frontend contract/type/test/build/audit suites; Windows AMD64/ARM64 cross-builds; `go vet ./...`; `go mod tidy -diff`; `make build`; version and diff checks. The source-0.77 PostgreSQL adapter evidence remains unchanged; no migration or persistence behavior changed in this slice. No live-provider or production qualification gate was run.
+
 ## Version 0.77.0 durable production recovery adapters — 2026-08-31
 
 `PQC-043C2A2C2B2C2`, ADR 0146 and migrations 042/043 implement the tenant-bound production form/authority, session/current-password and exact route-registration adapters. The focused Docker-PostgreSQL lifecycle passes exact authority/form replay, changed replay conflict, wrong-binding preservation, one-use consumption after adapter restart, active-form ceiling, database-triggered reopen denial, no-tenant and cross-tenant RLS, forbidden application authority updates, safe schema/row canaries, exact issuance loading, current session/CSRF/current password success, wrong CSRF/password and expired-session denial. The complete serial `make postgres-test` suite passed across storage, control plane, BFF, database CLI and web executable. Full repository gates are recorded after final execution below. No browser form issuer, complete runtime graph, private listener, live browser or production qualification is claimed.
