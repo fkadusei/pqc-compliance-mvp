@@ -16,8 +16,8 @@ func (s *Store) CreateRecoveryIssuance(ctx context.Context, record recoveryissua
 		return ErrInvalidInput
 	}
 	return s.withTenantTx(ctx, record.OrganizationID, sql.LevelSerializable, func(tx *sql.Tx) error {
-		result, err := tx.ExecContext(ctx, `INSERT INTO recovery_issuances(organization_id,request_id,account_id,schema_version,state,version,expires_at,updated_at)
-			VALUES($1,$2,$3,$4,$5,1,$6,$7) ON CONFLICT DO NOTHING`, record.OrganizationID, record.RequestID, record.AccountID, record.SchemaVersion, record.State, expiresAt, at)
+		result, err := tx.ExecContext(ctx, `INSERT INTO recovery_issuances(organization_id,request_id,account_id,schema_version,state,version,capability_digest,expires_at,updated_at)
+			VALUES($1,$2,$3,$4,$5,1,$6,$7,$8) ON CONFLICT DO NOTHING`, record.OrganizationID, record.RequestID, record.AccountID, record.SchemaVersion, record.State, record.CapabilityDigest, expiresAt, at)
 		if err != nil {
 			return err
 		}
@@ -25,7 +25,7 @@ func (s *Store) CreateRecoveryIssuance(ctx context.Context, record recoveryissua
 		if rows == 0 {
 			var existing recoveryissuance.Record
 			var outcome sql.NullString
-			err := tx.QueryRowContext(ctx, `SELECT schema_version,organization_id,request_id,account_id,state,version,outcome FROM recovery_issuances WHERE organization_id=$1 AND request_id=$2`, record.OrganizationID, record.RequestID).Scan(&existing.SchemaVersion, &existing.OrganizationID, &existing.RequestID, &existing.AccountID, &existing.State, &existing.Version, &outcome)
+			err := tx.QueryRowContext(ctx, `SELECT schema_version,organization_id,request_id,account_id,state,version,outcome,capability_digest FROM recovery_issuances WHERE organization_id=$1 AND request_id=$2`, record.OrganizationID, record.RequestID).Scan(&existing.SchemaVersion, &existing.OrganizationID, &existing.RequestID, &existing.AccountID, &existing.State, &existing.Version, &outcome, &existing.CapabilityDigest)
 			if err != nil || existing != record {
 				return ErrConflict
 			}
@@ -43,7 +43,7 @@ func (s *Store) TransitionRecoveryIssuance(ctx context.Context, current, next re
 	return s.withTenantTx(ctx, current.OrganizationID, sql.LevelSerializable, func(tx *sql.Tx) error {
 		var stored recoveryissuance.Record
 		var outcome sql.NullString
-		err := tx.QueryRowContext(ctx, `SELECT schema_version,organization_id,request_id,account_id,state,version,outcome FROM recovery_issuances WHERE organization_id=$1 AND request_id=$2 FOR UPDATE`, current.OrganizationID, current.RequestID).Scan(&stored.SchemaVersion, &stored.OrganizationID, &stored.RequestID, &stored.AccountID, &stored.State, &stored.Version, &outcome)
+		err := tx.QueryRowContext(ctx, `SELECT schema_version,organization_id,request_id,account_id,state,version,outcome,capability_digest FROM recovery_issuances WHERE organization_id=$1 AND request_id=$2 FOR UPDATE`, current.OrganizationID, current.RequestID).Scan(&stored.SchemaVersion, &stored.OrganizationID, &stored.RequestID, &stored.AccountID, &stored.State, &stored.Version, &outcome, &stored.CapabilityDigest)
 		if errors.Is(err, sql.ErrNoRows) {
 			return ErrNotFound
 		}
@@ -76,4 +76,47 @@ func (s *Store) TransitionRecoveryIssuance(ctx context.Context, current, next re
 		}
 		return nil
 	})
+}
+
+func (s *Store) ListOpenRecoveryIssuances(ctx context.Context, organizationID string, now time.Time, limit int) ([]recoveryissuance.OpenRecord, error) {
+	if validateOrganizationID(organizationID) != nil || now.Location() != time.UTC || limit < 1 || limit > 1000 {
+		return nil, ErrInvalidInput
+	}
+	var values []recoveryissuance.OpenRecord
+	err := s.withTenantTx(ctx, organizationID, sql.LevelReadCommitted, func(tx *sql.Tx) error {
+		rows, err := tx.QueryContext(ctx, `SELECT schema_version,organization_id,request_id,account_id,state,version,outcome,
+			capability_digest,expires_at FROM recovery_issuances WHERE organization_id=$1 AND state<>'CLOSED'
+			ORDER BY updated_at,request_id LIMIT $2`, organizationID, limit)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var record recoveryissuance.Record
+			var outcome sql.NullString
+			var expires time.Time
+			if err := rows.Scan(&record.SchemaVersion, &record.OrganizationID, &record.RequestID, &record.AccountID, &record.State,
+				&record.Version, &outcome, &record.CapabilityDigest, &expires); err != nil {
+				return err
+			}
+			if outcome.Valid {
+				record.Outcome = recoveryissuance.Outcome(outcome.String)
+			}
+			if recoveryissuance.ValidateRecord(record) != nil {
+				return ErrConflict
+			}
+			values = append(values, recoveryissuance.OpenRecord{Record: record, Expired: !now.Before(expires)})
+		}
+		return rows.Err()
+	})
+	return values, err
+}
+
+type RecoveryIssuanceLedger struct{ Store *Store }
+
+func (ledger RecoveryIssuanceLedger) Create(ctx context.Context, record recoveryissuance.Record, expires, at time.Time) error {
+	return ledger.Store.CreateRecoveryIssuance(ctx, record, expires, at)
+}
+func (ledger RecoveryIssuanceLedger) Transition(ctx context.Context, current, next recoveryissuance.Record, at time.Time) error {
+	return ledger.Store.TransitionRecoveryIssuance(ctx, current, next, at)
 }

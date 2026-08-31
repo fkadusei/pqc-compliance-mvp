@@ -1,9 +1,12 @@
 package recoveryissuance
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestLifecycleIsAdjacentImmutableAndBearerFree(t *testing.T) {
-	r := Record{SchemaVersion: "1.0.0", OrganizationID: "org", RequestID: "req", AccountID: "acct", State: Authorized, Version: 1}
+	r := Record{SchemaVersion: "1.0.0", OrganizationID: "org", RequestID: "req", AccountID: "acct", CapabilityDigest: strings.Repeat("a", 96), State: Authorized, Version: 1}
 	for _, state := range []State{FilePublished, RecoveryActivated, Retrieved, Deleted, Closed} {
 		n := r
 		n.State = state
@@ -26,10 +29,11 @@ func TestLifecycleIsAdjacentImmutableAndBearerFree(t *testing.T) {
 
 func TestFailureAndExpiryRequireCleanupBeforeClosure(t *testing.T) {
 	for _, start := range []State{Authorized, FilePublished, RecoveryActivated} {
-		current := Record{SchemaVersion: SchemaVersion, OrganizationID: "org", RequestID: "req", AccountID: "acct", State: start, Version: 1}
+		current := Record{SchemaVersion: SchemaVersion, OrganizationID: "org", RequestID: "req", AccountID: "acct", CapabilityDigest: strings.Repeat("a", 96), State: start, Version: 1}
 		cleanup := current
 		cleanup.State = CleanupRequired
 		cleanup.Version++
+		cleanup.Outcome = OutcomeExpired
 		deleted := cleanup
 		deleted.State = Deleted
 		deleted.Version++

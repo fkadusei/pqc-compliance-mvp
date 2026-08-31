@@ -1,5 +1,7 @@
 # Changelog
 
+- Added `PQC-043C2A2C2B2B2A`, ADR 0143, migration 040 and source 0.74.0: digest-only recovery coordinator, ordered publication/activation, exact activation-status crash recovery, cancel-before-expiry cleanup and retrieval deletion/closure.
+
 - Added `PQC-043C2A2C2B2B1`, ADR 0142, migration 039 and source 0.73.0: explicit CLEANUP_REQUIRED state forces verified deletion before FAILED/EXPIRED recovery issuance closure.
 
 - Added `PQC-043C2A2C2B2A`, ADR 0141, migration 038 and source 0.72.0: bearer-free adjacent recovery issuance state, forced-RLS current records, append-only events, expiry, exact replay and terminal SUCCESS/FAILED/EXPIRED outcomes. Filesystem/provider coordination remains next.

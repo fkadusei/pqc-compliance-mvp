@@ -1,5 +1,9 @@
 # Validation Record
 
+## Version 0.74.0 recovery issuance coordinator — 2026-08-30
+
+Race-enabled coordinator tests pass activation-commit crash recovery and cancel/delete/EXPIRED closure. Capability digest persistence and platform/governance/vet/build checks pass. Concrete adapters/polling remain unbuilt.
+
 ## Version 0.73.0 recovery issuance cleanup state — 2026-08-30
 
 Unit and disposable PostgreSQL tests pass cleanup-required, deleted and expired closure plus direct-skip denial. Governance, race, platform, vet, tidy, build/version and diff gates passed. Coordinator remains unbuilt.

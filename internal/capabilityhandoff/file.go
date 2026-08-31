@@ -86,6 +86,20 @@ func (store *Store) Delete(ctx context.Context, id string) error {
 	return nil
 }
 
+func (store *Store) Exists(ctx context.Context, id string) (bool, error) {
+	if store == nil || ctx == nil || ctx.Err() != nil || !idPattern.MatchString(id) {
+		return false, errors.New("capability handoff: invalid exists request")
+	}
+	info, err := os.Lstat(filepath.Join(store.root, "recovery-"+id+".cap"))
+	if os.IsNotExist(err) {
+		return false, nil
+	}
+	if err != nil || !info.Mode().IsRegular() || info.Mode().Perm() != 0o600 || info.Size() <= 0 || info.Size() > maximumBearer {
+		return false, errors.New("capability handoff: unsafe file")
+	}
+	return true, nil
+}
+
 func zero(value []byte) {
 	for index := range value {
 		value[index] = 0

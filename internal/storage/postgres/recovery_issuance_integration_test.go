@@ -32,7 +32,7 @@ func TestPostgresRecoveryIssuanceLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	now := time.Now().UTC().Truncate(time.Microsecond)
-	r := recoveryissuance.Record{SchemaVersion: recoveryissuance.SchemaVersion, OrganizationID: org, RequestID: "request-1", AccountID: "account-1", State: recoveryissuance.Authorized, Version: 1}
+	r := recoveryissuance.Record{SchemaVersion: recoveryissuance.SchemaVersion, OrganizationID: org, RequestID: "request-1", AccountID: "account-1", CapabilityDigest: strings.Repeat("a", 96), State: recoveryissuance.Authorized, Version: 1}
 	if err := store.CreateRecoveryIssuance(ctx, r, now.Add(time.Hour), now); err != nil {
 		t.Fatal(err)
 	}
@@ -40,7 +40,7 @@ func TestPostgresRecoveryIssuanceLifecycle(t *testing.T) {
 		n := r
 		n.State = state
 		n.Version++
-		if state == recoveryissuance.Closed {
+		if state == recoveryissuance.CleanupRequired || state == recoveryissuance.Closed {
 			n.Outcome = recoveryissuance.OutcomeSuccess
 		}
 		if err := store.TransitionRecoveryIssuance(ctx, r, n, now.Add(time.Duration(n.Version)*time.Second)); err != nil {
@@ -52,7 +52,7 @@ func TestPostgresRecoveryIssuanceLifecycle(t *testing.T) {
 	if err := admin.QueryRowContext(ctx, `SELECT count(*) FROM recovery_issuance_events WHERE organization_id=$1`, org).Scan(&events); err != nil || events != 6 {
 		t.Fatalf("events=%d err=%v", events, err)
 	}
-	failure := recoveryissuance.Record{SchemaVersion: recoveryissuance.SchemaVersion, OrganizationID: org, RequestID: "request-expired", AccountID: "account-2", State: recoveryissuance.Authorized, Version: 1}
+	failure := recoveryissuance.Record{SchemaVersion: recoveryissuance.SchemaVersion, OrganizationID: org, RequestID: "request-expired", AccountID: "account-2", CapabilityDigest: strings.Repeat("b", 96), State: recoveryissuance.Authorized, Version: 1}
 	if err := store.CreateRecoveryIssuance(ctx, failure, now.Add(time.Minute), now); err != nil {
 		t.Fatal(err)
 	}
@@ -60,12 +60,20 @@ func TestPostgresRecoveryIssuanceLifecycle(t *testing.T) {
 		next := failure
 		next.State = state
 		next.Version++
-		if state == recoveryissuance.Closed {
+		if state == recoveryissuance.CleanupRequired || state == recoveryissuance.Closed {
 			next.Outcome = recoveryissuance.OutcomeExpired
 		}
 		if err := store.TransitionRecoveryIssuance(ctx, failure, next, now.Add(time.Duration(next.Version)*time.Second)); err != nil {
-			t.Fatal(err)
+			t.Fatalf("transition %s -> %s current=%+v next=%+v: %v", failure.State, state, failure, next, err)
 		}
 		failure = next
+	}
+	pending := recoveryissuance.Record{SchemaVersion: recoveryissuance.SchemaVersion, OrganizationID: org, RequestID: "request-open", AccountID: "account-3", CapabilityDigest: strings.Repeat("c", 96), State: recoveryissuance.Authorized, Version: 1}
+	if err := store.CreateRecoveryIssuance(ctx, pending, now.Add(time.Minute), now); err != nil {
+		t.Fatal(err)
+	}
+	open, err := store.ListOpenRecoveryIssuances(ctx, org, now.Add(2*time.Minute), 10)
+	if err != nil || len(open) != 1 || open[0].Record != pending || !open[0].Expired {
+		t.Fatalf("open=%+v err=%v", open, err)
 	}
 }
