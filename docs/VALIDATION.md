@@ -1,5 +1,11 @@
 # Validation Record
 
+## Version 0.80.0 private recovery browser qualification — 2026-08-31
+
+The opt-in `test-production-recovery-browser` gate launched real Google Chrome against disposable private/public TLS servers. Begin and completion returned empty 204 through actual browser form serialization, replay failed, and the public listener returned 404. The harness uses production-class contracts with fake terminal workflow dependencies; exact PostgreSQL/provider/file composition and restart/outage qualification remain separate C3B2B work.
+
+Passed gates: the authorized real-Chrome browser gate; `make test-governance`; `make test-local`; Windows AMD64/ARM64 cross-builds; `go vet ./...`; `go mod tidy -diff`; `make build`; version and diff checks. The tagged browser gate is opt-in because it requires an installed browser and loopback permission. No production qualification is claimed.
+
 ## Version 0.79.0 exact production recovery composition — 2026-08-31
 
 `PQC-043C2A2C2B2C3B1` and ADR 0148 add one executable constructor over the already-qualified component contracts. Race tests construct the exact administration graph and deny public-user substitution. The constructor opens no listener and claims no TLS/browser/outage qualification. Full gates are recorded below.

@@ -36,6 +36,9 @@ test-frontend-browser: frontend-install
 	cd web && $(FRONTEND_NPM) run test:browser
 test-frontend-browser-local:
 	./scripts/test-frontend-browser-container.sh
+
+test-production-recovery-browser:
+	env GOCACHE=$(CURDIR)/.cache/go-build PQC_RECOVERY_BROWSER_BINARY="$${PQC_RECOVERY_BROWSER_BINARY:-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}" go test -tags=browser_integration ./internal/webbff -run TestProductionRecoveryRealBrowserAndPublicDenial -count=1 -v
 test-web-composition: build-frontend
 	env GOCACHE=$(CURDIR)/.cache/go-build PQC_WEB_STATIC_TEST_DIR=$(CURDIR)/web/dist/dashboard go test ./internal/webapp ./internal/webgovernance ./cmd/pqcscan-web -run 'Test(BuiltDashboardBundle|Static|Composition|Readiness|Web)' -v
 test-local-web-browser: build-frontend

@@ -157,6 +157,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V112.html",
 		"docs/CURRENT_ARCHITECTURE_V113.html",
 		"docs/CURRENT_ARCHITECTURE_V114.html",
+		"docs/CURRENT_ARCHITECTURE_V115.html",
 		"docs/PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md",
 		"docs/ADMINISTRATION_ARCHITECTURE.md",
 		"docs/ADMIN_UX_TASK_CATALOG.md",
@@ -197,6 +198,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/adr/0146-durable-production-recovery-adapters.md",
 		"docs/adr/0147-production-recovery-form-issuance.md",
 		"docs/adr/0148-exact-production-recovery-composition.md",
+		"docs/adr/0149-private-recovery-browser-qualification.md",
 		"docs/schema/administration-status.schema.json",
 		"docs/schema/platform-component-freshness.schema.json",
 		"docs/schema/local-identity-status.schema.json",
@@ -433,8 +435,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-043C2A2C2B2C3B1` builds",
-		"**Immediate next slice:** build `PQC-043C2A2C2B2C3B2`",
+		"**Current development edge:** `PQC-043C2A2C2B2C3B2A` locally qualifies",
+		"**Immediate next slice:** build `PQC-043C2A2C2B2C3B2B`",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
@@ -443,9 +445,9 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	openAPI := readFile(t, root, "docs/openapi/dashboard-bff.openapi.json")
 	requireText(t, "docs/openapi/dashboard-bff.openapi.json", openAPI, `"version": "`+version+`"`)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V114.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V114.html", architecture,
-		"PQCScan Current Architecture V114", "PQC-043C2A2C2B2C3B1", "PQC-043C2A2C2B2C3B2",
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V115.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V115.html", architecture,
+		"PQCScan Current Architecture V115", "PQC-043C2A2C2B2C3B2A", "PQC-043C2A2C2B2C3B2B",
 		"Architecture colors describe implementation status only; they are not RED/YELLOW/GREEN/GRAY cryptographic posture",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
@@ -518,7 +520,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V114.html",
+			"CURRENT_ARCHITECTURE_V115.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
