@@ -1,5 +1,7 @@
 # Changelog
 
+- Added `PQC-043C2A2C1`, ADR 0137 and source 0.68.0: strict production-local runtime configuration, exact `local_managed_v1` compatibility, bounded regular non-symlink blocklist loading, permission and file-identity checks, canonical digest/descriptor binding, production provider construction and server-derived defensive route classes. Evaluation/external identity fallback, unsafe files, unknown fields and Windows runtime loading fail closed. No browser route, secret, listener or activation is added.
+
 - Added `PQC-043C2A2B2B2`, ADR 0136, migration 037 and source 0.67.0: peer-admin production recovery with exact actor/target versions, self/final-admin denial, one-use 30-minute capability digest, non-authenticating recovery state, immediate session revocation, bounded failures, exact begin/complete replay, screened non-reused fresh verifier, prior active/disabled state restoration and secret-free atomic receipts/audit. Email, self-service, browser and break-glass recovery remain unavailable.
 
 - Added `PQC-043C2A2B2B1`, ADR 0135, migration 036 and source 0.66.0: production local current-password change with one-use form intent, receipt preflight, exact replay, changed/reused-intent conflict, current-password verification, blocklist screening, password-reuse rejection, fresh Argon2id verifier, atomic credential/lifecycle/principal revocation, old-session denial and secret-free receipt/audit. Recovery, activation and browser routes remain unavailable.

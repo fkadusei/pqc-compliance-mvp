@@ -89,12 +89,12 @@ func (*Password) String() string   { return "[REDACTED]" }
 func (*Password) GoString() string { return "[REDACTED]" }
 
 type BlocklistDescriptor struct {
-	SchemaVersion  string
-	ProfileVersion string
-	Adapter        string
-	Version        string
-	ContentDigest  string
-	EntryCount     int
+	SchemaVersion  string `json:"schema_version"`
+	ProfileVersion string `json:"profile_version"`
+	Adapter        string `json:"adapter"`
+	Version        string `json:"version"`
+	ContentDigest  string `json:"content_digest"`
+	EntryCount     int    `json:"entry_count"`
 }
 
 func validateBlocklistDescriptor(descriptor BlocklistDescriptor) error {
@@ -105,6 +105,10 @@ func validateBlocklistDescriptor(descriptor BlocklistDescriptor) error {
 		return ErrInvalidContract
 	}
 	return nil
+}
+
+func ValidateBlocklistDescriptor(descriptor BlocklistDescriptor) error {
+	return validateBlocklistDescriptor(descriptor)
 }
 
 // VerifierRecord is algorithm-labelled and binds password issuance to the

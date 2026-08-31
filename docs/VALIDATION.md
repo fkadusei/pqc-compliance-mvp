@@ -1,5 +1,13 @@
 # Validation Record
 
+## Version 0.68.0 production local runtime composition — 2026-08-30
+
+`PQC-043C2A2C1` and ADR 0137 add strict production-local runtime configuration, governed blocklist loading, provider construction and derived routes. Tests accept exact production-admin `local_managed_v1` and reject evaluation/OIDC substitution, relative paths, changed descriptors, unsafe concurrency, group/world-writable files, symlinks, unknown secret-bearing fields, trailing input and oversized configuration. The loader verifies stable file identity/size/modification, strict JSON and canonical SHA3-384, clears raw entries and returns defensive route authority. Windows runtime loading fails closed pending ACL validation.
+
+`make test-local` frontend install/check/build/Storybook and production audit passed with zero vulnerabilities; the complete loopback/Unix-socket Go suite passed separately. Focused race-enabled localmanaged/identityprofile/crypto-agility/governance tests, Windows AMD64/ARM64 builds, `go vet ./...`, `go mod tidy -diff`, `make build`, `git diff --check` and source output 0.68.0 passed. No PostgreSQL migration/provider live gate applies because this slice changes no persistence or external provider.
+
+This is a **built cloud-free runtime composition seam**, not a production browser path or production-qualified identity deployment. Private BFF handlers, CSRF/step-up, capability handoff/deletion, activation, signed blocklist distribution and production platform evidence remain open.
+
 ## Version 0.67.0 production local governed recovery — 2026-08-30
 
 `PQC-043C2A2B2B2`, ADR 0136 and migration 037 add peer-admin governed recovery with JSON-excluded capability/password values, at-most-30-minute purpose-labelled capability digest, ten-failure limit, non-authenticating recovery state and active/disabled return-state preservation. Tests cover exact begin/complete replay, changed begin conflict, self/final-admin closure, immediate old-session denial, wrong capability failure, current-password reuse rejection, fresh screened verifier, recovered-password authentication, recovery cleanup, receipt counts and password-canary absence.

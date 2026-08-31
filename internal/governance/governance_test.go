@@ -151,7 +151,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V93.html",
 		"docs/CURRENT_ARCHITECTURE_V94.html",
 		"docs/CURRENT_ARCHITECTURE_V95.html",
-		"docs/CURRENT_ARCHITECTURE_V101.html",
+		"docs/CURRENT_ARCHITECTURE_V102.html",
 		"docs/PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md",
 		"docs/ADMINISTRATION_ARCHITECTURE.md",
 		"docs/ADMIN_UX_TASK_CATALOG.md",
@@ -423,8 +423,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-043C2A2B2B2` completes",
-		"**Immediate next slice:** build `PQC-043C2A2C`",
+		"**Current development edge:** `PQC-043C2A2C1` builds",
+		"**Immediate next slice:** build `PQC-043C2A2C2`",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
@@ -433,9 +433,9 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	openAPI := readFile(t, root, "docs/openapi/dashboard-bff.openapi.json")
 	requireText(t, "docs/openapi/dashboard-bff.openapi.json", openAPI, `"version": "`+version+`"`)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V101.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V101.html", architecture,
-		"PQCScan Current Architecture V101", "Governed production local recovery", "PQC-043C2A2B2B2", "PQC-043C2A2C",
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V102.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V102.html", architecture,
+		"PQCScan Current Architecture V102", "Strict production local runtime composition", "PQC-043C2A2C1", "PQC-043C2A2C2",
 		"Architecture colors describe implementation status only; they are not RED/YELLOW/GREEN/GRAY cryptographic posture",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
@@ -508,7 +508,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V101.html",
+			"CURRENT_ARCHITECTURE_V102.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -1298,6 +1298,23 @@ func TestProductionLocalGovernedRecovery(t *testing.T) {
 	adr := readFile(t, root, "docs/adr/0136-production-local-governed-recovery.md")
 	requireText(t, "ADR 0136", adr, "Accepted and implemented", "not self-service", "Single-administrator recovery",
 		"PQC-043C2A2C")
+}
+
+func TestProductionLocalRuntimeComposition(t *testing.T) {
+	root := repositoryRoot(t)
+	runtimeCode := readFile(t, root, "internal/identityprovider/localmanaged/runtime.go")
+	tests := readFile(t, root, "internal/identityprovider/localmanaged/runtime_test.go")
+	requireText(t, "production local runtime composition", runtimeCode+tests,
+		"RuntimeSchemaVersion", "MaximumRuntimeConfigBytes", "MaximumBlocklistFileBytes", "RuntimeConfig",
+		"IdentityLocalManaged", "DeploymentProductionAdmin", "DeploymentProductionUser", "filepath.IsAbs",
+		"DisallowUnknownFields", "loadBlocklistFile", "os.Lstat", "os.SameFile", "Mode().Perm()&0o022",
+		"CanonicalBlocklistDigest", "ComposeRuntime", "AllowedRouteClasses", "ClassProduction",
+		"evaluation deployment", "oidc substitution", "changed digest", "symlink blocklist", "group/world writable")
+	forbidText(t, "production local runtime composition", strings.ToLower(runtimeCode),
+		"local-password-evaluation", "default blocklist", "fallback", "client_secret", "database_password")
+	adr := readFile(t, root, "docs/adr/0137-production-local-runtime-composition.md")
+	requireText(t, "ADR 0137", adr, "Accepted and implemented", "register HTTP handlers",
+		"Windows production blocklist loading fails closed", "PQC-043C2A2C2")
 }
 
 func TestAdministrationTaskAndAgentGovernanceContract(t *testing.T) {
