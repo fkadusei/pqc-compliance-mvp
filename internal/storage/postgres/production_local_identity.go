@@ -155,6 +155,80 @@ func (s *Store) AuthenticateManagedAccount(ctx context.Context, request localman
 	return principal.DefensiveCopy(), nil
 }
 
+func (s *Store) ProveStagedManagedAccount(ctx context.Context, request localmanaged.StagedAuthenticationRequest, dummy localmanaged.VerifierRecord,
+	verify func(context.Context, localmanaged.VerifierRecord) (bool, error)) (localmanaged.Principal, error) {
+	if localmanaged.ValidateStagedAuthenticationRequest(request) != nil || localmanaged.ValidateVerifierRecord(dummy) != nil || verify == nil {
+		return localmanaged.Principal{}, webaccess.ErrUnauthenticated
+	}
+	var principal localmanaged.Principal
+	denied := false
+	err := s.withTenantTx(ctx, request.OrganizationID, sql.LevelSerializable, func(tx *sql.Tx) error {
+		if err := requireLocalOrganization(ctx, tx, request.OrganizationID); err != nil {
+			if _, verifyErr := verify(ctx, dummy); verifyErr != nil {
+				return verifyErr
+			}
+			denied = true
+			return nil
+		}
+		sourceFailures, sourceWindow, sourceBlocked, err := lockManagedSource(ctx, tx, request.OrganizationID, request.SourceDigest, request.RequestedAt)
+		if err != nil {
+			return err
+		}
+		if sourceBlocked.Valid && request.RequestedAt.Before(sourceBlocked.Time) {
+			if _, verifyErr := verify(ctx, dummy); verifyErr != nil {
+				return verifyErr
+			}
+			denied = true
+			return nil
+		}
+		loaded, record, accountFailures, accountWindow, accountBlocked, err := loadManagedPrincipalForAuthentication(ctx, tx, request.OrganizationID, request.Username)
+		exists := err == nil
+		if err != nil && !errors.Is(err, ErrNotFound) {
+			return err
+		}
+		candidate := dummy
+		if exists {
+			principal, candidate = loaded, record
+		}
+		verified, verifyErr := verify(ctx, candidate)
+		if verifyErr != nil {
+			return verifyErr
+		}
+		if !exists || principal.State != localmanaged.AccountStaged || principal.AccountID != request.AccountID ||
+			principal.CredentialVersion != request.ExpectedCredentialVersion || principal.LifecycleVersion != request.ExpectedLifecycleVersion ||
+			principal.RevocationVersion != request.ExpectedRevocationVersion ||
+			(accountBlocked.Valid && request.RequestedAt.Before(accountBlocked.Time)) || !verified {
+			if exists {
+				if err := updateManagedFailure(ctx, tx, "web_production_local_accounts", "account_id", request.OrganizationID,
+					principal.AccountID, accountFailures, accountWindow, managedAccountFailureLimit, request.RequestedAt); err != nil {
+					return err
+				}
+			}
+			if err := updateManagedFailure(ctx, tx, "web_production_local_login_sources", "source_digest", request.OrganizationID,
+				request.SourceDigest, sourceFailures, sourceWindow, managedSourceFailureLimit, request.RequestedAt); err != nil {
+				return err
+			}
+			denied = true
+			return nil
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE web_production_local_accounts SET login_failures=0,login_window_started_at=NULL,
+			blocked_until=NULL,updated_at=$3 WHERE organization_id=$1 AND account_id=$2`, request.OrganizationID, principal.AccountID, request.RequestedAt); err != nil {
+			return fmt.Errorf("prove staged production local account: reset throttle: %w", err)
+		}
+		return insertAudit(ctx, tx, request.OrganizationID, "user", principal.ApplicationSubject,
+			"production_local_identity.staged_authentication_proven", "production_local_identity", principal.AccountID,
+			map[string]any{"credential_version": principal.CredentialVersion, "lifecycle_version": principal.LifecycleVersion,
+				"revocation_version": principal.RevocationVersion, "session_issued": false})
+	})
+	if err != nil {
+		return localmanaged.Principal{}, err
+	}
+	if denied {
+		return localmanaged.Principal{}, webaccess.ErrUnauthenticated
+	}
+	return principal.DefensiveCopy(), nil
+}
+
 func (s *Store) ResolveManagedSession(ctx context.Context, organizationID, subject string) (webaccess.GovernedPrincipal, error) {
 	var principal localmanaged.Principal
 	err := s.withTenantTx(ctx, organizationID, sql.LevelReadCommitted, func(tx *sql.Tx) error {

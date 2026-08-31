@@ -250,9 +250,44 @@ type AuthenticationResult struct {
 	Strength         webaccess.AuthenticationStrength
 }
 
+// StagedAuthenticationRequest proves a staged credential under the production
+// verifier and throttle boundary without creating a login session or custody
+// reference. It is usable only by the future private bootstrap composition.
+type StagedAuthenticationRequest struct {
+	SchemaVersion             string
+	OrganizationID            string
+	AccountID                 string
+	Username                  string
+	Password                  *Password `json:"-"`
+	SourceDigest              string
+	ExpectedCredentialVersion uint64
+	ExpectedLifecycleVersion  uint64
+	ExpectedRevocationVersion uint64
+	RequestedAt               time.Time
+}
+
+func ValidateStagedAuthenticationRequest(request StagedAuthenticationRequest) error {
+	if request.SchemaVersion != SchemaVersion || webaccess.ValidateOrganizationID(request.OrganizationID) != nil ||
+		!accountIDPattern.MatchString(request.AccountID) || !usernamePattern.MatchString(request.Username) || request.Password == nil ||
+		ValidateSourceDigest(request.SourceDigest) != nil || request.ExpectedCredentialVersion == 0 ||
+		request.ExpectedLifecycleVersion == 0 || request.ExpectedRevocationVersion == 0 || request.RequestedAt.IsZero() ||
+		request.RequestedAt.Location() != time.UTC {
+		return ErrInvalidContract
+	}
+	return nil
+}
+
+type StagedAuthenticationResult struct {
+	Principal       Principal
+	ProviderID      string
+	AuthenticatedAt time.Time
+	Strength        webaccess.AuthenticationStrength
+}
+
 type Store interface {
 	StageManagedAccount(context.Context, StageAccountRequest, VerifierRecord) (Principal, error)
 	AuthenticateManagedAccount(context.Context, AuthenticationRequest, VerifierRecord, func(context.Context, VerifierRecord) (bool, error)) (Principal, error)
+	ProveStagedManagedAccount(context.Context, StagedAuthenticationRequest, VerifierRecord, func(context.Context, VerifierRecord) (bool, error)) (Principal, error)
 	ResolveManagedSession(context.Context, string, string) (webaccess.GovernedPrincipal, error)
 	ValidateManagedSession(context.Context, webaccess.CustodyAuthority, webaccess.CustodyReference) error
 	ApplyManagedLifecycle(context.Context, LifecycleRequest) (LifecycleResult, error)

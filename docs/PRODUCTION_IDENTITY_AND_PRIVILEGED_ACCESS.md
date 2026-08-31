@@ -2,7 +2,7 @@
 
 ## Purpose and status
 
-This is the canonical design authority for production human identity and privileged administration. ADRs 0127–0131 and 0154 fix the decisions. Sources through 0.85.0 build the closed profile/bootstrap vocabulary, production-managed local account/recovery components and group-first administrator authority foundation. The manual browser path remains evaluation-only; no bootstrap custody, proof-receipt lifecycle, atomic application activation, approved private listener, external provider adapter, MFA or break-glass runtime is implemented.
+This is the canonical design authority for production human identity and privileged administration. ADRs 0127–0131 and 0154–0155 fix the decisions. Sources through 0.86.0 build the closed profile/bootstrap vocabulary, production-managed local account/recovery components, group-first administrator authority and immutable managed-local staged proof lifecycle. The manual browser path remains evaluation-only; no bootstrap custody, atomic application activation, approved private listener, external provider adapter, MFA or break-glass runtime is implemented.
 
 ## Independent configuration axes
 
@@ -94,6 +94,8 @@ Production activation requires exact staged version/digest, a real login proof, 
 
 Administrator authority is group-first. The installer stages one organization-scoped application group and one exact local-membership or external-provider-group source. The first administrator is merely the initial local member or a proven member of the mapped external group. After activation, group membership—not installer identity—controls ordinary administration. Baseline permits one member but warns; active final-member removal is denied. High-assurance policy may later require multiple members or approval. Break glass is separate and never a hidden group member.
 
+Before activation, a short-lived proof set must contain provider-configuration, authentication, administrator-group, assurance and recovery-readiness facts. Managed-local peer recovery proves real credential control for two distinct staged group members; two database rows alone are insufficient. Organizations choosing one administrator need a future alternative recovery profile. Proof creates no session, expires within ten minutes, is append-only/revocable and contains no password, username, source address digest, token, assertion, cookie or recovery capability.
+
 ## Production-managed local identity
 
 Organizations without external identity infrastructure may select `local_managed_v1`. ADRs 0132–0137 build separate password, named account, throttle, session-version, lifecycle, governed recovery, runtime and audit components. ADR 0154 adds the staged group and local effective-role resolver. Password bodies never enter configuration, storage, logs or audit. Bootstrap custody, proof receipts and atomic activation remain required before production use.
@@ -138,7 +140,8 @@ Emergency initiation, approvals, login, every operation/denial, identity proof, 
 - `PQC-046A2`: this privileged-access and deployment-profile governance decision.
 - `PQC-043C2A1`: built pure closed profile/bootstrap/assurance and derived-route contract; no runtime activation.
 - `PQC-043C2A3A`: built group-first administrator authority and persistence seam; groups remain staged.
-- `PQC-043C2A3B/C`: next, immutable proof receipts followed by atomic activation/bootstrap closure.
+- `PQC-043C2A3B`: built immutable managed-local staged configuration and five-fact proof receipts; groups remain staged.
+- `PQC-043C2A3C`: next, atomic activation/bootstrap closure.
 - `PQC-043C2A2`: production-managed local identity.
 - `PQC-043C2B`: OIDC and SAML-brokered production federation.
 - `PQC-043C2C`: LDAP and Active Directory.

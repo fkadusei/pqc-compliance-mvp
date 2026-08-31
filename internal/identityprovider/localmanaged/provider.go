@@ -66,6 +66,26 @@ func (provider *Provider) Authenticate(ctx context.Context, request Authenticati
 	return managedAuthenticationResult(principal, request.RequestedAt)
 }
 
+func (provider *Provider) ProveStaged(ctx context.Context, request StagedAuthenticationRequest) (StagedAuthenticationResult, error) {
+	if provider == nil || provider.store == nil || provider.service == nil || ValidateStagedAuthenticationRequest(request) != nil {
+		return StagedAuthenticationResult{}, webaccess.ErrUnauthenticated
+	}
+	username, err := NormalizeUsername(request.Username)
+	if err != nil {
+		return StagedAuthenticationResult{}, webaccess.ErrUnauthenticated
+	}
+	request.Username = username
+	principal, err := provider.store.ProveStagedManagedAccount(ctx, request, provider.dummy.DefensiveCopy(),
+		func(verifyContext context.Context, record VerifierRecord) (bool, error) {
+			return provider.service.Verify(verifyContext, request.Password, record)
+		})
+	if err != nil || ValidatePrincipal(principal) != nil || principal.State != AccountStaged {
+		return StagedAuthenticationResult{}, webaccess.ErrUnauthenticated
+	}
+	return StagedAuthenticationResult{Principal: principal.DefensiveCopy(), ProviderID: AdapterName,
+		AuthenticatedAt: request.RequestedAt, Strength: webaccess.StrengthAAL1}, nil
+}
+
 func (provider *Provider) ResolveSession(ctx context.Context, organizationID, subject string) (webaccess.GovernedPrincipal, error) {
 	if provider == nil || provider.store == nil {
 		return webaccess.GovernedPrincipal{}, webaccess.ErrUnauthenticated

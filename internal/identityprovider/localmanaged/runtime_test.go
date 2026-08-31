@@ -20,6 +20,9 @@ func (runtimeTestStore) StageManagedAccount(context.Context, StageAccountRequest
 func (runtimeTestStore) AuthenticateManagedAccount(context.Context, AuthenticationRequest, VerifierRecord, func(context.Context, VerifierRecord) (bool, error)) (Principal, error) {
 	return Principal{}, errors.New("unused")
 }
+func (runtimeTestStore) ProveStagedManagedAccount(context.Context, StagedAuthenticationRequest, VerifierRecord, func(context.Context, VerifierRecord) (bool, error)) (Principal, error) {
+	return Principal{}, errors.New("unused")
+}
 func (runtimeTestStore) ResolveManagedSession(context.Context, string, string) (webaccess.GovernedPrincipal, error) {
 	return webaccess.GovernedPrincipal{}, errors.New("unused")
 }

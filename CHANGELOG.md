@@ -1,5 +1,7 @@
 # Changelog
 
+- Added `PQC-043C2A3B`, ADR 0155, migrations 047-054 and source 0.86.0: append-only monotonic managed-local configuration staging plus latest-version five-fact identity proof, real proof-only authentication for distinct primary/recovery administrators, exact group/account/version binding, maximum-ten-minute expiry, append-only revocation, concurrent replay, forced RLS, direct-SQL authority/completeness enforcement and secret-safe persistence. No activation or session is produced.
+
 - Added `PQC-043C2A3A`, ADR 0154, migrations 044-046 and source 0.85.0: one tenant-scoped group-first production administrator authority with exact local/external source binding, expected-version membership, active-member actor revalidation, affected-principal revocation, final-member/concurrency closure, forced-RLS secret-free receipts/audit and group-derived effective roles. Groups remain staged; proof receipts and atomic activation are next.
 
 - Fixed the manual recovery browser flow in source 0.84.2: the page sends an exact form media type and the disposable account, authentication and session records use real creation chronology rather than future fixture timestamps. A real Chrome begin-to-completion recovery now succeeds without weakening session validation.
