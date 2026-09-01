@@ -1,8 +1,8 @@
 # Authentication configuration
 
 - **Audience:** identity architects, PQCScan administrators, security engineers, and installers
-- **Applies to:** source `0.92.0`
-- **Status:** Managed-local and disposable OIDC foundations are built; production external providers remain planned or unqualified as stated below
+- **Applies to:** source `0.93.0`
+- **Status:** Managed-local, disposable OIDC and isolated evaluation SAML-broker foundations are built; production external providers remain unqualified as stated below
 - **Last reviewed:** 2026-09-01
 
 ## Authentication model
@@ -17,7 +17,7 @@ Authentication proves identity. PQCScan separately derives organization, applica
 |---|---|---|---|
 | Production-managed local username/password | Credential verifier and session authority | Core lifecycle and no-listener browser composition built and locally exercised; production packaging/qualification remains | No default account, no public self-registration, baseline assurance only |
 | OpenID Connect 1.0 authorization code + PKCE | OIDC Relying Party/OAuth client | Evaluation OIDC and federated proof locally exercised; durable production proof/activation and live IdP qualification planned | Exact issuer, client, JWKS, subject, group, audience, nonce, ACR/AMR, and freshness |
-| SAML 2.0 through approved OIDC broker | OIDC client to a broker; broker is the SAML 2.0 Service Provider | Planned immediate slice | SAML 1.x unsupported; no direct SAML parser in the current application |
+| SAML 2.0 through approved OIDC broker | OIDC-facing client to an isolated broker; broker is the SAML 2.0 Service Provider | Evaluation broker/proof baseline built and locally exercised; production packaging/custody/live IdP planned | SAML 1.x and IdP-initiated assertions unsupported in the baseline; SAML remains outside browser/control-plane services |
 | LDAP | Confidential directory client | Planned | Exact TLS trust/name, escaped lookup, stable entry identifier; baseline assurance only |
 | Active Directory | Confidential LDAP-compatible directory client | Planned | Stable object GUID/SID, exact group mapping, no NTLM fallback; baseline assurance only |
 
@@ -56,7 +56,9 @@ The preferred architecture puts SAML complexity in an approved broker:
 enterprise SAML 2.0 IdP -> approved broker/SP -> pinned OIDC -> PQCScan
 ```
 
-The broker validates signed SAML 2.0 responses and emits the same exact OIDC/federated facts expected by PQCScan. This avoids embedding a second browser-session protocol parser in every PQCScan deployment while preserving modular provider choice. Broker configuration must pin IdP metadata, signing trust, entity IDs, assertion audience/destination, time conditions, replay prevention, subject mapping, stable group mapping, and logout/session behavior. The executable broker baseline is planned under `PQC-043C2B2`.
+The evaluation broker validates signed SAML 2.0 responses and emits the same exact federated facts expected by PQCScan through a one-use OIDC-facing broker-code contract. It pins one IdP entity, SP entity, ACS URL, public signing certificate, persistent NameID, group and AMR attributes; rejects IdP initiation, unsigned/SHA-1/duplicate/replayed/malformed assertions, wrong audience/recipient/response correlation and group/assurance substitution; and retains no raw assertion or bearer body. This avoids embedding a second browser-session protocol parser in every PQCScan service while preserving modular provider choice.
+
+Source 0.93.0 does not provide a deployable broker listener, metadata fetch/rollover, OIDC authorization/token server, durable code/proof persistence, application sessions/logout or live enterprise IdP qualification. Those remain `PQC-043C2B3/B4`. Production configuration instructions will be added only with the production adapter and exact qualification evidence.
 
 See the [OASIS SAML 2.0 standard](https://docs.oasis-open.org/security/saml/v2.0/) and [qualification plan](../qualification/OIDC_SAML_QUALIFICATION.md).
 
@@ -64,7 +66,7 @@ See the [OASIS SAML 2.0 standard](https://docs.oasis-open.org/security/saml/v2.0
 
 Direct directory authentication must use confidential authenticated transport with exact CA and server-name validation, bounded escaped searches, empty-password denial, referral denial unless separately reviewed, stable immutable directory identifiers, exact group mappings, throttling, generic errors, and protected bind-credential references. Email and display name are profile attributes, not identity keys.
 
-The planned adapter is modular and provider-neutral. No direct LDAP or Active Directory runtime is built in source 0.92.0. See [LDAP protocol RFC 4511](https://www.rfc-editor.org/rfc/rfc4511) and the [LDAP/Active Directory qualification plan](../qualification/LDAP_ACTIVE_DIRECTORY.md).
+The planned adapter is modular and provider-neutral. No direct LDAP or Active Directory runtime is built in source 0.93.0. See [LDAP protocol RFC 4511](https://www.rfc-editor.org/rfc/rfc4511) and the [LDAP/Active Directory qualification plan](../qualification/LDAP_ACTIVE_DIRECTORY.md).
 
 ## Account linking and migration
 

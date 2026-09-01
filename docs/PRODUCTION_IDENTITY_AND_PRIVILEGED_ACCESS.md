@@ -2,7 +2,7 @@
 
 ## Purpose and status
 
-This is the canonical design authority for production human identity and privileged administration. ADRs 0127–0131 and 0154–0161 fix the decisions. Sources through 0.92.0 build the schema-1.1 profile/bootstrap vocabulary, managed-local administrator/public-user lifecycles, group-first authority, immutable managed-local proof, a provider-neutral federated five-fact proof and disposable OIDC evidence under IdP-owned assurance defaults. No durable external proof/activation, SAML broker, approved production bootstrap/user listener, external client/token custody, protected invitation delivery or break-glass runtime is implemented.
+This is the canonical design authority for production human identity and privileged administration. ADRs 0127–0131 and 0154–0163 fix the decisions. Sources through 0.93.0 build the schema-1.1 profile/bootstrap vocabulary, managed-local administrator/public-user lifecycles, group-first authority, immutable managed-local proof, a provider-neutral federated five-fact proof, disposable OIDC evidence and an isolated evaluation SAML 2.0 broker baseline under IdP-owned assurance defaults. No durable external proof/activation, production broker/client custody, approved production bootstrap/user listener, protected invitation delivery or break-glass runtime is implemented.
 
 ## Independent configuration axes
 
@@ -28,7 +28,7 @@ Exactly one primary profile is active per access plane. The public user and priv
 |---|---|
 | `local_managed_v1` | Password-only baseline for users/admins without an IdP; ordinary-user provisioning/browser composition planned |
 | `oidc_v1` | Planned production OIDC federation |
-| `saml_brokered_v1` | Planned approved SAML 2.0-to-OIDC broker path; SAML 1.x unsupported |
+| `saml_brokered_v1` | Evaluation broker baseline built; production broker/client custody, sessions and live qualification planned; SAML 1.x unsupported |
 | `ldap_v1` | Planned strict LDAP directory authentication |
 | `active_directory_v1` | Planned strict AD-compatible directory authentication |
 
@@ -147,8 +147,8 @@ Emergency initiation, approvals, login, every operation/denial, identity proof, 
 - `PQC-043C2A2D2`: locally exercised strict public-plane activation/login/session/logout with distinct user cookies and no administrator handlers.
 - `PQC-043C2A2D3`: planned protected delivery plus remaining public password-change and governed recovery-completion ceremonies.
 - `PQC-043C2B1`: built federated proof contract and locally exercised evaluation-only disposable OIDC baseline.
-- `PQC-043C2B2`: next, disposable SAML 2.0-to-OIDC broker baseline.
-- `PQC-043C2B3/B4`: planned durable proof/activation, production custody/session and live-provider qualification.
+- `PQC-043C2B2`: built isolated evaluation SAML 2.0 service-provider/broker baseline with one-use broker-code projection into the common proof contract.
+- `PQC-043C2B3/B4`: next planned durable proof/activation, production broker/client custody/session and live-provider qualification.
 - `PQC-043C2A2`: production-managed local identity.
 - `PQC-043C2B`: OIDC and SAML-brokered production federation.
 - `PQC-043C2C`: LDAP and Active Directory.
