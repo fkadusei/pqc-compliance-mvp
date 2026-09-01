@@ -107,6 +107,40 @@ type ActivationRequest struct {
 	RequestedAt              time.Time
 }
 
+// PrivateBrowserAuthority is the server-authored, non-secret portion of one
+// private-browser activation request. The browser supplies only the installer
+// capability; tenant, proof, identity selection and expected versions never
+// come from form fields.
+type PrivateBrowserAuthority struct {
+	SchemaVersion            string
+	RequestID                string
+	OrganizationID           string
+	BootstrapID              string
+	ExpectedBootstrapVersion uint64
+	Proof                    identityproof.ActivationExpectation
+}
+
+func ValidatePrivateBrowserAuthority(authority PrivateBrowserAuthority) error {
+	if authority.SchemaVersion != SchemaVersion || !identifierPattern.MatchString(authority.RequestID) ||
+		webaccess.ValidateOrganizationID(authority.OrganizationID) != nil || !identifierPattern.MatchString(authority.BootstrapID) ||
+		authority.ExpectedBootstrapVersion == 0 || identityproof.ValidateActivationExpectation(authority.Proof) != nil ||
+		authority.Proof.OrganizationID != authority.OrganizationID {
+		return ErrInvalidContract
+	}
+	return nil
+}
+
+func (authority PrivateBrowserAuthority) Bind(capability webaccess.OpaqueValue, requestedAt time.Time) (ActivationRequest, error) {
+	request := ActivationRequest{SchemaVersion: authority.SchemaVersion, RequestID: authority.RequestID,
+		OrganizationID: authority.OrganizationID, BootstrapID: authority.BootstrapID,
+		ExpectedBootstrapVersion: authority.ExpectedBootstrapVersion, Capability: capability,
+		Proof: authority.Proof, RequestedAt: requestedAt}
+	if ValidatePrivateBrowserAuthority(authority) != nil || ValidateActivationRequest(request) != nil {
+		return ActivationRequest{}, ErrInvalidContract
+	}
+	return request, nil
+}
+
 func ValidateActivationRequest(request ActivationRequest) error {
 	if request.SchemaVersion != SchemaVersion || !identifierPattern.MatchString(request.RequestID) ||
 		webaccess.ValidateOrganizationID(request.OrganizationID) != nil || !identifierPattern.MatchString(request.BootstrapID) ||

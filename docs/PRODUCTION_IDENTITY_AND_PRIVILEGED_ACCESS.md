@@ -2,7 +2,7 @@
 
 ## Purpose and status
 
-This is the canonical design authority for production human identity and privileged administration. ADRs 0127–0131 and 0154–0156 fix the decisions. Sources through 0.87.0 build the closed profile/bootstrap vocabulary, production-managed local account/recovery components, group-first administrator authority, immutable staged proof and atomic activation/bootstrap consumption. The manual browser path remains evaluation-only; no approved production bootstrap custody/listener, external provider adapter, MFA or break-glass runtime is implemented.
+This is the canonical design authority for production human identity and privileged administration. ADRs 0127–0131 and 0154–0157 fix the decisions. Sources through 0.88.0 build the closed profile/bootstrap vocabulary, production-managed local account/recovery components, group-first administrator authority, immutable staged proof, atomic activation/bootstrap consumption and disposable private-browser activation/rotation/recovery evidence. No approved production bootstrap custody/listener, external provider adapter, MFA or break-glass runtime is implemented.
 
 ## Independent configuration axes
 
@@ -98,7 +98,7 @@ Before activation, a short-lived proof set must contain provider-configuration, 
 
 ## Production-managed local identity
 
-Organizations without external identity infrastructure may select `local_managed_v1`. ADRs 0132–0137 build separate password, named account, throttle, session-version, lifecycle, governed recovery, runtime and audit components. ADR 0154 adds the staged group and local effective-role resolver. Password bodies never enter configuration, storage, logs or audit. Bootstrap custody, proof receipts and atomic activation remain required before production use.
+Organizations without external identity infrastructure may select `local_managed_v1`. ADRs 0132–0137 build separate password, named account, throttle, session-version, lifecycle, governed recovery, runtime and audit components. ADRs 0154–0157 add group-first authority, immutable proof, atomic activation and disposable private-browser continuity. Password and capability bodies never enter configuration, storage, logs or audit. Approved listener/gateway and bootstrap creation/delivery/destruction remain required before production use.
 
 Password-only production is allowed under `baseline` and shown as lower assurance/non-phishing-resistant. MFA remains recommended and customer policy can require it. Local-to-external migration stages and proves the external provider and administrators before atomic activation and local-session revocation; no outage fallback exists.
 
@@ -142,7 +142,8 @@ Emergency initiation, approvals, login, every operation/denial, identity proof, 
 - `PQC-043C2A3A`: built group-first administrator authority and persistence seam; groups remain staged.
 - `PQC-043C2A3B`: built immutable managed-local staged configuration and five-fact proof receipts; groups remain staged.
 - `PQC-043C2A3C`: built atomic managed-local activation, bootstrap consumption and derived setup-route closure.
-- `PQC-043C2A3D`: next, disposable private-browser/restart/replay/recovery qualification.
+- `PQC-043C2A3D`: locally qualified disposable private-browser activation/replay, restart closure, administrator rotation and peer recovery.
+- `PQC-043C2B1`: next, closed OIDC/SAML-brokered proof producer and disposable OIDC baseline.
 - `PQC-043C2A2`: production-managed local identity.
 - `PQC-043C2B`: OIDC and SAML-brokered production federation.
 - `PQC-043C2C`: LDAP and Active Directory.
