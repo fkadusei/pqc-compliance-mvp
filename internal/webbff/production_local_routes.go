@@ -12,6 +12,7 @@ const ProductionLocalRouteSchemaVersion = "1.0.0"
 type ProductionLocalRouteID string
 
 const (
+	RouteManagedUserActivate     ProductionLocalRouteID = "MANAGED_USER_ACTIVATE"
 	RouteManagedLogin            ProductionLocalRouteID = "MANAGED_LOGIN"
 	RouteManagedPasswordChange   ProductionLocalRouteID = "MANAGED_PASSWORD_CHANGE"
 	RouteManagedRecoveryComplete ProductionLocalRouteID = "MANAGED_RECOVERY_COMPLETE"
@@ -50,11 +51,16 @@ func ProductionLocalRoutes(binding identityprofile.PlaneBinding) ([]ProductionLo
 		return nil, errors.New("production local routes: incompatible access-plane binding")
 	}
 	private := binding.Plane == identityprofile.PlaneAdministration
-	routes := []ProductionLocalRoute{
+	routes := make([]ProductionLocalRoute, 0, 6)
+	if binding.Plane == identityprofile.PlaneUser {
+		routes = append(routes, managedRoute(RouteManagedUserActivate, "/auth/local-managed/activate", binding.Plane,
+			false, false, false, true, false, HandoffNone))
+	}
+	routes = append(routes,
 		managedRoute(RouteManagedLogin, "/auth/local-managed/login", binding.Plane, private, false, false, true, false, HandoffNone),
 		managedRoute(RouteManagedPasswordChange, "/auth/local-managed/password", binding.Plane, private, true, true, true, true, HandoffNone),
 		managedRoute(RouteManagedRecoveryComplete, "/auth/local-managed/recovery/complete", binding.Plane, private, false, false, true, false, HandoffNone),
-	}
+	)
 	if binding.Plane == identityprofile.PlaneAdministration {
 		routes = append(routes,
 			managedRoute(RouteManagedRecoveryBegin, "/admin/local-managed/recovery/begin", binding.Plane, true, true, true, true, true, HandoffPrivateOneTimeFile),
@@ -75,7 +81,7 @@ func managedRoute(id ProductionLocalRouteID, path string, plane identityprofile.
 }
 
 func ValidateProductionLocalRoutes(routes []ProductionLocalRoute) error {
-	if len(routes) != 3 && len(routes) != 6 {
+	if len(routes) != 4 && len(routes) != 6 {
 		return errors.New("production local routes: incomplete set")
 	}
 	seen := map[ProductionLocalRouteID]struct{}{}
@@ -93,7 +99,7 @@ func ValidateProductionLocalRoutes(routes []ProductionLocalRoute) error {
 		}
 		seen[route.ID] = struct{}{}
 	}
-	if len(routes) == 3 && routes[0].Plane != identityprofile.PlaneUser {
+	if len(routes) == 4 && routes[0].Plane != identityprofile.PlaneUser {
 		return errors.New("production local routes: reduced set is not user plane")
 	}
 	if len(routes) == 6 && routes[0].Plane != identityprofile.PlaneAdministration {
@@ -113,11 +119,16 @@ func ValidateProductionLocalRoutes(routes []ProductionLocalRoute) error {
 
 func expectedProductionLocalRoutes(plane identityprofile.AccessPlane) []ProductionLocalRoute {
 	private := plane == identityprofile.PlaneAdministration
-	routes := []ProductionLocalRoute{
+	routes := make([]ProductionLocalRoute, 0, 6)
+	if plane == identityprofile.PlaneUser {
+		routes = append(routes, managedRoute(RouteManagedUserActivate, "/auth/local-managed/activate", plane,
+			false, false, false, true, false, HandoffNone))
+	}
+	routes = append(routes,
 		managedRoute(RouteManagedLogin, "/auth/local-managed/login", plane, private, false, false, true, false, HandoffNone),
 		managedRoute(RouteManagedPasswordChange, "/auth/local-managed/password", plane, private, true, true, true, true, HandoffNone),
 		managedRoute(RouteManagedRecoveryComplete, "/auth/local-managed/recovery/complete", plane, private, false, false, true, false, HandoffNone),
-	}
+	)
 	if private {
 		routes = append(routes,
 			managedRoute(RouteManagedRecoveryBegin, "/admin/local-managed/recovery/begin", plane, true, true, true, true, true, HandoffPrivateOneTimeFile),

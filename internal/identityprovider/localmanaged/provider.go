@@ -190,3 +190,10 @@ func managedAuthenticationResult(principal Principal, authenticatedAt time.Time)
 	}
 	return result, nil
 }
+
+// AuthenticationResultForPrincipal projects a freshly activated, current
+// production-managed local principal into the same session authority returned
+// by password authentication. It performs no authentication or persistence.
+func AuthenticationResultForPrincipal(principal Principal, authenticatedAt time.Time) (AuthenticationResult, error) {
+	return managedAuthenticationResult(principal, authenticatedAt)
+}

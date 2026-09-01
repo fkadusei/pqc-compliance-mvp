@@ -20,6 +20,33 @@ func TestMigrationCatalogIsOrderedAndChecksummed(t *testing.T) {
 	}
 }
 
+func TestManagedLocalUserBrowserFormMigrationIsTenantScopedOneUseAndSecretFree(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body string
+	for _, migration := range migrations {
+		if migration.version == "058_managed_local_user_browser_forms.sql" {
+			body = migration.body
+		}
+	}
+	for _, fragment := range []string{"web_production_local_user_forms", "LOGIN','ACTIVATION", "FORCE ROW LEVEL SECURITY",
+		"current_setting('app.organization_id', true)", "GRANT UPDATE(consumed_at)",
+		"pqcscan_prevent_managed_user_form_reopen", "REVOKE ALL ON FUNCTION",
+		"cookies, passwords, activation capabilities, usernames and request bodies are forbidden"} {
+		if !strings.Contains(body, fragment) {
+			t.Errorf("managed user form migration is missing %q", fragment)
+		}
+	}
+	for _, forbidden := range []string{"password_body", "plaintext_password", "activation_token", "cookie_value",
+		"username text", "security definer"} {
+		if strings.Contains(strings.ToLower(body), forbidden) {
+			t.Errorf("managed user form migration contains forbidden field %q", forbidden)
+		}
+	}
+}
+
 func TestPlatformHeartbeatMigrationIsTenantIsolatedAndAggregateOnly(t *testing.T) {
 	migrations, err := loadMigrations()
 	if err != nil {

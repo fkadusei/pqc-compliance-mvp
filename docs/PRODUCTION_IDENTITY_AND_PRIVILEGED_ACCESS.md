@@ -2,7 +2,7 @@
 
 ## Purpose and status
 
-This is the canonical design authority for production human identity and privileged administration. ADRs 0127–0131 and 0154–0159 fix the decisions. Sources through 0.90.0 build the schema-1.1 profile/bootstrap vocabulary, managed-local administrator activation/recovery, governed ordinary-user invitation/activation/reset, group-first authority, immutable proof, disposable private-browser evidence and IdP-owned assurance defaults. No approved production bootstrap/user listener, external provider adapter, ordinary-user browser composition or break-glass runtime is implemented.
+This is the canonical design authority for production human identity and privileged administration. ADRs 0127–0131 and 0154–0160 fix the decisions. Sources through 0.91.0 build the schema-1.1 profile/bootstrap vocabulary, managed-local administrator activation/recovery, governed ordinary-user invitation/activation/reset plus locally exercised public login/session/logout, group-first authority, immutable proof, disposable browser evidence and IdP-owned assurance defaults. No approved production bootstrap/user listener, external provider adapter, protected invitation delivery or break-glass runtime is implemented.
 
 ## Independent configuration axes
 
@@ -144,7 +144,8 @@ Emergency initiation, approvals, login, every operation/denial, identity proof, 
 - `PQC-043C2A3D`: locally qualified disposable private-browser activation/replay, restart closure, administrator rotation and peer recovery.
 - `PQC-043C2A1B`: schema-1.1 approved provider/provisioning/migration defaults and IdP-owned assurance contract.
 - `PQC-043C2A2D1`: built ordinary-user private-admin invitation, atomic activation, revoke/reissue and governed reset/session revocation.
-- `PQC-043C2A2D2`: next, strict public-plane activation/login/session/logout composition.
+- `PQC-043C2A2D2`: locally exercised strict public-plane activation/login/session/logout with distinct user cookies and no administrator handlers.
+- `PQC-043C2A2D3`: planned protected delivery plus remaining public password-change and governed recovery-completion ceremonies.
 - `PQC-043C2B1`: next, closed OIDC/SAML-brokered proof producer and disposable OIDC baseline.
 - `PQC-043C2A2`: production-managed local identity.
 - `PQC-043C2B`: OIDC and SAML-brokered production federation.

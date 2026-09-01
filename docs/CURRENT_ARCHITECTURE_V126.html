@@ -1,0 +1,31 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PQCScan Current Architecture V126</title><style>
+:root{color-scheme:dark;background:#07111f;color:#e8eef8;font-family:Inter,system-ui,sans-serif}body{max-width:1220px;margin:auto;padding:32px}h1{margin-bottom:4px}.sub,.small{color:#a8b7cc}.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.legend{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:22px 0}.box{background:#101d30;border:3px solid #94a3b8;border-radius:14px;padding:15px;box-shadow:0 14px 28px #0005}.built{border-color:#22c55e}.evaluation{border-color:#fbbf24}.planned{border-color:#94a3b8}.arrow{text-align:center;color:#67e8f9;font-size:26px;padding:8px}.note{margin:20px 0;padding:14px 18px;background:#0d1b2e;border-left:5px solid #38bdf8;border-radius:8px}.warn{border-left-color:#fbbf24}code{color:#93c5fd}@media(max-width:900px){.grid,.legend{grid-template-columns:1fr}.arrow{transform:rotate(90deg)}}
+</style></head><body>
+<h1>PQCScan Current Architecture V126</h1><p class="sub">Public managed-local ordinary-user browser composition · source 0.91.0</p>
+<h2>Architecture status legend</h2><div class="legend">
+<div class="box built"><strong>Green border:</strong><br>built and repository-tested</div>
+<div class="box evaluation"><strong>Yellow border:</strong><br>locally qualified or evaluation-only boundary</div>
+<div class="box planned"><strong>Gray border:</strong><br>planned or next development work</div></div>
+<p class="note">Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture. Architecture colors are not cryptographic posture.</p>
+
+<h2>Public ordinary-user data flow</h2><div class="grid">
+<div class="box evaluation"><strong>Public user origin</strong><p>Real Chrome uses direct loopback TLS for local qualification. A released listener/gateway remains planned.</p></div>
+<div class="box built"><strong>Exact public mux</strong><p>Activation, login, session and logout only. Every <code>/admin/*</code>, installer and private-recovery route is absent.</p></div>
+<div class="box built"><strong>One-use form authority</strong><p>Maximum-ten-minute form/binding digests, forced RLS, atomic consumption and immutable no-reopen enforcement.</p></div>
+<div class="box built"><strong>Production identity core</strong><p>Real Argon2, invitation authority, ordinary-role provenance, current account versions and generic denial.</p></div></div>
+<div class="arrow">browser → exact TLS/Origin → BFF → tenant RLS → managed-local provider</div>
+
+<h2>Session and cross-plane closure</h2><div class="grid">
+<div class="box built"><strong>Distinct user cookies</strong><p>Host-only Secure SameSite-Strict user form/session/CSRF names; private cookie names are ignored.</p></div>
+<div class="box built"><strong>Ordinary audience only</strong><p>Administrator and platform roles cannot establish or use a public session, even with a correct password.</p></div>
+<div class="box built"><strong>Current authority each request</strong><p>Digest-located session, principal roles, revocation, credential custody reference and expiry are revalidated.</p></div>
+<div class="box built"><strong>CSRF logout</strong><p>Exact Origin plus matching header/cookie revokes the server session before browser cookies are cleared.</p></div></div>
+
+<h2>Qualification and remaining boundary</h2><div class="legend">
+<div class="box built"><strong>Adversarial tests</strong><p>Wrong origin/binding/kind/role, replay, cross-tenant RLS, concurrency, no-reopen and secret-canary closure.</p></div>
+<div class="box evaluation"><strong>Locally exercised</strong><p>Disposable PostgreSQL, real production verifier and installed Chrome complete activation → session → logout → login.</p></div>
+<div class="box planned"><strong>Deployment and external identity</strong><p>Released separated listeners, delivery, HA/load/browser breadth, then OIDC/SAML proof production and directory adapters.</p></div></div>
+<p class="note warn"><strong>Not production qualified:</strong> no released public listener, gateway profile, protected invitation delivery, production CA, multi-node HA/load, supported-browser breadth or independent approval was exercised.</p>
+<p class="small">Current edge: <code>PQC-043C2A2D2</code>. Next: <code>PQC-043C2B1</code> closed OIDC/SAML-brokered proof producer and disposable OIDC baseline.</p>
+</body></html>
