@@ -168,6 +168,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V123.html",
 		"docs/CURRENT_ARCHITECTURE_V124.html",
 		"docs/CURRENT_ARCHITECTURE_V125.html",
+		"docs/CURRENT_ARCHITECTURE_V126.html",
 		"docs/PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md",
 		"docs/ADMINISTRATION_ARCHITECTURE.md",
 		"docs/ADMIN_UX_TASK_CATALOG.md",
@@ -449,8 +450,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-043C2A2D1` builds",
-		"**Immediate next slice:** build `PQC-043C2A2D2`",
+		"**Current development edge:** `PQC-043C2A2D2` locally exercises",
+		"**Immediate next slice:** build `PQC-043C2B1`",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
@@ -459,11 +460,11 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	openAPI := readFile(t, root, "docs/openapi/dashboard-bff.openapi.json")
 	requireText(t, "docs/openapi/dashboard-bff.openapi.json", openAPI, `"version": "`+version+`"`)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V125.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V125.html", architecture,
-		"PQCScan Current Architecture V125", "PQC-043C2A2D1", "Private administrator to user activation flow",
-		"Invitation only", "Revoke and reissue", "Governed reset", "Not production qualified",
-		"Architecture colors show implementation maturity only",
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V126.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V126.html", architecture,
+		"PQCScan Current Architecture V126", "PQC-043C2A2D2", "Public ordinary-user data flow",
+		"Exact public mux", "Distinct user cookies", "Ordinary audience only", "Not production qualified",
+		"Architecture colors are not cryptographic posture",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
 		t.Error("current architecture must use qualified status vocabulary, not an unbounded production-ready claim")
@@ -535,7 +536,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V125.html",
+			"CURRENT_ARCHITECTURE_V126.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -1532,18 +1533,50 @@ func TestManagedLocalOrdinaryUserLifecycleGovernance(t *testing.T) {
 	requireText(t, "managed ordinary-user PostgreSQL gate", makefile, "PostgresManagedLocalOrdinaryUserLifecycle")
 }
 
+func TestPublicManagedLocalOrdinaryUserBrowserGovernance(t *testing.T) {
+	root := repositoryRoot(t)
+	contract := readFile(t, root, "internal/manageduserform/form.go")
+	handler := readFile(t, root, "internal/webbff/production_managed_user_handler.go") +
+		readFile(t, root, "internal/manageduserruntime/composition.go")
+	store := readFile(t, root, "internal/storage/postgres/managed_user_forms.go")
+	migration := readFile(t, root, "internal/storage/postgres/migrations/058_managed_local_user_browser_forms.sql")
+	requireText(t, "managed user form contract", contract, "KindLogin", "KindActivation", "MaximumTTL",
+		"PurposeLocalForm", "PurposeLoginBinding", "Consume(context.Context")
+	requireText(t, "public managed user handler", handler, "ProductionManagedUserHandler", "PlaneUser",
+		"DeploymentProductionUser", "managedUserFormCookieName", "managedUserSessionCookieName",
+		"managedUserCSRFCookieName", "ValidateOrdinaryRoles", "NewPublicProductionManagedUserMux",
+		"X-PQCScan-CSRF", "X-Organization-ID", "X-PQCScan-Identity")
+	requireText(t, "managed user form persistence", store+migration, "ManagedUserFormStore",
+		"web_production_local_user_forms", "FORCE ROW LEVEL SECURITY", "GRANT UPDATE(consumed_at)",
+		"pqcscan_prevent_managed_user_form_reopen", "MaximumPending", "LevelSerializable")
+	forbidText(t, "managed user form persistence", strings.ToLower(migration), "password_body", "plaintext_password",
+		"activation_token", "cookie_value", "username text", "security definer")
+	tests := readFile(t, root, "internal/webbff/production_managed_user_handler_test.go") +
+		readFile(t, root, "internal/storage/postgres/managed_user_forms_integration_test.go") +
+		readFile(t, root, "internal/webbff/production_managed_user_browser_integration_test.go")
+	requireText(t, "managed user browser tests", tests, "administrator public login", "private cookie accepted",
+		"wrong binding", "wrong kind", "concurrent consume", "form reopen", "RealBrowserAndPublicPlaneClosure")
+	adr := readFile(t, root, "docs/adr/0160-public-managed-local-user-browser-composition.md")
+	requireText(t, "ADR 0160", adr, "distinct host-only Secure", "Organization-administrator and platform-operator credentials",
+		"no new cryptographic algorithm", "A released public listener", "PQC-043C2B1")
+	makefile := readFile(t, root, "Makefile")
+	requireText(t, "public managed user gates", makefile, "PostgresManagedLocalUserBrowserForms",
+		"PostgresManagedLocalUserBrowserLifecycle", "test-production-managed-user-browser")
+}
+
 func TestProductionLocalPrivateRouteContract(t *testing.T) {
 	root := repositoryRoot(t)
 	code := readFile(t, root, "internal/webbff/production_local_routes.go")
 	tests := readFile(t, root, "internal/webbff/production_local_routes_test.go")
 	requireText(t, "production local private routes", code+tests,
-		"ProductionLocalRouteSchemaVersion", "RouteManagedLogin", "RouteManagedPasswordChange",
+		"ProductionLocalRouteSchemaVersion", "RouteManagedUserActivate", "RouteManagedLogin", "RouteManagedPasswordChange",
 		"RouteManagedRecoveryComplete", "RouteManagedRecoveryBegin", "RouteManagedDisable", "RouteManagedRemove",
 		"HandoffPrivateOneTimeFile", "PrivateOnly", "SessionRequired", "CSRFRequired", "FormIntentRequired",
 		"CurrentPasswordStepUp", "MaximumBodyBytes", "http.MethodPost", "maximumLocalFormBytes",
 		"ProductionLocalUserPlaneCannotRegisterAdministrationRoutes", "public recovery capability route")
 	adr := readFile(t, root, "docs/adr/0139-production-local-private-route-contract.md")
-	requireText(t, "ADR 0139", adr, "Accepted and implemented", "registers no handler", "PQC-043C2A2C2B")
+	requireText(t, "ADR 0139", adr, "Accepted and implemented", "registers no handler", "ADR 0160",
+		"Released separated listeners")
 }
 
 func TestPrivateRecoveryCapabilityFileHandoff(t *testing.T) {

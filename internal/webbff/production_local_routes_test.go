@@ -76,13 +76,16 @@ func TestProductionLocalAdministrationRoutesArePrivateAndControlBound(t *testing
 
 func TestProductionLocalUserPlaneCannotRegisterAdministrationRoutes(t *testing.T) {
 	routes, err := ProductionLocalRoutes(managedBinding(identityprofile.PlaneUser))
-	if err != nil || len(routes) != 3 {
+	if err != nil || len(routes) != 4 {
 		t.Fatalf("routes=%v error=%v", routes, err)
 	}
 	for _, route := range routes {
 		if route.ID == RouteManagedRecoveryBegin || route.ID == RouteManagedDisable || route.ID == RouteManagedRemove || route.Path[:7] == "/admin/" {
 			t.Fatalf("user plane received administration route: %+v", route)
 		}
+	}
+	if routes[0].ID != RouteManagedUserActivate || routes[0].Path != "/auth/local-managed/activate" {
+		t.Fatalf("ordinary-user activation route missing: %+v", routes)
 	}
 }
 

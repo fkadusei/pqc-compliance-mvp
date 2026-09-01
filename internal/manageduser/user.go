@@ -251,6 +251,10 @@ func NewService(store Store, passwords PasswordService) (*Service, error) {
 	return &Service{store: store, passwords: passwords}, nil
 }
 
+func (*Service) Descriptor() webaccess.AdapterDescriptor {
+	return webaccess.AdapterDescriptor{Name: localmanaged.AdapterName, Class: webaccess.ClassProduction}
+}
+
 func (service *Service) Provision(ctx context.Context, request ProvisionRequest) (ProvisionResult, error) {
 	if service == nil || ValidateProvisionRequest(request) != nil {
 		return ProvisionResult{}, ErrInvalidContract
