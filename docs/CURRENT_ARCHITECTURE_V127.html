@@ -1,0 +1,31 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PQCScan Current Architecture V127</title><style>
+:root{color-scheme:dark;background:#07111f;color:#e8eef8;font-family:Inter,system-ui,sans-serif}body{max-width:1220px;margin:auto;padding:32px}h1{margin-bottom:4px}.sub,.small{color:#a8b7cc}.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.legend{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:22px 0}.box{background:#101d30;border:3px solid #94a3b8;border-radius:14px;padding:15px;box-shadow:0 14px 28px #0005}.built{border-color:#22c55e}.evaluation{border-color:#fbbf24}.planned{border-color:#94a3b8}.arrow{text-align:center;color:#67e8f9;font-size:25px;padding:8px}.note{margin:20px 0;padding:14px 18px;background:#0d1b2e;border-left:5px solid #38bdf8;border-radius:8px}.warn{border-left-color:#fbbf24}code{color:#93c5fd}@media(max-width:900px){.grid,.legend{grid-template-columns:1fr}}
+</style></head><body>
+<h1>PQCScan Current Architecture V127</h1><p class="sub">Federated five-fact proof contract and disposable OIDC baseline · source 0.92.0</p>
+<h2>Architecture status legend</h2><div class="legend">
+<div class="box built"><strong>Green border:</strong><br>built and repository-tested</div>
+<div class="box evaluation"><strong>Yellow border:</strong><br>locally qualified or evaluation-only boundary</div>
+<div class="box planned"><strong>Gray border:</strong><br>planned or next development work</div></div>
+<p class="note">Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture. Architecture colors are not cryptographic posture.</p>
+
+<h2>Federated proof data flow</h2><div class="grid">
+<div class="box built"><strong>Server governance</strong><p>Exact provider/config digest, HTTPS issuer, client, group claim/stable group ID, ACR, AMR, assurance and freshness.</p></div>
+<div class="box evaluation"><strong>Two OIDC ceremonies</strong><p>Distinct primary and recovery subjects use disposable TLS discovery, JWKS, code exchange, PKCE and nonce.</p></div>
+<div class="box built"><strong>Strict claim projection</strong><p>Duplicate claims, wrong issuer/client/group/ACR/AMR, stale authentication and same-subject recovery fail closed.</p></div>
+<div class="box built"><strong>Five safe facts</strong><p>Configuration, authentication, administrator group, assurance and recovery readiness; no token, code, secret, email or name.</p></div></div>
+<div class="arrow">governed configuration → verified provider assertion × 2 → exact group/assurance checks → secret-free proof</div>
+
+<h2>Authority and compatibility closure</h2><div class="grid">
+<div class="box built"><strong>Immutable identity</strong><p>Issuer plus subject is the identity. Email, username, display name and domain cannot link accounts.</p></div>
+<div class="box built"><strong>No fallback</strong><p>Evaluation and production adapter classes are exact; provider, protocol, issuer and client substitution close.</p></div>
+<div class="box built"><strong>Provider-neutral contract</strong><p>OIDC and future SAML-brokered profiles share one semantic proof; this slice contains no direct SAML parser.</p></div>
+<div class="box evaluation"><strong>Bounded memory recorder</strong><p>Exact replay and concurrency are exercised locally; evaluation state cannot activate production.</p></div></div>
+
+<h2>Remaining federated identity work</h2><div class="legend">
+<div class="box planned"><strong>SAML broker baseline</strong><p>Disposable SAML 2.0 service-provider/broker qualification without changing proof authority.</p></div>
+<div class="box planned"><strong>Durable proof and activation</strong><p>Forced-RLS configuration/proof persistence, migration, revocation and atomic external activation.</p></div>
+<div class="box planned"><strong>Production sessions and qualification</strong><p>Approved client custody, gateway/listeners, token custody, rollover, outage, HA and live provider evidence.</p></div></div>
+<p class="note warn"><strong>Not production qualified:</strong> the concrete OIDC adapter and recorder are evaluation-only. No persistent proof, production activation, browser session, SAML broker, live IdP or approved credential custody was exercised.</p>
+<p class="small">Current edge: <code>PQC-043C2B1</code>. Next: <code>PQC-043C2B2</code> disposable SAML 2.0-to-OIDC broker baseline.</p>
+</body></html>

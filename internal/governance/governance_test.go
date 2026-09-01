@@ -169,6 +169,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V124.html",
 		"docs/CURRENT_ARCHITECTURE_V125.html",
 		"docs/CURRENT_ARCHITECTURE_V126.html",
+		"docs/CURRENT_ARCHITECTURE_V127.html",
 		"docs/PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md",
 		"docs/ADMINISTRATION_ARCHITECTURE.md",
 		"docs/ADMIN_UX_TASK_CATALOG.md",
@@ -450,8 +451,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-043C2A2D2` locally exercises",
-		"**Immediate next slice:** build `PQC-043C2B1`",
+		"**Current development edge:** `PQC-043C2B1` builds",
+		"**Immediate next slice:** build `PQC-043C2B2`",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
@@ -460,10 +461,10 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	openAPI := readFile(t, root, "docs/openapi/dashboard-bff.openapi.json")
 	requireText(t, "docs/openapi/dashboard-bff.openapi.json", openAPI, `"version": "`+version+`"`)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V126.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V126.html", architecture,
-		"PQCScan Current Architecture V126", "PQC-043C2A2D2", "Public ordinary-user data flow",
-		"Exact public mux", "Distinct user cookies", "Ordinary audience only", "Not production qualified",
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V127.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V127.html", architecture,
+		"PQCScan Current Architecture V127", "PQC-043C2B1", "Federated proof data flow",
+		"Two OIDC ceremonies", "Immutable identity", "No fallback", "Not production qualified",
 		"Architecture colors are not cryptographic posture",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
@@ -536,7 +537,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V126.html",
+			"CURRENT_ARCHITECTURE_V127.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -1562,6 +1563,42 @@ func TestPublicManagedLocalOrdinaryUserBrowserGovernance(t *testing.T) {
 	makefile := readFile(t, root, "Makefile")
 	requireText(t, "public managed user gates", makefile, "PostgresManagedLocalUserBrowserForms",
 		"PostgresManagedLocalUserBrowserLifecycle", "test-production-managed-user-browser")
+}
+
+func TestFederatedIdentityProofGovernance(t *testing.T) {
+	root := repositoryRoot(t)
+	contract := readFile(t, root, "internal/federatedproof/proof.go")
+	requireText(t, "federated proof contract", contract, "MaximumProofTTL", "ConfigurationExpectation",
+		"IdentityOIDC", "IdentitySAMLBrokered", "AdapterClass", "ProviderConfigDigest", "ExternalGroupID",
+		"RequiredACR", "RequiredAMR", "MaximumAuthAge", "Primary", "Recovery", `json:"-"`,
+		"RecoveryExternalDistinctAdministrator", "ProofProviderConfiguration", "ProofAuthentication",
+		"ProofAdministratorGroup", "ProofAssurance", "ProofRecoveryReadiness", "ProofClientID",
+		"SourceExternalProviderGroup", "ModeProduction", "ClassProduction")
+	forbidText(t, "federated proof authority fields", strings.ToLower(contract),
+		`json:"email"`, `json:"username"`, `json:"display_name"`, "automatic fallback")
+	oidc := readFile(t, root, "internal/identityprovider/oidc/provider.go")
+	requireText(t, "OIDC proof projection", oidc, "CompleteProof", "validateUniqueJWTClaims",
+		"consumeUniqueClaimValue", `json:"acr"`, `json:"amr"`, `json:"auth_time"`, "GroupClaimName",
+		"ProofClientID", "AuthenticatedAt", "IdentityOIDC", "maximumJWTClaimDepth")
+	tests := readFile(t, root, "internal/federatedproof/proof_test.go") +
+		readFile(t, root, "internal/identityprovider/oidc/provider_test.go") +
+		readFile(t, root, "internal/identityprovider/oidc/fuzz_test.go")
+	requireText(t, "federated proof tests", tests, "TwoExactGovernedIdentities", "ConcurrentExactRequest",
+		"RejectsRecorderAuthoritySubstitution",
+		"BrokeredSAMLContractWithoutDirectSAMLParser", "production mode accepted disposable OIDC authenticator",
+		"duplicate ID-token claim accepted", "proof-client-secret-canary", "proof-access-token-canary",
+		"proof-refresh-token-canary", "stale authentication", "same subject", "group absent", "client",
+		"FuzzValidateUniqueJWTClaims")
+	adr := readFile(t, root, "docs/adr/0161-federated-identity-proof-and-disposable-oidc-baseline.md")
+	requireText(t, "ADR 0161", adr, "two independent authorization-code ceremonies", "Email, username, display name and domain are absent",
+		"production composition accepts only a production descriptor", "no new product cryptographic algorithm",
+		"no direct SAML parser", "PQC-043C2B2", "PQC-043C2B3")
+	makefile := readFile(t, root, "Makefile")
+	requireText(t, "federated identity gate", makefile, "test-federated-identity", "./internal/federatedproof",
+		"./internal/identityprovider/oidc")
+	todos := readFile(t, root, "TODOS.md")
+	requireText(t, "federated identity queue", todos, "PQC-043C2B1", "Source 0.92.0", "PQC-043C2B2",
+		"PQC-043C2B3", "PQC-043C2B4")
 }
 
 func TestProductionLocalPrivateRouteContract(t *testing.T) {
