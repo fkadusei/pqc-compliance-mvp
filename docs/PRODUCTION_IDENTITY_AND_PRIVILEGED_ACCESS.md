@@ -2,7 +2,7 @@
 
 ## Purpose and status
 
-This is the canonical design authority for production human identity and privileged administration. ADRs 0127–0131 and 0154–0157 fix the decisions. Sources through 0.88.0 build the closed profile/bootstrap vocabulary, production-managed local account/recovery components, group-first administrator authority, immutable staged proof, atomic activation/bootstrap consumption and disposable private-browser activation/rotation/recovery evidence. No approved production bootstrap custody/listener, external provider adapter, MFA or break-glass runtime is implemented.
+This is the canonical design authority for production human identity and privileged administration. ADRs 0127–0131 and 0154–0158 fix the decisions. Sources through 0.89.0 build the schema-1.1 closed profile/bootstrap vocabulary, production-managed local account/recovery components, group-first administrator authority, immutable staged proof, atomic activation/bootstrap consumption, disposable private-browser activation/rotation/recovery evidence and IdP-owned assurance defaults. No approved production bootstrap custody/listener, external provider adapter, ordinary-user managed-local browser lifecycle or break-glass runtime is implemented.
 
 ## Independent configuration axes
 
@@ -26,7 +26,7 @@ Exactly one primary profile is active per access plane. The public user and priv
 
 | Profile | Purpose |
 |---|---|
-| `local_managed_v1` | Password/screening foundation built; account lifecycle and production composition planned |
+| `local_managed_v1` | Password-only baseline for users/admins without an IdP; ordinary-user provisioning/browser composition planned |
 | `oidc_v1` | Planned production OIDC federation |
 | `saml_brokered_v1` | Planned approved SAML 2.0-to-OIDC broker path; SAML 1.x unsupported |
 | `ldap_v1` | Planned strict LDAP directory authentication |
@@ -38,30 +38,29 @@ The current `local_password_evaluation_v1` is never promoted into production. AD
 
 ### Evaluation and test environments
 
-Evaluation is not limited to the evaluation password adapter. Development, evaluation and CI environments may explicitly select OIDC, SAML 2.0-brokered, LDAP, Active Directory, managed local, WebAuthn, TOTP or validated upstream AAL2 profiles. They may also run an exact production profile against disposable infrastructure. The selected provider never changes automatically, and test success is not production qualification.
+Evaluation is not limited to the evaluation password adapter. Development, evaluation and CI environments may explicitly select OIDC, SAML 2.0-brokered, LDAP, Active Directory or managed local, including exact production profiles against disposable infrastructure. OIDC/SAML profiles may assert governed IdP MFA or phishing-resistant assurance. The selected provider never changes automatically, and test success is not production qualification.
 
 One primary provider remains bound to each PQCScan access plane. Different providers may serve the user and administration planes. Multiple upstream authentication choices may be offered by the configured broker/IdP; PQCScan does not directly offer a weakest-provider chooser or automatically link subjects across providers.
 
 ### MFA profile
 
-MFA is a separate optional profile:
+MFA is a separate optional IdP-asserted profile:
 
 | Profile | Assurance meaning |
 |---|---|
 | `none` | Password or primary-provider factor only; baseline/lower assurance |
-| `webauthn_v1` | Planned phishing-resistant local/RP authentication |
-| `totp_v1` | Planned reviewed compatibility option; not phishing-resistant |
-| `identity_provider_aal2_v1` | Planned validated upstream assurance claim |
+| `identity_provider_mfa_v1` | Planned validated upstream MFA context |
+| `identity_provider_phishing_resistant_v1` | Planned validated upstream phishing-resistant context |
 
-Missing MFA does not make the product unusable. The administration UI reports authentication assurance separately from cryptographic posture. Customer policy may require stronger assurance for specific operations.
+Missing MFA does not make the product unusable. PQCScan stores no MFA authenticator, TOTP seed, recovery code or WebAuthn enrollment. The administration UI reports validated provider assurance separately from cryptographic posture. Customer policy may require stronger assurance for specific operations.
 
 ### Assurance policy
 
 | Policy | Minimum intended controls |
 |---|---|
 | `baseline` | Any approved primary profile; MFA optional; private admin network |
-| `enhanced` | MFA required for administrators; private admin network |
-| `high_assurance` | Phishing-resistant administrator MFA, privileged management environment and dual-control emergency recovery |
+| `enhanced` | IdP MFA evidence required; private admin network |
+| `high_assurance` | Phishing-resistant IdP evidence, privileged management environment and dual-control emergency recovery |
 
 Assurance is deployment-governed and audited. It cannot change RED/YELLOW/GREEN/GRAY cryptographic posture.
 
@@ -78,7 +77,7 @@ public/user gateway -> production_user BFF -> read routes only
 private/admin gateway -> production_admin BFF -> administration routes only
 ```
 
-The public process does not register privileged mutation handlers. The admin process requires trusted gateway or mTLS transport when implemented. Direct service bypass, spoofed proxy headers and insecure fallback fail closed.
+The public process does not register privileged mutation handlers. The admin process requires trusted gateway or mTLS transport when implemented. Production uses separate origins/listeners and preferably separate processes/workloads; because cookies are not isolated by port, user/admin cookie names, audiences, keys and revocation domains must also remain separate. Direct service bypass, spoofed proxy headers and insecure fallback fail closed.
 
 ## Bootstrap and production activation
 
@@ -98,13 +97,13 @@ Before activation, a short-lived proof set must contain provider-configuration, 
 
 ## Production-managed local identity
 
-Organizations without external identity infrastructure may select `local_managed_v1`. ADRs 0132–0137 build separate password, named account, throttle, session-version, lifecycle, governed recovery, runtime and audit components. ADRs 0154–0157 add group-first authority, immutable proof, atomic activation and disposable private-browser continuity. Password and capability bodies never enter configuration, storage, logs or audit. Approved listener/gateway and bootstrap creation/delivery/destruction remain required before production use.
+Organizations without external identity infrastructure may select `local_managed_v1` for users and administrators. ADRs 0132–0137 build separate password, named account, throttle, session-version, lifecycle, governed recovery, runtime and audit components. ADRs 0154–0158 add group-first administrator authority, immutable proof, atomic activation, disposable private-browser continuity and baseline-only assurance. Password and capability bodies never enter configuration, storage, logs or audit. Ordinary users require future private-admin provisioning and public-plane activation/reset/login composition. Approved listener/gateway and bootstrap creation/delivery/destruction remain required before production use.
 
-Password-only production is allowed under `baseline` and shown as lower assurance/non-phishing-resistant. MFA remains recommended and customer policy can require it. Local-to-external migration stages and proves the external provider and administrators before atomic activation and local-session revocation; no outage fallback exists.
+Password-only production is allowed under `baseline` and shown as lower assurance/non-phishing-resistant. It ships no default account/password and has no public self-registration. Authorized private administrators create local accounts; one-use protected flows establish/reset passwords without email or security questions in the initial profile. Organizations requiring MFA select an assurance-capable IdP/broker. Local-to-external migration stages/proves/activates the external provider, revokes local sessions and disables local login for that plane; no outage fallback exists.
 
 ## External identity profiles
 
-OIDC/SAML and LDAP/AD are optional alternatives. Each provider is staged and qualified independently. Identity providers authenticate immutable subjects and stable group identifiers; PQCScan maps one exact configured provider group into the application administrator group. Mutable display names, wildcard/regex mappings and unvalidated claims cannot create tenant or role authority. Provider-claim validation and live adapters remain planned.
+OIDC/SAML and LDAP/AD are optional alternatives. Each provider is staged and qualified independently. Identity providers authenticate immutable subjects and stable group identifiers; PQCScan maps one exact configured provider group into application roles. Mutable display names, emails, usernames, wildcard/regex mappings and unvalidated claims cannot create identity, tenant or role authority. Exact-group external JIT is the initial default; SCIM is a separate future option. Direct LDAP/AD is baseline-only because bind success carries no standardized MFA evidence; MFA-required directory deployments use an assurance-capable IdP/broker. Provider-claim validation and live adapters remain planned.
 
 Secrets are deployment-custodied references only. LDAP/AD requires confidential authenticated transport, exact CA/name, escaped bounded lookup, empty-password/referral denial, immutable SID/objectGUID/entryUUID mapping, throttling and generic errors. SAML normally enters through an approved OIDC broker.
 
@@ -143,11 +142,13 @@ Emergency initiation, approvals, login, every operation/denial, identity proof, 
 - `PQC-043C2A3B`: built immutable managed-local staged configuration and five-fact proof receipts; groups remain staged.
 - `PQC-043C2A3C`: built atomic managed-local activation, bootstrap consumption and derived setup-route closure.
 - `PQC-043C2A3D`: locally qualified disposable private-browser activation/replay, restart closure, administrator rotation and peer recovery.
+- `PQC-043C2A1B`: schema-1.1 approved provider/provisioning/migration defaults and IdP-owned assurance contract.
+- `PQC-043C2A2D1`: next, governed ordinary managed-local user provisioning and one-use activation/reset.
 - `PQC-043C2B1`: next, closed OIDC/SAML-brokered proof producer and disposable OIDC baseline.
 - `PQC-043C2A2`: production-managed local identity.
 - `PQC-043C2B`: OIDC and SAML-brokered production federation.
 - `PQC-043C2C`: LDAP and Active Directory.
-- `PQC-043C3`: optional MFA, step-up and authenticator lifecycle.
+- `PQC-043C3`: IdP assurance validation, freshness and step-up orchestration without PQCScan authenticator custody.
 - `PQC-043C4`: emergency administrative recovery and break glass.
 - `PQC-046C`: staged provider configuration, immutable mappings and atomic activation.
 - `PQC-050`: production listener/gateway packaging and qualification.

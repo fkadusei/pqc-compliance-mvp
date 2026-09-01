@@ -166,6 +166,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V121.html",
 		"docs/CURRENT_ARCHITECTURE_V122.html",
 		"docs/CURRENT_ARCHITECTURE_V123.html",
+		"docs/CURRENT_ARCHITECTURE_V124.html",
 		"docs/PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md",
 		"docs/ADMINISTRATION_ARCHITECTURE.md",
 		"docs/ADMIN_UX_TASK_CATALOG.md",
@@ -447,8 +448,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-043C2A3D` locally qualifies",
-		"**Immediate next slice:** build `PQC-043C2B1`",
+		"**Current development edge:** `PQC-043C2A1B` builds",
+		"**Immediate next slice:** build `PQC-043C2A2D1`",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
@@ -457,10 +458,10 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	openAPI := readFile(t, root, "docs/openapi/dashboard-bff.openapi.json")
 	requireText(t, "docs/openapi/dashboard-bff.openapi.json", openAPI, `"version": "`+version+`"`)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V123.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V123.html", architecture,
-		"PQCScan Current Architecture V123", "PQC-043C2A3D", "Private activation data flow",
-		"Installer custody", "Administrator rotation", "Governed recovery", "Not production qualified",
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V124.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V124.html", architecture,
+		"PQCScan Current Architecture V124", "PQC-043C2A1B", "Approved access-plane defaults",
+		"Managed-local baseline", "IdP-owned MFA", "Identity lifecycle defaults", "Not production qualified",
 		"Architecture colors show implementation maturity only",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
@@ -516,7 +517,7 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"PQC-043C1A/B/C1/C2/C3 and ADRs 0114–0119 locally qualify evaluation activation/login/password/recovery plus peer-admin",
 		"ADR 0117 and the Administration UX Task Catalog define stable task/risk/approval contracts",
 		"Build PQC-046B role-aware read-only administration shell",
-		"Build and qualify production OIDC/SAML plus strict LDAP/Active Directory identity",
+		"Build managed-local ordinary users, production OIDC/SAML plus strict baseline LDAP/Active Directory",
 		`[&quot;ArrowRight&quot;, &quot;ArrowLeft&quot;, &quot;Home&quot;, &quot;End&quot;]`,
 	)
 	forbidText(t, name, architecture,
@@ -533,7 +534,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V123.html",
+			"CURRENT_ARCHITECTURE_V124.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -577,7 +578,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 		"digest-pinned, isolated, disposable OpenLDAP",
 		"Samba AD-compatible SID/objectGUID/UPN/nested-group compatibility",
 		"macOS-hosted Windows Server AD DS VM runbook",
-		"PQC-043C3 — Optional MFA, step-up and authenticator lifecycle",
+		"PQC-043C3 — IdP assurance validation and step-up orchestration",
 		"PQC-043C4 — Emergency administrative recovery and break glass",
 		"PQC-046A — Administration architecture and authority matrix",
 		"PQC-046A2 — Production privileged-access, bootstrap, optional identity and break-glass governance",
@@ -1167,7 +1168,7 @@ func TestProductionIdentityPrivilegedAccessBootstrapAndBreakGlassGovernance(t *t
 	design := readFile(t, root, "docs/PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md")
 	requireText(t, "production identity and privileged access design", design,
 		"local_evaluation", "production_user", "production_admin", "local_managed_v1", "oidc_v1", "saml_brokered_v1",
-		"ldap_v1", "active_directory_v1", "webauthn_v1", "totp_v1", "identity_provider_aal2_v1",
+		"ldap_v1", "active_directory_v1", "identity_provider_mfa_v1", "identity_provider_phishing_resistant_v1",
 		"baseline", "enhanced", "high_assurance", "INSTALLER_BOOTSTRAP", "IDENTITY_PROVEN", "PRODUCTION_ACTIVE",
 		"EMERGENCY_ADMIN", "PENDING_APPROVAL", "RECOVERY_COMPLETED", "No production-to-evaluation fallback",
 		"PQC-043C2A1", "PQC-043C4")
@@ -1180,8 +1181,8 @@ func TestProductionIdentityPrivilegedAccessBootstrapAndBreakGlassGovernance(t *t
 	requireText(t, "production identity governance ADRs", adrs, "privileged mutation handlers", "real identity proof",
 		"External infrastructure is optional", "lower-assurance/non-phishing-resistant", "dual control", "No production emergency principal")
 	status := readFile(t, root, "docs/STATUS.md")
-	requireText(t, "production identity governance status", status, "group/proof/activation state and disposable private-browser continuity",
-		"Approved bootstrap custody/listener", "PQC-043C2A1", "evaluation password adapter remains separate and unavailable to production")
+	requireText(t, "production identity governance status", status, "schema-1.1 provider/assurance defaults",
+		"Approved separated production user/admin listeners", "PQC-043C2A1", "evaluation password adapter remains separate")
 }
 
 func TestGroupFirstProductionAdministratorAuthorityGovernance(t *testing.T) {
@@ -1310,7 +1311,7 @@ func TestClosedProductionIdentityProfileContract(t *testing.T) {
 	requireText(t, "production identity profile contract", code,
 		"SchemaVersion", "MaximumContractBytes", "local_evaluation", "production_user", "production_admin",
 		"local_password_evaluation_v1", "local_managed_v1", "oidc_v1", "saml_brokered_v1", "ldap_v1", "active_directory_v1",
-		"webauthn_v1", "totp_v1", "identity_provider_aal2_v1", "baseline", "enhanced", "high_assurance",
+		"identity_provider_mfa_v1", "identity_provider_phishing_resistant_v1", "baseline", "enhanced", "high_assurance",
 		"EVALUATION_ACTIVE", "INSTALLER_BOOTSTRAP", "IDENTITY_STAGED", "IDENTITY_PROVEN", "PRODUCTION_ACTIVE",
 		"DisallowUnknownFields", "ValidateTransition", "AllowedRouteClasses", "RouteAdminMutation", "RouteUserRead", "DefensiveCopy")
 	forbidText(t, "production identity profile contract", strings.ToLower(code),
@@ -1319,10 +1320,12 @@ func TestClosedProductionIdentityProfileContract(t *testing.T) {
 	if !json.Valid([]byte(schema)) {
 		t.Fatal("production identity profile schema must be valid JSON")
 	}
-	requireText(t, "production identity profile schema", schema, "production-identity-profile-1.0.0.json",
-		"additionalProperties", "local_managed_v1", "identity_provider_aal2_v1", "high_assurance", "INSTALLER_BOOTSTRAP")
+	requireText(t, "production identity profile schema", schema, "production-identity-profile-1.1.0.json",
+		"additionalProperties", "local_managed_v1", "identity_provider_mfa_v1",
+		"identity_provider_phishing_resistant_v1", "high_assurance", "INSTALLER_BOOTSTRAP")
 	tests := readFile(t, root, "internal/identityprofile/contract_test.go")
 	requireText(t, "production identity profile tests", tests, "OptionalProductionIdentityAndAssuranceProfiles",
+		"IdentityProviderOwnsMFAAndDirectProvidersRemainBaseline",
 		"RejectsDowngradeMixedAndContradictoryProfiles", "BootstrapTransitionIsAdjacentImmutableAndIdempotent",
 		"PublicProfileCannotRegisterAdminMutations", "StrictParserBoundsUnknownFieldsTrailingDataAndSecrets",
 		"CatalogIsCanonicalAndDefensivelyCopied", "FuzzParseContract")
@@ -1471,7 +1474,8 @@ func TestAccessPlaneAndExplicitEvaluationIdentityProfiles(t *testing.T) {
 		"AccessPlaneSchemaVersion", "PlaneAdministration", "PlaneUser", "DeploymentBindings",
 		"DeploymentProductionAdmin", "DeploymentProductionUser", "DeploymentLocalEvaluation",
 		"IdentityOIDC", "IdentitySAMLBrokered", "IdentityLDAP", "IdentityActiveDirectory", "IdentityLocalManaged",
-		"MFAWebAuthn", "MFATOTP", "MFAIdentityProviderAAL2", "TestDeploymentBindingsAllowDifferentExplicitProvidersAcrossPlanes",
+		"MFAIdentityProvider", "MFAIdentityProviderPhishingResistant", "TestDeploymentBindingsAllowDifferentExplicitProvidersAcrossPlanes",
+		"TestDeploymentBindingsAllowManagedLocalBaselineOnBothSeparatedPlanes",
 		"duplicate administration providers", "evaluation in production set", "browser selected plane",
 		"DisallowUnknownFields", "DefensiveCopy")
 	forbidText(t, "access-plane identity contract", strings.ToLower(planes),
@@ -1479,6 +1483,18 @@ func TestAccessPlaneAndExplicitEvaluationIdentityProfiles(t *testing.T) {
 	adr := readFile(t, root, "docs/adr/0138-access-plane-and-evaluation-identity-profiles.md")
 	requireText(t, "ADR 0138", adr, "Accepted and implemented", "independent axes",
 		"one primary application-facing provider", "multiple upstream methods behind", "PQC-043C2A2C2")
+	defaults := readFile(t, root, "docs/adr/0158-production-identity-defaults-and-idp-owned-assurance.md")
+	requireText(t, "ADR 0158", defaults, "schema 1.1.0", "Managed-local is a real password-only baseline",
+		"no public self-registration", "exact configured-provider authentication plus governed group/role mapping",
+		"future SCIM", "never link identities automatically", "MFA execution belongs exclusively to the configured IdP",
+		"stores no MFA authenticator", "Managed-local and direct LDAP/AD are baseline-only", "Schema 1.0.0", "separate origins/listeners")
+	currentContract := readFile(t, root, "internal/identityprofile/contract.go") +
+		readFile(t, root, "docs/schema/production-identity-profile.schema.json")
+	forbidText(t, "current identity assurance contract", currentContract,
+		"webauthn_v1", "totp_v1", "identity_provider_aal2_v1")
+	todos := readFile(t, root, "TODOS.md")
+	requireText(t, "identity defaults queue", todos, "PQC-043C2A1B", "PQC-043C2A2D1",
+		"no public self-registration", "exact-group external JIT", "IdP assurance validation and step-up orchestration")
 }
 
 func TestProductionLocalPrivateRouteContract(t *testing.T) {

@@ -1,5 +1,13 @@
 # Validation Record
 
+## Version 0.89.0 production identity defaults and IdP-owned assurance — 2026-09-01
+
+`PQC-043C2A1B`, ADR 0158 and production identity profile schema 1.1.0 align the executable contract with the accepted defaults. One primary provider remains active per user/admin plane; managed-local password baseline is accepted on both separated planes; OIDC/SAML alone may carry governed IdP MFA or phishing-resistant evidence; enhanced requires provider MFA and high requires phishing resistance; direct local/LDAP/AD remain baseline-only. The unimplemented schema-1.0 PQCScan WebAuthn/TOTP vocabulary is rejected instead of silently reinterpreted. Tests also retain different providers across planes, reject duplicate/browser-selected/mismatched/evaluation bindings and prove defensive copies.
+
+The same slice fixes non-executable lifecycle authority: no public self-registration/default credentials/security questions; private-admin local creation/reset with future one-use public completion; exact-group external JIT; optional future SCIM; issuer/immutable-subject identity without email/display-name/username linking; and explicit provider migration with session revocation, route disablement and no outage fallback. Production packaging must separate user/admin origins, listeners, cookies, audiences, keys and preferably processes/workloads. No provider, authenticator, ordinary-user flow, listener or persistence migration is claimed.
+
+Passed gates: strict JSON-schema parse; focused identity contract/access-plane tests; race-enabled identity tests; `make test-governance`; complete uncached `make test-local` including frontend contract/type/unit/boundary/build/Storybook/dependency audit and all Go packages; Windows AMD64/ARM64 `make test-platform-builds`; `go vet ./...`; `go mod tidy -diff`; `make build`; version and `git diff --check`. No PostgreSQL migration or live external provider was in scope. This is a **built and cloud-free-tested contract correction**, not production-qualified authentication.
+
 ## Version 0.88.0 private-browser activation, rotation and recovery — 2026-08-31
 
 `PQC-043C2A3D` and ADR 0157 add an exact private POST-only production activation handler and no-listener composition. The browser supplies only the one-use installer capability; tenant, profile, proof, group, accounts, assurance, versions and execution time remain server-governed. The boundary requires private HTTPS Origin, same-origin fetch metadata when present, exact form media, one non-empty field, no query, a 4-KiB ceiling and bounded concurrency. It returns empty `204` only for first success and never echoes or persists the capability.

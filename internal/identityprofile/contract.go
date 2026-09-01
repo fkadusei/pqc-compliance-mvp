@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	SchemaVersion        = "1.0.0"
+	SchemaVersion        = "1.1.0"
 	MaximumContractBytes = 8 << 10
 )
 
@@ -38,10 +38,9 @@ const (
 type MFAProfile string
 
 const (
-	MFANone                 MFAProfile = "none"
-	MFAWebAuthn             MFAProfile = "webauthn_v1"
-	MFATOTP                 MFAProfile = "totp_v1"
-	MFAIdentityProviderAAL2 MFAProfile = "identity_provider_aal2_v1"
+	MFANone                              MFAProfile = "none"
+	MFAIdentityProvider                  MFAProfile = "identity_provider_mfa_v1"
+	MFAIdentityProviderPhishingResistant MFAProfile = "identity_provider_phishing_resistant_v1"
 )
 
 type AssurancePolicy string
@@ -96,7 +95,7 @@ func SupportedCatalog() Catalog {
 		Deployments: []DeploymentProfile{DeploymentLocalEvaluation, DeploymentProductionAdmin, DeploymentProductionUser},
 		PrimaryIdentities: []PrimaryIdentityProfile{IdentityActiveDirectory, IdentityLDAP, IdentityLocalManaged,
 			IdentityLocalPasswordEvaluation, IdentityOIDC, IdentitySAMLBrokered},
-		MFAProfiles:       []MFAProfile{MFAIdentityProviderAAL2, MFANone, MFATOTP, MFAWebAuthn},
+		MFAProfiles:       []MFAProfile{MFAIdentityProvider, MFAIdentityProviderPhishingResistant, MFANone},
 		AssurancePolicies: []AssurancePolicy{AssuranceBaseline, AssuranceEnhanced, AssuranceHigh},
 		ActivationStates: []ActivationState{ActivationEvaluationActive, ActivationIdentityProven, ActivationIdentityStaged,
 			ActivationInstallerBootstrap, ActivationProductionActive, ActivationUninitialized},
@@ -210,22 +209,24 @@ func AllowedRouteClasses(contract Contract) ([]RouteClass, error) {
 }
 
 func assuranceCompatible(contract Contract) error {
-	if contract.PrimaryIdentity == IdentityLocalPasswordEvaluation && (contract.MFA != MFANone || contract.Assurance != AssuranceBaseline) {
-		return errors.New("identity profile: evaluation local password supports baseline without MFA only")
+	federated := contract.PrimaryIdentity == IdentityOIDC || contract.PrimaryIdentity == IdentitySAMLBrokered
+	if !federated && (contract.MFA != MFANone || contract.Assurance != AssuranceBaseline) {
+		return errors.New("identity profile: direct identity supports baseline without asserted MFA only")
 	}
-	if contract.MFA == MFAIdentityProviderAAL2 && contract.PrimaryIdentity != IdentityOIDC && contract.PrimaryIdentity != IdentitySAMLBrokered {
-		return errors.New("identity profile: upstream assurance requires federation")
+	if federated && contract.MFA != MFANone && contract.MFA != MFAIdentityProvider &&
+		contract.MFA != MFAIdentityProviderPhishingResistant {
+		return errors.New("identity profile: unsupported identity-provider assurance")
 	}
 	switch contract.Assurance {
 	case AssuranceBaseline:
 		return nil
 	case AssuranceEnhanced:
-		if contract.MFA == MFANone {
-			return errors.New("identity profile: enhanced assurance requires MFA")
+		if contract.MFA != MFAIdentityProvider && contract.MFA != MFAIdentityProviderPhishingResistant {
+			return errors.New("identity profile: enhanced assurance requires identity-provider MFA")
 		}
 	case AssuranceHigh:
-		if contract.MFA != MFAWebAuthn && contract.MFA != MFAIdentityProviderAAL2 {
-			return errors.New("identity profile: high assurance requires phishing-resistant MFA")
+		if contract.MFA != MFAIdentityProviderPhishingResistant {
+			return errors.New("identity profile: high assurance requires phishing-resistant identity-provider MFA")
 		}
 	}
 	return nil
@@ -244,7 +245,7 @@ func knownProductionIdentity(value PrimaryIdentityProfile) bool {
 }
 
 func knownMFA(value MFAProfile) bool {
-	return value == MFANone || value == MFAWebAuthn || value == MFATOTP || value == MFAIdentityProviderAAL2
+	return value == MFANone || value == MFAIdentityProvider || value == MFAIdentityProviderPhishingResistant
 }
 
 func knownAssurance(value AssurancePolicy) bool {

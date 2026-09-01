@@ -9,9 +9,9 @@ import (
 func TestDeploymentBindingsAllowDifferentExplicitProvidersAcrossPlanes(t *testing.T) {
 	bindings := DeploymentBindings{SchemaVersion: AccessPlaneSchemaVersion, Bindings: []PlaneBinding{
 		{Plane: PlaneAdministration, Profile: Contract{SchemaVersion: SchemaVersion, Deployment: DeploymentProductionAdmin,
-			PrimaryIdentity: IdentityLocalManaged, MFA: MFAWebAuthn, Assurance: AssuranceHigh, Activation: ActivationProductionActive}},
+			PrimaryIdentity: IdentityLocalManaged, MFA: MFANone, Assurance: AssuranceBaseline, Activation: ActivationProductionActive}},
 		{Plane: PlaneUser, Profile: Contract{SchemaVersion: SchemaVersion, Deployment: DeploymentProductionUser,
-			PrimaryIdentity: IdentityOIDC, MFA: MFAIdentityProviderAAL2, Assurance: AssuranceHigh, Activation: ActivationProductionActive}},
+			PrimaryIdentity: IdentityOIDC, MFA: MFAIdentityProviderPhishingResistant, Assurance: AssuranceHigh, Activation: ActivationProductionActive}},
 	}}
 	body, _ := json.Marshal(bindings)
 	parsed, err := ParseDeploymentBindings(body)
@@ -21,6 +21,18 @@ func TestDeploymentBindingsAllowDifferentExplicitProvidersAcrossPlanes(t *testin
 	parsed.Bindings[0].Profile.PrimaryIdentity = IdentityLDAP
 	if bindings.Bindings[0].Profile.PrimaryIdentity != IdentityLocalManaged {
 		t.Fatal("access-plane bindings share mutable caller state")
+	}
+}
+
+func TestDeploymentBindingsAllowManagedLocalBaselineOnBothSeparatedPlanes(t *testing.T) {
+	bindings := DeploymentBindings{SchemaVersion: AccessPlaneSchemaVersion, Bindings: []PlaneBinding{
+		{Plane: PlaneAdministration, Profile: Contract{SchemaVersion: SchemaVersion, Deployment: DeploymentProductionAdmin,
+			PrimaryIdentity: IdentityLocalManaged, MFA: MFANone, Assurance: AssuranceBaseline, Activation: ActivationProductionActive}},
+		{Plane: PlaneUser, Profile: Contract{SchemaVersion: SchemaVersion, Deployment: DeploymentProductionUser,
+			PrimaryIdentity: IdentityLocalManaged, MFA: MFANone, Assurance: AssuranceBaseline, Activation: ActivationProductionActive}},
+	}}
+	if err := ValidateDeploymentBindings(bindings); err != nil {
+		t.Fatalf("separated managed-local planes error=%v", err)
 	}
 }
 
