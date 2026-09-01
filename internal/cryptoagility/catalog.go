@@ -206,7 +206,7 @@ var currentCatalog = Catalog{SchemaVersion: SchemaVersion, UseCases: []UseCase{
 		UnknownBehavior: "fail-closed", Fallback: "none",
 	},
 	{
-		ID: "browser-session-correlation", Purpose: "Issue domain-separated opaque browser session, login binding, local form, OAuth state, OIDC nonce, and CSRF correlation values",
+		ID: "browser-session-correlation", Purpose: "Issue domain-separated opaque browser session, login binding, local form/user activation, OAuth state, OIDC nonce, and CSRF correlation values",
 		Owner: "internal/webaccess", Authority: AuthorityProduct, Selection: SelectionServer,
 		ProfileVersion: "opaque-random-sha3-384-v1", SchemaBinding: "web access contract 1.0.0 CorrelationDigest",
 		ReplacementBoundary: "versioned webaccess correlation profile and bounded live-session verification",

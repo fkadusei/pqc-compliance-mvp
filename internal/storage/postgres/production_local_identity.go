@@ -577,7 +577,21 @@ func applyActiveManagedGroupAuthority(ctx context.Context, tx *sql.Tx, principal
 		return err
 	}
 	if !authorized {
-		return webaccess.ErrUnauthenticated
+		if hasManagedRole(principal.Roles, webaccess.RoleOrganizationAdministrator) ||
+			hasManagedRole(principal.Roles, webaccess.RolePlatformOperator) {
+			return webaccess.ErrUnauthenticated
+		}
+		var ordinaryUser bool
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(
+			SELECT 1 FROM web_production_local_user_activation_receipts
+			WHERE organization_id=$1 AND account_id=$2
+		)`, principal.OrganizationID, principal.AccountID).Scan(&ordinaryUser); err != nil {
+			return err
+		}
+		if !ordinaryUser {
+			return webaccess.ErrUnauthenticated
+		}
+		return nil
 	}
 	principal.Roles = []webaccess.Role{webaccess.RoleOrganizationAdministrator}
 	return nil

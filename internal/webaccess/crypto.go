@@ -17,15 +17,16 @@ const opaqueBytes = 32
 type CorrelationPurpose string
 
 const (
-	PurposeSession         CorrelationPurpose = "session"
-	PurposeOAuthState      CorrelationPurpose = "oauth-state"
-	PurposeOIDCNonce       CorrelationPurpose = "oidc-nonce"
-	PurposeCSRF            CorrelationPurpose = "csrf"
-	PurposeLoginBinding    CorrelationPurpose = "login-binding"
-	PurposeProviderSession CorrelationPurpose = "provider-session"
-	PurposeLocalActivation CorrelationPurpose = "local-activation"
-	PurposeLocalForm       CorrelationPurpose = "local-form"
-	PurposeLocalRecovery   CorrelationPurpose = "local-recovery"
+	PurposeSession             CorrelationPurpose = "session"
+	PurposeOAuthState          CorrelationPurpose = "oauth-state"
+	PurposeOIDCNonce           CorrelationPurpose = "oidc-nonce"
+	PurposeCSRF                CorrelationPurpose = "csrf"
+	PurposeLoginBinding        CorrelationPurpose = "login-binding"
+	PurposeProviderSession     CorrelationPurpose = "provider-session"
+	PurposeLocalActivation     CorrelationPurpose = "local-activation"
+	PurposeLocalForm           CorrelationPurpose = "local-form"
+	PurposeLocalRecovery       CorrelationPurpose = "local-recovery"
+	PurposeLocalUserActivation CorrelationPurpose = "local-user-activation"
 )
 
 var digestValuePattern = regexp.MustCompile(`^[0-9a-f]{96}$`)
@@ -116,5 +117,6 @@ func CorrelateSensitive(value SensitiveValue, purpose CorrelationPurpose) (Corre
 
 func validCorrelationPurpose(purpose CorrelationPurpose) bool {
 	return purpose == PurposeSession || purpose == PurposeOAuthState || purpose == PurposeOIDCNonce || purpose == PurposeCSRF ||
-		purpose == PurposeLoginBinding || purpose == PurposeProviderSession || purpose == PurposeLocalActivation || purpose == PurposeLocalForm || purpose == PurposeLocalRecovery
+		purpose == PurposeLoginBinding || purpose == PurposeProviderSession || purpose == PurposeLocalActivation || purpose == PurposeLocalForm ||
+		purpose == PurposeLocalRecovery || purpose == PurposeLocalUserActivation
 }

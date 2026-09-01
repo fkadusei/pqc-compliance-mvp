@@ -1,0 +1,30 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PQCScan Current Architecture V125</title><style>
+:root{color-scheme:dark;background:#07111f;color:#e8eef8;font-family:Inter,system-ui,sans-serif}body{max-width:1200px;margin:auto;padding:32px}h1{margin-bottom:4px}.sub,.small{color:#a8b7cc}.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.legend{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:22px 0}.box{background:#101d30;border:3px solid #94a3b8;border-radius:14px;padding:15px;box-shadow:0 14px 28px #0005}.built{border-color:#22c55e}.evaluation{border-color:#fbbf24}.planned{border-color:#94a3b8}.note{margin:20px 0;padding:14px 18px;background:#0d1b2e;border-left:5px solid #38bdf8;border-radius:8px}.warn{border-left-color:#fbbf24}code{color:#93c5fd}@media(max-width:900px){.grid,.legend{grid-template-columns:1fr}}
+</style></head><body>
+<h1>PQCScan Current Architecture V125</h1><p class="sub">Governed managed-local ordinary-user lifecycle · source 0.90.0</p>
+<h2>Architecture status legend</h2><div class="legend">
+<div class="box built"><strong>Green border:</strong><br>built and repository-tested</div>
+<div class="box evaluation"><strong>Yellow border:</strong><br>locally qualified or evaluation-only boundary</div>
+<div class="box planned"><strong>Gray border:</strong><br>planned or next development work</div></div>
+<p class="note">Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture. Architecture colors show implementation maturity only.</p>
+
+<h2>Private administrator to user activation flow</h2><div class="grid">
+<div class="box built"><strong>Administrator authority</strong><p>Current group-derived administrator plus exact credential/lifecycle/revocation versions; no public self-registration.</p></div>
+<div class="box built"><strong>Invitation only</strong><p>Safe account/username/subject/ordinary roles plus a maximum-24-hour digest. No account, verifier, email or default password.</p></div>
+<div class="box built"><strong>User chooses password</strong><p>One-use capability and caller-owned password reach the service boundary; both remain outside rows, receipts and audit.</p></div>
+<div class="box built"><strong>Atomic activation</strong><p>Create ACTIVE account, Argon2id verifier and principal; consume invitation; persist immutable receipt/audit or roll back all.</p></div></div>
+
+<h2>Lifecycle closure</h2><div class="grid">
+<div class="box built"><strong>Ordinary roles only</strong><p>Analyst, auditor, asset-owner and executive roles are bounded; administrator/platform roles are rejected.</p></div>
+<div class="box built"><strong>Concurrency and replay</strong><p>Competing provisioning yields one invitation; concurrent exact activation yields one result plus one safe replay.</p></div>
+<div class="box built"><strong>Revoke and reissue</strong><p>A current administrator can revoke a lost invitation; expired/revoked authority cannot activate and a new invitation may follow.</p></div>
+<div class="box built"><strong>Governed reset</strong><p>Existing administrator reset immediately revokes sessions, accepts one-use recovery and rejects the old password.</p></div></div>
+
+<h2>Trust and deployment boundary</h2><div class="legend">
+<div class="box built"><strong>Role provenance</strong><p>Stored ordinary roles work only with an ordinary-user activation receipt. Removed administrators cannot fall back to role text.</p></div>
+<div class="box evaluation"><strong>Locally exercised</strong><p>Forced-RLS disposable PostgreSQL, real Argon2, activation/reset/session revocation and canary checks.</p></div>
+<div class="box planned"><strong>Public user composition</strong><p>Separate user origin/listener, form issuance, login/session/logout, cookies and public/admin route denial remain next.</p></div></div>
+<p class="note warn"><strong>Not production qualified:</strong> invitation delivery and the public user listener are not packaged. No email, self-service recovery, external IdP or cross-plane browser session is enabled.</p>
+<p class="small">Current edge: <code>PQC-043C2A2D1</code>. Next: <code>PQC-043C2A2D2</code> strict public-plane managed-local browser composition.</p>
+</body></html>

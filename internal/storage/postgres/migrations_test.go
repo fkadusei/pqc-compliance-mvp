@@ -651,6 +651,40 @@ func TestAtomicProductionIdentityActivationMigrationIsOneUseForcedRLSAndSecretSa
 	}
 }
 
+func TestManagedLocalOrdinaryUserInvitationMigrationIsOneUseForcedRLSAndSecretSafe(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(migrations) < 57 {
+		t.Fatalf("expected ordinary-user invitation migration, got %d", len(migrations))
+	}
+	body := migrations[56].body
+	for _, fragment := range []string{
+		"CREATE TABLE web_production_local_user_invitations",
+		"CREATE TABLE web_production_local_user_activation_receipts",
+		"CREATE TABLE web_production_local_user_invitation_receipts",
+		"local-user-activation",
+		"state IN ('ACTIVE','CONSUMED','EXPIRED','REVOKED')",
+		"roles_json <@",
+		"FORCE ROW LEVEL SECURITY",
+		"GRANT UPDATE (state,version,closed_at)",
+		"ordinary user activation receipts are immutable",
+		"DEFERRABLE INITIALLY DEFERRED",
+		"ordinary user activation receipt is required",
+		"capability and password bodies, email and security questions are forbidden",
+	} {
+		if !strings.Contains(body, fragment) {
+			t.Errorf("ordinary-user invitation migration is missing %q", fragment)
+		}
+	}
+	for _, forbidden := range []string{"password_body", "plaintext_password", "access_token", "id_token", "private_key", "security definer"} {
+		if strings.Contains(strings.ToLower(body), forbidden) {
+			t.Errorf("ordinary-user invitation migration contains forbidden material %q", forbidden)
+		}
+	}
+}
+
 func TestProductionLocalLifecycleMigrationIsImmutableForcedRLSAndBounded(t *testing.T) {
 	migrations, err := loadMigrations()
 	if err != nil {

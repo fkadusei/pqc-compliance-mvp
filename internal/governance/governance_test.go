@@ -167,6 +167,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V122.html",
 		"docs/CURRENT_ARCHITECTURE_V123.html",
 		"docs/CURRENT_ARCHITECTURE_V124.html",
+		"docs/CURRENT_ARCHITECTURE_V125.html",
 		"docs/PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md",
 		"docs/ADMINISTRATION_ARCHITECTURE.md",
 		"docs/ADMIN_UX_TASK_CATALOG.md",
@@ -448,8 +449,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-043C2A1B` builds",
-		"**Immediate next slice:** build `PQC-043C2A2D1`",
+		"**Current development edge:** `PQC-043C2A2D1` builds",
+		"**Immediate next slice:** build `PQC-043C2A2D2`",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
@@ -458,10 +459,10 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	openAPI := readFile(t, root, "docs/openapi/dashboard-bff.openapi.json")
 	requireText(t, "docs/openapi/dashboard-bff.openapi.json", openAPI, `"version": "`+version+`"`)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V124.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V124.html", architecture,
-		"PQCScan Current Architecture V124", "PQC-043C2A1B", "Approved access-plane defaults",
-		"Managed-local baseline", "IdP-owned MFA", "Identity lifecycle defaults", "Not production qualified",
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V125.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V125.html", architecture,
+		"PQCScan Current Architecture V125", "PQC-043C2A2D1", "Private administrator to user activation flow",
+		"Invitation only", "Revoke and reissue", "Governed reset", "Not production qualified",
 		"Architecture colors show implementation maturity only",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
@@ -534,7 +535,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V124.html",
+			"CURRENT_ARCHITECTURE_V125.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -1494,7 +1495,41 @@ func TestAccessPlaneAndExplicitEvaluationIdentityProfiles(t *testing.T) {
 		"webauthn_v1", "totp_v1", "identity_provider_aal2_v1")
 	todos := readFile(t, root, "TODOS.md")
 	requireText(t, "identity defaults queue", todos, "PQC-043C2A1B", "PQC-043C2A2D1",
-		"no public self-registration", "exact-group external JIT", "IdP assurance validation and step-up orchestration")
+		"no self-registration", "exact-group external JIT", "IdP assurance validation and step-up orchestration")
+}
+
+func TestManagedLocalOrdinaryUserLifecycleGovernance(t *testing.T) {
+	root := repositoryRoot(t)
+	contract := readFile(t, root, "internal/manageduser/user.go")
+	requireText(t, "managed ordinary-user contract", contract, "MaximumInvitationTTL", "PurposeLocalUserActivation",
+		"ValidateOrdinaryRoles", "RoleOrganizationAdministrator", "RolePlatformOperator", "ProvisionRequest",
+		"ActivationRequest", "RevokeRequest", `json:"-"`, "IssueCorrelation", "InvitationExpired", "InvitationRevoked")
+	store := readFile(t, root, "internal/storage/postgres/managed_users.go") +
+		readFile(t, root, "internal/storage/postgres/production_local_identity.go")
+	requireText(t, "managed ordinary-user persistence", store, "LookupManagedUserProvision", "ProvisionManagedUser", "ActivateManagedUser",
+		"RevokeManagedUserInvitation", "managed-user-provision", "pg_advisory_xact_lock", "LevelReadCommitted",
+		"applyActiveManagedGroupAuthority", "web_production_local_user_activation_receipts",
+		"production_local_user.activated", "production_local_user.invitation_revoked")
+	migration := readFile(t, root, "internal/storage/postgres/migrations/057_managed_local_ordinary_user_invitations.sql")
+	requireText(t, "managed ordinary-user migration", migration, "web_production_local_user_invitations",
+		"web_production_local_user_activation_receipts", "web_production_local_user_invitation_receipts",
+		"local-user-activation", "FORCE ROW LEVEL SECURITY", "roles_json <@", "DEFERRABLE INITIALLY DEFERRED",
+		"ordinary user activation receipt is required", "ordinary user activation receipts are immutable",
+		"separately governed database administrator retains controlled tenant cleanup authority")
+	forbidText(t, "managed ordinary-user migration", strings.ToLower(migration),
+		"password_body", "plaintext_password", "security_question_value", "email_address", "private_key", "security definer")
+	tests := readFile(t, root, "internal/storage/postgres/managed_users_integration_test.go") +
+		readFile(t, root, "internal/manageduser/user_test.go")
+	requireText(t, "managed ordinary-user tests", tests, "PostgresManagedLocalOrdinaryUserLifecycle",
+		"wrong invitation capability", "partial invitation consumption", "concurrent activation",
+		"cross-tenant provision", "competing provision", "invitation revoke replay", "revoked invitation activation",
+		"old user session survived reset", "old password survived reset", "ordinary-user persistence contains canary")
+	adr := readFile(t, root, "docs/adr/0159-governed-managed-local-ordinary-user-lifecycle.md")
+	requireText(t, "ADR 0159", adr, "no public self-registration", "No account or verifier exists before completion",
+		"Concurrent exact activation yields one first result and one replay", "explicitly revoke",
+		"stored ordinary roles only if it has an immutable ordinary-user activation receipt", "no new algorithm")
+	makefile := readFile(t, root, "Makefile")
+	requireText(t, "managed ordinary-user PostgreSQL gate", makefile, "PostgresManagedLocalOrdinaryUserLifecycle")
 }
 
 func TestProductionLocalPrivateRouteContract(t *testing.T) {
