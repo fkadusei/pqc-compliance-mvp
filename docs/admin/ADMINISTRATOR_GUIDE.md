@@ -1,0 +1,100 @@
+# PQCScan administrator guide
+
+- **Audience:** organization administrators, platform administrators, installers, and security owners
+- **Applies to:** source `0.92.0`
+- **Status:** Built guide; linked capabilities have individual qualification status
+- **Last reviewed:** 2026-09-01
+
+## What an administrator is responsible for
+
+PQCScan separates deployment authority from organization authority. Platform administrators operate infrastructure and service health. Organization administrators govern their organization’s assets, owners, identity mappings, scan configuration, policy selection, and reviewed exceptions. One person may hold both roles in evaluation, but production should grant each authority explicitly.
+
+Administrators do not decide RED, YELLOW, GREEN, or GRAY. The deterministic, versioned policy engine does. Administrative changes can select approved policy or evidence sources, but cannot override posture calculations outside governed exception contracts.
+
+## Start here
+
+1. Read [Current status](../STATUS.md) and confirm that the required capability is built and appropriately qualified.
+2. Select a [deployment profile](../DEPLOYMENT_ARCHITECTURE.md): local evaluation, SaaS, dedicated, BYOC, on-premises, or air-gapped.
+3. Establish PostgreSQL and migration ownership using [Database operations](DATABASE_OPERATIONS.md).
+4. Select user and private-administration identity profiles using [Authentication configuration](AUTHENTICATION_CONFIGURATION.md).
+5. Select workload and signing custody using [Key management and KMS](KEY_MANAGEMENT_AND_KMS.md) and [Workload identity operations](../WORKLOAD_IDENTITY_OPERATIONS.md).
+6. Configure assets, owners, relationships, discovery schedules, and approved scan targets through authenticated governance state.
+7. Verify service health and recovery procedures using the [Operator guide](../operator/OPERATIONS_GUIDE.md).
+8. Before production use, execute the [Production qualification plan](../PRODUCTION_QUALIFICATION_PLAN.md) and applicable runbooks.
+
+## Administration planes
+
+Production uses separate access planes:
+
+| Plane | Intended reachability | Typical work |
+|---|---|---|
+| User | Customer-configured user ingress | View portfolio, assets, findings, history, relationships, and provenance |
+| Administration | Private customer management network | Configure identity, users, assets, scans, policies, integrations, and operations |
+
+The public user process must not register privileged mutation handlers. Private network placement reduces exposure, but PQCScan still verifies exact identity, role, tenant, session, operation, expected version, and idempotency. Network location alone never grants authority. See [Production identity and privileged access](../PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md).
+
+## Core administrative domains
+
+### Identity and access
+
+- Choose one primary identity profile per user or administration plane.
+- Map immutable provider subjects and stable group identifiers, never email or display name.
+- Keep MFA optional unless organization policy requires enhanced assurance; the configured IdP or broker performs MFA.
+- Use group-first administrator authority so the installer or one employee is not a permanent dependency.
+- Keep emergency break glass separate, private, short-lived, bounded, and audited.
+
+See [Authentication configuration](AUTHENTICATION_CONFIGURATION.md) and the [Administration task catalog](../ADMIN_UX_TASK_CATALOG.md).
+
+### Assets and ownership
+
+Every governed asset should have stable identity, platform context, provenance, and current ownership. Where governance requires a person owner, record a real person and email address. Asset relationships remain descriptive context until a separately governed operation explicitly consumes them; relationship data cannot silently authorize scans or change posture. See [Asset relationships](../ASSET_RELATIONSHIPS.md).
+
+### Scanning and discovery
+
+- Authorize exact repositories, endpoints, integrations, and network scope.
+- Use administrator-controlled schedules for continuous discovery.
+- Treat imported evidence as distinct from native PQCScan scans.
+- Review coverage, collection failures, provenance, and evidence age before acting on posture.
+- Retire assets explicitly; do not infer retirement from temporary absence.
+
+See [Continuous discovery](../CONTINUOUS_DISCOVERY.md), [Worker operations](../WORKER_OPERATIONS.md), and [External evidence ingestion](../EXTERNAL_EVIDENCE_INGESTION.md).
+
+### Policy and exceptions
+
+Organization policy profiles are versioned, immutable registrations. General composition, assignment, exception, impact-preview, and regional/industry policy-pack lifecycle remains planned. Until those capabilities are built, do not represent a registered profile as an active enterprise policy program. See the [policy-profile schema](../schema/policy-profile.schema.json), [ADR 0035](../adr/0035-immutable-organization-policy-profiles.md), and [TODOs](../../TODOS.md).
+
+### Operations and audit
+
+Administrative mutations must be authenticated, authorized, version-bound, idempotent, and durably audited with safe metadata. Diagnostic logs are configurable, but mandatory security audit is a separate class and cannot be disabled through ordinary logging controls. See [Administrator activity logging](../ADMIN_ACTIVITY_LOGGING.md) and the [Operator guide](../operator/OPERATIONS_GUIDE.md).
+
+## Evaluation versus production
+
+The protected local launcher is the fastest way to evaluate the browser, API, and PostgreSQL composition:
+
+```bash
+./scripts/start-local-web.sh
+```
+
+It is loopback-only and evaluation-only. It creates protected local state and does not establish production identity, TLS, HA, custody, gateway, or backup qualification. Follow [Local web dashboard](../LOCAL_WEB_DASHBOARD.md) for activation and cleanup.
+
+For production, administrators must document the selected deployment, identity, database, custody, network, observability, backup, recovery, upgrade, and release profiles. Execute the applicable [qualification runbooks](../qualification/) and retain evidence outside the source repository in an approved restricted system.
+
+## Security checklist
+
+- No default users or passwords.
+- No credentials, private keys, recovery capabilities, or secret values in configuration files, reports, logs, screenshots, or tickets.
+- No browser or target-controlled tenant, role, policy, owner, provider, or network authority.
+- No automatic fallback from a configured provider to local or evaluation identity.
+- No public administration listener in production.
+- No direct browser or scanner-worker database connections.
+- No unknown, stale, partial, failed, or unauthenticated evidence interpreted as GREEN.
+- No production claim based only on local tests, mocks, dry runs, or infrastructure scaffolds.
+
+## Related references
+
+- [Administration architecture](../ADMINISTRATION_ARCHITECTURE.md)
+- [Administration task catalog](../ADMIN_UX_TASK_CATALOG.md)
+- [Configuration reference](../reference/CONFIGURATION_REFERENCE.md)
+- [Control-plane API](../CONTROL_PLANE_API.md)
+- [Production qualification plan](../PRODUCTION_QUALIFICATION_PLAN.md)
+- [Current production architecture](../PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html)

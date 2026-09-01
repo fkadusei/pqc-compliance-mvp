@@ -1,0 +1,80 @@
+# Database operations
+
+- **Audience:** database administrators, platform operators, installers, and developers
+- **Applies to:** source `0.92.0`
+- **Status:** PostgreSQL control-plane foundation built and locally qualified; production HA remains unqualified
+- **Last reviewed:** 2026-09-01
+
+## Which database does PQCScan use?
+
+PQCScan has two intentionally separate persistence modes:
+
+| Store | Purpose | Deployment status |
+|---|---|---|
+| SQLite | Optional local CLI scan history and comparisons | Built local feature; not the hosted control plane |
+| PostgreSQL | Hosted system of record, tenant governance, job queue, evidence, audit, identity/session metadata, and control-plane state | Foundation built and locally qualified against disposable PostgreSQL 17 |
+
+The browser, collectors, and scanner workers never connect directly to PostgreSQL. They use authenticated application APIs. PostgreSQL remains the first hosted system of record and job queue; adding another database or queue requires demonstrated need and an ADR.
+
+## PostgreSQL security architecture
+
+- Administrative and application runtime roles are separate.
+- Checksummed embedded migrations run only with the administrative DSN.
+- The runtime role receives narrowly scoped grants.
+- Organization tables use organization-bearing keys and forced Row-Level Security (RLS).
+- Application transactions establish authenticated tenant and actor context before data access.
+- Unknown or absent tenant context fails closed.
+- Immutable records, replay identities, chronology, and idempotency are enforced in storage as well as application code.
+
+See [PostgreSQL development](../POSTGRES_DEVELOPMENT.md), [ADR 0028](../adr/0028-postgresql-control-plane-transactions.md), and the PostgreSQL [Row Security Policies](https://www.postgresql.org/docs/current/ddl-rowsecurity.html) documentation.
+
+## Local evaluation workflow
+
+Use the repository’s loopback-only Compose profile and private `.env` values. It is designed for disposable development and integration testing, not production. The complete commands and DSN construction are maintained in [PostgreSQL development](../POSTGRES_DEVELOPMENT.md).
+
+The migration command requires `PQC_POSTGRES_ADMIN_DSN`. Integration tests also require separate administrative and restricted application test DSNs. Do not point migration or integration-test commands at production.
+
+## Production responsibilities
+
+A production PostgreSQL owner must define and qualify:
+
+1. **Topology:** approved managed service or self-managed HA architecture, supported version, regional placement, and capacity.
+2. **Network:** private connectivity, exact service identity, TLS certificate validation, firewall policy, and no public database access.
+3. **Identity:** separate migration and runtime principals, short-lived/workload credentials where available, least privileges, and rotation.
+4. **Availability:** synchronous/asynchronous replication choice, failover objective, connection-pool behavior, and application retry bounds.
+5. **Protection:** encrypted storage and backups, key custody, retention, legal hold, and deletion policy.
+6. **Recovery:** tested backup, Point-in-Time Recovery (PITR), region/site recovery, migration rollback/forward recovery, and documented RPO/RTO.
+7. **Operations:** vacuum/analyze, statistics, index health, connection ceilings, disk/WAL growth, slow-query monitoring, and alert ownership.
+8. **Audit:** administrative access, migration execution, role/grant changes, backup/restore, and security-event correlation.
+9. **Upgrade:** supported source/target versions, extension/driver compatibility, rehearsed rollback, and retained evidence.
+
+Authoritative PostgreSQL references include [Backup and Restore](https://www.postgresql.org/docs/current/backup.html), [Continuous Archiving and PITR](https://www.postgresql.org/docs/current/continuous-archiving.html), [Warm Standby](https://www.postgresql.org/docs/current/warm-standby.html), [TLS](https://www.postgresql.org/docs/current/ssl-tcp.html), and [Routine Vacuuming](https://www.postgresql.org/docs/current/routine-vacuuming.html).
+
+## Migration policy
+
+- Migrations are append-only, ordered, and checksum-verified.
+- Never edit a migration already applied to a shared environment.
+- Review locks, table rewrites, index build behavior, data volume, and runtime compatibility before execution.
+- Deploy backward-compatible application changes before irreversible cleanup.
+- Preserve forced RLS, organization-bearing keys, immutable records, and grants.
+- Record the exact source version, migration set, execution identity, start/end time, result, and rollback/forward-recovery decision.
+
+`pqcscan-db migrate` reports whether migrations are current. A successful local migration proves schema compatibility in that environment; it does not qualify production scale, HA, backup, or failover.
+
+## Backup and restore
+
+Backups must be encrypted, access-controlled, monitored, restore-tested, and retained according to customer policy. A backup is not valid evidence of recoverability until a restore test proves application-level tenant isolation, migration checksums, immutable history, identity/session invalidation expectations, and audit continuity.
+
+Do not place database dumps in the repository. Dumps can contain customer findings, owner personal data, provider references, audit data, and password-verifier material. Handle them as restricted production data even though private-key bodies are prohibited from PQCScan.
+
+Use [PostgreSQL HA qualification](../qualification/POSTGRES_HA_QUALIFICATION.md) for production-representative evidence. The current local stop/start test is not a failover or disaster-recovery qualification.
+
+## Monitoring and failure behavior
+
+Monitor availability, connections, transaction latency, deadlocks, serialization retries, replication lag, WAL/disk growth, backup freshness, restore-test age, long transactions, vacuum health, and migration drift. Application liveness may stay available while database-backed readiness fails. Dependent workloads must remain supervised, retry within bounds, and recover without changing tenant or authority.
+
+Raw SQL errors and DSNs must not reach browsers, reports, or general audit fields. Expose fixed safe classifications and retain sensitive diagnostics only in protected operator systems.
+
+## SQLite safety
+
+SQLite history is opt-in. Database, WAL, and shared-memory files use private permissions and contain the same findings/evidence as reports plus owner metadata. Keep them outside source control, back them up only under an approved policy, and apply deliberate retention. SQLite does not provide hosted tenant isolation, RLS, distributed jobs, or production control-plane HA.

@@ -94,6 +94,10 @@ The frontend is a separate presentation and administration client over authentic
 - **M4.4 — frontend quality and security:** `PQC-049A` now provides pinned Chromium, same-origin authenticated DTO interception, request/persistence/XSS/session-state assertions, keyboard/axe checks, exact phone reflow and zero-diff theme/detail baselines in isolated CI. Complete real cookie/CSP/CSRF/clickjacking/open-redirect/multi-tab tests, tenant/role/live identity denial, manual WCAG/screen-reader/zoom, supported browsers, large-portfolio pagination and performance budgets remain `PQC-048`/`PQC-049B`.
 - **M4.5 — packaging and deployment:** produce locked reproducible builds, SBOM/provenance and signed immutable artifacts; enforce dependency/license/vulnerability policy; add privacy-safe telemetry and SLOs; qualify SaaS cache/CDN, dedicated/on-premises serving, air-gapped assets, upgrade, rollback and disaster recovery independently for every supported profile.
 
+## M5 — product documentation and enablement (foundation built)
+
+`PQC-051A` and ADR 0162 establish [Documentation home](docs/DOCUMENTATION_HOME.md) as the role-based entry point while the charter, architecture, schemas, ADRs, status, traceability and validation remain authoritative. Administrator, authentication, database, KMS, operator, developer and configuration guides now explain secure outcomes and link to maintained component/runbook detail. Future `PQC-051B/C` work expands exact procedures only when providers become executable and adds a versioned, accessible, air-gap-capable signed documentation artifact with automated link and release-banner checks.
+
 ## Enterprise evolution
 
 Managed SaaS, dedicated, customer-cloud/BYOC, on-premises, air-gapped, and hybrid profiles share one codebase. Add RBAC/SSO, tenant isolation, audit logs, KMS-backed secrets, Kubernetes/cloud collectors, signed attestations, fleet policy, HA storage, governed rule distribution, and later explicit-tool AI agents without moving final readiness into generative logic.
