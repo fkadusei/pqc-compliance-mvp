@@ -1615,6 +1615,12 @@ func TestFederatedIdentityProofGovernance(t *testing.T) {
 	makefile := readFile(t, root, "Makefile")
 	requireText(t, "federated identity gate", makefile, "test-federated-identity", "./internal/federatedproof",
 		"./internal/identityprovider/oidc", "./internal/identityprovider/samlbroker", "FuzzInspectSAMLXML")
+	workflow := readFile(t, root, ".github/workflows/ci.yml")
+	if count := strings.Count(workflow, `go-version: "1.26.6"`); count != 2 {
+		t.Errorf("CI must provision Go 1.26.6 for test and scheduled fuzz jobs; found %d pins", count)
+	}
+	requireText(t, "scheduled SAML fuzz gate", workflow,
+		"go test ./internal/identityprovider/samlbroker -run '^$' -fuzz FuzzInspectSAMLXML -fuzztime 30s")
 	todos := readFile(t, root, "TODOS.md")
 	requireText(t, "federated identity queue", todos, "PQC-043C2B1", "PQC-043C2B2", "Source 0.93.0",
 		"PQC-043C2B3", "PQC-043C2B4")
