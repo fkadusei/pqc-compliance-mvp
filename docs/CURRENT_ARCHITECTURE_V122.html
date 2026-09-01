@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PQCScan Current Architecture V122</title>
+  <style>
+    :root{color-scheme:dark;background:#07111f;color:#e8eef8;font-family:Inter,system-ui,sans-serif}body{max-width:1200px;margin:auto;padding:32px}h1{margin-bottom:4px}.sub,.small{color:#a8b7cc}.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.legend{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:22px 0}.box{background:#101d30;border:3px solid #94a3b8;border-radius:14px;padding:15px;box-shadow:0 14px 28px #0005}.built{border-color:#22c55e}.evaluation{border-color:#fbbf24}.planned{border-color:#94a3b8}.note{margin:20px 0;padding:14px 18px;background:#0d1b2e;border-left:5px solid #38bdf8;border-radius:8px}.warn{border-left-color:#fbbf24}code{color:#93c5fd}@media(max-width:900px){.grid,.legend{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <h1>PQCScan Current Architecture V122</h1>
+  <p class="sub">Atomic managed-local production activation · source 0.87.0</p>
+  <h2>Architecture status legend</h2>
+  <div class="legend">
+    <div class="box built"><strong>Green border:</strong><br>built and repository-tested</div>
+    <div class="box evaluation"><strong>Yellow border:</strong><br>locally qualified or evaluation-only boundary</div>
+    <div class="box planned"><strong>Gray border:</strong><br>planned or next development work</div>
+  </div>
+  <p class="note">Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture. Architecture colors show implementation maturity only.</p>
+
+  <h2>One-time activation flow</h2>
+  <div class="grid">
+    <div class="box built"><strong>Installer bootstrap</strong><p>One lifetime, maximum thirty-minute, purpose-labelled digest. The opaque body stays outside PostgreSQL and audit.</p></div>
+    <div class="box built"><strong>Current proof</strong><p>Latest configuration plus five complete facts for two distinct administrator credentials, group, assurance and recovery.</p></div>
+    <div class="box built"><strong>Atomic transaction</strong><p>Locks and revalidates every authority; activates configuration, group and exactly two proven accounts or rolls everything back.</p></div>
+    <div class="box built"><strong>Permanent closure</strong><p>Bootstrap becomes consumed, receipt/audit are immutable, authority versions advance and setup route authority disappears.</p></div>
+  </div>
+
+  <h2>Resulting authority</h2>
+  <div class="grid">
+    <div class="box built"><strong>Primary administrator</strong><p>ACTIVE account; role derives from active group, never stored account role text.</p></div>
+    <div class="box built"><strong>Recovery administrator</strong><p>ACTIVE distinct peer with proven credential control and current group membership.</p></div>
+    <div class="box built"><strong>Unproven members</strong><p>Remain STAGED and cannot authenticate or acquire administrator authority.</p></div>
+    <div class="box built"><strong>Route state</strong><p><code>SETUP</code> is replaced by <code>ADMIN_READ</code> and <code>ADMIN_MUTATION</code> in the active contract.</p></div>
+  </div>
+
+  <h2>Failure closure</h2>
+  <div class="legend">
+    <div class="box built"><strong>Wrong or stale authority</strong><p>Wrong/expired bootstrap, proof expiry/revocation, old config, changed group/account or cross-tenant input fails.</p></div>
+    <div class="box built"><strong>Atomicity</strong><p>Deferred constraints reject partial configuration activation or bootstrap consumption without one coherent receipt.</p></div>
+    <div class="box evaluation"><strong>Qualification boundary</strong><p>Disposable PostgreSQL managed-local profile only. Production listener, installer custody and browser workflow remain unqualified.</p></div>
+  </div>
+
+  <p class="note warn"><strong>No production listener claim:</strong> the activation authority and durable route state are built, but no deployable private setup UI or approved installer custody is enabled. External identity, MFA and break glass remain separate.</p>
+  <p class="small">Current edge: <code>PQC-043C2A3C</code>. Next: <code>PQC-043C2A3D</code> private-browser activation/restart/replay/recovery qualification. Not production qualified.</p>
+</body>
+</html>

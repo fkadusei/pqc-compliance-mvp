@@ -604,6 +604,53 @@ func TestStagedIdentityProofMigrationIsImmutableForcedRLSAndSecretSafe(t *testin
 	}
 }
 
+func TestAtomicProductionIdentityActivationMigrationIsOneUseForcedRLSAndSecretSafe(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body string
+	for _, candidate := range migrations {
+		if candidate.version == "055_atomic_production_identity_activation.sql" {
+			body = candidate.body
+		}
+	}
+	if body == "" {
+		t.Fatal("atomic production identity activation migration is missing")
+	}
+	for _, fragment := range []string{"web_production_bootstrap_authorities", "web_production_identity_activations",
+		"opaque-random-sha3-384-v1", "local-activation", "ACTIVE", "CONSUMED", "interval '30 minutes'",
+		"PRODUCTION_ACTIVE", "activated_at", "UNIQUE (organization_id)", "FORCE ROW LEVEL SECURITY",
+		"GRANT UPDATE (state,version,consumed_at)", "GRANT UPDATE (state,activated_at)",
+		"One lifetime installer bootstrap digest per organization", "bearer bodies, cookies, passwords and tokens are forbidden"} {
+		if !strings.Contains(body, fragment) {
+			t.Errorf("atomic identity activation migration is missing %q", fragment)
+		}
+	}
+	for _, forbidden := range []string{"bootstrap_bearer", "password_body", "access_token", "id_token", "private_key"} {
+		if strings.Contains(strings.ToLower(body), forbidden) {
+			t.Errorf("atomic identity activation migration contains forbidden field %q", forbidden)
+		}
+	}
+	var atomicity string
+	for _, candidate := range migrations {
+		if candidate.version == "056_activation_receipt_atomicity.sql" {
+			atomicity = candidate.body
+		}
+	}
+	for _, fragment := range []string{"pqcscan_validate_identity_activation_receipt", "pqcscan_jsonb_has_exact_keys",
+		"production identity activation outcome is incomplete or substituted", "pqcscan_require_identity_activation_receipt",
+		"DEFERRABLE INITIALLY DEFERRED", "active configuration or consumed bootstrap without one immutable activation receipt",
+		"NEW.activated_at < p.expires_at", "b.state='CONSUMED'"} {
+		if !strings.Contains(atomicity, fragment) {
+			t.Errorf("activation receipt atomicity migration is missing %q", fragment)
+		}
+	}
+	if strings.Contains(strings.ToUpper(atomicity), "SECURITY DEFINER") {
+		t.Error("activation receipt atomicity functions must not be security-definer")
+	}
+}
+
 func TestProductionLocalLifecycleMigrationIsImmutableForcedRLSAndBounded(t *testing.T) {
 	migrations, err := loadMigrations()
 	if err != nil {

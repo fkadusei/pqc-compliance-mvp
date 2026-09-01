@@ -51,6 +51,8 @@ ADR 0132 separately registers `production-local-password-verification` profile `
 
 ADR 0155 introduces no new algorithm or digest computation. Staged identity proof records an already algorithm-labelled provider-configuration digest and requires the current server profile to use the registered `immutable-content-digest` SHA3-384 issuance algorithm. Unknown, unlabeled or compatibility-only algorithms fail before proof. A digest successor follows the existing `contentdigest` registry migration boundary and must update staged configuration, proof schema and atomic activation together; no tenant, installer or provider payload selects an algorithm.
 
+ADR 0156 reuses the registered `opaque-random-sha3-384-v1` local-activation correlation purpose for installer bootstrap. It adds no algorithm choice: a 256-bit OS-CSPRNG body stays in private installer custody while only the domain-separated SHA3-384 digest persists. A future bootstrap profile replacement must version body issuance, digest persistence, activation matching and installer custody together; there is no compatibility or provider fallback after activation.
+
 The executable schema-1.1 catalog is authoritative for code coverage and contains the complete compiled-source, reviewed operational-source and migration mapping. `scripts/start-local-web.sh` is registered under `browser-transport`; its evaluation ECDSA P-384/SHA-384 certificate generation is not user-selectable and a successor must migrate through `browser-tls13-x509-v1` rather than silently changing the script.
 
 ## Known migration debt

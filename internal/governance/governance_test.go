@@ -164,6 +164,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V119.html",
 		"docs/CURRENT_ARCHITECTURE_V120.html",
 		"docs/CURRENT_ARCHITECTURE_V121.html",
+		"docs/CURRENT_ARCHITECTURE_V122.html",
 		"docs/PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md",
 		"docs/ADMINISTRATION_ARCHITECTURE.md",
 		"docs/ADMIN_UX_TASK_CATALOG.md",
@@ -445,8 +446,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-043C2A3B` builds",
-		"**Immediate next slice:** build `PQC-043C2A3C`",
+		"**Current development edge:** `PQC-043C2A3C` builds",
+		"**Immediate next slice:** build `PQC-043C2A3D`",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
@@ -455,9 +456,9 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	openAPI := readFile(t, root, "docs/openapi/dashboard-bff.openapi.json")
 	requireText(t, "docs/openapi/dashboard-bff.openapi.json", openAPI, `"version": "`+version+`"`)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V121.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V121.html", architecture,
-		"PQCScan Current Architecture V121", "PQC-043C2A3B", "atomic activation",
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V122.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V122.html", architecture,
+		"PQCScan Current Architecture V122", "PQC-043C2A3C", "private-browser activation",
 		"Architecture colors show implementation maturity only",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
@@ -530,7 +531,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V121.html",
+			"CURRENT_ARCHITECTURE_V122.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -1246,6 +1247,32 @@ func TestImmutableStagedIdentityProofGovernance(t *testing.T) {
 	adr := readFile(t, root, "docs/adr/0155-immutable-staged-identity-proof-receipts.md")
 	requireText(t, "identity proof ADR", adr, "distinct recovery account", "issues no session", "maximum ten-minute expiry",
 		"same five semantic facts", "No production activation")
+}
+
+func TestAtomicManagedLocalProductionActivationGovernance(t *testing.T) {
+	root := repositoryRoot(t)
+	contract := readFile(t, root, "internal/identityactivation/activation.go")
+	requireText(t, "identity activation contract", contract, "MaximumBootstrapTTL", "BootstrapActive", "BootstrapConsumed",
+		"PurposeLocalActivation", "ActivationRequest", "ValidateActivationExpectation", "ExpectedBootstrapVersion",
+		"ValidateResult", "RecoveryAccountID")
+	store := readFile(t, root, "internal/storage/postgres/identity_activation.go") +
+		readFile(t, root, "internal/storage/postgres/production_local_identity.go")
+	requireText(t, "identity activation persistence", store, "ProvisionProductionBootstrap", "ActivateProductionIdentity",
+		"ResolveProductionIdentityContract", "pg_advisory_xact_lock", "MatchCorrelation", "ValidateForActivation",
+		"revalidateProofAuthority", "activateExactIdentityRows", "BootstrapConsumed", "production_identity.activated",
+		"applyActiveManagedGroupAuthority")
+	migrations := readFile(t, root, "internal/storage/postgres/migrations/055_atomic_production_identity_activation.sql") +
+		readFile(t, root, "internal/storage/postgres/migrations/056_activation_receipt_atomicity.sql")
+	requireText(t, "identity activation migrations", migrations, "web_production_bootstrap_authorities",
+		"web_production_identity_activations", "opaque-random-sha3-384-v1", "local-activation",
+		"PRODUCTION_ACTIVE", "CONSUMED", "FORCE ROW LEVEL SECURITY", "pqcscan_validate_identity_activation_receipt",
+		"DEFERRABLE INITIALLY DEFERRED", "production identity activation receipt is required",
+		"active configuration or consumed bootstrap without one immutable activation receipt")
+	forbidText(t, "identity activation schema", strings.ToLower(migrations),
+		"bootstrap_bearer", "password_body", "access_token", "id_token", "private_key", "security definer")
+	adr := readFile(t, root, "docs/adr/0156-atomic-managed-local-production-activation.md")
+	requireText(t, "identity activation ADR", adr, "one lifetime installer bootstrap authority", "all-or-none",
+		"Additional group members remain STAGED", "No production listener exists", "Restarts cannot reopen setup")
 }
 
 func TestClosedProductionIdentityProfileContract(t *testing.T) {

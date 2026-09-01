@@ -139,6 +139,10 @@ func (s *Store) AuthenticateManagedAccount(ctx context.Context, request localman
 			denied = true
 			return nil
 		}
+		if err := applyActiveManagedGroupAuthority(ctx, tx, &principal); err != nil {
+			denied = true
+			return nil
+		}
 		if _, err := tx.ExecContext(ctx, `UPDATE web_production_local_accounts SET login_failures=0,login_window_started_at=NULL,
 			blocked_until=NULL,updated_at=$3 WHERE organization_id=$1 AND account_id=$2`, request.OrganizationID, principal.AccountID, request.RequestedAt); err != nil {
 			return fmt.Errorf("authenticate production local account: reset throttle: %w", err)
@@ -234,7 +238,10 @@ func (s *Store) ResolveManagedSession(ctx context.Context, organizationID, subje
 	err := s.withTenantTx(ctx, organizationID, sql.LevelReadCommitted, func(tx *sql.Tx) error {
 		loaded, _, err := loadManagedPrincipalBySubject(ctx, tx, organizationID, subject)
 		principal = loaded
-		return err
+		if err != nil {
+			return err
+		}
+		return applyActiveManagedGroupAuthority(ctx, tx, &principal)
 	})
 	if err != nil || principal.State != localmanaged.AccountActive {
 		return webaccess.GovernedPrincipal{}, webaccess.ErrUnauthenticated
@@ -251,7 +258,10 @@ func (s *Store) ResolveManagedRecoveryActor(ctx context.Context, organizationID,
 	err := s.withTenantTx(ctx, organizationID, sql.LevelReadCommitted, func(tx *sql.Tx) error {
 		loaded, _, err := loadManagedPrincipalBySubject(ctx, tx, organizationID, subject)
 		principal = loaded
-		return err
+		if err != nil {
+			return err
+		}
+		return applyActiveManagedGroupAuthority(ctx, tx, &principal)
 	})
 	if err != nil || localmanaged.ValidatePrincipal(principal) != nil {
 		return localmanaged.Principal{}, webaccess.ErrUnauthenticated
@@ -423,6 +433,9 @@ func (s *Store) ApplyManagedLifecycle(ctx context.Context, request localmanaged.
 			return err
 		}
 		actor, _, err := loadManagedPrincipalByAccount(ctx, tx, request.OrganizationID, request.ActorAccountID, true)
+		if err == nil {
+			err = applyActiveManagedGroupAuthority(ctx, tx, &actor)
+		}
 		if err != nil || actor.State != localmanaged.AccountActive || actor.ApplicationSubject != request.ActorSubject ||
 			actor.CredentialVersion != request.ExpectedActorCredentialVersion || actor.LifecycleVersion != request.ExpectedActorLifecycleVersion ||
 			actor.RevocationVersion != request.ExpectedActorRevocationVersion || len(actor.Roles) != 1 ||
@@ -430,6 +443,9 @@ func (s *Store) ApplyManagedLifecycle(ctx context.Context, request localmanaged.
 			return webaccess.ErrConflict
 		}
 		target, _, err := loadManagedPrincipalByAccount(ctx, tx, request.OrganizationID, request.TargetAccountID, true)
+		if err == nil {
+			err = applyActiveManagedGroupAuthority(ctx, tx, &target)
+		}
 		if err != nil || target.ApplicationSubject == actor.ApplicationSubject ||
 			target.LifecycleVersion != request.ExpectedTargetLifecycleVersion {
 			return webaccess.ErrConflict
@@ -495,6 +511,31 @@ func (s *Store) ApplyManagedLifecycle(ctx context.Context, request localmanaged.
 }
 
 func lockActiveManagedAdministrators(ctx context.Context, tx *sql.Tx, organizationID string) ([]string, error) {
+	var productionActive bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM web_staged_identity_configurations
+		WHERE organization_id=$1 AND state='PRODUCTION_ACTIVE')`, organizationID).Scan(&productionActive); err != nil {
+		return nil, err
+	}
+	if productionActive {
+		rows, err := tx.QueryContext(ctx, `SELECT a.account_id FROM web_administrator_groups g
+			JOIN web_administrator_group_memberships m ON m.organization_id=g.organization_id AND m.group_id=g.group_id
+			JOIN web_production_local_accounts a ON a.organization_id=m.organization_id AND a.account_id=m.account_id
+			WHERE g.organization_id=$1 AND g.state='ACTIVE' AND m.state='ACTIVE' AND a.state='ACTIVE'
+			ORDER BY a.account_id FOR UPDATE OF a,m`, organizationID)
+		if err != nil {
+			return nil, err
+		}
+		defer rows.Close()
+		var accounts []string
+		for rows.Next() {
+			var accountID string
+			if err := rows.Scan(&accountID); err != nil {
+				return nil, err
+			}
+			accounts = append(accounts, accountID)
+		}
+		return accounts, rows.Err()
+	}
 	rows, err := tx.QueryContext(ctx, `SELECT a.account_id FROM web_production_local_accounts a
 		JOIN web_production_local_principals p ON p.organization_id=a.organization_id AND p.account_id=a.account_id
 		WHERE a.organization_id=$1 AND a.state='ACTIVE' AND p.roles_json @> '["organization-admin"]'::jsonb
@@ -512,6 +553,34 @@ func lockActiveManagedAdministrators(ctx context.Context, tx *sql.Tx, organizati
 		accounts = append(accounts, accountID)
 	}
 	return accounts, rows.Err()
+}
+
+func applyActiveManagedGroupAuthority(ctx context.Context, tx *sql.Tx, principal *localmanaged.Principal) error {
+	if principal == nil {
+		return webaccess.ErrUnauthenticated
+	}
+	var productionActive bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM web_staged_identity_configurations
+		WHERE organization_id=$1 AND state='PRODUCTION_ACTIVE')`, principal.OrganizationID).Scan(&productionActive); err != nil {
+		return err
+	}
+	if !productionActive {
+		return nil
+	}
+	var authorized bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(
+		SELECT 1 FROM web_administrator_groups g
+		JOIN web_administrator_group_memberships m ON m.organization_id=g.organization_id AND m.group_id=g.group_id
+		WHERE g.organization_id=$1 AND g.state='ACTIVE' AND m.state='ACTIVE' AND m.account_id=$2
+		  AND m.application_subject=$3
+	)`, principal.OrganizationID, principal.AccountID, principal.ApplicationSubject).Scan(&authorized); err != nil {
+		return err
+	}
+	if !authorized {
+		return webaccess.ErrUnauthenticated
+	}
+	principal.Roles = []webaccess.Role{webaccess.RoleOrganizationAdministrator}
+	return nil
 }
 
 func hasManagedRole(roles []webaccess.Role, want webaccess.Role) bool {
@@ -720,6 +789,9 @@ func (s *Store) BeginManagedRecovery(ctx context.Context, request localmanaged.R
 			return err
 		}
 		actor, _, err := loadManagedPrincipalByAccount(ctx, tx, request.OrganizationID, request.ActorAccountID, true)
+		if err == nil {
+			err = applyActiveManagedGroupAuthority(ctx, tx, &actor)
+		}
 		if err != nil || actor.State != localmanaged.AccountActive || actor.ApplicationSubject != request.ActorSubject ||
 			actor.CredentialVersion != request.ExpectedActorCredentialVersion || actor.LifecycleVersion != request.ExpectedActorLifecycleVersion ||
 			actor.RevocationVersion != request.ExpectedActorRevocationVersion || len(actor.Roles) != 1 ||
@@ -727,6 +799,9 @@ func (s *Store) BeginManagedRecovery(ctx context.Context, request localmanaged.R
 			return webaccess.ErrConflict
 		}
 		target, _, err := loadManagedPrincipalByAccount(ctx, tx, request.OrganizationID, request.TargetAccountID, true)
+		if err == nil {
+			err = applyActiveManagedGroupAuthority(ctx, tx, &target)
+		}
 		if err != nil || target.LifecycleVersion != request.ExpectedTargetLifecycleVersion ||
 			(target.State != localmanaged.AccountActive && target.State != localmanaged.AccountDisabled) {
 			return webaccess.ErrConflict

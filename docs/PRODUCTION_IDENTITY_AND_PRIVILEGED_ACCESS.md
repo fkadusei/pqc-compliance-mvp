@@ -2,7 +2,7 @@
 
 ## Purpose and status
 
-This is the canonical design authority for production human identity and privileged administration. ADRs 0127–0131 and 0154–0155 fix the decisions. Sources through 0.86.0 build the closed profile/bootstrap vocabulary, production-managed local account/recovery components, group-first administrator authority and immutable managed-local staged proof lifecycle. The manual browser path remains evaluation-only; no bootstrap custody, atomic application activation, approved private listener, external provider adapter, MFA or break-glass runtime is implemented.
+This is the canonical design authority for production human identity and privileged administration. ADRs 0127–0131 and 0154–0156 fix the decisions. Sources through 0.87.0 build the closed profile/bootstrap vocabulary, production-managed local account/recovery components, group-first administrator authority, immutable staged proof and atomic activation/bootstrap consumption. The manual browser path remains evaluation-only; no approved production bootstrap custody/listener, external provider adapter, MFA or break-glass runtime is implemented.
 
 ## Independent configuration axes
 
@@ -141,7 +141,8 @@ Emergency initiation, approvals, login, every operation/denial, identity proof, 
 - `PQC-043C2A1`: built pure closed profile/bootstrap/assurance and derived-route contract; no runtime activation.
 - `PQC-043C2A3A`: built group-first administrator authority and persistence seam; groups remain staged.
 - `PQC-043C2A3B`: built immutable managed-local staged configuration and five-fact proof receipts; groups remain staged.
-- `PQC-043C2A3C`: next, atomic activation/bootstrap closure.
+- `PQC-043C2A3C`: built atomic managed-local activation, bootstrap consumption and derived setup-route closure.
+- `PQC-043C2A3D`: next, disposable private-browser/restart/replay/recovery qualification.
 - `PQC-043C2A2`: production-managed local identity.
 - `PQC-043C2B`: OIDC and SAML-brokered production federation.
 - `PQC-043C2C`: LDAP and Active Directory.
