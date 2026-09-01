@@ -170,6 +170,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V125.html",
 		"docs/CURRENT_ARCHITECTURE_V126.html",
 		"docs/CURRENT_ARCHITECTURE_V127.html",
+		"docs/CURRENT_ARCHITECTURE_V128.html",
 		"docs/PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md",
 		"docs/ADMINISTRATION_ARCHITECTURE.md",
 		"docs/ADMIN_UX_TASK_CATALOG.md",
@@ -451,8 +452,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-043C2B1` builds",
-		"**Immediate next slice:** build `PQC-043C2B2`",
+		"**Current development edge:** `PQC-043C2B2` builds",
+		"**Immediate next slice:** build `PQC-043C2B3`",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
@@ -461,10 +462,10 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	openAPI := readFile(t, root, "docs/openapi/dashboard-bff.openapi.json")
 	requireText(t, "docs/openapi/dashboard-bff.openapi.json", openAPI, `"version": "`+version+`"`)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V127.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V127.html", architecture,
-		"PQCScan Current Architecture V127", "PQC-043C2B1", "Federated proof data flow",
-		"Two OIDC ceremonies", "Immutable identity", "No fallback", "Not production qualified",
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V128.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V128.html", architecture,
+		"PQCScan Current Architecture V128", "PQC-043C2B2", "Brokered SAML proof data flow",
+		"Isolated SAML SP/broker", "Strict assertion validation", "Evaluation adapter only", "Not production qualified",
 		"Architecture colors are not cryptographic posture",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
@@ -479,7 +480,7 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 		"Continuous-discovery HMAC ingress, immutable observations/intents, governed dispatch, bounded recovery, and duplicate suppression",
 		"Authenticated GitHub repository collector runner",
 		"Split Kubernetes and OpenShift-compatible Helm charts",
-		"PQC-043A now builds provider-neutral session/custody/identity/gateway/role contracts",
+		"Source 0.93.0 adds the isolated evaluation SAML 2.0 SP/broker baseline",
 	)
 }
 
@@ -506,7 +507,7 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"Native scan flow",
 		"Imported evidence flow",
 		"Current status",
-		"PQC-043A now builds provider-neutral session/custody/identity/gateway/role contracts",
+		"Source 0.93.0 adds the isolated evaluation SAML 2.0 SP/broker baseline",
 		"A provider event is not job authority.",
 		"Authenticated single-cycle discovery controller with tenant/digest verification",
 		"Split strict-schema charts built; live platform qualification remains",
@@ -520,7 +521,7 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"PQC-043C1A/B/C1/C2/C3 and ADRs 0114–0119 locally qualify evaluation activation/login/password/recovery plus peer-admin",
 		"ADR 0117 and the Administration UX Task Catalog define stable task/risk/approval contracts",
 		"Build PQC-046B role-aware read-only administration shell",
-		"Build managed-local ordinary users, production OIDC/SAML plus strict baseline LDAP/Active Directory",
+		"Build durable forced-RLS federated proof and atomic activation",
 		`[&quot;ArrowRight&quot;, &quot;ArrowLeft&quot;, &quot;Home&quot;, &quot;End&quot;]`,
 	)
 	forbidText(t, name, architecture,
@@ -537,7 +538,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V127.html",
+			"CURRENT_ARCHITECTURE_V128.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -1580,24 +1581,42 @@ func TestFederatedIdentityProofGovernance(t *testing.T) {
 	requireText(t, "OIDC proof projection", oidc, "CompleteProof", "validateUniqueJWTClaims",
 		"consumeUniqueClaimValue", `json:"acr"`, `json:"amr"`, `json:"auth_time"`, "GroupClaimName",
 		"ProofClientID", "AuthenticatedAt", "IdentityOIDC", "maximumJWTClaimDepth")
+	samlBroker := readFile(t, root, "internal/identityprovider/samlbroker/broker.go")
+	requireText(t, "SAML broker projection", samlBroker,
+		"evaluation-saml2-oidc-broker", "ProtocolSAMLBrokered", "AcceptResponse", "CompleteProof",
+		"AllowIDPInitiated: false", "ValidateAudienceRestriction", "ValidateRequestID",
+		"maximumXMLDepth", "maximumXMLElements", "maximumXMLAttributes", "MaximumConcurrency",
+		"PurposeSAMLBrokerCode", "PersistentNameID", "BearerConfirmation", "allowedSignatureMethod",
+		"rsaSHA256", "ecdsaSHA256", "strongIDPCertificate", "IdentitySAMLBrokered")
+	forbidText(t, "SAML broker persistence and secret boundary", strings.ToLower(samlBroker),
+		`json:"saml_response"`, `json:"assertion"`, "privatekey", "allowidpinitiated: true")
 	tests := readFile(t, root, "internal/federatedproof/proof_test.go") +
 		readFile(t, root, "internal/identityprovider/oidc/provider_test.go") +
-		readFile(t, root, "internal/identityprovider/oidc/fuzz_test.go")
+		readFile(t, root, "internal/identityprovider/oidc/fuzz_test.go") +
+		readFile(t, root, "internal/identityprovider/samlbroker/broker_test.go") +
+		readFile(t, root, "internal/identityprovider/samlbroker/fuzz_test.go")
 	requireText(t, "federated proof tests", tests, "TwoExactGovernedIdentities", "ConcurrentExactRequest",
 		"RejectsRecorderAuthoritySubstitution",
 		"BrokeredSAMLContractWithoutDirectSAMLParser", "production mode accepted disposable OIDC authenticator",
 		"duplicate ID-token claim accepted", "proof-client-secret-canary", "proof-access-token-canary",
 		"proof-refresh-token-canary", "stale authentication", "same subject", "group absent", "client",
-		"FuzzValidateUniqueJWTClaims")
+		"FuzzValidateUniqueJWTClaims", "ProjectsValidatedSAMLThroughOneUseOIDCCode",
+		"ComposesTheExistingFiveFactFederatedProof", "RejectsAssertionAndAuthoritySubstitution",
+		"RejectsMalformedDuplicateAndOversizedXML", "ReplayCapacityCancellationAndConcurrentIntake",
+		"GroupAndAssuranceSubstitutionCannotProduceProof", "FuzzInspectSAMLXML")
 	adr := readFile(t, root, "docs/adr/0161-federated-identity-proof-and-disposable-oidc-baseline.md")
 	requireText(t, "ADR 0161", adr, "two independent authorization-code ceremonies", "Email, username, display name and domain are absent",
 		"production composition accepts only a production descriptor", "no new product cryptographic algorithm",
 		"no direct SAML parser", "PQC-043C2B2", "PQC-043C2B3")
+	samlADR := readFile(t, root, "docs/adr/0163-disposable-saml2-oidc-broker-baseline.md")
+	requireText(t, "ADR 0163", samlADR, "Disposable SAML 2.0-to-OIDC broker baseline",
+		"crewjam/saml", "exclusive canonicalization", "one 256-bit opaque broker code",
+		"not a deployable OIDC authorization/token server", "evaluation-only", "PQC-043C2B3", "PQC-043C2B4")
 	makefile := readFile(t, root, "Makefile")
 	requireText(t, "federated identity gate", makefile, "test-federated-identity", "./internal/federatedproof",
-		"./internal/identityprovider/oidc")
+		"./internal/identityprovider/oidc", "./internal/identityprovider/samlbroker", "FuzzInspectSAMLXML")
 	todos := readFile(t, root, "TODOS.md")
-	requireText(t, "federated identity queue", todos, "PQC-043C2B1", "Source 0.92.0", "PQC-043C2B2",
+	requireText(t, "federated identity queue", todos, "PQC-043C2B1", "PQC-043C2B2", "Source 0.93.0",
 		"PQC-043C2B3", "PQC-043C2B4")
 }
 

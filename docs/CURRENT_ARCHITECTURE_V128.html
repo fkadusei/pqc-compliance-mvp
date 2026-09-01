@@ -1,0 +1,31 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PQCScan Current Architecture V128</title><style>
+:root{color-scheme:dark;background:#07111f;color:#e8eef8;font-family:Inter,system-ui,sans-serif}body{max-width:1220px;margin:auto;padding:32px}h1{margin-bottom:4px}.sub,.small{color:#a8b7cc}.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.legend{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:22px 0}.box{background:#101d30;border:3px solid #94a3b8;border-radius:14px;padding:15px;box-shadow:0 14px 28px #0005}.built{border-color:#22c55e}.evaluation{border-color:#fbbf24}.planned{border-color:#94a3b8}.arrow{text-align:center;color:#67e8f9;font-size:25px;padding:8px}.note{margin:20px 0;padding:14px 18px;background:#0d1b2e;border-left:5px solid #38bdf8;border-radius:8px}.warn{border-left-color:#fbbf24}code{color:#93c5fd}@media(max-width:900px){.grid,.legend{grid-template-columns:1fr}}
+</style></head><body>
+<h1>PQCScan Current Architecture V128</h1><p class="sub">Disposable SAML 2.0-to-OIDC broker baseline · source 0.93.0</p>
+<h2>Architecture status legend</h2><div class="legend">
+<div class="box built"><strong>Green border:</strong><br>built and repository-tested</div>
+<div class="box evaluation"><strong>Yellow border:</strong><br>locally qualified or evaluation-only boundary</div>
+<div class="box planned"><strong>Gray border:</strong><br>planned or next development work</div></div>
+<p class="note">Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture. Architecture colors are not cryptographic posture.</p>
+
+<h2>Brokered SAML proof data flow</h2><div class="grid">
+<div class="box built"><strong>Server governance</strong><p>Exact provider/config digest, broker issuer/client, stable group ID, ACR, AMR, assurance and freshness remain authoritative.</p></div>
+<div class="box evaluation"><strong>Isolated SAML SP/broker</strong><p>Pins one IdP entity, SP entity, ACS URL and public signing certificate. SAML remains outside browser and control-plane services.</p></div>
+<div class="box built"><strong>Strict assertion validation</strong><p>Bounded XML, asymmetric SHA-2 XMLDSIG, audience, recipient, InResponseTo, persistent subject, validity and replay close before projection.</p></div>
+<div class="box built"><strong>Common five safe facts</strong><p>One-use digest-only broker code emits configuration, authentication, administrator-group, assurance and recovery-readiness facts.</p></div></div>
+<div class="arrow">governed SAML profile → signed SP-initiated assertion → one-use broker code → two-subject federated proof</div>
+
+<h2>Trust and downgrade closure</h2><div class="grid">
+<div class="box built"><strong>XML and algorithm bounds</strong><p>Directives, multiple assertions, duplicate IDs, encrypted assertions, SHA-1, unknown transforms and unsigned input fail closed.</p></div>
+<div class="box built"><strong>Immutable identity</strong><p>Persistent NameID plus exact broker/provider authority identifies a subject. Email, username, display name and domain never link identity.</p></div>
+<div class="box built"><strong>Replay and resource bounds</strong><p>Parsing concurrency, body/XML shape, active replay records and codes are capped. Assertion IDs and codes are one-use.</p></div>
+<div class="box evaluation"><strong>Evaluation adapter only</strong><p>Production mode cannot select the memory broker. No unavailable provider, certificate or protocol fallback exists.</p></div></div>
+
+<h2>Remaining federated identity work</h2><div class="legend">
+<div class="box planned"><strong>Durable proof and activation</strong><p>Forced-RLS configuration/proof persistence, revocation and atomic external group/profile activation.</p></div>
+<div class="box planned"><strong>Production broker and sessions</strong><p>Approved client and token custody, signed metadata/key rollover, separated listeners, logout/revocation, outage and HA.</p></div>
+<div class="box planned"><strong>Live provider qualification</strong><p>Exact enterprise OIDC/SAML products, denial evidence, browser/load/recovery, audit correlation and independent approval.</p></div></div>
+<p class="note warn"><strong>Not production qualified:</strong> signed assertions were generated and validated in disposable local tests. No deployable SAML/OIDC broker, durable proof, production activation/session, live IdP, metadata rollover or approved credential custody was exercised.</p>
+<p class="small">Current edge: <code>PQC-043C2B2</code>. Next: <code>PQC-043C2B3</code> durable forced-RLS federated proof persistence and atomic activation compatibility.</p>
+</body></html>

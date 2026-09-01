@@ -1,7 +1,7 @@
 # PQCScan administrator guide
 
 - **Audience:** organization administrators, platform administrators, installers, and security owners
-- **Applies to:** source `0.92.0`
+- **Applies to:** source `0.93.0`
 - **Status:** Built guide; linked capabilities have individual qualification status
 - **Last reviewed:** 2026-09-01
 

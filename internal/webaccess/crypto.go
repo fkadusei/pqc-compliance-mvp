@@ -23,6 +23,7 @@ const (
 	PurposeCSRF                CorrelationPurpose = "csrf"
 	PurposeLoginBinding        CorrelationPurpose = "login-binding"
 	PurposeProviderSession     CorrelationPurpose = "provider-session"
+	PurposeSAMLBrokerCode      CorrelationPurpose = "saml-broker-code"
 	PurposeLocalActivation     CorrelationPurpose = "local-activation"
 	PurposeLocalForm           CorrelationPurpose = "local-form"
 	PurposeLocalRecovery       CorrelationPurpose = "local-recovery"
@@ -117,6 +118,7 @@ func CorrelateSensitive(value SensitiveValue, purpose CorrelationPurpose) (Corre
 
 func validCorrelationPurpose(purpose CorrelationPurpose) bool {
 	return purpose == PurposeSession || purpose == PurposeOAuthState || purpose == PurposeOIDCNonce || purpose == PurposeCSRF ||
-		purpose == PurposeLoginBinding || purpose == PurposeProviderSession || purpose == PurposeLocalActivation || purpose == PurposeLocalForm ||
+		purpose == PurposeLoginBinding || purpose == PurposeProviderSession || purpose == PurposeSAMLBrokerCode ||
+		purpose == PurposeLocalActivation || purpose == PurposeLocalForm ||
 		purpose == PurposeLocalRecovery || purpose == PurposeLocalUserActivation
 }

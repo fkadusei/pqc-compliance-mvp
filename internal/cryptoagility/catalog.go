@@ -89,6 +89,7 @@ var (
 	credentialFingerprintImports   = []string{"crypto/sha3", "crypto/subtle"}
 	browserSessionImports          = []string{"crypto/rand", "crypto/sha3", "crypto/subtle"}
 	browserIdentityImports         = []string{"crypto/rand", "crypto/sha256", "crypto/subtle"}
+	samlBrokerImports              = []string{"crypto/ecdsa", "crypto/rsa", "crypto/x509", "github.com/crewjam/saml"}
 	browserTransportImports        = []string{"crypto/tls"}
 	localPasswordImports           = []string{"crypto/rand", "crypto/sha3", "crypto/subtle", "golang.org/x/crypto/argon2"}
 	productionLocalPasswordImports = []string{"crypto/rand", "crypto/sha3", "crypto/subtle", "golang.org/x/crypto/argon2"}
@@ -228,6 +229,20 @@ var currentCatalog = Catalog{SchemaVersion: SchemaVersion, UseCases: []UseCase{
 			{ID: "OIDC-ID-TOKEN-JWS", State: StateProviderRequired, Standard: "OpenID Connect Core and provider-approved asymmetric JWS algorithm", Role: "issuer/audience/subject/nonce authentication"},
 		},
 		SourceFiles: []string{"internal/webaccess/pkce.go", "internal/identityprovider/oidc/provider.go"}, CryptoImports: browserIdentityImports,
+		UnknownBehavior: "fail-closed", Fallback: "none",
+	},
+	{
+		ID: "saml-broker-identity-protocol", Purpose: "Validate SAML 2.0 assertions at an isolated service-provider boundary and project the governed federated proof contract",
+		Owner: "internal/identityprovider/samlbroker", Authority: AuthorityProtocol, Selection: SelectionProtocol,
+		ProfileVersion: "saml2-post-xmlsig-oidc-broker-v1", SchemaBinding: "federated proof 1.0.0 SAML_BROKERED_TO_OIDC adapter",
+		ReplacementBoundary: "provider-neutral federatedproof.Authenticator plus separately governed SAML broker adapter",
+		MigrationPlan:       "add and qualify a successor SAML/OIDC broker profile with exact metadata and trust, overlap only bounded broker sessions, activate the successor server-side, revoke the old provider configuration and certificate, then remove it without direct-SAML or evaluation fallback",
+		Algorithms: []Algorithm{
+			{ID: "SAML-2.0-HTTP-POST", State: StateProviderRequired, Standard: "OASIS SAML 2.0 Web Browser SSO Profile", Role: "SP-initiated assertion delivery"},
+			{ID: "XMLDSIG-ASYMMETRIC-SHA2", State: StateProviderRequired, Standard: "XML Signature with RSA/ECDSA SHA-256/384/512 and exclusive canonicalization", Role: "IdP response/assertion authentication"},
+			{ID: "OPAQUE-BROKER-CODE", State: StateIssueActive, Standard: "PQCScan opaque-random-sha3-384-v1 purpose separation", Role: "one-use SAML-to-broker callback handoff"},
+		},
+		SourceFiles: []string{"internal/identityprovider/samlbroker/broker.go"}, CryptoImports: samlBrokerImports,
 		UnknownBehavior: "fail-closed", Fallback: "none",
 	},
 	{
@@ -466,7 +481,7 @@ func operationalSourceUnsafe(path string) bool {
 
 func isCryptographicImport(path string) bool {
 	return path == "crypto" || strings.HasPrefix(path, "crypto/") || strings.HasPrefix(path, "golang.org/x/crypto/") ||
-		strings.HasPrefix(path, "github.com/cloudflare/circl/")
+		strings.HasPrefix(path, "github.com/cloudflare/circl/") || path == "github.com/crewjam/saml"
 }
 
 func cloneCatalog(input Catalog) Catalog {

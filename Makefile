@@ -69,7 +69,7 @@ test-governance:
 test-discovery:
 	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 -race ./internal/discovery -v
 test-federated-identity:
-	env GOCACHE=$(CURDIR)/.cache/go-build go test -race ./internal/federatedproof ./internal/identityprovider/oidc -count=1
+	env GOCACHE=$(CURDIR)/.cache/go-build go test -race ./internal/federatedproof ./internal/identityprovider/oidc ./internal/identityprovider/samlbroker -count=1
 test-platform-builds:
 	env GOCACHE=$(CURDIR)/.cache/go-build GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go test -exec=true ./...
 	env GOCACHE=$(CURDIR)/.cache/go-build GOOS=windows GOARCH=arm64 CGO_ENABLED=0 go test -exec=true ./...
@@ -150,6 +150,7 @@ fuzz:
 	env GOCACHE=$(CURDIR)/.cache/go-build go test ./internal/discovery -run '^$$' -fuzz FuzzParseRepositoryObservationEvent -fuzztime 10s
 	env GOCACHE=$(CURDIR)/.cache/go-build go test ./internal/dashboard -run '^$$' -fuzz FuzzBuildAlgorithmInventory -fuzztime 10s
 	env GOCACHE=$(CURDIR)/.cache/go-build go test ./internal/classical -run '^$$' -fuzz FuzzTypedCryptographicParameterExtraction -fuzztime 10s
+	env GOCACHE=$(CURDIR)/.cache/go-build go test ./internal/identityprovider/samlbroker -run '^$$' -fuzz FuzzInspectSAMLXML -fuzztime 10s
 demo: build
 	./bin/pqcscan scan --overwrite --output examples/output testdata/repositories
 portfolio-test: build

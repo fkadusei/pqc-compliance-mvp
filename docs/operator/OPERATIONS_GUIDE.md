@@ -1,7 +1,7 @@
 # PQCScan operator guide
 
 - **Audience:** service operators, SREs, platform engineers, incident responders, and support engineers
-- **Applies to:** source `0.92.0`
+- **Applies to:** source `0.93.0`
 - **Status:** Built guide; production operations remain profile-specific and require qualification
 - **Last reviewed:** 2026-09-01
 
