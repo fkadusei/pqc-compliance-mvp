@@ -2,7 +2,7 @@
 
 ## Purpose and status
 
-This document is the canonical administration-console blueprint selected by ADR 0113. [Administration UX Task Catalog](ADMIN_UX_TASK_CATALOG.md) is the canonical operation/risk/agent-eligibility inventory, ADR 0117 defines future sponsored non-human administration, and [Production Identity and Privileged Access](PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md) governs ADRs 0127–0131 and 0154–0157. ADRs 0114–0126 cover the local evaluation lifecycle/personas and live status. The production managed-local lifecycle, group-first authority, immutable proof, atomic activation/bootstrap closure and disposable private-browser rotation/recovery continuity are built and locally exercised; approved bootstrap custody/listener, external identity, MFA, break glass, sponsored-agent runtime, general configuration mutation and audit-delivery health remain unbuilt.
+This document is the canonical administration-console blueprint selected by ADR 0113. [Administration UX Task Catalog](ADMIN_UX_TASK_CATALOG.md) is the canonical operation/risk/agent-eligibility inventory, ADR 0117 defines future sponsored non-human administration, and [Production Identity and Privileged Access](PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md) governs ADRs 0127–0131 and 0154–0158. ADRs 0114–0126 cover the local evaluation lifecycle/personas and live status. The production managed-local administrator lifecycle, group-first authority, immutable proof, atomic activation/bootstrap closure, disposable private-browser rotation/recovery continuity and schema-1.1 IdP-assurance defaults are built; ordinary local users, separated production listeners, external identity, IdP step-up, break glass, sponsored-agent runtime, general configuration mutation and audit-delivery health remain unbuilt.
 
 The current React dashboard remains read-only. The Go BFF now serves `/admin` and strict `GET /v1/administration/status`; B2A exposes only startup-safe closed state and explicitly marks unconnected live state unknown. Its `Policies` and `Audit` React navigation entries remain planned labels. Existing administrator APIs do not authorize a generic browser settings proxy.
 
@@ -67,10 +67,10 @@ Authentication proves a subject. Governance grants tenant and capability. Direct
 |---|---|---|---|
 | Developer workstation | Local evaluation or synthetic OIDC | CLI-created one-use activation | Allowed, evaluation-labelled |
 | CI/test | Synthetic provider or local evaluation | Test fixture only | Ephemeral; no production claim |
-| Managed SaaS | Customer OIDC or SAML-brokered OIDC | Deployment-provisioned immutable external mapping | Disabled |
-| Dedicated/BYOC | Customer OIDC/SAML; approved LDAP when required | IaC/installer external mapping | Disabled after optional isolated setup ceremony |
-| On-premises | OIDC/SAML broker preferred; LDAPS/AD supported | Installer external identity/group mapping | Disabled in production mode |
-| Air-gapped | Local federation, LDAPS/AD, or separately approved future local-MFA profile | Offline signed/bootstrap package | Password-only production prohibited |
+| Managed SaaS | Customer OIDC/SAML preferred; managed-local baseline supported | Deployment-provisioned local or immutable external mapping | Explicit baseline; no default/fallback |
+| Dedicated/BYOC | Managed-local, customer OIDC/SAML, or direct LDAP/AD baseline | IaC/installer local or external mapping | Explicit baseline; disabled after provider migration |
+| On-premises | Managed-local, OIDC/SAML broker, or direct LDAPS/AD baseline | Installer local or external identity/group mapping | Supported baseline; no MFA claim |
+| Air-gapped | Managed-local, local federation, or direct LDAPS/AD baseline | Offline/private bootstrap | Supported baseline; lower assurance |
 
 The selected profile is operator-owned and closed. Provider outage, expired trust, revoked mapping, group ambiguity, directory timeout or secret-custody failure produces unavailable/denied state, never fallback.
 
@@ -98,8 +98,8 @@ No unauthenticated `/setup` route may make the requesting browser an administrat
 | LDAP/AD hosts/base DN/search templates/CA reference | Guarded metadata | Yes | Strict bounded metadata | LDAPS/StartTLS, referral closure, test-before-activate |
 | LDAP service bind password | No | Yes | External custody reference only | Least privilege + rotation |
 | Immutable subject/group-to-role mappings | Yes | Seed/recovery | Append-only versioned mapping | Step-up, separation, session revocation |
-| Local evaluation users | Lower environments only | Yes | Salted algorithm-labelled verifier | Evaluation mode, throttling, no production selection |
-| MFA and recovery policy | Later | Seed/recovery | Versioned authenticator policy | Step-up and multi-party recovery |
+| Managed-local users/admins | Yes through strict domain flows | Yes | Salted algorithm-labelled verifier | Baseline, throttling, no defaults/fallback |
+| IdP assurance and recovery policy | Later | Seed/recovery | Versioned required assurance/freshness | Provider step-up and recovery governance |
 | Asset owners/directory mapping | Yes | Import/sync setup | Verified reference + provenance | Separate owner-directory authority |
 | Repository/CMDB/integration metadata | Yes | Seed | Bounded IDs/scopes + secret refs | Exact provider/scope allowlist |
 | Webhook/GitHub/KMS/Vault secret bodies or private keys | No | Yes | Never in control-plane/browser config | Approved external custody |
@@ -191,7 +191,7 @@ Every browser administration mutation will use a distinct operation and strict r
 
 The server derives organization and actor from the current session, reloads governance, proves exact capability, validates current state, performs one serializable transaction, appends immutable safe audit and returns a bounded result. Changed replay conflicts; exact replay returns the original outcome. Stale state returns a stable conflict and never merges silently.
 
-High-impact actions require step-up MFA once available: identity-provider activation, administrator role change, recovery, break-glass enablement, policy activation/rollback, secret-reference rotation, broad target scope, destructive retention and notification-provider activation.
+High-impact actions may require fresh IdP reauthentication at the governed assurance level: identity-provider activation, administrator role change, recovery, break-glass enablement, policy activation/rollback, secret-reference rotation, broad target scope, destructive retention and notification-provider activation. PQCScan requests and validates the result but owns no MFA authenticator.
 
 The task catalog classifies every future operation by persona, capability, resource scope, risk, step-up/approval and agent eligibility. Agent `EXECUTE` eligibility never creates standing access: it requires a short-lived server-side grant binding agent, sponsor, organization, capability, resources, purpose, expected versions, approval, expiry and operation ceilings. Agents cannot approve, sponsor, extend or re-delegate themselves. State drift makes approval stale.
 
@@ -207,7 +207,7 @@ Owner names/emails, usernames, group identifiers and audit records are personal/
 
 Authentication and owner verification use independent provider-neutral contracts even when backed by one directory.
 
-The authentication contract returns a verified external issuer/provider ID, immutable subject, authentication time/strength and provider-session correlation. It returns no organization or PQCScan role. The governance resolver maps that identity.
+The authentication contract returns a verified provider ID/issuer, immutable subject, authentication time, governed IdP assurance/freshness where federated and provider-session correlation. It returns no organization or PQCScan role. The governance resolver maps that identity. Direct managed-local/LDAP/AD returns baseline assurance only.
 
 The owner-directory contract returns an immutable person ID, display name, email, active/verified state, observed time and provenance. It cannot authenticate sessions or assign roles.
 
@@ -245,16 +245,17 @@ The macOS/OpenLDAP/Samba/Windows Server/live-provider ladder and its exact claim
 6. `PQC-046B2B`: authoritative forced-RLS organization inventory and live dependency health readers.
 7. `PQC-043C2A1` (built): closed deployment/identity/bootstrap/assurance and derived-route contract; no production runtime.
 8. `PQC-043C2A2/A3`: production-managed local identity plus staged proof/activation.
-9. `PQC-043C2B/C`: production OIDC/SAML and LDAP/Active Directory adapters.
-10. `PQC-046C`: identity-provider and immutable subject/group-role mapping administration.
-11. `PQC-043C3`: optional WebAuthn/TOTP/upstream MFA, step-up and authenticator lifecycle.
-12. `PQC-043C4`: emergency administrative recovery and break glass.
-13. `PQC-046D`: integration, scan, schedule, job and failure administration.
-14. `PQC-046E`: policy, assignment, exception and import-review administration.
-15. `PQC-047C1`: verified owner-directory projection and unresolved-owner experience.
-16. `PQC-047C2`: idempotent audited notification-request handoff and delivery-status experience.
-17. `PQC-046F`: minimized operations/audit/configuration history plus recovery-safe rollback views.
-18. `PQC-049B`/`PQC-050`: supported-browser/manual security/accessibility/performance and signed deployment qualification.
-19. After human identity, MFA, approval and administration operations mature, add non-human principal/delegation contracts, then `OBSERVE`, `PROPOSE` and individually qualified `EXECUTE` agent tasks in that order.
+9. `PQC-043C2A2D`: ordinary managed-local user creation, one-use activation/reset and public login.
+10. `PQC-043C2B/C`: production OIDC/SAML and LDAP/Active Directory adapters.
+11. `PQC-046C`: identity-provider and immutable subject/group-role mapping administration.
+12. `PQC-043C3`: IdP assurance/freshness validation and reauthentication orchestration without authenticator custody.
+13. `PQC-043C4`: emergency administrative recovery and break glass.
+14. `PQC-046D`: integration, scan, schedule, job and failure administration.
+15. `PQC-046E`: policy, assignment, exception and import-review administration.
+16. `PQC-047C1`: verified owner-directory projection and unresolved-owner experience.
+17. `PQC-047C2`: idempotent audited notification-request handoff and delivery-status experience.
+18. `PQC-046F`: minimized operations/audit/configuration history plus recovery-safe rollback views.
+19. `PQC-049B`/`PQC-050`: supported-browser/manual security/accessibility/performance and signed deployment qualification.
+20. After human identity, MFA, approval and administration operations mature, add non-human principal/delegation contracts, then `OBSERVE`, `PROPOSE` and individually qualified `EXECUTE` agent tasks in that order.
 
 This sequence may be executed in smaller pull requests, but IDs and boundaries must not be collapsed or marked complete by scaffolds.

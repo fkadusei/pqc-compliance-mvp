@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PQCScan Current Architecture V124</title><style>
+:root{color-scheme:dark;background:#07111f;color:#e8eef8;font-family:Inter,system-ui,sans-serif}body{max-width:1200px;margin:auto;padding:32px}h1{margin-bottom:4px}.sub,.small{color:#a8b7cc}.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.legend{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:22px 0}.box{background:#101d30;border:3px solid #94a3b8;border-radius:14px;padding:15px;box-shadow:0 14px 28px #0005}.built{border-color:#22c55e}.evaluation{border-color:#fbbf24}.planned{border-color:#94a3b8}.note{margin:20px 0;padding:14px 18px;background:#0d1b2e;border-left:5px solid #38bdf8;border-radius:8px}.warn{border-left-color:#fbbf24}code{color:#93c5fd}@media(max-width:900px){.grid,.legend{grid-template-columns:1fr}}
+</style></head><body>
+<h1>PQCScan Current Architecture V124</h1><p class="sub">Production identity defaults and IdP-owned assurance · source 0.89.0</p>
+<h2>Architecture status legend</h2><div class="legend">
+<div class="box built"><strong>Green border:</strong><br>built and repository-tested</div>
+<div class="box evaluation"><strong>Yellow border:</strong><br>locally qualified or evaluation-only boundary</div>
+<div class="box planned"><strong>Gray border:</strong><br>planned or next development work</div></div>
+<p class="note">Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture. Architecture colors show implementation maturity only.</p>
+
+<h2>Approved access-plane defaults</h2><div class="grid">
+<div class="box built"><strong>One provider per plane</strong><p>User and administration planes each select one primary provider. Different planes may select different providers; upstream choices belong behind a broker.</p></div>
+<div class="box built"><strong>Managed-local baseline</strong><p>Supported for users and administrators without an IdP. Password-only, lower assurance, no default credentials and no provider-outage fallback.</p></div>
+<div class="box built"><strong>IdP-owned MFA</strong><p>PQCScan requests and validates provider MFA/phishing-resistant assurance. It stores no authenticator, seed or recovery code.</p></div>
+<div class="box built"><strong>Strict compatibility</strong><p>Direct local/LDAP/AD are baseline-only. Enhanced/high assurance require OIDC or SAML-brokered IdP evidence.</p></div></div>
+
+<h2>Identity lifecycle defaults</h2><div class="grid">
+<div class="box built"><strong>Local onboarding</strong><p>No public self-registration. Private administrators create accounts; users establish/reset passwords through one-use protected flows.</p></div>
+<div class="box built"><strong>External onboarding</strong><p>Future JIT requires exact provider authentication and governed group/role mapping. SCIM remains a separate optional adapter.</p></div>
+<div class="box built"><strong>No automatic linking</strong><p>Provider issuer and immutable subject own identity. Email, display name and username never merge accounts.</p></div>
+<div class="box built"><strong>Provider migration</strong><p>Stage, prove and activate explicitly; revoke old sessions and disable old login routes. Outage never restores the previous provider.</p></div></div>
+
+<h2>Deployment boundary</h2><div class="legend">
+<div class="box built"><strong>Application contract</strong><p>Public user route classes contain no administrator mutation. Private admin authority remains separately derived.</p></div>
+<div class="box evaluation"><strong>Current executable</strong><p>Combined loopback-only evaluation listener; not a production exposure model.</p></div>
+<div class="box planned"><strong>Production packaging</strong><p>Separate origins, ports, processes/workloads, cookies, audiences, TLS identities and gateway/network policy.</p></div></div>
+<p class="note warn"><strong>Not production qualified:</strong> schema 1.1.0 is a closed provider/assurance contract. Managed-local ordinary-user flows, IdP adapters and production listener separation still require executable qualification.</p>
+<p class="small">Current edge: <code>PQC-043C2A1B</code>. Next: <code>PQC-043C2A2D1</code> governed managed-local ordinary-user lifecycle, followed by <code>PQC-043C2B1</code> disposable OIDC proof production.</p>
+</body></html>

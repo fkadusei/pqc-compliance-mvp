@@ -17,11 +17,13 @@ func TestContractAcceptsOptionalProductionIdentityAndAssuranceProfiles(t *testin
 		{SchemaVersion: SchemaVersion, Deployment: DeploymentProductionAdmin, PrimaryIdentity: IdentityLocalManaged,
 			MFA: MFANone, Assurance: AssuranceBaseline, Activation: ActivationIdentityStaged},
 		{SchemaVersion: SchemaVersion, Deployment: DeploymentProductionAdmin, PrimaryIdentity: IdentityLocalManaged,
-			MFA: MFAWebAuthn, Assurance: AssuranceHigh, Activation: ActivationProductionActive},
+			MFA: MFANone, Assurance: AssuranceBaseline, Activation: ActivationProductionActive},
 		{SchemaVersion: SchemaVersion, Deployment: DeploymentProductionUser, PrimaryIdentity: IdentityOIDC,
-			MFA: MFAIdentityProviderAAL2, Assurance: AssuranceHigh, Activation: ActivationProductionActive},
-		{SchemaVersion: SchemaVersion, Deployment: DeploymentProductionUser, PrimaryIdentity: IdentityActiveDirectory,
-			MFA: MFATOTP, Assurance: AssuranceEnhanced, Activation: ActivationProductionActive},
+			MFA: MFAIdentityProviderPhishingResistant, Assurance: AssuranceHigh, Activation: ActivationProductionActive},
+		{SchemaVersion: SchemaVersion, Deployment: DeploymentProductionAdmin, PrimaryIdentity: IdentitySAMLBrokered,
+			MFA: MFAIdentityProvider, Assurance: AssuranceEnhanced, Activation: ActivationProductionActive},
+		{SchemaVersion: SchemaVersion, Deployment: DeploymentProductionUser, PrimaryIdentity: IdentityLocalManaged,
+			MFA: MFANone, Assurance: AssuranceBaseline, Activation: ActivationProductionActive},
 	}
 	for _, contract := range valid {
 		if err := ValidateContract(contract); err != nil {
@@ -33,13 +35,13 @@ func TestContractAcceptsOptionalProductionIdentityAndAssuranceProfiles(t *testin
 func TestEvaluationCanExplicitlyExerciseEnterpriseIdentityAndMFAProfiles(t *testing.T) {
 	profiles := []Contract{
 		{SchemaVersion: SchemaVersion, Deployment: DeploymentLocalEvaluation, PrimaryIdentity: IdentityOIDC,
-			MFA: MFAIdentityProviderAAL2, Assurance: AssuranceHigh, Activation: ActivationEvaluationActive},
+			MFA: MFAIdentityProviderPhishingResistant, Assurance: AssuranceHigh, Activation: ActivationEvaluationActive},
 		{SchemaVersion: SchemaVersion, Deployment: DeploymentLocalEvaluation, PrimaryIdentity: IdentitySAMLBrokered,
-			MFA: MFAIdentityProviderAAL2, Assurance: AssuranceHigh, Activation: ActivationEvaluationActive},
+			MFA: MFAIdentityProvider, Assurance: AssuranceEnhanced, Activation: ActivationEvaluationActive},
 		{SchemaVersion: SchemaVersion, Deployment: DeploymentLocalEvaluation, PrimaryIdentity: IdentityLDAP,
-			MFA: MFATOTP, Assurance: AssuranceEnhanced, Activation: ActivationEvaluationActive},
+			MFA: MFANone, Assurance: AssuranceBaseline, Activation: ActivationEvaluationActive},
 		{SchemaVersion: SchemaVersion, Deployment: DeploymentLocalEvaluation, PrimaryIdentity: IdentityActiveDirectory,
-			MFA: MFAWebAuthn, Assurance: AssuranceHigh, Activation: ActivationEvaluationActive},
+			MFA: MFANone, Assurance: AssuranceBaseline, Activation: ActivationEvaluationActive},
 		{SchemaVersion: SchemaVersion, Deployment: DeploymentLocalEvaluation, PrimaryIdentity: IdentityLocalManaged,
 			MFA: MFANone, Assurance: AssuranceBaseline, Activation: ActivationEvaluationActive},
 	}
@@ -50,11 +52,41 @@ func TestEvaluationCanExplicitlyExerciseEnterpriseIdentityAndMFAProfiles(t *test
 	}
 }
 
+func TestIdentityProviderOwnsMFAAndDirectProvidersRemainBaseline(t *testing.T) {
+	for _, provider := range []PrimaryIdentityProfile{IdentityLocalManaged, IdentityLDAP, IdentityActiveDirectory} {
+		baseline := Contract{SchemaVersion: SchemaVersion, Deployment: DeploymentProductionUser, PrimaryIdentity: provider,
+			MFA: MFANone, Assurance: AssuranceBaseline, Activation: ActivationProductionActive}
+		if err := ValidateContract(baseline); err != nil {
+			t.Fatalf("baseline provider=%s error=%v", provider, err)
+		}
+		for _, mfa := range []MFAProfile{MFAIdentityProvider, MFAIdentityProviderPhishingResistant} {
+			candidate := baseline
+			candidate.MFA, candidate.Assurance = mfa, AssuranceEnhanced
+			if ValidateContract(candidate) == nil {
+				t.Fatalf("direct provider=%s accepted asserted IdP MFA=%s", provider, mfa)
+			}
+		}
+	}
+	for _, provider := range []PrimaryIdentityProfile{IdentityOIDC, IdentitySAMLBrokered} {
+		enhanced := Contract{SchemaVersion: SchemaVersion, Deployment: DeploymentProductionAdmin, PrimaryIdentity: provider,
+			MFA: MFAIdentityProvider, Assurance: AssuranceEnhanced, Activation: ActivationProductionActive}
+		if err := ValidateContract(enhanced); err != nil {
+			t.Fatalf("federated enhanced provider=%s error=%v", provider, err)
+		}
+		high := enhanced
+		high.MFA, high.Assurance = MFAIdentityProviderPhishingResistant, AssuranceHigh
+		if err := ValidateContract(high); err != nil {
+			t.Fatalf("federated high provider=%s error=%v", provider, err)
+		}
+	}
+}
+
 func TestContractRejectsDowngradeMixedAndContradictoryProfiles(t *testing.T) {
 	base := Contract{SchemaVersion: SchemaVersion, Deployment: DeploymentProductionAdmin, PrimaryIdentity: IdentityLocalManaged,
 		MFA: MFANone, Assurance: AssuranceBaseline, Activation: ActivationProductionActive}
 	mutations := map[string]func(*Contract){
-		"schema":                func(value *Contract) { value.SchemaVersion = "0.9.0" },
+		"unknown schema":        func(value *Contract) { value.SchemaVersion = "0.9.0" },
+		"legacy schema":         func(value *Contract) { value.SchemaVersion = "1.0.0" },
 		"deployment":            func(value *Contract) { value.Deployment = "public_admin" },
 		"identity":              func(value *Contract) { value.PrimaryIdentity = "browser_selected" },
 		"production evaluation": func(value *Contract) { value.PrimaryIdentity = IdentityLocalPasswordEvaluation },
@@ -62,11 +94,18 @@ func TestContractRejectsDowngradeMixedAndContradictoryProfiles(t *testing.T) {
 		"unknown MFA":           func(value *Contract) { value.MFA = "sms" },
 		"unknown assurance":     func(value *Contract) { value.Assurance = "trust_network" },
 		"enhanced without MFA":  func(value *Contract) { value.Assurance = AssuranceEnhanced },
-		"high TOTP":             func(value *Contract) { value.MFA, value.Assurance = MFATOTP, AssuranceHigh },
-		"local upstream AAL":    func(value *Contract) { value.MFA, value.Assurance = MFAIdentityProviderAAL2, AssuranceEnhanced },
+		"high generic IdP MFA": func(value *Contract) {
+			value.PrimaryIdentity, value.MFA, value.Assurance = IdentityOIDC, MFAIdentityProvider, AssuranceHigh
+		},
+		"local upstream MFA": func(value *Contract) { value.MFA, value.Assurance = MFAIdentityProvider, AssuranceEnhanced },
+		"directory upstream MFA": func(value *Contract) {
+			value.PrimaryIdentity, value.MFA, value.Assurance = IdentityLDAP, MFAIdentityProvider, AssuranceEnhanced
+		},
+		"legacy local WebAuthn": func(value *Contract) { value.MFA, value.Assurance = "webauthn_v1", AssuranceHigh },
+		"legacy local TOTP":     func(value *Contract) { value.MFA, value.Assurance = "totp_v1", AssuranceEnhanced },
 		"evaluation identity with MFA": func(value *Contract) {
 			value.Deployment, value.PrimaryIdentity, value.MFA, value.Assurance, value.Activation = DeploymentLocalEvaluation,
-				IdentityLocalPasswordEvaluation, MFAWebAuthn, AssuranceHigh, ActivationEvaluationActive
+				IdentityLocalPasswordEvaluation, MFAIdentityProvider, AssuranceHigh, ActivationEvaluationActive
 		},
 		"identity in bootstrap": func(value *Contract) { value.Activation = ActivationInstallerBootstrap },
 		"missing staged identity": func(value *Contract) {
@@ -173,8 +212,8 @@ func TestCatalogIsCanonicalAndDefensivelyCopied(t *testing.T) {
 }
 
 func FuzzParseContract(f *testing.F) {
-	f.Add([]byte(`{"schema_version":"1.0.0","deployment_profile":"production_admin","activation_state":"UNINITIALIZED"}`))
-	f.Add([]byte(`{"schema_version":"1.0.0","deployment_profile":"local_evaluation","primary_identity_profile":"local_password_evaluation_v1","mfa_profile":"none","assurance_policy":"baseline","activation_state":"EVALUATION_ACTIVE"}`))
+	f.Add([]byte(`{"schema_version":"1.1.0","deployment_profile":"production_admin","activation_state":"UNINITIALIZED"}`))
+	f.Add([]byte(`{"schema_version":"1.1.0","deployment_profile":"local_evaluation","primary_identity_profile":"local_password_evaluation_v1","mfa_profile":"none","assurance_policy":"baseline","activation_state":"EVALUATION_ACTIVE"}`))
 	f.Fuzz(func(t *testing.T, body []byte) {
 		contract, err := ParseContract(body)
 		if err == nil && ValidateContract(contract) != nil {

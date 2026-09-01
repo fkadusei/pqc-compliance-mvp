@@ -87,7 +87,7 @@ The landing experience prioritizes actions requiring attention: unavailable iden
 | `ADM-IAM-010` | Preview effective capability and resource scope before role change | IAM, AUDITOR | R0 | OBSERVE | `PQC-046C` |
 | `ADM-IAM-011` | Review dormant, overprivileged or expiring assignments | IAM, AUDITOR | R0 | OBSERVE | `PQC-046C` |
 | `ADM-IAM-012` | Perform a periodic access review and record disposition | IAM, AUDITOR | R2 | PROPOSE | future governance |
-| `ADM-IAM-013` | Enroll, rotate or revoke an administrator authenticator | IAM, subject | R3 | HUMAN_ONLY | `PQC-043C3` |
+| `ADM-IAM-013` | Require or revalidate governed IdP assurance for an administrator operation | IAM, subject/session | R3 | HUMAN_ONLY | `PQC-043C3` |
 | `ADM-IAM-014` | Activate time-bound privileged authority | eligible human | R3 | HUMAN_ONLY | future governance |
 
 `ADM-IAM-001` through `ADM-IAM-003` are locally qualified in the evaluation-only local identity profile by `PQC-043C1C2`/ADR 0118. Their production status remains unqualified and local password remains production-unselectable.
