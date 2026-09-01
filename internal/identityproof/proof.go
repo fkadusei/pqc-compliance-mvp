@@ -331,30 +331,48 @@ func ValidateRevocationRequest(request RevocationRequest) error {
 }
 
 type ActivationExpectation struct {
-	OrganizationID            string
-	ProofSetID                string
-	ProviderID                string
-	ProviderConfigVersion     uint64
-	ProviderConfigDigest      string
-	GroupID                   string
-	GroupVersion              uint64
-	MembershipVersion         uint64
-	AccountID                 string
-	Subject                   string
-	CredentialVersion         uint64
-	LifecycleVersion          uint64
-	RevocationVersion         uint64
-	RecoveryAccountID         string
-	RecoverySubject           string
-	RecoveryCredentialVersion uint64
-	RecoveryLifecycleVersion  uint64
-	RecoveryRevocationVersion uint64
-	MFA                       identityprofile.MFAProfile
-	Assurance                 identityprofile.AssurancePolicy
+	OrganizationID            string                          `json:"organization_id"`
+	ProofSetID                string                          `json:"proof_set_id"`
+	ProviderID                string                          `json:"provider_id"`
+	ProviderConfigVersion     uint64                          `json:"provider_config_version"`
+	ProviderConfigDigest      string                          `json:"provider_config_digest"`
+	GroupID                   string                          `json:"group_id"`
+	GroupVersion              uint64                          `json:"group_version"`
+	MembershipVersion         uint64                          `json:"membership_version"`
+	AccountID                 string                          `json:"account_id"`
+	Subject                   string                          `json:"subject"`
+	CredentialVersion         uint64                          `json:"credential_version"`
+	LifecycleVersion          uint64                          `json:"lifecycle_version"`
+	RevocationVersion         uint64                          `json:"revocation_version"`
+	RecoveryAccountID         string                          `json:"recovery_account_id"`
+	RecoverySubject           string                          `json:"recovery_subject"`
+	RecoveryCredentialVersion uint64                          `json:"recovery_credential_version"`
+	RecoveryLifecycleVersion  uint64                          `json:"recovery_lifecycle_version"`
+	RecoveryRevocationVersion uint64                          `json:"recovery_revocation_version"`
+	MFA                       identityprofile.MFAProfile      `json:"mfa_profile"`
+	Assurance                 identityprofile.AssurancePolicy `json:"assurance_policy"`
+}
+
+func ValidateActivationExpectation(expectation ActivationExpectation) error {
+	algorithm, _, digestErr := contentdigest.Parse(expectation.ProviderConfigDigest)
+	if webaccess.ValidateOrganizationID(expectation.OrganizationID) != nil || !identifierPattern.MatchString(expectation.ProofSetID) ||
+		expectation.ProviderID != localmanaged.AdapterName || expectation.ProviderConfigVersion == 0 ||
+		digestErr != nil || algorithm != contentdigest.SHA3_384 || expectation.GroupID != adminauthority.BuiltInGroupID ||
+		expectation.GroupVersion == 0 || expectation.MembershipVersion == 0 || !accountIDPattern.MatchString(expectation.AccountID) ||
+		!validSubject(expectation.Subject) || expectation.CredentialVersion == 0 || expectation.LifecycleVersion == 0 ||
+		expectation.RevocationVersion == 0 || !accountIDPattern.MatchString(expectation.RecoveryAccountID) ||
+		!validSubject(expectation.RecoverySubject) || expectation.RecoveryAccountID == expectation.AccountID ||
+		expectation.RecoverySubject == expectation.Subject || expectation.RecoveryCredentialVersion == 0 ||
+		expectation.RecoveryLifecycleVersion == 0 || expectation.RecoveryRevocationVersion == 0 ||
+		expectation.MFA != identityprofile.MFANone || expectation.Assurance != identityprofile.AssuranceBaseline {
+		return ErrInvalidContract
+	}
+	return nil
 }
 
 func ValidateForActivation(set Set, now time.Time, expectation ActivationExpectation) error {
-	if ValidateSet(set) != nil || !canonicalTime(now) || now.Before(set.IssuedAt) || !now.Before(set.ExpiresAt) ||
+	if ValidateSet(set) != nil || ValidateActivationExpectation(expectation) != nil || !canonicalTime(now) ||
+		now.Before(set.IssuedAt) || !now.Before(set.ExpiresAt) ||
 		set.OrganizationID != expectation.OrganizationID || set.ProofSetID != expectation.ProofSetID ||
 		set.ProviderID != expectation.ProviderID || set.ProviderConfigVersion != expectation.ProviderConfigVersion ||
 		set.ProviderConfigDigest != expectation.ProviderConfigDigest || set.GroupID != expectation.GroupID ||

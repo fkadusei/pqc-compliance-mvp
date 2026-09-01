@@ -1,12 +1,12 @@
 # Current project status
 
 **As of:** 2026-08-31
-**Source version:** `0.86.0`
+**Source version:** `0.87.0`
 **Implementation baseline:** deterministic scanning/policy, enforced cryptographic-use inventory and source gate, authenticated discovery lifecycle, governed webhook-secret activation/revocation plus concrete Vault KV v2 custody, imported-key AWS KMS GitHub App signer contract, signed image admission, exact enrollment projection, normal mTLS traffic, live CSI renewal, locally qualified API/broker client-certificate revocation, API/PostgreSQL outage recovery, collector-broker process recovery, two-replica rolling identity replacement, and authorized evaluation signer recovery
-**Current development edge:** `PQC-043C2A3B` builds immutable managed-local staged identity proof receipts
-**Immediate next slice:** build `PQC-043C2A3C`, atomic production activation and bootstrap closure
+**Current development edge:** `PQC-043C2A3C` builds atomic managed-local production activation and bootstrap closure
+**Immediate next slice:** build `PQC-043C2A3D`, disposable private-browser activation/replay/recovery qualification
 
-This file is the canonical plain-language status summary. See [Project charter](PROJECT_CHARTER.md), [Current Architecture V121](CURRENT_ARCHITECTURE_V121.html), [Manual Production Recovery](MANUAL_PRODUCTION_RECOVERY.md), [Production Identity and Privileged Access](PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md), [Administration Architecture](ADMINISTRATION_ARCHITECTURE.md), [Administration UX Task Catalog](ADMIN_UX_TASK_CATALOG.md), [Local Identity Operations](LOCAL_IDENTITY_OPERATIONS.md), [Detailed Frontend Architecture](PQCSCAN_FRONTEND_ARCHITECTURE.html), [Cryptographic agility](CRYPTO_AGILITY.md), and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html). V3 through V120 remain historical snapshots.
+This file is the canonical plain-language status summary. See [Project charter](PROJECT_CHARTER.md), [Current Architecture V122](CURRENT_ARCHITECTURE_V122.html), [Manual Production Recovery](MANUAL_PRODUCTION_RECOVERY.md), [Production Identity and Privileged Access](PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md), [Administration Architecture](ADMINISTRATION_ARCHITECTURE.md), [Administration UX Task Catalog](ADMIN_UX_TASK_CATALOG.md), [Local Identity Operations](LOCAL_IDENTITY_OPERATIONS.md), [Detailed Frontend Architecture](PQCSCAN_FRONTEND_ARCHITECTURE.html), [Cryptographic agility](CRYPTO_AGILITY.md), and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html). V3 through V121 remain historical snapshots.
 
 ## Built and tested
 
@@ -84,6 +84,7 @@ This file is the canonical plain-language status summary. See [Project charter](
 - `PQC-043C2A2C2B2C3C`, ADR 0153 and sources 0.84.0–0.84.2 package an evaluation-only exact manual environment with disposable PostgreSQL accounts/session, self-signed private HTTPS pages, protected password/recovery clipboard commands and ownership-safe cleanup. Exact page routing, browser form media and real record chronology pass a real Chrome begin-to-completion recovery. It is not a deployable production listener.
 - `PQC-043C2A3A`, ADR 0154, migrations 044-046 and source 0.85.0 build one tenant-scoped group-first production administrator authority. One exact local-membership or external-provider-group source is staged; local membership mutations are versioned, idempotent, forced-RLS, actor-revalidated and audited, revoke affected principals and protect the final active member under concurrency. The effective-role resolver ignores stored account roles. Groups remain staged pending atomic activation.
 - `PQC-043C2A3B`, ADR 0155, migrations 047-054 and source 0.86.0 build append-only monotonic managed-local configuration staging and latest-version maximum-ten-minute proof sets with exactly five facts. Real proof-only authentication verifies distinct primary and recovery administrators through production Argon2/throttling without session/custody issuance. Forced-RLS rows, direct-SQL authority/monotonicity triggers, deferred completeness, exact concurrent replay, expiry, revocation and current-state reload pass disposable PostgreSQL. No account, group, profile or route is activated.
+- `PQC-043C2A3C`, ADR 0156, migrations 055–056 and source 0.87.0 build one lifetime maximum-thirty-minute bootstrap digest and atomic managed-local activation. One transaction revalidates current proof/config/group/two accounts, activates only proven administrators, advances authority versions, consumes bootstrap, persists receipt/audit and changes derived routes from setup to admin read/mutation. Wrong/expired/changed/concurrent/partial direct-SQL paths close; additional staged members remain inactive. No production listener or browser qualification is claimed.
 - Continuous-discovery authentication/normalization contracts, deterministic `NEW`/`CHANGED`/`UNCHANGED` reconciliation, immutable forced-RLS observations, and atomic immutable `PENDING` intents for `NEW`/`CHANGED`.
 - Append-only governed dispatch configuration, exact repository mapping, current asset/owner and active compatible policy resolution, immutable job/outcome transactions, SHA3-384 duplicate identity, fixed closed rejection, forced RLS, and cloud-free plus Docker-local test coverage.
 - Provider-neutral HTTP ingress with strict GitHub HMAC-SHA-256 authentication, installation/repository mapping, bounded bodies/concurrency, authenticated-only rate quotas, fixed responses, secret-safe counters, and adversarial tests.
@@ -135,13 +136,13 @@ This file is the canonical plain-language status summary. See [Project charter](
 
 ## Active architecture gap
 
-Continuous discovery and the evaluation OIDC/BFF dashboard remain locally qualified. Production-managed local identity has the provider/PostgreSQL lifecycle, strict runtime/blocklist composition, private file/digest custody, supervised reconciliation, closed handlers, durable forms/authority, exact session/private registration, browser/restart/outage evaluation, staged group-first administrator authority and immutable managed-local proof receipts. It still lacks bootstrap custody, atomic group/profile/account activation, setup-session revocation, setup-route closure and an approved deployable private listener. External proof/identity adapters, optional MFA and break glass also remain open before production identity administration and privileged mutations.
+Continuous discovery and the evaluation OIDC/BFF dashboard remain locally qualified. Production-managed local identity now has provider/PostgreSQL lifecycle, group-first authority, immutable proof receipts and atomic activation/bootstrap consumption with group-derived roles. The activation contract durably closes setup route authority, but no deployable production listener or installer/browser custody path exists yet. Private-browser restart/replay/recovery qualification, external proof/identity adapters, optional MFA and break glass remain open before production identity administration and privileged mutations.
 
 ## Next three development slices
 
-1. `PQC-043C2A3C`: atomic production activation, bootstrap consumption and setup-route closure.
-2. `PQC-043C2A3D`: disposable private-browser activation/replay/recovery qualification.
-3. `PQC-043C2B/C`: separately qualified OIDC/SAML-brokered and LDAP/Active Directory proof producers without fallback.
+1. `PQC-043C2A3D`: disposable private-browser activation/replay/recovery qualification.
+2. `PQC-043C2B/C`: separately qualified OIDC/SAML-brokered and LDAP/Active Directory proof producers without fallback.
+3. `PQC-043C3`: optional MFA/step-up/authenticator proof and lifecycle profiles.
 
 Production-worker qualification continues as a separate evidence track and does not block cloud-free dispatcher development.
 
