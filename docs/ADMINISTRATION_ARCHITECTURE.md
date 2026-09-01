@@ -2,7 +2,7 @@
 
 ## Purpose and status
 
-This document is the canonical administration-console blueprint selected by ADR 0113. [Administration UX Task Catalog](ADMIN_UX_TASK_CATALOG.md) is the canonical operation/risk/agent-eligibility inventory, ADR 0117 defines future sponsored non-human administration, and [Production Identity and Privileged Access](PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md) governs ADRs 0127–0131 and 0154–0158. ADRs 0114–0126 cover the local evaluation lifecycle/personas and live status. The production managed-local administrator lifecycle, group-first authority, immutable proof, atomic activation/bootstrap closure, disposable private-browser rotation/recovery continuity and schema-1.1 IdP-assurance defaults are built; ordinary local users, separated production listeners, external identity, IdP step-up, break glass, sponsored-agent runtime, general configuration mutation and audit-delivery health remain unbuilt.
+This document is the canonical administration-console blueprint selected by ADR 0113. [Administration UX Task Catalog](ADMIN_UX_TASK_CATALOG.md) is the canonical operation/risk/agent-eligibility inventory, ADR 0117 defines future sponsored non-human administration, and [Production Identity and Privileged Access](PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md) governs ADRs 0127–0131 and 0154–0159. ADRs 0114–0126 cover the local evaluation lifecycle/personas and live status. Managed-local administrator activation/recovery, ordinary-user core provisioning/activation/reset, group-first authority, immutable proof and schema-1.1 IdP-assurance defaults are built; ordinary-user public browser composition, separated production listeners, external identity, IdP step-up, break glass, sponsored-agent runtime, general configuration mutation and audit-delivery health remain unbuilt.
 
 The current React dashboard remains read-only. The Go BFF now serves `/admin` and strict `GET /v1/administration/status`; B2A exposes only startup-safe closed state and explicitly marks unconnected live state unknown. Its `Policies` and `Audit` React navigation entries remain planned labels. Existing administrator APIs do not authorize a generic browser settings proxy.
 
@@ -98,7 +98,7 @@ No unauthenticated `/setup` route may make the requesting browser an administrat
 | LDAP/AD hosts/base DN/search templates/CA reference | Guarded metadata | Yes | Strict bounded metadata | LDAPS/StartTLS, referral closure, test-before-activate |
 | LDAP service bind password | No | Yes | External custody reference only | Least privilege + rotation |
 | Immutable subject/group-to-role mappings | Yes | Seed/recovery | Append-only versioned mapping | Step-up, separation, session revocation |
-| Managed-local users/admins | Yes through strict domain flows | Yes | Salted algorithm-labelled verifier | Baseline, throttling, no defaults/fallback |
+| Managed-local users/admins | Core built; browser flows separated by plane | Yes | Salted algorithm-labelled verifier | Baseline, one-use activation/reset, no defaults/fallback |
 | IdP assurance and recovery policy | Later | Seed/recovery | Versioned required assurance/freshness | Provider step-up and recovery governance |
 | Asset owners/directory mapping | Yes | Import/sync setup | Verified reference + provenance | Separate owner-directory authority |
 | Repository/CMDB/integration metadata | Yes | Seed | Bounded IDs/scopes + secret refs | Exact provider/scope allowlist |
@@ -245,7 +245,7 @@ The macOS/OpenLDAP/Samba/Windows Server/live-provider ladder and its exact claim
 6. `PQC-046B2B`: authoritative forced-RLS organization inventory and live dependency health readers.
 7. `PQC-043C2A1` (built): closed deployment/identity/bootstrap/assurance and derived-route contract; no production runtime.
 8. `PQC-043C2A2/A3`: production-managed local identity plus staged proof/activation.
-9. `PQC-043C2A2D`: ordinary managed-local user creation, one-use activation/reset and public login.
+9. `PQC-043C2A2D1` (built core/PostgreSQL): ordinary managed-local user invitation, activation, revoke/reissue and reset/session revocation; D2 public browser composition remains.
 10. `PQC-043C2B/C`: production OIDC/SAML and LDAP/Active Directory adapters.
 11. `PQC-046C`: identity-provider and immutable subject/group-role mapping administration.
 12. `PQC-043C3`: IdP assurance/freshness validation and reauthentication orchestration without authenticator custody.

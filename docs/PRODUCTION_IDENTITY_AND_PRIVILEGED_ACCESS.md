@@ -2,7 +2,7 @@
 
 ## Purpose and status
 
-This is the canonical design authority for production human identity and privileged administration. ADRs 0127–0131 and 0154–0158 fix the decisions. Sources through 0.89.0 build the schema-1.1 closed profile/bootstrap vocabulary, production-managed local account/recovery components, group-first administrator authority, immutable staged proof, atomic activation/bootstrap consumption, disposable private-browser activation/rotation/recovery evidence and IdP-owned assurance defaults. No approved production bootstrap custody/listener, external provider adapter, ordinary-user managed-local browser lifecycle or break-glass runtime is implemented.
+This is the canonical design authority for production human identity and privileged administration. ADRs 0127–0131 and 0154–0159 fix the decisions. Sources through 0.90.0 build the schema-1.1 profile/bootstrap vocabulary, managed-local administrator activation/recovery, governed ordinary-user invitation/activation/reset, group-first authority, immutable proof, disposable private-browser evidence and IdP-owned assurance defaults. No approved production bootstrap/user listener, external provider adapter, ordinary-user browser composition or break-glass runtime is implemented.
 
 ## Independent configuration axes
 
@@ -97,7 +97,7 @@ Before activation, a short-lived proof set must contain provider-configuration, 
 
 ## Production-managed local identity
 
-Organizations without external identity infrastructure may select `local_managed_v1` for users and administrators. ADRs 0132–0137 build separate password, named account, throttle, session-version, lifecycle, governed recovery, runtime and audit components. ADRs 0154–0158 add group-first administrator authority, immutable proof, atomic activation, disposable private-browser continuity and baseline-only assurance. Password and capability bodies never enter configuration, storage, logs or audit. Ordinary users require future private-admin provisioning and public-plane activation/reset/login composition. Approved listener/gateway and bootstrap creation/delivery/destruction remain required before production use.
+Organizations without external identity infrastructure may select `local_managed_v1` for users and administrators. ADRs 0132–0137 build separate password, named account, throttle, session-version, lifecycle, governed recovery, runtime and audit components. ADRs 0154–0159 add group-first administrator authority, immutable proof, atomic activation, ordinary-user invitation/activation/reset, disposable private-browser continuity and baseline-only assurance. Password and capability bodies never enter configuration, storage, logs or audit. Ordinary users are created by current private administrators with bounded ordinary roles; no account/verifier exists before one-use password completion; invitation revoke/reissue and governed reset/session revocation are built at the core/PostgreSQL boundary. Public-plane browser composition and protected delivery remain next.
 
 Password-only production is allowed under `baseline` and shown as lower assurance/non-phishing-resistant. It ships no default account/password and has no public self-registration. Authorized private administrators create local accounts; one-use protected flows establish/reset passwords without email or security questions in the initial profile. Organizations requiring MFA select an assurance-capable IdP/broker. Local-to-external migration stages/proves/activates the external provider, revokes local sessions and disables local login for that plane; no outage fallback exists.
 
@@ -143,7 +143,8 @@ Emergency initiation, approvals, login, every operation/denial, identity proof, 
 - `PQC-043C2A3C`: built atomic managed-local activation, bootstrap consumption and derived setup-route closure.
 - `PQC-043C2A3D`: locally qualified disposable private-browser activation/replay, restart closure, administrator rotation and peer recovery.
 - `PQC-043C2A1B`: schema-1.1 approved provider/provisioning/migration defaults and IdP-owned assurance contract.
-- `PQC-043C2A2D1`: next, governed ordinary managed-local user provisioning and one-use activation/reset.
+- `PQC-043C2A2D1`: built ordinary-user private-admin invitation, atomic activation, revoke/reissue and governed reset/session revocation.
+- `PQC-043C2A2D2`: next, strict public-plane activation/login/session/logout composition.
 - `PQC-043C2B1`: next, closed OIDC/SAML-brokered proof producer and disposable OIDC baseline.
 - `PQC-043C2A2`: production-managed local identity.
 - `PQC-043C2B`: OIDC and SAML-brokered production federation.
