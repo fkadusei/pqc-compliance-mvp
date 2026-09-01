@@ -165,6 +165,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V120.html",
 		"docs/CURRENT_ARCHITECTURE_V121.html",
 		"docs/CURRENT_ARCHITECTURE_V122.html",
+		"docs/CURRENT_ARCHITECTURE_V123.html",
 		"docs/PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md",
 		"docs/ADMINISTRATION_ARCHITECTURE.md",
 		"docs/ADMIN_UX_TASK_CATALOG.md",
@@ -446,8 +447,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-043C2A3C` builds",
-		"**Immediate next slice:** build `PQC-043C2A3D`",
+		"**Current development edge:** `PQC-043C2A3D` locally qualifies",
+		"**Immediate next slice:** build `PQC-043C2B1`",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
@@ -456,9 +457,10 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	openAPI := readFile(t, root, "docs/openapi/dashboard-bff.openapi.json")
 	requireText(t, "docs/openapi/dashboard-bff.openapi.json", openAPI, `"version": "`+version+`"`)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V122.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V122.html", architecture,
-		"PQCScan Current Architecture V122", "PQC-043C2A3C", "private-browser activation",
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V123.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V123.html", architecture,
+		"PQCScan Current Architecture V123", "PQC-043C2A3D", "Private activation data flow",
+		"Installer custody", "Administrator rotation", "Governed recovery", "Not production qualified",
 		"Architecture colors show implementation maturity only",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
@@ -531,7 +533,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V122.html",
+			"CURRENT_ARCHITECTURE_V123.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -1178,8 +1180,8 @@ func TestProductionIdentityPrivilegedAccessBootstrapAndBreakGlassGovernance(t *t
 	requireText(t, "production identity governance ADRs", adrs, "privileged mutation handlers", "real identity proof",
 		"External infrastructure is optional", "lower-assurance/non-phishing-resistant", "dual control", "No production emergency principal")
 	status := readFile(t, root, "docs/STATUS.md")
-	requireText(t, "production identity governance status", status, "staged group authority and managed-local proof receipts are built",
-		"Bootstrap custody/activation", "PQC-043C2A1", "evaluation password adapter remains separate and unavailable to production")
+	requireText(t, "production identity governance status", status, "group/proof/activation state and disposable private-browser continuity",
+		"Approved bootstrap custody/listener", "PQC-043C2A1", "evaluation password adapter remains separate and unavailable to production")
 }
 
 func TestGroupFirstProductionAdministratorAuthorityGovernance(t *testing.T) {
@@ -1273,6 +1275,33 @@ func TestAtomicManagedLocalProductionActivationGovernance(t *testing.T) {
 	adr := readFile(t, root, "docs/adr/0156-atomic-managed-local-production-activation.md")
 	requireText(t, "identity activation ADR", adr, "one lifetime installer bootstrap authority", "all-or-none",
 		"Additional group members remain STAGED", "No production listener exists", "Restarts cannot reopen setup")
+}
+
+func TestPrivateBrowserProductionActivationGovernance(t *testing.T) {
+	root := repositoryRoot(t)
+	contract := readFile(t, root, "internal/identityactivation/activation.go")
+	requireText(t, "private activation authority", contract, "PrivateBrowserAuthority", "Bind",
+		"The browser supplies only the installer", "ValidatePrivateBrowserAuthority")
+	handler := readFile(t, root, "internal/webbff/production_identity_activation_handler.go")
+	requireText(t, "private activation handler", handler, "ProductionIdentityActivationPath",
+		`/setup/production-identity/activate`, `activation_token`, "application/x-www-form-urlencoded",
+		"Sec-Fetch-Site", "same-origin", "maximumLocalFormBytes", "StatusNoContent", "result.Replayed")
+	runtime := readFile(t, root, "internal/identityactivationruntime/composition.go")
+	requireText(t, "private activation runtime", runtime, "requireSetupRoute", "RouteSetup", "Bind",
+		"ActivateProductionIdentity", "process mutex", "PostgreSQL remains the cross-process")
+	tests := readFile(t, root, "internal/identityactivationruntime/composition_integration_test.go") +
+		readFile(t, root, "internal/webbff/production_identity_activation_browser_integration_test.go") +
+		readFile(t, root, "web/tooling/qualify-production-activation.mjs")
+	requireText(t, "private activation qualification", tests, "PrivateActivationRotationAndRecoveryLifecycle",
+		"wrong bootstrap", "stale proof", "concurrent activation", "restart reopened", "installer became account",
+		"rotate-primary-out", "remove-final-recovery", "recovery capability remained", "old primary password survived",
+		`"activation":204`, `"replay":401`, "publicDenied")
+	adr := readFile(t, root, "docs/adr/0157-private-browser-production-activation-qualification.md")
+	requireText(t, "private activation ADR", adr, "only form field is `activation_token`", "never echoed",
+		"Real Chrome", "installer is not an account/runtime dependency", "not production qualified")
+	makefile := readFile(t, root, "Makefile")
+	requireText(t, "private activation gates", makefile, "test-production-activation-browser",
+		"PrivateActivationRotationAndRecoveryLifecycle")
 }
 
 func TestClosedProductionIdentityProfileContract(t *testing.T) {

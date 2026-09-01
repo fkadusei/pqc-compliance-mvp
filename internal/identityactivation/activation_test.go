@@ -1,6 +1,7 @@
 package identityactivation
 
 import (
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -39,6 +40,30 @@ func TestBootstrapAndActivationContractsAreClosed(t *testing.T) {
 		BootstrapVersion: 2, ActivatedAt: request.RequestedAt}
 	if ValidateResult(result) != nil {
 		t.Fatal("valid activation result rejected")
+	}
+}
+
+func TestPrivateBrowserAuthorityBindsOnlyCapabilityAndTime(t *testing.T) {
+	authority := PrivateBrowserAuthority{SchemaVersion: SchemaVersion, RequestID: "activate-browser-v1",
+		OrganizationID: "org-001", BootstrapID: "bootstrap-v1", ExpectedBootstrapVersion: 1,
+		Proof: validExpectation()}
+	capability, _, _ := webaccess.IssueCorrelation(webaccess.PurposeLocalActivation)
+	at := time.Date(2026, 8, 31, 15, 4, 5, 0, time.UTC)
+	request, err := authority.Bind(capability, at)
+	if err != nil || request.OrganizationID != authority.OrganizationID || request.Proof != authority.Proof ||
+		request.Capability.Reveal() != capability.Reveal() || !request.RequestedAt.Equal(at) {
+		t.Fatalf("request=%+v error=%v", request, err)
+	}
+	changed := authority
+	changed.Proof.OrganizationID = "other-org"
+	if _, err := changed.Bind(capability, at); !errors.Is(err, ErrInvalidContract) {
+		t.Fatalf("substituted authority error=%v", err)
+	}
+	if _, err := authority.Bind(webaccess.OpaqueValue{}, at); !errors.Is(err, ErrInvalidContract) {
+		t.Fatalf("missing capability error=%v", err)
+	}
+	if _, err := authority.Bind(capability, at.In(time.FixedZone("other", 3600))); !errors.Is(err, ErrInvalidContract) {
+		t.Fatalf("non-canonical time error=%v", err)
 	}
 }
 

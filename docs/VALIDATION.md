@@ -1,5 +1,20 @@
 # Validation Record
 
+## Version 0.88.0 private-browser activation, rotation and recovery — 2026-08-31
+
+`PQC-043C2A3D` and ADR 0157 add an exact private POST-only production activation handler and no-listener composition. The browser supplies only the one-use installer capability; tenant, profile, proof, group, accounts, assurance, versions and execution time remain server-governed. The boundary requires private HTTPS Origin, same-origin fetch metadata when present, exact form media, one non-empty field, no query, a 4-KiB ceiling and bounded concurrency. It returns empty `204` only for first success and never echoes or persists the capability.
+
+Passed evidence:
+
+- `make test-production-activation-browser` used the installed real Chrome binary against disposable self-signed private TLS. Exact form submission returned `204`, a second native form submission returned `401`, and the separate public listener returned `404`. The harness explicitly uses `Referrer-Policy: same-origin`; an initial `no-referrer` harness attempt correctly produced browser `Origin: null` and was rejected before the final passing run.
+- `make postgres-migrate` reported migrations current. The complete serial `make postgres-test` suite passed, including `TestPrivateActivationRotationAndRecoveryLifecycle`, `TestPostgresAtomicIdentityActivation`, the existing recovery restart lifecycle, control-plane/web lifecycles and forced-RLS regressions. The new lifecycle denied wrong/stale authority, produced one success under concurrent submit, refused setup composition after activation, confirmed no installer account, authenticated both group-derived administrators, removed/restored one peer while denying final-member removal, reconstructed recovery between begin/completion, deleted the handoff and accepted only the new password.
+- `make test-local` passed frontend generation/type/unit/boundary/build/Storybook/production-dependency audit plus every ordinary Go package and focused credential/worker suites.
+- `make test-governance` passed after synchronizing charter, status, HLD, LLD, threat model, traceability, TODO, roadmap, changelog, ADR 0157 and Current Architecture V123.
+- Race-enabled affected-package tests passed for identity activation, activation runtime, production managed-local identity and the BFF.
+- Windows AMD64/ARM64 `make test-platform-builds`, `go vet ./...`, `go mod tidy -diff`, `make build`, source version output and `git diff --check` passed.
+
+The claim is **locally qualified** against disposable PostgreSQL and one installed Chrome browser. No external identity/MFA provider, live customer data, approved installer custody, released listener, gateway/mTLS private reachability, multi-node HA/load/clock behavior, supported-browser breadth or production qualification was exercised.
+
 ## Version 0.87.0 atomic managed-local production activation — 2026-08-31
 
 `PQC-043C2A3C`, ADR 0156 and migrations 055–056 add one lifetime purpose-labelled bootstrap digest and one immutable activation receipt. The focused PostgreSQL lifecycle provisions/replays bootstrap, denies replacement, stages three numeric-identifier accounts, group/config/proof, rejects expired proof and wrong capability, proves partial configuration/bootstrap direct updates roll back, then issues two concurrent exact activations as one commit plus one replay. The latest config/group and only primary/recovery accounts activate; lifecycle/principal/group/bootstrap versions advance; the third account remains STAGED; setup route authority becomes admin read/mutation; both proven logins derive organization-admin from group rather than stored roles; changed/second activation and bootstrap reprovision fail. Receipt/audit exclude the bootstrap body and secret canaries.

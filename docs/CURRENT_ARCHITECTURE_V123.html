@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PQCScan Current Architecture V123</title>
+  <style>
+    :root{color-scheme:dark;background:#07111f;color:#e8eef8;font-family:Inter,system-ui,sans-serif}body{max-width:1200px;margin:auto;padding:32px}h1{margin-bottom:4px}.sub,.small{color:#a8b7cc}.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.legend{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:22px 0}.box{background:#101d30;border:3px solid #94a3b8;border-radius:14px;padding:15px;box-shadow:0 14px 28px #0005}.built{border-color:#22c55e}.evaluation{border-color:#fbbf24}.planned{border-color:#94a3b8}.note{margin:20px 0;padding:14px 18px;background:#0d1b2e;border-left:5px solid #38bdf8;border-radius:8px}.warn{border-left-color:#fbbf24}code{color:#93c5fd}@media(max-width:900px){.grid,.legend{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <h1>PQCScan Current Architecture V123</h1>
+  <p class="sub">Private-browser production activation, rotation and recovery qualification · source 0.88.0</p>
+  <h2>Architecture status legend</h2>
+  <div class="legend">
+    <div class="box built"><strong>Green border:</strong><br>built and repository-tested</div>
+    <div class="box evaluation"><strong>Yellow border:</strong><br>locally qualified or evaluation-only boundary</div>
+    <div class="box planned"><strong>Gray border:</strong><br>planned or next development work</div>
+  </div>
+  <p class="note">Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture. Architecture colors show implementation maturity only.</p>
+
+  <h2>Private activation data flow</h2>
+  <div class="grid">
+    <div class="box evaluation"><strong>Installer custody</strong><p>The one-use opaque activation value is entered on a private HTTPS page. Its body remains outside PostgreSQL, audit and responses.</p></div>
+    <div class="box built"><strong>Strict browser boundary</strong><p><code>POST /setup/production-identity/activate</code> accepts only the capability under exact Origin, media, field and size controls.</p></div>
+    <div class="box built"><strong>Server authority</strong><p>Tenant, proof, profile, group, two administrators, assurance, versions and time are supplied by governed server state, never the form.</p></div>
+    <div class="box built"><strong>Atomic persistence</strong><p>PostgreSQL revalidates and activates all state or none, consumes bootstrap and records one immutable safe receipt.</p></div>
+  </div>
+
+  <h2>Closure and continuity</h2>
+  <div class="grid">
+    <div class="box built"><strong>Setup closure</strong><p>First success returns empty 204. Replay is denied, and process reconstruction cannot register setup after activation.</p></div>
+    <div class="box built"><strong>Installer departure</strong><p>The installer is not a user or runtime dependency. Primary and recovery administrators authenticate from active group authority.</p></div>
+    <div class="box built"><strong>Administrator rotation</strong><p>A current peer can remove and restore membership; revocation advances and final-member removal remains denied.</p></div>
+    <div class="box built"><strong>Governed recovery</strong><p>The active peer initiates private recovery; graph restart succeeds, the handoff is deleted and the old password is rejected.</p></div>
+  </div>
+
+  <h2>Qualification boundary</h2>
+  <div class="legend">
+    <div class="box built"><strong>Adversarial evidence</strong><p>Wrong/stale/substituted authority, concurrent submit, replay, public route and secret persistence all close.</p></div>
+    <div class="box evaluation"><strong>Locally qualified</strong><p>Real Chrome plus disposable PostgreSQL and self-signed private TLS; no customer or production infrastructure.</p></div>
+    <div class="box planned"><strong>Still planned</strong><p>Released listener/gateway packaging, approved bootstrap custody, external identity/MFA and production qualification.</p></div>
+  </div>
+  <p class="note warn"><strong>Not production qualified:</strong> this slice proves the application boundary locally. Customer network reachability, trusted gateway or mTLS, installer operations, HA, supported browsers and independent live evidence remain separate work.</p>
+  <p class="small">Current edge: <code>PQC-043C2A3D</code>. Next: <code>PQC-043C2B1</code> closed OIDC/SAML-brokered proof-producer contract and disposable OIDC baseline.</p>
+</body>
+</html>
