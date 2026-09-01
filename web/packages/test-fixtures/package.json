@@ -1,13 +1,13 @@
 {
   "name": "@pqcscan/test-fixtures",
-  "version": "0.91.0",
+  "version": "0.92.0",
   "private": true,
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@pqcscan/api-client": "0.91.0",
-    "@pqcscan/frontend-policy": "0.91.0"
+    "@pqcscan/api-client": "0.92.0",
+    "@pqcscan/frontend-policy": "0.92.0"
   }
 }

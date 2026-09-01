@@ -2,7 +2,7 @@
 
 ## Purpose and status
 
-This is the canonical design authority for production human identity and privileged administration. ADRs 0127–0131 and 0154–0160 fix the decisions. Sources through 0.91.0 build the schema-1.1 profile/bootstrap vocabulary, managed-local administrator activation/recovery, governed ordinary-user invitation/activation/reset plus locally exercised public login/session/logout, group-first authority, immutable proof, disposable browser evidence and IdP-owned assurance defaults. No approved production bootstrap/user listener, external provider adapter, protected invitation delivery or break-glass runtime is implemented.
+This is the canonical design authority for production human identity and privileged administration. ADRs 0127–0131 and 0154–0161 fix the decisions. Sources through 0.92.0 build the schema-1.1 profile/bootstrap vocabulary, managed-local administrator/public-user lifecycles, group-first authority, immutable managed-local proof, a provider-neutral federated five-fact proof and disposable OIDC evidence under IdP-owned assurance defaults. No durable external proof/activation, SAML broker, approved production bootstrap/user listener, external client/token custody, protected invitation delivery or break-glass runtime is implemented.
 
 ## Independent configuration axes
 
@@ -146,7 +146,9 @@ Emergency initiation, approvals, login, every operation/denial, identity proof, 
 - `PQC-043C2A2D1`: built ordinary-user private-admin invitation, atomic activation, revoke/reissue and governed reset/session revocation.
 - `PQC-043C2A2D2`: locally exercised strict public-plane activation/login/session/logout with distinct user cookies and no administrator handlers.
 - `PQC-043C2A2D3`: planned protected delivery plus remaining public password-change and governed recovery-completion ceremonies.
-- `PQC-043C2B1`: next, closed OIDC/SAML-brokered proof producer and disposable OIDC baseline.
+- `PQC-043C2B1`: built federated proof contract and locally exercised evaluation-only disposable OIDC baseline.
+- `PQC-043C2B2`: next, disposable SAML 2.0-to-OIDC broker baseline.
+- `PQC-043C2B3/B4`: planned durable proof/activation, production custody/session and live-provider qualification.
 - `PQC-043C2A2`: production-managed local identity.
 - `PQC-043C2B`: OIDC and SAML-brokered production federation.
 - `PQC-043C2C`: LDAP and Active Directory.

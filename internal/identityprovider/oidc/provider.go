@@ -4,8 +4,11 @@
 package oidc
 
 import (
+	"bytes"
 	"context"
 	"crypto/subtle"
+	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -16,11 +19,15 @@ import (
 	"time"
 
 	coreoidc "github.com/coreos/go-oidc/v3/oidc"
+	"github.com/example/pqcscan/internal/federatedproof"
+	"github.com/example/pqcscan/internal/identityprofile"
 	"github.com/example/pqcscan/internal/webaccess"
 	"golang.org/x/oauth2"
 )
 
 const AdapterName = "evaluation-oidc-code-pkce"
+
+const maximumJWTClaimDepth = 64
 
 type Config struct {
 	Name                       string
@@ -96,6 +103,13 @@ func (provider *Provider) Descriptor() webaccess.IdentityProviderDescriptor {
 	return provider.descriptor
 }
 
+func (provider *Provider) ProofClientID() string {
+	if provider == nil {
+		return ""
+	}
+	return provider.config.ClientID
+}
+
 func (provider *Provider) Begin(_ context.Context, intent webaccess.AuthenticationIntent) (webaccess.AuthorizationPlan, error) {
 	if webaccess.ValidateAuthenticationIntent(intent) != nil || intent.ProviderID != provider.descriptor.Name {
 		return webaccess.AuthorizationPlan{}, webaccess.ErrInvalidContract
@@ -113,58 +127,112 @@ func (provider *Provider) Begin(_ context.Context, intent webaccess.Authenticati
 }
 
 func (provider *Provider) Complete(ctx context.Context, intent webaccess.AuthenticationIntent, callback webaccess.AuthenticationCallback) (webaccess.AuthenticationResult, error) {
+	result, _, err := provider.completeVerified(ctx, intent, callback)
+	return result, err
+}
+
+func (provider *Provider) CompleteProof(ctx context.Context, intent webaccess.AuthenticationIntent,
+	callback webaccess.AuthenticationCallback, groupClaim string) (federatedproof.Assertion, error) {
+	if federatedproof.ValidateGroupClaimName(groupClaim) != nil {
+		return federatedproof.Assertion{}, webaccess.ErrUnauthenticated
+	}
+	result, idToken, err := provider.completeVerified(ctx, intent, callback)
+	if err != nil || idToken == nil || result.Identity.Protocol != webaccess.ProtocolOIDC ||
+		result.Identity.ProviderID != provider.descriptor.Name || result.Identity.Issuer != provider.config.Issuer {
+		return federatedproof.Assertion{}, webaccess.ErrUnauthenticated
+	}
+	var fixed struct {
+		ACR      string   `json:"acr"`
+		AMR      []string `json:"amr"`
+		AuthTime int64    `json:"auth_time"`
+	}
+	var claims map[string]json.RawMessage
+	if idToken.Claims(&fixed) != nil || idToken.Claims(&claims) != nil || fixed.ACR == "" ||
+		len(fixed.AMR) == 0 || fixed.AuthTime <= 0 {
+		return federatedproof.Assertion{}, webaccess.ErrUnauthenticated
+	}
+	rawGroups, found := claims[groupClaim]
+	if !found {
+		return federatedproof.Assertion{}, webaccess.ErrUnauthenticated
+	}
+	var groups []string
+	if json.Unmarshal(rawGroups, &groups) != nil {
+		return federatedproof.Assertion{}, webaccess.ErrUnauthenticated
+	}
+	sort.Strings(groups)
+	sort.Strings(fixed.AMR)
+	authenticatedAt := time.Unix(fixed.AuthTime, 0).UTC()
+	if authenticatedAt.After(result.Identity.AuthenticatedAt) || authenticatedAt.After(provider.now().UTC()) {
+		return federatedproof.Assertion{}, webaccess.ErrUnauthenticated
+	}
+	assertion := federatedproof.Assertion{SchemaVersion: federatedproof.SchemaVersion,
+		ProviderID: provider.descriptor.Name, IdentityProfile: identityprofile.IdentityOIDC,
+		Issuer: provider.config.Issuer, Subject: result.Identity.Subject.Reveal(), Groups: groups,
+		ACR: fixed.ACR, AMR: fixed.AMR, AuthenticatedAt: authenticatedAt,
+		Strength: result.Identity.Strength}
+	if federatedproof.ValidateAssertion(assertion) != nil {
+		return federatedproof.Assertion{}, webaccess.ErrUnauthenticated
+	}
+	return assertion.DefensiveCopy(), nil
+}
+
+func (provider *Provider) completeVerified(ctx context.Context, intent webaccess.AuthenticationIntent,
+	callback webaccess.AuthenticationCallback) (webaccess.AuthenticationResult, *coreoidc.IDToken, error) {
 	if webaccess.ValidateCallbackForProvider(provider.descriptor, intent, callback) != nil {
-		return webaccess.AuthenticationResult{}, webaccess.ErrUnauthenticated
+		return webaccess.AuthenticationResult{}, nil, webaccess.ErrUnauthenticated
 	}
 	exchangeContext := coreoidc.ClientContext(ctx, provider.client)
 	token, err := provider.oauth.Exchange(exchangeContext, callback.Payload.Reveal(), oauth2.VerifierOption(intent.CodeVerifier.Reveal()))
 	if err != nil {
-		return webaccess.AuthenticationResult{}, webaccess.ErrUnauthenticated
+		return webaccess.AuthenticationResult{}, nil, webaccess.ErrUnauthenticated
 	}
 	rawIDToken, ok := token.Extra("id_token").(string)
 	if !ok || rawIDToken == "" {
-		return webaccess.AuthenticationResult{}, webaccess.ErrUnauthenticated
+		return webaccess.AuthenticationResult{}, nil, webaccess.ErrUnauthenticated
+	}
+	if validateUniqueJWTClaims(rawIDToken) != nil {
+		return webaccess.AuthenticationResult{}, nil, webaccess.ErrUnauthenticated
 	}
 	idToken, err := provider.verifier.Verify(exchangeContext, rawIDToken)
 	if err != nil || subtle.ConstantTimeCompare([]byte(idToken.Nonce), []byte(intent.Nonce.Reveal())) != 1 || idToken.Issuer != provider.config.Issuer {
-		return webaccess.AuthenticationResult{}, webaccess.ErrUnauthenticated
+		return webaccess.AuthenticationResult{}, nil, webaccess.ErrUnauthenticated
 	}
 	if idToken.AccessTokenHash != "" && idToken.VerifyAccessToken(token.AccessToken) != nil {
-		return webaccess.AuthenticationResult{}, webaccess.ErrUnauthenticated
+		return webaccess.AuthenticationResult{}, nil, webaccess.ErrUnauthenticated
 	}
 	if token.AccessToken == "" || !strings.EqualFold(token.TokenType, "Bearer") || token.Expiry.IsZero() {
-		return webaccess.AuthenticationResult{}, webaccess.ErrUnauthenticated
+		return webaccess.AuthenticationResult{}, nil, webaccess.ErrUnauthenticated
 	}
 	access, err := webaccess.NewSensitiveValue(token.AccessToken)
 	if err != nil {
-		return webaccess.AuthenticationResult{}, webaccess.ErrUnauthenticated
+		return webaccess.AuthenticationResult{}, nil, webaccess.ErrUnauthenticated
 	}
 	var refresh webaccess.SensitiveValue
 	if token.RefreshToken != "" {
 		refresh, err = webaccess.NewSensitiveValue(token.RefreshToken)
 		if err != nil {
-			return webaccess.AuthenticationResult{}, webaccess.ErrUnauthenticated
+			return webaccess.AuthenticationResult{}, nil, webaccess.ErrUnauthenticated
 		}
 	}
 	subject, err := webaccess.NewSensitiveValue(idToken.Subject)
 	if err != nil {
-		return webaccess.AuthenticationResult{}, webaccess.ErrUnauthenticated
+		return webaccess.AuthenticationResult{}, nil, webaccess.ErrUnauthenticated
 	}
 	var claims struct {
 		SessionID string `json:"sid"`
 	}
 	if err := idToken.Claims(&claims); err != nil {
-		return webaccess.AuthenticationResult{}, webaccess.ErrUnauthenticated
+		return webaccess.AuthenticationResult{}, nil, webaccess.ErrUnauthenticated
 	}
 	var providerSession *webaccess.CorrelationDigest
 	if claims.SessionID != "" {
 		value, valueErr := webaccess.NewSensitiveValue(claims.SessionID)
 		if valueErr != nil {
-			return webaccess.AuthenticationResult{}, webaccess.ErrUnauthenticated
+			return webaccess.AuthenticationResult{}, nil, webaccess.ErrUnauthenticated
 		}
 		digest, digestErr := webaccess.CorrelateSensitive(value, webaccess.PurposeProviderSession)
 		if digestErr != nil {
-			return webaccess.AuthenticationResult{}, webaccess.ErrUnauthenticated
+			return webaccess.AuthenticationResult{}, nil, webaccess.ErrUnauthenticated
 		}
 		providerSession = &digest
 	}
@@ -175,9 +243,9 @@ func (provider *Provider) Complete(ctx context.Context, intent webaccess.Authent
 		Tokens: webaccess.TokenBundle{AccessToken: access, RefreshToken: refresh, TokenType: "Bearer", Scopes: append([]string(nil), provider.config.Scopes...), ExpiresAt: token.Expiry.UTC().Truncate(time.Microsecond)},
 	}
 	if webaccess.ValidateAuthenticationResultForProvider(provider.descriptor, result) != nil {
-		return webaccess.AuthenticationResult{}, webaccess.ErrUnauthenticated
+		return webaccess.AuthenticationResult{}, nil, webaccess.ErrUnauthenticated
 	}
-	return result, nil
+	return result, idToken, nil
 }
 
 func (*Provider) Logout(context.Context, webaccess.ExternalIdentity, webaccess.CustodyReference) error {
@@ -242,6 +310,86 @@ func duplicates(values []string) bool {
 		}
 	}
 	return false
+}
+
+func validateUniqueJWTClaims(value string) error {
+	parts := strings.Split(value, ".")
+	if len(parts) != 3 || len(parts[1]) == 0 || len(parts[1]) > 512<<10 {
+		return webaccess.ErrUnauthenticated
+	}
+	body, err := base64.RawURLEncoding.DecodeString(parts[1])
+	if err != nil || len(body) == 0 || len(body) > 256<<10 {
+		zeroOIDCBytes(body)
+		return webaccess.ErrUnauthenticated
+	}
+	defer zeroOIDCBytes(body)
+	decoder := json.NewDecoder(bytes.NewReader(body))
+	decoder.UseNumber()
+	if consumeUniqueClaimValue(decoder, 0) != nil {
+		return webaccess.ErrUnauthenticated
+	}
+	if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
+		return webaccess.ErrUnauthenticated
+	}
+	return nil
+}
+
+func consumeUniqueClaimValue(decoder *json.Decoder, depth int) error {
+	if depth > maximumJWTClaimDepth {
+		return webaccess.ErrUnauthenticated
+	}
+	token, err := decoder.Token()
+	if err != nil {
+		return err
+	}
+	delimiter, ok := token.(json.Delim)
+	if !ok {
+		return nil
+	}
+	switch delimiter {
+	case '{':
+		seen := map[string]struct{}{}
+		for decoder.More() {
+			keyToken, err := decoder.Token()
+			if err != nil {
+				return err
+			}
+			key, ok := keyToken.(string)
+			if !ok {
+				return webaccess.ErrUnauthenticated
+			}
+			if _, duplicate := seen[key]; duplicate {
+				return webaccess.ErrUnauthenticated
+			}
+			seen[key] = struct{}{}
+			if err := consumeUniqueClaimValue(decoder, depth+1); err != nil {
+				return err
+			}
+		}
+		closing, err := decoder.Token()
+		if err != nil || closing != json.Delim('}') {
+			return webaccess.ErrUnauthenticated
+		}
+	case '[':
+		for decoder.More() {
+			if err := consumeUniqueClaimValue(decoder, depth+1); err != nil {
+				return err
+			}
+		}
+		closing, err := decoder.Token()
+		if err != nil || closing != json.Delim(']') {
+			return webaccess.ErrUnauthenticated
+		}
+	default:
+		return webaccess.ErrUnauthenticated
+	}
+	return nil
+}
+
+func zeroOIDCBytes(value []byte) {
+	for index := range value {
+		value[index] = 0
+	}
 }
 
 func validStrength(value webaccess.AuthenticationStrength) bool {
