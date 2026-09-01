@@ -2122,6 +2122,81 @@ func TestRepositorySkillsAreCompleteAndBounded(t *testing.T) {
 	}
 }
 
+func TestProductDocumentationFoundation(t *testing.T) {
+	root := repositoryRoot(t)
+	guides := []string{
+		"docs/DOCUMENTATION_HOME.md",
+		"docs/DOCUMENTATION_STANDARDS.md",
+		"docs/admin/ADMINISTRATOR_GUIDE.md",
+		"docs/admin/AUTHENTICATION_CONFIGURATION.md",
+		"docs/admin/DATABASE_OPERATIONS.md",
+		"docs/admin/KEY_MANAGEMENT_AND_KMS.md",
+		"docs/operator/OPERATIONS_GUIDE.md",
+		"docs/developer/DEVELOPER_GUIDE.md",
+		"docs/reference/CONFIGURATION_REFERENCE.md",
+	}
+	linkPattern := regexp.MustCompile(`\[[^]]+\]\(([^)]+)\)`)
+	for _, name := range guides {
+		contents := readFile(t, root, name)
+		requireText(t, name, contents,
+			"**Audience:**",
+			"**Applies to:**",
+			"**Status:**",
+			"**Last reviewed:**",
+		)
+		forbidText(t, name, contents,
+			"-----BEGIN PRIVATE KEY-----",
+			"gho_",
+			"sk-proj-",
+		)
+		for _, match := range linkPattern.FindAllStringSubmatch(contents, -1) {
+			target := match[1]
+			if strings.HasPrefix(target, "https://") || strings.HasPrefix(target, "http://") ||
+				strings.HasPrefix(target, "mailto:") || strings.HasPrefix(target, "#") {
+				continue
+			}
+			if index := strings.IndexByte(target, '#'); index >= 0 {
+				target = target[:index]
+			}
+			if target == "" {
+				continue
+			}
+			resolved := filepath.Clean(filepath.Join(filepath.Dir(filepath.Join(root, filepath.FromSlash(name))), filepath.FromSlash(target)))
+			if !strings.HasPrefix(resolved, root+string(filepath.Separator)) && resolved != root {
+				t.Errorf("%s link escapes repository: %s", name, match[1])
+				continue
+			}
+			if _, err := os.Stat(resolved); err != nil {
+				t.Errorf("%s has unresolved relative link %s: %v", name, match[1], err)
+			}
+		}
+	}
+
+	home := readFile(t, root, "docs/DOCUMENTATION_HOME.md")
+	requireText(t, "docs/DOCUMENTATION_HOME.md", home,
+		"Administrator guide", "Authentication configuration", "Database operations",
+		"Key management and KMS", "Operator guide", "Developer guide", "Configuration reference",
+		"Production qualification plan", "Never place passwords, bearer tokens",
+	)
+	standards := readFile(t, root, "docs/DOCUMENTATION_STANDARDS.md")
+	requireText(t, "docs/DOCUMENTATION_STANDARDS.md", standards,
+		"Audience guides summarize and link; they do not silently redefine contracts",
+		"PQCScan documentation is part of the product contract",
+		"production qualification is not inferred from local validation",
+	)
+	adr := readFile(t, root, "docs/adr/0162-product-documentation-information-architecture.md")
+	requireText(t, "ADR 0162", adr,
+		"Product documentation information architecture", "PQC-051A",
+		"adds no runtime", "Audience guides summarize but do not redefine contracts",
+	)
+	readme := readFile(t, root, "README.md")
+	requireText(t, "README.md", readme, "[PQCScan documentation home](docs/DOCUMENTATION_HOME.md)")
+	status := readFile(t, root, "docs/STATUS.md")
+	requireText(t, "docs/STATUS.md", status, "ADR 0162 establishes a role-based product documentation system")
+	traceability := readFile(t, root, "docs/TRACEABILITY.md")
+	requireText(t, "docs/TRACEABILITY.md", traceability, "Role-based product documentation and upkeep")
+}
+
 func TestCryptoAgilityDocumentationContract(t *testing.T) {
 	root := repositoryRoot(t)
 	contract := readFile(t, root, "docs/CRYPTO_AGILITY.md")

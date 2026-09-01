@@ -1,0 +1,82 @@
+# PQCScan documentation
+
+- **Audience:** evaluators, administrators, operators, security teams, developers, and auditors
+- **Applies to:** source `0.92.0`
+- **Status:** Built documentation; capability status varies by linked guide
+- **Last reviewed:** 2026-09-01
+
+This is the canonical entry point for PQCScan documentation. Start with the path that matches your role, then follow the links to detailed design, operations, or qualification material.
+
+> PQCScan uses precise status terms. **Built** does not mean **production qualified**. Review [Current project status](STATUS.md) before relying on a capability in production.
+
+## Choose your path
+
+| I want to… | Start here |
+|---|---|
+| Understand the product and its security model | [Project charter](PROJECT_CHARTER.md), [High-Level Design](HLD.md), and [Threat model](THREAT_MODEL.md) |
+| Evaluate or install PQCScan | [Administrator guide](admin/ADMINISTRATOR_GUIDE.md) |
+| Configure login and identity providers | [Authentication configuration](admin/AUTHENTICATION_CONFIGURATION.md) |
+| Operate PostgreSQL or plan production database controls | [Database operations](admin/DATABASE_OPERATIONS.md) |
+| Select or qualify KMS, HSM, or Vault custody | [Key management and KMS](admin/KEY_MANAGEMENT_AND_KMS.md) |
+| Run and monitor services | [Operator guide](operator/OPERATIONS_GUIDE.md) |
+| Build or extend PQCScan | [Developer guide](developer/DEVELOPER_GUIDE.md) |
+| Find configuration names and safe handling rules | [Configuration reference](reference/CONFIGURATION_REFERENCE.md) |
+| Integrate with product APIs | [Control-plane API](CONTROL_PLANE_API.md) and [dashboard BFF OpenAPI](openapi/dashboard-bff.openapi.json) |
+| Qualify a real production-representative environment | [Production qualification plan](PRODUCTION_QUALIFICATION_PLAN.md) |
+| See what exists now and what is next | [Status](STATUS.md), [TODOs](../TODOS.md), and [Roadmap](../ROADMAP.md) |
+
+## Product documentation map
+
+### Start, scan, and review
+
+- [README](../README.md): build the CLI, run repository and TLS scans, and understand report output.
+- [README setup and use](../README.md#setup-and-use): supported scan commands, evidence, coverage, and safety behavior.
+- [Report schema](schema/report.schema.json): normalized report and finding contract.
+- [CryptoDB rules](../internal/cryptodb/rules.json): deterministic rule data.
+- [Policy-profile schema](schema/policy-profile.schema.json) and [ADR 0035](adr/0035-immutable-organization-policy-profiles.md): current registration contract and limits.
+- [Scan comparison](SCAN_COMPARISON.md): local history and change interpretation.
+- [TLS network security](TLS_NETWORK_SECURITY.md): explicit endpoint authorization and SSRF controls.
+
+### Administer and operate
+
+- [Administrator guide](admin/ADMINISTRATOR_GUIDE.md): role-based setup and governance checklist.
+- [Authentication configuration](admin/AUTHENTICATION_CONFIGURATION.md): managed local, OIDC, SAML 2.0, LDAP, and Active Directory status and configuration model.
+- [Database operations](admin/DATABASE_OPERATIONS.md): SQLite versus PostgreSQL, migrations, RLS, backup, restore, and HA qualification.
+- [Key management and KMS](admin/KEY_MANAGEMENT_AND_KMS.md): custody use cases, supported adapters, rotation, and qualification.
+- [Operator guide](operator/OPERATIONS_GUIDE.md): service ownership, health, recovery, and incident workflow.
+- [Administration architecture](ADMINISTRATION_ARCHITECTURE.md) and [task catalog](ADMIN_UX_TASK_CATALOG.md): durable privileged-access design and task controls.
+- [Local web dashboard](LOCAL_WEB_DASHBOARD.md): protected evaluation launcher and manual browser testing.
+
+### Deploy and qualify
+
+- [Deployment architecture](DEPLOYMENT_ARCHITECTURE.md): SaaS, dedicated, BYOC, on-premises, air-gapped, and local profiles.
+- [Production architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html): visual system and trust-boundary overview.
+- [Current Architecture V127](CURRENT_ARCHITECTURE_V127.html): latest versioned implementation snapshot.
+- [Production qualification plan](PRODUCTION_QUALIFICATION_PLAN.md): required sequence and evidence rules.
+- [Qualification runbooks](qualification/): exact provider and platform test procedures.
+- [Helm deployment foundation](../deploy/helm/README.md): Kubernetes packaging status and controls.
+
+### Develop and govern
+
+- [Developer guide](developer/DEVELOPER_GUIDE.md): repository structure, build, tests, extension workflow, and security invariants.
+- [Low-Level Design](LLD.md): packages, contracts, schemas, persistence, and failure behavior.
+- [Traceability](TRACEABILITY.md): requirement-to-code-to-test-to-status map.
+- [Architecture Decision Records](adr/): durable technical and security decisions.
+- [Validation record](VALIDATION.md): evidence for completed slices.
+- [Documentation standards](DOCUMENTATION_STANDARDS.md): how documentation is structured, reviewed, and kept current.
+
+## Status and safety rules
+
+Every guide must distinguish:
+
+- **Built:** implemented with automated tests in this repository.
+- **Locally qualified:** exercised end to end in a controlled environment using production contracts.
+- **Evaluation only:** executable with development identity, custody, isolation, persistence, or deployment adapters.
+- **Production qualified:** exercised against an approved production-representative provider or platform with retained evidence and independent approval.
+- **Planned:** no complete executable path exists.
+
+Never place passwords, bearer tokens, OAuth credentials, private keys, recovery capabilities, or secret values in documentation, issue trackers, terminal transcripts, screenshots, or validation records. Use protected environment injection or approved secret-reference mechanisms described by the deployment guide.
+
+## Getting help and reporting documentation defects
+
+Documentation contradictions are defects. Preserve the safer behavior and report the conflicting pages, source version, deployment profile, and observed result. Do not attach secret-bearing configuration or raw customer evidence. Maintainers follow [Documentation standards](DOCUMENTATION_STANDARDS.md) and the [Project charter](PROJECT_CHARTER.md) to resolve drift in the same change as the affected behavior.

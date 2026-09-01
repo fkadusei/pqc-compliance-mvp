@@ -1,0 +1,94 @@
+# Configuration reference
+
+- **Audience:** administrators, operators, developers, and deployment engineers
+- **Applies to:** source `0.92.0`
+- **Status:** Built reference index; individual profiles vary in implementation and qualification status
+- **Last reviewed:** 2026-09-01
+
+## How to use this reference
+
+PQCScan configuration is deliberately split by component and authority. There is no universal configuration file. Start from a maintained example, validate it with the owning command, and supply secret values through approved runtime custody rather than adding unrecognized fields.
+
+Unknown fields, mixed profiles, relative paths where absolute protected paths are required, and unavailable secure adapters fail closed. Examples are non-secret templates; they are not production defaults.
+
+## Configuration ownership
+
+| Area | Authority | Primary references |
+|---|---|---|
+| CLI scan invocation | Authorized scanner operator | [README](../../README.md), [report schema](../schema/report.schema.json) |
+| API listener and credentials | Platform/deployment administrator | [Control-plane API](../CONTROL_PLANE_API.md) |
+| Web BFF, access plane, and identity | Platform installer plus organization identity governance | [Local web dashboard](../LOCAL_WEB_DASHBOARD.md), [Authentication configuration](../admin/AUTHENTICATION_CONFIGURATION.md) |
+| PostgreSQL DSNs and migrations | Database/platform administrator | [Database operations](../admin/DATABASE_OPERATIONS.md), [PostgreSQL development](../POSTGRES_DEVELOPMENT.md) |
+| Worker/collector/controller | Platform operator; target scope from authenticated governance | [Worker](../WORKER_OPERATIONS.md), [Collector](../COLLECTOR_OPERATIONS.md), [Controller](../DISCOVERY_CONTROLLER_OPERATIONS.md) |
+| Credential brokers | Platform security operator | [Credential broker operations](../CREDENTIAL_BROKER_OPERATIONS.md) |
+| KMS/Vault/PKI | Cryptographic custodian and platform operator | [Key management and KMS](../admin/KEY_MANAGEMENT_AND_KMS.md) |
+| Organization policy | Organization administrator through versioned policy contracts | [Policy-profile schema](../schema/policy-profile.schema.json), [ADR 0035](../adr/0035-immutable-organization-policy-profiles.md) |
+
+## Secret handling by category
+
+| Value | Allowed configuration form | Prohibited handling |
+|---|---|---|
+| PostgreSQL password/DSN | Protected process environment or approved runtime secret injection | Repository, browser config, logs, screenshots, command history in production |
+| OIDC client secret | Approved server-side custody/reference | Browser bundle, public config, audit, URL/query |
+| LDAP/AD bind credential | Approved deployment secret reference | Generic settings table, browser, logs |
+| GitHub App private key | External custodian/KMS import and non-exportable signer | PQCScan configuration, storage, logs, reports |
+| Webhook secret | External provider such as Vault; short memory use | Persistent PQCScan config or database value |
+| TLS/signing private keys | KMS/HSM/Vault/CSI or protected evaluation file adapter | Reports, evidence, audit, source repository |
+| Recovery capability | Bounded one-use protected handoff | Logs, database plaintext, browser URL, support ticket |
+
+PQCScan may store safe digests, public fingerprints, public keys/certificates, immutable provider handles, versions, and bounded metadata where the governing contract permits it.
+
+## Example configuration locations
+
+The repository contains maintained examples under `config/` and `configs/`. Notable examples include:
+
+- `configs/pqcscan-web.evaluation.example.json`
+- `configs/pqcscan-web.local-evaluation.example.json`
+- `config/controller.example.json`
+- `config/controller.mtls.example.json`
+- `config/worker.github.example.json`
+- `config/worker.github-broker-mtls.example.json`
+- `config/worker.aws-kms.example.json`
+- `config/worker.google-cloud-kms.example.json`
+- `config/credential-broker.worker-mtls.example.json`
+
+Copy an example into a protected location, preserve its schema/profile, replace only documented operator-owned values, and validate before startup. Do not invent fields for secrets or compatibility fallback.
+
+## Environment variables
+
+Environment variables are process-specific. The owning operations guide is authoritative. Common development names include:
+
+| Variable | Purpose | Safety |
+|---|---|---|
+| `PQC_POSTGRES_ADMIN_DSN` | Migration/administrative database connection | Administrative only; never use in application runtime |
+| `PQC_POSTGRES_APP_DSN` or test-specific app DSN | Restricted runtime/test connection | Bind to restricted role and exact environment |
+| `PQC_WEB_POSTGRES_DSN` | Web session/identity metadata persistence | Server-side protected environment only |
+| `PQC_WEB_OIDC_CLIENT_SECRET` | Evaluation OIDC confidential client secret | Server-side only; unused by local-password profile |
+| `PQC_WEB_CONTROL_PLANE_BEARER` | Evaluation organization control-plane authority | Evaluation only; protected and never browser-visible |
+| `PQC_WEB_PLATFORM_CONTROL_PLANE_BEARER` | Distinct evaluation tenant-free platform health authority | Must differ from organization bearer; evaluation only |
+
+Names may change as production secret-reference adapters are introduced. Do not treat this table as permission to use evaluation bearer or static-secret patterns in production.
+
+## Network configuration
+
+- Repository scanning is local and makes no implicit network calls.
+- TLS scanning requires an explicit endpoint and exact allow-host authorization.
+- Provider adapters use exact governed endpoints, redirect refusal where specified, and bounded transport.
+- Production user and administration listeners are separate; administration is private.
+- Database access is private and application-mediated.
+- Kubernetes egress begins default-deny and opens only exact approved provider destinations.
+
+See [TLS network security](../TLS_NETWORK_SECURITY.md), [Deployment architecture](../DEPLOYMENT_ARCHITECTURE.md), and component operations guides.
+
+## Validation and troubleshooting
+
+When startup rejects configuration:
+
+1. identify the owning component and selected profile;
+2. compare with the exact example and schema;
+3. confirm path permissions, file ownership, TLS trust, immutable handles, and role identity;
+4. confirm no evaluation adapter is selected in a production profile;
+5. check safe fixed error codes and protected diagnostics;
+6. never weaken validation or add fallback to make startup succeed.
+
+For a complete local evaluation environment, use [Local web dashboard](../LOCAL_WEB_DASHBOARD.md). For production, follow the [Operator guide](../operator/OPERATIONS_GUIDE.md) and [Production qualification plan](../PRODUCTION_QUALIFICATION_PLAN.md).
