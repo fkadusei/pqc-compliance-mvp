@@ -27,6 +27,7 @@
     {
       "if": {"properties": {"activation_state": {"enum": ["UNINITIALIZED", "INSTALLER_BOOTSTRAP"]}}},
       "then": {
+        "properties": {"deployment_profile": {"const": "production_admin"}},
         "not": {"anyOf": [
           {"required": ["primary_identity_profile"]},
           {"required": ["mfa_profile"]},
@@ -38,7 +39,18 @@
       }
     },
     {
-      "if": {"properties": {"deployment_profile": {"enum": ["production_user", "production_admin"]}, "activation_state": {"enum": ["IDENTITY_STAGED", "IDENTITY_PROVEN", "PRODUCTION_ACTIVE"]}}},
+      "if": {"properties": {"activation_state": {"enum": ["IDENTITY_STAGED", "IDENTITY_PROVEN"]}}},
+      "then": {
+        "properties": {
+          "deployment_profile": {"const": "production_admin"},
+          "primary_identity_profile": {"const": "local_managed_v1"},
+          "mfa_profile": {"const": "none"},
+          "assurance_policy": {"const": "baseline"}
+        }
+      }
+    },
+    {
+      "if": {"properties": {"deployment_profile": {"enum": ["production_user", "production_admin"]}, "activation_state": {"const": "PRODUCTION_ACTIVE"}}},
       "then": {"properties": {"primary_identity_profile": {"enum": ["local_managed_v1", "oidc_v1", "saml_brokered_v1", "ldap_v1", "active_directory_v1"]}}}
     },
     {

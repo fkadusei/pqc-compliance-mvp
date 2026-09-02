@@ -12,7 +12,7 @@ The catalog covers human administrators and future non-human administrative agen
 
 | Code | Persona | Authority boundary |
 |---|---|---|
-| `DEPLOY` | Deployment administrator | One installation; runtime, ingress, storage, identity-provider bootstrap, custody, backup and upgrade |
+| `DEPLOY` | Deployment administrator | One installation; runtime, ingress, storage, managed-local bootstrap, custody, backup and upgrade |
 | `ORG` | Organization administrator | One organization; governed identity, assets, integrations, scans, policies, evidence and notifications |
 | `IAM` | Identity administrator | One organization; users, groups, role mappings, sessions, MFA and recovery |
 | `SCAN` | Scan administrator | Approved assets, targets, schedules and operational scan actions |
@@ -104,11 +104,11 @@ The final-active-administrator invariant applies to every disable, removal, mapp
 | `ADM-IDP-002` | Create a bounded provider-metadata draft with opaque custody references | IAM, DEPLOY | R2 | PROPOSE | `PQC-046C` |
 | `ADM-IDP-003` | Test issuer, endpoint, CA, claim or directory mapping without activation | IAM, DEPLOY | R2 | EXECUTE | `PQC-046C` |
 | `ADM-IDP-004` | Preview affected subjects, mappings and sessions | IAM | R0 | OBSERVE | `PQC-046C` |
-| `ADM-IDP-005` | Activate or roll back one tested identity configuration | IAM, DEPLOY | R3 | PROPOSE | `PQC-046C` |
+| `ADM-IDP-005` | Atomically enable, cut over or explicitly roll back one tested identity configuration | IAM | R2 | PROPOSE | `PQC-043C2B3/046C` |
 | `ADM-IDP-006` | Rotate an opaque provider-secret or CA reference | DEPLOY | R3 | PROPOSE | `PQC-046C` |
 | `ADM-IDP-007` | Review group-to-role and directory-owner synchronization state | IAM, ORG | R0 | OBSERVE | `PQC-046C/047C1` |
 
-Configuration progresses through `DRAFT`, `VALIDATED`, `TESTED`, `APPROVED`, `ACTIVE` and `SUPERSEDED` or `ROLLED_BACK`. Provider outage never selects another profile. Passwords, assertions, bind secrets, tokens and private keys are not browser or agent task fields.
+Configuration progresses through `DRAFT`, `STAGED`, `TESTED`, `ACTIVE`, `DISABLED` or `REVOKED`. One current private administrator is sufficient for `ADM-IDP-002`–`005` by default; organization policy may elevate enablement/cutover to fresh assurance, a change window or additional approval. Test login creates no normal role/session. Provider outage never selects another profile, and rollback is an explicit mutation. Passwords, assertions, bind secrets, tokens and private keys are not browser or agent task fields.
 
 ## Assets and ownership
 

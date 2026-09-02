@@ -140,14 +140,33 @@ func ValidateContract(contract Contract) error {
 		return errors.New("identity profile: production selected evaluation activation")
 	}
 	if contract.Activation == ActivationUninitialized || contract.Activation == ActivationInstallerBootstrap {
-		if contract.PrimaryIdentity != "" || contract.MFA != "" || contract.Assurance != "" {
+		if contract.Deployment != DeploymentProductionAdmin || contract.PrimaryIdentity != "" || contract.MFA != "" || contract.Assurance != "" {
 			return errors.New("identity profile: bootstrap contains unproven identity selection")
 		}
 		return nil
 	}
-	if !knownProductionIdentity(contract.PrimaryIdentity) || !knownMFA(contract.MFA) || !knownAssurance(contract.Assurance) ||
-		assuranceCompatible(contract) != nil {
+	if contract.Activation == ActivationIdentityStaged || contract.Activation == ActivationIdentityProven {
+		if contract.Deployment != DeploymentProductionAdmin || contract.PrimaryIdentity != IdentityLocalManaged ||
+			contract.MFA != MFANone || contract.Assurance != AssuranceBaseline {
+			return errors.New("identity profile: bootstrap staging requires managed-local administration")
+		}
+		return nil
+	}
+	if ValidateProductionProviderProfile(contract.PrimaryIdentity, contract.MFA, contract.Assurance) != nil {
 		return errors.New("identity profile: invalid production identity selection")
+	}
+	return nil
+}
+
+// ValidateProductionProviderProfile validates a candidate provider combination
+// without granting bootstrap, activation, route, tenant, or session authority.
+// Existing private administrators use this seam when staging a later provider;
+// installation bootstrap remains managed-local and administration-only.
+func ValidateProductionProviderProfile(primary PrimaryIdentityProfile, mfa MFAProfile, assurance AssurancePolicy) error {
+	contract := Contract{PrimaryIdentity: primary, MFA: mfa, Assurance: assurance}
+	if !knownProductionIdentity(primary) || !knownMFA(mfa) || !knownAssurance(assurance) ||
+		assuranceCompatible(contract) != nil {
+		return errors.New("identity profile: invalid production provider profile")
 	}
 	return nil
 }

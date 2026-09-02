@@ -1,7 +1,7 @@
 # PQCScan administrator guide
 
 - **Audience:** organization administrators, platform administrators, installers, and security owners
-- **Applies to:** source `0.93.0`
+- **Applies to:** source `0.93.1`
 - **Status:** Built guide; linked capabilities have individual qualification status
 - **Last reviewed:** 2026-09-01
 
@@ -16,11 +16,12 @@ Administrators do not decide RED, YELLOW, GREEN, or GRAY. The deterministic, ver
 1. Read [Current status](../STATUS.md) and confirm that the required capability is built and appropriately qualified.
 2. Select a [deployment profile](../DEPLOYMENT_ARCHITECTURE.md): local evaluation, SaaS, dedicated, BYOC, on-premises, or air-gapped.
 3. Establish PostgreSQL and migration ownership using [Database operations](DATABASE_OPERATIONS.md).
-4. Select user and private-administration identity profiles using [Authentication configuration](AUTHENTICATION_CONFIGURATION.md).
-5. Select workload and signing custody using [Key management and KMS](KEY_MANAGEMENT_AND_KMS.md) and [Workload identity operations](../WORKLOAD_IDENTITY_OPERATIONS.md).
-6. Configure assets, owners, relationships, discovery schedules, and approved scan targets through authenticated governance state.
-7. Verify service health and recovery procedures using the [Operator guide](../operator/OPERATIONS_GUIDE.md).
-8. Before production use, execute the [Production qualification plan](../PRODUCTION_QUALIFICATION_PLAN.md) and applicable runbooks.
+4. Complete the private managed-local administration bootstrap. External identity is not an installation prerequisite.
+5. After activation, optionally add user or administration identity providers using [Authentication configuration](AUTHENTICATION_CONFIGURATION.md).
+6. Select workload and signing custody using [Key management and KMS](KEY_MANAGEMENT_AND_KMS.md) and [Workload identity operations](../WORKLOAD_IDENTITY_OPERATIONS.md).
+7. Configure assets, owners, relationships, discovery schedules, and approved scan targets through authenticated governance state.
+8. Verify service health and recovery procedures using the [Operator guide](../operator/OPERATIONS_GUIDE.md).
+9. Before production use, execute the [Production qualification plan](../PRODUCTION_QUALIFICATION_PLAN.md) and applicable runbooks.
 
 ## Administration planes
 
@@ -38,6 +39,8 @@ The public user process must not register privileged mutation handlers. Private 
 ### Identity and access
 
 - Choose one primary identity profile per user or administration plane.
+- Install with the managed-local administration baseline; configure external providers later from the private administration plane.
+- Require one current administrator by default for provider changes; apply step-up or additional approval only when organization policy selects it.
 - Map immutable provider subjects and stable group identifiers, never email or display name.
 - Keep MFA optional unless organization policy requires enhanced assurance; the configured IdP or broker performs MFA.
 - Use group-first administrator authority so the installer or one employee is not a permanent dependency.

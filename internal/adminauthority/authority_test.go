@@ -18,8 +18,14 @@ func TestGroupAuthorityContractsAreClosed(t *testing.T) {
 	external := local
 	external.Source = Source{Kind: SourceExternalProviderGroup, ProviderID: "oidc-main", ExternalGroupID: "immutable-group-42"}
 	external.InitialLocalAccountID, external.InitialLocalSubject = "", ""
-	if err := ValidateStageGroupRequest(external); err != nil {
-		t.Fatal(err)
+	if err := ValidateStageGroupRequest(external); err == nil {
+		t.Fatal("installer staged an external provider group")
+	}
+	externalGroup := Group{SchemaVersion: SchemaVersion, OrganizationID: local.OrganizationID, GroupID: BuiltInGroupID,
+		DisplayName: DefaultDisplayName, Source: external.Source, Role: webaccess.RoleOrganizationAdministrator,
+		State: GroupStaged, Version: 1, CreatedAt: now, UpdatedAt: now}
+	if err := ValidateGroup(externalGroup); err != nil {
+		t.Fatalf("later-provider group representation rejected: %v", err)
 	}
 
 	group := Group{SchemaVersion: SchemaVersion, OrganizationID: local.OrganizationID, GroupID: BuiltInGroupID,
@@ -75,19 +81,8 @@ func TestGroupAuthorityRejectsSubstitutionAndAmbiguity(t *testing.T) {
 	external := valid
 	external.Source = Source{Kind: SourceExternalProviderGroup, ProviderID: "oidc-main", ExternalGroupID: "immutable-group-42"}
 	external.InitialLocalAccountID, external.InitialLocalSubject = "", ""
-	for name, change := range map[string]func(*StageGroupRequest){
-		"missing external id":    func(value *StageGroupRequest) { value.Source.ExternalGroupID = "" },
-		"local provider":         func(value *StageGroupRequest) { value.Source.ProviderID = LocalProviderID },
-		"local member injection": func(value *StageGroupRequest) { value.InitialLocalAccountID = "admin-one" },
-		"external whitespace":    func(value *StageGroupRequest) { value.Source.ExternalGroupID = " immutable-group-42 " },
-	} {
-		t.Run(name, func(t *testing.T) {
-			candidate := external
-			change(&candidate)
-			if ValidateStageGroupRequest(candidate) == nil {
-				t.Fatal("invalid external group accepted")
-			}
-		})
+	if ValidateStageGroupRequest(external) == nil {
+		t.Fatal("external provider group accepted during installer bootstrap")
 	}
 }
 

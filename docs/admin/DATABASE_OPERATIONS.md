@@ -1,7 +1,7 @@
 # Database operations
 
 - **Audience:** database administrators, platform operators, installers, and developers
-- **Applies to:** source `0.93.0`
+- **Applies to:** source `0.93.1`
 - **Status:** PostgreSQL control-plane foundation built and locally qualified; production HA remains unqualified
 - **Last reviewed:** 2026-09-01
 

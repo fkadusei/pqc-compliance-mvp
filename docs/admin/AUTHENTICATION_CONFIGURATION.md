@@ -1,7 +1,7 @@
 # Authentication configuration
 
 - **Audience:** identity architects, PQCScan administrators, security engineers, and installers
-- **Applies to:** source `0.93.0`
+- **Applies to:** source `0.93.1`
 - **Status:** Managed-local, disposable OIDC and isolated evaluation SAML-broker foundations are built; production external providers remain unqualified as stated below
 - **Last reviewed:** 2026-09-01
 
@@ -10,6 +10,8 @@
 PQCScan supports independent user and private-administration access planes. Each plane selects exactly one primary authentication profile. The two planes may select different profiles. A configured provider never falls back automatically to another provider or to a local password if it becomes unavailable.
 
 Authentication proves identity. PQCScan separately derives organization, application role, resource scope, session validity, operation authority, and audit attribution from governed state.
+
+Installation requires no external identity provider. Private installation bootstrap establishes production-managed local administration only. After setup closes, a current private administrator may add OIDC, SAML 2.0, LDAP or Active Directory for either plane. Managed-local remains active until an explicit tested provider cutover.
 
 ## Provider matrix
 
@@ -33,14 +35,15 @@ Direct LDAP, Active Directory, and password-only profiles provide baseline assur
 
 Use this workflow for every provider:
 
-1. **Choose the access plane.** User and administration planes are configured independently.
-2. **Stage one provider.** Record the exact profile, provider name, protocol, endpoints, public trust, client identifier, immutable configuration version, and stable group mapping.
-3. **Reference secrets.** Keep client secrets and bind credentials in approved deployment custody. Browser settings and generic configuration must contain references only.
-4. **Test validation.** Prove exact issuer or directory identity, TLS trust, subject, group, assurance, freshness, denial behavior, and audit attribution in a controlled environment.
-5. **Stage administrator authority.** Map one exact governed administrator group. Email, username, domain, display name, wildcard, and regex matches cannot grant authority.
-6. **Activate atomically.** Production activation must consume bootstrap authority and enable the exact staged version all-or-nothing.
-7. **Verify failure behavior.** Provider outage, changed keys, stale assertions, revoked users, wrong groups, and wrong tenants must fail closed without fallback.
-8. **Retain evidence.** Use the relevant [identity qualification runbook](../qualification/OIDC_SAML_QUALIFICATION.md) or [LDAP/AD qualification runbook](../qualification/LDAP_ACTIVE_DIRECTORY.md).
+1. **Authenticate as a current private administrator.** Installer bootstrap is not accepted for provider configuration.
+2. **Choose the access plane.** User and administration planes are configured independently.
+3. **Create an inactive provider candidate.** Record the exact profile, provider name, protocol, endpoints, public trust, client identifier, immutable configuration version, and stable group mapping.
+4. **Reference secrets.** Keep client secrets and bind credentials in approved deployment custody. Browser settings and generic configuration must contain references only.
+5. **Test validation.** One exact successful test identity proves issuer or directory identity, TLS trust, subject, group, assurance, freshness, denial behavior, and audit attribution without creating a normal session or role.
+6. **Review mappings and policy.** Email, username, domain, display name, wildcard, and regex matches cannot grant authority. One administrator is sufficient by default; policy may require fresh assurance or additional approval.
+7. **Enable or cut over atomically.** Activate the exact tested version, update the one plane binding/routes, revoke incompatible sessions and audit all-or-none. This operation never consumes bootstrap or reopens setup.
+8. **Verify failure behavior.** Provider outage, changed keys, stale assertions, revoked users, wrong groups, and wrong tenants must fail closed without fallback.
+9. **Retain evidence.** Use the relevant [identity qualification runbook](../qualification/OIDC_SAML_QUALIFICATION.md) or [LDAP/AD qualification runbook](../qualification/LDAP_ACTIVE_DIRECTORY.md).
 
 ## OIDC configuration requirements
 
@@ -58,7 +61,7 @@ enterprise SAML 2.0 IdP -> approved broker/SP -> pinned OIDC -> PQCScan
 
 The evaluation broker validates signed SAML 2.0 responses and emits the same exact federated facts expected by PQCScan through a one-use OIDC-facing broker-code contract. It pins one IdP entity, SP entity, ACS URL, public signing certificate, persistent NameID, group and AMR attributes; rejects IdP initiation, unsigned/SHA-1/duplicate/replayed/malformed assertions, wrong audience/recipient/response correlation and group/assurance substitution; and retains no raw assertion or bearer body. This avoids embedding a second browser-session protocol parser in every PQCScan service while preserving modular provider choice.
 
-Source 0.93.0 does not provide a deployable broker listener, metadata fetch/rollover, OIDC authorization/token server, durable code/proof persistence, application sessions/logout or live enterprise IdP qualification. Those remain `PQC-043C2B3/B4`. Production configuration instructions will be added only with the production adapter and exact qualification evidence.
+Source 0.93.1 does not provide a deployable broker listener, metadata fetch/rollover, OIDC authorization/token server, durable provider candidate/test/enablement persistence, application sessions/logout or live enterprise IdP qualification. Those remain `PQC-043C2B3/B4`. Production configuration instructions will be added only with the production adapter and exact qualification evidence.
 
 See the [OASIS SAML 2.0 standard](https://docs.oasis-open.org/security/saml/v2.0/) and [qualification plan](../qualification/OIDC_SAML_QUALIFICATION.md).
 
@@ -66,11 +69,11 @@ See the [OASIS SAML 2.0 standard](https://docs.oasis-open.org/security/saml/v2.0
 
 Direct directory authentication must use confidential authenticated transport with exact CA and server-name validation, bounded escaped searches, empty-password denial, referral denial unless separately reviewed, stable immutable directory identifiers, exact group mappings, throttling, generic errors, and protected bind-credential references. Email and display name are profile attributes, not identity keys.
 
-The planned adapter is modular and provider-neutral. No direct LDAP or Active Directory runtime is built in source 0.93.0. See [LDAP protocol RFC 4511](https://www.rfc-editor.org/rfc/rfc4511) and the [LDAP/Active Directory qualification plan](../qualification/LDAP_ACTIVE_DIRECTORY.md).
+The planned adapter is modular and provider-neutral. No direct LDAP or Active Directory runtime is built in source 0.93.1. See [LDAP protocol RFC 4511](https://www.rfc-editor.org/rfc/rfc4511) and the [LDAP/Active Directory qualification plan](../qualification/LDAP_ACTIVE_DIRECTORY.md).
 
 ## Account linking and migration
 
-PQCScan prohibits automatic linking by email, username, or display name because those values are mutable and may be reassigned. External identities bind to the exact configured provider plus immutable issuer subject. Migration to another provider is a governed stage, prove, activate, and revoke operation; an outage never triggers migration or fallback.
+PQCScan prohibits automatic linking by email, username, or display name because those values are mutable and may be reassigned. External identities bind to the exact configured provider plus immutable issuer subject. Migration to another provider is a current-administrator stage, test, enable/cutover and session-revocation operation. A deliberately retained prior configuration may be restored only by an explicit governed rollback; outage never triggers migration or fallback.
 
 ## Common failure checks
 

@@ -208,15 +208,12 @@ type StageGroupRequest struct {
 func ValidateStageGroupRequest(request StageGroupRequest) error {
 	if request.SchemaVersion != SchemaVersion || !identifierPattern.MatchString(request.RequestID) ||
 		webaccess.ValidateOrganizationID(request.OrganizationID) != nil || request.GroupID != BuiltInGroupID ||
-		!validDisplayName(request.DisplayName) || ValidateSource(request.Source) != nil || request.ActorKind != ActorInstaller ||
+		!validDisplayName(request.DisplayName) || ValidateSource(request.Source) != nil || request.Source.Kind != SourceLocalMembership ||
+		request.ActorKind != ActorInstaller ||
 		!identifierPattern.MatchString(request.ActorID) || !canonicalTime(request.RequestedAt) {
 		return ErrInvalidContract
 	}
-	if request.Source.Kind == SourceLocalMembership {
-		if !accountIDPattern.MatchString(request.InitialLocalAccountID) || !validSubject(request.InitialLocalSubject) {
-			return ErrInvalidContract
-		}
-	} else if request.InitialLocalAccountID != "" || request.InitialLocalSubject != "" {
+	if !accountIDPattern.MatchString(request.InitialLocalAccountID) || !validSubject(request.InitialLocalSubject) {
 		return ErrInvalidContract
 	}
 	return nil

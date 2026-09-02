@@ -1,7 +1,7 @@
 # Key management and KMS
 
 - **Audience:** cryptographic custodians, security architects, platform administrators, and operators
-- **Applies to:** source `0.93.0`
+- **Applies to:** source `0.93.1`
 - **Status:** Provider-neutral contracts built; selected local and AWS qualification evidence exists; complete production qualification remains provider/profile specific
 - **Last reviewed:** 2026-09-01
 

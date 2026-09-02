@@ -1,0 +1,32 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PQCScan Current Architecture V129</title><style>
+:root{color-scheme:dark;background:#07111f;color:#e8eef8;font-family:Inter,system-ui,sans-serif}body{max-width:1220px;margin:auto;padding:32px}h1{margin-bottom:4px}.sub,.small{color:#a8b7cc}.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.legend{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:22px 0}.box{background:#101d30;border:3px solid #94a3b8;border-radius:14px;padding:15px;box-shadow:0 14px 28px #0005}.built{border-color:#22c55e}.evaluation{border-color:#fbbf24}.planned{border-color:#94a3b8}.arrow{text-align:center;color:#67e8f9;font-size:25px;padding:8px}.note{margin:20px 0;padding:14px 18px;background:#0d1b2e;border-left:5px solid #38bdf8;border-radius:8px}.warn{border-left-color:#fbbf24}code{color:#93c5fd}@media(max-width:900px){.grid,.legend{grid-template-columns:1fr}}
+</style></head><body>
+<h1>PQCScan Current Architecture V129</h1><p class="sub">Managed-local installation separated from later identity-provider enablement · source 0.93.1</p>
+<h2>Architecture status legend</h2><div class="legend">
+<div class="box built"><strong>Green border:</strong><br>built and repository-tested</div>
+<div class="box evaluation"><strong>Yellow border:</strong><br>locally qualified or evaluation-only boundary</div>
+<div class="box planned"><strong>Gray border:</strong><br>planned or next development work</div></div>
+<p class="note">Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture. Architecture colors are not cryptographic posture.</p>
+
+<h2>Installation path</h2><div class="grid">
+<div class="box built"><strong>Private installer capability</strong><p>One-use managed-local administration bootstrap only; executable group staging rejects external-provider and public-user authority.</p></div>
+<div class="box built"><strong>Managed-local group proof</strong><p>Current recovery-ready profile proves exact staged local administrators and group authority.</p></div>
+<div class="box built"><strong>Atomic local activation</strong><p>Activates group/accounts, consumes bootstrap, closes setup and audits all-or-none.</p></div>
+<div class="box built"><strong>Normal private administration</strong><p>Current group members—not installer identity—perform later configuration and operations.</p></div></div>
+<div class="arrow">install → managed-local proof → one-time activation → installer-independent administration</div>
+
+<h2>Later provider path</h2><div class="grid">
+<div class="box planned"><strong>Inactive candidate</strong><p>A current private administrator creates exact OIDC, SAML, LDAP or AD configuration for one plane.</p></div>
+<div class="box evaluation"><strong>Strict test identity</strong><p>Built OIDC/SAML paths can prove immutable subject, group and assurance; test creates no normal role/session.</p></div>
+<div class="box planned"><strong>Policy decision</strong><p>One administrator by default; optional fresh assurance, second subject or approval only when organization policy requires it.</p></div>
+<div class="box planned"><strong>Atomic enablement/cutover</strong><p>Activate binding/routes, revoke incompatible sessions and audit all-or-none without bootstrap.</p></div></div>
+<div class="arrow">current administrator → stage → test → optional policy evidence → enable or cut over</div>
+
+<h2>Authority and failure closure</h2><div class="legend">
+<div class="box built"><strong>No install-time federation</strong><p>Executable schema 1.1 rejects external or public-user bootstrap while retaining active/evaluation provider profiles.</p></div>
+<div class="box built"><strong>No automatic fallback</strong><p>Managed-local remains active until deliberate cutover. Outage cannot select another provider.</p></div>
+<div class="box planned"><strong>Explicit rollback</strong><p>A retained prior version may be restored only by a current administrator through a separate governed operation.</p></div></div>
+<p class="note warn"><strong>Not yet built:</strong> durable provider candidate/test/policy/enablement state and browser administration handlers remain `PQC-043C2B3`. The existing two-subject federated proof is evaluation evidence, not a universal cutover requirement.</p>
+<p class="small">Current edge: <code>ADR 0164</code> lifecycle correction. Next: <code>PQC-043C2B3</code> durable provider configuration, test proof and atomic enablement.</p>
+</body></html>

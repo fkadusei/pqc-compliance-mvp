@@ -171,6 +171,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V126.html",
 		"docs/CURRENT_ARCHITECTURE_V127.html",
 		"docs/CURRENT_ARCHITECTURE_V128.html",
+		"docs/CURRENT_ARCHITECTURE_V129.html",
 		"docs/PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md",
 		"docs/ADMINISTRATION_ARCHITECTURE.md",
 		"docs/ADMIN_UX_TASK_CATALOG.md",
@@ -206,6 +207,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/adr/0129-optional-production-identity-and-assurance-profiles.md",
 		"docs/adr/0130-emergency-administrative-recovery-and-break-glass.md",
 		"docs/adr/0131-closed-production-identity-profile-contract.md",
+		"docs/adr/0164-separate-install-bootstrap-from-provider-enablement.md",
 		"docs/adr/0144-supervised-recovery-reconciler-runtime.md",
 		"docs/adr/0145-private-production-local-recovery-handler-contract.md",
 		"docs/adr/0146-durable-production-recovery-adapters.md",
@@ -452,8 +454,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-043C2B2` builds",
-		"**Immediate next slice:** build `PQC-043C2B3`",
+		"**Current development edge:** ADR 0164 separates managed-local installation bootstrap",
+		"**Immediate next slice:** build `PQC-043C2B3`, durable provider configuration",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
@@ -462,10 +464,10 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	openAPI := readFile(t, root, "docs/openapi/dashboard-bff.openapi.json")
 	requireText(t, "docs/openapi/dashboard-bff.openapi.json", openAPI, `"version": "`+version+`"`)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V128.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V128.html", architecture,
-		"PQCScan Current Architecture V128", "PQC-043C2B2", "Brokered SAML proof data flow",
-		"Isolated SAML SP/broker", "Strict assertion validation", "Evaluation adapter only", "Not production qualified",
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V129.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V129.html", architecture,
+		"PQCScan Current Architecture V129", "ADR 0164", "Installation path", "Later provider path",
+		"No install-time federation", "No automatic fallback", "PQC-043C2B3",
 		"Architecture colors are not cryptographic posture",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
@@ -480,7 +482,7 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 		"Continuous-discovery HMAC ingress, immutable observations/intents, governed dispatch, bounded recovery, and duplicate suppression",
 		"Authenticated GitHub repository collector runner",
 		"Split Kubernetes and OpenShift-compatible Helm charts",
-		"Source 0.93.0 adds the isolated evaluation SAML 2.0 SP/broker baseline",
+		"Source 0.93.1 separates managed-local installation bootstrap from optional later providers",
 	)
 }
 
@@ -507,7 +509,7 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"Native scan flow",
 		"Imported evidence flow",
 		"Current status",
-		"Source 0.93.0 adds the isolated evaluation SAML 2.0 SP/broker baseline",
+		"Source 0.93.1 separates managed-local installation bootstrap from optional later providers",
 		"A provider event is not job authority.",
 		"Authenticated single-cycle discovery controller with tenant/digest verification",
 		"Split strict-schema charts built; live platform qualification remains",
@@ -521,7 +523,7 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"PQC-043C1A/B/C1/C2/C3 and ADRs 0114–0119 locally qualify evaluation activation/login/password/recovery plus peer-admin",
 		"ADR 0117 and the Administration UX Task Catalog define stable task/risk/approval contracts",
 		"Build PQC-046B role-aware read-only administration shell",
-		"Build durable forced-RLS federated proof and atomic activation",
+		"Build durable forced-RLS provider candidate, one-subject test",
 		`[&quot;ArrowRight&quot;, &quot;ArrowLeft&quot;, &quot;Home&quot;, &quot;End&quot;]`,
 	)
 	forbidText(t, name, architecture,
@@ -538,7 +540,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V128.html",
+			"CURRENT_ARCHITECTURE_V129.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -1185,8 +1187,8 @@ func TestProductionIdentityPrivilegedAccessBootstrapAndBreakGlassGovernance(t *t
 	requireText(t, "production identity governance ADRs", adrs, "privileged mutation handlers", "real identity proof",
 		"External infrastructure is optional", "lower-assurance/non-phishing-resistant", "dual control", "No production emergency principal")
 	status := readFile(t, root, "docs/STATUS.md")
-	requireText(t, "production identity governance status", status, "schema-1.1 provider/assurance defaults",
-		"Approved separated production user/admin listeners", "PQC-043C2A1", "evaluation password adapter remains separate")
+	requireText(t, "production identity governance status", status, "installation bootstrap is private-administration-only and managed-local",
+		"Approved managed-local bootstrap custody plus separated production user/admin listeners", "PQC-043C2A1", "evaluation password adapter remains separate")
 }
 
 func TestGroupFirstProductionAdministratorAuthorityGovernance(t *testing.T) {
@@ -1196,7 +1198,7 @@ func TestGroupFirstProductionAdministratorAuthorityGovernance(t *testing.T) {
 		`BuiltInGroupID     = "organization-administrators"`, `LocalProviderID    = "local-managed"`,
 		`SourceLocalMembership`, `SourceExternalProviderGroup`, `GroupStaged`, `GroupActive`,
 		`MembershipActive`, `MembershipRemoved`, `ExpectedGroupVersion`, `ExpectedMembershipVersion`,
-		`RoleOrganizationAdministrator`, `DefensiveCopy`)
+		`RoleOrganizationAdministrator`, `DefensiveCopy`, `request.Source.Kind != SourceLocalMembership`)
 	store := readFile(t, root, "internal/storage/postgres/administrator_groups.go")
 	requireText(t, "administrator group persistence", store,
 		"StageAdministratorGroup", "ApplyAdministratorMembership", "ResolveAdministratorGroupPrincipal",
@@ -1215,7 +1217,8 @@ func TestGroupFirstProductionAdministratorAuthorityGovernance(t *testing.T) {
 		"password_body", "plaintext_password", "activation_bearer", "private_key", "security definer")
 	design := readFile(t, root, "docs/adr/0154-group-first-production-administrator-authority.md")
 	requireText(t, "administrator group ADR", design, "installer", "Group-first", "display names", "final-member",
-		"proof receipts and atomic production activation are not yet implemented", "Break glass remains a separate actor")
+		"installer staging accepts only `LOCAL_MEMBERSHIP`", "Later external-provider enablement must use current administrator authority",
+		"Break glass remains a separate actor")
 }
 
 func TestImmutableStagedIdentityProofGovernance(t *testing.T) {
@@ -1253,7 +1256,7 @@ func TestImmutableStagedIdentityProofGovernance(t *testing.T) {
 		"password_body", "plaintext_password", "access_token", "id_token", "saml_assertion", "recovery_bearer", "private_key")
 	adr := readFile(t, root, "docs/adr/0155-immutable-staged-identity-proof-receipts.md")
 	requireText(t, "identity proof ADR", adr, "distinct recovery account", "issues no session", "maximum ten-minute expiry",
-		"same five semantic facts", "No production activation")
+		"must not silently reuse this two-credential bootstrap requirement", "No production activation")
 }
 
 func TestAtomicManagedLocalProductionActivationGovernance(t *testing.T) {
@@ -1317,7 +1320,8 @@ func TestClosedProductionIdentityProfileContract(t *testing.T) {
 		"local_password_evaluation_v1", "local_managed_v1", "oidc_v1", "saml_brokered_v1", "ldap_v1", "active_directory_v1",
 		"identity_provider_mfa_v1", "identity_provider_phishing_resistant_v1", "baseline", "enhanced", "high_assurance",
 		"EVALUATION_ACTIVE", "INSTALLER_BOOTSTRAP", "IDENTITY_STAGED", "IDENTITY_PROVEN", "PRODUCTION_ACTIVE",
-		"DisallowUnknownFields", "ValidateTransition", "AllowedRouteClasses", "RouteAdminMutation", "RouteUserRead", "DefensiveCopy")
+		"DisallowUnknownFields", "ValidateTransition", "ValidateProductionProviderProfile", "AllowedRouteClasses",
+		"bootstrap staging requires managed-local administration", "RouteAdminMutation", "RouteUserRead", "DefensiveCopy")
 	forbidText(t, "production identity profile contract", strings.ToLower(code),
 		"password string", "client_secret", "token_value", "organizationid", "network_cidr", "endpoint_url")
 	schema := readFile(t, root, "docs/schema/production-identity-profile.schema.json")
@@ -1326,15 +1330,23 @@ func TestClosedProductionIdentityProfileContract(t *testing.T) {
 	}
 	requireText(t, "production identity profile schema", schema, "production-identity-profile-1.1.0.json",
 		"additionalProperties", "local_managed_v1", "identity_provider_mfa_v1",
-		"identity_provider_phishing_resistant_v1", "high_assurance", "INSTALLER_BOOTSTRAP")
+		"identity_provider_phishing_resistant_v1", "high_assurance", "INSTALLER_BOOTSTRAP",
+		`"activation_state": {"enum": ["IDENTITY_STAGED", "IDENTITY_PROVEN"]}`, `"deployment_profile": {"const": "production_admin"}`)
 	tests := readFile(t, root, "internal/identityprofile/contract_test.go")
 	requireText(t, "production identity profile tests", tests, "OptionalProductionIdentityAndAssuranceProfiles",
 		"IdentityProviderOwnsMFAAndDirectProvidersRemainBaseline",
+		"BootstrapIsManagedLocalAndExternalProvidersAreLaterOnly",
 		"RejectsDowngradeMixedAndContradictoryProfiles", "BootstrapTransitionIsAdjacentImmutableAndIdempotent",
 		"PublicProfileCannotRegisterAdminMutations", "StrictParserBoundsUnknownFieldsTrailingDataAndSecrets",
 		"CatalogIsCanonicalAndDefensivelyCopied", "FuzzParseContract")
 	adr := readFile(t, root, "docs/adr/0131-closed-production-identity-profile-contract.md")
-	requireText(t, "ADR 0131", adr, "Accepted and implemented", "pure contract foundation", "no production listener")
+	requireText(t, "ADR 0131", adr, "Accepted and implemented", "pure contract foundation", "No production external-provider listener")
+	alignment := readFile(t, root, "docs/adr/0164-separate-install-bootstrap-from-provider-enablement.md")
+	requireText(t, "ADR 0164", alignment,
+		"Separate installation bootstrap from later identity-provider enablement",
+		"Installation bootstrap is identity-provider-neutral", "One authenticated administrator is sufficient by default",
+		"Atomic provider enablement or cutover is distinct from bootstrap activation",
+		"not a universal provider-enablement requirement", "PQC-043C2B3")
 }
 
 func TestProductionManagedLocalPasswordFoundation(t *testing.T) {
@@ -1607,11 +1619,15 @@ func TestFederatedIdentityProofGovernance(t *testing.T) {
 	adr := readFile(t, root, "docs/adr/0161-federated-identity-proof-and-disposable-oidc-baseline.md")
 	requireText(t, "ADR 0161", adr, "two independent authorization-code ceremonies", "Email, username, display name and domain are absent",
 		"production composition accepts only a production descriptor", "no new product cryptographic algorithm",
-		"no direct SAML parser", "PQC-043C2B2", "PQC-043C2B3")
+		"no direct SAML parser", "PQC-043C2B3")
 	samlADR := readFile(t, root, "docs/adr/0163-disposable-saml2-oidc-broker-baseline.md")
 	requireText(t, "ADR 0163", samlADR, "Disposable SAML 2.0-to-OIDC broker baseline",
 		"crewjam/saml", "exclusive canonicalization", "one 256-bit opaque broker code",
 		"not a deployable OIDC authorization/token server", "evaluation-only", "PQC-043C2B3", "PQC-043C2B4")
+	alignment := readFile(t, root, "docs/adr/0164-separate-install-bootstrap-from-provider-enablement.md")
+	requireText(t, "federated lifecycle alignment", alignment,
+		"one current administrator authorizing the mutation", "one successful test identity",
+		"optional second-subject", "does not accept or consume installer authority", "Test login creates no role or session authority")
 	makefile := readFile(t, root, "Makefile")
 	requireText(t, "federated identity gate", makefile, "test-federated-identity", "./internal/federatedproof",
 		"./internal/identityprovider/oidc", "./internal/identityprovider/samlbroker", "FuzzInspectSAMLXML")

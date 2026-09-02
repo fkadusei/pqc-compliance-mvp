@@ -210,9 +210,8 @@ func TestPostgresAdministratorGroupAuthority(t *testing.T) {
 		OrganizationID: otherOrganizationID, GroupID: adminauthority.BuiltInGroupID, DisplayName: adminauthority.DefaultDisplayName,
 		Source:    adminauthority.Source{Kind: adminauthority.SourceExternalProviderGroup, ProviderID: "oidc-main", ExternalGroupID: "immutable-directory-group-42"},
 		ActorKind: adminauthority.ActorInstaller, ActorID: "installer-console", RequestedAt: now.Add(10 * time.Second)}
-	externalResult, err := store.StageAdministratorGroup(ctx, external)
-	if err != nil || externalResult.InitialMember != nil || externalResult.Group.MembershipVersion != 0 {
-		t.Fatalf("external group=%+v error=%v", externalResult, err)
+	if externalResult, err := store.StageAdministratorGroup(ctx, external); !errors.Is(err, adminauthority.ErrInvalidContract) {
+		t.Fatalf("installer external group=%+v error=%v", externalResult, err)
 	}
 	if _, err := store.ResolveAdministratorGroupPrincipal(ctx, otherOrganizationID, firstSubject); !errors.Is(err, webaccess.ErrUnauthenticated) {
 		t.Fatalf("external group invented local authority: %v", err)
