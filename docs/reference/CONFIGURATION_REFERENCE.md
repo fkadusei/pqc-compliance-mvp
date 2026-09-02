@@ -1,7 +1,7 @@
 # Configuration reference
 
 - **Audience:** administrators, operators, developers, and deployment engineers
-- **Applies to:** source `0.93.0`
+- **Applies to:** source `0.93.1`
 - **Status:** Built reference index; individual profiles vary in implementation and qualification status
 - **Last reviewed:** 2026-09-01
 
@@ -10,6 +10,8 @@
 PQCScan configuration is deliberately split by component and authority. There is no universal configuration file. Start from a maintained example, validate it with the owning command, and supply secret values through approved runtime custody rather than adding unrecognized fields.
 
 Unknown fields, mixed profiles, relative paths where absolute protected paths are required, and unavailable secure adapters fail closed. Examples are non-secret templates; they are not production defaults.
+
+Installation configuration establishes managed-local private administration only. OIDC, SAML, LDAP and Active Directory metadata are later organization/plane provider candidates created by a current private administrator; they are not installer bootstrap fields. Secret bodies remain deployment-custodied references.
 
 ## Configuration ownership
 

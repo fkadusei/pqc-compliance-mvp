@@ -1,7 +1,7 @@
 # PQCScan developer guide
 
 - **Audience:** contributors, integrators, plugin/provider authors, security reviewers, and release engineers
-- **Applies to:** source `0.93.0`
+- **Applies to:** source `0.93.1`
 - **Status:** Built development guide
 - **Last reviewed:** 2026-09-01
 

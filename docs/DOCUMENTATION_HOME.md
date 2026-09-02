@@ -1,7 +1,7 @@
 # PQCScan documentation
 
 - **Audience:** evaluators, administrators, operators, security teams, developers, and auditors
-- **Applies to:** source `0.93.0`
+- **Applies to:** source `0.93.1`
 - **Status:** Built documentation; capability status varies by linked guide
 - **Last reviewed:** 2026-09-01
 
@@ -51,7 +51,7 @@ This is the canonical entry point for PQCScan documentation. Start with the path
 
 - [Deployment architecture](DEPLOYMENT_ARCHITECTURE.md): SaaS, dedicated, BYOC, on-premises, air-gapped, and local profiles.
 - [Production architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html): visual system and trust-boundary overview.
-- [Current Architecture V128](CURRENT_ARCHITECTURE_V128.html): latest versioned implementation snapshot.
+- [Current Architecture V129](CURRENT_ARCHITECTURE_V129.html): latest versioned implementation snapshot.
 - [Production qualification plan](PRODUCTION_QUALIFICATION_PLAN.md): required sequence and evidence rules.
 - [Qualification runbooks](qualification/): exact provider and platform test procedures.
 - [Helm deployment foundation](../deploy/helm/README.md): Kubernetes packaging status and controls.

@@ -2,7 +2,7 @@
 
 ## Purpose and status
 
-This document is the canonical administration-console blueprint selected by ADR 0113. [Administration UX Task Catalog](ADMIN_UX_TASK_CATALOG.md) is the canonical operation/risk/agent-eligibility inventory, ADR 0117 defines future sponsored non-human administration, and [Production Identity and Privileged Access](PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md) governs ADRs 0127–0131 and 0154–0159. ADRs 0114–0126 cover the local evaluation lifecycle/personas and live status. Managed-local administrator activation/recovery, ordinary-user core provisioning/activation/reset, group-first authority, immutable proof and schema-1.1 IdP-assurance defaults are built; ordinary-user public browser composition, separated production listeners, external identity, IdP step-up, break glass, sponsored-agent runtime, general configuration mutation and audit-delivery health remain unbuilt.
+This document is the canonical administration-console blueprint selected by ADR 0113. [Administration UX Task Catalog](ADMIN_UX_TASK_CATALOG.md) is the canonical operation/risk/agent-eligibility inventory, ADR 0117 defines future sponsored non-human administration, and [Production Identity and Privileged Access](PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md) governs ADRs 0127–0131 and 0154–0164. ADR 0164 makes installation managed-local and moves every external provider to later private administration. Managed-local administrator/public-user lifecycles, group-first authority and strict evaluation OIDC/SAML proof paths are built; durable later-provider management, production listeners, IdP step-up, break glass, sponsored-agent runtime and broader configuration mutation remain unbuilt.
 
 The current React dashboard remains read-only. The Go BFF now serves `/admin` and strict `GET /v1/administration/status`; B2A exposes only startup-safe closed state and explicitly marks unconnected live state unknown. Its `Policies` and `Audit` React navigation entries remain planned labels. Existing administrator APIs do not authorize a generic browser settings proxy.
 
@@ -31,18 +31,18 @@ An administrative agent is not a human role. It is a distinct non-human principa
 ```text
 Installer / deployment operator
         |
-        | bootstrap plan + provider metadata + secret references
+        | one-use managed-local administration bootstrap
         v
-Deployment configuration boundary
+Managed-local administrator group
         |
         +--------------------------+
         |                          |
         v                          v
-Identity provider             Secret custody
-local evaluation /            Vault / KMS / HSM /
-OIDC / SAML broker /           platform secret system
-LDAP / Active Directory              |
-        |                             | opaque references only
+Private administrator         Secret custody
+later adds OIDC /             Vault / KMS / HSM /
+SAML broker / LDAP / AD        platform secret system
+        |                             |
+        | stage -> test -> enable     | opaque references only
         v                             v
 External identity --------> Governance resolver
                                   |
@@ -67,31 +67,33 @@ Authentication proves a subject. Governance grants tenant and capability. Direct
 |---|---|---|---|
 | Developer workstation | Local evaluation or synthetic OIDC | CLI-created one-use activation | Allowed, evaluation-labelled |
 | CI/test | Synthetic provider or local evaluation | Test fixture only | Ephemeral; no production claim |
-| Managed SaaS | Customer OIDC/SAML preferred; managed-local baseline supported | Deployment-provisioned local or immutable external mapping | Explicit baseline; no default/fallback |
-| Dedicated/BYOC | Managed-local, customer OIDC/SAML, or direct LDAP/AD baseline | IaC/installer local or external mapping | Explicit baseline; disabled after provider migration |
-| On-premises | Managed-local, OIDC/SAML broker, or direct LDAPS/AD baseline | Installer local or external identity/group mapping | Supported baseline; no MFA claim |
-| Air-gapped | Managed-local, local federation, or direct LDAPS/AD baseline | Offline/private bootstrap | Supported baseline; lower assurance |
+| Managed SaaS | Managed-local initially; customer OIDC/SAML may be added later | Private managed-local bootstrap | Explicit baseline; no default/fallback |
+| Dedicated/BYOC | Managed-local initially; customer OIDC/SAML or direct LDAP/AD may be added later | Private managed-local bootstrap | Explicit baseline; disabled only by deliberate cutover |
+| On-premises | Managed-local initially; OIDC/SAML broker or direct LDAPS/AD may be added later | Private managed-local bootstrap | Supported baseline; no MFA claim |
+| Air-gapped | Managed-local initially; local federation or direct LDAPS/AD may be added later | Offline/private managed-local bootstrap | Supported baseline; lower assurance |
 
 The selected profile is operator-owned and closed. Provider outage, expired trust, revoked mapping, group ambiguity, directory timeout or secret-custody failure produces unavailable/denied state, never fallback.
 
 ## First-launch lifecycle
 
-1. The installer creates the organization and deployment identity profile before enabling public browser access.
-2. It stages one exact organization administrator group with either initial managed-local membership or one immutable external-provider group mapping. The installer is not retained as application authority. Evaluation may instead create a one-time activation record.
+1. The installer creates the organization and private managed-local administration bootstrap before enabling public browser access.
+2. It stages one exact managed-local organization-administrator group. OIDC, SAML, LDAP, Active Directory, external groups and the public user plane are excluded. The installer is not retained as application authority.
 3. The setup listener, when used, is isolated, expiry-bound and accepts no browser-selected tenant, role, provider endpoint or secret body.
-4. The administrator proves the configured identity and obtains the normal server-side session.
-5. Production setup verifies at least one administrator-group member, exact provider/group authority when external, and provider health.
+4. The managed-local administrators prove the current recovery-ready bootstrap profile.
+5. Production setup atomically activates the managed-local group and normal private administration authority.
 6. Any setup capability is consumed and permanently disabled.
 7. Recovery requires a separate operator ceremony and revokes affected sessions.
 
 No unauthenticated `/setup` route may make the requesting browser an administrator.
+
+After first launch, one current private administrator may create an inactive provider candidate for the user or administration plane. The administrator stages metadata and secret references, performs an exact test login and mapping preview, then explicitly enables or cuts over the tested version. One administrator is sufficient by default; organization policy may require fresh assurance or additional approval. Test login creates no normal role/session. Enablement never consumes bootstrap or reopens setup.
 
 ## Configuration authority matrix
 
 | Configuration | Organization UI | Deployment tooling | Stored form | Required control |
 |---|---:|---:|---|---|
 | Organization display name/time zone/approved branding tokens | Yes | Seed/default | Bounded non-secret version | Expected version + audit |
-| User identity profile selection | Read/status; later guarded request | Yes | Closed profile ID | Step-up + no fallback |
+| User identity profile selection | Guarded later-provider operation | Seed managed-local only | Closed profile ID | Current admin + expected version + optional policy step-up/approval + no fallback |
 | OIDC issuer/client ID/endpoints/CA reference | Guarded metadata | Yes | Exact metadata + secret/CA references | Connectivity test + rollback-safe activation |
 | OIDC client secret | No | Yes | External custody reference only | Never returned to browser |
 | SAML broker metadata | Guarded metadata | Yes | Reviewed issuer/certificate metadata | Signed metadata and rollover plan |
@@ -191,7 +193,7 @@ Every browser administration mutation will use a distinct operation and strict r
 
 The server derives organization and actor from the current session, reloads governance, proves exact capability, validates current state, performs one serializable transaction, appends immutable safe audit and returns a bounded result. Changed replay conflicts; exact replay returns the original outcome. Stale state returns a stable conflict and never merges silently.
 
-High-impact actions may require fresh IdP reauthentication at the governed assurance level: identity-provider activation, administrator role change, recovery, break-glass enablement, policy activation/rollback, secret-reference rotation, broad target scope, destructive retention and notification-provider activation. PQCScan requests and validates the result but owns no MFA authenticator.
+High-impact actions may require fresh IdP reauthentication at the governed assurance level: identity-provider enablement/cutover, administrator role change, recovery, break-glass enablement, policy activation/rollback, secret-reference rotation, broad target scope, destructive retention and notification-provider activation. Baseline provider enablement requires one current administrator; additional approval is organization policy, not a universal rule. PQCScan requests and validates IdP assurance but owns no MFA authenticator.
 
 The task catalog classifies every future operation by persona, capability, resource scope, risk, step-up/approval and agent eligibility. Agent `EXECUTE` eligibility never creates standing access: it requires a short-lived server-side grant binding agent, sponsor, organization, capability, resources, purpose, expected versions, approval, expiry and operation ceilings. Agents cannot approve, sponsor, extend or re-delegate themselves. State drift makes approval stale.
 

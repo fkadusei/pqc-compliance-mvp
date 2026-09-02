@@ -66,8 +66,8 @@ Production replaces development edges as follows:
 
 | Development/local adapter | Production adapter |
 |---|---|
-| Private static bearer files | OIDC for users; implemented TLS 1.3 mTLS for workers, brokers, and discovery controllers with approved PKI/SPIFFE lifecycle |
-| Evaluation OIDC client secret, in-memory login intent and token custody | Approved OIDC/SAML client authentication plus durable protected intent/token custody, provider lifecycle, HA/recovery and immutable audit correlation |
+| Private static bearer files | Production-managed local human identity initially; optional later OIDC/SAML/LDAP/AD per plane; implemented TLS 1.3 mTLS for workloads with approved PKI/SPIFFE lifecycle |
+| Evaluation OIDC client secret, in-memory login intent and token custody | Current-admin governed provider candidate/test/atomic enablement plus approved client authentication, durable protected intent/token custody, HA/recovery and immutable audit correlation |
 | Synthetic React overview and standalone Vite/Storybook outputs | Matched signed `pqcscan-web` Go-BFF/static-asset artifact with approved identity, strict headers/cache policy, compatibility gate and independently qualified deployment profile |
 | Loopback HTTP and mutually UID/GID-authenticated Unix socket | Same-host dedicated-UID Unix peer credentials, or authenticated encrypted service transport with workload identity and network policy across hosts |
 | Development file signing | Approved purpose-specific KMS/HSM/Vault/platform custody; GitHub App AWS mode uses sign-only imported KMS at runtime plus separately approved import/escrow |

@@ -2,7 +2,7 @@
 
 ## Purpose and status
 
-This is the canonical design authority for production human identity and privileged administration. ADRs 0127–0131 and 0154–0163 fix the decisions. Sources through 0.93.0 build the schema-1.1 profile/bootstrap vocabulary, managed-local administrator/public-user lifecycles, group-first authority, immutable managed-local proof, a provider-neutral federated five-fact proof, disposable OIDC evidence and an isolated evaluation SAML 2.0 broker baseline under IdP-owned assurance defaults. No durable external proof/activation, production broker/client custody, approved production bootstrap/user listener, protected invitation delivery or break-glass runtime is implemented.
+This is the canonical design authority for production human identity and privileged administration. ADRs 0127–0131 and 0154–0164 fix the decisions. Source 0.93.1 makes installation bootstrap administration-only and managed-local; external providers are optional later configurations created by current private administrators. Managed-local administrator/public-user lifecycles, group-first authority and bootstrap activation are built; strict evaluation OIDC/SAML proof paths exist. No durable later-provider configuration/test/enablement, production broker/client custody, approved production listener, protected invitation delivery or break-glass runtime is implemented.
 
 ## Independent configuration axes
 
@@ -22,7 +22,7 @@ Future combined-private deployment requires a separate decision and qualificatio
 
 ### Primary identity profile
 
-Exactly one primary profile is active per access plane. The public user and private administration planes may use different explicitly configured profiles. External infrastructure is optional:
+Exactly one primary profile is active per access plane. Installation establishes managed-local administration first; the public user and private administration planes may later use different explicitly configured profiles. External infrastructure is optional:
 
 | Profile | Purpose |
 |---|---|
@@ -32,7 +32,7 @@ Exactly one primary profile is active per access plane. The public user and priv
 | `ldap_v1` | Planned strict LDAP directory authentication |
 | `active_directory_v1` | Planned strict AD-compatible directory authentication |
 
-The current `local_password_evaluation_v1` is never promoted into production. ADR 0132 supplies the separate `local_managed_v1` verifier/screening foundation; account persistence, bootstrap, sessions, recovery, audit, composition and qualification remain separate work. Provider outage never selects another profile automatically.
+The current `local_password_evaluation_v1` is never promoted into production. `local_managed_v1` is the installation baseline and can remain active indefinitely. OIDC/SAML/LDAP/AD are added later without installer authority. Provider outage never selects another profile automatically.
 
 `saml_brokered_v1` means SAML 2.0 federation specifically. SAML 1.x is unsupported. The preferred application boundary is an approved broker that validates SAML 2.0 and emits the pinned OIDC profile; any future native SAML 2.0 adapter requires its own contract and qualification.
 
@@ -79,31 +79,39 @@ private/admin gateway -> production_admin BFF -> administration routes only
 
 The public process does not register privileged mutation handlers. The admin process requires trusted gateway or mTLS transport when implemented. Production uses separate origins/listeners and preferably separate processes/workloads; because cookies are not isolated by port, user/admin cookie names, audiences, keys and revocation domains must also remain separate. Direct service bypass, spoofed proxy headers and insecure fallback fail closed.
 
-## Bootstrap and production activation
+## Managed-local installation bootstrap
 
-Bootstrap is a temporary lifecycle state, not a permanent deployment profile or local fallback:
+Bootstrap is a temporary installation lifecycle, not a provider configuration workflow or local fallback:
 
 ```text
 UNINITIALIZED -> INSTALLER_BOOTSTRAP -> IDENTITY_STAGED -> IDENTITY_PROVEN -> PRODUCTION_ACTIVE
 ```
 
-An installer creates one short-lived, one-use setup authority through local console or the private management network. Only its digest/public authority persists. The narrow setup session may stage/test identity metadata, map the first administrators, validate configured MFA/recovery and activate the exact staged version. It cannot read customer evidence, create scans, change posture/policy or perform remediation.
+An installer creates one short-lived, one-use setup authority through local console or the private management network. Only its digest/public authority persists. The narrow setup session stages the managed-local organization-administrator group and proves the current recovery-ready managed-local profile. It accepts no OIDC, SAML, LDAP, Active Directory, external metadata/group, MFA assertion or public-user configuration. It cannot read customer evidence, create scans, change posture/policy or perform remediation.
 
-Production activation requires exact staged version/digest, a real login proof, immutable subject mapping, required assurance, recovery readiness and optional second approval. Activation atomically revokes bootstrap sessions, consumes setup authority, closes setup routes and records immutable audit. Provider failure after activation never reopens bootstrap or local identity automatically.
+Managed-local activation requires exact staged version/digest, real credential-control proof, group mapping and recovery readiness. Activation atomically consumes setup authority, closes setup routes and records immutable audit. Nothing reopens bootstrap after activation.
 
-Administrator authority is group-first. The installer stages one organization-scoped application group and one exact local-membership or external-provider-group source. The first administrator is merely the initial local member or a proven member of the mapped external group. After activation, group membership—not installer identity—controls ordinary administration. Baseline permits one member but warns; active final-member removal is denied. High-assurance policy may later require multiple members or approval. Break glass is separate and never a hidden group member.
+Administrator authority is group-first. The installer stages one organization-scoped local-membership group. After activation, group membership—not installer identity—controls ordinary administration. The current recovery-ready activation profile proves distinct primary/recovery members; ordinary operations require only one current administrator. Active final-member removal is denied. Break glass is separate and never a hidden group member.
 
-Before activation, a short-lived proof set must contain provider-configuration, authentication, administrator-group, assurance and recovery-readiness facts. Managed-local peer recovery proves real credential control for two distinct staged group members; two database rows alone are insufficient. Organizations choosing one administrator need a future alternative recovery profile. Proof creates no session, expires within ten minutes, is append-only/revocable and contains no password, username, source address digest, token, assertion, cookie or recovery capability.
+Before activation, a short-lived managed-local proof set contains configuration, authentication, administrator-group, baseline assurance and recovery-readiness facts. Peer recovery proves real credential control for two distinct staged group members; two database rows alone are insufficient. A future alternative recovery profile may support a single-administrator installation. Proof creates no session, expires within ten minutes, is append-only/revocable and contains no password, username, source address digest, cookie or recovery capability.
+
+## Later identity-provider configuration and enablement
+
+After managed-local activation, a current private administrator may add OIDC, SAML-brokered, LDAP or Active Directory for either access plane. Provider state is planned as `DRAFT`, `STAGED`, `TESTED`, `ACTIVE`, `DISABLED` or `REVOKED`. Managed-local remains active while a candidate is configured and tested.
+
+One current administrator is sufficient by default. Organization policy may require fresh IdP assurance, additional approval or a change window, but two administrators are not a universal requirement. One successful exact provider login proves immutable subject, group mapping and configured assurance without creating a normal session or application role. A second subject may be recorded only when policy requires recovery-readiness or dual-control evidence.
+
+Atomic provider enablement or cutover is separate from installation activation. It never accepts installer authority or reopens setup. One organization/plane transaction revalidates current administrator authority, exact tested candidate/version, current provider/version and optional policy evidence; activates the candidate; updates the one active provider binding and login route; revokes incompatible sessions; and records immutable audit. Failure changes none of those records. An explicitly retained prior configuration may be selected only by a later governed rollback operation, never automatically during outage.
 
 ## Production-managed local identity
 
 Organizations without external identity infrastructure may select `local_managed_v1` for users and administrators. ADRs 0132–0137 build separate password, named account, throttle, session-version, lifecycle, governed recovery, runtime and audit components. ADRs 0154–0159 add group-first administrator authority, immutable proof, atomic activation, ordinary-user invitation/activation/reset, disposable private-browser continuity and baseline-only assurance. Password and capability bodies never enter configuration, storage, logs or audit. Ordinary users are created by current private administrators with bounded ordinary roles; no account/verifier exists before one-use password completion; invitation revoke/reissue and governed reset/session revocation are built at the core/PostgreSQL boundary. Public-plane browser composition and protected delivery remain next.
 
-Password-only production is allowed under `baseline` and shown as lower assurance/non-phishing-resistant. It ships no default account/password and has no public self-registration. Authorized private administrators create local accounts; one-use protected flows establish/reset passwords without email or security questions in the initial profile. Organizations requiring MFA select an assurance-capable IdP/broker. Local-to-external migration stages/proves/activates the external provider, revokes local sessions and disables local login for that plane; no outage fallback exists.
+Password-only production is allowed under `baseline` and shown as lower assurance/non-phishing-resistant. It ships no default account/password and has no public self-registration. Authorized private administrators create local accounts; one-use protected flows establish/reset passwords without email or security questions. Organizations requiring MFA later select an assurance-capable IdP/broker. Deliberate local-to-external cutover revokes incompatible local sessions and disables the local login route for that plane; no outage fallback exists.
 
 ## External identity profiles
 
-OIDC/SAML and LDAP/AD are optional alternatives. Each provider is staged and qualified independently. Identity providers authenticate immutable subjects and stable group identifiers; PQCScan maps one exact configured provider group into application roles. Mutable display names, emails, usernames, wildcard/regex mappings and unvalidated claims cannot create identity, tenant or role authority. Exact-group external JIT is the initial default; SCIM is a separate future option. Direct LDAP/AD is baseline-only because bind success carries no standardized MFA evidence; MFA-required directory deployments use an assurance-capable IdP/broker. Provider-claim validation and live adapters remain planned.
+OIDC/SAML and LDAP/AD are optional later alternatives. Each provider is created by a current private administrator, tested while inactive and enabled for one exact access plane. Identity providers authenticate immutable subjects and stable group identifiers; PQCScan maps one exact configured provider group into application roles only after atomic enablement. Mutable display names, emails, usernames, wildcard/regex mappings and unvalidated claims cannot create identity, tenant or role authority. Exact-group external JIT is the initial default; SCIM is a separate future option. Direct LDAP/AD is baseline-only because bind success carries no standardized MFA evidence; MFA-required directory deployments use an assurance-capable IdP/broker.
 
 Secrets are deployment-custodied references only. LDAP/AD requires confidential authenticated transport, exact CA/name, escaped bounded lookup, empty-password/referral denial, immutable SID/objectGUID/entryUUID mapping, throttling and generic errors. SAML normally enters through an approved OIDC broker.
 
@@ -131,6 +139,9 @@ Emergency initiation, approvals, login, every operation/denial, identity proof, 
 - No network location as sole authorization.
 - No mixed platform/customer roles.
 - No bootstrap session after production activation.
+- No external provider, public user plane or provider test inside installation bootstrap.
+- No provider test login creating a role or ordinary session.
+- No installer capability accepted by later provider enablement or rollback.
 - No automatic emergency activation.
 - Unknown, stale, ambiguous or unavailable identity/recovery authority fails closed.
 
@@ -138,8 +149,8 @@ Emergency initiation, approvals, login, every operation/denial, identity proof, 
 
 - `PQC-046A2`: this privileged-access and deployment-profile governance decision.
 - `PQC-043C2A1`: built pure closed profile/bootstrap/assurance and derived-route contract; no runtime activation.
-- `PQC-043C2A3A`: built group-first administrator authority and persistence seam; groups remain staged.
-- `PQC-043C2A3B`: built immutable managed-local staged configuration and five-fact proof receipts; groups remain staged.
+- `PQC-043C2A3A`: built group-first administrator authority and persistence seam; installer staging is managed-local only, while external group representation is reserved for the later provider lifecycle.
+- `PQC-043C2A3B`: built immutable managed-local staged configuration and five-fact proof receipts used by the managed-local activation path.
 - `PQC-043C2A3C`: built atomic managed-local activation, bootstrap consumption and derived setup-route closure.
 - `PQC-043C2A3D`: locally qualified disposable private-browser activation/replay, restart closure, administrator rotation and peer recovery.
 - `PQC-043C2A1B`: schema-1.1 approved provider/provisioning/migration defaults and IdP-owned assurance contract.
@@ -148,11 +159,12 @@ Emergency initiation, approvals, login, every operation/denial, identity proof, 
 - `PQC-043C2A2D3`: planned protected delivery plus remaining public password-change and governed recovery-completion ceremonies.
 - `PQC-043C2B1`: built federated proof contract and locally exercised evaluation-only disposable OIDC baseline.
 - `PQC-043C2B2`: built isolated evaluation SAML 2.0 service-provider/broker baseline with one-use broker-code projection into the common proof contract.
-- `PQC-043C2B3/B4`: next planned durable proof/activation, production broker/client custody/session and live-provider qualification.
+- `PQC-043C2B3`: next, durable provider configuration, one-subject test proof, optional policy evidence and atomic later enablement/cutover.
+- `PQC-043C2B4`: production broker/client custody/session and live-provider qualification.
 - `PQC-043C2A2`: production-managed local identity.
 - `PQC-043C2B`: OIDC and SAML-brokered production federation.
 - `PQC-043C2C`: LDAP and Active Directory.
 - `PQC-043C3`: IdP assurance validation, freshness and step-up orchestration without PQCScan authenticator custody.
 - `PQC-043C4`: emergency administrative recovery and break glass.
-- `PQC-046C`: staged provider configuration, immutable mappings and atomic activation.
+- `PQC-046C`: staged provider configuration, immutable mappings and atomic later enablement/cutover.
 - `PQC-050`: production listener/gateway packaging and qualification.

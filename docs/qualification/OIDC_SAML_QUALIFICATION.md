@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-This runbook is the forward contract for administrator and user identity qualification. ADR 0105 supplies a locally qualified evaluation OIDC code/PKCE/JWKS BFF path, forced-RLS safe session/CSRF metadata and explicit production adapter seams. ADR 0161 adds the provider-neutral two-identity five-fact proof contract plus disposable TLS OIDC group/assurance evidence. ADR 0163 adds an isolated evaluation SAML 2.0 SP/broker with pinned public certificate, strict XMLDSIG/assertion validation, replay closure and one-use broker-code projection. The adapters and memory recorders remain evaluation-only and there is no durable federated proof/activation, production broker/client authentication, signed metadata rollover, durable production intent/token custody, trusted-proxy HTTP identity, provider refresh/logout, HA/recovery, deployable broker/web artifact or live IdP evidence. This runbook therefore still cannot be cited as production identity evidence or executed end to end for a production profile.
+This runbook is the forward contract for later administrator/user provider qualification, not installation. ADR 0164 requires managed-local private administration to be active before an OIDC/SAML candidate is created. ADRs 0161/0163 supply strict disposable OIDC and isolated SAML proof paths; their two-subject proof is optional recovery/conformance evidence rather than a universal enablement requirement. There is no durable candidate/test/policy/enablement state, production broker/client authentication, signed metadata rollover, durable intent/token custody, trusted-proxy identity, provider refresh/logout, HA/recovery, deployable artifact or live IdP evidence. This runbook cannot be cited as production identity evidence.
 
 Follow the master [production qualification plan](../PRODUCTION_QUALIFICATION_PLAN.md) and use the [evidence template](../PRODUCTION_QUALIFICATION_EVIDENCE_TEMPLATE.md).
 
@@ -14,6 +14,8 @@ Follow the master [production qualification plan](../PRODUCTION_QUALIFICATION_PL
 - Organization membership and platform roles derived from authenticated server-side governance mappings, never mutable client claims alone.
 - Short-lived sessions, secure cookie/token handling, CSRF protection, logout/revocation, MFA/conditional-access compatibility and emergency administrator procedure.
 - Separation between human identity and workload mTLS identity.
+- One current private administrator authorization plus one exact successful test identity by default; extra approval or a second test subject only when organization policy requires it.
+- Atomic enablement/cutover that never accepts bootstrap authority, creates no authority from the test login and changes binding/routes/session revocation/audit all-or-none.
 - IdP signing-key/certificate rollover, metadata refresh and rollback without permissive fallback.
 - Immutable, privacy-bounded audit for login, denial, role/organization changes and privileged actions.
 

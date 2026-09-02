@@ -81,6 +81,31 @@ func TestIdentityProviderOwnsMFAAndDirectProvidersRemainBaseline(t *testing.T) {
 	}
 }
 
+func TestBootstrapIsManagedLocalAndExternalProvidersAreLaterOnly(t *testing.T) {
+	for _, provider := range []PrimaryIdentityProfile{IdentityOIDC, IdentitySAMLBrokered, IdentityLDAP, IdentityActiveDirectory} {
+		for _, state := range []ActivationState{ActivationIdentityStaged, ActivationIdentityProven} {
+			contract := Contract{SchemaVersion: SchemaVersion, Deployment: DeploymentProductionAdmin,
+				PrimaryIdentity: provider, MFA: MFANone, Assurance: AssuranceBaseline, Activation: state}
+			if ValidateContract(contract) == nil {
+				t.Fatalf("external provider=%s accepted during bootstrap state=%s", provider, state)
+			}
+		}
+		if err := ValidateProductionProviderProfile(provider, MFANone, AssuranceBaseline); err != nil {
+			t.Fatalf("later provider=%s rejected: %v", provider, err)
+		}
+	}
+	userBootstrap := Contract{SchemaVersion: SchemaVersion, Deployment: DeploymentProductionUser,
+		Activation: ActivationInstallerBootstrap}
+	if ValidateContract(userBootstrap) == nil {
+		t.Fatal("public user plane accepted installer bootstrap")
+	}
+	localStaged := Contract{SchemaVersion: SchemaVersion, Deployment: DeploymentProductionAdmin,
+		PrimaryIdentity: IdentityLocalManaged, MFA: MFANone, Assurance: AssuranceBaseline, Activation: ActivationIdentityStaged}
+	if err := ValidateContract(localStaged); err != nil {
+		t.Fatalf("managed-local bootstrap rejected: %v", err)
+	}
+}
+
 func TestContractRejectsDowngradeMixedAndContradictoryProfiles(t *testing.T) {
 	base := Contract{SchemaVersion: SchemaVersion, Deployment: DeploymentProductionAdmin, PrimaryIdentity: IdentityLocalManaged,
 		MFA: MFANone, Assurance: AssuranceBaseline, Activation: ActivationProductionActive}

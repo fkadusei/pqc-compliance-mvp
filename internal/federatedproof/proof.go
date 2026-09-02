@@ -70,9 +70,6 @@ type Configuration struct {
 
 func ValidateConfiguration(configuration Configuration) error {
 	algorithm, _, digestErr := contentdigest.Parse(configuration.ProviderConfigDigest)
-	contract := identityprofile.Contract{SchemaVersion: identityprofile.SchemaVersion,
-		Deployment: identityprofile.DeploymentProductionAdmin, PrimaryIdentity: configuration.IdentityProfile,
-		MFA: configuration.MFA, Assurance: configuration.Assurance, Activation: identityprofile.ActivationIdentityStaged}
 	if configuration.SchemaVersion != SchemaVersion || webaccess.ValidateOrganizationID(configuration.OrganizationID) != nil ||
 		(configuration.IdentityProfile != identityprofile.IdentityOIDC && configuration.IdentityProfile != identityprofile.IdentitySAMLBrokered) ||
 		!identifierPattern.MatchString(configuration.ProviderID) ||
@@ -82,7 +79,8 @@ func ValidateConfiguration(configuration Configuration) error {
 		!claimNamePattern.MatchString(configuration.GroupClaim) || !boundedText(configuration.ExternalGroupID, 1, 512) ||
 		!boundedText(configuration.RequiredACR, 1, 256) || !canonicalStrings(configuration.RequiredAMR, 1, MaximumAMR, 128) ||
 		configuration.MaximumAuthAge < time.Minute || configuration.MaximumAuthAge > MaximumProofTTL ||
-		!canonicalTime(configuration.CreatedAt) || identityprofile.ValidateContract(contract) != nil ||
+		!canonicalTime(configuration.CreatedAt) ||
+		identityprofile.ValidateProductionProviderProfile(configuration.IdentityProfile, configuration.MFA, configuration.Assurance) != nil ||
 		expectedStrength(configuration.Assurance) == "" ||
 		!assuranceMethodsCompatible(configuration.MFA, configuration.Assurance, configuration.RequiredAMR) {
 		return ErrInvalidContract
@@ -233,10 +231,7 @@ func ValidateSet(set Set) error {
 		set.ExpiresAt.Sub(set.IssuedAt) > MaximumProofTTL || len(set.Receipts) != 5 {
 		return ErrInvalidContract
 	}
-	contract := identityprofile.Contract{SchemaVersion: identityprofile.SchemaVersion,
-		Deployment: identityprofile.DeploymentProductionAdmin, PrimaryIdentity: set.IdentityProfile,
-		MFA: set.MFA, Assurance: set.Assurance, Activation: identityprofile.ActivationIdentityProven}
-	if identityprofile.ValidateContract(contract) != nil {
+	if identityprofile.ValidateProductionProviderProfile(set.IdentityProfile, set.MFA, set.Assurance) != nil {
 		return ErrInvalidContract
 	}
 	want := []identityproof.Kind{identityproof.ProofAdministratorGroup, identityproof.ProofAssurance,
