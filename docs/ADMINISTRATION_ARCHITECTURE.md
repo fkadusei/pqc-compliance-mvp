@@ -115,6 +115,20 @@ After first launch, one current private administrator may create an inactive pro
 
 “Yes” means a future domain-specific capability may expose a bounded operation. It does not mean the current UI or API implements it.
 
+## One provider-management contract for UI and API
+
+Identity-provider configuration is designed API-first so the administration UI remains replaceable. The private React UI does not contain provider authority and does not call PostgreSQL. It uses a generated same-origin client through the Go BFF, which invokes the same versioned provider domain service used by an approved private automation API.
+
+The transports deliberately differ before domain authorization:
+
+- browser calls require the private administration origin, current administrator session, CSRF protection and one-use mutation intent;
+- non-browser calls require a separately authenticated human-delegated or workload principal, exact capability, bounded lifetime and replay/idempotency authority; human browser cookies and copied session bearers are invalid automation credentials;
+- both paths derive organization, actor, access plane and policy server-side and then use the same strict schema, expected version, idempotency receipt, forced-RLS transaction, optional approval check and immutable audit event;
+- the public dashboard/user listener registers no provider-management route; an API gateway may protect the private API but cannot replace PQCScan authorization;
+- provider metadata, public certificates/CA material and opaque custody references are allowlisted; client secrets, LDAP bind passwords, tokens, assertions and private keys are not UI or generic API fields.
+
+The first executable slice must therefore implement domain contracts and service behavior before visual forms. UI pages and automation adapters compose that service rather than duplicating validation or persistence.
+
 ## Administration modules
 
 ### Organization

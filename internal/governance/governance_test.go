@@ -455,7 +455,7 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
 		"**Current development edge:** ADR 0164 separates managed-local installation bootstrap",
-		"**Immediate next slice:** build `PQC-043C2B3`, durable provider configuration",
+		"**Immediate next slice:** build `PQC-043C2B3`, API-first durable provider configuration",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
@@ -1346,7 +1346,9 @@ func TestClosedProductionIdentityProfileContract(t *testing.T) {
 		"Separate installation bootstrap from later identity-provider enablement",
 		"Installation bootstrap is identity-provider-neutral", "One authenticated administrator is sufficient by default",
 		"Atomic provider enablement or cutover is distinct from bootstrap activation",
-		"not a universal provider-enablement requirement", "PQC-043C2B3")
+		"not a universal provider-enablement requirement", "Provider management is API-first and UI-consumable",
+		"The public user plane exposes no privileged provider mutation", "never accepted, returned or logged by the UI or generic administration API",
+		"PQC-043C2B3")
 }
 
 func TestProductionManagedLocalPasswordFoundation(t *testing.T) {
@@ -1639,7 +1641,8 @@ func TestFederatedIdentityProofGovernance(t *testing.T) {
 		"go test ./internal/identityprovider/samlbroker -run '^$' -fuzz FuzzInspectSAMLXML -fuzztime 30s")
 	todos := readFile(t, root, "TODOS.md")
 	requireText(t, "federated identity queue", todos, "PQC-043C2B1", "PQC-043C2B2", "Source 0.93.0",
-		"PQC-043C2B3", "PQC-043C2B4")
+		"PQC-043C2B3", "strict versioned domain/API contracts first", "private admin UI", "approved automation",
+		"PQC-043C2B4")
 }
 
 func TestProductionLocalPrivateRouteContract(t *testing.T) {
