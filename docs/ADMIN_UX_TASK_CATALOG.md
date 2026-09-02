@@ -110,6 +110,8 @@ The final-active-administrator invariant applies to every disable, removal, mapp
 
 Configuration progresses through `DRAFT`, `STAGED`, `TESTED`, `ACTIVE`, `DISABLED` or `REVOKED`. One current private administrator is sufficient for `ADM-IDP-002`–`005` by default; organization policy may elevate enablement/cutover to fresh assurance, a change window or additional approval. Test login creates no normal role/session. Provider outage never selects another profile, and rollback is an explicit mutation. Passwords, assertions, bind secrets, tokens and private keys are not browser or agent task fields.
 
+Each `ADM-IDP-*` task is backed by one versioned private provider-management API and domain service. The human UI uses the private BFF; approved automation uses a separately authenticated, capability-bounded adapter. Both execute identical tenant, policy, expected-version, idempotency, RLS and audit rules. No public-user route, direct database mutation or UI-only authority is permitted.
+
 ## Assets and ownership
 
 | ID | Task | Persona | Risk | Agent | Delivery |

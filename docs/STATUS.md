@@ -4,7 +4,7 @@
 **Source version:** `0.93.1`
 **Implementation baseline:** deterministic scanning/policy, enforced cryptographic-use inventory and source gate, authenticated discovery lifecycle, governed webhook-secret activation/revocation plus concrete Vault KV v2 custody, imported-key AWS KMS GitHub App signer contract, signed image admission, exact enrollment projection, normal mTLS traffic, live CSI renewal, locally qualified API/broker client-certificate revocation, API/PostgreSQL outage recovery, collector-broker process recovery, two-replica rolling identity replacement, and authorized evaluation signer recovery
 **Current development edge:** ADR 0164 separates managed-local installation bootstrap from optional later identity-provider management
-**Immediate next slice:** build `PQC-043C2B3`, durable provider configuration, one-subject test proof, optional policy evidence and atomic enablement/cutover
+**Immediate next slice:** build `PQC-043C2B3`, API-first durable provider configuration, one-subject test proof, optional policy evidence and atomic enablement/cutover for private UI and approved automation clients
 
 This file is the canonical plain-language status summary. See [Project charter](PROJECT_CHARTER.md), [Current Architecture V129](CURRENT_ARCHITECTURE_V129.html), [Manual Production Recovery](MANUAL_PRODUCTION_RECOVERY.md), [Production Identity and Privileged Access](PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md), [Administration Architecture](ADMINISTRATION_ARCHITECTURE.md), [Administration UX Task Catalog](ADMIN_UX_TASK_CATALOG.md), [Local Identity Operations](LOCAL_IDENTITY_OPERATIONS.md), [Detailed Frontend Architecture](PQCSCAN_FRONTEND_ARCHITECTURE.html), [Cryptographic agility](CRYPTO_AGILITY.md), and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html). V3 through V128 remain historical snapshots.
 
@@ -143,11 +143,11 @@ This file is the canonical plain-language status summary. See [Project charter](
 
 ## Active architecture gap
 
-Continuous discovery and the evaluation OIDC/BFF dashboard remain locally qualified. Managed-local installation/bootstrap is distinct from optional later providers. OIDC/SAML evaluation proof paths are built, but durable candidate configuration, one-subject test proof, optional policy evidence, atomic enablement/cutover, deployable broker/listeners, protected delivery, approved client custody, signed metadata/key rollover, live external providers, step-up and break glass remain open.
+Continuous discovery and the evaluation OIDC/BFF dashboard remain locally qualified. Managed-local installation/bootstrap is distinct from optional later providers. OIDC/SAML evaluation proof paths are built, but the shared versioned provider domain/API service, private UI and separately authenticated automation adapters, durable candidate configuration, one-subject test proof, optional policy evidence, atomic enablement/cutover, deployable broker/listeners, protected delivery, approved client custody, signed metadata/key rollover, live external providers, step-up and break glass remain open.
 
 ## Next three development slices
 
-1. `PQC-043C2B3`: durable provider configuration, one-subject test proof, optional policy evidence and atomic enablement/cutover.
+1. `PQC-043C2B3`: shared private provider-management API/domain service, durable configuration, one-subject test proof, optional policy evidence, atomic enablement/cutover, and UI/automation adapters.
 2. `PQC-043C2C`: strict direct LDAP/Active Directory baseline provider contracts.
 3. `PQC-043C2B4`: production federated sessions, broker/client custody and live-provider qualification.
 

@@ -43,6 +43,10 @@ Use this workflow for every provider:
 6. **Review mappings and policy.** Email, username, domain, display name, wildcard, and regex matches cannot grant authority. One administrator is sufficient by default; policy may require fresh assurance or additional approval.
 7. **Enable or cut over atomically.** Activate the exact tested version, update the one plane binding/routes, revoke incompatible sessions and audit all-or-none. This operation never consumes bootstrap or reopens setup.
 8. **Verify failure behavior.** Provider outage, changed keys, stale assertions, revoked users, wrong groups, and wrong tenants must fail closed without fallback.
+
+The administration UI and approved automation use the same versioned provider-management operations. The UI reaches them through the private Go BFF and same-origin generated client. Non-browser clients require separately governed API identity and capabilities; they cannot replay a browser session or bypass organization policy. Both paths produce the same expected-version/idempotency receipts and immutable audit records. These privileged operations are never exposed on the public dashboard listener.
+
+Only bounded provider metadata, public trust material and opaque custody references belong in these requests. Do not paste OIDC client secrets, LDAP/AD bind passwords, private keys, tokens or assertions into the UI or generic administration API.
 9. **Retain evidence.** Use the relevant [identity qualification runbook](../qualification/OIDC_SAML_QUALIFICATION.md) or [LDAP/AD qualification runbook](../qualification/LDAP_ACTIVE_DIRECTORY.md).
 
 ## OIDC configuration requirements

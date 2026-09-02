@@ -1,5 +1,11 @@
 # Validation Record
 
+## Source 0.93.1 provider UI/API planning clarification — 2026-09-01
+
+ADR 0164, the charter, HLD/LLD, administration architecture, administrator authentication guidance, threat model, traceability, roadmap and `PQC-043C2B3` now explicitly require one API-first provider domain service for both the private administrator UI and approved automation. The browser path uses the private Go BFF and generated same-origin client; non-browser automation requires separate private capability-bounded identity. Both converge on identical server-derived tenant/actor/capability, policy, expected-version, idempotency, forced-RLS and immutable-audit behavior. Public privileged routes, direct database mutation, browser-cookie reuse and credential bodies are prohibited.
+
+This is a **planned-contract documentation clarification**. It adds no API, UI, persistence, migration, provider state or production qualification and does not change source version 0.93.1. Passed gates: `make test-governance`, complete `make test-local` including frontend generation/type/unit/boundary/build/Storybook and zero production npm audit findings, Windows AMD64/ARM64 `make test-platform-builds`, `go vet ./...`, `go mod tidy -diff` and `git diff --check`.
+
 ## Version 0.93.1 installation/provider lifecycle alignment — 2026-09-01
 
 ADR 0164 corrects the product authority model without adding a durable provider runtime. Installation bootstrap is now private-administration-only and managed-local; OIDC, SAML 2.0, LDAP and Active Directory are later optional provider candidates governed by current administrators. One administrator is sufficient by default for later provider changes, while organization policy may require fresh assurance, an additional approver or a second test subject. Atomic provider enablement/cutover is distinct from managed-local installation activation and never consumes installer authority or reopens setup.
