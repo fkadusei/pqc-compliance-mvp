@@ -1,7 +1,7 @@
 # PQCScan developer guide
 
 - **Audience:** contributors, integrators, plugin/provider authors, security reviewers, and release engineers
-- **Applies to:** source `0.98.0`
+- **Applies to:** source `0.99.0`
 - **Status:** Built development guide
 - **Last reviewed:** 2026-09-04
 
@@ -78,11 +78,11 @@ For cryptographic providers, register the product use in `internal/cryptoagility
 
 ### Identity-provider management contract
 
-Source 0.98.0 includes `internal/providermanagement` as the shared domain boundary and `postgres.Store` plus migrations 059-063 as the durable boundary for later OIDC and SAML 2.0 configuration. Private browser and approved automation adapters must call the same `Service`; neither may create a second provider lifecycle or write provider tables directly. Construct `Authority` only from a currently authenticated, revalidated organization-administrator principal. Never deserialize tenant, actor, role, credential version, lifecycle version, or revocation authority from the request body.
+Source 0.99.0 includes `internal/providermanagement` as the shared domain boundary and `postgres.Store` plus migrations 059-063 as the durable boundary for later OIDC and SAML 2.0 configuration. Private browser and approved automation adapters must call the same `Service`; neither may create a second provider lifecycle or write provider tables directly. Construct `Authority` only from a currently authenticated, revalidated organization-administrator principal. Never deserialize tenant, actor, role, credential version, lifecycle version, or revocation authority from the request body.
 
 Provider-specific test adapters implement `Tester` and return only `TestProof`. Raw authorization codes, ID/access/refresh tokens, SAML assertions, passwords, client secrets, cookies, and private keys cannot cross that interface. Persistence implements `Store`, repeats tenant and actor checks in the same transaction, verifies exact idempotency and expected versions, and returns data that the service validates defensively. Optional policy facts remain server-stored `PolicyEvidence`; clients submit only its opaque safe identifier.
 
-Run `make test-federated-identity` and `make postgres-test`. ADRs 0165-0169 are authoritative. Federated `Authority` must be constructed server-side from the exact active provider session; never serialize the cookie/token into receipts. Only exact receipt retrieval may bypass post-transition session revocation. External-to-external mutation remains C2B2.
+Run `make test-federated-identity` and `make postgres-test`. ADRs 0165-0170 are authoritative. External migration must persist the previous provider's newly disabled version as the sole rollback target and include `ReplacedCandidate`/`RestoredCandidate` in the guarded transition result. Never restore arbitrary history or use outage fallback.
 
 ## Changing persistence or APIs
 

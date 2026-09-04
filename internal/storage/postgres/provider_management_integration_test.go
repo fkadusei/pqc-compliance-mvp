@@ -252,6 +252,144 @@ func TestPostgresIdentityProviderManagementPersistence(t *testing.T) {
 	assertProviderPersistenceContainsNoSecretColumns(t, ctx, adminDB, organizationID)
 }
 
+func TestPostgresIdentityProviderExternalMigration(t *testing.T) {
+	adminDSN, appDSN := strings.TrimSpace(os.Getenv("PQC_POSTGRES_ADMIN_TEST_DSN")), strings.TrimSpace(os.Getenv("PQC_POSTGRES_APP_TEST_DSN"))
+	if adminDSN == "" || appDSN == "" {
+		t.Skip("set PostgreSQL integration DSNs")
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 90*time.Second)
+	defer cancel()
+	adminDB := openIntegrationDB(t, ctx, adminDSN)
+	defer adminDB.Close()
+	if err := ApplyMigrations(ctx, adminDB); err != nil {
+		t.Fatal(err)
+	}
+	appDB := openIntegrationDB(t, ctx, appDSN)
+	defer appDB.Close()
+	store, _ := New(appDB)
+	organizationID, _ := randomID("provider-migration-")
+	defer cleanupIntegrationOrganization(t, adminDB, organizationID)
+	if err := store.UpsertOrganization(ctx, Organization{ID: organizationID, Name: "External provider migration"}); err != nil {
+		t.Fatal(err)
+	}
+	provider, _ := managedUserTestProvider(t, store)
+	now := time.Now().UTC().Truncate(time.Second)
+	administrator, password := activateManagedUserAdministratorFoundation(t, ctx, store, provider, organizationID, now)
+	defer password.Destroy()
+	tester := &postgresProviderTester{}
+	service, _ := providermanagement.NewService(store, tester)
+	resolver, _ := providermanagement.NewRouteResolver(store)
+	localAuthority := providerManagementAuthority(administrator, now.Add(10*time.Second))
+
+	firstRequest := providerManagementCreateRequest("external-a", "create-external-a")
+	first, err := service.Create(ctx, localAuthority, firstRequest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	firstTestAuthority := providerManagementAuthority(administrator, now.Add(20*time.Second))
+	tester.testedAt = firstTestAuthority.RequestedAt
+	firstTest := providermanagement.TestRequest{SchemaVersion: providermanagement.SchemaVersion, RequestID: "test-external-a", TestID: "test-external-a", ProviderID: first.Candidate.ProviderID, ExpectedProviderVersion: 1}
+	firstTested, err := service.Test(ctx, firstTestAuthority, firstTest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	firstEnableTime := now.Add(30 * time.Second)
+	firstEnabled, err := service.Enable(ctx, providerManagementAuthority(administrator, firstEnableTime), providermanagement.EnableRequest{
+		SchemaVersion: providermanagement.SchemaVersion, RequestID: "enable-external-a", ProviderID: first.Candidate.ProviderID,
+		ExpectedProviderVersion: firstTested.Candidate.Version, TestID: firstTest.TestID,
+		ExpectedCurrentProviderID: localmanaged.AdapterName, ExpectedCurrentProviderVersion: 1})
+	if err != nil || firstEnabled.Binding == nil {
+		t.Fatalf("enable first=%+v error=%v", firstEnabled, err)
+	}
+
+	policy := webaccess.SessionPolicy{IdleTTL: 30 * time.Minute, AbsoluteTTL: 8 * time.Hour}
+	firstSession, firstKey := createExternalAdministratorSession(t, ctx, store, organizationID, first.Candidate.ProviderID,
+		"external-a-admin", firstEnableTime, policy)
+	firstAuthority := federatedProviderAuthority(organizationID, first.Candidate.ProviderID, firstSession.Subject, firstKey, 1, now.Add(40*time.Second))
+	secondRequest := providerManagementCreateRequest("external-b", "create-external-b")
+	second, err := service.Create(ctx, firstAuthority, secondRequest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	secondTestAuthority := firstAuthority
+	secondTestAuthority.RequestedAt = now.Add(50 * time.Second)
+	tester.testedAt = secondTestAuthority.RequestedAt
+	secondTest := providermanagement.TestRequest{SchemaVersion: providermanagement.SchemaVersion, RequestID: "test-external-b", TestID: "test-external-b", ProviderID: second.Candidate.ProviderID, ExpectedProviderVersion: 1}
+	secondTested, err := service.Test(ctx, secondTestAuthority, secondTest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	migrateTime := now.Add(time.Minute)
+	migrateAuthority := firstAuthority
+	migrateAuthority.RequestedAt = migrateTime
+	migrateRequest := providermanagement.EnableRequest{SchemaVersion: providermanagement.SchemaVersion, RequestID: "migrate-a-to-b",
+		ProviderID: second.Candidate.ProviderID, ExpectedProviderVersion: secondTested.Candidate.Version, TestID: secondTest.TestID,
+		ExpectedCurrentProviderID: first.Candidate.ProviderID, ExpectedCurrentProviderVersion: firstEnabled.Candidate.Version}
+	migrated, err := service.Enable(ctx, migrateAuthority, migrateRequest)
+	if err != nil || migrated.Binding == nil || migrated.ReplacedCandidate == nil || migrated.Binding.ProviderID != second.Candidate.ProviderID ||
+		migrated.ReplacedCandidate.ProviderID != first.Candidate.ProviderID || migrated.ReplacedCandidate.State != providermanagement.StateDisabled {
+		t.Fatalf("migrated=%+v error=%v", migrated, err)
+	}
+	if old, _ := store.Load(ctx, organizationID, firstKey); old.State != webaccess.SessionRevoked {
+		t.Fatalf("old external session state=%s", old.State)
+	}
+	if route, err := resolver.Resolve(ctx, organizationID, identityprofile.PlaneAdministration); err != nil || route.ProviderID != second.Candidate.ProviderID {
+		t.Fatalf("migrated route=%+v error=%v", route, err)
+	}
+	if replay, err := service.Enable(ctx, migrateAuthority, migrateRequest); err != nil || !replay.Replayed {
+		t.Fatalf("migration replay=%+v error=%v", replay, err)
+	}
+	changedMigration := migrateRequest
+	changedMigration.PolicyEvidenceID = "substituted-evidence"
+	if _, err := service.Enable(ctx, migrateAuthority, changedMigration); !errors.Is(err, providermanagement.ErrConflict) {
+		t.Fatalf("changed external migration replay error=%v", err)
+	}
+
+	secondSession, secondKey := createExternalAdministratorSession(t, ctx, store, organizationID, second.Candidate.ProviderID,
+		"external-b-admin", migrateTime, policy)
+	rollbackTime := migrateTime.Add(time.Minute)
+	rollbackAuthority := federatedProviderAuthority(organizationID, second.Candidate.ProviderID, secondSession.Subject, secondKey, 1, rollbackTime)
+	rollbackRequest := providermanagement.RollbackRequest{SchemaVersion: providermanagement.SchemaVersion, RequestID: "rollback-b-to-a",
+		ProviderID: second.Candidate.ProviderID, ExpectedProviderVersion: migrated.Candidate.Version,
+		ExpectedBindingVersion: migrated.Binding.Version, ExpectedPreviousProviderID: migrated.Binding.PreviousProviderID,
+		ExpectedPreviousProviderVersion: migrated.Binding.PreviousProviderVersion}
+	rolledBack, err := service.Rollback(ctx, rollbackAuthority, rollbackRequest)
+	if err != nil || rolledBack.RestoredCandidate == nil || rolledBack.Binding == nil ||
+		rolledBack.Binding.ProviderID != first.Candidate.ProviderID || rolledBack.RestoredCandidate.State != providermanagement.StateActive {
+		t.Fatalf("external rollback=%+v error=%v", rolledBack, err)
+	}
+	if old, _ := store.Load(ctx, organizationID, secondKey); old.State != webaccess.SessionRevoked {
+		t.Fatalf("replacement session state=%s", old.State)
+	}
+	if route, err := resolver.Resolve(ctx, organizationID, identityprofile.PlaneAdministration); err != nil || route.ProviderID != first.Candidate.ProviderID {
+		t.Fatalf("restored external route=%+v error=%v", route, err)
+	}
+	if replay, err := service.Rollback(ctx, rollbackAuthority, rollbackRequest); err != nil || !replay.Replayed {
+		t.Fatalf("external rollback replay=%+v error=%v", replay, err)
+	}
+	changedRollback := rollbackRequest
+	changedRollback.ExpectedPreviousProviderVersion++
+	if _, err := service.Rollback(ctx, rollbackAuthority, changedRollback); !errors.Is(err, providermanagement.ErrConflict) {
+		t.Fatalf("changed external rollback replay error=%v", err)
+	}
+}
+
+func createExternalAdministratorSession(t *testing.T, ctx context.Context, store *Store, organizationID, providerID,
+	subject string, at time.Time, policy webaccess.SessionPolicy) (webaccess.SessionRecord, webaccess.CorrelationDigest) {
+	t.Helper()
+	_, key, _ := webaccess.IssueCorrelation(webaccess.PurposeSession)
+	_, csrf, _ := webaccess.IssueCorrelation(webaccess.PurposeCSRF)
+	record := webaccess.SessionRecord{SchemaVersion: webaccess.SessionSchemaVersion, Key: key, CSRF: csrf,
+		OrganizationID: organizationID, Subject: subject, ProviderID: providerID,
+		Roles: []webaccess.Role{webaccess.RoleOrganizationAdministrator}, Strength: webaccess.StrengthAAL1,
+		State: webaccess.SessionActive, CustodyReference: webaccess.CustodyReference{Adapter: "development-memory", Value: "memory://" + providerID + "-session", Version: 1},
+		AuthenticatedAt: at, IssuedAt: at, LastSeenAt: at, IdleExpiresAt: at.Add(policy.IdleTTL), AbsoluteExpiresAt: at.Add(policy.AbsoluteTTL), RevocationVersion: 1, Version: 1}
+	if err := store.Create(ctx, webaccess.CreateRequest{RequestID: "session-" + providerID, Record: record}, policy); err != nil {
+		t.Fatal(err)
+	}
+	return record, key
+}
+
 func assertPartialProviderTestCannotCommit(t *testing.T, ctx context.Context, appDB *sql.DB,
 	organizationID, providerID string, testedAt time.Time) {
 	t.Helper()

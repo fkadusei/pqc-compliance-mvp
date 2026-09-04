@@ -1400,3 +1400,22 @@ func TestIdentityProviderAtomicCutoverMigrationIsTenantBoundAndAudited(t *testin
 		}
 	}
 }
+
+func TestExternalProviderTransitionMigrationRetainsExactRestorableVersion(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body string
+	for _, migration := range migrations {
+		if migration.version == "065_external_provider_transition.sql" {
+			body = migration.body
+		}
+	}
+	for _, fragment := range []string{"previous_source", "EXTERNAL_CANDIDATE", "OLD.state IN ('TESTED','DISABLED')",
+		"replaced_candidate", "restored_candidate", "identity provider restore receipt is required", "never an outage fallback selector"} {
+		if !strings.Contains(body, fragment) {
+			t.Errorf("external-provider transition migration is missing %q", fragment)
+		}
+	}
+}

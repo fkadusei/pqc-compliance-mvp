@@ -1,5 +1,11 @@
 # Validation Record
 
+## Version 0.99.0 external-provider atomic transition — 2026-09-04
+
+`PQC-043C2B3C2B2`, ADR 0170 and migration 065 complete the backend cutover track. A current external administrator atomically replaces Provider A with tested Provider B: A advances to a disabled restorable version, B activates, binding advances, A sessions revoke and receipt/audit commit together. Explicit rollback restores only that exact A version at a new active version, disables B and revokes B sessions. Route resolution proves A→B→A; exact self-revocation replay succeeds and changed replay conflicts.
+
+Race-enabled focused and complete PostgreSQL, local, platform, federation, governance, vet, module and build gates pass. This is built and locally exercised against disposable PostgreSQL, not a production external login path. Private clients, production sessions/listeners/custody and live provider qualification remain open.
+
 ## Version 0.98.0 current federated administrator authority — 2026-09-04
 
 `PQC-043C2B3C2B1` and ADR 0169 add explicit federated-session provider-management authority. PostgreSQL locks and validates the exact active session against tenant, current administration-plane provider binding, immutable subject, sole administrator role, revocation version and time. Receipts store only a safe session object identifier. External authority can list/create candidates; wrong provider fails without managed-local fallback. Exact transition receipt retrieval remains possible after self-revocation, while changed/new operations require active authority.

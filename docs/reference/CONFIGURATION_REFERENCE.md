@@ -1,7 +1,7 @@
 # Configuration reference
 
 - **Audience:** administrators, operators, developers, and deployment engineers
-- **Applies to:** source `0.98.0`
+- **Applies to:** source `0.99.0`
 - **Status:** Built reference index; individual profiles vary in implementation and qualification status
 - **Last reviewed:** 2026-09-01
 

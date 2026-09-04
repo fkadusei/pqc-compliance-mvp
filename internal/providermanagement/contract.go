@@ -403,9 +403,11 @@ func ParseEnableRequest(body []byte) (EnableRequest, error) {
 }
 
 type Result struct {
-	Candidate Candidate `json:"candidate"`
-	Binding   *Binding  `json:"binding,omitempty"`
-	Replayed  bool      `json:"replayed"`
+	Candidate         Candidate  `json:"candidate"`
+	ReplacedCandidate *Candidate `json:"replaced_candidate,omitempty"`
+	RestoredCandidate *Candidate `json:"restored_candidate,omitempty"`
+	Binding           *Binding   `json:"binding,omitempty"`
+	Replayed          bool       `json:"replayed"`
 }
 
 type Binding struct {
@@ -417,6 +419,7 @@ type Binding struct {
 	Version                 uint64                      `json:"version"`
 	PreviousProviderID      string                      `json:"previous_provider_id"`
 	PreviousProviderVersion uint64                      `json:"previous_provider_version"`
+	PreviousSource          RouteSource                 `json:"previous_source,omitempty"`
 	ActivatedAt             time.Time                   `json:"activated_at"`
 	RollbackExpiresAt       time.Time                   `json:"rollback_expires_at"`
 }
@@ -429,6 +432,19 @@ func ValidateBinding(binding Binding) error {
 		binding.ProviderID == binding.PreviousProviderID || !canonicalTime(binding.ActivatedAt) ||
 		!canonicalTime(binding.RollbackExpiresAt) || !binding.RollbackExpiresAt.After(binding.ActivatedAt) ||
 		binding.RollbackExpiresAt.Sub(binding.ActivatedAt) > MaximumRollbackWindow {
+		return ErrInvalidContract
+	}
+	previousSource := binding.PreviousSource
+	if previousSource == "" {
+		if binding.PreviousProviderID == InstalledManagedLocalProviderID {
+			previousSource = RouteInstalledBaseline
+		} else {
+			previousSource = RouteExternalCandidate
+		}
+	}
+	if (previousSource == RouteInstalledBaseline && binding.PreviousProviderID != InstalledManagedLocalProviderID) ||
+		(previousSource == RouteExternalCandidate && binding.PreviousProviderID == InstalledManagedLocalProviderID) ||
+		(previousSource != RouteInstalledBaseline && previousSource != RouteExternalCandidate) {
 		return ErrInvalidContract
 	}
 	return nil
@@ -610,11 +626,14 @@ func (service *Service) Enable(ctx context.Context, authority Authority, request
 		result.Binding == nil || ValidateBinding(*result.Binding) != nil ||
 		result.Binding.OrganizationID != authority.Principal.OrganizationID || result.Binding.ProviderID != request.ProviderID ||
 		result.Binding.ProviderVersion != result.Candidate.Version || result.Binding.Plane != result.Candidate.Plane ||
-		result.Binding.PreviousProviderID != request.ExpectedCurrentProviderID ||
-		result.Binding.PreviousProviderVersion != request.ExpectedCurrentProviderVersion {
+		result.Binding.PreviousProviderID != request.ExpectedCurrentProviderID || !enablePreviousMatches(result, request) {
 		return Result{}, closedStoreError(err)
 	}
 	result.Candidate = result.Candidate.DefensiveCopy()
+	if result.ReplacedCandidate != nil {
+		value := result.ReplacedCandidate.DefensiveCopy()
+		result.ReplacedCandidate = &value
+	}
 	binding := *result.Binding
 	result.Binding = &binding
 	return result, nil
@@ -635,14 +654,37 @@ func (service *Service) Rollback(ctx context.Context, authority Authority, reque
 		result.Candidate.ProviderID != request.ProviderID || result.Candidate.State != StateDisabled ||
 		result.Candidate.Version != request.ExpectedProviderVersion+1 || result.Binding == nil ||
 		ValidateBinding(*result.Binding) != nil || result.Binding.ProviderID != request.ExpectedPreviousProviderID ||
-		result.Binding.ProviderVersion != request.ExpectedPreviousProviderVersion ||
+		!rollbackRestoredMatches(result, request) ||
 		result.Binding.Version != request.ExpectedBindingVersion+1 || result.Binding.Plane != result.Candidate.Plane {
 		return Result{}, closedStoreError(err)
 	}
 	result.Candidate = result.Candidate.DefensiveCopy()
+	if result.RestoredCandidate != nil {
+		value := result.RestoredCandidate.DefensiveCopy()
+		result.RestoredCandidate = &value
+	}
 	binding := *result.Binding
 	result.Binding = &binding
 	return result, nil
+}
+
+func enablePreviousMatches(result Result, request EnableRequest) bool {
+	if request.ExpectedCurrentProviderID == InstalledManagedLocalProviderID {
+		return result.Binding.PreviousProviderVersion == request.ExpectedCurrentProviderVersion && result.ReplacedCandidate == nil
+	}
+	return result.Binding.PreviousProviderVersion == request.ExpectedCurrentProviderVersion+1 &&
+		result.Binding.PreviousSource == RouteExternalCandidate && result.ReplacedCandidate != nil &&
+		ValidateCandidate(*result.ReplacedCandidate) == nil && result.ReplacedCandidate.ProviderID == request.ExpectedCurrentProviderID &&
+		result.ReplacedCandidate.State == StateDisabled && result.ReplacedCandidate.Version == request.ExpectedCurrentProviderVersion+1
+}
+
+func rollbackRestoredMatches(result Result, request RollbackRequest) bool {
+	if request.ExpectedPreviousProviderID == InstalledManagedLocalProviderID {
+		return result.Binding.ProviderVersion == request.ExpectedPreviousProviderVersion && result.RestoredCandidate == nil
+	}
+	return result.Binding.ProviderVersion == request.ExpectedPreviousProviderVersion+1 && result.RestoredCandidate != nil &&
+		ValidateCandidate(*result.RestoredCandidate) == nil && result.RestoredCandidate.ProviderID == request.ExpectedPreviousProviderID &&
+		result.RestoredCandidate.State == StateActive && result.RestoredCandidate.Version == request.ExpectedPreviousProviderVersion+1
 }
 
 func ConfigurationDigest(configuration Configuration) (string, error) {

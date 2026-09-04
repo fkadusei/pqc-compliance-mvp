@@ -1,15 +1,16 @@
 # Current project status
 
 **As of:** 2026-09-04
-**Source version:** `0.98.0`
+**Source version:** `0.99.0`
 **Implementation baseline:** deterministic scanning/policy, enforced cryptographic-use inventory and source gate, authenticated discovery lifecycle, governed webhook-secret activation/revocation plus concrete Vault KV v2 custody, imported-key AWS KMS GitHub App signer contract, signed image admission, exact enrollment projection, normal mTLS traffic, live CSI renewal, locally qualified API/broker client-certificate revocation, API/PostgreSQL outage recovery, collector-broker process recovery, two-replica rolling identity replacement, and authorized evaluation signer recovery
-**Current development edge:** `PQC-043C2B3C2B1` and ADR 0169 add current federated administrator authority
-**Immediate next slice:** build `PQC-043C2B3C2B2`, external-to-external atomic transition and exact rollback target
+**Current development edge:** `PQC-043C2B3C2B2` and ADR 0170 complete backend external-provider migration and exact rollback
+**Immediate next slice:** build `PQC-043C2B3D`, private Go-BFF/UI and separately authenticated automation adapters
 
-This file is the canonical plain-language status summary. See [Project charter](PROJECT_CHARTER.md), [Current Architecture V134](CURRENT_ARCHITECTURE_V134.html), [Manual Production Recovery](MANUAL_PRODUCTION_RECOVERY.md), [Production Identity and Privileged Access](PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md), [Administration Architecture](ADMINISTRATION_ARCHITECTURE.md), [Administration UX Task Catalog](ADMIN_UX_TASK_CATALOG.md), [Local Identity Operations](LOCAL_IDENTITY_OPERATIONS.md), [Detailed Frontend Architecture](PQCSCAN_FRONTEND_ARCHITECTURE.html), [Cryptographic agility](CRYPTO_AGILITY.md), and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html). V3 through V133 remain historical snapshots.
+This file is the canonical plain-language status summary. See [Project charter](PROJECT_CHARTER.md), [Current Architecture V135](CURRENT_ARCHITECTURE_V135.html), [Manual Production Recovery](MANUAL_PRODUCTION_RECOVERY.md), [Production Identity and Privileged Access](PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md), [Administration Architecture](ADMINISTRATION_ARCHITECTURE.md), [Administration UX Task Catalog](ADMIN_UX_TASK_CATALOG.md), [Local Identity Operations](LOCAL_IDENTITY_OPERATIONS.md), [Detailed Frontend Architecture](PQCSCAN_FRONTEND_ARCHITECTURE.html), [Cryptographic agility](CRYPTO_AGILITY.md), and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html). V3 through V134 remain historical snapshots.
 
 ## Built and tested
 
+- `PQC-043C2B3C2B2`, ADR 0170, migration 065 and source 0.99.0 add atomic external-provider replacement and exact rollback. Current external administrator authority, binding and active provider are revalidated; the prior provider becomes a new immutable disabled version, the tested replacement activates, binding advances, old sessions revoke and receipt/audit commit together. Rollback restores only that exact disabled version and revokes replacement sessions. Provider A→B→A route resolution, self-revocation replay and changed replay pass disposable PostgreSQL. No UI/API adapter or production session/listener is built.
 - `PQC-043C2B3C2B1`, ADR 0169 and source 0.98.0 add explicit current federated-administrator authority. PostgreSQL reloads the exact active session and administration-plane binding, verifies tenant/provider/subject/admin role/revocation/time, and rejects substitution without consulting managed-local authority. Receipts retain only a safe session object identifier. An exact transition retry may retrieve its committed result after the same transition revoked that session; changed requests require current authority and fail. Disposable PostgreSQL proves external administrator list/create and wrong-provider denial. No production external session/listener or external-to-external transition is built.
 - `PQC-043C2B3C2A`, ADR 0168 and source 0.97.0 add a server-side active-provider route resolver. It derives only the exact tenant/access-plane binding: installed managed-local before cutover, digest/version/plane-validated external candidate after cutover, and managed-local after explicit rollback. Previous-provider state is never projected as fallback. Cross-tenant, mismatched and corrupt state closes. Unit/race and disposable PostgreSQL lifecycle tests pass. No listener, login handler or production session consumes it.
 - `PQC-043C2B3C1`, ADR 0167, migration 064 and source 0.96.0 add one forced-RLS access-plane provider binding and immutable transition receipts. One serializable operation revalidates the current managed-local administrator/configuration, exact unexpired tested candidate and optional policy evidence; activates the candidate; revokes active old-provider sessions for the selected plane; records binding, receipt and audit; or commits nothing. Explicit maximum-thirty-minute rollback disables the external candidate, restores managed-local binding and revokes external sessions. Exact later replay succeeds; changed, stale or expired requests close. No listener consumes the binding, no external login is operational and external-to-external migration remains open.
@@ -152,9 +153,9 @@ Continuous discovery and the evaluation OIDC/BFF dashboard remain locally qualif
 
 ## Next three development slices
 
-1. `PQC-043C2B3C2B2`: external-to-external atomic transition and exact rollback target.
-2. `PQC-043C2B3D`: private Go-BFF/UI and separately authenticated automation adapters over the same domain service.
-3. `PQC-043C2C`: strict direct LDAP/Active Directory baseline provider contracts.
+1. `PQC-043C2B3D`: private Go-BFF/UI and separately authenticated automation adapters over the same domain service.
+2. `PQC-043C2C`: strict direct LDAP/Active Directory baseline provider contracts.
+3. `PQC-043C2B4`: production federated sessions, custody, listeners and live-provider qualification.
 
 Production-worker qualification continues as a separate evidence track and does not block cloud-free dispatcher development.
 

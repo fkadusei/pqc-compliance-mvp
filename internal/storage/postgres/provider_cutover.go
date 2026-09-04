@@ -57,17 +57,43 @@ func (s *Store) EnableCandidate(ctx context.Context, authority providermanagemen
 				return providermanagement.ErrConflict
 			}
 		}
-		var existing int
-		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM web_identity_provider_bindings
-			WHERE organization_id=$1 AND access_plane=$2`, candidate.OrganizationID, candidate.Plane).Scan(&existing); err != nil || existing != 0 {
-			return providermanagement.ErrConflict
+		binding, bindingErr := loadProviderBindingForPlane(ctx, tx, candidate.OrganizationID, candidate.Plane)
+		bindingExists := bindingErr == nil
+		if bindingErr != nil && !errors.Is(bindingErr, sql.ErrNoRows) {
+			return bindingErr
 		}
-		var localVersion uint64
-		if err := tx.QueryRowContext(ctx, `SELECT provider_config_version FROM web_staged_identity_configurations
-			WHERE organization_id=$1 AND provider_id=$2 AND state=$3 ORDER BY provider_config_version DESC LIMIT 1`,
-			candidate.OrganizationID, localmanaged.AdapterName, identityprofile.ActivationProductionActive).Scan(&localVersion); err != nil ||
-			request.ExpectedCurrentProviderID != localmanaged.AdapterName || request.ExpectedCurrentProviderVersion != localVersion {
-			return providermanagement.ErrConflict
+		previousVersion := request.ExpectedCurrentProviderVersion
+		previousSource := providermanagement.RouteInstalledBaseline
+		var replaced *providermanagement.Candidate
+		if !bindingExists || binding.ProviderID == localmanaged.AdapterName {
+			var localVersion uint64
+			if err := tx.QueryRowContext(ctx, `SELECT provider_config_version FROM web_staged_identity_configurations
+				WHERE organization_id=$1 AND provider_id=$2 AND state=$3 ORDER BY provider_config_version DESC LIMIT 1`,
+				candidate.OrganizationID, localmanaged.AdapterName, identityprofile.ActivationProductionActive).Scan(&localVersion); err != nil ||
+				request.ExpectedCurrentProviderID != localmanaged.AdapterName || request.ExpectedCurrentProviderVersion != localVersion ||
+				(bindingExists && (binding.ProviderVersion != localVersion || binding.Plane != candidate.Plane)) {
+				return providermanagement.ErrConflict
+			}
+			previousVersion = localVersion
+		} else {
+			if binding.ProviderID != request.ExpectedCurrentProviderID || binding.ProviderVersion != request.ExpectedCurrentProviderVersion ||
+				binding.Plane != candidate.Plane {
+				return providermanagement.ErrConflict
+			}
+			current, err := loadProviderCandidate(ctx, tx, candidate.OrganizationID, binding.ProviderID, true)
+			if err != nil || current.State != providermanagement.StateActive || current.Version != binding.ProviderVersion ||
+				current.Plane != candidate.Plane {
+				return providermanagement.ErrConflict
+			}
+			current.State, current.Version, current.UpdatedAt = providermanagement.StateDisabled, current.Version+1, authority.RequestedAt
+			disabled := authority.RequestedAt
+			current.DisabledAt = &disabled
+			if _, err := tx.ExecContext(ctx, `UPDATE web_identity_provider_candidates SET state=$3,version=$4,updated_at=$5,disabled_at=$5
+				WHERE organization_id=$1 AND provider_id=$2`, current.OrganizationID, current.ProviderID,
+				current.State, current.Version, authority.RequestedAt); err != nil {
+				return fmt.Errorf("replace current identity provider: %w", err)
+			}
+			previousVersion, previousSource, replaced = current.Version, providermanagement.RouteExternalCandidate, &current
 		}
 		candidate.State, candidate.Version, candidate.UpdatedAt = providermanagement.StateActive, candidate.Version+1, authority.RequestedAt
 		activated := authority.RequestedAt
@@ -77,22 +103,32 @@ func (s *Store) EnableCandidate(ctx context.Context, authority providermanagemen
 			candidate.State, candidate.Version, authority.RequestedAt); err != nil {
 			return fmt.Errorf("enable identity provider candidate: %w", err)
 		}
-		binding := providermanagement.Binding{SchemaVersion: providermanagement.SchemaVersion, OrganizationID: candidate.OrganizationID,
-			Plane: candidate.Plane, ProviderID: candidate.ProviderID, ProviderVersion: candidate.Version, Version: 1,
-			PreviousProviderID: localmanaged.AdapterName, PreviousProviderVersion: localVersion,
+		nextBindingVersion := uint64(1)
+		if bindingExists {
+			nextBindingVersion = binding.Version + 1
+		}
+		binding = providermanagement.Binding{SchemaVersion: providermanagement.SchemaVersion, OrganizationID: candidate.OrganizationID,
+			Plane: candidate.Plane, ProviderID: candidate.ProviderID, ProviderVersion: candidate.Version, Version: nextBindingVersion,
+			PreviousProviderID: request.ExpectedCurrentProviderID, PreviousProviderVersion: previousVersion, PreviousSource: previousSource,
 			ActivatedAt: authority.RequestedAt, RollbackExpiresAt: authority.RequestedAt.Add(providermanagement.MaximumRollbackWindow)}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO web_identity_provider_bindings(organization_id,access_plane,schema_version,
-			provider_id,provider_version,version,previous_provider_id,previous_provider_version,activated_at,rollback_expires_at)
-			VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`, binding.OrganizationID, binding.Plane, binding.SchemaVersion,
+		query := `INSERT INTO web_identity_provider_bindings(organization_id,access_plane,schema_version,provider_id,provider_version,
+			version,previous_provider_id,previous_provider_version,previous_source,activated_at,rollback_expires_at)
+			VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`
+		if bindingExists {
+			query = `UPDATE web_identity_provider_bindings SET provider_id=$4,provider_version=$5,version=$6,
+				previous_provider_id=$7,previous_provider_version=$8,previous_source=$9,activated_at=$10,rollback_expires_at=$11
+				WHERE organization_id=$1 AND access_plane=$2 AND schema_version=$3`
+		}
+		if _, err := tx.ExecContext(ctx, query, binding.OrganizationID, binding.Plane, binding.SchemaVersion,
 			binding.ProviderID, binding.ProviderVersion, binding.Version, binding.PreviousProviderID,
-			binding.PreviousProviderVersion, binding.ActivatedAt, binding.RollbackExpiresAt); err != nil {
+			binding.PreviousProviderVersion, binding.PreviousSource, binding.ActivatedAt, binding.RollbackExpiresAt); err != nil {
 			return fmt.Errorf("enable identity provider binding: %w", err)
 		}
 		if err := revokeProviderPlaneSessions(ctx, tx, candidate.OrganizationID, candidate.Plane,
-			localmanaged.AdapterName, request.RequestID, receiptRequest, authority.RequestedAt); err != nil {
+			request.ExpectedCurrentProviderID, request.RequestID, receiptRequest, authority.RequestedAt); err != nil {
 			return err
 		}
-		result = providermanagement.Result{Candidate: candidate, Binding: &binding}
+		result = providermanagement.Result{Candidate: candidate, ReplacedCandidate: replaced, Binding: &binding}
 		if err := insertProviderTransition(ctx, tx, candidate.OrganizationID, request.RequestID, candidate.ProviderID,
 			candidate.Plane, "ENABLE", receiptRequest, result, authority.RequestedAt); err != nil {
 			return err
@@ -130,15 +166,16 @@ func (s *Store) RollbackCandidate(ctx context.Context, authority providermanagem
 		if err := requireProviderManagementAdministrator(ctx, tx, authority); err != nil {
 			return err
 		}
-		binding, err := loadProviderBinding(ctx, tx, authority.Principal.OrganizationID, request.ExpectedBindingVersion)
-		if err != nil || binding.ProviderID != request.ProviderID || binding.ProviderVersion != request.ExpectedProviderVersion ||
-			binding.PreviousProviderID != request.ExpectedPreviousProviderID ||
-			binding.PreviousProviderVersion != request.ExpectedPreviousProviderVersion ||
-			authority.RequestedAt.After(binding.RollbackExpiresAt) || binding.PreviousProviderID != localmanaged.AdapterName {
-			return providermanagement.ErrConflict
-		}
 		candidate, err := loadProviderCandidate(ctx, tx, authority.Principal.OrganizationID, request.ProviderID, true)
 		if err != nil || candidate.State != providermanagement.StateActive || candidate.Version != request.ExpectedProviderVersion {
+			return providermanagement.ErrConflict
+		}
+		binding, err := loadProviderBindingForPlane(ctx, tx, authority.Principal.OrganizationID, candidate.Plane)
+		if err != nil || binding.ProviderID != request.ProviderID || binding.ProviderVersion != request.ExpectedProviderVersion ||
+			binding.Version != request.ExpectedBindingVersion ||
+			binding.PreviousProviderID != request.ExpectedPreviousProviderID ||
+			binding.PreviousProviderVersion != request.ExpectedPreviousProviderVersion ||
+			authority.RequestedAt.After(binding.RollbackExpiresAt) {
 			return providermanagement.ErrConflict
 		}
 		candidate.State, candidate.Version, candidate.UpdatedAt = providermanagement.StateDisabled, candidate.Version+1, authority.RequestedAt
@@ -149,23 +186,41 @@ func (s *Store) RollbackCandidate(ctx context.Context, authority providermanagem
 			candidate.State, candidate.Version, authority.RequestedAt); err != nil {
 			return fmt.Errorf("rollback identity provider candidate: %w", err)
 		}
+		restoredProviderVersion := request.ExpectedPreviousProviderVersion
+		var restored *providermanagement.Candidate
+		if binding.PreviousSource == providermanagement.RouteExternalCandidate {
+			previous, err := loadProviderCandidate(ctx, tx, candidate.OrganizationID, binding.PreviousProviderID, true)
+			if err != nil || previous.State != providermanagement.StateDisabled || previous.Version != binding.PreviousProviderVersion ||
+				previous.Plane != candidate.Plane {
+				return providermanagement.ErrConflict
+			}
+			previous.State, previous.Version, previous.UpdatedAt = providermanagement.StateActive, previous.Version+1, authority.RequestedAt
+			previous.ActivatedAt, previous.DisabledAt = &authority.RequestedAt, nil
+			if _, err := tx.ExecContext(ctx, `UPDATE web_identity_provider_candidates SET state=$3,version=$4,updated_at=$5,
+				activated_at=$5,disabled_at=NULL WHERE organization_id=$1 AND provider_id=$2`, previous.OrganizationID,
+				previous.ProviderID, previous.State, previous.Version, authority.RequestedAt); err != nil {
+				return fmt.Errorf("restore previous identity provider: %w", err)
+			}
+			restoredProviderVersion, restored = previous.Version, &previous
+		}
 		binding = providermanagement.Binding{SchemaVersion: providermanagement.SchemaVersion, OrganizationID: candidate.OrganizationID,
 			Plane: candidate.Plane, ProviderID: request.ExpectedPreviousProviderID,
-			ProviderVersion: request.ExpectedPreviousProviderVersion, Version: binding.Version + 1,
+			ProviderVersion: restoredProviderVersion, Version: binding.Version + 1,
 			PreviousProviderID: candidate.ProviderID, PreviousProviderVersion: candidate.Version,
-			ActivatedAt: authority.RequestedAt, RollbackExpiresAt: authority.RequestedAt.Add(providermanagement.MaximumRollbackWindow)}
+			PreviousSource: providermanagement.RouteExternalCandidate,
+			ActivatedAt:    authority.RequestedAt, RollbackExpiresAt: authority.RequestedAt.Add(providermanagement.MaximumRollbackWindow)}
 		if _, err := tx.ExecContext(ctx, `UPDATE web_identity_provider_bindings SET provider_id=$3,provider_version=$4,version=$5,
-			previous_provider_id=$6,previous_provider_version=$7,activated_at=$8,rollback_expires_at=$9
+			previous_provider_id=$6,previous_provider_version=$7,previous_source=$8,activated_at=$9,rollback_expires_at=$10
 			WHERE organization_id=$1 AND access_plane=$2`, binding.OrganizationID, binding.Plane, binding.ProviderID,
 			binding.ProviderVersion, binding.Version, binding.PreviousProviderID, binding.PreviousProviderVersion,
-			binding.ActivatedAt, binding.RollbackExpiresAt); err != nil {
+			binding.PreviousSource, binding.ActivatedAt, binding.RollbackExpiresAt); err != nil {
 			return fmt.Errorf("rollback identity provider binding: %w", err)
 		}
 		if err := revokeProviderPlaneSessions(ctx, tx, candidate.OrganizationID, candidate.Plane,
 			candidate.ProviderID, request.RequestID, receiptRequest, authority.RequestedAt); err != nil {
 			return err
 		}
-		result = providermanagement.Result{Candidate: candidate, Binding: &binding}
+		result = providermanagement.Result{Candidate: candidate, RestoredCandidate: restored, Binding: &binding}
 		if err := insertProviderTransition(ctx, tx, candidate.OrganizationID, request.RequestID, candidate.ProviderID,
 			candidate.Plane, "ROLLBACK", receiptRequest, result, authority.RequestedAt); err != nil {
 			return err
@@ -204,6 +259,10 @@ func loadProviderTransition(ctx context.Context, tx *sql.Tx, organizationID, req
 		providermanagement.ValidateBinding(*result.Binding) != nil {
 		return providermanagement.Result{}, false, providermanagement.ErrConflict
 	}
+	if (result.ReplacedCandidate != nil && providermanagement.ValidateCandidate(*result.ReplacedCandidate) != nil) ||
+		(result.RestoredCandidate != nil && providermanagement.ValidateCandidate(*result.RestoredCandidate) != nil) {
+		return providermanagement.Result{}, false, providermanagement.ErrConflict
+	}
 	result.Replayed = true
 	return result, true, nil
 }
@@ -222,12 +281,24 @@ func insertProviderTransition(ctx context.Context, tx *sql.Tx, organizationID, r
 
 func loadProviderBinding(ctx context.Context, tx *sql.Tx, organizationID string,
 	expectedVersion uint64) (providermanagement.Binding, error) {
+	return scanProviderBinding(tx.QueryRowContext(ctx, `SELECT schema_version,organization_id,access_plane,provider_id,provider_version,version,
+		previous_provider_id,previous_provider_version,previous_source,activated_at,rollback_expires_at FROM web_identity_provider_bindings
+		WHERE organization_id=$1 AND version=$2 FOR UPDATE`, organizationID, expectedVersion))
+}
+
+func loadProviderBindingForPlane(ctx context.Context, tx *sql.Tx, organizationID string,
+	plane identityprofile.AccessPlane) (providermanagement.Binding, error) {
+	return scanProviderBinding(tx.QueryRowContext(ctx, `SELECT schema_version,organization_id,access_plane,provider_id,provider_version,version,
+		previous_provider_id,previous_provider_version,previous_source,activated_at,rollback_expires_at FROM web_identity_provider_bindings
+		WHERE organization_id=$1 AND access_plane=$2 FOR UPDATE`, organizationID, plane))
+}
+
+func scanProviderBinding(row *sql.Row) (providermanagement.Binding, error) {
 	var binding providermanagement.Binding
-	err := tx.QueryRowContext(ctx, `SELECT schema_version,organization_id,access_plane,provider_id,provider_version,version,
-		previous_provider_id,previous_provider_version,activated_at,rollback_expires_at FROM web_identity_provider_bindings
-		WHERE organization_id=$1 AND version=$2 FOR UPDATE`, organizationID, expectedVersion).Scan(&binding.SchemaVersion,
+	err := row.Scan(&binding.SchemaVersion,
 		&binding.OrganizationID, &binding.Plane, &binding.ProviderID, &binding.ProviderVersion, &binding.Version,
-		&binding.PreviousProviderID, &binding.PreviousProviderVersion, &binding.ActivatedAt, &binding.RollbackExpiresAt)
+		&binding.PreviousProviderID, &binding.PreviousProviderVersion, &binding.PreviousSource,
+		&binding.ActivatedAt, &binding.RollbackExpiresAt)
 	if err == nil {
 		binding.ActivatedAt, binding.RollbackExpiresAt = binding.ActivatedAt.UTC(), binding.RollbackExpiresAt.UTC()
 	}
