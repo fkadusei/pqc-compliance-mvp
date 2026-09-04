@@ -301,6 +301,11 @@ type PolicyEvidence struct {
 	ExpiresAt       time.Time                   `json:"expires_at"`
 }
 
+type PolicyEvidenceResult struct {
+	Evidence PolicyEvidence
+	Replayed bool
+}
+
 func ValidatePolicyEvidence(evidence PolicyEvidence) error {
 	algorithm, _, digestErr := contentdigest.Parse(evidence.PolicyDigest)
 	if evidence.SchemaVersion != SchemaVersion || !identifierPattern.MatchString(evidence.EvidenceID) ||
@@ -382,8 +387,10 @@ type Store interface {
 	ListCandidates(context.Context, Authority, identityprofile.AccessPlane) ([]Candidate, error)
 	GetCandidate(context.Context, Authority, string) (Candidate, error)
 	GetPolicyEvidence(context.Context, Authority, string) (PolicyEvidence, error)
+	LookupTestResult(context.Context, Authority, TestRequest) (Result, bool, error)
 	CreateCandidate(context.Context, Authority, CreateRequest, string) (Result, error)
 	RecordTest(context.Context, Authority, TestRequest, TestProof) (Result, error)
+	RecordPolicyEvidence(context.Context, Authority, PolicyEvidence) (PolicyEvidenceResult, error)
 	EnableCandidate(context.Context, Authority, EnableRequest) (Result, error)
 }
 
@@ -475,10 +482,22 @@ func (service *Service) Test(ctx context.Context, authority Authority, request T
 	if ValidateTestRequest(request) != nil {
 		return Result{}, ErrInvalidContract
 	}
+	if replay, found, err := service.store.LookupTestResult(ctx, authority, request); err != nil || found {
+		if err != nil {
+			return Result{}, closedStoreError(err)
+		}
+		if !replay.Replayed || ValidateCandidate(replay.Candidate) != nil ||
+			replay.Candidate.OrganizationID != authority.Principal.OrganizationID ||
+			replay.Candidate.ProviderID != request.ProviderID || replay.Candidate.LatestTestID != request.TestID {
+			return Result{}, ErrConflict
+		}
+		replay.Candidate = replay.Candidate.DefensiveCopy()
+		return replay, nil
+	}
 	candidate, err := service.store.GetCandidate(ctx, authority, request.ProviderID)
 	if err != nil || ValidateCandidate(candidate) != nil || candidate.OrganizationID != authority.Principal.OrganizationID ||
 		candidate.ProviderID != request.ProviderID || candidate.Version != request.ExpectedProviderVersion ||
-		candidate.State == StateActive || candidate.State == StateRevoked {
+		(candidate.State != StateDraft && candidate.State != StateStaged && candidate.State != StateTested) {
 		return Result{}, closedStoreError(err)
 	}
 	proof, err := service.tester.TestProvider(ctx, candidate.DefensiveCopy(), request)
@@ -555,8 +574,8 @@ func createdResultMatches(result Result, authority Authority, request CreateRequ
 	return ValidateCandidate(candidate) == nil && candidate.OrganizationID == authority.Principal.OrganizationID &&
 		candidate.ProviderID == request.ProviderID && candidate.DisplayName == request.DisplayName && candidate.Plane == request.Plane &&
 		candidate.State == StateDraft && candidate.ConfigurationDigest == digest &&
-		configurationEqual(candidate.Configuration, request.Configuration) && candidate.CreatedAt == authority.RequestedAt &&
-		candidate.UpdatedAt == authority.RequestedAt
+		configurationEqual(candidate.Configuration, request.Configuration) &&
+		(result.Replayed || (candidate.CreatedAt == authority.RequestedAt && candidate.UpdatedAt == authority.RequestedAt))
 }
 
 func proofMatchesCandidate(proof TestProof, candidate Candidate, request TestRequest, requestedAt time.Time) bool {
@@ -567,6 +586,15 @@ func proofMatchesCandidate(proof TestProof, candidate Candidate, request TestReq
 		proof.ExternalGroupID == candidate.Configuration.ExternalGroupID && proof.ACR == candidate.Configuration.RequiredACR &&
 		containsAll(proof.AMR, candidate.Configuration.RequiredAMR) && proof.Strength == expectedStrength(candidate.Configuration.Assurance) &&
 		proof.TestedAt == requestedAt && requestedAt.Sub(proof.AuthenticatedAt) <= time.Duration(candidate.Configuration.MaximumAuthAgeSecs)*time.Second
+}
+
+// ValidateTestProofAgainstCandidate exposes the exact persistence boundary
+// check without exposing any provider credential or raw authentication object.
+func ValidateTestProofAgainstCandidate(proof TestProof, candidate Candidate, request TestRequest, requestedAt time.Time) error {
+	if !proofMatchesCandidate(proof, candidate, request, requestedAt) {
+		return ErrInvalidContract
+	}
+	return nil
 }
 
 func configurationEqual(left, right Configuration) bool {

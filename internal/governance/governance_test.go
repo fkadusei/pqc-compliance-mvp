@@ -173,6 +173,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V128.html",
 		"docs/CURRENT_ARCHITECTURE_V129.html",
 		"docs/CURRENT_ARCHITECTURE_V130.html",
+		"docs/CURRENT_ARCHITECTURE_V131.html",
 		"docs/PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md",
 		"docs/ADMINISTRATION_ARCHITECTURE.md",
 		"docs/ADMIN_UX_TASK_CATALOG.md",
@@ -455,8 +456,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-043C2B3A`",
-		"**Immediate next slice:** build `PQC-043C2B3B`, forced-RLS provider candidate",
+		"**Current development edge:** `PQC-043C2B3B`",
+		"**Immediate next slice:** build `PQC-043C2B3C`, atomic provider enablement",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
@@ -465,10 +466,10 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	openAPI := readFile(t, root, "docs/openapi/dashboard-bff.openapi.json")
 	requireText(t, "docs/openapi/dashboard-bff.openapi.json", openAPI, `"version": "`+version+`"`)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V130.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V130.html", architecture,
-		"PQCScan Current Architecture V130", "Shared provider-management domain contract built", "Installation path",
-		"Later provider management data flow", "Shared domain service", "No automatic fallback", "PQC-043C2B3B",
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V131.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V131.html", architecture,
+		"PQCScan Current Architecture V131", "Durable tenant-isolated provider configuration",
+		"Provider-management data flow", "Forced-RLS PostgreSQL store", "Partial-write closure", "PQC-043C2B3C",
 		"Architecture colors are not cryptographic posture",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
@@ -483,7 +484,7 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 		"Continuous-discovery HMAC ingress, immutable observations/intents, governed dispatch, bounded recovery, and duplicate suppression",
 		"Authenticated GitHub repository collector runner",
 		"Split Kubernetes and OpenShift-compatible Helm charts",
-		"Source 0.94.0 adds the shared secret-free provider-management domain contract",
+		"Source 0.95.0 adds typed forced-RLS provider candidates",
 	)
 }
 
@@ -510,7 +511,7 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"Native scan flow",
 		"Imported evidence flow",
 		"Current status",
-		"Source 0.94.0 adds the shared secret-free provider-management domain contract",
+		"Source 0.95.0 adds typed forced-RLS provider candidates",
 		"A provider event is not job authority.",
 		"Authenticated single-cycle discovery controller with tenant/digest verification",
 		"Split strict-schema charts built; live platform qualification remains",
@@ -541,7 +542,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V130.html",
+			"CURRENT_ARCHITECTURE_V131.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -1645,6 +1646,23 @@ func TestFederatedIdentityProofGovernance(t *testing.T) {
 	requireText(t, "ADR 0165", providerADR, "Secret-free provider-management domain contract",
 		"one current organization-administrator role", "one-subject minimized test proof",
 		"private React/Go-BFF path", "PQC-043C2B3B")
+	providerMigrations := readFile(t, root, "internal/storage/postgres/migrations/059_identity_provider_management.sql") +
+		readFile(t, root, "internal/storage/postgres/migrations/060_identity_provider_url_constraints.sql") +
+		readFile(t, root, "internal/storage/postgres/migrations/061_identity_provider_admin_cleanup.sql") +
+		readFile(t, root, "internal/storage/postgres/migrations/062_identity_provider_transition_guards.sql") +
+		readFile(t, root, "internal/storage/postgres/migrations/063_identity_provider_atomic_receipts.sql")
+	providerPersistence := readFile(t, root, "internal/storage/postgres/provider_management.go") +
+		readFile(t, root, "internal/storage/postgres/provider_management_integration_test.go") + providerMigrations
+	requireText(t, "provider-management persistence", providerPersistence,
+		"web_identity_provider_candidates", "web_identity_provider_tests", "web_identity_provider_policy_evidence",
+		"web_identity_provider_receipts", "FORCE ROW LEVEL SECURITY", "requireProviderManagementAdministrator",
+		"LookupTestResult", "pqcscan_require_identity_provider_test_transition", "DEFERRABLE INITIALLY DEFERRED",
+		"TestPostgresIdentityProviderManagementPersistence", "assertPartialProviderTestCannotCommit")
+	forbidText(t, "provider-management persistent secret boundary", strings.ToLower(providerMigrations),
+		"client_secret", "password_body", "private_key", "access_token", "refresh_token", "id_token", "saml_assertion")
+	persistenceADR := readFile(t, root, "docs/adr/0166-forced-rls-provider-management-persistence.md")
+	requireText(t, "ADR 0166", persistenceADR, "Forced-RLS provider-management persistence",
+		"Migrations 059-063", "retry wall-clock time", "Direct activation is denied", "PQC-043C2B3C")
 	makefile := readFile(t, root, "Makefile")
 	requireText(t, "federated identity gate", makefile, "test-federated-identity", "./internal/federatedproof",
 		"./internal/identityprovider/oidc", "./internal/identityprovider/samlbroker", "./internal/providermanagement",
@@ -2236,7 +2254,7 @@ func TestProductDocumentationFoundation(t *testing.T) {
 	requireText(t, "docs/DOCUMENTATION_HOME.md", home,
 		"Administrator guide", "Authentication configuration", "Database operations",
 		"Key management and KMS", "Operator guide", "Developer guide", "Configuration reference",
-		"Production qualification plan", "Never place passwords, bearer tokens", "Current Architecture V130",
+		"Production qualification plan", "Never place passwords, bearer tokens", "Current Architecture V131",
 	)
 	standards := readFile(t, root, "docs/DOCUMENTATION_STANDARDS.md")
 	requireText(t, "docs/DOCUMENTATION_STANDARDS.md", standards,
@@ -2247,16 +2265,16 @@ func TestProductDocumentationFoundation(t *testing.T) {
 	)
 	administrator := readFile(t, root, "docs/admin/ADMINISTRATOR_GUIDE.md")
 	requireText(t, "administrator provider-management guidance", administrator,
-		"Provider-management status in source 0.94.0", "There is no provider-management screen",
+		"Provider-management status in source 0.95.0", "There is still no provider-management screen",
 		"Provider testing grants no login session or role")
 	developer := readFile(t, root, "docs/developer/DEVELOPER_GUIDE.md")
 	requireText(t, "developer provider-management guidance", developer,
-		"**Applies to:** source `0.94.0`", "Identity-provider management contract",
+		"**Applies to:** source `0.95.0`", "Identity-provider management contract",
 		"internal/providermanagement", "clients submit only its opaque safe identifier",
-		"make test-federated-identity")
+		"make test-federated-identity", "make postgres-test")
 	operator := readFile(t, root, "docs/operator/OPERATIONS_GUIDE.md")
 	requireText(t, "operator provider-management guidance", operator,
-		"Identity-provider lifecycle operations", "no new provider-management process to deploy or monitor",
+		"Identity-provider lifecycle operations", "PostgreSQL migrations 059-063",
 		"partial success is an incident")
 	adr := readFile(t, root, "docs/adr/0162-product-documentation-information-architecture.md")
 	requireText(t, "ADR 0162", adr,

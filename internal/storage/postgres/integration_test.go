@@ -1214,6 +1214,10 @@ func cleanupIntegrationOrganization(t *testing.T, db *sql.DB, organizationID str
 	defer tx.Rollback()
 	for _, statement := range []string{
 		`DELETE FROM platform_component_heartbeats WHERE organization_id=$1`,
+		`DELETE FROM web_identity_provider_policy_evidence WHERE organization_id=$1`,
+		`DELETE FROM web_identity_provider_tests WHERE organization_id=$1`,
+		`DELETE FROM web_identity_provider_receipts WHERE organization_id=$1`,
+		`DELETE FROM web_identity_provider_candidates WHERE organization_id=$1`,
 		`DELETE FROM web_production_local_user_forms WHERE organization_id=$1`,
 		`DELETE FROM web_production_local_user_invitation_receipts WHERE organization_id=$1`,
 		`DELETE FROM web_production_local_user_activation_receipts WHERE organization_id=$1`,

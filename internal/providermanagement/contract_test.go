@@ -324,6 +324,17 @@ func (store *fakeStore) GetPolicyEvidence(_ context.Context, authority Authority
 	return store.policyEvidence.DefensiveCopy(), nil
 }
 
+func (store *fakeStore) LookupTestResult(_ context.Context, authority Authority, _ TestRequest) (Result, bool, error) {
+	store.lastAuthority = authority
+	return Result{}, false, nil
+}
+
+func (store *fakeStore) RecordPolicyEvidence(_ context.Context, authority Authority, evidence PolicyEvidence) (PolicyEvidenceResult, error) {
+	store.lastAuthority = authority
+	store.policyEvidence = evidence.DefensiveCopy()
+	return PolicyEvidenceResult{Evidence: store.policyEvidence.DefensiveCopy()}, nil
+}
+
 func (store *fakeStore) ListCandidates(_ context.Context, authority Authority, plane identityprofile.AccessPlane) ([]Candidate, error) {
 	store.lastAuthority = authority
 	if store.candidate.ProviderID == "" || store.candidate.Plane != plane {

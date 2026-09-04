@@ -1,0 +1,38 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PQCScan Current Architecture V131</title><style>
+:root{color-scheme:dark;background:#07111f;color:#e8eef8;font-family:Inter,system-ui,sans-serif}body{max-width:1220px;margin:auto;padding:32px}h1{margin-bottom:4px}.sub,.small{color:#a8b7cc}.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.legend{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:22px 0}.box{background:#101d30;border:3px solid #94a3b8;border-radius:14px;padding:15px;box-shadow:0 14px 28px #0005}.built{border-color:#22c55e}.evaluation{border-color:#fbbf24}.planned{border-color:#94a3b8}.arrow{text-align:center;color:#67e8f9;font-size:25px;padding:8px}.note{margin:20px 0;padding:14px 18px;background:#0d1b2e;border-left:5px solid #38bdf8;border-radius:8px}.warn{border-left-color:#fbbf24}code{color:#93c5fd}@media(max-width:900px){.grid,.legend{grid-template-columns:1fr}}
+</style></head><body>
+<h1>PQCScan Current Architecture V131</h1><p class="sub">Durable tenant-isolated provider configuration and test history · source 0.95.0</p>
+<h2>Architecture status legend</h2><div class="legend">
+<div class="box built"><strong>Green border:</strong><br>built and repository-tested</div>
+<div class="box evaluation"><strong>Yellow border:</strong><br>locally qualified or evaluation-only boundary</div>
+<div class="box planned"><strong>Gray border:</strong><br>planned or next development work</div></div>
+<p class="note">Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture. Architecture colors are not cryptographic posture.</p>
+
+<h2>Provider-management data flow</h2><div class="grid">
+<div class="box planned"><strong>Private UI or automation adapter</strong><p>Future clients authenticate independently. Public dashboard routes receive no provider mutation.</p></div>
+<div class="box built"><strong>Shared domain service</strong><p>One strict schema validates create, test, read and future enablement for both clients.</p></div>
+<div class="box built"><strong>Forced-RLS PostgreSQL store</strong><p>Typed candidates, minimized tests, policy references, receipts and audit survive restart by tenant.</p></div>
+<div class="box planned"><strong>Atomic cutover boundary</strong><p>Next: activate one plane binding, change routes, revoke incompatible sessions and audit all-or-none.</p></div></div>
+<div class="arrow">private authenticated authority → common rules → tenant transaction → durable inactive provider → future cutover</div>
+
+<h2>Durable provider records</h2><div class="grid">
+<div class="box built"><strong>Candidate</strong><p>Immutable safe OIDC/SAML metadata, exact access plane, group/assurance mapping, public trust and opaque custody reference.</p></div>
+<div class="box built"><strong>One-subject test</strong><p>Immutable subject, issuer, group, ACR/AMR, strength and freshness only; no token, assertion, role or session.</p></div>
+<div class="box built"><strong>Optional policy evidence</strong><p>Server-stored exact provider/version/test/plane references; client carries only its safe identifier.</p></div>
+<div class="box built"><strong>Receipt and audit</strong><p>Exact later-time retry returns the original result without repeating provider authentication.</p></div></div>
+<div class="arrow">create candidate → test provider once → persist minimized proof → optional policy evidence → wait for activation</div>
+
+<h2>Database enforcement</h2><div class="grid">
+<div class="box built"><strong>Tenant isolation</strong><p>Organization-bearing keys and forced RLS hide all rows when tenant context is absent or wrong.</p></div>
+<div class="box built"><strong>Current administrator</strong><p>Each transaction reloads active managed-local account, principal, revocation and administrator-group membership.</p></div>
+<div class="box built"><strong>Test-only transitions</strong><p>Application SQL cannot activate providers. A candidate advances only with the exact persisted test.</p></div>
+<div class="box built"><strong>Partial-write closure</strong><p>Deferred constraints require candidate/test/evidence, matching receipt and safe audit to commit together.</p></div></div>
+
+<h2>Current limitations</h2><div class="legend">
+<div class="box evaluation"><strong>Evaluation provider testers</strong><p>OIDC/SAML protocol harnesses exist, but approved production ceremonies and custody remain unqualified.</p></div>
+<div class="box planned"><strong>Enablement and rollback</strong><p>No provider becomes active and no current session or route changes in source 0.95.0.</p></div>
+<div class="box planned"><strong>Private administration clients</strong><p>No provider-management UI or automation endpoint is registered yet.</p></div></div>
+<p class="note warn"><strong>Not production qualified:</strong> this is disposable-PostgreSQL evidence for the durable contract. Production HA, backup/restore, approved provider custody, live providers, listeners and independent approval remain open.</p>
+<p class="small">Current edge: <code>PQC-043C2B3B</code>. Next: <code>PQC-043C2B3C</code> atomic enablement, session revocation and explicit rollback.</p>
+</body></html>

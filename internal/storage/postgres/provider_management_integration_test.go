@@ -1,0 +1,308 @@
+//go:build postgres_integration
+
+package postgres
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"os"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/example/pqcscan/internal/contentdigest"
+	"github.com/example/pqcscan/internal/identityprofile"
+	"github.com/example/pqcscan/internal/identityprovider/localmanaged"
+	"github.com/example/pqcscan/internal/providermanagement"
+	"github.com/example/pqcscan/internal/webaccess"
+	_ "github.com/jackc/pgx/v5/stdlib"
+)
+
+func TestPostgresIdentityProviderManagementPersistence(t *testing.T) {
+	adminDSN := strings.TrimSpace(os.Getenv("PQC_POSTGRES_ADMIN_TEST_DSN"))
+	appDSN := strings.TrimSpace(os.Getenv("PQC_POSTGRES_APP_TEST_DSN"))
+	if adminDSN == "" || appDSN == "" {
+		t.Skip("set PostgreSQL integration DSNs")
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 90*time.Second)
+	defer cancel()
+	adminDB := openIntegrationDB(t, ctx, adminDSN)
+	defer adminDB.Close()
+	if err := ApplyMigrations(ctx, adminDB); err != nil {
+		t.Fatal(err)
+	}
+	appDB := openIntegrationDB(t, ctx, appDSN)
+	defer appDB.Close()
+	store, err := New(appDB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	organizationID, _ := randomID("provider-management-")
+	otherOrganizationID, _ := randomID("provider-management-other-")
+	defer cleanupIntegrationOrganization(t, adminDB, organizationID)
+	defer cleanupIntegrationOrganization(t, adminDB, otherOrganizationID)
+	if err := store.UpsertOrganization(ctx, Organization{ID: organizationID, Name: "Provider management"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.UpsertOrganization(ctx, Organization{ID: otherOrganizationID, Name: "Other provider management"}); err != nil {
+		t.Fatal(err)
+	}
+	provider, _ := managedUserTestProvider(t, store)
+	now := time.Now().UTC().Truncate(time.Second)
+	administrator, password := activateManagedUserAdministratorFoundation(t, ctx, store, provider, organizationID, now)
+	defer password.Destroy()
+	authority := providerManagementAuthority(administrator, now.Add(10*time.Second))
+	tester := &postgresProviderTester{testedAt: authority.RequestedAt}
+	service, err := providermanagement.NewService(store, tester)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	create := providerManagementCreateRequest("corporate-oidc", "create-corporate-oidc")
+	configurationDigest, digestErr := providermanagement.ConfigurationDigest(create.Configuration)
+	if digestErr != nil {
+		t.Fatal(digestErr)
+	}
+	created, err := store.CreateCandidate(ctx, authority, create, configurationDigest)
+	if err != nil || created.Replayed || created.Candidate.State != providermanagement.StateDraft {
+		t.Fatalf("created=%+v error=%v", created, err)
+	}
+	replayAuthority := providerManagementAuthority(administrator, authority.RequestedAt.Add(time.Second))
+	replay, err := service.Create(ctx, replayAuthority, create)
+	if err != nil || !replay.Replayed || replay.Candidate.ProviderID != created.Candidate.ProviderID ||
+		replay.Candidate.ConfigurationDigest != created.Candidate.ConfigurationDigest || replay.Candidate.Version != created.Candidate.Version {
+		t.Fatalf("create replay=%+v error=%v", replay, err)
+	}
+	changed := create
+	changed.DisplayName = "Changed display"
+	if _, err := service.Create(ctx, authority, changed); !errors.Is(err, providermanagement.ErrConflict) {
+		t.Fatalf("changed create replay error=%v", err)
+	}
+	listed, err := service.List(ctx, authority, identityprofile.PlaneAdministration)
+	if err != nil || len(listed) != 1 || listed[0].ProviderID != create.ProviderID {
+		t.Fatalf("listed=%+v error=%v", listed, err)
+	}
+
+	testRequest := providermanagement.TestRequest{SchemaVersion: providermanagement.SchemaVersion,
+		RequestID: "test-corporate-oidc", TestID: "test-corporate-oidc-001", ProviderID: create.ProviderID,
+		ExpectedProviderVersion: 1}
+	testAuthority := providerManagementAuthority(administrator, authority.RequestedAt.Add(5*time.Second))
+	tester.testedAt = testAuthority.RequestedAt
+	tested, err := service.Test(ctx, testAuthority, testRequest)
+	if err != nil || tested.Candidate.State != providermanagement.StateTested || tested.Candidate.Version != 2 || tester.calls != 1 {
+		t.Fatalf("tested=%+v calls=%d error=%v", tested, tester.calls, err)
+	}
+	testReplayAuthority := providerManagementAuthority(administrator, testAuthority.RequestedAt.Add(time.Second))
+	testReplay, err := service.Test(ctx, testReplayAuthority, testRequest)
+	if err != nil || !testReplay.Replayed || tester.calls != 1 || testReplay.Candidate.ProviderID != tested.Candidate.ProviderID ||
+		testReplay.Candidate.ConfigurationDigest != tested.Candidate.ConfigurationDigest || testReplay.Candidate.Version != tested.Candidate.Version {
+		t.Fatalf("test replay=%+v calls=%d error=%v", testReplay, tester.calls, err)
+	}
+	changedTest := testRequest
+	changedTest.TestID = "changed-test-id"
+	if _, err := service.Test(ctx, authority, changedTest); !errors.Is(err, providermanagement.ErrConflict) {
+		t.Fatalf("changed test replay error=%v", err)
+	}
+
+	policyTime := testAuthority.RequestedAt.Add(time.Minute)
+	policyAuthority := providerManagementAuthority(administrator, policyTime)
+	policyDigest, _ := contentdigest.Compute([]byte("provider-policy-v1"), contentdigest.SHA3_384)
+	evidence := providermanagement.PolicyEvidence{SchemaVersion: providermanagement.SchemaVersion,
+		EvidenceID: "policy-evidence-001", OrganizationID: organizationID, ProviderID: create.ProviderID,
+		ProviderVersion: tested.Candidate.Version, TestID: testRequest.TestID, Plane: identityprofile.PlaneAdministration,
+		PolicyID: "identity-provider-change", PolicyVersion: 1, PolicyDigest: policyDigest,
+		Requirements: []providermanagement.PolicyRequirement{providermanagement.RequirementFreshAssurance},
+		EvidenceRefs: []string{"assurance:provider-test:001"}, EvaluatedAt: policyTime, ExpiresAt: policyTime.Add(time.Hour)}
+	recorded, err := store.RecordPolicyEvidence(ctx, policyAuthority, evidence)
+	if err != nil || recorded.Replayed {
+		t.Fatalf("policy evidence=%+v error=%v", recorded, err)
+	}
+	policyReplayAuthority := providerManagementAuthority(administrator, policyAuthority.RequestedAt.Add(time.Second))
+	policyReplay, err := store.RecordPolicyEvidence(ctx, policyReplayAuthority, evidence)
+	if err != nil || !policyReplay.Replayed {
+		t.Fatalf("policy replay=%+v error=%v", policyReplay, err)
+	}
+	changedEvidence := evidence.DefensiveCopy()
+	changedEvidence.EvidenceRefs[0] = "assurance:changed"
+	if _, err := store.RecordPolicyEvidence(ctx, policyAuthority, changedEvidence); !errors.Is(err, providermanagement.ErrConflict) {
+		t.Fatalf("changed policy replay error=%v", err)
+	}
+	loadedEvidence, err := store.GetPolicyEvidence(ctx, policyAuthority, evidence.EvidenceID)
+	if err != nil || loadedEvidence.EvidenceID != evidence.EvidenceID {
+		t.Fatalf("loaded evidence=%+v error=%v", loadedEvidence, err)
+	}
+
+	wrongTenant := policyAuthority
+	wrongTenant.Principal.OrganizationID = otherOrganizationID
+	if _, err := service.List(ctx, wrongTenant, identityprofile.PlaneAdministration); !errors.Is(err, providermanagement.ErrForbidden) {
+		t.Fatalf("cross-tenant list error=%v", err)
+	}
+	var visible int
+	if err := appDB.QueryRowContext(ctx, `SELECT count(*) FROM web_identity_provider_candidates`).Scan(&visible); err != nil || visible != 0 {
+		t.Fatalf("provider candidates visible without tenant=%d error=%v", visible, err)
+	}
+	assertProviderApplicationMutationDenied(t, ctx, appDB, organizationID, create.ProviderID, testRequest.TestID)
+	assertPartialProviderTestCannotCommit(t, ctx, appDB, organizationID, create.ProviderID, policyTime.Add(time.Minute))
+
+	testConcurrentProviderCreate(t, ctx, service, authority)
+	assertProviderPersistenceContainsNoSecretColumns(t, ctx, adminDB, organizationID)
+}
+
+func assertPartialProviderTestCannotCommit(t *testing.T, ctx context.Context, appDB *sql.DB,
+	organizationID, providerID string, testedAt time.Time) {
+	t.Helper()
+	tx, err := appDB.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `SELECT set_config('app.organization_id',$1,true)`, organizationID); err != nil {
+		t.Fatal(err)
+	}
+	_, err = tx.ExecContext(ctx, `INSERT INTO web_identity_provider_tests(
+		organization_id,provider_id,test_id,schema_version,request_id,provider_version,configuration_digest,
+		access_plane,identity_profile,issuer,immutable_subject,external_group_id,acr,amr_json,
+		authentication_strength,authenticated_at,tested_at,expires_at)
+		SELECT organization_id,provider_id,'orphan-test','1.0.0','orphan-test-request',version,configuration_digest,
+		access_plane,identity_profile,authority_url,'orphan-subject',external_group_id,required_acr,required_amr_json,
+		'AAL1',$3,$3,$4 FROM web_identity_provider_candidates WHERE organization_id=$1 AND provider_id=$2`,
+		organizationID, providerID, testedAt, testedAt.Add(5*time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Commit(); !hasSQLState(err, "23514") {
+		t.Fatalf("partial provider test commit error=%v", err)
+	}
+}
+
+func assertProviderApplicationMutationDenied(t *testing.T, ctx context.Context, appDB *sql.DB,
+	organizationID, providerID, testID string) {
+	t.Helper()
+	for name, statement := range map[string]string{
+		"candidate configuration": `UPDATE web_identity_provider_candidates SET authority_url='https://attacker.example.test'
+			WHERE organization_id=$1 AND provider_id=$2`,
+		"test history": `UPDATE web_identity_provider_tests SET immutable_subject='substituted'
+			WHERE organization_id=$1 AND provider_id=$2 AND test_id=$3`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			tx, err := appDB.BeginTx(ctx, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer tx.Rollback()
+			if _, err := tx.ExecContext(ctx, `SELECT set_config('app.organization_id',$1,true)`, organizationID); err != nil {
+				t.Fatal(err)
+			}
+			var execErr error
+			if name == "test history" {
+				_, execErr = tx.ExecContext(ctx, statement, organizationID, providerID, testID)
+			} else {
+				_, execErr = tx.ExecContext(ctx, statement, organizationID, providerID)
+			}
+			if !hasSQLState(execErr, "42501") && !hasSQLState(execErr, "55000") {
+				t.Fatalf("application mutation error=%v", execErr)
+			}
+		})
+	}
+}
+
+func testConcurrentProviderCreate(t *testing.T, ctx context.Context, service *providermanagement.Service,
+	authority providermanagement.Authority) {
+	t.Helper()
+	requests := []providermanagement.CreateRequest{
+		providerManagementCreateRequest("concurrent-oidc", "concurrent-create-one"),
+		providerManagementCreateRequest("concurrent-oidc", "concurrent-create-two"),
+	}
+	type outcome struct{ err error }
+	outcomes := make(chan outcome, 2)
+	var wait sync.WaitGroup
+	for _, request := range requests {
+		wait.Add(1)
+		go func(value providermanagement.CreateRequest) {
+			defer wait.Done()
+			_, err := service.Create(ctx, authority, value)
+			outcomes <- outcome{err: err}
+		}(request)
+	}
+	wait.Wait()
+	close(outcomes)
+	successes, conflicts := 0, 0
+	for result := range outcomes {
+		switch {
+		case result.err == nil:
+			successes++
+		case errors.Is(result.err, providermanagement.ErrConflict):
+			conflicts++
+		default:
+			t.Fatalf("unexpected concurrent create error=%v", result.err)
+		}
+	}
+	if successes != 1 || conflicts != 1 {
+		t.Fatalf("concurrent creates successes=%d conflicts=%d", successes, conflicts)
+	}
+}
+
+func assertProviderPersistenceContainsNoSecretColumns(t *testing.T, ctx context.Context, adminDB interface {
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}, organizationID string) {
+	t.Helper()
+	var columns string
+	err := adminDB.QueryRowContext(ctx, `SELECT string_agg(column_name,',' ORDER BY column_name)
+		FROM information_schema.columns WHERE table_schema='public' AND table_name IN (
+		'web_identity_provider_candidates','web_identity_provider_tests','web_identity_provider_policy_evidence','web_identity_provider_receipts')`).Scan(&columns)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, forbidden := range []string{"client_secret", "password", "private_key", "access_token", "refresh_token", "id_token", "assertion"} {
+		if strings.Contains(strings.ToLower(columns), forbidden) {
+			t.Fatalf("provider persistence contains forbidden column %q in %s", forbidden, columns)
+		}
+	}
+	var auditCount int
+	if err := adminDB.QueryRowContext(ctx, `SELECT count(*) FROM audit_events WHERE organization_id=$1
+		AND action IN ('identity_provider.candidate_created','identity_provider.test_recorded','identity_provider.policy_evidence_recorded')`,
+		organizationID).Scan(&auditCount); err != nil || auditCount != 4 {
+		t.Fatalf("provider audit count=%d error=%v", auditCount, err)
+	}
+}
+
+func providerManagementAuthority(principal localmanaged.Principal, requestedAt time.Time) providermanagement.Authority {
+	return providermanagement.Authority{Principal: webaccess.GovernedPrincipal{OrganizationID: principal.OrganizationID,
+		Subject: principal.ApplicationSubject, Roles: []webaccess.Role{webaccess.RoleOrganizationAdministrator},
+		RevocationVersion: principal.RevocationVersion}, ActorAccountID: principal.AccountID,
+		ExpectedCredentialVersion: principal.CredentialVersion, ExpectedLifecycleVersion: principal.LifecycleVersion,
+		RequestedAt: requestedAt}
+}
+
+type postgresProviderTester struct {
+	testedAt time.Time
+	calls    int
+}
+
+func (tester *postgresProviderTester) TestProvider(_ context.Context, candidate providermanagement.Candidate,
+	request providermanagement.TestRequest) (providermanagement.TestProof, error) {
+	tester.calls++
+	return providermanagement.TestProof{SchemaVersion: providermanagement.SchemaVersion, TestID: request.TestID,
+		OrganizationID: candidate.OrganizationID, ProviderID: candidate.ProviderID, ProviderVersion: candidate.Version,
+		ConfigurationDigest: candidate.ConfigurationDigest, Plane: candidate.Plane,
+		IdentityProfile: candidate.Configuration.IdentityProfile, Issuer: candidate.Configuration.AuthorityURL,
+		Subject: "immutable-provider-subject-001", ExternalGroupID: candidate.Configuration.ExternalGroupID,
+		ACR: candidate.Configuration.RequiredACR, AMR: append([]string(nil), candidate.Configuration.RequiredAMR...),
+		Strength: webaccess.StrengthAAL1, AuthenticatedAt: tester.testedAt.Add(-time.Minute),
+		TestedAt: tester.testedAt, ExpiresAt: tester.testedAt.Add(10 * time.Minute)}, nil
+}
+
+func providerManagementCreateRequest(providerID, requestID string) providermanagement.CreateRequest {
+	return providermanagement.CreateRequest{SchemaVersion: providermanagement.SchemaVersion, RequestID: requestID,
+		ProviderID: providerID, DisplayName: "Corporate identity", Plane: identityprofile.PlaneAdministration,
+		Configuration: providermanagement.Configuration{IdentityProfile: identityprofile.IdentityOIDC,
+			MFA: identityprofile.MFANone, Assurance: identityprofile.AssuranceBaseline,
+			AuthorityURL: "https://idp.example.test", RelyingPartyID: "pqcscan-admin",
+			CallbackURL: "https://admin.pqcscan.example.test/auth/callback",
+			MetadataURL: "https://idp.example.test/.well-known/openid-configuration", GroupClaim: "groups",
+			ExternalGroupID: "group-security-admins", RequiredACR: "urn:pqcscan:baseline", RequiredAMR: []string{"pwd"},
+			MaximumAuthAgeSecs: 300, PublicTrustReference: "trust:corporate-oidc:v1",
+			CredentialReference: "custody:corporate-oidc:v1"}}
+}

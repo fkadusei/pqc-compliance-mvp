@@ -1,15 +1,16 @@
 # Current project status
 
 **As of:** 2026-09-04
-**Source version:** `0.94.0`
+**Source version:** `0.95.0`
 **Implementation baseline:** deterministic scanning/policy, enforced cryptographic-use inventory and source gate, authenticated discovery lifecycle, governed webhook-secret activation/revocation plus concrete Vault KV v2 custody, imported-key AWS KMS GitHub App signer contract, signed image admission, exact enrollment projection, normal mTLS traffic, live CSI renewal, locally qualified API/broker client-certificate revocation, API/PostgreSQL outage recovery, collector-broker process recovery, two-replica rolling identity replacement, and authorized evaluation signer recovery
-**Current development edge:** `PQC-043C2B3A` and ADR 0165 build the shared secret-free provider-management schema and service
-**Immediate next slice:** build `PQC-043C2B3B`, forced-RLS provider candidate, test-proof, optional-policy-evidence, idempotency and audit persistence
+**Current development edge:** `PQC-043C2B3B` and ADR 0166 add forced-RLS provider-management persistence
+**Immediate next slice:** build `PQC-043C2B3C`, atomic provider enablement/cutover, incompatible-session revocation and explicit rollback
 
-This file is the canonical plain-language status summary. See [Project charter](PROJECT_CHARTER.md), [Current Architecture V130](CURRENT_ARCHITECTURE_V130.html), [Manual Production Recovery](MANUAL_PRODUCTION_RECOVERY.md), [Production Identity and Privileged Access](PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md), [Administration Architecture](ADMINISTRATION_ARCHITECTURE.md), [Administration UX Task Catalog](ADMIN_UX_TASK_CATALOG.md), [Local Identity Operations](LOCAL_IDENTITY_OPERATIONS.md), [Detailed Frontend Architecture](PQCSCAN_FRONTEND_ARCHITECTURE.html), [Cryptographic agility](CRYPTO_AGILITY.md), and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html). V3 through V129 remain historical snapshots.
+This file is the canonical plain-language status summary. See [Project charter](PROJECT_CHARTER.md), [Current Architecture V131](CURRENT_ARCHITECTURE_V131.html), [Manual Production Recovery](MANUAL_PRODUCTION_RECOVERY.md), [Production Identity and Privileged Access](PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md), [Administration Architecture](ADMINISTRATION_ARCHITECTURE.md), [Administration UX Task Catalog](ADMIN_UX_TASK_CATALOG.md), [Local Identity Operations](LOCAL_IDENTITY_OPERATIONS.md), [Detailed Frontend Architecture](PQCSCAN_FRONTEND_ARCHITECTURE.html), [Cryptographic agility](CRYPTO_AGILITY.md), and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html). V3 through V130 remain historical snapshots.
 
 ## Built and tested
 
+- `PQC-043C2B3B`, ADR 0166, migrations 059-063 and source 0.95.0 add typed forced-RLS PostgreSQL persistence for provider candidates, minimized one-subject tests, optional policy evidence, exact request receipts and safe audit. Current managed-local administrator account/group authority is revalidated inside each tenant transaction. Later-time exact retries return the original result before contacting the tester; changed/stale/concurrent requests close. Candidate configuration/history is immutable, application SQL permits only exact test transitions, and deferred triggers deny partial candidate/test/evidence writes without matching receipts and audit. Disposable PostgreSQL passes lifecycle, no-tenant/cross-tenant, direct mutation, partial commit, concurrency, replay and cleanup tests. No activation, session revocation, route switching, private HTTP/UI or live provider is built.
 - `PQC-043C2B3A`, ADR 0165 and source 0.94.0 add `internal/providermanagement` schema 1.0.0 and one secret-free domain service for both future private UI and approved automation adapters. Server-constructed current-administrator authority, exact user/admin access-plane binding, OIDC/SAML profiles, SHA3-384-labelled configuration identity, bounded lifecycle, one-subject minimized test proof, optional canonical policy evidence, strict JSON and defensive store/tester output checks are built and cloud-free tested. Wrong roles/tenants, secret/unknown fields, unsafe metadata/references, profile/digest/lifecycle/freshness/assurance substitution and stale transitions close. No migration, PostgreSQL state, HTTP route, real provider ceremony, session revocation, route cutover, disable or rollback is added.
 - ADR 0164 and source 0.93.1 correct the identity lifecycle: installation bootstrap is private-administration-only and managed-local; OIDC/SAML/LDAP/AD are optional later provider candidates created by current private administrators. The executable schema-1.1 contract rejects external/public-user bootstrap while validating later provider combinations without granting route/activation authority. One administrator is the default provider-change authority; optional step-up/approval is policy-driven. The existing two-subject federated proof remains optional recovery/conformance evidence, not a universal cutover prerequisite. No durable provider lifecycle or handler is added.
 - ADR 0162 establishes a role-based product documentation system with a canonical documentation home; professional administrator, authentication, database, KMS, operator, developer and configuration guides; authoritative internal/external links; explicit capability status; secret-safe examples; and a same-change maintenance standard. This is built documentation governance and does not change runtime behavior or production qualification.
@@ -144,13 +145,13 @@ This file is the canonical plain-language status summary. See [Project charter](
 
 ## Active architecture gap
 
-Continuous discovery and the evaluation OIDC/BFF dashboard remain locally qualified. Managed-local installation/bootstrap is distinct from optional later providers. The shared secret-free provider domain schema/service and OIDC/SAML evaluation proof paths are built. Forced-RLS provider state, private UI and separately authenticated automation adapters, real one-subject ceremony, atomic enablement/cutover/rollback, deployable broker/listeners, protected delivery, approved client custody, signed metadata/key rollover, live external providers, step-up and break glass remain open.
+Continuous discovery and the evaluation OIDC/BFF dashboard remain locally qualified. Managed-local installation/bootstrap is distinct from optional later providers. The shared provider domain service plus forced-RLS candidate/test/evidence/receipt/audit persistence and OIDC/SAML evaluation proof paths are built. Private UI and separately authenticated automation adapters, real production one-subject ceremony, atomic enablement/cutover/rollback, deployable broker/listeners, protected delivery, approved client custody, signed metadata/key rollover, live external providers, step-up and break glass remain open.
 
 ## Next three development slices
 
-1. `PQC-043C2B3B`: forced-RLS candidate, test-proof, optional-policy-evidence, request-receipt and audit persistence.
-2. `PQC-043C2B3C`: atomic enablement/cutover, session revocation and explicit rollback.
-3. `PQC-043C2B3D`: private Go-BFF/UI and separately authenticated automation adapters over the same domain service.
+1. `PQC-043C2B3C`: atomic enablement/cutover, session revocation and explicit rollback.
+2. `PQC-043C2B3D`: private Go-BFF/UI and separately authenticated automation adapters over the same domain service.
+3. `PQC-043C2C`: strict direct LDAP/Active Directory baseline provider contracts.
 
 Production-worker qualification continues as a separate evidence track and does not block cloud-free dispatcher development.
 
