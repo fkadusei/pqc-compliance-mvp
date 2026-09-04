@@ -29,14 +29,14 @@ func (s *Store) EnableCandidate(ctx context.Context, authority providermanagemen
 			authority.Principal.OrganizationID+"\n"+request.RequestID); err != nil {
 			return err
 		}
-		if err := requireProviderManagementAdministrator(ctx, tx, authority); err != nil {
-			return err
-		}
 		if replay, found, err := loadProviderTransition(ctx, tx, authority.Principal.OrganizationID, request.RequestID,
 			"ENABLE", receiptRequest); err != nil || found {
 			if found {
 				result, err = replay, nil
 			}
+			return err
+		}
+		if err := requireProviderManagementAdministrator(ctx, tx, authority); err != nil {
 			return err
 		}
 		candidate, err := loadProviderCandidate(ctx, tx, authority.Principal.OrganizationID, request.ProviderID, true)
@@ -120,14 +120,14 @@ func (s *Store) RollbackCandidate(ctx context.Context, authority providermanagem
 			authority.Principal.OrganizationID+"\n"+request.RequestID); err != nil {
 			return err
 		}
-		if err := requireProviderManagementAdministrator(ctx, tx, authority); err != nil {
-			return err
-		}
 		if replay, found, err := loadProviderTransition(ctx, tx, authority.Principal.OrganizationID, request.RequestID,
 			"ROLLBACK", receiptRequest); err != nil || found {
 			if found {
 				result, err = replay, nil
 			}
+			return err
+		}
+		if err := requireProviderManagementAdministrator(ctx, tx, authority); err != nil {
 			return err
 		}
 		binding, err := loadProviderBinding(ctx, tx, authority.Principal.OrganizationID, request.ExpectedBindingVersion)

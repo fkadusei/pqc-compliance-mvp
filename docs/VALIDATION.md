@@ -1,5 +1,11 @@
 # Validation Record
 
+## Version 0.98.0 current federated administrator authority — 2026-09-04
+
+`PQC-043C2B3C2B1` and ADR 0169 add explicit federated-session provider-management authority. PostgreSQL locks and validates the exact active session against tenant, current administration-plane provider binding, immutable subject, sole administrator role, revocation version and time. Receipts store only a safe session object identifier. External authority can list/create candidates; wrong provider fails without managed-local fallback. Exact transition receipt retrieval remains possible after self-revocation, while changed/new operations require active authority.
+
+Race-enabled domain/PostgreSQL tests and the full local, PostgreSQL, platform, federation, governance, vet, module and build gates pass. This is locally exercised authority using the existing session contract, not production external session issuance or a listener.
+
 ## Version 0.97.0 strict active-provider route resolution — 2026-09-04
 
 `PQC-043C2B3C2A` and ADR 0168 add `RouteSelection`, `RouteResolver` and PostgreSQL route resolution. Trusted server routing supplies organization and access plane. The resolver returns installed managed-local before cutover, the exact ACTIVE version/plane/digest-matched external candidate after cutover, and managed-local after explicit rollback. It never returns previous-provider data as fallback. Wrong tenant, plane, digest, candidate state or binding version closes.

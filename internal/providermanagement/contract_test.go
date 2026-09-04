@@ -303,7 +303,7 @@ func testCreateRequest() CreateRequest {
 }
 
 func testAuthority(now time.Time) Authority {
-	return Authority{Principal: webaccess.GovernedPrincipal{OrganizationID: "org-001", Subject: "subject-admin-001",
+	return Authority{Kind: AuthorityManagedLocal, Principal: webaccess.GovernedPrincipal{OrganizationID: "org-001", Subject: "subject-admin-001",
 		Roles: []webaccess.Role{webaccess.RoleOrganizationAdministrator}, RevocationVersion: 4},
 		ActorAccountID: "account-admin-001", ExpectedCredentialVersion: 2, ExpectedLifecycleVersion: 3, RequestedAt: now}
 }

@@ -23,10 +23,13 @@ type providerManagementReceipt struct {
 }
 
 type providerManagementReceiptAuthority struct {
-	Principal                 webaccess.GovernedPrincipal `json:"principal"`
-	ActorAccountID            string                      `json:"actor_account_id"`
-	ExpectedCredentialVersion uint64                      `json:"expected_credential_version"`
-	ExpectedLifecycleVersion  uint64                      `json:"expected_lifecycle_version"`
+	Kind                      providermanagement.AuthorityKind `json:"kind"`
+	Principal                 webaccess.GovernedPrincipal      `json:"principal"`
+	ActorAccountID            string                           `json:"actor_account_id"`
+	ActorProviderID           string                           `json:"actor_provider_id,omitempty"`
+	ActorSessionObjectID      string                           `json:"actor_session_object_id,omitempty"`
+	ExpectedCredentialVersion uint64                           `json:"expected_credential_version"`
+	ExpectedLifecycleVersion  uint64                           `json:"expected_lifecycle_version"`
 }
 
 type providerRowScanner interface {
@@ -365,6 +368,24 @@ func requireProviderManagementAdministrator(ctx context.Context, tx *sql.Tx, aut
 	if providermanagement.ValidateAuthority(authority) != nil {
 		return providermanagement.ErrForbidden
 	}
+	if authority.Kind == providermanagement.AuthorityFederatedSession {
+		session, err := loadWebSession(ctx, tx, authority.Principal.OrganizationID, authority.ActorSession, true)
+		if err != nil || session.State != webaccess.SessionActive || session.ProviderID != authority.ActorProviderID ||
+			session.Subject != authority.Principal.Subject || session.RevocationVersion != authority.Principal.RevocationVersion ||
+			len(session.Roles) != 1 || session.Roles[0] != webaccess.RoleOrganizationAdministrator ||
+			authority.RequestedAt.Before(session.IssuedAt) || !authority.RequestedAt.Before(session.IdleExpiresAt) ||
+			!authority.RequestedAt.Before(session.AbsoluteExpiresAt) {
+			return providermanagement.ErrForbidden
+		}
+		var bindingProvider string
+		err = tx.QueryRowContext(ctx, `SELECT provider_id FROM web_identity_provider_bindings
+			WHERE organization_id=$1 AND access_plane=$2`, authority.Principal.OrganizationID,
+			identityprofile.PlaneAdministration).Scan(&bindingProvider)
+		if err != nil || bindingProvider != authority.ActorProviderID {
+			return providermanagement.ErrForbidden
+		}
+		return nil
+	}
 	var authorized bool
 	err := tx.QueryRowContext(ctx, `SELECT EXISTS(
 		SELECT 1 FROM web_production_local_accounts a
@@ -491,9 +512,14 @@ func marshalProviderTestReceiptRequest(authority providermanagement.Authority,
 }
 
 func providerReceiptAuthority(authority providermanagement.Authority) providerManagementReceiptAuthority {
-	return providerManagementReceiptAuthority{Principal: authority.Principal,
+	value := providerManagementReceiptAuthority{Kind: authority.Kind, Principal: authority.Principal,
 		ActorAccountID: authority.ActorAccountID, ExpectedCredentialVersion: authority.ExpectedCredentialVersion,
 		ExpectedLifecycleVersion: authority.ExpectedLifecycleVersion}
+	if authority.Kind == providermanagement.AuthorityFederatedSession {
+		value.ActorProviderID = authority.ActorProviderID
+		value.ActorSessionObjectID = webSessionObjectID(authority.ActorSession)
+	}
+	return value
 }
 
 func insertProviderManagementReceipt(ctx context.Context, tx *sql.Tx, organizationID, requestID, providerID,

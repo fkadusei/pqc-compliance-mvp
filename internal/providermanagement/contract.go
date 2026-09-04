@@ -64,11 +64,21 @@ const (
 	RequirementChangeWindow   PolicyRequirement = "CHANGE_WINDOW"
 )
 
+type AuthorityKind string
+
+const (
+	AuthorityManagedLocal     AuthorityKind = "MANAGED_LOCAL_ACCOUNT"
+	AuthorityFederatedSession AuthorityKind = "FEDERATED_SESSION"
+)
+
 // Authority is constructed from authenticated server governance. It is not a
 // browser or generic API request body.
 type Authority struct {
+	Kind                      AuthorityKind
 	Principal                 webaccess.GovernedPrincipal
 	ActorAccountID            string
+	ActorProviderID           string
+	ActorSession              webaccess.CorrelationDigest
 	ExpectedCredentialVersion uint64
 	ExpectedLifecycleVersion  uint64
 	RequestedAt               time.Time
@@ -77,8 +87,23 @@ type Authority struct {
 func ValidateAuthority(authority Authority) error {
 	if webaccess.ValidateGovernedPrincipal(authority.Principal) != nil ||
 		len(authority.Principal.Roles) != 1 || authority.Principal.Roles[0] != webaccess.RoleOrganizationAdministrator ||
-		!identifierPattern.MatchString(authority.ActorAccountID) || authority.ExpectedCredentialVersion == 0 ||
-		authority.ExpectedLifecycleVersion == 0 || !canonicalTime(authority.RequestedAt) {
+		!canonicalTime(authority.RequestedAt) {
+		return ErrForbidden
+	}
+	switch authority.Kind {
+	case AuthorityManagedLocal:
+		if !identifierPattern.MatchString(authority.ActorAccountID) || authority.ActorProviderID != "" ||
+			webaccess.ValidateCorrelationDigest(authority.ActorSession) == nil || authority.ExpectedCredentialVersion == 0 ||
+			authority.ExpectedLifecycleVersion == 0 {
+			return ErrForbidden
+		}
+	case AuthorityFederatedSession:
+		if authority.ActorAccountID != "" || authority.ExpectedCredentialVersion != 0 || authority.ExpectedLifecycleVersion != 0 ||
+			!identifierPattern.MatchString(authority.ActorProviderID) || authority.ActorProviderID == InstalledManagedLocalProviderID ||
+			webaccess.ValidateCorrelationDigest(authority.ActorSession) != nil || authority.ActorSession.Purpose != webaccess.PurposeSession {
+			return ErrForbidden
+		}
+	default:
 		return ErrForbidden
 	}
 	permission, err := webaccess.AuthorizePrincipal(authority.Principal, webaccess.CapabilityOrganizationGovern)

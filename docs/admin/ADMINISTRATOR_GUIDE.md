@@ -1,7 +1,7 @@
 # PQCScan administrator guide
 
 - **Audience:** organization administrators, platform administrators, installers, and security owners
-- **Applies to:** source `0.97.0`
+- **Applies to:** source `0.98.0`
 - **Status:** Built guide; linked capabilities have individual qualification status
 - **Last reviewed:** 2026-09-04
 
@@ -48,11 +48,11 @@ The public user process must not register privileged mutation handlers. Private 
 
 See [Authentication configuration](AUTHENTICATION_CONFIGURATION.md) and the [Administration task catalog](../ADMIN_UX_TASK_CATALOG.md).
 
-#### Provider-management status in source 0.97.0
+#### Provider-management status in source 0.98.0
 
 PQCScan now has the shared security rules and tenant-isolated database storage for future OIDC and SAML 2.0 provider management. It can durably represent an inactive provider, its user or administration access plane, a one-person test result, optional organization-policy evidence, safe retry receipt and audit history. Only a current organization administrator may use these operations. Provider testing grants no login session or role.
 
-There is still no provider-management screen. Source 0.97.0 adds the strict server-side resolver future login listeners will use; it returns only the current provider and never the rollback target as fallback. No listener consumes it yet. See [Authentication configuration](AUTHENTICATION_CONFIGURATION.md) and [Current Architecture V133](../CURRENT_ARCHITECTURE_V133.html).
+There is still no provider-management screen. Source 0.98.0 can recognize a current external administrator session from the exact active provider without consulting managed-local authority. Production external sessions/listeners are not built. See [Authentication configuration](AUTHENTICATION_CONFIGURATION.md) and [Current Architecture V134](../CURRENT_ARCHITECTURE_V134.html).
 
 ### Assets and ownership
 

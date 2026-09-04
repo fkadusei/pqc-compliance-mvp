@@ -170,6 +170,31 @@ func TestPostgresIdentityProviderManagementPersistence(t *testing.T) {
 		externalRoute.ProviderID != create.ProviderID || externalRoute.BindingVersion != enabled.Binding.Version {
 		t.Fatalf("external route=%+v error=%v", externalRoute, err)
 	}
+	_, externalSessionKey, _ := webaccess.IssueCorrelation(webaccess.PurposeSession)
+	_, externalCSRF, _ := webaccess.IssueCorrelation(webaccess.PurposeCSRF)
+	externalSession := session.DefensiveCopy()
+	externalSession.Key, externalSession.CSRF = externalSessionKey, externalCSRF
+	externalSession.ProviderID, externalSession.Subject = create.ProviderID, "external-admin-subject"
+	externalSession.CustodyReference.Value = "memory://external-provider-session"
+	externalSession.AuthenticatedAt, externalSession.IssuedAt, externalSession.LastSeenAt = enableTime, enableTime, enableTime
+	externalSession.IdleExpiresAt, externalSession.AbsoluteExpiresAt = enableTime.Add(sessionPolicy.IdleTTL), enableTime.Add(sessionPolicy.AbsoluteTTL)
+	if err := store.Create(ctx, webaccess.CreateRequest{RequestID: "external-provider-session", Record: externalSession}, sessionPolicy); err != nil {
+		t.Fatal(err)
+	}
+	externalAuthority := federatedProviderAuthority(organizationID, create.ProviderID, externalSession.Subject,
+		externalSessionKey, externalSession.RevocationVersion, enableTime.Add(10*time.Second))
+	if listed, err := service.List(ctx, externalAuthority, identityprofile.PlaneAdministration); err != nil || len(listed) != 1 {
+		t.Fatalf("external administrator list=%+v error=%v", listed, err)
+	}
+	second := providerManagementCreateRequest("replacement-oidc", "create-replacement-oidc")
+	if created, err := service.Create(ctx, externalAuthority, second); err != nil || created.Candidate.ProviderID != second.ProviderID {
+		t.Fatalf("external administrator create=%+v error=%v", created, err)
+	}
+	wrongExternalAuthority := externalAuthority
+	wrongExternalAuthority.ActorProviderID = "substituted-provider"
+	if _, err := service.List(ctx, wrongExternalAuthority, identityprofile.PlaneAdministration); !errors.Is(err, providermanagement.ErrForbidden) {
+		t.Fatalf("substituted external authority error=%v", err)
+	}
 	if replay, err := service.Enable(ctx, providerManagementAuthority(administrator, enableTime.Add(time.Second)), enableRequest); err != nil || !replay.Replayed {
 		t.Fatalf("enable replay=%+v error=%v", replay, err)
 	}
@@ -341,17 +366,26 @@ func assertProviderPersistenceContainsNoSecretColumns(t *testing.T, ctx context.
 	if err := adminDB.QueryRowContext(ctx, `SELECT count(*) FROM audit_events WHERE organization_id=$1
 		AND action IN ('identity_provider.candidate_created','identity_provider.test_recorded','identity_provider.policy_evidence_recorded',
 		'identity_provider.enabled','identity_provider.rolled_back')`,
-		organizationID).Scan(&auditCount); err != nil || auditCount != 6 {
+		organizationID).Scan(&auditCount); err != nil || auditCount != 7 {
 		t.Fatalf("provider audit count=%d error=%v", auditCount, err)
 	}
 }
 
 func providerManagementAuthority(principal localmanaged.Principal, requestedAt time.Time) providermanagement.Authority {
-	return providermanagement.Authority{Principal: webaccess.GovernedPrincipal{OrganizationID: principal.OrganizationID,
-		Subject: principal.ApplicationSubject, Roles: []webaccess.Role{webaccess.RoleOrganizationAdministrator},
-		RevocationVersion: principal.RevocationVersion}, ActorAccountID: principal.AccountID,
+	return providermanagement.Authority{Kind: providermanagement.AuthorityManagedLocal,
+		Principal: webaccess.GovernedPrincipal{OrganizationID: principal.OrganizationID,
+			Subject: principal.ApplicationSubject, Roles: []webaccess.Role{webaccess.RoleOrganizationAdministrator},
+			RevocationVersion: principal.RevocationVersion}, ActorAccountID: principal.AccountID,
 		ExpectedCredentialVersion: principal.CredentialVersion, ExpectedLifecycleVersion: principal.LifecycleVersion,
 		RequestedAt: requestedAt}
+}
+
+func federatedProviderAuthority(organizationID, providerID, subject string, session webaccess.CorrelationDigest,
+	revocationVersion uint64, requestedAt time.Time) providermanagement.Authority {
+	return providermanagement.Authority{Kind: providermanagement.AuthorityFederatedSession,
+		Principal: webaccess.GovernedPrincipal{OrganizationID: organizationID, Subject: subject,
+			Roles: []webaccess.Role{webaccess.RoleOrganizationAdministrator}, RevocationVersion: revocationVersion},
+		ActorProviderID: providerID, ActorSession: session, RequestedAt: requestedAt}
 }
 
 type postgresProviderTester struct {
