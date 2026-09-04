@@ -1,7 +1,7 @@
 # PQCScan administrator guide
 
 - **Audience:** organization administrators, platform administrators, installers, and security owners
-- **Applies to:** source `0.95.0`
+- **Applies to:** source `0.96.0`
 - **Status:** Built guide; linked capabilities have individual qualification status
 - **Last reviewed:** 2026-09-04
 
@@ -48,11 +48,11 @@ The public user process must not register privileged mutation handlers. Private 
 
 See [Authentication configuration](AUTHENTICATION_CONFIGURATION.md) and the [Administration task catalog](../ADMIN_UX_TASK_CATALOG.md).
 
-#### Provider-management status in source 0.95.0
+#### Provider-management status in source 0.96.0
 
 PQCScan now has the shared security rules and tenant-isolated database storage for future OIDC and SAML 2.0 provider management. It can durably represent an inactive provider, its user or administration access plane, a one-person test result, optional organization-policy evidence, safe retry receipt and audit history. Only a current organization administrator may use these operations. Provider testing grants no login session or role.
 
-There is still no provider-management screen or activation operation. Administrators cannot configure or activate an external provider through the product UI in source 0.95.0. Do not place client secrets, passwords, tokens, assertions, or private keys in configuration files or tickets. The next development step adds atomic activation, session revocation and explicit rollback; the following step adds the private UI. See [Authentication configuration](AUTHENTICATION_CONFIGURATION.md) and [Current Architecture V131](../CURRENT_ARCHITECTURE_V131.html).
+There is still no provider-management screen. Source 0.96.0 can atomically record managed-local-to-external activation, revoke old sessions and perform explicit bounded rollback, but no production listener consumes that binding. Administrators therefore cannot activate an operational external login through the UI. See [Authentication configuration](AUTHENTICATION_CONFIGURATION.md) and [Current Architecture V132](../CURRENT_ARCHITECTURE_V132.html).
 
 ### Assets and ownership
 

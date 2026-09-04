@@ -1,5 +1,15 @@
 # Validation Record
 
+## Version 0.96.0 atomic managed-local provider cutover — 2026-09-04
+
+`PQC-043C2B3C1`, ADR 0167 and migration 064 add one forced-RLS current provider binding per organization/access plane plus immutable transition receipts. One serializable enable operation revalidates the current managed-local administrator and configuration, exact unexpired tested candidate, optional policy evidence and empty plane binding; activates the candidate; revokes active managed-local sessions for that plane; persists binding/receipt/audit; or commits nothing. Explicit maximum-thirty-minute rollback performs the inverse and revokes external-provider sessions. No provider outage invokes it.
+
+Exact retries at later server times return immutable enable/rollback results. Changed replay, stale authority, mismatched provider/current version and expired rollback close. Deferred database guards require candidate and binding changes to have exact transition receipts; application history is immutable. The disposable PostgreSQL lifecycle proves activation, session revocation, exact/changed replay, expired rollback, restore and audit. The binding has no production listener consumer, so external login is not operational.
+
+Passed gates: race-enabled focused provider lifecycle; `make postgres-migrate`; complete `make postgres-test`; `make test-federated-identity`; `make test-governance`; complete `make test-local` including frontend build/Storybook and zero production npm audit findings; Windows AMD64/ARM64 builds; `go vet ./...`; `go mod verify`; `go mod tidy -diff`; `make build`; version 0.96.0; and `git diff --check`.
+
+This is **built and locally exercised against disposable PostgreSQL**, not production-qualified federation. External-to-external migration, current external-administrator authority, runtime route consumption, private UI/API adapters, production sessions/listeners, live providers, HA/recovery and independent approval remain open.
+
 ## Version 0.95.0 forced-RLS provider-management persistence — 2026-09-04
 
 `PQC-043C2B3B`, ADR 0166 and migrations 059-063 implement the `providermanagement.Store` boundary with typed PostgreSQL tables for access-plane-bound OIDC/SAML candidates, minimized one-subject tests, optional policy evidence and exact request receipts. Configuration fields are explicit and secret-free; there is no generic settings, credential, password, token, assertion or private-key column. Every table carries organization identity and forced RLS. Each operation revalidates the current active managed-local administrator account, immutable subject, credential/lifecycle/revocation versions and active group membership inside the tenant transaction.

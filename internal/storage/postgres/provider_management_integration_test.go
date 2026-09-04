@@ -133,6 +133,65 @@ func TestPostgresIdentityProviderManagementPersistence(t *testing.T) {
 	if err != nil || loadedEvidence.EvidenceID != evidence.EvidenceID {
 		t.Fatalf("loaded evidence=%+v error=%v", loadedEvidence, err)
 	}
+	_, sessionKey, _ := webaccess.IssueCorrelation(webaccess.PurposeSession)
+	_, csrf, _ := webaccess.IssueCorrelation(webaccess.PurposeCSRF)
+	sessionPolicy := webaccess.SessionPolicy{IdleTTL: 30 * time.Minute, AbsoluteTTL: 8 * time.Hour}
+	session := webaccess.SessionRecord{SchemaVersion: webaccess.SessionSchemaVersion, Key: sessionKey, CSRF: csrf,
+		OrganizationID: organizationID, Subject: administrator.ApplicationSubject, ProviderID: localmanaged.AdapterName,
+		Roles: []webaccess.Role{webaccess.RoleOrganizationAdministrator}, Strength: webaccess.StrengthAAL1,
+		State: webaccess.SessionActive, CustodyReference: webaccess.CustodyReference{Adapter: "development-memory",
+			Value: "memory://provider-cutover-session", Version: 1}, AuthenticatedAt: policyTime,
+		IssuedAt: policyTime, LastSeenAt: policyTime, IdleExpiresAt: policyTime.Add(sessionPolicy.IdleTTL),
+		AbsoluteExpiresAt: policyTime.Add(sessionPolicy.AbsoluteTTL), RevocationVersion: 1, Version: 1}
+	if err := store.Create(ctx, webaccess.CreateRequest{RequestID: "provider-cutover-session", Record: session}, sessionPolicy); err != nil {
+		t.Fatal(err)
+	}
+	enableTime := policyTime.Add(time.Minute)
+	enableAuthority := providerManagementAuthority(administrator, enableTime)
+	enableRequest := providermanagement.EnableRequest{SchemaVersion: providermanagement.SchemaVersion,
+		RequestID: "enable-corporate-oidc", ProviderID: create.ProviderID, ExpectedProviderVersion: tested.Candidate.Version,
+		TestID: testRequest.TestID, ExpectedCurrentProviderID: localmanaged.AdapterName,
+		ExpectedCurrentProviderVersion: 1, PolicyEvidenceID: evidence.EvidenceID}
+	enabled, err := service.Enable(ctx, enableAuthority, enableRequest)
+	if err != nil || enabled.Candidate.State != providermanagement.StateActive || enabled.Binding == nil ||
+		enabled.Binding.ProviderID != create.ProviderID || enabled.Binding.Version != 1 {
+		t.Fatalf("enabled=%+v error=%v", enabled, err)
+	}
+	if replay, err := service.Enable(ctx, providerManagementAuthority(administrator, enableTime.Add(time.Second)), enableRequest); err != nil || !replay.Replayed {
+		t.Fatalf("enable replay=%+v error=%v", replay, err)
+	}
+	changedEnable := enableRequest
+	changedEnable.PolicyEvidenceID = ""
+	if _, err := service.Enable(ctx, providerManagementAuthority(administrator, enableTime.Add(2*time.Second)), changedEnable); !errors.Is(err, providermanagement.ErrConflict) {
+		t.Fatalf("changed enable replay error=%v", err)
+	}
+	revokedSession, err := store.Load(ctx, organizationID, sessionKey)
+	if err != nil || revokedSession.State != webaccess.SessionRevoked || revokedSession.RevocationVersion != 2 {
+		t.Fatalf("cutover session=%+v error=%v", revokedSession, err)
+	}
+	rollbackTime := enableTime.Add(time.Minute)
+	rollbackRequest := providermanagement.RollbackRequest{SchemaVersion: providermanagement.SchemaVersion,
+		RequestID: "rollback-corporate-oidc", ProviderID: create.ProviderID,
+		ExpectedProviderVersion: enabled.Candidate.Version, ExpectedBindingVersion: enabled.Binding.Version,
+		ExpectedPreviousProviderID:      enabled.Binding.PreviousProviderID,
+		ExpectedPreviousProviderVersion: enabled.Binding.PreviousProviderVersion}
+	if _, err := service.Rollback(ctx, providerManagementAuthority(administrator,
+		enabled.Binding.RollbackExpiresAt.Add(time.Second)), rollbackRequest); !errors.Is(err, providermanagement.ErrConflict) {
+		t.Fatalf("expired rollback error=%v", err)
+	}
+	rolledBack, err := service.Rollback(ctx, providerManagementAuthority(administrator, rollbackTime), rollbackRequest)
+	if err != nil || rolledBack.Candidate.State != providermanagement.StateDisabled || rolledBack.Binding == nil ||
+		rolledBack.Binding.ProviderID != localmanaged.AdapterName || rolledBack.Binding.Version != 2 {
+		t.Fatalf("rolled back=%+v error=%v", rolledBack, err)
+	}
+	if replay, err := service.Rollback(ctx, providerManagementAuthority(administrator, rollbackTime.Add(time.Second)), rollbackRequest); err != nil || !replay.Replayed {
+		t.Fatalf("rollback replay=%+v error=%v", replay, err)
+	}
+	changedRollback := rollbackRequest
+	changedRollback.ExpectedPreviousProviderVersion++
+	if _, err := service.Rollback(ctx, providerManagementAuthority(administrator, rollbackTime.Add(2*time.Second)), changedRollback); !errors.Is(err, providermanagement.ErrConflict) {
+		t.Fatalf("changed rollback replay error=%v", err)
+	}
 
 	wrongTenant := policyAuthority
 	wrongTenant.Principal.OrganizationID = otherOrganizationID
@@ -262,8 +321,9 @@ func assertProviderPersistenceContainsNoSecretColumns(t *testing.T, ctx context.
 	}
 	var auditCount int
 	if err := adminDB.QueryRowContext(ctx, `SELECT count(*) FROM audit_events WHERE organization_id=$1
-		AND action IN ('identity_provider.candidate_created','identity_provider.test_recorded','identity_provider.policy_evidence_recorded')`,
-		organizationID).Scan(&auditCount); err != nil || auditCount != 4 {
+		AND action IN ('identity_provider.candidate_created','identity_provider.test_recorded','identity_provider.policy_evidence_recorded',
+		'identity_provider.enabled','identity_provider.rolled_back')`,
+		organizationID).Scan(&auditCount); err != nil || auditCount != 6 {
 		t.Fatalf("provider audit count=%d error=%v", auditCount, err)
 	}
 }

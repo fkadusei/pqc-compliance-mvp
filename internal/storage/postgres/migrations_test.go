@@ -1380,3 +1380,23 @@ func TestIdentityProviderDeferredReceiptsClosePartialDirectWrites(t *testing.T) 
 		}
 	}
 }
+
+func TestIdentityProviderAtomicCutoverMigrationIsTenantBoundAndAudited(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body string
+	for _, migration := range migrations {
+		if migration.version == "064_identity_provider_atomic_cutover.sql" {
+			body = migration.body
+		}
+	}
+	for _, fragment := range []string{"web_identity_provider_bindings", "web_identity_provider_transitions",
+		"FORCE ROW LEVEL SECURITY", "DEFERRABLE INITIALLY DEFERRED", "ENABLE", "ROLLBACK",
+		"pqcscan_require_identity_provider_binding_transition", "identity provider transition is immutable"} {
+		if !strings.Contains(body, fragment) {
+			t.Errorf("identity-provider cutover migration is missing %q", fragment)
+		}
+	}
+}

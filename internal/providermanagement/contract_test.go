@@ -266,7 +266,7 @@ func TestPolicyEvidenceAndEnableParser(t *testing.T) {
 	store.candidate.State, store.candidate.Version, store.candidate.LatestTestID = StateTested, 2, "test-001"
 	store.policyEvidence.OrganizationID = "org-other"
 	service, _ := NewService(store, &fakeTester{})
-	if _, err := service.Enable(context.Background(), authority, request); !errors.Is(err, ErrUnavailable) {
+	if _, err := service.Enable(context.Background(), authority, request); !errors.Is(err, ErrConflict) {
 		t.Fatalf("cross-tenant evidence err=%v", err)
 	}
 }
@@ -376,6 +376,12 @@ func (store *fakeStore) RecordTest(_ context.Context, authority Authority, reque
 
 func (store *fakeStore) EnableCandidate(_ context.Context, authority Authority, request EnableRequest) (Result, error) {
 	store.lastAuthority = authority
+	if request.PolicyEvidenceID != "" && (store.policyEvidence.EvidenceID != request.PolicyEvidenceID ||
+		store.policyEvidence.OrganizationID != authority.Principal.OrganizationID ||
+		store.policyEvidence.ProviderID != request.ProviderID || store.policyEvidence.ProviderVersion != request.ExpectedProviderVersion ||
+		store.policyEvidence.TestID != request.TestID || store.policyEvidence.Plane != store.candidate.Plane) {
+		return Result{}, ErrConflict
+	}
 	if store.candidate.Version != request.ExpectedProviderVersion || store.candidate.LatestTestID != request.TestID {
 		return Result{}, ErrConflict
 	}
@@ -384,7 +390,16 @@ func (store *fakeStore) EnableCandidate(_ context.Context, authority Authority, 
 	store.candidate.UpdatedAt = authority.RequestedAt
 	activated := authority.RequestedAt
 	store.candidate.ActivatedAt = &activated
-	return Result{Candidate: store.candidate.DefensiveCopy()}, nil
+	binding := Binding{SchemaVersion: SchemaVersion, OrganizationID: authority.Principal.OrganizationID,
+		Plane: store.candidate.Plane, ProviderID: store.candidate.ProviderID, ProviderVersion: store.candidate.Version,
+		Version: 1, PreviousProviderID: request.ExpectedCurrentProviderID,
+		PreviousProviderVersion: request.ExpectedCurrentProviderVersion, ActivatedAt: authority.RequestedAt,
+		RollbackExpiresAt: authority.RequestedAt.Add(MaximumRollbackWindow)}
+	return Result{Candidate: store.candidate.DefensiveCopy(), Binding: &binding}, nil
+}
+
+func (*fakeStore) RollbackCandidate(context.Context, Authority, RollbackRequest) (Result, error) {
+	return Result{}, ErrUnavailable
 }
 
 type fakeTester struct {

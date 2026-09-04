@@ -1,7 +1,7 @@
 # PQCScan developer guide
 
 - **Audience:** contributors, integrators, plugin/provider authors, security reviewers, and release engineers
-- **Applies to:** source `0.95.0`
+- **Applies to:** source `0.96.0`
 - **Status:** Built development guide
 - **Last reviewed:** 2026-09-04
 
@@ -78,11 +78,11 @@ For cryptographic providers, register the product use in `internal/cryptoagility
 
 ### Identity-provider management contract
 
-Source 0.95.0 includes `internal/providermanagement` as the shared domain boundary and `postgres.Store` plus migrations 059-063 as the durable boundary for later OIDC and SAML 2.0 configuration. Private browser and approved automation adapters must call the same `Service`; neither may create a second provider lifecycle or write provider tables directly. Construct `Authority` only from a currently authenticated, revalidated organization-administrator principal. Never deserialize tenant, actor, role, credential version, lifecycle version, or revocation authority from the request body.
+Source 0.96.0 includes `internal/providermanagement` as the shared domain boundary and `postgres.Store` plus migrations 059-063 as the durable boundary for later OIDC and SAML 2.0 configuration. Private browser and approved automation adapters must call the same `Service`; neither may create a second provider lifecycle or write provider tables directly. Construct `Authority` only from a currently authenticated, revalidated organization-administrator principal. Never deserialize tenant, actor, role, credential version, lifecycle version, or revocation authority from the request body.
 
 Provider-specific test adapters implement `Tester` and return only `TestProof`. Raw authorization codes, ID/access/refresh tokens, SAML assertions, passwords, client secrets, cookies, and private keys cannot cross that interface. Persistence implements `Store`, repeats tenant and actor checks in the same transaction, verifies exact idempotency and expected versions, and returns data that the service validates defensively. Optional policy facts remain server-stored `PolicyEvidence`; clients submit only its opaque safe identifier.
 
-Run `make test-federated-identity` for the domain boundary and `make postgres-test` for persistence changes. Add wrong-role, cross-tenant, stale-version, later-time exact replay, changed replay, concurrency, cancellation, malformed/oversized input, configuration/proof substitution, direct-SQL/partial-commit denial and secret-field tests with every extension. ADRs 0165/0166 and the [LLD](../LLD.md) are authoritative. Atomic enablement remains `PQC-043C2B3C`; private HTTP/UI adapters remain `PQC-043C2B3D`.
+Run `make test-federated-identity` for the domain boundary and `make postgres-test` for persistence/cutover changes. ADRs 0165-0167 are authoritative. Source 0.96.0 supports only managed-local-to-external cutover and explicit return to that exact local version. External-to-external migration and listener route projection remain `PQC-043C2B3C2`; private HTTP/UI adapters remain `PQC-043C2B3D`.
 
 ## Changing persistence or APIs
 

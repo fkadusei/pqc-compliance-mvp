@@ -361,11 +361,6 @@ func (s *Store) RecordPolicyEvidence(ctx context.Context, authority providermana
 	return result, err
 }
 
-func (*Store) EnableCandidate(context.Context, providermanagement.Authority,
-	providermanagement.EnableRequest) (providermanagement.Result, error) {
-	return providermanagement.Result{}, providermanagement.ErrUnavailable
-}
-
 func requireProviderManagementAdministrator(ctx context.Context, tx *sql.Tx, authority providermanagement.Authority) error {
 	if providermanagement.ValidateAuthority(authority) != nil {
 		return providermanagement.ErrForbidden

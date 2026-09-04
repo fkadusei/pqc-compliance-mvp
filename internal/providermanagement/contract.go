@@ -24,12 +24,13 @@ import (
 )
 
 const (
-	SchemaVersion       = "1.0.0"
-	MaximumRequestBytes = 32 << 10
-	MaximumAMR          = 16
-	MaximumPolicyRules  = 8
-	MaximumTestProofAge = 10 * time.Minute
-	MaximumEvidenceAge  = 24 * time.Hour
+	SchemaVersion         = "1.0.0"
+	MaximumRequestBytes   = 32 << 10
+	MaximumAMR            = 16
+	MaximumPolicyRules    = 8
+	MaximumTestProofAge   = 10 * time.Minute
+	MaximumEvidenceAge    = 24 * time.Hour
+	MaximumRollbackWindow = 30 * time.Minute
 )
 
 var (
@@ -358,7 +359,8 @@ func ValidateEnableRequest(request EnableRequest) error {
 		return ErrInvalidContract
 	}
 	if (request.ExpectedCurrentProviderID == "") != (request.ExpectedCurrentProviderVersion == 0) ||
-		(request.ExpectedCurrentProviderID != "" && !identifierPattern.MatchString(request.ExpectedCurrentProviderID)) {
+		(request.ExpectedCurrentProviderID != "" && (!identifierPattern.MatchString(request.ExpectedCurrentProviderID) ||
+			request.ExpectedCurrentProviderID == request.ProviderID)) {
 		return ErrInvalidContract
 	}
 	if request.PolicyEvidenceID != "" && !identifierPattern.MatchString(request.PolicyEvidenceID) {
@@ -376,8 +378,55 @@ func ParseEnableRequest(body []byte) (EnableRequest, error) {
 }
 
 type Result struct {
-	Candidate Candidate
-	Replayed  bool
+	Candidate Candidate `json:"candidate"`
+	Binding   *Binding  `json:"binding,omitempty"`
+	Replayed  bool      `json:"replayed"`
+}
+
+type Binding struct {
+	SchemaVersion           string                      `json:"schema_version"`
+	OrganizationID          string                      `json:"organization_id"`
+	Plane                   identityprofile.AccessPlane `json:"access_plane"`
+	ProviderID              string                      `json:"provider_id"`
+	ProviderVersion         uint64                      `json:"provider_version"`
+	Version                 uint64                      `json:"version"`
+	PreviousProviderID      string                      `json:"previous_provider_id"`
+	PreviousProviderVersion uint64                      `json:"previous_provider_version"`
+	ActivatedAt             time.Time                   `json:"activated_at"`
+	RollbackExpiresAt       time.Time                   `json:"rollback_expires_at"`
+}
+
+func ValidateBinding(binding Binding) error {
+	if binding.SchemaVersion != SchemaVersion || webaccess.ValidateOrganizationID(binding.OrganizationID) != nil ||
+		(binding.Plane != identityprofile.PlaneAdministration && binding.Plane != identityprofile.PlaneUser) ||
+		!identifierPattern.MatchString(binding.ProviderID) || binding.ProviderVersion == 0 || binding.Version == 0 ||
+		!identifierPattern.MatchString(binding.PreviousProviderID) || binding.PreviousProviderVersion == 0 ||
+		binding.ProviderID == binding.PreviousProviderID || !canonicalTime(binding.ActivatedAt) ||
+		!canonicalTime(binding.RollbackExpiresAt) || !binding.RollbackExpiresAt.After(binding.ActivatedAt) ||
+		binding.RollbackExpiresAt.Sub(binding.ActivatedAt) > MaximumRollbackWindow {
+		return ErrInvalidContract
+	}
+	return nil
+}
+
+type RollbackRequest struct {
+	SchemaVersion                   string `json:"schema_version"`
+	RequestID                       string `json:"request_id"`
+	ProviderID                      string `json:"provider_id"`
+	ExpectedProviderVersion         uint64 `json:"expected_provider_version"`
+	ExpectedBindingVersion          uint64 `json:"expected_binding_version"`
+	ExpectedPreviousProviderID      string `json:"expected_previous_provider_id"`
+	ExpectedPreviousProviderVersion uint64 `json:"expected_previous_provider_version"`
+}
+
+func ValidateRollbackRequest(request RollbackRequest) error {
+	if request.SchemaVersion != SchemaVersion || !identifierPattern.MatchString(request.RequestID) ||
+		!identifierPattern.MatchString(request.ProviderID) || request.ExpectedProviderVersion == 0 ||
+		request.ExpectedBindingVersion == 0 || !identifierPattern.MatchString(request.ExpectedPreviousProviderID) ||
+		request.ExpectedPreviousProviderVersion == 0 || request.ProviderID == request.ExpectedPreviousProviderID {
+		return ErrInvalidContract
+	}
+	return nil
 }
 
 // Store is the one persistence seam for private browser and approved automation
@@ -392,6 +441,7 @@ type Store interface {
 	RecordTest(context.Context, Authority, TestRequest, TestProof) (Result, error)
 	RecordPolicyEvidence(context.Context, Authority, PolicyEvidence) (PolicyEvidenceResult, error)
 	EnableCandidate(context.Context, Authority, EnableRequest) (Result, error)
+	RollbackCandidate(context.Context, Authority, RollbackRequest) (Result, error)
 }
 
 // Tester owns the provider-specific authentication ceremony. It returns only
@@ -527,34 +577,46 @@ func (service *Service) Enable(ctx context.Context, authority Authority, request
 	if ValidateEnableRequest(request) != nil {
 		return Result{}, ErrInvalidContract
 	}
-	candidate, err := service.store.GetCandidate(ctx, authority, request.ProviderID)
-	if err != nil || ValidateCandidate(candidate) != nil || candidate.OrganizationID != authority.Principal.OrganizationID ||
-		candidate.ProviderID != request.ProviderID || candidate.Version != request.ExpectedProviderVersion ||
-		candidate.State != StateTested || candidate.LatestTestID != request.TestID ||
-		(request.ExpectedCurrentProviderID != "" && request.ExpectedCurrentProviderID == request.ProviderID) {
-		return Result{}, closedStoreError(err)
-	}
-	if request.PolicyEvidenceID != "" {
-		evidence, evidenceErr := service.store.GetPolicyEvidence(ctx, authority, request.PolicyEvidenceID)
-		if evidenceErr != nil || ValidatePolicyEvidence(evidence) != nil ||
-			evidence.EvidenceID != request.PolicyEvidenceID || evidence.OrganizationID != authority.Principal.OrganizationID ||
-			evidence.ProviderID != candidate.ProviderID || evidence.ProviderVersion != candidate.Version ||
-			evidence.TestID != candidate.LatestTestID || evidence.Plane != candidate.Plane ||
-			evidence.ExpiresAt.Before(authority.RequestedAt) {
-			return Result{}, closedStoreError(evidenceErr)
-		}
-	}
 	result, err := service.store.EnableCandidate(ctx, authority, request)
 	if err != nil || ValidateCandidate(result.Candidate) != nil ||
 		result.Candidate.OrganizationID != authority.Principal.OrganizationID || result.Candidate.ProviderID != request.ProviderID ||
-		result.Candidate.DisplayName != candidate.DisplayName || result.Candidate.Plane != candidate.Plane ||
-		result.Candidate.ConfigurationDigest != candidate.ConfigurationDigest ||
-		!configurationEqual(result.Candidate.Configuration, candidate.Configuration) || result.Candidate.CreatedAt != candidate.CreatedAt ||
 		result.Candidate.State != StateActive || result.Candidate.LatestTestID != request.TestID ||
-		result.Candidate.Version != request.ExpectedProviderVersion+1 || result.Candidate.UpdatedAt != authority.RequestedAt {
+		result.Candidate.Version != request.ExpectedProviderVersion+1 || (!result.Replayed && result.Candidate.UpdatedAt != authority.RequestedAt) ||
+		result.Binding == nil || ValidateBinding(*result.Binding) != nil ||
+		result.Binding.OrganizationID != authority.Principal.OrganizationID || result.Binding.ProviderID != request.ProviderID ||
+		result.Binding.ProviderVersion != result.Candidate.Version || result.Binding.Plane != result.Candidate.Plane ||
+		result.Binding.PreviousProviderID != request.ExpectedCurrentProviderID ||
+		result.Binding.PreviousProviderVersion != request.ExpectedCurrentProviderVersion {
 		return Result{}, closedStoreError(err)
 	}
 	result.Candidate = result.Candidate.DefensiveCopy()
+	binding := *result.Binding
+	result.Binding = &binding
+	return result, nil
+}
+
+func (service *Service) Rollback(ctx context.Context, authority Authority, request RollbackRequest) (Result, error) {
+	if service == nil {
+		return Result{}, ErrUnavailable
+	}
+	if ValidateAuthority(authority) != nil {
+		return Result{}, ErrForbidden
+	}
+	if ValidateRollbackRequest(request) != nil {
+		return Result{}, ErrInvalidContract
+	}
+	result, err := service.store.RollbackCandidate(ctx, authority, request)
+	if err != nil || ValidateCandidate(result.Candidate) != nil || result.Candidate.OrganizationID != authority.Principal.OrganizationID ||
+		result.Candidate.ProviderID != request.ProviderID || result.Candidate.State != StateDisabled ||
+		result.Candidate.Version != request.ExpectedProviderVersion+1 || result.Binding == nil ||
+		ValidateBinding(*result.Binding) != nil || result.Binding.ProviderID != request.ExpectedPreviousProviderID ||
+		result.Binding.ProviderVersion != request.ExpectedPreviousProviderVersion ||
+		result.Binding.Version != request.ExpectedBindingVersion+1 || result.Binding.Plane != result.Candidate.Plane {
+		return Result{}, closedStoreError(err)
+	}
+	result.Candidate = result.Candidate.DefensiveCopy()
+	binding := *result.Binding
+	result.Binding = &binding
 	return result, nil
 }
 
