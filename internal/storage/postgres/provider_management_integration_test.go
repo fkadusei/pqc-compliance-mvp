@@ -59,6 +59,14 @@ func TestPostgresIdentityProviderManagementPersistence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	routeResolver, err := providermanagement.NewRouteResolver(store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	baselineRoute, err := routeResolver.Resolve(ctx, organizationID, identityprofile.PlaneAdministration)
+	if err != nil || baselineRoute.Source != providermanagement.RouteInstalledBaseline || baselineRoute.ProviderID != localmanaged.AdapterName {
+		t.Fatalf("baseline route=%+v error=%v", baselineRoute, err)
+	}
 
 	create := providerManagementCreateRequest("corporate-oidc", "create-corporate-oidc")
 	configurationDigest, digestErr := providermanagement.ConfigurationDigest(create.Configuration)
@@ -157,6 +165,11 @@ func TestPostgresIdentityProviderManagementPersistence(t *testing.T) {
 		enabled.Binding.ProviderID != create.ProviderID || enabled.Binding.Version != 1 {
 		t.Fatalf("enabled=%+v error=%v", enabled, err)
 	}
+	externalRoute, err := routeResolver.Resolve(ctx, organizationID, identityprofile.PlaneAdministration)
+	if err != nil || externalRoute.Source != providermanagement.RouteExternalCandidate ||
+		externalRoute.ProviderID != create.ProviderID || externalRoute.BindingVersion != enabled.Binding.Version {
+		t.Fatalf("external route=%+v error=%v", externalRoute, err)
+	}
 	if replay, err := service.Enable(ctx, providerManagementAuthority(administrator, enableTime.Add(time.Second)), enableRequest); err != nil || !replay.Replayed {
 		t.Fatalf("enable replay=%+v error=%v", replay, err)
 	}
@@ -183,6 +196,11 @@ func TestPostgresIdentityProviderManagementPersistence(t *testing.T) {
 	if err != nil || rolledBack.Candidate.State != providermanagement.StateDisabled || rolledBack.Binding == nil ||
 		rolledBack.Binding.ProviderID != localmanaged.AdapterName || rolledBack.Binding.Version != 2 {
 		t.Fatalf("rolled back=%+v error=%v", rolledBack, err)
+	}
+	restoredRoute, err := routeResolver.Resolve(ctx, organizationID, identityprofile.PlaneAdministration)
+	if err != nil || restoredRoute.Source != providermanagement.RouteInstalledBaseline ||
+		restoredRoute.ProviderID != localmanaged.AdapterName || restoredRoute.BindingVersion != rolledBack.Binding.Version {
+		t.Fatalf("restored route=%+v error=%v", restoredRoute, err)
 	}
 	if replay, err := service.Rollback(ctx, providerManagementAuthority(administrator, rollbackTime.Add(time.Second)), rollbackRequest); err != nil || !replay.Replayed {
 		t.Fatalf("rollback replay=%+v error=%v", replay, err)

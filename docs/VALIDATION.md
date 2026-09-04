@@ -1,5 +1,11 @@
 # Validation Record
 
+## Version 0.97.0 strict active-provider route resolution — 2026-09-04
+
+`PQC-043C2B3C2A` and ADR 0168 add `RouteSelection`, `RouteResolver` and PostgreSQL route resolution. Trusted server routing supplies organization and access plane. The resolver returns installed managed-local before cutover, the exact ACTIVE version/plane/digest-matched external candidate after cutover, and managed-local after explicit rollback. It never returns previous-provider data as fallback. Wrong tenant, plane, digest, candidate state or binding version closes.
+
+Race-enabled domain tests and the disposable PostgreSQL lifecycle pass baseline→external→restored resolution together with existing atomic cutover/session-revocation/rollback checks. Full PostgreSQL, local, platform, federation, governance, vet, module and build gates pass. This is built and locally exercised server-side authority, not a listener or production-qualified login path.
+
 ## Version 0.96.0 atomic managed-local provider cutover — 2026-09-04
 
 `PQC-043C2B3C1`, ADR 0167 and migration 064 add one forced-RLS current provider binding per organization/access plane plus immutable transition receipts. One serializable enable operation revalidates the current managed-local administrator and configuration, exact unexpired tested candidate, optional policy evidence and empty plane binding; activates the candidate; revokes active managed-local sessions for that plane; persists binding/receipt/audit; or commits nothing. Explicit maximum-thirty-minute rollback performs the inverse and revokes external-provider sessions. No provider outage invokes it.

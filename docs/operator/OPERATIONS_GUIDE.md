@@ -1,7 +1,7 @@
 # PQCScan operator guide
 
 - **Audience:** service operators, SREs, platform engineers, incident responders, and support engineers
-- **Applies to:** source `0.96.0`
+- **Applies to:** source `0.97.0`
 - **Status:** Built guide; production operations remain profile-specific and require qualification
 - **Last reviewed:** 2026-09-04
 
@@ -39,9 +39,9 @@ A live but unready process is valid during dependency outages. Do not restart-lo
 
 ## Identity-provider lifecycle operations
 
-Source 0.96.0 adds migration 064 for atomic plane binding, transition receipts, session revocation and bounded explicit rollback. Operators must include bindings and transitions in backup/restore. No listener consumes the binding and no administrator UI is available.
+Source 0.97.0 adds a server-side route resolver over migration 064. Missing or mismatched binding/candidate state fails closed; operators must not configure a proxy or listener to fall back to the retained previous provider. No listener consumes the resolver and no administrator UI is available.
 
-Current persistence audit actions are `identity_provider.candidate_created`, `identity_provider.test_recorded`, and `identity_provider.policy_evidence_recorded`; they contain safe identifiers and versions, not raw tokens or assertions. A provider test failure must leave the existing provider and routes unchanged. PostgreSQL or provider outage must close the affected operation without selecting a fallback provider. Future activation must update one access-plane binding, revoke incompatible sessions, and write audit atomically; partial success is an incident. Back up and restore provider metadata, public trust, opaque custody references, tests, policy evidence, receipts, bindings, session revocations, and audit together. Follow [Authentication configuration](../admin/AUTHENTICATION_CONFIGURATION.md) and do not treat the source 0.96.0 persistence as a deployable or production-qualified provider lifecycle.
+Current persistence audit actions are `identity_provider.candidate_created`, `identity_provider.test_recorded`, and `identity_provider.policy_evidence_recorded`; they contain safe identifiers and versions, not raw tokens or assertions. A provider test failure must leave the existing provider and routes unchanged. PostgreSQL or provider outage must close the affected operation without selecting a fallback provider. Future activation must update one access-plane binding, revoke incompatible sessions, and write audit atomically; partial success is an incident. Back up and restore provider metadata, public trust, opaque custody references, tests, policy evidence, receipts, bindings, session revocations, and audit together. Follow [Authentication configuration](../admin/AUTHENTICATION_CONFIGURATION.md) and do not treat the source 0.97.0 persistence as a deployable or production-qualified provider lifecycle.
 
 ## Standard operating procedure
 

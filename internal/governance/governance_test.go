@@ -175,6 +175,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/CURRENT_ARCHITECTURE_V130.html",
 		"docs/CURRENT_ARCHITECTURE_V131.html",
 		"docs/CURRENT_ARCHITECTURE_V132.html",
+		"docs/CURRENT_ARCHITECTURE_V133.html",
 		"docs/PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md",
 		"docs/ADMINISTRATION_ARCHITECTURE.md",
 		"docs/ADMIN_UX_TASK_CATALOG.md",
@@ -457,8 +458,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-043C2B3C1`",
-		"**Immediate next slice:** build `PQC-043C2B3C2`, external-to-external migration",
+		"**Current development edge:** `PQC-043C2B3C2A`",
+		"**Immediate next slice:** build `PQC-043C2B3C2B`, external-to-external migration",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
@@ -467,10 +468,10 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	openAPI := readFile(t, root, "docs/openapi/dashboard-bff.openapi.json")
 	requireText(t, "docs/openapi/dashboard-bff.openapi.json", openAPI, `"version": "`+version+`"`)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V132.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V132.html", architecture,
-		"PQCScan Current Architecture V132", "Atomic managed-local to external-provider cutover",
-		"Cutover flow", "Session revocation", "No outage fallback", "PQC-043C2B3C2",
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V133.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V133.html", architecture,
+		"PQCScan Current Architecture V133", "Strict active-provider route resolution",
+		"Route-authority flow", "RouteResolver", "previous external metadata is not projected", "PQC-043C2B3C2B",
 		"Architecture colors are not cryptographic posture",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
@@ -485,7 +486,7 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 		"Continuous-discovery HMAC ingress, immutable observations/intents, governed dispatch, bounded recovery, and duplicate suppression",
 		"Authenticated GitHub repository collector runner",
 		"Split Kubernetes and OpenShift-compatible Helm charts",
-		"Source 0.96.0 adds atomic managed-local provider cutover",
+		"Source 0.97.0 adds strict server-side active-provider route resolution",
 	)
 }
 
@@ -512,7 +513,7 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"Native scan flow",
 		"Imported evidence flow",
 		"Current status",
-		"Source 0.96.0 adds atomic managed-local provider cutover",
+		"Source 0.97.0 adds strict server-side active-provider route resolution",
 		"A provider event is not job authority.",
 		"Authenticated single-cycle discovery controller with tenant/digest verification",
 		"Split strict-schema charts built; live platform qualification remains",
@@ -543,7 +544,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V132.html",
+			"CURRENT_ARCHITECTURE_V133.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -1670,6 +1671,15 @@ func TestFederatedIdentityProofGovernance(t *testing.T) {
 	cutoverADR := readFile(t, root, "docs/adr/0167-atomic-managed-local-provider-cutover.md")
 	requireText(t, "ADR 0167", cutoverADR, "Atomic managed-local to external-provider cutover",
 		"maximum thirty-minute rollback", "never runs because of provider outage", "PQC-043C2B3C2")
+	routeContract := readFile(t, root, "internal/providermanagement/route.go") +
+		readFile(t, root, "internal/storage/postgres/provider_route.go") +
+		readFile(t, root, "internal/providermanagement/route_test.go")
+	requireText(t, "active provider route resolver", routeContract, "RouteSelection", "RouteResolver",
+		"ResolveActiveProviderRoute", "RouteInstalledBaseline", "RouteExternalCandidate",
+		"TestRouteResolverReturnsOnlyExactCurrentProvider", "ManagedLocalRouteContainsNoFallbackConfiguration")
+	routeADR := readFile(t, root, "docs/adr/0168-strict-active-provider-route-resolution.md")
+	requireText(t, "ADR 0168", routeADR, "Strict active-provider route resolution",
+		"never returns previous-provider data as fallback", "PQC-043C2B3C2B")
 	makefile := readFile(t, root, "Makefile")
 	requireText(t, "federated identity gate", makefile, "test-federated-identity", "./internal/federatedproof",
 		"./internal/identityprovider/oidc", "./internal/identityprovider/samlbroker", "./internal/providermanagement",
@@ -2261,7 +2271,7 @@ func TestProductDocumentationFoundation(t *testing.T) {
 	requireText(t, "docs/DOCUMENTATION_HOME.md", home,
 		"Administrator guide", "Authentication configuration", "Database operations",
 		"Key management and KMS", "Operator guide", "Developer guide", "Configuration reference",
-		"Production qualification plan", "Never place passwords, bearer tokens", "Current Architecture V132",
+		"Production qualification plan", "Never place passwords, bearer tokens", "Current Architecture V133",
 	)
 	standards := readFile(t, root, "docs/DOCUMENTATION_STANDARDS.md")
 	requireText(t, "docs/DOCUMENTATION_STANDARDS.md", standards,
@@ -2272,11 +2282,11 @@ func TestProductDocumentationFoundation(t *testing.T) {
 	)
 	administrator := readFile(t, root, "docs/admin/ADMINISTRATOR_GUIDE.md")
 	requireText(t, "administrator provider-management guidance", administrator,
-		"Provider-management status in source 0.96.0", "There is still no provider-management screen",
+		"Provider-management status in source 0.97.0", "There is still no provider-management screen",
 		"Provider testing grants no login session or role")
 	developer := readFile(t, root, "docs/developer/DEVELOPER_GUIDE.md")
 	requireText(t, "developer provider-management guidance", developer,
-		"**Applies to:** source `0.96.0`", "Identity-provider management contract",
+		"**Applies to:** source `0.97.0`", "Identity-provider management contract",
 		"internal/providermanagement", "clients submit only its opaque safe identifier",
 		"make test-federated-identity", "make postgres-test")
 	operator := readFile(t, root, "docs/operator/OPERATIONS_GUIDE.md")
