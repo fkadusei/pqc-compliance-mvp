@@ -1,9 +1,9 @@
 # PQCScan developer guide
 
 - **Audience:** contributors, integrators, plugin/provider authors, security reviewers, and release engineers
-- **Applies to:** source `0.93.1`
+- **Applies to:** source `0.94.0`
 - **Status:** Built development guide
-- **Last reviewed:** 2026-09-01
+- **Last reviewed:** 2026-09-04
 
 ## Before changing the product
 
@@ -75,6 +75,14 @@ Organization or regional policy composition is planned; do not encode one custom
 Implement behind the existing provider-neutral contract. Pin the exact provider class, authority, endpoint, algorithm, purpose, identity, tenant, and response. Do not add fallback from a secure provider to file or memory custody. Keep credentials outside configuration and reports. Add substitution, wrong-tenant/role, expiry/revocation, replay, malformed/oversized response, provider outage, cancellation, and secret-canary tests.
 
 For cryptographic providers, register the product use in `internal/cryptoagility` with algorithm-labelled profile, authority source, replacement boundary, migration plan, and downgrade closure. See [Key management and KMS](../admin/KEY_MANAGEMENT_AND_KMS.md).
+
+### Identity-provider management contract
+
+Source 0.94.0 adds `internal/providermanagement` as the shared domain boundary for later OIDC and SAML 2.0 configuration. Private browser and approved automation adapters must call the same `Service`; neither may create a second provider lifecycle or write provider tables directly. Construct `Authority` only from a currently authenticated, revalidated organization-administrator principal. Never deserialize tenant, actor, role, credential version, lifecycle version, or revocation authority from the request body.
+
+Provider-specific test adapters implement `Tester` and return only `TestProof`. Raw authorization codes, ID/access/refresh tokens, SAML assertions, passwords, client secrets, cookies, and private keys cannot cross that interface. Persistence implements `Store`, repeats tenant and actor checks in the same transaction, verifies exact idempotency and expected versions, and returns data that the service validates defensively. Optional policy facts remain server-stored `PolicyEvidence`; clients submit only its opaque safe identifier.
+
+Run `make test-federated-identity` for this boundary. Add wrong-role, cross-tenant, stale-version, changed replay, concurrency, cancellation, malformed/oversized input, configuration/proof substitution, and secret-field tests with every extension. ADR 0165 and the [LLD](../LLD.md) are authoritative. PostgreSQL persistence remains `PQC-043C2B3B`; private HTTP/UI adapters remain `PQC-043C2B3D`.
 
 ## Changing persistence or APIs
 

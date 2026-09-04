@@ -1,9 +1,9 @@
 # PQCScan administrator guide
 
 - **Audience:** organization administrators, platform administrators, installers, and security owners
-- **Applies to:** source `0.93.1`
+- **Applies to:** source `0.94.0`
 - **Status:** Built guide; linked capabilities have individual qualification status
-- **Last reviewed:** 2026-09-01
+- **Last reviewed:** 2026-09-04
 
 ## What an administrator is responsible for
 
@@ -47,6 +47,12 @@ The public user process must not register privileged mutation handlers. Private 
 - Keep emergency break glass separate, private, short-lived, bounded, and audited.
 
 See [Authentication configuration](AUTHENTICATION_CONFIGURATION.md) and the [Administration task catalog](../ADMIN_UX_TASK_CATALOG.md).
+
+#### Provider-management status in source 0.94.0
+
+PQCScan now has the shared security rules for future OIDC and SAML 2.0 provider management. Those rules define an inactive provider, its user or administration access plane, a one-person test result, optional organization-policy approval, and preparation for enablement. Only a current organization administrator may use the future operation. Provider testing grants no login session or role.
+
+There is no provider-management screen or durable provider record yet. Administrators cannot configure or activate an external provider through the product UI in source 0.94.0. Do not place client secrets, passwords, tokens, assertions, or private keys in configuration files or tickets while waiting for that workflow. The next development step adds tenant-isolated PostgreSQL storage; later steps add atomic activation and the private UI. See [Authentication configuration](AUTHENTICATION_CONFIGURATION.md) and [Current Architecture V130](../CURRENT_ARCHITECTURE_V130.html).
 
 ### Assets and ownership
 

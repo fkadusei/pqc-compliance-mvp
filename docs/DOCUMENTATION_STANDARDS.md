@@ -3,7 +3,7 @@
 - **Audience:** maintainers, reviewers, technical writers, and release owners
 - **Applies to:** all PQCScan documentation
 - **Status:** Built documentation governance
-- **Last reviewed:** 2026-09-01
+- **Last reviewed:** 2026-09-04
 
 ## Purpose
 
@@ -68,6 +68,14 @@ A behavior-changing slice updates the affected audience guide in the same pull r
 - security boundary and known limitations;
 - qualification procedure and retained evidence expectations;
 - status, traceability, TODO, roadmap, changelog, and validation synchronization.
+
+For every executable development slice, explicitly review all three maintained audience views:
+
+- **User and administrator guidance:** explain what a person can do, required authority, safe inputs, visible failure behavior, current limitations, and whether a manual UI workflow exists.
+- **Developer guidance:** identify the owning package or interface, extension contract, forbidden data and authority, compatibility rules, and proportional tests.
+- **Operator guidance:** describe persistence or dependency impact, health and audit expectations, safe outage/recovery behavior, deployment implications, and any new qualification work.
+
+If a slice does not change one audience's procedure, record that the guide was reviewed and why no procedural change is needed. Source-version metadata alone is not a substitute for audience guidance when behavior changes.
 
 A material change to authority, persistence, cryptographic format, trust boundary, deployment assumption, or compatibility still requires an ADR. Pure clarification normally does not.
 

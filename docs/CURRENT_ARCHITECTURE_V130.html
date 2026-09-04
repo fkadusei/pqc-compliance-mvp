@@ -1,0 +1,39 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PQCScan Current Architecture V130</title><style>
+:root{color-scheme:dark;background:#07111f;color:#e8eef8;font-family:Inter,system-ui,sans-serif}body{max-width:1220px;margin:auto;padding:32px}h1{margin-bottom:4px}.sub,.small{color:#a8b7cc}.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.legend{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:22px 0}.box{background:#101d30;border:3px solid #94a3b8;border-radius:14px;padding:15px;box-shadow:0 14px 28px #0005}.built{border-color:#22c55e}.evaluation{border-color:#fbbf24}.planned{border-color:#94a3b8}.arrow{text-align:center;color:#67e8f9;font-size:25px;padding:8px}.note{margin:20px 0;padding:14px 18px;background:#0d1b2e;border-left:5px solid #38bdf8;border-radius:8px}.warn{border-left-color:#fbbf24}code{color:#93c5fd}@media(max-width:900px){.grid,.legend{grid-template-columns:1fr}}
+</style></head><body>
+<h1>PQCScan Current Architecture V130</h1><p class="sub">Shared provider-management domain contract built · source 0.94.0</p>
+<h2>Architecture status legend</h2><div class="legend">
+<div class="box built"><strong>Green border:</strong><br>built and repository-tested</div>
+<div class="box evaluation"><strong>Yellow border:</strong><br>locally qualified or evaluation-only boundary</div>
+<div class="box planned"><strong>Gray border:</strong><br>planned or next development work</div></div>
+<p class="note">Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture. Architecture colors are not cryptographic posture.</p>
+
+<h2>Installation path</h2><div class="grid">
+<div class="box built"><strong>Private installer capability</strong><p>One-use managed-local administration bootstrap only; executable group staging rejects external-provider and public-user authority.</p></div>
+<div class="box built"><strong>Managed-local group proof</strong><p>Current recovery-ready profile proves exact staged local administrators and group authority.</p></div>
+<div class="box built"><strong>Atomic local activation</strong><p>Activates group/accounts, consumes bootstrap, closes setup and audits all-or-none.</p></div>
+<div class="box built"><strong>Normal private administration</strong><p>Current group members, not installer identity, perform later configuration and operations.</p></div></div>
+<div class="arrow">install → managed-local proof → one-time activation → installer-independent administration</div>
+
+<h2>Later provider management data flow</h2><div class="grid">
+<div class="box planned"><strong>Private UI or automation adapter</strong><p>Authenticates independently and constructs server-governed tenant, actor and capability. No public route or shared browser credential.</p></div>
+<div class="box built"><strong>Shared domain service</strong><p>One strict schema validates list, detail, create, test and enable requests for both clients.</p></div>
+<div class="box planned"><strong>Forced-RLS PostgreSQL store</strong><p>Next: immutable candidate versions, tests, optional policy evidence, exact receipts and safe audit.</p></div>
+<div class="box planned"><strong>Atomic cutover boundary</strong><p>Later: activate one plane binding, change routes, revoke incompatible sessions and audit all-or-none.</p></div></div>
+<div class="arrow">private client → authenticated authority → common domain rules → tenant transaction → governed provider binding</div>
+
+<h2>Candidate testing and authority</h2><div class="grid">
+<div class="box built"><strong>Secret-free candidate contract</strong><p>Allowlisted metadata, public-trust reference and opaque custody reference only; no passwords, tokens, assertions or private keys.</p></div>
+<div class="box evaluation"><strong>OIDC/SAML test adapters</strong><p>Evaluation paths validate provider protocols; production ceremony and custody remain unqualified.</p></div>
+<div class="box built"><strong>One-subject minimized proof</strong><p>Exact immutable subject, issuer, stable group, assurance and freshness; creates no normal role or session.</p></div>
+<div class="box built"><strong>Optional policy evidence schema</strong><p>Fresh assurance, second subject, dual approval or change window apply only when organization policy requires them.</p></div></div>
+<div class="arrow">inactive candidate → isolated provider test → minimized proof → optional policy checks → future atomic enablement</div>
+
+<h2>Failure closure</h2><div class="legend">
+<div class="box built"><strong>Server-derived authority</strong><p>Current administrator and credential/lifecycle/revocation versions never come from a generic request body.</p></div>
+<div class="box built"><strong>Defensive adapter validation</strong><p>Wrong tenant, provider, configuration, issuer, group, assurance, version or chronology fails closed.</p></div>
+<div class="box planned"><strong>No automatic fallback</strong><p>Persistence and cutover must preserve the current provider through failure; rollback will be explicit only.</p></div></div>
+<p class="note warn"><strong>Current limitation:</strong> source 0.94.0 builds and tests the shared contract only. PostgreSQL persistence, real provider-test orchestration, private HTTP/UI adapters, session revocation, route switching, disable and rollback remain planned.</p>
+<p class="small">Current edge: <code>PQC-043C2B3A</code>. Next: <code>PQC-043C2B3B</code> forced-RLS provider persistence.</p>
+</body></html>
