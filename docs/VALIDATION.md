@@ -1,5 +1,107 @@
 # Validation Record
 
+## B3D2 guarded private provider workflow — 2026-09-04
+
+ADR 0173 and migrations 066/067 implement the no-listener confirm/execute flow. Local TLS/PostgreSQL uses evaluation-only grant, custody, policy and provider-test sources; no production source adapter, shipped listener or UI is claimed.
+
+- Passed: full `make test-local`, `make postgres-migrate`, and `make postgres-test` including upgrade and new browser lifecycle gates.
+- Passed: three consecutive uncached race-enabled `TestPostgresProviderBrowserMutations` runs after exact-retry concurrency correction. The flow covers create/test/enable/rollback, changed group/custody/policy, command/session substitution, expiry, reconstruction, failed-proof rollback, exact result replay, self-revoked-session denial, concurrent submission, forced RLS and no persisted browser bearers.
+- Passed: focused race-enabled pure governance and private transport tests; single-admin baseline without mandatory MFA/approval, policy-required assurance/freshness/independent approval, stale/substituted grant/policy/approval, wrong TLS/Host/Origin/media/method/header/CSRF and oversized input denial.
+- Passed: bounded parser fuzzing, 57,260 executions; platform cross-builds, vet, module-tidy diff and governance checks. Cross-builds are not runtime qualification.
+- Final review added exact handler/workflow organization agreement and matching read/write private-mux boundaries, then reran the full local and PostgreSQL gates. New browser and upgrade tests explicitly use `-count=1`; unchanged packages in the broad PostgreSQL gate may use Go's cache. The final focused browser lifecycle also passed with the race detector after full session-shape validation and bounded read/write deadlines were added.
+- The initial concurrent replay test exposed a swallowed PostgreSQL serialization error. The workflow now preserves that error for the existing bounded transaction retry; one mutation commits and the other request returns the stored result.
+- Remaining B4 qualification: approved production source adapters, real provider ceremonies, private released listener/gateway, retention and distributed ingress limits, supported-browser/HA/outage/load/upgrade evidence and independent approval. B3D3 adds screens; existing manual web pages were not changed by this no-listener slice.
+
+## B3D2 migration-065 upgrade correction — 2026-09-04
+
+ADR 0172 amends only the pre-constraint backfill and adds an exact historical/current checksum pair. The original deployed checksum is never rewritten. No provider mutation route was added.
+
+- Passed: `TestProviderMigrationCompatibilityIsExact`, including unknown recorded hash, changed embedded hash and wrong migration-name denial.
+- Passed: isolated `TestPostgresProviderMigration065Upgrade`. It replays pre-065 migrations in an owned disposable database, seeds the valid legacy binding/receipt shape, reproduces the original 23514 failure, applies the repair, checks external-source backfill, repeats migration application, preserves the exact historical checksum and rejects unknown history. It is an upgrade data-shape test, not an IdP ceremony or production upgrade qualification.
+- Passed: `make postgres-migrate` and full `make postgres-test`, now including the isolated regression; `make test-local` and governance checks.
+- Passed: Windows AMD64/ARM64 cross-build gate, `go vet ./...`, `go mod tidy -diff`, database executable build and `git diff --check`. Cross-builds are not Windows runtime qualification.
+- During development the initial repair exposed pending deferred trigger events before DDL (55006). The final repair explicitly executes those integrity checks before continuing; it does not disable them.
+- B3D2 remains unfinished: current external-group/custody, organization policy, bounded receipt-only retry, durable confirmations and HTTP writes remain open.
+
+## Pending B3D2 prerequisite review
+
+### Continuation: current-provider and route consistency — 2026-09-04
+
+The shared store now denies local new-operation authority after external administration cutover, verifies the exact active external candidate/version/plane, repeats those checks in browser read authority, and resolves routes using a repeatable-read snapshot with exact local-version checks and empty output on failure. No migration or HTTP write was added.
+
+- Passed: uncached race-enabled `TestPostgresIdentityProviderManagementPersistence` and `TestPostgresIdentityProviderExternalMigration` against local PostgreSQL. Tests deny old local list/create/rollback, exercise current-external rollback, and reject a deliberately mismatched restored-local binding. Synthetic external sessions do not qualify live group/custody authority.
+- Passed: `make test-local`, `make test-governance`, `make test-platform-builds`, `go vet ./...`, `go mod tidy -diff`, web executable build and `git diff --check`. The first vet attempt overlapped `npm ci` directory replacement and failed package discovery; the isolated rerun passed. The initial build emitted a sandbox module-cache write warning; the permitted rebuild passed.
+- Passed: `make postgres-migrate` (migrations current) and the full `make postgres-test` gate across storage, control plane, BFF, recovery runtime, activation runtime, database CLI and web command. No new migration was introduced.
+- Still open: authoritative organization policy, independent external group/custody, receipt-only replay, migration-065 upgrade qualification, durable mutation intents and browser write handlers. No live provider or production qualification is claimed.
+
+### Earlier read/parser hardening
+
+B3D2 remains unfinished; see [Provider mutation review](PROVIDER_MUTATION_REVIEW.md). The current change fixes read-handler TLS/Host and adapter-output validation, and rejects ambiguous duplicate/case-aliased/null request JSON. Earlier version entries are historical evidence and do not establish the newly identified authorization guarantees. No migration, new port or write route was introduced.
+
+Validation for this prerequisite hardening on 2026-09-04:
+
+- Passed: focused handler and provider-command regression tests, `make test-governance`, `make test-local`, `go vet ./...`, `go mod tidy -diff`, and `git diff --check`.
+- Passed: `make test-platform-builds` on rerun after frontend dependency installation completed. The first attempt overlapped dependency-directory replacement and failed during package discovery. These are Windows AMD64/ARM64 cross-builds, not Windows runtime qualification.
+- Passed: bounded `FuzzProviderCommandParsing` run, 20,449 executions with a five-second fuzz budget and two workers.
+- Passed: uncached race-enabled tests for `./internal/webbff` and `./internal/providermanagement`.
+- Not run for this hardening: live IdP qualification or PostgreSQL integration/migrations. No production qualification is claimed. Mutation authorization, durable confirmation consumption and browser writes remain unimplemented or insufficiently validated as detailed in the review.
+
+## Version 0.100.0 private provider read API — 2026-09-04
+
+`PQC-043C2B3D1` and ADR 0171 add private candidate list/detail handlers and concrete browser-session authority. Exact private origin, same-origin Fetch Metadata, host-only session, no body, strict plane/query/path and bounded concurrency precede shared domain reads. PostgreSQL digests the opaque cookie and derives current managed-local or federated authority; no cookie/token enters response, receipts or audit. Public route registration is absent.
+
+Focused handler/adversarial/race and PostgreSQL authority tests plus complete local, PostgreSQL, platform, federation, governance, vet, module and build gates pass. This is a built no-listener private read adapter, not a production UI or deployed API.
+
+## Version 0.99.0 external-provider atomic transition — 2026-09-04
+
+`PQC-043C2B3C2B2`, ADR 0170 and migration 065 complete the backend cutover track. A current external administrator atomically replaces Provider A with tested Provider B: A advances to a disabled restorable version, B activates, binding advances, A sessions revoke and receipt/audit commit together. Explicit rollback restores only that exact A version at a new active version, disables B and revokes B sessions. Route resolution proves A→B→A; exact self-revocation replay succeeds and changed replay conflicts.
+
+Race-enabled focused and complete PostgreSQL, local, platform, federation, governance, vet, module and build gates pass. This is built and locally exercised against disposable PostgreSQL, not a production external login path. Private clients, production sessions/listeners/custody and live provider qualification remain open.
+
+## Version 0.98.0 current federated administrator authority — 2026-09-04
+
+`PQC-043C2B3C2B1` and ADR 0169 add explicit federated-session provider-management authority. PostgreSQL locks and validates the exact active session against tenant, current administration-plane provider binding, immutable subject, sole administrator role, revocation version and time. Receipts store only a safe session object identifier. External authority can list/create candidates; wrong provider fails without managed-local fallback. Exact transition receipt retrieval remains possible after self-revocation, while changed/new operations require active authority.
+
+Race-enabled domain/PostgreSQL tests and the full local, PostgreSQL, platform, federation, governance, vet, module and build gates pass. This is locally exercised authority using the existing session contract, not production external session issuance or a listener.
+
+## Version 0.97.0 strict active-provider route resolution — 2026-09-04
+
+`PQC-043C2B3C2A` and ADR 0168 add `RouteSelection`, `RouteResolver` and PostgreSQL route resolution. Trusted server routing supplies organization and access plane. The resolver returns installed managed-local before cutover, the exact ACTIVE version/plane/digest-matched external candidate after cutover, and managed-local after explicit rollback. It never returns previous-provider data as fallback. Wrong tenant, plane, digest, candidate state or binding version closes.
+
+Race-enabled domain tests and the disposable PostgreSQL lifecycle pass baseline→external→restored resolution together with existing atomic cutover/session-revocation/rollback checks. Full PostgreSQL, local, platform, federation, governance, vet, module and build gates pass. This is built and locally exercised server-side authority, not a listener or production-qualified login path.
+
+## Version 0.96.0 atomic managed-local provider cutover — 2026-09-04
+
+`PQC-043C2B3C1`, ADR 0167 and migration 064 add one forced-RLS current provider binding per organization/access plane plus immutable transition receipts. One serializable enable operation revalidates the current managed-local administrator and configuration, exact unexpired tested candidate, optional policy evidence and empty plane binding; activates the candidate; revokes active managed-local sessions for that plane; persists binding/receipt/audit; or commits nothing. Explicit maximum-thirty-minute rollback performs the inverse and revokes external-provider sessions. No provider outage invokes it.
+
+Exact retries at later server times return immutable enable/rollback results. Changed replay, stale authority, mismatched provider/current version and expired rollback close. Deferred database guards require candidate and binding changes to have exact transition receipts; application history is immutable. The disposable PostgreSQL lifecycle proves activation, session revocation, exact/changed replay, expired rollback, restore and audit. The binding has no production listener consumer, so external login is not operational.
+
+Passed gates: race-enabled focused provider lifecycle; `make postgres-migrate`; complete `make postgres-test`; `make test-federated-identity`; `make test-governance`; complete `make test-local` including frontend build/Storybook and zero production npm audit findings; Windows AMD64/ARM64 builds; `go vet ./...`; `go mod verify`; `go mod tidy -diff`; `make build`; version 0.96.0; and `git diff --check`.
+
+This is **built and locally exercised against disposable PostgreSQL**, not production-qualified federation. External-to-external migration, current external-administrator authority, runtime route consumption, private UI/API adapters, production sessions/listeners, live providers, HA/recovery and independent approval remain open.
+
+## Version 0.95.0 forced-RLS provider-management persistence — 2026-09-04
+
+`PQC-043C2B3B`, ADR 0166 and migrations 059-063 implement the `providermanagement.Store` boundary with typed PostgreSQL tables for access-plane-bound OIDC/SAML candidates, minimized one-subject tests, optional policy evidence and exact request receipts. Configuration fields are explicit and secret-free; there is no generic settings, credential, password, token, assertion or private-key column. Every table carries organization identity and forced RLS. Each operation revalidates the current active managed-local administrator account, immutable subject, credential/lifecycle/revocation versions and active group membership inside the tenant transaction.
+
+Create, test and policy writes are serializable, expected-version-bound and receipt/audit atomic. Receipt identity binds tenant, actor authority and request content but excludes retry wall-clock time. Exact later retries return the original immutable result; provider-test replay is resolved before the tester seam and does not repeat external authentication. Changed and stale retries conflict. Application grants and transition triggers permit only an exact persisted test to advance a candidate to `TESTED`; activation is unavailable. Canonical JSON string checks reject scalar coercion, history is application-immutable, deferred constraints reject partial candidate/test/evidence commits, and the database administrator retains a controlled cleanup path.
+
+Local migration execution exposed an invalid PostgreSQL large regular-expression repetition in applied migration 059 and an overbroad immutable cleanup trigger. The applied file was not changed. Forward migrations 060 and 061 correct those behaviors; 062 constrains string arrays and test-only transitions; 063 adds deferred receipt/audit atomicity. Two consecutive focused lifecycle runs pass after cleanup, demonstrating repeatable disposable execution without retained test organizations.
+
+Passed gates: `make postgres-migrate`; complete serial `make postgres-test`, including existing discovery, dashboard, identity, session, recovery and web lifecycles; race-enabled focused provider-persistence tests; `make test-federated-identity`; `make test-governance`; complete uncached `make test-local` with frontend generation/type/unit/boundary/build/Storybook, zero production npm audit findings and all Go packages; Windows AMD64/ARM64 `make test-platform-builds`; `go vet ./...`; `go mod verify`; `go mod tidy -diff`; `make build`; source version 0.95.0; and `git diff --check`.
+
+This is **built and locally exercised against disposable PostgreSQL**, not production-qualified provider management. Atomic provider binding/route/session change, explicit rollback, private HTTP/UI and automation adapters, approved custody, live providers, PostgreSQL HA/backup/restore and independent approval remain `PQC-043C2B3C-D/B4` and the production qualification plan.
+
+## Version 0.94.0 provider-management domain contract — 2026-09-04
+
+`PQC-043C2B3A` and ADR 0165 add `internal/providermanagement` schema 1.0.0 as the one provider-neutral domain contract for future private browser and approved automation clients. The service accepts only authenticated server-constructed organization-administrator authority and passes it unchanged to a store that must repeat authority checks in its future tenant transaction. Strict bounded create/test/enable request parsing, access-plane-bound OIDC/SAML candidates, SHA3-384-labelled configuration identity, one-subject minimized test proof and optional server-stored policy evidence are built. The client can submit only an evidence reference, not tenant or approval facts. The administrator, developer and operator guides now explain the usable boundary, extension rules, operational non-impact and remaining deployment work; documentation governance requires these three audience views to be reviewed for every executable slice.
+
+The contract contains allowlisted provider metadata, stable group/assurance mappings, public-trust references and optional opaque custody references. It has no credential, password, client-secret, token, assertion, private-key, arbitrary-settings or local-path field. Candidate loads recompute their configuration digest; service outputs are rebound to exact tenant, provider, plane, configuration, version, chronology, test and policy evidence. Tests close wrong-role/cross-tenant authority, unknown/secret/trailing/oversized JSON, unsafe URLs/references, unsupported profiles, noncanonical AMR/evidence, configuration/issuer/group/assurance substitution, stale/active/revoked tests, cancellation, changed digests and aliased output.
+
+Passed gates: race-enabled `make test-federated-identity`, including the disposable loopback-TLS OIDC path and the new provider-management package; complete uncached `make test-local`, including frontend generation/type/unit/boundary/build/Storybook, zero production npm audit findings and every Go package; Windows AMD64/ARM64 `make test-platform-builds`; `make test-governance`; `go vet ./...`; `go mod tidy -diff`; `make build`; source version 0.94.0; and `git diff --check`. The existing OIDC gate required local-loopback sandbox permission and then passed. No migration or persistence changed, so PostgreSQL migration/integration gates do not apply.
+
+This is a **built and cloud-free-tested domain contract**, not a durable or production-qualified identity-provider lifecycle. Forced-RLS candidates/tests/evidence/receipts/audit, provider ceremonies, private HTTP/UI and automation adapters, atomic cutover/session revocation, explicit rollback, deployable listeners, approved custody and live-provider evidence remain `PQC-043C2B3B-D/B4`.
+
 ## Source 0.93.1 provider UI/API planning clarification — 2026-09-01
 
 ADR 0164, the charter, HLD/LLD, administration architecture, administrator authentication guidance, threat model, traceability, roadmap and `PQC-043C2B3` now explicitly require one API-first provider domain service for both the private administrator UI and approved automation. The browser path uses the private Go BFF and generated same-origin client; non-browser automation requires separate private capability-bounded identity. Both converge on identical server-derived tenant/actor/capability, policy, expected-version, idempotency, forced-RLS and immutable-audit behavior. Public privileged routes, direct database mutation, browser-cookie reuse and credential bodies are prohibited.

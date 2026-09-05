@@ -1,0 +1,980 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "PQCScan private provider mutation workflow",
+    "version": "1.0.0",
+    "description": "B3D2 no-listener contract. Production governance-source/custody/IdP adapters and deployed listeners remain separately qualified. Public routes never register these operations."
+  },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
+  "paths": {
+    "/admin/api/identity-providers/confirm/create": {
+      "post": {
+        "operationId": "confirmProviderCreate",
+        "description": "Private direct-TLS same-origin only. Exact JSON keys; duplicate keys and authority/proof fields rejected. Current server governance is mandatory. Maximum body 32 KiB. A current-session exact execute retry returns the immutable stored result during the confirmation lifetime; revoked sessions are denied.",
+        "security": [
+          {
+            "session": [],
+            "csrfCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Must equal the configured private HTTPS origin."
+          },
+          {
+            "name": "Sec-Fetch-Site",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "same-origin"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{43}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Create"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Confirmation expires in at most five minutes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Confirmation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid transport or closed request."
+          },
+          "401": {
+            "description": "Missing or malformed browser credentials."
+          },
+          "403": {
+            "description": "Current session, group, custody or policy denied."
+          },
+          "409": {
+            "description": "Changed, expired, substituted or conflicting request."
+          },
+          "429": {
+            "description": "Concurrency limit."
+          },
+          "503": {
+            "description": "Dependency, deadline or guarded workflow unavailable."
+          }
+        }
+      }
+    },
+    "/admin/api/identity-providers/confirm/test": {
+      "post": {
+        "operationId": "confirmProviderTest",
+        "description": "Private direct-TLS same-origin only. Exact JSON keys; duplicate keys and authority/proof fields rejected. Current server governance is mandatory. Maximum body 32 KiB. A current-session exact execute retry returns the immutable stored result during the confirmation lifetime; revoked sessions are denied.",
+        "security": [
+          {
+            "session": [],
+            "csrfCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Must equal the configured private HTTPS origin."
+          },
+          {
+            "name": "Sec-Fetch-Site",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "same-origin"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{43}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Test"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Confirmation expires in at most five minutes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Confirmation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid transport or closed request."
+          },
+          "401": {
+            "description": "Missing or malformed browser credentials."
+          },
+          "403": {
+            "description": "Current session, group, custody or policy denied."
+          },
+          "409": {
+            "description": "Changed, expired, substituted or conflicting request."
+          },
+          "429": {
+            "description": "Concurrency limit."
+          },
+          "503": {
+            "description": "Dependency, deadline or guarded workflow unavailable."
+          }
+        }
+      }
+    },
+    "/admin/api/identity-providers/confirm/enable": {
+      "post": {
+        "operationId": "confirmProviderEnable",
+        "description": "Private direct-TLS same-origin only. Exact JSON keys; duplicate keys and authority/proof fields rejected. Current server governance is mandatory. Maximum body 32 KiB. A current-session exact execute retry returns the immutable stored result during the confirmation lifetime; revoked sessions are denied.",
+        "security": [
+          {
+            "session": [],
+            "csrfCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Must equal the configured private HTTPS origin."
+          },
+          {
+            "name": "Sec-Fetch-Site",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "same-origin"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{43}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Enable"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Confirmation expires in at most five minutes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Confirmation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid transport or closed request."
+          },
+          "401": {
+            "description": "Missing or malformed browser credentials."
+          },
+          "403": {
+            "description": "Current session, group, custody or policy denied."
+          },
+          "409": {
+            "description": "Changed, expired, substituted or conflicting request."
+          },
+          "429": {
+            "description": "Concurrency limit."
+          },
+          "503": {
+            "description": "Dependency, deadline or guarded workflow unavailable."
+          }
+        }
+      }
+    },
+    "/admin/api/identity-providers/confirm/rollback": {
+      "post": {
+        "operationId": "confirmProviderRollback",
+        "description": "Private direct-TLS same-origin only. Exact JSON keys; duplicate keys and authority/proof fields rejected. Current server governance is mandatory. Maximum body 32 KiB. A current-session exact execute retry returns the immutable stored result during the confirmation lifetime; revoked sessions are denied.",
+        "security": [
+          {
+            "session": [],
+            "csrfCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Must equal the configured private HTTPS origin."
+          },
+          {
+            "name": "Sec-Fetch-Site",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "same-origin"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{43}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Rollback"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Confirmation expires in at most five minutes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Confirmation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid transport or closed request."
+          },
+          "401": {
+            "description": "Missing or malformed browser credentials."
+          },
+          "403": {
+            "description": "Current session, group, custody or policy denied."
+          },
+          "409": {
+            "description": "Changed, expired, substituted or conflicting request."
+          },
+          "429": {
+            "description": "Concurrency limit."
+          },
+          "503": {
+            "description": "Dependency, deadline or guarded workflow unavailable."
+          }
+        }
+      }
+    },
+    "/admin/api/identity-providers/execute/create": {
+      "post": {
+        "operationId": "executeProviderCreate",
+        "description": "Private direct-TLS same-origin only. Exact JSON keys; duplicate keys and authority/proof fields rejected. Current server governance is mandatory. Maximum body 32 KiB. A current-session exact execute retry returns the immutable stored result during the confirmation lifetime; revoked sessions are denied.",
+        "security": [
+          {
+            "session": [],
+            "csrfCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Must equal the configured private HTTPS origin."
+          },
+          {
+            "name": "Sec-Fetch-Site",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "same-origin"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{43}$"
+            }
+          },
+          {
+            "name": "X-Provider-Confirmation",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{43}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Create"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Committed result or exact authorized replay.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid transport or closed request."
+          },
+          "401": {
+            "description": "Missing or malformed browser credentials."
+          },
+          "403": {
+            "description": "Current session, group, custody or policy denied."
+          },
+          "409": {
+            "description": "Changed, expired, substituted or conflicting request."
+          },
+          "429": {
+            "description": "Concurrency limit."
+          },
+          "503": {
+            "description": "Dependency, deadline or guarded workflow unavailable."
+          }
+        }
+      }
+    },
+    "/admin/api/identity-providers/execute/test": {
+      "post": {
+        "operationId": "executeProviderTest",
+        "description": "Private direct-TLS same-origin only. Exact JSON keys; duplicate keys and authority/proof fields rejected. Current server governance is mandatory. Maximum body 32 KiB. A current-session exact execute retry returns the immutable stored result during the confirmation lifetime; revoked sessions are denied.",
+        "security": [
+          {
+            "session": [],
+            "csrfCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Must equal the configured private HTTPS origin."
+          },
+          {
+            "name": "Sec-Fetch-Site",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "same-origin"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{43}$"
+            }
+          },
+          {
+            "name": "X-Provider-Confirmation",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{43}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Test"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Committed result or exact authorized replay.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid transport or closed request."
+          },
+          "401": {
+            "description": "Missing or malformed browser credentials."
+          },
+          "403": {
+            "description": "Current session, group, custody or policy denied."
+          },
+          "409": {
+            "description": "Changed, expired, substituted or conflicting request."
+          },
+          "429": {
+            "description": "Concurrency limit."
+          },
+          "503": {
+            "description": "Dependency, deadline or guarded workflow unavailable."
+          }
+        }
+      }
+    },
+    "/admin/api/identity-providers/execute/enable": {
+      "post": {
+        "operationId": "executeProviderEnable",
+        "description": "Private direct-TLS same-origin only. Exact JSON keys; duplicate keys and authority/proof fields rejected. Current server governance is mandatory. Maximum body 32 KiB. A current-session exact execute retry returns the immutable stored result during the confirmation lifetime; revoked sessions are denied.",
+        "security": [
+          {
+            "session": [],
+            "csrfCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Must equal the configured private HTTPS origin."
+          },
+          {
+            "name": "Sec-Fetch-Site",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "same-origin"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{43}$"
+            }
+          },
+          {
+            "name": "X-Provider-Confirmation",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{43}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Enable"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Committed result or exact authorized replay.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid transport or closed request."
+          },
+          "401": {
+            "description": "Missing or malformed browser credentials."
+          },
+          "403": {
+            "description": "Current session, group, custody or policy denied."
+          },
+          "409": {
+            "description": "Changed, expired, substituted or conflicting request."
+          },
+          "429": {
+            "description": "Concurrency limit."
+          },
+          "503": {
+            "description": "Dependency, deadline or guarded workflow unavailable."
+          }
+        }
+      }
+    },
+    "/admin/api/identity-providers/execute/rollback": {
+      "post": {
+        "operationId": "executeProviderRollback",
+        "description": "Private direct-TLS same-origin only. Exact JSON keys; duplicate keys and authority/proof fields rejected. Current server governance is mandatory. Maximum body 32 KiB. A current-session exact execute retry returns the immutable stored result during the confirmation lifetime; revoked sessions are denied.",
+        "security": [
+          {
+            "session": [],
+            "csrfCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Must equal the configured private HTTPS origin."
+          },
+          {
+            "name": "Sec-Fetch-Site",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "same-origin"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{43}$"
+            }
+          },
+          {
+            "name": "X-Provider-Confirmation",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{43}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Rollback"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Committed result or exact authorized replay.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid transport or closed request."
+          },
+          "401": {
+            "description": "Missing or malformed browser credentials."
+          },
+          "403": {
+            "description": "Current session, group, custody or policy denied."
+          },
+          "409": {
+            "description": "Changed, expired, substituted or conflicting request."
+          },
+          "429": {
+            "description": "Concurrency limit."
+          },
+          "503": {
+            "description": "Dependency, deadline or guarded workflow unavailable."
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "session": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "__Host-pqcscan-session"
+      },
+      "csrfCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "__Host-pqcscan-csrf"
+      }
+    },
+    "schemas": {
+      "Create": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "request_id",
+          "provider_id",
+          "display_name",
+          "access_plane",
+          "configuration"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "1.0.0"
+          },
+          "request_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$"
+          },
+          "provider_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$"
+          },
+          "display_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "access_plane": {
+            "enum": [
+              "ADMINISTRATION",
+              "USER"
+            ]
+          },
+          "configuration": {
+            "$ref": "provider-admin.openapi.json#/components/schemas/Configuration"
+          }
+        }
+      },
+      "Test": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "request_id",
+          "provider_id",
+          "test_id",
+          "expected_provider_version"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "1.0.0"
+          },
+          "request_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$"
+          },
+          "provider_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$"
+          },
+          "test_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$"
+          },
+          "expected_provider_version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "Enable": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "request_id",
+          "provider_id",
+          "expected_provider_version",
+          "test_id",
+          "expected_current_provider_id",
+          "expected_current_provider_version"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "1.0.0"
+          },
+          "request_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$"
+          },
+          "provider_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$"
+          },
+          "expected_provider_version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "test_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$"
+          },
+          "expected_current_provider_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$"
+          },
+          "expected_current_provider_version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "policy_evidence_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$"
+          }
+        }
+      },
+      "Rollback": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "request_id",
+          "provider_id",
+          "expected_provider_version",
+          "expected_binding_version",
+          "expected_previous_provider_id",
+          "expected_previous_provider_version"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "1.0.0"
+          },
+          "request_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$"
+          },
+          "provider_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$"
+          },
+          "expected_provider_version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "expected_binding_version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "expected_previous_provider_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$"
+          },
+          "expected_previous_provider_version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "Confirmation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "confirmation",
+          "expires_at"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "1.0.0"
+          },
+          "confirmation": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{43}$",
+            "description": "Ephemeral one-use value. Do not log or persist in browser storage."
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Binding": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "organization_id",
+          "access_plane",
+          "provider_id",
+          "provider_version",
+          "version",
+          "previous_provider_id",
+          "previous_provider_version",
+          "previous_source",
+          "activated_at",
+          "rollback_expires_at"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "1.0.0"
+          },
+          "organization_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$"
+          },
+          "access_plane": {
+            "enum": [
+              "ADMINISTRATION",
+              "USER"
+            ]
+          },
+          "provider_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$"
+          },
+          "provider_version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "previous_provider_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$"
+          },
+          "previous_provider_version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "previous_source": {
+            "enum": [
+              "INSTALLED_MANAGED_LOCAL",
+              "EXTERNAL_CANDIDATE"
+            ]
+          },
+          "activated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "rollback_expires_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Result": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "candidate",
+          "replayed"
+        ],
+        "properties": {
+          "candidate": {
+            "$ref": "provider-admin.openapi.json#/components/schemas/Candidate"
+          },
+          "replayed": {
+            "type": "boolean"
+          },
+          "replaced_candidate": {
+            "$ref": "provider-admin.openapi.json#/components/schemas/Candidate"
+          },
+          "restored_candidate": {
+            "$ref": "provider-admin.openapi.json#/components/schemas/Candidate"
+          },
+          "binding": {
+            "$ref": "#/components/schemas/Binding"
+          }
+        }
+      }
+    }
+  }
+}

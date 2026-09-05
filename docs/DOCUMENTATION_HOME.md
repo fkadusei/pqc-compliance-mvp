@@ -1,9 +1,11 @@
 # PQCScan documentation
 
+Latest provider workflow: [B3D2 private changes and verification](PROVIDER_BROWSER_WORKFLOW.md), [mutation OpenAPI](openapi/provider-mutations.openapi.json), [Current Architecture V137](CURRENT_ARCHITECTURE_V137.html) and [ADR 0173](adr/0173-private-provider-mutation-workflow.md). The workflow is locally tested with evaluation-only sources; the screens are B3D3 and production source/listener qualification is B4. Earlier versioned diagrams remain historical.
+
 - **Audience:** evaluators, administrators, operators, security teams, developers, and auditors
-- **Applies to:** source `0.93.1`
+- **Applies to:** source `0.100.0`
 - **Status:** Built documentation; capability status varies by linked guide
-- **Last reviewed:** 2026-09-01
+- **Last reviewed:** 2026-09-04
 
 This is the canonical entry point for PQCScan documentation. Start with the path that matches your role, then follow the links to detailed design, operations, or qualification material.
 
@@ -51,7 +53,7 @@ This is the canonical entry point for PQCScan documentation. Start with the path
 
 - [Deployment architecture](DEPLOYMENT_ARCHITECTURE.md): SaaS, dedicated, BYOC, on-premises, air-gapped, and local profiles.
 - [Production architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html): visual system and trust-boundary overview.
-- [Current Architecture V129](CURRENT_ARCHITECTURE_V129.html): latest versioned implementation snapshot.
+- [Current Architecture V136](CURRENT_ARCHITECTURE_V136.html): latest versioned implementation snapshot.
 - [Production qualification plan](PRODUCTION_QUALIFICATION_PLAN.md): required sequence and evidence rules.
 - [Qualification runbooks](qualification/): exact provider and platform test procedures.
 - [Helm deployment foundation](../deploy/helm/README.md): Kubernetes packaging status and controls.

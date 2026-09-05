@@ -1,9 +1,15 @@
 # PQCScan administrator guide
 
+The migration-065 upgrade correction preserves existing rollback targets; it requires no change to your login settings. Provider-management screens and protected browser writes remain unfinished. Database operators should use the [database guide](DATABASE_OPERATIONS.md), not reset migration history.
+
+The guarded provider-change API/workflow is built and locally tested; the screens are next in B3D3. Read the [plain-language workflow](../PROVIDER_BROWSER_WORKFLOW.md). One current administrator is sufficient under baseline policy; additional assurance/approval is policy-dependent. This slice does not add buttons or change the existing manual login environment, and production source adapters remain B4.
+
+After an administration-provider switch, the former local administrator cannot authorize new provider changes. Explicit rollback requires the currently selected provider's administrator; an old local account is not an emergency fallback. The browser controls for this workflow are not yet available.
+
 - **Audience:** organization administrators, platform administrators, installers, and security owners
-- **Applies to:** source `0.93.1`
+- **Applies to:** source `0.100.0`
 - **Status:** Built guide; linked capabilities have individual qualification status
-- **Last reviewed:** 2026-09-01
+- **Last reviewed:** 2026-09-04
 
 ## What an administrator is responsible for
 
@@ -47,6 +53,12 @@ The public user process must not register privileged mutation handlers. Private 
 - Keep emergency break glass separate, private, short-lived, bounded, and audited.
 
 See [Authentication configuration](AUTHENTICATION_CONFIGURATION.md) and the [Administration task catalog](../ADMIN_UX_TASK_CATALOG.md).
+
+#### Provider-management status in source 0.100.0
+
+PQCScan now has the shared security rules and tenant-isolated database storage for future OIDC and SAML 2.0 provider management. It can durably represent an inactive provider, its user or administration access plane, a one-person test result, optional organization-policy evidence, safe retry receipt and audit history. Only a current organization administrator may use these operations. Provider testing grants no login session or role.
+
+There is still no provider-management screen. Source 0.100.0 adds private read-only provider list/detail routes; create, test, enable and rollback remain unavailable through HTTP until one-use browser intents are built. See [Current Architecture V136](../CURRENT_ARCHITECTURE_V136.html).
 
 ### Assets and ownership
 

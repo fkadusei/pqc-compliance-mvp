@@ -1,5 +1,7 @@
 # PQCScan cryptographic agility contract
 
+ADR 0173 extends the existing `opaque-random-sha3-384-v1` correlation profile with the distinct `provider-mutation` purpose for private confirmations. Migrations 066/067 pin profile/purpose/digest formats; browser commands and schema-1.0 organization policies use the existing algorithm-labelled SHA3-384 content registry. No tenant/browser selects an algorithm. Replacement requires a reviewed successor profile, dual-verification window and explicit migration; unknown profiles fail closed.
+
 ## Purpose
 
 PQCScan must be able to replace cryptography used by the product without weakening tenant isolation, evidence integrity, workload identity, result authenticity, or offline compatibility. Crypto agility does not mean accepting arbitrary algorithms from a tenant, target, provider payload, environment variable, or untrusted configuration. Every usable algorithm belongs to a closed, versioned profile controlled by authenticated governance or an explicitly isolated external protocol.

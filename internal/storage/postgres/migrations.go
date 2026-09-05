@@ -56,7 +56,7 @@ func ApplyMigrations(ctx context.Context, db *sql.DB) error {
 		err := conn.QueryRowContext(ctx, `SELECT checksum FROM schema_migrations WHERE version=$1`, candidate.version).Scan(&recorded)
 		switch {
 		case err == nil:
-			if recorded != candidate.checksum {
+			if !migrationChecksumMatches(candidate, recorded) {
 				return fmt.Errorf("apply postgres migrations: checksum mismatch for %s", candidate.version)
 			}
 			continue
@@ -79,6 +79,20 @@ func ApplyMigrations(ctx context.Context, db *sql.DB) error {
 		}
 	}
 	return nil
+}
+
+// migrationChecksumMatches permits only the reviewed migration-065 amendment
+// in ADR 0172. The original successfully-applied migration enforced the same
+// final constraint, so its rows cannot need this pre-constraint backfill.
+// Keep the original recorded checksum: never rewrite history or execute a
+// changed migration over an already-applied schema.
+func migrationChecksumMatches(candidate migration, recorded string) bool {
+	if recorded == candidate.checksum {
+		return true
+	}
+	return candidate.version == "065_external_provider_transition.sql" &&
+		candidate.checksum == "sha256:5ec53a9700bb28d10d22f88d9d8d1bb2ebfd7111bc75d13fa871ecc1f7d10181" &&
+		recorded == "sha256:99198b6ba294836fae3d6569b35bb0ebd5e85e4b9997b70158dc0209f2cdc066"
 }
 
 func loadMigrations() ([]migration, error) {

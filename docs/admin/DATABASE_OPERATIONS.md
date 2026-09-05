@@ -1,9 +1,11 @@
 # Database operations
 
+Migration 065 has one reviewed upgrade amendment for existing external rollback targets. [ADR 0172](../adr/0172-provider-migration-065-backfill.md) pins the exact original/amended checksums: successful historical installations retain their recorded checksum, while pre-065 databases execute the corrected backfill. Do not edit migration history or reset a database to bypass a checksum error. The regression creates and removes a separate disposable database and therefore needs local test `CREATEDB` permission; ordinary application credentials do not.
+
 - **Audience:** database administrators, platform operators, installers, and developers
-- **Applies to:** source `0.93.1`
+- **Applies to:** source `0.100.0`
 - **Status:** PostgreSQL control-plane foundation built and locally qualified; production HA remains unqualified
-- **Last reviewed:** 2026-09-01
+- **Last reviewed:** 2026-09-04
 
 ## Which database does PQCScan use?
 
@@ -61,11 +63,17 @@ Authoritative PostgreSQL references include [Backup and Restore](https://www.pos
 
 `pqcscan-db migrate` reports whether migrations are current. A successful local migration proves schema compatibility in that environment; it does not qualify production scale, HA, backup, or failover.
 
+### Identity-provider persistence in source 0.100.0
+
+Migrations 059-063 add typed, organization-scoped tables for inactive OIDC/SAML candidates, minimized identity tests, optional policy-evidence references and exact request receipts. Migration 064 adds one plane binding and immutable enable/rollback transitions. They use forced RLS and narrowly scoped application grants. Provider credentials, passwords, tokens, assertions and private keys have no columns. Candidate configuration and history are immutable to the application; only matching tested-provider and transition transactions may change lifecycle state. Direct unreceipted activation is denied.
+
+Migration 059 is intentionally retained after local application exposed a PostgreSQL regular-expression portability limit. Forward migration 060 replaces the affected constraints. Migrations 061-063 add controlled database-administrator cleanup, strict JSON string/canonicalization checks, test-transition restrictions and deferred receipt/audit atomicity. Never squash or edit these applied migrations. Back up and restore all four provider tables together with `audit_events`, identity accounts/groups and future access-plane bindings/session revocations.
+
 ## Backup and restore
 
 Backups must be encrypted, access-controlled, monitored, restore-tested, and retained according to customer policy. A backup is not valid evidence of recoverability until a restore test proves application-level tenant isolation, migration checksums, immutable history, identity/session invalidation expectations, and audit continuity.
 
-Do not place database dumps in the repository. Dumps can contain customer findings, owner personal data, provider references, audit data, and password-verifier material. Handle them as restricted production data even though private-key bodies are prohibited from PQCScan.
+Do not place database dumps in the repository. Dumps can contain customer findings, owner personal data, immutable provider subjects, provider/custody references, audit data, and password-verifier material. Handle them as restricted production data even though private-key bodies are prohibited from PQCScan.
 
 Use [PostgreSQL HA qualification](../qualification/POSTGRES_HA_QUALIFICATION.md) for production-representative evidence. The current local stop/start test is not a failover or disaster-recovery qualification.
 

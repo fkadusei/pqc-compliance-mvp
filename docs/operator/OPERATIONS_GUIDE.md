@@ -1,9 +1,15 @@
 # PQCScan operator guide
 
+Migration 065 now supports the reviewed historical rollback data shape without resetting database history. See [database upgrade guidance](../admin/DATABASE_OPERATIONS.md) and ADR 0172. Existing successful migration checksums are retained; unexpected mismatches still require investigation. This does not enable provider write routes.
+
+Provider write handlers are built as an isolated no-listener composition; they are not enabled in the existing manual dashboard. See the [workflow and operating limits](../PROVIDER_BROWSER_WORKFLOW.md). Migrations 066/067 add digest-only confirmations and bounded safe receipts. Production requires approved source adapters, retention, private listener/gateway and rate/deadline qualification. Forwarded identity is rejected; there is no evaluation fallback.
+
+A mismatched local provider binding now fails closed instead of selecting another version. Investigate configuration/binding consistency rather than bypassing authorization. No listener, login configuration or cloud resource was changed by this hardening; external-provider failure does not restore local administration.
+
 - **Audience:** service operators, SREs, platform engineers, incident responders, and support engineers
-- **Applies to:** source `0.93.1`
+- **Applies to:** source `0.100.0`
 - **Status:** Built guide; production operations remain profile-specific and require qualification
-- **Last reviewed:** 2026-09-01
+- **Last reviewed:** 2026-09-04
 
 ## Operating model
 
@@ -36,6 +42,12 @@ Use separate signals:
 - **Diagnostics/telemetry:** configurable operational detail, separate from mandatory audit.
 
 A live but unready process is valid during dependency outages. Do not restart-loop services simply because PostgreSQL, a broker, or an external provider is temporarily unavailable. Preserve bounded retry/backoff, closed readiness, and operator-visible recovery.
+
+## Identity-provider lifecycle operations
+
+Source 0.100.0 adds a no-listener private read handler. It introduces no port or deployment process. Future deployment must register it only on the private administration listener; public-route exposure is an incident.
+
+Current persistence audit actions are `identity_provider.candidate_created`, `identity_provider.test_recorded`, and `identity_provider.policy_evidence_recorded`; they contain safe identifiers and versions, not raw tokens or assertions. A provider test failure must leave the existing provider and routes unchanged. PostgreSQL or provider outage must close the affected operation without selecting a fallback provider. Future activation must update one access-plane binding, revoke incompatible sessions, and write audit atomically; partial success is an incident. Back up and restore provider metadata, public trust, opaque custody references, tests, policy evidence, receipts, bindings, session revocations, and audit together. Follow [Authentication configuration](../admin/AUTHENTICATION_CONFIGURATION.md) and do not treat the source 0.100.0 persistence as a deployable or production-qualified provider lifecycle.
 
 ## Standard operating procedure
 

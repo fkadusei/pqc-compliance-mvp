@@ -1250,3 +1250,172 @@ func TestDistributedIngressRateMigrationIsTenantIsolatedAndSecretFree(t *testing
 		}
 	}
 }
+
+func TestIdentityProviderManagementMigrationIsTenantIsolatedImmutableAndSecretFree(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body string
+	for _, migration := range migrations {
+		if migration.version == "059_identity_provider_management.sql" {
+			body = migration.body
+			break
+		}
+	}
+	if body == "" {
+		t.Fatal("identity-provider management migration is missing")
+	}
+	for _, fragment := range []string{
+		"web_identity_provider_candidates", "web_identity_provider_tests",
+		"web_identity_provider_policy_evidence", "web_identity_provider_receipts",
+		"FORCE ROW LEVEL SECURITY", "pqcscan_reject_identity_provider_immutable_mutation",
+		"GRANT UPDATE (state,version,latest_test_id,updated_at,activated_at,disabled_at,revoked_at)",
+		"REVOKE UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER",
+		"configuration_digest", "public_trust_reference", "credential_reference",
+	} {
+		if !strings.Contains(body, fragment) {
+			t.Errorf("identity-provider migration is missing %q", fragment)
+		}
+	}
+	for _, forbidden := range []string{"client_secret", "password_body", "private_key", "access_token", "refresh_token", "id_token", "saml_assertion", "raw_assertion", "cookie_body"} {
+		if strings.Contains(strings.ToLower(body), forbidden) {
+			t.Errorf("identity-provider migration persists forbidden material through %q", forbidden)
+		}
+	}
+}
+
+func TestIdentityProviderURLConstraintRepairIsBoundedAndPostgresCompatible(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body string
+	for _, migration := range migrations {
+		if migration.version == "060_identity_provider_url_constraints.sql" {
+			body = migration.body
+			break
+		}
+	}
+	for _, fragment := range []string{
+		"DROP CONSTRAINT web_identity_provider_candidates_authority_url_check",
+		"char_length(authority_url) BETWEEN 9 AND 2048",
+		"char_length(callback_url) BETWEEN 9 AND 2048",
+		"char_length(metadata_url) BETWEEN 9 AND 2048",
+		"char_length(issuer) BETWEEN 9 AND 2048",
+		"application URL parsing remains authoritative",
+	} {
+		if !strings.Contains(body, fragment) {
+			t.Errorf("identity-provider URL repair migration is missing %q", fragment)
+		}
+	}
+}
+
+func TestIdentityProviderAdminCleanupKeepsApplicationHistoryImmutable(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body string
+	for _, migration := range migrations {
+		if migration.version == "061_identity_provider_admin_cleanup.sql" {
+			body = migration.body
+			break
+		}
+	}
+	for _, fragment := range []string{
+		"current_user='pqcscan_app'", "identity provider record is immutable",
+		"RETURN OLD", "REVOKE ALL", "separately governed database administrator",
+	} {
+		if !strings.Contains(body, fragment) {
+			t.Errorf("identity-provider cleanup migration is missing %q", fragment)
+		}
+	}
+}
+
+func TestIdentityProviderTransitionGuardDeniesDirectActivationAndNonStringArrays(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body string
+	for _, migration := range migrations {
+		if migration.version == "062_identity_provider_transition_guards.sql" {
+			body = migration.body
+			break
+		}
+	}
+	for _, fragment := range []string{
+		"jsonb_typeof(value)<>'string'", "pqcscan_require_identity_provider_test_transition",
+		"NEW.state<>'TESTED'", "t.test_id=NEW.latest_test_id", "t.provider_version=OLD.version",
+		"REVOKE UPDATE ON web_identity_provider_candidates FROM pqcscan_app",
+		"GRANT UPDATE (state,version,latest_test_id,updated_at)",
+	} {
+		if !strings.Contains(body, fragment) {
+			t.Errorf("identity-provider transition guard is missing %q", fragment)
+		}
+	}
+}
+
+func TestIdentityProviderDeferredReceiptsClosePartialDirectWrites(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body string
+	for _, migration := range migrations {
+		if migration.version == "063_identity_provider_atomic_receipts.sql" {
+			body = migration.body
+			break
+		}
+	}
+	for _, fragment := range []string{
+		"DEFERRABLE INITIALLY DEFERRED", "pqcscan_require_identity_provider_candidate_receipt",
+		"pqcscan_require_identity_provider_test_receipt", "pqcscan_require_identity_provider_policy_receipt",
+		"identity_provider.candidate_created", "identity_provider.test_recorded",
+		"identity_provider.policy_evidence_recorded", "REVOKE ALL",
+	} {
+		if !strings.Contains(body, fragment) {
+			t.Errorf("identity-provider receipt guard is missing %q", fragment)
+		}
+	}
+}
+
+func TestIdentityProviderAtomicCutoverMigrationIsTenantBoundAndAudited(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body string
+	for _, migration := range migrations {
+		if migration.version == "064_identity_provider_atomic_cutover.sql" {
+			body = migration.body
+		}
+	}
+	for _, fragment := range []string{"web_identity_provider_bindings", "web_identity_provider_transitions",
+		"FORCE ROW LEVEL SECURITY", "DEFERRABLE INITIALLY DEFERRED", "ENABLE", "ROLLBACK",
+		"pqcscan_require_identity_provider_binding_transition", "identity provider transition is immutable"} {
+		if !strings.Contains(body, fragment) {
+			t.Errorf("identity-provider cutover migration is missing %q", fragment)
+		}
+	}
+}
+
+func TestExternalProviderTransitionMigrationRetainsExactRestorableVersion(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body string
+	for _, migration := range migrations {
+		if migration.version == "065_external_provider_transition.sql" {
+			body = migration.body
+		}
+	}
+	for _, fragment := range []string{"previous_source", "EXTERNAL_CANDIDATE", "OLD.state IN ('TESTED','DISABLED')",
+		"replaced_candidate", "restored_candidate", "identity provider restore receipt is required", "never an outage fallback selector"} {
+		if !strings.Contains(body, fragment) {
+			t.Errorf("external-provider transition migration is missing %q", fragment)
+		}
+	}
+}
