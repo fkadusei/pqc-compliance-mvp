@@ -9,6 +9,7 @@
 <style>:root{color-scheme:light dark;background:light-dark(rgb(255 255 255), rgb(24 24 24))}html,body{margin:0}body{box-sizing:border-box;padding:1rem;background:inherit}iframe{display:block;width:100%;height:calc(100vh - 2rem);margin:0 auto;border:0}</style>
 </head>
 <body>
+<aside aria-label="Implementation qualification notice" style="padding:1rem;border:2px solid #b7791f;margin-bottom:1rem">B3D2's guarded private mutation workflow is built and locally tested with evaluation-only governance/custody/provider sources. UI and production adapters/listeners remain separate work. <a href="CURRENT_ARCHITECTURE_V137.html">Current flow and qualification legend</a> · <a href="PROVIDER_BROWSER_WORKFLOW.md">Workflow guide</a>. Amber indicates local/evaluation qualification, not cryptographic posture.</aside>
 <iframe sandbox="allow-scripts" referrerpolicy="no-referrer" title="PQCScan Production Architecture — Current" srcdoc="&lt;!doctype html&gt;
 &lt;html lang=&quot;en&quot;&gt;
 &lt;head&gt;
@@ -1308,7 +1309,7 @@ html&gt;body{padding:0}&lt;/style&gt;
   &lt;section class=&quot;pqc-panel&quot; id=&quot;pqc-overview&quot; role=&quot;tabpanel&quot; aria-labelledby=&quot;pqc-tab-overview&quot;&gt;
     &lt;div class=&quot;pqc-current-banner&quot;&gt;
       &lt;strong&gt;Current boundary&lt;/strong&gt;
-      &lt;span&gt;PQCScan retains the shared imported-key AWS KMS GitHub App RS256 adapter. Source 0.99.0 adds atomic external A-to-B migration, old-session revocation, exact disabled-version rollback and strict route resolution without managed-local or outage fallback. Private UI/API adapters and production sessions remain next.&lt;/span&gt;
+      &lt;span&gt;PQCScan retains the shared imported-key AWS KMS GitHub App RS256 adapter. B3D2 adds guarded private provider mutations with current governance checks, atomic confirmation/result receipts and exact authorized retries. Local TLS/PostgreSQL uses evaluation-only sources. UI, automation and production adapters/listeners remain next.&lt;/span&gt;
     &lt;/div&gt;
 
     &lt;div class=&quot;pqc-layer&quot;&gt;

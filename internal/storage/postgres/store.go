@@ -1750,6 +1750,12 @@ func (s *Store) AcceptHybridResult(ctx context.Context, organizationID string, s
 }
 
 func (s *Store) withTenantTx(ctx context.Context, organizationID string, isolation sql.IsolationLevel, fn func(*sql.Tx) error) error {
+	if scope, ok := ctx.Value(providerBrowserTxKey{}).(*providerBrowserTx); ok {
+		if scope.store != s || scope.organizationID != organizationID {
+			return ErrInvalidInput
+		}
+		return fn(scope.tx)
+	}
 	for attempt := 1; attempt <= maxTransactionAttempts; attempt++ {
 		err := s.runTenantTx(ctx, organizationID, isolation, fn)
 		if err == nil {

@@ -377,11 +377,16 @@ func requireProviderManagementAdministrator(ctx context.Context, tx *sql.Tx, aut
 			!authority.RequestedAt.Before(session.AbsoluteExpiresAt) {
 			return providermanagement.ErrForbidden
 		}
-		var bindingProvider string
-		err = tx.QueryRowContext(ctx, `SELECT provider_id FROM web_identity_provider_bindings
-			WHERE organization_id=$1 AND access_plane=$2`, authority.Principal.OrganizationID,
-			identityprofile.PlaneAdministration).Scan(&bindingProvider)
-		if err != nil || bindingProvider != authority.ActorProviderID {
+		var current bool
+		err = tx.QueryRowContext(ctx, `SELECT EXISTS(
+			SELECT 1 FROM web_identity_provider_bindings b
+			JOIN web_identity_provider_candidates c ON c.organization_id=b.organization_id AND c.provider_id=b.provider_id
+			WHERE b.organization_id=$1 AND b.access_plane=$2 AND b.provider_id=$3
+			  AND c.state='ACTIVE' AND c.access_plane=b.access_plane AND c.version=b.provider_version
+			  AND b.activated_at<=$4 AND c.activated_at<=$4
+		)`, authority.Principal.OrganizationID, identityprofile.PlaneAdministration,
+			authority.ActorProviderID, authority.RequestedAt).Scan(&current)
+		if err != nil || !current {
 			return providermanagement.ErrForbidden
 		}
 		return nil
@@ -398,6 +403,9 @@ func requireProviderManagementAdministrator(ctx context.Context, tx *sql.Tx, aut
 		  AND p.application_subject=$5 AND p.revocation_version=$6
 		  AND m.state='ACTIVE' AND g.group_id=$7 AND g.state='ACTIVE' AND g.source_kind='LOCAL_MEMBERSHIP'
 		  AND g.role='organization-admin'
+		  AND NOT EXISTS (SELECT 1 FROM web_identity_provider_bindings b
+		      WHERE b.organization_id=a.organization_id AND b.access_plane='ADMINISTRATION'
+		        AND b.provider_id<>'local-managed')
 	)`, authority.Principal.OrganizationID, authority.ActorAccountID, authority.ExpectedCredentialVersion,
 		authority.ExpectedLifecycleVersion, authority.Principal.Subject, authority.Principal.RevocationVersion,
 		adminauthority.BuiltInGroupID).Scan(&authorized)

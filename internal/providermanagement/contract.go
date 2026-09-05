@@ -11,6 +11,7 @@ import (
 	"errors"
 	"io"
 	"net/url"
+	"reflect"
 	"regexp"
 	"sort"
 	"strings"
@@ -766,12 +767,96 @@ func closedStoreError(err error) error {
 }
 
 func parseStrict(body []byte, target any) error {
-	if len(body) == 0 || len(body) > MaximumRequestBytes {
+	if len(body) == 0 || len(body) > MaximumRequestBytes || !utf8.Valid(body) {
+		return ErrInvalidContract
+	}
+	// encoding/json otherwise accepts repeated keys and case-insensitive fields.
+	// Validate the exact request shape before decoding any authoritative command.
+	shape := json.NewDecoder(bytes.NewReader(body))
+	shape.UseNumber()
+	if exactRequestValue(shape, reflect.TypeOf(target), 0) != nil {
+		return ErrInvalidContract
+	}
+	if _, err := shape.Token(); err != io.EOF {
 		return ErrInvalidContract
 	}
 	decoder := json.NewDecoder(bytes.NewReader(body))
 	decoder.DisallowUnknownFields()
 	if decoder.Decode(target) != nil || decoder.Decode(&struct{}{}) != io.EOF {
+		return ErrInvalidContract
+	}
+	return nil
+}
+
+func exactRequestValue(decoder *json.Decoder, typ reflect.Type, depth int) error {
+	if depth > 16 {
+		return ErrInvalidContract
+	}
+	for typ.Kind() == reflect.Pointer {
+		typ = typ.Elem()
+	}
+	token, err := decoder.Token()
+	if err != nil || token == nil {
+		return ErrInvalidContract
+	}
+	switch typ.Kind() {
+	case reflect.Struct:
+		if token != json.Delim('{') {
+			return ErrInvalidContract
+		}
+		fields := make(map[string]reflect.Type)
+		for i := 0; i < typ.NumField(); i++ {
+			field := typ.Field(i)
+			name := strings.Split(field.Tag.Get("json"), ",")[0]
+			if field.IsExported() && name != "" && name != "-" {
+				fields[name] = field.Type
+			}
+		}
+		seen := make(map[string]bool)
+		for decoder.More() {
+			key, err := decoder.Token()
+			if err != nil {
+				return ErrInvalidContract
+			}
+			name, ok := key.(string)
+			if !ok || seen[name] {
+				return ErrInvalidContract
+			}
+			fieldType, ok := fields[name]
+			if !ok {
+				return ErrInvalidContract
+			}
+			seen[name] = true
+			if exactRequestValue(decoder, fieldType, depth+1) != nil {
+				return ErrInvalidContract
+			}
+		}
+		end, err := decoder.Token()
+		if err != nil || end != json.Delim('}') {
+			return ErrInvalidContract
+		}
+	case reflect.Slice:
+		if token != json.Delim('[') {
+			return ErrInvalidContract
+		}
+		for decoder.More() {
+			if exactRequestValue(decoder, typ.Elem(), depth+1) != nil {
+				return ErrInvalidContract
+			}
+		}
+		end, err := decoder.Token()
+		if err != nil || end != json.Delim(']') {
+			return ErrInvalidContract
+		}
+	case reflect.String:
+		if _, ok := token.(string); !ok {
+			return ErrInvalidContract
+		}
+	case reflect.Uint, reflect.Uint32, reflect.Uint64:
+		if _, ok := token.(json.Number); !ok {
+			return ErrInvalidContract
+		}
+	default:
 		return ErrInvalidContract
 	}
 	return nil

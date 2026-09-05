@@ -1,7 +1,9 @@
 # Database operations
 
+Migration 065 has one reviewed upgrade amendment for existing external rollback targets. [ADR 0172](../adr/0172-provider-migration-065-backfill.md) pins the exact original/amended checksums: successful historical installations retain their recorded checksum, while pre-065 databases execute the corrected backfill. Do not edit migration history or reset a database to bypass a checksum error. The regression creates and removes a separate disposable database and therefore needs local test `CREATEDB` permission; ordinary application credentials do not.
+
 - **Audience:** database administrators, platform operators, installers, and developers
-- **Applies to:** source `0.99.0`
+- **Applies to:** source `0.100.0`
 - **Status:** PostgreSQL control-plane foundation built and locally qualified; production HA remains unqualified
 - **Last reviewed:** 2026-09-04
 
@@ -61,7 +63,7 @@ Authoritative PostgreSQL references include [Backup and Restore](https://www.pos
 
 `pqcscan-db migrate` reports whether migrations are current. A successful local migration proves schema compatibility in that environment; it does not qualify production scale, HA, backup, or failover.
 
-### Identity-provider persistence in source 0.99.0
+### Identity-provider persistence in source 0.100.0
 
 Migrations 059-063 add typed, organization-scoped tables for inactive OIDC/SAML candidates, minimized identity tests, optional policy-evidence references and exact request receipts. Migration 064 adds one plane binding and immutable enable/rollback transitions. They use forced RLS and narrowly scoped application grants. Provider credentials, passwords, tokens, assertions and private keys have no columns. Candidate configuration and history are immutable to the application; only matching tested-provider and transition transactions may change lifecycle state. Direct unreceipted activation is denied.
 

@@ -1,7 +1,13 @@
 # PQCScan developer guide
 
+For migration-065 compatibility, follow [ADR 0172](../adr/0172-provider-migration-065-backfill.md). Do not expand the pinned exception into a generic checksum bypass. `make postgres-test` includes an isolated upgrade regression that requires administrator `CREATEDB` privileges and removes only its own generated database.
+
+Wire provider mutations through the [guarded workflow](../PROVIDER_BROWSER_WORKFLOW.md), not raw store primitives. `BrowserGovernance` requires independent current group, live custody and current policy/approval sources. Never substitute stored role text or a client evidence ID for those sources. The private handler requires exact TLS/Host/Origin, session/CSRF, deadlines and one-use command-bound confirmation. Production source implementations remain B4.
+
+Provider route and browser-authority reads now use repeatable-read snapshots. A local route must match the binding's exact version; external authority must match an active candidate and administration binding. The managed-local domain branch rejects new operations after external admin cutover. Keep these checks in shared persistence, not only the HTTP client. External-group/custody and replay review remain open.
+
 - **Audience:** contributors, integrators, plugin/provider authors, security reviewers, and release engineers
-- **Applies to:** source `0.99.0`
+- **Applies to:** source `0.100.0`
 - **Status:** Built development guide
 - **Last reviewed:** 2026-09-04
 
@@ -78,11 +84,11 @@ For cryptographic providers, register the product use in `internal/cryptoagility
 
 ### Identity-provider management contract
 
-Source 0.99.0 includes `internal/providermanagement` as the shared domain boundary and `postgres.Store` plus migrations 059-063 as the durable boundary for later OIDC and SAML 2.0 configuration. Private browser and approved automation adapters must call the same `Service`; neither may create a second provider lifecycle or write provider tables directly. Construct `Authority` only from a currently authenticated, revalidated organization-administrator principal. Never deserialize tenant, actor, role, credential version, lifecycle version, or revocation authority from the request body.
+Source 0.100.0 includes `internal/providermanagement` as the shared domain boundary and `postgres.Store` plus migrations 059-063 as the durable boundary for later OIDC and SAML 2.0 configuration. Private browser and approved automation adapters must call the same `Service`; neither may create a second provider lifecycle or write provider tables directly. Construct `Authority` only from a currently authenticated, revalidated organization-administrator principal. Never deserialize tenant, actor, role, credential version, lifecycle version, or revocation authority from the request body.
 
 Provider-specific test adapters implement `Tester` and return only `TestProof`. Raw authorization codes, ID/access/refresh tokens, SAML assertions, passwords, client secrets, cookies, and private keys cannot cross that interface. Persistence implements `Store`, repeats tenant and actor checks in the same transaction, verifies exact idempotency and expected versions, and returns data that the service validates defensively. Optional policy facts remain server-stored `PolicyEvidence`; clients submit only its opaque safe identifier.
 
-Run `make test-federated-identity` and `make postgres-test`. ADRs 0165-0170 are authoritative. External migration must persist the previous provider's newly disabled version as the sole rollback target and include `ReplacedCandidate`/`RestoredCandidate` in the guarded transition result. Never restore arbitrary history or use outage fallback.
+Run `make test-federated-identity` and `make postgres-test`. ADRs 0165-0171 are authoritative. Private provider reads use `ProviderManagementHandler` and `AuthorizeProviderRead`; never register them on the public mux or pass cookie bodies into domain authority. Mutations require the separate one-use intent boundary in B3D2.
 
 ## Changing persistence or APIs
 

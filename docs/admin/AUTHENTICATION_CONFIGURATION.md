@@ -1,7 +1,7 @@
 # Authentication configuration
 
 - **Audience:** identity architects, PQCScan administrators, security engineers, and installers
-- **Applies to:** source `0.99.0`
+- **Applies to:** source `0.100.0`
 - **Status:** Managed-local, disposable OIDC and isolated evaluation SAML-broker foundations are built; production external providers remain unqualified as stated below
 - **Last reviewed:** 2026-09-04
 
@@ -65,7 +65,7 @@ enterprise SAML 2.0 IdP -> approved broker/SP -> pinned OIDC -> PQCScan
 
 The evaluation broker validates signed SAML 2.0 responses and emits the same exact federated facts expected by PQCScan through a one-use OIDC-facing broker-code contract. It pins one IdP entity, SP entity, ACS URL, public signing certificate, persistent NameID, group and AMR attributes; rejects IdP initiation, unsigned/SHA-1/duplicate/replayed/malformed assertions, wrong audience/recipient/response correlation and group/assurance substitution; and retains no raw assertion or bearer body. This avoids embedding a second browser-session protocol parser in every PQCScan service while preserving modular provider choice.
 
-Source 0.99.0 also provides atomic managed-local-to-external binding, old-session revocation and explicit maximum-thirty-minute rollback in PostgreSQL. No listener consumes the binding, and external-to-external migration, provider-management UI, production sessions or live qualification remain `PQC-043C2B3C2-D/B4`.
+Source 0.100.0 provides atomic managed-local-to-external and external-to-external transitions, old-session revocation and explicit maximum-thirty-minute rollback in PostgreSQL. B3D2 adds guarded private confirm/execute handlers, locally tested with evaluation-only sources. No shipped listener consumes this workflow. Provider-management UI remains B3D3; production sources, sessions/listeners and live qualification remain B4. See the [provider browser workflow](../PROVIDER_BROWSER_WORKFLOW.md).
 
 See the [OASIS SAML 2.0 standard](https://docs.oasis-open.org/security/saml/v2.0/) and [qualification plan](../qualification/OIDC_SAML_QUALIFICATION.md).
 
@@ -73,7 +73,7 @@ See the [OASIS SAML 2.0 standard](https://docs.oasis-open.org/security/saml/v2.0
 
 Direct directory authentication must use confidential authenticated transport with exact CA and server-name validation, bounded escaped searches, empty-password denial, referral denial unless separately reviewed, stable immutable directory identifiers, exact group mappings, throttling, generic errors, and protected bind-credential references. Email and display name are profile attributes, not identity keys.
 
-The planned adapter is modular and provider-neutral. No direct LDAP or Active Directory runtime is built in source 0.99.0. See [LDAP protocol RFC 4511](https://www.rfc-editor.org/rfc/rfc4511) and the [LDAP/Active Directory qualification plan](../qualification/LDAP_ACTIVE_DIRECTORY.md).
+The planned adapter is modular and provider-neutral. No direct LDAP or Active Directory runtime is built in source 0.100.0. See [LDAP protocol RFC 4511](https://www.rfc-editor.org/rfc/rfc4511) and the [LDAP/Active Directory qualification plan](../qualification/LDAP_ACTIVE_DIRECTORY.md).
 
 ## Account linking and migration
 

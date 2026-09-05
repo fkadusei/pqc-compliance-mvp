@@ -1,5 +1,11 @@
 ALTER TABLE web_identity_provider_bindings
     ADD COLUMN previous_source text NOT NULL DEFAULT 'INSTALLED_MANAGED_LOCAL';
+-- Migration 064 can already retain an external rollback target after restoring
+-- managed-local. Classify that existing target before enforcing the new check.
+UPDATE web_identity_provider_bindings SET previous_source='EXTERNAL_CANDIDATE'
+    WHERE previous_provider_id<>'local-managed';
+SET CONSTRAINTS web_identity_provider_bindings_transition_required IMMEDIATE;
+SET CONSTRAINTS web_identity_provider_bindings_transition_required DEFERRED;
 ALTER TABLE web_identity_provider_bindings ALTER COLUMN previous_source DROP DEFAULT;
 ALTER TABLE web_identity_provider_bindings ADD CONSTRAINT web_identity_provider_bindings_previous_source_check
     CHECK ((previous_source='INSTALLED_MANAGED_LOCAL' AND previous_provider_id='local-managed')

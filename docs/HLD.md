@@ -1,8 +1,10 @@
 # High-Level Design
 
-For governing invariants and synchronized state, start with the [Project Charter](PROJECT_CHARTER.md), [Current Status](STATUS.md), [Production Identity and Privileged Access](PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md), [Cryptographic Agility](CRYPTO_AGILITY.md), and [Traceability](TRACEABILITY.md). Open [Current Architecture V135](CURRENT_ARCHITECTURE_V135.html), [Administration Architecture](ADMINISTRATION_ARCHITECTURE.md), [Administration UX Task Catalog](ADMIN_UX_TASK_CATALOG.md), [Local Identity Operations](LOCAL_IDENTITY_OPERATIONS.md), [Detailed Frontend Architecture](PQCSCAN_FRONTEND_ARCHITECTURE.html), or [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html). V3 through V134 remain historical snapshots.
+For governing invariants and synchronized state, start with the [Project Charter](PROJECT_CHARTER.md), [Current Status](STATUS.md), [Production Identity and Privileged Access](PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md), [Cryptographic Agility](CRYPTO_AGILITY.md), and [Traceability](TRACEABILITY.md). Open [Current Architecture V136](CURRENT_ARCHITECTURE_V136.html), [Administration Architecture](ADMINISTRATION_ARCHITECTURE.md), [Administration UX Task Catalog](ADMIN_UX_TASK_CATALOG.md), [Local Identity Operations](LOCAL_IDENTITY_OPERATIONS.md), [Detailed Frontend Architecture](PQCSCAN_FRONTEND_ARCHITECTURE.html), or [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html). V3 through V135 remain historical snapshots.
 
 ## Purpose and scope
+
+Provider configuration remains behind the private administration boundary. B3D2 now supplies a guarded no-listener confirm/execute flow with required current group/custody/policy sources and atomic PostgreSQL mutation/result receipts. Real local TLS/PostgreSQL tests use evaluation-only sources; production adapters/listeners remain B4 and UI remains B3D3. See [Current Architecture V137](CURRENT_ARCHITECTURE_V137.html) and [workflow guide](PROVIDER_BROWSER_WORKFLOW.md).
 
 The MVP inventories cryptography and produces explainable readiness signals. Repository, public-certificate, and explicit public TLS scanning are the first trustable vertical slices. Containers, CI/CD, cloud, and Kubernetes are later collectors sharing the same normalized model.
 

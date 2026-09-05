@@ -28,6 +28,7 @@ const (
 	PurposeLocalForm           CorrelationPurpose = "local-form"
 	PurposeLocalRecovery       CorrelationPurpose = "local-recovery"
 	PurposeLocalUserActivation CorrelationPurpose = "local-user-activation"
+	PurposeProviderMutation    CorrelationPurpose = "provider-mutation"
 )
 
 var digestValuePattern = regexp.MustCompile(`^[0-9a-f]{96}$`)
@@ -120,5 +121,5 @@ func validCorrelationPurpose(purpose CorrelationPurpose) bool {
 	return purpose == PurposeSession || purpose == PurposeOAuthState || purpose == PurposeOIDCNonce || purpose == PurposeCSRF ||
 		purpose == PurposeLoginBinding || purpose == PurposeProviderSession || purpose == PurposeSAMLBrokerCode ||
 		purpose == PurposeLocalActivation || purpose == PurposeLocalForm ||
-		purpose == PurposeLocalRecovery || purpose == PurposeLocalUserActivation
+		purpose == PurposeLocalRecovery || purpose == PurposeLocalUserActivation || purpose == PurposeProviderMutation
 }

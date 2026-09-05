@@ -141,7 +141,7 @@ func TestPostgresIdentityProviderManagementPersistence(t *testing.T) {
 	if err != nil || loadedEvidence.EvidenceID != evidence.EvidenceID {
 		t.Fatalf("loaded evidence=%+v error=%v", loadedEvidence, err)
 	}
-	_, sessionKey, _ := webaccess.IssueCorrelation(webaccess.PurposeSession)
+	sessionValue, sessionKey, _ := webaccess.IssueCorrelation(webaccess.PurposeSession)
 	_, csrf, _ := webaccess.IssueCorrelation(webaccess.PurposeCSRF)
 	sessionPolicy := webaccess.SessionPolicy{IdleTTL: 30 * time.Minute, AbsoluteTTL: 8 * time.Hour}
 	session := webaccess.SessionRecord{SchemaVersion: webaccess.SessionSchemaVersion, Key: sessionKey, CSRF: csrf,
@@ -150,9 +150,13 @@ func TestPostgresIdentityProviderManagementPersistence(t *testing.T) {
 		State: webaccess.SessionActive, CustodyReference: webaccess.CustodyReference{Adapter: "development-memory",
 			Value: "memory://provider-cutover-session", Version: 1}, AuthenticatedAt: policyTime,
 		IssuedAt: policyTime, LastSeenAt: policyTime, IdleExpiresAt: policyTime.Add(sessionPolicy.IdleTTL),
-		AbsoluteExpiresAt: policyTime.Add(sessionPolicy.AbsoluteTTL), RevocationVersion: 1, Version: 1}
+		AbsoluteExpiresAt: policyTime.Add(sessionPolicy.AbsoluteTTL), RevocationVersion: administrator.RevocationVersion, Version: 1}
 	if err := store.Create(ctx, webaccess.CreateRequest{RequestID: "provider-cutover-session", Record: session}, sessionPolicy); err != nil {
 		t.Fatal(err)
+	}
+	if resolved, err := store.AuthorizeProviderRead(ctx, sessionValue, policyTime.Add(time.Second)); err != nil ||
+		resolved.Kind != providermanagement.AuthorityManagedLocal || resolved.ActorAccountID != administrator.AccountID {
+		t.Fatalf("managed browser authority=%+v error=%v", resolved, err)
 	}
 	enableTime := policyTime.Add(time.Minute)
 	enableAuthority := providerManagementAuthority(administrator, enableTime)
@@ -183,6 +187,12 @@ func TestPostgresIdentityProviderManagementPersistence(t *testing.T) {
 	}
 	externalAuthority := federatedProviderAuthority(organizationID, create.ProviderID, externalSession.Subject,
 		externalSessionKey, externalSession.RevocationVersion, enableTime.Add(10*time.Second))
+	if _, err := service.List(ctx, enableAuthority, identityprofile.PlaneAdministration); !errors.Is(err, providermanagement.ErrForbidden) {
+		t.Fatalf("old local administrator retained list authority after cutover: %v", err)
+	}
+	if _, err := service.Create(ctx, enableAuthority, providerManagementCreateRequest("denied-local", "denied-local-create")); !errors.Is(err, providermanagement.ErrForbidden) {
+		t.Fatalf("old local administrator retained create authority after cutover: %v", err)
+	}
 	if listed, err := service.List(ctx, externalAuthority, identityprofile.PlaneAdministration); err != nil || len(listed) != 1 {
 		t.Fatalf("external administrator list=%+v error=%v", listed, err)
 	}
@@ -204,7 +214,7 @@ func TestPostgresIdentityProviderManagementPersistence(t *testing.T) {
 		t.Fatalf("changed enable replay error=%v", err)
 	}
 	revokedSession, err := store.Load(ctx, organizationID, sessionKey)
-	if err != nil || revokedSession.State != webaccess.SessionRevoked || revokedSession.RevocationVersion != 2 {
+	if err != nil || revokedSession.State != webaccess.SessionRevoked || revokedSession.RevocationVersion != session.RevocationVersion+1 {
 		t.Fatalf("cutover session=%+v error=%v", revokedSession, err)
 	}
 	rollbackTime := enableTime.Add(time.Minute)
@@ -213,11 +223,17 @@ func TestPostgresIdentityProviderManagementPersistence(t *testing.T) {
 		ExpectedProviderVersion: enabled.Candidate.Version, ExpectedBindingVersion: enabled.Binding.Version,
 		ExpectedPreviousProviderID:      enabled.Binding.PreviousProviderID,
 		ExpectedPreviousProviderVersion: enabled.Binding.PreviousProviderVersion}
-	if _, err := service.Rollback(ctx, providerManagementAuthority(administrator,
-		enabled.Binding.RollbackExpiresAt.Add(time.Second)), rollbackRequest); !errors.Is(err, providermanagement.ErrConflict) {
+	if _, err := service.Rollback(ctx, providerManagementAuthority(administrator, rollbackTime), rollbackRequest); !errors.Is(err, providermanagement.ErrForbidden) {
+		t.Fatalf("old local administrator retained rollback authority: %v", err)
+	}
+	expiredRollbackAuthority := externalAuthority
+	expiredRollbackAuthority.RequestedAt = enabled.Binding.RollbackExpiresAt.Add(time.Second)
+	if _, err := service.Rollback(ctx, expiredRollbackAuthority, rollbackRequest); !errors.Is(err, providermanagement.ErrForbidden) {
 		t.Fatalf("expired rollback error=%v", err)
 	}
-	rolledBack, err := service.Rollback(ctx, providerManagementAuthority(administrator, rollbackTime), rollbackRequest)
+	rollbackAuthority := externalAuthority
+	rollbackAuthority.RequestedAt = rollbackTime
+	rolledBack, err := service.Rollback(ctx, rollbackAuthority, rollbackRequest)
 	if err != nil || rolledBack.Candidate.State != providermanagement.StateDisabled || rolledBack.Binding == nil ||
 		rolledBack.Binding.ProviderID != localmanaged.AdapterName || rolledBack.Binding.Version != 2 {
 		t.Fatalf("rolled back=%+v error=%v", rolledBack, err)
@@ -227,13 +243,27 @@ func TestPostgresIdentityProviderManagementPersistence(t *testing.T) {
 		restoredRoute.ProviderID != localmanaged.AdapterName || restoredRoute.BindingVersion != rolledBack.Binding.Version {
 		t.Fatalf("restored route=%+v error=%v", restoredRoute, err)
 	}
-	if replay, err := service.Rollback(ctx, providerManagementAuthority(administrator, rollbackTime.Add(time.Second)), rollbackRequest); err != nil || !replay.Replayed {
+	rollbackAuthority.RequestedAt = rollbackTime.Add(time.Second)
+	if replay, err := service.Rollback(ctx, rollbackAuthority, rollbackRequest); err != nil || !replay.Replayed {
 		t.Fatalf("rollback replay=%+v error=%v", replay, err)
 	}
 	changedRollback := rollbackRequest
 	changedRollback.ExpectedPreviousProviderVersion++
-	if _, err := service.Rollback(ctx, providerManagementAuthority(administrator, rollbackTime.Add(2*time.Second)), changedRollback); !errors.Is(err, providermanagement.ErrConflict) {
+	if _, err := service.Rollback(ctx, rollbackAuthority, changedRollback); !errors.Is(err, providermanagement.ErrConflict) {
 		t.Fatalf("changed rollback replay error=%v", err)
+	}
+	// Simulate a corrupt binding as the database administrator, then restore it.
+	// The application must not silently route to a different local version.
+	if _, err := adminDB.ExecContext(ctx, `UPDATE web_identity_provider_bindings SET provider_version=999
+		WHERE organization_id=$1 AND access_plane='ADMINISTRATION'`, organizationID); err != nil {
+		t.Fatal(err)
+	}
+	if route, err := store.ResolveActiveProviderRoute(ctx, organizationID, identityprofile.PlaneAdministration); !errors.Is(err, providermanagement.ErrConflict) || route.ProviderID != "" {
+		t.Fatalf("mismatched installed version returned route=%+v error=%v", route, err)
+	}
+	if _, err := adminDB.ExecContext(ctx, `UPDATE web_identity_provider_bindings SET provider_version=$2
+		WHERE organization_id=$1 AND access_plane='ADMINISTRATION'`, organizationID, rolledBack.Binding.ProviderVersion); err != nil {
+		t.Fatal(err)
 	}
 
 	wrongTenant := policyAuthority
@@ -303,8 +333,12 @@ func TestPostgresIdentityProviderExternalMigration(t *testing.T) {
 	}
 
 	policy := webaccess.SessionPolicy{IdleTTL: 30 * time.Minute, AbsoluteTTL: 8 * time.Hour}
-	firstSession, firstKey := createExternalAdministratorSession(t, ctx, store, organizationID, first.Candidate.ProviderID,
+	firstSession, firstKey, firstOpaque := createExternalAdministratorSession(t, ctx, store, organizationID, first.Candidate.ProviderID,
 		"external-a-admin", firstEnableTime, policy)
+	if resolved, err := store.AuthorizeProviderRead(ctx, firstOpaque, now.Add(35*time.Second)); err != nil ||
+		resolved.Kind != providermanagement.AuthorityFederatedSession || resolved.ActorProviderID != first.Candidate.ProviderID {
+		t.Fatalf("federated browser authority=%+v error=%v", resolved, err)
+	}
 	firstAuthority := federatedProviderAuthority(organizationID, first.Candidate.ProviderID, firstSession.Subject, firstKey, 1, now.Add(40*time.Second))
 	secondRequest := providerManagementCreateRequest("external-b", "create-external-b")
 	second, err := service.Create(ctx, firstAuthority, secondRequest)
@@ -345,7 +379,7 @@ func TestPostgresIdentityProviderExternalMigration(t *testing.T) {
 		t.Fatalf("changed external migration replay error=%v", err)
 	}
 
-	secondSession, secondKey := createExternalAdministratorSession(t, ctx, store, organizationID, second.Candidate.ProviderID,
+	secondSession, secondKey, _ := createExternalAdministratorSession(t, ctx, store, organizationID, second.Candidate.ProviderID,
 		"external-b-admin", migrateTime, policy)
 	rollbackTime := migrateTime.Add(time.Minute)
 	rollbackAuthority := federatedProviderAuthority(organizationID, second.Candidate.ProviderID, secondSession.Subject, secondKey, 1, rollbackTime)
@@ -375,9 +409,9 @@ func TestPostgresIdentityProviderExternalMigration(t *testing.T) {
 }
 
 func createExternalAdministratorSession(t *testing.T, ctx context.Context, store *Store, organizationID, providerID,
-	subject string, at time.Time, policy webaccess.SessionPolicy) (webaccess.SessionRecord, webaccess.CorrelationDigest) {
+	subject string, at time.Time, policy webaccess.SessionPolicy) (webaccess.SessionRecord, webaccess.CorrelationDigest, webaccess.OpaqueValue) {
 	t.Helper()
-	_, key, _ := webaccess.IssueCorrelation(webaccess.PurposeSession)
+	opaque, key, _ := webaccess.IssueCorrelation(webaccess.PurposeSession)
 	_, csrf, _ := webaccess.IssueCorrelation(webaccess.PurposeCSRF)
 	record := webaccess.SessionRecord{SchemaVersion: webaccess.SessionSchemaVersion, Key: key, CSRF: csrf,
 		OrganizationID: organizationID, Subject: subject, ProviderID: providerID,
@@ -387,7 +421,7 @@ func createExternalAdministratorSession(t *testing.T, ctx context.Context, store
 	if err := store.Create(ctx, webaccess.CreateRequest{RequestID: "session-" + providerID, Record: record}, policy); err != nil {
 		t.Fatal(err)
 	}
-	return record, key
+	return record, key, opaque
 }
 
 func assertPartialProviderTestCannotCommit(t *testing.T, ctx context.Context, appDB *sql.DB,
