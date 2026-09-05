@@ -1,5 +1,7 @@
 # Changelog
 
+- Reconciled the tabbed architecture's stale dashboard, administration, provider-lifecycle, collector and custody labels with the built/evaluation/production distinctions in STATUS. Preserved all four tabs and native/imported data flows, and added governance assertions against the obsolete wording. PR #34 was closed as superseded by the maintained document; its branch/history were retained. No runtime behavior changed.
+
 - Built B3D2 guarded private provider mutations (ADR 0173): exact current-grant/custody and versioned policy validation, optional policy-driven assurance/approval, purpose-bound one-use confirmations, migrations 066/067 for atomic execution/result receipts and bounded current-session retries, private create/test/enable/rollback routes, and local TLS/PostgreSQL adversarial tests. No UI, shipped listener or production source adapter is included.
 
 - Repaired migration-065 upgrades with existing external rollback targets (ADR 0172). Backfill precedes the constraint and deferred integrity checks complete before further DDL. An exact old/new checksum compatibility pair preserves successful historical deployments; unknown changes still fail. Added an isolated disposable-database regression to `make postgres-test`. B3D2 browser writes remain unfinished.

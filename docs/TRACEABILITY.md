@@ -1,5 +1,7 @@
 # Architecture and delivery traceability
 
+Architecture-label cleanup: the maintained four-tab production diagram now distinguishes the locally qualified dashboard/admin shell and built provider workflow from B3D3 screens and B4 production adapters. Collector execution and Vault foundations no longer appear wholly unbuilt. `TestTabbedProductionArchitectureContract` requires the corrected descriptions and rejects the obsolete labels. Native/imported flows and versioned V137 remain unchanged; this is documentation synchronization, not new qualification.
+
 Migration upgrade correction: ADR 0172 → `migrations/065_external_provider_transition.sql`, `migrationChecksumMatches` → exact-pair unit denial tests and isolated `TestPostgresProviderMigration065Upgrade` → locally tested upgrade/backfill; no browser-write completion or live-provider qualification.
 
 The [provider mutation review](PROVIDER_MUTATION_REVIEW.md) qualifies earlier raw-backend completion entries. B3D2 now adds the guarded private operation boundary, mandatory validated group/custody/policy sources, one-use confirmations and exact current-session receipts. Local TLS/PostgreSQL uses evaluation-only sources, not production adapters. Private read TLS/Host regressions remain covered separately.

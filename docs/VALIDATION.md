@@ -1,5 +1,11 @@
 # Validation Record
 
+## Architecture-label synchronization — 2026-09-04
+
+PR #34 was closed as superseded, with its branch retained. Corrected the maintained tabbed diagram's dashboard/admin-shell, provider-lifecycle, collector-execution and Vault/KMS qualification descriptions; reconciled the STATUS architecture-gap summary. All four tabs, their interaction code, native/imported data flows and versioned V137 snapshot are unchanged. No runtime, schema, authentication policy or deployment behavior changed.
+
+Passed: `make test-governance`, `make test-local`, `make test-platform-builds`, `go vet ./...`, `go mod tidy -diff` and `git diff --check`. Governance assertions now require the corrected descriptions/partial styling and reject obsolete claims. Cross-builds are not runtime qualification. No new PostgreSQL/live-provider tests or production qualification were needed or claimed for this documentation-only correction; visual browser interaction was not requalified.
+
 ## B3D2 guarded private provider workflow — 2026-09-04
 
 ADR 0173 and migrations 066/067 implement the no-listener confirm/execute flow. Local TLS/PostgreSQL uses evaluation-only grant, custody, policy and provider-test sources; no production source adapter, shipped listener or UI is claimed.

@@ -1,5 +1,7 @@
 # Development TODOs
 
+- [x] Close superseded architecture PR #34 without deleting its history and reconcile stale tabbed-diagram labels with the merged B3D2 baseline. This is documentation cleanup; B3D3 remains the next implementation slice.
+
 This is the maintained execution queue. `BACKLOG.md` contains the longer product backlog; this file records the intended build order and acceptance gates.
 
 The discussions on enterprise policy management, cryptographic stores, standard-format interoperability, complete product crypto agility, and organization frontend/dashboard delivery are retained as stable backlog items `PQC-026` through `PQC-050`. They are planned work, not the current execution edge, and must not be marked complete through a contract, mock, or partial adapter alone.

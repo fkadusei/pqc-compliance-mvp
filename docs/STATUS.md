@@ -156,7 +156,7 @@ This file is the canonical plain-language status summary. See [Project charter](
 
 ## Active architecture gap
 
-Continuous discovery and the evaluation OIDC/BFF dashboard remain locally qualified. Managed-local installation/bootstrap is distinct from optional later providers. The shared provider domain, forced-RLS persistence and atomic managed-local-to-external binding/rollback foundation are built. External-to-external migration, runtime route consumption, private UI and automation adapters, production ceremonies/sessions, deployable broker/listeners, approved custody, signed metadata rollover, live providers, step-up and break glass remain open.
+Continuous discovery and the evaluation OIDC/BFF dashboard remain locally qualified. Managed-local installation/bootstrap is distinct from optional later providers. Provider lifecycle persistence, managed-local-to-external and external-to-external transitions, route resolution and guarded private mutation handlers are built. B3D3 provider-administration screens and separate automation remain next; production route/session composition, ceremonies, approved source/custody adapters, released listeners, metadata rollover, live qualification and emergency access remain open.
 
 ## Next three development slices
 
