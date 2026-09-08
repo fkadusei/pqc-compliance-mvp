@@ -1,5 +1,7 @@
 # PQCScan operator guide
 
+The direct LDAP/AD provider is currently a cloud-free contract. Do not configure it as an active login route yet. A future adapter must resolve `trust:` and `custody:` references through approved deployment custody, validate the exact FQDN and TLS 1.2-or-newer, and prove AD channel binding. Monitor/throttle before bind without logging usernames. OpenLDAP, Samba and Windows Server qualification remain separate steps.
+
 The provider lab now covers USER enablement and rollback (ADR 0180), revokes a representative user session and keeps its administrator session active. Manual mode leaves a TESTED candidate for inspection; use the User dashboard access plane. Live ADMIN federation handoff is not supplied by this lab. Policy approval/custody sources and released private listeners remain required before production.
 
 The dedicated [provider-testing lab](../LOCAL_PROVIDER_TEST_LAB.md) creates and removes its own loopback PostgreSQL container and does not source `.env`. `--manual` keeps the already-verified UI available for 15 minutes; Ctrl-C stops it. Use its fixture accounts only. The normal local-web launcher and database are unchanged. Production CA/custody, customer IdPs and live HA/outage evidence remain separate.

@@ -9,7 +9,7 @@
 <style>:root{color-scheme:light dark;background:light-dark(rgb(255 255 255), rgb(24 24 24))}html,body{margin:0}body{box-sizing:border-box;padding:1rem;background:inherit}iframe{display:block;width:100%;height:calc(100vh - 2rem);margin:0 auto;border:0}</style>
 </head>
 <body>
-<aside aria-label="Implementation qualification notice" style="padding:1rem;border:2px solid #b7791f;margin-bottom:1rem">B3D3 baseline create/test/enable/rollback UI is built (ADR 0180). The real Chrome/PostgreSQL lab qualifies user-plane activation, exact rollback, selective session revocation and retained administrator access. Next: LDAP and Active Directory provider foundation. Production federation/custody/listeners and approval acquisition remain separate. <a href="LOCAL_PROVIDER_TEST_LAB.md">Manual lab guide</a> · <a href="STATUS.md">Current written status</a> · <a href="CURRENT_ARCHITECTURE_V140.html">Historical V140 snapshot and legend</a>. Amber indicates local/evaluation qualification, not cryptographic posture.</aside>
+<aside aria-label="Implementation qualification notice" style="padding:1rem;border:2px solid #b7791f;margin-bottom:1rem">PQC-043C2C now has a provider-neutral direct LDAP/Active Directory contract with cloud-free adversarial tests (ADR 0181). It requires encrypted LDAP, stable directory IDs, bounded lookup, pre-bind admission and AD channel binding. No wire adapter or login route exists yet. Next: disposable OpenLDAP LDAPS/StartTLS adapter and container qualification. <a href="DIRECTORY_IDENTITY.md">Directory identity guide</a> · <a href="STATUS.md">Current written status</a> · <a href="CURRENT_ARCHITECTURE_V140.html">Historical V140 snapshot and legend</a>. Amber indicates local/evaluation qualification, not cryptographic posture.</aside>
 <iframe sandbox="allow-scripts" referrerpolicy="no-referrer" title="PQCScan Production Architecture — Current" srcdoc="&lt;!doctype html&gt;
 &lt;html lang=&quot;en&quot;&gt;
 &lt;head&gt;
@@ -1309,7 +1309,7 @@ html&gt;body{padding:0}&lt;/style&gt;
   &lt;section class=&quot;pqc-panel&quot; id=&quot;pqc-overview&quot; role=&quot;tabpanel&quot; aria-labelledby=&quot;pqc-tab-overview&quot;&gt;
     &lt;div class=&quot;pqc-current-banner&quot;&gt;
       &lt;strong&gt;Current boundary&lt;/strong&gt;
-      &lt;span&gt;PQCScan retains the shared imported-key AWS KMS GitHub App RS256 adapter. B3D2 provides guarded private provider mutations. B3D3 now reads exact binding state and reviews/creates inactive candidates through a separate synthetic UI. The authenticated lab locally qualifies real OIDC testing plus user-plane Enable/Rollback and selective session revocation. LDAP/AD foundations are next. Automation and production federation/custody/listeners remain open.&lt;/span&gt;
+      &lt;span&gt;PQCScan retains the shared imported-key AWS KMS GitHub App RS256 adapter. B3D3 baseline provider administration is locally qualified for the evaluation scope. PQC-043C2C adds a cloud-free direct LDAP/AD domain boundary with exact TLS/trust, escaped lookup, stable IDs, AD channel binding and no fallback. The OpenLDAP wire adapter is next. Automation and production federation/custody/listeners remain open.&lt;/span&gt;
     &lt;/div&gt;
 
     &lt;div class=&quot;pqc-layer&quot;&gt;
@@ -1327,7 +1327,7 @@ html&gt;body{padding:0}&lt;/style&gt;
     &lt;div class=&quot;pqc-layer control&quot;&gt;
       &lt;div class=&quot;pqc-layer-title&quot;&gt;&lt;span&gt;Control plane trust boundary&lt;/span&gt;&lt;small&gt;Tenant authority and durable governance&lt;/small&gt;&lt;/div&gt;
       &lt;div class=&quot;pqc-grid six&quot;&gt;
-        &lt;div class=&quot;pqc-node partial&quot;&gt;&lt;strong&gt;Identity and access&lt;/strong&gt;&lt;span&gt;Managed-local installation, provider lifecycle persistence and guarded private handlers are built; disposable OIDC/SAML tests exist; production sources/listeners and LDAP/AD remain&lt;/span&gt;&lt;/div&gt;
+        &lt;div class=&quot;pqc-node partial&quot;&gt;&lt;strong&gt;Identity and access&lt;/strong&gt;&lt;span&gt;Managed-local installation and provider administration are built; disposable OIDC/SAML paths exist; direct LDAP/AD contract and fake transport tests are built; wire adapters and production sources/listeners remain&lt;/span&gt;&lt;/div&gt;
         &lt;div class=&quot;pqc-node built&quot;&gt;&lt;strong&gt;Control-plane API&lt;/strong&gt;&lt;span&gt;Tenant, role, schema and request validation&lt;/span&gt;&lt;/div&gt;
         &lt;div class=&quot;pqc-node built&quot;&gt;&lt;strong&gt;Asset catalog&lt;/strong&gt;&lt;span&gt;Owners, attributes and typed relationships&lt;/span&gt;&lt;/div&gt;
         &lt;div class=&quot;pqc-node partial&quot;&gt;&lt;strong&gt;Policy management&lt;/strong&gt;&lt;span&gt;NIST baseline active; exact organization profile binds through asset dispatch config, while composition and signed distribution remain pending&lt;/span&gt;&lt;/div&gt;
@@ -1483,7 +1483,7 @@ html&gt;body{padding:0}&lt;/style&gt;
           &lt;li&gt;Add full findings/CBOM context while retaining pagination, authority separation and data minimization&lt;/li&gt;
           &lt;li&gt;Role-aware administration shell and governed health are built; broader administrative domains and production composition remain&lt;/li&gt;
           &lt;li&gt;Defer sponsored administrative-agent identity/delegation until human identity, MFA, approval and domain administration mature&lt;/li&gt;
-          &lt;li&gt;Provider lifecycle persistence, guarded private mutations, exact binding-state reads and Create Candidate UI are built; Test/Enable/Rollback UI is locally qualified for the evaluation scope. Next are LDAP/AD foundations and production composition, separate automation, approved sources/listeners, metadata/key rollover and recovery qualification&lt;/li&gt;
+          &lt;li&gt;Provider administration is locally qualified for the evaluation scope; direct LDAP/AD contract is built. Next are the OpenLDAP wire adapter/container gate, Samba/Windows compatibility and production composition, separate automation, approved sources/listeners, metadata/key rollover and recovery qualification&lt;/li&gt;
           &lt;li&gt;Build PQC-047C verified owner-directory and separate audited notification handoff after authentication and administration foundations&lt;/li&gt;
           &lt;li&gt;Complete PQC-041 algorithm-labelled enrollment migration, successor workload certificate/transport profiles, and operational cryptographic activation/deprecation qualification&lt;/li&gt;
           &lt;li&gt;Qualify and distribute the production signature-policy controller&lt;/li&gt;

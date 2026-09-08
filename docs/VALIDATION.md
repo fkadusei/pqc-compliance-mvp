@@ -1,5 +1,16 @@
 # Validation Record
 
+## PQC-043C2C direct LDAP/Active Directory provider contract — 2026-09-08
+
+ADR 0181 adds the provider-neutral direct directory schema/service and crypto-agility profile. This is **built and cloud-free tested**, not a wire adapter or production-qualified directory login.
+
+- Passed: `make test-directory-identity` with the race detector. Positive LDAP and AD tests prove mandatory pre-bind admission, exact single-endpoint connection, TLS/security checks between operations, separate service/user AD channel-binding evidence, service/search/user bind order, successful close, stable identity/group projection and defensive copies.
+- Passed: strict configuration parsing and adversarial tests for unknown/duplicate/case-aliased/trailing/oversized JSON; profile/kind/plane substitution; plaintext/mismatched/IP/userinfo/implicit-port endpoints; secret-shaped trust/custody input; unsafe DN/filter attributes; stable-ID/group-strategy substitution; group/timeout bounds; empty/destroyed password; cancellation; missing/duplicate/disabled/malformed users; TLS/integrity/name/trust downgrade; bind/search/close errors; generic error canaries; connection cleanup and no fallback.
+- Passed: RFC 4515 filter and conservative DN fuzz gates. `FuzzFilterEscaping` completed 292,224 executions and `FuzzDistinguishedNameValidation` completed 46,477 without unsafe acceptance or crash. Configuration filters are constructed rather than templated, have size limit two, and prohibit referrals.
+- Security review corrected three issues before completion: channel binding is now separate evidence for the AD service and user binds; SIDs reject leading-zero/out-of-range aliases; and results bind exact configuration version plus access plane. Escaped control-byte DNs also close. The finalized local diff scan reports zero reportable findings after complete review of all ten changed source files and every applicable security surface: configuration parsing, filter/DN construction, password lifetime, bind/transport order, stable identity/group projection, failure cleanup, and crypto-governance registration.
+- Passed: full `make test-local` including 48 frontend tests with one opt-in test skipped, generated contract/type/boundary checks, both frontend builds, Storybook and zero production npm audit findings; `make test-platform-builds` for Windows AMD64/ARM64; `go vet ./...`; `go mod tidy -diff`; `make build`; `make test-governance`; and `git diff --check`.
+- Not run or claimed: PostgreSQL migration tests, browser login, OpenLDAP/Samba/Windows Server, live TLS/certificate rotation, connection pooling, timing equalization, binary AD identifier conversion, nested groups, HA/outage, service-credential rotation, or production qualification. This slice changes no schema or persistence. The next labeled slice is **PQC-043C2C — Disposable OpenLDAP LDAPS/StartTLS adapter and container qualification**.
+
 ## B3D3 baseline enable/rollback UI completion — 2026-09-07
 
 ADR 0180 adds guarded transition review/confirmation and completes the baseline provider UI. Production federation/custody, approval acquisition and broader browser qualification remain separate; next is **PQC-043C2C — LDAP and Active Directory provider foundation**.
