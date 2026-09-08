@@ -1,6 +1,6 @@
 # Roadmap
 
-PQC-043C2C now has a provider-neutral LDAP/Active Directory contract and a locally qualified generic OpenLDAP LDAPS/StartTLS adapter/container gate (ADRs 0181/0182). Next: a pinned Samba AD-compatible binary objectGUID/SID/direct-and-nested-group gate without claiming Microsoft AD equivalence. Windows Server AD DS and approved production directories follow.
+PQC-043C2C now has the provider-neutral directory contract, locally qualified generic OpenLDAP adapter and a real LDAP inactive-candidate option in the private administration UI/domain/PostgreSQL workflow (ADRs 0181-0183). Next: the private memory-only LDAP credential-test ceremony and minimized proof/audit. Samba AD-compatible binary IDs/groups follow; Windows Server AD DS and approved production directories remain later qualification.
 
 Baseline provider administration UI is built and locally qualified (ADR 0180). **Current: PQC-043C2C — LDAP and Active Directory provider implementation.** Separate private automation (B3D4), production federation/custody/listeners (B4), and broader browser/rapid-operation UX (PQC-049B) remain open.
 

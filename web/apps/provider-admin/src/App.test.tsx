@@ -100,3 +100,29 @@ it("reviews and creates only an inactive synthetic candidate", async () => {
   expect(await screen.findByRole("status")).toHaveTextContent("was created as an inactive DRAFT candidate");
   expect(await screen.findByRole("button", { name: /New enterprise identity/ })).toHaveTextContent("DRAFT");
 });
+
+it("offers LDAP configuration while keeping Active Directory unavailable", async () => {
+  render(<ProviderAdminApp repository={createPreviewRepository()} />);
+  const addProvider = await screen.findByRole("button", { name: "Add provider candidate" });
+  await waitFor(() => expect(addProvider).toBeEnabled());
+  fireEvent.click(addProvider);
+  const protocol = screen.getByLabelText("Protocol");
+  expect(screen.getByRole("option", { name: /Active Directory/ })).toBeDisabled();
+  fireEvent.change(protocol, { target: { value: "ldap_v1" } });
+  await screen.findByLabelText(/^Directory endpoint/);
+  expect(screen.queryByLabelText("Issuer or broker authority URL")).not.toBeInTheDocument();
+  expect(screen.getByText(/bind password never enters this form/i)).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("Display name"), { target: { value: "New corporate LDAP" } });
+  fireEvent.change(screen.getByLabelText(/^Provider ID/), { target: { value: "new-corporate-ldap" } });
+  fireEvent.change(screen.getByLabelText(/^Directory endpoint/), { target: { value: "ldaps://ldap.example.test:636" } });
+  fireEvent.change(screen.getByLabelText("Certificate server name"), { target: { value: "ldap.example.test" } });
+  fireEvent.change(screen.getByLabelText("Base DN"), { target: { value: "dc=example,dc=test" } });
+  fireEvent.change(screen.getByLabelText(/^Stable LDAP group entryUUID/), { target: { value: "550e8400-e29b-41d4-a716-446655440000" } });
+  fireEvent.change(screen.getByLabelText(/^Public trust reference/), { target: { value: "trust:new-ldap:v1" } });
+  fireEvent.change(screen.getByLabelText(/^Service credential custody reference/), { target: { value: "custody:new-ldap:v1" } });
+  fireEvent.click(screen.getByRole("button", { name: "Review candidate" }));
+  const review = await screen.findByRole("region", { name: "Create candidate confirmation" });
+  expect(review).toHaveTextContent("ldaps://ldap.example.test:636");
+  fireEvent.click(screen.getByRole("button", { name: "Create inactive candidate" }));
+  expect(await screen.findByRole("button", { name: /New corporate LDAP/ })).toHaveTextContent("DRAFT");
+});

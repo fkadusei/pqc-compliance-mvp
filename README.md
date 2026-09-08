@@ -1,6 +1,6 @@
 # PQC Compliance MVP
 
-PQC-043C2C now includes a provider-neutral direct LDAP/Active Directory contract plus a locally qualified generic LDAP wire adapter (ADRs 0181/0182). `make test-openldap-directory` runs a digest-pinned OpenLDAP 2.6.10 server and exact cross-built client on an internal-only disposable Docker bridge, with no published port or external egress. It is evaluation-only; next is Samba AD-compatible behavior, then real Windows Server AD DS qualification. See [Directory identity](docs/DIRECTORY_IDENTITY.md).
+PQC-043C2C now includes the provider-neutral directory contract, locally qualified generic OpenLDAP wire adapter, and a real LDAP inactive-candidate option in the private administration UI/domain/PostgreSQL workflow (ADRs 0181-0183). Active Directory is visible but disabled. LDAP credential testing, enablement/login, Samba AD compatibility and Windows/customer qualification remain separate next steps. `make test-openldap-directory` retains the no-egress adapter gate; see [Directory identity](docs/DIRECTORY_IDENTITY.md).
 
 B3D3 baseline provider administration now includes create/test/enable/rollback controls and a [disposable authenticated lab](docs/LOCAL_PROVIDER_TEST_LAB.md) joining the private UI, OIDC and PostgreSQL. LDAP/Active Directory provider foundations are next. The [synthetic preview](docs/PROVIDER_ADMIN_UI.md) is separate, and [Current Architecture V140](docs/CURRENT_ARCHITECTURE_V140.html) remains historical.
 

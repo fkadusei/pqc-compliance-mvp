@@ -462,8 +462,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-043C2C` in progress: generic LDAP wire adapter",
-		"**Immediate next slice:** `PQC-043C2C` — Samba AD-compatible",
+		"**Current development edge:** `PQC-043C2C` in progress: LDAP inactive-candidate configuration",
+		"**Immediate next slice:** `PQC-043C2C` — private memory-only LDAP credential test",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
@@ -490,7 +490,7 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 		"Continuous-discovery HMAC ingress, immutable observations/intents, governed dispatch, bounded recovery, and duplicate suppression",
 		"Authenticated GitHub repository collector runner",
 		"Split Kubernetes and OpenShift-compatible Helm charts",
-		"PQC-043C2C now includes the direct LDAP/AD domain boundary and locally qualified generic OpenLDAP",
+		"PQC-043C2C adds the direct directory boundary, generic OpenLDAP adapter and real LDAP DRAFT configuration",
 	)
 }
 
@@ -517,7 +517,7 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"Native scan flow",
 		"Imported evidence flow",
 		"Current status",
-		"PQC-043C2C now includes the direct LDAP/AD domain boundary and locally qualified generic OpenLDAP",
+		"PQC-043C2C adds the direct directory boundary, generic OpenLDAP adapter and real LDAP DRAFT configuration",
 		"A provider event is not job authority.",
 		"Authenticated single-cycle discovery controller with tenant/digest verification",
 		"Split strict-schema charts built; live platform qualification remains",
@@ -531,8 +531,8 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"PQC-043C1A/B/C1/C2/C3 and ADRs 0114–0119 locally qualify evaluation activation/login/password/recovery plus peer-admin",
 		"ADR 0117 and the Administration UX Task Catalog define stable task/risk/approval contracts",
 		"Role-aware administration shell and governed health are built",
-		"Provider administration is locally qualified for the evaluation scope; direct LDAP/AD contract and generic OpenLDAP wire gate are built",
-		"direct LDAP/AD contract plus generic OpenLDAP wire path are locally qualified",
+		"Provider administration is locally qualified for the evaluation scope; LDAP DRAFT creation is built with Active Directory disabled",
+		"LDAP contract/wire plus inactive candidate configuration are built/local",
 		"React dashboard and role-aware administration shell are locally qualified",
 		"Vault webhook resolver and local PKI/CSI qualification are built",
 		"class=&quot;pqc-node partial&quot;&gt;&lt;strong&gt;Web dashboard",
@@ -1737,7 +1737,7 @@ func TestFederatedIdentityProofGovernance(t *testing.T) {
 		readFile(t, root, "internal/storage/postgres/provider_management.go")
 	requireText(t, "provider Create Candidate UI", providerCreateUI,
 		"CreateProviderForm", "prepareCreate", "crypto.randomUUID", "Review candidate",
-		"Create inactive candidate", "No credential field", "confirmation value stays in memory",
+		"Create inactive candidate", "No credential body field", "confirmation value stays in memory",
 		"state !== \"DRAFT\"", "status === 503")
 	requireText(t, "provider reference quarantine", referenceMigration,
 		"reference_status", "GENERATED ALWAYS AS", "QUARANTINED", "NOT VALID",
@@ -1814,6 +1814,41 @@ func TestDirectoryIdentityFoundationGovernance(t *testing.T) {
 		"go test ./internal/identityprovider/directory -run '^$' -fuzz FuzzTrustBundleParsing -fuzztime 30s")
 	requireText(t, "directory dependency production block", wireADR+docs+todos,
 		"MD4", "production qualification", "replace/strip", "go-ldap")
+}
+
+func TestPrivateLDAPProviderCandidateGovernance(t *testing.T) {
+	root := repositoryRoot(t)
+	contract := readFile(t, root, "internal/providermanagement/contract.go")
+	persistence := readFile(t, root, "internal/storage/postgres/provider_management.go")
+	migration071 := readFile(t, root, "internal/storage/postgres/migrations/071_ldap_provider_candidates.sql")
+	migration072 := readFile(t, root, "internal/storage/postgres/migrations/072_directory_provider_schema_version.sql")
+	openAPI := readFile(t, root, "docs/openapi/provider-admin.openapi.json")
+	form := readFile(t, root, "web/apps/provider-admin/src/CreateProviderForm.tsx")
+	client := readFile(t, root, "web/apps/provider-admin/src/api.ts")
+	testControl := readFile(t, root, "web/apps/provider-admin/src/TestProviderButton.tsx")
+	webPackage := readFile(t, root, "web/package.json")
+	webLock := readFile(t, root, "web/package-lock.json")
+	adr := readFile(t, root, "docs/adr/0183-private-directory-provider-candidate-ui.md")
+	status := readFile(t, root, "docs/STATUS.md")
+	requireText(t, "LDAP candidate domain", contract,
+		"DirectoryConfiguration", "directoryidentity.SchemaVersion", "IdentityLDAP",
+		"CredentialReference == \"\"", "ValidateStableIdentifier", "IdentityProfile != identityprofile.IdentityLDAP")
+	requireText(t, "LDAP candidate persistence", persistence+migration071+migration072,
+		"directory_schema_version", "directory_endpoint", "directory_transport_mode", "directory_tls_profile",
+		"directory_stable_id_kind", "web_identity_provider_candidates")
+	requireText(t, "LDAP candidate database closure", migration071+migration072,
+		"web_identity_provider_candidates_profile_shape_check", "identity_profile='ldap_v1'",
+		"directory_schema_version='1.0.0'", "Active Directory remains unavailable")
+	requireText(t, "LDAP candidate private UI", openAPI+form+client+testControl,
+		"DirectoryConfiguration", "ldap_v1", "LDAP over LDAPS / StartTLS",
+		"Active Directory — adapter qualification pending", "disabled", "No credential body field",
+		"credential_reference", "directory-tls-server-auth-v1", "LDAP test flow pending")
+	forbidText(t, "LDAP candidate credential bodies", contract+persistence+migration071+migration072+openAPI,
+		"bind_password", "user_password", "password_body", "private_key_body")
+	requireText(t, "LDAP candidate status", adr+status,
+		"inactive-candidate", "migrations 071/072", "Active Directory", "memory-only LDAP credential test")
+	requireText(t, "patched OpenAPI YAML parser", webPackage+webLock,
+		`"js-yaml": "4.3.2"`, `"node_modules/js-yaml"`, `"version": "4.3.2"`)
 }
 
 func TestProductionLocalPrivateRouteContract(t *testing.T) {

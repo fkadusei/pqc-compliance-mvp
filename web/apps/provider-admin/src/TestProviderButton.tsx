@@ -7,8 +7,9 @@ export function TestProviderButton({ candidate, repository }: { readonly candida
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => () => request.current?.abort(), [repository, candidate]);
+  const directory = candidate.configuration.identity_profile === "ldap_v1";
   async function start() {
-    if (busy || repository.startTest === undefined) return;
+    if (busy || directory || repository.startTest === undefined) return;
     const controller = new AbortController(); request.current = controller; setBusy(true); setError("");
     try {
       const destination = await repository.startTest(candidate, controller.signal);
@@ -21,8 +22,8 @@ export function TestProviderButton({ candidate, repository }: { readonly candida
     }
   }
   return <section aria-label="Test identity provider">
-    <ActionButton isDisabled={busy || repository.startTest === undefined || !["DRAFT", "STAGED", "TESTED"].includes(candidate.state)} onPress={() => { void start(); }}>{busy ? "Starting sign-in…" : "Test Provider"}</ActionButton>
-    <p>{repository.mode === "fixture" ? "Provider testing requires the authenticated local environment. This preview does not simulate successful authentication." : "You will sign in through this provider. A successful test leaves it inactive."}</p>
+    <ActionButton isDisabled={busy || directory || repository.startTest === undefined || !["DRAFT", "STAGED", "TESTED"].includes(candidate.state)} onPress={() => { void start(); }}>{busy ? "Starting sign-in…" : directory ? "LDAP test flow pending" : "Test Provider"}</ActionButton>
+    <p>{directory ? "The LDAP candidate is safely stored but cannot be tested or enabled until the private password ceremony is connected to the qualified adapter." : repository.mode === "fixture" ? "Provider testing requires the authenticated local environment. This preview does not simulate successful authentication." : "You will sign in through this provider. A successful test leaves it inactive."}</p>
     {error !== "" && <p role="alert">{error}</p>}
   </section>;
 }

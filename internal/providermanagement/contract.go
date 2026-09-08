@@ -21,6 +21,7 @@ import (
 
 	"github.com/example/pqcscan/internal/contentdigest"
 	"github.com/example/pqcscan/internal/identityprofile"
+	directoryidentity "github.com/example/pqcscan/internal/identityprovider/directory"
 	"github.com/example/pqcscan/internal/webaccess"
 )
 
@@ -123,32 +124,74 @@ type Configuration struct {
 	IdentityProfile      identityprofile.PrimaryIdentityProfile `json:"identity_profile"`
 	MFA                  identityprofile.MFAProfile             `json:"mfa_profile"`
 	Assurance            identityprofile.AssurancePolicy        `json:"assurance_policy"`
-	AuthorityURL         string                                 `json:"authority_url"`
-	RelyingPartyID       string                                 `json:"relying_party_id"`
-	CallbackURL          string                                 `json:"callback_url"`
+	AuthorityURL         string                                 `json:"authority_url,omitempty"`
+	RelyingPartyID       string                                 `json:"relying_party_id,omitempty"`
+	CallbackURL          string                                 `json:"callback_url,omitempty"`
 	MetadataURL          string                                 `json:"metadata_url,omitempty"`
-	GroupClaim           string                                 `json:"group_claim"`
+	GroupClaim           string                                 `json:"group_claim,omitempty"`
 	ExternalGroupID      string                                 `json:"external_group_id"`
-	RequiredACR          string                                 `json:"required_acr"`
-	RequiredAMR          []string                               `json:"required_amr"`
-	MaximumAuthAgeSecs   uint32                                 `json:"maximum_authentication_age_seconds"`
+	RequiredACR          string                                 `json:"required_acr,omitempty"`
+	RequiredAMR          []string                               `json:"required_amr,omitempty"`
+	MaximumAuthAgeSecs   uint32                                 `json:"maximum_authentication_age_seconds,omitempty"`
 	PublicTrustReference string                                 `json:"public_trust_reference"`
 	CredentialReference  string                                 `json:"credential_reference,omitempty"`
+	Directory            *DirectoryConfiguration                `json:"directory,omitempty"`
+}
+
+// DirectoryConfiguration contains public directory protocol metadata only.
+// Service/user passwords, CA bodies and private material are deliberately absent.
+type DirectoryConfiguration struct {
+	SchemaVersion           string                          `json:"schema_version"`
+	Endpoint                string                          `json:"endpoint"`
+	Transport               directoryidentity.TransportMode `json:"transport_mode"`
+	TLSProfile              string                          `json:"tls_profile"`
+	ServerName              string                          `json:"server_name"`
+	BaseDN                  string                          `json:"base_dn"`
+	LoginAttribute          string                          `json:"login_attribute"`
+	UserObjectClass         string                          `json:"user_object_class"`
+	StableIDAttribute       string                          `json:"stable_id_attribute"`
+	StableIDKind            directoryidentity.StableIDKind  `json:"stable_id_kind"`
+	GroupStrategy           directoryidentity.GroupStrategy `json:"group_strategy"`
+	MaximumGroups           uint16                          `json:"maximum_groups"`
+	OperationTimeoutSeconds uint8                           `json:"operation_timeout_seconds"`
 }
 
 func ValidateConfiguration(configuration Configuration) error {
-	if configuration.IdentityProfile != identityprofile.IdentityOIDC &&
-		configuration.IdentityProfile != identityprofile.IdentitySAMLBrokered {
+	if identityprofile.ValidateProductionProviderProfile(configuration.IdentityProfile, configuration.MFA, configuration.Assurance) != nil ||
+		!boundedText(configuration.ExternalGroupID, 1, 512) || !publicTrustReferencePattern.MatchString(configuration.PublicTrustReference) ||
+		(configuration.CredentialReference != "" && !credentialReferencePattern.MatchString(configuration.CredentialReference)) {
 		return ErrInvalidContract
 	}
-	if identityprofile.ValidateProductionProviderProfile(configuration.IdentityProfile, configuration.MFA, configuration.Assurance) != nil ||
-		!validHTTPSURL(configuration.AuthorityURL) || !boundedText(configuration.RelyingPartyID, 1, 256) ||
-		!validHTTPSURL(configuration.CallbackURL) || (configuration.MetadataURL != "" && !validHTTPSURL(configuration.MetadataURL)) ||
-		!claimPattern.MatchString(configuration.GroupClaim) || !boundedText(configuration.ExternalGroupID, 1, 512) ||
-		!boundedText(configuration.RequiredACR, 1, 256) || !canonicalStrings(configuration.RequiredAMR, 1, MaximumAMR, 128) ||
-		configuration.MaximumAuthAgeSecs < 60 || configuration.MaximumAuthAgeSecs > uint32(MaximumTestProofAge/time.Second) ||
-		!publicTrustReferencePattern.MatchString(configuration.PublicTrustReference) ||
-		(configuration.CredentialReference != "" && !credentialReferencePattern.MatchString(configuration.CredentialReference)) {
+	if isFederatedProfile(configuration.IdentityProfile) {
+		if configuration.Directory != nil || !validHTTPSURL(configuration.AuthorityURL) ||
+			!boundedText(configuration.RelyingPartyID, 1, 256) || !validHTTPSURL(configuration.CallbackURL) ||
+			(configuration.MetadataURL != "" && !validHTTPSURL(configuration.MetadataURL)) ||
+			!claimPattern.MatchString(configuration.GroupClaim) || !boundedText(configuration.RequiredACR, 1, 256) ||
+			!canonicalStrings(configuration.RequiredAMR, 1, MaximumAMR, 128) || configuration.MaximumAuthAgeSecs < 60 ||
+			configuration.MaximumAuthAgeSecs > uint32(MaximumTestProofAge/time.Second) {
+			return ErrInvalidContract
+		}
+		return nil
+	}
+	if configuration.IdentityProfile != identityprofile.IdentityLDAP || configuration.Directory == nil || configuration.MFA != identityprofile.MFANone ||
+		configuration.Assurance != identityprofile.AssuranceBaseline || configuration.AuthorityURL != "" || configuration.RelyingPartyID != "" ||
+		configuration.CallbackURL != "" || configuration.MetadataURL != "" || configuration.GroupClaim != "" || configuration.RequiredACR != "" ||
+		len(configuration.RequiredAMR) != 0 || configuration.MaximumAuthAgeSecs != 0 || configuration.CredentialReference == "" {
+		return ErrInvalidContract
+	}
+	settings := configuration.Directory
+	if settings.SchemaVersion != directoryidentity.SchemaVersion ||
+		directoryidentity.ValidateStableIdentifier(directoryidentity.StableEntryUUID, configuration.ExternalGroupID) != nil ||
+		directoryidentity.ValidateConfiguration(directoryidentity.Configuration{SchemaVersion: directoryidentity.SchemaVersion,
+			OrganizationID: "org-validation", ProviderID: "provider-validation", ConfigurationVersion: 1,
+			Profile: configuration.IdentityProfile, Plane: identityprofile.PlaneUser, Kind: directoryidentity.KindLDAP,
+			Endpoint: settings.Endpoint, Transport: settings.Transport, TLSProfile: settings.TLSProfile,
+			ServerName: settings.ServerName, TrustReference: configuration.PublicTrustReference,
+			ServiceCredentialReference: configuration.CredentialReference, BaseDN: settings.BaseDN,
+			LoginAttribute: settings.LoginAttribute, UserObjectClass: settings.UserObjectClass,
+			StableIDAttribute: settings.StableIDAttribute, StableIDKind: settings.StableIDKind,
+			GroupStrategy: settings.GroupStrategy, MaximumGroups: settings.MaximumGroups,
+			OperationTimeoutSeconds: settings.OperationTimeoutSeconds}) != nil {
 		return ErrInvalidContract
 	}
 	return nil
@@ -156,7 +199,15 @@ func ValidateConfiguration(configuration Configuration) error {
 
 func (configuration Configuration) DefensiveCopy() Configuration {
 	configuration.RequiredAMR = append([]string(nil), configuration.RequiredAMR...)
+	if configuration.Directory != nil {
+		copy := *configuration.Directory
+		configuration.Directory = &copy
+	}
 	return configuration
+}
+
+func isFederatedProfile(profile identityprofile.PrimaryIdentityProfile) bool {
+	return profile == identityprofile.IdentityOIDC || profile == identityprofile.IdentitySAMLBrokered
 }
 
 type Candidate struct {
@@ -271,9 +322,9 @@ func ValidateTestProof(proof TestProof) error {
 		webaccess.ValidateOrganizationID(proof.OrganizationID) != nil || !identifierPattern.MatchString(proof.ProviderID) ||
 		proof.ProviderVersion == 0 || digestErr != nil || algorithm != contentdigest.SHA3_384 ||
 		(proof.Plane != identityprofile.PlaneAdministration && proof.Plane != identityprofile.PlaneUser) ||
-		(proof.IdentityProfile != identityprofile.IdentityOIDC && proof.IdentityProfile != identityprofile.IdentitySAMLBrokered) ||
-		!validHTTPSURL(proof.Issuer) || !validSubject(proof.Subject) || !boundedText(proof.ExternalGroupID, 1, 512) ||
-		!boundedText(proof.ACR, 1, 256) || !canonicalStrings(proof.AMR, 1, MaximumAMR, 128) ||
+		!isFederatedProfile(proof.IdentityProfile) || !validHTTPSURL(proof.Issuer) || !validSubject(proof.Subject) ||
+		!boundedText(proof.ExternalGroupID, 1, 512) || !boundedText(proof.ACR, 1, 256) ||
+		!canonicalStrings(proof.AMR, 1, MaximumAMR, 128) ||
 		(proof.Strength != webaccess.StrengthAAL1 && proof.Strength != webaccess.StrengthAAL2 && proof.Strength != webaccess.StrengthAAL3) ||
 		!canonicalTime(proof.AuthenticatedAt) || !canonicalTime(proof.TestedAt) || !canonicalTime(proof.ExpiresAt) ||
 		proof.AuthenticatedAt.After(proof.TestedAt) || !proof.ExpiresAt.After(proof.TestedAt) ||
@@ -854,7 +905,7 @@ func exactRequestValue(decoder *json.Decoder, typ reflect.Type, depth int) error
 		if _, ok := token.(string); !ok {
 			return ErrInvalidContract
 		}
-	case reflect.Uint, reflect.Uint32, reflect.Uint64:
+	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
 		if _, ok := token.(json.Number); !ok {
 			return ErrInvalidContract
 		}

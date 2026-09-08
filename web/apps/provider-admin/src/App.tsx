@@ -35,7 +35,7 @@ export function ProviderAdminApp({ repository }: { readonly repository: Provider
         <div className={styles.context}><span>Organization <strong>{ready.session.organization_id}</strong></span><span>Signed in as <strong>{ready.session.subject}</strong></span><span>{ready.candidates.length} external candidate{ready.candidates.length === 1 ? "" : "s"}</span></div>
         <BindingSummary binding={ready.binding} candidates={ready.candidates} />
         <div className={styles.columns}><section className={styles.panel} aria-label="External provider candidates"><h2>{plane === "ADMINISTRATION" ? "Administrator authentication" : "Dashboard authentication"}</h2><p className={styles.muted}>Configuration state is not cryptographic readiness. Managed-local installation is separate from these candidates.</p>
-          {ready.candidates.length === 0 ? <div className={styles.empty}><h3>No external provider candidates</h3><p>This does not mean the installed login method is unavailable.</p></div> : <ul className={styles.list}>{ready.candidates.map((item) => <li key={item.provider_id}><button className={styles.provider} onClick={() => setSelected(item.provider_id)} aria-pressed={selected === item.provider_id}><span><strong>{item.display_name}</strong><small>{item.configuration.identity_profile === "oidc_v1" ? "OpenID Connect" : "SAML 2.0 via broker"} · version {item.version}</small></span><span className={styles.badge}>{item.state}</span></button></li>)}</ul>}
+          {ready.candidates.length === 0 ? <div className={styles.empty}><h3>No external provider candidates</h3><p>This does not mean the installed login method is unavailable.</p></div> : <ul className={styles.list}>{ready.candidates.map((item) => <li key={item.provider_id}><button className={styles.provider} onClick={() => setSelected(item.provider_id)} aria-pressed={selected === item.provider_id}><span><strong>{item.display_name}</strong><small>{profileLabel(item.configuration.identity_profile)} · version {item.version}</small></span><span className={styles.badge}>{item.state}</span></button></li>)}</ul>}
         </section><section className={styles.panel} aria-label="Provider details">{candidate === undefined ? <div className={styles.empty}><p className={styles.eyebrow}>CONFIGURATION DETAILS</p><h2>Select a provider</h2><p>Inspect its protocol, mapping, assurance settings and safe reference metadata.</p></div> : <ProviderDetails candidate={candidate} />}</section></div>
       </>}
       {candidate !== undefined && <TestProviderButton key={`${plane}:${candidate.provider_id}:${candidate.version}`} candidate={candidate} repository={repository} />}
@@ -59,10 +59,23 @@ function formatTimestamp(value: string): string {
 }
 function ProviderDetails({ candidate }: { readonly candidate: Candidate }) {
   const config = candidate.configuration;
+  const directory = config.directory;
   return <><p className={styles.eyebrow}>CONFIGURATION DETAILS</p><h2>{candidate.display_name}</h2><dl className={styles.details}>{[
-    ["Provider ID", candidate.provider_id], ["Protocol", config.identity_profile === "oidc_v1" ? "OpenID Connect" : "SAML 2.0 via broker"],
-    ["Issuer / authority", config.authority_url], ["Relying party", config.relying_party_id], ["Callback", config.callback_url], ["Group claim", config.group_claim], ["Stable external group", config.external_group_id],
-    ["Assurance policy", config.assurance_policy], ["MFA profile", config.mfa_profile], ["Required ACR", config.required_acr], ["Required AMR", config.required_amr.join(", ")],
+    ["Provider ID", candidate.provider_id], ["Protocol", profileLabel(config.identity_profile)],
+    ...(directory === undefined ? [["Issuer / authority", config.authority_url], ["Relying party", config.relying_party_id], ["Callback", config.callback_url], ["Group claim", config.group_claim], ["Required ACR", config.required_acr], ["Required AMR", config.required_amr?.join(", ")]] : [
+      ["Directory endpoint", directory.endpoint], ["TLS mode", directory.transport_mode], ["Certificate name", directory.server_name],
+      ["Base DN", directory.base_dn], ["Login attribute", directory.login_attribute], ["User object class", directory.user_object_class],
+      ["Stable identity", directory.stable_id_kind], ["Group strategy", directory.group_strategy],
+      ["Maximum groups", String(directory.maximum_groups)], ["Timeout", `${directory.operation_timeout_seconds} seconds`],
+    ]), ["Stable external group", config.external_group_id],
+    ["Assurance policy", config.assurance_policy], ["MFA profile", config.mfa_profile],
     ["Public trust reference", config.public_trust_reference], ["Credential reference", config.credential_reference ?? "None configured"], ["Last updated", candidate.updated_at],
-  ].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl><p className={styles.muted}>References are metadata, not credential material. Provider URLs are shown as text only.</p></>;
+  ].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value ?? "Not applicable"}</dd></div>)}</dl><p className={styles.muted}>References are metadata, not credential material. Provider URLs are shown as text only.</p></>;
+}
+
+function profileLabel(profile: Candidate["configuration"]["identity_profile"] | BindingState["current"]["identity_profile"]): string {
+  if (profile === "oidc_v1") return "OpenID Connect";
+  if (profile === "saml_brokered_v1") return "SAML 2.0 via broker";
+  if (profile === "ldap_v1") return "LDAP over TLS";
+  return "Managed local";
 }

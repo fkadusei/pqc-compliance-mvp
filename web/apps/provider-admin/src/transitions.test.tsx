@@ -31,7 +31,7 @@ it("requires an exact transition result and rejects substituted output", () => {
 });
 it("validates external replacement and exact external restoration", () => {
   const before = { ...candidate(), access_plane: "USER" as const };
-  const old = structuredClone(previewCandidates[2]!);
+  const old = structuredClone(previewCandidates.find((item) => item.provider_id === "workforce-oidc")!);
   const at = new Date().toISOString(), later = new Date(Date.now() + 1000).toISOString(), expires = new Date(Date.now() + 900000).toISOString();
   const snapshot: BindingState = { ...baseline(), access_plane: "USER", binding_version: 7, current: { source: "EXTERNAL_CANDIDATE", provider_id: old.provider_id, provider_version: old.version, identity_profile: "oidc_v1" }, rollback: { source: "INSTALLED_MANAGED_LOCAL", provider_id: "local-managed", provider_version: 1, expires_at: expires, eligible: true } };
   const active: Candidate = { ...before, state: "ACTIVE", version: 3, activated_at: at, updated_at: at };

@@ -16,6 +16,28 @@ it("starts a provider test with exact candidate version and rejects unsafe navig
   expect(Object.keys(body).sort()).toEqual(["expected_provider_version", "provider_id", "request_id", "schema_version", "test_id"]);
   await expect(repository.startTest!(candidate, new AbortController().signal)).rejects.toMatchObject({ status: 503 });
 });
+it("accepts only exact inactive LDAP configuration and never starts the federated test route", async () => {
+  const ldap = structuredClone(previewCandidates.find((candidate) => candidate.provider_id === "corporate-ldap")!);
+  expect(parseCandidateList({ schema_version: "1.0.0", candidates: [ldap] }, "preview-organization", "ADMINISTRATION")).toHaveLength(1);
+  const fetcher = vi.fn<typeof fetch>();
+  const repository = createPrivateProviderRepository("https://admin.example.test", fetcher);
+  await expect(repository.startTest!(ldap, new AbortController().signal)).rejects.toMatchObject({ status: 409 });
+  expect(fetcher).not.toHaveBeenCalled();
+  for (const mutate of [
+    (value: typeof ldap) => { Object.assign(value.configuration, { authority_url: "https://unexpected.example" }); },
+    (value: typeof ldap) => { Object.assign(value.configuration, { external_group_id: "mutable-group-name" }); },
+    (value: typeof ldap) => { Object.assign(value.configuration, { credential_reference: "trust:wrong-kind:v1" }); },
+    (value: typeof ldap) => { Object.assign(value.configuration.directory!, { endpoint: "ldap://ldap.example.test:389" }); },
+    (value: typeof ldap) => { Object.assign(value.configuration.directory!, { endpoint: `ldaps://${"a".repeat(2050)}:636` }); },
+    (value: typeof ldap) => { Object.assign(value.configuration.directory!, { server_name: "127.0.0.1", endpoint: "ldaps://127.0.0.1:636" }); },
+    (value: typeof ldap) => { Object.assign(value.configuration.directory!, { tls_profile: "tenant-selected" }); },
+    (value: typeof ldap) => { Object.assign(value.configuration, { external_group_id: "00000000-0000-0000-0000-000000000000" }); },
+    (value: typeof ldap) => { Object.assign(value.configuration, { identity_profile: "active_directory_v1" }); },
+  ]) {
+    const value = structuredClone(ldap); mutate(value);
+    expect(() => parseCandidateList({ schema_version: "1.0.0", candidates: [value] }, "preview-organization", "ADMINISTRATION")).toThrow();
+  }
+});
 describe("private provider reader", () => {
   it("rejects malformed, substituted and unbounded records", () => {
     expect(parseCandidateList(list(), "preview-organization", "ADMINISTRATION")).toHaveLength(1);

@@ -21,6 +21,7 @@ func VerifyTestCeremony(ctx context.Context, mode webaccess.DeploymentMode, cand
 	ceremony federatedproof.Ceremony, testedAt time.Time) (TestProof, error) {
 	if ctx.Err() != nil || ValidateCandidate(candidate) != nil || ValidateTestRequest(request) != nil ||
 		!canonicalTime(testedAt) || authenticator == nil ||
+		!isFederatedProfile(candidate.Configuration.IdentityProfile) ||
 		candidate.ProviderID != request.ProviderID || candidate.Version != request.ExpectedProviderVersion ||
 		(candidate.State != StateDraft && candidate.State != StateStaged && candidate.State != StateTested) {
 		return TestProof{}, ErrInvalidContract

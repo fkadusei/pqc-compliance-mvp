@@ -276,6 +276,15 @@ func validStableID(kind StableIDKind, value string) bool {
 	}
 }
 
+// ValidateStableIdentifier exposes the closed stable-identifier vocabulary to
+// provider-management and governance adapters without exposing parser details.
+func ValidateStableIdentifier(kind StableIDKind, value string) error {
+	if !validStableID(kind, value) {
+		return ErrInvalidContract
+	}
+	return nil
+}
+
 func validSID(value string) bool {
 	parts := strings.Split(value, "-")
 	if len(parts) < 4 || len(parts) > 18 || parts[0] != "S" || parts[1] != "1" || !canonicalDecimal(parts[2], 48) {
