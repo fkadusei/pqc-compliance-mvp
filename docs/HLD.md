@@ -1,5 +1,7 @@
 # High-Level Design
 
+ADR 0181 adds the direct directory identity boundary. A server-governed provider may serve USER or ADMINISTRATION through one exact LDAPS/StartTLS endpoint. Mandatory pre-bind admission, confidential/integrity-protected TLS, exact trust/name, stable LDAP/AD identity, bounded groups and baseline-only assurance precede governance role mapping. No wire adapter, route, session, persistence or fallback is added.
+
 ADR 0180 completes the baseline provider UI: explicit create/test/enable/rollback with current server snapshots and B3D2 confirmations. User-plane transitions reload state; administrator-plane success or lost access clears metadata and requires approved sign-in. The disposable Chrome/PostgreSQL lab qualifies user-plane transitions without locking out its administrator. Live federation, production custody/listeners and approval acquisition remain separate.
 
 ADRs 0178/0179 connect and locally qualify the evaluation Test Provider coordinator, private React UI, OIDC protocol adapter, Strict-cookie callback bridge and atomic PostgreSQL handoff. The browser signs in as a real managed-local administrator before testing a controlled IdP identity. Claims permit one exchange; save retry and exact replay do not repeat authentication. A disposable manual lab is available; Enable/Rollback UI and production qualification remain next.

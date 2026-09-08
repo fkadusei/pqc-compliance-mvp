@@ -1,5 +1,7 @@
 # PQC Compliance MVP
 
+PQC-043C2C now includes a provider-neutral direct LDAP/Active Directory contract with cloud-free adversarial tests (ADR 0181). A real directory is not connected yet. Next is the disposable OpenLDAP LDAPS/StartTLS adapter and container gate; see [Directory identity](docs/DIRECTORY_IDENTITY.md).
+
 B3D3 baseline provider administration now includes create/test/enable/rollback controls and a [disposable authenticated lab](docs/LOCAL_PROVIDER_TEST_LAB.md) joining the private UI, OIDC and PostgreSQL. LDAP/Active Directory provider foundations are next. The [synthetic preview](docs/PROVIDER_ADMIN_UI.md) is separate, and [Current Architecture V140](docs/CURRENT_ARCHITECTURE_V140.html) remains historical.
 
 Current development checkpoint: B3D2's guarded private provider-change workflow is implemented and locally tested with evaluation-only sources; provider administration screens are next (B3D3). See the [workflow and verification guide](docs/PROVIDER_BROWSER_WORKFLOW.md) and [Current Architecture V137](docs/CURRENT_ARCHITECTURE_V137.html). This is a no-listener API composition, not a production identity deployment or a new screen in the existing manual dashboard.

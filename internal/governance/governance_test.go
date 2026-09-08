@@ -462,8 +462,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-043C2B3D3` baseline UI complete",
-		"**Immediate next slice:** `PQC-043C2C`",
+		"**Current development edge:** `PQC-043C2C` in progress",
+		"**Immediate next slice:** `PQC-043C2C` — disposable OpenLDAP",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
@@ -490,7 +490,7 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 		"Continuous-discovery HMAC ingress, immutable observations/intents, governed dispatch, bounded recovery, and duplicate suppression",
 		"Authenticated GitHub repository collector runner",
 		"Split Kubernetes and OpenShift-compatible Helm charts",
-		"B3D3 now reads exact binding state and reviews/creates inactive candidates",
+		"PQC-043C2C adds a cloud-free direct LDAP/AD domain boundary",
 	)
 }
 
@@ -517,7 +517,7 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"Native scan flow",
 		"Imported evidence flow",
 		"Current status",
-		"B3D3 now reads exact binding state and reviews/creates inactive candidates",
+		"PQC-043C2C adds a cloud-free direct LDAP/AD domain boundary",
 		"A provider event is not job authority.",
 		"Authenticated single-cycle discovery controller with tenant/digest verification",
 		"Split strict-schema charts built; live platform qualification remains",
@@ -531,8 +531,8 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"PQC-043C1A/B/C1/C2/C3 and ADRs 0114–0119 locally qualify evaluation activation/login/password/recovery plus peer-admin",
 		"ADR 0117 and the Administration UX Task Catalog define stable task/risk/approval contracts",
 		"Role-aware administration shell and governed health are built",
-		"Provider lifecycle persistence, guarded private mutations, exact binding-state reads and Create Candidate UI are built",
-		"LDAP/AD foundations and production composition",
+		"Provider administration is locally qualified for the evaluation scope; direct LDAP/AD contract is built",
+		"direct LDAP/AD contract is built",
 		"React dashboard and role-aware administration shell are locally qualified",
 		"Vault webhook resolver and local PKI/CSI qualification are built",
 		"class=&quot;pqc-node partial&quot;&gt;&lt;strong&gt;Web dashboard",
@@ -1758,6 +1758,38 @@ func TestFederatedIdentityProofGovernance(t *testing.T) {
 	requireText(t, "federated identity queue", todos, "PQC-043C2B1", "PQC-043C2B2", "Source 0.93.0",
 		"PQC-043C2B3", "strict versioned domain/API contracts first", "private admin UI", "approved automation",
 		"PQC-043C2B3A", "PQC-043C2B3B", "PQC-043C2B3C", "PQC-043C2B3D", "PQC-043C2B4")
+}
+
+func TestDirectoryIdentityFoundationGovernance(t *testing.T) {
+	root := repositoryRoot(t)
+	contract := readFile(t, root, "internal/identityprovider/directory/contract.go")
+	provider := readFile(t, root, "internal/identityprovider/directory/provider.go")
+	password := readFile(t, root, "internal/identityprovider/directory/password.go")
+	filter := readFile(t, root, "internal/identityprovider/directory/filter.go")
+	docs := readFile(t, root, "docs/DIRECTORY_IDENTITY.md")
+	adr := readFile(t, root, "docs/adr/0181-provider-neutral-direct-directory-contract.md")
+	crypto := readFile(t, root, "internal/cryptoagility/catalog.go")
+	makefile := readFile(t, root, "Makefile")
+	requireText(t, "directory identity contract", contract,
+		"IdentityLDAP", "IdentityActiveDirectory", "TransportLDAPS", "TransportStartTLS",
+		"TLSProfileVersion", "StableEntryUUID", "StableObjectGUID", "StableObjectSID",
+		"json:\"-\"", "OperationTimeoutSeconds", "ServiceCredentialReference")
+	requireText(t, "directory identity provider", provider,
+		"AdmitDirectoryAuthentication", "ServiceBind", "SearchUser", "UserBind", "FollowReferrals: false",
+		"ChannelBindingVerified", "ErrInvalidCredential", "connection.Close")
+	if strings.Index(provider, "AdmitDirectoryAuthentication") > strings.Index(provider, "provider.transport.Connect") {
+		t.Fatal("directory connection occurs before pre-bind admission")
+	}
+	requireText(t, "directory password/filter safety", password+filter,
+		"[REDACTED]", "Destroy", "zero(copyValue)", "serialization is forbidden", `\%02x`, "validDN")
+	forbidText(t, "directory contract secret fields", strings.ToLower(contract+provider),
+		"bind_password", "service_password", "password_body", "private_key", "client_secret")
+	requireText(t, "directory identity documentation", docs+adr,
+		"provider-neutral", "entryUUID", "objectGUID", "SIDs", "RFC 4515", "channel binding",
+		"does not yet connect", "No LDAP wire adapter")
+	requireText(t, "directory crypto and test gate", crypto+makefile,
+		"directory-identity-protocol", "directory-tls-server-auth-v1", "TLS-1.2-OR-NEWER",
+		"AD-LDAP-CHANNEL-BINDING", "test-directory-identity")
 }
 
 func TestProductionLocalPrivateRouteContract(t *testing.T) {

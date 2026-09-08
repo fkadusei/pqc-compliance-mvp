@@ -1,5 +1,7 @@
 # PQCScan developer guide
 
+ADR 0181 adds `internal/identityprovider/directory`. Concrete adapters must return only after LDAPS/StartTLS verification, keep service credentials in custody, honor size-limit-two/no-referral lookup, provide canonical binary-to-text stable IDs, expose fresh security state after each operation and implement AD channel binding before selection. They must not log `Attempt.Login`, copy password material beyond `Password.Use`, return raw LDAP errors or add endpoint/provider fallback. Run `make test-directory-identity`.
+
 ADR 0180 completes baseline transition controls over existing B3D2 routes. Never obtain expected versions from form fields or build approval evidence in the browser. Preserve full result cross-checks and exact command retries. USER success refreshes; ADMIN success/access loss clears metadata and must not select a login fallback. Run frontend transition tests and the full provider lab; external-provider replacement/restoration parsing is covered by client fixtures, with existing PostgreSQL backend coverage.
 
 Run `make test-provider-full-browser` for the joined real-React/OIDC/PostgreSQL gate. See [Local provider-testing lab](../LOCAL_PROVIDER_TEST_LAB.md) for dependencies and manual mode. The Go test is opt-in under `postgres_integration`; Node receives only disposable inputs over stdin and reports phase/path/status diagnostics without credential/query values. The lab injects one completion failure and controlled expiry, retaining production contracts but not claiming production fixture governance.

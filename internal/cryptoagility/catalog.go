@@ -204,8 +204,8 @@ var currentCatalog = Catalog{SchemaVersion: SchemaVersion, UseCases: []UseCase{
 		SourceFiles: []string{"cmd/pqcscan-controller/main.go", "cmd/pqcscan-worker/main.go", "internal/controlplane/server.go",
 			"internal/storage/postgres/collector_runs.go", "internal/storage/postgres/store.go"},
 		OperationalSources: []string{"web/apps/provider-admin/src/api.ts"},
-		CryptoImports:   randomImports,
-		UnknownBehavior: "fail-closed", Fallback: "none",
+		CryptoImports:      randomImports,
+		UnknownBehavior:    "fail-closed", Fallback: "none",
 	},
 	{
 		ID: "browser-session-correlation", Purpose: "Issue domain-separated opaque browser session, login binding, local form/user activation, provider mutation, OAuth state, OIDC nonce, and CSRF correlation values",
@@ -244,6 +244,18 @@ var currentCatalog = Catalog{SchemaVersion: SchemaVersion, UseCases: []UseCase{
 			{ID: "OPAQUE-BROKER-CODE", State: StateIssueActive, Standard: "PQCScan opaque-random-sha3-384-v1 purpose separation", Role: "one-use SAML-to-broker callback handoff"},
 		},
 		SourceFiles: []string{"internal/identityprovider/samlbroker/broker.go"}, CryptoImports: samlBrokerImports,
+		UnknownBehavior: "fail-closed", Fallback: "none",
+	},
+	{
+		ID: "directory-identity-protocol", Purpose: "Authenticate direct LDAP and Active Directory identities over a server-authenticated confidential directory channel",
+		Owner: "internal/identityprovider/directory and future concrete directory transport adapters", Authority: AuthorityProtocol, Selection: SelectionProtocol,
+		ProfileVersion: "directory-tls-server-auth-v1", SchemaBinding: "directory identity contract 1.0.0",
+		ReplacementBoundary: "provider-neutral directory Transport and Connection interfaces plus versioned identity profile",
+		MigrationPlan:       "qualify a successor directory transport profile, activate it server-side with exact trust and custody references, bound any connection overlap, revoke prior sessions, then remove the old profile without plaintext, endpoint, or provider fallback",
+		Algorithms: []Algorithm{
+			{ID: "TLS-1.2-OR-NEWER", State: StateProviderRequired, Standard: "RFC 5246/RFC 8446 plus RFC 4513 LDAP TLS establishment", Role: "directory confidentiality, integrity, and server authentication"},
+			{ID: "AD-LDAP-CHANNEL-BINDING", State: StateProviderRequired, Standard: "Microsoft LDAP channel binding requirements", Role: "direct Active Directory TLS session binding"},
+		},
 		UnknownBehavior: "fail-closed", Fallback: "none",
 	},
 	{

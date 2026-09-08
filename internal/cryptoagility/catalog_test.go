@@ -19,6 +19,7 @@ func TestCurrentCatalogIsClosedAndDefensive(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{"browser-identity-protocol", "browser-session-correlation", "browser-session-token-custody", "browser-transport",
+		"directory-identity-protocol",
 		"github-app-authentication", "github-webhook-authentication", "git-object-integrity",
 		"immutable-content-digest", "local-password-verification", "local-static-credential-digest", "production-local-password-verification", "provider-credential-fingerprint", "public-certificate-evidence",
 		"release-artifact-trust", "runner-result-authentication", "saml-broker-identity-protocol", "secure-randomness", "vault-webhook-secret-custody",

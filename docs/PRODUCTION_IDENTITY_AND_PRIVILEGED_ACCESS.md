@@ -1,5 +1,7 @@
 # Production identity, privileged access and emergency recovery
 
+ADR 0181 now builds the provider-neutral direct LDAP/Active Directory authentication contract. It is baseline-only, requires encrypted server-authenticated transport and stable identity/group IDs, and emits no roles. OpenLDAP/Samba/Windows adapters, provider lifecycle persistence/UI integration and production qualification remain. See [Directory identity](DIRECTORY_IDENTITY.md).
+
 ## Purpose and status
 
 This is the canonical design authority for production human identity and privileged administration. ADRs 0127–0131 and 0154–0164 fix the decisions. Source 0.93.1 makes installation bootstrap administration-only and managed-local; external providers are optional later configurations created by current private administrators. Managed-local administrator/public-user lifecycles, group-first authority and bootstrap activation are built; strict evaluation OIDC/SAML proof paths exist. No durable later-provider configuration/test/enablement, production broker/client custody, approved production listener, protected invitation delivery or break-glass runtime is implemented.
@@ -97,7 +99,7 @@ Before activation, a short-lived managed-local proof set contains configuration,
 
 ## Later identity-provider configuration and enablement
 
-After managed-local activation, a current private administrator may add OIDC, SAML-brokered, LDAP or Active Directory for either access plane. Provider state is planned as `DRAFT`, `STAGED`, `TESTED`, `ACTIVE`, `DISABLED` or `REVOKED`. Managed-local remains active while a candidate is configured and tested.
+After managed-local activation, a current private administrator may add OIDC, SAML-brokered, LDAP or Active Directory for either access plane. The shared provider lifecycle implements `DRAFT`, `STAGED`, `TESTED`, `ACTIVE`, `DISABLED` and `REVOKED` for the current OIDC/SAML candidate schema. LDAP/AD lifecycle integration remains after its wire adapter. Managed-local remains active while a candidate is configured and tested.
 
 One current administrator is sufficient by default. Organization policy may require fresh IdP assurance, additional approval or a change window, but two administrators are not a universal requirement. One successful exact provider login proves immutable subject, group mapping and configured assurance without creating a normal session or application role. A second subject may be recorded only when policy requires recovery-readiness or dual-control evidence.
 

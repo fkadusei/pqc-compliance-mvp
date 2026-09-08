@@ -2,8 +2,8 @@
 
 - **Audience:** identity architects, PQCScan administrators, security engineers, and installers
 - **Applies to:** source `0.100.0`
-- **Status:** Managed-local, disposable OIDC and isolated evaluation SAML-broker foundations are built; production external providers remain unqualified as stated below
-- **Last reviewed:** 2026-09-04
+- **Status:** Managed-local, OIDC/SAML evaluation, provider administration and direct-directory contract foundations are built; production external providers remain unqualified
+- **Last reviewed:** 2026-09-08
 
 ## Authentication model
 
@@ -20,8 +20,10 @@ Installation requires no external identity provider. Private installation bootst
 | Production-managed local username/password | Credential verifier and session authority | Core lifecycle and no-listener browser composition built and locally exercised; production packaging/qualification remains | No default account, no public self-registration, baseline assurance only |
 | OpenID Connect 1.0 authorization code + PKCE | OIDC Relying Party/OAuth client | Evaluation OIDC and federated proof locally exercised; durable production proof/activation and live IdP qualification planned | Exact issuer, client, JWKS, subject, group, audience, nonce, ACR/AMR, and freshness |
 | SAML 2.0 through approved OIDC broker | OIDC-facing client to an isolated broker; broker is the SAML 2.0 Service Provider | Evaluation broker/proof baseline built and locally exercised; production packaging/custody/live IdP planned | SAML 1.x and IdP-initiated assertions unsupported in the baseline; SAML remains outside browser/control-plane services |
-| LDAP | Confidential directory client | Planned | Exact TLS trust/name, escaped lookup, stable entry identifier; baseline assurance only |
-| Active Directory | Confidential LDAP-compatible directory client | Planned | Stable object GUID/SID, exact group mapping, no NTLM fallback; baseline assurance only |
+| LDAP | Confidential directory client | Provider-neutral contract and fake transport tests built; wire adapter/container/login planned | LDAPS/StartTLS, exact TLS trust/name, escaped lookup, `entryUUID`; baseline assurance only |
+| Active Directory | Confidential LDAP-compatible directory client | Provider-neutral contract and fake transport tests built; Samba/Windows adapter qualification planned | `objectGUID`/group SID, channel binding, no NTLM/plaintext fallback; baseline assurance only |
+
+See [Direct LDAP and Active Directory identity](../DIRECTORY_IDENTITY.md) for the exact current contract and remaining adapter work.
 
 The authoritative design and current implementation mapping are in [Production identity and privileged access](../PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md).
 

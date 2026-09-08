@@ -1,5 +1,7 @@
 # PQCScan administrator guide
 
+Direct LDAP/Active Directory is now a built contract, not yet a usable login option. The next slice supplies a disposable OpenLDAP wire adapter. Future configuration uses only public directory metadata plus `trust:` and `custody:` references; never paste a service password or CA/private-key body. Usernames locate entries but roles bind only to stable `entryUUID`, `objectGUID` or group SID values. See [directory identity](../DIRECTORY_IDENTITY.md).
+
 Enablement and rollback now require explicit review and confirmation (ADR 0180). Select a TESTED provider to enable it; select the current ACTIVE provider to roll back within its approved window. The server rechecks test freshness and organization requirements. Administration-plane changes may end your session; sign in through the active approved provider and inspect current state if the outcome is uncertain. The [local lab](../LOCAL_PROVIDER_TEST_LAB.md) demonstrates user-plane changes while preserving administrator access.
 
 Test Provider is now usable in the [disposable authenticated lab](../LOCAL_PROVIDER_TEST_LAB.md) (ADR 0179). It signs in through a local test IdP and saves the verified result in PostgreSQL. A successful test marks the candidate TESTED and leaves it inactive; MFA follows organization policy. The separate synthetic preview keeps this control disabled. The normal local-web launcher remains unchanged; use the dedicated lab script for this flow.

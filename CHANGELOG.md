@@ -1,5 +1,7 @@
 # Changelog
 
+- Add provider-neutral direct LDAP/Active Directory identity schema and service with mandatory encrypted transport state, AD channel binding, escaped filters, immutable stable IDs, pre-bind admission, bounded groups/time, transient zeroable passwords, generic errors and fake-transport adversarial tests (ADR 0181).
+
 - Complete baseline provider UI with guarded enable/rollback review, exact binding/version/result checks, bounded retries and administrator-session closure handling. Local Chrome/PostgreSQL verifies user-plane transitions and selective session revocation (ADR 0180).
 
 - Locally qualify the combined administrator login → private UI → OIDC provider test → PostgreSQL completion/reload flow. Add a disposable automated/manual launcher and checks for denied login, save-only retry, exact replay, fresh re-test, expiry and public-route exclusion (ADR 0179).

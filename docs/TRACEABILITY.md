@@ -1,5 +1,7 @@
 # Architecture and delivery traceability
 
+Direct directory identity foundation: ADR 0181 / `DIRECTORY_IDENTITY.md` → `internal/identityprovider/directory` schema/provider/password/filter seams and crypto-agility `directory-identity-protocol` → LDAP/AD positive, configuration parser, filter/DN, password, throttle, ambiguity, security-downgrade, channel-binding, error/no-fallback and race tests. Built cloud-free; OpenLDAP/Samba/Windows/live provider paths remain.
+
 Baseline provider UI completion: ADR 0180 → `ProviderTransitionControls`, transition command/result client validation and App session closure → positive/negative/client/component tests plus real Chrome/PostgreSQL USER enable/rollback. The lab confirms ordinary-session revocation, no revival and retained administrator access. ADMIN data clearing and external replacement/restoration are component/backend-qualified; production federation remains open.
 
 Combined provider browser qualification: ADR 0179 → `provider_full_flow_integration_test.go`, `qualify-provider-full-flow.mjs`, `test-local-provider-flow.sh` → real Chrome administrator password login, private UI/OIDC/PG completion, one injected save interruption, receipt replay, fresh re-test and controlled expiry. Two successful tests yield exactly two exchanges and two saved completions. Dedicated manual lab is available; Enable/Rollback UI and production qualification remain.
