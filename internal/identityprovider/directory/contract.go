@@ -210,6 +210,7 @@ type ConnectionRequest struct {
 
 type SearchRequest struct {
 	BaseDN            string
+	Login             string `json:"-"`
 	Filter            string
 	StableIDAttribute string
 	GroupStrategy     GroupStrategy

@@ -1,6 +1,6 @@
 # PQCScan operator guide
 
-The direct LDAP/AD provider is currently a cloud-free contract. Do not configure it as an active login route yet. A future adapter must resolve `trust:` and `custody:` references through approved deployment custody, validate the exact FQDN and TLS 1.2-or-newer, and prove AD channel binding. Monitor/throttle before bind without logging usernames. OpenLDAP, Samba and Windows Server qualification remain separate steps.
+The direct LDAP/AD provider is not an active login route yet. The generic LDAP adapter is built and its disposable OpenLDAP profile is locally qualified, but it has no production trust/custody resolver, packaging or operational evidence. Production must supply exact versioned `trust:` and `custody:` sources, validate the FQDN and TLS profile, monitor/throttle before bind without logging usernames, and retain rotation/outage/audit evidence. `make test-openldap-directory` is an isolated compatibility test, not a production deployment procedure. Samba, Windows Server and approved customer-directory qualification remain separate.
 
 The provider lab now covers USER enablement and rollback (ADR 0180), revokes a representative user session and keeps its administrator session active. Manual mode leaves a TESTED candidate for inspection; use the User dashboard access plane. Live ADMIN federation handoff is not supplied by this lab. Policy approval/custody sources and released private listeners remain required before production.
 

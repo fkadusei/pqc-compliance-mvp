@@ -87,7 +87,7 @@ func (provider *Provider) Authenticate(ctx context.Context, request Request) (Re
 	if err != nil || !provider.secure(connection.SecurityState()) || !provider.bindSecure(serviceBind) {
 		return Result{}, ErrUnavailable
 	}
-	entries, err := connection.SearchUser(operation, SearchRequest{BaseDN: provider.config.BaseDN, Filter: filter,
+	entries, err := connection.SearchUser(operation, SearchRequest{BaseDN: provider.config.BaseDN, Login: request.Login, Filter: filter,
 		StableIDAttribute: provider.config.StableIDAttribute, GroupStrategy: provider.config.GroupStrategy,
 		SizeLimit: 2, FollowReferrals: false})
 	if err != nil || !provider.secure(connection.SecurityState()) {
