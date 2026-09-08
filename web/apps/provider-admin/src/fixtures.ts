@@ -8,6 +8,14 @@ const configuration: Candidate["configuration"] = {
 };
 export const previewCandidates: readonly Candidate[] = [
   { schema_version: "1.0.0", organization_id: "preview-organization", provider_id: "corporate-oidc", display_name: "Corporate identity", access_plane: "ADMINISTRATION", state: "TESTED", version: 2, configuration_digest: `sha3-384:${"0".repeat(96)}`, configuration, latest_test_id: "preview-test", created_at: "2026-09-01T10:00:00Z", updated_at: "2026-09-01T10:05:00Z" },
+  { schema_version: "1.0.0", organization_id: "preview-organization", provider_id: "corporate-ldap", display_name: "Corporate LDAP", access_plane: "ADMINISTRATION", state: "DRAFT", version: 1, configuration_digest: `sha3-384:${"3".repeat(96)}`, configuration: {
+    identity_profile: "ldap_v1", mfa_profile: "none", assurance_policy: "baseline",
+    external_group_id: "550e8400-e29b-41d4-a716-446655440000", public_trust_reference: "trust:preview-ldap:v1",
+    credential_reference: "custody:preview-ldap:v1", directory: { schema_version: "1.0.0", endpoint: "ldaps://ldap.example.test:636", transport_mode: "LDAPS",
+      tls_profile: "directory-tls-server-auth-v1", server_name: "ldap.example.test", base_dn: "ou=people,dc=example,dc=test",
+      login_attribute: "uid", user_object_class: "inetOrgPerson", stable_id_attribute: "entryUUID", stable_id_kind: "ENTRY_UUID",
+      group_strategy: "LDAP_MEMBEROF_ENTRY_UUID_V1", maximum_groups: 64, operation_timeout_seconds: 5 } },
+    created_at: "2026-09-01T09:30:00Z", updated_at: "2026-09-01T09:30:00Z" },
   { schema_version: "1.0.0", organization_id: "preview-organization", provider_id: "partner-saml", display_name: "Partner SAML broker", access_plane: "ADMINISTRATION", state: "DRAFT", version: 1, configuration_digest: `sha3-384:${"1".repeat(96)}`, configuration: { ...configuration, identity_profile: "saml_brokered_v1", external_group_id: "example-partner-admins" }, created_at: "2026-09-01T11:00:00Z", updated_at: "2026-09-01T11:00:00Z" },
   { schema_version: "1.0.0", organization_id: "preview-organization", provider_id: "workforce-oidc", display_name: "Workforce identity", access_plane: "USER", state: "ACTIVE", version: 3, configuration_digest: `sha3-384:${"2".repeat(96)}`, configuration: { ...configuration, external_group_id: "example-dashboard-users" }, latest_test_id: "preview-user-test", created_at: "2026-09-01T09:00:00Z", updated_at: "2026-09-01T09:10:00Z", activated_at: "2026-09-01T09:10:00Z" },
 ];

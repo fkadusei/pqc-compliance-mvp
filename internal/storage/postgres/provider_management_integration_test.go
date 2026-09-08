@@ -14,6 +14,7 @@ import (
 
 	"github.com/example/pqcscan/internal/contentdigest"
 	"github.com/example/pqcscan/internal/identityprofile"
+	directoryidentity "github.com/example/pqcscan/internal/identityprovider/directory"
 	"github.com/example/pqcscan/internal/identityprovider/localmanaged"
 	"github.com/example/pqcscan/internal/providermanagement"
 	"github.com/example/pqcscan/internal/webaccess"
@@ -100,6 +101,23 @@ func TestPostgresIdentityProviderManagementPersistence(t *testing.T) {
 	listed, err := service.List(ctx, authority, identityprofile.PlaneAdministration)
 	if err != nil || len(listed) != 1 || listed[0].ProviderID != create.ProviderID {
 		t.Fatalf("listed=%+v error=%v", listed, err)
+	}
+	ldapCreate := providerManagementLDAPCreateRequest("corporate-ldap", "create-corporate-ldap")
+	ldapCreated, err := service.Create(ctx, replayAuthority, ldapCreate)
+	if err != nil || ldapCreated.Replayed || ldapCreated.Candidate.State != providermanagement.StateDraft ||
+		ldapCreated.Candidate.Configuration.Directory == nil {
+		t.Fatalf("LDAP created=%+v error=%v", ldapCreated, err)
+	}
+	ldapListed, err := service.List(ctx, replayAuthority, identityprofile.PlaneUser)
+	if err != nil || len(ldapListed) != 1 || ldapListed[0].ProviderID != ldapCreate.ProviderID ||
+		ldapListed[0].Configuration.Directory == nil || ldapListed[0].Configuration.Directory.Endpoint != "ldaps://ldap.example.test:636" {
+		t.Fatalf("LDAP listed=%+v error=%v", ldapListed, err)
+	}
+	badAD := ldapCreate
+	badAD.RequestID, badAD.ProviderID = "create-unavailable-ad", "corporate-ad"
+	badAD.Configuration.IdentityProfile = identityprofile.IdentityActiveDirectory
+	if _, err := service.Create(ctx, replayAuthority, badAD); !errors.Is(err, providermanagement.ErrInvalidContract) {
+		t.Fatalf("unavailable AD candidate error=%v", err)
 	}
 
 	testRequest := providermanagement.TestRequest{SchemaVersion: providermanagement.SchemaVersion,
@@ -569,7 +587,7 @@ func assertProviderPersistenceContainsNoSecretColumns(t *testing.T, ctx context.
 	if err := adminDB.QueryRowContext(ctx, `SELECT count(*) FROM audit_events WHERE organization_id=$1
 		AND action IN ('identity_provider.candidate_created','identity_provider.test_recorded','identity_provider.policy_evidence_recorded',
 		'identity_provider.enabled','identity_provider.rolled_back')`,
-		organizationID).Scan(&auditCount); err != nil || auditCount != 7 {
+		organizationID).Scan(&auditCount); err != nil || auditCount != 8 {
 		t.Fatalf("provider audit count=%d error=%v", auditCount, err)
 	}
 }
@@ -620,4 +638,19 @@ func providerManagementCreateRequest(providerID, requestID string) providermanag
 			ExternalGroupID: "group-security-admins", RequiredACR: "urn:pqcscan:baseline", RequiredAMR: []string{"pwd"},
 			MaximumAuthAgeSecs: 300, PublicTrustReference: "trust:corporate-oidc:v1",
 			CredentialReference: "custody:corporate-oidc:v1"}}
+}
+
+func providerManagementLDAPCreateRequest(providerID, requestID string) providermanagement.CreateRequest {
+	return providermanagement.CreateRequest{SchemaVersion: providermanagement.SchemaVersion, RequestID: requestID,
+		ProviderID: providerID, DisplayName: "Corporate LDAP", Plane: identityprofile.PlaneUser,
+		Configuration: providermanagement.Configuration{IdentityProfile: identityprofile.IdentityLDAP,
+			MFA: identityprofile.MFANone, Assurance: identityprofile.AssuranceBaseline,
+			ExternalGroupID:      "550e8400-e29b-41d4-a716-446655440000",
+			PublicTrustReference: "trust:corporate-ldap:v1", CredentialReference: "custody:corporate-ldap:v1",
+			Directory: &providermanagement.DirectoryConfiguration{SchemaVersion: directoryidentity.SchemaVersion, Endpoint: "ldaps://ldap.example.test:636",
+				Transport: directoryidentity.TransportLDAPS, TLSProfile: directoryidentity.TLSProfileVersion,
+				ServerName: "ldap.example.test", BaseDN: "dc=example,dc=test", LoginAttribute: "uid",
+				UserObjectClass: "inetOrgPerson", StableIDAttribute: "entryUUID",
+				StableIDKind: directoryidentity.StableEntryUUID, GroupStrategy: directoryidentity.GroupsLDAPEntryUUID,
+				MaximumGroups: 64, OperationTimeoutSeconds: 5}}}
 }

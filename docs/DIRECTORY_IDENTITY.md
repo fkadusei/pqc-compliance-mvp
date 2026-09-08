@@ -2,7 +2,7 @@
 
 ## Current capability
 
-PQCScan now has a built provider-neutral contract and a locally qualified generic OpenLDAP wire adapter. The disposable gate authenticates over LDAPS and mandatory StartTLS on an internal-only Docker bridge. No login page, provider lifecycle persistence, production custody/trust source or Active Directory wire adapter exists yet. The next slice adds Samba AD-compatible identifier/group behavior without claiming Microsoft AD equivalence.
+PQCScan now has a built provider-neutral contract, locally qualified generic OpenLDAP wire adapter and a real LDAP inactive-candidate option in the private administration UI/domain/PostgreSQL workflow. The disposable gate authenticates over LDAPS and mandatory StartTLS on an internal-only Docker bridge. The configuration page stores only versioned public metadata and `trust:`/`custody:` references. It has no password field. LDAP credential testing/enablement/login, production custody/trust and the Active Directory wire adapter remain unavailable; Active Directory is shown disabled. The next slice adds the private memory-only LDAP credential test and minimized proof/audit.
 
 This provider family can later serve either the user portal or private administration portal. Each plane still has one active primary provider. Direct directory authentication is baseline password assurance only. Organizations that require MFA should place OIDC or a SAML-capable broker in front of the directory; PQCScan does not store or perform directory MFA.
 
@@ -53,5 +53,7 @@ Missing users, duplicate users, disabled users and wrong passwords return one ge
 ## Local verification
 
 `make test-openldap-directory` generates all temporary certificates/passwords, runs the digest-pinned OpenLDAP server and cross-built PQCScan client in separate non-root containers on an internal-only bridge, verifies positive and denial paths, then removes the containers, network and generated material. It publishes no directory port and uses no host credentials. The pinned legacy image is a test fixture only and must never be promoted to production.
+
+The private provider screen can now create and inspect an LDAP DRAFT using the same guarded workflow as OIDC/SAML. DRAFT means configuration only: the “LDAP test flow pending” control remains disabled, and no candidate can become TESTED or ACTIVE through this slice. The future test form will accept an end-user password only for one in-memory adapter call; that password will not be part of the configuration JSON, candidate digest, database, receipt, audit or browser storage.
 
 See [ADR 0181](adr/0181-provider-neutral-direct-directory-contract.md), [ADR 0182](adr/0182-disposable-openldap-wire-qualification.md), [authentication configuration](admin/AUTHENTICATION_CONFIGURATION.md), and [production qualification plan](PRODUCTION_QUALIFICATION_PLAN.md).

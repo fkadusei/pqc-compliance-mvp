@@ -52,7 +52,7 @@ func ValidateProviderReference(reference ProviderReference) error {
 		}
 	case RouteExternalCandidate:
 		if reference.ProviderID == InstalledManagedLocalProviderID ||
-			(reference.IdentityProfile != identityprofile.IdentityOIDC && reference.IdentityProfile != identityprofile.IdentitySAMLBrokered) {
+			(!isFederatedProfile(reference.IdentityProfile) && reference.IdentityProfile != identityprofile.IdentityLDAP) {
 			return ErrInvalidContract
 		}
 	default:

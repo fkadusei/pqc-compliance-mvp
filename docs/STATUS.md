@@ -7,12 +7,14 @@
 **B3D2 persistence:** ADR 0172 repairs migration-065 upgrades; ADR 0173 and migrations 066/067 add forced-RLS confirmations and bounded immutable result receipts. Confirmation consumption and domain mutation commit together. A revoked session cannot retrieve a browser receipt.
 **Source version:** `0.100.0`
 **Implementation baseline:** deterministic scanning/policy, enforced cryptographic-use inventory and source gate, authenticated discovery lifecycle, governed webhook-secret activation/revocation plus concrete Vault KV v2 custody, imported-key AWS KMS GitHub App signer contract, signed image admission, exact enrollment projection, normal mTLS traffic, live CSI renewal, locally qualified API/broker client-certificate revocation, API/PostgreSQL outage recovery, collector-broker process recovery, two-replica rolling identity replacement, and authorized evaluation signer recovery
-**Current development edge:** `PQC-043C2C` in progress: generic LDAP wire adapter and digest-pinned OpenLDAP LDAPS/StartTLS gate locally qualified (ADRs 0181/0182)
-**Immediate next slice:** `PQC-043C2C` — Samba AD-compatible binary objectGUID/SID and nested-group adapter gate
+**Current development edge:** `PQC-043C2C` in progress: LDAP inactive-candidate configuration is integrated with the private UI/domain/PostgreSQL path (ADRs 0181-0183)
+**Immediate next slice:** `PQC-043C2C` — private memory-only LDAP credential test and minimized proof/audit
 
 This file is the canonical plain-language status summary. See [Project charter](PROJECT_CHARTER.md), [Current Architecture V140](CURRENT_ARCHITECTURE_V140.html), [Manual Production Recovery](MANUAL_PRODUCTION_RECOVERY.md), [Production Identity and Privileged Access](PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md), [Administration Architecture](ADMINISTRATION_ARCHITECTURE.md), [Administration UX Task Catalog](ADMIN_UX_TASK_CATALOG.md), [Local Identity Operations](LOCAL_IDENTITY_OPERATIONS.md), [Detailed Frontend Architecture](PQCSCAN_FRONTEND_ARCHITECTURE.html), [Cryptographic agility](CRYPTO_AGILITY.md), and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html). V3 through V139 remain historical snapshots.
 
 ## Built and tested
+
+- ADR 0183 and migrations 071/072 add a versioned, profile-disjoint LDAP candidate shape to the existing guarded private administration workflow. The React form, generated OpenAPI types, runtime validator, domain digest/validation and forced-RLS PostgreSQL persistence create/list/inspect only inactive DRAFT candidates with public directory metadata and exact `trust:`/`custody:` references. Existing OIDC/SAML rows/digests remain compatible. Active Directory is visible but disabled and rejected by the backend. No password field, connection test, TESTED transition, enablement, login route or production source is added.
 
 - ADR 0182 implements the generic `LDAPTransport` behind ADR 0181's provider-neutral seam. Exact CA/name TLS 1.2/1.3, one synchronous service-custody callback, size-two user search, bounded stable group UUID lookup, user bind, close, context cancellation and raw-error closure are built. A digest-pinned OpenLDAP 2.6.10 server and cross-built PQCScan client run as separate constrained containers on an internal-only bridge with no published ports or external egress. LDAPS/StartTLS positive identity plus credential, injection, duplicate, overflow, trust/name, plaintext-listener downgrade and outage denials pass locally. The legacy fixture image is evaluation-only. Go-ldap's optional NTLM dependency links unreachable MD4 symbols and blocks production qualification pending removal/stripping or exact-binary approval. No AD adapter, login route, provider persistence or production custody/trust is claimed.
 
@@ -181,7 +183,7 @@ Continuous discovery and the evaluation OIDC/BFF dashboard remain locally qualif
 
 ## Next three development slices
 
-1. `PQC-043C2C`: Samba AD-compatible binary identifier/group adapter gate, followed by Windows Server AD DS and approved directory qualification.
+1. `PQC-043C2C`: private memory-only LDAP credential test and minimized proof/audit, then Samba AD-compatible binary identifier/group behavior.
 2. `PQC-043C2B4`: production federated sessions, custody, listeners and live-provider qualification.
 3. `PQC-043C2B3D4`: separately authenticated private automation adapter; workload/delegated authority must precede execution.
 

@@ -35,6 +35,9 @@
     "storybook:build": "HOME=./.cache/storybook-home STORYBOOK_DISABLE_TELEMETRY=1 storybook build --config-dir ./apps/dashboard/.storybook --output-dir ./storybook-static",
     "check": "npm run api:check && npm run api:admin:check && npm run api:admin:mutations:check && npm run typecheck && npm run test && npm run test:boundaries && npm run build && npm run build:admin"
   },
+  "overrides": {
+    "js-yaml": "4.3.2"
+  },
   "devDependencies": {
     "@axe-core/playwright": "4.12.1",
     "@playwright/test": "1.60.0",
@@ -48,6 +51,7 @@
     "@types/react": "19.2.18",
     "@types/react-dom": "19.2.5",
     "@vitejs/plugin-react": "6.1.0",
+    "js-yaml": "4.3.2",
     "jsdom": "30.0.1",
     "playwright-core": "1.60.0",
     "storybook": "10.5.10",

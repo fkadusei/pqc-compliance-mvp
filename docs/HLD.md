@@ -1,5 +1,7 @@
 # High-Level Design
 
+ADR 0183 connects secret-free LDAP candidate metadata to the existing private provider-administration plane. The same current-administrator, confirmation, expected-version, SHA3-384 digest, forced-RLS receipt and audit path used by OIDC/SAML now creates/reads LDAP DRAFT candidates. The UI contains no password/certificate/key body and cannot test, enable or route LDAP yet. Active Directory is displayed as unavailable and rejected server-side.
+
 ADRs 0181/0182 add the direct directory identity boundary and first generic LDAP wire path. A server-governed provider may serve USER or ADMINISTRATION through one exact LDAPS/StartTLS endpoint. Mandatory pre-bind admission, confidential/integrity-protected TLS, exact trust/name, stable LDAP identity, bounded group-entry UUIDs and baseline-only assurance precede governance role mapping. The OpenLDAP adapter is locally qualified on a digest-pinned internal-only disposable Docker network. No login route, session, persistence, production source/fallback or Active Directory wire adapter is added.
 
 ADR 0180 completes the baseline provider UI: explicit create/test/enable/rollback with current server snapshots and B3D2 confirmations. User-plane transitions reload state; administrator-plane success or lost access clears metadata and requires approved sign-in. The disposable Chrome/PostgreSQL lab qualifies user-plane transitions without locking out its administrator. Live federation, production custody/listeners and approval acquisition remain separate.

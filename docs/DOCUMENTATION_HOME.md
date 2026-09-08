@@ -1,6 +1,6 @@
 # PQCScan documentation
 
-Direct directory authentication: [LDAP and Active Directory identity](DIRECTORY_IDENTITY.md), [ADR 0181](adr/0181-provider-neutral-direct-directory-contract.md), and [ADR 0182](adr/0182-disposable-openldap-wire-qualification.md). The provider-neutral contract and generic OpenLDAP wire adapter are built/local; Samba and Windows Active Directory behavior remain next.
+Direct directory authentication: [LDAP and Active Directory identity](DIRECTORY_IDENTITY.md) and ADRs [0181](adr/0181-provider-neutral-direct-directory-contract.md), [0182](adr/0182-disposable-openldap-wire-qualification.md), and [0183](adr/0183-private-directory-provider-candidate-ui.md). The provider-neutral contract, generic OpenLDAP adapter and private LDAP DRAFT configuration are built/local; credential testing, enablement/login, Samba and Windows Active Directory remain next.
 
 B3D3 baseline create/test/enable/rollback UI is built (ADR 0180), with a [disposable authenticated lab](LOCAL_PROVIDER_TEST_LAB.md). The [synthetic preview](PROVIDER_ADMIN_UI.md) remains separate. LDAP/Active Directory provider foundations are next. The [maintained production architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html) records current state; [V140](CURRENT_ARCHITECTURE_V140.html) remains historical.
 

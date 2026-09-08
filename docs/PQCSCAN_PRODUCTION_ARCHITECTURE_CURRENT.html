@@ -9,7 +9,7 @@
 <style>:root{color-scheme:light dark;background:light-dark(rgb(255 255 255), rgb(24 24 24))}html,body{margin:0}body{box-sizing:border-box;padding:1rem;background:inherit}iframe{display:block;width:100%;height:calc(100vh - 2rem);margin:0 auto;border:0}</style>
 </head>
 <body>
-<aside aria-label="Implementation qualification notice" style="padding:1rem;border:2px solid #b7791f;margin-bottom:1rem">PQC-043C2C now has a provider-neutral direct LDAP/Active Directory contract and locally qualified generic LDAP wire adapter (ADRs 0181/0182). A digest-pinned OpenLDAP server and exact PQCScan client run on an internal-only disposable bridge and prove LDAPS/StartTLS plus bounded denial paths. No login route, production trust/custody source or AD wire adapter exists yet. Next: Samba AD-compatible binary IDs, SIDs and nested groups. <a href="DIRECTORY_IDENTITY.md">Directory identity guide</a> · <a href="STATUS.md">Current written status</a> · <a href="CURRENT_ARCHITECTURE_V140.html">Historical V140 snapshot and legend</a>. Amber indicates local/evaluation qualification, not cryptographic posture.</aside>
+<aside aria-label="Implementation qualification notice" style="padding:1rem;border:2px solid #b7791f;margin-bottom:1rem">PQC-043C2C now has the direct directory contract, locally qualified generic OpenLDAP wire adapter, and an LDAP inactive-candidate option in the private administration UI/domain/PostgreSQL path (ADRs 0181-0183). Active Directory is visible but disabled. LDAP credential testing and enablement remain unavailable; next is the separate memory-only test form and minimized proof/audit. <a href="DIRECTORY_IDENTITY.md">Directory identity guide</a> · <a href="STATUS.md">Current written status</a> · <a href="CURRENT_ARCHITECTURE_V140.html">Historical V140 snapshot and legend</a>. Amber indicates local/evaluation qualification, not cryptographic posture.</aside>
 <iframe sandbox="allow-scripts" referrerpolicy="no-referrer" title="PQCScan Production Architecture — Current" srcdoc="&lt;!doctype html&gt;
 &lt;html lang=&quot;en&quot;&gt;
 &lt;head&gt;
@@ -1309,7 +1309,7 @@ html&gt;body{padding:0}&lt;/style&gt;
   &lt;section class=&quot;pqc-panel&quot; id=&quot;pqc-overview&quot; role=&quot;tabpanel&quot; aria-labelledby=&quot;pqc-tab-overview&quot;&gt;
     &lt;div class=&quot;pqc-current-banner&quot;&gt;
       &lt;strong&gt;Current boundary&lt;/strong&gt;
-      &lt;span&gt;PQCScan retains the shared imported-key AWS KMS GitHub App RS256 adapter. B3D3 baseline provider administration is locally qualified for the evaluation scope. PQC-043C2C now includes the direct LDAP/AD domain boundary and locally qualified generic OpenLDAP LDAPS/StartTLS adapter with exact TLS/trust, escaped lookup, stable UUIDs, bounded groups and no fallback. Samba/Windows AD, automation and production federation/custody/listeners remain open.&lt;/span&gt;
+      &lt;span&gt;PQCScan retains the shared imported-key AWS KMS GitHub App RS256 adapter. B3D3 baseline provider administration is locally qualified for the evaluation scope. PQC-043C2C adds the direct directory boundary, generic OpenLDAP adapter and real LDAP DRAFT configuration through the private UI/domain/forced-RLS store. Password testing, enablement/login, Samba/Windows AD, automation and production sources/listeners remain open.&lt;/span&gt;
     &lt;/div&gt;
 
     &lt;div class=&quot;pqc-layer&quot;&gt;
@@ -1327,7 +1327,7 @@ html&gt;body{padding:0}&lt;/style&gt;
     &lt;div class=&quot;pqc-layer control&quot;&gt;
       &lt;div class=&quot;pqc-layer-title&quot;&gt;&lt;span&gt;Control plane trust boundary&lt;/span&gt;&lt;small&gt;Tenant authority and durable governance&lt;/small&gt;&lt;/div&gt;
       &lt;div class=&quot;pqc-grid six&quot;&gt;
-        &lt;div class=&quot;pqc-node partial&quot;&gt;&lt;strong&gt;Identity and access&lt;/strong&gt;&lt;span&gt;Managed-local installation and provider administration are built; disposable OIDC/SAML paths exist; direct LDAP/AD contract plus generic OpenLDAP wire path are locally qualified; AD wire behavior and production sources/listeners remain&lt;/span&gt;&lt;/div&gt;
+        &lt;div class=&quot;pqc-node partial&quot;&gt;&lt;strong&gt;Identity and access&lt;/strong&gt;&lt;span&gt;Managed-local and provider administration are built; OIDC/SAML test paths exist; LDAP contract/wire plus inactive candidate configuration are built/local; LDAP credential test and AD/production paths remain&lt;/span&gt;&lt;/div&gt;
         &lt;div class=&quot;pqc-node built&quot;&gt;&lt;strong&gt;Control-plane API&lt;/strong&gt;&lt;span&gt;Tenant, role, schema and request validation&lt;/span&gt;&lt;/div&gt;
         &lt;div class=&quot;pqc-node built&quot;&gt;&lt;strong&gt;Asset catalog&lt;/strong&gt;&lt;span&gt;Owners, attributes and typed relationships&lt;/span&gt;&lt;/div&gt;
         &lt;div class=&quot;pqc-node partial&quot;&gt;&lt;strong&gt;Policy management&lt;/strong&gt;&lt;span&gt;NIST baseline active; exact organization profile binds through asset dispatch config, while composition and signed distribution remain pending&lt;/span&gt;&lt;/div&gt;
@@ -1483,7 +1483,7 @@ html&gt;body{padding:0}&lt;/style&gt;
           &lt;li&gt;Add full findings/CBOM context while retaining pagination, authority separation and data minimization&lt;/li&gt;
           &lt;li&gt;Role-aware administration shell and governed health are built; broader administrative domains and production composition remain&lt;/li&gt;
           &lt;li&gt;Defer sponsored administrative-agent identity/delegation until human identity, MFA, approval and domain administration mature&lt;/li&gt;
-          &lt;li&gt;Provider administration is locally qualified for the evaluation scope; direct LDAP/AD contract and generic OpenLDAP wire gate are built. Next are Samba/Windows AD compatibility and production composition, separate automation, approved sources/listeners, metadata/key rollover and recovery qualification&lt;/li&gt;
+          &lt;li&gt;Provider administration is locally qualified for the evaluation scope; LDAP DRAFT creation is built with Active Directory disabled. Next are the memory-only LDAP credential test/proof, Samba/Windows AD compatibility, production composition, separate automation and approved sources/listeners&lt;/li&gt;
           &lt;li&gt;Build PQC-047C verified owner-directory and separate audited notification handoff after authentication and administration foundations&lt;/li&gt;
           &lt;li&gt;Complete PQC-041 algorithm-labelled enrollment migration, successor workload certificate/transport profiles, and operational cryptographic activation/deprecation qualification&lt;/li&gt;
           &lt;li&gt;Qualify and distribute the production signature-policy controller&lt;/li&gt;

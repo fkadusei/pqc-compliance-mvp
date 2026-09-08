@@ -45,6 +45,53 @@ func TestProviderReferenceKindMigrationFailsClosed(t *testing.T) {
 	}
 }
 
+func TestLDAPProviderCandidateMigrationKeepsProfilesDisjointAndSecretFree(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body string
+	for _, migration := range migrations {
+		if migration.version == "071_ldap_provider_candidates.sql" {
+			body = migration.body
+		}
+	}
+	for _, fragment := range []string{"identity_profile IN ('oidc_v1','saml_brokered_v1','ldap_v1')",
+		"web_identity_provider_candidates_profile_shape_check", "identity_profile='ldap_v1'", "directory_endpoint",
+		"directory_transport_mode='LDAPS'", "directory_transport_mode='STARTTLS'", "directory_tls_profile='directory-tls-server-auth-v1'",
+		"directory_stable_id_attribute='entryUUID'", "directory_stable_id_kind='ENTRY_UUID'",
+		"directory_group_strategy='LDAP_MEMBEROF_ENTRY_UUID_V1'", "credential_reference IS NOT NULL",
+		"Active Directory remains unavailable"} {
+		if !strings.Contains(body, fragment) {
+			t.Errorf("LDAP provider candidate migration is missing %q", fragment)
+		}
+	}
+	for _, forbidden := range []string{"bind_password", "user_password", "private_key", "active_directory_v1"} {
+		if strings.Contains(strings.ToLower(body), forbidden) {
+			t.Errorf("LDAP provider candidate migration contains forbidden %q", forbidden)
+		}
+	}
+}
+
+func TestDirectoryProviderSchemaVersionMigrationPreservesFederatedDigests(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body string
+	for _, migration := range migrations {
+		if migration.version == "072_directory_provider_schema_version.sql" {
+			body = migration.body
+		}
+	}
+	for _, fragment := range []string{"ADD COLUMN directory_schema_version", "directory_schema_version IS NULL",
+		"identity_profile='ldap_v1' AND directory_schema_version='1.0.0'", "without changing historical federated candidate digests"} {
+		if !strings.Contains(body, fragment) {
+			t.Errorf("directory schema-version migration is missing %q", fragment)
+		}
+	}
+}
+
 func TestManagedLocalUserBrowserFormMigrationIsTenantScopedOneUseAndSecretFree(t *testing.T) {
 	migrations, err := loadMigrations()
 	if err != nil {

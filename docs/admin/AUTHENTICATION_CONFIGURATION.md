@@ -20,8 +20,8 @@ Installation requires no external identity provider. Private installation bootst
 | Production-managed local username/password | Credential verifier and session authority | Core lifecycle and no-listener browser composition built and locally exercised; production packaging/qualification remains | No default account, no public self-registration, baseline assurance only |
 | OpenID Connect 1.0 authorization code + PKCE | OIDC Relying Party/OAuth client | Evaluation OIDC and federated proof locally exercised; durable production proof/activation and live IdP qualification planned | Exact issuer, client, JWKS, subject, group, audience, nonce, ACR/AMR, and freshness |
 | SAML 2.0 through approved OIDC broker | OIDC-facing client to an isolated broker; broker is the SAML 2.0 Service Provider | Evaluation broker/proof baseline built and locally exercised; production packaging/custody/live IdP planned | SAML 1.x and IdP-initiated assertions unsupported in the baseline; SAML remains outside browser/control-plane services |
-| LDAP | Confidential directory client | Generic wire adapter and disposable internal-only OpenLDAP LDAPS/StartTLS gate locally qualified; login/persistence/production sources planned | LDAPS/StartTLS, exact TLS trust/name, escaped lookup, `entryUUID`; baseline assurance only |
-| Active Directory | Confidential LDAP-compatible directory client | Provider-neutral contract and fake transport tests built; Samba/Windows adapter qualification planned | `objectGUID`/group SID, channel binding, no NTLM/plaintext fallback; baseline assurance only |
+| LDAP | Confidential directory client | Generic wire adapter locally qualified; inactive candidate creation/read available in private admin UI; credential test and login planned | LDAPS/StartTLS, exact TLS trust/name, escaped lookup, `entryUUID`; baseline assurance only |
+| Active Directory | Confidential LDAP-compatible directory client | Visible but disabled in private admin UI; Samba/Windows adapter qualification planned | `objectGUID`/group SID, channel binding, no NTLM/plaintext fallback; baseline assurance only |
 
 See [Direct LDAP and Active Directory identity](../DIRECTORY_IDENTITY.md) for the exact current contract and remaining adapter work.
 
@@ -76,6 +76,8 @@ See the [OASIS SAML 2.0 standard](https://docs.oasis-open.org/security/saml/v2.0
 Direct directory authentication must use confidential authenticated transport with exact CA and server-name validation, bounded escaped searches, empty-password denial, referral denial unless separately reviewed, stable immutable directory identifiers, exact group mappings, throttling, generic errors, and protected bind-credential references. Email and display name are profile attributes, not identity keys.
 
 The provider-neutral generic LDAP adapter is built behind separate public-trust and service-credential custody interfaces. It supports LDAPS and mandatory StartTLS but is not registered as a login route and has no production custody/trust source. Active Directory remains unimplemented at the wire layer. See [LDAP protocol RFC 4511](https://www.rfc-editor.org/rfc/rfc4511), [ADR 0182](../adr/0182-disposable-openldap-wire-qualification.md), and the [LDAP/Active Directory qualification plan](../qualification/LDAP_ACTIVE_DIRECTORY.md).
+
+The private UI accepts an LDAP DRAFT with directory schema 1.0.0, endpoint/TLS/name/base/attribute bounds, one stable group entryUUID and versioned trust/custody references. It never accepts a bind password or certificate body. Creating the DRAFT does not test or enable LDAP. Active Directory cannot be submitted even if a browser removes the disabled-option attribute; the server and database reject it.
 
 ## Account linking and migration
 

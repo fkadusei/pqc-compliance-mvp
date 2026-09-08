@@ -1,5 +1,7 @@
 # Changelog
 
+- Add LDAP as a real inactive provider-candidate option in the private administration UI and shared guarded domain/PostgreSQL workflow. Migrations 071/072 preserve existing OIDC/SAML records while enforcing a disjoint, versioned, secret-free directory shape. Active Directory is visible but disabled; LDAP password testing and enablement remain next. Pin patched `js-yaml` 4.3.2 after the slice exposed a high-severity build-tool advisory (ADR 0183).
+
 - Add the generic LDAP wire adapter plus a digest-pinned, no-egress disposable OpenLDAP 2.6.10 LDAPS/StartTLS local and CI gate. Exact trust/name, unique identity, stable group UUID, injection, group-overflow, credential, downgrade and outage behavior fail closed; Active Directory and production sources remain separate (ADR 0182).
 
 - Add provider-neutral direct LDAP/Active Directory identity schema and service with mandatory encrypted transport state, AD channel binding, escaped filters, immutable stable IDs, pre-bind admission, bounded groups/time, transient zeroable passwords, generic errors and fake-transport adversarial tests (ADR 0181).

@@ -10,6 +10,7 @@ import (
 
 	"github.com/example/pqcscan/internal/adminauthority"
 	"github.com/example/pqcscan/internal/identityprofile"
+	directoryidentity "github.com/example/pqcscan/internal/identityprovider/directory"
 	"github.com/example/pqcscan/internal/providermanagement"
 	"github.com/example/pqcscan/internal/webaccess"
 )
@@ -194,20 +195,44 @@ func (s *Store) CreateCandidate(ctx context.Context, authority providermanagemen
 		if providermanagement.ValidateCandidate(candidate) != nil {
 			return providermanagement.ErrInvalidContract
 		}
-		amr, _ := json.Marshal(candidate.Configuration.RequiredAMR)
+		var amr any
+		if len(candidate.Configuration.RequiredAMR) > 0 {
+			amr, _ = json.Marshal(candidate.Configuration.RequiredAMR)
+		}
+		var directorySchema, directoryEndpoint, directoryTransport, directoryTLSProfile, directoryServerName, directoryBaseDN any
+		var directoryLoginAttribute, directoryUserObjectClass, directoryStableIDAttribute, directoryStableIDKind any
+		var directoryGroupStrategy, directoryMaximumGroups, directoryTimeout any
+		var maximumAuthAge any
+		if candidate.Configuration.MaximumAuthAgeSecs > 0 {
+			maximumAuthAge = candidate.Configuration.MaximumAuthAgeSecs
+		}
+		if directory := candidate.Configuration.Directory; directory != nil {
+			directorySchema, directoryEndpoint = directory.SchemaVersion, directory.Endpoint
+			directoryTransport, directoryTLSProfile = directory.Transport, directory.TLSProfile
+			directoryServerName, directoryBaseDN = directory.ServerName, directory.BaseDN
+			directoryLoginAttribute, directoryUserObjectClass = directory.LoginAttribute, directory.UserObjectClass
+			directoryStableIDAttribute, directoryStableIDKind = directory.StableIDAttribute, directory.StableIDKind
+			directoryGroupStrategy, directoryMaximumGroups = directory.GroupStrategy, directory.MaximumGroups
+			directoryTimeout = directory.OperationTimeoutSeconds
+		}
 		_, err = tx.ExecContext(ctx, `INSERT INTO web_identity_provider_candidates(
 			organization_id,provider_id,schema_version,display_name,access_plane,state,version,configuration_digest,
 			identity_profile,mfa_profile,assurance_policy,authority_url,relying_party_id,callback_url,metadata_url,
 			group_claim,external_group_id,required_acr,required_amr_json,maximum_authentication_age_seconds,
-			public_trust_reference,credential_reference,created_at,updated_at)
-			VALUES($1,$2,$3,$4,$5,$6,1,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$22)`,
+			public_trust_reference,credential_reference,directory_schema_version,directory_endpoint,directory_transport_mode,directory_tls_profile,
+			directory_server_name,directory_base_dn,directory_login_attribute,directory_user_object_class,
+			directory_stable_id_attribute,directory_stable_id_kind,directory_group_strategy,directory_maximum_groups,
+			directory_operation_timeout_seconds,created_at,updated_at)
+			VALUES($1,$2,$3,$4,$5,$6,1,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$35)`,
 			candidate.OrganizationID, candidate.ProviderID, candidate.SchemaVersion, candidate.DisplayName, candidate.Plane,
 			candidate.State, candidate.ConfigurationDigest, candidate.Configuration.IdentityProfile, candidate.Configuration.MFA,
-			candidate.Configuration.Assurance, candidate.Configuration.AuthorityURL, candidate.Configuration.RelyingPartyID,
-			candidate.Configuration.CallbackURL, nullableString(candidate.Configuration.MetadataURL), candidate.Configuration.GroupClaim,
-			candidate.Configuration.ExternalGroupID, candidate.Configuration.RequiredACR, amr,
-			candidate.Configuration.MaximumAuthAgeSecs, candidate.Configuration.PublicTrustReference,
-			nullableString(candidate.Configuration.CredentialReference), authority.RequestedAt)
+			candidate.Configuration.Assurance, nullableString(candidate.Configuration.AuthorityURL), nullableString(candidate.Configuration.RelyingPartyID),
+			nullableString(candidate.Configuration.CallbackURL), nullableString(candidate.Configuration.MetadataURL), nullableString(candidate.Configuration.GroupClaim),
+			candidate.Configuration.ExternalGroupID, nullableString(candidate.Configuration.RequiredACR), amr,
+			maximumAuthAge, candidate.Configuration.PublicTrustReference,
+			nullableString(candidate.Configuration.CredentialReference), directorySchema, directoryEndpoint, directoryTransport, directoryTLSProfile,
+			directoryServerName, directoryBaseDN, directoryLoginAttribute, directoryUserObjectClass, directoryStableIDAttribute,
+			directoryStableIDKind, directoryGroupStrategy, directoryMaximumGroups, directoryTimeout, authority.RequestedAt)
 		if err != nil {
 			return fmt.Errorf("create identity provider candidate: %w", err)
 		}
@@ -421,7 +446,10 @@ func requireProviderManagementAdministrator(ctx context.Context, tx *sql.Tx, aut
 const providerCandidateSelect = `SELECT schema_version,organization_id,provider_id,display_name,access_plane,state,version,
 	configuration_digest,identity_profile,mfa_profile,assurance_policy,authority_url,relying_party_id,callback_url,
 	metadata_url,group_claim,external_group_id,required_acr,required_amr_json,maximum_authentication_age_seconds,
-	public_trust_reference,credential_reference,latest_test_id,created_at,updated_at,activated_at,disabled_at,revoked_at
+	public_trust_reference,credential_reference,directory_schema_version,directory_endpoint,directory_transport_mode,directory_tls_profile,
+	directory_server_name,directory_base_dn,directory_login_attribute,directory_user_object_class,
+	directory_stable_id_attribute,directory_stable_id_kind,directory_group_strategy,directory_maximum_groups,
+	directory_operation_timeout_seconds,latest_test_id,created_at,updated_at,activated_at,disabled_at,revoked_at
 	FROM web_identity_provider_candidates`
 
 func loadProviderCandidate(ctx context.Context, tx *sql.Tx, organizationID, providerID string,
@@ -435,24 +463,58 @@ func loadProviderCandidate(ctx context.Context, tx *sql.Tx, organizationID, prov
 
 func scanProviderCandidate(scanner providerRowScanner) (providermanagement.Candidate, error) {
 	var candidate providermanagement.Candidate
-	var metadata, credential, latest sql.NullString
+	var authorityURL, relyingPartyID, callbackURL, metadata, groupClaim, requiredACR, credential, latest sql.NullString
+	var directorySchema, directoryEndpoint, directoryTransport, directoryTLSProfile, directoryServerName, directoryBaseDN sql.NullString
+	var directoryLoginAttribute, directoryUserObjectClass, directoryStableIDAttribute, directoryStableIDKind sql.NullString
+	var directoryGroupStrategy sql.NullString
+	var maximumAuthAge, directoryMaximumGroups, directoryTimeout sql.NullInt64
 	var activated, disabled, revoked sql.NullTime
 	var amr []byte
 	err := scanner.Scan(&candidate.SchemaVersion, &candidate.OrganizationID, &candidate.ProviderID, &candidate.DisplayName,
 		&candidate.Plane, &candidate.State, &candidate.Version, &candidate.ConfigurationDigest,
 		&candidate.Configuration.IdentityProfile, &candidate.Configuration.MFA, &candidate.Configuration.Assurance,
-		&candidate.Configuration.AuthorityURL, &candidate.Configuration.RelyingPartyID, &candidate.Configuration.CallbackURL,
-		&metadata, &candidate.Configuration.GroupClaim, &candidate.Configuration.ExternalGroupID, &candidate.Configuration.RequiredACR,
-		&amr, &candidate.Configuration.MaximumAuthAgeSecs, &candidate.Configuration.PublicTrustReference, &credential, &latest,
+		&authorityURL, &relyingPartyID, &callbackURL, &metadata, &groupClaim, &candidate.Configuration.ExternalGroupID, &requiredACR,
+		&amr, &maximumAuthAge, &candidate.Configuration.PublicTrustReference, &credential,
+		&directorySchema, &directoryEndpoint, &directoryTransport, &directoryTLSProfile, &directoryServerName, &directoryBaseDN,
+		&directoryLoginAttribute, &directoryUserObjectClass, &directoryStableIDAttribute, &directoryStableIDKind,
+		&directoryGroupStrategy, &directoryMaximumGroups, &directoryTimeout, &latest,
 		&candidate.CreatedAt, &candidate.UpdatedAt, &activated, &disabled, &revoked)
 	if err != nil {
 		return providermanagement.Candidate{}, err
 	}
-	if json.Unmarshal(amr, &candidate.Configuration.RequiredAMR) != nil {
+	if len(amr) > 0 && json.Unmarshal(amr, &candidate.Configuration.RequiredAMR) != nil {
 		return providermanagement.Candidate{}, providermanagement.ErrUnavailable
 	}
+	candidate.Configuration.AuthorityURL = authorityURL.String
+	candidate.Configuration.RelyingPartyID = relyingPartyID.String
+	candidate.Configuration.CallbackURL = callbackURL.String
 	candidate.Configuration.MetadataURL = metadata.String
+	candidate.Configuration.GroupClaim = groupClaim.String
+	candidate.Configuration.RequiredACR = requiredACR.String
+	if maximumAuthAge.Valid && (maximumAuthAge.Int64 < 1 || maximumAuthAge.Int64 > int64(1<<32-1)) {
+		return providermanagement.Candidate{}, providermanagement.ErrUnavailable
+	}
+	if maximumAuthAge.Valid {
+		candidate.Configuration.MaximumAuthAgeSecs = uint32(maximumAuthAge.Int64)
+	}
 	candidate.Configuration.CredentialReference = credential.String
+	if directorySchema.Valid || directoryEndpoint.Valid || directoryTransport.Valid || directoryTLSProfile.Valid || directoryServerName.Valid || directoryBaseDN.Valid ||
+		directoryLoginAttribute.Valid || directoryUserObjectClass.Valid || directoryStableIDAttribute.Valid || directoryStableIDKind.Valid ||
+		directoryGroupStrategy.Valid || directoryMaximumGroups.Valid || directoryTimeout.Valid {
+		if !directorySchema.Valid || !directoryEndpoint.Valid || !directoryTransport.Valid || !directoryTLSProfile.Valid || !directoryServerName.Valid || !directoryBaseDN.Valid ||
+			!directoryLoginAttribute.Valid || !directoryUserObjectClass.Valid || !directoryStableIDAttribute.Valid || !directoryStableIDKind.Valid ||
+			!directoryGroupStrategy.Valid || !directoryMaximumGroups.Valid || !directoryTimeout.Valid || directoryMaximumGroups.Int64 < 0 || directoryMaximumGroups.Int64 > 65535 ||
+			directoryTimeout.Int64 < 0 || directoryTimeout.Int64 > 255 {
+			return providermanagement.Candidate{}, providermanagement.ErrUnavailable
+		}
+		candidate.Configuration.Directory = &providermanagement.DirectoryConfiguration{SchemaVersion: directorySchema.String, Endpoint: directoryEndpoint.String,
+			Transport: directoryidentity.TransportMode(directoryTransport.String), TLSProfile: directoryTLSProfile.String,
+			ServerName: directoryServerName.String, BaseDN: directoryBaseDN.String, LoginAttribute: directoryLoginAttribute.String,
+			UserObjectClass: directoryUserObjectClass.String, StableIDAttribute: directoryStableIDAttribute.String,
+			StableIDKind:  directoryidentity.StableIDKind(directoryStableIDKind.String),
+			GroupStrategy: directoryidentity.GroupStrategy(directoryGroupStrategy.String), MaximumGroups: uint16(directoryMaximumGroups.Int64),
+			OperationTimeoutSeconds: uint8(directoryTimeout.Int64)}
+	}
 	candidate.LatestTestID = latest.String
 	candidate.CreatedAt, candidate.UpdatedAt = candidate.CreatedAt.UTC(), candidate.UpdatedAt.UTC()
 	if activated.Valid {

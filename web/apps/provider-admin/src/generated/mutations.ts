@@ -216,27 +216,50 @@ export interface components {
             readonly restored_candidate?: components["schemas"]["Candidate"];
             readonly binding?: components["schemas"]["Binding"];
         };
+        readonly DirectoryConfiguration: {
+            /** @constant */
+            readonly schema_version: "1.0.0";
+            /** Format: uri */
+            readonly endpoint: string;
+            /** @enum {string} */
+            readonly transport_mode: "LDAPS" | "STARTTLS";
+            /** @constant */
+            readonly tls_profile: "directory-tls-server-auth-v1";
+            readonly server_name: string;
+            readonly base_dn: string;
+            readonly login_attribute: string;
+            readonly user_object_class: string;
+            /** @constant */
+            readonly stable_id_attribute: "entryUUID";
+            /** @constant */
+            readonly stable_id_kind: "ENTRY_UUID";
+            /** @constant */
+            readonly group_strategy: "LDAP_MEMBEROF_ENTRY_UUID_V1";
+            readonly maximum_groups: number;
+            readonly operation_timeout_seconds: number;
+        };
         readonly Configuration: {
             /** @enum {string} */
-            readonly identity_profile: "oidc_v1" | "saml_brokered_v1";
+            readonly identity_profile: "oidc_v1" | "saml_brokered_v1" | "ldap_v1";
             /** @enum {string} */
             readonly mfa_profile: "none" | "identity_provider_mfa_v1" | "identity_provider_phishing_resistant_v1";
             /** @enum {string} */
             readonly assurance_policy: "baseline" | "enhanced" | "high_assurance";
             /** Format: uri */
-            readonly authority_url: string;
-            readonly relying_party_id: string;
+            readonly authority_url?: string;
+            readonly relying_party_id?: string;
             /** Format: uri */
-            readonly callback_url: string;
+            readonly callback_url?: string;
             /** Format: uri */
             readonly metadata_url?: string;
-            readonly group_claim: string;
+            readonly group_claim?: string;
             readonly external_group_id: string;
-            readonly required_acr: string;
-            readonly required_amr: readonly string[];
-            readonly maximum_authentication_age_seconds: number;
+            readonly required_acr?: string;
+            readonly required_amr?: readonly string[];
+            readonly maximum_authentication_age_seconds?: number;
             readonly public_trust_reference: string;
             readonly credential_reference?: string;
+            readonly directory?: components["schemas"]["DirectoryConfiguration"];
         };
         readonly Candidate: {
             /** @constant */

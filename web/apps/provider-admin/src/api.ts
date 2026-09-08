@@ -47,13 +47,42 @@ function https(value: unknown): boolean {
   if (!text(value, 2048)) return false;
   try { const url = new URL(value); return url.protocol === "https:" && url.username === "" && url.password === "" && url.hash === ""; } catch { return false; }
 }
+function reference(value: unknown, kind: "trust" | "custody"): value is string {
+  return typeof value === "string" && new RegExp(`^${kind}:[A-Za-z0-9][A-Za-z0-9._-]{0,127}:v[1-9][0-9]{0,9}$`, "u").test(value);
+}
+function parseDirectoryConfiguration(input: unknown): components["schemas"]["DirectoryConfiguration"] {
+  const value = object(input, ["schema_version", "endpoint", "transport_mode", "tls_profile", "server_name", "base_dn", "login_attribute", "user_object_class", "stable_id_attribute", "stable_id_kind", "group_strategy", "maximum_groups", "operation_timeout_seconds"]);
+  if (value.schema_version !== "1.0.0" || !text(value.endpoint, 2048) || !oneOf(value.transport_mode, ["LDAPS", "STARTTLS"]) || value.tls_profile !== "directory-tls-server-auth-v1" ||
+    value.stable_id_attribute !== "entryUUID" || value.stable_id_kind !== "ENTRY_UUID" || value.group_strategy !== "LDAP_MEMBEROF_ENTRY_UUID_V1" ||
+    !text(value.server_name, 253) || value.server_name !== value.server_name.toLowerCase() || /^(?:[0-9]{1,3}\.){3}[0-9]{1,3}$/u.test(value.server_name) || !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/u.test(value.server_name) ||
+    !text(value.base_dn, 2048) || !text(value.login_attribute, 64) || !text(value.user_object_class, 64) ||
+    !/^(?:[A-Za-z][A-Za-z0-9-]{0,63}|[0-9]+(?:\.[0-9]+)+)$/u.test(value.login_attribute as string) ||
+    !/^(?:[A-Za-z][A-Za-z0-9-]{0,63}|[0-9]+(?:\.[0-9]+)+)$/u.test(value.user_object_class as string) ||
+    typeof value.maximum_groups !== "number" || !Number.isInteger(value.maximum_groups) || value.maximum_groups < 1 || value.maximum_groups > 256 ||
+    typeof value.operation_timeout_seconds !== "number" || !Number.isInteger(value.operation_timeout_seconds) || value.operation_timeout_seconds < 1 || value.operation_timeout_seconds > 15) throw new ProviderAPIError(503);
+  try {
+    const endpoint = new URL(value.endpoint as string);
+    if (endpoint.username !== "" || endpoint.password !== "" || endpoint.pathname !== "" || endpoint.search !== "" || endpoint.hash !== "" || endpoint.port === "" ||
+      endpoint.hostname !== value.server_name || (value.transport_mode === "LDAPS" ? endpoint.protocol !== "ldaps:" : endpoint.protocol !== "ldap:")) throw new ProviderAPIError(503);
+  } catch (error) { if (error instanceof ProviderAPIError) throw error; throw new ProviderAPIError(503); }
+  return value as unknown as components["schemas"]["DirectoryConfiguration"];
+}
 function parseConfiguration(input: unknown): Candidate["configuration"] {
-  const configuration = object(input, ["identity_profile", "mfa_profile", "assurance_policy", "authority_url", "relying_party_id", "callback_url", "group_claim", "external_group_id", "required_acr", "required_amr", "maximum_authentication_age_seconds", "public_trust_reference"], ["metadata_url", "credential_reference"]);
-  if (!oneOf(configuration.identity_profile, ["oidc_v1", "saml_brokered_v1"]) || !oneOf(configuration.mfa_profile, ["none", "identity_provider_mfa_v1", "identity_provider_phishing_resistant_v1"]) || !oneOf(configuration.assurance_policy, ["baseline", "enhanced", "high_assurance"]) || !https(configuration.authority_url) || !https(configuration.callback_url) || (configuration.metadata_url !== undefined && !https(configuration.metadata_url))) throw new ProviderAPIError(503);
+  const configuration = object(input, ["identity_profile", "mfa_profile", "assurance_policy", "external_group_id", "public_trust_reference"], ["authority_url", "relying_party_id", "callback_url", "metadata_url", "group_claim", "required_acr", "required_amr", "maximum_authentication_age_seconds", "credential_reference", "directory"]);
+  if (!oneOf(configuration.identity_profile, ["oidc_v1", "saml_brokered_v1", "ldap_v1"]) || !oneOf(configuration.mfa_profile, ["none", "identity_provider_mfa_v1", "identity_provider_phishing_resistant_v1"]) || !oneOf(configuration.assurance_policy, ["baseline", "enhanced", "high_assurance"]) || !text(configuration.external_group_id) || !reference(configuration.public_trust_reference, "trust")) throw new ProviderAPIError(503);
+  if (configuration.identity_profile === "ldap_v1") {
+    if (configuration.mfa_profile !== "none" || configuration.assurance_policy !== "baseline" || !reference(configuration.credential_reference, "custody") ||
+      configuration.directory === undefined || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u.test(configuration.external_group_id as string) ||
+      configuration.external_group_id === "00000000-0000-0000-0000-000000000000" ||
+      ["authority_url", "relying_party_id", "callback_url", "metadata_url", "group_claim", "required_acr", "required_amr", "maximum_authentication_age_seconds"].some((key) => Object.hasOwn(configuration, key))) throw new ProviderAPIError(503);
+    parseDirectoryConfiguration(configuration.directory);
+    return configuration as unknown as Candidate["configuration"];
+  }
+  if (configuration.directory !== undefined || !https(configuration.authority_url) || !https(configuration.callback_url) || (configuration.metadata_url !== undefined && !https(configuration.metadata_url))) throw new ProviderAPIError(503);
   for (const key of ["relying_party_id", "group_claim", "external_group_id", "required_acr", "public_trust_reference"]) if (!text(configuration[key])) throw new ProviderAPIError(503);
   if (configuration.assurance_policy === "enhanced" && configuration.mfa_profile === "none" || configuration.assurance_policy === "high_assurance" && configuration.mfa_profile !== "identity_provider_phishing_resistant_v1") throw new ProviderAPIError(503);
   if (configuration.credential_reference !== undefined && !text(configuration.credential_reference, 256)) throw new ProviderAPIError(503);
-  if (typeof configuration.public_trust_reference !== "string" || !/^trust:[A-Za-z0-9][A-Za-z0-9._-]{0,127}:v[1-9][0-9]{0,9}$/u.test(configuration.public_trust_reference) ||
+  if (!reference(configuration.public_trust_reference, "trust") ||
     configuration.credential_reference !== undefined && (typeof configuration.credential_reference !== "string" || !/^custody:[A-Za-z0-9][A-Za-z0-9._-]{0,127}:v[1-9][0-9]{0,9}$/u.test(configuration.credential_reference)) ||
     typeof configuration.group_claim !== "string" || !/^[A-Za-z][A-Za-z0-9_-]{0,63}$/u.test(configuration.group_claim)) throw new ProviderAPIError(503);
   const amr = configuration.required_amr;
@@ -110,7 +139,7 @@ export function parseBindingState(input: unknown, organization: string, plane: P
     !date(value.observed_at) || typeof value.binding_version !== "number" || !Number.isSafeInteger(value.binding_version) || value.binding_version < 0) throw new ProviderAPIError(503);
   const current = object(value.current, ["source", "provider_id", "provider_version", "identity_profile"]);
   if (!oneOf(current.source, ["INSTALLED_MANAGED_LOCAL", "EXTERNAL_CANDIDATE"]) || !id(current.provider_id) || !version(current.provider_version) ||
-    !oneOf(current.identity_profile, ["local_managed_v1", "oidc_v1", "saml_brokered_v1"]) ||
+    !oneOf(current.identity_profile, ["local_managed_v1", "oidc_v1", "saml_brokered_v1", "ldap_v1"]) ||
     (current.source === "INSTALLED_MANAGED_LOCAL" ? current.provider_id !== "local-managed" || current.identity_profile !== "local_managed_v1" :
       current.provider_id === "local-managed" || current.identity_profile === "local_managed_v1")) throw new ProviderAPIError(503);
   let rollback: components["schemas"]["RollbackState"] | undefined;
@@ -163,7 +192,16 @@ function sameConfiguration(left: Candidate["configuration"], right: Candidate["c
   for (const key of ["identity_profile", "mfa_profile", "assurance_policy", "authority_url", "relying_party_id", "callback_url", "metadata_url", "group_claim", "external_group_id", "required_acr", "maximum_authentication_age_seconds", "public_trust_reference", "credential_reference"] as const) {
     if (left[key] !== right[key]) return false;
   }
-  return left.required_amr.length === right.required_amr.length && left.required_amr.every((value, index) => value === right.required_amr[index]);
+  const leftAMR = left.required_amr ?? [], rightAMR = right.required_amr ?? [];
+  if (leftAMR.length !== rightAMR.length || leftAMR.some((value, index) => value !== rightAMR[index])) return false;
+  const leftDirectory = left.directory, rightDirectory = right.directory;
+  if ((leftDirectory === undefined) !== (rightDirectory === undefined)) return false;
+  if (leftDirectory !== undefined && rightDirectory !== undefined) {
+    for (const key of ["schema_version", "endpoint", "transport_mode", "tls_profile", "server_name", "base_dn", "login_attribute", "user_object_class", "stable_id_attribute", "stable_id_kind", "group_strategy", "maximum_groups", "operation_timeout_seconds"] as const) {
+      if (leftDirectory[key] !== rightDirectory[key]) return false;
+    }
+  }
+  return true;
 }
 
 export function buildTransitionCommand(action: TransitionAction, candidate: Candidate, binding: BindingState, at = Date.now()): mutationComponents["schemas"]["Enable"] | mutationComponents["schemas"]["Rollback"] {
@@ -240,6 +278,7 @@ export function createPrivateProviderRepository(origin = globalThis.location.ori
     async startTest(candidate, signal) {
       parseCandidate(candidate, candidate.organization_id, candidate.access_plane);
       if (!["DRAFT", "STAGED", "TESTED"].includes(candidate.state)) throw new ProviderAPIError(409);
+      if (candidate.configuration.identity_profile === "ldap_v1") throw new ProviderAPIError(409);
       const uuid = globalThis.crypto.randomUUID();
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u.test(uuid)) throw new ProviderAPIError(503);
       const command: mutationComponents["schemas"]["Test"] = { schema_version: "1.0.0", request_id: `provider-test-${uuid}`, test_id: `provider-test-${uuid}`, provider_id: candidate.provider_id, expected_provider_version: candidate.version };
