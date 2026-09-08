@@ -1,5 +1,7 @@
 # PQCScan documentation
 
+B3D3 baseline create/test/enable/rollback UI is built (ADR 0180), with a [disposable authenticated lab](LOCAL_PROVIDER_TEST_LAB.md). The [synthetic preview](PROVIDER_ADMIN_UI.md) remains separate. LDAP/Active Directory provider foundations are next. The [maintained production architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html) records current state; [V140](CURRENT_ARCHITECTURE_V140.html) remains historical.
+
 Latest provider workflow: [B3D2 private changes and verification](PROVIDER_BROWSER_WORKFLOW.md), [mutation OpenAPI](openapi/provider-mutations.openapi.json), [Current Architecture V137](CURRENT_ARCHITECTURE_V137.html) and [ADR 0173](adr/0173-private-provider-mutation-workflow.md). The workflow is locally tested with evaluation-only sources; the screens are B3D3 and production source/listener qualification is B4. Earlier versioned diagrams remain historical.
 
 - **Audience:** evaluators, administrators, operators, security teams, developers, and auditors

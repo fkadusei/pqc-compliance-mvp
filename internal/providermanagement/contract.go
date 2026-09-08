@@ -35,9 +35,11 @@ const (
 )
 
 var (
-	identifierPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$`)
-	claimPattern      = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_-]{0,63}$`)
-	referencePattern  = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,255}$`)
+	identifierPattern           = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$`)
+	claimPattern                = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_-]{0,63}$`)
+	referencePattern            = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,255}$`)
+	publicTrustReferencePattern = regexp.MustCompile(`^trust:[A-Za-z0-9][A-Za-z0-9._-]{0,127}:v[1-9][0-9]{0,9}$`)
+	credentialReferencePattern  = regexp.MustCompile(`^custody:[A-Za-z0-9][A-Za-z0-9._-]{0,127}:v[1-9][0-9]{0,9}$`)
 
 	ErrInvalidContract = errors.New("provider management: invalid contract")
 	ErrForbidden       = errors.New("provider management: forbidden")
@@ -145,8 +147,8 @@ func ValidateConfiguration(configuration Configuration) error {
 		!claimPattern.MatchString(configuration.GroupClaim) || !boundedText(configuration.ExternalGroupID, 1, 512) ||
 		!boundedText(configuration.RequiredACR, 1, 256) || !canonicalStrings(configuration.RequiredAMR, 1, MaximumAMR, 128) ||
 		configuration.MaximumAuthAgeSecs < 60 || configuration.MaximumAuthAgeSecs > uint32(MaximumTestProofAge/time.Second) ||
-		!referencePattern.MatchString(configuration.PublicTrustReference) ||
-		(configuration.CredentialReference != "" && !referencePattern.MatchString(configuration.CredentialReference)) {
+		!publicTrustReferencePattern.MatchString(configuration.PublicTrustReference) ||
+		(configuration.CredentialReference != "" && !credentialReferencePattern.MatchString(configuration.CredentialReference)) {
 		return ErrInvalidContract
 	}
 	return nil

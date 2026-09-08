@@ -20,6 +20,31 @@ func TestMigrationCatalogIsOrderedAndChecksummed(t *testing.T) {
 	}
 }
 
+func TestProviderReferenceKindMigrationFailsClosed(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body string
+	for _, migration := range migrations {
+		if migration.version == "068_provider_reference_kinds.sql" {
+			body = migration.body
+		}
+	}
+	for _, fragment := range []string{"GENERATED ALWAYS AS", "trust:[A-Za-z0-9]", "custody:[A-Za-z0-9]",
+		"THEN 'VALID'", "ELSE 'QUARANTINED'", "CHECK (reference_status='VALID') NOT VALID",
+		"hidden from runtime reads and cannot transition"} {
+		if !strings.Contains(body, fragment) {
+			t.Errorf("provider reference migration missing %q", fragment)
+		}
+	}
+	for _, forbidden := range []string{"UPDATE web_identity_provider_candidates", "DELETE FROM web_identity_provider_candidates", "DISABLE TRIGGER", "credential_reference='"} {
+		if strings.Contains(body, forbidden) {
+			t.Errorf("provider reference migration silently changes legacy data via %q", forbidden)
+		}
+	}
+}
+
 func TestManagedLocalUserBrowserFormMigrationIsTenantScopedOneUseAndSecretFree(t *testing.T) {
 	migrations, err := loadMigrations()
 	if err != nil {

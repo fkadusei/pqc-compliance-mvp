@@ -1,0 +1,44 @@
+import { buildCreateCommand, validateCreateDraft, ProviderAPIError, type BindingState, type Candidate, type Plane, type ProviderRepository } from "./api";
+
+const configuration: Candidate["configuration"] = {
+  identity_profile: "oidc_v1", mfa_profile: "none", assurance_policy: "baseline",
+  authority_url: "https://identity.example.test", relying_party_id: "pqcscan-preview", callback_url: "https://admin.example.test/auth/callback",
+  group_claim: "groups", external_group_id: "example-platform-administrators", required_acr: "urn:example:baseline", required_amr: ["pwd"],
+  maximum_authentication_age_seconds: 300, public_trust_reference: "trust:preview:v1",
+};
+export const previewCandidates: readonly Candidate[] = [
+  { schema_version: "1.0.0", organization_id: "preview-organization", provider_id: "corporate-oidc", display_name: "Corporate identity", access_plane: "ADMINISTRATION", state: "TESTED", version: 2, configuration_digest: `sha3-384:${"0".repeat(96)}`, configuration, latest_test_id: "preview-test", created_at: "2026-09-01T10:00:00Z", updated_at: "2026-09-01T10:05:00Z" },
+  { schema_version: "1.0.0", organization_id: "preview-organization", provider_id: "partner-saml", display_name: "Partner SAML broker", access_plane: "ADMINISTRATION", state: "DRAFT", version: 1, configuration_digest: `sha3-384:${"1".repeat(96)}`, configuration: { ...configuration, identity_profile: "saml_brokered_v1", external_group_id: "example-partner-admins" }, created_at: "2026-09-01T11:00:00Z", updated_at: "2026-09-01T11:00:00Z" },
+  { schema_version: "1.0.0", organization_id: "preview-organization", provider_id: "workforce-oidc", display_name: "Workforce identity", access_plane: "USER", state: "ACTIVE", version: 3, configuration_digest: `sha3-384:${"2".repeat(96)}`, configuration: { ...configuration, external_group_id: "example-dashboard-users" }, latest_test_id: "preview-user-test", created_at: "2026-09-01T09:00:00Z", updated_at: "2026-09-01T09:10:00Z", activated_at: "2026-09-01T09:10:00Z" },
+];
+const previewBindings: Readonly<Record<Plane, BindingState>> = {
+  ADMINISTRATION: { schema_version: "1.0.0", organization_id: "preview-organization", access_plane: "ADMINISTRATION", observed_at: "2026-09-01T12:00:00Z", binding_version: 0,
+    current: { source: "INSTALLED_MANAGED_LOCAL", provider_id: "local-managed", provider_version: 1, identity_profile: "local_managed_v1" } },
+  USER: { schema_version: "1.0.0", organization_id: "preview-organization", access_plane: "USER", observed_at: "2026-09-01T12:00:00Z", binding_version: 7,
+    current: { source: "EXTERNAL_CANDIDATE", provider_id: "workforce-oidc", provider_version: 3, identity_profile: "oidc_v1" },
+    rollback: { provider_id: "local-managed", provider_version: 1, source: "INSTALLED_MANAGED_LOCAL", expires_at: "2026-09-01T12:15:00Z", eligible: true } },
+};
+// Synthetic presentation only: no accounts, sessions, grants or policies are created.
+export function createPreviewRepository(): ProviderRepository {
+  let candidates = structuredClone(previewCandidates);
+  return { mode: "fixture", async getSession() { return { authenticated: true, organization_id: "preview-organization", subject: "preview-person", roles: ["organization-admin"], strength: "AAL1", expires_at: new Date(Date.now() + 900_000).toISOString() }; },
+    async list(plane) { return structuredClone(candidates.filter((candidate) => candidate.access_plane === plane)); }, async binding(plane) { return structuredClone(previewBindings[plane]); },
+    async prepareCreate(input, organization) {
+      if (organization !== "preview-organization") throw new ProviderAPIError(403);
+      const draft = validateCreateDraft(input); buildCreateCommand(draft);
+      if (candidates.some((candidate) => candidate.provider_id === draft.provider_id)) throw new ProviderAPIError(409);
+      let cancelled = false; let result: Candidate | undefined;
+      return { expiresAt: new Date(Date.now() + 5 * 60_000).toISOString(), draft,
+        async execute() {
+          if (cancelled) throw new ProviderAPIError(409);
+          if (result !== undefined) return structuredClone(result);
+          const at = new Date().toISOString();
+          result = { schema_version: "1.0.0", organization_id: organization, provider_id: draft.provider_id, display_name: draft.display_name,
+            access_plane: draft.access_plane, state: "DRAFT", version: 1, configuration_digest: `sha3-384:${"f".repeat(96)}`,
+            configuration: structuredClone(draft.configuration), created_at: at, updated_at: at };
+          candidates = [...candidates, result].sort((left, right) => left.provider_id.localeCompare(right.provider_id));
+          return structuredClone(result);
+        }, cancel() { cancelled = true; },
+      };
+    } };
+}

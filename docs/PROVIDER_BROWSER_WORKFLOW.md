@@ -1,10 +1,14 @@
 # Private provider-change workflow
 
+ADR 0178 adds the evaluation [Test Provider API](openapi/provider-test.openapi.json), coordinator and Strict-cookie callback bridge. The trusted coordinator passes verified facts to `CompleteProviderTestAttempt`; browsers never call that internal proof API. Migration 070 requires the test record, completion marker and B3D2 confirmation receipt to commit together. Existing endpoint composition is still separate from the manual launcher; the next slice joins real OIDC, browser/static UI and PostgreSQL for full-flow qualification.
+
 ## Capability and audience
 
 B3D2 provides a guarded Go API/workflow for administrators, developers and operators. It is locally exercised using real TLS and PostgreSQL with evaluation-only group, custody, policy and test-ceremony sources. It opens no listener and is not yet connected to the existing manual dashboard. B3D3 supplies the screens. Production source adapters, listener packaging and qualification remain B4.
 
 ## What an administrator will do
+
+The B3D3 preview now implements step 1 through a structured two-stage review/create form. It generates the request ID, holds the confirmation only in adapter memory and creates DRAFT. It offers no credential-body input. Steps 2–4 remain unfinished UI work.
 
 1. Create a provider candidate without making it active.
 2. Complete a separately authenticated provider test; the request contains only its governed reference, never proof claims or credentials.

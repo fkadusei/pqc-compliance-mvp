@@ -70,6 +70,14 @@ func ParseBrowserCommand(action string, body []byte) (BrowserCommand, error) {
 func (command BrowserCommand) Action() string     { return command.action }
 func (command BrowserCommand) ProviderID() string { return command.providerID }
 func (command BrowserCommand) RequestID() string  { return command.requestID }
+
+// TestRequest returns a value copy only for a strictly parsed test command.
+func (command BrowserCommand) TestRequest() (TestRequest, error) {
+	if command.action != "test" || command.test == nil {
+		return TestRequest{}, ErrInvalidContract
+	}
+	return *command.test, nil
+}
 func (command BrowserCommand) Digest() (string, error) {
 	if len(command.canonical) == 0 {
 		return "", ErrInvalidContract

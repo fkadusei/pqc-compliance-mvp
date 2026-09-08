@@ -19,6 +19,7 @@ import (
 	"github.com/example/pqcscan/internal/adminauthority"
 	"github.com/example/pqcscan/internal/federatedproof"
 	"github.com/example/pqcscan/internal/identityprofile"
+	"github.com/example/pqcscan/internal/providermanagement"
 	"github.com/example/pqcscan/internal/webaccess"
 	jose "github.com/go-jose/go-jose/v4"
 )
@@ -62,7 +63,7 @@ func TestOIDCProviderProducesTwoIdentityFederatedProofWithoutTokenPersistence(t 
 	if err != nil {
 		t.Fatal(err)
 	}
-	now := time.Now().UTC().Truncate(time.Microsecond)
+	now := time.Now().UTC().Truncate(time.Second)
 	nonces, challenges := map[string]string{}, map[string]string{}
 	var server *httptest.Server
 	server = httptest.NewTLSServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
@@ -83,7 +84,7 @@ func TestOIDCProviderProducesTwoIdentityFederatedProofWithoutTokenPersistence(t 
 				return
 			}
 			code := request.Form.Get("code")
-			subject := map[string]string{"code-primary": "issuer-primary-subject", "code-recovery": "issuer-recovery-subject"}[code]
+			subject := map[string]string{"code-primary": "issuer-primary-subject", "code-recovery": "issuer-recovery-subject", "code-candidate": "issuer-candidate-subject"}[code]
 			digest := sha256.Sum256([]byte(request.Form.Get("code_verifier")))
 			if subject == "" || base64.RawURLEncoding.EncodeToString(digest[:]) != challenges[code] {
 				writer.WriteHeader(http.StatusUnauthorized)
@@ -161,8 +162,31 @@ func TestOIDCProviderProducesTwoIdentityFederatedProofWithoutTokenPersistence(t 
 		t.Fatalf("result=%+v error=%v", result, err)
 	}
 	body, _ := json.Marshal(result.Set)
+	candidate := providermanagement.Candidate{SchemaVersion: providermanagement.SchemaVersion,
+		OrganizationID: "org-001", ProviderID: "enterprise-oidc", DisplayName: "Candidate test",
+		Plane: identityprofile.PlaneAdministration, State: providermanagement.StateDraft, Version: 1,
+		CreatedAt: now.Add(-time.Minute), UpdatedAt: now.Add(-time.Minute),
+		Configuration: providermanagement.Configuration{IdentityProfile: identityprofile.IdentityOIDC,
+			MFA: configuration.MFA, Assurance: configuration.Assurance, AuthorityURL: server.URL,
+			RelyingPartyID: "proof-client", CallbackURL: server.URL + "/callback", GroupClaim: "groups",
+			ExternalGroupID: configuration.ExternalGroupID, RequiredACR: configuration.RequiredACR,
+			RequiredAMR: configuration.RequiredAMR, MaximumAuthAgeSecs: 300, PublicTrustReference: "trust:test-oidc:v1"}}
+	candidate.ConfigurationDigest, err = providermanagement.ConfigurationDigest(candidate.Configuration)
+	if err != nil {
+		t.Fatal(err)
+	}
+	candidateRequest := providermanagement.TestRequest{SchemaVersion: providermanagement.SchemaVersion,
+		RequestID: "candidate-request", TestID: "candidate-ceremony", ProviderID: candidate.ProviderID, ExpectedProviderVersion: 1}
+	candidateProof, err := providermanagement.VerifyTestCeremony(t.Context(), webaccess.ModeEvaluation, candidate,
+		candidateRequest, provider, ceremony(candidateRequest.TestID, "code-candidate"), now)
+	if err != nil || candidateProof.Subject != "issuer-candidate-subject" ||
+		providermanagement.ValidateTestProofAgainstCandidate(candidateProof, candidate, candidateRequest, now) != nil {
+		t.Fatalf("single-subject OIDC candidate test failed: %v", err)
+	}
+	candidateBody, _ := json.Marshal(candidateProof)
+	body = append(body, candidateBody...)
 	for _, canary := range []string{"proof-client-secret-canary", "proof-access-token-canary",
-		"proof-refresh-token-canary", "code-primary", "code-recovery"} {
+		"proof-refresh-token-canary", "code-primary", "code-recovery", "code-candidate"} {
 		if strings.Contains(string(body), canary) {
 			t.Fatalf("federated proof retained secret %q", canary)
 		}

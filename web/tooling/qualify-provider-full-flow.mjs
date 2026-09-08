@@ -1,0 +1,82 @@
+import playwright from "playwright-core";
+import { readFileSync } from "node:fs";
+const input = JSON.parse(readFileSync(0, "utf8"));
+if (!input.origin.startsWith("https://127.0.0.1:") || !input.publicOrigin.startsWith("https://127.0.0.1:") || !input.browser.startsWith("/")) throw Error("Invalid local qualification inputs");
+const browser = await playwright.chromium.launch({ headless: true, executablePath: input.browser });
+let phase = "administrator login";
+const responses = [];
+try {
+ const context = await browser.newContext({ ignoreHTTPSErrors: true });
+ const page = await context.newPage(); let completionBody = "";
+ page.on("response", response => { const u = new URL(response.url()); if (u.origin === input.origin) { responses.push({ path: u.pathname, status: response.status() }); if (responses.length > 16) responses.shift(); } });
+ page.on("request", request => { if (request.url() === input.origin + "/admin/api/identity-providers/test/complete") completionBody = request.postData() ?? ""; });
+ await page.goto(input.origin + "/evaluation/login");
+ await page.getByLabel("Username").fill(input.username);
+ await page.getByLabel("Password").fill(input.password + "-wrong");
+ const denied = page.waitForResponse(response => response.url() === input.origin + "/evaluation/login" && response.request().method() === "POST");
+ await page.getByRole("button", { name: "Sign in", exact: true }).click();
+ if ((await denied).status() !== 401 || (await context.cookies()).some(cookie => cookie.name === "__Host-pqcscan-session")) throw Error();
+ await page.goto(input.origin + "/evaluation/login");
+ await page.getByLabel("Username").fill(input.username);
+ await page.getByLabel("Password").fill(input.password); input.password = "";
+ await page.getByRole("button", { name: "Sign in", exact: true }).click();
+ phase = "private provider inventory";
+ await page.getByRole("heading", { name: "Identity providers", exact: true }).waitFor();
+ await page.getByLabel("Access plane").selectOption("USER");
+ await page.getByRole("button", { name: /Local qualification identity/ }).click();
+ phase = "provider start and OIDC sign-in";
+ await page.getByRole("button", { name: "Test Provider", exact: true }).click();
+ await page.getByRole("heading", { name: "Test identity provider", exact: true }).waitFor();
+ await page.getByRole("button", { name: "Sign in as test employee" }).click();
+ phase = "verified callback completion";
+ await page.getByRole("button", { name: "Retry saving result", exact: true }).waitFor({ timeout: 15000 });
+ // Domain updates have whole-second, strictly increasing timestamps.
+ await page.waitForTimeout(1100);
+ await page.getByRole("button", { name: "Retry saving result", exact: true }).click();
+ await page.getByText("Provider test passed. The provider remains inactive.", { exact: true }).waitFor({ timeout: 15000 });
+ if (new URL(page.url()).search !== "" || completionBody === "") throw Error();
+ phase = "exact saved-result replay";
+ const replay = await page.evaluate(async payload => {
+   const csrf = document.cookie.split(";").map(v => v.trim()).find(v => v.startsWith("__Host-pqcscan-csrf="))?.split("=")[1];
+   return (await fetch("/admin/api/identity-providers/test/complete", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", "X-CSRF-Token": csrf ?? "" }, body: payload })).status;
+ }, completionBody);
+ completionBody = ""; if (replay !== 200) throw Error();
+ phase = "database-backed reload";
+ await page.getByRole("link", { name: "Return to identity providers" }).click();
+ await page.getByLabel("Access plane").selectOption("USER");
+ const candidate = page.getByRole("button", { name: /Local qualification identity/ }); await candidate.waitFor();
+ if (!(await candidate.innerText()).includes("TESTED")) throw Error();
+ phase = "fresh retest of unchanged configuration";
+ await page.waitForTimeout(1100);
+ await candidate.click();
+ await page.getByRole("button", { name: "Test Provider", exact: true }).click();
+ await page.getByRole("button", { name: "Sign in as test employee" }).click();
+ await page.getByText("Provider test passed. The provider remains inactive.", { exact: true }).waitFor({ timeout: 15000 });
+ await page.getByRole("link", { name: "Return to identity providers" }).click();
+ await page.getByLabel("Access plane").selectOption("USER");
+ await page.getByRole("button", { name: /Local qualification identity/ }).waitFor();
+ if (input.testExpiry === "true") {
+   phase = "user-plane enablement";
+   await page.waitForTimeout(1100);
+   await page.getByRole("button", { name: /Local qualification identity/ }).click();
+   await page.getByRole("button", { name: "Review enablement", exact: true }).click();
+   await page.getByRole("button", { name: "Confirm enable provider", exact: true }).click();
+   await page.waitForFunction(() => Array.from(document.querySelectorAll("button")).some(button => button.textContent?.includes("Local qualification identity") && button.textContent?.includes("ACTIVE")));
+   phase = "exact user-plane rollback";
+   await page.waitForTimeout(1100);
+   await page.getByRole("button", { name: /Local qualification identity/ }).click();
+   await page.getByRole("button", { name: "Review rollback", exact: true }).click();
+   await page.getByRole("button", { name: "Confirm rollback provider", exact: true }).click();
+   await page.waitForFunction(() => Array.from(document.querySelectorAll("button")).some(button => button.textContent?.includes("Local qualification identity") && button.textContent?.includes("DISABLED")));
+   phase = "expired callback denial";
+   await page.getByRole("button", { name: /Expiry qualification identity/ }).click();
+   await page.getByRole("button", { name: "Test Provider", exact: true }).click();
+   await page.getByRole("button", { name: "Sign in after test expiry", exact: true }).click();
+   await page.getByText("The test could not be completed. Return to identity providers and start a new test.", { exact: true }).waitFor({ timeout: 15000 });
+ }
+ phase = "public administration exclusion";
+ const publicResponse = await page.goto(input.publicOrigin + "/admin/api/identity-providers/test/start");
+ if (publicResponse?.status() !== 404) throw Error();
+ await context.close(); process.stdout.write("Full provider browser flow passed\n");
+} catch { process.stdout.write(`Qualification failed during ${phase}\n${JSON.stringify(responses)}\n`); process.exitCode = 1; }
+finally { await browser.close(); }

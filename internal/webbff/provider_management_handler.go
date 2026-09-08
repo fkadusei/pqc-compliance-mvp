@@ -28,6 +28,10 @@ type ProviderReader interface {
 	Get(context.Context, providermanagement.Authority, string) (providermanagement.Candidate, error)
 }
 
+type ProviderBindingReader interface {
+	Read(context.Context, providermanagement.Authority, identityprofile.AccessPlane) (providermanagement.BindingState, error)
+}
+
 type ProviderManagementHandlerConfig struct {
 	SchemaVersion     string
 	PrivateOrigin     string
@@ -40,12 +44,26 @@ type ProviderManagementHandler struct {
 	config    ProviderManagementHandlerConfig
 	authority ProviderReadAuthority
 	reader    ProviderReader
+	binding   ProviderBindingReader
 	now       func() time.Time
 	slots     chan struct{}
 }
 
 func NewProviderManagementHandler(config ProviderManagementHandlerConfig, authority ProviderReadAuthority,
 	reader ProviderReader, now func() time.Time) (*ProviderManagementHandler, error) {
+	return newProviderManagementHandler(config, authority, reader, nil, now)
+}
+
+func NewProviderManagementHandlerWithBinding(config ProviderManagementHandlerConfig, authority ProviderReadAuthority,
+	reader ProviderReader, binding ProviderBindingReader, now func() time.Time) (*ProviderManagementHandler, error) {
+	if binding == nil {
+		return nil, webaccess.ErrInvalidContract
+	}
+	return newProviderManagementHandler(config, authority, reader, binding, now)
+}
+
+func newProviderManagementHandler(config ProviderManagementHandlerConfig, authority ProviderReadAuthority,
+	reader ProviderReader, binding ProviderBindingReader, now func() time.Time) (*ProviderManagementHandler, error) {
 	origin, err := url.Parse(config.PrivateOrigin)
 	if err != nil || config.SchemaVersion != ProviderManagementHandlerSchemaVersion || origin.Scheme != "https" ||
 		origin.Host == "" || origin.User != nil || origin.Path != "" || origin.RawQuery != "" || origin.Fragment != "" ||
@@ -53,7 +71,7 @@ func NewProviderManagementHandler(config ProviderManagementHandlerConfig, author
 		config.MaximumConcurrent < 1 || config.MaximumConcurrent > 16 || authority == nil || reader == nil || now == nil {
 		return nil, webaccess.ErrInvalidContract
 	}
-	return &ProviderManagementHandler{config: config, authority: authority, reader: reader, now: now,
+	return &ProviderManagementHandler{config: config, authority: authority, reader: reader, binding: binding, now: now,
 		slots: make(chan struct{}, config.MaximumConcurrent)}, nil
 }
 
@@ -98,6 +116,10 @@ func (handler *ProviderManagementHandler) ServeHTTP(writer http.ResponseWriter, 
 		handler.list(writer, request, authority)
 		return
 	}
+	if request.URL.Path == "/admin/api/identity-provider-binding" {
+		handler.bindingState(writer, request, authority)
+		return
+	}
 	const prefix = "/admin/api/identity-providers/"
 	if !strings.HasPrefix(request.URL.Path, prefix) {
 		writeError(writer, http.StatusNotFound, "not_found")
@@ -116,15 +138,31 @@ func (handler *ProviderManagementHandler) ServeHTTP(writer http.ResponseWriter, 
 	writeProviderJSON(writer, http.StatusOK, candidate)
 }
 
-func (handler *ProviderManagementHandler) list(writer http.ResponseWriter, request *http.Request,
+func (handler *ProviderManagementHandler) bindingState(writer http.ResponseWriter, request *http.Request,
 	authority providermanagement.Authority) {
-	values, err := url.ParseQuery(request.URL.RawQuery)
-	if err != nil || len(values) != 1 || len(values["plane"]) != 1 {
+	if handler.binding == nil {
+		writeError(writer, http.StatusNotFound, "not_found")
+		return
+	}
+	plane, ok := providerReadPlane(request.URL.RawQuery)
+	if !ok {
 		writeError(writer, http.StatusBadRequest, "invalid_request")
 		return
 	}
-	plane := identityprofile.AccessPlane(values.Get("plane"))
-	if plane != identityprofile.PlaneAdministration && plane != identityprofile.PlaneUser {
+	state, err := handler.binding.Read(request.Context(), authority, plane)
+	if err != nil || providermanagement.ValidateBindingState(state) != nil ||
+		state.OrganizationID != handler.config.OrganizationID || state.Plane != plane ||
+		state.ObservedAt != authority.RequestedAt {
+		writeError(writer, http.StatusServiceUnavailable, "provider_management_unavailable")
+		return
+	}
+	writeProviderJSON(writer, http.StatusOK, state)
+}
+
+func (handler *ProviderManagementHandler) list(writer http.ResponseWriter, request *http.Request,
+	authority providermanagement.Authority) {
+	plane, ok := providerReadPlane(request.URL.RawQuery)
+	if !ok {
 		writeError(writer, http.StatusBadRequest, "invalid_request")
 		return
 	}
@@ -147,6 +185,15 @@ func (handler *ProviderManagementHandler) list(writer http.ResponseWriter, reque
 		SchemaVersion string                         `json:"schema_version"`
 		Candidates    []providermanagement.Candidate `json:"candidates"`
 	}{providermanagement.SchemaVersion, candidates})
+}
+
+func providerReadPlane(rawQuery string) (identityprofile.AccessPlane, bool) {
+	values, err := url.ParseQuery(rawQuery)
+	if err != nil || len(values) != 1 || len(values["plane"]) != 1 {
+		return "", false
+	}
+	plane := identityprofile.AccessPlane(values.Get("plane"))
+	return plane, plane == identityprofile.PlaneAdministration || plane == identityprofile.PlaneUser
 }
 
 // The direct private TLS profile does not trust proxy or caller identity headers.
@@ -191,5 +238,8 @@ func NewPrivateProviderManagementMux(handler *ProviderManagementHandler) (http.H
 	mux := http.NewServeMux()
 	mux.Handle("/admin/api/identity-providers", handler)
 	mux.Handle("/admin/api/identity-providers/", handler)
+	if handler.binding != nil {
+		mux.Handle("/admin/api/identity-provider-binding", handler)
+	}
 	return mux, nil
 }

@@ -157,6 +157,10 @@ portfolio-test: build
 	./scripts/test-portfolio.sh $(PORTFOLIO)
 postgres-config:
 	docker compose config --quiet
+
+.PHONY: test-provider-full-browser
+test-provider-full-browser:
+	./scripts/test-local-provider-flow.sh
 postgres-up:
 	docker compose up -d postgres
 postgres-stop:
@@ -165,7 +169,7 @@ postgres-migrate: build-db
 	./bin/pqcscan-db migrate
 postgres-test:
 	env GOCACHE=$(CURDIR)/.cache/go-build go test -p 1 -tags=postgres_integration ./internal/storage/postgres ./internal/controlplane ./internal/webbff ./internal/recoveryruntime ./internal/identityactivationruntime ./cmd/pqcscan-db ./cmd/pqcscan-web -run 'Test(PostgresControlPlaneLifecycle|PostgresGovernedDispatch|PostgresScheduledDiscoveryLifecycle|PostgresAuthenticatedCollectorLifecycle|PostgresWebhookSecretGovernance|PostgresDashboardAssetPaginationAndStaleSnapshot|PostgresOrganizationAdministrationStatus|PostgresPlatformComponentFreshness|PostgresWebSessionLifecycle|PostgresLocalEvaluationIdentityLifecycle|PostgresLocalAccountLifecycleCore|PostgresGovernedLocalAdministratorMutations|PostgresProductionLocalIdentityFoundation|PostgresProductionLocalLifecycle|PostgresManagedLocalOrdinaryUserLifecycle|PostgresManagedLocalUserBrowserForms|PostgresManagedLocalUserBrowserLifecycle|PostgresAdministratorGroupAuthority|PostgresStagedIdentityProofLifecycle|PostgresAtomicIdentityActivation|PrivateActivationRotationAndRecoveryLifecycle|PostgresProductionRecoveryHandlerAdapters|PostgresRecoveryIssuanceLifecycle|PostgresIdentityProviderManagementPersistence|PostgresIdentityProviderExternalMigration|ExactRecoveryCompositionSurvivesRestartAndDeletesHandoff|PostgresOIDCBFFLifecycle|PostgresLocalAdminProvisioningCLI|PostgresPQCScanWebLifecycle|PostgresLocalPQCScanWebLifecycle|AuthenticatedPostgresLifecycle)' -v
-	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 -tags=postgres_integration ./internal/storage/postgres -run '^TestPostgresProviderMigration065Upgrade$$' -v
+	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 -tags=postgres_integration ./internal/storage/postgres -run '^TestPostgresProvider(Migration065Upgrade|ReferenceMigrationQuarantinesLegacy)$$' -v
 	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 -tags=postgres_integration ./internal/storage/postgres -run '^TestPostgresProviderBrowserMutations$$' -v
 test-real-scan-dashboard:
 	./scripts/test-real-scan-dashboard.sh

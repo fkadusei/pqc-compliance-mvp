@@ -14,10 +14,18 @@
   ],
   "scripts": {
     "dev": "npm run dev --workspace=@pqcscan/dashboard",
+
+    "dev:admin": "npm run dev --workspace=@pqcscan/provider-admin",
+    "build:admin": "npm run typecheck && npm run build --workspace=@pqcscan/provider-admin",
+    "api:admin:generate": "npm exec --workspace=@pqcscan/api-client -- openapi-typescript ../../../docs/openapi/provider-admin.openapi.json --output ../../apps/provider-admin/src/generated/schema.ts --immutable",
+    "api:admin:check": "npm exec --workspace=@pqcscan/api-client -- openapi-typescript ../../../docs/openapi/provider-admin.openapi.json --output ../../apps/provider-admin/src/generated/schema.ts --immutable --check",
+    "api:admin:mutations:generate": "npm exec --workspace=@pqcscan/api-client -- openapi-typescript ../../../docs/openapi/provider-mutations.openapi.json --output ../../apps/provider-admin/src/generated/mutations.ts --immutable",
+    "api:admin:mutations:check": "npm exec --workspace=@pqcscan/api-client -- openapi-typescript ../../../docs/openapi/provider-mutations.openapi.json --output ../../apps/provider-admin/src/generated/mutations.ts --immutable --check",
     "build": "npm run typecheck && npm run build --workspace=@pqcscan/dashboard",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:browser": "playwright test",
+    "test:admin:browser": "playwright test --config=playwright.admin.config.ts",
     "test:browser:update": "playwright test --update-snapshots",
     "playwright:install": "playwright install chromium",
     "test:boundaries": "node ./tooling/check-boundaries.mjs",
@@ -25,7 +33,7 @@
     "api:check": "npm exec --workspace=@pqcscan/api-client -- openapi-typescript ../../../docs/openapi/dashboard-bff.openapi.json --output ./src/generated/schema.ts --immutable --check",
     "storybook": "storybook dev -p 6006 --config-dir ./apps/dashboard/.storybook",
     "storybook:build": "HOME=./.cache/storybook-home STORYBOOK_DISABLE_TELEMETRY=1 storybook build --config-dir ./apps/dashboard/.storybook --output-dir ./storybook-static",
-    "check": "npm run api:check && npm run typecheck && npm run test && npm run test:boundaries && npm run build"
+    "check": "npm run api:check && npm run api:admin:check && npm run api:admin:mutations:check && npm run typecheck && npm run test && npm run test:boundaries && npm run build && npm run build:admin"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.12.1",

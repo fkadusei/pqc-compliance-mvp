@@ -1,5 +1,25 @@
 # Changelog
 
+- Complete baseline provider UI with guarded enable/rollback review, exact binding/version/result checks, bounded retries and administrator-session closure handling. Local Chrome/PostgreSQL verifies user-plane transitions and selective session revocation (ADR 0180).
+
+- Locally qualify the combined administrator login → private UI → OIDC provider test → PostgreSQL completion/reload flow. Add a disposable automated/manual launcher and checks for denied login, save-only retry, exact replay, fresh re-test, expiry and public-route exclusion (ADR 0179).
+
+- B3D3: add the Test Provider start control, bounded evaluation coordinator and private Strict-cookie callback bridge. Migration 070 makes verified-result completion atomic with B3D2 test/candidate/confirmation receipts and rejects changed-proof replay. Combined real-IdP browser qualification and manual launcher integration remain next (ADR 0178).
+
+- Fix provider cutover with multiple active administrator sessions: derive a distinct internal revocation request identity per session so the tenant-unique constraint cannot abort the switch.
+
+- B3D3: persist short-lived private provider-test attempts and exclusive callback claims with repeated current administrator governance, forced RLS, exact replay/expiry bounds and atomic audit (ADR 0177/migration 069). Callback transport and completion remain unfinished.
+
+- B3D3: add single-subject provider-test verification using the existing OIDC/SAML authenticator contract, with candidate/version, provider/client/class, group/assurance, freshness and bounded-expiry checks. Browser ceremony coordination remains unfinished (ADR 0176).
+
+- Continued B3D3 with the guarded Create Provider candidate UI. The structured form accepts public metadata and versioned trust references only, generates non-secret idempotency IDs through the registered browser Web Crypto boundary, keeps one-use confirmations in memory, supports exact uncertain-outcome retry and creates only inactive DRAFT candidates. Migration 068 and ADR 0175 narrow trust/custody references and quarantine legacy nonconforming rows without reading, logging or rewriting their contents. Test/enable/rollback and live composition remain unfinished.
+
+- Continued B3D3 with an authenticated exact provider binding-state read. The domain/PostgreSQL/BFF path returns safe current/previous IDs, sources, versions and server-computed rollback eligibility from a repeatable-read tenant snapshot. The private UI cross-validates that snapshot against candidates and displays it without guessed versions. Added domain, handler, PostgreSQL, client, component and browser tests; no credential/proof/configuration body or mutation was added.
+
+- Started B3D3 with a separate private provider list/detail frontend, generated read types, bounded session/role/tenant-aware reader, three themes and explicit synthetic preview. Added public/private source-boundary checks and component/client/Chrome preview tests. Write forms, exact binding-state reads and live private composition remain unfinished; no public dashboard routes or production identity configuration changed.
+
+- Reconciled the tabbed architecture's stale dashboard, administration, provider-lifecycle, collector and custody labels with the built/evaluation/production distinctions in STATUS. Preserved all four tabs and native/imported data flows, and added governance assertions against the obsolete wording. PR #34 was closed as superseded by the maintained document; its branch/history were retained. No runtime behavior changed.
+
 - Built B3D2 guarded private provider mutations (ADR 0173): exact current-grant/custody and versioned policy validation, optional policy-driven assurance/approval, purpose-bound one-use confirmations, migrations 066/067 for atomic execution/result receipts and bounded current-session retries, private create/test/enable/rollback routes, and local TLS/PostgreSQL adversarial tests. No UI, shipped listener or production source adapter is included.
 
 - Repaired migration-065 upgrades with existing external rollback targets (ADR 0172). Backfill precedes the constraint and deferred integrity checks complete before further DDL. An exact old/new checksum compatibility pair preserves successful historical deployments; unknown changes still fail. Added an isolated disposable-database regression to `make postgres-test`. B3D2 browser writes remain unfinished.

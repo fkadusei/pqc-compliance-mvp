@@ -1,6 +1,16 @@
 # PQCScan administrator guide
 
-The migration-065 upgrade correction preserves existing rollback targets; it requires no change to your login settings. Provider-management screens and protected browser writes remain unfinished. Database operators should use the [database guide](DATABASE_OPERATIONS.md), not reset migration history.
+Enablement and rollback now require explicit review and confirmation (ADR 0180). Select a TESTED provider to enable it; select the current ACTIVE provider to roll back within its approved window. The server rechecks test freshness and organization requirements. Administration-plane changes may end your session; sign in through the active approved provider and inspect current state if the outcome is uncertain. The [local lab](../LOCAL_PROVIDER_TEST_LAB.md) demonstrates user-plane changes while preserving administrator access.
+
+Test Provider is now usable in the [disposable authenticated lab](../LOCAL_PROVIDER_TEST_LAB.md) (ADR 0179). It signs in through a local test IdP and saves the verified result in PostgreSQL. A successful test marks the candidate TESTED and leaves it inactive; MFA follows organization policy. The separate synthetic preview keeps this control disabled. The normal local-web launcher remains unchanged; use the dedicated lab script for this flow.
+
+Provider-test progress now has a persistent start/claim record (ADR 0177). An interrupted claimed test cannot silently rerun an identity-provider code; a new test will be needed. This checkpoint adds no manual Test Provider button. The remaining work is the private browser flow and verified result handoff.
+
+Provider testing is being connected to the UI. The verification component now checks one login against the proposed provider and required group (ADR 0176). Testing does not enable login or assign a role; MFA depends on organization policy. The Test Provider button and browser ceremony are not available in this checkpoint.
+
+B3D3's [provider preview](../PROVIDER_ADMIN_UI.md) now includes guarded Create Candidate. In preview mode it changes only in-memory sample data and always creates DRAFT. Never paste credentials, certificates or keys; the form intentionally has no credential field. Trusted Test Provider, Enable/Rollback and the existing private login environment integration remain unfinished.
+
+The migration-065 upgrade correction preserves existing rollback targets; it requires no change to your login settings. B3D2's guarded API is built, while provider change forms and live UI composition remain unfinished. Database operators should use the [database guide](DATABASE_OPERATIONS.md), not reset migration history.
 
 The guarded provider-change API/workflow is built and locally tested; the screens are next in B3D3. Read the [plain-language workflow](../PROVIDER_BROWSER_WORKFLOW.md). One current administrator is sufficient under baseline policy; additional assurance/approval is policy-dependent. This slice does not add buttons or change the existing manual login environment, and production source adapters remain B4.
 
@@ -58,7 +68,7 @@ See [Authentication configuration](AUTHENTICATION_CONFIGURATION.md) and the [Adm
 
 PQCScan now has the shared security rules and tenant-isolated database storage for future OIDC and SAML 2.0 provider management. It can durably represent an inactive provider, its user or administration access plane, a one-person test result, optional organization-policy evidence, safe retry receipt and audit history. Only a current organization administrator may use these operations. Provider testing grants no login session or role.
 
-There is still no provider-management screen. Source 0.100.0 adds private read-only provider list/detail routes; create, test, enable and rollback remain unavailable through HTTP until one-use browser intents are built. See [Current Architecture V136](../CURRENT_ARCHITECTURE_V136.html).
+The new provider list/detail preview is separate from the existing manual Go web environment. B3D2 provides guarded read and confirm/execute handlers; B3D3 change forms and live composition remain unfinished. See [Current Architecture V138](../CURRENT_ARCHITECTURE_V138.html) and the [UI preview guide](../PROVIDER_ADMIN_UI.md).
 
 ### Assets and ownership
 

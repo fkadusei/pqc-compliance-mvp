@@ -1,5 +1,7 @@
 # Configuration reference
 
+Identity-provider public trust identifiers use `trust:<stable-id>:v<positive>`. Credential custody identifiers, when supplied by a future authenticated catalog, use `custody:<stable-id>:v<positive>`. These fields are references only; certificate, token, password, client-secret and key bodies are prohibited. The B3D3 browser Create form exposes public trust reference only and creates an inactive DRAFT.
+
 - **Audience:** administrators, operators, developers, and deployment engineers
 - **Applies to:** source `0.100.0`
 - **Status:** Built reference index; individual profiles vary in implementation and qualification status

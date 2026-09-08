@@ -462,8 +462,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-043C2B3D2`",
-		"**Immediate next slice:** build `PQC-043C2B3D3`, provider administration screens",
+		"**Current development edge:** `PQC-043C2B3D3` baseline UI complete",
+		"**Immediate next slice:** `PQC-043C2C`",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
@@ -472,10 +472,10 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	openAPI := readFile(t, root, "docs/openapi/dashboard-bff.openapi.json")
 	requireText(t, "docs/openapi/dashboard-bff.openapi.json", openAPI, `"version": "`+version+`"`)
 
-	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V137.html")
-	requireText(t, "docs/CURRENT_ARCHITECTURE_V137.html", architecture,
-		"PQCScan Current Architecture V137", "Guarded private provider mutations",
-		"Private mutation flow", "Current governance validator", "B3D3", "no public registration",
+	architecture := readFile(t, root, "docs/CURRENT_ARCHITECTURE_V140.html")
+	requireText(t, "docs/CURRENT_ARCHITECTURE_V140.html", architecture,
+		"PQCScan Current Architecture V140", "Guarded Create Provider candidate UI",
+		"Create candidate flow", "Legacy quarantine", "Closed retry", "Next within B3D3",
 		"Architecture colors are not cryptographic posture",
 	)
 	if strings.Contains(strings.ToLower(architecture), "production ready") {
@@ -490,7 +490,7 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 		"Continuous-discovery HMAC ingress, immutable observations/intents, governed dispatch, bounded recovery, and duplicate suppression",
 		"Authenticated GitHub repository collector runner",
 		"Split Kubernetes and OpenShift-compatible Helm charts",
-		"B3D2 adds guarded private provider mutations",
+		"B3D3 now reads exact binding state and reviews/creates inactive candidates",
 	)
 }
 
@@ -517,7 +517,7 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"Native scan flow",
 		"Imported evidence flow",
 		"Current status",
-		"B3D2 adds guarded private provider mutations",
+		"B3D3 now reads exact binding state and reviews/creates inactive candidates",
 		"A provider event is not job authority.",
 		"Authenticated single-cycle discovery controller with tenant/digest verification",
 		"Split strict-schema charts built; live platform qualification remains",
@@ -530,11 +530,22 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"ADR 0113 and Administration Architecture define platform-versus-organization scope",
 		"PQC-043C1A/B/C1/C2/C3 and ADRs 0114–0119 locally qualify evaluation activation/login/password/recovery plus peer-admin",
 		"ADR 0117 and the Administration UX Task Catalog define stable task/risk/approval contracts",
-		"Build PQC-046B role-aware read-only administration shell",
-		"Build durable forced-RLS provider candidate, one-subject test",
+		"Role-aware administration shell and governed health are built",
+		"Provider lifecycle persistence, guarded private mutations, exact binding-state reads and Create Candidate UI are built",
+		"LDAP/AD foundations and production composition",
+		"React dashboard and role-aware administration shell are locally qualified",
+		"Vault webhook resolver and local PKI/CSI qualification are built",
+		"class=&quot;pqc-node partial&quot;&gt;&lt;strong&gt;Web dashboard",
+		"class=&quot;pqc-node partial&quot;&gt;&lt;strong&gt;HSM and Vault",
 		`[&quot;ArrowRight&quot;, &quot;ArrowLeft&quot;, &quot;Home&quot;, &quot;End&quot;]`,
 	)
 	forbidText(t, name, architecture,
+		"Build PQC-046B role-aware read-only administration shell",
+		"Build durable forced-RLS provider candidate, one-subject test",
+		"later provider candidate/test/enablement persistence and handlers remain",
+		"deployable execution remains open",
+		"no admin page is claimed",
+		"&lt;li&gt;Web dashboard and portfolio views&lt;/li&gt;",
 		"Build an authenticated lease-safe scheduler/controller over the locally qualified lifecycle",
 		"Work now moves from local qualification to production packaging",
 		"Create Helm and OpenShift deployment profiles",
@@ -548,7 +559,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	for _, name := range []string{"README.md", "docs/HLD.md", "docs/STATUS.md"} {
 		contents := readFile(t, root, name)
 		requireText(t, name, contents,
-			"CURRENT_ARCHITECTURE_V137.html",
+			"CURRENT_ARCHITECTURE_V140.html",
 			"PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		)
 	}
@@ -1704,6 +1715,35 @@ func TestFederatedIdentityProofGovernance(t *testing.T) {
 	privateReadADR := readFile(t, root, "docs/adr/0171-private-provider-read-api.md")
 	requireText(t, "ADR 0171", privateReadADR, "Private provider-management read API",
 		"read handler", "public muxes do not register it", "B3D2")
+	bindingRead := readFile(t, root, "internal/providermanagement/binding_state.go") +
+		readFile(t, root, "internal/storage/postgres/provider_binding_state.go") +
+		readFile(t, root, "internal/webbff/provider_management_handler.go") +
+		readFile(t, root, "web/apps/provider-admin/src/api.ts") +
+		readFile(t, root, "docs/openapi/provider-admin.openapi.json")
+	requireText(t, "provider binding-state read", bindingRead,
+		"BindingStateSchemaVersion", "ReadProviderBindingState", "sql.LevelRepeatableRead",
+		"previousProviderIsRestorable", "/admin/api/identity-provider-binding", "parseBindingState",
+		"validateBindingCandidates", "getIdentityProviderBinding")
+	forbidText(t, "provider binding-state safe projection", strings.ToLower(
+		readFile(t, root, "internal/providermanagement/binding_state.go")+
+			readFile(t, root, "internal/storage/postgres/provider_binding_state.go")),
+		"client_secret", "private_key", "access_token", "refresh_token", "assertion", "credential_reference")
+	providerCreateUI := readFile(t, root, "web/apps/provider-admin/src/CreateProviderForm.tsx") +
+		readFile(t, root, "web/apps/provider-admin/src/api.ts") +
+		readFile(t, root, "web/apps/provider-admin/src/App.test.tsx") +
+		readFile(t, root, "docs/adr/0174-private-provider-administration-ui.md")
+	referenceMigration := readFile(t, root, "internal/storage/postgres/migrations/068_provider_reference_kinds.sql") +
+		readFile(t, root, "docs/adr/0175-versioned-provider-reference-kinds.md") +
+		readFile(t, root, "internal/storage/postgres/provider_management.go")
+	requireText(t, "provider Create Candidate UI", providerCreateUI,
+		"CreateProviderForm", "prepareCreate", "crypto.randomUUID", "Review candidate",
+		"Create inactive candidate", "No credential field", "confirmation value stays in memory",
+		"state !== \"DRAFT\"", "status === 503")
+	requireText(t, "provider reference quarantine", referenceMigration,
+		"reference_status", "GENERATED ALWAYS AS", "QUARANTINED", "NOT VALID",
+		"reference_status='VALID'", "trust:<stable-id>:v<positive>", "custody:<stable-id>:v<positive>")
+	forbidText(t, "provider reference migration", readFile(t, root, "internal/storage/postgres/migrations/068_provider_reference_kinds.sql"),
+		"UPDATE web_identity_provider_candidates", "DELETE FROM web_identity_provider_candidates", "DISABLE TRIGGER")
 	makefile := readFile(t, root, "Makefile")
 	requireText(t, "federated identity gate", makefile, "test-federated-identity", "./internal/federatedproof",
 		"./internal/identityprovider/oidc", "./internal/identityprovider/samlbroker", "./internal/providermanagement",
@@ -2306,7 +2346,7 @@ func TestProductDocumentationFoundation(t *testing.T) {
 	)
 	administrator := readFile(t, root, "docs/admin/ADMINISTRATOR_GUIDE.md")
 	requireText(t, "administrator provider-management guidance", administrator,
-		"Provider-management status in source 0.100.0", "There is still no provider-management screen",
+		"Provider-management status in source 0.100.0", "The new provider list/detail preview is separate from the existing manual Go web environment",
 		"Provider testing grants no login session or role")
 	developer := readFile(t, root, "docs/developer/DEVELOPER_GUIDE.md")
 	requireText(t, "developer provider-management guidance", developer,

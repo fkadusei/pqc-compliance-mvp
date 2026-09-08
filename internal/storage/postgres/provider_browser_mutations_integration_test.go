@@ -42,7 +42,7 @@ func (g *browserGovernanceFixture) ValidateBrowserSession(context.Context, webac
 	return nil
 }
 func (g *browserGovernanceFixture) CurrentBrowserPolicy(_ context.Context, org string, plane identityprofile.AccessPlane) (providermanagement.BrowserChangePolicy, error) {
-	policy := providermanagement.BrowserChangePolicy{SchemaVersion:"1.0.0",OrganizationID: org, Plane: plane, Version: 1, MinimumStrength: webaccess.StrengthAAL1, RequireApproval: !g.policy}
+	policy := providermanagement.BrowserChangePolicy{SchemaVersion: "1.0.0", OrganizationID: org, Plane: plane, Version: 1, MinimumStrength: webaccess.StrengthAAL1, RequireApproval: !g.policy}
 	policy.Digest, _ = providermanagement.BrowserPolicyDigest(policy)
 	return policy, nil
 }
@@ -189,12 +189,117 @@ func TestPostgresProviderBrowserMutations(t *testing.T) {
 	at = at.Add(10 * time.Second)
 	tester.testedAt = at
 	test := providermanagement.TestRequest{SchemaVersion: "1.0.0", RequestID: "browser-test", TestID: "browser-test", ProviderID: create.ProviderID, ExpectedProviderVersion: 1}
+	testBody, _ := json.Marshal(test)
+	testCommand, _ := providermanagement.ParseBrowserCommand("test", testBody)
+	state, stateDigest, _ := webaccess.IssueCorrelation(webaccess.PurposeOAuthState)
+	expires, err := workflow.BeginProviderTestAttempt(ctx, session, csrf, testCommand, stateDigest, at)
+	if err != nil || expires != at.Add(5*time.Minute) {
+		t.Fatalf("begin test attempt: %v", err)
+	}
+	if replayExpiry, err := workflow.BeginProviderTestAttempt(ctx, session, csrf, testCommand, stateDigest, at); err != nil || replayExpiry != expires {
+		t.Fatal("begin replay changed attempt")
+	}
+	wrongState, wrongDigest, _ := webaccess.IssueCorrelation(webaccess.PurposeOAuthState)
+	if _, err := workflow.BeginProviderTestAttempt(ctx, session, csrf, testCommand, wrongDigest, at); err == nil {
+		t.Fatal("changed state replay accepted")
+	}
+	if _, err := workflow.ClaimProviderTestAttempt(ctx, session, csrf, wrongState, testCommand, at); err == nil {
+		t.Fatal("wrong state accepted")
+	}
+	attemptOtherSession, attemptOtherCSRF := newSession(localmanaged.AdapterName, actor.ApplicationSubject, "second-test-session")
+	if _, err := workflow.ClaimProviderTestAttempt(ctx, attemptOtherSession, attemptOtherCSRF, state, testCommand, at); err == nil {
+		t.Fatal("other session claimed test")
+	}
+	governance.group = false
+	if _, err := workflow.ClaimProviderTestAttempt(ctx, session, csrf, state, testCommand, at); err == nil {
+		t.Fatal("revoked group claimed test")
+	}
+	governance.group = true
+	// Reconstruction must retain the one-use claim in PostgreSQL.
+	savedAt := at
+	at = expires
+	if _, err := workflow.BeginProviderTestAttempt(ctx, session, csrf, testCommand, stateDigest, at); !errors.Is(err, providermanagement.ErrConflict) {
+		t.Fatal("expired attempt restarted or returned an unexpected denial")
+	}
+	if _, err := workflow.ClaimProviderTestAttempt(ctx, session, csrf, state, testCommand, at); !errors.Is(err, providermanagement.ErrConflict) {
+		t.Fatal("expired attempt claimed or returned an unexpected denial")
+	}
+	at = savedAt
+	rebuilt, _ := NewProviderBrowserStore(store, tester, verifiedGovernance, org)
+	var claimWG sync.WaitGroup
+	claims := make(chan error, 2)
+	for range 2 {
+		claimWG.Add(1)
+		go func() {
+			defer claimWG.Done()
+			_, err := rebuilt.ClaimProviderTestAttempt(ctx, session, csrf, state, testCommand, at)
+			claims <- err
+		}()
+	}
+	claimWG.Wait()
+	close(claims)
+	winners := 0
+	for err := range claims {
+		if err == nil {
+			winners++
+		}
+	}
+	if winners != 1 {
+		t.Fatalf("callback claim winners=%d", winners)
+	}
+	if _, err := workflow.ClaimProviderTestAttempt(ctx, session, csrf, state, testCommand, at); err == nil {
+		t.Fatal("claim reopened after reconstruction")
+	}
+	var attemptBody string
+	if err := admin.QueryRowContext(ctx, `SELECT row_to_json(a)::text FROM web_provider_test_attempts a WHERE organization_id=$1 AND test_id=$2`, org, test.TestID).Scan(&attemptBody); err != nil {
+		t.Fatal(err)
+	}
+	for _, body := range []string{state.Reveal(), session.Reveal(), csrf.Reveal()} {
+		if strings.Contains(attemptBody, body) {
+			t.Fatal("attempt persisted browser material")
+		}
+	}
+	var attemptsVisible int
+	if err := app.QueryRowContext(ctx, `SELECT count(*) FROM web_provider_test_attempts`).Scan(&attemptsVisible); err != nil || attemptsVisible != 0 {
+		t.Fatal("attempt RLS failed without tenant")
+	}
 	confirmation = issue("test", test)
 	tester.testedAt = at.Add(time.Hour)
 	if status, _ := request("execute", "test", test, confirmation); status != 503 {
 		t.Fatalf("invalid proof did not roll back: %d", status)
 	}
 	tester.testedAt = at
+	candidateForProof, err := store.GetCandidate(ctx, providerManagementAuthority(actor, at), create.ProviderID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	verifiedProof, err := tester.TestProvider(ctx, candidateForProof, test)
+	if err != nil {
+		t.Fatal(err)
+	}
+	confirmationValue, _ := webaccess.ParseOpaqueValue(confirmation)
+	badProof := verifiedProof.DefensiveCopy()
+	badProof.ExternalGroupID = "wrong-group"
+	if _, err := rebuilt.CompleteProviderTestAttempt(ctx, session, csrf, confirmationValue, state, testCommand, badProof, at); err == nil {
+		t.Fatal("unmatched proof completed test")
+	}
+	completed, err := rebuilt.CompleteProviderTestAttempt(ctx, session, csrf, confirmationValue, state, testCommand, verifiedProof, at)
+	if err != nil || completed.Candidate.State != providermanagement.StateTested {
+		t.Fatalf("verified completion: %v", err)
+	}
+	retryAt := at.Add(time.Second)
+	savedCompletionAt := at
+	at = retryAt
+	completionReplay, err := rebuilt.CompleteProviderTestAttempt(ctx, session, csrf, confirmationValue, state, testCommand, verifiedProof, at)
+	if err != nil || !completionReplay.Replayed {
+		t.Fatalf("completion replay: %v", err)
+	}
+	changedProof := verifiedProof.DefensiveCopy()
+	changedProof.Subject = "another-subject"
+	if _, err := rebuilt.CompleteProviderTestAttempt(ctx, session, csrf, confirmationValue, state, testCommand, changedProof, at); err == nil {
+		t.Fatal("changed proof replay accepted")
+	}
+	at = savedCompletionAt
 	if status, body := request("execute", "test", test, confirmation); status != 200 {
 		t.Fatalf("test status=%d body=%s", status, body)
 	}
@@ -203,6 +308,12 @@ func TestPostgresProviderBrowserMutations(t *testing.T) {
 	confirmation = issue("enable", enable)
 	if status, body := request("execute", "enable", enable, confirmation); status != 200 {
 		t.Fatalf("enable status=%d body=%s", status, body)
+	}
+	var revokedSessions, revocationIDs int
+	if err := admin.QueryRowContext(ctx, `SELECT count(*),count(DISTINCT last_request_id) FROM web_sessions
+	WHERE organization_id=$1 AND provider_id=$2 AND state='REVOKED'`, org, localmanaged.AdapterName).
+		Scan(&revokedSessions, &revocationIDs); err != nil || revokedSessions != 2 || revocationIDs != 2 {
+		t.Fatal("cutover did not revoke both administrator sessions with distinct request identities")
 	}
 	if status, _ := request("execute", "enable", enable, confirmation); status != 403 {
 		t.Fatalf("revoked session retry status=%d", status)

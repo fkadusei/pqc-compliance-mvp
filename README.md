@@ -1,5 +1,7 @@
 # PQC Compliance MVP
 
+B3D3 baseline provider administration now includes create/test/enable/rollback controls and a [disposable authenticated lab](docs/LOCAL_PROVIDER_TEST_LAB.md) joining the private UI, OIDC and PostgreSQL. LDAP/Active Directory provider foundations are next. The [synthetic preview](docs/PROVIDER_ADMIN_UI.md) is separate, and [Current Architecture V140](docs/CURRENT_ARCHITECTURE_V140.html) remains historical.
+
 Current development checkpoint: B3D2's guarded private provider-change workflow is implemented and locally tested with evaluation-only sources; provider administration screens are next (B3D3). See the [workflow and verification guide](docs/PROVIDER_BROWSER_WORKFLOW.md) and [Current Architecture V137](docs/CURRENT_ARCHITECTURE_V137.html). This is a no-listener API composition, not a production identity deployment or a new screen in the existing manual dashboard.
 
 For role-based product, administrator, operator, database, identity, KMS, deployment, and developer guidance, start at the [PQCScan documentation home](docs/DOCUMENTATION_HOME.md). It distinguishes built, locally qualified, evaluation-only, production-qualified, and planned capabilities and links to the detailed authorities.

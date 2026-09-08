@@ -1,5 +1,21 @@
 # Architecture and delivery traceability
 
+Baseline provider UI completion: ADR 0180 → `ProviderTransitionControls`, transition command/result client validation and App session closure → positive/negative/client/component tests plus real Chrome/PostgreSQL USER enable/rollback. The lab confirms ordinary-session revocation, no revival and retained administrator access. ADMIN data clearing and external replacement/restoration are component/backend-qualified; production federation remains open.
+
+Combined provider browser qualification: ADR 0179 → `provider_full_flow_integration_test.go`, `qualify-provider-full-flow.mjs`, `test-local-provider-flow.sh` → real Chrome administrator password login, private UI/OIDC/PG completion, one injected save interruption, receipt replay, fresh re-test and controlled expiry. Two successful tests yield exactly two exchanges and two saved completions. Dedicated manual lab is available; Enable/Rollback UI and production qualification remain.
+
+B3D3 browser/completion: ADR 0178 → `providertestflow`, `webbff/provider_test_handler.go`, provider UI start control, `provider_test_completion.go` and migration 070 → coordinator one-exchange/save-retry tests, private HTTP denial tests, local Chrome Strict-cookie callback and PostgreSQL exact/changed completion replay. These are component qualifications; joined real-OIDC/browser/PostgreSQL qualification is next.
+
+B3D3 durable attempt claim: ADR 0177 → migration 069 and `provider_test_attempts.go` → extended PostgreSQL browser lifecycle tests for exact/changed admission, wrong state/session/current-group, concurrent one-winner claim, reconstruction, forced RLS and secret absence. Admission/claim are internal components; callback transport and completion remain next.
+
+B3D3 single-subject verification: ADR 0176 → `providermanagement/ceremony.go` → adversarial projection tests and real local TLS OIDC adapter exercise. Browser coordinator/durable handoff remains unfinished. Existing architecture HTML is preserved per user direction.
+
+B3D3 Create Candidate: ADRs 0174/0175 / Current Architecture V140 → generated mutation types, structured form, Web Crypto request ID, closure-held B3D2 confirmation, strict DRAFT result, versioned reference grammar and migration-068 generated quarantine → contract/migration/client/component/browser and isolated PostgreSQL upgrade tests. Synthetic UI/evaluation evidence only; Test/Enable/Rollback and live composition remain.
+
+B3D3 presentation/read: ADR 0174 / Current Architecture V139 → separate provider-admin workspace plus `BindingStateService`, PostgreSQL repeatable-read projection and exact private endpoint → domain/handler substitution tests, disposable PostgreSQL baseline/cutover/rollback/expiry/corruption lifecycle, client list/snapshot cross-checks and local Chrome binding/rollback assertions. Evaluation preview only; mutation forms and live composition remain unchecked B3D3 tasks.
+
+Architecture-label cleanup: the maintained four-tab production diagram now distinguishes the locally qualified dashboard/admin shell and built provider workflow from B3D3 screens and B4 production adapters. Collector execution and Vault foundations no longer appear wholly unbuilt. `TestTabbedProductionArchitectureContract` requires the corrected descriptions and rejects the obsolete labels. Native/imported flows and versioned V137 remain unchanged; this is documentation synchronization, not new qualification.
+
 Migration upgrade correction: ADR 0172 → `migrations/065_external_provider_transition.sql`, `migrationChecksumMatches` → exact-pair unit denial tests and isolated `TestPostgresProviderMigration065Upgrade` → locally tested upgrade/backfill; no browser-write completion or live-provider qualification.
 
 The [provider mutation review](PROVIDER_MUTATION_REVIEW.md) qualifies earlier raw-backend completion entries. B3D2 now adds the guarded private operation boundary, mandatory validated group/custody/policy sources, one-use confirmations and exact current-session receipts. Local TLS/PostgreSQL uses evaluation-only sources, not production adapters. Private read TLS/Host regressions remain covered separately.

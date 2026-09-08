@@ -302,6 +302,29 @@ func testCreateRequest() CreateRequest {
 			CredentialReference: "custody:corporate-oidc:v1"}}
 }
 
+func TestProviderConfigurationRequiresVersionedReferenceKinds(t *testing.T) {
+	valid := testCreateRequest().Configuration
+	if ValidateConfiguration(valid) != nil {
+		t.Fatal("valid governed references rejected")
+	}
+	for name, mutate := range map[string]func(*Configuration){
+		"untyped trust":       func(value *Configuration) { value.PublicTrustReference = "corporate-oidc-v1" },
+		"wrong trust kind":    func(value *Configuration) { value.PublicTrustReference = "custody:corporate-oidc:v1" },
+		"trust version zero":  func(value *Configuration) { value.PublicTrustReference = "trust:corporate-oidc:v0" },
+		"untyped credential":  func(value *Configuration) { value.CredentialReference = "client-secret-shaped-value" },
+		"wrong custody kind":  func(value *Configuration) { value.CredentialReference = "trust:corporate-oidc:v1" },
+		"custody path syntax": func(value *Configuration) { value.CredentialReference = "custody:/private/key:v1" },
+	} {
+		t.Run(name, func(t *testing.T) {
+			value := valid.DefensiveCopy()
+			mutate(&value)
+			if ValidateConfiguration(value) == nil {
+				t.Fatal("non-reference value accepted")
+			}
+		})
+	}
+}
+
 func testAuthority(now time.Time) Authority {
 	return Authority{Kind: AuthorityManagedLocal, Principal: webaccess.GovernedPrincipal{OrganizationID: "org-001", Subject: "subject-admin-001",
 		Roles: []webaccess.Role{webaccess.RoleOrganizationAdministrator}, RevocationVersion: 4},

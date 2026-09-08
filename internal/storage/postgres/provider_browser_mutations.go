@@ -100,6 +100,11 @@ func (browser *ProviderBrowserStore) IssueProviderConfirmation(ctx context.Conte
 
 func (browser *ProviderBrowserStore) ExecuteProviderConfirmation(ctx context.Context, session, csrf, confirmation webaccess.OpaqueValue,
 	command providermanagement.BrowserCommand, at time.Time) (providermanagement.Result, error) {
+	return browser.executeProviderConfirmation(ctx, session, csrf, confirmation, command, at, nil)
+}
+
+func (browser *ProviderBrowserStore) executeProviderConfirmation(ctx context.Context, session, csrf, confirmation webaccess.OpaqueValue,
+	command providermanagement.BrowserCommand, at time.Time, completion *providerTestCompletion) (providermanagement.Result, error) {
 	digest, err := command.Digest()
 	if browser == nil || err != nil || !providerBrowserTime(at) {
 		return providermanagement.Result{}, providermanagement.ErrInvalidContract
@@ -118,6 +123,11 @@ func (browser *ProviderBrowserStore) ExecuteProviderConfirmation(ctx context.Con
 			return err
 		}
 		var consumed sql.NullTime
+		if completion != nil {
+			if err := browser.validateTestCompletion(ctx, tx, record, command, at, completion); err != nil {
+				return err
+			}
+		}
 		var outcome []byte
 		err = tx.QueryRowContext(ctx, `SELECT consumed_at,outcome_json FROM web_provider_browser_intents
 		WHERE organization_id=$1 AND intent_digest=$2 AND session_profile=$3 AND session_digest=$4
@@ -129,6 +139,9 @@ func (browser *ProviderBrowserStore) ExecuteProviderConfirmation(ctx context.Con
 		if err != nil {
 			return err
 		}
+		if completion != nil && consumed.Valid != completion.persisted {
+			return providermanagement.ErrConflict
+		}
 		if consumed.Valid {
 			if len(outcome) == 0 || json.Unmarshal(outcome, &result) != nil || !browserResultMatches(result, browser.organizationID, command.ProviderID()) {
 				return providermanagement.ErrConflict
@@ -136,9 +149,21 @@ func (browser *ProviderBrowserStore) ExecuteProviderConfirmation(ctx context.Con
 			result.Replayed = true
 			return nil
 		}
-		result, err = command.Execute(scoped, browser.service, authority)
+		service := browser.service
+		if completion != nil {
+			service, err = providermanagement.NewService(browser.store, completion)
+			if err != nil {
+				return err
+			}
+		}
+		result, err = command.Execute(scoped, service, authority)
 		if err != nil {
 			return err
+		}
+		if completion != nil {
+			if err := browser.finishTestCompletion(ctx, tx, command, at, completion); err != nil {
+				return err
+			}
 		}
 		outcome, err = json.Marshal(result)
 		if err != nil || len(outcome) > providermanagement.MaximumRequestBytes || !browserResultMatches(result, browser.organizationID, command.ProviderID()) {

@@ -1,5 +1,17 @@
 # Roadmap
 
+Baseline provider administration UI is built and locally qualified (ADR 0180). **Next: PQC-043C2C — LDAP and Active Directory provider foundation.** Separate private automation (B3D4), production federation/custody/listeners (B4), and broader browser/rapid-operation UX (PQC-049B) remain open.
+
+B3D3's combined private UI/OIDC/PostgreSQL flow is locally qualified and has a disposable manual lab (ADR 0179). **Next: PQC-043C2B3D3 — Enable and Rollback UI controls.** Live database failover, customer IdPs, SAML/browser breadth and production custody remain separate qualification work.
+
+Current B3D3 edge: Test Provider UI/start/callback and atomic completion components are built (ADR 0178). Next: **PQC-043C2B3D3 — Authenticated local composition and full-flow qualification**, joining real OIDC, PostgreSQL and the private browser. Enable/Rollback follows that qualification.
+
+Provider testing now includes PostgreSQL admission and exclusive claim (ADR 0177). Next is the private callback/intent-custody coordinator and verified completion handoff, followed by UI controls. Continue updating the maintained production architecture page; keep numbered snapshots unchanged.
+
+B3D3 Test Provider has single-subject verification (ADR 0176). Private start/callback coordination and verified completion handoff remain ahead of the UI and Enable/Rollback. Only numbered architecture snapshots are paused by user direction.
+
+B3D3 now has private list/detail, exact binding state and guarded Create Candidate review/confirmation. Next: trusted Test Provider ceremony integration, then Enable/Rollback and real private composition. Migration 068 quarantines legacy non-reference values; production qualification requires secret-safe retirement/re-registration and constraint validation.
+
 Provider-administration checkpoint: B3D2's guarded no-listener mutation workflow is built and locally tested. Next is B3D3's accessible provider administration UI over [the private contract](docs/PROVIDER_BROWSER_WORKFLOW.md). B3D4 retains separate workload automation; B4 retains production group/custody/policy/test sources, released private listeners, retention/rate controls and live qualification. Local test adapters are not production completion.
 
 ## M0 — foundation (this repository)

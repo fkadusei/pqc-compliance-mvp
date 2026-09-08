@@ -1,5 +1,7 @@
 # PQCScan cryptographic agility contract
 
+ADR 0178 reuses existing OAuth-state/nonce/login-binding correlations, PKCE and provider-mutation confirmation profiles in the evaluation test coordinator. Its completion digest uses the existing algorithm-labelled SHA3-384 immutable-content profile over the fixed verified-proof structure, bound to the exact attempt/session/command. The browser test request UUID uses the already registered private frontend secure-randomness source. No new algorithm, fallback or tenant-selectable profile is introduced.
+
 ADR 0173 extends the existing `opaque-random-sha3-384-v1` correlation profile with the distinct `provider-mutation` purpose for private confirmations. Migrations 066/067 pin profile/purpose/digest formats; browser commands and schema-1.0 organization policies use the existing algorithm-labelled SHA3-384 content registry. No tenant/browser selects an algorithm. Replacement requires a reviewed successor profile, dual-verification window and explicit migration; unknown profiles fail closed.
 
 ## Purpose
@@ -13,7 +15,7 @@ This contract covers cryptography PQCScan performs to protect its own data and a
 1. Every product cryptographic use case has a stable ID in `internal/cryptoagility`.
 2. Every entry names its current algorithm/profile, authority source, schema binding, owner, replacement boundary, migration plan, downgrade behavior, compiled implementation files, and any reviewed operational cryptographic sources.
 3. Tenant-selected algorithms and silent fallback are forbidden. Unknown product algorithms fail closed; unknown scanned evidence remains explicitly unknown/GRAY.
-4. New production Go files or new cryptographic import paths in already-mapped files fail the governance suite until both the source and exact dependency are allowlisted by a registered use case. Non-Go operational cryptographic sources use a separate schema-1.1 path registry, never the Go import allowlist, and fail on unsafe, duplicate, missing or symlinked files.
+4. New production Go files or new cryptographic import paths in already-mapped files fail the governance suite until both the source and exact dependency are allowlisted by a registered use case. Non-Go operational cryptographic sources use a separate schema-1.1 closed path/type registry for `scripts/*.sh` and application `web/apps/*/src/*.ts(x)` sources, never the Go import allowlist, and fail on unsafe, duplicate, missing or symlinked files.
 5. Product-controlled algorithms use versioned profiles or closed registries. New issuance and legacy verification are separate states.
 6. Protocol-required algorithms are isolated to their provider adapter and cannot define PQCScan result, posture, tenant, or policy security.
 7. Keys and signatures remain algorithm-bound. A migration registers new key material and profiles; it never reinterprets an existing key under a new algorithm.
@@ -33,7 +35,7 @@ This contract covers cryptography PQCScan performs to protect its own data and a
 | Workload enrollment fingerprint | Product compatibility | SHA-384 DER fingerprint in schema 1.0.0 | Versioned identity schema, projector, and authenticator |
 | Local static credential digest | Evaluation only | SHA-256 | Static authenticator adapter; production replacement is OIDC |
 | Provider credential fingerprint | Product | SHA3-384 correlation profile 1.0.0 | Algorithm-labelled credential lifecycle contract and append-only ledger |
-| Secure randomness | Platform | Go `crypto/rand` operating-system CSPRNG contract | Reviewed entropy seams in owning packages |
+| Secure randomness | Platform | Go `crypto/rand` and browser Web Crypto operating-system CSPRNG contracts | Reviewed entropy seams in owning packages; private provider UI uses `crypto.randomUUID()` only for non-secret idempotency request IDs |
 | Git object integrity | Provider protocol | Git SHA-1 or SHA-256 object format | Governed Git repository source adapter |
 | Public certificate evidence | Product evidence | SHA-256 evidence fingerprint and X.509 algorithm registry | Scanner plugin plus report schema |
 | Vault webhook secret custody | Provider protocol | TLS 1.3, X.509 certificate auth, and Vault KV v2 | Provider-neutral webhook resolver and explicit API adapter |
