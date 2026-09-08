@@ -1,5 +1,7 @@
 # Changelog
 
+- Add the generic LDAP wire adapter plus a digest-pinned, no-egress disposable OpenLDAP 2.6.10 LDAPS/StartTLS local and CI gate. Exact trust/name, unique identity, stable group UUID, injection, group-overflow, credential, downgrade and outage behavior fail closed; Active Directory and production sources remain separate (ADR 0182).
+
 - Add provider-neutral direct LDAP/Active Directory identity schema and service with mandatory encrypted transport state, AD channel binding, escaped filters, immutable stable IDs, pre-bind admission, bounded groups/time, transient zeroable passwords, generic errors and fake-transport adversarial tests (ADR 0181).
 
 - Complete baseline provider UI with guarded enable/rollback review, exact binding/version/result checks, bounded retries and administrator-session closure handling. Local Chrome/PostgreSQL verifies user-plane transitions and selective session revocation (ADR 0180).

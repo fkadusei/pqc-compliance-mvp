@@ -39,3 +39,18 @@ func FuzzDistinguishedNameValidation(f *testing.F) {
 		_ = validDN(input)
 	})
 }
+
+func FuzzTrustBundleParsing(f *testing.F) {
+	f.Add([]byte(""))
+	f.Add([]byte("-----BEGIN PRIVATE KEY-----"))
+	f.Add([]byte("-----BEGIN CERTIFICATE-----\nAA==\n-----END CERTIFICATE-----\n"))
+	f.Fuzz(func(t *testing.T, value []byte) {
+		pool, err := parseTrustBundle(value)
+		if err == nil && pool == nil {
+			t.Fatal("successful trust parse returned no pool")
+		}
+		if err != nil && pool != nil {
+			t.Fatal("failed trust parse returned a pool")
+		}
+	})
+}

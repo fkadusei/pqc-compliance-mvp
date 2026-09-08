@@ -412,7 +412,7 @@ func TestProductionQualificationDocumentationContract(t *testing.T) {
 
 	runbooks := map[string][]string{
 		"docs/qualification/LDAP_ACTIVE_DIRECTORY.md": {
-			"future qualification plan", "Qualification ladder", "Generic LDAP gate", "Microsoft AD DS VM gate", "Live provider qualification",
+			"qualification plan", "Qualification ladder", "Generic LDAP gate", "Microsoft AD DS VM gate", "Live provider qualification",
 		},
 		"docs/qualification/VAULT_WEBHOOK_LIVE_QUALIFICATION.md": {
 			"executable future runbook", "Mandatory denial tests", "Rotation, outage and recovery", "Pass criteria",
@@ -462,8 +462,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-043C2C` in progress",
-		"**Immediate next slice:** `PQC-043C2C` — disposable OpenLDAP",
+		"**Current development edge:** `PQC-043C2C` in progress: generic LDAP wire adapter",
+		"**Immediate next slice:** `PQC-043C2C` — Samba AD-compatible",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
@@ -490,7 +490,7 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 		"Continuous-discovery HMAC ingress, immutable observations/intents, governed dispatch, bounded recovery, and duplicate suppression",
 		"Authenticated GitHub repository collector runner",
 		"Split Kubernetes and OpenShift-compatible Helm charts",
-		"PQC-043C2C adds a cloud-free direct LDAP/AD domain boundary",
+		"PQC-043C2C now includes the direct LDAP/AD domain boundary and locally qualified generic OpenLDAP",
 	)
 }
 
@@ -517,7 +517,7 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"Native scan flow",
 		"Imported evidence flow",
 		"Current status",
-		"PQC-043C2C adds a cloud-free direct LDAP/AD domain boundary",
+		"PQC-043C2C now includes the direct LDAP/AD domain boundary and locally qualified generic OpenLDAP",
 		"A provider event is not job authority.",
 		"Authenticated single-cycle discovery controller with tenant/digest verification",
 		"Split strict-schema charts built; live platform qualification remains",
@@ -531,8 +531,8 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"PQC-043C1A/B/C1/C2/C3 and ADRs 0114–0119 locally qualify evaluation activation/login/password/recovery plus peer-admin",
 		"ADR 0117 and the Administration UX Task Catalog define stable task/risk/approval contracts",
 		"Role-aware administration shell and governed health are built",
-		"Provider administration is locally qualified for the evaluation scope; direct LDAP/AD contract is built",
-		"direct LDAP/AD contract is built",
+		"Provider administration is locally qualified for the evaluation scope; direct LDAP/AD contract and generic OpenLDAP wire gate are built",
+		"direct LDAP/AD contract plus generic OpenLDAP wire path are locally qualified",
 		"React dashboard and role-aware administration shell are locally qualified",
 		"Vault webhook resolver and local PKI/CSI qualification are built",
 		"class=&quot;pqc-node partial&quot;&gt;&lt;strong&gt;Web dashboard",
@@ -1766,10 +1766,16 @@ func TestDirectoryIdentityFoundationGovernance(t *testing.T) {
 	provider := readFile(t, root, "internal/identityprovider/directory/provider.go")
 	password := readFile(t, root, "internal/identityprovider/directory/password.go")
 	filter := readFile(t, root, "internal/identityprovider/directory/filter.go")
+	transport := readFile(t, root, "internal/identityprovider/directory/ldap_transport.go")
+	integration := readFile(t, root, "internal/identityprovider/directory/openldap_integration_test.go")
+	script := readFile(t, root, "scripts/test-local-openldap.sh")
 	docs := readFile(t, root, "docs/DIRECTORY_IDENTITY.md")
 	adr := readFile(t, root, "docs/adr/0181-provider-neutral-direct-directory-contract.md")
+	wireADR := readFile(t, root, "docs/adr/0182-disposable-openldap-wire-qualification.md")
 	crypto := readFile(t, root, "internal/cryptoagility/catalog.go")
 	makefile := readFile(t, root, "Makefile")
+	workflow := readFile(t, root, ".github/workflows/ci.yml")
+	todos := readFile(t, root, "TODOS.md")
 	requireText(t, "directory identity contract", contract,
 		"IdentityLDAP", "IdentityActiveDirectory", "TransportLDAPS", "TransportStartTLS",
 		"TLSProfileVersion", "StableEntryUUID", "StableObjectGUID", "StableObjectSID",
@@ -1784,12 +1790,30 @@ func TestDirectoryIdentityFoundationGovernance(t *testing.T) {
 		"[REDACTED]", "Destroy", "zero(copyValue)", "serialization is forbidden", `\%02x`, "validDN")
 	forbidText(t, "directory contract secret fields", strings.ToLower(contract+provider),
 		"bind_password", "service_password", "password_body", "private_key", "client_secret")
-	requireText(t, "directory identity documentation", docs+adr,
+	requireText(t, "directory identity documentation", docs+adr+wireADR,
 		"provider-neutral", "entryUUID", "objectGUID", "SIDs", "RFC 4515", "channel binding",
-		"does not yet connect", "No LDAP wire adapter")
+		"locally qualified generic OpenLDAP", "No login route")
+	requireText(t, "generic LDAP wire adapter", transport+integration,
+		"NewLDAPTransport", "KindLDAP", "ResolveDirectoryTrust", "UseDirectoryServiceCredential",
+		"maximumTrustBundleBytes", "maximumTrustAnchors", "tls.VersionTLS12", "tls.VersionTLS13",
+		"NeverDerefAliases", "EnforceSizeLimit", "LDAPResultInvalidCredentials", "pwdAccountLockedTime",
+		"uniqueMember", "context.AfterFunc", "request.Filter != expectedFilter", "callbackResult",
+		"TestOpenLDAPEncryptedAuthentication", "TestOpenLDAPOutageFailsClosed")
+	forbidText(t, "generic LDAP downgrade paths", transport, "InsecureSkipVerify", "UnauthenticatedBind", "NTLMBind", "GSSAPIBind")
+	requireText(t, "disposable OpenLDAP isolation", script,
+		"bitnamilegacy/openldap@sha256:966fd39ed25813890e9bd57dac56def163bbcfe64967e0bae59ab018d505bd93",
+		"--internal", "--network none", "--cap-drop ALL", "no-new-privileges:true", "GOOS=linux",
+		"TestOpenLDAPOutageFailsClosed", "container_id", "network_id", "rm -rf \"$work_dir\"")
+	forbidText(t, "OpenLDAP host exposure", script, "--publish", "InsecureSkipVerify", "LDAP_PASSWORDS=")
 	requireText(t, "directory crypto and test gate", crypto+makefile,
 		"directory-identity-protocol", "directory-tls-server-auth-v1", "TLS-1.2-OR-NEWER",
-		"AD-LDAP-CHANNEL-BINDING", "test-directory-identity")
+		"AD-LDAP-CHANNEL-BINDING", "ECDSA-P384-SHA-384", "SHA-512-CRYPT",
+		"internal/identityprovider/directory/ldap_transport.go", "scripts/test-local-openldap.sh",
+		"test-directory-identity", "test-openldap-directory")
+	requireText(t, "OpenLDAP CI gate", workflow, "make test-openldap-directory",
+		"go test ./internal/identityprovider/directory -run '^$' -fuzz FuzzTrustBundleParsing -fuzztime 30s")
+	requireText(t, "directory dependency production block", wireADR+docs+todos,
+		"MD4", "production qualification", "replace/strip", "go-ldap")
 }
 
 func TestProductionLocalPrivateRouteContract(t *testing.T) {

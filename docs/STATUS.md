@@ -7,12 +7,14 @@
 **B3D2 persistence:** ADR 0172 repairs migration-065 upgrades; ADR 0173 and migrations 066/067 add forced-RLS confirmations and bounded immutable result receipts. Confirmation consumption and domain mutation commit together. A revoked session cannot retrieve a browser receipt.
 **Source version:** `0.100.0`
 **Implementation baseline:** deterministic scanning/policy, enforced cryptographic-use inventory and source gate, authenticated discovery lifecycle, governed webhook-secret activation/revocation plus concrete Vault KV v2 custody, imported-key AWS KMS GitHub App signer contract, signed image admission, exact enrollment projection, normal mTLS traffic, live CSI renewal, locally qualified API/broker client-certificate revocation, API/PostgreSQL outage recovery, collector-broker process recovery, two-replica rolling identity replacement, and authorized evaluation signer recovery
-**Current development edge:** `PQC-043C2C` in progress: provider-neutral direct LDAP/Active Directory contract and fake transport conformance built (ADR 0181)
-**Immediate next slice:** `PQC-043C2C` — disposable OpenLDAP LDAPS/StartTLS adapter and container qualification
+**Current development edge:** `PQC-043C2C` in progress: generic LDAP wire adapter and digest-pinned OpenLDAP LDAPS/StartTLS gate locally qualified (ADRs 0181/0182)
+**Immediate next slice:** `PQC-043C2C` — Samba AD-compatible binary objectGUID/SID and nested-group adapter gate
 
 This file is the canonical plain-language status summary. See [Project charter](PROJECT_CHARTER.md), [Current Architecture V140](CURRENT_ARCHITECTURE_V140.html), [Manual Production Recovery](MANUAL_PRODUCTION_RECOVERY.md), [Production Identity and Privileged Access](PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md), [Administration Architecture](ADMINISTRATION_ARCHITECTURE.md), [Administration UX Task Catalog](ADMIN_UX_TASK_CATALOG.md), [Local Identity Operations](LOCAL_IDENTITY_OPERATIONS.md), [Detailed Frontend Architecture](PQCSCAN_FRONTEND_ARCHITECTURE.html), [Cryptographic agility](CRYPTO_AGILITY.md), and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html). V3 through V139 remain historical snapshots.
 
 ## Built and tested
+
+- ADR 0182 implements the generic `LDAPTransport` behind ADR 0181's provider-neutral seam. Exact CA/name TLS 1.2/1.3, one synchronous service-custody callback, size-two user search, bounded stable group UUID lookup, user bind, close, context cancellation and raw-error closure are built. A digest-pinned OpenLDAP 2.6.10 server and cross-built PQCScan client run as separate constrained containers on an internal-only bridge with no published ports or external egress. LDAPS/StartTLS positive identity plus credential, injection, duplicate, overflow, trust/name, plaintext-listener downgrade and outage denials pass locally. The legacy fixture image is evaluation-only. Go-ldap's optional NTLM dependency links unreachable MD4 symbols and blocks production qualification pending removal/stripping or exact-binary approval. No AD adapter, login route, provider persistence or production custody/trust is claimed.
 
 - ADR 0181 adds the cloud-free direct directory identity contract for both access planes. One exact LDAPS/StartTLS endpoint, certificate name/trust, service-custody reference, escaped lookup, stable identity/group strategy, pre-bind admission and bounded operation are server-governed. LDAP uses `entryUUID`; AD uses `objectGUID` and group SIDs with mandatory channel-binding evidence. Passwords are zeroable, non-serializable and transient. Fake transport adversarial/race tests pass; no wire adapter, login route, persistence or production qualification is built.
 
@@ -175,11 +177,11 @@ Numbered `CURRENT_ARCHITECTURE_V*.html` snapshots are frozen at the user's reque
 
 ## Active architecture gap
 
-Continuous discovery and the evaluation OIDC/BFF dashboard remain locally qualified. Managed-local installation/bootstrap is distinct from optional later providers. Provider lifecycle persistence, managed-local-to-external and external-to-external transitions, route resolution and guarded private mutation handlers are built. B3D3 list/detail, exact binding state and guarded inactive-candidate creation are built; trusted provider testing, Enable/Rollback, live private composition and separate automation remain next. Production route/session composition, approved source/custody adapters, released listeners, metadata rollover, live qualification and emergency access remain open.
+Continuous discovery and the evaluation OIDC/BFF dashboard remain locally qualified. Managed-local installation/bootstrap is distinct from optional later providers. Provider lifecycle persistence, managed-local-to-external and external-to-external transitions, route resolution, guarded private mutation handlers and the B3D3 baseline administration UI are built and locally exercised with evaluation sources. The direct directory contract and generic OpenLDAP wire adapter are now built/local; AD-compatible binary identity/groups and Windows/customer qualification remain next. Separate automation, production route/session composition, approved source/custody adapters, released listeners, metadata rollover, live qualification and emergency access remain open.
 
 ## Next three development slices
 
-1. `PQC-043C2C`: strict direct LDAP/Active Directory baseline provider contracts.
+1. `PQC-043C2C`: Samba AD-compatible binary identifier/group adapter gate, followed by Windows Server AD DS and approved directory qualification.
 2. `PQC-043C2B4`: production federated sessions, custody, listeners and live-provider qualification.
 3. `PQC-043C2B3D4`: separately authenticated private automation adapter; workload/delegated authority must precede execution.
 

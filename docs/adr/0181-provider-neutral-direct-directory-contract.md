@@ -2,7 +2,7 @@
 
 ## Status
 
-Built and cloud-free tested for `PQC-043C2C`. No LDAP wire adapter, PostgreSQL provider lifecycle, browser login, directory container, or production qualification is included.
+Built and cloud-free tested for `PQC-043C2C`. This ADR's boundary included no LDAP wire adapter, PostgreSQL provider lifecycle, browser login, directory container, or production qualification. ADR 0182 subsequently adds the generic OpenLDAP wire adapter and disposable local/CI gate without changing this contract.
 
 ## Context
 

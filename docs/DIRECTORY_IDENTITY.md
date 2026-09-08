@@ -2,7 +2,7 @@
 
 ## Current capability
 
-PQCScan now has a built, cloud-free provider contract for direct LDAP and Active Directory authentication. It does not yet connect to a directory server or expose a login page. The next slice adds a disposable OpenLDAP adapter and LDAPS/StartTLS test environment.
+PQCScan now has a built provider-neutral contract and a locally qualified generic OpenLDAP wire adapter. The disposable gate authenticates over LDAPS and mandatory StartTLS on an internal-only Docker bridge. No login page, provider lifecycle persistence, production custody/trust source or Active Directory wire adapter exists yet. The next slice adds Samba AD-compatible identifier/group behavior without claiming Microsoft AD equivalence.
 
 This provider family can later serve either the user portal or private administration portal. Each plane still has one active primary provider. Direct directory authentication is baseline password assurance only. Organizations that require MFA should place OIDC or a SAML-capable broker in front of the directory; PQCScan does not store or perform directory MFA.
 
@@ -23,6 +23,8 @@ The schema accepts one exact FQDN endpoint using either `ldaps://host:port` or `
 Generic LDAP requires TLS confidentiality/integrity and TLS 1.2 or newer. Active Directory additionally requires channel-binding evidence for both service and user binds. See [RFC 4513](https://www.rfc-editor.org/rfc/rfc4513.html) and Microsoft [LDAP signing guidance](https://learn.microsoft.com/en-us/windows-server/identity/ad-ds/ldap-signing).
 
 Login attribute, user object class, base DN, stable-ID attribute and group strategy are fixed server configuration. The service constructs and escapes the search filter; administrators cannot enter a filter template. Searches request at most two users, require exactly one, prohibit referrals, and bound group results. The connection security state is checked again between service bind, search and user bind.
+
+The generic adapter uses a second bounded search for groups containing the authenticated DN through `member` or `uniqueMember`, then returns only each group's canonical `entryUUID`. Group names and DNs never grant roles. The current adapter opens a fresh connection for each authentication; pooling remains deliberately absent until security-state reuse, rotation and outage behavior are qualified.
 
 ## Password and failure handling
 
@@ -48,4 +50,8 @@ Missing users, duplicate users, disabled users and wrong passwords return one ge
 | `maximum_groups` | Server bound from 1 through 256 |
 | `operation_timeout_seconds` | Server bound from 1 through 15 seconds |
 
-See [ADR 0181](adr/0181-provider-neutral-direct-directory-contract.md), [authentication configuration](admin/AUTHENTICATION_CONFIGURATION.md), and [production qualification plan](PRODUCTION_QUALIFICATION_PLAN.md).
+## Local verification
+
+`make test-openldap-directory` generates all temporary certificates/passwords, runs the digest-pinned OpenLDAP server and cross-built PQCScan client in separate non-root containers on an internal-only bridge, verifies positive and denial paths, then removes the containers, network and generated material. It publishes no directory port and uses no host credentials. The pinned legacy image is a test fixture only and must never be promoted to production.
+
+See [ADR 0181](adr/0181-provider-neutral-direct-directory-contract.md), [ADR 0182](adr/0182-disposable-openldap-wire-qualification.md), [authentication configuration](admin/AUTHENTICATION_CONFIGURATION.md), and [production qualification plan](PRODUCTION_QUALIFICATION_PLAN.md).

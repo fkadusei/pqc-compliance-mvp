@@ -90,6 +90,7 @@ var (
 	browserSessionImports          = []string{"crypto/rand", "crypto/sha3", "crypto/subtle"}
 	browserIdentityImports         = []string{"crypto/rand", "crypto/sha256", "crypto/subtle"}
 	samlBrokerImports              = []string{"crypto/ecdsa", "crypto/rsa", "crypto/x509", "github.com/crewjam/saml"}
+	directoryTransportImports      = []string{"crypto/tls", "crypto/x509"}
 	browserTransportImports        = []string{"crypto/tls"}
 	localPasswordImports           = []string{"crypto/rand", "crypto/sha3", "crypto/subtle", "golang.org/x/crypto/argon2"}
 	productionLocalPasswordImports = []string{"crypto/rand", "crypto/sha3", "crypto/subtle", "golang.org/x/crypto/argon2"}
@@ -255,7 +256,11 @@ var currentCatalog = Catalog{SchemaVersion: SchemaVersion, UseCases: []UseCase{
 		Algorithms: []Algorithm{
 			{ID: "TLS-1.2-OR-NEWER", State: StateProviderRequired, Standard: "RFC 5246/RFC 8446 plus RFC 4513 LDAP TLS establishment", Role: "directory confidentiality, integrity, and server authentication"},
 			{ID: "AD-LDAP-CHANNEL-BINDING", State: StateProviderRequired, Standard: "Microsoft LDAP channel binding requirements", Role: "direct Active Directory TLS session binding"},
+			{ID: "ECDSA-P384-SHA-384", State: StateIssueActive, Standard: "FIPS 186-5", Role: "disposable OpenLDAP qualification CA and server certificate only"},
+			{ID: "SHA-512-CRYPT", State: StateIssueActive, Standard: "evaluation fixture only", Role: "disposable random OpenLDAP test-password verifier only"},
 		},
+		SourceFiles:        []string{"internal/identityprovider/directory/ldap_transport.go"},
+		OperationalSources: []string{"scripts/test-local-openldap.sh"}, CryptoImports: directoryTransportImports,
 		UnknownBehavior: "fail-closed", Fallback: "none",
 	},
 	{

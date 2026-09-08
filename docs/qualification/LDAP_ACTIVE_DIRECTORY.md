@@ -2,7 +2,7 @@
 
 ## Status and purpose
 
-This is a future qualification plan for `PQC-043C2`. No LDAP client, OpenLDAP/Samba environment, Windows Server VM, directory credential, production mapping or live qualification is built by this document.
+This is the qualification plan for `PQC-043C2`. The level-0 contract and bounded level-1 generic OpenLDAP wire profile are built; Samba, Windows Server, production trust/custody, login composition, production mapping and live qualification remain future work. This document is a runbook, not retained production evidence.
 
 Execute it only within the master [production qualification plan](../PRODUCTION_QUALIFICATION_PLAN.md) and retain approved results using the restricted [evidence template](../PRODUCTION_QUALIFICATION_EVIDENCE_TEMPLATE.md). This repository runbook is not evidence.
 
@@ -13,7 +13,7 @@ PQCScan is a network client. Development on macOS does not require the Mac to jo
 | Level | Environment | Claim supported |
 |---|---|---|
 | 0 | Pure Go fake transport/contract tests | Parser, authority, bounds and error behavior built |
-| 1 | Digest-pinned disposable OpenLDAP on an isolated Docker bridge | Generic LDAP/LDAPS/StartTLS locally qualified |
+| 1 | Digest-pinned disposable OpenLDAP on an internal-only Docker bridge | Generic LDAP/LDAPS/StartTLS locally qualified for the bounded ADR 0182 profile |
 | 2 | Pinned Samba AD-compatible environment in a Linux VM/container | AD-shaped schema/identifier/group compatibility tested; not Microsoft AD qualification |
 | 3 | Windows Server AD DS VM on an isolated macOS host-only network | Microsoft AD DS locally qualified for the exact version/profile |
 | 4 | Approved managed/customer directory | Production-representative evidence for the exact deployment profile; independent approval still required |
@@ -53,19 +53,21 @@ Every environment should contain equivalent synthetic identities:
 
 ## Generic LDAP gate
 
-The disposable OpenLDAP profile must prove:
+The disposable OpenLDAP profile currently proves:
 
 - LDAPS and mandatory StartTLS with exact CA/name;
 - plaintext and StartTLS downgrade denial;
-- service search plus user bind without password retention;
+- service search plus user bind without PQCScan password persistence or logging;
 - empty-password denial before bind;
 - escaped RFC 4514 DN and RFC 4515 filter handling;
 - allowlisted base DN, scope and returned attributes;
 - unique-result requirement, referral closure and result/page limits;
-- timeout, cancellation, connection loss and certificate rotation;
-- account/source throttling before directory lockout pressure;
-- generic unknown/wrong/disabled/locked responses; and
-- immutable entryUUID-to-governance mapping plus session revocation after removal.
+- timeout/cancellation and connection-loss closure;
+- pre-bind admission contract without logging authentication input;
+- generic unknown/wrong and duplicate responses; and
+- immutable person/group `entryUUID` projection.
+
+Still required before broader generic LDAP qualification: live certificate/trust rotation, a reviewed generic locked/disabled/password-expired schema, timing-enumeration assessment/equalization, production throttle integration, durable governance mapping, session revocation after removal, HA/load and audit correlation.
 
 The image/package, configuration and test data must be pinned and reproducible. The test bridge has no public egress and is deleted after the run.
 
@@ -117,8 +119,7 @@ No customer password, directory export, private key, raw LDAP trace or unrestric
 
 ## CI and execution ownership
 
-- Ordinary pull-request CI: pure Go contract/adversarial tests.
-- Opt-in isolated container gate: OpenLDAP.
+- Ordinary pull-request CI: pure Go contract/adversarial tests plus the internal-only digest-pinned OpenLDAP gate.
 - Opt-in Linux VM/container gate: Samba compatibility.
 - Self-hosted or manually controlled macOS VM gate: Windows Server AD DS.
 - Restricted evidence system: approved live-provider qualification.
