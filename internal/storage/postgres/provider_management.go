@@ -48,7 +48,7 @@ func (s *Store) ListCandidates(ctx context.Context, authority providermanagement
 			return err
 		}
 		rows, err := tx.QueryContext(ctx, providerCandidateSelect+`
-			WHERE organization_id=$1 AND access_plane=$2 ORDER BY provider_id LIMIT $3`,
+			WHERE organization_id=$1 AND access_plane=$2 AND reference_status='VALID' ORDER BY provider_id LIMIT $3`,
 			authority.Principal.OrganizationID, plane, maximumProviderCandidates+1)
 		if err != nil {
 			return fmt.Errorf("list identity provider candidates: %w", err)
@@ -426,7 +426,7 @@ const providerCandidateSelect = `SELECT schema_version,organization_id,provider_
 
 func loadProviderCandidate(ctx context.Context, tx *sql.Tx, organizationID, providerID string,
 	forUpdate bool) (providermanagement.Candidate, error) {
-	query := providerCandidateSelect + ` WHERE organization_id=$1 AND provider_id=$2`
+	query := providerCandidateSelect + ` WHERE organization_id=$1 AND provider_id=$2 AND reference_status='VALID'`
 	if forUpdate {
 		query += ` FOR UPDATE`
 	}

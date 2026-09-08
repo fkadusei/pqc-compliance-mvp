@@ -68,6 +68,12 @@ func TestCatalogRejectsUnsafeAlgorithmGovernance(t *testing.T) {
 		},
 		"unsafe source":             func(catalog *Catalog) { catalog.UseCases[0].SourceFiles = []string{"../private.go"} },
 		"unsafe operational source": func(catalog *Catalog) { catalog.UseCases[0].OperationalSources = []string{"../private.sh"} },
+		"unsafe browser source type": func(catalog *Catalog) {
+			catalog.UseCases[0].OperationalSources = []string{"web/apps/example/src/crypto.js"}
+		},
+		"unsafe browser source location": func(catalog *Catalog) {
+			catalog.UseCases[0].OperationalSources = []string{"web/tooling/crypto.ts"}
+		},
 		"duplicate operational source": func(catalog *Catalog) {
 			catalog.UseCases[0].OperationalSources = []string{"scripts/example.sh", "scripts/example.sh"}
 		},
@@ -92,6 +98,9 @@ func TestRegisteredOperationalCryptoSourcesExist(t *testing.T) {
 	covered := CoveredOperationalSources(Current())
 	if got := covered["scripts/start-local-web.sh"]; len(got) != 1 || got[0] != "browser-transport" {
 		t.Fatalf("local web launcher operational profile=%v", got)
+	}
+	if got := covered["web/apps/provider-admin/src/api.ts"]; len(got) != 1 || got[0] != "secure-randomness" {
+		t.Fatalf("provider administrator browser randomness profile=%v", got)
 	}
 	for source := range covered {
 		info, err := os.Lstat(filepath.Join(root, filepath.FromSlash(source)))

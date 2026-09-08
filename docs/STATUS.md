@@ -1,18 +1,35 @@
 # Current project status
 
-**Provider mutation status:** B3D2's guarded private workflow is built and exercised through real local TLS/PostgreSQL. Current group/custody and digest-verified organization-policy validation, durable one-use confirmations, exact current-session receipt replay, and create/test/enable/rollback handlers are implemented. Evaluation-only sources supply grants, custody, policy and provider-test facts in the integration test. Production source adapters, listener composition and live-provider qualification remain B4; no production deployment or administration screen is claimed. See [implementation review](PROVIDER_MUTATION_REVIEW.md).
+**Provider mutation status:** B3D2's guarded private workflow is built and exercised through real local TLS/PostgreSQL. Current group/custody and digest-verified organization-policy validation, durable one-use confirmations, exact current-session receipt replay, and create/test/enable/rollback handlers are implemented. Evaluation-only sources supply grants, custody, policy and provider-test facts in the integration test. Production source adapters, listener composition and live-provider qualification remain B4; no production-deployed administration screen is claimed. See [implementation review](PROVIDER_MUTATION_REVIEW.md).
 
-**As of:** 2026-09-04
+**As of:** 2026-09-07
 
 **B3D2 persistence:** ADR 0172 repairs migration-065 upgrades; ADR 0173 and migrations 066/067 add forced-RLS confirmations and bounded immutable result receipts. Confirmation consumption and domain mutation commit together. A revoked session cannot retrieve a browser receipt.
 **Source version:** `0.100.0`
 **Implementation baseline:** deterministic scanning/policy, enforced cryptographic-use inventory and source gate, authenticated discovery lifecycle, governed webhook-secret activation/revocation plus concrete Vault KV v2 custody, imported-key AWS KMS GitHub App signer contract, signed image admission, exact enrollment projection, normal mTLS traffic, live CSI renewal, locally qualified API/broker client-certificate revocation, API/PostgreSQL outage recovery, collector-broker process recovery, two-replica rolling identity replacement, and authorized evaluation signer recovery
-**Current development edge:** `PQC-043C2B3D2` and ADR 0173 add the guarded private provider mutation workflow
-**Immediate next slice:** build `PQC-043C2B3D3`, provider administration screens over the private contract
+**Current development edge:** `PQC-043C2B3D3` baseline UI complete: create/test/enable/rollback controls, with local user-plane lifecycle qualification (ADR 0180)
+**Immediate next slice:** `PQC-043C2C` — LDAP and Active Directory provider foundation
 
-This file is the canonical plain-language status summary. See [Project charter](PROJECT_CHARTER.md), [Current Architecture V137](CURRENT_ARCHITECTURE_V137.html), [Manual Production Recovery](MANUAL_PRODUCTION_RECOVERY.md), [Production Identity and Privileged Access](PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md), [Administration Architecture](ADMINISTRATION_ARCHITECTURE.md), [Administration UX Task Catalog](ADMIN_UX_TASK_CATALOG.md), [Local Identity Operations](LOCAL_IDENTITY_OPERATIONS.md), [Detailed Frontend Architecture](PQCSCAN_FRONTEND_ARCHITECTURE.html), [Cryptographic agility](CRYPTO_AGILITY.md), and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html). V3 through V136 remain historical snapshots.
+This file is the canonical plain-language status summary. See [Project charter](PROJECT_CHARTER.md), [Current Architecture V140](CURRENT_ARCHITECTURE_V140.html), [Manual Production Recovery](MANUAL_PRODUCTION_RECOVERY.md), [Production Identity and Privileged Access](PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md), [Administration Architecture](ADMINISTRATION_ARCHITECTURE.md), [Administration UX Task Catalog](ADMIN_UX_TASK_CATALOG.md), [Local Identity Operations](LOCAL_IDENTITY_OPERATIONS.md), [Detailed Frontend Architecture](PQCSCAN_FRONTEND_ARCHITECTURE.html), [Cryptographic agility](CRYPTO_AGILITY.md), and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html). V3 through V139 remain historical snapshots.
 
 ## Built and tested
+
+- ADR 0180 adds explicit enable/rollback review and confirmation, exact server-snapshot command/result validation, expiry and uncertain-retry handling. User-plane success reloads current state; administrator-plane success or access loss clears metadata and requires approved sign-in without fallback. The real Chrome/PostgreSQL lab proves user-plane enable/rollback, ordinary-session revocation, no session revival and retained administrator access. Production federation handoff, policy approval acquisition and broader qualification remain open.
+
+- ADR 0179 joins real administrator password verification, private React UI, the actual OIDC protocol adapter and PostgreSQL in one disposable Chrome qualification. Denied login, signed test identity, save interruption/retry, receipt replay, durable reload, fresh re-test, controlled expiry and public-route denial are exercised. A separate manual launcher is documented in [Local provider-testing lab](LOCAL_PROVIDER_TEST_LAB.md). Fixture identity/governance, test certificates and memory custody remain evaluation-only.
+
+- ADR 0178/migration 070 connect bounded evaluation test coordination, Strict-cookie callback handling and B3D2 atomic completion. The UI start control uses current candidate versions and never submits proof claims. Proof saving can retry without another authentication exchange; changed-proof replay is denied. Local Chrome callback and PostgreSQL completion components are exercised separately. Joining real OIDC, browser, private static UI and PostgreSQL in one reusable local environment remains next; the existing launcher has not been changed.
+
+- ADR 0176 adds single-subject `VerifyTestCeremony`, connecting the existing authenticator to candidate-bound proof validation. Exact provider/client/protocol/class/test identity, group, assurance and freshness checks precede a bounded proof. ADRs 0177/0178 add the subsequent claim/coordinator/completion components.
+
+Numbered `CURRENT_ARCHITECTURE_V*.html` snapshots are frozen at the user's request. `PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html`, written status, TODOs and role-based guides remain maintained progress records.
+
+- ADR 0177/migration 069 add five-minute tenant/session/candidate/command/state-digest-bound test attempts. Start and exclusive claim repeat current group/custody/policy governance and persist safe audit atomically. Concurrent/repeated claims cannot authorize repeated exchange; interrupted claims remain consumed. This is internal progress persistence, not a completed browser callback or successful provider test. Raw-intent custody, callback transport and verified completion handoff remain next.
+
+- B3D3 now includes a guarded Create Provider form and generated mutation client. The browser gathers only public metadata and a versioned trust reference, generates an OS-CSPRNG UUID request ID, obtains a one-use B3D2 confirmation into a closure, requires explicit review, and accepts only an exact inactive DRAFT result. Definite denial/conflict destroys the confirmation; uncertain 503 allows exact retry. Synthetic component/browser tests pass. No credential input, live private listener or production source is supplied.
+- ADR 0175 and migration 068 require `trust:<id>:v<n>` and optional server-side `custody:<id>:v<n>` references. Legacy nonconforming records receive a generated `QUARANTINED` status, are excluded from runtime reads and cannot transition; their content is not read, logged or rewritten. New/changed invalid rows fail the database constraint. Production requires a reviewed quarantine retirement/re-registration and constraint validation.
+
+- B3D3's private `provider-admin` workspace now includes list/detail plus exact binding state by access plane. The PostgreSQL/BFF projection returns current source/provider/version, binding version and optional previous target/expiry/server eligibility without configuration or credential fields. The browser binds it to session tenant/plane, cross-checks active/disabled candidate state and clears inconsistent data. Domain/handler, disposable PostgreSQL, client/component and local Chrome tests pass. Trusted Test Provider, Enable/Rollback and live private composition remain unfinished; see [UI checkpoint](PROVIDER_ADMIN_UI.md).
 
 - `PQC-043C2B3D2` adds strict action-bound command parsing, independent exact current-grant/custody and versioned policy validation, optional policy-only assurance/approval, maximum-five-minute full-session/command-bound confirmations, atomic serializable execution/receipt/audit, exact active-session replay, and eight private confirm/execute POST routes. Three race-enabled TLS/PostgreSQL lifecycle runs and the full integration suite pass with evaluation-only sources. There is no shipped listener, production source adapter or UI; source adapters must be explicitly supplied and missing dependencies fail closed.
 
@@ -156,13 +173,13 @@ This file is the canonical plain-language status summary. See [Project charter](
 
 ## Active architecture gap
 
-Continuous discovery and the evaluation OIDC/BFF dashboard remain locally qualified. Managed-local installation/bootstrap is distinct from optional later providers. Provider lifecycle persistence, managed-local-to-external and external-to-external transitions, route resolution and guarded private mutation handlers are built. B3D3 provider-administration screens and separate automation remain next; production route/session composition, ceremonies, approved source/custody adapters, released listeners, metadata rollover, live qualification and emergency access remain open.
+Continuous discovery and the evaluation OIDC/BFF dashboard remain locally qualified. Managed-local installation/bootstrap is distinct from optional later providers. Provider lifecycle persistence, managed-local-to-external and external-to-external transitions, route resolution and guarded private mutation handlers are built. B3D3 list/detail, exact binding state and guarded inactive-candidate creation are built; trusted provider testing, Enable/Rollback, live private composition and separate automation remain next. Production route/session composition, approved source/custody adapters, released listeners, metadata rollover, live qualification and emergency access remain open.
 
 ## Next three development slices
 
-1. `PQC-043C2B3D3`: provider administration UI over the guarded private contract.
-2. `PQC-043C2C`: strict direct LDAP/Active Directory baseline provider contracts.
-3. `PQC-043C2B4`: production federated sessions, custody, listeners and live-provider qualification.
+1. `PQC-043C2C`: strict direct LDAP/Active Directory baseline provider contracts.
+2. `PQC-043C2B4`: production federated sessions, custody, listeners and live-provider qualification.
+3. `PQC-043C2B3D4`: separately authenticated private automation adapter; workload/delegated authority must precede execution.
 
 Production-worker qualification continues as a separate evidence track and does not block cloud-free dispatcher development.
 

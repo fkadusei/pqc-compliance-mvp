@@ -52,6 +52,8 @@ jobs:
         working-directory: web
       - run: npm run test:browser
         working-directory: web
+      - run: npm run test:admin:browser
+        working-directory: web
 
   fuzz:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'

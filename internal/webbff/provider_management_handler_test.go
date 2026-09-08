@@ -21,6 +21,16 @@ func (fixture providerReadAuthorityFixture) AuthorizeProviderRead(context.Contex
 
 type providerReaderFixture struct{ candidate providermanagement.Candidate }
 
+type providerBindingReaderFixture struct {
+	state providermanagement.BindingState
+	err   error
+}
+
+func (fixture providerBindingReaderFixture) Read(context.Context, providermanagement.Authority,
+	identityprofile.AccessPlane) (providermanagement.BindingState, error) {
+	return fixture.state, fixture.err
+}
+
 func (fixture providerReaderFixture) List(context.Context, providermanagement.Authority, identityprofile.AccessPlane) ([]providermanagement.Candidate, error) {
 	return []providermanagement.Candidate{fixture.candidate}, nil
 }
@@ -38,9 +48,15 @@ func TestPrivateProviderManagementReadHandler(t *testing.T) {
 		Principal: webaccess.GovernedPrincipal{OrganizationID: "org-001", Subject: "admin-subject",
 			Roles: []webaccess.Role{webaccess.RoleOrganizationAdministrator}, RevocationVersion: 1},
 		ActorAccountID: "admin-account", ExpectedCredentialVersion: 1, ExpectedLifecycleVersion: 1, RequestedAt: now}
-	handler, err := NewProviderManagementHandler(ProviderManagementHandlerConfig{SchemaVersion: ProviderManagementHandlerSchemaVersion,
+	binding := providermanagement.BindingState{SchemaVersion: providermanagement.BindingStateSchemaVersion,
+		OrganizationID: "org-001", Plane: identityprofile.PlaneAdministration, ObservedAt: now,
+		Current: providermanagement.ProviderReference{Source: providermanagement.RouteInstalledBaseline,
+			ProviderID: providermanagement.InstalledManagedLocalProviderID, ProviderVersion: 3,
+			IdentityProfile: identityprofile.IdentityLocalManaged}}
+	handler, err := NewProviderManagementHandlerWithBinding(ProviderManagementHandlerConfig{SchemaVersion: ProviderManagementHandlerSchemaVersion,
 		PrivateOrigin: "https://admin.example.test", OrganizationID: "org-001", PrivateOnly: true, MaximumConcurrent: 2},
-		providerReadAuthorityFixture{authority}, providerReaderFixture{candidate}, func() time.Time { return now })
+		providerReadAuthorityFixture{authority}, providerReaderFixture{candidate}, providerBindingReaderFixture{state: binding},
+		func() time.Time { return now })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,6 +77,13 @@ func TestPrivateProviderManagementReadHandler(t *testing.T) {
 	mux.ServeHTTP(response, detail)
 	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `"configuration_digest":"sha3-384:`) {
 		t.Fatalf("detail=%d %s", response.Code, response.Body.String())
+	}
+	bindingRequest := providerReadRequest(t, "/admin/api/identity-provider-binding?plane=ADMINISTRATION")
+	response = httptest.NewRecorder()
+	mux.ServeHTTP(response, bindingRequest)
+	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `"provider_id":"local-managed"`) ||
+		!strings.Contains(response.Body.String(), `"binding_version":0`) || strings.Contains(response.Body.String(), "credential") {
+		t.Fatalf("binding=%d %s", response.Code, response.Body.String())
 	}
 
 	for name, mutate := range map[string]func(*http.Request){
@@ -98,6 +121,62 @@ func TestPrivateProviderManagementReadHandler(t *testing.T) {
 	public.ServeHTTP(response, providerReadRequest(t, "/admin/api/identity-providers?plane=ADMINISTRATION"))
 	if response.Code != http.StatusNotFound {
 		t.Fatalf("public route status=%d", response.Code)
+	}
+}
+
+func TestProviderBindingReadRejectsSubstitution(t *testing.T) {
+	now := time.Date(2026, 9, 7, 14, 0, 0, 0, time.UTC)
+	authority := providermanagement.Authority{Kind: providermanagement.AuthorityManagedLocal,
+		Principal: webaccess.GovernedPrincipal{OrganizationID: "org-001", Subject: "admin-subject",
+			Roles: []webaccess.Role{webaccess.RoleOrganizationAdministrator}, RevocationVersion: 1},
+		ActorAccountID: "admin-account", ExpectedCredentialVersion: 1, ExpectedLifecycleVersion: 1, RequestedAt: now}
+	candidate := providerHandlerCandidate(t, now)
+	valid := providermanagement.BindingState{SchemaVersion: providermanagement.BindingStateSchemaVersion,
+		OrganizationID: "org-001", Plane: identityprofile.PlaneAdministration, ObservedAt: now, BindingVersion: 2,
+		Current: providermanagement.ProviderReference{Source: providermanagement.RouteExternalCandidate,
+			ProviderID: candidate.ProviderID, ProviderVersion: 3, IdentityProfile: identityprofile.IdentityOIDC},
+		Rollback: &providermanagement.RollbackState{ProviderID: providermanagement.InstalledManagedLocalProviderID,
+			ProviderVersion: 1, Source: providermanagement.RouteInstalledBaseline,
+			ExpiresAt: now.Add(5 * time.Minute), Eligible: true}}
+	for name, mutate := range map[string]func(*providermanagement.BindingState){
+		"tenant":   func(state *providermanagement.BindingState) { state.OrganizationID = "org-other" },
+		"plane":    func(state *providermanagement.BindingState) { state.Plane = identityprofile.PlaneUser },
+		"observed": func(state *providermanagement.BindingState) { state.ObservedAt = now.Add(time.Second) },
+		"invalid kind": func(state *providermanagement.BindingState) {
+			state.Current.Source = providermanagement.RouteInstalledBaseline
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			state := valid
+			rollback := *valid.Rollback
+			state.Rollback = &rollback
+			mutate(&state)
+			handler, err := NewProviderManagementHandlerWithBinding(ProviderManagementHandlerConfig{
+				SchemaVersion: ProviderManagementHandlerSchemaVersion, PrivateOrigin: "https://admin.example.test",
+				OrganizationID: "org-001", PrivateOnly: true, MaximumConcurrent: 1},
+				providerReadAuthorityFixture{authority}, providerReaderFixture{candidate},
+				providerBindingReaderFixture{state: state}, func() time.Time { return now })
+			if err != nil {
+				t.Fatal(err)
+			}
+			response := httptest.NewRecorder()
+			handler.ServeHTTP(response, providerReadRequest(t, "/admin/api/identity-provider-binding?plane=ADMINISTRATION"))
+			if response.Code == http.StatusOK || strings.Contains(response.Body.String(), "org-other") {
+				t.Fatalf("unsafe binding output=%d %s", response.Code, response.Body.String())
+			}
+		})
+	}
+	readOnly, err := NewProviderManagementHandler(ProviderManagementHandlerConfig{SchemaVersion: ProviderManagementHandlerSchemaVersion,
+		PrivateOrigin: "https://admin.example.test", OrganizationID: "org-001", PrivateOnly: true, MaximumConcurrent: 1},
+		providerReadAuthorityFixture{authority}, providerReaderFixture{candidate}, func() time.Time { return now })
+	if err != nil {
+		t.Fatal(err)
+	}
+	mux, _ := NewPrivateProviderManagementMux(readOnly)
+	response := httptest.NewRecorder()
+	mux.ServeHTTP(response, providerReadRequest(t, "/admin/api/identity-provider-binding?plane=ADMINISTRATION"))
+	if response.Code != http.StatusNotFound {
+		t.Fatalf("binding route registered without reader: %d", response.Code)
 	}
 }
 

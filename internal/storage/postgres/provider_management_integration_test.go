@@ -67,6 +67,15 @@ func TestPostgresIdentityProviderManagementPersistence(t *testing.T) {
 	if err != nil || baselineRoute.Source != providermanagement.RouteInstalledBaseline || baselineRoute.ProviderID != localmanaged.AdapterName {
 		t.Fatalf("baseline route=%+v error=%v", baselineRoute, err)
 	}
+	bindingReader, err := providermanagement.NewBindingStateService(store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	baselineBinding, err := bindingReader.Read(ctx, authority, identityprofile.PlaneAdministration)
+	if err != nil || baselineBinding.BindingVersion != 0 || baselineBinding.Current.ProviderID != localmanaged.AdapterName ||
+		baselineBinding.Current.ProviderVersion != baselineRoute.ProviderVersion || baselineBinding.Rollback != nil {
+		t.Fatalf("baseline binding=%+v error=%v", baselineBinding, err)
+	}
 
 	create := providerManagementCreateRequest("corporate-oidc", "create-corporate-oidc")
 	configurationDigest, digestErr := providermanagement.ConfigurationDigest(create.Configuration)
@@ -187,6 +196,13 @@ func TestPostgresIdentityProviderManagementPersistence(t *testing.T) {
 	}
 	externalAuthority := federatedProviderAuthority(organizationID, create.ProviderID, externalSession.Subject,
 		externalSessionKey, externalSession.RevocationVersion, enableTime.Add(10*time.Second))
+	externalBinding, err := bindingReader.Read(ctx, externalAuthority, identityprofile.PlaneAdministration)
+	if err != nil || externalBinding.Current.ProviderID != create.ProviderID ||
+		externalBinding.Current.ProviderVersion != enabled.Candidate.Version ||
+		externalBinding.BindingVersion != enabled.Binding.Version || externalBinding.Rollback == nil ||
+		externalBinding.Rollback.ProviderID != localmanaged.AdapterName || !externalBinding.Rollback.Eligible {
+		t.Fatalf("external binding=%+v error=%v", externalBinding, err)
+	}
 	if _, err := service.List(ctx, enableAuthority, identityprofile.PlaneAdministration); !errors.Is(err, providermanagement.ErrForbidden) {
 		t.Fatalf("old local administrator retained list authority after cutover: %v", err)
 	}
@@ -243,6 +259,13 @@ func TestPostgresIdentityProviderManagementPersistence(t *testing.T) {
 		restoredRoute.ProviderID != localmanaged.AdapterName || restoredRoute.BindingVersion != rolledBack.Binding.Version {
 		t.Fatalf("restored route=%+v error=%v", restoredRoute, err)
 	}
+	restoredAuthority := providerManagementAuthority(administrator, rollbackTime.Add(2*time.Second))
+	restoredBinding, err := bindingReader.Read(ctx, restoredAuthority, identityprofile.PlaneAdministration)
+	if err != nil || restoredBinding.Current.ProviderID != localmanaged.AdapterName ||
+		restoredBinding.BindingVersion != rolledBack.Binding.Version || restoredBinding.Rollback == nil ||
+		restoredBinding.Rollback.ProviderID != create.ProviderID || !restoredBinding.Rollback.Eligible {
+		t.Fatalf("restored binding=%+v error=%v", restoredBinding, err)
+	}
 	rollbackAuthority.RequestedAt = rollbackTime.Add(time.Second)
 	if replay, err := service.Rollback(ctx, rollbackAuthority, rollbackRequest); err != nil || !replay.Replayed {
 		t.Fatalf("rollback replay=%+v error=%v", replay, err)
@@ -261,9 +284,17 @@ func TestPostgresIdentityProviderManagementPersistence(t *testing.T) {
 	if route, err := store.ResolveActiveProviderRoute(ctx, organizationID, identityprofile.PlaneAdministration); !errors.Is(err, providermanagement.ErrConflict) || route.ProviderID != "" {
 		t.Fatalf("mismatched installed version returned route=%+v error=%v", route, err)
 	}
+	if state, err := bindingReader.Read(ctx, restoredAuthority, identityprofile.PlaneAdministration); !errors.Is(err, providermanagement.ErrConflict) || state.Current.ProviderID != "" {
+		t.Fatalf("mismatched installed version returned binding=%+v error=%v", state, err)
+	}
 	if _, err := adminDB.ExecContext(ctx, `UPDATE web_identity_provider_bindings SET provider_version=$2
 		WHERE organization_id=$1 AND access_plane='ADMINISTRATION'`, organizationID, rolledBack.Binding.ProviderVersion); err != nil {
 		t.Fatal(err)
+	}
+	expiredStateAuthority := providerManagementAuthority(administrator, rolledBack.Binding.RollbackExpiresAt.Add(time.Second))
+	expiredState, err := bindingReader.Read(ctx, expiredStateAuthority, identityprofile.PlaneAdministration)
+	if err != nil || expiredState.Rollback == nil || expiredState.Rollback.Eligible {
+		t.Fatalf("expired binding=%+v error=%v", expiredState, err)
 	}
 
 	wrongTenant := policyAuthority

@@ -315,8 +315,10 @@ func revokeProviderPlaneSessions(ctx context.Context, tx *sql.Tx, organizationID
 	if plane == identityprofile.PlaneUser {
 		rolePredicate = `NOT (roles_json @> '["organization-admin"]'::jsonb)`
 	}
+	// Session request IDs are tenant-unique. A cutover revokes many sessions,
+	// so bind the operation ID to each existing session digest (no new secret).
 	_, err = tx.ExecContext(ctx, `UPDATE web_sessions SET state='REVOKED',revoked_at=$1,version=version+1,
-		revocation_version=revocation_version+1,last_request_id=$2,last_request_digest=$3,updated_at=$1
+		revocation_version=revocation_version+1,last_request_id='cutover:'||$2||':'||digest_value,last_request_digest=$3,updated_at=$1
 		WHERE organization_id=$4 AND provider_id=$5 AND state='ACTIVE' AND `+rolePredicate,
 		at, requestID, digest, organizationID, providerID)
 	return err

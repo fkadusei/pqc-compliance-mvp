@@ -1,5 +1,17 @@
 # PQCScan operator guide
 
+The provider lab now covers USER enablement and rollback (ADR 0180), revokes a representative user session and keeps its administrator session active. Manual mode leaves a TESTED candidate for inspection; use the User dashboard access plane. Live ADMIN federation handoff is not supplied by this lab. Policy approval/custody sources and released private listeners remain required before production.
+
+The dedicated [provider-testing lab](../LOCAL_PROVIDER_TEST_LAB.md) creates and removes its own loopback PostgreSQL container and does not source `.env`. `--manual` keeps the already-verified UI available for 15 minutes; Ctrl-C stops it. Use its fixture accounts only. The normal local-web launcher and database are unchanged. Production CA/custody, customer IdPs and live HA/outage evidence remain separate.
+
+Apply migration 070 before composing the evaluation Test Provider handler. Its constructor accepts loopback HTTPS only and uses bounded in-memory custody; restart loses pending authentication material and requires a new test. Never reopen a durable claim. Redact callback query strings and request bodies at any proxy/access-log layer; browser history clearing does not redact upstream logs. The existing manual launcher remains unchanged pending full-flow composition.
+
+Migration 069 adds forced-RLS provider-test attempt metadata. Apply migrations before deploying consumers. A claim survives process reconstruction and cannot be reopened after interruption. Admission closes at 64 pending or 4096 retained attempts per tenant; governed retention remains required before production. Do not grant application DELETE/TRUNCATE to bypass limits. No new listener is deployed by this checkpoint.
+
+The single-subject verifier in ADR 0176 requires no migration or service restart. It adds no listener or live provider configuration. Production use remains blocked on exact trust/custody resolution, private callback coordination, durable exclusive claiming, retained qualification evidence and approved deployment. Existing manual UI behavior is unchanged.
+
+The [provider UI preview](../PROVIDER_ADMIN_UI.md) uses port 5176 for synthetic data and port 5177 for isolated browser tests. Create Candidate changes only fixture memory. Migration 068 may show safe `QUARANTINED` counts through database operations but runtime APIs hide those records; never select/log their reference fields. Do not deploy the private bundle through the ordinary dashboard; matched private composition remains B3D3 work.
+
 Migration 065 now supports the reviewed historical rollback data shape without resetting database history. See [database upgrade guidance](../admin/DATABASE_OPERATIONS.md) and ADR 0172. Existing successful migration checksums are retained; unexpected mismatches still require investigation. This does not enable provider write routes.
 
 Provider write handlers are built as an isolated no-listener composition; they are not enabled in the existing manual dashboard. See the [workflow and operating limits](../PROVIDER_BROWSER_WORKFLOW.md). Migrations 066/067 add digest-only confirmations and bounded safe receipts. Production requires approved source adapters, retention, private listener/gateway and rate/deadline qualification. Forwarded identity is rejected; there is no evaluation fallback.

@@ -1,5 +1,13 @@
 # Database operations
 
+The combined provider-browser lab in ADR 0179 uses a fresh database owned by its launcher. It applies existing migrations, verifies normalized tests/completion receipts and checks canaries, then removes the disposable container. It does not reset the regular development database. See [the lab guide](../LOCAL_PROVIDER_TEST_LAB.md).
+
+Migration 070 adds provider-test completion time and an algorithm-labelled digest of the original verified proof. It stores no raw code/token/intent. Completion is immutable and a deferred constraint requires the matching normalized test plus consumed browser confirmation receipt in the same transaction. Partial completion is rejected. Existing proof authentication time/expiry do not extend during save retries.
+
+Migration 069 adds `web_provider_test_attempts` with session/command/state digests, exact candidate identity, five-minute expiry and one-use claim timestamp. It stores no login code, verifier, cookie, token or proof body. Application permissions allow only SELECT/INSERT and claim-column UPDATE; forced RLS applies. Claims and immutable binding fields cannot reopen/change. Production retention remains a governed follow-up.
+
+Migration 068 classifies legacy provider trust/custody values through generated `reference_status`. To inventory quarantine, select only organization ID, provider ID and `reference_status`; never select, export or log the reference columns. Runtime APIs hide `QUARANTINED`, and the NOT VALID constraint blocks new/updated quarantine. Before production constraint validation, use an approved backup-protected retirement/re-registration runbook; do not rewrite an immutable candidate configuration or its digest in place.
+
 Migration 065 has one reviewed upgrade amendment for existing external rollback targets. [ADR 0172](../adr/0172-provider-migration-065-backfill.md) pins the exact original/amended checksums: successful historical installations retain their recorded checksum, while pre-065 databases execute the corrected backfill. Do not edit migration history or reset a database to bypass a checksum error. The regression creates and removes a separate disposable database and therefore needs local test `CREATEDB` permission; ordinary application credentials do not.
 
 - **Audience:** database administrators, platform operators, installers, and developers

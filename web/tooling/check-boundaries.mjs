@@ -2,7 +2,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 
 const root = resolve(import.meta.dirname, "..");
-const sourceRoots = [join(root, "apps"), join(root, "packages"), join(root, "e2e"), join(root, "playwright.config.ts")];
+const sourceRoots = [join(root, "apps"), join(root, "packages"), join(root, "e2e"), join(root, "playwright.config.ts"), join(root, "playwright.admin.config.ts")];
 const sourceExtensions = new Set([".ts", ".tsx", ".css", ".html"]);
 const forbidden = [
   ["dangerouslySetInnerHTML", /dangerouslySetInnerHTML/u],
@@ -19,6 +19,7 @@ for (const file of walk(sourceRoots)) {
   if (!sourceExtensions.has(extension(file))) continue;
   const text = readFileSync(file, "utf8");
   const name = relative(root, file);
+  if ((name.startsWith("apps/dashboard/") || name.startsWith("packages/")) && !name.includes(".test.") && /provider-admin|\/admin\/api\/identity-providers/u.test(text)) failures.push(`${name}: public/shared bundle imports private provider administration`);
   if (text.length > 100_000) failures.push(`${name}: source file exceeds 100 KB`);
   if (name.includes(".test.") || name.includes(".spec.")) continue;
   for (const [label, pattern] of forbidden) {

@@ -1,5 +1,15 @@
 # High-Level Design
 
+ADR 0180 completes the baseline provider UI: explicit create/test/enable/rollback with current server snapshots and B3D2 confirmations. User-plane transitions reload state; administrator-plane success or lost access clears metadata and requires approved sign-in. The disposable Chrome/PostgreSQL lab qualifies user-plane transitions without locking out its administrator. Live federation, production custody/listeners and approval acquisition remain separate.
+
+ADRs 0178/0179 connect and locally qualify the evaluation Test Provider coordinator, private React UI, OIDC protocol adapter, Strict-cookie callback bridge and atomic PostgreSQL handoff. The browser signs in as a real managed-local administrator before testing a controlled IdP identity. Claims permit one exchange; save retry and exact replay do not repeat authentication. A disposable manual lab is available; Enable/Rollback UI and production qualification remain next.
+
+ADR 0177 adds durable private provider-test admission and exclusive callback claims under current session/group/custody/policy governance. Only digests and candidate metadata persist. The transaction commits a claim before provider exchange; a claim is never proof of success. Callback transport, intent custody and verified completion handoff remain unfinished. The maintained production architecture page continues to be updated; only numbered snapshots are frozen.
+
+ADR 0176 connects one verified external identity to an inactive provider candidate's test proof. The private coordinator remains responsible for current administrator authority, exact configured trust/custody and exclusive ceremony ownership. Browser start/callback and durable handoff remain next. Numbered architecture HTML snapshots are frozen by user direction; consult STATUS.md and the maintained production architecture page for subsequent progress.
+
+ADR 0174 adds a separate private provider-administration frontend. List/detail, exact binding state and guarded Create Candidate review/confirmation are built; Test/Enable/Rollback and private live composition remain. ADR 0175 narrows provider trust/custody references and quarantines legacy non-reference rows. The public dashboard imports no private provider routes. See [Current Architecture V140](CURRENT_ARCHITECTURE_V140.html).
+
 For governing invariants and synchronized state, start with the [Project Charter](PROJECT_CHARTER.md), [Current Status](STATUS.md), [Production Identity and Privileged Access](PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md), [Cryptographic Agility](CRYPTO_AGILITY.md), and [Traceability](TRACEABILITY.md). Open [Current Architecture V136](CURRENT_ARCHITECTURE_V136.html), [Administration Architecture](ADMINISTRATION_ARCHITECTURE.md), [Administration UX Task Catalog](ADMIN_UX_TASK_CATALOG.md), [Local Identity Operations](LOCAL_IDENTITY_OPERATIONS.md), [Detailed Frontend Architecture](PQCSCAN_FRONTEND_ARCHITECTURE.html), or [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html). V3 through V135 remain historical snapshots.
 
 ## Purpose and scope

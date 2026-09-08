@@ -196,13 +196,14 @@ var currentCatalog = Catalog{SchemaVersion: SchemaVersion, UseCases: []UseCase{
 		UnknownBehavior: "fail-closed", Fallback: "none",
 	},
 	{
-		ID: "secure-randomness", Purpose: "Unpredictable identifiers, capabilities, jitter, development keys, and idempotency material",
-		Owner: "control-plane, worker, and controller runtime", Authority: AuthorityPlatform, Selection: SelectionPlatform,
+		ID: "secure-randomness", Purpose: "Unpredictable identifiers, capabilities, jitter, development keys, and browser/server idempotency material",
+		Owner: "control-plane, worker, controller, and private frontend runtime", Authority: AuthorityPlatform, Selection: SelectionPlatform,
 		ProfileVersion: "os-csprng-v1", SchemaBinding: "fixed-size bounded random values", ReplacementBoundary: "reviewed entropy-source seams per owning package",
 		MigrationPlan: "introduce injected approved entropy providers where deterministic qualification or platform policy requires them; never fall back to non-cryptographic randomness",
-		Algorithms:    []Algorithm{{ID: "OS-CSPRNG", State: StatePlatformRequired, Standard: "Go crypto/rand platform contract", Role: "entropy source"}},
+		Algorithms:    []Algorithm{{ID: "OS-CSPRNG", State: StatePlatformRequired, Standard: "Go crypto/rand and browser Web Crypto platform contracts", Role: "entropy source"}},
 		SourceFiles: []string{"cmd/pqcscan-controller/main.go", "cmd/pqcscan-worker/main.go", "internal/controlplane/server.go",
 			"internal/storage/postgres/collector_runs.go", "internal/storage/postgres/store.go"},
+		OperationalSources: []string{"web/apps/provider-admin/src/api.ts"},
 		CryptoImports:   randomImports,
 		UnknownBehavior: "fail-closed", Fallback: "none",
 	},
@@ -475,8 +476,16 @@ func filepathUnsafe(path string) bool {
 }
 
 func operationalSourceUnsafe(path string) bool {
-	return path == "" || strings.HasPrefix(path, "/") || strings.Contains(path, "\\") || strings.Contains(path, "..") ||
-		!strings.HasPrefix(path, "scripts/") || !strings.HasSuffix(path, ".sh")
+	if path == "" || strings.HasPrefix(path, "/") || strings.Contains(path, "\\") || strings.Contains(path, "..") {
+		return true
+	}
+	if strings.HasPrefix(path, "scripts/") {
+		return !strings.HasSuffix(path, ".sh")
+	}
+	if strings.HasPrefix(path, "web/apps/") && strings.Contains(path, "/src/") {
+		return !strings.HasSuffix(path, ".ts") && !strings.HasSuffix(path, ".tsx")
+	}
+	return true
 }
 
 func isCryptographicImport(path string) bool {
