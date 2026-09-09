@@ -12,6 +12,8 @@ This removes a production-qualification blocker but is not production qualificat
 
 Final gates passed against the completed dependency set: `make test-directory-identity`; repeated real `./scripts/test-local-openldap.sh`; `make test-governance`; complete uncached `make test-local` including 52 frontend tests, builds, Storybook and zero npm production vulnerabilities; Windows AMD64/ARM64 `make test-platform-builds`; official `govulncheck -show verbose ./...`; `go vet ./...`; `go mod tidy -diff`; `make build`; and `git diff --check`. No PostgreSQL migration/schema, cloud provider, workload identity, signing custody, container deployment or production qualification changed, so those opt-in/live gates were not run.
 
+The first GitHub test job failed before compilation because Ubuntu did not provide `rg`. The audit was corrected to prefer `rg` while retaining a bounded portable `grep` fallback; both branches pass locally, including an explicit reduced-`PATH` fallback run. This was a test-harness portability defect, not an NTLM/MD4 or LDAP-runtime failure. Independent CI was rerun on the corrected commit.
+
 ## PQC-043C2C provider-routed LDAP login/session foundation — 2026-09-09
 
 ADR 0185 adds an executable LDAP login/session foundation for separate user and private-administration planes. This is **built and locally qualified for evaluation**, not a released listener or production-qualified identity service.

@@ -5,12 +5,26 @@ script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 repository_root="$(cd -- "$script_dir/.." && pwd -P)"
 cd "$repository_root"
 
-for command_name in go rg; do
+for command_name in go; do
   if ! command -v "$command_name" >/dev/null 2>&1; then
     echo "error: required command is unavailable: $command_name" >&2
     exit 1
   fi
 done
+
+if command -v rg >/dev/null 2>&1; then
+  search_lines() { rg -n "$1" "${@:2}"; }
+  search_fixed_lines() { rg -n --fixed-strings "$1" "${@:2}"; }
+  search_go_sources() { rg -n "$1" --glob '*.go' --glob '!**/*_test.go' cmd internal deploy; }
+  list_go_importers() { rg -l "$1" --glob '*.go' cmd internal deploy; }
+  search_symbols() { rg -i "$1" "$2"; }
+else
+  search_lines() { grep -nE "$1" "${@:2}"; }
+  search_fixed_lines() { grep -nF "$1" "${@:2}"; }
+  search_go_sources() { grep -R -nE --include='*.go' --exclude='*_test.go' "$1" cmd internal deploy; }
+  list_go_importers() { grep -R -lE --include='*.go' "$1" cmd internal deploy; }
+  search_symbols() { grep -iE "$1" "$2"; }
+fi
 
 go_tool_directory="$(go env GOTOOLDIR)"
 if [[ -x "$go_tool_directory/nm" ]]; then
@@ -41,7 +55,7 @@ readonly forbidden_symbols='(^|[./])(md4|ntlm|ntlmssp|gssapi)([./]|$)|DigestMD5|
 package_list="$work_directory/packages.txt"
 source_hits="$work_directory/source-hits.txt"
 
-if rg -n 'github\.com/go-ldap/ldap/v3|github\.com/Azure/go-ntlmssp' go.mod go.sum >"$source_hits"; then
+if search_lines 'github\.com/go-ldap/ldap/v3|github\.com/Azure/go-ntlmssp' go.mod go.sum >"$source_hits"; then
   echo "error: forbidden LDAP compatibility module remains in the committed module manifests" >&2
   exit 1
 fi
@@ -49,20 +63,20 @@ fi
 GOCACHE="${GOCACHE:-$repository_root/.cache/go-build}" go list -deps -f '{{.ImportPath}}' \
   ./internal/identityprovider/directory ./internal/directorytestflow ./internal/directorylogin >"$package_list"
 for package_name in "${forbidden_packages[@]}"; do
-  if rg -n --fixed-strings "$package_name" "$package_list" >"$source_hits"; then
+  if search_fixed_lines "$package_name" "$package_list" >"$source_hits"; then
     echo "error: forbidden LDAP compatibility package remains in the dependency graph" >&2
     exit 1
   fi
 done
 
-if rg -n \
+if search_go_sources \
   'github\.com/go-ldap/ldap/v3|github\.com/Azure/go-ntlmssp|golang\.org/x/crypto/md4|\.NTLMBind|\.NTLMUnauthenticatedBind|\.NTLMBindWithHash|\.NTLMChallengeBind|\.GSSAPIBind|\.UnauthenticatedBind|\.DigestMD5Bind|\.MD5Bind' \
-  --glob '*.go' --glob '!**/*_test.go' cmd internal deploy >"$source_hits"; then
+  >"$source_hits"; then
   echo "error: forbidden directory authentication source path is present" >&2
   exit 1
 fi
 
-for importer in $(rg -l '"github\.com/example/pqcscan/internal/thirdparty/go-ldap-v3"' --glob '*.go' cmd internal deploy); do
+for importer in $(list_go_importers '"github\.com/example/pqcscan/internal/thirdparty/go-ldap-v3"'); do
   case "$importer" in
     internal/identityprovider/directory/ldap_transport.go|internal/identityprovider/directory/ldap_transport_test.go) ;;
     *)
@@ -88,7 +102,7 @@ for target in linux/amd64 linux/arm64 windows/amd64 windows/arm64; do
     echo "error: could not inspect directory authentication symbols for $target" >&2
     exit 1
   fi
-  if rg -i "$forbidden_symbols" "$symbol_list" >"$source_hits"; then
+  if search_symbols "$forbidden_symbols" "$symbol_list" >"$source_hits"; then
     echo "error: forbidden directory authentication symbol is linked in $target" >&2
     exit 1
   fi
