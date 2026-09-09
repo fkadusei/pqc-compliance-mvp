@@ -2,7 +2,7 @@
 
 ## Status
 
-Built and locally exercised for LDAP inactive-candidate creation/read through the shared private administration workflow. LDAP credential testing and enablement remain unavailable. Active Directory is visible but disabled pending its adapter qualification.
+Built and locally exercised for LDAP inactive-candidate creation/read through the shared private administration workflow. This ADR itself added no credential test or enablement. ADR 0184 subsequently adds the separate memory-only test while keeping enablement unavailable. Active Directory is visible but disabled pending its adapter qualification.
 
 ## Context
 

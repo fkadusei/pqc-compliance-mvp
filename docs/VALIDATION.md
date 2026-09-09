@@ -1,5 +1,20 @@
 # Validation Record
 
+## PQC-043C2C private LDAP candidate test — 2026-09-08
+
+ADR 0184 and migrations 073/074 implement and harden the memory-only private LDAP candidate-test path. This is **built and locally qualified** against a controlled disposable OpenLDAP profile; it is not a deployable login route or production qualification.
+
+- Passed: strict form/parser/handler tests for exact seven-field URL encoding, 4 KiB body, 1,024-byte password, canonical versions, duplicate/unknown/malformed field denial, private TLS/Host/Origin/Fetch Metadata/session/CSRF/confirmation requirements, server-derived peer correlation, generic errors and no credential response.
+- Passed: coordinator tests for exact candidate-to-authenticator binding, stable subject/group UUIDs, configured-group membership, password destruction, wrong credential/group closure, session-bound save retry and exactly one authentication when the first proof save is unavailable.
+- Passed: migrations 073/074 schema checks and disposable PostgreSQL lifecycle. One claim commits before provider use; application INSERT cannot populate completion columns; a deferred exact-confirmation/audit guard closes forged claims; generic TEST bypass and repeated claim fail; LDAP proof/candidate transition/attempt completion/confirmation receipt/audit commit together; exact committed-result retry preserves the original proof digest; activation remains denied; application RLS hides attempts; persisted JSON contains no login, password, raw peer address, cookie, session body, confirmation body or directory response.
+- Migration integrity: the first locally applied migration-073 checksum is `sha256:4977fdf3e16e6e93cd07be69a01ebf685fa5b8f404945fb9d73c6a35ca0869dc`; a temporary mistaken split was corrected before commit and the database ledger again reports current with the exact file checksum.
+- Passed: digest-pinned internal-only OpenLDAP gate over real LDAPS/StartTLS. The new coordinator test performs a real user bind, verifies the configured stable group and emits only the minimized proof; existing credential, injection, duplicate, overflow, trust/name, service-custody, downgrade and outage denials remain green.
+- Passed: 52 frontend unit/component/contract tests with one opt-in test skipped, generated-contract checks, boundaries, TypeScript, dashboard/admin builds, and installed-Chrome provider-admin preview. The password input clears immediately, the fixture makes no network write, TESTED remains inactive and activation is visibly disabled.
+- Crypto agility: new product-controlled `directory-source-sha3-384-v1` is registered with a bounded successor/retirement plan. No tenant/target algorithm selection or fallback was added.
+- Security review corrections before completion: migration 074 narrows claim INSERT columns and adds deferred confirmation/audit enforcement; committed-result retries retain the original proof digest instead of refreshing it; generic TEST and activation bypasses are closed; and the one-time browser fields disable autocomplete, spelling and capitalization hints.
+- Passed final gates: `make test-governance`, `make test-directory-identity`, `make test-openldap-directory`, `make postgres-migrate`, the updated `make postgres-test` including the new lifecycle, `make test-local`, `make test-platform-builds`, `make build`, repository-local-cache `go vet ./...`, `go mod tidy -diff`, `git diff --check`, full npm audit with zero vulnerabilities, and the installed-Chrome admin browser test.
+- Not run or claimed: deployable LDAP login/session routing, production trust/service-custody/admission sources, packaged private/public listeners, HA/rotation/customer evidence, Active Directory, Samba or Windows Server AD DS.
+
 ## PQC-043C2C private LDAP candidate configuration — 2026-09-08
 
 ADR 0183 and migrations 071/072 add LDAP as a real inactive provider-candidate option across the private React UI, generated OpenAPI contract, strict browser/domain validation and forced-RLS PostgreSQL workflow. This is **built and locally exercised configuration**, not a directory credential test, login route or production qualification.
@@ -14,7 +29,7 @@ ADR 0183 and migrations 071/072 add LDAP as a real inactive provider-candidate o
 - No cryptographic profile changed. Existing SHA3-384 configuration identity and `directory-tls-server-auth-v1` references remain authoritative; no password/certificate/key body, raw directory response or algorithm selector was added.
 - Dependency review found two npm high-severity rows for one build-only `js-yaml` CPU-exhaustion advisory through Redocly/OpenAPI generation. Root direct/override pinning now forces `js-yaml` 4.3.2; `npm ls` proves Redocly uses the deduplicated patched version and the complete as well as production-only audits report zero vulnerabilities.
 - Passed final local gates: `make test-local`, `make test-platform-builds`, `make test-governance`, `make build`, repository-local-cache `go vet ./...`, `go mod tidy -diff`, and `git diff --check`. The complete frontend audit reports zero vulnerabilities.
-- Not run or claimed yet: live LDAP credential testing through the browser/BFF, TESTED transition, LDAP enablement/login, production trust/custody adapters, Active Directory, Samba/Windows or customer qualification. Next labeled slice: **PQC-043C2C — private memory-only LDAP credential test and minimized proof/audit**.
+- At this checkpoint, live LDAP credential testing through the browser/BFF, TESTED transition, LDAP enablement/login, production trust/custody adapters, Active Directory, Samba/Windows and customer qualification were not claimed. ADR 0184 records the later test/proof slice; login/enablement and the remaining provider qualifications stay open.
 
 ## PQC-043C2C generic LDAP wire adapter and OpenLDAP gate — 2026-09-08
 

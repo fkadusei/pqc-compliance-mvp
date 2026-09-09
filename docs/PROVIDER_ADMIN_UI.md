@@ -1,6 +1,6 @@
 # Provider administration UI — B3D3 baseline built
 
-Create/test/enable/rollback controls are built (ADRs 0179/0180). Use the [provider-testing lab](LOCAL_PROVIDER_TEST_LAB.md), select **User dashboard**, and exercise explicit activation/rollback while the administrator remains signed in. The synthetic preview performs no authentication changes. **Next: PQC-043C2C — LDAP and Active Directory provider foundation.** Production custody, approval acquisition and live federation qualification remain separate.
+Create/test/enable/rollback controls are built for the federated evaluation path (ADRs 0179/0180). ADRs 0183/0184 add LDAP candidate creation plus a separate one-use credential-test form. The synthetic preview simulates its DRAFT-to-TESTED UI transition without network access; the disposable OpenLDAP gate verifies the real encrypted bind/proof path. LDAP remains inactive because its login/session route is not built. **Next: PQC-043C2C — provider-route-resolved LDAP login/session foundation.** Production custody, listeners and live qualification remain separate.
 
 Latest checkpoint (ADR 0178): Test Provider now has a start control/client, private evaluation callback handler/coordinator and PostgreSQL completion handoff. The synthetic preview keeps Test Provider disabled; no fictional proof is generated. Existing local-web startup does not compose these components yet. The next labeled slice is **PQC-043C2B3D3 — Authenticated local composition and full-flow qualification**.
 
@@ -16,7 +16,7 @@ The ordinary dashboard does not import this workspace or its private API paths. 
 
 ## Manual preview
 
-Open **http://127.0.0.1:5176/** while the local preview is running. If it is stopped, run `npm run dev:admin` from `web` using the configured Node 24 environment.
+Open **http://127.0.0.1:5176/** while the local preview is running. If it is stopped, run `npm run dev:admin` from `web` using the configured Node 24 environment. Select **Corporate LDAP**, enter any nonempty synthetic username/password and choose **Test LDAP connection**. The fixture changes only in memory, makes no POST request and does not contact LDAP. Use `make test-openldap-directory` for the real encrypted adapter/coordinator gate.
 
 No login or activation credential is needed for this **synthetic preview**. It creates no accounts, issues no authorization and performs no configuration writes. Example identifiers, URLs and digests are demonstration data, not production configuration instructions.
 

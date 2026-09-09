@@ -268,6 +268,32 @@ func (candidate Candidate) DefensiveCopy() Candidate {
 	return candidate
 }
 
+// DirectoryProviderConfiguration projects one validated LDAP candidate into
+// the exact provider-neutral directory contract. No credential body is
+// resolved here; only the governed custody reference crosses this boundary.
+func DirectoryProviderConfiguration(candidate Candidate) (directoryidentity.Configuration, error) {
+	if ValidateCandidate(candidate) != nil || candidate.Configuration.IdentityProfile != identityprofile.IdentityLDAP || candidate.Configuration.Directory == nil {
+		return directoryidentity.Configuration{}, ErrInvalidContract
+	}
+	settings := candidate.Configuration.Directory
+	configuration := directoryidentity.Configuration{
+		SchemaVersion: directoryidentity.SchemaVersion, OrganizationID: candidate.OrganizationID,
+		ProviderID: candidate.ProviderID, ConfigurationVersion: candidate.Version,
+		Profile: candidate.Configuration.IdentityProfile, Plane: candidate.Plane, Kind: directoryidentity.KindLDAP,
+		Endpoint: settings.Endpoint, Transport: settings.Transport, TLSProfile: settings.TLSProfile,
+		ServerName: settings.ServerName, TrustReference: candidate.Configuration.PublicTrustReference,
+		ServiceCredentialReference: candidate.Configuration.CredentialReference, BaseDN: settings.BaseDN,
+		LoginAttribute: settings.LoginAttribute, UserObjectClass: settings.UserObjectClass,
+		StableIDAttribute: settings.StableIDAttribute, StableIDKind: settings.StableIDKind,
+		GroupStrategy: settings.GroupStrategy, MaximumGroups: settings.MaximumGroups,
+		OperationTimeoutSeconds: settings.OperationTimeoutSeconds,
+	}
+	if directoryidentity.ValidateConfiguration(configuration) != nil {
+		return directoryidentity.Configuration{}, ErrInvalidContract
+	}
+	return configuration, nil
+}
+
 type CreateRequest struct {
 	SchemaVersion string                      `json:"schema_version"`
 	RequestID     string                      `json:"request_id"`
@@ -297,23 +323,25 @@ func ParseCreateRequest(body []byte) (CreateRequest, error) {
 }
 
 type TestProof struct {
-	SchemaVersion       string                                 `json:"schema_version"`
-	TestID              string                                 `json:"test_id"`
-	OrganizationID      string                                 `json:"organization_id"`
-	ProviderID          string                                 `json:"provider_id"`
-	ProviderVersion     uint64                                 `json:"provider_version"`
-	ConfigurationDigest string                                 `json:"configuration_digest"`
-	Plane               identityprofile.AccessPlane            `json:"access_plane"`
-	IdentityProfile     identityprofile.PrimaryIdentityProfile `json:"identity_profile"`
-	Issuer              string                                 `json:"issuer"`
-	Subject             string                                 `json:"subject"`
-	ExternalGroupID     string                                 `json:"external_group_id"`
-	ACR                 string                                 `json:"acr"`
-	AMR                 []string                               `json:"amr"`
-	Strength            webaccess.AuthenticationStrength       `json:"authentication_strength"`
-	AuthenticatedAt     time.Time                              `json:"authenticated_at"`
-	TestedAt            time.Time                              `json:"tested_at"`
-	ExpiresAt           time.Time                              `json:"expires_at"`
+	SchemaVersion         string                                 `json:"schema_version"`
+	TestID                string                                 `json:"test_id"`
+	OrganizationID        string                                 `json:"organization_id"`
+	ProviderID            string                                 `json:"provider_id"`
+	ProviderVersion       uint64                                 `json:"provider_version"`
+	ConfigurationDigest   string                                 `json:"configuration_digest"`
+	Plane                 identityprofile.AccessPlane            `json:"access_plane"`
+	IdentityProfile       identityprofile.PrimaryIdentityProfile `json:"identity_profile"`
+	Issuer                string                                 `json:"issuer,omitempty"`
+	Subject               string                                 `json:"subject"`
+	ExternalGroupID       string                                 `json:"external_group_id"`
+	ACR                   string                                 `json:"acr,omitempty"`
+	AMR                   []string                               `json:"amr"`
+	DirectoryStableIDKind directoryidentity.StableIDKind         `json:"directory_stable_id_kind,omitempty"`
+	DirectoryGroupIDKind  directoryidentity.StableIDKind         `json:"directory_group_id_kind,omitempty"`
+	Strength              webaccess.AuthenticationStrength       `json:"authentication_strength"`
+	AuthenticatedAt       time.Time                              `json:"authenticated_at"`
+	TestedAt              time.Time                              `json:"tested_at"`
+	ExpiresAt             time.Time                              `json:"expires_at"`
 }
 
 func ValidateTestProof(proof TestProof) error {
@@ -322,13 +350,25 @@ func ValidateTestProof(proof TestProof) error {
 		webaccess.ValidateOrganizationID(proof.OrganizationID) != nil || !identifierPattern.MatchString(proof.ProviderID) ||
 		proof.ProviderVersion == 0 || digestErr != nil || algorithm != contentdigest.SHA3_384 ||
 		(proof.Plane != identityprofile.PlaneAdministration && proof.Plane != identityprofile.PlaneUser) ||
-		!isFederatedProfile(proof.IdentityProfile) || !validHTTPSURL(proof.Issuer) || !validSubject(proof.Subject) ||
-		!boundedText(proof.ExternalGroupID, 1, 512) || !boundedText(proof.ACR, 1, 256) ||
-		!canonicalStrings(proof.AMR, 1, MaximumAMR, 128) ||
+		!boundedText(proof.ExternalGroupID, 1, 512) || !canonicalStrings(proof.AMR, 1, MaximumAMR, 128) ||
 		(proof.Strength != webaccess.StrengthAAL1 && proof.Strength != webaccess.StrengthAAL2 && proof.Strength != webaccess.StrengthAAL3) ||
 		!canonicalTime(proof.AuthenticatedAt) || !canonicalTime(proof.TestedAt) || !canonicalTime(proof.ExpiresAt) ||
 		proof.AuthenticatedAt.After(proof.TestedAt) || !proof.ExpiresAt.After(proof.TestedAt) ||
 		proof.ExpiresAt.Sub(proof.TestedAt) > MaximumTestProofAge {
+		return ErrInvalidContract
+	}
+	if isFederatedProfile(proof.IdentityProfile) {
+		if !validHTTPSURL(proof.Issuer) || !validSubject(proof.Subject) || !boundedText(proof.ACR, 1, 256) ||
+			proof.DirectoryStableIDKind != "" || proof.DirectoryGroupIDKind != "" {
+			return ErrInvalidContract
+		}
+		return nil
+	}
+	if proof.IdentityProfile != identityprofile.IdentityLDAP || proof.Issuer != "" || proof.ACR != "" ||
+		proof.Strength != webaccess.StrengthAAL1 || len(proof.AMR) != 1 || proof.AMR[0] != "pwd" ||
+		proof.DirectoryStableIDKind != directoryidentity.StableEntryUUID || proof.DirectoryGroupIDKind != directoryidentity.StableEntryUUID ||
+		directoryidentity.ValidateStableIdentifier(proof.DirectoryStableIDKind, proof.Subject) != nil ||
+		directoryidentity.ValidateStableIdentifier(proof.DirectoryGroupIDKind, proof.ExternalGroupID) != nil {
 		return ErrInvalidContract
 	}
 	return nil
@@ -762,13 +802,21 @@ func createdResultMatches(result Result, authority Authority, request CreateRequ
 }
 
 func proofMatchesCandidate(proof TestProof, candidate Candidate, request TestRequest, requestedAt time.Time) bool {
-	return ValidateTestProof(proof) == nil && proof.TestID == request.TestID && proof.OrganizationID == candidate.OrganizationID &&
-		proof.ProviderID == candidate.ProviderID && proof.ProviderVersion == candidate.Version &&
-		proof.ConfigurationDigest == candidate.ConfigurationDigest && proof.Plane == candidate.Plane &&
-		proof.IdentityProfile == candidate.Configuration.IdentityProfile && proof.Issuer == candidate.Configuration.AuthorityURL &&
-		proof.ExternalGroupID == candidate.Configuration.ExternalGroupID && proof.ACR == candidate.Configuration.RequiredACR &&
+	if ValidateTestProof(proof) != nil || proof.TestID != request.TestID || proof.OrganizationID != candidate.OrganizationID ||
+		proof.ProviderID != candidate.ProviderID || proof.ProviderVersion != candidate.Version ||
+		proof.ConfigurationDigest != candidate.ConfigurationDigest || proof.Plane != candidate.Plane ||
+		proof.IdentityProfile != candidate.Configuration.IdentityProfile || proof.ExternalGroupID != candidate.Configuration.ExternalGroupID ||
+		proof.TestedAt != requestedAt || proof.AuthenticatedAt.After(requestedAt) {
+		return false
+	}
+	if candidate.Configuration.IdentityProfile == identityprofile.IdentityLDAP {
+		return candidate.Configuration.Directory != nil && proof.Issuer == "" && proof.ACR == "" && proof.Strength == webaccess.StrengthAAL1 &&
+			len(proof.AMR) == 1 && proof.AMR[0] == "pwd" && proof.DirectoryStableIDKind == directoryidentity.StableIDKind(candidate.Configuration.Directory.StableIDKind) &&
+			proof.DirectoryGroupIDKind == directoryidentity.StableEntryUUID && requestedAt.Sub(proof.AuthenticatedAt) <= MaximumTestProofAge
+	}
+	return proof.Issuer == candidate.Configuration.AuthorityURL && proof.ACR == candidate.Configuration.RequiredACR &&
 		containsAll(proof.AMR, candidate.Configuration.RequiredAMR) && proof.Strength == expectedStrength(candidate.Configuration.Assurance) &&
-		proof.TestedAt == requestedAt && requestedAt.Sub(proof.AuthenticatedAt) <= time.Duration(candidate.Configuration.MaximumAuthAgeSecs)*time.Second
+		requestedAt.Sub(proof.AuthenticatedAt) <= time.Duration(candidate.Configuration.MaximumAuthAgeSecs)*time.Second
 }
 
 // ValidateTestProofAgainstCandidate exposes the exact persistence boundary

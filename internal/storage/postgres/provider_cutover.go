@@ -44,6 +44,12 @@ func (s *Store) EnableCandidate(ctx context.Context, authority providermanagemen
 			candidate.LatestTestID != request.TestID {
 			return providermanagement.ErrConflict
 		}
+		// A successful LDAP candidate test does not imply that a deployable
+		// login/session route exists. Keep it inactive until that separately
+		// qualified runtime capability is introduced.
+		if candidate.Configuration.IdentityProfile == identityprofile.IdentityLDAP {
+			return providermanagement.ErrConflict
+		}
 		var testExpires time.Time
 		if err := tx.QueryRowContext(ctx, `SELECT expires_at FROM web_identity_provider_tests
 			WHERE organization_id=$1 AND provider_id=$2 AND test_id=$3`, candidate.OrganizationID,

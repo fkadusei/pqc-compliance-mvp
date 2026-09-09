@@ -15,7 +15,8 @@ export function ProviderTransitionControls({ candidate, binding, repository, onC
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1000); return () => { clearInterval(timer); request.current?.abort(); pending.current?.cancel(); }; }, []);
   const enabled = repository.prepareTransition !== undefined;
-  const canEnable = candidate.state === "TESTED" && candidate.latest_test_id !== undefined && binding.current.provider_id !== candidate.provider_id;
+  const activationAvailable = candidate.configuration.identity_profile !== "ldap_v1";
+  const canEnable = activationAvailable && candidate.state === "TESTED" && candidate.latest_test_id !== undefined && binding.current.provider_id !== candidate.provider_id;
   const canRollback = candidate.state === "ACTIVE" && binding.current.provider_id === candidate.provider_id && binding.rollback?.eligible === true && Date.parse(binding.rollback.expires_at) > now;
   const expired = prepared !== null && Date.parse(prepared.expiresAt) <= now;
   function discard() { pending.current?.cancel(); pending.current = null; setPrepared(null); setAction(null); setError(""); }
@@ -47,6 +48,7 @@ export function ProviderTransitionControls({ candidate, binding, repository, onC
   return <section className={styles.next} aria-label="Provider activation and rollback">
     <h2>Provider activation and rollback</h2>
     <p>Changes apply to the {candidate.access_plane === "ADMINISTRATION" ? "administration portal" : "user dashboard"}. Existing sessions for the replaced provider will be revoked.</p>
+    {!activationAvailable && <p>LDAP activation remains unavailable until the private login/session route is implemented and qualified.</p>}
     {!enabled && <p>This synthetic preview does not change authentication configuration.</p>}
     {error !== "" && <p role="alert">{error}</p>}
     {prepared === null ? <div className={styles.formActions}>

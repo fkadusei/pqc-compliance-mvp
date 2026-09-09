@@ -49,6 +49,12 @@ test("private preview is explicit, accessible, inert and responsive", async ({ p
   await expect(page.getByRole("region", { name: "Create candidate confirmation" })).toContainText("ldaps://ldap.example.test:636");
   await page.getByRole("button", { name: "Create inactive candidate" }).click();
   await expect(page.getByRole("button", { name: /Browser preview LDAP/ })).toContainText("DRAFT");
+  await page.getByRole("button", { name: /Browser preview LDAP/ }).click();
+  await page.getByLabel("Directory username").fill("alice");
+  await page.getByLabel("Directory password").fill("synthetic-browser-only-password");
+  await page.getByRole("button", { name: "Test LDAP connection" }).click();
+  await expect(page.getByRole("status")).toContainText("passed its one-time LDAP test and remains inactive");
+  await expect(page.getByRole("button", { name: /Browser preview LDAP/ })).toContainText("TESTED");
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.getByLabel("Access plane").selectOption("USER");

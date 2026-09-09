@@ -26,6 +26,7 @@ export interface ProviderRepository {
   binding(plane: Plane, organization: string, signal: AbortSignal): Promise<BindingState>;
   prepareCreate(draft: CreateDraft, organization: string, signal: AbortSignal): Promise<PreparedCreate>;
   startTest?(candidate: Candidate, signal: AbortSignal): Promise<string>;
+  testDirectory?(candidate: Candidate, login: string, password: string, signal: AbortSignal): Promise<Candidate>;
   prepareTransition?(action: TransitionAction, candidate: Candidate, binding: BindingState, signal: AbortSignal): Promise<PreparedTransition>;
 }
 export class ProviderAPIError extends Error {
@@ -242,11 +243,12 @@ export function validateTransitionResult(input: unknown, action: TransitionActio
 
 export function createPrivateProviderRepository(origin = globalThis.location.origin, fetcher: typeof fetch = globalThis.fetch,
   cookieSource: () => string = () => globalThis.document.cookie): ProviderRepository {
-  async function exchange(path: string, signal: AbortSignal, method: "GET" | "POST" = "GET", body?: string, extraHeaders: Readonly<Record<string, string>> = {}): Promise<unknown> {
+  async function exchange(path: string, signal: AbortSignal, method: "GET" | "POST" = "GET", body?: string,
+    extraHeaders: Readonly<Record<string, string>> = {}, mediaType = "application/json", timeoutMilliseconds = 15_000): Promise<unknown> {
     try {
       const configured = new URL(origin);
       if (configured.protocol !== "https:" || configured.origin !== origin) throw new ProviderAPIError(503);
-      const response = await fetcher(origin + path, { method, credentials: "same-origin", cache: "no-store", redirect: "error", headers: { Accept: "application/json", ...(body === undefined ? {} : { "Content-Type": "application/json" }), ...extraHeaders }, ...(body === undefined ? {} : { body }), signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]) });
+      const response = await fetcher(origin + path, { method, credentials: "same-origin", cache: "no-store", redirect: "error", headers: { Accept: "application/json", ...(body === undefined ? {} : { "Content-Type": mediaType }), ...extraHeaders }, ...(body === undefined ? {} : { body }), signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutMilliseconds)]) });
       if (!response.ok) { await response.body?.cancel(); throw new ProviderAPIError([400, 401, 403, 409, 429, 503].includes(response.status) ? response.status : 503); }
       if (response.redirected || response.url !== "" && new URL(response.url).origin !== origin || response.headers.get("content-type")?.split(";")[0]?.trim() !== "application/json" || response.body === null) { await response.body?.cancel(); throw new ProviderAPIError(503); }
       const reader = response.body.getReader(); const chunks: Uint8Array[] = []; let size = 0;
@@ -287,6 +289,34 @@ export function createPrivateProviderRepository(origin = globalThis.location.ori
       const destination = new URL(result.authorization_url);
       if (destination.protocol !== "https:" || destination.username !== "" || destination.password !== "" || destination.hash !== "") throw new ProviderAPIError(503);
       return destination.href;
+    },
+    async testDirectory(input, loginInput, passwordInput, signal) {
+      const candidate = parseCandidate(structuredClone(input), input.organization_id, input.access_plane);
+      if (candidate.configuration.identity_profile !== "ldap_v1" || !["DRAFT", "STAGED", "TESTED"].includes(candidate.state) ||
+        !text(loginInput, 256) || typeof passwordInput !== "string" || passwordInput.length < 1 || passwordInput.length > 1024) throw new ProviderAPIError(400);
+      let uuid: string;
+      try { uuid = globalThis.crypto.randomUUID(); } catch { throw new ProviderAPIError(503); }
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u.test(uuid)) throw new ProviderAPIError(503);
+      const command: mutationComponents["schemas"]["Test"] = { schema_version: "1.0.0", request_id: `provider-directory-test-${uuid}`,
+        test_id: `provider-directory-test-${uuid}`, provider_id: candidate.provider_id, expected_provider_version: candidate.version };
+      const csrf = parseCSRFCookie(cookieSource());
+      const confirmation = parseConfirmation(await exchange("/admin/api/identity-providers/confirm/test", signal, "POST", JSON.stringify(command), { "X-CSRF-Token": csrf }));
+      const form = new URLSearchParams();
+      form.set("schema_version", command.schema_version); form.set("request_id", command.request_id); form.set("test_id", command.test_id);
+      form.set("provider_id", command.provider_id); form.set("expected_provider_version", String(command.expected_provider_version));
+      form.set("login", loginInput); form.set("password", passwordInput);
+      let requestBody = form.toString();
+      form.set("password", ""); form.set("login", "");
+      let raw: unknown;
+      try {
+        raw = await exchange("/admin/api/identity-providers/test/directory", signal, "POST", requestBody,
+          { "X-CSRF-Token": csrf, "X-Provider-Confirmation": confirmation.confirmation }, "application/x-www-form-urlencoded", 30_000);
+      } finally { requestBody = ""; }
+      const result = parseCandidate(raw, candidate.organization_id, candidate.access_plane);
+      if (result.provider_id !== candidate.provider_id || result.state !== "TESTED" || result.version !== candidate.version + 1 ||
+        result.latest_test_id !== command.test_id || result.configuration_digest !== candidate.configuration_digest ||
+        result.created_at !== candidate.created_at || !sameConfiguration(result.configuration, candidate.configuration)) throw new ProviderAPIError(503);
+      return result;
     },
     async getSession(signal) { const session = parseBrowserSession(await exchange("/auth/session", signal)); if (session.roles.length !== 1 || session.roles[0] !== "organization-admin") throw new ProviderAPIError(403); return session; },
     async list(plane, organization, signal) { if (!id(organization) || !["ADMINISTRATION", "USER"].includes(plane)) throw new ProviderAPIError(503); return parseCandidateList(await exchange(`/admin/api/identity-providers?plane=${plane}`, signal), organization, plane); },

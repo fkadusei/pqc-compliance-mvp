@@ -4,10 +4,47 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/example/pqcscan/internal/identityprofile"
 	directoryidentity "github.com/example/pqcscan/internal/identityprovider/directory"
 )
+
+func TestLDAPMinimizedTestProofIsProfileBound(t *testing.T) {
+	now := time.Date(2026, 9, 8, 20, 0, 0, 0, time.UTC)
+	configuration := ldapProviderConfiguration()
+	digest, _ := ConfigurationDigest(configuration)
+	candidate := Candidate{SchemaVersion: SchemaVersion, OrganizationID: "org-directory", ProviderID: "corporate-ldap",
+		DisplayName: "Corporate LDAP", Plane: identityprofile.PlaneAdministration, State: StateDraft, Version: 1,
+		ConfigurationDigest: digest, Configuration: configuration, CreatedAt: now, UpdatedAt: now}
+	request := TestRequest{SchemaVersion: SchemaVersion, RequestID: "request-directory-test", TestID: "directory-test",
+		ProviderID: candidate.ProviderID, ExpectedProviderVersion: 1}
+	proof := TestProof{SchemaVersion: SchemaVersion, TestID: request.TestID, OrganizationID: candidate.OrganizationID,
+		ProviderID: candidate.ProviderID, ProviderVersion: candidate.Version, ConfigurationDigest: digest, Plane: candidate.Plane,
+		IdentityProfile: identityprofile.IdentityLDAP, Subject: "11111111-1111-1111-1111-111111111111",
+		ExternalGroupID: configuration.ExternalGroupID, AMR: []string{"pwd"}, DirectoryStableIDKind: directoryidentity.StableEntryUUID,
+		DirectoryGroupIDKind: directoryidentity.StableEntryUUID, Strength: "AAL1", AuthenticatedAt: now,
+		TestedAt: now, ExpiresAt: now.Add(MaximumTestProofAge)}
+	if ValidateTestProofAgainstCandidate(proof, candidate, request, now) != nil {
+		t.Fatal("valid LDAP proof rejected")
+	}
+	for name, mutate := range map[string]func(*TestProof){
+		"issuer":        func(value *TestProof) { value.Issuer = "ldaps://ldap.example.test:636" },
+		"acr":           func(value *TestProof) { value.ACR = "baseline" },
+		"subject kind":  func(value *TestProof) { value.DirectoryStableIDKind = directoryidentity.StableObjectGUID },
+		"group kind":    func(value *TestProof) { value.DirectoryGroupIDKind = directoryidentity.StableObjectSID },
+		"mutable group": func(value *TestProof) { value.ExternalGroupID = "portfolio-viewers" },
+		"strong claim":  func(value *TestProof) { value.Strength = "AAL2" },
+	} {
+		t.Run(name, func(t *testing.T) {
+			changed := proof.DefensiveCopy()
+			mutate(&changed)
+			if ValidateTestProofAgainstCandidate(changed, candidate, request, now) == nil {
+				t.Fatal("substituted LDAP proof accepted")
+			}
+		})
+	}
+}
 
 func TestLDAPCandidateConfigurationIsStrictAndSecretFree(t *testing.T) {
 	configuration := ldapProviderConfiguration()

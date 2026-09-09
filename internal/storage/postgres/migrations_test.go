@@ -92,6 +92,55 @@ func TestDirectoryProviderSchemaVersionMigrationPreservesFederatedDigests(t *tes
 	}
 }
 
+func TestDirectoryProviderTestProofMigrationIsOneUseAndSecretFree(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body string
+	for _, migration := range migrations {
+		if migration.version == "073_directory_provider_test_proofs.sql" {
+			body = migration.body
+		}
+	}
+	for _, fragment := range []string{"web_identity_provider_tests_profile_shape_check", "identity_profile='ldap_v1'",
+		"directory_stable_id_kind='ENTRY_UUID'", "directory_group_id_kind='ENTRY_UUID'", "amr_json='[\"pwd\"]'::jsonb",
+		"web_directory_provider_test_attempts", "FORCE ROW LEVEL SECURITY", "confirmation_purpose='provider-mutation'",
+		"pqcscan_immutable_directory_provider_test_attempt", "pqcscan_require_directory_provider_test_completion",
+		"DEFERRABLE INITIALLY DEFERRED", "GRANT SELECT,INSERT,UPDATE(completed_at,completion_digest)",
+		"login, password, raw peer address and directory response bodies are forbidden"} {
+		if !strings.Contains(body, fragment) {
+			t.Errorf("directory provider test migration is missing %q", fragment)
+		}
+	}
+	for _, forbidden := range []string{"login text", "password text", "password_body", "raw_response", "directory_response_json"} {
+		if strings.Contains(strings.ToLower(body), forbidden) {
+			t.Errorf("directory provider test migration persists forbidden %q", forbidden)
+		}
+	}
+}
+
+func TestDirectoryProviderTestClaimGuardNarrowsInsertAndRequiresAudit(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body string
+	for _, migration := range migrations {
+		if migration.version == "074_directory_provider_test_claim_guards.sql" {
+			body = migration.body
+		}
+	}
+	for _, fragment := range []string{"TG_OP='INSERT'", "must begin as a claim", "BEFORE INSERT OR UPDATE OR DELETE",
+		"REVOKE INSERT ON web_directory_provider_test_attempts", "GRANT INSERT(organization_id,test_id,request_id",
+		"pqcscan_require_directory_provider_test_claim", "identity_provider.directory_test_claimed",
+		"DEFERRABLE INITIALLY DEFERRED", "exact confirmation and audit"} {
+		if !strings.Contains(body, fragment) {
+			t.Errorf("directory provider claim guard is missing %q", fragment)
+		}
+	}
+}
+
 func TestManagedLocalUserBrowserFormMigrationIsTenantScopedOneUseAndSecretFree(t *testing.T) {
 	migrations, err := loadMigrations()
 	if err != nil {

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/netip"
 	"reflect"
 	"strings"
 	"sync"
@@ -13,6 +14,20 @@ import (
 
 	"github.com/example/pqcscan/internal/identityprofile"
 )
+
+func TestDirectoryAuthenticationSourceDigestIsPurposeSeparatedAndCanonical(t *testing.T) {
+	digest, err := DigestAuthenticationSource(netip.MustParseAddr("192.0.2.10"))
+	if err != nil || len(digest) != 96 || digest != strings.ToLower(digest) {
+		t.Fatalf("digest=%q error=%v", digest, err)
+	}
+	v6, err := DigestAuthenticationSource(netip.MustParseAddr("::ffff:192.0.2.10"))
+	if err != nil || v6 != digest {
+		t.Fatal("mapped address did not canonicalize")
+	}
+	if _, err := DigestAuthenticationSource(netip.Addr{}); err == nil {
+		t.Fatal("invalid source accepted")
+	}
+}
 
 type fakeAdmission struct {
 	mu       sync.Mutex

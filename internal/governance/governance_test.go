@@ -462,8 +462,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-043C2C` in progress: LDAP inactive-candidate configuration",
-		"**Immediate next slice:** `PQC-043C2C` — private memory-only LDAP credential test",
+		"**Current development edge:** `PQC-043C2C` in progress: private memory-only LDAP candidate test",
+		"**Immediate next slice:** `PQC-043C2C` — provider-route-resolved LDAP login/session foundation",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
@@ -490,7 +490,7 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 		"Continuous-discovery HMAC ingress, immutable observations/intents, governed dispatch, bounded recovery, and duplicate suppression",
 		"Authenticated GitHub repository collector runner",
 		"Split Kubernetes and OpenShift-compatible Helm charts",
-		"PQC-043C2C adds the direct directory boundary, generic OpenLDAP adapter and real LDAP DRAFT configuration",
+		"PQC-043C2C now carries LDAP from DRAFT configuration through one-use private credential testing",
 	)
 }
 
@@ -517,7 +517,7 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"Native scan flow",
 		"Imported evidence flow",
 		"Current status",
-		"PQC-043C2C adds the direct directory boundary, generic OpenLDAP adapter and real LDAP DRAFT configuration",
+		"PQC-043C2C now carries LDAP from DRAFT configuration through one-use private credential testing",
 		"A provider event is not job authority.",
 		"Authenticated single-cycle discovery controller with tenant/digest verification",
 		"Split strict-schema charts built; live platform qualification remains",
@@ -531,8 +531,8 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"PQC-043C1A/B/C1/C2/C3 and ADRs 0114–0119 locally qualify evaluation activation/login/password/recovery plus peer-admin",
 		"ADR 0117 and the Administration UX Task Catalog define stable task/risk/approval contracts",
 		"Role-aware administration shell and governed health are built",
-		"Provider administration is locally qualified for the evaluation scope; LDAP DRAFT creation is built with Active Directory disabled",
-		"LDAP contract/wire plus inactive candidate configuration are built/local",
+		"Provider administration is locally qualified for evaluation; LDAP DRAFT-to-TESTED proof is built while activation remains closed",
+		"LDAP contract, wire, candidate and private minimized-proof test are built/local",
 		"React dashboard and role-aware administration shell are locally qualified",
 		"Vault webhook resolver and local PKI/CSI qualification are built",
 		"class=&quot;pqc-node partial&quot;&gt;&lt;strong&gt;Web dashboard",
@@ -1792,7 +1792,7 @@ func TestDirectoryIdentityFoundationGovernance(t *testing.T) {
 		"bind_password", "service_password", "password_body", "private_key", "client_secret")
 	requireText(t, "directory identity documentation", docs+adr+wireADR,
 		"provider-neutral", "entryUUID", "objectGUID", "SIDs", "RFC 4515", "channel binding",
-		"locally qualified generic OpenLDAP", "No login route")
+		"locally qualified OpenLDAP", "No login route")
 	requireText(t, "generic LDAP wire adapter", transport+integration,
 		"NewLDAPTransport", "KindLDAP", "ResolveDirectoryTrust", "UseDirectoryServiceCredential",
 		"maximumTrustBundleBytes", "maximumTrustAnchors", "tls.VersionTLS12", "tls.VersionTLS13",
@@ -1842,13 +1842,42 @@ func TestPrivateLDAPProviderCandidateGovernance(t *testing.T) {
 	requireText(t, "LDAP candidate private UI", openAPI+form+client+testControl,
 		"DirectoryConfiguration", "ldap_v1", "LDAP over LDAPS / StartTLS",
 		"Active Directory — adapter qualification pending", "disabled", "No credential body field",
-		"credential_reference", "directory-tls-server-auth-v1", "LDAP test flow pending")
+		"credential_reference", "directory-tls-server-auth-v1", "Test LDAP connection")
 	forbidText(t, "LDAP candidate credential bodies", contract+persistence+migration071+migration072+openAPI,
 		"bind_password", "user_password", "password_body", "private_key_body")
 	requireText(t, "LDAP candidate status", adr+status,
-		"inactive-candidate", "migrations 071/072", "Active Directory", "memory-only LDAP credential test")
+		"inactive-candidate", "migrations 071/072", "Active Directory", "memory-only LDAP candidate test")
 	requireText(t, "patched OpenAPI YAML parser", webPackage+webLock,
 		`"js-yaml": "4.3.2"`, `"node_modules/js-yaml"`, `"version": "4.3.2"`)
+}
+
+func TestPrivateLDAPCandidateTestGovernance(t *testing.T) {
+	root := repositoryRoot(t)
+	flow := readFile(t, root, "internal/directorytestflow/flow.go")
+	form := readFile(t, root, "internal/directorytestflow/form.go")
+	handler := readFile(t, root, "internal/webbff/directory_provider_test_handler.go")
+	store := readFile(t, root, "internal/storage/postgres/directory_provider_test.go")
+	migration := readFile(t, root, "internal/storage/postgres/migrations/073_directory_provider_test_proofs.sql")
+	claimGuard := readFile(t, root, "internal/storage/postgres/migrations/074_directory_provider_test_claim_guards.sql")
+	providerStore := readFile(t, root, "internal/storage/postgres/provider_browser_mutations.go")
+	ui := readFile(t, root, "web/apps/provider-admin/src/TestProviderButton.tsx") + readFile(t, root, "web/apps/provider-admin/src/api.ts") +
+		readFile(t, root, "web/apps/provider-admin/src/ProviderTransitionControls.tsx")
+	adr := readFile(t, root, "docs/adr/0184-private-ldap-candidate-test-ceremony.md")
+	status := readFile(t, root, "docs/STATUS.md")
+	requireText(t, "directory test memory boundary", flow+form+handler,
+		"MaximumFormBytes = 4096", "directory.NewPassword", "submission.Destroy", "defer clear(body)",
+		"DigestAuthenticationSource", "PurposeProviderMutation", "ClaimDirectoryProviderTest", "CompleteDirectoryProviderTest",
+		"ErrAuthenticationFailed", "DirectoryStableIDKind", "DirectoryGroupIDKind")
+	requireText(t, "directory test persistence", store+migration+claimGuard,
+		"web_directory_provider_test_attempts", "FORCE ROW LEVEL SECURITY", "identity_profile='ldap_v1'",
+		"amr_json='[\"pwd\"]'::jsonb", "pqcscan_require_directory_provider_test_completion",
+		"pqcscan_require_directory_provider_test_claim", "REVOKE INSERT ON web_directory_provider_test_attempts",
+		"DEFERRABLE INITIALLY DEFERRED", "identity_provider.directory_test_claimed")
+	requireText(t, "directory test bypass and activation closure", providerStore+ui+adr+status,
+		"candidate.Configuration.IdentityProfile == identityprofile.IdentityLDAP", "Test LDAP connection",
+		"LDAP activation remains unavailable", "Generic TEST execution", "provider-route-resolved LDAP login/session")
+	forbidText(t, "directory test durable credential fields", strings.ToLower(migration+claimGuard+store),
+		"login text", "password text", "password_body", "raw_peer_address", "directory_response_json")
 }
 
 func TestProductionLocalPrivateRouteContract(t *testing.T) {
