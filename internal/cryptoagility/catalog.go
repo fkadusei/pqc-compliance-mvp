@@ -91,6 +91,7 @@ var (
 	browserIdentityImports         = []string{"crypto/rand", "crypto/sha256", "crypto/subtle"}
 	samlBrokerImports              = []string{"crypto/ecdsa", "crypto/rsa", "crypto/x509", "github.com/crewjam/saml"}
 	directoryTransportImports      = []string{"crypto/tls", "crypto/x509"}
+	directorySourceImports         = []string{"crypto/sha3"}
 	browserTransportImports        = []string{"crypto/tls"}
 	localPasswordImports           = []string{"crypto/rand", "crypto/sha3", "crypto/subtle", "golang.org/x/crypto/argon2"}
 	productionLocalPasswordImports = []string{"crypto/rand", "crypto/sha3", "crypto/subtle", "golang.org/x/crypto/argon2"}
@@ -261,6 +262,16 @@ var currentCatalog = Catalog{SchemaVersion: SchemaVersion, UseCases: []UseCase{
 		},
 		SourceFiles:        []string{"internal/identityprovider/directory/ldap_transport.go"},
 		OperationalSources: []string{"scripts/test-local-openldap.sh"}, CryptoImports: directoryTransportImports,
+		UnknownBehavior: "fail-closed", Fallback: "none",
+	},
+	{
+		ID: "directory-authentication-source-correlation", Purpose: "Correlate a direct network peer for pre-bind directory authentication throttling without retaining its raw address",
+		Owner: "internal/identityprovider/directory and private directory-test handlers", Authority: AuthorityProduct, Selection: SelectionServer,
+		ProfileVersion: "directory-source-sha3-384-v1", SchemaBinding: "directory authentication source digest 1.0.0",
+		ReplacementBoundary: "directory.DigestAuthenticationSource and admission-store digest schema",
+		MigrationPlan:       "add a labelled successor digest, dual-read only within the bounded throttle window, activate successor issuance server-side, expire v1 throttle rows, then remove v1 without unlabelled fallback",
+		Algorithms:          []Algorithm{{ID: "SHA3-384", State: StateIssueActive, Standard: "FIPS 202", Role: "purpose-separated peer correlation for pre-bind throttling"}},
+		SourceFiles:         []string{"internal/identityprovider/directory/contract.go"}, CryptoImports: directorySourceImports,
 		UnknownBehavior: "fail-closed", Fallback: "none",
 	},
 	{

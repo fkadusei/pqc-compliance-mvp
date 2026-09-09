@@ -7,12 +7,14 @@
 **B3D2 persistence:** ADR 0172 repairs migration-065 upgrades; ADR 0173 and migrations 066/067 add forced-RLS confirmations and bounded immutable result receipts. Confirmation consumption and domain mutation commit together. A revoked session cannot retrieve a browser receipt.
 **Source version:** `0.100.0`
 **Implementation baseline:** deterministic scanning/policy, enforced cryptographic-use inventory and source gate, authenticated discovery lifecycle, governed webhook-secret activation/revocation plus concrete Vault KV v2 custody, imported-key AWS KMS GitHub App signer contract, signed image admission, exact enrollment projection, normal mTLS traffic, live CSI renewal, locally qualified API/broker client-certificate revocation, API/PostgreSQL outage recovery, collector-broker process recovery, two-replica rolling identity replacement, and authorized evaluation signer recovery
-**Current development edge:** `PQC-043C2C` in progress: LDAP inactive-candidate configuration is integrated with the private UI/domain/PostgreSQL path (ADRs 0181-0183)
-**Immediate next slice:** `PQC-043C2C` — private memory-only LDAP credential test and minimized proof/audit
+**Current development edge:** `PQC-043C2C` in progress: private memory-only LDAP candidate test and minimized durable proof/audit are locally qualified (ADRs 0181-0184)
+**Immediate next slice:** `PQC-043C2C` — provider-route-resolved LDAP login/session foundation for separate USER and ADMINISTRATION planes
 
 This file is the canonical plain-language status summary. See [Project charter](PROJECT_CHARTER.md), [Current Architecture V140](CURRENT_ARCHITECTURE_V140.html), [Manual Production Recovery](MANUAL_PRODUCTION_RECOVERY.md), [Production Identity and Privileged Access](PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md), [Administration Architecture](ADMINISTRATION_ARCHITECTURE.md), [Administration UX Task Catalog](ADMIN_UX_TASK_CATALOG.md), [Local Identity Operations](LOCAL_IDENTITY_OPERATIONS.md), [Detailed Frontend Architecture](PQCSCAN_FRONTEND_ARCHITECTURE.html), [Cryptographic agility](CRYPTO_AGILITY.md), and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html). V3 through V139 remain historical snapshots.
 
 ## Built and tested
+
+- ADR 0184 and migrations 073/074 add the private LDAP candidate-test ceremony. The React UI uses a separate one-time username/password form; the strict handler requires private same-origin session/CSRF/confirmation authority, derives a purpose-separated peer throttle digest, clears password/body bytes and commits a forced-RLS one-use claim before provider access. Application INSERT is limited to claim columns and a deferred guard requires the exact confirmation plus audit. The coordinator verifies the exact candidate/adapter, encrypted LDAP result, stable subject UUID and configured group UUID; only a minimized disjoint LDAP proof reaches the atomic test/candidate/confirmation/receipt/audit transaction. Save-only retry never repeats authentication. Generic TEST execution and LDAP activation are denied. Cloud-free/adversarial, real OpenLDAP and real-Chrome synthetic UI checks pass. No deployable LDAP login/session route, production trust/custody/admission/listener or Active Directory is claimed.
 
 - ADR 0183 and migrations 071/072 add a versioned, profile-disjoint LDAP candidate shape to the existing guarded private administration workflow. The React form, generated OpenAPI types, runtime validator, domain digest/validation and forced-RLS PostgreSQL persistence create/list/inspect only inactive DRAFT candidates with public directory metadata and exact `trust:`/`custody:` references. Existing OIDC/SAML rows/digests remain compatible. Active Directory is visible but disabled and rejected by the backend. No password field, connection test, TESTED transition, enablement, login route or production source is added.
 
@@ -179,11 +181,11 @@ Numbered `CURRENT_ARCHITECTURE_V*.html` snapshots are frozen at the user's reque
 
 ## Active architecture gap
 
-Continuous discovery and the evaluation OIDC/BFF dashboard remain locally qualified. Managed-local installation/bootstrap is distinct from optional later providers. Provider lifecycle persistence, managed-local-to-external and external-to-external transitions, route resolution, guarded private mutation handlers and the B3D3 baseline administration UI are built and locally exercised with evaluation sources. The direct directory contract and generic OpenLDAP wire adapter are now built/local; AD-compatible binary identity/groups and Windows/customer qualification remain next. Separate automation, production route/session composition, approved source/custody adapters, released listeners, metadata rollover, live qualification and emergency access remain open.
+Continuous discovery and the evaluation OIDC/BFF dashboard remain locally qualified. Managed-local installation/bootstrap is distinct from optional later providers. Provider lifecycle persistence, transitions, route resolution, guarded private mutations and baseline administration UI are built/local with evaluation sources. Direct LDAP now has contract, wire adapter, candidate configuration and a one-use test-to-minimized-proof path. It still has no routed login/session runtime, so activation is closed. AD-compatible binary identity/groups, Windows/customer qualification, automation, production sources/listeners, metadata rollover, live qualification and emergency access remain open.
 
 ## Next three development slices
 
-1. `PQC-043C2C`: private memory-only LDAP credential test and minimized proof/audit, then Samba AD-compatible binary identifier/group behavior.
+1. `PQC-043C2C`: provider-route-resolved LDAP login/session foundation for separate USER and ADMINISTRATION planes, then Samba AD-compatible binary identifier/group behavior.
 2. `PQC-043C2B4`: production federated sessions, custody, listeners and live-provider qualification.
 3. `PQC-043C2B3D4`: separately authenticated private automation adapter; workload/delegated authority must precede execution.
 

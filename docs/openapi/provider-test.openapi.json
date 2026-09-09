@@ -1,6 +1,6 @@
 {
   "openapi": "3.1.0",
-  "info": {"title": "PQCScan private evaluation provider test", "version": "1.0.0", "description": "Loopback HTTPS evaluation only. Current administrator session, exact Origin/Fetch Metadata and CSRF are mandatory on POST. No endpoint accepts proof claims. Raw codes/state must never be logged."},
+  "info": {"title": "PQCScan private provider test", "version": "1.1.0", "description": "Private administration HTTPS only. Current administrator session, exact Origin/Fetch Metadata and CSRF are mandatory on POST. No endpoint accepts proof claims. Raw codes, state, login names and password bodies must never be logged or persisted."},
   "paths": {
     "/admin/api/identity-providers/test/start": {"post": {
       "operationId": "startProviderTest",
@@ -11,6 +11,26 @@
       "operationId": "completeProviderTest",
       "requestBody": {"required": true, "content": {"application/x-www-form-urlencoded": {"schema": {"type": "object", "additionalProperties": false, "required": ["code", "state"], "properties": {"code": {"type": "string", "minLength": 1, "maxLength": 2048}, "state": {"type": "string", "minLength": 43, "maxLength": 43}}}}}},
       "responses": {"200": {"description": "Test recorded; candidate remains inactive", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": false, "required": ["status"], "properties": {"status": {"const": "TESTED"}}}}}}, "400": {"description": "Invalid request"}, "401": {"description": "No valid session/CSRF"}, "403": {"description": "Governance denied"}, "409": {"description": "Expired/claimed/inconsistent attempt"}, "429": {"description": "Concurrency limit"}, "503": {"description": "Unavailable; only saved-proof completion can retry"}}
+    }},
+    "/admin/api/identity-providers/test/directory": {"post": {
+      "operationId": "testDirectoryProvider",
+      "description": "Consumes one current-administrator confirmation and one memory-only LDAP username/password. The server derives source-throttle authority and persists only a minimized stable-ID proof.",
+      "parameters": [
+        {"name": "X-CSRF-Token", "in": "header", "required": true, "schema": {"type": "string", "minLength": 43, "maxLength": 43}},
+        {"name": "X-Provider-Confirmation", "in": "header", "required": true, "schema": {"type": "string", "minLength": 43, "maxLength": 43}}
+      ],
+      "requestBody": {"required": true, "content": {"application/x-www-form-urlencoded": {"schema": {"type": "object", "additionalProperties": false,
+        "required": ["schema_version", "request_id", "test_id", "provider_id", "expected_provider_version", "login", "password"],
+        "properties": {
+          "schema_version": {"const": "1.0.0"},
+          "request_id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$"},
+          "test_id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$"},
+          "provider_id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$"},
+          "expected_provider_version": {"type": "integer", "minimum": 1},
+          "login": {"type": "string", "minLength": 1, "maxLength": 256, "writeOnly": true},
+          "password": {"type": "string", "minLength": 1, "maxLength": 1024, "format": "password", "writeOnly": true}
+        }}}}},
+      "responses": {"200": {"description": "LDAP test recorded; candidate is TESTED but remains inactive", "content": {"application/json": {"schema": {"$ref": "provider-admin.openapi.json#/components/schemas/Candidate"}}}}, "400": {"description": "Invalid request"}, "401": {"description": "Invalid directory credential or no valid administrator session"}, "403": {"description": "Governance denied"}, "409": {"description": "Candidate, confirmation or one-use attempt conflict"}, "429": {"description": "Concurrency limit"}, "503": {"description": "Directory or persistence unavailable; a bounded proof-only save retry may be possible"}}
     }}
   }
 }

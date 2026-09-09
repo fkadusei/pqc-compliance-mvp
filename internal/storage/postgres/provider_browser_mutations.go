@@ -104,7 +104,7 @@ func (browser *ProviderBrowserStore) ExecuteProviderConfirmation(ctx context.Con
 }
 
 func (browser *ProviderBrowserStore) executeProviderConfirmation(ctx context.Context, session, csrf, confirmation webaccess.OpaqueValue,
-	command providermanagement.BrowserCommand, at time.Time, completion *providerTestCompletion) (providermanagement.Result, error) {
+	command providermanagement.BrowserCommand, at time.Time, completion providerBrowserTestCompletion) (providermanagement.Result, error) {
 	digest, err := command.Digest()
 	if browser == nil || err != nil || !providerBrowserTime(at) {
 		return providermanagement.Result{}, providermanagement.ErrInvalidContract
@@ -124,7 +124,7 @@ func (browser *ProviderBrowserStore) executeProviderConfirmation(ctx context.Con
 		}
 		var consumed sql.NullTime
 		if completion != nil {
-			if err := browser.validateTestCompletion(ctx, tx, record, command, at, completion); err != nil {
+			if err := completion.validate(browser, ctx, tx, record, command, at); err != nil {
 				return err
 			}
 		}
@@ -139,7 +139,7 @@ func (browser *ProviderBrowserStore) executeProviderConfirmation(ctx context.Con
 		if err != nil {
 			return err
 		}
-		if completion != nil && consumed.Valid != completion.persisted {
+		if completion != nil && consumed.Valid != completion.wasPersisted() {
 			return providermanagement.ErrConflict
 		}
 		if consumed.Valid {
@@ -155,13 +155,22 @@ func (browser *ProviderBrowserStore) executeProviderConfirmation(ctx context.Con
 			if err != nil {
 				return err
 			}
+		} else if command.Action() == "test" {
+			request, requestErr := command.TestRequest()
+			candidate, candidateErr := loadProviderCandidate(scoped, tx, browser.organizationID, request.ProviderID, true)
+			if requestErr != nil || candidateErr != nil {
+				return providermanagement.ErrConflict
+			}
+			if candidate.Configuration.IdentityProfile == identityprofile.IdentityLDAP {
+				return providermanagement.ErrForbidden
+			}
 		}
 		result, err = command.Execute(scoped, service, authority)
 		if err != nil {
 			return err
 		}
 		if completion != nil {
-			if err := browser.finishTestCompletion(ctx, tx, command, at, completion); err != nil {
+			if err := completion.finish(browser, ctx, tx, command, at); err != nil {
 				return err
 			}
 		}

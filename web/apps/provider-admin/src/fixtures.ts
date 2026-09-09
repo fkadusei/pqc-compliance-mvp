@@ -31,6 +31,15 @@ export function createPreviewRepository(): ProviderRepository {
   let candidates = structuredClone(previewCandidates);
   return { mode: "fixture", async getSession() { return { authenticated: true, organization_id: "preview-organization", subject: "preview-person", roles: ["organization-admin"], strength: "AAL1", expires_at: new Date(Date.now() + 900_000).toISOString() }; },
     async list(plane) { return structuredClone(candidates.filter((candidate) => candidate.access_plane === plane)); }, async binding(plane) { return structuredClone(previewBindings[plane]); },
+    async testDirectory(candidate, login, password) {
+      if (candidate.configuration.identity_profile !== "ldap_v1" || login === "" || password === "") throw new ProviderAPIError(400);
+      const current = candidates.find((value) => value.provider_id === candidate.provider_id);
+      if (current === undefined || current.version !== candidate.version || !["DRAFT", "STAGED", "TESTED"].includes(current.state)) throw new ProviderAPIError(409);
+      const at = new Date().toISOString();
+      const tested = { ...current, state: "TESTED" as const, version: current.version + 1, latest_test_id: "synthetic-directory-test", updated_at: at };
+      candidates = candidates.map((value) => value.provider_id === tested.provider_id ? tested : value);
+      return structuredClone(tested);
+    },
     async prepareCreate(input, organization) {
       if (organization !== "preview-organization") throw new ProviderAPIError(403);
       const draft = validateCreateDraft(input); buildCreateCommand(draft);

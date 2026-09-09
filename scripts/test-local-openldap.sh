@@ -45,6 +45,7 @@ server_csr="$work_dir/server.csr"
 server_cert="$work_dir/server.crt"
 server_ext="$work_dir/server.ext"
 test_binary="$work_dir/pqcscan-directory.test"
+flow_test_binary="$work_dir/pqcscan-directory-flow.test"
 admin_password_file="$work_dir/admin-password"
 service_password_file="$work_dir/service-password"
 user_password_file="$work_dir/user-password"
@@ -277,7 +278,9 @@ GOCACHE="${GOCACHE:-$(pwd)/.cache/go-build}" \
   go test -race -count=1 ./internal/identityprovider/directory
 GOOS=linux GOARCH="$go_arch" CGO_ENABLED=0 GOCACHE="${GOCACHE:-$(pwd)/.cache/go-build}" \
   go test -c -tags=openldap_integration -o "$test_binary" ./internal/identityprovider/directory
-chmod 0555 "$test_binary"
+GOOS=linux GOARCH="$go_arch" CGO_ENABLED=0 GOCACHE="${GOCACHE:-$(pwd)/.cache/go-build}" \
+  go test -c -tags=openldap_integration -o "$flow_test_binary" ./internal/directorytestflow
+chmod 0555 "$test_binary" "$flow_test_binary"
 
 run_client_test() {
   local test_pattern="$1"
@@ -299,6 +302,22 @@ run_client_test() {
     --entrypoint /run/pqcscan/directory.test "$image" -test.v -test.run "$test_pattern"
 }
 
+run_flow_test() {
+  docker run --rm --network "$network_id" --read-only --user 1001 \
+    --cap-drop ALL --security-opt no-new-privileges:true --pids-limit 64 --memory 128m --cpus 1 \
+    --tmpfs '/tmp:rw,noexec,nosuid,nodev,size=8m' \
+    --env 'PQC_OPENLDAP_LDAPS_PORT=1636' \
+    --env "PQC_OPENLDAP_DIAL_HOST=$server_name" \
+    --env 'PQC_OPENLDAP_CA_FILE=/run/pqcscan/ca.crt' \
+    --env 'PQC_OPENLDAP_SERVICE_PASSWORD_FILE=/run/pqcscan/service-password' \
+    --env 'PQC_OPENLDAP_USER_PASSWORD_FILE=/run/pqcscan/user-password' \
+    --mount "type=bind,source=$flow_test_binary,target=/run/pqcscan/directory-flow.test,readonly" \
+    --mount "type=bind,source=$ca_cert,target=/run/pqcscan/ca.crt,readonly" \
+    --mount "type=bind,source=$service_password_file,target=/run/pqcscan/service-password,readonly" \
+    --mount "type=bind,source=$user_password_file,target=/run/pqcscan/user-password,readonly" \
+    --entrypoint /run/pqcscan/directory-flow.test "$image" -test.v -test.run '^TestOpenLDAPPrivateTestProducesOnlyMinimizedProof$'
+}
+
 if docker run --rm --network "$network_id" --read-only --cap-drop ALL \
   --entrypoint /usr/bin/timeout "$image" 3 /bin/bash -c 'exec 3<>/dev/tcp/1.1.1.1/443' >/dev/null 2>&1; then
   echo 'error: disposable OpenLDAP network unexpectedly has external egress' >&2
@@ -306,6 +325,7 @@ if docker run --rm --network "$network_id" --read-only --cap-drop ALL \
 fi
 
 run_client_test '^TestOpenLDAP(EncryptedAuthentication|DeniesInvalidCredentialInjectionAndTrust)$'
+run_flow_test
 
 docker stop --time 3 "$container_id" >/dev/null
 run_client_test '^TestOpenLDAPOutageFailsClosed$'

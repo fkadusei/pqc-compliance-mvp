@@ -19,6 +19,15 @@ type providerTestCompletion struct {
 	recordedAt time.Time
 }
 
+type providerBrowserTestCompletion interface {
+	providermanagement.Tester
+	validate(*ProviderBrowserStore, context.Context, *sql.Tx, webaccess.SessionRecord, providermanagement.BrowserCommand, time.Time) error
+	finish(*ProviderBrowserStore, context.Context, *sql.Tx, providermanagement.BrowserCommand, time.Time) error
+	wasPersisted() bool
+}
+
+func (completion *providerTestCompletion) wasPersisted() bool { return completion.persisted }
+
 // CompleteProviderTestAttempt is a trusted coordinator entry point, never a
 // JSON endpoint accepting proof fields. Only verified, exclusively claimed
 // ceremony facts may be supplied. B3D2 still authorizes and confirms the write.
@@ -92,6 +101,11 @@ func (browser *ProviderBrowserStore) validateTestCompletion(ctx context.Context,
 	return nil
 }
 
+func (completion *providerTestCompletion) validate(browser *ProviderBrowserStore, ctx context.Context, tx *sql.Tx, session webaccess.SessionRecord,
+	command providermanagement.BrowserCommand, at time.Time) error {
+	return browser.validateTestCompletion(ctx, tx, session, command, at, completion)
+}
+
 func (browser *ProviderBrowserStore) finishTestCompletion(ctx context.Context, tx *sql.Tx, command providermanagement.BrowserCommand,
 	at time.Time, completion *providerTestCompletion) error {
 	result, err := tx.ExecContext(ctx, `UPDATE web_provider_test_attempts SET completed_at=$1,completion_digest=$2
@@ -105,4 +119,8 @@ func (browser *ProviderBrowserStore) finishTestCompletion(ctx context.Context, t
 		return providermanagement.ErrConflict
 	}
 	return nil
+}
+
+func (completion *providerTestCompletion) finish(browser *ProviderBrowserStore, ctx context.Context, tx *sql.Tx, command providermanagement.BrowserCommand, at time.Time) error {
+	return browser.finishTestCompletion(ctx, tx, command, at, completion)
 }

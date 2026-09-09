@@ -291,11 +291,12 @@ func (s *Store) RecordTest(ctx context.Context, authority providermanagement.Aut
 		if _, err := tx.ExecContext(ctx, `INSERT INTO web_identity_provider_tests(
 			organization_id,provider_id,test_id,schema_version,request_id,provider_version,configuration_digest,
 			access_plane,identity_profile,issuer,immutable_subject,external_group_id,acr,amr_json,
-			authentication_strength,authenticated_at,tested_at,expires_at)
-			VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)`,
+			authentication_strength,authenticated_at,tested_at,expires_at,directory_stable_id_kind,directory_group_id_kind)
+			VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)`,
 			proof.OrganizationID, proof.ProviderID, proof.TestID, proof.SchemaVersion, request.RequestID, proof.ProviderVersion,
-			proof.ConfigurationDigest, proof.Plane, proof.IdentityProfile, proof.Issuer, proof.Subject,
-			proof.ExternalGroupID, proof.ACR, amr, proof.Strength, proof.AuthenticatedAt, proof.TestedAt, proof.ExpiresAt); err != nil {
+			proof.ConfigurationDigest, proof.Plane, proof.IdentityProfile, nullableString(proof.Issuer), proof.Subject,
+			proof.ExternalGroupID, nullableString(proof.ACR), amr, proof.Strength, proof.AuthenticatedAt, proof.TestedAt, proof.ExpiresAt,
+			nullableString(string(proof.DirectoryStableIDKind)), nullableString(string(proof.DirectoryGroupIDKind))); err != nil {
 			return fmt.Errorf("record identity provider test: %w", err)
 		}
 		candidate.State, candidate.Version, candidate.LatestTestID = providermanagement.StateTested, candidate.Version+1, proof.TestID

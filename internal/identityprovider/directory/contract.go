@@ -4,8 +4,11 @@
 package directory
 
 import (
+	"crypto/sha3"
+	"encoding/hex"
 	"errors"
 	"net"
+	"net/netip"
 	"net/url"
 	"regexp"
 	"sort"
@@ -283,6 +286,19 @@ func ValidateStableIdentifier(kind StableIDKind, value string) error {
 		return ErrInvalidContract
 	}
 	return nil
+}
+
+// DigestAuthenticationSource creates a purpose-separated, non-reversible
+// correlation for pre-bind source throttling. Raw peer addresses never cross
+// the directory admission boundary or enter durable audit.
+func DigestAuthenticationSource(address netip.Addr) (string, error) {
+	if !address.IsValid() {
+		return "", ErrInvalidContract
+	}
+	hash := sha3.New384()
+	_, _ = hash.Write([]byte("pqcscan:directory-authentication-source:v1\x00"))
+	_, _ = hash.Write([]byte(address.Unmap().String()))
+	return hex.EncodeToString(hash.Sum(nil)), nil
 }
 
 func validSID(value string) bool {

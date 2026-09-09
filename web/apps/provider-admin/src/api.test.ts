@@ -38,6 +38,28 @@ it("accepts only exact inactive LDAP configuration and never starts the federate
     expect(() => parseCandidateList({ schema_version: "1.0.0", candidates: [value] }, "preview-organization", "ADMINISTRATION")).toThrow();
   }
 });
+it("uses a one-use confirmation and form body for the private LDAP test", async () => {
+  const candidate = structuredClone(previewCandidates.find((value) => value.provider_id === "corporate-ldap")!);
+  const confirmation = "C".repeat(43); let command: Record<string, unknown> = {};
+  const fetcher = vi.fn<typeof fetch>().mockImplementation(async (_input, init) => {
+    if (fetcher.mock.calls.length === 1) {
+      command = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      return new Response(JSON.stringify({ schema_version: "1.0.0", confirmation, expires_at: "2026-09-08T20:05:00Z" }), { headers: { "Content-Type": "application/json" } });
+    }
+    const tested = { ...candidate, state: "TESTED", version: 2, latest_test_id: command.test_id, updated_at: "2026-09-08T20:01:00Z" };
+    return new Response(JSON.stringify(tested), { headers: { "Content-Type": "application/json" } });
+  });
+  const repository = createPrivateProviderRepository("https://admin.example.test", fetcher, () => `__Host-pqcscan-csrf=${"S".repeat(43)}`);
+  const tested = await repository.testDirectory!(candidate, "alice", "wire-only-canary", new AbortController().signal);
+  expect(tested.state).toBe("TESTED");
+  expect(fetcher).toHaveBeenCalledTimes(2);
+  expect(fetcher.mock.calls[0]![0]).toBe("https://admin.example.test/admin/api/identity-providers/confirm/test");
+  const second = fetcher.mock.calls[1]!;
+  expect(second[0]).toBe("https://admin.example.test/admin/api/identity-providers/test/directory");
+  expect(second[1]?.headers).toMatchObject({ "Content-Type": "application/x-www-form-urlencoded", "X-Provider-Confirmation": confirmation });
+  expect(String(second[1]?.body)).toContain("password=wire-only-canary");
+  expect(String(fetcher.mock.calls[0]![1]?.body)).not.toContain("wire-only-canary");
+});
 describe("private provider reader", () => {
   it("rejects malformed, substituted and unbounded records", () => {
     expect(parseCandidateList(list(), "preview-organization", "ADMINISTRATION")).toHaveLength(1);

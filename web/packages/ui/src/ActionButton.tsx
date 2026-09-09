@@ -8,13 +8,14 @@ export interface ActionButtonProps {
   readonly variant?: "primary" | "quiet";
   readonly ariaLabel?: string;
   readonly isDisabled?: boolean;
+	readonly type?: "button" | "submit";
 }
 
-export function ActionButton({ children, onPress, variant = "primary", ariaLabel, isDisabled = false }: ActionButtonProps) {
+export function ActionButton({ children, onPress, variant = "primary", ariaLabel, isDisabled = false, type = "button" }: ActionButtonProps) {
   const pressProps = onPress === undefined ? {} : { onPress };
   const labelProps = ariaLabel === undefined ? {} : { "aria-label": ariaLabel };
   return (
-    <Button className={`${styles.button} ${styles[variant]}`} isDisabled={isDisabled} {...pressProps} {...labelProps}>
+    <Button type={type} className={`${styles.button} ${styles[variant]}`} isDisabled={isDisabled} {...pressProps} {...labelProps}>
       {children}
     </Button>
   );

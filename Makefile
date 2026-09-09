@@ -71,7 +71,7 @@ test-discovery:
 test-federated-identity:
 	env GOCACHE=$(CURDIR)/.cache/go-build go test -race ./internal/federatedproof ./internal/identityprovider/oidc ./internal/identityprovider/samlbroker ./internal/providermanagement -count=1
 test-directory-identity:
-	env GOCACHE=$(CURDIR)/.cache/go-build go test -race -count=1 ./internal/identityprovider/directory
+	env GOCACHE=$(CURDIR)/.cache/go-build go test -race -count=1 ./internal/identityprovider/directory ./internal/directorytestflow ./internal/providermanagement
 test-openldap-directory:
 	./scripts/test-local-openldap.sh
 test-platform-builds:
@@ -175,5 +175,6 @@ postgres-test:
 	env GOCACHE=$(CURDIR)/.cache/go-build go test -p 1 -tags=postgres_integration ./internal/storage/postgres ./internal/controlplane ./internal/webbff ./internal/recoveryruntime ./internal/identityactivationruntime ./cmd/pqcscan-db ./cmd/pqcscan-web -run 'Test(PostgresControlPlaneLifecycle|PostgresGovernedDispatch|PostgresScheduledDiscoveryLifecycle|PostgresAuthenticatedCollectorLifecycle|PostgresWebhookSecretGovernance|PostgresDashboardAssetPaginationAndStaleSnapshot|PostgresOrganizationAdministrationStatus|PostgresPlatformComponentFreshness|PostgresWebSessionLifecycle|PostgresLocalEvaluationIdentityLifecycle|PostgresLocalAccountLifecycleCore|PostgresGovernedLocalAdministratorMutations|PostgresProductionLocalIdentityFoundation|PostgresProductionLocalLifecycle|PostgresManagedLocalOrdinaryUserLifecycle|PostgresManagedLocalUserBrowserForms|PostgresManagedLocalUserBrowserLifecycle|PostgresAdministratorGroupAuthority|PostgresStagedIdentityProofLifecycle|PostgresAtomicIdentityActivation|PrivateActivationRotationAndRecoveryLifecycle|PostgresProductionRecoveryHandlerAdapters|PostgresRecoveryIssuanceLifecycle|PostgresIdentityProviderManagementPersistence|PostgresIdentityProviderExternalMigration|ExactRecoveryCompositionSurvivesRestartAndDeletesHandoff|PostgresOIDCBFFLifecycle|PostgresLocalAdminProvisioningCLI|PostgresPQCScanWebLifecycle|PostgresLocalPQCScanWebLifecycle|AuthenticatedPostgresLifecycle)' -v
 	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 -tags=postgres_integration ./internal/storage/postgres -run '^TestPostgresProvider(Migration065Upgrade|ReferenceMigrationQuarantinesLegacy)$$' -v
 	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 -tags=postgres_integration ./internal/storage/postgres -run '^TestPostgresProviderBrowserMutations$$' -v
+	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 -tags=postgres_integration ./internal/storage/postgres -run '^TestPostgresDirectoryProviderTestProofLifecycle$$' -v
 test-real-scan-dashboard:
 	./scripts/test-real-scan-dashboard.sh

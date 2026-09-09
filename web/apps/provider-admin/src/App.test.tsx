@@ -126,3 +126,20 @@ it("offers LDAP configuration while keeping Active Directory unavailable", async
   fireEvent.click(screen.getByRole("button", { name: "Create inactive candidate" }));
   expect(await screen.findByRole("button", { name: /New corporate LDAP/ })).toHaveTextContent("DRAFT");
 });
+
+it("runs the synthetic LDAP test through a password-only authentication form", async () => {
+  render(<ProviderAdminApp repository={createPreviewRepository()} />);
+  fireEvent.click(await screen.findByRole("button", { name: /Corporate LDAP/ }));
+  const password = screen.getByLabelText("Directory password") as HTMLInputElement;
+  expect(password).toHaveAttribute("autocomplete", "off");
+  expect(screen.getByLabelText("Directory username")).toHaveAttribute("autocomplete", "off");
+  fireEvent.change(screen.getByLabelText("Directory username"), { target: { value: "alice" } });
+  fireEvent.change(password, { target: { value: "one-time-preview-password" } });
+  fireEvent.click(screen.getByRole("button", { name: "Test LDAP connection" }));
+  await waitFor(() => expect(password.value).toBe(""));
+  expect(await screen.findByRole("status")).toHaveTextContent("passed its one-time LDAP test and remains inactive");
+  fireEvent.click(await screen.findByRole("button", { name: /Corporate LDAP/ }));
+  expect(screen.getByRole("button", { name: /Corporate LDAP/ })).toHaveTextContent("TESTED");
+  expect(screen.getByRole("button", { name: "Review enablement" })).toBeDisabled();
+  expect(screen.getByText(/LDAP activation remains unavailable/i)).toBeInTheDocument();
+});

@@ -36,7 +36,8 @@ Installation configuration establishes managed-local private administration only
 |---|---|---|
 | PostgreSQL password/DSN | Protected process environment or approved runtime secret injection | Repository, browser config, logs, screenshots, command history in production |
 | OIDC client secret | Approved server-side custody/reference | Browser bundle, public config, audit, URL/query |
-| LDAP/AD bind credential | Approved deployment secret reference | Generic settings table, browser, logs |
+| LDAP/AD service bind credential | Approved deployment secret reference | Generic settings table, browser, logs |
+| LDAP candidate-test user password | One private same-origin request and zeroable server memory | Configuration, PostgreSQL, audit, logs, reports, browser storage |
 | GitHub App private key | External custodian/KMS import and non-exportable signer | PQCScan configuration, storage, logs, reports |
 | Webhook secret | External provider such as Vault; short memory use | Persistent PQCScan config or database value |
 | TLS/signing private keys | KMS/HSM/Vault/CSI or protected evaluation file adapter | Reports, evidence, audit, source repository |
