@@ -1776,6 +1776,8 @@ func TestDirectoryIdentityFoundationGovernance(t *testing.T) {
 	wireBind := readFile(t, root, "internal/thirdparty/go-ldap-v3/bind.go")
 	wireNotice := readFile(t, root, "internal/thirdparty/go-ldap-v3/PQCSCAN_NOTICE.md")
 	dependencyGate := readFile(t, root, "scripts/test-directory-dependency-profile.sh")
+	symbolReader := readFile(t, root, "scripts/helpers/go-symbol-list/main.go")
+	symbolReaderTests := readFile(t, root, "scripts/helpers/go-symbol-list/main_test.go")
 	modules := readFile(t, root, "go.mod") + readFile(t, root, "go.sum")
 	crypto := readFile(t, root, "internal/cryptoagility/catalog.go")
 	makefile := readFile(t, root, "Makefile")
@@ -1830,6 +1832,9 @@ func TestDirectoryIdentityFoundationGovernance(t *testing.T) {
 	requireText(t, "directory dependency release gate", dependencyGate,
 		"go.mod go.sum", "go list -deps", "internal/thirdparty/go-ldap-v3",
 		"linux/amd64", "linux/arm64", "windows/amd64", "windows/arm64", "symbol_inspector")
+	requireText(t, "portable directory symbol reader", symbolReader+symbolReaderTests,
+		`"debug/elf"`, `"debug/pe"`, "normalizeNames", "empty symbol table",
+		"unsupported executable", "go-symbol-list <binary>")
 	requireText(t, "directory dependency completion records", dependencyADR+docs+todos,
 		"simple-bind-only", "NTLM/MD4", "Linux", "Windows", "Samba")
 }

@@ -14,6 +14,8 @@ Final gates passed against the completed dependency set: `make test-directory-id
 
 The first GitHub test job failed before compilation because Ubuntu did not provide `rg`. The audit was corrected to prefer `rg` while retaining a bounded portable `grep` fallback; both branches pass locally, including an explicit reduced-`PATH` fallback run. This was a test-harness portability defect, not an NTLM/MD4 or LDAP-runtime failure. Independent CI was rerun on the corrected commit.
 
+The second GitHub test job passed the fallback and three cross-target audits, then exposed that Ubuntu's host `nm` cannot parse a Windows ARM64 PE binary. The host tool dependency was removed. A checked-in, standard-library ELF/PE symbol reader now fails on unsupported/empty symbol tables and produces consistent names for all four targets; local helper tests and the complete four-target audit pass. Independent CI was rerun again before merge.
+
 ## PQC-043C2C provider-routed LDAP login/session foundation — 2026-09-09
 
 ADR 0185 adds an executable LDAP login/session foundation for separate user and private-administration planes. This is **built and locally qualified for evaluation**, not a released listener or production-qualified identity service.

@@ -26,16 +26,6 @@ else
   search_symbols() { grep -iE "$1" "$2"; }
 fi
 
-go_tool_directory="$(go env GOTOOLDIR)"
-if [[ -x "$go_tool_directory/nm" ]]; then
-  symbol_inspector=("$go_tool_directory/nm")
-elif command -v nm >/dev/null 2>&1; then
-  symbol_inspector=(nm)
-else
-  echo 'error: required Go or system nm command is unavailable' >&2
-  exit 1
-fi
-
 temporary_root="${TMPDIR:-/tmp}"
 work_directory="$(mktemp -d "$temporary_root/pqcscan-directory-profile.XXXXXX")"
 cleanup() {
@@ -44,6 +34,10 @@ cleanup() {
   fi
 }
 trap cleanup EXIT INT TERM
+
+symbol_inspector="$work_directory/go-symbol-list"
+GOCACHE="${GOCACHE:-$repository_root/.cache/go-build}" \
+  go build -o "$symbol_inspector" ./scripts/helpers/go-symbol-list
 
 readonly -a forbidden_packages=(
   'github.com/Azure/go-ntlmssp'
@@ -98,7 +92,7 @@ for target in linux/amd64 linux/arm64 windows/amd64 windows/arm64; do
     GOCACHE="${GOCACHE:-$repository_root/.cache/go-build}" \
     go test -c -tags=openldap_integration -o "$binary" ./internal/identityprovider/directory
   symbol_list="$work_directory/symbols-${target_os}-${target_arch}.txt"
-  if ! "${symbol_inspector[@]}" "$binary" >"$symbol_list"; then
+  if ! "$symbol_inspector" "$binary" >"$symbol_list"; then
     echo "error: could not inspect directory authentication symbols for $target" >&2
     exit 1
   fi
