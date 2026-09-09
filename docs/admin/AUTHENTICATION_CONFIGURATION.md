@@ -3,7 +3,7 @@
 - **Audience:** identity architects, PQCScan administrators, security engineers, and installers
 - **Applies to:** source `0.100.0`
 - **Status:** Managed-local, OIDC/SAML evaluation, provider administration and direct-directory contract foundations are built; production external providers remain unqualified
-- **Last reviewed:** 2026-09-08
+- **Last reviewed:** 2026-09-09
 
 ## Authentication model
 
@@ -20,7 +20,7 @@ Installation requires no external identity provider. Private installation bootst
 | Production-managed local username/password | Credential verifier and session authority | Core lifecycle and no-listener browser composition built and locally exercised; production packaging/qualification remains | No default account, no public self-registration, baseline assurance only |
 | OpenID Connect 1.0 authorization code + PKCE | OIDC Relying Party/OAuth client | Evaluation OIDC and federated proof locally exercised; durable production proof/activation and live IdP qualification planned | Exact issuer, client, JWKS, subject, group, audience, nonce, ACR/AMR, and freshness |
 | SAML 2.0 through approved OIDC broker | OIDC-facing client to an isolated broker; broker is the SAML 2.0 Service Provider | Evaluation broker/proof baseline built and locally exercised; production packaging/custody/live IdP planned | SAML 1.x and IdP-initiated assertions unsupported in the baseline; SAML remains outside browser/control-plane services |
-| LDAP | Confidential directory client | Generic wire adapter, inactive candidate administration and private memory-only candidate test locally qualified; login/session route planned | LDAPS/StartTLS, exact TLS trust/name, escaped lookup, `entryUUID`; baseline assurance only |
+| LDAP | Confidential directory client | Wire, candidate/test, capability-gated route and separate user/private-admin login/session foundations locally qualified for evaluation; production composition planned | LDAPS/StartTLS, exact TLS trust/name, escaped lookup, stable governance, `entryUUID`; baseline assurance only |
 | Active Directory | Confidential LDAP-compatible directory client | Visible but disabled in private admin UI; Samba/Windows adapter qualification planned | `objectGUID`/group SID, channel binding, no NTLM/plaintext fallback; baseline assurance only |
 
 See [Direct LDAP and Active Directory identity](../DIRECTORY_IDENTITY.md) for the exact current contract and remaining adapter work.
@@ -43,7 +43,7 @@ Use this workflow for every provider:
 4. **Reference secrets.** Keep client secrets and bind credentials in approved deployment custody. Browser settings and generic configuration must contain references only.
 5. **Test validation.** One exact successful test identity proves issuer or directory identity, TLS trust, subject, group, assurance, freshness, denial behavior, and audit attribution without creating a normal session or role.
 6. **Review mappings and policy.** Email, username, domain, display name, wildcard, and regex matches cannot grant authority. One administrator is sufficient by default; policy may require fresh assurance or additional approval.
-7. **Enable or cut over atomically.** Activate the exact tested version only when its login/session runtime is available, update the one plane binding/routes, revoke incompatible sessions and audit all-or-none. This operation never consumes bootstrap or reopens setup. LDAP activation remains blocked in the current build because that runtime route is still planned.
+7. **Enable or cut over atomically.** Activate the exact tested version only when its login/session runtime is available, update the one plane binding/routes, revoke incompatible sessions and audit all-or-none. This operation never consumes bootstrap or reopens setup. The LDAP runtime foundation exists, but normal activation remains blocked until approved deployment sources/listeners and capability status are composed.
 8. **Verify failure behavior.** Provider outage, changed keys, stale assertions, revoked users, wrong groups, and wrong tenants must fail closed without fallback.
 
 The administration UI and approved automation use the same versioned provider-management operations. The UI reaches them through the private Go BFF and same-origin generated client. Non-browser clients require separately governed API identity and capabilities; they cannot replay a browser session or bypass organization policy. Both paths produce the same expected-version/idempotency receipts and immutable audit records. These privileged operations are never exposed on the public dashboard listener.
@@ -75,9 +75,9 @@ See the [OASIS SAML 2.0 standard](https://docs.oasis-open.org/security/saml/v2.0
 
 Direct directory authentication must use confidential authenticated transport with exact CA and server-name validation, bounded escaped searches, empty-password denial, referral denial unless separately reviewed, stable immutable directory identifiers, exact group mappings, throttling, generic errors, and protected bind-credential references. Email and display name are profile attributes, not identity keys.
 
-The provider-neutral generic LDAP adapter is built behind separate public-trust and service-credential custody interfaces. It supports LDAPS and mandatory StartTLS and the private candidate test invokes that exact adapter, but it is not registered as a login route and has no production custody/trust/admission source. Active Directory remains unimplemented at the wire layer. See [LDAP protocol RFC 4511](https://www.rfc-editor.org/rfc/rfc4511), [ADR 0184](../adr/0184-private-ldap-candidate-test-ceremony.md), and the [LDAP/Active Directory qualification plan](../qualification/LDAP_ACTIVE_DIRECTORY.md).
+The provider-neutral LDAP adapter and evaluation login/session runtime are built behind separate trust, service-custody, admission, route, governance and session seams. USER and ADMINISTRATION use different route sets/cookies; every session revalidates the exact active route and stable governance authority. There is no production source/listener composition yet. Active Directory remains unimplemented at the wire layer. See [LDAP protocol RFC 4511](https://www.rfc-editor.org/rfc/rfc4511), [ADR 0185](../adr/0185-provider-routed-ldap-login-session-foundation.md), and the [LDAP/Active Directory qualification plan](../qualification/LDAP_ACTIVE_DIRECTORY.md).
 
-The private UI accepts an LDAP DRAFT with directory schema 1.0.0, endpoint/TLS/name/base/attribute bounds, one stable group entryUUID and versioned trust/custody references. Configuration never accepts a bind password or certificate body. The separate test form accepts one end-user password for one request, clears it, and records only minimized stable-ID proof. Creating a DRAFT does not test it; passing the test does not enable it. Active Directory cannot be submitted even if a browser removes the disabled-option attribute; the server and database reject it.
+The private UI accepts an LDAP DRAFT with directory schema 1.0.0, endpoint/TLS/name/base/attribute bounds, one stable group entryUUID and versioned trust/custody references. Configuration never accepts a bind password or certificate body. The test/login forms accept one user password for one request and clear it. Passing the test alone does not enable LDAP. Backend cutover requires a fresh exact runtime capability; the UI remains disabled until that status is safely projected. Active Directory cannot be submitted even if a browser removes the disabled-option attribute.
 
 ## Account linking and migration
 

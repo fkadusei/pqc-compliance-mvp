@@ -462,8 +462,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-043C2C` in progress: private memory-only LDAP candidate test",
-		"**Immediate next slice:** `PQC-043C2C` — provider-route-resolved LDAP login/session foundation",
+		"**Current development edge:** `PQC-043C2C` in progress: provider-routed LDAP login/session foundations",
+		"**Immediate next slice:** `PQC-043C2C` — remove or isolate the linked optional NTLM/MD4 dependency",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
@@ -490,7 +490,7 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 		"Continuous-discovery HMAC ingress, immutable observations/intents, governed dispatch, bounded recovery, and duplicate suppression",
 		"Authenticated GitHub repository collector runner",
 		"Split Kubernetes and OpenShift-compatible Helm charts",
-		"PQC-043C2C now carries LDAP from DRAFT configuration through one-use private credential testing",
+		"PQC-043C2C now carries LDAP from candidate/test through exact active routing",
 	)
 }
 
@@ -517,7 +517,7 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"Native scan flow",
 		"Imported evidence flow",
 		"Current status",
-		"PQC-043C2C now carries LDAP from DRAFT configuration through one-use private credential testing",
+		"PQC-043C2C now carries LDAP from candidate/test through exact active routing",
 		"A provider event is not job authority.",
 		"Authenticated single-cycle discovery controller with tenant/digest verification",
 		"Split strict-schema charts built; live platform qualification remains",
@@ -531,8 +531,8 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"PQC-043C1A/B/C1/C2/C3 and ADRs 0114–0119 locally qualify evaluation activation/login/password/recovery plus peer-admin",
 		"ADR 0117 and the Administration UX Task Catalog define stable task/risk/approval contracts",
 		"Role-aware administration shell and governed health are built",
-		"Provider administration is locally qualified for evaluation; LDAP DRAFT-to-TESTED proof is built while activation remains closed",
-		"LDAP contract, wire, candidate and private minimized-proof test are built/local",
+		"LDAP provider-routed login/session foundations are locally qualified for evaluation; default/UI activation remains closed",
+		"LDAP contract/wire/candidate/test plus separate-plane route/session foundations are built/local",
 		"React dashboard and role-aware administration shell are locally qualified",
 		"Vault webhook resolver and local PKI/CSI qualification are built",
 		"class=&quot;pqc-node partial&quot;&gt;&lt;strong&gt;Web dashboard",
@@ -1846,7 +1846,7 @@ func TestPrivateLDAPProviderCandidateGovernance(t *testing.T) {
 	forbidText(t, "LDAP candidate credential bodies", contract+persistence+migration071+migration072+openAPI,
 		"bind_password", "user_password", "password_body", "private_key_body")
 	requireText(t, "LDAP candidate status", adr+status,
-		"inactive-candidate", "migrations 071/072", "Active Directory", "memory-only LDAP candidate test")
+		"inactive-candidate", "migrations 071/072", "Active Directory", "provider-routed LDAP login/session foundations")
 	requireText(t, "patched OpenAPI YAML parser", webPackage+webLock,
 		`"js-yaml": "4.3.2"`, `"node_modules/js-yaml"`, `"version": "4.3.2"`)
 }
@@ -1878,6 +1878,38 @@ func TestPrivateLDAPCandidateTestGovernance(t *testing.T) {
 		"LDAP activation remains unavailable", "Generic TEST execution", "provider-route-resolved LDAP login/session")
 	forbidText(t, "directory test durable credential fields", strings.ToLower(migration+claimGuard+store),
 		"login text", "password text", "password_body", "raw_peer_address", "directory_response_json")
+}
+
+func TestDirectoryLoginSessionFoundationGovernance(t *testing.T) {
+	root := repositoryRoot(t)
+	runtime := readFile(t, root, "internal/directorylogin/runtime.go")
+	form := readFile(t, root, "internal/directorylogin/form.go")
+	handler := readFile(t, root, "internal/webbff/directory_login_handler.go")
+	route := readFile(t, root, "internal/providermanagement/route.go")
+	store := readFile(t, root, "internal/storage/postgres/store.go") + readFile(t, root, "internal/storage/postgres/provider_cutover.go")
+	openAPI := readFile(t, root, "docs/openapi/directory-login.openapi.json")
+	script := readFile(t, root, "scripts/test-local-openldap.sh")
+	adr := readFile(t, root, "docs/adr/0185-provider-routed-ldap-login-session-foundation.md")
+	status := readFile(t, root, "docs/STATUS.md")
+	requireText(t, "directory login runtime", runtime,
+		"DirectoryProviderConfigurationForRoute", "ResolveDirectoryAuthenticator", "ResolveDirectoryPrincipal",
+		"ResolveDirectorySession", "SessionCustodyAdapter", "PurposeSession", "PurposeCSRF",
+		"RoleOrganizationAdministrator", "RolePlatformOperator", "AuthenticateSession", "RevocationSecurity")
+	requireText(t, "directory login plane and form boundary", form+handler+openAPI,
+		"MaximumLoginFormBytes = 4096", "directory.NewPassword", "defer clear(body)",
+		"/auth/ldap/login", "/admin/auth/ldap/login", "__Host-pqcscan-", "SameSiteStrictMode",
+		"NewEvaluationDirectoryUserMux", "NewPrivateEvaluationDirectoryAdministrationMux",
+		"ExpectedProviderVersion", "ExpectedBindingVersion", "ExpectedConfigurationDigest",
+		"Origin", "Sec-Fetch-Site", "X-PQCScan-CSRF")
+	requireText(t, "directory runtime capability", route+store,
+		"RuntimeCapabilitySchemaVersion", "directory-login-session-v1", "MaximumRuntimeCapabilityAge",
+		"RuntimeCapabilitySource", "NewWithProviderRuntimeCapabilities", "providerRuntimeCapabilities == nil",
+		"ValidateRuntimeCapabilityForCandidate")
+	requireText(t, "directory login local evidence", script+adr+status,
+		"TestOpenLDAPRouteLoginCreatesAndRevalidatesMinimizedSession", "provider-routed LDAP login/session",
+		"default store", "React activation", "NTLM/MD4")
+	forbidText(t, "directory login durable credential fields", strings.ToLower(runtime+route+store),
+		`json:"password"`, "password_body", "login_name text", "directory_response_json", "fallbackprovider")
 }
 
 func TestProductionLocalPrivateRouteContract(t *testing.T) {

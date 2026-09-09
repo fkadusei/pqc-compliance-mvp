@@ -47,8 +47,16 @@ func (s *Store) EnableCandidate(ctx context.Context, authority providermanagemen
 		// A successful LDAP candidate test does not imply that a deployable
 		// login/session route exists. Keep it inactive until that separately
 		// qualified runtime capability is introduced.
+		var runtimeCapability *providermanagement.RuntimeCapability
 		if candidate.Configuration.IdentityProfile == identityprofile.IdentityLDAP {
-			return providermanagement.ErrConflict
+			if s.providerRuntimeCapabilities == nil {
+				return providermanagement.ErrConflict
+			}
+			capability, capabilityErr := s.providerRuntimeCapabilities.ResolveProviderRuntime(ctx, candidate.DefensiveCopy(), authority.RequestedAt)
+			if capabilityErr != nil || providermanagement.ValidateRuntimeCapabilityForCandidate(capability, candidate, authority.RequestedAt) != nil {
+				return providermanagement.ErrConflict
+			}
+			runtimeCapability = &capability
 		}
 		var testExpires time.Time
 		if err := tx.QueryRowContext(ctx, `SELECT expires_at FROM web_identity_provider_tests
@@ -139,10 +147,15 @@ func (s *Store) EnableCandidate(ctx context.Context, authority providermanagemen
 			candidate.Plane, "ENABLE", receiptRequest, result, authority.RequestedAt); err != nil {
 			return err
 		}
+		details := map[string]any{"access_plane": candidate.Plane, "provider_version": candidate.Version,
+			"binding_version": binding.Version, "previous_provider_id": binding.PreviousProviderID}
+		if runtimeCapability != nil {
+			details["runtime_capability_source"] = runtimeCapability.SourceID
+			details["runtime_profile"] = runtimeCapability.RuntimeProfile
+			details["runtime_observed_at"] = runtimeCapability.ObservedAt
+		}
 		return insertAudit(ctx, tx, candidate.OrganizationID, "user", authority.Principal.Subject,
-			"identity_provider.enabled", "identity_provider", candidate.ProviderID,
-			map[string]any{"access_plane": candidate.Plane, "provider_version": candidate.Version,
-				"binding_version": binding.Version, "previous_provider_id": binding.PreviousProviderID})
+			"identity_provider.enabled", "identity_provider", candidate.ProviderID, details)
 	})
 	return result, err
 }

@@ -2,7 +2,9 @@ package providermanagement
 
 import (
 	"context"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/example/pqcscan/internal/identityprofile"
 )
@@ -40,6 +42,39 @@ func TestRouteResolverReturnsOnlyExactCurrentProvider(t *testing.T) {
 	resolver, _ = NewRouteResolver(routeFixture{selection: wrongDigest})
 	if _, err := resolver.Resolve(context.Background(), "org-001", identityprofile.PlaneAdministration); err == nil {
 		t.Fatal("substituted route configuration was accepted")
+	}
+}
+
+func TestDirectoryRuntimeCapabilityIsExactFreshAndVersionBound(t *testing.T) {
+	now := time.Date(2026, 9, 9, 12, 0, 0, 0, time.UTC)
+	configuration := ldapProviderConfiguration()
+	digest, _ := ConfigurationDigest(configuration)
+	candidate := Candidate{SchemaVersion: SchemaVersion, OrganizationID: "org-001", ProviderID: "corporate-ldap",
+		DisplayName: "Corporate LDAP", Plane: identityprofile.PlaneAdministration, State: StateTested, Version: 2,
+		ConfigurationDigest: digest, Configuration: configuration, LatestTestID: "ldap-test", CreatedAt: now, UpdatedAt: now}
+	capability := RuntimeCapability{SchemaVersion: RuntimeCapabilitySchemaVersion, SourceID: "runtime-local-1",
+		OrganizationID: candidate.OrganizationID, ProviderID: candidate.ProviderID, ProviderVersion: candidate.Version,
+		ConfigurationDigest: candidate.ConfigurationDigest, Plane: candidate.Plane, IdentityProfile: identityprofile.IdentityLDAP,
+		RuntimeProfile: DirectoryRuntimeProfile, ObservedAt: now, ExpiresAt: now.Add(time.Minute)}
+	if ValidateRuntimeCapabilityForCandidate(capability, candidate, now) != nil {
+		t.Fatal("valid runtime capability rejected")
+	}
+	for name, mutate := range map[string]func(*RuntimeCapability){
+		"tenant":  func(value *RuntimeCapability) { value.OrganizationID = "org-other" },
+		"version": func(value *RuntimeCapability) { value.ProviderVersion++ },
+		"digest":  func(value *RuntimeCapability) { value.ConfigurationDigest = "sha3-384:" + strings.Repeat("f", 96) },
+		"plane":   func(value *RuntimeCapability) { value.Plane = identityprofile.PlaneUser },
+		"profile": func(value *RuntimeCapability) { value.IdentityProfile = identityprofile.IdentityOIDC },
+		"runtime": func(value *RuntimeCapability) { value.RuntimeProfile = "unknown" },
+		"expired": func(value *RuntimeCapability) { value.ExpiresAt = now },
+	} {
+		t.Run(name, func(t *testing.T) {
+			changed := capability
+			mutate(&changed)
+			if ValidateRuntimeCapabilityForCandidate(changed, candidate, now) == nil {
+				t.Fatal("substituted runtime capability accepted")
+			}
+		})
 	}
 }
 

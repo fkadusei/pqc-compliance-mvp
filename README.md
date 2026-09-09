@@ -1,6 +1,6 @@
 # PQC Compliance MVP
 
-PQC-043C2C now includes the provider-neutral directory contract, locally qualified OpenLDAP wire adapter, LDAP candidate administration and a private memory-only LDAP test ceremony (ADRs 0181-0184). A successful test records stable UUID/group proof and leaves the candidate inactive; activation is blocked until the LDAP login/session route exists. Active Directory remains disabled. `make test-openldap-directory` retains the no-egress real-wire gate; see [Directory identity](docs/DIRECTORY_IDENTITY.md).
+PQC-043C2C now includes the directory contract, locally qualified OpenLDAP adapter, candidate administration/test and an evaluation provider-routed LDAP login/session foundation for separate user/private-admin planes (ADRs 0181-0185). Exact stable identity/group governance, PostgreSQL sessions and runtime-capability-gated cutover are built; default activation and the React control remain closed until production sources/listeners/status projection exist. Active Directory remains disabled. See [Directory identity](docs/DIRECTORY_IDENTITY.md).
 
 B3D3 baseline provider administration now includes create/test/enable/rollback controls and a [disposable authenticated lab](docs/LOCAL_PROVIDER_TEST_LAB.md) joining the private UI, OIDC and PostgreSQL. LDAP/Active Directory provider foundations are next. The [synthetic preview](docs/PROVIDER_ADMIN_UI.md) is separate, and [Current Architecture V140](docs/CURRENT_ARCHITECTURE_V140.html) remains historical.
 

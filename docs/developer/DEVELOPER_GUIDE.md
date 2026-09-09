@@ -8,6 +8,8 @@ ADR 0183 adds the LDAP candidate configuration union and migrations 071/072. Pre
 
 ADR 0184 implements that separate form through `internal/directorytestflow`, `DirectoryProviderTestHandler` and migration 073. Preserve the exact seven-field URL-encoded parser, 4 KiB/1,024-byte limits, mutable-body clearing, zeroable password, server-derived `directory-source-sha3-384-v1`, durable claim-before-bind, exact candidate-to-adapter comparison and proof-only save retry. Persist only stable UUID/group kinds and timestamps. Do not log the login, body, peer address or provider errors; do not route LDAP through generic `execute/test`; do not permit activation before a login/session route is qualified. `make test-openldap-directory` now includes the real-wire coordinator proof test.
 
+ADR 0185 adds `internal/directorylogin` and the evaluation handlers. Preserve exact active-route and adapter matching, stable-fact-only governance, USER/ADMINISTRATION role separation, distinct route/cookie names, one-use form binding, safe parser, per-use session authority and no fallback. `RuntimeCapability` is deployment-owned, exact and at most five minutes old; never accept it from browser/tenant input. `postgres.New` must remain deny-by-default while explicit capability construction can authorize cutover. The React control remains disabled until a private status projection and production composition exist. `make test-openldap-directory` now includes real routed login/session coverage.
+
 OpenAPI generation retains `openapi-typescript` 7.13.0/Redocly 1.34.19 but the root lockfile directly pins and overrides their transitive `js-yaml` to patched 4.3.2. Do not remove that override until the generator's own exact dependency is upgraded and full generation/audit checks pass.
 
 ADR 0180 completes baseline transition controls over existing B3D2 routes. Never obtain expected versions from form fields or build approval evidence in the browser. Preserve full result cross-checks and exact command retries. USER success refreshes; ADMIN success/access loss clears metadata and must not select a login fallback. Run frontend transition tests and the full provider lab; external-provider replacement/restoration parsing is covered by client fixtures, with existing PostgreSQL backend coverage.
@@ -31,7 +33,7 @@ Provider route and browser-authority reads now use repeatable-read snapshots. A 
 - **Audience:** contributors, integrators, plugin/provider authors, security reviewers, and release engineers
 - **Applies to:** source `0.100.0`
 - **Status:** Built development guide
-- **Last reviewed:** 2026-09-04
+- **Last reviewed:** 2026-09-09
 
 ## Before changing the product
 

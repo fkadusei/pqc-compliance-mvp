@@ -1,5 +1,19 @@
 # Validation Record
 
+## PQC-043C2C provider-routed LDAP login/session foundation — 2026-09-09
+
+ADR 0185 adds an executable LDAP login/session foundation for separate user and private-administration planes. This is **built and locally qualified for evaluation**, not a released listener or production-qualified identity service.
+
+- Passed: race-enabled runtime tests for exact ACTIVE LDAP route and adapter configuration, stable configured-group membership, user/admin role separation, password destruction, session/CSRF issuance, exact custody binding, per-use route/governance/revocation validation, authority-loss revocation, logout, managed-local fallback denial, provider/version/descriptor/credential/role substitution, closed governance-outage classification and protection of another provider's session.
+- Passed: password-safe form parser and evaluation handler tests for one-use form/binding, exact provider/binding/configuration snapshot, route-change-before-LDAP denial, separate user/admin paths and cookie names, fixed return routes, session projection/logout and denial before authentication for plaintext, wrong/duplicate origin or fetch metadata, cross-site requests, forwarded/identity/bearer/product headers, missing binding, wrong media, duplicate password and opposite-plane routes. Cross-site session/logout requests cannot clear valid cookies or session state.
+- Passed: expanded digest-pinned internal-only OpenLDAP gate. A real LDAPS authentication now flows through the active-route runtime, stable governance projection, session creation/revalidation and authority-loss denial while existing test and transport denial coverage remains green.
+- Passed: disposable PostgreSQL session lifecycle with safe `web_sessions` metadata, RLS invisibility, stable principal revalidation and durable revocation. The provider lifecycle separately proves default LDAP activation denial, exact fresh runtime-capability authorization, atomic cutover, safe capability-source/profile audit, active-route resolution and administrator-plane session creation through that route.
+- Runtime authority: `RuntimeCapability` schema 1.0.0 binds source, tenant, provider/version/configuration digest, plane, LDAP/runtime profiles, observation and at most five-minute expiry. Missing, stale or substituted authority fails closed. The browser cannot submit it.
+- No new cryptographic use: the slice reuses registered directory TLS, directory source-correlation and browser session-correlation profiles without tenant/target selection or fallback.
+- Passed: `FuzzParseLoginForm` for 15 seconds with 745,578 executions and 61 new interesting inputs after the seed corpus; no panic or retained accepted submission occurred.
+- Passed final gates: `make test-governance`, `make test-directory-identity`, `make test-openldap-directory`, the updated `make postgres-test`, `make test-local`, `make test-platform-builds`, `make build`, repository-local-cache `go vet ./...`, `go mod tidy -diff`, `git diff --check`, installed-Chrome provider-admin regression and full npm audit with zero vulnerabilities.
+- Not run or claimed: production trust/service-custody/admission/session-governance or form-intent sources, capability status API/UI, packaged public/private listeners, HA/rotation/outage/customer qualification, Active Directory, Samba or Windows Server AD DS.
+
 ## PQC-043C2C private LDAP candidate test — 2026-09-08
 
 ADR 0184 and migrations 073/074 implement and harden the memory-only private LDAP candidate-test path. This is **built and locally qualified** against a controlled disposable OpenLDAP profile; it is not a deployable login route or production qualification.

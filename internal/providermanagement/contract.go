@@ -275,14 +275,34 @@ func DirectoryProviderConfiguration(candidate Candidate) (directoryidentity.Conf
 	if ValidateCandidate(candidate) != nil || candidate.Configuration.IdentityProfile != identityprofile.IdentityLDAP || candidate.Configuration.Directory == nil {
 		return directoryidentity.Configuration{}, ErrInvalidContract
 	}
-	settings := candidate.Configuration.Directory
+	return directoryProviderConfiguration(candidate.OrganizationID, candidate.ProviderID, candidate.Version, candidate.Plane, candidate.Configuration)
+}
+
+// DirectoryProviderConfigurationForRoute projects only an already validated
+// active route. Browser login input can never select an endpoint or provider.
+func DirectoryProviderConfigurationForRoute(selection RouteSelection) (directoryidentity.Configuration, error) {
+	if ValidateRouteSelection(selection) != nil || selection.Source != RouteExternalCandidate ||
+		selection.IdentityProfile != identityprofile.IdentityLDAP || selection.Configuration == nil {
+		return directoryidentity.Configuration{}, ErrInvalidContract
+	}
+	return directoryProviderConfiguration(selection.OrganizationID, selection.ProviderID, selection.ProviderVersion,
+		selection.Plane, *selection.Configuration)
+}
+
+func directoryProviderConfiguration(organizationID, providerID string, providerVersion uint64,
+	plane identityprofile.AccessPlane, providerConfiguration Configuration) (directoryidentity.Configuration, error) {
+	if ValidateConfiguration(providerConfiguration) != nil || providerConfiguration.IdentityProfile != identityprofile.IdentityLDAP ||
+		providerConfiguration.Directory == nil {
+		return directoryidentity.Configuration{}, ErrInvalidContract
+	}
+	settings := providerConfiguration.Directory
 	configuration := directoryidentity.Configuration{
-		SchemaVersion: directoryidentity.SchemaVersion, OrganizationID: candidate.OrganizationID,
-		ProviderID: candidate.ProviderID, ConfigurationVersion: candidate.Version,
-		Profile: candidate.Configuration.IdentityProfile, Plane: candidate.Plane, Kind: directoryidentity.KindLDAP,
+		SchemaVersion: directoryidentity.SchemaVersion, OrganizationID: organizationID,
+		ProviderID: providerID, ConfigurationVersion: providerVersion,
+		Profile: providerConfiguration.IdentityProfile, Plane: plane, Kind: directoryidentity.KindLDAP,
 		Endpoint: settings.Endpoint, Transport: settings.Transport, TLSProfile: settings.TLSProfile,
-		ServerName: settings.ServerName, TrustReference: candidate.Configuration.PublicTrustReference,
-		ServiceCredentialReference: candidate.Configuration.CredentialReference, BaseDN: settings.BaseDN,
+		ServerName: settings.ServerName, TrustReference: providerConfiguration.PublicTrustReference,
+		ServiceCredentialReference: providerConfiguration.CredentialReference, BaseDN: settings.BaseDN,
 		LoginAttribute: settings.LoginAttribute, UserObjectClass: settings.UserObjectClass,
 		StableIDAttribute: settings.StableIDAttribute, StableIDKind: settings.StableIDKind,
 		GroupStrategy: settings.GroupStrategy, MaximumGroups: settings.MaximumGroups,

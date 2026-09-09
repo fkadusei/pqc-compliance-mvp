@@ -7,13 +7,15 @@ Identity-provider public trust identifiers use `trust:<stable-id>:v<positive>`. 
 - **Audience:** administrators, operators, developers, and deployment engineers
 - **Applies to:** source `0.100.0`
 - **Status:** Built reference index; individual profiles vary in implementation and qualification status
-- **Last reviewed:** 2026-09-01
+- **Last reviewed:** 2026-09-09
 
 ## How to use this reference
 
 PQCScan configuration is deliberately split by component and authority. There is no universal configuration file. Start from a maintained example, validate it with the owning command, and supply secret values through approved runtime custody rather than adding unrecognized fields.
 
 Unknown fields, mixed profiles, relative paths where absolute protected paths are required, and unavailable secure adapters fail closed. Examples are non-secret templates; they are not production defaults.
+
+LDAP login runtime configuration is server/deployment-owned: one organization, one USER or ADMINISTRATION plane, exact route resolver, trust/service-custody/admission/authenticator resolver, stable governance resolver, session store/policy, form-intent store, origin and fixed return route. The login form cannot select these. A `directory-login-session-v1` capability must match the candidate organization, provider/version/configuration digest, plane and profile, identify its deployment source, and expire within five minutes. The default PostgreSQL store has no such authority.
 
 Installation configuration establishes managed-local private administration only. OIDC, SAML, LDAP and Active Directory metadata are later organization/plane provider candidates created by a current private administrator; they are not installer bootstrap fields. Secret bodies remain deployment-custodied references.
 

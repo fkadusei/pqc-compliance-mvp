@@ -1,6 +1,6 @@
 # PQCScan administrator guide
 
-Direct LDAP/Active Directory is not yet a usable login option. The private identity-provider page can create an LDAP DRAFT and perform one **Test LDAP connection** using an end-user username/password that is never saved or logged. Never paste a service password or CA/private-key body; configuration accepts references only. A successful test records stable `entryUUID` identity/group proof and leaves LDAP inactive. Enablement stays unavailable until its login/session route exists. Active Directory remains disabled and rejected server-side. See [directory identity](../DIRECTORY_IDENTITY.md).
+Direct LDAP now has locally qualified evaluation login/session foundations, but it is not a deployed production login option. The private page can create/test an LDAP candidate; a successful test records stable `entryUUID` identity/group proof. Backend cutover additionally requires an exact fresh deployment runtime capability. The current UI keeps enablement disabled until production sources, separate listeners and capability status are composed. Never paste a service password or CA/private-key body; only the dedicated login/test forms accept one user password for one request. Active Directory remains disabled. See [directory identity](../DIRECTORY_IDENTITY.md).
 
 Enablement and rollback now require explicit review and confirmation (ADR 0180). Select a TESTED provider to enable it; select the current ACTIVE provider to roll back within its approved window. The server rechecks test freshness and organization requirements. Administration-plane changes may end your session; sign in through the active approved provider and inspect current state if the outcome is uncertain. The [local lab](../LOCAL_PROVIDER_TEST_LAB.md) demonstrates user-plane changes while preserving administrator access.
 
@@ -21,7 +21,7 @@ After an administration-provider switch, the former local administrator cannot a
 - **Audience:** organization administrators, platform administrators, installers, and security owners
 - **Applies to:** source `0.100.0`
 - **Status:** Built guide; linked capabilities have individual qualification status
-- **Last reviewed:** 2026-09-04
+- **Last reviewed:** 2026-09-09
 
 ## What an administrator is responsible for
 
