@@ -60,6 +60,7 @@ Numbered `CURRENT_ARCHITECTURE_V*.html` snapshots are frozen at the user's reque
 - Versioned product crypto-agility catalog schema 1.1 with twenty-one current use cases, including separate evaluation and production-managed password profiles, secret-free provider-credential fingerprinting, indirect Vault certificate-auth custody, browser session correlation, OIDC code/PKCE, SAML 2.0 XMLDSIG broker validation, direct directory TLS/channel-binding and session-token custody, closed authority/selection/algorithm states, replacement and migration requirements, defensive-copy validation, a production Go import gate and a separate reviewed operational-source registry. New Go cryptographic dependencies or deployable operational cryptographic sources fail governance until registered. Fixed workload-fingerprint and provider-protocol algorithms remain explicit `PQC-041` migration debt.
 - Go CLI, reusable repository/TLS engine, normalized findings, CBOM, JSON/HTML reports, and optional SQLite history/comparison.
 - Bounded semantic repository detection for Python, Go, Java, JavaScript/TypeScript, C/C++, and C#/.NET with safe fallbacks.
+- The current eight language targets are not production-qualified ecosystems. `PQC-052` is now a P0 foundation requiring a versioned library/API/build/configuration support matrix, per-cell ground truth and quality measurement, bounded semantic/dataflow and enterprise-scale security gates, approved representative-repository evidence and a common new-language admission standard. Unsupported, unmeasured, partial and fallback-only paths remain explicit and cannot support GREEN.
 - Public-certificate and explicit TLS inventory with private-key exclusion, SSRF controls, and coverage-aware failure reporting.
 - Independent deterministic PQC readiness, operation-aware classical security, named standards posture, and coverage decisions.
 - Organization-scoped PostgreSQL control-plane foundation with forced RLS, migrations, assets, policy-profile registration, asset relationships, jobs, leases, audit, imported evidence, and signed-result acceptance.
@@ -175,6 +176,7 @@ Numbered `CURRENT_ARCHITECTURE_V*.html` snapshots are frozen at the user's reque
 
 ## Production qualification still required
 
+- `PQC-052` qualification of every claimed current-language ecosystem and matrix cell, including measured false positives/negatives, coverage and resource behavior against approved representative repositories with independent review. The existing bounded adapters and synthetic/public tests do not establish comprehensive ecosystem support.
 - Approved managed-local bootstrap custody plus separated production user/admin listeners; later OIDC/SAML/LDAP/Active Directory provider management and validated IdP assurance/reauthentication; managed-local ordinary-user delivery; and emergency recovery. Approved workload issuer/enrollment, GitHub App custody/rotation, non-exportable TLS/on-premises result custody and identity/key/token revocation telemetry also remain. The evaluation password adapter remains separate; managed-local administration and public ordinary-user flows are locally qualified no-listener compositions, not packaged production listeners.
 - Completion of `PQC-041` algorithm-labelled enrollment migration, successor transport/certificate profiles, and operational cryptographic activation/deprecation qualification.
 - Approved live Vault KV v2 policy denial, certificate/token rotation and revocation, audit correlation, HA/outage, throttling, backup/restore, upgrade, and incident evidence.
@@ -194,6 +196,8 @@ Continuous discovery and the evaluation OIDC/BFF dashboard remain locally qualif
 3. `PQC-043C2B3D4`: separately authenticated private automation adapter; workload/delegated authority must precede execution.
 
 Production-worker qualification continues as a separate evidence track and does not block cloud-free dispatcher development.
+
+`PQC-052` is a parallel P0 scanner-foundation track and must complete before PQCScan makes a comprehensive or production-qualified ecosystem claim. It does not change the immediate identity slice ordering by itself.
 
 ## Explicitly deferred
 

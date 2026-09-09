@@ -1,5 +1,13 @@
 # Validation Record
 
+## PQC-052 repository ecosystem hardening governance — 2026-09-09
+
+`PQC-052` adds a P0 execution and qualification plan only. It creates no parser, rule, schema, scanner behavior, posture decision, dependency, database state, network authority or production qualification. The backlog, TODO queue, roadmap, HLD/LLD, status, traceability and maintained architecture now agree that Python, Go, Java, JavaScript, TypeScript, C, C++ and C#/.NET are bounded reviewed-pattern targets rather than comprehensive production-qualified ecosystems.
+
+The tracked definition of done requires a versioned machine/human support matrix; independently measured ground-truth quality and coverage per matrix cell; bounded wrapper/dataflow/build/configuration and lockfile/transitive evidence; enterprise repository resource, cancellation and determinism gates; adversarial fuzz/private-material/path tests; approved representative-repository evidence in restricted custody; and the same admission template for future languages. Unknown, unmeasured, partial and fallback-only evidence cannot support GREEN.
+
+Validation passed: focused governance/status/backlog/roadmap/traceability/architecture drift checks; `make test-governance`; complete `make test-local` including 52 frontend tests, builds, Storybook, zero npm production vulnerabilities and all Go packages; Windows AMD64/ARM64 `make test-platform-builds`; `go vet ./...`; `go mod tidy -diff`; `make build`; and `git diff --check`. No schema, runtime, dependency, provider or production qualification changed, so no PostgreSQL or live-provider gate applies.
+
 ## PQC-043C2C simple-bind-only LDAP dependency — 2026-09-09
 
 ADR 0186 replaces the external go-ldap 3.4.14 root package with a license-retaining, checksum-recorded internal subset. Its bind implementation accepts only non-empty RFC 4513 simple bind; client abstraction, anonymous/unauthenticated, DIGEST-MD5, NTLM/pass-the-hash, GSSAPI, write, password-change and unrelated extended-operation files are absent. The root manifests no longer contain go-ldap, Azure NTLM or their GSSAPI/Kerberos-only transitive modules. No schema, persistence, tenant/provider/role authority, password-custody contract, posture policy or product cryptographic profile changed.
