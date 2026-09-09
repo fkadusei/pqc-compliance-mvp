@@ -465,6 +465,7 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 		"**Current development edge:** `PQC-043C2C` in progress: provider-routed LDAP login/session foundations plus an audited simple-bind-only wire dependency with NTLM/MD4 removed",
 		"**Immediate next slice:** `PQC-043C2C` — add pinned Samba AD-compatible binary identifier",
 		"`PQC-052` is now a P0 foundation",
+		"`PQC-053` is a parallel P0 context track",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
@@ -533,6 +534,7 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"ADR 0117 and the Administration UX Task Catalog define stable task/risk/approval contracts",
 		"Role-aware administration shell and governed health are built",
 		"PQC-052 is a P0 scanner-foundation gate",
+		"PQC-053 is the planned governed cryptographic knowledge-graph track",
 		"LDAP provider-routed login/session foundations are locally qualified for evaluation; default/UI activation remains closed",
 		"LDAP contract/wire/candidate/test plus separate-plane route/session foundations are built/local",
 		"React dashboard and role-aware administration shell are locally qualified",
@@ -638,6 +640,11 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 		"PQC-052B — Ground-truth corpus and quality measurements",
 		"PQC-052G — Production-representative qualification",
 		"PQC-052H — New-language admission template",
+		"Governed cryptographic knowledge graph and agent context (`PQC-053`)",
+		"PQC-053A — Entity, relationship and identity contract",
+		"PQC-053F — Bounded role-aware graph/context API",
+		"PQC-053H — Provider-neutral AI-agent context",
+		"PQC-053I — Security, scale and production qualification",
 		"PQC-043 — User identity and session boundary",
 		"PQC-044 — Dashboard query APIs",
 		"PQC-048 — Frontend security gates",
@@ -655,7 +662,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	)
 
 	backlog := readFile(t, root, "BACKLOG.md")
-	for _, id := range []string{"PQC-026", "PQC-027", "PQC-028", "PQC-029", "PQC-030", "PQC-031", "PQC-032", "PQC-033", "PQC-034", "PQC-035", "PQC-036", "PQC-037", "PQC-038", "PQC-039", "PQC-040", "PQC-041", "PQC-042", "PQC-043", "PQC-044", "PQC-045", "PQC-046", "PQC-047", "PQC-048", "PQC-049", "PQC-050", "PQC-052"} {
+	for _, id := range []string{"PQC-026", "PQC-027", "PQC-028", "PQC-029", "PQC-030", "PQC-031", "PQC-032", "PQC-033", "PQC-034", "PQC-035", "PQC-036", "PQC-037", "PQC-038", "PQC-039", "PQC-040", "PQC-041", "PQC-042", "PQC-043", "PQC-044", "PQC-045", "PQC-046", "PQC-047", "PQC-048", "PQC-049", "PQC-050", "PQC-052", "PQC-053"} {
 		requireText(t, "BACKLOG.md", backlog, id)
 	}
 	requireText(t, "BACKLOG.md", backlog,
@@ -669,6 +676,8 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 		"WCAG 2.2 AA",
 		"Production-quality repository language ecosystem hardening",
 		"Unsupported or unmeasured behavior stays explicit and cannot support GREEN",
+		"governed cryptographic knowledge graph and agent context boundary",
+		"PostgreSQL remains authoritative",
 	)
 
 	roadmap := readFile(t, root, "ROADMAP.md")
@@ -679,6 +688,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 		"M4.5 — packaging and deployment",
 		"never connects directly to PostgreSQL",
 		"PQC-052 production-quality ecosystem hardening (planned P0)",
+		"PQC-053 governed cryptographic knowledge graph (planned P0)",
 	)
 
 	traceability := readFile(t, root, "docs/TRACEABILITY.md")
@@ -695,6 +705,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 		"Collector telemetry and governed failed-run recovery",
 		"Distributed webhook admission and external secret custody",
 		"Repository language ecosystem qualification",
+		"Governed cryptographic knowledge graph and agent context",
 		"Enterprise policy management",
 		"Cryptographic-store inventory",
 		"Standards-based exports",
@@ -702,6 +713,28 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 		"Built and cloud-free tested",
 		"Built and locally qualified",
 	)
+}
+
+func TestCryptographicKnowledgeGraphPlanningGovernance(t *testing.T) {
+	root := repositoryRoot(t)
+	design := readFile(t, root, "docs/CRYPTOGRAPHIC_KNOWLEDGE_GRAPH.md")
+	adr := readFile(t, root, "docs/adr/0187-governed-cryptographic-knowledge-graph.md")
+	documentation := readFile(t, root, "docs/DOCUMENTATION_HOME.md")
+	status := readFile(t, root, "docs/STATUS.md")
+	requireText(t, "cryptographic knowledge graph design", design,
+		"planned architecture and delivery gates only",
+		"deterministic, versioned and rebuildable projection",
+		"graph_entity_observations", "graph_edge_observations", "graph_projection_receipts",
+		"RESOLUTION_CANDIDATE", "one-hop and selected two-hop",
+		"no arbitrary SQL, Cypher, GraphQL", "MCP is a transport adapter",
+		"PQC-053A", "PQC-053I", "private-key body", "cannot become GREEN")
+	requireText(t, "cryptographic knowledge graph ADR", adr,
+		"Accepted as planned architecture", "Domain stores remain source of truth",
+		"PostgreSQL first", "read-only derived index", "AI cannot create authoritative graph facts",
+		"No generalized graph schema")
+	requireText(t, "cryptographic knowledge graph documentation links", documentation+status,
+		"Governed cryptographic knowledge graph", "ADR 0187", "no graph entity/edge schema",
+		"`PQC-053` is a parallel P0 context track")
 }
 
 func TestFrontendArchitectureHTMLStructure(t *testing.T) {

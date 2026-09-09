@@ -1,5 +1,13 @@
 # Validation Record
 
+## PQC-053 governed cryptographic knowledge graph planning — 2026-09-09
+
+ADR 0187 and `docs/CRYPTOGRAPHIC_KNOWLEDGE_GRAPH.md` establish planned architecture and nine delivery slices only. No graph schema/migration/table, projector, resolver, query/UI, agent protocol, graph database, dependency, posture rule, scanner behavior, credential path or production qualification is implemented.
+
+The design preserves current authoritative domain records and 30-type asset relationships; separates observation, coverage, policy decision, governed context and proposal; fixes PostgreSQL-first forced-RLS temporal projection; rejects private material, absolute paths, name/email/label-only merging and arbitrary traversal; and gives future agents only read-only, snapshot/digest-bound, citation-bearing context through provider-neutral operations. `PQC-052A/B` remains the quality prerequisite for comprehensive scan-derived graph claims.
+
+Validation passed: dedicated graph-planning governance assertions; `make test-governance`; complete `make test-local` including 52 frontend tests, builds, Storybook, zero npm production vulnerabilities and all Go packages; Windows AMD64/ARM64 `make test-platform-builds`; `go vet ./...`; `go mod tidy -diff`; `make build`; and `git diff --check`. No schema/runtime/dependency/provider changed, so PostgreSQL, graph-scale, AI-agent and live-provider gates are future `PQC-053` work rather than evidence for this planning slice.
+
 ## PQC-052 repository ecosystem hardening governance — 2026-09-09
 
 `PQC-052` adds a P0 execution and qualification plan only. It creates no parser, rule, schema, scanner behavior, posture decision, dependency, database state, network authority or production qualification. The backlog, TODO queue, roadmap, HLD/LLD, status, traceability and maintained architecture now agree that Python, Go, Java, JavaScript, TypeScript, C, C++ and C#/.NET are bounded reviewed-pattern targets rather than comprehensive production-qualified ecosystems.

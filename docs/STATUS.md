@@ -64,6 +64,7 @@ Numbered `CURRENT_ARCHITECTURE_V*.html` snapshots are frozen at the user's reque
 - Public-certificate and explicit TLS inventory with private-key exclusion, SSRF controls, and coverage-aware failure reporting.
 - Independent deterministic PQC readiness, operation-aware classical security, named standards posture, and coverage decisions.
 - Organization-scoped PostgreSQL control-plane foundation with forced RLS, migrations, assets, policy-profile registration, asset relationships, jobs, leases, audit, imported evidence, and signed-result acceptance.
+- Existing graph capability is limited to 30 governed asset-to-asset relationship types, immutable attributes and authorized current one-hop dashboard summaries. ADR 0187 and `PQC-053` now define the planned generalized cryptographic knowledge graph and provider-neutral agent context boundary; no graph entity/edge schema, projector, resolution workflow, persistence, query API, UI, agent adapter or graph database is built.
 - Hybrid `ML-DSA-65+Ed25519-v1` lease-bound result signatures with replay, downgrade, compatibility, revocation, and atomic acceptance checks.
 - Supervised single-job worker, bounded resource policy, cancellation/renewal/failure lifecycle, durable outbox, allowlisted local Git and governed GitHub API acquisition, and isolated GitHub App credential-broker contracts.
 - The exact collector-created private GitHub job now passes a full evaluation worker cycle: lease and heartbeat, independently brokered KMS-backed acquisition, 86 bounded tree and 144 verified blob reads, immediate token revocation, 140-file deterministic scan, workspace deletion, hybrid ML-DSA-65 plus Ed25519 signing, durable outbox staging, atomic PostgreSQL acceptance, validated receipt, outbox deletion and post-completion credential denial. The result was YELLOW with 350 findings. Evaluation bearer/loopback transport and in-memory result keys were used; released mTLS/KMS-result deployment remains open.
@@ -177,6 +178,7 @@ Numbered `CURRENT_ARCHITECTURE_V*.html` snapshots are frozen at the user's reque
 ## Production qualification still required
 
 - `PQC-052` qualification of every claimed current-language ecosystem and matrix cell, including measured false positives/negatives, coverage and resource behavior against approved representative repositories with independent review. The existing bounded adapters and synthetic/public tests do not establish comprehensive ecosystem support.
+- `PQC-053` implementation and qualification of deterministic temporal graph observations, safe entity resolution, forced-RLS snapshots/rebuild, bounded human/agent context APIs, disclosure controls, graph-poisoning/traversal defenses, production-scale evidence and independent review. The current asset relationships are not a generalized knowledge graph.
 - Approved managed-local bootstrap custody plus separated production user/admin listeners; later OIDC/SAML/LDAP/Active Directory provider management and validated IdP assurance/reauthentication; managed-local ordinary-user delivery; and emergency recovery. Approved workload issuer/enrollment, GitHub App custody/rotation, non-exportable TLS/on-premises result custody and identity/key/token revocation telemetry also remain. The evaluation password adapter remains separate; managed-local administration and public ordinary-user flows are locally qualified no-listener compositions, not packaged production listeners.
 - Completion of `PQC-041` algorithm-labelled enrollment migration, successor transport/certificate profiles, and operational cryptographic activation/deprecation qualification.
 - Approved live Vault KV v2 policy denial, certificate/token rotation and revocation, audit correlation, HA/outage, throttling, backup/restore, upgrade, and incident evidence.
@@ -189,6 +191,8 @@ Numbered `CURRENT_ARCHITECTURE_V*.html` snapshots are frozen at the user's reque
 
 Continuous discovery and the evaluation OIDC/BFF dashboard remain locally qualified. Managed-local installation/bootstrap is distinct from optional later providers. Provider lifecycle persistence, transitions, route resolution, guarded private mutations and baseline administration UI are built/local with evaluation sources. Direct LDAP now has contract, wire, candidate/test, capability-gated route activation, separate-plane login/session foundations and an audited simple-bind-only dependency with NTLM/MD4 removed. Production sources, packaged listeners and capability-status UI are absent, so the default store and React activation remain closed. AD-compatible binary identity/groups, Windows/customer qualification, automation, metadata rollover, live qualification and emergency access remain open.
 
+The cryptographic context gap is also explicit: findings, policy decisions, ownership and asset relationships exist in separate authoritative domains, but no deterministic generalized graph currently joins algorithms, cryptographic uses, code locations, opaque key references, public certificates/stores, services, owners and policy citations. `PQC-053` owns that work without granting graph or AI authority.
+
 ## Next three development slices
 
 1. `PQC-043C2C`: add Samba AD-compatible binary identifier/group behavior without claiming Microsoft AD equivalence.
@@ -198,6 +202,8 @@ Continuous discovery and the evaluation OIDC/BFF dashboard remain locally qualif
 Production-worker qualification continues as a separate evidence track and does not block cloud-free dispatcher development.
 
 `PQC-052` is a parallel P0 scanner-foundation track and must complete before PQCScan makes a comprehensive or production-qualified ecosystem claim. It does not change the immediate identity slice ordering by itself.
+
+`PQC-053` is a parallel P0 context track. Contract work may begin early, but comprehensive scan-derived graph claims depend on `PQC-052A/B`; policy, store, verified-owner and sponsored-agent facts retain their separate workstream authority. It does not change the immediate identity slice ordering by itself.
 
 ## Explicitly deferred
 

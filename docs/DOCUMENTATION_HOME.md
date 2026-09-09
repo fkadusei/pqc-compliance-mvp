@@ -1,5 +1,7 @@
 # PQCScan documentation
 
+Cryptographic context and future agent grounding: [Governed cryptographic knowledge graph](CRYPTOGRAPHIC_KNOWLEDGE_GRAPH.md) and [ADR 0187](adr/0187-governed-cryptographic-knowledge-graph.md). `PQC-053` is planned architecture only; current capability remains governed asset relationships and bounded one-hop views. Domain records and deterministic policy stay authoritative.
+
 Direct directory authentication: [LDAP and Active Directory identity](DIRECTORY_IDENTITY.md) and ADRs [0181](adr/0181-provider-neutral-direct-directory-contract.md) through [0186](adr/0186-simple-bind-only-internal-ldap-wire-fork.md). Contract, OpenLDAP, candidate/test, capability-gated route, separate-plane login/session and NTLM/MD4-free wire-dependency foundations are built/local for evaluation. Production sources/listeners/status projection, Samba and Windows Active Directory remain.
 
 B3D3 baseline create/test/enable/rollback UI is built (ADR 0180), with a [disposable authenticated lab](LOCAL_PROVIDER_TEST_LAB.md). The [synthetic preview](PROVIDER_ADMIN_UI.md) remains separate. LDAP/Active Directory provider foundations are next. The [maintained production architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html) records current state; [V140](CURRENT_ARCHITECTURE_V140.html) remains historical.
@@ -28,6 +30,7 @@ This is the canonical entry point for PQCScan documentation. Start with the path
 | Build or extend PQCScan | [Developer guide](developer/DEVELOPER_GUIDE.md) |
 | Find configuration names and safe handling rules | [Configuration reference](reference/CONFIGURATION_REFERENCE.md) |
 | Integrate with product APIs | [Control-plane API](CONTROL_PLANE_API.md) and [dashboard BFF OpenAPI](openapi/dashboard-bff.openapi.json) |
+| Understand cryptographic relationships and future agent context | [Governed cryptographic knowledge graph](CRYPTOGRAPHIC_KNOWLEDGE_GRAPH.md) |
 | Qualify a real production-representative environment | [Production qualification plan](PRODUCTION_QUALIFICATION_PLAN.md) |
 | See what exists now and what is next | [Status](STATUS.md), [TODOs](../TODOS.md), and [Roadmap](../ROADMAP.md) |
 
@@ -41,6 +44,7 @@ This is the canonical entry point for PQCScan documentation. Start with the path
 - [CryptoDB rules](../internal/cryptodb/rules.json): deterministic rule data.
 - [Policy-profile schema](schema/policy-profile.schema.json) and [ADR 0035](adr/0035-immutable-organization-policy-profiles.md): current registration contract and limits.
 - [Scan comparison](SCAN_COMPARISON.md): local history and change interpretation.
+- [Governed cryptographic knowledge graph](CRYPTOGRAPHIC_KNOWLEDGE_GRAPH.md): planned temporal evidence graph, bounded queries and read-only agent context boundary.
 - [TLS network security](TLS_NETWORK_SECURITY.md): explicit endpoint authorization and SSRF controls.
 
 ### Administer and operate
