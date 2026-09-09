@@ -1,6 +1,6 @@
 # PQCScan operator guide
 
-The direct LDAP/AD provider is not an active login route yet. After migrations 071-073, private administration can create an LDAP DRAFT and perform a one-use credential test. DRAFT is configuration only; TESTED is minimized stable-ID proof and still inactive. Production trust/custody/admission, packaging and operational evidence remain absent, so LDAP activation is blocked. Active Directory is disabled. Production must supply exact versioned sources, validate FQDN/TLS, throttle without logging usernames, and retain rotation/outage/audit evidence. `make test-openldap-directory` remains controlled local qualification, not a production procedure.
+Direct LDAP now has an evaluation active-route/login/session foundation, but no released production listener. The default PostgreSQL store denies LDAP activation. Explicit deployment construction may authorize cutover only with an exact fresh runtime capability; missing/stale/substituted authority closes. Production still needs trust/service-custody/admission/session-governance/form sources, capability-status projection, separate public/private listeners and operational evidence. Active Directory is disabled. `make test-openldap-directory` remains controlled local qualification, not a production procedure.
 
 The provider lab now covers USER enablement and rollback (ADR 0180), revokes a representative user session and keeps its administrator session active. Manual mode leaves a TESTED candidate for inspection; use the User dashboard access plane. Live ADMIN federation handoff is not supplied by this lab. Policy approval/custody sources and released private listeners remain required before production.
 
@@ -23,7 +23,7 @@ A mismatched local provider binding now fails closed instead of selecting anothe
 - **Audience:** service operators, SREs, platform engineers, incident responders, and support engineers
 - **Applies to:** source `0.100.0`
 - **Status:** Built guide; production operations remain profile-specific and require qualification
-- **Last reviewed:** 2026-09-04
+- **Last reviewed:** 2026-09-09
 
 ## Operating model
 

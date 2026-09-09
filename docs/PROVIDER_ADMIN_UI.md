@@ -1,6 +1,6 @@
 # Provider administration UI — B3D3 baseline built
 
-Create/test/enable/rollback controls are built for the federated evaluation path (ADRs 0179/0180). ADRs 0183/0184 add LDAP candidate creation plus a separate one-use credential-test form. The synthetic preview simulates its DRAFT-to-TESTED UI transition without network access; the disposable OpenLDAP gate verifies the real encrypted bind/proof path. LDAP remains inactive because its login/session route is not built. **Next: PQC-043C2C — provider-route-resolved LDAP login/session foundation.** Production custody, listeners and live qualification remain separate.
+Create/test/enable/rollback controls are built for the federated evaluation path (ADRs 0179/0180). ADRs 0183-0185 add LDAP candidate/test plus provider-routed login/session foundations and typed capability-gated backend cutover. The synthetic preview simulates DRAFT-to-TESTED only. Its LDAP activation control remains disabled because production sources/listeners and capability-status projection are not composed. **Next: PQC-043C2C — remove/isolate optional NTLM/MD4 before AD expansion.**
 
 Latest checkpoint (ADR 0178): Test Provider now has a start control/client, private evaluation callback handler/coordinator and PostgreSQL completion handoff. The synthetic preview keeps Test Provider disabled; no fictional proof is generated. Existing local-web startup does not compose these components yet. The next labeled slice is **PQC-043C2B3D3 — Authenticated local composition and full-flow qualification**.
 

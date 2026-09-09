@@ -1,5 +1,7 @@
 # Changelog
 
+- Add the provider-routed LDAP login/session foundation for separate USER and ADMINISTRATION planes. Exact active routes feed real LDAP authentication, stable-ID governance, PostgreSQL sessions and per-request revalidation/revocation without fallback. A typed fresh deployment capability is required for LDAP cutover; the default store and current UI remain closed. Real OpenLDAP and PostgreSQL paths pass locally (ADR 0185).
+
 - Add the private memory-only LDAP candidate-test ceremony. An exact current-administrator confirmation is durably claimed before the encrypted bind; password bytes are zeroed, only stable UUID/group proof is retained, save retry never repeats authentication, and proof/candidate/confirmation/receipt/audit commit atomically under forced RLS. Claim-only INSERT privileges and a deferred confirmation/audit guard prevent forged completion rows. Real OpenLDAP and Chrome preview tests pass. LDAP activation remains blocked until its login/session route exists (ADR 0184/migrations 073/074).
 
 - Add LDAP as a real inactive provider-candidate option in the private administration UI and shared guarded domain/PostgreSQL workflow. Migrations 071/072 preserve existing OIDC/SAML records while enforcing a disjoint, versioned, secret-free directory shape. Active Directory is visible but disabled; LDAP password testing and enablement remain next. Pin patched `js-yaml` 4.3.2 after the slice exposed a high-severity build-tool advisory (ADR 0183).

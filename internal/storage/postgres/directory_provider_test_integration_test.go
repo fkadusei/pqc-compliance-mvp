@@ -10,12 +10,28 @@ import (
 	"testing"
 	"time"
 
+	"github.com/example/pqcscan/internal/directorylogin"
 	"github.com/example/pqcscan/internal/identityprofile"
 	"github.com/example/pqcscan/internal/identityprovider/directory"
 	"github.com/example/pqcscan/internal/identityprovider/localmanaged"
 	"github.com/example/pqcscan/internal/providermanagement"
 	"github.com/example/pqcscan/internal/webaccess"
 )
+
+type directoryRuntimeCapabilityFixture struct {
+	sourceID string
+	calls    int
+}
+
+func (fixture *directoryRuntimeCapabilityFixture) ResolveProviderRuntime(_ context.Context,
+	candidate providermanagement.Candidate, at time.Time) (providermanagement.RuntimeCapability, error) {
+	fixture.calls++
+	return providermanagement.RuntimeCapability{SchemaVersion: providermanagement.RuntimeCapabilitySchemaVersion,
+		SourceID: fixture.sourceID, OrganizationID: candidate.OrganizationID, ProviderID: candidate.ProviderID,
+		ProviderVersion: candidate.Version, ConfigurationDigest: candidate.ConfigurationDigest, Plane: candidate.Plane,
+		IdentityProfile: candidate.Configuration.IdentityProfile, RuntimeProfile: providermanagement.DirectoryRuntimeProfile,
+		ObservedAt: at, ExpiresAt: at.Add(time.Minute)}, nil
+}
 
 func TestPostgresDirectoryProviderTestProofLifecycle(t *testing.T) {
 	adminDSN, appDSN := os.Getenv("PQC_POSTGRES_ADMIN_TEST_DSN"), os.Getenv("PQC_POSTGRES_APP_TEST_DSN")
@@ -123,6 +139,54 @@ func TestPostgresDirectoryProviderTestProofLifecycle(t *testing.T) {
 		ExpectedProviderVersion: result.Candidate.Version, TestID: testRequest.TestID,
 		ExpectedCurrentProviderID: localmanaged.AdapterName, ExpectedCurrentProviderVersion: 1}); err == nil {
 		t.Fatal("LDAP candidate activated before a qualified login/session route existed")
+	}
+	capability := &directoryRuntimeCapabilityFixture{sourceID: "local-directory-runtime"}
+	capableStore, err := NewWithProviderRuntimeCapabilities(app, capability)
+	if err != nil {
+		t.Fatal(err)
+	}
+	at = at.Add(2 * time.Second)
+	enabled, err := capableStore.EnableCandidate(ctx, providerManagementAuthority(actor, at), providermanagement.EnableRequest{
+		SchemaVersion: providermanagement.SchemaVersion, RequestID: "directory-enable-capable", ProviderID: create.ProviderID,
+		ExpectedProviderVersion: result.Candidate.Version, TestID: testRequest.TestID,
+		ExpectedCurrentProviderID: localmanaged.AdapterName, ExpectedCurrentProviderVersion: 1})
+	if err != nil || enabled.Candidate.State != providermanagement.StateActive || capability.calls != 1 {
+		t.Fatalf("enabled=%+v capability_calls=%d error=%v", enabled, capability.calls, err)
+	}
+	var auditSource, auditProfile string
+	if err := admin.QueryRowContext(ctx, `SELECT details->>'runtime_capability_source',details->>'runtime_profile'
+	FROM audit_events WHERE organization_id=$1 AND action='identity_provider.enabled' AND object_id=$2
+	ORDER BY sequence DESC LIMIT 1`, org, create.ProviderID).Scan(&auditSource, &auditProfile); err != nil ||
+		auditSource != capability.sourceID || auditProfile != providermanagement.DirectoryRuntimeProfile {
+		t.Fatalf("runtime capability audit source=%q profile=%q error=%v", auditSource, auditProfile, err)
+	}
+	route, err := capableStore.ResolveActiveProviderRoute(ctx, org, identityprofile.PlaneAdministration)
+	if err != nil || route.ProviderID != create.ProviderID || route.IdentityProfile != identityprofile.IdentityLDAP || route.ProviderVersion != enabled.Candidate.Version {
+		t.Fatalf("route=%+v error=%v", route, err)
+	}
+	routeResolver, err := providermanagement.NewRouteResolver(capableStore)
+	if err != nil {
+		t.Fatal(err)
+	}
+	providerConfiguration, _ := providermanagement.DirectoryProviderConfigurationForRoute(route)
+	loginFixture := &postgresDirectoryLoginFixture{route: route, configuration: providerConfiguration, now: at,
+		principal: webaccess.GovernedPrincipal{OrganizationID: org, Subject: "11111111-1111-1111-1111-111111111111",
+			Roles: []webaccess.Role{webaccess.RoleOrganizationAdministrator}, RevocationVersion: 1}}
+	loginRuntime, err := directorylogin.New(org, identityprofile.PlaneAdministration, routeResolver, loginFixture,
+		loginFixture, capableStore, sessionPolicy, func() time.Time { return loginFixture.now })
+	if err != nil {
+		t.Fatal(err)
+	}
+	loginPassword, _ := directory.NewPassword([]byte("postgres-directory-password"))
+	loginResult, err := loginRuntime.Authenticate(ctx, directorylogin.LoginRequest{SchemaVersion: directorylogin.SchemaVersion,
+		RequestID: "directory-active-route-login", ExpectedRoute: route.DefensiveCopy(), Login: "alice",
+		Password: loginPassword, SourceDigest: strings.Repeat("f", 96)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, principal, err := loginRuntime.AuthenticateSession(ctx, loginResult.Session); err != nil ||
+		principal.Roles[0] != webaccess.RoleOrganizationAdministrator {
+		t.Fatalf("active-route principal=%+v error=%v", principal, err)
 	}
 	var proofRows, attemptRows int
 	if err := admin.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM web_identity_provider_tests WHERE organization_id=$1 AND identity_profile='ldap_v1'),

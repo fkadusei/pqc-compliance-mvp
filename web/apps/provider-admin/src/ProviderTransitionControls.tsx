@@ -48,7 +48,7 @@ export function ProviderTransitionControls({ candidate, binding, repository, onC
   return <section className={styles.next} aria-label="Provider activation and rollback">
     <h2>Provider activation and rollback</h2>
     <p>Changes apply to the {candidate.access_plane === "ADMINISTRATION" ? "administration portal" : "user dashboard"}. Existing sessions for the replaced provider will be revoked.</p>
-    {!activationAvailable && <p>LDAP activation remains unavailable until the private login/session route is implemented and qualified.</p>}
+    {!activationAvailable && <p>LDAP activation remains unavailable until approved runtime sources, separate listeners and capability status are connected.</p>}
     {!enabled && <p>This synthetic preview does not change authentication configuration.</p>}
     {error !== "" && <p role="alert">{error}</p>}
     {prepared === null ? <div className={styles.formActions}>

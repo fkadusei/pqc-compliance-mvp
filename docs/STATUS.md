@@ -2,17 +2,19 @@
 
 **Provider mutation status:** B3D2's guarded private workflow is built and exercised through real local TLS/PostgreSQL. Current group/custody and digest-verified organization-policy validation, durable one-use confirmations, exact current-session receipt replay, and create/test/enable/rollback handlers are implemented. Evaluation-only sources supply grants, custody, policy and provider-test facts in the integration test. Production source adapters, listener composition and live-provider qualification remain B4; no production-deployed administration screen is claimed. See [implementation review](PROVIDER_MUTATION_REVIEW.md).
 
-**As of:** 2026-09-08
+**As of:** 2026-09-09
 
 **B3D2 persistence:** ADR 0172 repairs migration-065 upgrades; ADR 0173 and migrations 066/067 add forced-RLS confirmations and bounded immutable result receipts. Confirmation consumption and domain mutation commit together. A revoked session cannot retrieve a browser receipt.
 **Source version:** `0.100.0`
 **Implementation baseline:** deterministic scanning/policy, enforced cryptographic-use inventory and source gate, authenticated discovery lifecycle, governed webhook-secret activation/revocation plus concrete Vault KV v2 custody, imported-key AWS KMS GitHub App signer contract, signed image admission, exact enrollment projection, normal mTLS traffic, live CSI renewal, locally qualified API/broker client-certificate revocation, API/PostgreSQL outage recovery, collector-broker process recovery, two-replica rolling identity replacement, and authorized evaluation signer recovery
-**Current development edge:** `PQC-043C2C` in progress: private memory-only LDAP candidate test and minimized durable proof/audit are locally qualified (ADRs 0181-0184)
-**Immediate next slice:** `PQC-043C2C` — provider-route-resolved LDAP login/session foundation for separate USER and ADMINISTRATION planes
+**Current development edge:** `PQC-043C2C` in progress: provider-routed LDAP login/session foundations for separate USER and ADMINISTRATION planes are locally qualified for evaluation (ADRs 0181-0185)
+**Immediate next slice:** `PQC-043C2C` — remove or isolate the linked optional NTLM/MD4 dependency before Active Directory expansion
 
 This file is the canonical plain-language status summary. See [Project charter](PROJECT_CHARTER.md), [Current Architecture V140](CURRENT_ARCHITECTURE_V140.html), [Manual Production Recovery](MANUAL_PRODUCTION_RECOVERY.md), [Production Identity and Privileged Access](PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md), [Administration Architecture](ADMINISTRATION_ARCHITECTURE.md), [Administration UX Task Catalog](ADMIN_UX_TASK_CATALOG.md), [Local Identity Operations](LOCAL_IDENTITY_OPERATIONS.md), [Detailed Frontend Architecture](PQCSCAN_FRONTEND_ARCHITECTURE.html), [Cryptographic agility](CRYPTO_AGILITY.md), and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html). V3 through V139 remain historical snapshots.
 
 ## Built and tested
+
+- ADR 0185 adds `internal/directorylogin`, separate evaluation user/private-administrator LDAP form/session/logout muxes, strict password-safe parsing, stable directory governance requests, route/binding/version-bound session metadata and per-use route/group/role/revocation revalidation. USER rejects administrator/platform roles; ADMINISTRATION requires exactly organization-admin; cookie names differ because ports do not scope cookies. Real OpenLDAP authentication creates and revalidates a minimized session. PostgreSQL tests join an exact typed five-minute deployment runtime capability, atomic LDAP activation, active route resolution, administrator login and safe session persistence/RLS/revocation. The ordinary store, current React activation control and missing/stale/substituted capability remain closed. No released listener, production trust/custody/admission/session-governance/form source, capability-status API, Active Directory or production qualification is claimed.
 
 - ADR 0184 and migrations 073/074 add the private LDAP candidate-test ceremony. The React UI uses a separate one-time username/password form; the strict handler requires private same-origin session/CSRF/confirmation authority, derives a purpose-separated peer throttle digest, clears password/body bytes and commits a forced-RLS one-use claim before provider access. Application INSERT is limited to claim columns and a deferred guard requires the exact confirmation plus audit. The coordinator verifies the exact candidate/adapter, encrypted LDAP result, stable subject UUID and configured group UUID; only a minimized disjoint LDAP proof reaches the atomic test/candidate/confirmation/receipt/audit transaction. Save-only retry never repeats authentication. Generic TEST execution and LDAP activation are denied. Cloud-free/adversarial, real OpenLDAP and real-Chrome synthetic UI checks pass. No deployable LDAP login/session route, production trust/custody/admission/listener or Active Directory is claimed.
 
@@ -181,11 +183,11 @@ Numbered `CURRENT_ARCHITECTURE_V*.html` snapshots are frozen at the user's reque
 
 ## Active architecture gap
 
-Continuous discovery and the evaluation OIDC/BFF dashboard remain locally qualified. Managed-local installation/bootstrap is distinct from optional later providers. Provider lifecycle persistence, transitions, route resolution, guarded private mutations and baseline administration UI are built/local with evaluation sources. Direct LDAP now has contract, wire adapter, candidate configuration and a one-use test-to-minimized-proof path. It still has no routed login/session runtime, so activation is closed. AD-compatible binary identity/groups, Windows/customer qualification, automation, production sources/listeners, metadata rollover, live qualification and emergency access remain open.
+Continuous discovery and the evaluation OIDC/BFF dashboard remain locally qualified. Managed-local installation/bootstrap is distinct from optional later providers. Provider lifecycle persistence, transitions, route resolution, guarded private mutations and baseline administration UI are built/local with evaluation sources. Direct LDAP now has contract, wire, candidate/test, capability-gated route activation and separate-plane login/session foundations. Production sources, packaged listeners and capability-status UI are absent, so the default store and React activation remain closed. NTLM/MD4 dependency removal, AD-compatible binary identity/groups, Windows/customer qualification, automation, metadata rollover, live qualification and emergency access remain open.
 
 ## Next three development slices
 
-1. `PQC-043C2C`: provider-route-resolved LDAP login/session foundation for separate USER and ADMINISTRATION planes, then Samba AD-compatible binary identifier/group behavior.
+1. `PQC-043C2C`: remove or isolate the linked optional NTLM/MD4 dependency, then add Samba AD-compatible binary identifier/group behavior.
 2. `PQC-043C2B4`: production federated sessions, custody, listeners and live-provider qualification.
 3. `PQC-043C2B3D4`: separately authenticated private automation adapter; workload/delegated authority must precede execution.
 

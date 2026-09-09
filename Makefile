@@ -71,7 +71,7 @@ test-discovery:
 test-federated-identity:
 	env GOCACHE=$(CURDIR)/.cache/go-build go test -race ./internal/federatedproof ./internal/identityprovider/oidc ./internal/identityprovider/samlbroker ./internal/providermanagement -count=1
 test-directory-identity:
-	env GOCACHE=$(CURDIR)/.cache/go-build go test -race -count=1 ./internal/identityprovider/directory ./internal/directorytestflow ./internal/providermanagement
+	env GOCACHE=$(CURDIR)/.cache/go-build go test -race -count=1 ./internal/identityprovider/directory ./internal/directorytestflow ./internal/directorylogin ./internal/providermanagement
 test-openldap-directory:
 	./scripts/test-local-openldap.sh
 test-platform-builds:
@@ -176,5 +176,6 @@ postgres-test:
 	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 -tags=postgres_integration ./internal/storage/postgres -run '^TestPostgresProvider(Migration065Upgrade|ReferenceMigrationQuarantinesLegacy)$$' -v
 	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 -tags=postgres_integration ./internal/storage/postgres -run '^TestPostgresProviderBrowserMutations$$' -v
 	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 -tags=postgres_integration ./internal/storage/postgres -run '^TestPostgresDirectoryProviderTestProofLifecycle$$' -v
+	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 -tags=postgres_integration ./internal/storage/postgres -run '^TestPostgresDirectoryLoginSessionLifecycle$$' -v
 test-real-scan-dashboard:
 	./scripts/test-real-scan-dashboard.sh

@@ -1,0 +1,37 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "PQCScan evaluation LDAP login and session",
+    "version": "1.0.0",
+    "description": "Evaluation-only direct HTTPS contract. The USER listener registers /auth/ldap/login; the separate private ADMINISTRATION listener registers /admin/auth/ldap/login. They never coexist on one public route set. Provider, tenant, plane, endpoint, trust, roles and source authority are server-derived. Login and password bodies are never persisted or logged."
+  },
+  "paths": {
+    "/auth/ldap/login": {
+      "get": {"operationId": "getUserLDAPLoginForm", "responses": {"200": {"description": "One-use user-plane LDAP login form"}, "503": {"description": "No active LDAP route or dependency unavailable"}}},
+      "post": {"operationId": "loginUserWithLDAP", "$ref": "#/components/pathItems/LDAPLoginPost"}
+    },
+    "/admin/auth/ldap/login": {
+      "get": {"operationId": "getAdministratorLDAPLoginForm", "responses": {"200": {"description": "One-use private administrator-plane LDAP login form"}, "503": {"description": "No active LDAP route or dependency unavailable"}}},
+      "post": {"operationId": "loginAdministratorWithLDAP", "$ref": "#/components/pathItems/LDAPLoginPost"}
+    },
+    "/auth/session": {
+      "get": {"operationId": "getLDAPSession", "responses": {"200": {"description": "Current route- and governance-revalidated session", "content": {"application/json": {"schema": {"$ref": "dashboard-bff.openapi.json#/components/schemas/Session"}}}}, "401": {"description": "No current compatible session"}}}
+    },
+    "/auth/logout": {
+      "post": {"operationId": "logoutLDAPSession", "parameters": [{"name": "X-PQCScan-CSRF", "in": "header", "required": true, "schema": {"type": "string", "minLength": 43, "maxLength": 43}}], "responses": {"204": {"description": "Exact current LDAP session revoked"}, "403": {"description": "Session or CSRF denied"}, "503": {"description": "Revocation unavailable"}}}
+    }
+  },
+  "components": {
+    "pathItems": {
+      "LDAPLoginPost": {
+        "parameters": [],
+        "requestBody": {"required": true, "content": {"application/x-www-form-urlencoded": {"schema": {"type": "object", "additionalProperties": false, "required": ["form_token", "username", "password"], "properties": {
+          "form_token": {"type": "string", "minLength": 43, "maxLength": 43, "writeOnly": true},
+          "username": {"type": "string", "minLength": 1, "maxLength": 256, "writeOnly": true},
+          "password": {"type": "string", "minLength": 1, "maxLength": 1024, "format": "password", "writeOnly": true}
+        }}}}},
+        "responses": {"303": {"description": "Session established and redirected to the fixed listener return route"}, "400": {"description": "Malformed transport or form"}, "401": {"description": "Generic authentication failure"}, "429": {"description": "Bounded concurrency exhausted"}, "503": {"description": "Active route, directory, governance or session persistence unavailable"}}
+      }
+    }
+  }
+}

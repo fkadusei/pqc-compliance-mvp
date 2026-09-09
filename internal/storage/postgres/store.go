@@ -21,6 +21,7 @@ import (
 	"github.com/example/pqcscan/internal/execution"
 	"github.com/example/pqcscan/internal/policyprofile"
 	"github.com/example/pqcscan/internal/providerauth"
+	"github.com/example/pqcscan/internal/providermanagement"
 )
 
 var (
@@ -44,7 +45,8 @@ var (
 // use the restricted pqcscan_app role for runtime operations; migrations use a
 // separate administrative handle.
 type Store struct {
-	db *sql.DB
+	db                          *sql.DB
+	providerRuntimeCapabilities providermanagement.RuntimeCapabilitySource
 }
 
 // retryableDiscoveryConflict converts the unique-constraint visibility race
@@ -88,6 +90,15 @@ func New(db *sql.DB) (*Store, error) {
 		return nil, errors.New("postgres control plane: database is required")
 	}
 	return &Store{db: db}, nil
+}
+
+// NewWithProviderRuntimeCapabilities explicitly installs deployment-owned
+// provider runtime authority. New remains fail-closed for LDAP activation.
+func NewWithProviderRuntimeCapabilities(db *sql.DB, capabilities providermanagement.RuntimeCapabilitySource) (*Store, error) {
+	if db == nil || capabilities == nil {
+		return nil, errors.New("postgres control plane: database and provider runtime capabilities are required")
+	}
+	return &Store{db: db, providerRuntimeCapabilities: capabilities}, nil
 }
 
 // UpsertOrganization is an explicit provisioning operation. Its caller must

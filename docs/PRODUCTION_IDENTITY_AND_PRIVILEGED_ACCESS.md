@@ -1,6 +1,6 @@
 # Production identity, privileged access and emergency recovery
 
-ADR 0181 now builds the provider-neutral direct LDAP/Active Directory authentication contract. It is baseline-only, requires encrypted server-authenticated transport and stable identity/group IDs, and emits no roles. OpenLDAP/Samba/Windows adapters, provider lifecycle persistence/UI integration and production qualification remain. See [Directory identity](DIRECTORY_IDENTITY.md).
+ADRs 0181-0185 now build the direct-directory contract, generic OpenLDAP wire path, private LDAP candidate/test workflow and provider-routed evaluation login/session foundation. It is baseline-only, requires encrypted server-authenticated transport and stable identity/group governance, separates user/private-admin routes and emits no provider-controlled roles. Production sources/listeners/status projection, NTLM/MD4 removal, Samba/Windows adapters and production qualification remain. See [Directory identity](DIRECTORY_IDENTITY.md).
 
 ## Purpose and status
 
@@ -31,7 +31,7 @@ Exactly one primary profile is active per access plane. Installation establishes
 | `local_managed_v1` | Password-only baseline for users/admins without an IdP; ordinary-user provisioning/browser composition planned |
 | `oidc_v1` | Planned production OIDC federation |
 | `saml_brokered_v1` | Evaluation broker baseline built; production broker/client custody, sessions and live qualification planned; SAML 1.x unsupported |
-| `ldap_v1` | Planned strict LDAP directory authentication |
+| `ldap_v1` | Evaluation contract/wire/candidate/test/route/session foundation locally qualified; production composition planned |
 | `active_directory_v1` | Planned strict AD-compatible directory authentication |
 
 The current `local_password_evaluation_v1` is never promoted into production. `local_managed_v1` is the installation baseline and can remain active indefinitely. OIDC/SAML/LDAP/AD are added later without installer authority. Provider outage never selects another profile automatically.
@@ -99,11 +99,11 @@ Before activation, a short-lived managed-local proof set contains configuration,
 
 ## Later identity-provider configuration and enablement
 
-After managed-local activation, a current private administrator may add OIDC, SAML-brokered, LDAP or Active Directory for either access plane. The shared provider lifecycle implements `DRAFT`, `STAGED`, `TESTED`, `ACTIVE`, `DISABLED` and `REVOKED` for the current OIDC/SAML candidate schema. LDAP/AD lifecycle integration remains after its wire adapter. Managed-local remains active while a candidate is configured and tested.
+After managed-local activation, a current private administrator may add OIDC, SAML-brokered, LDAP or Active Directory for either access plane. The shared provider lifecycle implements `DRAFT`, `STAGED`, `TESTED`, `ACTIVE`, `DISABLED` and `REVOKED` for OIDC/SAML and LDAP candidates. LDAP test/route/session foundations are built; Active Directory remains unavailable. Managed-local remains active while a candidate is configured and tested.
 
 One current administrator is sufficient by default. Organization policy may require fresh IdP assurance, additional approval or a change window, but two administrators are not a universal requirement. One successful exact provider login proves immutable subject, group mapping and configured assurance without creating a normal session or application role. A second subject may be recorded only when policy requires recovery-readiness or dual-control evidence.
 
-Atomic provider enablement or cutover is separate from installation activation. It never accepts installer authority or reopens setup. One organization/plane transaction revalidates current administrator authority, exact tested candidate/version, current provider/version and optional policy evidence; activates the candidate; updates the one active provider binding and login route; revokes incompatible sessions; and records immutable audit. Failure changes none of those records. An explicitly retained prior configuration may be selected only by a later governed rollback operation, never automatically during outage.
+Atomic provider enablement or cutover is separate from installation activation. It never accepts installer authority or reopens setup. One organization/plane transaction revalidates current administrator authority, exact tested candidate/version, current provider/version, optional policy evidence and an exact fresh deployment runtime capability where required; activates the candidate; updates the one active provider binding and login route; revokes incompatible sessions; and records immutable audit. Failure changes none of those records. Credential forms bind the exact route snapshot. An explicitly retained prior configuration may be selected only by a later governed rollback operation, never automatically during outage.
 
 ## Production-managed local identity
 

@@ -3,10 +3,66 @@ package providermanagement
 import (
 	"context"
 	"errors"
+	"time"
 
+	"github.com/example/pqcscan/internal/contentdigest"
 	"github.com/example/pqcscan/internal/identityprofile"
 	"github.com/example/pqcscan/internal/webaccess"
 )
+
+const (
+	RuntimeCapabilitySchemaVersion = "1.0.0"
+	DirectoryRuntimeProfile        = "directory-login-session-v1"
+	MaximumRuntimeCapabilityAge    = 5 * time.Minute
+)
+
+type RuntimeCapability struct {
+	SchemaVersion       string
+	SourceID            string
+	OrganizationID      string
+	ProviderID          string
+	ProviderVersion     uint64
+	ConfigurationDigest string
+	Plane               identityprofile.AccessPlane
+	IdentityProfile     identityprofile.PrimaryIdentityProfile
+	RuntimeProfile      string
+	ObservedAt          time.Time
+	ExpiresAt           time.Time
+}
+
+func ValidateRuntimeCapability(capability RuntimeCapability) error {
+	if capability.SchemaVersion != RuntimeCapabilitySchemaVersion || !identifierPattern.MatchString(capability.SourceID) ||
+		webaccess.ValidateOrganizationID(capability.OrganizationID) != nil || !identifierPattern.MatchString(capability.ProviderID) ||
+		capability.ProviderVersion == 0 || capability.IdentityProfile != identityprofile.IdentityLDAP ||
+		(capability.Plane != identityprofile.PlaneAdministration && capability.Plane != identityprofile.PlaneUser) ||
+		capability.RuntimeProfile != DirectoryRuntimeProfile || !canonicalTime(capability.ObservedAt) || !canonicalTime(capability.ExpiresAt) ||
+		!capability.ExpiresAt.After(capability.ObservedAt) || capability.ExpiresAt.Sub(capability.ObservedAt) > MaximumRuntimeCapabilityAge {
+		return ErrInvalidContract
+	}
+	algorithm, _, err := contentdigest.Parse(capability.ConfigurationDigest)
+	if err != nil || algorithm != contentdigest.SHA3_384 {
+		return ErrInvalidContract
+	}
+	return nil
+}
+
+func ValidateRuntimeCapabilityForCandidate(capability RuntimeCapability, candidate Candidate, at time.Time) error {
+	if ValidateRuntimeCapability(capability) != nil || ValidateCandidate(candidate) != nil || !canonicalTime(at) ||
+		capability.OrganizationID != candidate.OrganizationID || capability.ProviderID != candidate.ProviderID ||
+		capability.ProviderVersion != candidate.Version || capability.ConfigurationDigest != candidate.ConfigurationDigest ||
+		capability.Plane != candidate.Plane || capability.IdentityProfile != candidate.Configuration.IdentityProfile ||
+		at.Before(capability.ObservedAt) || !at.Before(capability.ExpiresAt) {
+		return ErrInvalidContract
+	}
+	return nil
+}
+
+// RuntimeCapabilitySource is deployment authority, never browser or tenant
+// input. It attests that the exact candidate's login/session runtime is
+// installed for cutover. Missing or uncertain capability must deny activation.
+type RuntimeCapabilitySource interface {
+	ResolveProviderRuntime(context.Context, Candidate, time.Time) (RuntimeCapability, error)
+}
 
 const InstalledManagedLocalProviderID = "local-managed"
 
