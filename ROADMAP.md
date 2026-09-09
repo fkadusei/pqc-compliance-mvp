@@ -2,6 +2,8 @@
 
 PQC-043C2C now has the directory contract, OpenLDAP adapter, candidate administration/test and provider-routed LDAP login/session foundations for separate user/private-admin planes. ADR 0186 replaces the former NTLM/MD4-bearing dependency with an audited simple-bind-only internal wire subset. Next: add Samba AD-compatible binary IDs/groups without claiming Microsoft AD equivalence. Production sources/listeners/status projection, Windows Server AD DS and approved customer directories remain later qualification.
 
+`PQC-052` is now a P0 scanner-foundation track. The eight current language targets remain bounded-pattern implementations until a versioned ecosystem support matrix, measured ground-truth corpus, deeper semantics/configuration evidence, enterprise-scale security gates and independently approved representative-repository evidence are complete. Broad language expansion follows the same admission template; it cannot substitute quantity for trustworthy coverage.
+
 Baseline provider administration UI is built and locally qualified (ADR 0180). **Current: PQC-043C2C — LDAP and Active Directory provider implementation.** Separate private automation (B3D4), production federation/custody/listeners (B4), and broader browser/rapid-operation UX (PQC-049B) remain open.
 
 B3D3's combined private UI/OIDC/PostgreSQL flow is locally qualified and has a disposable manual lab (ADR 0179). **Next: PQC-043C2B3D3 — Enable and Rollback UI controls.** Live database failover, customer IdPs, SAML/browser breadth and production custody remain separate qualification work.
@@ -59,6 +61,7 @@ Provider-administration checkpoint: B3D2's guarded no-listener mutation workflow
 - Native Java, JavaScript/JSX, and TypeScript/TSX Tree-sitter adapters with context-aware crypto-call filtering, alias/type normalization, bounded redacted facts, and portable fallback (complete in v0.18)
 - Product non-drift principles, portable enterprise deployment architecture, and strict tenant-neutral scan job/result envelopes (v0.19 foundation; API boundary wired in v0.24, CLI remains local)
 - Native C/C++ OpenSSL and C#/.NET semantic adapters with reviewed call families, safe local aliases/constants, bounded redaction, and portable fallback (complete in v0.20)
+- **PQC-052 production-quality ecosystem hardening (planned P0):** qualify the current eight language targets through an explicit machine-readable support matrix, per-cell ground truth and quality thresholds, bounded wrapper/dataflow/build/configuration coverage, enterprise-scale/adversarial tests and approved real-repository evidence before comprehensive support claims or broad language expansion.
 - Dependency/manifest and crypto-library inventory (direct declarations complete in v0.17; lockfiles/transitives remain)
 - Suppression file with owner, reason, and expiry
 - SARIF output, automated schema validation, semantic coverage metrics, golden report tests

@@ -464,6 +464,7 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 		"**Source version:** `"+version+"`",
 		"**Current development edge:** `PQC-043C2C` in progress: provider-routed LDAP login/session foundations plus an audited simple-bind-only wire dependency with NTLM/MD4 removed",
 		"**Immediate next slice:** `PQC-043C2C` — add pinned Samba AD-compatible binary identifier",
+		"`PQC-052` is now a P0 foundation",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
@@ -531,6 +532,7 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"PQC-043C1A/B/C1/C2/C3 and ADRs 0114–0119 locally qualify evaluation activation/login/password/recovery plus peer-admin",
 		"ADR 0117 and the Administration UX Task Catalog define stable task/risk/approval contracts",
 		"Role-aware administration shell and governed health are built",
+		"PQC-052 is a P0 scanner-foundation gate",
 		"LDAP provider-routed login/session foundations are locally qualified for evaluation; default/UI activation remains closed",
 		"LDAP contract/wire/candidate/test plus separate-plane route/session foundations are built/local",
 		"React dashboard and role-aware administration shell are locally qualified",
@@ -631,6 +633,11 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 		"Cryptographic TrustStore/KeyStore inventory (`PQC-032`–`PQC-036`)",
 		"Standards-based exports (`PQC-037`–`PQC-040`)",
 		"Organization frontend and dashboard (`PQC-042`–`PQC-050`)",
+		"Production-quality repository ecosystem hardening (`PQC-052`)",
+		"PQC-052A — Versioned support matrix",
+		"PQC-052B — Ground-truth corpus and quality measurements",
+		"PQC-052G — Production-representative qualification",
+		"PQC-052H — New-language admission template",
 		"PQC-043 — User identity and session boundary",
 		"PQC-044 — Dashboard query APIs",
 		"PQC-048 — Frontend security gates",
@@ -648,7 +655,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	)
 
 	backlog := readFile(t, root, "BACKLOG.md")
-	for _, id := range []string{"PQC-026", "PQC-027", "PQC-028", "PQC-029", "PQC-030", "PQC-031", "PQC-032", "PQC-033", "PQC-034", "PQC-035", "PQC-036", "PQC-037", "PQC-038", "PQC-039", "PQC-040", "PQC-041", "PQC-042", "PQC-043", "PQC-044", "PQC-045", "PQC-046", "PQC-047", "PQC-048", "PQC-049", "PQC-050"} {
+	for _, id := range []string{"PQC-026", "PQC-027", "PQC-028", "PQC-029", "PQC-030", "PQC-031", "PQC-032", "PQC-033", "PQC-034", "PQC-035", "PQC-036", "PQC-037", "PQC-038", "PQC-039", "PQC-040", "PQC-041", "PQC-042", "PQC-043", "PQC-044", "PQC-045", "PQC-046", "PQC-047", "PQC-048", "PQC-049", "PQC-050", "PQC-052"} {
 		requireText(t, "BACKLOG.md", backlog, id)
 	}
 	requireText(t, "BACKLOG.md", backlog,
@@ -660,6 +667,8 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 		"frontend session security",
 		"browser never connects to PostgreSQL",
 		"WCAG 2.2 AA",
+		"Production-quality repository language ecosystem hardening",
+		"Unsupported or unmeasured behavior stays explicit and cannot support GREEN",
 	)
 
 	roadmap := readFile(t, root, "ROADMAP.md")
@@ -669,6 +678,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 		"M4.4 — frontend quality and security",
 		"M4.5 — packaging and deployment",
 		"never connects directly to PostgreSQL",
+		"PQC-052 production-quality ecosystem hardening (planned P0)",
 	)
 
 	traceability := readFile(t, root, "docs/TRACEABILITY.md")
@@ -684,6 +694,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 		"Authenticated repository collector and broker peer",
 		"Collector telemetry and governed failed-run recovery",
 		"Distributed webhook admission and external secret custody",
+		"Repository language ecosystem qualification",
 		"Enterprise policy management",
 		"Cryptographic-store inventory",
 		"Standards-based exports",
