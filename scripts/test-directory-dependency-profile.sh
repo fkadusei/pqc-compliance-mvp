@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+repository_root="$(cd -- "$script_dir/.." && pwd -P)"
+cd "$repository_root"
+
+for command_name in go rg; do
+  if ! command -v "$command_name" >/dev/null 2>&1; then
+    echo "error: required command is unavailable: $command_name" >&2
+    exit 1
+  fi
+done
+
+go_tool_directory="$(go env GOTOOLDIR)"
+if [[ -x "$go_tool_directory/nm" ]]; then
+  symbol_inspector=("$go_tool_directory/nm")
+elif command -v nm >/dev/null 2>&1; then
+  symbol_inspector=(nm)
+else
+  echo 'error: required Go or system nm command is unavailable' >&2
+  exit 1
+fi
+
+temporary_root="${TMPDIR:-/tmp}"
+work_directory="$(mktemp -d "$temporary_root/pqcscan-directory-profile.XXXXXX")"
+cleanup() {
+  if [[ -d "$work_directory" && "$work_directory" == "$temporary_root"/pqcscan-directory-profile.* ]]; then
+    rm -rf "$work_directory"
+  fi
+}
+trap cleanup EXIT INT TERM
+
+readonly -a forbidden_packages=(
+  'github.com/Azure/go-ntlmssp'
+  'github.com/Azure/go-ntlmssp/internal/md4'
+  'golang.org/x/crypto/md4'
+)
+readonly forbidden_symbols='(^|[./])(md4|ntlm|ntlmssp|gssapi)([./]|$)|DigestMD5|UnauthenticatedBind|NTLMBind'
+
+package_list="$work_directory/packages.txt"
+source_hits="$work_directory/source-hits.txt"
+
+if rg -n 'github\.com/go-ldap/ldap/v3|github\.com/Azure/go-ntlmssp' go.mod go.sum >"$source_hits"; then
+  echo "error: forbidden LDAP compatibility module remains in the committed module manifests" >&2
+  exit 1
+fi
+
+GOCACHE="${GOCACHE:-$repository_root/.cache/go-build}" go list -deps -f '{{.ImportPath}}' \
+  ./internal/identityprovider/directory ./internal/directorytestflow ./internal/directorylogin >"$package_list"
+for package_name in "${forbidden_packages[@]}"; do
+  if rg -n --fixed-strings "$package_name" "$package_list" >"$source_hits"; then
+    echo "error: forbidden LDAP compatibility package remains in the dependency graph" >&2
+    exit 1
+  fi
+done
+
+if rg -n \
+  'github\.com/go-ldap/ldap/v3|github\.com/Azure/go-ntlmssp|golang\.org/x/crypto/md4|\.NTLMBind|\.NTLMUnauthenticatedBind|\.NTLMBindWithHash|\.NTLMChallengeBind|\.GSSAPIBind|\.UnauthenticatedBind|\.DigestMD5Bind|\.MD5Bind' \
+  --glob '*.go' --glob '!**/*_test.go' cmd internal deploy >"$source_hits"; then
+  echo "error: forbidden directory authentication source path is present" >&2
+  exit 1
+fi
+
+for importer in $(rg -l '"github\.com/example/pqcscan/internal/thirdparty/go-ldap-v3"' --glob '*.go' cmd internal deploy); do
+  case "$importer" in
+    internal/identityprovider/directory/ldap_transport.go|internal/identityprovider/directory/ldap_transport_test.go) ;;
+    *)
+      echo "error: internal LDAP wire fork imported outside the governed directory adapter: $importer" >&2
+      exit 1
+      ;;
+  esac
+done
+
+for target in linux/amd64 linux/arm64 windows/amd64 windows/arm64; do
+  target_os="${target%/*}"
+  target_arch="${target#*/}"
+  suffix=''
+  if [[ "$target_os" == 'windows' ]]; then
+    suffix='.exe'
+  fi
+  binary="$work_directory/directory-${target_os}-${target_arch}${suffix}"
+  GOOS="$target_os" GOARCH="$target_arch" CGO_ENABLED=0 \
+    GOCACHE="${GOCACHE:-$repository_root/.cache/go-build}" \
+    go test -c -tags=openldap_integration -o "$binary" ./internal/identityprovider/directory
+  symbol_list="$work_directory/symbols-${target_os}-${target_arch}.txt"
+  if ! "${symbol_inspector[@]}" "$binary" >"$symbol_list"; then
+    echo "error: could not inspect directory authentication symbols for $target" >&2
+    exit 1
+  fi
+  if rg -i "$forbidden_symbols" "$symbol_list" >"$source_hits"; then
+    echo "error: forbidden directory authentication symbol is linked in $target" >&2
+    exit 1
+  fi
+done
+
+echo 'Directory dependency profile excludes NTLM, MD4, GSSAPI and unauthenticated bind'

@@ -1,6 +1,6 @@
 # Roadmap
 
-PQC-043C2C now has the directory contract, OpenLDAP adapter, candidate administration/test and provider-routed LDAP login/session foundations for separate user/private-admin planes (ADRs 0181-0185). Next: remove or isolate the linked optional NTLM/MD4 dependency, then add Samba AD-compatible binary IDs/groups. Production sources/listeners/status projection, Windows Server AD DS and approved customer directories remain later qualification.
+PQC-043C2C now has the directory contract, OpenLDAP adapter, candidate administration/test and provider-routed LDAP login/session foundations for separate user/private-admin planes. ADR 0186 replaces the former NTLM/MD4-bearing dependency with an audited simple-bind-only internal wire subset. Next: add Samba AD-compatible binary IDs/groups without claiming Microsoft AD equivalence. Production sources/listeners/status projection, Windows Server AD DS and approved customer directories remain later qualification.
 
 Baseline provider administration UI is built and locally qualified (ADR 0180). **Current: PQC-043C2C — LDAP and Active Directory provider implementation.** Separate private automation (B3D4), production federation/custody/listeners (B4), and broader browser/rapid-operation UX (PQC-049B) remain open.
 
