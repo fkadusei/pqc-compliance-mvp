@@ -260,7 +260,10 @@ var currentCatalog = Catalog{SchemaVersion: SchemaVersion, UseCases: []UseCase{
 			{ID: "ECDSA-P384-SHA-384", State: StateIssueActive, Standard: "FIPS 186-5", Role: "disposable OpenLDAP qualification CA and server certificate only"},
 			{ID: "SHA-512-CRYPT", State: StateIssueActive, Standard: "evaluation fixture only", Role: "disposable random OpenLDAP test-password verifier only"},
 		},
-		SourceFiles:        []string{"internal/identityprovider/directory/ldap_transport.go"},
+		SourceFiles: []string{
+			"internal/identityprovider/directory/ldap_transport.go",
+			"internal/thirdparty/go-ldap-v3/conn.go",
+		},
 		OperationalSources: []string{"scripts/test-local-openldap.sh"}, CryptoImports: directoryTransportImports,
 		UnknownBehavior: "fail-closed", Fallback: "none",
 	},

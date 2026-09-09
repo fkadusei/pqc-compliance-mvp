@@ -1,6 +1,6 @@
 # Production identity, privileged access and emergency recovery
 
-ADRs 0181-0185 now build the direct-directory contract, generic OpenLDAP wire path, private LDAP candidate/test workflow and provider-routed evaluation login/session foundation. It is baseline-only, requires encrypted server-authenticated transport and stable identity/group governance, separates user/private-admin routes and emits no provider-controlled roles. Production sources/listeners/status projection, NTLM/MD4 removal, Samba/Windows adapters and production qualification remain. See [Directory identity](DIRECTORY_IDENTITY.md).
+ADRs 0181-0186 now build the direct-directory contract, generic OpenLDAP wire path, private LDAP candidate/test workflow, provider-routed evaluation login/session foundation and simple-bind-only internal wire dependency with NTLM/MD4 removed. It is baseline-only, requires encrypted server-authenticated transport and stable identity/group governance, separates user/private-admin routes and emits no provider-controlled roles. Production sources/listeners/status projection, Samba/Windows adapters and production qualification remain. See [Directory identity](DIRECTORY_IDENTITY.md).
 
 ## Purpose and status
 

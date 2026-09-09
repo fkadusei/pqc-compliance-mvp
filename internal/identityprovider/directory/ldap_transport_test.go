@@ -12,10 +12,11 @@ import (
 	"errors"
 	"math/big"
 	"net"
+	"reflect"
 	"testing"
 	"time"
 
-	ldap "github.com/go-ldap/ldap/v3"
+	ldap "github.com/example/pqcscan/internal/thirdparty/go-ldap-v3"
 )
 
 func TestLDAPTransportConstructionIsProviderAndDependencyBound(t *testing.T) {
@@ -40,6 +41,23 @@ func TestLDAPTransportConstructionIsProviderAndDependencyBound(t *testing.T) {
 				t.Fatalf("error=%v want invalid contract", err)
 			}
 		})
+	}
+}
+
+func TestInternalLDAPWireForkExposesOnlySimpleBind(t *testing.T) {
+	requestType := reflect.TypeOf(ldap.SimpleBindRequest{})
+	if _, exists := requestType.FieldByName("AllowEmptyPassword"); exists {
+		t.Fatal("internal LDAP bind request exposes empty-password authority")
+	}
+	connectionType := reflect.TypeOf(&ldap.Conn{})
+	for _, method := range []string{
+		"UnauthenticatedBind", "ExternalBind", "MD5Bind", "DigestMD5Bind",
+		"NTLMBind", "NTLMUnauthenticatedBind", "NTLMBindWithHash", "NTLMChallengeBind",
+		"GSSAPIBind", "GSSAPIBindRequest", "GSSAPIBindRequestWithAPOptions",
+	} {
+		if _, exists := connectionType.MethodByName(method); exists {
+			t.Fatalf("internal LDAP wire fork exposes forbidden bind method %q", method)
+		}
 	}
 }
 

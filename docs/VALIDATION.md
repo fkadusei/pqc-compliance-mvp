@@ -1,5 +1,21 @@
 # Validation Record
 
+## PQC-043C2C simple-bind-only LDAP dependency — 2026-09-09
+
+ADR 0186 replaces the external go-ldap 3.4.14 root package with a license-retaining, checksum-recorded internal subset. Its bind implementation accepts only non-empty RFC 4513 simple bind; client abstraction, anonymous/unauthenticated, DIGEST-MD5, NTLM/pass-the-hash, GSSAPI, write, password-change and unrelated extended-operation files are absent. The root manifests no longer contain go-ldap, Azure NTLM or their GSSAPI/Kerberos-only transitive modules. No schema, persistence, tenant/provider/role authority, password-custody contract, posture policy or product cryptographic profile changed.
+
+- Passed: `make test-directory-dependency-profile` rejected prohibited manifest dependencies, imports, calls and importers and found no MD4, NTLM, GSSAPI, DIGEST-MD5 or unauthenticated-bind symbol in cross-built Linux/Windows AMD64/ARM64 directory test binaries.
+- Passed: `./scripts/test-local-openldap.sh` ran race-enabled adapter tests plus real internal-only LDAPS/StartTLS authentication, invalid credential, injection, missing/duplicate user, group overflow, wrong trust/service credential/name, plaintext downgrade, outage, minimized candidate proof and provider-routed session creation/revalidation. Generated credentials/certificates and containers/networks were removed by the harness.
+- Passed: official `govulncheck ./...` reported zero reachable vulnerabilities and zero vulnerabilities in imported packages. Its verbose module review found two newly published SSH advisories in `x/crypto` 0.55.0 even though PQCScan imports no affected SSH package; `x/crypto` was upgraded to fixed 0.56.0 and the gate was rerun. The separate unimported `openpgp` module advisory has no fixed version and no PQCScan call path.
+
+This removes a production-qualification blocker but is not production qualification. Production trust/custody/admission/session-governance/form sources, capability-status UI, separate listeners, HA/rotation/outage/customer evidence, Samba compatibility and Microsoft AD DS remain open. Complete release gates are recorded after final execution below.
+
+Final gates passed against the completed dependency set: `make test-directory-identity`; repeated real `./scripts/test-local-openldap.sh`; `make test-governance`; complete uncached `make test-local` including 52 frontend tests, builds, Storybook and zero npm production vulnerabilities; Windows AMD64/ARM64 `make test-platform-builds`; official `govulncheck -show verbose ./...`; `go vet ./...`; `go mod tidy -diff`; `make build`; and `git diff --check`. No PostgreSQL migration/schema, cloud provider, workload identity, signing custody, container deployment or production qualification changed, so those opt-in/live gates were not run.
+
+The first GitHub test job failed before compilation because Ubuntu did not provide `rg`. The audit was corrected to prefer `rg` while retaining a bounded portable `grep` fallback; both branches pass locally, including an explicit reduced-`PATH` fallback run. This was a test-harness portability defect, not an NTLM/MD4 or LDAP-runtime failure. Independent CI was rerun on the corrected commit.
+
+The second GitHub test job passed the fallback and three cross-target audits, then exposed that Ubuntu's host `nm` cannot parse a Windows ARM64 PE binary. The host tool dependency was removed. A checked-in, standard-library ELF/PE symbol reader now fails on unsupported/empty symbol tables and produces consistent names for all four targets; local helper tests and the complete four-target audit pass. Independent CI was rerun again before merge.
+
 ## PQC-043C2C provider-routed LDAP login/session foundation — 2026-09-09
 
 ADR 0185 adds an executable LDAP login/session foundation for separate user and private-administration planes. This is **built and locally qualified for evaluation**, not a released listener or production-qualified identity service.

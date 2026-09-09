@@ -1,6 +1,6 @@
 # PQCScan documentation
 
-Direct directory authentication: [LDAP and Active Directory identity](DIRECTORY_IDENTITY.md) and ADRs [0181](adr/0181-provider-neutral-direct-directory-contract.md) through [0185](adr/0185-provider-routed-ldap-login-session-foundation.md). Contract, OpenLDAP, candidate/test, capability-gated route and separate-plane login/session foundations are built/local for evaluation. Production sources/listeners/status projection, NTLM/MD4 removal, Samba and Windows Active Directory remain.
+Direct directory authentication: [LDAP and Active Directory identity](DIRECTORY_IDENTITY.md) and ADRs [0181](adr/0181-provider-neutral-direct-directory-contract.md) through [0186](adr/0186-simple-bind-only-internal-ldap-wire-fork.md). Contract, OpenLDAP, candidate/test, capability-gated route, separate-plane login/session and NTLM/MD4-free wire-dependency foundations are built/local for evaluation. Production sources/listeners/status projection, Samba and Windows Active Directory remain.
 
 B3D3 baseline create/test/enable/rollback UI is built (ADR 0180), with a [disposable authenticated lab](LOCAL_PROVIDER_TEST_LAB.md). The [synthetic preview](PROVIDER_ADMIN_UI.md) remains separate. LDAP/Active Directory provider foundations are next. The [maintained production architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html) records current state; [V140](CURRENT_ARCHITECTURE_V140.html) remains historical.
 

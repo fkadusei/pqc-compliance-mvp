@@ -2,7 +2,7 @@
 
 ## Status and purpose
 
-This is the qualification plan for `PQC-043C2`. The level-0 contract and bounded level-1 generic OpenLDAP wire profile are built; Samba, Windows Server, production trust/custody, login composition, production mapping and live qualification remain future work. This document is a runbook, not retained production evidence.
+This is the qualification plan for `PQC-043C2`. The level-0 contract and bounded level-1 generic OpenLDAP wire profile are built, and ADR 0186 removes the linked NTLM/MD4 implementation from the audited directory build. Samba, Windows Server, production trust/custody, listener composition, production mapping and live qualification remain future work. This document is a runbook, not retained production evidence.
 
 Execute it only within the master [production qualification plan](../PRODUCTION_QUALIFICATION_PLAN.md) and retain approved results using the restricted [evidence template](../PRODUCTION_QUALIFICATION_EVIDENCE_TEMPLATE.md). This repository runbook is not evidence.
 
@@ -120,6 +120,7 @@ No customer password, directory export, private key, raw LDAP trace or unrestric
 ## CI and execution ownership
 
 - Ordinary pull-request CI: pure Go contract/adversarial tests plus the internal-only digest-pinned OpenLDAP gate.
+- Every directory build: offline manifest/import/call audit plus Linux and Windows AMD64/ARM64 prohibited-symbol inspection through `make test-directory-dependency-profile`.
 - Opt-in Linux VM/container gate: Samba compatibility.
 - Self-hosted or manually controlled macOS VM gate: Windows Server AD DS.
 - Restricted evidence system: approved live-provider qualification.

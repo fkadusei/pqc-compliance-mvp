@@ -462,8 +462,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-043C2C` in progress: provider-routed LDAP login/session foundations",
-		"**Immediate next slice:** `PQC-043C2C` — remove or isolate the linked optional NTLM/MD4 dependency",
+		"**Current development edge:** `PQC-043C2C` in progress: provider-routed LDAP login/session foundations plus an audited simple-bind-only wire dependency with NTLM/MD4 removed",
+		"**Immediate next slice:** `PQC-043C2C` — add pinned Samba AD-compatible binary identifier",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
@@ -1772,6 +1772,13 @@ func TestDirectoryIdentityFoundationGovernance(t *testing.T) {
 	docs := readFile(t, root, "docs/DIRECTORY_IDENTITY.md")
 	adr := readFile(t, root, "docs/adr/0181-provider-neutral-direct-directory-contract.md")
 	wireADR := readFile(t, root, "docs/adr/0182-disposable-openldap-wire-qualification.md")
+	dependencyADR := readFile(t, root, "docs/adr/0186-simple-bind-only-internal-ldap-wire-fork.md")
+	wireBind := readFile(t, root, "internal/thirdparty/go-ldap-v3/bind.go")
+	wireNotice := readFile(t, root, "internal/thirdparty/go-ldap-v3/PQCSCAN_NOTICE.md")
+	dependencyGate := readFile(t, root, "scripts/test-directory-dependency-profile.sh")
+	symbolReader := readFile(t, root, "scripts/helpers/go-symbol-list/main.go")
+	symbolReaderTests := readFile(t, root, "scripts/helpers/go-symbol-list/main_test.go")
+	modules := readFile(t, root, "go.mod") + readFile(t, root, "go.sum")
 	crypto := readFile(t, root, "internal/cryptoagility/catalog.go")
 	makefile := readFile(t, root, "Makefile")
 	workflow := readFile(t, root, ".github/workflows/ci.yml")
@@ -1809,11 +1816,27 @@ func TestDirectoryIdentityFoundationGovernance(t *testing.T) {
 		"directory-identity-protocol", "directory-tls-server-auth-v1", "TLS-1.2-OR-NEWER",
 		"AD-LDAP-CHANNEL-BINDING", "ECDSA-P384-SHA-384", "SHA-512-CRYPT",
 		"internal/identityprovider/directory/ldap_transport.go", "scripts/test-local-openldap.sh",
-		"test-directory-identity", "test-openldap-directory")
-	requireText(t, "OpenLDAP CI gate", workflow, "make test-openldap-directory",
+		"test-directory-dependency-profile", "test-directory-identity", "test-openldap-directory")
+	requireText(t, "OpenLDAP CI gate", workflow, "make test-directory-dependency-profile", "make test-openldap-directory",
 		"go test ./internal/identityprovider/directory -run '^$' -fuzz FuzzTrustBundleParsing -fuzztime 30s")
-	requireText(t, "directory dependency production block", wireADR+docs+todos,
-		"MD4", "production qualification", "replace/strip", "go-ldap")
+	requireText(t, "simple-bind-only internal LDAP fork", wireBind+wireNotice+dependencyADR,
+		"SimpleBind", "empty password not allowed", "internal/", "v3.4.14",
+		"h1:D6PYdEgsaVzsXyr6w/yDC06Ria4uUhWm+Rb+er8lfAs=", "MIT license",
+		"NTLM", "MD4", "GSSAPI", "no browser, tenant, target")
+	forbidText(t, "internal LDAP fork forbidden implementation", wireBind,
+		`"crypto/md5"`, `"golang.org/x/crypto/md4"`, `"github.com/Azure/go-ntlmssp"`,
+		"func (connection *Conn) UnauthenticatedBind", "func (connection *Conn) NTLMBind",
+		"func (connection *Conn) GSSAPIBind", "func (connection *Conn) DigestMD5Bind")
+	forbidText(t, "removed LDAP compatibility modules", modules,
+		"github.com/go-ldap/ldap/v3", "github.com/Azure/go-ntlmssp")
+	requireText(t, "directory dependency release gate", dependencyGate,
+		"go.mod go.sum", "go list -deps", "internal/thirdparty/go-ldap-v3",
+		"linux/amd64", "linux/arm64", "windows/amd64", "windows/arm64", "symbol_inspector")
+	requireText(t, "portable directory symbol reader", symbolReader+symbolReaderTests,
+		`"debug/elf"`, `"debug/pe"`, "normalizeNames", "empty symbol table",
+		"unsupported executable", "go-symbol-list <binary>")
+	requireText(t, "directory dependency completion records", dependencyADR+docs+todos,
+		"simple-bind-only", "NTLM/MD4", "Linux", "Windows", "Samba")
 }
 
 func TestPrivateLDAPProviderCandidateGovernance(t *testing.T) {

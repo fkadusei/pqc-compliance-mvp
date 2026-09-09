@@ -14,7 +14,7 @@ import (
 	"sync"
 	"time"
 
-	ldap "github.com/go-ldap/ldap/v3"
+	ldap "github.com/example/pqcscan/internal/thirdparty/go-ldap-v3"
 )
 
 const (

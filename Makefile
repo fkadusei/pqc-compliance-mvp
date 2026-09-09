@@ -70,9 +70,11 @@ test-discovery:
 	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 -race ./internal/discovery -v
 test-federated-identity:
 	env GOCACHE=$(CURDIR)/.cache/go-build go test -race ./internal/federatedproof ./internal/identityprovider/oidc ./internal/identityprovider/samlbroker ./internal/providermanagement -count=1
-test-directory-identity:
+test-directory-dependency-profile:
+	./scripts/test-directory-dependency-profile.sh
+test-directory-identity: test-directory-dependency-profile
 	env GOCACHE=$(CURDIR)/.cache/go-build go test -race -count=1 ./internal/identityprovider/directory ./internal/directorytestflow ./internal/directorylogin ./internal/providermanagement
-test-openldap-directory:
+test-openldap-directory: test-directory-dependency-profile
 	./scripts/test-local-openldap.sh
 test-platform-builds:
 	env GOCACHE=$(CURDIR)/.cache/go-build GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go test -exec=true ./...
