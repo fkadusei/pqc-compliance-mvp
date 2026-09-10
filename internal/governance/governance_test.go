@@ -466,6 +466,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 		"**Immediate next slice:** `PQC-043C2C` — add pinned Samba AD-compatible binary identifier",
 		"`PQC-052` is now a P0 foundation",
 		"`PQC-053` is a parallel P0 context track",
+		"**Future naming decision:** ADR 0188 approves **CipherPosture**",
+		"`PQC-055` is a parallel P0 product-identity track",
 		"Separate `pqcscan-controller` process",
 		"Production qualification still required",
 	)
@@ -535,6 +537,7 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"Role-aware administration shell and governed health are built",
 		"PQC-052 is a P0 scanner-foundation gate",
 		"PQC-053 is the planned governed cryptographic knowledge-graph track",
+		"PQC-055 will migrate the future CipherPosture product/repository identity",
 		"LDAP provider-routed login/session foundations are locally qualified for evaluation; default/UI activation remains closed",
 		"LDAP contract/wire/candidate/test plus separate-plane route/session foundations are built/local",
 		"React dashboard and role-aware administration shell are locally qualified",
@@ -645,6 +648,11 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 		"PQC-053F — Bounded role-aware graph/context API",
 		"PQC-053H — Provider-neutral AI-agent context",
 		"PQC-053I — Security, scale and production qualification",
+		"CipherPosture product and repository identity migration (`PQC-055`)",
+		"PQC-055A — Naming registry and clearance",
+		"PQC-055C — Repository rename and first new-identity release",
+		"PQC-055F — Configuration, environment, HTTP and session migration",
+		"PQC-055I — Upgrade, rollback and production qualification",
 		"PQC-043 — User identity and session boundary",
 		"PQC-044 — Dashboard query APIs",
 		"PQC-048 — Frontend security gates",
@@ -662,7 +670,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 	)
 
 	backlog := readFile(t, root, "BACKLOG.md")
-	for _, id := range []string{"PQC-026", "PQC-027", "PQC-028", "PQC-029", "PQC-030", "PQC-031", "PQC-032", "PQC-033", "PQC-034", "PQC-035", "PQC-036", "PQC-037", "PQC-038", "PQC-039", "PQC-040", "PQC-041", "PQC-042", "PQC-043", "PQC-044", "PQC-045", "PQC-046", "PQC-047", "PQC-048", "PQC-049", "PQC-050", "PQC-052", "PQC-053"} {
+	for _, id := range []string{"PQC-026", "PQC-027", "PQC-028", "PQC-029", "PQC-030", "PQC-031", "PQC-032", "PQC-033", "PQC-034", "PQC-035", "PQC-036", "PQC-037", "PQC-038", "PQC-039", "PQC-040", "PQC-041", "PQC-042", "PQC-043", "PQC-044", "PQC-045", "PQC-046", "PQC-047", "PQC-048", "PQC-049", "PQC-050", "PQC-052", "PQC-053", "PQC-055"} {
 		requireText(t, "BACKLOG.md", backlog, id)
 	}
 	requireText(t, "BACKLOG.md", backlog,
@@ -678,6 +686,8 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 		"Unsupported or unmeasured behavior stays explicit and cannot support GREEN",
 		"governed cryptographic knowledge graph and agent context boundary",
 		"PostgreSQL remains authoritative",
+		"Migrate the product and repository identity to CipherPosture",
+		"old identity only for bounded verification",
 	)
 
 	roadmap := readFile(t, root, "ROADMAP.md")
@@ -689,6 +699,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 		"never connects directly to PostgreSQL",
 		"PQC-052 production-quality ecosystem hardening (planned P0)",
 		"PQC-053 governed cryptographic knowledge graph (planned P0)",
+		"PQC-055 CipherPosture naming migration (planned P0)",
 	)
 
 	traceability := readFile(t, root, "docs/TRACEABILITY.md")
@@ -706,6 +717,7 @@ func TestCurrentArchitectureAndQueueAreCanonical(t *testing.T) {
 		"Distributed webhook admission and external secret custody",
 		"Repository language ecosystem qualification",
 		"Governed cryptographic knowledge graph and agent context",
+		"CipherPosture product and repository identity migration",
 		"Enterprise policy management",
 		"Cryptographic-store inventory",
 		"Standards-based exports",
@@ -735,6 +747,31 @@ func TestCryptographicKnowledgeGraphPlanningGovernance(t *testing.T) {
 	requireText(t, "cryptographic knowledge graph documentation links", documentation+status,
 		"Governed cryptographic knowledge graph", "ADR 0187", "no graph entity/edge schema",
 		"`PQC-053` is a parallel P0 context track")
+}
+
+func TestCipherPostureNamingMigrationPlanningGovernance(t *testing.T) {
+	root := repositoryRoot(t)
+	design := readFile(t, root, "docs/CIPHERPOSTURE_NAMING_MIGRATION.md")
+	adr := readFile(t, root, "docs/adr/0188-cipherposture-product-and-repository-identity.md")
+	charter := readFile(t, root, "docs/PROJECT_CHARTER.md")
+	documentation := readFile(t, root, "docs/DOCUMENTATION_HOME.md")
+	status := readFile(t, root, "docs/STATUS.md")
+	requireText(t, "CipherPosture naming migration", design,
+		"Approved future product brand:** CipherPosture",
+		"Enterprise Cryptographic Posture Management",
+		"Target repository:** `fkadusei/cipherposture-platform`",
+		"Target primary CLI:** `cipherposture`",
+		"planned migration only", "No repository", "formal trademark",
+		"old identity for verification", "new identity", "no organization-wide",
+		"GitHub URL redirects", "Conflicting old/new", "PQC-055A", "PQC-055I")
+	requireText(t, "CipherPosture naming ADR", adr,
+		"Accepted as the future naming decision", "No rename is executed by this ADR",
+		"fkadusei/pqc-compliance-mvp", "old subject only for bounded verification",
+		"Wildcards, redirect trust and rollback reactivation are prohibited",
+		"stable `PQC-###` work-item history")
+	requireText(t, "CipherPosture naming authority records", charter+documentation+status,
+		"ADR 0188", "CipherPosture", "PQC-055", "remain authoritative",
+		"This documentation has not yet been rebranded")
 }
 
 func TestFrontendArchitectureHTMLStructure(t *testing.T) {
