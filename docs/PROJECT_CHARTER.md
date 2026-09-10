@@ -1,5 +1,7 @@
 # PQCScan project charter
 
+**Naming authority:** ADR 0188 approves **CipherPosture** as the future product brand and `cipherposture-platform` as the target repository name, subject to formal clearance and the controlled `PQC-055` compatibility/security migration. Until each gate completes, PQCScan, `pqc-compliance-mvp` and existing runtime/trust/schema identifiers remain authoritative. A display-name decision cannot alter posture, identity, signed-release provenance or compatibility by itself.
+
 ## Authority and purpose
 
 This charter is the durable governance entry point for PQCScan. It prevents product, architecture, security, and documentation drift as the executable scanner evolves into a portable enterprise cryptographic posture platform.

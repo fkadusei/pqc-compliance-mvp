@@ -1,5 +1,7 @@
 # PQC Compliance MVP
 
+> **Future product name:** ADR 0188 approves **CipherPosture** as the future brand and `cipherposture-platform` as the target repository. The current repository, commands, services, schemas and release identities remain PQCScan until the controlled `PQC-055` compatibility/security migration completes. See [CipherPosture naming migration](docs/CIPHERPOSTURE_NAMING_MIGRATION.md). This planning decision is not a completed rename.
+
 PQC-043C2C now includes the directory contract, locally qualified OpenLDAP adapter, candidate administration/test and an evaluation provider-routed LDAP login/session foundation for separate user/private-admin planes (ADRs 0181-0185). Exact stable identity/group governance, PostgreSQL sessions and runtime-capability-gated cutover are built; default activation and the React control remain closed until production sources/listeners/status projection exist. Active Directory remains disabled. See [Directory identity](docs/DIRECTORY_IDENTITY.md).
 
 B3D3 baseline provider administration now includes create/test/enable/rollback controls and a [disposable authenticated lab](docs/LOCAL_PROVIDER_TEST_LAB.md) joining the private UI, OIDC and PostgreSQL. LDAP/Active Directory provider foundations are next. The [synthetic preview](docs/PROVIDER_ADMIN_UI.md) is separate, and [Current Architecture V140](docs/CURRENT_ARCHITECTURE_V140.html) remains historical.
