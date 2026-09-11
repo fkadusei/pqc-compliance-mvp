@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-readonly image='docker.io/smblds/smblds@sha256:ec2b06365a249a6ccc44272ca710d15dd3ee035f7612bce0885fd4d4a0cadc8b'
+readonly image_amd64_digest='sha256:9790814d2b6121f2afa1574be8fb286aea5eb3ef5f062b757948eaa691570aa9'
+readonly image_arm64_digest='sha256:9e790e80d36e9fd57df9d49a27e0fe108f775383835f4e8bc1e74e74b9ba2b68'
 readonly image_revision='9dd2c3e29383fcd90b4cf32733a8990afa33e39e'
 readonly server_name='dc01.pqcscan.test'
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
@@ -14,6 +15,18 @@ for command_name in docker openssl go; do
     exit 1
   fi
 done
+
+docker_arch="${PQC_SAMBA_TEST_ARCH:-$(docker info --format '{{.Architecture}}')}"
+case "$docker_arch" in
+  x86_64|amd64) go_arch='amd64'; image_digest="$image_amd64_digest" ;;
+  aarch64|arm64) go_arch='arm64'; image_digest="$image_arm64_digest" ;;
+  *)
+    echo "error: unsupported Docker architecture: $docker_arch" >&2
+    exit 1
+    ;;
+esac
+docker_platform="linux/$go_arch"
+image="docker.io/smblds/smblds@$image_digest"
 
 temp_root="${TMPDIR:-/tmp}"
 work_dir="$(mktemp -d "$temp_root/pqcscan-samba-ad.XXXXXX")"
@@ -59,7 +72,7 @@ openssl req -new -x509 -sha384 -key "$wrong_ca_key" -days 2 \
 rm -f "$wrong_ca_key"
 
 resolved_digest="$(docker image inspect "$image" --format '{{index .RepoDigests 0}}' 2>/dev/null || true)"
-if [[ "$resolved_digest" != *'@sha256:ec2b06365a249a6ccc44272ca710d15dd3ee035f7612bce0885fd4d4a0cadc8b' ]]; then
+if [[ "$resolved_digest" != *"@$image_digest" ]]; then
   docker pull "$image" >/dev/null
 fi
 actual_revision="$(docker image inspect "$image" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')"
@@ -75,7 +88,7 @@ if [[ "$(docker network inspect "$network_id" --format '{{.Internal}}')" != 'tru
 fi
 
 chmod 0444 "$admin_password_file" "$service_password_file" "$user_password_file" "$wrong_ca_cert"
-container_id="$(docker run --detach --name "$container_name" --hostname "$server_name" --network "$network_id" --network-alias "$server_name" \
+container_id="$(docker run --detach --platform "$docker_platform" --name "$container_name" --hostname "$server_name" --network "$network_id" --network-alias "$server_name" \
   --cap-drop ALL --cap-add CHOWN --cap-add DAC_OVERRIDE --cap-add FOWNER --cap-add SETGID --cap-add SETUID \
   --security-opt no-new-privileges:true --pids-limit 256 --memory 768m --cpus 2 \
   --env 'REALM=PQCSCAN.TEST' --env 'DOMAIN=PQCSCAN' --env 'INSECURE_LDAP=false' \
@@ -112,16 +125,6 @@ docker exec "$container_id" samba-tool group addmembers crypto-reviewers alice >
 docker exec "$container_id" samba-tool group addmembers security-analysts crypto-reviewers >/dev/null
 docker exec "$container_id" samba-tool group addmembers portfolio-viewers alice >/dev/null
 
-docker_arch="$(docker info --format '{{.Architecture}}')"
-case "$docker_arch" in
-  x86_64) go_arch='amd64' ;;
-  aarch64) go_arch='arm64' ;;
-  *)
-    echo "error: unsupported Docker architecture: $docker_arch" >&2
-    exit 1
-    ;;
-esac
-
 GOCACHE="${GOCACHE:-$(pwd)/.cache/go-build}" \
   go test -race -count=1 ./internal/identityprovider/directory
 GOOS=linux GOARCH="$go_arch" CGO_ENABLED=0 GOCACHE="${GOCACHE:-$(pwd)/.cache/go-build}" \
@@ -131,7 +134,7 @@ chmod 0555 "$test_binary"
 run_client_test() {
   local test_pattern="$1"
   local outage="${2:-false}"
-  docker run --rm --network "$network_id" --read-only --user 1001 \
+  docker run --rm --platform "$docker_platform" --network "$network_id" --read-only --user 1001 \
     --cap-drop ALL --security-opt no-new-privileges:true --pids-limit 64 --memory 128m --cpus 1 \
     --tmpfs '/tmp:rw,noexec,nosuid,nodev,size=8m' \
     --env 'PQC_SAMBA_LDAPS_PORT=636' \
@@ -160,6 +163,7 @@ for _ in $(seq 1 120); do
 done
 if [[ "$tls_ready" != 'true' ]]; then
   echo 'error: Samba LDAPS service did not become ready with exact CA/name and service identity' >&2
+  run_client_test '^TestSambaADBinaryIdentifiersUPNAndNestedGroups$' || true
   exit 1
 fi
 if find "$work_dir" -type f -exec grep -Il -- 'PRIVATE KEY' {} + | grep -q .; then
@@ -167,7 +171,7 @@ if find "$work_dir" -type f -exec grep -Il -- 'PRIVATE KEY' {} + | grep -q .; th
   exit 1
 fi
 
-if docker run --rm --network "$network_id" --read-only --cap-drop ALL --security-opt no-new-privileges:true \
+if docker run --rm --platform "$docker_platform" --network "$network_id" --read-only --cap-drop ALL --security-opt no-new-privileges:true \
   --entrypoint /bin/sh "$image" -c 'timeout 3 nc -z 1.1.1.1 443' >/dev/null 2>&1; then
   echo 'error: disposable Samba network unexpectedly has external egress' >&2
   exit 1

@@ -23,7 +23,7 @@ Add closed Active Directory interpretation helpers to `internal/identityprovider
 
 The generic connection can execute this AD-shaped read path after an exact verified TLS connection and service bind. `NewLDAPTransport` continues to reject Active Directory. Its non-empty simple bind continues to return `ChannelBindingVerified=false`, so `Provider` cannot use this compatibility path to authenticate a user or create a session. A later independently reviewed Active Directory transport must satisfy the existing service/user channel-protection contract without restoring a prohibited mechanism.
 
-Add `make test-samba-directory` using `docker.io/smblds/smblds@sha256:ec2b06365a249a6ccc44272ca710d15dd3ee035f7612bce0885fd4d4a0cadc8b`, source revision `9dd2c3e29383fcd90b4cf32733a8990afa33e39e`. The image is a developer/CI Samba AD Lightweight Directory Services fixture, not a PQCScan production base. The harness:
+Add `make test-samba-directory` using OCI index `docker.io/smblds/smblds@sha256:ec2b06365a249a6ccc44272ca710d15dd3ee035f7612bce0885fd4d4a0cadc8b`, exact AMD64 manifest `sha256:9790814d2b6121f2afa1574be8fb286aea5eb3ef5f062b757948eaa691570aa9`, exact ARM64 manifest `sha256:9e790e80d36e9fd57df9d49a27e0fe108f775383835f4e8bc1e74e74b9ba2b68`, and source revision `9dd2c3e29383fcd90b4cf32733a8990afa33e39e`. The image is a developer/CI Samba AD Lightweight Directory Services fixture, not a PQCScan production base. The harness:
 
 - creates a disposable domain, service user, ordinary user, direct groups and a nested security group;
 - keeps random password values out of Docker configuration and ordinary output;

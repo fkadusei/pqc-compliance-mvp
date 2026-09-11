@@ -2032,10 +2032,12 @@ func TestSambaADCompatibilityGovernance(t *testing.T) {
 		"msDS-User-Account-Control-Computed", "adAccountDisabled", "adAccountLocked", "adNormalAccount",
 		"adAccountPasswordExpired", "canonicalTokenGroupSIDs", "tokenGroups", "ScopeBaseObject",
 		"parsedMember.EqualFold", "MaximumGroups")
-	requireText(t, "Samba compatibility live gate", live+harness,
+	requireText(t, "Samba compatibility live gate", live+harness+adr,
 		"TestSambaADBinaryIdentifiersUPNAndNestedGroups", "userPrincipalName", "sAMAccountName",
 		"portfolio-viewers", "crypto-reviewers", "security-analysts", "PQC_SAMBA_EXPECT_OUTAGE",
-		"docker.io/smblds/smblds@sha256:ec2b06365a249a6ccc44272ca710d15dd3ee035f7612bce0885fd4d4a0cadc8b",
+		"sha256:ec2b06365a249a6ccc44272ca710d15dd3ee035f7612bce0885fd4d4a0cadc8b",
+		"sha256:9790814d2b6121f2afa1574be8fb286aea5eb3ef5f062b757948eaa691570aa9",
+		"sha256:9e790e80d36e9fd57df9d49a27e0fe108f775383835f4e8bc1e74e74b9ba2b68",
 		"9dd2c3e29383fcd90b4cf32733a8990afa33e39e", "--internal", "--network-alias", "--cap-drop ALL",
 		"private-key material escaped", "simple bind incorrectly claimed AD channel binding")
 	requireText(t, "Samba credential handoff", wrapper+harness,
