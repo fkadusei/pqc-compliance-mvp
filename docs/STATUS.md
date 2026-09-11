@@ -9,12 +9,14 @@
 **B3D2 persistence:** ADR 0172 repairs migration-065 upgrades; ADR 0173 and migrations 066/067 add forced-RLS confirmations and bounded immutable result receipts. Confirmation consumption and domain mutation commit together. A revoked session cannot retrieve a browser receipt.
 **Source version:** `0.100.0`
 **Implementation baseline:** deterministic scanning/policy, enforced cryptographic-use inventory and source gate, authenticated discovery lifecycle, governed webhook-secret activation/revocation plus concrete Vault KV v2 custody, imported-key AWS KMS GitHub App signer contract, signed image admission, exact enrollment projection, normal mTLS traffic, live CSI renewal, locally qualified API/broker client-certificate revocation, API/PostgreSQL outage recovery, collector-broker process recovery, two-replica rolling identity replacement, and authorized evaluation signer recovery
-**Current development edge:** `PQC-043C2C` in progress: provider-routed LDAP login/session foundations plus an audited simple-bind-only wire dependency with NTLM/MD4 removed are locally qualified for evaluation (ADRs 0181-0186)
-**Immediate next slice:** `PQC-043C2C` — add pinned Samba AD-compatible binary identifier and bounded nested-group behavior without claiming Microsoft AD equivalence
+**Current development edge:** `PQC-043C2C` in progress: generic LDAP login/session plus the NTLM/MD4-free wire are locally qualified, and Samba AD-compatible binary identifier/account/`tokenGroups` behavior is locally qualified without enabling AD (ADRs 0181-0186/0189)
+**Immediate next slice:** `PQC-043C2B4` — compose approved production sources, separated listeners and runtime-capability status for the currently built provider paths; live providers remain separately qualified
 
 This file is the canonical plain-language status summary. See [Project charter](PROJECT_CHARTER.md), [Current Architecture V140](CURRENT_ARCHITECTURE_V140.html), [Manual Production Recovery](MANUAL_PRODUCTION_RECOVERY.md), [Production Identity and Privileged Access](PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md), [Administration Architecture](ADMINISTRATION_ARCHITECTURE.md), [Administration UX Task Catalog](ADMIN_UX_TASK_CATALOG.md), [Local Identity Operations](LOCAL_IDENTITY_OPERATIONS.md), [Detailed Frontend Architecture](PQCSCAN_FRONTEND_ARCHITECTURE.html), [Cryptographic agility](CRYPTO_AGILITY.md), and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html). V3 through V139 remain historical snapshots.
 
 ## Built and tested
+
+- ADR 0189 adds closed mixed-endian `objectGUID`, binary SID, AD account-state and bounded `tokenGroups` interpretation. A digest-pinned Samba AD LDS fixture on an internal-only Docker bridge proves UPN/`sAMAccountName` convergence, direct and nested security-group SIDs, overflow, wrong-trust and outage closure. Random passwords are absent from Docker configuration/output, only the public Samba CA leaves the server container, and the existing Linux/Windows prohibited-symbol gate still passes. This is locally qualified AD-shaped compatibility only: `NewLDAPTransport` still rejects AD, simple bind reports no channel-binding evidence, Active Directory remains disabled, and Microsoft/customer production qualification is not claimed.
 
 - ADR 0186 replaces the external go-ldap root package with a license-retaining, source-pinned internal 3.4.14 subset whose bind surface contains only non-empty RFC 4513 simple bind. NTLM, pass-the-hash, MD4, DIGEST-MD5, GSSAPI, unauthenticated bind and unrelated directory write/password-change source are absent. Root module manifests no longer include go-ldap, Azure NTLM or GSSAPI/Kerberos-only transitives. A mandatory offline gate restricts imports to the existing adapter, rejects prohibited source/dependency paths and audits Linux/Windows AMD64/ARM64 symbols. The complete disposable OpenLDAP LDAPS/StartTLS candidate-test and routed-login/session flow still passes locally. This removes a production-qualification blocker but does not qualify production sources/listeners or Active Directory.
 
@@ -193,15 +195,15 @@ Numbered `CURRENT_ARCHITECTURE_V*.html` snapshots are frozen at the user's reque
 
 ## Active architecture gap
 
-Continuous discovery and the evaluation OIDC/BFF dashboard remain locally qualified. Managed-local installation/bootstrap is distinct from optional later providers. Provider lifecycle persistence, transitions, route resolution, guarded private mutations and baseline administration UI are built/local with evaluation sources. Direct LDAP now has contract, wire, candidate/test, capability-gated route activation, separate-plane login/session foundations and an audited simple-bind-only dependency with NTLM/MD4 removed. Production sources, packaged listeners and capability-status UI are absent, so the default store and React activation remain closed. AD-compatible binary identity/groups, Windows/customer qualification, automation, metadata rollover, live qualification and emergency access remain open.
+Continuous discovery and the evaluation OIDC/BFF dashboard remain locally qualified. Managed-local installation/bootstrap is distinct from optional later providers. Provider lifecycle persistence, transitions, route resolution, guarded private mutations and baseline administration UI are built/local with evaluation sources. Direct LDAP now has contract, wire, candidate/test, capability-gated route activation, separate-plane login/session foundations and an audited simple-bind-only dependency with NTLM/MD4 removed. Samba AD-compatible binary identity, account state and bounded transitive groups are locally qualified, but no channel-binding AD transport exists. Production sources, packaged listeners and capability-status UI are absent, so the default store and React activation remain closed. Windows/customer qualification, automation, metadata rollover, live qualification and emergency access remain open.
 
 The cryptographic context gap is also explicit: findings, policy decisions, ownership and asset relationships exist in separate authoritative domains, but no deterministic generalized graph currently joins algorithms, cryptographic uses, code locations, opaque key references, public certificates/stores, services, owners and policy citations. `PQC-053` owns that work without granting graph or AI authority.
 
 ## Next three development slices
 
-1. `PQC-043C2C`: add Samba AD-compatible binary identifier/group behavior without claiming Microsoft AD equivalence.
-2. `PQC-043C2B4`: production federated sessions, custody, listeners and live-provider qualification.
-3. `PQC-043C2B3D4`: separately authenticated private automation adapter; workload/delegated authority must precede execution.
+1. `PQC-043C2B4`: production provider sessions, custody, separated listeners and runtime-capability status; qualify each live provider independently.
+2. `PQC-043C2B3D4`: separately authenticated private automation adapter; workload/delegated authority must precede execution.
+3. `PQC-043C2C`: isolated Windows Server AD DS qualification and later approved customer-directory evidence; Samba compatibility is not equivalent.
 
 Production-worker qualification continues as a separate evidence track and does not block cloud-free dispatcher development.
 

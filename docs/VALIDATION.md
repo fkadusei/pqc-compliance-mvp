@@ -1,5 +1,19 @@
 # Validation Record
 
+## PQC-043C2C Samba AD-compatible binary identity and groups — 2026-09-10
+
+ADR 0189 adds a closed AD-shaped identifier/account/group interpretation layer and an exact disposable Samba AD LDS gate. This is **locally qualified compatibility evidence**, not Microsoft Active Directory or production qualification.
+
+- Passed: race-enabled directory unit tests for mixed-endian 16-byte `objectGUID`, exact revision-1 binary SID, malformed/zero/trailing/range denial, canonical account flags, normal-human-account enforcement, disabled/locked/password-expired/machine closure, sorted unique token groups and configured overflow denial.
+- Passed: `make test-directory-dependency-profile`; the expanded reviewed importer list and combined OpenLDAP/Samba Linux/Windows AMD64/ARM64 test binaries contain no NTLM, MD4, DIGEST-MD5, GSSAPI or unauthenticated-bind path.
+- Passed: `make test-samba-directory` with `docker.io/smblds/smblds@sha256:ec2b06365a249a6ccc44272ca710d15dd3ee035f7612bce0885fd4d4a0cadc8b`, source revision `9dd2c3e29383fcd90b4cf32733a8990afa33e39e`. The server and non-root client used an internal-only bridge with exact DNS/certificate authority, no published port and denied external egress.
+- Passed: UPN and `sAMAccountName` produced one identical canonical `objectGUID`; `tokenGroups` included the exact direct portfolio/crypto group SIDs and nested security-analyst SID. A maximum-two group setting, wrong public CA and stopped server all closed unavailable.
+- Secret/private-material boundary: random passwords were supplied from private disposable files rather than Docker configuration or test output. Only Samba's public CA certificate left the server container; a host-side private-material canary passed and every exact container/network/temporary file was removed.
+- Deliberate closure: the generic exported LDAP constructor still rejects Active Directory, simple bind returns `ChannelBindingVerified=false`, and the compatibility test does not perform a PQCScan AD user login or issue a session. Active Directory remains disabled in provider administration.
+- Passed release gates after final hardening: `make test-governance`; complete `make test-local` including 52 frontend tests, dashboard/admin builds, Storybook, zero production npm vulnerabilities and all Go packages; Windows AMD64/ARM64 `make test-platform-builds`; `go vet ./...`; `go mod tidy -diff`; `make build`; and `git diff --check`. `FuzzActiveDirectoryBinaryIdentifiers` completed 2,663,633 executions in 30 seconds without a failure.
+- Passed regression: `make test-openldap-directory` retained LDAPS/StartTLS authentication, candidate proof, route/session behavior and all credential/injection/duplicate/overflow/trust/name/downgrade/outage denials. The final Samba harness registers the certificate FQDN as an explicit internal-network alias and waits on the actual exact-CA/service-bind/client path rather than trusting container health alone.
+- Not run or claimed: Microsoft Windows Server AD DS, an approved channel-binding/signing transport, an enforced total BER response-byte/allocation ceiling, production trust/service-custody/admission/session/form sources, listener packaging, certificate/credential rotation, failover/HA/load, customer directory evidence or independent production approval.
+
 ## PQC-055 CipherPosture naming migration plan — 2026-09-10
 
 ADR 0188 approves CipherPosture as the future brand, Enterprise Cryptographic Posture Management as the category, `cipherposture-platform` as the target repository and `cipherposture` as the target CLI. `docs/CIPHERPOSTURE_NAMING_MIGRATION.md` records the closed naming registry, security boundaries and nine delivery slices. This planning change performs no GitHub rename and changes no module, executable, service, environment, header/cookie/session, OCI/Kubernetes/SPIFFE, database, report/schema, UI, workload/cloud trust, runtime behavior or production qualification.

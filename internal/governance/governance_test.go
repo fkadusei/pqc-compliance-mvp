@@ -462,8 +462,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-043C2C` in progress: provider-routed LDAP login/session foundations plus an audited simple-bind-only wire dependency with NTLM/MD4 removed",
-		"**Immediate next slice:** `PQC-043C2C` — add pinned Samba AD-compatible binary identifier",
+		"**Current development edge:** `PQC-043C2C` in progress: generic LDAP login/session plus the NTLM/MD4-free wire are locally qualified",
+		"**Immediate next slice:** `PQC-043C2B4` — compose approved production sources",
 		"`PQC-052` is now a P0 foundation",
 		"`PQC-053` is a parallel P0 context track",
 		"**Future naming decision:** ADR 0188 approves **CipherPosture**",
@@ -494,7 +494,7 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 		"Continuous-discovery HMAC ingress, immutable observations/intents, governed dispatch, bounded recovery, and duplicate suppression",
 		"Authenticated GitHub repository collector runner",
 		"Split Kubernetes and OpenShift-compatible Helm charts",
-		"PQC-043C2C now carries LDAP from candidate/test through exact active routing",
+		"PQC-043C2C carries LDAP from candidate/test through exact active routing",
 	)
 }
 
@@ -521,7 +521,7 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"Native scan flow",
 		"Imported evidence flow",
 		"Current status",
-		"PQC-043C2C now carries LDAP from candidate/test through exact active routing",
+		"PQC-043C2C carries LDAP from candidate/test through exact active routing",
 		"A provider event is not job authority.",
 		"Authenticated single-cycle discovery controller with tenant/digest verification",
 		"Split strict-schema charts built; live platform qualification remains",
@@ -538,7 +538,7 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"PQC-052 is a P0 scanner-foundation gate",
 		"PQC-053 is the planned governed cryptographic knowledge-graph track",
 		"PQC-055 will migrate the future CipherPosture product/repository identity",
-		"LDAP provider-routed login/session foundations are locally qualified for evaluation; default/UI activation remains closed",
+		"LDAP provider-routed login/session foundations and the NTLM/MD4-free simple-bind-only wire are locally qualified for evaluation",
 		"LDAP contract/wire/candidate/test plus separate-plane route/session foundations are built/local",
 		"React dashboard and role-aware administration shell are locally qualified",
 		"Vault webhook resolver and local PKI/CSI qualification are built",
@@ -1950,7 +1950,7 @@ func TestPrivateLDAPProviderCandidateGovernance(t *testing.T) {
 	forbidText(t, "LDAP candidate credential bodies", contract+persistence+migration071+migration072+openAPI,
 		"bind_password", "user_password", "password_body", "private_key_body")
 	requireText(t, "LDAP candidate status", adr+status,
-		"inactive-candidate", "migrations 071/072", "Active Directory", "provider-routed LDAP login/session foundations")
+		"inactive-candidate", "migrations 071/072", "Active Directory", "generic LDAP login/session")
 	requireText(t, "patched OpenAPI YAML parser", webPackage+webLock,
 		`"js-yaml": "4.3.2"`, `"node_modules/js-yaml"`, `"version": "4.3.2"`)
 }
@@ -2010,10 +2010,41 @@ func TestDirectoryLoginSessionFoundationGovernance(t *testing.T) {
 		"RuntimeCapabilitySource", "NewWithProviderRuntimeCapabilities", "providerRuntimeCapabilities == nil",
 		"ValidateRuntimeCapabilityForCandidate")
 	requireText(t, "directory login local evidence", script+adr+status,
-		"TestOpenLDAPRouteLoginCreatesAndRevalidatesMinimizedSession", "provider-routed LDAP login/session",
+		"TestOpenLDAPRouteLoginCreatesAndRevalidatesMinimizedSession", "generic LDAP login/session",
 		"default store", "React activation", "NTLM/MD4")
 	forbidText(t, "directory login durable credential fields", strings.ToLower(runtime+route+store),
 		`json:"password"`, "password_body", "login_name text", "directory_response_json", "fallbackprovider")
+}
+
+func TestSambaADCompatibilityGovernance(t *testing.T) {
+	root := repositoryRoot(t)
+	implementation := readFile(t, root, "internal/identityprovider/directory/active_directory.go")
+	unit := readFile(t, root, "internal/identityprovider/directory/active_directory_test.go")
+	live := readFile(t, root, "internal/identityprovider/directory/samba_integration_test.go")
+	harness := readFile(t, root, "scripts/test-local-samba-ad.sh")
+	wrapper := readFile(t, root, "scripts/fixtures/samba-test-entrypoint.sh")
+	constructor := readFile(t, root, "internal/identityprovider/directory/ldap_transport.go")
+	constructorTest := readFile(t, root, "internal/identityprovider/directory/ldap_transport_test.go")
+	adr := readFile(t, root, "docs/adr/0189-samba-ad-compatible-binary-identity-and-groups.md")
+	status := readFile(t, root, "docs/STATUS.md")
+	requireText(t, "AD binary compatibility", implementation+unit,
+		"canonicalObjectGUID", "binary.LittleEndian", "canonicalObjectSID", "userAccountControl",
+		"msDS-User-Account-Control-Computed", "adAccountDisabled", "adAccountLocked", "adNormalAccount",
+		"adAccountPasswordExpired", "canonicalTokenGroupSIDs", "tokenGroups", "ScopeBaseObject",
+		"parsedMember.EqualFold", "MaximumGroups")
+	requireText(t, "Samba compatibility live gate", live+harness,
+		"TestSambaADBinaryIdentifiersUPNAndNestedGroups", "userPrincipalName", "sAMAccountName",
+		"portfolio-viewers", "crypto-reviewers", "security-analysts", "PQC_SAMBA_EXPECT_OUTAGE",
+		"docker.io/smblds/smblds@sha256:ec2b06365a249a6ccc44272ca710d15dd3ee035f7612bce0885fd4d4a0cadc8b",
+		"9dd2c3e29383fcd90b4cf32733a8990afa33e39e", "--internal", "--network-alias", "--cap-drop ALL",
+		"private-key material escaped", "simple bind incorrectly claimed AD channel binding")
+	requireText(t, "Samba credential handoff", wrapper+harness,
+		"/run/pqcscan/admin-password", "service-password", "user-password", "ADMINPASS=\"$(read_secret")
+	forbidText(t, "Samba Docker configuration secret values", harness,
+		"--env ADMINPASS=", "--env 'ADMINPASS=", "--publish", "--privileged", "InsecureSkipVerify")
+	requireText(t, "AD authentication remains closed", constructor+constructorTest+adr+status,
+		"config.Kind != KindLDAP", "active directory", "ChannelBindingVerified=false", "Active Directory remains disabled",
+		"not a production Active Directory transport")
 }
 
 func TestProductionLocalPrivateRouteContract(t *testing.T) {

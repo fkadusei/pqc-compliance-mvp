@@ -294,6 +294,11 @@ func (connection *ldapConnection) SearchUser(ctx context.Context, request Search
 	}
 	var entries []Entry
 	err := connection.operation(ctx, func() error {
+		if connection.config.Kind == KindActiveDirectory {
+			var err error
+			entries, err = connection.searchActiveDirectoryUserLocked(request)
+			return err
+		}
 		search := ldap.NewSearchRequest(request.BaseDN, ldap.ScopeWholeSubtree, ldap.NeverDerefAliases, 2,
 			int(connection.config.OperationTimeoutSeconds), false, request.Filter,
 			[]string{request.StableIDAttribute, "pwdAccountLockedTime"}, nil)
@@ -303,7 +308,7 @@ func (connection *ldapConnection) SearchUser(ctx context.Context, request Search
 			return ErrUnavailable
 		}
 		if len(result.Entries) != 1 {
-			entries = make([]Entry, len(result.Entries))
+			entries = nonUniqueEntries(len(result.Entries))
 			return nil
 		}
 		entries = make([]Entry, 0, len(result.Entries))
@@ -335,6 +340,15 @@ func (connection *ldapConnection) SearchUser(ctx context.Context, request Search
 		return nil, ErrUnavailable
 	}
 	return entries, nil
+}
+
+func nonUniqueEntries(count int) []Entry {
+	if count == 0 {
+		return nil
+	}
+	// Callers need only distinguish zero/one/multiple; never mirror an
+	// untrusted server-controlled count into another allocation.
+	return make([]Entry, 2)
 }
 
 func (connection *ldapConnection) searchGroupsLocked(memberDN string) ([]string, error) {
