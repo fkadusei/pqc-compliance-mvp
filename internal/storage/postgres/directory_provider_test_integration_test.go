@@ -64,7 +64,7 @@ func TestPostgresDirectoryProviderTestProofLifecycle(t *testing.T) {
 	defer password.Destroy()
 	at := base.Add(10 * time.Second)
 	governance := &browserGovernanceFixture{true, true, true, func() time.Time { return at }}
-	verifiedGovernance, err := providermanagement.NewBrowserGovernance(governance, governance, governance)
+	verifiedGovernance, err := providermanagement.NewBrowserGovernance(governance, governance, governance, governance)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -91,6 +91,7 @@ Add `make postgres-migrate` and `make postgres-test` against a disposable databa
 4. Prove plaintext, ambient proxy, redirects, wildcard authority and credential fallback are denied.
 5. Correlate every expected denial with fixed application telemetry and provider audit identifiers.
 6. For external identity providers, prove private runtime status matches the exact candidate version while unavailable/malformed status disables UI actions; then prove transition execution independently rechecks authority after the displayed status becomes stale.
+7. Prove provider administration uses four distinct approved production-class grant, session-custody, policy and approval identities plus a separate production-class provider-test identity. Attempt evaluation, typed-nil and duplicate source substitution, revoke an approver after approval, and verify the operation closes within deployed deadlines without consuming confirmation authority.
 
 ### Phase 2: Execute positive provider paths
 

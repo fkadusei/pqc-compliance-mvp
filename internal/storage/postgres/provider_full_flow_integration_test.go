@@ -51,6 +51,10 @@ func (r exactTestResolver) ResolveTestAuthenticator(_ context.Context, c provide
 
 type unavailableTestProducer struct{}
 
+func (unavailableTestProducer) Descriptor() webaccess.AdapterDescriptor {
+	return webaccess.AdapterDescriptor{Name: "evaluation-unavailable-provider-test", Class: webaccess.ClassEvaluation}
+}
+
 type labResolvers []exactTestResolver
 
 func (all labResolvers) ResolveTestAuthenticator(ctx context.Context, c providermanagement.Candidate) (providertestflow.Authenticator, error) {
@@ -175,7 +179,7 @@ func TestPostgresProviderFullBrowserFlow(t *testing.T) {
 		t.Fatal(err)
 	}
 	g := &browserGovernanceFixture{true, true, true, now}
-	governance, _ := providermanagement.NewBrowserGovernance(g, g, g)
+	governance, _ := providermanagement.NewBrowserGovernance(g, g, g, g)
 	backend, err := NewProviderBrowserStore(store, unavailableTestProducer{}, governance, org)
 	if err != nil {
 		t.Fatal(err)

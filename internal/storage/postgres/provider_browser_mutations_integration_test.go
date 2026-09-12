@@ -29,6 +29,10 @@ type browserGovernanceFixture struct {
 	now                    func() time.Time
 }
 
+func (*browserGovernanceFixture) Descriptor() webaccess.AdapterDescriptor {
+	return webaccess.AdapterDescriptor{Name: "evaluation-provider-browser-governance", Class: webaccess.ClassEvaluation}
+}
+
 func (g *browserGovernanceFixture) RequiredGroup(context.Context, string, string) (string, error) {
 	return "governed-group", nil
 }
@@ -76,7 +80,7 @@ func TestPostgresProviderBrowserMutations(t *testing.T) {
 	defer password.Destroy()
 	at := base.Add(10 * time.Second)
 	governance := &browserGovernanceFixture{true, true, true, func() time.Time { return at }}
-	verifiedGovernance, err := providermanagement.NewBrowserGovernance(governance, governance, governance)
+	verifiedGovernance, err := providermanagement.NewBrowserGovernance(governance, governance, governance, governance)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,6 +91,9 @@ func TestPostgresProviderBrowserMutations(t *testing.T) {
 	}
 	if _, err := NewProviderBrowserStore(store, tester, nil, org); err == nil {
 		t.Fatal("missing governance accepted")
+	}
+	if _, err := NewProductionProviderBrowserStore(store, tester, verifiedGovernance, org); err == nil {
+		t.Fatal("evaluation governance entered production browser workflow")
 	}
 	newSession := func(providerID, subject, requestID string) (webaccess.OpaqueValue, webaccess.OpaqueValue) {
 		revocationVersion := uint64(1)

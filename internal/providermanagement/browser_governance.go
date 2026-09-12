@@ -3,12 +3,19 @@ package providermanagement
 import (
 	"context"
 	"encoding/json"
+	"reflect"
 	"time"
 
 	"github.com/example/pqcscan/internal/contentdigest"
 	"github.com/example/pqcscan/internal/identityprofile"
 	"github.com/example/pqcscan/internal/webaccess"
 )
+
+const MaximumBrowserGovernanceResolution = 5 * time.Second
+
+type BrowserGovernanceSource interface {
+	Descriptor() webaccess.AdapterDescriptor
+}
 
 // These sources are authenticated server-side adapters. Browser commands never
 // contain grants, policy, approvals, session custody, or immutable subjects.
@@ -19,10 +26,12 @@ type AdministratorGrant struct {
 	ObservedAt, ExpiresAt                        time.Time
 }
 type AdministratorGrantSource interface {
+	BrowserGovernanceSource
 	RequiredGroup(context.Context, string, string) (string, error)
 	CurrentGrant(context.Context, string, string, string) (AdministratorGrant, error)
 }
 type BrowserSessionCustody interface {
+	BrowserGovernanceSource
 	ValidateBrowserSession(context.Context, webaccess.SessionRecord, time.Time) error
 }
 type BrowserChangePolicy struct {
@@ -40,20 +49,75 @@ type BrowserApproval struct {
 	ApprovedAt, ExpiresAt                                                      time.Time
 }
 type BrowserPolicySource interface {
+	BrowserGovernanceSource
 	CurrentBrowserPolicy(context.Context, string, identityprofile.AccessPlane) (BrowserChangePolicy, error)
+}
+type BrowserApprovalSource interface {
+	BrowserGovernanceSource
 	CurrentBrowserApproval(context.Context, string, string, string) (BrowserApproval, error)
 }
+type BrowserProviderTestSource interface {
+	BrowserGovernanceSource
+	Tester
+}
 type BrowserGovernance struct {
-	grants   AdministratorGrantSource
-	custody  BrowserSessionCustody
-	policies BrowserPolicySource
+	mode      webaccess.DeploymentMode
+	grants    AdministratorGrantSource
+	custody   BrowserSessionCustody
+	policies  BrowserPolicySource
+	approvals BrowserApprovalSource
+	sources   map[string]struct{}
 }
 
-func NewBrowserGovernance(grants AdministratorGrantSource, custody BrowserSessionCustody, policies BrowserPolicySource) (*BrowserGovernance, error) {
-	if grants == nil || custody == nil || policies == nil {
+// NewBrowserGovernance is the explicit evaluation-only constructor. Production
+// composition must use NewProductionBrowserGovernance and four independently
+// identified production-class sources.
+func NewBrowserGovernance(grants AdministratorGrantSource, custody BrowserSessionCustody,
+	policies BrowserPolicySource, approvals BrowserApprovalSource) (*BrowserGovernance, error) {
+	return newBrowserGovernance(webaccess.ModeEvaluation, grants, custody, policies, approvals)
+}
+
+func NewProductionBrowserGovernance(grants AdministratorGrantSource, custody BrowserSessionCustody,
+	policies BrowserPolicySource, approvals BrowserApprovalSource) (*BrowserGovernance, error) {
+	return newBrowserGovernance(webaccess.ModeProduction, grants, custody, policies, approvals)
+}
+
+func newBrowserGovernance(mode webaccess.DeploymentMode, grants AdministratorGrantSource, custody BrowserSessionCustody,
+	policies BrowserPolicySource, approvals BrowserApprovalSource) (*BrowserGovernance, error) {
+	if grants == nil || custody == nil || policies == nil || approvals == nil ||
+		(mode != webaccess.ModeEvaluation && mode != webaccess.ModeProduction) {
 		return nil, ErrUnavailable
 	}
-	return &BrowserGovernance{grants, custody, policies}, nil
+	names := map[string]struct{}{}
+	for _, source := range []BrowserGovernanceSource{grants, custody, policies, approvals} {
+		descriptor, valid := browserGovernanceSourceDescriptor(source)
+		if !valid ||
+			(mode == webaccess.ModeProduction && descriptor.Class != webaccess.ClassProduction) ||
+			(mode == webaccess.ModeEvaluation && descriptor.Class != webaccess.ClassEvaluation) {
+			return nil, ErrUnavailable
+		}
+		if mode == webaccess.ModeProduction {
+			if _, exists := names[descriptor.Name]; exists {
+				return nil, ErrUnavailable
+			}
+			names[descriptor.Name] = struct{}{}
+		}
+	}
+	return &BrowserGovernance{mode: mode, grants: grants, custody: custody, policies: policies, approvals: approvals,
+		sources: names}, nil
+}
+
+func browserGovernanceSourceDescriptor(source BrowserGovernanceSource) (webaccess.AdapterDescriptor, bool) {
+	if source == nil {
+		return webaccess.AdapterDescriptor{}, false
+	}
+	value := reflect.ValueOf(source)
+	if !value.IsValid() || ((value.Kind() == reflect.Pointer || value.Kind() == reflect.Interface || value.Kind() == reflect.Map ||
+		value.Kind() == reflect.Slice || value.Kind() == reflect.Func || value.Kind() == reflect.Chan) && value.IsNil()) {
+		return webaccess.AdapterDescriptor{}, false
+	}
+	descriptor := source.Descriptor()
+	return descriptor, webaccess.ValidateAdapterDescriptor(descriptor) == nil
 }
 
 func BrowserPolicyDigest(policy BrowserChangePolicy) (string, error) {
@@ -69,31 +133,34 @@ func BrowserPolicyDigest(policy BrowserChangePolicy) (string, error) {
 }
 
 func (governance *BrowserGovernance) VerifyCurrentAdministrator(ctx context.Context, record webaccess.SessionRecord, authority Authority, at time.Time) error {
-	if governance == nil || !validBrowserSession(record, authority, at) {
+	if governance == nil || ctx == nil || ctx.Err() != nil || !validBrowserSession(record, authority, at) {
 		return ErrForbidden
 	}
-	group, err := governance.grants.RequiredGroup(ctx, record.OrganizationID, record.ProviderID)
+	operation, cancel := context.WithTimeout(ctx, MaximumBrowserGovernanceResolution)
+	defer cancel()
+	group, err := governance.grants.RequiredGroup(operation, record.OrganizationID, record.ProviderID)
 	if err != nil || !boundedText(group, 1, 512) {
 		return ErrForbidden
 	}
-	grant, err := governance.grants.CurrentGrant(ctx, record.OrganizationID, record.ProviderID, record.Subject)
-	if err != nil || !grant.Active || grant.Version == 0 || grant.OrganizationID != record.OrganizationID || grant.ProviderID != record.ProviderID || grant.Subject != record.Subject || grant.GroupID != group ||
-		!canonicalTime(grant.ObservedAt) || !canonicalTime(grant.ExpiresAt) || grant.ObservedAt.After(at) || !grant.ExpiresAt.After(at) || grant.ExpiresAt.Sub(grant.ObservedAt) > 30*time.Second {
+	grant, err := governance.grants.CurrentGrant(operation, record.OrganizationID, record.ProviderID, record.Subject)
+	if err != nil || operation.Err() != nil || validateAdministratorGrant(grant, record.OrganizationID, record.ProviderID, record.Subject, group, at) != nil {
 		return ErrForbidden
 	}
-	if governance.custody.ValidateBrowserSession(ctx, record.DefensiveCopy(), at) != nil {
+	if governance.custody.ValidateBrowserSession(operation, record.DefensiveCopy(), at) != nil || operation.Err() != nil {
 		return ErrForbidden
 	}
 	return nil
 }
 
 func (governance *BrowserGovernance) VerifyChangePolicy(ctx context.Context, record webaccess.SessionRecord, authority Authority, plane identityprofile.AccessPlane, command BrowserCommand, at time.Time) error {
-	if governance == nil || !validBrowserSession(record, authority, at) {
+	if governance == nil || ctx == nil || ctx.Err() != nil || !validBrowserSession(record, authority, at) {
 		return ErrForbidden
 	}
-	policy, err := governance.policies.CurrentBrowserPolicy(ctx, authority.Principal.OrganizationID, plane)
+	operation, cancel := context.WithTimeout(ctx, MaximumBrowserGovernanceResolution)
+	defer cancel()
+	policy, err := governance.policies.CurrentBrowserPolicy(operation, authority.Principal.OrganizationID, plane)
 	digest, digestErr := BrowserPolicyDigest(policy)
-	if err != nil || digestErr != nil || digest != policy.Digest || policy.OrganizationID != authority.Principal.OrganizationID || policy.Plane != plane || strengthRank(record.Strength) < strengthRank(policy.MinimumStrength) ||
+	if err != nil || operation.Err() != nil || digestErr != nil || digest != policy.Digest || policy.OrganizationID != authority.Principal.OrganizationID || policy.Plane != plane || strengthRank(record.Strength) < strengthRank(policy.MinimumStrength) ||
 		record.AuthenticatedAt.After(at) || (policy.MaximumAuthenticationAgeSeconds > 0 && at.Sub(record.AuthenticatedAt) > time.Duration(policy.MaximumAuthenticationAgeSeconds)*time.Second) {
 		return ErrForbidden
 	}
@@ -104,11 +171,54 @@ func (governance *BrowserGovernance) VerifyChangePolicy(ctx context.Context, rec
 	if !policy.RequireApproval {
 		return nil
 	}
-	approval, err := governance.policies.CurrentBrowserApproval(ctx, policy.OrganizationID, commandDigest, digest)
+	approval, err := governance.approvals.CurrentBrowserApproval(operation, policy.OrganizationID, commandDigest, digest)
 	if err != nil || approval.OrganizationID != policy.OrganizationID || approval.ActorSubject != authority.Principal.Subject || !validSubject(approval.ApproverSubject) || approval.ApproverSubject == approval.ActorSubject ||
 		approval.CommandDigest != commandDigest || approval.PolicyDigest != digest || !canonicalTime(approval.ApprovedAt) || !canonicalTime(approval.ExpiresAt) || approval.ApprovedAt.After(at) ||
 		!approval.ExpiresAt.After(at) || approval.ExpiresAt.Sub(approval.ApprovedAt) > 5*time.Minute {
 		return ErrForbidden
+	}
+	group, err := governance.grants.RequiredGroup(operation, record.OrganizationID, record.ProviderID)
+	if err != nil || !boundedText(group, 1, 512) {
+		return ErrForbidden
+	}
+	approverGrant, err := governance.grants.CurrentGrant(operation, policy.OrganizationID, record.ProviderID, approval.ApproverSubject)
+	if err != nil || operation.Err() != nil || validateAdministratorGrant(approverGrant, policy.OrganizationID,
+		record.ProviderID, approval.ApproverSubject, group, at) != nil {
+		return ErrForbidden
+	}
+	return nil
+}
+
+func validateAdministratorGrant(grant AdministratorGrant, organizationID, providerID, subject, groupID string, at time.Time) error {
+	if !grant.Active || grant.Version == 0 || grant.OrganizationID != organizationID || grant.ProviderID != providerID ||
+		grant.Subject != subject || grant.GroupID != groupID || !canonicalTime(grant.ObservedAt) ||
+		!canonicalTime(grant.ExpiresAt) || grant.ObservedAt.After(at) || !grant.ExpiresAt.After(at) ||
+		grant.ExpiresAt.Sub(grant.ObservedAt) > 30*time.Second {
+		return ErrForbidden
+	}
+	return nil
+}
+
+func (governance *BrowserGovernance) DeploymentMode() (webaccess.DeploymentMode, error) {
+	if governance == nil || (governance.mode != webaccess.ModeEvaluation && governance.mode != webaccess.ModeProduction) {
+		return "", ErrUnavailable
+	}
+	return governance.mode, nil
+}
+
+func (governance *BrowserGovernance) ValidateProviderTestSource(source BrowserGovernanceSource) error {
+	if governance == nil {
+		return ErrUnavailable
+	}
+	descriptor, valid := browserGovernanceSourceDescriptor(source)
+	if !valid || (governance.mode == webaccess.ModeProduction && descriptor.Class != webaccess.ClassProduction) ||
+		(governance.mode == webaccess.ModeEvaluation && descriptor.Class != webaccess.ClassEvaluation) {
+		return ErrUnavailable
+	}
+	if governance.mode == webaccess.ModeProduction {
+		if _, duplicate := governance.sources[descriptor.Name]; duplicate {
+			return ErrUnavailable
+		}
 	}
 	return nil
 }
