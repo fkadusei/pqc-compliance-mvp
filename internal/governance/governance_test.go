@@ -462,8 +462,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-043C2C` in progress: generic LDAP login/session plus the NTLM/MD4-free wire are locally qualified",
-		"**Immediate next slice:** `PQC-043C2B4` — compose approved production sources",
+		"**Current development edge:** `PQC-043C2B4A` is built/local",
+		"**Immediate next slice:** `PQC-043C2B4B` — expose minimized authenticated runtime-capability availability",
 		"`PQC-052` is now a P0 foundation",
 		"`PQC-053` is a parallel P0 context track",
 		"**Future naming decision:** ADR 0188 approves **CipherPosture**",
@@ -494,7 +494,7 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 		"Continuous-discovery HMAC ingress, immutable observations/intents, governed dispatch, bounded recovery, and duplicate suppression",
 		"Authenticated GitHub repository collector runner",
 		"Split Kubernetes and OpenShift-compatible Helm charts",
-		"PQC-043C2C carries LDAP from candidate/test through exact active routing",
+		"B4A now gates OIDC, SAML-brokered and LDAP activation plus external restoration",
 	)
 }
 
@@ -521,7 +521,7 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"Native scan flow",
 		"Imported evidence flow",
 		"Current status",
-		"PQC-043C2C carries LDAP from candidate/test through exact active routing",
+		"B4A now gates OIDC, SAML-brokered and LDAP activation plus external restoration",
 		"A provider event is not job authority.",
 		"Authenticated single-cycle discovery controller with tenant/digest verification",
 		"Split strict-schema charts built; live platform qualification remains",
@@ -1950,7 +1950,7 @@ func TestPrivateLDAPProviderCandidateGovernance(t *testing.T) {
 	forbidText(t, "LDAP candidate credential bodies", contract+persistence+migration071+migration072+openAPI,
 		"bind_password", "user_password", "password_body", "private_key_body")
 	requireText(t, "LDAP candidate status", adr+status,
-		"inactive-candidate", "migrations 071/072", "Active Directory", "generic LDAP login/session")
+		"inactive-candidate", "migrations 071/072", "Active Directory", "separate evaluation user/private-administrator LDAP form/session/logout muxes")
 	requireText(t, "patched OpenAPI YAML parser", webPackage+webLock,
 		`"js-yaml": "4.3.2"`, `"node_modules/js-yaml"`, `"version": "4.3.2"`)
 }
@@ -2010,10 +2010,43 @@ func TestDirectoryLoginSessionFoundationGovernance(t *testing.T) {
 		"RuntimeCapabilitySource", "NewWithProviderRuntimeCapabilities", "providerRuntimeCapabilities == nil",
 		"ValidateRuntimeCapabilityForCandidate")
 	requireText(t, "directory login local evidence", script+adr+status,
-		"TestOpenLDAPRouteLoginCreatesAndRevalidatesMinimizedSession", "generic LDAP login/session",
-		"default store", "React activation", "NTLM/MD4")
+		"TestOpenLDAPRouteLoginCreatesAndRevalidatesMinimizedSession", "separate evaluation user/private-administrator LDAP form/session/logout muxes",
+		"ordinary store", "React activation", "NTLM/MD4")
 	forbidText(t, "directory login durable credential fields", strings.ToLower(runtime+route+store),
 		`json:"password"`, "password_body", "login_name text", "directory_response_json", "fallbackprovider")
+}
+
+func TestUniversalProviderRuntimeCapabilityGovernance(t *testing.T) {
+	root := repositoryRoot(t)
+	runtime := readFile(t, root, "internal/providermanagement/route.go")
+	runtimeTests := readFile(t, root, "internal/providermanagement/route_test.go")
+	store := readFile(t, root, "internal/storage/postgres/store.go")
+	cutover := readFile(t, root, "internal/storage/postgres/provider_cutover.go")
+	integration := readFile(t, root, "internal/storage/postgres/provider_management_integration_test.go") +
+		readFile(t, root, "internal/storage/postgres/provider_runtime_capability_integration_test.go")
+	adr := readFile(t, root, "docs/adr/0190-universal-provider-runtime-capability-gate.md")
+	status := readFile(t, root, "docs/STATUS.md")
+	todos := readFile(t, root, "TODOS.md")
+	architecture := readFile(t, root, "docs/PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html")
+	requireText(t, "universal runtime contract", runtime+runtimeTests,
+		`RuntimeCapabilitySchemaVersion = "1.1.0"`, "OIDCRuntimeProfile", "oidc-login-session-v1",
+		"SAMLRuntimeProfile", "saml-brokered-login-session-v1", "DirectoryRuntimeProfile",
+		"RuntimeProfileForIdentityProfile", "ResolveRuntimeCapability", "MaximumRuntimeResolution",
+		"context.WithTimeout", "candidate.DefensiveCopy", `value.SchemaVersion = "1.0.0"`,
+		"IdentityLocalManaged", "IdentityActiveDirectory", "cancelled runtime resolution reached source")
+	requireText(t, "universal cutover gate", store+cutover,
+		"NewWithProviderRuntimeCapabilities", "every external", "ResolveRuntimeCapability",
+		"runtime_capability_source", "runtime_profile", "runtime_observed_at", "previousToRestore",
+		"s.providerRuntimeCapabilities == nil")
+	forbidText(t, "profile-specific cutover bypass", cutover,
+		"candidate.Configuration.IdentityProfile == identityprofile.IdentityLDAP")
+	requireText(t, "universal runtime PostgreSQL evidence", integration,
+		"OIDC activated without deployment runtime capability", "OIDC activated with substituted deployment runtime capability",
+		"IdentitySAMLBrokered", "external rollback restored an unavailable runtime", "denied rollback altered route",
+		"exact migration replay re-resolved runtime capability", "external rollback capability calls")
+	requireText(t, "universal runtime records", adr+status+todos+architecture,
+		"PQC-043C2B4A", "PQC-043C2B4B", "Universal external-provider runtime capability gate",
+		"status is informational", "not a production source", "leaves the current route unchanged")
 }
 
 func TestSambaADCompatibilityGovernance(t *testing.T) {

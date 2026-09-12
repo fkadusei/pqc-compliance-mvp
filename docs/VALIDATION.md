@@ -1,5 +1,17 @@
 # Validation Record
 
+## PQC-043C2B4A universal provider runtime-capability gate — 2026-09-12
+
+ADR 0190 makes deployment runtime capability mandatory for every external activation and every rollback that restores an external provider. This is **built and locally exercised** with evaluation metadata, not a production source, listener, session issuer or provider qualification.
+
+- Passed race-enabled `providermanagement` tests for exact schema-1.1 OIDC/SAML-brokered/LDAP runtime mappings, legacy/unknown/cross-profile denial, tenant/provider/version/digest/plane/time substitution, defensive candidate copying and cancellation before source access.
+- Passed disposable PostgreSQL lifecycle for default no-source OIDC denial, substituted-provider denial, managed-local→OIDC activation, OIDC→SAML migration, unavailable external-rollback denial with unchanged route, and SAML→OIDC restoration. Exact enable/migration/rollback replay did not re-resolve deployment capability.
+- Passed the full `make postgres-test` suite, including browser mutation, LDAP candidate/login, forced-RLS, migration and control-plane regressions. No migration or stored schema changed; successful transition audit adds only validated source ID, runtime profile and observation time.
+- Passed `scripts/test-local-provider-flow.sh`: the real local administrator login, private React UI, OIDC ceremony, PostgreSQL completion, evaluation runtime capability, enablement/session revocation and rollback flow remained intact. Expected rejected test-client TLS handshakes remained closed; the browser flow completed successfully.
+- Passed final gates: `make test-federated-identity`, `make test-directory-identity`, `make test-governance`, complete `make test-local` including 52 frontend tests/builds/Storybook and zero production npm vulnerabilities, Windows AMD64/ARM64 `make test-platform-builds`, `go vet ./...`, `go mod tidy -diff`, `make build` and `git diff --check`.
+- Security boundary: capability comes only from explicit `NewWithProviderRuntimeCapabilities` construction, is resolved inside the serializable transition with a five-second context, and cannot be supplied by a browser, provider test, identity response, candidate configuration or target content. Failure commits no candidate, binding, session, receipt or audit mutation and never selects fallback.
+- Remaining: B4B private status, production governance/test sources, separated listeners, approved session/token/intent custody, rollover/logout/revocation, HA/load/recovery and live-provider evidence.
+
 ## PQC-043C2C Samba AD-compatible binary identity and groups — 2026-09-12
 
 ADR 0189 adds a closed AD-shaped identifier/account/group interpretation layer and an exact disposable Samba AD LDS gate. This is **locally qualified compatibility evidence**, not Microsoft Active Directory or production qualification.

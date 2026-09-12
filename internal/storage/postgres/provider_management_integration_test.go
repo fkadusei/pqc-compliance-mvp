@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"errors"
 	"os"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -36,7 +37,8 @@ func TestPostgresIdentityProviderManagementPersistence(t *testing.T) {
 	}
 	appDB := openIntegrationDB(t, ctx, appDSN)
 	defer appDB.Close()
-	store, err := New(appDB)
+	runtimeCapabilities := &providerRuntimeCapabilityFixture{sourceID: "evaluation-management-runtime"}
+	store, err := NewWithProviderRuntimeCapabilities(appDB, runtimeCapabilities)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -191,6 +193,19 @@ func TestPostgresIdentityProviderManagementPersistence(t *testing.T) {
 		RequestID: "enable-corporate-oidc", ProviderID: create.ProviderID, ExpectedProviderVersion: tested.Candidate.Version,
 		TestID: testRequest.TestID, ExpectedCurrentProviderID: localmanaged.AdapterName,
 		ExpectedCurrentProviderVersion: 1, PolicyEvidenceID: evidence.EvidenceID}
+	unreadyStore, _ := New(appDB)
+	unreadyService, _ := providermanagement.NewService(unreadyStore, tester)
+	if _, err := unreadyService.Enable(ctx, enableAuthority, enableRequest); !errors.Is(err, providermanagement.ErrConflict) {
+		t.Fatalf("OIDC activated without deployment runtime capability: %v", err)
+	}
+	substitutedStore, _ := NewWithProviderRuntimeCapabilities(appDB, &providerRuntimeCapabilityFixture{
+		sourceID: "substituted-runtime", mutate: func(capability *providermanagement.RuntimeCapability) {
+			capability.ProviderID = "substituted-provider"
+		}})
+	substitutedService, _ := providermanagement.NewService(substitutedStore, tester)
+	if _, err := substitutedService.Enable(ctx, enableAuthority, enableRequest); !errors.Is(err, providermanagement.ErrConflict) {
+		t.Fatalf("OIDC activated with substituted deployment runtime capability: %v", err)
+	}
 	enabled, err := service.Enable(ctx, enableAuthority, enableRequest)
 	if err != nil || enabled.Candidate.State != providermanagement.StateActive || enabled.Binding == nil ||
 		enabled.Binding.ProviderID != create.ProviderID || enabled.Binding.Version != 1 {
@@ -241,6 +256,9 @@ func TestPostgresIdentityProviderManagementPersistence(t *testing.T) {
 	}
 	if replay, err := service.Enable(ctx, providerManagementAuthority(administrator, enableTime.Add(time.Second)), enableRequest); err != nil || !replay.Replayed {
 		t.Fatalf("enable replay=%+v error=%v", replay, err)
+	}
+	if runtimeCapabilities.callCount() != 1 {
+		t.Fatalf("exact enable replay re-resolved runtime capability: calls=%d", runtimeCapabilities.callCount())
 	}
 	changedEnable := enableRequest
 	changedEnable.PolicyEvidenceID = ""
@@ -329,6 +347,13 @@ func TestPostgresIdentityProviderManagementPersistence(t *testing.T) {
 
 	testConcurrentProviderCreate(t, ctx, service, authority)
 	assertProviderPersistenceContainsNoSecretColumns(t, ctx, adminDB, organizationID)
+	var runtimeSource, runtimeProfile string
+	if err := adminDB.QueryRowContext(ctx, `SELECT details->>'runtime_capability_source',details->>'runtime_profile'
+		FROM audit_events WHERE organization_id=$1 AND action='identity_provider.enabled' AND object_id=$2
+		ORDER BY sequence DESC LIMIT 1`, organizationID, create.ProviderID).Scan(&runtimeSource, &runtimeProfile); err != nil ||
+		runtimeSource != runtimeCapabilities.sourceID || runtimeProfile != providermanagement.OIDCRuntimeProfile {
+		t.Fatalf("OIDC runtime audit source=%q profile=%q error=%v", runtimeSource, runtimeProfile, err)
+	}
 }
 
 func TestPostgresIdentityProviderExternalMigration(t *testing.T) {
@@ -345,7 +370,8 @@ func TestPostgresIdentityProviderExternalMigration(t *testing.T) {
 	}
 	appDB := openIntegrationDB(t, ctx, appDSN)
 	defer appDB.Close()
-	store, _ := New(appDB)
+	runtimeCapabilities := &providerRuntimeCapabilityFixture{sourceID: "evaluation-migration-runtime"}
+	store, _ := NewWithProviderRuntimeCapabilities(appDB, runtimeCapabilities)
 	organizationID, _ := randomID("provider-migration-")
 	defer cleanupIntegrationOrganization(t, adminDB, organizationID)
 	if err := store.UpsertOrganization(ctx, Organization{ID: organizationID, Name: "External provider migration"}); err != nil {
@@ -390,6 +416,7 @@ func TestPostgresIdentityProviderExternalMigration(t *testing.T) {
 	}
 	firstAuthority := federatedProviderAuthority(organizationID, first.Candidate.ProviderID, firstSession.Subject, firstKey, 1, now.Add(40*time.Second))
 	secondRequest := providerManagementCreateRequest("external-b", "create-external-b")
+	secondRequest.Configuration.IdentityProfile = identityprofile.IdentitySAMLBrokered
 	second, err := service.Create(ctx, firstAuthority, secondRequest)
 	if err != nil {
 		t.Fatal(err)
@@ -410,6 +437,7 @@ func TestPostgresIdentityProviderExternalMigration(t *testing.T) {
 		ExpectedCurrentProviderID: first.Candidate.ProviderID, ExpectedCurrentProviderVersion: firstEnabled.Candidate.Version}
 	migrated, err := service.Enable(ctx, migrateAuthority, migrateRequest)
 	if err != nil || migrated.Binding == nil || migrated.ReplacedCandidate == nil || migrated.Binding.ProviderID != second.Candidate.ProviderID ||
+		migrated.Candidate.Configuration.IdentityProfile != identityprofile.IdentitySAMLBrokered ||
 		migrated.ReplacedCandidate.ProviderID != first.Candidate.ProviderID || migrated.ReplacedCandidate.State != providermanagement.StateDisabled {
 		t.Fatalf("migrated=%+v error=%v", migrated, err)
 	}
@@ -421,6 +449,9 @@ func TestPostgresIdentityProviderExternalMigration(t *testing.T) {
 	}
 	if replay, err := service.Enable(ctx, migrateAuthority, migrateRequest); err != nil || !replay.Replayed {
 		t.Fatalf("migration replay=%+v error=%v", replay, err)
+	}
+	if runtimeCapabilities.callCount() != 2 {
+		t.Fatalf("exact migration replay re-resolved runtime capability: calls=%d", runtimeCapabilities.callCount())
 	}
 	changedMigration := migrateRequest
 	changedMigration.PolicyEvidenceID = "substituted-evidence"
@@ -436,6 +467,14 @@ func TestPostgresIdentityProviderExternalMigration(t *testing.T) {
 		ProviderID: second.Candidate.ProviderID, ExpectedProviderVersion: migrated.Candidate.Version,
 		ExpectedBindingVersion: migrated.Binding.Version, ExpectedPreviousProviderID: migrated.Binding.PreviousProviderID,
 		ExpectedPreviousProviderVersion: migrated.Binding.PreviousProviderVersion}
+	unreadyStore, _ := New(appDB)
+	unreadyService, _ := providermanagement.NewService(unreadyStore, tester)
+	if _, err := unreadyService.Rollback(ctx, rollbackAuthority, rollbackRequest); !errors.Is(err, providermanagement.ErrConflict) {
+		t.Fatalf("external rollback restored an unavailable runtime: %v", err)
+	}
+	if route, err := resolver.Resolve(ctx, organizationID, identityprofile.PlaneAdministration); err != nil || route.ProviderID != second.Candidate.ProviderID {
+		t.Fatalf("denied rollback altered route=%+v error=%v", route, err)
+	}
 	rolledBack, err := service.Rollback(ctx, rollbackAuthority, rollbackRequest)
 	if err != nil || rolledBack.RestoredCandidate == nil || rolledBack.Binding == nil ||
 		rolledBack.Binding.ProviderID != first.Candidate.ProviderID || rolledBack.RestoredCandidate.State != providermanagement.StateActive {
@@ -449,6 +488,22 @@ func TestPostgresIdentityProviderExternalMigration(t *testing.T) {
 	}
 	if replay, err := service.Rollback(ctx, rollbackAuthority, rollbackRequest); err != nil || !replay.Replayed {
 		t.Fatalf("external rollback replay=%+v error=%v", replay, err)
+	}
+	if runtimeCapabilities.callCount() != 3 {
+		t.Fatalf("external rollback capability calls=%d want=3", runtimeCapabilities.callCount())
+	}
+	wantProfiles := []identityprofile.PrimaryIdentityProfile{
+		identityprofile.IdentityOIDC, identityprofile.IdentitySAMLBrokered, identityprofile.IdentityOIDC,
+	}
+	if profiles := runtimeCapabilities.identityProfiles(); !reflect.DeepEqual(profiles, wantProfiles) {
+		t.Fatalf("runtime capability profile sequence=%v want=%v", profiles, wantProfiles)
+	}
+	var rollbackProfile string
+	if err := adminDB.QueryRowContext(ctx, `SELECT details->>'runtime_profile' FROM audit_events
+		WHERE organization_id=$1 AND action='identity_provider.rolled_back' AND object_id=$2
+		ORDER BY sequence DESC LIMIT 1`, organizationID, second.Candidate.ProviderID).Scan(&rollbackProfile); err != nil ||
+		rollbackProfile != providermanagement.OIDCRuntimeProfile {
+		t.Fatalf("external rollback runtime profile=%q error=%v", rollbackProfile, err)
 	}
 	changedRollback := rollbackRequest
 	changedRollback.ExpectedPreviousProviderVersion++

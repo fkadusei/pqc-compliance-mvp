@@ -2,19 +2,21 @@
 
 **Provider mutation status:** B3D2's guarded private workflow is built and exercised through real local TLS/PostgreSQL. Current group/custody and digest-verified organization-policy validation, durable one-use confirmations, exact current-session receipt replay, and create/test/enable/rollback handlers are implemented. Evaluation-only sources supply grants, custody, policy and provider-test facts in the integration test. Production source adapters, listener composition and live-provider qualification remain B4; no production-deployed administration screen is claimed. See [implementation review](PROVIDER_MUTATION_REVIEW.md).
 
-**As of:** 2026-09-10
+**As of:** 2026-09-12
 
 **Future naming decision:** ADR 0188 approves **CipherPosture** as the future brand, **Enterprise Cryptographic Posture Management** as the category, `cipherposture-platform` as the target repository and `cipherposture` as the target CLI. This is planned `PQC-055` migration only. Current PQCScan, `pqc-compliance-mvp` and all runtime/trust/schema identifiers remain authoritative.
 
 **B3D2 persistence:** ADR 0172 repairs migration-065 upgrades; ADR 0173 and migrations 066/067 add forced-RLS confirmations and bounded immutable result receipts. Confirmation consumption and domain mutation commit together. A revoked session cannot retrieve a browser receipt.
 **Source version:** `0.100.0`
 **Implementation baseline:** deterministic scanning/policy, enforced cryptographic-use inventory and source gate, authenticated discovery lifecycle, governed webhook-secret activation/revocation plus concrete Vault KV v2 custody, imported-key AWS KMS GitHub App signer contract, signed image admission, exact enrollment projection, normal mTLS traffic, live CSI renewal, locally qualified API/broker client-certificate revocation, API/PostgreSQL outage recovery, collector-broker process recovery, two-replica rolling identity replacement, and authorized evaluation signer recovery
-**Current development edge:** `PQC-043C2C` in progress: generic LDAP login/session plus the NTLM/MD4-free wire are locally qualified, and Samba AD-compatible binary identifier/account/`tokenGroups` behavior is locally qualified without enabling AD (ADRs 0181-0186/0189)
-**Immediate next slice:** `PQC-043C2B4` — compose approved production sources, separated listeners and runtime-capability status for the currently built provider paths; live providers remain separately qualified
+**Current development edge:** `PQC-043C2B4A` is built/local: every OIDC, SAML-brokered or LDAP activation and external restoration now requires exact fresh deployment-owned runtime capability (ADR 0190)
+**Immediate next slice:** `PQC-043C2B4B` — expose minimized authenticated runtime-capability availability to the private admin API/UI without turning status into activation authority
 
 This file is the canonical plain-language status summary. See [Project charter](PROJECT_CHARTER.md), [Current Architecture V140](CURRENT_ARCHITECTURE_V140.html), [Manual Production Recovery](MANUAL_PRODUCTION_RECOVERY.md), [Production Identity and Privileged Access](PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md), [Administration Architecture](ADMINISTRATION_ARCHITECTURE.md), [Administration UX Task Catalog](ADMIN_UX_TASK_CATALOG.md), [Local Identity Operations](LOCAL_IDENTITY_OPERATIONS.md), [Detailed Frontend Architecture](PQCSCAN_FRONTEND_ARCHITECTURE.html), [Cryptographic agility](CRYPTO_AGILITY.md), and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html). V3 through V139 remain historical snapshots.
 
 ## Built and tested
+
+- ADR 0190 advances deployment runtime capability to internal schema 1.1 and exact `oidc-login-session-v1`, `saml-brokered-login-session-v1` or `directory-login-session-v1` mapping. PostgreSQL now rejects every external activation when default construction has no source or when authority is legacy, stale, substituted or cross-profile; explicit external rollback also verifies the exact prior runtime before changing state. Resolution is bounded to five seconds, exact replay does not re-resolve, safe audit retains source/profile/time only, and disposable tests cover managed-local→OIDC, OIDC→SAML and SAML→OIDC restoration. The source is an evaluation fixture: no production status/source/listener/session issuer or live provider is claimed.
 
 - ADR 0189 adds closed mixed-endian `objectGUID`, binary SID, AD account-state and bounded `tokenGroups` interpretation. A digest-pinned Samba AD LDS fixture on an internal-only Docker bridge proves UPN/`sAMAccountName` convergence, direct and nested security-group SIDs, overflow, wrong-trust and outage closure. Random passwords are absent from Docker configuration/output, only the public Samba CA leaves the server container, and the existing Linux/Windows prohibited-symbol gate still passes. This is locally qualified AD-shaped compatibility only: `NewLDAPTransport` still rejects AD, simple bind reports no channel-binding evidence, Active Directory remains disabled, and Microsoft/customer production qualification is not claimed.
 
@@ -195,15 +197,15 @@ Numbered `CURRENT_ARCHITECTURE_V*.html` snapshots are frozen at the user's reque
 
 ## Active architecture gap
 
-Continuous discovery and the evaluation OIDC/BFF dashboard remain locally qualified. Managed-local installation/bootstrap is distinct from optional later providers. Provider lifecycle persistence, transitions, route resolution, guarded private mutations and baseline administration UI are built/local with evaluation sources. Direct LDAP now has contract, wire, candidate/test, capability-gated route activation, separate-plane login/session foundations and an audited simple-bind-only dependency with NTLM/MD4 removed. Samba AD-compatible binary identity, account state and bounded transitive groups are locally qualified, but no channel-binding AD transport exists. Production sources, packaged listeners and capability-status UI are absent, so the default store and React activation remain closed. Windows/customer qualification, automation, metadata rollover, live qualification and emergency access remain open.
+Continuous discovery and the evaluation OIDC/BFF dashboard remain locally qualified. Managed-local installation/bootstrap is distinct from optional later providers. Provider lifecycle persistence, transitions, route resolution, guarded private mutations and baseline administration UI are built/local with evaluation sources. Every external cutover now requires exact deployment runtime capability, including OIDC/SAML and external rollback, so tested-but-undeployed providers cannot become active. Direct LDAP retains its locally qualified contract/wire/session and Samba compatibility boundaries. Production sources, packaged listeners and capability-status UI are absent, so default construction and the React LDAP control remain closed. Windows/customer qualification, automation, metadata rollover, live qualification and emergency access remain open.
 
 The cryptographic context gap is also explicit: findings, policy decisions, ownership and asset relationships exist in separate authoritative domains, but no deterministic generalized graph currently joins algorithms, cryptographic uses, code locations, opaque key references, public certificates/stores, services, owners and policy citations. `PQC-053` owns that work without granting graph or AI authority.
 
 ## Next three development slices
 
-1. `PQC-043C2B4`: production provider sessions, custody, separated listeners and runtime-capability status; qualify each live provider independently.
-2. `PQC-043C2B3D4`: separately authenticated private automation adapter; workload/delegated authority must precede execution.
-3. `PQC-043C2C`: isolated Windows Server AD DS qualification and later approved customer-directory evidence; Samba compatibility is not equivalent.
+1. `PQC-043C2B4B`: private runtime-capability availability API/UI, informational only.
+2. `PQC-043C2B4C`: approved administrator grant, browser session custody, organization policy/approval and provider-test sources.
+3. `PQC-043C2B4D`: separated public/private listeners plus production session/token/intent custody; live qualification remains B4E.
 
 Production-worker qualification continues as a separate evidence track and does not block cloud-free dispatcher development.
 

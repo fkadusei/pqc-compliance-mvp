@@ -100,7 +100,7 @@ func TestPostgresProviderFullBrowserFlow(t *testing.T) {
 	}
 	app := openIntegrationDB(t, ctx, appDSN)
 	defer app.Close()
-	store, _ := New(app)
+	store, _ := NewWithProviderRuntimeCapabilities(app, &providerRuntimeCapabilityFixture{sourceID: "evaluation-browser-flow-runtime"})
 	org, _ := randomID("provider-full-")
 	defer cleanupIntegrationOrganization(t, admin, org)
 	if err := store.UpsertOrganization(ctx, Organization{ID: org, Name: "Disposable provider browser lab"}); err != nil {

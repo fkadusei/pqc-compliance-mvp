@@ -93,7 +93,8 @@ func New(db *sql.DB) (*Store, error) {
 }
 
 // NewWithProviderRuntimeCapabilities explicitly installs deployment-owned
-// provider runtime authority. New remains fail-closed for LDAP activation.
+// provider runtime authority. New remains fail-closed for every external
+// provider activation or external rollback target.
 func NewWithProviderRuntimeCapabilities(db *sql.DB, capabilities providermanagement.RuntimeCapabilitySource) (*Store, error) {
 	if db == nil || capabilities == nil {
 		return nil, errors.New("postgres control plane: database and provider runtime capabilities are required")

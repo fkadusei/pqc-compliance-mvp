@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-This runbook is the forward contract for later administrator/user provider qualification, not installation. ADR 0164 requires managed-local private administration to be active before an OIDC/SAML candidate is created. ADRs 0161/0163 supply strict disposable OIDC and isolated SAML proof paths; their two-subject proof is optional recovery/conformance evidence rather than a universal enablement requirement. There is no durable candidate/test/policy/enablement state, production broker/client authentication, signed metadata rollover, durable intent/token custody, trusted-proxy identity, provider refresh/logout, HA/recovery, deployable artifact or live IdP evidence. This runbook cannot be cited as production identity evidence.
+This runbook is the forward contract for later administrator/user provider qualification, not installation. ADR 0164 requires managed-local private administration to be active before an OIDC/SAML candidate is created. ADRs 0161/0163 supply strict disposable OIDC and isolated SAML proof paths; their two-subject proof is optional recovery/conformance evidence rather than a universal enablement requirement. Durable candidate/test/policy/atomic enablement, private browser workflow and the universal deployment runtime-capability gate are built/local through ADR 0190. Production runtime/governance sources, broker/client authentication, signed metadata rollover, durable token custody, separated listeners/gateway, provider refresh/logout, HA/recovery, deployable artifact and live IdP evidence remain absent. This runbook cannot be cited as production identity evidence.
 
 Follow the master [production qualification plan](../PRODUCTION_QUALIFICATION_PLAN.md) and use the [evidence template](../PRODUCTION_QUALIFICATION_EVIDENCE_TEMPLATE.md).
 
@@ -16,6 +16,7 @@ Follow the master [production qualification plan](../PRODUCTION_QUALIFICATION_PL
 - Separation between human identity and workload mTLS identity.
 - One current private administrator authorization plus one exact successful test identity by default; extra approval or a second test subject only when organization policy requires it.
 - Atomic enablement/cutover that never accepts bootstrap authority, creates no authority from the test login and changes binding/routes/session revocation/audit all-or-none.
+- Exact fresh schema-1.1 deployment runtime capability before activation or external restoration; browser/provider/test data cannot supply it and status cannot substitute for it.
 - IdP signing-key/certificate rollover, metadata refresh and rollback without permissive fallback.
 - Immutable, privacy-bounded audit for login, denial, role/organization changes and privileged actions.
 
