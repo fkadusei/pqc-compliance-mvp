@@ -27,13 +27,13 @@ Add `make test-samba-directory` using OCI index `docker.io/smblds/smblds@sha256:
 
 - creates a disposable domain, service user, ordinary user, direct groups and a nested security group;
 - keeps random password values out of Docker configuration and ordinary output;
-- copies only Samba's generated public CA certificate to the client; its CA private key stays inside the disposable directory container;
-- uses a Docker `--internal` bridge with an explicit certificate-name alias, no published host port, no external egress, dropped capabilities and bounded processes/memory/CPU;
+- generates a two-day ECDSA P-384 test CA and exact-DNS server certificate before startup, deletes the CA key immediately after issuance, provisions the fixed synthetic domain with explicit TLS file settings, mounts the server leaf key read-only only into Samba, and mounts only public CA material into the PQCScan client;
+- uses a Docker `--internal` bridge with an explicit certificate-name alias and exact returned internal IP for routing while TLS continues to verify the configured FQDN, no published host port, no external egress, dropped capabilities and bounded processes/memory/CPU;
 - cross-builds a non-root Linux client for the Docker engine architecture;
 - proves exact CA/name, UPN and `sAMAccountName` convergence on the same `objectGUID`, direct and nested group SID presence, group overflow denial, wrong-trust denial and stopped-server outage closure; and
 - runs the existing source/dependency and Linux/Windows AMD64/ARM64 prohibited-symbol gate before the live test.
 
-The harness deletes its exact returned container/network IDs and temporary material. Password, private-key and raw LDAP response bodies are not retained as test artifacts. Ordinary pull-request CI runs the gate; the identifier parser also has bounded fuzz coverage.
+The harness deletes its exact returned container/network IDs and temporary material. Password, private-key and raw LDAP response bodies are not retained as test artifacts. Ordinary pull-request CI runs the gate; the identifier parser also has bounded fuzz coverage. Pre-generated test TLS material avoids treating the image's asynchronous certificate generation/health timing as application evidence.
 
 ## Consequences and next work
 

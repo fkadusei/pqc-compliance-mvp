@@ -2039,9 +2039,13 @@ func TestSambaADCompatibilityGovernance(t *testing.T) {
 		"sha256:9790814d2b6121f2afa1574be8fb286aea5eb3ef5f062b757948eaa691570aa9",
 		"sha256:9e790e80d36e9fd57df9d49a27e0fe108f775383835f4e8bc1e74e74b9ba2b68",
 		"9dd2c3e29383fcd90b4cf32733a8990afa33e39e", "--internal", "--network-alias", "--cap-drop ALL",
-		"private-key material escaped", "simple bind incorrectly claimed AD channel binding")
+		".NetworkSettings.Networks", "PQC_SAMBA_DIAL_HOST=$container_address",
+		"PQCScan Samba Test CA", "ec_paramgen_curve:P-384", "chmod 0600 \"$server_key\"", "public Samba client trust material contains a private key",
+		"simple bind incorrectly claimed AD channel binding")
 	requireText(t, "Samba credential handoff", wrapper+harness,
-		"/run/pqcscan/admin-password", "service-password", "user-password", "ADMINPASS=\"$(read_secret")
+		"/run/pqcscan/admin-password", "service-password", "user-password", "ADMINPASS=\"$(read_secret",
+		"samba-tool domain provision", "tls cafile = /run/pqcscan/tls/ca.pem",
+		"tls certfile = /run/pqcscan/tls/cert.pem", "tls keyfile = /run/pqcscan/tls/key.pem")
 	forbidText(t, "Samba Docker configuration secret values", harness,
 		"--env ADMINPASS=", "--env 'ADMINPASS=", "--publish", "--privileged", "InsecureSkipVerify")
 	requireText(t, "AD authentication remains closed", constructor+constructorTest+adr+status,

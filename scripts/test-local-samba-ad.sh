@@ -34,6 +34,7 @@ container_name="pqcscan-samba-ad-${RANDOM}-$$"
 network_name="pqcscan-samba-ad-net-${RANDOM}-$$"
 container_id=''
 network_id=''
+container_address=''
 cleanup() {
   if [[ -n "$container_id" ]]; then
     docker rm -f "$container_id" >/dev/null 2>&1 || true
@@ -52,16 +53,40 @@ umask 077
 admin_password_file="$work_dir/admin-password"
 service_password_file="$work_dir/service-password"
 user_password_file="$work_dir/user-password"
-ca_cert="$work_dir/ca.pem"
+tls_dir="$work_dir/server-tls"
+ca_key="$work_dir/ca.key"
+ca_cert="$tls_dir/ca.pem"
+server_key="$tls_dir/key.pem"
+server_csr="$work_dir/server.csr"
+server_cert="$tls_dir/cert.pem"
+server_ext="$work_dir/server.ext"
 wrong_ca_key="$work_dir/wrong-ca.key"
 wrong_ca_cert="$work_dir/wrong-ca.pem"
 test_binary="$work_dir/pqcscan-samba-directory.test"
+mkdir -m 0700 "$tls_dir"
 
 for password_file in "$admin_password_file" "$service_password_file" "$user_password_file"; do
   random_suffix="$(openssl rand -hex 24)"
   printf 'Aa1!%s' "$random_suffix" > "$password_file"
   unset random_suffix
 done
+
+openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-384 -out "$ca_key" >/dev/null 2>&1
+openssl req -new -x509 -sha384 -key "$ca_key" -days 2 \
+  -subj '/CN=PQCScan Samba Test CA' \
+  -addext 'basicConstraints=critical,CA:TRUE,pathlen:0' \
+  -addext 'keyUsage=critical,keyCertSign,cRLSign' \
+  -out "$ca_cert" >/dev/null 2>&1
+openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-384 -out "$server_key" >/dev/null 2>&1
+openssl req -new -sha384 -key "$server_key" -subj "/CN=$server_name" -out "$server_csr" >/dev/null 2>&1
+printf '%s\n' \
+  'basicConstraints=critical,CA:FALSE' \
+  'keyUsage=critical,digitalSignature,keyAgreement' \
+  'extendedKeyUsage=serverAuth' \
+  "subjectAltName=DNS:$server_name" > "$server_ext"
+openssl x509 -req -sha384 -in "$server_csr" -CA "$ca_cert" -CAkey "$ca_key" -CAcreateserial \
+  -days 2 -extfile "$server_ext" -out "$server_cert" >/dev/null 2>&1
+rm -f "$ca_key" "$server_csr" "$server_ext" "$ca_cert.srl"
 
 openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-384 -out "$wrong_ca_key" >/dev/null 2>&1
 openssl req -new -x509 -sha384 -key "$wrong_ca_key" -days 2 \
@@ -70,6 +95,12 @@ openssl req -new -x509 -sha384 -key "$wrong_ca_key" -days 2 \
   -addext 'keyUsage=critical,keyCertSign,cRLSign' \
   -out "$wrong_ca_cert" >/dev/null 2>&1
 rm -f "$wrong_ca_key"
+
+if ! openssl verify -CAfile "$ca_cert" "$server_cert" >/dev/null 2>&1 || \
+  ! openssl x509 -in "$server_cert" -noout -checkhost "$server_name" >/dev/null 2>&1; then
+  echo 'error: generated Samba test certificate is invalid' >&2
+  exit 1
+fi
 
 resolved_digest="$(docker image inspect "$image" --format '{{index .RepoDigests 0}}' 2>/dev/null || true)"
 if [[ "$resolved_digest" != *"@$image_digest" ]]; then
@@ -87,7 +118,8 @@ if [[ "$(docker network inspect "$network_id" --format '{{.Internal}}')" != 'tru
   exit 1
 fi
 
-chmod 0444 "$admin_password_file" "$service_password_file" "$user_password_file" "$wrong_ca_cert"
+chmod 0444 "$admin_password_file" "$service_password_file" "$user_password_file" "$ca_cert" "$server_cert" "$wrong_ca_cert"
+chmod 0600 "$server_key"
 container_id="$(docker run --detach --platform "$docker_platform" --name "$container_name" --hostname "$server_name" --network "$network_id" --network-alias "$server_name" \
   --cap-drop ALL --cap-add CHOWN --cap-add DAC_OVERRIDE --cap-add FOWNER --cap-add SETGID --cap-add SETUID \
   --security-opt no-new-privileges:true --pids-limit 256 --memory 768m --cpus 2 \
@@ -96,7 +128,13 @@ container_id="$(docker run --detach --platform "$docker_platform" --name "$conta
   --mount "type=bind,source=$admin_password_file,target=/run/pqcscan/admin-password,readonly" \
   --mount "type=bind,source=$service_password_file,target=/run/pqcscan/service-password,readonly" \
   --mount "type=bind,source=$user_password_file,target=/run/pqcscan/user-password,readonly" \
+  --mount "type=bind,source=$tls_dir,target=/run/pqcscan/tls,readonly" \
   --entrypoint /run/pqcscan/start-samba "$image")"
+container_address="$(docker inspect "$container_id" --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}')"
+if [[ ! "$container_address" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then
+  echo 'error: disposable Samba container has no bounded internal IPv4 address' >&2
+  exit 1
+fi
 
 if docker inspect "$container_id" --format '{{range .Config.Env}}{{println .}}{{end}}' | grep -Eq '^(ADMINPASS|.*PASSWORD)='; then
   echo 'error: disposable Samba container configuration retained a password value' >&2
@@ -113,6 +151,7 @@ for _ in $(seq 1 120); do
 done
 if [[ "$ready" != 'true' ]]; then
   echo 'error: disposable Samba directory did not become ready' >&2
+  docker inspect "$container_id" --format '{{.State.Status}} exit={{.State.ExitCode}} error={{.State.Error}}{{if .State.Health}}{{range .State.Health.Log}} health-exit={{.ExitCode}}{{end}}{{end}}' >&2 || true
   exit 1
 fi
 
@@ -138,7 +177,7 @@ run_client_test() {
     --cap-drop ALL --security-opt no-new-privileges:true --pids-limit 64 --memory 128m --cpus 1 \
     --tmpfs '/tmp:rw,noexec,nosuid,nodev,size=8m' \
     --env 'PQC_SAMBA_LDAPS_PORT=636' \
-    --env "PQC_SAMBA_DIAL_HOST=$server_name" \
+    --env "PQC_SAMBA_DIAL_HOST=$container_address" \
     --env 'PQC_SAMBA_CA_FILE=/run/pqcscan/ca.pem' \
     --env 'PQC_SAMBA_WRONG_CA_FILE=/run/pqcscan/wrong-ca.pem' \
     --env 'PQC_SAMBA_SERVICE_PASSWORD_FILE=/run/pqcscan/service-password' \
@@ -152,10 +191,7 @@ run_client_test() {
 
 tls_ready='false'
 for _ in $(seq 1 120); do
-  docker cp "$container_id":/var/lib/samba/private/tls/ca.pem "$ca_cert" >/dev/null 2>&1 || true
-  chmod 0444 "$ca_cert" 2>/dev/null || true
-  if [[ -s "$ca_cert" ]] && openssl verify -CAfile "$ca_cert" "$ca_cert" >/dev/null 2>&1 && \
-    run_client_test '^TestSambaADBinaryIdentifiersUPNAndNestedGroups$' >/dev/null 2>&1; then
+  if run_client_test '^TestSambaADBinaryIdentifiersUPNAndNestedGroups$' >/dev/null 2>&1; then
     tls_ready='true'
     break
   fi
@@ -166,8 +202,8 @@ if [[ "$tls_ready" != 'true' ]]; then
   run_client_test '^TestSambaADBinaryIdentifiersUPNAndNestedGroups$' || true
   exit 1
 fi
-if find "$work_dir" -type f -exec grep -Il -- 'PRIVATE KEY' {} + | grep -q .; then
-  echo 'error: private-key material escaped the disposable Samba container' >&2
+if grep -Il -- 'PRIVATE KEY' "$ca_cert" "$server_cert" "$wrong_ca_cert" | grep -q .; then
+  echo 'error: public Samba client trust material contains a private key' >&2
   exit 1
 fi
 

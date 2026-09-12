@@ -4,12 +4,14 @@ package directory
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"net"
 	"os"
 	"reflect"
 	"sort"
 	"testing"
+	"time"
 
 	"github.com/example/pqcscan/internal/identityprofile"
 	ldap "github.com/example/pqcscan/internal/thirdparty/go-ldap-v3"
@@ -83,7 +85,7 @@ func sambaConnectAndBind(t *testing.T, config Configuration, trust sambaFileTrus
 	transport := sambaTransport(config, trust)
 	connected, err := transport.Connect(context.Background(), sambaConnectionRequest(config))
 	if err != nil {
-		t.Fatalf("connect: %v", err)
+		t.Fatalf("connect failed closed at stage %s", sambaConnectionDiagnostic(config))
 	}
 	connection, ok := connected.(*ldapConnection)
 	if !ok {
@@ -100,6 +102,38 @@ func sambaConnectAndBind(t *testing.T, config Configuration, trust sambaFileTrus
 		t.Fatal("simple bind incorrectly claimed AD channel binding")
 	}
 	return evidence, connection
+}
+
+func sambaConnectionDiagnostic(config Configuration) string {
+	value, err := os.ReadFile(os.Getenv("PQC_SAMBA_CA_FILE"))
+	if err != nil {
+		return "PUBLIC_CA_READ"
+	}
+	roots, err := parseTrustBundle(value)
+	clear(value)
+	if err != nil {
+		return "PUBLIC_CA_PARSE"
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	raw, err := (&net.Dialer{}).DialContext(ctx, "tcp", net.JoinHostPort(os.Getenv("PQC_SAMBA_DIAL_HOST"), os.Getenv("PQC_SAMBA_LDAPS_PORT")))
+	if err != nil {
+		return "TCP_CONNECT"
+	}
+	secure := tls.Client(raw, &tls.Config{MinVersion: tls.VersionTLS12, MaxVersion: tls.VersionTLS13,
+		ServerName: config.ServerName, RootCAs: roots, Renegotiation: tls.RenegotiateNever})
+	if err := secure.HandshakeContext(ctx); err != nil {
+		secure.Close()
+		return "TLS_HANDSHAKE"
+	}
+	client := ldap.NewConn(secure, true)
+	client.Start()
+	defer client.Close()
+	state, ok := client.TLSConnectionState()
+	if !ok || !state.HandshakeComplete || len(state.VerifiedChains) == 0 || state.ServerName != config.ServerName {
+		return "LDAP_TLS_STATE"
+	}
+	return "ADAPTER_POST_TLS"
 }
 
 func sambaTransport(config Configuration, trust sambaFileTrustSource) *LDAPTransport {
