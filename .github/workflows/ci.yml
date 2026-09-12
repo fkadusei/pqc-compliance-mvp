@@ -30,6 +30,7 @@ jobs:
       - run: make test-frontend
       - run: go test -race ./...
       - run: make test-openldap-directory
+      - run: make test-samba-directory
       - run: CGO_ENABLED=0 go test ./internal/detector ./internal/scanner/repository ./internal/execution
       - run: make test-platform-builds
       - run: make test-deployment-policy
@@ -79,3 +80,4 @@ jobs:
       - run: go test ./internal/classical -run '^$' -fuzz FuzzTypedCryptographicParameterExtraction -fuzztime 30s
       - run: go test ./internal/identityprovider/samlbroker -run '^$' -fuzz FuzzInspectSAMLXML -fuzztime 30s
       - run: go test ./internal/identityprovider/directory -run '^$' -fuzz FuzzTrustBundleParsing -fuzztime 30s
+      - run: go test ./internal/identityprovider/directory -run '^$' -fuzz FuzzActiveDirectoryBinaryIdentifiers -fuzztime 30s

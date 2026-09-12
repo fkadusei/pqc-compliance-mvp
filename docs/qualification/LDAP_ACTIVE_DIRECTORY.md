@@ -2,7 +2,7 @@
 
 ## Status and purpose
 
-This is the qualification plan for `PQC-043C2`. The level-0 contract and bounded level-1 generic OpenLDAP wire profile are built, and ADR 0186 removes the linked NTLM/MD4 implementation from the audited directory build. Samba, Windows Server, production trust/custody, listener composition, production mapping and live qualification remain future work. This document is a runbook, not retained production evidence.
+This is the qualification plan for `PQC-043C2`. The level-0 contract, bounded level-1 generic OpenLDAP wire profile and level-2 Samba AD-shaped binary identifier/group profile are locally qualified. ADR 0186 removes the linked NTLM/MD4 implementation and ADR 0189 records the exact Samba boundary. Windows Server, an approved AD channel-protection transport, production trust/custody, listener composition, production mapping and live qualification remain future work. This document is a runbook, not retained production evidence.
 
 Execute it only within the master [production qualification plan](../PRODUCTION_QUALIFICATION_PLAN.md) and retain approved results using the restricted [evidence template](../PRODUCTION_QUALIFICATION_EVIDENCE_TEMPLATE.md). This repository runbook is not evidence.
 
@@ -14,7 +14,7 @@ PQCScan is a network client. Development on macOS does not require the Mac to jo
 |---|---|---|
 | 0 | Pure Go fake transport/contract tests | Parser, authority, bounds and error behavior built |
 | 1 | Digest-pinned disposable OpenLDAP on an internal-only Docker bridge | Generic LDAP/LDAPS/StartTLS locally qualified for the bounded ADR 0182 profile |
-| 2 | Pinned Samba AD-compatible environment in a Linux VM/container | AD-shaped schema/identifier/group compatibility tested; not Microsoft AD qualification |
+| 2 | Pinned Samba AD-compatible environment in a Linux VM/container | Locally qualified for the exact ADR 0189 binary/account/`tokenGroups` profile; not Microsoft AD qualification |
 | 3 | Windows Server AD DS VM on an isolated macOS host-only network | Microsoft AD DS locally qualified for the exact version/profile |
 | 4 | Approved managed/customer directory | Production-representative evidence for the exact deployment profile; independent approval still required |
 
@@ -67,11 +67,13 @@ The disposable OpenLDAP profile currently proves:
 - generic unknown/wrong and duplicate responses; and
 - immutable person/group `entryUUID` projection.
 
-Still required before broader generic LDAP qualification: live certificate/trust rotation, a reviewed generic locked/disabled/password-expired schema, timing-enumeration assessment/equalization, production throttle integration, durable governance mapping, session revocation after removal, HA/load and audit correlation.
+Still required before broader generic LDAP qualification: an enforced total BER response-byte/allocation ceiling, live certificate/trust rotation, a reviewed generic locked/disabled/password-expired schema, timing-enumeration assessment/equalization, production throttle integration, durable governance mapping, session revocation after removal, HA/load and audit correlation.
 
 The image/package, configuration and test data must be pinned and reproducible. The test bridge has no public egress and is deleted after the run.
 
 ## AD-compatible gate
+
+ADR 0189 executes this level with `make test-samba-directory`. It uses the exact digest and source revision recorded by the ADR, an internal-only Docker bridge, synthetic UPN/`sAMAccountName` identities and direct/nested security groups. The client receives only public CA material and transient service-bind bytes. The current simple bind intentionally reports no channel-binding evidence, so the gate cannot activate or authenticate through the AD profile.
 
 The Samba profile additionally exercises:
 

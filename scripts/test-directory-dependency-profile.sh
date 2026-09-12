@@ -72,7 +72,7 @@ fi
 
 for importer in $(list_go_importers '"github\.com/example/pqcscan/internal/thirdparty/go-ldap-v3"'); do
   case "$importer" in
-    internal/identityprovider/directory/ldap_transport.go|internal/identityprovider/directory/ldap_transport_test.go) ;;
+    internal/identityprovider/directory/active_directory.go|internal/identityprovider/directory/active_directory_test.go|internal/identityprovider/directory/ldap_transport.go|internal/identityprovider/directory/ldap_transport_test.go|internal/identityprovider/directory/samba_integration_test.go) ;;
     *)
       echo "error: internal LDAP wire fork imported outside the governed directory adapter: $importer" >&2
       exit 1
@@ -90,7 +90,7 @@ for target in linux/amd64 linux/arm64 windows/amd64 windows/arm64; do
   binary="$work_directory/directory-${target_os}-${target_arch}${suffix}"
   GOOS="$target_os" GOARCH="$target_arch" CGO_ENABLED=0 \
     GOCACHE="${GOCACHE:-$repository_root/.cache/go-build}" \
-    go test -c -tags=openldap_integration -o "$binary" ./internal/identityprovider/directory
+    go test -c -tags=openldap_integration,samba_integration -o "$binary" ./internal/identityprovider/directory
   symbol_list="$work_directory/symbols-${target_os}-${target_arch}.txt"
   if ! "$symbol_inspector" "$binary" >"$symbol_list"; then
     echo "error: could not inspect directory authentication symbols for $target" >&2
