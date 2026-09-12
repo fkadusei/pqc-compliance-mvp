@@ -1,6 +1,6 @@
 # Current project status
 
-**Provider mutation status:** B3D2's guarded private workflow is built and exercised through real local TLS/PostgreSQL. Current group/custody and digest-verified organization-policy validation, durable one-use confirmations, exact current-session receipt replay, and create/test/enable/rollback handlers are implemented. Evaluation-only sources supply grants, custody, policy and provider-test facts in the integration test. Production source adapters, listener composition and live-provider qualification remain B4; no production-deployed administration screen is claimed. See [implementation review](PROVIDER_MUTATION_REVIEW.md).
+**Provider mutation status:** B3D2's guarded private workflow is built and exercised through real local TLS/PostgreSQL. Current group/custody and digest-verified organization-policy validation, durable one-use confirmations, exact current-session receipt replay, and create/test/enable/rollback handlers are implemented. B4C1 now prevents evaluation/production source mixing and independently revalidates policy-required approvers. Evaluation-only sources still supply actual grants, custody, policy and provider-test facts; concrete production adapters, listeners and live-provider qualification remain open. See [implementation review](PROVIDER_MUTATION_REVIEW.md).
 
 **As of:** 2026-09-12
 
@@ -9,12 +9,14 @@
 **B3D2 persistence:** ADR 0172 repairs migration-065 upgrades; ADR 0173 and migrations 066/067 add forced-RLS confirmations and bounded immutable result receipts. Confirmation consumption and domain mutation commit together. A revoked session cannot retrieve a browser receipt.
 **Source version:** `0.100.0`
 **Implementation baseline:** deterministic scanning/policy, enforced cryptographic-use inventory and source gate, authenticated discovery lifecycle, governed webhook-secret activation/revocation plus concrete Vault KV v2 custody, imported-key AWS KMS GitHub App signer contract, signed image admission, exact enrollment projection, normal mTLS traffic, live CSI renewal, locally qualified API/broker client-certificate revocation, API/PostgreSQL outage recovery, collector-broker process recovery, two-replica rolling identity replacement, and authorized evaluation signer recovery
-**Current development edge:** `PQC-043C2B4B` is built/local: the private provider API/UI exposes only exact candidate-bound runtime availability while activation independently re-resolves deployment authority (ADR 0191)
-**Immediate next slice:** `PQC-043C2B4C` — replace evaluation browser-governance and provider-test sources with approved production contracts and bounded operational policy
+**Current development edge:** `PQC-043C2B4C1` is built/cloud-free: production provider administration requires four distinct governance sources plus a separate provider-test source and independently current approver authority (ADR 0192)
+**Immediate next slice:** `PQC-043C2B4C2` — implement concrete current administrator-grant and no-fallback browser-session-custody sources
 
 This file is the canonical plain-language status summary. See [Project charter](PROJECT_CHARTER.md), [Current Architecture V140](CURRENT_ARCHITECTURE_V140.html), [Manual Production Recovery](MANUAL_PRODUCTION_RECOVERY.md), [Production Identity and Privileged Access](PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md), [Administration Architecture](ADMINISTRATION_ARCHITECTURE.md), [Administration UX Task Catalog](ADMIN_UX_TASK_CATALOG.md), [Local Identity Operations](LOCAL_IDENTITY_OPERATIONS.md), [Detailed Frontend Architecture](PQCSCAN_FRONTEND_ARCHITECTURE.html), [Cryptographic agility](CRYPTO_AGILITY.md), and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html). V3 through V139 remain historical snapshots.
 
 ## Built and tested
+
+- ADR 0192 splits browser policy from approval lookup, requires validated source descriptors, limits governance resolution to five seconds and adds explicit evaluation versus production constructors. Production requires distinct grant, session-custody, policy and approval identities plus a separate production provider-test identity; evaluation, duplicate, typed-nil or wrong-mode sources fail construction. Policy-required approval resolves the exact group and a fresh current grant for the distinct approver. The PostgreSQL workflow enforces the same deployment mode. This is a built cloud-free admission contract only: concrete production sources and provider-test adapters remain B4C2-C5.
 
 - ADR 0191 adds a session-authenticated private runtime-status route and strict React projection for OIDC, SAML-brokered and LDAP candidates. PostgreSQL repeats current administrator authorization, reloads the exact forced-RLS candidate and consults only deployment-owned authority. Missing/failing/stale authority becomes the same minimized `UNAVAILABLE`; available output contains safe identity/profile/version/time fields only. The UI blocks enablement and external rollback without availability, while the transition independently re-resolves schema-1.1 capability. This is built/local with evaluation metadata, not a production source/listener or live-provider qualification.
 
@@ -199,15 +201,15 @@ Numbered `CURRENT_ARCHITECTURE_V*.html` snapshots are frozen at the user's reque
 
 ## Active architecture gap
 
-Continuous discovery and the evaluation OIDC/BFF dashboard remain locally qualified. Managed-local installation/bootstrap is distinct from optional later providers. Provider lifecycle persistence, transitions, route resolution, guarded private mutations and baseline administration UI are built/local with evaluation sources. Every external cutover requires exact deployment runtime capability, including external rollback; the private UI now displays only minimized exact availability and cannot authorize it. Direct LDAP retains its locally qualified contract/wire/session and Samba compatibility boundaries. Production governance/test sources and packaged listeners are absent. Windows/customer qualification, automation, metadata rollover, live qualification and emergency access remain open.
+Continuous discovery and the evaluation OIDC/BFF dashboard remain locally qualified. Managed-local installation/bootstrap is distinct from optional later providers. Provider lifecycle persistence, transitions, route resolution, guarded private mutations and baseline administration UI are built/local with evaluation sources. Every external cutover requires exact deployment runtime capability, and private status cannot authorize it. B4C1 closes evaluation/production source mixing and weak approver-name acceptance, but concrete production grant/custody/policy/approval/test sources and packaged listeners are absent. Direct LDAP retains its locally qualified contract/wire/session and Samba compatibility boundaries. Windows/customer qualification, automation, metadata rollover, live qualification and emergency access remain open.
 
 The cryptographic context gap is also explicit: findings, policy decisions, ownership and asset relationships exist in separate authoritative domains, but no deterministic generalized graph currently joins algorithms, cryptographic uses, code locations, opaque key references, public certificates/stores, services, owners and policy citations. `PQC-053` owns that work without granting graph or AI authority.
 
 ## Next three development slices
 
-1. `PQC-043C2B4C`: approved administrator grant, browser session custody, organization policy/approval and provider-test sources.
-2. `PQC-043C2B4D`: separated public/private listeners plus production session/token/intent custody.
-3. `PQC-043C2B4E`: rollover/logout/revocation, outage/HA/load/recovery and retained live-provider qualification.
+1. `PQC-043C2B4C2`: concrete current administrator-grant and no-fallback session-custody sources.
+2. `PQC-043C2B4C3`: durable versioned organization policy and independent approval sources.
+3. `PQC-043C2B4C4`: production provider-test resolver and ceremony adapters, followed by C5 retention/rate/browser qualification.
 
 Production-worker qualification continues as a separate evidence track and does not block cloud-free dispatcher development.
 

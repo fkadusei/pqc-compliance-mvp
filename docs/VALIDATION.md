@@ -1,5 +1,18 @@
 # Validation Record
 
+## PQC-043C2B4C1 production browser-governance source admission — 2026-09-12
+
+ADR 0192 adds a production source-admission contract and independent approver-grant validation. It is **built and cloud-free tested**, not a concrete production source, released listener or live-provider qualification.
+
+- Race-enabled domain tests cover valid production composition, evaluation-to-production and production-to-evaluation denial, missing and typed-nil sources, duplicate governance/test identities, wrong-class provider-test source, deployment-mode reporting, bounded source contexts and a revoked approver.
+- Existing browser-governance adversarial tests still cover removed/wrong/stale grants, custody loss, policy substitution, assurance/freshness requirements, self/wrong/expired approval and command/policy substitution.
+- PostgreSQL browser-workflow construction rejects evaluation governance through the production constructor; the full disposable integration result is recorded when final gates complete.
+- Passed full disposable `make postgres-test`, including browser mutations, provider migration, directory login and forced-RLS regressions; migrations remained current and no stored schema changed.
+- Passed the real Chrome/private TLS/PostgreSQL provider flow using the explicit evaluation constructor, proving the classification change did not silently disable the local qualification path.
+- Passed complete `make test-local` (56 frontend tests plus one opt-in skip, all Go packages, frontend builds/Storybook and zero production npm vulnerabilities), Windows AMD64/ARM64 cross-builds, `make test-governance`, `go vet ./...`, `go mod tidy -diff`, `make build` and `git diff --check`.
+- No transmitted/stored schema, migration, cryptographic profile or product algorithm changed.
+- Remaining: B4C2 concrete current-grant/session-custody sources, C3 durable policy/approval, C4 production provider-test admission, C5 retention/rate/browser qualification, then B4D listeners/custody packaging.
+
 ## PQC-043C2B4B private runtime-capability status — 2026-09-12
 
 ADR 0191 exposes only minimized candidate-bound runtime availability to the authenticated private API/UI. It is **built and locally exercised** with evaluation metadata, not production runtime authority, a released listener or live-provider evidence.

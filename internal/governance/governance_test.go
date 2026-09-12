@@ -462,8 +462,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-043C2B4B` is built/local",
-		"**Immediate next slice:** `PQC-043C2B4C` — replace evaluation browser-governance",
+		"**Current development edge:** `PQC-043C2B4C1` is built/cloud-free",
+		"**Immediate next slice:** `PQC-043C2B4C2` — implement concrete current administrator-grant",
 		"`PQC-052` is now a P0 foundation",
 		"`PQC-053` is a parallel P0 context track",
 		"**Future naming decision:** ADR 0188 approves **CipherPosture**",
@@ -494,7 +494,7 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 		"Continuous-discovery HMAC ingress, immutable observations/intents, governed dispatch, bounded recovery, and duplicate suppression",
 		"Authenticated GitHub repository collector runner",
 		"Split Kubernetes and OpenShift-compatible Helm charts",
-		"B4A gates OIDC, SAML-brokered and LDAP activation plus external restoration",
+		"B4A/B4B add runtime admission and informational status",
 	)
 }
 
@@ -521,7 +521,7 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"Native scan flow",
 		"Imported evidence flow",
 		"Current status",
-		"B4A gates OIDC, SAML-brokered and LDAP activation plus external restoration",
+		"B4A/B4B add runtime admission and informational status",
 		"A provider event is not job authority.",
 		"Authenticated single-cycle discovery controller with tenant/digest verification",
 		"Split strict-schema charts built; live platform qualification remains",
@@ -2084,6 +2084,35 @@ func TestPrivateProviderRuntimeStatusGovernance(t *testing.T) {
 		"PQC-043C2B4B", "informational", "cannot authorize", "B4C")
 	forbidText(t, "runtime status authority leakage", handler+client,
 		`json:"source_id"`, `json:"configuration_digest"`, "raw_error")
+}
+
+func TestProductionBrowserGovernanceSourceAdmission(t *testing.T) {
+	root := repositoryRoot(t)
+	governance := readFile(t, root, "internal/providermanagement/browser_governance.go")
+	governanceTests := readFile(t, root, "internal/providermanagement/browser_governance_test.go")
+	workflow := readFile(t, root, "internal/storage/postgres/provider_browser_mutations.go")
+	integration := readFile(t, root, "internal/storage/postgres/provider_browser_mutations_integration_test.go")
+	records := readFile(t, root, "docs/adr/0192-production-browser-governance-source-admission.md") +
+		readFile(t, root, "docs/STATUS.md") + readFile(t, root, "TODOS.md") +
+		readFile(t, root, "docs/PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html")
+	requireText(t, "production browser governance source contract", governance,
+		"BrowserGovernanceSource", "BrowserApprovalSource", "BrowserProviderTestSource", "NewProductionBrowserGovernance",
+		"MaximumBrowserGovernanceResolution", "context.WithTimeout", "webaccess.ClassProduction",
+		"webaccess.ClassEvaluation", "validateAdministratorGrant", "approval.ApproverSubject",
+		"ValidateProviderTestSource")
+	requireText(t, "production browser workflow mode gate", workflow+integration,
+		"DeploymentMode", "NewProductionProviderBrowserStore", "governanceMode != mode",
+		"evaluation governance entered production browser workflow")
+	requireText(t, "production source adversarial evidence", governanceTests,
+		"production sources entered evaluation constructor", "evaluation grant source entered production composition",
+		"duplicate production source identity accepted", "missing approval source accepted",
+		"typed-nil production source accepted",
+		"provider-test source reused a governance source identity", "evaluation provider-test source entered production composition",
+		"typed-nil provider-test source accepted",
+		"approval from a no-longer-authorized administrator was accepted",
+		"browser governance sources did not receive a bounded context")
+	requireText(t, "production source records", records,
+		"PQC-043C2B4C1", "PQC-043C2B4C2", "four distinct", "cloud-free", "No concrete production")
 }
 
 func TestSambaADCompatibilityGovernance(t *testing.T) {

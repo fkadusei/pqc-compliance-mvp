@@ -19,6 +19,8 @@ import (
 type ProviderBrowserGovernance interface {
 	VerifyCurrentAdministrator(context.Context, webaccess.SessionRecord, providermanagement.Authority, time.Time) error
 	VerifyChangePolicy(context.Context, webaccess.SessionRecord, providermanagement.Authority, identityprofile.AccessPlane, providermanagement.BrowserCommand, time.Time) error
+	DeploymentMode() (webaccess.DeploymentMode, error)
+	ValidateProviderTestSource(providermanagement.BrowserGovernanceSource) error
 }
 
 type ProviderBrowserStore struct {
@@ -43,14 +45,34 @@ type providerBrowserTx struct {
 }
 
 func NewProviderBrowserStore(store *Store, tester providermanagement.Tester, governance ProviderBrowserGovernance, organizationID string) (*ProviderBrowserStore, error) {
-	if store == nil || governance == nil || validateOrganizationID(organizationID) != nil {
+	return newProviderBrowserStore(webaccess.ModeEvaluation, store, tester, governance, organizationID)
+}
+
+func NewProductionProviderBrowserStore(store *Store, tester providermanagement.Tester,
+	governance ProviderBrowserGovernance, organizationID string) (*ProviderBrowserStore, error) {
+	return newProviderBrowserStore(webaccess.ModeProduction, store, tester, governance, organizationID)
+}
+
+func newProviderBrowserStore(mode webaccess.DeploymentMode, store *Store, tester providermanagement.Tester,
+	governance ProviderBrowserGovernance, organizationID string) (*ProviderBrowserStore, error) {
+	if store == nil || governance == nil || validateOrganizationID(organizationID) != nil ||
+		(mode != webaccess.ModeEvaluation && mode != webaccess.ModeProduction) {
 		return nil, providermanagement.ErrInvalidContract
+	}
+	governanceMode, err := governance.DeploymentMode()
+	if err != nil || governanceMode != mode {
+		return nil, providermanagement.ErrUnavailable
+	}
+	testSource, ok := tester.(providermanagement.BrowserProviderTestSource)
+	if !ok || governance.ValidateProviderTestSource(testSource) != nil {
+		return nil, providermanagement.ErrUnavailable
 	}
 	service, err := providermanagement.NewService(store, tester)
 	if err != nil {
 		return nil, err
 	}
-	return &ProviderBrowserStore{store: store, service: service, governance: governance, organizationID: organizationID}, nil
+	return &ProviderBrowserStore{store: store, service: service, governance: governance,
+		organizationID: organizationID}, nil
 }
 
 func (browser *ProviderBrowserStore) IssueProviderConfirmation(ctx context.Context, session, csrf webaccess.OpaqueValue,

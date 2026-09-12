@@ -686,6 +686,10 @@ type postgresProviderTester struct {
 	calls    int
 }
 
+func (*postgresProviderTester) Descriptor() webaccess.AdapterDescriptor {
+	return webaccess.AdapterDescriptor{Name: "evaluation-postgres-provider-test", Class: webaccess.ClassEvaluation}
+}
+
 func (tester *postgresProviderTester) TestProvider(_ context.Context, candidate providermanagement.Candidate,
 	request providermanagement.TestRequest) (providermanagement.TestProof, error) {
 	tester.calls++

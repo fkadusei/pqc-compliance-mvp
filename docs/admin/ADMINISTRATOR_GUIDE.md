@@ -6,6 +6,8 @@ Enablement and rollback now require explicit review and confirmation (ADR 0180).
 
 ADRs 0190/0191 require the deployment to attest that the exact OIDC, SAML-brokered or LDAP login/session runtime is installed before enablement, and show a minimized result privately. Restoring a previous external provider requires a fresh attestation for that provider too. A passing provider test or displayed `Available` status is not enough: confirmation independently checks again. Do not retry by changing provider IDs, versions or policy evidence, and never treat managed-local as an outage fallback.
 
+ADR 0192 strengthens organization policies that require another approver. The approval is accepted only if the second subject is different and still holds a fresh grant in the exact current administrator group/provider. Evaluation sources cannot enter a production workflow. Concrete production grant, custody, policy and approval adapters are still being built; do not treat this contract as a deployed approval system.
+
 Test Provider is now usable in the [disposable authenticated lab](../LOCAL_PROVIDER_TEST_LAB.md) (ADR 0179). It signs in through a local test IdP and saves the verified result in PostgreSQL. A successful test marks the candidate TESTED and leaves it inactive; MFA follows organization policy. The separate synthetic preview keeps this control disabled. The normal local-web launcher remains unchanged; use the dedicated lab script for this flow.
 
 Provider-test progress now has a persistent start/claim record (ADR 0177). An interrupted claimed test cannot silently rerun an identity-provider code; a new test will be needed. This checkpoint adds no manual Test Provider button. The remaining work is the private browser flow and verified result handoff.
