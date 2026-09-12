@@ -1,6 +1,6 @@
 # Provider mutation implementation review
 
-Status: B3D2's guarded no-listener browser workflow is built and locally exercised. ADRs 0190-0192 add runtime admission/status and production source separation. ADR 0193 supplies real PostgreSQL managed-local grant/custody and exact no-fallback external seams. Policy/approval, external IdP/token-custody, provider-test adapters and deployed listeners remain later B4 work.
+Status: guarded provider workflow/UI, runtime admission/status, source separation and managed-local grant/custody are built/local. ADR 0194 adds explicit baseline policy/approval persistence and production read sources. Guarded policy/approval authoring, external IdP/token-custody, provider-test adapters and deployed listeners remain later B4 work.
 
 ## Read boundary corrections
 

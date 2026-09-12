@@ -71,6 +71,8 @@ Source 0.100.0 provides atomic managed-local-to-external and external-to-externa
 
 ADRs 0192/0193 add production source separation plus concrete managed-local grant and credential-custody validation. External administration derives its required group from the exact active candidate/binding and requires an approved external group resolver and exact production token-custody adapter. Their absence denies access; it never reactivates or falls back to managed-local. Durable policy/approval and concrete external adapters remain later B4C/B4D work.
 
+ADR 0194 persists an explicit baseline provider-change policy for each access plane during organization provisioning. Baseline requires AAL1 authentication no older than 15 minutes and one administrator. Approval metadata is immutable and exact, but runtime cannot create it yet. C3B will add the guarded editor/approval workflow where the current policy—not the proposed replacement—authorizes activation.
+
 See the [OASIS SAML 2.0 standard](https://docs.oasis-open.org/security/saml/v2.0/) and [qualification plan](../qualification/OIDC_SAML_QUALIFICATION.md).
 
 ## LDAP and Active Directory requirements

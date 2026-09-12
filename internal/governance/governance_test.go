@@ -462,8 +462,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-043C2B4C2` is built/local",
-		"**Immediate next slice:** `PQC-043C2B4C3` — add durable versioned organization change-policy",
+		"**Current development edge:** `PQC-043C2B4C3A` is built/local",
+		"**Immediate next slice:** `PQC-043C2B4C3B` — add current-policy-authorized policy replacement",
 		"`PQC-052` is now a P0 foundation",
 		"`PQC-053` is a parallel P0 context track",
 		"**Future naming decision:** ADR 0188 approves **CipherPosture**",
@@ -494,7 +494,7 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 		"Continuous-discovery HMAC ingress, immutable observations/intents, governed dispatch, bounded recovery, and duplicate suppression",
 		"Authenticated GitHub repository collector runner",
 		"Split Kubernetes and OpenShift-compatible Helm charts",
-		"B4A/B4B add runtime admission/status",
+		"B4A-C2 add runtime admission/status",
 	)
 }
 
@@ -521,7 +521,7 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"Native scan flow",
 		"Imported evidence flow",
 		"Current status",
-		"B4A/B4B add runtime admission/status",
+		"B4A-C2 add runtime admission/status",
 		"A provider event is not job authority.",
 		"Authenticated single-cycle discovery controller with tenant/digest verification",
 		"Split strict-schema charts built; live platform qualification remains",
@@ -2150,6 +2150,48 @@ func TestProductionBrowserGrantAndCustodySources(t *testing.T) {
 		"PQC-043C2B4C2", "ADR 0193", "no fallback", "B4C2", "B4C3")
 	forbidText(t, "production source secret fields", strings.ToLower(domain+postgres),
 		`json:"password`, `json:"token`, "private_key", "fallbackadapter")
+}
+
+func TestProviderChangePolicyBaselineAndDurableSources(t *testing.T) {
+	root := repositoryRoot(t)
+	domain := readFile(t, root, "internal/providermanagement/browser_governance.go")
+	store := readFile(t, root, "internal/storage/postgres/store.go")
+	sources := readFile(t, root, "internal/storage/postgres/provider_browser_policy_sources.go")
+	migration := readFile(t, root, "internal/storage/postgres/migrations/075_provider_change_policy_baseline.sql") +
+		readFile(t, root, "internal/storage/postgres/migrations/076_provider_change_policy_controlled_cleanup.sql")
+	tests := readFile(t, root, "internal/providermanagement/browser_governance_test.go") +
+		readFile(t, root, "internal/storage/postgres/provider_browser_policy_sources_integration_test.go")
+	makefile := readFile(t, root, "Makefile")
+	records := readFile(t, root, "docs/adr/0194-provider-change-policy-baseline-and-durable-sources.md") +
+		readFile(t, root, "docs/STATUS.md") + readFile(t, root, "TODOS.md") +
+		readFile(t, root, "docs/PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html")
+	requireText(t, "provider change baseline domain", domain,
+		"BaselineBrowserChangePolicy", "BaselineMaximumAuthenticationAgeSeconds", "900",
+		"ProviderChangePolicyProvisioningActorSubject", "CurrentBrowserPolicy", "CurrentBrowserApproval")
+	requireText(t, "provider change baseline initialization", store,
+		"BaselineBrowserChangePolicy", "web_provider_change_policies", "ON CONFLICT(organization_id,access_plane) DO NOTHING",
+		"identity_provider.change_policy_initialized", "policy_digest")
+	requireText(t, "provider change governance migration", migration,
+		"web_provider_change_policies", "web_provider_change_approvals", "FORCE ROW LEVEL SECURITY",
+		"version = 1", "minimum_strength = 'AAL1'", "maximum_authentication_age_seconds = 900",
+		"require_approval = false", "DEFERRABLE INITIALLY DEFERRED", "requires matching audit",
+		"GRANT SELECT ON web_provider_change_approvals", "provider change governance records are immutable",
+		"web_provider_change_approvals_policy_fkey", "ON DELETE CASCADE",
+		"application DELETE remains prohibited")
+	requireText(t, "provider change durable readers", sources,
+		"ProductionBrowserPolicySource", "ProductionBrowserApprovalSource", "BrowserPolicyDigest",
+		"web_provider_change_policies", "web_provider_change_approvals", "actorSubject",
+		"approved_at<=$5 AND a.expires_at>$5")
+	requireText(t, "provider change policy evidence", tests+makefile,
+		"baseline accepted invalid organization", "baseline accepted unknown plane",
+		"TestPostgresProviderChangePolicyBaselineAndApprovalSources", "policy was visible before initialization",
+		"cross-tenant policy lookup succeeded", "missing approval was accepted", "approval crossed actor authority",
+		"expired approval was accepted", "application role inserted approval without guarded authoring",
+		"immutable baseline policy was updated", "application role deleted immutable approval")
+	requireText(t, "provider change policy records", records,
+		"PQC-043C2B4C3A", "ADR 0194", "15 minutes", "C3B", "cannot set RED")
+	forbidText(t, "provider change governance private fields", strings.ToLower(migration+sources),
+		"password_body", "access_token", "refresh_token", "private_key_body", "cookie_value")
 }
 
 func TestSambaADCompatibilityGovernance(t *testing.T) {

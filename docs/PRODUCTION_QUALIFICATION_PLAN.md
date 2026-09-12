@@ -93,6 +93,7 @@ Add `make postgres-migrate` and `make postgres-test` against a disposable databa
 6. For external identity providers, prove private runtime status matches the exact candidate version while unavailable/malformed status disables UI actions; then prove transition execution independently rechecks authority after the displayed status becomes stale.
 7. Prove provider administration uses four distinct approved production-class grant, session-custody, policy and approval identities plus a separate production-class provider-test identity. Attempt evaluation, typed-nil and duplicate source substitution, revoke an approver after approval, and verify the operation closes within deployed deadlines without consuming confirmation authority.
 8. Prove managed-local grants follow exact current group membership/account/credential state and stop after external administration cutover. For each external provider, substitute tenant/provider/version/configuration digest/profile/subject/group/custody adapter, remove live group membership or token custody, and confirm denial without local or alternate-adapter fallback.
+9. Verify every organization has exact administration/user baseline policy before enabling the private workflow. Prove policy digest recomputation, wrong-plane/tenant/actor denial, expired approval rejection, immutable history, audit atomicity, upgrade initialization and refusal to use a proposed weaker policy to authorize its own activation.
 
 ### Phase 2: Execute positive provider paths
 

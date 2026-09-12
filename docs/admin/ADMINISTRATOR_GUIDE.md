@@ -10,6 +10,8 @@ ADR 0192 strengthens organization policies that require another approver. The ap
 
 ADR 0193 now makes managed-local grant and credential-custody checks concrete through PostgreSQL. After administration switches to an external provider, local membership is no longer current authority; the exact configured external group and approved token-custody adapter must validate. Missing external integration denies administration rather than falling back. External adapters and durable policy/approval remain unqualified.
 
+ADR 0194 creates an explicit provider-change baseline for both administration and user planes when the organization is provisioned: AAL1, sign-in no older than 15 minutes and no mandatory second approver. It is visible durable authority, not a fallback. Custom policy editing and approval creation are intentionally unavailable until C3B adds current-policy-authorized private UI/API; never modify these tables with SQL.
+
 Test Provider is now usable in the [disposable authenticated lab](../LOCAL_PROVIDER_TEST_LAB.md) (ADR 0179). It signs in through a local test IdP and saves the verified result in PostgreSQL. A successful test marks the candidate TESTED and leaves it inactive; MFA follows organization policy. The separate synthetic preview keeps this control disabled. The normal local-web launcher remains unchanged; use the dedicated lab script for this flow.
 
 Provider-test progress now has a persistent start/claim record (ADR 0177). An interrupted claimed test cannot silently rerun an identity-provider code; a new test will be needed. This checkpoint adds no manual Test Provider button. The remaining work is the private browser flow and verified result handoff.

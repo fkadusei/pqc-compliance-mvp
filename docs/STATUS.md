@@ -1,6 +1,6 @@
 # Current project status
 
-**Provider mutation status:** B3D2's guarded private workflow is built and exercised through real local TLS/PostgreSQL. B4C1 prevents evaluation/production source mixing and revalidates required approvers. B4C2 now supplies production-class PostgreSQL managed-local grant/credential custody plus exact external group/token-custody seams without fallback. Policy, approval, external IdP/custody and provider-test implementations, listeners and live qualification remain open. See [implementation review](PROVIDER_MUTATION_REVIEW.md).
+**Provider mutation status:** B3D2/B3D3 workflow/UI are locally exercised. B4C1/C2 add production source separation and managed-local grant/custody. C3A now persists explicit two-plane baseline policy and immutable approval metadata with production PostgreSQL read sources. Guarded policy/approval authoring, external IdP/custody and provider-test implementations, listeners and live qualification remain open. See [implementation review](PROVIDER_MUTATION_REVIEW.md).
 
 **As of:** 2026-09-12
 
@@ -9,12 +9,14 @@
 **B3D2 persistence:** ADR 0172 repairs migration-065 upgrades; ADR 0173 and migrations 066/067 add forced-RLS confirmations and bounded immutable result receipts. Confirmation consumption and domain mutation commit together. A revoked session cannot retrieve a browser receipt.
 **Source version:** `0.100.0`
 **Implementation baseline:** deterministic scanning/policy, enforced cryptographic-use inventory and source gate, authenticated discovery lifecycle, governed webhook-secret activation/revocation plus concrete Vault KV v2 custody, imported-key AWS KMS GitHub App signer contract, signed image admission, exact enrollment projection, normal mTLS traffic, live CSI renewal, locally qualified API/broker client-certificate revocation, API/PostgreSQL outage recovery, collector-broker process recovery, two-replica rolling identity replacement, and authorized evaluation signer recovery
-**Current development edge:** `PQC-043C2B4C2` is built/local: managed-local administrator grant and credential custody come from exact PostgreSQL state; external providers use mandatory no-fallback resolver/custody seams (ADR 0193)
-**Immediate next slice:** `PQC-043C2B4C3` — add durable versioned organization change-policy and independent approval sources
+**Current development edge:** `PQC-043C2B4C3A` is built/local: organization provisioning persists explicit administration/user baseline policies and production PostgreSQL policy/approval read sources (ADR 0194)
+**Immediate next slice:** `PQC-043C2B4C3B` — add current-policy-authorized policy replacement and independent approval authoring through private UI/API
 
 This file is the canonical plain-language status summary. See [Project charter](PROJECT_CHARTER.md), [Current Architecture V140](CURRENT_ARCHITECTURE_V140.html), [Manual Production Recovery](MANUAL_PRODUCTION_RECOVERY.md), [Production Identity and Privileged Access](PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md), [Administration Architecture](ADMINISTRATION_ARCHITECTURE.md), [Administration UX Task Catalog](ADMIN_UX_TASK_CATALOG.md), [Local Identity Operations](LOCAL_IDENTITY_OPERATIONS.md), [Detailed Frontend Architecture](PQCSCAN_FRONTEND_ARCHITECTURE.html), [Cryptographic agility](CRYPTO_AGILITY.md), and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html). V3 through V139 remain historical snapshots.
 
 ## Built and tested
+
+- ADR 0194 and migrations 075-076 add an explicit version-1 baseline for both provider-change planes: AAL1, authentication no older than 15 minutes and no mandatory second approver. Governed organization provisioning inserts missing policy plus audit atomically and repeated provisioning is idempotent. Policy/approval tables are forced-RLS, immutable and secret-free; approvals bind exact actor/approver/command/current-policy/plane/time and runtime has SELECT only. Controlled database-administrator organization cleanup cascades these records, while application deletion remains prohibited. Production PostgreSQL readers recompute policy SHA3-384 and bind approval lookup to actor/time. Disposable tests pass. Policy replacement/approval authoring and upgrade backfill remain C3B.
 
 - ADR 0193 adds production-class PostgreSQL managed-local administrator-grant and credential-custody sources plus provider-neutral external group/token-custody seams. Local grant requires the active built-in group, exact active membership/account/principal and no external admin binding; stored role text is not authority. External grant reloads the exact active candidate/binding and sends only version/digest/profile/subject/group/time to one production resolver. Session custody routes managed-local and external references to exact production validators without loading tokens or fallback. Unit/race and joined production-mode disposable PostgreSQL tests pass. External production adapters/listeners remain unqualified.
 
@@ -203,13 +205,13 @@ Numbered `CURRENT_ARCHITECTURE_V*.html` snapshots are frozen at the user's reque
 
 ## Active architecture gap
 
-Continuous discovery and the evaluation OIDC/BFF dashboard remain locally qualified. Managed-local installation/bootstrap is distinct from optional later providers. Provider lifecycle persistence, transitions, route resolution, guarded private mutations and baseline administration UI are built/local. Runtime admission/status and production source separation are built; C2 now provides real PostgreSQL managed-local grant/custody and strict external seams. Durable policy/approval, concrete external IdP/token custody, production provider tests and packaged listeners remain absent. Direct LDAP retains its locally qualified contract/wire/session and Samba compatibility boundaries. Windows/customer qualification, automation, metadata rollover, live qualification and emergency access remain open.
+Continuous discovery and the evaluation OIDC/BFF dashboard remain locally qualified. Provider lifecycle, UI, runtime admission/status, source separation and managed-local grant/custody are built/local. C3A adds explicit durable baseline policy/approval storage and read sources but deliberately no unguarded writer. Current-policy-authorized authoring, concrete external IdP/token custody, production provider tests and packaged listeners remain absent. Direct LDAP retains its locally qualified contract/wire/session and Samba compatibility boundaries. Windows/customer qualification, automation, metadata rollover, live qualification and emergency access remain open.
 
 The cryptographic context gap is also explicit: findings, policy decisions, ownership and asset relationships exist in separate authoritative domains, but no deterministic generalized graph currently joins algorithms, cryptographic uses, code locations, opaque key references, public certificates/stores, services, owners and policy citations. `PQC-053` owns that work without granting graph or AI authority.
 
 ## Next three development slices
 
-1. `PQC-043C2B4C3`: durable versioned organization policy and independent approval sources.
+1. `PQC-043C2B4C3B`: guarded current-policy-authorized policy/approval authoring and private UI/API.
 2. `PQC-043C2B4C4`: production provider-test resolver and ceremony adapters.
 3. `PQC-043C2B4C5`: confirmation retention, distributed rate limits, deployed deadlines and supported-browser qualification.
 
