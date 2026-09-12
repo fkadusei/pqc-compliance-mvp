@@ -128,7 +128,7 @@ container_id="$(docker run --detach --platform "$docker_platform" --name "$conta
   --mount "type=bind,source=$admin_password_file,target=/run/pqcscan/admin-password,readonly" \
   --mount "type=bind,source=$service_password_file,target=/run/pqcscan/service-password,readonly" \
   --mount "type=bind,source=$user_password_file,target=/run/pqcscan/user-password,readonly" \
-  --mount "type=bind,source=$tls_dir,target=/run/pqcscan/tls,readonly" \
+  --mount "type=bind,source=$tls_dir,target=/run/pqcscan/source-tls,readonly" \
   --entrypoint /run/pqcscan/start-samba "$image")"
 container_address="$(docker inspect "$container_id" --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}')"
 if [[ ! "$container_address" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then

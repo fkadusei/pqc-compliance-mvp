@@ -2044,8 +2044,8 @@ func TestSambaADCompatibilityGovernance(t *testing.T) {
 		"simple bind incorrectly claimed AD channel binding")
 	requireText(t, "Samba credential handoff", wrapper+harness,
 		"/run/pqcscan/admin-password", "service-password", "user-password", "ADMINPASS=\"$(read_secret",
-		"samba-tool domain provision", "tls cafile = /run/pqcscan/tls/ca.pem",
-		"tls certfile = /run/pqcscan/tls/cert.pem", "tls keyfile = /run/pqcscan/tls/key.pem")
+		"samba-tool domain provision", "source-tls/key.pem", "chown root:root", "chmod 0600",
+		"tls cafile = /var/lib/samba/private/tls/ca.pem", "tls keyfile = /var/lib/samba/private/tls/key.pem")
 	forbidText(t, "Samba Docker configuration secret values", harness,
 		"--env ADMINPASS=", "--env 'ADMINPASS=", "--publish", "--privileged", "InsecureSkipVerify")
 	requireText(t, "AD authentication remains closed", constructor+constructorTest+adr+status,
