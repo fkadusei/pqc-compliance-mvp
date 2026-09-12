@@ -12,12 +12,38 @@ import (
 
 const (
 	RuntimeCapabilitySchemaVersion = "1.1.0"
+	RuntimeStatusSchemaVersion     = "1.0.0"
 	OIDCRuntimeProfile             = "oidc-login-session-v1"
 	SAMLRuntimeProfile             = "saml-brokered-login-session-v1"
 	DirectoryRuntimeProfile        = "directory-login-session-v1"
 	MaximumRuntimeCapabilityAge    = 5 * time.Minute
 	MaximumRuntimeResolution       = 5 * time.Second
 )
+
+type RuntimeAvailability string
+
+const (
+	RuntimeAvailable   RuntimeAvailability = "AVAILABLE"
+	RuntimeUnavailable RuntimeAvailability = "UNAVAILABLE"
+)
+
+// RuntimeCapabilityStatus is a minimized, informational projection for the
+// private administrator plane. It deliberately excludes source identity,
+// configuration digests, errors, endpoints and credentials. Enablement and
+// rollback must independently resolve a fresh RuntimeCapability.
+type RuntimeCapabilityStatus struct {
+	SchemaVersion   string                                 `json:"schema_version"`
+	OrganizationID  string                                 `json:"organization_id"`
+	ProviderID      string                                 `json:"provider_id"`
+	ProviderVersion uint64                                 `json:"provider_version"`
+	Plane           identityprofile.AccessPlane            `json:"access_plane"`
+	IdentityProfile identityprofile.PrimaryIdentityProfile `json:"identity_profile"`
+	RuntimeProfile  string                                 `json:"runtime_profile"`
+	Availability    RuntimeAvailability                    `json:"availability"`
+	CheckedAt       time.Time                              `json:"checked_at"`
+	ObservedAt      *time.Time                             `json:"observed_at,omitempty"`
+	ValidUntil      *time.Time                             `json:"valid_until,omitempty"`
+}
 
 type RuntimeCapability struct {
 	SchemaVersion       string
@@ -93,6 +119,58 @@ func ResolveRuntimeCapability(ctx context.Context, source RuntimeCapabilitySourc
 		return RuntimeCapability{}, ErrUnavailable
 	}
 	return capability, nil
+}
+
+func ReadRuntimeCapabilityStatus(ctx context.Context, source RuntimeCapabilitySource, candidate Candidate,
+	at time.Time) (RuntimeCapabilityStatus, error) {
+	runtimeProfile, err := RuntimeProfileForIdentityProfile(candidate.Configuration.IdentityProfile)
+	if ctx == nil || ctx.Err() != nil || ValidateCandidate(candidate) != nil || !canonicalTime(at) || err != nil {
+		return RuntimeCapabilityStatus{}, ErrUnavailable
+	}
+	status := RuntimeCapabilityStatus{SchemaVersion: RuntimeStatusSchemaVersion,
+		OrganizationID: candidate.OrganizationID, ProviderID: candidate.ProviderID, ProviderVersion: candidate.Version,
+		Plane: candidate.Plane, IdentityProfile: candidate.Configuration.IdentityProfile, RuntimeProfile: runtimeProfile,
+		Availability: RuntimeUnavailable, CheckedAt: at}
+	if source == nil {
+		return status, nil
+	}
+	capability, err := ResolveRuntimeCapability(ctx, source, candidate, at)
+	if ctx.Err() != nil {
+		return RuntimeCapabilityStatus{}, ErrUnavailable
+	}
+	if err != nil {
+		return status, nil
+	}
+	observedAt, validUntil := capability.ObservedAt, capability.ExpiresAt
+	status.Availability, status.ObservedAt, status.ValidUntil = RuntimeAvailable, &observedAt, &validUntil
+	return status, nil
+}
+
+func ValidateRuntimeCapabilityStatusForCandidate(status RuntimeCapabilityStatus, candidate Candidate,
+	at time.Time) error {
+	expectedRuntime, err := RuntimeProfileForIdentityProfile(candidate.Configuration.IdentityProfile)
+	if err != nil || ValidateCandidate(candidate) != nil || !canonicalTime(at) ||
+		status.SchemaVersion != RuntimeStatusSchemaVersion || status.OrganizationID != candidate.OrganizationID ||
+		status.ProviderID != candidate.ProviderID || status.ProviderVersion != candidate.Version ||
+		status.Plane != candidate.Plane || status.IdentityProfile != candidate.Configuration.IdentityProfile ||
+		status.RuntimeProfile != expectedRuntime || status.CheckedAt != at {
+		return ErrInvalidContract
+	}
+	switch status.Availability {
+	case RuntimeUnavailable:
+		if status.ObservedAt != nil || status.ValidUntil != nil {
+			return ErrInvalidContract
+		}
+	case RuntimeAvailable:
+		if status.ObservedAt == nil || status.ValidUntil == nil || !canonicalTime(*status.ObservedAt) ||
+			!canonicalTime(*status.ValidUntil) || at.Before(*status.ObservedAt) || !at.Before(*status.ValidUntil) ||
+			status.ValidUntil.Sub(*status.ObservedAt) > MaximumRuntimeCapabilityAge {
+			return ErrInvalidContract
+		}
+	default:
+		return ErrInvalidContract
+	}
+	return nil
 }
 
 const InstalledManagedLocalProviderID = "local-managed"

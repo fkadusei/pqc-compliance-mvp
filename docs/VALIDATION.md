@@ -1,5 +1,18 @@
 # Validation Record
 
+## PQC-043C2B4B private runtime-capability status — 2026-09-12
+
+ADR 0191 exposes only minimized candidate-bound runtime availability to the authenticated private API/UI. It is **built and locally exercised** with evaluation metadata, not production runtime authority, a released listener or live-provider evidence.
+
+- Domain and BFF tests cover exact OIDC/SAML/LDAP profile mapping, available/unavailable shape, tenant/provider/version/plane/profile/time substitution, missing route/source, private transport/session enforcement and exclusion of source/digest/credential details.
+- Disposable PostgreSQL covers current-administrator/forced-RLS reload, exact available projection, default no-source `UNAVAILABLE` and changed-version conflict. The existing transition suite independently re-resolves capability.
+- Frontend tests cover strict response parsing, fixed same-origin route, malformed/source-detail rejection, loading/error/unavailable closure, available enablement and external rollback target gating.
+- Passed full disposable `make postgres-test`, including provider management/external migration/browser mutation/directory login and forced-RLS regressions; no migration or stored schema changed.
+- Passed the real Chrome/private TLS/PostgreSQL provider flow after correcting a discovered UI race so managed-local rollback also waits for the status read to settle. Expected rejected TLS probe handshakes remained closed.
+- Passed complete `make test-local` (56 frontend tests plus one opt-in skip, all Go packages, builds, Storybook and zero production npm vulnerabilities), race-enabled federated/directory gates, governance, Windows AMD64/ARM64 cross-builds, installed-Chrome provider preview with status assertions, `go vet ./...`, `go mod tidy -diff`, `make build` and `git diff --check`.
+- The first standalone preview attempt was environment-blocked because Playwright's bundled Chromium was not installed; rerunning the same test with the existing Google Chrome executable passed. GitHub CI is recorded after the pull request completes. No production qualification is claimed.
+- Remaining: B4C approved browser-governance/provider-test sources, B4D separated listeners/custody and B4E provider operations/live qualification.
+
 ## PQC-043C2B4A universal provider runtime-capability gate — 2026-09-12
 
 ADR 0190 makes deployment runtime capability mandatory for every external activation and every rollback that restores an external provider. This is **built and locally exercised** with evaluation metadata, not a production source, listener, session issuer or provider qualification.

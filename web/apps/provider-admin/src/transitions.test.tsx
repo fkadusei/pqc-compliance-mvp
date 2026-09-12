@@ -63,7 +63,8 @@ it("requires confirmation before execution and handles access loss without false
   const cancelled = vi.fn(), lost = vi.fn(), changed = vi.fn();
   const repo = { ...createPreviewRepository(), mode: "same-origin" as const, prepareTransition: vi.fn().mockResolvedValue({ expiresAt: new Date(Date.now() + 300000).toISOString(), execute, cancel: cancelled }) };
   render(<ProviderTransitionControls candidate={candidate()} binding={baseline()} repository={repo} onChanged={changed} onAccessLost={lost} onConflict={vi.fn()} />);
-  fireEvent.click(screen.getByRole("button", { name: "Review enablement" }));
+  const review = screen.getByRole("button", { name: "Review enablement" });
+  await waitFor(() => expect(review).toBeEnabled()); fireEvent.click(review);
   const confirm = await screen.findByRole("button", { name: "Confirm enable provider" });
   expect(execute).not.toHaveBeenCalled();
   expect(screen.getByRole("region", { name: "Provider change confirmation" })).toHaveTextContent("administrator session may end");
@@ -75,9 +76,40 @@ it("does not execute an expired confirmation", async () => {
   const execute = vi.fn(), cancel = vi.fn();
   const repo = { ...createPreviewRepository(), prepareTransition: vi.fn().mockResolvedValue({ expiresAt: new Date(Date.now() - 1000).toISOString(), execute, cancel }) };
   render(<ProviderTransitionControls candidate={candidate()} binding={baseline()} repository={repo} onChanged={vi.fn()} onAccessLost={vi.fn()} onConflict={vi.fn()} />);
-  fireEvent.click(screen.getByRole("button", { name: "Review enablement" }));
+  const review = screen.getByRole("button", { name: "Review enablement" });
+  await waitFor(() => expect(review).toBeEnabled()); fireEvent.click(review);
   expect(await screen.findByRole("button", { name: "Confirm enable provider" })).toBeDisabled();
   expect(execute).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Cancel change" }));
   expect(cancel).toHaveBeenCalled();
+});
+
+it("shows unavailable runtime and never prepares enablement", async () => {
+  const repo = { ...createPreviewRepository(), mode: "same-origin" as const,
+    runtimeStatus: vi.fn().mockResolvedValue({ schema_version: "1.0.0", organization_id: "preview-organization",
+      provider_id: "corporate-oidc", provider_version: 2, access_plane: "ADMINISTRATION", identity_profile: "oidc_v1",
+      runtime_profile: "oidc-login-session-v1", availability: "UNAVAILABLE", checked_at: new Date().toISOString() }),
+    prepareTransition: vi.fn() };
+  render(<ProviderTransitionControls candidate={candidate()} binding={baseline()} repository={repo} onChanged={vi.fn()} onAccessLost={vi.fn()} onConflict={vi.fn()} />);
+  expect(await screen.findByText(/exact provider version cannot be enabled/i)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Review enablement" })).toBeDisabled();
+  expect(repo.prepareTransition).not.toHaveBeenCalled();
+});
+
+it("blocks external rollback when the exact previous runtime is unavailable", async () => {
+  const at = new Date().toISOString(), current = { ...candidate(), state: "ACTIVE" as const, version: 3, activated_at: at, updated_at: at };
+  const previous = { ...structuredClone(previewCandidates.find((item) => item.provider_id === "workforce-oidc")!), access_plane: "ADMINISTRATION" as const,
+    state: "DISABLED" as const, version: 4, activated_at: at, disabled_at: at, updated_at: at };
+  const binding: BindingState = { ...baseline(), binding_version: 8,
+    current: { source: "EXTERNAL_CANDIDATE", provider_id: current.provider_id, provider_version: current.version, identity_profile: "oidc_v1" },
+    rollback: { source: "EXTERNAL_CANDIDATE", provider_id: previous.provider_id, provider_version: previous.version, eligible: true, expires_at: new Date(Date.now() + 300_000).toISOString() } };
+  const runtimeStatus = vi.fn().mockImplementation(async (input: Candidate) => ({ schema_version: "1.0.0", organization_id: input.organization_id,
+    provider_id: input.provider_id, provider_version: input.version, access_plane: input.access_plane, identity_profile: input.configuration.identity_profile,
+    runtime_profile: "oidc-login-session-v1", availability: input.provider_id === previous.provider_id ? "UNAVAILABLE" : "AVAILABLE",
+    checked_at: at, ...(input.provider_id === previous.provider_id ? {} : { observed_at: at, valid_until: new Date(Date.now() + 60_000).toISOString() }) }));
+  const repo = { ...createPreviewRepository(), mode: "same-origin" as const, runtimeStatus, prepareTransition: vi.fn() };
+  render(<ProviderTransitionControls candidate={current} rollbackCandidate={previous} binding={binding} repository={repo} onChanged={vi.fn()} onAccessLost={vi.fn()} onConflict={vi.fn()} />);
+  expect(await screen.findByText(/Rollback target runtime: Unavailable/i)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Review rollback" })).toBeDisabled();
+  expect(repo.prepareTransition).not.toHaveBeenCalled();
 });

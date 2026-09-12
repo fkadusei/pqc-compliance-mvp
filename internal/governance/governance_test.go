@@ -462,8 +462,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-043C2B4A` is built/local",
-		"**Immediate next slice:** `PQC-043C2B4B` — expose minimized authenticated runtime-capability availability",
+		"**Current development edge:** `PQC-043C2B4B` is built/local",
+		"**Immediate next slice:** `PQC-043C2B4C` — replace evaluation browser-governance",
 		"`PQC-052` is now a P0 foundation",
 		"`PQC-053` is a parallel P0 context track",
 		"**Future naming decision:** ADR 0188 approves **CipherPosture**",
@@ -494,7 +494,7 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 		"Continuous-discovery HMAC ingress, immutable observations/intents, governed dispatch, bounded recovery, and duplicate suppression",
 		"Authenticated GitHub repository collector runner",
 		"Split Kubernetes and OpenShift-compatible Helm charts",
-		"B4A now gates OIDC, SAML-brokered and LDAP activation plus external restoration",
+		"B4A gates OIDC, SAML-brokered and LDAP activation plus external restoration",
 	)
 }
 
@@ -521,7 +521,7 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"Native scan flow",
 		"Imported evidence flow",
 		"Current status",
-		"B4A now gates OIDC, SAML-brokered and LDAP activation plus external restoration",
+		"B4A gates OIDC, SAML-brokered and LDAP activation plus external restoration",
 		"A provider event is not job authority.",
 		"Authenticated single-cycle discovery controller with tenant/digest verification",
 		"Split strict-schema charts built; live platform qualification remains",
@@ -1979,7 +1979,7 @@ func TestPrivateLDAPCandidateTestGovernance(t *testing.T) {
 		"DEFERRABLE INITIALLY DEFERRED", "identity_provider.directory_test_claimed")
 	requireText(t, "directory test bypass and activation closure", providerStore+ui+adr+status,
 		"candidate.Configuration.IdentityProfile == identityprofile.IdentityLDAP", "Test LDAP connection",
-		"LDAP activation remains unavailable", "Generic TEST execution", "provider-route-resolved LDAP login/session")
+		"exact provider version cannot be enabled", "Generic TEST execution", "provider-route-resolved LDAP login/session")
 	forbidText(t, "directory test durable credential fields", strings.ToLower(migration+claimGuard+store),
 		"login text", "password text", "password_body", "raw_peer_address", "directory_response_json")
 }
@@ -2046,7 +2046,44 @@ func TestUniversalProviderRuntimeCapabilityGovernance(t *testing.T) {
 		"exact migration replay re-resolved runtime capability", "external rollback capability calls")
 	requireText(t, "universal runtime records", adr+status+todos+architecture,
 		"PQC-043C2B4A", "PQC-043C2B4B", "Universal external-provider runtime capability gate",
-		"status is informational", "not a production source", "leaves the current route unchanged")
+		"status is informational", "not a production source", "remains on its current provider")
+}
+
+func TestPrivateProviderRuntimeStatusGovernance(t *testing.T) {
+	root := repositoryRoot(t)
+	domain := readFile(t, root, "internal/providermanagement/route.go")
+	store := readFile(t, root, "internal/storage/postgres/provider_runtime_status.go")
+	handler := readFile(t, root, "internal/webbff/provider_management_handler.go")
+	client := readFile(t, root, "web/apps/provider-admin/src/api.ts")
+	controls := readFile(t, root, "web/apps/provider-admin/src/ProviderTransitionControls.tsx")
+	contracts := readFile(t, root, "docs/openapi/provider-admin.openapi.json") +
+		readFile(t, root, "web/apps/provider-admin/src/generated/schema.ts")
+	tests := readFile(t, root, "internal/providermanagement/route_test.go") +
+		readFile(t, root, "internal/webbff/provider_management_handler_test.go") +
+		readFile(t, root, "web/apps/provider-admin/src/api.test.ts") +
+		readFile(t, root, "web/apps/provider-admin/src/transitions.test.tsx")
+	records := readFile(t, root, "docs/adr/0191-private-provider-runtime-status.md") +
+		readFile(t, root, "docs/STATUS.md") + readFile(t, root, "TODOS.md") +
+		readFile(t, root, "docs/PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html")
+	requireText(t, "runtime status domain", domain,
+		"RuntimeStatusSchemaVersion", `"1.0.0"`, "RuntimeCapabilityStatus", "RuntimeAvailable",
+		"RuntimeUnavailable", "ReadRuntimeCapabilityStatus", "ValidateRuntimeCapabilityStatusForCandidate")
+	requireText(t, "runtime status private path", store+handler,
+		"ReadProviderRuntimeStatus", "GetCandidate", "sameRuntimeStatusCandidate",
+		"/admin/api/identity-provider-runtime/", "AuthorizeProviderRead", "no-store")
+	requireText(t, "runtime status client gate", client+controls,
+		"parseRuntimeCapabilityStatus", "repository.runtimeStatus", "Deployment runtime:",
+		"runtime.candidate.availability", "rollbackRuntimeAvailable", "Review enablement")
+	requireText(t, "runtime status generated contract", contracts,
+		"/admin/api/identity-provider-runtime/{provider_id}", "getIdentityProviderRuntimeStatus",
+		"RuntimeCapabilityStatus", "oidc-login-session-v1", "directory-login-session-v1")
+	requireText(t, "runtime status adversarial evidence", tests,
+		"status for substituted candidate version accepted", "unavailable status retained capability timing",
+		"must-not-cross-api", "exact provider version cannot be enabled", "runtime route registered without source")
+	requireText(t, "runtime status records", records,
+		"PQC-043C2B4B", "informational", "cannot authorize", "B4C")
+	forbidText(t, "runtime status authority leakage", handler+client,
+		`json:"source_id"`, `json:"configuration_digest"`, "raw_error")
 }
 
 func TestSambaADCompatibilityGovernance(t *testing.T) {

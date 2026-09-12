@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { buildCreateCommand, createPrivateProviderRepository, parseBindingState, parseCandidateList, parseCSRFCookie, validateBindingCandidates, validateCreateDraft, type CreateDraft } from "./api";
+import { buildCreateCommand, createPrivateProviderRepository, parseBindingState, parseCandidateList, parseCSRFCookie, parseRuntimeCapabilityStatus, validateBindingCandidates, validateCreateDraft, type CreateDraft } from "./api";
 import { createPreviewRepository, previewCandidates } from "./fixtures";
 
 const list = () => ({ schema_version: "1.0.0", candidates: [structuredClone(previewCandidates[0])] });
@@ -108,6 +108,34 @@ describe("private provider reader", () => {
     const state = await createPrivateProviderRepository("https://admin.example.test", fetcher).binding("ADMINISTRATION", "preview-organization", new AbortController().signal);
     expect(state.current.provider_id).toBe("local-managed");
     expect(fetcher).toHaveBeenCalledWith("https://admin.example.test/admin/api/identity-provider-binding?plane=ADMINISTRATION", expect.objectContaining({ method: "GET", credentials: "same-origin", redirect: "error" }));
+  });
+  it("accepts only minimized exact candidate-bound runtime status", async () => {
+    const candidate = structuredClone(previewCandidates[0]!);
+    const status = { schema_version: "1.0.0", organization_id: candidate.organization_id, provider_id: candidate.provider_id,
+      provider_version: candidate.version, access_plane: candidate.access_plane, identity_profile: candidate.configuration.identity_profile,
+      runtime_profile: "oidc-login-session-v1", availability: "AVAILABLE", checked_at: "2026-09-12T14:00:00Z",
+      observed_at: "2026-09-12T14:00:00Z", valid_until: "2026-09-12T14:01:00Z" };
+    expect(parseRuntimeCapabilityStatus(status, candidate).availability).toBe("AVAILABLE");
+    for (const mutate of [
+      (value: typeof status) => { value.organization_id = "other-org"; },
+      (value: typeof status) => { value.provider_version++; },
+      (value: typeof status) => { value.runtime_profile = "directory-login-session-v1"; },
+      (value: typeof status) => { value.valid_until = value.checked_at; },
+      (value: typeof status) => { Object.assign(value, { source_id: "must-not-cross-api" }); },
+    ]) { const value = structuredClone(status); mutate(value); expect(() => parseRuntimeCapabilityStatus(value, candidate)).toThrow(); }
+    const unavailable = { ...status, availability: "UNAVAILABLE" }; delete (unavailable as Partial<typeof status>).observed_at; delete (unavailable as Partial<typeof status>).valid_until;
+    expect(parseRuntimeCapabilityStatus(unavailable, candidate).availability).toBe("UNAVAILABLE");
+    expect(() => parseRuntimeCapabilityStatus({ ...unavailable, observed_at: status.observed_at }, candidate)).toThrow();
+  });
+  it("reads runtime status from its fixed private candidate path", async () => {
+    const candidate = structuredClone(previewCandidates[0]!);
+    const body = { schema_version: "1.0.0", organization_id: candidate.organization_id, provider_id: candidate.provider_id,
+      provider_version: candidate.version, access_plane: candidate.access_plane, identity_profile: candidate.configuration.identity_profile,
+      runtime_profile: "oidc-login-session-v1", availability: "UNAVAILABLE", checked_at: "2026-09-12T14:00:00Z" };
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json" } }));
+    const status = await createPrivateProviderRepository("https://admin.example.test", fetcher).runtimeStatus(candidate, new AbortController().signal);
+    expect(status.availability).toBe("UNAVAILABLE");
+    expect(fetcher).toHaveBeenCalledWith("https://admin.example.test/admin/api/identity-provider-runtime/corporate-oidc", expect.objectContaining({ method: "GET", credentials: "same-origin", redirect: "error" }));
   });
   it("never falls back to fixtures or accepts ordinary-user sessions", async () => {
     const session = await createPreviewRepository().getSession(new AbortController().signal);

@@ -2,6 +2,7 @@ package webbff
 
 import (
 	"context"
+	"crypto/tls"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -24,6 +25,16 @@ type providerReaderFixture struct{ candidate providermanagement.Candidate }
 type providerBindingReaderFixture struct {
 	state providermanagement.BindingState
 	err   error
+}
+
+type providerRuntimeStatusReaderFixture struct {
+	status providermanagement.RuntimeCapabilityStatus
+	err    error
+}
+
+func (fixture providerRuntimeStatusReaderFixture) ReadProviderRuntimeStatus(_ context.Context,
+	_ providermanagement.Authority, _ providermanagement.Candidate, _ time.Time) (providermanagement.RuntimeCapabilityStatus, error) {
+	return fixture.status, fixture.err
 }
 
 func (fixture providerBindingReaderFixture) Read(context.Context, providermanagement.Authority,
@@ -121,6 +132,81 @@ func TestPrivateProviderManagementReadHandler(t *testing.T) {
 	public.ServeHTTP(response, providerReadRequest(t, "/admin/api/identity-providers?plane=ADMINISTRATION"))
 	if response.Code != http.StatusNotFound {
 		t.Fatalf("public route status=%d", response.Code)
+	}
+}
+
+func TestPrivateProviderRuntimeCapabilityStatus(t *testing.T) {
+	now := time.Date(2026, 9, 12, 14, 0, 0, 0, time.UTC)
+	candidate := providerHandlerCandidate(t, now)
+	authority := providermanagement.Authority{Kind: providermanagement.AuthorityManagedLocal,
+		Principal: webaccess.GovernedPrincipal{OrganizationID: "org-001", Subject: "admin-subject",
+			Roles: []webaccess.Role{webaccess.RoleOrganizationAdministrator}, RevocationVersion: 1},
+		ActorAccountID: "admin-account", ExpectedCredentialVersion: 1, ExpectedLifecycleVersion: 1, RequestedAt: now}
+	binding := providermanagement.BindingState{SchemaVersion: providermanagement.BindingStateSchemaVersion,
+		OrganizationID: "org-001", Plane: identityprofile.PlaneAdministration, ObservedAt: now,
+		Current: providermanagement.ProviderReference{Source: providermanagement.RouteInstalledBaseline,
+			ProviderID: providermanagement.InstalledManagedLocalProviderID, ProviderVersion: 1,
+			IdentityProfile: identityprofile.IdentityLocalManaged}}
+	observed, expires := now, now.Add(time.Minute)
+	status := providermanagement.RuntimeCapabilityStatus{SchemaVersion: providermanagement.RuntimeStatusSchemaVersion,
+		OrganizationID: candidate.OrganizationID, ProviderID: candidate.ProviderID, ProviderVersion: candidate.Version,
+		Plane: candidate.Plane, IdentityProfile: candidate.Configuration.IdentityProfile,
+		RuntimeProfile: providermanagement.OIDCRuntimeProfile, Availability: providermanagement.RuntimeAvailable,
+		CheckedAt: now, ObservedAt: &observed, ValidUntil: &expires}
+	handler, err := NewProviderManagementHandlerWithBindingAndRuntime(ProviderManagementHandlerConfig{
+		SchemaVersion: ProviderManagementHandlerSchemaVersion, PrivateOrigin: "https://admin.example.test",
+		OrganizationID: "org-001", PrivateOnly: true, MaximumConcurrent: 2}, providerReadAuthorityFixture{authority},
+		providerReaderFixture{candidate}, providerBindingReaderFixture{state: binding},
+		providerRuntimeStatusReaderFixture{status: status}, func() time.Time { return now })
+	if err != nil {
+		t.Fatal(err)
+	}
+	mux, _ := NewPrivateProviderManagementMux(handler)
+	response := httptest.NewRecorder()
+	mux.ServeHTTP(response, providerReadRequest(t, "/admin/api/identity-provider-runtime/corporate-oidc"))
+	body := response.Body.String()
+	if response.Code != http.StatusOK || !strings.Contains(body, `"availability":"AVAILABLE"`) ||
+		!strings.Contains(body, `"provider_version":1`) || strings.Contains(body, "source") ||
+		strings.Contains(body, "digest") || strings.Contains(strings.ToLower(body), "credential") {
+		t.Fatalf("runtime status=%d body=%s", response.Code, body)
+	}
+
+	for name, path := range map[string]string{
+		"query":   "/admin/api/identity-provider-runtime/corporate-oidc?detail=true",
+		"missing": "/admin/api/identity-provider-runtime/not-present",
+		"invalid": "/admin/api/identity-provider-runtime/%20invalid",
+	} {
+		t.Run(name, func(t *testing.T) {
+			response := httptest.NewRecorder()
+			mux.ServeHTTP(response, providerReadRequest(t, path))
+			if response.Code == http.StatusOK {
+				t.Fatalf("unsafe runtime status accepted: %s", response.Body.String())
+			}
+		})
+	}
+
+	readOnly, _ := NewProviderManagementHandlerWithBinding(ProviderManagementHandlerConfig{
+		SchemaVersion: ProviderManagementHandlerSchemaVersion, PrivateOrigin: "https://admin.example.test",
+		OrganizationID: "org-001", PrivateOnly: true, MaximumConcurrent: 1}, providerReadAuthorityFixture{authority},
+		providerReaderFixture{candidate}, providerBindingReaderFixture{state: binding}, func() time.Time { return now })
+	readOnlyMux, _ := NewPrivateProviderManagementMux(readOnly)
+	response = httptest.NewRecorder()
+	readOnlyMux.ServeHTTP(response, providerReadRequest(t, "/admin/api/identity-provider-runtime/corporate-oidc"))
+	if response.Code != http.StatusNotFound {
+		t.Fatalf("runtime route registered without source: %d", response.Code)
+	}
+	missingSession := httptest.NewRequest(http.MethodGet, "https://admin.example.test/admin/api/identity-provider-runtime/corporate-oidc", nil)
+	missingSession.TLS = &tls.ConnectionState{}
+	response = httptest.NewRecorder()
+	mux.ServeHTTP(response, missingSession)
+	if response.Code != http.StatusUnauthorized {
+		t.Fatalf("runtime route accepted missing session: %d", response.Code)
+	}
+	public := http.NewServeMux()
+	response = httptest.NewRecorder()
+	public.ServeHTTP(response, providerReadRequest(t, "/admin/api/identity-provider-runtime/corporate-oidc"))
+	if response.Code != http.StatusNotFound {
+		t.Fatalf("public runtime route status=%d", response.Code)
 	}
 }
 

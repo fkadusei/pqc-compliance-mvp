@@ -40,7 +40,9 @@ export function ProviderAdminApp({ repository }: { readonly repository: Provider
       </>}
       {candidate !== undefined && <TestProviderButton key={`${plane}:${candidate.provider_id}:${candidate.version}`} candidate={candidate} repository={repository}
         onTested={(tested) => { setAnnouncement(`${tested.display_name} passed its one-time LDAP test and remains inactive.`); setRefresh((value) => value + 1); }} />}
-      {candidate !== undefined && ready !== null && <ProviderTransitionControls key={`${plane}:${candidate.provider_id}:${candidate.version}:${ready.binding.binding_version}`} candidate={candidate} binding={ready.binding} repository={repository}
+      {candidate !== undefined && ready !== null && <ProviderTransitionControls key={`${plane}:${candidate.provider_id}:${candidate.version}:${ready.binding.binding_version}`} candidate={candidate}
+        rollbackCandidate={ready.binding.rollback?.source === "EXTERNAL_CANDIDATE" ? ready.candidates.find((item) => item.provider_id === ready.binding.rollback?.provider_id) : undefined}
+        binding={ready.binding} repository={repository}
         onChanged={(changedPlane) => { setShowCreate(false); setSelected(null); if (changedPlane === "ADMINISTRATION") { setState({ phase: "error", denied: true }); setAnnouncement("Authentication configuration changed. Sign in through the active private provider before continuing."); } else { setAnnouncement("Provider configuration updated. Current state reloaded."); setRefresh((value) => value + 1); } }}
         onAccessLost={() => { setShowCreate(false); setSelected(null); setState({ phase: "error", denied: true }); setAnnouncement("Access changed while submitting. The operation may have completed. Sign in through the active provider and inspect current state."); }}
         onConflict={() => { setAnnouncement("The provider state or confirmation changed. Review the refreshed state before trying again."); setRefresh((value) => value + 1); }} />}

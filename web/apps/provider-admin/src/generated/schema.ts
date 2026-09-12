@@ -37,6 +37,23 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/admin/api/identity-provider-runtime/{provider_id}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /** @description Minimized informational deployment-runtime availability for the exact current provider candidate. This response cannot authorize activation or rollback. */
+        readonly get: operations["getIdentityProviderRuntimeStatus"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/admin/api/identity-providers/{provider_id}": {
         readonly parameters: {
             readonly query?: never;
@@ -90,6 +107,27 @@ export interface components {
             readonly binding_version: number;
             readonly current: components["schemas"]["ProviderReference"];
             readonly rollback?: components["schemas"]["RollbackState"];
+        };
+        readonly RuntimeCapabilityStatus: {
+            /** @constant */
+            readonly schema_version: "1.0.0";
+            readonly organization_id: string;
+            readonly provider_id: string;
+            readonly provider_version: number;
+            /** @enum {string} */
+            readonly access_plane: "ADMINISTRATION" | "USER";
+            /** @enum {string} */
+            readonly identity_profile: "oidc_v1" | "saml_brokered_v1" | "ldap_v1";
+            /** @enum {string} */
+            readonly runtime_profile: "oidc-login-session-v1" | "saml-brokered-login-session-v1" | "directory-login-session-v1";
+            /** @enum {string} */
+            readonly availability: "AVAILABLE" | "UNAVAILABLE";
+            /** Format: date-time */
+            readonly checked_at: string;
+            /** Format: date-time */
+            readonly observed_at?: string;
+            /** Format: date-time */
+            readonly valid_until?: string;
         };
         readonly Candidate: {
             /** @constant */
@@ -235,6 +273,56 @@ export interface operations {
             };
             /** @description Unauthenticated */
             readonly 401: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable or inconsistent state */
+            readonly 503: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    readonly getIdentityProviderRuntimeStatus: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly provider_id: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Exact candidate-bound runtime availability */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["RuntimeCapabilityStatus"];
+                };
+            };
+            /** @description Invalid request */
+            readonly 400: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthenticated */
+            readonly 401: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            readonly 404: {
                 headers: {
                     readonly [name: string]: unknown;
                 };

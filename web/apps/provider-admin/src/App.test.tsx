@@ -10,7 +10,8 @@ it("clears administrator metadata after an administration-plane change without a
   const execute = vi.fn().mockResolvedValue(undefined);
   render(<ProviderAdminApp repository={{ ...fixture, mode: "same-origin", getSession, prepareTransition: vi.fn().mockResolvedValue({ expiresAt: new Date(Date.now() + 300000).toISOString(), execute, cancel: vi.fn() }) }} />);
   fireEvent.click(await screen.findByRole("button", { name: /Corporate identity/ }));
-  fireEvent.click(screen.getByRole("button", { name: "Review enablement" }));
+  const review = screen.getByRole("button", { name: "Review enablement" });
+  await waitFor(() => expect(review).toBeEnabled()); fireEvent.click(review);
   fireEvent.click(await screen.findByRole("button", { name: "Confirm enable provider" }));
   await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Sign-in or access required"));
   expect(screen.queryByText("https://identity.example.test")).not.toBeInTheDocument();
@@ -22,6 +23,7 @@ it("labels synthetic data, inspects safe metadata and separates access planes", 
   render(<ProviderAdminApp repository={createPreviewRepository()} />);
   expect(screen.getByText(/Synthetic preview/)).toBeInTheDocument();
   fireEvent.click(await screen.findByRole("button", { name: /Corporate identity/ }));
+  expect(await screen.findByText(/Deployment runtime: Available/i)).toBeInTheDocument();
   expect(screen.getByText("https://identity.example.test")).toBeInTheDocument();
   expect(screen.queryByRole("link", { name: /identity.example/ })).not.toBeInTheDocument();
   expect(screen.getByText("Additional provider changes are next")).toBeInTheDocument();
@@ -141,5 +143,5 @@ it("runs the synthetic LDAP test through a password-only authentication form", a
   fireEvent.click(await screen.findByRole("button", { name: /Corporate LDAP/ }));
   expect(screen.getByRole("button", { name: /Corporate LDAP/ })).toHaveTextContent("TESTED");
   expect(screen.getByRole("button", { name: "Review enablement" })).toBeDisabled();
-  expect(screen.getByText(/LDAP activation remains unavailable/i)).toBeInTheDocument();
+  expect(await screen.findByText(/exact provider version cannot be enabled/i)).toBeInTheDocument();
 });

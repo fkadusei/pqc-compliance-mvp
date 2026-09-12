@@ -187,7 +187,7 @@ func TestPostgresProviderFullBrowserFlow(t *testing.T) {
 	config := webbff.ProviderManagementHandlerConfig{SchemaVersion: "1.0.0", PrivateOrigin: web.URL, OrganizationID: org, PrivateOnly: true, MaximumConcurrent: 4}
 	reader, _ := providermanagement.NewService(store, unavailableTestProducer{})
 	binding, _ := providermanagement.NewBindingStateService(store)
-	readHandler, err := webbff.NewProviderManagementHandlerWithBinding(config, store, reader, binding, now)
+	readHandler, err := webbff.NewProviderManagementHandlerWithBindingAndRuntime(config, store, reader, binding, store, now)
 	if err != nil {
 		t.Fatal(err)
 	}

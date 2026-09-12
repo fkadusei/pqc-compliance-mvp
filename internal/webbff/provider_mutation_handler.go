@@ -60,6 +60,9 @@ func NewPrivateProviderAPIMux(read *ProviderManagementHandler, mutations *Provid
 	}
 	mux.Handle("/admin/api/identity-providers", read)
 	mux.Handle("/admin/api/identity-providers/", read)
+	if read.runtime != nil {
+		mux.Handle("/admin/api/identity-provider-runtime/", read)
+	}
 	if read.binding != nil {
 		mux.Handle("/admin/api/identity-provider-binding", read)
 	}
