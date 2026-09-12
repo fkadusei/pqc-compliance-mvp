@@ -57,8 +57,8 @@ Do not begin live qualification until all applicable items are recorded:
 | GitHub App, repository and webhook | [GitHub live qualification](qualification/GITHUB_LIVE_QUALIFICATION.md) | Exact token, governed collector and full evaluation worker scan/acceptance pass; ADR 0095 selects secret-free as built/default and reserves encrypted recovery; released mTLS, webhook, rotation, egress and operations remain |
 | Kubernetes and OpenShift | [Platform qualification](qualification/KUBERNETES_OPENSHIFT_QUALIFICATION.md) | Helm/release/local admission built; production platform evidence pending |
 | PostgreSQL HA and recovery | [PostgreSQL qualification](qualification/POSTGRES_HA_QUALIFICATION.md) | Single-node stop/start locally qualified; HA evidence pending |
-| OIDC and SAML | [Identity qualification](qualification/OIDC_SAML_QUALIFICATION.md) | Durable lifecycle/private workflow and universal runtime gate built/local; approved production sources, identity/custody/gateway/HA implementation and live evidence pending |
-| LDAP and Active Directory | [LDAP/AD qualification](qualification/LDAP_ACTIVE_DIRECTORY.md) | macOS/OpenLDAP/Samba/Windows AD/live ladder documented; no LDAP adapter or directory environment is built |
+| OIDC and SAML | [Identity qualification](qualification/OIDC_SAML_QUALIFICATION.md) | Durable lifecycle/private workflow, universal runtime gate and non-authoritative private status built/local; approved production sources, identity/custody/gateway/HA implementation and live evidence pending |
+| LDAP and Active Directory | [LDAP/AD qualification](qualification/LDAP_ACTIVE_DIRECTORY.md) | Generic OpenLDAP plus Samba AD-shaped compatibility are locally qualified; private runtime status is built. AD channel binding, Windows/customer environments and production qualification remain absent |
 | Workload PKI/SPIFFE | [Workload PKI qualification](qualification/WORKLOAD_PKI_QUALIFICATION.md) and [operations](WORKLOAD_IDENTITY_OPERATIONS.md) | Local CSI/renewal/revocation evidence retained; approved issuer pending |
 | Release and admission | [Release resources](../deploy/release/README.md) and [Helm packaging](../deploy/helm/README.md) | Exact `v0.40.0` worker/broker pair independently verified, locally admitted and locally executed under ADR 0100 evaluation controls; production runtime/storage/custody/egress and independent approval pending |
 | Air-gapped deployment | [Air-gapped qualification](qualification/AIR_GAPPED_QUALIFICATION.md) | Runbook prepared; mirror/offline trust evidence pending |
@@ -90,6 +90,7 @@ Add `make postgres-migrate` and `make postgres-test` against a disposable databa
 3. Prove default-deny ingress/egress and exact DNS/provider endpoints.
 4. Prove plaintext, ambient proxy, redirects, wildcard authority and credential fallback are denied.
 5. Correlate every expected denial with fixed application telemetry and provider audit identifiers.
+6. For external identity providers, prove private runtime status matches the exact candidate version while unavailable/malformed status disables UI actions; then prove transition execution independently rechecks authority after the displayed status becomes stale.
 
 ### Phase 2: Execute positive provider paths
 

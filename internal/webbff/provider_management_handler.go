@@ -32,6 +32,10 @@ type ProviderBindingReader interface {
 	Read(context.Context, providermanagement.Authority, identityprofile.AccessPlane) (providermanagement.BindingState, error)
 }
 
+type ProviderRuntimeStatusReader interface {
+	ReadProviderRuntimeStatus(context.Context, providermanagement.Authority, providermanagement.Candidate, time.Time) (providermanagement.RuntimeCapabilityStatus, error)
+}
+
 type ProviderManagementHandlerConfig struct {
 	SchemaVersion     string
 	PrivateOrigin     string
@@ -45,13 +49,14 @@ type ProviderManagementHandler struct {
 	authority ProviderReadAuthority
 	reader    ProviderReader
 	binding   ProviderBindingReader
+	runtime   ProviderRuntimeStatusReader
 	now       func() time.Time
 	slots     chan struct{}
 }
 
 func NewProviderManagementHandler(config ProviderManagementHandlerConfig, authority ProviderReadAuthority,
 	reader ProviderReader, now func() time.Time) (*ProviderManagementHandler, error) {
-	return newProviderManagementHandler(config, authority, reader, nil, now)
+	return newProviderManagementHandler(config, authority, reader, nil, nil, now)
 }
 
 func NewProviderManagementHandlerWithBinding(config ProviderManagementHandlerConfig, authority ProviderReadAuthority,
@@ -59,11 +64,21 @@ func NewProviderManagementHandlerWithBinding(config ProviderManagementHandlerCon
 	if binding == nil {
 		return nil, webaccess.ErrInvalidContract
 	}
-	return newProviderManagementHandler(config, authority, reader, binding, now)
+	return newProviderManagementHandler(config, authority, reader, binding, nil, now)
+}
+
+func NewProviderManagementHandlerWithBindingAndRuntime(config ProviderManagementHandlerConfig, authority ProviderReadAuthority,
+	reader ProviderReader, binding ProviderBindingReader, runtime ProviderRuntimeStatusReader,
+	now func() time.Time) (*ProviderManagementHandler, error) {
+	if binding == nil || runtime == nil {
+		return nil, webaccess.ErrInvalidContract
+	}
+	return newProviderManagementHandler(config, authority, reader, binding, runtime, now)
 }
 
 func newProviderManagementHandler(config ProviderManagementHandlerConfig, authority ProviderReadAuthority,
-	reader ProviderReader, binding ProviderBindingReader, now func() time.Time) (*ProviderManagementHandler, error) {
+	reader ProviderReader, binding ProviderBindingReader, runtime ProviderRuntimeStatusReader,
+	now func() time.Time) (*ProviderManagementHandler, error) {
 	origin, err := url.Parse(config.PrivateOrigin)
 	if err != nil || config.SchemaVersion != ProviderManagementHandlerSchemaVersion || origin.Scheme != "https" ||
 		origin.Host == "" || origin.User != nil || origin.Path != "" || origin.RawQuery != "" || origin.Fragment != "" ||
@@ -71,7 +86,7 @@ func newProviderManagementHandler(config ProviderManagementHandlerConfig, author
 		config.MaximumConcurrent < 1 || config.MaximumConcurrent > 16 || authority == nil || reader == nil || now == nil {
 		return nil, webaccess.ErrInvalidContract
 	}
-	return &ProviderManagementHandler{config: config, authority: authority, reader: reader, binding: binding, now: now,
+	return &ProviderManagementHandler{config: config, authority: authority, reader: reader, binding: binding, runtime: runtime, now: now,
 		slots: make(chan struct{}, config.MaximumConcurrent)}, nil
 }
 
@@ -120,6 +135,11 @@ func (handler *ProviderManagementHandler) ServeHTTP(writer http.ResponseWriter, 
 		handler.bindingState(writer, request, authority)
 		return
 	}
+	const runtimePrefix = "/admin/api/identity-provider-runtime/"
+	if strings.HasPrefix(request.URL.Path, runtimePrefix) {
+		handler.runtimeStatus(writer, request, authority, strings.TrimPrefix(request.URL.Path, runtimePrefix))
+		return
+	}
 	const prefix = "/admin/api/identity-providers/"
 	if !strings.HasPrefix(request.URL.Path, prefix) {
 		writeError(writer, http.StatusNotFound, "not_found")
@@ -136,6 +156,30 @@ func (handler *ProviderManagementHandler) ServeHTTP(writer http.ResponseWriter, 
 		return
 	}
 	writeProviderJSON(writer, http.StatusOK, candidate)
+}
+
+func (handler *ProviderManagementHandler) runtimeStatus(writer http.ResponseWriter, request *http.Request,
+	authority providermanagement.Authority, providerID string) {
+	if handler.runtime == nil {
+		writeError(writer, http.StatusNotFound, "not_found")
+		return
+	}
+	if request.URL.RawQuery != "" || !providerReadID.MatchString(providerID) {
+		writeError(writer, http.StatusBadRequest, "invalid_request")
+		return
+	}
+	candidate, err := handler.reader.Get(request.Context(), authority, providerID)
+	if err != nil || providermanagement.ValidateCandidate(candidate) != nil ||
+		candidate.OrganizationID != handler.config.OrganizationID || candidate.ProviderID != providerID {
+		writeError(writer, http.StatusNotFound, "not_found")
+		return
+	}
+	status, err := handler.runtime.ReadProviderRuntimeStatus(request.Context(), authority, candidate, authority.RequestedAt)
+	if err != nil || providermanagement.ValidateRuntimeCapabilityStatusForCandidate(status, candidate, authority.RequestedAt) != nil {
+		writeError(writer, http.StatusServiceUnavailable, "provider_management_unavailable")
+		return
+	}
+	writeProviderJSON(writer, http.StatusOK, status)
 }
 
 func (handler *ProviderManagementHandler) bindingState(writer http.ResponseWriter, request *http.Request,
@@ -238,6 +282,9 @@ func NewPrivateProviderManagementMux(handler *ProviderManagementHandler) (http.H
 	mux := http.NewServeMux()
 	mux.Handle("/admin/api/identity-providers", handler)
 	mux.Handle("/admin/api/identity-providers/", handler)
+	if handler.runtime != nil {
+		mux.Handle("/admin/api/identity-provider-runtime/", handler)
+	}
 	if handler.binding != nil {
 		mux.Handle("/admin/api/identity-provider-binding", handler)
 	}

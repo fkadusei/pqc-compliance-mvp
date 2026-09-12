@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { ActionButton } from "@pqcscan/ui";
-import { ProviderAPIError, type BindingState, type Candidate, type Plane, type PreparedTransition, type ProviderRepository, type TransitionAction } from "./api";
+import { ProviderAPIError, type BindingState, type Candidate, type Plane, type PreparedTransition, type ProviderRepository, type RuntimeCapabilityStatus, type TransitionAction } from "./api";
 import styles from "./App.module.css";
 
-export function ProviderTransitionControls({ candidate, binding, repository, onChanged, onAccessLost, onConflict }: {
+export function ProviderTransitionControls({ candidate, rollbackCandidate, binding, repository, onChanged, onAccessLost, onConflict }: {
   readonly candidate: Candidate; readonly binding: BindingState; readonly repository: ProviderRepository;
+  readonly rollbackCandidate?: Candidate | undefined;
   readonly onChanged: (plane: Plane) => void; readonly onAccessLost: () => void; readonly onConflict: () => void;
 }) {
   const [action, setAction] = useState<TransitionAction | null>(null);
@@ -12,12 +13,24 @@ export function ProviderTransitionControls({ candidate, binding, repository, onC
   const pending = useRef<PreparedTransition | null>(null);
   const request = useRef<AbortController | null>(null);
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
+  const [runtime, setRuntime] = useState<{ readonly candidate: RuntimeCapabilityStatus; readonly rollback?: RuntimeCapabilityStatus } | "loading" | "error">("loading");
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1000); return () => { clearInterval(timer); request.current?.abort(); pending.current?.cancel(); }; }, []);
+  useEffect(() => {
+    const controller = new AbortController(); setRuntime("loading");
+    void (async () => { try {
+      const [current, previous] = await Promise.all([repository.runtimeStatus(candidate, controller.signal),
+        rollbackCandidate === undefined ? Promise.resolve(undefined) : repository.runtimeStatus(rollbackCandidate, controller.signal)]);
+      if (!controller.signal.aborted) setRuntime({ candidate: current, ...(previous === undefined ? {} : { rollback: previous }) });
+    } catch { if (!controller.signal.aborted) setRuntime("error"); } })();
+    return () => controller.abort();
+  }, [candidate, rollbackCandidate, repository]);
   const enabled = repository.prepareTransition !== undefined;
-  const activationAvailable = candidate.configuration.identity_profile !== "ldap_v1";
+  const activationAvailable = typeof runtime === "object" && runtime.candidate.availability === "AVAILABLE";
+  const rollbackRuntimeAvailable = typeof runtime === "object" && (binding.rollback?.source === "INSTALLED_MANAGED_LOCAL" ||
+    runtime.rollback?.availability === "AVAILABLE");
   const canEnable = activationAvailable && candidate.state === "TESTED" && candidate.latest_test_id !== undefined && binding.current.provider_id !== candidate.provider_id;
-  const canRollback = candidate.state === "ACTIVE" && binding.current.provider_id === candidate.provider_id && binding.rollback?.eligible === true && Date.parse(binding.rollback.expires_at) > now;
+  const canRollback = rollbackRuntimeAvailable && candidate.state === "ACTIVE" && binding.current.provider_id === candidate.provider_id && binding.rollback?.eligible === true && Date.parse(binding.rollback.expires_at) > now;
   const expired = prepared !== null && Date.parse(prepared.expiresAt) <= now;
   function discard() { pending.current?.cancel(); pending.current = null; setPrepared(null); setAction(null); setError(""); }
   async function review(nextAction: TransitionAction) {
@@ -48,7 +61,10 @@ export function ProviderTransitionControls({ candidate, binding, repository, onC
   return <section className={styles.next} aria-label="Provider activation and rollback">
     <h2>Provider activation and rollback</h2>
     <p>Changes apply to the {candidate.access_plane === "ADMINISTRATION" ? "administration portal" : "user dashboard"}. Existing sessions for the replaced provider will be revoked.</p>
-    {!activationAvailable && <p>LDAP activation remains unavailable until approved runtime sources, separate listeners and capability status are connected.</p>}
+    {runtime === "loading" && <p role="status">Checking the exact deployment runtime for this provider version…</p>}
+    {runtime === "error" && <p role="alert">Deployment runtime status could not be verified. Activation remains blocked.</p>}
+    {typeof runtime === "object" && <p><strong>Deployment runtime: {runtime.candidate.availability === "AVAILABLE" ? "Available" : "Unavailable"}.</strong> {runtime.candidate.availability === "AVAILABLE" ? `Verified for ${runtime.candidate.runtime_profile} until ${runtime.candidate.valid_until}.` : "The exact provider version cannot be enabled until its login and session runtime is deployed."}</p>}
+    {binding.rollback?.source === "EXTERNAL_CANDIDATE" && typeof runtime === "object" && <p><strong>Rollback target runtime: {runtime.rollback?.availability === "AVAILABLE" ? "Available" : "Unavailable"}.</strong> An external rollback remains blocked unless the exact previous provider runtime is available.</p>}
     {!enabled && <p>This synthetic preview does not change authentication configuration.</p>}
     {error !== "" && <p role="alert">{error}</p>}
     {prepared === null ? <div className={styles.formActions}>

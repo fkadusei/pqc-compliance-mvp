@@ -4,7 +4,7 @@ ADR 0178 adds the evaluation [Test Provider API](openapi/provider-test.openapi.j
 
 ## Capability and audience
 
-B3D2 provides a guarded Go API/workflow for administrators, developers and operators. It is locally exercised using real TLS and PostgreSQL with evaluation-only group, custody, policy and test-ceremony sources. ADR 0190 additionally requires exact fresh deployment runtime authority before enabling OIDC, SAML-brokered or LDAP and before restoring an external provider. It opens no production listener. B3D3 supplies the screens; B4B status plus later production source/listener qualification remain.
+B3D2 provides a guarded Go API/workflow for administrators, developers and operators. It is locally exercised using real TLS and PostgreSQL with evaluation-only group, custody, policy and test-ceremony sources. ADR 0190 requires exact fresh deployment runtime authority before enabling OIDC, SAML-brokered or LDAP and before restoring an external provider. ADR 0191 adds a minimized private status read, but the transition never trusts it and checks again. It opens no production listener. Production source/listener qualification remains B4C-E.
 
 ## What an administrator will do
 

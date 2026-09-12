@@ -9,12 +9,14 @@
 **B3D2 persistence:** ADR 0172 repairs migration-065 upgrades; ADR 0173 and migrations 066/067 add forced-RLS confirmations and bounded immutable result receipts. Confirmation consumption and domain mutation commit together. A revoked session cannot retrieve a browser receipt.
 **Source version:** `0.100.0`
 **Implementation baseline:** deterministic scanning/policy, enforced cryptographic-use inventory and source gate, authenticated discovery lifecycle, governed webhook-secret activation/revocation plus concrete Vault KV v2 custody, imported-key AWS KMS GitHub App signer contract, signed image admission, exact enrollment projection, normal mTLS traffic, live CSI renewal, locally qualified API/broker client-certificate revocation, API/PostgreSQL outage recovery, collector-broker process recovery, two-replica rolling identity replacement, and authorized evaluation signer recovery
-**Current development edge:** `PQC-043C2B4A` is built/local: every OIDC, SAML-brokered or LDAP activation and external restoration now requires exact fresh deployment-owned runtime capability (ADR 0190)
-**Immediate next slice:** `PQC-043C2B4B` — expose minimized authenticated runtime-capability availability to the private admin API/UI without turning status into activation authority
+**Current development edge:** `PQC-043C2B4B` is built/local: the private provider API/UI exposes only exact candidate-bound runtime availability while activation independently re-resolves deployment authority (ADR 0191)
+**Immediate next slice:** `PQC-043C2B4C` — replace evaluation browser-governance and provider-test sources with approved production contracts and bounded operational policy
 
 This file is the canonical plain-language status summary. See [Project charter](PROJECT_CHARTER.md), [Current Architecture V140](CURRENT_ARCHITECTURE_V140.html), [Manual Production Recovery](MANUAL_PRODUCTION_RECOVERY.md), [Production Identity and Privileged Access](PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md), [Administration Architecture](ADMINISTRATION_ARCHITECTURE.md), [Administration UX Task Catalog](ADMIN_UX_TASK_CATALOG.md), [Local Identity Operations](LOCAL_IDENTITY_OPERATIONS.md), [Detailed Frontend Architecture](PQCSCAN_FRONTEND_ARCHITECTURE.html), [Cryptographic agility](CRYPTO_AGILITY.md), and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html). V3 through V139 remain historical snapshots.
 
 ## Built and tested
+
+- ADR 0191 adds a session-authenticated private runtime-status route and strict React projection for OIDC, SAML-brokered and LDAP candidates. PostgreSQL repeats current administrator authorization, reloads the exact forced-RLS candidate and consults only deployment-owned authority. Missing/failing/stale authority becomes the same minimized `UNAVAILABLE`; available output contains safe identity/profile/version/time fields only. The UI blocks enablement and external rollback without availability, while the transition independently re-resolves schema-1.1 capability. This is built/local with evaluation metadata, not a production source/listener or live-provider qualification.
 
 - ADR 0190 advances deployment runtime capability to internal schema 1.1 and exact `oidc-login-session-v1`, `saml-brokered-login-session-v1` or `directory-login-session-v1` mapping. PostgreSQL now rejects every external activation when default construction has no source or when authority is legacy, stale, substituted or cross-profile; explicit external rollback also verifies the exact prior runtime before changing state. Resolution is bounded to five seconds, exact replay does not re-resolve, safe audit retains source/profile/time only, and disposable tests cover managed-local→OIDC, OIDC→SAML and SAML→OIDC restoration. The source is an evaluation fixture: no production status/source/listener/session issuer or live provider is claimed.
 
@@ -197,15 +199,15 @@ Numbered `CURRENT_ARCHITECTURE_V*.html` snapshots are frozen at the user's reque
 
 ## Active architecture gap
 
-Continuous discovery and the evaluation OIDC/BFF dashboard remain locally qualified. Managed-local installation/bootstrap is distinct from optional later providers. Provider lifecycle persistence, transitions, route resolution, guarded private mutations and baseline administration UI are built/local with evaluation sources. Every external cutover now requires exact deployment runtime capability, including OIDC/SAML and external rollback, so tested-but-undeployed providers cannot become active. Direct LDAP retains its locally qualified contract/wire/session and Samba compatibility boundaries. Production sources, packaged listeners and capability-status UI are absent, so default construction and the React LDAP control remain closed. Windows/customer qualification, automation, metadata rollover, live qualification and emergency access remain open.
+Continuous discovery and the evaluation OIDC/BFF dashboard remain locally qualified. Managed-local installation/bootstrap is distinct from optional later providers. Provider lifecycle persistence, transitions, route resolution, guarded private mutations and baseline administration UI are built/local with evaluation sources. Every external cutover requires exact deployment runtime capability, including external rollback; the private UI now displays only minimized exact availability and cannot authorize it. Direct LDAP retains its locally qualified contract/wire/session and Samba compatibility boundaries. Production governance/test sources and packaged listeners are absent. Windows/customer qualification, automation, metadata rollover, live qualification and emergency access remain open.
 
 The cryptographic context gap is also explicit: findings, policy decisions, ownership and asset relationships exist in separate authoritative domains, but no deterministic generalized graph currently joins algorithms, cryptographic uses, code locations, opaque key references, public certificates/stores, services, owners and policy citations. `PQC-053` owns that work without granting graph or AI authority.
 
 ## Next three development slices
 
-1. `PQC-043C2B4B`: private runtime-capability availability API/UI, informational only.
-2. `PQC-043C2B4C`: approved administrator grant, browser session custody, organization policy/approval and provider-test sources.
-3. `PQC-043C2B4D`: separated public/private listeners plus production session/token/intent custody; live qualification remains B4E.
+1. `PQC-043C2B4C`: approved administrator grant, browser session custody, organization policy/approval and provider-test sources.
+2. `PQC-043C2B4D`: separated public/private listeners plus production session/token/intent custody.
+3. `PQC-043C2B4E`: rollover/logout/revocation, outage/HA/load/recovery and retained live-provider qualification.
 
 Production-worker qualification continues as a separate evidence track and does not block cloud-free dispatcher development.
 

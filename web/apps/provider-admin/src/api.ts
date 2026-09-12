@@ -4,6 +4,7 @@ import type { components as mutationComponents } from "./generated/mutations";
 
 export type Candidate = components["schemas"]["Candidate"];
 export type BindingState = components["schemas"]["BindingState"];
+export type RuntimeCapabilityStatus = components["schemas"]["RuntimeCapabilityStatus"];
 export type Plane = Candidate["access_plane"];
 export type CreateCommand = mutationComponents["schemas"]["Create"];
 export type CreateDraft = Omit<CreateCommand, "schema_version" | "request_id">;
@@ -24,6 +25,7 @@ export interface ProviderRepository {
   getSession(signal: AbortSignal): Promise<BrowserSession>;
   list(plane: Plane, organization: string, signal: AbortSignal): Promise<readonly Candidate[]>;
   binding(plane: Plane, organization: string, signal: AbortSignal): Promise<BindingState>;
+  runtimeStatus(candidate: Candidate, signal: AbortSignal): Promise<RuntimeCapabilityStatus>;
   prepareCreate(draft: CreateDraft, organization: string, signal: AbortSignal): Promise<PreparedCreate>;
   startTest?(candidate: Candidate, signal: AbortSignal): Promise<string>;
   testDirectory?(candidate: Candidate, login: string, password: string, signal: AbortSignal): Promise<Candidate>;
@@ -168,6 +170,21 @@ export function validateBindingCandidates(binding: BindingState, candidates: rea
     const previous = candidates.find((candidate) => candidate.provider_id === binding.rollback?.provider_id);
     if (previous === undefined || previous.state !== "DISABLED" || previous.version !== binding.rollback.provider_version) throw new ProviderAPIError(503);
   }
+}
+
+export function parseRuntimeCapabilityStatus(input: unknown, candidate: Candidate): RuntimeCapabilityStatus {
+  const value = object(input, ["schema_version", "organization_id", "provider_id", "provider_version", "access_plane", "identity_profile", "runtime_profile", "availability", "checked_at"], ["observed_at", "valid_until"]);
+  const expectedRuntime = candidate.configuration.identity_profile === "oidc_v1" ? "oidc-login-session-v1" :
+    candidate.configuration.identity_profile === "saml_brokered_v1" ? "saml-brokered-login-session-v1" : "directory-login-session-v1";
+  if (value.schema_version !== "1.0.0" || value.organization_id !== candidate.organization_id ||
+    value.provider_id !== candidate.provider_id || value.provider_version !== candidate.version ||
+    value.access_plane !== candidate.access_plane || value.identity_profile !== candidate.configuration.identity_profile ||
+    value.runtime_profile !== expectedRuntime || !oneOf(value.availability, ["AVAILABLE", "UNAVAILABLE"]) || !date(value.checked_at)) throw new ProviderAPIError(503);
+  if (value.availability === "UNAVAILABLE") {
+    if (value.observed_at !== undefined || value.valid_until !== undefined) throw new ProviderAPIError(503);
+  } else if (!date(value.observed_at) || !date(value.valid_until) || Date.parse(value.observed_at) > Date.parse(value.checked_at) ||
+    Date.parse(value.valid_until) <= Date.parse(value.checked_at) || Date.parse(value.valid_until) - Date.parse(value.observed_at) > 300_000) throw new ProviderAPIError(503);
+  return value as unknown as RuntimeCapabilityStatus;
 }
 export function parseCSRFCookie(cookieHeader: string): string {
   const matches = cookieHeader.split(";").map((part) => part.trim()).filter((part) => part.startsWith("__Host-pqcscan-csrf=")).map((part) => part.slice("__Host-pqcscan-csrf=".length));
@@ -321,6 +338,7 @@ export function createPrivateProviderRepository(origin = globalThis.location.ori
     async getSession(signal) { const session = parseBrowserSession(await exchange("/auth/session", signal)); if (session.roles.length !== 1 || session.roles[0] !== "organization-admin") throw new ProviderAPIError(403); return session; },
     async list(plane, organization, signal) { if (!id(organization) || !["ADMINISTRATION", "USER"].includes(plane)) throw new ProviderAPIError(503); return parseCandidateList(await exchange(`/admin/api/identity-providers?plane=${plane}`, signal), organization, plane); },
     async binding(plane, organization, signal) { if (!id(organization) || !["ADMINISTRATION", "USER"].includes(plane)) throw new ProviderAPIError(503); return parseBindingState(await exchange(`/admin/api/identity-provider-binding?plane=${plane}`, signal), organization, plane); },
+    async runtimeStatus(input, signal) { const candidate = parseCandidate(structuredClone(input), input.organization_id, input.access_plane); return parseRuntimeCapabilityStatus(await exchange(`/admin/api/identity-provider-runtime/${candidate.provider_id}`, signal), candidate); },
     async prepareCreate(input, organization, signal) {
       if (!id(organization)) throw new ProviderAPIError(403);
       const command = buildCreateCommand(input);

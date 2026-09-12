@@ -8,6 +8,7 @@ test("private preview is explicit, accessible, inert and responsive", async ({ p
   await expect(page.getByRole("region", { name: "Current authentication binding" })).toContainText("Managed local");
   await expect(page.getByRole("region", { name: "Current authentication binding" })).toContainText("binding version 0");
   await page.getByRole("button", { name: /Corporate identity/ }).click();
+  await expect(page.getByText(/Deployment runtime: Available/)).toBeVisible();
   await expect(page.getByText("https://identity.example.test")).toBeVisible();
   await expect(page.getByRole("link", { name: /identity.example/ })).toHaveCount(0);
   await expect(page.getByText("Additional provider changes are next")).toBeVisible();
@@ -50,6 +51,7 @@ test("private preview is explicit, accessible, inert and responsive", async ({ p
   await page.getByRole("button", { name: "Create inactive candidate" }).click();
   await expect(page.getByRole("button", { name: /Browser preview LDAP/ })).toContainText("DRAFT");
   await page.getByRole("button", { name: /Browser preview LDAP/ }).click();
+  await expect(page.getByText(/Deployment runtime: Unavailable/)).toBeVisible();
   await page.getByLabel("Directory username").fill("alice");
   await page.getByLabel("Directory password").fill("synthetic-browser-only-password");
   await page.getByRole("button", { name: "Test LDAP connection" }).click();

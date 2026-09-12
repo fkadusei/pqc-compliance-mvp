@@ -31,6 +31,14 @@ export function createPreviewRepository(): ProviderRepository {
   let candidates = structuredClone(previewCandidates);
   return { mode: "fixture", async getSession() { return { authenticated: true, organization_id: "preview-organization", subject: "preview-person", roles: ["organization-admin"], strength: "AAL1", expires_at: new Date(Date.now() + 900_000).toISOString() }; },
     async list(plane) { return structuredClone(candidates.filter((candidate) => candidate.access_plane === plane)); }, async binding(plane) { return structuredClone(previewBindings[plane]); },
+    async runtimeStatus(candidate) {
+      const checked = new Date(), available = candidate.configuration.identity_profile === "oidc_v1";
+      const runtime = candidate.configuration.identity_profile === "oidc_v1" ? "oidc-login-session-v1" : candidate.configuration.identity_profile === "saml_brokered_v1" ? "saml-brokered-login-session-v1" : "directory-login-session-v1";
+      return { schema_version: "1.0.0", organization_id: candidate.organization_id, provider_id: candidate.provider_id,
+        provider_version: candidate.version, access_plane: candidate.access_plane, identity_profile: candidate.configuration.identity_profile,
+        runtime_profile: runtime, availability: available ? "AVAILABLE" : "UNAVAILABLE", checked_at: checked.toISOString(),
+        ...(available ? { observed_at: checked.toISOString(), valid_until: new Date(checked.getTime() + 60_000).toISOString() } : {}) };
+    },
     async testDirectory(candidate, login, password) {
       if (candidate.configuration.identity_profile !== "ldap_v1" || login === "" || password === "") throw new ProviderAPIError(400);
       const current = candidates.find((value) => value.provider_id === candidate.provider_id);

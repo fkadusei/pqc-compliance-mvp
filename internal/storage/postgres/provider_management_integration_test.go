@@ -89,6 +89,22 @@ func TestPostgresIdentityProviderManagementPersistence(t *testing.T) {
 	if err != nil || created.Replayed || created.Candidate.State != providermanagement.StateDraft {
 		t.Fatalf("created=%+v error=%v", created, err)
 	}
+	runtimeStatus, err := store.ReadProviderRuntimeStatus(ctx, authority, created.Candidate, authority.RequestedAt)
+	if err != nil || runtimeStatus.Availability != providermanagement.RuntimeAvailable ||
+		providermanagement.ValidateRuntimeCapabilityStatusForCandidate(runtimeStatus, created.Candidate, authority.RequestedAt) != nil {
+		t.Fatalf("runtime status=%+v error=%v", runtimeStatus, err)
+	}
+	withoutRuntime, _ := New(appDB)
+	unavailableStatus, err := withoutRuntime.ReadProviderRuntimeStatus(ctx, authority, created.Candidate, authority.RequestedAt)
+	if err != nil || unavailableStatus.Availability != providermanagement.RuntimeUnavailable ||
+		unavailableStatus.ObservedAt != nil || unavailableStatus.ValidUntil != nil {
+		t.Fatalf("unavailable runtime status=%+v error=%v", unavailableStatus, err)
+	}
+	substitutedCandidate := created.Candidate
+	substitutedCandidate.Version++
+	if _, err := store.ReadProviderRuntimeStatus(ctx, authority, substitutedCandidate, authority.RequestedAt); !errors.Is(err, providermanagement.ErrConflict) {
+		t.Fatalf("substituted runtime status candidate error=%v", err)
+	}
 	replayAuthority := providerManagementAuthority(administrator, authority.RequestedAt.Add(time.Second))
 	replay, err := service.Create(ctx, replayAuthority, create)
 	if err != nil || !replay.Replayed || replay.Candidate.ProviderID != created.Candidate.ProviderID ||
@@ -254,10 +270,11 @@ func TestPostgresIdentityProviderManagementPersistence(t *testing.T) {
 	if _, err := service.List(ctx, wrongExternalAuthority, identityprofile.PlaneAdministration); !errors.Is(err, providermanagement.ErrForbidden) {
 		t.Fatalf("substituted external authority error=%v", err)
 	}
+	callsBeforeEnableReplay := runtimeCapabilities.callCount()
 	if replay, err := service.Enable(ctx, providerManagementAuthority(administrator, enableTime.Add(time.Second)), enableRequest); err != nil || !replay.Replayed {
 		t.Fatalf("enable replay=%+v error=%v", replay, err)
 	}
-	if runtimeCapabilities.callCount() != 1 {
+	if runtimeCapabilities.callCount() != callsBeforeEnableReplay {
 		t.Fatalf("exact enable replay re-resolved runtime capability: calls=%d", runtimeCapabilities.callCount())
 	}
 	changedEnable := enableRequest

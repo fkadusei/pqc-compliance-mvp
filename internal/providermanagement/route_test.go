@@ -148,6 +148,56 @@ func TestRuntimeCapabilityResolutionIsBoundedAndClosesSubstitution(t *testing.T)
 	}
 }
 
+func TestRuntimeCapabilityStatusIsMinimizedAndNeverAuthoritative(t *testing.T) {
+	now := time.Date(2026, 9, 12, 14, 0, 0, 0, time.UTC)
+	configuration := testCreateRequest().Configuration
+	digest, _ := ConfigurationDigest(configuration)
+	candidate := Candidate{SchemaVersion: SchemaVersion, OrganizationID: "org-001", ProviderID: "corporate-oidc",
+		DisplayName: "Corporate OIDC", Plane: identityprofile.PlaneAdministration, State: StateTested, Version: 2,
+		ConfigurationDigest: digest, Configuration: configuration, LatestTestID: "oidc-test", CreatedAt: now, UpdatedAt: now}
+	unavailable, err := ReadRuntimeCapabilityStatus(t.Context(), nil, candidate, now)
+	if err != nil || unavailable.Availability != RuntimeUnavailable || unavailable.ObservedAt != nil ||
+		unavailable.ValidUntil != nil || ValidateRuntimeCapabilityStatusForCandidate(unavailable, candidate, now) != nil {
+		t.Fatalf("unavailable status=%+v error=%v", unavailable, err)
+	}
+	source := runtimeCapabilitySourceFunc(func(_ context.Context, value Candidate, at time.Time) (RuntimeCapability, error) {
+		return RuntimeCapability{SchemaVersion: RuntimeCapabilitySchemaVersion, SourceID: "private-runtime-source",
+			OrganizationID: value.OrganizationID, ProviderID: value.ProviderID, ProviderVersion: value.Version,
+			ConfigurationDigest: value.ConfigurationDigest, Plane: value.Plane, IdentityProfile: value.Configuration.IdentityProfile,
+			RuntimeProfile: OIDCRuntimeProfile, ObservedAt: at, ExpiresAt: at.Add(time.Minute)}, nil
+	})
+	available, err := ReadRuntimeCapabilityStatus(t.Context(), source, candidate, now)
+	if err != nil || available.Availability != RuntimeAvailable || available.ObservedAt == nil || available.ValidUntil == nil ||
+		ValidateRuntimeCapabilityStatusForCandidate(available, candidate, now) != nil {
+		t.Fatalf("available status=%+v error=%v", available, err)
+	}
+	substituted := runtimeCapabilitySourceFunc(func(ctx context.Context, value Candidate, at time.Time) (RuntimeCapability, error) {
+		capability, sourceErr := source.ResolveProviderRuntime(ctx, value, at)
+		capability.OrganizationID = "org-other"
+		return capability, sourceErr
+	})
+	closed, err := ReadRuntimeCapabilityStatus(t.Context(), substituted, candidate, now)
+	if err != nil || closed.Availability != RuntimeUnavailable || closed.ObservedAt != nil || closed.ValidUntil != nil {
+		t.Fatalf("substituted source did not collapse to unavailable: status=%+v error=%v", closed, err)
+	}
+	cancelled, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := ReadRuntimeCapabilityStatus(cancelled, source, candidate, now); err == nil {
+		t.Fatal("cancelled runtime status request was synthesized")
+	}
+	changed := available
+	changed.ProviderVersion++
+	if ValidateRuntimeCapabilityStatusForCandidate(changed, candidate, now) == nil {
+		t.Fatal("status for substituted candidate version accepted")
+	}
+	changed = unavailable
+	observed := now
+	changed.ObservedAt = &observed
+	if ValidateRuntimeCapabilityStatusForCandidate(changed, candidate, now) == nil {
+		t.Fatal("unavailable status retained capability timing")
+	}
+}
+
 func TestManagedLocalRouteContainsNoFallbackConfiguration(t *testing.T) {
 	selection := RouteSelection{SchemaVersion: SchemaVersion, OrganizationID: "org-001",
 		Plane: identityprofile.PlaneUser, Source: RouteInstalledBaseline,
