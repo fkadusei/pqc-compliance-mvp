@@ -28,6 +28,8 @@ For migration-065 compatibility, follow [ADR 0172](../adr/0172-provider-migratio
 
 Wire provider mutations through the [guarded workflow](../PROVIDER_BROWSER_WORKFLOW.md), not raw store primitives. `BrowserGovernance` requires independent current group, live custody and current policy/approval sources. Never substitute stored role text or a client evidence ID for those sources. The private handler requires exact TLS/Host/Origin, session/CSRF, deadlines and one-use command-bound confirmation. Production source implementations remain B4.
 
+ADR 0190 makes `NewWithProviderRuntimeCapabilities` mandatory for every external enablement and any rollback that restores an external provider. Implement schema-1.1 sources as deployment metadata only: return the exact OIDC, SAML-brokered or LDAP runtime profile for the candidate/plane/version/SHA3-384 configuration digest and honor the five-second context. Never derive capability from candidate JSON, test proof, provider response, browser state or target content. `postgres.New` must remain fail-closed. Exact receipt replay must stay ahead of source resolution, and a failed resolution must not modify candidate, binding, session, receipt or audit state.
+
 Provider route and browser-authority reads now use repeatable-read snapshots. A local route must match the binding's exact version; external authority must match an active candidate and administration binding. The managed-local domain branch rejects new operations after external admin cutover. Keep these checks in shared persistence, not only the HTTP client. External-group/custody and replay review remain open.
 
 - **Audience:** contributors, integrators, plugin/provider authors, security reviewers, and release engineers

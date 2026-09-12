@@ -44,19 +44,16 @@ func (s *Store) EnableCandidate(ctx context.Context, authority providermanagemen
 			candidate.LatestTestID != request.TestID {
 			return providermanagement.ErrConflict
 		}
-		// A successful LDAP candidate test does not imply that a deployable
-		// login/session route exists. Keep it inactive until that separately
-		// qualified runtime capability is introduced.
-		var runtimeCapability *providermanagement.RuntimeCapability
-		if candidate.Configuration.IdentityProfile == identityprofile.IdentityLDAP {
-			if s.providerRuntimeCapabilities == nil {
-				return providermanagement.ErrConflict
-			}
-			capability, capabilityErr := s.providerRuntimeCapabilities.ResolveProviderRuntime(ctx, candidate.DefensiveCopy(), authority.RequestedAt)
-			if capabilityErr != nil || providermanagement.ValidateRuntimeCapabilityForCandidate(capability, candidate, authority.RequestedAt) != nil {
-				return providermanagement.ErrConflict
-			}
-			runtimeCapability = &capability
+		// A successful provider test does not prove that the matching login and
+		// session runtime is deployed. Every external cutover therefore requires
+		// one exact, fresh deployment-owned capability; there is no profile or
+		// evaluation fallback.
+		if s.providerRuntimeCapabilities == nil {
+			return providermanagement.ErrConflict
+		}
+		runtimeCapability, capabilityErr := providermanagement.ResolveRuntimeCapability(ctx, s.providerRuntimeCapabilities, candidate, authority.RequestedAt)
+		if capabilityErr != nil {
+			return providermanagement.ErrConflict
 		}
 		var testExpires time.Time
 		if err := tx.QueryRowContext(ctx, `SELECT expires_at FROM web_identity_provider_tests
@@ -149,11 +146,9 @@ func (s *Store) EnableCandidate(ctx context.Context, authority providermanagemen
 		}
 		details := map[string]any{"access_plane": candidate.Plane, "provider_version": candidate.Version,
 			"binding_version": binding.Version, "previous_provider_id": binding.PreviousProviderID}
-		if runtimeCapability != nil {
-			details["runtime_capability_source"] = runtimeCapability.SourceID
-			details["runtime_profile"] = runtimeCapability.RuntimeProfile
-			details["runtime_observed_at"] = runtimeCapability.ObservedAt
-		}
+		details["runtime_capability_source"] = runtimeCapability.SourceID
+		details["runtime_profile"] = runtimeCapability.RuntimeProfile
+		details["runtime_observed_at"] = runtimeCapability.ObservedAt
 		return insertAudit(ctx, tx, candidate.OrganizationID, "user", authority.Principal.Subject,
 			"identity_provider.enabled", "identity_provider", candidate.ProviderID, details)
 	})
@@ -197,6 +192,20 @@ func (s *Store) RollbackCandidate(ctx context.Context, authority providermanagem
 			authority.RequestedAt.After(binding.RollbackExpiresAt) {
 			return providermanagement.ErrConflict
 		}
+		var previousToRestore *providermanagement.Candidate
+		var runtimeCapability *providermanagement.RuntimeCapability
+		if binding.PreviousSource == providermanagement.RouteExternalCandidate {
+			previous, err := loadProviderCandidate(ctx, tx, candidate.OrganizationID, binding.PreviousProviderID, true)
+			if err != nil || previous.State != providermanagement.StateDisabled || previous.Version != binding.PreviousProviderVersion ||
+				previous.Plane != candidate.Plane || s.providerRuntimeCapabilities == nil {
+				return providermanagement.ErrConflict
+			}
+			capability, capabilityErr := providermanagement.ResolveRuntimeCapability(ctx, s.providerRuntimeCapabilities, previous, authority.RequestedAt)
+			if capabilityErr != nil {
+				return providermanagement.ErrConflict
+			}
+			previousToRestore, runtimeCapability = &previous, &capability
+		}
 		candidate.State, candidate.Version, candidate.UpdatedAt = providermanagement.StateDisabled, candidate.Version+1, authority.RequestedAt
 		disabled := authority.RequestedAt
 		candidate.DisabledAt = &disabled
@@ -207,12 +216,8 @@ func (s *Store) RollbackCandidate(ctx context.Context, authority providermanagem
 		}
 		restoredProviderVersion := request.ExpectedPreviousProviderVersion
 		var restored *providermanagement.Candidate
-		if binding.PreviousSource == providermanagement.RouteExternalCandidate {
-			previous, err := loadProviderCandidate(ctx, tx, candidate.OrganizationID, binding.PreviousProviderID, true)
-			if err != nil || previous.State != providermanagement.StateDisabled || previous.Version != binding.PreviousProviderVersion ||
-				previous.Plane != candidate.Plane {
-				return providermanagement.ErrConflict
-			}
+		if previousToRestore != nil {
+			previous := *previousToRestore
 			previous.State, previous.Version, previous.UpdatedAt = providermanagement.StateActive, previous.Version+1, authority.RequestedAt
 			previous.ActivatedAt, previous.DisabledAt = &authority.RequestedAt, nil
 			if _, err := tx.ExecContext(ctx, `UPDATE web_identity_provider_candidates SET state=$3,version=$4,updated_at=$5,
@@ -244,10 +249,16 @@ func (s *Store) RollbackCandidate(ctx context.Context, authority providermanagem
 			candidate.Plane, "ROLLBACK", receiptRequest, result, authority.RequestedAt); err != nil {
 			return err
 		}
+		details := map[string]any{"access_plane": candidate.Plane, "provider_version": candidate.Version,
+			"binding_version": binding.Version, "restored_provider_id": binding.ProviderID}
+		if runtimeCapability != nil {
+			details["runtime_capability_source"] = runtimeCapability.SourceID
+			details["runtime_profile"] = runtimeCapability.RuntimeProfile
+			details["runtime_observed_at"] = runtimeCapability.ObservedAt
+		}
 		return insertAudit(ctx, tx, candidate.OrganizationID, "user", authority.Principal.Subject,
 			"identity_provider.rolled_back", "identity_provider", candidate.ProviderID,
-			map[string]any{"access_plane": candidate.Plane, "provider_version": candidate.Version,
-				"binding_version": binding.Version, "restored_provider_id": binding.ProviderID})
+			details)
 	})
 	return result, err
 }

@@ -15,6 +15,13 @@ func (fixture routeFixture) ResolveActiveProviderRoute(context.Context, string, 
 	return fixture.selection, nil
 }
 
+type runtimeCapabilitySourceFunc func(context.Context, Candidate, time.Time) (RuntimeCapability, error)
+
+func (function runtimeCapabilitySourceFunc) ResolveProviderRuntime(ctx context.Context, candidate Candidate,
+	at time.Time) (RuntimeCapability, error) {
+	return function(ctx, candidate, at)
+}
+
 func TestRouteResolverReturnsOnlyExactCurrentProvider(t *testing.T) {
 	configuration := testCreateRequest().Configuration
 	digest, _ := ConfigurationDigest(configuration)
@@ -45,8 +52,35 @@ func TestRouteResolverReturnsOnlyExactCurrentProvider(t *testing.T) {
 	}
 }
 
-func TestDirectoryRuntimeCapabilityIsExactFreshAndVersionBound(t *testing.T) {
+func TestProviderRuntimeCapabilityProfilesAreClosedAndVersionBound(t *testing.T) {
 	now := time.Date(2026, 9, 9, 12, 0, 0, 0, time.UTC)
+	for profile, runtimeProfile := range map[identityprofile.PrimaryIdentityProfile]string{
+		identityprofile.IdentityOIDC:         OIDCRuntimeProfile,
+		identityprofile.IdentitySAMLBrokered: SAMLRuntimeProfile,
+		identityprofile.IdentityLDAP:         DirectoryRuntimeProfile,
+	} {
+		t.Run(string(profile), func(t *testing.T) {
+			capability := RuntimeCapability{SchemaVersion: RuntimeCapabilitySchemaVersion, SourceID: "runtime-local-1",
+				OrganizationID: "org-001", ProviderID: "provider-001", ProviderVersion: 2,
+				ConfigurationDigest: "sha3-384:" + strings.Repeat("a", 96), Plane: identityprofile.PlaneAdministration,
+				IdentityProfile: profile, RuntimeProfile: runtimeProfile, ObservedAt: now, ExpiresAt: now.Add(time.Minute)}
+			if ValidateRuntimeCapability(capability) != nil {
+				t.Fatal("valid provider runtime capability rejected")
+			}
+			capability.RuntimeProfile = DirectoryRuntimeProfile
+			if profile != identityprofile.IdentityLDAP && ValidateRuntimeCapability(capability) == nil {
+				t.Fatal("cross-profile runtime capability accepted")
+			}
+		})
+	}
+	for _, profile := range []identityprofile.PrimaryIdentityProfile{
+		identityprofile.IdentityLocalManaged, identityprofile.IdentityActiveDirectory, "unknown",
+	} {
+		if _, err := RuntimeProfileForIdentityProfile(profile); err == nil {
+			t.Fatalf("unsupported runtime profile %q accepted", profile)
+		}
+	}
+
 	configuration := ldapProviderConfiguration()
 	digest, _ := ConfigurationDigest(configuration)
 	candidate := Candidate{SchemaVersion: SchemaVersion, OrganizationID: "org-001", ProviderID: "corporate-ldap",
@@ -60,13 +94,14 @@ func TestDirectoryRuntimeCapabilityIsExactFreshAndVersionBound(t *testing.T) {
 		t.Fatal("valid runtime capability rejected")
 	}
 	for name, mutate := range map[string]func(*RuntimeCapability){
-		"tenant":  func(value *RuntimeCapability) { value.OrganizationID = "org-other" },
-		"version": func(value *RuntimeCapability) { value.ProviderVersion++ },
-		"digest":  func(value *RuntimeCapability) { value.ConfigurationDigest = "sha3-384:" + strings.Repeat("f", 96) },
-		"plane":   func(value *RuntimeCapability) { value.Plane = identityprofile.PlaneUser },
-		"profile": func(value *RuntimeCapability) { value.IdentityProfile = identityprofile.IdentityOIDC },
-		"runtime": func(value *RuntimeCapability) { value.RuntimeProfile = "unknown" },
-		"expired": func(value *RuntimeCapability) { value.ExpiresAt = now },
+		"legacy schema": func(value *RuntimeCapability) { value.SchemaVersion = "1.0.0" },
+		"tenant":        func(value *RuntimeCapability) { value.OrganizationID = "org-other" },
+		"version":       func(value *RuntimeCapability) { value.ProviderVersion++ },
+		"digest":        func(value *RuntimeCapability) { value.ConfigurationDigest = "sha3-384:" + strings.Repeat("f", 96) },
+		"plane":         func(value *RuntimeCapability) { value.Plane = identityprofile.PlaneUser },
+		"profile":       func(value *RuntimeCapability) { value.IdentityProfile = identityprofile.IdentityOIDC },
+		"runtime":       func(value *RuntimeCapability) { value.RuntimeProfile = "unknown" },
+		"expired":       func(value *RuntimeCapability) { value.ExpiresAt = now },
 	} {
 		t.Run(name, func(t *testing.T) {
 			changed := capability
@@ -75,6 +110,41 @@ func TestDirectoryRuntimeCapabilityIsExactFreshAndVersionBound(t *testing.T) {
 				t.Fatal("substituted runtime capability accepted")
 			}
 		})
+	}
+}
+
+func TestRuntimeCapabilityResolutionIsBoundedAndClosesSubstitution(t *testing.T) {
+	now := time.Date(2026, 9, 9, 12, 0, 0, 0, time.UTC)
+	configuration := testCreateRequest().Configuration
+	digest, _ := ConfigurationDigest(configuration)
+	candidate := Candidate{SchemaVersion: SchemaVersion, OrganizationID: "org-001", ProviderID: "corporate-oidc",
+		DisplayName: "Corporate OIDC", Plane: identityprofile.PlaneAdministration, State: StateTested, Version: 2,
+		ConfigurationDigest: digest, Configuration: configuration, LatestTestID: "oidc-test", CreatedAt: now, UpdatedAt: now}
+	valid := func(_ context.Context, value Candidate, at time.Time) (RuntimeCapability, error) {
+		return RuntimeCapability{SchemaVersion: RuntimeCapabilitySchemaVersion, SourceID: "runtime-source",
+			OrganizationID: value.OrganizationID, ProviderID: value.ProviderID, ProviderVersion: value.Version,
+			ConfigurationDigest: value.ConfigurationDigest, Plane: value.Plane, IdentityProfile: value.Configuration.IdentityProfile,
+			RuntimeProfile: OIDCRuntimeProfile, ObservedAt: at, ExpiresAt: at.Add(time.Minute)}, nil
+	}
+	if capability, err := ResolveRuntimeCapability(t.Context(), runtimeCapabilitySourceFunc(valid), candidate, now); err != nil || capability.ProviderID != candidate.ProviderID {
+		t.Fatalf("capability=%+v error=%v", capability, err)
+	}
+	substituted := runtimeCapabilitySourceFunc(func(ctx context.Context, value Candidate, at time.Time) (RuntimeCapability, error) {
+		capability, err := valid(ctx, value, at)
+		capability.OrganizationID = "org-other"
+		return capability, err
+	})
+	if _, err := ResolveRuntimeCapability(t.Context(), substituted, candidate, now); err == nil {
+		t.Fatal("substituted runtime capability accepted")
+	}
+	cancelled, cancel := context.WithCancel(t.Context())
+	cancel()
+	called := false
+	if _, err := ResolveRuntimeCapability(cancelled, runtimeCapabilitySourceFunc(func(context.Context, Candidate, time.Time) (RuntimeCapability, error) {
+		called = true
+		return RuntimeCapability{}, nil
+	}), candidate, now); err == nil || called {
+		t.Fatal("cancelled runtime resolution reached source")
 	}
 }
 

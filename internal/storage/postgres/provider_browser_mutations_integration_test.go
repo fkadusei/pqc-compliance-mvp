@@ -64,7 +64,7 @@ func TestPostgresProviderBrowserMutations(t *testing.T) {
 	}
 	app := openIntegrationDB(t, ctx, appDSN)
 	defer app.Close()
-	store, _ := New(app)
+	store, _ := NewWithProviderRuntimeCapabilities(app, &providerRuntimeCapabilityFixture{sourceID: "evaluation-browser-runtime"})
 	org, _ := randomID("provider-browser-")
 	defer cleanupIntegrationOrganization(t, admin, org)
 	if err := store.UpsertOrganization(ctx, Organization{ID: org, Name: "Browser test"}); err != nil {

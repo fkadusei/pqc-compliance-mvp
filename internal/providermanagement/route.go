@@ -11,9 +11,12 @@ import (
 )
 
 const (
-	RuntimeCapabilitySchemaVersion = "1.0.0"
+	RuntimeCapabilitySchemaVersion = "1.1.0"
+	OIDCRuntimeProfile             = "oidc-login-session-v1"
+	SAMLRuntimeProfile             = "saml-brokered-login-session-v1"
 	DirectoryRuntimeProfile        = "directory-login-session-v1"
 	MaximumRuntimeCapabilityAge    = 5 * time.Minute
+	MaximumRuntimeResolution       = 5 * time.Second
 )
 
 type RuntimeCapability struct {
@@ -31,11 +34,12 @@ type RuntimeCapability struct {
 }
 
 func ValidateRuntimeCapability(capability RuntimeCapability) error {
+	expectedRuntime, profileErr := RuntimeProfileForIdentityProfile(capability.IdentityProfile)
 	if capability.SchemaVersion != RuntimeCapabilitySchemaVersion || !identifierPattern.MatchString(capability.SourceID) ||
 		webaccess.ValidateOrganizationID(capability.OrganizationID) != nil || !identifierPattern.MatchString(capability.ProviderID) ||
-		capability.ProviderVersion == 0 || capability.IdentityProfile != identityprofile.IdentityLDAP ||
+		capability.ProviderVersion == 0 || profileErr != nil ||
 		(capability.Plane != identityprofile.PlaneAdministration && capability.Plane != identityprofile.PlaneUser) ||
-		capability.RuntimeProfile != DirectoryRuntimeProfile || !canonicalTime(capability.ObservedAt) || !canonicalTime(capability.ExpiresAt) ||
+		capability.RuntimeProfile != expectedRuntime || !canonicalTime(capability.ObservedAt) || !canonicalTime(capability.ExpiresAt) ||
 		!capability.ExpiresAt.After(capability.ObservedAt) || capability.ExpiresAt.Sub(capability.ObservedAt) > MaximumRuntimeCapabilityAge {
 		return ErrInvalidContract
 	}
@@ -44,6 +48,19 @@ func ValidateRuntimeCapability(capability RuntimeCapability) error {
 		return ErrInvalidContract
 	}
 	return nil
+}
+
+func RuntimeProfileForIdentityProfile(profile identityprofile.PrimaryIdentityProfile) (string, error) {
+	switch profile {
+	case identityprofile.IdentityOIDC:
+		return OIDCRuntimeProfile, nil
+	case identityprofile.IdentitySAMLBrokered:
+		return SAMLRuntimeProfile, nil
+	case identityprofile.IdentityLDAP:
+		return DirectoryRuntimeProfile, nil
+	default:
+		return "", ErrInvalidContract
+	}
 }
 
 func ValidateRuntimeCapabilityForCandidate(capability RuntimeCapability, candidate Candidate, at time.Time) error {
@@ -62,6 +79,20 @@ func ValidateRuntimeCapabilityForCandidate(capability RuntimeCapability, candida
 // installed for cutover. Missing or uncertain capability must deny activation.
 type RuntimeCapabilitySource interface {
 	ResolveProviderRuntime(context.Context, Candidate, time.Time) (RuntimeCapability, error)
+}
+
+func ResolveRuntimeCapability(ctx context.Context, source RuntimeCapabilitySource, candidate Candidate,
+	at time.Time) (RuntimeCapability, error) {
+	if ctx == nil || ctx.Err() != nil || source == nil || ValidateCandidate(candidate) != nil || !canonicalTime(at) {
+		return RuntimeCapability{}, ErrUnavailable
+	}
+	operation, cancel := context.WithTimeout(ctx, MaximumRuntimeResolution)
+	defer cancel()
+	capability, err := source.ResolveProviderRuntime(operation, candidate.DefensiveCopy(), at)
+	if err != nil || operation.Err() != nil || ValidateRuntimeCapabilityForCandidate(capability, candidate, at) != nil {
+		return RuntimeCapability{}, ErrUnavailable
+	}
+	return capability, nil
 }
 
 const InstalledManagedLocalProviderID = "local-managed"

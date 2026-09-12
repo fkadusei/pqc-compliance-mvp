@@ -4,7 +4,7 @@ ADR 0178 adds the evaluation [Test Provider API](openapi/provider-test.openapi.j
 
 ## Capability and audience
 
-B3D2 provides a guarded Go API/workflow for administrators, developers and operators. It is locally exercised using real TLS and PostgreSQL with evaluation-only group, custody, policy and test-ceremony sources. It opens no listener and is not yet connected to the existing manual dashboard. B3D3 supplies the screens. Production source adapters, listener packaging and qualification remain B4.
+B3D2 provides a guarded Go API/workflow for administrators, developers and operators. It is locally exercised using real TLS and PostgreSQL with evaluation-only group, custody, policy and test-ceremony sources. ADR 0190 additionally requires exact fresh deployment runtime authority before enabling OIDC, SAML-brokered or LDAP and before restoring an external provider. It opens no production listener. B3D3 supplies the screens; B4B status plus later production source/listener qualification remain.
 
 ## What an administrator will do
 
@@ -22,6 +22,8 @@ One current administrator is sufficient under the baseline policy. Additional ap
 See [the mutation OpenAPI contract](openapi/provider-mutations.openapi.json), [read contract](openapi/provider-admin.openapi.json) and [ADR 0173](adr/0173-private-provider-mutation-workflow.md).
 
 For each action (`create`, `test`, `enable`, `rollback`), POST the strict command to `/admin/api/identity-providers/confirm/{action}`. Submit the same command to `/admin/api/identity-providers/execute/{action}` with the returned `X-Provider-Confirmation`. Both requests require the private HTTPS origin, same-origin Fetch Metadata, host-only session/CSRF cookies and matching `X-CSRF-Token`. The body is exact `application/json`, maximum 32 KiB. Unknown/duplicate fields, proxy identity headers and public registration are rejected. Confirmation responses are no-store; never put confirmations or CSRF values in URLs, logs or browser storage.
+
+For `enable`, the database also resolves a schema-1.1 capability for the exact candidate from deployment authority. For `rollback`, it does so when the retained target is external. The browser never sends this object. Failure returns a closed conflict and commits no transition. Exact committed replay returns the original receipt without asking the deployment source again.
 
 Confirmations expire after at most five minutes and bind the full session, organization and canonical command. Changed content or another session cannot use them. An exact retry returns the original safe result only while that confirmation remains valid and the session still passes current group/custody/policy checks. After a self-revoking admin-provider change, sign in using the active provider and inspect current state; do not retry with the old session.
 

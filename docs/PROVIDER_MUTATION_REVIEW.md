@@ -1,6 +1,6 @@
 # Provider mutation implementation review
 
-Status: B3D2's guarded no-listener browser workflow is built and locally exercised with evaluation-only governance/custody/provider-test sources (ADR 0173). The original review found gaps in raw backend primitives; the browser workflow now enforces the additional boundaries below. Production source adapters and deployed listeners remain B4, and UI remains B3D3.
+Status: B3D2's guarded no-listener browser workflow is built and locally exercised with evaluation-only governance/custody/provider-test sources (ADR 0173). ADR 0190 now gates every external activation and external-provider restoration on exact deployment runtime authority. The original review found gaps in raw backend primitives; the browser workflow now enforces the additional boundaries below. Production source adapters and deployed listeners remain later B4 work.
 
 ## Read boundary corrections
 
@@ -14,6 +14,7 @@ The private read handler now verifies the actual TLS connection and exact Host, 
 4. Resolved in this working tree: `parseStrict` now checks exact JSON field names, rejects duplicate keys (including escaped aliases), null values and invalid UTF-8, and bounds structural depth before typed decoding. This prevents ambiguous commands from reaching future intent issuance. No stored schema was changed.
 5. Raw transition-receipt self-revocation replay is not exposed. Migrations 066/067 store full-session/command-bound confirmation identity and a bounded safe committed result. The browser retry requires current session/group/custody/policy, exact command and unexpired confirmation before returning that stored result without executing again. Revoked sessions are denied. Do not expose raw storage primitives through future automation; it must reuse equivalent guarded operations.
 6. Resolved by ADR 0172: amended migration 065 backfills external rollback targets before enforcing the new constraint, drains deferred integrity checks before further DDL and preserves the exact original successful migration checksum through a pinned compatibility pair. The isolated-database regression reproduces the original failure, verifies amended upgrade/repetition, preserves historical checksum and rejects unknown history. No checksum reset, trigger disablement or customer-database downgrade is used.
+7. Resolved by ADR 0190: successful OIDC/SAML tests no longer imply deployable login authority. Every external enablement and external restoration requires an exact fresh schema-1.1 runtime capability. Default, missing, stale, legacy, substituted and cross-profile sources fail before route/session changes. Exact replay remains receipt-only. The current source is evaluation metadata; production source/status/listener work remains B4B-D.
 
 ## Implemented browser flow
 
