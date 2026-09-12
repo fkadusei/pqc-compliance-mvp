@@ -462,8 +462,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-043C2B4C1` is built/cloud-free",
-		"**Immediate next slice:** `PQC-043C2B4C2` — implement concrete current administrator-grant",
+		"**Current development edge:** `PQC-043C2B4C2` is built/local",
+		"**Immediate next slice:** `PQC-043C2B4C3` — add durable versioned organization change-policy",
 		"`PQC-052` is now a P0 foundation",
 		"`PQC-053` is a parallel P0 context track",
 		"**Future naming decision:** ADR 0188 approves **CipherPosture**",
@@ -494,7 +494,7 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 		"Continuous-discovery HMAC ingress, immutable observations/intents, governed dispatch, bounded recovery, and duplicate suppression",
 		"Authenticated GitHub repository collector runner",
 		"Split Kubernetes and OpenShift-compatible Helm charts",
-		"B4A/B4B add runtime admission and informational status",
+		"B4A/B4B add runtime admission/status",
 	)
 }
 
@@ -521,7 +521,7 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"Native scan flow",
 		"Imported evidence flow",
 		"Current status",
-		"B4A/B4B add runtime admission and informational status",
+		"B4A/B4B add runtime admission/status",
 		"A provider event is not job authority.",
 		"Authenticated single-cycle discovery controller with tenant/digest verification",
 		"Split strict-schema charts built; live platform qualification remains",
@@ -2098,7 +2098,7 @@ func TestProductionBrowserGovernanceSourceAdmission(t *testing.T) {
 	requireText(t, "production browser governance source contract", governance,
 		"BrowserGovernanceSource", "BrowserApprovalSource", "BrowserProviderTestSource", "NewProductionBrowserGovernance",
 		"MaximumBrowserGovernanceResolution", "context.WithTimeout", "webaccess.ClassProduction",
-		"webaccess.ClassEvaluation", "validateAdministratorGrant", "approval.ApproverSubject",
+		"webaccess.ClassEvaluation", "ValidateAdministratorGrant", "approval.ApproverSubject",
 		"ValidateProviderTestSource")
 	requireText(t, "production browser workflow mode gate", workflow+integration,
 		"DeploymentMode", "NewProductionProviderBrowserStore", "governanceMode != mode",
@@ -2113,6 +2113,43 @@ func TestProductionBrowserGovernanceSourceAdmission(t *testing.T) {
 		"browser governance sources did not receive a bounded context")
 	requireText(t, "production source records", records,
 		"PQC-043C2B4C1", "PQC-043C2B4C2", "four distinct", "cloud-free", "No concrete production")
+}
+
+func TestProductionBrowserGrantAndCustodySources(t *testing.T) {
+	root := repositoryRoot(t)
+	domain := readFile(t, root, "internal/providermanagement/browser_sources.go") +
+		readFile(t, root, "internal/providermanagement/browser_governance.go")
+	domainTests := readFile(t, root, "internal/providermanagement/browser_sources_test.go")
+	postgres := readFile(t, root, "internal/storage/postgres/provider_browser_sources.go")
+	integration := readFile(t, root, "internal/storage/postgres/provider_browser_sources_integration_test.go")
+	makefile := readFile(t, root, "Makefile")
+	records := readFile(t, root, "docs/adr/0193-production-administrator-grant-and-session-custody-sources.md") +
+		readFile(t, root, "docs/STATUS.md") + readFile(t, root, "TODOS.md") +
+		readFile(t, root, "docs/PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html")
+	requireText(t, "production grant and custody contracts", domain,
+		"ExternalAdministratorGrantRequest", "ExternalAdministratorGrantResolver",
+		"ValidateExternalAdministratorGrantRequest", "ProductionBrowserSessionCustody",
+		"NewProductionBrowserSessionCustody", "ManagedBrowserSessionSource", "SelectTokenCustody",
+		"ModeProduction", "InstalledManagedLocalProviderID")
+	requireText(t, "production PostgreSQL grant and custody", postgres,
+		"ProductionAdministratorGrantSource", "NewProductionAdministratorGrantSource",
+		"PostgresManagedBrowserSessionSource", "web_administrator_groups",
+		"web_administrator_group_memberships", "web_production_local_accounts",
+		"web_identity_provider_bindings", "loadCurrentExternalAdministratorCandidate",
+		"ConfigurationDigest", "ValidateAdministratorGrant", "ValidateManagedSession")
+	requireText(t, "production source adversarial evidence", domainTests+integration,
+		"missing external custody fell back to managed-local", "external custody failure fell back to managed-local",
+		"typed-nil external custody accepted", "unsafe external grant request accepted",
+		"managed-local group remained current after external administration cutover",
+		"missing external resolver granted administrator authority", "substituted external group received administrator authority",
+		"external resolver request was not exact", "changed managed credential version retained custody",
+		"cross-tenant group lookup succeeded")
+	requireText(t, "production source permanent gate", makefile,
+		"TestPostgresProductionBrowserGrantAndManagedCustodySources")
+	requireText(t, "production source records", records,
+		"PQC-043C2B4C2", "ADR 0193", "no fallback", "B4C2", "B4C3")
+	forbidText(t, "production source secret fields", strings.ToLower(domain+postgres),
+		`json:"password`, `json:"token`, "private_key", "fallbackadapter")
 }
 
 func TestSambaADCompatibilityGovernance(t *testing.T) {

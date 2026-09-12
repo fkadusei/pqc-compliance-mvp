@@ -33,10 +33,10 @@ func (*browserGovernanceFixture) Descriptor() webaccess.AdapterDescriptor {
 	return webaccess.AdapterDescriptor{Name: "evaluation-provider-browser-governance", Class: webaccess.ClassEvaluation}
 }
 
-func (g *browserGovernanceFixture) RequiredGroup(context.Context, string, string) (string, error) {
+func (g *browserGovernanceFixture) RequiredGroup(context.Context, string, string, time.Time) (string, error) {
 	return "governed-group", nil
 }
-func (g *browserGovernanceFixture) CurrentGrant(_ context.Context, org, provider, subject string) (providermanagement.AdministratorGrant, error) {
+func (g *browserGovernanceFixture) CurrentGrant(_ context.Context, org, provider, subject string, _ time.Time) (providermanagement.AdministratorGrant, error) {
 	return providermanagement.AdministratorGrant{OrganizationID: org, ProviderID: provider, Subject: subject, GroupID: "governed-group", Version: 1, Active: g.group, ObservedAt: g.now(), ExpiresAt: g.now().Add(30 * time.Second)}, nil
 }
 func (g *browserGovernanceFixture) ValidateBrowserSession(context.Context, webaccess.SessionRecord, time.Time) error {

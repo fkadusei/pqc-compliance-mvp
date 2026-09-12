@@ -69,6 +69,8 @@ The evaluation broker validates signed SAML 2.0 responses and emits the same exa
 
 Source 0.100.0 provides atomic managed-local-to-external and external-to-external transitions, old-session revocation and explicit maximum-thirty-minute rollback in PostgreSQL. ADR 0190 requires exact fresh deployment runtime capability for OIDC, SAML-brokered and LDAP before external activation and external restoration. ADR 0191 projects only exact `Available`/`Unavailable` status to the private UI; confirmation never trusts that prior observation. B3D2 handlers remain locally tested with evaluation-only sources. No shipped listener consumes this workflow; production sources, sessions/listeners and live qualification remain later B4 work. See the [provider browser workflow](../PROVIDER_BROWSER_WORKFLOW.md).
 
+ADRs 0192/0193 add production source separation plus concrete managed-local grant and credential-custody validation. External administration derives its required group from the exact active candidate/binding and requires an approved external group resolver and exact production token-custody adapter. Their absence denies access; it never reactivates or falls back to managed-local. Durable policy/approval and concrete external adapters remain later B4C/B4D work.
+
 See the [OASIS SAML 2.0 standard](https://docs.oasis-open.org/security/saml/v2.0/) and [qualification plan](../qualification/OIDC_SAML_QUALIFICATION.md).
 
 ## LDAP and Active Directory requirements
