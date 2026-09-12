@@ -26,7 +26,8 @@ it("labels synthetic data, inspects safe metadata and separates access planes", 
   expect(await screen.findByText(/Deployment runtime: Available/i)).toBeInTheDocument();
   expect(screen.getByText("https://identity.example.test")).toBeInTheDocument();
   expect(screen.queryByRole("link", { name: /identity.example/ })).not.toBeInTheDocument();
-  expect(screen.getByText("Additional provider changes are next")).toBeInTheDocument();
+  expect(screen.getByText("Production provider connectivity remains separate")).toBeInTheDocument();
+  expect(screen.getByRole("region", { name: "Provider change policy" })).toHaveTextContent("Minimum authentication AAL1");
   expect(screen.getByRole("region", { name: "Current authentication binding" })).toHaveTextContent("Managed local");
   expect(screen.getByRole("region", { name: "Current authentication binding" })).toHaveTextContent("provider version 1 · binding version 0");
   fireEvent.change(screen.getByLabelText("Access plane"), { target: { value: "USER" } });

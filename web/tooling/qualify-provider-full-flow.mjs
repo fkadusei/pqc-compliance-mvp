@@ -23,6 +23,13 @@ try {
  phase = "private provider inventory";
  await page.getByRole("heading", { name: "Identity providers", exact: true }).waitFor();
  await page.getByLabel("Access plane").selectOption("USER");
+ phase = "durable provider policy authoring";
+ await page.getByRole("heading", { name: "Authentication change policy", exact: true }).waitFor();
+ await page.getByLabel("Maximum authentication age (minutes)").fill("10");
+ await page.getByRole("button", { name: "Review policy change", exact: true }).click();
+ await page.getByText("Tightening", { exact: true }).waitFor();
+ await page.getByRole("button", { name: "Apply proposal", exact: true }).click();
+ await page.getByText("Provider change policy version 2 is active.", { exact: true }).waitFor();
  await page.getByRole("button", { name: /Local qualification identity/ }).click();
  phase = "provider start and OIDC sign-in";
  await page.getByRole("button", { name: "Test Provider", exact: true }).click();
@@ -77,6 +84,8 @@ try {
  phase = "public administration exclusion";
  const publicResponse = await page.goto(input.publicOrigin + "/admin/api/identity-providers/test/start");
  if (publicResponse?.status() !== 404) throw Error();
+ const publicPolicy = await page.goto(input.publicOrigin + "/admin/api/identity-provider-change-policy?plane=USER");
+ if (publicPolicy?.status() !== 404) throw Error();
  await context.close(); process.stdout.write("Full provider browser flow passed\n");
 } catch { process.stdout.write(`Qualification failed during ${phase}\n${JSON.stringify(responses)}\n`); process.exitCode = 1; }
 finally { await browser.close(); }

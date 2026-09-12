@@ -71,7 +71,9 @@ Source 0.100.0 provides atomic managed-local-to-external and external-to-externa
 
 ADRs 0192/0193 add production source separation plus concrete managed-local grant and credential-custody validation. External administration derives its required group from the exact active candidate/binding and requires an approved external group resolver and exact production token-custody adapter. Their absence denies access; it never reactivates or falls back to managed-local. Durable policy/approval and concrete external adapters remain later B4C/B4D work.
 
-ADR 0194 persists an explicit baseline provider-change policy for each access plane during organization provisioning. Baseline requires AAL1 authentication no older than 15 minutes and one administrator. Approval metadata is immutable and exact, but runtime cannot create it yet. C3B will add the guarded editor/approval workflow where the current policy—not the proposed replacement—authorizes activation.
+ADRs 0194/0195 persist an explicit provider-change policy for each access plane and expose its guarded private editor. Baseline requires AAL1 authentication no older than 15 minutes and one administrator. A current administrator creates a 15-minute impact proposal. The current policy authorizes apply; optional approval comes from a different current administrator, is exact to the actor/command/current policy and lasts at most five minutes. The applying session must already satisfy the proposed assurance/freshness, and enabling two-administrator enforcement requires that second administrator during opt-in. Existing tenants without rows use **Initialize policy baseline**; the operation can add only missing exact baselines.
+
+Do not confuse this with cryptographic posture policy. It controls who may change OIDC, SAML 2.0, LDAP or other provider configuration and cannot set asset readiness colors. No OPA/Rego runtime is used here.
 
 See the [OASIS SAML 2.0 standard](https://docs.oasis-open.org/security/saml/v2.0/) and [qualification plan](../qualification/OIDC_SAML_QUALIFICATION.md).
 

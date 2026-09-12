@@ -83,7 +83,7 @@ func TestBrowserGovernanceIsCurrentExactAndPolicyDriven(t *testing.T) {
 	}
 	base := governanceSources{group: "group-123", custody: true,
 		grant:  AdministratorGrant{OrganizationID: record.OrganizationID, ProviderID: record.ProviderID, Subject: record.Subject, GroupID: "group-123", Version: 1, Active: true, ObservedAt: now, ExpiresAt: now.Add(30 * time.Second)},
-		policy: BrowserChangePolicy{SchemaVersion: "1.0.0", OrganizationID: record.OrganizationID, Plane: identityprofile.PlaneAdministration, Version: 1, MinimumStrength: webaccess.StrengthAAL1}}
+		policy: BrowserChangePolicy{SchemaVersion: "1.0.0", OrganizationID: record.OrganizationID, Plane: identityprofile.PlaneAdministration, Version: 1, MinimumStrength: webaccess.StrengthAAL1, MaximumAuthenticationAgeSeconds: 900}}
 	base.policy.Digest, _ = BrowserPolicyDigest(base.policy)
 	verify := func(s *governanceSources) error {
 		g, _ := NewBrowserGovernance(s, s, s, s)

@@ -47,7 +47,7 @@ func (g *browserGovernanceFixture) ValidateBrowserSession(context.Context, webac
 }
 func (g *browserGovernanceFixture) CurrentBrowserPolicy(_ context.Context, org string, plane identityprofile.AccessPlane,
 	_ time.Time) (providermanagement.BrowserChangePolicy, error) {
-	policy := providermanagement.BrowserChangePolicy{SchemaVersion: "1.0.0", OrganizationID: org, Plane: plane, Version: 1, MinimumStrength: webaccess.StrengthAAL1, RequireApproval: !g.policy}
+	policy := providermanagement.BrowserChangePolicy{SchemaVersion: "1.0.0", OrganizationID: org, Plane: plane, Version: 1, MinimumStrength: webaccess.StrengthAAL1, MaximumAuthenticationAgeSeconds: 900, RequireApproval: !g.policy}
 	policy.Digest, _ = providermanagement.BrowserPolicyDigest(policy)
 	return policy, nil
 }

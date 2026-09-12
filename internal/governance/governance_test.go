@@ -462,8 +462,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-043C2B4C3A` is built/local",
-		"**Immediate next slice:** `PQC-043C2B4C3B` — add current-policy-authorized policy replacement",
+		"**Current development edge:** `PQC-043C2B4C3B` is built/local",
+		"**Immediate next slice:** `PQC-043C2B4C4` — add production provider-test resolver",
 		"`PQC-052` is now a P0 foundation",
 		"`PQC-053` is a parallel P0 context track",
 		"**Future naming decision:** ADR 0188 approves **CipherPosture**",
@@ -494,7 +494,7 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 		"Continuous-discovery HMAC ingress, immutable observations/intents, governed dispatch, bounded recovery, and duplicate suppression",
 		"Authenticated GitHub repository collector runner",
 		"Split Kubernetes and OpenShift-compatible Helm charts",
-		"B4A-C2 add runtime admission/status",
+		"C3A/C3B now persist and author explicit two-plane provider-change policy",
 	)
 }
 
@@ -881,6 +881,7 @@ func TestFrontendWorkspaceContract(t *testing.T) {
 	requireText(t, "scripts/test-frontend-browser-container.sh", containerRunner,
 		"9bd26ad900bb5e0f4dee75839e957a89ae89c2b7ab1e76050e559790e946b948", `:/workspace:ro`, "--network none",
 		"--tmpfs /tmp/pqcscan-browser-results:rw,noexec,nosuid,nodev,size=256m", "npm ci --ignore-scripts", "npm run test:browser",
+		"pqcscan-playwright-provider-admin-node-modules-v160", "npm run test:admin:browser",
 	)
 	forbidText(t, "scripts/test-frontend-browser-container.sh", containerRunner, "--env-file", "--privileged", "/var/run/docker.sock")
 	bffDashboard := readFile(t, root, "internal/webbff/dashboard.go") + readFile(t, root, "internal/webbff/dashboard_handler.go") + readFile(t, root, "internal/webbff/evaluation_dashboard_reader.go")
@@ -2169,7 +2170,7 @@ func TestProviderChangePolicyBaselineAndDurableSources(t *testing.T) {
 		"BaselineBrowserChangePolicy", "BaselineMaximumAuthenticationAgeSeconds", "900",
 		"ProviderChangePolicyProvisioningActorSubject", "CurrentBrowserPolicy", "CurrentBrowserApproval")
 	requireText(t, "provider change baseline initialization", store,
-		"BaselineBrowserChangePolicy", "web_provider_change_policies", "ON CONFLICT(organization_id,access_plane) DO NOTHING",
+		"BaselineBrowserChangePolicy", "web_provider_change_policies", "ON CONFLICT(organization_id,access_plane,version) DO NOTHING",
 		"identity_provider.change_policy_initialized", "policy_digest")
 	requireText(t, "provider change governance migration", migration,
 		"web_provider_change_policies", "web_provider_change_approvals", "FORCE ROW LEVEL SECURITY",
@@ -2179,7 +2180,7 @@ func TestProviderChangePolicyBaselineAndDurableSources(t *testing.T) {
 		"web_provider_change_approvals_policy_fkey", "ON DELETE CASCADE",
 		"application DELETE remains prohibited")
 	requireText(t, "provider change durable readers", sources,
-		"ProductionBrowserPolicySource", "ProductionBrowserApprovalSource", "BrowserPolicyDigest",
+		"ProductionBrowserPolicySource", "ProductionBrowserApprovalSource", "ValidateBrowserChangePolicy",
 		"web_provider_change_policies", "web_provider_change_approvals", "actorSubject",
 		"approved_at<=$5 AND a.expires_at>$5")
 	requireText(t, "provider change policy evidence", tests+makefile,
@@ -2192,6 +2193,59 @@ func TestProviderChangePolicyBaselineAndDurableSources(t *testing.T) {
 		"PQC-043C2B4C3A", "ADR 0194", "15 minutes", "C3B", "cannot set RED")
 	forbidText(t, "provider change governance private fields", strings.ToLower(migration+sources),
 		"password_body", "access_token", "refresh_token", "private_key_body", "cookie_value")
+}
+
+func TestGuardedProviderChangePolicyAuthoring(t *testing.T) {
+	root := repositoryRoot(t)
+	domain := readFile(t, root, "internal/providermanagement/policy_authoring.go") +
+		readFile(t, root, "internal/providermanagement/browser_governance.go")
+	store := readFile(t, root, "internal/storage/postgres/provider_policy_authoring.go") +
+		readFile(t, root, "internal/storage/postgres/provider_browser_policy_sources.go")
+	handler := readFile(t, root, "internal/webbff/provider_policy_handler.go")
+	migrations := readFile(t, root, "internal/storage/postgres/migrations/077_provider_change_policy_authoring.sql") +
+		readFile(t, root, "internal/storage/postgres/migrations/078_provider_change_policy_exact_proposal_binding.sql")
+	frontend := readFile(t, root, "web/apps/provider-admin/src/ProviderPolicyControls.tsx") +
+		readFile(t, root, "web/apps/provider-admin/src/api.ts")
+	contracts := readFile(t, root, "docs/openapi/provider-policy.openapi.json") + readFile(t, root, "web/package.json")
+	tests := readFile(t, root, "internal/providermanagement/policy_authoring_test.go") +
+		readFile(t, root, "internal/storage/postgres/provider_policy_authoring_integration_test.go") +
+		readFile(t, root, "internal/webbff/provider_policy_handler_test.go") +
+		readFile(t, root, "web/apps/provider-admin/src/ProviderPolicyControls.test.tsx") +
+		readFile(t, root, "web/apps/provider-admin/src/policy_api.test.ts") +
+		readFile(t, root, "internal/storage/postgres/provider_full_flow_integration_test.go") +
+		readFile(t, root, "web/tooling/qualify-provider-full-flow.mjs")
+	records := readFile(t, root, "docs/adr/0195-guarded-provider-change-policy-authoring.md") +
+		readFile(t, root, "docs/STATUS.md") + readFile(t, root, "TODOS.md") +
+		readFile(t, root, "docs/PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html")
+	requireText(t, "provider policy authoring domain", domain,
+		"PolicyProposalRequest", "BuildPolicyProposal", "PolicyImpactTightening", "PolicyImpactRelaxing",
+		"MaximumPolicyProposalAge", "MaximumPolicyApprovalAge", "VerifyPolicyReplacement",
+		"ValidatePolicySessionRequirements", "current policy")
+	requireText(t, "provider policy authoring store", store,
+		"ProposeProviderChangePolicy", "ApproveProviderChangePolicy", "ApplyProviderChangePolicy",
+		"InitializeProviderChangePolicies", "pg_advisory_xact_lock", "requireOptInApproval",
+		"web_provider_change_policy_apply_receipts", "web_provider_change_policy_initializations")
+	requireText(t, "provider policy authoring migrations", migrations,
+		"web_provider_change_policy_proposals", "FORCE ROW LEVEL SECURITY", "DEFERRABLE INITIALLY DEFERRED",
+		"change_policy_proposed", "change_policy_approved", "change_policy_applied",
+		"GRANT INSERT ON web_provider_change_approvals", "exact_proposal_fkey",
+		"web_provider_change_policy_apply_receipts_immutable")
+	requireText(t, "provider policy private handler", handler,
+		"NewProviderPolicyHandler", "NewPrivateProviderPolicyMux", "identity-provider-change-policy",
+		"X-CSRF-Token", "same-origin", "no-store", "MaximumRequestBytes")
+	requireText(t, "provider policy frontend and generated contract", frontend+contracts,
+		"Authentication change policy", "Review policy change", "Approve for five minutes", "Apply proposal",
+		"never determines cryptographic RED", "provider-policy.openapi.json", "api:admin:policy:check")
+	requireText(t, "provider policy adversarial evidence", tests,
+		"duplicate JSON accepted", "two-administrator policy enabled without opt-in approval",
+		"self approval accepted", "current session cannot satisfy", "expired proposal was accepted",
+		"concurrent exact apply replays", "stale concurrent proposal applied", "cancelled policy proposal",
+		"composite proposal authority accepted a substituted approval actor",
+		"public policy mutation route was registered", "browser policy authoring did not activate")
+	requireText(t, "provider policy authoring records", records,
+		"PQC-043C2B4C3B", "ADR 0195", "current policy", "cannot set cryptographic posture", "C4")
+	forbidText(t, "provider policy authoring private fields", strings.ToLower(domain+store+migrations+handler+contracts),
+		"password_body", "access_token", "refresh_token", "private_key_body", "cookie_value", "client_secret_body")
 }
 
 func TestSambaADCompatibilityGovernance(t *testing.T) {

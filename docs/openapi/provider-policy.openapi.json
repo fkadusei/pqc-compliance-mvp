@@ -1,0 +1,237 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "PQCScan private provider change-policy API",
+    "version": "1.0.0",
+    "description": "Private administration-plane contract for current-policy reads, immutable impact proposals, optional exact independent approval, guarded apply and controlled existing-tenant baseline initialization. Public routes never register these operations."
+  },
+  "servers": [{ "url": "https://private-admin.example" }],
+  "security": [{ "sessionCookie": [] }],
+  "paths": {
+    "/admin/api/identity-provider-change-policy": {
+      "get": {
+        "operationId": "readProviderChangePolicy",
+        "parameters": [{ "$ref": "#/components/parameters/Plane" }],
+        "responses": {
+          "200": { "description": "Current exact policy", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Policy" } } } },
+          "401": { "$ref": "#/components/responses/ClosedError" },
+          "403": { "$ref": "#/components/responses/ClosedError" },
+          "409": { "$ref": "#/components/responses/ClosedError" },
+          "503": { "$ref": "#/components/responses/ClosedError" }
+        }
+      }
+    },
+    "/admin/api/identity-provider-change-policy/proposals": {
+      "get": {
+        "operationId": "listProviderChangePolicyProposals",
+        "parameters": [{ "$ref": "#/components/parameters/Plane" }],
+        "responses": {
+          "200": { "description": "Bounded active proposals", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProposalList" } } } },
+          "401": { "$ref": "#/components/responses/ClosedError" },
+          "403": { "$ref": "#/components/responses/ClosedError" },
+          "503": { "$ref": "#/components/responses/ClosedError" }
+        }
+      },
+      "post": {
+        "operationId": "proposeProviderChangePolicy",
+        "parameters": [{ "$ref": "#/components/parameters/CSRF" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProposalRequest" } } } },
+        "responses": {
+          "200": { "description": "Immutable impact proposal", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Proposal" } } } },
+          "400": { "$ref": "#/components/responses/ClosedError" },
+          "401": { "$ref": "#/components/responses/ClosedError" },
+          "403": { "$ref": "#/components/responses/ClosedError" },
+          "409": { "$ref": "#/components/responses/ClosedError" },
+          "503": { "$ref": "#/components/responses/ClosedError" }
+        }
+      }
+    },
+    "/admin/api/identity-provider-change-policy/approve": {
+      "post": {
+        "operationId": "approveProviderChangePolicy",
+        "parameters": [{ "$ref": "#/components/parameters/CSRF" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ActionRequest" } } } },
+        "responses": {
+          "200": { "description": "Exact independent approval", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ApprovalResult" } } } },
+          "400": { "$ref": "#/components/responses/ClosedError" },
+          "401": { "$ref": "#/components/responses/ClosedError" },
+          "403": { "$ref": "#/components/responses/ClosedError" },
+          "409": { "$ref": "#/components/responses/ClosedError" },
+          "503": { "$ref": "#/components/responses/ClosedError" }
+        }
+      }
+    },
+    "/admin/api/identity-provider-change-policy/apply": {
+      "post": {
+        "operationId": "applyProviderChangePolicy",
+        "parameters": [{ "$ref": "#/components/parameters/CSRF" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ActionRequest" } } } },
+        "responses": {
+          "200": { "description": "Immutable apply receipt", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ApplyResult" } } } },
+          "400": { "$ref": "#/components/responses/ClosedError" },
+          "401": { "$ref": "#/components/responses/ClosedError" },
+          "403": { "$ref": "#/components/responses/ClosedError" },
+          "409": { "$ref": "#/components/responses/ClosedError" },
+          "503": { "$ref": "#/components/responses/ClosedError" }
+        }
+      }
+    },
+    "/admin/api/identity-provider-change-policy/initialize": {
+      "post": {
+        "operationId": "initializeProviderChangePolicies",
+        "parameters": [{ "$ref": "#/components/parameters/CSRF" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/InitializationRequest" } } } },
+        "responses": {
+          "200": { "description": "Controlled baseline initialization receipt", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/InitializationResult" } } } },
+          "400": { "$ref": "#/components/responses/ClosedError" },
+          "401": { "$ref": "#/components/responses/ClosedError" },
+          "403": { "$ref": "#/components/responses/ClosedError" },
+          "409": { "$ref": "#/components/responses/ClosedError" },
+          "503": { "$ref": "#/components/responses/ClosedError" }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "sessionCookie": { "type": "apiKey", "in": "cookie", "name": "__Host-pqcscan-session" }
+    },
+    "parameters": {
+      "Plane": { "name": "plane", "in": "query", "required": true, "schema": { "$ref": "#/components/schemas/Plane" } },
+      "CSRF": { "name": "X-CSRF-Token", "in": "header", "required": true, "schema": { "type": "string", "pattern": "^[A-Za-z0-9_-]{43}$" } }
+    },
+    "responses": {
+      "ClosedError": { "description": "Closed error without provider, credential or database detail" }
+    },
+    "schemas": {
+      "Plane": { "type": "string", "enum": ["ADMINISTRATION", "USER"] },
+      "Strength": { "type": "string", "enum": ["AAL1", "AAL2", "AAL3"] },
+      "Digest": { "type": "string", "pattern": "^sha3-384:[0-9a-f]{96}$" },
+      "Identifier": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$" },
+      "Policy": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["schema_version", "organization_id", "access_plane", "version", "minimum_strength", "maximum_authentication_age_seconds", "require_approval", "policy_digest"],
+        "properties": {
+          "schema_version": { "const": "1.0.0" },
+          "organization_id": { "$ref": "#/components/schemas/Identifier" },
+          "access_plane": { "$ref": "#/components/schemas/Plane" },
+          "version": { "type": "integer", "minimum": 1 },
+          "minimum_strength": { "$ref": "#/components/schemas/Strength" },
+          "maximum_authentication_age_seconds": { "type": "integer", "minimum": 60, "maximum": 86400 },
+          "require_approval": { "type": "boolean" },
+          "policy_digest": { "$ref": "#/components/schemas/Digest" }
+        }
+      },
+      "ProposalRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["schema_version", "request_id", "access_plane", "expected_policy_version", "expected_policy_digest", "minimum_strength", "maximum_authentication_age_seconds", "require_approval"],
+        "properties": {
+          "schema_version": { "const": "1.0.0" },
+          "request_id": { "$ref": "#/components/schemas/Identifier" },
+          "access_plane": { "$ref": "#/components/schemas/Plane" },
+          "expected_policy_version": { "type": "integer", "minimum": 1 },
+          "expected_policy_digest": { "$ref": "#/components/schemas/Digest" },
+          "minimum_strength": { "$ref": "#/components/schemas/Strength" },
+          "maximum_authentication_age_seconds": { "type": "integer", "minimum": 60, "maximum": 86400 },
+          "require_approval": { "type": "boolean" }
+        }
+      },
+      "Proposal": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["schema_version", "organization_id", "proposal_id", "actor_subject", "current_policy", "proposed_policy", "command_digest", "impact", "created_at", "expires_at", "replayed"],
+        "properties": {
+          "schema_version": { "const": "1.0.0" },
+          "organization_id": { "$ref": "#/components/schemas/Identifier" },
+          "proposal_id": { "$ref": "#/components/schemas/Identifier" },
+          "actor_subject": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "current_policy": { "$ref": "#/components/schemas/Policy" },
+          "proposed_policy": { "$ref": "#/components/schemas/Policy" },
+          "command_digest": { "$ref": "#/components/schemas/Digest" },
+          "impact": { "type": "string", "enum": ["TIGHTENING", "RELAXING", "MIXED"] },
+          "created_at": { "type": "string", "format": "date-time" },
+          "expires_at": { "type": "string", "format": "date-time" },
+          "replayed": { "type": "boolean" }
+        }
+      },
+      "ProposalList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["schema_version", "proposals"],
+        "properties": {
+          "schema_version": { "const": "1.0.0" },
+          "proposals": { "type": "array", "maxItems": 64, "items": { "$ref": "#/components/schemas/Proposal" } }
+        }
+      },
+      "ActionRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["schema_version", "request_id", "proposal_id", "expected_policy_version", "expected_policy_digest", "expected_command_digest"],
+        "properties": {
+          "schema_version": { "const": "1.0.0" },
+          "request_id": { "$ref": "#/components/schemas/Identifier" },
+          "proposal_id": { "$ref": "#/components/schemas/Identifier" },
+          "expected_policy_version": { "type": "integer", "minimum": 1 },
+          "expected_policy_digest": { "$ref": "#/components/schemas/Digest" },
+          "expected_command_digest": { "$ref": "#/components/schemas/Digest" }
+        }
+      },
+      "ApprovalResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["schema_version", "organization_id", "approval_id", "proposal_id", "access_plane", "actor_subject", "approver_subject", "command_digest", "policy_digest", "approved_at", "expires_at", "replayed"],
+        "properties": {
+          "schema_version": { "const": "1.0.0" },
+          "organization_id": { "$ref": "#/components/schemas/Identifier" },
+          "approval_id": { "$ref": "#/components/schemas/Identifier" },
+          "proposal_id": { "$ref": "#/components/schemas/Identifier" },
+          "access_plane": { "$ref": "#/components/schemas/Plane" },
+          "actor_subject": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "approver_subject": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "command_digest": { "$ref": "#/components/schemas/Digest" },
+          "policy_digest": { "$ref": "#/components/schemas/Digest" },
+          "approved_at": { "type": "string", "format": "date-time" },
+          "expires_at": { "type": "string", "format": "date-time" },
+          "replayed": { "type": "boolean" }
+        }
+      },
+      "ApplyResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["schema_version", "request_id", "proposal_id", "previous_policy_digest", "policy", "applied_at", "replayed"],
+        "properties": {
+          "schema_version": { "const": "1.0.0" },
+          "request_id": { "$ref": "#/components/schemas/Identifier" },
+          "proposal_id": { "$ref": "#/components/schemas/Identifier" },
+          "previous_policy_digest": { "$ref": "#/components/schemas/Digest" },
+          "policy": { "$ref": "#/components/schemas/Policy" },
+          "applied_at": { "type": "string", "format": "date-time" },
+          "replayed": { "type": "boolean" }
+        }
+      },
+      "InitializationRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["schema_version", "request_id"],
+        "properties": {
+          "schema_version": { "const": "1.0.0" },
+          "request_id": { "$ref": "#/components/schemas/Identifier" }
+        }
+      },
+      "InitializationResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["schema_version", "request_id", "policies", "initialized_at", "replayed"],
+        "properties": {
+          "schema_version": { "const": "1.0.0" },
+          "request_id": { "$ref": "#/components/schemas/Identifier" },
+          "policies": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "$ref": "#/components/schemas/Policy" } },
+          "initialized_at": { "type": "string", "format": "date-time" },
+          "replayed": { "type": "boolean" }
+        }
+      }
+    }
+  }
+}

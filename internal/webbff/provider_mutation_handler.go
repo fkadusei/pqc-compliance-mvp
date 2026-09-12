@@ -51,7 +51,24 @@ func NewPrivateProviderMutationMux(handler *ProviderMutationHandler) (*http.Serv
 // NewPrivateProviderAPIMux combines the read and write contracts only when
 // their tenant and direct private origin agree. It never accepts a public mux.
 func NewPrivateProviderAPIMux(read *ProviderManagementHandler, mutations *ProviderMutationHandler) (*http.ServeMux, error) {
+	return newPrivateProviderAPIMux(read, mutations, nil)
+}
+
+func NewPrivateProviderAPIMuxWithPolicy(read *ProviderManagementHandler, mutations *ProviderMutationHandler,
+	policy *ProviderPolicyHandler) (*http.ServeMux, error) {
+	if policy == nil {
+		return nil, webaccess.ErrInvalidContract
+	}
+	return newPrivateProviderAPIMux(read, mutations, policy)
+}
+
+func newPrivateProviderAPIMux(read *ProviderManagementHandler, mutations *ProviderMutationHandler,
+	policy *ProviderPolicyHandler) (*http.ServeMux, error) {
 	if read == nil || mutations == nil || !read.config.PrivateOnly || read.config.PrivateOrigin != mutations.boundary.config.PrivateOrigin || read.config.OrganizationID != mutations.boundary.config.OrganizationID {
+		return nil, webaccess.ErrInvalidContract
+	}
+	if policy != nil && (policy.boundary.config.PrivateOrigin != read.config.PrivateOrigin ||
+		policy.boundary.config.OrganizationID != read.config.OrganizationID) {
 		return nil, webaccess.ErrInvalidContract
 	}
 	mux, err := NewPrivateProviderMutationMux(mutations)
@@ -65,6 +82,12 @@ func NewPrivateProviderAPIMux(read *ProviderManagementHandler, mutations *Provid
 	}
 	if read.binding != nil {
 		mux.Handle("/admin/api/identity-provider-binding", read)
+	}
+	if policy != nil {
+		for _, route := range []string{providerPolicyPath, providerPolicyProposalsPath, providerPolicyApprovePath,
+			providerPolicyApplyPath, providerPolicyInitializePath} {
+			mux.Handle(route, policy)
+		}
 	}
 	return mux, nil
 }

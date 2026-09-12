@@ -4,7 +4,7 @@ ADR 0178 added the evaluation [Test Provider API](openapi/provider-test.openapi.
 
 ## Capability and audience
 
-B3D2/B3D3 provide the guarded workflow/UI. ADRs 0190-0193 add runtime admission/status, source separation and managed-local grant/custody. ADR 0194 now persists explicit baseline policy and approval metadata with production PostgreSQL readers. Guarded policy/approval authoring, external/test adapters and listeners remain B4C3B-E; no live provider is qualified.
+B3D2/B3D3 provide the guarded provider workflow/UI. ADRs 0190-0193 add runtime admission/status, source separation and managed-local grant/custody. ADR 0194 persists explicit baseline policy/approval metadata; ADR 0195 adds guarded private policy reads/proposals/approval/apply/initialization. External/test adapters and listeners remain B4C4-E; no live provider is qualified.
 
 ## What an administrator will do
 
@@ -33,7 +33,9 @@ Use `NewBrowserGovernance` only for explicit evaluation sources. Production must
 
 Use `postgres.NewProductionAdministratorGrantSource` for managed-local authority and optional external delegation. A nil external resolver supports a managed-local-only deployment but denies every external grant. Use `postgres.NewPostgresManagedBrowserSessionSource` inside `providermanagement.NewProductionBrowserSessionCustody`; add only explicitly selected production `TokenCustody` adapters. Never add an adapter fallback or load a token merely to answer validation.
 
-Use `postgres.NewProductionBrowserPolicySource` and `NewProductionBrowserApprovalSource` for durable reads. Newly provisioned organizations receive exact baseline rows for both planes. Migrations 075-076 deliberately expose no runtime approval writer and permit no custom policy row; do not insert custom policy through SQL. Controlled database-administrator tenant cleanup may cascade the immutable rows, but the application cannot delete them. C3B will add the only supported authoring route.
+Use `postgres.NewProductionBrowserPolicySource` and `NewProductionBrowserApprovalSource` for durable reads. Newly provisioned organizations receive exact baseline rows for both planes. Only `ProviderBrowserStore` authoring operations may propose, approve, apply or initialize through `ProviderPolicyHandler`; never insert policy through SQL. Migrations 077-078 append versions and proposal-bound receipts/audit while retaining no application update/delete authority. The current policy authorizes apply; target strength/freshness must already be satisfied; enabling independent approval requires a real second administrator. `NewEvaluationBrowserPolicySource`/approval exist only for the disposable local UI path and cannot enter production composition.
+
+The private policy routes are `/admin/api/identity-provider-change-policy`, `/proposals`, `/approve`, `/apply` and `/initialize`; see `openapi/provider-policy.openapi.json`. Proposals live exactly 15 minutes and approvals at most five. The UI/API never accepts organization, actor, approval facts or cryptographic posture as browser authority. This policy governs provider changes only; CryptoDB/NIST/organization posture policy remains separate and no OPA/Rego evaluator is installed.
 
 Construct evaluation workflow with `postgres.NewProviderBrowserStore`; production composition must use `NewProductionProviderBrowserStore`, which rejects non-production governance/test sources. Supply an idempotent server-side provider tester that retrieves/finishes a separate verified ceremony and never accepts raw subject/group/assurance facts from this API. Managed-local grant/custody are concrete under C2; policy/approval and external/test adapters remain C3/C4. Then construct `webbff.NewProviderMutationHandler` and its isolated private mux. The handler requires deadline-capable HTTP response controllers and uses bounded read/write/database time. It does not configure network exposure. Public muxes must never mount this route set.
 

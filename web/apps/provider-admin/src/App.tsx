@@ -6,6 +6,7 @@ import styles from "./App.module.css";
 import { CreateProviderForm } from "./CreateProviderForm";
 import { TestProviderButton } from "./TestProviderButton";
 import { ProviderTransitionControls } from "./ProviderTransitionControls";
+import { ProviderPolicyControls } from "./ProviderPolicyControls";
 
 type State = { readonly phase: "loading" } | { readonly phase: "error"; readonly denied: boolean } | { readonly phase: "ready"; readonly session: BrowserSession; readonly candidates: readonly Candidate[]; readonly binding: BindingState; readonly plane: Plane; readonly repository: ProviderRepository };
 export function ProviderAdminApp({ repository }: { readonly repository: ProviderRepository }) {
@@ -34,6 +35,8 @@ export function ProviderAdminApp({ repository }: { readonly repository: Provider
       {state.phase === "error" ? <section className={styles.panel} role="alert"><h2>{state.denied ? "Sign-in or access required" : "Provider list unavailable"}</h2><p>{state.denied ? "Use your approved private sign-in flow. This page does not grant administrator access." : "The response could not be safely loaded. No previous records are being shown."}</p><ActionButton onPress={() => setRefresh((value) => value + 1)}>Try again</ActionButton></section> : ready === null ? <p role="status">Verifying access and loading providers…</p> : <>
         <div className={styles.context}><span>Organization <strong>{ready.session.organization_id}</strong></span><span>Signed in as <strong>{ready.session.subject}</strong></span><span>{ready.candidates.length} external candidate{ready.candidates.length === 1 ? "" : "s"}</span></div>
         <BindingSummary binding={ready.binding} candidates={ready.candidates} />
+        <ProviderPolicyControls plane={plane} organization={ready.session.organization_id} subject={ready.session.subject}
+          repository={repository} onChanged={(message) => { setAnnouncement(message); }} />
         <div className={styles.columns}><section className={styles.panel} aria-label="External provider candidates"><h2>{plane === "ADMINISTRATION" ? "Administrator authentication" : "Dashboard authentication"}</h2><p className={styles.muted}>Configuration state is not cryptographic readiness. Managed-local installation is separate from these candidates.</p>
           {ready.candidates.length === 0 ? <div className={styles.empty}><h3>No external provider candidates</h3><p>This does not mean the installed login method is unavailable.</p></div> : <ul className={styles.list}>{ready.candidates.map((item) => <li key={item.provider_id}><button className={styles.provider} onClick={() => setSelected(item.provider_id)} aria-pressed={selected === item.provider_id}><span><strong>{item.display_name}</strong><small>{profileLabel(item.configuration.identity_profile)} · version {item.version}</small></span><span className={styles.badge}>{item.state}</span></button></li>)}</ul>}
         </section><section className={styles.panel} aria-label="Provider details">{candidate === undefined ? <div className={styles.empty}><p className={styles.eyebrow}>CONFIGURATION DETAILS</p><h2>Select a provider</h2><p>Inspect its protocol, mapping, assurance settings and safe reference metadata.</p></div> : <ProviderDetails candidate={candidate} />}</section></div>
@@ -46,7 +49,7 @@ export function ProviderAdminApp({ repository }: { readonly repository: Provider
         onChanged={(changedPlane) => { setShowCreate(false); setSelected(null); if (changedPlane === "ADMINISTRATION") { setState({ phase: "error", denied: true }); setAnnouncement("Authentication configuration changed. Sign in through the active private provider before continuing."); } else { setAnnouncement("Provider configuration updated. Current state reloaded."); setRefresh((value) => value + 1); } }}
         onAccessLost={() => { setShowCreate(false); setSelected(null); setState({ phase: "error", denied: true }); setAnnouncement("Access changed while submitting. The operation may have completed. Sign in through the active provider and inspect current state."); }}
         onConflict={() => { setAnnouncement("The provider state or confirmation changed. Review the refreshed state before trying again."); setRefresh((value) => value + 1); }} />}
-      <section className={styles.next} aria-label="Implementation boundary"><h2>Additional provider changes are next</h2><p>Create, test, enable and rollback controls use the guarded private API. The synthetic preview cannot perform authentication changes. Production custody, federation and deployment qualification remain separate.</p></section>
+      <section className={styles.next} aria-label="Implementation boundary"><h2>Production provider connectivity remains separate</h2><p>Provider policy, create, test, enable and rollback controls use guarded private APIs. The synthetic preview changes only in-memory examples. Production identity-provider ceremonies, token custody, listeners and deployment qualification remain separate.</p></section>
     </main>
   </div>;
 }

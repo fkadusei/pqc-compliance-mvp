@@ -137,7 +137,7 @@ func (s *Store) UpsertOrganization(ctx context.Context, organization Organizatio
 			result, err := tx.ExecContext(ctx, `INSERT INTO web_provider_change_policies(
 				organization_id,access_plane,version,schema_version,minimum_strength,
 				maximum_authentication_age_seconds,require_approval,policy_digest,actor_subject,created_at)
-				VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT(organization_id,access_plane) DO NOTHING`,
+				VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT(organization_id,access_plane,version) DO NOTHING`,
 				organization.ID, policy.Plane, policy.Version, policy.SchemaVersion, policy.MinimumStrength,
 				policy.MaximumAuthenticationAgeSeconds, policy.RequireApproval, policy.Digest,
 				providermanagement.ProviderChangePolicyProvisioningActorSubject, policyCreatedAt)

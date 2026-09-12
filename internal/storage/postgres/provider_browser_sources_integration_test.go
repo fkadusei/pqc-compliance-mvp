@@ -26,7 +26,8 @@ func (productionBrowserPolicyFixture) Descriptor() webaccess.AdapterDescriptor {
 func (productionBrowserPolicyFixture) CurrentBrowserPolicy(_ context.Context, organizationID string,
 	plane identityprofile.AccessPlane, _ time.Time) (providermanagement.BrowserChangePolicy, error) {
 	policy := providermanagement.BrowserChangePolicy{SchemaVersion: providermanagement.SchemaVersion,
-		OrganizationID: organizationID, Plane: plane, Version: 1, MinimumStrength: webaccess.StrengthAAL1}
+		OrganizationID: organizationID, Plane: plane, Version: 1, MinimumStrength: webaccess.StrengthAAL1,
+		MaximumAuthenticationAgeSeconds: 900}
 	policy.Digest, _ = providermanagement.BrowserPolicyDigest(policy)
 	return policy, nil
 }

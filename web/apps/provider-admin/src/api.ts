@@ -1,6 +1,7 @@
 import { parseBrowserSession, type BrowserSession } from "@pqcscan/api-client";
 import type { components } from "./generated/schema";
 import type { components as mutationComponents } from "./generated/mutations";
+import type { components as policyComponents } from "./generated/policy";
 
 export type Candidate = components["schemas"]["Candidate"];
 export type BindingState = components["schemas"]["BindingState"];
@@ -9,6 +10,9 @@ export type Plane = Candidate["access_plane"];
 export type CreateCommand = mutationComponents["schemas"]["Create"];
 export type CreateDraft = Omit<CreateCommand, "schema_version" | "request_id">;
 export type TransitionAction = "enable" | "rollback";
+export type ChangePolicy = policyComponents["schemas"]["Policy"];
+export type PolicyProposal = policyComponents["schemas"]["Proposal"];
+export type PolicyDraft = Pick<ChangePolicy, "minimum_strength" | "maximum_authentication_age_seconds" | "require_approval">;
 export interface PreparedTransition {
   readonly expiresAt: string;
   execute(signal: AbortSignal): Promise<void>;
@@ -30,6 +34,12 @@ export interface ProviderRepository {
   startTest?(candidate: Candidate, signal: AbortSignal): Promise<string>;
   testDirectory?(candidate: Candidate, login: string, password: string, signal: AbortSignal): Promise<Candidate>;
   prepareTransition?(action: TransitionAction, candidate: Candidate, binding: BindingState, signal: AbortSignal): Promise<PreparedTransition>;
+  readPolicy?(plane: Plane, organization: string, signal: AbortSignal): Promise<ChangePolicy>;
+  listPolicyProposals?(plane: Plane, organization: string, signal: AbortSignal): Promise<readonly PolicyProposal[]>;
+  proposePolicy?(draft: PolicyDraft, current: ChangePolicy, actorSubject: string, signal: AbortSignal): Promise<PolicyProposal>;
+  approvePolicy?(proposal: PolicyProposal, approverSubject: string, signal: AbortSignal): Promise<policyComponents["schemas"]["ApprovalResult"]>;
+  applyPolicy?(proposal: PolicyProposal, actorSubject: string, signal: AbortSignal): Promise<policyComponents["schemas"]["ApplyResult"]>;
+  initializePolicies?(organization: string, signal: AbortSignal): Promise<policyComponents["schemas"]["InitializationResult"]>;
 }
 export class ProviderAPIError extends Error {
   constructor(readonly status: number) { super("Provider administration request unavailable"); }
@@ -192,6 +202,87 @@ export function parseCSRFCookie(cookieHeader: string): string {
   return matches[0]!;
 }
 
+const policyDigest = (value: unknown): value is string => typeof value === "string" && /^sha3-384:[0-9a-f]{96}$/u.test(value);
+
+export function parseChangePolicy(input: unknown, organization: string, plane: Plane): ChangePolicy {
+  const value = object(input, ["schema_version", "organization_id", "access_plane", "version", "minimum_strength", "maximum_authentication_age_seconds", "require_approval", "policy_digest"]);
+  if (value.schema_version !== "1.0.0" || value.organization_id !== organization || value.access_plane !== plane ||
+    !version(value.version) || !oneOf(value.minimum_strength, ["AAL1", "AAL2", "AAL3"]) ||
+    typeof value.maximum_authentication_age_seconds !== "number" || !Number.isSafeInteger(value.maximum_authentication_age_seconds) ||
+    value.maximum_authentication_age_seconds < 60 || value.maximum_authentication_age_seconds > 86_400 ||
+    typeof value.require_approval !== "boolean" || !policyDigest(value.policy_digest)) throw new ProviderAPIError(503);
+  return value as unknown as ChangePolicy;
+}
+
+export function parsePolicyProposal(input: unknown, organization: string, plane: Plane): PolicyProposal {
+  const value = object(input, ["schema_version", "organization_id", "proposal_id", "actor_subject", "current_policy", "proposed_policy", "command_digest", "impact", "created_at", "expires_at", "replayed"]);
+  if (value.schema_version !== "1.0.0" || value.organization_id !== organization || !id(value.proposal_id) ||
+    !text(value.actor_subject) || !policyDigest(value.command_digest) || !oneOf(value.impact, ["TIGHTENING", "RELAXING", "MIXED"]) ||
+    !date(value.created_at) || !date(value.expires_at) || Date.parse(value.expires_at) - Date.parse(value.created_at) !== 900_000 ||
+    typeof value.replayed !== "boolean") throw new ProviderAPIError(503);
+  const current = parseChangePolicy(value.current_policy, organization, plane);
+  const proposed = parseChangePolicy(value.proposed_policy, organization, plane);
+  if (proposed.version !== current.version + 1 || proposed.policy_digest === current.policy_digest) throw new ProviderAPIError(503);
+  return value as unknown as PolicyProposal;
+}
+
+export function parsePolicyProposalList(input: unknown, organization: string, plane: Plane): readonly PolicyProposal[] {
+  const value = object(input, ["schema_version", "proposals"]);
+  if (value.schema_version !== "1.0.0" || !Array.isArray(value.proposals) || value.proposals.length > 64) throw new ProviderAPIError(503);
+  const proposals = value.proposals.map((proposal) => parsePolicyProposal(proposal, organization, plane));
+  for (let index = 1; index < proposals.length; index++) {
+    const previous = proposals[index - 1]!, current = proposals[index]!;
+    if (Date.parse(previous.created_at) > Date.parse(current.created_at) ||
+      previous.created_at === current.created_at && previous.proposal_id >= current.proposal_id) throw new ProviderAPIError(503);
+  }
+  return proposals;
+}
+
+function policyActionRequest(proposal: PolicyProposal, prefix: "approve" | "apply"): policyComponents["schemas"]["ActionRequest"] {
+  return { schema_version: "1.0.0", request_id: policyRequestID(prefix), proposal_id: proposal.proposal_id,
+    expected_policy_version: proposal.current_policy.version, expected_policy_digest: proposal.current_policy.policy_digest,
+    expected_command_digest: proposal.command_digest };
+}
+
+function policyRequestID(prefix: string): string {
+  let uuid: string;
+  try { uuid = globalThis.crypto.randomUUID(); } catch { throw new ProviderAPIError(503); }
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u.test(uuid)) throw new ProviderAPIError(503);
+  return `provider-policy-${prefix}-${uuid}`;
+}
+
+function parsePolicyApproval(input: unknown, proposal: PolicyProposal, approverSubject: string): policyComponents["schemas"]["ApprovalResult"] {
+  const value = object(input, ["schema_version", "organization_id", "approval_id", "proposal_id", "access_plane", "actor_subject", "approver_subject", "command_digest", "policy_digest", "approved_at", "expires_at", "replayed"]);
+  if (value.schema_version !== "1.0.0" || value.organization_id !== proposal.organization_id || !id(value.approval_id) ||
+    value.proposal_id !== proposal.proposal_id || value.access_plane !== proposal.current_policy.access_plane ||
+    value.actor_subject !== proposal.actor_subject || value.approver_subject !== approverSubject || approverSubject === proposal.actor_subject ||
+    value.command_digest !== proposal.command_digest || value.policy_digest !== proposal.current_policy.policy_digest ||
+    !date(value.approved_at) || !date(value.expires_at) || Date.parse(value.expires_at) <= Date.parse(value.approved_at) ||
+    Date.parse(value.expires_at) - Date.parse(value.approved_at) > 300_000 || typeof value.replayed !== "boolean") throw new ProviderAPIError(503);
+  return value as unknown as policyComponents["schemas"]["ApprovalResult"];
+}
+
+function parsePolicyApply(input: unknown, proposal: PolicyProposal): policyComponents["schemas"]["ApplyResult"] {
+  const value = object(input, ["schema_version", "request_id", "proposal_id", "previous_policy_digest", "policy", "applied_at", "replayed"]);
+  const policy = parseChangePolicy(value.policy, proposal.organization_id, proposal.current_policy.access_plane);
+  if (value.schema_version !== "1.0.0" || !id(value.request_id) || value.proposal_id !== proposal.proposal_id ||
+    value.previous_policy_digest !== proposal.current_policy.policy_digest || policy.version !== proposal.proposed_policy.version ||
+    policy.minimum_strength !== proposal.proposed_policy.minimum_strength ||
+    policy.maximum_authentication_age_seconds !== proposal.proposed_policy.maximum_authentication_age_seconds ||
+    policy.require_approval !== proposal.proposed_policy.require_approval || policy.policy_digest !== proposal.proposed_policy.policy_digest ||
+    !date(value.applied_at) || typeof value.replayed !== "boolean") throw new ProviderAPIError(503);
+  return value as unknown as policyComponents["schemas"]["ApplyResult"];
+}
+
+function parsePolicyInitialization(input: unknown, organization: string): policyComponents["schemas"]["InitializationResult"] {
+  const value = object(input, ["schema_version", "request_id", "policies", "initialized_at", "replayed"]);
+  if (value.schema_version !== "1.0.0" || !id(value.request_id) || !Array.isArray(value.policies) || value.policies.length !== 2 ||
+    !date(value.initialized_at) || typeof value.replayed !== "boolean") throw new ProviderAPIError(503);
+  parseChangePolicy(value.policies[0], organization, "ADMINISTRATION");
+  parseChangePolicy(value.policies[1], organization, "USER");
+  return value as unknown as policyComponents["schemas"]["InitializationResult"];
+}
+
 function parseConfirmation(input: unknown): mutationComponents["schemas"]["Confirmation"] {
   const value = object(input, ["schema_version", "confirmation", "expires_at"]);
   if (value.schema_version !== "1.0.0" || typeof value.confirmation !== "string" || !/^[A-Za-z0-9_-]{43}$/u.test(value.confirmation) || !date(value.expires_at)) throw new ProviderAPIError(503);
@@ -276,6 +367,50 @@ export function createPrivateProviderRepository(origin = globalThis.location.ori
   }
   return {
     mode: "same-origin",
+    async readPolicy(plane, organization, signal) {
+      if (!id(organization) || !["ADMINISTRATION", "USER"].includes(plane)) throw new ProviderAPIError(503);
+      return parseChangePolicy(await exchange(`/admin/api/identity-provider-change-policy?plane=${plane}`, signal), organization, plane);
+    },
+    async listPolicyProposals(plane, organization, signal) {
+      if (!id(organization) || !["ADMINISTRATION", "USER"].includes(plane)) throw new ProviderAPIError(503);
+      return parsePolicyProposalList(await exchange(`/admin/api/identity-provider-change-policy/proposals?plane=${plane}`, signal), organization, plane);
+    },
+    async proposePolicy(draft, current, actorSubject, signal) {
+      parseChangePolicy(current, current.organization_id, current.access_plane);
+      if (!text(actorSubject) || !oneOf(draft.minimum_strength, ["AAL1", "AAL2", "AAL3"]) ||
+        !Number.isSafeInteger(draft.maximum_authentication_age_seconds) || draft.maximum_authentication_age_seconds < 60 ||
+        draft.maximum_authentication_age_seconds > 86_400 || typeof draft.require_approval !== "boolean") throw new ProviderAPIError(400);
+      const request: policyComponents["schemas"]["ProposalRequest"] = { schema_version: "1.0.0", request_id: policyRequestID("proposal"),
+        access_plane: current.access_plane, expected_policy_version: current.version, expected_policy_digest: current.policy_digest,
+        minimum_strength: draft.minimum_strength, maximum_authentication_age_seconds: draft.maximum_authentication_age_seconds,
+        require_approval: draft.require_approval };
+      const result = parsePolicyProposal(await exchange("/admin/api/identity-provider-change-policy/proposals", signal, "POST", JSON.stringify(request),
+        { "X-CSRF-Token": parseCSRFCookie(cookieSource()) }), current.organization_id, current.access_plane);
+      if (result.actor_subject !== actorSubject || result.current_policy.policy_digest !== current.policy_digest ||
+        result.proposed_policy.minimum_strength !== draft.minimum_strength ||
+        result.proposed_policy.maximum_authentication_age_seconds !== draft.maximum_authentication_age_seconds ||
+        result.proposed_policy.require_approval !== draft.require_approval) throw new ProviderAPIError(503);
+      return result;
+    },
+    async approvePolicy(input, approverSubject, signal) {
+      const proposal = parsePolicyProposal(structuredClone(input), input.organization_id, input.current_policy.access_plane);
+      const request = policyActionRequest(proposal, "approve");
+      return parsePolicyApproval(await exchange("/admin/api/identity-provider-change-policy/approve", signal, "POST", JSON.stringify(request),
+        { "X-CSRF-Token": parseCSRFCookie(cookieSource()) }), proposal, approverSubject);
+    },
+    async applyPolicy(input, actorSubject, signal) {
+      const proposal = parsePolicyProposal(structuredClone(input), input.organization_id, input.current_policy.access_plane);
+      if (proposal.actor_subject !== actorSubject) throw new ProviderAPIError(403);
+      const request = policyActionRequest(proposal, "apply");
+      return parsePolicyApply(await exchange("/admin/api/identity-provider-change-policy/apply", signal, "POST", JSON.stringify(request),
+        { "X-CSRF-Token": parseCSRFCookie(cookieSource()) }), proposal);
+    },
+    async initializePolicies(organization, signal) {
+      if (!id(organization)) throw new ProviderAPIError(403);
+      const request: policyComponents["schemas"]["InitializationRequest"] = { schema_version: "1.0.0", request_id: policyRequestID("initialize") };
+      return parsePolicyInitialization(await exchange("/admin/api/identity-provider-change-policy/initialize", signal, "POST", JSON.stringify(request),
+        { "X-CSRF-Token": parseCSRFCookie(cookieSource()) }), organization);
+    },
     async prepareTransition(action, input, snapshot, signal) {
       const candidate = structuredClone(input), binding = structuredClone(snapshot);
       const command = buildTransitionCommand(action, candidate, binding);
