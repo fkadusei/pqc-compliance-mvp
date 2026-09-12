@@ -1,6 +1,6 @@
 # Validation Record
 
-## PQC-043C2C Samba AD-compatible binary identity and groups — 2026-09-10
+## PQC-043C2C Samba AD-compatible binary identity and groups — 2026-09-12
 
 ADR 0189 adds a closed AD-shaped identifier/account/group interpretation layer and an exact disposable Samba AD LDS gate. This is **locally qualified compatibility evidence**, not Microsoft Active Directory or production qualification.
 
@@ -13,6 +13,7 @@ ADR 0189 adds a closed AD-shaped identifier/account/group interpretation layer a
 - Deliberate closure: the generic exported LDAP constructor still rejects Active Directory, simple bind returns `ChannelBindingVerified=false`, and the compatibility test does not perform a PQCScan AD user login or issue a session. Active Directory remains disabled in provider administration.
 - Passed release gates after final hardening: `make test-governance`; complete `make test-local` including 52 frontend tests, dashboard/admin builds, Storybook, zero production npm vulnerabilities and all Go packages; Windows AMD64/ARM64 `make test-platform-builds`; `go vet ./...`; `go mod tidy -diff`; `make build`; and `git diff --check`. `FuzzActiveDirectoryBinaryIdentifiers` completed 2,663,633 executions in 30 seconds without a failure.
 - Passed regression: `make test-openldap-directory` retained LDAPS/StartTLS authentication, candidate proof, route/session behavior and all credential/injection/duplicate/overflow/trust/name/downgrade/outage denials. The final Samba harness verifies the certificate FQDN while routing to the exact Docker-returned internal IP, uses pre-generated exact test TLS material, and waits on the actual exact-CA/service-bind/client path rather than trusting container health, container-DNS or asynchronous certificate-generation timing.
+- Passed independent GitHub qualification: PR #164 CI run `34706731258` completed the native Linux AMD64 Samba gate and all main test/release-policy steps successfully in 9m5s; the browser job passed in 1m41s. The scheduled/manual-only fuzz job was skipped by normal pull-request policy, while the affected identifier fuzz target was run locally as recorded above.
 - Not run or claimed: Microsoft Windows Server AD DS, an approved channel-binding/signing transport, an enforced total BER response-byte/allocation ceiling, production trust/service-custody/admission/session/form sources, listener packaging, certificate/credential rotation, failover/HA/load, customer directory evidence or independent production approval.
 
 ## PQC-055 CipherPosture naming migration plan — 2026-09-10
