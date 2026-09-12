@@ -8,6 +8,8 @@ ADRs 0190/0191 require the deployment to attest that the exact OIDC, SAML-broker
 
 ADR 0192 strengthens organization policies that require another approver. The approval is accepted only if the second subject is different and still holds a fresh grant in the exact current administrator group/provider. Evaluation sources cannot enter a production workflow. Concrete production grant, custody, policy and approval adapters are still being built; do not treat this contract as a deployed approval system.
 
+ADR 0193 now makes managed-local grant and credential-custody checks concrete through PostgreSQL. After administration switches to an external provider, local membership is no longer current authority; the exact configured external group and approved token-custody adapter must validate. Missing external integration denies administration rather than falling back. External adapters and durable policy/approval remain unqualified.
+
 Test Provider is now usable in the [disposable authenticated lab](../LOCAL_PROVIDER_TEST_LAB.md) (ADR 0179). It signs in through a local test IdP and saves the verified result in PostgreSQL. A successful test marks the candidate TESTED and leaves it inactive; MFA follows organization policy. The separate synthetic preview keeps this control disabled. The normal local-web launcher remains unchanged; use the dedicated lab script for this flow.
 
 Provider-test progress now has a persistent start/claim record (ADR 0177). An interrupted claimed test cannot silently rerun an identity-provider code; a new test will be needed. This checkpoint adds no manual Test Provider button. The remaining work is the private browser flow and verified result handoff.
@@ -18,7 +20,7 @@ B3D3's [provider preview](../PROVIDER_ADMIN_UI.md) now includes guarded Create C
 
 The migration-065 upgrade correction preserves existing rollback targets; it requires no change to your login settings. B3D2's guarded API is built, while provider change forms and live UI composition remain unfinished. Database operators should use the [database guide](DATABASE_OPERATIONS.md), not reset migration history.
 
-The guarded provider-change API/workflow is built and locally tested; the screens are next in B3D3. Read the [plain-language workflow](../PROVIDER_BROWSER_WORKFLOW.md). One current administrator is sufficient under baseline policy; additional assurance/approval is policy-dependent. This slice does not add buttons or change the existing manual login environment, and production source adapters remain B4.
+The guarded provider-change API/workflow and private screens are built and locally tested. Read the [plain-language workflow](../PROVIDER_BROWSER_WORKFLOW.md). One current administrator is sufficient under baseline policy; additional assurance/approval is policy-dependent. The synthetic preview and disposable lab remain evaluation-only, while production source/listener work remains B4.
 
 After an administration-provider switch, the former local administrator cannot authorize new provider changes. Explicit rollback requires the currently selected provider's administrator; an old local account is not an emergency fallback. The browser controls for this workflow are not yet available.
 

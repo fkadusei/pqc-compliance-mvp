@@ -27,8 +27,8 @@ type AdministratorGrant struct {
 }
 type AdministratorGrantSource interface {
 	BrowserGovernanceSource
-	RequiredGroup(context.Context, string, string) (string, error)
-	CurrentGrant(context.Context, string, string, string) (AdministratorGrant, error)
+	RequiredGroup(context.Context, string, string, time.Time) (string, error)
+	CurrentGrant(context.Context, string, string, string, time.Time) (AdministratorGrant, error)
 }
 type BrowserSessionCustody interface {
 	BrowserGovernanceSource
@@ -138,12 +138,12 @@ func (governance *BrowserGovernance) VerifyCurrentAdministrator(ctx context.Cont
 	}
 	operation, cancel := context.WithTimeout(ctx, MaximumBrowserGovernanceResolution)
 	defer cancel()
-	group, err := governance.grants.RequiredGroup(operation, record.OrganizationID, record.ProviderID)
+	group, err := governance.grants.RequiredGroup(operation, record.OrganizationID, record.ProviderID, at)
 	if err != nil || !boundedText(group, 1, 512) {
 		return ErrForbidden
 	}
-	grant, err := governance.grants.CurrentGrant(operation, record.OrganizationID, record.ProviderID, record.Subject)
-	if err != nil || operation.Err() != nil || validateAdministratorGrant(grant, record.OrganizationID, record.ProviderID, record.Subject, group, at) != nil {
+	grant, err := governance.grants.CurrentGrant(operation, record.OrganizationID, record.ProviderID, record.Subject, at)
+	if err != nil || operation.Err() != nil || ValidateAdministratorGrant(grant, record.OrganizationID, record.ProviderID, record.Subject, group, at) != nil {
 		return ErrForbidden
 	}
 	if governance.custody.ValidateBrowserSession(operation, record.DefensiveCopy(), at) != nil || operation.Err() != nil {
@@ -177,19 +177,19 @@ func (governance *BrowserGovernance) VerifyChangePolicy(ctx context.Context, rec
 		!approval.ExpiresAt.After(at) || approval.ExpiresAt.Sub(approval.ApprovedAt) > 5*time.Minute {
 		return ErrForbidden
 	}
-	group, err := governance.grants.RequiredGroup(operation, record.OrganizationID, record.ProviderID)
+	group, err := governance.grants.RequiredGroup(operation, record.OrganizationID, record.ProviderID, at)
 	if err != nil || !boundedText(group, 1, 512) {
 		return ErrForbidden
 	}
-	approverGrant, err := governance.grants.CurrentGrant(operation, policy.OrganizationID, record.ProviderID, approval.ApproverSubject)
-	if err != nil || operation.Err() != nil || validateAdministratorGrant(approverGrant, policy.OrganizationID,
+	approverGrant, err := governance.grants.CurrentGrant(operation, policy.OrganizationID, record.ProviderID, approval.ApproverSubject, at)
+	if err != nil || operation.Err() != nil || ValidateAdministratorGrant(approverGrant, policy.OrganizationID,
 		record.ProviderID, approval.ApproverSubject, group, at) != nil {
 		return ErrForbidden
 	}
 	return nil
 }
 
-func validateAdministratorGrant(grant AdministratorGrant, organizationID, providerID, subject, groupID string, at time.Time) error {
+func ValidateAdministratorGrant(grant AdministratorGrant, organizationID, providerID, subject, groupID string, at time.Time) error {
 	if !grant.Active || grant.Version == 0 || grant.OrganizationID != organizationID || grant.ProviderID != providerID ||
 		grant.Subject != subject || grant.GroupID != groupID || !canonicalTime(grant.ObservedAt) ||
 		!canonicalTime(grant.ExpiresAt) || grant.ObservedAt.After(at) || !grant.ExpiresAt.After(at) ||

@@ -31,12 +31,12 @@ func (s *governanceSources) observeDeadline(ctx context.Context) {
 	}
 }
 
-func (s *governanceSources) RequiredGroup(ctx context.Context, _, _ string) (string, error) {
+func (s *governanceSources) RequiredGroup(ctx context.Context, _, _ string, _ time.Time) (string, error) {
 	s.observeDeadline(ctx)
 	return s.group, nil
 }
 
-func (s *governanceSources) CurrentGrant(ctx context.Context, _, _, subject string) (AdministratorGrant, error) {
+func (s *governanceSources) CurrentGrant(ctx context.Context, _, _, subject string, _ time.Time) (AdministratorGrant, error) {
 	s.observeDeadline(ctx)
 	if s.approverGrant.Subject == subject {
 		return s.approverGrant, nil

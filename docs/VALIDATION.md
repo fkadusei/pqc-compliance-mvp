@@ -1,5 +1,16 @@
 # Validation Record
 
+## PQC-043C2B4C2 production administrator grant and session custody — 2026-09-12
+
+ADR 0193 supplies concrete production-class managed-local grant/custody sources and strict external seams. It is **built and locally exercised** with disposable PostgreSQL and fake external adapters, not an external IdP/token-custody implementation, listener or live-provider qualification.
+
+- Race/unit tests cover canonical exact external grant request fields; invalid tenant/provider/version/SHA3-384 digest/administration plane/profile/subject/group/time; managed versus external custody routing; missing/failing external custody without fallback; changed adapter/provider; cancellation; evaluation/duplicate/typed-nil source denial.
+- Disposable PostgreSQL proves active managed-local group/membership/account/principal grant, unknown-subject denial, real managed credential custody, changed credential-version denial and a joined production-mode confirmation using exact production source identities.
+- The same lifecycle activates an external administration candidate, proves managed-local grant closure, denies a missing external resolver, validates the exact configured external group through a production-class resolver, rejects substituted group output and denies cross-tenant lookup.
+- The test is included permanently in `make postgres-test`; the complete disposable PostgreSQL suite passes with migrations current.
+- Passed real Chrome/private TLS/PostgreSQL provider flow, complete `make test-local` (56 frontend tests plus one opt-in skip, all Go packages, builds/Storybook and zero production npm vulnerabilities), Windows AMD64/ARM64 cross-builds, `make test-governance`, `go vet ./...`, `go mod tidy -diff`, `make build` and `git diff --check`.
+- No stored/transmitted schema, migration or new cryptographic algorithm changed. External group/token-custody adapters, policy/approval, provider-test implementation, listeners and live qualification remain open.
+
 ## PQC-043C2B4C1 production browser-governance source admission — 2026-09-12
 
 ADR 0192 adds a production source-admission contract and independent approver-grant validation. It is **built and cloud-free tested**, not a concrete production source, released listener or live-provider qualification.
