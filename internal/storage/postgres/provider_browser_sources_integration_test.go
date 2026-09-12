@@ -24,7 +24,7 @@ func (productionBrowserPolicyFixture) Descriptor() webaccess.AdapterDescriptor {
 	return webaccess.AdapterDescriptor{Name: "production-browser-policy-fixture", Class: webaccess.ClassProduction}
 }
 func (productionBrowserPolicyFixture) CurrentBrowserPolicy(_ context.Context, organizationID string,
-	plane identityprofile.AccessPlane) (providermanagement.BrowserChangePolicy, error) {
+	plane identityprofile.AccessPlane, _ time.Time) (providermanagement.BrowserChangePolicy, error) {
 	policy := providermanagement.BrowserChangePolicy{SchemaVersion: providermanagement.SchemaVersion,
 		OrganizationID: organizationID, Plane: plane, Version: 1, MinimumStrength: webaccess.StrengthAAL1}
 	policy.Digest, _ = providermanagement.BrowserPolicyDigest(policy)
@@ -36,8 +36,8 @@ type productionBrowserApprovalFixture struct{}
 func (productionBrowserApprovalFixture) Descriptor() webaccess.AdapterDescriptor {
 	return webaccess.AdapterDescriptor{Name: "production-browser-approval-fixture", Class: webaccess.ClassProduction}
 }
-func (productionBrowserApprovalFixture) CurrentBrowserApproval(context.Context, string, string,
-	string) (providermanagement.BrowserApproval, error) {
+func (productionBrowserApprovalFixture) CurrentBrowserApproval(context.Context, string, string, string,
+	string, time.Time) (providermanagement.BrowserApproval, error) {
 	return providermanagement.BrowserApproval{}, providermanagement.ErrForbidden
 }
 

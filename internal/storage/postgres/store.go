@@ -19,6 +19,7 @@ import (
 	"github.com/example/pqcscan/internal/discovery"
 	"github.com/example/pqcscan/internal/evidence"
 	"github.com/example/pqcscan/internal/execution"
+	"github.com/example/pqcscan/internal/identityprofile"
 	"github.com/example/pqcscan/internal/policyprofile"
 	"github.com/example/pqcscan/internal/providerauth"
 	"github.com/example/pqcscan/internal/providermanagement"
@@ -112,12 +113,49 @@ func (s *Store) UpsertOrganization(ctx context.Context, organization Organizatio
 	if len(organization.Name) == 0 || len(organization.Name) > 256 {
 		return invalidInput(errors.New("postgres control plane: organization name must be 1-256 characters"))
 	}
+	baselines := make([]providermanagement.BrowserChangePolicy, 0, 2)
+	for _, plane := range []identityprofile.AccessPlane{identityprofile.PlaneAdministration, identityprofile.PlaneUser} {
+		policy, err := providermanagement.BaselineBrowserChangePolicy(organization.ID, plane)
+		if err != nil {
+			return invalidInput(errors.New("postgres control plane: invalid provider change policy baseline"))
+		}
+		baselines = append(baselines, policy)
+	}
 	return s.withTenantTx(ctx, organization.ID, sql.LevelSerializable, func(tx *sql.Tx) error {
 		_, err := tx.ExecContext(ctx, `INSERT INTO organizations(id,name)
 			VALUES($1,$2)
 			ON CONFLICT(id) DO UPDATE SET name=EXCLUDED.name,updated_at=now()`, organization.ID, organization.Name)
 		if err != nil {
 			return fmt.Errorf("upsert organization: %w", err)
+		}
+		var policyCreatedAt time.Time
+		if err := tx.QueryRowContext(ctx, `SELECT date_trunc('second',clock_timestamp())`).Scan(&policyCreatedAt); err != nil {
+			return fmt.Errorf("upsert organization: policy timestamp: %w", err)
+		}
+		policyCreatedAt = policyCreatedAt.UTC()
+		for _, policy := range baselines {
+			result, err := tx.ExecContext(ctx, `INSERT INTO web_provider_change_policies(
+				organization_id,access_plane,version,schema_version,minimum_strength,
+				maximum_authentication_age_seconds,require_approval,policy_digest,actor_subject,created_at)
+				VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT(organization_id,access_plane) DO NOTHING`,
+				organization.ID, policy.Plane, policy.Version, policy.SchemaVersion, policy.MinimumStrength,
+				policy.MaximumAuthenticationAgeSeconds, policy.RequireApproval, policy.Digest,
+				providermanagement.ProviderChangePolicyProvisioningActorSubject, policyCreatedAt)
+			if err != nil {
+				return fmt.Errorf("upsert organization: initialize provider change policy: %w", err)
+			}
+			inserted, err := result.RowsAffected()
+			if err != nil {
+				return fmt.Errorf("upsert organization: inspect provider change policy initialization: %w", err)
+			}
+			if inserted == 1 {
+				if err := insertAudit(ctx, tx, organization.ID, "system",
+					providermanagement.ProviderChangePolicyProvisioningActorSubject,
+					"identity_provider.change_policy_initialized", "identity_provider_change_policy", string(policy.Plane),
+					map[string]any{"version": policy.Version, "policy_digest": policy.Digest}); err != nil {
+					return err
+				}
+			}
 		}
 		return insertAudit(ctx, tx, organization.ID, "system", "pqcscan-db", "organization.provisioned", "organization", organization.ID,
 			map[string]any{"name": organization.Name})

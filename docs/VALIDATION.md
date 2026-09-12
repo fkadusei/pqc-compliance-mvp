@@ -1,5 +1,16 @@
 # Validation Record
 
+## PQC-043C2B4C3A provider-change policy baseline and durable sources — 2026-09-12
+
+ADR 0194 and migrations 075-076 add explicit baseline persistence, controlled database-administrator cleanup and production PostgreSQL policy/approval readers. This is **built and locally exercised**, not guarded policy authoring, a production listener or live-provider qualification.
+
+- Domain tests cover exact administration/user baseline, version 1, AAL1, 900-second freshness, no mandatory approval, organization/plane-bound SHA3-384 digest and invalid organization/plane denial.
+- Disposable PostgreSQL proves atomic two-plane initialization and matching audit, repeat provisioning without duplicates, recomputed exact reads, before-creation and cross-tenant denial.
+- Admin-seeded test approval proves exact actor/command/current-policy/time read; missing, wrong-actor and expired approval close. The application role cannot insert approvals or delete immutable records, and updates are rejected.
+- Migration constraints permit only the explicit baseline through the C3A application insert path, bind approvals to the exact policy/plane and retain no credential/token/cookie/private-key fields. Controlled database-administrator organization deletion cascades policy/approval records without granting application deletion. Existing-tenant governed initialization and all policy/approval UI/API writes remain C3B.
+- The lifecycle is added permanently to `make postgres-test`. The complete live PostgreSQL suite passes with migrations current, including historical migration-065/068 upgrade fixtures. The first full run exposed those fixtures calling current organization provisioning before the new policy tables existed; they now seed only the organization shape valid at their historical schema boundary and both upgrade paths pass.
+- Passed the real Chrome/private TLS/PostgreSQL provider workflow; expected rejected TLS probe handshakes remained closed. Passed complete `make test-local` (56 frontend tests plus one opt-in skip, all Go packages, dashboard/admin builds, Storybook and zero production npm vulnerabilities), Windows AMD64/ARM64 cross-builds, race-enabled provider-management/PostgreSQL unit tests, `make test-governance`, `go vet ./...`, `go mod tidy -diff`, `make build` and `git diff --check`.
+
 ## PQC-043C2B4C2 production administrator grant and session custody — 2026-09-12
 
 ADR 0193 supplies concrete production-class managed-local grant/custody sources and strict external seams. It is **built and locally exercised** with disposable PostgreSQL and fake external adapters, not an external IdP/token-custody implementation, listener or live-provider qualification.

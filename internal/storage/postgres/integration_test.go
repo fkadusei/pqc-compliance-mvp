@@ -606,7 +606,7 @@ func TestPostgresControlPlaneLifecycle(t *testing.T) {
 	if retry.Status != execution.AcceptanceDuplicate || retry.Receipt != decision.Receipt {
 		t.Fatalf("exact retry did not return original receipt: %+v", retry)
 	}
-	expectedAudit := []string{"organization.provisioned", "asset.upserted", "asset.upserted", "asset_observation.accepted", "discovery_scan_intent.created", "asset_observation.accepted", "asset_observation.accepted", "discovery_scan_intent.created", "asset_observation.accepted", "asset_attribute_set.registered", "asset_relationship.registered", "policy_profile.registered", "evidence_import.registered"}
+	expectedAudit := []string{"identity_provider.change_policy_initialized", "identity_provider.change_policy_initialized", "organization.provisioned", "asset.upserted", "asset.upserted", "asset_observation.accepted", "discovery_scan_intent.created", "asset_observation.accepted", "asset_observation.accepted", "discovery_scan_intent.created", "asset_observation.accepted", "asset_attribute_set.registered", "asset_relationship.registered", "policy_profile.registered", "evidence_import.registered"}
 	for i := 0; i < 101; i++ {
 		expectedAudit = append(expectedAudit, "evidence_import.registered")
 	}
@@ -1221,6 +1221,8 @@ func cleanupIntegrationOrganization(t *testing.T, db *sql.DB, organizationID str
 		`DELETE FROM web_identity_provider_bindings WHERE organization_id=$1`,
 		`DELETE FROM web_identity_provider_policy_evidence WHERE organization_id=$1`,
 		`DELETE FROM web_identity_provider_tests WHERE organization_id=$1`,
+		`DELETE FROM web_provider_change_approvals WHERE organization_id=$1`,
+		`DELETE FROM web_provider_change_policies WHERE organization_id=$1`,
 		`DELETE FROM web_identity_provider_receipts WHERE organization_id=$1`,
 		`DELETE FROM web_identity_provider_candidates WHERE organization_id=$1`,
 		`DELETE FROM web_production_local_user_forms WHERE organization_id=$1`,

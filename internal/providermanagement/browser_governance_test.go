@@ -52,12 +52,14 @@ func (s *governanceSources) ValidateBrowserSession(ctx context.Context, _ webacc
 	return nil
 }
 
-func (s *governanceSources) CurrentBrowserPolicy(ctx context.Context, _ string, _ identityprofile.AccessPlane) (BrowserChangePolicy, error) {
+func (s *governanceSources) CurrentBrowserPolicy(ctx context.Context, _ string, _ identityprofile.AccessPlane,
+	_ time.Time) (BrowserChangePolicy, error) {
 	s.observeDeadline(ctx)
 	return s.policy, nil
 }
 
-func (s *governanceSources) CurrentBrowserApproval(ctx context.Context, _, _, _ string) (BrowserApproval, error) {
+func (s *governanceSources) CurrentBrowserApproval(ctx context.Context, _, _, _, _ string,
+	_ time.Time) (BrowserApproval, error) {
 	s.observeDeadline(ctx)
 	return s.approval, nil
 }
@@ -150,6 +152,27 @@ func TestBrowserGovernanceIsCurrentExactAndPolicyDriven(t *testing.T) {
 	revokedApprover.approverGrant.Active = false
 	if verify(&revokedApprover) == nil {
 		t.Fatal("approval from a no-longer-authorized administrator was accepted")
+	}
+}
+
+func TestBaselineBrowserChangePolicyIsExplicitAndDigestBound(t *testing.T) {
+	for _, plane := range []identityprofile.AccessPlane{identityprofile.PlaneAdministration, identityprofile.PlaneUser} {
+		policy, err := BaselineBrowserChangePolicy("org-001", plane)
+		if err != nil || policy.Version != 1 || policy.MinimumStrength != webaccess.StrengthAAL1 ||
+			policy.MaximumAuthenticationAgeSeconds != BaselineMaximumAuthenticationAgeSeconds ||
+			policy.RequireApproval || policy.Digest == "" {
+			t.Fatalf("baseline=%+v error=%v", policy, err)
+		}
+		digest, err := BrowserPolicyDigest(policy)
+		if err != nil || digest != policy.Digest {
+			t.Fatalf("baseline digest=%q recomputed=%q error=%v", policy.Digest, digest, err)
+		}
+	}
+	if _, err := BaselineBrowserChangePolicy("", identityprofile.PlaneAdministration); err == nil {
+		t.Fatal("baseline accepted invalid organization")
+	}
+	if _, err := BaselineBrowserChangePolicy("org-001", "unknown"); err == nil {
+		t.Fatal("baseline accepted unknown plane")
 	}
 }
 

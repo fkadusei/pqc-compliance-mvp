@@ -5,6 +5,7 @@ package postgres
 import (
 	"context"
 	"crypto/sha256"
+	"database/sql"
 	"fmt"
 	"os"
 	"strings"
@@ -83,7 +84,7 @@ func TestPostgresProviderMigration065Upgrade(t *testing.T) {
 		t.Fatal(err)
 	}
 	organization := "provider-upgrade"
-	if err := store.UpsertOrganization(ctx, Organization{ID: organization, Name: "Upgrade fixture"}); err != nil {
+	if err := seedHistoricalMigrationOrganization(ctx, db, organization, "Upgrade fixture"); err != nil {
 		t.Fatal(err)
 	}
 	provider, _ := managedUserTestProvider(t, store)
@@ -256,11 +257,7 @@ func TestPostgresProviderReferenceMigrationQuarantinesLegacy(t *testing.T) {
 	if !found {
 		t.Fatal("migration 068 not found")
 	}
-	store, err := New(db)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := store.UpsertOrganization(ctx, Organization{ID: "provider-reference-upgrade", Name: "Reference upgrade fixture"}); err != nil {
+	if err := seedHistoricalMigrationOrganization(ctx, db, "provider-reference-upgrade", "Reference upgrade fixture"); err != nil {
 		t.Fatal(err)
 	}
 	now := time.Now().UTC().Truncate(time.Second)
@@ -326,4 +323,14 @@ func TestPostgresProviderReferenceMigrationQuarantinesLegacy(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "web_identity_provider_candidates_reference_kind_check") {
 		t.Fatalf("new non-reference candidate was not rejected: %v", err)
 	}
+}
+
+// seedHistoricalMigrationOrganization deliberately avoids current runtime
+// provisioning. These tests stop before a historical migration and must build
+// a fixture that could have existed at that exact schema version. Calling the
+// current UpsertOrganization would incorrectly require tables introduced by
+// later migrations and would stop testing the historical upgrade boundary.
+func seedHistoricalMigrationOrganization(ctx context.Context, db *sql.DB, organizationID, name string) error {
+	_, err := db.ExecContext(ctx, `INSERT INTO organizations(id,name) VALUES($1,$2)`, organizationID, name)
+	return err
 }

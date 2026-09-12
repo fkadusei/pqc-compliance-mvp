@@ -182,5 +182,6 @@ postgres-test:
 	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 -tags=postgres_integration ./internal/storage/postgres -run '^TestPostgresDirectoryProviderTestProofLifecycle$$' -v
 	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 -tags=postgres_integration ./internal/storage/postgres -run '^TestPostgresDirectoryLoginSessionLifecycle$$' -v
 	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 -tags=postgres_integration ./internal/storage/postgres -run '^TestPostgresProductionBrowserGrantAndManagedCustodySources$$' -v
+	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 -tags=postgres_integration ./internal/storage/postgres -run '^TestPostgresProviderChangePolicyBaselineAndApprovalSources$$' -v
 test-real-scan-dashboard:
 	./scripts/test-real-scan-dashboard.sh
