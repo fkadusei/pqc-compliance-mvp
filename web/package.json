@@ -21,6 +21,8 @@
     "api:admin:check": "npm exec --workspace=@pqcscan/api-client -- openapi-typescript ../../../docs/openapi/provider-admin.openapi.json --output ../../apps/provider-admin/src/generated/schema.ts --immutable --check",
     "api:admin:mutations:generate": "npm exec --workspace=@pqcscan/api-client -- openapi-typescript ../../../docs/openapi/provider-mutations.openapi.json --output ../../apps/provider-admin/src/generated/mutations.ts --immutable",
     "api:admin:mutations:check": "npm exec --workspace=@pqcscan/api-client -- openapi-typescript ../../../docs/openapi/provider-mutations.openapi.json --output ../../apps/provider-admin/src/generated/mutations.ts --immutable --check",
+    "api:admin:policy:generate": "npm exec --workspace=@pqcscan/api-client -- openapi-typescript ../../../docs/openapi/provider-policy.openapi.json --output ../../apps/provider-admin/src/generated/policy.ts --immutable",
+    "api:admin:policy:check": "npm exec --workspace=@pqcscan/api-client -- openapi-typescript ../../../docs/openapi/provider-policy.openapi.json --output ../../apps/provider-admin/src/generated/policy.ts --immutable --check",
     "build": "npm run typecheck && npm run build --workspace=@pqcscan/dashboard",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
@@ -33,7 +35,7 @@
     "api:check": "npm exec --workspace=@pqcscan/api-client -- openapi-typescript ../../../docs/openapi/dashboard-bff.openapi.json --output ./src/generated/schema.ts --immutable --check",
     "storybook": "storybook dev -p 6006 --config-dir ./apps/dashboard/.storybook",
     "storybook:build": "HOME=./.cache/storybook-home STORYBOOK_DISABLE_TELEMETRY=1 storybook build --config-dir ./apps/dashboard/.storybook --output-dir ./storybook-static",
-    "check": "npm run api:check && npm run api:admin:check && npm run api:admin:mutations:check && npm run typecheck && npm run test && npm run test:boundaries && npm run build && npm run build:admin"
+    "check": "npm run api:check && npm run api:admin:check && npm run api:admin:mutations:check && npm run api:admin:policy:check && npm run typecheck && npm run test && npm run test:boundaries && npm run build && npm run build:admin"
   },
   "overrides": {
     "js-yaml": "4.3.2"

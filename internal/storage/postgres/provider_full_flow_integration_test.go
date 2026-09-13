@@ -179,7 +179,9 @@ func TestPostgresProviderFullBrowserFlow(t *testing.T) {
 		t.Fatal(err)
 	}
 	g := &browserGovernanceFixture{true, true, true, now}
-	governance, _ := providermanagement.NewBrowserGovernance(g, g, g, g)
+	policySource, _ := NewEvaluationBrowserPolicySource(store)
+	approvalSource, _ := NewEvaluationBrowserApprovalSource(store)
+	governance, _ := providermanagement.NewBrowserGovernance(g, g, policySource, approvalSource)
 	backend, err := NewProviderBrowserStore(store, unavailableTestProducer{}, governance, org)
 	if err != nil {
 		t.Fatal(err)
@@ -196,7 +198,8 @@ func TestPostgresProviderFullBrowserFlow(t *testing.T) {
 		t.Fatal(err)
 	}
 	mutationHandler, _ := webbff.NewProviderMutationHandler(config, backend, now)
-	api, err := webbff.NewPrivateProviderAPIMux(readHandler, mutationHandler)
+	policyHandler, _ := webbff.NewProviderPolicyHandler(config, backend, now)
+	api, err := webbff.NewPrivateProviderAPIMuxWithPolicy(readHandler, mutationHandler, policyHandler)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -282,11 +285,19 @@ func TestPostgresProviderFullBrowserFlow(t *testing.T) {
 	if completions != 2 || proofs != 2 {
 		t.Fatal("two distinct test completions were not durable")
 	}
+	var policyVersion int
+	var maximumPolicyAge int
+	if err := admin.QueryRowContext(ctx, `SELECT version,maximum_authentication_age_seconds FROM web_provider_change_policies
+		WHERE organization_id=$1 AND access_plane='USER' ORDER BY version DESC LIMIT 1`, org).Scan(&policyVersion, &maximumPolicyAge); err != nil || policyVersion != 2 || maximumPolicyAge != 600 {
+		t.Fatal("browser policy authoring did not activate the reviewed exact policy")
+	}
 	var persisted string
 	if err := admin.QueryRowContext(ctx, `SELECT coalesce(string_agg(row::text,''),'') FROM (
 	 SELECT row_to_json(a) row FROM web_provider_test_attempts a WHERE organization_id=$1
 	 UNION ALL SELECT row_to_json(a) FROM web_identity_provider_tests a WHERE organization_id=$1
 	 UNION ALL SELECT row_to_json(a) FROM web_provider_browser_intents a WHERE organization_id=$1
+	 UNION ALL SELECT row_to_json(a) FROM web_provider_change_policy_proposals a WHERE organization_id=$1
+	 UNION ALL SELECT row_to_json(a) FROM web_provider_change_policy_apply_receipts a WHERE organization_id=$1
 	 UNION ALL SELECT row_to_json(a) FROM audit_events a WHERE organization_id=$1) records`, org).Scan(&persisted); err != nil {
 		t.Fatal(err)
 	}

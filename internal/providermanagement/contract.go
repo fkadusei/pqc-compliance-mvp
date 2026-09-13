@@ -977,6 +977,10 @@ func exactRequestValue(decoder *json.Decoder, typ reflect.Type, depth int) error
 		if _, ok := token.(json.Number); !ok {
 			return ErrInvalidContract
 		}
+	case reflect.Bool:
+		if _, ok := token.(bool); !ok {
+			return ErrInvalidContract
+		}
 	default:
 		return ErrInvalidContract
 	}

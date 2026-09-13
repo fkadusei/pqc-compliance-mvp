@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/example/pqcscan/internal/contentdigest"
 	"github.com/example/pqcscan/internal/identityprofile"
 	"github.com/example/pqcscan/internal/providermanagement"
 	"github.com/example/pqcscan/internal/webaccess"
@@ -73,8 +72,13 @@ func TestPostgresProviderChangePolicyBaselineAndApprovalSources(t *testing.T) {
 		t.Fatal("cross-tenant policy lookup succeeded")
 	}
 
-	commandDigest, _ := contentdigest.Compute([]byte("exact-provider-change-command"), contentdigest.SHA3_384)
-	policyDigest := policies[identityprofile.PlaneAdministration].Digest
+	current := policies[identityprofile.PlaneAdministration]
+	proposalRequest := providermanagement.PolicyProposalRequest{SchemaVersion: providermanagement.PolicyAuthoringSchemaVersion,
+		RequestID: "approval-proposal-001", Plane: current.Plane, ExpectedPolicyVersion: current.Version,
+		ExpectedPolicyDigest: current.Digest, MinimumStrength: webaccess.StrengthAAL2,
+		MaximumAuthenticationAgeSeconds: 600, RequireApproval: true}
+	proposal, _ := providermanagement.BuildPolicyProposal(proposalRequest, current, "actor-subject", at)
+	commandDigest, policyDigest := proposal.CommandDigest, current.Digest
 	if _, err := approvalSource.CurrentBrowserApproval(ctx, organizationID, "actor-subject", commandDigest,
 		policyDigest, at); err == nil {
 		t.Fatal("missing approval was accepted")
@@ -89,11 +93,37 @@ func TestPostgresProviderChangePolicyBaselineAndApprovalSources(t *testing.T) {
 		if _, err := tx.ExecContext(ctx, `SELECT set_config('app.organization_id',$1,true)`, organizationID); err != nil {
 			return err
 		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO web_provider_change_policy_proposals(
+			organization_id,proposal_id,schema_version,access_plane,actor_subject,
+			current_policy_version,current_policy_digest,current_minimum_strength,current_maximum_authentication_age_seconds,current_require_approval,
+			proposed_policy_version,proposed_policy_digest,proposed_minimum_strength,proposed_maximum_authentication_age_seconds,proposed_require_approval,
+			command_digest,impact,created_at,expires_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)`,
+			proposal.OrganizationID, proposal.ProposalID, proposal.SchemaVersion, proposal.CurrentPolicy.Plane, proposal.ActorSubject,
+			proposal.CurrentPolicy.Version, proposal.CurrentPolicy.Digest, proposal.CurrentPolicy.MinimumStrength,
+			proposal.CurrentPolicy.MaximumAuthenticationAgeSeconds, proposal.CurrentPolicy.RequireApproval,
+			proposal.ProposedPolicy.Version, proposal.ProposedPolicy.Digest, proposal.ProposedPolicy.MinimumStrength,
+			proposal.ProposedPolicy.MaximumAuthenticationAgeSeconds, proposal.ProposedPolicy.RequireApproval,
+			proposal.CommandDigest, proposal.Impact, proposal.CreatedAt, proposal.ExpiresAt); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO audit_events(organization_id,occurred_at,actor_type,actor_id,action,object_type,object_id,details)
+			VALUES($1,$2,'user',$3,'identity_provider.change_policy_proposed','identity_provider_change_policy_proposal',$4,
+			jsonb_build_object('command_digest',$5::text,'current_policy_digest',$6::text,'proposed_policy_digest',$7::text))`,
+			organizationID, at, proposal.ActorSubject, proposal.ProposalID, proposal.CommandDigest,
+			proposal.CurrentPolicy.Digest, proposal.ProposedPolicy.Digest); err != nil {
+			return err
+		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO web_provider_change_approvals(
 			organization_id,approval_id,schema_version,access_plane,actor_subject,approver_subject,
-			command_digest,policy_digest,approved_at,expires_at) VALUES($1,$2,'1.0.0','ADMINISTRATION',$3,$4,$5,$6,$7,$8)`,
+			command_digest,policy_digest,approved_at,expires_at,proposal_id) VALUES($1,$2,'1.0.0','ADMINISTRATION',$3,$4,$5,$6,$7,$8,$9)`,
 			organizationID, "approval-001", "actor-subject", "approver-subject", commandDigest,
-			policyDigest, approvedAt, expiresAt); err != nil {
+			policyDigest, approvedAt, expiresAt, proposal.ProposalID); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO audit_events(organization_id,occurred_at,actor_type,actor_id,action,object_type,object_id,details)
+			VALUES($1,$2,'user',$3,'identity_provider.change_policy_approved','identity_provider_change_policy_proposal',$4,
+			jsonb_build_object('command_digest',$5::text,'policy_digest',$6::text))`, organizationID, approvedAt,
+			"approver-subject", proposal.ProposalID, commandDigest, policyDigest); err != nil {
 			return err
 		}
 		return tx.Commit()

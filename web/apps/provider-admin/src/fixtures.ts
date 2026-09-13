@@ -1,4 +1,4 @@
-import { buildCreateCommand, validateCreateDraft, ProviderAPIError, type BindingState, type Candidate, type Plane, type ProviderRepository } from "./api";
+import { buildCreateCommand, validateCreateDraft, ProviderAPIError, type BindingState, type Candidate, type ChangePolicy, type Plane, type PolicyProposal, type ProviderRepository } from "./api";
 
 const configuration: Candidate["configuration"] = {
   identity_profile: "oidc_v1", mfa_profile: "none", assurance_policy: "baseline",
@@ -29,8 +29,47 @@ const previewBindings: Readonly<Record<Plane, BindingState>> = {
 // Synthetic presentation only: no accounts, sessions, grants or policies are created.
 export function createPreviewRepository(): ProviderRepository {
   let candidates = structuredClone(previewCandidates);
+  let policies: Record<Plane, ChangePolicy> = {
+    ADMINISTRATION: { schema_version: "1.0.0", organization_id: "preview-organization", access_plane: "ADMINISTRATION", version: 1,
+      minimum_strength: "AAL1", maximum_authentication_age_seconds: 900, require_approval: false, policy_digest: `sha3-384:${"4".repeat(96)}` },
+    USER: { schema_version: "1.0.0", organization_id: "preview-organization", access_plane: "USER", version: 1,
+      minimum_strength: "AAL1", maximum_authentication_age_seconds: 900, require_approval: false, policy_digest: `sha3-384:${"5".repeat(96)}` },
+  };
+  let proposals: PolicyProposal[] = [];
   return { mode: "fixture", async getSession() { return { authenticated: true, organization_id: "preview-organization", subject: "preview-person", roles: ["organization-admin"], strength: "AAL1", expires_at: new Date(Date.now() + 900_000).toISOString() }; },
     async list(plane) { return structuredClone(candidates.filter((candidate) => candidate.access_plane === plane)); }, async binding(plane) { return structuredClone(previewBindings[plane]); },
+    async readPolicy(plane) { return structuredClone(policies[plane]); },
+    async listPolicyProposals(plane) { return structuredClone(proposals.filter((proposal) => proposal.current_policy.access_plane === plane)); },
+    async proposePolicy(draft, current, actorSubject) {
+      if (current.policy_digest !== policies[current.access_plane].policy_digest) throw new ProviderAPIError(409);
+      const stronger = (draft.minimum_strength > current.minimum_strength) || draft.maximum_authentication_age_seconds < current.maximum_authentication_age_seconds || draft.require_approval && !current.require_approval;
+      const weaker = (draft.minimum_strength < current.minimum_strength) || draft.maximum_authentication_age_seconds > current.maximum_authentication_age_seconds || !draft.require_approval && current.require_approval;
+      if (!stronger && !weaker) throw new ProviderAPIError(409);
+      const created = new Date(), proposalID = `preview-policy-${proposals.length + 1}`;
+      const digestDigit = "0123456789abcdef"[(6 + proposals.length) % 16]!;
+      const proposal: PolicyProposal = { schema_version: "1.0.0", organization_id: current.organization_id, proposal_id: proposalID,
+        actor_subject: actorSubject, current_policy: structuredClone(current), proposed_policy: { ...structuredClone(current), ...draft,
+          version: current.version + 1, policy_digest: `sha3-384:${digestDigit.repeat(96)}` },
+        command_digest: `sha3-384:${"a".repeat(96)}`, impact: stronger && weaker ? "MIXED" : stronger ? "TIGHTENING" : "RELAXING",
+        created_at: created.toISOString(), expires_at: new Date(created.getTime() + 900_000).toISOString(), replayed: false };
+      proposals.push(proposal); return structuredClone(proposal);
+    },
+    async approvePolicy(proposal, approverSubject) {
+      if (proposal.actor_subject === approverSubject || (!policies[proposal.current_policy.access_plane].require_approval && !proposal.proposed_policy.require_approval)) throw new ProviderAPIError(409);
+      const approved = new Date(); return { schema_version: "1.0.0", organization_id: proposal.organization_id,
+        approval_id: `preview-approval-${proposal.proposal_id}`, proposal_id: proposal.proposal_id, access_plane: proposal.current_policy.access_plane,
+        actor_subject: proposal.actor_subject, approver_subject: approverSubject, command_digest: proposal.command_digest,
+        policy_digest: proposal.current_policy.policy_digest, approved_at: approved.toISOString(), expires_at: new Date(approved.getTime() + 300_000).toISOString(), replayed: false };
+    },
+    async applyPolicy(proposal, actorSubject) {
+      const current = policies[proposal.current_policy.access_plane];
+      if (proposal.actor_subject !== actorSubject || current.policy_digest !== proposal.current_policy.policy_digest || current.require_approval) throw new ProviderAPIError(current.require_approval ? 403 : 409);
+      policies = { ...policies, [current.access_plane]: structuredClone(proposal.proposed_policy) };
+      proposals = proposals.filter((value) => value.proposal_id !== proposal.proposal_id);
+      return { schema_version: "1.0.0", request_id: `preview-apply-${proposal.proposal_id}`, proposal_id: proposal.proposal_id,
+        previous_policy_digest: current.policy_digest, policy: structuredClone(proposal.proposed_policy), applied_at: new Date().toISOString(), replayed: false };
+    },
+    async initializePolicies() { throw new ProviderAPIError(409); },
     async runtimeStatus(candidate) {
       const checked = new Date(), available = candidate.configuration.identity_profile === "oidc_v1";
       const runtime = candidate.configuration.identity_profile === "oidc_v1" ? "oidc-login-session-v1" : candidate.configuration.identity_profile === "saml_brokered_v1" ? "saml-brokered-login-session-v1" : "directory-login-session-v1";

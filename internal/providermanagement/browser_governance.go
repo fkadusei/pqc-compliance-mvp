@@ -46,7 +46,7 @@ type BrowserChangePolicy struct {
 	MinimumStrength                 webaccess.AuthenticationStrength `json:"minimum_strength"`
 	MaximumAuthenticationAgeSeconds uint32                           `json:"maximum_authentication_age_seconds"`
 	RequireApproval                 bool                             `json:"require_approval"`
-	Digest                          string                           `json:"-"`
+	Digest                          string                           `json:"policy_digest"`
 }
 type BrowserApproval struct {
 	OrganizationID, ActorSubject, ApproverSubject, CommandDigest, PolicyDigest string
@@ -126,14 +126,33 @@ func browserGovernanceSourceDescriptor(source BrowserGovernanceSource) (webacces
 
 func BrowserPolicyDigest(policy BrowserChangePolicy) (string, error) {
 	if policy.SchemaVersion != SchemaVersion || webaccess.ValidateOrganizationID(policy.OrganizationID) != nil || (policy.Plane != identityprofile.PlaneAdministration && policy.Plane != identityprofile.PlaneUser) || policy.Version == 0 ||
-		strengthRank(policy.MinimumStrength) == 0 || policy.MaximumAuthenticationAgeSeconds > 86400 {
+		strengthRank(policy.MinimumStrength) == 0 ||
+		policy.MaximumAuthenticationAgeSeconds < MinimumPolicyAuthenticationAgeSeconds ||
+		policy.MaximumAuthenticationAgeSeconds > MaximumPolicyAuthenticationAgeSeconds {
 		return "", ErrInvalidContract
 	}
-	body, err := json.Marshal(policy)
+	body, err := json.Marshal(struct {
+		SchemaVersion                   string                           `json:"schema_version"`
+		OrganizationID                  string                           `json:"organization_id"`
+		Plane                           identityprofile.AccessPlane      `json:"access_plane"`
+		Version                         uint64                           `json:"version"`
+		MinimumStrength                 webaccess.AuthenticationStrength `json:"minimum_strength"`
+		MaximumAuthenticationAgeSeconds uint32                           `json:"maximum_authentication_age_seconds"`
+		RequireApproval                 bool                             `json:"require_approval"`
+	}{policy.SchemaVersion, policy.OrganizationID, policy.Plane, policy.Version, policy.MinimumStrength,
+		policy.MaximumAuthenticationAgeSeconds, policy.RequireApproval})
 	if err != nil {
 		return "", ErrInvalidContract
 	}
 	return contentdigest.Compute(body, contentdigest.SHA3_384)
+}
+
+func ValidateBrowserChangePolicy(policy BrowserChangePolicy) error {
+	digest, err := BrowserPolicyDigest(policy)
+	if err != nil || digest != policy.Digest {
+		return ErrInvalidContract
+	}
+	return nil
 }
 
 func BaselineBrowserChangePolicy(organizationID string,
@@ -170,22 +189,69 @@ func (governance *BrowserGovernance) VerifyCurrentAdministrator(ctx context.Cont
 }
 
 func (governance *BrowserGovernance) VerifyChangePolicy(ctx context.Context, record webaccess.SessionRecord, authority Authority, plane identityprofile.AccessPlane, command BrowserCommand, at time.Time) error {
-	if governance == nil || ctx == nil || ctx.Err() != nil || !validBrowserSession(record, authority, at) {
-		return ErrForbidden
-	}
-	operation, cancel := context.WithTimeout(ctx, MaximumBrowserGovernanceResolution)
-	defer cancel()
-	policy, err := governance.policies.CurrentBrowserPolicy(operation, authority.Principal.OrganizationID, plane, at)
-	digest, digestErr := BrowserPolicyDigest(policy)
-	if err != nil || operation.Err() != nil || digestErr != nil || digest != policy.Digest || policy.OrganizationID != authority.Principal.OrganizationID || policy.Plane != plane || strengthRank(record.Strength) < strengthRank(policy.MinimumStrength) ||
-		record.AuthenticatedAt.After(at) || (policy.MaximumAuthenticationAgeSeconds > 0 && at.Sub(record.AuthenticatedAt) > time.Duration(policy.MaximumAuthenticationAgeSeconds)*time.Second) {
-		return ErrForbidden
-	}
 	commandDigest, err := command.Digest()
 	if err != nil {
 		return ErrInvalidContract
 	}
-	if !policy.RequireApproval {
+	return governance.VerifyChangePolicyDigest(ctx, record, authority, plane, commandDigest, at)
+}
+
+// CurrentChangePolicy verifies the current administrator session against the
+// active policy's assurance and freshness requirements. It deliberately does
+// not satisfy an independent-approval requirement; callers use it to author or
+// review an immutable proposal, not to apply the proposed policy.
+func (governance *BrowserGovernance) CurrentChangePolicy(ctx context.Context, record webaccess.SessionRecord,
+	authority Authority, plane identityprofile.AccessPlane, at time.Time) (BrowserChangePolicy, error) {
+	if governance == nil || ctx == nil || ctx.Err() != nil || !validBrowserSession(record, authority, at) {
+		return BrowserChangePolicy{}, ErrForbidden
+	}
+	operation, cancel := context.WithTimeout(ctx, MaximumBrowserGovernanceResolution)
+	defer cancel()
+	return governance.currentChangePolicy(operation, record, authority, plane, at)
+}
+
+func (governance *BrowserGovernance) currentChangePolicy(operation context.Context, record webaccess.SessionRecord,
+	authority Authority, plane identityprofile.AccessPlane, at time.Time) (BrowserChangePolicy, error) {
+	policy, err := governance.policies.CurrentBrowserPolicy(operation, authority.Principal.OrganizationID, plane, at)
+	digest, digestErr := BrowserPolicyDigest(policy)
+	if err != nil || operation.Err() != nil || digestErr != nil || digest != policy.Digest || policy.OrganizationID != authority.Principal.OrganizationID || policy.Plane != plane || strengthRank(record.Strength) < strengthRank(policy.MinimumStrength) ||
+		record.AuthenticatedAt.After(at) || (policy.MaximumAuthenticationAgeSeconds > 0 && at.Sub(record.AuthenticatedAt) > time.Duration(policy.MaximumAuthenticationAgeSeconds)*time.Second) {
+		return BrowserChangePolicy{}, ErrForbidden
+	}
+	return policy, nil
+}
+
+// VerifyChangePolicyDigest applies the currently active policy to an exact
+// SHA3-384 command identity. The proposed replacement is never consulted.
+func (governance *BrowserGovernance) VerifyChangePolicyDigest(ctx context.Context, record webaccess.SessionRecord,
+	authority Authority, plane identityprofile.AccessPlane, commandDigest string, at time.Time) error {
+	return governance.verifyChangePolicyDigest(ctx, record, authority, plane, commandDigest, false, at)
+}
+
+// VerifyPolicyReplacement applies the current policy and may additionally
+// require an exact independent approval when a replacement turns on future
+// two-administrator enforcement. The target policy cannot authorize any other
+// aspect of its own activation.
+func (governance *BrowserGovernance) VerifyPolicyReplacement(ctx context.Context, record webaccess.SessionRecord,
+	authority Authority, plane identityprofile.AccessPlane, commandDigest string, requireIndependentApproval bool,
+	at time.Time) error {
+	return governance.verifyChangePolicyDigest(ctx, record, authority, plane, commandDigest, requireIndependentApproval, at)
+}
+
+func (governance *BrowserGovernance) verifyChangePolicyDigest(ctx context.Context, record webaccess.SessionRecord,
+	authority Authority, plane identityprofile.AccessPlane, commandDigest string, requireIndependentApproval bool,
+	at time.Time) error {
+	if governance == nil || ctx == nil || ctx.Err() != nil || !validBrowserSession(record, authority, at) || !sha3Digest(commandDigest) {
+		return ErrForbidden
+	}
+	operation, cancel := context.WithTimeout(ctx, MaximumBrowserGovernanceResolution)
+	defer cancel()
+	policy, err := governance.currentChangePolicy(operation, record, authority, plane, at)
+	if err != nil {
+		return ErrForbidden
+	}
+	digest := policy.Digest
+	if !policy.RequireApproval && !requireIndependentApproval {
 		return nil
 	}
 	approval, err := governance.approvals.CurrentBrowserApproval(operation, policy.OrganizationID,
@@ -202,6 +268,16 @@ func (governance *BrowserGovernance) VerifyChangePolicy(ctx context.Context, rec
 	approverGrant, err := governance.grants.CurrentGrant(operation, policy.OrganizationID, record.ProviderID, approval.ApproverSubject, at)
 	if err != nil || operation.Err() != nil || ValidateAdministratorGrant(approverGrant, policy.OrganizationID,
 		record.ProviderID, approval.ApproverSubject, group, at) != nil {
+		return ErrForbidden
+	}
+	return nil
+}
+
+func ValidatePolicySessionRequirements(policy BrowserChangePolicy, record webaccess.SessionRecord, at time.Time) error {
+	if ValidateBrowserChangePolicy(policy) != nil || !canonicalTime(at) ||
+		webaccess.ValidateSessionRecord(record, webaccess.SessionPolicy{IdleTTL: webaccess.MaximumIdleTTL, AbsoluteTTL: webaccess.MaximumAbsoluteTTL}) != nil ||
+		record.OrganizationID != policy.OrganizationID || strengthRank(record.Strength) < strengthRank(policy.MinimumStrength) ||
+		record.AuthenticatedAt.After(at) || at.Sub(record.AuthenticatedAt) > time.Duration(policy.MaximumAuthenticationAgeSeconds)*time.Second {
 		return ErrForbidden
 	}
 	return nil

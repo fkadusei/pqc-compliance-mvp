@@ -18,7 +18,10 @@ import (
 // cannot satisfy these checks. No permissive default is provided.
 type ProviderBrowserGovernance interface {
 	VerifyCurrentAdministrator(context.Context, webaccess.SessionRecord, providermanagement.Authority, time.Time) error
+	CurrentChangePolicy(context.Context, webaccess.SessionRecord, providermanagement.Authority, identityprofile.AccessPlane, time.Time) (providermanagement.BrowserChangePolicy, error)
 	VerifyChangePolicy(context.Context, webaccess.SessionRecord, providermanagement.Authority, identityprofile.AccessPlane, providermanagement.BrowserCommand, time.Time) error
+	VerifyChangePolicyDigest(context.Context, webaccess.SessionRecord, providermanagement.Authority, identityprofile.AccessPlane, string, time.Time) error
+	VerifyPolicyReplacement(context.Context, webaccess.SessionRecord, providermanagement.Authority, identityprofile.AccessPlane, string, bool, time.Time) error
 	DeploymentMode() (webaccess.DeploymentMode, error)
 	ValidateProviderTestSource(providermanagement.BrowserGovernanceSource) error
 }
@@ -235,14 +238,33 @@ func browserResultMatches(result providermanagement.Result, organizationID, prov
 
 func (browser *ProviderBrowserStore) authorize(ctx context.Context, tx *sql.Tx, session, csrf webaccess.OpaqueValue,
 	command providermanagement.BrowserCommand, at time.Time) (webaccess.SessionRecord, providermanagement.Authority, error) {
+	record, authority, err := browser.authorizeCurrent(ctx, tx, session, &csrf, at)
+	if err != nil {
+		return webaccess.SessionRecord{}, providermanagement.Authority{}, err
+	}
+	plane, err := command.Plane(ctx, browser.service, authority)
+	if err != nil {
+		return webaccess.SessionRecord{}, providermanagement.Authority{}, err
+	}
+	if err = browser.governance.VerifyChangePolicy(ctx, record.DefensiveCopy(), authority, plane, command, at); err != nil {
+		return webaccess.SessionRecord{}, providermanagement.Authority{}, providermanagement.ErrForbidden
+	}
+	return record, authority, nil
+}
+
+func (browser *ProviderBrowserStore) authorizeCurrent(ctx context.Context, tx *sql.Tx, session webaccess.OpaqueValue,
+	csrf *webaccess.OpaqueValue, at time.Time) (webaccess.SessionRecord, providermanagement.Authority, error) {
 	var record webaccess.SessionRecord
 	var authority providermanagement.Authority
+	if browser == nil || browser.store == nil || browser.governance == nil || tx == nil || !providerBrowserTime(at) {
+		return record, authority, providermanagement.ErrForbidden
+	}
 	key, err := webaccess.DigestOpaque(session, webaccess.PurposeSession)
 	if err != nil {
 		return record, authority, providermanagement.ErrForbidden
 	}
 	record, err = loadWebSession(ctx, tx, browser.organizationID, key, true)
-	if err != nil || !webaccess.MatchCorrelation(csrf, record.CSRF) {
+	if err != nil || (csrf != nil && !webaccess.MatchCorrelation(*csrf, record.CSRF)) {
 		return webaccess.SessionRecord{}, authority, providermanagement.ErrForbidden
 	}
 	authority, err = browser.store.AuthorizeProviderRead(ctx, session, at)
@@ -250,13 +272,6 @@ func (browser *ProviderBrowserStore) authorize(ctx context.Context, tx *sql.Tx, 
 		return webaccess.SessionRecord{}, providermanagement.Authority{}, providermanagement.ErrForbidden
 	}
 	if err = browser.governance.VerifyCurrentAdministrator(ctx, record.DefensiveCopy(), authority, at); err != nil {
-		return webaccess.SessionRecord{}, providermanagement.Authority{}, providermanagement.ErrForbidden
-	}
-	plane, err := command.Plane(ctx, browser.service, authority)
-	if err != nil {
-		return webaccess.SessionRecord{}, providermanagement.Authority{}, err
-	}
-	if err = browser.governance.VerifyChangePolicy(ctx, record.DefensiveCopy(), authority, plane, command, at); err != nil {
 		return webaccess.SessionRecord{}, providermanagement.Authority{}, providermanagement.ErrForbidden
 	}
 	return record, authority, nil

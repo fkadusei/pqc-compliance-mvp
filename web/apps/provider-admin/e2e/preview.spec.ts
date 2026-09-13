@@ -11,7 +11,8 @@ test("private preview is explicit, accessible, inert and responsive", async ({ p
   await expect(page.getByText(/Deployment runtime: Available/)).toBeVisible();
   await expect(page.getByText("https://identity.example.test")).toBeVisible();
   await expect(page.getByRole("link", { name: /identity.example/ })).toHaveCount(0);
-  await expect(page.getByText("Additional provider changes are next")).toBeVisible();
+  await expect(page.getByText("Production provider connectivity remains separate")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Provider change policy" })).toContainText("Minimum authentication AAL1");
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await page.screenshot({ path: info.outputPath("provider-admin-desktop.png"), fullPage: true });
   await page.getByRole("button", { name: "Add provider candidate" }).click();

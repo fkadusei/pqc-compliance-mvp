@@ -1,5 +1,20 @@
 # Validation Record
 
+## PQC-043C2B4C3B guarded provider change-policy authoring — 2026-09-12
+
+ADR 0195 and migrations 077-078 add private policy reads, immutable impact proposals, optional exact independent approval, current-policy-authorized append-only apply, existing-tenant baseline initialization and React administration controls. This is **built and locally exercised**, not a production listener, external provider-test adapter or live-provider qualification.
+
+- Domain tests cover strict/duplicate JSON, closed AAL/freshness bounds, stable SHA3-384 policy/command identity, no-op/stale/substituted denial, deterministic tightening/relaxing/mixed impact and defensive result validation.
+- Disposable PostgreSQL proves missing-policy closure; exact two-plane initialization and replay; proposal list/replay; approval-required and self-approval denial; independent approval and replay; actor substitution denial; exact apply replay; concurrent one-apply/one-replay; stale and expired proposal denial; proposed-assurance self-lockout denial; cancellation; forced RLS; immutable history; and bearer/secret/private-material canaries.
+- Migrations preserve append-only policy history and no application update/delete authority. Proposal/approval/apply/initialization writes require matching immutable audit, and composite foreign keys bind tenant, proposal, plane, actor, command and prior policy. Pre-C3B approval rows lacking proposal identity remain preserved but cannot satisfy the production reader.
+- Private Go handler tests cover direct TLS origin/host, same-origin Fetch Metadata, Secure session/CSRF, method/query/media/encoding/body/concurrency bounds, tenant-output substitution, closed errors and public mux exclusion. The separate OpenAPI contract generates the TypeScript client exactly.
+- Frontend tests cover strict policy/proposal/result parsing, exact same-origin paths and expected policy identity, current-policy presentation, no cryptographic-posture confusion, proposal/apply UI and different-admin approval controls.
+- The real Chrome/private TLS/PostgreSQL provider lab applies a reviewed user-plane policy through the UI, confirms version 2/600 seconds in PostgreSQL, continues the provider lifecycle under the new policy and proves the public policy route is 404. Expected rejected TLS probes remain closed.
+- The complete live `make postgres-test` suite passes with migrations current, including historical migration-065/068 upgrade fixtures and every provider/browser/directory/control-plane regression. Race-enabled affected packages pass.
+- The network-isolated pinned Playwright container passes ten dashboard and one provider-admin browser/accessibility tests. Its first run exposed an existing read-only provider-admin Vite-cache omission; the harness now uses a dedicated writable dependency volume and runs both browser suites. This is test-harness correction, not a broader filesystem grant.
+- Passed `make test-local` with all Go packages, 60 frontend tests plus one opt-in skip, all generated-contract checks, frontend authority boundaries, dashboard/admin builds, Storybook and zero production npm vulnerabilities. Windows AMD64/ARM64 cross-builds, `make test-governance`, `go vet ./...`, `go mod tidy -diff`, `make build` and `git diff --check` pass.
+- `FuzzPolicyAuthoringParsing` completed 839,700 executions in 11 seconds with 154 interesting inputs and no failure. No OPA/Rego runtime, cryptographic posture-policy behavior, credential body or new product cryptographic algorithm is introduced.
+
 ## PQC-043C2B4C3A provider-change policy baseline and durable sources — 2026-09-12
 
 ADR 0194 and migrations 075-076 add explicit baseline persistence, controlled database-administrator cleanup and production PostgreSQL policy/approval readers. This is **built and locally exercised**, not guarded policy authoring, a production listener or live-provider qualification.
