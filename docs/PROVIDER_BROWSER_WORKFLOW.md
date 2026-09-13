@@ -1,10 +1,10 @@
 # Private provider-change workflow
 
-ADR 0178 added the evaluation [Test Provider API](openapi/provider-test.openapi.json), coordinator and Strict-cookie callback bridge; ADR 0179 subsequently joined real local OIDC, browser/static UI and PostgreSQL. The trusted coordinator passes verified facts to `CompleteProviderTestAttempt`; browsers never call that internal proof API. Migration 070 requires the test record, completion marker and B3D2 confirmation receipt to commit together. Production source/listener work is tracked under B4.
+ADR 0178 added the evaluation [Test Provider API](openapi/provider-test.openapi.json), coordinator and Strict-cookie callback bridge; ADR 0179 subsequently joined real local OIDC, browser/static UI and PostgreSQL. ADR 0197 adds the production-class resolver and explicit production coordinator/handler admission for OIDC, SAML-brokered and LDAP tests. The trusted coordinator passes verified facts to `CompleteProviderTestAttempt`; browsers never call that internal proof API. Migration 070 requires the test record, completion marker and B3D2 confirmation receipt to commit together. Deployment-specific sources/listeners and live qualification remain B4C5-E.
 
 ## Capability and audience
 
-B3D2/B3D3 provide the guarded provider workflow/UI. ADRs 0190-0193 add runtime admission/status, source separation and managed-local grant/custody. ADRs 0194/0195 add durable guarded policy authoring; ADR 0196 adds exact-current proposal filtering, duplicate suppression, append-only withdrawal and bounded history. External/test adapters and listeners remain B4C4-E; no live provider is qualified.
+B3D2/B3D3 provide the guarded provider workflow/UI. ADRs 0190-0193 add runtime admission/status, source separation and managed-local grant/custody. ADRs 0194/0195 add durable guarded policy authoring; ADR 0196 adds exact-current proposal filtering, duplicate suppression, append-only withdrawal and bounded history. ADR 0197 adds exact production test-source admission while deployment-specific source implementations and listeners remain B4D/E; no live provider is qualified.
 
 ## What an administrator will do
 

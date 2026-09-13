@@ -43,6 +43,9 @@ func (fixture *flowFixture) CompleteDirectoryProviderTest(_ context.Context, _, 
 func (fixture *flowFixture) ResolveDirectoryTestAuthenticator(context.Context, providermanagement.Candidate) (Authenticator, error) {
 	return fixture, nil
 }
+func (fixture *flowFixture) ProviderTestDescriptor() webaccess.AdapterDescriptor {
+	return webaccess.AdapterDescriptor{Name: "evaluation-directory-provider-test", Class: webaccess.ClassEvaluation}
+}
 func (fixture *flowFixture) Configuration() directory.Configuration {
 	configuration, _ := providermanagement.DirectoryProviderConfiguration(fixture.candidate)
 	return configuration
@@ -178,5 +181,37 @@ func TestSubmissionParserKeepsPasswordOpaqueAndRejectsAmbiguity(t *testing.T) {
 			parsed.Destroy()
 			t.Fatal("ambiguous or invalid form accepted")
 		}
+	}
+}
+
+type productionDirectoryResolver struct{ authenticator *flowFixture }
+
+func (*productionDirectoryResolver) Descriptor() webaccess.AdapterDescriptor {
+	return webaccess.AdapterDescriptor{Name: "production-directory-provider-test", Class: webaccess.ClassProduction}
+}
+func (resolver *productionDirectoryResolver) ProviderTestDescriptor() webaccess.AdapterDescriptor {
+	return resolver.Descriptor()
+}
+func (resolver *productionDirectoryResolver) ResolveDirectoryTestAuthenticator(context.Context, providermanagement.Candidate) (Authenticator, error) {
+	return resolver.authenticator, nil
+}
+func (*productionDirectoryResolver) TestProvider(context.Context, providermanagement.Candidate, providermanagement.TestRequest) (providermanagement.TestProof, error) {
+	return providermanagement.TestProof{}, providermanagement.ErrUnavailable
+}
+
+func TestProductionDirectoryFlowRequiresAdmittedProductionResolver(t *testing.T) {
+	fixture, _, command, session, csrf, confirmation := newFlowFixture(t)
+	resolver := &productionDirectoryResolver{authenticator: fixture}
+	flow, err := NewProduction(fixture, resolver, func() time.Time { return fixture.now })
+	if err != nil {
+		t.Fatal(err)
+	}
+	password, _ := directory.NewPassword([]byte("one-use-password"))
+	result, err := flow.Test(t.Context(), session, csrf, confirmation, command, "alice", password, strings.Repeat("d", 96))
+	if err != nil || result.Candidate.State != providermanagement.StateTested || fixture.authentications != 1 {
+		t.Fatalf("result=%+v error=%v authentications=%d", result, err, fixture.authentications)
+	}
+	if _, err := NewProduction(fixture, fixture, func() time.Time { return fixture.now }); err == nil {
+		t.Fatal("production directory flow accepted an evaluation-only resolver")
 	}
 }

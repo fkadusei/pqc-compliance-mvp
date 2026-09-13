@@ -14,6 +14,7 @@ import (
 
 type ProviderTestWorkflow interface {
 	ProviderOrganizationID() string
+	DeploymentMode() webaccess.DeploymentMode
 	Start(context.Context, webaccess.OpaqueValue, webaccess.OpaqueValue, providermanagement.BrowserCommand) (webaccess.AuthorizationPlan, error)
 	Complete(context.Context, webaccess.OpaqueValue, webaccess.OpaqueValue, webaccess.OpaqueValue, webaccess.CallbackPayload) (providermanagement.Result, error)
 }
@@ -23,13 +24,26 @@ type ProviderTestHandler struct {
 	slots    chan struct{}
 }
 
-// This constructor deliberately limits the in-memory-custody browser flow to
-// loopback evaluation. Production must supply qualified custody and listeners.
+// This constructor deliberately limits evaluation browser flow to loopback.
 func NewEvaluationProviderTestHandler(config ProviderManagementHandlerConfig, flow ProviderTestWorkflow) (*ProviderTestHandler, error) {
+	return newProviderTestHandler(webaccess.ModeEvaluation, config, flow)
+}
+
+// NewProductionProviderTestHandler exposes the same closed private route shape
+// for a production-class ceremony flow. Listener and gateway reachability are
+// deliberately supplied by the later deployment composition; this constructor
+// cannot make a public endpoint private.
+func NewProductionProviderTestHandler(config ProviderManagementHandlerConfig, flow ProviderTestWorkflow) (*ProviderTestHandler, error) {
+	return newProviderTestHandler(webaccess.ModeProduction, config, flow)
+}
+
+func newProviderTestHandler(mode webaccess.DeploymentMode, config ProviderManagementHandlerConfig, flow ProviderTestWorkflow) (*ProviderTestHandler, error) {
 	u, err := url.Parse(config.PrivateOrigin)
 	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" ||
-		(u.Hostname() != "localhost" && !net.ParseIP(u.Hostname()).IsLoopback()) || !config.PrivateOnly || config.SchemaVersion != ProviderManagementHandlerSchemaVersion ||
-		flow == nil || flow.ProviderOrganizationID() != config.OrganizationID || webaccess.ValidateOrganizationID(config.OrganizationID) != nil || config.MaximumConcurrent < 1 || config.MaximumConcurrent > 16 {
+		!config.PrivateOnly || config.SchemaVersion != ProviderManagementHandlerSchemaVersion || flow == nil || flow.DeploymentMode() != mode ||
+		flow.ProviderOrganizationID() != config.OrganizationID || webaccess.ValidateOrganizationID(config.OrganizationID) != nil || config.MaximumConcurrent < 1 || config.MaximumConcurrent > 16 ||
+		(mode == webaccess.ModeEvaluation && u.Hostname() != "localhost" && !net.ParseIP(u.Hostname()).IsLoopback()) ||
+		(mode != webaccess.ModeEvaluation && mode != webaccess.ModeProduction) {
 		return nil, webaccess.ErrInvalidContract
 	}
 	return &ProviderTestHandler{&ProviderManagementHandler{config: config}, flow, make(chan struct{}, config.MaximumConcurrent)}, nil

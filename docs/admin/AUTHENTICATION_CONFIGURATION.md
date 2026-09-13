@@ -2,8 +2,8 @@
 
 - **Audience:** identity architects, PQCScan administrators, security engineers, and installers
 - **Applies to:** source `0.100.0`
-- **Status:** Managed-local, OIDC/SAML evaluation, provider administration and direct-directory contract foundations are built; production external providers remain unqualified
-- **Last reviewed:** 2026-09-09
+- **Status:** Managed-local, OIDC/SAML evaluation, provider administration, direct-directory foundations and production-class provider-test resolution are built; deployment-specific external providers/listeners remain unqualified
+- **Last reviewed:** 2026-09-12
 
 ## Authentication model
 
@@ -44,6 +44,8 @@ Use this workflow for every provider:
 5. **Test validation.** One exact successful test identity proves issuer or directory identity, TLS trust, subject, group, assurance, freshness, denial behavior, and audit attribution without creating a normal session or role.
 6. **Review mappings and policy.** Email, username, domain, display name, wildcard, and regex matches cannot grant authority. One administrator is sufficient by default; policy may require fresh assurance or additional approval.
 7. **Enable or cut over atomically.** Activate the exact tested version only when its login/session runtime is available, update the one plane binding/routes, revoke incompatible sessions and audit all-or-none. This operation never consumes bootstrap or reopens setup. The private status view is advisory; deployed activation remains unavailable until approved production sources/listeners are composed and qualified.
+
+In production mode, Test Provider uses ADR 0197's exact resolver. The server binds the current provider version and configuration digest to the configured trust reference, callback, relying party, explicit public-PKCE or custody-reference mode and access plane. OIDC, SAML-brokered and LDAP sources are deployment-selected; the browser cannot provide or replace them. A missing, stale, changed or unavailable source stops the test. Credential, token, password, private-key, raw assertion and trust bodies never enter provider configuration, browser result, PostgreSQL proof or audit.
 8. **Verify failure behavior.** Provider outage, changed keys, stale assertions, revoked users, wrong groups, and wrong tenants must fail closed without fallback.
 
 The administration UI and approved automation use the same versioned provider-management operations. The UI reaches them through the private Go BFF and same-origin generated client. Non-browser clients require separately governed API identity and capabilities; they cannot replay a browser session or bypass organization policy. Both paths produce the same expected-version/idempotency receipts and immutable audit records. These privileged operations are never exposed on the public dashboard listener.

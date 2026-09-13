@@ -1,5 +1,19 @@
 # Validation Record
 
+## PQC-043C2B4C4 production provider-test resolver and ceremony admission — 2026-09-12
+
+ADR 0197 adds an exact production-class provider-test resolution and ceremony boundary for OIDC, SAML-brokered and LDAP. This is **built and cloud-free tested**, not a deployment-specific source, released listener, HA result or live-provider qualification.
+
+- Resolver tests cover exact OIDC/SAML profile routing, LDAP configuration equality, explicit public-PKCE versus custody-reference mode, unique production source identity, short resolution authority and secret-free bindings.
+- Adversarial tests reject evaluation, duplicate, typed-nil and mutable sources; callback, directory configuration, provider/protocol/issuer/client and SHA3-384 digest substitution; expired authority; cancellation; typed-nil authenticator; and direct test bypass.
+- Production redirect and directory coordinators require the same descriptor exposed by the admitted `BrowserProviderTestSource`. Production private-handler constructors reject evaluation-mode flows. One durable claim precedes provider access; an uncertain exchange is terminal; a persistence-only retry performs exactly one provider exchange.
+- Race-enabled tests passed for `internal/providertestsource`, `internal/providertestflow`, `internal/directorytestflow`, `internal/webbff` and `internal/providermanagement`.
+- `make postgres-migrate` and the complete `make postgres-test` suite passed with migrations current, including provider browser mutations, directory provider tests, directory sessions, production browser sources and provider policy authoring.
+- `make test-directory-identity` passed the NTLM/MD4/GSSAPI/unauthenticated-bind exclusion gate and race tests. `make test-openldap-directory` passed real disposable LDAPS/StartTLS authentication, injection/credential/trust/name/downgrade/outage denials, minimized provider proof and routed session revalidation.
+- The real disposable Chrome/private TLS/OIDC/PostgreSQL provider flow passed; expected rejected certificate probes remained closed. `make test-local` passed all Go packages, 62 frontend tests plus one opt-in skip, generated contracts, frontend authority boundaries, production builds, Storybook and zero production npm vulnerabilities.
+- Windows AMD64/ARM64 cross-builds, `make test-governance`, `go vet ./...`, `go mod tidy -diff`, `make build` and `git diff --check` passed. No parser was added, so no new fuzz target applies.
+- Remaining: C5 retention/distributed-rate/deadline/browser evidence, B4D separated listeners and approved external session/intent custody, and B4E deployment-specific live-provider lifecycle/HA qualification.
+
 ## PQC-043C2B4C3C non-destructive provider-policy proposal lifecycle — 2026-09-12
 
 ADR 0196 and migration 079 add exact-current actionable filtering, semantic duplicate suppression, append-only actor withdrawal, bounded six-state history and explicit Edit/Reset/Activate/Withdraw UX. This is **built and locally exercised**, not production retention, broad browser qualification or live-provider evidence.

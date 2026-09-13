@@ -40,6 +40,10 @@ type exactTestResolver struct {
 	provider  *oidc.Provider
 }
 
+func (exactTestResolver) ProviderTestDescriptor() webaccess.AdapterDescriptor {
+	return webaccess.AdapterDescriptor{Name: "evaluation-exact-provider-test", Class: webaccess.ClassEvaluation}
+}
+
 func (r exactTestResolver) ResolveTestAuthenticator(_ context.Context, c providermanagement.Candidate) (providertestflow.Authenticator, error) {
 	// The backend verifies the current lifecycle version; this resolver pins
 	// immutable configuration so the same unchanged candidate can be retested.
@@ -56,6 +60,10 @@ func (unavailableTestProducer) Descriptor() webaccess.AdapterDescriptor {
 }
 
 type labResolvers []exactTestResolver
+
+func (labResolvers) ProviderTestDescriptor() webaccess.AdapterDescriptor {
+	return webaccess.AdapterDescriptor{Name: "evaluation-provider-test-resolvers", Class: webaccess.ClassEvaluation}
+}
 
 func (all labResolvers) ResolveTestAuthenticator(ctx context.Context, c providermanagement.Candidate) (providertestflow.Authenticator, error) {
 	for _, resolver := range all {

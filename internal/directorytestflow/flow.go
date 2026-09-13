@@ -33,6 +33,7 @@ type Authenticator interface {
 // Resolver constructs only the exact candidate's approved trust, service
 // custody and admission adapters. It cannot select a target from browser input.
 type Resolver interface {
+	ProviderTestDescriptor() webaccess.AdapterDescriptor
 	ResolveDirectoryTestAuthenticator(context.Context, providermanagement.Candidate) (Authenticator, error)
 }
 
@@ -48,6 +49,7 @@ type pending struct {
 type Flow struct {
 	backend  Backend
 	resolver Resolver
+	mode     webaccess.DeploymentMode
 	now      func() time.Time
 	mu       sync.Mutex
 	entries  map[string]*pending
@@ -55,10 +57,46 @@ type Flow struct {
 }
 
 func New(backend Backend, resolver Resolver, now func() time.Time) (*Flow, error) {
-	if backend == nil || resolver == nil || now == nil || webaccess.ValidateOrganizationID(backend.ProviderOrganizationID()) != nil {
+	return NewEvaluation(backend, resolver, now)
+}
+
+func NewEvaluation(backend Backend, resolver Resolver, now func() time.Time) (*Flow, error) {
+	return newFlow(webaccess.ModeEvaluation, backend, resolver, now)
+}
+
+func NewProduction(backend Backend, resolver Resolver, now func() time.Time) (*Flow, error) {
+	return newFlow(webaccess.ModeProduction, backend, resolver, now)
+}
+
+func newFlow(mode webaccess.DeploymentMode, backend Backend, resolver Resolver, now func() time.Time) (*Flow, error) {
+	if backend == nil || resolverIsNil(resolver) || now == nil || webaccess.ValidateOrganizationID(backend.ProviderOrganizationID()) != nil {
 		return nil, providermanagement.ErrInvalidContract
 	}
-	return &Flow{backend: backend, resolver: resolver, now: now, entries: map[string]*pending{}}, nil
+	descriptor := resolver.ProviderTestDescriptor()
+	wantClass := webaccess.ClassEvaluation
+	if mode == webaccess.ModeProduction {
+		wantClass = webaccess.ClassProduction
+		admitted, ok := resolver.(providermanagement.BrowserProviderTestSource)
+		if !ok || admitted.Descriptor() != descriptor {
+			return nil, providermanagement.ErrUnavailable
+		}
+	} else if mode != webaccess.ModeEvaluation {
+		return nil, providermanagement.ErrInvalidContract
+	}
+	if webaccess.ValidateAdapterDescriptor(descriptor) != nil || descriptor.Class != wantClass {
+		return nil, providermanagement.ErrUnavailable
+	}
+	return &Flow{backend: backend, resolver: resolver, mode: mode, now: now, entries: map[string]*pending{}}, nil
+}
+
+func resolverIsNil(resolver Resolver) bool {
+	if resolver == nil {
+		return true
+	}
+	value := reflect.ValueOf(resolver)
+	return !value.IsValid() || ((value.Kind() == reflect.Pointer || value.Kind() == reflect.Interface ||
+		value.Kind() == reflect.Map || value.Kind() == reflect.Slice || value.Kind() == reflect.Func ||
+		value.Kind() == reflect.Chan) && value.IsNil())
 }
 
 func (flow *Flow) ProviderOrganizationID() string {
@@ -66,6 +104,13 @@ func (flow *Flow) ProviderOrganizationID() string {
 		return ""
 	}
 	return flow.backend.ProviderOrganizationID()
+}
+
+func (flow *Flow) DeploymentMode() webaccess.DeploymentMode {
+	if flow == nil {
+		return ""
+	}
+	return flow.mode
 }
 
 func (flow *Flow) Test(ctx context.Context, session, csrf, confirmation webaccess.OpaqueValue,

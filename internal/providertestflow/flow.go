@@ -1,10 +1,13 @@
-// Package providertestflow coordinates private candidate tests. Its bounded
-// in-memory intent custody is explicitly evaluation-only; database authority
-// and one-use claims remain durable behind the backend contract.
+// Package providertestflow coordinates private candidate tests. Pending
+// callback material is bounded and memory-only; process loss fails closed and
+// durable database claims never reopen. Production construction additionally
+// requires the exact admitted production resolver/source identity. Listener,
+// gateway, HA and live-provider qualification remain separate boundaries.
 package providertestflow
 
 import (
 	"context"
+	"reflect"
 	"sync"
 	"time"
 
@@ -30,6 +33,7 @@ type Authenticator interface {
 // Resolver must construct the exact candidate's approved trust, client,
 // callback and custody configuration; it cannot follow arbitrary target URLs.
 type Resolver interface {
+	ProviderTestDescriptor() webaccess.AdapterDescriptor
 	ResolveTestAuthenticator(context.Context, providermanagement.Candidate) (Authenticator, error)
 }
 
@@ -46,6 +50,7 @@ type pending struct {
 type Flow struct {
 	backend  Backend
 	resolver Resolver
+	mode     webaccess.DeploymentMode
 	now      func() time.Time
 	mu       sync.Mutex
 	entries  map[string]*pending
@@ -53,12 +58,54 @@ type Flow struct {
 }
 
 func NewEvaluation(backend Backend, resolver Resolver, now func() time.Time) (*Flow, error) {
-	if backend == nil || resolver == nil || now == nil || webaccess.ValidateOrganizationID(backend.ProviderOrganizationID()) != nil {
+	return newFlow(webaccess.ModeEvaluation, backend, resolver, now)
+}
+
+// NewProduction admits only a production-class resolver that is also the
+// provider-test source presented to the guarded PostgreSQL workflow. The
+// caller must pass that same object to NewProductionProviderBrowserStore.
+func NewProduction(backend Backend, resolver Resolver, now func() time.Time) (*Flow, error) {
+	return newFlow(webaccess.ModeProduction, backend, resolver, now)
+}
+
+func newFlow(mode webaccess.DeploymentMode, backend Backend, resolver Resolver, now func() time.Time) (*Flow, error) {
+	if backend == nil || resolverIsNil(resolver) || now == nil || webaccess.ValidateOrganizationID(backend.ProviderOrganizationID()) != nil {
 		return nil, providermanagement.ErrInvalidContract
 	}
-	return &Flow{backend: backend, resolver: resolver, now: now, entries: map[string]*pending{}}, nil
+	descriptor := resolver.ProviderTestDescriptor()
+	wantClass := webaccess.ClassEvaluation
+	if mode == webaccess.ModeProduction {
+		wantClass = webaccess.ClassProduction
+		admitted, ok := resolver.(providermanagement.BrowserProviderTestSource)
+		if !ok || admitted.Descriptor() != descriptor {
+			return nil, providermanagement.ErrUnavailable
+		}
+	} else if mode != webaccess.ModeEvaluation {
+		return nil, providermanagement.ErrInvalidContract
+	}
+	if webaccess.ValidateAdapterDescriptor(descriptor) != nil || descriptor.Class != wantClass {
+		return nil, providermanagement.ErrUnavailable
+	}
+	return &Flow{backend: backend, resolver: resolver, mode: mode, now: now, entries: map[string]*pending{}}, nil
+}
+
+func resolverIsNil(resolver Resolver) bool {
+	if resolver == nil {
+		return true
+	}
+	value := reflect.ValueOf(resolver)
+	return !value.IsValid() || ((value.Kind() == reflect.Pointer || value.Kind() == reflect.Interface ||
+		value.Kind() == reflect.Map || value.Kind() == reflect.Slice || value.Kind() == reflect.Func ||
+		value.Kind() == reflect.Chan) && value.IsNil())
 }
 func (flow *Flow) ProviderOrganizationID() string { return flow.backend.ProviderOrganizationID() }
+
+func (flow *Flow) DeploymentMode() webaccess.DeploymentMode {
+	if flow == nil {
+		return ""
+	}
+	return flow.mode
+}
 
 func (flow *Flow) Start(ctx context.Context, session, csrf webaccess.OpaqueValue, command providermanagement.BrowserCommand) (webaccess.AuthorizationPlan, error) {
 	request, err := command.TestRequest()
@@ -96,7 +143,11 @@ func (flow *Flow) Start(ctx context.Context, session, csrf webaccess.OpaqueValue
 	if candidate.Configuration.IdentityProfile == identityprofile.IdentitySAMLBrokered {
 		wantProtocol = webaccess.ProtocolSAMLBrokered
 	}
-	if webaccess.ValidateIdentityProviderDescriptor(d) != nil || d.Class != webaccess.ClassEvaluation || d.Protocol != wantProtocol || d.Name != candidate.ProviderID || d.Issuer != candidate.Configuration.AuthorityURL || auth.ProofClientID() != candidate.Configuration.RelyingPartyID {
+	wantClass := webaccess.ClassEvaluation
+	if flow.mode == webaccess.ModeProduction {
+		wantClass = webaccess.ClassProduction
+	}
+	if webaccess.ValidateIdentityProviderDescriptor(d) != nil || d.Class != wantClass || d.Protocol != wantProtocol || d.Name != candidate.ProviderID || d.Issuer != candidate.Configuration.AuthorityURL || auth.ProofClientID() != candidate.Configuration.RelyingPartyID {
 		return webaccess.AuthorizationPlan{}, providermanagement.ErrForbidden
 	}
 	state, sd, err := webaccess.IssueCorrelation(webaccess.PurposeOAuthState)
@@ -181,7 +232,7 @@ func (flow *Flow) Complete(ctx context.Context, session, csrf, state webaccess.O
 			return providermanagement.Result{}, providermanagement.ErrConflict
 		}
 		request, _ := p.command.TestRequest()
-		proof, err := providermanagement.VerifyTestCeremony(ctx, webaccess.ModeEvaluation, candidate, request, p.auth,
+		proof, err := providermanagement.VerifyTestCeremony(ctx, flow.mode, candidate, request, p.auth,
 			federatedproof.Ceremony{Intent: p.intent, Callback: webaccess.AuthenticationCallback{SchemaVersion: webaccess.SchemaVersion, RequestID: request.TestID, Kind: webaccess.CallbackOIDCCode, Payload: code, State: state, ReceivedAt: at}}, at)
 		if err != nil {
 			return providermanagement.Result{}, err

@@ -21,6 +21,7 @@ import (
 type directoryHandlerFlow struct {
 	candidate providermanagement.Candidate
 	err       error
+	mode      webaccess.DeploymentMode
 	login     string
 	source    string
 	password  string
@@ -29,6 +30,12 @@ type directoryHandlerFlow struct {
 
 func (flow *directoryHandlerFlow) ProviderOrganizationID() string {
 	return flow.candidate.OrganizationID
+}
+func (flow *directoryHandlerFlow) DeploymentMode() webaccess.DeploymentMode {
+	if flow.mode == "" {
+		return webaccess.ModeEvaluation
+	}
+	return flow.mode
 }
 func (flow *directoryHandlerFlow) Test(_ context.Context, _, _, _ webaccess.OpaqueValue, _ providermanagement.BrowserCommand,
 	login string, password *directory.Password, source string) (providermanagement.Result, error) {
@@ -62,6 +69,14 @@ func TestDirectoryProviderTestHandlerUsesPrivateOneUseForm(t *testing.T) {
 	handler, err := NewDirectoryProviderTestHandler(config, flow)
 	if err != nil {
 		t.Fatal(err)
+	}
+	productionFlow := *flow
+	productionFlow.mode = webaccess.ModeProduction
+	if _, err := NewProductionDirectoryProviderTestHandler(config, &productionFlow); err != nil {
+		t.Fatalf("production directory handler rejected: %v", err)
+	}
+	if _, err := NewProductionDirectoryProviderTestHandler(config, flow); err == nil {
+		t.Fatal("production directory handler accepted evaluation flow")
 	}
 	mux, err := NewPrivateDirectoryProviderTestMux(handler)
 	if err != nil {
