@@ -17,6 +17,7 @@ import (
 
 type DirectoryProviderTestWorkflow interface {
 	ProviderOrganizationID() string
+	DeploymentMode() webaccess.DeploymentMode
 	Test(context.Context, webaccess.OpaqueValue, webaccess.OpaqueValue, webaccess.OpaqueValue,
 		providermanagement.BrowserCommand, string, *directory.Password, string) (providermanagement.Result, error)
 }
@@ -28,11 +29,24 @@ type DirectoryProviderTestHandler struct {
 }
 
 func NewDirectoryProviderTestHandler(config ProviderManagementHandlerConfig, flow DirectoryProviderTestWorkflow) (*DirectoryProviderTestHandler, error) {
+	return NewEvaluationDirectoryProviderTestHandler(config, flow)
+}
+
+func NewEvaluationDirectoryProviderTestHandler(config ProviderManagementHandlerConfig, flow DirectoryProviderTestWorkflow) (*DirectoryProviderTestHandler, error) {
+	return newDirectoryProviderTestHandler(webaccess.ModeEvaluation, config, flow)
+}
+
+func NewProductionDirectoryProviderTestHandler(config ProviderManagementHandlerConfig, flow DirectoryProviderTestWorkflow) (*DirectoryProviderTestHandler, error) {
+	return newDirectoryProviderTestHandler(webaccess.ModeProduction, config, flow)
+}
+
+func newDirectoryProviderTestHandler(mode webaccess.DeploymentMode, config ProviderManagementHandlerConfig, flow DirectoryProviderTestWorkflow) (*DirectoryProviderTestHandler, error) {
 	origin, err := url.Parse(config.PrivateOrigin)
 	if err != nil || config.SchemaVersion != ProviderManagementHandlerSchemaVersion || origin.Scheme != "https" || origin.Host == "" ||
 		origin.User != nil || origin.Path != "" || origin.RawQuery != "" || origin.Fragment != "" || !config.PrivateOnly ||
 		webaccess.ValidateOrganizationID(config.OrganizationID) != nil || config.MaximumConcurrent < 1 || config.MaximumConcurrent > 16 ||
-		flow == nil || flow.ProviderOrganizationID() != config.OrganizationID {
+		flow == nil || flow.DeploymentMode() != mode || flow.ProviderOrganizationID() != config.OrganizationID ||
+		(mode != webaccess.ModeEvaluation && mode != webaccess.ModeProduction) {
 		return nil, webaccess.ErrInvalidContract
 	}
 	return &DirectoryProviderTestHandler{boundary: &ProviderManagementHandler{config: config}, flow: flow,

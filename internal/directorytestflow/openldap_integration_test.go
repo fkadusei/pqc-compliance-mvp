@@ -50,6 +50,10 @@ func (openLDAPAdmission) AdmitDirectoryAuthentication(context.Context, directory
 
 type openLDAPResolver struct{ authenticator Authenticator }
 
+func (openLDAPResolver) ProviderTestDescriptor() webaccess.AdapterDescriptor {
+	return webaccess.AdapterDescriptor{Name: "evaluation-openldap-provider-test", Class: webaccess.ClassEvaluation}
+}
+
 func (resolver openLDAPResolver) ResolveDirectoryTestAuthenticator(context.Context, providermanagement.Candidate) (Authenticator, error) {
 	return resolver.authenticator, nil
 }

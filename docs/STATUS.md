@@ -1,6 +1,6 @@
 # Current project status
 
-**Provider mutation status:** B3D2/B3D3 workflow/UI are locally exercised. B4C1/C2 add production source separation and managed-local grant/custody. C3A-C3C persist, safely author and present a non-destructive six-state provider-policy proposal lifecycle through private UI/API. External IdP/custody and provider-test implementations, listeners and live qualification remain open. See [implementation review](PROVIDER_MUTATION_REVIEW.md).
+**Provider mutation status:** B3D2/B3D3 workflow/UI are locally exercised. B4C1-C4 add production source separation, managed-local grant/custody, durable non-destructive provider-policy governance and exact production-class provider-test resolution/ceremony admission. Deployment-specific external IdP/custody sources, listeners and live qualification remain open. See [implementation review](PROVIDER_MUTATION_REVIEW.md).
 
 **As of:** 2026-09-12
 
@@ -9,12 +9,14 @@
 **B3D2 persistence:** ADR 0172 repairs migration-065 upgrades; ADR 0173 and migrations 066/067 add forced-RLS confirmations and bounded immutable result receipts. Confirmation consumption and domain mutation commit together. A revoked session cannot retrieve a browser receipt.
 **Source version:** `0.100.0`
 **Implementation baseline:** deterministic scanning/policy, enforced cryptographic-use inventory and source gate, authenticated discovery lifecycle, governed webhook-secret activation/revocation plus concrete Vault KV v2 custody, imported-key AWS KMS GitHub App signer contract, signed image admission, exact enrollment projection, normal mTLS traffic, live CSI renewal, locally qualified API/broker client-certificate revocation, API/PostgreSQL outage recovery, collector-broker process recovery, two-replica rolling identity replacement, and authorized evaluation signer recovery
-**Current development edge:** `PQC-043C2B4C3C` is built/local: exact-current action, duplicate suppression, append-only withdrawal, six-state history and explicit edit/reset/activate UX refine provider policy without delete authority (ADR 0196)
-**Immediate next slice:** `PQC-043C2B4C4` — add production provider-test resolver and ceremony adapters behind the admitted source contract
+**Current development edge:** `PQC-043C2B4C4` is built/cloud-free: one admitted production resolver binds exact OIDC/SAML-brokered/LDAP candidate trust, client, callback and opaque custody authority to one-use provider-test ceremonies without browser proof authority (ADR 0197)
+**Immediate next slice:** `PQC-043C2B4C5` — add governed retention, distributed ingress limits, deployed deadlines and supported-browser qualification
 
 This file is the canonical plain-language status summary. See [Project charter](PROJECT_CHARTER.md), [Current Architecture V140](CURRENT_ARCHITECTURE_V140.html), [Manual Production Recovery](MANUAL_PRODUCTION_RECOVERY.md), [Production Identity and Privileged Access](PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md), [Administration Architecture](ADMINISTRATION_ARCHITECTURE.md), [Administration UX Task Catalog](ADMIN_UX_TASK_CATALOG.md), [Local Identity Operations](LOCAL_IDENTITY_OPERATIONS.md), [Detailed Frontend Architecture](PQCSCAN_FRONTEND_ARCHITECTURE.html), [Cryptographic agility](CRYPTO_AGILITY.md), and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html). V3 through V139 remain historical snapshots.
 
 ## Built and tested
+
+- ADR 0197 adds the production provider-test resolver and ceremony admission boundary. `internal/providertestsource` derives one secret-free exact tenant/provider/version/SHA3-384 configuration/plane/profile/trust/client/callback/custody binding from the current candidate, selects only fixed uniquely named production OIDC/SAML-brokered/LDAP sources and validates an exact maximum-thirty-second resolution under a five-second deadline. Redirect and directory coordinators plus private handlers have explicit production constructors; direct tester bypass, evaluation/duplicate/mutable/typed-nil/expired/cancelled/substituted sources and mode confusion fail closed. Durable claim-before-provider and one-exchange/save-only retry remain. This is built/cloud-free production-class admission, not a listener, deployment-specific external source, HA evidence or live-provider qualification.
 
 - ADR 0196 and migration 079 refine provider-policy proposal lifecycle without destructive mutation. Active results now require exact current version/digest and exclude applied/withdrawn records; same-actor equivalent proposals reuse the existing record. Actor-only withdrawal appends a forced-RLS composite-bound receipt/audit and blocks approval/apply. Newest-first history derives six closed statuses and is capped at 64. The UI exposes Edit policy, Reset to baseline, Activate policy version, Withdraw proposal and collapsed history while explicitly explaining why policy versions cannot be deleted. Retention remains C5.
 
@@ -24,7 +26,7 @@ This file is the canonical plain-language status summary. See [Project charter](
 
 - ADR 0193 adds production-class PostgreSQL managed-local administrator-grant and credential-custody sources plus provider-neutral external group/token-custody seams. Local grant requires the active built-in group, exact active membership/account/principal and no external admin binding; stored role text is not authority. External grant reloads the exact active candidate/binding and sends only version/digest/profile/subject/group/time to one production resolver. Session custody routes managed-local and external references to exact production validators without loading tokens or fallback. Unit/race and joined production-mode disposable PostgreSQL tests pass. External production adapters/listeners remain unqualified.
 
-- ADR 0192 splits browser policy from approval lookup, requires validated source descriptors, limits governance resolution to five seconds and adds explicit evaluation versus production constructors. Production requires distinct grant, session-custody, policy and approval identities plus a separate production provider-test identity; evaluation, duplicate, typed-nil or wrong-mode sources fail construction. Policy-required approval resolves the exact group and a fresh current grant for the distinct approver. The PostgreSQL workflow enforces the same deployment mode. This is a built cloud-free admission contract only: concrete production sources and provider-test adapters remain B4C2-C5.
+- ADR 0192 splits browser policy from approval lookup, requires validated source descriptors, limits governance resolution to five seconds and adds explicit evaluation versus production constructors. Production requires distinct grant, session-custody, policy and approval identities plus a separate production provider-test identity; evaluation, duplicate, typed-nil or wrong-mode sources fail construction. Policy-required approval resolves the exact group and a fresh current grant for the distinct approver. The PostgreSQL workflow enforces the same deployment mode. ADRs 0193-0197 subsequently supply the managed-local grant/custody, durable policy/approval and exact provider-test resolver boundaries; deployment-specific external sources remain B4D/E.
 
 - ADR 0191 adds a session-authenticated private runtime-status route and strict React projection for OIDC, SAML-brokered and LDAP candidates. PostgreSQL repeats current administrator authorization, reloads the exact forced-RLS candidate and consults only deployment-owned authority. Missing/failing/stale authority becomes the same minimized `UNAVAILABLE`; available output contains safe identity/profile/version/time fields only. The UI blocks enablement and external rollback without availability, while the transition independently re-resolves schema-1.1 capability. This is built/local with evaluation metadata, not a production source/listener or live-provider qualification.
 
@@ -209,15 +211,15 @@ Numbered `CURRENT_ARCHITECTURE_V*.html` snapshots are frozen at the user's reque
 
 ## Active architecture gap
 
-Continuous discovery and the evaluation OIDC/BFF dashboard remain locally qualified. Provider lifecycle/UI, runtime admission/status, source separation, managed-local grant/custody and non-destructive provider change-policy authoring/history are built/local. Concrete external IdP/token custody, production provider tests and packaged listeners remain absent. Direct LDAP retains its locally qualified contract/wire/session and Samba compatibility boundaries. Windows/customer qualification, automation, metadata rollover, live qualification and emergency access remain open.
+Continuous discovery and the evaluation OIDC/BFF dashboard remain locally qualified. Provider lifecycle/UI, runtime admission/status, source separation, managed-local grant/custody, non-destructive provider change-policy authoring/history and production-class provider-test resolution/ceremony admission are built/local or cloud-free as stated. Deployment-specific external IdP/token/trust/callback sources and packaged listeners remain absent. Direct LDAP retains its locally qualified contract/wire/session and Samba compatibility boundaries. Windows/customer qualification, automation, metadata rollover, live qualification and emergency access remain open.
 
 The cryptographic context gap is also explicit: findings, policy decisions, ownership and asset relationships exist in separate authoritative domains, but no deterministic generalized graph currently joins algorithms, cryptographic uses, code locations, opaque key references, public certificates/stores, services, owners and policy citations. `PQC-053` owns that work without granting graph or AI authority.
 
 ## Next three development slices
 
-1. `PQC-043C2B4C4`: production provider-test resolver and ceremony adapters.
-2. `PQC-043C2B4C5`: confirmation/proposal retention, distributed rate limits, deployed deadlines and supported-browser qualification.
-3. `PQC-043C2B4D`: separated private/public listeners and approved external session/intent custody packaging.
+1. `PQC-043C2B4C5`: confirmation/proposal retention, distributed rate limits, deployed deadlines and supported-browser qualification.
+2. `PQC-043C2B4D`: separated private/public listeners and approved external session/intent custody packaging.
+3. `PQC-043C2B4E`: provider rollover, logout/revocation, outage/HA/load/recovery and retained live qualification.
 
 Production-worker qualification continues as a separate evidence track and does not block cloud-free dispatcher development.
 

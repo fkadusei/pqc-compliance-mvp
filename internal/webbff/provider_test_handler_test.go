@@ -20,9 +20,16 @@ import (
 type testWorkflowFixture struct {
 	candidate            providermanagement.Candidate
 	session, csrf, state webaccess.OpaqueValue
+	mode                 webaccess.DeploymentMode
 }
 
 func (f *testWorkflowFixture) ProviderOrganizationID() string { return f.candidate.OrganizationID }
+func (f *testWorkflowFixture) DeploymentMode() webaccess.DeploymentMode {
+	if f.mode == "" {
+		return webaccess.ModeEvaluation
+	}
+	return f.mode
+}
 func (f *testWorkflowFixture) Start(context.Context, webaccess.OpaqueValue, webaccess.OpaqueValue, providermanagement.BrowserCommand) (webaccess.AuthorizationPlan, error) {
 	return webaccess.AuthorizationPlan{}, providermanagement.ErrUnavailable
 }
@@ -42,7 +49,7 @@ func TestProviderCallbackTransportAndBrowser(t *testing.T) {
 	session, _, _ := webaccess.IssueCorrelation(webaccess.PurposeSession)
 	csrf, _, _ := webaccess.IssueCorrelation(webaccess.PurposeCSRF)
 	state, _, _ := webaccess.IssueCorrelation(webaccess.PurposeOAuthState)
-	fixture := &testWorkflowFixture{candidate, session, csrf, state}
+	fixture := &testWorkflowFixture{candidate: candidate, session: session, csrf: csrf, state: state}
 	var mux http.Handler
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { mux.ServeHTTP(w, r) }))
 	defer server.Close()
@@ -59,6 +66,14 @@ func TestProviderCallbackTransportAndBrowser(t *testing.T) {
 	unsafe.PrivateOrigin = "https://admin.example.test"
 	if _, err := NewEvaluationProviderTestHandler(unsafe, fixture); err == nil {
 		t.Fatal("evaluation handler accepted external deployment")
+	}
+	production := *fixture
+	production.mode = webaccess.ModeProduction
+	if _, err := NewProductionProviderTestHandler(unsafe, &production); err != nil {
+		t.Fatalf("production private handler rejected: %v", err)
+	}
+	if _, err := NewProductionProviderTestHandler(unsafe, fixture); err == nil {
+		t.Fatal("production handler accepted evaluation flow")
 	}
 	body := url.Values{"code": {"callback-code-canary"}, "state": {state.Reveal()}}.Encode()
 	for _, kind := range []string{"valid", "origin", "csrf", "duplicate", "public", "unknown"} {

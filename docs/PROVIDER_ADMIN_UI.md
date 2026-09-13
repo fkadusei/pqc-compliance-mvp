@@ -1,6 +1,6 @@
-# Provider administration UI — B4C3C proposal lifecycle built
+# Provider administration UI — B4C4 production test boundary built
 
-Create/test/enable/rollback controls are built for the federated evaluation path (ADRs 0179/0180). ADRs 0183-0186 add LDAP candidate/test plus provider-routed login/session foundations and an audited simple-bind-only wire dependency with NTLM/MD4 removed. ADRs 0190-0196 add runtime-gated cutover, private status, production source separation, guarded provider change-policy authoring and non-destructive proposal lifecycle. The synthetic preview shows Available/Unavailable and in-memory policy examples. **Next: PQC-043C2B4C4 — add approved production provider-test resolver and ceremony adapters.**
+Create/test/enable/rollback controls are built for the federated evaluation path (ADRs 0179/0180). ADRs 0183-0186 add LDAP candidate/test plus provider-routed login/session foundations and an audited simple-bind-only wire dependency with NTLM/MD4 removed. ADRs 0190-0197 add runtime-gated cutover, private status, production source separation, guarded provider change-policy authoring, non-destructive proposal lifecycle and exact production provider-test resolution/ceremony admission. The synthetic preview shows Available/Unavailable and in-memory policy examples. **Next: PQC-043C2B4C5 — add retention, distributed ingress limits, deployed deadlines and supported-browser evidence.**
 
 ## What is available
 
@@ -26,7 +26,7 @@ Provider URLs are inert text. No provider metadata, sessions, confirmations, app
 
 ## Remaining provider work
 
-1. B4C4: add approved production provider-test resolver/ceremony adapters; external grant/token-custody implementations remain deployment work.
+1. B4C5: add governed retention, distributed ingress limits, deployed deadlines and supported-browser evidence.
 2. B4D: package separated public-user and private-administration listeners plus approved token/intent custody.
 3. B4E: qualify rollover, logout/revocation, outage, HA, load and recovery against approved live providers.
 

@@ -1,5 +1,7 @@
 # Local provider-testing lab
 
+This disposable lab remains an **evaluation-only** OIDC/browser/PostgreSQL composition. ADR 0197 adds a separate production-class resolver and ceremony admission contract, but the lab does not supply a production trust/client/callback/custody source, private deployment listener or live-provider qualification. Its fixture credentials and certificates must never be reused as production configuration.
+
 This disposable lab joins the private React UI, real managed-local administrator password verification, the real OIDC adapter and PostgreSQL. A small local IdP issues signed test identities and enforces PKCE and one-use codes. Accounts, employee identity, independent governance sources and certificates are evaluation fixtures. No customer IdP or production qualification is implied.
 
 ## Start and inspect

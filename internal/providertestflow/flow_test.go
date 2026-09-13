@@ -17,6 +17,7 @@ type fixture struct {
 	candidate              providermanagement.Candidate
 	now                    time.Time
 	state                  webaccess.CorrelationDigest
+	adapterClass           webaccess.AdapterClass
 	claimed                bool
 	exchanges, completions int
 	failSave               bool
@@ -58,8 +59,19 @@ func (f *fixture) CompleteProviderTestAttempt(_ context.Context, _, _, _, _ weba
 func (f *fixture) ResolveTestAuthenticator(context.Context, providermanagement.Candidate) (Authenticator, error) {
 	return f, nil
 }
+func (f *fixture) ProviderTestDescriptor() webaccess.AdapterDescriptor {
+	class := f.adapterClass
+	if class == "" {
+		class = webaccess.ClassEvaluation
+	}
+	return webaccess.AdapterDescriptor{Name: string(class) + "-provider-test-resolver", Class: class}
+}
 func (f *fixture) Descriptor() webaccess.IdentityProviderDescriptor {
-	return webaccess.IdentityProviderDescriptor{Name: f.candidate.ProviderID, Class: webaccess.ClassEvaluation, Protocol: webaccess.ProtocolOIDC, Issuer: f.candidate.Configuration.AuthorityURL, AuthorizationOrigin: f.candidate.Configuration.AuthorityURL}
+	class := f.adapterClass
+	if class == "" {
+		class = webaccess.ClassEvaluation
+	}
+	return webaccess.IdentityProviderDescriptor{Name: f.candidate.ProviderID, Class: class, Protocol: webaccess.ProtocolOIDC, Issuer: f.candidate.Configuration.AuthorityURL, AuthorizationOrigin: f.candidate.Configuration.AuthorityURL}
 }
 func (f *fixture) ProofClientID() string { return f.candidate.Configuration.RelyingPartyID }
 func (f *fixture) Begin(_ context.Context, i webaccess.AuthenticationIntent) (webaccess.AuthorizationPlan, error) {
@@ -141,5 +153,50 @@ func TestFlowDeniesWrongSessionExpiryAndFailedExchangeReplay(t *testing.T) {
 				t.Fatal("denial exchanged again or saved proof")
 			}
 		})
+	}
+}
+
+type productionFlowResolver struct{ authenticator *fixture }
+
+func (*productionFlowResolver) Descriptor() webaccess.AdapterDescriptor {
+	return webaccess.AdapterDescriptor{Name: "production-provider-test-resolver", Class: webaccess.ClassProduction}
+}
+func (resolver *productionFlowResolver) ProviderTestDescriptor() webaccess.AdapterDescriptor {
+	return resolver.Descriptor()
+}
+func (resolver *productionFlowResolver) ResolveTestAuthenticator(context.Context, providermanagement.Candidate) (Authenticator, error) {
+	return resolver.authenticator, nil
+}
+func (*productionFlowResolver) TestProvider(context.Context, providermanagement.Candidate, providermanagement.TestRequest) (providermanagement.TestProof, error) {
+	return providermanagement.TestProof{}, providermanagement.ErrUnavailable
+}
+
+func TestProductionFlowAdmitsOnlyOneProductionSourceAndKeepsExchangeOneUse(t *testing.T) {
+	f, _, command, session, csrf := newFixture(t)
+	f.adapterClass = webaccess.ClassProduction
+	resolver := &productionFlowResolver{authenticator: f}
+	flow, err := NewProduction(f, resolver, func() time.Time { return f.now })
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan, err := flow.Start(t.Context(), session, csrf, command)
+	if err != nil {
+		t.Fatal(err)
+	}
+	authorizationURL, _ := url.Parse(plan.AuthorizationURL.Reveal())
+	state, _ := webaccess.ParseOpaqueValue(authorizationURL.Query().Get("state"))
+	code, _ := webaccess.NewCallbackPayload("production-code")
+	f.failSave = true
+	if _, err := flow.Complete(t.Context(), session, csrf, state, code); err == nil {
+		t.Fatal("failed production save was accepted")
+	}
+	if _, err := flow.Complete(t.Context(), session, csrf, state, code); err != nil {
+		t.Fatal(err)
+	}
+	if f.exchanges != 1 || f.completions != 2 {
+		t.Fatalf("exchanges=%d completions=%d", f.exchanges, f.completions)
+	}
+	if _, err := NewProduction(f, f, func() time.Time { return f.now }); err == nil {
+		t.Fatal("production flow accepted a resolver without the admitted source contract")
 	}
 }

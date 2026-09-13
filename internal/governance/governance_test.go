@@ -462,8 +462,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-043C2B4C3C` is built/local",
-		"**Immediate next slice:** `PQC-043C2B4C4` — add production provider-test resolver",
+		"**Current development edge:** `PQC-043C2B4C4` is built/cloud-free",
+		"**Immediate next slice:** `PQC-043C2B4C5` — add governed retention",
 		"`PQC-052` is now a P0 foundation",
 		"`PQC-053` is a parallel P0 context track",
 		"**Future naming decision:** ADR 0188 approves **CipherPosture**",
@@ -494,7 +494,7 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 		"Continuous-discovery HMAC ingress, immutable observations/intents, governed dispatch, bounded recovery, and duplicate suppression",
 		"Authenticated GitHub repository collector runner",
 		"Split Kubernetes and OpenShift-compatible Helm charts",
-		"C3A-C3C persist and author two-plane provider-change policy",
+		"B4A-C4 add runtime admission/status",
 	)
 }
 
@@ -521,7 +521,7 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"Native scan flow",
 		"Imported evidence flow",
 		"Current status",
-		"B4A-C2 add runtime admission/status",
+		"B4A-C4 add runtime admission/status",
 		"A provider event is not job authority.",
 		"Authenticated single-cycle discovery controller with tenant/digest verification",
 		"Split strict-schema charts built; live platform qualification remains",
@@ -539,7 +539,7 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"PQC-053 is the planned governed cryptographic knowledge-graph track",
 		"PQC-055 will migrate the future CipherPosture product/repository identity",
 		"LDAP provider-routed login/session foundations and the NTLM/MD4-free simple-bind-only wire are locally qualified for evaluation",
-		"LDAP contract/wire/candidate/test plus separate-plane route/session foundations are built/local",
+		"exact production-class OIDC/SAML-brokered/LDAP test-source admission are built",
 		"React dashboard and role-aware administration shell are locally qualified",
 		"Vault webhook resolver and local PKI/CSI qualification are built",
 		"class=&quot;pqc-node partial&quot;&gt;&lt;strong&gt;Web dashboard",
@@ -2151,6 +2151,41 @@ func TestProductionBrowserGrantAndCustodySources(t *testing.T) {
 		"PQC-043C2B4C2", "ADR 0193", "no fallback", "B4C2", "B4C3")
 	forbidText(t, "production source secret fields", strings.ToLower(domain+postgres),
 		`json:"password`, `json:"token`, "private_key", "fallbackadapter")
+}
+
+func TestProductionProviderTestResolverAndCeremonyAdmission(t *testing.T) {
+	root := repositoryRoot(t)
+	source := readFile(t, root, "internal/providertestsource/source.go")
+	federated := readFile(t, root, "internal/providertestflow/flow.go")
+	directory := readFile(t, root, "internal/directorytestflow/flow.go")
+	handlers := readFile(t, root, "internal/webbff/provider_test_handler.go") +
+		readFile(t, root, "internal/webbff/directory_provider_test_handler.go")
+	tests := readFile(t, root, "internal/providertestsource/source_test.go") +
+		readFile(t, root, "internal/providertestflow/flow_test.go") +
+		readFile(t, root, "internal/directorytestflow/flow_test.go") +
+		readFile(t, root, "internal/webbff/provider_test_handler_test.go") +
+		readFile(t, root, "internal/webbff/directory_provider_test_handler_test.go")
+	records := readFile(t, root, "docs/adr/0197-production-provider-test-resolver-and-ceremony-admission.md") +
+		readFile(t, root, "docs/STATUS.md") + readFile(t, root, "TODOS.md") +
+		readFile(t, root, "docs/PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html")
+	requireText(t, "production provider-test resolver", source,
+		"ProductionResolverName", "Binding", "ClientPublicPKCE", "ClientCustodyReference",
+		"FederatedSource", "DirectorySource", "ResolutionAuthority", "MaximumResolutionDuration",
+		"MaximumResolutionFreshness", "ResolveTestAuthenticator", "ResolveDirectoryTestAuthenticator",
+		"webaccess.ClassProduction", "providermanagement.BrowserProviderTestSource")
+	requireText(t, "production provider-test ceremony modes", federated+directory+handlers,
+		"NewProduction", "ProviderTestDescriptor", "DeploymentMode", "NewProductionProviderTestHandler",
+		"NewProductionDirectoryProviderTestHandler", "VerifyTestCeremony(ctx, flow.mode")
+	requireText(t, "production provider-test adversarial evidence", tests,
+		"callback substitution was accepted", "changed source identity was accepted",
+		"typed nil authenticator was accepted", "expired resolution was accepted",
+		"cancelled resolution was accepted", "directory configuration substitution was accepted",
+		"evaluation source entered production resolver", "duplicate source identity entered production resolver",
+		"resolver without the admitted source contract", "exchanges != 1")
+	requireText(t, "production provider-test records", records,
+		"PQC-043C2B4C4", "built cloud-free", "browser", "never reopens", "B4C5")
+	forbidText(t, "production provider-test binding secret fields", source,
+		"SensitiveValue", ".Reveal()", `json:"client_secret"`, `json:"password"`, `json:"access_token"`, `json:"private_key"`)
 }
 
 func TestProviderChangePolicyBaselineAndDurableSources(t *testing.T) {
