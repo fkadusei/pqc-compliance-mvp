@@ -45,3 +45,16 @@ docker run --rm --init --ipc=host --network none \
   --env PQC_PLAYWRIGHT_OUTPUT_DIR=/tmp/pqcscan-browser-results \
   "$image" \
   npm run test:admin:browser
+
+docker run --rm --init --ipc=host --network none \
+  --volume "$project_root:/workspace:ro" \
+  --volume "$node_modules_volume:/workspace/web/node_modules" \
+  --volume "$dashboard_node_modules_volume:/workspace/web/apps/dashboard/node_modules" \
+  --volume "$api_client_node_modules_volume:/workspace/web/packages/api-client/node_modules" \
+  --volume "$provider_admin_node_modules_volume:/workspace/web/apps/provider-admin/node_modules" \
+  --tmpfs /tmp/pqcscan-browser-results:rw,noexec,nosuid,nodev,size=256m \
+  --workdir /workspace/web \
+  --env HOME=/root \
+  --env PQC_PLAYWRIGHT_OUTPUT_DIR=/tmp/pqcscan-browser-results \
+  "$image" \
+  npm run test:admin:supported-browsers

@@ -4,6 +4,8 @@
 
 Accepted and implemented as `PQC-043C2B4C3C`. Exact-current active filtering, equivalent-proposal suppression, append-only withdrawal, bounded derived history and explicit edit/reset/activate UX are built and locally exercised. Production retention and supported-browser breadth remain C5; no live identity provider is qualified.
 
+ADR 0198 later permits only a bounded database-operator retention command to remove sufficiently old expired proposals while preserving current policies, minimized provider tests and immutable audit. There is still no browser/application delete operation or privilege.
+
 ## Context
 
 ADR 0195 correctly made policy versions immutable, but the first UI described replacement as “Review policy change” without an explicit edit action and had no withdrawal. Its active query excluded applied/expired proposals but did not require the proposal's prior version/digest to equal the current policy. Several stale proposals could therefore appear actionable. Repeated equivalent review requests also produced visual clutter.

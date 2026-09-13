@@ -2,8 +2,8 @@
 
 - **Audience:** identity architects, PQCScan administrators, security engineers, and installers
 - **Applies to:** source `0.100.0`
-- **Status:** Managed-local, OIDC/SAML evaluation, provider administration, direct-directory foundations and production-class provider-test resolution are built; deployment-specific external providers/listeners remain unqualified
-- **Last reviewed:** 2026-09-12
+- **Status:** Managed-local, OIDC/SAML evaluation, provider administration, direct-directory foundations, production-class provider tests and bounded provider operations are built; deployment-specific external providers/listeners remain unqualified
+- **Last reviewed:** 2026-09-13
 
 ## Authentication model
 
@@ -46,6 +46,8 @@ Use this workflow for every provider:
 7. **Enable or cut over atomically.** Activate the exact tested version only when its login/session runtime is available, update the one plane binding/routes, revoke incompatible sessions and audit all-or-none. This operation never consumes bootstrap or reopens setup. The private status view is advisory; deployed activation remains unavailable until approved production sources/listeners are composed and qualified.
 
 In production mode, Test Provider uses ADR 0197's exact resolver. The server binds the current provider version and configuration digest to the configured trust reference, callback, relying party, explicit public-PKCE or custody-reference mode and access plane. OIDC, SAML-brokered and LDAP sources are deployment-selected; the browser cannot provide or replace them. A missing, stale, changed or unavailable source stops the test. Credential, token, password, private-key, raw assertion and trust bodies never enter provider configuration, browser result, PostgreSQL proof or audit.
+
+ADR 0198 adds the operational guard around these routes: authenticated rate windows shared by all replicas, a deployment deadline and bounded operator retention. Retention is not an identity-provider delete operation and never removes the current policy, minimized provider test evidence or audit. See [browser support](../SUPPORTED_BROWSERS.md) for the exact distinction between engine evidence and native branded-browser approval.
 8. **Verify failure behavior.** Provider outage, changed keys, stale assertions, revoked users, wrong groups, and wrong tenants must fail closed without fallback.
 
 The administration UI and approved automation use the same versioned provider-management operations. The UI reaches them through the private Go BFF and same-origin generated client. Non-browser clients require separately governed API identity and capabilities; they cannot replay a browser session or bypass organization policy. Both paths produce the same expected-version/idempotency receipts and immutable audit records. These privileged operations are never exposed on the public dashboard listener.

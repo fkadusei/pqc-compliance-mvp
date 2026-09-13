@@ -462,8 +462,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-043C2B4C4` is built/cloud-free",
-		"**Immediate next slice:** `PQC-043C2B4C5` — add governed retention",
+		"**Current development edge:** `PQC-043C2B4C5` is built/local",
+		"**Immediate next slice:** `PQC-043C2B4D` — package separated",
 		"`PQC-052` is now a P0 foundation",
 		"`PQC-053` is a parallel P0 context track",
 		"**Future naming decision:** ADR 0188 approves **CipherPosture**",
@@ -494,7 +494,7 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 		"Continuous-discovery HMAC ingress, immutable observations/intents, governed dispatch, bounded recovery, and duplicate suppression",
 		"Authenticated GitHub repository collector runner",
 		"Split Kubernetes and OpenShift-compatible Helm charts",
-		"B4A-C4 add runtime admission/status",
+		"B4A-C5 add runtime admission/status",
 	)
 }
 
@@ -521,7 +521,7 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"Native scan flow",
 		"Imported evidence flow",
 		"Current status",
-		"B4A-C4 add runtime admission/status",
+		"B4A-C5 add runtime admission/status",
 		"A provider event is not job authority.",
 		"Authenticated single-cycle discovery controller with tenant/digest verification",
 		"Split strict-schema charts built; live platform qualification remains",
@@ -539,7 +539,7 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"PQC-053 is the planned governed cryptographic knowledge-graph track",
 		"PQC-055 will migrate the future CipherPosture product/repository identity",
 		"LDAP provider-routed login/session foundations and the NTLM/MD4-free simple-bind-only wire are locally qualified for evaluation",
-		"exact production-class OIDC/SAML-brokered/LDAP test-source admission are built",
+		"exact production tests, operator retention, distributed rate/deadline controls and three-engine browser evidence are built",
 		"React dashboard and role-aware administration shell are locally qualified",
 		"Vault webhook resolver and local PKI/CSI qualification are built",
 		"class=&quot;pqc-node partial&quot;&gt;&lt;strong&gt;Web dashboard",
@@ -2186,6 +2186,49 @@ func TestProductionProviderTestResolverAndCeremonyAdmission(t *testing.T) {
 		"PQC-043C2B4C4", "built cloud-free", "browser", "never reopens", "B4C5")
 	forbidText(t, "production provider-test binding secret fields", source,
 		"SensitiveValue", ".Reveal()", `json:"client_secret"`, `json:"password"`, `json:"access_token"`, `json:"private_key"`)
+}
+
+func TestProviderOperationsRetentionRateDeadlineAndBrowserPolicy(t *testing.T) {
+	root := repositoryRoot(t)
+	domain := readFile(t, root, "internal/providermanagement/operations.go")
+	store := readFile(t, root, "internal/storage/postgres/provider_operations.go") +
+		readFile(t, root, "internal/storage/postgres/provider_policy_authoring.go")
+	migration := readFile(t, root, "internal/storage/postgres/migrations/080_provider_operations_retention_and_rate.sql") +
+		readFile(t, root, "internal/storage/postgres/migrations/081_provider_retention_comment_clarification.sql")
+	boundary := readFile(t, root, "internal/webbff/provider_operations.go")
+	command := readFile(t, root, "cmd/pqcscan-db/main.go")
+	browser := readFile(t, root, "web/playwright.supported.config.ts") +
+		readFile(t, root, "scripts/test-frontend-browser-container.sh") + readFile(t, root, ".github/workflows/ci.yml")
+	tests := readFile(t, root, "internal/providermanagement/operations_test.go") +
+		readFile(t, root, "internal/storage/postgres/provider_operations_integration_test.go") +
+		readFile(t, root, "internal/storage/postgres/migrations_test.go") +
+		readFile(t, root, "internal/webbff/provider_operations_test.go")
+	records := readFile(t, root, "docs/adr/0198-provider-operation-retention-rate-deadline-and-browser-policy.md") +
+		readFile(t, root, "docs/SUPPORTED_BROWSERS.md") + readFile(t, root, "docs/STATUS.md") +
+		readFile(t, root, "TODOS.md") + readFile(t, root, "docs/PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html")
+	requireText(t, "provider ingress and retention domain", domain,
+		"IngressProviderTestStart", "IngressPolicyMutation", "ProviderIngressAdmission",
+		"MinimumOperationalRetentionDays", "MaximumProposalRetentionDays", "RetentionRequest", "RetentionResult")
+	requireText(t, "provider distributed rate and retention", store+migration+command,
+		"ProductionProviderIngressAdmission", "web_provider_ingress_rate_windows", "AuthorizeProviderRead",
+		"web_provider_history_retention_receipts", "RetainProviderHistory", "retain-provider-history",
+		"currentUser == \"pqcscan_app\"", "maximumRetainedProviderPolicyProposals", "identity_provider.history_retained")
+	requireText(t, "provider production deadline wrapper", boundary,
+		"ProductionProviderBoundary", "MinimumProductionProviderRequestTimeout", "context.WithTimeout",
+		"SetReadDeadline", "SetWriteDeadline", "Retry-After", "classifyProductionProviderRequest",
+		"webaccess.ClassProduction")
+	requireText(t, "three-engine provider browser gate", browser,
+		"chromium-supported", "firefox-supported", "webkit-supported", "--network none",
+		"test:admin:supported-browsers", "HOME: /root", "--env HOME=/root")
+	requireText(t, "provider operations adversarial evidence", tests,
+		"unknown provider ingress operation accepted", "changed retention replay accepted",
+		"one operation incorrectly exhausted another operation window", "application retention error",
+		"current policies", "evaluation ingress source entered production boundary",
+		"unsafe origin consumed distributed admission", "changed admission source identity was accepted")
+	requireText(t, "provider operations records", records,
+		"PQC-043C2B4C5", "built/local", "application", "Chromium", "Firefox", "WebKit", "B4D")
+	forbidText(t, "provider operations secret persistence", strings.ToLower(migration+store+boundary),
+		"cookie_value", "password_body", "access_token_body", "client_secret_body", "private_key_body")
 }
 
 func TestProviderChangePolicyBaselineAndDurableSources(t *testing.T) {

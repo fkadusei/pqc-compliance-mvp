@@ -28,6 +28,7 @@
     "test": "vitest run",
     "test:browser": "playwright test",
     "test:admin:browser": "playwright test --config=playwright.admin.config.ts",
+    "test:admin:supported-browsers": "playwright test --config=playwright.supported.config.ts",
     "test:browser:update": "playwright test --update-snapshots",
     "playwright:install": "playwright install chromium",
     "test:boundaries": "node ./tooling/check-boundaries.mjs",
