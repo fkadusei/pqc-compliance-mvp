@@ -59,6 +59,8 @@ jobs:
         working-directory: web
       - run: npm run test:admin:supported-browsers
         working-directory: web
+        env:
+          HOME: /root
 
   fuzz:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'

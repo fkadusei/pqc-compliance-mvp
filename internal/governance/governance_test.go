@@ -2219,7 +2219,7 @@ func TestProviderOperationsRetentionRateDeadlineAndBrowserPolicy(t *testing.T) {
 		"webaccess.ClassProduction")
 	requireText(t, "three-engine provider browser gate", browser,
 		"chromium-supported", "firefox-supported", "webkit-supported", "--network none",
-		"test:admin:supported-browsers")
+		"test:admin:supported-browsers", "HOME: /root", "--env HOME=/root")
 	requireText(t, "provider operations adversarial evidence", tests,
 		"unknown provider ingress operation accepted", "changed retention replay accepted",
 		"one operation incorrectly exhausted another operation window", "application retention error",
