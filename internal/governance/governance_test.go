@@ -462,7 +462,7 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-043C2B4C3B` is built/local",
+		"**Current development edge:** `PQC-043C2B4C3C` is built/local",
 		"**Immediate next slice:** `PQC-043C2B4C4` — add production provider-test resolver",
 		"`PQC-052` is now a P0 foundation",
 		"`PQC-053` is a parallel P0 context track",
@@ -494,7 +494,7 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 		"Continuous-discovery HMAC ingress, immutable observations/intents, governed dispatch, bounded recovery, and duplicate suppression",
 		"Authenticated GitHub repository collector runner",
 		"Split Kubernetes and OpenShift-compatible Helm charts",
-		"C3A/C3B now persist and author explicit two-plane provider-change policy",
+		"C3A-C3C persist and author two-plane provider-change policy",
 	)
 }
 
@@ -2234,7 +2234,7 @@ func TestGuardedProviderChangePolicyAuthoring(t *testing.T) {
 		"NewProviderPolicyHandler", "NewPrivateProviderPolicyMux", "identity-provider-change-policy",
 		"X-CSRF-Token", "same-origin", "no-store", "MaximumRequestBytes")
 	requireText(t, "provider policy frontend and generated contract", frontend+contracts,
-		"Authentication change policy", "Review policy change", "Approve for five minutes", "Apply proposal",
+		"Authentication change policy", "Review policy change", "Approve for five minutes", "Activate policy version",
 		"never determines cryptographic RED", "provider-policy.openapi.json", "api:admin:policy:check")
 	requireText(t, "provider policy adversarial evidence", tests,
 		"duplicate JSON accepted", "two-administrator policy enabled without opt-in approval",
@@ -2246,6 +2246,52 @@ func TestGuardedProviderChangePolicyAuthoring(t *testing.T) {
 		"PQC-043C2B4C3B", "ADR 0195", "current policy", "cannot set cryptographic posture", "C4")
 	forbidText(t, "provider policy authoring private fields", strings.ToLower(domain+store+migrations+handler+contracts),
 		"password_body", "access_token", "refresh_token", "private_key_body", "cookie_value", "client_secret_body")
+}
+
+func TestNonDestructiveProviderPolicyProposalLifecycle(t *testing.T) {
+	root := repositoryRoot(t)
+	domain := readFile(t, root, "internal/providermanagement/policy_authoring.go")
+	store := readFile(t, root, "internal/storage/postgres/provider_policy_authoring.go")
+	migration := readFile(t, root, "internal/storage/postgres/migrations/079_provider_change_policy_proposal_withdrawal.sql")
+	handler := readFile(t, root, "internal/webbff/provider_policy_handler.go")
+	contract := readFile(t, root, "docs/openapi/provider-policy.openapi.json")
+	frontend := readFile(t, root, "web/apps/provider-admin/src/ProviderPolicyControls.tsx") +
+		readFile(t, root, "web/apps/provider-admin/src/api.ts")
+	tests := readFile(t, root, "internal/storage/postgres/provider_policy_authoring_integration_test.go") +
+		readFile(t, root, "internal/webbff/provider_policy_handler_test.go") +
+		readFile(t, root, "web/apps/provider-admin/src/ProviderPolicyControls.test.tsx") +
+		readFile(t, root, "web/apps/provider-admin/src/policy_api.test.ts") +
+		readFile(t, root, "web/apps/provider-admin/e2e/preview.spec.ts")
+	records := readFile(t, root, "docs/adr/0196-nondestructive-provider-policy-proposal-lifecycle.md") +
+		readFile(t, root, "docs/STATUS.md") + readFile(t, root, "TODOS.md") +
+		readFile(t, root, "docs/PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html")
+	requireText(t, "provider policy proposal lifecycle domain", domain,
+		"PolicyProposalAwaitingApproval", "PolicyProposalReadyToActivate", "PolicyProposalApplied",
+		"PolicyProposalWithdrawn", "PolicyProposalSuperseded", "PolicyProposalExpired",
+		"PolicyWithdrawalRequest", "ValidatePolicyWithdrawalResult")
+	requireText(t, "provider policy proposal lifecycle store", store,
+		"ListProviderChangePolicyProposalHistory", "WithdrawProviderChangePolicyProposal",
+		"loadEquivalentActiveProviderPolicyProposal", "current_policy_version=$4", "current_policy_digest=$5",
+		"web_provider_change_policy_proposal_withdrawals", "providerPolicyProposalStatus")
+	requireText(t, "provider policy withdrawal migration", migration,
+		"web_provider_change_policy_proposal_withdrawals", "FORCE ROW LEVEL SECURITY",
+		"exact_proposal_fkey", "change_policy_proposal_withdrawn",
+		"DEFERRABLE INITIALLY DEFERRED", "GRANT SELECT,INSERT", "immutable")
+	requireText(t, "provider policy lifecycle private API", handler+contract,
+		"proposal-history", "withdraw", "PolicyWithdrawalRequest", "WithdrawalResult",
+		"X-CSRF-Token", "same-origin")
+	requireText(t, "provider policy lifecycle UX", frontend,
+		"Edit policy", "Reset to baseline", "Activate policy version", "Withdraw proposal",
+		"Policy versions cannot be deleted", "Proposal history")
+	requireText(t, "provider policy lifecycle evidence", tests,
+		"equivalent active proposal was duplicated", "withdrawal replay",
+		"withdrawn proposal was applied", "remained active", "status=",
+		"moves the proposal into history", "Delete policy")
+	requireText(t, "provider policy lifecycle records", records,
+		"PQC-043C2B4C3C", "ADR 0196", "non-deletable", "C4")
+	forbidText(t, "provider policy destructive runtime", strings.ToLower(store+handler+frontend),
+		"delete from web_provider_change_policies", "delete from web_provider_change_policy_proposals",
+		"/delete-policy", "/delete-proposal")
 }
 
 func TestSambaADCompatibilityGovernance(t *testing.T) {

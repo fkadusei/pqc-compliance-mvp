@@ -12,6 +12,7 @@ export type CreateDraft = Omit<CreateCommand, "schema_version" | "request_id">;
 export type TransitionAction = "enable" | "rollback";
 export type ChangePolicy = policyComponents["schemas"]["Policy"];
 export type PolicyProposal = policyComponents["schemas"]["Proposal"];
+export type PolicyProposalView = policyComponents["schemas"]["ProposalView"];
 export type PolicyDraft = Pick<ChangePolicy, "minimum_strength" | "maximum_authentication_age_seconds" | "require_approval">;
 export interface PreparedTransition {
   readonly expiresAt: string;
@@ -36,9 +37,11 @@ export interface ProviderRepository {
   prepareTransition?(action: TransitionAction, candidate: Candidate, binding: BindingState, signal: AbortSignal): Promise<PreparedTransition>;
   readPolicy?(plane: Plane, organization: string, signal: AbortSignal): Promise<ChangePolicy>;
   listPolicyProposals?(plane: Plane, organization: string, signal: AbortSignal): Promise<readonly PolicyProposal[]>;
+  listPolicyProposalHistory?(plane: Plane, organization: string, signal: AbortSignal): Promise<readonly PolicyProposalView[]>;
   proposePolicy?(draft: PolicyDraft, current: ChangePolicy, actorSubject: string, signal: AbortSignal): Promise<PolicyProposal>;
   approvePolicy?(proposal: PolicyProposal, approverSubject: string, signal: AbortSignal): Promise<policyComponents["schemas"]["ApprovalResult"]>;
   applyPolicy?(proposal: PolicyProposal, actorSubject: string, signal: AbortSignal): Promise<policyComponents["schemas"]["ApplyResult"]>;
+  withdrawPolicy?(proposal: PolicyProposal, actorSubject: string, signal: AbortSignal): Promise<policyComponents["schemas"]["WithdrawalResult"]>;
   initializePolicies?(organization: string, signal: AbortSignal): Promise<policyComponents["schemas"]["InitializationResult"]>;
 }
 export class ProviderAPIError extends Error {
@@ -238,7 +241,23 @@ export function parsePolicyProposalList(input: unknown, organization: string, pl
   return proposals;
 }
 
-function policyActionRequest(proposal: PolicyProposal, prefix: "approve" | "apply"): policyComponents["schemas"]["ActionRequest"] {
+export function parsePolicyProposalHistory(input: unknown, organization: string, plane: Plane): readonly PolicyProposalView[] {
+  const value = object(input, ["schema_version", "history"]);
+  if (value.schema_version !== "1.0.0" || !Array.isArray(value.history) || value.history.length > 64) throw new ProviderAPIError(503);
+  const history = value.history.map((inputView) => {
+    const view = object(inputView, ["proposal", "status"]);
+    if (!oneOf(view.status, ["AWAITING_APPROVAL", "READY_TO_ACTIVATE", "APPLIED", "WITHDRAWN", "SUPERSEDED", "EXPIRED"])) throw new ProviderAPIError(503);
+    return { proposal: parsePolicyProposal(view.proposal, organization, plane), status: view.status } as PolicyProposalView;
+  });
+  for (let index = 1; index < history.length; index++) {
+    const previous = history[index - 1]!.proposal, current = history[index]!.proposal;
+    if (Date.parse(previous.created_at) < Date.parse(current.created_at) ||
+      previous.created_at === current.created_at && previous.proposal_id <= current.proposal_id) throw new ProviderAPIError(503);
+  }
+  return history;
+}
+
+function policyActionRequest(proposal: PolicyProposal, prefix: "approve" | "apply" | "withdraw"): policyComponents["schemas"]["ActionRequest"] {
   return { schema_version: "1.0.0", request_id: policyRequestID(prefix), proposal_id: proposal.proposal_id,
     expected_policy_version: proposal.current_policy.version, expected_policy_digest: proposal.current_policy.policy_digest,
     expected_command_digest: proposal.command_digest };
@@ -272,6 +291,14 @@ function parsePolicyApply(input: unknown, proposal: PolicyProposal): policyCompo
     policy.require_approval !== proposal.proposed_policy.require_approval || policy.policy_digest !== proposal.proposed_policy.policy_digest ||
     !date(value.applied_at) || typeof value.replayed !== "boolean") throw new ProviderAPIError(503);
   return value as unknown as policyComponents["schemas"]["ApplyResult"];
+}
+
+function parsePolicyWithdrawal(input: unknown, proposal: PolicyProposal, actorSubject: string): policyComponents["schemas"]["WithdrawalResult"] {
+  const value = object(input, ["schema_version", "organization_id", "request_id", "proposal_id", "actor_subject", "withdrawn_at", "replayed"]);
+  if (value.schema_version !== "1.0.0" || value.organization_id !== proposal.organization_id || !id(value.request_id) ||
+    value.proposal_id !== proposal.proposal_id || value.actor_subject !== actorSubject || actorSubject !== proposal.actor_subject ||
+    !date(value.withdrawn_at) || typeof value.replayed !== "boolean") throw new ProviderAPIError(503);
+  return value as unknown as policyComponents["schemas"]["WithdrawalResult"];
 }
 
 function parsePolicyInitialization(input: unknown, organization: string): policyComponents["schemas"]["InitializationResult"] {
@@ -375,6 +402,10 @@ export function createPrivateProviderRepository(origin = globalThis.location.ori
       if (!id(organization) || !["ADMINISTRATION", "USER"].includes(plane)) throw new ProviderAPIError(503);
       return parsePolicyProposalList(await exchange(`/admin/api/identity-provider-change-policy/proposals?plane=${plane}`, signal), organization, plane);
     },
+    async listPolicyProposalHistory(plane, organization, signal) {
+      if (!id(organization) || !["ADMINISTRATION", "USER"].includes(plane)) throw new ProviderAPIError(503);
+      return parsePolicyProposalHistory(await exchange(`/admin/api/identity-provider-change-policy/proposal-history?plane=${plane}`, signal), organization, plane);
+    },
     async proposePolicy(draft, current, actorSubject, signal) {
       parseChangePolicy(current, current.organization_id, current.access_plane);
       if (!text(actorSubject) || !oneOf(draft.minimum_strength, ["AAL1", "AAL2", "AAL3"]) ||
@@ -404,6 +435,13 @@ export function createPrivateProviderRepository(origin = globalThis.location.ori
       const request = policyActionRequest(proposal, "apply");
       return parsePolicyApply(await exchange("/admin/api/identity-provider-change-policy/apply", signal, "POST", JSON.stringify(request),
         { "X-CSRF-Token": parseCSRFCookie(cookieSource()) }), proposal);
+    },
+    async withdrawPolicy(input, actorSubject, signal) {
+      const proposal = parsePolicyProposal(structuredClone(input), input.organization_id, input.current_policy.access_plane);
+      if (proposal.actor_subject !== actorSubject) throw new ProviderAPIError(403);
+      const request = policyActionRequest(proposal, "withdraw");
+      return parsePolicyWithdrawal(await exchange("/admin/api/identity-provider-change-policy/withdraw", signal, "POST", JSON.stringify(request),
+        { "X-CSRF-Token": parseCSRFCookie(cookieSource()) }), proposal, actorSubject);
     },
     async initializePolicies(organization, signal) {
       if (!id(organization)) throw new ProviderAPIError(403);

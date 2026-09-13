@@ -11,14 +11,19 @@ describe("provider policy controls", () => {
     const user = userEvent.setup();
     render(<ProviderPolicyControls plane="ADMINISTRATION" organization="preview-organization" subject="preview-person" repository={repository} onChanged={onChanged} />);
     expect(await screen.findByText("Authentication change policy")).toBeInTheDocument();
-    expect(await screen.findByLabelText("Minimum authentication")).toBeInTheDocument();
     expect(screen.getByText(/never determines cryptographic RED/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Edit policy" }));
+    expect(await screen.findByLabelText("Minimum authentication")).toBeInTheDocument();
     await user.clear(screen.getByLabelText("Maximum authentication age (minutes)"));
     await user.type(screen.getByLabelText("Maximum authentication age (minutes)"), "10");
     await user.click(screen.getByRole("button", { name: "Review policy change" }));
-    expect(await screen.findByText("Tightening")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Apply proposal" }));
+    expect(await screen.findByText(/READY TO ACTIVATE/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Activate policy version" }));
     await waitFor(() => expect(onChanged).toHaveBeenCalledWith("Provider change policy version 2 is active."));
+    const reset = await screen.findByRole("button", { name: "Reset to baseline" });
+    await waitFor(() => expect(reset).toBeEnabled());
+    await user.click(reset);
+    expect(screen.getByLabelText("Maximum authentication age (minutes)")).toHaveValue(15);
   });
 
   it("offers an exact pending proposal only to a different approver", async () => {
@@ -31,11 +36,26 @@ describe("provider policy controls", () => {
       created_at: "2026-09-12T21:00:00Z", expires_at: "2026-09-12T21:15:00Z", replayed: false };
     const approve = vi.fn().mockResolvedValue({});
     const base = createPreviewRepository();
-    const repository: ProviderRepository = { ...base, readPolicy: async () => current, listPolicyProposals: async () => [proposal], approvePolicy: approve };
+    const repository: ProviderRepository = { ...base, readPolicy: async () => current,
+      listPolicyProposalHistory: async () => [{ proposal, status: "AWAITING_APPROVAL" }], approvePolicy: approve };
     const user = userEvent.setup();
     render(<ProviderPolicyControls plane="ADMINISTRATION" organization="preview-organization" subject="reviewer" repository={repository} onChanged={vi.fn()} />);
     await user.click(await screen.findByRole("button", { name: "Approve for five minutes" }));
     expect(approve).toHaveBeenCalledWith(proposal, "reviewer", expect.any(AbortSignal));
-    expect(screen.queryByRole("button", { name: "Apply proposal" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Activate policy version" })).not.toBeInTheDocument();
+  });
+
+  it("withdraws instead of deleting and moves the proposal into history", async () => {
+    const repository = createPreviewRepository(), user = userEvent.setup();
+    render(<ProviderPolicyControls plane="ADMINISTRATION" organization="preview-organization" subject="preview-person" repository={repository} onChanged={vi.fn()} />);
+    await user.click(await screen.findByRole("button", { name: "Edit policy" }));
+    await user.clear(screen.getByLabelText("Maximum authentication age (minutes)"));
+    await user.type(screen.getByLabelText("Maximum authentication age (minutes)"), "10");
+    await user.click(screen.getByRole("button", { name: "Review policy change" }));
+    await user.click(await screen.findByRole("button", { name: "Withdraw proposal" }));
+    await waitFor(() => expect(screen.getByText(/Active proposals/)).toHaveTextContent("0"));
+    await user.click(screen.getByText(/Proposal history \(1\)/));
+    expect(await screen.findByText("WITHDRAWN")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Activate policy version" })).not.toBeInTheDocument();
   });
 });

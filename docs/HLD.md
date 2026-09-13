@@ -1,5 +1,7 @@
 # High-Level Design
 
+ADR 0196 keeps provider-policy editing non-destructive. The private client replaces policy by proposal, never UPDATE/DELETE; reset is a proposal for baseline values. Exact-current filtering and duplicate suppression keep actionable work small, actor-only withdrawal appends a receipt/audit, and a bounded derived history exposes six lifecycle states. Retention remains a later operational policy rather than silent deletion.
+
 ADR 0195 completes guarded provider change-policy authoring. The private administration UI/API and future automation clients share one domain workflow: read current authority, create a 15-minute immutable impact proposal, obtain a different current administrator's exact five-minute approval only when policy requires it, and atomically append the replacement/receipt/audit. Current policy always authorizes apply; the proposed policy only adds self-lockout protection and cannot authorize its own relaxation. Existing tenants may initialize only missing exact baselines. This authentication-governance domain is separate from cryptographic posture policy and adds no OPA/Rego execution.
 
 ADR 0194 makes provider-change policy explicit durable authority. Organization provisioning creates separate administration/user baseline rows under forced RLS; production policy/approval readers bind exact organization/plane/actor/digest/time. Baseline initialization is narrowly database-constrained and audit-atomic. C3A deliberately withheld writers; ADR 0195 now supplies only the current-policy-authorized private UI/API.

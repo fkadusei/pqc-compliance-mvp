@@ -25,10 +25,11 @@ try {
  await page.getByLabel("Access plane").selectOption("USER");
  phase = "durable provider policy authoring";
  await page.getByRole("heading", { name: "Authentication change policy", exact: true }).waitFor();
+ await page.getByRole("button", { name: "Edit policy", exact: true }).click();
  await page.getByLabel("Maximum authentication age (minutes)").fill("10");
  await page.getByRole("button", { name: "Review policy change", exact: true }).click();
- await page.getByText("Tightening", { exact: true }).waitFor();
- await page.getByRole("button", { name: "Apply proposal", exact: true }).click();
+ await page.getByText("READY TO ACTIVATE", { exact: true }).waitFor();
+ await page.getByRole("button", { name: "Activate policy version", exact: true }).click();
  await page.getByText("Provider change policy version 2 is active.", { exact: true }).waitFor();
  await page.getByRole("button", { name: /Local qualification identity/ }).click();
  phase = "provider start and OIDC sign-in";

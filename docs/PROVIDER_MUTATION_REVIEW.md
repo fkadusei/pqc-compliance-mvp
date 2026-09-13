@@ -1,6 +1,6 @@
 # Provider mutation implementation review
 
-Status: guarded provider workflow/UI, runtime admission/status, source separation and managed-local grant/custody are built/local. ADRs 0194/0195 add explicit baseline persistence plus guarded private proposal/approval/apply/initialization UI/API. External IdP/token-custody, provider-test adapters and deployed listeners remain later B4 work.
+Status: guarded provider workflow/UI, runtime admission/status, source separation and managed-local grant/custody are built/local. ADRs 0194-0196 add explicit baseline persistence, guarded authoring, exact-current active filtering, duplicate suppression, append-only withdrawal and bounded proposal history. External IdP/token-custody, provider-test adapters and deployed listeners remain later B4 work.
 
 ## Read boundary corrections
 

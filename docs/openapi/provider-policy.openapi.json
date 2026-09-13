@@ -46,6 +46,18 @@
         }
       }
     },
+    "/admin/api/identity-provider-change-policy/proposal-history": {
+      "get": {
+        "operationId": "listProviderChangePolicyProposalHistory",
+        "parameters": [{ "$ref": "#/components/parameters/Plane" }],
+        "responses": {
+          "200": { "description": "Bounded newest-first proposal lifecycle history", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProposalHistory" } } } },
+          "401": { "$ref": "#/components/responses/ClosedError" },
+          "403": { "$ref": "#/components/responses/ClosedError" },
+          "503": { "$ref": "#/components/responses/ClosedError" }
+        }
+      }
+    },
     "/admin/api/identity-provider-change-policy/approve": {
       "post": {
         "operationId": "approveProviderChangePolicy",
@@ -68,6 +80,21 @@
         "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ActionRequest" } } } },
         "responses": {
           "200": { "description": "Immutable apply receipt", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ApplyResult" } } } },
+          "400": { "$ref": "#/components/responses/ClosedError" },
+          "401": { "$ref": "#/components/responses/ClosedError" },
+          "403": { "$ref": "#/components/responses/ClosedError" },
+          "409": { "$ref": "#/components/responses/ClosedError" },
+          "503": { "$ref": "#/components/responses/ClosedError" }
+        }
+      }
+    },
+    "/admin/api/identity-provider-change-policy/withdraw": {
+      "post": {
+        "operationId": "withdrawProviderChangePolicyProposal",
+        "parameters": [{ "$ref": "#/components/parameters/CSRF" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/WithdrawalRequest" } } } },
+        "responses": {
+          "200": { "description": "Immutable withdrawal receipt", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/WithdrawalResult" } } } },
           "400": { "$ref": "#/components/responses/ClosedError" },
           "401": { "$ref": "#/components/responses/ClosedError" },
           "403": { "$ref": "#/components/responses/ClosedError" },
@@ -165,6 +192,28 @@
           "proposals": { "type": "array", "maxItems": 64, "items": { "$ref": "#/components/schemas/Proposal" } }
         }
       },
+      "ProposalStatus": {
+        "type": "string",
+        "enum": ["AWAITING_APPROVAL", "READY_TO_ACTIVATE", "APPLIED", "WITHDRAWN", "SUPERSEDED", "EXPIRED"]
+      },
+      "ProposalView": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["proposal", "status"],
+        "properties": {
+          "proposal": { "$ref": "#/components/schemas/Proposal" },
+          "status": { "$ref": "#/components/schemas/ProposalStatus" }
+        }
+      },
+      "ProposalHistory": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["schema_version", "history"],
+        "properties": {
+          "schema_version": { "const": "1.0.0" },
+          "history": { "type": "array", "maxItems": 64, "items": { "$ref": "#/components/schemas/ProposalView" } }
+        }
+      },
       "ActionRequest": {
         "type": "object",
         "additionalProperties": false,
@@ -176,6 +225,23 @@
           "expected_policy_version": { "type": "integer", "minimum": 1 },
           "expected_policy_digest": { "$ref": "#/components/schemas/Digest" },
           "expected_command_digest": { "$ref": "#/components/schemas/Digest" }
+        }
+      },
+      "WithdrawalRequest": {
+        "allOf": [{ "$ref": "#/components/schemas/ActionRequest" }]
+      },
+      "WithdrawalResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["schema_version", "organization_id", "request_id", "proposal_id", "actor_subject", "withdrawn_at", "replayed"],
+        "properties": {
+          "schema_version": { "const": "1.0.0" },
+          "organization_id": { "$ref": "#/components/schemas/Identifier" },
+          "request_id": { "$ref": "#/components/schemas/Identifier" },
+          "proposal_id": { "$ref": "#/components/schemas/Identifier" },
+          "actor_subject": { "type": "string", "minLength": 1, "maxLength": 512 },
+          "withdrawn_at": { "type": "string", "format": "date-time" },
+          "replayed": { "type": "boolean" }
         }
       },
       "ApprovalResult": {

@@ -84,8 +84,8 @@ func newPrivateProviderAPIMux(read *ProviderManagementHandler, mutations *Provid
 		mux.Handle("/admin/api/identity-provider-binding", read)
 	}
 	if policy != nil {
-		for _, route := range []string{providerPolicyPath, providerPolicyProposalsPath, providerPolicyApprovePath,
-			providerPolicyApplyPath, providerPolicyInitializePath} {
+		for _, route := range []string{providerPolicyPath, providerPolicyProposalsPath, providerPolicyHistoryPath,
+			providerPolicyApprovePath, providerPolicyApplyPath, providerPolicyWithdrawPath, providerPolicyInitializePath} {
 			mux.Handle(route, policy)
 		}
 	}

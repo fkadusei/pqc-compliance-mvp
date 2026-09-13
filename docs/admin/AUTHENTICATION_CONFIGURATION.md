@@ -75,6 +75,8 @@ ADRs 0194/0195 persist an explicit provider-change policy for each access plane 
 
 Do not confuse this with cryptographic posture policy. It controls who may change OIDC, SAML 2.0, LDAP or other provider configuration and cannot set asset readiness colors. No OPA/Rego runtime is used here.
 
+Policy versions are never edited or deleted in place. Use **Edit policy** or **Reset to baseline** to create a reviewed replacement. Use **Withdraw proposal** to append a cancellation receipt for your own actionable proposal. The active list contains only proposals for the exact current policy; applied, withdrawn, superseded and expired entries remain in bounded history.
+
 See the [OASIS SAML 2.0 standard](https://docs.oasis-open.org/security/saml/v2.0/) and [qualification plan](../qualification/OIDC_SAML_QUALIFICATION.md).
 
 ## LDAP and Active Directory requirements

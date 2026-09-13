@@ -1,6 +1,6 @@
-# Provider administration UI — B4C3B policy authoring built
+# Provider administration UI — B4C3C proposal lifecycle built
 
-Create/test/enable/rollback controls are built for the federated evaluation path (ADRs 0179/0180). ADRs 0183-0186 add LDAP candidate/test plus provider-routed login/session foundations and an audited simple-bind-only wire dependency with NTLM/MD4 removed. ADRs 0190-0195 add runtime-gated cutover, private status, production source separation and guarded provider change-policy authoring. The synthetic preview shows Available/Unavailable and in-memory policy examples. **Next: PQC-043C2B4C4 — add approved production provider-test resolver and ceremony adapters.**
+Create/test/enable/rollback controls are built for the federated evaluation path (ADRs 0179/0180). ADRs 0183-0186 add LDAP candidate/test plus provider-routed login/session foundations and an audited simple-bind-only wire dependency with NTLM/MD4 removed. ADRs 0190-0196 add runtime-gated cutover, private status, production source separation, guarded provider change-policy authoring and non-destructive proposal lifecycle. The synthetic preview shows Available/Unavailable and in-memory policy examples. **Next: PQC-043C2B4C4 — add approved production provider-test resolver and ceremony adapters.**
 
 ## What is available
 
@@ -14,7 +14,7 @@ Open **http://127.0.0.1:5176/** while the local preview is running. If it is sto
 
 No login or activation credential is needed for this **synthetic preview**. It creates no accounts, issues no authorization and performs no configuration writes. Example identifiers, URLs and digests are demonstration data, not production configuration instructions.
 
-Try selecting Corporate identity or Partner SAML broker, switching the access plane, and cycling the theme. Under **Authentication change policy**, change the maximum age and select **Review policy change** to inspect deterministic impact; the preview can apply a single-admin in-memory example and resets when restarted. Select **Add provider candidate** to exercise the synthetic two-step review/create flow. Use only demonstration values and a reference such as `trust:example-provider:v1`; never paste a certificate, client secret, token, password or key.
+Try selecting Corporate identity or Partner SAML broker, switching the access plane, and cycling the theme. Under **Authentication change policy**, choose **Edit policy**, change the maximum age and select **Review policy change**. The preview can activate or withdraw the proposal and shows non-actionable records in collapsed history. **Reset to baseline** fills baseline values but still requires normal review and activation. There is deliberately no delete action. Select **Add provider candidate** to exercise the synthetic two-step review/create flow. Use only demonstration values and a reference such as `trust:example-provider:v1`; never paste a certificate, client secret or private material.
 
 Select **Corporate identity** to see synthetic runtime `Available`, then **Corporate LDAP** to see `Unavailable`. Availability is display-only. The real private adapter obtains it from the authenticated status route and any actual enable/rollback independently checks deployment authority again.
 

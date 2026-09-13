@@ -19,11 +19,18 @@ const (
 )
 
 type PolicyImpact string
+type PolicyProposalStatus string
 
 const (
-	PolicyImpactTightening PolicyImpact = "TIGHTENING"
-	PolicyImpactRelaxing   PolicyImpact = "RELAXING"
-	PolicyImpactMixed      PolicyImpact = "MIXED"
+	PolicyImpactTightening         PolicyImpact         = "TIGHTENING"
+	PolicyImpactRelaxing           PolicyImpact         = "RELAXING"
+	PolicyImpactMixed              PolicyImpact         = "MIXED"
+	PolicyProposalAwaitingApproval PolicyProposalStatus = "AWAITING_APPROVAL"
+	PolicyProposalReadyToActivate  PolicyProposalStatus = "READY_TO_ACTIVATE"
+	PolicyProposalApplied          PolicyProposalStatus = "APPLIED"
+	PolicyProposalWithdrawn        PolicyProposalStatus = "WITHDRAWN"
+	PolicyProposalSuperseded       PolicyProposalStatus = "SUPERSEDED"
+	PolicyProposalExpired          PolicyProposalStatus = "EXPIRED"
 )
 
 type PolicyProposalRequest struct {
@@ -98,6 +105,30 @@ type PolicyInitializationResult struct {
 	Policies      []BrowserChangePolicy `json:"policies"`
 	InitializedAt time.Time             `json:"initialized_at"`
 	Replayed      bool                  `json:"replayed"`
+}
+
+type PolicyProposalView struct {
+	Proposal PolicyProposal       `json:"proposal"`
+	Status   PolicyProposalStatus `json:"status"`
+}
+
+type PolicyWithdrawalRequest struct {
+	SchemaVersion         string `json:"schema_version"`
+	RequestID             string `json:"request_id"`
+	ProposalID            string `json:"proposal_id"`
+	ExpectedPolicyVersion uint64 `json:"expected_policy_version"`
+	ExpectedPolicyDigest  string `json:"expected_policy_digest"`
+	ExpectedCommandDigest string `json:"expected_command_digest"`
+}
+
+type PolicyWithdrawalResult struct {
+	SchemaVersion  string    `json:"schema_version"`
+	OrganizationID string    `json:"organization_id"`
+	RequestID      string    `json:"request_id"`
+	ProposalID     string    `json:"proposal_id"`
+	ActorSubject   string    `json:"actor_subject"`
+	WithdrawnAt    time.Time `json:"withdrawn_at"`
+	Replayed       bool      `json:"replayed"`
 }
 
 func ParsePolicyProposalRequest(body []byte) (PolicyProposalRequest, error) {
@@ -293,6 +324,40 @@ func ValidatePolicyInitializationResult(result PolicyInitializationResult) error
 		result.Policies[0].OrganizationID != result.Policies[1].OrganizationID ||
 		ValidateBrowserChangePolicy(result.Policies[0]) != nil || ValidateBrowserChangePolicy(result.Policies[1]) != nil ||
 		!canonicalTime(result.InitializedAt) {
+		return ErrInvalidContract
+	}
+	return nil
+}
+
+func ValidatePolicyProposalView(view PolicyProposalView) error {
+	if ValidatePolicyProposal(view.Proposal) != nil {
+		return ErrInvalidContract
+	}
+	switch view.Status {
+	case PolicyProposalAwaitingApproval, PolicyProposalReadyToActivate, PolicyProposalApplied,
+		PolicyProposalWithdrawn, PolicyProposalSuperseded, PolicyProposalExpired:
+		return nil
+	default:
+		return ErrInvalidContract
+	}
+}
+
+func ParsePolicyWithdrawalRequest(body []byte) (PolicyWithdrawalRequest, error) {
+	var request PolicyWithdrawalRequest
+	if parseStrict(body, &request) != nil || ValidatePolicyWithdrawalRequest(request) != nil {
+		return PolicyWithdrawalRequest{}, ErrInvalidContract
+	}
+	return request, nil
+}
+
+func ValidatePolicyWithdrawalRequest(request PolicyWithdrawalRequest) error {
+	return ValidatePolicyApprovalRequest(PolicyApprovalRequest(request))
+}
+
+func ValidatePolicyWithdrawalResult(result PolicyWithdrawalResult) error {
+	if result.SchemaVersion != PolicyAuthoringSchemaVersion || webaccess.ValidateOrganizationID(result.OrganizationID) != nil ||
+		!identifierPattern.MatchString(result.RequestID) || !identifierPattern.MatchString(result.ProposalID) ||
+		!validSubject(result.ActorSubject) || !canonicalTime(result.WithdrawnAt) {
 		return ErrInvalidContract
 	}
 	return nil

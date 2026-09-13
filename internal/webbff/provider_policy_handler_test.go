@@ -22,6 +22,7 @@ type providerPolicyWorkflowFixture struct {
 	approval   providermanagement.PolicyApprovalResult
 	apply      providermanagement.PolicyApplyResult
 	initialize providermanagement.PolicyInitializationResult
+	withdraw   providermanagement.PolicyWithdrawalResult
 }
 
 func newProviderPolicyWorkflowFixture(at time.Time) *providerPolicyWorkflowFixture {
@@ -43,7 +44,10 @@ func newProviderPolicyWorkflowFixture(at time.Time) *providerPolicyWorkflowFixtu
 			RequestID: "initialize-1", Policies: []providermanagement.BrowserChangePolicy{policy, func() providermanagement.BrowserChangePolicy {
 				value, _ := providermanagement.BaselineBrowserChangePolicy("org-1", identityprofile.PlaneUser)
 				return value
-			}()}, InitializedAt: at}}
+			}()}, InitializedAt: at},
+		withdraw: providermanagement.PolicyWithdrawalResult{SchemaVersion: providermanagement.PolicyAuthoringSchemaVersion,
+			OrganizationID: "org-1", RequestID: "withdraw-1", ProposalID: proposal.ProposalID,
+			ActorSubject: proposal.ActorSubject, WithdrawnAt: at}}
 }
 
 func (*providerPolicyWorkflowFixture) ProviderOrganizationID() string { return "org-1" }
@@ -56,6 +60,11 @@ func (fixture *providerPolicyWorkflowFixture) ListProviderChangePolicyProposals(
 	identityprofile.AccessPlane, time.Time) ([]providermanagement.PolicyProposal, error) {
 	fixture.calls = append(fixture.calls, "list")
 	return []providermanagement.PolicyProposal{fixture.proposal}, nil
+}
+func (fixture *providerPolicyWorkflowFixture) ListProviderChangePolicyProposalHistory(context.Context, webaccess.OpaqueValue,
+	identityprofile.AccessPlane, time.Time) ([]providermanagement.PolicyProposalView, error) {
+	fixture.calls = append(fixture.calls, "history")
+	return []providermanagement.PolicyProposalView{{Proposal: fixture.proposal, Status: providermanagement.PolicyProposalReadyToActivate}}, nil
 }
 func (fixture *providerPolicyWorkflowFixture) ProposeProviderChangePolicy(context.Context, webaccess.OpaqueValue,
 	webaccess.OpaqueValue, providermanagement.PolicyProposalRequest, time.Time) (providermanagement.PolicyProposal, error) {
@@ -71,6 +80,11 @@ func (fixture *providerPolicyWorkflowFixture) ApplyProviderChangePolicy(context.
 	webaccess.OpaqueValue, providermanagement.PolicyApplyRequest, time.Time) (providermanagement.PolicyApplyResult, error) {
 	fixture.calls = append(fixture.calls, "apply")
 	return fixture.apply, nil
+}
+func (fixture *providerPolicyWorkflowFixture) WithdrawProviderChangePolicyProposal(context.Context, webaccess.OpaqueValue,
+	webaccess.OpaqueValue, providermanagement.PolicyWithdrawalRequest, time.Time) (providermanagement.PolicyWithdrawalResult, error) {
+	fixture.calls = append(fixture.calls, "withdraw")
+	return fixture.withdraw, nil
 }
 func (fixture *providerPolicyWorkflowFixture) InitializeProviderChangePolicies(context.Context, webaccess.OpaqueValue,
 	webaccess.OpaqueValue, providermanagement.PolicyInitializationRequest, time.Time) (providermanagement.PolicyInitializationResult, error) {
@@ -101,6 +115,14 @@ func TestPrivateProviderPolicyHandlerReadsAndWritesExactRoutes(t *testing.T) {
 	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), fixture.policy.Digest) {
 		t.Fatalf("policy read status=%d body=%s", response.Code, response.Body.String())
 	}
+	request = httptest.NewRequest(http.MethodGet, config.PrivateOrigin+providerPolicyHistoryPath+"?plane=ADMINISTRATION", nil)
+	request.TLS = &tls.ConnectionState{}
+	request.AddCookie(&http.Cookie{Name: sessionCookieName, Value: session.Reveal()})
+	response = &deadlineResponseRecorder{ResponseRecorder: httptest.NewRecorder()}
+	mux.ServeHTTP(response, request)
+	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `"status":"READY_TO_ACTIVATE"`) {
+		t.Fatalf("policy history status=%d body=%s", response.Code, response.Body.String())
+	}
 
 	body, _ := json.Marshal(providermanagement.PolicyProposalRequest{SchemaVersion: providermanagement.PolicyAuthoringSchemaVersion,
 		RequestID: fixture.proposal.ProposalID, Plane: fixture.policy.Plane,
@@ -115,6 +137,17 @@ func TestPrivateProviderPolicyHandlerReadsAndWritesExactRoutes(t *testing.T) {
 	}
 	if response.Header().Get("Cache-Control") != "no-store" {
 		t.Fatal("policy response was cacheable")
+	}
+	withdrawBody, _ := json.Marshal(providermanagement.PolicyWithdrawalRequest{SchemaVersion: providermanagement.PolicyAuthoringSchemaVersion,
+		RequestID: "withdraw-1", ProposalID: fixture.proposal.ProposalID,
+		ExpectedPolicyVersion: fixture.proposal.CurrentPolicy.Version,
+		ExpectedPolicyDigest:  fixture.proposal.CurrentPolicy.Digest,
+		ExpectedCommandDigest: fixture.proposal.CommandDigest})
+	request = providerPolicyPOST(t, config.PrivateOrigin+providerPolicyWithdrawPath, withdrawBody, session, csrf)
+	response = &deadlineResponseRecorder{ResponseRecorder: httptest.NewRecorder()}
+	mux.ServeHTTP(response, request)
+	if response.Code != http.StatusOK || fixture.calls[len(fixture.calls)-1] != "withdraw" {
+		t.Fatalf("policy withdrawal status=%d body=%s calls=%v", response.Code, response.Body.String(), fixture.calls)
 	}
 }
 
