@@ -462,8 +462,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-043C2B4C5` is built/local",
-		"**Immediate next slice:** `PQC-043C2B4D` — package separated",
+		"**Current development edge:** `PQC-043C2B4D1` is built/local",
+		"**Immediate next slice:** `PQC-043C2B4D2` — add durable",
 		"`PQC-052` is now a P0 foundation",
 		"`PQC-053` is a parallel P0 context track",
 		"**Future naming decision:** ADR 0188 approves **CipherPosture**",
@@ -539,7 +539,7 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"PQC-053 is the planned governed cryptographic knowledge-graph track",
 		"PQC-055 will migrate the future CipherPosture product/repository identity",
 		"LDAP provider-routed login/session foundations and the NTLM/MD4-free simple-bind-only wire are locally qualified for evaluation",
-		"exact production tests, operator retention, distributed rate/deadline controls and three-engine browser evidence are built",
+		"three-engine browser evidence and the direct-TLS separated listener foundation are built/local",
 		"React dashboard and role-aware administration shell are locally qualified",
 		"Vault webhook resolver and local PKI/CSI qualification are built",
 		"class=&quot;pqc-node partial&quot;&gt;&lt;strong&gt;Web dashboard",
@@ -2229,6 +2229,34 @@ func TestProviderOperationsRetentionRateDeadlineAndBrowserPolicy(t *testing.T) {
 		"PQC-043C2B4C5", "built/local", "application", "Chromium", "Firefox", "WebKit", "B4D")
 	forbidText(t, "provider operations secret persistence", strings.ToLower(migration+store+boundary),
 		"cookie_value", "password_body", "access_token_body", "client_secret_body", "private_key_body")
+}
+
+func TestSeparatedWebListenerFoundation(t *testing.T) {
+	root := repositoryRoot(t)
+	delivery := readFile(t, root, "internal/webdelivery/delivery.go")
+	provider := readFile(t, root, "internal/webbff/provider_operations.go")
+	tests := readFile(t, root, "internal/webdelivery/delivery_test.go") +
+		readFile(t, root, "internal/webbff/provider_operations_test.go")
+	records := readFile(t, root, "docs/adr/0199-separated-web-listener-foundation.md") +
+		readFile(t, root, "docs/STATUS.md") + readFile(t, root, "TODOS.md") +
+		readFile(t, root, "docs/PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html")
+	makefile := readFile(t, root, "Makefile")
+	requireText(t, "separated web delivery", delivery,
+		"package webdelivery", "ListenAndServe", "PlaneUser", "PlaneAdministration",
+		"tls.VersionTLS13", "public listener unavailable", "private listener unavailable",
+		"crossPlaneCookie", "hasAuthorityHeaders", "ReadTimeout", "ShutdownTimeout")
+	requireText(t, "provider listener composition", provider,
+		"IsProductionProviderPath", "MatchesPrivateAuthority", "ClassProduction")
+	requireText(t, "separated listener evidence", tests,
+		"TestSeparatedTLSListenersCloseCrossPlaneRoutesCookiesAndHeaders",
+		"TestPrivateListenerFailureStopsPublicListener", "TLS 1.2 reached public listener",
+		"private provider authority comparison was not exact")
+	requireText(t, "separated listener records", records,
+		"PQC-043C2B4D1", "built/local", "D2", "D3", "D4",
+		"approved", "intent custody")
+	requireText(t, "separated listener validation target", makefile, "test-web-delivery", "./internal/webdelivery ./internal/webbff")
+	forbidText(t, "web delivery unsafe authority", strings.ToLower(delivery),
+		"x-organization-id\")", "x-user-id\")", "insecure_skip_verify", "tls.versiontls12,")
 }
 
 func TestProviderChangePolicyBaselineAndDurableSources(t *testing.T) {

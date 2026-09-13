@@ -1,5 +1,7 @@
 # Portable enterprise deployment architecture
 
+`PQC-043C2B4D1` provides a direct-TLS listener library, not a released service. A future production composition must supply two distinct bind addresses, origins, production-active identity profiles, leaf certificates and handler graphs. Public-user and private-administration network reachability must also be separated outside the process. Do not place the private port behind a public ingress. Reverse proxy, load balancer and API gateway modes remain closed until D4 supplies an authenticated gateway contract; forwarded identity headers are intentionally rejected by the direct profile. D2/D3 must supply approved intent/token custody before a provider login deployment can be enabled.
+
 Open the standalone [Production Architecture Diagram](PRODUCTION_ARCHITECTURE.html) for the full target-state control-plane, scan-plane, data, customer-boundary, and operations view.
 
 ## Objective

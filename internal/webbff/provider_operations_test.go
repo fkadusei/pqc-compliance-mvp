@@ -154,3 +154,43 @@ func TestProductionProviderBoundaryKeepsCallbackStaticAndRejectsUnsafeCompositio
 		t.Fatal("changed admission source identity was accepted")
 	}
 }
+
+func TestProductionProviderPathAndAuthorityClassificationIsExact(t *testing.T) {
+	for _, value := range []string{
+		"/admin/provider-test/callback",
+		"/admin/provider-test/callback.js",
+		"/admin/api/identity-providers",
+		"/admin/api/identity-providers/provider-001",
+		"/admin/api/identity-provider-runtime/provider-001",
+		providerPolicyPath,
+	} {
+		if !IsProductionProviderPath(value) {
+			t.Fatalf("production provider path rejected: %s", value)
+		}
+	}
+	for _, value := range []string{
+		"/admin/api/identity-providers-unsafe",
+		"/admin/api/identity-provider-runtime",
+		"/admin/api/status",
+		"/v1/assets",
+		"/admin/provider-test/callback/extra",
+	} {
+		if IsProductionProviderPath(value) {
+			t.Fatalf("non-provider path admitted: %s", value)
+		}
+	}
+	production := &providerAdmissionFixture{descriptor: webaccess.AdapterDescriptor{
+		Name: "production-provider-rate", Class: webaccess.ClassProduction,
+	}}
+	boundary, err := NewProductionProviderBoundary(ProductionProviderBoundaryConfig{
+		PrivateOrigin: "https://admin.example.test", OrganizationID: "org-001", RequestTimeout: 5 * time.Second,
+	}, production, http.NotFoundHandler(), time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !boundary.MatchesPrivateAuthority("https://admin.example.test", "org-001") ||
+		boundary.MatchesPrivateAuthority("https://users.example.test", "org-001") ||
+		boundary.MatchesPrivateAuthority("https://admin.example.test", "org-002") {
+		t.Fatal("private provider authority comparison was not exact")
+	}
+}

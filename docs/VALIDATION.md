@@ -1,5 +1,15 @@
 # Validation Record
 
+## PQC-043C2B4D1 separated direct-TLS listener foundation — 2026-09-13
+
+ADR 0199 adds a two-plane direct-TLS server foundation and mandatory private provider-boundary composition. This is **built and locally exercised**, not approved production authentication-intent/token custody, deployable gateway composition or production qualification.
+
+- Real loopback TLS tests use distinct ephemeral memory-only ECDSA P-384 certificates and exercise public/user and private/admin success, exact provider admission, public privileged-route denial, private user-API denial, cross-plane cookie rejection, proxy/identity header rejection, wrong Host closure and TLS 1.2 denial.
+- Construction tests reject equal addresses/origins/certificates, wrong identity profiles, TLS downgrade, absent provider boundary and private authority mismatch. Runtime tests prove cancellation performs bounded pair shutdown and a private listener failure takes down the public listener.
+- `make test-web-delivery` passed race-enabled `internal/webdelivery` and `internal/webbff`. `make test-local` passed all Go packages, 62 frontend tests plus one opt-in skip, generated API drift checks, frontend authority boundaries, both frontend builds, Storybook and the production npm audit with zero findings.
+- `make test-workload-identity`, `make test-certificate-lifecycle`, Windows AMD64/ARM64 `make test-platform-builds`, `make test-governance`, `go vet ./...`, `go mod tidy -diff`, `make build` and `git diff --check` passed. The first focused invocation was blocked only by the managed sandbox's loopback bind restriction; the identical approved loopback-capable run passed and is the reported listener result.
+- Remaining: D2 adds one-use production authentication-intent custody, D3 adds external token/session custody, D4 packages direct and authenticated-gateway profiles, and B4E retains native-browser/live-provider/HA/load/outage qualification.
+
 ## PQC-043C2B4C5 provider operations retention, rate, deadline and browser policy — 2026-09-13
 
 ADR 0198 and migrations 080-081 add bounded database-operator retention, distributed authenticated provider ingress, one production private-mux deadline wrapper and pinned Chromium/Firefox/WebKit browser-engine evidence. This is **built and locally exercised**, not a separated listener, approved external custody, native branded-browser or live-provider qualification.

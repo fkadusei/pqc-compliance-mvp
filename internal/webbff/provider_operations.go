@@ -163,6 +163,25 @@ func classifyProductionProviderRequest(request *http.Request) (providermanagemen
 	return "", false, false
 }
 
+// IsProductionProviderPath identifies every private provider-management path
+// that must pass through ProductionProviderBoundary before dispatch. It grants
+// no route or operation authority by itself.
+func IsProductionProviderPath(value string) bool {
+	if value == "/admin/provider-test/callback" || value == "/admin/provider-test/callback.js" ||
+		value == providerPolicyPath || value == providerPolicyProposalsPath || value == providerPolicyHistoryPath ||
+		value == providerPolicyApprovePath || value == providerPolicyApplyPath || value == providerPolicyWithdrawPath ||
+		value == providerPolicyInitializePath || value == "/admin/api/identity-provider-binding" {
+		return true
+	}
+	return value == "/admin/api/identity-providers" || strings.HasPrefix(value, "/admin/api/identity-providers/") ||
+		strings.HasPrefix(value, "/admin/api/identity-provider-runtime/")
+}
+
+func (boundary *ProductionProviderBoundary) MatchesPrivateAuthority(origin, organizationID string) bool {
+	return boundary != nil && boundary.config.PrivateOrigin == origin &&
+		boundary.config.OrganizationID == organizationID && boundary.descriptor.Class == webaccess.ClassProduction
+}
+
 func providerIngressAdmissionIsNil(admission providermanagement.ProviderIngressAdmission) bool {
 	if admission == nil {
 		return true
