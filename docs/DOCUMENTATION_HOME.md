@@ -6,7 +6,7 @@ Cryptographic context and future agent grounding: [Governed cryptographic knowle
 
 Direct directory authentication: [LDAP and Active Directory identity](DIRECTORY_IDENTITY.md), ADRs [0181](adr/0181-provider-neutral-direct-directory-contract.md) through [0186](adr/0186-simple-bind-only-internal-ldap-wire-fork.md), and [0189](adr/0189-samba-ad-compatible-binary-identity-and-groups.md). Contract, OpenLDAP, candidate/test, capability-gated route, private status, separate-plane login/session, NTLM/MD4-free wire and Samba AD-shaped binary/group foundations are built/local for evaluation. Production sources/listeners, a channel-binding AD transport, Windows Server and customer qualification remain.
 
-B3D3 provider UI is built with a [disposable authenticated lab](LOCAL_PROVIDER_TEST_LAB.md). B4A-C2 add runtime admission/status, source separation and managed-local grant/custody. C3A-C3C persist and safely author provider-change policy with non-destructive proposal lifecycle ([ADR 0194](adr/0194-provider-change-policy-baseline-and-durable-sources.md), [ADR 0195](adr/0195-guarded-provider-change-policy-authoring.md), [ADR 0196](adr/0196-nondestructive-provider-policy-proposal-lifecycle.md)). External/test adapters and separated listeners remain next. The [maintained production architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html) records current state; [V140](CURRENT_ARCHITECTURE_V140.html) remains historical.
+B3D3 provider UI is built with a [disposable authenticated lab](LOCAL_PROVIDER_TEST_LAB.md). B4A-C5 add runtime admission/status, source separation, managed-local grant/custody, non-destructive provider policy, exact production-class tests, bounded rate/retention/deadlines and [three-engine browser evidence](SUPPORTED_BROWSERS.md) through ADRs 0192-0198. Deployment-specific external sources and separated listeners remain next. The [maintained production architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html) records current state; [V140](CURRENT_ARCHITECTURE_V140.html) remains historical.
 
 Latest provider workflow: [private changes and verification](PROVIDER_BROWSER_WORKFLOW.md), [mutation OpenAPI](openapi/provider-mutations.openapi.json), [maintained architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html) and [ADR 0193](adr/0193-production-administrator-grant-and-session-custody-sources.md). The screens and evaluation lab are built; managed-local grant/custody production sources are locally exercised, while remaining source/listener qualification is B4. Versioned diagrams remain historical.
 
@@ -26,6 +26,7 @@ This is the canonical entry point for PQCScan documentation. Start with the path
 | Understand the product and its security model | [Project charter](PROJECT_CHARTER.md), [High-Level Design](HLD.md), and [Threat model](THREAT_MODEL.md) |
 | Evaluate or install PQCScan | [Administrator guide](admin/ADMINISTRATOR_GUIDE.md) |
 | Configure login and identity providers | [Authentication configuration](admin/AUTHENTICATION_CONFIGURATION.md) |
+| Review supported browser evidence and limits | [Browser support and qualification](SUPPORTED_BROWSERS.md) |
 | Operate PostgreSQL or plan production database controls | [Database operations](admin/DATABASE_OPERATIONS.md) |
 | Select or qualify KMS, HSM, or Vault custody | [Key management and KMS](admin/KEY_MANAGEMENT_AND_KMS.md) |
 | Run and monitor services | [Operator guide](operator/OPERATIONS_GUIDE.md) |
@@ -60,6 +61,7 @@ This is the canonical entry point for PQCScan documentation. Start with the path
 - [Operator guide](operator/OPERATIONS_GUIDE.md): service ownership, health, recovery, and incident workflow.
 - [Administration architecture](ADMINISTRATION_ARCHITECTURE.md) and [task catalog](ADMIN_UX_TASK_CATALOG.md): durable privileged-access design and task controls.
 - [Local web dashboard](LOCAL_WEB_DASHBOARD.md): protected evaluation launcher and manual browser testing.
+- [Browser support and qualification](SUPPORTED_BROWSERS.md): pinned Chromium, Firefox and WebKit evidence plus native-browser qualification limits.
 
 ### Deploy and qualify
 

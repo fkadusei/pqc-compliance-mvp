@@ -1540,3 +1540,55 @@ func TestExternalProviderTransitionMigrationRetainsExactRestorableVersion(t *tes
 		}
 	}
 }
+
+func TestProviderOperationsMigrationKeepsRateTenantBoundAndRetentionPrivileged(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body string
+	for _, migration := range migrations {
+		if migration.version == "080_provider_operations_retention_and_rate.sql" {
+			body = migration.body
+		}
+	}
+	for _, fragment := range []string{"web_provider_ingress_rate_windows", "actor_subject", "POLICY_MUTATION",
+		"FORCE ROW LEVEL SECURITY", "GRANT SELECT,INSERT,UPDATE", "web_provider_history_retention_receipts",
+		"operational_retention_days BETWEEN 1 AND 90", "proposal_retention_days BETWEEN 30 AND 3650",
+		"provider retention receipts are immutable", "REVOKE ALL ON web_provider_history_retention_receipts FROM PUBLIC,pqcscan_app",
+		"audit history and current provider policies are retained"} {
+		if !strings.Contains(body, fragment) {
+			t.Errorf("provider operations migration is missing %q", fragment)
+		}
+	}
+	for _, forbidden := range []string{"cookie_value", "password_body", "access_token", "client_secret", "private_key"} {
+		if strings.Contains(strings.ToLower(body), forbidden) {
+			t.Errorf("provider operations migration persists forbidden field %q", forbidden)
+		}
+	}
+}
+
+func TestProviderRetentionCommentClarificationIsAdditive(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body string
+	for _, migration := range migrations {
+		if migration.version == "081_provider_retention_comment_clarification.sql" {
+			body = migration.body
+		}
+	}
+	for _, fragment := range []string{"COMMENT ON TABLE web_provider_change_policy_proposals",
+		"Immutable to application users", "bounded database-operator retention while audit remains",
+		"COMMENT ON TABLE web_provider_change_policy_proposal_withdrawals", "old rows may cascade only"} {
+		if !strings.Contains(body, fragment) {
+			t.Errorf("provider retention comment migration is missing %q", fragment)
+		}
+	}
+	for _, forbidden := range []string{"CREATE TABLE", "ALTER TABLE", "DROP TABLE", "GRANT ", "REVOKE "} {
+		if strings.Contains(body, forbidden) {
+			t.Errorf("comment-only retention migration contains %q", forbidden)
+		}
+	}
+}

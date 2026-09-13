@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/example/pqcscan/internal/identityprovider/localpassword"
+	"github.com/example/pqcscan/internal/providermanagement"
 	"github.com/example/pqcscan/internal/storage/postgres"
 	"github.com/example/pqcscan/internal/webaccess"
 	_ "github.com/jackc/pgx/v5/stdlib"
@@ -35,6 +36,7 @@ func run(parent context.Context, args []string, output io.Writer) error {
 	var organization postgres.Organization
 	var localAdmin localAdminOptions
 	var localLifecycle localLifecycleOptions
+	var retention providerRetentionOptions
 	switch command {
 	case "migrate":
 		if len(args) != 1 {
@@ -67,6 +69,18 @@ func run(parent context.Context, args []string, output io.Writer) error {
 		flags.StringVar(&localLifecycle.AccountID, "account-id", "", "immutable local account identifier")
 		if err := flags.Parse(args[1:]); err != nil || flags.NArg() != 0 || localLifecycle.OrganizationID == "" || localLifecycle.AccountID == "" {
 			return localIdentityStatusUsage(command)
+		}
+	case "retain-provider-history":
+		flags := flag.NewFlagSet(command, flag.ContinueOnError)
+		flags.SetOutput(io.Discard)
+		flags.StringVar(&retention.OrganizationID, "organization-id", "", "organization identifier")
+		flags.StringVar(&retention.RequestID, "request-id", "", "unique idempotency identifier")
+		flags.UintVar(&retention.OperationalRetentionDays, "operational-retention-days", 30, "expired confirmation/test retention in days")
+		flags.UintVar(&retention.ProposalRetentionDays, "proposal-retention-days", 400, "expired policy proposal retention in days")
+		flags.UintVar(&retention.BatchLimit, "batch-limit", 1000, "maximum rows removed from each record class")
+		if err := flags.Parse(args[1:]); err != nil || flags.NArg() != 0 || retention.OrganizationID == "" || retention.RequestID == "" ||
+			retention.OperationalRetentionDays > 65535 || retention.ProposalRetentionDays > 65535 || retention.BatchLimit > 65535 {
+			return providerRetentionUsage()
 		}
 	case "begin-local-admin-recovery", "disable-local-admin", "remove-local-admin":
 		flags := flag.NewFlagSet(command, flag.ContinueOnError)
@@ -214,6 +228,19 @@ func run(parent context.Context, args []string, output io.Writer) error {
 		}
 		fmt.Fprintln(output, "Local evaluation administrator lifecycle update completed")
 		return nil
+	case "retain-provider-history":
+		request := providermanagement.RetentionRequest{SchemaVersion: providermanagement.SchemaVersion,
+			RequestID: retention.RequestID, OrganizationID: retention.OrganizationID,
+			OperationalRetentionDays: uint16(retention.OperationalRetentionDays),
+			ProposalRetentionDays:    uint16(retention.ProposalRetentionDays), BatchLimit: uint16(retention.BatchLimit)}
+		if providermanagement.ValidateRetentionRequest(request) != nil {
+			return providerRetentionUsage()
+		}
+		result, err := postgres.RetainProviderHistory(ctx, db, request)
+		if err != nil {
+			return err
+		}
+		return json.NewEncoder(output).Encode(result)
 	}
 	return errors.New("unreachable database command")
 }
@@ -233,8 +260,20 @@ type localLifecycleOptions struct {
 	RecoveryOutput           string
 }
 
+type providerRetentionOptions struct {
+	OrganizationID           string
+	RequestID                string
+	OperationalRetentionDays uint
+	ProposalRetentionDays    uint
+	BatchLimit               uint
+}
+
 func databaseUsage() error {
-	return errors.New("usage: pqcscan-db migrate | provision-organization ... | provision-local-admin ... | provision-local-platform-operator ... | local-identity-status ... | local-admin-status ... | begin-local-admin-recovery ... | disable-local-admin ... | remove-local-admin ...")
+	return errors.New("usage: pqcscan-db migrate | provision-organization ... | provision-local-admin ... | provision-local-platform-operator ... | local-identity-status ... | local-admin-status ... | begin-local-admin-recovery ... | disable-local-admin ... | remove-local-admin ... | retain-provider-history ...")
+}
+
+func providerRetentionUsage() error {
+	return errors.New("usage: pqcscan-db retain-provider-history --organization-id ID --request-id ID [--operational-retention-days 30] [--proposal-retention-days 400] [--batch-limit 1000]")
 }
 
 func localIdentityStatusUsage(command string) error {

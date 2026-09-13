@@ -11,7 +11,10 @@ import (
 	"github.com/example/pqcscan/internal/webaccess"
 )
 
-const maximumActiveProviderPolicyProposals = 64
+const (
+	maximumActiveProviderPolicyProposals   = 64
+	maximumRetainedProviderPolicyProposals = 4096
+)
 
 func (browser *ProviderBrowserStore) ReadProviderChangePolicy(ctx context.Context, session webaccess.OpaqueValue,
 	plane identityprofile.AccessPlane, at time.Time) (providermanagement.BrowserChangePolicy, error) {
@@ -210,6 +213,14 @@ func (browser *ProviderBrowserStore) ProposeProviderChangePolicy(ctx context.Con
 			return err
 		}
 		if active >= maximumActiveProviderPolicyProposals {
+			return providermanagement.ErrUnavailable
+		}
+		var retained int
+		if err := tx.QueryRowContext(scoped, `SELECT count(*) FROM web_provider_change_policy_proposals
+			WHERE organization_id=$1`, browser.organizationID).Scan(&retained); err != nil {
+			return err
+		}
+		if retained >= maximumRetainedProviderPolicyProposals {
 			return providermanagement.ErrUnavailable
 		}
 		_, err = tx.ExecContext(scoped, `INSERT INTO web_provider_change_policy_proposals(
