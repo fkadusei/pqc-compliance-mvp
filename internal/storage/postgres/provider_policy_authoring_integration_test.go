@@ -109,6 +109,12 @@ func TestPostgresProviderChangePolicyAuthoring(t *testing.T) {
 	if err != nil || !firstReplay.Replayed || firstReplay.CommandDigest != first.CommandDigest {
 		t.Fatalf("proposal replay=%+v error=%v", firstReplay, err)
 	}
+	duplicateRequest := firstRequest
+	duplicateRequest.RequestID = "policy-proposal-1-duplicate"
+	deduplicated, err := workflow.ProposeProviderChangePolicy(ctx, primarySession, primaryCSRF, duplicateRequest, at.Add(3*time.Second))
+	if err != nil || !deduplicated.Replayed || deduplicated.ProposalID != first.ProposalID {
+		t.Fatalf("equivalent active proposal was duplicated: proposal=%+v error=%v", deduplicated, err)
+	}
 	listed, err := workflow.ListProviderChangePolicyProposals(ctx, primarySession, identityprofile.PlaneAdministration, at.Add(3*time.Second))
 	if err != nil || len(listed) != 1 || listed[0].ProposalID != first.ProposalID {
 		t.Fatalf("listed proposals=%+v error=%v", listed, err)
@@ -192,6 +198,34 @@ func TestPostgresProviderChangePolicyAuthoring(t *testing.T) {
 		policyApprovalRequest("policy-apply-expired", unsafeStrength), unsafeStrength.ExpiresAt); !errors.Is(err, providermanagement.ErrConflict) {
 		t.Fatalf("expired proposal was accepted: %v", err)
 	}
+	withdrawRequest := policyProposalRequest("policy-proposal-withdraw", secondApplied.Policy, webaccess.StrengthAAL1, 480, false)
+	toWithdraw, err := workflow.ProposeProviderChangePolicy(ctx, primarySession, primaryCSRF, withdrawRequest, at.Add(10*time.Second))
+	if err != nil {
+		t.Fatal(err)
+	}
+	withdrawalRequest := policyWithdrawalRequest("policy-withdraw-1", toWithdraw)
+	if _, err := workflow.WithdrawProviderChangePolicyProposal(ctx, recoverySession, recoveryCSRF,
+		withdrawalRequest, at.Add(11*time.Second)); !errors.Is(err, providermanagement.ErrConflict) {
+		t.Fatalf("different administrator withdrew actor-owned proposal: %v", err)
+	}
+	withdrawn, err := workflow.WithdrawProviderChangePolicyProposal(ctx, primarySession, primaryCSRF, withdrawalRequest, at.Add(11*time.Second))
+	if err != nil || withdrawn.Replayed || withdrawn.ProposalID != toWithdraw.ProposalID {
+		t.Fatalf("withdrawal=%+v error=%v", withdrawn, err)
+	}
+	withdrawnReplay, err := workflow.WithdrawProviderChangePolicyProposal(ctx, primarySession, primaryCSRF, withdrawalRequest, at.Add(12*time.Second))
+	if err != nil || !withdrawnReplay.Replayed {
+		t.Fatalf("withdrawal replay=%+v error=%v", withdrawnReplay, err)
+	}
+	changedWithdrawal := withdrawalRequest
+	changedWithdrawal.ExpectedCommandDigest = second.CommandDigest
+	if _, err := workflow.WithdrawProviderChangePolicyProposal(ctx, primarySession, primaryCSRF,
+		changedWithdrawal, at.Add(12*time.Second)); !errors.Is(err, providermanagement.ErrConflict) {
+		t.Fatalf("changed withdrawal replay accepted: %v", err)
+	}
+	if _, err := workflow.ApplyProviderChangePolicy(ctx, primarySession, primaryCSRF,
+		policyApprovalRequest("policy-apply-withdrawn", toWithdraw), at.Add(11*time.Second)); !errors.Is(err, providermanagement.ErrConflict) {
+		t.Fatalf("withdrawn proposal was applied: %v", err)
+	}
 	thirdRequest := policyProposalRequest("policy-proposal-3", secondApplied.Policy, webaccess.StrengthAAL1, 600, false)
 	third, err := workflow.ProposeProviderChangePolicy(ctx, primarySession, primaryCSRF, thirdRequest, at.Add(10*time.Second))
 	if err != nil {
@@ -235,6 +269,79 @@ func TestPostgresProviderChangePolicyAuthoring(t *testing.T) {
 	if _, err := workflow.ApplyProviderChangePolicy(ctx, primarySession, primaryCSRF,
 		policyApprovalRequest("policy-apply-stale", stale), at.Add(11*time.Second)); !errors.Is(err, providermanagement.ErrConflict) {
 		t.Fatalf("stale concurrent proposal applied: %v", err)
+	}
+	actionable, err := workflow.ListProviderChangePolicyProposals(ctx, primarySession, identityprofile.PlaneAdministration, at.Add(12*time.Second))
+	if err != nil || len(actionable) != 0 {
+		t.Fatalf("superseded, applied or withdrawn proposals remained active: count=%d error=%v", len(actionable), err)
+	}
+	history, err := workflow.ListProviderChangePolicyProposalHistory(ctx, primarySession, identityprofile.PlaneAdministration, at.Add(12*time.Second))
+	if err != nil || len(history) < 6 {
+		t.Fatalf("proposal history count=%d error=%v", len(history), err)
+	}
+	statuses := map[string]providermanagement.PolicyProposalStatus{}
+	for _, view := range history {
+		statuses[view.Proposal.ProposalID] = view.Status
+	}
+	for proposalID, expected := range map[string]providermanagement.PolicyProposalStatus{
+		first.ProposalID:          providermanagement.PolicyProposalApplied,
+		second.ProposalID:         providermanagement.PolicyProposalApplied,
+		third.ProposalID:          providermanagement.PolicyProposalApplied,
+		toWithdraw.ProposalID:     providermanagement.PolicyProposalWithdrawn,
+		unsafeStrength.ProposalID: providermanagement.PolicyProposalSuperseded,
+		stale.ProposalID:          providermanagement.PolicyProposalSuperseded,
+	} {
+		if statuses[proposalID] != expected {
+			t.Fatalf("proposal %s status=%s want=%s", proposalID, statuses[proposalID], expected)
+		}
+	}
+	expiredHistory, err := workflow.ListProviderChangePolicyProposalHistory(ctx, primarySession,
+		identityprofile.PlaneAdministration, unsafeStrength.ExpiresAt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, view := range expiredHistory {
+		if view.Proposal.ProposalID == unsafeStrength.ProposalID && view.Status != providermanagement.PolicyProposalExpired {
+			t.Fatalf("expired proposal history status=%s", view.Status)
+		}
+	}
+	latest, err := workflow.ReadProviderChangePolicy(ctx, primarySession, identityprofile.PlaneAdministration, at.Add(13*time.Second))
+	if err != nil {
+		t.Fatal(err)
+	}
+	raceRequest := policyProposalRequest("policy-proposal-terminal-race", latest, webaccess.StrengthAAL1, 540, false)
+	raceProposal, err := workflow.ProposeProviderChangePolicy(ctx, primarySession, primaryCSRF, raceRequest, at.Add(13*time.Second))
+	if err != nil {
+		t.Fatal(err)
+	}
+	raceErrors := make(chan error, 2)
+	wait.Add(2)
+	go func() {
+		defer wait.Done()
+		_, err := workflow.ApplyProviderChangePolicy(ctx, primarySession, primaryCSRF,
+			policyApprovalRequest("policy-apply-terminal-race", raceProposal), at.Add(14*time.Second))
+		raceErrors <- err
+	}()
+	go func() {
+		defer wait.Done()
+		_, err := workflow.WithdrawProviderChangePolicyProposal(ctx, primarySession, primaryCSRF,
+			policyWithdrawalRequest("policy-withdraw-terminal-race", raceProposal), at.Add(14*time.Second))
+		raceErrors <- err
+	}()
+	wait.Wait()
+	close(raceErrors)
+	raceSuccesses, raceConflicts := 0, 0
+	for err := range raceErrors {
+		switch {
+		case err == nil:
+			raceSuccesses++
+		case errors.Is(err, providermanagement.ErrConflict):
+			raceConflicts++
+		default:
+			t.Fatalf("unexpected activation/withdrawal race error: %v", err)
+		}
+	}
+	if raceSuccesses != 1 || raceConflicts != 1 {
+		t.Fatalf("activation/withdrawal race success=%d conflict=%d", raceSuccesses, raceConflicts)
 	}
 
 	var invisible int
@@ -299,6 +406,13 @@ func policyProposalRequest(requestID string, current providermanagement.BrowserC
 
 func policyApprovalRequest(requestID string, proposal providermanagement.PolicyProposal) providermanagement.PolicyApprovalRequest {
 	return providermanagement.PolicyApprovalRequest{SchemaVersion: providermanagement.PolicyAuthoringSchemaVersion,
+		RequestID: requestID, ProposalID: proposal.ProposalID,
+		ExpectedPolicyVersion: proposal.CurrentPolicy.Version, ExpectedPolicyDigest: proposal.CurrentPolicy.Digest,
+		ExpectedCommandDigest: proposal.CommandDigest}
+}
+
+func policyWithdrawalRequest(requestID string, proposal providermanagement.PolicyProposal) providermanagement.PolicyWithdrawalRequest {
+	return providermanagement.PolicyWithdrawalRequest{SchemaVersion: providermanagement.PolicyAuthoringSchemaVersion,
 		RequestID: requestID, ProposalID: proposal.ProposalID,
 		ExpectedPolicyVersion: proposal.CurrentPolicy.Version, ExpectedPolicyDigest: proposal.CurrentPolicy.Digest,
 		ExpectedCommandDigest: proposal.CommandDigest}

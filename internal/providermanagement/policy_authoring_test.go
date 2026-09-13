@@ -2,6 +2,7 @@ package providermanagement
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
@@ -103,6 +104,35 @@ func TestBrowserPolicyDigestRemainsStableWhenDigestIsSerialized(t *testing.T) {
 	}
 }
 
+func TestPolicyProposalStatusAndWithdrawalContractsAreClosed(t *testing.T) {
+	current, _ := BaselineBrowserChangePolicy("org-001", identityprofile.PlaneAdministration)
+	request := PolicyProposalRequest{SchemaVersion: PolicyAuthoringSchemaVersion, RequestID: "proposal-lifecycle",
+		Plane: current.Plane, ExpectedPolicyVersion: current.Version, ExpectedPolicyDigest: current.Digest,
+		MinimumStrength: webaccess.StrengthAAL1, MaximumAuthenticationAgeSeconds: 600}
+	proposal, _ := BuildPolicyProposal(request, current, "actor-subject",
+		time.Date(2026, 9, 12, 22, 0, 0, 0, time.UTC))
+	for _, status := range []PolicyProposalStatus{PolicyProposalAwaitingApproval, PolicyProposalReadyToActivate,
+		PolicyProposalApplied, PolicyProposalWithdrawn, PolicyProposalSuperseded, PolicyProposalExpired} {
+		if ValidatePolicyProposalView(PolicyProposalView{Proposal: proposal, Status: status}) != nil {
+			t.Fatalf("valid lifecycle status rejected: %s", status)
+		}
+	}
+	if ValidatePolicyProposalView(PolicyProposalView{Proposal: proposal, Status: "DELETED"}) == nil {
+		t.Fatal("destructive proposal status accepted")
+	}
+	withdrawal := PolicyWithdrawalRequest{SchemaVersion: PolicyAuthoringSchemaVersion, RequestID: "withdraw-001",
+		ProposalID: proposal.ProposalID, ExpectedPolicyVersion: current.Version,
+		ExpectedPolicyDigest: current.Digest, ExpectedCommandDigest: proposal.CommandDigest}
+	body, _ := json.Marshal(withdrawal)
+	if parsed, err := ParsePolicyWithdrawalRequest(body); err != nil || parsed != withdrawal {
+		t.Fatalf("withdrawal parse=%+v error=%v", parsed, err)
+	}
+	duplicate := []byte(strings.Replace(string(body), "\"request_id\":", "\"request_id\":\"other\",\"request_id\":", 1))
+	if _, err := ParsePolicyWithdrawalRequest(duplicate); err == nil {
+		t.Fatal("duplicate withdrawal JSON accepted")
+	}
+}
+
 func FuzzPolicyAuthoringParsing(f *testing.F) {
 	current, _ := BaselineBrowserChangePolicy("org-001", identityprofile.PlaneAdministration)
 	proposal, _ := json.Marshal(PolicyProposalRequest{SchemaVersion: PolicyAuthoringSchemaVersion, RequestID: "proposal-001",
@@ -122,6 +152,9 @@ func FuzzPolicyAuthoringParsing(f *testing.F) {
 		}
 		if request, err := ParsePolicyApprovalRequest(body); err == nil && ValidatePolicyApprovalRequest(request) != nil {
 			t.Fatal("invalid approval request escaped strict parsing")
+		}
+		if request, err := ParsePolicyWithdrawalRequest(body); err == nil && ValidatePolicyWithdrawalRequest(request) != nil {
+			t.Fatal("invalid withdrawal request escaped strict parsing")
 		}
 		if request, err := ParsePolicyInitializationRequest(body); err == nil && ValidatePolicyInitializationRequest(request) != nil {
 			t.Fatal("invalid initialization request escaped strict parsing")

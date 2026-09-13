@@ -59,11 +59,19 @@ func (browser *ProviderBrowserStore) ListProviderChangePolicyProposals(ctx conte
 		if _, _, err := browser.authorizeCurrent(scoped, tx, session, nil, at); err != nil {
 			return err
 		}
+		current, err := loadCurrentBrowserChangePolicy(scoped, tx, browser.organizationID, plane, at)
+		if err != nil {
+			return err
+		}
 		rows, err := tx.QueryContext(scoped, providerPolicyProposalSelect+`
-			WHERE p.organization_id=$1 AND p.access_plane=$2 AND p.created_at<=$3 AND p.expires_at>$3
-			  AND NOT EXISTS (SELECT 1 FROM web_provider_change_policy_apply_receipts r
-			    WHERE r.organization_id=p.organization_id AND r.proposal_id=p.proposal_id)
-			ORDER BY p.created_at,p.proposal_id LIMIT 64`, browser.organizationID, plane, at)
+				WHERE p.organization_id=$1 AND p.access_plane=$2 AND p.created_at<=$3 AND p.expires_at>$3
+				  AND p.current_policy_version=$4 AND p.current_policy_digest=$5
+				  AND NOT EXISTS (SELECT 1 FROM web_provider_change_policy_apply_receipts r
+				    WHERE r.organization_id=p.organization_id AND r.proposal_id=p.proposal_id)
+				  AND NOT EXISTS (SELECT 1 FROM web_provider_change_policy_proposal_withdrawals w
+				    WHERE w.organization_id=p.organization_id AND w.proposal_id=p.proposal_id)
+				ORDER BY p.created_at,p.proposal_id LIMIT 64`, browser.organizationID, plane, at,
+			current.Version, current.Digest)
 		if err != nil {
 			return err
 		}
@@ -81,6 +89,61 @@ func (browser *ProviderBrowserStore) ListProviderChangePolicyProposals(ctx conte
 		return nil, providerBrowserError(err)
 	}
 	return proposals, nil
+}
+
+func (browser *ProviderBrowserStore) ListProviderChangePolicyProposalHistory(ctx context.Context,
+	session webaccess.OpaqueValue, plane identityprofile.AccessPlane, at time.Time) ([]providermanagement.PolicyProposalView, error) {
+	if browser == nil || (plane != identityprofile.PlaneAdministration && plane != identityprofile.PlaneUser) ||
+		!providerBrowserTime(at) {
+		return nil, providermanagement.ErrInvalidContract
+	}
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	history := []providermanagement.PolicyProposalView{}
+	err := browser.store.withTenantTx(ctx, browser.organizationID, sql.LevelRepeatableRead, func(tx *sql.Tx) error {
+		scoped := context.WithValue(ctx, providerBrowserTxKey{}, &providerBrowserTx{browser.store, browser.organizationID, tx})
+		if _, _, err := browser.authorizeCurrent(scoped, tx, session, nil, at); err != nil {
+			return err
+		}
+		current, err := loadCurrentBrowserChangePolicy(scoped, tx, browser.organizationID, plane, at)
+		if err != nil {
+			return err
+		}
+		rows, err := tx.QueryContext(scoped, `SELECT `+providerPolicyProposalColumns+`,
+			EXISTS(SELECT 1 FROM web_provider_change_policy_apply_receipts r
+			  WHERE r.organization_id=p.organization_id AND r.proposal_id=p.proposal_id),
+			EXISTS(SELECT 1 FROM web_provider_change_policy_proposal_withdrawals w
+			  WHERE w.organization_id=p.organization_id AND w.proposal_id=p.proposal_id),
+			EXISTS(SELECT 1 FROM web_provider_change_approvals a
+			  WHERE a.organization_id=p.organization_id AND a.proposal_id=p.proposal_id
+			    AND a.approved_at<=$3 AND a.expires_at>$3)
+			FROM web_provider_change_policy_proposals p
+			WHERE p.organization_id=$1 AND p.access_plane=$2 AND p.created_at<=$3
+			ORDER BY p.created_at DESC,p.proposal_id DESC LIMIT 64`, browser.organizationID, plane, at)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var proposal providermanagement.PolicyProposal
+			var applied, withdrawn, approved bool
+			destinations := append(providerPolicyProposalScanDestinations(&proposal), &applied, &withdrawn, &approved)
+			if err := rows.Scan(destinations...); err != nil || finishProviderPolicyProposal(&proposal) != nil {
+				return providermanagement.ErrForbidden
+			}
+			status := providerPolicyProposalStatus(proposal, current, applied, withdrawn, approved, at)
+			view := providermanagement.PolicyProposalView{Proposal: proposal, Status: status}
+			if providermanagement.ValidatePolicyProposalView(view) != nil {
+				return providermanagement.ErrForbidden
+			}
+			history = append(history, view)
+		}
+		return rows.Err()
+	})
+	if err != nil {
+		return nil, providerBrowserError(err)
+	}
+	return history, nil
 }
 
 func (browser *ProviderBrowserStore) ProposeProviderChangePolicy(ctx context.Context, session, csrf webaccess.OpaqueValue,
@@ -118,16 +181,6 @@ func (browser *ProviderBrowserStore) ProposeProviderChangePolicy(ctx context.Con
 		if !errors.Is(existingErr, sql.ErrNoRows) {
 			return existingErr
 		}
-		var active int
-		if err := tx.QueryRowContext(scoped, `SELECT count(*) FROM web_provider_change_policy_proposals p
-			WHERE p.organization_id=$1 AND p.expires_at>$2 AND NOT EXISTS (
-			SELECT 1 FROM web_provider_change_policy_apply_receipts r WHERE r.organization_id=p.organization_id AND r.proposal_id=p.proposal_id)`,
-			browser.organizationID, at).Scan(&active); err != nil {
-			return err
-		}
-		if active >= maximumActiveProviderPolicyProposals {
-			return providermanagement.ErrUnavailable
-		}
 		current, err := browser.governance.CurrentChangePolicy(scoped, record.DefensiveCopy(), authority, request.Plane, at)
 		if err != nil {
 			return providermanagement.ErrForbidden
@@ -135,6 +188,29 @@ func (browser *ProviderBrowserStore) ProposeProviderChangePolicy(ctx context.Con
 		proposal, err = providermanagement.BuildPolicyProposal(request, current, authority.Principal.Subject, at)
 		if err != nil {
 			return err
+		}
+		equivalent, equivalentErr := loadEquivalentActiveProviderPolicyProposal(scoped, tx, browser.organizationID,
+			authority.Principal.Subject, proposal.CurrentPolicy.Digest, proposal.ProposedPolicy.Digest, at)
+		if equivalentErr == nil {
+			equivalent.Replayed = true
+			proposal = equivalent
+			return nil
+		}
+		if !errors.Is(equivalentErr, sql.ErrNoRows) {
+			return equivalentErr
+		}
+		var active int
+		if err := tx.QueryRowContext(scoped, `SELECT count(*) FROM web_provider_change_policy_proposals p
+			WHERE p.organization_id=$1 AND p.current_policy_version=$2 AND p.current_policy_digest=$3
+			  AND p.expires_at>$4 AND NOT EXISTS (SELECT 1 FROM web_provider_change_policy_apply_receipts r
+			    WHERE r.organization_id=p.organization_id AND r.proposal_id=p.proposal_id)
+			  AND NOT EXISTS (SELECT 1 FROM web_provider_change_policy_proposal_withdrawals w
+			    WHERE w.organization_id=p.organization_id AND w.proposal_id=p.proposal_id)`, browser.organizationID,
+			current.Version, current.Digest, at).Scan(&active); err != nil {
+			return err
+		}
+		if active >= maximumActiveProviderPolicyProposals {
+			return providermanagement.ErrUnavailable
 		}
 		_, err = tx.ExecContext(scoped, `INSERT INTO web_provider_change_policy_proposals(
 			organization_id,proposal_id,schema_version,access_plane,actor_subject,
@@ -184,6 +260,10 @@ func (browser *ProviderBrowserStore) ApproveProviderChangePolicy(ctx context.Con
 		if err != nil || !proposal.ExpiresAt.After(at) || proposal.ActorSubject == authority.Principal.Subject ||
 			proposal.CurrentPolicy.Version != request.ExpectedPolicyVersion || proposal.CurrentPolicy.Digest != request.ExpectedPolicyDigest ||
 			proposal.CommandDigest != request.ExpectedCommandDigest {
+			return providermanagement.ErrConflict
+		}
+		closed, err := providerPolicyProposalClosed(scoped, tx, browser.organizationID, proposal.ProposalID)
+		if err != nil || closed {
 			return providermanagement.ErrConflict
 		}
 		current, err := browser.governance.CurrentChangePolicy(scoped, record.DefensiveCopy(), authority,
@@ -272,6 +352,11 @@ func (browser *ProviderBrowserStore) ApplyProviderChangePolicy(ctx context.Conte
 			proposal.CommandDigest != request.ExpectedCommandDigest {
 			return providermanagement.ErrConflict
 		}
+		var withdrawn bool
+		if err := tx.QueryRowContext(scoped, `SELECT EXISTS(SELECT 1 FROM web_provider_change_policy_proposal_withdrawals
+			WHERE organization_id=$1 AND proposal_id=$2)`, browser.organizationID, proposal.ProposalID).Scan(&withdrawn); err != nil || withdrawn {
+			return providermanagement.ErrConflict
+		}
 		current, err := loadCurrentBrowserChangePolicy(scoped, tx, browser.organizationID, proposal.CurrentPolicy.Plane, at)
 		if err != nil || current.Version != proposal.CurrentPolicy.Version || current.Digest != proposal.CurrentPolicy.Digest {
 			return providermanagement.ErrConflict
@@ -318,6 +403,71 @@ func (browser *ProviderBrowserStore) ApplyProviderChangePolicy(ctx context.Conte
 	})
 	if err != nil {
 		return providermanagement.PolicyApplyResult{}, providerBrowserError(err)
+	}
+	return result, nil
+}
+
+func (browser *ProviderBrowserStore) WithdrawProviderChangePolicyProposal(ctx context.Context, session,
+	csrf webaccess.OpaqueValue, request providermanagement.PolicyWithdrawalRequest,
+	at time.Time) (providermanagement.PolicyWithdrawalResult, error) {
+	if browser == nil || providermanagement.ValidatePolicyWithdrawalRequest(request) != nil || !providerBrowserTime(at) {
+		return providermanagement.PolicyWithdrawalResult{}, providermanagement.ErrInvalidContract
+	}
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	var result providermanagement.PolicyWithdrawalResult
+	err := browser.store.withTenantTx(ctx, browser.organizationID, sql.LevelSerializable, func(tx *sql.Tx) error {
+		scoped := context.WithValue(ctx, providerBrowserTxKey{}, &providerBrowserTx{browser.store, browser.organizationID, tx})
+		_, authority, err := browser.authorizeCurrent(scoped, tx, session, &csrf, at)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(scoped, `SELECT pg_advisory_xact_lock(hashtextextended($1,77001))`, browser.organizationID); err != nil {
+			return err
+		}
+		existing, existingErr := loadProviderPolicyWithdrawal(scoped, tx, browser.organizationID, request.RequestID)
+		if existingErr == nil {
+			proposal, err := loadProviderPolicyProposal(scoped, tx, browser.organizationID, request.ProposalID)
+			if err != nil || existing.ProposalID != request.ProposalID || existing.ActorSubject != authority.Principal.Subject ||
+				proposal.ActorSubject != authority.Principal.Subject || proposal.CurrentPolicy.Version != request.ExpectedPolicyVersion ||
+				proposal.CurrentPolicy.Digest != request.ExpectedPolicyDigest || proposal.CommandDigest != request.ExpectedCommandDigest {
+				return providermanagement.ErrConflict
+			}
+			existing.Replayed = true
+			result = existing
+			return nil
+		}
+		if !errors.Is(existingErr, sql.ErrNoRows) {
+			return existingErr
+		}
+		proposal, err := loadProviderPolicyProposal(scoped, tx, browser.organizationID, request.ProposalID)
+		if err != nil || proposal.ActorSubject != authority.Principal.Subject || !proposal.ExpiresAt.After(at) ||
+			proposal.CurrentPolicy.Version != request.ExpectedPolicyVersion || proposal.CurrentPolicy.Digest != request.ExpectedPolicyDigest ||
+			proposal.CommandDigest != request.ExpectedCommandDigest {
+			return providermanagement.ErrConflict
+		}
+		closed, err := providerPolicyProposalClosed(scoped, tx, browser.organizationID, proposal.ProposalID)
+		if err != nil || closed {
+			return providermanagement.ErrConflict
+		}
+		result = providermanagement.PolicyWithdrawalResult{SchemaVersion: providermanagement.PolicyAuthoringSchemaVersion,
+			OrganizationID: browser.organizationID, RequestID: request.RequestID, ProposalID: proposal.ProposalID,
+			ActorSubject: authority.Principal.Subject, WithdrawnAt: at}
+		_, err = tx.ExecContext(scoped, `INSERT INTO web_provider_change_policy_proposal_withdrawals(
+			organization_id,request_id,schema_version,proposal_id,access_plane,actor_subject,command_digest,
+			current_policy_digest,withdrawn_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`, browser.organizationID,
+			request.RequestID, result.SchemaVersion, proposal.ProposalID, proposal.CurrentPolicy.Plane,
+			result.ActorSubject, proposal.CommandDigest, proposal.CurrentPolicy.Digest, at)
+		if err != nil {
+			return err
+		}
+		return insertAudit(scoped, tx, browser.organizationID, "user", authority.Principal.Subject,
+			"identity_provider.change_policy_proposal_withdrawn", "identity_provider_change_policy_proposal",
+			proposal.ProposalID, map[string]any{"request_id": request.RequestID,
+				"command_digest": proposal.CommandDigest, "current_policy_digest": proposal.CurrentPolicy.Digest})
+	})
+	if err != nil {
+		return providermanagement.PolicyWithdrawalResult{}, providerBrowserError(err)
 	}
 	return result, nil
 }
@@ -413,39 +563,105 @@ func (browser *ProviderBrowserStore) InitializeProviderChangePolicies(ctx contex
 	return result, nil
 }
 
-const providerPolicyProposalSelect = `SELECT p.schema_version,p.organization_id,p.proposal_id,p.actor_subject,
+const providerPolicyProposalColumns = `p.schema_version,p.organization_id,p.proposal_id,p.actor_subject,
 	p.access_plane,p.current_policy_version,p.current_minimum_strength,p.current_maximum_authentication_age_seconds,
 	p.current_require_approval,p.current_policy_digest,p.proposed_policy_version,p.proposed_minimum_strength,
 	p.proposed_maximum_authentication_age_seconds,p.proposed_require_approval,p.proposed_policy_digest,
-	p.command_digest,p.impact,p.created_at,p.expires_at FROM web_provider_change_policy_proposals p `
+	p.command_digest,p.impact,p.created_at,p.expires_at`
+
+const providerPolicyProposalSelect = `SELECT ` + providerPolicyProposalColumns + ` FROM web_provider_change_policy_proposals p `
 
 type sqlScanner interface{ Scan(...any) error }
 
 func scanProviderPolicyProposal(row sqlScanner) (providermanagement.PolicyProposal, error) {
 	var proposal providermanagement.PolicyProposal
+	if err := row.Scan(providerPolicyProposalScanDestinations(&proposal)...); err != nil {
+		return providermanagement.PolicyProposal{}, err
+	}
+	if err := finishProviderPolicyProposal(&proposal); err != nil {
+		return providermanagement.PolicyProposal{}, err
+	}
+	return proposal, nil
+}
+
+func providerPolicyProposalScanDestinations(proposal *providermanagement.PolicyProposal) []any {
 	proposal.CurrentPolicy.SchemaVersion = providermanagement.SchemaVersion
 	proposal.ProposedPolicy.SchemaVersion = providermanagement.SchemaVersion
-	err := row.Scan(&proposal.SchemaVersion, &proposal.OrganizationID, &proposal.ProposalID, &proposal.ActorSubject,
+	return []any{&proposal.SchemaVersion, &proposal.OrganizationID, &proposal.ProposalID, &proposal.ActorSubject,
 		&proposal.CurrentPolicy.Plane, &proposal.CurrentPolicy.Version, &proposal.CurrentPolicy.MinimumStrength,
 		&proposal.CurrentPolicy.MaximumAuthenticationAgeSeconds, &proposal.CurrentPolicy.RequireApproval,
 		&proposal.CurrentPolicy.Digest, &proposal.ProposedPolicy.Version, &proposal.ProposedPolicy.MinimumStrength,
 		&proposal.ProposedPolicy.MaximumAuthenticationAgeSeconds, &proposal.ProposedPolicy.RequireApproval,
-		&proposal.ProposedPolicy.Digest, &proposal.CommandDigest, &proposal.Impact, &proposal.CreatedAt, &proposal.ExpiresAt)
-	if err != nil {
-		return providermanagement.PolicyProposal{}, err
-	}
+		&proposal.ProposedPolicy.Digest, &proposal.CommandDigest, &proposal.Impact, &proposal.CreatedAt, &proposal.ExpiresAt}
+}
+
+func finishProviderPolicyProposal(proposal *providermanagement.PolicyProposal) error {
 	proposal.CurrentPolicy.OrganizationID, proposal.ProposedPolicy.OrganizationID = proposal.OrganizationID, proposal.OrganizationID
 	proposal.ProposedPolicy.Plane = proposal.CurrentPolicy.Plane
 	proposal.CreatedAt, proposal.ExpiresAt = proposal.CreatedAt.UTC(), proposal.ExpiresAt.UTC()
-	if providermanagement.ValidatePolicyProposal(proposal) != nil {
-		return providermanagement.PolicyProposal{}, providermanagement.ErrForbidden
+	if providermanagement.ValidatePolicyProposal(*proposal) != nil {
+		return providermanagement.ErrForbidden
 	}
-	return proposal, nil
+	return nil
 }
 
 func loadProviderPolicyProposal(ctx context.Context, tx *sql.Tx, organizationID, proposalID string) (providermanagement.PolicyProposal, error) {
 	query := providerPolicyProposalSelect + ` WHERE p.organization_id=$1 AND p.proposal_id=$2`
 	return scanProviderPolicyProposal(tx.QueryRowContext(ctx, query, organizationID, proposalID))
+}
+
+func loadEquivalentActiveProviderPolicyProposal(ctx context.Context, tx *sql.Tx, organizationID, actorSubject,
+	currentPolicyDigest, proposedPolicyDigest string, at time.Time) (providermanagement.PolicyProposal, error) {
+	return scanProviderPolicyProposal(tx.QueryRowContext(ctx, providerPolicyProposalSelect+`
+		WHERE p.organization_id=$1 AND p.actor_subject=$2 AND p.current_policy_digest=$3
+		  AND p.proposed_policy_digest=$4 AND p.expires_at>$5
+		  AND NOT EXISTS (SELECT 1 FROM web_provider_change_policy_apply_receipts r
+		    WHERE r.organization_id=p.organization_id AND r.proposal_id=p.proposal_id)
+		  AND NOT EXISTS (SELECT 1 FROM web_provider_change_policy_proposal_withdrawals w
+		    WHERE w.organization_id=p.organization_id AND w.proposal_id=p.proposal_id)
+		ORDER BY p.created_at,p.proposal_id LIMIT 1`, organizationID, actorSubject, currentPolicyDigest,
+		proposedPolicyDigest, at))
+}
+
+func providerPolicyProposalClosed(ctx context.Context, tx *sql.Tx, organizationID, proposalID string) (bool, error) {
+	var closed bool
+	err := tx.QueryRowContext(ctx, `SELECT EXISTS(
+		SELECT 1 FROM web_provider_change_policy_apply_receipts WHERE organization_id=$1 AND proposal_id=$2
+		UNION ALL SELECT 1 FROM web_provider_change_policy_proposal_withdrawals WHERE organization_id=$1 AND proposal_id=$2
+	)`, organizationID, proposalID).Scan(&closed)
+	return closed, err
+}
+
+func providerPolicyProposalStatus(proposal providermanagement.PolicyProposal, current providermanagement.BrowserChangePolicy,
+	applied, withdrawn, approved bool, at time.Time) providermanagement.PolicyProposalStatus {
+	switch {
+	case applied:
+		return providermanagement.PolicyProposalApplied
+	case withdrawn:
+		return providermanagement.PolicyProposalWithdrawn
+	case !proposal.ExpiresAt.After(at):
+		return providermanagement.PolicyProposalExpired
+	case proposal.CurrentPolicy.Version != current.Version || proposal.CurrentPolicy.Digest != current.Digest:
+		return providermanagement.PolicyProposalSuperseded
+	case (current.RequireApproval || proposal.ProposedPolicy.RequireApproval && !current.RequireApproval) && !approved:
+		return providermanagement.PolicyProposalAwaitingApproval
+	default:
+		return providermanagement.PolicyProposalReadyToActivate
+	}
+}
+
+func loadProviderPolicyWithdrawal(ctx context.Context, tx *sql.Tx, organizationID,
+	requestID string) (providermanagement.PolicyWithdrawalResult, error) {
+	var result providermanagement.PolicyWithdrawalResult
+	err := tx.QueryRowContext(ctx, `SELECT schema_version,organization_id,request_id,proposal_id,actor_subject,withdrawn_at
+		FROM web_provider_change_policy_proposal_withdrawals WHERE organization_id=$1 AND request_id=$2`,
+		organizationID, requestID).Scan(&result.SchemaVersion, &result.OrganizationID, &result.RequestID,
+		&result.ProposalID, &result.ActorSubject, &result.WithdrawnAt)
+	result.WithdrawnAt = result.WithdrawnAt.UTC()
+	if err == nil && providermanagement.ValidatePolicyWithdrawalResult(result) != nil {
+		return providermanagement.PolicyWithdrawalResult{}, providermanagement.ErrForbidden
+	}
+	return result, err
 }
 
 func loadProviderPolicyApprovalByID(ctx context.Context, tx *sql.Tx, organizationID,

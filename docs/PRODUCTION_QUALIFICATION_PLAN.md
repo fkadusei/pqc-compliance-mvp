@@ -1,6 +1,6 @@
 # PQCScan production qualification plan
 
-Provider-policy qualification must exercise migrations 075-078 on an approved upgrade clone; exact existing-tenant initialization; current-policy versus proposed-policy authority; proposed assurance/freshness lockout prevention; safe two-administrator opt-in; self/wrong/stale/expired approval denial; concurrent proposal/apply replay; private/public listener exclusion; audit/receipt correlation; retention; and recovery with the exact deployed identity/custody sources. Local PostgreSQL/Chrome evidence is not production qualification.
+Provider-policy qualification must exercise migrations 075-079 on an approved upgrade clone; exact existing-tenant initialization; current-policy versus proposed-policy authority; proposed assurance/freshness lockout prevention; safe two-administrator opt-in; self/wrong/stale/expired approval denial; equivalent proposal suppression; withdrawal versus activation races; six-state history; private/public listener exclusion; audit/receipt correlation; retention; and recovery with exact deployed identity/custody sources. Local PostgreSQL/Chrome evidence is not production qualification.
 
 ## Purpose and status
 

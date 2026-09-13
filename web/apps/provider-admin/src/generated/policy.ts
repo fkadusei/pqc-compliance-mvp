@@ -36,6 +36,22 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/admin/api/identity-provider-change-policy/proposal-history": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get: operations["listProviderChangePolicyProposalHistory"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/admin/api/identity-provider-change-policy/approve": {
         readonly parameters: {
             readonly query?: never;
@@ -62,6 +78,22 @@ export interface paths {
         readonly get?: never;
         readonly put?: never;
         readonly post: operations["applyProviderChangePolicy"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/admin/api/identity-provider-change-policy/withdraw": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        readonly post: operations["withdrawProviderChangePolicyProposal"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -138,6 +170,17 @@ export interface components {
             readonly schema_version: "1.0.0";
             readonly proposals: readonly components["schemas"]["Proposal"][];
         };
+        /** @enum {string} */
+        readonly ProposalStatus: "AWAITING_APPROVAL" | "READY_TO_ACTIVATE" | "APPLIED" | "WITHDRAWN" | "SUPERSEDED" | "EXPIRED";
+        readonly ProposalView: {
+            readonly proposal: components["schemas"]["Proposal"];
+            readonly status: components["schemas"]["ProposalStatus"];
+        };
+        readonly ProposalHistory: {
+            /** @constant */
+            readonly schema_version: "1.0.0";
+            readonly history: readonly components["schemas"]["ProposalView"][];
+        };
         readonly ActionRequest: {
             /** @constant */
             readonly schema_version: "1.0.0";
@@ -146,6 +189,18 @@ export interface components {
             readonly expected_policy_version: number;
             readonly expected_policy_digest: components["schemas"]["Digest"];
             readonly expected_command_digest: components["schemas"]["Digest"];
+        };
+        readonly WithdrawalRequest: components["schemas"]["ActionRequest"];
+        readonly WithdrawalResult: {
+            /** @constant */
+            readonly schema_version: "1.0.0";
+            readonly organization_id: components["schemas"]["Identifier"];
+            readonly request_id: components["schemas"]["Identifier"];
+            readonly proposal_id: components["schemas"]["Identifier"];
+            readonly actor_subject: string;
+            /** Format: date-time */
+            readonly withdrawn_at: string;
+            readonly replayed: boolean;
         };
         readonly ApprovalResult: {
             /** @constant */
@@ -291,6 +346,31 @@ export interface operations {
             readonly 503: components["responses"]["ClosedError"];
         };
     };
+    readonly listProviderChangePolicyProposalHistory: {
+        readonly parameters: {
+            readonly query: {
+                readonly plane: components["parameters"]["Plane"];
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Bounded newest-first proposal lifecycle history */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ProposalHistory"];
+                };
+            };
+            readonly 401: components["responses"]["ClosedError"];
+            readonly 403: components["responses"]["ClosedError"];
+            readonly 503: components["responses"]["ClosedError"];
+        };
+    };
     readonly approveProviderChangePolicy: {
         readonly parameters: {
             readonly query?: never;
@@ -344,6 +424,37 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["ApplyResult"];
+                };
+            };
+            readonly 400: components["responses"]["ClosedError"];
+            readonly 401: components["responses"]["ClosedError"];
+            readonly 403: components["responses"]["ClosedError"];
+            readonly 409: components["responses"]["ClosedError"];
+            readonly 503: components["responses"]["ClosedError"];
+        };
+    };
+    readonly withdrawProviderChangePolicyProposal: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                readonly "X-CSRF-Token": components["parameters"]["CSRF"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                readonly "application/json": components["schemas"]["WithdrawalRequest"];
+            };
+        };
+        readonly responses: {
+            /** @description Immutable withdrawal receipt */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["WithdrawalResult"];
                 };
             };
             readonly 400: components["responses"]["ClosedError"];

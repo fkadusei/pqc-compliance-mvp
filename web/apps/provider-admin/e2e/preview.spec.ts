@@ -13,6 +13,16 @@ test("private preview is explicit, accessible, inert and responsive", async ({ p
   await expect(page.getByRole("link", { name: /identity.example/ })).toHaveCount(0);
   await expect(page.getByText("Production provider connectivity remains separate")).toBeVisible();
   await expect(page.getByRole("region", { name: "Provider change policy" })).toContainText("Minimum authentication AAL1");
+  await expect(page.getByRole("button", { name: "Reset to baseline" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: /Delete policy/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "Edit policy" }).click();
+  await page.getByLabel("Maximum authentication age (minutes)").fill("10");
+  await page.getByRole("button", { name: "Review policy change" }).click();
+  await expect(page.getByText(/Active proposals/)).toContainText("1");
+  await page.getByRole("button", { name: "Withdraw proposal" }).click();
+  await expect(page.getByText(/Active proposals/)).toContainText("0");
+  await page.getByText(/Proposal history \(1\)/).click();
+  await expect(page.getByText("WITHDRAWN", { exact: true })).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await page.screenshot({ path: info.outputPath("provider-admin-desktop.png"), fullPage: true });
   await page.getByRole("button", { name: "Add provider candidate" }).click();

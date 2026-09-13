@@ -17,7 +17,7 @@ Use the existing disposable fixture account:
 - Username: `admin.104982`
 - Password: `managed user primary administrator password 2026`
 
-The automated warm-up changes the **User dashboard** provider-change policy from version 1/15 minutes to version 2/10 minutes through the real private UI/API. In manual mode, inspect **Authentication change policy**, change the maximum age to another value, select **Review policy change**, inspect its tightening/relaxing/mixed impact and choose **Apply proposal**. The active policy authorizes the change; the proposed settings cannot authorize themselves.
+The automated warm-up changes the **User dashboard** provider-change policy from version 1/15 minutes to version 2/10 minutes through the real private UI/API. In manual mode, inspect **Authentication change policy**, choose **Edit policy**, change the maximum age, select **Review policy change**, inspect its impact and choose **Activate policy version**. You can instead **Withdraw proposal**; it leaves an immutable history entry and cannot later activate. **Reset to baseline** creates another reviewed version rather than deleting policy. The active policy authorizes the change; the proposed settings cannot authorize themselves.
 
 To inspect optional independent approval, propose a policy that checks **Require a different current administrator**. Open a separate private/incognito browser session and sign in with the second disposable fixture account `admin.205781` / `managed user recovery administrator password 2026`. Select the same access plane and approve the pending proposal, then return to the proposing session and apply it within five minutes. These are public disposable fixture credentials only; never use real passwords in this lab.
 

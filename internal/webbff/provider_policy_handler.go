@@ -15,8 +15,10 @@ import (
 const (
 	providerPolicyPath           = "/admin/api/identity-provider-change-policy"
 	providerPolicyProposalsPath  = providerPolicyPath + "/proposals"
+	providerPolicyHistoryPath    = providerPolicyPath + "/proposal-history"
 	providerPolicyApprovePath    = providerPolicyPath + "/approve"
 	providerPolicyApplyPath      = providerPolicyPath + "/apply"
+	providerPolicyWithdrawPath   = providerPolicyPath + "/withdraw"
 	providerPolicyInitializePath = providerPolicyPath + "/initialize"
 )
 
@@ -24,9 +26,11 @@ type ProviderPolicyWorkflow interface {
 	ProviderOrganizationID() string
 	ReadProviderChangePolicy(context.Context, webaccess.OpaqueValue, identityprofile.AccessPlane, time.Time) (providermanagement.BrowserChangePolicy, error)
 	ListProviderChangePolicyProposals(context.Context, webaccess.OpaqueValue, identityprofile.AccessPlane, time.Time) ([]providermanagement.PolicyProposal, error)
+	ListProviderChangePolicyProposalHistory(context.Context, webaccess.OpaqueValue, identityprofile.AccessPlane, time.Time) ([]providermanagement.PolicyProposalView, error)
 	ProposeProviderChangePolicy(context.Context, webaccess.OpaqueValue, webaccess.OpaqueValue, providermanagement.PolicyProposalRequest, time.Time) (providermanagement.PolicyProposal, error)
 	ApproveProviderChangePolicy(context.Context, webaccess.OpaqueValue, webaccess.OpaqueValue, providermanagement.PolicyApprovalRequest, time.Time) (providermanagement.PolicyApprovalResult, error)
 	ApplyProviderChangePolicy(context.Context, webaccess.OpaqueValue, webaccess.OpaqueValue, providermanagement.PolicyApplyRequest, time.Time) (providermanagement.PolicyApplyResult, error)
+	WithdrawProviderChangePolicyProposal(context.Context, webaccess.OpaqueValue, webaccess.OpaqueValue, providermanagement.PolicyWithdrawalRequest, time.Time) (providermanagement.PolicyWithdrawalResult, error)
 	InitializeProviderChangePolicies(context.Context, webaccess.OpaqueValue, webaccess.OpaqueValue, providermanagement.PolicyInitializationRequest, time.Time) (providermanagement.PolicyInitializationResult, error)
 }
 
@@ -56,8 +60,8 @@ func NewPrivateProviderPolicyMux(handler *ProviderPolicyHandler) (*http.ServeMux
 		return nil, webaccess.ErrInvalidContract
 	}
 	mux := http.NewServeMux()
-	for _, route := range []string{providerPolicyPath, providerPolicyProposalsPath, providerPolicyApprovePath,
-		providerPolicyApplyPath, providerPolicyInitializePath} {
+	for _, route := range []string{providerPolicyPath, providerPolicyProposalsPath, providerPolicyHistoryPath,
+		providerPolicyApprovePath, providerPolicyApplyPath, providerPolicyWithdrawPath, providerPolicyInitializePath} {
 		mux.Handle(route, handler)
 	}
 	return mux, nil
@@ -161,6 +165,23 @@ func (handler *ProviderPolicyHandler) ServeHTTP(writer http.ResponseWriter, requ
 			return
 		}
 		writeProviderJSON(writer, http.StatusOK, result)
+	case providerPolicyWithdrawPath:
+		value, err := providermanagement.ParsePolicyWithdrawalRequest(body)
+		if err != nil {
+			writeError(writer, http.StatusBadRequest, "invalid_request")
+			return
+		}
+		result, err := handler.workflow.WithdrawProviderChangePolicyProposal(ctx, session, *csrf, value, at)
+		if err != nil {
+			providerMutationError(writer, err)
+			return
+		}
+		if providermanagement.ValidatePolicyWithdrawalResult(result) != nil ||
+			result.OrganizationID != handler.boundary.config.OrganizationID {
+			writeError(writer, http.StatusServiceUnavailable, "provider_management_unavailable")
+			return
+		}
+		writeProviderJSON(writer, http.StatusOK, result)
 	case providerPolicyInitializePath:
 		value, err := providermanagement.ParsePolicyInitializationRequest(body)
 		if err != nil {
@@ -257,6 +278,27 @@ func (handler *ProviderPolicyHandler) policyRead(ctx context.Context, writer htt
 			SchemaVersion string                              `json:"schema_version"`
 			Proposals     []providermanagement.PolicyProposal `json:"proposals"`
 		}{providermanagement.PolicyAuthoringSchemaVersion, proposals})
+	case providerPolicyHistoryPath:
+		history, err := handler.workflow.ListProviderChangePolicyProposalHistory(ctx, session, plane, at)
+		if err != nil || len(history) > maximumProviderPolicyProposals {
+			providerMutationError(writer, err)
+			return
+		}
+		for index, view := range history {
+			if providermanagement.ValidatePolicyProposalView(view) != nil ||
+				view.Proposal.OrganizationID != handler.boundary.config.OrganizationID ||
+				view.Proposal.CurrentPolicy.Plane != plane ||
+				(index > 0 && (history[index-1].Proposal.CreatedAt.Before(view.Proposal.CreatedAt) ||
+					(history[index-1].Proposal.CreatedAt == view.Proposal.CreatedAt &&
+						history[index-1].Proposal.ProposalID <= view.Proposal.ProposalID))) {
+				writeError(writer, http.StatusServiceUnavailable, "provider_management_unavailable")
+				return
+			}
+		}
+		writeProviderJSON(writer, http.StatusOK, struct {
+			SchemaVersion string                                  `json:"schema_version"`
+			History       []providermanagement.PolicyProposalView `json:"history"`
+		}{providermanagement.PolicyAuthoringSchemaVersion, history})
 	default:
 		writeError(writer, http.StatusNotFound, "not_found")
 	}

@@ -1,6 +1,6 @@
 # Current project status
 
-**Provider mutation status:** B3D2/B3D3 workflow/UI are locally exercised. B4C1/C2 add production source separation and managed-local grant/custody. C3A/C3B now persist and safely author explicit two-plane provider-change policy through private UI/API with optional exact independent approval. External IdP/custody and provider-test implementations, listeners and live qualification remain open. See [implementation review](PROVIDER_MUTATION_REVIEW.md).
+**Provider mutation status:** B3D2/B3D3 workflow/UI are locally exercised. B4C1/C2 add production source separation and managed-local grant/custody. C3A-C3C persist, safely author and present a non-destructive six-state provider-policy proposal lifecycle through private UI/API. External IdP/custody and provider-test implementations, listeners and live qualification remain open. See [implementation review](PROVIDER_MUTATION_REVIEW.md).
 
 **As of:** 2026-09-12
 
@@ -9,12 +9,14 @@
 **B3D2 persistence:** ADR 0172 repairs migration-065 upgrades; ADR 0173 and migrations 066/067 add forced-RLS confirmations and bounded immutable result receipts. Confirmation consumption and domain mutation commit together. A revoked session cannot retrieve a browser receipt.
 **Source version:** `0.100.0`
 **Implementation baseline:** deterministic scanning/policy, enforced cryptographic-use inventory and source gate, authenticated discovery lifecycle, governed webhook-secret activation/revocation plus concrete Vault KV v2 custody, imported-key AWS KMS GitHub App signer contract, signed image admission, exact enrollment projection, normal mTLS traffic, live CSI renewal, locally qualified API/broker client-certificate revocation, API/PostgreSQL outage recovery, collector-broker process recovery, two-replica rolling identity replacement, and authorized evaluation signer recovery
-**Current development edge:** `PQC-043C2B4C3B` is built/local: private administrators can create immutable impact proposals, independently approve when required and apply append-only provider-change policy under current-policy authority (ADR 0195)
+**Current development edge:** `PQC-043C2B4C3C` is built/local: exact-current action, duplicate suppression, append-only withdrawal, six-state history and explicit edit/reset/activate UX refine provider policy without delete authority (ADR 0196)
 **Immediate next slice:** `PQC-043C2B4C4` — add production provider-test resolver and ceremony adapters behind the admitted source contract
 
 This file is the canonical plain-language status summary. See [Project charter](PROJECT_CHARTER.md), [Current Architecture V140](CURRENT_ARCHITECTURE_V140.html), [Manual Production Recovery](MANUAL_PRODUCTION_RECOVERY.md), [Production Identity and Privileged Access](PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md), [Administration Architecture](ADMINISTRATION_ARCHITECTURE.md), [Administration UX Task Catalog](ADMIN_UX_TASK_CATALOG.md), [Local Identity Operations](LOCAL_IDENTITY_OPERATIONS.md), [Detailed Frontend Architecture](PQCSCAN_FRONTEND_ARCHITECTURE.html), [Cryptographic agility](CRYPTO_AGILITY.md), and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html). V3 through V139 remain historical snapshots.
 
 ## Built and tested
+
+- ADR 0196 and migration 079 refine provider-policy proposal lifecycle without destructive mutation. Active results now require exact current version/digest and exclude applied/withdrawn records; same-actor equivalent proposals reuse the existing record. Actor-only withdrawal appends a forced-RLS composite-bound receipt/audit and blocks approval/apply. Newest-first history derives six closed statuses and is capped at 64. The UI exposes Edit policy, Reset to baseline, Activate policy version, Withdraw proposal and collapsed history while explicitly explaining why policy versions cannot be deleted. Retention remains C5.
 
 - ADR 0195 and migrations 077-078 add guarded provider change-policy authoring. Strict private UI/API reads current policy and active proposals, creates an exact 15-minute deterministic impact proposal and applies it only under the unchanged current policy. Current or safe opt-in policy may require one different administrator's exact five-minute approval; grant/custody are independently revalidated. Proposed strength/freshness must already be satisfied by the applying session, preventing immediate self-lockout. Append-only forced-RLS proposal/apply/initialization records, composite foreign keys, audit triggers and tenant advisory locks close partial writes, substitution and concurrent stale apply without granting table update. Existing tenants can initialize only missing exact baselines. Disposable PostgreSQL, unit/frontend and real Chrome/private TLS flow pass. This is authentication governance only and cannot set cryptographic posture.
 
@@ -207,7 +209,7 @@ Numbered `CURRENT_ARCHITECTURE_V*.html` snapshots are frozen at the user's reque
 
 ## Active architecture gap
 
-Continuous discovery and the evaluation OIDC/BFF dashboard remain locally qualified. Provider lifecycle/UI, runtime admission/status, source separation, managed-local grant/custody and guarded provider change-policy authoring are built/local. Concrete external IdP/token custody, production provider tests and packaged listeners remain absent. Direct LDAP retains its locally qualified contract/wire/session and Samba compatibility boundaries. Windows/customer qualification, automation, metadata rollover, live qualification and emergency access remain open.
+Continuous discovery and the evaluation OIDC/BFF dashboard remain locally qualified. Provider lifecycle/UI, runtime admission/status, source separation, managed-local grant/custody and non-destructive provider change-policy authoring/history are built/local. Concrete external IdP/token custody, production provider tests and packaged listeners remain absent. Direct LDAP retains its locally qualified contract/wire/session and Samba compatibility boundaries. Windows/customer qualification, automation, metadata rollover, live qualification and emergency access remain open.
 
 The cryptographic context gap is also explicit: findings, policy decisions, ownership and asset relationships exist in separate authoritative domains, but no deterministic generalized graph currently joins algorithms, cryptographic uses, code locations, opaque key references, public certificates/stores, services, owners and policy citations. `PQC-053` owns that work without granting graph or AI authority.
 

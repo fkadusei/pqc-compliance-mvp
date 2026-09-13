@@ -1,5 +1,19 @@
 # Validation Record
 
+## PQC-043C2B4C3C non-destructive provider-policy proposal lifecycle — 2026-09-12
+
+ADR 0196 and migration 079 add exact-current actionable filtering, semantic duplicate suppression, append-only actor withdrawal, bounded six-state history and explicit Edit/Reset/Activate/Withdraw UX. This is **built and locally exercised**, not production retention, broad browser qualification or live-provider evidence.
+
+- Domain/API tests cover the closed lifecycle statuses and strict withdrawal request/result.
+- Disposable PostgreSQL covers same-actor equivalent reuse, exact-current active filtering, actor-only withdrawal and replay, withdrawn apply denial, applied/withdrawn/superseded/expired history, concurrent activation, RLS, immutability and safe audit persistence.
+- The private API adds proposal-history GET and withdrawal POST without changing the existing active proposal route. Strict origin/session/CSRF/body/output/public-route checks remain.
+- Frontend tests cover explicit edit, reset-to-baseline, activate wording, no delete control, withdrawal, active count and collapsed history. The network-isolated browser preview exercises the same behavior without external requests.
+- The complete live `make postgres-test` suite passes with migration 079 current, including historical provider upgrades and every identity/recovery/dashboard regression. Race-enabled provider-management, PostgreSQL and private-BFF packages pass.
+- The real Chrome/private TLS/PostgreSQL provider flow activates an exact policy replacement and continues through provider test/enable/rollback. Its first assertion still expected the pre-C3C “Tightening” label even though all policy calls succeeded; the assertion now binds `READY TO ACTIVATE` and the rerun passes. Expected rejected TLS probes remain closed.
+- The pinned network-isolated browser gate passes ten dashboard tests and one provider-admin edit/withdraw/history/accessibility test. `make test-local` passes all Go packages, 62 frontend tests plus one opt-in skip, generated contracts, frontend boundaries, builds, Storybook and zero production npm vulnerabilities.
+- `FuzzPolicyAuthoringParsing` completed 491,245 executions in 11 seconds with 213 total interesting inputs and no failure. Windows AMD64/ARM64 cross-builds, `make test-governance`, `go vet ./...`, `go mod tidy -diff`, `make build` and `git diff --check` pass.
+- Physical retention remains C5; policy/proposal deletion and cryptographic posture authority remain prohibited.
+
 ## PQC-043C2B4C3B guarded provider change-policy authoring — 2026-09-12
 
 ADR 0195 and migrations 077-078 add private policy reads, immutable impact proposals, optional exact independent approval, current-policy-authorized append-only apply, existing-tenant baseline initialization and React administration controls. This is **built and locally exercised**, not a production listener, external provider-test adapter or live-provider qualification.
