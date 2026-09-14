@@ -27,6 +27,7 @@ jobs:
           cache: true
       - run: make test-governance
       - run: make test-web-delivery
+      - run: make test-authentication-intent-custody
       - run: make test-directory-dependency-profile
       - run: make test-frontend
       - run: go test -race ./...

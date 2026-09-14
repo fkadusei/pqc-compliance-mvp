@@ -462,8 +462,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-043C2B4D1` is built/local",
-		"**Immediate next slice:** `PQC-043C2B4D2` — add durable",
+		"**Current development edge:** `PQC-043C2B4D2` is built/local",
+		"**Immediate next slice:** `PQC-043C2B4D3` — add external",
 		"`PQC-052` is now a P0 foundation",
 		"`PQC-053` is a parallel P0 context track",
 		"**Future naming decision:** ADR 0188 approves **CipherPosture**",
@@ -539,7 +539,7 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"PQC-053 is the planned governed cryptographic knowledge-graph track",
 		"PQC-055 will migrate the future CipherPosture product/repository identity",
 		"LDAP provider-routed login/session foundations and the NTLM/MD4-free simple-bind-only wire are locally qualified for evaluation",
-		"three-engine browser evidence and the direct-TLS separated listener foundation are built/local",
+		"scoped authentication-intent lifecycle are built/local",
 		"React dashboard and role-aware administration shell are locally qualified",
 		"Vault webhook resolver and local PKI/CSI qualification are built",
 		"class=&quot;pqc-node partial&quot;&gt;&lt;strong&gt;Web dashboard",
@@ -2259,6 +2259,54 @@ func TestSeparatedWebListenerFoundation(t *testing.T) {
 		"x-organization-id\")", "x-user-id\")", "insecure_skip_verify", "tls.versiontls12,")
 }
 
+func TestProductionAuthenticationIntentCustody(t *testing.T) {
+	root := repositoryRoot(t)
+	contract := readFile(t, root, "internal/webaccess/authentication_intent_custody.go") +
+		readFile(t, root, "internal/webaccess/identity.go")
+	orchestration := readFile(t, root, "internal/authintent/production/production.go")
+	postgres := readFile(t, root, "internal/storage/postgres/authentication_intents.go")
+	migrations := readFile(t, root, "internal/storage/postgres/migrations/082_production_authentication_intent_custody.sql") +
+		readFile(t, root, "internal/storage/postgres/migrations/083_authentication_intent_reference_constraint.sql")
+	tests := readFile(t, root, "internal/authintent/production/production_test.go") +
+		readFile(t, root, "internal/storage/postgres/authentication_intents_integration_test.go") +
+		readFile(t, root, "internal/webbff/handler_test.go")
+	records := readFile(t, root, "docs/adr/0200-production-authentication-intent-custody.md") +
+		readFile(t, root, "docs/STATUS.md") + readFile(t, root, "TODOS.md") +
+		readFile(t, root, "docs/PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html") +
+		readFile(t, root, "docs/CRYPTO_AGILITY.md")
+	makefile := readFile(t, root, "Makefile")
+	requireText(t, "production authentication-intent contract", contract,
+		"AuthenticationIntentScope", "ScopedAuthenticationIntentStore", "AuthenticationIntentMaterialAuthority",
+		"AuthenticationIntentMaterialCustody", "RestoreAuthenticationIntent", "[REDACTED]",
+		"ClassProduction", "AuthenticationPlaneUser", "AuthenticationPlaneAdministration")
+	requireText(t, "production authentication-intent orchestration", orchestration,
+		"production-authentication-intents", "StateAuthorized", "StateReady", "StateClaimed",
+		"StateCleanupRequired", "StateClosed", "custody.Put", "custody.Take", "custody.Delete",
+		"ReconcileExpired", "context.WithoutCancel", "MaximumPendingIntents")
+	requireText(t, "PostgreSQL authentication-intent ledger", postgres+migrations,
+		"ProductionAuthenticationIntentLedger", "FORCE ROW LEVEL SECURITY", "pg_advisory_xact_lock",
+		"web_authentication_intent.authorized", "web_authentication_intent.closed",
+		"GRANT UPDATE(state,closure_code", "REVOKE DELETE,TRUNCATE,REFERENCES,TRIGGER",
+		"authentication intent authority is immutable", "custody_reference_bounded")
+	requireText(t, "authentication-intent adversarial evidence", tests,
+		"TestProductionIntentStoreSurvivesReconstructionAndConsumesOnce",
+		"TestProductionIntentStoreHasOneConcurrentClaimWinner",
+		"TestProductionIntentStoreReconcilesPreviouslyFailedCleanup",
+		"TestProductionIntentStoreConcurrentReconciliationIsExactAndIdempotent",
+		"TestPostgresProductionAuthenticationIntentCustody",
+		"TestPostgresProductionAuthenticationIntentFreshInstall",
+		"TestBFFProductionModeRequiresExactAuthenticationIntentScope",
+		"concurrent PostgreSQL callback winners", "cross-tenant consume", "forbidden column")
+	requireText(t, "authentication-intent records", records,
+		"PQC-043C2B4D2", "ADR 0200", "built/local", "auth-intent-custody-v1",
+		"D3", "D4", "no fallback")
+	requireText(t, "authentication-intent validation target", makefile,
+		"test-authentication-intent-custody", "TestPostgresProductionAuthenticationIntent(Custody|FreshInstall)")
+	forbidText(t, "authentication-intent SQL secret fields", strings.ToLower(migrations),
+		"authorization_code text", "saml_response text", "nonce_body text", "pkce_verifier text",
+		"access_token text", "refresh_token text", "id_token text", "password text", "private_key text")
+}
+
 func TestProviderChangePolicyBaselineAndDurableSources(t *testing.T) {
 	root := repositoryRoot(t)
 	domain := readFile(t, root, "internal/providermanagement/browser_governance.go")
@@ -3077,6 +3125,7 @@ func TestCryptoAgilityDocumentationContract(t *testing.T) {
 		"Fallback",
 		"browser-session-correlation",
 		"browser-identity-protocol",
+		"browser-authentication-intent-custody",
 		"browser-session-token-custody",
 	)
 	cryptoDoc := readFile(t, root, "docs/CRYPTO_AGILITY.md")

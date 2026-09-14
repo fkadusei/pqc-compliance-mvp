@@ -1,5 +1,19 @@
 # Validation Record
 
+## PQC-043C2B4D2 production authentication-intent custody — 2026-09-13
+
+ADR 0200 and migrations 082-083 add the production-class scoped authentication-intent metadata/custody split. This is **built and locally exercised with production-class test custody**, not an approved external custody implementation, deployable login service or production qualification.
+
+- Cloud-free race tests cover exact reconstruction after store recreation, wrong browser binding, replay, twenty concurrent callback attempts with one winner, ten concurrent exact-reason reconcilers, custody write failure, retained cleanup after deletion outage, expiry reconciliation, material substitution, mutable/typed-nil and evaluation-custody rejection.
+- Disposable PostgreSQL 17 applies both migrations on the maintained database and a separate fresh-install database, then covers exact `READY → CLAIMED → CLOSED`, process-level store/ledger reconstruction, cross-tenant denial, wrong binding without consumption, one winner across concurrent callbacks, ten concurrent exact-reason expiry reconcilers, authority-column mutation denial, application deletion denial, four matching lifecycle audit events and absence of authorization-code/assertion/nonce-body/verifier/token/password/private-key columns.
+- The live test exposed PostgreSQL's maximum 255 repetition bound when 082 first evaluated a 512-character custody-reference regex. The 082 checksum/body remains unchanged; additive migration 083 replaces it with separate 512-character length and unbounded grammar checks. The corrected live test passes.
+- Production BFF construction tests require exact organization, USER/ADMINISTRATION plane, HTTPS origin and provider equality with the selected production store. A governance result for another organization is rejected before token/session custody.
+- `make postgres-migrate` reports current and the complete serial `make postgres-test` suite passes every existing control-plane, identity, recovery, provider, dashboard and command lifecycle plus the maintained-database and isolated fresh-install D2 tests.
+- `make test-local` passes all Go packages, 62 frontend tests plus one opt-in skip, generated API drift checks, frontend authority boundaries, both frontend builds, Storybook and the production npm audit with zero findings. `make test-federated-identity`, `make test-web-delivery`, `make test-authentication-intent-custody`, Windows AMD64/ARM64 `make test-platform-builds` and `make test-governance` pass.
+- The first final `go vet` run correctly rejected a test fixture copy containing `sync.Mutex`; the test now creates a fresh fixture. The corrected project-cache `go vet ./...`, `go mod tidy -diff`, `make build` and `git diff --check` pass. The default external Go module stat cache was sandbox-read-only, so final Go gates use the repository-local build cache and offline cached modules without changing dependencies.
+- GitHub CI results are recorded after the exact commit is pushed.
+- Remaining: D3 external token/session custody; D4 concrete approved intent custody, reconciliation supervision and joined direct/gateway packaging; B4E live provider/HA/load/outage/rotation/backup qualification.
+
 ## PQC-043C2B4D1 separated direct-TLS listener foundation — 2026-09-13
 
 ADR 0199 adds a two-plane direct-TLS server foundation and mandatory private provider-boundary composition. This is **built and locally exercised**, not approved production authentication-intent/token custody, deployable gateway composition or production qualification.

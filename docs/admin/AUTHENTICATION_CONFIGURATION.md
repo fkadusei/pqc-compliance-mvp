@@ -1,5 +1,7 @@
 # Authentication configuration
 
+Production OIDC/SAML intent persistence now has a built scoped lifecycle (ADR 0200), but it is not enabled by migrations alone. The deployment must provide one approved production custody adapter for nonce and PKCE-verifier material. PQCScan stores only tenant/plane/origin/provider-bound digests, PKCE challenge, safe timestamps/state and an opaque reference in PostgreSQL. A restart or another replica can complete an exact login after the adapter is composed; replay or a wrong browser binding cannot. Do not paste nonce, verifier, code, assertion or token bodies into the administration UI or configuration. Until D4 qualifies a concrete adapter and supervisor, external production login remains unavailable rather than falling back.
+
 - **Audience:** identity architects, PQCScan administrators, security engineers, and installers
 - **Applies to:** source `0.100.0`
 - **Status:** Managed-local, OIDC/SAML evaluation, provider administration, direct-directory foundations, production-class provider tests and bounded provider operations are built; deployment-specific external providers/listeners remain unqualified
