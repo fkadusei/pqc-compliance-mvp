@@ -1,5 +1,17 @@
 # Validation Record
 
+## PQC-043C2B4D4B supervised web custody readiness — 2026-09-14
+
+ADR 0203 adds the no-listener D4A/D2/D3 profile-readiness and reconciliation watchdog. This is **built and cloud-free tested**, not a joined direct listener, real Vault/PostgreSQL outage drill, HA/load result, authenticated gateway or production qualification.
+
+- `make test-web-custody-supervisor` passes race-enabled `internal/webcustody`, D4A Vault custody, D2 intent, D3 session-token and web-access suites. Tests cover profile-first ordering, both-ledger cleanup after one ledger error, zero-pending and non-saturated result conservation, typed-nil/mutable sources, canonical UTC, cancellation/cycle timeout, immediate serialized cycles, first-failure READY closure, recovery, profile expiry at completion/status, frozen maximum age, bounded jitter/backoff, concurrent Serve denial and bounded unresponsive shutdown.
+- A saturated cleanup page deliberately remains UNREADY until a later cycle observes fewer than the configured maximum, preventing an exact full page from being mistaken for a fully drained ledger.
+- D4A preflight race tests prove still-fresh authority remains usable during an in-flight refresh, failed refresh closes readiness, stale authority closes locally and terminal Destroy cannot be reversed. Supervisor status/events are checked to contain no tenant, reference, result count, material or raw dependency error; synthetic secret-error canaries do not escape.
+- The first final `go vet ./...` correctly identified a test-only context-cancel path that was not closed on every branch. The test now uses separately deferred cancellation for each context. The corrected project-wide vet and focused race suite pass.
+- Final `make test-local` passes all Go packages, 62 frontend tests plus one opt-in skip, generated contract checks, frontend authority boundaries, both frontend builds, Storybook and production npm audit with zero findings.
+- Final Windows AMD64/ARM64 `make test-platform-builds`, `make test-governance`, `go mod tidy -diff` and `git diff --check` pass. No dependency, cryptographic operation, schema, migration, executable, listener or posture-policy behavior was introduced; PostgreSQL/live-provider/parser fuzz gates are not applicable to this no-listener orchestration slice.
+- Live Vault/PostgreSQL outage and recovery, multi-replica behavior, production TLS/client-certificate rotation, deployment probes, direct/authenticated-gateway packaging and independent approval were not run and are not claimed. These remain D4C/D and B4E.
+
 ## PQC-043C2B4D4A Vault Transit/KV web material custody — 2026-09-14
 
 ADR 0202 adds one concrete preflight-gated Vault adapter for the D2 authentication-intent and D3 session-token material contracts. This is **built and cloud-free tested**, not supervised listener/gateway composition, live Vault qualification or production qualification.

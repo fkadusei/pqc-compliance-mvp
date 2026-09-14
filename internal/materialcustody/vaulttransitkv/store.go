@@ -107,6 +107,17 @@ func (*Store) Descriptor() webaccess.AdapterDescriptor {
 	return webaccess.AdapterDescriptor{Name: AdapterName, Class: webaccess.ClassProduction}
 }
 
+func (store *Store) MaximumPreflightAge() time.Duration {
+	if store == nil {
+		return 0
+	}
+	return store.maximumPreflightAge
+}
+
+func (store *Store) Ready() bool {
+	return store != nil && store.isReady()
+}
+
 func (store *Store) Destroy() {
 	if store == nil {
 		return
@@ -126,9 +137,15 @@ func (store *Store) Preflight(ctx context.Context) error {
 	if store == nil || ctx == nil || ctx.Err() != nil {
 		return closedInputError(ctx)
 	}
-	if !store.setProfileValidUntil(time.Time{}) {
+	if store.isDestroyed() {
 		return webaccess.ErrUnavailable
 	}
+	succeeded := false
+	defer func() {
+		if !succeeded {
+			store.setProfileValidUntil(time.Time{})
+		}
+	}()
 	keyResponse, status, err := store.request(ctx, http.MethodGet,
 		store.endpoint("v1/"+store.transitMount+"/keys/"+store.transitKey), nil)
 	defer zero(keyResponse)
@@ -175,6 +192,7 @@ func (store *Store) Preflight(ctx context.Context) error {
 	if !store.setProfileValidUntil(validatedAt.Add(store.maximumPreflightAge)) {
 		return webaccess.ErrUnavailable
 	}
+	succeeded = true
 	return nil
 }
 
@@ -709,6 +727,12 @@ func (store *Store) isReady() bool {
 	defer store.mu.Unlock()
 	now := store.now().UTC()
 	return !store.destroyed && !store.profileValidUntil.IsZero() && now.Before(store.profileValidUntil)
+}
+
+func (store *Store) isDestroyed() bool {
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	return store.destroyed
 }
 
 func (store *Store) setProfileValidUntil(value time.Time) bool {

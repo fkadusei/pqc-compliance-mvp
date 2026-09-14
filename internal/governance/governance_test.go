@@ -462,8 +462,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-043C2B4D4A` is built/cloud-free tested",
-		"**Immediate next slice:** `PQC-043C2B4D4B` — supervise exact Vault profile readiness",
+		"**Current development edge:** `PQC-043C2B4D4B` is built/cloud-free tested",
+		"**Immediate next slice:** `PQC-043C2B4D4C` — join D1 direct-TLS public/private listeners",
 		"`PQC-052` is now a P0 foundation",
 		"`PQC-053` is a parallel P0 context track",
 		"**Future naming decision:** ADR 0188 approves **CipherPosture**",
@@ -539,7 +539,7 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"PQC-053 is the planned governed cryptographic knowledge-graph track",
 		"PQC-055 will migrate the future CipherPosture product/repository identity",
 		"LDAP provider-routed login/session foundations and the NTLM/MD4-free simple-bind-only wire are locally qualified for evaluation",
-		"concrete Vault Transit/KV material custody are built/local or cloud-free tested",
+		"custody readiness supervision are built/local or cloud-free tested",
 		"React dashboard and role-aware administration shell are locally qualified",
 		"Vault webhook resolver, local PKI/CSI qualification and preflight-gated Transit/KV web material adapter are built",
 		"class=&quot;pqc-node partial&quot;&gt;&lt;strong&gt;Web dashboard",
@@ -2355,6 +2355,47 @@ func TestProductionExternalSessionTokenCustody(t *testing.T) {
 	forbidText(t, "session-token SQL secret fields", strings.ToLower(migration),
 		"access_token text", "refresh_token text", "id_token text", "token_body text", "cookie_value text",
 		"authorization_code text", "saml_response text", "client_secret text", "password text", "private_key text")
+}
+
+func TestVaultMaterialCustodyAndSupervisorGovernance(t *testing.T) {
+	root := repositoryRoot(t)
+	adapter := readFile(t, root, "internal/materialcustody/vaulttransitkv/store.go")
+	supervisor := readFile(t, root, "internal/webcustody/reconciler.go") +
+		readFile(t, root, "internal/webcustody/supervisor.go")
+	tests := readFile(t, root, "internal/materialcustody/vaulttransitkv/store_test.go") +
+		readFile(t, root, "internal/webcustody/reconciler_test.go") +
+		readFile(t, root, "internal/webcustody/supervisor_test.go")
+	records := readFile(t, root, "docs/adr/0202-vault-transit-kv-web-material-custody.md") +
+		readFile(t, root, "docs/adr/0203-supervised-web-custody-readiness.md") +
+		readFile(t, root, "docs/STATUS.md") + readFile(t, root, "TODOS.md") +
+		readFile(t, root, "docs/PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html")
+	makefile := readFile(t, root, "Makefile")
+	requireText(t, "Vault web material adapter", adapter,
+		"vault-transit-kv-web-custody", "vault-transit-aes256-gcm96-kvv2-v1", "ExpectedTokenPolicies",
+		"MaximumPreflightAge", "Preflight", "MaximumPreflightAge()", "Ready()", "aes256-gcm96",
+		"associated_data", "cas", "kvMetadataEndpoint", "AuthenticationIntentMaterialCustody",
+		"SessionTokenMaterialCustody", "Destroy", "X-Vault-Token")
+	forbidText(t, "Vault web material adapter prohibited surface", adapter,
+		"AllowPlaintextLoopback", "StaticToken", "ListSecrets", "ExportKey", "plaintext_fallback")
+	requireText(t, "web custody supervisor", supervisor,
+		"ProfileValidator", "AuthenticationIntentReconciler", "SessionTokenReconciler", "MaximumProfileAge",
+		"ProfileReady", "RunOnce", "Preflight", "ReconcileExpired", "ErrCycleUnavailable",
+		"custody_cycle_succeeded", "custody_cycle_failed", "ErrSupervisorRunning", "ErrShutdownTimeout",
+		"ConsecutiveFailures", "LastAttemptAt", "LastSuccessAt")
+	requireText(t, "web custody adversarial tests", tests,
+		"TestPreflightRetainsFreshAuthorityWhileCheckingAndClosesOnFailure",
+		"TestReconcilerDoesNotStarveSessionCleanupAfterIntentFailure",
+		"TestReconcilerRejectsInvalidResultsAndConfiguration",
+		"TestSupervisorRunsImmediatelyClosesOnFailureAndRecovers",
+		"TestSupervisorSerializesCyclesAndBoundsJitter",
+		"TestSupervisorReadinessRepeatsCurrentProfileAndFreezesMaximumAge",
+		"TestSupervisorBoundsCancellationOfUnresponsiveCycle",
+		"SECRET-SUPERVISOR-CANARY", "SECRET-LEDGER-ERROR-CANARY")
+	requireText(t, "Vault custody governance records", records,
+		"PQC-043C2B4D4A", "ADR 0202", "PQC-043C2B4D4B", "ADR 0203",
+		"built/cloud-free tested", "D4C", "B4E", "no fallback")
+	requireText(t, "Vault custody validation targets", makefile,
+		"test-web-material-custody", "test-web-custody-supervisor")
 }
 
 func TestProviderChangePolicyBaselineAndDurableSources(t *testing.T) {
