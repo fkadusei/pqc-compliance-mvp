@@ -1,5 +1,19 @@
 # Validation Record
 
+## PQC-043C2B4D3 production external session-token custody — 2026-09-14
+
+ADR 0201 and migrations 084-085 add the scoped production session-token metadata/material split, bind-before-cookie BFF ordering, abandoned/expired reconciliation and fail-closed session rotation. This is **built and locally exercised with production-class test material custody**, not a concrete approved external custody implementation, released web service or production qualification.
+
+- Cloud-free race tests cover store/READY, bind/BOUND, validation/load, reconstruction, cross-tenant authority, revocation, twenty concurrent binds, ten concurrent expiry reconcilers, material substitution, transient dependency outage, cleanup outage/recovery, fail-closed session rotation, mutable descriptor and evaluation/typed-nil adapter denial.
+- BFF tests prove production construction requires exact token-custody organization/plane/origin/provider scope, session metadata commits before Bind, cookies appear only after Bind, and Bind failure revokes the new session plus deletes custody without a session cookie.
+- Disposable PostgreSQL 17 applies migrations 084-085 on the maintained database and a separate fresh-install database. It denies Bind without the exact active session, then covers BOUND reconstruction/load, cross-tenant denial, concurrent exact Bind, revoked/inactive-session cleanup before token expiry, 30-second unbound-token cleanup, real session-metadata rotation with old-custody denial, ten concurrent expiry reconcilers, immutable-column/app-delete denial, safe lifecycle audit and absence of token/code/assertion/secret/password/private-key columns.
+- The initial live rotation fixture advanced one minute beyond database time and was correctly denied by the 30-second authorization skew bound; the fixture was corrected to use current time. The first concurrent expiry read omitted the nested session organization during reconstruction and failed closed; both scope and session organization are now restored from the fixed RLS tenant and the real concurrent test passes.
+- `make postgres-migrate` reports current and the complete serial `make postgres-test` suite passes every existing control-plane, identity, recovery, provider, dashboard and command lifecycle plus maintained/fresh D2 and D3 custody tests.
+- `make test-local` passes all Go packages, 62 frontend tests plus one opt-in skip, generated API drift checks, frontend authority boundaries, both frontend builds, Storybook and the production npm audit with zero findings.
+- Race-enabled `make test-session-token-custody`, `make test-authentication-intent-custody`, `make test-federated-identity` and `make test-web-delivery` pass. Windows AMD64/ARM64 `make test-platform-builds`, `make test-governance`, project-cache offline `go vet ./...`, `go mod tidy -diff`, the affected build and `git diff --check` pass.
+- GitHub CI results are recorded after the exact commit is pushed.
+- Remaining: D4 concrete approved intent/token material adapters, supervised reconciliation and joined direct/authenticated-gateway packaging; B4E provider refresh/logout/rollover, HA/load/outage/backup and independent live qualification.
+
 ## PQC-043C2B4D2 production authentication-intent custody — 2026-09-13
 
 ADR 0200 and migrations 082-083 add the production-class scoped authentication-intent metadata/custody split. This is **built and locally exercised with production-class test custody**, not an approved external custody implementation, deployable login service or production qualification.

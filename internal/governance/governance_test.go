@@ -462,8 +462,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-043C2B4D2` is built/local",
-		"**Immediate next slice:** `PQC-043C2B4D3` — add external",
+		"**Current development edge:** `PQC-043C2B4D3` is built/local",
+		"**Immediate next slice:** `PQC-043C2B4D4` — join D1 listeners",
 		"`PQC-052` is now a P0 foundation",
 		"`PQC-053` is a parallel P0 context track",
 		"**Future naming decision:** ADR 0188 approves **CipherPosture**",
@@ -539,7 +539,7 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"PQC-053 is the planned governed cryptographic knowledge-graph track",
 		"PQC-055 will migrate the future CipherPosture product/repository identity",
 		"LDAP provider-routed login/session foundations and the NTLM/MD4-free simple-bind-only wire are locally qualified for evaluation",
-		"scoped authentication-intent lifecycle are built/local",
+		"scoped session-token custody/rotation are built/local",
 		"React dashboard and role-aware administration shell are locally qualified",
 		"Vault webhook resolver and local PKI/CSI qualification are built",
 		"class=&quot;pqc-node partial&quot;&gt;&lt;strong&gt;Web dashboard",
@@ -2307,6 +2307,56 @@ func TestProductionAuthenticationIntentCustody(t *testing.T) {
 		"access_token text", "refresh_token text", "id_token text", "password text", "private_key text")
 }
 
+func TestProductionExternalSessionTokenCustody(t *testing.T) {
+	root := repositoryRoot(t)
+	contract := readFile(t, root, "internal/webaccess/session_token_custody.go") +
+		readFile(t, root, "internal/webaccess/session.go")
+	orchestration := readFile(t, root, "internal/sessioncustody/production/production.go")
+	postgres := readFile(t, root, "internal/storage/postgres/session_token_custody.go")
+	migration := readFile(t, root, "internal/storage/postgres/migrations/084_production_session_token_custody.sql") +
+		readFile(t, root, "internal/storage/postgres/migrations/085_session_token_custody_reconciliation_index.sql")
+	bff := readFile(t, root, "internal/webbff/handler.go") + readFile(t, root, "internal/providermanagement/browser_sources.go")
+	tests := readFile(t, root, "internal/sessioncustody/production/production_test.go") +
+		readFile(t, root, "internal/storage/postgres/session_token_custody_integration_test.go") +
+		readFile(t, root, "internal/webbff/handler_test.go") + readFile(t, root, "internal/providermanagement/browser_sources_test.go")
+	records := readFile(t, root, "docs/adr/0201-production-external-session-token-custody.md") +
+		readFile(t, root, "docs/STATUS.md") + readFile(t, root, "TODOS.md") +
+		readFile(t, root, "docs/PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html") + readFile(t, root, "docs/CRYPTO_AGILITY.md")
+	makefile := readFile(t, root, "Makefile")
+	requireText(t, "production session-token contract", contract,
+		"SessionTokenCustodyScope", "SessionTokenMaterialAuthority", "SessionTokenMaterialReference",
+		"SessionTokenMaterialCustody", "BoundTokenCustody", "ValidateTokenBundleForMaterialAuthority",
+		"ClassProduction", "AuthenticationPlaneUser", "AuthenticationPlaneAdministration")
+	requireText(t, "production session-token orchestration", orchestration,
+		"production-session-token-custody", "StateAuthorized", "StateReady", "StateBound",
+		"StateCleanupRequired", "StateClosed", "material.Put", "material.Validate", "material.Load", "material.Delete",
+		"ReconcileExpired", "Rotate", "PreviousCleanupPending", "context.WithoutCancel", "MaximumPendingRecords")
+	requireText(t, "PostgreSQL session-token ledger", postgres+migration,
+		"ProductionSessionTokenCustodyLedger", "FORCE ROW LEVEL SECURITY", "pg_advisory_xact_lock",
+		"exactActiveWebSessionExists", "web_session_token_custody.authorized", "web_session_token_custody.bound",
+		"GRANT UPDATE(state,closure_code", "REVOKE DELETE,TRUNCATE,REFERENCES,TRIGGER",
+		"session token custody authority is immutable", "sorted and unique", "web_session_token_custody_reconciliation")
+	requireText(t, "production BFF session binding", bff,
+		"BoundTokenCustody", "bound.Bind", "custody-bind-", "AuthenticationPlaneAdministration")
+	requireText(t, "session-token adversarial evidence", tests,
+		"TestProductionSessionCustodyBindsLoadsAndRevokesAcrossReconstruction",
+		"TestProductionSessionCustodyConcurrentBindAndExpiryCleanupAreIdempotent",
+		"TestProductionSessionCustodyReconcilesUnboundMaterialAfterFixedDelay",
+		"TestProductionSessionCustodyDependencyOutageFailsClosedWithoutMisclassifyingMaterial",
+		"TestProductionSessionCustodyRotatesSessionWithoutRestoringOldAuthority",
+		"TestBFFProductionCallbackBindsCustodyBeforeIssuingCookiesAndRevokesOnBindingFailure",
+		"TestPostgresProductionSessionTokenCustody", "TestPostgresProductionSessionTokenCustodyFreshInstall",
+		"concurrent reconciliation failures", "cross-tenant validation", "forbidden column")
+	requireText(t, "session-token records", records,
+		"PQC-043C2B4D3", "ADR 0201", "built/local", "session-token-custody-v1",
+		"bind-before-cookie", "D4", "no fallback")
+	requireText(t, "session-token validation target", makefile,
+		"test-session-token-custody", "TestPostgresProductionSessionTokenCustody(FreshInstall)?")
+	forbidText(t, "session-token SQL secret fields", strings.ToLower(migration),
+		"access_token text", "refresh_token text", "id_token text", "token_body text", "cookie_value text",
+		"authorization_code text", "saml_response text", "client_secret text", "password text", "private_key text")
+}
+
 func TestProviderChangePolicyBaselineAndDurableSources(t *testing.T) {
 	root := repositoryRoot(t)
 	domain := readFile(t, root, "internal/providermanagement/browser_governance.go")
@@ -3134,10 +3184,12 @@ func TestCryptoAgilityDocumentationContract(t *testing.T) {
 		"Browser identity protocol", "OIDC authorization code plus 256-bit PKCE S256",
 		"Browser identity-token custody", "Production cannot select them or fall back",
 	)
-	webAccess := readFile(t, root, "internal/webaccess/session.go") + readFile(t, root, "internal/webaccess/identity.go") + readFile(t, root, "internal/webaccess/pkce.go") +
+	webAccess := readFile(t, root, "internal/webaccess/session.go") + readFile(t, root, "internal/webaccess/session_token_custody.go") +
+		readFile(t, root, "internal/webaccess/identity.go") + readFile(t, root, "internal/webaccess/pkce.go") +
 		readFile(t, root, "internal/webaccess/gateway.go") + readFile(t, root, "internal/webaccess/roles.go")
 	requireText(t, "internal/webaccess contracts", webAccess,
 		"type SessionStore interface", "type TokenCustody interface", "SelectTokenCustody",
+		"type SessionTokenMaterialCustody interface", "type BoundTokenCustody interface",
 		"type IdentityProvider interface", "type GovernanceResolver interface", "SelectIdentityProvider",
 		"type AuthenticationIntentStore interface", "SelectAuthenticationIntentStore", "SessionSchemaVersion = \"1.1.0\"",
 		"type GatewayVerifier interface", "VerifyGatewayRequest", "RoleOrganizationAdministrator",

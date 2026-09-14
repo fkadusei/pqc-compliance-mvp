@@ -349,7 +349,7 @@ func SelectTokenCustody(name string, mode DeploymentMode, adapters []TokenCustod
 	var selected TokenCustody
 	seen := map[string]struct{}{}
 	for _, adapter := range adapters {
-		if adapter == nil {
+		if interfaceIsNil(adapter) {
 			return nil, ErrInvalidContract
 		}
 		descriptor := adapter.Descriptor()
@@ -369,6 +369,12 @@ func SelectTokenCustody(name string, mode DeploymentMode, adapters []TokenCustod
 	}
 	if mode == ModeProduction && selected.Descriptor().Class != ClassProduction {
 		return nil, ErrUnavailable
+	}
+	if mode == ModeProduction {
+		bound, ok := selected.(BoundTokenCustody)
+		if !ok || ValidateSessionTokenCustodyScope(bound.Scope()) != nil {
+			return nil, ErrUnavailable
+		}
 	}
 	return selected, nil
 }

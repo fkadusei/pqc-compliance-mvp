@@ -27,6 +27,7 @@ func (source *managedSessionSourceFixture) ValidateManagedSession(_ context.Cont
 
 type tokenCustodyFixture struct {
 	descriptor webaccess.AdapterDescriptor
+	scope      webaccess.SessionTokenCustodyScope
 	calls      int
 	err        error
 	authority  webaccess.CustodyAuthority
@@ -52,6 +53,17 @@ func (*tokenCustodyFixture) Load(context.Context, webaccess.CustodyAuthority, we
 	return webaccess.TokenBundle{}, webaccess.ErrUnavailable
 }
 func (*tokenCustodyFixture) Delete(context.Context, webaccess.CustodyAuthority, webaccess.CustodyReference) error {
+	return webaccess.ErrUnavailable
+}
+
+func (source *tokenCustodyFixture) Scope() webaccess.SessionTokenCustodyScope {
+	if source.scope.OrganizationID != "" {
+		return source.scope
+	}
+	return webaccess.SessionTokenCustodyScope{SchemaVersion: webaccess.SchemaVersion, OrganizationID: "org-001",
+		AccessPlane: webaccess.AuthenticationPlaneAdministration, BrowserOrigin: "https://admin.example.test", ProviderID: "corporate-oidc"}
+}
+func (*tokenCustodyFixture) Bind(context.Context, webaccess.CustodyAuthority, webaccess.CustodyReference, time.Time) error {
 	return webaccess.ErrUnavailable
 }
 
@@ -92,6 +104,12 @@ func TestProductionBrowserSessionCustodyRoutesExactlyWithoutFallback(t *testing.
 		t.Fatal("external custody failure fell back to managed-local")
 	}
 	external.err = nil
+	external.scope = external.Scope()
+	external.scope.OrganizationID = "org-002"
+	if err := custody.ValidateBrowserSession(t.Context(), externalRecord, now); err == nil {
+		t.Fatal("cross-tenant external custody scope accepted")
+	}
+	external.scope.OrganizationID = "org-001"
 
 	missing, _ := NewProductionBrowserSessionCustody(managed, nil)
 	if err := missing.ValidateBrowserSession(t.Context(), externalRecord, now); err == nil {

@@ -63,7 +63,9 @@ func (*productionProviderFixture) Logout(context.Context, webaccess.ExternalIden
 	return webaccess.ErrUnavailable
 }
 
-type productionCustodyFixture struct{}
+type productionCustodyFixture struct {
+	scope webaccess.SessionTokenCustodyScope
+}
 
 func (*productionCustodyFixture) Descriptor() webaccess.AdapterDescriptor {
 	return webaccess.AdapterDescriptor{Name: "production-token-custody", Class: webaccess.ClassProduction}
@@ -80,6 +82,12 @@ func (*productionCustodyFixture) Load(context.Context, webaccess.CustodyAuthorit
 	return webaccess.TokenBundle{}, webaccess.ErrUnavailable
 }
 func (*productionCustodyFixture) Delete(context.Context, webaccess.CustodyAuthority, webaccess.CustodyReference) error {
+	return webaccess.ErrUnavailable
+}
+func (custody *productionCustodyFixture) Scope() webaccess.SessionTokenCustodyScope {
+	return custody.scope
+}
+func (*productionCustodyFixture) Bind(context.Context, webaccess.CustodyAuthority, webaccess.CustodyReference, time.Time) error {
 	return webaccess.ErrUnavailable
 }
 
@@ -99,6 +107,103 @@ func (*scopedIntentStoreFixture) Put(context.Context, webaccess.AuthenticationIn
 func (*scopedIntentStoreFixture) Consume(context.Context, webaccess.OpaqueValue, webaccess.OpaqueValue,
 	time.Time) (webaccess.AuthenticationIntent, error) {
 	return webaccess.AuthenticationIntent{}, webaccess.ErrUnavailable
+}
+
+type productionCallbackProviderFixture struct{ now time.Time }
+
+func (*productionCallbackProviderFixture) Descriptor() webaccess.IdentityProviderDescriptor {
+	return webaccess.IdentityProviderDescriptor{Name: "production-oidc", Class: webaccess.ClassProduction,
+		Protocol: webaccess.ProtocolOIDC, Issuer: "https://id.example.test/tenant", AuthorizationOrigin: "https://id.example.test"}
+}
+func (*productionCallbackProviderFixture) Begin(context.Context, webaccess.AuthenticationIntent) (webaccess.AuthorizationPlan, error) {
+	return webaccess.AuthorizationPlan{}, webaccess.ErrUnavailable
+}
+func (provider *productionCallbackProviderFixture) Complete(_ context.Context, intent webaccess.AuthenticationIntent,
+	callback webaccess.AuthenticationCallback) (webaccess.AuthenticationResult, error) {
+	if webaccess.ValidateCallbackAgainstIntent(intent, callback) != nil {
+		return webaccess.AuthenticationResult{}, webaccess.ErrUnauthenticated
+	}
+	subject, _ := webaccess.NewSensitiveValue("provider-user-001")
+	access, _ := webaccess.NewSensitiveValue("access-token-canary")
+	refresh, _ := webaccess.NewSensitiveValue("refresh-token-canary")
+	return webaccess.AuthenticationResult{Identity: webaccess.ExternalIdentity{ProviderID: "production-oidc",
+		Protocol: webaccess.ProtocolOIDC, Issuer: "https://id.example.test/tenant", Subject: subject,
+		AuthenticatedAt: intent.RequestedAt, Strength: webaccess.StrengthAAL2}, Tokens: webaccess.TokenBundle{
+		AccessToken: access, RefreshToken: refresh, TokenType: "Bearer", Scopes: []string{"openid"},
+		ExpiresAt: provider.now.Add(time.Hour)}}, nil
+}
+func (*productionCallbackProviderFixture) Logout(context.Context, webaccess.ExternalIdentity, webaccess.CustodyReference) error {
+	return webaccess.ErrUnavailable
+}
+
+type productionCallbackIntentStore struct {
+	scope   webaccess.AuthenticationIntentScope
+	intent  webaccess.AuthenticationIntent
+	binding webaccess.OpaqueValue
+	used    bool
+}
+
+func (*productionCallbackIntentStore) Descriptor() webaccess.AdapterDescriptor {
+	return webaccess.AdapterDescriptor{Name: "production-callback-intents", Class: webaccess.ClassProduction}
+}
+func (store *productionCallbackIntentStore) Scope() webaccess.AuthenticationIntentScope {
+	return store.scope
+}
+func (*productionCallbackIntentStore) Put(context.Context, webaccess.AuthenticationIntent) error {
+	return webaccess.ErrUnavailable
+}
+func (store *productionCallbackIntentStore) Consume(_ context.Context, state, binding webaccess.OpaqueValue,
+	now time.Time) (webaccess.AuthenticationIntent, error) {
+	if store.used || !webaccess.MatchCorrelation(state, store.intent.StateDigest) ||
+		!webaccess.MatchCorrelation(binding, store.intent.LoginBinding) || now.Before(store.intent.RequestedAt) ||
+		!now.Before(store.intent.ExpiresAt) {
+		return webaccess.AuthenticationIntent{}, webaccess.ErrUnauthenticated
+	}
+	store.used = true
+	return store.intent, nil
+}
+
+type productionBindingCustody struct {
+	scope       webaccess.SessionTokenCustodyScope
+	reference   webaccess.CustodyReference
+	bindErr     error
+	storeCalls  int
+	bindCalls   int
+	deleteCalls int
+}
+
+func (*productionBindingCustody) Descriptor() webaccess.AdapterDescriptor {
+	return webaccess.AdapterDescriptor{Name: "production-binding-custody", Class: webaccess.ClassProduction}
+}
+func (custody *productionBindingCustody) Scope() webaccess.SessionTokenCustodyScope {
+	return custody.scope
+}
+func (custody *productionBindingCustody) Store(_ context.Context, authority webaccess.CustodyAuthority,
+	bundle webaccess.TokenBundle) (webaccess.CustodyReference, error) {
+	custody.storeCalls++
+	if webaccess.ValidateCustodyAuthority(authority) != nil || webaccess.ValidateTokenBundle(bundle) != nil {
+		return webaccess.CustodyReference{}, webaccess.ErrInvalidContract
+	}
+	custody.reference = webaccess.CustodyReference{Adapter: custody.Descriptor().Name,
+		Value: "session-token:" + authority.SessionKey.Value, Version: 1}
+	return custody.reference, nil
+}
+func (*productionBindingCustody) Validate(context.Context, webaccess.CustodyAuthority, webaccess.CustodyReference) error {
+	return nil
+}
+func (*productionBindingCustody) Load(context.Context, webaccess.CustodyAuthority,
+	webaccess.CustodyReference) (webaccess.TokenBundle, error) {
+	return webaccess.TokenBundle{}, webaccess.ErrUnavailable
+}
+func (custody *productionBindingCustody) Delete(context.Context, webaccess.CustodyAuthority,
+	webaccess.CustodyReference) error {
+	custody.deleteCalls++
+	return nil
+}
+func (custody *productionBindingCustody) Bind(context.Context, webaccess.CustodyAuthority,
+	webaccess.CustodyReference, time.Time) error {
+	custody.bindCalls++
+	return custody.bindErr
 }
 
 type memorySessions struct {
@@ -519,6 +624,8 @@ func TestBFFProductionModeRequiresExactAuthenticationIntentScope(t *testing.T) {
 		SessionPolicy: webaccess.SessionPolicy{IdleTTL: 30 * time.Minute, AbsoluteTTL: 8 * time.Hour}}
 	scope := webaccess.AuthenticationIntentScope{SchemaVersion: webaccess.SchemaVersion, OrganizationID: "org-001",
 		AccessPlane: webaccess.AuthenticationPlaneUser, BrowserOrigin: config.PublicOrigin, ProviderID: provider.Descriptor().Name}
+	custody.scope = webaccess.SessionTokenCustodyScope{SchemaVersion: webaccess.SchemaVersion, OrganizationID: scope.OrganizationID,
+		AccessPlane: scope.AccessPlane, BrowserOrigin: scope.BrowserOrigin, ProviderID: scope.ProviderID}
 	dependencies := Dependencies{Providers: []webaccess.IdentityProvider{provider}, Custodies: []webaccess.TokenCustody{custody},
 		IntentStores: []webaccess.AuthenticationIntentStore{&scopedIntentStoreFixture{scope: scope}}, Sessions: sessions,
 		SessionLocator: sessions, Governance: principal, SessionAuthority: principal, Now: func() time.Time { return now }}
@@ -540,6 +647,80 @@ func TestBFFProductionModeRequiresExactAuthenticationIntentScope(t *testing.T) {
 			changedDependencies.IntentStores = []webaccess.AuthenticationIntentStore{&scopedIntentStoreFixture{scope: changed}}
 			if _, err := New(config, changedDependencies); !errors.Is(err, webaccess.ErrUnavailable) {
 				t.Fatalf("scope substitution error=%v", err)
+			}
+		})
+	}
+}
+
+func TestBFFProductionCallbackBindsCustodyBeforeIssuingCookiesAndRevokesOnBindingFailure(t *testing.T) {
+	base := time.Date(2026, 9, 14, 17, 0, 0, 0, time.UTC)
+	callbackAt := base.Add(time.Minute)
+	for _, test := range []struct {
+		name       string
+		bindErr    error
+		wantStatus int
+		wantActive bool
+	}{
+		{"bound", nil, http.StatusSeeOther, true},
+		{"binding failure", webaccess.ErrUnavailable, http.StatusServiceUnavailable, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			state, stateDigest, _ := webaccess.IssueCorrelation(webaccess.PurposeOAuthState)
+			nonce, nonceDigest, _ := webaccess.IssueCorrelation(webaccess.PurposeOIDCNonce)
+			binding, bindingDigest, _ := webaccess.IssueCorrelation(webaccess.PurposeLoginBinding)
+			verifier, challenge, _ := webaccess.IssuePKCE()
+			intent := webaccess.AuthenticationIntent{SchemaVersion: webaccess.SchemaVersion, ProviderID: "production-oidc",
+				RequestID: "production-callback", CallbackID: "oidc-callback", ReturnRouteID: "portfolio",
+				State: state, StateDigest: stateDigest, Nonce: nonce, NonceDigest: nonceDigest, LoginBinding: bindingDigest,
+				CodeVerifier: verifier, CodeChallenge: challenge, RequestedAt: base, ExpiresAt: base.Add(5 * time.Minute)}
+			intentScope := webaccess.AuthenticationIntentScope{SchemaVersion: webaccess.SchemaVersion, OrganizationID: "org-001",
+				AccessPlane: webaccess.AuthenticationPlaneUser, BrowserOrigin: "https://users.example.test", ProviderID: "production-oidc"}
+			custodyScope := webaccess.SessionTokenCustodyScope{SchemaVersion: webaccess.SchemaVersion, OrganizationID: "org-001",
+				AccessPlane: webaccess.AuthenticationPlaneUser, BrowserOrigin: "https://users.example.test", ProviderID: "production-oidc"}
+			intentStore := &productionCallbackIntentStore{scope: intentScope, intent: intent, binding: binding}
+			custody := &productionBindingCustody{scope: custodyScope, bindErr: test.bindErr}
+			provider := &productionCallbackProviderFixture{now: callbackAt}
+			sessions := newMemorySessions()
+			principal := &principals{current: webaccess.GovernedPrincipal{OrganizationID: "org-001", Subject: "user-001",
+				Roles: []webaccess.Role{webaccess.RoleSecurityAnalyst}, RevocationVersion: 1}}
+			config := Config{Mode: webaccess.ModeProduction, PublicOrigin: "https://users.example.test",
+				GatewayPolicy: webaccess.GatewayPolicy{SchemaVersion: webaccess.SchemaVersion, Mode: webaccess.GatewayDirectTLS,
+					AllowedHosts: []string{"users.example.test"}, AllowedRoutes: []webaccess.RouteClass{webaccess.RouteBrowser}},
+				ProviderName: provider.Descriptor().Name, CustodyName: custody.Descriptor().Name,
+				IntentStoreName: intentStore.Descriptor().Name, IdentityOrganizationID: "org-001",
+				IdentityAccessPlane: webaccess.AuthenticationPlaneUser, DefaultReturnRoute: "portfolio",
+				ReturnRoutes: map[string]string{"portfolio": "/"}, IntentTTL: 5 * time.Minute,
+				SessionPolicy: webaccess.SessionPolicy{IdleTTL: 30 * time.Minute, AbsoluteTTL: 8 * time.Hour}}
+			handler, err := New(config, Dependencies{Providers: []webaccess.IdentityProvider{provider},
+				Custodies: []webaccess.TokenCustody{custody}, IntentStores: []webaccess.AuthenticationIntentStore{intentStore},
+				Sessions: sessions, SessionLocator: sessions, Governance: principal, SessionAuthority: principal,
+				Now: func() time.Time { return callbackAt }})
+			if err != nil {
+				t.Fatal(err)
+			}
+			request := httptest.NewRequest(http.MethodGet, config.PublicOrigin+CallbackPath+"?code=opaque-code&state="+url.QueryEscape(state.Reveal()), nil)
+			request.AddCookie(&http.Cookie{Name: loginCookieName, Value: binding.Reveal()})
+			response := httptest.NewRecorder()
+			handler.ServeHTTP(response, request)
+			if response.Code != test.wantStatus || custody.storeCalls != 1 || custody.bindCalls != 1 {
+				t.Fatalf("status=%d store=%d bind=%d", response.Code, custody.storeCalls, custody.bindCalls)
+			}
+			hasSessionCookie := strings.Contains(strings.Join(response.Header().Values("Set-Cookie"), "\n"), sessionCookieName+"=")
+			if hasSessionCookie != test.wantActive {
+				t.Fatalf("session cookie=%t want=%t", hasSessionCookie, test.wantActive)
+			}
+			sessions.mu.Lock()
+			defer sessions.mu.Unlock()
+			if len(sessions.records) != 1 {
+				t.Fatalf("session records=%d", len(sessions.records))
+			}
+			for _, record := range sessions.records {
+				if (record.State == webaccess.SessionActive) != test.wantActive {
+					t.Fatalf("session state=%s active=%t", record.State, test.wantActive)
+				}
+			}
+			if !test.wantActive && custody.deleteCalls != 1 {
+				t.Fatalf("binding failure cleanup calls=%d", custody.deleteCalls)
 			}
 		})
 	}
