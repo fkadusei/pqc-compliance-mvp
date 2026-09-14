@@ -290,9 +290,9 @@ var currentCatalog = Catalog{SchemaVersion: SchemaVersion, UseCases: []UseCase{
 	},
 	{
 		ID: "browser-session-token-custody", Purpose: "Keep identity-provider access and refresh token bodies outside the browser and session metadata",
-		Owner: "future pqcscan-web SessionTokenCustody adapters", Authority: AuthorityDeployment, Selection: SelectionDeployment,
-		ProfileVersion: "session-token-custody-v1", SchemaBinding: "web access contract 1.0.0 TokenCustody",
-		ReplacementBoundary: "provider-neutral SessionTokenCustody adapter with exact no-fallback selection",
+		Owner: "internal/sessioncustody/production and deployment SessionTokenMaterialCustody adapters", Authority: AuthorityDeployment, Selection: SelectionDeployment,
+		ProfileVersion: "session-token-custody-v1", SchemaBinding: "web access token custody contract and PostgreSQL migrations 084-085",
+		ReplacementBoundary: "production TokenCustody coordinator plus provider-neutral SessionTokenMaterialCustody with exact scoped no-fallback selection",
 		MigrationPlan:       "add and qualify a successor custody profile, rewrap or reauthenticate bounded active sessions under explicit server authority, activate the successor, revoke and destroy old references, then remove the adapter without plaintext or development fallback",
 		Algorithms:          []Algorithm{{ID: "APPROVED-SECRET-CUSTODY", State: StateDeploymentActive, Standard: "deployment-approved KMS/HSM/Vault envelope or opaque custody profile", Role: "identity-provider token confidentiality and integrity"}},
 		UnknownBehavior:     "fail-closed", Fallback: "none",

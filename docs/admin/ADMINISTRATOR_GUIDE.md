@@ -1,5 +1,7 @@
 # PQCScan administrator guide
 
+Provider access and refresh tokens now have a production-class custody workflow that binds them to the exact active session before any browser cookie is issued. Administrators cannot view, export, edit or choose the token store from the provider page. Platform operators must install and qualify the deployment's external custody adapter. If it is unavailable, affected sessions fail and no weaker login method is selected. Rotation may require the user to sign in again after a partial failure, but the previous session is never restored.
+
 OIDC/SAML login-in-progress records can now be made restart-safe without storing their confidential nonce or PKCE verifier in PostgreSQL. This is deployment infrastructure, not an administrator-editable setting: the platform operator must install and qualify a production custody adapter before an external provider can be enabled. The provider page must never display custody contents. If custody or reconciliation is unavailable, new or affected logins fail safely and no weaker provider is selected.
 
 The B4D1 foundation now separates the future user site and administration site at the listening-port boundary. The public listener cannot serve `/admin`; the private listener cannot serve public `/v1` APIs, and cookies from one plane are rejected on the other. This is not yet a deployable administrator site: production authentication-intent custody, external token custody and packaging remain D2-D4. Even after packaging, the platform operator must keep the private address off public networks.

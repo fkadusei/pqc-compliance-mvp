@@ -116,7 +116,10 @@ func (custody *ProductionBrowserSessionCustody) ValidateBrowserSession(ctx conte
 		return ErrForbidden
 	}
 	adapter, err := webaccess.SelectTokenCustody(record.CustodyReference.Adapter, webaccess.ModeProduction, custody.external)
-	if err != nil || adapter.Validate(ctx, authority, record.CustodyReference) != nil || ctx.Err() != nil {
+	bound, boundOK := adapter.(webaccess.BoundTokenCustody)
+	if err != nil || !boundOK || bound.Scope().OrganizationID != record.OrganizationID ||
+		bound.Scope().ProviderID != record.ProviderID || bound.Scope().AccessPlane != webaccess.AuthenticationPlaneAdministration ||
+		adapter.Validate(ctx, authority, record.CustodyReference) != nil || ctx.Err() != nil {
 		return ErrForbidden
 	}
 	return nil

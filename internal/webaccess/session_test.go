@@ -219,7 +219,10 @@ func TestSensitiveTokenBundleIsClosedAndRedacted(t *testing.T) {
 	}
 }
 
-type fakeCustody struct{ descriptor AdapterDescriptor }
+type fakeCustody struct {
+	descriptor AdapterDescriptor
+	scope      SessionTokenCustodyScope
+}
 
 func (f *fakeCustody) Descriptor() AdapterDescriptor { return f.descriptor }
 func (*fakeCustody) Store(context.Context, CustodyAuthority, TokenBundle) (CustodyReference, error) {
@@ -234,10 +237,16 @@ func (*fakeCustody) Load(context.Context, CustodyAuthority, CustodyReference) (T
 func (*fakeCustody) Delete(context.Context, CustodyAuthority, CustodyReference) error {
 	return ErrUnavailable
 }
+func (custody *fakeCustody) Scope() SessionTokenCustodyScope { return custody.scope }
+func (*fakeCustody) Bind(context.Context, CustodyAuthority, CustodyReference, time.Time) error {
+	return ErrUnavailable
+}
 
 func TestTokenCustodySelectionHasNoFallback(t *testing.T) {
 	evaluation := &fakeCustody{descriptor: AdapterDescriptor{Name: "development-memory", Class: ClassEvaluation}}
-	production := &fakeCustody{descriptor: AdapterDescriptor{Name: "vault-session-custody", Class: ClassProduction}}
+	production := &fakeCustody{descriptor: AdapterDescriptor{Name: "vault-session-custody", Class: ClassProduction},
+		scope: SessionTokenCustodyScope{SchemaVersion: SchemaVersion, OrganizationID: "org-001",
+			AccessPlane: AuthenticationPlaneUser, BrowserOrigin: "https://users.example.test", ProviderID: "oidc-main"}}
 	selected, err := SelectTokenCustody(production.descriptor.Name, ModeProduction, []TokenCustody{evaluation, production})
 	if err != nil || selected != production {
 		t.Fatalf("production custody selection=%v error=%v", selected, err)

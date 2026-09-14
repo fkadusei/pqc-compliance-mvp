@@ -1,5 +1,7 @@
 # Key management and KMS
 
+ADR 0201 introduces `session-token-custody-v1` as an external material-custody boundary, not a license to place OAuth/OIDC tokens directly into KMS signing APIs or PostgreSQL. A concrete adapter may use Vault, HSM/KMS-backed envelope encryption or an organization service, but it must register the exact confidentiality/integrity algorithm and key authority, bind organization/plane/origin/provider/session plus token profile/expiry, keep plaintext out of logs/backups, support rotation and verified deletion, and fail without fallback. The current repository supplies the coordinator and test seam only; D4 must select and qualify concrete adapters.
+
 - **Audience:** cryptographic custodians, security architects, platform administrators, and operators
 - **Applies to:** source `0.100.0`
 - **Status:** Provider-neutral contracts built; selected local and AWS qualification evidence exists; complete production qualification remains provider/profile specific

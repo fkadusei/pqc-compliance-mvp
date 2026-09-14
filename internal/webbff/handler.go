@@ -132,6 +132,14 @@ func New(config Config, dependencies Dependencies) (*Handler, error) {
 		if err != nil {
 			return nil, err
 		}
+		if config.Mode == webaccess.ModeProduction {
+			bound, ok := custody.(webaccess.BoundTokenCustody)
+			if !ok || bound.Scope() != (webaccess.SessionTokenCustodyScope{SchemaVersion: webaccess.SchemaVersion,
+				OrganizationID: config.IdentityOrganizationID, AccessPlane: config.IdentityAccessPlane,
+				BrowserOrigin: config.PublicOrigin, ProviderID: provider.Descriptor().Name}) {
+				return nil, webaccess.ErrUnavailable
+			}
+		}
 		intents, err = webaccess.SelectAuthenticationIntentStore(config.IntentStoreName, config.Mode, dependencies.IntentStores)
 		if err != nil {
 			return nil, err
@@ -361,6 +369,18 @@ func (handler *Handler) callback(writer http.ResponseWriter, request *http.Reque
 		_ = handler.custody.Delete(context.WithoutCancel(request.Context()), authority, reference)
 		writeError(writer, http.StatusServiceUnavailable, "session_unavailable")
 		return
+	}
+	if handler.config.Mode == webaccess.ModeProduction {
+		bound, ok := handler.custody.(webaccess.BoundTokenCustody)
+		if !ok || bound.Bind(request.Context(), authority, reference, now) != nil {
+			cleanupContext := context.WithoutCancel(request.Context())
+			_, _ = handler.sessions.Revoke(cleanupContext, record.OrganizationID, record.Key,
+				webaccess.RevocationRequest{RequestID: "custody-bind-" + record.Key.Value[:32], ExpectedVersion: record.Version,
+					Reason: webaccess.RevocationSecurity, RequestedAt: now}, handler.config.SessionPolicy)
+			_ = handler.custody.Delete(cleanupContext, authority, reference)
+			writeError(writer, http.StatusServiceUnavailable, "session_unavailable")
+			return
+		}
 	}
 	setCookie(writer, sessionCookieName, sessionValue.Reveal(), record.AbsoluteExpiresAt, true, http.SameSiteStrictMode)
 	setCookie(writer, csrfCookieName, csrfValue.Reveal(), record.AbsoluteExpiresAt, false, http.SameSiteStrictMode)
