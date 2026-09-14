@@ -1,5 +1,16 @@
 # Validation Record
 
+## PQC-043C2B4D4A Vault Transit/KV web material custody — 2026-09-14
+
+ADR 0202 adds one concrete preflight-gated Vault adapter for the D2 authentication-intent and D3 session-token material contracts. This is **built and cloud-free tested**, not supervised listener/gateway composition, live Vault qualification or production qualification.
+
+- `make test-web-material-custody` passes race-enabled adapter plus D2/D3/web-access suites. The protocol double exercises certificate-login shape, exact service-token policy set and bounded cache invalidation; exact non-derived/non-exportable/non-backupable/non-deletable `aes256-gcm96` Transit and one-version CAS-required KV preflight; 5-second to 5-minute preflight expiry; canonical authority AAD; ciphertext-only KV writes; create-only concurrency; D2 at-most-once take; D3 decrypting validation/load/delete; process reconstruction; tenant/plane/origin/provider/token-profile/reference/ciphertext substitution; expiry/cancellation; strict HTTPS/path/configuration/JSON/media/response bounds; token zeroing and raw-error closure.
+- Synthetic nonce, PKCE verifier, access-token and refresh-token canaries are checked in both raw and base64 forms and are absent from every KV write. No static Vault token or arbitrary list/decrypt/path API exists.
+- Security diff review covered every changed source file. It identified and closed two design gaps before finalization: exact returned Vault token policies are now required, and successful profile preflight now expires internally even if the future supervisor stalls. No reportable vulnerability remained in the final reviewed diff.
+- Final `make test-local` passes all Go packages, 62 frontend tests plus one opt-in skip, generated contract checks, frontend authority boundaries, both frontend builds, Storybook and production npm audit with zero findings.
+- Final Windows AMD64 and ARM64 `make test-platform-builds`, `make test-governance`, project-cache `go vet ./...`, `go mod tidy -diff` and `git diff --check` pass. No dependency, schema, migration, executable or posture-policy behavior changed; PostgreSQL and parser/fuzz gates are therefore not applicable to this adapter slice.
+- Live Vault, real TLS certificate lifecycle, Vault policy denial/audit correlation, HA, backup/restore, upgrade, throttling/load/latency and independent deployment approval were not run and are not claimed. D4B must supervise fresh preflight and D2/D3 reconciliation; D4C/D must add direct/authenticated-gateway packaging; B4E retains exact live qualification.
+
 ## PQC-043C2B4D3 production external session-token custody — 2026-09-14
 
 ADR 0201 and migrations 084-085 add the scoped production session-token metadata/material split, bind-before-cookie BFF ordering, abandoned/expired reconciliation and fail-closed session rotation. This is **built and locally exercised with production-class test material custody**, not a concrete approved external custody implementation, released web service or production qualification.

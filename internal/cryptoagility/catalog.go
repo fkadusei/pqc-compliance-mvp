@@ -298,6 +298,20 @@ var currentCatalog = Catalog{SchemaVersion: SchemaVersion, UseCases: []UseCase{
 		UnknownBehavior:     "fail-closed", Fallback: "none",
 	},
 	{
+		ID: "vault-web-material-custody", Purpose: "Encrypt and retain browser authentication-intent and identity-provider token material outside PQCScan persistence",
+		Owner: "internal/materialcustody/vaulttransitkv", Authority: AuthorityDeployment, Selection: SelectionDeployment,
+		ProfileVersion: "vault-transit-aes256-gcm96-kvv2-v1", SchemaBinding: "Vault web material envelope 1.0.0 and D2/D3 material-custody contracts",
+		ReplacementBoundary: "provider-neutral AuthenticationIntentMaterialCustody and SessionTokenMaterialCustody interfaces plus one exact deployment adapter",
+		MigrationPlan:       "add and qualify a successor algorithm-labelled custody adapter, stop new writes to v1, rewrap bounded live session ciphertext or require reauthentication, drain one-use intents, activate the successor per deployment, verify deletion of v1 KV metadata and revoke the old Vault role/key policy without unlabelled or development fallback",
+		Algorithms: []Algorithm{
+			{ID: "TLS-1.3", State: StateDeploymentActive, Standard: "RFC 8446", Role: "Vault server authentication, confidentiality and certificate-authenticated workload transport"},
+			{ID: "X.509-CERT-AUTH", State: StateProviderRequired, Standard: "Vault certificate auth method", Role: "short-lived Vault token issuance without a configured static token"},
+			{ID: "AES-256-GCM-96", State: StateDeploymentActive, Standard: "FIPS 197 and NIST SP 800-38D through Vault Transit aes256-gcm96", Role: "confidentiality and exact-authority AAD integrity"},
+			{ID: "VAULT-KV-V2-CAS", State: StateProviderRequired, Standard: "HashiCorp Vault KV v2 API", Role: "create-only ciphertext retention and permanent metadata/version deletion"},
+		},
+		UnknownBehavior: "fail-closed", Fallback: "none",
+	},
+	{
 		ID: "browser-transport", Purpose: "Encrypt and authenticate the same-origin browser-to-BFF transport",
 		Owner: "cmd/pqcscan-web, internal/webdelivery and internal/transporttls", Authority: AuthorityDeployment, Selection: SelectionDeployment,
 		ProfileVersion: "browser-tls13-x509-v1", SchemaBinding: "pqcscan-web configuration 1.1.0 TLS server and public-root client profiles",

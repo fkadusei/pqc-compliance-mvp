@@ -22,7 +22,7 @@ func TestCurrentCatalogIsClosedAndDefensive(t *testing.T) {
 		"directory-authentication-source-correlation", "directory-identity-protocol",
 		"github-app-authentication", "github-webhook-authentication", "git-object-integrity",
 		"immutable-content-digest", "local-password-verification", "local-static-credential-digest", "production-local-password-verification", "provider-credential-fingerprint", "public-certificate-evidence",
-		"release-artifact-trust", "runner-result-authentication", "saml-broker-identity-protocol", "secure-randomness", "vault-webhook-secret-custody",
+		"release-artifact-trust", "runner-result-authentication", "saml-broker-identity-protocol", "secure-randomness", "vault-web-material-custody", "vault-webhook-secret-custody",
 		"workload-enrollment-fingerprint", "workload-transport"}
 	sort.Strings(want)
 	got := make([]string, 0, len(catalog.UseCases))
