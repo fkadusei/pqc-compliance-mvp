@@ -48,6 +48,8 @@ type Config struct {
 	ProviderName             string
 	CustodyName              string
 	IntentStoreName          string
+	IdentityOrganizationID   string
+	IdentityAccessPlane      webaccess.AuthenticationAccessPlane
 	DashboardReaderName      string
 	AdministrationReaderName string
 	DefaultReturnRoute       string
@@ -133,6 +135,14 @@ func New(config Config, dependencies Dependencies) (*Handler, error) {
 		intents, err = webaccess.SelectAuthenticationIntentStore(config.IntentStoreName, config.Mode, dependencies.IntentStores)
 		if err != nil {
 			return nil, err
+		}
+		if config.Mode == webaccess.ModeProduction {
+			scoped, ok := intents.(webaccess.ScopedAuthenticationIntentStore)
+			if !ok || scoped.Scope() != (webaccess.AuthenticationIntentScope{SchemaVersion: webaccess.SchemaVersion,
+				OrganizationID: config.IdentityOrganizationID, AccessPlane: config.IdentityAccessPlane,
+				BrowserOrigin: config.PublicOrigin, ProviderID: provider.Descriptor().Name}) {
+				return nil, webaccess.ErrUnavailable
+			}
 		}
 		sessionAuthority = dependencies.SessionAuthority
 	}
@@ -323,7 +333,8 @@ func (handler *Handler) callback(writer http.ResponseWriter, request *http.Reque
 		return
 	}
 	principal, err := handler.governance.Resolve(request.Context(), result.Identity)
-	if err != nil || webaccess.ValidateGovernedPrincipal(principal) != nil {
+	if err != nil || webaccess.ValidateGovernedPrincipal(principal) != nil ||
+		(handler.config.Mode == webaccess.ModeProduction && principal.OrganizationID != handler.config.IdentityOrganizationID) {
 		writeError(writer, http.StatusForbidden, "identity_not_governed")
 		return
 	}
@@ -536,6 +547,17 @@ func validateConfig(config Config) error {
 		config.IntentTTL < time.Minute || config.IntentTTL > 10*time.Minute || config.LocalFormStoreName != "" ||
 		config.LocalFormTTL != 0 || config.LocalMaximumConcurrent != 0 || config.LocalOrganizationID != "" {
 		return webaccess.ErrInvalidContract
+	}
+	if config.ProviderName != localpassword.AdapterName {
+		if config.Mode == webaccess.ModeProduction {
+			if webaccess.ValidateAuthenticationIntentScope(webaccess.AuthenticationIntentScope{SchemaVersion: webaccess.SchemaVersion,
+				OrganizationID: config.IdentityOrganizationID, AccessPlane: config.IdentityAccessPlane,
+				BrowserOrigin: config.PublicOrigin, ProviderID: config.ProviderName}) != nil {
+				return webaccess.ErrInvalidContract
+			}
+		} else if config.IdentityOrganizationID != "" || config.IdentityAccessPlane != "" {
+			return webaccess.ErrInvalidContract
+		}
 	}
 	if _, exists := config.ReturnRoutes[config.DefaultReturnRoute]; !exists {
 		return webaccess.ErrInvalidContract

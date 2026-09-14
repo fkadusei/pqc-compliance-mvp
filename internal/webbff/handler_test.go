@@ -46,6 +46,61 @@ func (*fakeProvider) Logout(context.Context, webaccess.ExternalIdentity, webacce
 	return webaccess.ErrUnavailable
 }
 
+type productionProviderFixture struct{}
+
+func (*productionProviderFixture) Descriptor() webaccess.IdentityProviderDescriptor {
+	return webaccess.IdentityProviderDescriptor{Name: "production-oidc", Class: webaccess.ClassProduction,
+		Protocol: webaccess.ProtocolOIDC, Issuer: "https://id.example.test/tenant", AuthorizationOrigin: "https://id.example.test"}
+}
+func (*productionProviderFixture) Begin(context.Context, webaccess.AuthenticationIntent) (webaccess.AuthorizationPlan, error) {
+	return webaccess.AuthorizationPlan{}, webaccess.ErrUnavailable
+}
+func (*productionProviderFixture) Complete(context.Context, webaccess.AuthenticationIntent,
+	webaccess.AuthenticationCallback) (webaccess.AuthenticationResult, error) {
+	return webaccess.AuthenticationResult{}, webaccess.ErrUnavailable
+}
+func (*productionProviderFixture) Logout(context.Context, webaccess.ExternalIdentity, webaccess.CustodyReference) error {
+	return webaccess.ErrUnavailable
+}
+
+type productionCustodyFixture struct{}
+
+func (*productionCustodyFixture) Descriptor() webaccess.AdapterDescriptor {
+	return webaccess.AdapterDescriptor{Name: "production-token-custody", Class: webaccess.ClassProduction}
+}
+func (*productionCustodyFixture) Store(context.Context, webaccess.CustodyAuthority,
+	webaccess.TokenBundle) (webaccess.CustodyReference, error) {
+	return webaccess.CustodyReference{}, webaccess.ErrUnavailable
+}
+func (*productionCustodyFixture) Validate(context.Context, webaccess.CustodyAuthority, webaccess.CustodyReference) error {
+	return webaccess.ErrUnavailable
+}
+func (*productionCustodyFixture) Load(context.Context, webaccess.CustodyAuthority,
+	webaccess.CustodyReference) (webaccess.TokenBundle, error) {
+	return webaccess.TokenBundle{}, webaccess.ErrUnavailable
+}
+func (*productionCustodyFixture) Delete(context.Context, webaccess.CustodyAuthority, webaccess.CustodyReference) error {
+	return webaccess.ErrUnavailable
+}
+
+type scopedIntentStoreFixture struct {
+	scope webaccess.AuthenticationIntentScope
+}
+
+func (*scopedIntentStoreFixture) Descriptor() webaccess.AdapterDescriptor {
+	return webaccess.AdapterDescriptor{Name: "production-intent-store", Class: webaccess.ClassProduction}
+}
+func (store *scopedIntentStoreFixture) Scope() webaccess.AuthenticationIntentScope {
+	return store.scope
+}
+func (*scopedIntentStoreFixture) Put(context.Context, webaccess.AuthenticationIntent) error {
+	return webaccess.ErrUnavailable
+}
+func (*scopedIntentStoreFixture) Consume(context.Context, webaccess.OpaqueValue, webaccess.OpaqueValue,
+	time.Time) (webaccess.AuthenticationIntent, error) {
+	return webaccess.AuthenticationIntent{}, webaccess.ErrUnavailable
+}
+
 type memorySessions struct {
 	mu      sync.Mutex
 	records map[string]webaccess.SessionRecord
@@ -436,6 +491,7 @@ func TestBFFProductionModeCannotUseEvaluationAdapters(t *testing.T) {
 	config := Config{Mode: webaccess.ModeProduction, PublicOrigin: "https://pqcscan.example.com", GatewayPolicy: webaccess.GatewayPolicy{SchemaVersion: webaccess.SchemaVersion,
 		Mode: webaccess.GatewayDirectTLS, AllowedHosts: []string{"pqcscan.example.com"}, AllowedRoutes: []webaccess.RouteClass{webaccess.RouteBrowser}},
 		ProviderName: "evaluation-oidc", CustodyName: custodymemory.AdapterName, IntentStoreName: intentmemory.AdapterName,
+		IdentityOrganizationID: "org-001", IdentityAccessPlane: webaccess.AuthenticationPlaneUser,
 		DefaultReturnRoute: "portfolio", ReturnRoutes: map[string]string{"portfolio": "/app", AdministrationReturnRoute: AdministrationPath}, IntentTTL: 5 * time.Minute,
 		SessionPolicy: webaccess.SessionPolicy{IdleTTL: 30 * time.Minute, AbsoluteTTL: 8 * time.Hour}}
 	_, err := New(config, Dependencies{Providers: []webaccess.IdentityProvider{provider}, Custodies: []webaccess.TokenCustody{custody},
@@ -443,6 +499,49 @@ func TestBFFProductionModeCannotUseEvaluationAdapters(t *testing.T) {
 		SessionAuthority: principal, Now: func() time.Time { return now }})
 	if !errors.Is(err, webaccess.ErrUnavailable) {
 		t.Fatalf("production selected evaluation adapters: %v", err)
+	}
+}
+
+func TestBFFProductionModeRequiresExactAuthenticationIntentScope(t *testing.T) {
+	now := time.Date(2026, 9, 13, 20, 0, 0, 0, time.UTC)
+	provider := &productionProviderFixture{}
+	custody := &productionCustodyFixture{}
+	sessions := newMemorySessions()
+	principal := &principals{current: webaccess.GovernedPrincipal{OrganizationID: "org-001", Subject: "user-001",
+		Roles: []webaccess.Role{webaccess.RoleSecurityAnalyst}, RevocationVersion: 1}}
+	config := Config{Mode: webaccess.ModeProduction, PublicOrigin: "https://users.example.test",
+		GatewayPolicy: webaccess.GatewayPolicy{SchemaVersion: webaccess.SchemaVersion, Mode: webaccess.GatewayDirectTLS,
+			AllowedHosts: []string{"users.example.test"}, AllowedRoutes: []webaccess.RouteClass{webaccess.RouteBrowser}},
+		ProviderName: provider.Descriptor().Name, CustodyName: custody.Descriptor().Name,
+		IntentStoreName: "production-intent-store", IdentityOrganizationID: "org-001",
+		IdentityAccessPlane: webaccess.AuthenticationPlaneUser, DefaultReturnRoute: "portfolio",
+		ReturnRoutes: map[string]string{"portfolio": "/"}, IntentTTL: 5 * time.Minute,
+		SessionPolicy: webaccess.SessionPolicy{IdleTTL: 30 * time.Minute, AbsoluteTTL: 8 * time.Hour}}
+	scope := webaccess.AuthenticationIntentScope{SchemaVersion: webaccess.SchemaVersion, OrganizationID: "org-001",
+		AccessPlane: webaccess.AuthenticationPlaneUser, BrowserOrigin: config.PublicOrigin, ProviderID: provider.Descriptor().Name}
+	dependencies := Dependencies{Providers: []webaccess.IdentityProvider{provider}, Custodies: []webaccess.TokenCustody{custody},
+		IntentStores: []webaccess.AuthenticationIntentStore{&scopedIntentStoreFixture{scope: scope}}, Sessions: sessions,
+		SessionLocator: sessions, Governance: principal, SessionAuthority: principal, Now: func() time.Time { return now }}
+	if _, err := New(config, dependencies); err != nil {
+		t.Fatal(err)
+	}
+	for name, mutate := range map[string]func(*webaccess.AuthenticationIntentScope){
+		"organization": func(value *webaccess.AuthenticationIntentScope) { value.OrganizationID = "org-002" },
+		"plane": func(value *webaccess.AuthenticationIntentScope) {
+			value.AccessPlane = webaccess.AuthenticationPlaneAdministration
+		},
+		"origin":   func(value *webaccess.AuthenticationIntentScope) { value.BrowserOrigin = "https://admin.example.test" },
+		"provider": func(value *webaccess.AuthenticationIntentScope) { value.ProviderID = "other-production-oidc" },
+	} {
+		t.Run(name, func(t *testing.T) {
+			changed := scope
+			mutate(&changed)
+			changedDependencies := dependencies
+			changedDependencies.IntentStores = []webaccess.AuthenticationIntentStore{&scopedIntentStoreFixture{scope: changed}}
+			if _, err := New(config, changedDependencies); !errors.Is(err, webaccess.ErrUnavailable) {
+				t.Fatalf("scope substitution error=%v", err)
+			}
+		})
 	}
 }
 

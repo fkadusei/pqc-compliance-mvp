@@ -225,7 +225,7 @@ func SelectAuthenticationIntentStore(name string, mode DeploymentMode, stores []
 	var selected AuthenticationIntentStore
 	seen := map[string]struct{}{}
 	for _, store := range stores {
-		if store == nil || ValidateAdapterDescriptor(store.Descriptor()) != nil {
+		if interfaceIsNil(store) || ValidateAdapterDescriptor(store.Descriptor()) != nil {
 			return nil, ErrInvalidContract
 		}
 		descriptor := store.Descriptor()
@@ -239,6 +239,12 @@ func SelectAuthenticationIntentStore(name string, mode DeploymentMode, stores []
 	}
 	if selected == nil || (mode == ModeProduction && selected.Descriptor().Class != ClassProduction) {
 		return nil, ErrUnavailable
+	}
+	if mode == ModeProduction {
+		scoped, ok := selected.(ScopedAuthenticationIntentStore)
+		if !ok || ValidateAuthenticationIntentScope(scoped.Scope()) != nil {
+			return nil, ErrUnavailable
+		}
 	}
 	return selected, nil
 }

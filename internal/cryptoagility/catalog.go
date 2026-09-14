@@ -278,6 +278,17 @@ var currentCatalog = Catalog{SchemaVersion: SchemaVersion, UseCases: []UseCase{
 		UnknownBehavior: "fail-closed", Fallback: "none",
 	},
 	{
+		ID: "browser-authentication-intent-custody", Purpose: "Protect one-use OIDC or SAML nonce and PKCE verifier material outside PostgreSQL metadata",
+		Owner: "internal/authintent/production and deployment AuthenticationIntentMaterialCustody adapters", Authority: AuthorityDeployment, Selection: SelectionDeployment,
+		ProfileVersion: "auth-intent-custody-v1", SchemaBinding: "web authentication intent custody contract and PostgreSQL migrations 082-083",
+		ReplacementBoundary: "provider-neutral AuthenticationIntentMaterialCustody with exact scoped PostgreSQL lifecycle and no-fallback selection",
+		MigrationPlan:       "qualify a successor custody profile, drain or expire all READY intents under the prior profile, activate the successor per deployment, reconcile and destroy prior material, then remove prior issuance without accepting legacy or evaluation fallback",
+		Algorithms:          []Algorithm{{ID: "APPROVED-SECRET-CUSTODY", State: StateDeploymentActive, Standard: "deployment-approved KMS/HSM/Vault envelope or opaque custody profile", Role: "nonce and PKCE verifier confidentiality, integrity and one-use release"}},
+		SourceFiles:         []string{"internal/storage/postgres/authentication_intents.go"},
+		CryptoImports:       []string{"crypto/subtle"},
+		UnknownBehavior:     "fail-closed", Fallback: "none",
+	},
+	{
 		ID: "browser-session-token-custody", Purpose: "Keep identity-provider access and refresh token bodies outside the browser and session metadata",
 		Owner: "future pqcscan-web SessionTokenCustody adapters", Authority: AuthorityDeployment, Selection: SelectionDeployment,
 		ProfileVersion: "session-token-custody-v1", SchemaBinding: "web access contract 1.0.0 TokenCustody",

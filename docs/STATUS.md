@@ -1,6 +1,6 @@
 # Current project status
 
-**Provider mutation status:** B3D2/B3D3 workflow/UI are locally exercised. B4C1-C5 add production source separation, managed-local grant/custody, durable non-destructive provider-policy governance, exact production-class provider tests, bounded operator retention, distributed authenticated rate authority, deployment deadlines and three-engine browser evidence. B4D1 now adds the direct-TLS separated public/private listener foundation. Approved production authentication-intent custody, external token custody, deployable composition and live qualification remain open. See [implementation review](PROVIDER_MUTATION_REVIEW.md).
+**Provider mutation status:** B3D2/B3D3 workflow/UI are locally exercised. B4C1-C5 add production source separation, managed-local grant/custody, durable non-destructive provider-policy governance, exact production-class provider tests, bounded operator retention, distributed authenticated rate authority, deployment deadlines and three-engine browser evidence. B4D1 adds the direct-TLS separated listener foundation; B4D2 adds production-class scoped authentication-intent metadata/custody orchestration. A concrete approved external intent/token custody, deployable composition and live qualification remain open. See [implementation review](PROVIDER_MUTATION_REVIEW.md).
 
 **As of:** 2026-09-13
 
@@ -9,12 +9,14 @@
 **B3D2 persistence:** ADR 0172 repairs migration-065 upgrades; ADR 0173 and migrations 066/067 add forced-RLS confirmations and bounded immutable result receipts. Confirmation consumption and domain mutation commit together. A revoked session cannot retrieve a browser receipt.
 **Source version:** `0.100.0`
 **Implementation baseline:** deterministic scanning/policy, enforced cryptographic-use inventory and source gate, authenticated discovery lifecycle, governed webhook-secret activation/revocation plus concrete Vault KV v2 custody, imported-key AWS KMS GitHub App signer contract, signed image admission, exact enrollment projection, normal mTLS traffic, live CSI renewal, locally qualified API/broker client-certificate revocation, API/PostgreSQL outage recovery, collector-broker process recovery, two-replica rolling identity replacement, and authorized evaluation signer recovery
-**Current development edge:** `PQC-043C2B4D1` is built/local: two direct-TLS listener planes enforce distinct production profiles, addresses, origins and certificates; close cross-plane routes/cookies and forwarded authority; require the C5 production provider boundary; and stop together under bounded shutdown (ADR 0199)
-**Immediate next slice:** `PQC-043C2B4D2` — add durable, one-use production authentication-intent custody without storing authorization responses, assertions, tokens or passwords
+**Current development edge:** `PQC-043C2B4D2` is built/local: a tenant/plane/origin/provider-bound PostgreSQL lifecycle stores only safe authentication-intent metadata and coordinates exact one-use nonce/PKCE release through a separate production-class custody interface with expiry reconciliation (ADR 0200; migrations 082-083)
+**Immediate next slice:** `PQC-043C2B4D3` — add external identity-provider token/session custody with opaque handles, rotation, revocation, expiry and no fallback
 
 This file is the canonical plain-language status summary. See [Project charter](PROJECT_CHARTER.md), [Current Architecture V140](CURRENT_ARCHITECTURE_V140.html), [Manual Production Recovery](MANUAL_PRODUCTION_RECOVERY.md), [Production Identity and Privileged Access](PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md), [Administration Architecture](ADMINISTRATION_ARCHITECTURE.md), [Administration UX Task Catalog](ADMIN_UX_TASK_CATALOG.md), [Local Identity Operations](LOCAL_IDENTITY_OPERATIONS.md), [Detailed Frontend Architecture](PQCSCAN_FRONTEND_ARCHITECTURE.html), [Cryptographic agility](CRYPTO_AGILITY.md), and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html). V3 through V139 remain historical snapshots.
 
 ## Built and tested
+
+- ADR 0200 and migrations 082-083 add production-class authentication-intent custody orchestration. `internal/authintent/production` separates safe immutable metadata from nonce/PKCE-verifier material, authorizes before custody write, activates only after success, atomically claims before release and reconciles expired/ambiguous cleanup without replay. PostgreSQL binds organization, access plane, exact origin/provider, digests/challenge/reference/time under forced RLS, constrained transitions, application no-delete authority and mandatory lifecycle audit; it has no authorization-code, assertion, nonce-body, verifier, token, password, secret or private-material fields. The production BFF now requires exact scoped store authority and same-organization governance output. Race tests and disposable PostgreSQL restart/cross-tenant/concurrency/immutability/audit/secret-absence evidence pass using a production-class in-process test custody. This is built/local D2 metadata/orchestration, not an approved external custody implementation or production qualification.
 
 - ADR 0199 adds the `internal/webdelivery` separated-listener pair. Public-user and private-administration servers bind distinct IP-literal addresses, HTTPS origins, production-active identity profiles and leaf certificates; require TLS 1.3 and exact Host; reject proxy/identity authority headers and cross-plane cookies; and keep public privileged routes and private user APIs closed. Recognized provider routes can reach the private mux only through the exact organization/origin-bound C5 `ProductionProviderBoundary`. Both sockets bind before service and either listener's failure or cancellation shuts down the pair within a configured bound. Real-TLS race tests pass with ephemeral memory-only certificates. This is built/local D1, not approved production intent/token custody, deployable gateway composition or production qualification.
 
@@ -221,9 +223,9 @@ The cryptographic context gap is also explicit: findings, policy decisions, owne
 
 ## Next three development slices
 
-1. `PQC-043C2B4D`: separated private/public listeners and approved external session/intent custody packaging.
-2. `PQC-043C2B4E`: provider rollover, logout/revocation, outage/HA/load/recovery and retained live qualification.
-3. `PQC-043C2B4F`: legacy quarantined provider-reference retirement and constraint closure.
+1. `PQC-043C2B4D3`: external identity-provider token/session custody with opaque handles, rotation, revocation and no fallback.
+2. `PQC-043C2B4D4`: joined listener/intent/token-custody packaging for direct and authenticated-gateway deployment profiles.
+3. `PQC-043C2B4E`: provider rollover, logout/revocation, outage/HA/load/recovery and retained live qualification.
 
 Production-worker qualification continues as a separate evidence track and does not block cloud-free dispatcher development.
 
