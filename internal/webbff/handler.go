@@ -35,9 +35,12 @@ const (
 	LogoutPath                    = "/auth/logout"
 
 	loginCookieName       = "__Host-pqcscan-login"
+	userLoginCookieName   = "__Host-pqcscan-user-login"
 	localFormCookieName   = "__Host-pqcscan-local-form"
 	sessionCookieName     = "__Host-pqcscan-session"
+	userSessionCookieName = "__Host-pqcscan-user-session"
 	csrfCookieName        = "__Host-pqcscan-csrf"
+	userCSRFCookieName    = "__Host-pqcscan-user-csrf"
 	maximumLocalFormBytes = 4096
 )
 
@@ -301,17 +304,17 @@ func (handler *Handler) oidcLogin(writer http.ResponseWriter, request *http.Requ
 		writeError(writer, http.StatusServiceUnavailable, "authentication_unavailable")
 		return
 	}
-	setCookie(writer, loginCookieName, binding.Reveal(), intent.ExpiresAt, true, http.SameSiteLaxMode)
+	setCookie(writer, handler.loginCookieName(), binding.Reveal(), intent.ExpiresAt, true, http.SameSiteLaxMode)
 	http.Redirect(writer, request, plan.AuthorizationURL.Reveal(), http.StatusSeeOther)
 }
 
 func (handler *Handler) callback(writer http.ResponseWriter, request *http.Request) {
-	clearCookie(writer, loginCookieName, true, http.SameSiteLaxMode)
+	clearCookie(writer, handler.loginCookieName(), true, http.SameSiteLaxMode)
 	if request.Method != http.MethodGet || request.ContentLength > 0 || !exactQuery(request.URL.Query(), []string{"code", "state"}) {
 		writeError(writer, http.StatusUnauthorized, "authentication_failed")
 		return
 	}
-	bindingCookie, err := exactCookie(request, loginCookieName)
+	bindingCookie, err := exactCookie(request, handler.loginCookieName())
 	if err != nil {
 		writeError(writer, http.StatusUnauthorized, "authentication_failed")
 		return
@@ -372,18 +375,19 @@ func (handler *Handler) callback(writer http.ResponseWriter, request *http.Reque
 	}
 	if handler.config.Mode == webaccess.ModeProduction {
 		bound, ok := handler.custody.(webaccess.BoundTokenCustody)
-		if !ok || bound.Bind(request.Context(), authority, reference, now) != nil {
+		bindAt := handler.canonicalNow()
+		if !ok || bound.Bind(request.Context(), authority, reference, bindAt) != nil {
 			cleanupContext := context.WithoutCancel(request.Context())
 			_, _ = handler.sessions.Revoke(cleanupContext, record.OrganizationID, record.Key,
 				webaccess.RevocationRequest{RequestID: "custody-bind-" + record.Key.Value[:32], ExpectedVersion: record.Version,
-					Reason: webaccess.RevocationSecurity, RequestedAt: now}, handler.config.SessionPolicy)
+					Reason: webaccess.RevocationSecurity, RequestedAt: bindAt}, handler.config.SessionPolicy)
 			_ = handler.custody.Delete(cleanupContext, authority, reference)
 			writeError(writer, http.StatusServiceUnavailable, "session_unavailable")
 			return
 		}
 	}
-	setCookie(writer, sessionCookieName, sessionValue.Reveal(), record.AbsoluteExpiresAt, true, http.SameSiteStrictMode)
-	setCookie(writer, csrfCookieName, csrfValue.Reveal(), record.AbsoluteExpiresAt, false, http.SameSiteStrictMode)
+	setCookie(writer, handler.sessionCookieName(), sessionValue.Reveal(), record.AbsoluteExpiresAt, true, http.SameSiteStrictMode)
+	setCookie(writer, handler.csrfCookieName(), csrfValue.Reveal(), record.AbsoluteExpiresAt, false, http.SameSiteStrictMode)
 	http.Redirect(writer, request, handler.config.ReturnRoutes[intent.ReturnRouteID], http.StatusSeeOther)
 }
 
@@ -394,7 +398,7 @@ func (handler *Handler) session(writer http.ResponseWriter, request *http.Reques
 	}
 	record, principal, err := handler.authenticate(request)
 	if err != nil {
-		clearSessionCookies(writer)
+		handler.clearSessionCookies(writer)
 		writeError(writer, http.StatusUnauthorized, "unauthenticated")
 		return
 	}
@@ -405,7 +409,7 @@ func (handler *Handler) session(writer http.ResponseWriter, request *http.Reques
 }
 
 func (handler *Handler) logout(writer http.ResponseWriter, request *http.Request) {
-	defer clearSessionCookies(writer)
+	defer handler.clearSessionCookies(writer)
 	if request.Method != http.MethodPost || !exactQuery(request.URL.Query(), nil) || request.ContentLength > 0 ||
 		request.Header.Get("Origin") != handler.config.PublicOrigin || (request.Header.Get("Sec-Fetch-Site") != "" && request.Header.Get("Sec-Fetch-Site") != "same-origin") {
 		writeError(writer, http.StatusForbidden, "csrf_failed")
@@ -416,7 +420,7 @@ func (handler *Handler) logout(writer http.ResponseWriter, request *http.Request
 		writeError(writer, http.StatusUnauthorized, "unauthenticated")
 		return
 	}
-	csrfCookie, cookieErr := exactCookie(request, csrfCookieName)
+	csrfCookie, cookieErr := exactCookie(request, handler.csrfCookieName())
 	csrfHeader, headerErr := webaccess.ParseOpaqueValue(request.Header.Get("X-PQCScan-CSRF"))
 	csrfCookieValue, valueErr := webaccess.ParseOpaqueValue(valueOrEmpty(csrfCookie))
 	if cookieErr != nil || headerErr != nil || valueErr != nil || !webaccess.MatchCorrelation(csrfHeader, record.CSRF) || !webaccess.MatchCorrelation(csrfCookieValue, record.CSRF) {
@@ -439,7 +443,7 @@ func (handler *Handler) logout(writer http.ResponseWriter, request *http.Request
 }
 
 func (handler *Handler) authenticate(request *http.Request) (webaccess.SessionRecord, webaccess.GovernedPrincipal, error) {
-	cookie, err := exactCookie(request, sessionCookieName)
+	cookie, err := exactCookie(request, handler.sessionCookieName())
 	if err != nil {
 		return webaccess.SessionRecord{}, webaccess.GovernedPrincipal{}, webaccess.ErrUnauthenticated
 	}
@@ -654,6 +658,35 @@ func clearCookie(writer http.ResponseWriter, name string, httpOnly bool, sameSit
 func clearSessionCookies(writer http.ResponseWriter) {
 	clearCookie(writer, sessionCookieName, true, http.SameSiteStrictMode)
 	clearCookie(writer, csrfCookieName, false, http.SameSiteStrictMode)
+}
+
+func (handler *Handler) loginCookieName() string {
+	if handler != nil && handler.config.Mode == webaccess.ModeProduction &&
+		handler.config.IdentityAccessPlane == webaccess.AuthenticationPlaneUser {
+		return userLoginCookieName
+	}
+	return loginCookieName
+}
+
+func (handler *Handler) sessionCookieName() string {
+	if handler != nil && handler.config.Mode == webaccess.ModeProduction &&
+		handler.config.IdentityAccessPlane == webaccess.AuthenticationPlaneUser {
+		return userSessionCookieName
+	}
+	return sessionCookieName
+}
+
+func (handler *Handler) csrfCookieName() string {
+	if handler != nil && handler.config.Mode == webaccess.ModeProduction &&
+		handler.config.IdentityAccessPlane == webaccess.AuthenticationPlaneUser {
+		return userCSRFCookieName
+	}
+	return csrfCookieName
+}
+
+func (handler *Handler) clearSessionCookies(writer http.ResponseWriter) {
+	clearCookie(writer, handler.sessionCookieName(), true, http.SameSiteStrictMode)
+	clearCookie(writer, handler.csrfCookieName(), false, http.SameSiteStrictMode)
 }
 
 func setSecurityHeaders(header http.Header) {

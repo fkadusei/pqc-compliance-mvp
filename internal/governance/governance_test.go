@@ -462,8 +462,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-043C2B4D4B` is built/cloud-free tested",
-		"**Immediate next slice:** `PQC-043C2B4D4C` — join D1 direct-TLS public/private listeners",
+		"**Current development edge:** `PQC-043C2B4D4C` is locally qualified with synthetic external providers",
+		"**Immediate next slice:** `PQC-043C2B4D4D` — add the explicitly authenticated gateway profile",
 		"`PQC-052` is now a P0 foundation",
 		"`PQC-053` is a parallel P0 context track",
 		"**Future naming decision:** ADR 0188 approves **CipherPosture**",
@@ -539,9 +539,9 @@ func TestTabbedProductionArchitectureContract(t *testing.T) {
 		"PQC-053 is the planned governed cryptographic knowledge-graph track",
 		"PQC-055 will migrate the future CipherPosture product/repository identity",
 		"LDAP provider-routed login/session foundations and the NTLM/MD4-free simple-bind-only wire are locally qualified for evaluation",
-		"custody readiness supervision are built/local or cloud-free tested",
+		"joined direct-TLS user/admin login with PostgreSQL, Vault custody, supervision, distinct cookies and probes are built or locally qualified",
 		"React dashboard and role-aware administration shell are locally qualified",
-		"Vault webhook resolver, local PKI/CSI qualification and preflight-gated Transit/KV web material adapter are built",
+		"Vault webhook resolver, local PKI/CSI and preflight-gated Transit/KV web material custody are built",
 		"class=&quot;pqc-node partial&quot;&gt;&lt;strong&gt;Web dashboard",
 		"class=&quot;pqc-node partial&quot;&gt;&lt;strong&gt;HSM and Vault",
 		`[&quot;ArrowRight&quot;, &quot;ArrowLeft&quot;, &quot;Home&quot;, &quot;End&quot;]`,
@@ -2396,6 +2396,43 @@ func TestVaultMaterialCustodyAndSupervisorGovernance(t *testing.T) {
 		"built/cloud-free tested", "D4C", "B4E", "no fallback")
 	requireText(t, "Vault custody validation targets", makefile,
 		"test-web-material-custody", "test-web-custody-supervisor")
+}
+
+func TestJoinedDirectWebRuntimeGovernance(t *testing.T) {
+	root := repositoryRoot(t)
+	runtime := readFile(t, root, "internal/webdirectruntime/runtime.go")
+	bff := readFile(t, root, "internal/webbff/handler.go")
+	tests := readFile(t, root, "internal/webdirectruntime/runtime_test.go") +
+		readFile(t, root, "internal/webdirectruntime/runtime_postgres_integration_test.go") +
+		readFile(t, root, "internal/webbff/handler_test.go")
+	records := readFile(t, root, "docs/adr/0204-joined-direct-web-runtime.md") +
+		readFile(t, root, "docs/DIRECT_WEB_RUNTIME.md") + readFile(t, root, "docs/STATUS.md") +
+		readFile(t, root, "TODOS.md") + readFile(t, root, "docs/PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html")
+	makefile := readFile(t, root, "Makefile")
+	requireText(t, "joined direct runtime", runtime,
+		"webdirectruntime", "ProductionAuthenticationIntentLedger", "ProductionSessionTokenCustodyLedger",
+		"authintent.New", "sessioncustody.New", "vaulttransitkv.NewSessionStore", "webcustody.NewReconciler",
+		"webcustody.NewSupervisor", "webdelivery.NewPair", "GatewayDirectTLS", "AuthenticationPlaneUser",
+		"AuthenticationPlaneAdministration", "validateRuntimeDatabase", "current_user", "pqcscan_app",
+		"row_security", "rolsuper", "rolbypassrls", "rolinherit", "has_table_privilege",
+		"/livez", "/readyz", "ErrAlreadyServed", "material.Destroy")
+	forbidText(t, "joined direct runtime prohibited authority", runtime,
+		"GatewayTrustedProxy", "development_file", "AllowPlaintextLoopback", "PQC_POSTGRES_ADMIN_DSN")
+	requireText(t, "plane-separated external cookies", bff,
+		"__Host-pqcscan-user-login", "__Host-pqcscan-user-session", "__Host-pqcscan-user-csrf",
+		"handler.loginCookieName()", "handler.sessionCookieName()", "handler.csrfCookieName()", "bindAt")
+	requireText(t, "joined direct runtime tests", tests,
+		"TestDirectRuntimeConstructionJoinsExactProductionPlanes",
+		"TestDirectRuntimeRejectsPlaneAuthorityAndAdapterSubstitution",
+		"TestFrozenProviderAndReadersCloseDescriptorMutation", "TestProbeHandlerProjectsOnlyCurrentJoinedReadiness",
+		"TestJoinedDirectRuntimePostgresTLSLoginCustodyAndOutage", "restricted application database authority rejected",
+		"administrative database authority accepted", "Vault KV received confidential material",
+		"access-token-direct-runtime-canary", "refresh-token-direct-runtime-canary")
+	requireText(t, "joined direct runtime records", records,
+		"PQC-043C2B4D4C", "ADR 0204", "locally qualified with synthetic external providers",
+		"D4D", "B4E", "not production")
+	requireText(t, "joined direct runtime validation target", makefile,
+		"test-web-direct-runtime", "TestJoinedDirectRuntimePostgresTLSLoginCustodyAndOutage")
 }
 
 func TestProviderChangePolicyBaselineAndDurableSources(t *testing.T) {

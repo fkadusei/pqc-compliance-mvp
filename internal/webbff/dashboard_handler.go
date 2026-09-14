@@ -30,7 +30,7 @@ func (handler *Handler) dashboardRead(writer http.ResponseWriter, request *http.
 	}
 	_, principal, err := handler.authenticate(request)
 	if err != nil {
-		clearSessionCookies(writer)
+		handler.clearSessionCookies(writer)
 		writeError(writer, http.StatusUnauthorized, "unauthenticated")
 		return true
 	}

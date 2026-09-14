@@ -31,7 +31,7 @@ The exact profile is:
 | KV `cas_required` | `true` |
 | KV `max_versions` | `1` |
 
-The implementation refuses material operations until it reads and verifies this profile. The profile assertion must be refreshed within a configured 5-second to 5-minute bound; operations close when it becomes stale even if supervision fails. ADR 0203 now supplies continuous no-listener preflight and D2/D3 reconciliation supervision; D4C must join it to deployable readiness and listeners.
+The implementation refuses material operations until it reads and verifies this profile. The profile assertion must be refreshed within a configured 5-second to 5-minute bound; operations close when it becomes stale even if supervision fails. ADR 0203 supplies continuous preflight/reconciliation and ADR 0204 now joins it to locally qualified direct-TLS readiness with synthetic Vault behavior. Live Vault qualification remains B4E.
 
 ## Least-privilege Vault policy shape
 
