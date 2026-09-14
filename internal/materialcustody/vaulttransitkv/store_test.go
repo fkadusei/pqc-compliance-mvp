@@ -387,6 +387,39 @@ func TestDestroyIsTerminalAndClearsReadinessAndToken(t *testing.T) {
 	}
 }
 
+func TestPreflightRetainsFreshAuthorityWhileCheckingAndClosesOnFailure(t *testing.T) {
+	base := newFakeVault()
+	var block, fail atomic.Bool
+	entered, release := make(chan struct{}, 1), make(chan struct{})
+	transport := roundTripFunc(func(request *http.Request) (*http.Response, error) {
+		if request.URL.Path == "/v1/transit/keys/pqcscan-web-material" && block.Load() {
+			entered <- struct{}{}
+			<-release
+		}
+		if request.URL.Path == "/v1/transit/keys/pqcscan-web-material" && fail.Load() {
+			return jsonResponse(http.StatusOK, `{"data":{"type":"chacha20-poly1305","derived":false,"exportable":false,"allow_plaintext_backup":false,"deletion_allowed":false,"supports_encryption":true,"supports_decryption":true}}`), nil
+		}
+		return base.RoundTrip(request)
+	})
+	store := newTestStore(t, transport, canonicalTestTime())
+	block.Store(true)
+	done := make(chan error, 1)
+	go func() { done <- store.Preflight(context.Background()) }()
+	<-entered
+	if !store.isReady() {
+		t.Fatal("fresh profile authority closed during successful refresh")
+	}
+	close(release)
+	if err := <-done; err != nil || !store.isReady() {
+		t.Fatalf("refresh error=%v ready=%t", err, store.isReady())
+	}
+	block.Store(false)
+	fail.Store(true)
+	if err := store.Preflight(t.Context()); !errors.Is(err, webaccess.ErrUnavailable) || store.isReady() {
+		t.Fatalf("failed refresh error=%v ready=%t", err, store.isReady())
+	}
+}
+
 func TestProviderErrorsAreClosedAndTokenIsInvalidated(t *testing.T) {
 	canary := "RAW-VAULT-ERROR-CANARY"
 	var attempts atomic.Int64

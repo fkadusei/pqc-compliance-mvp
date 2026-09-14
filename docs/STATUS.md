@@ -1,6 +1,6 @@
 # Current project status
 
-**Provider mutation status:** B3D2/B3D3 workflow/UI are locally exercised. B4C1-C5 add production source separation, managed-local grant/custody, durable non-destructive provider-policy governance, exact production-class provider tests, bounded operator retention, distributed authenticated rate authority, deployment deadlines and three-engine browser evidence. B4D1 adds separated listeners; B4D2 adds scoped authentication-intent custody; B4D3 adds scoped external session-token custody; D4A adds one preflight-gated Vault Transit/KV material adapter. Supervised reconciliation, deployable listener/gateway composition and live qualification remain open. See [implementation review](PROVIDER_MUTATION_REVIEW.md).
+**Provider mutation status:** B3D2/B3D3 workflow/UI are locally exercised. B4C1-C5 add production source separation, managed-local grant/custody, durable non-destructive provider-policy governance, exact production-class provider tests, bounded operator retention, distributed authenticated rate authority, deployment deadlines and three-engine browser evidence. B4D1 adds separated listeners; B4D2 adds scoped authentication-intent custody; B4D3 adds scoped external session-token custody; D4A adds one preflight-gated Vault Transit/KV material adapter; D4B supervises fresh profile readiness and both reconcilers. Joined deployable listener/gateway composition and live qualification remain open. See [implementation review](PROVIDER_MUTATION_REVIEW.md).
 
 **As of:** 2026-09-14
 
@@ -9,12 +9,14 @@
 **B3D2 persistence:** ADR 0172 repairs migration-065 upgrades; ADR 0173 and migrations 066/067 add forced-RLS confirmations and bounded immutable result receipts. Confirmation consumption and domain mutation commit together. A revoked session cannot retrieve a browser receipt.
 **Source version:** `0.100.0`
 **Implementation baseline:** deterministic scanning/policy, enforced cryptographic-use inventory and source gate, authenticated discovery lifecycle, governed webhook-secret activation/revocation plus concrete Vault KV v2 custody, imported-key AWS KMS GitHub App signer contract, signed image admission, exact enrollment projection, normal mTLS traffic, live CSI renewal, locally qualified API/broker client-certificate revocation, API/PostgreSQL outage recovery, collector-broker process recovery, two-replica rolling identity replacement, and authorized evaluation signer recovery
-**Current development edge:** `PQC-043C2B4D4A` is built/cloud-free tested: one certificate-authenticated Vault adapter preflights exact AES-256-GCM Transit and create-only KV v2, binds D2 nonce/PKCE and D3 session-token material to canonical authority as AAD, stores ciphertext only and permanently deletes exact records without static-token, path-selection or fallback surfaces (ADR 0202)
-**Immediate next slice:** `PQC-043C2B4D4B` — supervise exact Vault profile readiness plus bounded D2/D3 reconciliation and close service readiness on dependency uncertainty without exposing tenant or material detail
+**Current development edge:** `PQC-043C2B4D4B` is built/cloud-free tested: one no-listener watchdog preflights D4A, attempts bounded D2/D3 cleanup without starvation, serializes cycles, immediately closes READY on dependency/result/profile uncertainty, retries with bounded backoff/jitter and projects only identifier/material/error-free status (ADR 0203)
+**Immediate next slice:** `PQC-043C2B4D4C` — join D1 direct-TLS public/private listeners, D2/D3 PostgreSQL stores, D4A Vault/TLS adapter and D4B supervisor into one explicit direct deployment runtime with closed readiness
 
 This file is the canonical plain-language status summary. See [Project charter](PROJECT_CHARTER.md), [Current Architecture V140](CURRENT_ARCHITECTURE_V140.html), [Manual Production Recovery](MANUAL_PRODUCTION_RECOVERY.md), [Production Identity and Privileged Access](PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md), [Administration Architecture](ADMINISTRATION_ARCHITECTURE.md), [Administration UX Task Catalog](ADMIN_UX_TASK_CATALOG.md), [Local Identity Operations](LOCAL_IDENTITY_OPERATIONS.md), [Detailed Frontend Architecture](PQCSCAN_FRONTEND_ARCHITECTURE.html), [Cryptographic agility](CRYPTO_AGILITY.md), and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html). V3 through V139 remain historical snapshots.
 
 ## Built and tested
+
+- ADR 0203 adds `internal/webcustody` as the D4B no-listener safety loop. Each bounded cycle preflights D4A then attempts both D2/D3 reconcilers; one ledger failure does not starve the other, but both zero-pending, non-saturated valid results and still-current profile authority are required for success. A full batch keeps READY closed until a later cycle proves no remaining page. The supervisor runs immediately without overlap, freezes maximum profile age, keeps maximum jittered polling below it, closes READY on the first error/malformed result/mutable profile/stale authority, retries with capped backoff and bounds active-cycle shutdown. Status repeats live profile freshness and exposes no tenant, reference, material, result count or raw error. D4A preflight now preserves still-fresh authority during refresh, clears it on failure and cannot reopen after Destroy. Race/adversarial tests pass. This is built/cloud-free tested D4B, not a joined listener, real dependency outage, HA/load result or production qualification.
 
 - ADR 0202 adds `internal/materialcustody/vaulttransitkv` as the first concrete D2/D3 material adapter. Mandatory preflight pins exact token policies, non-derived, non-exportable, non-backupable, non-deletable `aes256-gcm96` Transit plus one-version CAS-required KV v2; its assertion expires within 5 seconds to 5 minutes even if supervision stalls. Certificate auth yields only a bounded memory token; canonical tenant/plane/origin/provider/reference and complete safe intent/session authority is AEAD AAD; KV receives only schema/profile/purpose, safe authority and ciphertext. Create-only CAS prevents overwrite. D2 Take permanently deletes before decrypt for at-most-once release; D3 Validate decrypts and validates token metadata, Load repeats type/scope/expiry and Delete verifies authority before permanent removal. Cloud-free race/adversarial tests cover reconstruction, concurrent create, profile/policy/authority/ciphertext substitution, stale preflight, expiry, token invalidation, strict paths/bounds and confidential-material absence from KV. This is built/cloud-free tested D4A, not supervised deployment composition, live Vault or production qualification.
 
@@ -227,9 +229,9 @@ The cryptographic context gap is also explicit: findings, policy decisions, owne
 
 ## Next three development slices
 
-1. `PQC-043C2B4D4B`: supervised exact custody-profile readiness and bounded D2/D3 reconciliation.
-2. `PQC-043C2B4D4C`: joined direct-listener/custody runtime and readiness profile.
-3. `PQC-043C2B4D4D`: authenticated-gateway profile and signed matched packaging.
+1. `PQC-043C2B4D4C`: joined direct-listener/custody runtime and readiness profile.
+2. `PQC-043C2B4D4D`: authenticated-gateway profile and signed matched packaging.
+3. `PQC-043C2B4E`: provider rollover, logout/revocation, outage/HA/load/recovery and retained live qualification.
 
 Production-worker qualification continues as a separate evidence track and does not block cloud-free dispatcher development.
 
