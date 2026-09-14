@@ -169,6 +169,7 @@ type productionBindingCustody struct {
 	bindErr     error
 	storeCalls  int
 	bindCalls   int
+	bindAt      time.Time
 	deleteCalls int
 }
 
@@ -200,9 +201,10 @@ func (custody *productionBindingCustody) Delete(context.Context, webaccess.Custo
 	custody.deleteCalls++
 	return nil
 }
-func (custody *productionBindingCustody) Bind(context.Context, webaccess.CustodyAuthority,
-	webaccess.CustodyReference, time.Time) error {
+func (custody *productionBindingCustody) Bind(_ context.Context, _ webaccess.CustodyAuthority,
+	_ webaccess.CustodyReference, at time.Time) error {
 	custody.bindCalls++
+	custody.bindAt = at
 	return custody.bindErr
 }
 
@@ -607,6 +609,20 @@ func TestBFFProductionModeCannotUseEvaluationAdapters(t *testing.T) {
 	}
 }
 
+func TestProductionExternalUserCookiesArePlaneSeparated(t *testing.T) {
+	user := &Handler{config: Config{Mode: webaccess.ModeProduction,
+		IdentityAccessPlane: webaccess.AuthenticationPlaneUser}}
+	admin := &Handler{config: Config{Mode: webaccess.ModeProduction,
+		IdentityAccessPlane: webaccess.AuthenticationPlaneAdministration}}
+	evaluation := &Handler{config: Config{Mode: webaccess.ModeEvaluation}}
+	if user.loginCookieName() != userLoginCookieName || user.sessionCookieName() != userSessionCookieName ||
+		user.csrfCookieName() != userCSRFCookieName || admin.loginCookieName() != loginCookieName ||
+		admin.sessionCookieName() != sessionCookieName || admin.csrfCookieName() != csrfCookieName ||
+		evaluation.sessionCookieName() != sessionCookieName {
+		t.Fatal("browser cookie namespace is not access-plane separated")
+	}
+}
+
 func TestBFFProductionModeRequiresExactAuthenticationIntentScope(t *testing.T) {
 	now := time.Date(2026, 9, 13, 20, 0, 0, 0, time.UTC)
 	provider := &productionProviderFixture{}
@@ -691,21 +707,23 @@ func TestBFFProductionCallbackBindsCustodyBeforeIssuingCookiesAndRevokesOnBindin
 				IdentityAccessPlane: webaccess.AuthenticationPlaneUser, DefaultReturnRoute: "portfolio",
 				ReturnRoutes: map[string]string{"portfolio": "/"}, IntentTTL: 5 * time.Minute,
 				SessionPolicy: webaccess.SessionPolicy{IdleTTL: 30 * time.Minute, AbsoluteTTL: 8 * time.Hour}}
+			clock := callbackAt
 			handler, err := New(config, Dependencies{Providers: []webaccess.IdentityProvider{provider},
 				Custodies: []webaccess.TokenCustody{custody}, IntentStores: []webaccess.AuthenticationIntentStore{intentStore},
 				Sessions: sessions, SessionLocator: sessions, Governance: principal, SessionAuthority: principal,
-				Now: func() time.Time { return callbackAt }})
+				Now: func() time.Time { value := clock; clock = clock.Add(time.Microsecond); return value }})
 			if err != nil {
 				t.Fatal(err)
 			}
 			request := httptest.NewRequest(http.MethodGet, config.PublicOrigin+CallbackPath+"?code=opaque-code&state="+url.QueryEscape(state.Reveal()), nil)
-			request.AddCookie(&http.Cookie{Name: loginCookieName, Value: binding.Reveal()})
+			request.AddCookie(&http.Cookie{Name: handler.loginCookieName(), Value: binding.Reveal()})
 			response := httptest.NewRecorder()
 			handler.ServeHTTP(response, request)
-			if response.Code != test.wantStatus || custody.storeCalls != 1 || custody.bindCalls != 1 {
+			if response.Code != test.wantStatus || custody.storeCalls != 1 || custody.bindCalls != 1 ||
+				!custody.bindAt.After(callbackAt) {
 				t.Fatalf("status=%d store=%d bind=%d", response.Code, custody.storeCalls, custody.bindCalls)
 			}
-			hasSessionCookie := strings.Contains(strings.Join(response.Header().Values("Set-Cookie"), "\n"), sessionCookieName+"=")
+			hasSessionCookie := strings.Contains(strings.Join(response.Header().Values("Set-Cookie"), "\n"), handler.sessionCookieName()+"=")
 			if hasSessionCookie != test.wantActive {
 				t.Fatalf("session cookie=%t want=%t", hasSessionCookie, test.wantActive)
 			}

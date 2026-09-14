@@ -319,7 +319,7 @@ var currentCatalog = Catalog{SchemaVersion: SchemaVersion, UseCases: []UseCase{
 		MigrationPlan:       "introduce and qualify a successor browser transport/certificate profile, overlap browser trust and listener compatibility, activate per deployment, then retire the prior profile without protocol downgrade",
 		Algorithms: []Algorithm{{ID: "TLS-1.3", State: StateDeploymentActive, Standard: "RFC 8446", Role: "browser and identity/control dependency transport"},
 			{ID: "X.509-SERVER-CERTIFICATE-PROFILE", State: StateDeploymentActive, Standard: "RFC 5280 plus deployment-approved browser certificate policy", Role: "current server authentication compatibility profile"}},
-		SourceFiles:        []string{"cmd/pqcscan-web/main.go", "cmd/pqcscan-web/runtime.go", "internal/webdelivery/delivery.go"},
+		SourceFiles:        []string{"cmd/pqcscan-web/main.go", "cmd/pqcscan-web/runtime.go", "internal/webdelivery/delivery.go", "internal/webdirectruntime/runtime.go"},
 		OperationalSources: []string{"scripts/start-local-web.sh"}, CryptoImports: browserTransportImports,
 		UnknownBehavior: "fail-closed", Fallback: "none",
 	},
