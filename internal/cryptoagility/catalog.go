@@ -92,7 +92,7 @@ var (
 	samlBrokerImports              = []string{"crypto/ecdsa", "crypto/rsa", "crypto/x509", "github.com/crewjam/saml"}
 	directoryTransportImports      = []string{"crypto/tls", "crypto/x509"}
 	directorySourceImports         = []string{"crypto/sha3"}
-	browserTransportImports        = []string{"crypto/tls"}
+	browserTransportImports        = []string{"crypto/sha512", "crypto/tls", "crypto/x509"}
 	localPasswordImports           = []string{"crypto/rand", "crypto/sha3", "crypto/subtle", "golang.org/x/crypto/argon2"}
 	productionLocalPasswordImports = []string{"crypto/rand", "crypto/sha3", "crypto/subtle", "golang.org/x/crypto/argon2"}
 )
@@ -314,11 +314,13 @@ var currentCatalog = Catalog{SchemaVersion: SchemaVersion, UseCases: []UseCase{
 	{
 		ID: "browser-transport", Purpose: "Encrypt and authenticate the same-origin browser-to-BFF transport",
 		Owner: "cmd/pqcscan-web, internal/webdelivery and internal/transporttls", Authority: AuthorityDeployment, Selection: SelectionDeployment,
-		ProfileVersion: "browser-tls13-x509-v1", SchemaBinding: "pqcscan-web configuration 1.1.0 TLS server and public-root client profiles",
+		ProfileVersion: "browser-tls13-x509-v1", SchemaBinding: "pqcscan-web configuration 1.1.0 direct TLS plus ADR 0205 gateway peer schema 1.0.0",
 		ReplacementBoundary: "transporttls browser server/root-client provider boundary plus versioned deployment profile",
 		MigrationPlan:       "introduce and qualify a successor browser transport/certificate profile, overlap browser trust and listener compatibility, activate per deployment, then retire the prior profile without protocol downgrade",
-		Algorithms: []Algorithm{{ID: "TLS-1.3", State: StateDeploymentActive, Standard: "RFC 8446", Role: "browser and identity/control dependency transport"},
-			{ID: "X.509-SERVER-CERTIFICATE-PROFILE", State: StateDeploymentActive, Standard: "RFC 5280 plus deployment-approved browser certificate policy", Role: "current server authentication compatibility profile"}},
+		Algorithms: []Algorithm{{ID: "TLS-1.3", State: StateDeploymentActive, Standard: "RFC 8446", Role: "browser, authenticated gateway and identity/control dependency transport"},
+			{ID: "X.509-SERVER-CERTIFICATE-PROFILE", State: StateDeploymentActive, Standard: "RFC 5280 plus deployment-approved browser certificate policy", Role: "current server authentication compatibility profile"},
+			{ID: "X.509-CLIENT-CERTIFICATE-PROFILE", State: StateDeploymentActive, Standard: "RFC 5280 plus deployment-approved gateway certificate policy", Role: "gateway backend authentication profile"},
+			{ID: "SHA-384", State: StateIssueActive, Standard: "FIPS 180-4", Role: "gateway leaf DER fingerprint in peer schema 1.0.0"}},
 		SourceFiles:        []string{"cmd/pqcscan-web/main.go", "cmd/pqcscan-web/runtime.go", "internal/webdelivery/delivery.go", "internal/webdirectruntime/runtime.go"},
 		OperationalSources: []string{"scripts/start-local-web.sh"}, CryptoImports: browserTransportImports,
 		UnknownBehavior: "fail-closed", Fallback: "none",

@@ -6,7 +6,10 @@ package webdelivery
 import (
 	"bytes"
 	"context"
+	"crypto/sha512"
 	"crypto/tls"
+	"crypto/x509"
+	"encoding/hex"
 	"errors"
 	"io"
 	"log"
@@ -16,6 +19,7 @@ import (
 	"path"
 	"reflect"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -50,6 +54,18 @@ type Handlers struct {
 	PrivateProviders *webbff.ProductionProviderBoundary
 }
 
+type GatewayPeerConfig struct {
+	SchemaVersion        string
+	GatewayID            string
+	SPIFFEID             string
+	CertificateSHA384Hex []string
+}
+
+type GatewayPeers struct {
+	PublicUser   GatewayPeerConfig
+	PrivateAdmin GatewayPeerConfig
+}
+
 type Pair struct {
 	publicConfig, privateConfig ListenerConfig
 	publicTLS, privateTLS       *tls.Config
@@ -73,6 +89,37 @@ func NewPair(publicConfig, privateConfig ListenerConfig, handlers Handlers,
 		next: handlers.PrivateAdmin, providers: handlers.PrivateProviders}
 	pair := &Pair{publicConfig: publicConfig, privateConfig: privateConfig,
 		publicTLS: publicTLS.Clone(), privateTLS: privateTLS.Clone()}
+	pair.publicServer = server(publicConfig, publicHandler)
+	pair.privateServer = server(privateConfig, privateHandler)
+	return pair, nil
+}
+
+// NewAuthenticatedGatewayPair creates the separated backend listeners used
+// behind a deployment-owned gateway. Gateway identity is established by mTLS,
+// never by a browser-controlled HTTP header.
+func NewAuthenticatedGatewayPair(publicConfig, privateConfig ListenerConfig, handlers Handlers,
+	publicTLS, privateTLS *tls.Config, peers GatewayPeers) (*Pair, error) {
+	if validateListener(publicConfig, identityprofile.DeploymentProductionUser) != nil ||
+		validateListener(privateConfig, identityprofile.DeploymentProductionAdmin) != nil ||
+		publicConfig.OrganizationID != privateConfig.OrganizationID || publicConfig.ListenerID == privateConfig.ListenerID ||
+		publicConfig.ListenAddress == privateConfig.ListenAddress || publicConfig.Origin == privateConfig.Origin ||
+		handlerIsNil(handlers.PublicUser) || handlerIsNil(handlers.PrivateAdmin) || handlers.PrivateProviders == nil ||
+		!handlers.PrivateProviders.MatchesPrivateAuthority(privateConfig.Origin, privateConfig.OrganizationID) ||
+		validateGatewayTLS(publicTLS) != nil || validateGatewayTLS(privateTLS) != nil ||
+		validateGatewayPeer(peers.PublicUser) != nil || validateGatewayPeer(peers.PrivateAdmin) != nil ||
+		peers.PublicUser.GatewayID == peers.PrivateAdmin.GatewayID || peers.PublicUser.SPIFFEID == peers.PrivateAdmin.SPIFFEID ||
+		fingerprintsOverlap(peers.PublicUser.CertificateSHA384Hex, peers.PrivateAdmin.CertificateSHA384Hex) ||
+		bytes.Equal(publicTLS.Certificates[0].Certificate[0], privateTLS.Certificates[0].Certificate[0]) {
+		return nil, errors.New("web delivery: authenticated gateway authority is invalid")
+	}
+	publicPeer := copyGatewayPeer(peers.PublicUser)
+	privatePeer := copyGatewayPeer(peers.PrivateAdmin)
+	publicHandler := &planeHandler{origin: publicConfig.Origin, plane: identityprofile.PlaneUser,
+		next: handlers.PublicUser, gateway: &publicPeer}
+	privateHandler := &planeHandler{origin: privateConfig.Origin, plane: identityprofile.PlaneAdministration,
+		next: handlers.PrivateAdmin, providers: handlers.PrivateProviders, gateway: &privatePeer}
+	pair := &Pair{publicConfig: publicConfig, privateConfig: privateConfig,
+		publicTLS: cloneGatewayTLS(publicTLS), privateTLS: cloneGatewayTLS(privateTLS)}
 	pair.publicServer = server(publicConfig, publicHandler)
 	pair.privateServer = server(privateConfig, privateHandler)
 	return pair, nil
@@ -112,6 +159,61 @@ func validateTLS(config *tls.Config) error {
 		return errors.New("web delivery: TLS profile is invalid")
 	}
 	return nil
+}
+
+func validateGatewayTLS(config *tls.Config) error {
+	if config == nil || config.MinVersion != tls.VersionTLS13 ||
+		(config.MaxVersion != 0 && config.MaxVersion < tls.VersionTLS13) || config.ClientAuth != tls.RequireAndVerifyClientCert ||
+		config.ClientCAs == nil || len(config.ClientCAs.Subjects()) == 0 || len(config.Certificates) != 1 ||
+		len(config.Certificates[0].Certificate) == 0 || len(config.NextProtos) != 2 ||
+		config.NextProtos[0] != "h2" || config.NextProtos[1] != "http/1.1" || config.GetConfigForClient != nil ||
+		config.GetCertificate != nil || config.VerifyPeerCertificate != nil || config.VerifyConnection != nil {
+		return errors.New("web delivery: authenticated gateway TLS profile is invalid")
+	}
+	return nil
+}
+
+func cloneGatewayTLS(config *tls.Config) *tls.Config {
+	clone := config.Clone()
+	clone.ClientCAs = config.ClientCAs.Clone()
+	return clone
+}
+
+func validateGatewayPeer(config GatewayPeerConfig) error {
+	if config.SchemaVersion != SchemaVersion || !listenerIDPattern.MatchString(config.GatewayID) ||
+		len(config.CertificateSHA384Hex) < 1 || len(config.CertificateSHA384Hex) > 2 ||
+		!sort.StringsAreSorted(config.CertificateSHA384Hex) {
+		return errors.New("web delivery: authenticated gateway peer is invalid")
+	}
+	for index, fingerprint := range config.CertificateSHA384Hex {
+		if len(fingerprint) != 96 || (index > 0 && config.CertificateSHA384Hex[index-1] == fingerprint) {
+			return errors.New("web delivery: authenticated gateway peer is invalid")
+		}
+		if decoded, decodeErr := hex.DecodeString(fingerprint); decodeErr != nil || len(decoded) != sha512.Size384 {
+			return errors.New("web delivery: authenticated gateway peer is invalid")
+		}
+	}
+	if webaccess.ValidateAuthenticatedGatewayTransport(webaccess.AuthenticatedGatewayTransport{SchemaVersion: webaccess.SchemaVersion,
+		GatewayID: config.GatewayID, SPIFFEID: config.SPIFFEID,
+		CertificateSHA384Hex: config.CertificateSHA384Hex[0]}) != nil {
+		return errors.New("web delivery: authenticated gateway peer is invalid")
+	}
+	return nil
+}
+
+func copyGatewayPeer(config GatewayPeerConfig) GatewayPeerConfig {
+	config.CertificateSHA384Hex = append([]string(nil), config.CertificateSHA384Hex...)
+	return config
+}
+
+func fingerprintsOverlap(first, second []string) bool {
+	for _, value := range first {
+		index := sort.SearchStrings(second, value)
+		if index < len(second) && second[index] == value {
+			return true
+		}
+	}
+	return false
 }
 
 func server(config ListenerConfig, handler http.Handler) *http.Server {
@@ -187,15 +289,34 @@ type planeHandler struct {
 	plane     identityprofile.AccessPlane
 	next      http.Handler
 	providers *webbff.ProductionProviderBoundary
+	gateway   *GatewayPeerConfig
 }
 
 func (handler *planeHandler) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
 	setClosedHeaders(writer.Header())
 	if handler == nil || request == nil || request.URL == nil || request.TLS == nil ||
 		request.URL.RawPath != "" || request.URL.Path != path.Clean(request.URL.Path) || len(request.URL.Path) > 180 ||
-		!exactHost(request, handler.origin) || hasAuthorityHeaders(request) || crossPlaneCookie(request, handler.plane) {
+		!exactHost(request, handler.origin) || crossPlaneCookie(request, handler.plane) {
 		writeClosed(writer, http.StatusBadRequest)
 		return
+	}
+	if handler.gateway == nil {
+		if hasAuthorityHeaders(request) {
+			writeClosed(writer, http.StatusBadRequest)
+			return
+		}
+	} else {
+		authority, err := authenticateGatewayRequest(request, *handler.gateway, handler.origin)
+		if err != nil {
+			writeClosed(writer, http.StatusBadRequest)
+			return
+		}
+		ctx, err := webaccess.WithAuthenticatedGatewayTransport(request.Context(), authority)
+		if err != nil {
+			writeClosed(writer, http.StatusBadRequest)
+			return
+		}
+		request = request.WithContext(ctx)
 	}
 	if handler.plane == identityprofile.PlaneUser {
 		if strings.HasPrefix(request.URL.Path, "/admin") || strings.HasPrefix(request.URL.Path, "/auth/local/") {
@@ -215,6 +336,62 @@ func (handler *planeHandler) ServeHTTP(writer http.ResponseWriter, request *http
 		return
 	}
 	handler.next.ServeHTTP(writer, request)
+}
+
+func authenticateGatewayRequest(request *http.Request, config GatewayPeerConfig, rawOrigin string) (webaccess.AuthenticatedGatewayTransport, error) {
+	if validateGatewayPeer(config) != nil || request == nil || request.TLS == nil || len(request.TLS.VerifiedChains) == 0 ||
+		len(request.TLS.PeerCertificates) == 0 || hasGatewayForbiddenHeaders(request) {
+		return webaccess.AuthenticatedGatewayTransport{}, errors.New("web delivery: gateway request denied")
+	}
+	origin, err := url.Parse(rawOrigin)
+	if err != nil || len(request.Header.Values("X-Forwarded-Host")) != 1 ||
+		len(request.Header.Values("X-Forwarded-Proto")) != 1 || request.Header.Get("X-Forwarded-Host") != origin.Host ||
+		request.Header.Get("X-Forwarded-Proto") != "https" {
+		return webaccess.AuthenticatedGatewayTransport{}, errors.New("web delivery: gateway request denied")
+	}
+	leaf := request.TLS.PeerCertificates[0]
+	if leaf == nil || leaf.IsCA || len(leaf.URIs) != 1 || leaf.URIs[0].String() != config.SPIFFEID ||
+		len(leaf.Raw) == 0 || len(leaf.DNSNames) != 0 || len(leaf.EmailAddresses) != 0 || len(leaf.IPAddresses) != 0 ||
+		!gatewayClientUsage(leaf) || !gatewayLeafWasVerified(request.TLS.VerifiedChains, leaf) {
+		return webaccess.AuthenticatedGatewayTransport{}, errors.New("web delivery: gateway request denied")
+	}
+	digest := sha512.Sum384(leaf.Raw)
+	fingerprint := hex.EncodeToString(digest[:])
+	if index := sort.SearchStrings(config.CertificateSHA384Hex, fingerprint); index >= len(config.CertificateSHA384Hex) ||
+		config.CertificateSHA384Hex[index] != fingerprint {
+		return webaccess.AuthenticatedGatewayTransport{}, errors.New("web delivery: gateway request denied")
+	}
+	return webaccess.AuthenticatedGatewayTransport{SchemaVersion: webaccess.SchemaVersion, GatewayID: config.GatewayID,
+		SPIFFEID: config.SPIFFEID, CertificateSHA384Hex: fingerprint}, nil
+}
+
+func gatewayLeafWasVerified(chains [][]*x509.Certificate, leaf *x509.Certificate) bool {
+	for _, chain := range chains {
+		if len(chain) > 0 && chain[0] != nil && chain[0].Equal(leaf) {
+			return true
+		}
+	}
+	return false
+}
+
+func gatewayClientUsage(certificate *x509.Certificate) bool {
+	return certificate != nil && len(certificate.ExtKeyUsage) == 1 && certificate.ExtKeyUsage[0] == x509.ExtKeyUsageClientAuth &&
+		len(certificate.UnknownExtKeyUsage) == 0
+}
+
+func hasGatewayForbiddenHeaders(request *http.Request) bool {
+	for name := range request.Header {
+		lower := strings.ToLower(name)
+		if lower == "x-forwarded-host" || lower == "x-forwarded-proto" {
+			continue
+		}
+		if lower == "authorization" || lower == "forwarded" || strings.HasPrefix(lower, "x-forwarded-") ||
+			lower == "x-real-ip" || lower == "x-organization-id" || lower == "x-user-id" || lower == "x-roles" ||
+			strings.HasPrefix(lower, "x-pqcscan-identity") {
+			return true
+		}
+	}
+	return false
 }
 
 func exactHost(request *http.Request, rawOrigin string) bool {

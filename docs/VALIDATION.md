@@ -1,5 +1,19 @@
 # Validation Record
 
+## PQC-043C2B4D4D authenticated gateway and matched web packaging — 2026-09-19
+
+ADR 0205 adds the separate mTLS-authenticated gateway constructor and one matched Go-BFF/React image release contract. This is **built and locally exercised**, not a published signed artifact, live customer gateway/provider/Vault result or production qualification.
+
+- Focused `webaccess`, `webbff`, `webdelivery` and `webdirectruntime` tests pass. They cover strict transport context, missing/substituted gateway identity, exact proxy policy, direct/gateway constructor confusion, forwarded host/scheme, forwarding-chain and identity-header denial, exact client-auth SPIFFE/fingerprint validation, disjoint public/private peers and immutable joined graph construction.
+- A real TLS 1.3 listener test accepts the exact public gateway certificate and rejects a client with no certificate plus the private-plane certificate at the public listener. Gateway authority reaches the BFF only through server-created request context.
+- `deploy/web` and `deploy/release` contract suites pass. They verify pinned minimal stages, non-root runtime, exact version matching, excluded generated/local state, tag-only workflow, main/tag/version gates, Linux AMD64/ARM64, SBOM/provenance, pinned actions, ephemeral-token-only authority, exact Cosign claims and mutable/role-confused verifier denial.
+- `docker build --platform=linux/arm64 -f deploy/web/Dockerfile -t pqcscan-web-d4d:local .` passes. The container runs as UID/GID 65532, `pqcscan-web version` returns `0.100.0`, `matched-web.json` reports backend/frontend `0.100.0`, and the static `index.html` exists. The local image digest is not release evidence.
+- The final `make test-local` passes all Go packages plus 62 frontend tests with one documented opt-in skip, generated-contract checks, frontend authority/dependency boundaries, both production builds, Storybook and production npm audit with zero findings. `make test-platform-builds` passes Windows AMD64 and ARM64 cross-builds.
+- `make test-workload-identity` and `make test-certificate-lifecycle` pass the broader mTLS identity, rotation, revocation, staleness and role-confusion regressions. `make test-web-gateway-runtime`, `make test-web-direct-runtime`, `make test-deployment-policy`, `make test-release-policy` and `make test-governance` pass against the final tree.
+- `make build-web`, final `go vet ./...`, `go mod tidy -diff`, `git diff --check` and changed-content credential/private-key pattern checks pass. An earlier combined vet/tidy attempt was sandbox-blocked by user-level Go cache writes; the required checks were rerun separately with approved cache access and only those successful reruns are claimed.
+- Direct mode remains direct-only and its D4C integration remains the evidence for joined PostgreSQL/D2/D3/Vault supervision. D4D adds no persistence schema, migration, dependency or posture behavior. Gateway TLS/client-certificate/SHA-384 fingerprint roles are explicitly registered in `browser-tls13-x509-v1`; artifact signing remains `sigstore-cosign-v3`.
+- A protected release tag, actual Cosign bundle, multi-architecture registry inspection, production configuration/source loader, live gateway, external CA/revocation, native browsers, real provider/Vault/PostgreSQL HA, load, upgrade/rollback and independent approval were not run and are not claimed. Those remain release/B4E/PQC-050 work.
+
 ## PQC-043C2B4D4C joined direct-TLS web runtime — 2026-09-14
 
 ADR 0204 joins D1-D4B into one production-shaped direct user/admin runtime. This is **locally qualified with synthetic external providers**, not a released web artifact, authenticated-gateway profile, live Vault/IdP qualification, HA/load result or production qualification.

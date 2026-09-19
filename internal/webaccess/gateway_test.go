@@ -1,10 +1,50 @@
 package webaccess
 
 import (
+	"context"
 	"errors"
 	"net/netip"
+	"strings"
 	"testing"
 )
+
+func TestAuthenticatedGatewayTransportIsStrictAndContextBound(t *testing.T) {
+	valid := AuthenticatedGatewayTransport{SchemaVersion: SchemaVersion, GatewayID: "gateway-primary",
+		SPIFFEID: "spiffe://pqcscan.example/gateways/public-primary", CertificateSHA384Hex: strings.Repeat("a", 96)}
+	ctx, err := WithAuthenticatedGatewayTransport(context.Background(), valid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, ok := AuthenticatedGatewayTransportFromContext(ctx)
+	if !ok || got != valid {
+		t.Fatalf("authority=%+v ok=%v", got, ok)
+	}
+	if _, ok := AuthenticatedGatewayTransportFromContext(context.Background()); ok {
+		t.Fatal("missing transport authority was accepted")
+	}
+	mutations := map[string]func(*AuthenticatedGatewayTransport){
+		"schema":      func(v *AuthenticatedGatewayTransport) { v.SchemaVersion = "2.0.0" },
+		"gateway":     func(v *AuthenticatedGatewayTransport) { v.GatewayID = "gateway value" },
+		"scheme":      func(v *AuthenticatedGatewayTransport) { v.SPIFFEID = "https://gateway.example" },
+		"empty path":  func(v *AuthenticatedGatewayTransport) { v.SPIFFEID = "spiffe://pqcscan.example" },
+		"uppercase":   func(v *AuthenticatedGatewayTransport) { v.SPIFFEID = "spiffe://PQCScan.example/gateways/public" },
+		"port":        func(v *AuthenticatedGatewayTransport) { v.SPIFFEID = "spiffe://pqcscan.example:443/gateways/public" },
+		"dot segment": func(v *AuthenticatedGatewayTransport) { v.SPIFFEID = "spiffe://pqcscan.example/gateways/../public" },
+		"escaped path": func(v *AuthenticatedGatewayTransport) {
+			v.SPIFFEID = "spiffe://pqcscan.example/gateways%2Fpublic"
+		},
+		"fingerprint": func(v *AuthenticatedGatewayTransport) { v.CertificateSHA384Hex = strings.Repeat("g", 96) },
+	}
+	for name, mutate := range mutations {
+		t.Run(name, func(t *testing.T) {
+			candidate := valid
+			mutate(&candidate)
+			if _, err := WithAuthenticatedGatewayTransport(context.Background(), candidate); err == nil {
+				t.Fatal("invalid transport authority was accepted")
+			}
+		})
+	}
+}
 
 func trustedGatewayPolicy() GatewayPolicy {
 	return GatewayPolicy{SchemaVersion: SchemaVersion, Mode: GatewayTrustedProxy, AllowedHosts: []string{"pqcscan.example.com"},

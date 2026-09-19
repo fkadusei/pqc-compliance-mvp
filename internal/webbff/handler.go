@@ -539,8 +539,16 @@ func (handler *Handler) verifyGateway(request *http.Request) error {
 	if request.Header.Get("Forwarded") != "" || request.Header.Get("X-Forwarded-For") != "" {
 		return webaccess.ErrForbidden
 	}
+	proxyID := ""
+	if handler.config.GatewayPolicy.Mode == webaccess.GatewayTrustedProxy {
+		authority, ok := webaccess.AuthenticatedGatewayTransportFromContext(request.Context())
+		if !ok {
+			return webaccess.ErrForbidden
+		}
+		proxyID = authority.GatewayID
+	}
 	_, err = webaccess.VerifyGatewayRequest(handler.config.GatewayPolicy, webaccess.GatewayRequest{RemoteAddress: address, TLS: request.TLS != nil,
-		Host: strings.ToLower(request.Host), Scheme: scheme, ForwardedHost: request.Header.Get("X-Forwarded-Host"),
+		ProxyID: proxyID, Host: strings.ToLower(request.Host), Scheme: scheme, ForwardedHost: request.Header.Get("X-Forwarded-Host"),
 		ForwardedScheme: request.Header.Get("X-Forwarded-Proto"), Route: webaccess.RouteBrowser, PresentedIdentityHeaders: identityHeaders})
 	return err
 }
@@ -557,7 +565,8 @@ func validateConfig(config Config) error {
 	parsed, err := url.Parse(config.PublicOrigin)
 	if err != nil || parsed.Scheme != "https" || parsed.Host == "" || parsed.User != nil || parsed.Path != "" || parsed.RawQuery != "" || parsed.Fragment != "" ||
 		parsed.Host != strings.ToLower(parsed.Host) || !containsString(config.GatewayPolicy.AllowedHosts, parsed.Host) || !containsRoute(config.GatewayPolicy.AllowedRoutes, webaccess.RouteBrowser) ||
-		webaccess.ValidateSessionPolicy(config.SessionPolicy) != nil || webaccess.ValidateGatewayPolicy(config.GatewayPolicy) != nil || config.GatewayPolicy.Mode == webaccess.GatewayTrustedProxy ||
+		webaccess.ValidateSessionPolicy(config.SessionPolicy) != nil || webaccess.ValidateGatewayPolicy(config.GatewayPolicy) != nil ||
+		(config.GatewayPolicy.Mode == webaccess.GatewayTrustedProxy && config.Mode != webaccess.ModeProduction) ||
 		len(config.ReturnRoutes) < 1 || len(config.ReturnRoutes) > 64 {
 		return webaccess.ErrInvalidContract
 	}

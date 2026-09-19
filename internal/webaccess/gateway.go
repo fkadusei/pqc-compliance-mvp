@@ -4,9 +4,81 @@ import (
 	"context"
 	"net/netip"
 	"net/url"
+	"regexp"
 	"sort"
 	"strings"
 )
+
+var gatewaySPIFFEPathPattern = regexp.MustCompile(`^/[A-Za-z0-9._~-]+(?:/[A-Za-z0-9._~-]+)*$`)
+
+type authenticatedGatewayContextKey struct{}
+
+// AuthenticatedGatewayTransport is produced only after the deployment-owned
+// backend transport authenticates the gateway peer. Browser headers are never
+// a source for this value.
+type AuthenticatedGatewayTransport struct {
+	SchemaVersion        string
+	GatewayID            string
+	SPIFFEID             string
+	CertificateSHA384Hex string
+}
+
+func ValidateAuthenticatedGatewayTransport(authority AuthenticatedGatewayTransport) error {
+	parsed, err := url.Parse(authority.SPIFFEID)
+	if authority.SchemaVersion != SchemaVersion || !tokenPattern.MatchString(authority.GatewayID) || err != nil ||
+		!validGatewaySPIFFEID(parsed) ||
+		len(authority.CertificateSHA384Hex) != 96 {
+		return ErrInvalidContract
+	}
+	for _, character := range authority.CertificateSHA384Hex {
+		if (character < '0' || character > '9') && (character < 'a' || character > 'f') {
+			return ErrInvalidContract
+		}
+	}
+	return nil
+}
+
+func validGatewaySPIFFEID(parsed *url.URL) bool {
+	if parsed == nil || parsed.Scheme != "spiffe" || parsed.Opaque != "" || parsed.Host == "" ||
+		parsed.Host != strings.ToLower(parsed.Host) || parsed.Port() != "" || parsed.User != nil || parsed.RawPath != "" ||
+		parsed.RawQuery != "" || parsed.Fragment != "" || !gatewaySPIFFEPathPattern.MatchString(parsed.Path) {
+		return false
+	}
+	for _, label := range strings.Split(parsed.Host, ".") {
+		if len(label) < 1 || len(label) > 63 || label[0] == '-' || label[len(label)-1] == '-' {
+			return false
+		}
+		for _, character := range label {
+			if (character < 'a' || character > 'z') && (character < '0' || character > '9') && character != '-' {
+				return false
+			}
+		}
+	}
+	for _, segment := range strings.Split(strings.TrimPrefix(parsed.Path, "/"), "/") {
+		if segment == "." || segment == ".." {
+			return false
+		}
+	}
+	return true
+}
+
+func WithAuthenticatedGatewayTransport(ctx context.Context, authority AuthenticatedGatewayTransport) (context.Context, error) {
+	if ctx == nil || ValidateAuthenticatedGatewayTransport(authority) != nil {
+		return nil, ErrInvalidContract
+	}
+	return context.WithValue(ctx, authenticatedGatewayContextKey{}, authority), nil
+}
+
+func AuthenticatedGatewayTransportFromContext(ctx context.Context) (AuthenticatedGatewayTransport, bool) {
+	if ctx == nil {
+		return AuthenticatedGatewayTransport{}, false
+	}
+	authority, ok := ctx.Value(authenticatedGatewayContextKey{}).(AuthenticatedGatewayTransport)
+	if !ok || ValidateAuthenticatedGatewayTransport(authority) != nil {
+		return AuthenticatedGatewayTransport{}, false
+	}
+	return authority, true
+}
 
 type GatewayMode string
 

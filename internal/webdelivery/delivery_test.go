@@ -5,13 +5,17 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
+	"crypto/sha512"
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"encoding/hex"
 	"io"
 	"math/big"
 	"net"
 	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -22,6 +26,125 @@ import (
 	"github.com/example/pqcscan/internal/webaccess"
 	"github.com/example/pqcscan/internal/webbff"
 )
+
+func TestAuthenticatedGatewayTransportBindsPeerBeforeForwardedAuthority(t *testing.T) {
+	peer, roots, fingerprint, _ := gatewayClientCertificate(t, 2001, "spiffe://pqcscan.example/gateways/public")
+	seen := atomic.Bool{}
+	handler := &planeHandler{origin: "https://users.example.test", plane: identityprofile.PlaneUser,
+		gateway: &GatewayPeerConfig{SchemaVersion: SchemaVersion, GatewayID: "gateway-public",
+			SPIFFEID: "spiffe://pqcscan.example/gateways/public", CertificateSHA384Hex: []string{fingerprint}},
+		next: http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+			authority, ok := webaccess.AuthenticatedGatewayTransportFromContext(request.Context())
+			if !ok || authority.GatewayID != "gateway-public" || authority.CertificateSHA384Hex != fingerprint {
+				t.Error("authenticated transport authority was not bound")
+			}
+			seen.Store(true)
+			writer.WriteHeader(http.StatusNoContent)
+		})}
+	request := httptest.NewRequest(http.MethodGet, "https://users.example.test/", nil)
+	request.RemoteAddr = "10.0.0.8:12345"
+	request.Header.Set("X-Forwarded-Host", "users.example.test")
+	request.Header.Set("X-Forwarded-Proto", "https")
+	request.TLS = &tls.ConnectionState{PeerCertificates: []*x509.Certificate{peer}, VerifiedChains: [][]*x509.Certificate{{peer}}}
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusNoContent || !seen.Load() {
+		t.Fatalf("status=%d seen=%t roots=%d", response.Code, seen.Load(), len(roots.Subjects()))
+	}
+
+	for name, mutate := range map[string]func(*http.Request){
+		"missing peer":  func(value *http.Request) { value.TLS.PeerCertificates = nil },
+		"wrong host":    func(value *http.Request) { value.Header.Set("X-Forwarded-Host", "other.example.test") },
+		"forward chain": func(value *http.Request) { value.Header.Set("X-Forwarded-For", "192.0.2.1") },
+		"identity":      func(value *http.Request) { value.Header.Set("X-User-ID", "attacker") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			candidate := request.Clone(t.Context())
+			state := *request.TLS
+			state.PeerCertificates = append([]*x509.Certificate(nil), request.TLS.PeerCertificates...)
+			state.VerifiedChains = append([][]*x509.Certificate(nil), request.TLS.VerifiedChains...)
+			candidate.TLS = &state
+			mutate(candidate)
+			denied := httptest.NewRecorder()
+			handler.ServeHTTP(denied, candidate)
+			if denied.Code != http.StatusBadRequest {
+				t.Fatalf("status=%d", denied.Code)
+			}
+		})
+	}
+}
+
+func TestAuthenticatedGatewayPairRequiresDisjointPinnedPeersAndMutualTLS(t *testing.T) {
+	publicListener := listenLocal(t)
+	privateListener := listenLocal(t)
+	publicConfig := listenerConfig("public-gateway", publicListener.Addr().String(), identityprofile.DeploymentProductionUser)
+	privateConfig := listenerConfig("private-gateway", privateListener.Addr().String(), identityprofile.DeploymentProductionAdmin)
+	publicTLS, publicServerRoots := listenerTLS(t, 2101)
+	privateTLS, _ := listenerTLS(t, 2102)
+	_, publicRoots, publicFingerprint, publicIdentity := gatewayClientCertificate(t, 2103, "spiffe://pqcscan.example/gateways/public")
+	_, privateRoots, privateFingerprint, privateIdentity := gatewayClientCertificate(t, 2104, "spiffe://pqcscan.example/gateways/private")
+	publicTLS.ClientAuth, publicTLS.ClientCAs = tls.RequireAndVerifyClientCert, publicRoots
+	privateTLS.ClientAuth, privateTLS.ClientCAs = tls.RequireAndVerifyClientCert, privateRoots
+	boundary, err := webbff.NewProductionProviderBoundary(webbff.ProductionProviderBoundaryConfig{
+		PrivateOrigin: privateConfig.Origin, OrganizationID: privateConfig.OrganizationID, RequestTimeout: 2 * time.Second},
+		&admissionFixture{}, http.NotFoundHandler(), time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	peers := GatewayPeers{PublicUser: GatewayPeerConfig{SchemaVersion: SchemaVersion, GatewayID: "gateway-public",
+		SPIFFEID: "spiffe://pqcscan.example/gateways/public", CertificateSHA384Hex: []string{publicFingerprint}},
+		PrivateAdmin: GatewayPeerConfig{SchemaVersion: SchemaVersion, GatewayID: "gateway-private",
+			SPIFFEID: "spiffe://pqcscan.example/gateways/private", CertificateSHA384Hex: []string{privateFingerprint}}}
+	pair, err := NewAuthenticatedGatewayPair(publicConfig, privateConfig, Handlers{PublicUser: http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if _, ok := webaccess.AuthenticatedGatewayTransportFromContext(request.Context()); !ok {
+			t.Error("gateway authority missing from live request")
+		}
+		writer.WriteHeader(http.StatusNoContent)
+	}), PrivateAdmin: http.NotFoundHandler(), PrivateProviders: boundary}, publicTLS, privateTLS, peers)
+	if err != nil || pair == nil {
+		t.Fatalf("pair=%T error=%v", pair, err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan error, 1)
+	go func() { done <- pair.Serve(ctx, publicListener, privateListener) }()
+	publicClient := listenerClient(publicServerRoots)
+	publicClient.Transport.(*http.Transport).TLSClientConfig.Certificates = []tls.Certificate{publicIdentity}
+	valid := request(t, http.MethodGet, publicConfig.Origin+"/", "", "")
+	valid.Header.Set("X-Forwarded-Host", strings.TrimPrefix(publicConfig.Origin, "https://"))
+	valid.Header.Set("X-Forwarded-Proto", "https")
+	assertResponse(t, publicClient, valid, http.StatusNoContent, "")
+	withoutIdentity := listenerClient(publicServerRoots)
+	if response, err := withoutIdentity.Get(publicConfig.Origin + "/"); err == nil {
+		response.Body.Close()
+		t.Fatal("gateway listener accepted a client without mTLS identity")
+	}
+	wrongIdentity := listenerClient(publicServerRoots)
+	wrongIdentity.Transport.(*http.Transport).TLSClientConfig.Certificates = []tls.Certificate{privateIdentity}
+	if response, err := wrongIdentity.Get(publicConfig.Origin + "/"); err == nil {
+		response.Body.Close()
+		t.Fatal("public gateway listener accepted the private-plane identity")
+	}
+	cancel()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("gateway pair did not shut down")
+	}
+	peers.PrivateAdmin.CertificateSHA384Hex = []string{publicFingerprint}
+	if _, err := NewAuthenticatedGatewayPair(publicConfig, privateConfig, Handlers{PublicUser: http.NotFoundHandler(),
+		PrivateAdmin: http.NotFoundHandler(), PrivateProviders: boundary}, publicTLS, privateTLS, peers); err == nil {
+		t.Fatal("cross-plane gateway certificate was accepted")
+	}
+	peers.PrivateAdmin.CertificateSHA384Hex = []string{privateFingerprint}
+	publicTLS.GetConfigForClient = func(*tls.ClientHelloInfo) (*tls.Config, error) { return publicTLS, nil }
+	if _, err := NewAuthenticatedGatewayPair(publicConfig, privateConfig, Handlers{PublicUser: http.NotFoundHandler(),
+		PrivateAdmin: http.NotFoundHandler(), PrivateProviders: boundary}, publicTLS, privateTLS, peers); err == nil {
+		t.Fatal("dynamic gateway TLS configuration was accepted")
+	}
+}
 
 type admissionFixture struct{ calls atomic.Int32 }
 
@@ -241,6 +364,50 @@ func listenerTLS(t *testing.T, serial int64) (*tls.Config, *x509.CertPool) {
 	roots.AddCert(certificate)
 	return &tls.Config{MinVersion: tls.VersionTLS13, Certificates: []tls.Certificate{{Certificate: [][]byte{der}, PrivateKey: key, Leaf: certificate}},
 		ClientAuth: tls.NoClientCert, NextProtos: []string{"h2", "http/1.1"}}, roots
+}
+
+func gatewayClientCertificate(t *testing.T, serial int64, spiffeID string) (*x509.Certificate, *x509.CertPool, string, tls.Certificate) {
+	t.Helper()
+	caKey, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC()
+	caTemplate := &x509.Certificate{SerialNumber: big.NewInt(serial), Subject: pkix.Name{CommonName: "gateway-ca"},
+		NotBefore: now.Add(-time.Minute), NotAfter: now.Add(time.Hour), IsCA: true, BasicConstraintsValid: true,
+		KeyUsage: x509.KeyUsageCertSign | x509.KeyUsageCRLSign}
+	caDER, err := x509.CreateCertificate(rand.Reader, caTemplate, caTemplate, &caKey.PublicKey, caKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ca, err := x509.ParseCertificate(caDER)
+	if err != nil {
+		t.Fatal(err)
+	}
+	leafKey, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	identity, err := url.Parse(spiffeID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	leafTemplate := &x509.Certificate{SerialNumber: big.NewInt(serial + 10000), Subject: pkix.Name{CommonName: "gateway"},
+		NotBefore: now.Add(-time.Minute), NotAfter: now.Add(time.Hour), KeyUsage: x509.KeyUsageDigitalSignature,
+		ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth}, URIs: []*url.URL{identity}}
+	leafDER, err := x509.CreateCertificate(rand.Reader, leafTemplate, ca, &leafKey.PublicKey, caKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	leaf, err := x509.ParseCertificate(leafDER)
+	if err != nil {
+		t.Fatal(err)
+	}
+	roots := x509.NewCertPool()
+	roots.AddCert(ca)
+	digest := sha512.Sum384(leaf.Raw)
+	identityCertificate := tls.Certificate{Certificate: [][]byte{leafDER, caDER}, PrivateKey: leafKey, Leaf: leaf}
+	return leaf, roots, hex.EncodeToString(digest[:]), identityCertificate
 }
 
 func listenerClient(roots *x509.CertPool) *http.Client {
