@@ -462,8 +462,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-043C2B4D4C` is locally qualified with synthetic external providers",
-		"**Immediate next slice:** `PQC-043C2B4D4D` — add the explicitly authenticated gateway profile",
+		"**Current development edge:** `PQC-043C2B4D4D` is built and locally exercised",
+		"**Immediate next slice:** `PQC-043C2B4E` — qualify exact provider and deployment operations",
 		"`PQC-052` is now a P0 foundation",
 		"`PQC-053` is a parallel P0 context track",
 		"**Future naming decision:** ADR 0188 approves **CipherPosture**",
@@ -2417,7 +2417,7 @@ func TestJoinedDirectWebRuntimeGovernance(t *testing.T) {
 		"row_security", "rolsuper", "rolbypassrls", "rolinherit", "has_table_privilege",
 		"/livez", "/readyz", "ErrAlreadyServed", "material.Destroy")
 	forbidText(t, "joined direct runtime prohibited authority", runtime,
-		"GatewayTrustedProxy", "development_file", "AllowPlaintextLoopback", "PQC_POSTGRES_ADMIN_DSN")
+		"development_file", "AllowPlaintextLoopback", "PQC_POSTGRES_ADMIN_DSN")
 	requireText(t, "plane-separated external cookies", bff,
 		"__Host-pqcscan-user-login", "__Host-pqcscan-user-session", "__Host-pqcscan-user-csrf",
 		"handler.loginCookieName()", "handler.sessionCookieName()", "handler.csrfCookieName()", "bindAt")
@@ -2433,6 +2433,54 @@ func TestJoinedDirectWebRuntimeGovernance(t *testing.T) {
 		"D4D", "B4E", "not production")
 	requireText(t, "joined direct runtime validation target", makefile,
 		"test-web-direct-runtime", "TestJoinedDirectRuntimePostgresTLSLoginCustodyAndOutage")
+}
+
+func TestAuthenticatedGatewayAndMatchedWebPackagingGovernance(t *testing.T) {
+	root := repositoryRoot(t)
+	gateway := readFile(t, root, "internal/webaccess/gateway.go")
+	delivery := readFile(t, root, "internal/webdelivery/delivery.go")
+	runtime := readFile(t, root, "internal/webdirectruntime/runtime.go")
+	bff := readFile(t, root, "internal/webbff/handler.go")
+	tests := readFile(t, root, "internal/webaccess/gateway_test.go") +
+		readFile(t, root, "internal/webdelivery/delivery_test.go") +
+		readFile(t, root, "internal/webdirectruntime/runtime_test.go") +
+		readFile(t, root, "internal/webbff/handler_test.go")
+	runtimePackaging := readFile(t, root, "deploy/web/Dockerfile") +
+		readFile(t, root, ".github/workflows/release-web-image.yml") + readFile(t, root, "deploy/release/verify-web-image.sh")
+	packaging := runtimePackaging + readFile(t, root, "deploy/web/contract_test.go") +
+		readFile(t, root, "deploy/release/web_contract_test.go")
+	records := readFile(t, root, "docs/adr/0205-authenticated-gateway-and-matched-web-packaging.md") +
+		readFile(t, root, "docs/AUTHENTICATED_GATEWAY_AND_WEB_PACKAGING.md") + readFile(t, root, "docs/STATUS.md") +
+		readFile(t, root, "docs/TRACEABILITY.md") + readFile(t, root, "TODOS.md") +
+		readFile(t, root, "docs/PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html")
+	makefile := readFile(t, root, "Makefile")
+	requireText(t, "authenticated gateway transport", gateway,
+		"AuthenticatedGatewayTransport", "WithAuthenticatedGatewayTransport", "CertificateSHA384Hex", "spiffe")
+	requireText(t, "authenticated gateway delivery", delivery,
+		"NewAuthenticatedGatewayPair", "RequireAndVerifyClientCert", "GatewayPeerConfig", "sha512.Sum384",
+		"X-Forwarded-Host", "X-Forwarded-Proto", "gatewayClientUsage", "hasGatewayForbiddenHeaders")
+	requireText(t, "authenticated gateway runtime and BFF", runtime+bff,
+		"NewAuthenticatedGateway", "GatewayTrustedProxy", "AuthenticatedGatewayTransportFromContext",
+		"TrustedProxyIDs", "webdelivery.NewPair", "webdelivery.NewAuthenticatedGatewayPair")
+	requireText(t, "authenticated gateway adversarial evidence", tests,
+		"TestAuthenticatedGatewayTransportIsStrictAndContextBound",
+		"TestTrustedGatewayRequiresAuthenticatedTransportContext",
+		"TestAuthenticatedGatewayTransportBindsPeerBeforeForwardedAuthority",
+		"TestAuthenticatedGatewayPairRequiresDisjointPinnedPeersAndMutualTLS",
+		"TestAuthenticatedGatewayRuntimeUsesSameJoinedAuthorityWithoutDirectFallback",
+		"gateway listener accepted a client without mTLS identity",
+		"public gateway listener accepted the private-plane identity")
+	requireText(t, "matched web packaging", packaging,
+		"node:24.19.0-bookworm-slim@sha256:", "golang:1.26.6-bookworm@sha256:",
+		"USER 65532:65532", "matched-web.json", "platforms: linux/amd64,linux/arm64",
+		"sbom: true", "provenance: mode=max", "cosign sign --yes", "pqcscan.workload.role=web",
+		"pqcscan.web.bundle=matched-v1", "release-web-image.yml@refs/tags")
+	forbidText(t, "matched web packaging prohibited inputs", runtimePackaging,
+		"COPY . .", "COPY .env", "COSIGN_PRIVATE_KEY", "COSIGN_PASSWORD", "type=raw,value=latest")
+	requireText(t, "D4D governance records", records,
+		"PQC-043C2B4D4D", "ADR 0205", "built and locally exercised", "No signed image", "B4E", "PQC-050")
+	requireText(t, "D4D validation targets", makefile,
+		"test-web-gateway-runtime", "test-release-policy", "verify-web-image")
 }
 
 func TestProviderChangePolicyBaselineAndDurableSources(t *testing.T) {

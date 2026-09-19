@@ -12,11 +12,11 @@ Private admin TLS port ┘        └── Vault Transit/KV material custody
                            supervised profile and cleanup loop
 ```
 
-The public and private ports have different origins, TLS certificates, identity profiles, route classes and cookie namespaces. The direct profile rejects proxy authority. Organizations that place an authenticated API gateway in front of PQCScan must use the later D4D profile rather than modifying this one.
+The public and private ports have different origins, TLS certificates, identity profiles, route classes and cookie namespaces. The direct profile rejects proxy authority. Organizations that place an authenticated API gateway in front of PQCScan use the separate D4D profile documented in [Authenticated gateway and matched web packaging](AUTHENTICATED_GATEWAY_AND_WEB_PACKAGING.md), rather than modifying this one.
 
 ## Current status
 
-The composition is **locally qualified with synthetic external providers**. Real TLS and PostgreSQL are used. Vault, OIDC, dashboard-reader and provider-admission behavior is represented by strict production-class test adapters. There is no released production command, configuration file, image or signed frontend artifact yet.
+The composition is **locally qualified with synthetic external providers**. Real TLS and PostgreSQL are used. Vault, OIDC, dashboard-reader and provider-admission behavior is represented by strict production-class test adapters. D4D now supplies a separate authenticated-gateway contract and matched-image release workflow, but there is still no released production command, configuration file or published signed web image.
 
 ## Required construction authority
 
@@ -81,7 +81,7 @@ The integration proves real D2/D3/session persistence, both TLS ports, external 
 - real Vault policy denial, audit, rotation, HA, backup/restore and upgrade;
 - PostgreSQL HA/failover/PITR and capacity;
 - multi-replica load, termination and rolling upgrade;
-- signed matched frontend/executable/container packaging;
+- protected-tag publication and independent verification of the matched frontend/executable image;
 - native supported-browser and independent security approval.
 
 Use [Production Qualification Plan](PRODUCTION_QUALIFICATION_PLAN.md) and [Production Qualification Evidence Template](PRODUCTION_QUALIFICATION_EVIDENCE_TEMPLATE.md). A successful local integration is not production evidence.

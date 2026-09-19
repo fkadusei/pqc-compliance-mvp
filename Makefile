@@ -1,4 +1,4 @@
-.PHONY: build build-db build-api build-web build-worker build-controller build-collector build-credential-broker build-collector-broker build-enrollment-projector frontend-install install-frontend-browser build-frontend test-frontend test-frontend-browser test-frontend-browser-local test-web-composition test-web-delivery test-authentication-intent-custody test-session-token-custody test-web-material-custody test-web-custody-supervisor test-web-direct-runtime test-local-web-browser local-web-start local-web-stop local-web-status test test-local test-governance test-discovery test-federated-identity test-directory-identity test-openldap-directory test-samba-directory test-platform-builds test-workload-identity test-certificate-lifecycle test-authenticated-service-traffic test-authorized-signer-recovery test-webhook-secret-custody test-signing-custody test-deployment-policy install-helm install-local-csi test-local-csi-live test-local-csi-contract install-local-cert-manager-csi test-local-cert-manager-csi-live install-local-approver-policy test-local-approver-policy-live test-local-approver-policy-denial-live test-local-vault-pki-live test-local-released-worker-pair-live test-helm-package test-kubernetes-signature-admission-live test-discovery-kubernetes-signature-admission-live test-release-policy verify-worker-image verify-worker-broker-image verify-discovery-image test-aws-kms-live test-aws-kms-app-live test-github-app-live test-github-collector-live test-github-worker-live test-google-cloud-kms-live test-credential-flow test-credential-revocation fuzz demo portfolio-test postgres-config postgres-up postgres-stop postgres-migrate postgres-test test-real-scan-dashboard test-production-activation-browser test-production-managed-user-browser
+.PHONY: build build-db build-api build-web build-worker build-controller build-collector build-credential-broker build-collector-broker build-enrollment-projector frontend-install install-frontend-browser build-frontend test-frontend test-frontend-browser test-frontend-browser-local test-web-composition test-web-delivery test-authentication-intent-custody test-session-token-custody test-web-material-custody test-web-custody-supervisor test-web-direct-runtime test-web-gateway-runtime test-local-web-browser local-web-start local-web-stop local-web-status test test-local test-governance test-discovery test-federated-identity test-directory-identity test-openldap-directory test-samba-directory test-platform-builds test-workload-identity test-certificate-lifecycle test-authenticated-service-traffic test-authorized-signer-recovery test-webhook-secret-custody test-signing-custody test-deployment-policy install-helm install-local-csi test-local-csi-live test-local-csi-contract install-local-cert-manager-csi test-local-cert-manager-csi-live install-local-approver-policy test-local-approver-policy-live test-local-approver-policy-denial-live test-local-vault-pki-live test-local-released-worker-pair-live test-helm-package test-kubernetes-signature-admission-live test-discovery-kubernetes-signature-admission-live test-release-policy verify-worker-image verify-worker-broker-image verify-discovery-image verify-web-image test-aws-kms-live test-aws-kms-app-live test-github-app-live test-github-collector-live test-github-worker-live test-google-cloud-kms-live test-credential-flow test-credential-revocation fuzz demo portfolio-test postgres-config postgres-up postgres-stop postgres-migrate postgres-test test-real-scan-dashboard test-production-activation-browser test-production-managed-user-browser
 
 FRONTEND_PATH ?= /opt/homebrew/opt/node@24/bin:$(PATH)
 FRONTEND_NPM = env PATH="$(FRONTEND_PATH)" npm
@@ -62,6 +62,8 @@ test-web-custody-supervisor:
 	env GOCACHE=$(CURDIR)/.cache/go-build go test -race -count=1 ./internal/webcustody ./internal/materialcustody/vaulttransitkv ./internal/authintent/production ./internal/sessioncustody/production ./internal/webaccess
 test-web-direct-runtime:
 	env GOCACHE=$(CURDIR)/.cache/go-build go test -race -count=1 ./internal/webdirectruntime ./internal/webdelivery ./internal/webcustody ./internal/materialcustody/vaulttransitkv ./internal/webbff
+test-web-gateway-runtime:
+	env GOCACHE=$(CURDIR)/.cache/go-build go test -race -count=1 ./internal/webaccess ./internal/webbff ./internal/webdelivery ./internal/webdirectruntime
 test-local-web-browser: build-frontend
 	test -n "$(PQC_WEB_BROWSER_BINARY)"
 	env GOCACHE=$(CURDIR)/.cache/go-build PQC_WEB_STATIC_TEST_DIR=$(CURDIR)/web/dist/dashboard PQC_WEB_BROWSER_BINARY="$(PQC_WEB_BROWSER_BINARY)" go test -p 1 -tags=postgres_integration ./cmd/pqcscan-web -run 'TestPostgres(PQCScanWebLifecycle|LocalPQCScanWebLifecycle)' -v
@@ -106,7 +108,7 @@ test-webhook-secret-custody:
 test-signing-custody:
 	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 ./internal/execution ./internal/worker ./internal/keyprovider/awskms ./internal/keyprovider/awskmsapp ./internal/keyprovider/gcpkms ./internal/keyprovider/fips204 ./internal/appsigning ./internal/credentialbroker ./internal/transporttls -run 'Test(HybridResultSigningPlan|CustodyHybridSigner|AWSKMS|Signer|Build|GoogleCloudKMS|ExternalMu|GitHubAppJWTSource|ClientLifecycleAcceptsOpaque)' -v
 test-deployment-policy:
-	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 ./deploy/worker ./deploy/worker/kubernetes ./deploy/controller ./deploy/collector ./deploy/helm -v
+	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 ./deploy/worker ./deploy/worker/kubernetes ./deploy/controller ./deploy/collector ./deploy/web ./deploy/helm -v
 install-helm:
 	./scripts/install-helm.sh
 install-local-csi: install-helm
@@ -145,6 +147,8 @@ verify-worker-broker-image:
 	./deploy/release/verify-worker-broker-image.sh
 verify-discovery-image:
 	./deploy/release/verify-discovery-image.sh
+verify-web-image:
+	./deploy/release/verify-web-image.sh
 test-aws-kms-live:
 	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 -tags=aws_kms_integration ./internal/keyprovider/awskms -run '^TestLiveAWSKMSHybridResultSigning$$' -v
 test-aws-kms-app-live:

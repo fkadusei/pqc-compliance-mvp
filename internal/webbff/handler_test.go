@@ -623,6 +623,34 @@ func TestProductionExternalUserCookiesArePlaneSeparated(t *testing.T) {
 	}
 }
 
+func TestTrustedGatewayRequiresAuthenticatedTransportContext(t *testing.T) {
+	handler := &Handler{config: Config{GatewayPolicy: webaccess.GatewayPolicy{SchemaVersion: webaccess.SchemaVersion,
+		Mode: webaccess.GatewayTrustedProxy, AllowedHosts: []string{"users.example.test"},
+		AllowedRoutes: []webaccess.RouteClass{webaccess.RouteBrowser}, TrustedProxyIDs: []string{"gateway-public"}}}}
+	request := httptest.NewRequest(http.MethodGet, "https://users.example.test/auth/session", nil)
+	request.RemoteAddr = "10.0.0.8:43210"
+	request.Header.Set("X-Forwarded-Host", "users.example.test")
+	request.Header.Set("X-Forwarded-Proto", "https")
+	if err := handler.verifyGateway(request); !errors.Is(err, webaccess.ErrForbidden) {
+		t.Fatalf("request without authenticated gateway context error=%v", err)
+	}
+	authority := webaccess.AuthenticatedGatewayTransport{SchemaVersion: webaccess.SchemaVersion, GatewayID: "gateway-public",
+		SPIFFEID: "spiffe://pqcscan.example/gateways/public", CertificateSHA384Hex: strings.Repeat("a", 96)}
+	ctx, err := webaccess.WithAuthenticatedGatewayTransport(request.Context(), authority)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request = request.WithContext(ctx)
+	if err := handler.verifyGateway(request); err != nil {
+		t.Fatal(err)
+	}
+	authority.GatewayID = "gateway-private"
+	ctx, _ = webaccess.WithAuthenticatedGatewayTransport(context.Background(), authority)
+	if err := handler.verifyGateway(request.WithContext(ctx)); !errors.Is(err, webaccess.ErrForbidden) {
+		t.Fatalf("substituted gateway error=%v", err)
+	}
+}
+
 func TestBFFProductionModeRequiresExactAuthenticationIntentScope(t *testing.T) {
 	now := time.Date(2026, 9, 13, 20, 0, 0, 0, time.UTC)
 	provider := &productionProviderFixture{}

@@ -148,6 +148,38 @@ func TestDirectRuntimeConstructionJoinsExactProductionPlanes(t *testing.T) {
 	}
 }
 
+func TestAuthenticatedGatewayRuntimeUsesSameJoinedAuthorityWithoutDirectFallback(t *testing.T) {
+	config, cleanup := validConfig(t)
+	defer cleanup()
+	_, publicRoots := serverTLSWithRoots(t, 3001)
+	_, privateRoots := serverTLSWithRoots(t, 3002)
+	config.PublicTLS.ClientAuth, config.PublicTLS.ClientCAs = tls.RequireAndVerifyClientCert, publicRoots
+	config.PrivateTLS.ClientAuth, config.PrivateTLS.ClientCAs = tls.RequireAndVerifyClientCert, privateRoots
+	peers := webdelivery.GatewayPeers{PublicUser: webdelivery.GatewayPeerConfig{SchemaVersion: webdelivery.SchemaVersion,
+		GatewayID: "gateway-public", SPIFFEID: "spiffe://pqcscan.example/gateways/public",
+		CertificateSHA384Hex: []string{strings.Repeat("a", 96)}},
+		PrivateAdmin: webdelivery.GatewayPeerConfig{SchemaVersion: webdelivery.SchemaVersion,
+			GatewayID: "gateway-private", SPIFFEID: "spiffe://pqcscan.example/gateways/private",
+			CertificateSHA384Hex: []string{strings.Repeat("b", 96)}}}
+	config.PublicBFF.GatewayPolicy = webaccess.GatewayPolicy{SchemaVersion: webaccess.SchemaVersion,
+		Mode: webaccess.GatewayTrustedProxy, AllowedHosts: config.PublicBFF.GatewayPolicy.AllowedHosts,
+		AllowedRoutes: []webaccess.RouteClass{webaccess.RouteBrowser}, TrustedProxyIDs: []string{"gateway-public"}}
+	config.PrivateBFF.GatewayPolicy = webaccess.GatewayPolicy{SchemaVersion: webaccess.SchemaVersion,
+		Mode: webaccess.GatewayTrustedProxy, AllowedHosts: config.PrivateBFF.GatewayPolicy.AllowedHosts,
+		AllowedRoutes: []webaccess.RouteClass{webaccess.RouteBrowser}, TrustedProxyIDs: []string{"gateway-private"}}
+	runtime, err := NewAuthenticatedGateway(config, peers)
+	if err != nil || runtime == nil {
+		t.Fatalf("runtime=%T error=%v", runtime, err)
+	}
+	if _, err := New(config); !errors.Is(err, ErrInvalidConfiguration) {
+		t.Fatalf("gateway configuration entered direct profile: %v", err)
+	}
+	config.PublicBFF.GatewayPolicy.TrustedProxyIDs = []string{"gateway-substituted"}
+	if _, err := NewAuthenticatedGateway(config, peers); !errors.Is(err, ErrInvalidConfiguration) {
+		t.Fatalf("substituted gateway entered runtime: %v", err)
+	}
+}
+
 func TestDirectRuntimeRejectsPlaneAuthorityAndAdapterSubstitution(t *testing.T) {
 	for name, mutate := range map[string]func(*Config){
 		"organization": func(config *Config) { config.PublicBFF.IdentityOrganizationID = "org-other" },

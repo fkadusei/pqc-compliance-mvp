@@ -84,7 +84,7 @@ type RuntimeStatus struct {
 }
 
 type Runtime struct {
-	pair              *webdelivery.Pair
+	pair              deliveryPair
 	supervisor        *webcustody.Supervisor
 	material          *vaulttransitkv.Store
 	database          *sql.DB
@@ -96,15 +96,31 @@ type Runtime struct {
 	served bool
 }
 
+type deliveryPair interface {
+	ListenAndServe(context.Context) error
+	Serve(context.Context, net.Listener, net.Listener) error
+}
+
 type runtimeState struct {
 	running    atomic.Bool
 	supervisor *webcustody.Supervisor
 }
 
 func New(config Config) (*Runtime, error) {
+	return newRuntime(config, webaccess.GatewayDirectTLS, webdelivery.GatewayPeers{})
+}
+
+// NewAuthenticatedGateway composes the same D2/D3/D4 authority graph behind
+// two mTLS-authenticated deployment gateway peers. It does not permit a
+// gateway fallback in direct mode or a direct bypass in gateway mode.
+func NewAuthenticatedGateway(config Config, peers webdelivery.GatewayPeers) (*Runtime, error) {
+	return newRuntime(config, webaccess.GatewayTrustedProxy, peers)
+}
+
+func newRuntime(config Config, gatewayMode webaccess.GatewayMode, peers webdelivery.GatewayPeers) (*Runtime, error) {
 	if validateBaseConfig(config) != nil || validatePlane(config.PublicBFF, config.PublicListener,
-		config.Public, webaccess.AuthenticationPlaneUser) != nil || validatePlane(config.PrivateBFF,
-		config.PrivateListener, config.Private, webaccess.AuthenticationPlaneAdministration) != nil {
+		config.Public, webaccess.AuthenticationPlaneUser, gatewayMode, peers.PublicUser.GatewayID) != nil || validatePlane(config.PrivateBFF,
+		config.PrivateListener, config.Private, webaccess.AuthenticationPlaneAdministration, gatewayMode, peers.PrivateAdmin.GatewayID) != nil {
 		return nil, ErrInvalidConfiguration
 	}
 	store, err := postgres.New(config.Database)
@@ -139,10 +155,17 @@ func New(config Config) (*Runtime, error) {
 		return nil, ErrInvalidConfiguration
 	}
 	state := &runtimeState{supervisor: supervisor}
-	pair, err := webdelivery.NewPair(config.PublicListener, config.PrivateListener,
-		webdelivery.Handlers{PublicUser: &probeHandler{state: state, next: publicHandler},
-			PrivateAdmin: &probeHandler{state: state, next: privateHandler}, PrivateProviders: config.PrivateProviders},
-		config.PublicTLS, config.PrivateTLS)
+	handlers := webdelivery.Handlers{PublicUser: &probeHandler{state: state, next: publicHandler},
+		PrivateAdmin: &probeHandler{state: state, next: privateHandler}, PrivateProviders: config.PrivateProviders}
+	var pair deliveryPair
+	if gatewayMode == webaccess.GatewayDirectTLS {
+		pair, err = webdelivery.NewPair(config.PublicListener, config.PrivateListener, handlers, config.PublicTLS, config.PrivateTLS)
+	} else if gatewayMode == webaccess.GatewayTrustedProxy {
+		pair, err = webdelivery.NewAuthenticatedGatewayPair(config.PublicListener, config.PrivateListener, handlers,
+			config.PublicTLS, config.PrivateTLS, peers)
+	} else {
+		return nil, ErrInvalidConfiguration
+	}
 	if err != nil {
 		return nil, ErrInvalidConfiguration
 	}
@@ -267,12 +290,12 @@ func validateRuntimeDatabase(ctx context.Context, database *sql.DB) error {
 }
 
 func validatePlane(config webbff.Config, listener webdelivery.ListenerConfig, dependencies PlaneDependencies,
-	plane webaccess.AuthenticationAccessPlane) error {
+	plane webaccess.AuthenticationAccessPlane, gatewayMode webaccess.GatewayMode, gatewayID string) error {
 	if config.Mode != webaccess.ModeProduction || config.PublicOrigin != listener.Origin ||
 		config.IdentityOrganizationID != listener.OrganizationID || config.IdentityAccessPlane != plane ||
 		config.CustodyName != sessioncustody.AdapterName || config.IntentStoreName != authintent.AdapterName ||
 		config.ProviderName == "" || interfaceIsNil(dependencies.Provider) || interfaceIsNil(dependencies.Governance) ||
-		interfaceIsNil(dependencies.SessionAuthority) || validateDirectGateway(config.GatewayPolicy, listener.Origin) != nil {
+		interfaceIsNil(dependencies.SessionAuthority) || validateGateway(config.GatewayPolicy, listener.Origin, gatewayMode, gatewayID) != nil {
 		return ErrInvalidConfiguration
 	}
 	descriptor := dependencies.Provider.Descriptor()
@@ -309,10 +332,15 @@ func validatePlane(config webbff.Config, listener webdelivery.ListenerConfig, de
 	return nil
 }
 
-func validateDirectGateway(policy webaccess.GatewayPolicy, rawOrigin string) error {
+func validateGateway(policy webaccess.GatewayPolicy, rawOrigin string, mode webaccess.GatewayMode, gatewayID string) error {
 	origin, err := url.Parse(rawOrigin)
-	want := webaccess.GatewayPolicy{SchemaVersion: webaccess.SchemaVersion, Mode: webaccess.GatewayDirectTLS,
+	want := webaccess.GatewayPolicy{SchemaVersion: webaccess.SchemaVersion, Mode: mode,
 		AllowedHosts: []string{originHost(origin)}, AllowedRoutes: []webaccess.RouteClass{webaccess.RouteBrowser}}
+	if mode == webaccess.GatewayTrustedProxy {
+		want.TrustedProxyIDs = []string{gatewayID}
+	} else if mode != webaccess.GatewayDirectTLS || gatewayID != "" {
+		return ErrInvalidConfiguration
+	}
 	if err != nil || origin == nil || !reflect.DeepEqual(policy, want) {
 		return ErrInvalidConfiguration
 	}
