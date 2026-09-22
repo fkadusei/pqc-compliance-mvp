@@ -121,14 +121,14 @@ func TestRepositoryReportContract(t *testing.T) {
 	risk.Suppressed = true
 	risk.SuppressionID = "accepted-risk"
 	risk.Classical = &model.ClassicalAssessment{Status: model.Gray, Reason: "The available evidence does not establish all classical-security parameters.", Operation: model.OperationUnknown, OperationConfidence: "LOW"}
-	risk.Standards = []model.StandardAssessment{{Profile: "NIST", Version: "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.1.0", Status: model.ComplianceReviewRequired, Reference: "NIST SP 800-131A Rev. 2", Reason: risk.Classical.Reason}}
+	risk.Standards = []model.StandardAssessment{{Profile: "NIST", Version: "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.4.0", Status: model.ComplianceReviewRequired, Reference: "NIST SP 800-131A Rev. 2", Reason: risk.Classical.Reason}}
 	risk.Parameters = &model.CryptographicParameters{Operation: model.OperationUnknown, OperationConfidence: "LOW"}
 	safe.Classical = &model.ClassicalAssessment{Status: model.Green, Reason: "AES-GCM is an approved authenticated-encryption construction; static evidence still cannot prove nonce uniqueness, key handling, or successful tag verification.", Operation: model.OperationEncryption, OperationConfidence: "MEDIUM"}
-	safe.Standards = []model.StandardAssessment{{Profile: "NIST", Version: "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.1.0", Status: model.ComplianceAcceptable, Reference: "NIST SP 800-38D", Reason: safe.Classical.Reason}}
+	safe.Standards = []model.StandardAssessment{{Profile: "NIST", Version: "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.4.0", Status: model.ComplianceAcceptable, Reference: "NIST SP 800-38D", Reason: safe.Classical.Reason}}
 	safe.Parameters = &model.CryptographicParameters{CipherMode: "GCM", Operation: model.OperationEncryption, OperationConfidence: "MEDIUM"}
 	expectedSuppressions := []model.Suppression{{ID: "accepted-risk", RuleID: "rsa", Path: "main.go", Line: 7, Owner: "Security", Justification: "fixture", Expires: "2027-01-01", Used: true}}
 	classicalPosture := &model.ClassicalPosture{Status: model.Green, Conclusion: "Recognized cryptography meets the selected classical baseline; implementation details still require operational validation.", Summary: map[model.Status]int{model.Red: 0, model.Yellow: 0, model.Green: 1, model.Gray: 0}}
-	standardsPosture := &model.StandardsPosture{Profile: "NIST", Version: "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.1.0", Status: model.Green, Conclusion: "Recognized observations are acceptable under the selected standards profile.", Summary: map[model.ComplianceStatus]int{model.ComplianceDisallowed: 0, model.ComplianceDeprecated: 0, model.ComplianceLegacyUse: 0, model.ComplianceAcceptable: 1, model.ComplianceReviewRequired: 0, model.ComplianceNotApplicable: 0}}
+	standardsPosture := &model.StandardsPosture{Profile: "NIST", Version: "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.4.0", Status: model.Green, Conclusion: "Recognized observations are acceptable under the selected standards profile.", Summary: map[model.ComplianceStatus]int{model.ComplianceDisallowed: 0, model.ComplianceDeprecated: 0, model.ComplianceLegacyUse: 0, model.ComplianceAcceptable: 1, model.ComplianceReviewRequired: 0, model.ComplianceNotApplicable: 0}}
 	expected := model.Report{
 		SchemaVersion: ReportSchemaVersion,
 		ToolVersion:   "test-version",

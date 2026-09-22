@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
-  "matrix_version": "1.0.0",
-  "ruleset_version": "1.5.0",
+  "matrix_version": "1.4.0",
+  "ruleset_version": "1.6.0",
   "scope": "Repository detection capabilities; not installed-build attestation or production ecosystem qualification.",
   "quality_status": "unmeasured",
   "global_limitations": [
@@ -54,7 +54,7 @@
         "ec.ECDH",
         "X25519PrivateKey"
       ],
-      "parser": "python-tree-sitter-v1: any cgo platform with a compatible C compiler; go-tree-sitter v0.25.0 and Python grammar v0.25.0",
+      "parser": "python-tree-sitter-v3: portable cgo parser; bounded direct imports and one-hop single-caller local RSA wrapper literals",
       "fallback": "python-lexical-v1 when native parser unavailable or sanitization fails",
       "source_files": [
         "internal/detector/detector.go",
@@ -86,7 +86,7 @@
       "limitations": [
         "Import basename/alias normalization is syntactic, not package type-checking.",
         "No go build-tag selection or interprocedural resolution.",
-        "aes.NewCipher pattern alone does not prove GCM use; rule association requires ground-truth review in PQC-052B."
+        "AES block and GCM construction are separate GRAY observations; no block-to-mode dataflow linkage or safe-use claim is inferred."
       ],
       "id": "go-stdlib",
       "language": "Go",
@@ -102,7 +102,7 @@
         "hmac.New",
         "crypto/rand versus math/rand"
       ],
-      "parser": "go-ast-v1: standard Go parser, cgo independent",
+      "parser": "go-ast-v3: standard Go parser, cgo independent; RSA/DSA/AES/GCM direct calls require exact imports and unshadowed receivers",
       "fallback": "pattern-fallback on invalid or unavailable source",
       "source_files": [
         "internal/detector/go_ast.go",

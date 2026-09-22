@@ -1,52 +1,52 @@
 {
-  "corpus_version": "1.0.0",
-  "matrix_version": "1.0.0",
-  "ruleset_version": "1.5.0",
+  "corpus_version": "1.3.0",
+  "matrix_version": "1.4.0",
+  "ruleset_version": "1.6.0",
   "parser_build_mode": "cgo-native",
   "profiles": [
     {
       "profile": "python-cryptography",
-      "status": "synthetic-sample-only",
+      "status": "sample-only",
       "metrics": {
         "cases": 6,
         "expected": 5,
-        "observed": 4,
-        "true_positives": 4,
+        "observed": 5,
+        "true_positives": 5,
         "false_positives": 0,
-        "false_negatives": 1,
+        "false_negatives": 0,
         "duplicates": 0,
         "parameter_checks": 6,
-        "parameter_correct": 4,
+        "parameter_correct": 6,
         "collection_errors": 0,
         "incomplete_cases": 0,
         "precision": 1,
-        "recall": 0.8,
-        "parameter_accuracy": 0.6666666666666666
+        "recall": 1,
+        "parameter_accuracy": 1
       }
     },
     {
       "profile": "go-stdlib",
-      "status": "synthetic-sample-only",
+      "status": "sample-only",
       "metrics": {
-        "cases": 6,
-        "expected": 3,
-        "observed": 6,
-        "true_positives": 3,
-        "false_positives": 3,
+        "cases": 8,
+        "expected": 10,
+        "observed": 10,
+        "true_positives": 10,
+        "false_positives": 0,
         "false_negatives": 0,
         "duplicates": 0,
         "parameter_checks": 2,
         "parameter_correct": 2,
         "collection_errors": 0,
         "incomplete_cases": 0,
-        "precision": 0.5,
+        "precision": 1,
         "recall": 1,
         "parameter_accuracy": 1
       }
     },
     {
       "profile": "java-jca",
-      "status": "synthetic-sample-only",
+      "status": "sample-only",
       "metrics": {
         "cases": 2,
         "expected": 1,
@@ -66,7 +66,7 @@
     },
     {
       "profile": "javascript-node",
-      "status": "synthetic-sample-only",
+      "status": "sample-only",
       "metrics": {
         "cases": 2,
         "expected": 1,
@@ -86,7 +86,7 @@
     },
     {
       "profile": "typescript-node",
-      "status": "synthetic-sample-only",
+      "status": "sample-only",
       "metrics": {
         "cases": 2,
         "expected": 1,
@@ -106,7 +106,7 @@
     },
     {
       "profile": "javascript-jwt",
-      "status": "synthetic-sample-only",
+      "status": "sample-only",
       "metrics": {
         "cases": 2,
         "expected": 1,
@@ -126,7 +126,7 @@
     },
     {
       "profile": "c-openssl",
-      "status": "synthetic-sample-only",
+      "status": "sample-only",
       "metrics": {
         "cases": 2,
         "expected": 1,
@@ -146,7 +146,7 @@
     },
     {
       "profile": "cpp-openssl",
-      "status": "synthetic-sample-only",
+      "status": "sample-only",
       "metrics": {
         "cases": 2,
         "expected": 1,
@@ -166,7 +166,7 @@
     },
     {
       "profile": "csharp-dotnet",
-      "status": "synthetic-sample-only",
+      "status": "sample-only",
       "metrics": {
         "cases": 3,
         "expected": 2,
@@ -186,7 +186,7 @@
     },
     {
       "profile": "rust-lexical",
-      "status": "synthetic-sample-only",
+      "status": "sample-only",
       "metrics": {
         "cases": 1,
         "expected": 0,
@@ -206,7 +206,7 @@
     },
     {
       "profile": "ruby-shell-config",
-      "status": "synthetic-sample-only",
+      "status": "sample-only",
       "metrics": {
         "cases": 1,
         "expected": 0,
@@ -246,7 +246,7 @@
     },
     {
       "profile": "pqc-identifiers",
-      "status": "synthetic-sample-only",
+      "status": "sample-only",
       "metrics": {
         "cases": 2,
         "expected": 2,
@@ -265,10 +265,19 @@
       }
     },
     {
+      "declarations": {
+        "expected": 5,
+        "observed": 5,
+        "correct": 5,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "precision": 1,
+        "recall": 1
+      },
       "profile": "direct-manifests",
-      "status": "not-exercised",
+      "status": "sample-only",
       "metrics": {
-        "cases": 0,
+        "cases": 6,
         "expected": 0,
         "observed": 0,
         "true_positives": 0,
@@ -278,7 +287,7 @@
         "parameter_checks": 0,
         "parameter_correct": 0,
         "collection_errors": 0,
-        "incomplete_cases": 0,
+        "incomplete_cases": 6,
         "precision": null,
         "recall": null,
         "parameter_accuracy": null
@@ -287,27 +296,33 @@
   ],
   "cases": [
     {
+      "source_kind": "original-synthetic",
       "id": "python-direct-import-alias",
       "profile": "python-cryptography",
       "counts": {
         "cases": 1,
         "expected": 1,
-        "observed": 0,
-        "true_positives": 0,
+        "observed": 1,
+        "true_positives": 1,
         "false_positives": 0,
-        "false_negatives": 1,
+        "false_negatives": 0,
         "duplicates": 0,
         "parameter_checks": 1,
-        "parameter_correct": 0,
+        "parameter_correct": 1,
         "collection_errors": 0,
         "incomplete_cases": 0
       },
-      "observations": [],
-      "parameter_mismatches": [
-        "rsa:2:key_size_bits"
-      ]
+      "observations": [
+        {
+          "rule_id": "rsa",
+          "line": 2,
+          "detector": "python-tree-sitter-v3"
+        }
+      ],
+      "parameter_mismatches": []
     },
     {
+      "source_kind": "original-synthetic",
       "id": "python-rsa-weak-size",
       "profile": "python-cryptography",
       "counts": {
@@ -327,12 +342,13 @@
         {
           "rule_id": "rsa",
           "line": 2,
-          "detector": "python-tree-sitter-v1"
+          "detector": "python-tree-sitter-v3"
         }
       ],
       "parameter_mismatches": []
     },
     {
+      "source_kind": "original-synthetic",
       "id": "csharp-aes-gcm",
       "profile": "csharp-dotnet",
       "counts": {
@@ -358,6 +374,7 @@
       "parameter_mismatches": []
     },
     {
+      "source_kind": "original-synthetic",
       "id": "pqc-signature-identifier",
       "profile": "pqc-identifiers",
       "counts": {
@@ -383,6 +400,7 @@
       "parameter_mismatches": []
     },
     {
+      "source_kind": "original-synthetic",
       "id": "python-rsa-literal",
       "profile": "python-cryptography",
       "counts": {
@@ -402,12 +420,13 @@
         {
           "rule_id": "rsa",
           "line": 2,
-          "detector": "python-tree-sitter-v1"
+          "detector": "python-tree-sitter-v3"
         }
       ],
       "parameter_mismatches": []
     },
     {
+      "source_kind": "original-synthetic",
       "id": "python-rsa-multiline",
       "profile": "python-cryptography",
       "counts": {
@@ -427,12 +446,13 @@
         {
           "rule_id": "rsa",
           "line": 2,
-          "detector": "python-tree-sitter-v1"
+          "detector": "python-tree-sitter-v3"
         }
       ],
       "parameter_mismatches": []
     },
     {
+      "source_kind": "original-synthetic",
       "id": "python-comments",
       "profile": "python-cryptography",
       "counts": {
@@ -452,6 +472,7 @@
       "parameter_mismatches": []
     },
     {
+      "source_kind": "original-synthetic",
       "id": "python-wrapper-parameter",
       "profile": "python-cryptography",
       "counts": {
@@ -463,7 +484,7 @@
         "false_negatives": 0,
         "duplicates": 0,
         "parameter_checks": 1,
-        "parameter_correct": 0,
+        "parameter_correct": 1,
         "collection_errors": 0,
         "incomplete_cases": 0
       },
@@ -471,14 +492,13 @@
         {
           "rule_id": "rsa",
           "line": 3,
-          "detector": "python-tree-sitter-v1"
+          "detector": "python-tree-sitter-v3"
         }
       ],
-      "parameter_mismatches": [
-        "rsa:3:key_size_bits"
-      ]
+      "parameter_mismatches": []
     },
     {
+      "source_kind": "original-synthetic",
       "id": "go-rsa-literal",
       "profile": "go-stdlib",
       "counts": {
@@ -498,12 +518,13 @@
         {
           "rule_id": "rsa",
           "line": 3,
-          "detector": "go-ast-v1"
+          "detector": "go-ast-v3"
         }
       ],
       "parameter_mismatches": []
     },
     {
+      "source_kind": "original-synthetic",
       "id": "go-comments",
       "profile": "go-stdlib",
       "counts": {
@@ -523,14 +544,15 @@
       "parameter_mismatches": []
     },
     {
+      "source_kind": "original-synthetic",
       "id": "go-lookalike",
       "profile": "go-stdlib",
       "counts": {
         "cases": 1,
         "expected": 0,
-        "observed": 1,
+        "observed": 0,
         "true_positives": 0,
-        "false_positives": 1,
+        "false_positives": 0,
         "false_negatives": 0,
         "duplicates": 0,
         "parameter_checks": 0,
@@ -538,24 +560,19 @@
         "collection_errors": 0,
         "incomplete_cases": 0
       },
-      "observations": [
-        {
-          "rule_id": "rsa",
-          "line": 3,
-          "detector": "go-ast-v1"
-        }
-      ],
+      "observations": [],
       "parameter_mismatches": []
     },
     {
+      "source_kind": "original-synthetic",
       "id": "go-aes-not-gcm",
       "profile": "go-stdlib",
       "counts": {
         "cases": 1,
-        "expected": 0,
+        "expected": 1,
         "observed": 1,
-        "true_positives": 0,
-        "false_positives": 1,
+        "true_positives": 1,
+        "false_positives": 0,
         "false_negatives": 0,
         "duplicates": 0,
         "parameter_checks": 0,
@@ -565,22 +582,23 @@
       },
       "observations": [
         {
-          "rule_id": "aes-gcm",
+          "rule_id": "aes-block",
           "line": 3,
-          "detector": "go-ast-v1"
+          "detector": "go-ast-v3"
         }
       ],
       "parameter_mismatches": []
     },
     {
+      "source_kind": "original-synthetic",
       "id": "go-ecc",
       "profile": "go-stdlib",
       "counts": {
         "cases": 1,
         "expected": 1,
-        "observed": 2,
+        "observed": 1,
         "true_positives": 1,
-        "false_positives": 1,
+        "false_positives": 0,
         "false_negatives": 0,
         "duplicates": 0,
         "parameter_checks": 0,
@@ -590,19 +608,15 @@
       },
       "observations": [
         {
-          "rule_id": "dsa",
-          "line": 3,
-          "detector": "go-ast-v1"
-        },
-        {
           "rule_id": "ecc",
           "line": 3,
-          "detector": "go-ast-v1"
+          "detector": "go-ast-v3"
         }
       ],
       "parameter_mismatches": []
     },
     {
+      "source_kind": "original-synthetic",
       "id": "java-rsa",
       "profile": "java-jca",
       "counts": {
@@ -628,6 +642,7 @@
       "parameter_mismatches": []
     },
     {
+      "source_kind": "original-synthetic",
       "id": "java-documentation",
       "profile": "java-jca",
       "counts": {
@@ -647,6 +662,7 @@
       "parameter_mismatches": []
     },
     {
+      "source_kind": "original-synthetic",
       "id": "javascript-rsa",
       "profile": "javascript-node",
       "counts": {
@@ -672,6 +688,7 @@
       "parameter_mismatches": []
     },
     {
+      "source_kind": "original-synthetic",
       "id": "javascript-description",
       "profile": "javascript-node",
       "counts": {
@@ -691,6 +708,7 @@
       "parameter_mismatches": []
     },
     {
+      "source_kind": "original-synthetic",
       "id": "typescript-rsa",
       "profile": "typescript-node",
       "counts": {
@@ -716,6 +734,7 @@
       "parameter_mismatches": []
     },
     {
+      "source_kind": "original-synthetic",
       "id": "typescript-comment",
       "profile": "typescript-node",
       "counts": {
@@ -735,6 +754,7 @@
       "parameter_mismatches": []
     },
     {
+      "source_kind": "original-synthetic",
       "id": "jwt-sign",
       "profile": "javascript-jwt",
       "counts": {
@@ -760,6 +780,7 @@
       "parameter_mismatches": []
     },
     {
+      "source_kind": "original-synthetic",
       "id": "jwt-lookalike",
       "profile": "javascript-jwt",
       "counts": {
@@ -779,6 +800,7 @@
       "parameter_mismatches": []
     },
     {
+      "source_kind": "original-synthetic",
       "id": "c-openssl",
       "profile": "c-openssl",
       "counts": {
@@ -804,6 +826,7 @@
       "parameter_mismatches": []
     },
     {
+      "source_kind": "original-synthetic",
       "id": "c-comment",
       "profile": "c-openssl",
       "counts": {
@@ -823,6 +846,7 @@
       "parameter_mismatches": []
     },
     {
+      "source_kind": "original-synthetic",
       "id": "cpp-aes",
       "profile": "cpp-openssl",
       "counts": {
@@ -848,6 +872,7 @@
       "parameter_mismatches": []
     },
     {
+      "source_kind": "original-synthetic",
       "id": "cpp-comment",
       "profile": "cpp-openssl",
       "counts": {
@@ -867,6 +892,7 @@
       "parameter_mismatches": []
     },
     {
+      "source_kind": "original-synthetic",
       "id": "csharp-rsa",
       "profile": "csharp-dotnet",
       "counts": {
@@ -892,6 +918,7 @@
       "parameter_mismatches": []
     },
     {
+      "source_kind": "original-synthetic",
       "id": "csharp-description",
       "profile": "csharp-dotnet",
       "counts": {
@@ -911,6 +938,7 @@
       "parameter_mismatches": []
     },
     {
+      "source_kind": "original-synthetic",
       "id": "rust-comment",
       "profile": "rust-lexical",
       "counts": {
@@ -930,6 +958,7 @@
       "parameter_mismatches": []
     },
     {
+      "source_kind": "original-synthetic",
       "id": "config-comment",
       "profile": "ruby-shell-config",
       "counts": {
@@ -949,6 +978,7 @@
       "parameter_mismatches": []
     },
     {
+      "source_kind": "original-synthetic",
       "id": "pqc-identifier",
       "profile": "pqc-identifiers",
       "counts": {
@@ -974,6 +1004,7 @@
       "parameter_mismatches": []
     },
     {
+      "source_kind": "original-synthetic",
       "id": "md5-use",
       "profile": "go-stdlib",
       "counts": {
@@ -993,9 +1024,255 @@
         {
           "rule_id": "md5",
           "line": 3,
-          "detector": "go-ast-v1"
+          "detector": "go-ast-v3"
         }
       ],
+      "parameter_mismatches": []
+    },
+    {
+      "source_kind": "licensed-public-example",
+      "id": "go-public-md5",
+      "profile": "go-stdlib",
+      "counts": {
+        "cases": 1,
+        "expected": 3,
+        "observed": 3,
+        "true_positives": 3,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "duplicates": 0,
+        "parameter_checks": 0,
+        "parameter_correct": 0,
+        "collection_errors": 0,
+        "incomplete_cases": 0
+      },
+      "observations": [
+        {
+          "rule_id": "md5",
+          "line": 16,
+          "detector": "go-ast-v3"
+        },
+        {
+          "rule_id": "md5",
+          "line": 25,
+          "detector": "go-ast-v3"
+        },
+        {
+          "rule_id": "md5",
+          "line": 36,
+          "detector": "go-ast-v3"
+        }
+      ],
+      "parameter_mismatches": []
+    },
+    {
+      "source_kind": "licensed-public-example",
+      "id": "go-public-sha1",
+      "profile": "go-stdlib",
+      "counts": {
+        "cases": 1,
+        "expected": 3,
+        "observed": 3,
+        "true_positives": 3,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "duplicates": 0,
+        "parameter_checks": 0,
+        "parameter_correct": 0,
+        "collection_errors": 0,
+        "incomplete_cases": 0
+      },
+      "observations": [
+        {
+          "rule_id": "sha1",
+          "line": 16,
+          "detector": "go-ast-v3"
+        },
+        {
+          "rule_id": "sha1",
+          "line": 25,
+          "detector": "go-ast-v3"
+        },
+        {
+          "rule_id": "sha1",
+          "line": 36,
+          "detector": "go-ast-v3"
+        }
+      ],
+      "parameter_mismatches": []
+    },
+    {
+      "declarations": {
+        "expected": 1,
+        "observed": 1,
+        "correct": 1,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "precision": 1,
+        "recall": 1
+      },
+      "source_kind": "original-synthetic",
+      "id": "manifest-python-pinned",
+      "profile": "direct-manifests",
+      "counts": {
+        "cases": 1,
+        "expected": 0,
+        "observed": 0,
+        "true_positives": 0,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "duplicates": 0,
+        "parameter_checks": 0,
+        "parameter_correct": 0,
+        "collection_errors": 0,
+        "incomplete_cases": 1
+      },
+      "observations": [],
+      "parameter_mismatches": []
+    },
+    {
+      "declarations": {
+        "expected": 2,
+        "observed": 2,
+        "correct": 2,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "precision": 1,
+        "recall": 1
+      },
+      "source_kind": "original-synthetic",
+      "id": "manifest-npm-scopes",
+      "profile": "direct-manifests",
+      "counts": {
+        "cases": 1,
+        "expected": 0,
+        "observed": 0,
+        "true_positives": 0,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "duplicates": 0,
+        "parameter_checks": 0,
+        "parameter_correct": 0,
+        "collection_errors": 0,
+        "incomplete_cases": 1
+      },
+      "observations": [],
+      "parameter_mismatches": []
+    },
+    {
+      "declarations": {
+        "expected": 1,
+        "observed": 1,
+        "correct": 1,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "precision": 1,
+        "recall": 1
+      },
+      "source_kind": "original-synthetic",
+      "id": "manifest-go-pinned",
+      "profile": "direct-manifests",
+      "counts": {
+        "cases": 1,
+        "expected": 0,
+        "observed": 0,
+        "true_positives": 0,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "duplicates": 0,
+        "parameter_checks": 0,
+        "parameter_correct": 0,
+        "collection_errors": 0,
+        "incomplete_cases": 1
+      },
+      "observations": [],
+      "parameter_mismatches": []
+    },
+    {
+      "declarations": {
+        "expected": 1,
+        "observed": 1,
+        "correct": 1,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "precision": 1,
+        "recall": 1
+      },
+      "source_kind": "original-synthetic",
+      "id": "manifest-maven-pinned",
+      "profile": "direct-manifests",
+      "counts": {
+        "cases": 1,
+        "expected": 0,
+        "observed": 0,
+        "true_positives": 0,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "duplicates": 0,
+        "parameter_checks": 0,
+        "parameter_correct": 0,
+        "collection_errors": 0,
+        "incomplete_cases": 1
+      },
+      "observations": [],
+      "parameter_mismatches": []
+    },
+    {
+      "declarations": {
+        "expected": 0,
+        "observed": 0,
+        "correct": 0,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "precision": null,
+        "recall": null
+      },
+      "source_kind": "original-synthetic",
+      "id": "manifest-npm-lookalike",
+      "profile": "direct-manifests",
+      "counts": {
+        "cases": 1,
+        "expected": 0,
+        "observed": 0,
+        "true_positives": 0,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "duplicates": 0,
+        "parameter_checks": 0,
+        "parameter_correct": 0,
+        "collection_errors": 0,
+        "incomplete_cases": 1
+      },
+      "observations": [],
+      "parameter_mismatches": []
+    },
+    {
+      "declarations": {
+        "expected": 0,
+        "observed": 0,
+        "correct": 0,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "precision": null,
+        "recall": null
+      },
+      "source_kind": "original-synthetic",
+      "id": "manifest-python-comment-lookalike",
+      "profile": "direct-manifests",
+      "counts": {
+        "cases": 1,
+        "expected": 0,
+        "observed": 0,
+        "true_positives": 0,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "duplicates": 0,
+        "parameter_checks": 0,
+        "parameter_correct": 0,
+        "collection_errors": 0,
+        "incomplete_cases": 1
+      },
+      "observations": [],
       "parameter_mismatches": []
     }
   ]

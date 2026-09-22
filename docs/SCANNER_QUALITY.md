@@ -1,12 +1,74 @@
 # Scanner quality measurements
 
-PQC-052B1, corpus 1.0.0; 2026-09-22. This is an original synthetic test corpus with author-reviewed expectations. Independent review, licensed public repositories and production-representative qualification remain outstanding.
+## Current checkpoint: PQC-052C2B
+
+Native Python v3/matrix 1.4.0 traces the supported one-hop local wrapper's literal key size without changing the desired corpus oracle. The native Python sample now matches all five expected findings and all six parameter checks. Non-cgo remains four findings, one miss and three parameter checks; the separate cross-file wrapper still has no inferred size. Corpus stays 1.3.0 (39 cases).
+
+Traces require a single plain local wrapper and a single literal caller. Positive positional/keyword/module-alias/direct-import cases and negative mutation, competing-call, alias, decorator, async, recursive/nested/conditional caller, expression, default, splat and dynamic-namespace cases are exercised. `parameter-provenance` and caller-line facts distinguish a local trace from a primitive literal. Classical profile 1.4.0 retains review for adequate traced sizes because unseen external callers are not covered; weak observed sizes remain RED. See [ADR 0215](adr/0215-bounded-python-local-wrappers.md). This is bounded local evidence, not whole-program or production qualification.
+
+## Historical checkpoint: PQC-052C2A
+
+An EC engine regression also closes a pre-existing inference from the catalog's generic family label to X25519. Missing curve evidence now stays unknown; actual curve evidence remains evaluated. This applies to generic ECC observations beyond the new Python alias path.
+
+Native Python v2/matrix 1.3.0 recognizes bounded direct RSA/EC function imports and aliases, with conservative binding checks and rule-specific numeric facts. Classical profile 1.3.0 prevents the public exponent from masquerading as an unknown Python RSA key size. CryptoDB 1.6.0 and the desired corpus 1.3.0 remain unchanged.
+
+The native Python sample now detects all five expected findings (zero misses/false positives) and passes five of six parameter checks. The fallback remains four detections, one miss and three of six parameter checks. Wrapper propagation is still unresolved. These small samples are not ecosystem qualification. Additional engine scenarios require unknown/nested/string/same-line sizes to remain unassessed rather than acquire numeric assurance. See [ADR 0214](adr/0214-python-direct-function-imports.md).
+
+## Historical checkpoint: PQC-052C1B
+
+CryptoDB **1.6.0**, go-ast-v3, matrix **1.2.0**, corpus **1.3.0** retain AES-block/GCM-constructor uncertainty rather than claiming AES-GCM. The existing AES sample now expects one `aes-block` observation: generic AES was explicitly outside the old oracle vocabulary. No desired GCM use has been relabelled as correct. Both build modes match ten Go observations with zero sample false positives/misses; this small sample is not ecosystem accuracy. Python gaps remain.
+
+Eight separate engine scenarios prove GRAY for unknown mode/block, conservative coexistence without dataflow inference, aliases, package lookalikes, shadowing and malformed fallback. A short GCM tag still receives RED classical security while PQC stays GRAY. The 39-case JSON corpus count stays unchanged; integration scenarios are not added to its denominators. See [ADR 0213](adr/0213-conservative-aes-gcm-construction-evidence.md).
+
+## Historical checkpoint: PQC-052C1A
+
+`go-ast-v2` fixes two measured Go attribution errors: unrelated-package RSA and ECDSA-as-DSA. Matrix version is 1.1.0; corpus remains 1.2.1 (39 cases). In both parser build modes the Go sample has nine true positives, one false positive and no misses: precision 0.9, recall 1. These are small-sample results, not ecosystem accuracy. The remaining false positive is AES-constructor/GCM confusion, deferred explicitly to C1B. Python and malformed-Go fallback limitations remain.
+
+New tests cover exact imports, aliases, package lookalikes, local/parameter shadowing, duplicate aliases, descriptive strings, genuine DSA, same-line parameter contamination, defensive fact copies and malformed-source provenance. An engine integration test requires the genuine 3072-bit RSA call to exclude a same-line unrelated 1024-bit call. Findings/evidence and therefore historical comparisons may change on re-scan; original reports are not rewritten. See [ADR 0212](adr/0212-go-primitive-attribution.md).
+
+## Historical checkpoint: PQC-052B2D
+
+Three original synthetic repository-shaped fixtures now run through the real default engine in `TestRepositoryShapedGroundTruth`. They are deliberately small, not approved representative enterprise repositories. Desired findings/parameters and measured checkpoints are separate fields in `internal/scanquality/testdata/repositories.json`.
+
+| Fixture | Measured result | Limit demonstrated |
+| --- | --- | --- |
+| Go: two source files, module declaration, excluded vendor file | Two RSA sites, both key sizes correct, one declaration | Same rule/line in different files remains distinct; excluded vendor content is scope exclusion, not semantic detection success |
+| Python: caller, wrapper module, requirements | One RSA site, one declaration; key-size check remains missing | Cross-module propagation of the caller's 3072-bit argument is not implemented |
+| JavaScript: nested source, comments, npm declarations | One RSA site/size, two scoped declarations | Comments and dependency declarations do not create additional primitive sites |
+
+These three integration scenarios run in native and non-cgo modes with `make test-scanner-quality`, alongside the seven transport scenarios. They are not added to the 39-case JSON corpus denominators. No target is compiled, imported, installed or executed. Fixture paths are validated, case-fold duplicates and traversal rejected, total/file/count sizes bounded, and only test-owned temporary directories are written. Unexpected findings/declarations cannot disappear through per-file grouping. Runtime detector behavior and the JSON measurement schema are unchanged.
+
+Independent review, approved representative repositories and per-profile acceptance thresholds remain open. The existing measurement foundation now gives reproducible cases for **PQC-052C1**, Go attribution fixes, without waiting to complete every B2 qualification activity.
+
+## Historical checkpoint: PQC-052B2C
+
+Corpus **1.2.1**, measurement schema **1.2.0**, remains 39 cases. [ADR 0211](adr/0211-manifest-semantics-and-transport-ground-truth.md) resolves B2B's metadata questions: retain Python's `==` constraint in the expected record (oracle correction), and use Maven's default `compile` scope (collector fix). Both build modes now match all five manifest records. The original 33 cases, including known detector defects, are unchanged. Earlier B2B/B2A results below are historical.
+
+Seven separate integration scenarios now exercise public RSA-1024/RSA-2048/P-256 certificates and TLS 1.3 classical/hybrid/wrong-trust/wrong-name cases through actual collectors and the engine. The test server uses in-memory pipes, not external sockets; no private keys are serialized or saved. These checks run with `make test-scanner-quality` but are not included in JSON precision/recall denominators. They are bounded local evidence, not representative certificate/TLS accuracy measurements or production qualification.
+
+## Historical checkpoint: PQC-052B2B
+
+Corpus/report **1.2.0** contains **39 cases**: the previous 33 plus six original manifest cases. [ADR 0210](adr/0210-manifest-quality-measurements.md) defines separate declaration scoring. The earlier B1/B2A figures below are historical checkpoints, not current totals.
+
+Both build modes find five expected dependency names and reject the two lookalike/comment negatives. Only three of five records exactly match the draft version/scope expectations: Python preserves `==45.0.0` versus `45.0.0`; Maven returns normalized `runtime` versus draft `compile`. These differences await semantic/independent review; do not call them two missing libraries. No scanner behavior was changed, and all earlier 33 results remain unchanged.
+
+`declarations` metrics are separate from rule findings: exact name/version/ecosystem/scope/path/type matching, one-use observations and no inferred algorithm list. An unmatched record contributes one false-positive record; an unmatched expectation contributes one false-negative record. Ratios therefore measure exact-record agreement, not library-name detection. No declaration expectations means the section is absent, not an invented perfect score; explicit zero-example denominators are null.
+
+These six manifest-only scans have zero collection errors but incomplete source coverage. They contain declarations, not analyzed application source; the engine's existing fail-closed coverage logic is preserved. This slice does not establish dependency resolution, installed versions, transitive reachability, active algorithm use, policy compliance or production qualification.
+
+PQC-052B2A, corpus 1.1.0; 2026-09-22. The corpus contains 31 original synthetic cases and two licensed, version-pinned Go public examples. Expectations remain author-reviewed. Independent review, representative whole repositories and production-representative qualification remain outstanding.
+
+## Public-example extension (B2A)
+
+The unchanged Go 1.26.6 MD5 and SHA-1 examples are pinned to commit `1ea5a71ad8ceb7b9f16b4b6f8ea4739a4327dd6e`; [provenance and license](../internal/scanquality/public/go/PROVENANCE.md) are retained. Each has three expected uses. Both native and non-cgo measurements detect all six, without false positives or collection errors in those two files. The original 31 cases have unchanged outcomes, including their defects.
+
+Report schema 1.1.0 identifies each case as `original-synthetic` or `licensed-public-example`; exercised profiles now say `sample-only`. Go totals now include 8 cases, 9 true positives, 3 false positives and no misses (precision 0.75, recall 1). The apparent improvement from the original Go precision of 0.5 comes solely from added positive samples, not a detector fix. Inspect case-level results; these ratios are not ecosystem acceptance thresholds. The table below retains the original 31-case B1 measurement for comparison.
 
 ## What runs
 
-`pqcscan-quality` accepts no target or credentials. It materializes one embedded synthetic source file at a time in an exclusively created temporary directory, invokes the real engine with repository, manifest and certificate collectors plus the default classical evaluator and a fixed evaluation time, then removes its temporary directory. Target code is never compiled, imported or executed. No external repository or provider is contacted. Output contains only case/profile identifiers, detector/rule/line facts, counts and parameter-mismatch field names; no raw source, absolute paths, finding snippets or provider material is emitted.
+`pqcscan-quality` accepts no target or credentials. It materializes one embedded source file at a time in an exclusively created temporary directory, invokes the real engine with repository, manifest and certificate collectors plus the default classical evaluator and a fixed evaluation time, then removes its temporary directory. Target code is never compiled, imported or executed. No external repository or provider is contacted. Output contains only case/profile identifiers, detector/rule/line facts, counts and parameter-mismatch field names; no raw source, absolute paths, finding snippets or provider material is emitted.
 
-The corpus has 31 cases covering eight semantic language targets, JWT calls, limited Rust/config comment negatives and two PQC identifiers. These are tiny deliberate examples, not representative ecosystem samples. General text and direct-manifest profiles are explicitly not exercised. Certificate/TLS collection is composed into the engine, but this corpus does not exercise certificate/TLS accuracy. No live behavior, approved algorithm implementation, policy correctness or compliance claim follows from an identifier match.
+The original 31 synthetic cases cover eight semantic language targets, JWT calls, limited Rust/config comment negatives and two PQC identifiers. Two public Go examples bring the current total to 33. These are small samples, not representative ecosystem samples. General text and direct-manifest profiles are explicitly not exercised. Certificate/TLS collection is composed into the engine, but this corpus does not exercise certificate/TLS accuracy. No live behavior, approved algorithm implementation, policy correctness or compliance claim follows from an identifier match.
 
 ## Run locally
 
@@ -31,7 +93,7 @@ The output identifies the OS, architecture, Go version, parser build mode, corpu
 - Precision = true positives / observations. Recall = true positives / expected findings. A zero denominator is JSON null, never an invented 100 percent.
 - Parameter accuracy = correct expected parameter values / all specified parameter checks. Missing findings and missing parameter values count against accuracy; unspecified parameters are not assessed. Detection can be correct while parameter extraction fails.
 - Collection-error and incomplete-case counts refer to the engine's current coverage model. Zero does not establish semantic completeness. No overall aggregate quality score is published; profiles remain separate.
-- Expected findings in `internal/scanquality/corpus.json` are the oracle authored from source intent. The files under `internal/scanquality/testdata/baseline-*.json` record actual outcomes, including defects. They must not be substituted for expected correctness.
+- Synthetic expectations in `internal/scanquality/corpus.json` and public-example expectations in `Load`/`public/go/PROVENANCE.md` are authored from source intent. The files under `internal/scanquality/testdata/baseline-*.json` record actual outcomes, including defects. They must not be substituted for expected correctness.
 
 ## Initial findings
 

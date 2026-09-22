@@ -320,7 +320,7 @@ func parseMaven(reader io.Reader) ([]dependency, error) {
 	for _, item := range project.Dependencies {
 		scope := item.Scope
 		if scope == "" {
-			scope = "runtime"
+			scope = "compile"
 		}
 		out = append(out, dependency{Name: strings.Trim(item.GroupID+":"+item.ArtifactID, ":"), Version: item.Version, Ecosystem: "maven", Scope: scope})
 	}

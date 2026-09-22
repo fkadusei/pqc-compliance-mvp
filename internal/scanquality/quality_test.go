@@ -59,6 +59,7 @@ func TestCorpusRejectsUnsafeOrUnboundCases(t *testing.T) {
 		func(c *Corpus) { c.Cases[0].Filename = "../escape.py" },
 		func(c *Corpus) { c.Cases[0].Filename = "C:\\escape.py" },
 		func(c *Corpus) { c.Cases[0].Profile = "unknown" },
+		func(c *Corpus) { c.Cases[0].SourceKind = "production-qualified" },
 		func(c *Corpus) { c.Cases[0].Expected = nil },
 		func(c *Corpus) { c.Cases[1].ID = c.Cases[0].ID },
 		func(c *Corpus) { c.Cases[0].Source = strings.Repeat("x", 65537) },
@@ -112,13 +113,45 @@ func TestSyntheticCorpusBaselineAndRepeatability(t *testing.T) {
 		t.Fatal("measurement changed: inspect expected oracle, scanner differences and baseline; never regenerate expected findings from scanner output")
 	}
 	for _, r := range first.Cases {
-		if r.Counts.CollectionErrors != 0 || r.Counts.IncompleteCases != 0 {
+		wantIncomplete := 0
+		if r.Profile == "direct-manifests" {
+			wantIncomplete = 1
+		} // No analyzed source files; declaration is not usage coverage.
+		if r.Counts.CollectionErrors != 0 || r.Counts.IncompleteCases != wantIncomplete {
 			t.Fatalf("unexpected fixture collection failure: %s", r.ID)
 		}
 	}
 	for _, p := range first.Profiles {
 		if p.Metrics.Cases == 0 && p.Status != "not-exercised" {
 			t.Fatal("unmeasured profile hidden")
+		}
+	}
+}
+
+func TestPublicExamplesHaveReviewedLocationsAndLicense(t *testing.T) {
+	c, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(c.Cases) != 39 {
+		t.Fatal("unexpected corpus inventory")
+	}
+	license, err := os.ReadFile("public/go/LICENSE")
+	if err != nil || !strings.Contains(string(license), "Copyright 2009 The Go Authors.") || !strings.Contains(string(license), "Redistribution and use") {
+		t.Fatal("upstream license missing")
+	}
+	for _, tc := range c.Cases[31:33] {
+		if tc.SourceKind != "licensed-public-example" || tc.Filename != "example_test.go" || len(tc.Expected) != 3 {
+			t.Fatal("incorrect public case contract")
+		}
+		lines := strings.Split(tc.Source, "\n")
+		for _, expected := range tc.Expected {
+			if !strings.Contains(lines[expected.Line-1], expected.RuleID+".") {
+				t.Fatal("reviewed location drifted")
+			}
+		}
+		if !strings.Contains(tc.Source, "The Go Authors. All rights reserved.") {
+			t.Fatal("copyright header absent")
 		}
 	}
 }

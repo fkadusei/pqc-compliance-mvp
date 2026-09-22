@@ -74,7 +74,13 @@ func inferOperation(finding model.Finding) operationContext {
 }
 
 func findingText(finding model.Finding) string {
-	parts := []string{finding.RuleID, finding.Algorithm, finding.Use, finding.Evidence}
+	algorithm := finding.Algorithm
+	// The catalog's broad family label lists possible algorithms, not an
+	// observed curve. Actual X25519/curve evidence must come from the source.
+	if finding.RuleID == "ecc" && strings.EqualFold(algorithm, "ECC/ECDSA/ECDH/X25519") {
+		algorithm = "ECC"
+	}
+	parts := []string{finding.RuleID, algorithm, finding.Use, finding.Evidence}
 	parts = append(parts, finding.SemanticFacts...)
 	return strings.ToUpper(strings.Join(parts, " "))
 }

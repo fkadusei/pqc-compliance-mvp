@@ -7,7 +7,7 @@ func TestGoASTAnalyzerAliasAndComments(t *testing.T) {
 	a := ForSource("main.go", source)
 	comment := a.Analyze(3, "// crsa.GenerateKey(fake)")
 	call := a.Analyze(4, "func f(){ crsa.GenerateKey(reader, 2048) }")
-	if call.Detector != "go-ast-v1" || comment.Searchable != "" || !containsFact(call.Facts, "rsa.GenerateKey", "2048") {
+	if call.Detector != "go-ast-v3" || comment.Searchable != "" || !containsFact(call.Facts, "rsa.GenerateKey", "2048") {
 		t.Fatalf("unexpected Go AST analysis: comment=%+v call=%+v", comment, call)
 	}
 }

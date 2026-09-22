@@ -15,11 +15,20 @@ description: Select, run, and report proportional PQCScan validation gates befor
 
 ```bash
 make test-governance
+git diff --check
+```
+
+Read `docs/TESTING_STRATEGY.md` and record the change classification, affected consumers, selected gates and why omitted gates do not apply. Documentation-only work does not require runtime or browser suites. Scanner-only work requires scanner accuracy, safety, CLI/engine/report integration and applicable native/fallback/platform tests, not unrelated dashboard tests. Shared schemas, dependencies, build/release changes or uncertain impact require broader validation. Never bypass required remote checks.
+
+## Full regression baseline
+
+For cross-component changes, releases and scheduled regression, run the baseline below plus applicable focused, frontend/browser and integration gates. Scanner-only Go changes still require affected-package tests/builds and vet; module changes require tidy validation and broader dependency-impact review.
+
+```bash
 make test-local
 make test-platform-builds
 go vet ./...
 go mod tidy -diff
-git diff --check
 ```
 
 Build affected commands and inspect the final diff. If the sandbox blocks loopback tests or an external provider, report that limitation and run the nearest cloud-free gate; do not relabel the result as passed.

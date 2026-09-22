@@ -1,0 +1,33 @@
+[
+  {
+    "id":"go-two-files",
+    "rationale":"Two real calls at the same line number in different files must retain distinct findings and literal key sizes. A manifest declaration is measured separately; vendor content is deliberately outside discovery scope.",
+    "files":[
+      {"id":"go-first","profile":"go-stdlib","filename":"app/first.go","source":"package app\nimport (\"crypto/rand\"; \"crypto/rsa\")\nfunc First(){ rsa.GenerateKey(rand.Reader, 2048) }\n","expected":[{"rule_id":"rsa","line":3,"parameters":{"key_size_bits":2048}}],"rationale":"First RSA call."},
+      {"id":"go-second","profile":"go-stdlib","filename":"app/second.go","source":"package app\nimport (\"crypto/rand\"; \"crypto/rsa\")\nfunc Second(){ rsa.GenerateKey(rand.Reader, 3072) }\n","expected":[{"rule_id":"rsa","line":3,"parameters":{"key_size_bits":3072}}],"rationale":"Distinct second-file RSA call."},
+      {"id":"go-manifest","profile":"direct-manifests","filename":"go.mod","source":"module example.invalid/repository\nrequire golang.org/x/crypto v0.40.0\n","expected":[],"expected_declarations":[{"name":"golang.org/x/crypto","version":"v0.40.0","ecosystem":"go","scope":"runtime"}],"rationale":"One direct declared dependency."},
+      {"id":"go-vendor","profile":"go-stdlib","filename":"vendor/ignored.go","source":"package ignored\nfunc f(){ rsa.GenerateKey(reader,1024) }\n","expected":[],"rationale":"Vendor exclusion is intentional scope, not a true negative for semantic detection."}
+    ],
+    "observed":{"findings":2,"true_positives":2,"false_positives":0,"false_negatives":0,"parameter_checks":2,"parameter_correct":2,"declarations":1,"declarations_correct":1}
+  },
+  {
+    "id":"python-cross-file-wrapper",
+    "rationale":"A caller supplies a literal RSA size in another module. Desired key-size evidence is separate from the observed unresolved value; regression stability is not success at interprocedural analysis.",
+    "files":[
+      {"id":"python-keys","profile":"python-cryptography","filename":"keys.py","source":"from cryptography.hazmat.primitives.asymmetric import rsa\ndef create(bits):\n return rsa.generate_private_key(public_exponent=65537, key_size=bits)\n","expected":[{"rule_id":"rsa","line":3,"parameters":{"key_size_bits":3072}}],"rationale":"Actual generation site; expected parameter comes from the unique application caller."},
+      {"id":"python-main","profile":"python-cryptography","filename":"app.py","source":"from keys import create\nkey = create(3072)\n","expected":[],"rationale":"Wrapper invocation is not a second independent primitive site."},
+      {"id":"python-manifest","profile":"direct-manifests","filename":"requirements.txt","source":"cryptography==45.0.0\n","expected":[],"expected_declarations":[{"name":"cryptography","version":"==45.0.0","ecosystem":"pypi","scope":"runtime"}],"rationale":"Dependency declaration is not algorithm-use evidence."}
+    ],
+    "observed":{"findings":1,"true_positives":1,"false_positives":0,"false_negatives":0,"parameter_checks":1,"parameter_correct":0,"declarations":1,"declarations_correct":1}
+  },
+  {
+    "id":"javascript-code-and-declarations",
+    "rationale":"An imported primitive in a source subdirectory, comments and a package manifest coexist; declarations cannot create a second cryptographic use.",
+    "files":[
+      {"id":"js-source","profile":"javascript-node","filename":"src/signing.js","source":"import { generateKeyPairSync as pair } from \"node:crypto\";\nexport const key = pair(\"rsa\", { modulusLength: 3072 });\n","expected":[{"rule_id":"rsa","line":2,"parameters":{"key_size_bits":3072}}],"rationale":"One primitive generation site and literal modulus length."},
+      {"id":"js-comments","profile":"javascript-node","filename":"src/comments.js","source":"// generateKeyPairSync(\"rsa\", { modulusLength: 1024 });\nexport const label = 1;\n","expected":[],"rationale":"A comment is not executed source."},
+      {"id":"js-manifest","profile":"direct-manifests","filename":"package.json","source":"{\"dependencies\":{\"jose\":\"^6.0.0\"},\"devDependencies\":{\"crypto-js\":\"4.2.0\"}}\n","expected":[],"expected_declarations":[{"name":"jose","version":"^6.0.0","ecosystem":"npm","scope":"runtime"},{"name":"crypto-js","version":"4.2.0","ecosystem":"npm","scope":"development"}],"rationale":"Two scoped declarations, no inferred algorithms."}
+    ],
+    "observed":{"findings":1,"true_positives":1,"false_positives":0,"false_negatives":0,"parameter_checks":1,"parameter_correct":1,"declarations":2,"declarations_correct":2}
+  }
+]

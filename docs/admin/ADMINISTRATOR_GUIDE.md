@@ -1,5 +1,21 @@
 # PQCScan administrator guide
 
+C3 confirms that actual scanned RSA key sizes reach the dashboard rendering: 2048/3072-bit values came from accepted scan evidence, not invented UI fixture values. This was a controlled evaluation test, not a live production login. Its RED PQC and GRAY classical/standards states are preserved. See [acceptance checkpoint](../SCANNER_ACCEPTANCE_CHECKPOINT.md).
+
+C2B can identify a literal key size passed through a simple local wrapper. This describes one observed call, not every possible use of that function. A displayed 3072-bit size can therefore coexist with classical review/GRAY; a known 1024-bit local call still receives RED. Ambiguous or cross-file callers remain unknown. See ADR 0215 for the supported boundary.
+
+C2A improves native Python imported-function detection. A new finding may reflect better detection, not newly introduced code. Unresolved key sizes—including wrapper-provided values—remain unassessed; a public exponent is not a key size. The lexical fallback has lower coverage and is labelled separately. See [measurement limits](../SCANNER_QUALITY.md).
+
+C1B now distinguishes "AES block created; mode unresolved" from "GCM constructed; block algorithm unresolved." Neither proves safe AES-GCM use. Expect review/GRAY until sufficient evidence exists; known short GCM tags can still be RED on the separate classical-security view. Do not interpret a new GRAY result as a newly introduced vulnerability or an automatic remediation. See ADR 0213.
+
+PQC-052C1A removes two classes of Go false alarms; finding counts and derived posture can change on re-scan without a source change. That is not automatic remediation or full ecosystem qualification. The remaining AES-constructor/GCM issue is explicitly next under C1B. See [scanner quality](../SCANNER_QUALITY.md).
+
+New scans now report Maven's omitted dependency scope as `compile`, not the earlier `runtime`; historical reports are unchanged. Python versions can include constraint operators such as `==` or `>=` and are not installed-version proof. TLS tests confirm hybrid key exchange plus an RSA certificate remains transitional YELLOW rather than fully GREEN. See ADR 0211 for this bounded local evidence.
+
+Dependency manifests show declared libraries and version constraints, not proof that an algorithm is used or that a particular version is installed. B2B measures these declarations separately. A manifest-only inventory remains insufficient for complete source coverage; do not interpret successful dependency detection as GREEN or compliant. See [measurement limits](../SCANNER_QUALITY.md).
+
+The scanner's development quality corpus includes synthetic and licensed public examples. Source-kind labels distinguish them; neither kind proves customer-environment coverage. The new MD5/SHA-1 examples test inventory detection, not whether those uses meet your organization's policy. See [measurement limits](../SCANNER_QUALITY.md).
+
 Scanner quality currently has a 31-case synthetic measurement foundation, not approved enterprise accuracy. [Quality results](../SCANNER_QUALITY.md) expose missed/extra findings and parameter gaps. Capability labels and detector confidence are not measured probabilities; do not interpret a passing regression test as complete inventory or compliance.
 
 Cryptographic policy status: organization-admin APIs can register immutable JSON profiles, but uploading/registering one does not currently enable general custom-rule enforcement. The Auth policy UI governs provider administration, not cryptographic posture. Planned workflow: author/upload structured requirements, validate, preview, authorize and activate an immutable assignment. Named-standard results and underlying violations remain visible when organizational exceptions exist. See [policy design](../CRYPTOGRAPHIC_POLICY_DESIGN.md) for accepted behavior and open choices.

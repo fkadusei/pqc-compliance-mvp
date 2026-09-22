@@ -14,7 +14,7 @@ import (
 
 const (
 	ProfileName    = "NIST"
-	ProfileVersion = "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.1.0"
+	ProfileVersion = "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.4.0"
 )
 
 type Result struct {
@@ -94,7 +94,7 @@ func extractCryptographicParameters(finding model.Finding, assessment model.Clas
 		}
 	}
 	switch finding.RuleID {
-	case "aes-gcm":
+	case "aes-gcm", "gcm-block":
 		parameters.CipherMode = "GCM"
 	case "aes-cbc":
 		parameters.CipherMode = "CBC"
@@ -238,6 +238,16 @@ func assess(finding model.Finding, context EvaluationContext) (model.ClassicalAs
 		return classical, standard
 	}
 	switch finding.RuleID {
+	case "aes-block":
+		set(model.Gray, model.ComplianceReviewRequired, "AES block construction is observed, but mode, key strength and safe use are not established.", "NIST SP 800-38A", 0)
+		return classical, standard
+	case "gcm-block":
+		if tagBits, ok := gcmTagBits(combined); ok && tagBits < 96 {
+			set(model.Red, model.ComplianceDisallowed, "The observed GCM tag is shorter than the enforced 96-bit minimum; the underlying block algorithm remains unresolved.", "NIST SP 800-38D", 0)
+		} else {
+			set(model.Gray, model.ComplianceReviewRequired, "GCM construction is observed, but the underlying block algorithm, key strength and safe use are not established.", "NIST SP 800-38D", 0)
+		}
+		return classical, standard
 	case "md5":
 		if operation.Operation == model.OperationNonSecurityChecksum {
 			set(model.Gray, model.ComplianceReviewRequired, "MD5 appears to be used as a non-security checksum, but static evidence cannot prove that no security decision depends on it.", "NIST SP 800-131A Rev. 2", 0)
@@ -330,6 +340,8 @@ func assess(finding model.Finding, context EvaluationContext) (model.ClassicalAs
 				} else {
 					set(model.Red, model.ComplianceDisallowed, "RSA keys below 2048 bits are disallowed for new signature generation and do not provide the required 112-bit security strength.", reference, 0)
 				}
+			} else if provenance, ok := semanticValue(finding, "parameter-provenance="); ok && provenance == "single-local-wrapper-literal-v1" {
+				set(model.Gray, model.ComplianceReviewRequired, "The key size is observed at one bounded local wrapper call; other call contexts are not established.", reference, 0)
 			} else {
 				strength := 112
 				if bits >= 3072 {
@@ -405,7 +417,12 @@ var (
 )
 
 func rsaBits(value string) (int, bool) {
-	for _, pattern := range rsaKeyPatterns {
+	for index, pattern := range rsaKeyPatterns {
+		// Python's first argument is a public exponent, not a key size. Only
+		// explicit size evidence may establish size for this API.
+		if index == 2 && strings.Contains(value, "RSA.GENERATE_PRIVATE_KEY") {
+			continue
+		}
 		if bits, ok := matchedBits(pattern, value); ok {
 			return bits, true
 		}

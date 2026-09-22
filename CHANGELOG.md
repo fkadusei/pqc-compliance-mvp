@@ -1,5 +1,27 @@
 # Changelog
 
+- PQC-052C3: record successful local real-scanner-to-React acceptance with five RSA findings and exact 2048/3072-bit parameters; retain evaluation identity, placeholder job-reference and component-test limits. Prepare the accumulated scanner branch for PR/CI review; no production or interactive-browser qualification claim.
+
+- PQC-052C2B / ADR 0215: native Python v3 traces one-hop local RSA wrapper literals under strict single-caller/binding/shape limits, normalizes qualified call evidence, and records local-call provenance. Matrix 1.4.0/classical profile 1.4.0 keep strong traces review-only and weak traces RED. Desired local-wrapper oracle now passes; cross-file/fallback remain limited. No target execution or historical-result migration.
+
+- C2A parameter safety also prevents the generic ECC/ECDSA/ECDH/X25519 family label from manufacturing observed X25519 curve/strength; explicit source/public curve evidence remains supported.
+
+- PQC-052C2A / ADR 0214: add bounded native Python direct RSA/EC function-import aliases, conservative shadow/dynamic-binding rejection and isolated literal key-size facts. Label Python v2/matrix 1.3.0. Classical profile 1.3.0 rejects public-exponent inference for unresolved Python RSA size. Native sample miss resolved; lexical fallback and wrapper propagation remain limited. No target execution, schema or historical-result migration.
+
+- PQC-052C1B / ADR 0213: CryptoDB 1.6.0 separates AES block and GCM constructor evidence as GRAY; go-ast-v3 requires exact imports for these calls and makes no AES-GCM dataflow inference. Classical profile 1.2.0 retains short-tag RED and unresolved-construction review. Matrix 1.2.0/corpus 1.3.0 include generic AES. Historical results and governed job/profile pins are unchanged.
+
+- PQC-052C1A / ADR 0212: require exact imported unshadowed Go RSA/DSA primitive calls, reject duplicate aliases, and isolate admitted call facts from unrelated same-line evidence. Label go-ast-v2/matrix 1.1.0. Two sample false positives disappear; AES mode and malformed-source fallback limitations remain. Findings/posture may change on new scans; historical evidence is preserved.
+
+- PQC-052B2D: add three bounded multi-file synthetic Go/Python/JavaScript repositories with separate desired/observed checkpoints, strict fixture path/size checks and source-versus-declaration assertions. Reproduce the Python cross-module parameter gap; no detector or product schema change. Next is measured Go attribution fixes (PQC-052C1), while broad B2 qualification stays open.
+
+- PQC-052B2C / ADR 0211: preserve Python constraint operators in the quality oracle, correct Maven's omitted dependency scope to `compile`, and add seven public-certificate/TLS integration scenarios using public PEM and an in-memory TLS server. Corpus 1.2.1 now matches all five manifest records; historical reports and source-detection defects are unchanged. No production qualification.
+
+- PQC-052B2B / ADR 0210: add six manifest oracles and separate minimized exact-declaration metrics in quality schema/corpus 1.2.0 (39 cases). Preserve incomplete source coverage, earlier outcomes and two metadata representation questions. No dependency installation/resolution, detector fix, posture or production schema change.
+
+- PQC-052B2A / ADR 0209: extend the offline quality corpus to 33 cases with two pinned, BSD-3-Clause Go 1.26.6 public examples. Retain license/provenance, add source-kind labels in measurement schema 1.1.0 and preserve original outcomes. Both modes detect six expected uses; broader B2 and independent review remain open. No detector or posture change.
+
+- 2026-09-22: document risk-based local validation and align the release-validation skill. Scanner-only work uses relevant accuracy/safety/integration/platform gates; unrelated browser tests are not mandatory locally. Track change-aware CI separately; no GitHub workflow or runtime changes.
+
 - PQC-052B1 / ADR 0208: add 31 authored synthetic cases, real-engine measurement tooling, per-profile TP/FP/FN/duplicate and parameter metrics, safe JSON output, repeatability checks and separate native/non-cgo observed checkpoints. Retain Go attribution and Python alias/wrapper/fallback defects visibly. Broader corpus, independent review and quality thresholds remain PQC-052B2; no detector fix or production-accuracy claim is made.
 
 - PQC-052A / ADR 0207: add a versioned embedded scanner support matrix, generated Markdown and `pqcscan capabilities` JSON/Markdown command with source/test/CryptoDB/extension drift checks. Replace Python's macOS/Homebrew linkage with pinned Go Tree-sitter/Python modules on cgo platforms, bounded single-parse traversal and explicit non-cgo fallback. Add native parser CI across Linux/macOS/Windows. No measured accuracy, new language semantics or production ecosystem qualification is claimed.

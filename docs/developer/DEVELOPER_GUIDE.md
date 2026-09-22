@@ -1,5 +1,23 @@
 # PQCScan developer guide
 
+C3's [acceptance checkpoint](../SCANNER_ACCEPTANCE_CHECKPOINT.md) explains the existing real-scan-to-React harness and its limits. The backend response is real; React renders captured bytes through a test transport. Do not relabel this as released-worker acquisition, authentic artifact-pin verification or a live browser session.
+
+C2B's native local-wrapper analyzer is intentionally one-hop and shape-bounded: one plain parameter, one returned RSA primitive and one visible top-level literal caller. It records local-call provenance/caller line and leaves strong traces review-only because external callers are not covered. Do not generalize this into function-wide value certainty. Mutation, multiple callers, decorators/async, expressions, nested/cross-file calls and caps must fail to unknown. See ADR 0215 and the positive/negative/budget tests.
+
+C2A adds native Python direct RSA/EC function-import bindings with a 64-candidate cap and file-wide ambiguity rejection. Rule-specific facts preserve only bounded literal key_size keywords; public exponents, expressions and multiple-call lines cannot invent size. Python v2/matrix 1.3.0 and classical profile 1.3.0 label the changes. Keep fallback and wrapper gaps explicit; see ADR 0214.
+
+C1B registers `aes-block` and `gcm-block` in CryptoDB 1.6.0 with GRAY PQC evidence. Go AST v3 requires exact imports and never treats constructor coexistence as dataflow proof. Classical profile 1.2.0 leaves unknown mode/block for review while retaining short-tag rejection. Preserve these boundaries when adding future linkage/key-size analysis; see ADR 0213. Corpus 1.3.0 intentionally introduces generic AES into the desired vocabulary.
+
+PQC-052C1A adds an optional `detector.RuleFilter` for Go RSA/DSA. Preserve exact import/shadow checks and use only returned rule-specific facts for matching/evidence; never reattach unrelated same-line text. `go-ast-v2` and matrix 1.1.0 distinguish new evidence. Lexical fallback is not import-verified. AES mode work remains C1B; see ADR 0212.
+
+PQC-052B2D adds `TestRepositoryShapedGroundTruth` and `testdata/repositories.json`: three original Go/Python/JavaScript multi-file layouts executed only as scanner inputs. Desired findings/parameters are separate from observed checkpoints; the Python cross-module key size remains unresolved. Keep per-file matching, unexpected-evidence checks, path/count/size bounds and native/non-cgo validation. These scenarios are outside the 39-case JSON metrics and do not replace independent review or representative-repository qualification.
+
+PQC-052B2C resolves the B2B metadata questions: preserve Python's version operator, use Maven's default `compile` scope, and leave explicit scopes unchanged. Quality corpus is 1.2.1; measurement schema is 1.2.0. Preserve separate declaration metrics, null denominators and incomplete source coverage. Seven test-only certificate/TLS scenarios use in-memory signers/transport and public PEM, never serialized private keys; they are not additional JSON corpus samples. See [measurement definitions](../SCANNER_QUALITY.md) and ADR 0211.
+
+PQC-052B2A corpus 1.1.0 adds two embedded licensed Go examples. Preserve `internal/scanquality/public/go/` revision/license notices and source-kind labels; expected public call locations are authored separately from observed baselines. Do not execute fixtures or interpret six successful example detections as ecosystem qualification. See ADR 0209.
+
+Choose checks using [risk-based validation](../TESTING_STRATEGY.md). Scanner-only changes do not require unrelated dashboard/browser suites locally; shared contracts and browser-visible changes do. GitHub still runs broad CI until the tracked change-aware workflow is implemented.
+
 Use `make test-scanner-quality` for PQC-052B1 native/non-cgo measurement checkpoints and `go run ./cmd/pqcscan-quality` to inspect per-profile results. Author expected observations from source intent before running; never generate the oracle from scanner output. Review any checkpoint change, including improvements. Missing parameters count against accuracy; untested profiles and zero denominators remain explicit. See [quality definitions and defects](../SCANNER_QUALITY.md).
 
 PQC-052A capability changes require updating `internal/supportmatrix/matrix.json` and regenerating `docs/SCANNER_SUPPORT_MATRIX.md` with the capabilities command; source/test/version/extension drift tests run with the package suite. Claims are bounded and unmeasured until PQC-052B. Python uses module-backed `go-tree-sitter`/Python grammar under cgo with no OS-specific paths; non-cgo fallback remains explicit. Native Python CI tests must run rather than skip. See ADR 0207.

@@ -20,6 +20,13 @@ type Analyzer interface {
 	Analyze(number int, raw string) Line
 }
 
+// RuleFilter lets a semantic analyzer reject lexical attribution it can disprove.
+// Absence of this interface preserves the explicitly labelled fallback behavior.
+type RuleFilter interface {
+	AllowsRule(line int, ruleID string) bool
+	RuleFacts(line int, ruleID string) ([]string, bool)
+}
+
 func ForPath(path string) Analyzer { return ForSource(path, nil) }
 
 func ForSource(path string, source []byte) Analyzer {
@@ -81,9 +88,19 @@ func lineCommentExtension(ext string) bool {
 }
 
 type treeSitterPythonAnalyzer struct {
-	lines     []string
-	aliases   map[string]string
-	callFacts map[int][]string
+	lines           []string
+	aliases         map[string]string
+	callFacts       map[int][]string
+	directRuleFacts map[int]map[string][]string
+}
+
+func (a *treeSitterPythonAnalyzer) AllowsRule(line int, rule string) bool {
+	facts, restricted := a.directRuleFacts[line][rule]
+	return !restricted || len(facts) > 0
+}
+func (a *treeSitterPythonAnalyzer) RuleFacts(line int, rule string) ([]string, bool) {
+	facts, restricted := a.directRuleFacts[line][rule]
+	return append([]string(nil), facts...), restricted
 }
 
 func (a *treeSitterPythonAnalyzer) Analyze(number int, raw string) Line {
@@ -98,7 +115,7 @@ func (a *treeSitterPythonAnalyzer) Analyze(number int, raw string) Line {
 	}
 	facts := canonicalFacts(searchable, a.aliases)
 	facts = appendUnique(facts, a.callFacts[number]...)
-	return Line{Number: number, Raw: raw, Searchable: searchable, Kind: kind, Confidence: "HIGH", Detector: "python-tree-sitter-v1", Facts: facts}
+	return Line{Number: number, Raw: raw, Searchable: searchable, Kind: kind, Confidence: "HIGH", Detector: "python-tree-sitter-v3", Facts: facts}
 }
 
 func appendUnique(existing []string, values ...string) []string {

@@ -1,5 +1,25 @@
 # Architecture and delivery traceability
 
+PQC-052C3 local acceptance → test-real-scan-dashboard.sh, PostgreSQL BFF lifecycle and exact-response React test → real fixture scan, deterministic assessment, hybrid acceptance, safe API projection and rendered key parameters. Evaluation identities/placeholder job references/component transport limits are recorded in SCANNER_ACCEPTANCE_CHECKPOINT.md; remote delivery review and production qualification are distinct.
+
+PQC-052C2B / ADR 0215 → python_wrappers.go, rule-specific canonical evidence and local-call provenance, classical review guard → positive literal/keyword/import aliases, negative competing/mutated/dynamic/decorated/async/recursive/cross-file cases, unchanged oracle checkpoints and allocation/fuzz gates. Defined local scope only; wider dataflow and independent qualification remain open.
+
+PQC-052C2A / ADR 0214 → native Python direct-import binding scan, rule-specific bounded facts, classical exponent guard → import/alias/shadow/reimport/wildcard/dynamic/budget tests, literal/hex/unknown/nested/string/same-line engine tests, native/fallback corpus and fuzz. Native local evidence only; fallback resolution, wrappers, broad qualified-call typed facts and independent qualification remain open.
+
+PQC-052C1B / ADR 0213 → CryptoDB aes-block/gcm-block, Go constructor rule filter, classical review/short-tag assessment, versioned matrix/corpus → eight conservative engine scenarios, existing explicit AES-GCM regressions, native/non-cgo measurement, policy/report integration and fuzz. Block-to-mode dataflow and production qualification remain open.
+
+PQC-052C1A / ADR 0212 → detector.RuleFilter, Go exact import/object checks, per-rule canonical facts, repository matching/evidence → alias/lookalike/shadow/duplicate/DSA/string/fallback tests, engine same-line 3072-versus-1024 test, fuzz and quality checkpoints. RSA/DSA attribution only; AES and wider semantic/fallback qualification remain open.
+
+PQC-052B2D → repositories_test.go plus testdata/repositories.json → default-engine native/non-cgo source/manifest integration, exact file grouping, two same-line Go findings, comment/vendor exclusion, missing cross-module Python parameter, path/duplicate/size denial and unexpected-evidence closure. Three original synthetic repositories only; independent review and approved enterprise-repository qualification remain open.
+
+PQC-052B2C / ADR 0211 → Python oracle correction, Maven default-scope fix, scope/operator regressions and transport_test.go → five exact manifest records, original 33 outcomes unchanged, three public-key parameter cases plus classical/hybrid/trust/name TLS cases. Local integration evidence only; seven scenarios are separate from JSON metrics and independent review remains open.
+
+PQC-052B2B / ADR 0210 → manifests.json, separate declaration matcher/metrics and native/non-cgo checkpoints → exact field/path/type/algorithm/duplicate/missing/null-denominator/aggregation tests, real-engine six-case measurement and retained incomplete source coverage. Independent oracle semantics/review and representative qualification remain open.
+
+PQC-052B2A / ADR 0209 → pinned public/go source assets and license, explicit source-kind validation, measurement schema/corpus 1.1.0 → reviewed hash call locations, license/header checks, 33-case native/non-cgo checkpoints and unchanged B1 outcomes. Author-reviewed small public examples only; independent review and whole-repository qualification remain open.
+
+Risk-based local validation → TESTING_STRATEGY.md and release-validation skill → governance, diff/reference review and explicitly recorded scope/omissions. Change-aware remote CI is tracked in TODOS.md but not implemented; no runtime/qualification claim changes.
+
 PQC-052B1 / ADR 0208 → scanquality corpus/oracle, real-engine runner, minimized JSON report and native/non-cgo checkpoints → scorer denominator/duplicate/missing-parameter/wrong-source tests, invalid-corpus/cancellation/repeatability, platform reproduction and known-defect retention. See SCANNER_QUALITY.md for counts and B2 gaps. Synthetic author-reviewed only; no independent accuracy thresholds or broad ecosystem claim.
 
 PQC-052A / ADR 0207 → embedded supportmatrix catalog, generated SCANNER_SUPPORT_MATRIX.md, capabilities CLI, module-backed cgo Python parser and non-cgo stub → catalog source/test/CryptoDB/extension/doc drift checks, CLI argument tests, native multiline/comment/budget tests, isolated Linux/macOS and non-cgo regression. Quality remains unmeasured; runtime posture/coverage semantics unchanged; Windows native CI added pending execution. PQC-052B owns per-profile ground truth and measurements.

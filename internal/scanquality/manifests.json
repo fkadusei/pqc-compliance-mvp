@@ -1,0 +1,36 @@
+[
+  {
+    "id":"manifest-python-pinned", "profile":"direct-manifests", "source_kind":"original-synthetic", "filename":"requirements.txt",
+    "source":"cryptography==45.0.0\nrequests==2.0.0\n", "expected":[],
+    "expected_declarations":[{"name":"cryptography","version":"==45.0.0","ecosystem":"pypi","scope":"runtime"}],
+    "rationale":"One exact crypto dependency; unrelated HTTP dependency is not crypto inventory. Declaration is not an active call."
+  },
+  {
+    "id":"manifest-npm-scopes", "profile":"direct-manifests", "source_kind":"original-synthetic", "filename":"package.json",
+    "source":"{\"dependencies\":{\"jose\":\"^6.0.0\",\"express\":\"^5.0.0\"},\"devDependencies\":{\"crypto-js\":\"4.2.0\"}}\n", "expected":[],
+    "expected_declarations":[{"name":"jose","version":"^6.0.0","ecosystem":"npm","scope":"runtime"},{"name":"crypto-js","version":"4.2.0","ecosystem":"npm","scope":"development"}],
+    "rationale":"Preserve declared range rather than inventing installed version, and distinguish runtime versus development scope."
+  },
+  {
+    "id":"manifest-go-pinned", "profile":"direct-manifests", "source_kind":"original-synthetic", "filename":"go.mod",
+    "source":"module example.invalid/fixture\nrequire (\n golang.org/x/crypto v0.40.0\n github.com/stretchr/testify v1.10.0\n)\n", "expected":[],
+    "expected_declarations":[{"name":"golang.org/x/crypto","version":"v0.40.0","ecosystem":"go","scope":"runtime"}],
+    "rationale":"Direct module declaration only; no dependency resolution, network access or transitive inventory."
+  },
+  {
+    "id":"manifest-maven-pinned", "profile":"direct-manifests", "source_kind":"original-synthetic", "filename":"pom.xml",
+    "source":"<project><dependencies><dependency><groupId>org.bouncycastle</groupId><artifactId>bcprov-jdk18on</artifactId><version>1.81</version></dependency></dependencies></project>\n", "expected":[],
+    "expected_declarations":[{"name":"org.bouncycastle:bcprov-jdk18on","version":"1.81","ecosystem":"maven","scope":"compile"}],
+    "rationale":"Exact Maven coordinate and literal version with default compile scope; no claim about used algorithms."
+  },
+  {
+    "id":"manifest-npm-lookalike", "profile":"direct-manifests", "source_kind":"original-synthetic", "filename":"package.json",
+    "source":"{\"dependencies\":{\"joseph\":\"1.0.0\"}}\n", "expected":[], "expected_declarations":[],
+    "rationale":"A prefix lookalike is not jose and must not enter crypto dependency inventory."
+  },
+  {
+    "id":"manifest-python-comment-lookalike", "profile":"direct-manifests", "source_kind":"original-synthetic", "filename":"requirements.txt",
+    "source":"# cryptography==45.0.0\ncryptography-helper==1.0.0\n", "expected":[], "expected_declarations":[],
+    "rationale":"A commented declaration and a lookalike package are not the cryptography dependency."
+  }
+]

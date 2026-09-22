@@ -2,6 +2,24 @@
 
 ## Active sequence — 2026-09-22
 
+C3's controlled scanner-to-React acceptance passed locally. Complete the branch's remote CI/review/merge checkpoint before starting **PQC-052D** dependency/build/configuration work. B2 independent qualification and wider dataflow remain open.
+
+Latest: C2B completes the explicitly bounded native local-wrapper capability. Next is **PQC-052C3**, a reviewed CI checkpoint and scanner-to-dashboard acceptance demonstration. Wider dataflow, non-cgo parity and B2 independent qualification remain separate work, not hidden inside a completed checkbox.
+
+Latest: C2A resolves the native direct-import alias miss and prevents public-exponent key-size inference. Next is **PQC-052C2B**, bounded Python parameter/wrapper and qualified-call typed facts. Fallback gaps, broader B2 and independent qualification remain open.
+
+Latest: C1B fixes the last measured Go false attribution through conservative constructor evidence. Next is **PQC-052C2**, Python alias and bounded parameter fixes. Do not infer block/mode linkage or completed Go ecosystem support; B2 breadth/review remains open.
+
+Latest: PQC-052C1A removes two Go attribution false positives. Next is **PQC-052C1B**, conservative AES constructor/mode attribution, followed by measured Python fixes. B2 breadth/review/thresholds remain open; earlier checkpoints below are historical.
+
+Latest: PQC-052B2D adds three synthetic multi-file repository scenarios. Next is **PQC-052C1**, fixing reproduced Go attribution defects using the existing evidence. Broader B2 corpus, independent review and approved thresholds remain unfinished alongside this work; they need not block correcting known defects. Earlier checkpoints below remain historical.
+
+PQC-052B2C resolves the two metadata questions and adds seven certificate/TLS integration scenarios. The 39-case corpus remains bounded; independent review, representative repositories, broader transport metrics and resource/scale acceptance remain open. Existing semantic detector fixes remain PQC-052C.
+
+PQC-052B2B adds six manifest cases and separate declaration scoring (39 total). Next B2 work must adjudicate metadata semantics, broaden repositories/certificates/TLS and obtain independent review before approving thresholds. Existing detection fixes remain PQC-052C.
+
+PQC-052B2A adds the first two licensed version-pinned public examples (33 cases total), with source-kind labels and retained license/provenance. B2 remains open for representative repositories, evidence breadth, independent review and acceptance thresholds. Existing detection defects are unchanged.
+
 PQC-052B1 now provides [31-case synthetic measurements](docs/SCANNER_QUALITY.md), distinct native/fallback checkpoints and an explicit defect queue. Next is PQC-052B2 corpus breadth/independent review/thresholds, then measured PQC-052C fixes. B remains incomplete; no production accuracy claim follows from regression stability.
 
 PQC-052A now supplies the embedded capability catalog, CLI and generated [support matrix](docs/SCANNER_SUPPORT_MATRIX.md); Python uses portable module-backed cgo parsing (ADR 0207). PQC-052B is next. Existing lower roadmap entries are historical checkpoints, not current capability claims.
