@@ -45,6 +45,7 @@ func newNativePythonAnalyzer(source []byte) (Analyzer, bool) {
 		arguments        string
 	}
 	var calls []span
+	var callNodes []*tree_sitter.Node
 	stack := []*tree_sitter.Node{root}
 	for len(stack) > 0 {
 		node := stack[len(stack)-1]
@@ -65,6 +66,7 @@ func newNativePythonAnalyzer(source []byte) (Analyzer, bool) {
 				call.arguments = pythonDirectArguments(node.ChildByFieldName("arguments"), source)
 			}
 			calls = append(calls, call)
+			callNodes = append(callNodes, node)
 		}
 		for index := node.ChildCount(); index > 0; index-- {
 			if child := node.Child(index - 1); child != nil {
@@ -100,6 +102,12 @@ func newNativePythonAnalyzer(source []byte) (Analyzer, bool) {
 			directFacts[call.line][rule] = appendUnique(directFacts[call.line][rule], fact)
 		}
 		facts[call.line] = appendUnique(facts[call.line], fact)
+	}
+	for line, values := range pythonWrapperFacts(root, source, callNodes, directImports) {
+		if directFacts[line] == nil {
+			directFacts[line] = map[string][]string{}
+		}
+		directFacts[line]["rsa"] = values
 	}
 	return &treeSitterPythonAnalyzer{lines: strings.Split(string(filtered), "\n"), aliases: aliases, callFacts: facts, directRuleFacts: directFacts}, true
 }

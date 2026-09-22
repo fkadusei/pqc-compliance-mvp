@@ -2,6 +2,8 @@
 
 ## Active sequence — 2026-09-22
 
+Latest: C2B completes the explicitly bounded native local-wrapper capability. Next is **PQC-052C3**, a reviewed CI checkpoint and scanner-to-dashboard acceptance demonstration. Wider dataflow, non-cgo parity and B2 independent qualification remain separate work, not hidden inside a completed checkbox.
+
 Latest: C2A resolves the native direct-import alias miss and prevents public-exponent key-size inference. Next is **PQC-052C2B**, bounded Python parameter/wrapper and qualified-call typed facts. Fallback gaps, broader B2 and independent qualification remain open.
 
 Latest: C1B fixes the last measured Go false attribution through conservative constructor evidence. Next is **PQC-052C2**, Python alias and bounded parameter fixes. Do not infer block/mode linkage or completed Go ecosystem support; B2 breadth/review remains open.

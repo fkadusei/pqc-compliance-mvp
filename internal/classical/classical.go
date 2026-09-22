@@ -14,7 +14,7 @@ import (
 
 const (
 	ProfileName    = "NIST"
-	ProfileVersion = "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.3.0"
+	ProfileVersion = "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.4.0"
 )
 
 type Result struct {
@@ -340,6 +340,8 @@ func assess(finding model.Finding, context EvaluationContext) (model.ClassicalAs
 				} else {
 					set(model.Red, model.ComplianceDisallowed, "RSA keys below 2048 bits are disallowed for new signature generation and do not provide the required 112-bit security strength.", reference, 0)
 				}
+			} else if provenance, ok := semanticValue(finding, "parameter-provenance="); ok && provenance == "single-local-wrapper-literal-v1" {
+				set(model.Gray, model.ComplianceReviewRequired, "The key size is observed at one bounded local wrapper call; other call contexts are not established.", reference, 0)
 			} else {
 				strength := 112
 				if bits >= 3072 {

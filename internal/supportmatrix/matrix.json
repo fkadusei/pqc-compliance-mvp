@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "matrix_version": "1.3.0",
+  "matrix_version": "1.4.0",
   "ruleset_version": "1.6.0",
   "scope": "Repository detection capabilities; not installed-build attestation or production ecosystem qualification.",
   "quality_status": "unmeasured",
@@ -54,7 +54,7 @@
         "ec.ECDH",
         "X25519PrivateKey"
       ],
-      "parser": "python-tree-sitter-v2: portable cgo parser; bounded module-level direct RSA/EC function imports with conservative binding checks",
+      "parser": "python-tree-sitter-v3: portable cgo parser; bounded direct imports and one-hop single-caller local RSA wrapper literals",
       "fallback": "python-lexical-v1 when native parser unavailable or sanitization fails",
       "source_files": [
         "internal/detector/detector.go",

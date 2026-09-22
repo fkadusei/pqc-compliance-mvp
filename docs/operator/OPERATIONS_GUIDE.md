@@ -1,5 +1,7 @@
 # PQCScan operator guide
 
+C2B uses native Python v3/matrix 1.4.0/classical profile 1.4.0. A key size traced from one local wrapper caller is shown with local-call provenance; adequate sizes remain review-only, while weak sizes remain classically RED. Native qualified-call evidence is normalized but preserves file/line. Fallback and cross-file tracing remain limited. Historical results and governed pins are unchanged; fresh native-platform CI is still required.
+
 C2A native builds may discover RSA/EC function aliases previously missed; non-cgo/invalid-source fallback is unchanged. Classical profile 1.3.0 can change prior inferred assurance to GRAY when only a Python public exponent was known. Historical reports and governed profile pins remain unchanged. Prior native-platform portability tests do not qualify new v2 alias behavior; current native Windows/Linux evidence is pending.
 
 C1B scans use CryptoDB 1.6.0/go-ast-v3 and classical profile 1.2.0. Earlier AES-GCM/GREEN constructor observations may become generic AES or unresolved-block GCM/GRAY. This is a detection/policy correction, not source remediation. Historical results and organization/job version pins are not rewritten; review governed compatibility before upgrading pinned execution profiles. Eight local AES/GCM scenarios are included in `make test-scanner-quality`.

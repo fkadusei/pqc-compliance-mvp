@@ -294,6 +294,8 @@ The reusable engine is the shared collection/report core for CLI and authenticat
 
 ## Current validation boundary
 
+ADR 0215 adds one-hop local-call parameter evidence, not whole-program inference. Traced sizes are distinguished from universal wrapper properties and retain conservative review. No execution, package loading or new scan authority is introduced.
+
 ADR 0214 adds bounded native Python direct-function import recognition without executing source or loading target dependencies. Binding ambiguity suppresses expansion; unknown parameters remain review-only. This is candidate evidence, not proof of installed-library behavior or full program execution.
 
 ADR 0213 separates generic AES block from GCM construction and keeps both review-only without proven linkage. Deterministic classical policy can still reject a known short tag independently of PQC GRAY. This changes scan interpretation, not tenant/scan authority or schema boundaries.

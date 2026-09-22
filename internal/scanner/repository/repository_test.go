@@ -142,8 +142,12 @@ func TestAliasedPythonCallProducesSemanticFinding(t *testing.T) {
 	if len(r.Findings) != 1 || r.Findings[0].Algorithm != "RSA" {
 		t.Fatalf("expected one RSA finding, got %+v", r.Findings)
 	}
-	if r.Findings[0].Evidence != "key = r.generate_private_key(key_size=2048)" {
-		t.Fatalf("evidence was rewritten: %q", r.Findings[0].Evidence)
+	wantEvidence := "key = r.generate_private_key(key_size=2048)"
+	if r.Findings[0].Detector == "python-tree-sitter-v3" {
+		wantEvidence = "rsa.generate_private_key(key_size=2048)"
+	}
+	if r.Findings[0].Evidence != wantEvidence || r.Findings[0].Location.File != "alias.py" || r.Findings[0].Location.Line != 2 {
+		t.Fatalf("unexpected evidence/provenance: %q", r.Findings[0].Evidence)
 	}
 	if !sliceContains(r.Findings[0].SemanticFacts, "rsa.generate_private_key") {
 		t.Fatalf("missing canonical fact: %+v", r.Findings[0])

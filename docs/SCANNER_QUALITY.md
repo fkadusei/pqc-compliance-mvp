@@ -1,6 +1,12 @@
 # Scanner quality measurements
 
-## Current checkpoint: PQC-052C2A
+## Current checkpoint: PQC-052C2B
+
+Native Python v3/matrix 1.4.0 traces the supported one-hop local wrapper's literal key size without changing the desired corpus oracle. The native Python sample now matches all five expected findings and all six parameter checks. Non-cgo remains four findings, one miss and three parameter checks; the separate cross-file wrapper still has no inferred size. Corpus stays 1.3.0 (39 cases).
+
+Traces require a single plain local wrapper and a single literal caller. Positive positional/keyword/module-alias/direct-import cases and negative mutation, competing-call, alias, decorator, async, recursive/nested/conditional caller, expression, default, splat and dynamic-namespace cases are exercised. `parameter-provenance` and caller-line facts distinguish a local trace from a primitive literal. Classical profile 1.4.0 retains review for adequate traced sizes because unseen external callers are not covered; weak observed sizes remain RED. See [ADR 0215](adr/0215-bounded-python-local-wrappers.md). This is bounded local evidence, not whole-program or production qualification.
+
+## Historical checkpoint: PQC-052C2A
 
 An EC engine regression also closes a pre-existing inference from the catalog's generic family label to X25519. Missing curve evidence now stays unknown; actual curve evidence remains evaluated. This applies to generic ECC observations beyond the new Python alias path.
 

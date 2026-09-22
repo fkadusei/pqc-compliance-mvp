@@ -1,5 +1,15 @@
 # Validation Record
 
+## PQC-052C2B bounded local-wrapper tracing — 2026-09-22
+
+The unchanged native Python corpus now matches five expected findings and all six parameter checks. Non-cgo remains four findings/one miss and three parameter checks; the cross-file repository fixture still has unresolved size. Successful positional/keyword/from-module-alias/direct-import calls trace a literal to the primitive site with local-call provenance and caller line. Adequate sizes remain classical review/GRAY; the 1024-bit local case stays RED. Comments and a plain literal docstring are allowed, while evaluated strings and extra executable statements do not qualify.
+
+Negative cases include competing calls, function/module/parameter rebinding, aliases, defaults/parameter variants, decorators/async, conditional/nested/recursive callers, pre-definition calls, splats, dynamic expressions/namespaces and untrusted imports. The candidate cap passes at 32 and disables tracing at 33. Reference tracking is capped for ambiguity decisions. Existing allocation/private-material tests pass without increasing limits. A regression asserted old raw alias text; it was updated explicitly for v3's canonical assessed evidence while preserving file/line. A module-attribute assignment with no invocation is no longer counted as an extra primitive call.
+
+Passed: `make test-scanner-quality`, explicit non-cgo detector/repository/classical tests, focused uncached race tests, full Go consumer regression (unchanged packages may be cached), focused vet/builds, governance/crypto-agility and whitespace checks. Final Python fuzz completed 33,366 executions under a five-second budget without failure. No browser automation, frontend rebuild, database integration, cloud test or remote CI was needed/run for this bounded parser/evidence change. Fresh native Linux/Windows execution and independent qualification remain pending. Native-only checks are intentionally not claimed for non-cgo builds.
+
+Native Python v3, matrix 1.4.0 and classical profile 1.4.0 identify the changed interpretation. CryptoDB/corpus/product schemas remain unchanged; historical records and governed pins were not rewritten. The next checkpoint is reviewed publication/CI and end-to-end scanner acceptance, not an implicit whole-program expansion.
+
 ## PQC-052C2A Python direct imports and parameter safety — 2026-09-22
 
 Native Python v2/matrix 1.3.0 detects the unchanged sample's five expected findings with zero misses/false positives and five of six parameter checks correct. Non-cgo remains four detections, one miss and three parameter checks. Exact RSA/EC imports, aliases, multiline calls, lookalikes, assignment/parameter shadowing, replacement imports, wildcards, dynamic namespaces, import order, nested imports, comments and the 64-import cap are tested. Engine cases prove literal/hex sizes, unknown/nested/string/multiple-call uncertainty and unresolved EC curves without inventing assurance.

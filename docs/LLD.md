@@ -544,6 +544,8 @@ Agent-capable operations use the same strict schema, idempotency, expected-versi
 
 ## Testing strategy
 
+C2B uses at most 32 plain single-return wrapper candidates/64 RSA module-import entries and one visible top-level literal caller. File-wide bindings, exact syntax and per-line call counts close ambiguous propagation. Fixed local-call provenance/caller-line facts accompany canonical primitive evidence; classical profile 1.4.0 reviews adequate traced sizes while preserving weak-size rejection. The 39-case desired corpus is unchanged; native Python v3/matrix 1.4.0 identify behavior.
+
 ADR 0214 uses module-level exact RSA/EC imports, a 64-import expansion cap and conservative file-wide identifier-use checks. Per-rule facts for direct aliases retain only bounded literal key_size keywords; multiple calls on a line suppress parameter inference. Public exponents/expressions cannot supply size. Python native v2 and matrix 1.3.0 label this path; classical profile 1.3.0 closes the existing exponent heuristic. Lexical fallback is unchanged.
 
 ADR 0213 registers `aes-block`/`gcm-block` in CryptoDB 1.6.0. Go v3 rule-specific facts require exact imports; AES-GCM is not admitted for Go absent proven block-to-mode linkage. Parameter extraction leaves unknown AES mode/key size empty, reports GCM mode for GCM constructors, and retains short-tag assessment. Classical profile 1.2.0 and matrix 1.2.0 label the changed behavior; stored prior results are not migrated.

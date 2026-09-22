@@ -1,5 +1,7 @@
 # MVP Threat Model
 
+C2B must not generalize one local literal caller into all possible wrapper executions. Exact one-hop shape/binding checks, caller uniqueness, bounded references and rejection of mutation/dynamic/recursive/cross-file paths constrain inference. Local-call provenance keeps adequate traced values review-only; a known weak value remains actionable. Runtime patching and unseen external callers are not ruled out by static source analysis.
+
 Algorithm-family labels must not supply parameter evidence. C2A normalization removes the generic ECC family's listed X25519 alternative from inference text; only actual source/public metadata can establish a curve. This prevents an unresolved curve gaining false classical assurance.
 
 Imported Python function aliases may be shadowed or rebound, and unrelated argument values or public exponents may falsely appear to establish key strength. ADR 0214 expands only exact bounded native imports, closes known binding ambiguity/dynamic namespaces, and isolates literal keyword facts while suppressing numeric inference for multiple same-line calls. The classical Python first-number heuristic is disabled. Runtime patching and broader qualified-call/whole-program normalization remain limitations, not verified authority.

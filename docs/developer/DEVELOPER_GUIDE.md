@@ -1,5 +1,7 @@
 # PQCScan developer guide
 
+C2B's native local-wrapper analyzer is intentionally one-hop and shape-bounded: one plain parameter, one returned RSA primitive and one visible top-level literal caller. It records local-call provenance/caller line and leaves strong traces review-only because external callers are not covered. Do not generalize this into function-wide value certainty. Mutation, multiple callers, decorators/async, expressions, nested/cross-file calls and caps must fail to unknown. See ADR 0215 and the positive/negative/budget tests.
+
 C2A adds native Python direct RSA/EC function-import bindings with a 64-candidate cap and file-wide ambiguity rejection. Rule-specific facts preserve only bounded literal key_size keywords; public exponents, expressions and multiple-call lines cannot invent size. Python v2/matrix 1.3.0 and classical profile 1.3.0 label the changes. Keep fallback and wrapper gaps explicit; see ADR 0214.
 
 C1B registers `aes-block` and `gcm-block` in CryptoDB 1.6.0 with GRAY PQC evidence. Go AST v3 requires exact imports and never treats constructor coexistence as dataflow proof. Classical profile 1.2.0 leaves unknown mode/block for review while retaining short-tag rejection. Preserve these boundaries when adding future linkage/key-size analysis; see ADR 0213. Corpus 1.3.0 intentionally introduces generic AES into the desired vocabulary.

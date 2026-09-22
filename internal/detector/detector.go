@@ -94,10 +94,13 @@ type treeSitterPythonAnalyzer struct {
 	directRuleFacts map[int]map[string][]string
 }
 
-func (a *treeSitterPythonAnalyzer) AllowsRule(_ int, _ string) bool { return true }
+func (a *treeSitterPythonAnalyzer) AllowsRule(line int, rule string) bool {
+	facts, restricted := a.directRuleFacts[line][rule]
+	return !restricted || len(facts) > 0
+}
 func (a *treeSitterPythonAnalyzer) RuleFacts(line int, rule string) ([]string, bool) {
-	facts := a.directRuleFacts[line][rule]
-	return append([]string(nil), facts...), len(facts) > 0
+	facts, restricted := a.directRuleFacts[line][rule]
+	return append([]string(nil), facts...), restricted
 }
 
 func (a *treeSitterPythonAnalyzer) Analyze(number int, raw string) Line {
@@ -112,7 +115,7 @@ func (a *treeSitterPythonAnalyzer) Analyze(number int, raw string) Line {
 	}
 	facts := canonicalFacts(searchable, a.aliases)
 	facts = appendUnique(facts, a.callFacts[number]...)
-	return Line{Number: number, Raw: raw, Searchable: searchable, Kind: kind, Confidence: "HIGH", Detector: "python-tree-sitter-v2", Facts: facts}
+	return Line{Number: number, Raw: raw, Searchable: searchable, Kind: kind, Confidence: "HIGH", Detector: "python-tree-sitter-v3", Facts: facts}
 }
 
 func appendUnique(existing []string, values ...string) []string {

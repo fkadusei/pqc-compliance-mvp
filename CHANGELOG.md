@@ -1,5 +1,7 @@
 # Changelog
 
+- PQC-052C2B / ADR 0215: native Python v3 traces one-hop local RSA wrapper literals under strict single-caller/binding/shape limits, normalizes qualified call evidence, and records local-call provenance. Matrix 1.4.0/classical profile 1.4.0 keep strong traces review-only and weak traces RED. Desired local-wrapper oracle now passes; cross-file/fallback remain limited. No target execution or historical-result migration.
+
 - C2A parameter safety also prevents the generic ECC/ECDSA/ECDH/X25519 family label from manufacturing observed X25519 curve/strength; explicit source/public curve evidence remains supported.
 
 - PQC-052C2A / ADR 0214: add bounded native Python direct RSA/EC function-import aliases, conservative shadow/dynamic-binding rejection and isolated literal key-size facts. Label Python v2/matrix 1.3.0. Classical profile 1.3.0 rejects public-exponent inference for unresolved Python RSA size. Native sample miss resolved; lexical fallback and wrapper propagation remain limited. No target execution, schema or historical-result migration.
