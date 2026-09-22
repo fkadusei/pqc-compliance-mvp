@@ -1,6 +1,20 @@
 # Scanner quality measurements
 
-## Current checkpoint: PQC-052B2C
+## Current checkpoint: PQC-052B2D
+
+Three original synthetic repository-shaped fixtures now run through the real default engine in `TestRepositoryShapedGroundTruth`. They are deliberately small, not approved representative enterprise repositories. Desired findings/parameters and measured checkpoints are separate fields in `internal/scanquality/testdata/repositories.json`.
+
+| Fixture | Measured result | Limit demonstrated |
+| --- | --- | --- |
+| Go: two source files, module declaration, excluded vendor file | Two RSA sites, both key sizes correct, one declaration | Same rule/line in different files remains distinct; excluded vendor content is scope exclusion, not semantic detection success |
+| Python: caller, wrapper module, requirements | One RSA site, one declaration; key-size check remains missing | Cross-module propagation of the caller's 3072-bit argument is not implemented |
+| JavaScript: nested source, comments, npm declarations | One RSA site/size, two scoped declarations | Comments and dependency declarations do not create additional primitive sites |
+
+These three integration scenarios run in native and non-cgo modes with `make test-scanner-quality`, alongside the seven transport scenarios. They are not added to the 39-case JSON corpus denominators. No target is compiled, imported, installed or executed. Fixture paths are validated, case-fold duplicates and traversal rejected, total/file/count sizes bounded, and only test-owned temporary directories are written. Unexpected findings/declarations cannot disappear through per-file grouping. Runtime detector behavior and the JSON measurement schema are unchanged.
+
+Independent review, approved representative repositories and per-profile acceptance thresholds remain open. The existing measurement foundation now gives reproducible cases for **PQC-052C1**, Go attribution fixes, without waiting to complete every B2 qualification activity.
+
+## Historical checkpoint: PQC-052B2C
 
 Corpus **1.2.1**, measurement schema **1.2.0**, remains 39 cases. [ADR 0211](adr/0211-manifest-semantics-and-transport-ground-truth.md) resolves B2B's metadata questions: retain Python's `==` constraint in the expected record (oracle correction), and use Maven's default `compile` scope (collector fix). Both build modes now match all five manifest records. The original 33 cases, including known detector defects, are unchanged. Earlier B2B/B2A results below are historical.
 

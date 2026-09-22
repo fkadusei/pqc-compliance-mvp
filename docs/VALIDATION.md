@@ -1,5 +1,11 @@
 # Validation Record
 
+## PQC-052B2D repository-shaped fixtures — 2026-09-22
+
+Three original synthetic multi-file layouts pass through the real default engine in native and non-cgo modes. Go retains two same-rule/same-line findings in separate files with both key sizes and one declaration; JavaScript retains one RSA site/size and two declarations without comment findings; Python retains one RSA site and one declaration but still misses the caller's cross-module 3072-bit parameter. Desired versus observed values remain separate. Vendor exclusion is intentional scope, not semantic detection success. These three scenarios are separate from the unchanged 39-case JSON corpus and seven transport scenarios; no independent or representative-enterprise qualification is claimed.
+
+`make test-scanner-quality`, uncached race tests for scanquality/engine/repository/manifest/application, focused vet, governance/crypto-agility and whitespace checks pass. Fixture-path traversal, case-fold duplicate and per-file size rejection include a valid control. Per-file grouping preserves unexpected findings/declarations. No target executes and no package-manager/network/provider access is added. Browser/database/cloud/full-platform suites and binary rebuild were not needed for this test-only change. No remote CI result is claimed; production algorithms, schemas, authority and scanner behavior are unchanged.
+
 ## PQC-052B2C metadata resolution and transport checks — 2026-09-22
 
 Reviewed the official PyPA constraint grammar and Maven dependency-scope specification (links in ADR 0211). Corrected the Python oracle to retain `==` without changing its scanner; corrected Maven's omitted scope from `runtime` to `compile`. Both native/non-cgo corpus 1.2.1 runs match all five manifest records, preserve incomplete manifest-only source coverage and retain original 33 case outcomes unchanged. Historical reports and B2B measurements are not rewritten.

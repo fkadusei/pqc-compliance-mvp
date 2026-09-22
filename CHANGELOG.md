@@ -1,5 +1,7 @@
 # Changelog
 
+- PQC-052B2D: add three bounded multi-file synthetic Go/Python/JavaScript repositories with separate desired/observed checkpoints, strict fixture path/size checks and source-versus-declaration assertions. Reproduce the Python cross-module parameter gap; no detector or product schema change. Next is measured Go attribution fixes (PQC-052C1), while broad B2 qualification stays open.
+
 - PQC-052B2C / ADR 0211: preserve Python constraint operators in the quality oracle, correct Maven's omitted dependency scope to `compile`, and add seven public-certificate/TLS integration scenarios using public PEM and an in-memory TLS server. Corpus 1.2.1 now matches all five manifest records; historical reports and source-detection defects are unchanged. No production qualification.
 
 - PQC-052B2B / ADR 0210: add six manifest oracles and separate minimized exact-declaration metrics in quality schema/corpus 1.2.0 (39 cases). Preserve incomplete source coverage, earlier outcomes and two metadata representation questions. No dependency installation/resolution, detector fix, posture or production schema change.

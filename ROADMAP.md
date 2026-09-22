@@ -2,6 +2,8 @@
 
 ## Active sequence — 2026-09-22
 
+Latest: PQC-052B2D adds three synthetic multi-file repository scenarios. Next is **PQC-052C1**, fixing reproduced Go attribution defects using the existing evidence. Broader B2 corpus, independent review and approved thresholds remain unfinished alongside this work; they need not block correcting known defects. Earlier checkpoints below remain historical.
+
 PQC-052B2C resolves the two metadata questions and adds seven certificate/TLS integration scenarios. The 39-case corpus remains bounded; independent review, representative repositories, broader transport metrics and resource/scale acceptance remain open. Existing semantic detector fixes remain PQC-052C.
 
 PQC-052B2B adds six manifest cases and separate declaration scoring (39 total). Next B2 work must adjudicate metadata semantics, broaden repositories/certificates/TLS and obtain independent review before approving thresholds. Existing detection fixes remain PQC-052C.

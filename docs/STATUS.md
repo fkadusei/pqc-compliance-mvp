@@ -4,7 +4,7 @@
 
 **As of:** 2026-09-22
 
-**Validation policy:** [Risk-based validation](TESTING_STRATEGY.md) now scopes local checks to affected behavior and consumers. Change-aware GitHub CI remains planned; current remote checks are unchanged. Scanner-first priority and PQC-052B2 ordering are unchanged.
+**Validation policy:** [Risk-based validation](TESTING_STRATEGY.md) scopes local checks to affected behavior and consumers. Change-aware GitHub CI remains planned; current remote checks are unchanged. Scanner-first priority remains; the immediate slice is recorded below.
 
 **Python portability evidence:** PR #183 run 35694194802 passed native cgo parser tests on macOS, Linux and Windows. Earlier pending-parser statements are superseded by this evidence; full Windows scanner/runtime and ecosystem qualification remain open. See VALIDATION.md for exact scope.
 
@@ -14,8 +14,8 @@
 **Source version:** `0.100.0`
 **Policy capability clarification:** built-in Go PQC/classical evaluation and strict organization-profile registration/read are implemented. Dispatch binds a selected profile reference after date/compatibility checks; this is not proof of general uploaded-rule execution. Cryptographic policy authoring/activation, exact-profile evaluation, composition, exceptions, preview/re-evaluation and signed distribution remain planned under PQC-026A/B and PQC-027–031. Authentication provider-change policies are a separate capability. [ADR 0206](adr/0206-scanner-first-evidence-and-policy-boundaries.md) and [policy design](CRYPTOGRAPHIC_POLICY_DESIGN.md) capture the accepted boundaries and open choices.
 **Implementation baseline:** deterministic scanning/policy, enforced cryptographic-use inventory and source gate, authenticated discovery lifecycle, governed webhook-secret activation/revocation plus concrete Vault KV v2 custody, imported-key AWS KMS GitHub App signer contract, signed image admission, exact enrollment projection, normal mTLS traffic, live CSI renewal, locally qualified API/broker client-certificate revocation, API/PostgreSQL outage recovery, collector-broker process recovery, two-replica rolling identity replacement, and authorized evaluation signer recovery
-**Current development edge:** `PQC-052B2C` resolves manifest metadata semantics with a Python oracle correction and Maven default-scope fix (ADR 0211). Corpus 1.2.1 retains 39 cases and all five manifest records now match; original 33 outcomes and manifest-only incomplete coverage remain. Seven separate certificate/TLS collector-to-engine scenarios pass locally without external networking or serialized private keys. These are bounded tests, not representative certificate/TLS accuracy or independent qualification. B2 remains open; D4D remains the last platform checkpoint.
-**Immediate next slice:** `PQC-052B2` — expand and independently review the corpus, include licensed public/representative repositories and missing evidence classes, and set justified per-profile quality thresholds. Prioritize the measured Go attribution and Python alias/wrapper gaps for PQC-052C.
+**Current development edge:** `PQC-052B2D` adds three synthetic multi-file repository scenarios through the default engine, covering Go file identity/vendor exclusion, Python cross-module wrappers and JavaScript code/comments/manifests. The Python key-size propagation gap remains explicitly measured. The 39-case corpus and seven transport scenarios remain unchanged. These are bounded local tests, not approved representative repositories or independent qualification. B2 remains open; D4D remains the last platform checkpoint.
+**Immediate next slice:** `PQC-052C1` — fix measured Go primitive/import attribution defects using the established regression cases. The measurement foundation is sufficient to begin targeted fixes; broader B2 repository coverage, independent review and approved per-profile thresholds remain open and are not prerequisites for fixing reproduced defects.
 
 **Priority decision:** `PQC-043C2B4E` remains paused. See [support matrix](SCANNER_SUPPORT_MATRIX.md) for implemented patterns and [coverage plan](SCANNER_COVERAGE_PLAN.md) for planned languages/mainframes/assets. Production configuration/source loading, live provider operations and protected-tag web publication remain open. The matrix does not change runtime coverage/posture semantics or establish accuracy measurements.
 
@@ -242,7 +242,7 @@ The cryptographic context gap is also explicit: findings, policy decisions, owne
 
 ## Next three development slices
 
-1. `PQC-052B2`: broaden source/library/evidence coverage, independently review expected results and establish justified per-profile thresholds. B1 supplies only the initial synthetic measurement foundation.
+1. `PQC-052C1`: fix reproduced Go primitive/import attribution defects; keep broader B2 corpus/review/threshold qualification open rather than treating partial test coverage as completion.
 2. `PQC-052C`: fix measured semantic gaps and exercise actual scan results through policy, signed acceptance, PostgreSQL and the dashboard.
 3. `PQC-052D/E/F`: deepen dependency/configuration evidence and qualify scale, coverage failure, parser resilience and platform behavior; prioritize by corpus findings.
 

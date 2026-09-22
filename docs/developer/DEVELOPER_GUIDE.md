@@ -1,5 +1,7 @@
 # PQCScan developer guide
 
+PQC-052B2D adds `TestRepositoryShapedGroundTruth` and `testdata/repositories.json`: three original Go/Python/JavaScript multi-file layouts executed only as scanner inputs. Desired findings/parameters are separate from observed checkpoints; the Python cross-module key size remains unresolved. Keep per-file matching, unexpected-evidence checks, path/count/size bounds and native/non-cgo validation. These scenarios are outside the 39-case JSON metrics and do not replace independent review or representative-repository qualification.
+
 PQC-052B2C resolves the B2B metadata questions: preserve Python's version operator, use Maven's default `compile` scope, and leave explicit scopes unchanged. Quality corpus is 1.2.1; measurement schema is 1.2.0. Preserve separate declaration metrics, null denominators and incomplete source coverage. Seven test-only certificate/TLS scenarios use in-memory signers/transport and public PEM, never serialized private keys; they are not additional JSON corpus samples. See [measurement definitions](../SCANNER_QUALITY.md) and ADR 0211.
 
 PQC-052B2A corpus 1.1.0 adds two embedded licensed Go examples. Preserve `internal/scanquality/public/go/` revision/license notices and source-kind labels; expected public call locations are authored separately from observed baselines. Do not execute fixtures or interpret six successful example detections as ecosystem qualification. See ADR 0209.
