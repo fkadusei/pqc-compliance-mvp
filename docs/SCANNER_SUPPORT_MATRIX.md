@@ -1,0 +1,385 @@
+# Scanner support matrix
+
+Generated from `internal/supportmatrix/matrix.json`; do not edit this view independently.
+
+Schema: 1.0.0. Matrix: 1.0.0. CryptoDB: 1.5.0. Quality: **unmeasured**.
+
+Repository detection capabilities; not installed-build attestation or production ecosystem qualification.
+
+- No row is production-qualified; PQC-052B must measure per-profile precision/recall and parameter accuracy.
+- Detector confidence labels are implementation labels, not measured probabilities.
+- File traversal completeness does not establish semantic completeness. This matrix does not change runtime posture or fix coverage-policy gaps.
+- No target compilation, imports, execution, dependency installation or network access is authorized by a capability entry.
+- Parameters are currently interpreted downstream by internal/classical/classical.go; extraction and policy separation remains planned.
+
+## Python — cryptography asymmetric APIs
+
+- ID: `python-cryptography`
+- Status: **bounded-patterns**; quality: **unmeasured**
+- Extensions: .py
+- Library/API release range: Not qualified against a library release range; syntactic patterns only.
+- Parser: python-tree-sitter-v1: any cgo platform with a compatible C compiler; go-tree-sitter v0.25.0 and Python grammar v0.25.0
+- Fallback: python-lexical-v1 when native parser unavailable or sanitization fails
+- API families: rsa.generate_private_key; ec.generate_private_key; ec.ECDSA; ec.ECDH; X25519PrivateKey
+- Operations: source-call candidate; runtime execution not established
+- Parameters: RSA key_size literal; recognized curve/algorithm identifiers
+
+Limitations:
+
+- Aliases limited to reviewed rsa/ec/padding/x25519 import patterns; no package identity/type proof.
+- CGO_ENABLED=0 and rejected or over-budget parses use lexical fallback; native Windows execution is not yet qualified.
+
+Implementation:
+
+- [internal/detector/detector.go](../internal/detector/detector.go)
+- [internal/detector/python_treesitter.go](../internal/detector/python_treesitter.go)
+- [internal/cryptodb/rules.json](../internal/cryptodb/rules.json)
+
+Existing test references (not accuracy measurements):
+
+- [internal/detector/python_treesitter_test.go](../internal/detector/python_treesitter_test.go): `TestNativePythonPortableMultilineAndComments`
+- [internal/scanner/repository/repository_test.go](../internal/scanner/repository/repository_test.go): `TestAliasedPythonCallProducesSemanticFinding`
+
+## Go — Go standard crypto packages
+
+- ID: `go-stdlib`
+- Status: **bounded-patterns**; quality: **unmeasured**
+- Extensions: .go
+- Library/API release range: Not qualified against a library release range; syntactic patterns only.
+- Parser: go-ast-v1: standard Go parser, cgo independent
+- Fallback: pattern-fallback on invalid or unavailable source
+- API families: rsa.GenerateKey; ecdsa.GenerateKey; ecdh.P256; aes.NewCipher; hmac.New; crypto/rand versus math/rand
+- Operations: source-call candidate; runtime execution not established
+- Parameters: RSA GenerateKey literal bit count; recognized algorithm/curve and operation arguments
+
+Limitations:
+
+- Import basename/alias normalization is syntactic, not package type-checking.
+- No go build-tag selection or interprocedural resolution.
+- aes.NewCipher pattern alone does not prove GCM use; rule association requires ground-truth review in PQC-052B.
+
+Implementation:
+
+- [internal/detector/go_ast.go](../internal/detector/go_ast.go)
+- [internal/cryptodb/rules.json](../internal/cryptodb/rules.json)
+
+Existing test references (not accuracy measurements):
+
+- [internal/detector/go_ast_test.go](../internal/detector/go_ast_test.go): `TestGoASTAnalyzerAliasAndComments`
+
+## Java — JCA/JCE call families
+
+- ID: `java-jca`
+- Status: **bounded-patterns**; quality: **unmeasured**
+- Extensions: .java
+- Library/API release range: Not qualified against a library release range; syntactic patterns only.
+- Parser: java-tree-sitter-v1 with cgo
+- Fallback: java-lexical-v1; pattern-fallback if lexical sanitization fails
+- API families: KeyPairGenerator.getInstance/initialize; Cipher.getInstance; Signature; KeyAgreement; MessageDigest; Mac; SecretKeyFactory
+- Operations: source-call candidate; runtime execution not established
+- Parameters: Literal algorithm names; reviewed typed-receiver initialization and curve arguments
+
+Limitations:
+
+- No reflection, provider implementation verification, whole-program overload/type resolution or JVM build variants.
+- Bouncy Castle ecosystem coverage is not implied by JCA call recognition.
+
+Implementation:
+
+- [internal/detector/cstyle_treesitter.go](../internal/detector/cstyle_treesitter.go)
+- [internal/cryptodb/rules.json](../internal/cryptodb/rules.json)
+
+Existing test references (not accuracy measurements):
+
+- [internal/detector/cstyle_treesitter_test.go](../internal/detector/cstyle_treesitter_test.go): `TestNativeJavaTracksTypedCryptoVariables`
+
+## JavaScript — Node crypto
+
+- ID: `javascript-node`
+- Status: **bounded-patterns**; quality: **unmeasured**
+- Extensions: .js, .jsx
+- Library/API release range: Not qualified against a library release range; syntactic patterns only.
+- Parser: javascript-tree-sitter-v1 with cgo
+- Fallback: javascript-lexical-v1; pattern-fallback if lexical sanitization fails
+- API families: generateKeyPairSync; createHash; createHmac; createCipheriv; pbkdf2
+- Operations: source-call candidate; runtime execution not established
+- Parameters: modulusLength literal; recognized cipher/digest identifiers
+
+Limitations:
+
+- Reviewed ES-module/CommonJS aliases only; no dynamic-import resolution or WebCrypto coverage claim.
+- TypeScript lexical fallback retains the javascript-lexical-v1 detector label.
+
+Implementation:
+
+- [internal/detector/cstyle_treesitter.go](../internal/detector/cstyle_treesitter.go)
+- [internal/cryptodb/rules.json](../internal/cryptodb/rules.json)
+
+Existing test references (not accuracy measurements):
+
+- [internal/detector/cstyle_treesitter_test.go](../internal/detector/cstyle_treesitter_test.go): `TestNativeJavaScriptAliasesAndFiltersGenericCalls`
+
+## TypeScript — Node crypto
+
+- ID: `typescript-node`
+- Status: **bounded-patterns**; quality: **unmeasured**
+- Extensions: .ts, .tsx
+- Library/API release range: Not qualified against a library release range; syntactic patterns only.
+- Parser: typescript-tree-sitter-v1 with cgo
+- Fallback: javascript-lexical-v1; pattern-fallback if lexical sanitization fails
+- API families: generateKeyPairSync; createHash; createHmac; createCipheriv; pbkdf2
+- Operations: source-call candidate; runtime execution not established
+- Parameters: modulusLength literal; recognized cipher/digest identifiers
+
+Limitations:
+
+- Reviewed ES-module/CommonJS aliases only; no dynamic-import resolution or WebCrypto coverage claim.
+- TypeScript lexical fallback retains the javascript-lexical-v1 detector label.
+
+Implementation:
+
+- [internal/detector/cstyle_treesitter.go](../internal/detector/cstyle_treesitter.go)
+- [internal/cryptodb/rules.json](../internal/cryptodb/rules.json)
+
+Existing test references (not accuracy measurements):
+
+- [internal/detector/cstyle_treesitter_test.go](../internal/detector/cstyle_treesitter_test.go): `TestNativeTypeScriptAndTSX`
+
+## JavaScript/TypeScript — jsonwebtoken
+
+- ID: `javascript-jwt`
+- Status: **bounded-patterns**; quality: **unmeasured**
+- Extensions: .js, .jsx, .ts, .tsx
+- Library/API release range: Not qualified against a library release range; syntactic patterns only.
+- Parser: JavaScript/TypeScript Tree-sitter call filtering with cgo
+- Fallback: lexical pattern matching, without equivalent lookalike rejection guarantees
+- API families: sign; verify
+- Operations: source-call candidate; runtime execution not established
+- Parameters: Literal RS256 algorithm option
+
+Limitations:
+
+- A declared JWT algorithm does not prove verification, key size or successful runtime signing.
+
+Implementation:
+
+- [internal/detector/cstyle_treesitter.go](../internal/detector/cstyle_treesitter.go)
+- [internal/cryptodb/rules.json](../internal/cryptodb/rules.json)
+
+Existing test references (not accuracy measurements):
+
+- [internal/detector/cstyle_treesitter_test.go](../internal/detector/cstyle_treesitter_test.go): `TestNativeJWTLibraryCallIsActiveButUnboundLookalikeIsNot`
+
+## C — OpenSSL EVP/SSL
+
+- ID: `c-openssl`
+- Status: **bounded-patterns**; quality: **unmeasured**
+- Extensions: .c, .h
+- Library/API release range: Not qualified against a library release range; syntactic patterns only.
+- Parser: c-tree-sitter-v1 with cgo
+- Fallback: c-family-lexical-v1; pattern-fallback on sanitization failure
+- API families: EVP_PKEY_*; EVP_CIPHER_fetch; SSL_CTX_set_cipher_list; SSL_CTX_set1_groups_list
+- Operations: source-call candidate; runtime execution not established
+- Parameters: Allowlisted cipher/group strings and bounded local const strings; Literal EVP algorithm identifiers
+
+Limitations:
+
+- No macro expansion, conditional-compilation selection, linking or negotiated TLS proof.
+- .h uses C grammar; .hpp uses C++ grammar.
+- OpenSSL provider availability and release-version interoperability are unqualified.
+
+Implementation:
+
+- [internal/detector/cstyle_treesitter.go](../internal/detector/cstyle_treesitter.go)
+- [internal/cryptodb/rules.json](../internal/cryptodb/rules.json)
+
+Existing test references (not accuracy measurements):
+
+- [internal/detector/cstyle_treesitter_test.go](../internal/detector/cstyle_treesitter_test.go): `TestNativeCOpenSSLCallsAndFiltersLookalikes`
+
+## C++ — OpenSSL EVP/SSL
+
+- ID: `cpp-openssl`
+- Status: **bounded-patterns**; quality: **unmeasured**
+- Extensions: .cc, .cpp, .hpp
+- Library/API release range: Not qualified against a library release range; syntactic patterns only.
+- Parser: cpp-tree-sitter-v1 with cgo
+- Fallback: c-family-lexical-v1; pattern-fallback on sanitization failure
+- API families: EVP_PKEY_*; EVP_CIPHER_fetch; SSL_CTX_set_cipher_list; SSL_CTX_set1_groups_list
+- Operations: source-call candidate; runtime execution not established
+- Parameters: Allowlisted cipher/group strings and bounded local const strings; Literal EVP algorithm identifiers
+
+Limitations:
+
+- No macro expansion, conditional-compilation selection, linking or negotiated TLS proof.
+- .h uses C grammar; .hpp uses C++ grammar.
+- OpenSSL provider availability and release-version interoperability are unqualified.
+
+Implementation:
+
+- [internal/detector/cstyle_treesitter.go](../internal/detector/cstyle_treesitter.go)
+- [internal/cryptodb/rules.json](../internal/cryptodb/rules.json)
+
+Existing test references (not accuracy measurements):
+
+- [internal/detector/cstyle_treesitter_test.go](../internal/detector/cstyle_treesitter_test.go): `TestNativeCppRetainsAlgorithmsAndRedactsOtherStrings`
+
+## C#/.NET — System.Security.Cryptography
+
+- ID: `csharp-dotnet`
+- Status: **bounded-patterns**; quality: **unmeasured**
+- Extensions: .cs
+- Library/API release range: Not qualified against a library release range; syntactic patterns only.
+- Parser: csharp-tree-sitter-v1 with cgo
+- Fallback: csharp-lexical-v1; pattern-fallback on sanitization failure
+- API families: RSA.Create/SignData/SignHash/VerifyData/Encrypt/Decrypt; ECDsa; ECDiffieHellman; AesGcm; Rfc2898DeriveBytes
+- Operations: source-call candidate; runtime execution not established
+- Parameters: HashAlgorithmName and padding identifiers; reviewed literal key size/KDF/tag arguments
+
+Limitations:
+
+- No dependency-injection resolution, complete overload analysis or cross-file receiver typing.
+- Lexical fallback does not reproduce native C# alias/type behavior.
+
+Implementation:
+
+- [internal/detector/cstyle_treesitter.go](../internal/detector/cstyle_treesitter.go)
+- [internal/cryptodb/rules.json](../internal/cryptodb/rules.json)
+
+Existing test references (not accuracy measurements):
+
+- [internal/detector/cstyle_treesitter_test.go](../internal/detector/cstyle_treesitter_test.go): `TestNativeCSharpAliasesAndCryptoOperations`
+
+## Rust — Generic rule-pattern inventory; no dedicated crate semantics
+
+- ID: `rust-lexical`
+- Status: **lexical-only**; quality: **unmeasured**
+- Extensions: .rs
+- Library/API release range: Not qualified against a library release range; syntactic patterns only.
+- Parser: rust-lexical-v1
+- Fallback: pattern-fallback on sanitization failure
+- API families: CryptoDB token patterns
+- Operations: source-call candidate; runtime execution not established
+- Parameters: No crate-specific parameter guarantees
+
+Limitations:
+
+- Comment filtering and generic call extraction only; RustCrypto/ring/rustls semantic coverage is planned.
+
+Implementation:
+
+- [internal/detector/cstyle.go](../internal/detector/cstyle.go)
+- [internal/cryptodb/rules.json](../internal/cryptodb/rules.json)
+
+Existing test references (not accuracy measurements):
+
+- [internal/detector/comments_test.go](../internal/detector/comments_test.go): `TestCommentOnlyCryptoIsFilteredAcrossFormats`
+
+## Ruby/shell/configuration — Generic text/configuration
+
+- ID: `ruby-shell-config`
+- Status: **lexical-only**; quality: **unmeasured**
+- Extensions: .rb, .sh, .conf, .cnf, .yaml, .yml, .toml, .ini, .properties
+- Library/API release range: Not qualified against a library release range; syntactic patterns only.
+- Parser: config-lexical-v1
+- Fallback: pattern-fallback if source unavailable
+- API families: CryptoDB patterns after quote-aware line-comment filtering
+- Operations: source-call candidate; runtime execution not established
+- Parameters: Matching text tokens; no runtime configuration resolution
+
+Limitations:
+
+- No Ruby AST, shell execution/expansion or full configuration schema interpretation.
+
+Implementation:
+
+- [internal/detector/line_comments.go](../internal/detector/line_comments.go)
+- [internal/cryptodb/rules.json](../internal/cryptodb/rules.json)
+
+Existing test references (not accuracy measurements):
+
+- [internal/detector/comments_test.go](../internal/detector/comments_test.go): `TestInlineConfigCommentIsFilteredButQuotedHashSurvives`
+
+## Other allowlisted text — Generic text
+
+- ID: `generic-text`
+- Status: **lexical-only**; quality: **unmeasured**
+- Extensions: .json, .xml, .txt, .mod, .sum, .csproj
+- Library/API release range: Not qualified against a library release range; syntactic patterns only.
+- Parser: pattern-fallback
+- Fallback: pattern-fallback
+- API families: CryptoDB substring/token patterns
+- Operations: source-call candidate; runtime execution not established
+- Parameters: No semantic parameter guarantees
+
+Limitations:
+
+- Allowlisted text may contain descriptive hits; not proof of executable use.
+- Manifest dispatch takes precedence for recognized manifest filenames.
+
+Implementation:
+
+- [internal/detector/detector.go](../internal/detector/detector.go)
+- [internal/cryptodb/rules.json](../internal/cryptodb/rules.json)
+
+Existing test references (not accuracy measurements):
+
+- [internal/detector/detector_test.go](../internal/detector/detector_test.go): `TestFallback`
+
+## Cross-language — ML-KEM/ML-DSA identifier patterns
+
+- ID: `pqc-identifiers`
+- Status: **identifier-only**; quality: **unmeasured**
+- Extensions: 
+- Library/API release range: Not qualified against a library release range; syntactic patterns only.
+- Parser: Uses the containing file's detector
+- Fallback: Uses the containing file's lexical fallback
+- API families: ml-kem/mlkem/kyber; ml-dsa/mldsa/dilithium
+- Operations: source-call candidate; runtime execution not established
+- Parameters: Recognized parameter-set identifiers when retained
+
+Limitations:
+
+- Legacy Kyber/Dilithium names are matched by current rules; this does not establish standardized ML-KEM/ML-DSA conformance.
+- No implementation validation, algorithm availability or end-to-end PQC guarantee.
+
+Implementation:
+
+- [internal/cryptodb/rules.json](../internal/cryptodb/rules.json)
+- [internal/cryptodb/rules.json](../internal/cryptodb/rules.json)
+
+Existing test references (not accuracy measurements):
+
+- [internal/scanner/repository/repository_test.go](../internal/scanner/repository/repository_test.go): `TestFixtures`
+
+## Dependency manifests — Go/Node/Python/JVM/NuGet/Cargo
+
+- ID: `direct-manifests`
+- Status: **declaration-only**; quality: **unmeasured**
+- Extensions: 
+- Library/API release range: Not qualified against a library release range; syntactic patterns only.
+- Parser: Bounded format-specific direct-dependency parsers
+- Fallback: Malformed structured manifests report errors; no dependency resolution
+- API families: go.mod; package.json; requirements*.txt; pyproject.toml; pom.xml; build.gradle/build.gradle.kts; *.csproj; Cargo.toml
+- Operations: Inventory declaration, not executable algorithm use
+- Parameters: Declared dependency name/version/scope
+
+Limitations:
+
+- No lockfile/transitive resolution or installed-version proof; simple TOML/Gradle handling is bounded.
+- Cargo/Gradle-Kotlin manifest support does not establish Rust/Kotlin source semantics.
+
+Implementation:
+
+- [internal/scanner/manifest/manifest.go](../internal/scanner/manifest/manifest.go)
+- [internal/cryptodb/rules.json](../internal/cryptodb/rules.json)
+
+Existing test references (not accuracy measurements):
+
+- [internal/scanner/manifest/manifest_test.go](../internal/scanner/manifest/manifest_test.go): `TestScannerInventoriesRecognizedCryptoDependencies`
+
+## Planned source-language adapters
+
+Kotlin, PHP, PowerShell, Swift, Scala, Ada/SPARK, Objective-C, Dart, COBOL, PL/I, JCL, REXX. Rust, Ruby and shell semantic expansion remains planned despite lexical recognition above.
+
+See [coverage plan](SCANNER_COVERAGE_PLAN.md) for asset/mainframe scope and [status](STATUS.md) for qualification.

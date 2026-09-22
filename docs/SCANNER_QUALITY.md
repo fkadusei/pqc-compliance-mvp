@@ -1,0 +1,71 @@
+# Scanner quality measurements
+
+PQC-052B1, corpus 1.0.0; 2026-09-22. This is an original synthetic test corpus with author-reviewed expectations. Independent review, licensed public repositories and production-representative qualification remain outstanding.
+
+## What runs
+
+`pqcscan-quality` accepts no target or credentials. It materializes one embedded synthetic source file at a time in an exclusively created temporary directory, invokes the real engine with repository, manifest and certificate collectors plus the default classical evaluator and a fixed evaluation time, then removes its temporary directory. Target code is never compiled, imported or executed. No external repository or provider is contacted. Output contains only case/profile identifiers, detector/rule/line facts, counts and parameter-mismatch field names; no raw source, absolute paths, finding snippets or provider material is emitted.
+
+The corpus has 31 cases covering eight semantic language targets, JWT calls, limited Rust/config comment negatives and two PQC identifiers. These are tiny deliberate examples, not representative ecosystem samples. General text and direct-manifest profiles are explicitly not exercised. Certificate/TLS collection is composed into the engine, but this corpus does not exercise certificate/TLS accuracy. No live behavior, approved algorithm implementation, policy correctness or compliance claim follows from an identifier match.
+
+## Run locally
+
+```sh
+make test-scanner-quality
+```
+
+This compares observed counts and case details against separate native and non-cgo checkpoints. It also tests the measurement arithmetic, empty denominators, missing parameters, malformed corpus cases, cancellation and deterministic repeatability.
+
+To inspect the measurements:
+
+```sh
+go run ./cmd/pqcscan-quality
+```
+
+The output identifies the OS, architecture, Go version, parser build mode, corpus version, matrix version, ruleset version and tool version. Completion with exit status zero means the measurement ran successfully; it does not mean all scanner findings were correct. Counts expose known defects.
+
+## Definitions
+
+- Detection unit: one expected rule ID at a source line within one case. The initial corpus avoids multiple legitimate same-rule calls on one line; future location/column-aware cases require a matching-schema revision.
+- A true positive matches one expected unit, at most once. Extra observations are false positives; repeated same-rule/line observations are also counted as duplicates. Unmatched expectations are false negatives.
+- Precision = true positives / observations. Recall = true positives / expected findings. A zero denominator is JSON null, never an invented 100 percent.
+- Parameter accuracy = correct expected parameter values / all specified parameter checks. Missing findings and missing parameter values count against accuracy; unspecified parameters are not assessed. Detection can be correct while parameter extraction fails.
+- Collection-error and incomplete-case counts refer to the engine's current coverage model. Zero does not establish semantic completeness. No overall aggregate quality score is published; profiles remain separate.
+- Expected findings in `internal/scanquality/corpus.json` are the oracle authored from source intent. The files under `internal/scanquality/testdata/baseline-*.json` record actual outcomes, including defects. They must not be substituted for expected correctness.
+
+## Initial findings
+
+| Profile | Cases | Native TP / FP / FN | Native parameter checks correct | Non-cgo difference |
+|---|---:|---|---|---|
+| Python cryptography | 6 | 4 / 0 / 1 | 4 / 6 | 3 / 6 parameter checks; multiline key size additionally missed |
+| Go standard-library patterns | 6 | 3 / 3 / 0 | 2 / 2 | Same measured outcomes |
+| Java JCA | 2 | 1 / 0 / 0 | Not assessed | Same measured outcomes |
+| JavaScript Node | 2 | 1 / 0 / 0 | 1 / 1 | One additional descriptive-text false positive |
+| TypeScript Node | 2 | 1 / 0 / 0 | 1 / 1 | Same measured outcomes |
+| JavaScript JWT | 2 | 1 / 0 / 0 | Not assessed | One additional lookalike false positive |
+| C OpenSSL | 2 | 1 / 0 / 0 | Not assessed | Same measured outcomes |
+| C++ OpenSSL | 2 | 1 / 0 / 0 | 1 / 1 | Same measured outcomes |
+| C#/.NET | 3 | 2 / 0 / 0 | 1 / 1 | One additional descriptive-string false positive |
+| Rust lexical | 1 | 0 / 0 / 0 | Not assessed | Negative comment case only |
+| Config lexical | 1 | 0 / 0 / 0 | Not assessed | Negative comment case only |
+| PQC identifiers | 2 | 2 / 0 / 0 | Not assessed | Identifier inventory only |
+| Generic text / direct manifests | 0 | Not exercised | Not assessed | Not exercised |
+
+Native Python sample precision is 4/4 and recall is 4/5. These denominators are too small to support general accuracy claims. The Go sample precision is 3/6, driven by deliberate adversarial examples; it is not a population estimate of enterprise performance.
+
+## Prioritized defects and follow-up
+
+1. Go import lookalike becomes an RSA finding without validating the crypto package identity (`go-lookalike`).
+2. `aes.NewCipher` produces an AES-GCM finding even though the source has not selected GCM (`go-aes-not-gcm`). The fixture excludes GCM; generic AES inventory is outside this initial rule oracle and is not counted as a missed finding.
+3. `ecdsa.GenerateKey` also produces a DSA finding through overlapping patterns (`go-ecc`).
+4. A Python direct function-import alias loses the RSA detection (`python-direct-import-alias`).
+5. A Python wrapper call does not propagate the literal key size to the crypto call (`python-wrapper-parameter`).
+6. Non-cgo Python loses multiline parameter extraction, and JavaScript/JWT/C# fallback admits extra descriptive/lookalike findings.
+
+These are measured defects retained for PQC-052C, not fixed in this slice. Baseline tests detect any measurement change, including improvements: inspect the source/oracle and change the checkpoint deliberately after review. Do not change the oracle to match a bug. Do not claim a green regression check means acceptable accuracy. Product acceptance thresholds remain unapproved until a representative corpus exists.
+
+## Remaining PQC-052B work
+
+PQC-052B remains open beyond this B1 foundation: licensed public and approved representative repositories; per-library/version samples; broader algorithms/operations/parameter cases; explicit false-negative cases for wrappers/build variants; manifest and public-certificate/TLS ground truth; generated/vendor/minified/configuration scope; independent oracle review; measured resource behavior; and approved per-profile quality thresholds. Negative-only profiles remain unqualified for positive detection. Mainframe and new-language adapters must enter through the same measurement discipline.
+
+The [support matrix](SCANNER_SUPPORT_MATRIX.md) remains a capability description with unmeasured ecosystem quality. The numbers here apply only to this corpus/version/build profile. See [ADR 0208](adr/0208-synthetic-scanner-quality-baseline.md).

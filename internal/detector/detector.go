@@ -25,8 +25,8 @@ func ForPath(path string) Analyzer { return ForSource(path, nil) }
 func ForSource(path string, source []byte) Analyzer {
 	ext := strings.ToLower(filepath.Ext(path))
 	if ext == ".py" {
-		if sanitized, ok := sanitizePython(source); ok {
-			return newTreeSitterPythonAnalyzer(source, sanitized)
+		if analyzer, ok := newNativePythonAnalyzer(source); ok {
+			return analyzer
 		}
 		return &pythonAnalyzer{aliases: pythonAliases(string(source))}
 	}
@@ -84,12 +84,6 @@ type treeSitterPythonAnalyzer struct {
 	lines     []string
 	aliases   map[string]string
 	callFacts map[int][]string
-}
-
-func newTreeSitterPythonAnalyzer(source, sanitized []byte) Analyzer {
-	text := string(sanitized)
-	aliases := pythonAliases(text)
-	return &treeSitterPythonAnalyzer{lines: strings.Split(text, "\n"), aliases: aliases, callFacts: extractPythonCallFacts(source, sanitized, aliases)}
 }
 
 func (a *treeSitterPythonAnalyzer) Analyze(number int, raw string) Line {
