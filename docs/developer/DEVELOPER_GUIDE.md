@@ -1,5 +1,7 @@
 # PQCScan developer guide
 
+Choose checks using [risk-based validation](../TESTING_STRATEGY.md). Scanner-only changes do not require unrelated dashboard/browser suites locally; shared contracts and browser-visible changes do. GitHub still runs broad CI until the tracked change-aware workflow is implemented.
+
 Use `make test-scanner-quality` for PQC-052B1 native/non-cgo measurement checkpoints and `go run ./cmd/pqcscan-quality` to inspect per-profile results. Author expected observations from source intent before running; never generate the oracle from scanner output. Review any checkpoint change, including improvements. Missing parameters count against accuracy; untested profiles and zero denominators remain explicit. See [quality definitions and defects](../SCANNER_QUALITY.md).
 
 PQC-052A capability changes require updating `internal/supportmatrix/matrix.json` and regenerating `docs/SCANNER_SUPPORT_MATRIX.md` with the capabilities command; source/test/version/extension drift tests run with the package suite. Claims are bounded and unmeasured until PQC-052B. Python uses module-backed `go-tree-sitter`/Python grammar under cgo with no OS-specific paths; non-cgo fallback remains explicit. Native Python CI tests must run rather than skip. See ADR 0207.

@@ -1,5 +1,7 @@
 # Changelog
 
+- 2026-09-22: document risk-based local validation and align the release-validation skill. Scanner-only work uses relevant accuracy/safety/integration/platform gates; unrelated browser tests are not mandatory locally. Track change-aware CI separately; no GitHub workflow or runtime changes.
+
 - PQC-052B1 / ADR 0208: add 31 authored synthetic cases, real-engine measurement tooling, per-profile TP/FP/FN/duplicate and parameter metrics, safe JSON output, repeatability checks and separate native/non-cgo observed checkpoints. Retain Go attribution and Python alias/wrapper/fallback defects visibly. Broader corpus, independent review and quality thresholds remain PQC-052B2; no detector fix or production-accuracy claim is made.
 
 - PQC-052A / ADR 0207: add a versioned embedded scanner support matrix, generated Markdown and `pqcscan capabilities` JSON/Markdown command with source/test/CryptoDB/extension drift checks. Replace Python's macOS/Homebrew linkage with pinned Go Tree-sitter/Python modules on cgo platforms, bounded single-parse traversal and explicit non-cgo fallback. Add native parser CI across Linux/macOS/Windows. No measured accuracy, new language semantics or production ecosystem qualification is claimed.

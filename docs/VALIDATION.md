@@ -1,5 +1,11 @@
 # Validation Record
 
+## Risk-based validation documentation — 2026-09-22
+
+The skill creator's standalone `quick_validate.py` was attempted but could not start because the local Python environment lacks `yaml`. No dependency was installed. The repository governance skill-completeness checks passed; frontmatter was unchanged and the scoped Markdown instructions were manually reviewed.
+
+Documentation and release-skill policy only: local scope selection is defined in TESTING_STRATEGY.md; change-aware remote CI is explicitly pending. Runtime, schemas, posture and deployment are unchanged. `make test-governance` passed (governance and crypto-agility, uncached); `git diff --check` and local reference review passed. Runtime, browser, database and live-provider tests were not run because they are not applicable to this documentation-only patch. No new production qualification is claimed.
+
 ## Native Python portability CI — 2026-09-22
 
 PR #183 run [35694194802](https://github.com/fkadusei/pqc-compliance-mvp/actions/runs/35694194802), source commit 2108a55, passed the explicit cgo `TestNativePython` jobs on macOS (29s), Ubuntu (1m03s) and Windows (2m23s). These jobs assert native parsing rather than skipping to fallback. This resolves the earlier pending native-parser CI checks below, but does not qualify full Windows scanner operation, deployment or ecosystem accuracy. The browser job also passed in 1m46s; the full test job was still running when this evidence entry was written.

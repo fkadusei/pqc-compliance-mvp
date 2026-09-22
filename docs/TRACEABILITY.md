@@ -1,5 +1,7 @@
 # Architecture and delivery traceability
 
+Risk-based local validation → TESTING_STRATEGY.md and release-validation skill → governance, diff/reference review and explicitly recorded scope/omissions. Change-aware remote CI is tracked in TODOS.md but not implemented; no runtime/qualification claim changes.
+
 PQC-052B1 / ADR 0208 → scanquality corpus/oracle, real-engine runner, minimized JSON report and native/non-cgo checkpoints → scorer denominator/duplicate/missing-parameter/wrong-source tests, invalid-corpus/cancellation/repeatability, platform reproduction and known-defect retention. See SCANNER_QUALITY.md for counts and B2 gaps. Synthetic author-reviewed only; no independent accuracy thresholds or broad ecosystem claim.
 
 PQC-052A / ADR 0207 → embedded supportmatrix catalog, generated SCANNER_SUPPORT_MATRIX.md, capabilities CLI, module-backed cgo Python parser and non-cgo stub → catalog source/test/CryptoDB/extension/doc drift checks, CLI argument tests, native multiline/comment/budget tests, isolated Linux/macOS and non-cgo regression. Quality remains unmeasured; runtime posture/coverage semantics unchanged; Windows native CI added pending execution. PQC-052B owns per-profile ground truth and measurements.

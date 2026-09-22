@@ -1,0 +1,34 @@
+# Risk-based validation strategy
+
+## Decision and current implementation
+
+Select local validation by the actual changed behavior and its consumers, not by the active workstream name alone. Always run `make test-governance`, `git diff --check`, and review the complete diff. Record selected tests, outcomes, omissions and residual limitations in the validation record. Unknown impact selects the broader suite.
+
+This policy replaces the release skill's blanket local full-suite requirement. GitHub CI currently still runs broad jobs on pull requests. Change-aware CI is planned, not implemented by this document. Existing required checks must pass; do not bypass protection or claim skipped checks passed.
+
+## Gate selection
+
+| Change | Required validation scope |
+| --- | --- |
+| Documentation only | Governance, whitespace, references and claim consistency; no runtime/browser suite unless executable examples or contracts changed |
+| Scanner detector, collector or rule | Accuracy corpus and relevant fixtures; false positives/negatives and parameters; private-material exclusion, malformed/oversized input, bounds, cancellation and applicable fuzz/allocation tests; affected CLI, engine, policy and JSON/HTML report tests; affected-package vet and binary build |
+| Parser or platform implementation | Scanner gates plus native parser execution on affected supported OS/architectures and non-cgo fallback tests; cross-builds alone do not prove runtime support |
+| HTML report rendering | Scanner/report tests plus targeted browser checks for escaping, interaction and rendering; does not automatically require unrelated admin-login tests |
+| Shared finding/schema/policy/API projection | Producer/consumer compatibility and affected downstream policy, acceptance, storage and dashboard tests; browser tests when visible behavior or its data contract changes |
+| Frontend, BFF, authentication or browser contract | Relevant unit/contract, security and real-browser flows; database integration when persistence/authority changes |
+| Shared dependencies, build, CI, security primitives or release packaging | Full regression baseline and all affected integration/platform/browser/security gates; assess transitive consumers |
+| Release or scheduled regression | Full regression baseline, frontend/browser and applicable integration/platform suites; live production qualification remains separately authorized |
+
+For scanner measurements, `make test-scanner-quality` runs native/non-cgo synthetic regression checkpoints. Passing those checkpoints is not evidence that known false positives or misses are acceptable. See [scanner quality](SCANNER_QUALITY.md).
+
+Use the [release-validation skill](../.agents/skills/pqc-release-validation/SKILL.md) for the full baseline and domain-specific gates. Database, cloud, Kubernetes and live-provider tests apply only when their boundary is affected or the qualification/release scope requires them. Test selection never authorizes external scanning or resource creation.
+
+## Planned change-aware CI acceptance
+
+- Use reviewed changed-path and dependency/contract mappings, not PR labels or contributor-selected exemptions. Handle additions, deletions and renames.
+- Unknown paths, incomplete diffs or classifier failures select the full suite. CI/build/dependency/security and classifier changes also select full validation.
+- Keep a stable required aggregate gate: every selected job must succeed; failed, cancelled, missing or unexpectedly skipped selected jobs cannot pass it. Preserve branch protection.
+- Test the classifier with documentation-only, scanner-only, shared-schema, browser, dependency and unknown-change cases before enabling selective execution.
+- Keep full scheduled/manual regression and release checks; selection does not weaken production qualification requirements.
+
+No runtime, posture, trust boundary, schema or deployment behavior changes with this policy.

@@ -4,6 +4,8 @@
 
 **As of:** 2026-09-22
 
+**Validation policy:** [Risk-based validation](TESTING_STRATEGY.md) now scopes local checks to affected behavior and consumers. Change-aware GitHub CI remains planned; current remote checks are unchanged. Scanner-first priority and PQC-052B2 ordering are unchanged.
+
 **Python portability evidence:** PR #183 run 35694194802 passed native cgo parser tests on macOS, Linux and Windows. Earlier pending-parser statements are superseded by this evidence; full Windows scanner/runtime and ecosystem qualification remain open. See VALIDATION.md for exact scope.
 
 **Future naming decision:** ADR 0188 approves **CipherPosture** as the future brand, **Enterprise Cryptographic Posture Management** as the category, `cipherposture-platform` as the target repository and `cipherposture` as the target CLI. This is planned `PQC-055` migration only. Current PQCScan, `pqc-compliance-mvp` and all runtime/trust/schema identifiers remain authoritative.

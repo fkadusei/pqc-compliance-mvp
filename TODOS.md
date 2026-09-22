@@ -1,5 +1,7 @@
 # Development TODOs
 
+- [ ] Validation tooling: implement change-aware CI per `docs/TESTING_STRATEGY.md`, with dependency/contract-aware selection, full-suite fallback, tested classification and a stable required aggregate gate; retain scheduled/manual/release regression. Documentation/local selection policy is complete; remote workflows remain unchanged. This supporting task does not displace PQC-052B2.
+
 - [x] Historical checkpoint: close superseded architecture PR #34 without deleting its history and reconcile stale tabbed-diagram labels with the merged B3D2 baseline. Current ordering is recorded below.
 
 This is the maintained execution queue. `BACKLOG.md` contains the longer product backlog; this file records the intended build order and acceptance gates.
