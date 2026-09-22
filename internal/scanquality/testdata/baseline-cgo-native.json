@@ -1,5 +1,5 @@
 {
-  "corpus_version": "1.2.0",
+  "corpus_version": "1.2.1",
   "matrix_version": "1.0.0",
   "ruleset_version": "1.5.0",
   "parser_build_mode": "cgo-native",
@@ -268,11 +268,11 @@
       "declarations": {
         "expected": 5,
         "observed": 5,
-        "correct": 3,
-        "false_positives": 2,
-        "false_negatives": 2,
-        "precision": 0.6,
-        "recall": 0.6
+        "correct": 5,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "precision": 1,
+        "recall": 1
       },
       "profile": "direct-manifests",
       "status": "sample-only",
@@ -1114,11 +1114,11 @@
       "declarations": {
         "expected": 1,
         "observed": 1,
-        "correct": 0,
-        "false_positives": 1,
-        "false_negatives": 1,
-        "precision": 0,
-        "recall": 0
+        "correct": 1,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "precision": 1,
+        "recall": 1
       },
       "source_kind": "original-synthetic",
       "id": "manifest-python-pinned",
@@ -1201,11 +1201,11 @@
       "declarations": {
         "expected": 1,
         "observed": 1,
-        "correct": 0,
-        "false_positives": 1,
-        "false_negatives": 1,
-        "precision": 0,
-        "recall": 0
+        "correct": 1,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "precision": 1,
+        "recall": 1
       },
       "source_kind": "original-synthetic",
       "id": "manifest-maven-pinned",

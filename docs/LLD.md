@@ -544,6 +544,8 @@ Agent-capable operations use the same strict schema, idempotency, expected-versi
 
 ## Testing strategy
 
+ADR 0211 advances only the quality corpus to 1.2.1; report schema remains 1.2.0. Python constraints retain operators, and Maven absent scope becomes `compile` while explicit scope is preserved. Seven additional test-only certificate/TLS scenarios sit outside aggregate corpus metrics. TLS trust/name failures must produce no accepted findings, and hybrid key establishment must not erase classical certificate risk.
+
 ADR 0210 adds `manifests.json` and optional declaration metrics in quality schema 1.2.0. Exact name/version/ecosystem/scope/path/type and empty inferred-algorithm matching uses each observation once; unmatched records and expectations have separate counts/null denominators. Only counts enter the report. Source-finding metrics remain separate, and manifest-only cases must remain source-incomplete.
 
 ADR 0209 extends the quality runner with embedded `.txt` Go 1.26.6 public examples and retained license/provenance. Corpus/report 1.1.0 distinguishes source kinds and uses `sample-only` for exercised profiles; desired public hash-call locations are authored in the loader, independently of observed checkpoints. No input execution or network acquisition is added.

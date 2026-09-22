@@ -294,6 +294,8 @@ The reusable engine is the shared collection/report core for CLI and authenticat
 
 ## Current validation boundary
 
+ADR 0211 adds seven local certificate/TLS collector-to-engine checks using ephemeral in-memory signers, public certificate files and an in-memory TLS transport. These do not establish remote/customer qualification. Manifest inventory now retains Maven's default compile scope; declarations still do not imply algorithm use.
+
 ADR 0210 measures direct-dependency declarations separately from active cryptographic findings. Manifest-only evidence retains incomplete source coverage. This adds no collector, package resolution, production policy or network authority.
 
 ADR 0209 extends the offline scanner quality corpus with two pinned licensed Go public examples alongside 31 synthetic cases. Acquisition happens only during reviewed fixture maintenance, never at measurement runtime. This is tooling evidence, not a new collector or production qualification.

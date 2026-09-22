@@ -1,6 +1,6 @@
 # PQCScan developer guide
 
-PQC-052B2B adds six `internal/scanquality/manifests.json` cases and separate declaration metrics in report/corpus 1.2.0. Exact record agreement is not library-name detection or algorithm use. Preserve the two draft metadata disagreements until reviewed, empty-denominator nulls and incomplete source coverage; see [measurement definitions](../SCANNER_QUALITY.md) and ADR 0210.
+PQC-052B2C resolves the B2B metadata questions: preserve Python's version operator, use Maven's default `compile` scope, and leave explicit scopes unchanged. Quality corpus is 1.2.1; measurement schema is 1.2.0. Preserve separate declaration metrics, null denominators and incomplete source coverage. Seven test-only certificate/TLS scenarios use in-memory signers/transport and public PEM, never serialized private keys; they are not additional JSON corpus samples. See [measurement definitions](../SCANNER_QUALITY.md) and ADR 0211.
 
 PQC-052B2A corpus 1.1.0 adds two embedded licensed Go examples. Preserve `internal/scanquality/public/go/` revision/license notices and source-kind labels; expected public call locations are authored separately from observed baselines. Do not execute fixtures or interpret six successful example detections as ecosystem qualification. See ADR 0209.
 

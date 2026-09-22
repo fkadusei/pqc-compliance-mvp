@@ -1,5 +1,13 @@
 # Validation Record
 
+## PQC-052B2C metadata resolution and transport checks — 2026-09-22
+
+Reviewed the official PyPA constraint grammar and Maven dependency-scope specification (links in ADR 0211). Corrected the Python oracle to retain `==` without changing its scanner; corrected Maven's omitted scope from `runtime` to `compile`. Both native/non-cgo corpus 1.2.1 runs match all five manifest records, preserve incomplete manifest-only source coverage and retain original 33 case outcomes unchanged. Historical reports and B2B measurements are not rewritten.
+
+Seven new test-only collector/engine scenarios pass: public RSA-1024, RSA-2048 and P-256 parameters; TLS 1.3 classical X25519, hybrid X25519MLKEM768, untrusted-certificate and wrong-name closure. They also pass ten repetitions. TLS uses `net.Pipe` and injected address lookup, not network sockets; signer objects stay in memory without private serialization. These scenarios are separate from the 39-case JSON metrics. Initial test setup lacked required engine dependencies and assumed RED for hybrid aggregation; the harness was corrected to the existing clock/suppression contract and existing transitional YELLOW policy. No TLS policy change was made.
+
+`make test-scanner-quality`; uncached race tests for manifest/certificate/TLS collectors, quality tooling, engine, report and application; focused vet/build; governance/crypto-agility and whitespace checks pass. The five-second manifest fuzz budget completed 77,966 executions without failure. Browser/database/cloud and full-platform suites were not run for this bounded collector-metadata/tooling change; there are no new product wire schemas, dependencies, persistence or browser routes. Remote CI, representative transport/repository accuracy and independent qualification are not claimed.
+
 ## PQC-052B2B declaration measurements — 2026-09-22
 
 `make test-scanner-quality` passes uncached native/non-cgo checkpoints for 39 cases. The prior 33 case results compare unchanged. Six new manifest cases return five library declarations and no active findings or collection errors; exact-record agreement is 3/5 because draft Python version and Maven scope expectations differ from existing normalization. These are retained oracle/representation review items, not two proven library-detection defects. All six cases retain incomplete source coverage; no source files were analyzed.

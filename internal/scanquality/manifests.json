@@ -2,7 +2,7 @@
   {
     "id":"manifest-python-pinned", "profile":"direct-manifests", "source_kind":"original-synthetic", "filename":"requirements.txt",
     "source":"cryptography==45.0.0\nrequests==2.0.0\n", "expected":[],
-    "expected_declarations":[{"name":"cryptography","version":"45.0.0","ecosystem":"pypi","scope":"runtime"}],
+    "expected_declarations":[{"name":"cryptography","version":"==45.0.0","ecosystem":"pypi","scope":"runtime"}],
     "rationale":"One exact crypto dependency; unrelated HTTP dependency is not crypto inventory. Declaration is not an active call."
   },
   {

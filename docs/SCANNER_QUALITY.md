@@ -1,6 +1,12 @@
 # Scanner quality measurements
 
-## Current checkpoint: PQC-052B2B
+## Current checkpoint: PQC-052B2C
+
+Corpus **1.2.1**, measurement schema **1.2.0**, remains 39 cases. [ADR 0211](adr/0211-manifest-semantics-and-transport-ground-truth.md) resolves B2B's metadata questions: retain Python's `==` constraint in the expected record (oracle correction), and use Maven's default `compile` scope (collector fix). Both build modes now match all five manifest records. The original 33 cases, including known detector defects, are unchanged. Earlier B2B/B2A results below are historical.
+
+Seven separate integration scenarios now exercise public RSA-1024/RSA-2048/P-256 certificates and TLS 1.3 classical/hybrid/wrong-trust/wrong-name cases through actual collectors and the engine. The test server uses in-memory pipes, not external sockets; no private keys are serialized or saved. These checks run with `make test-scanner-quality` but are not included in JSON precision/recall denominators. They are bounded local evidence, not representative certificate/TLS accuracy measurements or production qualification.
+
+## Historical checkpoint: PQC-052B2B
 
 Corpus/report **1.2.0** contains **39 cases**: the previous 33 plus six original manifest cases. [ADR 0210](adr/0210-manifest-quality-measurements.md) defines separate declaration scoring. The earlier B1/B2A figures below are historical checkpoints, not current totals.
 

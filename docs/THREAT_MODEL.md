@@ -1,5 +1,7 @@
 # MVP Threat Model
 
+ADR 0211's transport tests keep issuer/server signer objects in memory and never serialize private keys or pass them into collectors. Only public PEM enters a test-owned directory; `net.Pipe` and injected resolution prevent external traffic. Wrong trust/name yields no accepted findings. Hybrid key establishment must not be mistaken for PQ certificate authentication. Local synthetic transport evidence does not establish real-provider interoperability, revocation or chain qualification.
+
 Manifest quality measurement must not treat a dependency name as proof of algorithm use or weaken coverage. ADR 0210 separates declaration and finding metrics, rejects algorithm-bearing declaration matches, matches exact fixture paths and types, and retains incomplete source coverage. Metadata-format disagreements remain review items rather than manufactured detector accuracy. No package manager or target code runs.
 
 Public quality fixtures could introduce licensing/supply-chain drift or inflate aggregate accuracy. ADR 0209 pins two reviewed upstream example files to one revision with their license and copyright notices. They are embedded non-executable text, never fetched by the runner. Per-case source kinds and unchanged original-case outcomes make the added-positive-sample effect explicit. These examples contain no private-key bodies; future fixture admission must preserve that exclusion. Independent oracle review and representative qualification remain open.

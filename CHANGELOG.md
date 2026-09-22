@@ -1,5 +1,7 @@
 # Changelog
 
+- PQC-052B2C / ADR 0211: preserve Python constraint operators in the quality oracle, correct Maven's omitted dependency scope to `compile`, and add seven public-certificate/TLS integration scenarios using public PEM and an in-memory TLS server. Corpus 1.2.1 now matches all five manifest records; historical reports and source-detection defects are unchanged. No production qualification.
+
 - PQC-052B2B / ADR 0210: add six manifest oracles and separate minimized exact-declaration metrics in quality schema/corpus 1.2.0 (39 cases). Preserve incomplete source coverage, earlier outcomes and two metadata representation questions. No dependency installation/resolution, detector fix, posture or production schema change.
 
 - PQC-052B2A / ADR 0209: extend the offline quality corpus to 33 cases with two pinned, BSD-3-Clause Go 1.26.6 public examples. Retain license/provenance, add source-kind labels in measurement schema 1.1.0 and preserve original outcomes. Both modes detect six expected uses; broader B2 and independent review remain open. No detector or posture change.

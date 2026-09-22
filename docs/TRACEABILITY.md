@@ -1,5 +1,7 @@
 # Architecture and delivery traceability
 
+PQC-052B2C / ADR 0211 → Python oracle correction, Maven default-scope fix, scope/operator regressions and transport_test.go → five exact manifest records, original 33 outcomes unchanged, three public-key parameter cases plus classical/hybrid/trust/name TLS cases. Local integration evidence only; seven scenarios are separate from JSON metrics and independent review remains open.
+
 PQC-052B2B / ADR 0210 → manifests.json, separate declaration matcher/metrics and native/non-cgo checkpoints → exact field/path/type/algorithm/duplicate/missing/null-denominator/aggregation tests, real-engine six-case measurement and retained incomplete source coverage. Independent oracle semantics/review and representative qualification remain open.
 
 PQC-052B2A / ADR 0209 → pinned public/go source assets and license, explicit source-kind validation, measurement schema/corpus 1.1.0 → reviewed hash call locations, license/header checks, 33-case native/non-cgo checkpoints and unchanged B1 outcomes. Author-reviewed small public examples only; independent review and whole-repository qualification remain open.
