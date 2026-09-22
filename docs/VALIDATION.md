@@ -1,5 +1,15 @@
 # Validation Record
 
+## Authoritative planning alignment — 2026-09-22
+
+Pre-commit follow-up: `make test-local`, `make test-platform-builds`, project-cache `go vet ./...` and `go mod tidy -diff` subsequently passed. Governance and staged whitespace checks passed; the staged patch contained no matches for the reviewed credential/private-key patterns. These checks validate repository consistency, not implementation of the planned capabilities.
+
+ADR 0206 and the cryptographic-policy design consolidate recent decisions into HLD/LLD, threat model, status, traceability, TODO/backlog, roadmap, maintained architecture and audience guides. The scanner coverage plan retains languages, mainframes, asset families and optional metadata-only approvals with open choices explicitly labeled. Corrected dispatch 'activation' wording to selection/reference binding. Governance/crypto-agility and whitespace checks passed; this is documentation plus the existing current-edge assertion adjustment, with no runtime or schema changes. Full runtime/platform/provider suites were not rerun; no new implementation/qualification claim is made. Conversation backup remains local and untracked.
+
+## Scanner-first scope synchronization — 2026-09-22
+
+Documentation and current-edge assertion only: record B4E as paused, PQC-052A/B/C as next, language/mainframe plans, asset coverage inventory PQC-056 and optional metadata-only collector approvals. `make test-governance` passes both governance and crypto-agility packages; `git diff --check` passes. No runtime, schema, dependency or cryptographic behavior changes; full application/platform/live-provider tests were not rerun and no new capability or production qualification is claimed. Numbered architecture snapshots remain frozen. The conversation record remains untracked and locally ignored.
+
 ## PQC-043C2B4D4D authenticated gateway and matched web packaging — 2026-09-19
 
 ADR 0205 adds the separate mTLS-authenticated gateway constructor and one matched Go-BFF/React image release contract. This is **built and locally exercised**, not a published signed artifact, live customer gateway/provider/Vault result or production qualification.

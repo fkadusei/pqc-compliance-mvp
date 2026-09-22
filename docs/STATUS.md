@@ -2,15 +2,18 @@
 
 **Provider mutation status:** B3D2/B3D3 workflow/UI are locally exercised. B4C1-C5 add production source separation, managed-local grant/custody, durable non-destructive provider-policy governance, exact production-class provider tests, bounded operator retention, distributed authenticated rate authority, deployment deadlines and three-engine browser evidence. B4D1 adds separated listeners; B4D2/D3 add scoped intent/session custody; D4A adds Vault Transit/KV material custody; D4B supervises readiness/reconciliation; D4C joins both planes through direct TLS with restricted PostgreSQL authority and locally exercises the full synthetic-provider flow. D4D adds separate plane-authenticated gateway transport plus the matched-image signing contract. Protected-tag publication and live qualification remain open. See [implementation review](PROVIDER_MUTATION_REVIEW.md).
 
-**As of:** 2026-09-19
+**As of:** 2026-09-22
 
 **Future naming decision:** ADR 0188 approves **CipherPosture** as the future brand, **Enterprise Cryptographic Posture Management** as the category, `cipherposture-platform` as the target repository and `cipherposture` as the target CLI. This is planned `PQC-055` migration only. Current PQCScan, `pqc-compliance-mvp` and all runtime/trust/schema identifiers remain authoritative.
 
 **B3D2 persistence:** ADR 0172 repairs migration-065 upgrades; ADR 0173 and migrations 066/067 add forced-RLS confirmations and bounded immutable result receipts. Confirmation consumption and domain mutation commit together. A revoked session cannot retrieve a browser receipt.
 **Source version:** `0.100.0`
+**Policy capability clarification:** built-in Go PQC/classical evaluation and strict organization-profile registration/read are implemented. Dispatch binds a selected profile reference after date/compatibility checks; this is not proof of general uploaded-rule execution. Cryptographic policy authoring/activation, exact-profile evaluation, composition, exceptions, preview/re-evaluation and signed distribution remain planned under PQC-026A/B and PQC-027–031. Authentication provider-change policies are a separate capability. [ADR 0206](adr/0206-scanner-first-evidence-and-policy-boundaries.md) and [policy design](CRYPTOGRAPHIC_POLICY_DESIGN.md) capture the accepted boundaries and open choices.
 **Implementation baseline:** deterministic scanning/policy, enforced cryptographic-use inventory and source gate, authenticated discovery lifecycle, governed webhook-secret activation/revocation plus concrete Vault KV v2 custody, imported-key AWS KMS GitHub App signer contract, signed image admission, exact enrollment projection, normal mTLS traffic, live CSI renewal, locally qualified API/broker client-certificate revocation, API/PostgreSQL outage recovery, collector-broker process recovery, two-replica rolling identity replacement, and authorized evaluation signer recovery
 **Current development edge:** `PQC-043C2B4D4D` is built and locally exercised: public/private gateways authenticate with distinct TLS 1.3 client certificates, SPIFFE IDs and SHA-384 leaf fingerprints before exact forwarded authority reaches the joined BFF; direct mode remains disjoint. One pinned non-root image build matches Go/React `0.100.0`, and tag-only SBOM/provenance/Cosign release and verification contracts are built (ADR 0205). No signed image was published.
-**Immediate next slice:** `PQC-043C2B4E` — qualify exact provider and deployment operations: metadata/key rollover, provider logout and revocation, external CA/gateway/Vault/PostgreSQL outage and recovery, HA/load/upgrade behavior, protected-tag artifact verification and independently approved retained evidence
+**Immediate next slice:** `PQC-052A` — establish the versioned scanner support matrix, then `PQC-052B` ground-truth accuracy measurements and a repeatable actual-scan demonstration.
+
+**Priority decision:** `PQC-043C2B4E` is paused by user direction while scanner quality is strengthened. D4D remains the last completed engineering checkpoint. No new scanner adapter or production qualification is claimed by this planning update. See [Scanner and asset coverage plan](SCANNER_COVERAGE_PLAN.md) for additional languages, the explicit mainframe track, asset families, sensitive-store approval proposals and acceptance gates. Production configuration/source loading, live provider operations and protected-tag web publication remain open.
 
 This file is the canonical plain-language status summary. See [Project charter](PROJECT_CHARTER.md), [Current Architecture V140](CURRENT_ARCHITECTURE_V140.html), [Manual Production Recovery](MANUAL_PRODUCTION_RECOVERY.md), [Production Identity and Privileged Access](PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md), [Administration Architecture](ADMINISTRATION_ARCHITECTURE.md), [Administration UX Task Catalog](ADMIN_UX_TASK_CATALOG.md), [Local Identity Operations](LOCAL_IDENTITY_OPERATIONS.md), [Detailed Frontend Architecture](PQCSCAN_FRONTEND_ARCHITECTURE.html), [Cryptographic agility](CRYPTO_AGILITY.md), and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html). V3 through V139 remain historical snapshots.
 
@@ -210,7 +213,7 @@ Numbered `CURRENT_ARCHITECTURE_V*.html` snapshots are frozen at the user's reque
 - The evaluation enrollment projector consumed live CSI-issued public certificates, produced deterministic SHA-384 fingerprints, published explicit six-entry client overlap, removed old controller/collector/broker fingerprints, and denied role substitution without reading workload keys. This qualifies local workload renewal consumption, not authenticated production enrollment governance, revocation enforcement, or telemetry.
 - AWS/Google result-signing contracts remain cloud-free; the exact imported-App KMS/GitHub token and governed collector positive paths have opt-in live evidence but are not a complete production profile.
 - Customer-attested external imports remain partial and cannot produce aggregate GREEN.
-- Organization policy profiles remain immutable registration records; asset-specific dispatch configuration now activates one exact profile for automatic repository jobs. General multi-profile composition and signed distribution are not yet implemented.
+- Organization policy profiles remain immutable registration records; asset-specific dispatch configuration selects and binds one exact profile reference for automatic repository jobs. This does not establish execution of its uploaded requirements. General profile evaluation/activation, multi-profile composition and signed distribution remain planned.
 
 ## Production qualification still required
 
@@ -233,17 +236,19 @@ The cryptographic context gap is also explicit: findings, policy decisions, owne
 
 ## Next three development slices
 
-1. `PQC-043C2B4E`: provider rollover, logout/revocation, outage/HA/load/upgrade/recovery, protected-tag web artifact verification and retained live qualification.
-2. `PQC-043C2B4F`: controlled legacy quarantined-reference retirement and constraint closure.
-3. `PQC-049B`/`PQC-050`: complete native-browser/accessibility and matched web release/upgrade/rollback/disaster-recovery qualification.
+1. `PQC-052A`: document current per-language/library/API/parameter support and coverage limits with test references; catalogue asset coverage separately.
+2. `PQC-052B`: implement a reviewed executable corpus and measure false positives, misses, duplicates and parameter accuracy by profile.
+3. `PQC-052C`: fix measured semantic gaps and exercise actual scan results through policy, signed acceptance, PostgreSQL and the dashboard.
+
+Additional languages and mainframe exports are explicitly planned under `PQC-052H`; broader asset coverage is catalogued under `PQC-056`. Metadata-only store collectors and optional m-of-n authorization remain planned under `PQC-032`–`036`. The language order, first store adapter and approval thresholds require detailed planning. B4E resumes after an explicit priority review; B4F and browser/release qualification remain tracked and unfinished.
 
 Production-worker qualification continues as a separate evidence track and does not block cloud-free dispatcher development.
 
-`PQC-052` is a parallel P0 scanner-foundation track and must complete before PQCScan makes a comprehensive or production-qualified ecosystem claim. It does not change the immediate identity slice ordering by itself.
+`PQC-052` is the active P0 scanner-foundation track. Its measured support and qualification gates precede comprehensive ecosystem claims; narrowly scoped new adapters can begin once the common measurement foundation exists.
 
-`PQC-053` is a parallel P0 context track. Contract work may begin early, but comprehensive scan-derived graph claims depend on `PQC-052A/B`; policy, store, verified-owner and sponsored-agent facts retain their separate workstream authority. It does not change the immediate identity slice ordering by itself.
+`PQC-053` is a parallel P0 context track. Comprehensive scan-derived graph claims depend on `PQC-052A/B`; policy, store, verified-owner and sponsored-agent facts retain their separate workstream authority. It does not displace the scanner-first sequence.
 
-`PQC-055` is a parallel P0 product-identity track that must complete before renaming the GitHub repository or publishing a CipherPosture-branded production release. It does not change the immediate identity slice ordering by itself.
+`PQC-055` is a parallel P0 product-identity track that must complete before renaming the GitHub repository or publishing a CipherPosture-branded production release. It does not displace the scanner-first sequence.
 
 ## Explicitly deferred
 

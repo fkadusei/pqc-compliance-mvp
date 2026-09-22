@@ -1,5 +1,9 @@
 # PQCScan documentation
 
+Policy planning: [Cryptographic policy design](CRYPTOGRAPHIC_POLICY_DESIGN.md) and [ADR 0206](adr/0206-scanner-first-evidence-and-policy-boundaries.md) distinguish implemented registration/built-in evaluation from planned custom evaluation, authoring, governance and distribution. These documents and the scanner coverage plan are the shared design references; conversation backups are not authoritative.
+
+Current development priority: [Scanner and asset coverage plan](SCANNER_COVERAGE_PLAN.md). Scanner support/accuracy measurements and an actual-scan demonstration come next; B4E is paused. Proposed languages, mainframes and additional asset collectors are explicitly distinguished from implemented coverage.
+
 Future product identity: [CipherPosture naming and compatibility migration](CIPHERPOSTURE_NAMING_MIGRATION.md) and [ADR 0188](adr/0188-cipherposture-product-and-repository-identity.md). CipherPosture is the approved future brand, but every current PQCScan/repository/runtime/trust/schema name remains authoritative until the controlled `PQC-055` gates complete. This documentation has not yet been rebranded.
 
 Cryptographic context and future agent grounding: [Governed cryptographic knowledge graph](CRYPTOGRAPHIC_KNOWLEDGE_GRAPH.md) and [ADR 0187](adr/0187-governed-cryptographic-knowledge-graph.md). `PQC-053` is planned architecture only; current capability remains governed asset relationships and bounded one-hop views. Domain records and deterministic policy stay authoritative.
