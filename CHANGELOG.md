@@ -1,5 +1,7 @@
 # Changelog
 
+- PQC-052B2A / ADR 0209: extend the offline quality corpus to 33 cases with two pinned, BSD-3-Clause Go 1.26.6 public examples. Retain license/provenance, add source-kind labels in measurement schema 1.1.0 and preserve original outcomes. Both modes detect six expected uses; broader B2 and independent review remain open. No detector or posture change.
+
 - 2026-09-22: document risk-based local validation and align the release-validation skill. Scanner-only work uses relevant accuracy/safety/integration/platform gates; unrelated browser tests are not mandatory locally. Track change-aware CI separately; no GitHub workflow or runtime changes.
 
 - PQC-052B1 / ADR 0208: add 31 authored synthetic cases, real-engine measurement tooling, per-profile TP/FP/FN/duplicate and parameter metrics, safe JSON output, repeatability checks and separate native/non-cgo observed checkpoints. Retain Go attribution and Python alias/wrapper/fallback defects visibly. Broader corpus, independent review and quality thresholds remain PQC-052B2; no detector fix or production-accuracy claim is made.

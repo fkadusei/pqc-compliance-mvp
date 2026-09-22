@@ -1,4 +1,4 @@
-// Package scanquality measures an embedded synthetic corpus through the real
+// Package scanquality measures an embedded reviewed corpus through the real
 // repository engine. It does not execute targets or calculate product posture.
 package scanquality
 
@@ -32,18 +32,27 @@ import (
 //go:embed corpus.json
 var corpusJSON []byte
 
+// These licensed upstream examples are scanner inputs, never executable tests.
+//
+//go:embed public/go/md5.txt
+var publicMD5 string
+
+//go:embed public/go/sha1.txt
+var publicSHA1 string
+
 type Expected struct {
 	RuleID     string                     `json:"rule_id"`
 	Line       int                        `json:"line"`
 	Parameters map[string]json.RawMessage `json:"parameters"`
 }
 type Case struct {
-	ID        string     `json:"id"`
-	Profile   string     `json:"profile"`
-	Filename  string     `json:"filename"`
-	Source    string     `json:"source"`
-	Expected  []Expected `json:"expected"`
-	Rationale string     `json:"rationale"`
+	SourceKind string     `json:"source_kind,omitempty"`
+	ID         string     `json:"id"`
+	Profile    string     `json:"profile"`
+	Filename   string     `json:"filename"`
+	Source     string     `json:"source"`
+	Expected   []Expected `json:"expected"`
+	Rationale  string     `json:"rationale"`
 }
 type Corpus struct {
 	SchemaVersion string `json:"schema_version"`
@@ -79,6 +88,7 @@ type Actual struct {
 	Detector string `json:"detector"`
 }
 type CaseResult struct {
+	SourceKind   string   `json:"source_kind"`
 	ID           string   `json:"id"`
 	Profile      string   `json:"profile"`
 	Counts       Counts   `json:"counts"`
@@ -116,12 +126,23 @@ func Load() (Corpus, error) {
 	if d.Decode(new(any)) != io.EOF {
 		return Corpus{}, errors.New("quality corpus: trailing content")
 	}
+	for i := range corpus.Cases {
+		corpus.Cases[i].SourceKind = "original-synthetic"
+	}
+	for _, fixture := range []struct{ id, rule, source string }{
+		{"go-public-md5", "md5", publicMD5},
+		{"go-public-sha1", "sha1", publicSHA1},
+	} {
+		corpus.Cases = append(corpus.Cases, Case{ID: fixture.id, Profile: "go-stdlib", Filename: "example_test.go", Source: fixture.source,
+			SourceKind: "licensed-public-example", Expected: []Expected{{RuleID: fixture.rule, Line: 16}, {RuleID: fixture.rule, Line: 25}, {RuleID: fixture.rule, Line: 36}},
+			Rationale: "Go 1.26.6 upstream example: hash constructors and one-shot hash call; comments and imports are not additional uses. Source provenance and BSD-3-Clause license retained under public/go."})
+	}
 	return corpus, validateCorpus(corpus)
 }
 
 func validateCorpus(c Corpus) error {
 	invalid := errors.New("quality corpus: invalid contract")
-	if c.SchemaVersion != "1.0.0" || c.Version != "1.0.0" || c.Provenance == "" || c.ReviewStatus == "" || c.Scope == "" || len(c.Cases) == 0 || len(c.Cases) > 256 {
+	if c.SchemaVersion != "1.0.0" || c.Version != "1.1.0" || c.Provenance == "" || c.ReviewStatus == "" || c.Scope == "" || len(c.Cases) == 0 || len(c.Cases) > 256 {
 		return invalid
 	}
 	m, err := supportmatrix.Current()
@@ -134,6 +155,9 @@ func validateCorpus(c Corpus) error {
 	}
 	seen := map[string]bool{}
 	for _, tc := range c.Cases {
+		if tc.SourceKind != "original-synthetic" && tc.SourceKind != "licensed-public-example" {
+			return invalid
+		}
 		if tc.ID == "" || seen[tc.ID] || !profiles[tc.Profile] || tc.Rationale == "" || len(tc.Source) == 0 || len(tc.Source) > 65536 || tc.Expected == nil ||
 			tc.Filename == "" || tc.Filename == "." || tc.Filename == ".." || strings.ContainsAny(tc.Filename, "/\\:\x00") {
 			return invalid
@@ -186,7 +210,7 @@ func Run(ctx context.Context, toolVersion string) (Report, error) {
 	if err != nil {
 		return Report{}, err
 	}
-	report := Report{SchemaVersion: "1.0.0", CorpusVersion: c.Version, MatrixVersion: m.MatrixVersion, RulesetVersion: db.Version, ToolVersion: toolVersion,
+	report := Report{SchemaVersion: "1.1.0", CorpusVersion: c.Version, MatrixVersion: m.MatrixVersion, RulesetVersion: db.Version, ToolVersion: toolVersion,
 		GOOS: runtime.GOOS, GOARCH: runtime.GOARCH, GoVersion: runtime.Version(), Mode: parserBuildMode, Scope: c.Scope, ReviewStatus: c.ReviewStatus,
 		Profiles: []ProfileResult{}, Cases: []CaseResult{}}
 	sums := map[string]Counts{}
@@ -203,7 +227,7 @@ func Run(ctx context.Context, toolVersion string) (Report, error) {
 	}
 	for _, p := range m.Profiles {
 		count := sums[p.ID]
-		status := "synthetic-sample-only"
+		status := "sample-only"
 		if count.Cases == 0 {
 			status = "not-exercised"
 		}
@@ -217,7 +241,7 @@ func runCase(ctx context.Context, e *engine.Engine, tc Case) (CaseResult, error)
 	if err != nil {
 		return CaseResult{}, errors.New("quality runner: temporary workspace unavailable")
 	}
-	defer os.RemoveAll(root) // Only the exclusively created synthetic fixture directory.
+	defer os.RemoveAll(root) // Only the exclusively created fixture directory.
 	if err := os.WriteFile(filepath.Join(root, tc.Filename), []byte(tc.Source), 0600); err != nil {
 		return CaseResult{}, errors.New("quality runner: fixture unavailable")
 	}
@@ -234,7 +258,7 @@ func runCase(ctx context.Context, e *engine.Engine, tc Case) (CaseResult, error)
 }
 
 func score(tc Case, findings []model.Finding) CaseResult {
-	out := CaseResult{ID: tc.ID, Profile: tc.Profile, Counts: Counts{Cases: 1, Expected: len(tc.Expected), Observed: len(findings)}, Observations: []Actual{}, Mismatches: []string{}}
+	out := CaseResult{ID: tc.ID, Profile: tc.Profile, SourceKind: tc.SourceKind, Counts: Counts{Cases: 1, Expected: len(tc.Expected), Observed: len(findings)}, Observations: []Actual{}, Mismatches: []string{}}
 	used := make([]bool, len(findings))
 	seen := map[string]bool{}
 	for _, f := range findings {

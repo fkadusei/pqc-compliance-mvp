@@ -1,5 +1,13 @@
 # Validation Record
 
+## PQC-052B2A licensed public examples — 2026-09-22
+
+Uncached repository, engine and application integration suites also pass: `go test -count=1 ./internal/scanner/repository ./internal/engine ./internal/app`.
+
+The pinned Go 1.26.6 MD5/SHA-1 files and license were retrieved from commit `1ea5a71ad8ceb7b9f16b4b6f8ea4739a4327dd6e` before measurement; expected calls were authored at lines 16, 25 and 36. Both parser build modes detect all six expected uses with no additional findings/errors in these two examples. All original 31 case results compare unchanged against the prior baseline after excluding the new source-kind label. No claim of independent review or representative repository qualification is made.
+
+`make test-scanner-quality` passes uncached native/non-cgo corpus and CLI tests. Focused `go test -race ./internal/scanquality ./cmd/pqcscan-quality`, focused vet, the quality binary build, `make test-governance` and whitespace checks pass. Vet/build initially emitted a sandbox module-cache write warning; the approved rerun passed without warnings. No detector, policy, module dependency, storage, listener or browser contract changed. Browser/database/cloud tests and full platform qualification were not run for this local fixture/tooling scope; remote CI is unchanged and has not been claimed passed for this patch.
+
 ## Risk-based validation documentation — 2026-09-22
 
 The skill creator's standalone `quick_validate.py` was attempted but could not start because the local Python environment lacks `yaml`. No dependency was installed. The repository governance skill-completeness checks passed; frontmatter was unchanged and the scoped Markdown instructions were manually reviewed.

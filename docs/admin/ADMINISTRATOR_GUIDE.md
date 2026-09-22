@@ -1,5 +1,7 @@
 # PQCScan administrator guide
 
+The scanner's development quality corpus includes synthetic and licensed public examples. Source-kind labels distinguish them; neither kind proves customer-environment coverage. The new MD5/SHA-1 examples test inventory detection, not whether those uses meet your organization's policy. See [measurement limits](../SCANNER_QUALITY.md).
+
 Scanner quality currently has a 31-case synthetic measurement foundation, not approved enterprise accuracy. [Quality results](../SCANNER_QUALITY.md) expose missed/extra findings and parameter gaps. Capability labels and detector confidence are not measured probabilities; do not interpret a passing regression test as complete inventory or compliance.
 
 Cryptographic policy status: organization-admin APIs can register immutable JSON profiles, but uploading/registering one does not currently enable general custom-rule enforcement. The Auth policy UI governs provider administration, not cryptographic posture. Planned workflow: author/upload structured requirements, validate, preview, authorize and activate an immutable assignment. Named-standard results and underlying violations remain visible when organizational exceptions exist. See [policy design](../CRYPTOGRAPHIC_POLICY_DESIGN.md) for accepted behavior and open choices.

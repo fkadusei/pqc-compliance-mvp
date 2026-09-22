@@ -1,12 +1,18 @@
 # Scanner quality measurements
 
-PQC-052B1, corpus 1.0.0; 2026-09-22. This is an original synthetic test corpus with author-reviewed expectations. Independent review, licensed public repositories and production-representative qualification remain outstanding.
+PQC-052B2A, corpus 1.1.0; 2026-09-22. The corpus contains 31 original synthetic cases and two licensed, version-pinned Go public examples. Expectations remain author-reviewed. Independent review, representative whole repositories and production-representative qualification remain outstanding.
+
+## Public-example extension (B2A)
+
+The unchanged Go 1.26.6 MD5 and SHA-1 examples are pinned to commit `1ea5a71ad8ceb7b9f16b4b6f8ea4739a4327dd6e`; [provenance and license](../internal/scanquality/public/go/PROVENANCE.md) are retained. Each has three expected uses. Both native and non-cgo measurements detect all six, without false positives or collection errors in those two files. The original 31 cases have unchanged outcomes, including their defects.
+
+Report schema 1.1.0 identifies each case as `original-synthetic` or `licensed-public-example`; exercised profiles now say `sample-only`. Go totals now include 8 cases, 9 true positives, 3 false positives and no misses (precision 0.75, recall 1). The apparent improvement from the original Go precision of 0.5 comes solely from added positive samples, not a detector fix. Inspect case-level results; these ratios are not ecosystem acceptance thresholds. The table below retains the original 31-case B1 measurement for comparison.
 
 ## What runs
 
-`pqcscan-quality` accepts no target or credentials. It materializes one embedded synthetic source file at a time in an exclusively created temporary directory, invokes the real engine with repository, manifest and certificate collectors plus the default classical evaluator and a fixed evaluation time, then removes its temporary directory. Target code is never compiled, imported or executed. No external repository or provider is contacted. Output contains only case/profile identifiers, detector/rule/line facts, counts and parameter-mismatch field names; no raw source, absolute paths, finding snippets or provider material is emitted.
+`pqcscan-quality` accepts no target or credentials. It materializes one embedded source file at a time in an exclusively created temporary directory, invokes the real engine with repository, manifest and certificate collectors plus the default classical evaluator and a fixed evaluation time, then removes its temporary directory. Target code is never compiled, imported or executed. No external repository or provider is contacted. Output contains only case/profile identifiers, detector/rule/line facts, counts and parameter-mismatch field names; no raw source, absolute paths, finding snippets or provider material is emitted.
 
-The corpus has 31 cases covering eight semantic language targets, JWT calls, limited Rust/config comment negatives and two PQC identifiers. These are tiny deliberate examples, not representative ecosystem samples. General text and direct-manifest profiles are explicitly not exercised. Certificate/TLS collection is composed into the engine, but this corpus does not exercise certificate/TLS accuracy. No live behavior, approved algorithm implementation, policy correctness or compliance claim follows from an identifier match.
+The original 31 synthetic cases cover eight semantic language targets, JWT calls, limited Rust/config comment negatives and two PQC identifiers. Two public Go examples bring the current total to 33. These are small samples, not representative ecosystem samples. General text and direct-manifest profiles are explicitly not exercised. Certificate/TLS collection is composed into the engine, but this corpus does not exercise certificate/TLS accuracy. No live behavior, approved algorithm implementation, policy correctness or compliance claim follows from an identifier match.
 
 ## Run locally
 
@@ -31,7 +37,7 @@ The output identifies the OS, architecture, Go version, parser build mode, corpu
 - Precision = true positives / observations. Recall = true positives / expected findings. A zero denominator is JSON null, never an invented 100 percent.
 - Parameter accuracy = correct expected parameter values / all specified parameter checks. Missing findings and missing parameter values count against accuracy; unspecified parameters are not assessed. Detection can be correct while parameter extraction fails.
 - Collection-error and incomplete-case counts refer to the engine's current coverage model. Zero does not establish semantic completeness. No overall aggregate quality score is published; profiles remain separate.
-- Expected findings in `internal/scanquality/corpus.json` are the oracle authored from source intent. The files under `internal/scanquality/testdata/baseline-*.json` record actual outcomes, including defects. They must not be substituted for expected correctness.
+- Synthetic expectations in `internal/scanquality/corpus.json` and public-example expectations in `Load`/`public/go/PROVENANCE.md` are authored from source intent. The files under `internal/scanquality/testdata/baseline-*.json` record actual outcomes, including defects. They must not be substituted for expected correctness.
 
 ## Initial findings
 

@@ -1,5 +1,7 @@
 # PQCScan developer guide
 
+PQC-052B2A corpus 1.1.0 adds two embedded licensed Go examples. Preserve `internal/scanquality/public/go/` revision/license notices and source-kind labels; expected public call locations are authored separately from observed baselines. Do not execute fixtures or interpret six successful example detections as ecosystem qualification. See ADR 0209.
+
 Choose checks using [risk-based validation](../TESTING_STRATEGY.md). Scanner-only changes do not require unrelated dashboard/browser suites locally; shared contracts and browser-visible changes do. GitHub still runs broad CI until the tracked change-aware workflow is implemented.
 
 Use `make test-scanner-quality` for PQC-052B1 native/non-cgo measurement checkpoints and `go run ./cmd/pqcscan-quality` to inspect per-profile results. Author expected observations from source intent before running; never generate the oracle from scanner output. Review any checkpoint change, including improvements. Missing parameters count against accuracy; untested profiles and zero denominators remain explicit. See [quality definitions and defects](../SCANNER_QUALITY.md).

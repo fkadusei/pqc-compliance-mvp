@@ -1,5 +1,7 @@
 # Architecture and delivery traceability
 
+PQC-052B2A / ADR 0209 → pinned public/go source assets and license, explicit source-kind validation, measurement schema/corpus 1.1.0 → reviewed hash call locations, license/header checks, 33-case native/non-cgo checkpoints and unchanged B1 outcomes. Author-reviewed small public examples only; independent review and whole-repository qualification remain open.
+
 Risk-based local validation → TESTING_STRATEGY.md and release-validation skill → governance, diff/reference review and explicitly recorded scope/omissions. Change-aware remote CI is tracked in TODOS.md but not implemented; no runtime/qualification claim changes.
 
 PQC-052B1 / ADR 0208 → scanquality corpus/oracle, real-engine runner, minimized JSON report and native/non-cgo checkpoints → scorer denominator/duplicate/missing-parameter/wrong-source tests, invalid-corpus/cancellation/repeatability, platform reproduction and known-defect retention. See SCANNER_QUALITY.md for counts and B2 gaps. Synthetic author-reviewed only; no independent accuracy thresholds or broad ecosystem claim.

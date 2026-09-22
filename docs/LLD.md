@@ -544,6 +544,8 @@ Agent-capable operations use the same strict schema, idempotency, expected-versi
 
 ## Testing strategy
 
+ADR 0209 extends the quality runner with embedded `.txt` Go 1.26.6 public examples and retained license/provenance. Corpus/report 1.1.0 distinguishes source kinds and uses `sample-only` for exercised profiles; desired public hash-call locations are authored in the loader, independently of observed checkpoints. No input execution or network acquisition is added.
+
 Local gate selection follows [risk-based validation](TESTING_STRATEGY.md): test changed behavior and dependent contracts, with full-suite fallback for uncertain impact. Scanner-only changes do not require unrelated dashboard/browser flows. Existing remote CI remains broad until separately implemented and verified change-aware selection is available.
 
 `PQC-052` defines the planned production-quality scanner admission system. One versioned matrix must identify language, parser/fallback, library/framework/API version, extracted operation/parameters, manifest/lockfile/build/config evidence, limitations and evidence status. Ground-truth corpora test each matrix cell independently and include positive, negative, wrapper, alias, generated/vendor, malformed and ambiguous cases; aggregate success cannot hide an unqualified cell. Precision, recall, coverage, resource/cancellation and deterministic-repeatability thresholds require review before enforcement. Representative customer evidence stays in the restricted qualification system. Future languages must implement the same matrix, corpus, safe-fallback, fuzz/canary, enterprise-scale and independent-approval gates before receiving an equivalent support claim.
