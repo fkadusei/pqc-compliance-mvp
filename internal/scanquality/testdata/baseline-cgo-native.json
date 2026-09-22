@@ -1,0 +1,1002 @@
+{
+  "corpus_version": "1.0.0",
+  "matrix_version": "1.0.0",
+  "ruleset_version": "1.5.0",
+  "parser_build_mode": "cgo-native",
+  "profiles": [
+    {
+      "profile": "python-cryptography",
+      "status": "synthetic-sample-only",
+      "metrics": {
+        "cases": 6,
+        "expected": 5,
+        "observed": 4,
+        "true_positives": 4,
+        "false_positives": 0,
+        "false_negatives": 1,
+        "duplicates": 0,
+        "parameter_checks": 6,
+        "parameter_correct": 4,
+        "collection_errors": 0,
+        "incomplete_cases": 0,
+        "precision": 1,
+        "recall": 0.8,
+        "parameter_accuracy": 0.6666666666666666
+      }
+    },
+    {
+      "profile": "go-stdlib",
+      "status": "synthetic-sample-only",
+      "metrics": {
+        "cases": 6,
+        "expected": 3,
+        "observed": 6,
+        "true_positives": 3,
+        "false_positives": 3,
+        "false_negatives": 0,
+        "duplicates": 0,
+        "parameter_checks": 2,
+        "parameter_correct": 2,
+        "collection_errors": 0,
+        "incomplete_cases": 0,
+        "precision": 0.5,
+        "recall": 1,
+        "parameter_accuracy": 1
+      }
+    },
+    {
+      "profile": "java-jca",
+      "status": "synthetic-sample-only",
+      "metrics": {
+        "cases": 2,
+        "expected": 1,
+        "observed": 1,
+        "true_positives": 1,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "duplicates": 0,
+        "parameter_checks": 0,
+        "parameter_correct": 0,
+        "collection_errors": 0,
+        "incomplete_cases": 0,
+        "precision": 1,
+        "recall": 1,
+        "parameter_accuracy": null
+      }
+    },
+    {
+      "profile": "javascript-node",
+      "status": "synthetic-sample-only",
+      "metrics": {
+        "cases": 2,
+        "expected": 1,
+        "observed": 1,
+        "true_positives": 1,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "duplicates": 0,
+        "parameter_checks": 1,
+        "parameter_correct": 1,
+        "collection_errors": 0,
+        "incomplete_cases": 0,
+        "precision": 1,
+        "recall": 1,
+        "parameter_accuracy": 1
+      }
+    },
+    {
+      "profile": "typescript-node",
+      "status": "synthetic-sample-only",
+      "metrics": {
+        "cases": 2,
+        "expected": 1,
+        "observed": 1,
+        "true_positives": 1,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "duplicates": 0,
+        "parameter_checks": 1,
+        "parameter_correct": 1,
+        "collection_errors": 0,
+        "incomplete_cases": 0,
+        "precision": 1,
+        "recall": 1,
+        "parameter_accuracy": 1
+      }
+    },
+    {
+      "profile": "javascript-jwt",
+      "status": "synthetic-sample-only",
+      "metrics": {
+        "cases": 2,
+        "expected": 1,
+        "observed": 1,
+        "true_positives": 1,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "duplicates": 0,
+        "parameter_checks": 0,
+        "parameter_correct": 0,
+        "collection_errors": 0,
+        "incomplete_cases": 0,
+        "precision": 1,
+        "recall": 1,
+        "parameter_accuracy": null
+      }
+    },
+    {
+      "profile": "c-openssl",
+      "status": "synthetic-sample-only",
+      "metrics": {
+        "cases": 2,
+        "expected": 1,
+        "observed": 1,
+        "true_positives": 1,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "duplicates": 0,
+        "parameter_checks": 0,
+        "parameter_correct": 0,
+        "collection_errors": 0,
+        "incomplete_cases": 0,
+        "precision": 1,
+        "recall": 1,
+        "parameter_accuracy": null
+      }
+    },
+    {
+      "profile": "cpp-openssl",
+      "status": "synthetic-sample-only",
+      "metrics": {
+        "cases": 2,
+        "expected": 1,
+        "observed": 1,
+        "true_positives": 1,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "duplicates": 0,
+        "parameter_checks": 1,
+        "parameter_correct": 1,
+        "collection_errors": 0,
+        "incomplete_cases": 0,
+        "precision": 1,
+        "recall": 1,
+        "parameter_accuracy": 1
+      }
+    },
+    {
+      "profile": "csharp-dotnet",
+      "status": "synthetic-sample-only",
+      "metrics": {
+        "cases": 3,
+        "expected": 2,
+        "observed": 2,
+        "true_positives": 2,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "duplicates": 0,
+        "parameter_checks": 1,
+        "parameter_correct": 1,
+        "collection_errors": 0,
+        "incomplete_cases": 0,
+        "precision": 1,
+        "recall": 1,
+        "parameter_accuracy": 1
+      }
+    },
+    {
+      "profile": "rust-lexical",
+      "status": "synthetic-sample-only",
+      "metrics": {
+        "cases": 1,
+        "expected": 0,
+        "observed": 0,
+        "true_positives": 0,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "duplicates": 0,
+        "parameter_checks": 0,
+        "parameter_correct": 0,
+        "collection_errors": 0,
+        "incomplete_cases": 0,
+        "precision": null,
+        "recall": null,
+        "parameter_accuracy": null
+      }
+    },
+    {
+      "profile": "ruby-shell-config",
+      "status": "synthetic-sample-only",
+      "metrics": {
+        "cases": 1,
+        "expected": 0,
+        "observed": 0,
+        "true_positives": 0,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "duplicates": 0,
+        "parameter_checks": 0,
+        "parameter_correct": 0,
+        "collection_errors": 0,
+        "incomplete_cases": 0,
+        "precision": null,
+        "recall": null,
+        "parameter_accuracy": null
+      }
+    },
+    {
+      "profile": "generic-text",
+      "status": "not-exercised",
+      "metrics": {
+        "cases": 0,
+        "expected": 0,
+        "observed": 0,
+        "true_positives": 0,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "duplicates": 0,
+        "parameter_checks": 0,
+        "parameter_correct": 0,
+        "collection_errors": 0,
+        "incomplete_cases": 0,
+        "precision": null,
+        "recall": null,
+        "parameter_accuracy": null
+      }
+    },
+    {
+      "profile": "pqc-identifiers",
+      "status": "synthetic-sample-only",
+      "metrics": {
+        "cases": 2,
+        "expected": 2,
+        "observed": 2,
+        "true_positives": 2,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "duplicates": 0,
+        "parameter_checks": 0,
+        "parameter_correct": 0,
+        "collection_errors": 0,
+        "incomplete_cases": 0,
+        "precision": 1,
+        "recall": 1,
+        "parameter_accuracy": null
+      }
+    },
+    {
+      "profile": "direct-manifests",
+      "status": "not-exercised",
+      "metrics": {
+        "cases": 0,
+        "expected": 0,
+        "observed": 0,
+        "true_positives": 0,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "duplicates": 0,
+        "parameter_checks": 0,
+        "parameter_correct": 0,
+        "collection_errors": 0,
+        "incomplete_cases": 0,
+        "precision": null,
+        "recall": null,
+        "parameter_accuracy": null
+      }
+    }
+  ],
+  "cases": [
+    {
+      "id": "python-direct-import-alias",
+      "profile": "python-cryptography",
+      "counts": {
+        "cases": 1,
+        "expected": 1,
+        "observed": 0,
+        "true_positives": 0,
+        "false_positives": 0,
+        "false_negatives": 1,
+        "duplicates": 0,
+        "parameter_checks": 1,
+        "parameter_correct": 0,
+        "collection_errors": 0,
+        "incomplete_cases": 0
+      },
+      "observations": [],
+      "parameter_mismatches": [
+        "rsa:2:key_size_bits"
+      ]
+    },
+    {
+      "id": "python-rsa-weak-size",
+      "profile": "python-cryptography",
+      "counts": {
+        "cases": 1,
+        "expected": 1,
+        "observed": 1,
+        "true_positives": 1,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "duplicates": 0,
+        "parameter_checks": 1,
+        "parameter_correct": 1,
+        "collection_errors": 0,
+        "incomplete_cases": 0
+      },
+      "observations": [
+        {
+          "rule_id": "rsa",
+          "line": 2,
+          "detector": "python-tree-sitter-v1"
+        }
+      ],
+      "parameter_mismatches": []
+    },
+    {
+      "id": "csharp-aes-gcm",
+      "profile": "csharp-dotnet",
+      "counts": {
+        "cases": 1,
+        "expected": 1,
+        "observed": 1,
+        "true_positives": 1,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "duplicates": 0,
+        "parameter_checks": 1,
+        "parameter_correct": 1,
+        "collection_errors": 0,
+        "incomplete_cases": 0
+      },
+      "observations": [
+        {
+          "rule_id": "aes-gcm",
+          "line": 2,
+          "detector": "csharp-tree-sitter-v1"
+        }
+      ],
+      "parameter_mismatches": []
+    },
+    {
+      "id": "pqc-signature-identifier",
+      "profile": "pqc-identifiers",
+      "counts": {
+        "cases": 1,
+        "expected": 1,
+        "observed": 1,
+        "true_positives": 1,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "duplicates": 0,
+        "parameter_checks": 0,
+        "parameter_correct": 0,
+        "collection_errors": 0,
+        "incomplete_cases": 0
+      },
+      "observations": [
+        {
+          "rule_id": "ml-dsa",
+          "line": 2,
+          "detector": "cpp-tree-sitter-v1"
+        }
+      ],
+      "parameter_mismatches": []
+    },
+    {
+      "id": "python-rsa-literal",
+      "profile": "python-cryptography",
+      "counts": {
+        "cases": 1,
+        "expected": 1,
+        "observed": 1,
+        "true_positives": 1,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "duplicates": 0,
+        "parameter_checks": 2,
+        "parameter_correct": 2,
+        "collection_errors": 0,
+        "incomplete_cases": 0
+      },
+      "observations": [
+        {
+          "rule_id": "rsa",
+          "line": 2,
+          "detector": "python-tree-sitter-v1"
+        }
+      ],
+      "parameter_mismatches": []
+    },
+    {
+      "id": "python-rsa-multiline",
+      "profile": "python-cryptography",
+      "counts": {
+        "cases": 1,
+        "expected": 1,
+        "observed": 1,
+        "true_positives": 1,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "duplicates": 0,
+        "parameter_checks": 1,
+        "parameter_correct": 1,
+        "collection_errors": 0,
+        "incomplete_cases": 0
+      },
+      "observations": [
+        {
+          "rule_id": "rsa",
+          "line": 2,
+          "detector": "python-tree-sitter-v1"
+        }
+      ],
+      "parameter_mismatches": []
+    },
+    {
+      "id": "python-comments",
+      "profile": "python-cryptography",
+      "counts": {
+        "cases": 1,
+        "expected": 0,
+        "observed": 0,
+        "true_positives": 0,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "duplicates": 0,
+        "parameter_checks": 0,
+        "parameter_correct": 0,
+        "collection_errors": 0,
+        "incomplete_cases": 0
+      },
+      "observations": [],
+      "parameter_mismatches": []
+    },
+    {
+      "id": "python-wrapper-parameter",
+      "profile": "python-cryptography",
+      "counts": {
+        "cases": 1,
+        "expected": 1,
+        "observed": 1,
+        "true_positives": 1,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "duplicates": 0,
+        "parameter_checks": 1,
+        "parameter_correct": 0,
+        "collection_errors": 0,
+        "incomplete_cases": 0
+      },
+      "observations": [
+        {
+          "rule_id": "rsa",
+          "line": 3,
+          "detector": "python-tree-sitter-v1"
+        }
+      ],
+      "parameter_mismatches": [
+        "rsa:3:key_size_bits"
+      ]
+    },
+    {
+      "id": "go-rsa-literal",
+      "profile": "go-stdlib",
+      "counts": {
+        "cases": 1,
+        "expected": 1,
+        "observed": 1,
+        "true_positives": 1,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "duplicates": 0,
+        "parameter_checks": 2,
+        "parameter_correct": 2,
+        "collection_errors": 0,
+        "incomplete_cases": 0
+      },
+      "observations": [
+        {
+          "rule_id": "rsa",
+          "line": 3,
+          "detector": "go-ast-v1"
+        }
+      ],
+      "parameter_mismatches": []
+    },
+    {
+      "id": "go-comments",
+      "profile": "go-stdlib",
+      "counts": {
+        "cases": 1,
+        "expected": 0,
+        "observed": 0,
+        "true_positives": 0,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "duplicates": 0,
+        "parameter_checks": 0,
+        "parameter_correct": 0,
+        "collection_errors": 0,
+        "incomplete_cases": 0
+      },
+      "observations": [],
+      "parameter_mismatches": []
+    },
+    {
+      "id": "go-lookalike",
+      "profile": "go-stdlib",
+      "counts": {
+        "cases": 1,
+        "expected": 0,
+        "observed": 1,
+        "true_positives": 0,
+        "false_positives": 1,
+        "false_negatives": 0,
+        "duplicates": 0,
+        "parameter_checks": 0,
+        "parameter_correct": 0,
+        "collection_errors": 0,
+        "incomplete_cases": 0
+      },
+      "observations": [
+        {
+          "rule_id": "rsa",
+          "line": 3,
+          "detector": "go-ast-v1"
+        }
+      ],
+      "parameter_mismatches": []
+    },
+    {
+      "id": "go-aes-not-gcm",
+      "profile": "go-stdlib",
+      "counts": {
+        "cases": 1,
+        "expected": 0,
+        "observed": 1,
+        "true_positives": 0,
+        "false_positives": 1,
+        "false_negatives": 0,
+        "duplicates": 0,
+        "parameter_checks": 0,
+        "parameter_correct": 0,
+        "collection_errors": 0,
+        "incomplete_cases": 0
+      },
+      "observations": [
+        {
+          "rule_id": "aes-gcm",
+          "line": 3,
+          "detector": "go-ast-v1"
+        }
+      ],
+      "parameter_mismatches": []
+    },
+    {
+      "id": "go-ecc",
+      "profile": "go-stdlib",
+      "counts": {
+        "cases": 1,
+        "expected": 1,
+        "observed": 2,
+        "true_positives": 1,
+        "false_positives": 1,
+        "false_negatives": 0,
+        "duplicates": 0,
+        "parameter_checks": 0,
+        "parameter_correct": 0,
+        "collection_errors": 0,
+        "incomplete_cases": 0
+      },
+      "observations": [
+        {
+          "rule_id": "dsa",
+          "line": 3,
+          "detector": "go-ast-v1"
+        },
+        {
+          "rule_id": "ecc",
+          "line": 3,
+          "detector": "go-ast-v1"
+        }
+      ],
+      "parameter_mismatches": []
+    },
+    {
+      "id": "java-rsa",
+      "profile": "java-jca",
+      "counts": {
+        "cases": 1,
+        "expected": 1,
+        "observed": 1,
+        "true_positives": 1,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "duplicates": 0,
+        "parameter_checks": 0,
+        "parameter_correct": 0,
+        "collection_errors": 0,
+        "incomplete_cases": 0
+      },
+      "observations": [
+        {
+          "rule_id": "rsa",
+          "line": 2,
+          "detector": "java-tree-sitter-v1"
+        }
+      ],
+      "parameter_mismatches": []
+    },
+    {
+      "id": "java-documentation",
+      "profile": "java-jca",
+      "counts": {
+        "cases": 1,
+        "expected": 0,
+        "observed": 0,
+        "true_positives": 0,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "duplicates": 0,
+        "parameter_checks": 0,
+        "parameter_correct": 0,
+        "collection_errors": 0,
+        "incomplete_cases": 0
+      },
+      "observations": [],
+      "parameter_mismatches": []
+    },
+    {
+      "id": "javascript-rsa",
+      "profile": "javascript-node",
+      "counts": {
+        "cases": 1,
+        "expected": 1,
+        "observed": 1,
+        "true_positives": 1,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "duplicates": 0,
+        "parameter_checks": 1,
+        "parameter_correct": 1,
+        "collection_errors": 0,
+        "incomplete_cases": 0
+      },
+      "observations": [
+        {
+          "rule_id": "rsa",
+          "line": 2,
+          "detector": "javascript-tree-sitter-v1"
+        }
+      ],
+      "parameter_mismatches": []
+    },
+    {
+      "id": "javascript-description",
+      "profile": "javascript-node",
+      "counts": {
+        "cases": 1,
+        "expected": 0,
+        "observed": 0,
+        "true_positives": 0,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "duplicates": 0,
+        "parameter_checks": 0,
+        "parameter_correct": 0,
+        "collection_errors": 0,
+        "incomplete_cases": 0
+      },
+      "observations": [],
+      "parameter_mismatches": []
+    },
+    {
+      "id": "typescript-rsa",
+      "profile": "typescript-node",
+      "counts": {
+        "cases": 1,
+        "expected": 1,
+        "observed": 1,
+        "true_positives": 1,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "duplicates": 0,
+        "parameter_checks": 1,
+        "parameter_correct": 1,
+        "collection_errors": 0,
+        "incomplete_cases": 0
+      },
+      "observations": [
+        {
+          "rule_id": "rsa",
+          "line": 2,
+          "detector": "typescript-tree-sitter-v1"
+        }
+      ],
+      "parameter_mismatches": []
+    },
+    {
+      "id": "typescript-comment",
+      "profile": "typescript-node",
+      "counts": {
+        "cases": 1,
+        "expected": 0,
+        "observed": 0,
+        "true_positives": 0,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "duplicates": 0,
+        "parameter_checks": 0,
+        "parameter_correct": 0,
+        "collection_errors": 0,
+        "incomplete_cases": 0
+      },
+      "observations": [],
+      "parameter_mismatches": []
+    },
+    {
+      "id": "jwt-sign",
+      "profile": "javascript-jwt",
+      "counts": {
+        "cases": 1,
+        "expected": 1,
+        "observed": 1,
+        "true_positives": 1,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "duplicates": 0,
+        "parameter_checks": 0,
+        "parameter_correct": 0,
+        "collection_errors": 0,
+        "incomplete_cases": 0
+      },
+      "observations": [
+        {
+          "rule_id": "rsa",
+          "line": 2,
+          "detector": "javascript-tree-sitter-v1"
+        }
+      ],
+      "parameter_mismatches": []
+    },
+    {
+      "id": "jwt-lookalike",
+      "profile": "javascript-jwt",
+      "counts": {
+        "cases": 1,
+        "expected": 0,
+        "observed": 0,
+        "true_positives": 0,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "duplicates": 0,
+        "parameter_checks": 0,
+        "parameter_correct": 0,
+        "collection_errors": 0,
+        "incomplete_cases": 0
+      },
+      "observations": [],
+      "parameter_mismatches": []
+    },
+    {
+      "id": "c-openssl",
+      "profile": "c-openssl",
+      "counts": {
+        "cases": 1,
+        "expected": 1,
+        "observed": 1,
+        "true_positives": 1,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "duplicates": 0,
+        "parameter_checks": 0,
+        "parameter_correct": 0,
+        "collection_errors": 0,
+        "incomplete_cases": 0
+      },
+      "observations": [
+        {
+          "rule_id": "rsa",
+          "line": 2,
+          "detector": "c-tree-sitter-v1"
+        }
+      ],
+      "parameter_mismatches": []
+    },
+    {
+      "id": "c-comment",
+      "profile": "c-openssl",
+      "counts": {
+        "cases": 1,
+        "expected": 0,
+        "observed": 0,
+        "true_positives": 0,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "duplicates": 0,
+        "parameter_checks": 0,
+        "parameter_correct": 0,
+        "collection_errors": 0,
+        "incomplete_cases": 0
+      },
+      "observations": [],
+      "parameter_mismatches": []
+    },
+    {
+      "id": "cpp-aes",
+      "profile": "cpp-openssl",
+      "counts": {
+        "cases": 1,
+        "expected": 1,
+        "observed": 1,
+        "true_positives": 1,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "duplicates": 0,
+        "parameter_checks": 1,
+        "parameter_correct": 1,
+        "collection_errors": 0,
+        "incomplete_cases": 0
+      },
+      "observations": [
+        {
+          "rule_id": "aes-gcm",
+          "line": 2,
+          "detector": "cpp-tree-sitter-v1"
+        }
+      ],
+      "parameter_mismatches": []
+    },
+    {
+      "id": "cpp-comment",
+      "profile": "cpp-openssl",
+      "counts": {
+        "cases": 1,
+        "expected": 0,
+        "observed": 0,
+        "true_positives": 0,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "duplicates": 0,
+        "parameter_checks": 0,
+        "parameter_correct": 0,
+        "collection_errors": 0,
+        "incomplete_cases": 0
+      },
+      "observations": [],
+      "parameter_mismatches": []
+    },
+    {
+      "id": "csharp-rsa",
+      "profile": "csharp-dotnet",
+      "counts": {
+        "cases": 1,
+        "expected": 1,
+        "observed": 1,
+        "true_positives": 1,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "duplicates": 0,
+        "parameter_checks": 0,
+        "parameter_correct": 0,
+        "collection_errors": 0,
+        "incomplete_cases": 0
+      },
+      "observations": [
+        {
+          "rule_id": "rsa",
+          "line": 2,
+          "detector": "csharp-tree-sitter-v1"
+        }
+      ],
+      "parameter_mismatches": []
+    },
+    {
+      "id": "csharp-description",
+      "profile": "csharp-dotnet",
+      "counts": {
+        "cases": 1,
+        "expected": 0,
+        "observed": 0,
+        "true_positives": 0,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "duplicates": 0,
+        "parameter_checks": 0,
+        "parameter_correct": 0,
+        "collection_errors": 0,
+        "incomplete_cases": 0
+      },
+      "observations": [],
+      "parameter_mismatches": []
+    },
+    {
+      "id": "rust-comment",
+      "profile": "rust-lexical",
+      "counts": {
+        "cases": 1,
+        "expected": 0,
+        "observed": 0,
+        "true_positives": 0,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "duplicates": 0,
+        "parameter_checks": 0,
+        "parameter_correct": 0,
+        "collection_errors": 0,
+        "incomplete_cases": 0
+      },
+      "observations": [],
+      "parameter_mismatches": []
+    },
+    {
+      "id": "config-comment",
+      "profile": "ruby-shell-config",
+      "counts": {
+        "cases": 1,
+        "expected": 0,
+        "observed": 0,
+        "true_positives": 0,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "duplicates": 0,
+        "parameter_checks": 0,
+        "parameter_correct": 0,
+        "collection_errors": 0,
+        "incomplete_cases": 0
+      },
+      "observations": [],
+      "parameter_mismatches": []
+    },
+    {
+      "id": "pqc-identifier",
+      "profile": "pqc-identifiers",
+      "counts": {
+        "cases": 1,
+        "expected": 1,
+        "observed": 1,
+        "true_positives": 1,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "duplicates": 0,
+        "parameter_checks": 0,
+        "parameter_correct": 0,
+        "collection_errors": 0,
+        "incomplete_cases": 0
+      },
+      "observations": [
+        {
+          "rule_id": "ml-kem",
+          "line": 2,
+          "detector": "cpp-tree-sitter-v1"
+        }
+      ],
+      "parameter_mismatches": []
+    },
+    {
+      "id": "md5-use",
+      "profile": "go-stdlib",
+      "counts": {
+        "cases": 1,
+        "expected": 1,
+        "observed": 1,
+        "true_positives": 1,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "duplicates": 0,
+        "parameter_checks": 0,
+        "parameter_correct": 0,
+        "collection_errors": 0,
+        "incomplete_cases": 0
+      },
+      "observations": [
+        {
+          "rule_id": "md5",
+          "line": 3,
+          "detector": "go-ast-v1"
+        }
+      ],
+      "parameter_mismatches": []
+    }
+  ]
+}

@@ -1,5 +1,7 @@
 # PQCScan operator guide
 
+The `pqcscan-quality` executable runs only embedded synthetic snippets. It accepts no customer target, credential or provider and reports minimized measurements. Successful exit means measurement completed, not that detection is correct or production-qualified. Use the [quality guide](../SCANNER_QUALITY.md) to interpret known defects and native versus non-cgo differences.
+
 Run `pqcscan capabilities` or `pqcscan capabilities --format json` to inspect the compiled support reference. It does not inspect a target or prove which parser ran in a scan; consult finding detector provenance. Python native parsing requires cgo and a compatible C compiler at build time, with pinned module sources and no Homebrew library requirement. Non-cgo builds retain lexical fallback. Review [support limits](../SCANNER_SUPPORT_MATRIX.md) before making coverage claims.
 
 Policy operations are planned under PQC-026–031. Profile registration and dispatch selection do not establish uploaded-rule enforcement. Do not deploy a registered policy as if activation/distribution were complete. Future rollout requires authorized exact-version activation, verified bundles, compatibility, explicit offline validity/expiry behavior and retained receipts; loss of the selected policy must not silently select a baseline. See [policy design](../CRYPTOGRAPHIC_POLICY_DESIGN.md). Scanner quality is the current priority; B4E remains paused.

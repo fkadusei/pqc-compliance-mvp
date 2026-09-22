@@ -1,5 +1,13 @@
 # Validation Record
 
+## PQC-052B1 synthetic corpus measurement — 2026-09-22
+
+ADR 0208 adds 31 original synthetic cases and a no-target real-engine measurement command. Desired oracle and measured native/non-cgo checkpoints are separate. Per-profile TP/FP/FN, duplicates, all specified parameter checks, collection errors and unexercised scope are retained; zero denominators are null. The native checkpoint exposes three Go false positives, one Python direct-import miss and missing wrapper key size; non-cgo adds descriptive/lookalike false positives and multiline parameter loss. These are documented defects, not acceptable-accuracy claims.
+
+`make test-scanner-quality` passes native and non-cgo baseline/scorer/invalid-corpus/cancellation/repeatability checks, including wrong-source denial and raw-evidence omission. Isolated Linux ARM64 Go 1.26.6 with cgo, network disabled and read-only source/modules reproduces the measurements. Focused race tests for quality, CLI, repository and engine pass. `make test-local`, Windows AMD64/ARM64 cross-compilation, governance, `go vet ./...`, `go mod tidy -diff`, executable build and diff checks pass. The CLI emits only measurements for embedded synthetic targets; source code is never executed.
+
+Independent corpus review, licensed public/representative repositories, other evidence classes, release-range accuracy and approved thresholds remain PQC-052B2. Native Windows runtime evidence is pending CI. No production-provider/database migration was introduced or tested by this slice; no scanner defects were fixed here.
+
 ## PQC-052A capability matrix and portable Python — 2026-09-22
 
 ADR 0207 adds embedded capability matrix 1.0.0, generated Markdown, CLI JSON/Markdown and drift checks for source/test references, CryptoDB and recognized extensions. It describes bounded patterns and unmeasured quality; it does not change posture or demonstrate comprehensive ecosystem support.

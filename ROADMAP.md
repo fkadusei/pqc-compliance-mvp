@@ -2,6 +2,8 @@
 
 ## Active sequence — 2026-09-22
 
+PQC-052B1 now provides [31-case synthetic measurements](docs/SCANNER_QUALITY.md), distinct native/fallback checkpoints and an explicit defect queue. Next is PQC-052B2 corpus breadth/independent review/thresholds, then measured PQC-052C fixes. B remains incomplete; no production accuracy claim follows from regression stability.
+
 PQC-052A now supplies the embedded capability catalog, CLI and generated [support matrix](docs/SCANNER_SUPPORT_MATRIX.md); Python uses portable module-backed cgo parsing (ADR 0207). PQC-052B is next. Existing lower roadmap entries are historical checkpoints, not current capability claims.
 
 ADR 0206 consolidates the agreed boundaries. After scanner A/B provides trustworthy evidence, the first policy milestone is PQC-026A exact-profile execution, followed by PQC-030 preview and PQC-026B lifecycle UI/API; composition, exceptions and distribution remain PQC-027–031. See [policy design](docs/CRYPTOGRAPHIC_POLICY_DESIGN.md). This does not resume B4E or claim any new policy runtime.

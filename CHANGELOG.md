@@ -1,5 +1,7 @@
 # Changelog
 
+- PQC-052B1 / ADR 0208: add 31 authored synthetic cases, real-engine measurement tooling, per-profile TP/FP/FN/duplicate and parameter metrics, safe JSON output, repeatability checks and separate native/non-cgo observed checkpoints. Retain Go attribution and Python alias/wrapper/fallback defects visibly. Broader corpus, independent review and quality thresholds remain PQC-052B2; no detector fix or production-accuracy claim is made.
+
 - PQC-052A / ADR 0207: add a versioned embedded scanner support matrix, generated Markdown and `pqcscan capabilities` JSON/Markdown command with source/test/CryptoDB/extension drift checks. Replace Python's macOS/Homebrew linkage with pinned Go Tree-sitter/Python modules on cgo platforms, bounded single-parse traversal and explicit non-cgo fallback. Add native parser CI across Linux/macOS/Windows. No measured accuracy, new language semantics or production ecosystem qualification is claimed.
 
 - 2026-09-22: add ADR 0206 and authoritative cryptographic-policy design; synchronize HLD/LLD, threat model, audience guides and PQC-026A/B acceptance. Clarify selected profile references versus executed requirements, evidence normalization, uncertainty/conflicts, standards/exception separation, immutable re-evaluation and planned distribution. No policy runtime change.

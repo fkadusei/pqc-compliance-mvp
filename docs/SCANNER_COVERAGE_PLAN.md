@@ -6,6 +6,8 @@ Accepted planning boundaries are recorded in [ADR 0206](adr/0206-scanner-first-e
 
 ## Execution priority
 
+PQC-052B1 now adds the [31-case synthetic measurement foundation](SCANNER_QUALITY.md). Broader B2 corpus and independent review remain open before per-ecosystem accuracy claims. Prioritize the documented Go/Python/fallback defects for C; native and fallback results must remain separate.
+
 `PQC-052A` now provides the [versioned support matrix](SCANNER_SUPPORT_MATRIX.md) and capabilities command (ADR 0207). Next are `PQC-052B` measurements and evidence-driven `PQC-052C` improvements. `PQC-043C2B4E` is paused at the merged D4D checkpoint. Provider operations, production configuration/source loading, signed web publication and live qualification remain unfinished; resuming them requires an explicit priority review after the scanner demonstration milestone.
 
 The first milestone combines an honest support matrix, an executable reviewed corpus and repeatable actual-scan results. The matrix must distinguish filename recognition, lexical fallback, semantic API extraction, parameter extraction and measured ecosystem qualification. The current eight language targets do not imply comprehensive ecosystem coverage.

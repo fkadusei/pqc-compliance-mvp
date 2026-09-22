@@ -41,6 +41,8 @@ The enforced profile revision is `NIST SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.1.0
 
 ## Setup and use
 
+For development accuracy checks, run `make test-scanner-quality`. To inspect JSON measurements of the embedded synthetic corpus, run `go run ./cmd/pqcscan-quality`. See [quality definitions, known defects and limits](docs/SCANNER_QUALITY.md). This command accepts no external targets and does not claim enterprise accuracy.
+
 See the [versioned scanner support matrix](docs/SCANNER_SUPPORT_MATRIX.md) for precise detection and fallback limits. Run `pqcscan capabilities` for Markdown or `pqcscan capabilities --format json` for the same compiled catalog. It describes reviewed capabilities; it does not attest that a particular scan used a native parser or establish production ecosystem qualification.
 
 Requires Go 1.26.6+ so the scanner, browser transport, templates, ASN.1 and SAML/XML boundaries include the current security fixes.

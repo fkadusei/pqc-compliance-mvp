@@ -1,6 +1,14 @@
 .PHONY: build build-db build-api build-web build-worker build-controller build-collector build-credential-broker build-collector-broker build-enrollment-projector frontend-install install-frontend-browser build-frontend test-frontend test-frontend-browser test-frontend-browser-local test-web-composition test-web-delivery test-authentication-intent-custody test-session-token-custody test-web-material-custody test-web-custody-supervisor test-web-direct-runtime test-web-gateway-runtime test-local-web-browser local-web-start local-web-stop local-web-status test test-local test-governance test-discovery test-federated-identity test-directory-identity test-openldap-directory test-samba-directory test-platform-builds test-workload-identity test-certificate-lifecycle test-authenticated-service-traffic test-authorized-signer-recovery test-webhook-secret-custody test-signing-custody test-deployment-policy install-helm install-local-csi test-local-csi-live test-local-csi-contract install-local-cert-manager-csi test-local-cert-manager-csi-live install-local-approver-policy test-local-approver-policy-live test-local-approver-policy-denial-live test-local-vault-pki-live test-local-released-worker-pair-live test-helm-package test-kubernetes-signature-admission-live test-discovery-kubernetes-signature-admission-live test-release-policy verify-worker-image verify-worker-broker-image verify-discovery-image verify-web-image test-aws-kms-live test-aws-kms-app-live test-github-app-live test-github-collector-live test-github-worker-live test-google-cloud-kms-live test-credential-flow test-credential-revocation fuzz demo portfolio-test postgres-config postgres-up postgres-stop postgres-migrate postgres-test test-real-scan-dashboard test-production-activation-browser test-production-managed-user-browser
 
 FRONTEND_PATH ?= /opt/homebrew/opt/node@24/bin:$(PATH)
+.DEFAULT_GOAL := build
+.PHONY: test-scanner-quality scanner-quality-report
+test-scanner-quality:
+	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 ./internal/scanquality ./cmd/pqcscan-quality
+	env GOCACHE=$(CURDIR)/.cache/go-build CGO_ENABLED=0 go test -count=1 ./internal/scanquality ./cmd/pqcscan-quality
+scanner-quality-report:
+	env GOCACHE=$(CURDIR)/.cache/go-build go run ./cmd/pqcscan-quality
+
 FRONTEND_NPM = env PATH="$(FRONTEND_PATH)" npm
 build:
 	env GOCACHE=$(CURDIR)/.cache/go-build go build -o bin/pqcscan ./cmd/pqcscan

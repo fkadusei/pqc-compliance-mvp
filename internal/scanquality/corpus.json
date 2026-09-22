@@ -1,0 +1,357 @@
+{
+  "schema_version": "1.0.0",
+  "corpus_version": "1.0.0",
+  "provenance": "Original synthetic snippets authored for this project; not executed, compiled or fetched as targets. Expected findings were specified from snippet intent before measurement.",
+  "review_status": "author-reviewed; independent review pending",
+  "scope": "Rule-and-source-line detection plus selected literal parameters. Not full crypto inventory, runtime liveness, policy correctness, or per-library production qualification.",
+  "cases": [
+    {
+      "id": "python-direct-import-alias",
+      "profile": "python-cryptography",
+      "filename": "sample.py",
+      "source": "from cryptography.hazmat.primitives.asymmetric.rsa import generate_private_key as make\nkey = make(public_exponent=65537, key_size=2048)\n",
+      "expected": [{"rule_id":"rsa","line":2,"parameters":{"key_size_bits":2048}}],
+      "rationale": "Direct function import with alias is an RSA operation even without the rsa receiver token. Measures missed direct-import resolution."
+    },
+    {
+      "id": "python-rsa-weak-size",
+      "profile": "python-cryptography",
+      "filename": "sample.py",
+      "source": "from cryptography.hazmat.primitives.asymmetric import rsa\nkey = rsa.generate_private_key(public_exponent=65537, key_size=1024)\n",
+      "expected": [{"rule_id":"rsa","line":2,"parameters":{"key_size_bits":1024}}],
+      "rationale": "Weak size must be extracted accurately; this corpus measures facts rather than policy outcomes."
+    },
+    {
+      "id": "csharp-aes-gcm",
+      "profile": "csharp-dotnet",
+      "filename": "Sample.cs",
+      "source": "using System.Security.Cryptography;\nclass Sample { object F(byte[] key) { return new AesGcm(key); } }\n",
+      "expected": [{"rule_id":"aes-gcm","line":2,"parameters":{"cipher_mode":"GCM"}}],
+      "rationale": "Typed AES-GCM constructor; key size is unresolved."
+    },
+    {
+      "id": "pqc-signature-identifier",
+      "profile": "pqc-identifiers",
+      "filename": "sample.hpp",
+      "source": "inline auto f() {\n return EVP_PKEY_CTX_new_from_name(nullptr, \"ML-DSA-65\", nullptr);\n}\n",
+      "expected": [{"rule_id":"ml-dsa","line":2,"parameters":{}}],
+      "rationale": "Signature identifier is inventoried, without assuming runtime provider support or conformance."
+    },
+    {
+      "id": "python-rsa-literal",
+      "profile": "python-cryptography",
+      "filename": "sample.py",
+      "source": "from cryptography.hazmat.primitives.asymmetric import rsa\nkey = rsa.generate_private_key(public_exponent=65537, key_size=2048)\n",
+      "expected": [
+        {
+          "rule_id": "rsa",
+          "line": 2,
+          "parameters": {
+            "key_size_bits": 2048,
+            "operation": "key-generation"
+          }
+        }
+      ],
+      "rationale": "Direct key-generation call with explicit bit count."
+    },
+    {
+      "id": "python-rsa-multiline",
+      "profile": "python-cryptography",
+      "filename": "sample.py",
+      "source": "from cryptography.hazmat.primitives.asymmetric import rsa as r\nkey = r.generate_private_key(\n public_exponent=65537,\n key_size=3072,\n)\n",
+      "expected": [
+        {
+          "rule_id": "rsa",
+          "line": 2,
+          "parameters": {
+            "key_size_bits": 3072
+          }
+        }
+      ],
+      "rationale": "One call spanning multiple lines; alias and literal bit count."
+    },
+    {
+      "id": "python-comments",
+      "profile": "python-cryptography",
+      "filename": "sample.py",
+      "source": "# rsa.generate_private_key(key_size=1024)\n\"\"\"ec.generate_private_key()\"\"\"\nx = 1\n",
+      "expected": [],
+      "rationale": "Comments and standalone documentation do not execute."
+    },
+    {
+      "id": "python-wrapper-parameter",
+      "profile": "python-cryptography",
+      "filename": "sample.py",
+      "source": "from cryptography.hazmat.primitives.asymmetric import rsa\ndef make_key(bits):\n return rsa.generate_private_key(public_exponent=65537, key_size=bits)\nkey = make_key(3072)\n",
+      "expected": [
+        {
+          "rule_id": "rsa",
+          "line": 3,
+          "parameters": {
+            "key_size_bits": 3072
+          }
+        }
+      ],
+      "rationale": "Single local caller supplies 3072; measures presently missing interprocedural propagation."
+    },
+    {
+      "id": "go-rsa-literal",
+      "profile": "go-stdlib",
+      "filename": "sample.go",
+      "source": "package fixture\nimport crsa \"crypto/rsa\"\nfunc f(){ crsa.GenerateKey(reader, 2048) }\n",
+      "expected": [
+        {
+          "rule_id": "rsa",
+          "line": 3,
+          "parameters": {
+            "key_size_bits": 2048,
+            "operation": "key-generation"
+          }
+        }
+      ],
+      "rationale": "Imported standard-library RSA alias."
+    },
+    {
+      "id": "go-comments",
+      "profile": "go-stdlib",
+      "filename": "sample.go",
+      "source": "package fixture\n// rsa.GenerateKey(reader, 1024)\nfunc f(){}\n",
+      "expected": [],
+      "rationale": "Only crypto text is a comment."
+    },
+    {
+      "id": "go-lookalike",
+      "profile": "go-stdlib",
+      "filename": "sample.go",
+      "source": "package fixture\nimport rsa \"example.invalid/notcrypto\"\nfunc f(){ rsa.GenerateKey(reader, 2048) }\n",
+      "expected": [],
+      "rationale": "An unrelated package's similarly named API must not establish RSA use."
+    },
+    {
+      "id": "go-aes-not-gcm",
+      "profile": "go-stdlib",
+      "filename": "sample.go",
+      "source": "package fixture\nimport \"crypto/aes\"\nfunc f(){ aes.NewCipher(key) }\n",
+      "expected": [],
+      "rationale": "Task-specific oracle excludes GCM findings: constructing an AES block does not select GCM. Generic AES inventory is outside this initial rule vocabulary."
+    },
+    {
+      "id": "go-ecc",
+      "profile": "go-stdlib",
+      "filename": "sample.go",
+      "source": "package fixture\nimport \"crypto/ecdsa\"\nfunc f(){ ecdsa.GenerateKey(curve, reader) }\n",
+      "expected": [
+        {
+          "rule_id": "ecc",
+          "line": 3,
+          "parameters": {}
+        }
+      ],
+      "rationale": "Direct ECDSA key-generation call; curve unresolved."
+    },
+    {
+      "id": "java-rsa",
+      "profile": "java-jca",
+      "filename": "Sample.java",
+      "source": "import java.security.KeyPairGenerator;\nclass Sample { Object f() throws Exception { return KeyPairGenerator.getInstance(\"RSA\"); } }\n",
+      "expected": [
+        {
+          "rule_id": "rsa",
+          "line": 2,
+          "parameters": {}
+        }
+      ],
+      "rationale": "Direct RSA factory; no invented key size."
+    },
+    {
+      "id": "java-documentation",
+      "profile": "java-jca",
+      "filename": "Sample.java",
+      "source": "class Sample {\n String note = \"KeyPairGenerator.getInstance(\\\"RSA\\\")\";\n}\n",
+      "expected": [],
+      "rationale": "A string assigned for documentation is not a crypto operation."
+    },
+    {
+      "id": "javascript-rsa",
+      "profile": "javascript-node",
+      "filename": "sample.js",
+      "source": "import { generateKeyPairSync as pair } from \"node:crypto\";\nconst key = pair(\"rsa\", { modulusLength: 3072 });\n",
+      "expected": [
+        {
+          "rule_id": "rsa",
+          "line": 2,
+          "parameters": {
+            "key_size_bits": 3072
+          }
+        }
+      ],
+      "rationale": "Node crypto ES-module alias and modulus length."
+    },
+    {
+      "id": "javascript-description",
+      "profile": "javascript-node",
+      "filename": "sample.js",
+      "source": "console.log(\"RS256 migration documentation\");\n",
+      "expected": [],
+      "rationale": "Logging an algorithm name does not invoke cryptography."
+    },
+    {
+      "id": "typescript-rsa",
+      "profile": "typescript-node",
+      "filename": "sample.ts",
+      "source": "import { generateKeyPairSync } from \"node:crypto\";\nconst key: object = generateKeyPairSync(\"rsa\", { modulusLength: 2048 });\n",
+      "expected": [
+        {
+          "rule_id": "rsa",
+          "line": 2,
+          "parameters": {
+            "key_size_bits": 2048
+          }
+        }
+      ],
+      "rationale": "TypeScript typed variable and Node crypto call."
+    },
+    {
+      "id": "typescript-comment",
+      "profile": "typescript-node",
+      "filename": "sample.ts",
+      "source": "// generateKeyPairSync(\"rsa\", { modulusLength: 1024 });\nconst x: number = 1;\n",
+      "expected": [],
+      "rationale": "Comment-only crypto reference."
+    },
+    {
+      "id": "jwt-sign",
+      "profile": "javascript-jwt",
+      "filename": "sample.js",
+      "source": "const jwt = require(\"jsonwebtoken\");\njwt.sign(payload, key, { algorithm: \"RS256\" });\n",
+      "expected": [
+        {
+          "rule_id": "rsa",
+          "line": 2,
+          "parameters": {}
+        }
+      ],
+      "rationale": "Bound JWT signing call selects RSA signature identifier, but no key size is asserted."
+    },
+    {
+      "id": "jwt-lookalike",
+      "profile": "javascript-jwt",
+      "filename": "sample.js",
+      "source": "const mock = { sign() {} };\nmock.sign(\"RS256 documentation\");\n",
+      "expected": [],
+      "rationale": "Unbound sign method and descriptive text are not JWT signing."
+    },
+    {
+      "id": "c-openssl",
+      "profile": "c-openssl",
+      "filename": "sample.c",
+      "source": "#include <openssl/evp.h>\nEVP_PKEY_CTX *f(void) { return EVP_PKEY_CTX_new_id(EVP_PKEY_RSA, NULL); }\n",
+      "expected": [
+        {
+          "rule_id": "rsa",
+          "line": 2,
+          "parameters": {}
+        }
+      ],
+      "rationale": "OpenSSL RSA context construction."
+    },
+    {
+      "id": "c-comment",
+      "profile": "c-openssl",
+      "filename": "sample.c",
+      "source": "/* EVP_PKEY_RSA and ML-KEM are mentioned here */\nint f(void) { return 0; }\n",
+      "expected": [],
+      "rationale": "Block comment only."
+    },
+    {
+      "id": "cpp-aes",
+      "profile": "cpp-openssl",
+      "filename": "sample.cpp",
+      "source": "#include <openssl/evp.h>\nauto f() { return EVP_CIPHER_fetch(nullptr, \"AES-256-GCM\", nullptr); }\n",
+      "expected": [
+        {
+          "rule_id": "aes-gcm",
+          "line": 2,
+          "parameters": {
+            "cipher_mode": "GCM"
+          }
+        }
+      ],
+      "rationale": "OpenSSL cipher identifier explicitly selects GCM; runtime provider support is not asserted."
+    },
+    {
+      "id": "cpp-comment",
+      "profile": "cpp-openssl",
+      "filename": "sample.cpp",
+      "source": "// EVP_PKEY_RSA\nint f() { return 0; }\n",
+      "expected": [],
+      "rationale": "Line comment only."
+    },
+    {
+      "id": "csharp-rsa",
+      "profile": "csharp-dotnet",
+      "filename": "Sample.cs",
+      "source": "using System.Security.Cryptography;\nclass Sample { object F() { return RSA.Create(); } }\n",
+      "expected": [
+        {
+          "rule_id": "rsa",
+          "line": 2,
+          "parameters": {}
+        }
+      ],
+      "rationale": "RSA factory with unspecified key size."
+    },
+    {
+      "id": "csharp-description",
+      "profile": "csharp-dotnet",
+      "filename": "Sample.cs",
+      "source": "class Sample {\n string note = \"RSA.Create() migration documentation\";\n}\n",
+      "expected": [],
+      "rationale": "Description-only string."
+    },
+    {
+      "id": "rust-comment",
+      "profile": "rust-lexical",
+      "filename": "sample.rs",
+      "source": "// Kyber and RSA migration note\nfn main() {}\n",
+      "expected": [],
+      "rationale": "Tests only lexical comment filtering, not crate semantics."
+    },
+    {
+      "id": "config-comment",
+      "profile": "ruby-shell-config",
+      "filename": "openssl.cnf",
+      "source": "# ML-KEM is planned\nmode = example\n",
+      "expected": [],
+      "rationale": "Configuration comment does not configure a PQC primitive."
+    },
+    {
+      "id": "pqc-identifier",
+      "profile": "pqc-identifiers",
+      "filename": "sample.hpp",
+      "source": "inline auto f() {\n return EVP_PKEY_CTX_new_from_name(nullptr, \"ML-KEM-768\", nullptr);\n}\n",
+      "expected": [
+        {
+          "rule_id": "ml-kem",
+          "line": 2,
+          "parameters": {}
+        }
+      ],
+      "rationale": "Current identifier-level inventory only; this does not prove implementation conformance."
+    },
+    {
+      "id": "md5-use",
+      "profile": "go-stdlib",
+      "filename": "sample.go",
+      "source": "package fixture\nimport \"crypto/md5\"\nfunc f(){ md5.Sum(data) }\n",
+      "expected": [
+        {
+          "rule_id": "md5",
+          "line": 3,
+          "parameters": {}
+        }
+      ],
+      "rationale": "Direct MD5 call; no security-sensitive context is asserted."
+    }
+  ]
+}
