@@ -1,5 +1,7 @@
 # PQCScan documentation
 
+Scanner capability reference: [Support matrix](SCANNER_SUPPORT_MATRIX.md), also available from `pqcscan capabilities --format json`. It distinguishes native/lexical/declaration/identifier handling and unmeasured quality. Python native parsing no longer requires Homebrew (ADR 0207); cgo/compiler requirements and platform qualification still apply.
+
 Policy planning: [Cryptographic policy design](CRYPTOGRAPHIC_POLICY_DESIGN.md) and [ADR 0206](adr/0206-scanner-first-evidence-and-policy-boundaries.md) distinguish implemented registration/built-in evaluation from planned custom evaluation, authoring, governance and distribution. These documents and the scanner coverage plan are the shared design references; conversation backups are not authoritative.
 
 Current development priority: [Scanner and asset coverage plan](SCANNER_COVERAGE_PLAN.md). Scanner support/accuracy measurements and an actual-scan demonstration come next; B4E is paused. Proposed languages, mainframes and additional asset collectors are explicitly distinguished from implemented coverage.

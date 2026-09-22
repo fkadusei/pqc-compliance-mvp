@@ -41,15 +41,11 @@ The enforced profile revision is `NIST SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.1.0
 
 ## Setup and use
 
+See the [versioned scanner support matrix](docs/SCANNER_SUPPORT_MATRIX.md) for precise detection and fallback limits. Run `pqcscan capabilities` for Markdown or `pqcscan capabilities --format json` for the same compiled catalog. It describes reviewed capabilities; it does not attest that a particular scan used a native parser or establish production ecosystem qualification.
+
 Requires Go 1.26.6+ so the scanner, browser transport, templates, ASN.1 and SAML/XML boundaries include the current security fixes.
 
-For Tree-sitter-backed Python analysis on Apple Silicon macOS:
-
-```sh
-brew install tree-sitter tree-sitter-cli tree-sitter-python
-```
-
-The current cgo adapter links the Homebrew libraries under `/opt/homebrew/opt`. Builds without cgo or on other operating systems compile with the `python-lexical-v1` fallback.
+Python Tree-sitter analysis uses pinned Go-module grammar/runtime sources on cgo-enabled platforms, with a compatible C compiler. No Homebrew grammar or absolute library path is required. Non-cgo builds use the explicit `python-lexical-v1` fallback; native Windows execution still requires platform qualification.
 
 Java, JavaScript/JSX, TypeScript/TSX, C, C++, and C# grammars are pinned Go module dependencies and compile with the official Go Tree-sitter binding when cgo is enabled. They do not require separate Homebrew grammar packages. `CGO_ENABLED=0` builds remain supported and use the portable lexical-semantic adapters for these languages.
 

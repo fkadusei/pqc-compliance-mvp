@@ -19,6 +19,7 @@ import (
 	"github.com/example/pqcscan/internal/report"
 	"github.com/example/pqcscan/internal/scanner"
 	storage "github.com/example/pqcscan/internal/storage/sqlite"
+	"github.com/example/pqcscan/internal/supportmatrix"
 )
 
 const Version = "0.100.0"
@@ -31,6 +32,18 @@ func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 	if args[0] == "version" {
 		fmt.Fprintln(out, Version)
 		return nil
+	}
+	if args[0] == "capabilities" {
+		flags := flag.NewFlagSet("capabilities", flag.ContinueOnError)
+		flags.SetOutput(errOut)
+		format := flags.String("format", "markdown", "markdown or json")
+		if err := flags.Parse(args[1:]); err != nil {
+			return err
+		}
+		if flags.NArg() != 0 {
+			return errors.New("usage: pqcscan capabilities [--format markdown|json]")
+		}
+		return supportmatrix.Write(out, *format)
 	}
 	if args[0] == "tls" {
 		return runTLS(ctx, args[1:], out, errOut)
@@ -395,5 +408,6 @@ func validateOwner(name, email string, required bool) error {
 }
 
 func usage(w io.Writer) {
+	fmt.Fprintln(w, "Capability reference: pqcscan capabilities [--format markdown|json]")
 	fmt.Fprintln(w, "pqcscan - deterministic post-quantum readiness inventory\n\nUsage:\n  pqcscan scan [--output DIR] [--overwrite] [--database FILE] [asset options] <path>\n  pqcscan tls --endpoint host:port --allow-host host --platform PLATFORM --owner-name NAME --owner-email EMAIL [--database FILE] [--overwrite] [options]\n  pqcscan history list --database FILE [--asset-id ID] [--limit N]\n  pqcscan history show --database FILE --scan-id ID\n  pqcscan history compare --database FILE --baseline SCAN_ID --current SCAN_ID\n  pqcscan history prune --database FILE [--keep N] [--older-than DURATION]\n  pqcscan version")
 }

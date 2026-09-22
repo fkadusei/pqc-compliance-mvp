@@ -2,6 +2,8 @@
 
 ## Active sequence — 2026-09-22
 
+PQC-052A now supplies the embedded capability catalog, CLI and generated [support matrix](docs/SCANNER_SUPPORT_MATRIX.md); Python uses portable module-backed cgo parsing (ADR 0207). PQC-052B is next. Existing lower roadmap entries are historical checkpoints, not current capability claims.
+
 ADR 0206 consolidates the agreed boundaries. After scanner A/B provides trustworthy evidence, the first policy milestone is PQC-026A exact-profile execution, followed by PQC-030 preview and PQC-026B lifecycle UI/API; composition, exceptions and distribution remain PQC-027–031. See [policy design](docs/CRYPTOGRAPHIC_POLICY_DESIGN.md). This does not resume B4E or claim any new policy runtime.
 
 Scanner-first priority: `PQC-052A` support matrix → `PQC-052B` measured ground-truth corpus → `PQC-052C` targeted fixes and actual scan-to-dashboard demonstration. `PQC-043C2B4E` is paused; its implementation and production-qualification gaps remain open. This sequence supersedes the historical next/current statements below. See [Scanner and asset coverage plan](docs/SCANNER_COVERAGE_PLAN.md) for proposed language expansion, early mainframe exports, asset inventory (`PQC-056`), metadata-only store approval proposals and qualification boundaries. This update changes planning only.

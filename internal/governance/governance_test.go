@@ -462,8 +462,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-043C2B4D4D` is built and locally exercised",
-		"**Immediate next slice:** `PQC-052A` — establish the versioned scanner support matrix",
+		"**Current development edge:** `PQC-052A`",
+		"**Immediate next slice:** `PQC-052B`",
 		"`PQC-052` is now a P0 foundation",
 		"`PQC-053` is a parallel P0 context track",
 		"**Future naming decision:** ADR 0188 approves **CipherPosture**",
@@ -1831,8 +1831,8 @@ func TestFederatedIdentityProofGovernance(t *testing.T) {
 		"./internal/identityprovider/oidc", "./internal/identityprovider/samlbroker", "./internal/providermanagement",
 		"FuzzInspectSAMLXML")
 	workflow := readFile(t, root, ".github/workflows/ci.yml")
-	if count := strings.Count(workflow, `go-version: "1.26.6"`); count != 2 {
-		t.Errorf("CI must provision Go 1.26.6 for test and scheduled fuzz jobs; found %d pins", count)
+	if count := strings.Count(workflow, `go-version: "1.26.6"`); count != 3 {
+		t.Errorf("CI must provision Go 1.26.6 for test, native Python and scheduled fuzz jobs; found %d pins", count)
 	}
 	requireText(t, "scheduled SAML fuzz gate", workflow,
 		"go test ./internal/identityprovider/samlbroker -run '^$' -fuzz FuzzInspectSAMLXML -fuzztime 30s")

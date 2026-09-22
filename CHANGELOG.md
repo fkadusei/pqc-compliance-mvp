@@ -1,5 +1,7 @@
 # Changelog
 
+- PQC-052A / ADR 0207: add a versioned embedded scanner support matrix, generated Markdown and `pqcscan capabilities` JSON/Markdown command with source/test/CryptoDB/extension drift checks. Replace Python's macOS/Homebrew linkage with pinned Go Tree-sitter/Python modules on cgo platforms, bounded single-parse traversal and explicit non-cgo fallback. Add native parser CI across Linux/macOS/Windows. No measured accuracy, new language semantics or production ecosystem qualification is claimed.
+
 - 2026-09-22: add ADR 0206 and authoritative cryptographic-policy design; synchronize HLD/LLD, threat model, audience guides and PQC-026A/B acceptance. Clarify selected profile references versus executed requirements, evidence normalization, uncertainty/conflicts, standards/exception separation, immutable re-evaluation and planned distribution. No policy runtime change.
 
 - 2026-09-22: synchronize scanner-first priorities: pause B4E, set PQC-052A/B/C next, catalogue proposed language/mainframe expansion and asset families under PQC-056, and retain metadata-only store/m-of-n requirements in existing collector tracks. Add `docs/SCANNER_COVERAGE_PLAN.md`. Planning only; no runtime, new scan coverage or production qualification change.

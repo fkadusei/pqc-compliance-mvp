@@ -1,8 +1,5 @@
-//go:build !cgo || !darwin
+//go:build !cgo
 
 package detector
 
-func sanitizePython(source []byte) ([]byte, bool) { return nil, false }
-func extractPythonCallFacts(source, sanitized []byte, aliases map[string]string) map[int][]string {
-	return nil
-}
+func newNativePythonAnalyzer(source []byte) (Analyzer, bool) { return nil, false }
