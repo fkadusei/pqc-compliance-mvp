@@ -463,7 +463,7 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
 		"**Current development edge:** `PQC-043C2B4D4D` is built and locally exercised",
-		"**Immediate next slice:** `PQC-043C2B4E` — qualify exact provider and deployment operations",
+		"**Immediate next slice:** `PQC-052A` — establish the versioned scanner support matrix",
 		"`PQC-052` is now a P0 foundation",
 		"`PQC-053` is a parallel P0 context track",
 		"**Future naming decision:** ADR 0188 approves **CipherPosture**",

@@ -1,7 +1,12 @@
 # Initial backlog
 
+Current priority: scanner quality under `PQC-052A/B/C`; B4E is paused. See [Scanner and asset coverage plan](docs/SCANNER_COVERAGE_PLAN.md) for the proposed language/mainframe list, collector scope and metadata-only approval requirements. These are planned, not implemented support claims.
+
 | ID | Priority | Work item | Acceptance signal |
 |---|---:|---|---|
+| PQC-026A | P1 | Execute exact customer policy profiles | Separate evidence normalization; bind actual evaluated content/version, evaluator, evidence/context and time; deny unsupported substitution; explicit applicability/unknown/error semantics; two-policy demonstration per ADR 0206. |
+| PQC-026B | P1 | Shared policy authoring and lifecycle UI/API | Strict JSON/UI authoring, validation, preview, current-authority activation/assignment, retirement and deliberate rollback; immutable revisions, version/idempotency checks and atomic audit. See docs/CRYPTOGRAPHIC_POLICY_DESIGN.md for PQC-027–031 acceptance details. |
+| PQC-056 | P1 | Asset coverage matrix and collector admission | Record binaries, containers, databases, storage/backups, appliances, gateways/meshes, signing, PKI/identity, messaging, endpoints/devices, mainframes, partner/SaaS and archives; distinguish current partial support from proposed adapters, allowed metadata/permissions, provenance, consumer/verifier links, resource limits and qualification. Include standby/DR and infrequent workloads; reuse PQC-032–040 for stores and exports. |
 | PQC-001 | P0 | Extend schema validation into recurring CI artifacts | Every generated fixture/portfolio report validates and schema drift fails CI |
 | PQC-002 | P0 | Harden private-key pre-reader | Fuzz/canary tests prove bodies never enter result evidence |
 | PQC-003 | P0 | Add AST/Tree-sitter semantic adapters (complete through C/C++ and C# in v0.20) | Calls resolve with file/line, reviewed aliases/constants, explicit confidence, and portable fallback |

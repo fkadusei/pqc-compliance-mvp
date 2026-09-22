@@ -1,5 +1,13 @@
 # Roadmap
 
+## Active sequence — 2026-09-22
+
+ADR 0206 consolidates the agreed boundaries. After scanner A/B provides trustworthy evidence, the first policy milestone is PQC-026A exact-profile execution, followed by PQC-030 preview and PQC-026B lifecycle UI/API; composition, exceptions and distribution remain PQC-027–031. See [policy design](docs/CRYPTOGRAPHIC_POLICY_DESIGN.md). This does not resume B4E or claim any new policy runtime.
+
+Scanner-first priority: `PQC-052A` support matrix → `PQC-052B` measured ground-truth corpus → `PQC-052C` targeted fixes and actual scan-to-dashboard demonstration. `PQC-043C2B4E` is paused; its implementation and production-qualification gaps remain open. This sequence supersedes the historical next/current statements below. See [Scanner and asset coverage plan](docs/SCANNER_COVERAGE_PLAN.md) for proposed language expansion, early mainframe exports, asset inventory (`PQC-056`), metadata-only store approval proposals and qualification boundaries. This update changes planning only.
+
+## Platform checkpoint and historical roadmap
+
 `PQC-043C2B4A-C5` provide runtime admission/status, source separation, guarded provider policy/test/operations and browser evidence. D1-D3 add separated direct-TLS listeners plus scoped intent/session custody; D4A adds concrete Vault Transit/KV material protection; D4B supervises readiness; D4C locally qualifies the joined direct runtime with real TLS/PostgreSQL and synthetic external providers. D4D now adds plane-disjoint mTLS gateway authority and a matched non-root Go-BFF/React image release contract with SBOM/provenance/Cosign verification. Next: B4E executes live provider/deployment qualification. No protected-tag signed web artifact, live gateway/Vault/IdP profile or production provider is qualified.
 
 PQC-043C2C now has the directory contract, OpenLDAP adapter, candidate administration/test and provider-routed LDAP login/session foundations for separate user/private-admin planes. ADR 0186 removes NTLM/MD4 from the simple-bind-only internal wire subset; ADR 0189 locally qualifies exact binary GUID/SID, account-state and bounded direct/nested `tokenGroups` behavior against a pinned Samba AD-compatible fixture. AD login remains disabled because simple bind supplies no channel-binding evidence. Next are B4 production sources/listeners/status for currently built providers; Windows Server AD DS and approved customer directories remain separate qualification.
