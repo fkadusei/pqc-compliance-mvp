@@ -462,7 +462,7 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-052B2A`",
+		"**Current development edge:** `PQC-052B2B`",
 		"**Immediate next slice:** `PQC-052B2`",
 		"`PQC-052` is now a P0 foundation",
 		"`PQC-053` is a parallel P0 context track",

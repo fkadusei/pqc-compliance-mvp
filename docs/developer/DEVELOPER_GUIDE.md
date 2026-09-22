@@ -1,5 +1,7 @@
 # PQCScan developer guide
 
+PQC-052B2B adds six `internal/scanquality/manifests.json` cases and separate declaration metrics in report/corpus 1.2.0. Exact record agreement is not library-name detection or algorithm use. Preserve the two draft metadata disagreements until reviewed, empty-denominator nulls and incomplete source coverage; see [measurement definitions](../SCANNER_QUALITY.md) and ADR 0210.
+
 PQC-052B2A corpus 1.1.0 adds two embedded licensed Go examples. Preserve `internal/scanquality/public/go/` revision/license notices and source-kind labels; expected public call locations are authored separately from observed baselines. Do not execute fixtures or interpret six successful example detections as ecosystem qualification. See ADR 0209.
 
 Choose checks using [risk-based validation](../TESTING_STRATEGY.md). Scanner-only changes do not require unrelated dashboard/browser suites locally; shared contracts and browser-visible changes do. GitHub still runs broad CI until the tracked change-aware workflow is implemented.

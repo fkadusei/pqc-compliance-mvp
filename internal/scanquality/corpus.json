@@ -1,9 +1,9 @@
 {
   "schema_version": "1.0.0",
-  "corpus_version": "1.1.0",
-  "provenance": "31 original synthetic snippets plus two embedded BSD-3-Clause Go 1.26.6 public examples. See public/go/PROVENANCE.md. Targets are never executed or compiled. Expectations are authored before measurement.",
+  "corpus_version": "1.2.0",
+  "provenance": "31 original synthetic source snippets, six original manifest cases and two embedded BSD-3-Clause Go 1.26.6 public examples. See public/go/PROVENANCE.md. Targets are never executed or compiled. Expectations are authored before measurement.",
   "review_status": "author-reviewed; independent review pending",
-  "scope": "Rule-and-source-line detection plus selected literal parameters. Not full crypto inventory, runtime liveness, policy correctness, or per-library production qualification.",
+  "scope": "Rule-and-source-line detection plus selected literal parameters; separately measured exact direct-dependency declarations. Not full crypto inventory, runtime liveness, policy correctness, or per-library production qualification.",
   "cases": [
     {
       "id": "python-direct-import-alias",

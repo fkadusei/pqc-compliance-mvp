@@ -1,5 +1,7 @@
 # PQCScan administrator guide
 
+Dependency manifests show declared libraries and version constraints, not proof that an algorithm is used or that a particular version is installed. B2B measures these declarations separately. A manifest-only inventory remains insufficient for complete source coverage; do not interpret successful dependency detection as GREEN or compliant. See [measurement limits](../SCANNER_QUALITY.md).
+
 The scanner's development quality corpus includes synthetic and licensed public examples. Source-kind labels distinguish them; neither kind proves customer-environment coverage. The new MD5/SHA-1 examples test inventory detection, not whether those uses meet your organization's policy. See [measurement limits](../SCANNER_QUALITY.md).
 
 Scanner quality currently has a 31-case synthetic measurement foundation, not approved enterprise accuracy. [Quality results](../SCANNER_QUALITY.md) expose missed/extra findings and parameter gaps. Capability labels and detector confidence are not measured probabilities; do not interpret a passing regression test as complete inventory or compliance.

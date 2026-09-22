@@ -1,5 +1,15 @@
 # Scanner quality measurements
 
+## Current checkpoint: PQC-052B2B
+
+Corpus/report **1.2.0** contains **39 cases**: the previous 33 plus six original manifest cases. [ADR 0210](adr/0210-manifest-quality-measurements.md) defines separate declaration scoring. The earlier B1/B2A figures below are historical checkpoints, not current totals.
+
+Both build modes find five expected dependency names and reject the two lookalike/comment negatives. Only three of five records exactly match the draft version/scope expectations: Python preserves `==45.0.0` versus `45.0.0`; Maven returns normalized `runtime` versus draft `compile`. These differences await semantic/independent review; do not call them two missing libraries. No scanner behavior was changed, and all earlier 33 results remain unchanged.
+
+`declarations` metrics are separate from rule findings: exact name/version/ecosystem/scope/path/type matching, one-use observations and no inferred algorithm list. An unmatched record contributes one false-positive record; an unmatched expectation contributes one false-negative record. Ratios therefore measure exact-record agreement, not library-name detection. No declaration expectations means the section is absent, not an invented perfect score; explicit zero-example denominators are null.
+
+These six manifest-only scans have zero collection errors but incomplete source coverage. They contain declarations, not analyzed application source; the engine's existing fail-closed coverage logic is preserved. This slice does not establish dependency resolution, installed versions, transitive reachability, active algorithm use, policy compliance or production qualification.
+
 PQC-052B2A, corpus 1.1.0; 2026-09-22. The corpus contains 31 original synthetic cases and two licensed, version-pinned Go public examples. Expectations remain author-reviewed. Independent review, representative whole repositories and production-representative qualification remain outstanding.
 
 ## Public-example extension (B2A)

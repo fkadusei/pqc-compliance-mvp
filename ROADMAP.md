@@ -2,6 +2,8 @@
 
 ## Active sequence — 2026-09-22
 
+PQC-052B2B adds six manifest cases and separate declaration scoring (39 total). Next B2 work must adjudicate metadata semantics, broaden repositories/certificates/TLS and obtain independent review before approving thresholds. Existing detection fixes remain PQC-052C.
+
 PQC-052B2A adds the first two licensed version-pinned public examples (33 cases total), with source-kind labels and retained license/provenance. B2 remains open for representative repositories, evidence breadth, independent review and acceptance thresholds. Existing detection defects are unchanged.
 
 PQC-052B1 now provides [31-case synthetic measurements](docs/SCANNER_QUALITY.md), distinct native/fallback checkpoints and an explicit defect queue. Next is PQC-052B2 corpus breadth/independent review/thresholds, then measured PQC-052C fixes. B remains incomplete; no production accuracy claim follows from regression stability.

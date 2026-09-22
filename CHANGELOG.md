@@ -1,5 +1,7 @@
 # Changelog
 
+- PQC-052B2B / ADR 0210: add six manifest oracles and separate minimized exact-declaration metrics in quality schema/corpus 1.2.0 (39 cases). Preserve incomplete source coverage, earlier outcomes and two metadata representation questions. No dependency installation/resolution, detector fix, posture or production schema change.
+
 - PQC-052B2A / ADR 0209: extend the offline quality corpus to 33 cases with two pinned, BSD-3-Clause Go 1.26.6 public examples. Retain license/provenance, add source-kind labels in measurement schema 1.1.0 and preserve original outcomes. Both modes detect six expected uses; broader B2 and independent review remain open. No detector or posture change.
 
 - 2026-09-22: document risk-based local validation and align the release-validation skill. Scanner-only work uses relevant accuracy/safety/integration/platform gates; unrelated browser tests are not mandatory locally. Track change-aware CI separately; no GitHub workflow or runtime changes.

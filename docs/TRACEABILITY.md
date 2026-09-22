@@ -1,5 +1,7 @@
 # Architecture and delivery traceability
 
+PQC-052B2B / ADR 0210 → manifests.json, separate declaration matcher/metrics and native/non-cgo checkpoints → exact field/path/type/algorithm/duplicate/missing/null-denominator/aggregation tests, real-engine six-case measurement and retained incomplete source coverage. Independent oracle semantics/review and representative qualification remain open.
+
 PQC-052B2A / ADR 0209 → pinned public/go source assets and license, explicit source-kind validation, measurement schema/corpus 1.1.0 → reviewed hash call locations, license/header checks, 33-case native/non-cgo checkpoints and unchanged B1 outcomes. Author-reviewed small public examples only; independent review and whole-repository qualification remain open.
 
 Risk-based local validation → TESTING_STRATEGY.md and release-validation skill → governance, diff/reference review and explicitly recorded scope/omissions. Change-aware remote CI is tracked in TODOS.md but not implemented; no runtime/qualification claim changes.

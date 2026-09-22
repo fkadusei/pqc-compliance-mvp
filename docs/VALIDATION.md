@@ -1,5 +1,11 @@
 # Validation Record
 
+## PQC-052B2B declaration measurements — 2026-09-22
+
+`make test-scanner-quality` passes uncached native/non-cgo checkpoints for 39 cases. The prior 33 case results compare unchanged. Six new manifest cases return five library declarations and no active findings or collection errors; exact-record agreement is 3/5 because draft Python version and Maven scope expectations differ from existing normalization. These are retained oracle/representation review items, not two proven library-detection defects. All six cases retain incomplete source coverage; no source files were analyzed.
+
+Focused uncached race tests pass for quality tooling, CLI, manifest collector, engine and application. Focused vet, quality binary build, governance/crypto-agility and whitespace checks pass. Tests cover all declaration match fields, wrong path/type, invented algorithm facts, duplicate/missing observations, aggregation, null denominators and invalid oracle contracts. No raw component metadata is added to quality output. Browser/database/cloud/full-platform suites were not run: this changes development measurement tooling and fixtures, not runtime collectors, dependencies, product schemas, persistence or browser behavior. Remote CI has not been run for this patch; independent review and production qualification remain open.
+
 ## PQC-052B2A licensed public examples — 2026-09-22
 
 Uncached repository, engine and application integration suites also pass: `go test -count=1 ./internal/scanner/repository ./internal/engine ./internal/app`.

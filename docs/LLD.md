@@ -544,6 +544,8 @@ Agent-capable operations use the same strict schema, idempotency, expected-versi
 
 ## Testing strategy
 
+ADR 0210 adds `manifests.json` and optional declaration metrics in quality schema 1.2.0. Exact name/version/ecosystem/scope/path/type and empty inferred-algorithm matching uses each observation once; unmatched records and expectations have separate counts/null denominators. Only counts enter the report. Source-finding metrics remain separate, and manifest-only cases must remain source-incomplete.
+
 ADR 0209 extends the quality runner with embedded `.txt` Go 1.26.6 public examples and retained license/provenance. Corpus/report 1.1.0 distinguishes source kinds and uses `sample-only` for exercised profiles; desired public hash-call locations are authored in the loader, independently of observed checkpoints. No input execution or network acquisition is added.
 
 Local gate selection follows [risk-based validation](TESTING_STRATEGY.md): test changed behavior and dependent contracts, with full-suite fallback for uncertain impact. Scanner-only changes do not require unrelated dashboard/browser flows. Existing remote CI remains broad until separately implemented and verified change-aware selection is available.

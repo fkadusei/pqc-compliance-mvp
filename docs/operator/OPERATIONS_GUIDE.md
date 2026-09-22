@@ -1,6 +1,6 @@
 # PQCScan operator guide
 
-The offline quality command now measures 33 cases, including two pinned public Go examples. It needs no provider, database or network. Retain the bundled `internal/scanquality/public/go/LICENSE` when redistributing this development tool; its targets are read, never executed. Results remain sample-only and are not release acceptance. See [scanner measurements](../SCANNER_QUALITY.md).
+The offline quality command now measures 39 cases, including two pinned public Go examples and six original manifest cases. It needs no provider, database or network and never installs dependencies. Declaration metrics remain separate from source findings; manifest-only coverage stays incomplete. Retain the bundled `internal/scanquality/public/go/LICENSE` when redistributing this development tool; its targets are read, never executed. Results remain sample-only and are not release acceptance. See [scanner measurements](../SCANNER_QUALITY.md).
 
 The `pqcscan-quality` executable runs only embedded synthetic snippets. It accepts no customer target, credential or provider and reports minimized measurements. Successful exit means measurement completed, not that detection is correct or production-qualified. Use the [quality guide](../SCANNER_QUALITY.md) to interpret known defects and native versus non-cgo differences.
 
