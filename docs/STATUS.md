@@ -6,7 +6,7 @@
 
 **Validation policy:** [Risk-based validation](TESTING_STRATEGY.md) scopes local checks to affected behavior and consumers. Change-aware GitHub CI remains planned; current remote checks are unchanged. Scanner-first priority remains; the immediate slice is recorded below.
 
-**Python portability evidence:** PR #183 run 35694194802 passed the earlier native cgo parser tests on macOS, Linux and Windows. This is the portability baseline, not qualification of the new v2 direct-import behavior; fresh Linux/Windows v2 execution and full ecosystem qualification remain open. See VALIDATION.md for exact scope.
+**Python portability evidence:** PR #184 run 35743154594 passed native Python v3 parser checks on macOS, Linux and Windows, plus main/browser CI. This is parser-test evidence, not full native-runtime or enterprise qualification. D1 lockfile evidence is currently locally tested. See VALIDATION.md for exact scope.
 
 **Future naming decision:** ADR 0188 approves **CipherPosture** as the future brand, **Enterprise Cryptographic Posture Management** as the category, `cipherposture-platform` as the target repository and `cipherposture` as the target CLI. This is planned `PQC-055` migration only. Current PQCScan, `pqc-compliance-mvp` and all runtime/trust/schema identifiers remain authoritative.
 
@@ -14,8 +14,8 @@
 **Source version:** `0.100.0`
 **Policy capability clarification:** built-in Go PQC/classical evaluation and strict organization-profile registration/read are implemented. Dispatch binds a selected profile reference after date/compatibility checks; this is not proof of general uploaded-rule execution. Cryptographic policy authoring/activation, exact-profile evaluation, composition, exceptions, preview/re-evaluation and signed distribution remain planned under PQC-026A/B and PQC-027–031. Authentication provider-change policies are a separate capability. [ADR 0206](adr/0206-scanner-first-evidence-and-policy-boundaries.md) and [policy design](CRYPTOGRAPHIC_POLICY_DESIGN.md) capture the accepted boundaries and open choices.
 **Implementation baseline:** deterministic scanning/policy, enforced cryptographic-use inventory and source gate, authenticated discovery lifecycle, governed webhook-secret activation/revocation plus concrete Vault KV v2 custody, imported-key AWS KMS GitHub App signer contract, signed image admission, exact enrollment projection, normal mTLS traffic, live CSI renewal, locally qualified API/broker client-certificate revocation, API/PostgreSQL outage recovery, collector-broker process recovery, two-replica rolling identity replacement, and authorized evaluation signer recovery
-**Current development edge:** `PQC-052C3` locally exercised the real scanner → hybrid acceptance → PostgreSQL → API/BFF → React fixture chain. Five files/five RSA findings produced PQC RED and classical/standards GRAY, with 2048/3072-bit parameters rendered from the captured response. See [acceptance checkpoint](SCANNER_ACCEPTANCE_CHECKPOINT.md) for evaluation identities, placeholder job references and component-rendering limits. Publication/review is tracked in the branch PR; this is not production or live-browser qualification.
-**Immediate next slice:** `PQC-052D` — after the scanner checkpoint's PR/CI review, begin bounded dependency/build/configuration evidence. B2 independent qualification, broader dataflow and production infrastructure evidence remain open.
+**Current development edge:** `PQC-052D1` adds bounded npm package-lock v2/v3 recorded-version CBOM inventory (ADR 0216), separate from direct declarations and algorithm use. URLs/scripts/integrity are omitted; unsupported/ambiguous files lower coverage. Multiple versions remain visible. This is local bounded evidence, not installed-state, graph, manifest-reconciliation or production qualification. C3 merged as PR #184 / `0693e26` after required CI passed.
+**Immediate next slice:** `PQC-052D2` — harden direct npm manifest projection and reconcile requested versus recorded versions with explicit unresolved/conflict handling; add reviewed source/instance provenance. Broader D formats/build/config evidence, B2 qualification and wider dataflow remain open.
 
 **Priority decision:** `PQC-043C2B4E` remains paused. See [support matrix](SCANNER_SUPPORT_MATRIX.md) for implemented patterns and [coverage plan](SCANNER_COVERAGE_PLAN.md) for planned languages/mainframes/assets. Production configuration/source loading, live provider operations and protected-tag web publication remain open. The matrix does not change runtime coverage/posture semantics or establish accuracy measurements.
 
@@ -242,7 +242,7 @@ The cryptographic context gap is also explicit: findings, policy decisions, owne
 
 ## Next three development slices
 
-1. `PQC-052D`: bounded dependency/build/configuration evidence after the C3 delivery checkpoint; broader B2 qualification remains open.
+1. `PQC-052D2`: safe manifest/lockfile reconciliation and provenance; broader D/B2 qualification remains open.
 2. `PQC-052C`: fix measured semantic gaps and exercise actual scan results through policy, signed acceptance, PostgreSQL and the dashboard.
 3. `PQC-052D/E/F`: deepen dependency/configuration evidence and qualify scale, coverage failure, parser resilience and platform behavior; prioritize by corpus findings.
 

@@ -1,5 +1,9 @@
 # PQCScan operator guide
 
+D1 scans directories containing supported npm package-lock v2/v3 files without contacting registries or installing packages. Unsupported links/workspaces/versions fail coverage; this signals a collector limitation, not necessarily vulnerable software. Lock records are claims, not installed or verified artifacts. [Local checks](../LOCKFILE_EVIDENCE.md) cover previous-slice verification and the synthetic D1 HTML report.
+
+Recognized direct dependencies with opaque URL/path/alias version references or unsafe name/scope forms are also rejected before retention. A public Git/file reference can therefore require review just like a sensitive one; the collector does not guess a safe representation or installed version.
+
 C3 local acceptance passed with the existing PostgreSQL fixture harness. Load credentials only through the protected local process environment; never paste them into reports or PRs. The harness cleans its own temporary response and test tenant, not the development database. It starts no persistent dashboard. See [checkpoint and reproduction](../SCANNER_ACCEPTANCE_CHECKPOINT.md).
 
 C2B uses native Python v3/matrix 1.4.0/classical profile 1.4.0. A key size traced from one local wrapper caller is shown with local-call provenance; adequate sizes remain review-only, while weak sizes remain classically RED. Native qualified-call evidence is normalized but preserves file/line. Fallback and cross-file tracing remain limited. Historical results and governed pins are unchanged; fresh native-platform CI is still required.

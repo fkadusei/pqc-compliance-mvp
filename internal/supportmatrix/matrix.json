@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "matrix_version": "1.4.0",
+  "matrix_version": "1.5.0",
   "ruleset_version": "1.6.0",
   "scope": "Repository detection capabilities; not installed-build attestation or production ecosystem qualification.",
   "quality_status": "unmeasured",
@@ -26,6 +26,23 @@
     "REXX"
   ],
   "profiles": [
+    {
+      "id":"npm-lockfile-records",
+      "status":"declaration-only",
+      "language":"Dependency lockfiles",
+      "extensions":[],
+      "library":"Recognized npm crypto-library package-table records",
+      "library_versions":"Recorded semver only; no installed-version or artifact verification.",
+      "quality":"unmeasured",
+      "operations":["Lockfile inventory only; no algorithm-use inference"],
+      "parameters":["Name, recorded version, source file and recorded dev/optional flags"],
+      "limitations":["Only package-lock.json v2/v3 node_modules package-table layouts and recorded semver; links, workspaces, aliases and unsupported crypto versions fail coverage.","No manifest reconciliation, dependency graph, per-installation identity, source origin or integrity verification.","Identical name/version/flag records in one lockfile collapse; distinct versions remain."],
+      "api_families":["package-lock.json packages table v2/v3"],
+      "parser":"npm-package-lock-v1: bounded duplicate-aware JSON projection",
+      "fallback":"Unsupported or ambiguous input fails manifest coverage; no package-manager fallback",
+      "source_files":["internal/scanner/manifest/npm_lock.go","internal/scanner/manifest/manifest.go"],
+      "test_evidence":[{"path":"internal/scanner/manifest/npm_lock_test.go","symbol":"TestNPMLockRecordedVersionsAreSeparateAndMinimized"},{"path":"internal/scanner/manifest/npm_lock_integration_test.go","symbol":"TestLockfileEvidenceCannotBecomeSourceCrypto"}]
+    },
     {
       "status": "bounded-patterns",
       "library_versions": "Not qualified against a library release range; syntactic patterns only.",

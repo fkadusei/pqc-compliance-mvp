@@ -544,6 +544,8 @@ Agent-capable operations use the same strict schema, idempotency, expected-versi
 
 ## Testing strategy
 
+D1's npm parser uses bounded, duplicate-aware JSON and exact case-sensitive field projection. It emits fixed crypto-library-lock-entry types with no algorithms, URLs or script content; type/version/flags participate in deterministic deduplication/order. Unsupported layouts/versions fail manifest coverage atomically. The source scanner delegates package-lock.json instead of treating metadata as source code. Per-file limits and outstanding reconciliation/graph semantics are in ADR 0216.
+
 C2B uses at most 32 plain single-return wrapper candidates/64 RSA module-import entries and one visible top-level literal caller. File-wide bindings, exact syntax and per-line call counts close ambiguous propagation. Fixed local-call provenance/caller-line facts accompany canonical primitive evidence; classical profile 1.4.0 reviews adequate traced sizes while preserving weak-size rejection. The 39-case desired corpus is unchanged; native Python v3/matrix 1.4.0 identify behavior.
 
 ADR 0214 uses module-level exact RSA/EC imports, a 64-import expansion cap and conservative file-wide identifier-use checks. Per-rule facts for direct aliases retain only bounded literal key_size keywords; multiple calls on a line suppress parameter inference. Public exponents/expressions cannot supply size. Python native v2 and matrix 1.3.0 label this path; classical profile 1.3.0 closes the existing exponent heuristic. Lexical fallback is unchanged.

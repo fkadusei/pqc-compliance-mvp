@@ -32,7 +32,7 @@ func (Scanner) Supports(target scanner.Target) bool {
 	return err == nil && info.IsDir()
 }
 
-type dependency struct{ Name, Version, Ecosystem, Scope string }
+type dependency struct{ Name, Version, Ecosystem, Scope, Type string }
 
 func (s Scanner) Scan(ctx context.Context, target scanner.Target) scanner.Result {
 	result := scanner.Result{Components: []model.Component{}, Errors: []model.ScanError{}}
@@ -87,6 +87,11 @@ func (s Scanner) Scan(ctx context.Context, target scanner.Target) scanner.Result
 			result.Errors = append(result.Errors, model.ScanError{Scanner: s.Name(), Target: path, Message: fmt.Sprintf("manifest exceeds %d-byte limit", maxManifestBytes)})
 			return nil
 		}
+		if !info.Mode().IsRegular() {
+			result.Coverage.ManifestsFailed++
+			result.Errors = append(result.Errors, model.ScanError{Scanner: s.Name(), Target: path, Message: "manifest is not a regular file"})
+			return nil
+		}
 		file, openErr := os.Open(resolved)
 		if openErr != nil {
 			result.Coverage.ManifestsFailed++
@@ -116,18 +121,41 @@ func (s Scanner) Scan(ctx context.Context, target scanner.Target) scanner.Result
 			result.Errors = append(result.Errors, model.ScanError{Scanner: s.Name(), Target: path, Message: closeErr.Error()})
 			return nil
 		}
-		deps, parseErr := parse(entry.Name(), bytes.NewReader(body))
+		if bytes.Contains(body, []byte("-----BEGIN ")) && bytes.Contains(body, []byte("PRIVATE KEY-----")) {
+			result.Coverage.ManifestsFailed++
+			result.Errors = append(result.Errors, model.ScanError{Scanner: s.Name(), Target: path, Message: "private material marker in dependency manifest; parsing refused"})
+			return nil
+		}
+		deps, parseErr := parseWithContext(ctx, entry.Name(), bytes.NewReader(body))
 		if parseErr != nil {
 			result.Coverage.ManifestsFailed++
-			result.Errors = append(result.Errors, model.ScanError{Scanner: s.Name(), Target: path, Message: parseErr.Error()})
+			message := "dependency manifest is malformed or unsupported"
+			if strings.EqualFold(entry.Name(), "package-lock.json") {
+				message = errNPMLock.Error()
+			}
+			result.Errors = append(result.Errors, model.ScanError{Scanner: s.Name(), Target: path, Message: message})
 			return nil
+		}
+		for index := range deps {
+			dep := &deps[index]
+			dep.Version = strings.TrimSpace(dep.Version)
+			dep.Scope = strings.TrimSpace(dep.Scope)
+			if recognized(dep.Ecosystem, dep.Name) && (!safeDeclaredVersion(dep.Version) || !safeDeclaredName(dep.Ecosystem, dep.Name) || !safeDependencyScope(*dep)) {
+				result.Coverage.ManifestsFailed++
+				result.Errors = append(result.Errors, model.ScanError{Scanner: s.Name(), Target: path, Message: "dependency metadata uses unsupported opaque or sensitive reference syntax"})
+				return nil
+			}
 		}
 		rel, _ := filepath.Rel(target.Path, path)
 		for _, dep := range deps {
 			if !recognized(dep.Ecosystem, dep.Name) {
 				continue
 			}
-			result.Components = append(result.Components, model.Component{Name: dep.Name, Version: dep.Version, Type: "crypto-library-dependency", Path: filepath.ToSlash(rel), Ecosystem: dep.Ecosystem, DependencyType: dep.Scope, Algorithms: []string{}})
+			kind := dep.Type
+			if kind == "" {
+				kind = "crypto-library-dependency"
+			}
+			result.Components = append(result.Components, model.Component{Name: dep.Name, Version: dep.Version, Type: kind, Path: filepath.ToSlash(rel), Ecosystem: dep.Ecosystem, DependencyType: dep.Scope, Algorithms: []string{}})
 		}
 		result.Coverage.ManifestsAnalyzed++
 		return nil
@@ -141,12 +169,18 @@ func (s Scanner) Scan(ctx context.Context, target scanner.Target) scanner.Result
 
 func isManifest(name string) bool {
 	lower := strings.ToLower(name)
-	return lower == "go.mod" || lower == "package.json" || lower == "pyproject.toml" || lower == "pom.xml" || lower == "build.gradle" || lower == "build.gradle.kts" || lower == "cargo.toml" || strings.HasPrefix(lower, "requirements") && strings.HasSuffix(lower, ".txt") || strings.HasSuffix(lower, ".csproj")
+	return lower == "package-lock.json" || lower == "go.mod" || lower == "package.json" || lower == "pyproject.toml" || lower == "pom.xml" || lower == "build.gradle" || lower == "build.gradle.kts" || lower == "cargo.toml" || strings.HasPrefix(lower, "requirements") && strings.HasSuffix(lower, ".txt") || strings.HasSuffix(lower, ".csproj")
 }
 
 func parse(name string, reader io.Reader) ([]dependency, error) {
+	return parseWithContext(context.Background(), name, reader)
+}
+
+func parseWithContext(ctx context.Context, name string, reader io.Reader) ([]dependency, error) {
 	lower := strings.ToLower(name)
 	switch {
+	case lower == "package-lock.json":
+		return parseNPMLock(ctx, reader)
 	case lower == "package.json":
 		return parsePackageJSON(reader)
 	case lower == "pom.xml":
@@ -391,10 +425,54 @@ func recognized(ecosystem, name string) bool {
 	return false
 }
 
+func safeDeclaredVersion(version string) bool {
+	// Registry constraints/tags remain declarations. URLs, paths and aliases
+	// need a separately minimized source-reference contract before retention.
+	return len(version) <= 256 && !strings.ContainsAny(version, ":/\\@\r\n\x00") && !strings.Contains(strings.ToUpper(version), "PRIVATE KEY")
+}
+
+var dependencyNameToken = regexp.MustCompile(`^[A-Za-z0-9_.-]+$`)
+var goDependencyName = regexp.MustCompile(`^[A-Za-z0-9_.\-/]+$`)
+
+func safeDeclaredName(ecosystem, name string) bool {
+	if len(name) > 256 || name != strings.TrimSpace(name) {
+		return false
+	}
+	switch ecosystem {
+	case "npm":
+		parsed, ok := lockPackageName("node_modules/" + name)
+		return ok && parsed == name && name == strings.ToLower(name)
+	case "maven":
+		parts := strings.Split(name, ":")
+		return len(parts) == 2 && dependencyNameToken.MatchString(parts[0]) && dependencyNameToken.MatchString(parts[1])
+	case "go":
+		return goDependencyName.MatchString(name)
+	default:
+		return dependencyNameToken.MatchString(name)
+	}
+}
+
+func safeDependencyScope(dep dependency) bool {
+	if dep.Type == "crypto-library-lock-entry" {
+		switch dep.Scope {
+		case "lockfile", "lockfile:dev", "lockfile:optional", "lockfile:devOptional", "lockfile:dev:optional", "lockfile:dev:devOptional", "lockfile:optional:devOptional", "lockfile:dev:optional:devOptional":
+			return true
+		default:
+			return false
+		}
+	}
+	switch dep.Scope {
+	case "runtime", "development", "optional", "compile", "test", "provided", "system", "import":
+		return true
+	default:
+		return false
+	}
+}
+
 func deduplicate(components []model.Component) []model.Component {
 	byKey := map[string]model.Component{}
 	for _, component := range components {
-		key := strings.Join([]string{component.Path, component.Ecosystem, strings.ToLower(component.Name), component.Version, component.DependencyType}, "\x00")
+		key := strings.Join([]string{component.Path, component.Ecosystem, component.Name, component.Version, component.DependencyType, component.Type}, "\x00")
 		byKey[key] = component
 	}
 	out := make([]model.Component, 0, len(byKey))
@@ -408,7 +486,16 @@ func deduplicate(components []model.Component) []model.Component {
 		if out[i].Ecosystem != out[j].Ecosystem {
 			return out[i].Ecosystem < out[j].Ecosystem
 		}
-		return out[i].Name < out[j].Name
+		if out[i].Name != out[j].Name {
+			return out[i].Name < out[j].Name
+		}
+		if out[i].Version != out[j].Version {
+			return out[i].Version < out[j].Version
+		}
+		if out[i].DependencyType != out[j].DependencyType {
+			return out[i].DependencyType < out[j].DependencyType
+		}
+		return out[i].Type < out[j].Type
 	})
 	return out
 }

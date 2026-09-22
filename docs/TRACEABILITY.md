@@ -1,5 +1,7 @@
 # Architecture and delivery traceability
 
+PQC-052D1 / ADR 0216 → manifest npm_lock.go, source-scanner lockfile exclusion, distinct CBOM type and deterministic ordering → v2/v3/scoped/nested/multiple-version tests, canonical fields, secret-canary projection, structural/type/path/version/limit/cancellation/FIFO tests and engine non-GREEN closure. Matrix 1.5.0; reconciliation/graph/installed-state qualification remains open.
+
 PQC-052C3 local acceptance → test-real-scan-dashboard.sh, PostgreSQL BFF lifecycle and exact-response React test → real fixture scan, deterministic assessment, hybrid acceptance, safe API projection and rendered key parameters. Evaluation identities/placeholder job references/component transport limits are recorded in SCANNER_ACCEPTANCE_CHECKPOINT.md; remote delivery review and production qualification are distinct.
 
 PQC-052C2B / ADR 0215 → python_wrappers.go, rule-specific canonical evidence and local-call provenance, classical review guard → positive literal/keyword/import aliases, negative competing/mutated/dynamic/decorated/async/recursive/cross-file cases, unchanged oracle checkpoints and allocation/fuzz gates. Defined local scope only; wider dataflow and independent qualification remain open.

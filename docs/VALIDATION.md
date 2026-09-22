@@ -1,5 +1,15 @@
 # Validation Record
 
+## PQC-052D1 npm lockfile evidence — 2026-09-22
+
+Bounded v2/v3 package-table projection passed positive scoped/nested/multiple-version cases, exact-field/case tests, duplicate/type/null/version/name/path/UTF-8/depth/byte/package/record-budget rejection, cancellation, deterministic ordering, metadata canaries and FIFO pre-open rejection. Unsupported locks force failed manifest coverage; lock-only inventory stays GRAY and produces no algorithm findings. Direct manifest URL/path/alias references and unsafe name/scope fields are rejected before output; raw parser errors are closed. Registry constraints remain separate declarations. Existing 39 quality-case results are unchanged; the new matrix profile is deliberately not assigned corpus accuracy metrics yet.
+
+Passed: focused uncached race tests for manifest/repository/engine/application/report, full Go consumer regression (unchanged packages may be cached), native/non-cgo quality checkpoints, support-matrix/governance/crypto-agility, focused vet/builds and whitespace checks. Final lockfile fuzz completed 6,693 executions under a five-second budget without failure. The first build hit a sandbox module-cache warning; the approved rebuild passed. A generated empty-extension line caused a whitespace failure and the generator was corrected rather than editing only the output.
+
+The synthetic npm fixture was scanned through the CLI into a retained ignored local HTML/JSON report: one source RSA finding plus distinct requested jose ^6.0.0 and recorded 5.9.0/6.0.0 entries with empty algorithm lists. The existing real-scan-dashboard harness also passed with this fixture: signed acceptance/PostgreSQL/API/BFF and exact-response React rendering accepted the new component type while exposing only the observed RSA algorithm (2048 bits). C3 evaluation identities, placeholder artifact references and component-rendering limits still apply. The harness cleaned its temporary response and tenant; the development database was not reset.
+
+No target dependencies were installed, URLs fetched, target scripts run or production qualification claimed. Frontend/browser breadth, remote CI and full native-platform qualification were not run for D1. Manifest/lock reconciliation, graph/installation identity and repository-global scale remain open. Runtime report outputs and CHAT.md stay ignored and untracked.
+
 ## PQC-052C3 controlled acceptance checkpoint — 2026-09-22
 
 At scanner commit `b53d7cf`, `make test-real-scan-dashboard` passed using the protected local PostgreSQL integration environment and default RSA repository fixture. `TestPostgresOIDCBFFLifecycle` passed (0.36s test time) and the exact-response React component test passed (one test). Five source files yielded five RSA findings; the BFF response contained key sizes 2048/3072, estimated strengths 112/128, PSS and SHA-256. PQC was RED; classical and standards were GRAY. The temporary response/test tenant were cleaned by the harness; PostgreSQL remained running. No database reset or customer scan was performed.

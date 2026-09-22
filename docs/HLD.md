@@ -294,6 +294,8 @@ The reusable engine is the shared collection/report core for CLI and authenticat
 
 ## Current validation boundary
 
+D1 separates lockfile claims from direct manifests and observed cryptographic uses. No registry access, package execution, installed-state proof or automatic version selection is added. See ADR 0216 and [local checks](LOCKFILE_EVIDENCE.md).
+
 C3's controlled scanner/signature/PostgreSQL/API/BFF/React acceptance passed locally. It uses evaluation identities, placeholder job references and captured-response component rendering; it is not live-browser or production qualification. See [acceptance checkpoint](SCANNER_ACCEPTANCE_CHECKPOINT.md).
 
 ADR 0215 adds one-hop local-call parameter evidence, not whole-program inference. Traced sizes are distinguished from universal wrapper properties and retain conservative review. No execution, package loading or new scan authority is introduced.

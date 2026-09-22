@@ -2,6 +2,8 @@
 
 ## Active sequence — 2026-09-22
 
+C3 merged in PR #184 after CI. D1 adds bounded npm recorded-version inventory. Next is **PQC-052D2** direct-manifest privacy/strictness, reconciliation and provenance; links/workspaces/other formats/build configuration and B2 qualification remain open.
+
 C3's controlled scanner-to-React acceptance passed locally. Complete the branch's remote CI/review/merge checkpoint before starting **PQC-052D** dependency/build/configuration work. B2 independent qualification and wider dataflow remain open.
 
 Latest: C2B completes the explicitly bounded native local-wrapper capability. Next is **PQC-052C3**, a reviewed CI checkpoint and scanner-to-dashboard acceptance demonstration. Wider dataflow, non-cgo parity and B2 independent qualification remain separate work, not hidden inside a completed checkbox.

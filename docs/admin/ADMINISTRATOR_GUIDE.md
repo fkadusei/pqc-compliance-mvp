@@ -1,5 +1,7 @@
 # PQCScan administrator guide
 
+D1 adds recorded npm crypto-library versions to CLI JSON/HTML CBOM output. Requested and recorded versions are separate; neither proves algorithm usage. Multiple versions may be legitimate and are not automatically reconciled. The dashboard algorithm list must not infer algorithms from these dependency names. See [lockfile evidence and testing](../LOCKFILE_EVIDENCE.md).
+
 C3 confirms that actual scanned RSA key sizes reach the dashboard rendering: 2048/3072-bit values came from accepted scan evidence, not invented UI fixture values. This was a controlled evaluation test, not a live production login. Its RED PQC and GRAY classical/standards states are preserved. See [acceptance checkpoint](../SCANNER_ACCEPTANCE_CHECKPOINT.md).
 
 C2B can identify a literal key size passed through a simple local wrapper. This describes one observed call, not every possible use of that function. A displayed 3072-bit size can therefore coexist with classical review/GRAY; a known 1024-bit local call still receives RED. Ambiguous or cross-file callers remain unknown. See ADR 0215 for the supported boundary.

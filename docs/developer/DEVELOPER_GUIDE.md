@@ -1,5 +1,7 @@
 # PQCScan developer guide
 
+D1's npm lockfile adapter projects exact case-sensitive fields into fixed lock-entry CBOM types; never copy URLs, integrity/script content or target-controlled algorithms/authority fields into results. Keep duplicate/type/path/size/depth/cancellation tests, no-partial-result failure and deterministic version ordering. The source scanner must delegate lockfiles to this adapter. See ADR 0216 and [local checks](../LOCKFILE_EVIDENCE.md).
+
 C3's [acceptance checkpoint](../SCANNER_ACCEPTANCE_CHECKPOINT.md) explains the existing real-scan-to-React harness and its limits. The backend response is real; React renders captured bytes through a test transport. Do not relabel this as released-worker acquisition, authentic artifact-pin verification or a live browser session.
 
 C2B's native local-wrapper analyzer is intentionally one-hop and shape-bounded: one plain parameter, one returned RSA primitive and one visible top-level literal caller. It records local-call provenance/caller line and leaves strong traces review-only because external callers are not covered. Do not generalize this into function-wide value certainty. Mutation, multiple callers, decorators/async, expressions, nested/cross-file calls and caps must fail to unknown. See ADR 0215 and the positive/negative/budget tests.

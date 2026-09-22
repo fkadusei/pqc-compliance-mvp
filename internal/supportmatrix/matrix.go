@@ -70,7 +70,7 @@ func Current() (Matrix, error) {
 
 func Validate(matrix Matrix) error {
 	invalid := errors.New("support matrix: invalid or overstated capability")
-	if matrix.SchemaVersion != "1.0.0" || matrix.MatrixVersion != "1.4.0" || matrix.RulesetVersion == "" ||
+	if matrix.SchemaVersion != "1.0.0" || matrix.MatrixVersion != "1.5.0" || matrix.RulesetVersion == "" ||
 		matrix.Scope == "" || matrix.QualityStatus != "unmeasured" || len(matrix.GlobalLimitations) == 0 || len(matrix.Profiles) == 0 {
 		return invalid
 	}
@@ -132,7 +132,11 @@ func Markdown(matrix Matrix) string {
 		fmt.Fprintf(&out, "- %s\n", limitation)
 	}
 	for _, p := range matrix.Profiles {
-		fmt.Fprintf(&out, "\n## %s — %s\n\n- ID: `%s`\n- Status: **%s**; quality: **%s**\n- Extensions: %s\n- Library/API release range: %s\n- Parser: %s\n- Fallback: %s\n- API families: %s\n- Operations: %s\n- Parameters: %s\n\nLimitations:\n\n", p.Language, p.Library, p.ID, p.Status, p.Quality, strings.Join(p.Extensions, ", "), p.LibraryVersions, p.Parser, p.Fallback, strings.Join(p.APIFamilies, "; "), strings.Join(p.Operations, "; "), strings.Join(p.Parameters, "; "))
+		extensions := strings.Join(p.Extensions, ", ")
+		if extensions == "" {
+			extensions = "See API families; no standalone extension mapping"
+		}
+		fmt.Fprintf(&out, "\n## %s — %s\n\n- ID: `%s`\n- Status: **%s**; quality: **%s**\n- Extensions: %s\n- Library/API release range: %s\n- Parser: %s\n- Fallback: %s\n- API families: %s\n- Operations: %s\n- Parameters: %s\n\nLimitations:\n\n", p.Language, p.Library, p.ID, p.Status, p.Quality, extensions, p.LibraryVersions, p.Parser, p.Fallback, strings.Join(p.APIFamilies, "; "), strings.Join(p.Operations, "; "), strings.Join(p.Parameters, "; "))
 		for _, limitation := range p.Limitations {
 			fmt.Fprintf(&out, "- %s\n", limitation)
 		}

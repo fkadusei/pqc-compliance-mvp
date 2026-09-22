@@ -197,7 +197,7 @@ var certificateExtensions = map[string]bool{".crt": true, ".cer": true, ".der": 
 
 func isDependencyManifest(name string) bool {
 	lower := strings.ToLower(name)
-	return lower == "go.mod" || lower == "package.json" || lower == "pyproject.toml" || lower == "pom.xml" || lower == "build.gradle" || lower == "build.gradle.kts" || lower == "cargo.toml" || strings.HasPrefix(lower, "requirements") && strings.HasSuffix(lower, ".txt") || strings.HasSuffix(lower, ".csproj")
+	return lower == "package-lock.json" || lower == "go.mod" || lower == "package.json" || lower == "pyproject.toml" || lower == "pom.xml" || lower == "build.gradle" || lower == "build.gradle.kts" || lower == "cargo.toml" || strings.HasPrefix(lower, "requirements") && strings.HasSuffix(lower, ".txt") || strings.HasSuffix(lower, ".csproj")
 }
 
 func (s Scanner) keyContainerFinding(root, path string) model.Finding {

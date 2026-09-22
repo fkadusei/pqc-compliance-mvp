@@ -2,7 +2,7 @@
 
 Generated from `internal/supportmatrix/matrix.json`; do not edit this view independently.
 
-Schema: 1.0.0. Matrix: 1.4.0. CryptoDB: 1.6.0. Quality: **unmeasured**.
+Schema: 1.0.0. Matrix: 1.5.0. CryptoDB: 1.6.0. Quality: **unmeasured**.
 
 Repository detection capabilities; not installed-build attestation or production ecosystem qualification.
 
@@ -11,6 +11,34 @@ Repository detection capabilities; not installed-build attestation or production
 - File traversal completeness does not establish semantic completeness. This matrix does not change runtime posture or fix coverage-policy gaps.
 - No target compilation, imports, execution, dependency installation or network access is authorized by a capability entry.
 - Parameters are currently interpreted downstream by internal/classical/classical.go; extraction and policy separation remains planned.
+
+## Dependency lockfiles — Recognized npm crypto-library package-table records
+
+- ID: `npm-lockfile-records`
+- Status: **declaration-only**; quality: **unmeasured**
+- Extensions: See API families; no standalone extension mapping
+- Library/API release range: Recorded semver only; no installed-version or artifact verification.
+- Parser: npm-package-lock-v1: bounded duplicate-aware JSON projection
+- Fallback: Unsupported or ambiguous input fails manifest coverage; no package-manager fallback
+- API families: package-lock.json packages table v2/v3
+- Operations: Lockfile inventory only; no algorithm-use inference
+- Parameters: Name, recorded version, source file and recorded dev/optional flags
+
+Limitations:
+
+- Only package-lock.json v2/v3 node_modules package-table layouts and recorded semver; links, workspaces, aliases and unsupported crypto versions fail coverage.
+- No manifest reconciliation, dependency graph, per-installation identity, source origin or integrity verification.
+- Identical name/version/flag records in one lockfile collapse; distinct versions remain.
+
+Implementation:
+
+- [internal/scanner/manifest/npm_lock.go](../internal/scanner/manifest/npm_lock.go)
+- [internal/scanner/manifest/manifest.go](../internal/scanner/manifest/manifest.go)
+
+Existing test references (not accuracy measurements):
+
+- [internal/scanner/manifest/npm_lock_test.go](../internal/scanner/manifest/npm_lock_test.go): `TestNPMLockRecordedVersionsAreSeparateAndMinimized`
+- [internal/scanner/manifest/npm_lock_integration_test.go](../internal/scanner/manifest/npm_lock_integration_test.go): `TestLockfileEvidenceCannotBecomeSourceCrypto`
 
 ## Python — cryptography asymmetric APIs
 
@@ -330,7 +358,7 @@ Existing test references (not accuracy measurements):
 
 - ID: `pqc-identifiers`
 - Status: **identifier-only**; quality: **unmeasured**
-- Extensions: 
+- Extensions: See API families; no standalone extension mapping
 - Library/API release range: Not qualified against a library release range; syntactic patterns only.
 - Parser: Uses the containing file's detector
 - Fallback: Uses the containing file's lexical fallback
@@ -356,7 +384,7 @@ Existing test references (not accuracy measurements):
 
 - ID: `direct-manifests`
 - Status: **declaration-only**; quality: **unmeasured**
-- Extensions: 
+- Extensions: See API families; no standalone extension mapping
 - Library/API release range: Not qualified against a library release range; syntactic patterns only.
 - Parser: Bounded format-specific direct-dependency parsers
 - Fallback: Malformed structured manifests report errors; no dependency resolution

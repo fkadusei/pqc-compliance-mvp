@@ -1,5 +1,9 @@
 # MVP Threat Model
 
+D1 also prevents recognized direct-dependency fields from carrying opaque URL/path/alias references or unsafe name/scope shapes into CBOM output, closes raw format-parser errors, and rejects standard private-material markers before manifest parsing. This is a conservative compatibility restriction, not a full DLP or non-registry-source resolver; broader source-reference support remains explicit follow-up work.
+
+Lockfile metadata can contain credential URLs, misleading algorithms/owners, duplicate fields, unsafe locations and oversized structures. D1 projects only bounded names/semver/flags from exact fields, rejects ambiguous structure and unsupported links/layouts, never follows metadata paths/URLs, and creates no algorithm findings. Closed parse errors omit input content. Regular-file prechecks prevent static FIFO opens; concurrent filesystem races and repository-global scale remain separate qualification work.
+
 C2B must not generalize one local literal caller into all possible wrapper executions. Exact one-hop shape/binding checks, caller uniqueness, bounded references and rejection of mutation/dynamic/recursive/cross-file paths constrain inference. Local-call provenance keeps adequate traced values review-only; a known weak value remains actionable. Runtime patching and unseen external callers are not ruled out by static source analysis.
 
 Algorithm-family labels must not supply parameter evidence. C2A normalization removes the generic ECC family's listed X25519 alternative from inference text; only actual source/public metadata can establish a curve. This prevents an unresolved curve gaining false classical assurance.

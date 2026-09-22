@@ -1,5 +1,9 @@
 # Changelog
 
+- D1 also closes raw manifest parse-error output and rejects opaque/sensitive version references or unsafe name/scope shapes for recognized direct dependencies; no credential URLs or private paths are retained as version metadata. Such references are unsupported pending a minimized source-reference contract.
+
+- PQC-052D1 / ADR 0216: add bounded duplicate-aware npm package-lock v2/v3 package-table inventory as distinct crypto-library-lock-entry CBOM records. Omit URLs/integrity/scripts, preserve versions/flags, reject unsupported/ambiguous files into failed coverage, precheck regular files and make component ordering total. Matrix 1.5.0; no algorithm-use or installed-state inference, schema migration or policy change.
+
 - PQC-052C3: record successful local real-scanner-to-React acceptance with five RSA findings and exact 2048/3072-bit parameters; retain evaluation identity, placeholder job-reference and component-test limits. Prepare the accumulated scanner branch for PR/CI review; no production or interactive-browser qualification claim.
 
 - PQC-052C2B / ADR 0215: native Python v3 traces one-hop local RSA wrapper literals under strict single-caller/binding/shape limits, normalizes qualified call evidence, and records local-call provenance. Matrix 1.4.0/classical profile 1.4.0 keep strong traces review-only and weak traces RED. Desired local-wrapper oracle now passes; cross-file/fallback remain limited. No target execution or historical-result migration.
