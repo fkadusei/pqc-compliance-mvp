@@ -2,7 +2,7 @@
 
 Generated from `internal/supportmatrix/matrix.json`; do not edit this view independently.
 
-Schema: 1.0.0. Matrix: 1.0.0. CryptoDB: 1.5.0. Quality: **unmeasured**.
+Schema: 1.0.0. Matrix: 1.1.0. CryptoDB: 1.5.0. Quality: **unmeasured**.
 
 Repository detection capabilities; not installed-build attestation or production ecosystem qualification.
 
@@ -46,7 +46,7 @@ Existing test references (not accuracy measurements):
 - Status: **bounded-patterns**; quality: **unmeasured**
 - Extensions: .go
 - Library/API release range: Not qualified against a library release range; syntactic patterns only.
-- Parser: go-ast-v1: standard Go parser, cgo independent
+- Parser: go-ast-v2: standard Go parser, cgo independent; direct RSA/DSA calls require exact imports and unshadowed receivers
 - Fallback: pattern-fallback on invalid or unavailable source
 - API families: rsa.GenerateKey; ecdsa.GenerateKey; ecdh.P256; aes.NewCipher; hmac.New; crypto/rand versus math/rand
 - Operations: source-call candidate; runtime execution not established

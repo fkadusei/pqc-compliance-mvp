@@ -1,5 +1,7 @@
 # MVP Threat Model
 
+Go package lookalikes, shadowed receivers and unrelated same-line calls could fabricate primitive attribution or contaminate key sizes. ADR 0212 filters RSA/DSA through exact import paths, parser object bindings and duplicate-alias denial, then limits matching/evidence to admitted call facts. This is not full type checking; malformed-source fallback and other rule families remain limited and must not be described as equivalently verified.
+
 ADR 0211's transport tests keep issuer/server signer objects in memory and never serialize private keys or pass them into collectors. Only public PEM enters a test-owned directory; `net.Pipe` and injected resolution prevent external traffic. Wrong trust/name yields no accepted findings. Hybrid key establishment must not be mistaken for PQ certificate authentication. Local synthetic transport evidence does not establish real-provider interoperability, revocation or chain qualification.
 
 Manifest quality measurement must not treat a dependency name as proof of algorithm use or weaken coverage. ADR 0210 separates declaration and finding metrics, rejects algorithm-bearing declaration matches, matches exact fixture paths and types, and retains incomplete source coverage. Metadata-format disagreements remain review items rather than manufactured detector accuracy. No package manager or target code runs.

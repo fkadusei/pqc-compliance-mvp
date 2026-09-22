@@ -1,6 +1,6 @@
 {
   "corpus_version": "1.2.1",
-  "matrix_version": "1.0.0",
+  "matrix_version": "1.1.0",
   "ruleset_version": "1.5.0",
   "parser_build_mode": "non-cgo-fallback",
   "profiles": [
@@ -30,16 +30,16 @@
       "metrics": {
         "cases": 8,
         "expected": 9,
-        "observed": 12,
+        "observed": 10,
         "true_positives": 9,
-        "false_positives": 3,
+        "false_positives": 1,
         "false_negatives": 0,
         "duplicates": 0,
         "parameter_checks": 2,
         "parameter_correct": 2,
         "collection_errors": 0,
         "incomplete_cases": 0,
-        "precision": 0.75,
+        "precision": 0.9,
         "recall": 1,
         "parameter_accuracy": 1
       }
@@ -518,7 +518,7 @@
         {
           "rule_id": "rsa",
           "line": 3,
-          "detector": "go-ast-v1"
+          "detector": "go-ast-v2"
         }
       ],
       "parameter_mismatches": []
@@ -550,9 +550,9 @@
       "counts": {
         "cases": 1,
         "expected": 0,
-        "observed": 1,
+        "observed": 0,
         "true_positives": 0,
-        "false_positives": 1,
+        "false_positives": 0,
         "false_negatives": 0,
         "duplicates": 0,
         "parameter_checks": 0,
@@ -560,13 +560,7 @@
         "collection_errors": 0,
         "incomplete_cases": 0
       },
-      "observations": [
-        {
-          "rule_id": "rsa",
-          "line": 3,
-          "detector": "go-ast-v1"
-        }
-      ],
+      "observations": [],
       "parameter_mismatches": []
     },
     {
@@ -590,7 +584,7 @@
         {
           "rule_id": "aes-gcm",
           "line": 3,
-          "detector": "go-ast-v1"
+          "detector": "go-ast-v2"
         }
       ],
       "parameter_mismatches": []
@@ -602,9 +596,9 @@
       "counts": {
         "cases": 1,
         "expected": 1,
-        "observed": 2,
+        "observed": 1,
         "true_positives": 1,
-        "false_positives": 1,
+        "false_positives": 0,
         "false_negatives": 0,
         "duplicates": 0,
         "parameter_checks": 0,
@@ -614,14 +608,9 @@
       },
       "observations": [
         {
-          "rule_id": "dsa",
-          "line": 3,
-          "detector": "go-ast-v1"
-        },
-        {
           "rule_id": "ecc",
           "line": 3,
-          "detector": "go-ast-v1"
+          "detector": "go-ast-v2"
         }
       ],
       "parameter_mismatches": []
@@ -1053,7 +1042,7 @@
         {
           "rule_id": "md5",
           "line": 3,
-          "detector": "go-ast-v1"
+          "detector": "go-ast-v2"
         }
       ],
       "parameter_mismatches": []
@@ -1079,17 +1068,17 @@
         {
           "rule_id": "md5",
           "line": 16,
-          "detector": "go-ast-v1"
+          "detector": "go-ast-v2"
         },
         {
           "rule_id": "md5",
           "line": 25,
-          "detector": "go-ast-v1"
+          "detector": "go-ast-v2"
         },
         {
           "rule_id": "md5",
           "line": 36,
-          "detector": "go-ast-v1"
+          "detector": "go-ast-v2"
         }
       ],
       "parameter_mismatches": []
@@ -1115,17 +1104,17 @@
         {
           "rule_id": "sha1",
           "line": 16,
-          "detector": "go-ast-v1"
+          "detector": "go-ast-v2"
         },
         {
           "rule_id": "sha1",
           "line": 25,
-          "detector": "go-ast-v1"
+          "detector": "go-ast-v2"
         },
         {
           "rule_id": "sha1",
           "line": 36,
-          "detector": "go-ast-v1"
+          "detector": "go-ast-v2"
         }
       ],
       "parameter_mismatches": []

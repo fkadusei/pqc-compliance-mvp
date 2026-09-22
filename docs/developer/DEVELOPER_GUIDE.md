@@ -1,5 +1,7 @@
 # PQCScan developer guide
 
+PQC-052C1A adds an optional `detector.RuleFilter` for Go RSA/DSA. Preserve exact import/shadow checks and use only returned rule-specific facts for matching/evidence; never reattach unrelated same-line text. `go-ast-v2` and matrix 1.1.0 distinguish new evidence. Lexical fallback is not import-verified. AES mode work remains C1B; see ADR 0212.
+
 PQC-052B2D adds `TestRepositoryShapedGroundTruth` and `testdata/repositories.json`: three original Go/Python/JavaScript multi-file layouts executed only as scanner inputs. Desired findings/parameters are separate from observed checkpoints; the Python cross-module key size remains unresolved. Keep per-file matching, unexpected-evidence checks, path/count/size bounds and native/non-cgo validation. These scenarios are outside the 39-case JSON metrics and do not replace independent review or representative-repository qualification.
 
 PQC-052B2C resolves the B2B metadata questions: preserve Python's version operator, use Maven's default `compile` scope, and leave explicit scopes unchanged. Quality corpus is 1.2.1; measurement schema is 1.2.0. Preserve separate declaration metrics, null denominators and incomplete source coverage. Seven test-only certificate/TLS scenarios use in-memory signers/transport and public PEM, never serialized private keys; they are not additional JSON corpus samples. See [measurement definitions](../SCANNER_QUALITY.md) and ADR 0211.

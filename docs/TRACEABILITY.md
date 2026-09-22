@@ -1,5 +1,7 @@
 # Architecture and delivery traceability
 
+PQC-052C1A / ADR 0212 → detector.RuleFilter, Go exact import/object checks, per-rule canonical facts, repository matching/evidence → alias/lookalike/shadow/duplicate/DSA/string/fallback tests, engine same-line 3072-versus-1024 test, fuzz and quality checkpoints. RSA/DSA attribution only; AES and wider semantic/fallback qualification remain open.
+
 PQC-052B2D → repositories_test.go plus testdata/repositories.json → default-engine native/non-cgo source/manifest integration, exact file grouping, two same-line Go findings, comment/vendor exclusion, missing cross-module Python parameter, path/duplicate/size denial and unexpected-evidence closure. Three original synthetic repositories only; independent review and approved enterprise-repository qualification remain open.
 
 PQC-052B2C / ADR 0211 → Python oracle correction, Maven default-scope fix, scope/operator regressions and transport_test.go → five exact manifest records, original 33 outcomes unchanged, three public-key parameter cases plus classical/hybrid/trust/name TLS cases. Local integration evidence only; seven scenarios are separate from JSON metrics and independent review remains open.

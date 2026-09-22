@@ -1,5 +1,7 @@
 # Changelog
 
+- PQC-052C1A / ADR 0212: require exact imported unshadowed Go RSA/DSA primitive calls, reject duplicate aliases, and isolate admitted call facts from unrelated same-line evidence. Label go-ast-v2/matrix 1.1.0. Two sample false positives disappear; AES mode and malformed-source fallback limitations remain. Findings/posture may change on new scans; historical evidence is preserved.
+
 - PQC-052B2D: add three bounded multi-file synthetic Go/Python/JavaScript repositories with separate desired/observed checkpoints, strict fixture path/size checks and source-versus-declaration assertions. Reproduce the Python cross-module parameter gap; no detector or product schema change. Next is measured Go attribution fixes (PQC-052C1), while broad B2 qualification stays open.
 
 - PQC-052B2C / ADR 0211: preserve Python constraint operators in the quality oracle, correct Maven's omitted dependency scope to `compile`, and add seven public-certificate/TLS integration scenarios using public PEM and an in-memory TLS server. Corpus 1.2.1 now matches all five manifest records; historical reports and source-detection defects are unchanged. No production qualification.

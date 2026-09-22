@@ -1,5 +1,7 @@
 # PQCScan administrator guide
 
+PQC-052C1A removes two classes of Go false alarms; finding counts and derived posture can change on re-scan without a source change. That is not automatic remediation or full ecosystem qualification. The remaining AES-constructor/GCM issue is explicitly next under C1B. See [scanner quality](../SCANNER_QUALITY.md).
+
 New scans now report Maven's omitted dependency scope as `compile`, not the earlier `runtime`; historical reports are unchanged. Python versions can include constraint operators such as `==` or `>=` and are not installed-version proof. TLS tests confirm hybrid key exchange plus an RSA certificate remains transitional YELLOW rather than fully GREEN. See ADR 0211 for this bounded local evidence.
 
 Dependency manifests show declared libraries and version constraints, not proof that an algorithm is used or that a particular version is installed. B2B measures these declarations separately. A manifest-only inventory remains insufficient for complete source coverage; do not interpret successful dependency detection as GREEN or compliant. See [measurement limits](../SCANNER_QUALITY.md).

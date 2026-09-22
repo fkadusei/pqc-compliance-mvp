@@ -294,6 +294,8 @@ The reusable engine is the shared collection/report core for CLI and authenticat
 
 ## Current validation boundary
 
+ADR 0212 introduces a bounded semantic rule-admission seam: valid Go RSA/DSA direct calls require exact imports and unshadowed receivers, with rule-specific facts isolated from other source text. This improves candidate evidence, not tenant/network authority or production qualification. Existing lexical fallback remains explicitly limited.
+
 ADR 0211 adds seven local certificate/TLS collector-to-engine checks using ephemeral in-memory signers, public certificate files and an in-memory TLS transport. These do not establish remote/customer qualification. Manifest inventory now retains Maven's default compile scope; declarations still do not imply algorithm use.
 
 ADR 0210 measures direct-dependency declarations separately from active cryptographic findings. Manifest-only evidence retains incomplete source coverage. This adds no collector, package resolution, production policy or network authority.

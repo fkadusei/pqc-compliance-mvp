@@ -369,16 +369,27 @@ func (s Scanner) scanFile(root, path string, r io.Reader, keyFile bool) ([]model
 			matchText += " " + strings.Join(analyzed.Facts, " ")
 		}
 		for _, rule := range s.DB.Rules {
-			if !rule.Matches(matchText) {
+			ruleLine, ruleText := analyzed, matchText
+			if filter, ok := analyzer.(detector.RuleFilter); ok {
+				if !filter.AllowsRule(line, rule.ID) {
+					continue
+				}
+				if facts, restricted := filter.RuleFacts(line, rule.ID); restricted {
+					ruleLine.Facts = facts
+					ruleLine.Searchable = strings.Join(facts, " ")
+					ruleText = ruleLine.Searchable
+				}
+			}
+			if !rule.Matches(ruleText) {
 				continue
 			}
 			rel, _ := filepath.Rel(root, path)
 			sum := sha256.Sum256([]byte(fmt.Sprintf("%s:%d:%s", rel, line, rule.ID)))
-			evidence := strings.TrimSpace(analyzed.Searchable)
+			evidence := strings.TrimSpace(ruleLine.Searchable)
 			if len(evidence) > 160 {
 				evidence = evidence[:160] + "…"
 			}
-			findings = append(findings, model.Finding{ID: fmt.Sprintf("%x", sum[:8]), RuleID: rule.ID, RuleVersion: s.DB.Version, Scanner: s.Name(), Category: rule.Category, Algorithm: rule.Algorithm, Use: rule.Use, QuantumRisk: rule.QuantumRisk, Status: rule.Status, Confidence: analyzed.Confidence, Detector: analyzed.Detector, EvidenceKind: analyzed.Kind, SemanticFacts: analyzed.Facts, Location: model.Location{File: filepath.ToSlash(rel), Line: line}, Evidence: evidence, Remediation: remediation(rule)})
+			findings = append(findings, model.Finding{ID: fmt.Sprintf("%x", sum[:8]), RuleID: rule.ID, RuleVersion: s.DB.Version, Scanner: s.Name(), Category: rule.Category, Algorithm: rule.Algorithm, Use: rule.Use, QuantumRisk: rule.QuantumRisk, Status: rule.Status, Confidence: ruleLine.Confidence, Detector: ruleLine.Detector, EvidenceKind: ruleLine.Kind, SemanticFacts: ruleLine.Facts, Location: model.Location{File: filepath.ToSlash(rel), Line: line}, Evidence: evidence, Remediation: remediation(rule)})
 		}
 	}
 	return findings, nil

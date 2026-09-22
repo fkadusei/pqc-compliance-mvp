@@ -1,5 +1,15 @@
 # Validation Record
 
+## PQC-052C1A Go RSA/DSA attribution — 2026-09-22
+
+Explicit engine posture assertions pass: unrelated-package-only input has zero findings and GRAY, genuine ECDSA stays RED with one finding, and the mixed-line genuine RSA case stays RED with 3072-bit parameters. Removing false attribution does not manufacture GREEN.
+
+Unchanged desired corpus expectations now measure nine Go true positives, one false positive and no misses in both build modes (previously three false positives). The remaining AES-constructor/GCM case is intentionally not marked fixed. Analyzer provenance is `go-ast-v2`, support matrix 1.1.0, CryptoDB stays 1.5.0. Native/non-cgo checkpoints were reviewed for the two removed false findings and changed detector labels, not used to rewrite desired correctness.
+
+Exact import/alias, unrelated and basename-lookalike package, local/parameter shadow, duplicate import alias, ECDSA-versus-DSA, genuine DSA, descriptive string, same-line contamination, copied-fact mutation and explicit malformed-Go fallback tests pass. The engine integration test requires 3072-bit trusted-call evidence without the unrelated same-line 1024 value. A test caught missing AST token position in the new canonical callee; retaining the original position fixed printed-call matching before acceptance.
+
+`make test-scanner-quality`, focused uncached race suites (detector, repository, engine, application, report, policy, classical and support matrix), repository allocation/private-key regressions, focused vet, scanner/quality builds, governance/crypto-agility and whitespace checks pass. Go attribution fuzz ran with a five-second budget and completed 213,465 executions without failure. Browser/database/cloud and full native-platform qualification were not run for this scoped parser/rule-attribution change; no product schema, persistence, deployment or identity boundary changed. Remote CI and independent production qualification are not claimed. Malformed-Go lexical fallback and other rule families retain their documented limitations.
+
 ## PQC-052B2D repository-shaped fixtures — 2026-09-22
 
 Three original synthetic multi-file layouts pass through the real default engine in native and non-cgo modes. Go retains two same-rule/same-line findings in separate files with both key sizes and one declaration; JavaScript retains one RSA site/size and two declarations without comment findings; Python retains one RSA site and one declaration but still misses the caller's cross-module 3072-bit parameter. Desired versus observed values remain separate. Vendor exclusion is intentional scope, not semantic detection success. These three scenarios are separate from the unchanged 39-case JSON corpus and seven transport scenarios; no independent or representative-enterprise qualification is claimed.

@@ -1,6 +1,12 @@
 # Scanner quality measurements
 
-## Current checkpoint: PQC-052B2D
+## Current checkpoint: PQC-052C1A
+
+`go-ast-v2` fixes two measured Go attribution errors: unrelated-package RSA and ECDSA-as-DSA. Matrix version is 1.1.0; corpus remains 1.2.1 (39 cases). In both parser build modes the Go sample has nine true positives, one false positive and no misses: precision 0.9, recall 1. These are small-sample results, not ecosystem accuracy. The remaining false positive is AES-constructor/GCM confusion, deferred explicitly to C1B. Python and malformed-Go fallback limitations remain.
+
+New tests cover exact imports, aliases, package lookalikes, local/parameter shadowing, duplicate aliases, descriptive strings, genuine DSA, same-line parameter contamination, defensive fact copies and malformed-source provenance. An engine integration test requires the genuine 3072-bit RSA call to exclude a same-line unrelated 1024-bit call. Findings/evidence and therefore historical comparisons may change on re-scan; original reports are not rewritten. See [ADR 0212](adr/0212-go-primitive-attribution.md).
+
+## Historical checkpoint: PQC-052B2D
 
 Three original synthetic repository-shaped fixtures now run through the real default engine in `TestRepositoryShapedGroundTruth`. They are deliberately small, not approved representative enterprise repositories. Desired findings/parameters and measured checkpoints are separate fields in `internal/scanquality/testdata/repositories.json`.
 

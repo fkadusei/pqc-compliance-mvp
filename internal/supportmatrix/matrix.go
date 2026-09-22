@@ -70,7 +70,7 @@ func Current() (Matrix, error) {
 
 func Validate(matrix Matrix) error {
 	invalid := errors.New("support matrix: invalid or overstated capability")
-	if matrix.SchemaVersion != "1.0.0" || matrix.MatrixVersion != "1.0.0" || matrix.RulesetVersion == "" ||
+	if matrix.SchemaVersion != "1.0.0" || matrix.MatrixVersion != "1.1.0" || matrix.RulesetVersion == "" ||
 		matrix.Scope == "" || matrix.QualityStatus != "unmeasured" || len(matrix.GlobalLimitations) == 0 || len(matrix.Profiles) == 0 {
 		return invalid
 	}

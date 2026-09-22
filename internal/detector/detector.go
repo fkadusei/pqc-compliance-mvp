@@ -20,6 +20,13 @@ type Analyzer interface {
 	Analyze(number int, raw string) Line
 }
 
+// RuleFilter lets a semantic analyzer reject lexical attribution it can disprove.
+// Absence of this interface preserves the explicitly labelled fallback behavior.
+type RuleFilter interface {
+	AllowsRule(line int, ruleID string) bool
+	RuleFacts(line int, ruleID string) ([]string, bool)
+}
+
 func ForPath(path string) Analyzer { return ForSource(path, nil) }
 
 func ForSource(path string, source []byte) Analyzer {
