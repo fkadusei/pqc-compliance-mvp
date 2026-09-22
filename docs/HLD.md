@@ -294,6 +294,8 @@ The reusable engine is the shared collection/report core for CLI and authenticat
 
 ## Current validation boundary
 
+C3's controlled scanner/signature/PostgreSQL/API/BFF/React acceptance passed locally. It uses evaluation identities, placeholder job references and captured-response component rendering; it is not live-browser or production qualification. See [acceptance checkpoint](SCANNER_ACCEPTANCE_CHECKPOINT.md).
+
 ADR 0215 adds one-hop local-call parameter evidence, not whole-program inference. Traced sizes are distinguished from universal wrapper properties and retain conservative review. No execution, package loading or new scan authority is introduced.
 
 ADR 0214 adds bounded native Python direct-function import recognition without executing source or loading target dependencies. Binding ambiguity suppresses expansion; unknown parameters remain review-only. This is candidate evidence, not proof of installed-library behavior or full program execution.

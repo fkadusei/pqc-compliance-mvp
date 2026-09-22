@@ -1,5 +1,7 @@
 # PQCScan operator guide
 
+C3 local acceptance passed with the existing PostgreSQL fixture harness. Load credentials only through the protected local process environment; never paste them into reports or PRs. The harness cleans its own temporary response and test tenant, not the development database. It starts no persistent dashboard. See [checkpoint and reproduction](../SCANNER_ACCEPTANCE_CHECKPOINT.md).
+
 C2B uses native Python v3/matrix 1.4.0/classical profile 1.4.0. A key size traced from one local wrapper caller is shown with local-call provenance; adequate sizes remain review-only, while weak sizes remain classically RED. Native qualified-call evidence is normalized but preserves file/line. Fallback and cross-file tracing remain limited. Historical results and governed pins are unchanged; fresh native-platform CI is still required.
 
 C2A native builds may discover RSA/EC function aliases previously missed; non-cgo/invalid-source fallback is unchanged. Classical profile 1.3.0 can change prior inferred assurance to GRAY when only a Python public exponent was known. Historical reports and governed profile pins remain unchanged. Prior native-platform portability tests do not qualify new v2 alias behavior; current native Windows/Linux evidence is pending.

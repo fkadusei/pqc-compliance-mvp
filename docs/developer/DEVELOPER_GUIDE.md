@@ -1,5 +1,7 @@
 # PQCScan developer guide
 
+C3's [acceptance checkpoint](../SCANNER_ACCEPTANCE_CHECKPOINT.md) explains the existing real-scan-to-React harness and its limits. The backend response is real; React renders captured bytes through a test transport. Do not relabel this as released-worker acquisition, authentic artifact-pin verification or a live browser session.
+
 C2B's native local-wrapper analyzer is intentionally one-hop and shape-bounded: one plain parameter, one returned RSA primitive and one visible top-level literal caller. It records local-call provenance/caller line and leaves strong traces review-only because external callers are not covered. Do not generalize this into function-wide value certainty. Mutation, multiple callers, decorators/async, expressions, nested/cross-file calls and caps must fail to unknown. See ADR 0215 and the positive/negative/budget tests.
 
 C2A adds native Python direct RSA/EC function-import bindings with a 64-candidate cap and file-wide ambiguity rejection. Rule-specific facts preserve only bounded literal key_size keywords; public exponents, expressions and multiple-call lines cannot invent size. Python v2/matrix 1.3.0 and classical profile 1.3.0 label the changes. Keep fallback and wrapper gaps explicit; see ADR 0214.

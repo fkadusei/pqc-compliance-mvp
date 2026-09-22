@@ -1,5 +1,7 @@
 # Architecture and delivery traceability
 
+PQC-052C3 local acceptance → test-real-scan-dashboard.sh, PostgreSQL BFF lifecycle and exact-response React test → real fixture scan, deterministic assessment, hybrid acceptance, safe API projection and rendered key parameters. Evaluation identities/placeholder job references/component transport limits are recorded in SCANNER_ACCEPTANCE_CHECKPOINT.md; remote delivery review and production qualification are distinct.
+
 PQC-052C2B / ADR 0215 → python_wrappers.go, rule-specific canonical evidence and local-call provenance, classical review guard → positive literal/keyword/import aliases, negative competing/mutated/dynamic/decorated/async/recursive/cross-file cases, unchanged oracle checkpoints and allocation/fuzz gates. Defined local scope only; wider dataflow and independent qualification remain open.
 
 PQC-052C2A / ADR 0214 → native Python direct-import binding scan, rule-specific bounded facts, classical exponent guard → import/alias/shadow/reimport/wildcard/dynamic/budget tests, literal/hex/unknown/nested/string/same-line engine tests, native/fallback corpus and fuzz. Native local evidence only; fallback resolution, wrappers, broad qualified-call typed facts and independent qualification remain open.

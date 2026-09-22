@@ -1,5 +1,11 @@
 # Validation Record
 
+## PQC-052C3 controlled acceptance checkpoint — 2026-09-22
+
+At scanner commit `b53d7cf`, `make test-real-scan-dashboard` passed using the protected local PostgreSQL integration environment and default RSA repository fixture. `TestPostgresOIDCBFFLifecycle` passed (0.36s test time) and the exact-response React component test passed (one test). Five source files yielded five RSA findings; the BFF response contained key sizes 2048/3072, estimated strengths 112/128, PSS and SHA-256. PQC was RED; classical and standards were GRAY. The temporary response/test tenant were cleaned by the harness; PostgreSQL remained running. No database reset or customer scan was performed.
+
+This is local evaluation evidence. The job commit/ruleset/policy digests are test placeholders, signing/session identities are fixtures, and React uses captured BFF bytes through a test transport. It does not prove authentic artifact pinning, released worker acquisition or live-browser/production deployment. See SCANNER_ACCEPTANCE_CHECKPOINT.md. Governance, native/non-cgo quality and branch whitespace checks passed before publication. Remote CI/review state is in the branch PR, not inferred from this local run.
+
 ## PQC-052C2B bounded local-wrapper tracing — 2026-09-22
 
 The unchanged native Python corpus now matches five expected findings and all six parameter checks. Non-cgo remains four findings/one miss and three parameter checks; the cross-file repository fixture still has unresolved size. Successful positional/keyword/from-module-alias/direct-import calls trace a literal to the primitive site with local-call provenance and caller line. Adequate sizes remain classical review/GRAY; the 1024-bit local case stays RED. Comments and a plain literal docstring are allowed, while evaluated strings and extra executable statements do not qualify.

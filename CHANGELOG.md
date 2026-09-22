@@ -1,5 +1,7 @@
 # Changelog
 
+- PQC-052C3: record successful local real-scanner-to-React acceptance with five RSA findings and exact 2048/3072-bit parameters; retain evaluation identity, placeholder job-reference and component-test limits. Prepare the accumulated scanner branch for PR/CI review; no production or interactive-browser qualification claim.
+
 - PQC-052C2B / ADR 0215: native Python v3 traces one-hop local RSA wrapper literals under strict single-caller/binding/shape limits, normalizes qualified call evidence, and records local-call provenance. Matrix 1.4.0/classical profile 1.4.0 keep strong traces review-only and weak traces RED. Desired local-wrapper oracle now passes; cross-file/fallback remain limited. No target execution or historical-result migration.
 
 - C2A parameter safety also prevents the generic ECC/ECDSA/ECDH/X25519 family label from manufacturing observed X25519 curve/strength; explicit source/public curve evidence remains supported.
