@@ -86,6 +86,15 @@ func newGoASTAnalyzer(source []byte) (Analyzer, bool) {
 					if selector.Sel.Name == "GenerateKey" || selector.Sel.Name == "GenerateParameters" {
 						rule = "dsa"
 					}
+				case "crypto/aes":
+					if selector.Sel.Name == "NewCipher" {
+						rule = "aes-block"
+					}
+				case "crypto/cipher":
+					switch selector.Sel.Name {
+					case "NewGCM", "NewGCMWithNonceSize", "NewGCMWithTagSize", "NewGCMWithRandomNonce":
+						rule = "gcm-block"
+					}
 				}
 				if rule != "" {
 					if primitiveCalls[line] == nil {
@@ -107,7 +116,14 @@ func newGoASTAnalyzer(source []byte) (Analyzer, bool) {
 		if verifiedRule != "" {
 			canonical := *call
 			selector := *call.Fun.(*ast.SelectorExpr)
-			selector.X = &ast.Ident{Name: verifiedRule, NamePos: selector.X.Pos()}
+			canonicalPackage := verifiedRule
+			if verifiedRule == "aes-block" {
+				canonicalPackage = "aes"
+			}
+			if verifiedRule == "gcm-block" {
+				canonicalPackage = "cipher"
+			}
+			selector.X = &ast.Ident{Name: canonicalPackage, NamePos: selector.X.Pos()}
 			canonical.Fun = &selector
 			var trusted bytes.Buffer
 			if printer.Fprint(&trusted, fset, &canonical) == nil {
@@ -123,7 +139,7 @@ func newGoASTAnalyzer(source []byte) (Analyzer, bool) {
 // This is not type checking, interprocedural resolution or fallback authority.
 func (a *goASTAnalyzer) AllowsRule(line int, ruleID string) bool {
 	switch ruleID {
-	case "rsa", "dsa":
+	case "rsa", "dsa", "aes-block", "gcm-block", "aes-gcm":
 		return len(a.primitiveCalls[line][ruleID]) > 0
 	default:
 		return true
@@ -132,7 +148,7 @@ func (a *goASTAnalyzer) AllowsRule(line int, ruleID string) bool {
 
 func (a *goASTAnalyzer) RuleFacts(line int, ruleID string) ([]string, bool) {
 	switch ruleID {
-	case "rsa", "dsa":
+	case "rsa", "dsa", "aes-block", "gcm-block", "aes-gcm":
 		return append([]string(nil), a.primitiveCalls[line][ruleID]...), true
 	default:
 		return nil, false
@@ -149,5 +165,5 @@ func (a *goASTAnalyzer) Analyze(number int, raw string) Line {
 		searchable = ""
 		kind = "syntax-filtered"
 	}
-	return Line{Number: number, Raw: raw, Searchable: searchable, Kind: kind, Confidence: "HIGH", Detector: "go-ast-v2", Facts: a.facts[number]}
+	return Line{Number: number, Raw: raw, Searchable: searchable, Kind: kind, Confidence: "HIGH", Detector: "go-ast-v3", Facts: a.facts[number]}
 }

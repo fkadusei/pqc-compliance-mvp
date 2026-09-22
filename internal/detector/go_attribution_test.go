@@ -65,6 +65,7 @@ func TestMalformedGoRetainsExplicitFallback(t *testing.T) {
 func FuzzGoRuleAttribution(f *testing.F) {
 	f.Add("package p\nimport rsa \"crypto/rsa\"\nfunc f(){rsa.GenerateKey(r,2048)}")
 	f.Add("package p\nimport \"crypto/ecdsa\"\nfunc f(){ecdsa.GenerateKey(c,r)}")
+	f.Add("package p\nimport (\"crypto/aes\";\"crypto/cipher\")\nfunc f(){b,_:=aes.NewCipher(k);cipher.NewGCMWithTagSize(b,8)}")
 	f.Fuzz(func(t *testing.T, source string) {
 		if len(source) > 64*1024 {
 			t.Skip()
@@ -73,7 +74,7 @@ func FuzzGoRuleAttribution(f *testing.F) {
 		for i, line := range strings.Split(source, "\n") {
 			_ = a.Analyze(i+1, line)
 			if filter, ok := a.(RuleFilter); ok {
-				for _, rule := range []string{"rsa", "dsa", "ecc"} {
+				for _, rule := range []string{"rsa", "dsa", "ecc", "aes-block", "gcm-block", "aes-gcm"} {
 					facts, restricted := filter.RuleFacts(i+1, rule)
 					if restricted && filter.AllowsRule(i+1, rule) != (len(facts) > 0) {
 						t.Fatal("inconsistent Go rule admission")

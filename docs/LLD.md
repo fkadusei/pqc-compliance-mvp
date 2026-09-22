@@ -544,6 +544,8 @@ Agent-capable operations use the same strict schema, idempotency, expected-versi
 
 ## Testing strategy
 
+ADR 0213 registers `aes-block`/`gcm-block` in CryptoDB 1.6.0. Go v3 rule-specific facts require exact imports; AES-GCM is not admitted for Go absent proven block-to-mode linkage. Parameter extraction leaves unknown AES mode/key size empty, reports GCM mode for GCM constructors, and retains short-tag assessment. Classical profile 1.2.0 and matrix 1.2.0 label the changed behavior; stored prior results are not migrated.
+
 ADR 0212's optional detector RuleFilter checks rule admission and returns copied rule-specific facts. Repository matching, evidence and parameter facts all use that restricted view for Go RSA/DSA. Do not append unrelated raw-line facts afterward. Go analyzer provenance is v2; support matrix is 1.1.0; CryptoDB/product schemas remain unchanged. Same-rule same-line multiplicity and unsupported indirect resolution remain bounded limitations.
 
 B2D's repository-shaped integration fixtures use a separate bounded test-only catalog, not a new runtime input or quality-report schema. Group findings by exact relative file before scoring and count every dependency observation; unknown paths and unexpected declarations cannot disappear during grouping. Keep desired findings separate from observed checkpoints. Multi-file wrapper/alias evidence is not a claim that interprocedural analysis is implemented.

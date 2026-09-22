@@ -1,5 +1,13 @@
 # Validation Record
 
+## PQC-052C1B conservative AES/GCM evidence — 2026-09-22
+
+CryptoDB 1.6.0/go-ast-v3 separate generic AES block and unresolved-block GCM; classical profile 1.2.0 retains review/short-tag rejection. Matrix 1.2.0/corpus 1.3.0 explicitly add generic AES to the desired vocabulary rather than accepting the old GCM error. Both build modes now match ten Go sample observations with no sample false positives/misses. This does not establish ecosystem accuracy. Eight engine scenarios prove aliases, lookalikes, shadowing, constructor coexistence without dataflow, malformed fallback, GRAY uncertainty and short-tag classical RED/DISALLOWED. A separate policy test prevents a GREEN observation from hiding constructor uncertainty.
+
+Passed: `make test-scanner-quality`; focused uncached race suites for detector/rules/classical/policy/repository/engine/application/report/matrix/quality; `make test-governance`; `make test-local`; `make test-platform-builds` (Windows AMD64/ARM64 compilation, not native execution); repository-wide vet; `go mod tidy -diff`; scanner/quality builds; whitespace checks. Go-attribution fuzz completed 32,050 executions under a five-second budget without failure. The shared rule/policy-version change justified broader consumer regression. `test-local` includes frontend contract/unit/build checks and dependency audit, not browser automation; its configured opt-in test remained skipped. The first audit attempt was blocked by sandbox DNS; approved rerun passed with zero reported vulnerabilities. The engine golden contract initially retained profile 1.1.0 and was explicitly updated to 1.2.0; no historical reports were modified.
+
+No live customer scans, browser automation, database migrations, remote CI or production qualification were performed. Block-to-mode linkage, key-size propagation and wider semantic/fallback coverage remain open. Organization/job compatibility pins remain governed and were not updated automatically.
+
 ## PQC-052C1A Go RSA/DSA attribution — 2026-09-22
 
 Explicit engine posture assertions pass: unrelated-package-only input has zero findings and GRAY, genuine ECDSA stays RED with one finding, and the mixed-line genuine RSA case stays RED with 3072-bit parameters. Removing false attribution does not manufacture GREEN.

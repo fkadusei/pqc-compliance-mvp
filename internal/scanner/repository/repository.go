@@ -411,6 +411,8 @@ func (s Scanner) keyMarkerFinding(root, path string, line int, marker string) mo
 }
 func remediation(r cryptodb.Rule) string {
 	switch r.ID {
+	case "aes-block", "gcm-block":
+		return "Resolve the block algorithm, mode, key parameters and authenticated-encryption usage before assessing safety; constructor presence alone is insufficient."
 	case "md5", "des", "triple-des", "rc4", "aes-ecb", "legacy-tls":
 		return "Replace this disallowed construction with an approved algorithm or protocol profile and validate interoperability before removal."
 	case "sha1":

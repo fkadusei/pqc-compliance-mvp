@@ -2,12 +2,31 @@ package cryptodb
 
 import "testing"
 
+func TestAESConstructionRulesDoNotInventModeOrAlgorithm(t *testing.T) {
+	db, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range db.Rules {
+		switch r.ID {
+		case "aes-gcm":
+			if r.Matches("aes.NewCipher(key)") || r.Matches("cipher.NewGCMWithTagSize(block,16)") {
+				t.Fatal("constructor incorrectly proves AES-GCM")
+			}
+		case "aes-block", "gcm-block":
+			if r.Status != "GRAY" || r.QuantumRisk {
+				t.Fatal("unresolved constructor is not review-only")
+			}
+		}
+	}
+}
+
 func TestClassicalBaselineRules(t *testing.T) {
 	database, err := Load()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if database.Version != "1.5.0" {
+	if database.Version != "1.6.0" {
 		t.Fatalf("CryptoDB version = %q", database.Version)
 	}
 	tests := map[string]string{

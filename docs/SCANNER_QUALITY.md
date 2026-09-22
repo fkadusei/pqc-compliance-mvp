@@ -1,6 +1,12 @@
 # Scanner quality measurements
 
-## Current checkpoint: PQC-052C1A
+## Current checkpoint: PQC-052C1B
+
+CryptoDB **1.6.0**, go-ast-v3, matrix **1.2.0**, corpus **1.3.0** retain AES-block/GCM-constructor uncertainty rather than claiming AES-GCM. The existing AES sample now expects one `aes-block` observation: generic AES was explicitly outside the old oracle vocabulary. No desired GCM use has been relabelled as correct. Both build modes match ten Go observations with zero sample false positives/misses; this small sample is not ecosystem accuracy. Python gaps remain.
+
+Eight separate engine scenarios prove GRAY for unknown mode/block, conservative coexistence without dataflow inference, aliases, package lookalikes, shadowing and malformed fallback. A short GCM tag still receives RED classical security while PQC stays GRAY. The 39-case JSON corpus count stays unchanged; integration scenarios are not added to its denominators. See [ADR 0213](adr/0213-conservative-aes-gcm-construction-evidence.md).
+
+## Historical checkpoint: PQC-052C1A
 
 `go-ast-v2` fixes two measured Go attribution errors: unrelated-package RSA and ECDSA-as-DSA. Matrix version is 1.1.0; corpus remains 1.2.1 (39 cases). In both parser build modes the Go sample has nine true positives, one false positive and no misses: precision 0.9, recall 1. These are small-sample results, not ecosystem accuracy. The remaining false positive is AES-constructor/GCM confusion, deferred explicitly to C1B. Python and malformed-Go fallback limitations remain.
 

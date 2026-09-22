@@ -2,6 +2,8 @@
 
 ## Active sequence — 2026-09-22
 
+Latest: C1B fixes the last measured Go false attribution through conservative constructor evidence. Next is **PQC-052C2**, Python alias and bounded parameter fixes. Do not infer block/mode linkage or completed Go ecosystem support; B2 breadth/review remains open.
+
 Latest: PQC-052C1A removes two Go attribution false positives. Next is **PQC-052C1B**, conservative AES constructor/mode attribution, followed by measured Python fixes. B2 breadth/review/thresholds remain open; earlier checkpoints below are historical.
 
 Latest: PQC-052B2D adds three synthetic multi-file repository scenarios. Next is **PQC-052C1**, fixing reproduced Go attribution defects using the existing evidence. Broader B2 corpus, independent review and approved thresholds remain unfinished alongside this work; they need not block correcting known defects. Earlier checkpoints below remain historical.

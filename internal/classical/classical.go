@@ -14,7 +14,7 @@ import (
 
 const (
 	ProfileName    = "NIST"
-	ProfileVersion = "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.1.0"
+	ProfileVersion = "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.2.0"
 )
 
 type Result struct {
@@ -94,7 +94,7 @@ func extractCryptographicParameters(finding model.Finding, assessment model.Clas
 		}
 	}
 	switch finding.RuleID {
-	case "aes-gcm":
+	case "aes-gcm", "gcm-block":
 		parameters.CipherMode = "GCM"
 	case "aes-cbc":
 		parameters.CipherMode = "CBC"
@@ -238,6 +238,16 @@ func assess(finding model.Finding, context EvaluationContext) (model.ClassicalAs
 		return classical, standard
 	}
 	switch finding.RuleID {
+	case "aes-block":
+		set(model.Gray, model.ComplianceReviewRequired, "AES block construction is observed, but mode, key strength and safe use are not established.", "NIST SP 800-38A", 0)
+		return classical, standard
+	case "gcm-block":
+		if tagBits, ok := gcmTagBits(combined); ok && tagBits < 96 {
+			set(model.Red, model.ComplianceDisallowed, "The observed GCM tag is shorter than the enforced 96-bit minimum; the underlying block algorithm remains unresolved.", "NIST SP 800-38D", 0)
+		} else {
+			set(model.Gray, model.ComplianceReviewRequired, "GCM construction is observed, but the underlying block algorithm, key strength and safe use are not established.", "NIST SP 800-38D", 0)
+		}
+		return classical, standard
 	case "md5":
 		if operation.Operation == model.OperationNonSecurityChecksum {
 			set(model.Gray, model.ComplianceReviewRequired, "MD5 appears to be used as a non-security checksum, but static evidence cannot prove that no security decision depends on it.", "NIST SP 800-131A Rev. 2", 0)

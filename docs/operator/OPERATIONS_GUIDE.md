@@ -1,5 +1,7 @@
 # PQCScan operator guide
 
+C1B scans use CryptoDB 1.6.0/go-ast-v3 and classical profile 1.2.0. Earlier AES-GCM/GREEN constructor observations may become generic AES or unresolved-block GCM/GRAY. This is a detection/policy correction, not source remediation. Historical results and organization/job version pins are not rewritten; review governed compatibility before upgrading pinned execution profiles. Eight local AES/GCM scenarios are included in `make test-scanner-quality`.
+
 Go scans with `go-ast-v2` can have fewer RSA/DSA findings because unrelated-package calls and ECDSA/DSA overlaps are rejected. This is corrected detection, not proof that deployed code changed or was remediated. Compare detector provenance when comparing scans; historical reports are unchanged. AES attribution and lexical-fallback limitations remain documented in ADR 0212.
 
 `make test-scanner-quality` also runs seven local certificate/TLS scenarios in addition to the 39-case measurement checkpoints. They use in-memory transport and ephemeral signer objects; no external endpoint, trust installation, saved private key or provider setup is needed. New Maven scans may differ from historical reports because the default scope is corrected to `compile`; no stored report is rewritten. See ADR 0211.

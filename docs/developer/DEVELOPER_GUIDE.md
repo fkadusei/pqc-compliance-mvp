@@ -1,5 +1,7 @@
 # PQCScan developer guide
 
+C1B registers `aes-block` and `gcm-block` in CryptoDB 1.6.0 with GRAY PQC evidence. Go AST v3 requires exact imports and never treats constructor coexistence as dataflow proof. Classical profile 1.2.0 leaves unknown mode/block for review while retaining short-tag rejection. Preserve these boundaries when adding future linkage/key-size analysis; see ADR 0213. Corpus 1.3.0 intentionally introduces generic AES into the desired vocabulary.
+
 PQC-052C1A adds an optional `detector.RuleFilter` for Go RSA/DSA. Preserve exact import/shadow checks and use only returned rule-specific facts for matching/evidence; never reattach unrelated same-line text. `go-ast-v2` and matrix 1.1.0 distinguish new evidence. Lexical fallback is not import-verified. AES mode work remains C1B; see ADR 0212.
 
 PQC-052B2D adds `TestRepositoryShapedGroundTruth` and `testdata/repositories.json`: three original Go/Python/JavaScript multi-file layouts executed only as scanner inputs. Desired findings/parameters are separate from observed checkpoints; the Python cross-module key size remains unresolved. Keep per-file matching, unexpected-evidence checks, path/count/size bounds and native/non-cgo validation. These scenarios are outside the 39-case JSON metrics and do not replace independent review or representative-repository qualification.

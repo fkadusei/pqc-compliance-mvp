@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
-  "matrix_version": "1.1.0",
-  "ruleset_version": "1.5.0",
+  "matrix_version": "1.2.0",
+  "ruleset_version": "1.6.0",
   "scope": "Repository detection capabilities; not installed-build attestation or production ecosystem qualification.",
   "quality_status": "unmeasured",
   "global_limitations": [
@@ -86,7 +86,7 @@
       "limitations": [
         "Import basename/alias normalization is syntactic, not package type-checking.",
         "No go build-tag selection or interprocedural resolution.",
-        "aes.NewCipher pattern alone does not prove GCM use; rule association requires ground-truth review in PQC-052B."
+        "AES block and GCM construction are separate GRAY observations; no block-to-mode dataflow linkage or safe-use claim is inferred."
       ],
       "id": "go-stdlib",
       "language": "Go",
@@ -102,7 +102,7 @@
         "hmac.New",
         "crypto/rand versus math/rand"
       ],
-      "parser": "go-ast-v2: standard Go parser, cgo independent; direct RSA/DSA calls require exact imports and unshadowed receivers",
+      "parser": "go-ast-v3: standard Go parser, cgo independent; RSA/DSA/AES/GCM direct calls require exact imports and unshadowed receivers",
       "fallback": "pattern-fallback on invalid or unavailable source",
       "source_files": [
         "internal/detector/go_ast.go",

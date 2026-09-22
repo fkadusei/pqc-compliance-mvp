@@ -14,8 +14,8 @@
 **Source version:** `0.100.0`
 **Policy capability clarification:** built-in Go PQC/classical evaluation and strict organization-profile registration/read are implemented. Dispatch binds a selected profile reference after date/compatibility checks; this is not proof of general uploaded-rule execution. Cryptographic policy authoring/activation, exact-profile evaluation, composition, exceptions, preview/re-evaluation and signed distribution remain planned under PQC-026A/B and PQC-027–031. Authentication provider-change policies are a separate capability. [ADR 0206](adr/0206-scanner-first-evidence-and-policy-boundaries.md) and [policy design](CRYPTOGRAPHIC_POLICY_DESIGN.md) capture the accepted boundaries and open choices.
 **Implementation baseline:** deterministic scanning/policy, enforced cryptographic-use inventory and source gate, authenticated discovery lifecycle, governed webhook-secret activation/revocation plus concrete Vault KV v2 custody, imported-key AWS KMS GitHub App signer contract, signed image admission, exact enrollment projection, normal mTLS traffic, live CSI renewal, locally qualified API/broker client-certificate revocation, API/PostgreSQL outage recovery, collector-broker process recovery, two-replica rolling identity replacement, and authorized evaluation signer recovery
-**Current development edge:** `PQC-052C1A` adds go-ast-v2 exact-import/unshadowed-call RSA/DSA filtering and rule-specific evidence (ADR 0212). The Go sample's false positives drop from three to one; same-line unrelated calls cannot contaminate admitted RSA parameter facts. Matrix is 1.1.0, corpus stays 1.2.1. AES constructor/GCM confusion, Python gaps and malformed-Go fallback risks remain. This is bounded local evidence, not independent or production qualification.
-**Immediate next slice:** `PQC-052C1B` — correct AES constructor/mode attribution while preserving generic or unknown-mode evidence and conservative posture. Broader B2 corpus, independent review and approved thresholds remain open alongside measured fixes.
+**Current development edge:** `PQC-052C1B` adds conservative AES-block/GCM-constructor observations (ADR 0213), CryptoDB 1.6.0, go-ast-v3, matrix 1.2.0 and corpus 1.3.0. Unknown mode/block remains GRAY; known short tags retain RED classical assessment under profile 1.2.0. Ten Go sample observations now match without false positives/misses; this is bounded local evidence, not full accuracy. Proven block/mode linkage, Python gaps, broader B2 and independent qualification remain open.
+**Immediate next slice:** `PQC-052C2` — fix measured Python direct-import alias detection, then address bounded wrapper/parameter propagation without inventing unknown values. B2 representative coverage and independent acceptance remain open alongside fixes.
 
 **Priority decision:** `PQC-043C2B4E` remains paused. See [support matrix](SCANNER_SUPPORT_MATRIX.md) for implemented patterns and [coverage plan](SCANNER_COVERAGE_PLAN.md) for planned languages/mainframes/assets. Production configuration/source loading, live provider operations and protected-tag web publication remain open. The matrix does not change runtime coverage/posture semantics or establish accuracy measurements.
 
@@ -242,7 +242,7 @@ The cryptographic context gap is also explicit: findings, policy decisions, owne
 
 ## Next three development slices
 
-1. `PQC-052C1B`: correct AES constructor/mode attribution without discarding uncertainty; keep broader B2 corpus/review/threshold qualification open.
+1. `PQC-052C2`: fix measured Python alias/parameter gaps with explicit uncertainty; broader B2 qualification remains open.
 2. `PQC-052C`: fix measured semantic gaps and exercise actual scan results through policy, signed acceptance, PostgreSQL and the dashboard.
 3. `PQC-052D/E/F`: deepen dependency/configuration evidence and qualify scale, coverage failure, parser resilience and platform behavior; prioritize by corpus findings.
 

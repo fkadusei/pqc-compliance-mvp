@@ -1,5 +1,7 @@
 # PQCScan administrator guide
 
+C1B now distinguishes "AES block created; mode unresolved" from "GCM constructed; block algorithm unresolved." Neither proves safe AES-GCM use. Expect review/GRAY until sufficient evidence exists; known short GCM tags can still be RED on the separate classical-security view. Do not interpret a new GRAY result as a newly introduced vulnerability or an automatic remediation. See ADR 0213.
+
 PQC-052C1A removes two classes of Go false alarms; finding counts and derived posture can change on re-scan without a source change. That is not automatic remediation or full ecosystem qualification. The remaining AES-constructor/GCM issue is explicitly next under C1B. See [scanner quality](../SCANNER_QUALITY.md).
 
 New scans now report Maven's omitted dependency scope as `compile`, not the earlier `runtime`; historical reports are unchanged. Python versions can include constraint operators such as `==` or `>=` and are not installed-version proof. TLS tests confirm hybrid key exchange plus an RSA certificate remains transitional YELLOW rather than fully GREEN. See ADR 0211 for this bounded local evidence.
