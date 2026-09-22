@@ -35,7 +35,7 @@ func TestTreeSitterPython(t *testing.T) {
 	a := ForSource("service.py", source)
 	first := a.Analyze(1, "\"\"\"RSA docstring\"\"\"")
 	call := a.Analyze(4, "key = r.generate_private_key(")
-	if call.Detector != "python-tree-sitter-v1" {
+	if call.Detector != "python-tree-sitter-v2" {
 		t.Skip("Tree-sitter unavailable in this build; lexical fallback active")
 	}
 	if first.Searchable != "" || call.Searchable == "" || len(call.Facts) < 1 || !containsFact(call.Facts, "rsa.generate_private_key", "key_size=2048") {

@@ -2,7 +2,7 @@
 
 Generated from `internal/supportmatrix/matrix.json`; do not edit this view independently.
 
-Schema: 1.0.0. Matrix: 1.2.0. CryptoDB: 1.6.0. Quality: **unmeasured**.
+Schema: 1.0.0. Matrix: 1.3.0. CryptoDB: 1.6.0. Quality: **unmeasured**.
 
 Repository detection capabilities; not installed-build attestation or production ecosystem qualification.
 
@@ -18,7 +18,7 @@ Repository detection capabilities; not installed-build attestation or production
 - Status: **bounded-patterns**; quality: **unmeasured**
 - Extensions: .py
 - Library/API release range: Not qualified against a library release range; syntactic patterns only.
-- Parser: python-tree-sitter-v1: any cgo platform with a compatible C compiler; go-tree-sitter v0.25.0 and Python grammar v0.25.0
+- Parser: python-tree-sitter-v2: portable cgo parser; bounded module-level direct RSA/EC function imports with conservative binding checks
 - Fallback: python-lexical-v1 when native parser unavailable or sanitization fails
 - API families: rsa.generate_private_key; ec.generate_private_key; ec.ECDSA; ec.ECDH; X25519PrivateKey
 - Operations: source-call candidate; runtime execution not established

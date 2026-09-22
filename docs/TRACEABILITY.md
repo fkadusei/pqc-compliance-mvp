@@ -1,5 +1,7 @@
 # Architecture and delivery traceability
 
+PQC-052C2A / ADR 0214 → native Python direct-import binding scan, rule-specific bounded facts, classical exponent guard → import/alias/shadow/reimport/wildcard/dynamic/budget tests, literal/hex/unknown/nested/string/same-line engine tests, native/fallback corpus and fuzz. Native local evidence only; fallback resolution, wrappers, broad qualified-call typed facts and independent qualification remain open.
+
 PQC-052C1B / ADR 0213 → CryptoDB aes-block/gcm-block, Go constructor rule filter, classical review/short-tag assessment, versioned matrix/corpus → eight conservative engine scenarios, existing explicit AES-GCM regressions, native/non-cgo measurement, policy/report integration and fuzz. Block-to-mode dataflow and production qualification remain open.
 
 PQC-052C1A / ADR 0212 → detector.RuleFilter, Go exact import/object checks, per-rule canonical facts, repository matching/evidence → alias/lookalike/shadow/duplicate/DSA/string/fallback tests, engine same-line 3072-versus-1024 test, fuzz and quality checkpoints. RSA/DSA attribution only; AES and wider semantic/fallback qualification remain open.

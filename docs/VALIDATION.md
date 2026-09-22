@@ -1,5 +1,15 @@
 # Validation Record
 
+## PQC-052C2A Python direct imports and parameter safety — 2026-09-22
+
+Native Python v2/matrix 1.3.0 detects the unchanged sample's five expected findings with zero misses/false positives and five of six parameter checks correct. Non-cgo remains four detections, one miss and three parameter checks. Exact RSA/EC imports, aliases, multiline calls, lookalikes, assignment/parameter shadowing, replacement imports, wildcards, dynamic namespaces, import order, nested imports, comments and the 64-import cap are tested. Engine cases prove literal/hex sizes, unknown/nested/string/multiple-call uncertainty and unresolved EC curves without inventing assurance.
+
+New tests exposed and corrected two pre-existing classical inference errors: Python public exponent as RSA size, and generic ECC-family X25519 text as an observed curve. Classical profile 1.3.0 labels those corrections. The first implementation exceeded the allocation gate (106,708 allocations); a bounded no-relevant-name fast path removes unnecessary binding traversal. The original 100,000 limit is unchanged and passes. Wrapper and broader qualified-call normalization remain open; no desired oracle was rewritten to hide misses.
+
+Passed: native/non-cgo `make test-scanner-quality`; explicit non-cgo detector/repository/classical tests; focused uncached race tests; complete `go test ./...` consumer regression; focused vet; scanner/quality builds; governance/crypto-agility; whitespace checks. Python fuzz with new direct-import seeds completed 95,166 executions under a five-second budget without failure. Repository private-material and allocation regressions pass. Existing native-only tests remain intentionally unavailable in non-cgo builds; fallback is not equivalent coverage.
+
+No frontend/browser, database integration, cloud or remote CI was run: product wire shapes, dependencies, persistence and UI routes are unchanged. New native Linux/Windows v2 behavior still needs fresh CI; previous portability evidence is not relabelled. Historical reports and organization/job pins were not modified. Independent review and production qualification remain open.
+
 ## PQC-052C1B conservative AES/GCM evidence — 2026-09-22
 
 CryptoDB 1.6.0/go-ast-v3 separate generic AES block and unresolved-block GCM; classical profile 1.2.0 retains review/short-tag rejection. Matrix 1.2.0/corpus 1.3.0 explicitly add generic AES to the desired vocabulary rather than accepting the old GCM error. Both build modes now match ten Go sample observations with no sample false positives/misses. This does not establish ecosystem accuracy. Eight engine scenarios prove aliases, lookalikes, shadowing, constructor coexistence without dataflow, malformed fallback, GRAY uncertainty and short-tag classical RED/DISALLOWED. A separate policy test prevents a GREEN observation from hiding constructor uncertainty.

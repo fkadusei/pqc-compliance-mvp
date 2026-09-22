@@ -12,7 +12,7 @@ func TestNativePythonPortableMultilineAndComments(t *testing.T) {
 	a := ForSource("fixture.py", []byte(source))
 	lines := strings.Split(source, "\n")
 	call := a.Analyze(4, lines[3])
-	if call.Detector != "python-tree-sitter-v1" || !containsFact(call.Facts, "rsa.generate_private_key", "key_size=3072") {
+	if call.Detector != "python-tree-sitter-v2" || !containsFact(call.Facts, "rsa.generate_private_key", "key_size=3072") {
 		t.Fatalf("native Python unavailable or multiline facts lost: %+v", call)
 	}
 	if a.Analyze(1, lines[0]).Searchable != "" || a.Analyze(2, lines[1]).Searchable != "" || strings.Contains(strings.Join(call.Facts, " "), "1024") {

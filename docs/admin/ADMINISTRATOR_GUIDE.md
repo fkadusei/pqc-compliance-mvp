@@ -1,5 +1,7 @@
 # PQCScan administrator guide
 
+C2A improves native Python imported-function detection. A new finding may reflect better detection, not newly introduced code. Unresolved key sizes—including wrapper-provided values—remain unassessed; a public exponent is not a key size. The lexical fallback has lower coverage and is labelled separately. See [measurement limits](../SCANNER_QUALITY.md).
+
 C1B now distinguishes "AES block created; mode unresolved" from "GCM constructed; block algorithm unresolved." Neither proves safe AES-GCM use. Expect review/GRAY until sufficient evidence exists; known short GCM tags can still be RED on the separate classical-security view. Do not interpret a new GRAY result as a newly introduced vulnerability or an automatic remediation. See ADR 0213.
 
 PQC-052C1A removes two classes of Go false alarms; finding counts and derived posture can change on re-scan without a source change. That is not automatic remediation or full ecosystem qualification. The remaining AES-constructor/GCM issue is explicitly next under C1B. See [scanner quality](../SCANNER_QUALITY.md).

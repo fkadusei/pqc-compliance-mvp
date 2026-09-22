@@ -88,9 +88,16 @@ func lineCommentExtension(ext string) bool {
 }
 
 type treeSitterPythonAnalyzer struct {
-	lines     []string
-	aliases   map[string]string
-	callFacts map[int][]string
+	lines           []string
+	aliases         map[string]string
+	callFacts       map[int][]string
+	directRuleFacts map[int]map[string][]string
+}
+
+func (a *treeSitterPythonAnalyzer) AllowsRule(_ int, _ string) bool { return true }
+func (a *treeSitterPythonAnalyzer) RuleFacts(line int, rule string) ([]string, bool) {
+	facts := a.directRuleFacts[line][rule]
+	return append([]string(nil), facts...), len(facts) > 0
 }
 
 func (a *treeSitterPythonAnalyzer) Analyze(number int, raw string) Line {
@@ -105,7 +112,7 @@ func (a *treeSitterPythonAnalyzer) Analyze(number int, raw string) Line {
 	}
 	facts := canonicalFacts(searchable, a.aliases)
 	facts = appendUnique(facts, a.callFacts[number]...)
-	return Line{Number: number, Raw: raw, Searchable: searchable, Kind: kind, Confidence: "HIGH", Detector: "python-tree-sitter-v1", Facts: facts}
+	return Line{Number: number, Raw: raw, Searchable: searchable, Kind: kind, Confidence: "HIGH", Detector: "python-tree-sitter-v2", Facts: facts}
 }
 
 func appendUnique(existing []string, values ...string) []string {

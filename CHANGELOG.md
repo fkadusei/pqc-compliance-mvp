@@ -1,5 +1,9 @@
 # Changelog
 
+- C2A parameter safety also prevents the generic ECC/ECDSA/ECDH/X25519 family label from manufacturing observed X25519 curve/strength; explicit source/public curve evidence remains supported.
+
+- PQC-052C2A / ADR 0214: add bounded native Python direct RSA/EC function-import aliases, conservative shadow/dynamic-binding rejection and isolated literal key-size facts. Label Python v2/matrix 1.3.0. Classical profile 1.3.0 rejects public-exponent inference for unresolved Python RSA size. Native sample miss resolved; lexical fallback and wrapper propagation remain limited. No target execution, schema or historical-result migration.
+
 - PQC-052C1B / ADR 0213: CryptoDB 1.6.0 separates AES block and GCM constructor evidence as GRAY; go-ast-v3 requires exact imports for these calls and makes no AES-GCM dataflow inference. Classical profile 1.2.0 retains short-tag RED and unresolved-construction review. Matrix 1.2.0/corpus 1.3.0 include generic AES. Historical results and governed job/profile pins are unchanged.
 
 - PQC-052C1A / ADR 0212: require exact imported unshadowed Go RSA/DSA primitive calls, reject duplicate aliases, and isolate admitted call facts from unrelated same-line evidence. Label go-ast-v2/matrix 1.1.0. Two sample false positives disappear; AES mode and malformed-source fallback limitations remain. Findings/posture may change on new scans; historical evidence is preserved.

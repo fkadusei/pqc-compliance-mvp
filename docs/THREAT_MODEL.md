@@ -1,5 +1,9 @@
 # MVP Threat Model
 
+Algorithm-family labels must not supply parameter evidence. C2A normalization removes the generic ECC family's listed X25519 alternative from inference text; only actual source/public metadata can establish a curve. This prevents an unresolved curve gaining false classical assurance.
+
+Imported Python function aliases may be shadowed or rebound, and unrelated argument values or public exponents may falsely appear to establish key strength. ADR 0214 expands only exact bounded native imports, closes known binding ambiguity/dynamic namespaces, and isolates literal keyword facts while suppressing numeric inference for multiple same-line calls. The classical Python first-number heuristic is disabled. Runtime patching and broader qualified-call/whole-program normalization remain limitations, not verified authority.
+
 Treating AES block construction as AES-GCM could invent authenticated encryption and produce unjustified GREEN. ADR 0213 retains GRAY generic AES and unresolved-block GCM evidence instead, requires exact unshadowed Go imports and preserves known short-tag classical rejection. Coexisting calls do not prove dataflow. Future mode/key propagation must prove bindings and handle mutation/aliasing before strengthening these observations.
 
 Go package lookalikes, shadowed receivers and unrelated same-line calls could fabricate primitive attribution or contaminate key sizes. ADR 0212 filters RSA/DSA through exact import paths, parser object bindings and duplicate-alias denial, then limits matching/evidence to admitted call facts. This is not full type checking; malformed-source fallback and other rule families remain limited and must not be described as equivalently verified.

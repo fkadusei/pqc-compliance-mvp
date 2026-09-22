@@ -1,5 +1,7 @@
 # PQCScan developer guide
 
+C2A adds native Python direct RSA/EC function-import bindings with a 64-candidate cap and file-wide ambiguity rejection. Rule-specific facts preserve only bounded literal key_size keywords; public exponents, expressions and multiple-call lines cannot invent size. Python v2/matrix 1.3.0 and classical profile 1.3.0 label the changes. Keep fallback and wrapper gaps explicit; see ADR 0214.
+
 C1B registers `aes-block` and `gcm-block` in CryptoDB 1.6.0 with GRAY PQC evidence. Go AST v3 requires exact imports and never treats constructor coexistence as dataflow proof. Classical profile 1.2.0 leaves unknown mode/block for review while retaining short-tag rejection. Preserve these boundaries when adding future linkage/key-size analysis; see ADR 0213. Corpus 1.3.0 intentionally introduces generic AES into the desired vocabulary.
 
 PQC-052C1A adds an optional `detector.RuleFilter` for Go RSA/DSA. Preserve exact import/shadow checks and use only returned rule-specific facts for matching/evidence; never reattach unrelated same-line text. `go-ast-v2` and matrix 1.1.0 distinguish new evidence. Lexical fallback is not import-verified. AES mode work remains C1B; see ADR 0212.

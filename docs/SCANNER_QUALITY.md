@@ -1,6 +1,14 @@
 # Scanner quality measurements
 
-## Current checkpoint: PQC-052C1B
+## Current checkpoint: PQC-052C2A
+
+An EC engine regression also closes a pre-existing inference from the catalog's generic family label to X25519. Missing curve evidence now stays unknown; actual curve evidence remains evaluated. This applies to generic ECC observations beyond the new Python alias path.
+
+Native Python v2/matrix 1.3.0 recognizes bounded direct RSA/EC function imports and aliases, with conservative binding checks and rule-specific numeric facts. Classical profile 1.3.0 prevents the public exponent from masquerading as an unknown Python RSA key size. CryptoDB 1.6.0 and the desired corpus 1.3.0 remain unchanged.
+
+The native Python sample now detects all five expected findings (zero misses/false positives) and passes five of six parameter checks. The fallback remains four detections, one miss and three of six parameter checks. Wrapper propagation is still unresolved. These small samples are not ecosystem qualification. Additional engine scenarios require unknown/nested/string/same-line sizes to remain unassessed rather than acquire numeric assurance. See [ADR 0214](adr/0214-python-direct-function-imports.md).
+
+## Historical checkpoint: PQC-052C1B
 
 CryptoDB **1.6.0**, go-ast-v3, matrix **1.2.0**, corpus **1.3.0** retain AES-block/GCM-constructor uncertainty rather than claiming AES-GCM. The existing AES sample now expects one `aes-block` observation: generic AES was explicitly outside the old oracle vocabulary. No desired GCM use has been relabelled as correct. Both build modes match ten Go observations with zero sample false positives/misses; this small sample is not ecosystem accuracy. Python gaps remain.
 

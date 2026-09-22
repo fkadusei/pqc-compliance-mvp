@@ -2,6 +2,8 @@
 
 ## Active sequence — 2026-09-22
 
+Latest: C2A resolves the native direct-import alias miss and prevents public-exponent key-size inference. Next is **PQC-052C2B**, bounded Python parameter/wrapper and qualified-call typed facts. Fallback gaps, broader B2 and independent qualification remain open.
+
 Latest: C1B fixes the last measured Go false attribution through conservative constructor evidence. Next is **PQC-052C2**, Python alias and bounded parameter fixes. Do not infer block/mode linkage or completed Go ecosystem support; B2 breadth/review remains open.
 
 Latest: PQC-052C1A removes two Go attribution false positives. Next is **PQC-052C1B**, conservative AES constructor/mode attribution, followed by measured Python fixes. B2 breadth/review/thresholds remain open; earlier checkpoints below are historical.

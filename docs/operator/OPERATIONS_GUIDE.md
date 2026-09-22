@@ -1,5 +1,7 @@
 # PQCScan operator guide
 
+C2A native builds may discover RSA/EC function aliases previously missed; non-cgo/invalid-source fallback is unchanged. Classical profile 1.3.0 can change prior inferred assurance to GRAY when only a Python public exponent was known. Historical reports and governed profile pins remain unchanged. Prior native-platform portability tests do not qualify new v2 alias behavior; current native Windows/Linux evidence is pending.
+
 C1B scans use CryptoDB 1.6.0/go-ast-v3 and classical profile 1.2.0. Earlier AES-GCM/GREEN constructor observations may become generic AES or unresolved-block GCM/GRAY. This is a detection/policy correction, not source remediation. Historical results and organization/job version pins are not rewritten; review governed compatibility before upgrading pinned execution profiles. Eight local AES/GCM scenarios are included in `make test-scanner-quality`.
 
 Go scans with `go-ast-v2` can have fewer RSA/DSA findings because unrelated-package calls and ECDSA/DSA overlaps are rejected. This is corrected detection, not proof that deployed code changed or was remediated. Compare detector provenance when comparing scans; historical reports are unchanged. AES attribution and lexical-fallback limitations remain documented in ADR 0212.

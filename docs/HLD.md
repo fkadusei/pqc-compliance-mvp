@@ -294,6 +294,8 @@ The reusable engine is the shared collection/report core for CLI and authenticat
 
 ## Current validation boundary
 
+ADR 0214 adds bounded native Python direct-function import recognition without executing source or loading target dependencies. Binding ambiguity suppresses expansion; unknown parameters remain review-only. This is candidate evidence, not proof of installed-library behavior or full program execution.
+
 ADR 0213 separates generic AES block from GCM construction and keeps both review-only without proven linkage. Deterministic classical policy can still reject a known short tag independently of PQC GRAY. This changes scan interpretation, not tenant/scan authority or schema boundaries.
 
 ADR 0212 introduces a bounded semantic rule-admission seam: valid Go RSA/DSA direct calls require exact imports and unshadowed receivers, with rule-specific facts isolated from other source text. This improves candidate evidence, not tenant/network authority or production qualification. Existing lexical fallback remains explicitly limited.

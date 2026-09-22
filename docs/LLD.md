@@ -544,6 +544,8 @@ Agent-capable operations use the same strict schema, idempotency, expected-versi
 
 ## Testing strategy
 
+ADR 0214 uses module-level exact RSA/EC imports, a 64-import expansion cap and conservative file-wide identifier-use checks. Per-rule facts for direct aliases retain only bounded literal key_size keywords; multiple calls on a line suppress parameter inference. Public exponents/expressions cannot supply size. Python native v2 and matrix 1.3.0 label this path; classical profile 1.3.0 closes the existing exponent heuristic. Lexical fallback is unchanged.
+
 ADR 0213 registers `aes-block`/`gcm-block` in CryptoDB 1.6.0. Go v3 rule-specific facts require exact imports; AES-GCM is not admitted for Go absent proven block-to-mode linkage. Parameter extraction leaves unknown AES mode/key size empty, reports GCM mode for GCM constructors, and retains short-tag assessment. Classical profile 1.2.0 and matrix 1.2.0 label the changed behavior; stored prior results are not migrated.
 
 ADR 0212's optional detector RuleFilter checks rule admission and returns copied rule-specific facts. Repository matching, evidence and parameter facts all use that restricted view for Go RSA/DSA. Do not append unrelated raw-line facts afterward. Go analyzer provenance is v2; support matrix is 1.1.0; CryptoDB/product schemas remain unchanged. Same-rule same-line multiplicity and unsupported indirect resolution remain bounded limitations.

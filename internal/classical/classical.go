@@ -14,7 +14,7 @@ import (
 
 const (
 	ProfileName    = "NIST"
-	ProfileVersion = "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.2.0"
+	ProfileVersion = "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.3.0"
 )
 
 type Result struct {
@@ -415,7 +415,12 @@ var (
 )
 
 func rsaBits(value string) (int, bool) {
-	for _, pattern := range rsaKeyPatterns {
+	for index, pattern := range rsaKeyPatterns {
+		// Python's first argument is a public exponent, not a key size. Only
+		// explicit size evidence may establish size for this API.
+		if index == 2 && strings.Contains(value, "RSA.GENERATE_PRIVATE_KEY") {
+			continue
+		}
 		if bits, ok := matchedBits(pattern, value); ok {
 			return bits, true
 		}
