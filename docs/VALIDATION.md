@@ -1,5 +1,9 @@
 # Validation Record
 
+## Native Python portability CI — 2026-09-22
+
+PR #183 run [35694194802](https://github.com/fkadusei/pqc-compliance-mvp/actions/runs/35694194802), source commit 2108a55, passed the explicit cgo `TestNativePython` jobs on macOS (29s), Ubuntu (1m03s) and Windows (2m23s). These jobs assert native parsing rather than skipping to fallback. This resolves the earlier pending native-parser CI checks below, but does not qualify full Windows scanner operation, deployment or ecosystem accuracy. The browser job also passed in 1m46s; the full test job was still running when this evidence entry was written.
+
 ## PQC-052B1 synthetic corpus measurement — 2026-09-22
 
 ADR 0208 adds 31 original synthetic cases and a no-target real-engine measurement command. Desired oracle and measured native/non-cgo checkpoints are separate. Per-profile TP/FP/FN, duplicates, all specified parameter checks, collection errors and unexercised scope are retained; zero denominators are null. The native checkpoint exposes three Go false positives, one Python direct-import miss and missing wrapper key size; non-cgo adds descriptive/lookalike false positives and multiline parameter loss. These are documented defects, not acceptable-accuracy claims.

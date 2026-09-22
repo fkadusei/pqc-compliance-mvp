@@ -4,6 +4,8 @@
 
 **As of:** 2026-09-22
 
+**Python portability evidence:** PR #183 run 35694194802 passed native cgo parser tests on macOS, Linux and Windows. Earlier pending-parser statements are superseded by this evidence; full Windows scanner/runtime and ecosystem qualification remain open. See VALIDATION.md for exact scope.
+
 **Future naming decision:** ADR 0188 approves **CipherPosture** as the future brand, **Enterprise Cryptographic Posture Management** as the category, `cipherposture-platform` as the target repository and `cipherposture` as the target CLI. This is planned `PQC-055` migration only. Current PQCScan, `pqc-compliance-mvp` and all runtime/trust/schema identifiers remain authoritative.
 
 **B3D2 persistence:** ADR 0172 repairs migration-065 upgrades; ADR 0173 and migrations 066/067 add forced-RLS confirmations and bounded immutable result receipts. Confirmation consumption and domain mutation commit together. A revoked session cannot retrieve a browser receipt.
