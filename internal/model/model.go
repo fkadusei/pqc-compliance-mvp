@@ -98,6 +98,7 @@ type Asset struct {
 }
 
 type Finding struct {
+	Assessment    *Assessment              `json:"assessment,omitempty"`
 	ID            string                   `json:"id"`
 	RuleID        string                   `json:"rule_id"`
 	RuleVersion   string                   `json:"rule_version"`
@@ -171,6 +172,7 @@ type ScanError struct {
 }
 
 type Report struct {
+	Assessment    *Assessment       `json:"assessment,omitempty"`
 	SchemaVersion string            `json:"schema_version"`
 	ToolVersion   string            `json:"tool_version"`
 	GeneratedAt   time.Time         `json:"generated_at"`
@@ -186,4 +188,12 @@ type Report struct {
 	Coverage      Coverage          `json:"coverage"`
 	Suppressions  []Suppression     `json:"suppressions,omitempty"`
 	Errors        []ScanError       `json:"errors,omitempty"`
+}
+
+// Assessment identifies the built-in evaluator actually executed. Historical
+// reports without this field retain their original meaning.
+type Assessment struct {
+	Version string `json:"version"`
+	Status  Status `json:"status"`
+	Reason  string `json:"reason"`
 }

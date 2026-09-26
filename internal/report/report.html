@@ -1,0 +1,230 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cryptographic posture report</title>
+<style>
+:root{color-scheme:light;
+--bg:#eef1f7;--panel:#ffffff;--panel-2:#fafbfe;--text:#101a2e;--muted:#5a6b83;--line:#dde4ef;--line-strong:#c9d3e2;
+--soft:#f4f7fc;--accent:#2b49c8;--accent-soft:#eaefff;
+--red:#b42318;--redbg:#fef3f2;--redline:#f6cdc8;
+--gray:#475467;--graybg:#f0f4f9;--grayline:#d6dde7;
+--green:#067647;--greenbg:#ecfdf3;--greenline:#abefc6;
+--yellow:#b54708;--yellowbg:#fffaeb;--yellowline:#fbe0a0;
+--shadow:0 1px 2px #1420330f,0 14px 34px -22px #14203340;--radius:16px}
+:root[data-theme=dark]{color-scheme:dark;
+--bg:#080d17;--panel:#111a2b;--panel-2:#0d1523;--text:#eaf1fc;--muted:#9fb0c8;--line:#243349;--line-strong:#364a64;
+--soft:#16233a;--accent:#9db2ff;--accent-soft:#1d2c4e;
+--red:#ff9d93;--redbg:#301816;--redline:#5c2b26;
+--gray:#c3d0e2;--graybg:#1b2a41;--grayline:#364a64;
+--green:#7ee7ad;--greenbg:#0e2b1e;--greenline:#1f5136;
+--yellow:#f7cd74;--yellowbg:#2b2210;--yellowline:#5b471c;
+--shadow:0 1px 2px #0007,0 18px 44px -26px #000e}
+
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:9rem;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.6 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+background-image:radial-gradient(60rem 30rem at 108% -14%,color-mix(in srgb,var(--accent) 12%,transparent),transparent 60%);background-attachment:fixed}
+main{max-width:1180px;margin:0 auto;padding:0 24px 64px;overflow-wrap:anywhere}
+h1{font-size:clamp(20px,2.6vw,26px);line-height:1.2;letter-spacing:-.03em;margin:2px 0}
+h2{font-size:22px;letter-spacing:-.02em;margin:34px 0 12px}
+h3{font-size:18px;margin:0}
+.eyebrow{text-transform:uppercase;letter-spacing:.14em;font-size:11px;font-weight:750;color:var(--muted)}
+p{margin:8px 0}small,.muted{color:var(--muted)}
+button,a,summary{touch-action:manipulation}
+button{font:inherit;background:var(--panel);color:var(--text);border:1px solid var(--line-strong);border-radius:10px;padding:9px 14px;cursor:pointer;font-weight:600;transition:border-color .15s,background .15s,transform .05s}
+button:hover{border-color:var(--accent)}
+button:active{transform:translateY(1px)}
+a{color:var(--accent)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+section[id]{scroll-margin-top:9rem}
+
+/* sticky bar */
+.topbar{position:sticky;top:0;z-index:40;margin:0 -24px;padding:14px 24px 0;
+background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topbar header{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;max-width:1132px;margin:0 auto}
+.topbar nav{display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;margin:12px auto 0;padding-bottom:10px;max-width:1132px}
+.topbar nav a{white-space:nowrap;text-decoration:none;color:var(--muted);font-size:13px;font-weight:650;padding:6px 11px;border-radius:9px;border:1px solid transparent}
+.topbar nav a:hover{color:var(--text);background:var(--soft);border-color:var(--line)}
+
+.surface,.finding{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:22px;margin:16px 0;box-shadow:var(--shadow)}
+.hero{border-left:6px solid var(--gray)}
+.hero.RED{border-left-color:var(--red);background:linear-gradient(180deg,color-mix(in srgb,var(--red) 6%,var(--panel)),var(--panel))}
+.hero h2{margin:10px 0;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+
+.badge{display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border-radius:999px;font-size:12px;font-weight:750;
+color:var(--gray);background:var(--graybg);border:1px solid var(--grayline)}
+.badge::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.9}
+.badge.RED,.badge.DISALLOWED{color:var(--red);background:var(--redbg);border-color:var(--redline)}
+.badge.YELLOW,.badge.DEPRECATED,.badge.LEGACY_USE{color:var(--yellow);background:var(--yellowbg);border-color:var(--yellowline)}
+.badge.GREEN,.badge.ACCEPTABLE{color:var(--green);background:var(--greenbg);border-color:var(--greenline)}
+
+.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin:18px 0 6px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;box-shadow:var(--shadow)}
+.stat .n{font-size:30px;font-weight:800;letter-spacing:-.03em;line-height:1.1}
+.stat .l{font-size:12.5px;color:var(--muted);margin-top:2px}
+.stat.red .n{color:var(--red)}.stat.gray .n{color:var(--gray)}.stat.accent .n{color:var(--accent)}.stat.green .n{color:var(--green)}
+
+.facts,.dimensions{display:grid;grid-template-columns:repeat(auto-fit,minmax(225px,1fr));gap:16px}
+.dimensions{margin:20px 0}
+.dimension{padding:16px;background:var(--soft);border:1px solid var(--line);border-radius:12px}
+.dimension h3{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:10px}
+.dimension .badge{margin-bottom:6px}
+
+.finding{position:relative;padding-left:26px}
+.finding::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:4px;border-radius:0 4px 4px 0;background:var(--gray)}
+.finding.RED::before{background:var(--red)}
+.finding.GRAY::before{background:var(--gray)}
+.finding.YELLOW::before{background:var(--yellow)}
+.finding.GREEN::before{background:var(--green)}
+.finding-top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.finding-top h3{font-size:17px;letter-spacing:-.01em}
+.next{margin:14px 0;background:color-mix(in srgb,var(--accent) 7%,var(--soft));border:1px solid color-mix(in srgb,var(--accent) 20%,var(--line));border-left:4px solid var(--accent);padding:12px 15px;border-radius:10px}
+.next strong{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-bottom:3px}
+.next p{margin:0}
+
+.metric{display:inline-flex;align-items:baseline;gap:6px;margin:4px 8px 4px 0;padding:8px 13px;background:var(--soft);border:1px solid var(--line);border-radius:10px;font-size:13.5px;color:var(--muted)}
+.alert{border-left:5px solid var(--red)}
+details{margin-top:16px;border-top:1px solid var(--line);padding-top:14px}
+summary{cursor:pointer;color:var(--accent);font-weight:650;list-style:none;display:flex;align-items:center;gap:8px}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"\25B8";display:inline-block;transition:transform .18s;font-size:12px}
+details[open]>summary::before{transform:rotate(90deg)}
+code{font:12.5px/1.7 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-wrap:anywhere;white-space:pre-wrap;background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:1px 6px}
+.evidence{background:var(--panel-2);padding:14px;border-radius:10px;margin:12px 0;border:1px solid var(--line);position:relative}
+.evidence p{margin:6px 0 0}
+.evidence code{background:none;border:0;padding:0}
+.table-scroll{overflow:auto;border:1px solid var(--line);border-radius:12px}
+table{width:100%;border-collapse:separate;border-spacing:0;min-width:680px;font-size:14px}
+th,td{text-align:left;padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);position:sticky;top:0;background:var(--soft);z-index:1;border-bottom:1px solid var(--line-strong)}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:hover{background:color-mix(in srgb,var(--accent) 5%,transparent)}
+.legend{font-size:13px}
+.section-intro{color:var(--muted)}
+
+.f-toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0 6px}
+.f-toolbar .search{flex:1 1 240px}
+.f-toolbar input,.f-toolbar select{font:inherit;font-size:14px;padding:9px 12px;border-radius:10px;border:1px solid var(--line-strong);background:var(--panel);color:var(--text)}
+.f-toolbar .search input{width:100%}
+.f-toolbar select{padding-right:30px}
+.f-empty{display:none;padding:22px;text-align:center;color:var(--muted);border:1px dashed var(--line-strong);border-radius:12px;margin:10px 0 0}
+
+.evidence .copy{position:absolute;top:8px;right:8px;opacity:0;transition:opacity .15s;font-size:11px;padding:3px 9px;border-radius:7px}
+.evidence:hover .copy,.evidence .copy:focus-visible{opacity:1}
+.evidence .copy.ok{border-color:var(--green);color:var(--green)}
+
+@media(max-width:600px){main{padding:0 16px 40px}.topbar{margin:0 -16px;padding:12px 16px 0}
+.subtitle{display:none}.surface,.finding{padding:16px}.finding{padding-left:20px}
+.facts,.dimensions{grid-template-columns:1fr}.summary{grid-template-columns:repeat(2,1fr)}}
+@media print{:root,:root[data-theme=dark]{color-scheme:light;--bg:#fff;--panel:#fff;--panel-2:#fff;--text:#111;--muted:#444;--line:#bbb;--line-strong:#bbb;--soft:#f4f4f4;--accent:#222;--red:#911;--redbg:#fff;--redline:#bbb;--gray:#444;--graybg:#fff;--grayline:#bbb;--green:#063;--greenbg:#fff;--greenline:#bbb;--yellow:#830;--yellowbg:#fff;--yellowline:#bbb;--shadow:none}
+main{max-width:none;margin:0;padding:0;font-size:10pt}button,nav,.topbar,.f-toolbar,.copy{display:none}
+.topbar{position:static;border:0}.finding{break-inside:avoid}.surface,.finding{box-shadow:none}
+details{display:block}details>*{display:block}.table-scroll{overflow:visible}table{min-width:0}h2{break-after:avoid}thead th{position:static}}
+
+[hidden]{display:none!important}
+.badge.policy-pass{color:var(--accent);background:var(--accent-soft);border-color:var(--line-strong)}.policy-panel h2{margin-top:8px}
+.badge{white-space:normal}.badge::before{flex:0 0 7px;width:7px;height:7px}
+.metric{max-width:100%;flex-wrap:wrap}.filter-count{color:var(--muted);font-size:13px}
+.print-note{display:none}.finding-group{scroll-margin-top:9rem}
+@media(max-width:600px){.topbar header .muted{display:none}.topbar header{flex-wrap:nowrap;gap:8px}.topbar h1{font-size:18px}.topbar .eyebrow{font-size:9px}.topbar button{padding:7px 9px;font-size:12px;white-space:nowrap}.topbar nav{margin-top:8px}.topbar{padding-top:8px}html{scroll-padding-top:7rem}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+@media print{.finding[hidden],.finding-group[hidden]{display:block!important}.f-empty,.filter-count{display:none!important}.print-note{display:block!important}.topbar{display:block!important}.topbar button,.topbar nav{display:none!important}.topbar{padding:0;margin:0;background:#fff}.badge::before{print-color-adjust:exact;-webkit-print-color-adjust:exact}.badge.RED::before,.badge.DISALLOWED::before{background:#b42318}.badge.YELLOW::before{background:#b54708}.badge.GREEN::before{background:#067647}.badge.GRAY::before{background:#475467}}
+</style></head><body><main>
+<div class="topbar"><header><div><div class="eyebrow">PQCScan · evidence-based assessment</div><h1>Cryptographic posture</h1><p class="muted">{{.Asset.Name}} · {{.Asset.Type}}</p></div><button id="theme-toggle" type="button" aria-label="Switch to dark mode" aria-pressed="false">Dark mode</button></header><nav aria-label="Report sections">{{if .SelectedPolicy}}<a href="#selected-policy">Selected policy</a>{{end}}<a href="#findings">What needs attention</a><a href="#coverage">Coverage and limitations</a><a href="#inventory">Cryptographic inventory</a><a href="#context">Scan context</a></nav></div>
+{{with .Assessment}}<section class="surface hero {{.Status}}" aria-label="Overall assessment"><div class="eyebrow">{{if $.SelectedPolicy}}Built-in assessment{{else}}Overall assessment{{end}}</div><h2><span class="badge {{.Status}}">{{.Status}}</span> {{statusLabel .Status}}</h2><p>{{.Reason}}</p><small>Evaluator {{.Version}} · assessed scope only, not a certification</small></section>{{else}}<section class="surface alert"><h2>Historical assessment — rescan recommended</h2><p>This report lacks the corrected assessment contract. Original dimension results are preserved below; legacy GREEN is not evidence of quantum readiness.</p></section>{{end}}
+
+
+{{with .SelectedPolicy}}
+<section id="selected-policy" class="surface policy-panel" aria-label="Selected local policy">
+<div class="eyebrow">Selected local policy · requirement results</div>
+<h2><span class="badge {{outcomeClass .Outcome}}">{{.Outcome}}</span>
+{{if eq .Outcome "FAIL"}}Policy requirements not met{{else if eq .Outcome "PASS"}}Checked requirements passed{{else if eq .Outcome "UNKNOWN"}}More evidence needed{{else}}No applicable requirement matches{{end}}</h2>
+<p><strong>{{.ProfileID}} · {{.ProfileVersion}}</strong></p>
+<p>These are additional policy checks, not a replacement for the built-in assessment. A requirement PASS is not PQC GREEN and cannot cancel an existing failure.</p>
+<p class="muted">Selection: explicit local operator digest. Central approval and digital signatures are not verified by this report.</p>
+<div class="coverage"><span class="metric">Passed requirements: {{.Passed}}</span><span class="metric">Failed requirements: {{.Failed}}</span><span class="metric">Insufficient evidence: {{.Unresolved}}</span><span class="metric">Not applicable: {{.NotApplicable}}</span></div>
+<p class="muted">Counts are rule–observation decisions, not unique assets or findings. Policy dots: red = FAIL; blue = PASS for that requirement only; gray = UNKNOWN or NOT_APPLICABLE.</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Selected policy requirements"><table><thead><tr><th>Rule / observation</th><th>Policy requires</th><th>Observed</th><th>Result / explanation</th></tr></thead><tbody>
+{{range .Rows}}<tr><td><strong>{{.RuleID}}</strong><br>{{.Reference}}<br>{{if .FindingID}}{{if .Algorithm}}{{.Algorithm}}{{else}}Algorithm not identified{{end}}<br><code>{{.Location.File}}{{if .Location.Line}}:{{.Location.Line}}{{end}}</code>{{else}}No observations available{{end}}</td><td>{{requirementText .Decision}}<br><small>Policy intent: {{.Violation}}{{if eq .Outcome "FAIL"}} · violation classification: {{.ViolationClass}}{{end}}</small></td><td>{{if .ObservedNumber}}{{.ObservedNumber}}{{else if .ObservedValue}}{{.ObservedValue}}{{else}}Not established / not required{{end}}</td><td><span class="badge {{outcomeClass .Outcome}}">{{.Outcome}}</span><p>{{decisionReason .Reason}}</p>{{if .PreviouslySuppressed}}<small>Previously suppressed in the scan; that suppression does not exempt this policy check.</small>{{end}}</td></tr>{{end}}
+</tbody></table></div>
+<p><strong>Next action:</strong> review failed requirements and missing evidence with the asset owner before making an approved change. Increasing an RSA key size does not remove its quantum vulnerability.</p>
+
+{{if .EvaluatedPolicy}}
+<details id="evaluated-policy"><summary>View evaluated policy — exact snapshot</summary>
+{{with .EvaluatedPolicy}}
+<h3>{{.Name}}</h3><p>{{.Description}}</p>
+<dl class="facts">
+<div><dt>Policy ID / version</dt><dd>{{.ID}} · {{.Version}}</dd></div>
+<div><dt>Declared issuer</dt><dd>{{.Issuer.Name}} · {{.Issuer.ID}}<br>Authority type: {{.Issuer.Type}}</dd></div>
+<div><dt>Effective from</dt><dd>{{.EffectiveAt.Format "2006-01-02 15:04:05 UTC"}}</dd></div>
+<div><dt>Expiry</dt><dd>{{if .ExpiresAt}}{{.ExpiresAt.Format "2006-01-02 15:04:05 UTC"}}{{else}}No expiry specified{{end}}</dd></div>
+</dl>
+<p><strong>Source document:</strong> {{.Source.Title}}<br><code>{{.Source.URI}}</code><br><small>Published: {{.Source.PublishedAt.Format "2006-01-02 15:04:05 UTC"}}. Reference shown as text; no external document is retrieved or authenticated.</small></p>
+<p>Declared policy intent: <strong>{{.Mode}}</strong>. Issuer metadata and source references do not prove organizational approval or standards authority.</p>
+<h3>Policy requirements and applicability</h3>
+<p>Selector dimensions combine with AND; alternatives within a dimension use OR. Missing applicability evidence is not approval.</p>
+{{range .Rules}}<article class="surface"><h3>{{.Title}}</h3><p>Rule <code>{{.ID}}</code> · reference {{.Reference}}</p>
+<p><strong>Applies to:</strong>{{with .Selector.AssetTypes}} asset types {{range .}}<code>{{.}}</code> {{end}}{{end}}{{with .Selector.ScannerIDs}} scanners {{range .}}<code>{{.}}</code> {{end}}{{end}}{{with .Selector.CryptoRules}} crypto rules {{range .}}<code>{{.}}</code> {{end}}{{end}}{{with .Selector.Algorithms}} algorithms {{range .}}<code>{{.}}</code> {{end}}{{end}}{{with .Selector.Operations}} operations {{range .}}<code>{{.}}</code> {{end}}{{end}}</p>
+<p><strong>Requirement:</strong> {{ruleRequirementText .}}</p>
+<p>If the requirement is violated: {{.Violation}}. This is the rule definition, not the outcome of this scan.</p></article>{{end}}
+{{end}}
+<p>This frozen snapshot was checked against the recorded policy digest. Changing the original file does not update this report. Bundled example profiles are illustrative organization rules, not NIST publications. Treat policy snapshots as internal information and share only with intended recipients.</p>
+<details><summary>Exact evaluated policy JSON (canonical content)</summary><p>Formatting is for readability. Use pqcscan policy-digest to verify normalized content; a generic file hash is not equivalent.</p><pre class="evidence"><code>{{.PolicyJSON}}</code></pre></details>
+</details>
+{{else}}
+<p class="review-note"><strong>Policy snapshot unavailable:</strong> this older result records identifiers only. Rescan with the current tool to include the evaluated policy; no current file has been substituted.</p>
+{{end}}
+<details><summary>Policy identity and evidence binding</summary><p>Evaluator: {{.EvaluatorVersion}} · result schema {{.SchemaVersion}} · {{.Mode}}</p><p>Policy digest: <code>{{.ProfileDigest}}</code></p><p>Ruleset: {{.RulesetVersion}} · <code>{{.RulesetDigest}}</code></p><p>Report digest: <code>{{.EvidenceDigest}}</code></p><p>Evaluated at: {{.EvaluatedAt.Format "2006-01-02 15:04:05 UTC"}}</p><p>{{.Scope}}</p></details>
+</section>
+{{end}}
+<div class="summary"><div class="stat red"><div class="n">{{index (counts .Findings) "RED"}}</div><div class="l">Action required</div></div><div class="stat gray"><div class="n">{{index (counts .Findings) "INVESTIGATION"}}</div><div class="l">Investigation / review</div></div><div class="stat"><div class="n">{{len .Findings}}</div><div class="l">Total findings</div></div><div class="stat accent"><div class="n">{{len .CBOM}}</div><div class="l">Inventory components</div></div></div><p class="legend"><strong>Legend:</strong> <span class="badge RED">RED</span> action required. <span class="badge GRAY">GRAY</span> evidence insufficient. <span class="badge YELLOW">YELLOW</span> policy-defined transition/review. <span class="badge GREEN">GREEN</span> checks passed within scope, never blanket certification. Detection confidence describes identification, not security assurance.</p>
+<details class="surface"><summary>Assessment dimensions and policy</summary><p>These are independent decisions. A passing classical parameter check does not establish quantum readiness.</p><div class="dimensions"><div class="dimension"><h3>PQC readiness</h3><span class="badge {{.Status}}">{{.Status}}</span><p>{{if eq .Status "GRAY"}}Not established. No complete quantum acceptance profile is proven by these observations.{{else}}{{.Conclusion}}{{end}}</p></div>{{with .Classical}}<div class="dimension"><h3>Classical security</h3><span class="badge {{.Status}}">{{.Status}}</span><p>{{.Conclusion}}</p></div>{{end}}{{with .Standards}}<div class="dimension"><h3>{{if $.SelectedPolicy}}Built-in standards checks{{else}}Selected policy assessment{{end}}</h3><span class="badge {{.Status}}">{{.Status}}</span><p>{{.Conclusion}}</p><small>{{.Profile}} · {{.Version}}</small></div>{{end}}</div><p>Standards references explain the built-in profile; they do not certify the asset. Uploaded organization-policy execution is not implemented.</p></details>
+<section id="context" class="surface"><h2>Scan context</h2><div class="facts"><div><strong>Asset</strong><p>{{.Asset.Name}}<br>{{.Asset.ID}}</p></div><div><strong>Owner</strong>{{with .Asset.Owner}}<p>{{.Name}}<br>{{.Email}}<br>{{.Team}}</p>{{else}}<p>Not provided</p>{{end}}</div><div><strong>Platform</strong><p>{{.Asset.Platform}}</p></div><div><strong>Last scanned</strong><p>{{.Asset.LastScanned.Format "2006-01-02 15:04:05 UTC"}}</p></div></div><details><summary>Target and report provenance</summary><p><code>{{.Target}}</code></p><p>Schema {{.SchemaVersion}} · pqcscan {{.ToolVersion}} · {{.Conclusion}}</p></details></section>
+<section id="coverage" class="surface"><h2>Coverage and limitations</h2>{{if .Errors}}<div class="alert"><h3>Scan incomplete</h3><p>No readiness conclusion can be made for uncollected portions. Known failures remain actionable.</p>{{range .Errors}}<p>{{.Scanner}} · <code>{{.Target}}</code> · {{.Message}}</p>{{end}}</div>{{end}}
+{{if eq .Asset.Type "tls-endpoint"}}<span class="metric">Endpoints attempted: {{.Coverage.FilesDiscovered}}</span><span class="metric">Handshakes completed: {{.Coverage.FilesScanned}}</span><span class="metric">Failed: {{.Coverage.FilesFailed}}</span>{{else}}
+<span class="metric">Files discovered: {{.Coverage.FilesDiscovered}}</span><span class="metric">Source files analyzed: {{.Coverage.FilesScanned}}</span><span class="metric">Manifests analyzed: {{.Coverage.ManifestsAnalyzed}}</span><span class="metric">Certificates analyzed: {{.Coverage.CertificatesAnalyzed}}</span><span class="metric">Intentionally ignored: {{.Coverage.FilesIgnored}}</span><span class="metric">Unsupported: {{.Coverage.FilesUnsupported}}</span><span class="metric">Source analysis failures: {{.Coverage.FilesFailed}}</span><span class="metric">Manifest failures: {{.Coverage.ManifestsFailed}}</span><span class="metric">Certificate failures: {{.Coverage.CertificatesFailed}}</span><span class="metric">Certificate candidates not parsed: {{.Coverage.CertificatesIgnored}}</span>
+<p class="muted">Source, dependency-manifest, and public-certificate analysis are reported separately; counts may overlap and must not be added together. Discovery excludes configured dependency/build/version-control directories. Unsupported, unparsed or failed candidates limit conclusions; absence of findings is not proof of safety.</p>{{end}}
+{{if .Coverage.UnsupportedExtensions}}<p>Unsupported extensions: {{range .Coverage.UnsupportedExtensions}}<code>{{.}}</code> {{end}}</p>{{end}}</section>
+<section id="findings"><h2>Findings ({{len .Findings}})</h2><p class="section-intro">Known failures first. Open technical details for the observed parameters, location, evidence and exact policy references.</p>
+<div class="f-toolbar"><div class="search"><input id="f-search" type="search" maxlength="256" placeholder="Search algorithms, locations or evidence" aria-label="Search findings"></div><select id="f-sev" aria-label="Filter findings by status"><option value="">All statuses</option><option value="RED">Action required (RED)</option><option value="GRAY">Investigation (GRAY)</option><option value="YELLOW">Review (YELLOW)</option><option value="GREEN">Acceptable within scope (GREEN)</option><option value="SUPPRESSED">Suppressed</option><option value="HISTORICAL">Historical</option></select><button id="reset-filters" type="button">Reset filters</button><button id="expand-all" type="button">Expand all details</button></div><p id="filter-count" class="filter-count" role="status" aria-live="polite">Showing {{len .Findings}} of {{len .Findings}} findings</p><p class="print-note">Complete report: all {{len .Findings}} findings are included regardless of screen filters.</p>
+{{range groups .Findings}}<div class="finding-group"><h2>{{.Title}} (<span class="group-count">{{len .Findings}}</span>)</h2>{{range .Findings}}<article data-status="{{findingStatus .}}" class="finding {{if .Assessment}}{{.Assessment.Status}}{{end}}"><div class="finding-top"><h3>{{.Algorithm}}</h3>{{if .Suppressed}}<span class="badge SUPPRESSED">SUPPRESSED</span>{{else}}{{with .Assessment}}<span class="badge {{.Status}}">{{statusLabel .Status}}</span>{{else}}<span class="badge GRAY">Historical — review required</span>{{end}}{{end}}</div>
+{{if .Suppressed}}<p>Excluded from aggregate decisions by {{.SuppressionID}}; this does not make the cryptography safe.</p>{{end}}
+{{with .Assessment}}<p>{{.Reason}}</p>{{else}}{{with .Classical}}<p>{{.Reason}}</p>{{end}}{{end}}
+<p class="muted">{{if .Locations}}{{range .Locations}}<code>{{.File}}:{{.Line}}</code> {{end}}{{else}}<code>{{.Location.File}}{{if .Location.Line}}:{{.Location.Line}}{{end}}</code>{{end}}</p>
+<div class="next"><strong>Next action</strong><p>{{nextAction .}}</p></div>
+<details><summary>Technical evidence and policy decisions</summary><p><strong>Quantum assessment:</strong> <span class="badge {{.Status}}">{{.Status}}</span> — {{if eq .Status "GRAY"}}readiness not established{{else}}recorded quantum posture{{end}}</p>{{with .Classical}}<p><strong>Classical assessment:</strong> <span class="badge {{.Status}}">{{.Status}}</span> · {{.Reason}}{{if .StrengthBits}} · {{.StrengthBits}}-bit strength{{end}}</p><p>Operation: <code>{{.Operation}}</code> · {{.OperationConfidence}} confidence</p>{{end}}
+{{with .Parameters}}<div class="facts">{{if .KeySizeBits}}<p>Key size: {{.KeySizeBits}} bits</p>{{end}}{{if .EstimatedSecurityStrengthBits}}<p>Estimated strength: {{.EstimatedSecurityStrengthBits}} bits</p>{{end}}{{if .Curve}}<p>Curve: {{.Curve}}</p>{{end}}{{if .CipherMode}}<p>Mode: {{.CipherMode}}</p>{{end}}{{if .Padding}}<p>Padding: {{.Padding}}</p>{{end}}{{if .Digest}}<p>Digest: {{.Digest}}</p>{{end}}{{if .ProtocolVersion}}<p>Protocol: {{.ProtocolVersion}}</p>{{end}}{{if .KeyEstablishmentGroup}}<p>Group: {{.KeyEstablishmentGroup}}</p>{{end}}{{if .ParameterSet}}<p>Parameter set: {{.ParameterSet}}</p>{{end}}{{if .PBKDF2Iterations}}<p>PBKDF2 iterations: {{.PBKDF2Iterations}}</p>{{end}}{{if .AuthenticationTagBits}}<p>Tag length: {{.AuthenticationTagBits}} bits</p>{{end}}</div>{{end}}
+{{range .Standards}}<p><span class="badge {{.Status}}">{{.Status}}</span> · {{.Profile}} · {{.Version}}<br>{{.Reference}}<br>{{.Reason}}</p>{{end}}<p>Detection: <code>{{.RuleID}}@{{.RuleVersion}}</code> · {{.Detector}} · {{.EvidenceKind}} · {{.Confidence}}</p><div class="evidence"><code>{{.Evidence}}</code>{{range .SemanticFacts}}<p><code>{{.}}</code></p>{{end}}</div>{{if .Remediation}}<p>Collector guidance: {{.Remediation}}</p>{{end}}</details></article>{{end}}</div>{{end}}<p id="f-empty" class="f-empty" hidden>No findings match these filters. Reset filters to see all findings.</p>
+{{if not .Findings}}<p>{{if .Errors}}No findings are shown because collection did not complete.{{else}}No recognized cryptography was found; absence of evidence is not evidence of readiness.{{end}}</p>{{end}}</section>
+<section id="inventory" class="surface"><h2>Cryptographic inventory / CBOM ({{len .CBOM}})</h2><p>Observed code and declared libraries are different evidence. Requested versions come from manifests; recorded versions come from lockfiles. Neither proves an installed version or runtime use. Version reconciliation remains unimplemented.</p><div class="table-scroll" tabindex="0" role="region" aria-label="Cryptographic inventory table"><table><thead><tr><th>Component / location</th><th>Evidence type</th><th>Version / scope</th><th>Observed algorithms</th></tr></thead><tbody>{{range .CBOM}}<tr><td>{{.Name}}<br><code>{{.Path}}</code></td><td>{{.Type}}<br>{{.Ecosystem}}</td><td>{{if eq .Type "crypto-library-lock-entry"}}Recorded version: {{else if eq .Type "crypto-library-dependency"}}Requested version: {{end}}{{.Version}}<br>{{.DependencyType}}</td><td>{{range .Algorithms}}{{.}} {{else}}No algorithm usage established{{end}}</td></tr>{{end}}</tbody></table></div></section>
+{{if .Suppressions}}<section class="surface"><h2>Suppression governance</h2>{{range .Suppressions}}<p>{{.ID}} · {{.RuleID}} · <code>{{.Path}}</code><br>{{.Owner}} · {{.Justification}} · Expires {{.Expires}} · Used: {{.Used}}</p>{{end}}</section>{{end}}
+</main><script>
+(function(){
+ var r=document.documentElement,b=document.getElementById('theme-toggle'),stored='';
+ try{stored=localStorage.getItem('pqcscan-theme')||''}catch(e){}
+ var dark=stored?stored==='dark':window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches;
+ function theme(){r.dataset.theme=dark?'dark':'light';b.textContent=dark?'Light mode':'Dark mode';b.setAttribute('aria-label',dark?'Switch to light mode':'Switch to dark mode');b.setAttribute('aria-pressed',String(dark))}
+ b.addEventListener('click',function(){dark=!dark;try{localStorage.setItem('pqcscan-theme',dark?'dark':'light')}catch(e){}theme()});theme();
+ var findings=Array.from(document.querySelectorAll('article.finding')),groups=Array.from(document.querySelectorAll('.finding-group'));
+ var searchable=findings.map(function(f){return f.textContent.toLowerCase()});
+ var search=document.getElementById('f-search'),status=document.getElementById('f-sev'),count=document.getElementById('filter-count'),empty=document.getElementById('f-empty'),expand=document.getElementById('expand-all');
+ function syncExpand(){expand.textContent=findings.some(function(f){return !f.hidden&&!f.querySelector('details').open})?'Expand all details':'Collapse all details'}
+ function filter(){
+  var q=search.value.trim().toLowerCase(),v=status.value,shown=0;
+  findings.forEach(function(f,i){f.hidden=!!((v&&f.dataset.status!==v)||(q&&!searchable[i].includes(q)));if(!f.hidden)shown++});
+  groups.forEach(function(g){var n=Array.from(g.querySelectorAll('article.finding')).filter(function(f){return !f.hidden}).length;g.hidden=n===0;g.querySelector('.group-count').textContent=String(n)});
+  count.textContent='Showing '+shown+' of '+findings.length+' findings';empty.hidden=shown!==0;empty.style.display=shown?'none':'block';syncExpand();
+ }
+ search.addEventListener('input',filter);status.addEventListener('change',filter);
+ document.getElementById('reset-filters').addEventListener('click',function(){search.value='';status.value='';filter()});
+ expand.addEventListener('click',function(){var open=findings.some(function(f){return !f.hidden&&!f.querySelector('details').open});findings.forEach(function(f){if(!f.hidden)f.querySelector('details').open=open});syncExpand()});
+ findings.forEach(function(f){f.querySelector('details').addEventListener('toggle',syncExpand)});
+ // Printing always includes the full report and restores the user's view.
+ var printState=null;
+ window.addEventListener('beforeprint',function(){
+  if(printState)return;
+  printState=Array.from(document.querySelectorAll('details')).map(function(d){return {node:d,open:d.open}});
+  printState.forEach(function(x){x.node.open=true});
+  findings.forEach(function(f){f.hidden=false});
+  groups.forEach(function(g){g.hidden=false;g.querySelector('.group-count').textContent=String(g.querySelectorAll('article.finding').length)});
+ });
+ window.addEventListener('afterprint',function(){if(printState){printState.forEach(function(x){x.node.open=x.open});printState=null}filter()});
+ filter();
+})();</script></body></html>

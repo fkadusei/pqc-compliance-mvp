@@ -266,6 +266,7 @@ func (gateway *Gateway) Normalize(ctx context.Context, envelope Envelope) (Batch
 		readiness = model.Gray
 	}
 	classicalResult := gateway.policy.Evaluate(result.Findings, result.Coverage, 0)
+	classicalResult.Findings = policy.Annotate(classicalResult.Findings)
 	if classicalResult.Classical.Status == model.Green {
 		classicalResult.Classical.Status = model.Gray
 		classicalResult.Classical.Conclusion = "Imported evidence identified no known classical violation, but partial customer-attested coverage cannot establish a clear posture."

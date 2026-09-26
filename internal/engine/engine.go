@@ -21,7 +21,7 @@ import (
 	"github.com/example/pqcscan/internal/suppression"
 )
 
-const ReportSchemaVersion = "1.4.0"
+const ReportSchemaVersion = "1.5.0"
 
 // SuppressionLoader resolves time-bounded repository suppressions. It is a
 // dependency so managed workers can supply an immutable policy snapshot.
@@ -179,14 +179,17 @@ func (engine *Engine) generatedAt() (time.Time, error) {
 }
 
 func (engine *Engine) report(target string, asset model.Asset, generatedAt time.Time, result scanner.Result, suppressions []model.Suppression) model.Report {
-	status := policy.Evaluate(result.Findings, result.Coverage, len(result.Errors))
 	var classicalResult classical.Result
 	if contextual, ok := engine.classicalPolicy.(classical.ContextualPolicy); ok {
 		classicalResult = contextual.EvaluateAt(result.Findings, result.Coverage, len(result.Errors), classical.EvaluationContext{At: generatedAt})
 	} else {
 		classicalResult = engine.classicalPolicy.Evaluate(result.Findings, result.Coverage, len(result.Errors))
 	}
+	classicalResult.Findings = policy.Annotate(classicalResult.Findings)
+	status := policy.Evaluate(classicalResult.Findings, result.Coverage, len(result.Errors))
+	assessment := policy.Overall(classicalResult.Findings, result.Coverage, len(result.Errors))
 	return model.Report{
+		Assessment:    &assessment,
 		SchemaVersion: ReportSchemaVersion,
 		ToolVersion:   engine.toolVersion,
 		GeneratedAt:   generatedAt,
@@ -196,7 +199,7 @@ func (engine *Engine) report(target string, asset model.Asset, generatedAt time.
 		Classical:     &classicalResult.Classical,
 		Standards:     &classicalResult.Standards,
 		Conclusion:    conclusion(asset.Type, result.Findings, result.Errors),
-		Summary:       summarize(result.Findings),
+		Summary:       summarize(classicalResult.Findings),
 		Findings:      classicalResult.Findings,
 		CBOM:          result.Components,
 		Coverage:      result.Coverage,
@@ -255,7 +258,7 @@ func conclusion(assetType string, findings []model.Finding, scanErrors []model.S
 		}
 	}
 	if hasHybrid && hasCertificateRisk {
-		return "Hybrid post-quantum key establishment was negotiated, but the certificate chain still uses quantum-vulnerable public-key algorithms. This is a transitional posture."
+		return "Hybrid post-quantum key establishment was negotiated, but the certificate chain still uses quantum-vulnerable public-key algorithms. The known vulnerability remains RED."
 	}
 	if hasHybrid {
 		return "Hybrid post-quantum key establishment was negotiated and no quantum-vulnerable certificate finding was observed."

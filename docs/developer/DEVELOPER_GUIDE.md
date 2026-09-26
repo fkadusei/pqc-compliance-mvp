@@ -1,5 +1,17 @@
 # PQCScan developer guide
 
+**Hosted policy boundary (ADR 0222):** `execution.PolicyReadRequest` / `LeasedPolicy` 1.0, `postgres.ResolveLeasedPolicy`, `POST /v1/runner/policy` and `worker.HTTPControlPlane.ResolvePolicy` form a lease-bound retrieval path. Job SHA-256 and registry SHA3-384 digests are independently verified over canonical profile content. The worker run loop does not invoke this method yet; do not imply a fetched profile affects posture or sign/accept policy outcomes until that contract is versioned and tested. The focused local PostgreSQL/TLS test is `TestAuthenticatedLeasedPolicyRead`.
+
+Policy-aware HTML now includes **View evaluated policy — exact snapshot**. New result 1.2 captures the definition used, not the latest file; older results state when it is unavailable. Treat full policy text as internal information. See [policy guide](../POLICY_REQUIREMENT_EVALUATION.md).
+
+Selected local policy checks now appear directly in report.html, with policy version, required/observed values and explanations. See [policy report guide](../POLICY_REQUIREMENT_EVALUATION.md). Built-in assessment stays separate; multi-policy composition, history and dashboard integration remain open.
+
+Normal repository scans can now use an explicitly digest-pinned local policy; see [selection guide](../POLICY_REQUIREMENT_EVALUATION.md). Local file selection is not organizational approval, and policy sidecars are not yet persisted with scan history.
+
+Local policy requirement testing is now executable: see [policy preview guide](../POLICY_REQUIREMENT_EVALUATION.md). It reads saved artifacts only; PASS is not posture approval, activation or signature verification.
+
+**Assessment update:** See [corrected assessment and reports](../ASSESSMENT_AND_REPORTS.md). New native reports use schema 1.5/evaluator v2; review receiver compatibility before rollout, preserve history and rescan old approvals. Organization-policy registration is still not uploaded-policy execution.
+
 D1's npm lockfile adapter projects exact case-sensitive fields into fixed lock-entry CBOM types; never copy URLs, integrity/script content or target-controlled algorithms/authority fields into results. Keep duplicate/type/path/size/depth/cancellation tests, no-partial-result failure and deterministic version ordering. The source scanner must delegate lockfiles to this adapter. See ADR 0216 and [local checks](../LOCKFILE_EVIDENCE.md).
 
 C3's [acceptance checkpoint](../SCANNER_ACCEPTANCE_CHECKPOINT.md) explains the existing real-scan-to-React harness and its limits. The backend response is real; React renders captured bytes through a test transport. Do not relabel this as released-worker acquisition, authentic artifact-pin verification or a live browser session.

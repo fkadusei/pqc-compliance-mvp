@@ -1,12 +1,20 @@
 # Organization cryptographic policy design
 
-Reviewed: 2026-09-22. Governing decision: [ADR 0206](adr/0206-scanner-first-evidence-and-policy-boundaries.md). Status: accepted design constraints and planned implementation; not an executable customer-policy feature.
+**Normal local scan subset:** ADR 0219 adds explicitly digest-pinned repository-scan evaluation and actual ruleset/report identity; ADRs 0220/0221 advance the sidecar to schema 1.2 with main HTML display and an exact policy snapshot. This remains local operator selection, not governed organization activation; sidecars are not integrated into hosted history/worker acceptance.
+
+**Hosted read subset:** ADR 0222 lets an authenticated runner retrieve only the registered policy selected by its current lease, with both job and registry digests verified. The worker run loop does not evaluate it, and no signed policy-result acceptance or dashboard projection exists yet.
+
+**Executable local subset:** ADR 0218 supplies six-kind saved-report policy preview through pqcscan policy-evaluate, with exact content identity and PASS/FAIL/UNKNOWN/NOT_APPLICABLE outcomes. This is not hosted policy activation, full requirement-vocabulary execution, or affirmative quantum readiness. See POLICY_REQUIREMENT_EVALUATION.md.
+
+**Correctness correction:** ADR 0217 / PQC-026A0 supersedes permissive quantum aggregation. Current v2 issues quantum RED for known vulnerability and GRAY otherwise because positive readiness obligations are not yet implemented. Combined assessments lead offline reports; exact customer-policy execution and a future restricted OPA adapter remain unbuilt.
+
+Reviewed: 2026-09-26. Governing decisions: [ADR 0206](adr/0206-scanner-first-evidence-and-policy-boundaries.md) and [ADR 0222](adr/0222-lease-bound-policy-read.md). Status: accepted design constraints, executable local subset and hosted read boundary; not complete hosted customer-policy enforcement.
 
 ## Current implementation
 
 `internal/policy` performs built-in deterministic PQC aggregation. `internal/classical` provides a policy interface and a default versioned `NISTBaseline`; typed parameter extraction currently occurs inside classical evaluation. `internal/policyprofile` provides strict non-executable JSON profile validation. The organization-admin API registers and reads immutable tenant-scoped profiles. Dispatch checks selected profile dates, compatibility and content identity and binds a policy reference into the scan job.
 
-Registration, effective dates and job identity do not prove that uploaded rule requirements were evaluated. A general customer-profile evaluator, governed activation/assignment, cryptographic-policy authoring UI, composition, exceptions and signed distribution are unfinished. Authentication provider-change policies already exposed in administration govern a different domain and must not be advertised as cryptographic policy management. No OPA/Rego runtime is currently used for this feature.
+Registration, effective dates, job identity and even lease-bound retrieval do not prove that uploaded rule requirements were evaluated in hosted execution. A local six-kind evaluator exists, but worker execution, signed policy-result acceptance, governed activation/assignment, cryptographic-policy authoring UI, composition, exceptions and signed distribution are unfinished. Authentication provider-change policies already exposed in administration govern a different domain and must not be advertised as cryptographic policy management. No OPA/Rego runtime is currently used for this feature.
 
 ## Accepted requirements
 

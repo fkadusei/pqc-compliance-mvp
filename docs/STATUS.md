@@ -1,8 +1,13 @@
 # Current project status
 
+**Report presentation:** approved report-2 visuals are integrated into the offline
+generator with color-plus-text markers, explicit-status filtering and complete
+printing. JSON decisions/evidence are unchanged. Core policy correctness remains
+next, not further styling; see ASSESSMENT_AND_REPORTS.md and VALIDATION.md.
+
 **Provider mutation status:** B3D2/B3D3 workflow/UI are locally exercised. B4C1-C5 add production source separation, managed-local grant/custody, durable non-destructive provider-policy governance, exact production-class provider tests, bounded operator retention, distributed authenticated rate authority, deployment deadlines and three-engine browser evidence. B4D1 adds separated listeners; B4D2/D3 add scoped intent/session custody; D4A adds Vault Transit/KV material custody; D4B supervises readiness/reconciliation; D4C joins both planes through direct TLS with restricted PostgreSQL authority and locally exercises the full synthetic-provider flow. D4D adds separate plane-authenticated gateway transport plus the matched-image signing contract. Protected-tag publication and live qualification remain open. See [implementation review](PROVIDER_MUTATION_REVIEW.md).
 
-**As of:** 2026-09-22
+**As of:** 2026-09-26
 
 **Validation policy:** [Risk-based validation](TESTING_STRATEGY.md) scopes local checks to affected behavior and consumers. Change-aware GitHub CI remains planned; current remote checks are unchanged. Scanner-first priority remains; the immediate slice is recorded below.
 
@@ -12,10 +17,10 @@
 
 **B3D2 persistence:** ADR 0172 repairs migration-065 upgrades; ADR 0173 and migrations 066/067 add forced-RLS confirmations and bounded immutable result receipts. Confirmation consumption and domain mutation commit together. A revoked session cannot retrieve a browser receipt.
 **Source version:** `0.100.0`
-**Policy capability clarification:** built-in Go PQC/classical evaluation and strict organization-profile registration/read are implemented. Dispatch binds a selected profile reference after date/compatibility checks; this is not proof of general uploaded-rule execution. Cryptographic policy authoring/activation, exact-profile evaluation, composition, exceptions, preview/re-evaluation and signed distribution remain planned under PQC-026A/B and PQC-027–031. Authentication provider-change policies are a separate capability. [ADR 0206](adr/0206-scanner-first-evidence-and-policy-boundaries.md) and [policy design](CRYPTOGRAPHIC_POLICY_DESIGN.md) capture the accepted boundaries and open choices.
+**Policy capability clarification:** built-in Go PQC/classical evaluation and strict organization-profile registration/read are implemented. Dispatch binds a selected profile reference after date/compatibility checks; this is not proof of general uploaded-rule execution. Local six-kind saved-report previews and digest-pinned repository-scan execution are implemented under ADRs 0218/0219; scan decisions are currently separate sidecars. ADR 0222 adds locally qualified lease-bound profile retrieval through the authenticated runner API and worker client, but the worker run loop does not consume it. Hosted exact-profile evaluation and signed result acceptance, cryptographic policy authoring/activation, composition, exceptions, governed preview/re-evaluation and signed distribution remain planned under PQC-026A/B and PQC-027–031. Authentication provider-change policies are a separate capability. [ADR 0206](adr/0206-scanner-first-evidence-and-policy-boundaries.md) and [policy design](CRYPTOGRAPHIC_POLICY_DESIGN.md) capture the accepted boundaries and open choices.
 **Implementation baseline:** deterministic scanning/policy, enforced cryptographic-use inventory and source gate, authenticated discovery lifecycle, governed webhook-secret activation/revocation plus concrete Vault KV v2 custody, imported-key AWS KMS GitHub App signer contract, signed image admission, exact enrollment projection, normal mTLS traffic, live CSI renewal, locally qualified API/broker client-certificate revocation, API/PostgreSQL outage recovery, collector-broker process recovery, two-replica rolling identity replacement, and authorized evaluation signer recovery
-**Current development edge:** `PQC-052D1` adds bounded npm package-lock v2/v3 recorded-version CBOM inventory (ADR 0216), separate from direct declarations and algorithm use. URLs/scripts/integrity are omitted; unsupported/ambiguous files lower coverage. Multiple versions remain visible. This is local bounded evidence, not installed-state, graph, manifest-reconciliation or production qualification. C3 merged as PR #184 / `0693e26` after required CI passed.
-**Immediate next slice:** `PQC-052D2` — harden direct npm manifest projection and reconcile requested versus recorded versions with explicit unresolved/conflict handling; add reviewed source/instance provenance. Broader D formats/build/config evidence, B2 qualification and wider dataflow remain open.
+**Current development edge:** `PQC-026A2` local normal-scan execution is built: operator-digest-pinned immutable selection, preflight/completion validity, actual ruleset binding and schema-1.2 sidecar with the exact evaluated policy snapshot (ADRs 0219/0221). ADRs 0220/0221 display bound requirements and the frozen policy definition in the main HTML. ADR 0222 locally qualifies exact-profile retrieval for an authenticated, current runner lease. Hosted evaluation/result acceptance, history/dashboard integration and positive quantum obligations remain unfinished; this does not close the full A2 scope.
+**Immediate next slice:** `PQC-026A2` signed worker policy execution: consume the leased profile during scanning, evaluate the exact report under a compatible context, version and sign the policy-result association, and reject absent/substituted results at acceptance. Only then add safe history/dashboard projection. Positive quantum obligations and dashboard legacy projection remain gated. No further styling or OPA migration is prioritized.
 
 **Priority decision:** `PQC-043C2B4E` remains paused. See [support matrix](SCANNER_SUPPORT_MATRIX.md) for implemented patterns and [coverage plan](SCANNER_COVERAGE_PLAN.md) for planned languages/mainframes/assets. Production configuration/source loading, live provider operations and protected-tag web publication remain open. The matrix does not change runtime coverage/posture semantics or establish accuracy measurements.
 
@@ -242,7 +247,7 @@ The cryptographic context gap is also explicit: findings, policy decisions, owne
 
 ## Next three development slices
 
-1. `PQC-052D2`: safe manifest/lockfile reconciliation and provenance; broader D/B2 qualification remains open.
+1. `PQC-026A2`: governed exact-profile execution and evidence provenance; positive quantum obligations and dashboard combined/legacy projection remain open.
 2. `PQC-052C`: fix measured semantic gaps and exercise actual scan results through policy, signed acceptance, PostgreSQL and the dashboard.
 3. `PQC-052D/E/F`: deepen dependency/configuration evidence and qualify scale, coverage failure, parser resilience and platform behavior; prioritize by corpus findings.
 

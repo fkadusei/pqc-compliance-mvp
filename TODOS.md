@@ -1,5 +1,13 @@
 # Development TODOs
 
+- [x] **PQC-026A0 — Unsupported-approval containment and offline report repair:** ADR 0217 implemented and locally tested; fixed-answer regressions, schema consistency/downgrade, real signed/DB/React flow, browser report and retained comparison evidence. This does not complete all standards or positive quantum qualification; see A1.
+- [x] **PQC-026A1 — Local requirement evaluation:** six reviewed requirement kinds against saved schema-1.5 reports, exact identities and fixed outcomes; CLI/two-policy demonstration. This completes local preview only, not the broader positive-evidence/hosted execution scope.
+- [x] **PQC-026A2 local portion:** digest-pinned selection executes during normal repository scans, records actual ruleset/report identity and emits a private non-overwriting sidecar; ADR 0219.
+- [x] **PQC-026A2 offline report integration:** selected-policy requirements are visible in main HTML with exact evidence association and separate builtin scope; ADR 0220. Multiple-policy composition remains unimplemented.
+- [x] **PQC-026A2 policy snapshot traceability:** exact evaluated definition, issuer/dates/source/requirements and canonical JSON are embedded and digest-checked; legacy missing snapshots are explicit (ADR 0221).
+- [x] **PQC-026A2 lease-bound profile read:** authenticated runner can retrieve only its current job-selected, digest-verified registered profile; forced-RLS transaction and bounded once-per-attempt audit are locally tested (ADR 0222). This is not worker policy execution.
+- [ ] **PQC-026A2 remaining — Governed execution and positive evidence:** exact selected-profile and report provenance under authenticated worker/control-plane authority; reviewed positive quantum obligations and requirement coverage. Certificate requirements, combined/legacy dashboard projection, policy lifecycle and OPA remain separately open.
+
 - [ ] Validation tooling: implement change-aware CI per `docs/TESTING_STRATEGY.md`, with dependency/contract-aware selection, full-suite fallback, tested classification and a stable required aggregate gate; retain scheduled/manual/release regression. Documentation/local selection policy is complete; remote workflows remain unchanged. This supporting task does not displace PQC-052B2.
 
 - [x] Historical checkpoint: close superseded architecture PR #34 without deleting its history and reconcile stale tabbed-diagram labels with the merged B3D2 baseline. Current ordering is recorded below.

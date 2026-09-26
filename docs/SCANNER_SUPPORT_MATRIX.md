@@ -2,7 +2,7 @@
 
 Generated from `internal/supportmatrix/matrix.json`; do not edit this view independently.
 
-Schema: 1.0.0. Matrix: 1.5.0. CryptoDB: 1.6.0. Quality: **unmeasured**.
+Schema: 1.0.0. Matrix: 1.6.0. CryptoDB: 1.7.0. Quality: **unmeasured**.
 
 Repository detection capabilities; not installed-build attestation or production ecosystem qualification.
 

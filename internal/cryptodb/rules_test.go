@@ -26,7 +26,7 @@ func TestClassicalBaselineRules(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if database.Version != "1.6.0" {
+	if database.Version != "1.7.0" {
 		t.Fatalf("CryptoDB version = %q", database.Version)
 	}
 	tests := map[string]string{
@@ -58,7 +58,7 @@ func TestClassicalBaselineRules(t *testing.T) {
 			t.Errorf("rule %q did not match %q", ruleID, input)
 		}
 		asymmetric := ruleID == "dsa" || ruleID == "diffie-hellman"
-		if asymmetric && (!rule.QuantumRisk || rule.Status != "RED") || !asymmetric && (rule.QuantumRisk || rule.Status != "GREEN") {
+		if asymmetric && (!rule.QuantumRisk || rule.Status != "RED") || !asymmetric && (rule.QuantumRisk || rule.Status != "GRAY") {
 			t.Errorf("rule %q has an incorrect independent PQC status: %+v", ruleID, rule)
 		}
 	}

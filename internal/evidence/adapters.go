@@ -25,7 +25,7 @@ func (pqcscanReportAdapter) Normalize(ctx context.Context, envelope Envelope) (a
 	if err := strictDecode(envelope.Payload, &report); err != nil {
 		return adapterResult{}, fmt.Errorf("normalize pqcscan report: %w", err)
 	}
-	if report.SchemaVersion != "1.4.0" || report.Asset.ID != envelope.AssetID || report.Asset.Type != envelope.Target.Kind || report.Target != envelope.Target.Identifier {
+	if (report.SchemaVersion != "1.4.0" && report.SchemaVersion != "1.5.0") || report.Asset.ID != envelope.AssetID || report.Asset.Type != envelope.Target.Kind || report.Target != envelope.Target.Identifier {
 		return adapterResult{}, errors.New("normalize pqcscan report: schema, asset, or target binding is invalid")
 	}
 	if len(report.Findings) > MaxFindings || len(report.CBOM) > MaxComponents {

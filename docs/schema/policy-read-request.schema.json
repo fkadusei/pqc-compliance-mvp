@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pqcscan.local/schema/policy-read-request-1.0.0.json",
+  "title": "Lease-bound runner policy read request",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["job_id", "lease_id", "lease_attempt"],
+  "properties": {
+    "job_id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"},
+    "lease_id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"},
+    "lease_attempt": {"type": "integer", "minimum": 1}
+  }
+}

@@ -206,6 +206,7 @@ func NewServer(config Config) (*Server, error) {
 	mux.Handle("POST /v1/runners/{runner_id}/keys", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.registerRunnerKey)))
 	mux.Handle("POST /v1/runners/{runner_id}/keys/{key_id}/revoke", server.authorize(RoleOrganizationAdmin, PrincipalUser, http.HandlerFunc(server.revokeRunnerKey)))
 	mux.Handle("POST /v1/runner/leases", server.authorize(RoleRunner, PrincipalRunner, http.HandlerFunc(server.leaseJob)))
+	mux.Handle("POST /v1/runner/policy", server.authorize(RoleRunner, PrincipalRunner, http.HandlerFunc(server.resolveLeasedPolicy)))
 	mux.Handle("POST /v1/credential-broker/repository-authorizations", server.authorize(RoleCredentialBroker, PrincipalCredentialBroker, http.HandlerFunc(server.authorizeRepositoryCredential)))
 	mux.Handle("POST /v1/credential-broker/repository-issuances", server.authorize(RoleCredentialBroker, PrincipalCredentialBroker, http.HandlerFunc(server.recordRepositoryCredentialIssued)))
 	mux.Handle("POST /v1/credential-broker/repository-non-issuances", server.authorize(RoleCredentialBroker, PrincipalCredentialBroker, http.HandlerFunc(server.recordRepositoryCredentialNotIssued)))

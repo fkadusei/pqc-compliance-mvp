@@ -16,6 +16,8 @@ import (
 	"github.com/example/pqcscan/internal/comparison"
 	"github.com/example/pqcscan/internal/engine"
 	"github.com/example/pqcscan/internal/model"
+	"github.com/example/pqcscan/internal/policyeval"
+	"github.com/example/pqcscan/internal/policyprofile"
 	"github.com/example/pqcscan/internal/report"
 	"github.com/example/pqcscan/internal/scanner"
 	storage "github.com/example/pqcscan/internal/storage/sqlite"
@@ -48,6 +50,12 @@ func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 	if args[0] == "tls" {
 		return runTLS(ctx, args[1:], out, errOut)
 	}
+	if args[0] == "policy-evaluate" {
+		return runPolicyEvaluate(ctx, args[1:], out, errOut)
+	}
+	if args[0] == "policy-digest" {
+		return runPolicyDigest(args[1:], out, errOut)
+	}
 	if args[0] == "history" {
 		return runHistory(ctx, args[1:], out, errOut)
 	}
@@ -66,11 +74,36 @@ func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 	ownerTeam := fs.String("owner-team", "", "asset owner team")
 	database := fs.String("database", "", "optional SQLite scan-history database")
 	overwrite := fs.Bool("overwrite", false, "atomically replace existing report files")
+	profilePath := fs.String("policy-profile", "", "explicit local policy profile")
+	profileDigest := fs.String("policy-digest", "", "expected canonical policy SHA3-384 digest")
 	if err := fs.Parse(args[1:]); err != nil {
 		return err
 	}
 	if fs.NArg() != 1 {
 		return errors.New("usage: pqcscan scan [--output DIR] <path>")
+	}
+	var selection *policyeval.Selection
+	if *profilePath != "" || *profileDigest != "" {
+		if *profilePath == "" || *profileDigest == "" {
+			return errors.New("--policy-profile and --policy-digest must be supplied together")
+		}
+		if *overwrite || *database != "" {
+			return errors.New("selected-policy scans require a new output directory and do not yet support --overwrite or --database")
+		}
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		body, err := readPolicyInput(*profilePath, policyprofile.MaxProfileBytes)
+		if err != nil {
+			return err
+		}
+		selection, err = policyeval.Select(body, *profileDigest, Version, time.Now().UTC())
+		if err != nil {
+			return err
+		}
+		if _, err := os.Lstat(filepath.Join(*output, "policy-evaluation.json")); err == nil || !os.IsNotExist(err) {
+			return errors.New("policy result already exists or output cannot be inspected")
+		}
 	}
 	*assetID, *assetName, *platform = strings.TrimSpace(*assetID), strings.TrimSpace(*assetName), strings.TrimSpace(*platform)
 	*ownerName, *ownerEmail, *ownerTeam = strings.TrimSpace(*ownerName), strings.TrimSpace(*ownerEmail), strings.TrimSpace(*ownerTeam)
@@ -112,17 +145,41 @@ func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 	if err != nil {
 		return err
 	}
-	r, err := scanEngine.ScanRepository(ctx, engine.RepositoryRequest{Target: target, Asset: asset})
+	var r model.Report
+	var selectedResult policyeval.Result
+	if selection != nil {
+		r, selectedResult, err = selection.ScanRepository(ctx, engine.RepositoryRequest{Target: target, Asset: asset})
+	} else {
+		r, err = scanEngine.ScanRepository(ctx, engine.RepositoryRequest{Target: target, Asset: asset})
+	}
 	if err != nil {
+		return err
+	}
+	if err := ctx.Err(); err != nil {
 		return err
 	}
 	if err := report.JSON(jp, r); err != nil {
 		return err
 	}
-	if err := report.HTML(hp, r); err != nil {
+	if selection != nil {
+		err = report.HTMLWithPolicy(hp, r, selectedResult)
+	} else {
+		err = report.HTML(hp, r)
+	}
+	if err != nil {
 		return err
 	}
-	printReportSummary(out, r, jp, hp)
+	if selection != nil {
+		if err := policyeval.WriteResult(*output, selectedResult); err != nil {
+			return err
+		}
+		fmt.Fprintf(out, "Selected local policy: %s@%s — %s\nPolicy result: %s\n", selectedResult.ProfileID, selectedResult.ProfileVersion, selectedResult.Outcome, filepath.Join(*output, "policy-evaluation.json"))
+	}
+	if selection != nil {
+		printReportSummaryWithLabel(out, r, jp, hp, "Built-in assessment")
+	} else {
+		printReportSummary(out, r, jp, hp)
+	}
 	if err := persistReport(ctx, historyStore, r, out); err != nil {
 		return err
 	}
@@ -212,6 +269,13 @@ func runTLS(ctx context.Context, args []string, out, errOut io.Writer) error {
 }
 
 func printReportSummary(out io.Writer, reportValue model.Report, jsonPath, htmlPath string) {
+	printReportSummaryWithLabel(out, reportValue, jsonPath, htmlPath, "Overall assessment")
+}
+
+func printReportSummaryWithLabel(out io.Writer, reportValue model.Report, jsonPath, htmlPath, label string) {
+	if reportValue.Assessment != nil {
+		fmt.Fprintf(out, "%s: %s — %s\n", label, reportValue.Assessment.Status, reportValue.Assessment.Reason)
+	}
 	fmt.Fprintf(out, "PQC readiness: %s\n", reportValue.Status)
 	if reportValue.Classical != nil {
 		fmt.Fprintf(out, "Classical security: %s\n", reportValue.Classical.Status)
@@ -408,6 +472,9 @@ func validateOwner(name, email string, required bool) error {
 }
 
 func usage(w io.Writer) {
+	fmt.Fprintln(w, "Pinned repository policy: pqcscan scan --policy-profile FILE --policy-digest DIGEST --output NEW_DIR <path>")
+	fmt.Fprintln(w, "Inspect a policy digest (not approval): pqcscan policy-digest --profile FILE")
+	fmt.Fprintln(w, "Local policy preview: pqcscan policy-evaluate --profile FILE --report FILE [--at RFC3339]")
 	fmt.Fprintln(w, "Capability reference: pqcscan capabilities [--format markdown|json]")
 	fmt.Fprintln(w, "pqcscan - deterministic post-quantum readiness inventory\n\nUsage:\n  pqcscan scan [--output DIR] [--overwrite] [--database FILE] [asset options] <path>\n  pqcscan tls --endpoint host:port --allow-host host --platform PLATFORM --owner-name NAME --owner-email EMAIL [--database FILE] [--overwrite] [options]\n  pqcscan history list --database FILE [--asset-id ID] [--limit N]\n  pqcscan history show --database FILE --scan-id ID\n  pqcscan history compare --database FILE --baseline SCAN_ID --current SCAN_ID\n  pqcscan history prune --database FILE [--keep N] [--older-than DURATION]\n  pqcscan version")
 }

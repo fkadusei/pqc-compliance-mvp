@@ -1,5 +1,11 @@
 # Roadmap
 
+**2026-09-26 policy checkpoint:** ADR 0222 locally qualifies authenticated lease-bound retrieval of the exact registered policy. Next: have the worker evaluate that profile, bind the decision and exact policy/report identities into a versioned hybrid-signed result, verify acceptance and persist a safe projection. Retrieval alone is not hosted enforcement or dashboard visibility. Keep positive quantum obligations and legacy reporting as separate follow-up gates.
+
+PQC-026A1 now provides bounded local requirement previews. Next is PQC-026A2 governed selected-profile/evidence binding; positive quantum evidence obligations, certificate requirements and full policy lifecycle remain unfinished.
+
+**Immediate priority:** PQC-026A0 assessment correctness and report repair precedes further scanner expansion. PQC-026A1 supplies reviewed positive obligations/exact-profile execution and dashboard combined/legacy projection; do not equate this conservative repair with complete policy qualification.
+
 ## Active sequence — 2026-09-22
 
 C3 merged in PR #184 after CI. D1 adds bounded npm recorded-version inventory. Next is **PQC-052D2** direct-manifest privacy/strictness, reconciliation and provenance; links/workspaces/other formats/build configuration and B2 qualification remain open.

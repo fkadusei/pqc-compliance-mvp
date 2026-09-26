@@ -14,7 +14,7 @@ import (
 
 const (
 	ProfileName    = "NIST"
-	ProfileVersion = "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.4.0"
+	ProfileVersion = "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.5.0"
 )
 
 type Result struct {
@@ -384,7 +384,7 @@ func assess(finding model.Finding, context EvaluationContext) (model.ClassicalAs
 		if tagBits, ok := gcmTagBits(combined); ok && tagBits < 96 {
 			set(model.Red, model.ComplianceDisallowed, "The observed AES-GCM authentication tag is shorter than the enforced 96-bit minimum.", "NIST SP 800-38D", 0)
 		} else {
-			set(model.Green, model.ComplianceAcceptable, "AES-GCM is an approved authenticated-encryption construction; static evidence still cannot prove nonce uniqueness, key handling, or successful tag verification.", "NIST SP 800-38D", 0)
+			set(model.Gray, model.ComplianceReviewRequired, "AES-GCM was recognized, but key strength, nonce uniqueness and tag verification are not fully established by this observation.", "NIST SP 800-38D", 0)
 		}
 		return classical, standard
 	case finding.RuleID == "tls-protocol":
@@ -401,7 +401,7 @@ func assess(finding model.Finding, context EvaluationContext) (model.ClassicalAs
 		set(model.Green, model.ComplianceAcceptable, "The negotiated key-establishment group has acceptable classical strength; classical groups remain quantum-vulnerable.", "NIST SP 800-52 Rev. 2", 0)
 		return classical, standard
 	case finding.Category == "post-quantum":
-		set(model.Green, model.ComplianceAcceptable, "The standardized post-quantum algorithm is acceptable under the named NIST profile when implemented correctly.", "NIST FIPS 203/204/205", 0)
+		set(model.Gray, model.ComplianceReviewRequired, "A post-quantum algorithm name was recognized; exact standardized construction, parameters and correct use are not established. Legacy aliases are not proof of FIPS conformance.", "NIST FIPS 203/204/205", 0)
 		return classical, standard
 	}
 	return classical, standard
