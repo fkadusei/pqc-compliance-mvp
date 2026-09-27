@@ -109,6 +109,11 @@
   .statusGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; margin-bottom: 1rem; }
   .statusGrid > div { display: grid; gap: 0.45rem; }
   .statusGrid > div > span { color: var(--pqc-text-muted); font-size: 0.7rem; font-weight: 800; text-transform: uppercase; }
+  .policyBadge { display: inline-flex; align-items: center; gap: 0.4rem; max-width: 20rem; padding: 0.28rem 0.5rem; border: var(--pqc-border-width) solid var(--pqc-border); border-radius: var(--pqc-radius-sm); background: var(--pqc-surface-subtle); color: var(--pqc-text-muted); font-size: 0.69rem; font-weight: 800; line-height: 1.35; text-align: left; }
+  .policyBadge[data-outcome="PASS"] { color: var(--pqc-accent); border-color: var(--pqc-accent); background: color-mix(in srgb, var(--pqc-accent) 10%, var(--pqc-surface)); }
+  .policyBadge[data-outcome="FAIL"] { color: var(--pqc-status-red-text); border-color: var(--pqc-status-red-text); background: color-mix(in srgb, var(--pqc-status-red-text) 9%, var(--pqc-surface)); }
+  .policyBadge[data-outcome="UNKNOWN"], .policyBadge[data-outcome="NOT_APPLICABLE"] { color: var(--pqc-status-gray-text); }
+  .policyComparison { display: flex; align-items: center; flex-wrap: wrap; gap: 0.45rem; margin: 1rem 0 0; font-size: 0.74rem; }
   .noEvidenceDetail { display: grid; gap: 1rem; justify-items: start; }
   .noEvidenceDetail p { margin: 0; color: var(--pqc-text-muted); }
   .mutedCopy, .contextNote { color: var(--pqc-text-muted); }
@@ -129,7 +134,7 @@
   .coverageProgress::-moz-progress-bar { border-radius: inherit; background: var(--pqc-accent); }
   .coverageList { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; gap: 1rem; }
   .coverageList div { display: grid; gap: 0.25rem; }
-  .historyTable { min-width: 58rem; }
+  .historyTable { min-width: 70rem; }
   .relationshipTable { min-width: 64rem; }
   .comparisonCard { margin-top: var(--pqc-space-4); padding: clamp(1rem, 2vw, 1.5rem); }
   .comparisonControls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--pqc-space-4); margin-bottom: var(--pqc-space-4); }

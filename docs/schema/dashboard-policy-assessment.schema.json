@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pqcscan.example/schemas/dashboard-policy-assessment-1.0.0.json",
+  "title": "Minimized accepted organization-policy assessment",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["state"],
+  "properties": {
+    "state": {"enum": ["EVALUATED", "LEGACY_NOT_RECORDED", "IMPORT_NOT_APPLICABLE"]},
+    "evaluation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["outcome", "profile_id", "profile_version", "profile_digest", "evaluator_version", "evaluated_at", "coverage_complete", "counts"],
+      "properties": {
+        "outcome": {"enum": ["PASS", "FAIL", "UNKNOWN", "NOT_APPLICABLE"]},
+        "profile_id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$"},
+        "profile_version": {"type": "string", "minLength": 1, "maxLength": 64},
+        "profile_digest": {"type": "string", "oneOf": [{"pattern": "^sha256:[0-9a-f]{64}$"}, {"pattern": "^sha384:[0-9a-f]{96}$"}, {"pattern": "^sha3-384:[0-9a-f]{96}$"}, {"pattern": "^sha3-512:[0-9a-f]{128}$"}]},
+        "evaluator_version": {"const": "requirement-evaluator-v1"},
+        "evaluated_at": {"type": "string", "format": "date-time"},
+        "coverage_complete": {"type": "boolean"},
+        "counts": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["pass", "fail", "unknown", "not_applicable"],
+          "properties": {
+            "pass": {"type": "integer", "minimum": 0, "maximum": 25000},
+            "fail": {"type": "integer", "minimum": 0, "maximum": 25000},
+            "unknown": {"type": "integer", "minimum": 0, "maximum": 25000},
+            "not_applicable": {"type": "integer", "minimum": 0, "maximum": 25000}
+          }
+        }
+      }
+    }
+  },
+  "allOf": [{"if": {"properties": {"state": {"const": "EVALUATED"}}}, "then": {"required": ["evaluation"]}, "else": {"not": {"required": ["evaluation"]}}}]
+}

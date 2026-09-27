@@ -1,10 +1,12 @@
 # PQCScan developer guide
 
+**Policy read projection (ADR 0224):** `dashboard_policy.go` selects only accepted scalar metadata under the existing tenant/asset read transaction. `ProjectNativePolicy` rejects inconsistent new decisions and distinguishes historical native from imports; no profile body or decision matrix enters the BFF response. Asset detail 1.3, history 1.1 and comparison 1.1 require `organization_policy`; generated TypeScript and runtime decoding follow the JSON Schema. Do not turn scoped policy PASS into built-in PQC GREEN or compute policy outcomes in React.
+
 **Hosted policy boundary (ADRs 0222/0223):** `execution.PolicyReadRequest` / `LeasedPolicy` 1.0, `postgres.ResolveLeasedPolicy`, `POST /v1/runner/policy` and `worker.HTTPControlPlane.ResolvePolicy` form the lease-bound read path. New job 1.1 requires result envelope 1.1 with policy decision 1.3. The worker verifies the embedded SHA-256 ruleset pin and job/registry policy digests, preflights supported requirements, evaluates the final metadata-safe report and hybrid-signs both. `Store.AcceptHybridResult` reloads the exact tenant profile and `execution.AcceptHybridResultSubmission` recomputes the decision before atomic acceptance. Legacy jobs/results remain 1.0; the lease capability prevents old runners taking new work. See `TestHostedPolicyDecisionSignedAndAccepted` and [ADR 0223](../adr/0223-signed-hosted-policy-execution.md).
 
 Policy-aware HTML now includes **View evaluated policy — exact snapshot**. New result 1.2 captures the definition used, not the latest file; older results state when it is unavailable. Treat full policy text as internal information. See [policy guide](../POLICY_REQUIREMENT_EVALUATION.md).
 
-Selected local policy checks now appear directly in report.html, with policy version, required/observed values and explanations. See [policy report guide](../POLICY_REQUIREMENT_EVALUATION.md). Built-in assessment stays separate; multi-policy composition, history and dashboard integration remain open.
+Selected local policy checks now appear directly in report.html, with policy version, required/observed values and explanations. See [policy report guide](../POLICY_REQUIREMENT_EVALUATION.md). Built-in assessment stays separate; local sidecars are not imported into hosted history, while accepted hosted decisions have the distinct minimized view above. Multi-policy composition remains open.
 
 Normal repository scans can now use an explicitly digest-pinned local policy; see [selection guide](../POLICY_REQUIREMENT_EVALUATION.md). Local file selection is not organizational approval, and policy sidecars are not yet persisted with scan history.
 

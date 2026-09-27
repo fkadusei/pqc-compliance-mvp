@@ -235,6 +235,7 @@ func TestPostgresControlPlaneLifecycle(t *testing.T) {
 	importDetail, err := store.GetDashboardAssetDetail(ctx, organizationID, job.Asset.ID, inputTime.Add(time.Minute))
 	if err != nil || importDetail.LatestEvidence == nil || importDetail.LatestEvidence.SourceKind != "EXTERNAL_EVIDENCE_IMPORT" ||
 		importDetail.LatestEvidence.Trust != "CUSTOMER_ATTESTED" || importDetail.LatestEvidence.Visibility != "PARTIAL" ||
+		importDetail.LatestEvidence.OrganizationPolicy.State != dashboard.PolicyImportNotApplicable ||
 		importDetail.LatestEvidence.PQCStatus != model.Red || importDetail.LatestEvidence.Coverage.State != "PARTIAL" ||
 		importDetail.SchemaVersion != dashboard.AssetDetailSchemaVersion || importDetail.Owner.Authority != "GOVERNED_ASSET_RECORD" ||
 		importDetail.Owner.DirectoryStatus != "NOT_DIRECTORY_VERIFIED" || importDetail.EnterpriseContext == nil ||
@@ -563,6 +564,7 @@ func TestPostgresControlPlaneLifecycle(t *testing.T) {
 	if err != nil || nativeDetail.LatestEvidence == nil || nativeDetail.LatestEvidence.SourceKind != "NATIVE_SIGNED_SCAN" ||
 		nativeDetail.LatestEvidence.Trust != "LEASE_BOUND_HYBRID_SIGNED" || nativeDetail.LatestEvidence.SignatureProfile != execution.HybridSignatureProfile ||
 		nativeDetail.LatestEvidence.PQCStatus != model.Gray || nativeDetail.LatestEvidence.Visibility != "COMPLETE" ||
+		nativeDetail.LatestEvidence.OrganizationPolicy.State != dashboard.PolicyLegacyNotRecorded ||
 		nativeDetail.LatestEvidence.Algorithms.Total != 0 || len(nativeDetail.LatestEvidence.Algorithms.Items) != 0 {
 		t.Fatalf("native dashboard detail=%+v error=%v", nativeDetail, err)
 	}
@@ -575,7 +577,7 @@ func TestPostgresControlPlaneLifecycle(t *testing.T) {
 		t.Fatalf("superseded evidence cursor error=%v", err)
 	}
 	history, err := store.ListDashboardAssetHistory(ctx, organizationID, job.Asset.ID, dashboard.PageQuery{Limit: dashboard.MaximumLimit}, dashboardNow)
-	if err != nil || len(history.Entries) < 2 || history.Entries[0].SourceKind != "NATIVE_SIGNED_SCAN" || history.Entries[1].SourceKind != "EXTERNAL_EVIDENCE_IMPORT" {
+	if err != nil || len(history.Entries) < 2 || history.Entries[0].SourceKind != "NATIVE_SIGNED_SCAN" || history.Entries[0].OrganizationPolicy.State != dashboard.PolicyLegacyNotRecorded || history.Entries[1].SourceKind != "EXTERNAL_EVIDENCE_IMPORT" || history.Entries[1].OrganizationPolicy.State != dashboard.PolicyImportNotApplicable {
 		t.Fatalf("dashboard history=%+v error=%v", history, err)
 	}
 	historyFirst, err := store.ListDashboardAssetHistory(ctx, organizationID, job.Asset.ID, dashboard.PageQuery{Limit: 1}, dashboardNow)
@@ -587,7 +589,7 @@ func TestPostgresControlPlaneLifecycle(t *testing.T) {
 		t.Fatalf("dashboard history second page=%+v error=%v", historySecond, err)
 	}
 	compared, err := store.CompareDashboardEvidence(ctx, organizationID, job.Asset.ID, dashboard.EvidenceRef{SourceKind: "EXTERNAL_EVIDENCE_IMPORT", EvidenceID: batch.ImportID}, dashboard.EvidenceRef{SourceKind: "NATIVE_SIGNED_SCAN", EvidenceID: job.JobID}, inputTime.Add(3*time.Minute))
-	if err != nil || compared.AcquisitionEquivalent || compared.NonEquivalenceReason != "NON_EQUIVALENT_ACQUISITION" {
+	if err != nil || compared.AcquisitionEquivalent || compared.NonEquivalenceReason != "NON_EQUIVALENT_ACQUISITION" || compared.Baseline.OrganizationPolicy.State != dashboard.PolicyImportNotApplicable || compared.Current.OrganizationPolicy.State != dashboard.PolicyLegacyNotRecorded {
 		t.Fatalf("dashboard comparison=%+v error=%v", compared, err)
 	}
 	olderCompared, err := store.CompareDashboardEvidence(ctx, organizationID, job.Asset.ID, dashboard.EvidenceRef{SourceKind: "EXTERNAL_EVIDENCE_IMPORT", EvidenceID: "import-older-100"}, dashboard.EvidenceRef{SourceKind: "NATIVE_SIGNED_SCAN", EvidenceID: job.JobID}, dashboardNow)

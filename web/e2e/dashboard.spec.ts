@@ -82,7 +82,9 @@ test("algorithm detail preserves typed parameters and accessibility", async ({ p
   await installBrowserFixture(page);
   await page.goto("/assets/payments-api");
   await expect(page.getByRole("heading", { level: 1, name: "Payments API" })).toBeVisible();
-  await expect(page.getByText("RSA")).toBeVisible();
+  await expect(page.getByText("RSA", { exact: true })).toBeVisible();
+  await expect(page.getByText("Organization policy FAIL")).toBeVisible();
+  await expect(page.getByText(/This scoped requirement outcome is separate from PQC/)).toBeVisible();
   await expect(page.getByText(/Key size: 2,048 bits, 3,072 bits/)).toBeVisible();
   await expect(page.getByText(/Estimated strength: 112 bits, 128 bits/)).toBeVisible();
   await expect(page.getByRole("region", { name: "Scrollable cryptographic algorithm table" })).toBeVisible();
@@ -94,6 +96,7 @@ test("history comparison and direct relationships preserve bounded browser autho
   const fixture = await installBrowserFixture(page);
   await page.goto("/assets/payments-api/history");
   await expect(page.getByRole("heading", { level: 1, name: "Scan history and comparison" })).toBeVisible();
+  await expect(page.locator('[data-outcome="FAIL"]').first()).toContainText("FAIL");
   await expect(page.getByText("Equivalent acquisition class", { exact: false })).toBeVisible();
   await page.getByRole("combobox", { name: "Baseline evidence" }).selectOption("EXTERNAL_EVIDENCE_IMPORT|fixture-payments-import");
   await expect(page.getByText("Non-equivalent acquisition classes", { exact: false })).toBeVisible();

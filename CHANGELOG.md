@@ -1,5 +1,7 @@
 # Changelog
 
+- PQC-026A2 / ADR 0224: expose bounded, accepted organization-policy decision metadata on authorized asset detail/history/comparison reads; distinguish evaluated, legacy native and external imports without copying confidential policy text or making scoped PASS into PQC GREEN. Bump versioned dashboard contracts and render the separate result in the browser. Local qualification only.
+
 - PQC-026A2 / ADR 0223: new governed jobs require exact hosted policy evaluation, a bounded versioned decision inside the hybrid-signed result, and control-plane recomputation before atomic acceptance. Capability-gated leasing prevents legacy runners taking new work; historical results remain versioned. No public dashboard projection, profile activation, positive quantum approval or production qualification is claimed.
 
 - Pre-PR validation: align the five-repository acceptance oracle with the conservative quantum assessment (mixed RSA/ECC plus PQC is RED, not YELLOW) and current Python Tree-sitter v3 provenance; add a positive known-RSA-risk check. No scanner behavior changed in this correction.

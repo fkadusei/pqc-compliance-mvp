@@ -56,8 +56,9 @@ if (openapiSummary?.properties?.schema_version?.const !== summarySchema.properti
 if (JSON.stringify(openapiSummary?.required) !== JSON.stringify(summarySchema.required)) failures.push("OpenAPI portfolio required fields drifted from the authoritative JSON schema");
 if (openapi.paths?.["/v1/dashboard/assets"]?.get?.responses?.["200"]?.content?.["application/json"]?.schema?.$ref !== "../schema/dashboard-asset-page.schema.json") failures.push("OpenAPI asset page no longer references the authoritative JSON schema");
 if (openapi.paths?.["/v1/dashboard/assets/{asset_id}"]?.get?.responses?.["200"]?.content?.["application/json"]?.schema?.$ref !== "../schema/dashboard-asset-detail.schema.json") failures.push("OpenAPI asset detail no longer references the authoritative JSON schema");
-if (detailSchema.properties?.schema_version?.const !== "1.2.0") failures.push("asset detail must retain schema 1.2.0 enterprise-context/typed-algorithm contract");
+if (detailSchema.properties?.schema_version?.const !== "1.3.0") failures.push("asset detail must retain schema 1.3.0 enterprise-context/typed-algorithm/policy-projection contract");
 if (!detailSchema.properties?.latest_evidence?.required?.includes("algorithms")) failures.push("asset detail latest evidence must require algorithm inventory");
+if (!detailSchema.properties?.latest_evidence?.required?.includes("organization_policy") || detailSchema.properties?.latest_evidence?.properties?.organization_policy?.$ref !== "./dashboard-policy-assessment.schema.json") failures.push("asset detail must require the bounded organization-policy projection");
 if (detailSchema.properties?.latest_evidence?.properties?.algorithms?.properties?.items?.maxItems !== 100) failures.push("asset detail algorithm inventory must remain capped at 100");
 const algorithmItem = detailSchema.properties?.latest_evidence?.properties?.algorithms?.properties?.items?.items;
 if (!algorithmItem?.required?.includes("parameters")) failures.push("asset detail algorithms must require typed parameters");
