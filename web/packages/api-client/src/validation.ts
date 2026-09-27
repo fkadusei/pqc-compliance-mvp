@@ -9,11 +9,14 @@ type AssetHistory = components["schemas"]["dashboard-history-page.schema"];
 type EvidenceHistoryEntry = AssetHistory["entries"][number];
 type EvidenceComparison = components["schemas"]["dashboard-evidence-comparison.schema"];
 type RelationshipPage = components["schemas"]["dashboard-relationship-page.schema"];
+type PolicyAssessment = components["schemas"]["dashboard-policy-assessment.schema"];
 
 const identifier = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$/u;
 const assetIdentifier = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/u;
 const algorithmDisplay = /^[A-Za-z0-9][A-Za-z0-9 ._+:/#()\-]{0,127}$/u;
 const rfc3339 = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/u;
+const policyDigest = /^(?:sha256:[0-9a-f]{64}|sha384:[0-9a-f]{96}|sha3-384:[0-9a-f]{96}|sha3-512:[0-9a-f]{128})$/u;
+const policyID = /^[a-z0-9][a-z0-9._:-]{0,127}$/u;
 const statuses = new Set(["RED", "YELLOW", "GREEN", "GRAY"]);
 const roles = new Set(["organization-admin", "security-analyst", "auditor", "asset-owner", "platform-operator", "executive-viewer"]);
 const contextFieldOrder = ["application_id", "business_criticality", "business_unit", "data_classification", "environment", "regions", "service_id"] as const;
@@ -53,7 +56,7 @@ export function parseAssetPage(value: unknown): AssetPage {
 
 export function parseAssetDetail(value: unknown): AssetDetail {
   const object = strictObject(value, ["schema_version", "snapshot_at", "id", "name", "type", "platform", "owner", "updated_at"], ["enterprise_context", "latest_evidence"]);
-  if (object.schema_version !== "1.2.0" || !dateTime(object.snapshot_at) || !assetID(object.id) || !boundedString(object.name, 1, 256) ||
+  if (object.schema_version !== "1.3.0" || !dateTime(object.snapshot_at) || !assetID(object.id) || !boundedString(object.name, 1, 256) ||
     !oneOf(object.type, ["repository", "tls-endpoint"]) || !boundedString(object.platform, 1, 128) || !dateTime(object.updated_at)) fail();
   const ownerObject = strictObject(object.owner, ["name", "email", "authority", "directory_status"], ["team"]);
   if (!boundedString(ownerObject.name, 1, 256) || !boundedString(ownerObject.email, 3, 320) ||
@@ -63,7 +66,7 @@ export function parseAssetDetail(value: unknown): AssetDetail {
   const directoryStatus = "NOT_DIRECTORY_VERIFIED" as const;
   const owner = ownerObject.team === undefined ? { name: ownerObject.name, email: ownerObject.email, authority: ownerAuthority, directory_status: directoryStatus } :
     { name: ownerObject.name, email: ownerObject.email, team: ownerObject.team, authority: ownerAuthority, directory_status: directoryStatus };
-  const base: AssetDetail = { schema_version: "1.2.0", snapshot_at: object.snapshot_at, id: object.id, name: object.name,
+  const base: AssetDetail = { schema_version: "1.3.0", snapshot_at: object.snapshot_at, id: object.id, name: object.name,
     type: object.type, platform: object.platform, owner, updated_at: object.updated_at };
   const withContext = object.enterprise_context === undefined ? base : { ...base, enterprise_context: parseEnterpriseContext(object.enterprise_context, object.snapshot_at) };
   if (object.latest_evidence === undefined) return withContext;
@@ -72,7 +75,7 @@ export function parseAssetDetail(value: unknown): AssetDetail {
 
 export function parseAssetHistory(value: unknown): AssetHistory {
   const object = strictObject(value, ["schema_version", "snapshot_at", "asset_id", "total", "truncated", "entries"], ["next_cursor"]);
-  if (object.schema_version !== "1.0.0" || !dateTime(object.snapshot_at) || !assetID(object.asset_id) || !count(object.total) ||
+  if (object.schema_version !== "1.1.0" || !dateTime(object.snapshot_at) || !assetID(object.asset_id) || !count(object.total) ||
     typeof object.truncated !== "boolean" || !Array.isArray(object.entries) || object.entries.length > 100 || object.entries.length > object.total ||
     (object.next_cursor !== undefined && !boundedString(object.next_cursor, 1, 2048)) || (object.next_cursor !== undefined) !== object.truncated) fail();
   const entries = object.entries.map(parseEvidenceHistoryEntry);
@@ -81,14 +84,14 @@ export function parseAssetHistory(value: unknown): AssetHistory {
     const current = entries[index]!;
     if (compareHistoryEntry(previous, current) >= 0) fail();
   }
-  const base: AssetHistory = { schema_version: "1.0.0", snapshot_at: object.snapshot_at, asset_id: object.asset_id,
+  const base: AssetHistory = { schema_version: "1.1.0", snapshot_at: object.snapshot_at, asset_id: object.asset_id,
     total: object.total, truncated: object.truncated, entries };
   return object.next_cursor === undefined ? base : { ...base, next_cursor: object.next_cursor };
 }
 
 export function parseEvidenceComparison(value: unknown): EvidenceComparison {
   const object = strictObject(value, ["schema_version", "asset_id", "baseline", "current", "acquisition_equivalent", "pqc_changed", "classical_changed", "standards_changed"], ["non_equivalence_reason"]);
-  if (object.schema_version !== "1.0.0" || !assetID(object.asset_id) || typeof object.acquisition_equivalent !== "boolean" ||
+  if (object.schema_version !== "1.1.0" || !assetID(object.asset_id) || typeof object.acquisition_equivalent !== "boolean" ||
     typeof object.pqc_changed !== "boolean" || typeof object.classical_changed !== "boolean" || typeof object.standards_changed !== "boolean") fail();
   const baseline = parseEvidenceHistoryEntry(object.baseline);
   const current = parseEvidenceHistoryEntry(object.current);
@@ -98,7 +101,7 @@ export function parseEvidenceComparison(value: unknown): EvidenceComparison {
     object.pqc_changed !== (baseline.pqc_status !== current.pqc_status) ||
     object.classical_changed !== (baseline.classical_status !== current.classical_status) ||
     object.standards_changed !== (baseline.standards_status !== current.standards_status)) fail();
-  const base = { schema_version: "1.0.0" as const, asset_id: object.asset_id, baseline, current,
+  const base = { schema_version: "1.1.0" as const, asset_id: object.asset_id, baseline, current,
     acquisition_equivalent: object.acquisition_equivalent, pqc_changed: object.pqc_changed,
     classical_changed: object.classical_changed, standards_changed: object.standards_changed };
   return (object.non_equivalence_reason === undefined ? base : { ...base, non_equivalence_reason: "NON_EQUIVALENT_ACQUISITION" as const });
@@ -135,11 +138,11 @@ export function parseRelationshipPage(value: unknown): RelationshipPage {
 }
 
 function parseEvidenceHistoryEntry(value: unknown): EvidenceHistoryEntry {
-  const object = strictObject(value, ["source_kind", "evidence_id", "observed_at", "trust", "visibility", "pqc_status", "classical_status", "standards_status"]);
+  const object = strictObject(value, ["source_kind", "evidence_id", "observed_at", "trust", "visibility", "pqc_status", "classical_status", "standards_status", "organization_policy"]);
   const summary = parseEvidenceSummary({ source_kind: object.source_kind, observed_at: object.observed_at, trust: object.trust, visibility: object.visibility,
     pqc_status: object.pqc_status, classical_status: object.classical_status, standards_status: object.standards_status });
   if (!boundedIdentifier(object.evidence_id, 128)) fail();
-  return { ...summary, evidence_id: object.evidence_id };
+  return { ...summary, evidence_id: object.evidence_id, organization_policy: parsePolicyAssessment(object.organization_policy, summary.source_kind, summary.observed_at) };
 }
 
 function compareHistoryEntry(left: EvidenceHistoryEntry, right: EvidenceHistoryEntry): number {
@@ -173,7 +176,7 @@ function parseEvidenceSummary(value: unknown): NonNullable<AssetPage["items"][nu
 }
 
 function parseDetailEvidence(value: unknown): NonNullable<AssetDetail["latest_evidence"]> {
-  const object = strictObject(value, ["source_kind", "evidence_id", "observed_at", "trust", "visibility", "pqc_status", "classical_status", "standards_status", "coverage", "algorithms"],
+  const object = strictObject(value, ["source_kind", "evidence_id", "observed_at", "trust", "visibility", "pqc_status", "classical_status", "standards_status", "organization_policy", "coverage", "algorithms"],
     ["source_name", "source_version", "integration_id", "signature_profile"]);
   const summary = parseEvidenceSummary({ source_kind: object.source_kind, observed_at: object.observed_at, trust: object.trust, visibility: object.visibility,
     pqc_status: object.pqc_status, classical_status: object.classical_status, standards_status: object.standards_status });
@@ -190,7 +193,33 @@ function parseDetailEvidence(value: unknown): NonNullable<AssetDetail["latest_ev
     certificates_failed: countValue(coverageObject.certificates_failed) };
   if (coverage.state !== summary.visibility || coverage.files_scanned > coverage.files_discovered || coverage.certificates_analyzed > coverage.certificates_discovered) fail();
   const optional = Object.fromEntries(["source_name", "source_version", "integration_id", "signature_profile"].filter((key) => object[key] !== undefined).map((key) => [key, object[key]]));
-  return { ...summary, evidence_id: object.evidence_id, ...optional, coverage, algorithms: parseAlgorithmInventory(object.algorithms) } as NonNullable<AssetDetail["latest_evidence"]>;
+  return { ...summary, evidence_id: object.evidence_id, ...optional, organization_policy: parsePolicyAssessment(object.organization_policy, summary.source_kind, summary.observed_at), coverage, algorithms: parseAlgorithmInventory(object.algorithms) } as NonNullable<AssetDetail["latest_evidence"]>;
+}
+
+function parsePolicyAssessment(value: unknown, sourceKind: "NATIVE_SIGNED_SCAN" | "EXTERNAL_EVIDENCE_IMPORT", observedAt: string): PolicyAssessment {
+  const object = strictObject(value, ["state"], ["evaluation"]);
+  if (sourceKind === "EXTERNAL_EVIDENCE_IMPORT") {
+    if (object.state !== "IMPORT_NOT_APPLICABLE" || object.evaluation !== undefined) fail();
+    return { state: "IMPORT_NOT_APPLICABLE" };
+  }
+  if (object.state === "LEGACY_NOT_RECORDED") {
+    if (object.evaluation !== undefined) fail();
+    return { state: "LEGACY_NOT_RECORDED" };
+  }
+  if (object.state !== "EVALUATED" || object.evaluation === undefined) fail();
+  const assessment = strictObject(object.evaluation, ["outcome", "profile_id", "profile_version", "profile_digest", "evaluator_version", "evaluated_at", "coverage_complete", "counts"]);
+  if (!oneOf(assessment.outcome, ["PASS", "FAIL", "UNKNOWN", "NOT_APPLICABLE"]) || typeof assessment.profile_id !== "string" || !policyID.test(assessment.profile_id) ||
+    !boundedString(assessment.profile_version, 1, 64) || typeof assessment.profile_digest !== "string" || !policyDigest.test(assessment.profile_digest) ||
+    assessment.evaluator_version !== "requirement-evaluator-v1" || !dateTime(assessment.evaluated_at) || Date.parse(assessment.evaluated_at) > Date.parse(observedAt) ||
+    typeof assessment.coverage_complete !== "boolean") fail();
+  const counts = countObject(assessment.counts, ["pass", "fail", "unknown", "not_applicable"]);
+  const total = counts.pass + counts.fail + counts.unknown + counts.not_applicable;
+  if (total < 1 || total > 25000 || Object.values(counts).some((countValue) => countValue > 25000)) fail();
+  const expected = counts.fail > 0 ? "FAIL" : counts.unknown > 0 || !assessment.coverage_complete ? "UNKNOWN" : counts.pass > 0 ? "PASS" : "NOT_APPLICABLE";
+  if (assessment.outcome !== expected) fail();
+  return { state: "EVALUATED", evaluation: { outcome: assessment.outcome, profile_id: assessment.profile_id, profile_version: assessment.profile_version,
+    profile_digest: assessment.profile_digest, evaluator_version: "requirement-evaluator-v1", evaluated_at: assessment.evaluated_at,
+    coverage_complete: assessment.coverage_complete, counts } } as PolicyAssessment;
 }
 
 function parseEnterpriseContext(value: unknown, snapshotAt: string): NonNullable<AssetDetail["enterprise_context"]> {

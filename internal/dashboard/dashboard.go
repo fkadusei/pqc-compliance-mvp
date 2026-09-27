@@ -12,17 +12,20 @@ import (
 	"unicode/utf8"
 
 	"github.com/example/pqcscan/internal/model"
+	"github.com/example/pqcscan/internal/policyresult"
 )
 
 const (
-	SchemaVersion             = "1.0.0"
-	AssetPageSchemaVersion    = "1.1.0"
-	AssetDetailSchemaVersion  = "1.2.0"
-	MaximumAlgorithmSummaries = 100
-	MaximumParameterValues    = 64
-	DefaultLimit              = 50
-	MaximumLimit              = 100
-	MaximumSnapshotAge        = 15 * time.Minute
+	SchemaVersion                   = "1.0.0"
+	AssetPageSchemaVersion          = "1.1.0"
+	AssetDetailSchemaVersion        = "1.3.0"
+	AssetHistorySchemaVersion       = "1.1.0"
+	EvidenceComparisonSchemaVersion = "1.1.0"
+	MaximumAlgorithmSummaries       = 100
+	MaximumParameterValues          = 64
+	DefaultLimit                    = 50
+	MaximumLimit                    = 100
+	MaximumSnapshotAge              = 15 * time.Minute
 )
 
 const (
@@ -158,20 +161,21 @@ type CoverageSummary struct {
 }
 
 type EvidenceSummary struct {
-	SourceKind       string             `json:"source_kind"`
-	EvidenceID       string             `json:"evidence_id"`
-	ObservedAt       time.Time          `json:"observed_at"`
-	Trust            string             `json:"trust"`
-	Visibility       string             `json:"visibility"`
-	SourceName       string             `json:"source_name,omitempty"`
-	SourceVersion    string             `json:"source_version,omitempty"`
-	IntegrationID    string             `json:"integration_id,omitempty"`
-	SignatureProfile string             `json:"signature_profile,omitempty"`
-	PQCStatus        model.Status       `json:"pqc_status"`
-	ClassicalStatus  model.Status       `json:"classical_status"`
-	StandardsStatus  model.Status       `json:"standards_status"`
-	Coverage         CoverageSummary    `json:"coverage"`
-	Algorithms       AlgorithmInventory `json:"algorithms"`
+	SourceKind         string             `json:"source_kind"`
+	EvidenceID         string             `json:"evidence_id"`
+	ObservedAt         time.Time          `json:"observed_at"`
+	Trust              string             `json:"trust"`
+	Visibility         string             `json:"visibility"`
+	SourceName         string             `json:"source_name,omitempty"`
+	SourceVersion      string             `json:"source_version,omitempty"`
+	IntegrationID      string             `json:"integration_id,omitempty"`
+	SignatureProfile   string             `json:"signature_profile,omitempty"`
+	PQCStatus          model.Status       `json:"pqc_status"`
+	ClassicalStatus    model.Status       `json:"classical_status"`
+	StandardsStatus    model.Status       `json:"standards_status"`
+	OrganizationPolicy PolicyAssessment   `json:"organization_policy"`
+	Coverage           CoverageSummary    `json:"coverage"`
+	Algorithms         AlgorithmInventory `json:"algorithms"`
 }
 
 type AssetDetail struct {
@@ -240,14 +244,15 @@ type ComponentPage struct {
 }
 
 type EvidenceHistoryEntry struct {
-	SourceKind      string       `json:"source_kind"`
-	EvidenceID      string       `json:"evidence_id"`
-	ObservedAt      time.Time    `json:"observed_at"`
-	Trust           string       `json:"trust"`
-	Visibility      string       `json:"visibility"`
-	PQCStatus       model.Status `json:"pqc_status"`
-	ClassicalStatus model.Status `json:"classical_status"`
-	StandardsStatus model.Status `json:"standards_status"`
+	SourceKind         string           `json:"source_kind"`
+	EvidenceID         string           `json:"evidence_id"`
+	ObservedAt         time.Time        `json:"observed_at"`
+	Trust              string           `json:"trust"`
+	Visibility         string           `json:"visibility"`
+	PQCStatus          model.Status     `json:"pqc_status"`
+	ClassicalStatus    model.Status     `json:"classical_status"`
+	StandardsStatus    model.Status     `json:"standards_status"`
+	OrganizationPolicy PolicyAssessment `json:"organization_policy"`
 }
 type AssetHistory struct {
 	SchemaVersion string                 `json:"schema_version"`
@@ -257,6 +262,26 @@ type AssetHistory struct {
 	Truncated     bool                   `json:"truncated"`
 	Entries       []EvidenceHistoryEntry `json:"entries"`
 	NextCursor    string                 `json:"next_cursor,omitempty"`
+}
+type PolicyAssessment struct {
+	State      string            `json:"state"`
+	Evaluation *PolicyEvaluation `json:"evaluation,omitempty"`
+}
+type PolicyEvaluationCounts struct {
+	Pass          int `json:"pass"`
+	Fail          int `json:"fail"`
+	Unknown       int `json:"unknown"`
+	NotApplicable int `json:"not_applicable"`
+}
+type PolicyEvaluation struct {
+	Outcome          policyresult.Outcome   `json:"outcome"`
+	ProfileID        string                 `json:"profile_id"`
+	ProfileVersion   string                 `json:"profile_version"`
+	ProfileDigest    string                 `json:"profile_digest"`
+	EvaluatorVersion string                 `json:"evaluator_version"`
+	EvaluatedAt      time.Time              `json:"evaluated_at"`
+	CoverageComplete bool                   `json:"coverage_complete"`
+	Counts           PolicyEvaluationCounts `json:"counts"`
 }
 type EvidenceRef struct {
 	SourceKind string

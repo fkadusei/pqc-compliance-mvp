@@ -277,10 +277,33 @@ export interface components {
             }[];
             readonly next_cursor?: string;
         };
+        /** Minimized accepted organization-policy assessment */
+        readonly "dashboard-policy-assessment.schema": {
+            /** @enum {unknown} */
+            readonly state: "EVALUATED" | "LEGACY_NOT_RECORDED" | "IMPORT_NOT_APPLICABLE";
+            readonly evaluation?: {
+                /** @enum {unknown} */
+                readonly outcome: "PASS" | "FAIL" | "UNKNOWN" | "NOT_APPLICABLE";
+                readonly profile_id: string;
+                readonly profile_version: string;
+                readonly profile_digest: string & (unknown | unknown | unknown | unknown);
+                /** @constant */
+                readonly evaluator_version: "requirement-evaluator-v1";
+                /** Format: date-time */
+                readonly evaluated_at: string;
+                readonly coverage_complete: boolean;
+                readonly counts: {
+                    readonly pass: number;
+                    readonly fail: number;
+                    readonly unknown: number;
+                    readonly not_applicable: number;
+                };
+            };
+        } & unknown;
         /** PQCScan dashboard asset detail */
         readonly "dashboard-asset-detail.schema": {
             /** @constant */
-            readonly schema_version: "1.2.0";
+            readonly schema_version: "1.3.0";
             /** Format: date-time */
             readonly snapshot_at: string;
             readonly id: string;
@@ -338,6 +361,7 @@ export interface components {
                 readonly classical_status: "RED" | "YELLOW" | "GREEN" | "GRAY";
                 /** @enum {unknown} */
                 readonly standards_status: "RED" | "YELLOW" | "GREEN" | "GRAY";
+                readonly organization_policy: components["schemas"]["dashboard-policy-assessment.schema"];
                 readonly coverage: {
                     /** @enum {unknown} */
                     readonly state: "COMPLETE" | "PARTIAL";
@@ -392,7 +416,7 @@ export interface components {
         };
         readonly "dashboard-history-page.schema": {
             /** @constant */
-            readonly schema_version: "1.0.0";
+            readonly schema_version: "1.1.0";
             /** Format: date-time */
             readonly snapshot_at: string;
             readonly asset_id: string;
@@ -415,11 +439,12 @@ export interface components {
                 readonly classical_status: "RED" | "YELLOW" | "GREEN" | "GRAY";
                 /** @enum {unknown} */
                 readonly standards_status: "RED" | "YELLOW" | "GREEN" | "GRAY";
+                readonly organization_policy: components["schemas"]["dashboard-policy-assessment.schema"];
             }[];
         };
         readonly "dashboard-evidence-comparison.schema": {
             /** @constant */
-            readonly schema_version: "1.0.0";
+            readonly schema_version: "1.1.0";
             readonly asset_id: string;
             readonly baseline: {
                 /** @enum {unknown} */
@@ -437,6 +462,7 @@ export interface components {
                 readonly classical_status: "RED" | "YELLOW" | "GREEN" | "GRAY";
                 /** @enum {unknown} */
                 readonly standards_status: "RED" | "YELLOW" | "GREEN" | "GRAY";
+                readonly organization_policy: components["schemas"]["dashboard-policy-assessment.schema"];
             };
             readonly current: {
                 /** @enum {unknown} */
@@ -454,6 +480,7 @@ export interface components {
                 readonly classical_status: "RED" | "YELLOW" | "GREEN" | "GRAY";
                 /** @enum {unknown} */
                 readonly standards_status: "RED" | "YELLOW" | "GREEN" | "GRAY";
+                readonly organization_policy: components["schemas"]["dashboard-policy-assessment.schema"];
             };
             readonly acquisition_equivalent: boolean;
             /** @constant */

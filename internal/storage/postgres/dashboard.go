@@ -268,6 +268,11 @@ func (s *Store) GetDashboardAssetDetail(ctx context.Context, organizationID, ass
 				return fmt.Errorf("get dashboard asset detail: native algorithm inventory: %w", inventoryErr)
 			}
 			summary.Algorithms = inventory
+			policies, policyErr := loadDashboardNativePolicies(ctx, tx, organizationID, assetID, map[string]time.Time{evidenceID: observedAt})
+			if policyErr != nil {
+				return policyErr
+			}
+			summary.OrganizationPolicy = policies[evidenceID]
 		case "EXTERNAL_EVIDENCE_IMPORT":
 			var batch evidence.Batch
 			if err := json.Unmarshal(document, &batch); err != nil || evidence.ValidateBatch(batch) != nil {
@@ -281,6 +286,7 @@ func (s *Store) GetDashboardAssetDetail(ctx context.Context, organizationID, ass
 				return fmt.Errorf("get dashboard asset detail: imported algorithm inventory: %w", inventoryErr)
 			}
 			summary.Algorithms = inventory
+			summary.OrganizationPolicy = dashboard.ImportedPolicy()
 		default:
 			return fmt.Errorf("get dashboard asset detail: unsupported evidence source")
 		}
@@ -474,7 +480,7 @@ func (s *Store) ListDashboardAssetHistory(ctx context.Context, organizationID, a
 	if err != nil {
 		return dashboard.AssetHistory{}, err
 	}
-	result := dashboard.AssetHistory{SchemaVersion: dashboard.SchemaVersion, SnapshotAt: snapshotAt, AssetID: assetID, Entries: []dashboard.EvidenceHistoryEntry{}}
+	result := dashboard.AssetHistory{SchemaVersion: dashboard.AssetHistorySchemaVersion, SnapshotAt: snapshotAt, AssetID: assetID, Entries: []dashboard.EvidenceHistoryEntry{}}
 	err = s.withTenantTx(ctx, organizationID, sql.LevelRepeatableRead, func(tx *sql.Tx) error {
 		if err := requireAsset(ctx, tx, organizationID, assetID); err != nil {
 			return err
@@ -514,6 +520,27 @@ func (s *Store) ListDashboardAssetHistory(ctx context.Context, organizationID, a
 			result.Entries = result.Entries[:query.Limit]
 		}
 		result.Truncated = result.NextCursor != ""
+		native := map[string]time.Time{}
+		for index := range result.Entries {
+			entry := &result.Entries[index]
+			if entry.SourceKind == "NATIVE_SIGNED_SCAN" {
+				native[entry.EvidenceID] = entry.ObservedAt
+			} else {
+				entry.OrganizationPolicy = dashboard.ImportedPolicy()
+			}
+		}
+		if len(native) > 0 {
+			policies, err := loadDashboardNativePolicies(ctx, tx, organizationID, assetID, native)
+			if err != nil {
+				return err
+			}
+			for index := range result.Entries {
+				entry := &result.Entries[index]
+				if entry.SourceKind == "NATIVE_SIGNED_SCAN" {
+					entry.OrganizationPolicy = policies[entry.EvidenceID]
+				}
+			}
+		}
 		return nil
 	})
 	if err != nil {
@@ -558,7 +585,7 @@ func (s *Store) CompareDashboardEvidence(ctx context.Context, organizationID, as
 	if !equal {
 		reason = "NON_EQUIVALENT_ACQUISITION"
 	}
-	return dashboard.EvidenceComparison{SchemaVersion: dashboard.SchemaVersion, AssetID: assetID, Baseline: b, Current: c, AcquisitionEquivalent: equal, NonEquivalenceReason: reason, PQCChanged: b.PQCStatus != c.PQCStatus, ClassicalChanged: b.ClassicalStatus != c.ClassicalStatus, StandardsChanged: b.StandardsStatus != c.StandardsStatus}, nil
+	return dashboard.EvidenceComparison{SchemaVersion: dashboard.EvidenceComparisonSchemaVersion, AssetID: assetID, Baseline: b, Current: c, AcquisitionEquivalent: equal, NonEquivalenceReason: reason, PQCChanged: b.PQCStatus != c.PQCStatus, ClassicalChanged: b.ClassicalStatus != c.ClassicalStatus, StandardsChanged: b.StandardsStatus != c.StandardsStatus}, nil
 }
 
 func getDashboardEvidenceHistoryEntry(ctx context.Context, tx *sql.Tx, organizationID, assetID string, ref dashboard.EvidenceRef) (dashboard.EvidenceHistoryEntry, error) {
@@ -578,6 +605,15 @@ func getDashboardEvidenceHistoryEntry(ctx context.Context, tx *sql.Tx, organizat
 	entry.ObservedAt = entry.ObservedAt.UTC()
 	if !dashboard.ValidStatus(entry.PQCStatus) || !dashboard.ValidStatus(entry.ClassicalStatus) || !dashboard.ValidStatus(entry.StandardsStatus) {
 		return dashboard.EvidenceHistoryEntry{}, fmt.Errorf("get dashboard history entry: invalid posture")
+	}
+	if entry.SourceKind == "NATIVE_SIGNED_SCAN" {
+		policies, err := loadDashboardNativePolicies(ctx, tx, organizationID, assetID, map[string]time.Time{entry.EvidenceID: entry.ObservedAt})
+		if err != nil {
+			return dashboard.EvidenceHistoryEntry{}, err
+		}
+		entry.OrganizationPolicy = policies[entry.EvidenceID]
+	} else {
+		entry.OrganizationPolicy = dashboard.ImportedPolicy()
 	}
 	return entry, nil
 }

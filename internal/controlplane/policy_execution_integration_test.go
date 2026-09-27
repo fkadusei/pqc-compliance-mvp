@@ -19,6 +19,7 @@ import (
 	"github.com/cloudflare/circl/sign/mldsa/mldsa65"
 	"github.com/example/pqcscan/internal/contentdigest"
 	"github.com/example/pqcscan/internal/cryptodb"
+	"github.com/example/pqcscan/internal/dashboard"
 	"github.com/example/pqcscan/internal/engine"
 	"github.com/example/pqcscan/internal/execution"
 	"github.com/example/pqcscan/internal/policyprofile"
@@ -165,6 +166,28 @@ func TestHostedPolicyDecisionSignedAndAccepted(t *testing.T) {
 	var envelope execution.ScanResultEnvelope
 	if err := json.Unmarshal(body, &envelope); err != nil || envelope.PolicyDecision == nil || envelope.PolicyDecision.Outcome != "FAIL" || envelope.Report.Assessment == nil || envelope.Report.Assessment.Status != "RED" {
 		t.Fatal("stored signed result did not retain separate built-in and organization decisions", err)
+	}
+	detail, err := store.GetDashboardAssetDetail(ctx, org, asset.ID, time.Now().UTC())
+	if err != nil || detail.LatestEvidence == nil || detail.LatestEvidence.OrganizationPolicy.State != dashboard.PolicyEvaluated || detail.LatestEvidence.OrganizationPolicy.Evaluation == nil || detail.LatestEvidence.OrganizationPolicy.Evaluation.Outcome != "FAIL" || detail.LatestEvidence.PQCStatus != "RED" {
+		t.Fatal("accepted policy and built-in posture were not projected separately", err)
+	}
+	history, err := store.ListDashboardAssetHistory(ctx, org, asset.ID, dashboard.PageQuery{Limit: 20}, time.Now().UTC())
+	if err != nil || len(history.Entries) != 1 || history.Entries[0].OrganizationPolicy.State != dashboard.PolicyEvaluated || history.Entries[0].OrganizationPolicy.Evaluation == nil || history.Entries[0].OrganizationPolicy.Evaluation.ProfileDigest != detail.LatestEvidence.OrganizationPolicy.Evaluation.ProfileDigest {
+		t.Fatal("accepted policy identity did not reach bounded history", err)
+	}
+	for _, path := range []string{"/v1/dashboard/assets/" + asset.ID, "/v1/dashboard/assets/" + asset.ID + "/history?limit=20"} {
+		response := performGET(t, api, path, strings.Repeat("a", 40))
+		if response.Code != http.StatusOK || !bytes.Contains(response.Body.Bytes(), []byte(`"organization_policy":{"state":"EVALUATED"`)) {
+			t.Fatal("authorized API did not expose the minimized accepted policy", response.Code)
+		}
+		for _, forbidden := range []string{p.Description, p.Source.Title, p.Rules[0].Reference, `"evaluated_policy"`, `"rules"`, `"decisions"`} {
+			if strings.Contains(response.Body.String(), forbidden) {
+				t.Fatal("dashboard disclosed full policy or decision content")
+			}
+		}
+	}
+	if denied := performGET(t, api, "/v1/dashboard/assets/"+asset.ID, strings.Repeat("r", 40)); denied.Code != http.StatusForbidden {
+		t.Fatal("runner gained dashboard read authority", denied.Code)
 	}
 	var submissionBody []byte
 	if err := admin.QueryRowContext(ctx, `SELECT submission_json FROM scan_results WHERE organization_id=$1 AND job_id=$2`, org, job.JobID).Scan(&submissionBody); err != nil {

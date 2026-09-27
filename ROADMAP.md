@@ -2,7 +2,7 @@
 
 **2026-09-26 signed hosted policy checkpoint:** ADR 0223 locally qualifies new-job policy evaluation and independent signed-result acceptance. Next is a minimized authorized history/dashboard projection of accepted decisions, while preserving legacy/no-decision labels. Positive quantum readiness obligations and full policy lifecycle are later gates; this does not make organizational policy management or production rollout complete.
 
-**2026-09-26 policy checkpoint:** ADR 0222 locally qualifies authenticated lease-bound retrieval of the exact registered policy. Next: have the worker evaluate that profile, bind the decision and exact policy/report identities into a versioned hybrid-signed result, verify acceptance and persist a safe projection. Retrieval alone is not hosted enforcement or dashboard visibility. Keep positive quantum obligations and legacy reporting as separate follow-up gates.
+**2026-09-27 policy checkpoint:** ADRs 0222–0224 locally qualify lease-bound policy retrieval, hybrid-signed hosted evaluation with independent receiver recomputation, and minimized authorized dashboard/history projection. Historical native and imported evidence remain explicitly non-evaluated; policy PASS never means PQC GREEN. Next: reviewed positive quantum obligations and requirement coverage. Production qualification, policy lifecycle/composition, certificate requirements and OPA remain separate gates.
 
 PQC-026A1 now provides bounded local requirement previews. Next is PQC-026A2 governed selected-profile/evidence binding; positive quantum evidence obligations, certificate requirements and full policy lifecycle remain unfinished.
 

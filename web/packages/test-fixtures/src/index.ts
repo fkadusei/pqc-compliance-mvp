@@ -90,7 +90,7 @@ class FixtureDashboardRepository implements DashboardRepository {
     const limit = query.limit ?? 20;
     const entries = values.slice(offset, offset + limit);
     const nextCursor = offset + limit < values.length ? `history-${offset + limit}` : undefined;
-    const base: AssetHistory = { schema_version: "1.0.0", snapshot_at: fixturePortfolioSummary.snapshot_at, asset_id: assetID,
+    const base: AssetHistory = { schema_version: "1.1.0", snapshot_at: fixturePortfolioSummary.snapshot_at, asset_id: assetID,
       total: values.length, truncated: nextCursor !== undefined, entries };
     return structuredClone(nextCursor === undefined ? base : { ...base, next_cursor: nextCursor });
   }
@@ -103,7 +103,7 @@ class FixtureDashboardRepository implements DashboardRepository {
     if (baseline === undefined || current === undefined) throw new DashboardAPIError(404, "not_found");
     if (Date.parse(baseline.observed_at) > Date.parse(current.observed_at)) throw new DashboardAPIError(400, "invalid_query");
     const equivalent = baseline.source_kind === current.source_kind;
-    const base = { schema_version: "1.0.0" as const, asset_id: assetID, baseline, current, acquisition_equivalent: equivalent,
+    const base = { schema_version: "1.1.0" as const, asset_id: assetID, baseline, current, acquisition_equivalent: equivalent,
       pqc_changed: baseline.pqc_status !== current.pqc_status, classical_changed: baseline.classical_status !== current.classical_status,
       standards_changed: baseline.standards_status !== current.standards_status };
     return structuredClone(equivalent ? base : { ...base, non_equivalence_reason: "NON_EQUIVALENT_ACQUISITION" as const });
@@ -139,13 +139,13 @@ function historyFor(assetID: string): EvidenceHistoryEntry[] {
   const current = fixtureAssetDetails[assetID]?.latest_evidence;
   if (current === undefined) return [];
   const latest: EvidenceHistoryEntry = { source_kind: current.source_kind, evidence_id: current.evidence_id, observed_at: current.observed_at,
-    trust: current.trust, visibility: current.visibility, pqc_status: current.pqc_status, classical_status: current.classical_status, standards_status: current.standards_status };
+    trust: current.trust, visibility: current.visibility, pqc_status: current.pqc_status, classical_status: current.classical_status, standards_status: current.standards_status, organization_policy: current.organization_policy };
   if (assetID !== "payments-api") return [latest];
   return [latest,
     { source_kind: "NATIVE_SIGNED_SCAN", evidence_id: "fixture-payments-previous", observed_at: "2026-08-20T08:14:00Z", trust: "LEASE_BOUND_HYBRID_SIGNED", visibility: "COMPLETE",
-      pqc_status: "RED", classical_status: "YELLOW", standards_status: "YELLOW" },
+      pqc_status: "RED", classical_status: "YELLOW", standards_status: "YELLOW", organization_policy: { state: "LEGACY_NOT_RECORDED" } },
     { source_kind: "EXTERNAL_EVIDENCE_IMPORT", evidence_id: "fixture-payments-import", observed_at: "2026-08-13T08:14:00Z", trust: "CUSTOMER_ATTESTED", visibility: "PARTIAL",
-      pqc_status: "RED", classical_status: "RED", standards_status: "YELLOW" }];
+      pqc_status: "RED", classical_status: "RED", standards_status: "YELLOW", organization_policy: { state: "IMPORT_NOT_APPLICABLE" } }];
 }
 
 function relationshipsFor(assetID: string): RelationshipPage["items"] {
@@ -176,17 +176,25 @@ function noEvidenceAsset(id: string, name: string, type: "repository" | "tls-end
 }
 
 function detail(item: AssetPage["items"][number]): AssetDetail {
-  const base: AssetDetail = { schema_version: "1.2.0", snapshot_at: fixturePortfolioSummary.snapshot_at, id: item.id, name: item.name,
+  const base: AssetDetail = { schema_version: "1.3.0", snapshot_at: fixturePortfolioSummary.snapshot_at, id: item.id, name: item.name,
     type: item.type, platform: item.platform, owner: { name: item.owner.name, email: `${item.id}@example.test`, ...(item.owner.team === undefined ? {} : { team: item.owner.team }),
       authority: "GOVERNED_ASSET_RECORD", directory_status: "NOT_DIRECTORY_VERIFIED" }, updated_at: item.updated_at,
     enterprise_context: { version: 1, provenance_kind: item.id === "treasury-batch" ? "import" : "manual", confidence: item.id === "treasury-batch" ? "verified" : "declared",
       observed_at: item.updated_at, valid_from: "2026-01-01T00:00:00Z", fields: enterpriseFields(item.id) } };
   if (item.latest_evidence === undefined) return base;
-  return { ...base, latest_evidence: { ...item.latest_evidence, evidence_id: `fixture-${item.id}`, source_name: item.latest_evidence.source_kind === "NATIVE_SIGNED_SCAN" ? "PQCScan" : "Synthetic CMDB",
+  return { ...base, latest_evidence: { ...item.latest_evidence, evidence_id: `fixture-${item.id}`, organization_policy: fixturePolicyAssessment(item.id, item.latest_evidence.source_kind, item.latest_evidence.observed_at), source_name: item.latest_evidence.source_kind === "NATIVE_SIGNED_SCAN" ? "PQCScan" : "Synthetic CMDB",
     source_version: "fixture-1", ...(item.latest_evidence.source_kind === "NATIVE_SIGNED_SCAN" ? { signature_profile: "ML-DSA-65+Ed25519-v1" } : { integration_id: "fixture-import" }),
     coverage: { state: item.latest_evidence.visibility, files_discovered: 120, files_scanned: item.latest_evidence.visibility === "COMPLETE" ? 120 : 84,
       files_unsupported: item.latest_evidence.visibility === "COMPLETE" ? 0 : 36, files_failed: 0, certificates_discovered: 3, certificates_analyzed: 3, certificates_failed: 0 },
     algorithms: algorithmInventory(item.id) } };
+}
+
+function fixturePolicyAssessment(assetID: string, source: "NATIVE_SIGNED_SCAN" | "EXTERNAL_EVIDENCE_IMPORT", observedAt: string): NonNullable<AssetDetail["latest_evidence"]>["organization_policy"] {
+  if (source === "EXTERNAL_EVIDENCE_IMPORT") return { state: "IMPORT_NOT_APPLICABLE" };
+  if (assetID !== "payments-api") return { state: "LEGACY_NOT_RECORDED" };
+  return { state: "EVALUATED", evaluation: { outcome: "FAIL", profile_id: "payments.rsa-minimum", profile_version: "2026.1",
+    profile_digest: `sha3-384:${"a".repeat(96)}`, evaluator_version: "requirement-evaluator-v1", evaluated_at: observedAt,
+    coverage_complete: true, counts: { pass: 0, fail: 1, unknown: 0, not_applicable: 0 } } };
 }
 
 function enterpriseFields(assetID: string): NonNullable<AssetDetail["enterprise_context"]>["fields"] {

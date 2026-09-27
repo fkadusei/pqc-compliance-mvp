@@ -1,16 +1,16 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://pqcscan.example/schemas/dashboard-evidence-comparison-1.0.0.json",
+  "$id": "https://pqcscan.example/schemas/dashboard-evidence-comparison-1.1.0.json",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema_version", "asset_id", "baseline", "current", "acquisition_equivalent", "pqc_changed", "classical_changed", "standards_changed"],
   "properties": {
-    "schema_version": {"const": "1.0.0"},
+    "schema_version": {"const": "1.1.0"},
     "asset_id": {"type": "string"},
     "baseline": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["source_kind", "evidence_id", "observed_at", "trust", "visibility", "pqc_status", "classical_status", "standards_status"],
+      "required": ["source_kind", "evidence_id", "observed_at", "trust", "visibility", "pqc_status", "classical_status", "standards_status", "organization_policy"],
       "properties": {
         "source_kind": {"enum": ["NATIVE_SIGNED_SCAN", "EXTERNAL_EVIDENCE_IMPORT"]},
         "evidence_id": {"type": "string"},
@@ -19,13 +19,14 @@
         "visibility": {"enum": ["COMPLETE", "PARTIAL"]},
         "pqc_status": {"enum": ["RED", "YELLOW", "GREEN", "GRAY"]},
         "classical_status": {"enum": ["RED", "YELLOW", "GREEN", "GRAY"]},
-        "standards_status": {"enum": ["RED", "YELLOW", "GREEN", "GRAY"]}
+        "standards_status": {"enum": ["RED", "YELLOW", "GREEN", "GRAY"]},
+        "organization_policy": {"$ref": "./dashboard-policy-assessment.schema.json"}
       }
     },
     "current": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["source_kind", "evidence_id", "observed_at", "trust", "visibility", "pqc_status", "classical_status", "standards_status"],
+      "required": ["source_kind", "evidence_id", "observed_at", "trust", "visibility", "pqc_status", "classical_status", "standards_status", "organization_policy"],
       "properties": {
         "source_kind": {"enum": ["NATIVE_SIGNED_SCAN", "EXTERNAL_EVIDENCE_IMPORT"]},
         "evidence_id": {"type": "string"},
@@ -34,7 +35,8 @@
         "visibility": {"enum": ["COMPLETE", "PARTIAL"]},
         "pqc_status": {"enum": ["RED", "YELLOW", "GREEN", "GRAY"]},
         "classical_status": {"enum": ["RED", "YELLOW", "GREEN", "GRAY"]},
-        "standards_status": {"enum": ["RED", "YELLOW", "GREEN", "GRAY"]}
+        "standards_status": {"enum": ["RED", "YELLOW", "GREEN", "GRAY"]},
+        "organization_policy": {"$ref": "./dashboard-policy-assessment.schema.json"}
       }
     },
     "acquisition_equivalent": {"type": "boolean"},
