@@ -1,5 +1,213 @@
 # Validation Record
 
+## Pre-PR integrated policy and scanner check — 2026-09-26
+
+The combined PQC-026A0/A1/A2 local work and ADR 0222 lease-bound read were checked before publishing. `make test-local` passed, including frontend type/unit/build, production dependency audit (zero reported vulnerabilities) and uncached Go tests. `make test-platform-builds` passed Windows AMD64/ARM64 non-cgo cross-build checks; this is not native Windows runtime qualification. `make test-scanner-quality` passed native and non-cgo corpus checkpoints. Full `go vet ./...`, `go mod tidy -diff`, `make test-governance` and `git diff --check` passed. `make postgres-migrate` and `make postgres-test` passed against local Docker PostgreSQL; the existing first integration selection may use Go's test cache, while the focused lease-read race/integration gate was separately run uncached. `make test-real-scan-dashboard` passed an uncached real scan through hybrid acceptance, PostgreSQL, API, BFF and React.
+
+The two offline report browser scripts passed in local Chrome against copies of synthetic fixtures under a new `/tmp` directory: JSON/HTML association, status markers/filtering/print/theme/mobile and exact policy snapshot display. The sandboxed Chrome launch was denied; the approved local-browser rerun passed. No external URL was loaded by these scripts.
+
+The five-repository acceptance initially failed because its old mixed-crypto expectation was YELLOW despite active RSA/ECC quantum risk in the corrected report; the detector assertion also named Python v1 instead of current v3. The assertions were corrected without changing scanner outcomes. A fresh run passed RED/RED/RED/GRAY/RED, the expected source/config checks, and both synthetic private-key canary checks. The older YELLOW row later in this file is historical pre-correction evidence, not the current expected outcome. Bounded fuzz runs for policy JSON parsing, evidence-envelope parsing and private-key-report exclusion passed. These checks are local/evaluation evidence, not production qualification or proof of comprehensive scanner accuracy.
+
+## PQC-026A2 lease-bound policy read — 2026-09-26
+
+The local PostgreSQL integration test `TestAuthenticatedLeasedPolicyRead` passed with a real TLS test listener and the worker HTTP client. It covers exact registered profile resolution, dual canonical digest verification, concurrent repeat reads with one audit record, wrong runner/tenant/role, malformed/ambiguous/oversized request, stale attempt, lease expiry, cancellation and signer-key revocation. Initial sandbox loopback denial was environmental; the same test passed with approved local loopback access. Its final strengthened run used `-race -count=1`.
+
+Passed: `make postgres-migrate`, PostgreSQL regression tests, affected-package uncached race tests for execution/controlplane/worker/storage, full `go vet ./...`, `go mod tidy -diff`, `make build`, `make test-governance` and `git diff --check`. Documented request/response schema fields have a drift test in `internal/execution`. The affected-package race test initially could not bind an existing worker `httptest` listener inside the sandbox; the approved loopback rerun passed. `make postgres-test` now includes the new `TestAuthenticatedLeasedPolicyRead` so future ordinary integration runs cover this boundary. No live cloud/IdP/Kubernetes or browser gates apply to this internal runner/API/storage path.
+
+This is locally qualified retrieval, not worker policy execution, signed policy-result acceptance, history/dashboard projection or a production identity/transport qualification. The test uses a disposable organization and evaluation-only static authentication; no private-key body or credential is emitted in reports or audits.
+
+## PQC-026A2 exact evaluated-policy snapshot — 2026-09-22
+
+Local result 1.2 retains a defensive full policy snapshot and main HTML exposes
+**View evaluated policy — exact snapshot**. Tests passed for digest/ID/version,
+changed definition even with recomputed digest, missing snapshot, changed rule
+reference, downgrade rejection, unchanged compiled selection after returned-snapshot
+mutation and explicit historical 1.1 no-snapshot rendering. Schema embedding tracks
+the profile contract and the published schema remains synchronized.
+
+Focused uncached race tests passed for evaluator/report/app; non-cgo checks and
+focused vet passed. Governance/crypto-agility, build and diff checks passed. Browser
+verification compared the rendered canonical JSON to the actual sidecar snapshot,
+checked declared issuer/source metadata, confirmed no navigable source references
+or external requests, and retained PASS/FAIL, mobile/theme and complete-print checks.
+Screenshots use reduced-motion rendering to avoid capturing a mid-scroll frame.
+
+Retained ignored sample: `pqcscan-output/policy-snapshot.ZLV7Al/fail/report.html`
+(and `pass/report.html`). Existing reports were preserved. No policy activation,
+database/history, multi-policy composition, dashboard authorization or production
+qualification was added. Full policy text may be confidential and requires a
+separate policy-read authorization design before hosted projection.
+
+## PQC-026A2 main-report policy integration — 2026-09-22
+
+Selected-policy checks now appear in the main offline HTML with observed/required
+values, rule/reference, source location, scope and exact identity metadata. The
+shared policyresult contract removes evaluator/renderer coupling without changing
+valid wire formats. Base JSON and policy JSON remain separate immutable artifacts.
+
+Passed: real 2048/3072 policy scans rendered PASS/FAIL with unchanged built-in RED;
+policy-reference HTML escaping; wrong report digest, finding ID, observed value,
+suppression flag, summary, reason/outcome and duplicate-decision rejection; empty
+scan preserves the actual requirement and remains UNKNOWN. Uncached race tests
+passed for policyeval/report/app; non-cgo report/evaluator/app checks and focused
+vet passed. Governance/crypto-agility and whitespace gates passed.
+
+Chrome checked both final reports for exact JSON/HTML outcome/row parity, required
+3072 versus observed 2048, neutral blue PASS rather than GREEN, unchanged baseline,
+light/dark, 390px reflow and complete printing after filtering. Screenshots were
+inspected; a misleading unconditional DISALLOWED rule annotation was corrected to
+appear as a violation classification only for failed checks. This is not a full
+accessibility or large-report performance qualification.
+
+Final retained samples: `pqcscan-output/policy-report-final.ophH65/fail/report.html`
+and `pass/report.html`. Prior samples are preserved. No database, hosted policy
+activation, multi-policy composition or signed artifact verification was added.
+No unrelated browser-login, PostgreSQL or cloud gates were required for this offline
+report/contract change. Current remaining A2 work is recorded in STATUS/TODOS.
+
+## PQC-026A2 local normal-scan portion — 2026-09-22
+
+The normal repository CLI now preflights an explicit canonical profile digest,
+owns immutable selection and fresh engine invocation, rechecks validity at report
+time, and emits a separate result-1.1 sidecar binding actual embedded CryptoDB
+bytes/version and the canonical written report. No hosted activation is claimed.
+
+Passed: real normal-scan CLI with the 3072 profile versus RSA-2048 (FAIL, baseline
+PQC/combined RED unchanged); digest inspection parity; report/sidecar identity;
+profile-byte mutation after selection; wrong digest/engine/ruleset/context,
+unsupported/expired policy and cancellation; preflight rejection before target or
+output access; schema/provenance downgrade rejection; private sidecar publication,
+preserved existing files and eight concurrent publishers with exactly one winner.
+Uncached race tests passed for policyeval/app/engine/report/cryptodb. Non-cgo
+policyeval/app tests, focused vet, build, governance/crypto-agility and diff checks
+passed. Previous preview-mode/schema tests remain passing.
+
+Retained ignored sample: `pqcscan-output/pinned-policy-scan.NaUOzv/`. It contains
+built-in report JSON/HTML and the actual selected-policy result JSON. The policy
+source was the reviewed synthetic `rsa-minimum-3072-scan.json`; this demonstration
+computed its pin locally and is not a production approval procedure.
+
+Limits: local repository mode only. No browser, database, hosted worker, network,
+platform runtime or new fuzz qualification was needed/run for this scope. History,
+selected-policy HTML/dashboard integration, authenticated hosted profile resolver,
+signed execution receipts and positive quantum obligations remain open A2 work.
+`--database`/`--overwrite` are rejected with selected policy. Atomic publication is
+per file, not a transactional bundle; the filesystem must support hard links.
+
+## PQC-026A1 local requirement evaluation — 2026-09-22
+
+Added a separate pure evaluator and CLI local preview with no baseline posture,
+database, network or UI changes. The exact same real RSA-2048 scan passes the
+illustrative 2048 minimum and fails 3072; evidence digests match, policy digests
+differ, and the original PQC/combined RED remains unchanged. Retained ignored
+artifacts: `pqcscan-output/policy-evaluation.iofJfp/` (report and two policy JSONs).
+
+Passed: fixed-answer comparison/repeatability/immutability, all six supported
+requirement kinds, missing/boundary parameters, exact selectors and uncertain
+operations, unsupported context/requirements, expired/future/incompatible and
+substituted profiles, no-observation/incomplete-coverage behavior, suppression
+non-exemption, duplicate/case/trailing/deep JSON, record/rule bounds, cancellation,
+local-file size/symlink/directory checks and real scanner-to-CLI tests. Focused
+uncached race tests covered policyeval/app/policyprofile/report; non-cgo evaluator
+and CLI tests passed. Parser fuzz completed 200,244 executions under a five-second
+budget. Result-mode rejection and documented output-schema parity are covered.
+
+Focused vet, governance/crypto-agility and whitespace checks pass. Linux AMD64 and
+Windows AMD64 non-cgo cross-builds pass; initial module-cache sandbox warnings were
+rerun with permission. Cross-building is not native runtime qualification. No
+dependency was installed. An initially added indirect caller in the crypto source
+registry correctly failed the direct-import gate; it was removed because digest
+primitives stay in the already registered contentdigest owner. The local content
+identity purpose and migration boundary are documented in CRYPTO_AGILITY.md.
+
+No browser, PostgreSQL, cloud or full-suite rerun was selected: this addition has
+no such runtime consumer, changes no existing report schema and introduces no
+external dependency. Existing correction/consumer checks below remain the baseline.
+Local policy preview does not authenticate the source report, activate policy,
+enforce a hosted job or establish affirmative quantum readiness. Certificate
+requirements, positive quantum obligations, hosted selected-profile authority and
+full standards/production qualification remain open.
+
+## Adopted report visuals — 2026-09-22
+
+Presentation-only adoption of the user-approved report-2 direction, with corrected
+explicit-status filters, colored dots plus text, matching counts/reset, compact
+mobile navigation and full-report printing. Before/after JSON comparison passed
+for assessment, findings, coverage, summary, CBOM and all three posture dimensions.
+No policy, schema or authority change.
+
+Local Chrome passed marker visibility, search/status filters, matching count,
+empty/reset, expand/collapse, print-after-MD5-search (all 23 included), filter
+restoration, light/dark and 390px reflow with no page errors. Desktop screenshot
+inspected. Report/CLI/engine tests, governance/crypto-agility, build and diff checks
+passed. Unrelated identity/database tests were not repeated for this presentation
+change; previous policy validation below remains the baseline. This is not full
+accessibility or production qualification.
+
+New ignored sample: `pqcscan-output/assessment-visuals.VVKDLZ/report.html`.
+Original reports and the external design file are unchanged. Core policy evidence
+obligations remain next, rather than further styling.
+
+## PQC-026A0 assessment correction and report — 2026-09-22
+
+Risk classification: shared policy/report schema and HTML presentation. No new
+runtime dependency, target execution, network scan or cloud resource was added.
+Fixed-answer regressions cover the user's MD5, SHA-1, PBKDF2, PRNG and HMAC cases,
+plus AES/ECB/DES/RC4/nonce cases; an every-rule gate rejects preset approval.
+Quantum/PQC co-occurrence cannot dilute known RED, and suppressed violations cannot
+create approval. Input observations are not mutated by annotation. New report 1.5
+validation rejects mismatched combined decisions, quantum status, evaluator version,
+missing finding decisions, summary tampering and downgrade of v2 metadata to 1.4.
+
+Passed locally:
+
+- Full `go test ./...` with loopback permission; unchanged packages may be cached.
+  Initial sandbox socket failures were rerun with permission, not counted as passes.
+- Uncached race tests: policy, classical, engine, report, evidence, execution and
+  dashboard. Subsequent schema/downgrade refinement passed uncached report,
+  execution and evidence tests.
+- Native and non-cgo `make test-scanner-quality`; the 39 detection/parameter
+  cases and desired oracle were not rewritten. Only ruleset/matrix identifiers
+  changed in measurement baselines; hybrid TLS's former mixed-YELLOW expectation
+  was corrected to known-vulnerability RED.
+- Focused vet, binary build, `make test-governance`, crypto-agility and diff checks.
+- Real operation-aware fixture through engine, hybrid signed acceptance, local
+  PostgreSQL, authenticated API/BFF and React exact-response component rendering.
+  PBKDF2 999/100000, HMAC, SHA-1 checksum, PRNG and nonce reached the projection
+  with no quantum GREEN. This remains an evaluation identity/placeholder-job
+  fixture, not production acquisition or live authenticated browser qualification.
+- Actual Chrome local-file checks: 23 finding cards match JSON, overall parity,
+  technical disclosure, light/dark, 390px page reflow, no page errors and print
+  export. Screenshots were inspected; print generation is not complete PDF or
+  accessibility certification. Source-shaped HTML is inert in the report test.
+
+Retained ignored synthetic report: `pqcscan-output/assessment-corrected.IZB7Hg/`.
+Same mixed fixture remains 23 findings: 14 action-required, 9 investigation.
+Compared with the preserved preview scan, all rule/location pairs are identical;
+the former 15 quantum GREEN findings are now zero. No finding was removed to
+improve the display. Follow-up schema tests also reject missing zero-valued
+summary keys substituted with an unknown key.
+The original report and JSON were preserved. No new private-key body handling
+was introduced. Report output and CHAT.md are not tracked or published.
+
+Limits: quantum v2 deliberately has no affirmative GREEN/YELLOW acceptance profile;
+this is containment of unsupported approval, not complete cryptographic-policy
+qualification. Full independent standards/applicability review, reviewed positive
+quantum obligations, customer-profile execution, dashboard combined/legacy warning
+projection, deployment schema-1.5 rollout and remote CI remain open. Existing
+historical 1.4 reports are not silently rewritten. No new fuzz campaign or native
+Linux/Windows runtime qualification was run for this policy/presentation change.
+
+## PQC-052D1 npm lockfile evidence — 2026-09-22
+
+Bounded v2/v3 package-table projection passed positive scoped/nested/multiple-version cases, exact-field/case tests, duplicate/type/null/version/name/path/UTF-8/depth/byte/package/record-budget rejection, cancellation, deterministic ordering, metadata canaries and FIFO pre-open rejection. Unsupported locks force failed manifest coverage; lock-only inventory stays GRAY and produces no algorithm findings. Direct manifest URL/path/alias references and unsafe name/scope fields are rejected before output; raw parser errors are closed. Registry constraints remain separate declarations. Existing 39 quality-case results are unchanged; the new matrix profile is deliberately not assigned corpus accuracy metrics yet.
+
+Passed: focused uncached race tests for manifest/repository/engine/application/report, full Go consumer regression (unchanged packages may be cached), native/non-cgo quality checkpoints, support-matrix/governance/crypto-agility, focused vet/builds and whitespace checks. Final lockfile fuzz completed 6,693 executions under a five-second budget without failure. The first build hit a sandbox module-cache warning; the approved rebuild passed. A generated empty-extension line caused a whitespace failure and the generator was corrected rather than editing only the output.
+
+The synthetic npm fixture was scanned through the CLI into a retained ignored local HTML/JSON report: one source RSA finding plus distinct requested jose ^6.0.0 and recorded 5.9.0/6.0.0 entries with empty algorithm lists. The existing real-scan-dashboard harness also passed with this fixture: signed acceptance/PostgreSQL/API/BFF and exact-response React rendering accepted the new component type while exposing only the observed RSA algorithm (2048 bits). C3 evaluation identities, placeholder artifact references and component-rendering limits still apply. The harness cleaned its temporary response and tenant; the development database was not reset.
+
+No target dependencies were installed, URLs fetched, target scripts run or production qualification claimed. Frontend/browser breadth, remote CI and full native-platform qualification were not run for D1. Manifest/lock reconciliation, graph/installation identity and repository-global scale remain open. Runtime report outputs and CHAT.md stay ignored and untracked.
+
 ## PQC-052C3 controlled acceptance checkpoint — 2026-09-22
 
 At scanner commit `b53d7cf`, `make test-real-scan-dashboard` passed using the protected local PostgreSQL integration environment and default RSA repository fixture. `TestPostgresOIDCBFFLifecycle` passed (0.36s test time) and the exact-response React component test passed (one test). Five source files yielded five RSA findings; the BFF response contained key sizes 2048/3072, estimated strengths 112/128, PSS and SHA-256. PQC was RED; classical and standards were GRAY. The temporary response/test tenant were cleaned by the harness; PostgreSQL remained running. No database reset or customer scan was performed.

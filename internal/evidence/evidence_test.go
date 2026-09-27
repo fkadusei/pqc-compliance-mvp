@@ -98,7 +98,7 @@ func TestCycloneDXCBOMProvenanceAndMixedPosture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if batch.ReadinessStatus != model.Yellow || len(batch.Findings) != 2 || len(batch.CBOM) != 2 {
+	if batch.ReadinessStatus != model.Red || len(batch.Findings) != 2 || len(batch.CBOM) != 2 {
 		t.Fatalf("unexpected mixed CBOM posture: %+v", batch)
 	}
 	if batch.CBOM[0].Ecosystem != "CycloneDX" || batch.CBOM[0].Path != "crypto/rsa" {

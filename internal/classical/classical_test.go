@@ -37,10 +37,10 @@ func TestNISTBaselineFindingAssessments(t *testing.T) {
 		{"RC4", finding("rc4", "RC4", "ARCFOUR"), model.Red, model.ComplianceDisallowed, 0},
 		{"AES ECB", finding("aes-ecb", "AES-ECB", "AES/ECB/NoPadding"), model.Red, model.ComplianceDisallowed, 0},
 		{"AES CBC", finding("aes-cbc", "AES-CBC", "AES/CBC/PKCS5Padding"), model.Yellow, model.ComplianceReviewRequired, 0},
-		{"AES GCM", finding("aes-gcm", "AES-GCM", "AES/GCM/NoPadding"), model.Green, model.ComplianceAcceptable, 0},
+		{"AES GCM", finding("aes-gcm", "AES-GCM", "AES/GCM/NoPadding"), model.Gray, model.ComplianceReviewRequired, 0},
 		{"TLS 1.0", finding("tls-protocol", "TLS 1.0", "negotiated-protocol=TLS 1.0"), model.Red, model.ComplianceDisallowed, 0},
 		{"TLS 1.3", finding("tls-protocol", "TLS 1.3", "negotiated-protocol=TLS 1.3"), model.Green, model.ComplianceAcceptable, 0},
-		{"ML-KEM", model.Finding{RuleID: "ml-kem", Algorithm: "ML-KEM", Category: "post-quantum"}, model.Green, model.ComplianceAcceptable, 0},
+		{"ML-KEM", model.Finding{RuleID: "ml-kem", Algorithm: "ML-KEM", Category: "post-quantum"}, model.Gray, model.ComplianceReviewRequired, 0},
 		{"possible private-key container", finding("private-key-container-marker", "Potential private-key container", "container marker"), model.Gray, model.ComplianceReviewRequired, 0},
 	}
 	policy := NISTBaseline{}
@@ -84,7 +84,7 @@ func TestOperationAwareLegacyAndUncertainContexts(t *testing.T) {
 		{"static nonce", finding("static-nonce", "Static nonce/IV", "nonce := make([]byte, 12)"), model.OperationNonceGeneration, model.Red, model.ComplianceDisallowed},
 		{"HMAC incomplete parameters", finding("hmac", "HMAC", "hmac.New(sha256.New, key)"), model.OperationMessageAuthentication, model.Gray, model.ComplianceReviewRequired},
 		{"short GCM tag", finding("aes-gcm", "AES-GCM", "cipher.NewGCMWithTagSize(block, 8)"), model.OperationEncryption, model.Red, model.ComplianceDisallowed},
-		{"current GCM tag", finding("aes-gcm", "AES-GCM", "cipher.NewGCMWithTagSize(block, 16)"), model.OperationEncryption, model.Green, model.ComplianceAcceptable},
+		{"current GCM tag", finding("aes-gcm", "AES-GCM", "cipher.NewGCMWithTagSize(block, 16)"), model.OperationEncryption, model.Gray, model.ComplianceReviewRequired},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -154,7 +154,7 @@ func TestNISTBaselineAggregatePrecedenceAndCoverage(t *testing.T) {
 	policy := NISTBaseline{}
 	red := finding("md5", "MD5", "hashlib.md5")
 	yellow := finding("sha1", "SHA-1", "hashlib.sha1")
-	green := finding("aes-gcm", "AES-GCM", "AES/GCM/NoPadding")
+	green := finding("rsa", "RSA", "key_size=3072")
 
 	result := policy.Evaluate([]model.Finding{green}, completeCoverage(), 0)
 	if result.Classical.Status != model.Green || result.Standards.Status != model.Green {

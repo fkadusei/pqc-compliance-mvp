@@ -1,5 +1,19 @@
 # PQCScan administrator guide
 
+**Hosted policy-read checkpoint (ADR 0222):** a current authenticated runner can retrieve only the registered profile pinned by its active job lease. The read is audited once per lease attempt. Registering or selecting a profile still does not mean the hosted worker enforced its requirements: signed policy-result acceptance and dashboard publication remain unbuilt. Do not disclose full policy text through general user views; see [policy design](../CRYPTOGRAPHIC_POLICY_DESIGN.md).
+
+Policy-aware HTML now includes **View evaluated policy — exact snapshot**. New result 1.2 captures the definition used, not the latest file; older results state when it is unavailable. Treat full policy text as internal information. See [policy guide](../POLICY_REQUIREMENT_EVALUATION.md).
+
+Selected local policy checks now appear directly in report.html, with policy version, required/observed values and explanations. See [policy report guide](../POLICY_REQUIREMENT_EVALUATION.md). Built-in assessment stays separate; multi-policy composition, history and dashboard integration remain open.
+
+Normal repository scans can now use an explicitly digest-pinned local policy; see [selection guide](../POLICY_REQUIREMENT_EVALUATION.md). Local file selection is not organizational approval, and policy sidecars are not yet persisted with scan history.
+
+Local policy requirement testing is now executable: see [policy preview guide](../POLICY_REQUIREMENT_EVALUATION.md). It reads saved artifacts only; PASS is not posture approval, activation or signature verification.
+
+**Assessment update:** See [corrected assessment and reports](../ASSESSMENT_AND_REPORTS.md). New native reports use schema 1.5/evaluator v2; review receiver compatibility before rollout, preserve history and rescan old approvals. Organization-policy registration is still not uploaded-policy execution.
+
+D1 adds recorded npm crypto-library versions to CLI JSON/HTML CBOM output. Requested and recorded versions are separate; neither proves algorithm usage. Multiple versions may be legitimate and are not automatically reconciled. The dashboard algorithm list must not infer algorithms from these dependency names. See [lockfile evidence and testing](../LOCKFILE_EVIDENCE.md).
+
 C3 confirms that actual scanned RSA key sizes reach the dashboard rendering: 2048/3072-bit values came from accepted scan evidence, not invented UI fixture values. This was a controlled evaluation test, not a live production login. Its RED PQC and GRAY classical/standards states are preserved. See [acceptance checkpoint](../SCANNER_ACCEPTANCE_CHECKPOINT.md).
 
 C2B can identify a literal key size passed through a simple local wrapper. This describes one observed call, not every possible use of that function. A displayed 3072-bit size can therefore coexist with classical review/GRAY; a known 1024-bit local call still receives RED. Ambiguous or cross-file callers remain unknown. See ADR 0215 for the supported boundary.

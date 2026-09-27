@@ -1,5 +1,9 @@
 # PQCScan cryptographic agility contract
 
+ADR 0219 also identifies exact embedded CryptoDB bytes through contentdigest.DefaultAlgorithm. This indirect caller remains under the existing immutable-content-digest purpose; no new primitive, algorithm selector or fallback is introduced.
+
+ADR 0218 local preview reuses the immutable-content-digest registry through internal/contentdigest for canonical report identity and policyprofile.Digest for selected content. New issuance is fixed SHA3-384; no algorithm selector or fallback is exposed. Direct primitive imports remain in the existing registered digest owner; the evaluator is an indirect consumer.
+
 ADR 0178 reuses existing OAuth-state/nonce/login-binding correlations, PKCE and provider-mutation confirmation profiles in the evaluation test coordinator. Its completion digest uses the existing algorithm-labelled SHA3-384 immutable-content profile over the fixed verified-proof structure, bound to the exact attempt/session/command. The browser test request UUID uses the already registered private frontend secure-randomness source. No new algorithm, fallback or tenant-selectable profile is introduced.
 
 ADR 0173 extends the existing `opaque-random-sha3-384-v1` correlation profile with the distinct `provider-mutation` purpose for private confirmations. Migrations 066/067 pin profile/purpose/digest formats; browser commands and schema-1.0 organization policies use the existing algorithm-labelled SHA3-384 content registry. No tenant/browser selects an algorithm. Replacement requires a reviewed successor profile, dual-verification window and explicit migration; unknown profiles fail closed.

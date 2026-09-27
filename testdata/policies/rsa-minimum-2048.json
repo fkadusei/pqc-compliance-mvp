@@ -1,0 +1,19 @@
+{
+  "schema_version": "1.0.0",
+  "id": "example.rsa-minimum",
+  "version": "2048-demo",
+  "name": "Illustrative RSA 2048 minimum",
+  "description": "Local preview only. A key-size pass does not approve quantum readiness or full cryptographic use.",
+  "issuer": {"id":"example-org","name":"Synthetic Organization","type":"organization"},
+  "mode": "enforced",
+  "effective_at": "2026-09-01T00:00:00Z",
+  "expires_at": "2027-09-01T00:00:00Z",
+  "source": {"title":"Illustrative organization requirement","uri":"urn:example:policy:rsa-minimum","published_at":"2026-09-01T00:00:00Z"},
+  "compatibility": {"engine_versions":["0.100.0"],"job_schema_versions":["local-preview-v1"],"report_schema_versions":["1.5.0"]},
+  "rules": [{
+    "id":"rsa-minimum","title":"RSA key-size minimum","reference":"EXAMPLE-RSA-1",
+    "selector":{"crypto_rule_ids":["rsa"],"operations":["key-generation","signing"]},
+    "requirement":{"kind":"minimum-key-bits","minimum":2048},
+    "violation":"DISALLOWED"
+  }]
+}

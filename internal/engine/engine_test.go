@@ -121,30 +121,35 @@ func TestRepositoryReportContract(t *testing.T) {
 	risk.Suppressed = true
 	risk.SuppressionID = "accepted-risk"
 	risk.Classical = &model.ClassicalAssessment{Status: model.Gray, Reason: "The available evidence does not establish all classical-security parameters.", Operation: model.OperationUnknown, OperationConfidence: "LOW"}
-	risk.Standards = []model.StandardAssessment{{Profile: "NIST", Version: "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.4.0", Status: model.ComplianceReviewRequired, Reference: "NIST SP 800-131A Rev. 2", Reason: risk.Classical.Reason}}
+	risk.Standards = []model.StandardAssessment{{Profile: "NIST", Version: "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.5.0", Status: model.ComplianceReviewRequired, Reference: "NIST SP 800-131A Rev. 2", Reason: risk.Classical.Reason}}
 	risk.Parameters = &model.CryptographicParameters{Operation: model.OperationUnknown, OperationConfidence: "LOW"}
-	safe.Classical = &model.ClassicalAssessment{Status: model.Green, Reason: "AES-GCM is an approved authenticated-encryption construction; static evidence still cannot prove nonce uniqueness, key handling, or successful tag verification.", Operation: model.OperationEncryption, OperationConfidence: "MEDIUM"}
-	safe.Standards = []model.StandardAssessment{{Profile: "NIST", Version: "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.4.0", Status: model.ComplianceAcceptable, Reference: "NIST SP 800-38D", Reason: safe.Classical.Reason}}
+	safe.Classical = &model.ClassicalAssessment{Status: model.Gray, Reason: "AES-GCM was recognized, but key strength, nonce uniqueness and tag verification are not fully established by this observation.", Operation: model.OperationEncryption, OperationConfidence: "MEDIUM"}
+	safe.Standards = []model.StandardAssessment{{Profile: "NIST", Version: "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.5.0", Status: model.ComplianceReviewRequired, Reference: "NIST SP 800-38D", Reason: safe.Classical.Reason}}
 	safe.Parameters = &model.CryptographicParameters{CipherMode: "GCM", Operation: model.OperationEncryption, OperationConfidence: "MEDIUM"}
 	expectedSuppressions := []model.Suppression{{ID: "accepted-risk", RuleID: "rsa", Path: "main.go", Line: 7, Owner: "Security", Justification: "fixture", Expires: "2027-01-01", Used: true}}
-	classicalPosture := &model.ClassicalPosture{Status: model.Green, Conclusion: "Recognized cryptography meets the selected classical baseline; implementation details still require operational validation.", Summary: map[model.Status]int{model.Red: 0, model.Yellow: 0, model.Green: 1, model.Gray: 0}}
-	standardsPosture := &model.StandardsPosture{Profile: "NIST", Version: "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.4.0", Status: model.Green, Conclusion: "Recognized observations are acceptable under the selected standards profile.", Summary: map[model.ComplianceStatus]int{model.ComplianceDisallowed: 0, model.ComplianceDeprecated: 0, model.ComplianceLegacyUse: 0, model.ComplianceAcceptable: 1, model.ComplianceReviewRequired: 0, model.ComplianceNotApplicable: 0}}
+	classicalPosture := &model.ClassicalPosture{Status: model.Gray, Conclusion: "Classical posture is incomplete because parameters, coverage, or collection results are insufficient.", Summary: map[model.Status]int{model.Red: 0, model.Yellow: 0, model.Green: 0, model.Gray: 1}}
+	standardsPosture := &model.StandardsPosture{Profile: "NIST", Version: "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.5.0", Status: model.Gray, Conclusion: "Standards compliance requires additional parameters or complete collection coverage.", Summary: map[model.ComplianceStatus]int{model.ComplianceDisallowed: 0, model.ComplianceDeprecated: 0, model.ComplianceLegacyUse: 0, model.ComplianceAcceptable: 0, model.ComplianceReviewRequired: 1, model.ComplianceNotApplicable: 0}}
 	expected := model.Report{
 		SchemaVersion: ReportSchemaVersion,
 		ToolVersion:   "test-version",
 		GeneratedAt:   generatedAt.UTC(),
 		Target:        "/work/repository",
 		Asset:         model.Asset{ID: "identity", Name: "Identity Service", Type: "repository", Platform: "Go", LastScanned: generatedAt.UTC(), Owner: owner},
-		Status:        model.Green,
+		Status:        model.Gray,
 		Classical:     classicalPosture,
 		Standards:     standardsPosture,
 		Conclusion:    "Readiness is determined from the recognized cryptographic inventory and measured coverage.",
-		Summary:       map[model.Status]int{model.Red: 0, model.Yellow: 0, model.Green: 1, model.Gray: 0},
+		Summary:       map[model.Status]int{model.Red: 0, model.Yellow: 0, model.Green: 0, model.Gray: 1},
 		Findings:      []model.Finding{risk, safe},
 		CBOM:          []model.Component{{Name: "crypto", Type: "library", Path: "go.mod"}, {Name: "openssl", Type: "dependency", Path: "go.mod"}},
 		Coverage:      model.Coverage{FilesDiscovered: 2, FilesScanned: 2, UnsupportedExtensions: []string{".bin", ".dat"}},
 		Suppressions:  expectedSuppressions,
 	}
+	safe.Status = model.Gray
+	expected.Findings[1].Status = model.Gray
+	expected.Findings[0].Assessment = &model.Assessment{Version: "evidence-assessment-v2", Status: model.Red, Reason: "The observed public-key construction is vulnerable to quantum attack; migration is required."}
+	expected.Findings[1].Assessment = &model.Assessment{Version: "evidence-assessment-v2", Status: model.Gray, Reason: safe.Classical.Reason}
+	expected.Assessment = &model.Assessment{Version: "evidence-assessment-v2", Status: model.Gray, Reason: "Readiness is not established. Required quantum-security evidence is not available; review observations and coverage."}
 	if !reflect.DeepEqual(report, expected) {
 		t.Fatalf("report contract changed\ngot:  %#v\nwant: %#v", report, expected)
 	}
@@ -175,10 +180,10 @@ func TestTLSReportExplainsHybridTransition(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if report.Status != model.Yellow || report.Summary[model.Green] != 1 || report.Summary[model.Red] != 1 {
+	if report.Status != model.Red || report.Summary[model.Gray] != 1 || report.Summary[model.Red] != 1 {
 		t.Fatalf("unexpected TLS policy result: %+v", report)
 	}
-	if !strings.Contains(report.Conclusion, "Hybrid post-quantum") || !strings.Contains(report.Conclusion, "transitional posture") {
+	if !strings.Contains(report.Conclusion, "Hybrid post-quantum") || !strings.Contains(report.Conclusion, "known vulnerability remains RED") {
 		t.Fatalf("unexpected TLS conclusion: %q", report.Conclusion)
 	}
 }

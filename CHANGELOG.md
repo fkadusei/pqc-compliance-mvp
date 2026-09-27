@@ -1,5 +1,27 @@
 # Changelog
 
+- Pre-PR validation: align the five-repository acceptance oracle with the conservative quantum assessment (mixed RSA/ECC plus PQC is RED, not YELLOW) and current Python Tree-sitter v3 provenance; add a positive known-RSA-risk check. No scanner behavior changed in this correction.
+
+- PQC-026A2 / ADR 0222: add a runner-only lease-bound profile read through PostgreSQL, control-plane API and strict worker client. Verify both job SHA-256 and registry SHA3-384 digests, current signer/lease authority and bounded disclosure audit. Worker policy evaluation and signed result acceptance are not yet wired.
+
+- ADR 0221 / PQC-026A2: result schema 1.2 retains a defensive, digest-bound evaluated-policy snapshot. Main HTML exposes View evaluated policy, issuer/dates/source, selectors and canonical JSON; source references stay inert. Legacy records are not backfilled from current files.
+
+- PQC-026A2 reporting / ADR 0220: show selected local policy and required/observed values in the main HTML. Shared policyresult contract verifies association, row values and summary coherence; scoped PASS is blue, not quantum GREEN. Base report JSON remains unchanged.
+
+- PQC-026A2 local portion / ADR 0219: integrate digest-pinned policy into repository scan; own immutable selection and fresh engine invocation, actual embedded-ruleset binding and result schema 1.1. No automatic policy discovery/fallback, overwrite or history half-write. Hosted execution and combined reporting remain open.
+
+- PQC-026A1 / ADR 0218: add local policy-evaluate CLI and six-kind requirement evaluator, exact profile/report SHA3-384 identities, applicability/UNKNOWN semantics, output schema 1.0 and illustrative 2048/3072 profiles. No posture overwrite, network access, hosted activation or positive quantum approval.
+
+- Adopt the approved offline report layout: status dots plus labels, stored-status
+  filters, matching counts/reset, summary cards, compact mobile navigation and
+  complete printing regardless of screen filters. Assessment values are unchanged.
+
+- PQC-026A0 / ADR 0217: remove default quantum approvals and mixed-inventory dilution; add versioned report/finding combined assessments (schema 1.5), retained legacy reads, consistency validation and action-first offline HTML. CryptoDB 1.7/classical profile 1.5; incomplete AES-GCM/PQC names require review. Positive quantum qualification and dashboard combined projection remain open.
+
+- D1 also closes raw manifest parse-error output and rejects opaque/sensitive version references or unsafe name/scope shapes for recognized direct dependencies; no credential URLs or private paths are retained as version metadata. Such references are unsupported pending a minimized source-reference contract.
+
+- PQC-052D1 / ADR 0216: add bounded duplicate-aware npm package-lock v2/v3 package-table inventory as distinct crypto-library-lock-entry CBOM records. Omit URLs/integrity/scripts, preserve versions/flags, reject unsupported/ambiguous files into failed coverage, precheck regular files and make component ordering total. Matrix 1.5.0; no algorithm-use or installed-state inference, schema migration or policy change.
+
 - PQC-052C3: record successful local real-scanner-to-React acceptance with five RSA findings and exact 2048/3072-bit parameters; retain evaluation identity, placeholder job-reference and component-test limits. Prepare the accumulated scanner branch for PR/CI review; no production or interactive-browser qualification claim.
 
 - PQC-052C2B / ADR 0215: native Python v3 traces one-hop local RSA wrapper literals under strict single-caller/binding/shape limits, normalizes qualified call evidence, and records local-call provenance. Matrix 1.4.0/classical profile 1.4.0 keep strong traces review-only and weak traces RED. Desired local-wrapper oracle now passes; cross-file/fallback remain limited. No target execution or historical-result migration.

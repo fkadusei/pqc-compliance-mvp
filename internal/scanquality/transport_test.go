@@ -139,7 +139,7 @@ func TestTLSGroundTruthAndTrustFailure(t *testing.T) {
 			}
 			wantOverall := model.Red
 			if tc.hybrid {
-				wantOverall = model.Yellow
+				wantOverall = model.Red
 			}
 			if len(r.Errors) != 0 || len(r.Findings) != 3 || r.Status != wantOverall {
 				t.Fatal("TLS evidence or aggregate posture mismatch")
@@ -154,7 +154,7 @@ func TestTLSGroundTruthAndTrustFailure(t *testing.T) {
 			}
 			want := model.Red
 			if tc.hybrid {
-				want = model.Green
+				want = model.Gray
 			}
 			if group.Status != want {
 				t.Fatal("key establishment conflated with certificate authentication")

@@ -1,0 +1,55 @@
+// Local synthetic-report check. No listener, external URL or target execution.
+const {chromium}=require('../web/node_modules/@playwright/test');
+const fs=require('node:fs');
+const path=require('node:path');
+const {pathToFileURL}=require('node:url');
+(async()=>{
+ const dir=path.resolve(process.argv[2]||'');
+ const r=JSON.parse(fs.readFileSync(path.join(dir,'report.json'),'utf8'));
+ if(r.asset.id!=='assessment-review')throw Error('Use the documented synthetic assessment-review fixture only');
+ const browser=await chromium.launch({headless:true,...(process.env.PQC_REPORT_CHROME?{executablePath:process.env.PQC_REPORT_CHROME}:{})});
+ try {
+  const page=await browser.newPage({viewport:{width:1440,height:1000},colorScheme:'light'});
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.route('http://**',route=>route.abort());await page.route('https://**',route=>route.abort());
+  await page.goto(pathToFileURL(path.join(dir,'report.html')).href);
+  if(await page.locator('article.finding').count()!==r.findings.length)throw Error('Finding count differs');
+  if(await page.locator('.hero .badge').textContent()!==r.assessment.status)throw Error('Overall differs');
+  const marker=await page.locator('.hero .badge').evaluate(e=>{const s=getComputedStyle(e,'::before');return {content:s.content,width:s.width,color:s.backgroundColor}});
+  if(marker.content==='none'||parseFloat(marker.width)<6||marker.color==='rgba(0, 0, 0, 0)')throw Error('Missing visible status dot');
+  await page.locator('#f-search').fill('MD5');
+  if(await page.locator('article.finding:visible').count()!==1)throw Error('Search mismatch');
+  if(!await page.locator('#filter-count').textContent().then(t=>t.includes('Showing 1 of 23')))throw Error('Filtered count unclear');
+  await page.emulateMedia({media:'print'});
+  await page.evaluate(()=>window.dispatchEvent(new Event('beforeprint')));
+  if(await page.locator('article.finding:visible').count()!==r.findings.length)throw Error('Printing omitted filtered findings');
+  await page.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
+  await page.emulateMedia({media:'screen'});
+  if(await page.locator('article.finding:visible').count()!==1)throw Error('Print did not restore filter');
+  await page.locator('#reset-filters').click();
+  await page.locator('#f-sev').selectOption('GRAY');
+  if(await page.locator('article.finding:visible').count()!==r.findings.filter(f=>!f.suppressed&&f.assessment.status==='GRAY').length)throw Error('Status filter mismatch');
+  await page.locator('#reset-filters').click();
+  await page.locator('#f-search').fill('no-match-unique-fixture');
+  if(!await page.locator('#f-empty').isVisible())throw Error('Missing empty-filter explanation');
+  await page.locator('#reset-filters').click();
+  await page.locator('#expand-all').click();
+  if(await page.locator('article details[open]').count()!==r.findings.length)throw Error('Expand all mismatch');
+  await page.locator('#expand-all').click();
+  await page.getByText('Assessment dimensions and policy',{exact:true}).click();
+  await page.locator('article details summary').first().click();
+  await page.evaluate(()=>scrollTo(0,0));
+  await page.screenshot({path:path.join(dir,'report-light.png')});
+  await page.locator('#theme-toggle').click();
+  if(await page.locator('html').getAttribute('data-theme')!=='dark')throw Error('Theme did not change');
+  await page.screenshot({path:path.join(dir,'report-dark.png')});
+  await page.setViewportSize({width:390,height:844});
+  await page.evaluate(()=>scrollTo(0,0));
+  if(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth))throw Error('Mobile overflow');
+  await page.screenshot({path:path.join(dir,'report-mobile.png')});
+  await page.emulateMedia({media:'print'});
+  await page.pdf({path:path.join(dir,'report.pdf'),format:'A4',printBackground:true});
+  if(errors.length)throw Error('Browser errors');
+  console.log('PASS: parity, colored marker, search/status/reset/counts, empty state, expand, full print and restore, light/dark, mobile reflow, no page errors');
+ } finally {await browser.close()}
+})().catch(e=>{console.error(e.message);process.exit(1)});

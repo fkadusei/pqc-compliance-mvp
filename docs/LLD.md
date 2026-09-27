@@ -1,5 +1,15 @@
 # Low-Level Design
 
+ADR 0222 defines `execution.PolicyReadRequest` and `LeasedPolicy` schema 1.0.0 ([request](schema/policy-read-request.schema.json), [response](schema/leased-policy.schema.json)), `Store.ResolveLeasedPolicy`, `POST /v1/runner/policy` and `HTTPControlPlane.ResolvePolicy`. The three-field request has strict exact-key/duplicate/size checks; organization and runner are derived only from the authenticated principal. The serializable forced-RLS transaction locks job and lease, requires RUNNING/current attempt/no cancellation/unexpired authority/current hybrid signer keys, reads the selected registered profile, verifies both the job SHA-256 and the registry's labelled canonical digest (currently SHA3-384) and appends a once-per-attempt safe audit record. The response expiry cannot exceed lease, job, signer or policy authority. The client revalidates all identity/digest/time bindings before returning. Migration 086 indexes the audit lookup; no result/report/job schema changes. The worker run loop does not call this method until a separately versioned signed policy-result acceptance contract exists.
+
+Result 1.2 requires evaluated_policy matching profile ID/version/SHA3-384 digest, evaluation-time validity, compatibility and every rule/decision definition. Selection exports a defensive clone; renderer never reloads current files. Shared schemas preserve preview 1.0 and historical local 1.1 without snapshot fields (ADR 0221).
+
+The shared internal/policyresult package owns result DTO/schema/validation; policyeval aliases preserve compatibility and report consumes the same contract without an evaluator import cycle. HTMLWithPolicy validates the base report, association and observed values, then builds an escaped presentation-only view. JSON wire versions remain unchanged (ADR 0220).
+
+PQC-026A2 local selection (ADR 0219) freezes parsed policy, checks local-scan-v1/actual embedded rules digest, invokes engine.NewDefault itself, revalidates at report time and returns report plus result 1.1. Private sidecar hard-link publication is atomic/no-overwrite; output files are not a group transaction. See POLICY_REQUIREMENT_EVALUATION.md.
+
+**PQC-026A1 local evaluator:** internal/policyeval consumes profile 1.0 and report 1.5 under local-preview-v1 compatibility, supports six closed kinds and emits result 1.0 with exact profile/evidence/evaluator/time identities. Parser/resource/selector/result contracts and remaining gaps are documented in POLICY_REQUIREMENT_EVALUATION.md and ADR 0218. Unsupported certificate requirements fail the entire preview.
+
 ADR 0208 adds `internal/scanquality` and `cmd/pqcscan-quality`. Embedded corpus 1.0.0 validates matrix profiles, unique cases, bounded source, local basenames and expected rule/line/parameter fields. One temporary fixture is scanned through `engine.New` with default collectors/evaluator and fixed time. Scoring matches one expected rule/file/line at most once, counts extra observations as false positives and duplicate rule/lines separately, counts missed/missing parameter values against all specified checks and emits null for absent denominators. Reports include build/OS/tool/corpus/matrix/rules identity and minimized observations. Two measured checkpoints preserve native/non-cgo differences. No report/input schema or product posture is changed.
 
 ADR 0207 adds `internal/supportmatrix` schema/matrix 1.0.0, embedded JSON decoded into fresh typed values, closed initial status/quality vocabulary, source/test references and deterministic Markdown. `pqcscan capabilities [--format markdown|json]` accepts no target and performs no collection. Drift tests verify source/test existence, CryptoDB version, recognized extensions and generated documentation. Python native parsing uses `go-tree-sitter` plus grammar v0.25.0 under `//go:build cgo`, with one parse, iterative traversal, 2 MiB source, existing 200,000 node/16 KiB span/time bounds and 512 call limit; rejection selects the existing lexical adapter. Non-cgo stub and explicit native/fallback tests prevent OS-based silent capability assumptions.
@@ -384,17 +394,9 @@ The offset-preserving lexical comment filter remains the fallback for C, C++, C#
 
 ## Policy logic
 
-Evaluation is a pure function:
+ADR 0217 / evaluator `evidence-assessment-v2` replaces default approval. Known quantum risk remains RED even beside PQC observations; otherwise quantum readiness is GRAY because a complete positive acceptance profile is not implemented. CryptoDB 1.7 emits no preset GREEN. Classical 1.5 also makes unresolved AES-GCM/PQC-name evidence review-only. Combined assessment is RED for an active known violation and GRAY for remaining incomplete obligations. Suppressed observations retain their original assessments outside aggregates.
 
-1. No recognized findings → GRAY.
-2. Vulnerable asymmetric and PQC findings → YELLOW.
-3. Any vulnerable asymmetric finding without PQC → RED.
-4. Unknown/GRAY findings, scan errors, failed files, or unsupported candidate files with otherwise safe inventory → GRAY.
-5. Only recognized non-vulnerable/PQC inventory with complete candidate-file coverage and no errors → GREEN.
-
-Risk precedence is intentional: incomplete coverage does not downgrade a known RED or YELLOW target to GRAY.
-
-Per-finding colors describe algorithm posture; report status describes the target. Future policy profiles may refine key sizes and approved algorithms, but evaluation remains deterministic and versioned.
+Schema 1.5 records version/status/reason at report and finding level. Validation checks combined/quantum decisions and summary consistency. Historical 1.4 is readable but never silently re-evaluated. HTML displays stored assessments, groups action versus investigation and escapes all target evidence. Existing dashboard DTOs consume corrected dimensions; combined/legacy projection remains follow-up. See ASSESSMENT_AND_REPORTS.md.
 
 ## Error handling and privacy
 
@@ -543,6 +545,8 @@ ADR 0117 and [Administration UX Task Catalog](ADMIN_UX_TASK_CATALOG.md) reserve 
 Agent-capable operations use the same strict schema, idempotency, expected-version, serializable forced-RLS and audit contract as human operations. An additional audit projection retains safe agent, sponsor, approver, delegation and tool/blueprint-version identifiers while excluding prompts, chain-of-thought, target/evidence bodies and every secret/private value. Closed tool schemas prohibit shell, SQL, arbitrary HTTP, dynamic code and generic settings. No agent schema, migration, permission or ingress exists yet; each requires a later ADR and adversarial prompt/tool/delegation/runaway test plan.
 
 ## Testing strategy
+
+D1's npm parser uses bounded, duplicate-aware JSON and exact case-sensitive field projection. It emits fixed crypto-library-lock-entry types with no algorithms, URLs or script content; type/version/flags participate in deterministic deduplication/order. Unsupported layouts/versions fail manifest coverage atomically. The source scanner delegates package-lock.json instead of treating metadata as source code. Per-file limits and outstanding reconciliation/graph semantics are in ADR 0216.
 
 C2B uses at most 32 plain single-return wrapper candidates/64 RSA module-import entries and one visible top-level literal caller. File-wide bindings, exact syntax and per-line call counts close ambiguous propagation. Fixed local-call provenance/caller-line facts accompany canonical primitive evidence; classical profile 1.4.0 reviews adequate traced sizes while preserving weak-size rejection. The 39-case desired corpus is unchanged; native Python v3/matrix 1.4.0 identify behavior.
 

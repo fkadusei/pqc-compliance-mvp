@@ -1,5 +1,24 @@
 # Architecture and delivery traceability
 
+PQC-026A2 hosted retrieval / ADR 0222 → execution policy-read 1.0, PostgreSQL lease-bound resolver plus migration 086, runner-only API and strict worker HTTP client → real TLS/PostgreSQL positive and wrong tenant/runner/role, stale/cancelled/expired/revoked authority, malformed/ambiguous request, repeat-audit and digest-substitution checks. Retrieval locally qualified only; worker evaluation, signed result acceptance and dashboard/history projection remain open.
+
+ADR 0221 → Selection snapshot clone, result 1.2/schema/profile validation and report snapshot disclosure → identity/definition/reference substitution, defensive ownership, legacy/no-backfill, escaping and exact browser JSON parity. Full policy text remains local; hosted policy-read disclosure requires separate authorization.
+
+ADR 0220 → policyresult shared contract, MatchReport and report.HTMLWithPolicy → real PASS/FAIL scan rendering, identity/value/suppression/summary/duplicate rejection, escaped references and browser JSON/HTML/print parity. One local policy; no hosted activation, history or multi-policy composition.
+
+PQC-026A2 local portion / ADR 0219 → policyeval.Selection/ScanRepository, cryptodb.EmbeddedDigest, CLI flags/digest inspection, result 1.1 and atomic sidecar → substitution/compatibility/context/expiry/cancellation, original-content ownership, report identity and concurrent non-overwrite tests. Local authority only; hosted/history/combined integration remains open.
+
+PQC-026A1 / ADR 0218 → policyeval, policy-evaluate CLI, output schema and example profiles → same-evidence/different-policy expectations, bounds, context/unknowns, incompatible/expired/substituted policy rejection, strict parsing and real scanner CLI test. Built local preview only; authenticated hosted execution/positive quantum qualification remain open.
+
+Offline visual adoption → report.html/presentation.go and test-report-browser.cjs
+→ explicit-status filtering, colored/text markers, matching counts/reset, full
+23-finding printing after search, restoration and JSON parity. Presentation only;
+policy/schema remain unchanged and no production qualification is added.
+
+PQC-026A0 / ADR 0217 → policy.QuantumStatus/Annotate/Overall, CryptoDB 1.7, classical 1.5, engine/import normalization, schema 1.5 consistency guard, report.html → fixed-answer false-GREEN cases, every-rule gate, failure non-dilution, real-source JSON/HTML, tampering/escaping and browser checks. Conservative containment; no positive quantum qualification or general uploaded-policy execution.
+
+PQC-052D1 / ADR 0216 → manifest npm_lock.go, source-scanner lockfile exclusion, distinct CBOM type and deterministic ordering → v2/v3/scoped/nested/multiple-version tests, canonical fields, secret-canary projection, structural/type/path/version/limit/cancellation/FIFO tests and engine non-GREEN closure. Matrix 1.5.0; reconciliation/graph/installed-state qualification remains open.
+
 PQC-052C3 local acceptance → test-real-scan-dashboard.sh, PostgreSQL BFF lifecycle and exact-response React test → real fixture scan, deterministic assessment, hybrid acceptance, safe API projection and rendered key parameters. Evaluation identities/placeholder job references/component transport limits are recorded in SCANNER_ACCEPTANCE_CHECKPOINT.md; remote delivery review and production qualification are distinct.
 
 PQC-052C2B / ADR 0215 → python_wrappers.go, rule-specific canonical evidence and local-call provenance, classical review guard → positive literal/keyword/import aliases, negative competing/mutated/dynamic/decorated/async/recursive/cross-file cases, unchanged oracle checkpoints and allocation/fuzz gates. Defined local scope only; wider dataflow and independent qualification remain open.

@@ -1,0 +1,59 @@
+# Understanding the corrected assessment
+
+The adopted visual layout uses colored dots alongside text labels, summary cards,
+sticky navigation and local search/status filters. Explicit stored status values
+drive filtering, not English labels or target text. Matching counts and Reset
+filters distinguish the visible subset. Printing includes all findings and restores
+the previous screen view. Coverage retains explicit counts, not a summed gap total.
+This presentation update does not change policy; core correctness remains next.
+
+The report now answers **what needs attention, why, and what to do next** before
+showing detailed algorithm evidence. Open a finding's technical details for key
+size, iterations, mode, detector, source locations and policy references.
+
+## Meaning and limits
+
+| Observed case | Combined assessment | Quantum dimension |
+|---|---|---|
+| MD5 cryptographic integrity; weak PBKDF2; security-sensitive general-purpose PRNG | RED: action required | GRAY: readiness not established |
+| Apparent non-security SHA-1 checksum; HMAC without key/tag context | GRAY: investigate | GRAY |
+| PBKDF2 above historical floor but missing salt/PRF/purpose/work-factor evidence | GRAY: investigate; classical review remains visible | GRAY |
+| RSA/ECC vulnerable public-key use, even beside PQC observations | RED: migration required | RED |
+| AES-GCM or PQC algorithm name without sufficient use evidence | GRAY: investigate | GRAY |
+
+Detection confidence says how confidently an operation was recognized, not how
+secure it is. A known failure remains RED despite incomplete coverage; missing
+coverage also remains prominent. Source-library declarations and recorded lockfile
+versions are inventory, not proof of installation or algorithm execution.
+
+The current evaluator intentionally cannot issue affirmative quantum readiness:
+there is no complete reviewed positive acceptance profile yet. Classical parameter
+passes remain visible as bounded checks, not blanket certification. Do not describe
+this safety correction as comprehensive cryptographic or production qualification.
+
+## Versions and history
+
+New reports use schema 1.5.0, CryptoDB 1.7.0, classical profile 1.5.0 and
+`assessment.version = evidence-assessment-v2`. The evaluator's combined decision is
+stored in JSON and shown by CLI/HTML. Report 1.4 history stays readable and immutable.
+Rescan rather than editing old JSON, database rows or signed results. Old HTML cannot
+retroactively gain a warning; treat its GREEN results as superseded until rescanned.
+
+Hosted runners and receivers need a reviewed schema-1.5 compatibility rollout.
+Do not bypass signature/version checks or reset the database. Interactive dashboard
+three-dimensional results reflect new scans, but a combined-decision card and legacy
+version warning need a separately tested DTO/UI update.
+
+## Local verification
+
+`go test ./internal/policy ./internal/classical ./internal/engine ./internal/report`
+exercises the fixed-answer regression cases and real scan-to-HTML/JSON path.
+The optional `scripts/test-report-browser.cjs` accepts only a report with synthetic
+asset ID `assessment-review`; it checks parity, disclosure controls, dark mode,
+mobile overflow and print export. It requires the existing web Playwright dependency
+and a local browser (`PQC_REPORT_CHROME` may select installed Chrome). It starts no
+server and makes no production/provider call. A print export is not an accessibility
+or full PDF-layout qualification.
+
+See [ADR 0217](adr/0217-evidence-assessment-correction.md) for the compatibility
+decision and [validation](VALIDATION.md) for commands actually run.

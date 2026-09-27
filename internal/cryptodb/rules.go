@@ -4,8 +4,10 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
-	"github.com/example/pqcscan/internal/model"
 	"strings"
+
+	"github.com/example/pqcscan/internal/contentdigest"
+	"github.com/example/pqcscan/internal/model"
 )
 
 //go:embed rules.json
@@ -26,6 +28,11 @@ type Rule struct {
 type Database struct {
 	Version string `json:"version"`
 	Rules   []Rule `json:"rules"`
+}
+
+// EmbeddedDigest identifies the exact product-owned rules bytes, not target input.
+func EmbeddedDigest() (string, error) {
+	return contentdigest.Compute(data, contentdigest.DefaultAlgorithm)
 }
 
 func Load() (Database, error) {

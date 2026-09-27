@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pqcscan.local/schema/leased-policy-1.0.0.json",
+  "title": "Lease-bound registered policy response",
+  "description": "The receiver must additionally verify the job, lease, runner, chronology and both canonical profile digests; schema validation alone does not grant authority.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "organization_id", "runner_id", "job_id", "lease_id", "lease_attempt", "policy", "registry_digest", "profile", "resolved_at", "expires_at"],
+  "properties": {
+    "schema_version": {"const": "1.0.0"},
+    "organization_id": {"$ref": "#/$defs/id"},
+    "runner_id": {"$ref": "#/$defs/id"},
+    "job_id": {"$ref": "#/$defs/id"},
+    "lease_id": {"$ref": "#/$defs/id"},
+    "lease_attempt": {"type": "integer", "minimum": 1},
+    "policy": {"type": "object", "additionalProperties": false, "required": ["name", "version", "digest"], "properties": {"name": {"$ref": "#/$defs/id"}, "version": {"type": "string", "minLength": 1, "maxLength": 64}, "digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"}}},
+    "registry_digest": {"type": "string", "oneOf": [{"pattern": "^sha256:[0-9a-f]{64}$"}, {"pattern": "^sha384:[0-9a-f]{96}$"}, {"pattern": "^sha3-384:[0-9a-f]{96}$"}, {"pattern": "^sha3-512:[0-9a-f]{128}$"}]},
+    "profile": {"$ref": "https://pqcscan.local/schema/policy-profile-1.0.0.json"},
+    "resolved_at": {"type": "string", "format": "date-time"},
+    "expires_at": {"type": "string", "format": "date-time"}
+  },
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"}
+  }
+}

@@ -1,5 +1,21 @@
 # PQCScan operator guide
 
+**Hosted policy-read checkpoint (ADR 0222):** the runner-only endpoint is available only with a current matching lease and signer keys; wrong or stale authority fails closed. `runner.policy_resolved` audit records contain only safe IDs/digests and are bounded to one per lease attempt. Keep full profile responses within the authenticated worker path; never log or forward them to general users. This locally qualified path is not a deployment-ready policy enforcement workflow. Worker evaluation, signed acceptance and safe dashboard projection remain required.
+
+Policy-aware HTML now includes **View evaluated policy — exact snapshot**. New result 1.2 captures the definition used, not the latest file; older results state when it is unavailable. Treat full policy text as internal information. See [policy guide](../POLICY_REQUIREMENT_EVALUATION.md).
+
+Selected local policy checks now appear directly in report.html, with policy version, required/observed values and explanations. See [policy report guide](../POLICY_REQUIREMENT_EVALUATION.md). Built-in assessment stays separate; multi-policy composition, history and dashboard integration remain open.
+
+Normal repository scans can now use an explicitly digest-pinned local policy; see [selection guide](../POLICY_REQUIREMENT_EVALUATION.md). Local file selection is not organizational approval, and policy sidecars are not yet persisted with scan history.
+
+Local policy requirement testing is now executable: see [policy preview guide](../POLICY_REQUIREMENT_EVALUATION.md). It reads saved artifacts only; PASS is not posture approval, activation or signature verification.
+
+**Assessment update:** See [corrected assessment and reports](../ASSESSMENT_AND_REPORTS.md). New native reports use schema 1.5/evaluator v2; review receiver compatibility before rollout, preserve history and rescan old approvals. Organization-policy registration is still not uploaded-policy execution.
+
+D1 scans directories containing supported npm package-lock v2/v3 files without contacting registries or installing packages. Unsupported links/workspaces/versions fail coverage; this signals a collector limitation, not necessarily vulnerable software. Lock records are claims, not installed or verified artifacts. [Local checks](../LOCKFILE_EVIDENCE.md) cover previous-slice verification and the synthetic D1 HTML report.
+
+Recognized direct dependencies with opaque URL/path/alias version references or unsafe name/scope forms are also rejected before retention. A public Git/file reference can therefore require review just like a sensitive one; the collector does not guess a safe representation or installed version.
+
 C3 local acceptance passed with the existing PostgreSQL fixture harness. Load credentials only through the protected local process environment; never paste them into reports or PRs. The harness cleans its own temporary response and test tenant, not the development database. It starts no persistent dashboard. See [checkpoint and reproduction](../SCANNER_ACCEPTANCE_CHECKPOINT.md).
 
 C2B uses native Python v3/matrix 1.4.0/classical profile 1.4.0. A key size traced from one local wrapper caller is shown with local-call provenance; adequate sizes remain review-only, while weak sizes remain classically RED. Native qualified-call evidence is normalized but preserves file/line. Fallback and cross-file tracing remain limited. Historical results and governed pins are unchanged; fresh native-platform CI is still required.

@@ -175,7 +175,7 @@ func TestHTMLSeparatesPQCClassicalAndStandardsPosture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, value := range []string{"Cryptographic posture", "PQC readiness", "Classical security", "Standards compliance", "independent decisions", "112-bit strength", "Key size: 2048 bits", "Padding: PSS", "Digest: SHA-256", "Operation:", "verification", "HIGH confidence", "ACCEPTABLE", "NIST FIPS 186-5"} {
+	for _, value := range []string{"Cryptographic posture", "PQC readiness", "Classical security", "Selected policy assessment", "independent decisions", "112-bit strength", "Key size: 2048 bits", "Padding: PSS", "Digest: SHA-256", "Operation:", "verification", "HIGH confidence", "ACCEPTABLE", "NIST FIPS 186-5"} {
 		if !strings.Contains(string(body), value) {
 			t.Fatalf("HTML omitted multidimensional posture value %q", value)
 		}

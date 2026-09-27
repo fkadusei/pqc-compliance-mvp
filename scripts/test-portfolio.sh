@@ -23,15 +23,17 @@ scan_and_assert() {
 }
 
 scan_and_assert repo1-auth-service RED
-scan_and_assert repo2-mixed-crypto YELLOW
+# Hybrid/PQC co-occurrence does not cancel observed RSA/ECC quantum risk.
+scan_and_assert repo2-mixed-crypto RED
 scan_and_assert repo3-polyglot-services RED
 scan_and_assert repo4-crud-no-crypto GRAY
 scan_and_assert repo5-key-canary RED
 
 jq -e '[.findings[].location.file] | index("python-service/app.py") != null' "$result_root/repo3-polyglot-services/report.json" >/dev/null
 jq -e '[.findings[].location.file] | index("config/nginx.conf") != null and index("config/openssl.cnf") != null' "$result_root/repo2-mixed-crypto/report.json" >/dev/null
+jq -e '[.findings[] | select(.algorithm == "RSA" and .assessment.status == "RED" and .suppressed != true)] | length > 0' "$result_root/repo2-mixed-crypto/report.json" >/dev/null
 jq -e '[.findings[] | select(.category == "sensitive-key-material")] | length == 2' "$result_root/repo5-key-canary/report.json" >/dev/null
-jq -e '[.findings[] | select(.location.file | endswith(".py")) | .detector] | all(. == "python-tree-sitter-v1")' "$result_root/repo1-auth-service/report.json" >/dev/null
+jq -e '[.findings[] | select(.location.file | endswith(".py")) | .detector] | all(. == "python-tree-sitter-v3")' "$result_root/repo1-auth-service/report.json" >/dev/null
 jq -e '[.findings[].evidence] | all(test("Expected:|quantum-vulnerable:|Tokens are signed") | not)' "$result_root/repo1-auth-service/report.json" >/dev/null
 
 "$portfolio_root/repo5-key-canary/check_canary.sh" "$result_root/repo5-key-canary/report.json"
