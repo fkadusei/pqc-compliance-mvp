@@ -12,6 +12,22 @@ import (
 	"github.com/example/pqcscan/internal/policyprofile"
 )
 
+// loadSelectedPolicy re-verifies both the immutable registry identity and the
+// job's legacy SHA-256 pin inside the caller's tenant transaction.
+func loadSelectedPolicy(ctx context.Context, tx *sql.Tx, org string, ref execution.PolicyRef) (policyprofile.Profile, string, error) {
+	var body []byte
+	var digest string
+	var state policyprofile.State
+	if err := tx.QueryRowContext(ctx, `SELECT profile_json,digest,state FROM policy_profiles WHERE organization_id=$1 AND id=$2 AND version=$3`, org, ref.Name, ref.Version).Scan(&body, &digest, &state); err != nil {
+		return policyprofile.Profile{}, "", execution.ErrPolicyRead
+	}
+	p, err := policyprofile.Parse(body)
+	if err != nil || state != policyprofile.StateRegistered || p.ID != ref.Name || p.Version != ref.Version || p.Issuer.Type != policyprofile.AuthorityOrganization || p.Issuer.ID != org || policyprofile.VerifyDigest(p, digest) != nil || policyprofile.VerifyDigest(p, ref.Digest) != nil {
+		return policyprofile.Profile{}, "", execution.ErrPolicyRead
+	}
+	return p, digest, nil
+}
+
 // ResolveLeasedPolicy releases only the job-selected immutable profile while
 // exact runner/tenant/lease/cancellation/key authority is current.
 func (s *Store) ResolveLeasedPolicy(ctx context.Context, org, runner string, req execution.PolicyReadRequest, now time.Time) (execution.LeasedPolicy, error) {
@@ -22,15 +38,16 @@ func (s *Store) ResolveLeasedPolicy(ctx context.Context, org, runner string, req
 	err := s.withTenantTx(ctx, org, sql.LevelSerializable, func(tx *sql.Tx) error {
 		var state execution.JobState
 		var body []byte
+		var storedJobSchema string
 		var cancelled sql.NullTime
-		if err := tx.QueryRowContext(ctx, `SELECT state,job_json,cancel_requested_at FROM scan_jobs WHERE organization_id=$1 AND id=$2 FOR UPDATE`, org, req.JobID).Scan(&state, &body, &cancelled); err != nil {
+		if err := tx.QueryRowContext(ctx, `SELECT state,job_json,job_schema_version,cancel_requested_at FROM scan_jobs WHERE organization_id=$1 AND id=$2 FOR UPDATE`, org, req.JobID).Scan(&state, &body, &storedJobSchema, &cancelled); err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
 				return ErrNotFound
 			}
 			return err
 		}
 		job, err := execution.ParseJob(body)
-		if err != nil {
+		if err != nil || job.SchemaVersion != storedJobSchema || job.OrganizationID != org || job.JobID != req.JobID {
 			return execution.ErrPolicyRead
 		}
 		lease, _, err := loadLease(ctx, tx, org, req.LeaseID)
@@ -53,14 +70,8 @@ func (s *Store) ResolveLeasedPolicy(ctx context.Context, org, runner string, req
 				authorityExpiry = key.RevokedAt
 			}
 		}
-		var profileBody []byte
-		var digest string
-		var profileState policyprofile.State
-		if err := tx.QueryRowContext(ctx, `SELECT profile_json,digest,state FROM policy_profiles WHERE organization_id=$1 AND id=$2 AND version=$3`, org, job.Policy.Name, job.Policy.Version).Scan(&profileBody, &digest, &profileState); err != nil {
-			return execution.ErrPolicyRead
-		}
-		profile, err := policyprofile.Parse(profileBody)
-		if err != nil || policyprofile.VerifyDigest(profile, digest) != nil || profileState != policyprofile.StateRegistered {
+		profile, digest, err := loadSelectedPolicy(ctx, tx, org, job.Policy)
+		if err != nil {
 			return execution.ErrPolicyRead
 		}
 		expires := authorityExpiry

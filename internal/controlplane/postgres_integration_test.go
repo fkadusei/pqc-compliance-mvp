@@ -175,16 +175,17 @@ func TestAuthenticatedPostgresLifecycle(t *testing.T) {
 	})
 	assertAPIStatus(t, activeMLResponse.Code, http.StatusCreated, activeMLResponse.Body.String())
 
-	jobResponse := performJSON(t, server, http.MethodPost, "/v1/scan-jobs", adminToken, map[string]any{
-		"asset_id": "payments", "deadline": now.Add(15 * time.Minute), "execution_mode": "managed",
-		"target":   map[string]any{"kind": "repository", "repository": map[string]any{"integration_id": "github-001", "repository_id": "example/payments", "ref": "refs/heads/main", "commit_sha": "0123456789abcdef0123456789abcdef01234567"}},
-		"ruleset":  map[string]any{"name": "default", "version": "1.0.0", "digest": testDigest},
-		"policy":   map[string]any{"name": "readiness", "version": "1.0.0", "digest": testDigest},
-		"evidence": map[string]any{"mode": "metadata-only", "max_snippet_bytes": 0},
-	})
-	assertAPIStatus(t, jobResponse.Code, http.StatusCreated, jobResponse.Body.String())
-	var job execution.ScanJob
-	if err := json.Unmarshal(jobResponse.Body.Bytes(), &job); err != nil {
+	// Preserve an existing schema-1.0 job to exercise historical acceptance.
+	// New administrator-created jobs are policy-bound in TestHostedPolicyDecisionSignedAndAccepted.
+	governedAsset, err := store.GetAsset(ctx, organizationID, "payments")
+	if err != nil {
+		t.Fatal(err)
+	}
+	job := execution.ScanJob{SchemaVersion: execution.JobSchemaVersion, JobID: "legacy-api-job", OrganizationID: organizationID,
+		RequestedAt: now, RequestedBy: "admin-001", Deadline: now.Add(15 * time.Minute), ExecutionMode: execution.ExecutionManaged,
+		Asset: governedAsset, Target: execution.Target{Kind: "repository", Repository: &execution.RepositoryTarget{IntegrationID: "github-001", RepositoryID: "example/payments", Ref: "refs/heads/main", CommitSHA: "0123456789abcdef0123456789abcdef01234567"}},
+		Ruleset: execution.RulesetRef{Name: "default", Version: "1.0.0", Digest: testDigest}, Policy: execution.PolicyRef{Name: "readiness", Version: "1.0.0", Digest: testDigest}, Evidence: execution.EvidencePolicy{Mode: execution.EvidenceMetadataOnly}}
+	if err := store.CreateJob(ctx, job); err != nil {
 		t.Fatal(err)
 	}
 
@@ -241,16 +242,9 @@ func TestAuthenticatedPostgresLifecycle(t *testing.T) {
 	}
 
 	server.clock = func() time.Time { return now.Add(3 * time.Minute) }
-	lifecycleJobResponse := performJSON(t, server, http.MethodPost, "/v1/scan-jobs", adminToken, map[string]any{
-		"asset_id": "payments", "deadline": now.Add(15 * time.Minute), "execution_mode": "managed",
-		"target":   map[string]any{"kind": "repository", "repository": map[string]any{"integration_id": "github-001", "repository_id": "example/payments", "ref": "refs/heads/main", "commit_sha": "0123456789abcdef0123456789abcdef01234567"}},
-		"ruleset":  map[string]any{"name": "default", "version": "1.0.0", "digest": testDigest},
-		"policy":   map[string]any{"name": "readiness", "version": "1.0.0", "digest": testDigest},
-		"evidence": map[string]any{"mode": "metadata-only", "max_snippet_bytes": 0},
-	})
-	assertAPIStatus(t, lifecycleJobResponse.Code, http.StatusCreated, lifecycleJobResponse.Body.String())
-	var lifecycleJob execution.ScanJob
-	if err := json.Unmarshal(lifecycleJobResponse.Body.Bytes(), &lifecycleJob); err != nil {
+	lifecycleJob := job
+	lifecycleJob.JobID, lifecycleJob.RequestedAt = "legacy-lifecycle-job", now.Add(3*time.Minute)
+	if err := store.CreateJob(ctx, lifecycleJob); err != nil {
 		t.Fatal(err)
 	}
 	lifecycleLeaseResponse := performJSON(t, server, http.MethodPost, "/v1/runner/leases", runnerToken,

@@ -50,6 +50,60 @@ func Evaluate(ctx context.Context, req Request) (Result, error) {
 	return evaluate(ctx, req, LocalJobContext, "")
 }
 
+// PreflightHosted rejects unsupported or incompatible registered policy before
+// acquiring target content. It does not create a scan decision.
+func PreflightHosted(ctx context.Context, p policyprofile.Profile, digest, engineVersion, jobVersion, rulesetDigest string, at time.Time) error {
+	r := emptyCompilationReport(engineVersion, at)
+	_, err := evaluate(ctx, Request{Profile: p, ExpectedProfileDigest: digest, Report: r, At: at}, jobVersion, rulesetDigest)
+	return err
+}
+
+// EvaluateHosted evaluates the exact lease-selected profile over the completed
+// report. The receiver independently recomputes it before acceptance.
+func EvaluateHosted(ctx context.Context, req Request, jobVersion, rulesetDigest, rulesetVersion string) (Result, error) {
+	if jobVersion != "1.1.0" || rulesetDigest == "" || rulesetVersion == "" || !req.At.Equal(req.Report.GeneratedAt) {
+		return Result{}, ErrInvalid
+	}
+	out, err := evaluate(ctx, req, jobVersion, rulesetDigest)
+	if err != nil {
+		return Result{}, err
+	}
+	out.SchemaVersion = "1.3.0"
+	out.Mode = "HOSTED_SCAN"
+	out.EvidenceTrust = "LEASE_BOUND_NATIVE_SCAN"
+	out.SelectionAuthority = "AUTHENTICATED_JOB_LEASE"
+	out.Scope = "Selected requirements over lease-bound native observations only; not cryptographic readiness or policy activation."
+	out.RulesetDigest = rulesetDigest
+	out.RulesetVersion = rulesetVersion
+	if _, err := policyresult.Marshal(out); err != nil {
+		return Result{}, ErrInvalid
+	}
+	return out, nil
+}
+
+// ValidateExecutableProfile is the deterministic executable-vocabulary gate used
+// before a governed job is queued and again before a target is acquired.
+func ValidateExecutableProfile(p policyprofile.Profile) error {
+	if policyprofile.Validate(p) != nil || len(p.Rules) > 100 {
+		return ErrInvalid
+	}
+	for _, rule := range p.Rules {
+		switch rule.Requirement.Kind {
+		case policyprofile.RequirementDeny, policyprofile.RequirementMinimumKeyBits, policyprofile.RequirementMinimumKDFIterations, policyprofile.RequirementMinimumTagBits, policyprofile.RequirementAllowedTLSVersions, policyprofile.RequirementKnownOperationContext:
+		default:
+			return ErrUnsupported
+		}
+		if rule.Requirement.Kind == policyprofile.RequirementAllowedTLSVersions {
+			for _, v := range rule.Requirement.AllowedValues {
+				if v != "TLS1.2" && v != "TLS1.3" {
+					return ErrUnsupported
+				}
+			}
+		}
+	}
+	return nil
+}
+
 func evaluate(ctx context.Context, req Request, jobContext, rulesetDigest string) (Result, error) {
 	if err := ctx.Err(); err != nil {
 		return Result{}, err
@@ -58,8 +112,8 @@ func evaluate(ctx context.Context, req Request, jobContext, rulesetDigest string
 	if req.At.IsZero() || req.At.Location() != time.UTC || req.At.Before(r.GeneratedAt) || r.SchemaVersion != "1.5.0" || len(p.Rules) > 100 || len(r.Findings) > 10000 {
 		return Result{}, ErrInvalid
 	}
-	if err := policyprofile.Validate(p); err != nil {
-		return Result{}, ErrInvalid
+	if err := ValidateExecutableProfile(p); err != nil {
+		return Result{}, err
 	}
 	if !policyprofile.ActiveAt(p, req.At) {
 		return Result{}, ErrInvalid
@@ -70,22 +124,13 @@ func evaluate(ctx context.Context, req Request, jobContext, rulesetDigest string
 		return Result{}, ErrInvalid
 	}
 	digest, err := policyprofile.Digest(p)
-	if err != nil || req.ExpectedProfileDigest != digest {
+	if jobContext == "1.1.0" {
+		if policyprofile.VerifyDigest(p, req.ExpectedProfileDigest) != nil {
+			return Result{}, ErrInvalid
+		}
+		digest = req.ExpectedProfileDigest
+	} else if err != nil || req.ExpectedProfileDigest != digest {
 		return Result{}, ErrInvalid
-	}
-	for _, rule := range p.Rules {
-		switch rule.Requirement.Kind {
-		case policyprofile.RequirementDeny, policyprofile.RequirementMinimumKeyBits, policyprofile.RequirementMinimumKDFIterations, policyprofile.RequirementMinimumTagBits, policyprofile.RequirementAllowedTLSVersions, policyprofile.RequirementKnownOperationContext:
-		default:
-			return Result{}, ErrUnsupported
-		}
-		if rule.Requirement.Kind == policyprofile.RequirementAllowedTLSVersions {
-			for _, v := range rule.Requirement.AllowedValues {
-				if v != "TLS1.2" && v != "TLS1.3" {
-					return Result{}, ErrUnsupported
-				}
-			}
-		}
 	}
 	pairs := len(p.Rules) * len(r.Findings)
 	if pairs > MaxPairs {

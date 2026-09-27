@@ -500,7 +500,8 @@ func validOperation(value model.CryptoOperation) bool {
 }
 
 func boundedText(value string, minimum, maximum int) bool {
-	return strings.TrimSpace(value) == value && len(value) >= minimum && len(value) <= maximum && !strings.ContainsRune(value, '\x00')
+	upper := strings.ToUpper(value)
+	return strings.TrimSpace(value) == value && len(value) >= minimum && len(value) <= maximum && !strings.ContainsRune(value, '\x00') && !(strings.Contains(upper, "-----BEGIN") && strings.Contains(upper, "PRIVATE KEY-----"))
 }
 
 func isUTC(value time.Time) bool {

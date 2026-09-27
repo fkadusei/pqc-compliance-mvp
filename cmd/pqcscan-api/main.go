@@ -296,8 +296,8 @@ func loadConfig() (serviceConfig, error) {
 		discoveryMaxInFlight: int(discoveryMaxInFlight), discoveryRateLimit: int(discoveryRateLimit),
 		discoveryRateWindow: time.Duration(discoveryRateWindowSeconds) * time.Second,
 		compatibility: execution.CompatibilityPolicy{
-			ResultSchemaVersions: splitList(envOrDefault("PQC_API_RESULT_SCHEMA_VERSIONS", execution.ResultSchemaVersion)),
-			ReportSchemaVersions: splitList(envOrDefault("PQC_API_REPORT_SCHEMA_VERSIONS", "1.4.0")),
+			ResultSchemaVersions: splitList(envOrDefault("PQC_API_RESULT_SCHEMA_VERSIONS", execution.PolicyResultSchemaVersion+","+execution.ResultSchemaVersion)),
+			ReportSchemaVersions: splitList(envOrDefault("PQC_API_REPORT_SCHEMA_VERSIONS", "1.5.0,1.4.0")),
 			RunnerVersions:       splitList(envOrDefault("PQC_API_RUNNER_VERSIONS", app.Version)),
 			MaxClockSkew:         time.Duration(clockSkewSeconds) * time.Second,
 		}}, nil

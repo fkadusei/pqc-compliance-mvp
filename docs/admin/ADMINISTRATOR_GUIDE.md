@@ -1,6 +1,6 @@
 # PQCScan administrator guide
 
-**Hosted policy-read checkpoint (ADR 0222):** a current authenticated runner can retrieve only the registered profile pinned by its active job lease. The read is audited once per lease attempt. Registering or selecting a profile still does not mean the hosted worker enforced its requirements: signed policy-result acceptance and dashboard publication remain unbuilt. Do not disclose full policy text through general user views; see [policy design](../CRYPTOGRAPHIC_POLICY_DESIGN.md).
+**Hosted policy checkpoint (ADRs 0222/0223):** newly created governed jobs require a registered, compatible profile. A capable runner retrieves it under its active lease, evaluates the final report, signs both report and decision, and the control plane independently recomputes the decision before acceptance. Historical reference-only jobs remain marked by their old schema; do not interpret those as evaluated. The policy decision is not yet on the public dashboard, and full policy text must not be disclosed through general user views. See [policy design](../CRYPTOGRAPHIC_POLICY_DESIGN.md).
 
 Policy-aware HTML now includes **View evaluated policy — exact snapshot**. New result 1.2 captures the definition used, not the latest file; older results state when it is unavailable. Treat full policy text as internal information. See [policy guide](../POLICY_REQUIREMENT_EVALUATION.md).
 

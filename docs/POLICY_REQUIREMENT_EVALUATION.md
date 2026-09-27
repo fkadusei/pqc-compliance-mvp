@@ -15,8 +15,10 @@ to obtain one. Preview 1.0 remains a separate contract.
 Source references are displayed as text and are not fetched or authenticated.
 Organization example policies are not NIST publications. Policy snapshots can be
 confidential: share reports only with intended recipients and never put credentials
-or private-key bodies into policy fields. Hosted policy-read authorization remains
-unimplemented. See [ADR 0221](adr/0221-evaluated-policy-snapshot.md).
+or private-key bodies into policy fields. Hosted runner policy-read authorization
+is implemented, but that does not grant ordinary dashboard users access to the
+full definition. See [ADR 0221](adr/0221-evaluated-policy-snapshot.md) and
+[ADR 0223](adr/0223-signed-hosted-policy-execution.md).
 
 ## Run a pinned policy during a repository scan
 
@@ -42,9 +44,10 @@ not a command execution error.
 Selected-policy scans currently reject `--database` and `--overwrite`; history must
 not silently retain only half the assessment. The main HTML now displays the bound
 selected-policy result, required/observed values and rule explanations (ADR 0220).
-The dashboard is not yet connected to this result. Files are individually atomic, not a bundle transaction;
-use a new directory after a failed command. Hosted worker authority, history and
-persisted combined assessments/dashboard integration remain unfinished PQC-026A2 work.
+The dashboard is not yet connected to this local result. Files are individually
+atomic, not a bundle transaction; use a new directory after a failed command.
+Hosted jobs use a separate authenticated and signed path; history/dashboard
+policy-decision projection remains unfinished PQC-026A2 work.
 
 See [ADR 0219](adr/0219-pinned-local-scan-policy.md).
 
@@ -109,5 +112,19 @@ under the newly selected policy.
 - `go test ./internal/policyeval ./internal/app` includes two-policy comparison,
   missing/boundary parameters, contextual applicability, tampering, date and
   compatibility rejection, suppression handling and a real scanner CLI test.
-- General hosted profile execution, positive quantum obligations and policy lifecycle
-  remain separate unfinished work. Do not mark the full policy workstream complete.
+- Hosted evaluation for new jobs is separately built under ADR 0223; this local
+  command does not exercise it. Positive quantum obligations, safe dashboard
+  projection and policy lifecycle remain unfinished. Do not mark the full policy
+  workstream complete.
+
+## Hosted scan interpretation
+
+New administrator-created and discovery-dispatched jobs require a compatible,
+registered organization profile. The capable worker fetches it under its lease,
+evaluates six supported requirement kinds over the actual metadata-safe scan,
+and hybrid-signs the report and policy decision together. The receiver reloads
+the immutable profile and recomputes the decision before storing an accepted
+result. A requirement PASS is not PQC GREEN; the original built-in report stays
+separate. Historical schema-1.0 jobs have no such decision and must not be
+relabeled or inferred from the current policy. The accepted decision is stored
+in the signed envelope, but no public dashboard projection is available yet.

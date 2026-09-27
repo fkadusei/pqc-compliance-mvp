@@ -21,6 +21,8 @@ var schemaBytes []byte
 
 var ErrInvalid = errors.New("policy result is invalid or does not match report")
 
+const MaxHostedResultBytes = 1 << 20
+
 func Schema() []byte { return append([]byte(nil), schemaBytes...) }
 
 func Marshal(r Result) ([]byte, error) {
@@ -29,6 +31,9 @@ func Marshal(r Result) ([]byte, error) {
 	}
 	body, err := json.MarshalIndent(r, "", "  ")
 	if err != nil {
+		return nil, ErrInvalid
+	}
+	if r.SchemaVersion == "1.3.0" && len(body) > MaxHostedResultBytes {
 		return nil, ErrInvalid
 	}
 	var schema jsonschema.Schema

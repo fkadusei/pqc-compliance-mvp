@@ -20,6 +20,9 @@ const workerDigest = "sha256:0123456789abcdef0123456789abcdef0123456789abcdef012
 
 type fakeControl struct {
 	grant          *LeaseGrant
+	policy         execution.LeasedPolicy
+	policyErr      error
+	policyReads    int
 	heartbeat      execution.LeaseHeartbeat
 	heartbeats     []execution.LeaseHeartbeat
 	heartbeatErr   error
@@ -32,6 +35,11 @@ type fakeControl struct {
 	submitErr      error
 	cleanupChecked func() bool
 	now            time.Time
+}
+
+func (control *fakeControl) ResolvePolicy(_ context.Context, _ LeaseGrant) (execution.LeasedPolicy, error) {
+	control.policyReads++
+	return control.policy, control.policyErr
 }
 
 func (control *fakeControl) Lease(_ context.Context, _ LeaseRequest) (*LeaseGrant, error) {

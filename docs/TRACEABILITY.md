@@ -1,5 +1,7 @@
 # Architecture and delivery traceability
 
+PQC-026A2 hosted execution / ADR 0223 → admin/dispatch job 1.1, capability-gated leasing, fixed embedded-rules verification, worker `EvaluateHosted`, bounded policy result 1.3 in hybrid-signed envelope 1.1, forced-RLS registry reload and receiver recomputation → pure two-policy same-evidence PASS/FAIL plus validly re-signed false-decision/downgrade/tenant denials; worker no-target-access on missing policy; disposable TLS/PostgreSQL full worker scan, acceptance, exact retry, legacy-runner denial, audit and cross-tenant denial. Public history/dashboard projection, positive quantum obligations and production identity/custody remain open.
+
 PQC-026A2 hosted retrieval / ADR 0222 → execution policy-read 1.0, PostgreSQL lease-bound resolver plus migration 086, runner-only API and strict worker HTTP client → real TLS/PostgreSQL positive and wrong tenant/runner/role, stale/cancelled/expired/revoked authority, malformed/ambiguous request, repeat-audit and digest-substitution checks. Retrieval locally qualified only; worker evaluation, signed result acceptance and dashboard/history projection remain open.
 
 ADR 0221 → Selection snapshot clone, result 1.2/schema/profile validation and report snapshot disclosure → identity/definition/reference substitution, defensive ownership, legacy/no-backfill, escaping and exact browser JSON parity. Full policy text remains local; hosted policy-read disclosure requires separate authorization.

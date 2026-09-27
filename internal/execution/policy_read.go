@@ -96,7 +96,9 @@ func ValidateLeasedPolicy(p LeasedPolicy, job ScanJob, lease ResultLease, at tim
 	if p.SchemaVersion != "1.0.0" || p.OrganizationID != job.OrganizationID || p.OrganizationID != lease.OrganizationID || p.RunnerID != lease.RunnerID || p.JobID != job.JobID || p.JobID != lease.JobID || p.LeaseID != lease.ID || p.LeaseAttempt != lease.Attempt || p.Policy != job.Policy || !lease.Active {
 		return ErrPolicyRead
 	}
-	if at.IsZero() || p.ResolvedAt.IsZero() || p.ResolvedAt.After(at.Add(5*time.Second)) || !at.Before(p.ExpiresAt) || !p.ResolvedAt.Before(p.ExpiresAt) || p.ResolvedAt.Before(lease.AcquiredAt) || p.ExpiresAt.After(lease.ExpiresAt) || p.ExpiresAt.After(job.Deadline) {
+	// A current server heartbeat may extend the lease beyond the original
+	// grant expiry; acceptance still checks the authoritative current lease.
+	if at.IsZero() || p.ResolvedAt.IsZero() || p.ResolvedAt.After(at.Add(5*time.Second)) || !at.Before(p.ExpiresAt) || !p.ResolvedAt.Before(p.ExpiresAt) || p.ResolvedAt.Before(lease.AcquiredAt) || p.ExpiresAt.After(job.Deadline) {
 		return ErrPolicyRead
 	}
 	if p.Profile.ID != job.Policy.Name || p.Profile.Version != job.Policy.Version || p.Profile.Issuer.Type != policyprofile.AuthorityOrganization || p.Profile.Issuer.ID != job.OrganizationID || policyprofile.VerifyDigest(p.Profile, job.Policy.Digest) != nil || policyprofile.VerifyDigest(p.Profile, p.RegistryDigest) != nil || !policyprofile.ActiveAt(p.Profile, at) || !policyprofile.ActiveAt(p.Profile, p.ResolvedAt) {

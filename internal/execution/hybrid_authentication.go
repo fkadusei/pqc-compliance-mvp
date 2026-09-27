@@ -1,6 +1,8 @@
 package execution
 
 import (
+	"bytes"
+	"context"
 	"crypto/ed25519"
 	_ "embed"
 	"encoding/json"
@@ -9,6 +11,9 @@ import (
 	"time"
 
 	"github.com/cloudflare/circl/sign/mldsa/mldsa65"
+	"github.com/example/pqcscan/internal/policyeval"
+	"github.com/example/pqcscan/internal/policyprofile"
+	"github.com/example/pqcscan/internal/policyresult"
 )
 
 const (
@@ -86,13 +91,16 @@ type HybridResultSubmission struct {
 }
 
 type HybridAcceptanceInput struct {
-	ReceivedAt      time.Time
-	JobState        JobState
-	Job             ScanJob
-	Lease           ResultLease
-	Keys            [2]RunnerVerificationKey
-	Compatibility   CompatibilityPolicy
-	ExistingReceipt *ResultReceipt
+	Context              context.Context
+	ReceivedAt           time.Time
+	JobState             JobState
+	Job                  ScanJob
+	Lease                ResultLease
+	Keys                 [2]RunnerVerificationKey
+	Compatibility        CompatibilityPolicy
+	ExistingReceipt      *ResultReceipt
+	PolicyProfile        *policyprofile.Profile
+	PolicyRegistryDigest string
 }
 
 // HybridResultSigningPlan owns the canonical claims that every custody
@@ -275,6 +283,30 @@ func AcceptHybridResultSubmission(input HybridAcceptanceInput, submission Hybrid
 	}
 	if err := VerifyHybridResultSubmission(submission, &mlPublic, ed25519.PublicKey(input.Keys[1].PublicKey)); err != nil {
 		return AcceptanceDecision{}, err
+	}
+	if input.Job.SchemaVersion == PolicyJobSchemaVersion {
+		if input.PolicyProfile == nil || input.PolicyRegistryDigest == "" || input.PolicyProfile.Issuer.Type != policyprofile.AuthorityOrganization || input.PolicyProfile.Issuer.ID != input.Job.OrganizationID || policyprofile.VerifyDigest(*input.PolicyProfile, input.Job.Policy.Digest) != nil || policyprofile.VerifyDigest(*input.PolicyProfile, input.PolicyRegistryDigest) != nil {
+			return AcceptanceDecision{}, errors.New("accept hybrid result submission: authoritative policy is unavailable or substituted")
+		}
+		if !policyprofile.ActiveAt(*input.PolicyProfile, submission.Envelope.CompletedAt) || !policyprofile.ActiveAt(*input.PolicyProfile, submission.SignedAt) || (input.ExistingReceipt == nil && !policyprofile.ActiveAt(*input.PolicyProfile, input.ReceivedAt)) {
+			return AcceptanceDecision{}, errors.New("accept hybrid result submission: policy is no longer active for the signed result")
+		}
+		evalContext := input.Context
+		if evalContext == nil {
+			evalContext = context.Background()
+		}
+		expected, err := policyeval.EvaluateHosted(evalContext, policyeval.Request{Profile: *input.PolicyProfile, ExpectedProfileDigest: input.PolicyRegistryDigest, Report: submission.Envelope.Report, At: submission.Envelope.Report.GeneratedAt}, input.Job.SchemaVersion, input.Job.Ruleset.Digest, input.Job.Ruleset.Version)
+		if err != nil {
+			return AcceptanceDecision{}, errors.New("accept hybrid result submission: authoritative policy evaluation failed")
+		}
+		want, err := policyresult.Marshal(expected)
+		if err != nil {
+			return AcceptanceDecision{}, errors.New("accept hybrid result submission: authoritative policy result is invalid")
+		}
+		got, err := policyresult.Marshal(*submission.Envelope.PolicyDecision)
+		if err != nil || !bytes.Equal(want, got) {
+			return AcceptanceDecision{}, errors.New("accept hybrid result submission: policy decision does not match authoritative evaluation")
+		}
 	}
 	_, envelopeDigest, err := hybridSubmissionClaims(submission)
 	if err != nil {

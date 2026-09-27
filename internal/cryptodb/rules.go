@@ -35,6 +35,12 @@ func EmbeddedDigest() (string, error) {
 	return contentdigest.Compute(data, contentdigest.DefaultAlgorithm)
 }
 
+// EmbeddedDigestWithAlgorithm verifies legacy SHA-256 job pins without
+// allowing a target or tenant to choose an algorithm at runtime.
+func EmbeddedDigestWithAlgorithm(algorithm contentdigest.Algorithm) (string, error) {
+	return contentdigest.Compute(data, algorithm)
+}
+
 func Load() (Database, error) {
 	var d Database
 	if err := json.Unmarshal(data, &d); err != nil {

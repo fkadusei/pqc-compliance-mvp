@@ -16,9 +16,12 @@ import (
 	"sync"
 	"time"
 
+	"github.com/example/pqcscan/internal/contentdigest"
+	"github.com/example/pqcscan/internal/cryptodb"
 	"github.com/example/pqcscan/internal/engine"
 	"github.com/example/pqcscan/internal/execution"
 	"github.com/example/pqcscan/internal/model"
+	"github.com/example/pqcscan/internal/policyeval"
 	"github.com/example/pqcscan/internal/providerauth"
 )
 
@@ -29,11 +32,12 @@ var (
 )
 
 type LeaseRequest struct {
-	RunnerVersion    string
-	ExecutionMode    execution.ExecutionMode
-	SignatureProfile string
-	Signers          [2]execution.SignatureKeyRef
-	TTL              time.Duration
+	RunnerVersion             string
+	ExecutionMode             execution.ExecutionMode
+	SignatureProfile          string
+	Signers                   [2]execution.SignatureKeyRef
+	TTL                       time.Duration
+	PolicyResultSchemaVersion string
 }
 
 type LeaseGrant struct {
@@ -51,6 +55,7 @@ type HeartbeatRequest struct {
 
 type ControlPlane interface {
 	Lease(context.Context, LeaseRequest) (*LeaseGrant, error)
+	ResolvePolicy(context.Context, LeaseGrant) (execution.LeasedPolicy, error)
 	Heartbeat(context.Context, HeartbeatRequest) (execution.LeaseHeartbeat, error)
 	ReportFailure(context.Context, execution.JobFailureReport) (execution.JobFailureDecision, error)
 	Submit(context.Context, execution.HybridResultSubmission) (execution.AcceptanceDecision, error)
@@ -163,6 +168,7 @@ func (runner *Runner) RunOnce(ctx context.Context) (RunResult, error) {
 	grant, err := runner.config.Control.Lease(ctx, LeaseRequest{
 		RunnerVersion: runner.config.Version, ExecutionMode: runner.config.Mode,
 		SignatureProfile: execution.HybridSignatureProfile, Signers: runner.signers, TTL: runner.config.LeaseTTL,
+		PolicyResultSchemaVersion: "1.3.0",
 	})
 	if err != nil {
 		return RunResult{}, fmt.Errorf("worker: lease: %w", err)
@@ -228,6 +234,25 @@ func (runner *Runner) executeGrant(ctx context.Context, grant LeaseGrant) (RunRe
 	}
 	defer session.stop()
 	jobContext := session.context
+	var leasedPolicy *execution.LeasedPolicy
+	if grant.Job.SchemaVersion == execution.PolicyJobSchemaVersion {
+		actualDigest, err := cryptodb.EmbeddedDigestWithAlgorithm(contentdigest.SHA256)
+		if err != nil || actualDigest != grant.Job.Ruleset.Digest {
+			return runner.handleExecutionFailure(ctx, session, grant, execution.FailureStageConstruct, execution.FailureResultInvalid, false, errors.New("worker: job ruleset does not match embedded rules"))
+		}
+		actualRules, err := cryptodb.Load()
+		if err != nil || actualRules.Version != grant.Job.Ruleset.Version {
+			return runner.handleExecutionFailure(ctx, session, grant, execution.FailureStageConstruct, execution.FailureResultInvalid, false, errors.New("worker: job ruleset version does not match embedded rules"))
+		}
+		resolved, err := runner.config.Control.ResolvePolicy(jobContext, grant)
+		if err != nil || execution.ValidateLeasedPolicy(resolved, grant.Job, grant.Lease, time.Now().UTC()) != nil {
+			return runner.handleExecutionFailure(ctx, session, grant, execution.FailureStageConstruct, execution.FailureResultInvalid, true, execution.ErrPolicyRead)
+		}
+		if err := policyeval.PreflightHosted(jobContext, resolved.Profile, resolved.RegistryDigest, runner.config.Version, grant.Job.SchemaVersion, grant.Job.Ruleset.Digest, time.Now().UTC()); err != nil {
+			return runner.handleExecutionFailure(ctx, session, grant, execution.FailureStageConstruct, execution.FailureResultInvalid, false, err)
+		}
+		leasedPolicy = &resolved
+	}
 
 	target := *grant.Job.Target.Repository
 	authority := providerauth.RepositoryAuthority{OrganizationID: grant.Job.OrganizationID, RunnerID: runner.config.RunnerID,
@@ -265,20 +290,41 @@ func (runner *Runner) executeGrant(ctx context.Context, grant LeaseGrant) (RunRe
 	reportValue.Target = grant.Job.Target.Repository.RepositoryID + "@" + grant.Job.Target.Repository.CommitSHA
 	applyEvidencePolicy(&reportValue, grant.Job.Evidence)
 	completedAt := runner.now()
+	var policyDecision *policyeval.Result
+	resultSchema := execution.ResultSchemaVersion
+	if leasedPolicy != nil {
+		if !completedAt.Before(leasedPolicy.ExpiresAt) {
+			return runner.handleExecutionFailure(ctx, session, grant, execution.FailureStageConstruct, execution.FailureResultInvalid, false, execution.ErrPolicyRead)
+		}
+		decision, err := policyeval.EvaluateHosted(jobContext, policyeval.Request{Profile: leasedPolicy.Profile, ExpectedProfileDigest: leasedPolicy.RegistryDigest, Report: reportValue, At: reportValue.GeneratedAt}, grant.Job.SchemaVersion, grant.Job.Ruleset.Digest, grant.Job.Ruleset.Version)
+		if err != nil {
+			return runner.handleExecutionFailure(ctx, session, grant, execution.FailureStageConstruct, execution.FailureResultInvalid, false, err)
+		}
+		policyDecision = &decision
+		resultSchema = execution.PolicyResultSchemaVersion
+	}
 	outcome := execution.OutcomeCompleted
 	if len(reportValue.Errors) > 0 {
 		outcome = execution.OutcomePartial
 	}
 	envelope := execution.ScanResultEnvelope{
-		SchemaVersion: execution.ResultSchemaVersion, JobID: grant.Job.JobID, OrganizationID: grant.Job.OrganizationID,
+		SchemaVersion: resultSchema, JobID: grant.Job.JobID, OrganizationID: grant.Job.OrganizationID,
 		AssetID: grant.Job.Asset.ID, Outcome: outcome,
 		Runner:    execution.RunnerIdentity{ID: runner.config.RunnerID, Version: runner.config.Version, Mode: runner.config.Mode},
 		StartedAt: startedAt, CompletedAt: completedAt,
 		Target:  execution.TargetIdentity{Kind: "repository", RepositoryID: acquired.RepositoryID, CommitSHA: acquired.CommitSHA},
-		Ruleset: grant.Job.Ruleset, Policy: grant.Job.Policy, Evidence: grant.Job.Evidence, Report: reportValue,
+		Ruleset: grant.Job.Ruleset, Policy: grant.Job.Policy, PolicyDecision: policyDecision, Evidence: grant.Job.Evidence, Report: reportValue,
 	}
 	if err := execution.ValidateResultForJob(grant.Job, envelope); err != nil {
 		return runner.handleExecutionFailure(ctx, session, grant, execution.FailureStageConstruct, execution.FailureResultInvalid, false, err)
+	}
+	if leasedPolicy != nil {
+		encoded, err := json.Marshal(envelope)
+		// Leave room for the existing hybrid signature wrapper under the
+		// default 2 MiB API body limit; never queue a known-oversized result.
+		if err != nil || len(encoded) > (2<<20)-(16<<10) {
+			return runner.handleExecutionFailure(ctx, session, grant, execution.FailureStageConstruct, execution.FailureResultInvalid, false, errors.New("worker: policy-bound result exceeds transport budget"))
+		}
 	}
 	idempotencyKey, err := runner.config.NewID()
 	if err != nil {

@@ -37,6 +37,20 @@ func TestProfileValidationDigestAndCompatibility(t *testing.T) {
 	}
 }
 
+func TestProfileRejectsPrivateKeyMarkersInDescriptiveFields(t *testing.T) {
+	for _, change := range []func(*Profile){
+		func(p *Profile) { p.Description = "-----BEGIN PRIVATE KEY-----synthetic" },
+		func(p *Profile) { p.Rules[0].Reference = "-----BEGIN RSA PRIVATE KEY-----synthetic" },
+		func(p *Profile) { p.Source.Title = "-----BEGIN EC PRIVATE KEY-----synthetic" },
+	} {
+		p := testProfile()
+		change(&p)
+		if Validate(p) == nil {
+			t.Fatal("private-key marker admitted to a policy profile")
+		}
+	}
+}
+
 func TestDigestAlgorithmRegistryAndLegacyVerification(t *testing.T) {
 	profile := testProfile()
 	tests := []struct {

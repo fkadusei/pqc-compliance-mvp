@@ -121,14 +121,15 @@ Use only disposable development tokens. Do not put a token directly on a command
 | `POST /v1/discovery/integrations/{integration_id}/webhook-secret-revocations` | Organization administrator | Immediately append one fixed-reason revoked state; no secret or provider material is accepted |
 | `GET /v1/discovery/integrations/{integration_id}/webhook-secret-governance` | Organization administrator | Return state/version/expiry/runtime availability and fixed 24-hour event counts without opaque references |
 | `POST /v1/assets/{asset_id}/discovery-retirements` | Organization administrator | Explicitly retire one governed asset using a unique request ID, non-future effective time, and closed reason |
-| `POST /v1/scan-jobs` | Organization administrator | Create a server-authored immutable queued job from a governed asset |
+| `POST /v1/scan-jobs` | Organization administrator | Create a server-authored policy-bound job 1.1 from a governed asset and exact registered compatible profile |
 | `POST /v1/scan-jobs/{job_id}/cancel` | Organization administrator | Request cancellation; queued work terminates immediately and running work stops at its next authenticated heartbeat |
 | `POST /v1/runners/{runner_id}/keys` | Organization administrator | Register one Ed25519 or ML-DSA-65 public verification key |
 | `POST /v1/runners/{runner_id}/keys/{key_id}/revoke` | Organization administrator | Idempotently revoke one registered public key; body must be `{}` |
-| `POST /v1/runner/leases` | Runner | Lease the oldest compatible job for the authenticated runner |
+| `POST /v1/runner/leases` | Runner | Lease the oldest compatible job; policy-bound jobs require exact policy-result 1.3 capability |
+| `POST /v1/runner/policy` | Runner | Read only the exact registered profile selected by the current authenticated runner lease |
 | `POST /v1/runner/leases/{lease_id}/heartbeat` | Runner | Renew the exact active lease and receive cancellation state |
 | `POST /v1/runner/failures` | Runner | Atomically report one closed, message-free failure classification for the exact active attempt |
-| `POST /v1/runner/results/hybrid` | Runner | Verify both lease-bound signatures and atomically accept a hybrid result submission |
+| `POST /v1/runner/results/hybrid` | Runner | Verify both lease-bound signatures; for job 1.1 recompute the signed policy decision from the immutable profile before atomic acceptance |
 | `POST /v1/runner/results` | Runner | Transitional Ed25519 acceptance for pre-migration legacy leases only; no new legacy leases are issued |
 | `POST /v1/credential-broker/repository-authorizations` | Credential broker | Redeem one exact repository credential request against current tenant/job/lease state |
 | `POST /v1/credential-broker/repository-issuances` | Credential broker | Append secret-free fingerprint/expiry state before token delivery |
@@ -141,7 +142,7 @@ Use only disposable development tokens. Do not put a token directly on a command
 | `POST /v1/credential-broker/collector-cleanup-authorizations` | Credential broker | Match collector, credential ID and fingerprint before provider revocation |
 | `POST /v1/credential-broker/collector-cleanups` | Credential broker | Append collector cleanup confirmation after broker-owned provider cleanup |
 
-`POST /v1/scan-jobs` intentionally omits `organization_id`, `job_id`, `requested_at`, `requested_by`, and the asset/owner snapshot. The server supplies those fields. `POST /v1/runner/leases` intentionally omits `organization_id` and `runner_id`.
+`POST /v1/scan-jobs` intentionally omits `organization_id`, `job_id`, `requested_at`, `requested_by`, and the asset/owner snapshot. The server supplies those fields and requires a matching registered policy. `POST /v1/runner/leases` intentionally omits `organization_id` and `runner_id`; a runner advertises `policy_result_schema_version: "1.3.0"` to lease new job 1.1. A legacy runner can only lease historical job 1.0. `POST /v1/runner/policy` accepts only job ID, lease ID and attempt, deriving tenant/runner from authentication.
 
 Policy profile schema 1.0.0 accepts only bounded selectors over normalized asset/scanner/rule/algorithm/operation fields and a closed set of typed requirements. It does not accept scripts, regular expressions, templates, queries, credentials, paths, or arbitrary expressions. IDs and versions are immutable. This tenant endpoint accepts only organization-issued profiles naming the authenticated organization; it cannot impersonate a platform, regional, or industry authority. Official external profiles require the later trusted signed-publisher path. Exact retries return the original audit metadata, and changed content under the same identity returns `409`. Responses use state `REGISTERED`; registration alone remains non-executable. An administrator activates exactly one profile for one asset's automatic repository scans only by appending a strict dispatch configuration. General precedence/composition and signed distribution remain absent, and schema validity does not make a profile an authoritative external standard.
 
@@ -229,8 +230,8 @@ Runner public-key registration accepts algorithm `Ed25519` with exactly 32 decod
 | `PQC_API_LISTEN` | `127.0.0.1:8080` | HTTP listen address |
 | `PQC_API_ALLOW_PLAINTEXT_NON_LOOPBACK` | `false` | Explicit trusted-proxy acknowledgement |
 | `PQC_API_MAX_BODY_BYTES` | `2097152` | Request limit, constrained to 1 KiB–16 MiB |
-| `PQC_API_RESULT_SCHEMA_VERSIONS` | current | Comma-separated accepted result envelope versions |
-| `PQC_API_REPORT_SCHEMA_VERSIONS` | `1.4.0` | Comma-separated accepted report versions |
+| `PQC_API_RESULT_SCHEMA_VERSIONS` | `1.1.0,1.0.0` | Comma-separated receiver versions; immutable job schema still prohibits a new-job downgrade |
+| `PQC_API_REPORT_SCHEMA_VERSIONS` | `1.5.0,1.4.0` | Comma-separated accepted report versions; policy-bound jobs require 1.5.0 |
 | `PQC_API_RUNNER_VERSIONS` | service version | Comma-separated accepted runner versions |
 | `PQC_API_MAX_CLOCK_SKEW_SECONDS` | `30` | Runner clock allowance, constrained to 0–300 seconds |
 | `PQC_API_MAX_JOB_ATTEMPTS` | `3` | Server-owned retry ceiling before a retryable classified failure is dead-lettered; constrained to 1–100 |

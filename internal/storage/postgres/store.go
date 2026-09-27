@@ -20,6 +20,7 @@ import (
 	"github.com/example/pqcscan/internal/evidence"
 	"github.com/example/pqcscan/internal/execution"
 	"github.com/example/pqcscan/internal/identityprofile"
+	"github.com/example/pqcscan/internal/policyeval"
 	"github.com/example/pqcscan/internal/policyprofile"
 	"github.com/example/pqcscan/internal/providerauth"
 	"github.com/example/pqcscan/internal/providermanagement"
@@ -878,7 +879,9 @@ func scanAssetObservation(row rowScanner, expectedOrganizationID, expectedAssetI
 }
 
 // CreateJob persists a validated immutable job only when its asset snapshot
-// matches the current governed asset record.
+// matches the current governed asset record. It retains schema-1.0 support
+// solely for historical/migration callers; the authenticated API and automatic
+// dispatcher create only policy-bound schema-1.1 work.
 func (s *Store) CreateJob(ctx context.Context, job execution.ScanJob) error {
 	if err := execution.ValidateJob(job); err != nil {
 		return invalidInput(err)
@@ -901,6 +904,12 @@ func (s *Store) CreateJob(ctx context.Context, job execution.ScanJob) error {
 		}
 		if current != job.Asset {
 			return errors.New("create scan job: asset or owner snapshot does not match governed asset record")
+		}
+		if job.SchemaVersion == execution.PolicyJobSchemaVersion {
+			profile, _, err := loadSelectedPolicy(ctx, tx, job.OrganizationID, job.Policy)
+			if err != nil || policyeval.ValidateExecutableProfile(profile) != nil || !policyprofile.ActiveAt(profile, job.RequestedAt) || !versionAllowed(profile.Compatibility.JobSchemaVersions, job.SchemaVersion) || !versionAllowed(profile.Compatibility.ReportSchemaVersions, "1.5.0") || (len(profile.Compatibility.RulesetDigests) > 0 && !versionAllowed(profile.Compatibility.RulesetDigests, job.Ruleset.Digest)) {
+				return invalidInput(errors.New("create scan job: selected policy is unavailable or inactive"))
+			}
 		}
 		_, err = tx.ExecContext(ctx, `INSERT INTO scan_jobs(
 			organization_id,id,asset_id,state,execution_mode,requested_at,deadline,requested_by,job_schema_version,job_json
@@ -993,6 +1002,16 @@ func (s *Store) RevokeRunnerKey(ctx context.Context, organizationID, actorID, ru
 // LeaseNextJob expires stale work and atomically acquires the oldest compatible
 // queued job. SKIP LOCKED allows several workers to lease without duplication.
 func (s *Store) LeaseNextJob(ctx context.Context, organizationID, runnerID, runnerVersion string, mode execution.ExecutionMode, signatureProfile string, requestedSigners []execution.SignatureKeyRef, now time.Time, ttl time.Duration, compatibility execution.CompatibilityPolicy) (LeasedJob, error) {
+	return s.leaseNextJob(ctx, organizationID, runnerID, runnerVersion, mode, signatureProfile, requestedSigners, now, ttl, compatibility, false)
+}
+
+// LeaseNextPolicyJob admits a runner that explicitly supports the hosted
+// policy-result contract. It may also drain historical legacy work.
+func (s *Store) LeaseNextPolicyJob(ctx context.Context, organizationID, runnerID, runnerVersion string, mode execution.ExecutionMode, signatureProfile string, requestedSigners []execution.SignatureKeyRef, now time.Time, ttl time.Duration, compatibility execution.CompatibilityPolicy) (LeasedJob, error) {
+	return s.leaseNextJob(ctx, organizationID, runnerID, runnerVersion, mode, signatureProfile, requestedSigners, now, ttl, compatibility, true)
+}
+
+func (s *Store) leaseNextJob(ctx context.Context, organizationID, runnerID, runnerVersion string, mode execution.ExecutionMode, signatureProfile string, requestedSigners []execution.SignatureKeyRef, now time.Time, ttl time.Duration, compatibility execution.CompatibilityPolicy, policyReady bool) (LeasedJob, error) {
 	if err := validateOrganizationID(organizationID); err != nil {
 		return LeasedJob{}, invalidInput(err)
 	}
@@ -1004,6 +1023,9 @@ func (s *Store) LeaseNextJob(ctx context.Context, organizationID, runnerID, runn
 	}
 	if strings.TrimSpace(runnerVersion) == "" || !versionAllowed(compatibility.RunnerVersions, runnerVersion) {
 		return LeasedJob{}, invalidInput(errors.New("postgres control plane: runner version is not compatible"))
+	}
+	if policyReady && (!versionAllowed(compatibility.ResultSchemaVersions, execution.PolicyResultSchemaVersion) || !versionAllowed(compatibility.ReportSchemaVersions, "1.5.0")) {
+		return LeasedJob{}, invalidInput(errors.New("postgres control plane: policy-bound result compatibility is unavailable"))
 	}
 	if now.IsZero() || !isUTC(now) {
 		return LeasedJob{}, invalidInput(errors.New("postgres control plane: lease time must be a non-zero UTC timestamp"))
@@ -1063,9 +1085,11 @@ func (s *Store) LeaseNextJob(ctx context.Context, organizationID, runnerID, runn
 
 		var jobJSON []byte
 		var jobID string
-		err := tx.QueryRowContext(ctx, `SELECT id,job_json,version FROM scan_jobs
+		var storedJobSchema string
+		err := tx.QueryRowContext(ctx, `SELECT id,job_json,job_schema_version,version FROM scan_jobs
 			WHERE organization_id=$1 AND state='QUEUED' AND execution_mode=$2 AND deadline>$3
-			ORDER BY requested_at,id FOR UPDATE SKIP LOCKED LIMIT 1`, organizationID, mode, now).Scan(&jobID, &jobJSON, &leased.JobVersion)
+			AND (job_schema_version='1.0.0' OR ($4 AND job_schema_version='1.1.0'))
+			ORDER BY requested_at,id FOR UPDATE SKIP LOCKED LIMIT 1`, organizationID, mode, now, policyReady).Scan(&jobID, &jobJSON, &storedJobSchema, &leased.JobVersion)
 		if errors.Is(err, sql.ErrNoRows) {
 			return ErrNoJobAvailable
 		}
@@ -1075,6 +1099,9 @@ func (s *Store) LeaseNextJob(ctx context.Context, organizationID, runnerID, runn
 		job, err := execution.ParseJob(jobJSON)
 		if err != nil {
 			return fmt.Errorf("lease scan job: invalid stored job %q: %w", jobID, err)
+		}
+		if job.SchemaVersion != storedJobSchema || job.JobID != jobID || job.OrganizationID != organizationID {
+			return errors.New("lease scan job: stored job identity or schema is inconsistent")
 		}
 		var attempt uint64
 		if err := tx.QueryRowContext(ctx, `SELECT COALESCE(MAX(attempt),0)+1 FROM scan_leases WHERE organization_id=$1 AND job_id=$2`, organizationID, jobID).Scan(&attempt); err != nil {
@@ -1573,10 +1600,11 @@ func (s *Store) AcceptResult(ctx context.Context, organizationID string, submiss
 	err := s.withTenantTx(ctx, organizationID, sql.LevelSerializable, func(tx *sql.Tx) error {
 		var state execution.JobState
 		var jobJSON []byte
+		var storedJobSchema string
 		var cancelAt sql.NullTime
 		var jobVersion int64
-		err := tx.QueryRowContext(ctx, `SELECT state,job_json,cancel_requested_at,version FROM scan_jobs
-			WHERE organization_id=$1 AND id=$2 FOR UPDATE`, organizationID, submission.Envelope.JobID).Scan(&state, &jobJSON, &cancelAt, &jobVersion)
+		err := tx.QueryRowContext(ctx, `SELECT state,job_json,job_schema_version,cancel_requested_at,version FROM scan_jobs
+			WHERE organization_id=$1 AND id=$2 FOR UPDATE`, organizationID, submission.Envelope.JobID).Scan(&state, &jobJSON, &storedJobSchema, &cancelAt, &jobVersion)
 		if errors.Is(err, sql.ErrNoRows) {
 			return fmt.Errorf("accept result: job: %w", ErrNotFound)
 		}
@@ -1589,6 +1617,9 @@ func (s *Store) AcceptResult(ctx context.Context, organizationID string, submiss
 		job, err := execution.ParseJob(jobJSON)
 		if err != nil {
 			return fmt.Errorf("accept result: invalid stored job: %w", err)
+		}
+		if job.SchemaVersion != storedJobSchema || job.OrganizationID != organizationID || job.JobID != submission.Envelope.JobID {
+			return invalidInput(errors.New("accept result: stored job identity or schema is inconsistent"))
 		}
 		lease, leaseVersion, err := loadLease(ctx, tx, organizationID, submission.LeaseID)
 		if err != nil {
@@ -1690,10 +1721,11 @@ func (s *Store) AcceptHybridResult(ctx context.Context, organizationID string, s
 	err := s.withTenantTx(ctx, organizationID, sql.LevelSerializable, func(tx *sql.Tx) error {
 		var state execution.JobState
 		var jobJSON []byte
+		var storedJobSchema string
 		var cancelAt sql.NullTime
 		var jobVersion int64
-		err := tx.QueryRowContext(ctx, `SELECT state,job_json,cancel_requested_at,version FROM scan_jobs
-			WHERE organization_id=$1 AND id=$2 FOR UPDATE`, organizationID, submission.Envelope.JobID).Scan(&state, &jobJSON, &cancelAt, &jobVersion)
+		err := tx.QueryRowContext(ctx, `SELECT state,job_json,job_schema_version,cancel_requested_at,version FROM scan_jobs
+			WHERE organization_id=$1 AND id=$2 FOR UPDATE`, organizationID, submission.Envelope.JobID).Scan(&state, &jobJSON, &storedJobSchema, &cancelAt, &jobVersion)
 		if errors.Is(err, sql.ErrNoRows) {
 			return fmt.Errorf("accept hybrid result: job: %w", ErrNotFound)
 		}
@@ -1706,6 +1738,18 @@ func (s *Store) AcceptHybridResult(ctx context.Context, organizationID string, s
 		job, err := execution.ParseJob(jobJSON)
 		if err != nil {
 			return fmt.Errorf("accept hybrid result: invalid stored job: %w", err)
+		}
+		if job.SchemaVersion != storedJobSchema || job.OrganizationID != organizationID || job.JobID != submission.Envelope.JobID {
+			return invalidInput(errors.New("accept hybrid result: stored job identity or schema is inconsistent"))
+		}
+		var policyProfile *policyprofile.Profile
+		var policyRegistryDigest string
+		if job.SchemaVersion == execution.PolicyJobSchemaVersion {
+			profile, digest, err := loadSelectedPolicy(ctx, tx, organizationID, job.Policy)
+			if err != nil {
+				return invalidInput(errors.New("accept hybrid result: selected policy is unavailable"))
+			}
+			policyProfile, policyRegistryDigest = &profile, digest
 		}
 		lease, leaseVersion, err := loadLease(ctx, tx, organizationID, submission.LeaseID)
 		if err != nil {
@@ -1726,8 +1770,9 @@ func (s *Store) AcceptHybridResult(ctx context.Context, organizationID string, s
 			return err
 		}
 		decision, err = execution.AcceptHybridResultSubmission(execution.HybridAcceptanceInput{
-			ReceivedAt: receivedAt, JobState: state, Job: job, Lease: lease, Keys: keys,
-			Compatibility: compatibility, ExistingReceipt: receipt,
+			Context: ctx, ReceivedAt: receivedAt, JobState: state, Job: job, Lease: lease, Keys: keys,
+			Compatibility: compatibility, ExistingReceipt: receipt, PolicyProfile: policyProfile,
+			PolicyRegistryDigest: policyRegistryDigest,
 		}, submission)
 		if err != nil {
 			return invalidInput(err)
