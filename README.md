@@ -7,6 +7,8 @@ selection is not hosted activation, and selected-policy history integration rema
 
 Local policy preview: `pqcscan policy-evaluate --profile FILE --report FILE`. See [guide](docs/POLICY_REQUIREMENT_EVALUATION.md) for the two-policy example and explicit local-only limits.
 
+Hosted policy-bound jobs now require a capable worker to sign both the scan report and its selected-policy decision; the control plane independently recomputes the decision before acceptance. This locally qualified path is distinct from the local CLI and is not yet a public dashboard view. See [ADR 0223](docs/adr/0223-signed-hosted-policy-execution.md) and [current status](docs/STATUS.md).
+
 > **Future product name:** ADR 0188 approves **CipherPosture** as the future brand and `cipherposture-platform` as the target repository. The current repository, commands, services, schemas and release identities remain PQCScan until the controlled `PQC-055` compatibility/security migration completes. See [CipherPosture naming migration](docs/CIPHERPOSTURE_NAMING_MIGRATION.md). This planning decision is not a completed rename.
 
 PQC-043C2C includes the directory contract, locally qualified OpenLDAP adapter, candidate administration/test and an evaluation provider-routed LDAP login/session foundation for separate user/private-admin planes (ADRs 0181-0185). ADRs 0190/0191 require exact runtime authority for all external cutovers and expose only candidate-bound availability to the private React UI; transition authority is checked independently. Production sources/listeners remain open and Active Directory remains disabled. See [Directory identity](docs/DIRECTORY_IDENTITY.md).

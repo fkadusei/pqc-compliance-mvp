@@ -4,11 +4,16 @@ import (
 	"time"
 
 	"github.com/example/pqcscan/internal/model"
+	"github.com/example/pqcscan/internal/policyresult"
 )
 
 const (
-	JobSchemaVersion    = "1.0.0"
-	ResultSchemaVersion = "1.0.0"
+	// JobSchemaVersion and ResultSchemaVersion remain the historical 1.0
+	// contract. New governed jobs use the policy-bound versions below.
+	JobSchemaVersion          = "1.0.0"
+	ResultSchemaVersion       = "1.0.0"
+	PolicyJobSchemaVersion    = "1.1.0"
+	PolicyResultSchemaVersion = "1.1.0"
 )
 
 type JobState string
@@ -153,17 +158,18 @@ const (
 // The control plane records receipt time and job state independently rather
 // than trusting a runner-supplied server timestamp.
 type ScanResultEnvelope struct {
-	SchemaVersion  string         `json:"schema_version"`
-	JobID          string         `json:"job_id"`
-	OrganizationID string         `json:"organization_id"`
-	AssetID        string         `json:"asset_id"`
-	Outcome        ResultOutcome  `json:"outcome"`
-	Runner         RunnerIdentity `json:"runner"`
-	StartedAt      time.Time      `json:"started_at"`
-	CompletedAt    time.Time      `json:"completed_at"`
-	Target         TargetIdentity `json:"target"`
-	Ruleset        RulesetRef     `json:"ruleset"`
-	Policy         PolicyRef      `json:"policy"`
-	Evidence       EvidencePolicy `json:"evidence"`
-	Report         model.Report   `json:"report"`
+	SchemaVersion  string               `json:"schema_version"`
+	JobID          string               `json:"job_id"`
+	OrganizationID string               `json:"organization_id"`
+	AssetID        string               `json:"asset_id"`
+	Outcome        ResultOutcome        `json:"outcome"`
+	Runner         RunnerIdentity       `json:"runner"`
+	StartedAt      time.Time            `json:"started_at"`
+	CompletedAt    time.Time            `json:"completed_at"`
+	Target         TargetIdentity       `json:"target"`
+	Ruleset        RulesetRef           `json:"ruleset"`
+	Policy         PolicyRef            `json:"policy"`
+	PolicyDecision *policyresult.Result `json:"policy_decision,omitempty"`
+	Evidence       EvidencePolicy       `json:"evidence"`
+	Report         model.Report         `json:"report"`
 }

@@ -1,5 +1,7 @@
 # High-Level Design
 
+ADR 0223 joins the hosted policy path: a new governed job pins one immutable profile; a capable worker retrieves it under its live lease, verifies its embedded ruleset, scans read-only, evaluates requirements over the final redacted report and hybrid-signs both report and decision. The control plane re-evaluates the signed evidence with the registry profile before atomic acceptance. Historical jobs remain explicitly versioned and cannot be relabelled; new jobs cannot downgrade to reference-only results. This is locally qualified with evaluation identity, not public policy projection or production qualification.
+
 ADR 0222 adds a narrow hosted policy-read path: authenticated runner + current job lease → tenant-scoped PostgreSQL registry → exact, digest-verified policy definition → runner HTTP client. It is locally qualified retrieval, not hosted policy execution. The full profile is confidential worker data, so public dashboard and generic audit paths do not receive it. Signed policy-result submission/acceptance and history projection remain the next boundary.
 
 ADR 0221 retains the complete validated policy definition with local scan results and displays it in offline HTML. The snapshot is checked against executed identity/requirements; source URLs are not fetched. Full policy text is a potentially confidential local data class, not automatically authorized dashboard data.

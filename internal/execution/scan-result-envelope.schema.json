@@ -1,12 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://pqcscan.local/schema/scan-result-envelope-1.0.0.json",
+  "$id": "https://pqcscan.local/schema/scan-result-envelope-1.1.0.json",
   "title": "pqcscan scan result envelope",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema_version", "job_id", "organization_id", "asset_id", "outcome", "runner", "started_at", "completed_at", "target", "ruleset", "policy", "evidence", "report"],
   "properties": {
-    "schema_version": {"const": "1.0.0"},
+    "schema_version": {"enum": ["1.0.0", "1.1.0"]},
     "job_id": {"$ref": "#/$defs/id"},
     "organization_id": {"$ref": "#/$defs/id"},
     "asset_id": {"$ref": "#/$defs/id"},
@@ -17,9 +17,11 @@
     "target": {"$ref": "#/$defs/target_identity"},
     "ruleset": {"$ref": "#/$defs/versioned_ref"},
     "policy": {"$ref": "#/$defs/versioned_ref"},
+    "policy_decision": {"type": "object"},
     "evidence": {"$ref": "#/$defs/evidence"},
     "report": {"type": "object"}
   },
+  "allOf": [{"if": {"properties": {"schema_version": {"const": "1.1.0"}}}, "then": {"required": ["policy_decision"]}, "else": {"not": {"required": ["policy_decision"]}}}],
   "$defs": {
     "id": {"type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"},
     "execution_mode": {"enum": ["managed", "connector", "ci"]},

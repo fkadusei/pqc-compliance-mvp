@@ -12,7 +12,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/example/pqcscan/internal/contentdigest"
 	"github.com/example/pqcscan/internal/model"
+	"github.com/example/pqcscan/internal/policyresult"
 	"github.com/example/pqcscan/internal/report"
 	"github.com/google/jsonschema-go/jsonschema"
 )
@@ -108,6 +110,16 @@ func ValidateResult(envelope ScanResultEnvelope) error {
 	if err := validateAgainstSchema(resultSchemaBytes, envelope); err != nil {
 		return fmt.Errorf("validate scan result envelope: %w", err)
 	}
+	if envelope.SchemaVersion == PolicyResultSchemaVersion {
+		if envelope.PolicyDecision == nil || envelope.Report.SchemaVersion != "1.5.0" {
+			return errors.New("validate scan result envelope: policy decision and corrected report are required")
+		}
+		if _, err := policyresult.Marshal(*envelope.PolicyDecision); err != nil || envelope.PolicyDecision.SchemaVersion != "1.3.0" || envelope.PolicyDecision.Mode != "HOSTED_SCAN" || envelope.PolicyDecision.EvidenceTrust != "LEASE_BOUND_NATIVE_SCAN" || envelope.PolicyDecision.SelectionAuthority != "AUTHENTICATED_JOB_LEASE" {
+			return errors.New("validate scan result envelope: hosted policy decision is invalid")
+		}
+	} else if envelope.SchemaVersion != ResultSchemaVersion || envelope.PolicyDecision != nil {
+		return errors.New("validate scan result envelope: result schema and policy decision disagree")
+	}
 	if envelope.CompletedAt.Before(envelope.StartedAt) {
 		return errors.New("validate scan result envelope: completed_at cannot precede started_at")
 	}
@@ -166,6 +178,25 @@ func ValidateResultForJob(job ScanJob, envelope ScanResultEnvelope) error {
 	}
 	if envelope.Ruleset != job.Ruleset || envelope.Policy != job.Policy || envelope.Evidence != job.Evidence {
 		return errors.New("validate scan result for job: ruleset, policy, or evidence policy does not match job")
+	}
+	if job.SchemaVersion == PolicyJobSchemaVersion {
+		if envelope.SchemaVersion != PolicyResultSchemaVersion || envelope.PolicyDecision == nil {
+			return errors.New("validate scan result for job: policy-bound result is required")
+		}
+		decision := envelope.PolicyDecision
+		if decision.ProfileID != job.Policy.Name || decision.ProfileVersion != job.Policy.Version || decision.RulesetDigest != job.Ruleset.Digest || decision.RulesetVersion != job.Ruleset.Version || !decision.EvidenceGeneratedAt.Equal(envelope.Report.GeneratedAt) || !decision.EvaluatedAt.Equal(envelope.Report.GeneratedAt) || decision.CoverageComplete != (envelope.Report.Coverage.Complete() && len(envelope.Report.Errors) == 0) {
+			return errors.New("validate scan result for job: policy decision identity or chronology does not match")
+		}
+		body, err := json.Marshal(envelope.Report)
+		if err != nil {
+			return errors.New("validate scan result for job: report encoding failed")
+		}
+		digest, err := contentdigest.Compute(body, contentdigest.DefaultAlgorithm)
+		if err != nil || decision.EvidenceDigest != digest {
+			return errors.New("validate scan result for job: policy evidence digest does not match report")
+		}
+	} else if job.SchemaVersion != JobSchemaVersion || envelope.SchemaVersion != ResultSchemaVersion || envelope.PolicyDecision != nil {
+		return errors.New("validate scan result for job: legacy job/result version mismatch")
 	}
 	if envelope.Target.Kind != job.Target.Kind {
 		return errors.New("validate scan result for job: target kind does not match job")

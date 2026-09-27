@@ -80,7 +80,7 @@ func TestLeasedPolicyResponseCannotSubstituteAuthorityOrContent(t *testing.T) {
 	}
 	for _, change := range []func(*LeasedPolicy){
 		func(p *LeasedPolicy) { p.OrganizationID = "other" }, func(p *LeasedPolicy) { p.RunnerID = "other" }, func(p *LeasedPolicy) { p.JobID = "other" }, func(p *LeasedPolicy) { p.LeaseID = "other" }, func(p *LeasedPolicy) { p.LeaseAttempt++ },
-		func(p *LeasedPolicy) { p.ExpiresAt = now }, func(p *LeasedPolicy) { p.ExpiresAt = lease.ExpiresAt.Add(time.Second) }, func(p *LeasedPolicy) { p.ResolvedAt = now.Add(time.Hour) },
+		func(p *LeasedPolicy) { p.ExpiresAt = now }, func(p *LeasedPolicy) { p.ExpiresAt = job.Deadline.Add(time.Second) }, func(p *LeasedPolicy) { p.ResolvedAt = now.Add(time.Hour) },
 		func(p *LeasedPolicy) { p.Profile.Rules[0].Requirement.Minimum = 1 }, func(p *LeasedPolicy) { p.RegistryDigest = "sha3-384:" + strings.Repeat("0", 96) }, func(p *LeasedPolicy) { p.Policy.Digest = registry },
 	} {
 		b, _ := json.Marshal(value)

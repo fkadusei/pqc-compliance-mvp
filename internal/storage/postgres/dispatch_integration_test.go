@@ -758,7 +758,7 @@ func dispatchConfig(assetID, profileID, profileVersion string) dispatch.Config {
 		Policy:     dispatch.PolicySelection{ProfileID: profileID, ProfileVersion: profileVersion},
 		Ruleset:    execution.RulesetRef{Name: "pqcscan-default", Version: "1.0.0", Digest: integrationDigest},
 		Evidence:   execution.EvidencePolicy{Mode: execution.EvidenceMetadataOnly}, ExecutionMode: execution.ExecutionManaged,
-		EngineVersion: "0.23.0", ReportSchemaVersion: "1.4.0", DeadlineSeconds: 900}
+		EngineVersion: "0.23.0", ReportSchemaVersion: "1.5.0", DeadlineSeconds: 900}
 }
 
 func acceptDispatchObservation(t *testing.T, ctx context.Context, store *Store, organizationID, assetID string, observedAt time.Time, eventID, deliveryID, commit string) discovery.DurableAcceptance {

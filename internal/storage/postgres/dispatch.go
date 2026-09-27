@@ -13,6 +13,7 @@ import (
 	"github.com/example/pqcscan/internal/discovery"
 	"github.com/example/pqcscan/internal/dispatch"
 	"github.com/example/pqcscan/internal/execution"
+	"github.com/example/pqcscan/internal/policyeval"
 	"github.com/example/pqcscan/internal/policyprofile"
 )
 
@@ -231,8 +232,12 @@ func (s *Store) DispatchNextScanIntent(ctx context.Context, organizationID strin
 			outcome = rejectedOutcome(organizationID, intent, dispatch.RejectPolicyInactive, &configRecord, "", now)
 			return persistDispatchOutcome(ctx, tx, outcome)
 		}
+		if config.ReportSchemaVersion != "1.5.0" || policyeval.ValidateExecutableProfile(profileRecord.Profile) != nil {
+			outcome = rejectedOutcome(organizationID, intent, dispatch.RejectPolicyIncompatible, &configRecord, "", now)
+			return persistDispatchOutcome(ctx, tx, outcome)
+		}
 		if err := policyprofile.CheckCompatibility(profileRecord.Profile, policyprofile.CompatibilityInput{
-			EngineVersion: config.EngineVersion, JobSchemaVersion: execution.JobSchemaVersion,
+			EngineVersion: config.EngineVersion, JobSchemaVersion: execution.PolicyJobSchemaVersion,
 			ReportSchemaVersion: config.ReportSchemaVersion, RulesetDigest: config.Ruleset.Digest,
 		}); err != nil {
 			outcome = rejectedOutcome(organizationID, intent, dispatch.RejectPolicyIncompatible, &configRecord, "", now)
@@ -275,7 +280,7 @@ func (s *Store) DispatchNextScanIntent(ctx context.Context, organizationID strin
 		if err != nil {
 			return err
 		}
-		job := execution.ScanJob{SchemaVersion: execution.JobSchemaVersion, JobID: jobID, OrganizationID: organizationID,
+		job := execution.ScanJob{SchemaVersion: execution.PolicyJobSchemaVersion, JobID: jobID, OrganizationID: organizationID,
 			RequestedAt: now, RequestedBy: dispatch.SystemActorID, Deadline: now.Add(time.Duration(config.DeadlineSeconds) * time.Second),
 			ExecutionMode: config.ExecutionMode, Asset: asset,
 			Target: execution.Target{Kind: "repository", Repository: &target}, Ruleset: config.Ruleset,

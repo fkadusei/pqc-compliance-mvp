@@ -169,6 +169,9 @@ func ParseResultSubmission(data []byte) (ResultSubmission, error) {
 // state. The caller must persist a new receipt and terminal transition in one
 // transaction guarded by the current job and lease versions.
 func AcceptResultSubmission(input AcceptanceInput, submission ResultSubmission) (AcceptanceDecision, error) {
+	if input.Job.SchemaVersion == PolicyJobSchemaVersion {
+		return AcceptanceDecision{}, errors.New("accept result submission: policy-bound jobs require hybrid policy result acceptance")
+	}
 	if err := validateAcceptanceInput(input); err != nil {
 		return AcceptanceDecision{}, err
 	}

@@ -125,7 +125,7 @@ var currentCatalog = Catalog{SchemaVersion: SchemaVersion, UseCases: []UseCase{
 	{
 		ID: "runner-result-authentication", Purpose: "Lease-bound all-of authentication of native scan results",
 		Owner: "internal/execution and internal/worker", Authority: AuthorityProduct, Selection: SelectionServer,
-		ProfileVersion: "ML-DSA-65+Ed25519-v1", SchemaBinding: "hybrid result submission 1.1.0 and lease signer descriptors",
+		ProfileVersion: "ML-DSA-65+Ed25519-v1", SchemaBinding: "hybrid result submission 1.1.0, result envelopes 1.0.0/1.1.0, and lease signer descriptors",
 		ReplacementBoundary: "versioned execution signature profile plus ResultCustodyKey adapters",
 		MigrationPlan:       "add a new all-of profile and key descriptors, dual-accept under server compatibility, stop new v1 leases, then retire v1 verification after retention bounds",
 		Algorithms: []Algorithm{{ID: "ML-DSA-65+Ed25519-v1", State: StateIssueActive, Standard: "FIPS 204 plus RFC 8032", Role: "current hybrid result profile"},

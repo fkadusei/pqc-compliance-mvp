@@ -888,7 +888,7 @@ func integrationPolicyProfile(organizationID string, now time.Time) policyprofil
 		EffectiveAt:   now,
 		ExpiresAt:     &expires,
 		Source:        policyprofile.Source{Title: "Integration Standard", URI: "urn:pqcscan:integration:policy", PublishedAt: now.Add(-time.Hour)},
-		Compatibility: policyprofile.Compatibility{EngineVersions: []string{"0.23.0"}, JobSchemaVersions: []string{execution.JobSchemaVersion}, ReportSchemaVersions: []string{"1.4.0"}, RulesetDigests: []string{integrationDigest}},
+		Compatibility: policyprofile.Compatibility{EngineVersions: []string{"0.23.0"}, JobSchemaVersions: []string{execution.JobSchemaVersion, execution.PolicyJobSchemaVersion}, ReportSchemaVersions: []string{"1.4.0", "1.5.0"}, RulesetDigests: []string{integrationDigest}},
 		Rules: []policyprofile.Rule{{
 			ID: "rsa-minimum", Title: "RSA minimum strength", Reference: "INTEGRATION-1",
 			Selector:    policyprofile.Selector{CryptoRules: []string{"rsa"}, Operations: []model.CryptoOperation{model.OperationSigning}},

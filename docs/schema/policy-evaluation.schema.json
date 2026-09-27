@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://pqcscan.local/schema/policy-evaluation-1.2.0.json",
+  "$id": "https://pqcscan.local/schema/policy-evaluation-1.3.0.json",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -22,7 +22,7 @@
   ],
   "properties": {
     "ruleset_digest": {
-      "$ref": "#/$defs/digest"
+      "$ref": "#/$defs/ruleset_digest"
     },
     "ruleset_version": {
       "type": "string",
@@ -30,7 +30,7 @@
       "maxLength": 64
     },
     "selection_authority": {
-      "const": "EXPLICIT_LOCAL_OPERATOR_DIGEST"
+      "enum": ["EXPLICIT_LOCAL_OPERATOR_DIGEST", "AUTHENTICATED_JOB_LEASE"]
     },
     "scope": {
       "type": "string",
@@ -41,7 +41,8 @@
       "enum": [
         "1.0.0",
         "1.1.0",
-        "1.2.0"
+        "1.2.0",
+        "1.3.0"
       ]
     },
     "evaluator_version": {
@@ -50,13 +51,15 @@
     "mode": {
       "enum": [
         "LOCAL_PREVIEW",
-        "LOCAL_SCAN"
+        "LOCAL_SCAN",
+        "HOSTED_SCAN"
       ]
     },
     "evidence_trust": {
       "enum": [
         "LOCAL_REPORT_NOT_SIGNATURE_VERIFIED",
-        "LOCAL_SCANNER_OBSERVATION"
+        "LOCAL_SCANNER_OBSERVATION",
+        "LEASE_BOUND_NATIVE_SCAN"
       ]
     },
     "profile_id": {
@@ -70,7 +73,7 @@
       "maxLength": 64
     },
     "profile_digest": {
-      "$ref": "#/$defs/digest"
+      "$ref": "#/$defs/profile_digest"
     },
     "evidence_digest": {
       "$ref": "#/$defs/digest"
@@ -218,7 +221,8 @@
           "schema_version": {
             "enum": [
               "1.1.0",
-              "1.2.0"
+              "1.2.0",
+              "1.3.0"
             ]
           }
         }
@@ -229,14 +233,7 @@
           "ruleset_version",
           "selection_authority"
         ],
-        "properties": {
-          "mode": {
-            "const": "LOCAL_SCAN"
-          },
-          "evidence_trust": {
-            "const": "LOCAL_SCANNER_OBSERVATION"
-          }
-        }
+        "properties": {}
       },
       "else": {
         "properties": {
@@ -288,6 +285,14 @@
           ]
         }
       }
+    },
+    {
+      "if": {"properties": {"schema_version": {"enum": ["1.1.0", "1.2.0"]}}},
+      "then": {"properties": {"mode": {"const": "LOCAL_SCAN"}, "evidence_trust": {"const": "LOCAL_SCANNER_OBSERVATION"}, "selection_authority": {"const": "EXPLICIT_LOCAL_OPERATOR_DIGEST"}}}
+    },
+    {
+      "if": {"properties": {"schema_version": {"const": "1.3.0"}}},
+      "then": {"properties": {"mode": {"const": "HOSTED_SCAN"}, "evidence_trust": {"const": "LEASE_BOUND_NATIVE_SCAN"}, "selection_authority": {"const": "AUTHENTICATED_JOB_LEASE"}}, "not": {"required": ["evaluated_policy"]}}
     }
   ],
   "$defs": {
@@ -295,6 +300,8 @@
       "type": "string",
       "pattern": "^sha3-384:[0-9a-f]{96}$"
     },
+    "profile_digest": {"type": "string", "oneOf": [{"pattern": "^sha256:[0-9a-f]{64}$"}, {"pattern": "^sha384:[0-9a-f]{96}$"}, {"pattern": "^sha3-384:[0-9a-f]{96}$"}, {"pattern": "^sha3-512:[0-9a-f]{128}$"}]},
+    "ruleset_digest": {"type": "string", "oneOf": [{"pattern": "^sha3-384:[0-9a-f]{96}$"}, {"pattern": "^sha256:[0-9a-f]{64}$"}]},
     "count": {
       "type": "integer",
       "minimum": 0,

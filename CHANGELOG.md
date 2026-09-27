@@ -1,5 +1,7 @@
 # Changelog
 
+- PQC-026A2 / ADR 0223: new governed jobs require exact hosted policy evaluation, a bounded versioned decision inside the hybrid-signed result, and control-plane recomputation before atomic acceptance. Capability-gated leasing prevents legacy runners taking new work; historical results remain versioned. No public dashboard projection, profile activation, positive quantum approval or production qualification is claimed.
+
 - Pre-PR validation: align the five-repository acceptance oracle with the conservative quantum assessment (mixed RSA/ECC plus PQC is RED, not YELLOW) and current Python Tree-sitter v3 provenance; add a positive known-RSA-risk check. No scanner behavior changed in this correction.
 
 - PQC-026A2 / ADR 0222: add a runner-only lease-bound profile read through PostgreSQL, control-plane API and strict worker client. Verify both job SHA-256 and registry SHA3-384 digests, current signer/lease authority and bounded disclosure audit. Worker policy evaluation and signed result acceptance are not yet wired.
