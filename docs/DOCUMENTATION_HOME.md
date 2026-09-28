@@ -6,7 +6,7 @@ Scanner capability reference: [Support matrix](SCANNER_SUPPORT_MATRIX.md), also 
 
 Positive quantum evidence review: [Local scoped evidence guide](QUANTUM_POSITIVE_EVIDENCE.md) and [ADR 0225](adr/0225-scoped-positive-quantum-evidence-preview.md). The command distinguishes one negotiated hybrid TLS exchange from whole-asset approval; it does not grant GREEN, authenticate saved reports or complete signed hosted positive evidence.
 
-Policy planning: [Cryptographic policy design](CRYPTOGRAPHIC_POLICY_DESIGN.md) and [ADR 0206](adr/0206-scanner-first-evidence-and-policy-boundaries.md) distinguish implemented registration/built-in evaluation from planned custom evaluation, authoring, governance and distribution. These documents and the scanner coverage plan are the shared design references; conversation backups are not authoritative.
+Policy planning: [Cryptographic policy design](CRYPTOGRAPHIC_POLICY_DESIGN.md) and [ADR 0206](adr/0206-scanner-first-evidence-and-policy-boundaries.md) distinguish built-in posture, local previews and one locally qualified hosted exact-profile evaluation from still-planned authoring, activation, composition, exceptions and distribution. These documents and the scanner coverage plan are the shared design references; conversation backups are not authoritative.
 
 Current development priority: [Scanner and asset coverage plan](SCANNER_COVERAGE_PLAN.md). Scanner support/accuracy measurements and an actual-scan demonstration come next; B4E is paused. Proposed languages, mainframes and additional asset collectors are explicitly distinguished from implemented coverage.
 
