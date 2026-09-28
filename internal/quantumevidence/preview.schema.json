@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pqcscan.local/schema/quantum-evidence-preview-1.0.0.json",
+  "title": "Local scoped quantum evidence review",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "evaluator_version", "mode", "evidence_trust", "report_schema_version", "report_generated_at", "asset_type", "reported_pqc_status", "whole_asset_approval", "coverage", "source_only_pqc_candidates", "obligations"],
+  "properties": {
+    "schema_version": {"const": "1.0.0"},
+    "evaluator_version": {"const": "quantum-positive-evidence-v1"},
+    "mode": {"const": "LOCAL_REPORT_PREVIEW"},
+    "evidence_trust": {"const": "LOCAL_REPORT_NOT_SIGNATURE_VERIFIED"},
+    "report_schema_version": {"const": "1.5.0"},
+    "report_generated_at": {"type": "string", "format": "date-time"},
+    "asset_type": {"enum": ["repository", "tls-endpoint"]},
+    "reported_pqc_status": {"enum": ["RED", "GRAY"]},
+    "whole_asset_approval": {"const": "NOT_GRANTED"},
+    "coverage": {"type": "object", "additionalProperties": false, "required": ["collector_complete", "semantic_completeness"], "properties": {"collector_complete": {"type": "boolean"}, "semantic_completeness": {"const": false}}},
+    "source_only_pqc_candidates": {"type": "integer", "minimum": 0, "maximum": 10000},
+    "obligations": {"type": "array", "minItems": 2, "maxItems": 2, "prefixItems": [{"$ref": "#/$defs/key_establishment"}, {"$ref": "#/$defs/authentication"}], "items": false}
+  },
+  "$defs": {
+    "finding_id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"},
+    "key_establishment": {
+      "type": "object", "additionalProperties": false, "required": ["id", "state", "reason"],
+      "properties": {
+        "id": {"const": "key-establishment"},
+        "state": {"enum": ["OBSERVED_SCOPED", "KNOWN_CLASSICAL_DEPENDENCY", "UNKNOWN"]},
+        "reason": {"enum": ["HYBRID_GROUP_NEGOTIATED_IN_ONE_TLS_HANDSHAKE", "QUANTUM_VULNERABLE_GROUP_OBSERVED", "NO_QUALIFIED_HANDSHAKE_EVIDENCE", "REPOSITORY_SOURCE_NOT_RUNTIME_PROOF", "COLLECTION_INCOMPLETE", "HANDSHAKE_EVIDENCE_MISSING_OR_CONFLICTING"]},
+        "finding_id": {"$ref": "#/$defs/finding_id"},
+        "algorithm": {"enum": ["X25519MLKEM768", "SecP256r1MLKEM768", "SecP384r1MLKEM1024"]}
+      },
+      "allOf": [
+        {"if": {"properties": {"state": {"const": "OBSERVED_SCOPED"}}}, "then": {"required": ["finding_id", "algorithm"], "properties": {"reason": {"const": "HYBRID_GROUP_NEGOTIATED_IN_ONE_TLS_HANDSHAKE"}}}},
+        {"if": {"properties": {"state": {"const": "KNOWN_CLASSICAL_DEPENDENCY"}}}, "then": {"required": ["finding_id"], "not": {"required": ["algorithm"]}, "properties": {"reason": {"const": "QUANTUM_VULNERABLE_GROUP_OBSERVED"}}}}
+      ]
+    },
+    "authentication": {
+      "type": "object", "additionalProperties": false, "required": ["id", "state", "reason"],
+      "properties": {
+        "id": {"const": "authentication"},
+        "state": {"enum": ["KNOWN_CLASSICAL_DEPENDENCY", "NOT_EVALUATED"]},
+        "reason": {"enum": ["QUANTUM_VULNERABLE_CERTIFICATE_OBSERVED", "POSITIVE_CERTIFICATE_REQUIREMENTS_DEFERRED"]},
+        "finding_id": {"$ref": "#/$defs/finding_id"}
+      }
+    }
+  }
+}

@@ -56,6 +56,9 @@ func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 	if args[0] == "policy-digest" {
 		return runPolicyDigest(args[1:], out, errOut)
 	}
+	if args[0] == "quantum-evidence" {
+		return runQuantumEvidence(ctx, args[1:], out, errOut)
+	}
 	if args[0] == "history" {
 		return runHistory(ctx, args[1:], out, errOut)
 	}
@@ -475,6 +478,7 @@ func usage(w io.Writer) {
 	fmt.Fprintln(w, "Pinned repository policy: pqcscan scan --policy-profile FILE --policy-digest DIGEST --output NEW_DIR <path>")
 	fmt.Fprintln(w, "Inspect a policy digest (not approval): pqcscan policy-digest --profile FILE")
 	fmt.Fprintln(w, "Local policy preview: pqcscan policy-evaluate --profile FILE --report FILE [--at RFC3339]")
+	fmt.Fprintln(w, "Local quantum-evidence review (not readiness approval): pqcscan quantum-evidence --report FILE")
 	fmt.Fprintln(w, "Capability reference: pqcscan capabilities [--format markdown|json]")
-	fmt.Fprintln(w, "pqcscan - deterministic post-quantum readiness inventory\n\nUsage:\n  pqcscan scan [--output DIR] [--overwrite] [--database FILE] [asset options] <path>\n  pqcscan tls --endpoint host:port --allow-host host --platform PLATFORM --owner-name NAME --owner-email EMAIL [--database FILE] [--overwrite] [options]\n  pqcscan history list --database FILE [--asset-id ID] [--limit N]\n  pqcscan history show --database FILE --scan-id ID\n  pqcscan history compare --database FILE --baseline SCAN_ID --current SCAN_ID\n  pqcscan history prune --database FILE [--keep N] [--older-than DURATION]\n  pqcscan version")
+	fmt.Fprintln(w, "pqcscan - deterministic post-quantum readiness inventory\n\nUsage:\n  pqcscan scan [--output DIR] [--overwrite] [--database FILE] [asset options] <path>\n  pqcscan tls --endpoint host:port --allow-host host --platform PLATFORM --owner-name NAME --owner-email EMAIL [--database FILE] [--overwrite] [options]\n  pqcscan quantum-evidence --report FILE\n  pqcscan history list --database FILE [--asset-id ID] [--limit N]\n  pqcscan history show --database FILE --scan-id ID\n  pqcscan history compare --database FILE --baseline SCAN_ID --current SCAN_ID\n  pqcscan history prune --database FILE [--keep N] [--older-than DURATION]\n  pqcscan version")
 }
