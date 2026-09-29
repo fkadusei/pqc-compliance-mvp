@@ -172,7 +172,7 @@ func TestNPMLockPackageAndParserBudgets(t *testing.T) {
 		}
 	}
 	budget := 1
-	if consumeLockJSON(t.Context(), json.NewDecoder(strings.NewReader(`{"a":1}`)), 0, &budget) == nil {
+	if consumeUniqueJSON(t.Context(), json.NewDecoder(strings.NewReader(`{"a":1}`)), 0, &budget) == nil {
 		t.Fatal("parser budget ignored")
 	}
 }

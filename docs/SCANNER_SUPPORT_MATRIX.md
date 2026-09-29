@@ -2,7 +2,7 @@
 
 Generated from `internal/supportmatrix/matrix.json`; do not edit this view independently.
 
-Schema: 1.0.0. Matrix: 1.6.0. CryptoDB: 1.7.0. Quality: **unmeasured**.
+Schema: 1.0.0. Matrix: 1.7.0. CryptoDB: 1.7.0. Quality: **unmeasured**.
 
 Repository detection capabilities; not installed-build attestation or production ecosystem qualification.
 
@@ -386,7 +386,7 @@ Existing test references (not accuracy measurements):
 - Status: **declaration-only**; quality: **unmeasured**
 - Extensions: See API families; no standalone extension mapping
 - Library/API release range: Not qualified against a library release range; syntactic patterns only.
-- Parser: Bounded format-specific direct-dependency parsers
+- Parser: Bounded format-specific direct-dependency parsers; npm-package-json-v2 uses duplicate-aware exact-key JSON
 - Fallback: Malformed structured manifests report errors; no dependency resolution
 - API families: go.mod; package.json; requirements*.txt; pyproject.toml; pom.xml; build.gradle/build.gradle.kts; *.csproj; Cargo.toml
 - Operations: Inventory declaration, not executable algorithm use
@@ -394,7 +394,8 @@ Existing test references (not accuracy measurements):
 
 Limitations:
 
-- No lockfile/transitive resolution or installed-version proof; simple TOML/Gradle handling is bounded.
+- package.json direct dependency sections now use bounded duplicate-aware exact-key JSON and conservative registry-reference projection; casefold aliases, overlapping recognized scopes and opaque references fail coverage.
+- No manifest/lock reconciliation, transitive resolution or installed-version proof; simple TOML/Gradle handling is bounded.
 - Cargo/Gradle-Kotlin manifest support does not establish Rust/Kotlin source semantics.
 
 Implementation:
@@ -405,6 +406,7 @@ Implementation:
 Existing test references (not accuracy measurements):
 
 - [internal/scanner/manifest/manifest_test.go](../internal/scanner/manifest/manifest_test.go): `TestScannerInventoriesRecognizedCryptoDependencies`
+- [internal/scanner/manifest/package_json_test.go](../internal/scanner/manifest/package_json_test.go): `TestPackageJSONRejectsAmbiguityWithoutPartialRecords`
 
 ## Planned source-language adapters
 

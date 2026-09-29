@@ -17,6 +17,7 @@ const maxLockCryptoRecords = 1024
 const maxLockJSONValuesAndKeys = 200000
 
 var errNPMLock = errors.New("package-lock.json is malformed, ambiguous, unsupported or exceeds the supported inventory limits")
+var errJSONStructure = errors.New("structured JSON is malformed, ambiguous or exceeds limits")
 var lockNamePart = regexp.MustCompile(`^[A-Za-z0-9_~][A-Za-z0-9._~-]*$`)
 var lockVersion = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$`)
 
@@ -36,7 +37,7 @@ func parseNPMLock(ctx context.Context, reader io.Reader) ([]dependency, error) {
 	decoder := json.NewDecoder(bytes.NewReader(body))
 	decoder.UseNumber()
 	budget := maxLockJSONValuesAndKeys
-	if err := consumeLockJSON(ctx, decoder, 0, &budget); err != nil {
+	if err := consumeUniqueJSON(ctx, decoder, 0, &budget); err != nil {
 		return nil, errNPMLock
 	}
 	if _, err := decoder.Token(); err != io.EOF {
@@ -184,14 +185,17 @@ func lockPackageName(p string) (string, bool) {
 	return name, name != ""
 }
 
-func consumeLockJSON(ctx context.Context, d *json.Decoder, depth int, budget *int) error {
+// consumeUniqueJSON enforces an exact-key, bounded JSON tree before Go's
+// case-insensitive struct decoding or duplicate-key last-write behavior can
+// discard conflicting source claims.
+func consumeUniqueJSON(ctx context.Context, d *json.Decoder, depth int, budget *int) error {
 	if ctx.Err() != nil || depth > 64 || *budget <= 0 {
-		return errNPMLock
+		return errJSONStructure
 	}
 	*budget--
 	token, err := d.Token()
 	if err != nil {
-		return errNPMLock
+		return errJSONStructure
 	}
 	delim, ok := token.(json.Delim)
 	if !ok {
@@ -202,38 +206,38 @@ func consumeLockJSON(ctx context.Context, d *json.Decoder, depth int, budget *in
 		seen := map[string]bool{}
 		for d.More() {
 			if *budget <= 0 {
-				return errNPMLock
+				return errJSONStructure
 			}
 			*budget--
 			key, err := d.Token()
 			if err != nil {
-				return errNPMLock
+				return errJSONStructure
 			}
 			name, ok := key.(string)
 			if !ok || seen[name] {
-				return errNPMLock
+				return errJSONStructure
 			}
 			seen[name] = true
-			if consumeLockJSON(ctx, d, depth+1, budget) != nil {
-				return errNPMLock
+			if consumeUniqueJSON(ctx, d, depth+1, budget) != nil {
+				return errJSONStructure
 			}
 		}
 		end, err := d.Token()
 		if err != nil || end != json.Delim('}') {
-			return errNPMLock
+			return errJSONStructure
 		}
 	case '[':
 		for d.More() {
-			if consumeLockJSON(ctx, d, depth+1, budget) != nil {
-				return errNPMLock
+			if consumeUniqueJSON(ctx, d, depth+1, budget) != nil {
+				return errJSONStructure
 			}
 		}
 		end, err := d.Token()
 		if err != nil || end != json.Delim(']') {
-			return errNPMLock
+			return errJSONStructure
 		}
 	default:
-		return errNPMLock
+		return errJSONStructure
 	}
 	return nil
 }

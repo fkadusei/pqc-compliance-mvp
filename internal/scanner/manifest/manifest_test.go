@@ -25,6 +25,8 @@ func TestManifestReadLimitFailsClosed(t *testing.T) {
 func FuzzManifestParsers(f *testing.F) {
 	names := []string{"package.json", "go.mod", "requirements.txt", "pyproject.toml", "pom.xml", "service.csproj", "Cargo.toml", "build.gradle"}
 	f.Add(uint8(0), []byte(`{"dependencies":{"jose":"1"}}`))
+	f.Add(uint8(0), []byte(`{"dependencies":{"jose":"6.0.0","jose":"5.0.0"}}`))
+	f.Add(uint8(0), []byte(`{"Dependencies":{"jose":"https://user:CANARY@example.invalid/pkg"}}`))
 	f.Add(uint8(2), []byte("cryptography==45\n"))
 	f.Fuzz(func(t *testing.T, selector uint8, data []byte) {
 		if len(data) > int(maxManifestBytes) {

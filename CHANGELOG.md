@@ -1,5 +1,7 @@
 # Changelog
 
+- PQC-052D2A / ADR 0226: replace permissive package.json struct decoding with bounded exact-key duplicate-aware projection. Recognized direct crypto declarations close on case/scope/type/opaque-reference ambiguity with fixed error and failed coverage. D1 lock inventory remains separate; matrix 1.7.0, direct parser tests and unchanged native/non-cgo measurement baselines record the bounded support. Reconciliation is D2B, not inferred here.
+
 - PQC-026A2 / ADR 0225: add a strict local `quantum-evidence --report` review with exact scoped negotiated hybrid-TLS evidence, source-only candidate counts, separate authentication and coverage limits, and fixed no-approval semantics. Real net.Pipe TLS and repository-scanner tests pass; report/signed-result/database/dashboard posture is unchanged. No whole-asset GREEN or production qualification is claimed.
 
 - PQC-026A2 / ADR 0224: expose bounded, accepted organization-policy decision metadata on authorized asset detail/history/comparison reads; distinguish evaluated, legacy native and external imports without copying confidential policy text or making scoped PASS into PQC GREEN. Bump versioned dashboard contracts and render the separate result in the browser. Local qualification only.
