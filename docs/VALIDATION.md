@@ -1,5 +1,15 @@
 # Validation Record
 
+## PQC-052D2C1 receive-only npm signed-report contract — 2026-09-29
+
+Change class: versioned shared report schema/model and policy-bound hybrid-signed result acceptance. Normal engine and worker emission remain 1.5; no PostgreSQL migration, dashboard/API projection, producer, frontend component or deployment setting changed. ADR 0228 records the receiver-first compatibility and target-controlled-evidence limits.
+
+Focused tests passed for report-1.6 accept/legacy-version denial, CBOM direct/recorded/count corroboration, scoped reason/state/slot/name/secret-marker rejection and generic error output. A real hybrid ML-DSA-65 plus Ed25519 test signs a policy-bound 1.6 envelope, parses its wire form, accepts it only with explicit receiver/profile compatibility, rejects old receiver and result downgrade, rejects post-sign changes and rejects a re-signed changed report with a stale policy decision. The test retains RED built-in posture despite a matching npm record. Race-enabled report/execution/policy/model suites passed.
+
+Passed: complete `make test-local` (all Go packages plus frontend type/unit/boundary/build/Storybook and zero production npm audit vulnerabilities); `make postgres-test` against the healthy disposable PostgreSQL 17 service, including the existing hosted signed-policy acceptance lifecycle; native and non-cgo `make test-scanner-quality`; Windows AMD64/ARM64 `make test-platform-builds`; `make test-governance`; `go vet ./...`; `go mod tidy -diff`; `make build`; and `git diff --check`. The first PostgreSQL attempt was blocked by sandbox loopback policy, not a test failure; the approved rerun passed. The build exited successfully and the CLI ran, though Go emitted the existing module-stat-cache permission warning. The pinned frontend install still reports one separately tracked moderate development-only advisory; the production-dependency audit is zero.
+
+No runner emits report 1.6, no real scan/PostgreSQL acceptance of 1.6 and no authorized dashboard/browser projection were exercised. Existing database integration verifies unchanged acceptance behavior, not the new 1.6 persistence path. C2 must supply an exact job/lease capability and synthetic end-to-end persistence evidence before any normal hosted emission. Neither this test nor a signed root-record match establishes installed-package, algorithm-use, whole-asset GREEN or production qualification.
+
 ## PQC-052D2B local npm request/record preview — 2026-09-29
 
 ADR 0227 and schema 1.0 add a separate, unverified local comparison command. Focused parser/CLI tests cover exact root/top-level matching, root identity/request/scope and top-slot conflicts, absent records, non-exact ranges, workspaces, nested-only copies, case-confusable and duplicate metadata, links, private-key markers, symlink/path denial, strict output schema, canary omission and cancellation. A five-second `FuzzNPMReconciliation` run completed 38,376 executions without a reported failure. Race-enabled manifest/app tests passed.

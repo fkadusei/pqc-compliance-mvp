@@ -109,7 +109,7 @@ func evaluate(ctx context.Context, req Request, jobContext, rulesetDigest string
 		return Result{}, err
 	}
 	p, r := req.Profile, req.Report
-	if req.At.IsZero() || req.At.Location() != time.UTC || req.At.Before(r.GeneratedAt) || r.SchemaVersion != "1.5.0" || len(p.Rules) > 100 || len(r.Findings) > 10000 {
+	if req.At.IsZero() || req.At.Location() != time.UTC || req.At.Before(r.GeneratedAt) || (r.SchemaVersion != "1.5.0" && (jobContext != "1.1.0" || r.SchemaVersion != "1.6.0")) || len(p.Rules) > 100 || len(r.Findings) > 10000 {
 		return Result{}, ErrInvalid
 	}
 	if err := ValidateExecutableProfile(p); err != nil {

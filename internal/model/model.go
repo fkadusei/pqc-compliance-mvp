@@ -172,22 +172,23 @@ type ScanError struct {
 }
 
 type Report struct {
-	Assessment    *Assessment       `json:"assessment,omitempty"`
-	SchemaVersion string            `json:"schema_version"`
-	ToolVersion   string            `json:"tool_version"`
-	GeneratedAt   time.Time         `json:"generated_at"`
-	Target        string            `json:"target"`
-	Asset         Asset             `json:"asset"`
-	Status        Status            `json:"readiness_status"`
-	Classical     *ClassicalPosture `json:"classical_posture,omitempty"`
-	Standards     *StandardsPosture `json:"standards_compliance,omitempty"`
-	Conclusion    string            `json:"conclusion,omitempty"`
-	Summary       map[Status]int    `json:"summary"`
-	Findings      []Finding         `json:"findings"`
-	CBOM          []Component       `json:"cbom"`
-	Coverage      Coverage          `json:"coverage"`
-	Suppressions  []Suppression     `json:"suppressions,omitempty"`
-	Errors        []ScanError       `json:"errors,omitempty"`
+	Assessment        *Assessment                `json:"assessment,omitempty"`
+	NPMReconciliation *NPMReconciliationEvidence `json:"npm_reconciliation,omitempty"`
+	SchemaVersion     string                     `json:"schema_version"`
+	ToolVersion       string                     `json:"tool_version"`
+	GeneratedAt       time.Time                  `json:"generated_at"`
+	Target            string                     `json:"target"`
+	Asset             Asset                      `json:"asset"`
+	Status            Status                     `json:"readiness_status"`
+	Classical         *ClassicalPosture          `json:"classical_posture,omitempty"`
+	Standards         *StandardsPosture          `json:"standards_compliance,omitempty"`
+	Conclusion        string                     `json:"conclusion,omitempty"`
+	Summary           map[Status]int             `json:"summary"`
+	Findings          []Finding                  `json:"findings"`
+	CBOM              []Component                `json:"cbom"`
+	Coverage          Coverage                   `json:"coverage"`
+	Suppressions      []Suppression              `json:"suppressions,omitempty"`
+	Errors            []ScanError                `json:"errors,omitempty"`
 }
 
 // Assessment identifies the built-in evaluator actually executed. Historical
