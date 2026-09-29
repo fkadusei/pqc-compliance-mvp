@@ -1,5 +1,18 @@
 # Local scanner checks and npm lockfile evidence
 
+## D2B exact request/record preview
+
+From the project root, build the CLI and compare the paired synthetic files without installing or running their contents:
+
+```bash
+make build
+./bin/pqcscan npm-reconcile --manifest testdata/repositories/npm-lockfile-evidence/package.json --lock testdata/repositories/npm-lockfile-evidence/package-lock.json
+```
+
+Expected: `LOCAL_PAIR_PREVIEW`, `UNVERIFIED_LOCAL_FILES`, and `jose` with `UNKNOWN` / `REQUEST_RANGE_NOT_EVALUATED`. The safe top-level recorded version is `6.0.0`, and one distinct nested version is counted. `^6.0.0` is not an exact pinned request, so even this apparently compatible record is not promoted to a match. An exact pin matching both the lockfile root request and top-level slot can yield `MATCHED_ROOT_RECORD`; contradictions yield `CONFLICT`; absent or unsupported evidence stays `UNKNOWN`. These are comparison states, **not** PQC/classical posture colors or installed-state proof. The normal scan report and dashboard do not yet include this preview. See [ADR 0227](adr/0227-local-npm-request-lock-reconciliation.md).
+
+Dedicated check: `go test ./internal/scanner/manifest ./internal/app -run NPMReconcile`. The command reads bounded local regular files only and writes JSON to standard output. Do not supply private keys or sensitive manifests; no private key should be ingested.
+
 ## D2A direct-manifest hardening
 
 `package.json` now uses the same bounded duplicate-aware JSON discipline as the D1 lockfile parser. Only exact dependency-section keys provide recognized crypto-library declarations. Duplicate/case-confusing keys, wrong types, overlapping recognized scopes and unsafe opaque requested versions fail that manifest with explicit failed coverage; no partial direct records are emitted. This is safer input projection, **not** requested/locked reconciliation. The separate CBOM direct and lock records still do not prove installed state or algorithm use. See [ADR 0226](adr/0226-strict-npm-direct-manifest-projection.md).
@@ -40,6 +53,6 @@ For privacy, recognized direct-manifest dependencies using opaque URL/path/alias
 - Download URLs, integrity strings and script fields are omitted; nothing is fetched or executed.
 - Unsupported/ambiguous files fail manifest coverage. A workspace/link or old lockfile format can therefore yield incomplete coverage; that is a collector limitation, not proof of a vulnerable application.
 
-The source file path is retained, but individual installation slots are not. The parser does not reconcile package.json requests with recorded versions, verify download integrity/origin or build dependency relationships. These remain D2B+ work. Full limits and decisions are in [ADR 0216](adr/0216-npm-lockfile-recorded-evidence.md) and [ADR 0226](adr/0226-strict-npm-direct-manifest-projection.md).
+The ordinary scanner retains the source file path but not individual installation slots. It still does not reconcile package.json requests in the CBOM or verify download integrity/origin or build dependency relationships. D2B's separate local preview preserves the needed root/top-level provenance without altering reports; signed integration and broader graph semantics remain D2C+ work. Full limits and decisions are in [ADR 0216](adr/0216-npm-lockfile-recorded-evidence.md), [ADR 0226](adr/0226-strict-npm-direct-manifest-projection.md) and [ADR 0227](adr/0227-local-npm-request-lock-reconciliation.md).
 
 Dedicated tests: `go test ./internal/scanner/manifest`. The general 39-case quality corpus is unchanged; its new npm-lock profile remains `not-exercised` there rather than claiming an accuracy measurement from separate parser tests.
