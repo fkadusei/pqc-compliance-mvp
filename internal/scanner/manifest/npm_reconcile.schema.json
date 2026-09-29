@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pqcscan.local/schema/npm-reconciliation-1.0.0.json",
+  "title": "Local exact npm request and recorded-root comparison",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "mode", "evidence_trust", "manifest_source", "lock_source", "claims"],
+  "properties": {
+    "schema_version": {"const": "1.0.0"},
+    "mode": {"const": "LOCAL_PAIR_PREVIEW"},
+    "evidence_trust": {"const": "UNVERIFIED_LOCAL_FILES"},
+    "manifest_source": {"const": "package.json"},
+    "lock_source": {"const": "package-lock.json"},
+    "claims": {"type": "array", "maxItems": 1024, "items": {"$ref": "#/$defs/claim"}}
+  },
+  "$defs": {
+    "version": {"type": "string", "maxLength": 128, "pattern": "^[A-Za-z0-9*^~<>=|.+\\- ]*$"},
+    "name": {"type": "string", "minLength": 1, "maxLength": 214, "pattern": "^(?:[a-z0-9_~][a-z0-9._~-]*|@[a-z0-9_~][a-z0-9._~-]*/[a-z0-9_~][a-z0-9._~-]*)$"},
+    "claim": {
+      "type": "object", "additionalProperties": false,
+      "required": ["name", "scope", "requested_version", "additional_recorded_versions", "state", "reason"],
+      "properties": {
+        "name": {"$ref": "#/$defs/name"},
+        "scope": {"enum": ["runtime", "development", "optional"]},
+        "requested_version": {"$ref": "#/$defs/version"},
+        "root_requested_version": {"$ref": "#/$defs/version"},
+        "top_level_recorded_version": {"type": "string", "minLength": 1, "maxLength": 128, "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?(\\+[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?$"},
+        "top_level_slot": {"type": "string", "minLength": 14, "maxLength": 227, "pattern": "^node_modules/(?:[a-z0-9_~][a-z0-9._~-]*|@[a-z0-9_~][a-z0-9._~-]*/[a-z0-9_~][a-z0-9._~-]*)$"},
+        "additional_recorded_versions": {"type": "integer", "minimum": 0, "maximum": 10000},
+        "state": {"enum": ["MATCHED_ROOT_RECORD", "CONFLICT", "UNKNOWN"]},
+        "reason": {"enum": ["EXACT_ROOT_AND_TOP_LEVEL_RECORD_MATCH", "ROOT_RECORD_MISSING", "ROOT_IDENTITY_MISSING", "ROOT_IDENTITY_MISMATCH", "ROOT_REQUEST_MISSING", "ROOT_SCOPE_MISMATCH", "ROOT_REQUEST_MISMATCH", "REQUEST_RANGE_NOT_EVALUATED", "TOP_LEVEL_SLOT_MISSING", "TOP_LEVEL_VERSION_MISMATCH", "WORKSPACE_LAYOUT_UNSUPPORTED"]}
+      },
+      "allOf": [
+        {"if": {"properties": {"state": {"const": "MATCHED_ROOT_RECORD"}}}, "then": {"required": ["root_requested_version", "top_level_recorded_version", "top_level_slot"], "properties": {"reason": {"const": "EXACT_ROOT_AND_TOP_LEVEL_RECORD_MATCH"}}}},
+        {"if": {"properties": {"state": {"const": "CONFLICT"}}}, "then": {"properties": {"reason": {"enum": ["ROOT_IDENTITY_MISMATCH", "ROOT_SCOPE_MISMATCH", "ROOT_REQUEST_MISMATCH", "TOP_LEVEL_VERSION_MISMATCH"]}}}},
+        {"if": {"properties": {"state": {"const": "UNKNOWN"}}}, "then": {"properties": {"reason": {"enum": ["ROOT_RECORD_MISSING", "ROOT_IDENTITY_MISSING", "ROOT_REQUEST_MISSING", "REQUEST_RANGE_NOT_EVALUATED", "TOP_LEVEL_SLOT_MISSING", "WORKSPACE_LAYOUT_UNSUPPORTED"]}}}}
+      ]
+    }
+  }
+}

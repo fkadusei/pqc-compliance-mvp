@@ -1,5 +1,13 @@
 # Validation Record
 
+## PQC-052D2B local npm request/record preview — 2026-09-29
+
+ADR 0227 and schema 1.0 add a separate, unverified local comparison command. Focused parser/CLI tests cover exact root/top-level matching, root identity/request/scope and top-slot conflicts, absent records, non-exact ranges, workspaces, nested-only copies, case-confusable and duplicate metadata, links, private-key markers, symlink/path denial, strict output schema, canary omission and cancellation. A five-second `FuzzNPMReconciliation` run completed 38,376 executions without a reported failure. Race-enabled manifest/app tests passed.
+
+Passed: `make test-governance`; full `make test-local` (all Go packages, frontend type/unit/boundary/build/Storybook checks and zero production npm audit vulnerabilities); native and non-cgo `make test-scanner-quality`; Windows AMD64/ARM64 compile checks via `make test-platform-builds`; `go vet ./...`; `go mod tidy -diff`; `make build`; `git diff --check`; and the actual synthetic fixture CLI preview. The first sandboxed full gate passed frontend tests/builds but npm audit could not resolve the registry; the approved network rerun passed. npm install still reports the separately tracked moderate development-only `jsdom → undici` advisory; this slice did not change dependencies. The Go build printed a module-stat-cache permission warning while exiting successfully, and the rebuilt CLI executed correctly.
+
+This is local parser/CLI qualification only. No customer repository, installed-package attestation, signed worker/receiver path, dashboard projection, policy effect, production infrastructure or independent scanner-accuracy qualification was tested or claimed. D2C remains the receiver-first integration decision.
+
 ## PQC-052D2A strict direct npm-manifest projection — 2026-09-29
 
 Change class: scanner manifest parser, target-owned metadata privacy/coverage and capability-matrix version. No cryptographic detector, posture evaluator, report/CBOM schema, signed envelope, PostgreSQL, browser route or deployment authority changed. ADR 0226 documents the intentional fail-closed compatibility change. Historical reports are unchanged.
