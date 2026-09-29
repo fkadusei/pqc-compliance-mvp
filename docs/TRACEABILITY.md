@@ -1,5 +1,7 @@
 # Architecture and delivery traceability
 
+PQC-052D2C1 / ADR 0228 → report schema 1.6 and `model.NPMReconciliationEvidence`, `report.validateNPMReconciliation`, execution policy-result version/compatibility gate and hosted full-report policy digest → old/new schema denial, malformed/canary/CBOM contradiction tests and hybrid-signed acceptance, incompatible receiver, post-sign mutation, stale-decision and legacy downgrade tests. Worker/engine stay 1.5; C2 producer/lease and C3 dashboard remain open.
+
 PQC-052D2B / ADR 0227 → `pqcscan npm-reconcile` local-only command, strict same-directory regular-file intake, `ReconcileNPM`, versioned schema and fixed match/conflict/unknown reasons → exact-root/top-level, nested-version, range, missing/conflicting metadata, workspace, malformed/link/private-marker, schema-forgery and CLI-no-leak tests. Signed report, CBOM, policy, database and dashboard remain unchanged; D2C receiver-first integration is open.
 
 PQC-052D2A / ADR 0226 → shared bounded duplicate-aware JSON walker, strict `parsePackageJSON`, fixed scanner error/coverage, support matrix 1.7.0 and unchanged report/CBOM schemas → positive exact-scope/ignored-metadata tests; duplicate/case/type/scope/URL/path/alias/private-marker/depth/size/cancellation/entry-limit denials; engine no-partial-CBOM/no-GREEN/canary test; native/non-cgo measurement baselines with only matrix-version change. D2B local preview followed; installed and algorithm-use proof remain open.

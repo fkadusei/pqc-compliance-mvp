@@ -111,7 +111,7 @@ func ValidateResult(envelope ScanResultEnvelope) error {
 		return fmt.Errorf("validate scan result envelope: %w", err)
 	}
 	if envelope.SchemaVersion == PolicyResultSchemaVersion {
-		if envelope.PolicyDecision == nil || envelope.Report.SchemaVersion != "1.5.0" {
+		if envelope.PolicyDecision == nil || (envelope.Report.SchemaVersion != "1.5.0" && envelope.Report.SchemaVersion != "1.6.0") {
 			return errors.New("validate scan result envelope: policy decision and corrected report are required")
 		}
 		if _, err := policyresult.Marshal(*envelope.PolicyDecision); err != nil || envelope.PolicyDecision.SchemaVersion != "1.3.0" || envelope.PolicyDecision.Mode != "HOSTED_SCAN" || envelope.PolicyDecision.EvidenceTrust != "LEASE_BOUND_NATIVE_SCAN" || envelope.PolicyDecision.SelectionAuthority != "AUTHENTICATED_JOB_LEASE" {
@@ -119,6 +119,9 @@ func ValidateResult(envelope ScanResultEnvelope) error {
 		}
 	} else if envelope.SchemaVersion != ResultSchemaVersion || envelope.PolicyDecision != nil {
 		return errors.New("validate scan result envelope: result schema and policy decision disagree")
+	}
+	if envelope.Report.SchemaVersion == "1.6.0" && envelope.SchemaVersion != PolicyResultSchemaVersion {
+		return errors.New("validate scan result envelope: npm evidence requires a policy-bound result")
 	}
 	if envelope.CompletedAt.Before(envelope.StartedAt) {
 		return errors.New("validate scan result envelope: completed_at cannot precede started_at")

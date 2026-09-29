@@ -1,16 +1,21 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://pqcscan.local/schema/report-1.5.0.json",
+  "$id": "https://pqcscan.local/schema/report-1.6.0.json",
   "title": "pqcscan report",
   "type": "object",
   "required": ["schema_version", "tool_version", "generated_at", "target", "asset", "readiness_status", "summary", "findings", "cbom", "coverage"],
   "properties": {
-    "assessment": {"$ref":"#/$defs/assessment"},
-    "schema_version": {"enum": ["1.4.0", "1.5.0"]}, "tool_version": {"type": "string"}, "generated_at": {"type": "string", "format": "date-time"}, "target": {"type": "string"}, "asset": {"$ref": "#/$defs/asset"}, "readiness_status": {"$ref": "#/$defs/status"}, "classical_posture": {"$ref": "#/$defs/classical_posture"}, "standards_compliance": {"$ref": "#/$defs/standards_posture"}, "conclusion": {"type": "string"},
+    "assessment": {"$ref":"#/$defs/assessment"}, "npm_reconciliation": {"$ref":"#/$defs/npm_reconciliation"},
+    "schema_version": {"enum": ["1.4.0", "1.5.0", "1.6.0"]}, "tool_version": {"type": "string"}, "generated_at": {"type": "string", "format": "date-time"}, "target": {"type": "string"}, "asset": {"$ref": "#/$defs/asset"}, "readiness_status": {"$ref": "#/$defs/status"}, "classical_posture": {"$ref": "#/$defs/classical_posture"}, "standards_compliance": {"$ref": "#/$defs/standards_posture"}, "conclusion": {"type": "string"},
     "summary": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 0}}, "findings": {"type": ["array", "null"], "items": {"$ref": "#/$defs/finding"}}, "cbom": {"type": ["array", "null"], "items": {"$ref": "#/$defs/component"}}, "coverage": {"$ref": "#/$defs/coverage"}, "suppressions": {"type": "array", "items": {"$ref": "#/$defs/suppression"}}, "errors": {"type": "array", "items": {"type": "object", "required": ["scanner", "target", "message"]}}
   },
-  "allOf": [{"if":{"properties":{"schema_version":{"const":"1.5.0"}}},"then":{"required":["assessment"],"properties":{"findings":{"items":{"required":["assessment"]}}}},"else":{"not":{"required":["assessment"]},"properties":{"findings":{"items":{"not":{"required":["assessment"]}}}}}}],
+  "allOf": [
+    {"if":{"properties":{"schema_version":{"enum":["1.5.0","1.6.0"]}}},"then":{"required":["assessment"],"properties":{"findings":{"items":{"required":["assessment"]}}}},"else":{"not":{"required":["assessment"]},"properties":{"findings":{"items":{"not":{"required":["assessment"]}}}}}},
+    {"if":{"properties":{"schema_version":{"const":"1.6.0"}}},"then":{"required":["npm_reconciliation"]},"else":{"not":{"required":["npm_reconciliation"]}}}
+  ],
   "$defs": {
+    "npm_reconciliation": {"type":"object","additionalProperties":false,"required":["schema_version","mode","evidence_trust","manifest_source","lock_source","claims"],"properties":{"schema_version":{"const":"1.0.0"},"mode":{"const":"NATIVE_REPOSITORY_ROOT_PAIR"},"evidence_trust":{"const":"TARGET_CONTROLLED_RECORDS"},"manifest_source":{"const":"package.json"},"lock_source":{"const":"package-lock.json"},"claims":{"type":"array","minItems":1,"maxItems":256,"items":{"$ref":"#/$defs/npm_reconciliation_claim"}}}},
+    "npm_reconciliation_claim": {"type":"object","additionalProperties":false,"required":["name","scope","requested_version","additional_recorded_versions","state","reason"],"properties":{"name":{"type":"string","minLength":1,"maxLength":214,"pattern":"^(?:[a-z0-9_~][a-z0-9._~-]*|@[a-z0-9_~][a-z0-9._~-]*/[a-z0-9_~][a-z0-9._~-]*)$"},"scope":{"enum":["runtime","development","optional"]},"requested_version":{"type":"string","maxLength":128,"pattern":"^[A-Za-z0-9*^~<>=|.+\\- ]*$"},"root_requested_version":{"type":"string","maxLength":128,"pattern":"^[A-Za-z0-9*^~<>=|.+\\- ]*$"},"top_level_recorded_version":{"type":"string","minLength":1,"maxLength":128,"pattern":"^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?(\\+[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?$"},"top_level_slot":{"type":"string","minLength":14,"maxLength":227,"pattern":"^node_modules/(?:[a-z0-9_~][a-z0-9._~-]*|@[a-z0-9_~][a-z0-9._~-]*/[a-z0-9_~][a-z0-9._~-]*)$"},"additional_recorded_versions":{"type":"integer","minimum":0,"maximum":10000},"state":{"enum":["MATCHED_ROOT_RECORD","CONFLICT","UNKNOWN"]},"reason":{"enum":["EXACT_ROOT_AND_TOP_LEVEL_RECORD_MATCH","ROOT_RECORD_MISSING","ROOT_IDENTITY_MISSING","ROOT_IDENTITY_MISMATCH","ROOT_REQUEST_MISSING","ROOT_SCOPE_MISMATCH","ROOT_REQUEST_MISMATCH","REQUEST_RANGE_NOT_EVALUATED","TOP_LEVEL_SLOT_MISSING","TOP_LEVEL_VERSION_MISMATCH","WORKSPACE_LAYOUT_UNSUPPORTED"]}}},
     "assessment": {"type":"object","additionalProperties":false,"required":["version","status","reason"],"properties":{"version":{"const":"evidence-assessment-v2"},"status":{"$ref":"#/$defs/status"},"reason":{"type":"string","minLength":1,"maxLength":2048}}},
     "status": {"enum": ["RED", "YELLOW", "GREEN", "GRAY"]},
     "compliance_status": {"enum": ["DISALLOWED", "DEPRECATED", "LEGACY_USE", "ACCEPTABLE", "REVIEW_REQUIRED", "NOT_APPLICABLE"]},

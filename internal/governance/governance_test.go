@@ -460,10 +460,11 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	version := match[1]
 
 	status := readFile(t, root, "docs/STATUS.md")
+	requireText(t, "internal/engine/engine.go", readFile(t, root, "internal/engine/engine.go"), `const ReportSchemaVersion = "1.5.0"`)
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-052D2B`",
-		"**Immediate next slice:** `PQC-052D2C`",
+		"**Current development edge:** `PQC-052D2C1`",
+		"**Immediate next slice:** `PQC-052D2C2`",
 		"`PQC-052` is now a P0 foundation",
 		"`PQC-053` is a parallel P0 context track",
 		"**Future naming decision:** ADR 0188 approves **CipherPosture**",

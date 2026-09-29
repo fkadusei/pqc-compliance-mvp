@@ -3,6 +3,7 @@ package report
 import (
 	_ "embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 
 	"github.com/example/pqcscan/internal/model"
@@ -27,7 +28,7 @@ func ValidateJSON(data []byte) error {
 		return fmt.Errorf("decode report: %w", err)
 	}
 	if err := resolved.Validate(instance); err != nil {
-		return fmt.Errorf("validate report schema: %w", err)
+		return errors.New("invalid report schema")
 	}
 	var r model.Report
 	if err := json.Unmarshal(data, &r); err != nil {
@@ -43,7 +44,7 @@ func ValidateJSON(data []byte) error {
 			}
 		}
 	}
-	if r.SchemaVersion == "1.5.0" {
+	if r.SchemaVersion == "1.5.0" || r.SchemaVersion == "1.6.0" {
 		if r.Assessment == nil || *r.Assessment != policy.Overall(r.Findings, r.Coverage, len(r.Errors)) {
 			return fmt.Errorf("inconsistent report assessment")
 		}
@@ -66,6 +67,11 @@ func ValidateJSON(data []byte) error {
 			if got, ok := r.Summary[s]; !ok || got != n {
 				return fmt.Errorf("inconsistent assessment summary")
 			}
+		}
+	}
+	if r.SchemaVersion == "1.6.0" {
+		if err := validateNPMReconciliation(r); err != nil {
+			return err
 		}
 	}
 	return nil

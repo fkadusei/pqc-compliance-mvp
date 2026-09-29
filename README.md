@@ -11,6 +11,8 @@ Local scoped quantum-evidence review: `pqcscan quantum-evidence --report FILE`. 
 
 Local npm request/lock comparison: `pqcscan npm-reconcile --manifest path/to/package.json --lock path/to/package-lock.json`. It prints versioned JSON with exact root-record match, conflict or unknown. Both files must be regular files in the same directory. It is an unverified preview, not an installed-package, algorithm-use or posture decision. See the [lockfile guide](docs/LOCKFILE_EVIDENCE.md).
 
+Report schema 1.6 can now validate an explicitly compatible signed native npm comparison, but normal scans still produce 1.5. No hosted producer or dashboard view is active. See [ADR 0228](docs/adr/0228-receiver-first-npm-record-evidence.md).
+
 Hosted policy-bound jobs require a capable worker to sign both the scan report and its selected-policy decision; the control plane independently recomputes the decision before acceptance. Authorized dashboard reads now project only a minimized accepted decision, distinct from the local CLI preview and built-in PQC posture. See [ADRs 0223–0224](docs/adr/0224-minimized-policy-dashboard-projection.md) and [current status](docs/STATUS.md).
 
 > **Future product name:** ADR 0188 approves **CipherPosture** as the future brand and `cipherposture-platform` as the target repository. The current repository, commands, services, schemas and release identities remain PQCScan until the controlled `PQC-055` compatibility/security migration completes. See [CipherPosture naming migration](docs/CIPHERPOSTURE_NAMING_MIGRATION.md). This planning decision is not a completed rename.
