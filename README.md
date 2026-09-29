@@ -7,7 +7,9 @@ selection is not hosted activation, and selected-policy history integration rema
 
 Local policy preview: `pqcscan policy-evaluate --profile FILE --report FILE`. See [guide](docs/POLICY_REQUIREMENT_EVALUATION.md) for the two-policy example and explicit local-only limits.
 
-Hosted policy-bound jobs now require a capable worker to sign both the scan report and its selected-policy decision; the control plane independently recomputes the decision before acceptance. This locally qualified path is distinct from the local CLI and is not yet a public dashboard view. See [ADR 0223](docs/adr/0223-signed-hosted-policy-execution.md) and [current status](docs/STATUS.md).
+Local scoped quantum-evidence review: `pqcscan quantum-evidence --report FILE`. It can identify a narrowly observed negotiated hybrid TLS exchange, but never grants whole-asset readiness or changes RED/GRAY. See the [positive-evidence guide](docs/QUANTUM_POSITIVE_EVIDENCE.md).
+
+Hosted policy-bound jobs require a capable worker to sign both the scan report and its selected-policy decision; the control plane independently recomputes the decision before acceptance. Authorized dashboard reads now project only a minimized accepted decision, distinct from the local CLI preview and built-in PQC posture. See [ADRs 0223–0224](docs/adr/0224-minimized-policy-dashboard-projection.md) and [current status](docs/STATUS.md).
 
 > **Future product name:** ADR 0188 approves **CipherPosture** as the future brand and `cipherposture-platform` as the target repository. The current repository, commands, services, schemas and release identities remain PQCScan until the controlled `PQC-055` compatibility/security migration completes. See [CipherPosture naming migration](docs/CIPHERPOSTURE_NAMING_MIGRATION.md). This planning decision is not a completed rename.
 
@@ -42,11 +44,11 @@ These are inventory/readiness signals, not a certification of compliance.
 
 Every newly generated report makes three decisions visible instead of forcing unrelated risks into one color:
 
-- `readiness_status` answers whether the recognized inventory is quantum-vulnerable.
+- `readiness_status` marks known quantum-vulnerable observations RED and otherwise remains GRAY until affirmative whole-asset obligations are qualified.
 - `classical_posture` flags present-day weak or context-dependent cryptography such as RSA below 2048 bits, undersized finite-field/elliptic-curve parameters, MD5, SHA-1, DES/TDEA, RC4, AES-ECB, AES-CBC without proven integrity context, obsolete TLS, and weak certificate signatures.
 - `standards_compliance` records the named policy profile, its version, per-finding status (`DISALLOWED`, `DEPRECATED`, `LEGACY_USE`, `ACCEPTABLE`, or `REVIEW_REQUIRED`), reference, and reason.
 
-The enforced profile revision is `NIST SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.1.0`, supplemented by operation-specific NIST publications. Every classical finding records a bounded inferred operation and confidence. New signing/encryption is kept separate from verification or legacy reads; uncertain checksum, KDF, MAC, nonce, RNG, and certificate evidence fails to review instead of being labeled safe. Coverage and collection errors remain decision inputs: unknown parameters or incomplete evidence prevent GREEN. RSA-2048 may therefore be classical GREEN and standards ACCEPTABLE while PQC RED. MD5 can be classical RED and DISALLOWED while its PQC field remains GREEN because it is not an asymmetric quantum-readiness finding. This distinction is deliberate.
+The versioned classical baseline is supplemented by operation-specific NIST publications. Every classical finding records a bounded inferred operation and confidence. New signing/encryption is kept separate from verification or legacy reads; uncertain checksum, KDF, MAC, nonce, RNG, and certificate evidence fails to review instead of being labeled safe. Coverage and collection errors remain decision inputs: unknown parameters or incomplete evidence prevent GREEN. RSA-2048 may therefore be classical GREEN while PQC RED. MD5 can be classical RED and DISALLOWED while its PQC field remains GRAY, never an implied quantum approval. See [assessment corrections](docs/ASSESSMENT_AND_REPORTS.md) for current versions and limits.
 
 ## Setup and use
 

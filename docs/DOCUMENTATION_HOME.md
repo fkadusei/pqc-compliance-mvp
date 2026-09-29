@@ -4,7 +4,9 @@ Scanner measurement guide: [Synthetic corpus and quality results](SCANNER_QUALIT
 
 Scanner capability reference: [Support matrix](SCANNER_SUPPORT_MATRIX.md), also available from `pqcscan capabilities --format json`. It distinguishes native/lexical/declaration/identifier handling and unmeasured quality. Python native parsing no longer requires Homebrew (ADR 0207); cgo/compiler requirements and platform qualification still apply.
 
-Policy planning: [Cryptographic policy design](CRYPTOGRAPHIC_POLICY_DESIGN.md) and [ADR 0206](adr/0206-scanner-first-evidence-and-policy-boundaries.md) distinguish implemented registration/built-in evaluation from planned custom evaluation, authoring, governance and distribution. These documents and the scanner coverage plan are the shared design references; conversation backups are not authoritative.
+Positive quantum evidence review: [Local scoped evidence guide](QUANTUM_POSITIVE_EVIDENCE.md) and [ADR 0225](adr/0225-scoped-positive-quantum-evidence-preview.md). The command distinguishes one negotiated hybrid TLS exchange from whole-asset approval; it does not grant GREEN, authenticate saved reports or complete signed hosted positive evidence.
+
+Policy planning: [Cryptographic policy design](CRYPTOGRAPHIC_POLICY_DESIGN.md) and [ADR 0206](adr/0206-scanner-first-evidence-and-policy-boundaries.md) distinguish built-in posture, local previews and one locally qualified hosted exact-profile evaluation from still-planned authoring, activation, composition, exceptions and distribution. These documents and the scanner coverage plan are the shared design references; conversation backups are not authoritative.
 
 Current development priority: [Scanner and asset coverage plan](SCANNER_COVERAGE_PLAN.md). Scanner support/accuracy measurements and an actual-scan demonstration come next; B4E is paused. Proposed languages, mainframes and additional asset collectors are explicitly distinguished from implemented coverage.
 
@@ -21,7 +23,7 @@ Latest provider workflow: [private changes and verification](PROVIDER_BROWSER_WO
 - **Audience:** evaluators, administrators, operators, security teams, developers, and auditors
 - **Applies to:** source `0.100.0`
 - **Status:** Built documentation; capability status varies by linked guide
-- **Last reviewed:** 2026-09-19
+- **Last reviewed:** 2026-09-28
 
 This is the canonical entry point for PQCScan documentation. Start with the path that matches your role, then follow the links to detailed design, operations, or qualification material.
 

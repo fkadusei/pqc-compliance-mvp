@@ -47,7 +47,8 @@ selected-policy result, required/observed values and rule explanations (ADR 0220
 The dashboard is not yet connected to this local result. Files are individually
 atomic, not a bundle transaction; use a new directory after a failed command.
 Hosted jobs use a separate authenticated and signed path; history/dashboard
-policy-decision projection remains unfinished PQC-026A2 work.
+reads now project a minimized accepted policy decision under ADR 0224. The local
+sidecar remains separate and is not imported into hosted history.
 
 See [ADR 0219](adr/0219-pinned-local-scan-policy.md).
 
@@ -113,9 +114,10 @@ under the newly selected policy.
   missing/boundary parameters, contextual applicability, tampering, date and
   compatibility rejection, suppression handling and a real scanner CLI test.
 - Hosted evaluation for new jobs is separately built under ADR 0223; this local
-  command does not exercise it. Positive quantum obligations, safe dashboard
-  projection and policy lifecycle remain unfinished. Do not mark the full policy
-  workstream complete.
+  command does not exercise it. ADR 0224 supplies minimized authorized dashboard
+  projection, and ADR 0225 supplies a local scoped positive-evidence preview.
+  Whole-asset approval, signed positive-evidence integration and policy lifecycle
+  remain unfinished. Do not mark the full policy workstream complete.
 
 ## Hosted scan interpretation
 

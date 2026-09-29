@@ -1,5 +1,7 @@
 # Roadmap
 
+**2026-09-28 scoped positive-evidence checkpoint:** ADR 0225 adds a local, read-only report review for exact negotiated hybrid TLS key establishment, independent certificate/authentication status and collector-versus-semantic coverage. It never grants whole-asset approval or alters signed report/PQC status. Next active scanner slice is `PQC-052D2` direct-manifest reconciliation/provenance. `PQC-026A2` signed hosted positive evidence and qualified affirmative readiness remain separately open.
+
 **2026-09-26 signed hosted policy checkpoint:** ADR 0223 locally qualifies new-job policy evaluation and independent signed-result acceptance. Next is a minimized authorized history/dashboard projection of accepted decisions, while preserving legacy/no-decision labels. Positive quantum readiness obligations and full policy lifecycle are later gates; this does not make organizational policy management or production rollout complete.
 
 **2026-09-27 policy checkpoint:** ADRs 0222–0224 locally qualify lease-bound policy retrieval, hybrid-signed hosted evaluation with independent receiver recomputation, and minimized authorized dashboard/history projection. Historical native and imported evidence remain explicitly non-evaluated; policy PASS never means PQC GREEN. Next: reviewed positive quantum obligations and requirement coverage. Production qualification, policy lifecycle/composition, certificate requirements and OPA remain separate gates.
