@@ -15,6 +15,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/example/pqcscan/internal/model"
 	"github.com/example/pqcscan/internal/scanner"
@@ -132,6 +133,8 @@ func (s Scanner) Scan(ctx context.Context, target scanner.Target) scanner.Result
 			message := "dependency manifest is malformed or unsupported"
 			if strings.EqualFold(entry.Name(), "package-lock.json") {
 				message = errNPMLock.Error()
+			} else if strings.EqualFold(entry.Name(), "package.json") {
+				message = errNPMManifest.Error()
 			}
 			result.Errors = append(result.Errors, model.ScanError{Scanner: s.Name(), Target: path, Message: message})
 			return nil
@@ -182,7 +185,7 @@ func parseWithContext(ctx context.Context, name string, reader io.Reader) ([]dep
 	case lower == "package-lock.json":
 		return parseNPMLock(ctx, reader)
 	case lower == "package.json":
-		return parsePackageJSON(reader)
+		return parsePackageJSON(ctx, reader)
 	case lower == "pom.xml":
 		return parseMaven(reader)
 	case strings.HasSuffix(lower, ".csproj"):
@@ -202,26 +205,93 @@ func parseWithContext(ctx context.Context, name string, reader io.Reader) ([]dep
 	}
 }
 
-func parsePackageJSON(reader io.Reader) ([]dependency, error) {
-	var manifest struct{ Dependencies, DevDependencies, OptionalDependencies map[string]string }
-	decoder := json.NewDecoder(reader)
-	if err := decoder.Decode(&manifest); err != nil {
-		return nil, fmt.Errorf("parse package.json: %w", err)
+const maxNPMManifestDependencies = 10000
+
+var errNPMManifest = errors.New("package.json is malformed, ambiguous, unsupported or exceeds the supported inventory limits")
+var npmVersionToken = regexp.MustCompile(`^[A-Za-z0-9*^~<>=|.+\- ]*$`)
+
+func parsePackageJSON(ctx context.Context, reader io.Reader) ([]dependency, error) {
+	if ctx.Err() != nil {
+		return nil, errNPMManifest
 	}
-	var trailing any
-	if err := decoder.Decode(&trailing); err != io.EOF {
-		return nil, errors.New("parse package.json: trailing content after document")
+	body, err := io.ReadAll(io.LimitReader(reader, maxManifestBytes+1))
+	if err != nil || int64(len(body)) > maxManifestBytes || !utf8.Valid(body) || len(bytes.TrimSpace(body)) == 0 || bytes.TrimSpace(body)[0] != '{' {
+		return nil, errNPMManifest
 	}
-	var out []dependency
-	add := func(values map[string]string, scope string) {
-		for name, version := range values {
-			out = append(out, dependency{Name: name, Version: version, Ecosystem: "npm", Scope: scope})
+	if bytes.Contains(body, []byte("-----BEGIN ")) && bytes.Contains(body, []byte("PRIVATE KEY-----")) {
+		return nil, errNPMManifest
+	}
+	decoder := json.NewDecoder(bytes.NewReader(body))
+	decoder.UseNumber()
+	budget := maxLockJSONValuesAndKeys
+	if consumeUniqueJSON(ctx, decoder, 0, &budget) != nil {
+		return nil, errNPMManifest
+	}
+	if _, err := decoder.Token(); err != io.EOF {
+		return nil, errNPMManifest
+	}
+	var top map[string]json.RawMessage
+	if json.Unmarshal(body, &top) != nil {
+		return nil, errNPMManifest
+	}
+	sections := []struct{ name, scope string }{{"dependencies", "runtime"}, {"devDependencies", "development"}, {"optionalDependencies", "optional"}}
+	for key := range top {
+		for _, section := range sections {
+			if strings.EqualFold(key, section.name) && key != section.name {
+				return nil, errNPMManifest
+			}
 		}
 	}
-	add(manifest.Dependencies, "runtime")
-	add(manifest.DevDependencies, "development")
-	add(manifest.OptionalDependencies, "optional")
+	seen := map[string]bool{}
+	var out []dependency
+	total := 0
+	for _, section := range sections {
+		raw, exists := top[section.name]
+		if !exists {
+			continue
+		}
+		raw = bytes.TrimSpace(raw)
+		if len(raw) == 0 || raw[0] != '{' {
+			return nil, errNPMManifest
+		}
+		var values map[string]json.RawMessage
+		if json.Unmarshal(raw, &values) != nil || values == nil {
+			return nil, errNPMManifest
+		}
+		total += len(values)
+		if total > maxNPMManifestDependencies {
+			return nil, errNPMManifest
+		}
+		for name, encoded := range values {
+			if ctx.Err() != nil {
+				return nil, errNPMManifest
+			}
+			var version string
+			if json.Unmarshal(encoded, &version) != nil || bytes.Equal(bytes.TrimSpace(encoded), []byte("null")) {
+				return nil, errNPMManifest
+			}
+			if !recognized("npm", name) {
+				continue
+			}
+			version = strings.TrimSpace(version)
+			if seen[strings.ToLower(name)] || !safeDeclaredName("npm", name) || !safeNPMRequestedVersion(version) {
+				return nil, errNPMManifest
+			}
+			seen[strings.ToLower(name)] = true
+			out = append(out, dependency{Name: name, Version: version, Ecosystem: "npm", Scope: section.scope})
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Name != out[j].Name {
+			return out[i].Name < out[j].Name
+		}
+		return out[i].Scope < out[j].Scope
+	})
 	return out, nil
+}
+
+func safeNPMRequestedVersion(value string) bool {
+	return len(value) <= 128 && safeDeclaredVersion(value) && npmVersionToken.MatchString(value)
 }
 
 func parseGoMod(reader io.Reader) ([]dependency, error) {

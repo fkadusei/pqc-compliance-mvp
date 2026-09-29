@@ -4,6 +4,8 @@ Scanner measurement guide: [Synthetic corpus and quality results](SCANNER_QUALIT
 
 Scanner capability reference: [Support matrix](SCANNER_SUPPORT_MATRIX.md), also available from `pqcscan capabilities --format json`. It distinguishes native/lexical/declaration/identifier handling and unmeasured quality. Python native parsing no longer requires Homebrew (ADR 0207); cgo/compiler requirements and platform qualification still apply.
 
+Dependency evidence: [Lockfile and direct-manifest test guide](LOCKFILE_EVIDENCE.md). D1 records bounded npm lockfile versions; D2A rejects ambiguous or unsafe direct package.json claims. D2B reconciliation and installed-state attestation are not built.
+
 Positive quantum evidence review: [Local scoped evidence guide](QUANTUM_POSITIVE_EVIDENCE.md) and [ADR 0225](adr/0225-scoped-positive-quantum-evidence-preview.md). The command distinguishes one negotiated hybrid TLS exchange from whole-asset approval; it does not grant GREEN, authenticate saved reports or complete signed hosted positive evidence.
 
 Policy planning: [Cryptographic policy design](CRYPTOGRAPHIC_POLICY_DESIGN.md) and [ADR 0206](adr/0206-scanner-first-evidence-and-policy-boundaries.md) distinguish built-in posture, local previews and one locally qualified hosted exact-profile evaluation from still-planned authoring, activation, composition, exceptions and distribution. These documents and the scanner coverage plan are the shared design references; conversation backups are not authoritative.

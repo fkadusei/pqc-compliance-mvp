@@ -1,5 +1,11 @@
 # Local scanner checks and npm lockfile evidence
 
+## D2A direct-manifest hardening
+
+`package.json` now uses the same bounded duplicate-aware JSON discipline as the D1 lockfile parser. Only exact dependency-section keys provide recognized crypto-library declarations. Duplicate/case-confusing keys, wrong types, overlapping recognized scopes and unsafe opaque requested versions fail that manifest with explicit failed coverage; no partial direct records are emitted. This is safer input projection, **not** requested/locked reconciliation. The separate CBOM direct and lock records still do not prove installed state or algorithm use. See [ADR 0226](adr/0226-strict-npm-direct-manifest-projection.md).
+
+Local focused tests: `go test ./internal/scanner/manifest ./internal/supportmatrix`. Native and non-cgo `make test-scanner-quality` retain the same measured answers, with only support matrix 1.7.0 changing. Use a new output directory for each manual scan; a malformed file produces a fixed error and prevents complete coverage rather than yielding a partial crypto declaration.
+
 ## Test the previous scanner checkpoint
 
 From the project root:
@@ -34,6 +40,6 @@ For privacy, recognized direct-manifest dependencies using opaque URL/path/alias
 - Download URLs, integrity strings and script fields are omitted; nothing is fetched or executed.
 - Unsupported/ambiguous files fail manifest coverage. A workspace/link or old lockfile format can therefore yield incomplete coverage; that is a collector limitation, not proof of a vulnerable application.
 
-The source file path is retained, but individual installation slots are not. The parser does not reconcile package.json requests with recorded versions, verify download integrity/origin or build dependency relationships. These remain D2+ work. Full limits and decisions are in [ADR 0216](adr/0216-npm-lockfile-recorded-evidence.md).
+The source file path is retained, but individual installation slots are not. The parser does not reconcile package.json requests with recorded versions, verify download integrity/origin or build dependency relationships. These remain D2B+ work. Full limits and decisions are in [ADR 0216](adr/0216-npm-lockfile-recorded-evidence.md) and [ADR 0226](adr/0226-strict-npm-direct-manifest-projection.md).
 
 Dedicated tests: `go test ./internal/scanner/manifest`. The general 39-case quality corpus is unchanged; its new npm-lock profile remains `not-exercised` there rather than claiming an accuracy measurement from separate parser tests.

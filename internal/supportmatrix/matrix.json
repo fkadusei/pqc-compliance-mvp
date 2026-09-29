@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "matrix_version": "1.6.0",
+  "matrix_version": "1.7.0",
   "ruleset_version": "1.7.0",
   "scope": "Repository detection capabilities; not installed-build attestation or production ecosystem qualification.",
   "quality_status": "unmeasured",
@@ -589,7 +589,8 @@
         "Declared dependency name/version/scope"
       ],
       "limitations": [
-        "No lockfile/transitive resolution or installed-version proof; simple TOML/Gradle handling is bounded.",
+        "package.json direct dependency sections now use bounded duplicate-aware exact-key JSON and conservative registry-reference projection; casefold aliases, overlapping recognized scopes and opaque references fail coverage.",
+        "No manifest/lock reconciliation, transitive resolution or installed-version proof; simple TOML/Gradle handling is bounded.",
         "Cargo/Gradle-Kotlin manifest support does not establish Rust/Kotlin source semantics."
       ],
       "id": "direct-manifests",
@@ -606,7 +607,7 @@
         "*.csproj",
         "Cargo.toml"
       ],
-      "parser": "Bounded format-specific direct-dependency parsers",
+      "parser": "Bounded format-specific direct-dependency parsers; npm-package-json-v2 uses duplicate-aware exact-key JSON",
       "fallback": "Malformed structured manifests report errors; no dependency resolution",
       "source_files": [
         "internal/scanner/manifest/manifest.go",
@@ -616,6 +617,10 @@
         {
           "path": "internal/scanner/manifest/manifest_test.go",
           "symbol": "TestScannerInventoriesRecognizedCryptoDependencies"
+        },
+        {
+          "path": "internal/scanner/manifest/package_json_test.go",
+          "symbol": "TestPackageJSONRejectsAmbiguityWithoutPartialRecords"
         }
       ]
     }
