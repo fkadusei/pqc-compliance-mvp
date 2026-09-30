@@ -11,7 +11,7 @@ Local scoped quantum-evidence review: `pqcscan quantum-evidence --report FILE`. 
 
 Local npm request/lock comparison: `pqcscan npm-reconcile --manifest path/to/package.json --lock path/to/package-lock.json`. It prints versioned JSON with exact root-record match, conflict or unknown. Both files must be regular files in the same directory. It is an unverified preview, not an installed-package, algorithm-use or posture decision. See the [lockfile guide](docs/LOCKFILE_EVIDENCE.md).
 
-Report schema 1.6 can now validate an explicitly compatible signed native npm comparison, but normal scans still produce 1.5. No hosted producer or dashboard view is active. See [ADR 0228](docs/adr/0228-receiver-first-npm-record-evidence.md).
+An administrator may now explicitly request a governed repository-root npm comparison job. A compatible runner emits signed report 1.6 and the receiver stores it; ordinary scans remain 1.5 and the dashboard does not yet display the npm details. This is target-controlled recorded metadata, not installed-package or algorithm-use proof. See [ADRs 0228](docs/adr/0228-receiver-first-npm-record-evidence.md) and [0229](docs/adr/0229-governed-npm-root-pair-producer.md).
 
 Hosted policy-bound jobs require a capable worker to sign both the scan report and its selected-policy decision; the control plane independently recomputes the decision before acceptance. Authorized dashboard reads now project only a minimized accepted decision, distinct from the local CLI preview and built-in PQC posture. See [ADRs 0223–0224](docs/adr/0224-minimized-policy-dashboard-projection.md) and [current status](docs/STATUS.md).
 

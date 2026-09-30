@@ -71,7 +71,7 @@ func TestHostedPolicyDecisionSignedAndAccepted(t *testing.T) {
 	}
 	p := apiPolicyProfile(now)
 	p.ID, p.Issuer.ID, p.EffectiveAt = "fixture-policy", org, now.Add(-time.Minute)
-	p.Compatibility = policyprofile.Compatibility{EngineVersions: []string{"0.100.0"}, JobSchemaVersions: []string{execution.PolicyJobSchemaVersion}, ReportSchemaVersions: []string{engine.ReportSchemaVersion}, RulesetDigests: []string{rulesDigest}}
+	p.Compatibility = policyprofile.Compatibility{EngineVersions: []string{"0.100.0"}, JobSchemaVersions: []string{execution.PolicyJobSchemaVersion, execution.NPMJobSchemaVersion}, ReportSchemaVersions: []string{engine.ReportSchemaVersion, "1.6.0"}, RulesetDigests: []string{rulesDigest}}
 	p.Rules[0].Selector.Operations = nil
 	if _, err := store.RegisterPolicyProfile(ctx, org, "admin-001", p); err != nil {
 		t.Fatal(err)
@@ -89,10 +89,16 @@ func TestHostedPolicyDecisionSignedAndAccepted(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	compat := execution.CompatibilityPolicy{ResultSchemaVersions: []string{execution.PolicyResultSchemaVersion, execution.ResultSchemaVersion}, ReportSchemaVersions: []string{engine.ReportSchemaVersion}, RunnerVersions: []string{"0.100.0"}, MaxClockSkew: 30 * time.Second}
+	compat := execution.CompatibilityPolicy{ResultSchemaVersions: []string{execution.PolicyResultSchemaVersion, execution.ResultSchemaVersion}, ReportSchemaVersions: []string{engine.ReportSchemaVersion, "1.6.0"}, RunnerVersions: []string{"0.100.0"}, MaxClockSkew: 30 * time.Second}
 	signers := execution.HybridSignatureKeyRefs("ml", "ed")
 	fixture := t.TempDir()
 	if err := os.WriteFile(filepath.Join(fixture, "main.go"), []byte("package fixture\nimport \"crypto/rsa\"\nfunc key() { _, _ = rsa.GenerateKey(nil, 2048) }\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(fixture, "package.json"), []byte(`{"name":"fixture","dependencies":{"jose":"6.0.0"}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(fixture, "package-lock.json"), []byte(`{"lockfileVersion":3,"packages":{"":{"name":"fixture","dependencies":{"jose":"6.0.0"}},"node_modules/jose":{"version":"6.0.0"},"node_modules/other/node_modules/jose":{"version":"5.9.0"}}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	auth, err := NewStaticAuthenticator([]StaticCredential{{Token: strings.Repeat("r", 40), Principal: Principal{OrganizationID: org, Subject: "runner-001", Type: PrincipalRunner, Roles: []string{RoleRunner}}}, {Token: strings.Repeat("a", 40), Principal: Principal{OrganizationID: org, Subject: "admin-001", Type: PrincipalUser, Roles: []string{RoleOrganizationAdmin}}}})
@@ -124,6 +130,21 @@ func TestHostedPolicyDecisionSignedAndAccepted(t *testing.T) {
 	if denied.Code != http.StatusBadRequest {
 		t.Fatal("unsupported policy requirements were queued", denied.Code)
 	}
+	oldProfile := p
+	oldProfile.ID = "old-report-policy"
+	oldProfile.Compatibility.JobSchemaVersions = []string{execution.PolicyJobSchemaVersion}
+	oldProfile.Compatibility.ReportSchemaVersions = []string{"1.5.0"}
+	if _, err := store.RegisterPolicyProfile(ctx, org, "admin-001", oldProfile); err != nil {
+		t.Fatal(err)
+	}
+	oldDigest, err := policyprofile.DigestWithAlgorithm(oldProfile, policyprofile.DigestSHA256)
+	if err != nil {
+		t.Fatal(err)
+	}
+	denied = performJSON(t, api, http.MethodPost, "/v1/scan-jobs", strings.Repeat("a", 40), map[string]any{"asset_id": asset.ID, "deadline": job.Deadline, "execution_mode": job.ExecutionMode, "target": job.Target, "ruleset": job.Ruleset, "policy": execution.PolicyRef{Name: oldProfile.ID, Version: oldProfile.Version, Digest: oldDigest}, "evidence": job.Evidence, "npm_reconciliation_required": true})
+	if denied.Code != http.StatusBadRequest {
+		t.Fatal("policy lacking report 1.6 authorized npm job", denied.Code)
+	}
 	created := performJSON(t, api, http.MethodPost, "/v1/scan-jobs", strings.Repeat("a", 40), map[string]any{"asset_id": asset.ID, "deadline": job.Deadline, "execution_mode": job.ExecutionMode, "target": job.Target, "ruleset": job.Ruleset, "policy": job.Policy, "evidence": job.Evidence})
 	if created.Code != http.StatusCreated || json.Unmarshal(created.Body.Bytes(), &job) != nil || job.SchemaVersion != execution.PolicyJobSchemaVersion {
 		t.Fatal("administrator API did not create a policy-bound job", created.Code, created.Body.String())
@@ -131,6 +152,10 @@ func TestHostedPolicyDecisionSignedAndAccepted(t *testing.T) {
 	badCapability := performJSON(t, api, http.MethodPost, "/v1/runner/leases", strings.Repeat("r", 40), map[string]any{"runner_version": "0.100.0", "execution_mode": "managed", "signature_profile": execution.HybridSignatureProfile, "signers": signers, "ttl_seconds": 300, "policy_result_schema_version": "1.2.0"})
 	if badCapability.Code != http.StatusBadRequest {
 		t.Fatal("unsupported runner policy-result capability was accepted", badCapability.Code)
+	}
+	badNPMCapability := performJSON(t, api, http.MethodPost, "/v1/runner/leases", strings.Repeat("r", 40), map[string]any{"runner_version": "0.100.0", "execution_mode": "managed", "signature_profile": execution.HybridSignatureProfile, "signers": signers, "ttl_seconds": 300, "policy_result_schema_version": "1.3.0", "npm_reconciliation_schema_version": "2.0.0"})
+	if badNPMCapability.Code != http.StatusBadRequest {
+		t.Fatal("unsupported runner npm capability was accepted", badNPMCapability.Code)
 	}
 	if _, err := store.LeaseNextJob(ctx, org, "runner-001", "0.100.0", execution.ExecutionManaged, execution.HybridSignatureProfile, signers[:], now, 5*time.Minute, compat); err != postgres.ErrNoJobAvailable {
 		t.Fatal("legacy runner leased a policy-bound job", err)
@@ -207,5 +232,48 @@ func TestHostedPolicyDecisionSignedAndAccepted(t *testing.T) {
 	var auditCount int
 	if err := admin.QueryRowContext(ctx, `SELECT count(*) FROM audit_events WHERE organization_id=$1 AND action='runner.policy_resolved'`, org).Scan(&auditCount); err != nil || auditCount != 1 {
 		t.Fatal("policy disclosure audit was missing or repeated", err, auditCount)
+	}
+	createdNPM := performJSON(t, api, http.MethodPost, "/v1/scan-jobs", strings.Repeat("a", 40), map[string]any{"asset_id": asset.ID, "deadline": job.Deadline, "execution_mode": job.ExecutionMode, "target": job.Target, "ruleset": job.Ruleset, "policy": job.Policy, "evidence": job.Evidence, "npm_reconciliation_required": true})
+	var npmJob execution.ScanJob
+	if createdNPM.Code != http.StatusCreated || json.Unmarshal(createdNPM.Body.Bytes(), &npmJob) != nil || npmJob.SchemaVersion != execution.NPMJobSchemaVersion {
+		t.Fatal("administrator npm job was not governed as schema 1.2", createdNPM.Code, createdNPM.Body.String())
+	}
+	if _, err := store.LeaseNextPolicyJob(ctx, org, "runner-001", "0.100.0", execution.ExecutionManaged, execution.HybridSignatureProfile, signers[:], time.Now().UTC(), 5*time.Minute, compat); err != postgres.ErrNoJobAvailable {
+		t.Fatal("older policy-only runner leased npm job", err)
+	}
+	if _, err := store.LeaseNextJob(ctx, org, "runner-001", "0.100.0", execution.ExecutionManaged, execution.HybridSignatureProfile, signers[:], time.Now().UTC(), 5*time.Minute, compat); err != postgres.ErrNoJobAvailable {
+		t.Fatal("legacy runner leased npm job", err)
+	}
+	npmResult, err := runner.RunOnce(ctx)
+	if err != nil || npmResult.Status != execution.AcceptanceNew {
+		t.Fatal("npm-capable worker did not complete exact governed job", err, npmResult.Status)
+	}
+	var npmBody []byte
+	if err := admin.QueryRowContext(ctx, `SELECT envelope_json FROM scan_results WHERE organization_id=$1 AND job_id=$2`, org, npmJob.JobID).Scan(&npmBody); err != nil {
+		t.Fatal(err)
+	}
+	var npmEnvelope execution.ScanResultEnvelope
+	if err := json.Unmarshal(npmBody, &npmEnvelope); err != nil || npmEnvelope.Report.SchemaVersion != "1.6.0" || npmEnvelope.PolicyDecision == nil || npmEnvelope.Report.NPMReconciliation == nil || len(npmEnvelope.Report.NPMReconciliation.Claims) != 1 || npmEnvelope.Report.NPMReconciliation.Claims[0].State != "MATCHED_ROOT_RECORD" || npmEnvelope.Report.NPMReconciliation.Claims[0].AdditionalRecordedVersions != 1 || npmEnvelope.Report.Status != "RED" {
+		t.Fatal("accepted signed result lost npm comparison or changed posture", err)
+	}
+	projected := performGET(t, api, "/v1/dashboard/assets/"+asset.ID, strings.Repeat("a", 40))
+	if projected.Code != http.StatusOK || bytes.Contains(projected.Body.Bytes(), []byte(`"npm_reconciliation"`)) || bytes.Contains(projected.Body.Bytes(), []byte(`"top_level_slot"`)) {
+		t.Fatal("dashboard accidentally exposed unreviewed npm comparison", projected.Code)
+	}
+	if err := os.Remove(filepath.Join(fixture, "package-lock.json")); err != nil {
+		t.Fatal(err)
+	}
+	missingPair := performJSON(t, api, http.MethodPost, "/v1/scan-jobs", strings.Repeat("a", 40), map[string]any{"asset_id": asset.ID, "deadline": job.Deadline, "execution_mode": job.ExecutionMode, "target": job.Target, "ruleset": job.Ruleset, "policy": job.Policy, "evidence": job.Evidence, "npm_reconciliation_required": true})
+	var missingJob execution.ScanJob
+	if missingPair.Code != http.StatusCreated || json.Unmarshal(missingPair.Body.Bytes(), &missingJob) != nil || missingJob.SchemaVersion != execution.NPMJobSchemaVersion {
+		t.Fatal("missing-pair job was not governed", missingPair.Code)
+	}
+	failed, err := runner.RunOnce(ctx)
+	if err != nil || failed.JobID != missingJob.JobID || failed.FailureDisposition == "" {
+		t.Fatal("missing root pair did not fail through governed worker disposition", err, failed)
+	}
+	var signedMissing int
+	if err := admin.QueryRowContext(ctx, `SELECT count(*) FROM scan_results WHERE organization_id=$1 AND job_id=$2`, org, missingJob.JobID).Scan(&signedMissing); err != nil || signedMissing != 0 {
+		t.Fatal("missing npm pair silently produced a signed fallback report", err, signedMissing)
 	}
 }

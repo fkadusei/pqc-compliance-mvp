@@ -32,12 +32,13 @@ var (
 )
 
 type LeaseRequest struct {
-	RunnerVersion             string
-	ExecutionMode             execution.ExecutionMode
-	SignatureProfile          string
-	Signers                   [2]execution.SignatureKeyRef
-	TTL                       time.Duration
-	PolicyResultSchemaVersion string
+	RunnerVersion                  string
+	ExecutionMode                  execution.ExecutionMode
+	SignatureProfile               string
+	Signers                        [2]execution.SignatureKeyRef
+	TTL                            time.Duration
+	PolicyResultSchemaVersion      string
+	NPMReconciliationSchemaVersion string
 }
 
 type LeaseGrant struct {
@@ -168,7 +169,8 @@ func (runner *Runner) RunOnce(ctx context.Context) (RunResult, error) {
 	grant, err := runner.config.Control.Lease(ctx, LeaseRequest{
 		RunnerVersion: runner.config.Version, ExecutionMode: runner.config.Mode,
 		SignatureProfile: execution.HybridSignatureProfile, Signers: runner.signers, TTL: runner.config.LeaseTTL,
-		PolicyResultSchemaVersion: "1.3.0",
+		PolicyResultSchemaVersion:      "1.3.0",
+		NPMReconciliationSchemaVersion: "1.0.0",
 	})
 	if err != nil {
 		return RunResult{}, fmt.Errorf("worker: lease: %w", err)
@@ -235,7 +237,7 @@ func (runner *Runner) executeGrant(ctx context.Context, grant LeaseGrant) (RunRe
 	defer session.stop()
 	jobContext := session.context
 	var leasedPolicy *execution.LeasedPolicy
-	if grant.Job.SchemaVersion == execution.PolicyJobSchemaVersion {
+	if grant.Job.SchemaVersion == execution.PolicyJobSchemaVersion || grant.Job.SchemaVersion == execution.NPMJobSchemaVersion {
 		actualDigest, err := cryptodb.EmbeddedDigestWithAlgorithm(contentdigest.SHA256)
 		if err != nil || actualDigest != grant.Job.Ruleset.Digest {
 			return runner.handleExecutionFailure(ctx, session, grant, execution.FailureStageConstruct, execution.FailureResultInvalid, false, errors.New("worker: job ruleset does not match embedded rules"))
@@ -273,8 +275,9 @@ func (runner *Runner) executeGrant(ctx context.Context, grant LeaseGrant) (RunRe
 
 	startedAt := runner.now()
 	reportValue, scanErr := runner.config.Engine.ScanRepository(jobContext, engine.RepositoryRequest{
-		Target: acquired.Path,
-		Asset:  assetForJob(grant.Job.Asset),
+		Target:                   acquired.Path,
+		Asset:                    assetForJob(grant.Job.Asset),
+		RequireNPMReconciliation: grant.Job.SchemaVersion == execution.NPMJobSchemaVersion,
 	})
 	cleanupErr := acquired.Cleanup()
 	if cleanupErr != nil {

@@ -284,7 +284,7 @@ func AcceptHybridResultSubmission(input HybridAcceptanceInput, submission Hybrid
 	if err := VerifyHybridResultSubmission(submission, &mlPublic, ed25519.PublicKey(input.Keys[1].PublicKey)); err != nil {
 		return AcceptanceDecision{}, err
 	}
-	if input.Job.SchemaVersion == PolicyJobSchemaVersion {
+	if input.Job.SchemaVersion == PolicyJobSchemaVersion || input.Job.SchemaVersion == NPMJobSchemaVersion {
 		if input.PolicyProfile == nil || input.PolicyRegistryDigest == "" || input.PolicyProfile.Issuer.Type != policyprofile.AuthorityOrganization || input.PolicyProfile.Issuer.ID != input.Job.OrganizationID || policyprofile.VerifyDigest(*input.PolicyProfile, input.Job.Policy.Digest) != nil || policyprofile.VerifyDigest(*input.PolicyProfile, input.PolicyRegistryDigest) != nil {
 			return AcceptanceDecision{}, errors.New("accept hybrid result submission: authoritative policy is unavailable or substituted")
 		}

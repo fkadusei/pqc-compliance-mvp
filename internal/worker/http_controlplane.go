@@ -93,13 +93,14 @@ func (control *HTTPControlPlane) Lease(ctx context.Context, request LeaseRequest
 		return nil, errors.New("worker HTTP client: lease TTL must be whole seconds")
 	}
 	body := struct {
-		RunnerVersion             string                      `json:"runner_version"`
-		ExecutionMode             execution.ExecutionMode     `json:"execution_mode"`
-		SignatureProfile          string                      `json:"signature_profile"`
-		Signers                   []execution.SignatureKeyRef `json:"signers"`
-		TTLSeconds                int64                       `json:"ttl_seconds"`
-		PolicyResultSchemaVersion string                      `json:"policy_result_schema_version,omitempty"`
-	}{request.RunnerVersion, request.ExecutionMode, request.SignatureProfile, request.Signers[:], int64(request.TTL / time.Second), request.PolicyResultSchemaVersion}
+		RunnerVersion                  string                      `json:"runner_version"`
+		ExecutionMode                  execution.ExecutionMode     `json:"execution_mode"`
+		SignatureProfile               string                      `json:"signature_profile"`
+		Signers                        []execution.SignatureKeyRef `json:"signers"`
+		TTLSeconds                     int64                       `json:"ttl_seconds"`
+		PolicyResultSchemaVersion      string                      `json:"policy_result_schema_version,omitempty"`
+		NPMReconciliationSchemaVersion string                      `json:"npm_reconciliation_schema_version,omitempty"`
+	}{request.RunnerVersion, request.ExecutionMode, request.SignatureProfile, request.Signers[:], int64(request.TTL / time.Second), request.PolicyResultSchemaVersion, request.NPMReconciliationSchemaVersion}
 	response, err := control.post(ctx, "/v1/runner/leases", body)
 	if err != nil {
 		return nil, err

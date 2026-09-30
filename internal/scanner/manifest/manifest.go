@@ -37,6 +37,7 @@ type dependency struct{ Name, Version, Ecosystem, Scope, Type string }
 
 func (s Scanner) Scan(ctx context.Context, target scanner.Target) scanner.Result {
 	result := scanner.Result{Components: []model.Component{}, Errors: []model.ScanError{}}
+	var rootManifest, rootLock []byte
 	root, err := filepath.EvalSymlinks(target.Path)
 	if err != nil {
 		result.Errors = append(result.Errors, model.ScanError{Scanner: s.Name(), Target: target.Path, Message: "resolve root: " + err.Error()})
@@ -150,6 +151,14 @@ func (s Scanner) Scan(ctx context.Context, target scanner.Target) scanner.Result
 			}
 		}
 		rel, _ := filepath.Rel(target.Path, path)
+		if target.RequireNPMReconciliation && entry.Type()&os.ModeSymlink == 0 {
+			switch filepath.ToSlash(rel) {
+			case "package.json":
+				rootManifest = append([]byte(nil), body...)
+			case "package-lock.json":
+				rootLock = append([]byte(nil), body...)
+			}
+		}
 		for _, dep := range deps {
 			if !recognized(dep.Ecosystem, dep.Name) {
 				continue
@@ -165,6 +174,23 @@ func (s Scanner) Scan(ctx context.Context, target scanner.Target) scanner.Result
 	})
 	if err != nil {
 		result.Errors = append(result.Errors, model.ScanError{Scanner: s.Name(), Target: target.Path, Message: err.Error()})
+	}
+	if target.RequireNPMReconciliation && err == nil && result.Coverage.ManifestsFailed == 0 && len(rootManifest) > 0 && len(rootLock) > 0 {
+		result.NPMReconciliation, _ = nativeNPMEvidence(ctx, rootManifest, rootLock)
+		if result.NPMReconciliation != nil {
+			for _, claim := range result.NPMReconciliation.Claims {
+				if claim.State != "MATCHED_ROOT_RECORD" {
+					result.Errors = append(result.Errors, model.ScanError{Scanner: s.Name(), Target: "package-lock.json", Message: "npm root-pair comparison is unresolved or conflicting"})
+					break
+				}
+			}
+		}
+	}
+	for i := range rootManifest {
+		rootManifest[i] = 0
+	}
+	for i := range rootLock {
+		rootLock[i] = 0
 	}
 	result.Components = deduplicate(result.Components)
 	return result

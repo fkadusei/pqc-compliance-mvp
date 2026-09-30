@@ -1,5 +1,7 @@
 # Changelog
 
+- PQC-052D2C2 / ADR 0229: add administrator-selected repository job 1.2, exact runner npm capability, safe root-pair comparison producer and fail-without-1.5-fallback worker path. Synthetic real scans reach hybrid-signed policy recomputation and PostgreSQL acceptance; minimized policy dashboard reads remain available but npm details are not projected. UNKNOWN/CONFLICT is incomplete evidence, not GREEN.
+
 - PQC-052D2C1 / ADR 0228: add receive-only report schema 1.6 for minimized target-controlled npm root-pair comparisons. Only explicit policy-bound hybrid result compatibility may accept it; CBOM coherence, signed bytes and receiver policy recomputation are tested. Engine/worker remain 1.5 and no database, dashboard or posture behavior changes.
 
 - PQC-052D2B / ADR 0227: add a strict read-only `pqcscan npm-reconcile` local preview for paired npm manifest/lockfile requests. The versioned JSON distinguishes exact root/top-level matches from conflicts and unknowns, counts nested versions without selecting them, and omits secret-bearing metadata. No normal scan, signed result, posture, database or dashboard contract changes.

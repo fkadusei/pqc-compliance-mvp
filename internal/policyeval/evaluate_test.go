@@ -28,6 +28,29 @@ func fixture() Request {
 }
 func bind(req *Request) { req.ExpectedProfileDigest, _ = policyprofile.Digest(req.Profile) }
 
+func TestNPMHostedPreflightRequiresExactJobAndReportCapability(t *testing.T) {
+	req := fixture()
+	req.Profile.Compatibility.JobSchemaVersions = []string{"1.2.0"}
+	req.Profile.Compatibility.ReportSchemaVersions = []string{"1.6.0"}
+	bind(&req)
+	rules := "sha256:" + strings.Repeat("a", 64)
+	if err := PreflightHosted(t.Context(), req.Profile, req.ExpectedProfileDigest, "test", "1.2.0", rules, req.At); err != nil {
+		t.Fatalf("compatible npm preflight rejected: %v", err)
+	}
+	if err := PreflightHosted(t.Context(), req.Profile, req.ExpectedProfileDigest, "test", "1.1.0", rules, req.At); err == nil {
+		t.Fatal("older job version inherited npm report capability")
+	}
+	old := req.Profile
+	old.Compatibility.ReportSchemaVersions = []string{"1.5.0"}
+	digest, err := policyprofile.Digest(old)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := PreflightHosted(t.Context(), old, digest, "test", "1.2.0", rules, req.At); err == nil {
+		t.Fatal("old report profile authorized npm acquisition")
+	}
+}
+
 func TestFixedEvidenceTwoPolicies(t *testing.T) {
 	req := fixture()
 	before, _ := json.Marshal(req.Report)

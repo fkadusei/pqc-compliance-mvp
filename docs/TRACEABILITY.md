@@ -1,5 +1,7 @@
 # Architecture and delivery traceability
 
+PQC-052D2C2 / ADR 0229 → admin request selects immutable repository job 1.2; policy/report compatibility, exact runner lease capability, root-only read-only manifest producer, signed result 1.1/report 1.6, fail-without-fallback behavior and minimized policy-dashboard pairing → engine explicit/default/symlink/private/cancel tests, policy preflight and old-profile denial, receiver downgrade tests, real synthetic worker/API/PostgreSQL acceptance, old-runner exclusion, missing-pair no-result and dashboard non-disclosure. C3 authorized npm display and production qualification remain open.
+
 PQC-052D2C1 / ADR 0228 → report schema 1.6 and `model.NPMReconciliationEvidence`, `report.validateNPMReconciliation`, execution policy-result version/compatibility gate and hosted full-report policy digest → old/new schema denial, malformed/canary/CBOM contradiction tests and hybrid-signed acceptance, incompatible receiver, post-sign mutation, stale-decision and legacy downgrade tests. Worker/engine stay 1.5; C2 producer/lease and C3 dashboard remain open.
 
 PQC-052D2B / ADR 0227 → `pqcscan npm-reconcile` local-only command, strict same-directory regular-file intake, `ReconcileNPM`, versioned schema and fixed match/conflict/unknown reasons → exact-root/top-level, nested-version, range, missing/conflicting metadata, workspace, malformed/link/private-marker, schema-forgery and CLI-no-leak tests. Signed report, CBOM, policy, database and dashboard remain unchanged; D2C receiver-first integration is open.

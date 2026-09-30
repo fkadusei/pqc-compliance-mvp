@@ -2,7 +2,7 @@
 
 ## D2B exact request/record preview
 
-D2C1 adds a separate receive-only report 1.6 schema for a future signed native root-pair comparison. Existing CLI and worker scans still emit report 1.5 and the dashboard has no comparison view. Do not interpret the new schema as live scanner output. [ADR 0228](adr/0228-receiver-first-npm-record-evidence.md) describes its explicit compatibility gate and remaining producer/UI steps.
+D2C1 added receive-only report 1.6; D2C2 now lets an organization administrator explicitly request it for a native repository root pair through governed job 1.2. Ordinary CLI/worker jobs still emit 1.5. A compatible runner signs the minimized comparison with the full report; the receiver validates and stores it, but the dashboard has no npm comparison view yet. An absent or unsafe pair fails the requested job without a 1.5 fallback. A range, workspace or contradiction is retained as UNKNOWN/CONFLICT with incomplete scan evidence, never silently treated as installed or GREEN. [ADR 0228](adr/0228-receiver-first-npm-record-evidence.md) and [ADR 0229](adr/0229-governed-npm-root-pair-producer.md) define the boundary.
 
 From the project root, build the CLI and compare the paired synthetic files without installing or running their contents:
 
@@ -55,6 +55,6 @@ For privacy, recognized direct-manifest dependencies using opaque URL/path/alias
 - Download URLs, integrity strings and script fields are omitted; nothing is fetched or executed.
 - Unsupported/ambiguous files fail manifest coverage. A workspace/link or old lockfile format can therefore yield incomplete coverage; that is a collector limitation, not proof of a vulnerable application.
 
-The ordinary scanner retains the source file path but not individual installation slots. It still does not reconcile package.json requests in the CBOM or verify download integrity/origin or build dependency relationships. D2B's separate local preview preserves root/top-level provenance; D2C1 can receive a compatible signed representation but does not yet produce one. Broader graph semantics remain separate. Full limits and decisions are in [ADR 0216](adr/0216-npm-lockfile-recorded-evidence.md), [ADR 0226](adr/0226-strict-npm-direct-manifest-projection.md), [ADR 0227](adr/0227-local-npm-request-lock-reconciliation.md) and [ADR 0228](adr/0228-receiver-first-npm-record-evidence.md).
+The ordinary scanner retains the source file path but not individual installation slots. Its CBOM still does not select an installed version or verify download integrity/origin or build dependency relationships. D2B's separate local preview preserves root/top-level provenance; D2C2 carries that safe comparison only in an explicitly governed signed report. Broader graph semantics remain separate. Full limits and decisions are in [ADR 0216](adr/0216-npm-lockfile-recorded-evidence.md), [ADR 0226](adr/0226-strict-npm-direct-manifest-projection.md), [ADR 0227](adr/0227-local-npm-request-lock-reconciliation.md), [ADR 0228](adr/0228-receiver-first-npm-record-evidence.md) and [ADR 0229](adr/0229-governed-npm-root-pair-producer.md).
 
 Dedicated tests: `go test ./internal/scanner/manifest`. The general 39-case quality corpus is unchanged; its new npm-lock profile remains `not-exercised` there rather than claiming an accuracy measurement from separate parser tests.

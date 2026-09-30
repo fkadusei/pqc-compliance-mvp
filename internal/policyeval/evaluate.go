@@ -53,6 +53,12 @@ func Evaluate(ctx context.Context, req Request) (Result, error) {
 // PreflightHosted rejects unsupported or incompatible registered policy before
 // acquiring target content. It does not create a scan decision.
 func PreflightHosted(ctx context.Context, p policyprofile.Profile, digest, engineVersion, jobVersion, rulesetDigest string, at time.Time) error {
+	if jobVersion == "1.2.0" {
+		if ctx.Err() != nil || at.IsZero() || at.Location() != time.UTC || rulesetDigest == "" || ValidateExecutableProfile(p) != nil || !policyprofile.ActiveAt(p, at) || policyprofile.VerifyDigest(p, digest) != nil || policyprofile.CheckCompatibility(p, policyprofile.CompatibilityInput{EngineVersion: engineVersion, JobSchemaVersion: jobVersion, ReportSchemaVersion: "1.6.0", RulesetDigest: rulesetDigest}) != nil {
+			return ErrInvalid
+		}
+		return nil
+	}
 	r := emptyCompilationReport(engineVersion, at)
 	_, err := evaluate(ctx, Request{Profile: p, ExpectedProfileDigest: digest, Report: r, At: at}, jobVersion, rulesetDigest)
 	return err
@@ -61,7 +67,8 @@ func PreflightHosted(ctx context.Context, p policyprofile.Profile, digest, engin
 // EvaluateHosted evaluates the exact lease-selected profile over the completed
 // report. The receiver independently recomputes it before acceptance.
 func EvaluateHosted(ctx context.Context, req Request, jobVersion, rulesetDigest, rulesetVersion string) (Result, error) {
-	if jobVersion != "1.1.0" || rulesetDigest == "" || rulesetVersion == "" || !req.At.Equal(req.Report.GeneratedAt) {
+	validReport := (jobVersion == "1.1.0" && req.Report.SchemaVersion == "1.5.0") || (jobVersion == "1.2.0" && req.Report.SchemaVersion == "1.6.0")
+	if !validReport || rulesetDigest == "" || rulesetVersion == "" || !req.At.Equal(req.Report.GeneratedAt) {
 		return Result{}, ErrInvalid
 	}
 	out, err := evaluate(ctx, req, jobVersion, rulesetDigest)
@@ -109,7 +116,8 @@ func evaluate(ctx context.Context, req Request, jobContext, rulesetDigest string
 		return Result{}, err
 	}
 	p, r := req.Profile, req.Report
-	if req.At.IsZero() || req.At.Location() != time.UTC || req.At.Before(r.GeneratedAt) || (r.SchemaVersion != "1.5.0" && (jobContext != "1.1.0" || r.SchemaVersion != "1.6.0")) || len(p.Rules) > 100 || len(r.Findings) > 10000 {
+	validReport := r.SchemaVersion == "1.5.0" || (r.SchemaVersion == "1.6.0" && (jobContext == "1.1.0" || jobContext == "1.2.0"))
+	if req.At.IsZero() || req.At.Location() != time.UTC || req.At.Before(r.GeneratedAt) || !validReport || len(p.Rules) > 100 || len(r.Findings) > 10000 {
 		return Result{}, ErrInvalid
 	}
 	if err := ValidateExecutableProfile(p); err != nil {
@@ -124,7 +132,7 @@ func evaluate(ctx context.Context, req Request, jobContext, rulesetDigest string
 		return Result{}, ErrInvalid
 	}
 	digest, err := policyprofile.Digest(p)
-	if jobContext == "1.1.0" {
+	if jobContext == "1.1.0" || jobContext == "1.2.0" {
 		if policyprofile.VerifyDigest(p, req.ExpectedProfileDigest) != nil {
 			return Result{}, ErrInvalid
 		}

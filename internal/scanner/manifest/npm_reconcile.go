@@ -8,6 +8,7 @@ import (
 	"errors"
 	"strings"
 
+	"github.com/example/pqcscan/internal/model"
 	"github.com/google/jsonschema-go/jsonschema"
 )
 
@@ -234,4 +235,19 @@ func MarshalNPMReconciliation(result NPMReconciliation) ([]byte, error) {
 		return nil, ErrNPMReconciliation
 	}
 	return body, nil
+}
+
+// nativeNPMEvidence projects the already validated root-pair comparison into
+// the versioned signed-report shape. Only the governed repository scan asks
+// for this; ordinary scanner and local-preview outputs remain unchanged.
+func nativeNPMEvidence(ctx context.Context, manifestBody, lockBody []byte) (*model.NPMReconciliationEvidence, error) {
+	local, err := ReconcileNPM(ctx, manifestBody, lockBody)
+	if err != nil || len(local.Claims) < 1 || len(local.Claims) > 256 {
+		return nil, ErrNPMReconciliation
+	}
+	out := &model.NPMReconciliationEvidence{SchemaVersion: "1.0.0", Mode: "NATIVE_REPOSITORY_ROOT_PAIR", EvidenceTrust: "TARGET_CONTROLLED_RECORDS", ManifestSource: "package.json", LockSource: "package-lock.json", Claims: make([]model.NPMReconciliationClaim, 0, len(local.Claims))}
+	for _, claim := range local.Claims {
+		out.Claims = append(out.Claims, model.NPMReconciliationClaim{Name: claim.Name, Scope: claim.Scope, RequestedVersion: claim.RequestedVersion, RootRequestedVersion: claim.RootRequestedVersion, TopLevelRecordedVersion: claim.TopLevelRecordedVersion, TopLevelSlot: claim.TopLevelSlot, AdditionalRecordedVersions: claim.AdditionalRecordedVersions, State: claim.State, Reason: claim.Reason})
+	}
+	return out, nil
 }

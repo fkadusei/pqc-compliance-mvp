@@ -790,13 +790,14 @@ func (s *Server) getEvidenceImport(writer http.ResponseWriter, request *http.Req
 }
 
 type createJobRequest struct {
-	AssetID       string                   `json:"asset_id"`
-	Deadline      time.Time                `json:"deadline"`
-	ExecutionMode execution.ExecutionMode  `json:"execution_mode"`
-	Target        execution.Target         `json:"target"`
-	Ruleset       execution.RulesetRef     `json:"ruleset"`
-	Policy        execution.PolicyRef      `json:"policy"`
-	Evidence      execution.EvidencePolicy `json:"evidence"`
+	AssetID                   string                   `json:"asset_id"`
+	Deadline                  time.Time                `json:"deadline"`
+	ExecutionMode             execution.ExecutionMode  `json:"execution_mode"`
+	Target                    execution.Target         `json:"target"`
+	Ruleset                   execution.RulesetRef     `json:"ruleset"`
+	Policy                    execution.PolicyRef      `json:"policy"`
+	Evidence                  execution.EvidencePolicy `json:"evidence"`
+	NPMReconciliationRequired bool                     `json:"npm_reconciliation_required,omitempty"`
 }
 
 type leaseResponse struct {
@@ -854,7 +855,11 @@ func (s *Server) createJob(writer http.ResponseWriter, request *http.Request) {
 		writeAPIError(writer, request, http.StatusInternalServerError, "internal_error", "the request could not be completed")
 		return
 	}
-	job := execution.ScanJob{SchemaVersion: execution.PolicyJobSchemaVersion, JobID: jobID, OrganizationID: principal.OrganizationID,
+	jobVersion := execution.PolicyJobSchemaVersion
+	if body.NPMReconciliationRequired {
+		jobVersion = execution.NPMJobSchemaVersion
+	}
+	job := execution.ScanJob{SchemaVersion: jobVersion, JobID: jobID, OrganizationID: principal.OrganizationID,
 		RequestedAt: s.clock().UTC(), RequestedBy: principal.Subject, Deadline: body.Deadline, ExecutionMode: body.ExecutionMode,
 		Asset: asset, Target: body.Target, Ruleset: body.Ruleset, Policy: body.Policy, Evidence: body.Evidence}
 	if err := s.store.CreateJob(request.Context(), job); err != nil {
@@ -1202,12 +1207,13 @@ func (s *Server) revokeRunnerKey(writer http.ResponseWriter, request *http.Reque
 func (s *Server) leaseJob(writer http.ResponseWriter, request *http.Request) {
 	principal := principalFrom(request)
 	var body struct {
-		RunnerVersion             string                      `json:"runner_version"`
-		ExecutionMode             execution.ExecutionMode     `json:"execution_mode"`
-		SignatureProfile          string                      `json:"signature_profile"`
-		Signers                   []execution.SignatureKeyRef `json:"signers"`
-		TTLSeconds                int                         `json:"ttl_seconds"`
-		PolicyResultSchemaVersion string                      `json:"policy_result_schema_version,omitempty"`
+		RunnerVersion                  string                      `json:"runner_version"`
+		ExecutionMode                  execution.ExecutionMode     `json:"execution_mode"`
+		SignatureProfile               string                      `json:"signature_profile"`
+		Signers                        []execution.SignatureKeyRef `json:"signers"`
+		TTLSeconds                     int                         `json:"ttl_seconds"`
+		PolicyResultSchemaVersion      string                      `json:"policy_result_schema_version,omitempty"`
+		NPMReconciliationSchemaVersion string                      `json:"npm_reconciliation_schema_version,omitempty"`
 	}
 	if err := s.decodeJSON(writer, request, &body); err != nil {
 		return
@@ -1218,7 +1224,20 @@ func (s *Server) leaseJob(writer http.ResponseWriter, request *http.Request) {
 	}
 	var leased postgres.LeasedJob
 	var err error
-	if body.PolicyResultSchemaVersion != "" {
+	if body.NPMReconciliationSchemaVersion != "" {
+		if body.NPMReconciliationSchemaVersion != "1.0.0" || body.PolicyResultSchemaVersion != "1.3.0" {
+			writeAPIError(writer, request, http.StatusBadRequest, "invalid_request", "unsupported npm reconciliation capability")
+			return
+		}
+		npmStore, ok := s.store.(interface {
+			LeaseNextNPMJob(context.Context, string, string, string, execution.ExecutionMode, string, []execution.SignatureKeyRef, time.Time, time.Duration, execution.CompatibilityPolicy) (postgres.LeasedJob, error)
+		})
+		if !ok {
+			writeAPIError(writer, request, http.StatusServiceUnavailable, "unavailable", "npm reconciliation leasing is unavailable")
+			return
+		}
+		leased, err = npmStore.LeaseNextNPMJob(request.Context(), principal.OrganizationID, principal.Subject, body.RunnerVersion, body.ExecutionMode, body.SignatureProfile, body.Signers, s.clock().UTC(), time.Duration(body.TTLSeconds)*time.Second, s.compatibility)
+	} else if body.PolicyResultSchemaVersion != "" {
 		if body.PolicyResultSchemaVersion != "1.3.0" {
 			writeAPIError(writer, request, http.StatusBadRequest, "invalid_request", "unsupported policy-result capability")
 			return

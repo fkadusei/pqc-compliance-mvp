@@ -49,8 +49,9 @@ type Engine struct {
 }
 
 type RepositoryRequest struct {
-	Target string
-	Asset  model.Asset
+	Target                   string
+	Asset                    model.Asset
+	RequireNPMReconciliation bool
 }
 
 type TLSRequest struct {
@@ -106,9 +107,15 @@ func (engine *Engine) ScanRepository(ctx context.Context, request RepositoryRequ
 		return model.Report{}, errors.New("repository suppression loader is not configured")
 	}
 
-	result, err := engine.collect(ctx, scanner.Target{Path: request.Target}, engine.repositoryScanners)
+	result, err := engine.collect(ctx, scanner.Target{Path: request.Target, RequireNPMReconciliation: request.RequireNPMReconciliation}, engine.repositoryScanners)
 	if err != nil {
 		return model.Report{}, err
+	}
+	if request.RequireNPMReconciliation && result.NPMReconciliation == nil {
+		return model.Report{}, errors.New("repository npm root-pair reconciliation is unavailable")
+	}
+	if !request.RequireNPMReconciliation {
+		result.NPMReconciliation = nil
 	}
 	generatedAt, err := engine.generatedAt()
 	if err != nil {
@@ -163,6 +170,12 @@ func (engine *Engine) collect(ctx context.Context, target scanner.Target, scanne
 		combined.Components = append(combined.Components, result.Components...)
 		combined.Errors = append(combined.Errors, result.Errors...)
 		combined.Coverage = mergeCoverage(combined.Coverage, result.Coverage)
+		if result.NPMReconciliation != nil {
+			if combined.NPMReconciliation != nil {
+				return scanner.Result{}, errors.New("repository scanners returned conflicting npm comparison evidence")
+			}
+			combined.NPMReconciliation = result.NPMReconciliation
+		}
 	}
 	if err := ctx.Err(); err != nil {
 		return scanner.Result{}, err
@@ -188,23 +201,28 @@ func (engine *Engine) report(target string, asset model.Asset, generatedAt time.
 	classicalResult.Findings = policy.Annotate(classicalResult.Findings)
 	status := policy.Evaluate(classicalResult.Findings, result.Coverage, len(result.Errors))
 	assessment := policy.Overall(classicalResult.Findings, result.Coverage, len(result.Errors))
+	version := ReportSchemaVersion
+	if result.NPMReconciliation != nil {
+		version = "1.6.0"
+	}
 	return model.Report{
-		Assessment:    &assessment,
-		SchemaVersion: ReportSchemaVersion,
-		ToolVersion:   engine.toolVersion,
-		GeneratedAt:   generatedAt,
-		Target:        target,
-		Asset:         asset,
-		Status:        status,
-		Classical:     &classicalResult.Classical,
-		Standards:     &classicalResult.Standards,
-		Conclusion:    conclusion(asset.Type, result.Findings, result.Errors),
-		Summary:       summarize(classicalResult.Findings),
-		Findings:      classicalResult.Findings,
-		CBOM:          result.Components,
-		Coverage:      result.Coverage,
-		Suppressions:  suppressions,
-		Errors:        result.Errors,
+		Assessment:        &assessment,
+		NPMReconciliation: result.NPMReconciliation,
+		SchemaVersion:     version,
+		ToolVersion:       engine.toolVersion,
+		GeneratedAt:       generatedAt,
+		Target:            target,
+		Asset:             asset,
+		Status:            status,
+		Classical:         &classicalResult.Classical,
+		Standards:         &classicalResult.Standards,
+		Conclusion:        conclusion(asset.Type, result.Findings, result.Errors),
+		Summary:           summarize(classicalResult.Findings),
+		Findings:          classicalResult.Findings,
+		CBOM:              result.Components,
+		Coverage:          result.Coverage,
+		Suppressions:      suppressions,
+		Errors:            result.Errors,
 	}
 }
 
