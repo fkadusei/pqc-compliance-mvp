@@ -16,7 +16,9 @@ import (
 func npmSignedAcceptanceFixture(t *testing.T) (HybridAcceptanceInput, HybridResultSubmission, *mldsa65.PrivateKey, ed25519.PrivateKey) {
 	t.Helper()
 	input, old, ml, ed := policyAcceptanceFixture(t, 2048)
+	input.Job.SchemaVersion = NPMJobSchemaVersion
 	profile := *input.PolicyProfile
+	profile.Compatibility.JobSchemaVersions = []string{NPMJobSchemaVersion}
 	profile.Compatibility.ReportSchemaVersions = []string{"1.5.0", "1.6.0"}
 	registryDigest, err := policyprofile.Digest(profile)
 	if err != nil {
@@ -72,6 +74,21 @@ func TestNPMReceiverFirstHybridAcceptanceAndDowngradeClosure(t *testing.T) {
 	if _, err := AcceptHybridResultSubmission(oldReceiver, signed); err == nil {
 		t.Fatal("old receiver accepted new report without negotiation")
 	}
+	oldJob := input
+	oldJob.Job.SchemaVersion = PolicyJobSchemaVersion
+	if _, err := AcceptHybridResultSubmission(oldJob, signed); err == nil {
+		t.Fatal("old policy job accepted npm report without job capability")
+	}
+	downgraded := signed.Envelope
+	downgraded.Report.SchemaVersion = "1.5.0"
+	downgraded.Report.NPMReconciliation = nil
+	downgradedSubmission, err := SignHybridResultSubmission(ml, ed, signed.LeaseID, signed.LeaseAttempt, strings.Repeat("d", 32), signed.Signatures[0].KeyID, signed.Signatures[1].KeyID, signed.SignedAt, downgraded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := AcceptHybridResultSubmission(input, downgradedSubmission); err == nil {
+		t.Fatal("npm job accepted a signed 1.5 fallback")
+	}
 	oldProfile := *input.PolicyProfile
 	oldProfile.Compatibility.ReportSchemaVersions = []string{"1.5.0"}
 	oldProfileDigest, err := policyprofile.Digest(oldProfile)
@@ -102,5 +119,15 @@ func TestNPMReceiverFirstHybridAcceptanceAndDowngradeClosure(t *testing.T) {
 	legacy.PolicyDecision = nil
 	if _, err := SignHybridResultSubmission(ml, ed, signed.LeaseID, signed.LeaseAttempt, strings.Repeat("l", 32), signed.Signatures[0].KeyID, signed.Signatures[1].KeyID, signed.SignedAt, legacy); err == nil {
 		t.Fatal("legacy result accepted report 1.6 evidence")
+	}
+}
+
+func TestNPMJobCannotTargetTLS(t *testing.T) {
+	input, _, _, _ := npmSignedAcceptanceFixture(t)
+	job := input.Job
+	job.Asset.Type = "tls-endpoint"
+	job.Target = Target{Kind: "tls-endpoint", TLS: &TLSTarget{Endpoint: "example.com:443", ServerName: "example.com", AllowHosts: []string{"example.com"}, TimeoutSeconds: 3}}
+	if err := ValidateJob(job); err == nil {
+		t.Fatal("npm root-pair job accepted a TLS target")
 	}
 }

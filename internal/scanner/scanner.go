@@ -7,17 +7,19 @@ import (
 )
 
 type Target struct {
-	Path       string
-	Endpoint   string
-	ServerName string
-	AllowHosts []string
-	Timeout    time.Duration
+	Path                     string
+	RequireNPMReconciliation bool
+	Endpoint                 string
+	ServerName               string
+	AllowHosts               []string
+	Timeout                  time.Duration
 }
 type Result struct {
-	Findings   []model.Finding
-	Components []model.Component
-	Errors     []model.ScanError
-	Coverage   model.Coverage
+	Findings          []model.Finding
+	Components        []model.Component
+	Errors            []model.ScanError
+	Coverage          model.Coverage
+	NPMReconciliation *model.NPMReconciliationEvidence
 }
 
 // Scanner is the stable plugin boundary. Implementations must be deterministic

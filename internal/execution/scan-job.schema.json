@@ -1,12 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://pqcscan.local/schema/scan-job-1.1.0.json",
+  "$id": "https://pqcscan.local/schema/scan-job-1.2.0.json",
   "title": "pqcscan scan job",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema_version", "job_id", "organization_id", "requested_at", "requested_by", "deadline", "execution_mode", "asset", "target", "ruleset", "policy", "evidence"],
   "properties": {
-    "schema_version": {"enum": ["1.0.0", "1.1.0"]},
+    "schema_version": {"enum": ["1.0.0", "1.1.0", "1.2.0"]},
     "job_id": {"$ref": "#/$defs/id"},
     "organization_id": {"$ref": "#/$defs/id"},
     "requested_at": {"type": "string", "format": "date-time"},
@@ -19,6 +19,7 @@
     "policy": {"$ref": "#/$defs/versioned_ref"},
     "evidence": {"$ref": "#/$defs/evidence"}
   },
+  "allOf": [{"if": {"properties": {"schema_version": {"const": "1.2.0"}}}, "then": {"properties": {"target": {"properties": {"kind": {"const": "repository"}}}}}}],
   "$defs": {
     "id": {"type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"},
     "execution_mode": {"enum": ["managed", "connector", "ci"]},

@@ -905,9 +905,13 @@ func (s *Store) CreateJob(ctx context.Context, job execution.ScanJob) error {
 		if current != job.Asset {
 			return errors.New("create scan job: asset or owner snapshot does not match governed asset record")
 		}
-		if job.SchemaVersion == execution.PolicyJobSchemaVersion {
+		if job.SchemaVersion == execution.PolicyJobSchemaVersion || job.SchemaVersion == execution.NPMJobSchemaVersion {
+			reportVersion := "1.5.0"
+			if job.SchemaVersion == execution.NPMJobSchemaVersion {
+				reportVersion = "1.6.0"
+			}
 			profile, _, err := loadSelectedPolicy(ctx, tx, job.OrganizationID, job.Policy)
-			if err != nil || policyeval.ValidateExecutableProfile(profile) != nil || !policyprofile.ActiveAt(profile, job.RequestedAt) || !versionAllowed(profile.Compatibility.JobSchemaVersions, job.SchemaVersion) || !versionAllowed(profile.Compatibility.ReportSchemaVersions, "1.5.0") || (len(profile.Compatibility.RulesetDigests) > 0 && !versionAllowed(profile.Compatibility.RulesetDigests, job.Ruleset.Digest)) {
+			if err != nil || policyeval.ValidateExecutableProfile(profile) != nil || !policyprofile.ActiveAt(profile, job.RequestedAt) || !versionAllowed(profile.Compatibility.JobSchemaVersions, job.SchemaVersion) || !versionAllowed(profile.Compatibility.ReportSchemaVersions, reportVersion) || (len(profile.Compatibility.RulesetDigests) > 0 && !versionAllowed(profile.Compatibility.RulesetDigests, job.Ruleset.Digest)) {
 				return invalidInput(errors.New("create scan job: selected policy is unavailable or inactive"))
 			}
 		}
@@ -1002,16 +1006,22 @@ func (s *Store) RevokeRunnerKey(ctx context.Context, organizationID, actorID, ru
 // LeaseNextJob expires stale work and atomically acquires the oldest compatible
 // queued job. SKIP LOCKED allows several workers to lease without duplication.
 func (s *Store) LeaseNextJob(ctx context.Context, organizationID, runnerID, runnerVersion string, mode execution.ExecutionMode, signatureProfile string, requestedSigners []execution.SignatureKeyRef, now time.Time, ttl time.Duration, compatibility execution.CompatibilityPolicy) (LeasedJob, error) {
-	return s.leaseNextJob(ctx, organizationID, runnerID, runnerVersion, mode, signatureProfile, requestedSigners, now, ttl, compatibility, false)
+	return s.leaseNextJob(ctx, organizationID, runnerID, runnerVersion, mode, signatureProfile, requestedSigners, now, ttl, compatibility, false, false)
 }
 
 // LeaseNextPolicyJob admits a runner that explicitly supports the hosted
 // policy-result contract. It may also drain historical legacy work.
 func (s *Store) LeaseNextPolicyJob(ctx context.Context, organizationID, runnerID, runnerVersion string, mode execution.ExecutionMode, signatureProfile string, requestedSigners []execution.SignatureKeyRef, now time.Time, ttl time.Duration, compatibility execution.CompatibilityPolicy) (LeasedJob, error) {
-	return s.leaseNextJob(ctx, organizationID, runnerID, runnerVersion, mode, signatureProfile, requestedSigners, now, ttl, compatibility, true)
+	return s.leaseNextJob(ctx, organizationID, runnerID, runnerVersion, mode, signatureProfile, requestedSigners, now, ttl, compatibility, true, false)
 }
 
-func (s *Store) leaseNextJob(ctx context.Context, organizationID, runnerID, runnerVersion string, mode execution.ExecutionMode, signatureProfile string, requestedSigners []execution.SignatureKeyRef, now time.Time, ttl time.Duration, compatibility execution.CompatibilityPolicy, policyReady bool) (LeasedJob, error) {
+// LeaseNextNPMJob is the exact policy-plus-report-1.6 capability path. Older
+// runner requests cannot select queued schema-1.2 jobs.
+func (s *Store) LeaseNextNPMJob(ctx context.Context, organizationID, runnerID, runnerVersion string, mode execution.ExecutionMode, signatureProfile string, requestedSigners []execution.SignatureKeyRef, now time.Time, ttl time.Duration, compatibility execution.CompatibilityPolicy) (LeasedJob, error) {
+	return s.leaseNextJob(ctx, organizationID, runnerID, runnerVersion, mode, signatureProfile, requestedSigners, now, ttl, compatibility, true, true)
+}
+
+func (s *Store) leaseNextJob(ctx context.Context, organizationID, runnerID, runnerVersion string, mode execution.ExecutionMode, signatureProfile string, requestedSigners []execution.SignatureKeyRef, now time.Time, ttl time.Duration, compatibility execution.CompatibilityPolicy, policyReady, npmReady bool) (LeasedJob, error) {
 	if err := validateOrganizationID(organizationID); err != nil {
 		return LeasedJob{}, invalidInput(err)
 	}
@@ -1026,6 +1036,9 @@ func (s *Store) leaseNextJob(ctx context.Context, organizationID, runnerID, runn
 	}
 	if policyReady && (!versionAllowed(compatibility.ResultSchemaVersions, execution.PolicyResultSchemaVersion) || !versionAllowed(compatibility.ReportSchemaVersions, "1.5.0")) {
 		return LeasedJob{}, invalidInput(errors.New("postgres control plane: policy-bound result compatibility is unavailable"))
+	}
+	if npmReady && !versionAllowed(compatibility.ReportSchemaVersions, "1.6.0") {
+		return LeasedJob{}, invalidInput(errors.New("postgres control plane: npm report compatibility is unavailable"))
 	}
 	if now.IsZero() || !isUTC(now) {
 		return LeasedJob{}, invalidInput(errors.New("postgres control plane: lease time must be a non-zero UTC timestamp"))
@@ -1088,8 +1101,8 @@ func (s *Store) leaseNextJob(ctx context.Context, organizationID, runnerID, runn
 		var storedJobSchema string
 		err := tx.QueryRowContext(ctx, `SELECT id,job_json,job_schema_version,version FROM scan_jobs
 			WHERE organization_id=$1 AND state='QUEUED' AND execution_mode=$2 AND deadline>$3
-			AND (job_schema_version='1.0.0' OR ($4 AND job_schema_version='1.1.0'))
-			ORDER BY requested_at,id FOR UPDATE SKIP LOCKED LIMIT 1`, organizationID, mode, now, policyReady).Scan(&jobID, &jobJSON, &storedJobSchema, &leased.JobVersion)
+			AND (job_schema_version='1.0.0' OR ($4 AND job_schema_version='1.1.0') OR ($5 AND job_schema_version='1.2.0'))
+			ORDER BY requested_at,id FOR UPDATE SKIP LOCKED LIMIT 1`, organizationID, mode, now, policyReady, npmReady).Scan(&jobID, &jobJSON, &storedJobSchema, &leased.JobVersion)
 		if errors.Is(err, sql.ErrNoRows) {
 			return ErrNoJobAvailable
 		}
@@ -1744,7 +1757,7 @@ func (s *Store) AcceptHybridResult(ctx context.Context, organizationID string, s
 		}
 		var policyProfile *policyprofile.Profile
 		var policyRegistryDigest string
-		if job.SchemaVersion == execution.PolicyJobSchemaVersion {
+		if job.SchemaVersion == execution.PolicyJobSchemaVersion || job.SchemaVersion == execution.NPMJobSchemaVersion {
 			profile, digest, err := loadSelectedPolicy(ctx, tx, organizationID, job.Policy)
 			if err != nil {
 				return invalidInput(errors.New("accept hybrid result: selected policy is unavailable"))

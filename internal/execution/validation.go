@@ -97,6 +97,9 @@ func ValidateJob(job ScanJob) error {
 	if job.Asset.Type != job.Target.Kind {
 		return errors.New("validate scan job: asset type does not match target kind")
 	}
+	if job.SchemaVersion == NPMJobSchemaVersion && (job.Target.Kind != "repository" || job.Target.Repository == nil) {
+		return errors.New("validate scan job: npm evidence requires a repository target")
+	}
 	if err := validateAgainstSchema(jobSchemaBytes, job); err != nil {
 		return fmt.Errorf("validate scan job: %w", err)
 	}
@@ -182,9 +185,12 @@ func ValidateResultForJob(job ScanJob, envelope ScanResultEnvelope) error {
 	if envelope.Ruleset != job.Ruleset || envelope.Policy != job.Policy || envelope.Evidence != job.Evidence {
 		return errors.New("validate scan result for job: ruleset, policy, or evidence policy does not match job")
 	}
-	if job.SchemaVersion == PolicyJobSchemaVersion {
+	if job.SchemaVersion == PolicyJobSchemaVersion || job.SchemaVersion == NPMJobSchemaVersion {
 		if envelope.SchemaVersion != PolicyResultSchemaVersion || envelope.PolicyDecision == nil {
 			return errors.New("validate scan result for job: policy-bound result is required")
+		}
+		if (job.SchemaVersion == NPMJobSchemaVersion && envelope.Report.SchemaVersion != "1.6.0") || (job.SchemaVersion == PolicyJobSchemaVersion && envelope.Report.SchemaVersion != "1.5.0") {
+			return errors.New("validate scan result for job: report schema does not match governed job capability")
 		}
 		decision := envelope.PolicyDecision
 		if decision.ProfileID != job.Policy.Name || decision.ProfileVersion != job.Policy.Version || decision.RulesetDigest != job.Ruleset.Digest || decision.RulesetVersion != job.Ruleset.Version || !decision.EvidenceGeneratedAt.Equal(envelope.Report.GeneratedAt) || !decision.EvaluatedAt.Equal(envelope.Report.GeneratedAt) || decision.CoverageComplete != (envelope.Report.Coverage.Complete() && len(envelope.Report.Errors) == 0) {

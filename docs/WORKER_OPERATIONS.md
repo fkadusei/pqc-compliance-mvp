@@ -1,5 +1,7 @@
 # Worker operations — lease lifecycle evaluation
 
+**Governed npm root-pair jobs (ADR 0229):** a job with schema 1.2 requires the exact policy-result and npm-comparison lease capabilities. The worker preflights its registered policy for report 1.6 before acquisition, reads only a contained regular root package.json/package-lock.json pair, signs the minimized comparison and policy result, and never falls back to 1.5. Missing/unsafe/over-limit/no-recognized-claim evidence produces a classified job failure and no signed result. UNKNOWN/CONFLICT stays in a partial report, not GREEN. This is locally qualified against synthetic PostgreSQL, not installed-package proof or production qualification.
+
 ## What is implemented
 
 `pqcscan-worker` is a separate long-running process around the tested worker library. It runs exactly one lease cycle at a time, retries a durable pending result before requesting new work, renews active work through authenticated heartbeats, delivers control-plane cancellation, reports only closed failure classifications, polls with bounded jitter, backs off after transient infrastructure failures, stops after a configured consecutive-failure limit, and handles `SIGINT`/`SIGTERM` with a bounded graceful shutdown.

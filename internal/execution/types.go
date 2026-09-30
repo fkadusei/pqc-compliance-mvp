@@ -13,6 +13,7 @@ const (
 	JobSchemaVersion          = "1.0.0"
 	ResultSchemaVersion       = "1.0.0"
 	PolicyJobSchemaVersion    = "1.1.0"
+	NPMJobSchemaVersion       = "1.2.0"
 	PolicyResultSchemaVersion = "1.1.0"
 )
 

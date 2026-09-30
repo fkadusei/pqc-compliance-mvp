@@ -25,6 +25,7 @@ var ErrInvalidPolicyProjection = errors.New("dashboard: accepted policy projecti
 type policyProjectionRecord struct {
 	JobSchemaVersion      string    `json:"job_schema_version"`
 	ResultSchemaVersion   string    `json:"result_schema_version"`
+	ReportSchemaVersion   string    `json:"report_schema_version"`
 	EnvelopeSchemaVersion string    `json:"envelope_schema_version"`
 	SignatureProfile      string    `json:"signature_profile"`
 	ReferenceID           string    `json:"reference_id"`
@@ -66,12 +67,13 @@ func ProjectNativePolicy(body []byte, observedAt time.Time) (PolicyAssessment, e
 		return PolicyAssessment{}, ErrInvalidPolicyProjection
 	}
 	if p.JobSchemaVersion == execution.JobSchemaVersion && p.ResultSchemaVersion == execution.ResultSchemaVersion {
-		if p.Decision != nil {
+		if p.Decision != nil || (p.ReportSchemaVersion != "1.4.0" && p.ReportSchemaVersion != "1.5.0") {
 			return PolicyAssessment{}, ErrInvalidPolicyProjection
 		}
 		return PolicyAssessment{State: PolicyLegacyNotRecorded}, nil
 	}
-	if p.JobSchemaVersion != execution.PolicyJobSchemaVersion || p.ResultSchemaVersion != execution.PolicyResultSchemaVersion || p.SignatureProfile != execution.HybridSignatureProfile || p.Decision == nil {
+	validPolicyReport := (p.JobSchemaVersion == execution.PolicyJobSchemaVersion && p.ReportSchemaVersion == "1.5.0") || (p.JobSchemaVersion == execution.NPMJobSchemaVersion && p.ReportSchemaVersion == "1.6.0")
+	if !validPolicyReport || p.ResultSchemaVersion != execution.PolicyResultSchemaVersion || p.SignatureProfile != execution.HybridSignatureProfile || p.Decision == nil {
 		return PolicyAssessment{}, ErrInvalidPolicyProjection
 	}
 	v := p.Decision

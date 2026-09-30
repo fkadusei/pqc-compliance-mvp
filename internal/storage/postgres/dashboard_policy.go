@@ -16,6 +16,7 @@ import (
 const dashboardPolicyProjectionSQL = `SELECT sr.job_id,sr.accepted_at,jsonb_build_object(
 	'job_schema_version',sj.job_schema_version,
 	'result_schema_version',sr.result_schema_version,
+	'report_schema_version',sr.report_schema_version,
 	'envelope_schema_version',sr.envelope_json->>'schema_version',
 	'signature_profile',sr.signature_profile,
 	'reference_id',sj.job_json->'policy'->>'name',
