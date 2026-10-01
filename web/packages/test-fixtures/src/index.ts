@@ -176,17 +176,25 @@ function noEvidenceAsset(id: string, name: string, type: "repository" | "tls-end
 }
 
 function detail(item: AssetPage["items"][number]): AssetDetail {
-  const base: AssetDetail = { schema_version: "1.3.0", snapshot_at: fixturePortfolioSummary.snapshot_at, id: item.id, name: item.name,
+  const base: AssetDetail = { schema_version: "1.4.0", snapshot_at: fixturePortfolioSummary.snapshot_at, id: item.id, name: item.name,
     type: item.type, platform: item.platform, owner: { name: item.owner.name, email: `${item.id}@example.test`, ...(item.owner.team === undefined ? {} : { team: item.owner.team }),
       authority: "GOVERNED_ASSET_RECORD", directory_status: "NOT_DIRECTORY_VERIFIED" }, updated_at: item.updated_at,
     enterprise_context: { version: 1, provenance_kind: item.id === "treasury-batch" ? "import" : "manual", confidence: item.id === "treasury-batch" ? "verified" : "declared",
       observed_at: item.updated_at, valid_from: "2026-01-01T00:00:00Z", fields: enterpriseFields(item.id) } };
   if (item.latest_evidence === undefined) return base;
-  return { ...base, latest_evidence: { ...item.latest_evidence, evidence_id: `fixture-${item.id}`, organization_policy: fixturePolicyAssessment(item.id, item.latest_evidence.source_kind, item.latest_evidence.observed_at), source_name: item.latest_evidence.source_kind === "NATIVE_SIGNED_SCAN" ? "PQCScan" : "Synthetic CMDB",
+  return { ...base, latest_evidence: { ...item.latest_evidence, evidence_id: `fixture-${item.id}`, organization_policy: fixturePolicyAssessment(item.id, item.latest_evidence.source_kind, item.latest_evidence.observed_at), npm_reconciliation: fixtureNPMAssessment(item.id, item.latest_evidence.source_kind), source_name: item.latest_evidence.source_kind === "NATIVE_SIGNED_SCAN" ? "PQCScan" : "Synthetic CMDB",
     source_version: "fixture-1", ...(item.latest_evidence.source_kind === "NATIVE_SIGNED_SCAN" ? { signature_profile: "ML-DSA-65+Ed25519-v1" } : { integration_id: "fixture-import" }),
     coverage: { state: item.latest_evidence.visibility, files_discovered: 120, files_scanned: item.latest_evidence.visibility === "COMPLETE" ? 120 : 84,
       files_unsupported: item.latest_evidence.visibility === "COMPLETE" ? 0 : 36, files_failed: 0, certificates_discovered: 3, certificates_analyzed: 3, certificates_failed: 0 },
     algorithms: algorithmInventory(item.id) } };
+}
+
+function fixtureNPMAssessment(assetID: string, source: "NATIVE_SIGNED_SCAN" | "EXTERNAL_EVIDENCE_IMPORT"): NonNullable<AssetDetail["latest_evidence"]>["npm_reconciliation"] {
+  if (source === "EXTERNAL_EVIDENCE_IMPORT") return { state: "IMPORT_NOT_APPLICABLE" };
+  if (assetID !== "payments-api") return { state: "LEGACY_NOT_RECORDED" };
+  return { state: "RECORDED_COMPARISON", comparison: { evidence_basis: "TARGET_CONTROLLED_RECORDS", total: 1, truncated: false,
+    counts: { matched: 1, conflict: 0, unknown: 0 }, items: [{ name: "jose", scope: "runtime", requested_version: "6.0.0", root_requested_version: "6.0.0",
+      top_level_recorded_version: "6.0.0", additional_recorded_versions: 1, state: "MATCHED_ROOT_RECORD", reason: "EXACT_ROOT_AND_TOP_LEVEL_RECORD_MATCH" }] } };
 }
 
 function fixturePolicyAssessment(assetID: string, source: "NATIVE_SIGNED_SCAN" | "EXTERNAL_EVIDENCE_IMPORT", observedAt: string): NonNullable<AssetDetail["latest_evidence"]>["organization_policy"] {

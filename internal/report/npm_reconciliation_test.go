@@ -114,3 +114,37 @@ func TestNPMReportRejectsForgeryWithoutLeakingSource(t *testing.T) {
 		t.Fatal("unreviewed evidence escaped or leaked")
 	}
 }
+
+func TestNPMUnknownRequiresExactlyOneIncompleteEvidenceMarker(t *testing.T) {
+	value := npmReportFixture()
+	value.NPMReconciliation.Claims[0].RequestedVersion = "^6.0.0"
+	value.NPMReconciliation.Claims[0].RootRequestedVersion = "^6.0.0"
+	value.NPMReconciliation.Claims[0].State = "UNKNOWN"
+	value.NPMReconciliation.Claims[0].Reason = "REQUEST_RANGE_NOT_EVALUATED"
+	value.CBOM[0].Version = "^6.0.0"
+	if validateNPMFixture(t, value) == nil {
+		t.Fatal("unresolved npm evidence without incomplete marker was accepted")
+	}
+	marker := model.ScanError{Scanner: model.NPMReconciliationScanner, Target: model.NPMReconciliationTarget, Message: model.NPMReconciliationUnresolvedMessage}
+	value.Errors = []model.ScanError{marker}
+	assessment := policy.Overall(value.Findings, value.Coverage, len(value.Errors))
+	value.Assessment = &assessment
+	value.Status = policy.Evaluate(value.Findings, value.Coverage, len(value.Errors))
+	if value.Status == model.Green || validateNPMFixture(t, value) != nil {
+		t.Fatal("one correctly marked unknown comparison was rejected or became GREEN")
+	}
+	value.Errors = append(value.Errors, marker)
+	assessment = policy.Overall(value.Findings, value.Coverage, len(value.Errors))
+	value.Assessment = &assessment
+	if validateNPMFixture(t, value) == nil {
+		t.Fatal("duplicated incomplete marker was accepted")
+	}
+	matched := npmReportFixture()
+	matched.Errors = []model.ScanError{marker}
+	assessment = policy.Overall(matched.Findings, matched.Coverage, 1)
+	matched.Assessment = &assessment
+	matched.Status = policy.Evaluate(matched.Findings, matched.Coverage, 1)
+	if validateNPMFixture(t, matched) == nil {
+		t.Fatal("matching comparison with contradictory incomplete marker was accepted")
+	}
+}

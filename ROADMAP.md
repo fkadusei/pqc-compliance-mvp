@@ -1,6 +1,6 @@
 # Roadmap
 
-**Latest scanner edge (2026-09-30):** PQC-052D2C2 adds an explicit administrator job 1.2, exact runner capability and native repository-root producer. The synthetic scan → hybrid signature → PostgreSQL acceptance path is locally qualified; ordinary jobs still emit 1.5, and unresolved comparison evidence is incomplete rather than GREEN. D2C3 adds authorized dashboard projection. Range/workspace resolution, installed-state proof, wider quality qualification and production evidence remain separate.
+**Latest scanner edge (2026-10-01):** PQC-052D2C3 projects accepted root-pair comparison metadata into authorized latest asset detail 1.4 and a strict accessible browser view. Historical native/import states, target-controlled labels, 100-item truncation and receiver-side UNKNOWN/CONFLICT marker conservation prevent false completeness. Return next to PQC-052B2 measured scanner quality; high-severity development-dependency advisories remain a separate security-maintenance gate. Npm history/pagination (D2C4), range/workspace resolution, installed-state proof and production qualification remain separate.
 
 **Historical 2026-09-29 scanner D2A checkpoint:** ADR 0226 hardens direct package.json parsing against duplicate/case-confusing keys, unsafe references, ambiguous recognized scopes, wrong types and resource overflow. Failed files lower coverage without emitting partial CBOM claims. Matrix 1.7.0 changes no measured accuracy answer. D2B's local preview followed; range/workspace/alias semantics and installed-state qualification remain later.
 

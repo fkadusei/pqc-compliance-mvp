@@ -236,6 +236,7 @@ func TestPostgresControlPlaneLifecycle(t *testing.T) {
 	if err != nil || importDetail.LatestEvidence == nil || importDetail.LatestEvidence.SourceKind != "EXTERNAL_EVIDENCE_IMPORT" ||
 		importDetail.LatestEvidence.Trust != "CUSTOMER_ATTESTED" || importDetail.LatestEvidence.Visibility != "PARTIAL" ||
 		importDetail.LatestEvidence.OrganizationPolicy.State != dashboard.PolicyImportNotApplicable ||
+		importDetail.LatestEvidence.NPMReconciliation.State != dashboard.NPMImportNotApplicable ||
 		importDetail.LatestEvidence.PQCStatus != model.Red || importDetail.LatestEvidence.Coverage.State != "PARTIAL" ||
 		importDetail.SchemaVersion != dashboard.AssetDetailSchemaVersion || importDetail.Owner.Authority != "GOVERNED_ASSET_RECORD" ||
 		importDetail.Owner.DirectoryStatus != "NOT_DIRECTORY_VERIFIED" || importDetail.EnterpriseContext == nil ||

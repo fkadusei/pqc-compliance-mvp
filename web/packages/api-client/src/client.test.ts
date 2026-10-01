@@ -77,12 +77,12 @@ describe("runtime dashboard DTO validation", () => {
   });
 
   it("accepts bounded algorithm and enterprise context and rejects count substitution", async () => {
-    const body: Record<string, unknown> = { schema_version: "1.3.0", snapshot_at: "2026-08-27T09:30:00Z", id: "asset-001", name: "Asset", type: "repository", platform: "GitHub",
+    const body: Record<string, unknown> = { schema_version: "1.4.0", snapshot_at: "2026-08-27T09:30:00Z", id: "asset-001", name: "Asset", type: "repository", platform: "GitHub",
       owner: { name: "Owner", email: "owner@example.test", authority: "GOVERNED_ASSET_RECORD", directory_status: "NOT_DIRECTORY_VERIFIED" }, updated_at: "2026-08-27T09:00:00Z",
       enterprise_context: { version: 1, provenance_kind: "import", confidence: "verified", observed_at: "2026-08-27T09:00:00Z", valid_from: "2026-01-01T00:00:00Z",
         fields: [{ id: "business_criticality", value: "high" }, { id: "regions", values: ["us-east-1"] }] },
       latest_evidence: { source_kind: "EXTERNAL_EVIDENCE_IMPORT", evidence_id: "import-1", observed_at: "2026-08-27T09:00:00Z", trust: "CUSTOMER_ATTESTED", visibility: "PARTIAL",
-        source_name: "CMDB", integration_id: "cmdb-1", pqc_status: "RED", classical_status: "RED", standards_status: "YELLOW", organization_policy: { state: "IMPORT_NOT_APPLICABLE" },
+        source_name: "CMDB", integration_id: "cmdb-1", pqc_status: "RED", classical_status: "RED", standards_status: "YELLOW", organization_policy: { state: "IMPORT_NOT_APPLICABLE" }, npm_reconciliation: { state: "IMPORT_NOT_APPLICABLE" },
         coverage: { state: "PARTIAL", files_discovered: 10, files_scanned: 8, files_unsupported: 2, files_failed: 0, certificates_discovered: 0, certificates_analyzed: 0, certificates_failed: 0 },
         algorithms: { total: 1, truncated: false, items: [{ algorithm: "RSA", categories: ["asymmetric"], uses: ["signing"], evidence_bases: ["OBSERVED_FINDING"],
           detection_count: 2, suppressed_detections: 0, pqc: { red: 2, yellow: 0, green: 0, gray: 0 }, parameters: { truncated: false, key_sizes_bits: [1024], estimated_security_strengths_bits: [80], curves: [],
@@ -100,6 +100,41 @@ describe("runtime dashboard DTO validation", () => {
     const parameters = item.parameters as Record<string, unknown>;
     parameters.key_sizes_bits = [3072, 2048];
     await expect(repository.getAssetDetail("asset-001")).rejects.toEqual(expect.objectContaining({ status: 502, code: "invalid_response" }));
+  });
+
+  it("keeps accepted npm records distinct from installation and rejects substituted comparison data", async () => {
+    const base: Record<string, unknown> = { schema_version: "1.4.0", snapshot_at: "2026-08-27T09:30:00Z", id: "asset-001", name: "Asset", type: "repository", platform: "GitHub",
+      owner: { name: "Owner", email: "owner@example.test", authority: "GOVERNED_ASSET_RECORD", directory_status: "NOT_DIRECTORY_VERIFIED" }, updated_at: "2026-08-27T09:00:00Z",
+      latest_evidence: { source_kind: "NATIVE_SIGNED_SCAN", evidence_id: "scan-1", observed_at: "2026-08-27T09:00:00Z", trust: "LEASE_BOUND_HYBRID_SIGNED", visibility: "PARTIAL",
+        pqc_status: "RED", classical_status: "GRAY", standards_status: "GRAY",
+        organization_policy: { state: "EVALUATED", evaluation: { outcome: "UNKNOWN", profile_id: "org.npm", profile_version: "1", profile_digest: `sha3-384:${"a".repeat(96)}`,
+          evaluator_version: "requirement-evaluator-v1", evaluated_at: "2026-08-27T08:59:00Z", coverage_complete: false, counts: { pass: 0, fail: 0, unknown: 1, not_applicable: 0 } } },
+        npm_reconciliation: { state: "RECORDED_COMPARISON", comparison: { evidence_basis: "TARGET_CONTROLLED_RECORDS", total: 1, truncated: false,
+          counts: { matched: 0, conflict: 0, unknown: 1 }, items: [{ name: "jose", scope: "runtime", requested_version: "^6.0.0", root_requested_version: "^6.0.0",
+            top_level_recorded_version: "6.0.0", additional_recorded_versions: 1, state: "UNKNOWN", reason: "REQUEST_RANGE_NOT_EVALUATED" }] } },
+        coverage: { state: "PARTIAL", files_discovered: 2, files_scanned: 2, files_unsupported: 0, files_failed: 0, certificates_discovered: 0, certificates_analyzed: 0, certificates_failed: 0 },
+        algorithms: { total: 0, truncated: false, items: [] } } };
+    let body = structuredClone(base);
+    const mockFetch: typeof globalThis.fetch = async () => new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+    const repository = createHTTPDashboardRepository(createPQCScanClient(mockFetch));
+    expect((await repository.getAssetDetail("asset-001")).latest_evidence?.npm_reconciliation.comparison?.counts.unknown).toBe(1);
+    const rejected = async (change: (value: Record<string, unknown>) => void) => {
+      body = structuredClone(base);
+      change(body);
+      await expect(repository.getAssetDetail("asset-001")).rejects.toEqual(expect.objectContaining({ status: 502, code: "invalid_response" }));
+    };
+    const npm = (value: Record<string, unknown>) => (value.latest_evidence as Record<string, unknown>).npm_reconciliation as Record<string, unknown>;
+    const comparison = (value: Record<string, unknown>) => npm(value).comparison as Record<string, unknown>;
+    await rejected((value) => { (comparison(value).items as Array<Record<string, unknown>>)[0]!.name = "<img src=x onerror=alert(1)>"; });
+    await rejected((value) => { (comparison(value).counts as Record<string, unknown>).unknown = 0; });
+    await rejected((value) => { (comparison(value).items as Array<Record<string, unknown>>)[0]!.top_level_slot = "node_modules/jose"; });
+    await rejected((value) => { (comparison(value).items as Array<Record<string, unknown>>)[0]!.reason = "TOP_LEVEL_SLOT_MISSING"; });
+    await rejected((value) => { (comparison(value).items as Array<Record<string, unknown>>)[0]!.requested_version = "6.0.0"; (comparison(value).items as Array<Record<string, unknown>>)[0]!.root_requested_version = "6.0.0"; });
+    await rejected((value) => { comparison(value).truncated = true; });
+    await rejected((value) => { (value.latest_evidence as Record<string, unknown>).visibility = "COMPLETE"; (value.latest_evidence as Record<string, unknown>).coverage = { state: "COMPLETE", files_discovered: 2, files_scanned: 2, files_unsupported: 0, files_failed: 0, certificates_discovered: 0, certificates_analyzed: 0, certificates_failed: 0 }; });
+    await rejected((value) => { npm(value).state = "LEGACY_NOT_RECORDED"; });
+    await rejected((value) => { (value.latest_evidence as Record<string, unknown>).organization_policy = { state: "LEGACY_NOT_RECORDED" }; });
+    await rejected((value) => { const evidence = value.latest_evidence as Record<string, unknown>; evidence.source_kind = "EXTERNAL_EVIDENCE_IMPORT"; evidence.trust = "CUSTOMER_ATTESTED"; evidence.organization_policy = { state: "IMPORT_NOT_APPLICABLE" }; });
   });
 
   it("validates history ordering, comparison authority and direct relationship bounds", async () => {
@@ -143,10 +178,10 @@ describe("runtime dashboard DTO validation", () => {
     const assessment = { state: "EVALUATED", evaluation: { outcome: "FAIL", profile_id: "org.rsa-minimum", profile_version: "1", profile_digest: `sha3-384:${"a".repeat(96)}`,
       evaluator_version: "requirement-evaluator-v1", evaluated_at: "2026-08-27T08:59:00Z", coverage_complete: true,
       counts: { pass: 0, fail: 1, unknown: 0, not_applicable: 0 } } };
-    const detail: Record<string, unknown> = { schema_version: "1.3.0", snapshot_at: "2026-08-27T09:30:00Z", id: "asset-001", name: "Asset", type: "repository", platform: "GitHub",
+    const detail: Record<string, unknown> = { schema_version: "1.4.0", snapshot_at: "2026-08-27T09:30:00Z", id: "asset-001", name: "Asset", type: "repository", platform: "GitHub",
       owner: { name: "Owner", email: "owner@example.test", authority: "GOVERNED_ASSET_RECORD", directory_status: "NOT_DIRECTORY_VERIFIED" }, updated_at: "2026-08-27T09:00:00Z",
       latest_evidence: { source_kind: "NATIVE_SIGNED_SCAN", evidence_id: "scan-1", observed_at: "2026-08-27T09:00:00Z", trust: "LEASE_BOUND_HYBRID_SIGNED", visibility: "COMPLETE",
-        pqc_status: "RED", classical_status: "GRAY", standards_status: "GRAY", organization_policy: assessment,
+        pqc_status: "RED", classical_status: "GRAY", standards_status: "GRAY", organization_policy: assessment, npm_reconciliation: { state: "LEGACY_NOT_RECORDED" },
         coverage: { state: "COMPLETE", files_discovered: 1, files_scanned: 1, files_unsupported: 0, files_failed: 0, certificates_discovered: 0, certificates_analyzed: 0, certificates_failed: 0 },
         algorithms: { total: 0, truncated: false, items: [] } } };
     const mockFetch: typeof globalThis.fetch = async () => new Response(JSON.stringify(detail), { status: 200, headers: { "Content-Type": "application/json" } });

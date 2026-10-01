@@ -21,6 +21,7 @@ func validateNPMReconciliation(r model.Report) error {
 		return errNPMEvidence
 	}
 	previous := ""
+	unresolved := false
 	for _, claim := range e.Claims {
 		if claim.Name <= previous || claim.TopLevelSlot != "" && claim.TopLevelSlot != "node_modules/"+claim.Name || (claim.TopLevelSlot == "") != (claim.TopLevelRecordedVersion == "") {
 			return errNPMEvidence
@@ -29,6 +30,9 @@ func validateNPMReconciliation(r model.Report) error {
 			return errNPMEvidence
 		}
 		previous = claim.Name
+		if claim.State != "MATCHED_ROOT_RECORD" {
+			unresolved = true
+		}
 		if !hasDirectNPMClaim(r.CBOM, claim) || !validNPMClaimState(claim) {
 			return errNPMEvidence
 		}
@@ -43,6 +47,15 @@ func validateNPMReconciliation(r model.Report) error {
 				return errNPMEvidence
 			}
 		}
+	}
+	markers := 0
+	for _, scanError := range r.Errors {
+		if scanError.Scanner == model.NPMReconciliationScanner && scanError.Target == model.NPMReconciliationTarget && scanError.Message == model.NPMReconciliationUnresolvedMessage {
+			markers++
+		}
+	}
+	if (unresolved && markers != 1) || (!unresolved && markers != 0) {
+		return errNPMEvidence
 	}
 	return nil
 }

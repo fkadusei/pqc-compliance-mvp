@@ -1,5 +1,7 @@
 # Changelog
 
+- PQC-052D2C3 / ADR 0230: expose only safe accepted npm comparison claims in tenant/role-authorized latest asset detail 1.4 and a separate neutral browser panel. Historical native/import states, bounded truncation, strict frontend parsing and receiver-side UNKNOWN/CONFLICT incomplete-marker validation prevent absent or unresolved records from becoming misleading posture. History/pagination and installed-state proof remain open.
+
 - PQC-052D2C2 / ADR 0229: add administrator-selected repository job 1.2, exact runner npm capability, safe root-pair comparison producer and fail-without-1.5-fallback worker path. Synthetic real scans reach hybrid-signed policy recomputation and PostgreSQL acceptance; minimized policy dashboard reads remain available but npm details are not projected. UNKNOWN/CONFLICT is incomplete evidence, not GREEN.
 
 - PQC-052D2C1 / ADR 0228: add receive-only report schema 1.6 for minimized target-controlled npm root-pair comparisons. Only explicit policy-bound hybrid result compatibility may accept it; CBOM coherence, signed bytes and receiver policy recomputation are tested. Engine/worker remain 1.5 and no database, dashboard or posture behavior changes.

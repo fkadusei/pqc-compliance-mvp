@@ -1,5 +1,11 @@
 package model
 
+const (
+	NPMReconciliationScanner           = "manifest"
+	NPMReconciliationTarget            = "package-lock.json"
+	NPMReconciliationUnresolvedMessage = "npm root-pair comparison is unresolved or conflicting"
+)
+
 // NPMReconciliationEvidence is a minimized native-runner assertion about
 // target-controlled root manifest and lockfile records. It is not an installed
 // package or cryptographic-use attestation and never changes posture.

@@ -180,7 +180,7 @@ func (s Scanner) Scan(ctx context.Context, target scanner.Target) scanner.Result
 		if result.NPMReconciliation != nil {
 			for _, claim := range result.NPMReconciliation.Claims {
 				if claim.State != "MATCHED_ROOT_RECORD" {
-					result.Errors = append(result.Errors, model.ScanError{Scanner: s.Name(), Target: "package-lock.json", Message: "npm root-pair comparison is unresolved or conflicting"})
+					result.Errors = append(result.Errors, model.ScanError{Scanner: model.NPMReconciliationScanner, Target: model.NPMReconciliationTarget, Message: model.NPMReconciliationUnresolvedMessage})
 					break
 				}
 			}
