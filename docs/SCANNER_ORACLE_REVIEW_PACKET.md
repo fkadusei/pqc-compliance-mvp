@@ -1,6 +1,6 @@
 # Scanner oracle review packet (unapproved)
 
-Status: prepared for independent review, **not independently reviewed or production-qualified**. PQC-052B2F, 2026-10-01.
+Status: prepared for independent review, **not independently reviewed or production-qualified**. PQC-052B2F/B2G1, 2026-10-01.
 
 ## What a reviewer can inspect
 
@@ -8,12 +8,15 @@ Status: prepared for independent review, **not independently reviewed or product
 | --- | --- | --- | --- |
 | 39 small JSON cases | [`internal/scanquality/corpus.json`](../internal/scanquality/corpus.json), [`manifests.json`](../internal/scanquality/manifests.json), [`public/go/PROVENANCE.md`](../internal/scanquality/public/go/PROVENANCE.md) | Rule/line/selected parameter and exact direct-declaration oracles | Small examples; public Go sources are pinned and licensed, not whole repositories |
 | Seven multi-file synthetic repositories | [`internal/scanquality/testdata/repositories.json`](../internal/scanquality/testdata/repositories.json) | Source/declaration separation, local wrapper gap, Java/.NET attribution, build-tagged/generated/vendor/output scope and compact JavaScript | Test-only files, not customer builds or runtime execution |
+| One pinned whole public repository candidate | [`google/uuid v1.6.0`](../testdata/public_repositories/google-uuid-v1.6.0/PROVENANCE.md), [`public_repository_test.go`](../internal/scanquality/public_repository_test.go) | Two direct MD5/SHA-1 source calls, 31-file tracked snapshot, test-only wrapper/RNG review questions and explicit incomplete coverage | BSD-licensed small Go module; author-reviewed direct oracle, not independent or representative-enterprise acceptance |
 | Certificate/TLS integration scenarios | [`internal/scanquality/transport_test.go`](../internal/scanquality/transport_test.go) | Public certificate parameters and local in-memory TLS trust/name/group outcomes | Outside JSON precision/recall denominators; no live network or private-key serialization |
 | Resource and cancellation scenarios | [`internal/scanquality/resource_test.go`](../internal/scanquality/resource_test.go), [`internal/scanner/repository/repository_test.go`](../internal/scanner/repository/repository_test.go) | 2-MiB file, 50-MiB aggregate, opaque container markers, failed coverage and cancellation | Synthetic sparse files; not enterprise-scale latency or memory acceptance |
 
 Desired answers are authored in `corpus.json`, `manifests.json`, `repositories.json` and the scenario assertions. Native and non-cgo **observed** checkpoints are separate in `testdata/baseline-cgo-native.json`, `testdata/baseline-non-cgo-fallback.json` and the repository fixture's `observed` fields. A passing regression means observations match the checkpoint, not that every desired answer was found. Do not make a defect disappear by changing the desired oracle to the scanner output.
 
 The build-tagged Go fixture expects *both* Linux and Windows source calls in inventory; it does not assert both execute in one build. Generated source under the authorized root is inspected. Vendor, `dist` and `build` directories are excluded by scope, and README content is ignored; those exclusions are not true negatives for algorithm semantics. The compact JavaScript fixture contains one real RSA call and an inert EC-looking string, with a readable positive control. Both parser modes currently match these small expected findings and parameters, but that is not a per-language accuracy rate.
+
+For the whole `google/uuid` candidate, independently adjudicate whether calls to `NewMD5` and `NewSHA1` in `uuid_test.go` are additional test-only finding sites, linked consumers, or outside the direct-primitive metric. Review the two `crypto/rand.Reader` assignments as positive cryptographic RNG inventory gaps, not as `insecure-rng`. Inspect whether MD5/SHA-1 used to make name-based UUIDs is a non-security context; the current classical/standards RED output is an observed deterministic result, **not** independently approved purpose classification. `CONTRIBUTORS` and `.github/CODEOWNERS` are unsupported extensionless files, so the full scan remains coverage-incomplete/PQC GRAY. These questions must be recorded before any oracle correction or threshold claim.
 
 ## Independent-review procedure
 

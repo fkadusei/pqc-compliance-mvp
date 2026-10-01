@@ -320,6 +320,8 @@ The reusable engine is the shared collection/report core for CLI and authenticat
 
 ## Current validation boundary
 
+ADR 0233 / PQC-052B2G1 adds an unchanged, pinned BSD-licensed whole public Go repository as an offline test target under top-level `testdata/`. A bounded fixture identity check and the real engine exercise direct MD5/SHA-1 source calls while preserving incomplete coverage for unsupported extensionless files. The scanner never imports, builds, executes or fetches the target in tests; the fixture is not product code, customer evidence or independent qualification. Wrapper consumers, positive CSPRNG inventory and name-based UUID hash purpose remain open oracle/policy questions.
+
 ADR 0232 / PQC-052B2F adds test-only Go build/generated and compact JavaScript quality variants plus resource checks around the real repository engine. The scanner now observes cancellation before an opaque key-container marker and during source reads, returning failed coverage rather than continuing. This does not change the 2-MiB/50-MiB limits, CryptoDB, policy, tenant/network authority or production qualification. The independent-review packet prepares but does not perform oracle approval.
 
 ADR 0231 / PQC-052C4 narrows Java/.NET repository evidence: bounded same-file type/import attribution and executable-text filtering remove measured local-class/string false positives while retaining exact framework calls. When both native and lexical parsing fail, Java/.NET raw-pattern fallback fails inspection coverage instead of granting evidence. Parser labels and the support matrix advance; CryptoDB, deterministic policy and authority boundaries do not. Cross-file/global imports, build behavior and independent ecosystem qualification remain open.

@@ -1,6 +1,12 @@
 # Scanner quality measurements
 
-## Current variant and resource checkpoint: PQC-052B2F
+## Current whole-public-repository candidate: PQC-052B2G1
+
+The first unchanged whole tracked public repository is [google/uuid v1.6.0](../testdata/public_repositories/google-uuid-v1.6.0/PROVENANCE.md): 31 BSD-licensed files at one pinned commit, stored under top-level `testdata/`, with a bounded test-only snapshot identity. The real engine detects the two author-reviewed **direct primitive** calls `md5.New()` and `sha1.New()` in `hash.go` (lines 50/58) in native and non-cgo modes, with no additional observed findings. This is a case checkpoint, not a measured Go ecosystem accuracy rate. `uuid_test.go`'s wrapper calls and `uuid.go`'s `crypto/rand.Reader` assignments are explicitly unadjudicated inventory questions, not silently scored as successes or misses. The deterministic report is PQC GRAY and classical/standards RED; the sample's two unsupported extensionless files make coverage incomplete. Whether name-based UUID hashing is a non-security context remains a policy-review question, not an automatic downgrade or endorsement of MD5/SHA-1. No source is executed, imported or fetched by the test, and the upstream license is retained. See [ADR 0233](adr/0233-pinned-whole-public-repository-candidate.md) and the [unapproved reviewer packet](SCANNER_ORACLE_REVIEW_PACKET.md).
+
+One small public module does **not** satisfy representative enterprise corpus breadth, independent oracle review, purpose adjudication or per-cell acceptance thresholds. `PQC-052B2G2` remains open.
+
+## Historical variant and resource checkpoint: PQC-052B2F
 
 Seven original synthetic multi-file repositories now run through the default engine in native and non-cgo modes, separately from the unchanged **39-case JSON corpus**. The two new cases add three exact Go RSA sites (2048/3072/4096 bits) across Linux/Windows build-tagged and generated files, plus two exact Node RSA sites (3072-bit compact one-line and 2048-bit expanded). All five new expected findings and five key-size checks match in both modes, with zero observed extra findings **in these small cases**. Scope measurement finds four Go fixture files in traversed scope, scans three, and intentionally ignores one README; vendor, `dist` and `build` trees are not traversed. Excluded files are not counted as semantic true negatives. Both build-tagged variants are inventoried, not selected or executed.
 
