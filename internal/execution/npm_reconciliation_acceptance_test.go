@@ -9,6 +9,7 @@ import (
 
 	"github.com/cloudflare/circl/sign/mldsa/mldsa65"
 	"github.com/example/pqcscan/internal/model"
+	"github.com/example/pqcscan/internal/policy"
 	"github.com/example/pqcscan/internal/policyeval"
 	"github.com/example/pqcscan/internal/policyprofile"
 )
@@ -104,6 +105,11 @@ func TestNPMReceiverFirstHybridAcceptanceAndDowngradeClosure(t *testing.T) {
 	mutated.Envelope.Report.NPMReconciliation.Claims[0].RootRequestedVersion = ""
 	mutated.Envelope.Report.NPMReconciliation.Claims[0].TopLevelRecordedVersion = ""
 	mutated.Envelope.Report.NPMReconciliation.Claims[0].TopLevelSlot = ""
+	mutated.Envelope.Report.Errors = []model.ScanError{{Scanner: model.NPMReconciliationScanner, Target: model.NPMReconciliationTarget, Message: model.NPMReconciliationUnresolvedMessage}}
+	assessment := policy.Overall(mutated.Envelope.Report.Findings, mutated.Envelope.Report.Coverage, len(mutated.Envelope.Report.Errors))
+	mutated.Envelope.Report.Assessment = &assessment
+	mutated.Envelope.Report.Status = policy.Evaluate(mutated.Envelope.Report.Findings, mutated.Envelope.Report.Coverage, len(mutated.Envelope.Report.Errors))
+	mutated.Envelope.Outcome = OutcomePartial
 	if _, err := AcceptHybridResultSubmission(input, mutated); err == nil {
 		t.Fatal("changed npm evidence retained signature authority")
 	}

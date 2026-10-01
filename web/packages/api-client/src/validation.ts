@@ -10,6 +10,8 @@ type EvidenceHistoryEntry = AssetHistory["entries"][number];
 type EvidenceComparison = components["schemas"]["dashboard-evidence-comparison.schema"];
 type RelationshipPage = components["schemas"]["dashboard-relationship-page.schema"];
 type PolicyAssessment = components["schemas"]["dashboard-policy-assessment.schema"];
+type NPMReconciliation = components["schemas"]["dashboard-npm-reconciliation.schema"];
+type NPMComparisonItem = NonNullable<NPMReconciliation["comparison"]>["items"][number];
 
 const identifier = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$/u;
 const assetIdentifier = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/u;
@@ -22,6 +24,9 @@ const roles = new Set(["organization-admin", "security-analyst", "auditor", "ass
 const contextFieldOrder = ["application_id", "business_criticality", "business_unit", "data_classification", "environment", "regions", "service_id"] as const;
 const evidenceBases = new Set(["CBOM_DECLARATION", "OBSERVED_FINDING"]);
 const cryptoOperations = new Set(["unknown", "key-generation", "signing", "verification", "encryption", "decryption", "legacy-read", "hashing", "non-security-checksum", "message-authentication", "key-derivation", "random-generation", "nonce-generation", "key-establishment", "transport-protection", "certificate-validation", "private-key-storage"]);
+const npmName = /^(?:[a-z0-9_~][a-z0-9._~-]*|@[a-z0-9_~][a-z0-9._~-]*\/[a-z0-9_~][a-z0-9._~-]*)$/u;
+const npmRequestVersion = /^[A-Za-z0-9*^~<>=|.+\- ]*$/u;
+const npmRecordedVersion = /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$/u;
 
 export function parseBrowserSession(value: unknown): BrowserSession {
   const object = strictObject(value, ["authenticated", "organization_id", "subject", "roles", "strength", "expires_at"]);
@@ -56,7 +61,7 @@ export function parseAssetPage(value: unknown): AssetPage {
 
 export function parseAssetDetail(value: unknown): AssetDetail {
   const object = strictObject(value, ["schema_version", "snapshot_at", "id", "name", "type", "platform", "owner", "updated_at"], ["enterprise_context", "latest_evidence"]);
-  if (object.schema_version !== "1.3.0" || !dateTime(object.snapshot_at) || !assetID(object.id) || !boundedString(object.name, 1, 256) ||
+  if (object.schema_version !== "1.4.0" || !dateTime(object.snapshot_at) || !assetID(object.id) || !boundedString(object.name, 1, 256) ||
     !oneOf(object.type, ["repository", "tls-endpoint"]) || !boundedString(object.platform, 1, 128) || !dateTime(object.updated_at)) fail();
   const ownerObject = strictObject(object.owner, ["name", "email", "authority", "directory_status"], ["team"]);
   if (!boundedString(ownerObject.name, 1, 256) || !boundedString(ownerObject.email, 3, 320) ||
@@ -66,11 +71,13 @@ export function parseAssetDetail(value: unknown): AssetDetail {
   const directoryStatus = "NOT_DIRECTORY_VERIFIED" as const;
   const owner = ownerObject.team === undefined ? { name: ownerObject.name, email: ownerObject.email, authority: ownerAuthority, directory_status: directoryStatus } :
     { name: ownerObject.name, email: ownerObject.email, team: ownerObject.team, authority: ownerAuthority, directory_status: directoryStatus };
-  const base: AssetDetail = { schema_version: "1.3.0", snapshot_at: object.snapshot_at, id: object.id, name: object.name,
+  const base: AssetDetail = { schema_version: "1.4.0", snapshot_at: object.snapshot_at, id: object.id, name: object.name,
     type: object.type, platform: object.platform, owner, updated_at: object.updated_at };
   const withContext = object.enterprise_context === undefined ? base : { ...base, enterprise_context: parseEnterpriseContext(object.enterprise_context, object.snapshot_at) };
   if (object.latest_evidence === undefined) return withContext;
-  return { ...withContext, latest_evidence: parseDetailEvidence(object.latest_evidence) };
+  const latest = parseDetailEvidence(object.latest_evidence);
+  if (object.type !== "repository" && latest.npm_reconciliation.state === "RECORDED_COMPARISON") fail();
+  return { ...withContext, latest_evidence: latest };
 }
 
 export function parseAssetHistory(value: unknown): AssetHistory {
@@ -176,7 +183,7 @@ function parseEvidenceSummary(value: unknown): NonNullable<AssetPage["items"][nu
 }
 
 function parseDetailEvidence(value: unknown): NonNullable<AssetDetail["latest_evidence"]> {
-  const object = strictObject(value, ["source_kind", "evidence_id", "observed_at", "trust", "visibility", "pqc_status", "classical_status", "standards_status", "organization_policy", "coverage", "algorithms"],
+  const object = strictObject(value, ["source_kind", "evidence_id", "observed_at", "trust", "visibility", "pqc_status", "classical_status", "standards_status", "organization_policy", "npm_reconciliation", "coverage", "algorithms"],
     ["source_name", "source_version", "integration_id", "signature_profile"]);
   const summary = parseEvidenceSummary({ source_kind: object.source_kind, observed_at: object.observed_at, trust: object.trust, visibility: object.visibility,
     pqc_status: object.pqc_status, classical_status: object.classical_status, standards_status: object.standards_status });
@@ -193,7 +200,83 @@ function parseDetailEvidence(value: unknown): NonNullable<AssetDetail["latest_ev
     certificates_failed: countValue(coverageObject.certificates_failed) };
   if (coverage.state !== summary.visibility || coverage.files_scanned > coverage.files_discovered || coverage.certificates_analyzed > coverage.certificates_discovered) fail();
   const optional = Object.fromEntries(["source_name", "source_version", "integration_id", "signature_profile"].filter((key) => object[key] !== undefined).map((key) => [key, object[key]]));
-  return { ...summary, evidence_id: object.evidence_id, ...optional, organization_policy: parsePolicyAssessment(object.organization_policy, summary.source_kind, summary.observed_at), coverage, algorithms: parseAlgorithmInventory(object.algorithms) } as NonNullable<AssetDetail["latest_evidence"]>;
+  const organizationPolicy = parsePolicyAssessment(object.organization_policy, summary.source_kind, summary.observed_at);
+  const npmReconciliation = parseNPMReconciliation(object.npm_reconciliation, summary.source_kind, summary.visibility);
+  if (npmReconciliation.state === "RECORDED_COMPARISON" && organizationPolicy.state !== "EVALUATED") fail();
+  return { ...summary, evidence_id: object.evidence_id, ...optional, organization_policy: organizationPolicy,
+    npm_reconciliation: npmReconciliation, coverage, algorithms: parseAlgorithmInventory(object.algorithms) } as NonNullable<AssetDetail["latest_evidence"]>;
+}
+
+function parseNPMReconciliation(value: unknown, sourceKind: "NATIVE_SIGNED_SCAN" | "EXTERNAL_EVIDENCE_IMPORT", visibility: "COMPLETE" | "PARTIAL"): NPMReconciliation {
+  const object = strictObject(value, ["state"], ["comparison"]);
+  if (sourceKind === "EXTERNAL_EVIDENCE_IMPORT") {
+    if (object.state !== "IMPORT_NOT_APPLICABLE" || object.comparison !== undefined) fail();
+    return { state: "IMPORT_NOT_APPLICABLE" };
+  }
+  if (object.state === "LEGACY_NOT_RECORDED") {
+    if (object.comparison !== undefined) fail();
+    return { state: "LEGACY_NOT_RECORDED" };
+  }
+  if (object.state !== "RECORDED_COMPARISON" || object.comparison === undefined) fail();
+  const comparison = strictObject(object.comparison, ["evidence_basis", "total", "truncated", "counts", "items"]);
+  if (comparison.evidence_basis !== "TARGET_CONTROLLED_RECORDS" || !positiveInteger(comparison.total, 256) || typeof comparison.truncated !== "boolean" ||
+    !Array.isArray(comparison.items) || comparison.items.length < 1 || comparison.items.length > 100 ||
+    (!comparison.truncated && comparison.items.length !== comparison.total) || (comparison.truncated && (comparison.items.length !== 100 || comparison.total <= 100))) fail();
+  const counts = countObject(comparison.counts, ["matched", "conflict", "unknown"]);
+  if (Object.values(counts).some((value) => value > 256) || sum(counts) !== comparison.total ||
+    ((counts.conflict > 0 || counts.unknown > 0) && visibility !== "PARTIAL")) fail();
+  const items = comparison.items.map(parseNPMComparisonItem);
+  for (let index = 1; index < items.length; index += 1) if (items[index - 1]!.name >= items[index]!.name) fail();
+  const visible = { matched: 0, conflict: 0, unknown: 0 };
+  for (const item of items) {
+    if (item.state === "MATCHED_ROOT_RECORD") visible.matched += 1;
+    if (item.state === "CONFLICT") visible.conflict += 1;
+    if (item.state === "UNKNOWN") visible.unknown += 1;
+  }
+  if (visible.matched > counts.matched || visible.conflict > counts.conflict || visible.unknown > counts.unknown ||
+    (!comparison.truncated && (visible.matched !== counts.matched || visible.conflict !== counts.conflict || visible.unknown !== counts.unknown))) fail();
+  return { state: "RECORDED_COMPARISON", comparison: { evidence_basis: "TARGET_CONTROLLED_RECORDS", total: comparison.total,
+    truncated: comparison.truncated, counts, items } } as NPMReconciliation;
+}
+
+function parseNPMComparisonItem(value: unknown): NPMComparisonItem {
+  const item = strictObject(value, ["name", "scope", "requested_version", "additional_recorded_versions", "state", "reason"], ["root_requested_version", "top_level_recorded_version"]);
+  if (!boundedString(item.name, 1, 214) || !npmName.test(item.name) || !oneOf(item.scope, ["runtime", "development", "optional"]) ||
+    !safeNPMVersion(item.requested_version) || (item.root_requested_version !== undefined && !safeNPMVersion(item.root_requested_version)) ||
+    (item.top_level_recorded_version !== undefined && !exactNPMVersion(item.top_level_recorded_version)) ||
+    !count(item.additional_recorded_versions) || item.additional_recorded_versions > 10000 || !oneOf(item.state, ["MATCHED_ROOT_RECORD", "CONFLICT", "UNKNOWN"])) fail();
+  const exact = exactNPMVersion(item.requested_version);
+  const root = item.root_requested_version ?? "";
+  if (item.state === "MATCHED_ROOT_RECORD") {
+    if (item.reason !== "EXACT_ROOT_AND_TOP_LEVEL_RECORD_MATCH" || !exact || root !== item.requested_version || item.top_level_recorded_version !== item.requested_version) fail();
+  } else if (item.state === "CONFLICT") {
+    if (item.reason === "ROOT_IDENTITY_MISMATCH") {
+      if (root !== "" || item.top_level_recorded_version !== undefined) fail();
+    } else if (item.reason === "ROOT_SCOPE_MISMATCH") {
+      if (root !== item.requested_version || item.top_level_recorded_version !== undefined) fail();
+    } else if (item.reason === "ROOT_REQUEST_MISMATCH") {
+      if (root === "" || root === item.requested_version || item.top_level_recorded_version !== undefined) fail();
+    } else if (item.reason === "TOP_LEVEL_VERSION_MISMATCH") {
+      if (!exact || root !== item.requested_version || item.top_level_recorded_version === undefined || item.top_level_recorded_version === item.requested_version) fail();
+    } else fail();
+  } else if (oneOf(item.reason, ["ROOT_RECORD_MISSING", "ROOT_IDENTITY_MISSING", "ROOT_REQUEST_MISSING", "WORKSPACE_LAYOUT_UNSUPPORTED"])) {
+    if (root !== "" || item.top_level_recorded_version !== undefined) fail();
+  } else if (item.reason === "REQUEST_RANGE_NOT_EVALUATED") {
+    if (exact || root !== item.requested_version) fail();
+  } else if (item.reason === "TOP_LEVEL_SLOT_MISSING") {
+    if (!exact || root !== item.requested_version || item.top_level_recorded_version !== undefined) fail();
+  } else fail();
+  return item as NPMComparisonItem;
+}
+
+function safeNPMVersion(value: unknown): boolean {
+  return typeof value === "string" && value.length <= 128 && npmRequestVersion.test(value) && !value.toUpperCase().includes("PRIVATE KEY");
+}
+
+function exactNPMVersion(value: unknown): boolean {
+  if (typeof value !== "string" || value.length > 128 || !npmRecordedVersion.test(value)) return false;
+  const preRelease = value.split("+", 1)[0]!.split("-", 2)[1];
+  return preRelease === undefined || preRelease.split(".").every((part) => !/^\d+$/u.test(part) || part.length === 1 || !part.startsWith("0"));
 }
 
 function parsePolicyAssessment(value: unknown, sourceKind: "NATIVE_SIGNED_SCAN" | "EXTERNAL_EVIDENCE_IMPORT", observedAt: string): PolicyAssessment {

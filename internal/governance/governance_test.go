@@ -283,6 +283,7 @@ func TestGovernanceSourceOfTruth(t *testing.T) {
 		"docs/schema/dashboard-relationship-page.schema.json",
 		"docs/schema/dashboard-audit-page.schema.json",
 		"docs/schema/dashboard-asset-detail.schema.json",
+		"docs/schema/dashboard-npm-reconciliation.schema.json",
 		"docs/PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html",
 		"docs/adr/0058-versioned-governance-and-drift-control.md",
 		"docs/adr/0059-governed-scan-intent-dispatch.md",
@@ -463,8 +464,8 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	requireText(t, "internal/engine/engine.go", readFile(t, root, "internal/engine/engine.go"), `const ReportSchemaVersion = "1.5.0"`)
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
-		"**Current development edge:** `PQC-052D2C2`",
-		"**Immediate next slice:** `PQC-052D2C3`",
+		"**Current development edge:** `PQC-052D2C3`",
+		"**Immediate next slice:** return to the scanner's `PQC-052B2`",
 		"`PQC-052` is now a P0 foundation",
 		"`PQC-053` is a parallel P0 context track",
 		"**Future naming decision:** ADR 0188 approves **CipherPosture**",

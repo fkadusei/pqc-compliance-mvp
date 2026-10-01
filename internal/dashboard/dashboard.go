@@ -18,7 +18,7 @@ import (
 const (
 	SchemaVersion                   = "1.0.0"
 	AssetPageSchemaVersion          = "1.1.0"
-	AssetDetailSchemaVersion        = "1.3.0"
+	AssetDetailSchemaVersion        = "1.4.0"
 	AssetHistorySchemaVersion       = "1.1.0"
 	EvidenceComparisonSchemaVersion = "1.1.0"
 	MaximumAlgorithmSummaries       = 100
@@ -161,21 +161,22 @@ type CoverageSummary struct {
 }
 
 type EvidenceSummary struct {
-	SourceKind         string             `json:"source_kind"`
-	EvidenceID         string             `json:"evidence_id"`
-	ObservedAt         time.Time          `json:"observed_at"`
-	Trust              string             `json:"trust"`
-	Visibility         string             `json:"visibility"`
-	SourceName         string             `json:"source_name,omitempty"`
-	SourceVersion      string             `json:"source_version,omitempty"`
-	IntegrationID      string             `json:"integration_id,omitempty"`
-	SignatureProfile   string             `json:"signature_profile,omitempty"`
-	PQCStatus          model.Status       `json:"pqc_status"`
-	ClassicalStatus    model.Status       `json:"classical_status"`
-	StandardsStatus    model.Status       `json:"standards_status"`
-	OrganizationPolicy PolicyAssessment   `json:"organization_policy"`
-	Coverage           CoverageSummary    `json:"coverage"`
-	Algorithms         AlgorithmInventory `json:"algorithms"`
+	SourceKind         string                      `json:"source_kind"`
+	EvidenceID         string                      `json:"evidence_id"`
+	ObservedAt         time.Time                   `json:"observed_at"`
+	Trust              string                      `json:"trust"`
+	Visibility         string                      `json:"visibility"`
+	SourceName         string                      `json:"source_name,omitempty"`
+	SourceVersion      string                      `json:"source_version,omitempty"`
+	IntegrationID      string                      `json:"integration_id,omitempty"`
+	SignatureProfile   string                      `json:"signature_profile,omitempty"`
+	PQCStatus          model.Status                `json:"pqc_status"`
+	ClassicalStatus    model.Status                `json:"classical_status"`
+	StandardsStatus    model.Status                `json:"standards_status"`
+	OrganizationPolicy PolicyAssessment            `json:"organization_policy"`
+	NPMReconciliation  NPMReconciliationAssessment `json:"npm_reconciliation"`
+	Coverage           CoverageSummary             `json:"coverage"`
+	Algorithms         AlgorithmInventory          `json:"algorithms"`
 }
 
 type AssetDetail struct {

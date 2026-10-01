@@ -97,6 +97,8 @@ Open `https://127.0.0.1:8443/`. The browser must trust the configured local CA. 
 
 ## Expected behavior
 
+- Latest repository asset detail now has a separate package-record comparison panel. The fixture-only `http://127.0.0.1:5174/assets/payments-api` shows a synthetic exact-record match for UI review; it is not pulled from PostgreSQL. A real local comparison appears only after a governed job-1.2/report-1.6 result is accepted under explicitly enabled API/profile compatibility. `LEGACY_NOT_RECORDED` and `IMPORT_NOT_APPLICABLE` are not matches. The panel cannot attest installation, runtime use or posture; it shows at most 100 items and labels truncation.
+
 - `/` serves the built UI with no-store HTML and strict CSP.
 - Hashed `/assets/*` build files use immutable cache policy.
 - `/auth/*` and `/v1/dashboard/*` never fall through to static content.

@@ -300,10 +300,39 @@ export interface components {
                 };
             };
         } & unknown;
+        /** Minimized latest-evidence npm record comparison */
+        readonly "dashboard-npm-reconciliation.schema": {
+            /** @enum {unknown} */
+            readonly state: "RECORDED_COMPARISON" | "LEGACY_NOT_RECORDED" | "IMPORT_NOT_APPLICABLE";
+            readonly comparison?: {
+                /** @constant */
+                readonly evidence_basis: "TARGET_CONTROLLED_RECORDS";
+                readonly total: number;
+                readonly truncated: boolean;
+                readonly counts: {
+                    readonly matched: number;
+                    readonly conflict: number;
+                    readonly unknown: number;
+                };
+                readonly items: readonly {
+                    readonly name: string;
+                    /** @enum {unknown} */
+                    readonly scope: "runtime" | "development" | "optional";
+                    readonly requested_version: string;
+                    readonly root_requested_version?: string;
+                    readonly top_level_recorded_version?: string;
+                    readonly additional_recorded_versions: number;
+                    /** @enum {unknown} */
+                    readonly state: "MATCHED_ROOT_RECORD" | "CONFLICT" | "UNKNOWN";
+                    /** @enum {unknown} */
+                    readonly reason: "EXACT_ROOT_AND_TOP_LEVEL_RECORD_MATCH" | "ROOT_RECORD_MISSING" | "ROOT_IDENTITY_MISSING" | "ROOT_IDENTITY_MISMATCH" | "ROOT_REQUEST_MISSING" | "ROOT_SCOPE_MISMATCH" | "ROOT_REQUEST_MISMATCH" | "REQUEST_RANGE_NOT_EVALUATED" | "TOP_LEVEL_SLOT_MISSING" | "TOP_LEVEL_VERSION_MISMATCH" | "WORKSPACE_LAYOUT_UNSUPPORTED";
+                }[];
+            };
+        } & unknown;
         /** PQCScan dashboard asset detail */
         readonly "dashboard-asset-detail.schema": {
             /** @constant */
-            readonly schema_version: "1.3.0";
+            readonly schema_version: "1.4.0";
             /** Format: date-time */
             readonly snapshot_at: string;
             readonly id: string;
@@ -362,6 +391,7 @@ export interface components {
                 /** @enum {unknown} */
                 readonly standards_status: "RED" | "YELLOW" | "GREEN" | "GRAY";
                 readonly organization_policy: components["schemas"]["dashboard-policy-assessment.schema"];
+                readonly npm_reconciliation: components["schemas"]["dashboard-npm-reconciliation.schema"];
                 readonly coverage: {
                     /** @enum {unknown} */
                     readonly state: "COMPLETE" | "PARTIAL";

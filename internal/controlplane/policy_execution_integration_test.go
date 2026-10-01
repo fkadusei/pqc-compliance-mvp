@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/ed25519"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -22,6 +23,7 @@ import (
 	"github.com/example/pqcscan/internal/dashboard"
 	"github.com/example/pqcscan/internal/engine"
 	"github.com/example/pqcscan/internal/execution"
+	"github.com/example/pqcscan/internal/model"
 	"github.com/example/pqcscan/internal/policyprofile"
 	"github.com/example/pqcscan/internal/storage/postgres"
 	"github.com/example/pqcscan/internal/worker"
@@ -193,7 +195,7 @@ func TestHostedPolicyDecisionSignedAndAccepted(t *testing.T) {
 		t.Fatal("stored signed result did not retain separate built-in and organization decisions", err)
 	}
 	detail, err := store.GetDashboardAssetDetail(ctx, org, asset.ID, time.Now().UTC())
-	if err != nil || detail.LatestEvidence == nil || detail.LatestEvidence.OrganizationPolicy.State != dashboard.PolicyEvaluated || detail.LatestEvidence.OrganizationPolicy.Evaluation == nil || detail.LatestEvidence.OrganizationPolicy.Evaluation.Outcome != "FAIL" || detail.LatestEvidence.PQCStatus != "RED" {
+	if err != nil || detail.LatestEvidence == nil || detail.LatestEvidence.OrganizationPolicy.State != dashboard.PolicyEvaluated || detail.LatestEvidence.OrganizationPolicy.Evaluation == nil || detail.LatestEvidence.OrganizationPolicy.Evaluation.Outcome != "FAIL" || detail.LatestEvidence.PQCStatus != "RED" || detail.LatestEvidence.NPMReconciliation.State != dashboard.NPMLegacyNotRecorded {
 		t.Fatal("accepted policy and built-in posture were not projected separately", err)
 	}
 	history, err := store.ListDashboardAssetHistory(ctx, org, asset.ID, dashboard.PageQuery{Limit: 20}, time.Now().UTC())
@@ -257,8 +259,41 @@ func TestHostedPolicyDecisionSignedAndAccepted(t *testing.T) {
 		t.Fatal("accepted signed result lost npm comparison or changed posture", err)
 	}
 	projected := performGET(t, api, "/v1/dashboard/assets/"+asset.ID, strings.Repeat("a", 40))
-	if projected.Code != http.StatusOK || bytes.Contains(projected.Body.Bytes(), []byte(`"npm_reconciliation"`)) || bytes.Contains(projected.Body.Bytes(), []byte(`"top_level_slot"`)) {
-		t.Fatal("dashboard accidentally exposed unreviewed npm comparison", projected.Code)
+	if projected.Code != http.StatusOK || !bytes.Contains(projected.Body.Bytes(), []byte(`"schema_version":"1.4.0"`)) || !bytes.Contains(projected.Body.Bytes(), []byte(`"npm_reconciliation":{"state":"RECORDED_COMPARISON"`)) || !bytes.Contains(projected.Body.Bytes(), []byte(`"evidence_basis":"TARGET_CONTROLLED_RECORDS"`)) || !bytes.Contains(projected.Body.Bytes(), []byte(`"name":"jose"`)) || bytes.Contains(projected.Body.Bytes(), []byte(`"top_level_slot"`)) || bytes.Contains(projected.Body.Bytes(), []byte(`"integrity"`)) {
+		t.Fatal("dashboard did not expose only minimized accepted npm comparison", projected.Code)
+	}
+	if denied := performGET(t, api, "/v1/dashboard/assets/"+asset.ID, strings.Repeat("r", 40)); denied.Code != http.StatusForbidden {
+		t.Fatal("runner gained npm dashboard access", denied.Code)
+	}
+	if _, err := store.GetDashboardAssetDetail(ctx, "other-"+org, asset.ID, time.Now().UTC()); !errors.Is(err, postgres.ErrNotFound) {
+		t.Fatal("cross-tenant npm detail was readable", err)
+	}
+	if err := os.WriteFile(filepath.Join(fixture, "package.json"), []byte(`{"name":"fixture","dependencies":{"jose":"^6.0.0"}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(fixture, "package-lock.json"), []byte(`{"lockfileVersion":3,"packages":{"":{"name":"fixture","dependencies":{"jose":"^6.0.0"}},"node_modules/jose":{"version":"6.0.0"},"node_modules/other/node_modules/jose":{"version":"5.9.0"}}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	rangeCreated := performJSON(t, api, http.MethodPost, "/v1/scan-jobs", strings.Repeat("a", 40), map[string]any{"asset_id": asset.ID, "deadline": job.Deadline, "execution_mode": job.ExecutionMode, "target": job.Target, "ruleset": job.Ruleset, "policy": job.Policy, "evidence": job.Evidence, "npm_reconciliation_required": true})
+	var rangeJob execution.ScanJob
+	if rangeCreated.Code != http.StatusCreated || json.Unmarshal(rangeCreated.Body.Bytes(), &rangeJob) != nil {
+		t.Fatal("range evidence job was not created", rangeCreated.Code)
+	}
+	rangeResult, err := runner.RunOnce(ctx)
+	if err != nil || rangeResult.Status != execution.AcceptanceNew {
+		t.Fatal("unresolved range report was not accepted as partial evidence", err, rangeResult.Status)
+	}
+	var rangeBody []byte
+	if err := admin.QueryRowContext(ctx, `SELECT envelope_json FROM scan_results WHERE organization_id=$1 AND job_id=$2`, org, rangeJob.JobID).Scan(&rangeBody); err != nil {
+		t.Fatal(err)
+	}
+	var rangeEnvelope execution.ScanResultEnvelope
+	if err := json.Unmarshal(rangeBody, &rangeEnvelope); err != nil || rangeEnvelope.Outcome != execution.OutcomePartial || rangeEnvelope.Report.NPMReconciliation == nil || rangeEnvelope.Report.NPMReconciliation.Claims[0].State != "UNKNOWN" || len(rangeEnvelope.Report.Errors) != 1 || rangeEnvelope.Report.Errors[0].Message != model.NPMReconciliationUnresolvedMessage || rangeEnvelope.Report.Status == model.Green {
+		t.Fatal("unresolved npm record lost incomplete accepted evidence", err)
+	}
+	partialDetail := performGET(t, api, "/v1/dashboard/assets/"+asset.ID, strings.Repeat("a", 40))
+	if partialDetail.Code != http.StatusOK || !bytes.Contains(partialDetail.Body.Bytes(), []byte(`"visibility":"PARTIAL"`)) || !bytes.Contains(partialDetail.Body.Bytes(), []byte(`"unknown":1`)) || !bytes.Contains(partialDetail.Body.Bytes(), []byte(`"reason":"REQUEST_RANGE_NOT_EVALUATED"`)) || bytes.Contains(partialDetail.Body.Bytes(), []byte(`"top_level_slot"`)) {
+		t.Fatal("partial accepted range was not safely projected", partialDetail.Code)
 	}
 	if err := os.Remove(filepath.Join(fixture, "package-lock.json")); err != nil {
 		t.Fatal(err)

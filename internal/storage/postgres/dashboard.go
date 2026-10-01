@@ -222,19 +222,22 @@ func (s *Store) GetDashboardAssetDetail(ctx context.Context, organizationID, ass
 		var observedAt time.Time
 		var document []byte
 		var signatureProfile, sourceName, sourceVersion, integrationID sql.NullString
+		var jobSchemaVersion, resultSchemaVersion, reportSchemaVersion sql.NullString
 		err = tx.QueryRowContext(ctx, `SELECT source_kind,evidence_id,observed_at,document,
-			signature_profile,source_name,source_version,integration_id
+			signature_profile,source_name,source_version,integration_id,job_schema_version,result_schema_version,report_schema_version
 			FROM (
 				SELECT 'NATIVE_SIGNED_SCAN'::text source_kind,sr.job_id evidence_id,sr.accepted_at observed_at,
-					sr.report_json document,sr.signature_profile,NULL::text source_name,NULL::text source_version,NULL::text integration_id
+					sr.report_json document,sr.signature_profile,NULL::text source_name,NULL::text source_version,NULL::text integration_id,
+					sj.job_schema_version,sr.result_schema_version,sr.report_schema_version
 				FROM scan_results sr JOIN scan_jobs sj ON sj.organization_id=sr.organization_id AND sj.id=sr.job_id
 				WHERE sr.organization_id=$1 AND sj.asset_id=$2
 				UNION ALL
 				SELECT 'EXTERNAL_EVIDENCE_IMPORT',ei.import_id,ei.collected_at,ei.normalized_json,
-					NULL::text,ei.source_name,ei.source_version,ei.integration_id
+					NULL::text,ei.source_name,ei.source_version,ei.integration_id,NULL::text,NULL::text,NULL::text
 				FROM evidence_imports ei WHERE ei.organization_id=$1 AND ei.asset_id=$2
 			) evidence ORDER BY observed_at DESC,evidence_id DESC LIMIT 1`, organizationID, assetID).Scan(
-			&kind, &evidenceID, &observedAt, &document, &signatureProfile, &sourceName, &sourceVersion, &integrationID)
+			&kind, &evidenceID, &observedAt, &document, &signatureProfile, &sourceName, &sourceVersion, &integrationID,
+			&jobSchemaVersion, &resultSchemaVersion, &reportSchemaVersion)
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil
 		}
@@ -273,6 +276,10 @@ func (s *Store) GetDashboardAssetDetail(ctx context.Context, organizationID, ass
 				return policyErr
 			}
 			summary.OrganizationPolicy = policies[evidenceID]
+			summary.NPMReconciliation, err = dashboard.ProjectNativeNPM(report, jobSchemaVersion.String, resultSchemaVersion.String, reportSchemaVersion.String)
+			if err != nil {
+				return fmt.Errorf("get dashboard asset detail: npm comparison projection: %w", err)
+			}
 		case "EXTERNAL_EVIDENCE_IMPORT":
 			var batch evidence.Batch
 			if err := json.Unmarshal(document, &batch); err != nil || evidence.ValidateBatch(batch) != nil {
@@ -287,6 +294,7 @@ func (s *Store) GetDashboardAssetDetail(ctx context.Context, organizationID, ass
 			}
 			summary.Algorithms = inventory
 			summary.OrganizationPolicy = dashboard.ImportedPolicy()
+			summary.NPMReconciliation = dashboard.ImportedNPM()
 		default:
 			return fmt.Errorf("get dashboard asset detail: unsupported evidence source")
 		}

@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pqcscan.example/schemas/dashboard-npm-reconciliation-1.0.0.json",
+  "title": "Minimized latest-evidence npm record comparison",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["state"],
+  "properties": {
+    "state": {"enum": ["RECORDED_COMPARISON", "LEGACY_NOT_RECORDED", "IMPORT_NOT_APPLICABLE"]},
+    "comparison": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["evidence_basis", "total", "truncated", "counts", "items"],
+      "properties": {
+        "evidence_basis": {"const": "TARGET_CONTROLLED_RECORDS"},
+        "total": {"type": "integer", "minimum": 1, "maximum": 256},
+        "truncated": {"type": "boolean"},
+        "counts": {
+          "type": "object", "additionalProperties": false,
+          "required": ["matched", "conflict", "unknown"],
+          "properties": {
+            "matched": {"type": "integer", "minimum": 0, "maximum": 256},
+            "conflict": {"type": "integer", "minimum": 0, "maximum": 256},
+            "unknown": {"type": "integer", "minimum": 0, "maximum": 256}
+          }
+        },
+        "items": {"type": "array", "minItems": 1, "maxItems": 100, "items": {
+          "type": "object", "additionalProperties": false,
+          "required": ["name", "scope", "requested_version", "additional_recorded_versions", "state", "reason"],
+          "properties": {
+            "name": {"type": "string", "minLength": 1, "maxLength": 214, "pattern": "^(?:[a-z0-9_~][a-z0-9._~-]*|@[a-z0-9_~][a-z0-9._~-]*/[a-z0-9_~][a-z0-9._~-]*)$"},
+            "scope": {"enum": ["runtime", "development", "optional"]},
+            "requested_version": {"type": "string", "maxLength": 128, "pattern": "^[A-Za-z0-9*^~<>=|.+\\- ]*$"},
+            "root_requested_version": {"type": "string", "maxLength": 128, "pattern": "^[A-Za-z0-9*^~<>=|.+\\- ]*$"},
+            "top_level_recorded_version": {"type": "string", "minLength": 1, "maxLength": 128, "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?(\\+[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?$"},
+            "additional_recorded_versions": {"type": "integer", "minimum": 0, "maximum": 10000},
+            "state": {"enum": ["MATCHED_ROOT_RECORD", "CONFLICT", "UNKNOWN"]},
+            "reason": {"enum": ["EXACT_ROOT_AND_TOP_LEVEL_RECORD_MATCH", "ROOT_RECORD_MISSING", "ROOT_IDENTITY_MISSING", "ROOT_IDENTITY_MISMATCH", "ROOT_REQUEST_MISSING", "ROOT_SCOPE_MISMATCH", "ROOT_REQUEST_MISMATCH", "REQUEST_RANGE_NOT_EVALUATED", "TOP_LEVEL_SLOT_MISSING", "TOP_LEVEL_VERSION_MISMATCH", "WORKSPACE_LAYOUT_UNSUPPORTED"]}
+          }
+        }}
+      }
+    }
+  },
+  "allOf": [
+    {"if": {"properties": {"state": {"const": "RECORDED_COMPARISON"}}}, "then": {"required": ["comparison"]}, "else": {"not": {"required": ["comparison"]}}}
+  ]
+}

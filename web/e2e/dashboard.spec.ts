@@ -92,6 +92,27 @@ test("algorithm detail preserves typed parameters and accessibility", async ({ p
   await expect(page).toHaveScreenshot("asset-algorithm-detail.png");
 });
 
+test("npm record comparison is distinct from posture and labels absent evidence", async ({ page }) => {
+  await installBrowserFixture(page);
+  await page.goto("/assets/payments-api");
+  await expect(page.getByRole("heading", { name: "Package record comparison" })).toBeVisible();
+  const records = page.getByRole("region", { name: "Scrollable npm package record comparison" });
+  await expect(records).toBeVisible();
+  await expect(records.getByRole("row", { name: /jose/ })).toContainText("Records agree");
+  await expect(page.getByText(/Agreement does not prove a package was installed/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Organization policy" })).toBeVisible();
+  expect(await records.locator("a").count()).toBe(0);
+  await assertNoAxeViolations(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(await records.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
+  await assertNoAxeViolations(page);
+  await page.goto("/assets/identity-service");
+  await expect(page.getByRole("heading", { name: "Package record comparison not recorded" })).toBeVisible();
+  await page.goto("/assets/treasury-batch");
+  await expect(page.getByRole("heading", { name: "Package record comparison not applicable" })).toBeVisible();
+});
+
 test("history comparison and direct relationships preserve bounded browser authority", async ({ page }) => {
   const fixture = await installBrowserFixture(page);
   await page.goto("/assets/payments-api/history");
