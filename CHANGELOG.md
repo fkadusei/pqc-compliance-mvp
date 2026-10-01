@@ -1,5 +1,7 @@
 # Changelog
 
+- PQC-052B2E: expand the test-only multi-file scanner quality set from three to five repositories with Java/Maven and .NET/NuGet. Admit exact NuGet declarations to the quality oracle, retain native/non-cgo and per-file checkpoints for three observed false positives, and leave the runtime scanner, 39-case corpus and posture unchanged. Type-attribution repair and independent qualification remain open.
+
 - PQC-052D2C3 / ADR 0230: expose only safe accepted npm comparison claims in tenant/role-authorized latest asset detail 1.4 and a separate neutral browser panel. Historical native/import states, bounded truncation, strict frontend parsing and receiver-side UNKNOWN/CONFLICT incomplete-marker validation prevent absent or unresolved records from becoming misleading posture. History/pagination and installed-state proof remain open.
 
 - PQC-052D2C2 / ADR 0229: add administrator-selected repository job 1.2, exact runner npm capability, safe root-pair comparison producer and fail-without-1.5-fallback worker path. Synthetic real scans reach hybrid-signed policy recomputation and PostgreSQL acceptance; minimized policy dashboard reads remain available but npm details are not projected. UNKNOWN/CONFLICT is incomplete evidence, not GREEN.

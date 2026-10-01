@@ -81,7 +81,7 @@ func validateDeclarations(tc Case) error {
 			}
 		}
 		switch d.Ecosystem {
-		case "go", "npm", "pypi", "maven":
+		case "go", "npm", "pypi", "maven", "nuget":
 		default:
 			return invalid
 		}

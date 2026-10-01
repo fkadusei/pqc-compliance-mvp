@@ -29,5 +29,32 @@
       {"id":"js-manifest","profile":"direct-manifests","filename":"package.json","source":"{\"dependencies\":{\"jose\":\"^6.0.0\"},\"devDependencies\":{\"crypto-js\":\"4.2.0\"}}\n","expected":[],"expected_declarations":[{"name":"jose","version":"^6.0.0","ecosystem":"npm","scope":"runtime"},{"name":"crypto-js","version":"4.2.0","ecosystem":"npm","scope":"development"}],"rationale":"Two scoped declarations, no inferred algorithms."}
     ],
     "observed":{"findings":1,"true_positives":1,"false_positives":0,"false_negatives":0,"parameter_checks":1,"parameter_correct":1,"declarations":2,"declarations_correct":2}
+  },
+  {
+    "id":"java-jca-and-maven",
+    "rationale":"An actual JCA RSA factory, a documentation-only lookalike and a Maven declaration must remain distinct evidence classes across source files.",
+    "files":[
+      {"id":"java-keygen","profile":"java-jca","filename":"src/KeyMaker.java","source":"import java.security.KeyPairGenerator;\nclass KeyMaker { Object create() throws Exception { return KeyPairGenerator.getInstance(\"RSA\"); } }\n","expected":[{"rule_id":"rsa","line":2,"parameters":{}}],"rationale":"The JCA factory selects RSA; no size is proven by this call."},
+      {"id":"java-note","profile":"java-jca","filename":"src/Notes.java","source":"class Notes { String migration = \"KeyPairGenerator.getInstance(\\\"RSA\\\")\"; }\n","expected":[],"rationale":"A descriptive string is not a crypto operation."},
+      {"id":"java-unrelated","profile":"java-jca","filename":"src/Unrelated.java","source":"class KeyPairGenerator { static Object getInstance(String label) { return label; } }\nclass Unrelated { Object create() { return KeyPairGenerator.getInstance(\"RSA\"); } }\n","expected":[],"rationale":"A local same-named class is not java.security.KeyPairGenerator; this tests type attribution, not text matching."},
+      {"id":"java-manifest","profile":"direct-manifests","filename":"pom.xml","source":"<project><dependencies><dependency><groupId>org.bouncycastle</groupId><artifactId>bcprov-jdk18on</artifactId><version>1.81</version></dependency></dependencies></project>\n","expected":[],"expected_declarations":[{"name":"org.bouncycastle:bcprov-jdk18on","version":"1.81","ecosystem":"maven","scope":"compile"}],"rationale":"A direct library declaration is inventory, not evidence that RSA is used through that library."}
+    ],
+    "observed":{"findings":2,"true_positives":1,"false_positives":1,"false_negatives":0,"parameter_checks":0,"parameter_correct":0,"declarations":1,"declarations_correct":1},
+    "false_positive_files":{"src/Unrelated.java":1}
+  },
+  {
+    "id":"csharp-dotnet-and-nuget",
+    "rationale":"Separate .NET AES-GCM and RSA sites, an inert migration string and a NuGet declaration exercise source-to-manifest separation.",
+    "files":[
+      {"id":"csharp-gcm","profile":"csharp-dotnet","filename":"src/Encryption.cs","source":"using System.Security.Cryptography;\nclass Encryption { object Make(byte[] key) { return new AesGcm(key); } }\n","expected":[{"rule_id":"aes-gcm","line":2,"parameters":{"cipher_mode":"GCM"}}],"rationale":"The typed constructor selects AES-GCM; key size is not inferred."},
+      {"id":"csharp-rsa","profile":"csharp-dotnet","filename":"src/Signing.cs","source":"using System.Security.Cryptography;\nclass Signing { object Make() { return RSA.Create(); } }\n","expected":[{"rule_id":"rsa","line":2,"parameters":{}}],"rationale":"The RSA factory is a separate cryptographic site with unknown size."},
+      {"id":"csharp-note","profile":"csharp-dotnet","filename":"src/Migration.cs","source":"class Migration { string note = \"RSA.Create() migration documentation\"; }\n","expected":[],"rationale":"The descriptive string must not create a finding."},
+      {"id":"csharp-unrelated","profile":"csharp-dotnet","filename":"src/Unrelated.cs","source":"class RSA { public static object Create() { return new object(); } }\nclass Unrelated { object Make() { return RSA.Create(); } }\n","expected":[],"rationale":"A local same-named type is not System.Security.Cryptography.RSA; this tests type attribution."},
+      {"id":"csharp-manifest","profile":"direct-manifests","filename":"service.csproj","source":"<Project><ItemGroup><PackageReference Include=\"NSec.Cryptography\" Version=\"25.4.0\" /></ItemGroup></Project>\n","expected":[],"expected_declarations":[{"name":"NSec.Cryptography","version":"25.4.0","ecosystem":"nuget","scope":"runtime"}],"rationale":"Package reference is recorded without invented algorithm use."}
+    ],
+    "observed":{"findings":3,"true_positives":2,"false_positives":1,"false_negatives":0,"parameter_checks":1,"parameter_correct":1,"declarations":1,"declarations_correct":1},
+    "observed_fallback":{"findings":4,"true_positives":2,"false_positives":2,"false_negatives":0,"parameter_checks":1,"parameter_correct":1,"declarations":1,"declarations_correct":1},
+    "false_positive_files":{"src/Unrelated.cs":1},
+    "false_positive_files_fallback":{"src/Unrelated.cs":1,"src/Migration.cs":1}
   }
 ]

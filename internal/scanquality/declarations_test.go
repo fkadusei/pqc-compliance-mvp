@@ -72,3 +72,19 @@ func TestDeclarationOracleRejectsAmbiguousContracts(t *testing.T) {
 		}
 	}
 }
+
+func TestNuGetDeclarationOracleIsExactAndDoesNotInferAlgorithms(t *testing.T) {
+	want := Declaration{Name: "NSec.Cryptography", Version: "25.4.0", Ecosystem: "nuget", Scope: "runtime"}
+	tc := Case{Profile: "direct-manifests", Filename: "service.csproj", Expected: []Expected{}, Declarations: []Declaration{want}}
+	if err := validateDeclarations(tc); err != nil {
+		t.Fatalf("supported NuGet oracle rejected: %v", err)
+	}
+	component := model.Component{Name: want.Name, Version: want.Version, Ecosystem: want.Ecosystem, DependencyType: want.Scope, Type: "crypto-library-dependency", Path: tc.Filename, Algorithms: []string{}}
+	if got := scoreDeclarations(tc, []model.Component{component}); got.Correct != 1 || got.FalsePositives != 0 || got.FalseNegatives != 0 {
+		t.Fatalf("exact NuGet record not matched: %+v", got)
+	}
+	component.Algorithms = []string{"RSA"}
+	if got := scoreDeclarations(tc, []model.Component{component}); got.Correct != 0 || got.FalsePositives != 1 || got.FalseNegatives != 1 {
+		t.Fatalf("invented algorithm accepted: %+v", got)
+	}
+}

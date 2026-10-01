@@ -18,10 +18,13 @@ import (
 )
 
 type repositoryFixture struct {
-	ID        string           `json:"id"`
-	Rationale string           `json:"rationale"`
-	Files     []Case           `json:"files"`
-	Observed  repositoryCounts `json:"observed"`
+	ID                         string            `json:"id"`
+	Rationale                  string            `json:"rationale"`
+	Files                      []Case            `json:"files"`
+	Observed                   repositoryCounts  `json:"observed"`
+	ObservedFallback           *repositoryCounts `json:"observed_fallback,omitempty"`
+	FalsePositiveFiles         map[string]int    `json:"false_positive_files,omitempty"`
+	FalsePositiveFilesFallback map[string]int    `json:"false_positive_files_fallback,omitempty"`
 }
 type repositoryCounts struct {
 	Findings            int `json:"findings"`
@@ -61,6 +64,25 @@ func validateRepositoryFixture(f repositoryFixture) bool {
 			return false
 		}
 	}
+	validFalsePositiveFiles := func(counts repositoryCounts, byFile map[string]int) bool {
+		count := 0
+		for path, n := range byFile {
+			if !seen[strings.ToLower(path)] || n < 1 || n > counts.FalsePositives {
+				return false
+			}
+			count += n
+		}
+		return count == counts.FalsePositives
+	}
+	if !validFalsePositiveFiles(f.Observed, f.FalsePositiveFiles) {
+		return false
+	}
+	if f.ObservedFallback == nil {
+		return len(f.FalsePositiveFilesFallback) == 0
+	}
+	if !validFalsePositiveFiles(*f.ObservedFallback, f.FalsePositiveFilesFallback) {
+		return false
+	}
 	return true
 }
 
@@ -75,10 +97,15 @@ func TestRepositoryShapedGroundTruth(t *testing.T) {
 	if err := d.Decode(&fixtures); err != nil {
 		t.Fatal(err)
 	}
-	if d.Decode(new(any)) != io.EOF || len(fixtures) != 3 {
+	if d.Decode(new(any)) != io.EOF || len(fixtures) != 5 {
 		t.Fatal("invalid repository fixture catalog")
 	}
+	seenIDs := map[string]bool{}
 	for _, fixture := range fixtures {
+		if seenIDs[fixture.ID] {
+			t.Fatalf("duplicate repository fixture ID: %s", fixture.ID)
+		}
+		seenIDs[fixture.ID] = true
 		t.Run(fixture.ID, func(t *testing.T) {
 			if !validateRepositoryFixture(fixture) {
 				t.Fatal("unsafe or invalid repository fixture")
@@ -104,6 +131,7 @@ func TestRepositoryShapedGroundTruth(t *testing.T) {
 				t.Fatal("repository fixture collection failed")
 			}
 			var total repositoryCounts
+			falsePositiveFiles := map[string]int{}
 			known := map[string]bool{}
 			for _, file := range fixture.Files {
 				known[file.Filename] = true
@@ -117,6 +145,9 @@ func TestRepositoryShapedGroundTruth(t *testing.T) {
 				total.Findings += s.Observed
 				total.TruePositives += s.TruePositives
 				total.FalsePositives += s.FalsePositives
+				if s.FalsePositives > 0 {
+					falsePositiveFiles[file.Filename] = s.FalsePositives
+				}
 				total.FalseNegatives += s.FalseNegatives
 				total.ParameterChecks += s.ParameterChecks
 				total.ParameterCorrect += s.ParameterCorrect
@@ -144,10 +175,24 @@ func TestRepositoryShapedGroundTruth(t *testing.T) {
 					}
 				}
 			}
-			if !reflect.DeepEqual(total, fixture.Observed) {
-				t.Fatalf("observed checkpoint changed: got %+v want %+v; review source oracle, never hide a scanner defect", total, fixture.Observed)
+			want := fixture.Observed
+			if parserBuildMode == "non-cgo-fallback" && fixture.ObservedFallback != nil {
+				want = *fixture.ObservedFallback
 			}
-			t.Logf("findings=%d expected-matches=%d parameter-checks=%d parameter-correct=%d declarations=%d declarations-correct=%d; author-reviewed synthetic repository only", total.Findings, total.TruePositives, total.ParameterChecks, total.ParameterCorrect, total.Declarations, total.DeclarationsCorrect)
+			if !reflect.DeepEqual(total, want) {
+				t.Fatalf("observed checkpoint changed in %s: got %+v want %+v; review source oracle, never hide a scanner defect", parserBuildMode, total, want)
+			}
+			wantFalsePositiveFiles := fixture.FalsePositiveFiles
+			if parserBuildMode == "non-cgo-fallback" && fixture.FalsePositiveFilesFallback != nil {
+				wantFalsePositiveFiles = fixture.FalsePositiveFilesFallback
+			}
+			if len(wantFalsePositiveFiles) == 0 {
+				wantFalsePositiveFiles = map[string]int{}
+			}
+			if !reflect.DeepEqual(falsePositiveFiles, wantFalsePositiveFiles) {
+				t.Fatalf("false-positive file checkpoint changed in %s: got %+v want %+v", parserBuildMode, falsePositiveFiles, wantFalsePositiveFiles)
+			}
+			t.Logf("mode=%s findings=%d expected-matches=%d false-positives=%d parameter-checks=%d parameter-correct=%d declarations=%d declarations-correct=%d; author-reviewed synthetic repository only", parserBuildMode, total.Findings, total.TruePositives, total.FalsePositives, total.ParameterChecks, total.ParameterCorrect, total.Declarations, total.DeclarationsCorrect)
 		})
 	}
 }
@@ -178,5 +223,15 @@ func TestRepositoryFixtureRejectsEscapesAndDuplicates(t *testing.T) {
 	f.Files[0].Source = strings.Repeat("x", 65537)
 	if validateRepositoryFixture(f) {
 		t.Fatal("oversized fixture accepted")
+	}
+	f = valid()
+	f.Observed.FalsePositives = 1
+	f.FalsePositiveFiles = map[string]int{"../outside.go": 1}
+	if validateRepositoryFixture(f) {
+		t.Fatal("false-positive checkpoint outside fixture accepted")
+	}
+	f.FalsePositiveFiles = map[string]int{"first.go": 2}
+	if validateRepositoryFixture(f) {
+		t.Fatal("false-positive checkpoint count mismatch accepted")
 	}
 }
