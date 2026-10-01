@@ -1,0 +1,3 @@
+# Preserve byte-for-byte upstream text, including three README trailing spaces.
+# Fixture identity tests pin every tracked file; this does not apply elsewhere.
+repo/** -whitespace
