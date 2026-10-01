@@ -1,0 +1,38 @@
+# Scanner oracle review packet (unapproved)
+
+Status: prepared for independent review, **not independently reviewed or production-qualified**. PQC-052B2F, 2026-10-01.
+
+## What a reviewer can inspect
+
+| Evidence set | Authoritative input | What it tests | Important limit |
+| --- | --- | --- | --- |
+| 39 small JSON cases | [`internal/scanquality/corpus.json`](../internal/scanquality/corpus.json), [`manifests.json`](../internal/scanquality/manifests.json), [`public/go/PROVENANCE.md`](../internal/scanquality/public/go/PROVENANCE.md) | Rule/line/selected parameter and exact direct-declaration oracles | Small examples; public Go sources are pinned and licensed, not whole repositories |
+| Seven multi-file synthetic repositories | [`internal/scanquality/testdata/repositories.json`](../internal/scanquality/testdata/repositories.json) | Source/declaration separation, local wrapper gap, Java/.NET attribution, build-tagged/generated/vendor/output scope and compact JavaScript | Test-only files, not customer builds or runtime execution |
+| Certificate/TLS integration scenarios | [`internal/scanquality/transport_test.go`](../internal/scanquality/transport_test.go) | Public certificate parameters and local in-memory TLS trust/name/group outcomes | Outside JSON precision/recall denominators; no live network or private-key serialization |
+| Resource and cancellation scenarios | [`internal/scanquality/resource_test.go`](../internal/scanquality/resource_test.go), [`internal/scanner/repository/repository_test.go`](../internal/scanner/repository/repository_test.go) | 2-MiB file, 50-MiB aggregate, opaque container markers, failed coverage and cancellation | Synthetic sparse files; not enterprise-scale latency or memory acceptance |
+
+Desired answers are authored in `corpus.json`, `manifests.json`, `repositories.json` and the scenario assertions. Native and non-cgo **observed** checkpoints are separate in `testdata/baseline-cgo-native.json`, `testdata/baseline-non-cgo-fallback.json` and the repository fixture's `observed` fields. A passing regression means observations match the checkpoint, not that every desired answer was found. Do not make a defect disappear by changing the desired oracle to the scanner output.
+
+The build-tagged Go fixture expects *both* Linux and Windows source calls in inventory; it does not assert both execute in one build. Generated source under the authorized root is inspected. Vendor, `dist` and `build` directories are excluded by scope, and README content is ignored; those exclusions are not true negatives for algorithm semantics. The compact JavaScript fixture contains one real RSA call and an inert EC-looking string, with a readable positive control. Both parser modes currently match these small expected findings and parameters, but that is not a per-language accuracy rate.
+
+## Independent-review procedure
+
+1. Record the exact Git commit, Go/tool versions, operating system, parser mode, support-matrix version and CryptoDB version. Review the pinned Go provenance and license before using public-source examples.
+2. Without using scanner output as the answer key, inspect each source/manifest and record the expected crypto operation, rule, line, safely known parameters, whether evidence is active source, declaration, generated/build-conditional, or intentionally excluded, and any ambiguity.
+3. Compare that independent worksheet to the authored oracle. Record disagreement as a separate proposed correction with source reasoning; preserve the prior oracle and observed checkpoint for review history.
+4. Execute `make test-scanner-quality` in native and non-cgo modes, inspect the case-level outputs, and separately review the repository-shaped, transport and resource scenarios. Verify that no source, private-key body, credential, absolute path or raw provider material appears in measurement output.
+5. Propose acceptance thresholds **per support-matrix cell and parser mode** only after adding approved representative positive and negative repositories, library/API versions, build/configuration variants, coverage and resource measurements. An aggregate passing number cannot qualify a weak cell.
+
+Reviewer record to retain in the approved evidence system (do not prefill or commit customer source):
+
+| Field | Reviewer entry |
+| --- | --- |
+| Reviewer identity and independence from oracle author | Pending |
+| Exact source commit and fixture hashes | Pending |
+| Reviewed case/profile IDs and parser modes | Pending |
+| Oracle agreements and disagreements with rationale | Pending |
+| Missing representative/library/build cases | Pending |
+| Proposed per-cell thresholds and resource bounds | Pending |
+| Approval decision, date and evidence location | Pending |
+
+Customer or defense/financial-industry samples require explicit authorization, license and disclosure review, scoped acquisition and a restricted evidence location. Do not copy target source, credentials, key bodies or private reports into this repository or the review worksheet. No independent reviewer or customer sample has yet approved these oracles or thresholds. See [quality measurements](SCANNER_QUALITY.md), [support matrix](SCANNER_SUPPORT_MATRIX.md) and [production qualification plan](PRODUCTION_QUALIFICATION_PLAN.md).

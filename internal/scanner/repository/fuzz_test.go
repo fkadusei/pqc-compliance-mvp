@@ -1,12 +1,14 @@
 package repository
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
-	"github.com/example/pqcscan/internal/cryptodb"
 	"strings"
 	"testing"
+
+	"github.com/example/pqcscan/internal/cryptodb"
 )
 
 func FuzzPrivateKeyBodyNeverReported(f *testing.F) {
@@ -22,7 +24,7 @@ func FuzzPrivateKeyBodyNeverReported(f *testing.F) {
 		}
 		canary := fmt.Sprintf("PQC-FUZZ-CANARY-%x", sha256.Sum256([]byte(body)))
 		input := "-----BEGIN PRIVATE KEY-----\n" + canary + "\n-----END PRIVATE KEY-----\n"
-		findings, err := (Scanner{DB: db}).scanFile(".", "fixture.pem", strings.NewReader(input), true)
+		findings, err := (Scanner{DB: db}).scanFile(context.Background(), ".", "fixture.pem", strings.NewReader(input), true)
 		if err != nil {
 			t.Fatal(err)
 		}

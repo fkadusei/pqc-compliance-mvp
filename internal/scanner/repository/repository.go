@@ -39,6 +39,11 @@ const maxScanBytes int64 = 50 * 1024 * 1024
 
 func (s Scanner) Scan(ctx context.Context, target scanner.Target) scanner.Result {
 	var out scanner.Result
+	if err := ctx.Err(); err != nil {
+		out.Errors = append(out.Errors, model.ScanError{Scanner: s.Name(), Target: target.Path, Message: err.Error()})
+		out.Coverage.FilesFailed++
+		return out
+	}
 	canonicalRoot, err := filepath.EvalSymlinks(target.Path)
 	if err != nil {
 		out.Errors = append(out.Errors, model.ScanError{Scanner: s.Name(), Target: target.Path, Message: "resolve root: " + err.Error()})
@@ -54,6 +59,9 @@ func (s Scanner) Scan(ctx context.Context, target scanner.Target) scanner.Result
 	unsupportedExtensions := map[string]bool{}
 	var scannedBytes int64
 	err = filepath.WalkDir(target.Path, func(path string, d fs.DirEntry, err error) error {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return ctxErr
+		}
 		if err != nil {
 			out.Errors = append(out.Errors, model.ScanError{Scanner: s.Name(), Target: path, Message: err.Error()})
 			return nil
@@ -119,6 +127,9 @@ func (s Scanner) Scan(ctx context.Context, target scanner.Target) scanner.Result
 			return nil
 		}
 		if keyContainerExtensions[ext] {
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				return ctxErr
+			}
 			scannedBytes += info.Size()
 			out.Coverage.FilesScanned++
 			out.Findings = append(out.Findings, s.keyContainerFinding(target.Path, path))
@@ -142,9 +153,12 @@ func (s Scanner) Scan(ctx context.Context, target scanner.Target) scanner.Result
 			out.Errors = append(out.Errors, model.ScanError{Scanner: s.Name(), Target: path, Message: "file changed between validation and open"})
 			return nil
 		}
-		findings, scanErr := s.scanFile(target.Path, path, f, keyExtensions[ext])
+		findings, scanErr := s.scanFile(ctx, target.Path, path, f, keyExtensions[ext])
 		closeErr := f.Close()
 		if scanErr != nil {
+			if errors.Is(scanErr, context.Canceled) || errors.Is(scanErr, context.DeadlineExceeded) {
+				return scanErr
+			}
 			out.Coverage.FilesFailed++
 			out.Errors = append(out.Errors, model.ScanError{Scanner: s.Name(), Target: path, Message: scanErr.Error()})
 			return nil
@@ -154,13 +168,24 @@ func (s Scanner) Scan(ctx context.Context, target scanner.Target) scanner.Result
 			out.Errors = append(out.Errors, model.ScanError{Scanner: s.Name(), Target: path, Message: "close: " + closeErr.Error()})
 			return nil
 		}
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return ctxErr
+		}
 		scannedBytes += info.Size()
 		out.Coverage.FilesScanned++
 		out.Findings = append(out.Findings, findings...)
 		return nil
 	})
+	if err == nil {
+		err = ctx.Err()
+	}
 	if err != nil {
 		out.Errors = append(out.Errors, model.ScanError{Scanner: s.Name(), Target: target.Path, Message: err.Error()})
+		out.Coverage.FilesFailed++
+		if ctx.Err() != nil {
+			out.Findings = nil
+			out.Components = nil
+		}
 	}
 	out.Findings = deduplicateFindings(out.Findings)
 	for ext := range unsupportedExtensions {
@@ -333,13 +358,19 @@ func appendUniqueStrings(existing []string, values ...string) []string {
 	return existing
 }
 
-func (s Scanner) scanFile(root, path string, r io.Reader, keyFile bool) ([]model.Finding, error) {
+func (s Scanner) scanFile(ctx context.Context, root, path string, r io.Reader, keyFile bool) ([]model.Finding, error) {
 	var findings []model.Finding
 	scan := bufio.NewScanner(r)
 	scan.Buffer(make([]byte, 64*1024), 1024*1024)
 	line := 0
 	var lines []string
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	for scan.Scan() {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		line++
 		text := scan.Text()
 		if strings.ContainsRune(text, '\x00') {
@@ -356,6 +387,9 @@ func (s Scanner) scanFile(root, path string, r io.Reader, keyFile bool) ([]model
 	}
 	if scan.Err() != nil {
 		return findings, fmt.Errorf("read file: %w", scan.Err())
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
 	analyzer := detector.ForSource(path, []byte(strings.Join(lines, "\n")))
 	ext := strings.ToLower(filepath.Ext(path))
