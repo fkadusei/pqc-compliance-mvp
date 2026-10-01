@@ -6,6 +6,8 @@ Java and C#/.NET native and non-cgo repository-shaped scenarios now match their 
 
 Native/non-cgo synthetic checks and a few adversarial import/alias/string cases do **not** establish full Java or .NET accuracy, wildcard/global using resolution, generated/build-selected code, reflection, runtime provider use or production qualification. See [ADR 0231](adr/0231-bounded-java-dotnet-attribution.md). Representative repositories, independent oracle review and approved per-cell thresholds remain open.
 
+Java lexical multiline calls now produce one admitted call finding without a second literal-argument location. The old grouped duplicate was not an independent crypto use. PR #195's first CI run exposed the stale test expectation; native and non-cgo repository suites pass after the expectation was corrected, while fresh remote CI remains the merge gate.
+
 ## Historical repository-shaped checkpoint: PQC-052B2E
 
 Five original synthetic multi-file repositories now exercise Go, Python, JavaScript, Java/JCA with Maven, and C#/.NET with NuGet through the default engine in both parser modes. This is **separate from the unchanged 39-case JSON corpus**. The two added repositories each contain real crypto calls, an inert descriptive string, a same-named local type, and one direct library declaration. NuGet is now admitted to the test oracle's exact-record vocabulary; the production manifest collector was not changed. Java has one expected RSA site and one exact Maven declaration; .NET has expected RSA and AES-GCM sites, one correct GCM parameter, and one exact NuGet declaration.

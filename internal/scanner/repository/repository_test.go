@@ -303,11 +303,8 @@ func TestMultilineSemanticCallDeduplicatesLiteralObservation(t *testing.T) {
 	if finding.Location.Line != 2 {
 		t.Fatalf("expected semantic call as the primary observation, got %+v", finding)
 	}
-	if finding.Detector == "java-tree-sitter-v2" && len(finding.Locations) != 0 {
-		t.Fatalf("native semantic parsing should not emit a duplicate literal observation: %+v", finding)
-	}
-	if finding.Detector == "java-lexical-v2" && (len(finding.Locations) != 2 || finding.Locations[0].Line != 2 || finding.Locations[1].Line != 3) {
-		t.Fatalf("lexical fallback should retain both grouped locations: %+v", finding)
+	if len(finding.Locations) != 0 {
+		t.Fatalf("admitted Java call fact must not duplicate a literal observation in either parser mode: %+v", finding)
 	}
 	if len(finding.SemanticFacts) == 0 || finding.EvidenceKind != "code" {
 		t.Fatalf("semantic evidence was not preferred: %+v", finding)
