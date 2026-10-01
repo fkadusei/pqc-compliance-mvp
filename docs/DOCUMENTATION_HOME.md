@@ -1,6 +1,6 @@
 # PQCScan documentation
 
-Scanner measurement guide: [Quality results](SCANNER_QUALITY.md) and [unapproved oracle review packet](SCANNER_ORACLE_REVIEW_PACKET.md), including synthetic cases, one pinned whole public repository candidate, metric definitions, known defects and unexercised profiles. B2 representative corpus breadth, independent approval and thresholds remain open.
+Scanner measurement guide: [Quality results](SCANNER_QUALITY.md) and [unapproved oracle review packet](SCANNER_ORACLE_REVIEW_PACKET.md), including synthetic cases, two pinned whole public Go/JavaScript repository candidates, metric definitions, known defects and unexercised profiles. B2 representative corpus breadth, independent approval and thresholds remain open.
 
 Scanner capability reference: [Support matrix](SCANNER_SUPPORT_MATRIX.md), also available from `pqcscan capabilities --format json`. It distinguishes native/lexical/declaration/identifier handling and unmeasured quality. Python native parsing no longer requires Homebrew (ADR 0207); cgo/compiler requirements and platform qualification still apply.
 
@@ -10,7 +10,7 @@ Positive quantum evidence review: [Local scoped evidence guide](QUANTUM_POSITIVE
 
 Policy planning: [Cryptographic policy design](CRYPTOGRAPHIC_POLICY_DESIGN.md) and [ADR 0206](adr/0206-scanner-first-evidence-and-policy-boundaries.md) distinguish built-in posture, local previews and one locally qualified hosted exact-profile evaluation from still-planned authoring, activation, composition, exceptions and distribution. These documents and the scanner coverage plan are the shared design references; conversation backups are not authoritative.
 
-Current development priority: [Scanner and asset coverage plan](SCANNER_COVERAGE_PLAN.md). `PQC-052B2G2` adds another licensed/approved representative case and non-author oracle review; B4E is paused. Proposed languages, mainframes and additional asset collectors are explicitly distinguished from implemented coverage.
+Current development priority: [Scanner and asset coverage plan](SCANNER_COVERAGE_PLAN.md). `PQC-052C6` fixes bounded JavaScript HMAC native/fallback defects; non-author B2G2B oracle review remains open and B4E is paused. Proposed languages, mainframes and additional asset collectors are explicitly distinguished from implemented coverage.
 
 Future product identity: [CipherPosture naming and compatibility migration](CIPHERPOSTURE_NAMING_MIGRATION.md) and [ADR 0188](adr/0188-cipherposture-product-and-repository-identity.md). CipherPosture is the approved future brand, but every current PQCScan/repository/runtime/trust/schema name remains authoritative until the controlled `PQC-055` gates complete. This documentation has not yet been rebranded.
 
