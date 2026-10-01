@@ -1,5 +1,11 @@
 # Scanner quality measurements
 
+## Current repository-shaped checkpoint: PQC-052B2E
+
+Five original synthetic multi-file repositories now exercise Go, Python, JavaScript, Java/JCA with Maven, and C#/.NET with NuGet through the default engine in both parser modes. This is **separate from the unchanged 39-case JSON corpus**. The two added repositories each contain real crypto calls, an inert descriptive string, a same-named local type, and one direct library declaration. NuGet is now admitted to the test oracle's exact-record vocabulary; the production manifest collector was not changed. Java has one expected RSA site and one exact Maven declaration; .NET has expected RSA and AES-GCM sites, one correct GCM parameter, and one exact NuGet declaration.
+
+The same-named local Java `KeyPairGenerator` and .NET `RSA` calls each produce one **false positive** in native and non-cgo modes. Non-cgo .NET produces one additional false positive in a descriptive string. The desired zero-finding oracles for those files have **not** been changed to agree with the scanner. Mode-specific checkpoints and exact false-positive file checks preserve the defects for `PQC-052C4` type-attribution work. The pre-existing cross-module Python 3072-bit parameter miss also remains. Five small synthetic repositories, even with passing regression checks, do not establish per-ecosystem accuracy, independent review, approved thresholds, or production qualification.
+
 ## Current checkpoint: PQC-052C2B
 
 Native Python v3/matrix 1.4.0 traces the supported one-hop local wrapper's literal key size without changing the desired corpus oracle. The native Python sample now matches all five expected findings and all six parameter checks. Non-cgo remains four findings, one miss and three parameter checks; the separate cross-file wrapper still has no inferred size. Corpus stays 1.3.0 (39 cases).
@@ -28,7 +34,7 @@ New tests cover exact imports, aliases, package lookalikes, local/parameter shad
 
 ## Historical checkpoint: PQC-052B2D
 
-Three original synthetic repository-shaped fixtures now run through the real default engine in `TestRepositoryShapedGroundTruth`. They are deliberately small, not approved representative enterprise repositories. Desired findings/parameters and measured checkpoints are separate fields in `internal/scanquality/testdata/repositories.json`.
+Three original synthetic repository-shaped fixtures first ran through the real default engine in `TestRepositoryShapedGroundTruth`; PQC-052B2E later added two more. They are deliberately small, not approved representative enterprise repositories. Desired findings/parameters and measured checkpoints are separate fields in `internal/scanquality/testdata/repositories.json`.
 
 | Fixture | Measured result | Limit demonstrated |
 | --- | --- | --- |

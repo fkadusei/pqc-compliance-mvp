@@ -1,5 +1,13 @@
 # Validation Record
 
+## PQC-052B2E Java/.NET repository-shaped quality breadth — 2026-10-01
+
+Change class: test-only scanner-quality corpus and oracle extension plus documentation. No runtime scanner, report/schema, policy, database, frontend, deployment, network authority or cryptographic profile changed; no ADR or migration is required. The two new bounded synthetic repositories include real Java/.NET calls, local same-named type lookalikes, inert strings and exact Maven/NuGet declarations. The quality oracle now admits the existing NuGet ecosystem label. Native and non-cgo checkpoints retain the observed Java and .NET local-type false positives; non-cgo .NET has one additional descriptive-string false positive. Desired findings were not rewritten to make those observations pass.
+
+Passed: `make test-scanner-quality` in native and non-cgo modes; focused five-repository-shaped scenarios and exact NuGet-oracle tests in both modes; affected engine/scanner/detector/quality-command packages; `go test -race -count=1 ./internal/scanquality ./internal/governance`; `make test-platform-builds` (Windows AMD64/ARM64 compile-only, not Windows runtime execution); affected-package `go vet`; `make test-governance`; and `git diff --check`. The first sandboxed Go invocation attempted the macOS global build cache and was denied; the documented project-local `GOCACHE` succeeded. The first governance run caught its stale current-edge assertion; it was updated and the full gate passed. A temporary initial checkpoint failure exposed the actual false positives before mode-specific observed values were recorded; the desired oracle remained unchanged.
+
+No independent oracle reviewer, approved representative repository, per-cell acceptance threshold, resource/scale qualification or production environment was exercised. Browser, PostgreSQL, AWS and Kubernetes gates were omitted because this change has no such affected consumer or trust-boundary behavior. Passing regression tests means the measured defects are reproducible, **not** that Java/.NET ecosystem detection is accurate enough for production. `PQC-052C4` owns bounded type-attribution remediation.
+
 ## PQC-052D2C3 minimized accepted npm asset detail — 2026-10-01
 
 Change class: accepted-result read projection, asset-detail schema 1.4, generated browser DTO/client, strict runtime decoder and accessible latest-detail component. No PostgreSQL migration, new public route, scan authority, algorithm, credential source or policy decision is added. ADR 0230 records the tenant/role/source and truncation boundaries. History/pagination are deliberately not part of this slice.
