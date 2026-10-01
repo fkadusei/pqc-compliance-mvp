@@ -24,11 +24,13 @@ func FuzzPythonAnalyzer(f *testing.F) {
 
 func FuzzCStyleAnalyzers(f *testing.F) {
 	f.Add("f.java", `class F { Object k() throws Exception { return KeyPairGenerator.getInstance("RSA"); } }`)
+	f.Add("f.java", `class KeyPairGenerator { static Object getInstance(String value) { return value; } } class F { Object k() { return KeyPairGenerator.getInstance("RSA"); } }`)
 	f.Add("f.js", `const crypto = require("crypto"); crypto.generateKeyPairSync("rsa");`)
 	f.Add("f.ts", `const value: string = "RSA documentation";`)
 	f.Add("f.c", `EVP_PKEY_CTX *ctx(void) { return EVP_PKEY_CTX_new_id(EVP_PKEY_RSA, NULL); }`)
 	f.Add("f.cpp", `auto cipher() { return EVP_CIPHER_fetch(nullptr, "AES-256-GCM", nullptr); }`)
 	f.Add("f.cs", `class F { object Key() { return RSA.Create(); } }`)
+	f.Add("f.cs", `class RSA { public static object Create() { return new object(); } } class F { string note = "RSA.Create()"; object Key() { return RSA.Create(); } }`)
 	f.Fuzz(func(t *testing.T, path, source string) {
 		if len(path) > 256 || len(source) > 64*1024 {
 			t.Skip()

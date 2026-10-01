@@ -1,12 +1,20 @@
 # Scanner quality measurements
 
-## Current repository-shaped checkpoint: PQC-052B2E
+## Current attribution checkpoint: PQC-052C4
+
+Java and C#/.NET native and non-cgo repository-shaped scenarios now match their authored positive/negative oracles: one JCA RSA and one Maven declaration; two .NET RSA/AES-GCM sites, one GCM parameter and one NuGet declaration; **zero false positives in these two tiny fixtures**. The previous local `KeyPairGenerator`/`RSA` class and fallback descriptive-string observations were removed by bounded call attribution, not by changing desired findings. An exact Java import or fully qualified call is required for the listed JCA/JCE simple receivers; wrong/ambiguous imports, local same-named types and unrelated C# aliases do not establish framework use. Fully qualified framework calls on the same line remain visible. When both native and lexical Java/.NET parsing fail, raw-pattern fallback now produces no findings, one classified file failure and non-GREEN incomplete coverage. Matrix 1.8.0 and v2 Java/.NET detector labels identify the changed scan interpretation; the 39-case JSON corpus and CryptoDB 1.7.0 are unchanged. Historical reports are not rewritten.
+
+Native/non-cgo synthetic checks and a few adversarial import/alias/string cases do **not** establish full Java or .NET accuracy, wildcard/global using resolution, generated/build-selected code, reflection, runtime provider use or production qualification. See [ADR 0231](adr/0231-bounded-java-dotnet-attribution.md). Representative repositories, independent oracle review and approved per-cell thresholds remain open.
+
+Java lexical multiline calls now produce one admitted call finding without a second literal-argument location. The old grouped duplicate was not an independent crypto use. PR #195's first CI run exposed the stale test expectation; native and non-cgo repository suites pass after the expectation was corrected, while fresh remote CI remains the merge gate.
+
+## Historical repository-shaped checkpoint: PQC-052B2E
 
 Five original synthetic multi-file repositories now exercise Go, Python, JavaScript, Java/JCA with Maven, and C#/.NET with NuGet through the default engine in both parser modes. This is **separate from the unchanged 39-case JSON corpus**. The two added repositories each contain real crypto calls, an inert descriptive string, a same-named local type, and one direct library declaration. NuGet is now admitted to the test oracle's exact-record vocabulary; the production manifest collector was not changed. Java has one expected RSA site and one exact Maven declaration; .NET has expected RSA and AES-GCM sites, one correct GCM parameter, and one exact NuGet declaration.
 
 The same-named local Java `KeyPairGenerator` and .NET `RSA` calls each produce one **false positive** in native and non-cgo modes. Non-cgo .NET produces one additional false positive in a descriptive string. The desired zero-finding oracles for those files have **not** been changed to agree with the scanner. Mode-specific checkpoints and exact false-positive file checks preserve the defects for `PQC-052C4` type-attribution work. The pre-existing cross-module Python 3072-bit parameter miss also remains. Five small synthetic repositories, even with passing regression checks, do not establish per-ecosystem accuracy, independent review, approved thresholds, or production qualification.
 
-## Current checkpoint: PQC-052C2B
+## Historical checkpoint: PQC-052C2B
 
 Native Python v3/matrix 1.4.0 traces the supported one-hop local wrapper's literal key size without changing the desired corpus oracle. The native Python sample now matches all five expected findings and all six parameter checks. Non-cgo remains four findings, one miss and three parameter checks; the separate cross-file wrapper still has no inferred size. Corpus stays 1.3.0 (39 cases).
 

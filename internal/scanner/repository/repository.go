@@ -358,6 +358,10 @@ func (s Scanner) scanFile(root, path string, r io.Reader, keyFile bool) ([]model
 		return findings, fmt.Errorf("read file: %w", scan.Err())
 	}
 	analyzer := detector.ForSource(path, []byte(strings.Join(lines, "\n")))
+	ext := strings.ToLower(filepath.Ext(path))
+	if (ext == ".java" || ext == ".cs") && detector.UnverifiedPatternFallback(analyzer) {
+		return nil, errors.New("source syntax could not be safely inspected")
+	}
 	for i, text := range lines {
 		line = i + 1
 		analyzed := analyzer.Analyze(line, text)

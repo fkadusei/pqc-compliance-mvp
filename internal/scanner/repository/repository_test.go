@@ -160,7 +160,7 @@ func TestJavaAndJavaScriptSemanticFindings(t *testing.T) {
 		t.Fatal(err)
 	}
 	root := t.TempDir()
-	java := "class A { Object k() throws Exception { return KeyPairGenerator.getInstance(\n\"RSA\"); } }\n"
+	java := "import java.security.KeyPairGenerator;\nclass A { Object k() throws Exception { return KeyPairGenerator.getInstance(\n\"RSA\"); } }\n"
 	javascript := "import { generateKeyPairSync as makePair } from \"node:crypto\";\nconst pair = makePair(\n\"rsa\", { modulusLength: 2048 });\n"
 	if err := os.WriteFile(filepath.Join(root, "Service.java"), []byte(java), 0644); err != nil {
 		t.Fatal(err)
@@ -175,7 +175,7 @@ func TestJavaAndJavaScriptSemanticFindings(t *testing.T) {
 			continue
 		}
 		switch finding.Detector {
-		case "java-tree-sitter-v1", "java-lexical-v1":
+		case "java-tree-sitter-v2", "java-lexical-v2":
 			want["java"] = true
 		case "javascript-tree-sitter-v1", "javascript-lexical-v1":
 			want["javascript"] = true
@@ -248,8 +248,8 @@ class Service {
 	for _, finding := range r.Findings {
 		if _, tracked := want[finding.Algorithm]; tracked {
 			want[finding.Algorithm] = true
-			native := finding.Detector == "csharp-tree-sitter-v1" && finding.Confidence == "HIGH"
-			fallback := finding.Detector == "csharp-lexical-v1" && finding.Confidence == "MEDIUM"
+			native := finding.Detector == "csharp-tree-sitter-v2" && finding.Confidence == "HIGH"
+			fallback := finding.Detector == "csharp-lexical-v2" && finding.Confidence == "MEDIUM"
 			if !native && !fallback {
 				t.Fatalf("C# finding has unexpected detector provenance: %+v", finding)
 			}
@@ -291,7 +291,7 @@ func TestMultilineSemanticCallDeduplicatesLiteralObservation(t *testing.T) {
 		t.Fatal(err)
 	}
 	root := t.TempDir()
-	source := "class Service { Object cipher() throws Exception { return Cipher.getInstance(\n\"AES/GCM/NoPadding\"\n); } }\n"
+	source := "import javax.crypto.Cipher;\nclass Service { Object cipher() throws Exception { return Cipher.getInstance(\n\"AES/GCM/NoPadding\"\n); } }\n"
 	if err := os.WriteFile(filepath.Join(root, "Service.java"), []byte(source), 0644); err != nil {
 		t.Fatal(err)
 	}
@@ -300,14 +300,11 @@ func TestMultilineSemanticCallDeduplicatesLiteralObservation(t *testing.T) {
 		t.Fatalf("expected one distinct crypto use, got %+v", r.Findings)
 	}
 	finding := r.Findings[0]
-	if finding.Location.Line != 1 {
+	if finding.Location.Line != 2 {
 		t.Fatalf("expected semantic call as the primary observation, got %+v", finding)
 	}
-	if finding.Detector == "java-tree-sitter-v1" && len(finding.Locations) != 0 {
-		t.Fatalf("native semantic parsing should not emit a duplicate literal observation: %+v", finding)
-	}
-	if finding.Detector == "java-lexical-v1" && (len(finding.Locations) != 2 || finding.Locations[0].Line != 1 || finding.Locations[1].Line != 2) {
-		t.Fatalf("lexical fallback should retain both grouped locations: %+v", finding)
+	if len(finding.Locations) != 0 {
+		t.Fatalf("admitted Java call fact must not duplicate a literal observation in either parser mode: %+v", finding)
 	}
 	if len(finding.SemanticFacts) == 0 || finding.EvidenceKind != "code" {
 		t.Fatalf("semantic evidence was not preferred: %+v", finding)
@@ -320,7 +317,7 @@ func TestSeparateSemanticCallsRemainSeparate(t *testing.T) {
 		t.Fatal(err)
 	}
 	root := t.TempDir()
-	source := "class Service { void c() throws Exception {\nCipher.getInstance(\"AES/GCM/NoPadding\");\nCipher.getInstance(\"AES/GCM/NoPadding\");\n} }\n"
+	source := "import javax.crypto.Cipher;\nclass Service { void c() throws Exception {\nCipher.getInstance(\"AES/GCM/NoPadding\");\nCipher.getInstance(\"AES/GCM/NoPadding\");\n} }\n"
 	if err := os.WriteFile(filepath.Join(root, "Service.java"), []byte(source), 0644); err != nil {
 		t.Fatal(err)
 	}

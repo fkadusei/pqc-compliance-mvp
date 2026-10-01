@@ -27,6 +27,7 @@ type nativeCStyleAnalyzer struct {
 	lines    []string
 	facts    map[int][]string
 	detector string
+	callOnly bool
 }
 
 func newNativeCStyleAnalyzer(extension string, source []byte) (Analyzer, bool) {
@@ -61,14 +62,23 @@ func newNativeCStyleAnalyzer(extension string, source []byte) (Analyzer, bool) {
 	if sanitized, valid := sanitizeCStyle(source); valid {
 		aliasSource = sanitized
 	}
+	localTypes := map[string]bool{}
+	javaImports := map[string]bool{}
+	if extension == ".java" || extension == ".cs" {
+		codeOnly := maskCStyleStrings(aliasSource)
+		localTypes = localCryptoTypes(extension, codeOnly)
+		if extension == ".java" {
+			javaImports = javaCryptoImports(codeOnly)
+		}
+	}
 	aliases := map[string]string{}
 	switch {
 	case extension == ".java":
-		aliases = javaAliases(string(aliasSource))
+		aliases = javaAliases(string(maskCStyleStrings(aliasSource)), localTypes, javaImports)
 	case nativeJavaScriptExtension(extension):
 		aliases = javaScriptAliases(string(aliasSource))
 	case extension == ".cs":
-		aliases = csharpAliases(string(aliasSource))
+		aliases = csharpAliases(string(maskCStyleStrings(aliasSource)), localTypes)
 	case nativeCFamilyExtension(extension):
 		aliases = cFamilyAliases(string(aliasSource))
 	}
@@ -86,16 +96,21 @@ func newNativeCStyleAnalyzer(extension string, source []byte) (Analyzer, bool) {
 		}
 		if nativeCallNode(extension, kind) {
 			callee := nativeCallCallee(extension, node, aliasSource)
-			canonicalCallee := replaceAliases(strings.Join(strings.Fields(callee), " "), aliases)
-			if nativeCryptoCallee(extension, canonicalCallee) {
-				start, end := int(node.StartByte()), int(node.EndByte())
-				if start >= 0 && start < end && end <= len(aliasSource) && end-start <= maxNativeCallBytes {
-					fact := nativeCallFact(node, aliasSource, aliases, extension)
-					line := int(node.StartPosition().Row) + 1
-					facts[line] = appendUnique(facts[line], fact)
-					callCount++
-					if callCount > maxNativeCallFacts {
-						return nil, false
+			if unattributedCryptoCall(extension, callee, localTypes, javaImports) {
+				blankLocalNativeCallee(filtered, node, extension)
+				// A real nested call remains eligible for its own traversal.
+			} else {
+				canonicalCallee := replaceAliases(strings.Join(strings.Fields(callee), " "), aliases)
+				if nativeCryptoCallee(extension, canonicalCallee) {
+					start, end := int(node.StartByte()), int(node.EndByte())
+					if start >= 0 && start < end && end <= len(aliasSource) && end-start <= maxNativeCallBytes {
+						fact := nativeCallFact(node, aliasSource, aliases, extension)
+						line := int(node.StartPosition().Row) + 1
+						facts[line] = appendUnique(facts[line], fact)
+						callCount++
+						if callCount > maxNativeCallFacts {
+							return nil, false
+						}
 					}
 				}
 			}
@@ -111,7 +126,25 @@ func newNativeCStyleAnalyzer(extension string, source []byte) (Analyzer, bool) {
 		lines:    strings.Split(string(filtered), "\n"),
 		facts:    facts,
 		detector: detectorName,
+		callOnly: extension == ".java" || extension == ".cs",
 	}, true
+}
+
+func blankLocalNativeCallee(filtered []byte, node *tree_sitter.Node, extension string) {
+	if extension == ".java" {
+		if node.Kind() == "object_creation_expression" {
+			blankNativeNode(filtered, node.ChildByFieldName("type"))
+			return
+		}
+		blankNativeNode(filtered, node.ChildByFieldName("object"))
+		blankNativeNode(filtered, node.ChildByFieldName("name"))
+		return
+	}
+	if node.Kind() == "object_creation_expression" {
+		blankNativeNode(filtered, node.ChildByFieldName("type"))
+	} else {
+		blankNativeNode(filtered, node.ChildByFieldName("function"))
+	}
 }
 
 func nativeParseBudgetMicros(sourceBytes int) uint64 {
@@ -173,9 +206,9 @@ func nativeLanguage(extension string) (*tree_sitter.Language, string, bool) {
 	case ".cc", ".cpp", ".hpp":
 		return tree_sitter.NewLanguage(tree_sitter_cpp.Language()), "cpp-tree-sitter-v1", true
 	case ".cs":
-		return tree_sitter.NewLanguage(tree_sitter_c_sharp.Language()), "csharp-tree-sitter-v1", true
+		return tree_sitter.NewLanguage(tree_sitter_c_sharp.Language()), "csharp-tree-sitter-v2", true
 	case ".java":
-		return tree_sitter.NewLanguage(tree_sitter_java.Language()), "java-tree-sitter-v1", true
+		return tree_sitter.NewLanguage(tree_sitter_java.Language()), "java-tree-sitter-v2", true
 	case ".js", ".jsx":
 		return tree_sitter.NewLanguage(tree_sitter_javascript.Language()), "javascript-tree-sitter-v1", true
 	case ".ts":
@@ -195,6 +228,9 @@ func (a *nativeCStyleAnalyzer) Analyze(number int, raw string) Line {
 	searchable := raw
 	if number > 0 && number <= len(a.lines) {
 		searchable = a.lines[number-1]
+	}
+	if a.callOnly {
+		searchable = strings.Join(facts, " ")
 	}
 	return Line{
 		Number:     number,
@@ -313,18 +349,14 @@ func nativeCryptoCallee(extension, callee string) bool {
 		}
 	}
 	if extension == ".java" {
-		javaAPIs := []string{
-			"keypairgenerator.", "keyagreement.", "cipher.", "signature.", "messagedigest.",
-			"mac.", "keyfactory.", "secretkeyfactory.", "algorithmparameters.", "keystore.",
-			"securerandom.", "rsakey", "eckey", "ecdh", "ecdsa", "aesgcm", "aead",
+		if boundCStyleCryptoCallee(extension, canonical) {
+			return true
 		}
-		for _, api := range javaAPIs {
-			if strings.Contains(lower, api) {
+		for _, part := range strings.Split(lower, ".") {
+			switch part {
+			case "rsakey", "eckey", "ecdh", "ecdsa", "aesgcm", "aead":
 				return true
 			}
-		}
-		if lower == "random" {
-			return true
 		}
 		return false
 	}
@@ -396,20 +428,6 @@ func nativeCFamilyCryptoCallee(callee string) bool {
 	}
 	if name == "rand" {
 		return true
-	}
-	return false
-}
-
-func nativeCSharpCryptoCallee(callee string) bool {
-	segments := strings.FieldsFunc(callee, func(r rune) bool { return r == '.' || r == ':' || r == '?' })
-	for _, segment := range segments {
-		name := segment
-		if generic := strings.IndexByte(name, '<'); generic >= 0 {
-			name = name[:generic]
-		}
-		if csharpCryptoType(name) {
-			return true
-		}
 	}
 	return false
 }

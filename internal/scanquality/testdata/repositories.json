@@ -39,8 +39,7 @@
       {"id":"java-unrelated","profile":"java-jca","filename":"src/Unrelated.java","source":"class KeyPairGenerator { static Object getInstance(String label) { return label; } }\nclass Unrelated { Object create() { return KeyPairGenerator.getInstance(\"RSA\"); } }\n","expected":[],"rationale":"A local same-named class is not java.security.KeyPairGenerator; this tests type attribution, not text matching."},
       {"id":"java-manifest","profile":"direct-manifests","filename":"pom.xml","source":"<project><dependencies><dependency><groupId>org.bouncycastle</groupId><artifactId>bcprov-jdk18on</artifactId><version>1.81</version></dependency></dependencies></project>\n","expected":[],"expected_declarations":[{"name":"org.bouncycastle:bcprov-jdk18on","version":"1.81","ecosystem":"maven","scope":"compile"}],"rationale":"A direct library declaration is inventory, not evidence that RSA is used through that library."}
     ],
-    "observed":{"findings":2,"true_positives":1,"false_positives":1,"false_negatives":0,"parameter_checks":0,"parameter_correct":0,"declarations":1,"declarations_correct":1},
-    "false_positive_files":{"src/Unrelated.java":1}
+    "observed":{"findings":1,"true_positives":1,"false_positives":0,"false_negatives":0,"parameter_checks":0,"parameter_correct":0,"declarations":1,"declarations_correct":1}
   },
   {
     "id":"csharp-dotnet-and-nuget",
@@ -52,9 +51,7 @@
       {"id":"csharp-unrelated","profile":"csharp-dotnet","filename":"src/Unrelated.cs","source":"class RSA { public static object Create() { return new object(); } }\nclass Unrelated { object Make() { return RSA.Create(); } }\n","expected":[],"rationale":"A local same-named type is not System.Security.Cryptography.RSA; this tests type attribution."},
       {"id":"csharp-manifest","profile":"direct-manifests","filename":"service.csproj","source":"<Project><ItemGroup><PackageReference Include=\"NSec.Cryptography\" Version=\"25.4.0\" /></ItemGroup></Project>\n","expected":[],"expected_declarations":[{"name":"NSec.Cryptography","version":"25.4.0","ecosystem":"nuget","scope":"runtime"}],"rationale":"Package reference is recorded without invented algorithm use."}
     ],
-    "observed":{"findings":3,"true_positives":2,"false_positives":1,"false_negatives":0,"parameter_checks":1,"parameter_correct":1,"declarations":1,"declarations_correct":1},
-    "observed_fallback":{"findings":4,"true_positives":2,"false_positives":2,"false_negatives":0,"parameter_checks":1,"parameter_correct":1,"declarations":1,"declarations_correct":1},
-    "false_positive_files":{"src/Unrelated.cs":1},
-    "false_positive_files_fallback":{"src/Unrelated.cs":1,"src/Migration.cs":1}
+    "observed":{"findings":2,"true_positives":2,"false_positives":0,"false_negatives":0,"parameter_checks":1,"parameter_correct":1,"declarations":1,"declarations_correct":1},
+    "observed_fallback":{"findings":2,"true_positives":2,"false_positives":0,"false_negatives":0,"parameter_checks":1,"parameter_correct":1,"declarations":1,"declarations_correct":1}
   }
 ]
