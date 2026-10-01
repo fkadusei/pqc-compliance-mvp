@@ -1,5 +1,7 @@
 # Changelog
 
+- PQC-052C4 / ADR 0231: reject locally disproven Java/.NET framework-call attribution, require exact Java imports for listed simple JCA/JCE receivers, preserve qualified and same-line genuine calls, and filter inert C# strings from lexical matching. When both native and lexical Java/.NET parsers fail, raw-pattern fallback becomes a fixed collection failure rather than a finding. Detector labels v2 and matrix 1.8.0 identify changed re-scan evidence; CryptoDB, policy and report schemas are unchanged. Synthetic fixtures now have zero Java/.NET false positives in both modes; ecosystem qualification remains open.
+
 - PQC-052B2E: expand the test-only multi-file scanner quality set from three to five repositories with Java/Maven and .NET/NuGet. Admit exact NuGet declarations to the quality oracle, retain native/non-cgo and per-file checkpoints for three observed false positives, and leave the runtime scanner, 39-case corpus and posture unchanged. Type-attribution repair and independent qualification remain open.
 
 - PQC-052D2C3 / ADR 0230: expose only safe accepted npm comparison claims in tenant/role-authorized latest asset detail 1.4 and a separate neutral browser panel. Historical native/import states, bounded truncation, strict frontend parsing and receiver-side UNKNOWN/CONFLICT incomplete-marker validation prevent absent or unresolved records from becoming misleading posture. History/pagination and installed-state proof remain open.

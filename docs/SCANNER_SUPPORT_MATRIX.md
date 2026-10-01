@@ -2,7 +2,7 @@
 
 Generated from `internal/supportmatrix/matrix.json`; do not edit this view independently.
 
-Schema: 1.0.0. Matrix: 1.7.0. CryptoDB: 1.7.0. Quality: **unmeasured**.
+Schema: 1.0.0. Matrix: 1.8.0. CryptoDB: 1.7.0. Quality: **unmeasured**.
 
 Repository detection capabilities; not installed-build attestation or production ecosystem qualification.
 
@@ -101,8 +101,8 @@ Existing test references (not accuracy measurements):
 - Status: **bounded-patterns**; quality: **unmeasured**
 - Extensions: .java
 - Library/API release range: Not qualified against a library release range; syntactic patterns only.
-- Parser: java-tree-sitter-v1 with cgo
-- Fallback: java-lexical-v1; pattern-fallback if lexical sanitization fails
+- Parser: java-tree-sitter-v2 with cgo
+- Fallback: java-lexical-v2; pattern-fallback if lexical sanitization fails
 - API families: KeyPairGenerator.getInstance/initialize; Cipher.getInstance; Signature; KeyAgreement; MessageDigest; Mac; SecretKeyFactory
 - Operations: source-call candidate; runtime execution not established
 - Parameters: Literal algorithm names; reviewed typed-receiver initialization and curve arguments
@@ -110,16 +110,20 @@ Existing test references (not accuracy measurements):
 Limitations:
 
 - No reflection, provider implementation verification, whole-program overload/type resolution or JVM build variants.
+- Simple JCA/JCE receivers require one exact explicit type import; fully qualified calls remain eligible and wildcard imports are not resolved.
+- Same-file crypto-named type conflicts are suppressed; project-wide imports and generated sources remain unresolved. Malformed-source raw pattern fallback fails collection coverage.
 - Bouncy Castle ecosystem coverage is not implied by JCA call recognition.
 
 Implementation:
 
 - [internal/detector/cstyle_treesitter.go](../internal/detector/cstyle_treesitter.go)
+- [internal/detector/cstyle.go](../internal/detector/cstyle.go)
 - [internal/cryptodb/rules.json](../internal/cryptodb/rules.json)
 
 Existing test references (not accuracy measurements):
 
 - [internal/detector/cstyle_treesitter_test.go](../internal/detector/cstyle_treesitter_test.go): `TestNativeJavaTracksTypedCryptoVariables`
+- [internal/detector/cstyle_attribution_test.go](../internal/detector/cstyle_attribution_test.go): `TestJavaLocalTypeDoesNotImpersonateJCA`
 
 ## JavaScript — Node crypto
 
@@ -258,8 +262,8 @@ Existing test references (not accuracy measurements):
 - Status: **bounded-patterns**; quality: **unmeasured**
 - Extensions: .cs
 - Library/API release range: Not qualified against a library release range; syntactic patterns only.
-- Parser: csharp-tree-sitter-v1 with cgo
-- Fallback: csharp-lexical-v1; pattern-fallback on sanitization failure
+- Parser: csharp-tree-sitter-v2 with cgo
+- Fallback: csharp-lexical-v2; pattern-fallback on sanitization failure
 - API families: RSA.Create/SignData/SignHash/VerifyData/Encrypt/Decrypt; ECDsa; ECDiffieHellman; AesGcm; Rfc2898DeriveBytes
 - Operations: source-call candidate; runtime execution not established
 - Parameters: HashAlgorithmName and padding identifiers; reviewed literal key size/KDF/tag arguments
@@ -267,16 +271,19 @@ Existing test references (not accuracy measurements):
 Limitations:
 
 - No dependency-injection resolution, complete overload analysis or cross-file receiver typing.
+- Same-file crypto-named type conflicts and inert strings are filtered; project-wide global usings and interpolation in lexical fallback remain unresolved. Malformed-source raw pattern fallback fails collection coverage.
 - Lexical fallback does not reproduce native C# alias/type behavior.
 
 Implementation:
 
 - [internal/detector/cstyle_treesitter.go](../internal/detector/cstyle_treesitter.go)
+- [internal/detector/cstyle.go](../internal/detector/cstyle.go)
 - [internal/cryptodb/rules.json](../internal/cryptodb/rules.json)
 
 Existing test references (not accuracy measurements):
 
 - [internal/detector/cstyle_treesitter_test.go](../internal/detector/cstyle_treesitter_test.go): `TestNativeCSharpAliasesAndCryptoOperations`
+- [internal/detector/cstyle_attribution_test.go](../internal/detector/cstyle_attribution_test.go): `TestCSharpLocalTypeAndSameLineFrameworkCall`
 
 ## Rust — Generic rule-pattern inventory; no dedicated crate semantics
 

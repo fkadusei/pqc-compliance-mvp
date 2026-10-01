@@ -235,3 +235,57 @@ func TestRepositoryFixtureRejectsEscapesAndDuplicates(t *testing.T) {
 		t.Fatal("false-positive checkpoint count mismatch accepted")
 	}
 }
+
+func TestMalformedJavaAndCSharpCannotProduceCompleteOrGreenEvidence(t *testing.T) {
+	for _, tc := range []struct{ name, source string }{
+		{"Broken.java", `class Broken { String note = "KeyPairGenerator.getInstance(\"RSA\") PQC-CANARY`},
+		{"Broken.cs", `class Broken { string note = "RSA.Create() PQC-CANARY`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			if err := os.WriteFile(filepath.Join(root, tc.name), []byte(tc.source), 0600); err != nil {
+				t.Fatal(err)
+			}
+			e, err := engine.NewDefault("quality-test")
+			if err != nil {
+				t.Fatal(err)
+			}
+			r, err := e.ScanRepository(t.Context(), engine.RepositoryRequest{Target: root, Asset: model.Asset{ID: tc.name, Name: tc.name, Type: "repository"}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(r.Findings) != 0 || r.Coverage.FilesFailed != 1 || r.Coverage.Complete() || r.Status == model.Green || r.Assessment == nil || r.Assessment.Status == model.Green || len(r.Errors) != 1 {
+				t.Fatalf("malformed source escaped incomplete coverage: findings=%d failed=%d complete=%v status=%s errors=%d", len(r.Findings), r.Coverage.FilesFailed, r.Coverage.Complete(), r.Status, len(r.Errors))
+			}
+			if strings.Contains(r.Errors[0].Message, "PQC-CANARY") {
+				t.Fatal("target source leaked in classified parser error")
+			}
+		})
+	}
+}
+
+func TestLocalLookalikeTypesAloneCannotEstablishReadiness(t *testing.T) {
+	root := t.TempDir()
+	files := map[string]string{
+		"Unrelated.java": "class KeyPairGenerator { static Object getInstance(String value) { return value; } }\n" +
+			"class Unrelated { Object fake() { return KeyPairGenerator.getInstance(\"RSA\"); } }\n",
+		"Unrelated.cs": "class RSA { public static object Create() { return new object(); } }\n" +
+			"class Unrelated { object Fake() { return RSA.Create(); } }\n",
+	}
+	for name, source := range files {
+		if err := os.WriteFile(filepath.Join(root, name), []byte(source), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	e, err := engine.NewDefault("quality-test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := e.ScanRepository(t.Context(), engine.RepositoryRequest{Target: root, Asset: model.Asset{ID: "lookalikes", Name: "lookalikes", Type: "repository"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Findings) != 0 || r.Status == model.Green || r.Assessment == nil || r.Assessment.Status == model.Green {
+		t.Fatalf("local lookalikes became evidence or readiness: findings=%d status=%s", len(r.Findings), r.Status)
+	}
+}

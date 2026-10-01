@@ -163,6 +163,14 @@ func pythonAliases(source string) map[string]string {
 
 type fallbackAnalyzer struct{}
 
+// UnverifiedPatternFallback reports the raw-text analyzer used when structured
+// and lexical parsing could not safely prepare a source file. Repository
+// collectors must not count this as completed Java/C# source inspection.
+func UnverifiedPatternFallback(analyzer Analyzer) bool {
+	_, ok := analyzer.(fallbackAnalyzer)
+	return ok
+}
+
 func (fallbackAnalyzer) Analyze(number int, raw string) Line {
 	return Line{Number: number, Raw: raw, Searchable: raw, Kind: "text", Confidence: "MEDIUM", Detector: "pattern-fallback"}
 }

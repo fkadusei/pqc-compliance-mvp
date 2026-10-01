@@ -11,6 +11,7 @@ type cStyleAnalyzer struct {
 	lines    []string
 	facts    map[int][]string
 	detector string
+	callOnly bool
 }
 
 func newCStyleAnalyzer(extension string, source []byte) (Analyzer, bool) {
@@ -21,16 +22,27 @@ func newCStyleAnalyzer(extension string, source []byte) (Analyzer, bool) {
 	if !ok {
 		return nil, false
 	}
+	searchable := sanitized
+	localTypes := map[string]bool{}
+	javaImports := map[string]bool{}
+	if extension == ".java" || extension == ".cs" {
+		searchable = maskCStyleStrings(sanitized)
+		localTypes = localCryptoTypes(extension, searchable)
+		if extension == ".java" {
+			javaImports = javaCryptoImports(searchable)
+		}
+	}
 	aliases := map[string]string{}
 	detector := "javascript-lexical-v1"
 	switch extension {
 	case ".java":
-		detector = "java-lexical-v1"
-		aliases = javaAliases(string(sanitized))
+		detector = "java-lexical-v2"
+		aliases = javaAliases(string(searchable), localTypes, javaImports)
 	case ".js", ".jsx", ".ts", ".tsx":
 		aliases = javaScriptAliases(string(sanitized))
 	case ".cs":
-		detector = "csharp-lexical-v1"
+		detector = "csharp-lexical-v2"
+		aliases = csharpAliases(string(searchable), localTypes)
 	case ".rs":
 		detector = "rust-lexical-v1"
 	case ".c", ".cc", ".cpp", ".h", ".hpp":
@@ -39,13 +51,17 @@ func newCStyleAnalyzer(extension string, source []byte) (Analyzer, bool) {
 	default:
 		detector = "c-family-lexical-v1"
 	}
-	return &cStyleAnalyzer{lines: strings.Split(string(sanitized), "\n"), facts: extractCStyleCallFacts(sanitized, aliases), detector: detector}, true
+	facts := extractCStyleCallFacts(sanitized, searchable, aliases, extension, localTypes, javaImports)
+	return &cStyleAnalyzer{lines: strings.Split(string(searchable), "\n"), facts: facts, detector: detector, callOnly: extension == ".java" || extension == ".cs"}, true
 }
 
 func (a *cStyleAnalyzer) Analyze(number int, raw string) Line {
 	searchable := raw
 	if number > 0 && number <= len(a.lines) {
 		searchable = a.lines[number-1]
+	}
+	if a.callOnly {
+		searchable = strings.Join(a.facts[number], " ")
 	}
 	kind := "code"
 	if strings.TrimSpace(searchable) == "" {
@@ -119,19 +135,179 @@ func sanitizeCStyle(source []byte) ([]byte, bool) {
 
 var cStyleCallStart = regexp.MustCompile(`[A-Za-z_$][A-Za-z0-9_$]*(?:\s*\.\s*[A-Za-z_$][A-Za-z0-9_$]*)*\s*\(`)
 
-func extractCStyleCallFacts(source []byte, aliases map[string]string) map[int][]string {
+func extractCStyleCallFacts(source, searchable []byte, aliases map[string]string, extension string, localTypes, javaImports map[string]bool) map[int][]string {
 	facts := map[int][]string{}
-	for _, span := range cStyleCallStart.FindAllIndex(source, -1) {
+	for _, span := range cStyleCallStart.FindAllIndex(searchable, -1) {
 		start := span[0]
+		callee := string(searchable[start : span[1]-1])
+		if unattributedCryptoCall(extension, callee, localTypes, javaImports) {
+			blankCStyleRange(searchable, start, span[1]-1)
+			continue
+		}
 		end, ok := balancedCallEnd(source, span[1]-1)
 		if !ok || end-start > 16*1024 {
 			continue
 		}
 		fact := normalizeCStyleCallFact(string(source[start:end]), aliases)
+		if extension == ".java" || extension == ".cs" {
+			open := strings.IndexByte(fact, '(')
+			if open < 0 || !boundCStyleCryptoCallee(extension, strings.TrimSpace(fact[:open])) {
+				continue
+			}
+		}
 		line := 1 + strings.Count(string(source[:start]), "\n")
 		facts[line] = appendUnique(facts[line], fact)
 	}
 	return facts
+}
+
+func boundCStyleCryptoCallee(extension, callee string) bool {
+	name := strings.TrimSpace(strings.TrimPrefix(callee, "new "))
+	name = spaceAroundDot.ReplaceAllString(name, ".")
+	if extension == ".cs" {
+		return nativeCSharpCryptoCallee(name)
+	}
+	parts := strings.Split(name, ".")
+	if len(parts) == 1 {
+		return javaCryptoType(parts[0])
+	}
+	return javaCryptoType(parts[0]) || javaCryptoType(parts[len(parts)-2])
+}
+
+// The lexical path matches call starts only in executable text. Arguments are
+// still taken from the bounded original call so algorithm literals survive.
+// This is not a Java/C# compiler or project-wide name resolver.
+func maskCStyleStrings(source []byte) []byte {
+	out := append([]byte(nil), source...)
+	var quote byte
+	escaped := false
+	for i, b := range source {
+		if quote != 0 {
+			if b != '\n' && b != '\r' {
+				out[i] = ' '
+			}
+			if escaped {
+				escaped = false
+			} else if b == '\\' {
+				escaped = true
+			} else if b == quote {
+				quote = 0
+			}
+			continue
+		}
+		if b == '\'' || b == '"' || b == '`' {
+			quote = b
+			out[i] = ' '
+		}
+	}
+	return out
+}
+
+var localTypeDeclaration = regexp.MustCompile(`\b(?:class|interface|enum|record|struct)\s+([A-Za-z_][A-Za-z0-9_]*)\b`)
+
+func localCryptoTypes(extension string, source []byte) map[string]bool {
+	types := map[string]bool{}
+	for _, match := range localTypeDeclaration.FindAllSubmatch(source, -1) {
+		name := string(match[1])
+		if extension == ".cs" && csharpCryptoType(name) || extension == ".java" && javaCryptoType(name) {
+			types[name] = true
+		}
+	}
+	return types
+}
+
+func javaCryptoType(name string) bool {
+	switch name {
+	case "KeyPairGenerator", "KeyAgreement", "Cipher", "Signature", "MessageDigest", "Mac", "KeyFactory", "SecretKeyFactory", "AlgorithmParameters", "KeyStore", "SecureRandom", "Random":
+		return true
+	default:
+		return false
+	}
+}
+
+func javaCryptoPackage(name string) string {
+	switch name {
+	case "KeyPairGenerator", "Signature", "MessageDigest", "KeyFactory", "AlgorithmParameters", "KeyStore", "SecureRandom":
+		return "java.security"
+	case "KeyAgreement", "Cipher", "Mac", "SecretKeyFactory":
+		return "javax.crypto"
+	case "Random":
+		return "java.util"
+	default:
+		return ""
+	}
+}
+
+var javaExplicitImport = regexp.MustCompile(`(?m)^\s*import\s+([A-Za-z_][A-Za-z0-9_.]*)\s*;`)
+
+func javaCryptoImports(source []byte) map[string]bool {
+	imports, seen := map[string]bool{}, map[string]bool{}
+	for _, match := range javaExplicitImport.FindAllSubmatch(source, -1) {
+		qualified := string(match[1])
+		dot := strings.LastIndexByte(qualified, '.')
+		if dot < 0 {
+			continue
+		}
+		name := qualified[dot+1:]
+		if !javaCryptoType(name) {
+			continue
+		}
+		valid := qualified[:dot] == javaCryptoPackage(name)
+		if seen[name] {
+			imports[name] = false // Duplicate/conflicting imports are ambiguous.
+		} else {
+			imports[name] = valid
+			seen[name] = true
+		}
+	}
+	return imports
+}
+
+func unattributedCryptoCall(extension, callee string, localTypes, javaImports map[string]bool) bool {
+	if localCryptoCall(extension, callee, localTypes) {
+		return true
+	}
+	if extension != ".java" {
+		return false
+	}
+	canonical := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(callee), "new "))
+	canonical = spaceAroundDot.ReplaceAllString(canonical, ".")
+	segments := strings.Split(canonical, ".")
+	if len(segments) == 1 && javaCryptoType(segments[0]) {
+		return !javaImports[segments[0]]
+	}
+	if len(segments) < 2 {
+		return false
+	}
+	typeIndex := len(segments) - 2
+	if javaCryptoType(segments[0]) {
+		return !javaImports[segments[0]]
+	}
+	if javaCryptoType(segments[typeIndex]) {
+		return strings.Join(segments[:typeIndex], ".") != javaCryptoPackage(segments[typeIndex])
+	}
+	return false
+}
+
+func localCryptoCall(extension, callee string, localTypes map[string]bool) bool {
+	if extension != ".java" && extension != ".cs" || len(localTypes) == 0 {
+		return false
+	}
+	canonical := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(callee), "new "))
+	canonical = spaceAroundDot.ReplaceAllString(canonical, ".")
+	first := canonical
+	if dot := strings.IndexByte(first, '.'); dot >= 0 {
+		first = first[:dot]
+	}
+	return localTypes[first]
+}
+
+func blankCStyleRange(source []byte, start, end int) {
+	for i := start; i < end; i++ {
+		if source[i] != '\n' && source[i] != '\r' {
+			source[i] = ' '
+		}
+	}
 }
 
 var (
@@ -201,15 +377,19 @@ func balancedCallEnd(source []byte, open int) (int, bool) {
 	return 0, false
 }
 
-func javaAliases(source string) map[string]string {
+func javaAliases(source string, localTypes, javaImports map[string]bool) map[string]string {
 	aliases := map[string]string{}
-	staticImport := regexp.MustCompile(`(?m)^\s*import\s+static\s+[A-Za-z0-9_.]+\.([A-Za-z_$][A-Za-z0-9_$]*)\.([A-Za-z_$][A-Za-z0-9_$]*)\s*;`)
+	staticImport := regexp.MustCompile(`(?m)^\s*import\s+static\s+([A-Za-z0-9_.]+)\.([A-Za-z_$][A-Za-z0-9_$]*)\.([A-Za-z_$][A-Za-z0-9_$]*)\s*;`)
 	for _, match := range staticImport.FindAllStringSubmatch(source, -1) {
-		aliases[match[2]] = match[1] + "." + match[2]
+		if javaCryptoType(match[2]) && match[1] == javaCryptoPackage(match[2]) && !localTypes[match[2]] {
+			aliases[match[3]] = match[2] + "." + match[3]
+		}
 	}
 	typedVariable := regexp.MustCompile(`\b(KeyPairGenerator|KeyAgreement|Cipher|Signature|MessageDigest|Mac|KeyFactory|SecretKeyFactory|AlgorithmParameters|KeyStore|SecureRandom|Random)\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=`)
 	for _, match := range typedVariable.FindAllStringSubmatch(source, -1) {
-		aliases[match[2]] = match[1]
+		if !localTypes[match[1]] && javaImports[match[1]] {
+			aliases[match[2]] = match[1]
+		}
 	}
 	return aliases
 }
@@ -236,9 +416,9 @@ func javaScriptAliases(source string) map[string]string {
 	return aliases
 }
 
-func csharpAliases(source string) map[string]string {
+func csharpAliases(source string, localTypes map[string]bool) map[string]string {
 	aliases := map[string]string{}
-	usingAlias := regexp.MustCompile(`(?m)^\s*using\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(?:global::)?(?:System\.Security\.Cryptography\.)?([A-Za-z_][A-Za-z0-9_.]*)\s*;`)
+	usingAlias := regexp.MustCompile(`(?m)^\s*using\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(?:global::)?System\.Security\.Cryptography\.([A-Za-z_][A-Za-z0-9_]*)\s*;`)
 	for _, match := range usingAlias.FindAllStringSubmatch(source, -1) {
 		target := match[2]
 		if dot := strings.LastIndex(target, "."); dot >= 0 {
@@ -250,24 +430,24 @@ func csharpAliases(source string) map[string]string {
 	}
 	typedVariable := regexp.MustCompile(`\b([A-Za-z_][A-Za-z0-9_]*)\s+([A-Za-z_][A-Za-z0-9_]*)\s*=`)
 	for _, match := range typedVariable.FindAllStringSubmatch(source, -1) {
-		if target, ok := csharpAliasTarget(match[1], aliases); ok {
+		if target, ok := csharpAliasTarget(match[1], aliases, localTypes); ok {
 			aliases[match[2]] = target
 		}
 	}
 	inferredVariable := regexp.MustCompile(`\bvar\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(?:new\s+)?([A-Za-z_][A-Za-z0-9_]*)(?:\s*\.|\s*\()`)
 	for _, match := range inferredVariable.FindAllStringSubmatch(source, -1) {
-		if target, ok := csharpAliasTarget(match[2], aliases); ok {
+		if target, ok := csharpAliasTarget(match[2], aliases, localTypes); ok {
 			aliases[match[1]] = target
 		}
 	}
 	return aliases
 }
 
-func csharpAliasTarget(value string, aliases map[string]string) (string, bool) {
+func csharpAliasTarget(value string, aliases map[string]string, localTypes map[string]bool) (string, bool) {
 	if target, ok := aliases[value]; ok && csharpCryptoType(target) {
 		return target, true
 	}
-	return value, csharpCryptoType(value)
+	return value, !localTypes[value] && csharpCryptoType(value)
 }
 
 func csharpCryptoType(value string) bool {
@@ -278,6 +458,26 @@ func csharpCryptoType(value string) bool {
 		lower := strings.ToLower(value)
 		return strings.Contains(lower, "mlkem") || strings.Contains(lower, "ml_kem") || strings.Contains(lower, "mldsa") || strings.Contains(lower, "ml_dsa")
 	}
+}
+
+func nativeCSharpCryptoCallee(callee string) bool {
+	name := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(callee), "new "))
+	name = strings.TrimPrefix(name, "global::")
+	segments := strings.Split(name, ".")
+	if len(segments) > 1 && segments[0] == "System" {
+		if len(segments) < 4 || strings.Join(segments[:3], ".") != "System.Security.Cryptography" {
+			return false
+		}
+		segments = segments[3:]
+	}
+	if len(segments) == 0 {
+		return false
+	}
+	typeName := strings.TrimSuffix(segments[0], "?")
+	if generic := strings.IndexByte(typeName, '<'); generic >= 0 {
+		typeName = typeName[:generic]
+	}
+	return csharpCryptoType(typeName)
 }
 
 var (
