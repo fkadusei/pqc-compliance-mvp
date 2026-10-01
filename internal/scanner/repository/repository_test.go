@@ -3,14 +3,16 @@ package repository
 import (
 	"context"
 	"encoding/json"
-	"github.com/example/pqcscan/internal/classical"
-	"github.com/example/pqcscan/internal/cryptodb"
-	"github.com/example/pqcscan/internal/model"
-	"github.com/example/pqcscan/internal/scanner"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/example/pqcscan/internal/classical"
+	"github.com/example/pqcscan/internal/cryptodb"
+	"github.com/example/pqcscan/internal/model"
+	"github.com/example/pqcscan/internal/scanner"
 )
 
 func TestOperationAwareFixtureCollectsOnlyBoundedSecurityContexts(t *testing.T) {
@@ -368,6 +370,101 @@ func TestBinaryAndOversizedFilesFailClosed(t *testing.T) {
 	}
 }
 
+func TestCancelledOpaqueContainerScanDoesNotContinueWalking(t *testing.T) {
+	db, err := cryptodb.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "marker.p12"), []byte("synthetic-opaque-marker"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	r := (Scanner{DB: db}).Scan(ctx, scanner.Target{Path: root})
+	if len(r.Findings) != 0 || r.Coverage.FilesScanned != 0 || r.Coverage.FilesFailed != 1 || r.Coverage.Complete() || len(r.Errors) != 1 || !strings.Contains(r.Errors[0].Message, context.Canceled.Error()) {
+		t.Fatalf("cancelled scan continued into opaque file: findings=%d scanned=%d errors=%d", len(r.Findings), r.Coverage.FilesScanned, len(r.Errors))
+	}
+}
+
+type cancelAfterErrChecks struct {
+	context.Context
+	cancel context.CancelFunc
+	checks int
+	after  int
+}
+
+func (c *cancelAfterErrChecks) Err() error {
+	c.checks++
+	if c.checks >= c.after {
+		c.cancel()
+	}
+	return c.Context.Err()
+}
+
+func TestMidWalkCancellationDiscardsPartialOpaqueMarkers(t *testing.T) {
+	db, err := cryptodb.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+	for _, name := range []string{"marker-00.p12", "marker-01.p12"} {
+		if err := os.WriteFile(filepath.Join(root, name), []byte("synthetic-opaque-marker"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	base, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	ctx := &cancelAfterErrChecks{Context: base, cancel: cancel, after: 5}
+	r := (Scanner{DB: db}).Scan(ctx, scanner.Target{Path: root})
+	if r.Coverage.FilesScanned != 1 || r.Coverage.FilesFailed != 1 || r.Coverage.Complete() || len(r.Findings) != 0 || len(r.Components) != 0 || len(r.Errors) != 1 {
+		t.Fatalf("mid-walk cancellation retained partial markers: scanned=%d failed=%d findings=%d components=%d errors=%d", r.Coverage.FilesScanned, r.Coverage.FilesFailed, len(r.Findings), len(r.Components), len(r.Errors))
+	}
+}
+
+func TestCancellationAtWalkCompletionDiscardsMarker(t *testing.T) {
+	db, err := cryptodb.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "marker.p12"), []byte("synthetic-opaque-marker"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	base, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	ctx := &cancelAfterErrChecks{Context: base, cancel: cancel, after: 5}
+	r := (Scanner{DB: db}).Scan(ctx, scanner.Target{Path: root})
+	if r.Coverage.FilesScanned != 1 || r.Coverage.FilesFailed != 1 || r.Coverage.Complete() || len(r.Findings) != 0 || len(r.Errors) != 1 {
+		t.Fatalf("end-of-walk cancellation retained a marker: scanned=%d failed=%d findings=%d errors=%d", r.Coverage.FilesScanned, r.Coverage.FilesFailed, len(r.Findings), len(r.Errors))
+	}
+}
+
+type cancelOnRead struct {
+	reader io.Reader
+	cancel context.CancelFunc
+}
+
+func (r cancelOnRead) Read(p []byte) (int, error) {
+	n, err := r.reader.Read(p)
+	r.cancel()
+	return n, err
+}
+
+func TestCancellationDuringSourceReadReturnsNoPartialFindings(t *testing.T) {
+	db, err := cryptodb.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	source := "from cryptography.hazmat.primitives.asymmetric import rsa\nkey = rsa.generate_private_key(public_exponent=65537, key_size=2048)\n"
+	findings, scanErr := (Scanner{DB: db}).scanFile(ctx, ".", "fixture.py", cancelOnRead{reader: strings.NewReader(source), cancel: cancel}, false)
+	if scanErr != context.Canceled || len(findings) != 0 {
+		t.Fatalf("cancelled source read returned partial evidence: findings=%d error=%v", len(findings), scanErr)
+	}
+}
+
 func TestScanFileAllocationBudget(t *testing.T) {
 	db, err := cryptodb.Load()
 	if err != nil {
@@ -375,7 +472,7 @@ func TestScanFileAllocationBudget(t *testing.T) {
 	}
 	source := strings.Repeat("value = 1\n", 4096)
 	allocs := testing.AllocsPerRun(5, func() {
-		findings, scanErr := (Scanner{DB: db}).scanFile(".", "fixture.py", strings.NewReader(source), false)
+		findings, scanErr := (Scanner{DB: db}).scanFile(context.Background(), ".", "fixture.py", strings.NewReader(source), false)
 		if scanErr != nil || len(findings) != 0 {
 			panic("unexpected allocation-budget scan result")
 		}
@@ -394,7 +491,7 @@ func BenchmarkScanFileMemory(b *testing.B) {
 	b.ReportAllocs()
 	b.SetBytes(int64(len(source)))
 	for i := 0; i < b.N; i++ {
-		if _, err := (Scanner{DB: db}).scanFile(".", "fixture.py", strings.NewReader(source), false); err != nil {
+		if _, err := (Scanner{DB: db}).scanFile(context.Background(), ".", "fixture.py", strings.NewReader(source), false); err != nil {
 			b.Fatal(err)
 		}
 	}

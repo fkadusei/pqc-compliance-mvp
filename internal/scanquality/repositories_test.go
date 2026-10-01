@@ -25,6 +25,14 @@ type repositoryFixture struct {
 	ObservedFallback           *repositoryCounts `json:"observed_fallback,omitempty"`
 	FalsePositiveFiles         map[string]int    `json:"false_positive_files,omitempty"`
 	FalsePositiveFilesFallback map[string]int    `json:"false_positive_files_fallback,omitempty"`
+	ObservedScope              *repositoryScope  `json:"observed_scope,omitempty"`
+}
+
+type repositoryScope struct {
+	FilesDiscovered int `json:"files_discovered"`
+	FilesScanned    int `json:"files_scanned"`
+	FilesSkipped    int `json:"files_skipped"`
+	FilesIgnored    int `json:"files_ignored"`
 }
 type repositoryCounts struct {
 	Findings            int `json:"findings"`
@@ -97,7 +105,7 @@ func TestRepositoryShapedGroundTruth(t *testing.T) {
 	if err := d.Decode(&fixtures); err != nil {
 		t.Fatal(err)
 	}
-	if d.Decode(new(any)) != io.EOF || len(fixtures) != 5 {
+	if d.Decode(new(any)) != io.EOF || len(fixtures) != 7 {
 		t.Fatal("invalid repository fixture catalog")
 	}
 	seenIDs := map[string]bool{}
@@ -129,6 +137,12 @@ func TestRepositoryShapedGroundTruth(t *testing.T) {
 			r, err := e.ScanRepository(ctx, engine.RepositoryRequest{Target: root, Asset: model.Asset{ID: fixture.ID, Name: fixture.ID, Type: "repository"}})
 			if err != nil || len(r.Errors) != 0 {
 				t.Fatal("repository fixture collection failed")
+			}
+			if fixture.ObservedScope != nil {
+				actual := repositoryScope{r.Coverage.FilesDiscovered, r.Coverage.FilesScanned, r.Coverage.FilesSkipped, r.Coverage.FilesIgnored}
+				if actual != *fixture.ObservedScope {
+					t.Fatalf("repository scope checkpoint changed: got %+v want %+v", actual, *fixture.ObservedScope)
+				}
 			}
 			var total repositoryCounts
 			falsePositiveFiles := map[string]int{}

@@ -320,6 +320,8 @@ The reusable engine is the shared collection/report core for CLI and authenticat
 
 ## Current validation boundary
 
+ADR 0232 / PQC-052B2F adds test-only Go build/generated and compact JavaScript quality variants plus resource checks around the real repository engine. The scanner now observes cancellation before an opaque key-container marker and during source reads, returning failed coverage rather than continuing. This does not change the 2-MiB/50-MiB limits, CryptoDB, policy, tenant/network authority or production qualification. The independent-review packet prepares but does not perform oracle approval.
+
 ADR 0231 / PQC-052C4 narrows Java/.NET repository evidence: bounded same-file type/import attribution and executable-text filtering remove measured local-class/string false positives while retaining exact framework calls. When both native and lexical parsing fail, Java/.NET raw-pattern fallback fails inspection coverage instead of granting evidence. Parser labels and the support matrix advance; CryptoDB, deterministic policy and authority boundaries do not. Cross-file/global imports, build behavior and independent ecosystem qualification remain open.
 
 D1 separates lockfile claims from direct manifests and observed cryptographic uses. No registry access, package execution, installed-state proof or automatic version selection is added. See ADR 0216 and [local checks](LOCKFILE_EVIDENCE.md).
