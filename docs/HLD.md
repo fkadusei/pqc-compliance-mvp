@@ -320,6 +320,8 @@ The reusable engine is the shared collection/report core for CLI and authenticat
 
 ## Current validation boundary
 
+ADR 0234 / PQC-052B2G2A adds an unchanged pinned MIT-licensed whole JavaScript HMAC repository as a second offline test target under top-level `testdata/`. Five authored implementation/test-only HMAC sites expose native omission versus lexical over-reporting without executing upstream scripts or changing product rules. One unsupported file leaves PQC GRAY in both modes. Non-author oracle approval and any ecosystem threshold remain open; this measurement motivates bounded `PQC-052C6` detector work rather than an automatic policy or coverage promotion.
+
 ADR 0233 / PQC-052B2G1 adds an unchanged, pinned BSD-licensed whole public Go repository as an offline test target under top-level `testdata/`. A bounded fixture identity check and the real engine exercise direct MD5/SHA-1 source calls while preserving incomplete coverage for unsupported extensionless files. The scanner never imports, builds, executes or fetches the target in tests; the fixture is not product code, customer evidence or independent qualification. Wrapper consumers, positive CSPRNG inventory and name-based UUID hash purpose remain open oracle/policy questions.
 
 ADR 0232 / PQC-052B2F adds test-only Go build/generated and compact JavaScript quality variants plus resource checks around the real repository engine. The scanner now observes cancellation before an opaque key-container marker and during source reads, returning failed coverage rather than continuing. This does not change the 2-MiB/50-MiB limits, CryptoDB, policy, tenant/network authority or production qualification. The independent-review packet prepares but does not perform oracle approval.
