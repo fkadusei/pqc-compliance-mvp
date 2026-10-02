@@ -1,0 +1,21 @@
+# ADR 0236: Resolve HMAC calls through admitted local JavaScript modules
+
+Date: 2026-10-01
+Status: accepted for bounded PQC-052C6B; representative and independent qualification remain open
+
+## Context
+
+C6A finds two same-file HMAC constructors in the unchanged `browserify/createHmac` sample. Three authored sites require connecting local module exports to callers. The repository scanner previously analyzed each file immediately, so it had no safe shared source context. Filesystem expansion from a target-controlled import would bypass the scanner's authorization, private-material, containment and resource boundaries.
+
+## Decision
+
+- Defer `.js`/`.jsx` analysis until the existing repository walk has read admitted regular files. Build one in-memory source snapshot with no additional file opens, package loading, target execution, registry lookup or network authority. Private-marker files never enter the snapshot. JavaScript symlinks and changing files fail inspection. The existing 2-MiB file and 50-MiB scan limits remain, with an additional 256-file/8-MiB JavaScript snapshot ceiling.
+- Add the data-only `detector.JavaScriptModules` resolver. It owns defensive copies of admitted source bytes and selects an analyzer only by that fixed file identity; a later caller cannot pair resolved facts with different source bytes. The complete snapshot allows at most 262,144 tokens; each file allows at most 65,536 tokens, 64 bindings/functions, 1,024 admitted HMAC calls and 16-KiB function/call bodies. Resolution has at most four bounded steps. Overflow and invalid syntax lower inspection coverage; cancellation closes before a report is produced.
+- Resolve only admitted `.js`/`.jsx` identities, exact relative CommonJS bindings/re-exports and default ESM imports/exports. Extensionless imports require one unique candidate. Exact Node crypto default, namespace and selected named/destructured `createHmac` bindings are supported. Directory indexes, package resolution, dynamic imports, arbitrary dataflow and TypeScript module resolution remain outside this contract.
+- Constructor evidence requires executable inner/outer HMAC pad operations. A factory must return only admitted HMAC constructions across its visible returns. Conflicting bindings, parameter/arrow/destructuring shadows, reassignment, ambiguous/conditional exports and cycles close inference. This is conservative source attribution; successful runtime behavior and complete JavaScript semantics remain unproved.
+- Emit medium-confidence canonical HMAC call facts plus a fixed `hmac.local-module-v1` provenance marker for linked calls. Preserve an allowlisted literal hash or unmodified exact `create-hash/md5` import argument only for a direct Node call or a constructor whose first parameter has one exact `_alg` assignment. Factory consumers retain unknown hash: the caller's requested name does not prove what the wrapper selects. Key arguments, raw import text and provider data never become facts. Hash context stays with the HMAC finding, so the existing HMAC-MD5 policy evaluates message authentication rather than creating a separate inferred hash operation. Same-line unrelated calls remain a known attribution limit.
+- Repository JavaScript detector labels become native/lexical v3 and support matrix becomes 1.10.0. Low-level single-file analyzers retain their C6A v2 behavior. CryptoDB, deterministic policy, report schemas, database authority and historical reports remain unchanged; rescans may produce different evidence and classical assessments.
+
+## Acceptance and remaining work
+
+The unchanged five-site public oracle is retained: `browser.js` 56/59/61 and test-only `test.js` 16/33. Both scanner modes now match all five with zero extra HMAC findings in this sample. Line 59 retains digest MD5 and the existing enforced profile's classical RED; dynamic test-loop hashes remain unknown. Unsupported `.npmignore` keeps coverage incomplete and PQC GRAY. This is a sample checkpoint, not an ecosystem rate. Independent test-only/purpose adjudication remains `PQC-052B2G2B`. The next executable corpus slice is `PQC-052B2G3`, a licensed representative Java/JCA repository with separately authored findings and parameter/scope expectations.

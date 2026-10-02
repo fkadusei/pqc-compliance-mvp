@@ -53,8 +53,19 @@ func TestPinnedWholeBrowserifyHMACRepository(t *testing.T) {
 	var expected, observed, truePositives, falsePositives, falseNegatives int
 	var actualSites []string
 	for _, finding := range r.Findings {
-		if finding.RuleID != "hmac" || finding.Detector != "javascript-lexical-v2" && parserBuildMode == "non-cgo-fallback" {
+		if finding.RuleID != "hmac" || finding.Detector != "javascript-lexical-v3" && parserBuildMode == "non-cgo-fallback" {
 			t.Fatal("unexpected algorithm or detector in public JavaScript fixture")
+		}
+		if finding.Confidence != "MEDIUM" {
+			t.Fatal("bounded module inference overstates confidence")
+		}
+		if finding.Location.File == "browser.js" && finding.Location.Line == 59 {
+			if finding.Parameters == nil || finding.Parameters.Digest != "MD5" || finding.Classical == nil || finding.Classical.Status != model.Red || finding.Classical.Operation != model.OperationMessageAuthentication {
+				t.Fatal("MD5-backed HMAC lost operation or policy context")
+			}
+		}
+		if finding.Location.File == "test.js" && finding.Parameters != nil && finding.Parameters.Digest != "" {
+			t.Fatal("loop algorithm list became a specific consumer hash")
 		}
 		actualSites = append(actualSites, fmt.Sprintf("%s:%d", finding.Location.File, finding.Location.Line))
 	}
@@ -77,12 +88,12 @@ func TestPinnedWholeBrowserifyHMACRepository(t *testing.T) {
 		t.Fatal("unscored public JavaScript findings or wrong desired denominator")
 	}
 	if parserBuildMode == "cgo-native" {
-		if observed != 2 || truePositives != 2 || falsePositives != 0 || falseNegatives != 3 || !reflect.DeepEqual(actualSites, []string{"browser.js:56", "browser.js:61"}) {
+		if observed != 5 || truePositives != 5 || falsePositives != 0 || falseNegatives != 0 || !reflect.DeepEqual(actualSites, []string{"browser.js:56", "browser.js:59", "browser.js:61", "test.js:16", "test.js:33"}) {
 			t.Fatalf("native public JavaScript checkpoint changed: observed=%d tp=%d fp=%d fn=%d sites=%v", observed, truePositives, falsePositives, falseNegatives, actualSites)
 		}
 	} else {
-		wantSites := []string{"browser.js:56", "browser.js:61"}
-		if observed != 2 || truePositives != 2 || falsePositives != 0 || falseNegatives != 3 || !reflect.DeepEqual(actualSites, wantSites) {
+		wantSites := []string{"browser.js:56", "browser.js:59", "browser.js:61", "test.js:16", "test.js:33"}
+		if observed != 5 || truePositives != 5 || falsePositives != 0 || falseNegatives != 0 || !reflect.DeepEqual(actualSites, wantSites) {
 			t.Fatalf("fallback public JavaScript checkpoint changed: observed=%d tp=%d fp=%d fn=%d sites=%v", observed, truePositives, falsePositives, falseNegatives, actualSites)
 		}
 	}
