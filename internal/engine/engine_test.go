@@ -121,14 +121,14 @@ func TestRepositoryReportContract(t *testing.T) {
 	risk.Suppressed = true
 	risk.SuppressionID = "accepted-risk"
 	risk.Classical = &model.ClassicalAssessment{Status: model.Gray, Reason: "The available evidence does not establish all classical-security parameters.", Operation: model.OperationUnknown, OperationConfidence: "LOW"}
-	risk.Standards = []model.StandardAssessment{{Profile: "NIST", Version: "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.5.0", Status: model.ComplianceReviewRequired, Reference: "NIST SP 800-131A Rev. 2", Reason: risk.Classical.Reason}}
+	risk.Standards = []model.StandardAssessment{{Profile: "NIST", Version: classical.ProfileVersion, Status: model.ComplianceReviewRequired, Reference: "NIST SP 800-131A Rev. 2", Reason: risk.Classical.Reason}}
 	risk.Parameters = &model.CryptographicParameters{Operation: model.OperationUnknown, OperationConfidence: "LOW"}
 	safe.Classical = &model.ClassicalAssessment{Status: model.Gray, Reason: "AES-GCM was recognized, but key strength, nonce uniqueness and tag verification are not fully established by this observation.", Operation: model.OperationEncryption, OperationConfidence: "MEDIUM"}
-	safe.Standards = []model.StandardAssessment{{Profile: "NIST", Version: "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.5.0", Status: model.ComplianceReviewRequired, Reference: "NIST SP 800-38D", Reason: safe.Classical.Reason}}
+	safe.Standards = []model.StandardAssessment{{Profile: "NIST", Version: classical.ProfileVersion, Status: model.ComplianceReviewRequired, Reference: "NIST SP 800-38D", Reason: safe.Classical.Reason}}
 	safe.Parameters = &model.CryptographicParameters{CipherMode: "GCM", Operation: model.OperationEncryption, OperationConfidence: "MEDIUM"}
 	expectedSuppressions := []model.Suppression{{ID: "accepted-risk", RuleID: "rsa", Path: "main.go", Line: 7, Owner: "Security", Justification: "fixture", Expires: "2027-01-01", Used: true}}
 	classicalPosture := &model.ClassicalPosture{Status: model.Gray, Conclusion: "Classical posture is incomplete because parameters, coverage, or collection results are insufficient.", Summary: map[model.Status]int{model.Red: 0, model.Yellow: 0, model.Green: 0, model.Gray: 1}}
-	standardsPosture := &model.StandardsPosture{Profile: "NIST", Version: "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.5.0", Status: model.Gray, Conclusion: "Standards compliance requires additional parameters or complete collection coverage.", Summary: map[model.ComplianceStatus]int{model.ComplianceDisallowed: 0, model.ComplianceDeprecated: 0, model.ComplianceLegacyUse: 0, model.ComplianceAcceptable: 0, model.ComplianceReviewRequired: 1, model.ComplianceNotApplicable: 0}}
+	standardsPosture := &model.StandardsPosture{Profile: "NIST", Version: classical.ProfileVersion, Status: model.Gray, Conclusion: "Standards compliance requires additional parameters or complete collection coverage.", Summary: map[model.ComplianceStatus]int{model.ComplianceDisallowed: 0, model.ComplianceDeprecated: 0, model.ComplianceLegacyUse: 0, model.ComplianceAcceptable: 0, model.ComplianceNotApplicable: 0, model.ComplianceReviewRequired: 1}}
 	expected := model.Report{
 		SchemaVersion: ReportSchemaVersion,
 		ToolVersion:   "test-version",

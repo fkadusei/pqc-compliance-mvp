@@ -245,7 +245,7 @@ func localCryptoTypes(extension string, source []byte) map[string]bool {
 
 func javaCryptoType(name string) bool {
 	switch name {
-	case "KeyPairGenerator", "KeyAgreement", "Cipher", "Signature", "MessageDigest", "Mac", "KeyFactory", "SecretKeyFactory", "AlgorithmParameters", "KeyStore", "SecureRandom", "Random":
+	case "KeyPairGenerator", "KeyAgreement", "Cipher", "Signature", "MessageDigest", "Mac", "KeyGenerator", "KeyFactory", "SecretKeyFactory", "AlgorithmParameters", "KeyStore", "SecureRandom", "Random":
 		return true
 	default:
 		return false
@@ -256,7 +256,7 @@ func javaCryptoPackage(name string) string {
 	switch name {
 	case "KeyPairGenerator", "Signature", "MessageDigest", "KeyFactory", "AlgorithmParameters", "KeyStore", "SecureRandom":
 		return "java.security"
-	case "KeyAgreement", "Cipher", "Mac", "SecretKeyFactory":
+	case "KeyAgreement", "Cipher", "Mac", "KeyGenerator", "SecretKeyFactory":
 		return "javax.crypto"
 	case "Random":
 		return "java.util"
@@ -265,7 +265,7 @@ func javaCryptoPackage(name string) string {
 	}
 }
 
-var javaExplicitImport = regexp.MustCompile(`(?m)^\s*import\s+([A-Za-z_][A-Za-z0-9_.]*)\s*;`)
+var javaExplicitImport = regexp.MustCompile(`\bimport\s+([A-Za-z_][A-Za-z0-9_.]*)\s*;`)
 
 func javaCryptoImports(source []byte) map[string]bool {
 	imports, seen := map[string]bool{}, map[string]bool{}

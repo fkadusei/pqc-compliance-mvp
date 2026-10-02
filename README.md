@@ -1,5 +1,12 @@
 # PQC Compliance MVP
 
+Java factory inventory now captures exact unresolved JCA MAC and symmetric-key
+factories without retaining arguments or inventing algorithms/key sizes. The
+pinned Java OTP sample has six neutral findings and all-GRAY posture in both
+parser modes. Verify with `make test-scanner-quality`; see
+[sample test/report guidance](docs/SCANNER_QUALITY.md) and
+[interpretation and limits](docs/adr/0238-neutral-java-jca-factory-inventory.md).
+
 Pinned local scan policy: `pqcscan scan --policy-profile FILE --policy-digest DIGEST --output NEW_DIR <path>`.
 Inspect the canonical digest with `pqcscan policy-digest --profile FILE` after review.
 See [policy selection and limits](docs/POLICY_REQUIREMENT_EVALUATION.md); local

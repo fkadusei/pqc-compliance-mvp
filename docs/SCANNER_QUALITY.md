@@ -1,6 +1,35 @@
 # Scanner quality measurements
 
-## Current Java/JCA whole-repository checkpoint: PQC-052B2G3
+## Current Java/JCA factory checkpoint: PQC-052C7A
+
+Both parser modes now match **all six unchanged authored Java OTP sites**: four
+unresolved MAC and two symmetric-key factories, **zero extras in this sample**,
+four source-file CBOM entries and zero recognized library declarations. A factory
+or availability probe is not proof of runtime use. Algorithm, configured/generated
+key size and strength remain unknown; all posture dimensions stay GRAY. Exact
+coverage remains 21 discovered/14 scanned/four skipped/three unsupported.
+
+Facts contain only the reviewed callee and fixed unresolved/factory markers.
+Native/fallback tests deny wrong/duplicate imports, local/value/type-parameter/root
+shadows and inert text, and exercise defensive facts, same-line isolation,
+JSON/HTML canary absence and failed coverage on unsafe syntax/budget. Selected
+literal HMAC forms still produce the specific HMAC finding, without a generic
+duplicate. Java v3, rules 1.8.0, matrix 1.12.0 and classical profile 1.6.0 version
+the interpretation; the 39-case desired corpus and report schema are unchanged.
+
+Run `make test-scanner-quality`. To inspect a real report after `make build`:
+
+```bash
+./bin/pqcscan scan --output /tmp/pqc-java-c7a-report testdata/public_repositories/jchambers-java-otp-1.0.0/repo
+```
+
+Use a fresh output directory. Expect six neutral findings, four source-file CBOM
+entries and GRAY, not algorithm/key-strength approval. Next **PQC-052C7B** traces
+reviewed local constants/wrappers/configuration; the benchmark's literal 512-bit
+anchor and the example's computed size remain separate. Independent adjudication
+and representative ecosystem acceptance are still open. See [ADR 0238](adr/0238-neutral-java-jca-factory-inventory.md).
+
+## Historical Java/JCA whole-repository checkpoint: PQC-052B2G3
 
 The unchanged [Java OTP 1.0.0 snapshot](../testdata/public_repositories/jchambers-java-otp-1.0.0/PROVENANCE.md) contains all 21 tracked MIT-licensed text files at one pinned commit. Before scanning, [the separate desired oracle](../internal/scanquality/testdata/java_otp_desired.json) names **four `Mac.getInstance` sites and two `KeyGenerator.getInstance` sites**. Library construction/provisioning, an example, a test-availability probe and a benchmark retain distinct source roles. These are desired unresolved JCA factory observations; they are not presumed HMAC algorithms or proof of runtime use.
 

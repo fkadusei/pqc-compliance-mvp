@@ -113,9 +113,29 @@ func TestPinnedWholeJavaOTPRepository(t *testing.T) {
 		t.Fatal(err)
 	}
 	// This observed checkpoint is separate from the authored desired API sites.
-	// A passing checkpoint preserves the gap; it does not approve its accuracy.
-	if len(r.Findings) != 0 || len(r.CBOM) != desired.KnownCryptoDeclarations {
+	// Six exact sites are neutral inventory, not algorithm or runtime-use proof.
+	if len(r.Findings) != len(desired.Sites) || len(r.CBOM) != 4 {
 		t.Fatalf("%s Java observed checkpoint changed: desired_factories=%d findings=%d declarations=%d; inspect source roles and semantics before re-baselining", parserBuildMode, len(desired.Sites), len(r.Findings), len(r.CBOM))
+	}
+	for _, f := range r.Findings {
+		rule := "java-mac-factory"
+		for _, site := range desired.Sites {
+			if site.File == f.Location.File && site.Line == f.Location.Line && site.Family == "symmetric-key-generator" {
+				rule = "java-key-generator-factory"
+			}
+		}
+		if !seen[f.Location] || f.RuleID != rule || f.Status != model.Gray || f.Parameters == nil || *f.Parameters != (model.CryptographicParameters{Operation: model.OperationUnknown, OperationConfidence: "LOW"}) || f.Classical == nil || f.Classical.Status != model.Gray || f.Classical.Operation != model.OperationUnknown || f.Use != "factory-observation" {
+			t.Fatalf("invented or misplaced Java factory semantics: %+v", f)
+		}
+		delete(seen, f.Location)
+	}
+	if len(seen) != 0 {
+		t.Fatal("authored factory site missed")
+	}
+	for _, c := range r.CBOM {
+		if c.Type != "source-file" {
+			t.Fatal("factory observation invented a library declaration")
+		}
 	}
 	if r.Coverage.FilesDiscovered != 21 || r.Coverage.FilesScanned != 14 || r.Coverage.FilesSkipped != 4 || r.Coverage.FilesIgnored != 3 || r.Coverage.FilesUnsupported != 3 || r.Coverage.FilesFailed != 0 || r.Coverage.ManifestsDiscovered != 1 || r.Coverage.ManifestsAnalyzed != 1 || !reflect.DeepEqual(r.Coverage.UnsupportedExtensions, []string{".cmd", ".html", "[none]"}) || r.Coverage.Complete() || len(r.Errors) != 0 || r.Status != model.Gray || r.Classical == nil || r.Classical.Status != model.Gray || r.Standards == nil || r.Standards.Status != model.Gray {
 		t.Fatalf("unexpected Java coverage/posture: %+v", r.Coverage)
@@ -124,7 +144,7 @@ func TestPinnedWholeJavaOTPRepository(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(r.Findings, second.Findings) || !reflect.DeepEqual(r.CBOM, second.CBOM) || !reflect.DeepEqual(r.Coverage, second.Coverage) || r.Status != second.Status {
 		t.Fatal("Java snapshot scan is not repeatable")
 	}
-	t.Logf("%s: desired JCA factories=6 (MAC=4, key-generator=2), observed=0, unrepresented=6; configured 512-bit site unresolved; all posture dimensions GRAY", parserBuildMode)
+	t.Logf("%s: desired JCA factories=6 (MAC=4, key-generator=2), observed=6, extra=0; configured 512-bit site unresolved; all posture dimensions GRAY", parserBuildMode)
 }
 
 func checkJavaOTPAnchor(t *testing.T, file string, line int, anchor string) {

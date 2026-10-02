@@ -500,6 +500,10 @@ func (s Scanner) scanLines(ctx context.Context, root, path string, lines []strin
 			matchText += " " + strings.Join(analyzed.Facts, " ")
 		}
 		for _, rule := range s.DB.Rules {
+			if (rule.ID == "java-mac-factory" || rule.ID == "java-key-generator-factory") &&
+				(ext != ".java" || analyzed.Detector != "java-tree-sitter-v3" && analyzed.Detector != "java-lexical-v3") {
+				continue // These markers require the exact reviewed Java admission path.
+			}
 			ruleLine, ruleText := analyzed, matchText
 			if filter, ok := analyzer.(detector.RuleFilter); ok {
 				if !filter.AllowsRule(line, rule.ID) {
@@ -542,6 +546,8 @@ func (s Scanner) keyMarkerFinding(root, path string, line int, marker string) mo
 }
 func remediation(r cryptodb.Rule) string {
 	switch r.ID {
+	case "java-mac-factory", "java-key-generator-factory":
+		return "Resolve the factory's algorithm, configuration and real operation context; availability or construction alone does not prove safe cryptographic use."
 	case "aes-block", "gcm-block":
 		return "Resolve the block algorithm, mode, key parameters and authenticated-encryption usage before assessing safety; constructor presence alone is insufficient."
 	case "md5", "des", "triple-des", "rc4", "aes-ecb", "legacy-tls":

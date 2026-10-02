@@ -1,5 +1,57 @@
 # Validation Record
 
+## PQC-052C7A neutral Java/JCA factory inventory — 2026-10-02
+
+Change class: scanner evidence/admission, two deterministic neutral rule families
+and their built-in review interpretation, with unchanged report/job/result/database
+schemas and tenant/network/credential authority. Java v3, CryptoDB 1.8.0, matrix
+1.12.0 and classical profile 1.6.0 version the new interpretation (ADR 0238).
+No cryptographic primitive or dependency is added. Desired corpus/oracle and
+vendored target bytes are unchanged. Synthetic observed baseline changes are
+only matrix/ruleset versions and the Java detector label, not measurements.
+
+Both modes match all six authored Java OTP locations: four unresolved MAC and two
+symmetric-key factories, zero extra sample findings, four source-file CBOM records
+and zero recognized library declarations. All algorithm/key properties remain
+unknown; operation is UNKNOWN/LOW. Exact incomplete 21/14/4/3 coverage and all
+posture dimensions GRAY remain. A real CLI scan writes schema-valid JSON/HTML.
+This small author-reviewed sample is not an ecosystem accuracy approval.
+
+Local gates:
+
+- Native/non-cgo `make test-scanner-quality`, including six-site exact oracle,
+  unchanged snapshot identity, repeatability, real report schema/canaries,
+  same-line neutral-versus-MD5/HMAC isolation and malformed/Unicode/budget
+  failed coverage.
+- Affected native race suites and non-cgo suites for detector, CryptoDB, classical,
+  repository, engine, report, policy, profile evaluation, support matrix, CLI and
+  signed execution consumers; scanquality is in the native race and two-mode
+  quality gates. Resource allocation and existing private-marker/cancellation
+  tests are included in the repository suite.
+- Five-second, two-worker fuzz gates: `FuzzJavaFactoryFactsAreMinimal`,
+  `FuzzCStyleAnalyzers`, `FuzzPrivateKeyBodyNeverReported`. Initial new fuzzing
+  exposed a pre-existing nil-node dereference in `blankNativeNode` on an unusual
+  Java call. The nil guard repairs it; the generated non-secret input is retained
+  at `detector/testdata/fuzz/FuzzJavaFactoryFactsAreMinimal/2ccc209b537e30b6`.
+  Fresh repeats pass: 45,973 / 32,157 / 49,861 executions respectively. These
+  bounded counts are not exhaustive fuzz/security qualification.
+- Affected-package `go vet`, CLI build, Windows AMD64/ARM64 compile checks,
+  governance and complete diff/whitespace review. Cross-builds are compile-only,
+  not native Windows or Linux runtime qualification.
+- The five local portfolio repositories pass acceptance with current overall
+  RED/RED/RED/GRAY/RED results and clean JSON/HTML private-material canary checks.
+  A sandbox module-stat-cache warning occurred during build, but the command
+  completed successfully and every portfolio assertion passed; it is not a
+  scanner or test failure.
+
+No new browser rendering/contract, persistence, authentication, cloud or
+Kubernetes path is changed; their local integration gates are intentionally not
+selected. Existing required remote CI must still pass before merge and is never
+bypassed. Hosted rollout must match exact new rules bytes in scanner and receiver;
+an old digest-pinned job cannot silently substitute them. No live provider,
+independent oracle adjudication, representative threshold or production
+qualification is claimed. C7B configuration/constant/wrapper tracing remains next.
+
 ## PQC-052B2G3 pinned Java/JCA whole-repository candidate — 2026-10-01
 
 Change class: licensed offline fixture, strict separately authored API/role/configuration oracle, two-mode observed checkpoint, test/provenance/attribution records and support-matrix evidence under ADR 0237. No runtime detector, CryptoDB 1.7.0, deterministic policy, product source version, report schema, tenant/network/credential authority, database, frontend or deployment behavior changed. Matrix 1.11.0 records the generic JCA gap and test reference; existing synthetic checkpoint changes are limited to that matrix version.

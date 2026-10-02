@@ -44,11 +44,17 @@ func ForSource(path string, source []byte) Analyzer {
 	}
 	if nativeCStyleExtension(ext) {
 		if analyzer, ok := newNativeCStyleAnalyzer(ext, source); ok {
+			if ext == ".java" {
+				return withJavaFactories(analyzer, source)
+			}
 			return analyzer
 		}
 	}
 	if cStyleExtension(ext) {
 		if analyzer, ok := newCStyleAnalyzer(ext, source); ok {
+			if ext == ".java" {
+				return withJavaFactories(analyzer, source)
+			}
 			return analyzer
 		}
 	}
