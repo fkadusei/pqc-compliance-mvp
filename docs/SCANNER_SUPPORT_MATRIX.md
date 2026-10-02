@@ -2,7 +2,7 @@
 
 Generated from `internal/supportmatrix/matrix.json`; do not edit this view independently.
 
-Schema: 1.0.0. Matrix: 1.10.0. CryptoDB: 1.7.0. Quality: **unmeasured**.
+Schema: 1.0.0. Matrix: 1.11.0. CryptoDB: 1.7.0. Quality: **unmeasured**.
 
 Repository detection capabilities; not installed-build attestation or production ecosystem qualification.
 
@@ -103,7 +103,7 @@ Existing test references (not accuracy measurements):
 - Library/API release range: Not qualified against a library release range; syntactic patterns only.
 - Parser: java-tree-sitter-v2 with cgo
 - Fallback: java-lexical-v2; pattern-fallback if lexical sanitization fails
-- API families: KeyPairGenerator.getInstance/initialize; Cipher.getInstance; Signature; KeyAgreement; MessageDigest; Mac; SecretKeyFactory
+- API families: KeyPairGenerator.getInstance/initialize; Cipher.getInstance; Signature; KeyAgreement; MessageDigest; Mac (reviewed HMAC literal patterns; unresolved factories are not inventoried); SecretKeyFactory
 - Operations: source-call candidate; runtime execution not established
 - Parameters: Literal algorithm names; reviewed typed-receiver initialization and curve arguments
 
@@ -112,6 +112,7 @@ Limitations:
 - No reflection, provider implementation verification, whole-program overload/type resolution or JVM build variants.
 - Simple JCA/JCE receivers require one exact explicit type import; fully qualified calls remain eligible and wildcard imports are not resolved.
 - Same-file crypto-named type conflicts are suppressed; project-wide imports and generated sources remain unresolved. Malformed-source raw pattern fallback fails collection coverage.
+- The pinned Java OTP candidate leaves four unresolved Mac.getInstance and two KeyGenerator.getInstance factory/probe sites unrepresented; parsed-file counts do not prove semantic completeness.
 - Bouncy Castle ecosystem coverage is not implied by JCA call recognition.
 
 Implementation:
@@ -124,6 +125,7 @@ Existing test references (not accuracy measurements):
 
 - [internal/detector/cstyle_treesitter_test.go](../internal/detector/cstyle_treesitter_test.go): `TestNativeJavaTracksTypedCryptoVariables`
 - [internal/detector/cstyle_attribution_test.go](../internal/detector/cstyle_attribution_test.go): `TestJavaLocalTypeDoesNotImpersonateJCA`
+- [internal/scanquality/public_repository_java_test.go](../internal/scanquality/public_repository_java_test.go): `TestPinnedWholeJavaOTPRepository`
 
 ## JavaScript — Node crypto
 
