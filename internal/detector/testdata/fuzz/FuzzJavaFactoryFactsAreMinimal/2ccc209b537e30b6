@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("impor%A0000000000000000000000; class A0{A00000000() { retur% Mac(); } }")

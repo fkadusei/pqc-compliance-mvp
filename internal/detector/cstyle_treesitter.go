@@ -326,6 +326,9 @@ func nativeFactStringNode(extension, kind string) bool {
 }
 
 func blankNativeNode(output []byte, node *tree_sitter.Node) {
+	if node == nil {
+		return
+	}
 	start, end := int(node.StartByte()), int(node.EndByte())
 	if start < 0 || start >= len(output) {
 		return

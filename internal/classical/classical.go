@@ -14,7 +14,7 @@ import (
 
 const (
 	ProfileName    = "NIST"
-	ProfileVersion = "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.5.0"
+	ProfileVersion = "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.6.0"
 )
 
 type Result struct {
@@ -238,6 +238,9 @@ func assess(finding model.Finding, context EvaluationContext) (model.ClassicalAs
 		return classical, standard
 	}
 	switch finding.RuleID {
+	case "java-mac-factory", "java-key-generator-factory":
+		set(model.Gray, model.ComplianceReviewRequired, "A JCA factory or availability probe is observed; algorithm selection, key properties and actual cryptographic use are unresolved.", "JCA factory inventory; no algorithm compliance claim", 0)
+		return classical, standard
 	case "aes-block":
 		set(model.Gray, model.ComplianceReviewRequired, "AES block construction is observed, but mode, key strength and safe use are not established.", "NIST SP 800-38A", 0)
 		return classical, standard
