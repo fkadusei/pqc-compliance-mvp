@@ -8,10 +8,12 @@ import (
 )
 
 type cStyleAnalyzer struct {
-	lines    []string
-	facts    map[int][]string
-	detector string
-	callOnly bool
+	lines     []string
+	facts     map[int][]string
+	hmacFacts map[int][]string
+	hmacOnly  bool
+	detector  string
+	callOnly  bool
 }
 
 func newCStyleAnalyzer(extension string, source []byte) (Analyzer, bool) {
@@ -52,23 +54,48 @@ func newCStyleAnalyzer(extension string, source []byte) (Analyzer, bool) {
 		detector = "c-family-lexical-v1"
 	}
 	facts := extractCStyleCallFacts(sanitized, searchable, aliases, extension, localTypes, javaImports)
-	return &cStyleAnalyzer{lines: strings.Split(string(searchable), "\n"), facts: facts, detector: detector, callOnly: extension == ".java" || extension == ".cs"}, true
+	var hmacFacts map[int][]string
+	hmacOnly := extension == ".js" || extension == ".jsx"
+	if hmacOnly {
+		detector = "javascript-lexical-v2"
+		hmacFacts = newJSHMACContext(sanitized).lexicalFacts(sanitized, maskCStyleStrings(sanitized))
+		for line, admitted := range hmacFacts {
+			facts[line] = appendUnique(facts[line], admitted...)
+		}
+	}
+	return &cStyleAnalyzer{lines: strings.Split(string(searchable), "\n"), facts: facts, hmacFacts: hmacFacts, hmacOnly: hmacOnly, detector: detector, callOnly: extension == ".java" || extension == ".cs"}, true
+}
+
+func (a *cStyleAnalyzer) AllowsRule(line int, ruleID string) bool {
+	return !a.hmacOnly || ruleID != "hmac" || len(a.hmacFacts[line]) > 0
+}
+
+func (a *cStyleAnalyzer) RuleFacts(line int, ruleID string) ([]string, bool) {
+	if a.hmacOnly && ruleID == "hmac" {
+		return append([]string(nil), a.hmacFacts[line]...), true
+	}
+	return nil, false
 }
 
 func (a *cStyleAnalyzer) Analyze(number int, raw string) Line {
 	searchable := raw
+	facts := a.facts[number]
 	if number > 0 && number <= len(a.lines) {
 		searchable = a.lines[number-1]
 	}
 	if a.callOnly {
 		searchable = strings.Join(a.facts[number], " ")
 	}
+	if a.hmacOnly && len(a.hmacFacts[number]) > 0 {
+		facts = a.hmacFacts[number]
+		searchable = strings.Join(facts, " ") // no key argument in any rule's evidence on this line
+	}
 	kind := "code"
 	if strings.TrimSpace(searchable) == "" {
 		searchable = ""
 		kind = "syntax-filtered"
 	}
-	return Line{Number: number, Raw: raw, Searchable: searchable, Kind: kind, Confidence: "MEDIUM", Detector: a.detector, Facts: a.facts[number]}
+	return Line{Number: number, Raw: raw, Searchable: searchable, Kind: kind, Confidence: "MEDIUM", Detector: a.detector, Facts: facts}
 }
 
 func sanitizeCStyle(source []byte) ([]byte, bool) {

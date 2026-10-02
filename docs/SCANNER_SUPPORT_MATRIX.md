@@ -2,7 +2,7 @@
 
 Generated from `internal/supportmatrix/matrix.json`; do not edit this view independently.
 
-Schema: 1.0.0. Matrix: 1.8.0. CryptoDB: 1.7.0. Quality: **unmeasured**.
+Schema: 1.0.0. Matrix: 1.9.0. CryptoDB: 1.7.0. Quality: **unmeasured**.
 
 Repository detection capabilities; not installed-build attestation or production ecosystem qualification.
 
@@ -131,8 +131,8 @@ Existing test references (not accuracy measurements):
 - Status: **bounded-patterns**; quality: **unmeasured**
 - Extensions: .js, .jsx
 - Library/API release range: Not qualified against a library release range; syntactic patterns only.
-- Parser: javascript-tree-sitter-v1 with cgo
-- Fallback: javascript-lexical-v1; pattern-fallback if lexical sanitization fails
+- Parser: javascript-tree-sitter-v2 with cgo
+- Fallback: javascript-lexical-v2; pattern-fallback if lexical sanitization fails
 - API families: generateKeyPairSync; createHash; createHmac; createCipheriv; pbkdf2
 - Operations: source-call candidate; runtime execution not established
 - Parameters: modulusLength literal; recognized cipher/digest identifiers
@@ -140,16 +140,21 @@ Existing test references (not accuracy measurements):
 Limitations:
 
 - Reviewed ES-module/CommonJS aliases only; no dynamic-import resolution or WebCrypto coverage claim.
+- HMAC candidates require a recognized Node crypto binding or a same-file constructor with bounded inner and outer pad evidence; this is not hash, key, or runtime proof.
+- Cross-file JavaScript wrapper/import resolution and shadowed local bindings remain unqualified; incomplete evidence cannot become GREEN.
 - TypeScript lexical fallback retains the javascript-lexical-v1 detector label.
 
 Implementation:
 
 - [internal/detector/cstyle_treesitter.go](../internal/detector/cstyle_treesitter.go)
+- [internal/detector/cstyle.go](../internal/detector/cstyle.go)
+- [internal/detector/javascript_hmac.go](../internal/detector/javascript_hmac.go)
 - [internal/cryptodb/rules.json](../internal/cryptodb/rules.json)
 
 Existing test references (not accuracy measurements):
 
 - [internal/detector/cstyle_treesitter_test.go](../internal/detector/cstyle_treesitter_test.go): `TestNativeJavaScriptAliasesAndFiltersGenericCalls`
+- [internal/detector/javascript_hmac_test.go](../internal/detector/javascript_hmac_test.go): `TestJSHMACCallAttributionNativeAndFallback`
 
 ## TypeScript — Node crypto
 

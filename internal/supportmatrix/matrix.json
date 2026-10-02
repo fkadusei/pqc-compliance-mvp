@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "matrix_version": "1.8.0",
+  "matrix_version": "1.9.0",
   "ruleset_version": "1.7.0",
   "scope": "Repository detection capabilities; not installed-build attestation or production ecosystem qualification.",
   "quality_status": "unmeasured",
@@ -195,6 +195,8 @@
       ],
       "limitations": [
         "Reviewed ES-module/CommonJS aliases only; no dynamic-import resolution or WebCrypto coverage claim.",
+        "HMAC candidates require a recognized Node crypto binding or a same-file constructor with bounded inner and outer pad evidence; this is not hash, key, or runtime proof.",
+        "Cross-file JavaScript wrapper/import resolution and shadowed local bindings remain unqualified; incomplete evidence cannot become GREEN.",
         "TypeScript lexical fallback retains the javascript-lexical-v1 detector label."
       ],
       "id": "javascript-node",
@@ -211,16 +213,22 @@
         "createCipheriv",
         "pbkdf2"
       ],
-      "parser": "javascript-tree-sitter-v1 with cgo",
-      "fallback": "javascript-lexical-v1; pattern-fallback if lexical sanitization fails",
+      "parser": "javascript-tree-sitter-v2 with cgo",
+      "fallback": "javascript-lexical-v2; pattern-fallback if lexical sanitization fails",
       "source_files": [
         "internal/detector/cstyle_treesitter.go",
+        "internal/detector/cstyle.go",
+        "internal/detector/javascript_hmac.go",
         "internal/cryptodb/rules.json"
       ],
       "test_evidence": [
         {
           "path": "internal/detector/cstyle_treesitter_test.go",
           "symbol": "TestNativeJavaScriptAliasesAndFiltersGenericCalls"
+        },
+        {
+          "path": "internal/detector/javascript_hmac_test.go",
+          "symbol": "TestJSHMACCallAttributionNativeAndFallback"
         }
       ]
     },

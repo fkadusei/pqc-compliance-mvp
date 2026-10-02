@@ -46,7 +46,7 @@ func isJavaDetector(value string) bool {
 }
 
 func isJavaScriptDetector(value string) bool {
-	return value == "javascript-tree-sitter-v1" || value == "javascript-lexical-v1"
+	return value == "javascript-tree-sitter-v2" || value == "javascript-lexical-v2"
 }
 
 func TestInvalidCStyleSourceFallsBack(t *testing.T) {
