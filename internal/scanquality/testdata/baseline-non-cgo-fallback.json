@@ -1,6 +1,6 @@
 {
   "corpus_version": "1.3.0",
-  "matrix_version": "1.9.0",
+  "matrix_version": "1.10.0",
   "ruleset_version": "1.7.0",
   "parser_build_mode": "non-cgo-fallback",
   "profiles": [
@@ -702,7 +702,7 @@
         {
           "rule_id": "rsa",
           "line": 2,
-          "detector": "javascript-lexical-v2"
+          "detector": "javascript-lexical-v3"
         }
       ],
       "parameter_mismatches": []
@@ -728,7 +728,7 @@
         {
           "rule_id": "rsa",
           "line": 1,
-          "detector": "javascript-lexical-v2"
+          "detector": "javascript-lexical-v3"
         }
       ],
       "parameter_mismatches": []
@@ -800,7 +800,7 @@
         {
           "rule_id": "rsa",
           "line": 2,
-          "detector": "javascript-lexical-v2"
+          "detector": "javascript-lexical-v3"
         }
       ],
       "parameter_mismatches": []
@@ -826,7 +826,7 @@
         {
           "rule_id": "rsa",
           "line": 2,
-          "detector": "javascript-lexical-v2"
+          "detector": "javascript-lexical-v3"
         }
       ],
       "parameter_mismatches": []

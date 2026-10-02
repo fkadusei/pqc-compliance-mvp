@@ -2,7 +2,7 @@
 
 Generated from `internal/supportmatrix/matrix.json`; do not edit this view independently.
 
-Schema: 1.0.0. Matrix: 1.9.0. CryptoDB: 1.7.0. Quality: **unmeasured**.
+Schema: 1.0.0. Matrix: 1.10.0. CryptoDB: 1.7.0. Quality: **unmeasured**.
 
 Repository detection capabilities; not installed-build attestation or production ecosystem qualification.
 
@@ -131,8 +131,8 @@ Existing test references (not accuracy measurements):
 - Status: **bounded-patterns**; quality: **unmeasured**
 - Extensions: .js, .jsx
 - Library/API release range: Not qualified against a library release range; syntactic patterns only.
-- Parser: javascript-tree-sitter-v2 with cgo
-- Fallback: javascript-lexical-v2; pattern-fallback if lexical sanitization fails
+- Parser: javascript-tree-sitter-v3 with cgo and bounded repository HMAC module context
+- Fallback: javascript-lexical-v3 with the same bounded HMAC module context; unresolved syntax lowers coverage
 - API families: generateKeyPairSync; createHash; createHmac; createCipheriv; pbkdf2
 - Operations: source-call candidate; runtime execution not established
 - Parameters: modulusLength literal; recognized cipher/digest identifiers
@@ -140,8 +140,9 @@ Existing test references (not accuracy measurements):
 Limitations:
 
 - Reviewed ES-module/CommonJS aliases only; no dynamic-import resolution or WebCrypto coverage claim.
-- HMAC candidates require a recognized Node crypto binding or a same-file constructor with bounded inner and outer pad evidence; this is not hash, key, or runtime proof.
-- Cross-file JavaScript wrapper/import resolution and shadowed local bindings remain unqualified; incomplete evidence cannot become GREEN.
+- HMAC module candidates use an admitted source snapshot, exact Node crypto imports, bounded local CommonJS/default ESM exports and same-file inner/outer pad constructors. Key strength and runtime behavior remain unknown.
+- Local module resolution is capped at 256 files/8 MiB/262,144 total tokens, 64 bindings/functions, 65,536 tokens, 1,024 HMAC calls per file and four resolution steps; package resolution, dynamic imports, arbitrary dataflow, directory index resolution and distinct same-line calls remain unsupported.
+- Scope/name conflicts, duplicate exports, cyclic or ambiguous modules, private-marker sources and symlinks cannot grant HMAC attribution; independent ecosystem qualification remains open.
 - TypeScript lexical fallback retains the javascript-lexical-v1 detector label.
 
 Implementation:
@@ -149,12 +150,15 @@ Implementation:
 - [internal/detector/cstyle_treesitter.go](../internal/detector/cstyle_treesitter.go)
 - [internal/detector/cstyle.go](../internal/detector/cstyle.go)
 - [internal/detector/javascript_hmac.go](../internal/detector/javascript_hmac.go)
+- [internal/detector/javascript_modules.go](../internal/detector/javascript_modules.go)
 - [internal/cryptodb/rules.json](../internal/cryptodb/rules.json)
 
 Existing test references (not accuracy measurements):
 
 - [internal/detector/cstyle_treesitter_test.go](../internal/detector/cstyle_treesitter_test.go): `TestNativeJavaScriptAliasesAndFiltersGenericCalls`
 - [internal/detector/javascript_hmac_test.go](../internal/detector/javascript_hmac_test.go): `TestJSHMACCallAttributionNativeAndFallback`
+- [internal/detector/javascript_modules_test.go](../internal/detector/javascript_modules_test.go): `TestJavaScriptModuleResolutionRejectsAmbiguousAuthority`
+- [internal/scanner/repository/javascript_modules_test.go](../internal/scanner/repository/javascript_modules_test.go): `TestRepositoryJavaScriptModulesCannotReadExcludedOrPrivateSources`
 
 ## TypeScript — Node crypto
 

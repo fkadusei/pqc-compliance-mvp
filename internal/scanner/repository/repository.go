@@ -58,6 +58,9 @@ func (s Scanner) Scan(ctx context.Context, target scanner.Target) scanner.Result
 	}
 	unsupportedExtensions := map[string]bool{}
 	var scannedBytes int64
+	jsSources := map[string][]byte{}
+	jsPaths := map[string]string{}
+	var jsBytes int64
 	err = filepath.WalkDir(target.Path, func(path string, d fs.DirEntry, err error) error {
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return ctxErr
@@ -140,6 +143,12 @@ func (s Scanner) Scan(ctx context.Context, target scanner.Target) scanner.Result
 			return ctx.Err()
 		default:
 		}
+		javascript := ext == ".js" || ext == ".jsx"
+		if javascript && (len(jsSources) >= detector.MaxJavaScriptModuleFiles || jsBytes+info.Size() > detector.MaxJavaScriptModuleBytes) {
+			out.Coverage.FilesFailed++
+			out.Errors = append(out.Errors, model.ScanError{Scanner: s.Name(), Target: path, Message: "JavaScript module inspection budget exceeded"})
+			return nil
+		}
 		f, err := os.Open(resolved)
 		if err != nil {
 			out.Coverage.FilesFailed++
@@ -153,7 +162,24 @@ func (s Scanner) Scan(ctx context.Context, target scanner.Target) scanner.Result
 			out.Errors = append(out.Errors, model.ScanError{Scanner: s.Name(), Target: path, Message: "file changed between validation and open"})
 			return nil
 		}
-		findings, scanErr := s.scanFile(ctx, target.Path, path, f, keyExtensions[ext])
+		var findings []model.Finding
+		var scanErr error
+		var jsLines []string
+		if javascript {
+			if d.Type()&os.ModeSymlink != 0 {
+				scanErr = errors.New("JavaScript module symlink is outside semantic inspection")
+			} else {
+				findings, jsLines, scanErr = s.readSource(ctx, target.Path, path, f, false)
+			}
+		} else {
+			findings, scanErr = s.scanFile(ctx, target.Path, path, f, keyExtensions[ext])
+		}
+		if javascript && scanErr == nil {
+			after, statErr := f.Stat()
+			if statErr != nil || !os.SameFile(openedInfo, after) || after.Size() != openedInfo.Size() || !after.ModTime().Equal(openedInfo.ModTime()) {
+				scanErr = errors.New("JavaScript source changed during inspection")
+			}
+		}
 		closeErr := f.Close()
 		if scanErr != nil {
 			if errors.Is(scanErr, context.Canceled) || errors.Is(scanErr, context.DeadlineExceeded) {
@@ -171,11 +197,60 @@ func (s Scanner) Scan(ctx context.Context, target scanner.Target) scanner.Result
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return ctxErr
 		}
+		if javascript && jsLines != nil {
+			rel, relErr := filepath.Rel(target.Path, path)
+			if relErr != nil {
+				return relErr
+			}
+			name := filepath.ToSlash(rel)
+			jsSources[name] = []byte(strings.Join(jsLines, "\n"))
+			jsPaths[name] = path
+			jsBytes += info.Size()
+		}
 		scannedBytes += info.Size()
 		out.Coverage.FilesScanned++
 		out.Findings = append(out.Findings, findings...)
 		return nil
 	})
+	if err == nil {
+		err = ctx.Err()
+	}
+	if err == nil && len(jsSources) > 0 {
+		modules, moduleErr := detector.NewJavaScriptModules(ctx, jsSources)
+		if moduleErr != nil {
+			if ctx.Err() != nil {
+				err = ctx.Err()
+			} else {
+				out.Coverage.FilesScanned -= len(jsSources)
+				out.Coverage.FilesFailed += len(jsSources)
+				out.Errors = append(out.Errors, model.ScanError{Scanner: s.Name(), Target: target.Path, Message: "JavaScript module context could not be safely inspected"})
+			}
+		} else {
+			invalid := map[string]bool{}
+			for _, name := range modules.InvalidFiles() {
+				invalid[name] = true
+				out.Coverage.FilesScanned--
+				out.Coverage.FilesFailed++
+				out.Errors = append(out.Errors, model.ScanError{Scanner: s.Name(), Target: jsPaths[name], Message: "JavaScript module syntax is outside bounded inspection"})
+			}
+			var names []string
+			for name := range jsSources {
+				names = append(names, name)
+			}
+			sort.Strings(names)
+			for _, name := range names {
+				if invalid[name] {
+					continue
+				}
+				findings, scanErr := s.scanLines(ctx, target.Path, jsPaths[name], strings.Split(string(jsSources[name]), "\n"), modules.Analyzer(name))
+				if scanErr != nil {
+					err = scanErr
+					break
+				}
+				out.Findings = append(out.Findings, findings...)
+			}
+		}
+	}
 	if err == nil {
 		err = ctx.Err()
 	}
@@ -359,26 +434,37 @@ func appendUniqueStrings(existing []string, values ...string) []string {
 }
 
 func (s Scanner) scanFile(ctx context.Context, root, path string, r io.Reader, keyFile bool) ([]model.Finding, error) {
+	findings, lines, err := s.readSource(ctx, root, path, r, keyFile)
+	if err != nil || lines == nil {
+		return findings, err
+	}
+	return s.scanLines(ctx, root, path, lines, detector.ForSource(path, []byte(strings.Join(lines, "\n"))))
+}
+
+func (s Scanner) readSource(ctx context.Context, root, path string, r io.Reader, keyFile bool) ([]model.Finding, []string, error) {
 	var findings []model.Finding
 	scan := bufio.NewScanner(r)
 	scan.Buffer(make([]byte, 64*1024), 1024*1024)
 	line := 0
 	var lines []string
+	if !keyFile {
+		lines = []string{}
+	}
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	for scan.Scan() {
 		if err := ctx.Err(); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		line++
 		text := scan.Text()
 		if strings.ContainsRune(text, '\x00') {
-			return findings, errors.New("binary content detected")
+			return findings, nil, errors.New("binary content detected")
 		}
 		upper := strings.ToUpper(text)
 		if strings.Contains(upper, "BEGIN ") && strings.Contains(upper, "PRIVATE KEY") {
-			return append(findings, s.keyMarkerFinding(root, path, line, upper)), nil
+			return append(findings, s.keyMarkerFinding(root, path, line, upper)), nil, nil
 		}
 		if keyFile {
 			continue
@@ -386,18 +472,25 @@ func (s Scanner) scanFile(ctx context.Context, root, path string, r io.Reader, k
 		lines = append(lines, text)
 	}
 	if scan.Err() != nil {
-		return findings, fmt.Errorf("read file: %w", scan.Err())
+		return findings, nil, fmt.Errorf("read file: %w", scan.Err())
 	}
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	analyzer := detector.ForSource(path, []byte(strings.Join(lines, "\n")))
+	return findings, lines, nil
+}
+
+func (s Scanner) scanLines(ctx context.Context, root, path string, lines []string, analyzer detector.Analyzer) ([]model.Finding, error) {
+	var findings []model.Finding
 	ext := strings.ToLower(filepath.Ext(path))
 	if (ext == ".java" || ext == ".cs") && detector.UnverifiedPatternFallback(analyzer) {
 		return nil, errors.New("source syntax could not be safely inspected")
 	}
 	for i, text := range lines {
-		line = i + 1
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		line := i + 1
 		analyzed := analyzer.Analyze(line, text)
 		if analyzed.Searchable == "" {
 			continue
