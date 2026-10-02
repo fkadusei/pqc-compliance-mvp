@@ -1,0 +1,18 @@
+{
+  "fixture": "jchambers-java-otp-1.0.0",
+  "review_status": "author-reviewed; independent review pending",
+  "scope": "Direct JCA factory inventory; algorithm and runtime use remain unresolved. API presence is not proof of HMAC, key size, successful execution or deployment.",
+  "sites": [
+    {"file":"src/main/java/com/eatthepath/otp/HmacOneTimePasswordGenerator.java","line":92,"api":"Mac.getInstance","family":"MAC","role":"library-construction-probe","anchor":"final Mac mac = Mac.getInstance(algorithm);"},
+    {"file":"src/main/java/com/eatthepath/otp/HmacOneTimePasswordGenerator.java","line":179,"api":"Mac.getInstance","family":"MAC","role":"library-factory","anchor":"return Mac.getInstance(algorithm);"},
+    {"file":"src/test/java/com/eatthepath/otp/ExampleApp.java","line":36,"api":"KeyGenerator.getInstance","family":"symmetric-key-generator","role":"example-factory","anchor":"final KeyGenerator keyGenerator = KeyGenerator.getInstance(totp.getAlgorithm());"},
+    {"file":"src/test/java/com/eatthepath/otp/ExampleApp.java","line":41,"api":"Mac.getInstance","family":"MAC","role":"example-construction-probe","anchor":"final int macLengthInBytes = Mac.getInstance(totp.getAlgorithm()).getMacLength();"},
+    {"file":"src/test/java/com/eatthepath/otp/TimeBasedOneTimePasswordGeneratorTest.java","line":257,"api":"Mac.getInstance","family":"MAC","role":"test-availability-probe","anchor":"Mac.getInstance(algorithm);"},
+    {"file":"src/benchmark/java/com/eatthepath/otp/HmacOneTimePasswordGeneratorBenchmark.java","line":25,"api":"KeyGenerator.getInstance","family":"symmetric-key-generator","role":"benchmark-factory","anchor":"final KeyGenerator keyGenerator = KeyGenerator.getInstance(this.hotp.getAlgorithm());"}
+  ],
+  "parameters": [
+    {"file":"src/benchmark/java/com/eatthepath/otp/HmacOneTimePasswordGeneratorBenchmark.java","line":26,"name":"source-configured-key-size-bits","literal":512,"anchor":"keyGenerator.init(512);"},
+    {"file":"src/test/java/com/eatthepath/otp/ExampleApp.java","line":42,"name":"computed-key-size-unresolved","literal":0,"anchor":"keyGenerator.init(macLengthInBytes * 8);"}
+  ],
+  "known_crypto_library_declarations": 0
+}

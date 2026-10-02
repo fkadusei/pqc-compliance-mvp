@@ -562,6 +562,8 @@ Agent-capable operations use the same strict schema, idempotency, expected-versi
 
 ## Testing strategy
 
+ADR 0237 / B2G3 uses the existing bounded `inspectPublicSnapshot` helper for the unchanged 21-file Java OTP source. `public_repository_java_test.go` loads strict, test-only `java_otp_desired.json`, validates six unique exact file/line/API anchors and source roles, and keeps a literal 512-bit `init` argument separate from one unresolved computed-size anchor. It performs repeatable real-engine scans in both parser modes, pins zero findings/declarations and exact 21/14/4/3 coverage, and requires PQC/classical/standards GRAY. It does not map generic JCA MAC calls to the HMAC rule, execute target Java/Maven or alter the 39-case aggregate corpus/schema. A passing observed checkpoint preserves the six-site gap for C7A; C7B parameters, non-author review and ecosystem acceptance remain open.
+
 C6B's admitted JavaScript HMAC snapshot has an aggregate 262,144-token limit as well as the 256-file/8-MiB ceiling. This caps retained token memory across many small files; per-file token limits alone would not bound repository-wide allocation. Overflow fails the semantic context before any linked HMAC findings are emitted.
 
 D1's npm parser uses bounded, duplicate-aware JSON and exact case-sensitive field projection. It emits fixed crypto-library-lock-entry types with no algorithms, URLs or script content; type/version/flags participate in deterministic deduplication/order. Unsupported layouts/versions fail manifest coverage atomically. The source scanner delegates package-lock.json instead of treating metadata as source code. Per-file limits and outstanding reconciliation/graph semantics are in ADR 0216.
