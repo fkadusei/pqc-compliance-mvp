@@ -57,7 +57,7 @@ const key = makePair("rsa", { modulusLength: 3072 });`)
 		t.Fatalf("generic descriptive call remained searchable: %+v", description)
 	}
 	call := a.Analyze(3, `const key = makePair("rsa", { modulusLength: 3072 });`)
-	if call.Detector != "javascript-tree-sitter-v1" || !containsFact(call.Facts, `crypto.generateKeyPairSync("rsa"`, "modulusLength: 3072") {
+	if call.Detector != "javascript-tree-sitter-v2" || !containsFact(call.Facts, `crypto.generateKeyPairSync("rsa"`, "modulusLength: 3072") {
 		t.Fatalf("missing native JavaScript call fact: %+v", call)
 	}
 	if strings.Contains(call.Searchable, "rsa") {
@@ -101,7 +101,7 @@ func TestNativeCommonJSDestructuringAlias(t *testing.T) {
 const pair = makePair("rsa", { modulusLength: 2048 });`)
 	a := ForSource("service.js", source)
 	call := a.Analyze(2, `const pair = makePair("rsa", { modulusLength: 2048 });`)
-	if call.Detector != "javascript-tree-sitter-v1" || !containsFact(call.Facts, `crypto.generateKeyPairSync("rsa"`) {
+	if call.Detector != "javascript-tree-sitter-v2" || !containsFact(call.Facts, `crypto.generateKeyPairSync("rsa"`) {
 		t.Fatalf("missing destructured CommonJS alias fact: %+v", call)
 	}
 }
@@ -117,7 +117,7 @@ jwt.sign(payload, privateKey, { algorithm: "RS256" });`)
 		t.Fatalf("unbound lookalike call was treated as crypto: %+v", lookalike)
 	}
 	call := a.Analyze(4, `jwt.sign(payload, privateKey, { algorithm: "RS256" });`)
-	if call.Detector != "javascript-tree-sitter-v1" || !containsFact(call.Facts, `jsonwebtoken.sign`, `RS256`) {
+	if call.Detector != "javascript-tree-sitter-v2" || !containsFact(call.Facts, `jsonwebtoken.sign`, `RS256`) {
 		t.Fatalf("bound jsonwebtoken call was not canonicalized: %+v", call)
 	}
 }
@@ -131,7 +131,7 @@ crypto.generateKeyPairSync("rsa", {
 });`)
 	a := ForSource("keys.js", source)
 	call := a.Analyze(2, `crypto.generateKeyPairSync("rsa", {`)
-	if call.Detector != "javascript-tree-sitter-v1" || !containsFact(call.Facts, `generateKeyPairSync("rsa"`, `modulusLength: 3072`, `"<redacted>"`) {
+	if call.Detector != "javascript-tree-sitter-v2" || !containsFact(call.Facts, `generateKeyPairSync("rsa"`, `modulusLength: 3072`, `"<redacted>"`) {
 		t.Fatalf("missing redacted native fact: %+v", call)
 	}
 	if strings.Contains(strings.Join(call.Facts, " "), canary) {
@@ -181,7 +181,7 @@ func TestNativeCallBudgetFallsBack(t *testing.T) {
 	}
 	a := ForSource("many.js", []byte(source.String()))
 	got := a.Analyze(2, `generateKeyPairSync("rsa", { modulusLength: 2048 });`)
-	if got.Detector != "javascript-lexical-v1" {
+	if got.Detector != "javascript-lexical-v2" {
 		t.Fatalf("expected bounded native parser to use lexical fallback: %+v", got)
 	}
 }

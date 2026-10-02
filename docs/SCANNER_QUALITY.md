@@ -1,10 +1,14 @@
 # Scanner quality measurements
 
-## Current second-ecosystem whole-repository checkpoint: PQC-052B2G2A
+## Current JavaScript HMAC repair checkpoint: PQC-052C6A
+
+The unchanged pinned ten-file `browserify/createHmac` sample now produces the same bounded result in both parser modes: **two HMAC findings** at `browser.js` lines 56 and 61, both among the five author-reviewed desired sites; **zero extra HMAC findings** and **three remaining misses**. The missing sites are the `Legacy(md5, key)` cross-file constructor at `browser.js` 59 and test-only local-wrapper calls at `test.js` 16/33. Same-file HMAC-pad evidence and exact Node-crypto imports are admitted as call facts; raw line keywords, declarations, comments and test labels are not. Facts never include the key argument. This does not establish correct HMAC hash/key semantics, runtime liveness, independent oracle approval or JavaScript ecosystem accuracy. Incomplete `.npmignore` coverage keeps PQC GRAY in both modes. See [ADR 0235](adr/0235-bounded-javascript-hmac-call-attribution.md), [support matrix 1.9.0](SCANNER_SUPPORT_MATRIX.md) and `PQC-052C6B` for cross-file work.
+
+## Historical second-ecosystem whole-repository checkpoint: PQC-052B2G2A
 
 The second unchanged whole tracked public candidate is [browserify/createHmac v1.1.7](../testdata/public_repositories/browserify-create-hmac-v1.1.7/PROVENANCE.md): ten MIT-licensed text files at one pinned commit. The author-reviewed desired `hmac` oracle has three library-implementation constructors (`browser.js` 56/59/61) and two separately labelled test-only wrapper calls (`test.js` 16/33). The **native JavaScript parser observes zero**: five misses. The **non-cgo lexical fallback observes 12**: four desired matches, eight extra findings from declarations/test labels or iteration, and one miss at the MD5-backed constructor. These are case-level counts, not JavaScript ecosystem rates; the two test-only sites and HMAC-MD5 purpose remain independent-review questions. `.npmignore` is unsupported, so both modes retain incomplete coverage and PQC GRAY despite their different finding counts. No target script, package manager or dependency executes. The existing 39-case JSON corpus, seven synthetic repositories, CryptoDB and policy remain unchanged. See [ADR 0234](adr/0234-javascript-hmac-whole-repository-evidence.md) and the [unapproved reviewer packet](SCANNER_ORACLE_REVIEW_PACKET.md).
 
-This result identifies a bounded `PQC-052C6` detector-work candidate; it does not justify changing desired answers to match either scanner mode. Non-author adjudication (`PQC-052B2G2B`), more representative repositories and per-cell thresholds remain open.
+This earlier result motivated bounded `PQC-052C6` detector work; it did not justify changing desired answers to match either scanner mode. Non-author adjudication (`PQC-052B2G2B`), more representative repositories and per-cell thresholds remain open.
 
 ## Historical first whole-public-repository candidate: PQC-052B2G1
 

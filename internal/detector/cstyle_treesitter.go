@@ -24,10 +24,13 @@ const (
 )
 
 type nativeCStyleAnalyzer struct {
-	lines    []string
-	facts    map[int][]string
-	detector string
-	callOnly bool
+	lines     []string
+	facts     map[int][]string
+	hmacFacts map[int][]string
+	hmacOnly  bool
+	hmacLocal map[int]bool
+	detector  string
+	callOnly  bool
 }
 
 func newNativeCStyleAnalyzer(extension string, source []byte) (Analyzer, bool) {
@@ -84,6 +87,13 @@ func newNativeCStyleAnalyzer(extension string, source []byte) (Analyzer, bool) {
 	}
 
 	facts := map[int][]string{}
+	hmacOnly := extension == ".js" || extension == ".jsx"
+	hmacFacts := map[int][]string{}
+	hmacLocal := map[int]bool{}
+	var hmacContext jsHMACContext
+	if hmacOnly {
+		hmacContext = newJSHMACContext(aliasSource)
+	}
 	stack := []*tree_sitter.Node{root}
 	callCount := 0
 	for len(stack) > 0 {
@@ -96,7 +106,30 @@ func newNativeCStyleAnalyzer(extension string, source []byte) (Analyzer, bool) {
 		}
 		if nativeCallNode(extension, kind) {
 			callee := nativeCallCallee(extension, node, aliasSource)
-			if unattributedCryptoCall(extension, callee, localTypes, javaImports) {
+			admittedHMAC := false
+			if hmacOnly {
+				constructed := kind == "new_expression"
+				name := strings.TrimSpace(strings.TrimPrefix(callee, "new "))
+				start, end := int(node.StartByte()), int(node.EndByte())
+				if start >= 0 && start < end && end <= len(aliasSource) && end-start <= maxNativeCallBytes {
+					if fact := hmacContext.callFact(name, constructed, aliasSource[start:end]); fact != "" {
+						admittedHMAC = true
+						line := int(node.StartPosition().Row) + 1
+						hmacFacts[line] = appendUnique(hmacFacts[line], fact)
+						facts[line] = appendUnique(facts[line], fact)
+						if constructed {
+							hmacLocal[line] = true
+						}
+						callCount++
+						if callCount > maxNativeCallFacts {
+							return nil, false
+						}
+					}
+				}
+			}
+			if admittedHMAC {
+				// Keep the minimal, key-free fact. Nested calls are still traversed.
+			} else if unattributedCryptoCall(extension, callee, localTypes, javaImports) {
 				blankLocalNativeCallee(filtered, node, extension)
 				// A real nested call remains eligible for its own traversal.
 			} else {
@@ -123,11 +156,25 @@ func newNativeCStyleAnalyzer(extension string, source []byte) (Analyzer, bool) {
 	}
 
 	return &nativeCStyleAnalyzer{
-		lines:    strings.Split(string(filtered), "\n"),
-		facts:    facts,
-		detector: detectorName,
-		callOnly: extension == ".java" || extension == ".cs",
+		lines:     strings.Split(string(filtered), "\n"),
+		facts:     facts,
+		hmacFacts: hmacFacts,
+		hmacOnly:  hmacOnly,
+		hmacLocal: hmacLocal,
+		detector:  detectorName,
+		callOnly:  extension == ".java" || extension == ".cs",
 	}, true
+}
+
+func (a *nativeCStyleAnalyzer) AllowsRule(line int, ruleID string) bool {
+	return !a.hmacOnly || ruleID != "hmac" || len(a.hmacFacts[line]) > 0
+}
+
+func (a *nativeCStyleAnalyzer) RuleFacts(line int, ruleID string) ([]string, bool) {
+	if a.hmacOnly && ruleID == "hmac" {
+		return append([]string(nil), a.hmacFacts[line]...), true
+	}
+	return nil, false
 }
 
 func blankLocalNativeCallee(filtered []byte, node *tree_sitter.Node, extension string) {
@@ -210,7 +257,7 @@ func nativeLanguage(extension string) (*tree_sitter.Language, string, bool) {
 	case ".java":
 		return tree_sitter.NewLanguage(tree_sitter_java.Language()), "java-tree-sitter-v2", true
 	case ".js", ".jsx":
-		return tree_sitter.NewLanguage(tree_sitter_javascript.Language()), "javascript-tree-sitter-v1", true
+		return tree_sitter.NewLanguage(tree_sitter_javascript.Language()), "javascript-tree-sitter-v2", true
 	case ".ts":
 		return tree_sitter.NewLanguage(tree_sitter_typescript.LanguageTypescript()), "typescript-tree-sitter-v1", true
 	case ".tsx":
@@ -232,12 +279,20 @@ func (a *nativeCStyleAnalyzer) Analyze(number int, raw string) Line {
 	if a.callOnly {
 		searchable = strings.Join(facts, " ")
 	}
+	if a.hmacOnly && len(a.hmacFacts[number]) > 0 {
+		facts = a.hmacFacts[number]
+		searchable = strings.Join(facts, " ") // no key argument in any rule's evidence on this line
+	}
+	confidence := "HIGH"
+	if a.hmacLocal[number] {
+		confidence = "MEDIUM" // same-file HMAC shape is a candidate, not type proof
+	}
 	return Line{
 		Number:     number,
 		Raw:        raw,
 		Searchable: searchable,
 		Kind:       "code",
-		Confidence: "HIGH",
+		Confidence: confidence,
 		Detector:   a.detector,
 		Facts:      facts,
 	}

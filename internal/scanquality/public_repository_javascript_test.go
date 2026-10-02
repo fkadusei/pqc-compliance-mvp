@@ -53,7 +53,7 @@ func TestPinnedWholeBrowserifyHMACRepository(t *testing.T) {
 	var expected, observed, truePositives, falsePositives, falseNegatives int
 	var actualSites []string
 	for _, finding := range r.Findings {
-		if finding.RuleID != "hmac" || finding.Detector != "javascript-lexical-v1" && parserBuildMode == "non-cgo-fallback" {
+		if finding.RuleID != "hmac" || finding.Detector != "javascript-lexical-v2" && parserBuildMode == "non-cgo-fallback" {
 			t.Fatal("unexpected algorithm or detector in public JavaScript fixture")
 		}
 		actualSites = append(actualSites, fmt.Sprintf("%s:%d", finding.Location.File, finding.Location.Line))
@@ -77,12 +77,12 @@ func TestPinnedWholeBrowserifyHMACRepository(t *testing.T) {
 		t.Fatal("unscored public JavaScript findings or wrong desired denominator")
 	}
 	if parserBuildMode == "cgo-native" {
-		if observed != 0 || truePositives != 0 || falsePositives != 0 || falseNegatives != 5 || len(actualSites) != 0 {
+		if observed != 2 || truePositives != 2 || falsePositives != 0 || falseNegatives != 3 || !reflect.DeepEqual(actualSites, []string{"browser.js:56", "browser.js:61"}) {
 			t.Fatalf("native public JavaScript checkpoint changed: observed=%d tp=%d fp=%d fn=%d sites=%v", observed, truePositives, falsePositives, falseNegatives, actualSites)
 		}
 	} else {
-		wantSites := []string{"browser.js:13", "browser.js:56", "browser.js:61", "legacy.js:10", "test.js:10", "test.js:14", "test.js:15", "test.js:16", "test.js:31", "test.js:32", "test.js:33", "test.js:9"}
-		if observed != 12 || truePositives != 4 || falsePositives != 8 || falseNegatives != 1 || !reflect.DeepEqual(actualSites, wantSites) {
+		wantSites := []string{"browser.js:56", "browser.js:61"}
+		if observed != 2 || truePositives != 2 || falsePositives != 0 || falseNegatives != 3 || !reflect.DeepEqual(actualSites, wantSites) {
 			t.Fatalf("fallback public JavaScript checkpoint changed: observed=%d tp=%d fp=%d fn=%d sites=%v", observed, truePositives, falsePositives, falseNegatives, actualSites)
 		}
 	}
