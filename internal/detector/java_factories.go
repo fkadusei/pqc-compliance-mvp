@@ -16,7 +16,7 @@ type javaFactoryAnalyzer struct {
 
 var javaFactoryShadow = regexp.MustCompile(`\b[A-Za-z_$][A-Za-z0-9_$.]*(?:\s*\[\s*\])?\s+(Mac|KeyGenerator|javax)\s*(?:[=,;:)\[]|\()`)
 var javaFactoryTypeParameter = regexp.MustCompile(`(?:<|,)\s*(Mac|KeyGenerator|javax)\s*(?:>|,|extends\b)`)
-var javaFactoryShadowValue = regexp.MustCompile(`(?:^|\s)(Mac|KeyGenerator|javax)\s*(?:=|;|,|\)|\[)`)
+var javaFactoryShadowValue = regexp.MustCompile(`(?:^|[\s,(])(Mac|KeyGenerator|javax)\s*(?:=|;|,|\)|\[|->)`)
 var javaFactoryOwnPackage = regexp.MustCompile(`\bpackage\s+javax\s*\.\s*crypto\s*;`)
 
 func withJavaFactories(base Analyzer, source []byte) Analyzer {

@@ -23,6 +23,8 @@ Local gates:
   unchanged snapshot identity, repeatability, real report schema/canaries,
   same-line neutral-versus-MD5/HMAC isolation and malformed/Unicode/budget
   failed coverage.
+  Final-review cases also cover compact multi-variable declarations and bare or
+  parenthesized lambda parameters, with fresh native race/non-cgo oracle runs.
 - Affected native race suites and non-cgo suites for detector, CryptoDB, classical,
   repository, engine, report, policy, profile evaluation, support matrix, CLI and
   signed execution consumers; scanquality is in the native race and two-mode
