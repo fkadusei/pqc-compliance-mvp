@@ -1,5 +1,13 @@
 # PQCScan operator guide
 
+**C8C2:** source requests are not runtime or actual-key evidence. Offline labels
+say Requested/configuration only; dashboard actual numeric arrays exclude C#
+request values until a separately versioned projection can represent their basis.
+The synthetic `testdata/repositories/dotnet-construction` fixture produces twelve
+findings: classical four RED/eight GRAY, with zero inferred strength. Run
+`make test-scanner-quality`. No SDK, database migration or cloud access is needed.
+C# v6/rules 1.13.0/matrix 1.18.0/classical 1.11.0; [limits](../adr/0245-csharp-construction-and-request-semantics.md).
+
 **Current C8C1 interpretation:** C# v5/rules 1.12.0/matrix 1.17.0/classical 1.10.0
 add direct framework/ASP.NET PBKDF2 inventory. No database migration, .NET SDK,
 cloud access or target build is required. Scan the synthetic

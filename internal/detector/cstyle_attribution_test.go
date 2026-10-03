@@ -116,11 +116,11 @@ class Service {
 			if strings.Contains(mixed.Searchable, "fake = RSA.Create") || containsFact(mixed.Facts, "var fake = RSA.Create") {
 				t.Fatalf("local C# type survived attribution filter: %+v", mixed)
 			}
-			if !containsFact(mixed.Facts, "System.Security.Cryptography.RSA.Create()") {
+			if !containsFact(mixed.Facts, "System.Security.Cryptography.RSA.Create()") && !containsFact(mixed.Facts, "RSA.Create(<redacted>)", "ownership=owned") {
 				t.Fatalf("same-line framework call lost: %+v", mixed)
 			}
 			alias := analyzer.Analyze(6, lines[5])
-			if !containsFact(alias.Facts, "RSA.Create()") {
+			if !containsFact(alias.Facts, "RSA.Create()") && !containsFact(alias.Facts, "RSA.Create(<redacted>)", "ownership=owned") {
 				t.Fatalf("exact framework alias lost: %+v", alias)
 			}
 			unrelated := analyzer.Analyze(7, lines[6])
@@ -212,7 +212,7 @@ class Service {
 			t.Fatalf("%s local AES-GCM constructor survived: %+v", name, fake)
 		}
 		real := analyzer.Analyze(5, lines[4])
-		if !containsFact(real.Facts, "System.Security.Cryptography.AesGcm(key)") {
+		if !containsFact(real.Facts, "System.Security.Cryptography.AesGcm(key)") && !containsFact(real.Facts, "new AesGcm(<redacted>)", "ownership=owned") {
 			t.Fatalf("%s qualified AES-GCM constructor lost: %+v", name, real)
 		}
 	}

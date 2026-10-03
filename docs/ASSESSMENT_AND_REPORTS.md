@@ -1,5 +1,13 @@
 # Understanding the corrected assessment
 
+**Construction versus use (C8C2):** creating an AES/KDF object is not proof of
+encryption or derivation. A sized RSA creation is a generation request, not proof
+that a key was successfully produced. Requested key/tag/work-factor values are
+labelled configuration only; estimated strength stays unknown. Weak/invalid
+requests remain failures, while unproven ownership stays LOW/GRAY. Current dashboard
+numeric arrays exclude these C# requests so they do not mix with actual properties;
+uses/operations remain visible. [Decision and limits](adr/0245-csharp-construction-and-request-semantics.md).
+
 **Direct PBKDF2 source calls (C8C1):** the report now shows a safe literal iteration
 count and declared digest when the exact API shape establishes them. A zero/negative
 or below-floor request is RED; a known count meeting the floor is YELLOW/review,

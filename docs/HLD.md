@@ -320,6 +320,12 @@ The reusable engine is the shared collection/report core for CLI and authenticat
 
 ## Current validation boundary
 
+ADR 0245 / C8C2: read-only owned source shapes → opaque construction/request
+profiles, separately from source operations → deterministic failure/review →
+qualified offline labels and minimized hosted numeric projection. No request
+becomes measured strength or actual-parameter approval; legacy runtime/build/
+framework and independent qualification remain open. Schema/authority unchanged.
+
 ADR 0244 / C8C1 extends that read-only path to direct framework/ASP.NET PBKDF2:
 owned static API → opaque arguments/public literal profiles → distinct per-call
 findings → deterministic floor/review decisions → report/worker metadata.

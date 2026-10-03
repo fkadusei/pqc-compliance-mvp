@@ -1,6 +1,18 @@
 # Scanner quality measurements
 
-## Direct .NET PBKDF2 checkpoint: PQC-052C8C1
+## Selected construction checkpoint: PQC-052C8C2
+
+Twelve synthetic source calls independently exercise factories, explicit RSA
+generation requests, weak/invalid literals and operations sharing their line.
+Classical counts: four RED/eight GRAY; no actual strength is inferred. Parameters
+are source configuration only for factory/request uses, cannot approve actual
+parameter requirements, and do not enter current C# dashboard actual-number arrays.
+The report visibly qualifies requested fields. Both modes retain all nine Otp.NET
+sites, sixteen ASP.NET findings and prior campaign tuples. No desired corpus was
+rewritten to fit output; wider type/build/framework/customer qualification remains
+open. See [ADR 0245](adr/0245-csharp-construction-and-request-semantics.md).
+
+## Previous direct .NET PBKDF2 checkpoint: PQC-052C8C1
 
 Both modes add four previously missed ASP.NET calls at PasswordHasher.cs
 123/146/240/279. Constants/wrappers/fields remain unresolved, so count/digest stay

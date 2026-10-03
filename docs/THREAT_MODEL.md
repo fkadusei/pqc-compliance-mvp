@@ -1,5 +1,13 @@
 # MVP Threat Model
 
+Construction/operation laundering (ADR 0245): requested RSA bits, AES-GCM tags or
+KDF rounds could become actual-key assurance, contaminate co-located operations,
+or disappear during pruning. Closed owned profiles, independent call identity,
+opaque private arguments, zero inferred strength and consumer Use guards close
+selected paths. Unowned shapes remain LOW/GRAY. Report labels qualify requests;
+dashboard actual numeric arrays exclude them until an explicit basis DTO exists.
+Wider overload/type/build/runtime and independent qualification remain open.
+
 PBKDF2 parameter/privacy laundering (ADR 0244): swapped overload positions, enum
 lookalikes, alias/value shadows or line-level merging could invent a safe count,
 expose password/salt data or erase a weak call. Exact owned static API/selector

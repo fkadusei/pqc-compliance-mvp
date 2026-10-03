@@ -10,6 +10,7 @@ func TestCSharpPBKDF2SafeDirectParameters(t *testing.T) {
 		{`Rfc2898DeriveBytes.Pbkdf2(PASSWORD_CANARY,SALT_CANARY,999,HashAlgorithmName.SHA256,32)`, "999", "SHA-256"},
 		{`Rfc2898DeriveBytes.Pbkdf2(PASSWORD_CANARY,SALT_CANARY,OUTPUT_CANARY,60_000,HashAlgorithmName.SHA512)`, "60000", "SHA-512"},
 		{`Rfc2898DeriveBytes.Pbkdf2(hashAlgorithm:HashAlgorithmName.SHA1,outputLength:32,password:PASSWORD_CANARY,iterations:1000,salt:SALT_CANARY)`, "1000", "SHA-1"},
+		{`Rfc2898DeriveBytes.Pbkdf2(password:"PASSWORD_CANARY",salt:SALT_CANARY,iterations:999,hashAlgorithm:HashAlgorithmName.SHA256,outputLength:32)`, "999", "SHA-256"},
 		{`Rfc2898DeriveBytes.Pbkdf2(PASSWORD_CANARY,SALT_CANARY,rounds,HashAlgorithmName.SHA256,32)`, "unknown", "SHA-256"},
 		{`Rfc2898DeriveBytes.Pbkdf2(PASSWORD_CANARY,SALT_CANARY,999,algorithm,32)`, "unknown", "unknown"},
 		{`Rfc2898DeriveBytes.Pbkdf2(PASSWORD_CANARY,SALT_CANARY,-1,HashAlgorithmName.SHA256,32)`, "invalid", "SHA-256"},

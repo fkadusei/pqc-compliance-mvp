@@ -194,6 +194,9 @@ func TestRepositoryShapedGroundTruth(t *testing.T) {
 				want = *fixture.ObservedFallback
 			}
 			if !reflect.DeepEqual(total, want) {
+				for _, finding := range r.Findings {
+					t.Logf("observed fixture site: %s %s:%d", finding.RuleID, finding.Location.File, finding.Location.Line)
+				}
 				t.Fatalf("observed checkpoint changed in %s: got %+v want %+v; review source oracle, never hide a scanner defect", parserBuildMode, total, want)
 			}
 			wantFalsePositiveFiles := fixture.FalsePositiveFiles

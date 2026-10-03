@@ -9,26 +9,14 @@ import (
 // Only public literal parameters leave this reader. It resolves neither values
 // nor overloads by executing target code, and never retains password/salt bytes.
 func csharpPBKDF2Fact(tokens []javaConfigToken, open, close int, typ string, aliases map[string]string, owned func(int) bool) string {
-	var args [][]javaConfigToken
-	start := open + 1
-	for i := start; i < close; i++ {
-		if tokens[i].pair > i {
-			i = tokens[i].pair
-			continue
-		}
-		if tokens[i].text == "," {
-			args = append(args, tokens[start:i])
-			start = i + 1
-		}
-	}
-	args = append(args, tokens[start:close])
+	args := csharpCallArguments(tokens, open, close)
 	iterations, digest := "unknown", "unknown"
 	role := "unresolved-call"
 	if len(args) == 5 {
 		named := map[string][]javaConfigToken{}
 		allNamed, valid := true, true
 		for _, arg := range args {
-			if len(arg) < 3 || arg[1].text != ":" {
+			if len(arg) < 2 || arg[1].text != ":" {
 				allNamed = false
 				break
 			}

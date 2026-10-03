@@ -1,6 +1,10 @@
 # PQCScan documentation
 
-Latest: [C8C1 direct .NET PBKDF2](adr/0244-csharp-direct-pbkdf2-inventory.md).
+Current: [C8C2 construction and request semantics](adr/0245-csharp-construction-and-request-semantics.md).
+Requests cannot become actual-property assurance; source operations stay separate.
+[Testing/limits](SCANNER_QUALITY.md) · [Next slice: C8C3](../TODOS.md).
+
+Previous: [C8C1 direct .NET PBKDF2](adr/0244-csharp-direct-pbkdf2-inventory.md).
 Safe literal parameters and independent same-line findings are built/local;
 password/salt/output values stay out, unknown context remains review-only.
 [Quality/testing](SCANNER_QUALITY.md) · [Next work](../TODOS.md).

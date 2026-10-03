@@ -1,5 +1,48 @@
 # Validation Record
 
+## PQC-052C8C2 construction and request semantics — 2026-10-03
+
+Change class: detector/collector/profile interpretation plus compatible policy,
+dashboard minimization and related report labels. C# v6/rules 1.13.0/matrix 1.18.0/
+classical 1.11.0; no schema, database, dependency, authentication or deployment change.
+
+Passed: native/non-cgo `make test-scanner-quality` without changing desired oracles;
+both-mode eight-project campaign conservation (including nine Otp.NET sites and
+sixteen ASP.NET findings); affected detector/rules/classical/repository/engine/report/
+application/supportmatrix/policy/result/dashboard/evidence suites; focused race/vet;
+worker/execution compatibility using approved temporary local test listeners;
+governance/crypto-agility/whitespace; scanner build/capability-reference and Windows
+AMD64/ARM64 compile-only gates. Cross-builds do not qualify Windows runtime behavior.
+
+The twelve-call fixture has classical four RED/eight GRAY and zero invented
+strength. It tests independent same-line constructions/operations, explicit RSA
+generation requests, unknown/weak/invalid values, source privacy, unowned LOW/GRAY
+candidates and metadata-only interpretation. Direct C8C1 minimum-iteration policy
+now executes; constructor/request numbers cannot pass actual parameter requirements.
+Current dashboard numeric arrays exclude C# requests, preserving roles/operations.
+
+Bounded inventory fuzz: 64,688 executions/10 seconds; private-key exclusion fuzz:
+268,809 executions/10 seconds. Tests caught and fixed fallback constructor double
+counting, RSA operation metadata loss after pruning, and masked password-literal
+argument handling without relaxing oracles or exposing private arguments.
+
+The browser CLI was unavailable, so the existing repository Playwright pattern was
+used. Initial Chrome startup was sandbox-blocked; approved isolated headless Chrome
+then passed 12-finding parity, requested/configuration-only labels, no estimated
+strength, 390-pixel reflow, print conservation and zero external page requests.
+Script: `scripts/test-csharp-construction-report-browser.cjs`; reports/screenshots
+remain ignored/local. This is targeted report evidence, not frontend/IdP or browser
+fleet production qualification.
+
+Unrelated local database/cloud/administration/browser suites are omitted because
+their interfaces are unchanged; current broad remote CI remains required. Exact
+outgoing changes passed a 55-file added-content credential/private-artifact review;
+no credential/private-key markers or protected CHAT/runtime/report paths were found.
+Marker review is best-effort, not proof of complete secret detection. Final manual
+output is `pqcscan-output/dotnet-c8c2-final-20261003` and remains local/untracked.
+C8C3 static MAC/SHA-3, C8C4 wider framework/context/configuration DTO and independent
+production/customer qualification remain open.
+
 ## PQC-052C8C1 direct .NET PBKDF2 — 2026-10-03
 
 Change class: bounded detector/collector/profile interpretation and compatible

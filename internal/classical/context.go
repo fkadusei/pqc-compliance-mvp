@@ -15,6 +15,15 @@ type operationContext struct {
 }
 
 func inferOperation(finding model.Finding) operationContext {
+	if p, ok := csharpPrunedRSAOperation(finding); ok {
+		return operationContext{p.Operation, p.OperationConfidence}
+	}
+	if csharpConstructionObservation(finding) {
+		if finding.Use == "key-generation-request" && finding.RuleID == "rsa" {
+			return operationContext{model.OperationKeyGeneration, "HIGH"}
+		}
+		return operationContext{model.OperationUnknown, "LOW"}
+	}
 	combined := findingText(finding)
 	switch finding.RuleID {
 	case "java-mac-factory", "java-key-generator-factory", "csharp-unresolved-hmac-call", "csharp-hash-factory":
@@ -88,6 +97,16 @@ func inferOperation(finding model.Finding) operationContext {
 	return operationContext{operation, confidence}
 }
 
+func csharpConstructionObservation(f model.Finding) bool {
+	if f.Detector != "csharp-tree-sitter-v6" && f.Detector != "csharp-lexical-v6" {
+		return false
+	}
+	if f.Use != "factory-observation" && f.Use != "invalid-factory-observation" && f.Use != "unresolved-operation-observation" && f.Use != "key-generation-request" {
+		return false
+	}
+	return f.RuleID == "rsa" || f.RuleID == "aes-block" || f.RuleID == "aes-gcm" || f.RuleID == "pbkdf2"
+}
+
 func findingText(finding model.Finding) string {
 	algorithm := finding.Algorithm
 	// The catalog's broad family label lists possible algorithms, not an
@@ -96,6 +115,12 @@ func findingText(finding model.Finding) string {
 		algorithm = "ECC"
 	}
 	parts := []string{finding.RuleID, algorithm, finding.Use, finding.Evidence}
+	if p, ok := csharpPrunedRSAOperation(finding); ok {
+		if p.KeySizeBits > 0 {
+			parts = append(parts, "key_size="+strconv.Itoa(p.KeySizeBits))
+		}
+		parts = append(parts, p.Digest)
+	}
 	parts = append(parts, finding.SemanticFacts...)
 	return strings.ToUpper(strings.Join(parts, " "))
 }

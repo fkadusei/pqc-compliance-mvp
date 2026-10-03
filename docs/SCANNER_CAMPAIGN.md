@@ -2,6 +2,12 @@
 
 Slice: **PQC-052B2G5** · [ADR 0241](adr/0241-broad-public-scanner-campaign.md)
 
+**C8C2:** selected construction/request interpretation is corrected with unchanged
+eight-project counts and prior tuple conservation in both modes. Otp.NET retains
+its nine-site oracle; ASP.NET retains sixteen findings. These are source/local
+results, not approved accuracy or runtime claims. Current C# v6/rules 1.13.0/matrix
+1.18.0/classical 1.11.0; ADR 0245 records policy/metadata/presentation boundaries.
+
 **C8C1 follow-up:** four direct ASP.NET PBKDF2 calls are now visible with unknown
 constant/wrapper/field parameters. Both modes grow twelve→sixteen C# findings;
 prior guarded observations and all nine Otp.NET sites remain. Other project counts

@@ -562,6 +562,15 @@ Agent-capable operations use the same strict schema, idempotency, expected-versi
 
 ## Testing strategy
 
+ADR 0245 / C8C2 adds `ConstructionFilter` and `csharp_construction.go`. Fixed
+profiles use per-call construction ordinals, strict ownership and public literal
+slots, separate from ordinary rule facts. Legacy numeric fields are configuration
+only for factory/generation-request Use, never estimated strength. Policy checks
+reject actual-parameter approval; current dashboard arrays exclude those C# numeric
+requests, preserving uses/operations. Report labels state Requested. Closed invalid
+Use and validated v6 RSA operation metadata survive pruning. Same-line, nested,
+named/masked-literal, privacy, baseline and browser tests cover the changed boundary.
+
 ADR 0244 / C8C1 adds `csharp_pbkdf2.go`: fixed owned static calls, exact enum
 selectors, five-argument positional or all-named layouts, bounded literal counts
 and opaque password/salt/output data. Unknown or ambiguous shapes stay candidates.

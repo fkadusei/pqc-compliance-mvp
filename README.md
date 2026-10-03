@@ -1,5 +1,11 @@
 # PQC Compliance MVP
 
+**Latest: PQC-052C8C2.** RSA/AES/KDF construction, explicit generation requests
+and source operations are separate. Requested values are labelled configuration
+only and cannot prove actual key strength or pass actual-parameter policy checks.
+Try `make test-scanner-quality` or `testdata/repositories/dotnet-construction`.
+[Scope and limits](docs/adr/0245-csharp-construction-and-request-semantics.md).
+
 **Latest scanner slice: PQC-052C8C1.** Direct framework/ASP.NET PBKDF2 calls now
 appear with safe literal iteration/digest details, separate same-line findings
 and unknowns where proof is missing. Passwords, salts and output bytes stay out.

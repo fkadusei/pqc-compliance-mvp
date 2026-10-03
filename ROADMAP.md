@@ -1,6 +1,13 @@
 # Roadmap
 
-**Latest: PQC-052C8C1.** Direct framework/ASP.NET PBKDF2 is inventoried without
+**Latest: PQC-052C8C2.** Selected .NET construction and generation requests
+remain separate from actual source operations and key strength. Policy/report/
+dashboard consumers preserve that distinction; same-line and metadata-only tests
+retain independent context. No new runtime authority or schema. Next: C8C3 static
+MAC/SHA-3; C8C4 wider context and requested-configuration UI/API basis.
+See [ADR 0245](docs/adr/0245-csharp-construction-and-request-semantics.md).
+
+**Previous: PQC-052C8C1.** Direct framework/ASP.NET PBKDF2 is inventoried without
 password/salt/output data. Safe literal counts/digests drive deterministic
 failure/review/unknown decisions; same-line calls keep separate parameters.
 Four ASP.NET sites are now visible with unknown context in both modes (12→16

@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
-  "matrix_version": "1.17.0",
-  "ruleset_version": "1.12.0",
+  "matrix_version": "1.18.0",
+  "ruleset_version": "1.13.0",
   "scope": "Repository detection capabilities; not installed-build attestation or production ecosystem qualification.",
   "quality_status": "unmeasured",
   "global_limitations": [
@@ -439,7 +439,7 @@
         "direct PBKDF2 safe literal iteration count and owned public digest selector; no password/salt/output/strength evidence"
       ],
       "limitations": [
-        "No dependency-injection resolution, complete overload analysis or cross-file receiver typing. PBKDF2 mixed-named/unsupported shapes stay LOW/UNKNOWN; constants/wrappers/fields and framework selection remain unresolved.",
+        "No dependency-injection resolution, complete overload analysis or cross-file receiver typing. PBKDF2 mixed-named/unsupported shapes stay LOW/UNKNOWN; constants/wrappers/fields and framework selection remain unresolved. Selected RSA.Create/Aes.Create/AesGcm/Rfc2898DeriveBytes requests are configuration only, with unknown actual strength and independent per-call identity.",
         "Same-file crypto-named type conflicts and inert strings are filtered; project-wide global usings and interpolation in lexical fallback remain unresolved. Malformed-source raw pattern fallback fails collection coverage.",
         "Lexical fallback does not reproduce native C# alias/type behavior.",
         "All nine authored Otp.NET source API observations are represented in both modes: three HMAC constructors, one HMAC computation, three SHA factories and RNG construction/buffer generation. This is one sample, not .NET precision/recall or runtime qualification.",
@@ -461,14 +461,15 @@
         "HMAC/HMACMD5/SHA-1/SHA-2 construction/factory; selected same-method ComputeHash; static HashData/TryHashData",
         "MD5/SHA1/SHA256/SHA384/SHA512/HashAlgorithm factories; RandomNumberGenerator Create/Fill/static GetBytes and selected local GetBytes/GetNonZeroBytes; no entropy/implementation proof"
       ],
-      "parser": "csharp-tree-sitter-v5 with bounded MAC/hash/RNG/PBKDF2 inventory",
-      "fallback": "csharp-lexical-v5 with shared bounded inventory; no whole-ecosystem equivalence",
+      "parser": "csharp-tree-sitter-v6 with bounded MAC/hash/RNG/PBKDF2 inventory",
+      "fallback": "csharp-lexical-v6 with shared bounded inventory; no whole-ecosystem equivalence",
       "source_files": [
         "internal/detector/cstyle_treesitter.go",
         "internal/detector/cstyle.go",
         "internal/detector/csharp_hmac.go",
         "internal/detector/csharp_inventory.go",
         "internal/detector/csharp_pbkdf2.go",
+        "internal/detector/csharp_construction.go",
         "internal/cryptodb/rules.json"
       ],
       "test_evidence": [
@@ -499,6 +500,10 @@
         {
           "path": "internal/scanquality/csharp_pbkdf2_test.go",
           "symbol": "TestCSharpPBKDF2PerCallPolicyAndPrivacy"
+        },
+        {
+          "path": "internal/scanquality/csharp_construction_test.go",
+          "symbol": "TestCSharpConstructionConfigurationAndOperationsStaySeparate"
         }
       ]
     },
