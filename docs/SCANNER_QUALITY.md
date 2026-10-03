@@ -1,5 +1,20 @@
 # Scanner quality measurements
 
+## Broad public discovery checkpoint: PQC-052B2G5
+
+Eight additional pinned production-source selections span all current languages:
+221 source files plus eight licenses, 1,248,773 bytes. Native counts are
+3/2/1/0/3/6/18/6 (Python/Go/Java/JS/TS/C/C++/C#); fallback counts are
+3/2/1/5/14/6/31/6. All finish without collection failures and repeat observations.
+Six of sixteen pre-authored API locations have findings; ten do not. These are
+location probes, not complete algorithm/operation oracles or ecosystem rates.
+Scope markers keep the unassessed upstream remainder explicit/non-GREEN. Two
+selections are reserved from tuning; independent adjudication and negative/application
+waves remain open. Desired corpus, detectors/rules/policies and matrix 1.14.0
+are unchanged. See [campaign and gaps](SCANNER_CAMPAIGN.md) / ADR 0241. Run
+`make test-scanner-campaign` or `make scanner-campaign-report`; ordinary quality
+regression also includes this offline campaign.
+
 ## Current C#/.NET whole-repository checkpoint: PQC-052B2G4
 
 The unchanged [Otp.NET v1.2.0 specimen](../testdata/public_repositories/kspearrin-otp-net-v1.2.0/PROVENANCE.md)

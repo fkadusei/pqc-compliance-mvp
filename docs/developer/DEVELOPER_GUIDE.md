@@ -1,5 +1,13 @@
 # PQCScan developer guide
 
+**Broad campaign (ADR 0241):** `make test-scanner-campaign` exercises eight pinned
+public source selections in both modes; `make scanner-campaign-report` prints
+unique local HTML/JSON locations. Expected source anchors are authored before
+scanning; location candidates are not correctness or full recall. Keep desired
+oracles, observed output, per-mode failures and tuning-reserved selections separate.
+No target compilation, dependency installation or network occurs in tests. See
+[campaign, exact gaps and next waves](../SCANNER_CAMPAIGN.md).
+
 **C# whole-repository oracle (ADR 0240):** the fixed Otp.NET snapshot and strict
 `dotnet_otp_desired.json` were pinned before scanning. Keep nine direct APIs,
 wrapper/byte-request/negative roles and licensing separate from the observed

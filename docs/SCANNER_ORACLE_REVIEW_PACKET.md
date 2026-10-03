@@ -1,5 +1,14 @@
 # Scanner oracle review packet (unapproved)
 
+**Broad wave B2G5:** [campaign evidence](SCANNER_CAMPAIGN.md) adds eight pinned
+production-source selections across all current languages (221 source files).
+Sixteen pre-scan location probes have six represented/ten unrepresented sites in
+both modes; they are not complete correctness oracles. Independently adjudicate
+algorithms/operations/parameters, negatives and native/fallback extras before
+threshold claims. Two selections are reserved from tuning; do not manufacture
+reviewer approval or statistical representativeness. The existing desired oracles
+below remain separate/unchanged.
+
 Status: prepared for independent review, **not independently reviewed or production-qualified**. PQC-052B2F/B2G1/B2G2A, 2026-10-01.
 
 ## What a reviewer can inspect

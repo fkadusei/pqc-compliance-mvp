@@ -1,5 +1,45 @@
 # Validation Record
 
+## PQC-052B2G5 broad scanner campaign — 2026-10-02
+
+Final local gates completed 2026-10-03 (America/New_York).
+
+Change class: test-only public source acquisition/admission, offline real-engine
+campaign, local reporting and synchronized planning. Product detectors, rules,
+policies, support matrix 1.14.0, report/database schemas and dependencies unchanged.
+
+Public scopes are pinned to catalog commits, retain original bytes/notices/root
+licenses and contain 221 source files plus eight licenses (1,248,773 bytes).
+Explicit acquisition needed sandbox network approval; it succeeded after approval.
+An initial narrower Go snapshot is preserved under ignored local output; the
+accepted catalog contains 21 root non-test Go files. No targets/builds/packages,
+key references or discovered URLs were executed/followed.
+
+Completed: four offline Python admission tests (private marker stops before body,
+text bounds, path/scope exclusion and redirect denial); first native/non-cgo
+campaign and repeated scans per project. Native findings: 3/2/1/0/3/6/18/6;
+fallback: 3/2/1/5/14/6/31/6; all eight selections finish without collection errors
+or failed files. Six of sixteen source probes have findings, ten do not; these are
+not algorithm/operation correctness or full recall metrics. Partial-scope markers
+keep whole-repository GREEN closed. Unique local JSON/HTML reports were generated.
+
+Final local gates passed: `make test-scanner-campaign` (four acquisition safety
+tests plus both modes); `make test-scanner-quality` (existing corpus/public and
+new campaign in both modes); race-enabled scanquality/quality-command tests;
+repository/engine/report/application tests; affected quality-package vet;
+scanner binary build/version 0.100.0; governance/crypto-agility and whitespace.
+Governance initially caught the stale B2G4 current-edge assertion; status and
+assertion now agree on B2G5 and the gate passes. Build initially logged a
+sandbox-denied module-cache write; the approved rerun succeeded. Byte-preserving
+Git attributes are verified. Final native/fallback overviews and per-selection
+reports include visible sixteen-location tables. Remote CI was not run in this
+turn. No frontend, PostgreSQL,
+Docker/Kubernetes, cloud or provider/browser-login boundary changes; those unrelated
+suites are omitted per TESTING_STRATEGY.md. Independent source adjudication,
+positive/negative application breadth, live/customer qualification and full
+parameter/operation accuracy remain open. A successful regression is not approval
+of the measured misses or native/fallback disagreements.
+
 ## PQC-052B2G4 C#/.NET whole-repository candidate — 2026-10-02
 
 Change class: test-only source collection, strict desired oracle/observed

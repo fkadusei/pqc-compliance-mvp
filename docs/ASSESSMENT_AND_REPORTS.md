@@ -1,5 +1,12 @@
 # Understanding the corrected assessment
 
+For broader manual scanner testing, [the eight-language campaign](SCANNER_CAMPAIGN.md)
+provides local overview and per-selection HTML/JSON reports. Those selections do
+not cover whole upstream repositories: an explicit scope marker keeps that gap
+visible. Finding counts and HIGH/MEDIUM detector labels are not measured language
+accuracy. Sixteen source-location probes expose misses independently of the
+visible findings; full algorithm/operation/parameter adjudication remains open.
+
 The adopted visual layout uses colored dots alongside text labels, summary cards,
 sticky navigation and local search/status filters. Explicit stored status values
 drive filtering, not English labels or target text. Matching counts and Reset
