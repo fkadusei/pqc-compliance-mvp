@@ -1,5 +1,12 @@
 # Scanner oracle review packet (unapproved)
 
+**C8C1 review:** adjudicate direct framework/ASP.NET PBKDF2 ownership, overload
+layout, public literal selector/count, unknown candidate and per-call identity
+independently. Four unchanged ASP.NET locations now have unknown parameters,
+not proven constant/wrapper/field or runtime behavior. Seven synthetic manual
+fixture calls and separate adversarial expectations are not a .NET accuracy rate.
+C8C2–4 and non-author review remain open; see ADR 0244 and SCANNER_QUALITY.md.
+
 **C8B review:** both modes now represent all nine unchanged Otp.NET API locations.
 Review factory-versus-operation roles, declared-versus-implemented digests and
 RNG API-versus-entropy independently; the private hash helper is not proven live.

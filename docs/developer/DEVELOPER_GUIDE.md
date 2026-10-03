@@ -1,5 +1,13 @@
 # PQCScan developer guide
 
+**C8C1 direct PBKDF2:** `csharp_pbkdf2.go` reads exact owned static API shapes
+without target execution. A closed profile retains only bounded literal iterations
+and approved public digest labels. Each direct call gets separate ordinal identity,
+including identical same-line calls; generic de-duplication must not merge them.
+Run `make test-scanner-quality` for both modes. Nested private arguments and
+metadata-only policy conservation are checked. [ADR 0244](../adr/0244-csharp-direct-pbkdf2-inventory.md)
+records unsupported mixed arguments, constants/wrappers and framework qualification.
+
 **C8B hash/RNG inventory:** `csharp_inventory.go` reuses bounded receiver and
 type/alias/namespace ownership checks. Fixed rules distinguish factories from
 source generation; arguments/entropy remain absent. Closed declared-digest and

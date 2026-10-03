@@ -140,9 +140,9 @@ func TestPinnedWholeDotNetOTPRepository(t *testing.T) {
 	if len(r.Findings) != 9 || len(r.CBOM) != 2 || r.CBOM[0].Path != "src/Otp.NET/InMemoryKey.cs" || !reflect.DeepEqual(r.CBOM[0].Algorithms, []string{"HMAC"}) || r.CBOM[1].Path != "src/Otp.NET/KeyGeneration.cs" {
 		t.Fatalf("nine-site inventory differs: findings=%d", len(r.Findings))
 	}
-	mode, confidence := "csharp-tree-sitter-v4", "HIGH"
+	mode, confidence := "csharp-tree-sitter-v5", "HIGH"
 	if parserBuildMode == "non-cgo-fallback" {
-		mode, confidence = "csharp-lexical-v4", "MEDIUM"
+		mode, confidence = "csharp-lexical-v5", "MEDIUM"
 	}
 	seen := map[string]bool{}
 	for _, f := range r.Findings {

@@ -1,6 +1,14 @@
 # Roadmap
 
-**Latest: PQC-052C8B.** The unchanged nine-site .NET oracle now matches in both
+**Latest: PQC-052C8C1.** Direct framework/ASP.NET PBKDF2 is inventoried without
+password/salt/output data. Safe literal counts/digests drive deterministic
+failure/review/unknown decisions; same-line calls keep separate parameters.
+Four ASP.NET sites are now visible with unknown context in both modes (12→16
+findings); all nine Otp.NET sites remain. Next: C8C2 construction semantics,
+C8C3 static MAC/SHA-3, C8C4 framework/context, then C9/B2G6 broader qualification.
+See [ADR 0244](docs/adr/0244-csharp-direct-pbkdf2-inventory.md).
+
+**Previous: PQC-052C8B.** The unchanged nine-site .NET oracle now matches in both
 modes through hash/RNG inventory, without runtime/entropy/key-strength claims.
 Prior broad observations remain; reserved ASP.NET gains six RNG observations.
 Next C8C broadens .NET factory/static-operation and framework/parameter evidence,

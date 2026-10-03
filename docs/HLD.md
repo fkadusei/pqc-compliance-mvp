@@ -320,6 +320,13 @@ The reusable engine is the shared collection/report core for CLI and authenticat
 
 ## Current validation boundary
 
+ADR 0244 / C8C1 extends that read-only path to direct framework/ASP.NET PBKDF2:
+owned static API → opaque arguments/public literal profiles → distinct per-call
+findings → deterministic floor/review decisions → report/worker metadata.
+Passwords/salts/output lengths never become evidence or key strength. Four ASP.NET
+sites now remain visible with unknown context. Construction/framework and independent
+qualification remain separate; no database, execution or external authority changes.
+
 ADR 0243 / C8B extends the existing read-only C# flow to hash/RNG source inventory:
 bounded ownership/receiver checks → key-free factory/generation/candidate facts →
 deterministic review or known-weak-selection verdict → metadata-only-compatible

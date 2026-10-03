@@ -1,5 +1,13 @@
 # PQCScan operator guide
 
+**Current C8C1 interpretation:** C# v5/rules 1.12.0/matrix 1.17.0/classical 1.10.0
+add direct framework/ASP.NET PBKDF2 inventory. No database migration, .NET SDK,
+cloud access or target build is required. Scan the synthetic
+`testdata/repositories/dotnet-pbkdf2` fixture or run `make test-scanner-quality`.
+The fixture expects seven findings, with classical four RED/two YELLOW/one GRAY.
+Unknowns are not safe; a count meeting the enforced floor still needs organization
+calibration. Historical reports/profiles remain immutable. [Limits](../adr/0244-csharp-direct-pbkdf2-inventory.md).
+
 **C8B interpretation:** C# v4/rules 1.11.0/matrix 1.16.0/classical 1.9.0 add hash
 factories/RNG API inventory. Source 0.100.0/schema 1.5 and database state are
 unchanged; no .NET SDK, target build or cloud service is needed. SHA-1 factory

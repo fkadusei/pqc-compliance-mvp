@@ -1,5 +1,51 @@
 # Validation Record
 
+## PQC-052C8C1 direct .NET PBKDF2 — 2026-10-03
+
+Change class: bounded detector/collector/profile interpretation and compatible
+per-call evidence projection. No dependency, schema, database, identity, network,
+remediation or deployment-authority change. C# v5/rules 1.12.0/matrix 1.17.0/
+classical 1.10.0; source 0.100.0/report 1.5.0 remain compatible.
+
+Passed locally: `make test-scanner-quality` in native and non-cgo modes;
+eight-project campaign reports/conservation in both modes; affected detector,
+repository, classical, rules, engine, report, application, supportmatrix,
+policy/result/dashboard/evidence suites; detector/quality/classical race tests;
+worker/execution compatibility (approved temporary loopback after sandbox denial);
+affected-package vet; governance/crypto-agility, whitespace, scanner build and
+generated capability-reference checks. Windows AMD64/ARM64 cross-builds passed
+(compile-only, not native Windows runtime qualification). No upstream target
+code was restored, compiled or executed by scanner/campaign tests.
+
+Final bounded inventory fuzz: 51,250 executions/10 seconds; private-key exclusion
+fuzz: 197,761 executions/10 seconds. Safe overload/named/multiline/alias/root/type/
+value shadow, unsupported-arity candidate, selector spoof, unknown/invalid count,
+same-line distinct/identical calls, nested parameter isolation, metadata-only
+decisions and JSON/HTML private-argument canaries are tested.
+
+All nine unchanged Otp.NET sites remain. Four ASP.NET PasswordHasher.cs source
+calls (123/146/240/279) now appear with unknown constant/wrapper parameters;
+that selection grows 12→16 findings in both modes. Other campaign counts and
+prior guarded tuples remain unchanged. This is source discovery, not an approved
+accuracy rate or independent ecosystem qualification.
+
+Manual CLI scan of `testdata/repositories/dotnet-pbkdf2` creates seven findings:
+classical 4 RED/2 YELLOW/1 GRAY, overall RED and PQC GRAY. JSON/HTML output stays
+local under `pqcscan-output/dotnet-c8c1-final-20261003`. No passwords, salt values,
+output lengths or actual key/entropy strength are retained. Counts meeting the
+1,000-iteration floor still require organization-calibrated review.
+
+Local environment: sandbox Go module-cache metadata writes were denied; approved
+normal-cache rebuilds passed. No database/cloud/listener/browser tests are selected
+locally because those contracts and rendering implementation are unchanged;
+current broad remote CI remains required. Publication is gated on exact outgoing
+diff/private-artifact review; marker checks are best-effort, not a security proof.
+The exact outgoing changes cover 44 files, with no added credential/private-key
+markers or protected runtime/report/CHAT paths. A full-file marker review flagged
+an existing governance test guard, not an added key or secret body.
+C8C2 construction semantics, C8C3 static MAC/SHA-3, C8C4 framework/context,
+independent review and production qualification remain open.
+
 ## PQC-052C8B hash/RNG inventory — 2026-10-03
 
 Local validation hygiene: a preserved partial Go admission cache beneath ignored

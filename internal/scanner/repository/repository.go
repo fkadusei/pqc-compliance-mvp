@@ -335,6 +335,10 @@ func deduplicateFindings(findings []model.Finding) []model.Finding {
 
 	var out []model.Finding
 	for _, finding := range findings {
+		if finding.RuleID == "csharp-pbkdf2" {
+			out = append(out, finding) // Ordinal-bearing per-call identity; never line-merge parameters.
+			continue
+		}
 		merged := false
 		for i := len(out) - 1; i >= 0; i-- {
 			candidate := &out[i]
@@ -500,10 +504,13 @@ func (s Scanner) scanLines(ctx context.Context, root, path string, lines []strin
 			matchText += " " + strings.Join(analyzed.Facts, " ")
 		}
 		for _, rule := range s.DB.Rules {
-			if (rule.ID == "csharp-hash-factory" || rule.ID == "csharp-crypto-rng") && (ext != ".cs" || analyzed.Detector != "csharp-tree-sitter-v4" && analyzed.Detector != "csharp-lexical-v4") {
+			if rule.ID == "csharp-pbkdf2" && (ext != ".cs" || analyzed.Detector != "csharp-tree-sitter-v5" && analyzed.Detector != "csharp-lexical-v5") {
 				continue
 			}
-			if rule.ID == "csharp-unresolved-hmac-call" && (ext != ".cs" || analyzed.Detector != "csharp-tree-sitter-v4" && analyzed.Detector != "csharp-lexical-v4") {
+			if (rule.ID == "csharp-hash-factory" || rule.ID == "csharp-crypto-rng") && (ext != ".cs" || analyzed.Detector != "csharp-tree-sitter-v5" && analyzed.Detector != "csharp-lexical-v5") {
+				continue
+			}
+			if rule.ID == "csharp-unresolved-hmac-call" && (ext != ".cs" || analyzed.Detector != "csharp-tree-sitter-v5" && analyzed.Detector != "csharp-lexical-v5") {
 				continue
 			}
 			if (rule.ID == "java-mac-factory" || rule.ID == "java-key-generator-factory") &&
@@ -528,10 +535,29 @@ func (s Scanner) scanLines(ctx context.Context, root, path string, lines []strin
 				continue
 			}
 			if rule.ID == "hmac" && (strings.Contains(ruleText, "parameter-provenance=bounded-csharp-hmac-receiver-v1") || strings.Contains(ruleText, "parameter-provenance=bounded-csharp-hmac-v1")) &&
-				(ext != ".cs" || analyzed.Detector != "csharp-tree-sitter-v4" && analyzed.Detector != "csharp-lexical-v4") {
+				(ext != ".cs" || analyzed.Detector != "csharp-tree-sitter-v5" && analyzed.Detector != "csharp-lexical-v5") {
 				continue // This normalized receiver call requires exact C8A admission.
 			}
 			rel, _ := filepath.Rel(root, path)
+			if rule.ID == "csharp-pbkdf2" {
+				for ordinal, fact := range ruleLine.Facts {
+					_, _, invalid, valid := cryptodb.CSharpPBKDF2Parameters([]string{fact})
+					if !valid {
+						continue
+					}
+					algorithm := "PBKDF2"
+					if invalid {
+						algorithm = "PBKDF2 (invalid iteration literal)"
+					}
+					use, confidence := rule.Use, "MEDIUM"
+					if strings.Contains(fact, "; role=unresolved-call;") {
+						use, confidence = "unresolved-operation-observation", "LOW"
+					}
+					sum := sha256.Sum256([]byte(fmt.Sprintf("%s:%d:%s:%d", rel, line, rule.ID, ordinal)))
+					findings = append(findings, model.Finding{ID: fmt.Sprintf("%x", sum[:8]), RuleID: rule.ID, RuleVersion: s.DB.Version, Scanner: s.Name(), Category: rule.Category, Algorithm: algorithm, Use: use, QuantumRisk: rule.QuantumRisk, Status: rule.Status, Confidence: confidence, Detector: ruleLine.Detector, EvidenceKind: "code", SemanticFacts: []string{fact}, Location: model.Location{File: filepath.ToSlash(rel), Line: line}, Evidence: fact, Remediation: remediation(rule)})
+				}
+				continue
+			}
 			algorithm := rule.Algorithm
 			use := rule.Use
 			if rule.ID == "csharp-hash-factory" {
@@ -606,7 +632,7 @@ func remediation(r cryptodb.Rule) string {
 		return "Identify the operation context and migrate new cryptographic protection away from SHA-1; isolate any explicitly allowed legacy verification."
 	case "aes-cbc":
 		return "Verify an approved integrity construction, unpredictable IV generation, and key handling; prefer an approved authenticated-encryption mode where possible."
-	case "pbkdf2":
+	case "pbkdf2", "csharp-pbkdf2":
 		return "Record the password purpose, salt source, PRF, and iteration count; enforce an organization-calibrated work factor and migrate weak configurations."
 	case "insecure-rng":
 		return "Replace the general-purpose PRNG with the platform cryptographic random generator and rotate any affected keys, tokens, nonces, or salts."

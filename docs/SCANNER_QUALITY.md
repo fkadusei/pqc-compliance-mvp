@@ -1,6 +1,22 @@
 # Scanner quality measurements
 
-## C# hash/RNG checkpoint: PQC-052C8B
+## Direct .NET PBKDF2 checkpoint: PQC-052C8C1
+
+Both modes add four previously missed ASP.NET calls at PasswordHasher.cs
+123/146/240/279. Constants/wrappers/fields remain unresolved, so count/digest stay
+unknown and policy GRAY. The selection grows twelve→sixteen findings; all nine
+Otp.NET sites and prior guarded tuples remain. This is discovery evidence, not
+precision/recall or independent qualification.
+
+Separate synthetic expectations cover literal floor failures, review/unknowns,
+both framework overload layouts, all-named arguments, aliases/qualified names,
+shadow/ambiguous/inert input, multiple identical/distinct calls on one line,
+nested argument isolation and JSON/HTML/metadata-only conservation. The manual
+fixture `testdata/repositories/dotnet-pbkdf2` expects seven findings: classical
+four RED, two YELLOW and one GRAY. Output lengths never imply actual strength.
+See [ADR 0244](adr/0244-csharp-direct-pbkdf2-inventory.md).
+
+## Previous C# hash/RNG checkpoint: PQC-052C8B
 
 Both modes now represent all nine unchanged authored Otp.NET API sites: three
 HMAC constructors, one HMAC computation, three SHA factories, RNG construction

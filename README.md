@@ -1,5 +1,11 @@
 # PQC Compliance MVP
 
+**Latest scanner slice: PQC-052C8C1.** Direct framework/ASP.NET PBKDF2 calls now
+appear with safe literal iteration/digest details, separate same-line findings
+and unknowns where proof is missing. Passwords, salts and output bytes stay out.
+Try `make test-scanner-quality` or scan `testdata/repositories/dotnet-pbkdf2`.
+See [decision and limits](docs/adr/0244-csharp-direct-pbkdf2-inventory.md).
+
 The C8B .NET scanner now inventories hash factories and cryptographic RNG
 construction/generation. Both modes represent all nine unchanged Otp.NET API
 sites, without key/entropy/runtime claims. New SHA-1 factory risk is visible;
