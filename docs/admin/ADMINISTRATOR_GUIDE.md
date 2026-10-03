@@ -1,5 +1,13 @@
 # PQCScan administrator guide
 
+**C#/.NET measurement (ADR 0240):** the pinned historical Otp.NET specimen exposes
+three HMAC constructors, but six other authored direct API observations are
+missing. Constructor output also overstates operation certainty. GRAY readiness
+and unknown key size/strength are not approval or evidence that no other crypto
+exists; SHA-1 MAC receives classical YELLOW review. No signing file or actual key
+is collected. This is source-only evidence, not a dependency recommendation or
+current .NET qualification. See [report/check guidance](../SCANNER_QUALITY.md).
+
 **Java configuration interpretation (ADR 0239):** selected constants/helpers can
 now reveal a configured algorithm and requested key size. A key-factory label and
 “Requested key size (configuration only)” do not prove generation, entropy,

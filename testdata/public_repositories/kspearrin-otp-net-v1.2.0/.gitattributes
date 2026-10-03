@@ -1,0 +1,2 @@
+# Preserve exact upstream bytes/line endings; only this licensed fixture is exempt.
+repo/** -text -whitespace

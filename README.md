@@ -1,5 +1,11 @@
 # PQC Compliance MVP
 
+The C#/.NET quality suite now includes a complete unchanged Otp.NET specimen with
+separately authored expectations. Both modes observe three HMAC constructors but
+leave six direct API observations missing and constructor context overstated.
+This measures gaps; it does not qualify the ecosystem or recommend that library.
+Run `make test-scanner-quality`; see [report guidance and limitations](docs/SCANNER_QUALITY.md).
+
 Java scans now trace selected immutable constants/pure local helpers and explicit
 KeyGenerator size requests. Requests are labelled configuration only, never
 generated-key strength; uncertain values stay unknown and obsolete configured

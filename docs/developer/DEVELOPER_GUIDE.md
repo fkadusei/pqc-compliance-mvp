@@ -1,5 +1,15 @@
 # PQCScan developer guide
 
+**C# whole-repository oracle (ADR 0240):** the fixed Otp.NET snapshot and strict
+`dotnet_otp_desired.json` were pinned before scanning. Keep nine direct APIs,
+wrapper/byte-request/negative roles and licensing separate from the observed
+three-constructor checkpoint; never regenerate expectations from output.
+`public_repository_dotnet_test.go` retains six missing API observations and
+incorrect HIGH operation as defects, with safe parameters/coverage/repeatability
+and JSON/HTML checks. No .NET SDK/restore/build/reference traversal is needed.
+Run `make test-scanner-quality`; C8A/C8B must change interpretation only with
+reviewed versions and native/fallback adversarial evidence. See [ADR 0240](../adr/0240-dotnet-whole-repository-evidence.md).
+
 **Bounded Java configuration (ADR 0239):** `java_configuration.go` is a data-only
 ASCII token/scope reader shared by both parser modes, not a compiler. It resolves
 selected typed final values/pure private static returns and one safe same-method
