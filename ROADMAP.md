@@ -1,5 +1,12 @@
 # Roadmap
 
+**Latest: PQC-052C8B.** The unchanged nine-site .NET oracle now matches in both
+modes through hash/RNG inventory, without runtime/entropy/key-strength claims.
+Prior broad observations remain; reserved ASP.NET gains six RNG observations.
+Next C8C broadens .NET factory/static-operation and framework/parameter evidence,
+then C9A–E and B2G6 address other language gaps and independent/negative breadth.
+See [ADR 0243](docs/adr/0243-csharp-hash-rng-inventory.md).
+
 **Latest scanner repair (PQC-052C8A):** HMAC construction is no longer a claimed
 computation; a missing typed-local ComputeHash is now inventoried, and unresolved
 receivers remain LOW/UNKNOWN candidates. Unchanged Otp.NET has four of nine

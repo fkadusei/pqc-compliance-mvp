@@ -1,5 +1,12 @@
 # PQCScan operator guide
 
+**C8B interpretation:** C# v4/rules 1.11.0/matrix 1.16.0/classical 1.9.0 add hash
+factories/RNG API inventory. Source 0.100.0/schema 1.5 and database state are
+unchanged; no .NET SDK, target build or cloud service is needed. SHA-1 factory
+risk newly appears as RED; this is source selection, not runtime/purpose proof.
+Existing profile/rules pins need deliberate compatibility registration for new
+jobs, never history rewriting or automatic substitution. [Evidence](../SCANNER_QUALITY.md).
+
 **C8A interpretation update:** C# v3/rules 1.10.0/matrix 1.15.0/classical 1.8.0
 separate HMAC factory, source computation and unresolved receiver. Historical
 reports remain unchanged; new scans may change classification/IDs. Jobs/profiles

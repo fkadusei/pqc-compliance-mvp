@@ -1,5 +1,12 @@
 # Understanding the corrected assessment
 
+**Hash/RNG inventory:** declared hash factories do not prove active hashing.
+Cryptographic RNG construction is not generation; a generation API call is not
+measured entropy or safe key usage. Those fields stay unknown. MD5/SHA-1 factory
+selections remain visible security-use failures even without runtime proof;
+modern selections remain review-only, not GREEN approval. The unchanged .NET
+sample now has all nine authored API sites represented. [Limits](SCANNER_QUALITY.md).
+
 **HMAC reporting now distinguishes three cases:** a construction/factory has
 UNKNOWN/LOW operation; a selected typed-local ComputeHash has a source
 message-authentication operation but unknown digest/key/tag/strength; an

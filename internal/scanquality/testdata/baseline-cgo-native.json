@@ -1,7 +1,7 @@
 {
   "corpus_version": "1.3.0",
-  "matrix_version": "1.15.0",
-  "ruleset_version": "1.10.0",
+  "matrix_version": "1.16.0",
+  "ruleset_version": "1.11.0",
   "parser_build_mode": "cgo-native",
   "profiles": [
     {
@@ -388,7 +388,7 @@
         {
           "rule_id": "aes-gcm",
           "line": 2,
-          "detector": "csharp-tree-sitter-v3"
+          "detector": "csharp-tree-sitter-v4"
         }
       ],
       "parameter_mismatches": []
@@ -932,7 +932,7 @@
         {
           "rule_id": "rsa",
           "line": 2,
-          "detector": "csharp-tree-sitter-v3"
+          "detector": "csharp-tree-sitter-v4"
         }
       ],
       "parameter_mismatches": []

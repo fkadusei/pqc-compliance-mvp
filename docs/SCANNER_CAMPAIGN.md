@@ -2,6 +2,14 @@
 
 Slice: **PQC-052B2G5** · [ADR 0241](adr/0241-broad-public-scanner-campaign.md)
 
+**C8B follow-up:** hash/RNG inventory now matches all nine separate unchanged
+Otp.NET sites in both modes. ASP.NET reserved-source findings grow six→twelve;
+its RandomNumberGenerator.Fill probe is now represented while direct framework
+PBKDF2 remains open. Other broad counts and prior tuple conservation are unchanged.
+These are source observations, not implemented entropy or full .NET precision/
+recall. Original B2G5 table/counts below remain historical; regenerate reports
+for C# v4/rules 1.11.0/matrix 1.16.0/classical 1.9.0. C8C/C9/B2G6 remain open.
+
 **C8A follow-up:** HMAC interpretation is now versioned v3/rules 1.10.0/matrix
 1.15.0/classical 1.8.0. Both modes preserve all prior tuples from the first wave
 (39 native / 68 fallback), with explicit LOW/UNKNOWN replacements permitted for

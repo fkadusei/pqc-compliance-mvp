@@ -500,7 +500,10 @@ func (s Scanner) scanLines(ctx context.Context, root, path string, lines []strin
 			matchText += " " + strings.Join(analyzed.Facts, " ")
 		}
 		for _, rule := range s.DB.Rules {
-			if rule.ID == "csharp-unresolved-hmac-call" && (ext != ".cs" || analyzed.Detector != "csharp-tree-sitter-v3" && analyzed.Detector != "csharp-lexical-v3") {
+			if (rule.ID == "csharp-hash-factory" || rule.ID == "csharp-crypto-rng") && (ext != ".cs" || analyzed.Detector != "csharp-tree-sitter-v4" && analyzed.Detector != "csharp-lexical-v4") {
+				continue
+			}
+			if rule.ID == "csharp-unresolved-hmac-call" && (ext != ".cs" || analyzed.Detector != "csharp-tree-sitter-v4" && analyzed.Detector != "csharp-lexical-v4") {
 				continue
 			}
 			if (rule.ID == "java-mac-factory" || rule.ID == "java-key-generator-factory") &&
@@ -525,12 +528,35 @@ func (s Scanner) scanLines(ctx context.Context, root, path string, lines []strin
 				continue
 			}
 			if rule.ID == "hmac" && (strings.Contains(ruleText, "parameter-provenance=bounded-csharp-hmac-receiver-v1") || strings.Contains(ruleText, "parameter-provenance=bounded-csharp-hmac-v1")) &&
-				(ext != ".cs" || analyzed.Detector != "csharp-tree-sitter-v3" && analyzed.Detector != "csharp-lexical-v3") {
+				(ext != ".cs" || analyzed.Detector != "csharp-tree-sitter-v4" && analyzed.Detector != "csharp-lexical-v4") {
 				continue // This normalized receiver call requires exact C8A admission.
 			}
 			rel, _ := filepath.Rel(root, path)
 			algorithm := rule.Algorithm
 			use := rule.Use
+			if rule.ID == "csharp-hash-factory" {
+				if digest := cryptodb.CSharpHashFactoryDigest(ruleLine.Facts); digest != "" {
+					algorithm = digest + " (hash factory)"
+				}
+				if len(ruleLine.Facts) > 1 {
+					for _, fact := range ruleLine.Facts {
+						digest := cryptodb.CSharpHashFactoryDigest([]string{fact})
+						if digest == "MD5" || digest == "SHA-1" {
+							algorithm = "Co-located weak hash factory selections"
+							break
+						}
+					}
+				}
+			}
+			if rule.ID == "csharp-crypto-rng" {
+				if strings.Contains(ruleText, "factory-observation") {
+					use = "factory-observation"
+				}
+				if strings.Contains(ruleText, "receiver-unresolved") {
+					use = "unresolved-operation-observation"
+					ruleLine.Confidence = "LOW"
+				}
+			}
 			if rule.ID == "hmac" && (ext == ".java" || ext == ".cs") && strings.Contains(ruleLine.Searchable, "; factory-observation") {
 				use = "factory-observation"
 			}

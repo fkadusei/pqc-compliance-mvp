@@ -137,58 +137,72 @@ func TestPinnedWholeDotNetOTPRepository(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Observed checkpoints are not the desired API denominator or approval.
-	if len(r.Findings) != 4 || len(r.CBOM) != 1 || r.CBOM[0].Type != "source-file" || r.CBOM[0].Path != "src/Otp.NET/InMemoryKey.cs" || !reflect.DeepEqual(r.CBOM[0].Algorithms, []string{"HMAC"}) {
-		t.Fatalf("observed .NET inventory changed: findings=%d CBOM=%v; review source/oracle before re-baselining", len(r.Findings), r.CBOM)
+	if len(r.Findings) != 9 || len(r.CBOM) != 2 || r.CBOM[0].Path != "src/Otp.NET/InMemoryKey.cs" || !reflect.DeepEqual(r.CBOM[0].Algorithms, []string{"HMAC"}) || r.CBOM[1].Path != "src/Otp.NET/KeyGeneration.cs" {
+		t.Fatalf("nine-site inventory differs: findings=%d", len(r.Findings))
 	}
-	seen := map[int]bool{}
-	mode := "csharp-tree-sitter-v3"
-	confidence := "HIGH"
+	mode, confidence := "csharp-tree-sitter-v4", "HIGH"
 	if parserBuildMode == "non-cgo-fallback" {
-		mode = "csharp-lexical-v3"
-		confidence = "MEDIUM"
+		mode, confidence = "csharp-lexical-v4", "MEDIUM"
 	}
+	seen := map[string]bool{}
 	for _, f := range r.Findings {
-		var digest string
-		for _, site := range want.Sites {
-			if site.Role == "library-factory" || site.Role == "library-default-factory" {
-				if site.File == f.Location.File && site.Line == f.Location.Line && site.Family == "MAC" {
-					digest = site.Digest
-				}
+		index := -1
+		for i, site := range want.Sites {
+			if site.File == f.Location.File && site.Line == f.Location.Line {
+				index = i
+				break
 			}
 		}
-		operation, opConfidence, use, observedConfidence := model.OperationUnknown, "LOW", "factory-observation", confidence
-		if f.Location.Line == 107 {
-			operation, opConfidence, use, observedConfidence = model.OperationMessageAuthentication, "HIGH", "message-authentication", "MEDIUM"
-		} else if digest == "" {
-			t.Fatal("unexpected construction location")
+		if index < 0 {
+			t.Fatal("observation outside authored oracle")
 		}
-		if seen[f.Location.Line] || f.RuleID != "hmac" || f.Detector != mode || f.Confidence != observedConfidence || f.Use != use || f.Status != model.Gray || f.Parameters == nil || f.Parameters.Digest != digest || f.Parameters.KeySizeBits != 0 || f.Parameters.EstimatedSecurityStrengthBits != 0 || f.Parameters.AuthenticationTagBits != 0 || f.Parameters.Operation != operation || f.Parameters.OperationConfidence != opConfidence {
-			t.Fatalf("unreviewed .NET factory/parameter checkpoint: %+v", f)
+		site := want.Sites[index]
+		key := site.File + ":" + site.API
+		if seen[key] {
+			t.Fatal("duplicate site")
 		}
-		seen[f.Location.Line] = true
-		status := model.Gray
-		if digest == "SHA-1" {
-			status = model.Yellow
+		seen[key] = true
+		rule, operation, opConfidence, use, observedConfidence, status, compliance := "hmac", model.OperationUnknown, "LOW", "factory-observation", confidence, model.Gray, model.ComplianceReviewRequired
+		switch site.Family {
+		case "hash":
+			rule = "csharp-hash-factory"
+			if site.Digest == "SHA-1" {
+				status, compliance = model.Red, model.ComplianceDisallowed
+			}
+		case "cryptographic-rng":
+			rule = "csharp-crypto-rng"
+			if site.Role == "library-buffer-generation" {
+				operation, opConfidence, use, observedConfidence = model.OperationRandomGeneration, "HIGH", "random-generation-observation", "MEDIUM"
+			}
+		case "MAC":
+			if site.Role == "library-operation" {
+				operation, opConfidence, use, observedConfidence = model.OperationMessageAuthentication, "HIGH", "message-authentication", "MEDIUM"
+			}
+			if site.Digest == "SHA-1" {
+				status = model.Yellow
+			}
 		}
-		if f.Classical == nil || f.Classical.Status != status || len(f.Standards) != 1 || f.Standards[0].Status != model.ComplianceReviewRequired {
-			t.Fatal("factory became security approval")
+		if f.RuleID != rule || f.Detector != mode || f.Confidence != observedConfidence || f.Use != use || f.Status != model.Gray || f.Parameters == nil || f.Parameters.Digest != site.Digest || f.Parameters.Operation != operation || f.Parameters.OperationConfidence != opConfidence || f.Parameters.KeySizeBits != 0 || f.Parameters.EstimatedSecurityStrengthBits != 0 || f.Parameters.AuthenticationTagBits != 0 {
+			t.Fatalf("site role/property mismatch: %s:%d", site.File, site.Line)
+		}
+		if f.Classical == nil || f.Classical.Status != status || len(f.Standards) != 1 || f.Standards[0].Status != compliance {
+			t.Fatal("security approval/weak-selection mismatch")
 		}
 	}
-	if r.Coverage.FilesDiscovered != 16 || r.Coverage.FilesScanned != 12 || r.Coverage.FilesSkipped != 3 || r.Coverage.FilesIgnored != 2 || r.Coverage.FilesUnsupported != 1 || r.Coverage.FilesFailed != 0 || r.Coverage.ManifestsDiscovered != 1 || r.Coverage.ManifestsAnalyzed != 1 || !reflect.DeepEqual(r.Coverage.UnsupportedExtensions, []string{".sln"}) || r.Coverage.Complete() || len(r.Errors) != 0 || r.Status != model.Gray || r.Classical.Status != model.Yellow || r.Standards.Status != model.Gray {
-		t.Fatalf("coverage/posture checkpoint changed: %+v", r.Coverage)
+	if len(seen) != len(want.Sites) {
+		t.Fatal("authored denominator omitted")
+	}
+	if r.Coverage.FilesDiscovered != 16 || r.Coverage.FilesScanned != 12 || r.Coverage.FilesSkipped != 3 || r.Coverage.FilesIgnored != 2 || r.Coverage.FilesUnsupported != 1 || r.Coverage.FilesFailed != 0 || r.Coverage.ManifestsDiscovered != 1 || r.Coverage.ManifestsAnalyzed != 1 || !reflect.DeepEqual(r.Coverage.UnsupportedExtensions, []string{".sln"}) || r.Coverage.Complete() || len(r.Errors) != 0 || r.Status != model.Gray || r.Classical.Status != model.Red || r.Standards.Status != model.Red {
+		t.Fatal("coverage/weak-policy checkpoint differs")
 	}
 	second, err := e.ScanRepository(t.Context(), req)
 	if err != nil || !reflect.DeepEqual(r.Findings, second.Findings) || !reflect.DeepEqual(r.CBOM, second.CBOM) || !reflect.DeepEqual(r.Coverage, second.Coverage) {
-		t.Fatal("snapshot result not repeatable")
+		t.Fatal("non-repeatable evidence")
 	}
 	out := t.TempDir()
 	jp, hp := filepath.Join(out, "report.json"), filepath.Join(out, "report.html")
-	if err := report.JSON(jp, r); err != nil {
-		t.Fatal(err)
-	}
-	if err := report.HTML(hp, r); err != nil {
-		t.Fatal(err)
+	if report.JSON(jp, r) != nil || report.HTML(hp, r) != nil {
+		t.Fatal("report failed")
 	}
 	for _, path := range []string{jp, hp} {
 		body, err := os.ReadFile(path)
@@ -196,10 +210,10 @@ func TestPinnedWholeDotNetOTPRepository(t *testing.T) {
 			t.Fatal(err)
 		}
 		if bytes.Contains(body, []byte("vs-signing-key.pfx")) || bytes.Contains(body, []byte("KeyData")) || bytes.Contains(body, []byte("PRIVATE KEY")) {
-			t.Fatal("signing/memory/private-source details leaked into report")
+			t.Fatal("private/signing/memory source leaked")
 		}
 	}
-	t.Logf("%s: desired direct APIs=9, observed HMAC constructors=3 (UNKNOWN/LOW operation) plus one typed computation; unrepresented hash/RNG=5; key/tag/strength, wrappers and byte requests remain unknown; PQC/standards GRAY, classical YELLOW", parserBuildMode)
+	t.Logf("%s: all nine authored source API sites represented; construction remains UNKNOWN; runtime, entropy/key strength, wrappers and byte requests unproven; PQC GRAY, classical/standards RED for SHA-1 hash selection", parserBuildMode)
 }
 
 func loadDotNetOTPDesired(t *testing.T) dotnetOTPDesired {

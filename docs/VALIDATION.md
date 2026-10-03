@@ -1,5 +1,46 @@
 # Validation Record
 
+## PQC-052C8B hash/RNG inventory — 2026-10-03
+
+Local validation hygiene: a preserved partial Go admission cache beneath ignored
+`pqcscan-output/campaign-admission-initial` was discovered by Go's recursive package
+enumeration during cross-builds. Preserve, do not delete it: rename to the dot-prefixed
+`pqcscan-output/.campaign-admission-initial`, which Go excludes. Re-enumeration has
+no output packages; rerun platform gates after that correction. The earlier
+cross-build compiled that interface-only cached target source, without execution;
+it must not be described as exclusively building project-owned packages. Offline
+scanner tests themselves never compile/execute upstream sources.
+
+Change class: detector/collector/profile interpretation and compatible safe
+projection, no schemas/dependencies/database/auth/network/deployment changes.
+C# v4/rules 1.11.0/matrix 1.16.0/classical 1.9.0; source remains 0.100.0.
+
+Unchanged Otp.NET desired/source oracle: all nine sites now represented in both
+modes, construction UNKNOWN/LOW, source generation with unknown entropy/key/tag,
+no wrapper/byte-request proof. Scope 16/12/3/1 remains incomplete/PQC GRAY;
+classical/standards RED reflects a newly visible SHA-1 factory, not runtime proof.
+Both broad modes preserve prior tuples; reserved ASP.NET grows six→twelve findings
+with RNG additions while other project counts remain unchanged. No source/build,
+key/signing reference or remote target code executes.
+
+Focused ownership/type/root/namespace alias, scope/escape/lambda/arity, hash versus
+HMAC/ordinary-Random, opaque argument, metadata-pruning and co-located weak-verdict
+checks pass locally. All nine expected locations/roles/parameters are asserted
+unconditionally, independently from observed counts.
+
+Passed gates: native/non-cgo scanner quality and eight-project conservation;
+detector/repository/engine/classical/rules/report/application/supportmatrix,
+policy/result/dashboard/evidence and worker compatibility; detector/quality/classical
+race tests, affected-package vet, governance/crypto-agility/whitespace; scanner
+build/capabilities and manual JSON/HTML; corrected Windows AMD64/ARM64 non-cgo
+cross-builds (not Windows runtime qualification). Bounded inventory fuzz passed
+39,026 executions; private-key exclusion fuzz passed 92,901. Repository allocation,
+resource and canary tests passed. Go module-cache/branch-ref writes required
+approved sandbox reruns. Remote CI remains required before merge; independent/live
+production qualification is not claimed. Unrelated login/database/browser suites are not required locally
+by this scanner-only change. Broader .NET/dataflow/runtime/customer and independent
+qualification remain open; a matched historical sample is not full coverage.
+
 ## Delivery default — 2026-10-03
 
 The user subsequently granted standing merge approval for completed slices after

@@ -1,5 +1,13 @@
 # PQCScan developer guide
 
+**C8B hash/RNG inventory:** `csharp_inventory.go` reuses bounded receiver and
+type/alias/namespace ownership checks. Fixed rules distinguish factories from
+source generation; arguments/entropy remain absent. Closed declared-digest and
+weak co-location labels must survive metadata-only policy re-evaluation. The
+unchanged nine-site oracle matches in both modes; no full-framework qualification
+follows. Run `make test-scanner-quality` and `make scanner-campaign-report`.
+See [ADR 0243 and primary API references](../adr/0243-csharp-hash-rng-inventory.md).
+
 **C# HMAC v3 (ADR 0242):** `csharp_hmac.go` projects fixed key-free factory,
 typed-local source operation and unresolved-candidate profiles through both parser
 modes. Never turn construction or declared type into actual digest/key strength.
