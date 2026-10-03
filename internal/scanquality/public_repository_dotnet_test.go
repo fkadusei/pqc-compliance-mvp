@@ -138,14 +138,14 @@ func TestPinnedWholeDotNetOTPRepository(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Observed checkpoints are not the desired API denominator or approval.
-	if len(r.Findings) != 3 || len(r.CBOM) != 1 || r.CBOM[0].Type != "source-file" || r.CBOM[0].Path != "src/Otp.NET/InMemoryKey.cs" || !reflect.DeepEqual(r.CBOM[0].Algorithms, []string{"HMAC"}) {
+	if len(r.Findings) != 4 || len(r.CBOM) != 1 || r.CBOM[0].Type != "source-file" || r.CBOM[0].Path != "src/Otp.NET/InMemoryKey.cs" || !reflect.DeepEqual(r.CBOM[0].Algorithms, []string{"HMAC"}) {
 		t.Fatalf("observed .NET inventory changed: findings=%d CBOM=%v; review source/oracle before re-baselining", len(r.Findings), r.CBOM)
 	}
 	seen := map[int]bool{}
-	mode := "csharp-tree-sitter-v2"
+	mode := "csharp-tree-sitter-v3"
 	confidence := "HIGH"
 	if parserBuildMode == "non-cgo-fallback" {
-		mode = "csharp-lexical-v2"
+		mode = "csharp-lexical-v3"
 		confidence = "MEDIUM"
 	}
 	for _, f := range r.Findings {
@@ -157,7 +157,13 @@ func TestPinnedWholeDotNetOTPRepository(t *testing.T) {
 				}
 			}
 		}
-		if digest == "" || seen[f.Location.Line] || f.RuleID != "hmac" || f.Detector != mode || f.Confidence != confidence || f.Status != model.Gray || f.Parameters == nil || f.Parameters.Digest != digest || f.Parameters.KeySizeBits != 0 || f.Parameters.EstimatedSecurityStrengthBits != 0 || f.Parameters.AuthenticationTagBits != 0 || f.Parameters.Operation != model.OperationMessageAuthentication || f.Parameters.OperationConfidence != "HIGH" {
+		operation, opConfidence, use, observedConfidence := model.OperationUnknown, "LOW", "factory-observation", confidence
+		if f.Location.Line == 107 {
+			operation, opConfidence, use, observedConfidence = model.OperationMessageAuthentication, "HIGH", "message-authentication", "MEDIUM"
+		} else if digest == "" {
+			t.Fatal("unexpected construction location")
+		}
+		if seen[f.Location.Line] || f.RuleID != "hmac" || f.Detector != mode || f.Confidence != observedConfidence || f.Use != use || f.Status != model.Gray || f.Parameters == nil || f.Parameters.Digest != digest || f.Parameters.KeySizeBits != 0 || f.Parameters.EstimatedSecurityStrengthBits != 0 || f.Parameters.AuthenticationTagBits != 0 || f.Parameters.Operation != operation || f.Parameters.OperationConfidence != opConfidence {
 			t.Fatalf("unreviewed .NET factory/parameter checkpoint: %+v", f)
 		}
 		seen[f.Location.Line] = true
@@ -193,7 +199,7 @@ func TestPinnedWholeDotNetOTPRepository(t *testing.T) {
 			t.Fatal("signing/memory/private-source details leaked into report")
 		}
 	}
-	t.Logf("%s: desired direct APIs=9, observed HMAC constructors=3, unrepresented=6; 2 wrapper links and byte-length requests untraced; constructor operation incorrectly HIGH message-authentication; PQC/standards GRAY, classical YELLOW", parserBuildMode)
+	t.Logf("%s: desired direct APIs=9, observed HMAC constructors=3 (UNKNOWN/LOW operation) plus one typed computation; unrepresented hash/RNG=5; key/tag/strength, wrappers and byte requests remain unknown; PQC/standards GRAY, classical YELLOW", parserBuildMode)
 }
 
 func loadDotNetOTPDesired(t *testing.T) dotnetOTPDesired {

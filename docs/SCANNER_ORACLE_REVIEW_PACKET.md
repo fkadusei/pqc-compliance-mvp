@@ -1,5 +1,12 @@
 # Scanner oracle review packet (unapproved)
 
+**C8A review:** unchanged Otp.NET now represents four of nine authored API sites
+(three UNKNOWN-operation factories plus one generic-digest computation). Five
+hash/RNG sites remain missing. Review LOW/UNKNOWN unresolved receiver candidates
+separately from established primitive observations. Frozen prior-campaign tuples
+are conservation evidence, not true positives; future false-positive removals need
+source-backed adjudication. No independent approval is implied by regression.
+
 **Broad wave B2G5:** [campaign evidence](SCANNER_CAMPAIGN.md) adds eight pinned
 production-source selections across all current languages (221 source files).
 Sixteen pre-scan location probes have six represented/ten unrepresented sites in

@@ -1,5 +1,22 @@
 # Scanner quality measurements
 
+## C# HMAC checkpoint: PQC-052C8A
+
+The unchanged nine-site Otp.NET oracle now matches three constructor locations
+and one typed-local computation at InMemoryKey.cs:107 in both modes. Construction
+operation is UNKNOWN/LOW, not HIGH message-authentication; the generic computation
+retains unknown digest/key/tag/strength. Five hash/RNG sites remain unrepresented.
+No source oracle was regenerated to agree with output. Existing incomplete .sln
+scope keeps PQC/standards GRAY; classical SHA-1 review remains YELLOW.
+
+Rules 1.10.0, matrix 1.15.0, classical 1.8.0 and C# wrappers v3 identify changed
+interpretation. Closed key-free HMAC facts, uncertainty candidates, weak-factory
+preservation, same-line isolation and adversarial receiver/namespace/scope/arity
+tests exercise both modes. The 39-case desired corpus is unchanged; its observed
+baselines change only version metadata and C# detector labels. Frozen 39-native/
+68-fallback broad-campaign tuples prevent silent removal (not false-positive
+approval). See [ADR 0242](adr/0242-csharp-hmac-inventory-and-operation-boundaries.md).
+
 ## Broad public discovery checkpoint: PQC-052B2G5
 
 Eight additional pinned production-source selections span all current languages:

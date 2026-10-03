@@ -1,9 +1,17 @@
 # PQC Compliance MVP
 
-The C#/.NET quality suite now includes a complete unchanged Otp.NET specimen with
-separately authored expectations. Both modes observe three HMAC constructors but
-leave six direct API observations missing and constructor context overstated.
-This measures gaps; it does not qualify the ecosystem or recommend that library.
+C# HMAC scans now distinguish object construction from selected typed-local
+computations, retain unresolved receiver candidates without claiming verified use,
+and remove key/data arguments from those findings. The unchanged Otp.NET specimen
+now represents four of nine authored sites; five hash/RNG gaps remain. Run
+`make test-scanner-quality` or `make scanner-campaign-report`. See
+[C8A evidence and limitations](docs/SCANNER_QUALITY.md).
+
+The original C#/.NET admission included a complete unchanged Otp.NET specimen
+with separately authored expectations. It initially found only three constructors
+and overstated operation context. C8A above supersedes that observed checkpoint;
+the source/oracle remain unchanged and are not ecosystem qualification or a
+recommendation to use that library.
 Run `make test-scanner-quality`; see [report guidance and limitations](docs/SCANNER_QUALITY.md).
 
 Java scans now trace selected immutable constants/pure local helpers and explicit

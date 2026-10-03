@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
-  "matrix_version": "1.14.0",
-  "ruleset_version": "1.9.0",
+  "matrix_version": "1.15.0",
+  "ruleset_version": "1.10.0",
   "scope": "Repository detection capabilities; not installed-build attestation or production ecosystem qualification.",
   "quality_status": "unmeasured",
   "global_limitations": [
@@ -441,8 +441,9 @@
         "No dependency-injection resolution, complete overload analysis or cross-file receiver typing.",
         "Same-file crypto-named type conflicts and inert strings are filtered; project-wide global usings and interpolation in lexical fallback remain unresolved. Malformed-source raw pattern fallback fails collection coverage.",
         "Lexical fallback does not reproduce native C# alias/type behavior.",
-        "The pinned Otp.NET specimen yields three HMAC constructors out of nine authored direct API observations in both modes; one HMAC computation, three hash factories and two cryptographic RNG sites are unrepresented.",
-        "Current constructor output incorrectly reports HIGH message-authentication operation rather than factory/unknown context. Requested byte-length choices and wrapper links are not key-strength proof; .sln coverage remains unsupported."
+        "The pinned Otp.NET specimen yields three HMAC constructors and one typed-local HMAC computation out of nine authored direct API observations in both modes; three hash factories and two cryptographic RNG sites remain unrepresented.",
+        "HMAC constructors/factories retain UNKNOWN/LOW operation; selected local/parameter/using receiver ComputeHash calls identify source message-authentication with unknown digest/key/tag/strength. No whole-program/runtime proof. Requested byte lengths and wrappers are not strength proof; .sln remains unsupported.",
+        "Receiver tracing uses at most 2 MiB source, 65536 tokens, 64 methods, 128 method bindings, 256 delimiter depth and 16 KiB calls. Mutation/escape/shadows, nested functions/lambdas, ambiguous scopes/arity, field/cross-file/global-using evidence and token-budget failure do not authorize a receiver operation. Existing HMAC ComputeHash candidates remain LOW/UNKNOWN when the base parser admits them but local proof is unavailable; construction/other primitives are retained. RSA/AES/KDF construction semantics remain separately scoped future work."
       ],
       "id": "csharp-dotnet",
       "language": "C#/.NET",
@@ -456,13 +457,14 @@
         "ECDiffieHellman",
         "AesGcm",
         "Rfc2898DeriveBytes",
-        "HMACSHA1/HMACSHA256/HMACSHA512 constructor patterns; generic HMAC/RNG/hash factory inventory remains incomplete"
+        "HMAC/HMACMD5/HMACSHA1/HMACSHA256/HMACSHA384/HMACSHA512 construction/factory observations; selected same-method ComputeHash; admitted static HashData/TryHashData"
       ],
-      "parser": "csharp-tree-sitter-v2 with cgo",
-      "fallback": "csharp-lexical-v2; pattern-fallback on sanitization failure",
+      "parser": "csharp-tree-sitter-v3 with cgo and bounded HMAC receiver layer",
+      "fallback": "csharp-lexical-v3 with the same bounded HMAC layer; no whole-ecosystem equivalence",
       "source_files": [
         "internal/detector/cstyle_treesitter.go",
         "internal/detector/cstyle.go",
+        "internal/detector/csharp_hmac.go",
         "internal/cryptodb/rules.json"
       ],
       "test_evidence": [
@@ -477,6 +479,14 @@
         {
           "path": "internal/scanquality/public_repository_dotnet_test.go",
           "symbol": "TestPinnedWholeDotNetOTPRepository"
+        },
+        {
+          "path": "internal/detector/csharp_hmac_test.go",
+          "symbol": "TestCSharpHMACReceiverConflictsClose"
+        },
+        {
+          "path": "internal/scanquality/csharp_hmac_inventory_test.go",
+          "symbol": "TestCSharpHMACInventoryPolicyAndReports"
         }
       ]
     },

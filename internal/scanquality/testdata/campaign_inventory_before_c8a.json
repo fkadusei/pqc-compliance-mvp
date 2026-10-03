@@ -1,0 +1,577 @@
+{
+  "schema_version": "1.0.0",
+  "ruleset_version": "1.9.0",
+  "meaning": "Pre-C8A observation conservation, not desired correctness or acceptance; reviewed false-positive removals require an explicit source-backed replacement decision.",
+  "modes": {
+    "cgo-native": {
+      "itsdangerous": [
+        {
+          "rule_id": "sha1",
+          "file": "src/itsdangerous/signer.py",
+          "line": 45
+        },
+        {
+          "rule_id": "hmac",
+          "file": "src/itsdangerous/signer.py",
+          "line": 63
+        },
+        {
+          "rule_id": "hmac",
+          "file": "src/itsdangerous/signer.py",
+          "line": 207
+        }
+      ],
+      "jwt-go": [
+        {
+          "rule_id": "hmac",
+          "file": "hmac.go",
+          "line": 73
+        },
+        {
+          "rule_id": "hmac",
+          "file": "hmac.go",
+          "line": 97
+        }
+      ],
+      "spring-crypto": [
+        {
+          "rule_id": "rsa",
+          "file": "crypto/src/main/java/org/springframework/security/crypto/encrypt/RsaKeyHelper.java",
+          "line": 156
+        }
+      ],
+      "jsonwebtoken": [],
+      "jose": [
+        {
+          "rule_id": "ml-dsa",
+          "file": "src/lib/jws_algorithms.ts",
+          "line": 90
+        },
+        {
+          "rule_id": "ml-dsa",
+          "file": "src/lib/jws_algorithms.ts",
+          "line": 91
+        },
+        {
+          "rule_id": "ml-dsa",
+          "file": "src/lib/jws_algorithms.ts",
+          "line": 92
+        }
+      ],
+      "curl-crypto": [
+        {
+          "rule_id": "md5",
+          "file": "lib/md5.c",
+          "line": 87
+        },
+        {
+          "rule_id": "rsa",
+          "file": "lib/vtls/openssl.c",
+          "line": 488
+        },
+        {
+          "rule_id": "dsa",
+          "file": "lib/vtls/openssl.c",
+          "line": 493
+        },
+        {
+          "rule_id": "diffie-hellman",
+          "file": "lib/vtls/openssl.c",
+          "line": 498
+        },
+        {
+          "rule_id": "rsa",
+          "file": "lib/vtls/openssl.c",
+          "line": 1565
+        },
+        {
+          "rule_id": "sha1",
+          "file": "lib/vtls/openssl.c",
+          "line": 2301
+        }
+      ],
+      "poco-crypto": [
+        {
+          "rule_id": "md5",
+          "file": "Crypto/src/CipherKeyImpl.cpp",
+          "line": 195
+        },
+        {
+          "rule_id": "md5",
+          "file": "Crypto/src/CipherKeyImpl.cpp",
+          "line": 197
+        },
+        {
+          "rule_id": "ecc",
+          "file": "Crypto/src/ECKeyImpl.cpp",
+          "line": 83
+        },
+        {
+          "rule_id": "rsa",
+          "file": "Crypto/src/EVPPKey.cpp",
+          "line": 144
+        },
+        {
+          "rule_id": "rsa",
+          "file": "Crypto/src/EVPPKey.cpp",
+          "line": 213
+        },
+        {
+          "rule_id": "aes-cbc",
+          "file": "Crypto/src/EVPPKey.cpp",
+          "line": 424
+        },
+        {
+          "rule_id": "aes-cbc",
+          "file": "Crypto/src/EVPPKey.cpp",
+          "line": 494
+        },
+        {
+          "rule_id": "ecc",
+          "file": "Crypto/src/EVPPKey.cpp",
+          "line": 599
+        },
+        {
+          "rule_id": "rsa",
+          "file": "Crypto/src/RSACipherImpl.cpp",
+          "line": 104
+        },
+        {
+          "rule_id": "rsa",
+          "file": "Crypto/src/RSACipherImpl.cpp",
+          "line": 260
+        },
+        {
+          "rule_id": "rsa",
+          "file": "Crypto/src/RSADigestEngine.cpp",
+          "line": 80
+        },
+        {
+          "rule_id": "rsa",
+          "file": "Crypto/src/RSADigestEngine.cpp",
+          "line": 135
+        },
+        {
+          "rule_id": "rsa",
+          "file": "Crypto/src/RSAKeyImpl.cpp",
+          "line": 76
+        },
+        {
+          "rule_id": "rsa",
+          "file": "Crypto/src/RSAKeyImpl.cpp",
+          "line": 84
+        },
+        {
+          "rule_id": "rsa",
+          "file": "Crypto/src/RSAKeyImpl.cpp",
+          "line": 203
+        },
+        {
+          "rule_id": "rsa",
+          "file": "Crypto/src/RSAKeyImpl.cpp",
+          "line": 319
+        },
+        {
+          "rule_id": "aes-cbc",
+          "file": "Crypto/src/RSAKeyImpl.cpp",
+          "line": 579
+        },
+        {
+          "rule_id": "aes-cbc",
+          "file": "Crypto/src/RSAKeyImpl.cpp",
+          "line": 638
+        }
+      ],
+      "aspnet-identity": [
+        {
+          "rule_id": "hmac",
+          "file": "src/Identity/Extensions.Core/src/AuthenticatorTokenProvider.cs",
+          "line": 62
+        },
+        {
+          "rule_id": "hmac",
+          "file": "src/Identity/Extensions.Core/src/Rfc6238AuthenticationService.cs",
+          "line": 52
+        },
+        {
+          "rule_id": "hmac",
+          "file": "src/Identity/Extensions.Core/src/Rfc6238AuthenticationService.cs",
+          "line": 59
+        },
+        {
+          "rule_id": "hmac",
+          "file": "src/Identity/Extensions.Core/src/Rfc6238AuthenticationService.cs",
+          "line": 63
+        },
+        {
+          "rule_id": "hmac",
+          "file": "src/Identity/Extensions.Core/src/Rfc6238AuthenticationService.cs",
+          "line": 108
+        },
+        {
+          "rule_id": "hmac",
+          "file": "src/Identity/Extensions.Core/src/Rfc6238AuthenticationService.cs",
+          "line": 123
+        }
+      ]
+    },
+    "non-cgo-fallback": {
+      "itsdangerous": [
+        {
+          "rule_id": "sha1",
+          "file": "src/itsdangerous/signer.py",
+          "line": 45
+        },
+        {
+          "rule_id": "hmac",
+          "file": "src/itsdangerous/signer.py",
+          "line": 63
+        },
+        {
+          "rule_id": "hmac",
+          "file": "src/itsdangerous/signer.py",
+          "line": 207
+        }
+      ],
+      "jwt-go": [
+        {
+          "rule_id": "hmac",
+          "file": "hmac.go",
+          "line": 73
+        },
+        {
+          "rule_id": "hmac",
+          "file": "hmac.go",
+          "line": 97
+        }
+      ],
+      "spring-crypto": [
+        {
+          "rule_id": "rsa",
+          "file": "crypto/src/main/java/org/springframework/security/crypto/encrypt/RsaKeyHelper.java",
+          "line": 156
+        }
+      ],
+      "jsonwebtoken": [
+        {
+          "rule_id": "rsa",
+          "file": "lib/validateAsymmetricKey.js",
+          "line": 6
+        },
+        {
+          "rule_id": "ecc",
+          "file": "lib/validateAsymmetricKey.js",
+          "line": 11
+        },
+        {
+          "rule_id": "rsa",
+          "file": "sign.js",
+          "line": 14
+        },
+        {
+          "rule_id": "rsa",
+          "file": "verify.js",
+          "line": 11
+        },
+        {
+          "rule_id": "rsa",
+          "file": "verify.js",
+          "line": 13
+        }
+      ],
+      "jose": [
+        {
+          "rule_id": "hmac",
+          "file": "src/lib/jws_algorithms.ts",
+          "line": 20
+        },
+        {
+          "rule_id": "ml-dsa",
+          "file": "src/lib/jws_algorithms.ts",
+          "line": 64
+        },
+        {
+          "rule_id": "ml-dsa",
+          "file": "src/lib/jws_algorithms.ts",
+          "line": 65
+        },
+        {
+          "rule_id": "ml-dsa",
+          "file": "src/lib/jws_algorithms.ts",
+          "line": 75
+        },
+        {
+          "rule_id": "hmac",
+          "file": "src/lib/jws_algorithms.ts",
+          "line": 75
+        },
+        {
+          "rule_id": "rsa",
+          "file": "src/lib/jws_algorithms.ts",
+          "line": 75
+        },
+        {
+          "rule_id": "hmac",
+          "file": "src/lib/jws_algorithms.ts",
+          "line": 76
+        },
+        {
+          "rule_id": "hmac",
+          "file": "src/lib/jws_algorithms.ts",
+          "line": 77
+        },
+        {
+          "rule_id": "hmac",
+          "file": "src/lib/jws_algorithms.ts",
+          "line": 78
+        },
+        {
+          "rule_id": "rsa",
+          "file": "src/lib/jws_algorithms.ts",
+          "line": 79
+        },
+        {
+          "rule_id": "ml-dsa",
+          "file": "src/lib/jws_algorithms.ts",
+          "line": 90
+        },
+        {
+          "rule_id": "ml-dsa",
+          "file": "src/lib/jws_algorithms.ts",
+          "line": 91
+        },
+        {
+          "rule_id": "ml-dsa",
+          "file": "src/lib/jws_algorithms.ts",
+          "line": 92
+        },
+        {
+          "rule_id": "ecc",
+          "file": "src/lib/key.ts",
+          "line": 140
+        }
+      ],
+      "curl-crypto": [
+        {
+          "rule_id": "md5",
+          "file": "lib/md5.c",
+          "line": 87
+        },
+        {
+          "rule_id": "rsa",
+          "file": "lib/vtls/openssl.c",
+          "line": 488
+        },
+        {
+          "rule_id": "dsa",
+          "file": "lib/vtls/openssl.c",
+          "line": 493
+        },
+        {
+          "rule_id": "diffie-hellman",
+          "file": "lib/vtls/openssl.c",
+          "line": 498
+        },
+        {
+          "rule_id": "rsa",
+          "file": "lib/vtls/openssl.c",
+          "line": 1565
+        },
+        {
+          "rule_id": "sha1",
+          "file": "lib/vtls/openssl.c",
+          "line": 2301
+        }
+      ],
+      "poco-crypto": [
+        {
+          "rule_id": "md5",
+          "file": "Crypto/src/CipherKeyImpl.cpp",
+          "line": 195
+        },
+        {
+          "rule_id": "md5",
+          "file": "Crypto/src/CipherKeyImpl.cpp",
+          "line": 197
+        },
+        {
+          "rule_id": "ecc",
+          "file": "Crypto/src/ECKeyImpl.cpp",
+          "line": 83
+        },
+        {
+          "rule_id": "rsa",
+          "file": "Crypto/src/EVPPKey.cpp",
+          "line": 33
+        },
+        {
+          "rule_id": "ecc",
+          "file": "Crypto/src/EVPPKey.cpp",
+          "line": 37
+        },
+        {
+          "rule_id": "rsa",
+          "file": "Crypto/src/EVPPKey.cpp",
+          "line": 144
+        },
+        {
+          "rule_id": "rsa",
+          "file": "Crypto/src/EVPPKey.cpp",
+          "line": 171
+        },
+        {
+          "rule_id": "rsa",
+          "file": "Crypto/src/EVPPKey.cpp",
+          "line": 211
+        },
+        {
+          "rule_id": "rsa",
+          "file": "Crypto/src/EVPPKey.cpp",
+          "line": 213
+        },
+        {
+          "rule_id": "rsa",
+          "file": "Crypto/src/EVPPKey.cpp",
+          "line": 217
+        },
+        {
+          "rule_id": "rsa",
+          "file": "Crypto/src/EVPPKey.cpp",
+          "line": 218
+        },
+        {
+          "rule_id": "ecc",
+          "file": "Crypto/src/EVPPKey.cpp",
+          "line": 222
+        },
+        {
+          "rule_id": "aes-cbc",
+          "file": "Crypto/src/EVPPKey.cpp",
+          "line": 424
+        },
+        {
+          "rule_id": "aes-cbc",
+          "file": "Crypto/src/EVPPKey.cpp",
+          "line": 494
+        },
+        {
+          "rule_id": "rsa",
+          "file": "Crypto/src/EVPPKey.cpp",
+          "line": 535
+        },
+        {
+          "rule_id": "ecc",
+          "file": "Crypto/src/EVPPKey.cpp",
+          "line": 556
+        },
+        {
+          "rule_id": "ecc",
+          "file": "Crypto/src/EVPPKey.cpp",
+          "line": 599
+        },
+        {
+          "rule_id": "rsa",
+          "file": "Crypto/src/RSACipherImpl.cpp",
+          "line": 104
+        },
+        {
+          "rule_id": "rsa",
+          "file": "Crypto/src/RSACipherImpl.cpp",
+          "line": 260
+        },
+        {
+          "rule_id": "rsa",
+          "file": "Crypto/src/RSADigestEngine.cpp",
+          "line": 80
+        },
+        {
+          "rule_id": "rsa",
+          "file": "Crypto/src/RSADigestEngine.cpp",
+          "line": 83
+        },
+        {
+          "rule_id": "rsa",
+          "file": "Crypto/src/RSADigestEngine.cpp",
+          "line": 135
+        },
+        {
+          "rule_id": "rsa",
+          "file": "Crypto/src/RSADigestEngine.cpp",
+          "line": 138
+        },
+        {
+          "rule_id": "rsa",
+          "file": "Crypto/src/RSAKeyImpl.cpp",
+          "line": 76
+        },
+        {
+          "rule_id": "rsa",
+          "file": "Crypto/src/RSAKeyImpl.cpp",
+          "line": 84
+        },
+        {
+          "rule_id": "rsa",
+          "file": "Crypto/src/RSAKeyImpl.cpp",
+          "line": 87
+        },
+        {
+          "rule_id": "rsa",
+          "file": "Crypto/src/RSAKeyImpl.cpp",
+          "line": 203
+        },
+        {
+          "rule_id": "rsa",
+          "file": "Crypto/src/RSAKeyImpl.cpp",
+          "line": 319
+        },
+        {
+          "rule_id": "aes-cbc",
+          "file": "Crypto/src/RSAKeyImpl.cpp",
+          "line": 579
+        },
+        {
+          "rule_id": "aes-cbc",
+          "file": "Crypto/src/RSAKeyImpl.cpp",
+          "line": 637
+        },
+        {
+          "rule_id": "aes-cbc",
+          "file": "Crypto/src/RSAKeyImpl.cpp",
+          "line": 638
+        }
+      ],
+      "aspnet-identity": [
+        {
+          "rule_id": "hmac",
+          "file": "src/Identity/Extensions.Core/src/AuthenticatorTokenProvider.cs",
+          "line": 62
+        },
+        {
+          "rule_id": "hmac",
+          "file": "src/Identity/Extensions.Core/src/Rfc6238AuthenticationService.cs",
+          "line": 52
+        },
+        {
+          "rule_id": "hmac",
+          "file": "src/Identity/Extensions.Core/src/Rfc6238AuthenticationService.cs",
+          "line": 59
+        },
+        {
+          "rule_id": "hmac",
+          "file": "src/Identity/Extensions.Core/src/Rfc6238AuthenticationService.cs",
+          "line": 63
+        },
+        {
+          "rule_id": "hmac",
+          "file": "src/Identity/Extensions.Core/src/Rfc6238AuthenticationService.cs",
+          "line": 108
+        },
+        {
+          "rule_id": "hmac",
+          "file": "src/Identity/Extensions.Core/src/Rfc6238AuthenticationService.cs",
+          "line": 123
+        }
+      ]
+    }
+  }
+}

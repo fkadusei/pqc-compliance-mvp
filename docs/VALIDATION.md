@@ -1,5 +1,48 @@
 # Validation Record
 
+## PQC-052C8A C# HMAC inventory/context — 2026-10-03
+
+Change class: scanner detector/collector rule admission, versioned classical
+interpretation, compatible report/metadata projections and test fixtures. C# v3,
+rules 1.10.0, matrix 1.15.0 and classical 1.8.0; no dependency/schema/database,
+tenant/identity/network or deployment changes. Source version remains 0.100.0.
+
+The unchanged Otp.NET desired oracle precedes observation: three constructors
+now have UNKNOWN/LOW operation; line 107's typed ComputeHash is observed with
+unknown digest/key/tag/strength. Four of nine direct API sites are represented;
+five hash/RNG misses and wrappers/byte requests remain open. Native and fallback
+keep incomplete .sln coverage/PQC/standards GRAY, classical SHA-1 YELLOW review.
+No target build, dependency restore, signing reference or key body is accessed.
+
+Pre-C8A minimized public tuples (39 native / 68 fallback) were frozen from retained
+B2G5 outputs, not regenerated from post-fix observations. Both modes conserve all
+prior locations/rules; explicit unresolved replacement must be LOW/UNKNOWN with
+no key/digest/tag/strength. This is not approval of prior false positives.
+
+Focused receiver/conflict/alias/scope/arity/privacy and engine/report checks pass
+locally, including MD5 constructor RED surviving ambiguity, mixed same-line scalar
+isolation and spoofed text rejection. Initial negative tests exposed lambda-token
+and zero-argument admission errors; those were corrected before acceptance.
+Final gates passed: native/non-cgo `make test-scanner-quality`, all eight campaign
+conservation profiles and fresh report generation; detector/repository/engine/
+classical/rules/report/application/supportmatrix plus policy/result/dashboard/
+evidence compatibility tests; worker compatibility after approved temporary
+loopback access; detector/quality/classical race tests and affected-package vet;
+governance/crypto-agility and whitespace; scanner build/capability generation;
+Windows AMD64/ARM64 non-cgo cross-builds (not Windows runtime qualification).
+The new HMAC fuzz target passed 35,016 executions in its ten-second campaign;
+existing private-key exclusion fuzz passed 96,860. Repository allocation/resource
+and deterministic canary tests are included in the passed repository suite.
+Initial compatibility testing caught stale C# v2 provenance assertions; they now
+require v3 without weakening source/oracle expectations. Worker loopback and Go
+module-cache writes were sandbox-blocked first, then passed approved reruns.
+Remote CI, native Windows execution, live/customer and independent qualification
+were not run/claimed. Unrelated frontend,
+database/provider/browser-login suites are omitted per TESTING_STRATEGY.md;
+affected producers/consumers and platform/fallback checks remain in scope.
+Independent/current/customer framework qualification, general .NET factory
+context and the broader scanner gaps remain open.
+
 ## PQC-052B2G5 broad scanner campaign — 2026-10-02
 
 Final local gates completed 2026-10-03 (America/New_York).

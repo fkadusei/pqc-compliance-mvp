@@ -16,7 +16,7 @@ import (
 
 const (
 	ProfileName    = "NIST"
-	ProfileVersion = "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.7.0"
+	ProfileVersion = "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.8.0"
 )
 
 type Result struct {
@@ -248,7 +248,11 @@ func assess(finding model.Finding, context EvaluationContext) (model.ClassicalAs
 		return classical, standard
 	}
 	switch finding.RuleID {
+	case "csharp-unresolved-hmac-call":
+		set(model.Gray, model.ComplianceReviewRequired, "A possible MAC source call is inventoried, but receiver identity, algorithm, key/tag properties and runtime execution remain unresolved.", "Source-call inventory; no algorithm compliance approval", 0)
+		return classical, standard
 	case "java-key-generator-factory":
+		// Configured values remain distinct from actual key properties.
 		weak, sensitive := false, false
 		for _, fact := range finding.SemanticFacts {
 			selector, _ := cryptodb.JavaFactoryConfiguration([]string{fact})
@@ -355,6 +359,10 @@ func assess(finding model.Finding, context EvaluationContext) (model.ClassicalAs
 			set(model.Gray, model.ComplianceReviewRequired, "The HMAC hash is approved, but static evidence does not establish key strength, truncation length, or protocol use.", "NIST FIPS 198-1", 0)
 		default:
 			set(model.Gray, model.ComplianceReviewRequired, "The MAC algorithm or its key and tag parameters are incomplete.", "NIST FIPS 198-1 and SP 800-107 Rev. 1", 0)
+		}
+		if finding.Use == "factory-observation" {
+			classical.Reason = "HMAC construction/factory is observed; actual message authentication is not established. " + classical.Reason
+			standard.Reason = classical.Reason
 		}
 		return classical, standard
 	case "private-key-marker", "rsa-private-key-marker":

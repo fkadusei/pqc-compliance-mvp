@@ -2,6 +2,15 @@
 
 Slice: **PQC-052B2G5** · [ADR 0241](adr/0241-broad-public-scanner-campaign.md)
 
+**C8A follow-up:** HMAC interpretation is now versioned v3/rules 1.10.0/matrix
+1.15.0/classical 1.8.0. Both modes preserve all prior tuples from the first wave
+(39 native / 68 fallback), with explicit LOW/UNKNOWN replacements permitted for
+previously over-attributed HMAC receivers. This guard is not correctness approval.
+The original counts/probes below remain the B2G5 historical checkpoint; the
+separate unchanged Otp.NET oracle gains one computation and corrected constructor
+context. C8B hash/RNG and C9 gaps remain open. Run the report target for fresh
+version-labelled output; previous reports are preserved.
+
 ## First wave: actual observations
 
 Eight new source selections span every implemented language: **221 production
@@ -49,6 +58,12 @@ reserved from tuning, not independent/statistical holdouts. Write separate
 development fixtures; use reserved selections for post-fix evaluation.
 
 ## Repeat and inspect
+
+The pre-C8A tuple guard runs automatically in the broad test. It preserves prior
+observations, not necessarily prior certainty or algorithm interpretation. A
+reviewed unresolved replacement is visible and must have LOW/UNKNOWN semantics;
+future false-positive removals require explicit adjudication, never blind
+rewriting of the baseline from a new scanner output.
 
 No network, database, Docker, IdP or target dependency installation is needed:
 

@@ -562,6 +562,17 @@ Agent-capable operations use the same strict schema, idempotency, expected-versi
 
 ## Testing strategy
 
+ADR 0242 / C8A adds `csharpHMACAnalyzer` after native/lexical parsing. Bounded
+tokenization supplies method/scope/declaration checks; no Java expression/type
+resolution is reused. Fixed per-rule facts distinguish factory, local ComputeHash
+and unresolved candidate. Key/data arguments and nested HMAC parameters are erased
+without losing unrelated primitives. Limits and unsupported cases are in ADR 0242.
+Use/factory and candidate rule identity survive metadata-only projection; missing
+key/tag/strength stays zero/unknown. Tests retain the nine-site source oracle,
+native/fallback prior-observation tuples, adversarial declarations/scopes/arity,
+weak-selection conservation, same-line parameter isolation, JSON/HTML canaries and
+bounded fuzz. Rule/profile versions identify interpretation without schema changes.
+
 ADR 0241 / B2G5 adds test-only fixed public acquisition plus `campaign_test.go`.
 Catalog/snapshot and sixteen source anchors precede two engine runs per selection;
 both modes remain separate. Limits: 129 regular files/selection, 512-KiB files,

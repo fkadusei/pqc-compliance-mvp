@@ -320,6 +320,13 @@ The reusable engine is the shared collection/report core for CLI and authenticat
 
 ## Current validation boundary
 
+ADR 0242 / C8A: existing read-only source parsing → bounded C# HMAC receiver/type
+projection → distinct factory, source computation or unresolved candidate facts →
+versioned deterministic review/failure policy → compatible report/worker metadata.
+No key/data arguments or runtime/key-strength proof enter the new facts. Broader
+campaign conservation and the unchanged Otp.NET oracle keep misses and previous
+observations visible; this is HMAC-focused, not full .NET qualification.
+
 ADR 0241 / B2G5 broadens testing, not runtime architecture: approved pinned public
 source scopes → offline snapshot/pre-scan probe checks → existing native/fallback
 engine → repeatable discovery/coverage/gap summaries. Eight project selections

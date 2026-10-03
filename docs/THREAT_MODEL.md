@@ -1,5 +1,16 @@
 # MVP Threat Model
 
+HMAC construction laundering/receiver alias poisoning (ADR 0242): a constructor
+could imply actual MAC computation, or global lexical aliases could attribute a
+different scope's ComputeHash and expose key/data arguments. Shared bounded local
+declaration/import/scope checks admit selected source calls; mutation/escape,
+shadows, nesting/lambdas, invalid arity and budget uncertainty do not establish
+receiver proof. Key-free fixed facts, C#-only provenance gates and per-rule isolation
+close argument/parameter substitution. Unknown receivers remain LOW candidates;
+construction remains UNKNOWN operation, known weak selections remain failures,
+and uncertain evidence cannot become GREEN. Field/global-using/DI/build/overload
+and framework qualification remain open, not resolved by the conservation baseline.
+
 Broad campaign assurance inflation (ADR 0241): crypto-rich source selections can
 hide unassessed files and unreviewed extras. Immutable fixture identities and
 sixteen pre-scan source probes measure discovery only; precision/recall remain

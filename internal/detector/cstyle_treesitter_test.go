@@ -310,14 +310,14 @@ class Service {
 		}
 	}
 	create := a.Analyze(7, `    using var signer = RsaAlgorithm.Create("provider");`)
-	if create.Detector != "csharp-tree-sitter-v2" || create.Confidence != "HIGH" || !containsFact(create.Facts, `RSA.Create("<redacted>")`) {
+	if create.Detector != "csharp-tree-sitter-v3" || create.Confidence != "HIGH" || !containsFact(create.Facts, `RSA.Create("<redacted>")`) {
 		t.Fatalf("missing canonical redacted C# factory fact: %+v", create)
 	}
 	if strings.Contains(strings.Join(create.Facts, " "), canary) {
 		t.Fatalf("C# provider canary leaked into semantic facts: %+v", create)
 	}
 	sign := a.Analyze(8, "    return signer.SignData(data, HashAlgorithmName.SHA256, RSASignaturePadding.Pss);")
-	if sign.Detector != "csharp-tree-sitter-v2" || !containsFact(sign.Facts, "RSA.SignData", "RSASignaturePadding.Pss") {
+	if sign.Detector != "csharp-tree-sitter-v3" || !containsFact(sign.Facts, "RSA.SignData", "RSASignaturePadding.Pss") {
 		t.Fatalf("typed C# receiver was not canonicalized: %+v", sign)
 	}
 }
@@ -333,11 +333,11 @@ class Service {
 }`)
 	a := ForSource("Service.cs", source)
 	constructor := a.Analyze(4, "    using var cipher = new AesGcm(key);")
-	if constructor.Detector != "csharp-tree-sitter-v2" || !containsFact(constructor.Facts, "new AesGcm(key)") {
+	if constructor.Detector != "csharp-tree-sitter-v3" || !containsFact(constructor.Facts, "new AesGcm(key)") {
 		t.Fatalf("missing C# AES-GCM constructor fact: %+v", constructor)
 	}
 	interpolated := a.Analyze(5, `    var diagnostic = $"created {RSA.Create()}";`)
-	if interpolated.Detector != "csharp-tree-sitter-v2" || !containsFact(interpolated.Facts, "RSA.Create()") {
+	if interpolated.Detector != "csharp-tree-sitter-v3" || !containsFact(interpolated.Facts, "RSA.Create()") {
 		t.Fatalf("crypto call inside C# interpolation was lost: %+v", interpolated)
 	}
 	if strings.Contains(interpolated.Searchable, "created") {

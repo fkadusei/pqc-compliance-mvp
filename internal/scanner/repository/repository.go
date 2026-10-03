@@ -500,11 +500,17 @@ func (s Scanner) scanLines(ctx context.Context, root, path string, lines []strin
 			matchText += " " + strings.Join(analyzed.Facts, " ")
 		}
 		for _, rule := range s.DB.Rules {
+			if rule.ID == "csharp-unresolved-hmac-call" && (ext != ".cs" || analyzed.Detector != "csharp-tree-sitter-v3" && analyzed.Detector != "csharp-lexical-v3") {
+				continue
+			}
 			if (rule.ID == "java-mac-factory" || rule.ID == "java-key-generator-factory") &&
 				(ext != ".java" || analyzed.Detector != "java-tree-sitter-v4" && analyzed.Detector != "java-lexical-v4") {
 				continue // These markers require the exact reviewed Java admission path.
 			}
 			ruleLine, ruleText := analyzed, matchText
+			if rule.ID == "csharp-unresolved-hmac-call" {
+				ruleLine.Confidence = "LOW"
+			}
 			if filter, ok := analyzer.(detector.RuleFilter); ok {
 				if !filter.AllowsRule(line, rule.ID) {
 					continue
@@ -518,10 +524,14 @@ func (s Scanner) scanLines(ctx context.Context, root, path string, lines []strin
 			if !rule.Matches(ruleText) {
 				continue
 			}
+			if rule.ID == "hmac" && (strings.Contains(ruleText, "parameter-provenance=bounded-csharp-hmac-receiver-v1") || strings.Contains(ruleText, "parameter-provenance=bounded-csharp-hmac-v1")) &&
+				(ext != ".cs" || analyzed.Detector != "csharp-tree-sitter-v3" && analyzed.Detector != "csharp-lexical-v3") {
+				continue // This normalized receiver call requires exact C8A admission.
+			}
 			rel, _ := filepath.Rel(root, path)
 			algorithm := rule.Algorithm
 			use := rule.Use
-			if rule.ID == "hmac" && ext == ".java" && strings.Contains(ruleLine.Searchable, "; factory-observation") {
+			if rule.ID == "hmac" && (ext == ".java" || ext == ".cs") && strings.Contains(ruleLine.Searchable, "; factory-observation") {
 				use = "factory-observation"
 			}
 			if rule.ID == "java-key-generator-factory" {

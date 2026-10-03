@@ -2,7 +2,7 @@
 
 Generated from `internal/supportmatrix/matrix.json`; do not edit this view independently.
 
-Schema: 1.0.0. Matrix: 1.14.0. CryptoDB: 1.9.0. Quality: **unmeasured**.
+Schema: 1.0.0. Matrix: 1.15.0. CryptoDB: 1.10.0. Quality: **unmeasured**.
 
 Repository detection capabilities; not installed-build attestation or production ecosystem qualification.
 
@@ -279,9 +279,9 @@ Existing test references (not accuracy measurements):
 - Status: **bounded-patterns**; quality: **unmeasured**
 - Extensions: .cs
 - Library/API release range: Not qualified against a library release range; syntactic patterns only.
-- Parser: csharp-tree-sitter-v2 with cgo
-- Fallback: csharp-lexical-v2; pattern-fallback on sanitization failure
-- API families: RSA.Create/SignData/SignHash/VerifyData/Encrypt/Decrypt; ECDsa; ECDiffieHellman; AesGcm; Rfc2898DeriveBytes; HMACSHA1/HMACSHA256/HMACSHA512 constructor patterns; generic HMAC/RNG/hash factory inventory remains incomplete
+- Parser: csharp-tree-sitter-v3 with cgo and bounded HMAC receiver layer
+- Fallback: csharp-lexical-v3 with the same bounded HMAC layer; no whole-ecosystem equivalence
+- API families: RSA.Create/SignData/SignHash/VerifyData/Encrypt/Decrypt; ECDsa; ECDiffieHellman; AesGcm; Rfc2898DeriveBytes; HMAC/HMACMD5/HMACSHA1/HMACSHA256/HMACSHA384/HMACSHA512 construction/factory observations; selected same-method ComputeHash; admitted static HashData/TryHashData
 - Operations: source-call candidate; runtime execution not established
 - Parameters: HashAlgorithmName and padding identifiers; reviewed literal key size/KDF/tag arguments
 
@@ -290,13 +290,15 @@ Limitations:
 - No dependency-injection resolution, complete overload analysis or cross-file receiver typing.
 - Same-file crypto-named type conflicts and inert strings are filtered; project-wide global usings and interpolation in lexical fallback remain unresolved. Malformed-source raw pattern fallback fails collection coverage.
 - Lexical fallback does not reproduce native C# alias/type behavior.
-- The pinned Otp.NET specimen yields three HMAC constructors out of nine authored direct API observations in both modes; one HMAC computation, three hash factories and two cryptographic RNG sites are unrepresented.
-- Current constructor output incorrectly reports HIGH message-authentication operation rather than factory/unknown context. Requested byte-length choices and wrapper links are not key-strength proof; .sln coverage remains unsupported.
+- The pinned Otp.NET specimen yields three HMAC constructors and one typed-local HMAC computation out of nine authored direct API observations in both modes; three hash factories and two cryptographic RNG sites remain unrepresented.
+- HMAC constructors/factories retain UNKNOWN/LOW operation; selected local/parameter/using receiver ComputeHash calls identify source message-authentication with unknown digest/key/tag/strength. No whole-program/runtime proof. Requested byte lengths and wrappers are not strength proof; .sln remains unsupported.
+- Receiver tracing uses at most 2 MiB source, 65536 tokens, 64 methods, 128 method bindings, 256 delimiter depth and 16 KiB calls. Mutation/escape/shadows, nested functions/lambdas, ambiguous scopes/arity, field/cross-file/global-using evidence and token-budget failure do not authorize a receiver operation. Existing HMAC ComputeHash candidates remain LOW/UNKNOWN when the base parser admits them but local proof is unavailable; construction/other primitives are retained. RSA/AES/KDF construction semantics remain separately scoped future work.
 
 Implementation:
 
 - [internal/detector/cstyle_treesitter.go](../internal/detector/cstyle_treesitter.go)
 - [internal/detector/cstyle.go](../internal/detector/cstyle.go)
+- [internal/detector/csharp_hmac.go](../internal/detector/csharp_hmac.go)
 - [internal/cryptodb/rules.json](../internal/cryptodb/rules.json)
 
 Existing test references (not accuracy measurements):
@@ -304,6 +306,8 @@ Existing test references (not accuracy measurements):
 - [internal/detector/cstyle_treesitter_test.go](../internal/detector/cstyle_treesitter_test.go): `TestNativeCSharpAliasesAndCryptoOperations`
 - [internal/detector/cstyle_attribution_test.go](../internal/detector/cstyle_attribution_test.go): `TestCSharpLocalTypeAndSameLineFrameworkCall`
 - [internal/scanquality/public_repository_dotnet_test.go](../internal/scanquality/public_repository_dotnet_test.go): `TestPinnedWholeDotNetOTPRepository`
+- [internal/detector/csharp_hmac_test.go](../internal/detector/csharp_hmac_test.go): `TestCSharpHMACReceiverConflictsClose`
+- [internal/scanquality/csharp_hmac_inventory_test.go](../internal/scanquality/csharp_hmac_inventory_test.go): `TestCSharpHMACInventoryPolicyAndReports`
 
 ## Rust — Generic rule-pattern inventory; no dedicated crate semantics
 

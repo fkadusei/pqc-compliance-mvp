@@ -1,5 +1,13 @@
 # Roadmap
 
+**Latest scanner repair (PQC-052C8A):** HMAC construction is no longer a claimed
+computation; a missing typed-local ComputeHash is now inventoried, and unresolved
+receivers remain LOW/UNKNOWN candidates. Unchanged Otp.NET has four of nine
+authored APIs represented, with five hash/RNG sites still open. Both modes conserve
+the prior eight-project observations. Next: C8B neutral hash/RNG, C8C broader .NET
+context, C9A–E cross-language gaps and B2G6 reviewed/negative application breadth.
+See [ADR 0242](docs/adr/0242-csharp-hmac-inventory-and-operation-boundaries.md).
+
 **Current scanner campaign (PQC-052B2G5):** broad discovery and reviewed accuracy
 proceed together across eight additional pinned public source selections (221
 source files plus licenses). Offline native/fallback output exposes concrete

@@ -47,6 +47,9 @@ func ForSource(path string, source []byte) Analyzer {
 			if ext == ".java" {
 				return withJavaFactories(analyzer, source)
 			}
+			if ext == ".cs" {
+				return withCSharpHMAC(analyzer, source)
+			}
 			return analyzer
 		}
 	}
@@ -54,6 +57,9 @@ func ForSource(path string, source []byte) Analyzer {
 		if analyzer, ok := newCStyleAnalyzer(ext, source); ok {
 			if ext == ".java" {
 				return withJavaFactories(analyzer, source)
+			}
+			if ext == ".cs" {
+				return withCSharpHMAC(analyzer, source)
 			}
 			return analyzer
 		}

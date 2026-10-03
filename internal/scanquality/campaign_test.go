@@ -154,6 +154,7 @@ func TestScannerBroadCampaign(t *testing.T) {
 			if err != nil {
 				t.Fatal("campaign scan failed")
 			}
+			assertCampaignConservation(t, spec.ID, r.Findings)
 			r2, err := e.ScanRepository(ctx, req)
 			if err != nil {
 				t.Fatal("repeat campaign scan failed")
@@ -226,6 +227,55 @@ func TestScannerBroadCampaign(t *testing.T) {
 			t.Fatal("HTML summary failed")
 		}
 		t.Logf("Campaign report: %s/index.html", output)
+	}
+}
+
+func assertCampaignConservation(t *testing.T, id string, findings []model.Finding) {
+	t.Helper()
+	var baseline struct {
+		SchemaVersion  string `json:"schema_version"`
+		RulesetVersion string `json:"ruleset_version"`
+		Meaning        string `json:"meaning"`
+		Modes          map[string]map[string][]struct {
+			Rule string `json:"rule_id"`
+			File string `json:"file"`
+			Line int    `json:"line"`
+		} `json:"modes"`
+	}
+	body, err := os.ReadFile("testdata/campaign_inventory_before_c8a.json")
+	if err != nil {
+		t.Fatal("conservation baseline unavailable")
+	}
+	d := json.NewDecoder(bytes.NewReader(body))
+	d.DisallowUnknownFields()
+	if d.Decode(&baseline) != nil || d.Decode(new(any)) != io.EOF || baseline.SchemaVersion != "1.0.0" || baseline.RulesetVersion != "1.9.0" {
+		t.Fatal("conservation baseline invalid")
+	}
+	want, exists := baseline.Modes[parserBuildMode][id]
+	if !exists {
+		t.Fatal("conservation profile omitted")
+	}
+	for _, old := range want {
+		preserved := false
+		for _, current := range findings {
+			if current.Location.File != old.File || current.Location.Line != old.Line {
+				continue
+			}
+			if current.RuleID == old.Rule {
+				preserved = true
+			}
+			// A previously over-attributed MAC is retained as a closed unresolved
+			// candidate, never silently dropped or still presented as verified use.
+			if id == "aspnet-identity" && old.Rule == "hmac" && current.RuleID == "csharp-unresolved-hmac-call" {
+				if current.Confidence != "LOW" || current.Parameters == nil || current.Parameters.Operation != model.OperationUnknown || current.Parameters.Digest != "" || current.Parameters.KeySizeBits != 0 || current.Parameters.AuthenticationTagBits != 0 || current.Parameters.EstimatedSecurityStrengthBits != 0 {
+					t.Fatal("unresolved replacement gained authority")
+				}
+				preserved = true
+			}
+		}
+		if !preserved {
+			t.Errorf("prior observation lost: project=%s rule=%s file=%s line=%d; adjudicate explicitly rather than dropping baseline", id, old.Rule, old.File, old.Line)
+		}
 	}
 }
 

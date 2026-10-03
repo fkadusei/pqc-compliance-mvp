@@ -1,5 +1,9 @@
 # PQCScan documentation
 
+Latest scanner repair: [C8A HMAC construction/computation/candidate boundaries](adr/0242-csharp-hmac-inventory-and-operation-boundaries.md).
+The unchanged .NET source oracle now has four represented API sites, five still
+missing. Prior broad observations remain guarded; C8B hash/RNG is next.
+
 Broad scanner campaign: [Eight-language results, concrete gaps and repeatable
 local reports](SCANNER_CAMPAIGN.md). Eight additional project selections contain
 221 production source files; source selections, whole-project specimens and
