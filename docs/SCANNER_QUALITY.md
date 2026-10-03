@@ -1,5 +1,37 @@
 # Scanner quality measurements
 
+## C# HMAC checkpoint: PQC-052C8A
+
+The unchanged nine-site Otp.NET oracle now matches three constructor locations
+and one typed-local computation at InMemoryKey.cs:107 in both modes. Construction
+operation is UNKNOWN/LOW, not HIGH message-authentication; the generic computation
+retains unknown digest/key/tag/strength. Five hash/RNG sites remain unrepresented.
+No source oracle was regenerated to agree with output. Existing incomplete .sln
+scope keeps PQC/standards GRAY; classical SHA-1 review remains YELLOW.
+
+Rules 1.10.0, matrix 1.15.0, classical 1.8.0 and C# wrappers v3 identify changed
+interpretation. Closed key-free HMAC facts, uncertainty candidates, weak-factory
+preservation, same-line isolation and adversarial receiver/namespace/scope/arity
+tests exercise both modes. The 39-case desired corpus is unchanged; its observed
+baselines change only version metadata and C# detector labels. Frozen 39-native/
+68-fallback broad-campaign tuples prevent silent removal (not false-positive
+approval). See [ADR 0242](adr/0242-csharp-hmac-inventory-and-operation-boundaries.md).
+
+## Broad public discovery checkpoint: PQC-052B2G5
+
+Eight additional pinned production-source selections span all current languages:
+221 source files plus eight licenses, 1,248,773 bytes. Native counts are
+3/2/1/0/3/6/18/6 (Python/Go/Java/JS/TS/C/C++/C#); fallback counts are
+3/2/1/5/14/6/31/6. All finish without collection failures and repeat observations.
+Six of sixteen pre-authored API locations have findings; ten do not. These are
+location probes, not complete algorithm/operation oracles or ecosystem rates.
+Scope markers keep the unassessed upstream remainder explicit/non-GREEN. Two
+selections are reserved from tuning; independent adjudication and negative/application
+waves remain open. Desired corpus, detectors/rules/policies and matrix 1.14.0
+are unchanged. See [campaign and gaps](SCANNER_CAMPAIGN.md) / ADR 0241. Run
+`make test-scanner-campaign` or `make scanner-campaign-report`; ordinary quality
+regression also includes this offline campaign.
+
 ## Current C#/.NET whole-repository checkpoint: PQC-052B2G4
 
 The unchanged [Otp.NET v1.2.0 specimen](../testdata/public_repositories/kspearrin-otp-net-v1.2.0/PROVENANCE.md)

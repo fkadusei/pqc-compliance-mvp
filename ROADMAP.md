@@ -1,5 +1,21 @@
 # Roadmap
 
+**Latest scanner repair (PQC-052C8A):** HMAC construction is no longer a claimed
+computation; a missing typed-local ComputeHash is now inventoried, and unresolved
+receivers remain LOW/UNKNOWN candidates. Unchanged Otp.NET has four of nine
+authored APIs represented, with five hash/RNG sites still open. Both modes conserve
+the prior eight-project observations. Next: C8B neutral hash/RNG, C8C broader .NET
+context, C9A–E cross-language gaps and B2G6 reviewed/negative application breadth.
+See [ADR 0242](docs/adr/0242-csharp-hmac-inventory-and-operation-boundaries.md).
+
+**Current scanner campaign (PQC-052B2G5):** broad discovery and reviewed accuracy
+proceed together across eight additional pinned public source selections (221
+source files plus licenses). Offline native/fallback output exposes concrete
+.NET/Go/Java/JWT/WebCrypto/OpenSSL gaps without ecosystem accuracy claims. Next:
+C8A certainty repair, C8B/C9A–E repairs, B2G6 negative/application breadth and
+independent adjudication. This supersedes serial one-small-repository-at-a-time
+testing. See [campaign](docs/SCANNER_CAMPAIGN.md).
+
 **Latest scanner edge (2026-10-02):** PQC-052B2G4 / ADR 0240 measures a complete unchanged 16-file Otp.NET snapshot with MIT/per-file and Base32 CC BY-SA notices. Both modes find three HMAC constructors versus nine desired direct API observations, leaving six unrepresented and constructor/operation semantics incorrect. No key sizes/strength or runtime proof; unsupported .sln keeps overall/PQC/standards GRAY, classical YELLOW. Matrix 1.14.0 adds evidence only; runtime/rules/policy/schemas are unchanged. Next `PQC-052C8A` fixes C# factory context and bounded HMAC receivers; C8B hash/RNG, Java C7C, independent review/thresholds, dependency advisories and production qualification remain open.
 
 **Historical 2026-09-29 scanner D2A checkpoint:** ADR 0226 hardens direct package.json parsing against duplicate/case-confusing keys, unsafe references, ambiguous recognized scopes, wrong types and resource overflow. Failed files lower coverage without emitting partial CBOM claims. Matrix 1.7.0 changes no measured accuracy answer. D2B's local preview followed; range/workspace/alias semantics and installed-state qualification remain later.

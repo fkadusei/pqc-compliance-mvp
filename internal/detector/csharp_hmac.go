@@ -1,0 +1,310 @@
+package detector
+
+import (
+	"bytes"
+	"regexp"
+	"strings"
+)
+
+// C# HMAC construction and source operations are different observations.
+// Receiver tracing is local/declared-type only, never key/digest/runtime proof.
+type csharpHMACAnalyzer struct {
+	base       Analyzer
+	operations map[int][]string
+}
+
+func csharpHMACType(name string) bool {
+	switch name {
+	case "HMAC", "HMACMD5", "HMACSHA1", "HMACSHA256", "HMACSHA384", "HMACSHA512":
+		return true
+	}
+	return false
+}
+
+func csharpHMACCallee(fact string) (string, string) {
+	open := strings.IndexByte(fact, '(')
+	if open < 0 {
+		return "", ""
+	}
+	name := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(fact[:open]), "new "))
+	name = strings.TrimPrefix(name, "global::")
+	name = strings.TrimPrefix(name, "System.Security.Cryptography.")
+	parts := strings.Split(name, ".")
+	if !csharpHMACType(parts[0]) {
+		return "", ""
+	}
+	if len(parts) == 1 {
+		return parts[0], "constructor"
+	}
+	if len(parts) == 2 {
+		return parts[0], parts[1]
+	}
+	return "", ""
+}
+
+func withCSharpHMAC(base Analyzer, source []byte) Analyzer {
+	a := &csharpHMACAnalyzer{base: base, operations: map[int][]string{}}
+	if len(source) > 2*1024*1024 {
+		return a
+	}
+	safe, valid := sanitizeCStyle(source)
+	if !valid {
+		return a
+	}
+	masked := maskCStyleStrings(safe)
+	if bytes.HasPrefix(masked, []byte{0xef, 0xbb, 0xbf}) {
+		copy(masked[:3], "   ")
+	}
+	// Reuse bounded data-only tokenization, not Java name/type/expression inference.
+	c, valid := newJavaConfiguration(masked)
+	if !valid {
+		return a
+	}
+	tokens := c.tokens
+	aliases := map[string]string{}
+	imported := regexp.MustCompile(`\busing\s+System\s*\.\s*Security\s*\.\s*Cryptography\s*;`).Match(masked)
+	conflicts := localCryptoTypes(".cs", masked)
+	for _, match := range regexp.MustCompile(`\busing\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*([^;]+);`).FindAllSubmatch(masked, -1) {
+		name, target := string(match[1]), spaceAroundDot.ReplaceAllString(strings.TrimSpace(string(match[2])), ".")
+		target = strings.TrimSpace(strings.TrimPrefix(target, "global::"))
+		if strings.HasPrefix(target, "System.Security.Cryptography.") && csharpHMACType(strings.TrimPrefix(target, "System.Security.Cryptography.")) {
+			if _, exists := aliases[name]; exists {
+				conflicts[name] = true
+			}
+			aliases[name] = strings.TrimPrefix(target, "System.Security.Cryptography.")
+		} else if csharpHMACType(name) {
+			conflicts[name] = true
+		}
+	}
+	for _, match := range localTypeDeclaration.FindAllSubmatch(masked, -1) {
+		if string(match[1]) == "System" {
+			conflicts["System"] = true
+		}
+	}
+	ownedType := func(end int) bool {
+		if end < 0 || !csharpHMACType(tokens[end].text) && aliases[tokens[end].text] == "" {
+			return false
+		}
+		if end > 0 && tokens[end-1].text == "." {
+			if end < 6 || conflicts["System"] {
+				return false
+			}
+			want := []string{"System", ".", "Security", ".", "Cryptography", "."}
+			for j, s := range want {
+				if tokens[end-6+j].text != s {
+					return false
+				}
+			}
+			return end == 6 || tokens[end-7].text != "."
+		}
+		return !conflicts[tokens[end].text] && (imported || aliases[tokens[end].text] != "")
+	}
+	// Method scopes are identified independently: using/lock/control blocks are
+	// not methods. Local functions/lambdas, escapes and duplicate bindings close
+	// receiver inference instead of allowing another scope's type to leak in.
+	controls := map[string]bool{"if": true, "for": true, "foreach": true, "while": true, "switch": true, "catch": true, "using": true, "lock": true, "fixed": true}
+	methodBodies := map[int]bool{}
+	for i, tok := range tokens {
+		if tok.text == "{" && i > 0 && tokens[i-1].text == ")" {
+			open := tokens[i-1].pair
+			if open > 0 && tokens[open-1].kind == 'i' && !controls[tokens[open-1].text] {
+				methodBodies[i] = true
+			}
+		}
+	}
+	for method, tok := range tokens {
+		if tok.text != "{" || method < 1 || tokens[method-1].text != ")" {
+			continue
+		}
+		open := tokens[method-1].pair
+		if open < 1 || tokens[open-1].kind != 'i' || controls[tokens[open-1].text] || tok.pair < method {
+			continue
+		}
+		end := tok.pair
+		bindings := map[string]int{}
+		types := map[string]int{}
+		bad := false
+		for j := open + 1; j < end; j++ {
+			t := tokens[j]
+			if t.text == "=>" || t.text == "=" && j+1 < end && tokens[j+1].text == ">" || t.text == "delegate" || t.text == "yield" {
+				bad = true
+			}
+			if t.kind != 'i' || j < 1 || j+1 >= len(tokens) || tokens[j-1].text == "." {
+				continue
+			}
+			next, prev := tokens[j+1].text, tokens[j-1]
+			declaration := prev.kind == 'i' && !javaControlWord(prev.text) || prev.text == "]" || prev.text == ">"
+			if declaration && (next == "=" || next == "," || next == ")" || next == ";" || next == "in") {
+				bindings[t.text]++
+				if ownedType(j - 1) {
+					types[t.text] = j
+				}
+				if prev.text == "var" && next == "=" && j+3 < end && tokens[j+2].text == "new" {
+					for k := j + 3; k < end && k < j+16; k++ {
+						if tokens[k].text == "(" {
+							if ownedType(k - 1) {
+								types[t.text] = j
+							}
+							break
+						}
+						if tokens[k].kind != 'i' && tokens[k].text != "." && tokens[k].text != "::" {
+							break
+						}
+					}
+				}
+			} else if javaConfigWrite(tokens, j) || prev.text == "ref" || prev.text == "out" || prev.text == "in" {
+				bindings[t.text]++
+			}
+		}
+		if bad || len(bindings) > 128 {
+			continue
+		}
+		for j := method + 1; j+3 < end; j++ {
+			name := tokens[j].text
+			decl, exists := types[name]
+			if !exists || decl >= j || bindings[name] != 1 || tokens[j].kind != 'i' || j > 0 && tokens[j-1].text == "." || tokens[j+1].text != "." || tokens[j+2].text != "ComputeHash" || tokens[j+3].text != "(" {
+				continue
+			}
+			// A block-local declaration cannot supply a sibling's receiver.
+			visible := decl < method
+			for scope := tokens[j].scope; scope >= 0; scope = c.scopes[scope].parent {
+				if scope == tokens[decl].scope {
+					visible = true
+					break
+				}
+			}
+			for p := decl - 1; p > method; p-- {
+				if tokens[p].text == "(" && tokens[p].pair > decl && p > 0 && tokens[p-1].text == "using" {
+					body := tokens[p].pair + 1
+					visible = body < end && tokens[body].text == "{" && j > body && j < tokens[body].pair
+					break
+				}
+			}
+			if !visible {
+				continue
+			}
+			nested := false
+			for s := tokens[j].scope; s >= 0 && s != method; s = c.scopes[s].parent {
+				nested = nested || methodBodies[s]
+			}
+			if nested {
+				continue
+			}
+			close := tokens[j+3].pair
+			if close <= j+4 || close >= end || tokens[close].end-tokens[j].start > 16*1024 {
+				continue
+			}
+			arity := 1
+			for k := j + 4; k < close; k++ {
+				if tokens[k].text == "," {
+					arity++
+				}
+				if tokens[k].pair > k {
+					k = tokens[k].pair
+				}
+			}
+			if arity != 1 && arity != 3 {
+				continue
+			}
+			if close == j+5 && (tokens[j+4].kind == 'n' || tokens[j+4].text == "true" || tokens[j+4].text == "false" || tokens[j+4].text == "null") {
+				continue
+			}
+			// Any non-property use other than this operation/declaration/disposal
+			// may escape the receiver. Key property writes never reveal key bytes.
+			escaped := false
+			for k := decl + 1; k < end; k++ {
+				if tokens[k].text != name || k > 0 && tokens[k-1].text == "." {
+					continue
+				}
+				if k+1 < end && tokens[k+1].text == "." {
+					continue
+				}
+				escaped = true
+			}
+			if escaped {
+				continue
+			}
+			line := 1 + bytes.Count(source[:tokens[j].start], []byte("\n"))
+			a.operations[line] = appendUnique(a.operations[line], "HMAC.ComputeHash(<redacted>); parameter-provenance=bounded-csharp-hmac-receiver-v1")
+		}
+	}
+	return a
+}
+
+func (a *csharpHMACAnalyzer) projected(line int, raw string) ([]string, []string, []string) {
+	var ordinary, hmac, candidates []string
+	for _, fact := range a.base.Analyze(line, raw).Facts {
+		typ, call := csharpHMACCallee(fact)
+		if typ != "" {
+			if call == "constructor" || call == "Create" {
+				fact := typ + "(); factory-observation"
+				if typ == "HMACMD5" {
+					fact += "; parameter-provenance=bounded-csharp-hmac-v1"
+				}
+				hmac = appendUnique(hmac, fact)
+			}
+			if call == "HashData" || call == "TryHashData" {
+				fact := typ + "." + call + "(<redacted>)"
+				if typ == "HMACMD5" {
+					fact += "; parameter-provenance=bounded-csharp-hmac-v1"
+				}
+				hmac = appendUnique(hmac, fact)
+			}
+			if call == "ComputeHash" && len(a.operations[line]) == 0 {
+				candidates = appendUnique(candidates, "HMAC.ComputeHash(<redacted>); receiver-unresolved=csharp-hmac-v1")
+			}
+			continue // No original HMAC key/data argument reaches any rule.
+		}
+		// Remove nested HMAC argument-bearing calls without losing another
+		// independent primitive's observation or sharing its key/hash parameters.
+		for _, span := range reverseCallSpans(fact) {
+			if typ, _ := csharpHMACCallee(fact[span[0]:]); typ != "" {
+				if end, ok := balancedCallEnd([]byte(fact), span[1]-1); ok {
+					fact = fact[:span[0]] + "<opaque-crypto-call>" + fact[end:]
+				}
+			}
+		}
+		ordinary = appendUnique(ordinary, fact)
+	}
+	hmac = appendUnique(hmac, a.operations[line]...)
+	return ordinary, hmac, candidates
+}
+
+func reverseCallSpans(fact string) [][2]int {
+	spans := cStyleCallStart.FindAllStringIndex(fact, -1)
+	result := make([][2]int, 0, len(spans))
+	for j := len(spans) - 1; j >= 0; j-- {
+		result = append(result, [2]int{spans[j][0], spans[j][1]})
+	}
+	return result
+}
+
+func (a *csharpHMACAnalyzer) Analyze(line int, raw string) Line {
+	l := a.base.Analyze(line, raw)
+	l.Detector = strings.TrimSuffix(l.Detector, "-v2") + "-v3"
+	ordinary, hmac, candidates := a.projected(line, raw)
+	l.Facts = append(ordinary, hmac...)
+	l.Facts = append(l.Facts, candidates...)
+	l.Searchable = strings.Join(l.Facts, " ")
+	if len(l.Facts) > 0 {
+		l.Kind = "code"
+	}
+	if len(a.operations[line]) > 0 {
+		l.Confidence = "MEDIUM"
+	}
+	return l
+}
+func (a *csharpHMACAnalyzer) RuleFacts(line int, rule string) ([]string, bool) {
+	ordinary, hmac, candidates := a.projected(line, "")
+	if rule == "hmac" {
+		return append([]string(nil), hmac...), true
+	}
+	if rule == "csharp-unresolved-hmac-call" {
+		return append([]string(nil), candidates...), true
+	}
+	return append([]string(nil), ordinary...), true
+}
+func (a *csharpHMACAnalyzer) AllowsRule(line int, rule string) bool {
+	facts, _ := a.RuleFacts(line, rule)
+	return len(facts) > 0
+}

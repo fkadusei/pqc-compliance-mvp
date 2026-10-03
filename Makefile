@@ -3,6 +3,14 @@
 FRONTEND_PATH ?= /opt/homebrew/opt/node@24/bin:$(PATH)
 .DEFAULT_GOAL := build
 .PHONY: test-scanner-quality scanner-quality-report
+.PHONY: scanner-campaign-report test-scanner-campaign
+test-scanner-campaign:
+	python3 -m unittest discover -s scripts -p test_acquire_scanner_campaign.py
+	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 ./internal/scanquality -run TestScannerBroadCampaign -v
+	env GOCACHE=$(CURDIR)/.cache/go-build CGO_ENABLED=0 go test -count=1 ./internal/scanquality -run TestScannerBroadCampaign -v
+scanner-campaign-report:
+	env GOCACHE=$(CURDIR)/.cache/go-build PQCSCAN_CAMPAIGN_OUTPUT=$(CURDIR)/pqcscan-output/scanner-campaign go test -count=1 ./internal/scanquality -run TestScannerBroadCampaign -v
+	env GOCACHE=$(CURDIR)/.cache/go-build CGO_ENABLED=0 PQCSCAN_CAMPAIGN_OUTPUT=$(CURDIR)/pqcscan-output/scanner-campaign go test -count=1 ./internal/scanquality -run TestScannerBroadCampaign -v
 test-scanner-quality:
 	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 ./internal/scanquality ./cmd/pqcscan-quality
 	env GOCACHE=$(CURDIR)/.cache/go-build CGO_ENABLED=0 go test -count=1 ./internal/scanquality ./cmd/pqcscan-quality

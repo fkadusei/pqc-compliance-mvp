@@ -1,5 +1,109 @@
 # Validation Record
 
+## Delivery default — 2026-10-03
+
+The user subsequently granted standing merge approval for completed slices after
+required CI checks and reviews pass. AGENTS.md records this without authorizing
+administrator overrides, protection bypass or unresolved conflict/security merges.
+
+The user requested automatic pushing when appropriate. AGENTS.md now requires
+completed, proportionally validated slices to be committed/pushed to their feature
+branch after outgoing-change safety review. It grants no CI/review/merge bypass.
+Documentation-only change: governance, whitespace and exact diff checks apply;
+runtime/platform/browser suites are unchanged. A redacted pattern/path audit of
+the outgoing branch checks private artifact paths, private PEM headers and common
+credential token formats; this is best-effort, not proof that arbitrary text is
+secret-free. No credential value was requested or printed.
+
+## PQC-052C8A C# HMAC inventory/context — 2026-10-03
+
+Change class: scanner detector/collector rule admission, versioned classical
+interpretation, compatible report/metadata projections and test fixtures. C# v3,
+rules 1.10.0, matrix 1.15.0 and classical 1.8.0; no dependency/schema/database,
+tenant/identity/network or deployment changes. Source version remains 0.100.0.
+
+The unchanged Otp.NET desired oracle precedes observation: three constructors
+now have UNKNOWN/LOW operation; line 107's typed ComputeHash is observed with
+unknown digest/key/tag/strength. Four of nine direct API sites are represented;
+five hash/RNG misses and wrappers/byte requests remain open. Native and fallback
+keep incomplete .sln coverage/PQC/standards GRAY, classical SHA-1 YELLOW review.
+No target build, dependency restore, signing reference or key body is accessed.
+
+Pre-C8A minimized public tuples (39 native / 68 fallback) were frozen from retained
+B2G5 outputs, not regenerated from post-fix observations. Both modes conserve all
+prior locations/rules; explicit unresolved replacement must be LOW/UNKNOWN with
+no key/digest/tag/strength. This is not approval of prior false positives.
+
+Focused receiver/conflict/alias/scope/arity/privacy and engine/report checks pass
+locally, including MD5 constructor RED surviving ambiguity, mixed same-line scalar
+isolation and spoofed text rejection. Initial negative tests exposed lambda-token
+and zero-argument admission errors; those were corrected before acceptance.
+Final gates passed: native/non-cgo `make test-scanner-quality`, all eight campaign
+conservation profiles and fresh report generation; detector/repository/engine/
+classical/rules/report/application/supportmatrix plus policy/result/dashboard/
+evidence compatibility tests; worker compatibility after approved temporary
+loopback access; detector/quality/classical race tests and affected-package vet;
+governance/crypto-agility and whitespace; scanner build/capability generation;
+Windows AMD64/ARM64 non-cgo cross-builds (not Windows runtime qualification).
+The new HMAC fuzz target passed 35,016 executions in its ten-second campaign;
+existing private-key exclusion fuzz passed 96,860. Repository allocation/resource
+and deterministic canary tests are included in the passed repository suite.
+Initial compatibility testing caught stale C# v2 provenance assertions; they now
+require v3 without weakening source/oracle expectations. Worker loopback and Go
+module-cache writes were sandbox-blocked first, then passed approved reruns.
+Remote CI, native Windows execution, live/customer and independent qualification
+were not run/claimed. Unrelated frontend,
+database/provider/browser-login suites are omitted per TESTING_STRATEGY.md;
+affected producers/consumers and platform/fallback checks remain in scope.
+Independent/current/customer framework qualification, general .NET factory
+context and the broader scanner gaps remain open.
+
+## PQC-052B2G5 broad scanner campaign — 2026-10-02
+
+Final local gates completed 2026-10-03 (America/New_York).
+
+Checkpoint admission note: the first staged whitespace check exposed original
+upstream trailing spaces/EOF blank lines. Do not reformat immutable specimens.
+Their attributes explicitly disable text normalization and whitespace lint for
+`*/repo/**` only; project-owned code/docs retain normal checks. The full change
+against origin/main is rechecked with that narrowly scoped fixture exception.
+
+Change class: test-only public source acquisition/admission, offline real-engine
+campaign, local reporting and synchronized planning. Product detectors, rules,
+policies, support matrix 1.14.0, report/database schemas and dependencies unchanged.
+
+Public scopes are pinned to catalog commits, retain original bytes/notices/root
+licenses and contain 221 source files plus eight licenses (1,248,773 bytes).
+Explicit acquisition needed sandbox network approval; it succeeded after approval.
+An initial narrower Go snapshot is preserved under ignored local output; the
+accepted catalog contains 21 root non-test Go files. No targets/builds/packages,
+key references or discovered URLs were executed/followed.
+
+Completed: four offline Python admission tests (private marker stops before body,
+text bounds, path/scope exclusion and redirect denial); first native/non-cgo
+campaign and repeated scans per project. Native findings: 3/2/1/0/3/6/18/6;
+fallback: 3/2/1/5/14/6/31/6; all eight selections finish without collection errors
+or failed files. Six of sixteen source probes have findings, ten do not; these are
+not algorithm/operation correctness or full recall metrics. Partial-scope markers
+keep whole-repository GREEN closed. Unique local JSON/HTML reports were generated.
+
+Final local gates passed: `make test-scanner-campaign` (four acquisition safety
+tests plus both modes); `make test-scanner-quality` (existing corpus/public and
+new campaign in both modes); race-enabled scanquality/quality-command tests;
+repository/engine/report/application tests; affected quality-package vet;
+scanner binary build/version 0.100.0; governance/crypto-agility and whitespace.
+Governance initially caught the stale B2G4 current-edge assertion; status and
+assertion now agree on B2G5 and the gate passes. Build initially logged a
+sandbox-denied module-cache write; the approved rerun succeeded. Byte-preserving
+Git attributes are verified. Final native/fallback overviews and per-selection
+reports include visible sixteen-location tables. Remote CI was not run in this
+turn. No frontend, PostgreSQL,
+Docker/Kubernetes, cloud or provider/browser-login boundary changes; those unrelated
+suites are omitted per TESTING_STRATEGY.md. Independent source adjudication,
+positive/negative application breadth, live/customer qualification and full
+parameter/operation accuracy remain open. A successful regression is not approval
+of the measured misses or native/fallback disagreements.
+
 ## PQC-052B2G4 C#/.NET whole-repository candidate — 2026-10-02
 
 Change class: test-only source collection, strict desired oracle/observed

@@ -1,5 +1,20 @@
 # Understanding the corrected assessment
 
+**HMAC reporting now distinguishes three cases:** a construction/factory has
+UNKNOWN/LOW operation; a selected typed-local ComputeHash has a source
+message-authentication operation but unknown digest/key/tag/strength; an
+unresolved receiver is a LOW-confidence `Unresolved MAC candidate`, not verified
+crypto use. None proves runtime execution. Known weak construction still requires
+attention. This C8A correction is HMAC-specific, not a completed review of every
+RSA/AES/KDF construction. See [quality checkpoint](SCANNER_QUALITY.md).
+
+For broader manual scanner testing, [the eight-language campaign](SCANNER_CAMPAIGN.md)
+provides local overview and per-selection HTML/JSON reports. Those selections do
+not cover whole upstream repositories: an explicit scope marker keeps that gap
+visible. Finding counts and HIGH/MEDIUM detector labels are not measured language
+accuracy. Sixteen source-location probes expose misses independently of the
+visible findings; full algorithm/operation/parameter adjudication remains open.
+
 The adopted visual layout uses colored dots alongside text labels, summary cards,
 sticky navigation and local search/status filters. Explicit stored status values
 drive filtering, not English labels or target text. Matching counts and Reset

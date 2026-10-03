@@ -562,6 +562,27 @@ Agent-capable operations use the same strict schema, idempotency, expected-versi
 
 ## Testing strategy
 
+ADR 0242 / C8A adds `csharpHMACAnalyzer` after native/lexical parsing. Bounded
+tokenization supplies method/scope/declaration checks; no Java expression/type
+resolution is reused. Fixed per-rule facts distinguish factory, local ComputeHash
+and unresolved candidate. Key/data arguments and nested HMAC parameters are erased
+without losing unrelated primitives. Limits and unsupported cases are in ADR 0242.
+Use/factory and candidate rule identity survive metadata-only projection; missing
+key/tag/strength stays zero/unknown. Tests retain the nine-site source oracle,
+native/fallback prior-observation tuples, adversarial declarations/scopes/arity,
+weak-selection conservation, same-line parameter isolation, JSON/HTML canaries and
+bounded fuzz. Rule/profile versions identify interpretation without schema changes.
+
+ADR 0241 / B2G5 adds test-only fixed public acquisition plus `campaign_test.go`.
+Catalog/snapshot and sixteen source anchors precede two engine runs per selection;
+both modes remain separate. Limits: 129 regular files/selection, 512-KiB files,
+8-MiB selections; acquisition totals 24 MiB and rejects private PEM markers before
+body lines, redirects, truncated trees and binary/non-UTF-8 data. A staging-only
+unsupported marker preserves partial scope; overview precision/recall are null.
+Optional reports use unique ignored directories/existing renderers. No target
+execution, network or installation occurs in tests. Full desired oracles remain
+separate from location probes. See SCANNER_CAMPAIGN.md.
+
 ADR 0240 / B2G4 reuses bounded `inspectPublicSnapshot` on all 16 unchanged Otp.NET text files and strict `dotnet_otp_desired.json`. `public_repository_dotnet_test.go` verifies exact bytes/BOM identity, MIT/per-file/CC BY-SA attribution, source-only absent signing reference, nine API anchors, two wrapper links, byte-length choices and negative contexts before scoring observed output separately. Both modes retain three HMAC constructor locations/digests, zero sample extras, six unrepresented APIs, incorrect HIGH operation, no key/tag/strength, exact 16/12/3/1 coverage, one source CBOM and repeatable JSON/HTML. It restores/builds/runs no target and changes no detector, rule, policy or schema; matrix-only metadata advances to 1.14.0. C8A semantics, C8B inventory and independent evidence remain open.
 
 ADR 0239 / C7B adds `java_configuration.go`: bounded ASCII tokens with opaque non-allowlisted strings/text blocks, matched delimiters and scope ancestry; typed immutable constants and uniquely declared pure private static zero/one-argument wrappers; four-step expression resolution; and one uniquely typed same-method unconditional init before generation. Mutation, aliases/escape, shadows, ill-typed/ambiguous/conditional/compound forms close inference. A strict CryptoDB helper projects only closed configured selector/request metadata, with duplicate/unknown-field denial. Factory labels/use and UNKNOWN/LOW operation survive pruning; classical requests yield no estimated strength and org minimum-key checks remain UNKNOWN. HTML explicitly labels configuration. Exact fixture/oracle, table-driven negative, downstream/report/browser/fuzz tests cover both modes; schema/database contracts are unchanged. ADR 0239 records bounds and C7C gaps.

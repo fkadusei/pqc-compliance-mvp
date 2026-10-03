@@ -1,0 +1,98 @@
+# Broad scanner test campaign
+
+Slice: **PQC-052B2G5** · [ADR 0241](adr/0241-broad-public-scanner-campaign.md)
+
+**C8A follow-up:** HMAC interpretation is now versioned v3/rules 1.10.0/matrix
+1.15.0/classical 1.8.0. Both modes preserve all prior tuples from the first wave
+(39 native / 68 fallback), with explicit LOW/UNKNOWN replacements permitted for
+previously over-attributed HMAC receivers. This guard is not correctness approval.
+The original counts/probes below remain the B2G5 historical checkpoint; the
+separate unchanged Otp.NET oracle gains one computation and corrected constructor
+context. C8B hash/RNG and C9 gaps remain open. Run the report target for fresh
+version-labelled output; previous reports are preserved.
+
+## First wave: actual observations
+
+Eight new source selections span every implemented language: **221 production
+source files plus eight licenses**, 1,248,773 bytes. Together with four existing
+whole-project specimens, twelve public projects are represented, not twelve
+whole-repository scans. Exact commits, paths, licenses, bytes and test-only
+SHA-256 identities are in [catalog.json](../testdata/scanner_campaign/catalog.json).
+Acquired 2026-10-02; original bytes and per-file copyright/license notices remain.
+These are test specimens, not recommended product dependencies.
+
+| Language | Project / source scope | Files | Native findings | Fallback findings |
+| --- | --- | ---: | ---: | ---: |
+| Python | [ItsDangerous](https://github.com/pallets/itsdangerous), package Python source | 8 | 3 | 3 |
+| Go | [golang-jwt/jwt](https://github.com/golang-jwt/jwt), root non-test Go | 21 | 2 | 2 |
+| Java | [Spring Security](https://github.com/spring-projects/spring-security), crypto production Java | 62 | 1 | 1 |
+| JavaScript | [jsonwebtoken](https://github.com/auth0/node-jsonwebtoken), entry points/lib | 12 | 0 | 5 |
+| TypeScript | [jose](https://github.com/panva/jose), lib; tuning-reserved | 16 | 3 | 14 |
+| C | [curl](https://github.com/curl/curl), five digest/HMAC/OpenSSL files | 5 | 6 | 6 |
+| C++ | [POCO](https://github.com/pocoproject/poco), Crypto implementation | 24 | 18 | 31 |
+| C# | [ASP.NET Core](https://github.com/dotnet/aspnetcore), Identity core; tuning-reserved | 73 | 6 | 6 |
+
+Both modes finish all selections with zero collection errors/failed files.
+Repeat scans preserve findings/coverage/posture. **Execution is not accuracy.**
+Each scan includes a staging-only `SELECTION_ONLY.campaign-scope` marker so the
+unassessed upstream remainder cannot support whole-repository GREEN.
+
+Six of sixteen pre-authored direct-call locations have a finding in both modes;
+ten have none. This is **not 37.5% language recall**: the full inventories are not
+adjudicated and a candidate at the right location can have wrong semantics.
+Overview JSON exposes each probe's observed rules; precision and recall are null.
+
+## Concrete repair backlog
+
+| Label | Evidence and next work |
+| --- | --- |
+| C8A / C8B | Repair Otp.NET constructor certainty first. ASP.NET PBKDF2/RNG selected sites are unrepresented; add reviewed .NET operation/KDF/RNG inventory without guessing key/entropy properties. |
+| PQC-052C9A | Go `rsa.SignPKCS1v15` absent while `hmac.New` is represented: review signing/verification families and aliases/shadows. |
+| PQC-052C9B / C7C | Spring dynamic `SecretKeyFactory` and `MessageDigest("SHA")` sites absent: adjudicate generic factories and SHA aliases, preserving configured-versus-generated distinctions. |
+| PQC-052C9C | `jws.sign`/`jws.verify` sites absent and native/fallback counts differ: define third-party JWT API ownership, operation and dynamic-algorithm inventory. |
+| PQC-052C9D | Explicit WebCrypto HMAC/RSA-OAEP locations absent: use fresh development fixtures, not the reserved jose selection, for typed WebCrypto admission. |
+| PQC-052C9E | POCO `RSA_new` absent; native 18 vs fallback 31 findings: distinguish construction from operation and adjudicate macros/conflicts/extras. |
+
+These are scanner gaps, not upstream vulnerability findings. Two selections are
+reserved from tuning, not independent/statistical holdouts. Write separate
+development fixtures; use reserved selections for post-fix evaluation.
+
+## Repeat and inspect
+
+The pre-C8A tuple guard runs automatically in the broad test. It preserves prior
+observations, not necessarily prior certainty or algorithm interpretation. A
+reviewed unresolved replacement is visible and must have LOW/UNKNOWN semantics;
+future false-positive removals require explicit adjudication, never blind
+rewriting of the baseline from a new scanner output.
+
+No network, database, Docker, IdP or target dependency installation is needed:
+
+```sh
+make test-scanner-campaign
+make scanner-campaign-report
+```
+
+The report target prints new `index.html` locations beneath ignored
+`pqcscan-output/scanner-campaign/`, linking eight per-selection reports. Prior
+runs are preserved. `summary.json` has counts, algorithm labels and probe
+locations, not raw source, credentials or key bodies. Per-selection reports use
+the existing source-evidence renderer and stay local; do not publish customer
+source/private reports. Ordinary `make test-scanner-quality` also runs the offline
+campaign, alongside the separate desired/observed corpus and whole-project oracles.
+
+## Next waves and acceptance
+
+1. Independently adjudicate full per-selection algorithms, operations, parameters,
+   negatives and extra findings; preserve disagreements, not output-derived answers.
+2. Add different application/library versions, wrappers/build variants and
+   generated/vendor/minified scope across languages alongside fixes.
+3. Add a no-crypto/application negative wave and fresh holdouts. Crypto-rich
+   modules alone cannot establish false-positive behavior.
+4. Repair common high-impact gaps and rerun all languages/both modes after each
+   fix, preserving historical results.
+5. Approve per-language/library/parser thresholds independently only from
+   sufficiently representative positive, negative and parameter evidence.
+
+Customer/defense/financial samples need authorization and restricted storage.
+Public source breadth does not require production infrastructure. New languages
+and mainframes remain [planned](SCANNER_COVERAGE_PLAN.md), not part of this wave.

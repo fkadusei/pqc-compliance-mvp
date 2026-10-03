@@ -1,5 +1,26 @@
 # MVP Threat Model
 
+HMAC construction laundering/receiver alias poisoning (ADR 0242): a constructor
+could imply actual MAC computation, or global lexical aliases could attribute a
+different scope's ComputeHash and expose key/data arguments. Shared bounded local
+declaration/import/scope checks admit selected source calls; mutation/escape,
+shadows, nesting/lambdas, invalid arity and budget uncertainty do not establish
+receiver proof. Key-free fixed facts, C#-only provenance gates and per-rule isolation
+close argument/parameter substitution. Unknown receivers remain LOW candidates;
+construction remains UNKNOWN operation, known weak selections remain failures,
+and uncertain evidence cannot become GREEN. Field/global-using/DI/build/overload
+and framework qualification remain open, not resolved by the conservation baseline.
+
+Broad campaign assurance inflation (ADR 0241): crypto-rich source selections can
+hide unassessed files and unreviewed extras. Immutable fixture identities and
+sixteen pre-scan source probes measure discovery only; precision/recall remain
+null, two tuning-reserved selections are not statistical approval, and explicit
+unsupported scope markers deny whole-repository GREEN. Manual fixed public
+acquisition rejects redirects/truncated trees/path escape/binary data/private
+PEM markers before following body lines, never executes target code and retains
+licenses/headers. Ordinary tests are offline. Negative/application breadth and
+independent per-cell adjudication remain necessary before acceptance claims.
+
 Npm dashboard evidence confusion and laundering (ADR 0230): an imported or historical record could be mislabelled as an accepted native root-pair comparison; a database row could carry a substituted schema, mismatched counts, unsafe package text or full lockfile metadata; and an UNKNOWN signed claim could be paired with false GREEN. The latest-detail read stays inside authenticated tenant RLS and checks exact source/job/result/report provenance, full report semantics and a narrow output allowlist. The browser repeats strict source/state, bounds, ordering, count and reason checks and renders target strings only as inert text. Historical native/import states are explicit. Receiver-side marker conservation closes the UNKNOWN/GREEN gap before acceptance. The trusted signer and privileged database administrator remain capable of presenting internally consistent false target metadata; signature does not attest installation or runtime use. No public write/egress authority is added.
 
 Npm producer downgrade and evidence-loss risk (ADR 0229): an old worker, stale policy, absent/symlinked/private-material root file, or incomplete comparison could otherwise produce an apparently complete 1.5 result for an administrator's stronger job. Job schema 1.2 is server-authored from an authenticated request and requires an exact registered profile; the SQL lease filter requires explicit runner capability; worker preflight occurs before acquisition; and receiver job/report/result checks reject downgrade. The scanner reads only bounded contained files, retains no raw body in the report, and fails without signing if the required pair is unavailable. UNKNOWN/CONFLICT is signed with fixed incomplete-scan evidence so it cannot manufacture GREEN. The trusted runner can still lie about a coherent target-controlled slot, and local synthetic PostgreSQL tests do not qualify a production runner or independent package installation.

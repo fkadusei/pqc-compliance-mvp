@@ -1,5 +1,19 @@
 # PQCScan operator guide
 
+**C8A interpretation update:** C# v3/rules 1.10.0/matrix 1.15.0/classical 1.8.0
+separate HMAC factory, source computation and unresolved receiver. Historical
+reports remain unchanged; new scans may change classification/IDs. Jobs/profiles
+pinned to earlier rules need deliberate compatible registration, not silent
+substitution or rewriting immutable records. No .NET SDK, target build, cloud or
+database migration is required. [Local tests and limits](../SCANNER_QUALITY.md).
+
+**Scanner breadth testing:** the B2G5 campaign is offline/local and needs no
+PostgreSQL, Docker, cloud or identity provider. `make scanner-campaign-report`
+creates fresh ignored run directories and preserves prior reports. Source
+selections include explicit unassessed-scope markers; no report qualifies the
+complete upstream repository. Acquisition is separate/explicit, fixed to pinned
+public scopes and never runs automatically. See [campaign](../SCANNER_CAMPAIGN.md).
+
 **C# specimen boundary:** matrix 1.14.0 adds whole-repository measurement only;
 runtime rules 1.9.0, classical profile 1.7.0 and schemas remain unchanged. No
 worker/database migration, .NET installation, restoration, target build or key

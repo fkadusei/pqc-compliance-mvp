@@ -1,9 +1,17 @@
 # PQC Compliance MVP
 
-The C#/.NET quality suite now includes a complete unchanged Otp.NET specimen with
-separately authored expectations. Both modes observe three HMAC constructors but
-leave six direct API observations missing and constructor context overstated.
-This measures gaps; it does not qualify the ecosystem or recommend that library.
+C# HMAC scans now distinguish object construction from selected typed-local
+computations, retain unresolved receiver candidates without claiming verified use,
+and remove key/data arguments from those findings. The unchanged Otp.NET specimen
+now represents four of nine authored sites; five hash/RNG gaps remain. Run
+`make test-scanner-quality` or `make scanner-campaign-report`. See
+[C8A evidence and limitations](docs/SCANNER_QUALITY.md).
+
+The original C#/.NET admission included a complete unchanged Otp.NET specimen
+with separately authored expectations. It initially found only three constructors
+and overstated operation context. C8A above supersedes that observed checkpoint;
+the source/oracle remain unchanged and are not ecosystem qualification or a
+recommendation to use that library.
 Run `make test-scanner-quality`; see [report guidance and limitations](docs/SCANNER_QUALITY.md).
 
 Java scans now trace selected immutable constants/pure local helpers and explicit
@@ -308,3 +316,12 @@ Version 0.29.0 introduced PostgreSQL-coordinated tenant/integration webhook admi
 `cmd/pqcscan` is the CLI; `cmd/pqcscan-api` is the authenticated HTTP service; `cmd/pqcscan-db` applies migrations and provisions organizations; `cmd/pqcscan-worker` is the supervised evaluation worker; `cmd/pqcscan-credential-broker` and `cmd/pqcscan-collector-broker` isolate GitHub installation-token issuance; `internal/appsigning` owns closed App-custody selection; `internal/keyprovider/awskmsapp` implements imported-key AWS KMS RS256 custody; `cmd/pqcscan-enrollment-projector` continuously projects operator-governed public workload certificates into the API's exact enrollment registry; `internal/cryptoagility` owns the enforced inventory, replacement/migration contracts, and production cryptographic-import gate; `internal/webaccess` owns browser identity/session/custody/gateway contracts; `internal/identityprovider/oidc`, `internal/authintent/memory`, `internal/sessioncustody/memory`, and `internal/webbff` implement the first explicitly evaluation-only OIDC/BFF path; `web/` contains the exact-version React/Vite dashboard workspace, generated API client, design tokens, accessible primitives, presentation mappings, fixtures and Storybook; `internal/secretprovider/vaultkvv2` provides certificate-authenticated exact-version webhook custody; `internal/transporttls` owns strict TLS 1.3 profiles plus provider-neutral atomic certificate/trust lifecycle managers; `internal/enrollment` owns strict public-certificate enrollment projection without private-key access; `internal/providerauth` owns the provider-neutral credential contract; `internal/credentialbroker` owns GitHub App JWT/token issuance and strict handlers; `internal/controlplane` owns authentication, authorization, and DTOs; `internal/engine` orchestrates native collection and deterministic decisions; `internal/discovery` owns authenticated observations and lifecycle evaluation; `internal/evidence` validates external imports; `internal/execution` contains jobs and signed-result contracts; `internal/storage/postgres` provides hosted persistence; and `internal/storage/sqlite` provides optional local history.
 
 The enterprise direction deliberately preserves the original scanner-first design. Open [Current Architecture V136](docs/CURRENT_ARCHITECTURE_V136.html) for synchronized status, [Production Identity and Privileged Access](docs/PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md) for separate user/admin profiles, managed-local users, later provider enablement, IdP-owned assurance, bootstrap and break glass, [Administration Architecture](docs/ADMINISTRATION_ARCHITECTURE.md) for the authority/configuration matrix, [Administration Task Catalog](docs/ADMIN_UX_TASK_CATALOG.md) for stable human and future-agent operations, [Local Identity Operations](docs/LOCAL_IDENTITY_OPERATIONS.md) for the evaluation identity boundary, [Detailed Frontend Architecture](docs/PQCSCAN_FRONTEND_ARCHITECTURE.html), or [Tabbed Production Architecture](docs/PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html) for the full views. V3 through V135 remain historical snapshots. Governance starts with the [Project Charter](docs/PROJECT_CHARTER.md), [Current Status](docs/STATUS.md), [Local authenticated dashboard](docs/LOCAL_WEB_DASHBOARD.md), [Cryptographic agility](docs/CRYPTO_AGILITY.md), and [Traceability](docs/TRACEABILITY.md).
+
+## Broad scanner campaign
+
+`make scanner-campaign-report` scans eight pinned public production-source selections
+across all current languages, in native and fallback modes, and prints fresh local
+HTML/JSON overview locations. No network, target execution, database or Docker is
+required. See [results, limitations and concrete gaps](docs/SCANNER_CAMPAIGN.md).
+Finding counts/location probes are not full accuracy; partial source selections
+cannot establish whole-repository GREEN. Existing reports are preserved.

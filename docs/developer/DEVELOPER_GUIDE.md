@@ -1,12 +1,30 @@
 # PQCScan developer guide
 
+**C# HMAC v3 (ADR 0242):** `csharp_hmac.go` projects fixed key-free factory,
+typed-local source operation and unresolved-candidate profiles through both parser
+modes. Never turn construction or declared type into actual digest/key strength.
+Preserve candidate uncertainty, per-rule isolation and known weak selections.
+`campaign_inventory_before_c8a.json` protects prior observations, not correctness;
+adjudicated false-positive removals require explicit source-backed exceptions.
+Run `make test-scanner-quality` / `make scanner-campaign-report`; C8B/C8C and
+independent framework qualification remain open. [Decision and API references](../adr/0242-csharp-hmac-inventory-and-operation-boundaries.md).
+
+**Broad campaign (ADR 0241):** `make test-scanner-campaign` exercises eight pinned
+public source selections in both modes; `make scanner-campaign-report` prints
+unique local HTML/JSON locations. Expected source anchors are authored before
+scanning; location candidates are not correctness or full recall. Keep desired
+oracles, observed output, per-mode failures and tuning-reserved selections separate.
+No target compilation, dependency installation or network occurs in tests. See
+[campaign, exact gaps and next waves](../SCANNER_CAMPAIGN.md).
+
 **C# whole-repository oracle (ADR 0240):** the fixed Otp.NET snapshot and strict
 `dotnet_otp_desired.json` were pinned before scanning. Keep nine direct APIs,
 wrapper/byte-request/negative roles and licensing separate from the observed
 three-constructor checkpoint; never regenerate expectations from output.
-`public_repository_dotnet_test.go` retains six missing API observations and
-incorrect HIGH operation as defects, with safe parameters/coverage/repeatability
-and JSON/HTML checks. No .NET SDK/restore/build/reference traversal is needed.
+The original checkpoint had six misses and overstated operation; C8A now records
+one additional computation and corrects construction context, leaving five
+hash/RNG sites missing. Source/oracle, safe coverage/repeatability and JSON/HTML
+checks remain. No .NET SDK/restore/build/reference traversal is needed.
 Run `make test-scanner-quality`; C8A/C8B must change interpretation only with
 reviewed versions and native/fallback adversarial evidence. See [ADR 0240](../adr/0240-dotnet-whole-repository-evidence.md).
 

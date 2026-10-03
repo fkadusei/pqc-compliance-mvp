@@ -528,7 +528,7 @@ func csharpAliasTarget(value string, aliases map[string]string, localTypes map[s
 
 func csharpCryptoType(value string) bool {
 	switch value {
-	case "RSA", "ECDsa", "ECDiffieHellman", "ECDiffieHellmanCng", "AesGcm", "RSACng", "RSACryptoServiceProvider", "ECDsaCng", "Rfc2898DeriveBytes", "RandomNumberGenerator", "Random", "HMACSHA1", "HMACSHA256", "HMACSHA384", "HMACSHA512":
+	case "RSA", "ECDsa", "ECDiffieHellman", "ECDiffieHellmanCng", "AesGcm", "RSACng", "RSACryptoServiceProvider", "ECDsaCng", "Rfc2898DeriveBytes", "RandomNumberGenerator", "Random", "HMAC", "HMACMD5", "HMACSHA1", "HMACSHA256", "HMACSHA384", "HMACSHA512":
 		return true
 	default:
 		lower := strings.ToLower(value)

@@ -6,6 +6,7 @@
 /.cache/
 /.local/
 /test-results/
+/scripts/__pycache__/
 *.db
 .env
 .api-credentials.json

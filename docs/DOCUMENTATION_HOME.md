@@ -1,5 +1,14 @@
 # PQCScan documentation
 
+Latest scanner repair: [C8A HMAC construction/computation/candidate boundaries](adr/0242-csharp-hmac-inventory-and-operation-boundaries.md).
+The unchanged .NET source oracle now has four represented API sites, five still
+missing. Prior broad observations remain guarded; C8B hash/RNG is next.
+
+Broad scanner campaign: [Eight-language results, concrete gaps and repeatable
+local reports](SCANNER_CAMPAIGN.md). Eight additional project selections contain
+221 production source files; source selections, whole-project specimens and
+reviewed accuracy oracles are distinct. Counts are not accuracy or production approval.
+
 Scanner measurement guide: [Quality results](SCANNER_QUALITY.md) and [unapproved oracle review packet](SCANNER_ORACLE_REVIEW_PACKET.md), including synthetic cases, two pinned whole public Go/JavaScript repository candidates, metric definitions, known defects and unexercised profiles. B2 representative corpus breadth, independent approval and thresholds remain open.
 
 Scanner capability reference: [Support matrix](SCANNER_SUPPORT_MATRIX.md), also available from `pqcscan capabilities --format json`. It distinguishes native/lexical/declaration/identifier handling and unmeasured quality. Python native parsing no longer requires Homebrew (ADR 0207); cgo/compiler requirements and platform qualification still apply.
