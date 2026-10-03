@@ -1,5 +1,67 @@
 # Validation Record
 
+## PQC-052B2G4 C#/.NET whole-repository candidate — 2026-10-02
+
+Change class: test-only source collection, strict desired oracle/observed
+checkpoint, licensing/provenance records and support-matrix documentation.
+ADR 0240 adds matrix 1.14.0 evidence without changing production detectors,
+CryptoDB 1.9.0, classical profile 1.7.0, report/job/database schemas, runtime
+dependencies or authenticated authority. The existing 39-case desired corpus
+and measurements are unchanged; its two baselines change only matrix version.
+
+Public tracked-tree metadata was reviewed before retrieval. A newer tag's PNG
+was avoided by selecting the complete all-text `v1.2.0` tag, not deleting any
+tracked source. Exact commit is `90c1114013f1f8b07603fccfcab52ead18af8878`;
+sixteen files/66,261 bytes compare byte-for-byte with the shallow tag checkout.
+The shared bounded snapshot helper verifies canonical identity and private-marker
+absence before the engine test. BOMs, upstream executable bits and line endings
+are retained; solution/project files are never executed. No Git metadata,
+submodule, symlink, binary or key container enters the specimen. The absent PFX
+reference is metadata only and is never fetched/resolved. No .NET, MSBuild,
+restore, target execution, network-time lookup or upstream workflow is invoked.
+
+Project MIT, per-file Devin Martin and Base32's Shane/Stack Overflow credit
+are retained. Public answer metadata dates the source contribution to 2011;
+the upstream snapshot is January 2018. Stack Overflow's official date-based
+license policy and CC BY-SA 3.0 legal URI support the supplemental Base32 notice.
+This is not an MIT-only declaration, a recommended dependency or product-code
+reuse permission. The source remains an independent offline specimen.
+
+Before scanner execution, the strict desired JSON named nine direct API
+observations (three HMAC constructors, one HMAC computation, three private hash
+factories, two cryptographic RNG sites), two wrapper links, requested-byte choices
+32/64/20 and negative/review contexts. Byte requests/digest suffixes/OTP digits
+cannot establish key size, entropy or strength. Source absence of hash-helper
+callers and best-effort overwrite comments cannot establish runtime absence or
+secure clearing. These contexts remain independently unadjudicated.
+
+Both native and non-cgo engine scans observe exactly three HMAC constructors at
+InMemoryKey.cs 127/130/133, correct digest identifiers, zero sample extras, six
+unrepresented direct APIs and no wrapper/byte mapping. Constructor operation
+is incorrectly HIGH message-authentication; the regression pins that defect
+separately from desired roles rather than approving it. Key size/strength/tag
+stay unknown. Coverage is 16 discovered/12 scanned/three skipped (two intentional)/
+one unsupported .sln, one manifest analyzed, no error. CBOM is one source-file
+HMAC record, zero dependency declarations. Overall/PQC/standards are GRAY;
+classical YELLOW requires SHA-1 MAC review. Repeat scans match.
+
+Passed local gates: pre-engine snapshot/oracle anchor/licensing checks;
+`make test-scanner-quality` in both modes; focused native race tests for quality,
+matrix and quality command; affected-package vet; CLI build; real native/fallback
+CLI JSON/HTML output; schema/report signing-reference/key-memory exclusion;
+governance and complete diff/whitespace review. The first clone was DNS-blocked
+and the approved repeat passed with hooks/credential helpers disabled; no
+dependency or credential was installed. Byte comparison used explicit system
+cmp because it was absent from the command PATH.
+
+Parser/runtime/crypto/schema/build/browser/database/cloud behavior is unchanged,
+so unrelated local browser, platform, provider/SQL and extra fuzz gates are not
+selected for this fixture/documentation slice. Required remote CI remains the
+independent merge gate and cannot be bypassed. No production/current-framework,
+representative-enterprise threshold or independent source-purpose approval is
+claimed. Next C8A factory/HMAC receiver semantics and later C8B hash/RNG inventory
+retain explicit measured gaps instead of treating this checkpoint as qualification.
+
 ## PQC-052C7B bounded Java factory configuration — 2026-10-02
 
 Change class: scanner semantic interpretation, deterministic factory policy and

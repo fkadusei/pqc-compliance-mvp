@@ -1,0 +1,30 @@
+{
+  "fixture": "kspearrin-otp-net-v1.2.0",
+  "review_status": "author-reviewed; independent review pending",
+  "scope": "Source API observations only; no runtime, key-strength, installed-library or ecosystem qualification",
+  "sites": [
+    {"file":"src/Otp.NET/InMemoryKey.cs","line":127,"api":"HMACSHA256","family":"MAC","role":"library-factory","digest":"SHA-256","anchor":"hmacAlgorithm = new HMACSHA256();"},
+    {"file":"src/Otp.NET/InMemoryKey.cs","line":130,"api":"HMACSHA512","family":"MAC","role":"library-factory","digest":"SHA-512","anchor":"hmacAlgorithm = new HMACSHA512();"},
+    {"file":"src/Otp.NET/InMemoryKey.cs","line":133,"api":"HMACSHA1","family":"MAC","role":"library-default-factory","digest":"SHA-1","anchor":"hmacAlgorithm = new HMACSHA1();"},
+    {"file":"src/Otp.NET/InMemoryKey.cs","line":107,"api":"hmac.ComputeHash","family":"MAC","role":"library-operation","digest":"","anchor":"hashedValue = hmac.ComputeHash(data);"},
+    {"file":"src/Otp.NET/KeyGeneration.cs","line":92,"api":"SHA256.Create","family":"hash","role":"unreferenced-private-factory","digest":"SHA-256","anchor":"return SHA256.Create();"},
+    {"file":"src/Otp.NET/KeyGeneration.cs","line":94,"api":"SHA512.Create","family":"hash","role":"unreferenced-private-factory","digest":"SHA-512","anchor":"return SHA512.Create();"},
+    {"file":"src/Otp.NET/KeyGeneration.cs","line":96,"api":"SHA1.Create","family":"hash","role":"unreferenced-private-default-factory","digest":"SHA-1","anchor":"return SHA1.Create();"},
+    {"file":"src/Otp.NET/KeyGeneration.cs","line":44,"api":"RandomNumberGenerator.Create","family":"cryptographic-rng","role":"library-factory","digest":"","anchor":"using(var rnd = RandomNumberGenerator.Create())"},
+    {"file":"src/Otp.NET/KeyGeneration.cs","line":46,"api":"rnd.GetBytes","family":"cryptographic-rng","role":"library-buffer-generation","digest":"","anchor":"rnd.GetBytes(key);"}
+  ],
+  "links": [
+    {"file":"src/Otp.NET/KeyGeneration.cs","line":72,"api":"masterKey.ComputeHmac","role":"key-derivation-wrapper","anchor":"return masterKey.ComputeHmac(mode, publicIdentifier);"},
+    {"file":"src/Otp.NET/Otp.cs","line":80,"api":"this.secretKey.ComputeHmac","role":"otp-consumer-wrapper","anchor":"byte[] hmacComputedHash = this.secretKey.ComputeHmac(mode, data);"}
+  ],
+  "parameters": [
+    {"file":"src/Otp.NET/KeyGeneration.cs","line":105,"name":"mode-selected-requested-byte-length","literal":32,"anchor":"return 32;"},
+    {"file":"src/Otp.NET/KeyGeneration.cs","line":107,"name":"mode-selected-requested-byte-length","literal":64,"anchor":"return 64;"},
+    {"file":"src/Otp.NET/KeyGeneration.cs","line":109,"name":"mode-selected-requested-byte-length","literal":20,"anchor":"return 20;"}
+  ],
+  "negatives": [
+    {"file":"src/Otp.NET/KeyUtilities.cs","line":50,"role":"best-effort-memory-overwrite-not-key-generation-proof","anchor":"new Random().NextBytes(sensitiveData);"},
+    {"file":"src/Otp.NET/Otp.NET.csproj","line":18,"role":"absent-signing-key-reference-not-key-material","anchor":"<AssemblyOriginatorKeyFile>vs-signing-key.pfx</AssemblyOriginatorKeyFile>"}
+  ],
+  "known_crypto_library_declarations": 0
+}

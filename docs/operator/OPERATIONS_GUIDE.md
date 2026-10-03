@@ -1,5 +1,13 @@
 # PQCScan operator guide
 
+**C# specimen boundary:** matrix 1.14.0 adds whole-repository measurement only;
+runtime rules 1.9.0, classical profile 1.7.0 and schemas remain unchanged. No
+worker/database migration, .NET installation, restoration, target build or key
+fetch is required. A project signing-key reference cannot authorize discovery
+outside the snapshot. Three reported constructors are not complete crypto
+inventory or runtime/key proof. See [tests and known gaps](../SCANNER_QUALITY.md)
+and [licensing/admission provenance](../../testdata/public_repositories/kspearrin-otp-net-v1.2.0/PROVENANCE.md).
+
 **Java C7B rollout:** Java v4, rules 1.9.0, matrix 1.13.0 and classical profile
 1.7.0 distinguish bounded configuration tracing. Schemas are unchanged; deploy
 matched scanner/receiver interpretation and newly governed digest-pinned jobs,

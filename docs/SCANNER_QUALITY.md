@@ -1,6 +1,51 @@
 # Scanner quality measurements
 
-## Current Java/JCA configuration checkpoint: PQC-052C7B
+## Current C#/.NET whole-repository checkpoint: PQC-052B2G4
+
+The unchanged [Otp.NET v1.2.0 specimen](../testdata/public_repositories/kspearrin-otp-net-v1.2.0/PROVENANCE.md)
+contains all sixteen tracked text files at one pinned commit (66,261 bytes).
+Project/per-file MIT and Base32's separately credited CC BY-SA origin are retained;
+this is not an MIT-only assertion or a recommended production dependency.
+No key container exists: the project signing-key reference is never resolved.
+No package restoration, build, target execution or network-time code runs.
+
+[Desired source anchors](../internal/scanquality/testdata/dotnet_otp_desired.json)
+were authored before scanner output: three HMAC constructors, one HMAC operation,
+three unreferenced private hash factories, and cryptographic RNG construction/use.
+Two wrapper links and mode-selected byte requests 32/64/20 are separate contexts,
+not additional primitives or actual key/entropy proof. Generic Random is used for
+best-effort overwrite, not established key generation. Its clearing guarantees,
+unreferenced helper purpose and memory-protection comments require independent
+review rather than inferred favorable security treatment.
+
+Both modes observe exactly **three HMAC constructors** at InMemoryKey.cs
+127/130/133, with correct SHA-256/SHA-512/SHA-1 identifiers and **zero sample extras**.
+The other **six direct API observations remain unrepresented**. Constructor output
+currently overstates operation as HIGH message-authentication rather than
+factory/unknown: the regression pins this defect, not its acceptability.
+All key sizes, strengths and tags remain unknown; wrappers and byte mappings
+are untraced. These are author-reviewed sample counts, not .NET precision/recall
+or ecosystem approval.
+
+Coverage is 16 discovered/12 scanned/three skipped (two intentional)/one unsupported
+`.sln`; one manifest is analyzed, no collection error, one source-file HMAC CBOM
+record and no crypto dependency declaration. Overall/PQC/standards are GRAY;
+classical is YELLOW for SHA-1 MAC review. Matrix 1.14.0 adds this evidence only;
+runtime detectors/rules/policy/report schemas and the 39-case desired corpus are
+unchanged. See [ADR 0240](adr/0240-dotnet-whole-repository-evidence.md).
+
+Verify with `make test-scanner-quality`. For a readable report after `make build`:
+
+```bash
+./bin/pqcscan scan --asset-id dotnet-otp-b2g4 --output /tmp/pqc-dotnet-b2g4 testdata/public_repositories/kspearrin-otp-net-v1.2.0/repo
+```
+
+Use a fresh output directory. Expect three findings, no invented key size/strength,
+GRAY readiness/standards and YELLOW classical review. Next **PQC-052C8A** repairs
+factory context and bounded HMAC receivers; C8B addresses hash/crypto-RNG inventory.
+Current/customer frameworks, broader wrappers and non-author review remain open.
+
+## Historical Java/JCA configuration checkpoint: PQC-052C7B
 
 The unchanged Java OTP oracle still matches six locations, zero sample extras,
 four source-file CBOM records and incomplete all-GRAY posture in both modes.
