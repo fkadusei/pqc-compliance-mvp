@@ -33,6 +33,7 @@ Production qualification claims must follow `docs/PRODUCTION_QUALIFICATION_PLAN.
 - Before publishing, inspect the exact outgoing changes for secrets, credentials, private-key bodies, sensitive configuration and private/customer artifacts. `CHAT.md`, local reports, runtime files and protected evidence must remain local and untracked.
 - If publication is unsafe, authority is unclear, or access is blocked, report the specific blocker instead of claiming a push succeeded.
 - Pushing does not authorize bypassing CI, repository protections, review or merge approvals.
+- The user has granted standing approval to merge completed slices after all required CI checks and reviews pass. Apply that approval to completed feature pull requests, without bypassing protections, using administrator overrides, or merging unresolved conflicts/security issues. Report blockers instead.
 
 # AWS guidance
 

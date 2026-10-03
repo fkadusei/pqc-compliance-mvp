@@ -2,6 +2,10 @@
 
 ## Delivery default — 2026-10-03
 
+The user subsequently granted standing merge approval for completed slices after
+required CI checks and reviews pass. AGENTS.md records this without authorizing
+administrator overrides, protection bypass or unresolved conflict/security merges.
+
 The user requested automatic pushing when appropriate. AGENTS.md now requires
 completed, proportionally validated slices to be committed/pushed to their feature
 branch after outgoing-change safety review. It grants no CI/review/merge bypass.
