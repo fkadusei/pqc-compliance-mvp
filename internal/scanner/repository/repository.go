@@ -501,7 +501,7 @@ func (s Scanner) scanLines(ctx context.Context, root, path string, lines []strin
 		}
 		for _, rule := range s.DB.Rules {
 			if (rule.ID == "java-mac-factory" || rule.ID == "java-key-generator-factory") &&
-				(ext != ".java" || analyzed.Detector != "java-tree-sitter-v3" && analyzed.Detector != "java-lexical-v3") {
+				(ext != ".java" || analyzed.Detector != "java-tree-sitter-v4" && analyzed.Detector != "java-lexical-v4") {
 				continue // These markers require the exact reviewed Java admission path.
 			}
 			ruleLine, ruleText := analyzed, matchText
@@ -519,12 +519,26 @@ func (s Scanner) scanLines(ctx context.Context, root, path string, lines []strin
 				continue
 			}
 			rel, _ := filepath.Rel(root, path)
+			algorithm := rule.Algorithm
+			use := rule.Use
+			if rule.ID == "hmac" && ext == ".java" && strings.Contains(ruleLine.Searchable, "; factory-observation") {
+				use = "factory-observation"
+			}
+			if rule.ID == "java-key-generator-factory" {
+				if len(ruleLine.Facts) > 1 {
+					algorithm = "Multiple key factory configurations"
+				}
+				selector, _ := cryptodb.JavaFactoryConfiguration(ruleLine.Facts)
+				if label := cryptodb.JavaFactoryAlgorithmLabel(selector); label != "" {
+					algorithm = label
+				}
+			}
 			sum := sha256.Sum256([]byte(fmt.Sprintf("%s:%d:%s", rel, line, rule.ID)))
 			evidence := strings.TrimSpace(ruleLine.Searchable)
 			if len(evidence) > 160 {
 				evidence = evidence[:160] + "…"
 			}
-			findings = append(findings, model.Finding{ID: fmt.Sprintf("%x", sum[:8]), RuleID: rule.ID, RuleVersion: s.DB.Version, Scanner: s.Name(), Category: rule.Category, Algorithm: rule.Algorithm, Use: rule.Use, QuantumRisk: rule.QuantumRisk, Status: rule.Status, Confidence: ruleLine.Confidence, Detector: ruleLine.Detector, EvidenceKind: ruleLine.Kind, SemanticFacts: ruleLine.Facts, Location: model.Location{File: filepath.ToSlash(rel), Line: line}, Evidence: evidence, Remediation: remediation(rule)})
+			findings = append(findings, model.Finding{ID: fmt.Sprintf("%x", sum[:8]), RuleID: rule.ID, RuleVersion: s.DB.Version, Scanner: s.Name(), Category: rule.Category, Algorithm: algorithm, Use: use, QuantumRisk: rule.QuantumRisk, Status: rule.Status, Confidence: ruleLine.Confidence, Detector: ruleLine.Detector, EvidenceKind: ruleLine.Kind, SemanticFacts: ruleLine.Facts, Location: model.Location{File: filepath.ToSlash(rel), Line: line}, Evidence: evidence, Remediation: remediation(rule)})
 		}
 	}
 	return findings, nil

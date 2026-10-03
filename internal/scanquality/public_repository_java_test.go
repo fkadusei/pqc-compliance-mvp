@@ -118,13 +118,17 @@ func TestPinnedWholeJavaOTPRepository(t *testing.T) {
 		t.Fatalf("%s Java observed checkpoint changed: desired_factories=%d findings=%d declarations=%d; inspect source roles and semantics before re-baselining", parserBuildMode, len(desired.Sites), len(r.Findings), len(r.CBOM))
 	}
 	for _, f := range r.Findings {
+		expectedParameters := model.CryptographicParameters{Operation: model.OperationUnknown, OperationConfidence: "LOW"}
+		if f.Location.File == desired.Parameters[0].File && f.Location.Line == desired.Parameters[0].Line-1 {
+			expectedParameters.KeySizeBits = desired.Parameters[0].Literal
+		}
 		rule := "java-mac-factory"
 		for _, site := range desired.Sites {
 			if site.File == f.Location.File && site.Line == f.Location.Line && site.Family == "symmetric-key-generator" {
 				rule = "java-key-generator-factory"
 			}
 		}
-		if !seen[f.Location] || f.RuleID != rule || f.Status != model.Gray || f.Parameters == nil || *f.Parameters != (model.CryptographicParameters{Operation: model.OperationUnknown, OperationConfidence: "LOW"}) || f.Classical == nil || f.Classical.Status != model.Gray || f.Classical.Operation != model.OperationUnknown || f.Use != "factory-observation" {
+		if !seen[f.Location] || f.RuleID != rule || f.Status != model.Gray || f.Parameters == nil || *f.Parameters != expectedParameters || f.Classical == nil || f.Classical.Status != model.Gray || f.Classical.Operation != model.OperationUnknown || f.Use != "factory-observation" {
 			t.Fatalf("invented or misplaced Java factory semantics: %+v", f)
 		}
 		delete(seen, f.Location)
@@ -144,7 +148,7 @@ func TestPinnedWholeJavaOTPRepository(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(r.Findings, second.Findings) || !reflect.DeepEqual(r.CBOM, second.CBOM) || !reflect.DeepEqual(r.Coverage, second.Coverage) || r.Status != second.Status {
 		t.Fatal("Java snapshot scan is not repeatable")
 	}
-	t.Logf("%s: desired JCA factories=6 (MAC=4, key-generator=2), observed=6, extra=0; configured 512-bit site unresolved; all posture dimensions GRAY", parserBuildMode)
+	t.Logf("%s: desired JCA factories=6 (MAC=4, key-generator=2), observed=6, extra=0; explicit requested 512-bit configuration captured, computed size unknown; all posture dimensions GRAY", parserBuildMode)
 }
 
 func checkJavaOTPAnchor(t *testing.T, file string, line int, anchor string) {

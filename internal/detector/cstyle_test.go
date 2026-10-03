@@ -42,7 +42,7 @@ const pair = makePair(
 }
 
 func isJavaDetector(value string) bool {
-	return value == "java-tree-sitter-v3" || value == "java-lexical-v3"
+	return value == "java-tree-sitter-v4" || value == "java-lexical-v4"
 }
 
 func isJavaScriptDetector(value string) bool {

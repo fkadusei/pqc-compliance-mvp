@@ -1,6 +1,48 @@
 # Scanner quality measurements
 
-## Current Java/JCA factory checkpoint: PQC-052C7A
+## Current Java/JCA configuration checkpoint: PQC-052C7B
+
+The unchanged Java OTP oracle still matches six locations, zero sample extras,
+four source-file CBOM records and incomplete all-GRAY posture in both modes.
+Its benchmark now exposes an explicit **requested 512 bits**. Its cross-class
+algorithm getter and computed `getMacLength() * 8` remain unknown. No strength,
+entropy, successful generation or actual runtime operation is inferred.
+
+Selected final String/int configuration and pure private static zero/one-argument
+wrappers resolve under bounded type/name/write/scope checks. A uniquely typed
+same-method receiver may expose one unconditional init request before generation.
+Reassignment, shadows, aliases/escape, conditional/duplicate init, ill-typed or
+ambiguous wrappers, octal/computed values and unsupported source budgets close
+inference. Native and fallback share the reader; inferred facts are MEDIUM
+confidence, not a measured probability. Public algorithm selectors retain factory
+context; obsolete selections are classical RED and SHA-1 MAC selection requires
+YELLOW review. No factory gives PQC GREEN or minimum-actual-key policy PASS.
+Java text blocks are opaque to calls/imports/constants. Co-located bad selections
+preserve RED without mixing scalar parameters across separate factory uses.
+
+The original synthetic [configuration demonstration](../testdata/repositories/java-factory-configuration/FactoryConfiguration.java)
+has five separately asserted sites: AES/requested 256 through pure helpers,
+HMAC-MD5 and DES configuration, HmacSHA512 with unknown computed size, and a
+dynamic MAC with unknown algorithm. It is non-deployable read-only test data.
+Both weak configurations are flagged; neither hash suffix nor output length
+creates a key size. Java v4/rules 1.9.0/matrix 1.13.0/classical 1.7.0 identify this
+interpretation; the existing 39-case desired corpus and report schema are unchanged.
+
+Run `make test-scanner-quality`. For a readable demonstration after `make build`:
+
+```bash
+./bin/pqcscan scan --asset-id java-configuration-demo --output /tmp/pqc-java-configuration-demo testdata/repositories/java-factory-configuration
+```
+
+Choose a fresh output directory. Expect five findings, PQC GRAY, classical/overall
+RED, requested 256 bits on the AES factory and no strength estimate. The separate
+pinned public fixture remains six findings/all-GRAY and shows requested 512 bits.
+The HTML label is explicitly **Requested key size (configuration only)**; the
+no-egress Chrome harness checks parity, qualification, mobile and print behavior.
+Neither sample qualifies Java ecosystems. See [ADR 0239](adr/0239-bounded-java-factory-configuration.md).
+Broader C7C remains tracked; next scanner corpus slice is **PQC-052B2G4** for C#/.NET.
+
+## Historical Java/JCA factory checkpoint: PQC-052C7A
 
 Both parser modes now match **all six unchanged authored Java OTP sites**: four
 unresolved MAC and two symmetric-key factories, **zero extras in this sample**,

@@ -4,6 +4,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/example/pqcscan/internal/contentdigest"
@@ -28,6 +29,65 @@ type Rule struct {
 type Database struct {
 	Version string `json:"version"`
 	Rules   []Rule `json:"rules"`
+}
+
+// JavaFactoryConfiguration reads only the closed C7B fact profile. Duplicate,
+// substituted, noncanonical or compound same-line metadata remains unresolved.
+func JavaFactoryConfiguration(facts []string) (string, int) {
+	if len(facts) != 1 {
+		return "", 0
+	}
+	parts := strings.Split(facts[0], "; ")
+	if len(parts) < 2 || parts[0] != "KeyGenerator.getInstance(<unresolved>)" && parts[0] != "KeyGenerator.getInstance(<configured>)" || parts[1] != "factory-observation" {
+		return "", 0
+	}
+	algorithm, bits := "", 0
+	for _, part := range parts[2:] {
+		if strings.HasPrefix(part, "configured-algorithm=") {
+			value := strings.TrimPrefix(part, "configured-algorithm=")
+			if algorithm != "" || JavaFactoryAlgorithmLabel(value) == "" {
+				return "", 0
+			}
+			algorithm = value
+		} else if strings.HasPrefix(part, "configured-key-size-bits=") {
+			value := strings.TrimPrefix(part, "configured-key-size-bits=")
+			n, err := strconv.Atoi(value)
+			if bits != 0 || err != nil || n < 1 || n > 65536 || strconv.Itoa(n) != value {
+				return "", 0
+			}
+			bits = n
+		} else {
+			return "", 0
+		}
+	}
+	if (parts[0] == "KeyGenerator.getInstance(<configured>)") != (algorithm != "") {
+		return "", 0
+	}
+	return algorithm, bits
+}
+
+func JavaFactoryAlgorithmLabel(selector string) string {
+	switch selector {
+	case "AES":
+		return "AES (key factory)"
+	case "DES":
+		return "DES (key factory)"
+	case "DESede":
+		return "TDEA (key factory)"
+	case "ChaCha20":
+		return "ChaCha20 (key factory)"
+	case "HmacMD5":
+		return "HMAC-MD5 (key factory)"
+	case "HmacSHA1":
+		return "HMAC-SHA-1 (key factory)"
+	case "HmacSHA256":
+		return "HMAC-SHA-256 (key factory)"
+	case "HmacSHA384":
+		return "HMAC-SHA-384 (key factory)"
+	case "HmacSHA512":
+		return "HMAC-SHA-512 (key factory)"
+	}
+	return ""
 }
 
 // EmbeddedDigest identifies the exact product-owned rules bytes, not target input.

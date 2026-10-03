@@ -1,5 +1,17 @@
 # PQCScan developer guide
 
+**Bounded Java configuration (ADR 0239):** `java_configuration.go` is a data-only
+ASCII token/scope reader shared by both parser modes, not a compiler. It resolves
+selected typed final values/pure private static returns and one safe same-method
+init request. Preserve type/write/shadow/alias/escape/control-flow and resource
+closure; never evaluate arbitrary expressions or copy string/key arguments.
+Strict public fact metadata projects through CryptoDB/classical policy to
+existing fields. Factory Use/RuleID, UNKNOWN operation and no estimated strength
+must survive worker/dashboard paths; min-actual-key requirements remain UNKNOWN.
+Tests include adversarial tables, unchanged public oracles, an original synthetic
+demo and real no-egress HTML-browser checks. Versions and compatibility are in
+[ADR 0239](../adr/0239-bounded-java-factory-configuration.md). C7C remains open.
+
 **Java factory admission (ADR 0238):** `java_factories.go` wraps both default Java parsers with exact/conservative factory admission and argument-free RuleFacts. Two distinct CryptoDB families preserve unresolved MAC and symmetric-key factories; reviewed literal HMAC forms retain the specific rule without duplication. Unknown operation remains LOW confidence and all posture dimensions GRAY. Syntax/Unicode/budget failure lowers file coverage through the existing fixed parser error. `public_repository_java_test.go` matches all six unchanged separately authored anchors in both modes, with four source-file CBOM entries and no dependencies. Run `make test-scanner-quality` and retain the desired oracle/source bytes; do not regenerate them from observations. Bounds, compatibility and unresolved static imports/parameters/provider/build semantics are in [ADR 0238](../adr/0238-neutral-java-jca-factory-inventory.md). Next C7B traces reviewed local configuration, not whole-program analysis.
 
 **JavaScript HMAC module context (ADR 0236):** repository source reads now defer admitted regular `.js`/`.jsx` files into a bounded in-memory map before analysis. `detector.NewJavaScriptModules` takes data only, resolves selected static local CommonJS/default-ESM exports, and wraps the existing native/lexical analyzers with minimized HMAC facts. Do not add filesystem, package-manager or network reads to this resolver. Preserve marker exclusion, snapshot/token/call/depth limits, cancellation and conflict denial. Hashes on factory consumers remain unknown; a caller argument alone does not prove a selected digest. Run `make test-scanner-quality` plus affected scanner/report safety gates. See [ADR 0236](../adr/0236-bounded-javascript-local-module-hmac-resolution.md), [support matrix](../SCANNER_SUPPORT_MATRIX.md) and [quality evidence](../SCANNER_QUALITY.md).

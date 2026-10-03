@@ -1,5 +1,69 @@
 # Validation Record
 
+## PQC-052C7B bounded Java factory configuration — 2026-10-02
+
+Change class: scanner semantic interpretation, deterministic factory policy and
+qualified HTML text, with existing metadata-only/dashboard consumers. ADR 0239
+pins Java v4, rules 1.9.0, matrix 1.13.0 and classical profile 1.7.0. No product
+cryptographic primitive/dependency, report/job/result/database schema, tenant,
+credential, execution or network authority changed. Desired 39-case corpus and
+pinned upstream/oracle bytes are unchanged; synthetic baseline changes are only
+matrix/ruleset/detector versions. Configuration budgets apply only when an
+eligible JCA factory needs the reader; an unrelated 65-method RSA file retains
+its original admission rather than receiving a configuration-only budget error.
+
+Evidence:
+
+- Both modes retain all six exact Java OTP sites, zero extras, four source-file
+  records and zero library declarations with unchanged incomplete coverage and
+  GRAY posture. Explicit requested 512 bits is captured; computed size/cross-class
+  algorithms and effective strength remain unknown. Original separate literal
+  and computed parameter anchors remain the desired oracle.
+- Original five-site synthetic Java fixture exposes helper-derived AES/requested
+  256, HMAC-MD5/DES configuration, HmacSHA512 with unknown computed size, and a
+  dynamic unresolved MAC. Obsolete configurations are classical RED; no request
+  or hash suffix grants strength, actual-operation evidence or GREEN.
+- Native/fallback table cases cover typed final values, zero/one-argument pure
+  private static wrappers, qualified declarations and requests, plus mutable,
+  reassigned, shadowed, compact-declarator, ill-typed, aliased/escaped, conditional,
+  duplicate or generation-first forms; overloaded/side-effect/public/cyclic
+  wrappers; octal/negative/zero/oversized/computed or multi-argument values;
+  strict metadata substitution/duplicates, source/token/method bounds and fixed
+  parser failure coverage. Native/fallback existing positive cases remain.
+- Actual-key minimum and known-operation requirements return UNKNOWN for factory
+  requests. Worker pruning removes evidence/facts but retains factory kind,
+  requested size and unknown operation; dashboard preserves use and no strength.
+  Real engine JSON/HTML schema and secret-canary tests cover projections and
+  configured weak-selector policy. No raw wrapper or arbitrary string survives.
+- Real headless Chrome loads only the public-fixture local report. Six-site JSON
+  parity, visible **Requested key size (configuration only): 512 bits**, no
+  estimated strength, 390-pixel reflow and full print qualification pass with
+  zero page errors or HTTP(S) egress. `agent-browser` was unavailable; the existing
+  project Playwright harness pattern was reused in a narrowly scoped script.
+  Initial sandbox launch failed; the approved outside-sandbox repeat passed.
+- Native affected-package race suites and non-cgo suites cover detector, rules,
+  classical, repository, quality, engine, report, policy/evaluator, matrix, CLI,
+  signed execution, worker and dashboard. The non-cgo worker suite initially
+  could not bind its temporary loopback test server; the approved repeat passed.
+  This environment failure was not relabelled as a scanner defect or success.
+- Five-second two-worker factory-minimality, C-style and private-key-body fuzz
+  gates pass; the final repeats executed 32,264 / 24,274 / 40,930 inputs.
+  Native repository allocation/resource tests, Windows AMD64/ARM64 compile gates,
+  affected vet, CLI build, governance and diff review are selected. Cross-builds
+  and bounded fuzz are not full platform or security qualification.
+- Five-repository acceptance passes with RED/RED/RED/GRAY/RED and clean output
+  private-material canaries. Java text blocks cannot forge executable calls,
+  imports or constants. Co-located weak factory selections preserve classical
+  RED without assigning scalar size/digest across distinct uses; HMAC factories
+  retain UNKNOWN operation and fixed derived-configuration provenance.
+
+Remote required CI remains an independent merge gate. Database/cloud/identity/
+Kubernetes local gates are omitted because their contracts and authority are
+unchanged; the scoped report browser gate covers the changed wording without
+requiring unrelated admin UI testing. No independently adjudicated ecosystem
+threshold or production qualification is claimed. Broader Java C7C and general
+provenance presentation remain open; next scanner corpus slice is B2G4 C#/.NET.
+
 ## PQC-052C7A neutral Java/JCA factory inventory — 2026-10-02
 
 Change class: scanner evidence/admission, two deterministic neutral rule families

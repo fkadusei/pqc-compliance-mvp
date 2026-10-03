@@ -27,7 +27,7 @@ class Service {
 		}
 	}
 	call := a.Analyze(7, "    return KeyPairGenerator.getInstance(")
-	if call.Detector != "java-tree-sitter-v3" || call.Confidence != "HIGH" || !containsFact(call.Facts, `KeyPairGenerator.getInstance("RSA")`) {
+	if call.Detector != "java-tree-sitter-v4" || call.Confidence != "HIGH" || !containsFact(call.Facts, `KeyPairGenerator.getInstance("RSA")`) {
 		t.Fatalf("missing native Java call fact: %+v", call)
 	}
 }
@@ -42,7 +42,7 @@ class Service {
 }`)
 	a := ForSource("Service.java", source)
 	call := a.Analyze(5, `    kpg.initialize(new ECGenParameterSpec("secp256r1"));`)
-	if call.Detector != "java-tree-sitter-v3" || !containsFact(call.Facts, `KeyPairGenerator.initialize`, `secp256r1`) {
+	if call.Detector != "java-tree-sitter-v4" || !containsFact(call.Facts, `KeyPairGenerator.initialize`, `secp256r1`) {
 		t.Fatalf("typed Java receiver was not canonicalized: %+v", call)
 	}
 }

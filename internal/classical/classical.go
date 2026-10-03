@@ -4,17 +4,19 @@
 package classical
 
 import (
+	"fmt"
 	"regexp"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/example/pqcscan/internal/cryptodb"
 	"github.com/example/pqcscan/internal/model"
 )
 
 const (
 	ProfileName    = "NIST"
-	ProfileVersion = "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.6.0"
+	ProfileVersion = "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.7.0"
 )
 
 type Result struct {
@@ -74,6 +76,14 @@ func extractCryptographicParameters(finding model.Finding, assessment model.Clas
 	combined := findingText(finding)
 	parameters := model.CryptographicParameters{Operation: assessment.Operation, OperationConfidence: assessment.OperationConfidence,
 		EstimatedSecurityStrengthBits: assessment.StrengthBits}
+	if finding.RuleID == "java-key-generator-factory" {
+		_, parameters.KeySizeBits = cryptodb.JavaFactoryConfiguration(finding.SemanticFacts)
+		parameters.Digest = canonicalDigest(strings.ToUpper(finding.Algorithm), finding.RuleID)
+		return &parameters // Requested configuration, never estimated strength or actual key proof.
+	}
+	if finding.RuleID == "hmac" && finding.Use == "factory-observation" && len(finding.SemanticFacts) > 1 {
+		return &parameters
+	}
 	if bits, ok := rsaBits(combined); ok && (finding.RuleID == "rsa" || strings.EqualFold(finding.Algorithm, "RSA") || strings.Contains(combined, "PUBLIC-KEY=RSA-")) {
 		parameters.KeySizeBits = bits
 		if parameters.EstimatedSecurityStrengthBits == 0 {
@@ -238,7 +248,36 @@ func assess(finding model.Finding, context EvaluationContext) (model.ClassicalAs
 		return classical, standard
 	}
 	switch finding.RuleID {
-	case "java-mac-factory", "java-key-generator-factory":
+	case "java-key-generator-factory":
+		weak, sensitive := false, false
+		for _, fact := range finding.SemanticFacts {
+			selector, _ := cryptodb.JavaFactoryConfiguration([]string{fact})
+			weak = weak || selector == "DES" || selector == "DESede" || selector == "HmacMD5"
+			sensitive = sensitive || selector == "HmacSHA1"
+		}
+		if len(finding.SemanticFacts) > 1 && weak {
+			set(model.Red, model.ComplianceDisallowed, "At least one co-located key factory selects an obsolete algorithm; scalar parameters are not assigned across these calls. Runtime use remains unverified.", reference, 0)
+			return classical, standard
+		}
+		if len(finding.SemanticFacts) > 1 && sensitive {
+			set(model.Yellow, model.ComplianceReviewRequired, "Co-located factory configuration includes a legacy SHA-1 MAC; individual key properties and runtime use remain unresolved.", "NIST FIPS 198-1 and SP 800-107 Rev. 1", 0)
+			return classical, standard
+		}
+		_, bits := cryptodb.JavaFactoryConfiguration(finding.SemanticFacts)
+		reason := "A key factory configuration is observed; generated-key properties and actual cryptographic use remain unresolved."
+		if bits > 0 {
+			reason = fmt.Sprintf("The key factory requests %d bits; this is source configuration, not generated-key entropy or proven security strength. Actual use remains unresolved.", bits)
+		}
+		switch finding.Algorithm {
+		case "DES (key factory)", "TDEA (key factory)", "HMAC-MD5 (key factory)":
+			set(model.Red, model.ComplianceDisallowed, "The configured key factory selects an obsolete algorithm disallowed for new protection; runtime execution is not established.", reference, 0)
+		case "HMAC-SHA-1 (key factory)":
+			set(model.Yellow, model.ComplianceReviewRequired, "The configured key factory selects a legacy SHA-1 MAC; key properties and actual operation require review.", "NIST FIPS 198-1 and SP 800-107 Rev. 1", 0)
+		default:
+			set(model.Gray, model.ComplianceReviewRequired, reason, "JCA factory configuration; no algorithm compliance approval", 0)
+		}
+		return classical, standard
+	case "java-mac-factory":
 		set(model.Gray, model.ComplianceReviewRequired, "A JCA factory or availability probe is observed; algorithm selection, key properties and actual cryptographic use are unresolved.", "JCA factory inventory; no algorithm compliance claim", 0)
 		return classical, standard
 	case "aes-block":

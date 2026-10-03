@@ -29,6 +29,9 @@ func newCStyleAnalyzer(extension string, source []byte) (Analyzer, bool) {
 	javaImports := map[string]bool{}
 	if extension == ".java" || extension == ".cs" {
 		searchable = maskCStyleStrings(sanitized)
+		if extension == ".java" {
+			searchable = maskJavaStrings(sanitized)
+		}
 		localTypes = localCryptoTypes(extension, searchable)
 		if extension == ".java" {
 			javaImports = javaCryptoImports(searchable)
@@ -226,6 +229,52 @@ func maskCStyleStrings(source []byte) []byte {
 			quote = b
 			out[i] = ' '
 		}
+	}
+	return out
+}
+
+// Java text blocks are opaque too, even when they contain quotes and fake calls.
+// Preserve offsets/newlines so neither import analysis nor fallback can read
+// documentation inside a string as executable code.
+func maskJavaStrings(source []byte) []byte {
+	out := append([]byte(nil), source...)
+	for i := 0; i < len(source); i++ {
+		quote := source[i]
+		if quote != '"' && quote != '\'' {
+			continue
+		}
+		start := i
+		triple := quote == '"' && i+2 < len(source) && source[i+1] == '"' && source[i+2] == '"'
+		if triple {
+			i += 3
+		} else {
+			i++
+		}
+		for i < len(source) {
+			if source[i] == '\\' {
+				i += 2
+				continue
+			}
+			if triple {
+				if i+2 < len(source) && source[i] == '"' && source[i+1] == '"' && source[i+2] == '"' {
+					i += 3
+					break
+				}
+			} else if source[i] == quote {
+				i++
+				break
+			}
+			i++
+		}
+		if i > len(source) {
+			i = len(source)
+		}
+		for j := start; j < i; j++ {
+			if source[j] != '\n' && source[j] != '\r' {
+				out[j] = ' '
+			}
+		}
+		i--
 	}
 	return out
 }
