@@ -1,2 +1,2 @@
 # Upstream snapshot bytes/line endings are test evidence, not project formatting.
-*/repo/** -text
+*/repo/** -text -whitespace

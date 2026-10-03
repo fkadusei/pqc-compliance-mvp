@@ -4,6 +4,12 @@
 
 Final local gates completed 2026-10-03 (America/New_York).
 
+Checkpoint admission note: the first staged whitespace check exposed original
+upstream trailing spaces/EOF blank lines. Do not reformat immutable specimens.
+Their attributes explicitly disable text normalization and whitespace lint for
+`*/repo/**` only; project-owned code/docs retain normal checks. The full change
+against origin/main is rechecked with that narrowly scoped fixture exception.
+
 Change class: test-only public source acquisition/admission, offline real-engine
 campaign, local reporting and synchronized planning. Product detectors, rules,
 policies, support matrix 1.14.0, report/database schemas and dependencies unchanged.
