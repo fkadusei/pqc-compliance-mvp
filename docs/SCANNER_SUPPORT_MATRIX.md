@@ -2,7 +2,7 @@
 
 Generated from `internal/supportmatrix/matrix.json`; do not edit this view independently.
 
-Schema: 1.0.0. Matrix: 1.16.0. CryptoDB: 1.11.0. Quality: **unmeasured**.
+Schema: 1.0.0. Matrix: 1.17.0. CryptoDB: 1.12.0. Quality: **unmeasured**.
 
 Repository detection capabilities; not installed-build attestation or production ecosystem qualification.
 
@@ -279,15 +279,15 @@ Existing test references (not accuracy measurements):
 - Status: **bounded-patterns**; quality: **unmeasured**
 - Extensions: .cs
 - Library/API release range: Not qualified against a library release range; syntactic patterns only.
-- Parser: csharp-tree-sitter-v4 with bounded MAC/hash/RNG inventory
-- Fallback: csharp-lexical-v4 with shared bounded inventory; no whole-ecosystem equivalence
-- API families: RSA.Create/SignData/SignHash/VerifyData/Encrypt/Decrypt; ECDsa; ECDiffieHellman; AesGcm; Rfc2898DeriveBytes; HMAC/HMACMD5/SHA-1/SHA-2 construction/factory; selected same-method ComputeHash; static HashData/TryHashData; MD5/SHA1/SHA256/SHA384/SHA512/HashAlgorithm factories; RandomNumberGenerator Create/Fill/static GetBytes and selected local GetBytes/GetNonZeroBytes; no entropy/implementation proof
+- Parser: csharp-tree-sitter-v5 with bounded MAC/hash/RNG/PBKDF2 inventory
+- Fallback: csharp-lexical-v5 with shared bounded inventory; no whole-ecosystem equivalence
+- API families: RSA.Create/SignData/SignHash/VerifyData/Encrypt/Decrypt; ECDsa; ECDiffieHellman; AesGcm; Rfc2898DeriveBytes construction; bounded direct Rfc2898DeriveBytes.Pbkdf2 and Microsoft.AspNetCore KeyDerivation.Pbkdf2 source calls; HMAC/HMACMD5/SHA-1/SHA-2 construction/factory; selected same-method ComputeHash; static HashData/TryHashData; MD5/SHA1/SHA256/SHA384/SHA512/HashAlgorithm factories; RandomNumberGenerator Create/Fill/static GetBytes and selected local GetBytes/GetNonZeroBytes; no entropy/implementation proof
 - Operations: source-call candidate; runtime execution not established
-- Parameters: HashAlgorithmName and padding identifiers; reviewed literal key size/KDF/tag arguments
+- Parameters: HashAlgorithmName and padding identifiers; reviewed literal key size/KDF/tag arguments; direct PBKDF2 safe literal iteration count and owned public digest selector; no password/salt/output/strength evidence
 
 Limitations:
 
-- No dependency-injection resolution, complete overload analysis or cross-file receiver typing.
+- No dependency-injection resolution, complete overload analysis or cross-file receiver typing. PBKDF2 mixed-named/unsupported shapes stay LOW/UNKNOWN; constants/wrappers/fields and framework selection remain unresolved.
 - Same-file crypto-named type conflicts and inert strings are filtered; project-wide global usings and interpolation in lexical fallback remain unresolved. Malformed-source raw pattern fallback fails collection coverage.
 - Lexical fallback does not reproduce native C# alias/type behavior.
 - All nine authored Otp.NET source API observations are represented in both modes: three HMAC constructors, one HMAC computation, three SHA factories and RNG construction/buffer generation. This is one sample, not .NET precision/recall or runtime qualification.
@@ -300,6 +300,7 @@ Implementation:
 - [internal/detector/cstyle.go](../internal/detector/cstyle.go)
 - [internal/detector/csharp_hmac.go](../internal/detector/csharp_hmac.go)
 - [internal/detector/csharp_inventory.go](../internal/detector/csharp_inventory.go)
+- [internal/detector/csharp_pbkdf2.go](../internal/detector/csharp_pbkdf2.go)
 - [internal/cryptodb/rules.json](../internal/cryptodb/rules.json)
 
 Existing test references (not accuracy measurements):
@@ -310,6 +311,7 @@ Existing test references (not accuracy measurements):
 - [internal/detector/csharp_hmac_test.go](../internal/detector/csharp_hmac_test.go): `TestCSharpHMACReceiverConflictsClose`
 - [internal/scanquality/csharp_hmac_inventory_test.go](../internal/scanquality/csharp_hmac_inventory_test.go): `TestCSharpHMACInventoryPolicyAndReports`
 - [internal/detector/csharp_inventory_test.go](../internal/detector/csharp_inventory_test.go): `TestCSharpHashRNGOwnershipAndScopeClosure`
+- [internal/scanquality/csharp_pbkdf2_test.go](../internal/scanquality/csharp_pbkdf2_test.go): `TestCSharpPBKDF2PerCallPolicyAndPrivacy`
 
 ## Rust — Generic rule-pattern inventory; no dedicated crate semantics
 

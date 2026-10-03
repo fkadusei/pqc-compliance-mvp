@@ -95,6 +95,7 @@ func TestCSharpQualifiedHashAndRNGFactCopies(t *testing.T) {
 func FuzzCSharpInventoryClosedFacts(f *testing.F) {
 	f.Add([]byte(`using System.Security.Cryptography; class C { void F(byte[] data) { var rng=RandomNumberGenerator.Create();rng.GetBytes(data);SHA256.Create(); } }`))
 	f.Add([]byte(`class SHA256 {} class C { object F() { return SHA256.Create(); } }`))
+	f.Add([]byte(`using System.Security.Cryptography; class C { void F(){Rfc2898DeriveBytes.Pbkdf2(password,salt,999,HashAlgorithmName.SHA256,32);} }`))
 	f.Fuzz(func(t *testing.T, source []byte) {
 		if len(source) > 64*1024 {
 			t.Skip()
@@ -104,7 +105,7 @@ func FuzzCSharpInventoryClosedFacts(f *testing.F) {
 			return
 		}
 		for line := 1; line <= strings.Count(string(source), "\n")+1; line++ {
-			for _, rule := range []string{"csharp-hash-factory", "csharp-crypto-rng"} {
+			for _, rule := range []string{"csharp-hash-factory", "csharp-crypto-rng", "csharp-pbkdf2"} {
 				facts, _ := a.RuleFacts(line, rule)
 				for _, fact := range facts {
 					if len(fact) > 180 || strings.ContainsAny(fact, "\r\n") || !strings.Contains(fact, "provenance=bounded-csharp-") {

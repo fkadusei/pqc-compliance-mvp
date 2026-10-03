@@ -562,6 +562,17 @@ Agent-capable operations use the same strict schema, idempotency, expected-versi
 
 ## Testing strategy
 
+ADR 0244 / C8C1 adds `csharp_pbkdf2.go`: fixed owned static calls, exact enum
+selectors, five-argument positional or all-named layouts, bounded literal counts
+and opaque password/salt/output data. Unknown or ambiguous shapes stay candidates.
+`cryptodb.CSharpPBKDF2Parameters` validates one closed profile; the C# v5-gated
+collector creates file/line/rule/ordinal findings and excludes them from generic
+line de-duplication. Nested calls cannot contribute parameters to outer rules.
+Classical 1.10.0 preserves valid typed count/digest and invalid labels after metadata
+pruning; output bytes never become actual strength. Tests cover aliases/shadows,
+multiline/arity/names/overloads, same-line identity, privacy and unchanged public
+source anchors. Rules 1.12.0/matrix 1.17.0 identify interpretation; schemas unchanged.
+
 ADR 0243 / C8B uses `csharpInventoryAnalyzer` over the existing bounded receiver
 layer. Fixed per-rule hash-factory/RNG profiles have C# v4 collector gates; no
 arguments survive. Exact single declared selectors and closed co-located weak

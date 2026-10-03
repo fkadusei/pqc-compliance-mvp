@@ -1,6 +1,11 @@
 # PQCScan documentation
 
-Latest scanner slice: [C8B hash/RNG source inventory](adr/0243-csharp-hash-rng-inventory.md).
+Latest: [C8C1 direct .NET PBKDF2](adr/0244-csharp-direct-pbkdf2-inventory.md).
+Safe literal parameters and independent same-line findings are built/local;
+password/salt/output values stay out, unknown context remains review-only.
+[Quality/testing](SCANNER_QUALITY.md) · [Next work](../TODOS.md).
+
+Previous scanner slice: [C8B hash/RNG source inventory](adr/0243-csharp-hash-rng-inventory.md).
 Both modes match the nine-site .NET oracle; this is sample coverage, not complete
 language or runtime qualification. [Quality and remaining work](SCANNER_QUALITY.md).
 

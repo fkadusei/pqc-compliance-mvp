@@ -2,6 +2,13 @@
 
 Slice: **PQC-052B2G5** · [ADR 0241](adr/0241-broad-public-scanner-campaign.md)
 
+**C8C1 follow-up:** four direct ASP.NET PBKDF2 calls are now visible with unknown
+constant/wrapper/field parameters. Both modes grow twelve→sixteen C# findings;
+prior guarded observations and all nine Otp.NET sites remain. Other project counts
+are unchanged. Source-only/local, not runtime/strength or ecosystem qualification.
+Current versions: C# v5/rules 1.12.0/matrix 1.17.0/classical 1.10.0. C8C2–4 remain
+open; historical counts below are not rewritten. See ADR 0244.
+
 **C8B follow-up:** hash/RNG inventory now matches all nine separate unchanged
 Otp.NET sites in both modes. ASP.NET reserved-source findings grow six→twelve;
 its RandomNumberGenerator.Fill probe is now represented while direct framework

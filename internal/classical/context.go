@@ -32,6 +32,11 @@ func inferOperation(finding model.Finding) operationContext {
 		return operationContext{model.OperationTransportProtection, "HIGH"}
 	case "tls-key-exchange", "diffie-hellman":
 		return operationContext{model.OperationKeyEstablishment, "HIGH"}
+	case "csharp-pbkdf2":
+		if finding.Use == "unresolved-operation-observation" {
+			return operationContext{model.OperationUnknown, "LOW"}
+		}
+		return operationContext{model.OperationKeyDerivation, "HIGH"}
 	case "pbkdf2":
 		return operationContext{model.OperationKeyDerivation, "HIGH"}
 	case "insecure-rng":

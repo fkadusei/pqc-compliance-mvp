@@ -1,5 +1,11 @@
 # Changelog
 
+- PQC-052C8C1 / ADR 0244: direct .NET/ASP.NET PBKDF2 inventory with opaque private
+  arguments, safe literal iteration/digest profiles, same-line per-call identity,
+  nested isolation and metadata-only failure/review conservation. Both modes add
+  four ASP.NET sites (12→16), retain Otp.NET nine-site evidence and prior tuples.
+  C# v5/rules 1.12.0/matrix 1.17.0/classical 1.10.0; broader qualification remains open.
+
 - PQC-052C8B / ADR 0243: reuse bounded receiver ownership for .NET hash factories and cryptographic RNG construction/static/local generation. All nine unchanged authored Otp.NET sites now match in both modes; no entropy/key/tag/wrapper proof or target execution. Incomplete .sln keeps PQC GRAY; SHA-1 factory produces classical/standards RED. Prior broad tuples are preserved; reserved ASP.NET gains six RNG observations. Add alias/type/namespace/scope/arity, argument isolation, metadata-pruning and co-located weak-selection checks. C# v4/rules 1.11.0/matrix 1.16.0/classical 1.9.0; schemas/dependencies/authority unchanged. C8C/independent qualification remain open.
 
 - PQC-052C8A / ADR 0242: add shared C# HMAC construction/receiver projection in both modes. Construction stays UNKNOWN/LOW; selected declared-type ComputeHash is recorded without digest/key/tag/strength guesses; unresolved calls remain LOW candidates and old static calls are retained. Key/data arguments are removed from all rule projections; known MD5 failure survives ambiguity. Otp.NET now has four of nine authored sites versus three, with five hash/RNG gaps remaining. Add broad prior-observation conservation, policy/report/negative/fuzz checks; detector v3/rules 1.10.0/matrix 1.15.0/classical 1.8.0. Historical results/schemas/authority remain unchanged; no comprehensive or production C# claim.

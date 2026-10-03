@@ -1,5 +1,12 @@
 # Understanding the corrected assessment
 
+**Direct PBKDF2 source calls (C8C1):** the report now shows a safe literal iteration
+count and declared digest when the exact API shape establishes them. A zero/negative
+or below-floor request is RED; a known count meeting the floor is YELLOW/review,
+not endorsement of a current work factor. Missing count stays GRAY. Passwords,
+salts and requested output bytes are never retained or turned into key strength.
+Two calls sharing a line remain separate findings. [Decision and limits](adr/0244-csharp-direct-pbkdf2-inventory.md).
+
 **Hash/RNG inventory:** declared hash factories do not prove active hashing.
 Cryptographic RNG construction is not generation; a generation API call is not
 measured entropy or safe key usage. Those fields stay unknown. MD5/SHA-1 factory

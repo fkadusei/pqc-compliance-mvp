@@ -22,7 +22,14 @@ func csharpRNGType(name string) bool {
 	return name == "RandomNumberGenerator" || name == "RNGCryptoServiceProvider"
 }
 func csharpInventoryType(name string) bool {
-	return csharpReceiverType(name) || csharpHashDigest(name) != "" || name == "HashAlgorithm"
+	return csharpReceiverType(name) || csharpHashDigest(name) != "" || name == "HashAlgorithm" || name == "HashAlgorithmName" || name == "Rfc2898DeriveBytes" || name == "KeyDerivation" || name == "KeyDerivationPrf"
+}
+
+func csharpInventoryNamespace(name string) string {
+	if name == "KeyDerivation" || name == "KeyDerivationPrf" {
+		return "Microsoft.AspNetCore.Cryptography.KeyDerivation."
+	}
+	return "System.Security.Cryptography."
 }
 
 func csharpHMACType(name string) bool {
@@ -75,26 +82,43 @@ func withCSharpHMAC(base Analyzer, source []byte) Analyzer {
 	tokens := c.tokens
 	aliases := map[string]string{}
 	imported := regexp.MustCompile(`\busing\s+System\s*\.\s*Security\s*\.\s*Cryptography\s*;`).Match(masked)
+	keyDerivationImported := regexp.MustCompile(`\busing\s+Microsoft\s*\.\s*AspNetCore\s*\.\s*Cryptography\s*\.\s*KeyDerivation\s*;`).Match(masked)
 	conflicts := localCryptoTypes(".cs", masked)
+	for _, match := range localTypeDeclaration.FindAllSubmatch(masked, -1) {
+		if csharpInventoryType(string(match[1])) {
+			conflicts[string(match[1])] = true
+		}
+	}
 	ownCryptoNamespace := regexp.MustCompile(`\bnamespace\s+System\s*\.\s*Security\s*\.\s*Cryptography\s*(?:\{|;)`).Match(masked)
+	ownKeyDerivationNamespace := regexp.MustCompile(`\bnamespace\s+Microsoft\s*\.\s*AspNetCore\s*\.\s*Cryptography\s*\.\s*KeyDerivation\s*(?:\{|;)`).Match(masked)
+	for _, match := range regexp.MustCompile(`\b(?:var|object|dynamic|[A-Za-z_][A-Za-z0-9_]*)\s*\??\s+(Rfc2898DeriveBytes|KeyDerivation|HashAlgorithmName|KeyDerivationPrf|Microsoft|System)\s*[=,;){]`).FindAllSubmatch(masked, -1) {
+		conflicts[string(match[1])] = true
+	}
 	for _, match := range regexp.MustCompile(`\busing\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*([^;]+);`).FindAllSubmatch(masked, -1) {
 		name, target := string(match[1]), spaceAroundDot.ReplaceAllString(strings.TrimSpace(string(match[2])), ".")
 		target = strings.TrimSpace(strings.TrimPrefix(target, "global::"))
-		if strings.HasPrefix(target, "System.Security.Cryptography.") && csharpInventoryType(strings.TrimPrefix(target, "System.Security.Cryptography.")) {
+		parts := strings.Split(target, ".")
+		typ := parts[len(parts)-1]
+		if csharpInventoryType(typ) && target == csharpInventoryNamespace(typ)+typ {
 			if _, exists := aliases[name]; exists {
 				conflicts[name] = true
 			}
-			aliases[name] = strings.TrimPrefix(target, "System.Security.Cryptography.")
-			if ownCryptoNamespace && conflicts[aliases[name]] {
+			aliases[name] = typ
+			if (ownCryptoNamespace || ownKeyDerivationNamespace) && conflicts[aliases[name]] {
 				conflicts[name] = true
 			}
-		} else if csharpInventoryType(name) {
+		} else if csharpInventoryType(name) || name == "System" || name == "Microsoft" {
 			conflicts[name] = true
 		}
 	}
 	for _, match := range localTypeDeclaration.FindAllSubmatch(masked, -1) {
-		if string(match[1]) == "System" {
-			conflicts["System"] = true
+		if string(match[1]) == "System" || string(match[1]) == "Microsoft" {
+			conflicts[string(match[1])] = true
+		}
+	}
+	for _, match := range regexp.MustCompile(`\b([A-Za-z_][A-Za-z0-9_]*)\s*\??\s+([A-Za-z_][A-Za-z0-9_]*)\s*[=,;){]`).FindAllSubmatch(masked, -1) {
+		if string(match[1]) != "using" && aliases[string(match[2])] != "" {
+			conflicts[string(match[2])] = true
 		}
 	}
 	ownedType := func(end int) bool {
@@ -102,18 +126,26 @@ func withCSharpHMAC(base Analyzer, source []byte) Analyzer {
 			return false
 		}
 		if end > 0 && tokens[end-1].text == "." {
-			if end < 6 || conflicts["System"] || ownCryptoNamespace && conflicts[tokens[end].text] {
+			namespace := strings.Split(strings.TrimSuffix(csharpInventoryNamespace(tokens[end].text), "."), ".")
+			if end < 2*len(namespace) || conflicts[namespace[0]] || (ownCryptoNamespace || ownKeyDerivationNamespace) && conflicts[tokens[end].text] {
 				return false
 			}
-			want := []string{"System", ".", "Security", ".", "Cryptography", "."}
+			var want []string
+			for _, part := range namespace {
+				want = append(want, part, ".")
+			}
 			for j, s := range want {
-				if tokens[end-6+j].text != s {
+				if tokens[end-len(want)+j].text != s {
 					return false
 				}
 			}
-			return end == 6 || tokens[end-7].text != "."
+			return end == len(want) || tokens[end-len(want)-1].text != "."
 		}
-		return !conflicts[tokens[end].text] && (imported || aliases[tokens[end].text] != "")
+		ownImport := imported
+		if tokens[end].text == "KeyDerivation" || tokens[end].text == "KeyDerivationPrf" {
+			ownImport = keyDerivationImported
+		}
+		return !conflicts[tokens[end].text] && (ownImport || aliases[tokens[end].text] != "")
 	}
 	for j := 0; j+3 < len(tokens); j++ {
 		if tokens[j+1].text != "." || tokens[j+3].text != "(" || !ownedType(j) {
@@ -144,6 +176,10 @@ func withCSharpHMAC(base Analyzer, source []byte) Analyzer {
 			continue
 		}
 		rule, fact := "", ""
+		if method == "Pbkdf2" && (typ == "Rfc2898DeriveBytes" || typ == "KeyDerivation") {
+			rule = "csharp-pbkdf2"
+			fact = csharpPBKDF2Fact(tokens, j+3, close, typ, aliases, ownedType)
+		}
 		if method == "Create" && (csharpHashDigest(typ) != "" || typ == "HashAlgorithm") {
 			rule = "csharp-hash-factory"
 			fact = typ + ".Create(<redacted>); hash-factory"
@@ -167,7 +203,11 @@ func withCSharpHMAC(base Analyzer, source []byte) Analyzer {
 		if a.staticInventory[line] == nil {
 			a.staticInventory[line] = map[string][]string{}
 		}
-		a.staticInventory[line][rule] = appendUnique(a.staticInventory[line][rule], fact)
+		if rule == "csharp-pbkdf2" {
+			a.staticInventory[line][rule] = append(a.staticInventory[line][rule], fact)
+		} else {
+			a.staticInventory[line][rule] = appendUnique(a.staticInventory[line][rule], fact)
+		}
 	}
 	// Method scopes are identified independently: using/lock/control blocks are
 	// not methods. Local functions/lambdas, escapes and duplicate bindings close

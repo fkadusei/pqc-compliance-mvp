@@ -1,5 +1,14 @@
 # MVP Threat Model
 
+PBKDF2 parameter/privacy laundering (ADR 0244): swapped overload positions, enum
+lookalikes, alias/value shadows or line-level merging could invent a safe count,
+expose password/salt data or erase a weak call. Exact owned static API/selector
+admission, closed argument-free profiles, bounded literals, independent call
+identity and metadata-only verdict conservation prevent those selected paths.
+Nested KDF arguments are opaque to outer rules; unsupported shapes stay unknown,
+and counts meeting the floor never grant GREEN. Framework/build, wrappers/fields,
+salt/PRF implementation, actual password purpose and independent review remain open.
+
 Hash/RNG approval laundering (ADR 0243): a factory could imply active hashing,
 an RNG API/buffer length could imply measured entropy, or raw-fact pruning could
 erase a known weak selector. Fixed scoped profiles, exact type/alias/namespace

@@ -16,7 +16,7 @@ import (
 
 const (
 	ProfileName    = "NIST"
-	ProfileVersion = "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.9.0"
+	ProfileVersion = "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.10.0"
 )
 
 type Result struct {
@@ -91,6 +91,16 @@ func extractCryptographicParameters(finding model.Finding, assessment model.Clas
 	if finding.RuleID == "csharp-crypto-rng" {
 		return &parameters
 	} // Buffer sizes are not entropy/key strength.
+	if finding.RuleID == "csharp-pbkdf2" {
+		parameters.PBKDF2Iterations, parameters.Digest, _, _ = cryptodb.CSharpPBKDF2Parameters(finding.SemanticFacts)
+		if len(finding.SemanticFacts) == 0 && finding.Parameters != nil {
+			if finding.Parameters.Validate() == nil {
+				parameters.PBKDF2Iterations = finding.Parameters.PBKDF2Iterations
+				parameters.Digest = finding.Parameters.Digest
+			}
+		}
+		return &parameters // Requested output bytes never establish strength.
+	}
 	if finding.RuleID == "hmac" && finding.Use == "factory-observation" && len(finding.SemanticFacts) > 1 {
 		return &parameters
 	}
@@ -358,8 +368,21 @@ func assess(finding model.Finding, context EvaluationContext) (model.ClassicalAs
 		}
 		set(model.Yellow, model.ComplianceReviewRequired, "AES-CBC does not provide authentication by itself; verify an approved integrity construction and key/IV handling.", "NIST SP 800-38A", 0)
 		return classical, standard
-	case "pbkdf2":
-		if iterations, ok := pbkdfIterations(combined); ok {
+	case "pbkdf2", "csharp-pbkdf2":
+		iterations, ok := pbkdfIterations(combined)
+		if finding.RuleID == "csharp-pbkdf2" {
+			var invalid bool
+			iterations, _, invalid, _ = cryptodb.CSharpPBKDF2Parameters(finding.SemanticFacts)
+			if len(finding.SemanticFacts) == 0 && finding.Parameters != nil && finding.Parameters.Validate() == nil {
+				iterations = finding.Parameters.PBKDF2Iterations
+			}
+			if invalid || finding.Algorithm == "PBKDF2 (invalid iteration literal)" {
+				set(model.Red, model.ComplianceDisallowed, "PBKDF2 has a non-positive literal iteration request; the request is invalid and cannot meet the enforced SP 800-132 floor.", "NIST SP 800-132", 0)
+				return classical, standard
+			}
+			ok = iterations > 0
+		}
+		if ok {
 			if iterations < 1000 {
 				set(model.Red, model.ComplianceDisallowed, "PBKDF2 uses fewer than 1,000 iterations and does not meet the enforced SP 800-132 floor.", "NIST SP 800-132", 0)
 			} else {
