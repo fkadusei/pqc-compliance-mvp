@@ -69,6 +69,9 @@ func newNativeCStyleAnalyzer(extension string, source []byte) (Analyzer, bool) {
 	javaImports := map[string]bool{}
 	if extension == ".java" || extension == ".cs" {
 		codeOnly := maskCStyleStrings(aliasSource)
+		if extension == ".java" {
+			codeOnly = maskJavaStrings(aliasSource)
+		}
 		localTypes = localCryptoTypes(extension, codeOnly)
 		if extension == ".java" {
 			javaImports = javaCryptoImports(codeOnly)
@@ -77,7 +80,7 @@ func newNativeCStyleAnalyzer(extension string, source []byte) (Analyzer, bool) {
 	aliases := map[string]string{}
 	switch {
 	case extension == ".java":
-		aliases = javaAliases(string(maskCStyleStrings(aliasSource)), localTypes, javaImports)
+		aliases = javaAliases(string(maskJavaStrings(aliasSource)), localTypes, javaImports)
 	case nativeJavaScriptExtension(extension):
 		aliases = javaScriptAliases(string(aliasSource))
 	case extension == ".cs":

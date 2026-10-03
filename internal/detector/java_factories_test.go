@@ -2,9 +2,12 @@ package detector
 
 import (
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 )
+
+var javaKeyFactoryFactProfile = regexp.MustCompile(`^KeyGenerator\.getInstance\(<(?:unresolved|configured)>\); factory-observation(?:; configured-algorithm=(?:AES|DES|DESede|ChaCha20|HmacMD5|HmacSHA1|HmacSHA256|HmacSHA384|HmacSHA512))?(?:; configured-key-size-bits=[1-9][0-9]{0,4})?$`)
 
 func TestJavaFactoryAdmissionAndMinimalFacts(t *testing.T) {
 	tests := []struct {
@@ -91,6 +94,7 @@ func TestJavaFactoryBoundsFailInspection(t *testing.T) {
 func FuzzJavaFactoryFactsAreMinimal(f *testing.F) {
 	f.Add([]byte("import javax.crypto.Mac;\nclass S { Object f() { return Mac.getInstance(secret); } }"))
 	f.Add([]byte("class S { Object f() { return javax.crypto.KeyGenerator.getInstance(secret); } }"))
+	f.Add([]byte("import javax.crypto.KeyGenerator; class S { void f() { KeyGenerator k=KeyGenerator.getInstance(\"AES\"); k.init(256); } }"))
 	f.Fuzz(func(t *testing.T, source []byte) {
 		if len(source) > 64*1024 {
 			t.Skip()
@@ -104,6 +108,9 @@ func FuzzJavaFactoryFactsAreMinimal(f *testing.F) {
 			for rule, want := range map[string]string{"java-mac-factory": "Mac.getInstance(<unresolved>); factory-observation", "java-key-generator-factory": "KeyGenerator.getInstance(<unresolved>); factory-observation"} {
 				facts, _ := filter.RuleFacts(line, rule)
 				for _, fact := range facts {
+					if rule == "java-key-generator-factory" && javaKeyFactoryFactProfile.MatchString(fact) {
+						continue
+					}
 					if fact != want {
 						t.Fatal("non-minimal factory fact")
 					}

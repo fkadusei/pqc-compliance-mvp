@@ -1,5 +1,14 @@
 # PQCScan operator guide
 
+**Java C7B rollout:** Java v4, rules 1.9.0, matrix 1.13.0 and classical profile
+1.7.0 distinguish bounded configuration tracing. Schemas are unchanged; deploy
+matched scanner/receiver interpretation and newly governed digest-pinned jobs,
+never silently update an old job. Numeric requests are configuration, not key
+strength. Unsafe syntax/Unicode/non-ASCII code and token/method/binding budgets
+lower coverage; unsupported inference remains unknown. No JDK/Maven, target
+execution or new cloud infrastructure is needed. Run `make test-scanner-quality`
+and see [report guidance](../SCANNER_QUALITY.md) and [ADR 0239](../adr/0239-bounded-java-factory-configuration.md).
+
 **Java/JCA factory rollout (ADR 0238):** both modes now find six neutral factory/probe observations in the unchanged Java OTP sample, with unknown algorithm/key properties and all-GRAY posture. Rules 1.8.0, Java v3, matrix 1.12.0 and classical profile 1.6.0 identify this interpretation; no report/database schema changes. Deploy matching rules to workers and receivers, then create new digest-pinned jobs; do not silently substitute rules for existing jobs. Unsafe syntax, Unicode preprocessing or factory-budget overflow fails file coverage. No target build, Maven installation or dependency fetch is required. See [quality checks/report example](../SCANNER_QUALITY.md) and [compatibility limits](../adr/0238-neutral-java-jca-factory-inventory.md).
 
 **JavaScript module scanning (ADR 0236):** repository JavaScript provenance advances to native/lexical v3 and matrix 1.10.0. The CLI and worker engine use the same admitted regular-file source snapshot, capped at 256 JavaScript files/8 MiB in addition to existing scan limits. Symlinks, source changes, malformed input and semantic-budget overflow lower coverage with fixed inspection errors. Do not increase these limits or broaden package resolution through deployment configuration. Historical reports and job/report/ruleset schemas remain unchanged; rescanning can reveal new HMAC and classical-policy findings. See [quality checks](../SCANNER_QUALITY.md) and [ADR 0236](../adr/0236-bounded-javascript-local-module-hmac-resolution.md).

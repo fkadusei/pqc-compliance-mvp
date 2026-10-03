@@ -1,5 +1,12 @@
 # PQC Compliance MVP
 
+Java scans now trace selected immutable constants/pure local helpers and explicit
+KeyGenerator size requests. Requests are labelled configuration only, never
+generated-key strength; uncertain values stay unknown and obsolete configured
+algorithms are flagged. Test with `make test-scanner-quality`; see the
+[read-only demonstration and limits](docs/SCANNER_QUALITY.md) and
+[ADR 0239](docs/adr/0239-bounded-java-factory-configuration.md).
+
 Java factory inventory now captures exact unresolved JCA MAC and symmetric-key
 factories without retaining arguments or inventing algorithms/key sizes. The
 pinned Java OTP sample has six neutral findings and all-GRAY posture in both

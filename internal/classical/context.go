@@ -34,6 +34,9 @@ func inferOperation(finding model.Finding) operationContext {
 	case "static-nonce":
 		return operationContext{model.OperationNonceGeneration, "HIGH"}
 	case "hmac":
+		if finding.Use == "factory-observation" {
+			return operationContext{model.OperationUnknown, "LOW"}
+		}
 		return operationContext{model.OperationMessageAuthentication, "HIGH"}
 	}
 

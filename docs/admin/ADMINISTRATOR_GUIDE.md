@@ -1,5 +1,14 @@
 # PQCScan administrator guide
 
+**Java configuration interpretation (ADR 0239):** selected constants/helpers can
+now reveal a configured algorithm and requested key size. A key-factory label and
+“Requested key size (configuration only)” do not prove generation, entropy,
+strength or actual use. The public sample's 512-bit request is visible while its
+computed size/algorithm getters remain unknown. Known obsolete selections are
+flagged; other factory evidence remains GRAY and cannot pass minimum-actual-key
+requirements. Counts/rules may change after a rescan; old reports/suppressions
+are not rewritten. See [demonstration and limits](../SCANNER_QUALITY.md).
+
 **Java/JCA inventory (ADR 0238):** the pinned Java OTP sample now shows six neutral factory/probe findings in both modes. “Unknown MAC algorithm” and “Unknown symmetric-key algorithm” mean the API is visible but its algorithm, key properties and real operation are not established. Four CBOM records are source files, not invented library dependencies. All-GRAY remains insufficient evidence, not an approved asset. Counts can increase after rescanning with new rules without source changes. Next C7B traces selected local configuration. See [quality evidence and report example](../SCANNER_QUALITY.md).
 
 **JavaScript HMAC scan interpretation:** new repository scans can connect selected local JavaScript imports to HMAC constructors and factories. Findings remain MEDIUM-confidence source observations. The pinned sample now exposes the MD5-backed HMAC call with classical RED under the existing profile, while dynamic wrapper consumers retain unknown hash. Counts can change on a rescan; this does not mean source remediation occurred. Incomplete or unsupported inspection remains GRAY. See [supported forms and limits](../SCANNER_SUPPORT_MATRIX.md) and [manual test guidance](../SCANNER_QUALITY.md).

@@ -2,7 +2,7 @@
 
 Generated from `internal/supportmatrix/matrix.json`; do not edit this view independently.
 
-Schema: 1.0.0. Matrix: 1.12.0. CryptoDB: 1.8.0. Quality: **unmeasured**.
+Schema: 1.0.0. Matrix: 1.13.0. CryptoDB: 1.9.0. Quality: **unmeasured**.
 
 Repository detection capabilities; not installed-build attestation or production ecosystem qualification.
 
@@ -101,8 +101,8 @@ Existing test references (not accuracy measurements):
 - Status: **bounded-patterns**; quality: **unmeasured**
 - Extensions: .java
 - Library/API release range: Not qualified against a library release range; syntactic patterns only.
-- Parser: java-tree-sitter-v3 with cgo
-- Fallback: java-lexical-v3; unsafe syntax/budget fails file coverage
+- Parser: java-tree-sitter-v4 with cgo; bounded shared configuration reader
+- Fallback: java-lexical-v4; unsafe syntax/budget fails file coverage
 - API families: KeyPairGenerator.getInstance/initialize; Cipher.getInstance; Signature; KeyAgreement; MessageDigest; Mac.getInstance (selected HMAC literals or neutral unresolved factory); KeyGenerator.getInstance (neutral unresolved symmetric-key factory); SecretKeyFactory
 - Operations: source-call candidate; runtime execution not established
 - Parameters: Literal algorithm names; reviewed typed-receiver initialization and curve arguments
@@ -112,7 +112,8 @@ Limitations:
 - No reflection, provider implementation verification, whole-program overload/type resolution or JVM build variants.
 - Simple JCA/JCE receivers require one exact explicit type import; fully qualified calls remain eligible and wildcard imports are not resolved.
 - Same-file crypto-named type conflicts are suppressed; project-wide imports and generated sources remain unresolved. Malformed-source raw pattern fallback fails collection coverage.
-- Exact Mac.getInstance and KeyGenerator.getInstance factories are neutral unresolved inventory, not runtime use or generated-key proof. Selected HMAC literals retain specific evidence. Other algorithms, init parameters and wrappers remain unresolved.
+- Exact JCA factories retain unresolved inventory or allowlisted configured selectors. Selected final String/int constants and pure private static zero/one-argument wrappers are read without execution; other expressions stay unknown.
+- Same-method uniquely bound KeyGenerator receivers expose one unconditional init request before generation. Computed output lengths, mutation, alias/escape, conditional or duplicate init, shadows, ambiguous/ill-typed wrappers and generated-key strength stay unresolved. Minimum-key policy requirements do not treat these factory requests as actual key evidence.
 - Factory admission is bounded to 2 MiB, 1024 call starts, 16 KiB per call and 256 delimiter depth. Unicode preprocessing and budget/syntax failure close file coverage. File-wide name conflicts are conservative, not compiler scope resolution; same-rule same-line sites are coalesced.
 - Bouncy Castle ecosystem coverage is not implied by JCA call recognition.
 
@@ -121,11 +122,13 @@ Implementation:
 - [internal/detector/cstyle_treesitter.go](../internal/detector/cstyle_treesitter.go)
 - [internal/detector/cstyle.go](../internal/detector/cstyle.go)
 - [internal/detector/java_factories.go](../internal/detector/java_factories.go)
+- [internal/detector/java_configuration.go](../internal/detector/java_configuration.go)
 - [internal/cryptodb/rules.json](../internal/cryptodb/rules.json)
 
 Existing test references (not accuracy measurements):
 
 - [internal/detector/java_factories_test.go](../internal/detector/java_factories_test.go): `TestJavaFactoryAdmissionAndMinimalFacts`
+- [internal/detector/java_configuration_test.go](../internal/detector/java_configuration_test.go): `TestJavaFactoryLocalConfiguration`
 - [internal/detector/cstyle_treesitter_test.go](../internal/detector/cstyle_treesitter_test.go): `TestNativeJavaTracksTypedCryptoVariables`
 - [internal/detector/cstyle_attribution_test.go](../internal/detector/cstyle_attribution_test.go): `TestJavaLocalTypeDoesNotImpersonateJCA`
 - [internal/scanquality/public_repository_java_test.go](../internal/scanquality/public_repository_java_test.go): `TestPinnedWholeJavaOTPRepository`
