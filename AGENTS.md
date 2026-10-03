@@ -27,6 +27,13 @@ A slice is complete only when implementation, schemas, migrations, tests, threat
 
 Production qualification claims must follow `docs/PRODUCTION_QUALIFICATION_PLAN.md`, use `docs/PRODUCTION_QUALIFICATION_EVIDENCE_TEMPLATE.md`, retain the applicable live runbook evidence, and receive independent approval for the exact deployment profile. A prepared runbook is not evidence.
 
+## Delivery workflow
+
+- After a slice is complete and its proportional validation gates pass, commit and push the completed work to its feature branch unless the user asks otherwise. Do not leave tested work local merely to ask whether to push.
+- Before publishing, inspect the exact outgoing changes for secrets, credentials, private-key bodies, sensitive configuration and private/customer artifacts. `CHAT.md`, local reports, runtime files and protected evidence must remain local and untracked.
+- If publication is unsafe, authority is unclear, or access is blocked, report the specific blocker instead of claiming a push succeeded.
+- Pushing does not authorize bypassing CI, repository protections, review or merge approvals.
+
 # AWS guidance
 
 - Prefer the AWS MCP Server for AWS interactions — it provides sandboxed

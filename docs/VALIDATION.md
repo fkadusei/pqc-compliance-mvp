@@ -1,5 +1,16 @@
 # Validation Record
 
+## Delivery default — 2026-10-03
+
+The user requested automatic pushing when appropriate. AGENTS.md now requires
+completed, proportionally validated slices to be committed/pushed to their feature
+branch after outgoing-change safety review. It grants no CI/review/merge bypass.
+Documentation-only change: governance, whitespace and exact diff checks apply;
+runtime/platform/browser suites are unchanged. A redacted pattern/path audit of
+the outgoing branch checks private artifact paths, private PEM headers and common
+credential token formats; this is best-effort, not proof that arbitrary text is
+secret-free. No credential value was requested or printed.
+
 ## PQC-052C8A C# HMAC inventory/context — 2026-10-03
 
 Change class: scanner detector/collector rule admission, versioned classical
