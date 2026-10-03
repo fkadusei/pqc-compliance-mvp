@@ -562,6 +562,16 @@ Agent-capable operations use the same strict schema, idempotency, expected-versi
 
 ## Testing strategy
 
+ADR 0243 / C8B uses `csharpInventoryAnalyzer` over the existing bounded receiver
+layer. Fixed per-rule hash-factory/RNG profiles have C# v4 collector gates; no
+arguments survive. Exact single declared selectors and closed co-located weak
+labels persist through metadata pruning/re-evaluation without assigning shared
+scalar properties. RNG factory/unresolved Use remains UNKNOWN operation; selected
+source generation has unknown entropy/key/tag/implementation. Static ownership,
+aliases/root/namespace conflicts, local scopes and arity are tested in both modes;
+the nine-site oracle is unchanged. Existing bounds and broader framework/dataflow
+limits remain. No schema/database/dependency or execution authority changes.
+
 ADR 0242 / C8A adds `csharpHMACAnalyzer` after native/lexical parsing. Bounded
 tokenization supplies method/scope/declaration checks; no Java expression/type
 resolution is reused. Fixed per-rule facts distinguish factory, local ComputeHash

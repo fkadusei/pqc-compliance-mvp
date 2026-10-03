@@ -31,6 +31,33 @@ type Database struct {
 	Rules   []Rule `json:"rules"`
 }
 
+// Only the closed C8B profile can supply a declared selector; multiple
+// co-located factories never become one coherent digest/property tuple.
+func CSharpHashFactoryDigest(facts []string) string {
+	if len(facts) != 1 {
+		return ""
+	}
+	parts := strings.Split(facts[0], "; ")
+	if len(parts) != 4 || parts[1] != "hash-factory" || parts[3] != "provenance=bounded-csharp-hash-v1" {
+		return ""
+	}
+	for _, pair := range [][2]string{{"MD5", "MD5"}, {"SHA1", "SHA-1"}, {"SHA256", "SHA-256"}, {"SHA384", "SHA-384"}, {"SHA512", "SHA-512"}} {
+		if parts[0] == pair[0]+".Create(<redacted>)" && parts[2] == "declared-digest="+pair[1] {
+			return pair[1]
+		}
+	}
+	return ""
+}
+
+func CSharpHashFactoryLabelDigest(label string) string {
+	for _, digest := range []string{"MD5", "SHA-1", "SHA-256", "SHA-384", "SHA-512"} {
+		if label == digest+" (hash factory)" {
+			return digest
+		}
+	}
+	return ""
+}
+
 // JavaFactoryConfiguration reads only the closed C7B fact profile. Duplicate,
 // substituted, noncanonical or compound same-line metadata remains unresolved.
 func JavaFactoryConfiguration(facts []string) (string, int) {

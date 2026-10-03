@@ -48,7 +48,7 @@ func ForSource(path string, source []byte) Analyzer {
 				return withJavaFactories(analyzer, source)
 			}
 			if ext == ".cs" {
-				return withCSharpHMAC(analyzer, source)
+				return withCSharpInventory(withCSharpHMAC(analyzer, source))
 			}
 			return analyzer
 		}
@@ -59,7 +59,7 @@ func ForSource(path string, source []byte) Analyzer {
 				return withJavaFactories(analyzer, source)
 			}
 			if ext == ".cs" {
-				return withCSharpHMAC(analyzer, source)
+				return withCSharpInventory(withCSharpHMAC(analyzer, source))
 			}
 			return analyzer
 		}

@@ -9,8 +9,20 @@ import (
 // C# HMAC construction and source operations are different observations.
 // Receiver tracing is local/declared-type only, never key/digest/runtime proof.
 type csharpHMACAnalyzer struct {
-	base       Analyzer
-	operations map[int][]string
+	base            Analyzer
+	operations      map[int][]string
+	rngOperations   map[int][]string
+	staticInventory map[int]map[string][]string
+}
+
+func csharpReceiverType(name string) bool {
+	return csharpHMACType(name) || name == "RandomNumberGenerator" || name == "RNGCryptoServiceProvider"
+}
+func csharpRNGType(name string) bool {
+	return name == "RandomNumberGenerator" || name == "RNGCryptoServiceProvider"
+}
+func csharpInventoryType(name string) bool {
+	return csharpReceiverType(name) || csharpHashDigest(name) != "" || name == "HashAlgorithm"
 }
 
 func csharpHMACType(name string) bool {
@@ -43,7 +55,7 @@ func csharpHMACCallee(fact string) (string, string) {
 }
 
 func withCSharpHMAC(base Analyzer, source []byte) Analyzer {
-	a := &csharpHMACAnalyzer{base: base, operations: map[int][]string{}}
+	a := &csharpHMACAnalyzer{base: base, operations: map[int][]string{}, rngOperations: map[int][]string{}, staticInventory: map[int]map[string][]string{}}
 	if len(source) > 2*1024*1024 {
 		return a
 	}
@@ -64,15 +76,19 @@ func withCSharpHMAC(base Analyzer, source []byte) Analyzer {
 	aliases := map[string]string{}
 	imported := regexp.MustCompile(`\busing\s+System\s*\.\s*Security\s*\.\s*Cryptography\s*;`).Match(masked)
 	conflicts := localCryptoTypes(".cs", masked)
+	ownCryptoNamespace := regexp.MustCompile(`\bnamespace\s+System\s*\.\s*Security\s*\.\s*Cryptography\s*(?:\{|;)`).Match(masked)
 	for _, match := range regexp.MustCompile(`\busing\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*([^;]+);`).FindAllSubmatch(masked, -1) {
 		name, target := string(match[1]), spaceAroundDot.ReplaceAllString(strings.TrimSpace(string(match[2])), ".")
 		target = strings.TrimSpace(strings.TrimPrefix(target, "global::"))
-		if strings.HasPrefix(target, "System.Security.Cryptography.") && csharpHMACType(strings.TrimPrefix(target, "System.Security.Cryptography.")) {
+		if strings.HasPrefix(target, "System.Security.Cryptography.") && csharpInventoryType(strings.TrimPrefix(target, "System.Security.Cryptography.")) {
 			if _, exists := aliases[name]; exists {
 				conflicts[name] = true
 			}
 			aliases[name] = strings.TrimPrefix(target, "System.Security.Cryptography.")
-		} else if csharpHMACType(name) {
+			if ownCryptoNamespace && conflicts[aliases[name]] {
+				conflicts[name] = true
+			}
+		} else if csharpInventoryType(name) {
 			conflicts[name] = true
 		}
 	}
@@ -82,11 +98,11 @@ func withCSharpHMAC(base Analyzer, source []byte) Analyzer {
 		}
 	}
 	ownedType := func(end int) bool {
-		if end < 0 || !csharpHMACType(tokens[end].text) && aliases[tokens[end].text] == "" {
+		if end < 0 || !csharpInventoryType(tokens[end].text) && aliases[tokens[end].text] == "" {
 			return false
 		}
 		if end > 0 && tokens[end-1].text == "." {
-			if end < 6 || conflicts["System"] {
+			if end < 6 || conflicts["System"] || ownCryptoNamespace && conflicts[tokens[end].text] {
 				return false
 			}
 			want := []string{"System", ".", "Security", ".", "Cryptography", "."}
@@ -98,6 +114,60 @@ func withCSharpHMAC(base Analyzer, source []byte) Analyzer {
 			return end == 6 || tokens[end-7].text != "."
 		}
 		return !conflicts[tokens[end].text] && (imported || aliases[tokens[end].text] != "")
+	}
+	for j := 0; j+3 < len(tokens); j++ {
+		if tokens[j+1].text != "." || tokens[j+3].text != "(" || !ownedType(j) {
+			continue
+		}
+		close := tokens[j+3].pair
+		if close < j+4 || tokens[close].end-tokens[j].start > 16*1024 {
+			continue
+		}
+		typ := tokens[j].text
+		if aliases[typ] != "" {
+			typ = aliases[typ]
+		}
+		method := tokens[j+2].text
+		arity := 0
+		if close > j+4 {
+			arity = 1
+			for k := j + 4; k < close; k++ {
+				if tokens[k].text == "," {
+					arity++
+				}
+				if tokens[k].pair > k {
+					k = tokens[k].pair
+				}
+			}
+		}
+		if method == "Create" && arity > 1 || (method == "Fill" || method == "GetBytes") && arity != 1 {
+			continue
+		}
+		rule, fact := "", ""
+		if method == "Create" && (csharpHashDigest(typ) != "" || typ == "HashAlgorithm") {
+			rule = "csharp-hash-factory"
+			fact = typ + ".Create(<redacted>); hash-factory"
+			if digest := csharpHashDigest(typ); digest != "" {
+				fact += "; declared-digest=" + digest
+			}
+			fact += "; provenance=bounded-csharp-hash-v1"
+		}
+		if csharpRNGType(typ) && (method == "Create" || method == "Fill" || method == "GetBytes") {
+			rule = "csharp-crypto-rng"
+			role := "source-operation"
+			if method == "Create" {
+				role = "factory-observation"
+			}
+			fact = "RandomNumberGenerator." + method + "(<redacted>); " + role + "; provenance=bounded-csharp-rng-v1"
+		}
+		if fact == "" {
+			continue
+		}
+		line := 1 + bytes.Count(source[:tokens[j].start], []byte("\n"))
+		if a.staticInventory[line] == nil {
+			a.staticInventory[line] = map[string][]string{}
+		}
+		a.staticInventory[line][rule] = appendUnique(a.staticInventory[line][rule], fact)
 	}
 	// Method scopes are identified independently: using/lock/control blocks are
 	// not methods. Local functions/lambdas, escapes and duplicate bindings close
@@ -123,6 +193,18 @@ func withCSharpHMAC(base Analyzer, source []byte) Analyzer {
 		end := tok.pair
 		bindings := map[string]int{}
 		types := map[string]int{}
+		families := map[string]string{}
+		bindType := func(name string, decl, typeEnd int) {
+			if !ownedType(typeEnd) {
+				return
+			}
+			typ := tokens[typeEnd].text
+			if aliases[typ] != "" {
+				typ = aliases[typ]
+			}
+			types[name] = decl
+			families[name] = typ
+		}
 		bad := false
 		for j := open + 1; j < end; j++ {
 			t := tokens[j]
@@ -136,14 +218,29 @@ func withCSharpHMAC(base Analyzer, source []byte) Analyzer {
 			declaration := prev.kind == 'i' && !javaControlWord(prev.text) || prev.text == "]" || prev.text == ">"
 			if declaration && (next == "=" || next == "," || next == ")" || next == ";" || next == "in") {
 				bindings[t.text]++
-				if ownedType(j - 1) {
-					types[t.text] = j
-				}
+				bindType(t.text, j, j-1)
 				if prev.text == "var" && next == "=" && j+3 < end && tokens[j+2].text == "new" {
 					for k := j + 3; k < end && k < j+16; k++ {
 						if tokens[k].text == "(" {
-							if ownedType(k - 1) {
-								types[t.text] = j
+							bindType(t.text, j, k-1)
+							break
+						}
+						if tokens[k].kind != 'i' && tokens[k].text != "." && tokens[k].text != "::" {
+							break
+						}
+					}
+				}
+				if prev.text == "var" && next == "=" && j+5 < end {
+					for k := j + 2; k < end && k < j+18; k++ {
+						if tokens[k].text == "(" {
+							if k >= 3 && tokens[k-1].text == "Create" && tokens[k-2].text == "." && ownedType(k-3) {
+								typ := tokens[k-3].text
+								if aliases[typ] != "" {
+									typ = aliases[typ]
+								}
+								if csharpRNGType(typ) {
+									bindType(t.text, j, k-3)
+								}
 							}
 							break
 						}
@@ -162,7 +259,10 @@ func withCSharpHMAC(base Analyzer, source []byte) Analyzer {
 		for j := method + 1; j+3 < end; j++ {
 			name := tokens[j].text
 			decl, exists := types[name]
-			if !exists || decl >= j || bindings[name] != 1 || tokens[j].kind != 'i' || j > 0 && tokens[j-1].text == "." || tokens[j+1].text != "." || tokens[j+2].text != "ComputeHash" || tokens[j+3].text != "(" {
+			methodName := tokens[j+2].text
+			rng := csharpRNGType(families[name])
+			operationSupported := csharpHMACType(families[name]) && methodName == "ComputeHash" || rng && (methodName == "GetBytes" || methodName == "GetNonZeroBytes")
+			if !exists || decl >= j || bindings[name] != 1 || tokens[j].kind != 'i' || j > 0 && tokens[j-1].text == "." || tokens[j+1].text != "." || !operationSupported || tokens[j+3].text != "(" {
 				continue
 			}
 			// A block-local declaration cannot supply a sibling's receiver.
@@ -225,7 +325,11 @@ func withCSharpHMAC(base Analyzer, source []byte) Analyzer {
 				continue
 			}
 			line := 1 + bytes.Count(source[:tokens[j].start], []byte("\n"))
-			a.operations[line] = appendUnique(a.operations[line], "HMAC.ComputeHash(<redacted>); parameter-provenance=bounded-csharp-hmac-receiver-v1")
+			if rng {
+				a.rngOperations[line] = appendUnique(a.rngOperations[line], "RandomNumberGenerator."+methodName+"(<redacted>); source-operation; provenance=bounded-csharp-rng-v1")
+			} else {
+				a.operations[line] = appendUnique(a.operations[line], "HMAC.ComputeHash(<redacted>); parameter-provenance=bounded-csharp-hmac-receiver-v1")
+			}
 		}
 	}
 	return a

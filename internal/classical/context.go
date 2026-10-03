@@ -17,8 +17,13 @@ type operationContext struct {
 func inferOperation(finding model.Finding) operationContext {
 	combined := findingText(finding)
 	switch finding.RuleID {
-	case "java-mac-factory", "java-key-generator-factory", "csharp-unresolved-hmac-call":
+	case "java-mac-factory", "java-key-generator-factory", "csharp-unresolved-hmac-call", "csharp-hash-factory":
 		return operationContext{model.OperationUnknown, "LOW"}
+	case "csharp-crypto-rng":
+		if finding.Use == "factory-observation" || finding.Use == "unresolved-operation-observation" {
+			return operationContext{model.OperationUnknown, "LOW"}
+		}
+		return operationContext{model.OperationRandomGeneration, "HIGH"}
 	case "x509-public-key", "tls-peer-certificate":
 		return operationContext{model.OperationCertificateValidation, "HIGH"}
 	case "private-key-marker", "rsa-private-key-marker", "private-key-container-marker":

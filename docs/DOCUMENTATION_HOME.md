@@ -1,5 +1,9 @@
 # PQCScan documentation
 
+Latest scanner slice: [C8B hash/RNG source inventory](adr/0243-csharp-hash-rng-inventory.md).
+Both modes match the nine-site .NET oracle; this is sample coverage, not complete
+language or runtime qualification. [Quality and remaining work](SCANNER_QUALITY.md).
+
 Latest scanner repair: [C8A HMAC construction/computation/candidate boundaries](adr/0242-csharp-hmac-inventory-and-operation-boundaries.md).
 The unchanged .NET source oracle now has four represented API sites, five still
 missing. Prior broad observations remain guarded; C8B hash/RNG is next.

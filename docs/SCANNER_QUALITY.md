@@ -1,5 +1,22 @@
 # Scanner quality measurements
 
+## C# hash/RNG checkpoint: PQC-052C8B
+
+Both modes now represent all nine unchanged authored Otp.NET API sites: three
+HMAC constructors, one HMAC computation, three SHA factories, RNG construction
+and buffer generation. Constructors/factories stay UNKNOWN/LOW operation;
+implemented RNG/entropy, key/tag/strength, wrappers and byte requests remain unknown.
+No oracle/source edits manufacture this result. PQC stays GRAY for incomplete
+.sln scope; classical/standards become RED for the newly visible SHA-1 hash factory.
+
+The prior native/fallback broad tuples remain guarded. ASP.NET reserved-source
+observations grow six→twelve (six RNG additions); other project counts remain
+unchanged. This is sample/conservation evidence, not per-language recall.
+Rules 1.11.0/matrix 1.16.0/classical 1.9.0/C# v4 version interpretation. Closed
+selectors and weak co-location labels survive metadata-only pruning; fixed facts
+exclude buffer/key arguments and prevent hash/HMAC/RNG confusion. See
+[ADR 0243](adr/0243-csharp-hash-rng-inventory.md). C8C/independent qualification remain open.
+
 ## C# HMAC checkpoint: PQC-052C8A
 
 The unchanged nine-site Otp.NET oracle now matches three constructor locations

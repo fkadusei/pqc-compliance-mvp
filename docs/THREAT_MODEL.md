@@ -1,5 +1,15 @@
 # MVP Threat Model
 
+Hash/RNG approval laundering (ADR 0243): a factory could imply active hashing,
+an RNG API/buffer length could imply measured entropy, or raw-fact pruning could
+erase a known weak selector. Fixed scoped profiles, exact type/alias/namespace
+ownership, bounded receiver checks, role-aware UNKNOWN operation, zero derived
+strength and closed safe selector/co-location labels preserve review/failure.
+Hash/HMAC/RNG rule facts are disjoint; data/key arguments are opaque; spoofed
+markers in other formats cannot reach new collector profiles. General-purpose
+Random overwrite is not cryptographic generation evidence. Build selection,
+real implementations/purpose and customer/framework qualification remain open.
+
 HMAC construction laundering/receiver alias poisoning (ADR 0242): a constructor
 could imply actual MAC computation, or global lexical aliases could attribute a
 different scope's ComputeHash and expose key/data arguments. Shared bounded local

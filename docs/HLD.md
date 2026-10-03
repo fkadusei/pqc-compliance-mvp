@@ -320,6 +320,13 @@ The reusable engine is the shared collection/report core for CLI and authenticat
 
 ## Current validation boundary
 
+ADR 0243 / C8B extends the existing read-only C# flow to hash/RNG source inventory:
+bounded ownership/receiver checks → key-free factory/generation/candidate facts →
+deterministic review or known-weak-selection verdict → metadata-only-compatible
+labels/parameters/report. It observes API shapes, not implemented DRBG, entropy,
+runtime execution or security purpose. The unchanged nine-site oracle now matches
+in both modes; incomplete source scope and independent qualification remain explicit.
+
 ADR 0242 / C8A: existing read-only source parsing → bounded C# HMAC receiver/type
 projection → distinct factory, source computation or unresolved candidate facts →
 versioned deterministic review/failure policy → compatible report/worker metadata.

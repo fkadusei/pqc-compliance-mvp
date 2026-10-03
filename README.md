@@ -1,5 +1,11 @@
 # PQC Compliance MVP
 
+The C8B .NET scanner now inventories hash factories and cryptographic RNG
+construction/generation. Both modes represent all nine unchanged Otp.NET API
+sites, without key/entropy/runtime claims. New SHA-1 factory risk is visible;
+scope remains incomplete. Run `make test-scanner-quality` or
+`make scanner-campaign-report`; see [evidence and limitations](docs/SCANNER_QUALITY.md).
+
 C# HMAC scans now distinguish object construction from selected typed-local
 computations, retain unresolved receiver candidates without claiming verified use,
 and remove key/data arguments from those findings. The unchanged Otp.NET specimen

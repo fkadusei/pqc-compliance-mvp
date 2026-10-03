@@ -1,5 +1,13 @@
 # Scanner oracle review packet (unapproved)
 
+**C8B review:** both modes now represent all nine unchanged Otp.NET API locations.
+Review factory-versus-operation roles, declared-versus-implemented digests and
+RNG API-versus-entropy independently; the private hash helper is not proven live.
+SHA-1 security-use failure does not establish its runtime purpose. Reserved
+ASP.NET RNG additions and preserved prior tuples require adjudication, not blanket
+accuracy approval. Generic Random overwrite, wrappers and requested byte mappings
+remain distinct from crypto generation/key-strength evidence.
+
 **C8A review:** unchanged Otp.NET now represents four of nine authored API sites
 (three UNKNOWN-operation factories plus one generic-digest computation). Five
 hash/RNG sites remain missing. Review LOW/UNKNOWN unresolved receiver candidates

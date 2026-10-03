@@ -16,7 +16,7 @@ import (
 
 const (
 	ProfileName    = "NIST"
-	ProfileVersion = "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.8.0"
+	ProfileVersion = "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.9.0"
 )
 
 type Result struct {
@@ -81,6 +81,16 @@ func extractCryptographicParameters(finding model.Finding, assessment model.Clas
 		parameters.Digest = canonicalDigest(strings.ToUpper(finding.Algorithm), finding.RuleID)
 		return &parameters // Requested configuration, never estimated strength or actual key proof.
 	}
+	if finding.RuleID == "csharp-hash-factory" {
+		parameters.Digest = cryptodb.CSharpHashFactoryDigest(finding.SemanticFacts)
+		if len(finding.SemanticFacts) == 0 {
+			parameters.Digest = cryptodb.CSharpHashFactoryLabelDigest(finding.Algorithm)
+		}
+		return &parameters
+	}
+	if finding.RuleID == "csharp-crypto-rng" {
+		return &parameters
+	} // Buffer sizes are not entropy/key strength.
 	if finding.RuleID == "hmac" && finding.Use == "factory-observation" && len(finding.SemanticFacts) > 1 {
 		return &parameters
 	}
@@ -250,6 +260,22 @@ func assess(finding model.Finding, context EvaluationContext) (model.ClassicalAs
 	switch finding.RuleID {
 	case "csharp-unresolved-hmac-call":
 		set(model.Gray, model.ComplianceReviewRequired, "A possible MAC source call is inventoried, but receiver identity, algorithm, key/tag properties and runtime execution remain unresolved.", "Source-call inventory; no algorithm compliance approval", 0)
+		return classical, standard
+	case "csharp-hash-factory":
+		labelDigest := cryptodb.CSharpHashFactoryLabelDigest(finding.Algorithm)
+		weak := labelDigest == "MD5" || labelDigest == "SHA-1" || finding.Algorithm == "Co-located weak hash factory selections"
+		for _, fact := range finding.SemanticFacts {
+			digest := cryptodb.CSharpHashFactoryDigest([]string{fact})
+			weak = weak || digest == "MD5" || digest == "SHA-1"
+		}
+		if weak {
+			set(model.Red, model.ComplianceDisallowed, "A hash factory selects MD5 or SHA-1, which the enforced profile does not accept for cryptographic integrity/signatures. Actual purpose and execution remain unresolved.", "NIST SP 800-131A Rev. 2 and NIST SHA-1 Transition (2022)", 0)
+		} else {
+			set(model.Gray, model.ComplianceReviewRequired, "A hash factory is inventoried; implemented algorithm, security purpose and actual hashing are not established.", "Hash-factory inventory; no algorithm compliance approval", 0)
+		}
+		return classical, standard
+	case "csharp-crypto-rng":
+		set(model.Gray, model.ComplianceReviewRequired, "A cryptographic RNG API is inventoried; implementation, generated entropy, output use and runtime execution are not established. Construction alone is not generation.", "NIST SP 800-90A Rev. 1 / SP 800-90C; implementation qualification required", 0)
 		return classical, standard
 	case "java-key-generator-factory":
 		// Configured values remain distinct from actual key properties.
