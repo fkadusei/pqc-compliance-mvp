@@ -27,6 +27,12 @@ type RuleFilter interface {
 	RuleFacts(line int, ruleID string) ([]string, bool)
 }
 
+// ConstructionFilter keeps per-call construction separate from operations even
+// when both share the same line and primitive rule.
+type ConstructionFilter interface {
+	ConstructionFacts(line int, ruleID string) []string
+}
+
 func ForPath(path string) Analyzer { return ForSource(path, nil) }
 
 func ForSource(path string, source []byte) Analyzer {

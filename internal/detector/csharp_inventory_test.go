@@ -96,6 +96,7 @@ func FuzzCSharpInventoryClosedFacts(f *testing.F) {
 	f.Add([]byte(`using System.Security.Cryptography; class C { void F(byte[] data) { var rng=RandomNumberGenerator.Create();rng.GetBytes(data);SHA256.Create(); } }`))
 	f.Add([]byte(`class SHA256 {} class C { object F() { return SHA256.Create(); } }`))
 	f.Add([]byte(`using System.Security.Cryptography; class C { void F(){Rfc2898DeriveBytes.Pbkdf2(password,salt,999,HashAlgorithmName.SHA256,32);} }`))
+	f.Add([]byte(`using System.Security.Cryptography; class C { void F(){RSA.Create(1024);new AesGcm(key,8);new Rfc2898DeriveBytes(password,salt,999);} }`))
 	f.Fuzz(func(t *testing.T, source []byte) {
 		if len(source) > 64*1024 {
 			t.Skip()
@@ -105,6 +106,15 @@ func FuzzCSharpInventoryClosedFacts(f *testing.F) {
 			return
 		}
 		for line := 1; line <= strings.Count(string(source), "\n")+1; line++ {
+			if cf, ok := a.(ConstructionFilter); ok {
+				for _, rule := range []string{"rsa", "aes-block", "aes-gcm", "pbkdf2"} {
+					for _, fact := range cf.ConstructionFacts(line, rule) {
+						if len(fact) > 220 || strings.ContainsAny(fact, "\r\n") || !strings.Contains(fact, "provenance=bounded-csharp-construction-v1") {
+							t.Fatal("unbounded/noncanonical constructor profile")
+						}
+					}
+				}
+			}
 			for _, rule := range []string{"csharp-hash-factory", "csharp-crypto-rng", "csharp-pbkdf2"} {
 				facts, _ := a.RuleFacts(line, rule)
 				for _, fact := range facts {

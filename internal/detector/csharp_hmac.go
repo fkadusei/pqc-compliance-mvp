@@ -13,6 +13,7 @@ type csharpHMACAnalyzer struct {
 	operations      map[int][]string
 	rngOperations   map[int][]string
 	staticInventory map[int]map[string][]string
+	construction    map[int]map[string][]string
 }
 
 func csharpReceiverType(name string) bool {
@@ -22,7 +23,7 @@ func csharpRNGType(name string) bool {
 	return name == "RandomNumberGenerator" || name == "RNGCryptoServiceProvider"
 }
 func csharpInventoryType(name string) bool {
-	return csharpReceiverType(name) || csharpHashDigest(name) != "" || name == "HashAlgorithm" || name == "HashAlgorithmName" || name == "Rfc2898DeriveBytes" || name == "KeyDerivation" || name == "KeyDerivationPrf"
+	return csharpReceiverType(name) || csharpHashDigest(name) != "" || name == "RSA" || name == "Aes" || name == "AesGcm" || name == "HashAlgorithm" || name == "HashAlgorithmName" || name == "Rfc2898DeriveBytes" || name == "KeyDerivation" || name == "KeyDerivationPrf"
 }
 
 func csharpInventoryNamespace(name string) string {
@@ -62,7 +63,7 @@ func csharpHMACCallee(fact string) (string, string) {
 }
 
 func withCSharpHMAC(base Analyzer, source []byte) Analyzer {
-	a := &csharpHMACAnalyzer{base: base, operations: map[int][]string{}, rngOperations: map[int][]string{}, staticInventory: map[int]map[string][]string{}}
+	a := &csharpHMACAnalyzer{base: base, operations: map[int][]string{}, rngOperations: map[int][]string{}, staticInventory: map[int]map[string][]string{}, construction: map[int]map[string][]string{}}
 	if len(source) > 2*1024*1024 {
 		return a
 	}
@@ -91,7 +92,7 @@ func withCSharpHMAC(base Analyzer, source []byte) Analyzer {
 	}
 	ownCryptoNamespace := regexp.MustCompile(`\bnamespace\s+System\s*\.\s*Security\s*\.\s*Cryptography\s*(?:\{|;)`).Match(masked)
 	ownKeyDerivationNamespace := regexp.MustCompile(`\bnamespace\s+Microsoft\s*\.\s*AspNetCore\s*\.\s*Cryptography\s*\.\s*KeyDerivation\s*(?:\{|;)`).Match(masked)
-	for _, match := range regexp.MustCompile(`\b(?:var|object|dynamic|[A-Za-z_][A-Za-z0-9_]*)\s*\??\s+(Rfc2898DeriveBytes|KeyDerivation|HashAlgorithmName|KeyDerivationPrf|Microsoft|System)\s*[=,;){]`).FindAllSubmatch(masked, -1) {
+	for _, match := range regexp.MustCompile(`\b(?:var|object|dynamic|[A-Za-z_][A-Za-z0-9_]*)\s*\??\s+(RSA|Aes|AesGcm|Rfc2898DeriveBytes|KeyDerivation|HashAlgorithmName|KeyDerivationPrf|Microsoft|System)\s*[=,;){]`).FindAllSubmatch(masked, -1) {
 		conflicts[string(match[1])] = true
 	}
 	for _, match := range regexp.MustCompile(`\busing\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*([^;]+);`).FindAllSubmatch(masked, -1) {
@@ -147,6 +148,39 @@ func withCSharpHMAC(base Analyzer, source []byte) Analyzer {
 		}
 		return !conflicts[tokens[end].text] && (ownImport || aliases[tokens[end].text] != "")
 	}
+	for j := 0; j+1 < len(tokens); j++ {
+		if tokens[j+1].text != "(" || !ownedType(j) {
+			continue
+		}
+		typ := tokens[j].text
+		if aliases[typ] != "" {
+			typ = aliases[typ]
+		}
+		if typ != "AesGcm" && typ != "Rfc2898DeriveBytes" {
+			continue
+		}
+		start := j
+		for start > 1 && tokens[start-1].text == "." {
+			start -= 2
+		}
+		if start > 1 && tokens[start-1].text == "::" && tokens[start-2].text == "global" {
+			start -= 2
+		}
+		if start == 0 || tokens[start-1].text != "new" {
+			continue
+		}
+		open, close := j+1, tokens[j+1].pair
+		if close < open || tokens[close].end-tokens[j].start > 16*1024 {
+			continue
+		}
+		line := 1 + bytes.Count(source[:tokens[start-1].start], []byte("\n"))
+		if a.construction[line] == nil {
+			a.construction[line] = map[string][]string{}
+		}
+		name := "new " + typ
+		rule := csharpConstructionRule(name)
+		a.construction[line][rule] = append(a.construction[line][rule], csharpConstructionProfile(tokens, open, close, name, aliases, ownedType))
+	}
 	for j := 0; j+3 < len(tokens); j++ {
 		if tokens[j+1].text != "." || tokens[j+3].text != "(" || !ownedType(j) {
 			continue
@@ -160,6 +194,15 @@ func withCSharpHMAC(base Analyzer, source []byte) Analyzer {
 			typ = aliases[typ]
 		}
 		method := tokens[j+2].text
+		if (typ == "RSA" || typ == "Aes") && method == "Create" {
+			line := 1 + bytes.Count(source[:tokens[j].start], []byte("\n"))
+			if a.construction[line] == nil {
+				a.construction[line] = map[string][]string{}
+			}
+			name := typ + ".Create"
+			rule := csharpConstructionRule(name)
+			a.construction[line][rule] = append(a.construction[line][rule], csharpConstructionProfile(tokens, j+3, close, name, aliases, ownedType))
+		}
 		arity := 0
 		if close > j+4 {
 			arity = 1

@@ -250,8 +250,10 @@ class Service {
 	for _, finding := range r.Findings {
 		if _, tracked := want[finding.Algorithm]; tracked {
 			want[finding.Algorithm] = true
-			native := finding.Detector == "csharp-tree-sitter-v5" && finding.Confidence == "HIGH"
-			fallback := finding.Detector == "csharp-lexical-v5" && finding.Confidence == "MEDIUM"
+			expectedNativeConfidence:="HIGH"
+			if finding.Use=="factory-observation" {expectedNativeConfidence="MEDIUM"}
+			native := finding.Detector == "csharp-tree-sitter-v6" && finding.Confidence == expectedNativeConfidence
+			fallback := finding.Detector == "csharp-lexical-v6" && finding.Confidence == "MEDIUM"
 			if !native && !fallback {
 				t.Fatalf("C# finding has unexpected detector provenance: %+v", finding)
 			}

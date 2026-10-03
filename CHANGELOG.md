@@ -1,5 +1,10 @@
 # Changelog
 
+- PQC-052C8C2 / ADR 0245 separates selected .NET construction/generation requests
+  from source operations; safe literals, zero inferred strength, independent call
+  identity and metadata conservation. Policy/dashboard/report guards prevent actual
+  parameter approval from requests. C# v6/rules 1.13.0/matrix 1.18.0/classical 1.11.0.
+
 - PQC-052C8C1 / ADR 0244: direct .NET/ASP.NET PBKDF2 inventory with opaque private
   arguments, safe literal iteration/digest profiles, same-line per-call identity,
   nested isolation and metadata-only failure/review conservation. Both modes add

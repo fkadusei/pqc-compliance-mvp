@@ -257,6 +257,9 @@ func check(q policyprofile.Requirement, f model.Finding) (Outcome, string, *int,
 	if p == nil {
 		return Unknown, "PARAMETER_EVIDENCE_MISSING", nil, ""
 	}
+	if f.Use == "factory-observation" || f.Use == "invalid-factory-observation" || f.Use == "unresolved-operation-observation" || f.Use == "key-generation-request" && q.Kind != policyprofile.RequirementKnownOperationContext {
+		return Unknown, "CONSTRUCTION_ONLY", nil, ""
+	}
 	if q.Kind == policyprofile.RequirementKnownOperationContext {
 		if p.Operation == "" || p.Operation == model.OperationUnknown || p.OperationConfidence != "HIGH" {
 			return Unknown, "OPERATION_EVIDENCE_MISSING", nil, ""
@@ -287,7 +290,7 @@ func check(q policyprofile.Requirement, f model.Finding) (Outcome, string, *int,
 		}
 		n = p.KeySizeBits
 	case policyprofile.RequirementMinimumKDFIterations:
-		if f.RuleID != "pbkdf2" {
+		if f.RuleID != "pbkdf2" && f.RuleID != "csharp-pbkdf2" {
 			return Unknown, "REQUIREMENT_CONTEXT_UNSUPPORTED", nil, ""
 		}
 		n = p.PBKDF2Iterations

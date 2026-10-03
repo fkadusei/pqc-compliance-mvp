@@ -1,5 +1,12 @@
 # Scanner oracle review packet (unapproved)
 
+**C8C2 review:** independently adjudicate selected construction/request roles,
+source generation versus runtime success, unowned candidates, per-call identity,
+metadata conservation and policy/dashboard/presentation basis. Twelve synthetic
+sites and unchanged public observations are local evidence, not approved ecosystem
+accuracy. Wider overload/framework/field/global-using and configuration DTO work
+remain C8C4; see ADR 0245.
+
 **C8C1 review:** adjudicate direct framework/ASP.NET PBKDF2 ownership, overload
 layout, public literal selector/count, unknown candidate and per-call identity
 independently. Four unchanged ASP.NET locations now have unknown parameters,

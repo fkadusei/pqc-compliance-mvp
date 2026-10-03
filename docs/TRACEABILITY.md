@@ -1,5 +1,12 @@
 # Architecture and delivery traceability
 
+PQC-052C8C2 / ADR 0245 → bounded constructor profiles and ConstructionFilter,
+separate ordinal identity, role-aware classical 1.11.0, metadata-only RSA context,
+policy/dashboard guards and qualified report labels → 12-call fixture, same-line
+privacy/pruning/ownership tests, unchanged public corpus/campaign, policy closure
+and local browser labels/mobile/print/zero-egress. C# v6/rules 1.13.0/matrix 1.18.0;
+no schema/database/dependency/authority change. C8C3/C8C4 and qualification remain open.
+
 PQC-052C8C1 / ADR 0244 → shared static ownership admission, `csharp_pbkdf2.go`, closed `csharp-pbkdf2` rule/profile and ordinal-bearing per-call repository findings → literal/overload/alias/shadow/unknown/multiplicity/nested/privacy tests, metadata-only conservation and four ASP.NET source sites with unknown parameters. Both modes preserve nine Otp.NET sites and prior campaign tuples. C# v5/rules 1.12.0/matrix 1.17.0/classical 1.10.0. C8C2–4/C9/independent qualification remain open; no schemas/dependencies/database/authority changes.
 
 PQC-052C8B / ADR 0243 → shared bounded C# receiver/type admission plus `csharp_inventory.go`, two collector-gated rules, closed hash selector/weak co-location labels and classical 1.9.0 → all nine unchanged Otp.NET sites in both modes, safe construction versus source-generation roles, zero inferred entropy/key strength, metadata-only policy/selector conservation, spoof/ownership/namespace/scope/arity/argument tests and prior broad tuple guards. C# v4/rules 1.11.0/matrix 1.16.0. C8C/C9/independent acceptance remain open; no target execution/schema/dependency/authority change.

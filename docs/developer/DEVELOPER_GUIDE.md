@@ -1,5 +1,14 @@
 # PQCScan developer guide
 
+**C8C2 consumer contract:** closed constructor profiles keep legacy numeric
+parameters as configuration when Use is factory/invalid-factory/generation-request.
+Never approve actual-key/tag/work-factor requirements from them. Keep constructions
+and operations independently identified even on one line, preserve closed roles
+after pruning, and never retain key/password/salt argument data. Current C# dashboard
+projection intentionally excludes request numbers pending a basis-aware DTO.
+Run `make test-scanner-quality`; [ADR 0245](../adr/0245-csharp-construction-and-request-semantics.md)
+defines the selected scope and remaining framework/overload qualification.
+
 **C8C1 direct PBKDF2:** `csharp_pbkdf2.go` reads exact owned static API shapes
 without target execution. A closed profile retains only bounded literal iterations
 and approved public digest labels. Each direct call gets separate ordinal identity,

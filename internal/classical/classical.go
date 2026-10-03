@@ -16,7 +16,7 @@ import (
 
 const (
 	ProfileName    = "NIST"
-	ProfileVersion = "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.10.0"
+	ProfileVersion = "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.11.0"
 )
 
 type Result struct {
@@ -76,6 +76,18 @@ func extractCryptographicParameters(finding model.Finding, assessment model.Clas
 	combined := findingText(finding)
 	parameters := model.CryptographicParameters{Operation: assessment.Operation, OperationConfidence: assessment.OperationConfidence,
 		EstimatedSecurityStrengthBits: assessment.StrengthBits}
+	if p, ok := csharpPrunedRSAOperation(finding); ok {
+		p.EstimatedSecurityStrengthBits = assessment.StrengthBits
+		return &p
+	}
+	if csharpConstructionObservation(finding) {
+		cfg := csharpConstructionConfiguration(finding)
+		parameters.KeySizeBits, parameters.AuthenticationTagBits, parameters.PBKDF2Iterations, parameters.Digest = cfg.KeyBits, cfg.TagBits, cfg.Iterations, cfg.Digest
+		if finding.RuleID == "aes-gcm" && cfg.Owned {
+			parameters.CipherMode = "GCM"
+		}
+		return &parameters // Source configuration only; never actual key/entropy strength.
+	}
 	if finding.RuleID == "java-key-generator-factory" {
 		_, parameters.KeySizeBits = cryptodb.JavaFactoryConfiguration(finding.SemanticFacts)
 		parameters.Digest = canonicalDigest(strings.ToUpper(finding.Algorithm), finding.RuleID)
@@ -263,6 +275,52 @@ func assess(finding model.Finding, context EvaluationContext) (model.ClassicalAs
 	}
 
 	combined := findingText(finding)
+	if csharpConstructionObservation(finding) {
+		cfg := csharpConstructionConfiguration(finding)
+		reason := "Source construction/configuration is observed; active cryptographic use, actual key properties and runtime execution are not established."
+		if !cfg.Valid || !cfg.Owned {
+			set(model.Gray, model.ComplianceReviewRequired, "A possible construction is inventoried without proven framework ownership or parameter evidence.", "Source construction; no algorithm approval", 0)
+			return classical, standard
+		}
+		if cfg.Invalid {
+			if finding.RuleID == "aes-gcm" {
+				reference = "Microsoft AesGcm tag-size constraint / NIST SP 800-38D"
+			}
+			if finding.RuleID == "pbkdf2" {
+				reference = "NIST SP 800-132"
+			}
+			set(model.Red, model.ComplianceDisallowed, "The source construction contains an invalid literal size/work-factor request; no runtime success or key strength is inferred.", reference, 0)
+			return classical, standard
+		}
+		switch finding.RuleID {
+		case "rsa":
+			if cfg.KeyBits > 0 {
+				reason = fmt.Sprintf("RSA source requests a %d-bit key; this is not measured key strength or successful runtime generation.", cfg.KeyBits)
+				if cfg.KeyBits < 2048 {
+					set(model.Red, model.ComplianceDisallowed, reason+" The request is below the enforced 2,048-bit minimum.", reference, 0)
+					return classical, standard
+				}
+			}
+		case "aes-gcm":
+			reference = "NIST SP 800-38D"
+			if cfg.TagBits > 0 {
+				reason = fmt.Sprintf("AES-GCM construction requests a %d-bit tag; actual encryption, key strength, nonce uniqueness and tag verification remain unresolved.", cfg.TagBits)
+			}
+		case "pbkdf2":
+			reference = "NIST SP 800-132"
+			if cfg.Iterations > 0 {
+				reason = fmt.Sprintf("PBKDF2 construction requests %d iterations; actual derivation, salt/PRF implementation and calibrated work factor remain unproven.", cfg.Iterations)
+				if cfg.Iterations < 1000 {
+					set(model.Red, model.ComplianceDisallowed, reason+" The request is below the enforced 1,000-iteration floor.", reference, 0)
+				} else {
+					set(model.Yellow, model.ComplianceReviewRequired, reason, reference, 0)
+				}
+				return classical, standard
+			}
+		}
+		set(model.Gray, model.ComplianceReviewRequired, reason, reference, 0)
+		return classical, standard
+	}
 	if status, compliance, reason, ref, ok := assessCertificateLifecycle(finding, context); ok {
 		set(status, compliance, reason, ref, 0)
 		return classical, standard
