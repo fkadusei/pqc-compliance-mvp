@@ -1,5 +1,16 @@
 # Scanner quality measurements
 
+## Declared framework checkpoint: PQC-052C8C4A
+
+The unchanged Otp.NET snapshot retains all nine source findings and now adds
+three non-crypto context records: SDK imports unresolved, net45 and netstandard1.3
+declarations. Its two prior source-file CBOM entries remain; five total inventory
+records do not mean five algorithms or better ecosystem accuracy. Desired source
+oracles remain unchanged; quality baseline metadata advances only matrix 1.20.0.
+The synthetic `testdata/repositories/dotnet-framework` shows conditional/multi/
+expression/import context without building or approving it. Test
+`make test-scanner-quality`; [limits](adr/0247-declared-dotnet-framework-context.md).
+
 ## Static MAC/hash and SHA-3 checkpoint: PQC-052C8C3
 
 Thirteen synthetic source calls expect classical 3 RED/1 YELLOW/9 GRAY, with no

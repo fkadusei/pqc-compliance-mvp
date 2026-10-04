@@ -1,5 +1,10 @@
 # Changelog
 
+- PQC-052C8C4A / ADR 0247: add versioned declaration-only .NET framework CBOM
+  context with bounded XML, closed tokens and unresolved markers. No algorithms,
+  build execution, effective-build inference or policy change. Report labels and
+  matrix 1.20.0 distinguish context; source/rules/classical profiles are unchanged.
+
 - PQC-052C8C3 / ADR 0246: selected static MAC/hash and SHA-3 types with fixed
   owned source profiles, low/unknown unsupported candidates and opaque arguments.
   Per-call/metadata conservation retains weak verdicts; no key/tag/strength/runtime

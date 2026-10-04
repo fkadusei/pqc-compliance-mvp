@@ -6,6 +6,12 @@ Accepted planning boundaries are recorded in [ADR 0206](adr/0206-scanner-first-e
 
 ## Execution priority
 
+Current C8C4A adds declared `.csproj` framework tokens only, with conditional/
+expression/import/selection/multiple-property warnings and no algorithm or
+effective-build approval (ADR 0247). Next C8C4B addresses bounded global using/type
+context. Parent C8C4 retains fields/DI/cross-file/async/overload/source-binding and
+independent qualification; the public campaign's existing gaps remain visible.
+
 PQC-052B1 established the original 31-case synthetic foundation. The [current quality record](SCANNER_QUALITY.md) has 39 JSON cases, seven separately scored synthetic multi-file repositories, and two pinned unchanged whole public Go/JavaScript repository candidates. B2E measured local type-name and fallback string false positives; C4 corrected those bounded cases without changing desired answers. B2F adds file/aggregate/cancellation enforcement and an unapproved [oracle review packet](SCANNER_ORACLE_REVIEW_PACKET.md). B2G1 adds `google/uuid` direct hash use with incomplete coverage; B2G2A exposes native five-miss versus lexical 12-candidate HMAC divergence in `browserify/createHmac`. Next `PQC-052C6` addresses bounded HMAC attribution; non-author B2G2B adjudication and approved representative samples remain gates before per-ecosystem thresholds.
 
 `PQC-052A` now provides the [versioned support matrix](SCANNER_SUPPORT_MATRIX.md) and capabilities command (ADR 0207). Next are `PQC-052B` measurements and evidence-driven `PQC-052C` improvements. `PQC-043C2B4E` is paused at the merged D4D checkpoint. Provider operations, production configuration/source loading, signed web publication and live qualification remain unfinished; resuming them requires an explicit priority review after the scanner demonstration milestone.

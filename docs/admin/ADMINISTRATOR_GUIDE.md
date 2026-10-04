@@ -1,5 +1,12 @@
 # PQCScan administrator guide
 
+**Current .NET interpretation (C8C4A):** all nine selected Otp.NET source sites
+are now represented, superseding the historical ADR 0240 checkpoint below.
+Framework declarations add context, not algorithms or proof that a deployed
+system uses that runtime. Conditional/unresolved markers need further evidence;
+no SDK, key or import is acquired. Counts alone are not qualified accuracy.
+[Report guidance](../ASSESSMENT_AND_REPORTS.md) and [limits](../adr/0247-declared-dotnet-framework-context.md).
+
 **C#/.NET measurement (ADR 0240):** the pinned historical Otp.NET specimen exposes
 three HMAC constructors, but six other authored direct API observations are
 missing. Constructor output also overstates operation certainty. GRAY readiness
