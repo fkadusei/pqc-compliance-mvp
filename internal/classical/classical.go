@@ -16,7 +16,7 @@ import (
 
 const (
 	ProfileName    = "NIST"
-	ProfileVersion = "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.11.0"
+	ProfileVersion = "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.12.0"
 )
 
 type Result struct {
@@ -76,6 +76,10 @@ func extractCryptographicParameters(finding model.Finding, assessment model.Clas
 	combined := findingText(finding)
 	parameters := model.CryptographicParameters{Operation: assessment.Operation, OperationConfidence: assessment.OperationConfidence,
 		EstimatedSecurityStrengthBits: assessment.StrengthBits}
+	if finding.RuleID == "csharp-static-mac" || finding.RuleID == "csharp-static-hash" {
+		parameters.Digest = csharpStaticDigest(finding)
+		return &parameters // No key/tag length or strength inferred from API/buffer size.
+	}
 	if p, ok := csharpPrunedRSAOperation(finding); ok {
 		p.EstimatedSecurityStrengthBits = assessment.StrengthBits
 		return &p
@@ -243,6 +247,11 @@ func canonicalDigest(value, ruleID string) string {
 	case "sha1":
 		return "SHA-1"
 	}
+	for _, pair := range [][2]string{{"SHA3-256", "SHA3_256"}, {"SHA3-384", "SHA3_384"}, {"SHA3-512", "SHA3_512"}} {
+		if strings.Contains(value, pair[0]) || strings.Contains(value, pair[1]) {
+			return pair[0]
+		}
+	}
 	for _, candidate := range []struct{ name, marker string }{{"SHA-512", "SHA512"}, {"SHA-512", "SHA-512"}, {"SHA-384", "SHA384"}, {"SHA-384", "SHA-384"}, {"SHA-256", "SHA256"}, {"SHA-256", "SHA-256"}, {"SHA-1", "SHA1"}, {"SHA-1", "SHA-1"}, {"MD5", "MD5"}} {
 		if strings.Contains(value, candidate.marker) {
 			return candidate.name
@@ -326,6 +335,21 @@ func assess(finding model.Finding, context EvaluationContext) (model.ClassicalAs
 		return classical, standard
 	}
 	switch finding.RuleID {
+	case "csharp-static-mac", "csharp-static-hash":
+		digest := csharpStaticDigest(finding)
+		reason := "A static hash/MAC API is inventoried; purpose, runtime execution and implementation qualification remain unproven."
+		if finding.RuleID == "csharp-static-mac" {
+			reason = "A static MAC API is inventoried; key strength, truncation/tag length, protocol use and runtime execution remain unproven."
+		}
+		switch {
+		case digest == "MD5" || digest == "SHA-1" && finding.RuleID == "csharp-static-hash":
+			set(model.Red, model.ComplianceDisallowed, reason+" The selected MD5/SHA-1 hash is not accepted for cryptographic integrity or signature use by the enforced profile.", reference, 0)
+		case digest == "SHA-1":
+			set(model.Yellow, model.ComplianceReviewRequired, reason+" A SHA-1 MAC requires explicit legacy-use review.", "NIST FIPS 198-1 / SP 800-107 Rev. 1", 0)
+		default:
+			set(model.Gray, model.ComplianceReviewRequired, reason, "FIPS 180-4 / FIPS 202 / HMAC; implementation and purpose review", 0)
+		}
+		return classical, standard
 	case "csharp-unresolved-hmac-call":
 		set(model.Gray, model.ComplianceReviewRequired, "A possible MAC source call is inventoried, but receiver identity, algorithm, key/tag properties and runtime execution remain unresolved.", "Source-call inventory; no algorithm compliance approval", 0)
 		return classical, standard

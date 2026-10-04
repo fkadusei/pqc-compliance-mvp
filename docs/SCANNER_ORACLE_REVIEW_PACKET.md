@@ -1,5 +1,11 @@
 # Scanner oracle review packet (unapproved)
 
+**C8C3 review:** independently adjudicate static API ownership/arity/source versus
+candidate role, SHA-3 factory versus hashing, unknown key/tag/purpose and exact
+ASP.NET SHA-1 rule replacement. The 13 synthetic calls and unchanged public counts
+are local evidence, not an approved accuracy rate or runtime/FIPS qualification.
+Wider framework/overload/context remains C8C4; see ADR 0246.
+
 **C8C2 review:** independently adjudicate selected construction/request roles,
 source generation versus runtime success, unowned candidates, per-call identity,
 metadata conservation and policy/dashboard/presentation basis. Twelve synthetic

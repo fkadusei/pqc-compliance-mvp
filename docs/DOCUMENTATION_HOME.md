@@ -1,6 +1,10 @@
 # PQCScan documentation
 
-Current: [C8C2 construction and request semantics](adr/0245-csharp-construction-and-request-semantics.md).
+Current: [C8C3 static MAC/hash and SHA-3 inventory](adr/0246-csharp-static-mac-and-sha3-inventory.md).
+Safe selectors/roles remain distinct from key/runtime assurance; wider C8C4 context
+and independent qualification are open. [Testing](SCANNER_QUALITY.md).
+
+Previous: [C8C2 construction and request semantics](adr/0245-csharp-construction-and-request-semantics.md).
 Requests cannot become actual-property assurance; source operations stay separate.
 [Testing/limits](SCANNER_QUALITY.md) · [Next slice: C8C3](../TODOS.md).
 

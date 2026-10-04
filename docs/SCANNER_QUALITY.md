@@ -1,6 +1,18 @@
 # Scanner quality measurements
 
-## Selected construction checkpoint: PQC-052C8C2
+## Static MAC/hash and SHA-3 checkpoint: PQC-052C8C3
+
+Thirteen synthetic source calls expect classical 3 RED/1 YELLOW/9 GRAY, with no
+key/tag/strength inference. Selected aliases/qualified names and static shapes,
+unsupported/unowned candidates, shadows/inert strings, separate same-line calls,
+nested/private-argument isolation and metadata conservation are tested in both modes.
+Both modes retain all nine Otp.NET sites and sixteen ASP.NET findings. The exact
+SHA-1 TryHashData site at ASP.NET Rfc6238AuthenticationService.cs:52 changes from
+generic hmac to dedicated static MAC with preserved review and unknown parameters;
+the frozen baseline/oracles remain unchanged. C8C4 and independent qualification
+remain open; [ADR 0246](adr/0246-csharp-static-mac-and-sha3-inventory.md).
+
+## Previous construction checkpoint: PQC-052C8C2
 
 Twelve synthetic source calls independently exercise factories, explicit RSA
 generation requests, weak/invalid literals and operations sharing their line.

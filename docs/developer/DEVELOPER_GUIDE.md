@@ -1,5 +1,12 @@
 # PQCScan developer guide
 
+**C8C3:** `csharp_static.go` supplies fixed key/data-free static profiles under
+exact ownership/shape admission. Separate rules/ordinals isolate co-located calls;
+no buffer size becomes key/tag/strength evidence. Closed digests/roles survive
+metadata-only evaluation; old v6 construction metadata stays compatible. Test
+`make test-scanner-quality`; [ADR 0246](../adr/0246-csharp-static-mac-and-sha3-inventory.md)
+records unsupported named/async/full overloads and wider framework qualification.
+
 **C8C2 consumer contract:** closed constructor profiles keep legacy numeric
 parameters as configuration when Use is factory/invalid-factory/generation-request.
 Never approve actual-key/tag/work-factor requirements from them. Keep constructions

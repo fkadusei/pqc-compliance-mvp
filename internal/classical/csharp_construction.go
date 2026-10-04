@@ -32,7 +32,7 @@ func csharpConstructionConfiguration(f model.Finding) cryptodb.CSharpConstructio
 // Preserve already-validated source-operation metadata after worker pruning.
 // Construction/request uses are excluded; metadata does not prove runtime use.
 func csharpPrunedRSAOperation(f model.Finding) (model.CryptographicParameters, bool) {
-	if f.Detector != "csharp-tree-sitter-v6" && f.Detector != "csharp-lexical-v6" || f.RuleID != "rsa" || f.Use != "signature/key-establishment" || len(f.SemanticFacts) != 0 || f.Evidence != "" || f.Parameters == nil || f.Parameters.Validate() != nil || f.Parameters.OperationConfidence != "HIGH" {
+	if f.Detector != "csharp-tree-sitter-v7" && f.Detector != "csharp-lexical-v7" && f.Detector != "csharp-tree-sitter-v6" && f.Detector != "csharp-lexical-v6" || f.RuleID != "rsa" || f.Use != "signature/key-establishment" || len(f.SemanticFacts) != 0 || f.Evidence != "" || f.Parameters == nil || f.Parameters.Validate() != nil || f.Parameters.OperationConfidence != "HIGH" {
 		return model.CryptographicParameters{}, false
 	}
 	switch f.Parameters.Operation {

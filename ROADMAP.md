@@ -1,6 +1,12 @@
 # Roadmap
 
-**Latest: PQC-052C8C2.** Selected .NET construction and generation requests
+**Latest: PQC-052C8C3.** Selected static MAC/hash and SHA-3 families now retain
+safe declared digest and source/candidate roles without key/tag/runtime assurance.
+Per-call and metadata conservation preserve weak failures and source observations.
+Next C8C4 adds wider framework/build/context; C9/B2G6 retain broader qualification.
+[ADR 0246](docs/adr/0246-csharp-static-mac-and-sha3-inventory.md).
+
+**Previous: PQC-052C8C2.** Selected .NET construction and generation requests
 remain separate from actual source operations and key strength. Policy/report/
 dashboard consumers preserve that distinction; same-line and metadata-only tests
 retain independent context. No new runtime authority or schema. Next: C8C3 static

@@ -1,5 +1,11 @@
 # Understanding the corrected assessment
 
+**Static MAC/hash and SHA-3 (C8C3):** a declared digest identifies a source API,
+not key strength, tag length, purpose, runtime success or validated implementation.
+Unsupported/unowned shapes remain LOW/UNKNOWN. SHA-3 Create remains construction;
+HashData/TryHashData have separate source-call roles. Weak selections retain failure/
+review, while modern and incomplete contexts stay GRAY. [Scope](adr/0246-csharp-static-mac-and-sha3-inventory.md).
+
 **Construction versus use (C8C2):** creating an AES/KDF object is not proof of
 encryption or derivation. A sized RSA creation is a generation request, not proof
 that a key was successfully produced. Requested key/tag/work-factor values are

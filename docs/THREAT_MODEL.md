@@ -1,5 +1,12 @@
 # MVP Threat Model
 
+Static-MAC/hash laundering (ADR 0246): type/alias/value shadows, inert strings,
+invalid arity, unrelated format markers or nested/co-located selectors could invent
+assurance or leak key/data arguments. Exact ownership and v7 provenance, fixed
+argument-free profiles, candidate closure, per-call identity and metadata verdict
+conservation prevent selected paths. No API/buffer length becomes entropy/tag/key
+strength or positive quantum approval. Full type/platform/runtime review remains open.
+
 Construction/operation laundering (ADR 0245): requested RSA bits, AES-GCM tags or
 KDF rounds could become actual-key assurance, contaminate co-located operations,
 or disappear during pruning. Closed owned profiles, independent call identity,

@@ -2,7 +2,7 @@
 
 Generated from `internal/supportmatrix/matrix.json`; do not edit this view independently.
 
-Schema: 1.0.0. Matrix: 1.18.0. CryptoDB: 1.13.0. Quality: **unmeasured**.
+Schema: 1.0.0. Matrix: 1.19.0. CryptoDB: 1.14.0. Quality: **unmeasured**.
 
 Repository detection capabilities; not installed-build attestation or production ecosystem qualification.
 
@@ -279,8 +279,8 @@ Existing test references (not accuracy measurements):
 - Status: **bounded-patterns**; quality: **unmeasured**
 - Extensions: .cs
 - Library/API release range: Not qualified against a library release range; syntactic patterns only.
-- Parser: csharp-tree-sitter-v6 with bounded MAC/hash/RNG/PBKDF2 inventory
-- Fallback: csharp-lexical-v6 with shared bounded inventory; no whole-ecosystem equivalence
+- Parser: csharp-tree-sitter-v7 with bounded static MAC/hash/SHA-3 and construction inventory
+- Fallback: csharp-lexical-v7 with shared bounded inventory; no whole-ecosystem equivalence
 - API families: RSA.Create/SignData/SignHash/VerifyData/Encrypt/Decrypt; ECDsa; ECDiffieHellman; AesGcm; Rfc2898DeriveBytes construction; bounded direct Rfc2898DeriveBytes.Pbkdf2 and Microsoft.AspNetCore KeyDerivation.Pbkdf2 source calls; HMAC/HMACMD5/SHA-1/SHA-2 construction/factory; selected same-method ComputeHash; static HashData/TryHashData; MD5/SHA1/SHA256/SHA384/SHA512/HashAlgorithm factories; RandomNumberGenerator Create/Fill/static GetBytes and selected local GetBytes/GetNonZeroBytes; no entropy/implementation proof
 - Operations: source-call candidate; runtime execution not established
 - Parameters: HashAlgorithmName and padding identifiers; reviewed literal key size/KDF/tag arguments; direct PBKDF2 safe literal iteration count and owned public digest selector; no password/salt/output/strength evidence
@@ -302,6 +302,7 @@ Implementation:
 - [internal/detector/csharp_inventory.go](../internal/detector/csharp_inventory.go)
 - [internal/detector/csharp_pbkdf2.go](../internal/detector/csharp_pbkdf2.go)
 - [internal/detector/csharp_construction.go](../internal/detector/csharp_construction.go)
+- [internal/detector/csharp_static.go](../internal/detector/csharp_static.go)
 - [internal/cryptodb/rules.json](../internal/cryptodb/rules.json)
 
 Existing test references (not accuracy measurements):
@@ -314,6 +315,7 @@ Existing test references (not accuracy measurements):
 - [internal/detector/csharp_inventory_test.go](../internal/detector/csharp_inventory_test.go): `TestCSharpHashRNGOwnershipAndScopeClosure`
 - [internal/scanquality/csharp_pbkdf2_test.go](../internal/scanquality/csharp_pbkdf2_test.go): `TestCSharpPBKDF2PerCallPolicyAndPrivacy`
 - [internal/scanquality/csharp_construction_test.go](../internal/scanquality/csharp_construction_test.go): `TestCSharpConstructionConfigurationAndOperationsStaySeparate`
+- [internal/scanquality/csharp_static_test.go](../internal/scanquality/csharp_static_test.go): `TestCSharpStaticMACAndSHA3PolicyMetadata`
 
 ## Rust — Generic rule-pattern inventory; no dedicated crate semantics
 

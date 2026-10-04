@@ -320,6 +320,11 @@ The reusable engine is the shared collection/report core for CLI and authenticat
 
 ## Current validation boundary
 
+ADR 0246 / C8C3: read-only owned static shapes → opaque fixed MAC/hash/SHA-3
+profiles → independent source/candidate observations → versioned failure/review
+and metadata/report projection. No runtime/platform/implementation qualification,
+private material or positive quantum assurance is inferred; authority unchanged.
+
 ADR 0245 / C8C2: read-only owned source shapes → opaque construction/request
 profiles, separately from source operations → deterministic failure/review →
 qualified offline labels and minimized hosted numeric projection. No request

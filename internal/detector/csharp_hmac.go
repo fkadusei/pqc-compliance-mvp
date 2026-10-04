@@ -35,7 +35,7 @@ func csharpInventoryNamespace(name string) string {
 
 func csharpHMACType(name string) bool {
 	switch name {
-	case "HMAC", "HMACMD5", "HMACSHA1", "HMACSHA256", "HMACSHA384", "HMACSHA512":
+	case "HMAC", "HMACMD5", "HMACSHA1", "HMACSHA256", "HMACSHA384", "HMACSHA512", "HMACSHA3_256", "HMACSHA3_384", "HMACSHA3_512":
 		return true
 	}
 	return false
@@ -118,7 +118,7 @@ func withCSharpHMAC(base Analyzer, source []byte) Analyzer {
 		}
 	}
 	for _, match := range regexp.MustCompile(`\b([A-Za-z_][A-Za-z0-9_]*)\s*\??\s+([A-Za-z_][A-Za-z0-9_]*)\s*[=,;){]`).FindAllSubmatch(masked, -1) {
-		if string(match[1]) != "using" && aliases[string(match[2])] != "" {
+		if string(match[1]) != "using" && (aliases[string(match[2])] != "" || csharpInventoryType(string(match[2]))) {
 			conflicts[string(match[2])] = true
 		}
 	}
@@ -219,6 +219,10 @@ func withCSharpHMAC(base Analyzer, source []byte) Analyzer {
 			continue
 		}
 		rule, fact := "", ""
+		if (method == "HashData" || method == "TryHashData") && csharpStaticRule(typ) != "" {
+			rule = csharpStaticRule(typ)
+			fact = csharpStaticProfile(tokens, j+3, close, typ, method)
+		}
 		if method == "Pbkdf2" && (typ == "Rfc2898DeriveBytes" || typ == "KeyDerivation") {
 			rule = "csharp-pbkdf2"
 			fact = csharpPBKDF2Fact(tokens, j+3, close, typ, aliases, ownedType)
@@ -246,10 +250,22 @@ func withCSharpHMAC(base Analyzer, source []byte) Analyzer {
 		if a.staticInventory[line] == nil {
 			a.staticInventory[line] = map[string][]string{}
 		}
-		if rule == "csharp-pbkdf2" {
+		if rule == "csharp-pbkdf2" || rule == "csharp-static-mac" || rule == "csharp-static-hash" {
 			a.staticInventory[line][rule] = append(a.staticInventory[line][rule], fact)
 		} else {
 			a.staticInventory[line][rule] = appendUnique(a.staticInventory[line][rule], fact)
+		}
+	}
+	for i, lineText := range strings.Split(string(source), "\n") {
+		for _, fact := range base.Analyze(i+1, lineText).Facts {
+			typ, method, rule := csharpStaticCallee(fact)
+			if rule == "" || len(a.staticInventory[i+1][rule]) > 0 || conflicts[typ] {
+				continue
+			}
+			if a.staticInventory[i+1] == nil {
+				a.staticInventory[i+1] = map[string][]string{}
+			}
+			a.staticInventory[i+1][rule] = appendUnique(a.staticInventory[i+1][rule], csharpUnresolvedStaticProfile(typ, method))
 		}
 	}
 	// Method scopes are identified independently: using/lock/control blocks are
@@ -421,6 +437,9 @@ func withCSharpHMAC(base Analyzer, source []byte) Analyzer {
 func (a *csharpHMACAnalyzer) projected(line int, raw string) ([]string, []string, []string) {
 	var ordinary, hmac, candidates []string
 	for _, fact := range a.base.Analyze(line, raw).Facts {
+		if csharpStaticMethodFact(fact) {
+			continue
+		} // Static calls require dedicated ownership/arity admission.
 		typ, call := csharpHMACCallee(fact)
 		if typ != "" {
 			if call == "constructor" || call == "Create" {

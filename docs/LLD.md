@@ -562,6 +562,13 @@ Agent-capable operations use the same strict schema, idempotency, expected-versi
 
 ## Testing strategy
 
+ADR 0246 / C8C3 uses `csharp_static.go` and closed type/method/role/ownership
+profiles. Two exact v7 rules emit separate ordinal-bearing findings; key/source/
+destination/out arguments are opaque. Selected arity/out syntax supports source
+classification, not compiler/runtime proof; named/invalid/unowned shapes stay
+unknown. SHA-3 factory digests and static metadata survive pruning; v6 construction
+and RSA metadata remain compatible. C8C4 retains wider framework/overload/context.
+
 ADR 0245 / C8C2 adds `ConstructionFilter` and `csharp_construction.go`. Fixed
 profiles use per-call construction ordinals, strict ownership and public literal
 slots, separate from ordinary rule facts. Legacy numeric fields are configuration
