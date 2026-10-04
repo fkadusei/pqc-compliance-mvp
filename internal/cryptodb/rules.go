@@ -41,7 +41,7 @@ func CSharpHashFactoryDigest(facts []string) string {
 	if len(parts) != 4 || parts[1] != "hash-factory" || parts[3] != "provenance=bounded-csharp-hash-v1" {
 		return ""
 	}
-	for _, pair := range [][2]string{{"MD5", "MD5"}, {"SHA1", "SHA-1"}, {"SHA256", "SHA-256"}, {"SHA384", "SHA-384"}, {"SHA512", "SHA-512"}} {
+	for _, pair := range [][2]string{{"MD5", "MD5"}, {"SHA1", "SHA-1"}, {"SHA256", "SHA-256"}, {"SHA384", "SHA-384"}, {"SHA512", "SHA-512"}, {"SHA3_256", "SHA3-256"}, {"SHA3_384", "SHA3-384"}, {"SHA3_512", "SHA3-512"}} {
 		if parts[0] == pair[0]+".Create(<redacted>)" && parts[2] == "declared-digest="+pair[1] {
 			return pair[1]
 		}
@@ -50,7 +50,7 @@ func CSharpHashFactoryDigest(facts []string) string {
 }
 
 func CSharpHashFactoryLabelDigest(label string) string {
-	for _, digest := range []string{"MD5", "SHA-1", "SHA-256", "SHA-384", "SHA-512"} {
+	for _, digest := range []string{"MD5", "SHA-1", "SHA-256", "SHA-384", "SHA-512", "SHA3-256", "SHA3-384", "SHA3-512"} {
 		if label == digest+" (hash factory)" {
 			return digest
 		}

@@ -36,11 +36,20 @@ func csharpHashDigest(typ string) string {
 		return "SHA-384"
 	case "SHA512":
 		return "SHA-512"
+	case "SHA3_256":
+		return "SHA3-256"
+	case "SHA3_384":
+		return "SHA3-384"
+	case "SHA3_512":
+		return "SHA3-512"
 	}
 	return ""
 }
 func (a *csharpInventoryAnalyzer) projected(line int, raw string) (ordinary, hash, rng []string) {
 	for _, fact := range a.base.Analyze(line, raw).Facts {
+		if csharpStaticMethodFact(fact) {
+			continue
+		}
 		if _, rule := csharpBaseConstruction(fact); rule != "" {
 			continue
 		}
@@ -63,6 +72,12 @@ func (a *csharpInventoryAnalyzer) projected(line int, raw string) (ordinary, has
 			}
 		}
 		for _, span := range reverseCallSpans(fact) {
+			if csharpStaticMethodFact(fact[span[0]:]) {
+				if end, ok := balancedCallEnd([]byte(fact), span[1]-1); ok {
+					fact = fact[:span[0]] + "<opaque-static-call>" + fact[end:]
+				}
+				continue
+			}
 			if _, rule := csharpBaseConstruction(fact[span[0]:]); rule != "" {
 				if end, ok := balancedCallEnd([]byte(fact), span[1]-1); ok {
 					fact = fact[:span[0]] + "<opaque-construction>" + fact[end:]
@@ -85,10 +100,13 @@ func (a *csharpInventoryAnalyzer) projected(line int, raw string) (ordinary, has
 }
 func (a *csharpInventoryAnalyzer) Analyze(line int, raw string) Line {
 	l := a.base.Analyze(line, raw)
-	l.Detector = strings.TrimSuffix(l.Detector, "-v3") + "-v6"
+	l.Detector = strings.TrimSuffix(l.Detector, "-v3") + "-v7"
 	ordinary, hash, rng := a.projected(line, raw)
 	l.Facts = append(append(ordinary, hash...), rng...)
 	l.Facts = append(l.Facts, a.base.staticInventory[line]["csharp-pbkdf2"]...)
+	for _, rule := range []string{"csharp-static-mac", "csharp-static-hash"} {
+		l.Facts = append(l.Facts, a.base.staticInventory[line][rule]...)
+	}
 	for _, rule := range []string{"rsa", "aes-block", "aes-gcm", "pbkdf2"} {
 		l.Facts = append(l.Facts, a.ConstructionFacts(line, rule)...)
 	}
@@ -119,6 +137,9 @@ func (a *csharpInventoryAnalyzer) ConstructionFacts(line int, rule string) []str
 	return facts
 }
 func (a *csharpInventoryAnalyzer) RuleFacts(line int, rule string) ([]string, bool) {
+	if rule == "csharp-static-mac" || rule == "csharp-static-hash" {
+		return append([]string(nil), a.base.staticInventory[line][rule]...), true
+	}
 	if rule == "csharp-pbkdf2" {
 		return append([]string(nil), a.base.staticInventory[line][rule]...), true
 	}

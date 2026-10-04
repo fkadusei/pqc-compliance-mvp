@@ -1,5 +1,10 @@
 # Changelog
 
+- PQC-052C8C3 / ADR 0246: selected static MAC/hash and SHA-3 types with fixed
+  owned source profiles, low/unknown unsupported candidates and opaque arguments.
+  Per-call/metadata conservation retains weak verdicts; no key/tag/strength/runtime
+  assurance. C# v7/rules 1.14.0/matrix 1.19.0/classical 1.12.0; broader scope remains open.
+
 - PQC-052C8C2 / ADR 0245 separates selected .NET construction/generation requests
   from source operations; safe literals, zero inferred strength, independent call
   identity and metadata conservation. Policy/dashboard/report guards prevent actual

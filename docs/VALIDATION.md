@@ -1,5 +1,42 @@
 # Validation Record
 
+## PQC-052C8C3 static MAC/hash and SHA-3 — 2026-10-03
+
+Change class: bounded detector/collector/profile interpretation with compatible
+metadata/consumer behavior. C# v7/rules 1.14.0/matrix 1.19.0/classical 1.12.0;
+source 0.100.0/report 1.5.0 and schemas/database/dependencies/authority unchanged.
+
+Passed locally: native/non-cgo `make test-scanner-quality`, both-mode eight-project
+campaign, affected detector/rules/classical/repository/engine/report/application/
+policy/result/dashboard/evidence/supportmatrix suites, focused race/vet, worker/
+execution compatibility with approved temporary test listeners, governance/
+crypto-agility/whitespace, scanner build/capability-reference and Windows AMD64/
+ARM64 compile-only gates. Cross-builds do not qualify Windows/native runtime behavior.
+
+The synthetic thirteen-call fixture yields classical 3 RED/1 YELLOW/9 GRAY,
+overall RED and PQC GRAY. Owned source/candidate roles, SHA-3 factories, aliases/
+qualified names, shadows/inert text, unsupported arity/out/named shapes, separate
+same-line IDs, nested/private-argument isolation and metadata digest/verdict
+conservation pass. No input length becomes key/tag/strength or runtime assurance.
+Bounded inventory fuzz: 75,047 executions/10 seconds. Private-key exclusion fuzz:
+218,746 executions/10 seconds. Manual JSON/HTML remains ignored/local at
+`pqcscan-output/dotnet-c8c3-20261003`.
+
+All nine Otp.NET sites and sixteen ASP.NET findings remain in both modes. The
+unchanged ASP.NET HMACSHA1.TryHashData site at Rfc6238AuthenticationService.cs:52
+is explicitly reclassified from generic hmac to csharp-static-mac, retaining
+SHA-1 review and unknown key/tag/strength; frozen baselines/source oracles stay
+unchanged. Other campaign counts/tuples remain unchanged. This is not an approved
+accuracy rate or independent ecosystem qualification.
+
+Unrelated local database/cloud/admin/browser suites are omitted because their
+interfaces and rendering implementation are unchanged. Current broad remote CI
+remains required. The 51-file added-content review found no credential/private-key
+markers or protected CHAT/runtime/report paths; this is best-effort review, not
+proof of complete secret detection.
+C8C4 framework/platform/build/type/full overloads and independent qualification
+remain open; no API-name-based FIPS/runtime/positive quantum approval is claimed.
+
 ## PQC-052C8C2 construction and request semantics — 2026-10-03
 
 Change class: detector/collector/profile interpretation plus compatible policy,

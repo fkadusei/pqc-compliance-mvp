@@ -1,5 +1,12 @@
 # PQCScan operator guide
 
+**C8C3:** the synthetic `testdata/repositories/dotnet-static` fixture produces
+13 source findings: classical 3 RED/1 YELLOW/9 GRAY, zero inferred strength,
+overall RED and PQC GRAY. SHA-3 API discovery is not platform/FIPS qualification.
+No SDK, database migration or cloud access is needed. Run `make test-scanner-quality`.
+C# v7/rules 1.14.0/matrix 1.19.0/classical 1.12.0; existing v6 metadata remains
+compatible. [Limits](../adr/0246-csharp-static-mac-and-sha3-inventory.md).
+
 **C8C2:** source requests are not runtime or actual-key evidence. Offline labels
 say Requested/configuration only; dashboard actual numeric arrays exclude C#
 request values until a separately versioned projection can represent their basis.

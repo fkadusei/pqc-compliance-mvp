@@ -97,6 +97,7 @@ func FuzzCSharpInventoryClosedFacts(f *testing.F) {
 	f.Add([]byte(`class SHA256 {} class C { object F() { return SHA256.Create(); } }`))
 	f.Add([]byte(`using System.Security.Cryptography; class C { void F(){Rfc2898DeriveBytes.Pbkdf2(password,salt,999,HashAlgorithmName.SHA256,32);} }`))
 	f.Add([]byte(`using System.Security.Cryptography; class C { void F(){RSA.Create(1024);new AesGcm(key,8);new Rfc2898DeriveBytes(password,salt,999);} }`))
+	f.Add([]byte(`using System.Security.Cryptography; class C { void F(){HMACSHA3_256.HashData(key,data);SHA3_512.TryHashData(data,destination,out written);} }`))
 	f.Fuzz(func(t *testing.T, source []byte) {
 		if len(source) > 64*1024 {
 			t.Skip()
@@ -115,7 +116,7 @@ func FuzzCSharpInventoryClosedFacts(f *testing.F) {
 					}
 				}
 			}
-			for _, rule := range []string{"csharp-hash-factory", "csharp-crypto-rng", "csharp-pbkdf2"} {
+			for _, rule := range []string{"csharp-hash-factory", "csharp-crypto-rng", "csharp-pbkdf2", "csharp-static-mac", "csharp-static-hash"} {
 				facts, _ := a.RuleFacts(line, rule)
 				for _, fact := range facts {
 					if len(fact) > 180 || strings.ContainsAny(fact, "\r\n") || !strings.Contains(fact, "provenance=bounded-csharp-") {

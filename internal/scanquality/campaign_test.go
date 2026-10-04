@@ -264,6 +264,14 @@ func assertCampaignConservation(t *testing.T, id string, findings []model.Findin
 			if current.RuleID == old.Rule {
 				preserved = true
 			}
+			// C8C3 reclassifies the unchanged owned HMACSHA1.TryHashData source site
+			// as a dedicated static MAC, preserving its legacy digest/review status.
+			if id == "aspnet-identity" && old.Rule == "hmac" && old.File == "src/Identity/Extensions.Core/src/Rfc6238AuthenticationService.cs" && old.Line == 52 && current.RuleID == "csharp-static-mac" {
+				if current.Parameters == nil || current.Parameters.Digest != "SHA-1" || current.Parameters.Operation != model.OperationMessageAuthentication || current.Classical.Status != model.Yellow || current.Parameters.KeySizeBits != 0 || current.Parameters.AuthenticationTagBits != 0 || current.Parameters.EstimatedSecurityStrengthBits != 0 {
+					t.Fatal("static-MAC replacement changed evidence authority")
+				}
+				preserved = true
+			}
 			// A previously over-attributed MAC is retained as a closed unresolved
 			// candidate, never silently dropped or still presented as verified use.
 			if id == "aspnet-identity" && old.Rule == "hmac" && current.RuleID == "csharp-unresolved-hmac-call" {

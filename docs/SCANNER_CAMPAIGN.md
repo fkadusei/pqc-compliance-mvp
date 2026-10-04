@@ -2,6 +2,12 @@
 
 Slice: **PQC-052B2G5** · [ADR 0241](adr/0241-broad-public-scanner-campaign.md)
 
+**C8C3:** both-mode counts remain unchanged. One reviewed ASP.NET HMACSHA1.TryHashData
+site changes rule ID to csharp-static-mac without losing SHA-1 review/key uncertainty;
+all other frozen tuples and nine Otp.NET sites remain. The 13-call synthetic fixture
+is separate from independent ecosystem accuracy. C# v7/rules 1.14.0/matrix 1.19.0/
+classical 1.12.0; C8C4 remains open.
+
 **C8C2:** selected construction/request interpretation is corrected with unchanged
 eight-project counts and prior tuple conservation in both modes. Otp.NET retains
 its nine-site oracle; ASP.NET retains sixteen findings. These are source/local

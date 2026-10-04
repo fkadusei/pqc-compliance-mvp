@@ -1,5 +1,11 @@
 # Architecture and delivery traceability
 
+PQC-052C8C3 / ADR 0246 → fixed owned static profiles, two v7-gated rules,
+SHA-3 factory/type selectors, per-call IDs and metadata-aware classical 1.12.0 →
+13-call oracle, alias/shadow/arity/opaque/nested/pruning/weak-verdict tests and exact
+ASP.NET SHA-1 static rule replacement, preserving frozen baselines/public sites.
+Rules 1.14.0/matrix 1.19.0; v6 compatibility retained. C8C4/independent qualification open.
+
 PQC-052C8C2 / ADR 0245 → bounded constructor profiles and ConstructionFilter,
 separate ordinal identity, role-aware classical 1.11.0, metadata-only RSA context,
 policy/dashboard guards and qualified report labels → 12-call fixture, same-line
