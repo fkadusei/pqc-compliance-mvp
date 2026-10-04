@@ -1,5 +1,11 @@
 # PQC Compliance MVP
 
+**Latest: PQC-052C8C4A.** Reports now include declared .NET frameworks from
+project files, clearly separated from algorithm use. Conditions, SDK/imports,
+expressions and multiple declarations remain unresolved; no project is built.
+Scan `testdata/repositories/dotnet-framework` or run `make test-scanner-quality`.
+[Decision and limits](docs/adr/0247-declared-dotnet-framework-context.md).
+
 **Latest: PQC-052C8C3.** Static MAC/hash and SHA-3 source calls retain safe digest
 and role information without storing key/input values or inferring strength.
 Weak selections retain failure/review; uncertain/modern contexts remain GRAY.

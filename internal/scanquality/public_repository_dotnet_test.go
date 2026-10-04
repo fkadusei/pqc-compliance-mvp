@@ -137,8 +137,14 @@ func TestPinnedWholeDotNetOTPRepository(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(r.Findings) != 9 || len(r.CBOM) != 2 || r.CBOM[0].Path != "src/Otp.NET/InMemoryKey.cs" || !reflect.DeepEqual(r.CBOM[0].Algorithms, []string{"HMAC"}) || r.CBOM[1].Path != "src/Otp.NET/KeyGeneration.cs" {
-		t.Fatalf("nine-site inventory differs: findings=%d", len(r.Findings))
+	if len(r.Findings) != 9 || len(r.CBOM) != 5 || r.CBOM[0].Path != "src/Otp.NET/InMemoryKey.cs" || !reflect.DeepEqual(r.CBOM[0].Algorithms, []string{"HMAC"}) || r.CBOM[1].Path != "src/Otp.NET/KeyGeneration.cs" {
+		t.Fatalf("nine-site inventory differs: findings=%d cbom=%+v", len(r.Findings), r.CBOM)
+	}
+	for i, version := range []string{"", "net45", "netstandard1.3"} {
+		c := r.CBOM[i+2]
+		if c.Type != "dotnet-build-context-v1" || c.Path != "src/Otp.NET/Otp.NET.csproj" || c.Version != version || len(c.Algorithms) != 0 {
+			t.Fatal("declared framework context differs or became algorithm evidence")
+		}
 	}
 	mode, confidence := "csharp-tree-sitter-v7", "HIGH"
 	if parserBuildMode == "non-cgo-fallback" {

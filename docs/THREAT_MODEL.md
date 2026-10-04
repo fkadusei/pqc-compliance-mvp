@@ -1,5 +1,13 @@
 # MVP Threat Model
 
+Build-context laundering (ADR 0247): target-controlled XML, conditions/imports,
+dynamic properties, SDKs or ambiguous assignments must not select authority,
+execute code, expose raw values or approve crypto. Streaming XML validation runs
+before dependency decoding with fixed resource limits and closed token projection;
+private-material tags/DTD/extra roots fail generically without partial records.
+Framework components contain no algorithms and retain unresolved markers. They
+cannot establish effective-build coverage, bind source findings, or grant GREEN.
+
 Static-MAC/hash laundering (ADR 0246): type/alias/value shadows, inert strings,
 invalid arity, unrelated format markers or nested/co-located selectors could invent
 assurance or leak key/data arguments. Exact ownership and v7 provenance, fixed

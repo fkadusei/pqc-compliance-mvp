@@ -1,5 +1,12 @@
 # Understanding the corrected assessment
 
+**Declared frameworks (C8C4A):** “Declared framework” in the inventory shows a
+project-file token, not an installed runtime or an algorithm. `declared:conditional`
+and unresolved expression/import/selection/multiple-property markers are limits,
+not approved configuration. Inventory counts can increase without crypto findings
+changing. No source-to-project binding or build execution occurs; these records
+cannot make an asset GREEN. [Scope](adr/0247-declared-dotnet-framework-context.md).
+
 **Static MAC/hash and SHA-3 (C8C3):** a declared digest identifies a source API,
 not key strength, tag length, purpose, runtime success or validated implementation.
 Unsupported/unowned shapes remain LOW/UNKNOWN. SHA-3 Create remains construction;

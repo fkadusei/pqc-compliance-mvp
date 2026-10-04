@@ -320,6 +320,11 @@ The reusable engine is the shared collection/report core for CLI and authenticat
 
 ## Current validation boundary
 
+ADR 0247 / C8C4A: read-only project XML → closed declared framework tokens and
+fixed unresolved markers → existing CBOM/JSON/HTML context. No build/restore/import
+execution, source binding, algorithm availability or posture authority. Effective
+build context and independent ecosystem qualification remain open.
+
 ADR 0246 / C8C3: read-only owned static shapes → opaque fixed MAC/hash/SHA-3
 profiles → independent source/candidate observations → versioned failure/review
 and metadata/report projection. No runtime/platform/implementation qualification,

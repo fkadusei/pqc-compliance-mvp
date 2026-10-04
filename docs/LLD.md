@@ -562,6 +562,14 @@ Agent-capable operations use the same strict schema, idempotency, expected-versi
 
 ## Testing strategy
 
+ADR 0247 / C8C4A adds `manifest/dotnet_framework.go` before NuGet dependency
+decoding. Existing Component strings carry the exact versioned
+`dotnet-build-context-v1` type and closed `declared:` scopes, with empty Algorithms.
+Per-project parsing is atomic; invalid XML/budget/private markers produce generic
+manifest failure. Conditions/imports/expressions/selection/multiple assignments
+remain unresolved. No new report/database field or policy input; absent records
+are not proof of missing or supported runtime. See ADR for exact bounds.
+
 ADR 0246 / C8C3 uses `csharp_static.go` and closed type/method/role/ownership
 profiles. Two exact v7 rules emit separate ordinal-bearing findings; key/source/
 destination/out arguments are opaque. Selected arity/out syntax supports source

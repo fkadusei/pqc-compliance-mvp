@@ -1,5 +1,11 @@
 # PQCScan operator guide
 
+**C8C4A:** .csproj framework declarations appear in CBOM/HTML alongside fixed
+unresolved-context markers. No .NET SDK, restore, migration or cloud access is
+required. Rescan `testdata/repositories/dotnet-framework`; MD5 remains a classical
+failure and SHA-256 remains unproven, regardless of declared framework. Project
+imports are never read or executed. [Limits](../adr/0247-declared-dotnet-framework-context.md).
+
 **C8C3:** the synthetic `testdata/repositories/dotnet-static` fixture produces
 13 source findings: classical 3 RED/1 YELLOW/9 GRAY, zero inferred strength,
 overall RED and PQC GRAY. SHA-3 API discovery is not platform/FIPS qualification.

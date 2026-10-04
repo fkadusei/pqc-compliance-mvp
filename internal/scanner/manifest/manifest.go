@@ -128,7 +128,15 @@ func (s Scanner) Scan(ctx context.Context, target scanner.Target) scanner.Result
 			result.Errors = append(result.Errors, model.ScanError{Scanner: s.Name(), Target: path, Message: "private material marker in dependency manifest; parsing refused"})
 			return nil
 		}
-		deps, parseErr := parseWithContext(ctx, entry.Name(), bytes.NewReader(body))
+		var buildContext []model.Component
+		var deps []dependency
+		var parseErr error
+		if strings.HasSuffix(strings.ToLower(entry.Name()), ".csproj") {
+			buildContext, parseErr = declaredDotNetContext(ctx, body)
+		}
+		if parseErr == nil {
+			deps, parseErr = parseWithContext(ctx, entry.Name(), bytes.NewReader(body))
+		}
 		if parseErr != nil {
 			result.Coverage.ManifestsFailed++
 			message := "dependency manifest is malformed or unsupported"
@@ -151,6 +159,10 @@ func (s Scanner) Scan(ctx context.Context, target scanner.Target) scanner.Result
 			}
 		}
 		rel, _ := filepath.Rel(target.Path, path)
+		for _, component := range buildContext {
+			component.Path = filepath.ToSlash(rel)
+			result.Components = append(result.Components, component)
+		}
 		if target.RequireNPMReconciliation && entry.Type()&os.ModeSymlink == 0 {
 			switch filepath.ToSlash(rel) {
 			case "package.json":

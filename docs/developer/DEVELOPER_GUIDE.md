@@ -1,5 +1,12 @@
 # PQCScan developer guide
 
+**C8C4A:** `manifest/dotnet_framework.go` publishes only closed declarations in
+existing `Component` fields using `dotnet-build-context-v1`; algorithm arrays are
+empty. Do not use these records for availability/strength/posture decisions or
+source-to-project binding. Per-project failures are atomic, imports never followed.
+Run `make test-scanner-quality` and manifest/engine/report tests. See
+[ADR 0247](../adr/0247-declared-dotnet-framework-context.md) for limits/extensions.
+
 **C8C3:** `csharp_static.go` supplies fixed key/data-free static profiles under
 exact ownership/shape admission. Separate rules/ordinals isolate co-located calls;
 no buffer size becomes key/tag/strength evidence. Closed digests/roles survive

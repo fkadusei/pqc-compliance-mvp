@@ -1,5 +1,46 @@
 # Validation Record
 
+## PQC-052C8C4A declared framework context — 2026-10-03
+
+Change class: bounded manifest collector plus additive existing-component
+interpretation and HTML labels. `dotnet-build-context-v1`, matrix 1.20.0;
+source 0.100.0/report 1.5.0/C# v7/rules 1.14.0/classical 1.12.0 unchanged.
+No schema field, database, dependency, authentication or deployment change.
+
+Passed locally: native/non-cgo scanner-quality, both-mode eight-project campaign,
+manifest/engine/report/dashboard/supportmatrix focused race tests, affected CLI,
+repository/classical/policy/policyeval/evidence/SQLite/worker/execution suites,
+affected-package vet, scanner build and Windows AMD64/ARM64 compile-only checks.
+The quality baseline metadata advances matrix version only; source desired answers
+and frozen public snapshots are unchanged. All nine Otp.NET sites remain, adding
+three reviewed build-context CBOM records to the two prior source-file records.
+
+Positive/negative/adversarial tests cover single/multi/legacy/conditional/SDK/
+import/expression/multiple/selection/BOM/inert context, atomic errors, malformed
+and extra roots, namespaces/entities/DTD/processing instructions/private markers,
+depth/token/property/list/text/component/read limits, cancellation and opaque
+synthetic-canary exclusion. Framework-only engine/schema round trip cannot produce
+GREEN, findings or dashboard algorithms. Final framework fuzz: 139,341 executions over
+10 seconds; existing private-key exclusion fuzz: 87,665 executions over 10 seconds.
+
+Ignored/local demonstration: `pqcscan-output/dotnet-c8c4a-20261003/report.html`
+and JSON. Two source findings, seven inventory entries, overall/classical/standards
+RED and PQC GRAY. The existing pinned network-disabled Playwright container passed
+framework/unresolved labels, row conservation, theme/mobile/print visibility,
+zero page errors and zero external requests; desktop screenshot visually inspected.
+Local browser binaries were unavailable; container check is the completed gate.
+
+Governance/crypto-agility and whitespace gates passed before publishing.
+Best-effort added-content/path review covered 32 files; no credential/private-key
+markers were found and CHAT/local outputs remain excluded. This is not proof of
+complete secret detection.
+Remote required CI remains a separate publication gate. Unrelated local cloud,
+database integration, admin/IdP/browser and Kubernetes suites are omitted because
+their boundaries are unchanged. Windows cross-builds are not native/runtime
+qualification. Declared parsing is not effective-build coverage, source binding,
+algorithm availability, installed runtime/FIPS evidence or full .NET qualification.
+C8C4B and parent C8C4 remain open; current campaign gaps are not erased.
+
 ## PQC-052C8C3 static MAC/hash and SHA-3 — 2026-10-03
 
 Change class: bounded detector/collector/profile interpretation with compatible

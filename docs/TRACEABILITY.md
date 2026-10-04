@@ -1,5 +1,12 @@
 # Architecture and delivery traceability
 
+PQC-052C8C4A / ADR 0247 → bounded `manifest/dotnet_framework.go`, additive
+`dotnet-build-context-v1` components, matrix 1.20.0 and explicit HTML labels →
+declaration/condition/import/BOM/malformed/resource/cancellation/privacy tests,
+framework-only engine/schema/non-GREEN/dashboard checks, unchanged nine Otp.NET
+source sites plus three reviewed framework-context records. No execution,
+effective-build/source binding or algorithm approval; C8C4B and parent C8C4 open.
+
 PQC-052C8C3 / ADR 0246 → fixed owned static profiles, two v7-gated rules,
 SHA-3 factory/type selectors, per-call IDs and metadata-aware classical 1.12.0 →
 13-call oracle, alias/shadow/arity/opaque/nested/pruning/weak-verdict tests and exact

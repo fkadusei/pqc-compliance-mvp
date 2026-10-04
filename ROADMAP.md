@@ -1,5 +1,11 @@
 # Roadmap
 
+**Latest: PQC-052C8C4A.** Bounded .csproj framework declarations are inventory
+context only, not source-to-project binding or build/runtime approval. Parent
+C8C4 remains open. Next C8C4B tackles bounded global-using/type context without
+restoring or executing projects; wider fields/DI/cross-file/overloads and C9/B2G6
+independent qualification remain separate. [ADR 0247](docs/adr/0247-declared-dotnet-framework-context.md).
+
 **Latest: PQC-052C8C3.** Selected static MAC/hash and SHA-3 families now retain
 safe declared digest and source/candidate roles without key/tag/runtime assurance.
 Per-call and metadata conservation preserve weak failures and source observations.
