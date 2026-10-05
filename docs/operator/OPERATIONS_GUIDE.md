@@ -1,5 +1,12 @@
 # PQCScan operator guide
 
+**C8C4B:** scan `testdata/repositories/dotnet-using` for four synthetic findings:
+two classical failures and two unknown/review observations. No SDK, cloud, database
+migration or target execution is needed. C# v8/rules 1.15.0/matrix 1.21.0/classical
+1.13.0 identify the new interpretation; old evidence is not rewritten. Re-register
+old rule-pinned jobs deliberately rather than replacing immutable policy bindings.
+[Limits](../adr/0248-bounded-csharp-using-scope.md).
+
 **C8C4A:** .csproj framework declarations appear in CBOM/HTML alongside fixed
 unresolved-context markers. No .NET SDK, restore, migration or cloud access is
 required. Rescan `testdata/repositories/dotnet-framework`; MD5 remains a classical

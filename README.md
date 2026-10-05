@@ -1,6 +1,12 @@
 # PQC Compliance MVP
 
-**Latest: PQC-052C8C4A.** Reports now include declared .NET frameworks from
+**Latest: PQC-052C8C4B.** Selected same-file global/global:: imports and aliases
+now have explicit scope checks. Sibling namespaces cannot lend ownership to each
+other; conditional/ambiguous imports remain unresolved. Normalized HMAC factory
+failures survive evidence pruning. Try `testdata/repositories/dotnet-using` or
+`make test-scanner-quality`. [Scope](docs/adr/0248-bounded-csharp-using-scope.md).
+
+**Previous: PQC-052C8C4A.** Reports now include declared .NET frameworks from
 project files, clearly separated from algorithm use. Conditions, SDK/imports,
 expressions and multiple declarations remain unresolved; no project is built.
 Scan `testdata/repositories/dotnet-framework` or run `make test-scanner-quality`.

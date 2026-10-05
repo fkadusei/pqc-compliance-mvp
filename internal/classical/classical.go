@@ -16,7 +16,7 @@ import (
 
 const (
 	ProfileName    = "NIST"
-	ProfileVersion = "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.12.0"
+	ProfileVersion = "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.13.0"
 )
 
 type Result struct {
@@ -482,6 +482,10 @@ func assess(finding model.Finding, context EvaluationContext) (model.ClassicalAs
 		return classical, standard
 	case "hmac":
 		switch {
+		case finding.Use == "factory-observation" && finding.Algorithm == "Co-located weak MAC factory selections":
+			set(model.Red, model.ComplianceDisallowed, "At least one co-located MAC factory selects HMAC-MD5; scalar digest/key/tag parameters are not assigned across these calls.", reference, 0)
+		case finding.Use == "factory-observation" && finding.Algorithm == "Co-located legacy MAC factory selections":
+			set(model.Yellow, model.ComplianceReviewRequired, "Co-located MAC factories include SHA-1; individual digest/key/tag parameters and actual use remain unresolved.", reference, 0)
 		case strings.Contains(combined, "MD5"):
 			set(model.Red, model.ComplianceDisallowed, "HMAC-MD5 is not accepted by the enforced profile.", reference, 0)
 		case strings.Contains(combined, "SHA1") || strings.Contains(combined, "SHA-1"):

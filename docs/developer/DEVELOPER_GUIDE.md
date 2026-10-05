@@ -1,5 +1,12 @@
 # PQCScan developer guide
 
+**C8C4B:** `csharp_using.go` admits only bounded same-file directive scope; never
+propagate globals across arbitrary repository files. Shared inventory uses v8,
+while v6/v7 request guards remain compatible. `csharpPrunedHMACFactoryDigest`
+preserves only exact v7/v8 digest-only UNKNOWN/LOW factory metadata. Test
+`make test-scanner-quality`; [ADR 0248](../adr/0248-bounded-csharp-using-scope.md)
+defines bounds, downgrade/ambiguity closure and remaining compiler/project gaps.
+
 **C8C4A:** `manifest/dotnet_framework.go` publishes only closed declarations in
 existing `Component` fields using `dotnet-build-context-v1`; algorithm arrays are
 empty. Do not use these records for availability/strength/posture decisions or

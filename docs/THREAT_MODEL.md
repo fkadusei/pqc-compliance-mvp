@@ -1,5 +1,15 @@
 # MVP Threat Model
 
+Import/metadata laundering (ADR 0248): sibling namespace, conditional imports,
+duplicate aliases, invalid placement, shadows or project-wide propagation could
+invent type ownership. Bounded same-file directive scope closes selected shared
+inventory paths. No target configuration selects authority. A normalized HMAC
+factory's weak digest could disappear after raw evidence pruning: exact v7/v8,
+UNKNOWN/LOW, digest-only closed metadata retains failure/review, never strength
+or operation approval. Closed weak/legacy aggregate labels preserve co-located
+factory failure/review without transferring scalar properties. Wider compiler/
+project/base-operation resolution is open.
+
 Build-context laundering (ADR 0247): target-controlled XML, conditions/imports,
 dynamic properties, SDKs or ambiguous assignments must not select authority,
 execute code, expose raw values or approve crypto. Streaming XML validation runs

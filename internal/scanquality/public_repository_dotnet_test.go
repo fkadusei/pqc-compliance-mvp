@@ -146,9 +146,9 @@ func TestPinnedWholeDotNetOTPRepository(t *testing.T) {
 			t.Fatal("declared framework context differs or became algorithm evidence")
 		}
 	}
-	mode, confidence := "csharp-tree-sitter-v7", "HIGH"
+	mode, confidence := "csharp-tree-sitter-v8", "HIGH"
 	if parserBuildMode == "non-cgo-fallback" {
-		mode, confidence = "csharp-lexical-v7", "MEDIUM"
+		mode, confidence = "csharp-lexical-v8", "MEDIUM"
 	}
 	seen := map[string]bool{}
 	for _, f := range r.Findings {

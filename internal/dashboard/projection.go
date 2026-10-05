@@ -95,7 +95,7 @@ func BuildAlgorithmInventory(findings []model.Finding, components []model.Compon
 				return AlgorithmInventory{}, errors.New("dashboard algorithm inventory contains invalid typed parameters")
 			}
 			parameters := *finding.Parameters
-			if (finding.Detector == "csharp-tree-sitter-v7" || finding.Detector == "csharp-lexical-v7" || finding.Detector == "csharp-tree-sitter-v6" || finding.Detector == "csharp-lexical-v6") && (finding.Use == "factory-observation" || finding.Use == "invalid-factory-observation" || finding.Use == "key-generation-request") {
+			if (finding.Detector == "csharp-tree-sitter-v8" || finding.Detector == "csharp-lexical-v8" || finding.Detector == "csharp-tree-sitter-v7" || finding.Detector == "csharp-lexical-v7" || finding.Detector == "csharp-tree-sitter-v6" || finding.Detector == "csharp-lexical-v6") && (finding.Use == "factory-observation" || finding.Use == "invalid-factory-observation" || finding.Use == "key-generation-request") {
 				// Current DTO has no numeric configuration basis. Do not combine
 				// source requests with actual parameter arrays for the same family.
 				parameters.KeySizeBits, parameters.EstimatedSecurityStrengthBits, parameters.AuthenticationTagBits, parameters.PBKDF2Iterations = 0, 0, 0, 0

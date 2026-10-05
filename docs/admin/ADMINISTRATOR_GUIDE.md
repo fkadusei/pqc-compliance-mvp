@@ -1,5 +1,11 @@
 # PQCScan administrator guide
 
+**C8C4B:** selected same-file global/global:: imports and aliases are recognized
+without building projects. Imports from sibling namespaces, conditional/ambiguous
+declarations and cross-file compilation membership do not establish ownership.
+Weak HMAC factory verdicts remain after safe evidence pruning. Findings are source
+observations, not approved runtime behavior. [Interpretation](../ASSESSMENT_AND_REPORTS.md).
+
 **Current .NET interpretation (C8C4A):** all nine selected Otp.NET source sites
 are now represented, superseding the historical ADR 0240 checkpoint below.
 Framework declarations add context, not algorithms or proof that a deployed
