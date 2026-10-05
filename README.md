@@ -1,6 +1,12 @@
 # PQC Compliance MVP
 
-**Latest: PQC-052C8C4B.** Selected same-file global/global:: imports and aliases
+**Latest: PQC-052C8C4C.** Selected nullable/local and private readonly field
+receivers are now visible without inspecting key values. Conditional calls remain
+UNKNOWN/LOW operation; field calls are declared source context, not runtime proof.
+Try `testdata/repositories/dotnet-receiver` or `make test-scanner-quality`.
+[Limits](docs/adr/0249-bounded-csharp-receiver-context.md).
+
+**Previous: PQC-052C8C4B.** Selected same-file global/global:: imports and aliases
 now have explicit scope checks. Sibling namespaces cannot lend ownership to each
 other; conditional/ambiguous imports remain unresolved. Normalized HMAC factory
 failures survive evidence pruning. Try `testdata/repositories/dotnet-using` or

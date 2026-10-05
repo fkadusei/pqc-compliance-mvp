@@ -6,6 +6,12 @@ Accepted planning boundaries are recorded in [ADR 0206](adr/0206-scanner-first-e
 
 ## Execution priority
 
+C8C4C completes selected nullable/private-readonly source context, retaining
+conditional/field uncertainty and closing semantic-budget coverage (ADR 0249).
+Next C9A addresses measured Go RSA signing/verification gaps. Wider .NET properties/
+DI/cross-file/selector/build/overload and independent qualification remain tracked
+under parent C8C4, rather than keeping every further .NET expansion in this slice.
+
 C8C4B adds scoped same-file global/namespace imports and selected type aliases;
 conditional/ambiguous directives close, no imports cross unproven project files.
 Strict pruned HMAC factory metadata retains weak failure/review (ADR 0248). Next

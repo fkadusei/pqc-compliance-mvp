@@ -4,6 +4,8 @@ import "strings"
 
 type csharpInventoryAnalyzer struct{ base *csharpHMACAnalyzer }
 
+func (a *csharpInventoryAnalyzer) BudgetExceeded() bool { return a.base.receiverBudgetExceeded }
+
 func withCSharpInventory(base Analyzer) Analyzer {
 	if a, ok := base.(*csharpHMACAnalyzer); ok {
 		return &csharpInventoryAnalyzer{base: a}
@@ -100,7 +102,7 @@ func (a *csharpInventoryAnalyzer) projected(line int, raw string) (ordinary, has
 }
 func (a *csharpInventoryAnalyzer) Analyze(line int, raw string) Line {
 	l := a.base.Analyze(line, raw)
-	l.Detector = strings.TrimSuffix(l.Detector, "-v3") + "-v8"
+	l.Detector = strings.TrimSuffix(l.Detector, "-v3") + "-v9"
 	ordinary, hash, rng := a.projected(line, raw)
 	l.Facts = append(append(ordinary, hash...), rng...)
 	l.Facts = append(l.Facts, a.base.staticInventory[line]["csharp-pbkdf2"]...)

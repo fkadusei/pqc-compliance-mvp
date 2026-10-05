@@ -5,7 +5,7 @@ import "github.com/example/pqcscan/internal/model"
 // Preserve an already-normalized factory selector after worker evidence pruning.
 // This cannot establish an operation, key/tag parameter, strength or approval.
 func csharpPrunedHMACFactoryDigest(f model.Finding) string {
-	if f.Detector != "csharp-tree-sitter-v8" && f.Detector != "csharp-lexical-v8" && f.Detector != "csharp-tree-sitter-v7" && f.Detector != "csharp-lexical-v7" || f.RuleID != "hmac" || f.Use != "factory-observation" || len(f.SemanticFacts) != 0 || f.Evidence != "" || f.Parameters == nil {
+	if f.Detector != "csharp-tree-sitter-v9" && f.Detector != "csharp-lexical-v9" && f.Detector != "csharp-tree-sitter-v8" && f.Detector != "csharp-lexical-v8" && f.Detector != "csharp-tree-sitter-v7" && f.Detector != "csharp-lexical-v7" || f.RuleID != "hmac" || f.Use != "factory-observation" || len(f.SemanticFacts) != 0 || f.Evidence != "" || f.Parameters == nil {
 		return ""
 	}
 	p := f.Parameters

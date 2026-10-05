@@ -1,5 +1,48 @@
 # Validation Record
 
+## PQC-052C8C4C receiver context — 2026-10-04
+
+Change class: bounded collector/receiver interpretation, optional internal semantic
+budget reporting, compatible metadata/consumer roles and fixed reason text.
+C# v9/rules 1.16.0/matrix 1.22.0/classical 1.14.0; source 0.100.0/report 1.5.0,
+schema/database/dependencies and execution/network/tenant authority unchanged.
+
+Native/non-cgo quality and both-mode eight-project campaign pass. Six authored
+nullable/local/conditional/forgiving/bare-field/qualified-field desired calls first
+failed in both v8 modes and now pass without changing their desired answers; a
+forward field declaration also passes. State/escape/shadow/local-versus-qualified
+field confusion, nested functions/lambdas, unsupported classes, coalescing writes,
+conditional/pruned roles, private canaries and semantic-budget closure are tested.
+
+The synthetic seven-finding receiver fixture remains overall/PQC/classical/
+standards GRAY. Constructor selectors remain separate; field-operation digest,
+key/tag/entropy/strength and runtime/non-null proof remain absent. Conditional
+metadata stays UNKNOWN/LOW and field metadata MEDIUM after pruning; report reasons
+explain the limits in plain language. An over-budget file retains safe observations
+beside failed coverage, never a successful empty or GREEN scan.
+
+All nine Otp.NET sites and sixteen ASP.NET findings remain. UserManager.cs now
+reports one explicit semantic-method-budget failure while its two safe prior
+observations remain. Conservation is not full coverage or independent accuracy;
+frozen public snapshots and source desired answers are unchanged. Baseline changes
+advance only collector/version metadata. C8C4/B2G6 wider qualification remains open.
+
+Focused detector/quality/classical/dashboard race, affected engine/report/CLI/
+policy/policyeval/evidence/SQLite/worker/result tests, affected vet, build, generated
+capabilities, governance/crypto-agility/whitespace and Windows AMD64/ARM64 compile-
+only gates passed locally. Worker test listeners use approved temporary loopback
+access. Closed HMAC fuzz: 18,279 executions/10 seconds; private-key exclusion fuzz:
+31,988 executions/10 seconds. Cross-builds are not native/runtime qualification.
+
+Manual JSON/HTML is ignored/local under `pqcscan-output/dotnet-c8c4c-20261004`.
+No live cloud/IdP/Kubernetes/database migration or production qualification is
+required or claimed. Unrelated local frontend/browser suites are omitted because
+their templates/DTOs/runtime are unchanged; required remote broad CI remains a
+separate publishing/merge gate. Next C9A returns to measured Go RSA operation gaps.
+The 47-file best-effort outgoing-content/path review found no credential/private-
+key markers; CHAT and local reports remain excluded. This is not proof of complete
+secret detection.
+
 ## PQC-052C8C4B same-file using context — 2026-10-04
 
 Change class: bounded detector/collector interpretation plus narrow metadata

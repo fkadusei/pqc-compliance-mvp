@@ -1,6 +1,12 @@
 # Roadmap
 
-**Latest: PQC-052C8C4B.** Same-file using/global-alias scope and strict pruned
+**Latest: PQC-052C8C4C.** Bounded nullable/private-readonly source receivers,
+conditional uncertainty and semantic-budget coverage closure are built/local.
+Next C9A returns to the measured Go RSA signing/verification gaps. Wider .NET
+properties/DI/cross-file/build/overload/qualification work remains parent C8C4.
+[ADR 0249](docs/adr/0249-bounded-csharp-receiver-context.md).
+
+**Previous: PQC-052C8C4B.** Same-file using/global-alias scope and strict pruned
 HMAC factory metadata are built/local. Next C8C4C measures selected nullable/local
 and field receiver context; cross-file project binding, implicit imports, DI,
 overloads and independent qualification remain open. [ADR 0248](docs/adr/0248-bounded-csharp-using-scope.md).

@@ -1,5 +1,12 @@
 # Understanding the corrected assessment
 
+**Receiver context (C8C4C):** a nullable annotation or `!` is not proof of non-null
+state. Null-conditional calls remain UNKNOWN/LOW operation. Selected same-class
+readonly field calls are MEDIUM source context, not immutable object state,
+runtime execution or key strength. Rejected/injected fields remain candidates;
+unfinished semantic analysis reports failed coverage. Fixed reasons explain these
+limits in reports. [Scope](adr/0249-bounded-csharp-receiver-context.md).
+
 **Using context (C8C4B):** selected same-file global imports/aliases can establish
 bounded source type context, but an import inside another namespace cannot.
 Unresolved imports do not prove algorithm availability or safe use. A weak HMAC

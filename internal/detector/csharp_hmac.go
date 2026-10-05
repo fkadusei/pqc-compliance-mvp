@@ -9,12 +9,14 @@ import (
 // C# HMAC construction and source operations are different observations.
 // Receiver tracing is local/declared-type only, never key/digest/runtime proof.
 type csharpHMACAnalyzer struct {
-	base            Analyzer
-	operations      map[int][]string
-	rngOperations   map[int][]string
-	staticInventory map[int]map[string][]string
-	construction    map[int]map[string][]string
-	factories       map[int][]string
+	base                   Analyzer
+	operations             map[int][]string
+	rngOperations          map[int][]string
+	staticInventory        map[int]map[string][]string
+	construction           map[int]map[string][]string
+	factories              map[int][]string
+	receiverCandidates     map[int][]string
+	receiverBudgetExceeded bool
 }
 
 func csharpReceiverType(name string) bool {
@@ -64,12 +66,14 @@ func csharpHMACCallee(fact string) (string, string) {
 }
 
 func withCSharpHMAC(base Analyzer, source []byte) Analyzer {
-	a := &csharpHMACAnalyzer{base: base, operations: map[int][]string{}, rngOperations: map[int][]string{}, staticInventory: map[int]map[string][]string{}, construction: map[int]map[string][]string{}, factories: map[int][]string{}}
+	a := &csharpHMACAnalyzer{base: base, operations: map[int][]string{}, rngOperations: map[int][]string{}, staticInventory: map[int]map[string][]string{}, construction: map[int]map[string][]string{}, factories: map[int][]string{}, receiverCandidates: map[int][]string{}}
 	if len(source) > 2*1024*1024 {
+		a.receiverBudgetExceeded = true
 		return a
 	}
 	safe, valid := sanitizeCStyle(source)
 	if !valid {
+		a.receiverBudgetExceeded = true
 		return a
 	}
 	masked := maskCStyleStrings(safe)
@@ -79,6 +83,7 @@ func withCSharpHMAC(base Analyzer, source []byte) Analyzer {
 	// Reuse bounded data-only tokenization, not Java name/type/expression inference.
 	c, valid := newJavaConfiguration(masked)
 	if !valid {
+		a.receiverBudgetExceeded = true
 		return a
 	}
 	tokens := c.tokens
@@ -276,6 +281,9 @@ func withCSharpHMAC(base Analyzer, source []byte) Analyzer {
 			}
 		}
 	}
+	fieldsByClass := csharpReceiverFields(c, aliases, ownedType)
+	a.receiverBudgetExceeded = fieldsByClass == nil
+	fieldCandidates := map[int]string{}
 	for method, tok := range tokens {
 		if tok.text != "{" || method < 1 || tokens[method-1].text != ")" {
 			continue
@@ -288,7 +296,26 @@ func withCSharpHMAC(base Analyzer, source []byte) Analyzer {
 		bindings := map[string]int{}
 		types := map[string]int{}
 		families := map[string]string{}
+		fields := fieldsByClass[c.nearest(tok.scope, "class")]
+		for j := method + 1; j+3 < end; j++ {
+			if field, ok := fields[tokens[j].text]; ok {
+				member, _, _, call := csharpReceiverMember(tokens, j)
+				if call && c.nearest(tokens[j].scope, "class") == c.nearest(tok.scope, "class") && (j == 0 || tokens[j-1].text != "." || j >= 2 && tokens[j-2].text == "this") && (csharpHMACType(field.family) && tokens[member].text == "ComputeHash" || csharpRNGType(field.family) && (tokens[member].text == "GetBytes" || tokens[member].text == "GetNonZeroBytes")) {
+					fieldCandidates[j] = field.family
+				}
+			}
+		}
+		for name, field := range fields {
+			if field.eligible && c.nearest(tok.scope, "method") < 0 {
+				bindings[name] = 1
+				types[name] = field.declaration
+				families[name] = field.family
+			}
+		}
 		bindType := func(name string, decl, typeEnd int) {
+			if typeEnd >= 0 && tokens[typeEnd].text == "?" {
+				typeEnd--
+			}
 			if !ownedType(typeEnd) {
 				return
 			}
@@ -309,7 +336,7 @@ func withCSharpHMAC(base Analyzer, source []byte) Analyzer {
 				continue
 			}
 			next, prev := tokens[j+1].text, tokens[j-1]
-			declaration := prev.kind == 'i' && !javaControlWord(prev.text) || prev.text == "]" || prev.text == ">"
+			declaration := prev.kind == 'i' && !javaControlWord(prev.text) || prev.text == "]" || prev.text == ">" || prev.text == "?" && j >= 2 && ownedType(j-2)
 			if declaration && (next == "=" || next == "," || next == ")" || next == ";" || next == "in") {
 				bindings[t.text]++
 				bindType(t.text, j, j-1)
@@ -343,20 +370,49 @@ func withCSharpHMAC(base Analyzer, source []byte) Analyzer {
 						}
 					}
 				}
-			} else if javaConfigWrite(tokens, j) || prev.text == "ref" || prev.text == "out" || prev.text == "in" {
+			} else if csharpReceiverWrite(tokens, j) || prev.text == "ref" || prev.text == "out" || prev.text == "in" {
 				bindings[t.text]++
 			}
 		}
+		for j := method + 1; j+3 < end; j++ {
+			member, _, _, call := csharpReceiverMember(tokens, j)
+			if !call || j > 0 && tokens[j-1].text == "." {
+				continue
+			}
+			family := families[tokens[j].text]
+			if csharpHMACType(family) && tokens[member].text == "ComputeHash" || csharpRNGType(family) && (tokens[member].text == "GetBytes" || tokens[member].text == "GetNonZeroBytes") {
+				fieldCandidates[j] = family
+			}
+		}
 		if bad || len(bindings) > 128 {
+			if len(bindings) > 128 {
+				a.receiverBudgetExceeded = true
+			}
 			continue
 		}
 		for j := method + 1; j+3 < end; j++ {
 			name := tokens[j].text
+			member, callOpen, access, call := csharpReceiverMember(tokens, j)
+			if !call {
+				continue
+			}
+			field, isField := fields[name]
+			qualified := j > 0 && tokens[j-1].text == "."
+			if qualified && (!isField || j < 2 || tokens[j-2].text != "this") {
+				continue
+			}
 			decl, exists := types[name]
-			methodName := tokens[j+2].text
+			if qualified && (!field.eligible || decl != field.declaration) {
+				exists = false
+			}
+			isField = isField && (!exists || decl == field.declaration)
+			methodName := tokens[member].text
 			rng := csharpRNGType(families[name])
 			operationSupported := csharpHMACType(families[name]) && methodName == "ComputeHash" || rng && (methodName == "GetBytes" || methodName == "GetNonZeroBytes")
-			if !exists || decl >= j || bindings[name] != 1 || tokens[j].kind != 'i' || j > 0 && tokens[j-1].text == "." || tokens[j+1].text != "." || !operationSupported || tokens[j+3].text != "(" {
+			if !exists || !isField && decl >= j || bindings[name] != 1 || tokens[j].kind != 'i' || !operationSupported {
+				continue
+			}
+			if isField && c.nearest(tokens[j].scope, "class") != c.nearest(tok.scope, "class") {
 				continue
 			}
 			// A block-local declaration cannot supply a sibling's receiver.
@@ -384,12 +440,12 @@ func withCSharpHMAC(base Analyzer, source []byte) Analyzer {
 			if nested {
 				continue
 			}
-			close := tokens[j+3].pair
-			if close <= j+4 || close >= end || tokens[close].end-tokens[j].start > 16*1024 {
+			close := tokens[callOpen].pair
+			if close <= callOpen+1 || close >= end || tokens[close].end-tokens[j].start > 16*1024 {
 				continue
 			}
 			arity := 1
-			for k := j + 4; k < close; k++ {
+			for k := callOpen + 1; k < close; k++ {
 				if tokens[k].text == "," {
 					arity++
 				}
@@ -400,17 +456,17 @@ func withCSharpHMAC(base Analyzer, source []byte) Analyzer {
 			if arity != 1 && arity != 3 {
 				continue
 			}
-			if close == j+5 && (tokens[j+4].kind == 'n' || tokens[j+4].text == "true" || tokens[j+4].text == "false" || tokens[j+4].text == "null") {
+			if close == callOpen+2 && (tokens[callOpen+1].kind == 'n' || tokens[callOpen+1].text == "true" || tokens[callOpen+1].text == "false" || tokens[callOpen+1].text == "null") {
 				continue
 			}
 			// Any non-property use other than this operation/declaration/disposal
 			// may escape the receiver. Key property writes never reveal key bytes.
 			escaped := false
-			for k := decl + 1; k < end; k++ {
+			for k := decl + 1; !isField && k < end; k++ {
 				if tokens[k].text != name || k > 0 && tokens[k-1].text == "." {
 					continue
 				}
-				if k+1 < end && tokens[k+1].text == "." {
+				if k+1 < end && (tokens[k+1].text == "." || (tokens[k+1].text == "?" || tokens[k+1].text == "!") && k+2 < end && tokens[k+2].text == ".") {
 					continue
 				}
 				escaped = true
@@ -418,12 +474,35 @@ func withCSharpHMAC(base Analyzer, source []byte) Analyzer {
 			if escaped {
 				continue
 			}
+			delete(fieldCandidates, j)
 			line := 1 + bytes.Count(source[:tokens[j].start], []byte("\n"))
-			if rng {
-				a.rngOperations[line] = appendUnique(a.rngOperations[line], "RandomNumberGenerator."+methodName+"(<redacted>); source-operation; provenance=bounded-csharp-rng-v1")
-			} else {
-				a.operations[line] = appendUnique(a.operations[line], "HMAC.ComputeHash(<redacted>); parameter-provenance=bounded-csharp-hmac-receiver-v1")
+			suffix := ""
+			if isField {
+				suffix = "; receiver-basis=field"
 			}
+			if access == "conditional" {
+				suffix += "; receiver-access=conditional"
+			}
+			if rng {
+				a.rngOperations[line] = appendUnique(a.rngOperations[line], "RandomNumberGenerator."+methodName+"(<redacted>); source-operation; provenance=bounded-csharp-rng-v1"+suffix)
+			} else {
+				a.operations[line] = appendUnique(a.operations[line], "HMAC.ComputeHash(<redacted>); parameter-provenance=bounded-csharp-hmac-receiver-v1"+suffix)
+			}
+		}
+	}
+	for j := range tokens {
+		family, ok := fieldCandidates[j]
+		if !ok {
+			continue
+		}
+		line := 1 + bytes.Count(source[:tokens[j].start], []byte("\n"))
+		if csharpRNGType(family) {
+			if a.staticInventory[line] == nil {
+				a.staticInventory[line] = map[string][]string{}
+			}
+			a.staticInventory[line]["csharp-crypto-rng"] = appendUnique(a.staticInventory[line]["csharp-crypto-rng"], "RandomNumberGenerator.GetBytes(<redacted>); receiver-unresolved; provenance=bounded-csharp-rng-v1")
+		} else {
+			a.receiverCandidates[line] = appendUnique(a.receiverCandidates[line], "HMAC.ComputeHash(<redacted>); receiver-unresolved=csharp-hmac-v1")
 		}
 	}
 	return a
@@ -469,6 +548,7 @@ func (a *csharpHMACAnalyzer) projected(line int, raw string) ([]string, []string
 	}
 	hmac = appendUnique(hmac, a.factories[line]...)
 	hmac = appendUnique(hmac, a.operations[line]...)
+	candidates = appendUnique(candidates, a.receiverCandidates[line]...)
 	return ordinary, hmac, candidates
 }
 

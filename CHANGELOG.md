@@ -1,5 +1,11 @@
 # Changelog
 
+- PQC-052C8C4C / ADR 0249: bounded nullable local/parameter access and selected
+  private readonly same-class HMAC/RNG receivers. Conditional and declared-field
+  source roles survive pruning; shadow/write/escape/unsupported state closes.
+  Semantic format/budget failure marks failed coverage. C# v9/rules 1.16.0/matrix
+  1.22.0/classical 1.14.0; no schema/database/dependency or execution authority change.
+
 - PQC-052C8C4B / ADR 0248: scope-aware same-file C# global/global:: imports and
   aliases, selected alias-backed HMAC construction, conditional/duplicate/shadow
   closure and sibling-namespace isolation. Strict v7/v8 pruned factory selectors

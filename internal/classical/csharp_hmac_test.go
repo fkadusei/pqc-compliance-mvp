@@ -12,7 +12,7 @@ func TestPrunedCSharpHMACFactorySelectorClosed(t *testing.T) {
 		t.Fatal("known weak selection lost")
 	}
 	for _, change := range []func(*model.Finding){
-		func(f *model.Finding) { f.Detector = "csharp-tree-sitter-v9" },
+		func(f *model.Finding) { f.Detector = "csharp-tree-sitter-v10" },
 		func(f *model.Finding) { f.Use = "message-authentication" },
 		func(f *model.Finding) { f.RuleID = "csharp-unresolved-hmac-call" },
 		func(f *model.Finding) { f.Parameters.KeySizeBits = 2048 },
@@ -35,7 +35,7 @@ func TestPrunedCSharpHMACFactorySelectorClosed(t *testing.T) {
 
 func TestPrunedCSharpHMACFactoryVerdicts(t *testing.T) {
 	for digest, want := range map[string]model.Status{"MD5": model.Red, "SHA-1": model.Yellow, "SHA-256": model.Gray, "SHA3-256": model.Gray, "": model.Gray} {
-		for _, detector := range []string{"csharp-tree-sitter-v8", "csharp-lexical-v8", "csharp-tree-sitter-v7", "csharp-lexical-v7"} {
+		for _, detector := range []string{"csharp-tree-sitter-v9", "csharp-lexical-v9", "csharp-tree-sitter-v8", "csharp-lexical-v8", "csharp-tree-sitter-v7", "csharp-lexical-v7"} {
 			f := model.Finding{Algorithm: "HMAC", RuleID: "hmac", Use: "factory-observation", Detector: detector, Parameters: &model.CryptographicParameters{Digest: digest, Operation: model.OperationUnknown, OperationConfidence: "LOW"}}
 			got := (NISTBaseline{}).Evaluate([]model.Finding{f}, model.Coverage{}, 0).Findings[0]
 			if got.Classical.Status != want || got.Parameters.Operation != model.OperationUnknown || got.Parameters.EstimatedSecurityStrengthBits != 0 || got.Parameters.Digest != digest {

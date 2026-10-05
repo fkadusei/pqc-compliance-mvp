@@ -16,7 +16,7 @@ import (
 
 const (
 	ProfileName    = "NIST"
-	ProfileVersion = "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.13.0"
+	ProfileVersion = "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.14.0"
 )
 
 type Result struct {
@@ -54,6 +54,18 @@ func (NISTBaseline) EvaluateAt(findings []model.Finding, coverage model.Coverage
 	active := 0
 	for index := range annotated {
 		assessment, standard := assess(annotated[index], context)
+		finding := annotated[index]
+		if (finding.Detector == "csharp-tree-sitter-v9" || finding.Detector == "csharp-lexical-v9") && (finding.RuleID == "hmac" || finding.RuleID == "csharp-crypto-rng") {
+			prefix := ""
+			if finding.Use == "conditional-source-observation" {
+				prefix = "A null-conditional source call is observed; non-null state and runtime execution are not established. "
+			}
+			if finding.Use == "field-source-observation" {
+				prefix = "A same-class declared field receiver is observed; mutable object state, runtime execution and cryptographic implementation are not established. "
+			}
+			assessment.Reason = prefix + assessment.Reason
+			standard.Reason = prefix + standard.Reason
+		}
 		annotated[index].Classical = &assessment
 		annotated[index].Standards = []model.StandardAssessment{standard}
 		annotated[index].Parameters = extractCryptographicParameters(annotated[index], assessment)

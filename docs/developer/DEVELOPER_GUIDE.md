@@ -1,5 +1,12 @@
 # PQCScan developer guide
 
+**C8C4C:** `csharp_receiver.go` supplies same-file nullable/private-readonly
+declaration context, never values. Qualified field access cannot borrow a local
+binding. Consumers preserve conditional UNKNOWN/LOW and field MEDIUM roles after
+pruning; semantic-budget reporters must close file coverage. Test
+`make test-scanner-quality`; [ADR 0249](../adr/0249-bounded-csharp-receiver-context.md)
+records unsupported classes/state and the v9 compatibility boundary.
+
 **C8C4B:** `csharp_using.go` admits only bounded same-file directive scope; never
 propagate globals across arbitrary repository files. Shared inventory uses v8,
 while v6/v7 request guards remain compatible. `csharpPrunedHMACFactoryDigest`
