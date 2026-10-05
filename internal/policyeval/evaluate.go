@@ -257,7 +257,7 @@ func check(q policyprofile.Requirement, f model.Finding) (Outcome, string, *int,
 	if p == nil {
 		return Unknown, "PARAMETER_EVIDENCE_MISSING", nil, ""
 	}
-	if f.Use == "factory-observation" || f.Use == "invalid-factory-observation" || f.Use == "unresolved-operation-observation" || f.Use == "key-generation-request" && q.Kind != policyprofile.RequirementKnownOperationContext {
+	if f.Use == "factory-observation" || f.Use == "signing-factory-observation" || f.Use == "verification-factory-observation" || f.Use == "invalid-factory-observation" || f.Use == "unresolved-operation-observation" || f.Use == "key-generation-request" && q.Kind != policyprofile.RequirementKnownOperationContext {
 		return Unknown, "CONSTRUCTION_ONLY", nil, ""
 	}
 	if q.Kind == policyprofile.RequirementKnownOperationContext {

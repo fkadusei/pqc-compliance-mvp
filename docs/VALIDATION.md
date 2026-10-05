@@ -1,5 +1,51 @@
 # Validation Record
 
+## PQC-052C9C JavaScript JWT source evidence — 2026-10-05
+
+Change class: bounded source admission/filtering, closed CryptoDB rule, normalized
+metadata, deterministic classical interpretation and factory-policy guards. Rules
+1.19.0/matrix 1.25.0/classical 1.17.0/corpus 1.3.1; new JWT/JS lexical v4,
+other native JS v3 and TypeScript legacy unchanged. Source 0.100.0/report 1.5.0,
+schemas, database, dependencies, execution/tenant/network authority are unchanged.
+
+Passed: `make test-scanner-quality` and `make test-scanner-campaign` in native and
+non-cgo modes, including four acquisition-script tests and eight pinned source
+selections; detector/CryptoDB/classical/repository/scanquality/supportmatrix/policy
+tests, race-enabled tests for those packages and affected non-cgo tests;
+CLI/app/engine/built-in policy/organization policy/
+report/evidence/execution/SQLite and worker tests; `make test-governance`;
+affected-package vet, scanner build and Windows AMD64/ARM64 compile-only gates
+(`make test-platform-builds`, `-exec=true`); `git diff --check`.
+Generated matrix matches the catalog.
+Bounded fuzz passed: JWT closed facts 99,431 executions (10 seconds), C-style
+analyzers 18,902 (5-second requested bound), private-key exclusion 38,775 (5 seconds).
+
+The independent eighteen-call fixture matches source roles, digest/padding,
+same-line IDs and pruned metadata in both modes, with two classical RED/sixteen
+GRAY and six quantum RED/twelve GRAY. Direct CLI scan emits eighteen findings and
+RED overall/PQC/classical/standards assessment, no GREEN. JSON/HTML key/token/
+payload canaries are absent. Factory observations cannot satisfy actual-property
+policy requirements and do not neutralize explicit deny requirements.
+
+Both modes find the three pinned JSONWebtoken sites (sign.js:232/246 and
+verify.js:165) with unknown selectors and zero failed files/errors. Five prior
+fallback algorithm/curve declaration false positives are removed through exact
+source-backed adjudication, without rewriting the frozen campaign snapshot. Other
+campaign findings remain; the pre-existing C# semantic-method collection failure
+is still visible. The tiny desired corpus changes only its JWT rule identity and
+two reviewed desired-empty JS false positives, not expected counts to fit output.
+
+Worker tests initially hit a sandbox-denied temporary local HTTP bind; rerunning
+outside the sandbox passed. The first matrix check exposed expected generated-view
+drift; regeneration and rerun resolve it. Browser, PostgreSQL, Docker, cloud and live
+JWT execution tests are not selected: no corresponding template/schema/authority
+changed, and target execution is prohibited in this source scanner slice. Native
+customer-platform runtime, JS/TS dependency/build variants, cross-file dataflow and
+non-author ecosystem qualification remain open. Required remote CI is not bypassed.
+
+Manual synthetic output: [report.html](../pqcscan-output/javascript-c9c-demo-20261005/report.html).
+Generated reports remain ignored/local, not publication artifacts. Next C9D.
+
 ## PQC-052C9B Java JCA KDF/hash factory evidence — 2026-10-05
 
 Change class: bounded source detector additions, new closed CryptoDB rules,

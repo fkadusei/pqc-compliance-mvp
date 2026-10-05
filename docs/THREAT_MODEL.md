@@ -1,5 +1,15 @@
 # MVP Threat Model
 
+JWT source laundering (ADR 0252): algorithm arrays, token headers, lookalike or
+shadowed imports, streaming factories, nested expressions and raw selector text
+must not invent operations/strength or disclose keys/tokens/payloads. Exact bounded
+ownership, candidate-argument masking before base analysis, closed selector facts,
+rule isolation, per-call identity and strict pruned metadata close reviewed paths.
+Verification allowlists/defaults are not selected-algorithm evidence; header
+ambiguity is unknown. Factories cannot approve actual-property requirements, but
+explicit prohibitions still apply. Unsupported/budget/malformed JWT analysis closes
+coverage. Source requests never prove runtime success, actual key strength or GREEN.
+
 Java JCA selector laundering (ADR 0251): malicious source may imitate imported
 crypto types, smuggle arbitrary algorithm text into reports, or make PBKDF2 look
 like a completed standalone hash. Exact imports/qualified names, type/root conflict

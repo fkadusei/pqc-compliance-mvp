@@ -1,5 +1,13 @@
 # PQCScan administrator guide
 
+**JWT source requests (C9C):** rescans can now show owned JavaScript
+jsonwebtoken/jws signing, verification and streaming-factory sites. A source
+algorithm request is not proof of a valid token, key strength or installed runtime.
+Verification allowlists do not identify the algorithm actually used. Unsigned
+none requests fail classical assessment; unknowns remain review/GRAY. Historical
+reports stay unchanged and rule-pinned hosted jobs require deliberate compatible
+registration. [Measured scope](../SCANNER_QUALITY.md).
+
 **Java generic hash/KDF factories (C9B):** new scans can identify selected
 `MessageDigest.getInstance` and `SecretKeyFactory.getInstance` requests. SHA/SHA1
 aliases are recognized as the common SHA-1 selector, while dynamic/custom selectors

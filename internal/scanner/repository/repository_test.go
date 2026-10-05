@@ -179,7 +179,7 @@ func TestJavaAndJavaScriptSemanticFindings(t *testing.T) {
 		switch finding.Detector {
 		case "java-tree-sitter-v4", "java-lexical-v4":
 			want["java"] = true
-		case "javascript-tree-sitter-v3", "javascript-lexical-v3":
+		case "javascript-tree-sitter-v3", "javascript-lexical-v4":
 			want["javascript"] = true
 		}
 	}

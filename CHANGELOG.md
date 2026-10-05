@@ -1,5 +1,15 @@
 # Changelog
 
+- PQC-052C9C / ADR 0252: bounded owned JavaScript jsonwebtoken/jws source
+  requests and streaming-factory inventory, opaque arguments, closed explicit
+  selectors, per-call identity and pruned metadata/policy guards. Three real
+  pinned JWS sites replace missing native inventory/five fallback declaration
+  false positives. No selected algorithm from JWT verification allowlists,
+  defaults, key/strength or runtime approval. Unsigned none is classical RED.
+  New JWT v4, JS lexical v4, other native JS v3; TypeScript legacy unchanged.
+  Rules 1.19.0/matrix 1.25.0/classical 1.17.0/corpus 1.3.1; schemas, source,
+  database, dependencies and authority unchanged. Next C9D; no ecosystem qualification.
+
 - PQC-052C9B / ADR 0251: bounded Java JCA `MessageDigest` and
   `SecretKeyFactory` factory requests, common SHA aliases and conservative
   selectors; five Spring Security factory sites added in both parser modes.

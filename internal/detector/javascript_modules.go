@@ -6,6 +6,8 @@ import (
 	"path"
 	"sort"
 	"strings"
+
+	"github.com/example/pqcscan/internal/cryptodb"
 )
 
 const (
@@ -29,9 +31,9 @@ type JavaScriptModules struct {
 }
 
 type jsToken struct {
-	text                      string
-	kind                      byte
-	line, offset, pair, depth int
+	text                           string
+	kind                           byte
+	line, offset, end, pair, depth int
 }
 type jsFunction struct {
 	name             string
@@ -47,6 +49,12 @@ type jsBinding struct {
 }
 
 func (m *jsModule) addBinding(binding jsBinding) {
+	if m.declaredBindings == nil {
+		m.declaredBindings = map[string]jsBinding{}
+	}
+	if old, exists := m.declaredBindings[binding.name]; !exists || old.spec != "jws" && old.spec != "jsonwebtoken" {
+		m.declaredBindings[binding.name] = binding
+	}
 	if _, exists := m.bindings[binding.name]; exists {
 		m.bindings[binding.name] = jsBinding{name: binding.name, declaration: -1}
 		return
@@ -55,12 +63,13 @@ func (m *jsModule) addBinding(binding jsBinding) {
 }
 
 type jsModule struct {
-	tokens     []jsToken
-	functions  map[string]jsFunction
-	bindings   map[string]jsBinding
-	exported   *jsFunction
-	exportName string
-	exportNode bool
+	declaredBindings map[string]jsBinding
+	tokens           []jsToken
+	functions        map[string]jsFunction
+	bindings         map[string]jsBinding
+	exported         *jsFunction
+	exportName       string
+	exportNode       bool
 }
 
 func NewJavaScriptModules(ctx context.Context, sources map[string][]byte) (*JavaScriptModules, error) {
@@ -201,6 +210,12 @@ func (a *jsModuleAnalyzer) Analyze(line int, raw string) Line {
 	return result
 }
 func (a *jsModuleAnalyzer) AllowsRule(line int, rule string) bool {
+	if rule == "javascript-jwt-signature" {
+		if f, ok := a.base.(RuleFilter); ok {
+			return f.AllowsRule(line, rule)
+		}
+		return false
+	}
 	if rule == "hmac" {
 		return len(a.facts[line]) > 0
 	}
@@ -220,6 +235,21 @@ func (a *jsModuleAnalyzer) RuleFacts(line int, rule string) ([]string, bool) {
 		return filter.RuleFacts(line, rule)
 	}
 	return nil, false
+}
+
+func (a *jsModuleAnalyzer) BudgetExceeded() bool {
+	if b, ok := a.base.(AnalysisBudget); ok {
+		return b.BudgetExceeded()
+	}
+	return false
+}
+func (a *jsModuleAnalyzer) DetectorForRule(line int, rule string) string {
+	if rule == "javascript-jwt-signature" {
+		if d, ok := a.base.(RuleDetector); ok {
+			return d.DetectorForRule(line, rule)
+		}
+	}
+	return a.Analyze(line, "").Detector
 }
 
 func tokenizeJSModule(ctx context.Context, source []byte) ([]jsToken, error) {
@@ -301,7 +331,7 @@ func tokenizeJSModule(ctx context.Context, source []byte) ([]jsToken, error) {
 			kind = 's'
 			if quote != '`' && !escaped && i-contentStart <= 128 {
 				value := string(source[contentStart:i])
-				if jsHMACHashName.MatchString(value) || safeJSModuleSpec(value) || value == "crypto" || value == "node:crypto" || value == "create-hash/md5" {
+				if jsHMACHashName.MatchString(value) || safeJSModuleSpec(value) || value == "crypto" || value == "node:crypto" || value == "create-hash/md5" || value == "jws" || value == "jsonwebtoken" || value == "algorithm" || value == "header" || value == "alg" || cryptodb.JWTSelector(value) {
 					text = value
 				}
 			}
@@ -366,7 +396,7 @@ func tokenizeJSModule(ctx context.Context, source []byte) ([]jsToken, error) {
 				i++
 			}
 		}
-		t := jsToken{text: text, kind: kind, line: tokenLine, offset: start, pair: -1, depth: len(stack)}
+		t := jsToken{text: text, kind: kind, line: tokenLine, offset: start, end: i, pair: -1, depth: len(stack)}
 		index := len(tokens)
 		tokens = append(tokens, t)
 		if len(tokens) > maxJSModuleTokens {
@@ -374,6 +404,9 @@ func tokenizeJSModule(ctx context.Context, source []byte) ([]jsToken, error) {
 		}
 		if text == "(" || text == "{" || text == "[" {
 			stack = append(stack, index)
+			if len(stack) > 256 {
+				return nil, errors.New("JavaScript delimiter depth exceeded")
+			}
 		}
 		if text == ")" || text == "}" || text == "]" {
 			if len(stack) == 0 {

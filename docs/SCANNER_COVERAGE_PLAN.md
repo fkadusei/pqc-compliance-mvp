@@ -9,8 +9,11 @@ Accepted planning boundaries are recorded in [ADR 0206](adr/0206-scanner-first-e
 C9A completes bounded direct Go RSA signature source evidence (ADR 0250), with
 four newly represented pinned JWT-Go locations. C9B completes bounded Java generic
 KDF/hash factory evidence and common SHA aliases (ADR 0251), representing five
-previously missing Spring Security sites in both modes. Next C9C addresses
-third-party JWT ownership/operations. Go receiver/alias/dataflow/key/build and
+previously missing Spring Security sites in both modes. C9C adds bounded owned
+jsonwebtoken/jws requests and streaming factories, representing three pinned
+source calls in both modes without guessing selectors/key strength (ADR 0252).
+Next C9D adds typed WebCrypto using fresh fixtures, not reserved jose tuning.
+Go receiver/alias/dataflow/key/build and
 wider .NET/other-language independent qualification remain tracked rather than implied.
 
 C8C4C completes selected nullable/private-readonly source context, retaining

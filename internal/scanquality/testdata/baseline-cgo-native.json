@@ -1,7 +1,7 @@
 {
-  "corpus_version": "1.3.0",
-  "matrix_version": "1.24.0",
-  "ruleset_version": "1.18.0",
+  "corpus_version": "1.3.1",
+  "matrix_version": "1.25.0",
+  "ruleset_version": "1.19.0",
   "parser_build_mode": "cgo-native",
   "profiles": [
     {
@@ -792,9 +792,9 @@
       },
       "observations": [
         {
-          "rule_id": "rsa",
+          "rule_id": "javascript-jwt-signature",
           "line": 2,
-          "detector": "javascript-tree-sitter-v3"
+          "detector": "javascript-tree-sitter-v4"
         }
       ],
       "parameter_mismatches": []

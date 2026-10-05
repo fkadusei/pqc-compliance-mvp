@@ -16,7 +16,7 @@ import (
 
 const (
 	ProfileName    = "NIST"
-	ProfileVersion = "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.16.0"
+	ProfileVersion = "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.17.0"
 )
 
 type Result struct {
@@ -88,6 +88,11 @@ func extractCryptographicParameters(finding model.Finding, assessment model.Clas
 	combined := findingText(finding)
 	parameters := model.CryptographicParameters{Operation: assessment.Operation, OperationConfidence: assessment.OperationConfidence,
 		EstimatedSecurityStrengthBits: assessment.StrengthBits}
+	if finding.RuleID == cryptodb.JavaScriptJWTRule {
+		p := javascriptJWTContext(finding)
+		parameters.Digest, parameters.Padding = p.Digest, p.Padding
+		return &parameters
+	}
 	if finding.RuleID == "java-hash-factory" || finding.RuleID == "java-secret-key-factory" {
 		parameters.Digest = javaJCAContext(finding).Digest
 		return &parameters
@@ -307,6 +312,15 @@ func assess(finding model.Finding, context EvaluationContext) (model.ClassicalAs
 	}
 
 	combined := findingText(finding)
+	if finding.RuleID == cryptodb.JavaScriptJWTRule {
+		p := javascriptJWTContext(finding)
+		if p.Valid && p.Selector == "none" {
+			set(model.Red, model.ComplianceDisallowed, "The source request selects an unsecured JWS without a signature or MAC. The enforced baseline requires cryptographic integrity and explicit verification; runtime behavior remains unproven.", "IETF RFC 7515 / RFC 7518; enforced unsigned-token rejection", 0)
+		} else {
+			set(model.Gray, model.ComplianceReviewRequired, "A JWT/JWS source request is inventoried. Actual key strength, provider, token authenticity, verification policy and runtime success remain unproven; configured verification allowlists do not prove the selected algorithm.", "JWT/JWS source inventory; no runtime protection approval", 0)
+		}
+		return classical, standard
+	}
 	if finding.RuleID == "go-rsa-signature" {
 		p := goRSASignatureContext(finding)
 		reason := "An owned Go RSA signature API is inventoried; actual key size/strength, digest input, runtime success and implementation qualification are not established."

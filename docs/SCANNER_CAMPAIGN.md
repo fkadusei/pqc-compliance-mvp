@@ -2,6 +2,19 @@
 
 Slice: **PQC-052B2G5** · [ADR 0241](adr/0241-broad-public-scanner-campaign.md)
 
+**PQC-052C9C follow-up:** JSONWebtoken has three actual owned JWS source sites
+in both modes: sign.js:232 streaming construction, sign.js:246 signing and
+verify.js:165 verification. All selectors remain unknown; zero collection errors
+or failed files. Native previously missed all three; fallback previously emitted
+five algorithm/curve declarations at sign.js:14, verify.js:11/13 and
+lib/validateAsymmetricKey.js:6/11. Exact source-backed negative adjudication removes
+those false positives without rewriting the historical snapshot. Other current
+counts remain Python 3, Go 6, Java 6, TypeScript 3/14, C 6, C++ 18/31, C# 16
+(native/fallback where different); the pre-existing C# collection failure remains.
+This is source visibility, not runtime behavior or ecosystem recall. Rules 1.19.0,
+JS JWT/lexical v4, matrix 1.25.0/classical 1.17.0. Next C9D uses fresh fixtures,
+not the reserved jose selection. [ADR 0252](adr/0252-bounded-javascript-jwt-source-evidence.md).
+
 **PQC-052C9B follow-up:** the unchanged Spring Security source selection now has
 six findings in both native and non-cgo modes, up from one, with zero failed files
 or collection errors. Five added Java JCA factory locations are independently
@@ -86,7 +99,7 @@ Overview JSON exposes each probe's observed rules; precision and recall are null
 | C8A / C8B | Repair Otp.NET constructor certainty first. ASP.NET PBKDF2/RNG selected sites are unrepresented; add reviewed .NET operation/KDF/RNG inventory without guessing key/entropy properties. |
 | PQC-052C9A | Direct stdlib RSA signing/verification gap repaired: four pinned sites now represented, JWT-Go 2→6 findings. Exact import/alias/shadow admission; dynamic hash/options/key context remains unknown. Wider Go qualification remains open; ADR 0250. |
 | PQC-052C9B | Repaired for five measured Spring Security factory sites. Broader provider/configuration/build/runtime evidence and independent Java qualification remain open; see ADR 0251. |
-| PQC-052C9C | `jws.sign`/`jws.verify` sites absent and native/fallback counts differ: define third-party JWT API ownership, operation and dynamic-algorithm inventory. |
+| PQC-052C9C | Repaired for three measured JWS source sites in both modes, with unknown dynamic selectors; five fallback declaration false positives explicitly removed. Broader JS/TS ownership, library/build/runtime and independent qualification remain open; ADR 0252. |
 | PQC-052C9D | Explicit WebCrypto HMAC/RSA-OAEP locations absent: use fresh development fixtures, not the reserved jose selection, for typed WebCrypto admission. |
 | PQC-052C9E | POCO `RSA_new` absent; native 18 vs fallback 31 findings: distinguish construction from operation and adjudicate macros/conflicts/extras. |
 

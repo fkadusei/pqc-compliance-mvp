@@ -2,7 +2,7 @@
 
 Generated from `internal/supportmatrix/matrix.json`; do not edit this view independently.
 
-Schema: 1.0.0. Matrix: 1.24.0. CryptoDB: 1.18.0. Quality: **unmeasured**.
+Schema: 1.0.0. Matrix: 1.25.0. CryptoDB: 1.19.0. Quality: **unmeasured**.
 
 Repository detection capabilities; not installed-build attestation or production ecosystem qualification.
 
@@ -207,30 +207,38 @@ Existing test references (not accuracy measurements):
 
 - [internal/detector/cstyle_treesitter_test.go](../internal/detector/cstyle_treesitter_test.go): `TestNativeTypeScriptAndTSX`
 
-## JavaScript/TypeScript — jsonwebtoken
+## JavaScript/TypeScript — jsonwebtoken/jws (JavaScript); legacy jsonwebtoken (TypeScript)
 
 - ID: `javascript-jwt`
 - Status: **bounded-patterns**; quality: **unmeasured**
 - Extensions: .js, .jsx, .ts, .tsx
 - Library/API release range: Not qualified against a library release range; syntactic patterns only.
-- Parser: JavaScript/TypeScript Tree-sitter call filtering with cgo
-- Fallback: lexical pattern matching, without equivalent lookalike rejection guarantees
-- API families: sign; verify
+- Parser: JavaScript JWT v4 bounded ownership/profile admission before Tree-sitter; TypeScript legacy Tree-sitter call filtering with cgo
+- Fallback: JavaScript lexical v4 with shared JWT admission; TypeScript legacy lexical pattern matching without equivalent lookalike guarantees
+- API families: sign; verify; JavaScript jws.createSign/createVerify construction only
 - Operations: source-call candidate; runtime execution not established
-- Parameters: Literal RS256 algorithm option
+- Parameters: JavaScript: closed explicit HS/RS/PS/ES selectors and none, declared digest/padding only; dynamic selectors unresolved; TypeScript: legacy literal RS256 pattern only, not the new ownership resolver
 
 Limitations:
 
 - A declared JWT algorithm does not prove verification, key size or successful runtime signing.
+- JavaScript .js/.jsx uses exact top-level jsonwebtoken/jws imports, conservative file-wide shadow/write/escape closure and opaque call arguments. Factories remain UNKNOWN/LOW; verification allowlists are not selected algorithms and defaults are not inferred.
+- JavaScript limits: 65,536 tokens, 64 bindings, 1,024 candidate calls, 16 KiB per call, 256 delimiter depth; unsupported Unicode/template execution or budget failure closes coverage. No dynamic imports, cross-file JWT ownership, computed members or whole-program analysis.
+- TypeScript .ts/.tsx retains legacy call filtering and lexical behavior; C9C does not qualify its third-party JWT ownership. Neither language is independently ecosystem-qualified.
 
 Implementation:
 
+- [internal/detector/javascript_jwt.go](../internal/detector/javascript_jwt.go)
+- [internal/cryptodb/javascript_jwt.go](../internal/cryptodb/javascript_jwt.go)
+- [internal/classical/javascript_jwt.go](../internal/classical/javascript_jwt.go)
 - [internal/detector/cstyle_treesitter.go](../internal/detector/cstyle_treesitter.go)
 - [internal/cryptodb/rules.json](../internal/cryptodb/rules.json)
 
 Existing test references (not accuracy measurements):
 
 - [internal/detector/cstyle_treesitter_test.go](../internal/detector/cstyle_treesitter_test.go): `TestNativeJWTLibraryCallIsActiveButUnboundLookalikeIsNot`
+- [internal/scanquality/javascript_jwt_source_test.go](../internal/scanquality/javascript_jwt_source_test.go): `TestJavaScriptJWTSourceOracle`
+- [internal/detector/javascript_jwt_test.go](../internal/detector/javascript_jwt_test.go): `TestJavaScriptJWTExactBindingsAndClosure`
 
 ## C — OpenSSL EVP/SSL
 
