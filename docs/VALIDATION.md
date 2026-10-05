@@ -28,6 +28,9 @@ Strict v7/v8 pruned HMAC factory metadata preserves MD5 RED, SHA-1 YELLOW and
 modern/unknown GRAY, UNKNOWN/LOW operation and zero inferred strength. Wrong
 collector/use/rule, extra numeric/operation properties and unknown digests cannot
 gain selector authority. V6/v7 construction/request consumer guards remain.
+An additional regression test reproduced co-located weak factory verdict loss;
+closed weak/legacy aggregate labels now preserve RED/YELLOW after pruning without
+a scalar digest, key/tag/strength inference or individual-call completeness claim.
 Final closed-inventory fuzz: 49,037 executions over 10 seconds; private-key
 exclusion fuzz: 89,112 executions over 10 seconds. No real credentials are used.
 

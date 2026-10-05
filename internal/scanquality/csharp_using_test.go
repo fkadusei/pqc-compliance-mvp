@@ -90,3 +90,25 @@ func TestCSharpGlobalImportsDoNotCrossUnprovenProjects(t *testing.T) {
 		t.Fatal("unproven compilation became green")
 	}
 }
+
+func TestCSharpCoLocatedFactoryFailuresSurvivePruning(t *testing.T) {
+	for typ, want := range map[string]model.Status{"HMACMD5": model.Red, "HMACSHA1": model.Yellow} {
+		root := t.TempDir()
+		body := `global using M=System.Security.Cryptography.` + typ + `; global using S=System.Security.Cryptography.HMACSHA256; class C {void F(){new M(key);new S(key);}}`
+		if os.WriteFile(filepath.Join(root, "F.cs"), []byte(body), 0600) != nil {
+			t.Fatal("staging")
+		}
+		e, _ := engine.NewDefault("0.100.0")
+		r, err := e.ScanRepository(t.Context(), engine.RepositoryRequest{Target: root, Asset: model.Asset{ID: "group", Name: "Group", Type: "repository"}})
+		if err != nil || len(r.Findings) != 1 || r.Findings[0].Classical.Status != want || r.Findings[0].Parameters.Digest != "" {
+			t.Fatal("co-located selector invented scalar or lost failure")
+		}
+		f := r.Findings[0]
+		f.SemanticFacts = nil
+		f.Evidence = ""
+		got := (classical.NISTBaseline{}).Evaluate([]model.Finding{f}, r.Coverage, 0).Findings[0]
+		if got.Classical.Status != want || got.Parameters.Digest != "" {
+			t.Fatal("co-located weak verdict lost after pruning")
+		}
+	}
+}

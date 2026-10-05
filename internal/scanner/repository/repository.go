@@ -640,6 +640,19 @@ func (s Scanner) scanLines(ctx context.Context, root, path string, lines []strin
 			}
 			if rule.ID == "hmac" && (ext == ".java" || ext == ".cs") && strings.Contains(ruleLine.Searchable, "; factory-observation") {
 				use = "factory-observation"
+				if ext == ".cs" && (analyzed.Detector == "csharp-tree-sitter-v8" || analyzed.Detector == "csharp-lexical-v8") && len(ruleLine.Facts) > 1 {
+					legacy := false
+					for _, fact := range ruleLine.Facts {
+						if fact == "HMACMD5(); factory-observation; parameter-provenance=bounded-csharp-hmac-v1" {
+							algorithm = "Co-located weak MAC factory selections"
+							break
+						}
+						legacy = legacy || fact == "HMACSHA1(); factory-observation"
+					}
+					if legacy && algorithm != "Co-located weak MAC factory selections" {
+						algorithm = "Co-located legacy MAC factory selections"
+					}
+				}
 			}
 			if rule.ID == "java-key-generator-factory" {
 				if len(ruleLine.Facts) > 1 {

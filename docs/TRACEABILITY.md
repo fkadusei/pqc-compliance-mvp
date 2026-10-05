@@ -4,7 +4,8 @@ PQC-052C8C4B / ADR 0248 → `csharp_using.go`, shared same-file ownership and
 alias-backed HMAC factories; exact v8 collector gates and v7/v8 closed pruned
 factory digest → scope/global/alias/conditional/budget/opaque tests, four-call
 engine/report/metadata fixture, cross-file non-inference and historical consumer
-guards. C# v8/rules 1.15.0/matrix 1.21.0/classical 1.13.0; no schema/authority change.
+guards plus co-located weak/legacy aggregate verdict conservation. C# v8/rules
+1.15.0/matrix 1.21.0/classical 1.13.0; no schema/authority change.
 Nine Otp.NET sites and sixteen ASP.NET findings remain; C8C4C/qualification open.
 
 PQC-052C8C4A / ADR 0247 → bounded `manifest/dotnet_framework.go`, additive

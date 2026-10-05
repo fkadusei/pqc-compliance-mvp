@@ -51,6 +51,10 @@ native/fallback hmac factory metadata, no raw facts/evidence, UNKNOWN/LOW operat
 one closed digest and every other parameter empty/zero. MD5 retains RED and SHA-1
 retains review; no modern/unknown selection gains approval. Wrong collector/use,
 additional numeric or operation properties and unknown digests cannot gain authority.
+Co-located factories have no coherent scalar digest: exact generated MD5/SHA-1
+factory facts produce closed weak/legacy aggregate labels instead. Deterministic
+RED/YELLOW survives pruning without assigning properties between calls. Modern
+groups remain GRAY; legacy same-line aggregation is not individual-call completeness.
 
 Detector v8, CryptoDB 1.15.0, matrix 1.21.0 and classical profile 1.13.0 identify
 this interpretation. Existing v6/v7 construction/request guards remain compatible;
