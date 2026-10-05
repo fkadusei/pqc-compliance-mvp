@@ -1,6 +1,13 @@
 # Roadmap
 
-**Latest: PQC-052C9B.** Java generic `MessageDigest` and
+**Latest: PQC-052C9C.** Bounded JavaScript JWT ownership, source requests,
+streaming factories and closed selectors now expose three pinned JWS sites in
+both parser modes. Algorithm declarations no longer substitute for operations;
+unknown selectors and key strength remain unknown. Next C9D: typed WebCrypto from
+fresh development fixtures, followed by C9E and independent B2G6 evidence.
+[ADR 0252](docs/adr/0252-bounded-javascript-jwt-source-evidence.md).
+
+**Previous: PQC-052C9B.** Java generic `MessageDigest` and
 `SecretKeyFactory` requests now preserve weak SHA/MD5/DES/TDEA decisions and
 bounded SHA aliases without claiming successful hashing, derivation, provider
 behavior, or key strength. Five missing Spring Security sites are now represented

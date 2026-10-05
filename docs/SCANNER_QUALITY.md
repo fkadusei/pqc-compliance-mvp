@@ -1,5 +1,24 @@
 # Scanner quality measurements
 
+## JavaScript JWT source checkpoint: PQC-052C9C
+
+The independently authored `javascript-jwt/Requests.js` has eighteen requests,
+covering explicit HS/RS/PS/ES/none, dynamic and duplicate/spread headers, header
+precedence, verification allowlists, streaming factories, omitted defaults,
+invalid arity and separate same-line calls. All eighteen match in native and
+non-cgo modes: classical two RED/sixteen GRAY, quantum six RED/twelve GRAY; overall
+assessment RED. No key size, curve, tag or strength is inferred. Factories and
+unknown selectors cannot become GREEN or satisfy actual-property policy checks.
+
+The pinned JSONWebtoken campaign now has three owned source calls in both modes:
+sign.js:232/246 and verify.js:165. Dynamic selectors there remain unknown. Five
+old fallback declaration findings are explicitly rejected against exact source
+anchors; the frozen historical campaign is not rewritten. The small desired corpus
+advances to 1.3.1 to name the typed JWT rule, while two desired-empty JS fallback
+false positives disappear. Corpus sample precision is not ecosystem accuracy.
+CryptoDB 1.19.0/matrix 1.25.0/classical 1.17.0; new JWT v4/JS lexical v4, other
+native JS v3 and TypeScript legacy unchanged. [Decision](adr/0252-bounded-javascript-jwt-source-evidence.md).
+
 ## Java generic KDF/hash factory checkpoint: PQC-052C9B
 
 The separate 18-call synthetic Java fixture expects eight classical RED, one

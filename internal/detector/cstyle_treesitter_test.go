@@ -181,7 +181,7 @@ func TestNativeCallBudgetFallsBack(t *testing.T) {
 	}
 	a := ForSource("many.js", []byte(source.String()))
 	got := a.Analyze(2, `generateKeyPairSync("rsa", { modulusLength: 2048 });`)
-	if got.Detector != "javascript-lexical-v2" {
+	if got.Detector != "javascript-lexical-v4" {
 		t.Fatalf("expected bounded native parser to use lexical fallback: %+v", got)
 	}
 }

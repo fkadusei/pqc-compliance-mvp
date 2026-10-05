@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/example/pqcscan/internal/cryptodb"
 	"github.com/example/pqcscan/internal/model"
 )
 
@@ -15,6 +16,9 @@ type operationContext struct {
 }
 
 func inferOperation(finding model.Finding) operationContext {
+	if finding.RuleID == cryptodb.JavaScriptJWTRule {
+		return jwtSourceOperation(javascriptJWTContext(finding))
+	}
 	if finding.RuleID == "go-rsa-signature" {
 		p := goRSASignatureContext(finding)
 		if !p.Valid || p.Role == "unresolved" {

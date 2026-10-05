@@ -338,7 +338,7 @@ func deduplicateFindings(findings []model.Finding) []model.Finding {
 
 	var out []model.Finding
 	for _, finding := range findings {
-		if finding.RuleID == "java-hash-factory" || finding.RuleID == "java-secret-key-factory" || finding.RuleID == "go-rsa-signature" || finding.RuleID == "csharp-static-mac" || finding.RuleID == "csharp-static-hash" {
+		if finding.RuleID == cryptodb.JavaScriptJWTRule || finding.RuleID == "java-hash-factory" || finding.RuleID == "java-secret-key-factory" || finding.RuleID == "go-rsa-signature" || finding.RuleID == "csharp-static-mac" || finding.RuleID == "csharp-static-hash" {
 			out = append(out, finding)
 			continue
 		}
@@ -558,7 +558,7 @@ func (s Scanner) scanLines(ctx context.Context, root, path string, lines []strin
 				continue
 			}
 			ruleDetector := analyzed.Detector
-			if versioned, ok := analyzer.(detector.RuleDetector); ok && (rule.ID == "java-hash-factory" || rule.ID == "java-secret-key-factory") {
+			if versioned, ok := analyzer.(detector.RuleDetector); ok && (rule.ID == cryptodb.JavaScriptJWTRule || rule.ID == "java-hash-factory" || rule.ID == "java-secret-key-factory") {
 				ruleDetector = versioned.DetectorForRule(line, rule.ID)
 			}
 			if (rule.ID == "java-mac-factory" || rule.ID == "java-key-generator-factory") &&
@@ -570,6 +570,9 @@ func (s Scanner) scanLines(ctx context.Context, root, path string, lines []strin
 				continue // These markers require the exact reviewed Java admission path.
 			}
 			ruleLine, ruleText := analyzed, matchText
+			if rule.ID == cryptodb.JavaScriptJWTRule && (ext != ".js" && ext != ".jsx" || ruleDetector != "javascript-tree-sitter-v4" && ruleDetector != "javascript-lexical-v4") {
+				continue
+			}
 			ruleLine.Detector = ruleDetector
 			if rule.ID == "csharp-unresolved-hmac-call" {
 				ruleLine.Confidence = "LOW"
@@ -585,6 +588,27 @@ func (s Scanner) scanLines(ctx context.Context, root, path string, lines []strin
 				}
 			}
 			if !rule.Matches(ruleText) {
+				continue
+			}
+			if rule.ID == cryptodb.JavaScriptJWTRule {
+				rel, _ := filepath.Rel(root, path)
+				for ordinal, fact := range ruleLine.Facts {
+					p := cryptodb.JWTSourceParameters([]string{fact})
+					if !p.Valid {
+						continue
+					}
+					use, confidence := p.Role+"-source-observation", "MEDIUM"
+					switch p.Role {
+					case "signing-factory":
+						use, confidence = "signing-factory-observation", "LOW"
+					case "verification-factory":
+						use, confidence = "verification-factory-observation", "LOW"
+					case "unresolved":
+						use, confidence = "unresolved-operation-observation", "LOW"
+					}
+					sum := sha256.Sum256([]byte(fmt.Sprintf("%s:%d:%s:%d", rel, line, rule.ID, ordinal)))
+					findings = append(findings, model.Finding{ID: fmt.Sprintf("%x", sum[:8]), RuleID: rule.ID, RuleVersion: s.DB.Version, Scanner: s.Name(), Category: rule.Category, Algorithm: p.Label, Use: use, QuantumRisk: p.QuantumRisk, Status: model.Gray, Confidence: confidence, Detector: ruleDetector, EvidenceKind: "code", SemanticFacts: []string{fact}, Location: model.Location{File: filepath.ToSlash(rel), Line: line}, Evidence: fact, Remediation: "Resolve actual algorithm, key and verification context; source requests do not prove runtime protection or validate a token."})
+				}
 				continue
 			}
 			if rule.ID == "java-hash-factory" || rule.ID == "java-secret-key-factory" {

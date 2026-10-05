@@ -1,6 +1,8 @@
 package detector
 
 import (
+	"bytes"
+	"context"
 	"regexp"
 	"sort"
 	"strconv"
@@ -25,6 +27,9 @@ func newCStyleAnalyzer(extension string, source []byte) (Analyzer, bool) {
 		return nil, false
 	}
 	searchable := sanitized
+	if extension == ".js" || extension == ".jsx" {
+		searchable = maskJSQuotedData(sanitized)
+	}
 	localTypes := map[string]bool{}
 	javaImports := map[string]bool{}
 	if extension == ".java" || extension == ".cs" {
@@ -45,6 +50,9 @@ func newCStyleAnalyzer(extension string, source []byte) (Analyzer, bool) {
 		aliases = javaAliases(string(searchable), localTypes, javaImports)
 	case ".js", ".jsx", ".ts", ".tsx":
 		aliases = javaScriptAliases(string(sanitized))
+		if extension == ".js" || extension == ".jsx" {
+			removeLegacyJSJWTBindings(aliases)
+		}
 	case ".cs":
 		detector = "csharp-lexical-v2"
 		aliases = csharpAliases(string(searchable), localTypes)
@@ -60,7 +68,7 @@ func newCStyleAnalyzer(extension string, source []byte) (Analyzer, bool) {
 	var hmacFacts map[int][]string
 	hmacOnly := extension == ".js" || extension == ".jsx"
 	if hmacOnly {
-		detector = "javascript-lexical-v2"
+		detector = "javascript-lexical-v4"
 		hmacFacts = newJSHMACContext(sanitized).lexicalFacts(sanitized, maskCStyleStrings(sanitized))
 		for line, admitted := range hmacFacts {
 			facts[line] = appendUnique(facts[line], admitted...)
@@ -179,6 +187,12 @@ func extractCStyleCallFacts(source, searchable []byte, aliases map[string]string
 			continue
 		}
 		fact := normalizeCStyleCallFact(string(source[start:end]), aliases)
+		if extension == ".js" || extension == ".jsx" {
+			open := strings.IndexByte(fact, '(')
+			if open < 0 || !javaScriptCryptoCallee(strings.TrimSpace(fact[:open])) {
+				continue
+			}
+		}
 		if extension == ".java" || extension == ".cs" {
 			open := strings.IndexByte(fact, '(')
 			if open < 0 || !boundCStyleCryptoCallee(extension, strings.TrimSpace(fact[:open])) {
@@ -189,6 +203,55 @@ func extractCStyleCallFacts(source, searchable []byte, aliases map[string]string
 		facts[line] = appendUnique(facts[line], fact)
 	}
 	return facts
+}
+
+func maskJSQuotedData(source []byte) []byte {
+	tokens, err := tokenizeJSModule(context.Background(), source)
+	if err != nil {
+		return maskCStyleStrings(source)
+	}
+	out := append([]byte(nil), source...)
+	for _, t := range tokens {
+		if t.kind == 's' && !(source[t.offset] == '`' && bytes.Contains(source[t.offset:t.end], []byte("${"))) {
+			blankCStyleRange(out, t.offset, t.end)
+		}
+	}
+	return out
+}
+
+// Shared executable-call vocabulary; package/runtime ownership still requires
+// the relevant bounded source resolver, not this syntactic candidate filter.
+func javaScriptCryptoCallee(canonical string) bool {
+	lower := strings.ToLower(canonical)
+	if lower == "math.random" || lower == "buffer.alloc" {
+		return true
+	}
+	if strings.HasPrefix(lower, "crypto.") || strings.Contains(lower, ".crypto.") || strings.Contains(lower, "subtle.") || strings.HasPrefix(lower, "jose.") {
+		return true
+	}
+	for _, api := range []string{"signjwt", "jwtverify", "compactencrypt", "flattenedencrypt", "compactsign", "flattensign"} {
+		if strings.Contains(lower, api) {
+			return true
+		}
+	}
+	last := lower
+	if dot := strings.LastIndex(last, "."); dot >= 0 {
+		last = last[dot+1:]
+	}
+	for _, api := range []string{"generatekeypair", "generatekeypairsync", "generatesecret", "createprivatekey", "createpublickey", "createecdh", "diffiehellman", "createcipheriv", "createdecipheriv", "createsign", "createverify", "publicencrypt", "privatedecrypt", "privateencrypt", "publicdecrypt", "derivebits", "derivekey", "importkey", "signjwt", "jwtverify", "compactencrypt", "flattenedencrypt", "compactsign", "flattensign"} {
+		if last == api {
+			return true
+		}
+	}
+	return false
+}
+
+func removeLegacyJSJWTBindings(aliases map[string]string) {
+	for name, value := range aliases {
+		if value == "jsonwebtoken" {
+			delete(aliases, name)
+		}
+	}
 }
 
 func boundCStyleCryptoCallee(extension, callee string) bool {

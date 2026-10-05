@@ -1,5 +1,15 @@
 # Architecture and delivery traceability
 
+PQC-052C9C / ADR 0252 → `javascript_jwt.go` detector/CryptoDB/classical profiles,
+pre-parser argument masking, exact bindings, closed selectors, per-call projection
+and organization factory-policy guard → independent 18-call oracle, ownership/
+shadow/escape/arity/header/budget negatives, strict pruned metadata, JSON/HTML
+canaries and three pinned campaign source anchors in both modes. Five fallback
+declaration false positives are source-adjudicated; two tiny desired-empty lexical
+cases improve, other campaign tuples remain. Rules 1.19.0/matrix 1.25.0/classical
+1.17.0/corpus 1.3.1; new JWT/JS lexical v4, unrelated native JS v3, TS legacy
+unchanged. No key/runtime/strength or independent ecosystem qualification. Next C9D.
+
 PQC-052C9B / ADR 0251 → bounded Java JCA `MessageDigest`/`SecretKeyFactory`
 factory inventory, strict common-SHA alias and public selector profiles, opaque
 unknown dynamic selections, separate PBKDF2 PRF metadata, per-rule Java v5

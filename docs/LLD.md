@@ -1,5 +1,19 @@
 # Low-Level Design
 
+ADR 0252 / PQC-052C9C: `withJavaScriptJWT` tokenizes admitted .js/.jsx before
+the base analyzer, checks exact bindings plus file-wide shadow/write/escape
+closure, masks candidate argument spans and emits only fixed method/role/selector/
+provenance facts. `RuleDetector` labels the new rule v4 without relabelling other
+native rules. `cryptodb.JWTSourceParameters` strictly parses the profile;
+repository projection preserves per-call IDs and classical interpretation checks
+collector/use/label/risk and exact pruned parameters. Signing/verification sources
+are MEDIUM; streaming factories/unresolved arities UNKNOWN/LOW. `policyeval.check`
+blocks both JWT factory uses from actual-property approval while retaining deny
+requirements. JS lexical v4 masks inert strings and filters executable crypto call
+facts; TypeScript remains legacy. Rules 1.19.0/matrix 1.25.0/classical 1.17.0/corpus
+1.3.1 version interpretation only; schemas and database are unchanged. See ADR
+0252 for bounds, selectors, header precedence and unresolved verification allowlists.
+
 ADR 0230 / `PQC-052D2C3`: `dashboard.ProjectNativeNPM` checks exact stored job/result/report versions, revalidates the accepted report, then creates one `RECORDED_COMPARISON`, `LEGACY_NOT_RECORDED` or `IMPORT_NOT_APPLICABLE` assessment. Its compared form conserves three counts across at most 256 signed claims and projects only the first 100 sorted safe records; `top_level_slot`, raw lock metadata and paths remain excluded. `Store.GetDashboardAssetDetail` selects the three version scalars with its existing latest accepted report under forced-RLS repeatable read and places the minimized assessment beside, not inside, policy/posture. Asset detail 1.4 references `dashboard-npm-reconciliation.schema.json`; generated TypeScript and runtime validation repeat source/state, count/truncation, version/reason and partial-visibility checks. `NPMComparisonView` is a separate escaped accessible table without package links or status-color reuse. The receiver's `validateNPMReconciliation` now requires exactly one shared fixed scan-error marker for UNKNOWN/CONFLICT and none for all-match reports. No migration, new route or worker cryptographic use is added.
 
 ADR 0229 / `PQC-052D2C2`: `ScanJob` schema 1.2 encodes an administrator-requested repository root-pair requirement; job 1.1/1.0 behavior is unchanged. The API accepts only a boolean request selector and derives all other authority server-side. The lease body advertises both policy-result 1.3 and npm-comparison 1.0; `Store.LeaseNextNPMJob` has an exact job-1.2 SQL filter plus compatible result/report versions, while old methods cannot select 1.2. The worker preflights registered policy compatibility before acquisition. `engine.RepositoryRequest.RequireNPMReconciliation` is set only from job 1.2; `manifest.Scanner` captures validated regular non-symlink root files, calls `ReconcileNPM`, projects safe model fields and zeroes temporary buffers. Missing/invalid/zero-claim/>256-claim evidence yields no report; UNKNOWN/CONFLICT adds one fixed scan error and retains the comparison. Engine emits report 1.6 only when this required evidence exists. `ValidateResultForJob` binds 1.2 to policy result 1.1/report 1.6 and 1.1 to report 1.5. PostgreSQL accepted envelope storage remains unchanged; the bounded policy dashboard scalar projection now checks exact job/report version pairing without exposing npm claims.

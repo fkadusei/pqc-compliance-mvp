@@ -1,6 +1,7 @@
 {
-  "version": "1.18.0",
+  "version": "1.19.0",
   "rules": [
+    {"id":"javascript-jwt-signature","algorithm":"Unresolved JWT/JWS signature source call","category":"signature-source","use":"source-request-observation","status":"GRAY","quantum_risk":false,"patterns":["provenance=bounded-javascript-jwt-v1"]},
     {"id":"java-hash-factory","algorithm":"Unresolved hash factory","category":"hash-factory","use":"factory-observation","status":"GRAY","quantum_risk":false,"patterns":["MessageDigest.getInstance(<opaque>); factory-observation; selector="]},
     {"id":"java-secret-key-factory","algorithm":"Unresolved secret-key factory","category":"secret-key-factory","use":"factory-observation","status":"GRAY","quantum_risk":false,"patterns":["SecretKeyFactory.getInstance(<opaque>); factory-observation; selector="]},
     {"id":"rsa","algorithm":"RSA","category":"asymmetric","use":"signature/key-establishment","status":"RED","quantum_risk":true,"patterns":["rsa.generateprivatekey","rsa.generate_private_key","rsa.generatekey","rsa_generate_key","evp_pkey_rsa","evp_pkey_ctx_set_rsa","evp_pkey_ctx_new_from_name(null, \"rsa\"","keypairgenerator.getinstance(\"rsa\")","rsa.create","rsa.signdata","rsa.signhash","rsa.verifydata","rsa.verifyhash","rsa.encrypt","rsa.decrypt","rsa.rsapublickey","rs256","sha256withrsa","rsa/ecb/oaep","generatekeypairsync(\"rsa\"","generatekeypairsync('rsa'","ecdhe-rsa"]},

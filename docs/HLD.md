@@ -1,5 +1,13 @@
 # High-Level Design
 
+ADR 0252 / PQC-052C9C adds a read-only JavaScript branch: exact top-level
+jsonwebtoken/jws ownership → opaque call arguments → closed source role and public
+selector → normalized per-call finding → deterministic classical/quantum assessment
+→ CBOM, JSON/HTML and revalidated pruned metadata. Streaming factories and dynamic
+selectors retain uncertainty; no token/key ingestion, target execution, dependency
+installation, tenant authority or runtime assurance is added. Native/fallback share
+admission. TypeScript's legacy limited behavior is explicitly separate. Next C9D.
+
 ADR 0230 completes a bounded latest-asset npm evidence view: accepted report 1.6 in PostgreSQL → tenant-isolated asset-detail transaction → exact job/result/report identity and full-report validation → minimized comparison DTO 1.4 → existing authorized API/BFF route → strict browser validation and an accessible, neutral text-only panel. Historical native and imports receive explicit non-equivalent states. The reader never loads a new credential or creates scan/policy authority. The receiver now requires the fixed incomplete marker on signed UNKNOWN/CONFLICT claims before acceptance, so uncertainty cannot ride beside an unsupported GREEN. This is local qualification, not installed-package or runtime-use proof; history/pagination remain separate.
 
 ADR 0229 completes the first governed npm comparison producer: an organization administrator explicitly queues repository job 1.2; the control plane checks a registered compatible policy; only an exact-capability runner leases it; the read-only manifest scanner compares the two root npm files during the scan; and the worker hybrid-signs report 1.6 plus its policy decision. Missing/unsafe evidence fails without a 1.5 fallback, while recorded UNKNOWN/CONFLICT produces incomplete assessment rather than GREEN. The receiver validates the signed result and immutable PostgreSQL history retains it. Dashboard policy metadata still reads safely, but the npm comparison itself is not displayed until C3. The record is target-controlled metadata, never installation or algorithm-use proof.

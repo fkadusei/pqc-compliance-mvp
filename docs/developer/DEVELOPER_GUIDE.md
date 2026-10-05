@@ -1,5 +1,14 @@
 # PQCScan developer guide
 
+**C9C:** preserve pre-parser JWT argument masking, exact top-level module
+ownership, conservative file-wide shadow/write/escape closure and strict closed
+CryptoDB profiles. Never infer selected algorithms from verify allowlists or
+library defaults; preserve explicit JWT header precedence. Factories remain
+UNKNOWN/LOW and cannot approve actual-property policy requirements. Test same-line
+identity, malformed/budget failures, metadata pruning and JSON/HTML canaries in
+native and fallback modes. New JWT collectors/JS lexical filtering are v4; other
+native JS stays v3 and TS keeps limited legacy behavior. [ADR 0252](../adr/0252-bounded-javascript-jwt-source-evidence.md).
+
 **C9B:** `java-hash-factory` and `java-secret-key-factory` use closed per-rule
 CryptoDB profiles and Java v5 provenance; existing Java rules retain v4 identity.
 Retain exact JCA import/qualified-name admission, conflict closure, minimized

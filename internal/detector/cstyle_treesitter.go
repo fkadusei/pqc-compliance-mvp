@@ -83,6 +83,9 @@ func newNativeCStyleAnalyzer(extension string, source []byte) (Analyzer, bool) {
 		aliases = javaAliases(string(maskJavaStrings(aliasSource)), localTypes, javaImports)
 	case nativeJavaScriptExtension(extension):
 		aliases = javaScriptAliases(string(aliasSource))
+		if extension == ".js" || extension == ".jsx" {
+			removeLegacyJSJWTBindings(aliases)
+		}
 	case extension == ".cs":
 		aliases = csharpAliases(string(maskCStyleStrings(aliasSource)), localTypes)
 	case nativeCFamilyExtension(extension):
@@ -427,31 +430,10 @@ func nativeCryptoCallee(extension, callee string) bool {
 	if extension == ".cs" {
 		return nativeCSharpCryptoCallee(canonical)
 	}
-	if lower == "math.random" || lower == "buffer.alloc" {
+	if (extension == ".ts" || extension == ".tsx") && strings.HasPrefix(lower, "jsonwebtoken.") {
 		return true
 	}
-	if strings.HasPrefix(lower, "crypto.") || strings.Contains(lower, ".crypto.") || strings.Contains(lower, "subtle.") || strings.HasPrefix(lower, "jsonwebtoken.") || strings.HasPrefix(lower, "jose.") {
-		return true
-	}
-	for _, api := range []string{"signjwt", "jwtverify", "compactencrypt", "flattenedencrypt", "compactsign", "flattensign"} {
-		if strings.Contains(lower, api) {
-			return true
-		}
-	}
-	last := lower
-	if dot := strings.LastIndex(last, "."); dot >= 0 {
-		last = last[dot+1:]
-	}
-	javascriptAPIs := map[string]bool{
-		"generatekeypair": true, "generatekeypairsync": true, "generatesecret": true,
-		"createprivatekey": true, "createpublickey": true, "createecdh": true, "diffiehellman": true,
-		"createcipheriv": true, "createdecipheriv": true, "createsign": true, "createverify": true,
-		"publicencrypt": true, "privatedecrypt": true, "privateencrypt": true, "publicdecrypt": true,
-		"derivebits": true, "derivekey": true, "importkey": true,
-		"signjwt": true, "jwtverify": true, "compactencrypt": true, "flattenedencrypt": true,
-		"compactsign": true, "flattensign": true,
-	}
-	return javascriptAPIs[last]
+	return javaScriptCryptoCallee(canonical)
 }
 
 func nativeJavaScriptExtension(extension string) bool {

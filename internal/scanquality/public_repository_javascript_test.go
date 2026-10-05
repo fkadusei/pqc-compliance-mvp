@@ -53,7 +53,7 @@ func TestPinnedWholeBrowserifyHMACRepository(t *testing.T) {
 	var expected, observed, truePositives, falsePositives, falseNegatives int
 	var actualSites []string
 	for _, finding := range r.Findings {
-		if finding.RuleID != "hmac" || finding.Detector != "javascript-lexical-v3" && parserBuildMode == "non-cgo-fallback" {
+		if finding.RuleID != "hmac" || finding.Detector != "javascript-lexical-v4" && parserBuildMode == "non-cgo-fallback" {
 			t.Fatal("unexpected algorithm or detector in public JavaScript fixture")
 		}
 		if finding.Confidence != "MEDIUM" {

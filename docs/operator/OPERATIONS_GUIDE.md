@@ -1,5 +1,12 @@
 # PQCScan operator guide
 
+**C9C:** scan `testdata/repositories/javascript-jwt` for eighteen synthetic
+requests (two classical RED/sixteen GRAY, overall RED). No npm install, database,
+cloud or keys are required. Signing/verification source calls and streaming
+factories are separate; unknown selectors/actual key strength remain unknown.
+Run `make test-scanner-quality` and `make test-scanner-campaign` for both parser
+modes. [Boundaries](../adr/0252-bounded-javascript-jwt-source-evidence.md).
+
 **C9B:** scan `testdata/repositories/java-jca-factories` for 18 authored Java
 factory observations. Native and no-cgo modes exercise bounded `MessageDigest`
 and `SecretKeyFactory` selectors, aliases, weak choices, dynamic values and

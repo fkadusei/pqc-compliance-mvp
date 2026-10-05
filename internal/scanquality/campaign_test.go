@@ -256,6 +256,16 @@ func assertCampaignConservation(t *testing.T, id string, findings []model.Findin
 		t.Fatal("conservation profile omitted")
 	}
 	for _, old := range want {
+		// C9C adjudicates these exact pinned rows as declarations, not operations.
+		// Keep the original checkpoint; source drift or a renewed false finding fails.
+		if id == "jsonwebtoken" && adjudicatedJWTDeclaration(t, old.Rule, old.File, old.Line) {
+			for _, current := range findings {
+				if current.Location.File == old.File && current.Location.Line == old.Line {
+					t.Fatal("adjudicated JWT declaration became operation evidence")
+				}
+			}
+			continue
+		}
 		preserved := false
 		for _, current := range findings {
 			if current.Location.File != old.File || current.Location.Line != old.Line {
@@ -285,6 +295,33 @@ func assertCampaignConservation(t *testing.T, id string, findings []model.Findin
 			t.Errorf("prior observation lost: project=%s rule=%s file=%s line=%d; adjudicate explicitly rather than dropping baseline", id, old.Rule, old.File, old.Line)
 		}
 	}
+}
+
+func adjudicatedJWTDeclaration(t *testing.T, rule, file string, line int) bool {
+	t.Helper()
+	type row struct {
+		rule, file string
+		line       int
+		source     string
+	}
+	rows := []row{
+		{"rsa", "lib/validateAsymmetricKey.js", 6, "'rsa': ['RS256', 'PS256', 'RS384', 'PS384', 'RS512', 'PS512'],"},
+		{"ecc", "lib/validateAsymmetricKey.js", 11, "ES256: 'prime256v1',"},
+		{"rsa", "sign.js", 14, "const SUPPORTED_ALGS = ['RS256', 'RS384', 'RS512', 'ES256', 'ES384', 'ES512', 'HS256', 'HS384', 'HS512', 'none'];"},
+		{"rsa", "verify.js", 11, "const PUB_KEY_ALGS = ['RS256', 'RS384', 'RS512'];"},
+		{"rsa", "verify.js", 13, "const RSA_KEY_ALGS = ['RS256', 'RS384', 'RS512'];"},
+	}
+	for _, r := range rows {
+		if rule == r.rule && file == r.file && line == r.line {
+			b, err := os.ReadFile(filepath.Join(campaignRoot, "jsonwebtoken", "repo", r.file))
+			lines := strings.Split(string(b), "\n")
+			if err != nil || len(lines) < line || strings.TrimSpace(lines[line-1]) != r.source {
+				t.Fatal("JWT declaration adjudication source drift")
+			}
+			return true
+		}
+	}
+	return false
 }
 
 func readCampaignSnapshot(t *testing.T, spec campaignSpec) map[string][]byte {
