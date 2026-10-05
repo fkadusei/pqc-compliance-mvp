@@ -1,11 +1,20 @@
 # Roadmap
 
-**Latest: PQC-052C9D.** Bounded JavaScript/TypeScript WebCrypto source requests
+**Latest: PQC-052C9E.** Direct-header C/C++ OpenSSL RSA calls now separate
+empty allocation, context and key-size configuration from key-generation
+source requests. Fresh fixtures and the pinned POCO selection pass in both
+parser modes; five fallback exception-message false positives are removed
+through exact source review. Requested bits and source branches do not prove
+actual keys, active builds or runtime behavior. Next B2G6 obtains independent
+representative evidence before broader language claims.
+[ADR 0254](docs/adr/0254-bounded-openssl-rsa-source-context.md).
+
+**Previous: PQC-052C9D.** Bounded JavaScript/TypeScript WebCrypto source requests
 for HMAC and RSA-OAEP are built with opaque arguments and per-call identity.
 Generation/import stay separate from source operations; actual key properties,
 provider choice and runtime behavior remain unknown. The fresh fixtures match
-both parser modes without granting ecosystem qualification. Next C9E addresses
-OpenSSL construction/context; B2G6 independently adjudicates representative
+both parser modes without granting ecosystem qualification. C9E subsequently
+addresses OpenSSL construction/context; B2G6 independently adjudicates representative
 evidence. [ADR 0253](docs/adr/0253-bounded-webcrypto-source-evidence.md).
 
 **Previous: PQC-052C9C.** Bounded JavaScript JWT ownership, source requests,

@@ -2,6 +2,20 @@
 
 Slice: **PQC-052B2G5** · [ADR 0241](adr/0241-broad-public-scanner-campaign.md)
 
+**PQC-052C9E follow-up:** fresh C/C++ OpenSSL RSA fixtures independently
+define allocation, context, configuration, generation and negative ownership
+cases before measurement. The pinned POCO selection now has six role-specific
+OpenSSL RSA calls in both modes, including previously missed `RSA_new()` at
+RSAKeyImpl.cpp:311 and separate key-generation request at 319. Old generic
+rows at 76/84/319 are explicitly replaced with narrower roles. Five exact
+fallback exception-message rows in EVPPKey.cpp, RSADigestEngine.cpp and
+RSAKeyImpl.cpp are adjudicated inert; the historical checkpoint is unchanged.
+Current POCO counts are 21 native and 29 fallback, zero collection failures.
+All other selected projects conserve their prior observations. These are
+bounded source findings, not an accuracy rate, actual key evidence, active
+build selection or provider/runtime qualification. Rules 1.21.0/matrix
+1.27.0/classical 1.19.0/corpus 1.3.3. [ADR 0254](adr/0254-bounded-openssl-rsa-source-context.md).
+
 **PQC-052C9D follow-up:** the new typed WebCrypto detector is developed and
 scored against fresh HMAC/RSA-OAEP JavaScript/TypeScript fixtures, not the
 reserved jose selection. All eight unchanged campaign selections still pass
@@ -111,8 +125,8 @@ Overview JSON exposes each probe's observed rules; precision and recall are null
 | PQC-052C9A | Direct stdlib RSA signing/verification gap repaired: four pinned sites now represented, JWT-Go 2→6 findings. Exact import/alias/shadow admission; dynamic hash/options/key context remains unknown. Wider Go qualification remains open; ADR 0250. |
 | PQC-052C9B | Repaired for five measured Spring Security factory sites. Broader provider/configuration/build/runtime evidence and independent Java qualification remain open; see ADR 0251. |
 | PQC-052C9C | Repaired for three measured JWS source sites in both modes, with unknown dynamic selectors; five fallback declaration false positives explicitly removed. Broader JS/TS ownership, library/build/runtime and independent qualification remain open; ADR 0252. |
-| PQC-052C9D | Explicit WebCrypto HMAC/RSA-OAEP locations absent: use fresh development fixtures, not the reserved jose selection, for typed WebCrypto admission. |
-| PQC-052C9E | POCO `RSA_new` absent; native 18 vs fallback 31 findings: distinguish construction from operation and adjudicate macros/conflicts/extras. |
+| PQC-052C9D | Repaired with fresh HMAC/RSA-OAEP WebCrypto fixtures and explicit source-only roles; reserved jose remains unadjudicated for new candidates. |
+| PQC-052C9E | Repaired for six POCO OpenSSL RSA source roles, including `RSA_new`; three generic role replacements and five inert fallback-message adjudications. Current counts 21/29 remain unqualified. |
 
 These are scanner gaps, not upstream vulnerability findings. Two selections are
 reserved from tuning, not independent/statistical holdouts. Write separate

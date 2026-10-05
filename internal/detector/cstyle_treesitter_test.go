@@ -5,6 +5,8 @@ package detector
 import (
 	"strings"
 	"testing"
+
+	"github.com/example/pqcscan/internal/cryptodb"
 )
 
 func TestNativeJavaFiltersDescriptionsAndExtractsCryptoCalls(t *testing.T) {
@@ -205,8 +207,9 @@ EVP_PKEY_CTX *new_context(void) {
 		}
 	}
 	call := a.Analyze(6, "  return EVP_PKEY_CTX_new_id(")
-	if call.Detector != "c-tree-sitter-v1" || call.Confidence != "HIGH" || !containsFact(call.Facts, "EVP_PKEY_CTX_new_id(EVP_PKEY_RSA, NULL)") {
-		t.Fatalf("missing native OpenSSL call fact: %+v", call)
+	facts, restricted := a.(RuleFilter).RuleFacts(6, cryptodb.OpenSSLRSASourceRule)
+	if call.Detector != "c-tree-sitter-v1" || !restricted || len(facts) != 1 || !cryptodb.OpenSSLRSASourceParameters(facts).Valid || !strings.Contains(facts[0], "role=context-construction") || strings.Contains(strings.Join(call.Facts, " "), "EVP_PKEY_RSA") {
+		t.Fatalf("OpenSSL context must be an opaque source request: %+v facts=%v", call, facts)
 	}
 }
 

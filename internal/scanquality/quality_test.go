@@ -142,14 +142,14 @@ func TestPublicExamplesHaveReviewedLocationsAndLicense(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(c.Cases) != 43 {
+	if len(c.Cases) != 47 {
 		t.Fatal("unexpected corpus inventory")
 	}
 	license, err := os.ReadFile("public/go/LICENSE")
 	if err != nil || !strings.Contains(string(license), "Copyright 2009 The Go Authors.") || !strings.Contains(string(license), "Redistribution and use") {
 		t.Fatal("upstream license missing")
 	}
-	for _, tc := range c.Cases[35:37] {
+	for _, tc := range c.Cases[39:41] {
 		if tc.SourceKind != "licensed-public-example" || tc.Filename != "example_test.go" || len(tc.Expected) != 3 {
 			t.Fatal("incorrect public case contract")
 		}

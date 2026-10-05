@@ -68,7 +68,7 @@ func validateRepositoryFixture(f repositoryFixture) bool {
 		}
 		file.Filename = filepath.Base(p)
 		file.SourceKind = "original-synthetic"
-		if validateCorpus(Corpus{SchemaVersion: "1.0.0", Version: "1.3.2", Provenance: "original", ReviewStatus: "author-reviewed", Scope: "multi-file", Cases: []Case{file}}) != nil {
+		if validateCorpus(Corpus{SchemaVersion: "1.0.0", Version: "1.3.3", Provenance: "original", ReviewStatus: "author-reviewed", Scope: "multi-file", Cases: []Case{file}}) != nil {
 			return false
 		}
 	}

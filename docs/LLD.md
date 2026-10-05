@@ -1,5 +1,21 @@
 # Low-Level Design
 
+ADR 0254 / PQC-052C9E: `withOpenSSLRSA` wraps native C/C++ Tree-sitter or
+non-cgo lexical analysis. It requires an exact direct OpenSSL RSA/EVP include,
+rejects same-file macro/function shadows and member lookalikes, checks six
+reviewed API names with exact arities/public selectors, and caps file/call/
+fact/delimiter work. Only complete selected calls receive fixed argument-free
+facts; their arguments are offset-masked before the base parser sees them.
+Rule-specific `RuleFacts` removes selected generic RSA matches even inside
+outer lexical `if` facts, preserving other calls. C/C++ lexical v2 masks inert
+quoted text and redacts non-allowlisted strings in fact arguments. The
+repository emits ordinal-preserving `openssl-rsa-source` findings under C or
+C++ v2 provenance. `OpenSSLRSASourceParameters`, classical assessment and
+`policyeval.check` validate role, quantum flag, unknown actual key properties
+and source-only positive-policy closure, including after fact pruning. Compile
+selection, transitive includes, keygen-context linking, numeric strength and
+runtime/provider approval are not inferred.
+
 ADR 0253 / PQC-052C9D: `withJavaScriptWebCrypto` wraps the existing JavaScript
 JWT or TypeScript base analyzer. The shared bounded tokenizer first proves one
 exact global/Node SubtleCrypto receiver or an immutable top-level alias with

@@ -209,14 +209,17 @@ EVP_CIPHER *cipher() { return EVP_CIPHER_fetch(nullptr, "AES-256-GCM", nullptr);
 		t.Fatal(err)
 	}
 	r := Scanner{DB: db}.Scan(context.Background(), scanner.Target{Path: root})
-	want := map[string]bool{"RSA": false, "AES-GCM": false}
+	want := map[string]bool{"RSA key context (OpenSSL source request)": false, "AES-GCM": false}
 	for _, finding := range r.Findings {
 		if _, tracked := want[finding.Algorithm]; tracked {
 			want[finding.Algorithm] = true
-			native := finding.Confidence == "HIGH" && (finding.Detector == "c-tree-sitter-v1" || finding.Detector == "cpp-tree-sitter-v1")
-			fallback := finding.Confidence == "MEDIUM" && finding.Detector == "c-family-lexical-v1"
+			native := finding.Algorithm == "AES-GCM" && finding.Confidence == "HIGH" && (finding.Detector == "c-tree-sitter-v1" || finding.Detector == "cpp-tree-sitter-v1") || finding.RuleID == cryptodb.OpenSSLRSASourceRule && finding.Confidence == "LOW" && finding.Detector == "c-tree-sitter-v2"
+			fallback := finding.Algorithm == "AES-GCM" && finding.Confidence == "MEDIUM" && finding.Detector == "c-family-lexical-v2" || finding.RuleID == cryptodb.OpenSSLRSASourceRule && finding.Confidence == "LOW" && finding.Detector == "c-family-lexical-v2"
 			if !native && !fallback {
 				t.Fatalf("OpenSSL finding has unexpected detector provenance: %+v", finding)
+			}
+			if finding.RuleID == cryptodb.OpenSSLRSASourceRule && (finding.QuantumRisk || finding.Use != "context-construction" || finding.Status != model.Gray) {
+				t.Fatal("empty RSA context gained key-generation assurance")
 			}
 		}
 	}
@@ -250,8 +253,10 @@ class Service {
 	for _, finding := range r.Findings {
 		if _, tracked := want[finding.Algorithm]; tracked {
 			want[finding.Algorithm] = true
-			expectedNativeConfidence:="HIGH"
-			if finding.Use=="factory-observation" {expectedNativeConfidence="MEDIUM"}
+			expectedNativeConfidence := "HIGH"
+			if finding.Use == "factory-observation" {
+				expectedNativeConfidence = "MEDIUM"
+			}
 			native := finding.Detector == "csharp-tree-sitter-v9" && finding.Confidence == expectedNativeConfidence
 			fallback := finding.Detector == "csharp-lexical-v9" && finding.Confidence == "MEDIUM"
 			if !native && !fallback {

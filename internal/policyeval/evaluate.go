@@ -254,6 +254,9 @@ func check(q policyprofile.Requirement, f model.Finding) (Outcome, string, *int,
 	if q.Kind == policyprofile.RequirementDeny {
 		return Fail, "PROHIBITED_OBSERVATION", nil, ""
 	}
+	if f.RuleID == cryptodb.OpenSSLRSASourceRule {
+		return Unknown, "SOURCE_REQUEST_ONLY", nil, ""
+	}
 	if f.RuleID == cryptodb.JavaScriptWebCryptoRule {
 		return Unknown, "SOURCE_REQUEST_ONLY", nil, ""
 	}

@@ -2,7 +2,7 @@
 
 Generated from `internal/supportmatrix/matrix.json`; do not edit this view independently.
 
-Schema: 1.0.0. Matrix: 1.26.0. CryptoDB: 1.20.0. Quality: **unmeasured**.
+Schema: 1.0.0. Matrix: 1.27.0. CryptoDB: 1.21.0. Quality: **unmeasured**.
 
 Repository detection capabilities; not installed-build attestation or production ecosystem qualification.
 
@@ -277,26 +277,33 @@ Existing test references (not accuracy measurements):
 - Status: **bounded-patterns**; quality: **unmeasured**
 - Extensions: .c, .h
 - Library/API release range: Not qualified against a library release range; syntactic patterns only.
-- Parser: c-tree-sitter-v1 with cgo
-- Fallback: c-family-lexical-v1; pattern-fallback on sanitization failure
-- API families: EVP_PKEY_*; EVP_CIPHER_fetch; SSL_CTX_set_cipher_list; SSL_CTX_set1_groups_list
-- Operations: source-call candidate; runtime execution not established
-- Parameters: Allowlisted cipher/group strings and bounded local const strings; Literal EVP algorithm identifiers
+- Parser: c-tree-sitter-v1 with cgo; bounded OpenSSL RSA source role v2
+- Fallback: c-family-lexical-v2 with inert-string redaction and shared RSA source admission; unrelated failed native parses use lexical fallback
+- API families: EVP_PKEY_*; RSA_new/RSA_generate_key_ex/EVP_RSA_gen; EVP_CIPHER_fetch; SSL_CTX_set_cipher_list; SSL_CTX_set1_groups_list
+- Operations: source-call candidate; runtime execution not established; Direct OpenSSL RSA allocation/context/configuration and key-generation requests are distinct source roles
+- Parameters: Allowlisted cipher/group strings and bounded local const strings; Literal EVP algorithm identifiers; Closed RSA selector only; requested key-size expressions are opaque and never actual key bits
 
 Limitations:
 
 - No macro expansion, conditional-compilation selection, linking or negotiated TLS proof.
+- New RSA source roles require a direct openssl/rsa.h or openssl/evp.h include and exact unshadowed calls; transitive headers, member lookalikes and mutable macros receive no typed attribution.
+- RSA_new allocates an empty object; a key-generation request is not successful generation, actual strength or an active build-path claim.
+- Malformed or over-budget selected calls close file coverage without partial typed findings.
 - .h uses C grammar; .hpp uses C++ grammar.
 - OpenSSL provider availability and release-version interoperability are unqualified.
 
 Implementation:
 
 - [internal/detector/cstyle_treesitter.go](../internal/detector/cstyle_treesitter.go)
+- [internal/detector/openssl_rsa.go](../internal/detector/openssl_rsa.go)
+- [internal/cryptodb/openssl_rsa.go](../internal/cryptodb/openssl_rsa.go)
+- [internal/classical/openssl_rsa.go](../internal/classical/openssl_rsa.go)
 - [internal/cryptodb/rules.json](../internal/cryptodb/rules.json)
 
 Existing test references (not accuracy measurements):
 
 - [internal/detector/cstyle_treesitter_test.go](../internal/detector/cstyle_treesitter_test.go): `TestNativeCOpenSSLCallsAndFiltersLookalikes`
+- [internal/scanquality/openssl_source_test.go](../internal/scanquality/openssl_source_test.go): `TestOpenSSLSourceOracleAndReport`
 
 ## C++ — OpenSSL EVP/SSL
 
@@ -304,26 +311,33 @@ Existing test references (not accuracy measurements):
 - Status: **bounded-patterns**; quality: **unmeasured**
 - Extensions: .cc, .cpp, .hpp
 - Library/API release range: Not qualified against a library release range; syntactic patterns only.
-- Parser: cpp-tree-sitter-v1 with cgo
-- Fallback: c-family-lexical-v1; pattern-fallback on sanitization failure
-- API families: EVP_PKEY_*; EVP_CIPHER_fetch; SSL_CTX_set_cipher_list; SSL_CTX_set1_groups_list
-- Operations: source-call candidate; runtime execution not established
-- Parameters: Allowlisted cipher/group strings and bounded local const strings; Literal EVP algorithm identifiers
+- Parser: cpp-tree-sitter-v1 with cgo; bounded OpenSSL RSA source role v2
+- Fallback: c-family-lexical-v2 with inert-string redaction and shared RSA source admission; unrelated failed native parses use lexical fallback
+- API families: EVP_PKEY_*; RSA_new/RSA_generate_key_ex/EVP_RSA_gen; EVP_CIPHER_fetch; SSL_CTX_set_cipher_list; SSL_CTX_set1_groups_list
+- Operations: source-call candidate; runtime execution not established; Direct OpenSSL RSA allocation/context/configuration and key-generation requests are distinct source roles
+- Parameters: Allowlisted cipher/group strings and bounded local const strings; Literal EVP algorithm identifiers; Closed RSA selector only; requested key-size expressions are opaque and never actual key bits
 
 Limitations:
 
 - No macro expansion, conditional-compilation selection, linking or negotiated TLS proof.
+- New RSA source roles require a direct openssl/rsa.h or openssl/evp.h include and exact unshadowed calls; transitive headers, member lookalikes and mutable macros receive no typed attribution.
+- RSA_new allocates an empty object; a key-generation request is not successful generation, actual strength or an active build-path claim.
+- Malformed or over-budget selected calls close file coverage without partial typed findings.
 - .h uses C grammar; .hpp uses C++ grammar.
 - OpenSSL provider availability and release-version interoperability are unqualified.
 
 Implementation:
 
 - [internal/detector/cstyle_treesitter.go](../internal/detector/cstyle_treesitter.go)
+- [internal/detector/openssl_rsa.go](../internal/detector/openssl_rsa.go)
+- [internal/cryptodb/openssl_rsa.go](../internal/cryptodb/openssl_rsa.go)
+- [internal/classical/openssl_rsa.go](../internal/classical/openssl_rsa.go)
 - [internal/cryptodb/rules.json](../internal/cryptodb/rules.json)
 
 Existing test references (not accuracy measurements):
 
 - [internal/detector/cstyle_treesitter_test.go](../internal/detector/cstyle_treesitter_test.go): `TestNativeCppRetainsAlgorithmsAndRedactsOtherStrings`
+- [internal/detector/openssl_rsa_test.go](../internal/detector/openssl_rsa_test.go): `TestOpenSSLRSASourceAdmitsOnlyOwnedCalls`
 
 ## C#/.NET — System.Security.Cryptography
 

@@ -59,8 +59,9 @@ func newCStyleAnalyzer(extension string, source []byte) (Analyzer, bool) {
 	case ".rs":
 		detector = "rust-lexical-v1"
 	case ".c", ".cc", ".cpp", ".h", ".hpp":
-		detector = "c-family-lexical-v1"
+		detector = "c-family-lexical-v2"
 		aliases = cFamilyAliases(string(sanitized))
+		searchable = maskCStyleStrings(sanitized)
 	default:
 		detector = "c-family-lexical-v1"
 	}
@@ -186,7 +187,11 @@ func extractCStyleCallFacts(source, searchable []byte, aliases map[string]string
 		if !ok || end-start > 16*1024 {
 			continue
 		}
-		fact := normalizeCStyleCallFact(string(source[start:end]), aliases)
+		factSource := string(source[start:end])
+		if openSSLSourceExtension(extension) {
+			factSource = redactOpenSSLFactStrings(factSource)
+		}
+		fact := normalizeCStyleCallFact(factSource, aliases)
 		if extension == ".js" || extension == ".jsx" {
 			open := strings.IndexByte(fact, '(')
 			if open < 0 || !javaScriptCryptoCallee(strings.TrimSpace(fact[:open])) {
