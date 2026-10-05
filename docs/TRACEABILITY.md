@@ -1,5 +1,12 @@
 # Architecture and delivery traceability
 
+PQC-052C9A / ADR 0250 → `go_rsa.go`, opaque AST signature/ancestor spans,
+closed CryptoDB profile, exact collector/per-call identity and strict pruned
+context → four desired source calls, alias/shadow/inert/private/option/multiplicity/
+budget tests, eleven-case policy fixture and four pinned JWT-Go signature sites.
+Go AST v4/rules 1.17.0/matrix 1.23.0/classical 1.15.0; key strength/runtime remain
+unknown and wider Go qualification open. Next C9B returns to Java campaign gaps.
+
 PQC-052C8C4C / ADR 0249 → `csharp_receiver.go`, nullable access and bounded
 private-readonly fields, `AnalysisBudget` collection closure, versioned source
 roles/classical prefixes → six previously missing desired cases plus forward

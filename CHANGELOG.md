@@ -1,5 +1,11 @@
 # Changelog
 
+- PQC-052C9A / ADR 0250: exact-import Go RSA Sign/Verify PKCS1v1.5/PSS source
+  evidence, opaque key/data/signature/wrapper arguments, safe hash/PSS option
+  selectors, per-call identity and bounded partial coverage. Declared weak/raw
+  requests fail/review; modern/unknown key contexts stay GRAY. Go AST v4/rules
+  1.17.0/matrix 1.23.0/classical 1.15.0; no schema/database/dependency change.
+
 - PQC-052C8C4C / ADR 0249: bounded nullable local/parameter access and selected
   private readonly same-class HMAC/RNG receivers. Conditional and declared-field
   source roles survive pruning; shadow/write/escape/unsupported state closes.

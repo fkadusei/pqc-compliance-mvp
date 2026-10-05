@@ -16,7 +16,7 @@ import (
 
 const (
 	ProfileName    = "NIST"
-	ProfileVersion = "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.14.0"
+	ProfileVersion = "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.15.0"
 )
 
 type Result struct {
@@ -88,6 +88,13 @@ func extractCryptographicParameters(finding model.Finding, assessment model.Clas
 	combined := findingText(finding)
 	parameters := model.CryptographicParameters{Operation: assessment.Operation, OperationConfidence: assessment.OperationConfidence,
 		EstimatedSecurityStrengthBits: assessment.StrengthBits}
+	if finding.RuleID == "go-rsa-signature" {
+		p := goRSASignatureContext(finding)
+		if p.Valid {
+			parameters.Padding, parameters.Digest = p.Padding, p.Digest
+		}
+		return &parameters
+	}
 	if finding.RuleID == "csharp-static-mac" || finding.RuleID == "csharp-static-hash" {
 		parameters.Digest = csharpStaticDigest(finding)
 		return &parameters // No key/tag length or strength inferred from API/buffer size.
@@ -296,6 +303,25 @@ func assess(finding model.Finding, context EvaluationContext) (model.ClassicalAs
 	}
 
 	combined := findingText(finding)
+	if finding.RuleID == "go-rsa-signature" {
+		p := goRSASignatureContext(finding)
+		reason := "An owned Go RSA signature API is inventoried; actual key size/strength, digest input, runtime success and implementation qualification are not established."
+		switch {
+		case !p.Valid || p.Role == "unresolved":
+			set(model.Gray, model.ComplianceReviewRequired, "A Go RSA signature call shape is unresolved; no operation or key properties are approved.", reference, 0)
+		case p.Raw && p.Padding == "PSS":
+			set(model.Red, model.ComplianceDisallowed, reason+" PSS requires a supported hash; a raw/no-hash request is not a valid PSS profile.", reference, 0)
+		case p.Digest == "MD5" || p.Digest == "MD5-SHA1":
+			set(model.Red, model.ComplianceDisallowed, reason+" The declared signature hash is not accepted by the enforced profile.", reference, 0)
+		case (p.Raw || p.Digest == "SHA-1") && p.Role == "signing":
+			set(model.Red, model.ComplianceDisallowed, reason+" Raw/no-hash or SHA-1 signing requests are not accepted for new protection.", reference, 0)
+		case p.Raw || p.Digest == "SHA-1":
+			set(model.Yellow, model.ComplianceReviewRequired, reason+" Raw or SHA-1 verification requires explicit legacy/protocol review, not new-use approval.", reference, 0)
+		default:
+			set(model.Gray, model.ComplianceReviewRequired, reason, reference, 0)
+		}
+		return classical, standard
+	}
 	if csharpConstructionObservation(finding) {
 		cfg := csharpConstructionConfiguration(finding)
 		reason := "Source construction/configuration is observed; active cryptographic use, actual key properties and runtime execution are not established."

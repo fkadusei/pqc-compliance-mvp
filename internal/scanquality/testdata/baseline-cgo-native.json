@@ -1,7 +1,7 @@
 {
   "corpus_version": "1.3.0",
-  "matrix_version": "1.22.0",
-  "ruleset_version": "1.16.0",
+  "matrix_version": "1.23.0",
+  "ruleset_version": "1.17.0",
   "parser_build_mode": "cgo-native",
   "profiles": [
     {
@@ -538,7 +538,7 @@
         {
           "rule_id": "rsa",
           "line": 3,
-          "detector": "go-ast-v3"
+          "detector": "go-ast-v4"
         }
       ],
       "parameter_mismatches": []
@@ -604,7 +604,7 @@
         {
           "rule_id": "aes-block",
           "line": 3,
-          "detector": "go-ast-v3"
+          "detector": "go-ast-v4"
         }
       ],
       "parameter_mismatches": []
@@ -630,7 +630,7 @@
         {
           "rule_id": "ecc",
           "line": 3,
-          "detector": "go-ast-v3"
+          "detector": "go-ast-v4"
         }
       ],
       "parameter_mismatches": []
@@ -1044,7 +1044,7 @@
         {
           "rule_id": "md5",
           "line": 3,
-          "detector": "go-ast-v3"
+          "detector": "go-ast-v4"
         }
       ],
       "parameter_mismatches": []
@@ -1070,17 +1070,17 @@
         {
           "rule_id": "md5",
           "line": 16,
-          "detector": "go-ast-v3"
+          "detector": "go-ast-v4"
         },
         {
           "rule_id": "md5",
           "line": 25,
-          "detector": "go-ast-v3"
+          "detector": "go-ast-v4"
         },
         {
           "rule_id": "md5",
           "line": 36,
-          "detector": "go-ast-v3"
+          "detector": "go-ast-v4"
         }
       ],
       "parameter_mismatches": []
@@ -1106,17 +1106,17 @@
         {
           "rule_id": "sha1",
           "line": 16,
-          "detector": "go-ast-v3"
+          "detector": "go-ast-v4"
         },
         {
           "rule_id": "sha1",
           "line": 25,
-          "detector": "go-ast-v3"
+          "detector": "go-ast-v4"
         },
         {
           "rule_id": "sha1",
           "line": 36,
-          "detector": "go-ast-v3"
+          "detector": "go-ast-v4"
         }
       ],
       "parameter_mismatches": []

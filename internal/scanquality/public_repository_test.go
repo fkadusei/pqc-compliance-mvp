@@ -56,7 +56,7 @@ func TestPinnedWholeGoogleUUIDRepository(t *testing.T) {
 		t.Fatalf("whole-repository coverage checkpoint changed: discovered=%d scanned=%d skipped=%d ignored=%d unsupported=%d manifests=%d/%d errors=%d status=%s", r.Coverage.FilesDiscovered, r.Coverage.FilesScanned, r.Coverage.FilesSkipped, r.Coverage.FilesIgnored, r.Coverage.FilesUnsupported, r.Coverage.ManifestsDiscovered, r.Coverage.ManifestsAnalyzed, len(r.Errors), r.Status)
 	}
 	for _, finding := range r.Findings {
-		if finding.Detector != "go-ast-v3" || finding.Location.File != "hash.go" || strings.Contains(finding.Evidence, "PRIVATE KEY") {
+		if finding.Detector != "go-ast-v4" || finding.Location.File != "hash.go" || strings.Contains(finding.Evidence, "PRIVATE KEY") {
 			t.Fatal("unexpected evidence source or private-material marker in public scan")
 		}
 	}

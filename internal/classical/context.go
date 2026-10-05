@@ -15,6 +15,16 @@ type operationContext struct {
 }
 
 func inferOperation(finding model.Finding) operationContext {
+	if finding.RuleID == "go-rsa-signature" {
+		p := goRSASignatureContext(finding)
+		if !p.Valid || p.Role == "unresolved" {
+			return operationContext{model.OperationUnknown, "LOW"}
+		}
+		if p.Role == "verification" {
+			return operationContext{model.OperationVerification, "HIGH"}
+		}
+		return operationContext{model.OperationSigning, "HIGH"}
+	}
 	if (finding.Detector == "csharp-tree-sitter-v9" || finding.Detector == "csharp-lexical-v9") && (finding.RuleID == "hmac" || finding.RuleID == "csharp-crypto-rng") {
 		if finding.Use == "conditional-source-observation" {
 			return operationContext{model.OperationUnknown, "LOW"}

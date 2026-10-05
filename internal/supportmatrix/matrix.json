@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
-  "matrix_version": "1.22.0",
-  "ruleset_version": "1.16.0",
+  "matrix_version": "1.23.0",
+  "ruleset_version": "1.17.0",
   "scope": "Repository detection capabilities; not installed-build attestation or production ecosystem qualification.",
   "quality_status": "unmeasured",
   "global_limitations": [
@@ -98,12 +98,14 @@
       ],
       "parameters": [
         "RSA GenerateKey literal bit count",
-        "recognized algorithm/curve and operation arguments"
+        "recognized algorithm/curve and operation arguments",
+        "direct RSA signature role, declared PKCS1v1.5/PSS and closed hash selector; no actual key/digest-input proof"
       ],
       "limitations": [
         "Import basename/alias normalization is syntactic, not package type-checking.",
         "No go build-tag selection or interprocedural resolution.",
-        "AES block and GCM construction are separate GRAY observations; no block-to-mode dataflow linkage or safe-use claim is inferred."
+        "AES block and GCM construction are separate GRAY observations; no block-to-mode dataflow linkage or safe-use claim is inferred.",
+        "RSA signature arguments and enclosing wrapper bodies remain opaque. SignPSS options can override its declared hash; unknown options lower digest certainty. VerifyPSS ignores opts.Hash. Dot/function-value aliases, receiver crypto.Signer methods, key strength, actual digest input, salt/entropy and runtime/FIPS approval remain unproven."
       ],
       "id": "go-stdlib",
       "language": "Go",
@@ -113,22 +115,28 @@
       "library": "Go standard crypto packages",
       "api_families": [
         "rsa.GenerateKey",
+        "rsa.SignPKCS1v15/VerifyPKCS1v15/SignPSS/VerifyPSS",
         "ecdsa.GenerateKey",
         "ecdh.P256",
         "aes.NewCipher",
         "hmac.New",
         "crypto/rand versus math/rand"
       ],
-      "parser": "go-ast-v3: standard Go parser, cgo independent; RSA/DSA/AES/GCM direct calls require exact imports and unshadowed receivers",
+      "parser": "go-ast-v4: cgo-independent standard parser; per-call opaque RSA signatures and exact-import unshadowed primitive admission",
       "fallback": "pattern-fallback on invalid or unavailable source",
       "source_files": [
         "internal/detector/go_ast.go",
+        "internal/detector/go_rsa.go",
         "internal/cryptodb/rules.json"
       ],
       "test_evidence": [
         {
           "path": "internal/detector/go_ast_test.go",
           "symbol": "TestGoASTAnalyzerAliasAndComments"
+        },
+        {
+          "path": "internal/detector/go_rsa_test.go",
+          "symbol": "TestGoRSASignatureOwnershipAndPrivacy"
         }
       ]
     },

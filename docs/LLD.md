@@ -562,6 +562,14 @@ Agent-capable operations use the same strict schema, idempotency, expected-versi
 
 ## Testing strategy
 
+ADR 0250 / C9A adds `go_rsa.go` to Go AST v4, masks signature/enclosing argument
+spans and skips private argument subtree printing. `go-rsa-signature` has exact
+collector admission, closed method/role/hash profile and ordinal identity outside
+line de-duplication. SignPSS options may override the source hash; unknown options
+close digest certainty and VerifyPSS ignores that field. Existing parameter schema
+carries declared padding/digest only; strict pruned metadata cannot invent key
+size/strength or runtime proof. 1,024-call overflow fails coverage with safe records.
+
 ADR 0249 / C8C4C adds `csharp_receiver.go`, 128-field bounded declaration/state
 admission and selected nullable call syntax. `AnalysisBudget` is an optional
 internal collector contract; unfinished bounded C# analysis fails coverage with

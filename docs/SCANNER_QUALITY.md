@@ -1,5 +1,16 @@
 # Scanner quality measurements
 
+## Go RSA signature checkpoint: PQC-052C9A
+
+The pinned JWT-Go source selection now has six findings rather than two: four
+previously missing RSA signature sites at rsa.go:65/88 and rsa_pss.go:103/127,
+plus the two prior observations. Both modes match these source sites with unknown
+dynamic hash/options/key details; counts are not independent accuracy. The eleven-
+case synthetic fixture expects classical four RED/two YELLOW/five GRAY, zero key
+strength and per-call/pruned-role conservation. Frozen snapshots and desired
+source answers remain unchanged; version metadata advances only. Wider Go receiver/
+alias/dataflow/runtime qualification remains open. [ADR 0250](adr/0250-go-rsa-signature-source-evidence.md).
+
 ## Receiver checkpoint: PQC-052C8C4C
 
 Six desired nullable/local/conditional/forgiving/bare-field/qualified-field source

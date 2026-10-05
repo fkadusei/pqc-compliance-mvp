@@ -25,7 +25,7 @@ func TestGoSameLineAttributionThroughEngine(t *testing.T) {
 		t.Fatalf("unexpected Go attribution result: error=%v collection-errors=%d findings=%d", err, len(r.Errors), len(r.Findings))
 	}
 	f := r.Findings[0]
-	if f.RuleID != "rsa" || f.Detector != "go-ast-v3" || f.Parameters == nil || f.Parameters.KeySizeBits != 3072 || strings.Contains(f.Evidence, "1024") || r.Status != model.Red {
+	if f.RuleID != "rsa" || f.Detector != "go-ast-v4" || f.Parameters == nil || f.Parameters.KeySizeBits != 3072 || strings.Contains(f.Evidence, "1024") || r.Status != model.Red {
 		t.Fatal("unrelated same-line call affected trusted RSA evidence")
 	}
 }

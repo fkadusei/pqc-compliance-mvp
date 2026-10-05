@@ -1,5 +1,50 @@
 # Validation Record
 
+## PQC-052C9A Go RSA signatures — 2026-10-04
+
+Change class: bounded direct AST API admission plus new closed rule/profile,
+operation-aware policy and compatible existing parameter/report consumers.
+Go AST v4/rules 1.17.0/matrix 1.23.0/classical 1.15.0; source 0.100.0/report 1.5.0,
+schema/database/dependencies and network/execution/tenant authority unchanged.
+
+Four authored direct signature sites first failed before implementation and now
+pass. The pinned JWT-Go selection retains its two prior findings and adds four
+exact RSA locations (rsa.go:65/88, rsa_pss.go:103/127) in both modes. Receiver hash,
+options and actual key details remain unknown. Other campaign observations remain,
+including ASP.NET's explicit semantic-method limit. No frozen source or desired
+oracle was rewritten; baseline changes are collector/version metadata only.
+
+Tests cover exact import aliases and duplicate/third-party/dot/function-value/
+shadow/inert denial, key/data/signature/enclosing-wrapper opacity, independent
+same-line IDs, unsupported arity, closed hash selector vocabulary, SignPSS Hash
+override and VerifyPSS ignored-Hash semantics. Unknown options lower digest
+certainty; invalid raw PSS cannot become legacy approval. Strict pruned metadata
+rejects wrong collectors/roles or invented numeric/operation properties.
+
+The eleven-case fixture has classical four RED/two YELLOW/five GRAY, overall/PQC/
+standards RED and zero actual key size/strength. Padding/digest/role/verdict survive
+pruning. A 1,025-call file retains 1,024 bounded records with failed coverage,
+not complete/green inspection. Closed signature fuzz: 126,844 executions/10 seconds;
+private-key exclusion fuzz: 79,234 executions/10 seconds. No real keys/credentials
+or target execution are used.
+
+Native/non-cgo quality and both-mode eight-project campaign, focused detector/
+quality/rules/classical/dashboard race, affected engine/report/CLI/policy/evidence/
+SQLite/worker/result tests, affected vet, build, capabilities and Windows AMD64/
+ARM64 compile-only checks passed locally. Worker listeners use approved temporary
+loopback. Governance/crypto-agility and whitespace passed before publishing.
+Cross-builds do not qualify native/runtime behavior.
+
+Ignored/local JSON/HTML demonstration: `pqcscan-output/go-rsa-c9a-20261004`.
+Unrelated local browser/IdP/database migration/cloud/Kubernetes gates are omitted
+because their contracts/templates/runtime are unchanged; required remote broad CI
+remains a separate publishing/merge gate. Full Go/receiver/alias/dataflow/key/build/
+runtime and independent ecosystem qualification remain open. Next C9B addresses
+the Java generic KDF/hash factory and SHA alias campaign gaps.
+Best-effort outgoing review covered 42 files with no credential/private-key
+markers found; CHAT and generated reports remain excluded. This is not proof of
+complete secret detection.
+
 ## PQC-052C8C4C receiver context — 2026-10-04
 
 Change class: bounded collector/receiver interpretation, optional internal semantic
