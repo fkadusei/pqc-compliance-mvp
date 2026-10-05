@@ -1,5 +1,46 @@
 # Validation Record
 
+## PQC-052C9B Java JCA KDF/hash factory evidence — 2026-10-05
+
+Change class: bounded source detector additions, new closed CryptoDB rules,
+operation-aware classical interpretation, minimized metadata/report handling and
+support-matrix/compatibility versioning. Java detector v5 is scoped to the two new
+rules; existing Java findings remain v4. CryptoDB 1.18.0, support matrix 1.24.0,
+classical profile 1.16.0; source 0.100.0/report schema 1.5.0, database schemas,
+dependencies, tenant authority, execution and network behavior are unchanged.
+
+Passed: `make test-scanner-quality` in native and `CGO_ENABLED=0` modes;
+`make test-scanner-campaign` in both modes, including four acquisition-script unit
+tests and the eight pinned public-source selections; focused detector/CryptoDB/
+classical/repository/scanquality/supportmatrix tests; race-enabled tests for those
+packages; focused non-cgo detector/CryptoDB/classical/repository/supportmatrix
+tests; `make test-governance`; affected-package `go vet`; `make build`;
+`make test-platform-builds` for Windows AMD64/ARM64 compile-only gates (`-exec=true`);
+`git diff --check`; a bounded Java factory fuzz run (14,634 executions), a
+bounded C-style analyzer fuzz run (2,075 executions), and a five-second
+private-key-body exclusion fuzz run (21,020 executions). Support-matrix generated
+Markdown matches the embedded source catalog.
+
+The independently authored 18-call synthetic fixture yields eight classical RED,
+one YELLOW and nine GRAY observations. A direct CLI scan produces 18 findings, overall
+assessment RED, quantum readiness GRAY, classical posture RED, and standards
+compliance RED. No finding becomes GREEN. The pinned Spring Security Java
+selection rises from one to six findings in both parser modes: five new exact
+factory sites plus its conserved v4 RSA finding; there are zero failed files or
+collection errors. These are sample-level source results, not Java precision/
+recall, installed-provider behavior, runtime hashing/KDF evidence, or production
+qualification. The C# campaign selection still records its pre-existing one
+semantic-method collection failure, outside this Java change.
+
+Manual synthetic output: [report.html](../pqcscan-output/java-c9b-demo-20261005-v6/report.html).
+Pinned public-source campaign output is also retained locally under the ignored
+`pqcscan-output/java-c9b-campaign-native-20261005/` directory; neither report is
+part of this change or intended for publication. Browser, PostgreSQL, Docker,
+cloud, and live Java-provider tests were omitted because no corresponding contract
+or authority changed. Native Windows/macOS/Linux Tree-sitter runtime behavior,
+customer repositories, Java build variants/reflection/provider configuration and
+independent ecosystem qualification remain open.
+
 ## PQC-052C9A Go RSA signatures — 2026-10-04
 
 Change class: bounded direct AST API admission plus new closed rule/profile,
@@ -39,8 +80,8 @@ Ignored/local JSON/HTML demonstration: `pqcscan-output/go-rsa-c9a-20261004`.
 Unrelated local browser/IdP/database migration/cloud/Kubernetes gates are omitted
 because their contracts/templates/runtime are unchanged; required remote broad CI
 remains a separate publishing/merge gate. Full Go/receiver/alias/dataflow/key/build/
-runtime and independent ecosystem qualification remain open. Next C9B addresses
-the Java generic KDF/hash factory and SHA alias campaign gaps.
+runtime and independent ecosystem qualification remain open. At this historical
+C9A checkpoint C9B was next; ADR 0251 now records that completed Java slice.
 Best-effort outgoing review covered 42 files with no credential/private-key
 markers found; CHAT and generated reports remain excluded. This is not proof of
 complete secret detection.
@@ -83,7 +124,8 @@ Manual JSON/HTML is ignored/local under `pqcscan-output/dotnet-c8c4c-20261004`.
 No live cloud/IdP/Kubernetes/database migration or production qualification is
 required or claimed. Unrelated local frontend/browser suites are omitted because
 their templates/DTOs/runtime are unchanged; required remote broad CI remains a
-separate publishing/merge gate. Next C9A returns to measured Go RSA operation gaps.
+separate publishing/merge gate. At this historical C8C4C checkpoint C9A was next;
+C9A and C9B are now complete and C9C is next.
 The 47-file best-effort outgoing-content/path review found no credential/private-
 key markers; CHAT and local reports remain excluded. This is not proof of complete
 secret detection.

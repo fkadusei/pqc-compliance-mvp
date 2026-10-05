@@ -1,5 +1,16 @@
 # PQCScan administrator guide
 
+**Java generic hash/KDF factories (C9B):** new scans can identify selected
+`MessageDigest.getInstance` and `SecretKeyFactory.getInstance` requests. SHA/SHA1
+aliases are recognized as the common SHA-1 selector, while dynamic/custom selectors
+remain unknown. MD5/SHA-1, ARCFOUR/RC4 and obsolete DES/TDEA/legacy-PBE selections
+retain a classical failure; PBKDF2/HMAC-SHA1 is YELLOW for legacy review, and
+PBE/PBKDF2 PRFs are not double-counted as standalone hashes. Factory
+presence does not prove use, provider, salt, iteration count, generated key or
+strength. Existing reports are unchanged and rescans may change findings. See the
+[source boundaries and measured sample](../SCANNER_QUALITY.md) and [support
+matrix](../SCANNER_SUPPORT_MATRIX.md).
+
 **Go RSA signatures (C9A):** rescans may add separate signing/verification
 findings without source changes. Hash/padding are declared source parameters;
 actual key size/strength, digest correctness and runtime success remain unknown.

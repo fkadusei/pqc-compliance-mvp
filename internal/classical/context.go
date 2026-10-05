@@ -55,7 +55,7 @@ func inferOperation(finding model.Finding) operationContext {
 			return operationContext{model.OperationMessageAuthentication, "HIGH"}
 		}
 		return operationContext{model.OperationHashing, "HIGH"}
-	case "java-mac-factory", "java-key-generator-factory", "csharp-unresolved-hmac-call", "csharp-hash-factory":
+	case "java-hash-factory", "java-secret-key-factory", "java-mac-factory", "java-key-generator-factory", "csharp-unresolved-hmac-call", "csharp-hash-factory":
 		return operationContext{model.OperationUnknown, "LOW"}
 	case "csharp-crypto-rng":
 		if finding.Use == "factory-observation" || finding.Use == "unresolved-operation-observation" {

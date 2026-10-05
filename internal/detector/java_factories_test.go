@@ -91,6 +91,108 @@ func TestJavaFactoryBoundsFailInspection(t *testing.T) {
 	}
 }
 
+func TestJavaJCAFactorySelectorsAreBoundedAndVersionedByRule(t *testing.T) {
+	source := []byte(`import java.security.MessageDigest;
+import javax.crypto.SecretKeyFactory;
+class S {
+	static final String MODERN = "SHA-256";
+	private static String legacy() { return "SHA"; }
+	void f(String privateSelector, Object provider) throws Exception {
+	    MessageDigest.getInstance("SHA");
+    MessageDigest.getInstance("SHA1");
+    MessageDigest.getInstance(MODERN);
+    MessageDigest.getInstance("MD5", provider);
+    MessageDigest.getInstance(privateSelector);
+    MessageDigest.getInstance(legacy());
+    SecretKeyFactory.getInstance("PBKDF2WithHmacSHA1");
+    SecretKeyFactory.getInstance("DES");
+    SecretKeyFactory.getInstance(privateSelector, provider);
+    MessageDigest.getInstance("PQC_JAVA_FACTORY_SECRET_CANARY");
+  }
+}`)
+	lexical, ok := newCStyleAnalyzer(".java", source)
+	if !ok {
+		t.Fatal("lexical analyzer unavailable")
+	}
+	for name, analyzer := range map[string]Analyzer{
+		"selected": ForSource("S.java", source),
+		"lexical":  withJavaFactories(lexical, source),
+	} {
+		t.Run(name, func(t *testing.T) {
+			filter, ok := analyzer.(RuleFilter)
+			if !ok {
+				t.Fatal("Java analyzer lacks bounded rule facts")
+			}
+			versioned, ok := analyzer.(RuleDetector)
+			if !ok {
+				t.Fatal("Java analyzer lacks rule-specific collector identity")
+			}
+			want := map[int]struct{ rule, fact string }{
+				7:  {"java-hash-factory", "selector=SHA-1; provenance=bounded-java-jca-factory-v1"},
+				8:  {"java-hash-factory", "selector=SHA-1; provenance=bounded-java-jca-factory-v1"},
+				9:  {"java-hash-factory", "selector=SHA-256; provenance=bounded-java-jca-factory-v1"},
+				10: {"java-hash-factory", "selector=MD5; provenance=bounded-java-jca-factory-v1"},
+				11: {"java-hash-factory", "selector=unknown; provenance=bounded-java-jca-factory-v1"},
+				12: {"java-hash-factory", "selector=SHA-1; provenance=bounded-java-jca-factory-v1"},
+				13: {"java-secret-key-factory", "selector=PBKDF2WithHmacSHA1; provenance=bounded-java-jca-factory-v1"},
+				14: {"java-secret-key-factory", "selector=DES; provenance=bounded-java-jca-factory-v1"},
+				15: {"java-secret-key-factory", "selector=unknown; provenance=bounded-java-jca-factory-v1"},
+				16: {"java-hash-factory", "selector=unknown; provenance=bounded-java-jca-factory-v1"},
+			}
+			for line, expected := range want {
+				facts, restricted := filter.RuleFacts(line, expected.rule)
+				if !restricted || len(facts) != 1 || !strings.Contains(facts[0], expected.fact) {
+					t.Fatalf("line %d facts=%v restricted=%v", line, facts, restricted)
+				}
+				if got := versioned.DetectorForRule(line, expected.rule); !strings.HasSuffix(got, "-v5") {
+					t.Fatalf("new factory rule used old collector identity %q", got)
+				}
+				if got := versioned.DetectorForRule(line, "rsa"); !strings.HasSuffix(got, "-v4") {
+					t.Fatalf("unrelated Java rule changed collector identity %q", got)
+				}
+				if strings.Contains(facts[0], "privateSelector") || strings.Contains(facts[0], "provider") || strings.Contains(facts[0], "PQC_JAVA_FACTORY_SECRET_CANARY") || strings.Contains(facts[0], "SHA\"") {
+					t.Fatalf("raw selector/provider leaked: %v", facts)
+				}
+			}
+		})
+	}
+}
+
+func TestJavaJCAFactoryAdmissionRejectsLookalikesAndNames(t *testing.T) {
+	cases := []struct {
+		name, prefix, call string
+	}{
+		{"unimported-simple-name", "", "MessageDigest.getInstance(\"MD5\")"},
+		{"wildcard-import", "import java.security.*;", "MessageDigest.getInstance(\"MD5\")"},
+		{"wrong-import", "import example.crypto.MessageDigest;", "MessageDigest.getInstance(\"MD5\")"},
+		{"duplicate-import", "import java.security.MessageDigest; import example.crypto.MessageDigest;", "MessageDigest.getInstance(\"MD5\")"},
+		{"local-type", "import java.security.MessageDigest; class MessageDigest {}", "MessageDigest.getInstance(\"MD5\")"},
+		{"qualified-root-shadow", "class S { Object java; }", "java.security.MessageDigest.getInstance(\"MD5\")"},
+		{"wrong-qualified-path", "", "example.security.MessageDigest.getInstance(\"MD5\")"},
+		{"comment-only", "import java.security.MessageDigest;", "/* MessageDigest.getInstance(\"MD5\") */"},
+		{"string-only", "import java.security.MessageDigest;", "log(\"MessageDigest.getInstance('MD5')\")"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			source := tc.prefix + "\nclass S { void f() { " + tc.call + "; } }"
+			for mode, analyzer := range map[string]Analyzer{
+				"selected": ForSource("S.java", []byte(source)),
+				"lexical":  withJavaFactories(mustCStyleAnalyzer(t, ".java", source), []byte(source)),
+			} {
+				filter, ok := analyzer.(RuleFilter)
+				if !ok {
+					t.Fatalf("%s analyzer lacks rule filter", mode)
+				}
+				for _, rule := range []string{"java-hash-factory", "java-secret-key-factory"} {
+					if filter.AllowsRule(2, rule) {
+						t.Fatalf("%s admitted %s for %s", mode, rule, tc.name)
+					}
+				}
+			}
+		})
+	}
+}
+
 func FuzzJavaFactoryFactsAreMinimal(f *testing.F) {
 	f.Add([]byte("import javax.crypto.Mac;\nclass S { Object f() { return Mac.getInstance(secret); } }"))
 	f.Add([]byte("class S { Object f() { return javax.crypto.KeyGenerator.getInstance(secret); } }"))

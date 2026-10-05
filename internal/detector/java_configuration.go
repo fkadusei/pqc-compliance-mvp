@@ -3,6 +3,8 @@ package detector
 import (
 	"strconv"
 	"strings"
+
+	"github.com/example/pqcscan/internal/cryptodb"
 )
 
 // This is a bounded data-only expression reader, not a Java compiler. Strings
@@ -37,6 +39,9 @@ type javaConfiguration struct {
 }
 
 func javaPublicSelector(value string) bool {
+	if cryptodb.JavaJCASelector("MessageDigest", value) != "" || cryptodb.JavaJCASelector("SecretKeyFactory", value) != "" {
+		return true
+	}
 	switch value {
 	case "HmacMD5", "HmacSHA1", "HmacSHA256", "HmacSHA384", "HmacSHA512", "AES", "DES", "DESede", "ChaCha20":
 		return true
@@ -486,6 +491,47 @@ func (c *javaConfiguration) factoryArguments(start, end int) (string, int, bool)
 	bits := c.requestedBits(idx, close)
 	traced := algorithm != "" && (close != open+2 || c.tokens[open+1].kind != 's') || bits > 0
 	return algorithm, bits, traced
+}
+
+// Provider overloads are opaque; only the first argument is a selector.
+func (c *javaConfiguration) jcaSelector(start, end int) string {
+	for idx, t := range c.tokens {
+		if t.start != start {
+			continue
+		}
+		open := idx
+		for open < len(c.tokens) && c.tokens[open].text != "(" {
+			open++
+		}
+		if open >= len(c.tokens) || c.tokens[open].pair < 0 {
+			return ""
+		}
+		close := c.tokens[open].pair
+		if c.tokens[close].end != end || close <= open+1 {
+			return ""
+		}
+		firstEnd, arguments := close, 1
+		for i := open + 1; i < close; i++ {
+			if c.tokens[i].pair > i {
+				i = c.tokens[i].pair
+				continue
+			}
+			if c.tokens[i].text == "," {
+				if firstEnd == close {
+					firstEnd = i
+				}
+				arguments++
+				if i == open+1 || i+1 == close || c.tokens[i+1].text == "," {
+					return ""
+				}
+			}
+		}
+		if arguments > 2 {
+			return ""
+		}
+		return c.resolve(open+1, firstEnd, t.scope, idx, 0, "", "")
+	}
+	return ""
 }
 
 func (c *javaConfiguration) requestedBits(factory, close int) int {

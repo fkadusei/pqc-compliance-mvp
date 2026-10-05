@@ -31,6 +31,12 @@ type RuleFilter interface {
 	RuleFacts(line int, ruleID string) ([]string, bool)
 }
 
+// RuleDetector lets a semantic analyzer version only a rule interpretation it
+// changed, preserving collector identities for unrelated observations.
+type RuleDetector interface {
+	DetectorForRule(line int, ruleID string) string
+}
+
 // ConstructionFilter keeps per-call construction separate from operations even
 // when both share the same line and primitive rule.
 type ConstructionFilter interface {

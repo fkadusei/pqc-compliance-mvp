@@ -110,6 +110,15 @@ func TestSyntheticCorpusBaselineAndRepeatability(t *testing.T) {
 	}
 	if baseline.CorpusVersion != first.CorpusVersion || baseline.MatrixVersion != first.MatrixVersion || baseline.RulesetVersion != first.RulesetVersion || baseline.Mode != first.Mode ||
 		!reflect.DeepEqual(first.Cases, baseline.Cases) || !reflect.DeepEqual(first.Profiles, baseline.Profiles) {
+		t.Logf("versions: corpus %s/%s matrix %s/%s rules %s/%s mode %s/%s", baseline.CorpusVersion, first.CorpusVersion, baseline.MatrixVersion, first.MatrixVersion, baseline.RulesetVersion, first.RulesetVersion, baseline.Mode, first.Mode)
+		for i := range first.Cases {
+			if i >= len(baseline.Cases) || !reflect.DeepEqual(first.Cases[i], baseline.Cases[i]) {
+				t.Logf("case mismatch at %d, observed=%#v baseline=%#v", i, first.Cases[i], baseline.Cases[i])
+			}
+		}
+		if !reflect.DeepEqual(first.Profiles, baseline.Profiles) {
+			t.Logf("profile metrics changed")
+		}
 		t.Fatal("measurement changed: inspect expected oracle, scanner differences and baseline; never regenerate expected findings from scanner output")
 	}
 	for _, r := range first.Cases {

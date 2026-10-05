@@ -1,14 +1,20 @@
 # Roadmap
 
-**Latest: PQC-052C9A.** Four standard Go RSA signature functions are inventoried
+**Latest: PQC-052C9B.** Java generic `MessageDigest` and
+`SecretKeyFactory` requests now preserve weak SHA/MD5/DES/TDEA decisions and
+bounded SHA aliases without claiming successful hashing, derivation, provider
+behavior, or key strength. Five missing Spring Security sites are now represented
+in native and non-cgo modes; full Java qualification remains open. Next C9C:
+third-party JWT ownership and operations. [ADR 0251](docs/adr/0251-java-kdf-hash-factory-evidence.md).
+
+**Previous: PQC-052C9A.** Four standard Go RSA signature functions are inventoried
 with opaque arguments, independent identity, operation-aware policy and pruning
 conservation. JWT-Go has four newly represented source sites; full Go qualification
-remains open. Next C9B: measured Java generic KDF/hash factories and SHA aliases.
-[ADR 0250](docs/adr/0250-go-rsa-signature-source-evidence.md).
+remains open. [ADR 0250](docs/adr/0250-go-rsa-signature-source-evidence.md).
 
 **Previous: PQC-052C8C4C.** Bounded nullable/private-readonly source receivers,
 conditional uncertainty and semantic-budget coverage closure are built/local.
-Next C9A returns to the measured Go RSA signing/verification gaps. Wider .NET
+Wider .NET
 properties/DI/cross-file/build/overload/qualification work remains parent C8C4.
 [ADR 0249](docs/adr/0249-bounded-csharp-receiver-context.md).
 

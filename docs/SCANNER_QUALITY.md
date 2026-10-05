@@ -1,5 +1,28 @@
 # Scanner quality measurements
 
+## Java generic KDF/hash factory checkpoint: PQC-052C9B
+
+The separate 18-call synthetic Java fixture expects eight classical RED, one
+YELLOW and nine GRAY findings in native and non-cgo modes. MD5/SHA-1, ARCFOUR/RC4,
+DES/TDEA and legacy PBE selections keep their classical failure; PBKDF2/HMAC-SHA1
+is YELLOW for legacy/policy review; SHA-2 and AES factories, other modern PBE/PBKDF2,
+and unsupported/dynamic selectors remain review/GRAY. No factory proves hashing, KDF
+execution, provider implementation, salt/iterations, output size or key strength.
+Unknown selector literals never enter facts/reports. The report-level assessment
+is RED where a weak selection is present, while quantum readiness remains GRAY;
+neither dimension becomes GREEN.
+
+The pinned Spring Security selection rises from one to six findings in both modes,
+without failed files or collection errors. Five added locations are
+CipherUtils.java:59, Digester.java:66, LdapShaPasswordEncoder.java:113, and
+Pbkdf2PasswordEncoder.java:174/228. `MessageDigest("SHA")` is recognized as the
+common SHA-1 selector; dynamic factory parameters remain unresolved. These are
+sample/source observations, not runtime evidence, full Java accuracy or ecosystem
+qualification. Java v5 labels only the new hash/KDF rules; existing Java rules
+remain v4. CryptoDB 1.18.0, matrix 1.24.0 and classical profile 1.16.0; schemas,
+source version, dependencies and old reports are unchanged. See
+[ADR 0251](adr/0251-java-kdf-hash-factory-evidence.md).
+
 ## Go RSA signature checkpoint: PQC-052C9A
 
 The pinned JWT-Go source selection now has six findings rather than two: four

@@ -562,6 +562,21 @@ Agent-capable operations use the same strict schema, idempotency, expected-versi
 
 ## Testing strategy
 
+ADR 0251 adds `cryptodb/java_jca.go` closed `MessageDigest`/`SecretKeyFactory`
+selectors and `classical/java_jca.go` metadata validation. `java_factories.go`
+admits exact Java JCA/JCE imports or exact qualified names, then emits only a fixed
+factory type, canonical allowlisted selector or `unknown`, and fixed provenance;
+provider arguments, unsupported literals, dynamic identifiers, passwords, key
+specifications and output are excluded. SHA/SHA1 aliases map to common SHA-1.
+PBKDF2/PBE PRF digest is metadata on a KDF/PBE factory, not a second standalone
+hash call. MD5/SHA-1 digest factories, ARCFOUR/RC4 and obsolete DES/TDEA choices
+are classical RED/DISALLOWED; PBKDF2/HMAC-SHA1 is YELLOW for legacy review; other
+factory requests remain GRAY. No operation, runtime/provider success or strength
+is inferred. `RuleDetector` versions these two additions as Java v5 while existing
+Java findings remain v4. Rules 1.18.0, matrix 1.24.0 and classical 1.16.0 identify
+the new interpretation; report/source/database schemas remain unchanged. Bounds
+and import/type conflict closure are shared with existing Java factory analysis.
+
 ADR 0250 / C9A adds `go_rsa.go` to Go AST v4, masks signature/enclosing argument
 spans and skips private argument subtree printing. `go-rsa-signature` has exact
 collector admission, closed method/role/hash profile and ordinal identity outside

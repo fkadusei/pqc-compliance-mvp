@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
-  "matrix_version": "1.23.0",
-  "ruleset_version": "1.17.0",
+  "matrix_version": "1.24.0",
+  "ruleset_version": "1.18.0",
   "scope": "Repository detection capabilities; not installed-build attestation or production ecosystem qualification.",
   "quality_status": "unmeasured",
   "global_limitations": [
@@ -158,7 +158,10 @@
         "Exact JCA factories retain unresolved inventory or allowlisted configured selectors. Selected final String/int constants and pure private static zero/one-argument wrappers are read without execution; other expressions stay unknown.",
         "Same-method uniquely bound KeyGenerator receivers expose one unconditional init request before generation. Computed output lengths, mutation, alias/escape, conditional or duplicate init, shadows, ambiguous/ill-typed wrappers and generated-key strength stay unresolved. Minimum-key policy requirements do not treat these factory requests as actual key evidence.",
         "Factory admission is bounded to 2 MiB, 1024 call starts, 16 KiB per call and 256 delimiter depth. Unicode preprocessing and budget/syntax failure close file coverage. File-wide name conflicts are conservative, not compiler scope resolution; same-rule same-line sites are coalesced.",
-        "Bouncy Castle ecosystem coverage is not implied by JCA call recognition."
+        "MessageDigest/SecretKeyFactory getInstance calls are separate factory-observation rules; provider implementation, successful runtime use, actual hashing/derivation, key material, salt, iterations, and output strength remain unproven.",
+        "The bounded SHA and SHA1 aliases are interpreted as the common SHA-1 selector; provider-specific alias tables, custom providers, reflection, and dynamic selectors are not resolved. Unsupported selectors are emitted only as unknown, never copied from source.",
+        "PBKDF2/PBE PRF digests are metadata on the KDF/PBE factory, not standalone MessageDigest use. MD5/SHA-1 hashes, ARCFOUR/RC4, and obsolete DES/TDEA factories are classical RED; PBKDF2/HMAC-SHA1 is YELLOW for explicit legacy/policy review; other modern/unknown requests remain GRAY and never imply PQC readiness.",
+        "The new hash/secret-key factory rules use Java detector v5; unchanged Java call families retain v4 collector identity. Bouncy Castle ecosystem coverage is not implied by JCA call recognition."
       ],
       "id": "java-jca",
       "language": "Java",
@@ -172,23 +175,44 @@
         "Signature",
         "KeyAgreement",
         "MessageDigest",
+        "MessageDigest.getInstance (bounded selector or unresolved hash-factory request)",
         "Mac.getInstance (selected HMAC literals or neutral unresolved factory)",
         "KeyGenerator.getInstance (neutral unresolved symmetric-key factory)",
-        "SecretKeyFactory"
+        "SecretKeyFactory",
+        "SecretKeyFactory.getInstance (PBKDF2/PBE, AES/ARCFOUR/ChaCha20/DES/TDEA, or unresolved secret-key factory request)"
       ],
-      "parser": "java-tree-sitter-v4 with cgo; bounded shared configuration reader",
-      "fallback": "java-lexical-v4; unsafe syntax/budget fails file coverage",
+      "parser": "java-tree-sitter-v4 for existing rules; java-tree-sitter-v5 for bounded MessageDigest/SecretKeyFactory factory rules; cgo plus bounded shared configuration reader",
+      "fallback": "java-lexical-v4 for existing rules; java-lexical-v5 for bounded MessageDigest/SecretKeyFactory factory rules; unsafe syntax/budget fails file coverage",
       "source_files": [
         "internal/detector/cstyle_treesitter.go",
         "internal/detector/cstyle.go",
         "internal/detector/java_factories.go",
         "internal/detector/java_configuration.go",
+        "internal/cryptodb/java_jca.go",
+        "internal/classical/java_jca.go",
+        "internal/scanner/repository/repository.go",
         "internal/cryptodb/rules.json"
       ],
       "test_evidence": [
         {
           "path": "internal/detector/java_factories_test.go",
           "symbol": "TestJavaFactoryAdmissionAndMinimalFacts"
+        },
+        {
+          "path": "internal/detector/java_factories_test.go",
+          "symbol": "TestJavaJCAFactorySelectorsAreBoundedAndVersionedByRule"
+        },
+        {
+          "path": "internal/detector/java_factories_test.go",
+          "symbol": "TestJavaJCAFactoryAdmissionRejectsLookalikesAndNames"
+        },
+        {
+          "path": "internal/scanquality/java_jca_factory_test.go",
+          "symbol": "TestJavaJCAFactorySourceOracleAndMetadata"
+        },
+        {
+          "path": "internal/scanquality/java_jca_factory_test.go",
+          "symbol": "TestJavaJCAFactoryCampaignAnchors"
         },
         {
           "path": "internal/detector/java_configuration_test.go",
