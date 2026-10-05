@@ -1,5 +1,14 @@
 # Scanner quality measurements
 
+## Same-file using checkpoint: PQC-052C8C4B
+
+The four-call `testdata/repositories/dotnet-using` fixture expects classical two
+RED/two GRAY: global-alias SHA-256, RSA-1024 request, HMAC-MD5 factory and an
+unresolved sibling-scope hash candidate. Ownership and known weak verdicts survive
+safe metadata handling; no cross-file import is inferred. Existing nine Otp.NET
+sites and sixteen ASP.NET findings remain in both modes. Quality baseline changes
+are collector/version metadata only, not desired answers. [ADR 0248](adr/0248-bounded-csharp-using-scope.md).
+
 ## Declared framework checkpoint: PQC-052C8C4A
 
 The unchanged Otp.NET snapshot retains all nine source findings and now adds

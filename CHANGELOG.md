@@ -1,5 +1,11 @@
 # Changelog
 
+- PQC-052C8C4B / ADR 0248: scope-aware same-file C# global/global:: imports and
+  aliases, selected alias-backed HMAC construction, conditional/duplicate/shadow
+  closure and sibling-namespace isolation. Strict v7/v8 pruned factory selectors
+  preserve MD5 failure without operation/key proof. C# v8/rules 1.15.0/matrix
+  1.21.0/classical 1.13.0; schema/database/source/dependencies unchanged.
+
 - PQC-052C8C4A / ADR 0247: add versioned declaration-only .NET framework CBOM
   context with bounded XML, closed tokens and unresolved markers. No algorithms,
   build execution, effective-build inference or policy change. Report labels and

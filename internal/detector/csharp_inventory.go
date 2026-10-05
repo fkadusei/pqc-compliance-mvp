@@ -100,7 +100,7 @@ func (a *csharpInventoryAnalyzer) projected(line int, raw string) (ordinary, has
 }
 func (a *csharpInventoryAnalyzer) Analyze(line int, raw string) Line {
 	l := a.base.Analyze(line, raw)
-	l.Detector = strings.TrimSuffix(l.Detector, "-v3") + "-v7"
+	l.Detector = strings.TrimSuffix(l.Detector, "-v3") + "-v8"
 	ordinary, hash, rng := a.projected(line, raw)
 	l.Facts = append(append(ordinary, hash...), rng...)
 	l.Facts = append(l.Facts, a.base.staticInventory[line]["csharp-pbkdf2"]...)

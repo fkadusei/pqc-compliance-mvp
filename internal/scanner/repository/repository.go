@@ -512,10 +512,10 @@ func (s Scanner) scanLines(ctx context.Context, root, path string, lines []strin
 			matchText += " " + strings.Join(analyzed.Facts, " ")
 		}
 		for _, rule := range s.DB.Rules {
-			if (rule.ID == "csharp-static-mac" || rule.ID == "csharp-static-hash") && (ext != ".cs" || analyzed.Detector != "csharp-tree-sitter-v7" && analyzed.Detector != "csharp-lexical-v7") {
+			if (rule.ID == "csharp-static-mac" || rule.ID == "csharp-static-hash") && (ext != ".cs" || analyzed.Detector != "csharp-tree-sitter-v8" && analyzed.Detector != "csharp-lexical-v8") {
 				continue
 			}
-			if ext == ".cs" && (analyzed.Detector == "csharp-tree-sitter-v7" || analyzed.Detector == "csharp-lexical-v7") {
+			if ext == ".cs" && (analyzed.Detector == "csharp-tree-sitter-v8" || analyzed.Detector == "csharp-lexical-v8") {
 				if filter, ok := analyzer.(detector.ConstructionFilter); ok {
 					for ordinal, fact := range filter.ConstructionFacts(line, rule.ID) {
 						cfg := cryptodb.CSharpConstructionParameters([]string{fact})
@@ -538,13 +538,13 @@ func (s Scanner) scanLines(ctx context.Context, root, path string, lines []strin
 					}
 				}
 			}
-			if rule.ID == "csharp-pbkdf2" && (ext != ".cs" || analyzed.Detector != "csharp-tree-sitter-v7" && analyzed.Detector != "csharp-lexical-v7") {
+			if rule.ID == "csharp-pbkdf2" && (ext != ".cs" || analyzed.Detector != "csharp-tree-sitter-v8" && analyzed.Detector != "csharp-lexical-v8") {
 				continue
 			}
-			if (rule.ID == "csharp-hash-factory" || rule.ID == "csharp-crypto-rng") && (ext != ".cs" || analyzed.Detector != "csharp-tree-sitter-v7" && analyzed.Detector != "csharp-lexical-v7") {
+			if (rule.ID == "csharp-hash-factory" || rule.ID == "csharp-crypto-rng") && (ext != ".cs" || analyzed.Detector != "csharp-tree-sitter-v8" && analyzed.Detector != "csharp-lexical-v8") {
 				continue
 			}
-			if rule.ID == "csharp-unresolved-hmac-call" && (ext != ".cs" || analyzed.Detector != "csharp-tree-sitter-v7" && analyzed.Detector != "csharp-lexical-v7") {
+			if rule.ID == "csharp-unresolved-hmac-call" && (ext != ".cs" || analyzed.Detector != "csharp-tree-sitter-v8" && analyzed.Detector != "csharp-lexical-v8") {
 				continue
 			}
 			if (rule.ID == "java-mac-factory" || rule.ID == "java-key-generator-factory") &&
@@ -572,7 +572,7 @@ func (s Scanner) scanLines(ctx context.Context, root, path string, lines []strin
 				continue
 			}
 			if rule.ID == "hmac" && (strings.Contains(ruleText, "parameter-provenance=bounded-csharp-hmac-receiver-v1") || strings.Contains(ruleText, "parameter-provenance=bounded-csharp-hmac-v1")) &&
-				(ext != ".cs" || analyzed.Detector != "csharp-tree-sitter-v7" && analyzed.Detector != "csharp-lexical-v7") {
+				(ext != ".cs" || analyzed.Detector != "csharp-tree-sitter-v8" && analyzed.Detector != "csharp-lexical-v8") {
 				continue // This normalized receiver call requires exact C8A admission.
 			}
 			rel, _ := filepath.Rel(root, path)

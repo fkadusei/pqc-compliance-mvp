@@ -1,5 +1,11 @@
 # Understanding the corrected assessment
 
+**Using context (C8C4B):** selected same-file global imports/aliases can establish
+bounded source type context, but an import inside another namespace cannot.
+Unresolved imports do not prove algorithm availability or safe use. A weak HMAC
+factory keeps its failure/review when raw evidence is removed; it remains
+construction, with unknown key/tag/strength. [Limits](adr/0248-bounded-csharp-using-scope.md).
+
 **Declared frameworks (C8C4A):** “Declared framework” in the inventory shows a
 project-file token, not an installed runtime or an algorithm. `declared:conditional`
 and unresolved expression/import/selection/multiple-property markers are limits,

@@ -320,6 +320,11 @@ The reusable engine is the shared collection/report core for CLI and authenticat
 
 ## Current validation boundary
 
+ADR 0248 / C8C4B: same-file bounded directives → scoped global/type-alias context
+→ existing closed primitive observations → deterministic failure/review → safe
+report/metadata consumers. No build/cross-file authority is inferred; strict pruned
+factory metadata preserves weak HMAC failure without key/runtime approval.
+
 ADR 0247 / C8C4A: read-only project XML → closed declared framework tokens and
 fixed unresolved markers → existing CBOM/JSON/HTML context. No build/restore/import
 execution, source binding, algorithm availability or posture authority. Effective

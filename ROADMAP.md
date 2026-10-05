@@ -1,6 +1,11 @@
 # Roadmap
 
-**Latest: PQC-052C8C4A.** Bounded .csproj framework declarations are inventory
+**Latest: PQC-052C8C4B.** Same-file using/global-alias scope and strict pruned
+HMAC factory metadata are built/local. Next C8C4C measures selected nullable/local
+and field receiver context; cross-file project binding, implicit imports, DI,
+overloads and independent qualification remain open. [ADR 0248](docs/adr/0248-bounded-csharp-using-scope.md).
+
+**Previous: PQC-052C8C4A.** Bounded .csproj framework declarations are inventory
 context only, not source-to-project binding or build/runtime approval. Parent
 C8C4 remains open. Next C8C4B tackles bounded global-using/type context without
 restoring or executing projects; wider fields/DI/cross-file/overloads and C9/B2G6

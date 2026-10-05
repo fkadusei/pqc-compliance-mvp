@@ -106,7 +106,7 @@ func inferOperation(finding model.Finding) operationContext {
 }
 
 func csharpConstructionObservation(f model.Finding) bool {
-	if f.Detector != "csharp-tree-sitter-v7" && f.Detector != "csharp-lexical-v7" && f.Detector != "csharp-tree-sitter-v6" && f.Detector != "csharp-lexical-v6" {
+	if f.Detector != "csharp-tree-sitter-v8" && f.Detector != "csharp-lexical-v8" && f.Detector != "csharp-tree-sitter-v7" && f.Detector != "csharp-lexical-v7" && f.Detector != "csharp-tree-sitter-v6" && f.Detector != "csharp-lexical-v6" {
 		return false
 	}
 	if f.Use != "factory-observation" && f.Use != "invalid-factory-observation" && f.Use != "unresolved-operation-observation" && f.Use != "key-generation-request" {
@@ -123,6 +123,9 @@ func findingText(finding model.Finding) string {
 		algorithm = "ECC"
 	}
 	parts := []string{finding.RuleID, algorithm, finding.Use, finding.Evidence}
+	if digest := csharpPrunedHMACFactoryDigest(finding); digest != "" {
+		parts = append(parts, digest)
+	}
 	if p, ok := csharpPrunedRSAOperation(finding); ok {
 		if p.KeySizeBits > 0 {
 			parts = append(parts, "key_size="+strconv.Itoa(p.KeySizeBits))

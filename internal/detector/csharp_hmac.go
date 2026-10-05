@@ -14,6 +14,7 @@ type csharpHMACAnalyzer struct {
 	rngOperations   map[int][]string
 	staticInventory map[int]map[string][]string
 	construction    map[int]map[string][]string
+	factories       map[int][]string
 }
 
 func csharpReceiverType(name string) bool {
@@ -63,7 +64,7 @@ func csharpHMACCallee(fact string) (string, string) {
 }
 
 func withCSharpHMAC(base Analyzer, source []byte) Analyzer {
-	a := &csharpHMACAnalyzer{base: base, operations: map[int][]string{}, rngOperations: map[int][]string{}, staticInventory: map[int]map[string][]string{}, construction: map[int]map[string][]string{}}
+	a := &csharpHMACAnalyzer{base: base, operations: map[int][]string{}, rngOperations: map[int][]string{}, staticInventory: map[int]map[string][]string{}, construction: map[int]map[string][]string{}, factories: map[int][]string{}}
 	if len(source) > 2*1024*1024 {
 		return a
 	}
@@ -81,9 +82,8 @@ func withCSharpHMAC(base Analyzer, source []byte) Analyzer {
 		return a
 	}
 	tokens := c.tokens
-	aliases := map[string]string{}
-	imported := regexp.MustCompile(`\busing\s+System\s*\.\s*Security\s*\.\s*Cryptography\s*;`).Match(masked)
-	keyDerivationImported := regexp.MustCompile(`\busing\s+Microsoft\s*\.\s*AspNetCore\s*\.\s*Cryptography\s*\.\s*KeyDerivation\s*;`).Match(masked)
+	usings := newCSharpUsingContext(c)
+	aliases := usings.aliases
 	conflicts := localCryptoTypes(".cs", masked)
 	for _, match := range localTypeDeclaration.FindAllSubmatch(masked, -1) {
 		if csharpInventoryType(string(match[1])) {
@@ -95,20 +95,11 @@ func withCSharpHMAC(base Analyzer, source []byte) Analyzer {
 	for _, match := range regexp.MustCompile(`\b(?:var|object|dynamic|[A-Za-z_][A-Za-z0-9_]*)\s*\??\s+(RSA|Aes|AesGcm|Rfc2898DeriveBytes|KeyDerivation|HashAlgorithmName|KeyDerivationPrf|Microsoft|System)\s*[=,;){]`).FindAllSubmatch(masked, -1) {
 		conflicts[string(match[1])] = true
 	}
-	for _, match := range regexp.MustCompile(`\busing\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*([^;]+);`).FindAllSubmatch(masked, -1) {
-		name, target := string(match[1]), spaceAroundDot.ReplaceAllString(strings.TrimSpace(string(match[2])), ".")
-		target = strings.TrimSpace(strings.TrimPrefix(target, "global::"))
-		parts := strings.Split(target, ".")
-		typ := parts[len(parts)-1]
-		if csharpInventoryType(typ) && target == csharpInventoryNamespace(typ)+typ {
-			if _, exists := aliases[name]; exists {
-				conflicts[name] = true
-			}
-			aliases[name] = typ
-			if (ownCryptoNamespace || ownKeyDerivationNamespace) && conflicts[aliases[name]] {
-				conflicts[name] = true
-			}
-		} else if csharpInventoryType(name) || name == "System" || name == "Microsoft" {
+	for name, conflict := range usings.conflicts {
+		conflicts[name] = conflicts[name] || conflict
+	}
+	for name, typ := range aliases {
+		if (ownCryptoNamespace || ownKeyDerivationNamespace) && conflicts[typ] {
 			conflicts[name] = true
 		}
 	}
@@ -142,11 +133,7 @@ func withCSharpHMAC(base Analyzer, source []byte) Analyzer {
 			}
 			return end == len(want) || tokens[end-len(want)-1].text != "."
 		}
-		ownImport := imported
-		if tokens[end].text == "KeyDerivation" || tokens[end].text == "KeyDerivationPrf" {
-			ownImport = keyDerivationImported
-		}
-		return !conflicts[tokens[end].text] && (ownImport || aliases[tokens[end].text] != "")
+		return !conflicts[tokens[end].text] && usings.owns(end, tokens[end].text)
 	}
 	for j := 0; j+1 < len(tokens); j++ {
 		if tokens[j+1].text != "(" || !ownedType(j) {
@@ -156,7 +143,7 @@ func withCSharpHMAC(base Analyzer, source []byte) Analyzer {
 		if aliases[typ] != "" {
 			typ = aliases[typ]
 		}
-		if typ != "AesGcm" && typ != "Rfc2898DeriveBytes" {
+		if typ != "AesGcm" && typ != "Rfc2898DeriveBytes" && !csharpHMACType(typ) {
 			continue
 		}
 		start := j
@@ -174,6 +161,14 @@ func withCSharpHMAC(base Analyzer, source []byte) Analyzer {
 			continue
 		}
 		line := 1 + bytes.Count(source[:tokens[start-1].start], []byte("\n"))
+		if csharpHMACType(typ) {
+			fact := typ + "(); factory-observation"
+			if typ == "HMACMD5" {
+				fact += "; parameter-provenance=bounded-csharp-hmac-v1"
+			}
+			a.factories[line] = appendUnique(a.factories[line], fact)
+			continue
+		}
 		if a.construction[line] == nil {
 			a.construction[line] = map[string][]string{}
 		}
@@ -472,6 +467,7 @@ func (a *csharpHMACAnalyzer) projected(line int, raw string) ([]string, []string
 		}
 		ordinary = appendUnique(ordinary, fact)
 	}
+	hmac = appendUnique(hmac, a.factories[line]...)
 	hmac = appendUnique(hmac, a.operations[line]...)
 	return ordinary, hmac, candidates
 }

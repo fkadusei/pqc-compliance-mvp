@@ -6,6 +6,12 @@ Accepted planning boundaries are recorded in [ADR 0206](adr/0206-scanner-first-e
 
 ## Execution priority
 
+C8C4B adds scoped same-file global/namespace imports and selected type aliases;
+conditional/ambiguous directives close, no imports cross unproven project files.
+Strict pruned HMAC factory metadata retains weak failure/review (ADR 0248). Next
+C8C4C measures selected nullable/local or field receiver context. DI/cross-file/
+implicit imports/compile membership/full overloads and qualification remain open.
+
 Current C8C4A adds declared `.csproj` framework tokens only, with conditional/
 expression/import/selection/multiple-property warnings and no algorithm or
 effective-build approval (ADR 0247). Next C8C4B addresses bounded global using/type

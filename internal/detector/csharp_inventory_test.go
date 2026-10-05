@@ -98,6 +98,9 @@ func FuzzCSharpInventoryClosedFacts(f *testing.F) {
 	f.Add([]byte(`using System.Security.Cryptography; class C { void F(){Rfc2898DeriveBytes.Pbkdf2(password,salt,999,HashAlgorithmName.SHA256,32);} }`))
 	f.Add([]byte(`using System.Security.Cryptography; class C { void F(){RSA.Create(1024);new AesGcm(key,8);new Rfc2898DeriveBytes(password,salt,999);} }`))
 	f.Add([]byte(`using System.Security.Cryptography; class C { void F(){HMACSHA3_256.HashData(key,data);SHA3_512.TryHashData(data,destination,out written);} }`))
+	f.Add([]byte(`global using H=global::System.Security.Cryptography.HMACMD5; namespace A; class C {void F(){new H(key);}}`))
+	f.Add([]byte(`namespace A {using System.Security.Cryptography;} namespace B {class C {void F(){SHA256.HashData(data);}}}`))
+	f.Add([]byte("#if UNRESOLVED\nusing System.Security.Cryptography;\n#endif\nclass C {void F(){SHA256.HashData(data);}}"))
 	f.Fuzz(func(t *testing.T, source []byte) {
 		if len(source) > 64*1024 {
 			t.Skip()

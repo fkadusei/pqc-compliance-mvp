@@ -562,6 +562,14 @@ Agent-capable operations use the same strict schema, idempotency, expected-versi
 
 ## Testing strategy
 
+ADR 0248 / C8C4B uses `csharp_using.go` over the existing bounded token/scope
+representation. Compilation, namespace and file-scoped directives have exact
+visibility; aliases canonicalize only after ownership admission. Conditional/
+duplicate/placement/budget ambiguity closes import authority. V8 collector gates
+and strict v7/v8 pruned HMAC factory selectors preserve interpretation; request
+guards retain v6/v7 compatibility. Tests cover scope isolation and metadata verdict
+conservation. Cross-file project membership and full symbol resolution are absent.
+
 ADR 0247 / C8C4A adds `manifest/dotnet_framework.go` before NuGet dependency
 decoding. Existing Component strings carry the exact versioned
 `dotnet-build-context-v1` type and closed `declared:` scopes, with empty Algorithms.

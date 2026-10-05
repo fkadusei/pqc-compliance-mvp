@@ -7,7 +7,7 @@ styling; see ASSESSMENT_AND_REPORTS.md and VALIDATION.md.
 
 **Provider mutation status:** B3D2/B3D3 workflow/UI are locally exercised. B4C1-C5 add production source separation, managed-local grant/custody, durable non-destructive provider-policy governance, exact production-class provider tests, bounded operator retention, distributed authenticated rate authority, deployment deadlines and three-engine browser evidence. B4D1 adds separated listeners; B4D2/D3 add scoped intent/session custody; D4A adds Vault Transit/KV material custody; D4B supervises readiness/reconciliation; D4C joins both planes through direct TLS with restricted PostgreSQL authority and locally exercises the full synthetic-provider flow. D4D adds separate plane-authenticated gateway transport plus the matched-image signing contract. Protected-tag publication and live qualification remain open. See [implementation review](PROVIDER_MUTATION_REVIEW.md).
 
-**As of:** 2026-10-03 (America/New_York)
+**As of:** 2026-10-04 (America/New_York)
 
 **Validation policy:** [Risk-based validation](TESTING_STRATEGY.md) scopes local checks to affected behavior and consumers. Change-aware GitHub CI remains planned; current remote checks are unchanged. Scanner-first priority remains; the immediate slice is recorded below.
 
@@ -25,8 +25,8 @@ styling; see ASSESSMENT_AND_REPORTS.md and VALIDATION.md.
 **Previous hash/RNG checkpoint:** `PQC-052C8B` / ADR 0243 represents all nine unchanged Otp.NET sites; incomplete scope keeps PQC GRAY and SHA-1 factory is classical/standards RED. Reserved ASP.NET added six RNG observations. This remains sample/local evidence, not full .NET qualification.
 **Previous direct-PBKDF2 checkpoint:** `PQC-052C8C1` / ADR 0244 added four ASP.NET sites with unknown wrapper/constant parameters (12→16 findings), preserving Otp.NET's nine sites and prior tuples. Password/salt/output data remained opaque; source-only/local, not ecosystem qualification.
 **Previous construction checkpoint:** `PQC-052C8C2` / ADR 0245 separated selected factories, generation requests and source operations, with policy/dashboard/report guards and zero inferred strength. Nine Otp.NET sites and sixteen ASP.NET findings remained represented; source/local, not runtime qualification.
-**Current development edge:** `PQC-052C8C4A` / ADR 0247 adds bounded `.csproj` framework declarations as `dotnet-build-context-v1` inventory with no algorithms. Closed tokens, conditional/import/expression/selection/multiple-property markers and atomic XML failure distinguish declared context from effective build/runtime. Otp.NET retains nine source sites and adds three context records; prior two source-file records remain. Source 0.100.0/report 1.5.0/C# v7/rules 1.14.0/classical 1.12.0 unchanged; matrix 1.20.0. Built/local, not full .NET qualification.
-**Immediate next slice:** `PQC-052C8C4B`: bounded C# global-using/type context, without build/restore or whole-program inference. Parent C8C4 remains open for effective build/source binding, fields/DI/cross-file, async/inherited/full overloads, explicit configuration DTOs and independent qualification. C9/B2G6 retain broader scanner gaps.
+**Current development edge:** `PQC-052C8C4B` / ADR 0248 adds bounded same-file global/global:: namespace and alias context with scope/conditional/duplicate/shadow closure. Sibling namespace imports cannot authorize shared owned inventory. Selected global-alias HMAC construction is retained key-free; strict v7/v8 pruned factory metadata preserves weak failure/review. Nine Otp.NET sites and sixteen ASP.NET findings remain. C# v8/rules 1.15.0/matrix 1.21.0/classical 1.13.0; source 0.100.0/report 1.5.0/schema/database/dependencies/authority unchanged. Built/local, not full .NET qualification.
+**Immediate next slice:** `PQC-052C8C4C`: measure and improve selected nullable/local or field receiver context with conservative binding/write closure. Parent C8C4 retains cross-file project membership/global propagation, implicit imports, DI, async/inherited/full overloads, configuration DTOs and independent qualification; C9/B2G6 retain wider scanner gaps.
 
 **Priority decision:** `PQC-043C2B4E` remains paused. See [support matrix](SCANNER_SUPPORT_MATRIX.md) for implemented patterns and [coverage plan](SCANNER_COVERAGE_PLAN.md) for planned languages/mainframes/assets. Production configuration/source loading, live provider operations and protected-tag web publication remain open. The matrix does not change runtime coverage/posture semantics or establish accuracy measurements.
 
@@ -253,7 +253,7 @@ The cryptographic context gap is also explicit: findings, policy decisions, owne
 
 ## Next three development slices
 
-1. `PQC-052C8C4B`: bounded global-using/type context; wider C8C4 build/source binding and independent qualification remain open.
+1. `PQC-052C8C4C`: selected nullable/local or field receiver context; broader C8C4 and independent qualification remain open.
 2. Development-dependency advisory review: pin safe `brace-expansion` and `undici` resolution only after compatibility/frontend/browser testing; production-only audit is currently clear.
 3. `PQC-052D2C4` later: authenticated npm comparison history/pagination if user demand warrants it; C3 intentionally exposes only latest accepted asset detail.
 

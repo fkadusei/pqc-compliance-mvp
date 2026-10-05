@@ -2,7 +2,7 @@
 
 Generated from `internal/supportmatrix/matrix.json`; do not edit this view independently.
 
-Schema: 1.0.0. Matrix: 1.20.0. CryptoDB: 1.14.0. Quality: **unmeasured**.
+Schema: 1.0.0. Matrix: 1.21.0. CryptoDB: 1.15.0. Quality: **unmeasured**.
 
 Repository detection capabilities; not installed-build attestation or production ecosystem qualification.
 
@@ -279,8 +279,8 @@ Existing test references (not accuracy measurements):
 - Status: **bounded-patterns**; quality: **unmeasured**
 - Extensions: .cs
 - Library/API release range: Not qualified against a library release range; syntactic patterns only.
-- Parser: csharp-tree-sitter-v7 with bounded static MAC/hash/SHA-3 and construction inventory
-- Fallback: csharp-lexical-v7 with shared bounded inventory; no whole-ecosystem equivalence
+- Parser: csharp-tree-sitter-v8 with bounded same-file using scope/global aliases and static MAC/hash/SHA-3/construction inventory
+- Fallback: csharp-lexical-v8 with shared bounded inventory; no whole-ecosystem equivalence
 - API families: RSA.Create/SignData/SignHash/VerifyData/Encrypt/Decrypt; ECDsa; ECDiffieHellman; AesGcm; Rfc2898DeriveBytes construction; bounded direct Rfc2898DeriveBytes.Pbkdf2 and Microsoft.AspNetCore KeyDerivation.Pbkdf2 source calls; HMAC/HMACMD5/SHA-1/SHA-2 construction/factory; selected same-method ComputeHash; static HashData/TryHashData; MD5/SHA1/SHA256/SHA384/SHA512/HashAlgorithm factories; RandomNumberGenerator Create/Fill/static GetBytes and selected local GetBytes/GetNonZeroBytes; no entropy/implementation proof
 - Operations: source-call candidate; runtime execution not established
 - Parameters: HashAlgorithmName and padding identifiers; reviewed literal key size/KDF/tag arguments; direct PBKDF2 safe literal iteration count and owned public digest selector; no password/salt/output/strength evidence
@@ -292,13 +292,15 @@ Limitations:
 - Lexical fallback does not reproduce native C# alias/type behavior.
 - All nine authored Otp.NET source API observations are represented in both modes: three HMAC constructors, one HMAC computation, three SHA factories and RNG construction/buffer generation. This is one sample, not .NET precision/recall or runtime qualification.
 - HMAC constructors/factories retain UNKNOWN/LOW operation; selected local/parameter/using receiver ComputeHash calls identify source message-authentication with unknown digest/key/tag/strength. No whole-program/runtime proof. Requested byte lengths and wrappers are not strength proof; .sln remains unsupported.
-- Receiver tracing uses at most 2 MiB source, 65536 tokens, 64 methods, 128 method bindings, 256 delimiter depth and 16 KiB calls. Mutation/escape/shadows, nested functions/lambdas, ambiguous scopes/arity, field/cross-file/global-using evidence and token-budget failure do not authorize a receiver operation. Existing HMAC ComputeHash candidates remain LOW/UNKNOWN when the base parser admits them but local proof is unavailable; construction/other primitives are retained. RSA/AES/KDF construction semantics remain separately scoped future work.
+- Receiver tracing uses at most 2 MiB source, 65536 tokens, 64 methods, 128 method bindings, 256 delimiter depth and 16 KiB calls. Mutation/escape/shadows, nested functions/lambdas, ambiguous scopes/arity, field/cross-file/global-propagation evidence and token-budget failure do not authorize a receiver operation. Existing HMAC ComputeHash candidates remain LOW/UNKNOWN when the base parser admits them but local proof is unavailable; construction/other primitives are retained. Selected RSA/AES/KDF construction/request semantics are bounded; broader subtype/overload/runtime context remains open.
+- Selected same-file global/global:: namespace and type-alias declarations are scope-aware; sibling namespace imports cannot authorize owned shared inventory. Conditional/ambiguous or over-budget directives, using static, cross-file/implicit imports and unproven compilation membership remain unresolved. This is not a complete C# symbol resolver.
 
 Implementation:
 
 - [internal/detector/cstyle_treesitter.go](../internal/detector/cstyle_treesitter.go)
 - [internal/detector/cstyle.go](../internal/detector/cstyle.go)
 - [internal/detector/csharp_hmac.go](../internal/detector/csharp_hmac.go)
+- [internal/detector/csharp_using.go](../internal/detector/csharp_using.go)
 - [internal/detector/csharp_inventory.go](../internal/detector/csharp_inventory.go)
 - [internal/detector/csharp_pbkdf2.go](../internal/detector/csharp_pbkdf2.go)
 - [internal/detector/csharp_construction.go](../internal/detector/csharp_construction.go)
@@ -308,6 +310,7 @@ Implementation:
 Existing test references (not accuracy measurements):
 
 - [internal/detector/cstyle_treesitter_test.go](../internal/detector/cstyle_treesitter_test.go): `TestNativeCSharpAliasesAndCryptoOperations`
+- [internal/detector/csharp_using_test.go](../internal/detector/csharp_using_test.go): `TestCSharpUsingScopeAndGlobalForms`
 - [internal/detector/cstyle_attribution_test.go](../internal/detector/cstyle_attribution_test.go): `TestCSharpLocalTypeAndSameLineFrameworkCall`
 - [internal/scanquality/public_repository_dotnet_test.go](../internal/scanquality/public_repository_dotnet_test.go): `TestPinnedWholeDotNetOTPRepository`
 - [internal/detector/csharp_hmac_test.go](../internal/detector/csharp_hmac_test.go): `TestCSharpHMACReceiverConflictsClose`

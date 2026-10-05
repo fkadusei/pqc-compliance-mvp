@@ -1,5 +1,51 @@
 # Validation Record
 
+## PQC-052C8C4B same-file using context — 2026-10-04
+
+Change class: bounded detector/collector interpretation plus narrow metadata
+policy regression repair and existing consumer compatibility. C# v8/rules 1.15.0/
+matrix 1.21.0/classical 1.13.0; source 0.100.0/report 1.5.0/schema/database/
+dependencies/authority unchanged. ADR 0248 records the scope and migration seam.
+
+Passed locally: native/non-cgo scanner-quality and both-mode eight-project
+campaign; detector/scanquality/classical/cryptodb/dashboard race tests; affected
+engine/report/CLI/policy/policyeval/evidence/SQLite/worker/execution suites;
+affected-package vet, scanner build, generated capability reference, governance/
+crypto-agility/whitespace and Windows AMD64/ARM64 compile-only gates. Worker test
+listeners were sandbox-blocked on the first attempt and passed with approved
+temporary loopback access. Cross-builds do not qualify native/runtime behavior.
+
+Tests cover same-file global/global:: namespace/alias forms, block/file-scoped/
+nested/sibling visibility, invalid placement/order, duplicate/foreign aliases,
+type/value shadows, conditional/opaque imports, resource/declaration/namespace
+bounds, aliases across selected primitive families and no cross-file propagation.
+The conditional-import regression was fixed without erasing valid unconditional
+imports around conditional source calls. Existing nine Otp.NET sites and sixteen
+ASP.NET findings remain; frozen public snapshots/desired answers are unchanged.
+Baseline updates are version/collector metadata only, not new accuracy claims.
+
+Strict v7/v8 pruned HMAC factory metadata preserves MD5 RED, SHA-1 YELLOW and
+modern/unknown GRAY, UNKNOWN/LOW operation and zero inferred strength. Wrong
+collector/use/rule, extra numeric/operation properties and unknown digests cannot
+gain selector authority. V6/v7 construction/request consumer guards remain.
+Final closed-inventory fuzz: 49,037 executions over 10 seconds; private-key
+exclusion fuzz: 89,112 executions over 10 seconds. No real credentials are used.
+
+Ignored/local demonstration: `pqcscan-output/dotnet-c8c4b-20261004/report.html`
+and JSON, four findings, classical two RED/two GRAY. Overall/PQC/classical/standards
+are RED because an explicit RSA request and weak MAC selection remain failures;
+unresolved and modern observations cannot cancel them. Report schema/HTML and
+metadata verdict/parameter conservation pass; rendering implementation is unchanged.
+
+Unrelated local database/cloud/Kubernetes/IdP/browser suites are omitted because
+those boundaries and templates/DTOs are unchanged; broad required remote CI remains
+a separate publication gate. This is built/local, not compiler, cross-file project,
+implicit import, installed runtime, complete .NET or production qualification.
+C8C4C and the parent C8C4/C9/B2G6 gaps remain open.
+The best-effort 47-file added-content/path review found no credential/private-key
+markers; CHAT and generated reports stay local/ignored. This is not proof of
+complete secret detection.
+
 ## PQC-052C8C4A declared framework context — 2026-10-03
 
 Change class: bounded manifest collector plus additive existing-component

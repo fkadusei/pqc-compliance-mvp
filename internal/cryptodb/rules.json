@@ -1,5 +1,5 @@
 {
-  "version": "1.14.0",
+  "version": "1.15.0",
   "rules": [
     {"id":"rsa","algorithm":"RSA","category":"asymmetric","use":"signature/key-establishment","status":"RED","quantum_risk":true,"patterns":["rsa.generateprivatekey","rsa.generate_private_key","rsa.generatekey","rsa_generate_key","evp_pkey_rsa","evp_pkey_ctx_set_rsa","evp_pkey_ctx_new_from_name(null, \"rsa\"","keypairgenerator.getinstance(\"rsa\")","rsa.create","rsa.signdata","rsa.signhash","rsa.verifydata","rsa.verifyhash","rsa.encrypt","rsa.decrypt","rsa.rsapublickey","rs256","sha256withrsa","rsa/ecb/oaep","generatekeypairsync(\"rsa\"","generatekeypairsync('rsa'","ecdhe-rsa"]},
     {"id":"ecc","algorithm":"ECC/ECDSA/ECDH/X25519","category":"asymmetric","use":"signature/key-establishment","status":"RED","quantum_risk":true,"patterns":["ecdsa.generatekey","ec.generate_private_key","ec.ellipticcurvepublickey","ec.ecdsa","ec.ecdh","x25519privatekey","ecdh.p256","evp_pkey_ec","evp_ec_gen","evp_pkey_ctx_new_from_name(null, \"ec\"","evp_pkey_ctx_new_from_name(null, \"x25519\"","keypairgenerator.getinstance(\"ec\")","keyagreement.getinstance(\"ecdh\")","ecdsa.create","ecdsa.signdata","ecdsa.signhash","ecdsa.verifydata","ecdsa.verifyhash","ecdiffiehellman.create","ecdiffiehellman.derivekey","createecdh","ecdhe-","tls_ecdhe","secp256r1","prime256v1","nistp256"]},
