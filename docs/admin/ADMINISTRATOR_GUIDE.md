@@ -1,5 +1,11 @@
 # PQCScan administrator guide
 
+**Go RSA signatures (C9A):** rescans may add separate signing/verification
+findings without source changes. Hash/padding are declared source parameters;
+actual key size/strength, digest correctness and runtime success remain unknown.
+Unknown PSS options are not silently treated as a modern hash. A count increase
+is new visibility, not remediation. [Report guidance](../ASSESSMENT_AND_REPORTS.md).
+
 **C8C4C:** nullable and selected readonly field calls can now appear as source
 observations. Conditional/declared-field wording is not runtime or key assurance.
 Injection, reference escape, reassignment and ambiguous class/state remain unknown;

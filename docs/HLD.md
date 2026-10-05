@@ -320,6 +320,11 @@ The reusable engine is the shared collection/report core for CLI and authenticat
 
 ## Current validation boundary
 
+ADR 0250 / C9A: exact-import Go RSA call → opaque method/role/hash profile →
+independent normalized source finding → deterministic weak/raw review/failure →
+safe report/pruned metadata. No key bodies, target execution, key strength or
+runtime/implementation approval; unsupported options/context remain explicit.
+
 ADR 0249 / C8C4C: bounded same-file receiver declarations/state → opaque nullable/
 field source facts → versioned conditional/field roles → deterministic unknown/
 review and compatible report/metadata. No runtime, key or object-state assurance;

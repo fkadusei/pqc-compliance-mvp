@@ -1,6 +1,12 @@
 # PQC Compliance MVP
 
-**Latest: PQC-052C8C4C.** Selected nullable/local and private readonly field
+**Latest: PQC-052C9A.** Direct Go RSA signing/verification now has separate
+key-free per-call evidence, declared padding/hash and conservative PSS option
+interpretation. Actual key strength and runtime success remain unknown.
+Try `testdata/repositories/go-rsa-signatures` or `make test-scanner-quality`.
+[Scope](docs/adr/0250-go-rsa-signature-source-evidence.md).
+
+**Previous: PQC-052C8C4C.** Selected nullable/local and private readonly field
 receivers are now visible without inspecting key values. Conditional calls remain
 UNKNOWN/LOW operation; field calls are declared source context, not runtime proof.
 Try `testdata/repositories/dotnet-receiver` or `make test-scanner-quality`.

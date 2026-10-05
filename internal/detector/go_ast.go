@@ -11,9 +11,11 @@ import (
 )
 
 type goASTAnalyzer struct {
-	lines          []string
-	facts          map[int][]string
-	primitiveCalls map[int]map[string][]string
+	lines             []string
+	facts             map[int][]string
+	primitiveCalls    map[int]map[string][]string
+	rsaSignatures     map[int][]string
+	rsaBudgetExceeded bool
 }
 
 func newGoASTAnalyzer(source []byte) (Analyzer, bool) {
@@ -67,12 +69,43 @@ func newGoASTAnalyzer(source []byte) (Analyzer, bool) {
 	}
 	facts := map[int][]string{}
 	primitiveCalls := map[int]map[string][]string{}
+	rsaSignatures := map[int][]string{}
+	rsaCount := 0
+	budgetExceeded := false
+	opaqueCalls := goRSAOpaqueCalls(file, importPaths)
+	mask := func(node ast.Node) {
+		start, end := fset.Position(node.Pos()).Offset, fset.Position(node.End()).Offset
+		if start < 0 || end > len(sanitized) {
+			return
+		}
+		for i := start; i < end; i++ {
+			if sanitized[i] != '\n' && sanitized[i] != '\r' {
+				sanitized[i] = ' '
+			}
+		}
+	}
 	ast.Inspect(file, func(node ast.Node) bool {
 		call, ok := node.(*ast.CallExpr)
 		if !ok {
 			return true
 		}
 		line := fset.Position(call.Pos()).Line
+		if method := goRSASignatureMethod(call, importPaths); method != "" {
+			mask(call)
+			rsaCount++
+			if rsaCount > 1024 {
+				budgetExceeded = true
+				return false
+			}
+			fact := goRSASignatureFact(call, method, importPaths)
+			rsaSignatures[line] = append(rsaSignatures[line], fact)
+			facts[line] = append(facts[line], fact)
+			return false // All key/digest/signature bodies and nested argument calls remain opaque.
+		}
+		if opaqueCalls[call] {
+			mask(call)
+			return true
+		} // Do not print enclosing argument bodies either.
 		verifiedRule := ""
 		if selector, ok := call.Fun.(*ast.SelectorExpr); ok {
 			if receiver, ok := selector.X.(*ast.Ident); ok && receiver.Obj == nil {
@@ -132,13 +165,17 @@ func newGoASTAnalyzer(source []byte) (Analyzer, bool) {
 		}
 		return true
 	})
-	return &goASTAnalyzer{lines: strings.Split(string(sanitized), "\n"), facts: facts, primitiveCalls: primitiveCalls}, true
+	return &goASTAnalyzer{lines: strings.Split(string(sanitized), "\n"), facts: facts, primitiveCalls: primitiveCalls, rsaSignatures: rsaSignatures, rsaBudgetExceeded: budgetExceeded}, true
 }
+
+func (a *goASTAnalyzer) BudgetExceeded() bool { return a.rsaBudgetExceeded }
 
 // AllowsRule bounds these Go primitive rules to verified direct package calls.
 // This is not type checking, interprocedural resolution or fallback authority.
 func (a *goASTAnalyzer) AllowsRule(line int, ruleID string) bool {
 	switch ruleID {
+	case "go-rsa-signature":
+		return len(a.rsaSignatures[line]) > 0
 	case "rsa", "dsa", "aes-block", "gcm-block", "aes-gcm":
 		return len(a.primitiveCalls[line][ruleID]) > 0
 	default:
@@ -148,6 +185,8 @@ func (a *goASTAnalyzer) AllowsRule(line int, ruleID string) bool {
 
 func (a *goASTAnalyzer) RuleFacts(line int, ruleID string) ([]string, bool) {
 	switch ruleID {
+	case "go-rsa-signature":
+		return append([]string(nil), a.rsaSignatures[line]...), true
 	case "rsa", "dsa", "aes-block", "gcm-block", "aes-gcm":
 		return append([]string(nil), a.primitiveCalls[line][ruleID]...), true
 	default:
@@ -165,5 +204,11 @@ func (a *goASTAnalyzer) Analyze(number int, raw string) Line {
 		searchable = ""
 		kind = "syntax-filtered"
 	}
-	return Line{Number: number, Raw: raw, Searchable: searchable, Kind: kind, Confidence: "HIGH", Detector: "go-ast-v3", Facts: a.facts[number]}
+	if len(a.facts[number]) > 0 {
+		kind = "code"
+		if searchable == "" || strings.TrimSpace(searchable) == "" {
+			searchable = strings.Join(a.facts[number], " ")
+		}
+	}
+	return Line{Number: number, Raw: searchable, Searchable: searchable, Kind: kind, Confidence: "HIGH", Detector: "go-ast-v4", Facts: a.facts[number]}
 }

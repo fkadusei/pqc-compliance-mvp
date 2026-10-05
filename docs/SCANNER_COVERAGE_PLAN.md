@@ -6,6 +6,11 @@ Accepted planning boundaries are recorded in [ADR 0206](adr/0206-scanner-first-e
 
 ## Execution priority
 
+C9A completes bounded direct Go RSA signature source evidence (ADR 0250), with
+four newly represented pinned JWT-Go locations. Next C9B addresses Java generic
+KDF/hash factories and SHA aliases. Go receiver/alias/dataflow/key/build and wider
+.NET/other-language independent qualification remain tracked rather than implied.
+
 C8C4C completes selected nullable/private-readonly source context, retaining
 conditional/field uncertainty and closing semantic-budget coverage (ADR 0249).
 Next C9A addresses measured Go RSA signing/verification gaps. Wider .NET properties/

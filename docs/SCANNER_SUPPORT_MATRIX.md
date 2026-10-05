@@ -2,7 +2,7 @@
 
 Generated from `internal/supportmatrix/matrix.json`; do not edit this view independently.
 
-Schema: 1.0.0. Matrix: 1.22.0. CryptoDB: 1.16.0. Quality: **unmeasured**.
+Schema: 1.0.0. Matrix: 1.23.0. CryptoDB: 1.17.0. Quality: **unmeasured**.
 
 Repository detection capabilities; not installed-build attestation or production ecosystem qualification.
 
@@ -74,26 +74,29 @@ Existing test references (not accuracy measurements):
 - Status: **bounded-patterns**; quality: **unmeasured**
 - Extensions: .go
 - Library/API release range: Not qualified against a library release range; syntactic patterns only.
-- Parser: go-ast-v3: standard Go parser, cgo independent; RSA/DSA/AES/GCM direct calls require exact imports and unshadowed receivers
+- Parser: go-ast-v4: cgo-independent standard parser; per-call opaque RSA signatures and exact-import unshadowed primitive admission
 - Fallback: pattern-fallback on invalid or unavailable source
-- API families: rsa.GenerateKey; ecdsa.GenerateKey; ecdh.P256; aes.NewCipher; hmac.New; crypto/rand versus math/rand
+- API families: rsa.GenerateKey; rsa.SignPKCS1v15/VerifyPKCS1v15/SignPSS/VerifyPSS; ecdsa.GenerateKey; ecdh.P256; aes.NewCipher; hmac.New; crypto/rand versus math/rand
 - Operations: source-call candidate; runtime execution not established
-- Parameters: RSA GenerateKey literal bit count; recognized algorithm/curve and operation arguments
+- Parameters: RSA GenerateKey literal bit count; recognized algorithm/curve and operation arguments; direct RSA signature role, declared PKCS1v1.5/PSS and closed hash selector; no actual key/digest-input proof
 
 Limitations:
 
 - Import basename/alias normalization is syntactic, not package type-checking.
 - No go build-tag selection or interprocedural resolution.
 - AES block and GCM construction are separate GRAY observations; no block-to-mode dataflow linkage or safe-use claim is inferred.
+- RSA signature arguments and enclosing wrapper bodies remain opaque. SignPSS options can override its declared hash; unknown options lower digest certainty. VerifyPSS ignores opts.Hash. Dot/function-value aliases, receiver crypto.Signer methods, key strength, actual digest input, salt/entropy and runtime/FIPS approval remain unproven.
 
 Implementation:
 
 - [internal/detector/go_ast.go](../internal/detector/go_ast.go)
+- [internal/detector/go_rsa.go](../internal/detector/go_rsa.go)
 - [internal/cryptodb/rules.json](../internal/cryptodb/rules.json)
 
 Existing test references (not accuracy measurements):
 
 - [internal/detector/go_ast_test.go](../internal/detector/go_ast_test.go): `TestGoASTAnalyzerAliasAndComments`
+- [internal/detector/go_rsa_test.go](../internal/detector/go_rsa_test.go): `TestGoRSASignatureOwnershipAndPrivacy`
 
 ## Java — JCA/JCE call families
 

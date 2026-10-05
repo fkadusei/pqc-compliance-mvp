@@ -1,5 +1,12 @@
 # PQCScan developer guide
 
+**C9A:** Go AST v4 admits only exact unshadowed crypto/rsa signature calls.
+Do not print key/data/signature arguments or enclosing wrappers. The closed
+CryptoDB profile, ordinal IDs, strict pruned metadata and PSS sign/verify hash
+differences must remain consistent. Test `make test-scanner-quality` and
+`TestGoRSA*` suites. [ADR 0250](../adr/0250-go-rsa-signature-source-evidence.md)
+records the limits; no key/strength/entropy or compiler/runtime inference is added.
+
 **C8C4C:** `csharp_receiver.go` supplies same-file nullable/private-readonly
 declaration context, never values. Qualified field access cannot borrow a local
 binding. Consumers preserve conditional UNKNOWN/LOW and field MEDIUM roles after

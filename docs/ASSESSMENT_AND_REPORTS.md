@@ -1,5 +1,12 @@
 # Understanding the corrected assessment
 
+**Go RSA signatures (C9A):** signing and verification are separate source
+observations with declared PKCS1v1.5/PSS and safe hash selectors. A hash enum is
+not proof of the digest input or actual key strength. Unknown PSS signing options
+can override the first hash argument, so the digest remains unknown. Weak/raw
+requests fail/review, and no modern selection gains approval without missing
+evidence. Source findings do not establish runtime success. [Limits](adr/0250-go-rsa-signature-source-evidence.md).
+
 **Receiver context (C8C4C):** a nullable annotation or `!` is not proof of non-null
 state. Null-conditional calls remain UNKNOWN/LOW operation. Selected same-class
 readonly field calls are MEDIUM source context, not immutable object state,

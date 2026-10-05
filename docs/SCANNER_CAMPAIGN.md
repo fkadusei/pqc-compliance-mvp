@@ -74,7 +74,7 @@ Overview JSON exposes each probe's observed rules; precision and recall are null
 | Label | Evidence and next work |
 | --- | --- |
 | C8A / C8B | Repair Otp.NET constructor certainty first. ASP.NET PBKDF2/RNG selected sites are unrepresented; add reviewed .NET operation/KDF/RNG inventory without guessing key/entropy properties. |
-| PQC-052C9A | Go `rsa.SignPKCS1v15` absent while `hmac.New` is represented: review signing/verification families and aliases/shadows. |
+| PQC-052C9A | Direct stdlib RSA signing/verification gap repaired: four pinned sites now represented, JWT-Go 2→6 findings. Exact import/alias/shadow admission; dynamic hash/options/key context remains unknown. Wider Go qualification remains open; ADR 0250. |
 | PQC-052C9B / C7C | Spring dynamic `SecretKeyFactory` and `MessageDigest("SHA")` sites absent: adjudicate generic factories and SHA aliases, preserving configured-versus-generated distinctions. |
 | PQC-052C9C | `jws.sign`/`jws.verify` sites absent and native/fallback counts differ: define third-party JWT API ownership, operation and dynamic-algorithm inventory. |
 | PQC-052C9D | Explicit WebCrypto HMAC/RSA-OAEP locations absent: use fresh development fixtures, not the reserved jose selection, for typed WebCrypto admission. |

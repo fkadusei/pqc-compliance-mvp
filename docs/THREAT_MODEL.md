@@ -1,5 +1,12 @@
 # MVP Threat Model
 
+RSA signature laundering (ADR 0250): basename/alias shadows, nested argument or
+wrapper printing, PSS hash overrides and same-line merging could leak private
+inputs or fabricate parameters/operations. Exact stdlib imports, closed opaque
+profiles, AST span/argument masking, independent identity and strict collector/
+pruned metadata checks close selected paths. Unknown options/key properties cannot
+gain approval. Budget overflow retains bounded safe evidence with failed coverage.
+
 Receiver-state laundering (ADR 0249): nullable/forgiving syntax, readonly fields,
 constructor writes, escapes, shadows or partial/inherited class state could invent
 non-null/runtime/key assurance or let a local variable authorize `this.field`.

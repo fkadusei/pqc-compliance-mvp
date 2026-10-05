@@ -1,5 +1,11 @@
 # PQCScan operator guide
 
+**C9A:** scan `testdata/repositories/go-rsa-signatures` for eleven synthetic
+source calls: classical four RED/two YELLOW/five GRAY. Padding/hash do not prove
+actual key strength or digest input. No keys/SDK/cloud are needed or accessed.
+Go AST v4/rules 1.17.0/matrix 1.23.0/classical 1.15.0; rule-pinned jobs require
+deliberate compatible registration. [Limits](../adr/0250-go-rsa-signature-source-evidence.md).
+
 **C8C4C:** scan `testdata/repositories/dotnet-receiver` for seven GRAY observations
 with separate factory, nullable/conditional, declared-field and candidate contexts.
 No SDK/cloud/migration is required. Source-format or semantic-budget failure must

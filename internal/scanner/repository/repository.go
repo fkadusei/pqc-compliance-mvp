@@ -338,7 +338,7 @@ func deduplicateFindings(findings []model.Finding) []model.Finding {
 
 	var out []model.Finding
 	for _, finding := range findings {
-		if finding.RuleID == "csharp-static-mac" || finding.RuleID == "csharp-static-hash" {
+		if finding.RuleID == "go-rsa-signature" || finding.RuleID == "csharp-static-mac" || finding.RuleID == "csharp-static-hash" {
 			out = append(out, finding)
 			continue
 		}
@@ -519,6 +519,9 @@ func (s Scanner) scanLines(ctx context.Context, root, path string, lines []strin
 			matchText += " " + strings.Join(analyzed.Facts, " ")
 		}
 		for _, rule := range s.DB.Rules {
+			if rule.ID == "go-rsa-signature" && (ext != ".go" || analyzed.Detector != "go-ast-v4") {
+				continue
+			}
 			if (rule.ID == "csharp-static-mac" || rule.ID == "csharp-static-hash") && (ext != ".cs" || analyzed.Detector != "csharp-tree-sitter-v9" && analyzed.Detector != "csharp-lexical-v9") {
 				continue
 			}
@@ -573,6 +576,24 @@ func (s Scanner) scanLines(ctx context.Context, root, path string, lines []strin
 				}
 			}
 			if !rule.Matches(ruleText) {
+				continue
+			}
+			if rule.ID == "go-rsa-signature" {
+				rel, _ := filepath.Rel(root, path)
+				for ordinal, fact := range ruleLine.Facts {
+					p := cryptodb.GoRSASignatureParameters([]string{fact})
+					if !p.Valid {
+						continue
+					}
+					use, confidence := p.Role+"-source-observation", "HIGH"
+					if p.Role == "unresolved" {
+						use, confidence = "unresolved-operation-observation", "LOW"
+					} else if p.Raw {
+						use = "raw-" + use
+					}
+					sum := sha256.Sum256([]byte(fmt.Sprintf("%s:%d:%s:%d", rel, line, rule.ID, ordinal)))
+					findings = append(findings, model.Finding{ID: fmt.Sprintf("%x", sum[:8]), RuleID: rule.ID, RuleVersion: s.DB.Version, Scanner: s.Name(), Category: rule.Category, Algorithm: "RSA", Use: use, QuantumRisk: true, Status: model.Red, Confidence: confidence, Detector: ruleLine.Detector, EvidenceKind: "code", SemanticFacts: []string{fact}, Location: model.Location{File: filepath.ToSlash(rel), Line: line}, Evidence: fact, Remediation: "Resolve actual key strength, declared signature parameters and runtime context; plan PQC migration for quantum-vulnerable RSA."})
+				}
 				continue
 			}
 			if rule.ID == "aes-block" && strings.Contains(strings.ToLower(ruleText), "aes.create(") && ext != ".cs" {
