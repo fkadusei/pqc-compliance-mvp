@@ -1,5 +1,15 @@
 # Changelog
 
+- PQC-052C9B / ADR 0251: bounded Java JCA `MessageDigest` and
+  `SecretKeyFactory` factory requests, common SHA aliases and conservative
+  selectors; five Spring Security factory sites added in both parser modes.
+  MD5/SHA-1, ARCFOUR/RC4 and obsolete DES/TDEA selections retain classical
+  failures; PBKDF2/HMAC-SHA1 needs YELLOW legacy review and dynamic parameters
+  remain unknown. No factory proves
+  runtime use/key strength. Java v5 is limited to the new rules; other Java rules
+  remain v4. CryptoDB 1.18.0/matrix 1.24.0/classical 1.16.0; report/data schemas,
+  source version, database and dependencies unchanged. No full Java qualification.
+
 - PQC-052C9A / ADR 0250: exact-import Go RSA Sign/Verify PKCS1v1.5/PSS source
   evidence, opaque key/data/signature/wrapper arguments, safe hash/PSS option
   selectors, per-call identity and bounded partial coverage. Declared weak/raw

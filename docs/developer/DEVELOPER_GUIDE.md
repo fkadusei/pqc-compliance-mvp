@@ -1,5 +1,16 @@
 # PQCScan developer guide
 
+**C9B:** `java-hash-factory` and `java-secret-key-factory` use closed per-rule
+CryptoDB profiles and Java v5 provenance; existing Java rules retain v4 identity.
+Retain exact JCA import/qualified-name admission, conflict closure, minimized
+facts, strict public selector vocabulary, `SHA`/`SHA1` normalization, unknown
+dynamic/custom selectors, separate PBKDF2 PRF digest and no strength/runtime
+claims. Update the classical profile for MD5/SHA-1 and obsolete DES/TDEA without
+marking any factory as completed hashing/derivation. Keep stored/report schemas
+unchanged and old rule-pinned jobs deliberate. Test both native and `CGO_ENABLED=0`
+modes, the independent fixture oracle, campaign anchors and metadata-only policy.
+[ADR 0251](../adr/0251-java-kdf-hash-factory-evidence.md) is the contract.
+
 **C9A:** Go AST v4 admits only exact unshadowed crypto/rsa signature calls.
 Do not print key/data/signature arguments or enclosing wrappers. The closed
 CryptoDB profile, ordinal IDs, strict pruned metadata and PSS sign/verify hash

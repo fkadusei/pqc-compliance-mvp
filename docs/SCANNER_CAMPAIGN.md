@@ -2,6 +2,16 @@
 
 Slice: **PQC-052B2G5** · [ADR 0241](adr/0241-broad-public-scanner-campaign.md)
 
+**PQC-052C9B follow-up:** the unchanged Spring Security source selection now has
+six findings in both native and non-cgo modes, up from one, with zero failed files
+or collection errors. Five added Java JCA factory locations are independently
+source-anchored, including the additional dynamic KDF call in `CipherUtils.java:59`.
+`SHA` is recognized as SHA-1; dynamic KDF/hash selectors remain unknown. Rules
+1.18.0, Java v5 (new rules only), matrix 1.24.0 and classical 1.16.0 identify the
+interpretation. Other broad-selection tuples are preserved. This is bounded
+source visibility, not complete Java precision/recall or ecosystem qualification;
+see [quality evidence](SCANNER_QUALITY.md) and [ADR 0251](adr/0251-java-kdf-hash-factory-evidence.md).
+
 **C8C3:** both-mode counts remain unchanged. One reviewed ASP.NET HMACSHA1.TryHashData
 site changes rule ID to csharp-static-mac without losing SHA-1 review/key uncertainty;
 all other frozen tuples and nine Otp.NET sites remain. The 13-call synthetic fixture
@@ -75,7 +85,7 @@ Overview JSON exposes each probe's observed rules; precision and recall are null
 | --- | --- |
 | C8A / C8B | Repair Otp.NET constructor certainty first. ASP.NET PBKDF2/RNG selected sites are unrepresented; add reviewed .NET operation/KDF/RNG inventory without guessing key/entropy properties. |
 | PQC-052C9A | Direct stdlib RSA signing/verification gap repaired: four pinned sites now represented, JWT-Go 2→6 findings. Exact import/alias/shadow admission; dynamic hash/options/key context remains unknown. Wider Go qualification remains open; ADR 0250. |
-| PQC-052C9B / C7C | Spring dynamic `SecretKeyFactory` and `MessageDigest("SHA")` sites absent: adjudicate generic factories and SHA aliases, preserving configured-versus-generated distinctions. |
+| PQC-052C9B | Repaired for five measured Spring Security factory sites. Broader provider/configuration/build/runtime evidence and independent Java qualification remain open; see ADR 0251. |
 | PQC-052C9C | `jws.sign`/`jws.verify` sites absent and native/fallback counts differ: define third-party JWT API ownership, operation and dynamic-algorithm inventory. |
 | PQC-052C9D | Explicit WebCrypto HMAC/RSA-OAEP locations absent: use fresh development fixtures, not the reserved jose selection, for typed WebCrypto admission. |
 | PQC-052C9E | POCO `RSA_new` absent; native 18 vs fallback 31 findings: distinguish construction from operation and adjudicate macros/conflicts/extras. |

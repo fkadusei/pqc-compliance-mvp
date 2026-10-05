@@ -1,5 +1,15 @@
 # PQCScan operator guide
 
+**C9B:** scan `testdata/repositories/java-jca-factories` for 18 authored Java
+factory observations. Native and no-cgo modes exercise bounded `MessageDigest`
+and `SecretKeyFactory` selectors, aliases, weak choices, dynamic values and
+same-line identity without building or executing target code. MD5/SHA-1 and
+legacy DES/TDEA selections carry classical failures; PBKDF2 PRF metadata stays
+separate from hash use; unknown output never contains the source selector.
+Run `make test-scanner-quality`; no Java SDK, database, cloud or target execution
+is needed. Java v5 is limited to these two new factory rules; unrelated Java rules
+remain v4. [ADR 0251](../adr/0251-java-kdf-hash-factory-evidence.md).
+
 **C9A:** scan `testdata/repositories/go-rsa-signatures` for eleven synthetic
 source calls: classical four RED/two YELLOW/five GRAY. Padding/hash do not prove
 actual key strength or digest input. No keys/SDK/cloud are needed or accessed.

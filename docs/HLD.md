@@ -320,6 +320,15 @@ The reusable engine is the shared collection/report core for CLI and authenticat
 
 ## Current validation boundary
 
+ADR 0251 / C9B: exact JCA factory admission → bounded public selector / common
+SHA alias or opaque unknown → independently identified hash/KDF factory observation
+→ deterministic classical failure or review → minimized report/CBOM. Weak known
+selectors cannot become green; modern/unknown factory requests remain GRAY and
+never prove runtime hashing/derivation, provider choice, KDF parameters, or key
+strength. Java v5 labels only the two new rules, retaining existing v4 identities.
+Five measured Spring Security sites are visible in both parser modes; schema,
+tenant and execution authority are unchanged. Full Java qualification remains open.
+
 ADR 0250 / C9A: exact-import Go RSA call → opaque method/role/hash profile →
 independent normalized source finding → deterministic weak/raw review/failure →
 safe report/pruned metadata. No key bodies, target execution, key strength or

@@ -1,10 +1,11 @@
 # PQC Compliance MVP
 
-**Latest: PQC-052C9A.** Direct Go RSA signing/verification now has separate
-key-free per-call evidence, declared padding/hash and conservative PSS option
-interpretation. Actual key strength and runtime success remain unknown.
-Try `testdata/repositories/go-rsa-signatures` or `make test-scanner-quality`.
-[Scope](docs/adr/0250-go-rsa-signature-source-evidence.md).
+**Latest: PQC-052C9B.** Java JCA scans now include bounded `MessageDigest` and
+`SecretKeyFactory` requests, common SHA aliases, and unresolved dynamic selectors.
+Known weak choices retain classical failures; factory presence does not prove
+hash/KDF execution, provider, parameters or key strength. Try
+`testdata/repositories/java-jca-factories` or `make test-scanner-quality`.
+[Scope](docs/adr/0251-java-kdf-hash-factory-evidence.md).
 
 **Previous: PQC-052C8C4C.** Selected nullable/local and private readonly field
 receivers are now visible without inspecting key values. Conditional calls remain
@@ -136,6 +137,14 @@ The versioned classical baseline is supplemented by operation-specific NIST publ
 For development accuracy checks, run `make test-scanner-quality`. To inspect JSON measurements of the embedded synthetic corpus, run `go run ./cmd/pqcscan-quality`. See [quality definitions, known defects and limits](docs/SCANNER_QUALITY.md). This command accepts no external targets and does not claim enterprise accuracy.
 
 See the [versioned scanner support matrix](docs/SCANNER_SUPPORT_MATRIX.md) for precise detection and fallback limits. Run `pqcscan capabilities` for Markdown or `pqcscan capabilities --format json` for the same compiled catalog. It describes reviewed capabilities; it does not attest that a particular scan used a native parser or establish production ecosystem qualification.
+
+Recent Java/JCA scans inventory selected `MessageDigest` and `SecretKeyFactory`
+factory requests, including bounded SHA aliases. A factory request is not proof
+that hashing or derivation ran; dynamic selectors, provider behavior, KDF
+parameters and generated-key strength remain unknown. Known weak selections retain
+their classical failure, while modern/unknown requests do not imply PQC approval.
+See the [Java scanner limits](docs/SCANNER_SUPPORT_MATRIX.md#java--jcajce-call-families)
+and [measured evidence](docs/SCANNER_QUALITY.md).
 
 Requires Go 1.26.6+ so the scanner, browser transport, templates, ASN.1 and SAML/XML boundaries include the current security fixes.
 

@@ -1,11 +1,21 @@
 # Architecture and delivery traceability
 
+PQC-052C9B / ADR 0251 → bounded Java JCA `MessageDigest`/`SecretKeyFactory`
+factory inventory, strict common-SHA alias and public selector profiles, opaque
+unknown dynamic selections, separate PBKDF2 PRF metadata, per-rule Java v5
+provenance and deterministic classical profile → 18-call independently-authored
+synthetic fixture (8 RED/1 YELLOW/9 GRAY), five added Spring Security sites in native and
+non-cgo campaign modes, weak-verdict/pruned-metadata conservation, no-green and
+private-selector canaries. Rules 1.18.0/matrix 1.24.0/classical 1.16.0; schemas,
+source, dependencies, tenant/execution authority unchanged. Full Java qualification
+and provider/KDF/runtime/strength evidence remain open. Next C9C.
+
 PQC-052C9A / ADR 0250 → `go_rsa.go`, opaque AST signature/ancestor spans,
 closed CryptoDB profile, exact collector/per-call identity and strict pruned
 context → four desired source calls, alias/shadow/inert/private/option/multiplicity/
 budget tests, eleven-case policy fixture and four pinned JWT-Go signature sites.
 Go AST v4/rules 1.17.0/matrix 1.23.0/classical 1.15.0; key strength/runtime remain
-unknown and wider Go qualification open. Next C9B returns to Java campaign gaps.
+unknown and wider Go qualification open. C9B now addresses the Java campaign gaps.
 
 PQC-052C8C4C / ADR 0249 → `csharp_receiver.go`, nullable access and bounded
 private-readonly fields, `AnalysisBudget` collection closure, versioned source
@@ -13,7 +23,7 @@ roles/classical prefixes → six previously missing desired cases plus forward
 declaration, state/escape/shadow/qualification/conditional/pruning/privacy/budget
 tests and seven-GRAY engine/report fixture. C# v9/rules 1.16.0/matrix 1.22.0/
 classical 1.14.0; v6-v8 request guards and v7-v9 factory metadata remain compatible.
-C9A is next; broader C8C4 and independent qualification remain open.
+C9A/C9B are complete; broader C8C4 and independent qualification remain open.
 
 PQC-052C8C4B / ADR 0248 → `csharp_using.go`, shared same-file ownership and
 alias-backed HMAC factories; exact v8 collector gates and v7/v8 closed pruned

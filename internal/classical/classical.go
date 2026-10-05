@@ -16,7 +16,7 @@ import (
 
 const (
 	ProfileName    = "NIST"
-	ProfileVersion = "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.15.0"
+	ProfileVersion = "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.16.0"
 )
 
 type Result struct {
@@ -88,6 +88,10 @@ func extractCryptographicParameters(finding model.Finding, assessment model.Clas
 	combined := findingText(finding)
 	parameters := model.CryptographicParameters{Operation: assessment.Operation, OperationConfidence: assessment.OperationConfidence,
 		EstimatedSecurityStrengthBits: assessment.StrengthBits}
+	if finding.RuleID == "java-hash-factory" || finding.RuleID == "java-secret-key-factory" {
+		parameters.Digest = javaJCAContext(finding).Digest
+		return &parameters
+	}
 	if finding.RuleID == "go-rsa-signature" {
 		p := goRSASignatureContext(finding)
 		if p.Valid {
@@ -390,6 +394,23 @@ func assess(finding model.Finding, context EvaluationContext) (model.ClassicalAs
 		return classical, standard
 	case "csharp-unresolved-hmac-call":
 		set(model.Gray, model.ComplianceReviewRequired, "A possible MAC source call is inventoried, but receiver identity, algorithm, key/tag properties and runtime execution remain unresolved.", "Source-call inventory; no algorithm compliance approval", 0)
+		return classical, standard
+	case "java-hash-factory", "java-secret-key-factory":
+		p := javaJCAContext(finding)
+		if p.Valid && p.Type == "SecretKeyFactory" && p.Selector == "ARCFOUR" {
+			set(model.Red, model.ComplianceDisallowed, "ARCFOUR is the JCA name for RC4, an obsolete stream cipher not approved by the enforced profile. Provider implementation and runtime use remain unproven.", "NIST approved-algorithm profile / CMVP non-approved RC4", 0)
+			return classical, standard
+		}
+		if p.Valid && p.Type == "SecretKeyFactory" && p.Selector == "PBKDF2WithHmacSHA1" {
+			set(model.Yellow, model.ComplianceReviewRequired, "The PBKDF2 factory selects HMAC-SHA-1 as its PRF. Work factor, salt, output size, purpose and runtime remain unproven; explicit legacy and organization-policy review is required.", "NIST SP 800-132 / FIPS 198-1 / SP 800-107 Rev. 1", 0)
+			return classical, standard
+		}
+		weak := p.Valid && (p.Type == "MessageDigest" && (p.Digest == "MD5" || p.Digest == "SHA-1") || p.Type == "SecretKeyFactory" && (p.Selector == "DES" || p.Selector == "DESede" || p.Selector == "PBEWithMD5AndDES" || p.Selector == "PBEWithSHA1AndDESede"))
+		if weak {
+			set(model.Red, model.ComplianceDisallowed, "The factory requests a weak hash or obsolete DES/TDEA selection disallowed by the enforced profile for new cryptographic protection. Provider implementation, actual purpose and execution remain unproven.", "NIST SP 800-131A Rev. 2 / NIST SHA-1 Transition (2022)", 0)
+		} else {
+			set(model.Gray, model.ComplianceReviewRequired, "A JCA hash or secret-key factory request is inventoried, not actual hashing or key derivation. Provider, purpose, iterations, salt, key properties and runtime execution remain unproven; a PBKDF2 HMAC PRF is not a standalone hash use.", "JCA factory inventory; no algorithm compliance approval", 0)
+		}
 		return classical, standard
 	case "csharp-hash-factory":
 		labelDigest := cryptodb.CSharpHashFactoryLabelDigest(finding.Algorithm)

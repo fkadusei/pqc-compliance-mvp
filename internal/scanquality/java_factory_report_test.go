@@ -15,7 +15,7 @@ func TestJavaFactoryReportIsolationAndSafety(t *testing.T) {
 	root := t.TempDir()
 	canary := "PQC_JAVA_FACTORY_SECRET_CANARY_03e91"
 	source := "import javax.crypto.Mac;\nimport javax.crypto.KeyGenerator;\nclass S { Object f() {\n" +
-		`Mac.getInstance("` + canary + `"); KeyGenerator.getInstance("` + canary + `"); java.security.MessageDigest.getInstance("MD5");` + "\n" +
+		`Mac.getInstance("` + canary + `"); KeyGenerator.getInstance("` + canary + `"); java.security.MessageDigest.getInstance("MD5"); java.security.MessageDigest.getInstance("` + canary + `"); javax.crypto.SecretKeyFactory.getInstance("` + canary + `");` + "\n" +
 		`Mac.getInstance("HmacSHA256");` + "\n" +
 		"return null; } }"
 	if err := os.WriteFile(filepath.Join(root, "S.java"), []byte(source), 0600); err != nil {
@@ -37,12 +37,24 @@ func TestJavaFactoryReportIsolationAndSafety(t *testing.T) {
 	for _, f := range r.Findings {
 		counts[f.RuleID]++
 		if strings.HasPrefix(f.RuleID, "java-") {
-			if f.Status != model.Gray || f.Classical.Status != model.Gray || f.Classical.Operation != model.OperationUnknown || f.Parameters == nil || *f.Parameters != (model.CryptographicParameters{Operation: model.OperationUnknown, OperationConfidence: "LOW"}) || f.Location.Line != 4 || f.Location.File != "S.java" {
+			want := model.CryptographicParameters{Operation: model.OperationUnknown, OperationConfidence: "LOW"}
+			wantClassical := model.Gray
+			if f.RuleID == "java-hash-factory" && f.Algorithm == "MD5 (hash factory)" {
+				want.Digest = "MD5"
+				wantClassical = model.Red
+			}
+			if f.RuleID == "java-hash-factory" && f.Algorithm == "Unresolved hash factory" {
+				counts["unresolved-hash-factory"]++
+			}
+			if f.RuleID == "java-secret-key-factory" && f.Algorithm == "Unresolved secret-key factory" {
+				counts["unresolved-secret-key-factory"]++
+			}
+			if f.Status != model.Gray || f.Classical.Status != wantClassical || f.Classical.Operation != model.OperationUnknown || f.Parameters == nil || *f.Parameters != want || f.Location.Line != 4 || f.Location.File != "S.java" {
 				t.Fatalf("same-line factory contamination: %+v", f)
 			}
 		}
 	}
-	if counts["java-mac-factory"] != 1 || counts["java-key-generator-factory"] != 1 || counts["hmac"] != 1 || counts["md5"] != 1 || len(r.Findings) != 4 || r.Status == model.Green || r.Classical.Status != model.Red {
+	if counts["java-mac-factory"] != 1 || counts["java-key-generator-factory"] != 1 || counts["java-hash-factory"] != 2 || counts["java-secret-key-factory"] != 1 || counts["unresolved-hash-factory"] != 1 || counts["unresolved-secret-key-factory"] != 1 || counts["hmac"] != 1 || counts["md5"] != 0 || len(r.Findings) != 6 || r.Status == model.Green || r.Classical.Status != model.Red || r.Assessment == nil || r.Assessment.Status != model.Red {
 		t.Fatalf("wrong inventory/policy counts: %v", counts)
 	}
 	out := t.TempDir()
