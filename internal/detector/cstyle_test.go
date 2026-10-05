@@ -65,7 +65,7 @@ func TestCAndCSharpDetectorsHavePortableFallbacks(t *testing.T) {
 	}{
 		{"keys.c", "int main(void) { return EVP_PKEY_CTX_new_id(EVP_PKEY_RSA, NULL); }\n", map[string]bool{"c-tree-sitter-v1": true, "c-family-lexical-v1": true}},
 		{"keys.cpp", "auto key() { return EVP_PKEY_CTX_new_id(EVP_PKEY_RSA, nullptr); }\n", map[string]bool{"cpp-tree-sitter-v1": true, "c-family-lexical-v1": true}},
-		{"Service.cs", "class S { object Key() { return RSA.Create(); } }\n", map[string]bool{"csharp-tree-sitter-v8": true, "csharp-lexical-v8": true}},
+		{"Service.cs", "class S { object Key() { return RSA.Create(); } }\n", map[string]bool{"csharp-tree-sitter-v9": true, "csharp-lexical-v9": true}},
 	}
 	for _, tc := range tests {
 		t.Run(tc.path, func(t *testing.T) {
@@ -82,7 +82,7 @@ func TestInvalidCSharpSyntaxUsesLexicalFallback(t *testing.T) {
 	source := []byte("class S { object Key() { return RSA.Create();\n")
 	a := ForSource("Service.cs", source)
 	got := a.Analyze(1, string(source))
-	if got.Detector != "csharp-lexical-v8" || len(got.Facts) == 0 {
+	if got.Detector != "csharp-lexical-v9" || len(got.Facts) == 0 {
 		t.Fatalf("expected C# lexical fallback for incomplete syntax: %+v", got)
 	}
 }

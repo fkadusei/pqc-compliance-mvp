@@ -1,5 +1,18 @@
 # Scanner quality measurements
 
+## Receiver checkpoint: PQC-052C8C4C
+
+Six desired nullable/local/conditional/forgiving/bare-field/qualified-field source
+calls were absent in both v8 modes; the unchanged authored cases now pass, plus
+a forward field declaration. The seven-finding `dotnet-receiver` fixture remains
+all GRAY, with two factories, one ordinary nullable call, one conditional call,
+two field calls and one injected-field candidate. State/shadow/escape/class/budget
+tests preserve uncertainty and private arguments. Nine Otp.NET sites and sixteen
+ASP.NET findings remain; this is bounded sample evidence, not qualified accuracy.
+UserManager.cs now has an explicit semantic-method-budget coverage failure; its
+two safe prior observations remain, so conservation does not hide the limit.
+See [ADR 0249](adr/0249-bounded-csharp-receiver-context.md).
+
 ## Same-file using checkpoint: PQC-052C8C4B
 
 The four-call `testdata/repositories/dotnet-using` fixture expects classical two

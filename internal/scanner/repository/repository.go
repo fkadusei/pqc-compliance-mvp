@@ -182,6 +182,9 @@ func (s Scanner) Scan(ctx context.Context, target scanner.Target) scanner.Result
 		}
 		closeErr := f.Close()
 		if scanErr != nil {
+			if errors.Is(scanErr, errReceiverAnalysis) {
+				out.Findings = append(out.Findings, findings...)
+			}
 			if errors.Is(scanErr, context.Canceled) || errors.Is(scanErr, context.DeadlineExceeded) {
 				return scanErr
 			}
@@ -493,6 +496,10 @@ func (s Scanner) readSource(ctx context.Context, root, path string, r io.Reader,
 }
 
 func (s Scanner) scanLines(ctx context.Context, root, path string, lines []string, analyzer detector.Analyzer) ([]model.Finding, error) {
+	incomplete := false
+	if bounded, ok := analyzer.(detector.AnalysisBudget); ok && bounded.BudgetExceeded() {
+		incomplete = true
+	}
 	var findings []model.Finding
 	ext := strings.ToLower(filepath.Ext(path))
 	if (ext == ".java" || ext == ".cs") && detector.UnverifiedPatternFallback(analyzer) {
@@ -512,10 +519,10 @@ func (s Scanner) scanLines(ctx context.Context, root, path string, lines []strin
 			matchText += " " + strings.Join(analyzed.Facts, " ")
 		}
 		for _, rule := range s.DB.Rules {
-			if (rule.ID == "csharp-static-mac" || rule.ID == "csharp-static-hash") && (ext != ".cs" || analyzed.Detector != "csharp-tree-sitter-v8" && analyzed.Detector != "csharp-lexical-v8") {
+			if (rule.ID == "csharp-static-mac" || rule.ID == "csharp-static-hash") && (ext != ".cs" || analyzed.Detector != "csharp-tree-sitter-v9" && analyzed.Detector != "csharp-lexical-v9") {
 				continue
 			}
-			if ext == ".cs" && (analyzed.Detector == "csharp-tree-sitter-v8" || analyzed.Detector == "csharp-lexical-v8") {
+			if ext == ".cs" && (analyzed.Detector == "csharp-tree-sitter-v9" || analyzed.Detector == "csharp-lexical-v9") {
 				if filter, ok := analyzer.(detector.ConstructionFilter); ok {
 					for ordinal, fact := range filter.ConstructionFacts(line, rule.ID) {
 						cfg := cryptodb.CSharpConstructionParameters([]string{fact})
@@ -538,13 +545,13 @@ func (s Scanner) scanLines(ctx context.Context, root, path string, lines []strin
 					}
 				}
 			}
-			if rule.ID == "csharp-pbkdf2" && (ext != ".cs" || analyzed.Detector != "csharp-tree-sitter-v8" && analyzed.Detector != "csharp-lexical-v8") {
+			if rule.ID == "csharp-pbkdf2" && (ext != ".cs" || analyzed.Detector != "csharp-tree-sitter-v9" && analyzed.Detector != "csharp-lexical-v9") {
 				continue
 			}
-			if (rule.ID == "csharp-hash-factory" || rule.ID == "csharp-crypto-rng") && (ext != ".cs" || analyzed.Detector != "csharp-tree-sitter-v8" && analyzed.Detector != "csharp-lexical-v8") {
+			if (rule.ID == "csharp-hash-factory" || rule.ID == "csharp-crypto-rng") && (ext != ".cs" || analyzed.Detector != "csharp-tree-sitter-v9" && analyzed.Detector != "csharp-lexical-v9") {
 				continue
 			}
-			if rule.ID == "csharp-unresolved-hmac-call" && (ext != ".cs" || analyzed.Detector != "csharp-tree-sitter-v8" && analyzed.Detector != "csharp-lexical-v8") {
+			if rule.ID == "csharp-unresolved-hmac-call" && (ext != ".cs" || analyzed.Detector != "csharp-tree-sitter-v9" && analyzed.Detector != "csharp-lexical-v9") {
 				continue
 			}
 			if (rule.ID == "java-mac-factory" || rule.ID == "java-key-generator-factory") &&
@@ -572,7 +579,7 @@ func (s Scanner) scanLines(ctx context.Context, root, path string, lines []strin
 				continue
 			}
 			if rule.ID == "hmac" && (strings.Contains(ruleText, "parameter-provenance=bounded-csharp-hmac-receiver-v1") || strings.Contains(ruleText, "parameter-provenance=bounded-csharp-hmac-v1")) &&
-				(ext != ".cs" || analyzed.Detector != "csharp-tree-sitter-v8" && analyzed.Detector != "csharp-lexical-v8") {
+				(ext != ".cs" || analyzed.Detector != "csharp-tree-sitter-v9" && analyzed.Detector != "csharp-lexical-v9") {
 				continue // This normalized receiver call requires exact C8A admission.
 			}
 			rel, _ := filepath.Rel(root, path)
@@ -640,7 +647,7 @@ func (s Scanner) scanLines(ctx context.Context, root, path string, lines []strin
 			}
 			if rule.ID == "hmac" && (ext == ".java" || ext == ".cs") && strings.Contains(ruleLine.Searchable, "; factory-observation") {
 				use = "factory-observation"
-				if ext == ".cs" && (analyzed.Detector == "csharp-tree-sitter-v8" || analyzed.Detector == "csharp-lexical-v8") && len(ruleLine.Facts) > 1 {
+				if ext == ".cs" && (analyzed.Detector == "csharp-tree-sitter-v9" || analyzed.Detector == "csharp-lexical-v9") && len(ruleLine.Facts) > 1 {
 					legacy := false
 					for _, fact := range ruleLine.Facts {
 						if fact == "HMACMD5(); factory-observation; parameter-provenance=bounded-csharp-hmac-v1" {
@@ -652,6 +659,16 @@ func (s Scanner) scanLines(ctx context.Context, root, path string, lines []strin
 					if legacy && algorithm != "Co-located weak MAC factory selections" {
 						algorithm = "Co-located legacy MAC factory selections"
 					}
+				}
+			}
+			if ext == ".cs" && (rule.ID == "hmac" || rule.ID == "csharp-crypto-rng") && (analyzed.Detector == "csharp-tree-sitter-v9" || analyzed.Detector == "csharp-lexical-v9") && use != "factory-observation" && use != "unresolved-operation-observation" {
+				if strings.Contains(ruleText, "; receiver-basis=field") {
+					use = "field-source-observation"
+					ruleLine.Confidence = "MEDIUM"
+				}
+				if strings.Contains(ruleText, "; receiver-access=conditional") {
+					use = "conditional-source-observation"
+					ruleLine.Confidence = "MEDIUM"
 				}
 			}
 			if rule.ID == "java-key-generator-factory" {
@@ -671,8 +688,13 @@ func (s Scanner) scanLines(ctx context.Context, root, path string, lines []strin
 			findings = append(findings, model.Finding{ID: fmt.Sprintf("%x", sum[:8]), RuleID: rule.ID, RuleVersion: s.DB.Version, Scanner: s.Name(), Category: rule.Category, Algorithm: algorithm, Use: use, QuantumRisk: rule.QuantumRisk, Status: rule.Status, Confidence: ruleLine.Confidence, Detector: ruleLine.Detector, EvidenceKind: ruleLine.Kind, SemanticFacts: ruleLine.Facts, Location: model.Location{File: filepath.ToSlash(rel), Line: line}, Evidence: evidence, Remediation: remediation(rule)})
 		}
 	}
+	if incomplete {
+		return findings, errReceiverAnalysis
+	}
 	return findings, nil
 }
+
+var errReceiverAnalysis = errors.New("bounded source receiver analysis could not complete within its supported format or budget; retained observations are partial")
 
 func withinRoot(root, path string) bool {
 	rel, err := filepath.Rel(root, path)

@@ -1,5 +1,11 @@
 # PQCScan administrator guide
 
+**C8C4C:** nullable and selected readonly field calls can now appear as source
+observations. Conditional/declared-field wording is not runtime or key assurance.
+Injection, reference escape, reassignment and ambiguous class/state remain unknown;
+format/budget failure is failed coverage, not a successful empty scan. No project
+execution or key inspection occurs. [Report guidance](../ASSESSMENT_AND_REPORTS.md).
+
 **C8C4B:** selected same-file global/global:: imports and aliases are recognized
 without building projects. Imports from sibling namespaces, conditional/ambiguous
 declarations and cross-file compilation membership do not establish ownership.

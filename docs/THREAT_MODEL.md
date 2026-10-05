@@ -1,5 +1,13 @@
 # MVP Threat Model
 
+Receiver-state laundering (ADR 0249): nullable/forgiving syntax, readonly fields,
+constructor writes, escapes, shadows or partial/inherited class state could invent
+non-null/runtime/key assurance or let a local variable authorize `this.field`.
+Bounded same-class declaration/state checks close selected paths; rejected typed
+calls remain candidates. Conditional roles retain UNKNOWN/LOW, field context
+MEDIUM, and all key/digest/tag/entropy/runtime properties remain unproven.
+Semantic format/budget failure closes file coverage rather than gaining GREEN.
+
 Import/metadata laundering (ADR 0248): sibling namespace, conditional imports,
 duplicate aliases, invalid placement, shadows or project-wide propagation could
 invent type ownership. Bounded same-file directive scope closes selected shared

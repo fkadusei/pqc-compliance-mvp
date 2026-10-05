@@ -1,5 +1,13 @@
 # Architecture and delivery traceability
 
+PQC-052C8C4C / ADR 0249 → `csharp_receiver.go`, nullable access and bounded
+private-readonly fields, `AnalysisBudget` collection closure, versioned source
+roles/classical prefixes → six previously missing desired cases plus forward
+declaration, state/escape/shadow/qualification/conditional/pruning/privacy/budget
+tests and seven-GRAY engine/report fixture. C# v9/rules 1.16.0/matrix 1.22.0/
+classical 1.14.0; v6-v8 request guards and v7-v9 factory metadata remain compatible.
+C9A is next; broader C8C4 and independent qualification remain open.
+
 PQC-052C8C4B / ADR 0248 → `csharp_using.go`, shared same-file ownership and
 alias-backed HMAC factories; exact v8 collector gates and v7/v8 closed pruned
 factory digest → scope/global/alias/conditional/budget/opaque tests, four-call

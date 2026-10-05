@@ -15,6 +15,17 @@ type operationContext struct {
 }
 
 func inferOperation(finding model.Finding) operationContext {
+	if (finding.Detector == "csharp-tree-sitter-v9" || finding.Detector == "csharp-lexical-v9") && (finding.RuleID == "hmac" || finding.RuleID == "csharp-crypto-rng") {
+		if finding.Use == "conditional-source-observation" {
+			return operationContext{model.OperationUnknown, "LOW"}
+		}
+		if finding.Use == "field-source-observation" {
+			if finding.RuleID == "hmac" {
+				return operationContext{model.OperationMessageAuthentication, "MEDIUM"}
+			}
+			return operationContext{model.OperationRandomGeneration, "MEDIUM"}
+		}
+	}
 	if p, ok := csharpPrunedRSAOperation(finding); ok {
 		return operationContext{p.Operation, p.OperationConfidence}
 	}
@@ -106,7 +117,7 @@ func inferOperation(finding model.Finding) operationContext {
 }
 
 func csharpConstructionObservation(f model.Finding) bool {
-	if f.Detector != "csharp-tree-sitter-v8" && f.Detector != "csharp-lexical-v8" && f.Detector != "csharp-tree-sitter-v7" && f.Detector != "csharp-lexical-v7" && f.Detector != "csharp-tree-sitter-v6" && f.Detector != "csharp-lexical-v6" {
+	if f.Detector != "csharp-tree-sitter-v9" && f.Detector != "csharp-lexical-v9" && f.Detector != "csharp-tree-sitter-v8" && f.Detector != "csharp-lexical-v8" && f.Detector != "csharp-tree-sitter-v7" && f.Detector != "csharp-lexical-v7" && f.Detector != "csharp-tree-sitter-v6" && f.Detector != "csharp-lexical-v6" {
 		return false
 	}
 	if f.Use != "factory-observation" && f.Use != "invalid-factory-observation" && f.Use != "unresolved-operation-observation" && f.Use != "key-generation-request" {

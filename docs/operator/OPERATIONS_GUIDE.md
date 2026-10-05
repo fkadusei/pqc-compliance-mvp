@@ -1,5 +1,12 @@
 # PQCScan operator guide
 
+**C8C4C:** scan `testdata/repositories/dotnet-receiver` for seven GRAY observations
+with separate factory, nullable/conditional, declared-field and candidate contexts.
+No SDK/cloud/migration is required. Source-format or semantic-budget failure must
+be investigated, not read as absence of crypto. C# v9/rules 1.16.0/matrix 1.22.0/
+classical 1.14.0; rule-pinned jobs need deliberate compatibility registration.
+[Limits](../adr/0249-bounded-csharp-receiver-context.md).
+
 **C8C4B:** scan `testdata/repositories/dotnet-using` for four synthetic findings:
 two classical failures and two unknown/review observations. No SDK, cloud, database
 migration or target execution is needed. C# v8/rules 1.15.0/matrix 1.21.0/classical

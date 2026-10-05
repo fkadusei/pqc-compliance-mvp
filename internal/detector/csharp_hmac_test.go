@@ -132,6 +132,8 @@ func TestCSharpUnresolvedHMACCallIsRetainedWithoutOperationProof(t *testing.T) {
 func FuzzCSharpHMACClosedFacts(f *testing.F) {
 	f.Add([]byte(`using System.Security.Cryptography; class C { void M(byte[] data) { HMAC h=Build(); h.ComputeHash(data); } }`))
 	f.Add([]byte(`class HMAC {} class C { object M() { return new HMAC(); } }`))
+	f.Add([]byte(`using System.Security.Cryptography; class C {byte[] F(HMAC? mac,byte[] data){return mac?.ComputeHash(data);}}`))
+	f.Add([]byte(`using System.Security.Cryptography; class C {private readonly HMACSHA256 mac=new HMACSHA256(key);byte[] F(byte[] data){return this.mac.ComputeHash(data);}}`))
 	f.Fuzz(func(t *testing.T, source []byte) {
 		if len(source) > 64*1024 {
 			t.Skip()

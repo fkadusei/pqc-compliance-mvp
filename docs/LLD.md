@@ -562,6 +562,15 @@ Agent-capable operations use the same strict schema, idempotency, expected-versi
 
 ## Testing strategy
 
+ADR 0249 / C8C4C adds `csharp_receiver.go`, 128-field bounded declaration/state
+admission and selected nullable call syntax. `AnalysisBudget` is an optional
+internal collector contract; unfinished bounded C# analysis fails coverage with
+closed error while safe prior observations remain. Raw unverified syntax is still
+rejected. Existing profiles carry only fixed field/
+conditional suffixes; Use persists interpretation after pruning. Conditional
+operation remains UNKNOWN/LOW and field operation MEDIUM, with zero inferred
+key/tag/entropy/strength or field-operation digest. No report/database field change.
+
 ADR 0248 / C8C4B uses `csharp_using.go` over the existing bounded token/scope
 representation. Compilation, namespace and file-scoped directives have exact
 visibility; aliases canonicalize only after ownership admission. Conditional/

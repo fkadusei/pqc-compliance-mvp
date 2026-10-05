@@ -20,6 +20,10 @@ type Analyzer interface {
 	Analyze(number int, raw string) Line
 }
 
+// AnalysisBudget reports bounded semantic work that could not be completed.
+// Collectors must close coverage, not claim a successful fully inspected file.
+type AnalysisBudget interface{ BudgetExceeded() bool }
+
 // RuleFilter lets a semantic analyzer reject lexical attribution it can disprove.
 // Absence of this interface preserves the explicitly labelled fallback behavior.
 type RuleFilter interface {

@@ -320,6 +320,11 @@ The reusable engine is the shared collection/report core for CLI and authenticat
 
 ## Current validation boundary
 
+ADR 0249 / C8C4C: bounded same-file receiver declarations/state → opaque nullable/
+field source facts → versioned conditional/field roles → deterministic unknown/
+review and compatible report/metadata. No runtime, key or object-state assurance;
+unfinished semantic work closes collection coverage through an optional budget seam.
+
 ADR 0248 / C8C4B: same-file bounded directives → scoped global/type-alias context
 → existing closed primitive observations → deterministic failure/review → safe
 report/metadata consumers. No build/cross-file authority is inferred; strict pruned
