@@ -1,6 +1,7 @@
 {
-  "version": "1.20.0",
+  "version": "1.21.0",
   "rules": [
+    {"id":"openssl-rsa-source","algorithm":"RSA source request (role unresolved)","category":"asymmetric-source","use":"source-request-observation","status":"GRAY","quantum_risk":false,"patterns":["provenance=bounded-openssl-rsa-v1"]},
     {"id":"javascript-webcrypto-source","algorithm":"Unresolved WebCrypto source call","category":"webcrypto-source","use":"source-request-observation","status":"GRAY","quantum_risk":false,"patterns":["provenance=bounded-webcrypto-v1"]},
     {"id":"javascript-jwt-signature","algorithm":"Unresolved JWT/JWS signature source call","category":"signature-source","use":"source-request-observation","status":"GRAY","quantum_risk":false,"patterns":["provenance=bounded-javascript-jwt-v1"]},
     {"id":"java-hash-factory","algorithm":"Unresolved hash factory","category":"hash-factory","use":"factory-observation","status":"GRAY","quantum_risk":false,"patterns":["MessageDigest.getInstance(<opaque>); factory-observation; selector="]},

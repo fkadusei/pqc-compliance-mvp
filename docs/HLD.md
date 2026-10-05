@@ -1,5 +1,17 @@
 # High-Level Design
 
+ADR 0254 / PQC-052C9E adds a read-only C/C++ OpenSSL RSA source branch:
+direct header plus bounded call ownership → masked arguments → separate
+object/context/configuration/key-generation source roles → normalized per-call
+finding → deterministic quantum/classical assessment → CBOM and JSON/HTML.
+`RSA_new` is allocation, not generation; context and key-size setters cannot
+be promoted to actual key properties. The existing semantic and lexical
+parsers remain separate adapters behind a shared admission pass. Build
+conditions, transitive includes, key material, provider runtime and successful
+execution are outside this source boundary. No tenant, network, filesystem or
+remediation authority changes. Wider OpenSSL and ecosystem qualification
+remain planned.
+
 ADR 0253 / PQC-052C9D adds an owned WebCrypto source branch for JavaScript and
 TypeScript: exact global or Node webcrypto receiver → bounded method/algorithm
 request → masked key/data arguments → one normalized per-call finding →

@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
-  "matrix_version": "1.26.0",
-  "ruleset_version": "1.20.0",
+  "matrix_version": "1.27.0",
+  "ruleset_version": "1.21.0",
   "scope": "Repository detection capabilities; not installed-build attestation or production ecosystem qualification.",
   "quality_status": "unmeasured",
   "global_limitations": [
@@ -424,14 +424,19 @@
       "library_versions": "Not qualified against a library release range; syntactic patterns only.",
       "quality": "unmeasured",
       "operations": [
-        "source-call candidate; runtime execution not established"
+        "source-call candidate; runtime execution not established",
+        "Direct OpenSSL RSA allocation/context/configuration and key-generation requests are distinct source roles"
       ],
       "parameters": [
         "Allowlisted cipher/group strings and bounded local const strings",
-        "Literal EVP algorithm identifiers"
+        "Literal EVP algorithm identifiers",
+        "Closed RSA selector only; requested key-size expressions are opaque and never actual key bits"
       ],
       "limitations": [
         "No macro expansion, conditional-compilation selection, linking or negotiated TLS proof.",
+        "New RSA source roles require a direct openssl/rsa.h or openssl/evp.h include and exact unshadowed calls; transitive headers, member lookalikes and mutable macros receive no typed attribution.",
+        "RSA_new allocates an empty object; a key-generation request is not successful generation, actual strength or an active build-path claim.",
+        "Malformed or over-budget selected calls close file coverage without partial typed findings.",
         ".h uses C grammar; .hpp uses C++ grammar.",
         "OpenSSL provider availability and release-version interoperability are unqualified."
       ],
@@ -444,21 +449,26 @@
       "library": "OpenSSL EVP/SSL",
       "api_families": [
         "EVP_PKEY_*",
+        "RSA_new/RSA_generate_key_ex/EVP_RSA_gen",
         "EVP_CIPHER_fetch",
         "SSL_CTX_set_cipher_list",
         "SSL_CTX_set1_groups_list"
       ],
-      "parser": "c-tree-sitter-v1 with cgo",
-      "fallback": "c-family-lexical-v1; pattern-fallback on sanitization failure",
+      "parser": "c-tree-sitter-v1 with cgo; bounded OpenSSL RSA source role v2",
+      "fallback": "c-family-lexical-v2 with inert-string redaction and shared RSA source admission; unrelated failed native parses use lexical fallback",
       "source_files": [
         "internal/detector/cstyle_treesitter.go",
+        "internal/detector/openssl_rsa.go",
+        "internal/cryptodb/openssl_rsa.go",
+        "internal/classical/openssl_rsa.go",
         "internal/cryptodb/rules.json"
       ],
       "test_evidence": [
         {
           "path": "internal/detector/cstyle_treesitter_test.go",
           "symbol": "TestNativeCOpenSSLCallsAndFiltersLookalikes"
-        }
+        },
+        {"path":"internal/scanquality/openssl_source_test.go","symbol":"TestOpenSSLSourceOracleAndReport"}
       ]
     },
     {
@@ -466,14 +476,19 @@
       "library_versions": "Not qualified against a library release range; syntactic patterns only.",
       "quality": "unmeasured",
       "operations": [
-        "source-call candidate; runtime execution not established"
+        "source-call candidate; runtime execution not established",
+        "Direct OpenSSL RSA allocation/context/configuration and key-generation requests are distinct source roles"
       ],
       "parameters": [
         "Allowlisted cipher/group strings and bounded local const strings",
-        "Literal EVP algorithm identifiers"
+        "Literal EVP algorithm identifiers",
+        "Closed RSA selector only; requested key-size expressions are opaque and never actual key bits"
       ],
       "limitations": [
         "No macro expansion, conditional-compilation selection, linking or negotiated TLS proof.",
+        "New RSA source roles require a direct openssl/rsa.h or openssl/evp.h include and exact unshadowed calls; transitive headers, member lookalikes and mutable macros receive no typed attribution.",
+        "RSA_new allocates an empty object; a key-generation request is not successful generation, actual strength or an active build-path claim.",
+        "Malformed or over-budget selected calls close file coverage without partial typed findings.",
         ".h uses C grammar; .hpp uses C++ grammar.",
         "OpenSSL provider availability and release-version interoperability are unqualified."
       ],
@@ -487,21 +502,26 @@
       "library": "OpenSSL EVP/SSL",
       "api_families": [
         "EVP_PKEY_*",
+        "RSA_new/RSA_generate_key_ex/EVP_RSA_gen",
         "EVP_CIPHER_fetch",
         "SSL_CTX_set_cipher_list",
         "SSL_CTX_set1_groups_list"
       ],
-      "parser": "cpp-tree-sitter-v1 with cgo",
-      "fallback": "c-family-lexical-v1; pattern-fallback on sanitization failure",
+      "parser": "cpp-tree-sitter-v1 with cgo; bounded OpenSSL RSA source role v2",
+      "fallback": "c-family-lexical-v2 with inert-string redaction and shared RSA source admission; unrelated failed native parses use lexical fallback",
       "source_files": [
         "internal/detector/cstyle_treesitter.go",
+        "internal/detector/openssl_rsa.go",
+        "internal/cryptodb/openssl_rsa.go",
+        "internal/classical/openssl_rsa.go",
         "internal/cryptodb/rules.json"
       ],
       "test_evidence": [
         {
           "path": "internal/detector/cstyle_treesitter_test.go",
           "symbol": "TestNativeCppRetainsAlgorithmsAndRedactsOtherStrings"
-        }
+        },
+        {"path":"internal/detector/openssl_rsa_test.go","symbol":"TestOpenSSLRSASourceAdmitsOnlyOwnedCalls"}
       ]
     },
     {

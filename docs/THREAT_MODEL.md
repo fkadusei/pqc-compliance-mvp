@@ -1,5 +1,19 @@
 # MVP Threat Model
 
+OpenSSL source role and fallback evidence laundering (ADR 0254): target C/C++
+may contain a lookalike member, macro, local function, quoted exception name,
+conditional branch, oversized call or private argument. Exact direct-header
+and call admission, conservative shadow/arity checks, bounded traversal,
+argument masking and closed facts prevent these from becoming an owned
+operation or exposing key/data arguments on the reviewed path. The lexical
+fallback masks inert strings before call search and redacts unapproved fact
+strings. Independent same-line IDs and metadata-only validation prevent one
+call's role or key bits from approving another. A key-size setter or empty
+`RSA_new` cannot become actual key-generation proof; a key-generation source
+request retains quantum risk but no actual-size or runtime claim. Macro
+expansion, transitive headers, build selection and dynamic provider state
+remain unverified, so these observations cannot produce GREEN.
+
 WebCrypto source spoofing and key-body disclosure (ADR 0253): target-controlled
 lookalike `subtle` objects, shadowed globals, mutated imports, dynamic method
 access and type annotations cannot by themselves create an owned C9D finding.

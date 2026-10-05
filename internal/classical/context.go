@@ -16,6 +16,9 @@ type operationContext struct {
 }
 
 func inferOperation(finding model.Finding) operationContext {
+	if finding.RuleID == cryptodb.OpenSSLRSASourceRule {
+		return openSSLRSASourceOperation(opensslRSASourceContext(finding))
+	}
 	if finding.RuleID == cryptodb.JavaScriptWebCryptoRule {
 		return webCryptoSourceOperation(javascriptWebCryptoContext(finding))
 	}

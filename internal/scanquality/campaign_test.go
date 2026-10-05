@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/example/pqcscan/internal/app"
+	"github.com/example/pqcscan/internal/cryptodb"
 	"github.com/example/pqcscan/internal/engine"
 	"github.com/example/pqcscan/internal/model"
 	"github.com/example/pqcscan/internal/report"
@@ -266,6 +267,14 @@ func assertCampaignConservation(t *testing.T, id string, findings []model.Findin
 			}
 			continue
 		}
+		if id == "poco-crypto" && adjudicatedOpenSSLDescription(old.Rule, old.File, old.Line) {
+			for _, current := range findings {
+				if current.Location.File == old.File && current.Location.Line == old.Line {
+					t.Fatal("adjudicated OpenSSL exception text became an operation")
+				}
+			}
+			continue
+		}
 		preserved := false
 		for _, current := range findings {
 			if current.Location.File != old.File || current.Location.Line != old.Line {
@@ -273,6 +282,13 @@ func assertCampaignConservation(t *testing.T, id string, findings []model.Findin
 			}
 			if current.RuleID == old.Rule {
 				preserved = true
+			}
+			if id == "poco-crypto" && old.Rule == "rsa" && old.File == "Crypto/src/RSAKeyImpl.cpp" && current.RuleID == cryptodb.OpenSSLRSASourceRule {
+				expected := map[int]string{76: "context-construction", 84: "key-configuration-request", 319: "key-generation-request"}[old.Line]
+				p := cryptodb.OpenSSLRSASourceParameters(current.SemanticFacts)
+				if expected != "" && p.Valid && p.Role == expected && current.Use == expected && current.QuantumRisk == (expected == "key-generation-request") && current.Parameters != nil && current.Parameters.KeySizeBits == 0 && current.Parameters.EstimatedSecurityStrengthBits == 0 && current.Parameters.OperationConfidence != "HIGH" {
+					preserved = true // A source-backed role replaces an overstated generic RSA use.
+				}
 			}
 			// C8C3 reclassifies the unchanged owned HMACSHA1.TryHashData source site
 			// as a dedicated static MAC, preserving its legacy digest/review status.
@@ -295,6 +311,21 @@ func assertCampaignConservation(t *testing.T, id string, findings []model.Findin
 			t.Errorf("prior observation lost: project=%s rule=%s file=%s line=%d; adjudicate explicitly rather than dropping baseline", id, old.Rule, old.File, old.Line)
 		}
 	}
+}
+
+func adjudicatedOpenSSLDescription(rule, file string, line int) bool {
+	if rule != "rsa" {
+		return false
+	}
+	switch file {
+	case "Crypto/src/EVPPKey.cpp":
+		return line == 217 || line == 218
+	case "Crypto/src/RSADigestEngine.cpp":
+		return line == 83 || line == 138
+	case "Crypto/src/RSAKeyImpl.cpp":
+		return line == 87
+	}
+	return false
 }
 
 func adjudicatedJWTDeclaration(t *testing.T, rule, file string, line int) bool {

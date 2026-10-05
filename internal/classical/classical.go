@@ -16,7 +16,7 @@ import (
 
 const (
 	ProfileName    = "NIST"
-	ProfileVersion = "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.18.0"
+	ProfileVersion = "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.19.0"
 )
 
 type Result struct {
@@ -88,6 +88,9 @@ func extractCryptographicParameters(finding model.Finding, assessment model.Clas
 	combined := findingText(finding)
 	parameters := model.CryptographicParameters{Operation: assessment.Operation, OperationConfidence: assessment.OperationConfidence,
 		EstimatedSecurityStrengthBits: assessment.StrengthBits}
+	if finding.RuleID == cryptodb.OpenSSLRSASourceRule {
+		return &parameters // Construction and requests never establish actual key size or strength.
+	}
 	if finding.RuleID == cryptodb.JavaScriptWebCryptoRule {
 		p := javascriptWebCryptoContext(finding)
 		parameters.Digest, parameters.Padding = p.Digest, p.Padding
@@ -317,6 +320,15 @@ func assess(finding model.Finding, context EvaluationContext) (model.ClassicalAs
 	}
 
 	combined := findingText(finding)
+	if finding.RuleID == cryptodb.OpenSSLRSASourceRule {
+		p := opensslRSASourceContext(finding)
+		reason := "An OpenSSL RSA source call is inventoried; build selection, actual key material, key size, provider and runtime success are not established."
+		if p.Valid && p.Method == "RSA_new" {
+			reason += " RSA_new allocates an empty object and is deprecated in OpenSSL 3.0; it is not key generation."
+		}
+		set(model.Gray, model.ComplianceReviewRequired, reason, "OpenSSL RSA source inventory; NIST SP 800-131A Rev. 2", 0)
+		return classical, standard
+	}
 	if finding.RuleID == cryptodb.JavaScriptWebCryptoRule {
 		p := javascriptWebCryptoContext(finding)
 		reason := "A WebCrypto source request is inventoried; actual key material, strength, provider, selected key parameters and runtime execution are not established."

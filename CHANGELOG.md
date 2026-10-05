@@ -1,5 +1,17 @@
 # Changelog
 
+- PQC-052C9E / ADR 0254: distinguish exact OpenSSL RSA object allocation,
+  context, key-size configuration and key-generation source calls in C/C++.
+  Mask call arguments, retain separate same-line observations and prevent
+  source requests from approving actual key properties. Native and lexical
+  fixtures find ten owned calls; the POCO selection gains six role-specific
+  RSA sites including `RSA_new()`. Three generic source rows become typed
+  roles, while five fallback exception strings are adjudicated inert. Base
+  C/C++ lexical v2 masks quoted text and redacts unsafe fact strings. Rules
+  1.21.0/matrix 1.27.0/classical 1.19.0/corpus 1.3.3; source/report/schema,
+  database, dependencies and authority unchanged. B2G6 independent
+  adjudication and full OpenSSL ecosystem qualification remain open.
+
 - PQC-052C9D / ADR 0253: add bounded typed WebCrypto source observations for
   exact JavaScript/TypeScript global or Node receivers. HMAC/RSA-OAEP
   generate/import and sign/verify/encrypt/decrypt calls have separate roles,

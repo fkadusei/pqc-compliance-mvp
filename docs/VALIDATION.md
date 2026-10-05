@@ -1,5 +1,55 @@
 # Validation Record
 
+## PQC-052C9E bounded OpenSSL RSA source context — 2026-10-05
+
+Change class: bounded C/C++ detector and lexical evidence-safety repair,
+role-specific CryptoDB source rule, classical interpretation, source-only
+organization-policy gate, support matrix and desired quality corpus. Affected
+consumers are the repository scanner, engine, CLI, classical/policy evaluator,
+CBOM and JSON/HTML report. Source 0.100.0/report 1.5.0 and persisted schemas,
+database, dependencies, tenant/network/execution authority are unchanged.
+CryptoDB 1.21.0, matrix 1.27.0, classical 1.19.0 and corpus 1.3.3 version the
+new interpretation. ADR 0254 records the OpenSSL API and source-boundary choice.
+
+Passed locally: fresh native and non-cgo OpenSSL oracle/report/canary tests;
+`make test-scanner-quality` in both modes; `make test-scanner-campaign` in both
+modes plus four acquisition checks; affected detector/CryptoDB/classical/
+repository/quality/policy/matrix/engine/app/report/execution/SQLite tests;
+affected-package race tests; affected-package `go vet`; `make test-governance`;
+`make build`; Windows AMD64/ARM64 compile-only checks with
+`make test-platform-builds`; `TestScanFileAllocationBudget`; and
+`git diff --check`. Bounded five-second fuzz runs passed for closed OpenSSL
+facts (33,142 executions), C-style parser input (16,651 executions) and
+private-key-body exclusion (18,792 executions). The full `make test` Go suite
+passed after the sandbox granted local loopback listener access; unaffected
+packages in that run may have used Go's test cache. The first full-suite
+attempt failed only where the sandbox denied temporary localhost/Unix binds,
+not from a scanner assertion. Frontend/browser, PostgreSQL, Docker, cloud and
+live-provider gates are omitted because those behavior and authority paths
+did not change. Windows cross-builds are not Windows runtime evidence.
+
+The independently authored four-file C/C++ fixture yields ten separate
+role-specific OpenSSL findings in both modes and zero findings from macro
+shadow/missing-include files; two same-line allocations keep distinct IDs.
+Construction/configuration remain UNKNOWN/LOW and quantum GRAY; direct RSA
+generation requests retain quantum RED without actual-size or runtime proof.
+JSON/HTML selected-call and provider-query canaries are absent. Pruned facts
+repeat the same classical/typed interpretation; positive organization-policy
+requirements cannot PASS from the new rule, while exact denies still FAIL.
+A direct CLI scan reports ten findings, RED overall/PQC, GRAY classical/
+standards and complete four-file collection.
+
+All eight unchanged campaign selections rerun in both modes. On POCO, six
+role-specific RSA source calls appear, including `RSA_new()` at line 311 and
+generation at 319. Three former generic RSA rows have explicit source-backed
+replacements; five non-cgo exception-message false positives are adjudicated
+inert without rewriting the frozen checkpoint. Other previous observations
+are conserved. Current POCO totals are 21 native/29 fallback with zero failed
+files; the pre-existing C# campaign collection failure remains visible. These
+counts and small synthetic matches are not ecosystem accuracy, build-path,
+key-strength or production qualification. Required remote CI/review remains
+a separate merge gate; no skipped job is reported as passed.
+
 ## PQC-052C9D typed WebCrypto source evidence — 2026-10-05
 
 Change class: scanner detector, closed CryptoDB rule/profile, classical source

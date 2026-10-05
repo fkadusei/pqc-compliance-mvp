@@ -1,5 +1,29 @@
 # Scanner quality measurements
 
+## OpenSSL RSA source checkpoint: PQC-052C9E
+
+An independently authored C/C++ development fixture has ten exact OpenSSL RSA
+source calls across object allocation, algorithm-context creation, key-size
+configuration and key-generation requests. Both native and non-cgo modes find
+all ten and emit no finding from the macro-shadow and missing-include files.
+Four new desired-corpus cases supply three positive locations and one
+desired-empty negative. The existing C context case is corrected from generic
+RSA use to a role-specific source request. Sample-level matches are not
+OpenSSL ecosystem precision, recall or provider qualification.
+
+`RSA_new()` is an empty-object allocation, so it carries UNKNOWN/LOW operation
+and no quantum-risk flag. An RSA key-generation request retains quantum RED,
+with no actual key bits, estimated strength or runtime success inferred.
+Same-line identities, pruned metadata, policy non-approval, malformed/budget
+closure and JSON/HTML argument canaries are tested. On unchanged POCO source,
+six OpenSSL RSA source roles appear in both modes. Three formerly generic RSA
+locations receive exact narrower replacements; five non-cgo exception-message
+false positives are removed only after source-backed review. POCO totals are
+21 native and 29 fallback versus prior 18/31, with zero collection failures.
+The remaining native/fallback gap and conditional build paths remain open.
+CryptoDB 1.21.0/matrix 1.27.0/classical 1.19.0/corpus 1.3.3.
+[Decision](adr/0254-bounded-openssl-rsa-source-context.md).
+
 ## Typed WebCrypto source checkpoint: PQC-052C9D
 
 An independent fresh mini-repository contains HMAC and RSA-OAEP generation,

@@ -63,8 +63,8 @@ func TestCAndCSharpDetectorsHavePortableFallbacks(t *testing.T) {
 		source    string
 		detectors map[string]bool
 	}{
-		{"keys.c", "int main(void) { return EVP_PKEY_CTX_new_id(EVP_PKEY_RSA, NULL); }\n", map[string]bool{"c-tree-sitter-v1": true, "c-family-lexical-v1": true}},
-		{"keys.cpp", "auto key() { return EVP_PKEY_CTX_new_id(EVP_PKEY_RSA, nullptr); }\n", map[string]bool{"cpp-tree-sitter-v1": true, "c-family-lexical-v1": true}},
+		{"keys.c", "int main(void) { return EVP_PKEY_CTX_new_id(EVP_PKEY_RSA, NULL); }\n", map[string]bool{"c-tree-sitter-v1": true, "c-family-lexical-v2": true}},
+		{"keys.cpp", "auto key() { return EVP_PKEY_CTX_new_id(EVP_PKEY_RSA, nullptr); }\n", map[string]bool{"cpp-tree-sitter-v1": true, "c-family-lexical-v2": true}},
 		{"Service.cs", "class S { object Key() { return RSA.Create(); } }\n", map[string]bool{"csharp-tree-sitter-v9": true, "csharp-lexical-v9": true}},
 	}
 	for _, tc := range tests {

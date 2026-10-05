@@ -1,5 +1,19 @@
 # Architecture and delivery traceability
 
+PQC-052C9E / ADR 0254 → `detector/openssl_rsa.go`, lexical C/C++ v2,
+`cryptodb/openssl_rsa.go`, classical/policy guards, ordinal-preserving
+repository findings, matrix 1.27.0, corpus 1.3.3 and fresh C/C++ oracle →
+exact direct-header RSA allocation/context/configuration versus generation
+source roles; opaque arguments, no actual key bits/strength or positive policy
+approval. Ten fresh fixture calls match native/non-cgo with zero lookalikes;
+POCO has six selected source roles, including `RSA_new` at 311 and separate
+generation at 319. Three formerly generic POCO RSA rows are source-backed
+role replacements and five fallback exception-message rows are adjudicated
+inert without rewriting the frozen checkpoint. Other eight-project observations
+remain conserved. CryptoDB 1.21.0/classical 1.19.0; source/report/schema,
+dependencies, tenant and execution authority unchanged. B2G6 independent
+adjudication and broader OpenSSL/build qualification remain open.
+
 PQC-052C9D / ADR 0253 → `javascript_webcrypto.go` detector/CryptoDB/classical
 profiles, new source-only policy gate, ordinal-preserving repository projection,
 matrix 1.26.0, corpus 1.3.2, fresh JavaScript/TypeScript fixture and oracle →

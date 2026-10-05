@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
-  "corpus_version": "1.3.2",
-  "provenance": "35 original synthetic source snippets, six original manifest cases and two embedded BSD-3-Clause Go 1.26.6 public examples. See public/go/PROVENANCE.md. Targets are never executed or compiled. Expectations are authored before measurement.",
+  "corpus_version": "1.3.3",
+  "provenance": "39 original synthetic source snippets, six original manifest cases and two embedded BSD-3-Clause Go 1.26.6 public examples. See public/go/PROVENANCE.md. Targets are never executed or compiled. Expectations are authored before measurement.",
   "review_status": "author-reviewed; independent review pending",
   "scope": "Rule-and-source-line detection plus selected literal parameters; separately measured exact direct-dependency declarations. Not full crypto inventory, runtime liveness, policy correctness, or per-library production qualification.",
   "cases": [
@@ -274,18 +274,50 @@
       "rationale": "A same-named unowned method must not create WebCrypto evidence."
     },
     {
+      "id": "openssl-rsa-allocation",
+      "profile": "c-openssl",
+      "filename": "sample.c",
+      "source": "#include <openssl/rsa.h>\nRSA *f(void) { return RSA_new(); }\n",
+      "expected": [{"rule_id":"openssl-rsa-source","line":2,"parameters":{"operation":"unknown"}}],
+      "rationale": "RSA_new allocates an empty object; it is not a generated RSA key."
+    },
+    {
+      "id": "openssl-rsa-keygen-request",
+      "profile": "c-openssl",
+      "filename": "sample.c",
+      "source": "#include <openssl/rsa.h>\nint f(RSA *r, BIGNUM *e) { return RSA_generate_key_ex(r,1024,e,NULL); }\n",
+      "expected": [{"rule_id":"openssl-rsa-source","line":2,"parameters":{"operation":"key-generation"}}],
+      "rationale": "A direct RSA key-generation request carries quantum risk; literal bits are only requested configuration, not actual key strength."
+    },
+    {
+      "id": "openssl-cpp-context-request",
+      "profile": "cpp-openssl",
+      "filename": "sample.cpp",
+      "source": "#include <openssl/evp.h>\nEVP_PKEY_CTX *f() { return EVP_PKEY_CTX_new_from_name(NULL,\"RSA\",NULL); }\n",
+      "expected": [{"rule_id":"openssl-rsa-source","line":2,"parameters":{"operation":"unknown"}}],
+      "rationale": "An exact RSA context request is not evidence that key generation completed or that a provider is available."
+    },
+    {
+      "id": "openssl-cpp-macro-shadow",
+      "profile": "cpp-openssl",
+      "filename": "sample.cpp",
+      "source": "#include <openssl/rsa.h>\n#define RSA_new() fake_allocation()\nRSA *f() { return RSA_new(); }\n",
+      "expected": [],
+      "rationale": "A locally redefined macro cannot be attributed to the OpenSSL function by source spelling alone."
+    },
+    {
       "id": "c-openssl",
       "profile": "c-openssl",
       "filename": "sample.c",
       "source": "#include <openssl/evp.h>\nEVP_PKEY_CTX *f(void) { return EVP_PKEY_CTX_new_id(EVP_PKEY_RSA, NULL); }\n",
       "expected": [
         {
-          "rule_id": "rsa",
+          "rule_id": "openssl-rsa-source",
           "line": 2,
-          "parameters": {}
+          "parameters": {"operation":"unknown"}
         }
       ],
-      "rationale": "OpenSSL RSA context construction."
+      "rationale": "OpenSSL RSA context construction is a source request, not generated key material."
     },
     {
       "id": "c-comment",
