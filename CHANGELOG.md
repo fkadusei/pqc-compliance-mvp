@@ -1,5 +1,16 @@
 # Changelog
 
+- PQC-052C9D / ADR 0253: add bounded typed WebCrypto source observations for
+  exact JavaScript/TypeScript global or Node receivers. HMAC/RSA-OAEP
+  generate/import and sign/verify/encrypt/decrypt calls have separate roles,
+  opaque key/data arguments, source-only parameters and same-line identities.
+  Declared SHA-1 receives review; RSA-OAEP retains quantum risk. No source
+  request approves actual key properties or runtime use. Fresh fixtures and
+  both-mode campaign conservation pass. New-rule JS v5/TS v2, CryptoDB 1.20.0,
+  matrix 1.26.0, classical 1.18.0 and corpus 1.3.2; source/report/schema,
+  database, dependencies and authority unchanged. C9E and independent
+  ecosystem qualification remain open.
+
 - PQC-052C9C / ADR 0252: bounded owned JavaScript jsonwebtoken/jws source
   requests and streaming-factory inventory, opaque arguments, closed explicit
   selectors, per-call identity and pruned metadata/policy guards. Three real

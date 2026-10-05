@@ -2,6 +2,17 @@
 
 Slice: **PQC-052B2G5** · [ADR 0241](adr/0241-broad-public-scanner-campaign.md)
 
+**PQC-052C9D follow-up:** the new typed WebCrypto detector is developed and
+scored against fresh HMAC/RSA-OAEP JavaScript/TypeScript fixtures, not the
+reserved jose selection. All eight unchanged campaign selections still pass
+their prior-observation conservation tests in native and non-cgo modes. The
+reserved TypeScript selection now has 13 native and 24 fallback findings, with
+zero collection failures; these added candidates have no independently
+adjudicated correctness claim. The pre-existing C# collection failure remains.
+CryptoDB 1.20.0/matrix 1.26.0/classical 1.18.0/corpus 1.3.2 version the new
+sample-level interpretation. Historical B2G5 and C9C counts below remain
+unchanged. [ADR 0253](adr/0253-bounded-webcrypto-source-evidence.md).
+
 **PQC-052C9C follow-up:** JSONWebtoken has three actual owned JWS source sites
 in both modes: sign.js:232 streaming construction, sign.js:246 signing and
 verify.js:165 verification. All selectors remain unknown; zero collection errors

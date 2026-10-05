@@ -16,6 +16,9 @@ type operationContext struct {
 }
 
 func inferOperation(finding model.Finding) operationContext {
+	if finding.RuleID == cryptodb.JavaScriptWebCryptoRule {
+		return webCryptoSourceOperation(javascriptWebCryptoContext(finding))
+	}
 	if finding.RuleID == cryptodb.JavaScriptJWTRule {
 		return jwtSourceOperation(javascriptJWTContext(finding))
 	}

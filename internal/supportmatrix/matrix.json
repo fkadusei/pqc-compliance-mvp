@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
-  "matrix_version": "1.25.0",
-  "ruleset_version": "1.19.0",
+  "matrix_version": "1.26.0",
+  "ruleset_version": "1.20.0",
   "scope": "Repository detection capabilities; not installed-build attestation or production ecosystem qualification.",
   "quality_status": "unmeasured",
   "global_limitations": [
@@ -332,6 +332,36 @@
           "path": "internal/detector/cstyle_treesitter_test.go",
           "symbol": "TestNativeTypeScriptAndTSX"
         }
+      ]
+    },
+    {
+      "id": "javascript-webcrypto-source",
+      "status": "bounded-patterns",
+      "language": "JavaScript/TypeScript",
+      "extensions": [".js", ".jsx", ".ts", ".tsx"],
+      "library": "W3C WebCrypto SubtleCrypto and Node webcrypto source requests",
+      "library_versions": "W3C WebCrypto API method shapes; browser and Node implementation/version behavior not qualified.",
+      "quality": "unmeasured",
+      "operations": ["Exact owned generateKey/importKey requests and sign/verify/encrypt/decrypt source calls; runtime execution not established"],
+      "parameters": ["Closed literal HMAC or RSA-OAEP selector and declared SHA-1/256/384/512 hash on generateKey/importKey only; actual key/hash/strength unknown"],
+      "limitations": [
+        "Exact globalThis/window/self/crypto.subtle or node:crypto webcrypto bindings and selected top-level immutable SubtleCrypto aliases only; dynamic/computed access, mutable ownership and cross-file alias flow are unsupported.",
+        "Source arguments are masked before native or lexical parsing. Declared modulus/HMAC lengths, imported key bytes, key usages, runtime provider and successful operation are not attested or used for minimum-key approval.",
+        "Selected six APIs and HMAC/RSA-OAEP only; other algorithms and SubtleCrypto methods remain unresolved. Template expressions and escaped identifier spellings gain no owned WebCrypto claim. Malformed or budget-exceeded selected source closes file coverage.",
+        "Native and non-cgo parsers share bounded admission; no ecosystem accuracy threshold or production qualification is claimed."
+      ],
+      "api_families": ["generateKey", "importKey", "sign", "verify", "encrypt", "decrypt"],
+      "parser": "bounded WebCrypto source admission before JavaScript/TypeScript Tree-sitter with cgo; per-rule JS v5/TS v2",
+      "fallback": "same admission before JavaScript/TypeScript lexical parser with non-cgo; per-rule JS v5/TS v2",
+      "source_files": [
+        "internal/detector/javascript_webcrypto.go",
+        "internal/cryptodb/javascript_webcrypto.go",
+        "internal/classical/javascript_webcrypto.go",
+        "internal/scanner/repository/repository.go"
+      ],
+      "test_evidence": [
+        {"path": "internal/detector/javascript_webcrypto_test.go", "symbol": "TestWebCryptoOwnedCallsAndDenials"},
+        {"path": "internal/scanquality/webcrypto_source_test.go", "symbol": "TestWebCryptoSourceOracle"}
       ]
     },
     {

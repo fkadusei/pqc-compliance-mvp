@@ -1,5 +1,26 @@
 # Scanner quality measurements
 
+## Typed WebCrypto source checkpoint: PQC-052C9D
+
+An independent fresh mini-repository contains HMAC and RSA-OAEP generation,
+import, source-operation and negative lookalike calls. JavaScript and TypeScript
+produce thirteen separately authored owned findings in both native and non-cgo
+modes, including two calls on one line. The negative file produces none. A
+separate four-case desired corpus has three expected WebCrypto observations,
+three matches, zero extras, one desired-empty negative and correct selected
+operation parameters in both modes. These tiny sample ratios are not ecosystem
+precision or recall.
+
+Key/data arguments are absent from JSON/HTML canaries. Generation/import
+requests do not establish actual key bits, provider, implementation or runtime
+success; positive organization-policy requirements stay UNKNOWN. Declared
+SHA-1 HMAC import is classical YELLOW review; RSA-OAEP source requests retain
+quantum RED. Pruned metadata repeats the same classical and typed-parameter
+interpretation. The unchanged eight-project campaign conserves its prior
+observations in both modes; added reserved-source WebCrypto candidates have no
+independent correctness judgment. CryptoDB 1.20.0/matrix 1.26.0/classical
+1.18.0/corpus 1.3.2. [Decision](adr/0253-bounded-webcrypto-source-evidence.md).
+
 ## JavaScript JWT source checkpoint: PQC-052C9C
 
 The independently authored `javascript-jwt/Requests.js` has eighteen requests,

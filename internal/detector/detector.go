@@ -46,8 +46,8 @@ type ConstructionFilter interface {
 func ForPath(path string) Analyzer { return ForSource(path, nil) }
 
 func ForSource(path string, source []byte) Analyzer {
-	if ext := strings.ToLower(filepath.Ext(path)); ext == ".js" || ext == ".jsx" {
-		return withJavaScriptJWT(path, source)
+	if ext := strings.ToLower(filepath.Ext(path)); ext == ".js" || ext == ".jsx" || ext == ".ts" || ext == ".tsx" {
+		return withJavaScriptWebCrypto(path, source)
 	}
 	return forSourceBase(path, source)
 }

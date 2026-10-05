@@ -1,5 +1,19 @@
 # MVP Threat Model
 
+WebCrypto source spoofing and key-body disclosure (ADR 0253): target-controlled
+lookalike `subtle` objects, shadowed globals, mutated imports, dynamic method
+access and type annotations cannot by themselves create an owned C9D finding.
+Selected calls are bounded and their complete arguments are masked before
+native/lexical parsing; only closed public method/selector/hash tokens reach
+facts, report, CBOM or policy. Separate same-line IDs prevent one source call
+from laundering another's parameters. A declared key-generation/import request
+cannot establish actual key bits, provider or runtime operation, and positive
+organization requirements remain UNKNOWN even under forged metadata. Malformed
+selected input closes coverage rather than making GREEN. Partial TypeScript
+grammar, dynamic objects, call escape and broader algorithm families remain
+independently unqualified; reserved campaign source is regression evidence,
+not an accuracy oracle for this slice.
+
 JWT source laundering (ADR 0252): algorithm arrays, token headers, lookalike or
 shadowed imports, streaming factories, nested expressions and raw selector text
 must not invent operations/strength or disclose keys/tokens/payloads. Exact bounded

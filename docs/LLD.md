@@ -1,5 +1,23 @@
 # Low-Level Design
 
+ADR 0253 / PQC-052C9D: `withJavaScriptWebCrypto` wraps the existing JavaScript
+JWT or TypeScript base analyzer. The shared bounded tokenizer first proves one
+exact global/Node SubtleCrypto receiver or an immutable top-level alias with
+an owned right-hand side. Selected root shadow/write, top-level alias escape,
+computed access and recognized dynamic mutation do not establish ownership.
+Selected complete calls have arguments
+masked before native/lexical parsing; closed method, role, HMAC/RSA-OAEP
+selector and generate/import-only declared SHA hash form one rule fact per
+call. The repository scanner accepts only v5 JavaScript/v2 TypeScript facts
+under the new CryptoDB rule, with ordinal IDs and no line-level merge.
+`WebCryptoSourceParameters` validates the complete fact, including method and
+algorithm compatibility. `javascriptWebCryptoContext` repeats label, role,
+quantum, detector and typed-parameter checks after fact pruning; classical
+evaluation grants no actual-key strength. `policyeval.check` denies positive
+approval from the source-only rule. Malformed/budget-selected source closes
+file coverage. Dynamic algorithms, method references, additional algorithms,
+computed access, key usage/provenance and cross-file flow remain unsupported.
+
 ADR 0252 / PQC-052C9C: `withJavaScriptJWT` tokenizes admitted .js/.jsx before
 the base analyzer, checks exact bindings plus file-wide shadow/write/escape
 closure, masks candidate argument spans and emits only fixed method/role/selector/

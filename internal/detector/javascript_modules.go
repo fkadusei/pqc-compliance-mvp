@@ -210,7 +210,7 @@ func (a *jsModuleAnalyzer) Analyze(line int, raw string) Line {
 	return result
 }
 func (a *jsModuleAnalyzer) AllowsRule(line int, rule string) bool {
-	if rule == "javascript-jwt-signature" {
+	if rule == "javascript-jwt-signature" || rule == cryptodb.JavaScriptWebCryptoRule {
 		if f, ok := a.base.(RuleFilter); ok {
 			return f.AllowsRule(line, rule)
 		}
@@ -244,7 +244,7 @@ func (a *jsModuleAnalyzer) BudgetExceeded() bool {
 	return false
 }
 func (a *jsModuleAnalyzer) DetectorForRule(line int, rule string) string {
-	if rule == "javascript-jwt-signature" {
+	if rule == "javascript-jwt-signature" || rule == cryptodb.JavaScriptWebCryptoRule {
 		if d, ok := a.base.(RuleDetector); ok {
 			return d.DetectorForRule(line, rule)
 		}
@@ -331,7 +331,7 @@ func tokenizeJSModule(ctx context.Context, source []byte) ([]jsToken, error) {
 			kind = 's'
 			if quote != '`' && !escaped && i-contentStart <= 128 {
 				value := string(source[contentStart:i])
-				if jsHMACHashName.MatchString(value) || safeJSModuleSpec(value) || value == "crypto" || value == "node:crypto" || value == "create-hash/md5" || value == "jws" || value == "jsonwebtoken" || value == "algorithm" || value == "header" || value == "alg" || cryptodb.JWTSelector(value) {
+				if jsHMACHashName.MatchString(value) || safeJSModuleSpec(value) || value == "crypto" || value == "node:crypto" || value == "create-hash/md5" || value == "jws" || value == "jsonwebtoken" || value == "algorithm" || value == "header" || value == "alg" || value == "HMAC" || value == "RSA-OAEP" || value == "name" || value == "hash" || value == "subtle" || webCryptoOtherAlgorithm(value) || cryptodb.JWTSelector(value) {
 					text = value
 				}
 			}

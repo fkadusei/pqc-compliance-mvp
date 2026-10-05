@@ -1,10 +1,18 @@
 # Roadmap
 
-**Latest: PQC-052C9C.** Bounded JavaScript JWT ownership, source requests,
+**Latest: PQC-052C9D.** Bounded JavaScript/TypeScript WebCrypto source requests
+for HMAC and RSA-OAEP are built with opaque arguments and per-call identity.
+Generation/import stay separate from source operations; actual key properties,
+provider choice and runtime behavior remain unknown. The fresh fixtures match
+both parser modes without granting ecosystem qualification. Next C9E addresses
+OpenSSL construction/context; B2G6 independently adjudicates representative
+evidence. [ADR 0253](docs/adr/0253-bounded-webcrypto-source-evidence.md).
+
+**Previous: PQC-052C9C.** Bounded JavaScript JWT ownership, source requests,
 streaming factories and closed selectors now expose three pinned JWS sites in
 both parser modes. Algorithm declarations no longer substitute for operations;
-unknown selectors and key strength remain unknown. Next C9D: typed WebCrypto from
-fresh development fixtures, followed by C9E and independent B2G6 evidence.
+unknown selectors and key strength remain unknown. The subsequent C9D WebCrypto
+work uses fresh fixtures; C9E and independent B2G6 evidence remain open.
 [ADR 0252](docs/adr/0252-bounded-javascript-jwt-source-evidence.md).
 
 **Previous: PQC-052C9B.** Java generic `MessageDigest` and

@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
-  "corpus_version": "1.3.1",
-  "provenance": "31 original synthetic source snippets, six original manifest cases and two embedded BSD-3-Clause Go 1.26.6 public examples. See public/go/PROVENANCE.md. Targets are never executed or compiled. Expectations are authored before measurement.",
+  "corpus_version": "1.3.2",
+  "provenance": "35 original synthetic source snippets, six original manifest cases and two embedded BSD-3-Clause Go 1.26.6 public examples. See public/go/PROVENANCE.md. Targets are never executed or compiled. Expectations are authored before measurement.",
   "review_status": "author-reviewed; independent review pending",
   "scope": "Rule-and-source-line detection plus selected literal parameters; separately measured exact direct-dependency declarations. Not full crypto inventory, runtime liveness, policy correctness, or per-library production qualification.",
   "cases": [
@@ -240,6 +240,38 @@
       "source": "const mock = { sign() {} };\nmock.sign(\"RS256 documentation\");\n",
       "expected": [],
       "rationale": "Unbound sign method and descriptive text are not JWT signing."
+    },
+    {
+      "id": "webcrypto-hmac-key-request",
+      "profile": "javascript-webcrypto-source",
+      "filename": "sample.js",
+      "source": "const subtle = globalThis.crypto.subtle;\nsubtle.generateKey({name:'HMAC',hash:'SHA-256',length:256},false,['sign']);\n",
+      "expected": [{"rule_id":"javascript-webcrypto-source","line":2,"parameters":{"operation":"unknown"}}],
+      "rationale": "A declared HMAC key-generation request is inventoried without treating the requested 256 bits or source hash as actual key strength."
+    },
+    {
+      "id": "webcrypto-rsa-oaep-encrypt",
+      "profile": "javascript-webcrypto-source",
+      "filename": "sample.js",
+      "source": "crypto.subtle.encrypt({name:'RSA-OAEP'},publicKey,data);\n",
+      "expected": [{"rule_id":"javascript-webcrypto-source","line":1,"parameters":{"operation":"encryption"}}],
+      "rationale": "An owned RSA-OAEP encryption source call indicates quantum exposure but does not prove key size, hash or runtime execution."
+    },
+    {
+      "id": "webcrypto-typescript-alias",
+      "profile": "javascript-webcrypto-source",
+      "filename": "sample.ts",
+      "source": "const subtle: SubtleCrypto = globalThis.crypto.subtle;\nsubtle.sign('HMAC',key,data);\n",
+      "expected": [{"rule_id":"javascript-webcrypto-source","line":2,"parameters":{"operation":"message-authentication"}}],
+      "rationale": "A TypeScript annotation does not grant authority; the exact global SubtleCrypto assignment makes the local call attributable."
+    },
+    {
+      "id": "webcrypto-fake-receiver",
+      "profile": "javascript-webcrypto-source",
+      "filename": "sample.js",
+      "source": "const fake={subtle:{sign:()=>{}}};\nfake.subtle.sign('HMAC',key,data);\n",
+      "expected": [],
+      "rationale": "A same-named unowned method must not create WebCrypto evidence."
     },
     {
       "id": "c-openssl",

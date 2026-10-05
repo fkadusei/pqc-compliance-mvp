@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/example/pqcscan/internal/contentdigest"
+	"github.com/example/pqcscan/internal/cryptodb"
 	"github.com/example/pqcscan/internal/model"
 	"github.com/example/pqcscan/internal/policyprofile"
 	"github.com/example/pqcscan/internal/policyresult"
@@ -252,6 +253,9 @@ func matches(s policyprofile.Selector, asset string, f model.Finding) (bool, boo
 func check(q policyprofile.Requirement, f model.Finding) (Outcome, string, *int, string) {
 	if q.Kind == policyprofile.RequirementDeny {
 		return Fail, "PROHIBITED_OBSERVATION", nil, ""
+	}
+	if f.RuleID == cryptodb.JavaScriptWebCryptoRule {
+		return Unknown, "SOURCE_REQUEST_ONLY", nil, ""
 	}
 	p := f.Parameters
 	if p == nil {
