@@ -1,5 +1,49 @@
 # Validation Record
 
+## PQC-052C9D typed WebCrypto source evidence — 2026-10-05
+
+Change class: scanner detector, closed CryptoDB rule/profile, classical source
+interpretation, source-only policy guard, support matrix and desired corpus.
+JavaScript/TypeScript source and repository scanners, CryptoDB, classical and
+organization-policy evaluators, engine, CLI and JSON/HTML report are affected.
+No schema, database, dependency, network, tenant or deployment authority changes.
+Source 0.100.0/report 1.5.0 remain; CryptoDB 1.20.0, matrix 1.26.0,
+classical 1.18.0 and corpus 1.3.2 version this interpretation.
+
+Passed locally: `make test-scanner-quality` in native and non-cgo modes; the
+four acquisition checks and all eight unchanged campaign selections in both
+modes via `make test-scanner-campaign`; affected detector/CryptoDB/classical/
+repository/quality/policy/matrix/engine/app/report/execution/SQLite tests;
+affected-package race tests and non-cgo tests; `make test-governance`;
+affected-package `go vet`; `make build`; Windows AMD64 and ARM64 compile-only
+checks via `make test-platform-builds`; and `git diff --check`. A five-second
+WebCrypto fuzz run completed 21,424 executions, and the existing five-second
+private-key-body exclusion fuzz run completed 18,994 executions without failure.
+These are local checks; Windows cross-builds are not Windows runtime tests.
+
+The fresh three-file JavaScript/TypeScript fixture yields thirteen owned
+WebCrypto findings in both modes and zero findings from the negative lookalike
+file. Two calls on one line retain independent IDs. Closed fact, ownership,
+shadow/mutation, malformed/budget, dynamic-sign, JSON/HTML canary and
+metadata-pruning tests pass. A direct CLI scan reports thirteen findings, RED
+overall/PQC readiness from RSA-OAEP source requests, classical YELLOW from a
+declared SHA-1 HMAC import and standards GRAY; all three files scan without
+failed coverage. The four separately authored corpus cases add three expected
+matches and one desired-empty negative in each mode. All thirty-nine prior
+corpus cases and all prior campaign observation tuples remain conserved.
+
+The initial campaign attempt exposed an overbroad TypeScript indexed-type
+rejection and unsupported-import whole-file failure. The bounded admission
+now leaves type-only indexed expressions inert and grants no Node import
+ownership when import parsing is incomplete; final campaigns have zero
+TypeScript collection failures. Reserved-source added finding counts remain
+unadjudicated and are not used to tune C9D. The pre-existing C# campaign
+collection failure remains visible. Browser/frontend, PostgreSQL, Docker,
+cloud and live-provider gates are omitted because their behavior and authority
+are unaffected. No actual key, runtime or ecosystem qualification is claimed.
+Required remote CI and review remain separate merge gates; a cancelled or
+queued check is not a pass. Local reports and the restart handoff stay ignored.
+
 ## PQC-052C9C JavaScript JWT source evidence — 2026-10-05
 
 Change class: bounded source admission/filtering, closed CryptoDB rule, normalized

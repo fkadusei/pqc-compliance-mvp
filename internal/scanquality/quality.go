@@ -158,7 +158,7 @@ func Load() (Corpus, error) {
 
 func validateCorpus(c Corpus) error {
 	invalid := errors.New("quality corpus: invalid contract")
-	if c.SchemaVersion != "1.0.0" || c.Version != "1.3.1" || c.Provenance == "" || c.ReviewStatus == "" || c.Scope == "" || len(c.Cases) == 0 || len(c.Cases) > 256 {
+	if c.SchemaVersion != "1.0.0" || c.Version != "1.3.2" || c.Provenance == "" || c.ReviewStatus == "" || c.Scope == "" || len(c.Cases) == 0 || len(c.Cases) > 256 {
 		return invalid
 	}
 	m, err := supportmatrix.Current()

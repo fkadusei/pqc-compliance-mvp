@@ -338,7 +338,7 @@ func deduplicateFindings(findings []model.Finding) []model.Finding {
 
 	var out []model.Finding
 	for _, finding := range findings {
-		if finding.RuleID == cryptodb.JavaScriptJWTRule || finding.RuleID == "java-hash-factory" || finding.RuleID == "java-secret-key-factory" || finding.RuleID == "go-rsa-signature" || finding.RuleID == "csharp-static-mac" || finding.RuleID == "csharp-static-hash" {
+		if finding.RuleID == cryptodb.JavaScriptJWTRule || finding.RuleID == cryptodb.JavaScriptWebCryptoRule || finding.RuleID == "java-hash-factory" || finding.RuleID == "java-secret-key-factory" || finding.RuleID == "go-rsa-signature" || finding.RuleID == "csharp-static-mac" || finding.RuleID == "csharp-static-hash" {
 			out = append(out, finding)
 			continue
 		}
@@ -558,7 +558,7 @@ func (s Scanner) scanLines(ctx context.Context, root, path string, lines []strin
 				continue
 			}
 			ruleDetector := analyzed.Detector
-			if versioned, ok := analyzer.(detector.RuleDetector); ok && (rule.ID == cryptodb.JavaScriptJWTRule || rule.ID == "java-hash-factory" || rule.ID == "java-secret-key-factory") {
+			if versioned, ok := analyzer.(detector.RuleDetector); ok && (rule.ID == cryptodb.JavaScriptJWTRule || rule.ID == cryptodb.JavaScriptWebCryptoRule || rule.ID == "java-hash-factory" || rule.ID == "java-secret-key-factory") {
 				ruleDetector = versioned.DetectorForRule(line, rule.ID)
 			}
 			if (rule.ID == "java-mac-factory" || rule.ID == "java-key-generator-factory") &&
@@ -571,6 +571,9 @@ func (s Scanner) scanLines(ctx context.Context, root, path string, lines []strin
 			}
 			ruleLine, ruleText := analyzed, matchText
 			if rule.ID == cryptodb.JavaScriptJWTRule && (ext != ".js" && ext != ".jsx" || ruleDetector != "javascript-tree-sitter-v4" && ruleDetector != "javascript-lexical-v4") {
+				continue
+			}
+			if rule.ID == cryptodb.JavaScriptWebCryptoRule && (ext != ".js" && ext != ".jsx" && ext != ".ts" && ext != ".tsx" || ruleDetector != "javascript-tree-sitter-v5" && ruleDetector != "javascript-lexical-v5" && ruleDetector != "typescript-tree-sitter-v2" && ruleDetector != "typescript-lexical-v2") {
 				continue
 			}
 			ruleLine.Detector = ruleDetector
@@ -608,6 +611,22 @@ func (s Scanner) scanLines(ctx context.Context, root, path string, lines []strin
 					}
 					sum := sha256.Sum256([]byte(fmt.Sprintf("%s:%d:%s:%d", rel, line, rule.ID, ordinal)))
 					findings = append(findings, model.Finding{ID: fmt.Sprintf("%x", sum[:8]), RuleID: rule.ID, RuleVersion: s.DB.Version, Scanner: s.Name(), Category: rule.Category, Algorithm: p.Label, Use: use, QuantumRisk: p.QuantumRisk, Status: model.Gray, Confidence: confidence, Detector: ruleDetector, EvidenceKind: "code", SemanticFacts: []string{fact}, Location: model.Location{File: filepath.ToSlash(rel), Line: line}, Evidence: fact, Remediation: "Resolve actual algorithm, key and verification context; source requests do not prove runtime protection or validate a token."})
+				}
+				continue
+			}
+			if rule.ID == cryptodb.JavaScriptWebCryptoRule {
+				rel, _ := filepath.Rel(root, path)
+				for ordinal, fact := range ruleLine.Facts {
+					p := cryptodb.WebCryptoSourceParameters([]string{fact})
+					if !p.Valid {
+						continue
+					}
+					use, confidence := p.Role, "MEDIUM"
+					if p.Role == "key-generation-request" || p.Role == "key-import-request" || p.Role == "unresolved" {
+						confidence = "LOW"
+					}
+					sum := sha256.Sum256([]byte(fmt.Sprintf("%s:%d:%s:%d", rel, line, rule.ID, ordinal)))
+					findings = append(findings, model.Finding{ID: fmt.Sprintf("%x", sum[:8]), RuleID: rule.ID, RuleVersion: s.DB.Version, Scanner: s.Name(), Category: rule.Category, Algorithm: p.Label, Use: use, QuantumRisk: p.QuantumRisk, Status: model.Gray, Confidence: confidence, Detector: ruleDetector, EvidenceKind: "code", SemanticFacts: []string{fact}, Location: model.Location{File: filepath.ToSlash(rel), Line: line}, Evidence: fact, Remediation: "Resolve actual key algorithm, parameters, use and runtime behavior; source requests do not establish key strength or protection."})
 				}
 				continue
 			}

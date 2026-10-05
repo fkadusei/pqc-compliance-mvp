@@ -1,5 +1,17 @@
 # High-Level Design
 
+ADR 0253 / PQC-052C9D adds an owned WebCrypto source branch for JavaScript and
+TypeScript: exact global or Node webcrypto receiver → bounded method/algorithm
+request → masked key/data arguments → one normalized per-call finding →
+deterministic quantum/classical assessment and JSON/HTML/CBOM output. HMAC and
+RSA-OAEP are the first typed algorithms; generation/import and source operation
+roles remain distinct. Static declarations establish neither actual key
+properties nor successful runtime protection. Positive organization-policy
+requirements cannot pass from these source-only findings. Native and non-cgo
+parsers share admission, and an unowned lookalike has no WebCrypto finding.
+No new tenant, network, filesystem, private-material or deployment authority is
+introduced. Wider methods, algorithms and ecosystem qualification remain open.
+
 ADR 0252 / PQC-052C9C adds a read-only JavaScript branch: exact top-level
 jsonwebtoken/jws ownership → opaque call arguments → closed source role and public
 selector → normalized per-call finding → deterministic classical/quantum assessment

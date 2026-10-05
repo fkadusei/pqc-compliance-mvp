@@ -1,0 +1,11 @@
+const subtle = globalThis.crypto.subtle;
+subtle.generateKey({name:'HMAC',hash:'SHA-256',length:256},false,['sign','verify']);
+subtle.importKey('raw',keyBytes,{name:'HMAC',hash:'SHA-1'},false,['sign']);
+subtle.sign('HMAC',key,data);
+subtle.verify({name:'HMAC'},key,mac,data);
+crypto.subtle.generateKey({name:'RSA-OAEP',modulusLength:2048,hash:{name:'SHA-256'},publicExponent:new Uint8Array([1,0,1])},false,['encrypt','decrypt']);
+crypto.subtle.encrypt({name:'RSA-OAEP'},pub,data);
+crypto.subtle.decrypt('RSA-OAEP',priv,cipher);
+globalThis.crypto.subtle.encrypt({name:runtimeAlgorithm},pub,data);
+crypto.subtle.importKey('jwk',jwkValue,{name:'RSA-OAEP',hash:'SHA-256'},false,['decrypt']);
+subtle.sign('HMAC',key,data); subtle.sign({name:'HMAC'},key,data);

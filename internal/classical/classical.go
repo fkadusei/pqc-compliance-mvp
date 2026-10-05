@@ -16,7 +16,7 @@ import (
 
 const (
 	ProfileName    = "NIST"
-	ProfileVersion = "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.17.0"
+	ProfileVersion = "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.18.0"
 )
 
 type Result struct {
@@ -88,6 +88,11 @@ func extractCryptographicParameters(finding model.Finding, assessment model.Clas
 	combined := findingText(finding)
 	parameters := model.CryptographicParameters{Operation: assessment.Operation, OperationConfidence: assessment.OperationConfidence,
 		EstimatedSecurityStrengthBits: assessment.StrengthBits}
+	if finding.RuleID == cryptodb.JavaScriptWebCryptoRule {
+		p := javascriptWebCryptoContext(finding)
+		parameters.Digest, parameters.Padding = p.Digest, p.Padding
+		return &parameters // A source request never establishes actual key size or strength.
+	}
 	if finding.RuleID == cryptodb.JavaScriptJWTRule {
 		p := javascriptJWTContext(finding)
 		parameters.Digest, parameters.Padding = p.Digest, p.Padding
@@ -312,6 +317,16 @@ func assess(finding model.Finding, context EvaluationContext) (model.ClassicalAs
 	}
 
 	combined := findingText(finding)
+	if finding.RuleID == cryptodb.JavaScriptWebCryptoRule {
+		p := javascriptWebCryptoContext(finding)
+		reason := "A WebCrypto source request is inventoried; actual key material, strength, provider, selected key parameters and runtime execution are not established."
+		if p.Valid && p.Digest == "SHA-1" {
+			set(model.Yellow, model.ComplianceReviewRequired, reason+" The declared SHA-1 hash requires review before new protection use.", "W3C WebCrypto API; NIST SP 800-131A Rev. 2", 0)
+		} else {
+			set(model.Gray, model.ComplianceReviewRequired, reason, "W3C WebCrypto API; source inventory only", 0)
+		}
+		return classical, standard
+	}
 	if finding.RuleID == cryptodb.JavaScriptJWTRule {
 		p := javascriptJWTContext(finding)
 		if p.Valid && p.Selector == "none" {

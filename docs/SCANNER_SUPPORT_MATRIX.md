@@ -2,7 +2,7 @@
 
 Generated from `internal/supportmatrix/matrix.json`; do not edit this view independently.
 
-Schema: 1.0.0. Matrix: 1.25.0. CryptoDB: 1.19.0. Quality: **unmeasured**.
+Schema: 1.0.0. Matrix: 1.26.0. CryptoDB: 1.20.0. Quality: **unmeasured**.
 
 Repository detection capabilities; not installed-build attestation or production ecosystem qualification.
 
@@ -206,6 +206,37 @@ Implementation:
 Existing test references (not accuracy measurements):
 
 - [internal/detector/cstyle_treesitter_test.go](../internal/detector/cstyle_treesitter_test.go): `TestNativeTypeScriptAndTSX`
+
+## JavaScript/TypeScript — W3C WebCrypto SubtleCrypto and Node webcrypto source requests
+
+- ID: `javascript-webcrypto-source`
+- Status: **bounded-patterns**; quality: **unmeasured**
+- Extensions: .js, .jsx, .ts, .tsx
+- Library/API release range: W3C WebCrypto API method shapes; browser and Node implementation/version behavior not qualified.
+- Parser: bounded WebCrypto source admission before JavaScript/TypeScript Tree-sitter with cgo; per-rule JS v5/TS v2
+- Fallback: same admission before JavaScript/TypeScript lexical parser with non-cgo; per-rule JS v5/TS v2
+- API families: generateKey; importKey; sign; verify; encrypt; decrypt
+- Operations: Exact owned generateKey/importKey requests and sign/verify/encrypt/decrypt source calls; runtime execution not established
+- Parameters: Closed literal HMAC or RSA-OAEP selector and declared SHA-1/256/384/512 hash on generateKey/importKey only; actual key/hash/strength unknown
+
+Limitations:
+
+- Exact globalThis/window/self/crypto.subtle or node:crypto webcrypto bindings and selected top-level immutable SubtleCrypto aliases only; dynamic/computed access, mutable ownership and cross-file alias flow are unsupported.
+- Source arguments are masked before native or lexical parsing. Declared modulus/HMAC lengths, imported key bytes, key usages, runtime provider and successful operation are not attested or used for minimum-key approval.
+- Selected six APIs and HMAC/RSA-OAEP only; other algorithms and SubtleCrypto methods remain unresolved. Template expressions and escaped identifier spellings gain no owned WebCrypto claim. Malformed or budget-exceeded selected source closes file coverage.
+- Native and non-cgo parsers share bounded admission; no ecosystem accuracy threshold or production qualification is claimed.
+
+Implementation:
+
+- [internal/detector/javascript_webcrypto.go](../internal/detector/javascript_webcrypto.go)
+- [internal/cryptodb/javascript_webcrypto.go](../internal/cryptodb/javascript_webcrypto.go)
+- [internal/classical/javascript_webcrypto.go](../internal/classical/javascript_webcrypto.go)
+- [internal/scanner/repository/repository.go](../internal/scanner/repository/repository.go)
+
+Existing test references (not accuracy measurements):
+
+- [internal/detector/javascript_webcrypto_test.go](../internal/detector/javascript_webcrypto_test.go): `TestWebCryptoOwnedCallsAndDenials`
+- [internal/scanquality/webcrypto_source_test.go](../internal/scanquality/webcrypto_source_test.go): `TestWebCryptoSourceOracle`
 
 ## JavaScript/TypeScript — jsonwebtoken/jws (JavaScript); legacy jsonwebtoken (TypeScript)
 

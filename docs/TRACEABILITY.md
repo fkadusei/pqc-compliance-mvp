@@ -1,5 +1,18 @@
 # Architecture and delivery traceability
 
+PQC-052C9D / ADR 0253 → `javascript_webcrypto.go` detector/CryptoDB/classical
+profiles, new source-only policy gate, ordinal-preserving repository projection,
+matrix 1.26.0, corpus 1.3.2, fresh JavaScript/TypeScript fixture and oracle →
+owned global/Node `SubtleCrypto` generation/import/sign/verify/encrypt/decrypt
+requests for HMAC/RSA-OAEP, closed declared hash, opaque key/data, no actual
+key-size/strength or positive organization-policy approval. Thirteen fixture
+calls and four desired corpus cases match both modes; same-line identities,
+lookalike denial, JSON/HTML canaries and pruned metadata pass. Both-mode
+eight-project campaigns preserve prior observations without rewriting frozen
+oracles; reserved-source new counts are not adjudicated. CryptoDB 1.20.0,
+classical 1.18.0; source/report/schema/database/tenant authority unchanged.
+C9E, B2G6 and ecosystem qualification remain open.
+
 PQC-052C9C / ADR 0252 → `javascript_jwt.go` detector/CryptoDB/classical profiles,
 pre-parser argument masking, exact bindings, closed selectors, per-call projection
 and organization factory-policy guard → independent 18-call oracle, ownership/
