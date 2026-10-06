@@ -1,7 +1,7 @@
 # ADR 0256: Freeze version-varied public no-crypto holdouts without tuning
 
 Date: 2026-10-05
-Status: accepted for PQC-052B2G6C1; independent adjudication pending
+Status: accepted for PQC-052B2G6C1; narrow Stage 2 decision recorded below, corrected-row confirmation pending
 
 ## Context
 
@@ -49,8 +49,8 @@ cryptographic posture or upstream authenticity proof.
 
 Both versions currently have zero findings and GRAY status in both parser
 modes. Native scans have zero collection errors but 21/16 unsupported files.
-The non-cgo fallback has one/two failed Python files, respectively, due to
-bounded call-shaped f-string handling, in addition to the unsupported scope.
+The non-cgo fallback has one/two failed Python files, respectively, with a
+closed bounded-source-analysis error in addition to the unsupported scope.
 These counts are observations, not approved true negatives or a measured
 false-positive rate. C extension versus Python fallback runtime selection,
 installed dependency state and actual application use remain unknown.
@@ -62,3 +62,29 @@ record disagreements in approved restricted evidence. No threshold, broad
 Python/C claim or production qualification is approved by this ADR. Fresh
 positive application holdouts and representative customer evidence remain
 open under B2G6C.
+
+## Independent Stage 2 addendum (2026-10-06)
+
+The non-author reviewer froze a source-first worksheet before seeing the
+desired or observed files, then adjudicated those files separately in a local
+decision retained outside Git. The reviewer approved the 3.0.4 empty direct
+site set, but found the 2.1.5 whole-tree empty set incomplete: its tracked
+`.github/workflows/publish.yaml:74` invokes `sha256sum` on release artifacts
+for SLSA provenance. This is a direct, unkeyed SHA-256 supply-chain integrity
+use, not a weak or quantum-vulnerable algorithm finding. External signing
+actions and cache-key `hashFiles` expressions are not direct in-tree sites.
+
+The original pre-measurement oracle remains unchanged for audit history. A
+separate author-corrected whole-tree oracle records the reviewed release site
+and the unchanged 3.0.4 empty set. Reviewer confirmation of the corrected
+row is still pending; the scanner's zero findings in both versions remain
+observations, not proof of complete whole-tree detection. The local checkpoint
+now records only bounded root-relative failed-file names and a fixed closed
+error kind, never raw source, absolute paths or parser error text. In fallback
+mode the failed files are `src/markupsafe/__init__.py` in both versions and
+`tests/conftest.py` in 3.0.4. The existing 21/16 unsupported counts and GRAY
+posture remain. The reviewer also identified unanalyzed 2.1.5
+`requirements/*.txt` pins; this is a separate manifest-coverage tuning item.
+No production scanner rule, report schema, policy, tenant or network boundary
+changes here. Fresh positive whole-application evidence and per-cell review
+remain required before any general accuracy or production qualification claim.

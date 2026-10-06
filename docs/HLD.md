@@ -86,11 +86,20 @@ unchanged engine: two complete version-pinned MarkupSafe trees, exact public
 license/source identities and an author-drafted desired-zero oracle → native
 and non-cgo scans → separate observed coverage/finding checkpoint. The catalog
 is source-first and contains no scanner answer. Unsupported files and failed
-fallback f-string files remain explicit, so zero findings cannot imply full
+fallback source files remain explicit, so zero findings cannot imply full
 coverage, GREEN or an approved no-crypto accuracy rate. Review by a non-author
 and fresh positive/enterprise applications remain outside this lane. No
 runtime collector, target execution, tenant, network or policy authority is
 added. See ADR 0256.
+
+The later independent review found one direct release-automation SHA-256
+artifact hash in 2.1.5; the original author-drafted empty whole-tree oracle
+remains as history, and a separate corrected oracle records that site. The
+scanner still observes zero findings and GRAY, so whole-tree release-workflow
+coverage is an explicit gap, not a clean negative. The 3.0.4 empty oracle was
+approved for this pinned tree only. Root-relative failed-file identities now
+accompany fixed failure categories in the test-only checkpoint. This changes
+no runtime architecture, posture or deployment boundary.
 
 ADR 0207 / PQC-052A publishes one embedded, versioned scanner capability catalog with generated Markdown and CLI JSON/Markdown views. Claims distinguish semantic patterns, lexical-only recognition, identifiers and declarations, with explicit unmeasured quality. Python now uses module-backed Tree-sitter across cgo platforms, retaining non-cgo fallback. This changes no policy authority or coverage aggregation; ground-truth accuracy remains PQC-052B. See [support matrix](SCANNER_SUPPORT_MATRIX.md).
 

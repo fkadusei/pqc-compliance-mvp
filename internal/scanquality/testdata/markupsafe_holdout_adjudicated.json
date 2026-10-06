@@ -1,0 +1,43 @@
+{
+  "schema_version": "1.0.0",
+  "review_status": "author correction from independent Stage 2 decision; corrected row awaits reviewer confirmation",
+  "purpose": "Whole tracked trees including build and release automation; direct in-tree operations only",
+  "versions": [
+    {
+      "id": "markupsafe-2.1.5",
+      "tag": "2.1.5",
+      "commit": "fbba4acd0312826cec9cfe18371c7df07962cb65",
+      "snapshot_sha256": "9d9a2d14395a957a94a199f27f99f41274b217220070489b3d4ec2a95b8eab12",
+      "expected_file_count": 55,
+      "expected_direct_crypto_sites": [
+        {
+          "file": ".github/workflows/publish.yaml",
+          "line": 74,
+          "algorithm": "SHA-256",
+          "operation": "unkeyed artifact hash",
+          "surface": "release automation",
+          "purpose": "supply-chain provenance artifact integrity",
+          "source_text": "sha256sum * | base64 -w0"
+        }
+      ],
+      "source_anchors": [
+        {"file": "src/markupsafe/_native.py", "line": 6, "text": "def escape(s: t.Any) -> Markup:"},
+        {"file": "src/markupsafe/_speedups.c", "line": 314, "text": "PyInit__speedups(void)"}
+      ],
+      "rationale": "Package runtime implements text escaping, but the complete tracked tree also directly hashes release artifacts for provenance. Delegated external signing and cache-key expressions are not direct in-tree cryptographic operations."
+    },
+    {
+      "id": "markupsafe-3.0.4",
+      "tag": "3.0.4",
+      "commit": "ece26078ec168ebac69f02877238e68d4b376c91",
+      "snapshot_sha256": "335fdc3fa1d4058cced8fa9ff5552520044bcd312071f7eec0e84dd1d6e4c69c",
+      "expected_file_count": 47,
+      "expected_direct_crypto_sites": [],
+      "source_anchors": [
+        {"file": "src/markupsafe/__init__.py", "line": 24, "text": "def escape(s: t.Any, /) -> Markup:"},
+        {"file": "src/markupsafe/_speedups.c", "line": 197, "text": "PyInit__speedups(void)"}
+      ],
+      "rationale": "The later complete tracked tree has no direct in-tree cryptographic operation. Delegated publishing and cache-key expressions are not counted as direct operations."
+    }
+  ]
+}

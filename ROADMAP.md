@@ -1,9 +1,21 @@
 # Roadmap
 
-**Latest: PQC-052B2G6C1.** Two complete, licensed MarkupSafe release trees
+**Latest: PQC-052B2G6C1 Stage 2 reconciliation.** A non-author source-first
+review found a direct SHA-256 artifact hash in the 2.1.5 release workflow,
+making the original empty whole-tree oracle incomplete. That original stays
+frozen; a separate author-corrected oracle records the supply-chain integrity
+site and awaits reviewer confirmation. The 3.0.4 empty whole-tree row is
+approved for that pinned tree only. Scanner observations remain zero
+findings/GRAY, with one known workflow-site gap under whole-tree scope; bounded
+failed-file identities are now retained in the test checkpoint. Next B2G6C2
+needs fresh positive whole-application review, plus separately prioritized
+workflow and requirements-manifest coverage. No broad accuracy threshold.
+
+
+**Previous: PQC-052B2G6C1 initial checkpoint.** Two complete, licensed MarkupSafe release trees
 are pinned as an untuned public negative/version holdout. Both modes produce
 zero findings/GRAY, but 21/16 files are unsupported and non-cgo additionally
-fails one/two ordinary Python f-string files. The earlier/later setup versus
+fails one/two ordinary Python files with a bounded-analysis error. The earlier/later setup versus
 pyproject/lock forms show build metadata variation without proving installed
 or runtime behavior. This is one correlated library family and no independent
 approval. Next B2G6C2 needs a non-author reviewer, fresh positive applications

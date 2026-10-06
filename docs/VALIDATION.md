@@ -1,5 +1,43 @@
 # Validation Record
 
+## PQC-052B2G6C1 independent-review reconciliation — 2026-10-06
+
+Change class: test-only oracle/checkpoint and documentation correction. The
+original author-drafted pre-scan JSON, public snapshots, catalog, production
+scanner/rules/policy and report schemas remain unchanged. A separate strict
+whole-tree JSON records the independent review's 2.1.5 direct release-artifact
+SHA-256 site and unchanged 3.0.4 empty set. The corrected 2.1.5 row awaits
+reviewer confirmation; the frozen independent Stage 1/2 documents stay outside
+Git. SHA-256 here feeds release provenance and is not a weak/PQC-vulnerable
+finding. The scanner still emits zero findings and GRAY in both modes, which
+means the whole-tree release-workflow site is unrepresented by current rules.
+
+The test-only observed checkpoint advances to schema 1.1.0 and records only fixed-kind, root-relative fallback
+failures: `src/markupsafe/__init__.py` for 2.1.5, and that path plus
+`tests/conftest.py` for 3.0.4. It retains 21/16 unsupported files and
+zero/one/two existing error counts; no raw parser text, absolute path or source
+body is added. The exact parser cause remains unproven. The independently
+noted 2.1.5 `requirements/*.txt` manifest-name gap remains open.
+
+Passed locally: `make test-scanner-markupsafe-holdout` (three source-admission
+tests and exact native/non-cgo real-engine checkpoints); `make
+test-scanner-quality` (native/non-cgo scanquality and quality CLI suites);
+focused normalization/path/category/duplicate tests in both modes;
+`go test -race -count=1 ./internal/scanquality -run
+'Test(MarkupSafeFailedFileNormalization|PinnedMarkupSafeVersionHoldouts)$'`
+with repository-local `GOCACHE`; `go vet ./internal/scanquality
+./cmd/pqcscan-quality` with repository-local `GOCACHE`; `make
+test-governance`; and `git diff --check`. `make
+scanner-markupsafe-holdout-report` also regenerated unique ignored JSON/HTML
+locally and exposed the exact fallback file paths before checkpointing. The
+first focused test attempted the sandbox-inaccessible default Go cache; the
+same tests passed using the repository-local cache. No production code,
+dependencies, database, frontend, browser or deployment contract changed, so
+their wider suites are not local acceptance gates for this slice. Remote CI
+and reviewer confirmation are separate; no production or ecosystem accuracy
+qualification is claimed.
+
+
 ## PQC-052B2G6C1 versioned public negative holdout — 2026-10-05
 
 Change class: offline test-only public source acquisition, fixture identity,
@@ -32,7 +70,8 @@ Native 2.1.5: zero findings/GRAY, 29/55 scanned, five skipped/five ignored,
 24/47 scanned, seven skipped/six ignored, 16 unsupported, one analyzed
 `pyproject.toml` manifest and zero collection errors. Non-cgo 2.1.5 and
 3.0.4 also have zero findings/GRAY, but scan only 28/55 and 22/47, with
-one and two failed Python f-string files respectively. The later `uv.lock`
+one and two failed Python files respectively; exact cause was not determined
+at this initial checkpoint. The later `uv.lock`
 is unsupported. These are observed coverage gaps, not approved true negatives
 or a false-positive rate. The versions are one correlated library family,
 not representative enterprise applications or positive recall evidence.

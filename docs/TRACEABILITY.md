@@ -12,6 +12,16 @@ threshold follows. Runtime scanner, CryptoDB/policy/report/schema, database,
 dependencies and tenant/network authority unchanged. B2G6C2 retains
 independent adjudication and fresh positive representative applications.
 
+PQC-052B2G6C1 Stage 2 reconciliation → preserved original pre-scan JSON,
+separate `markupsafe_holdout_adjudicated.json`, source-bound 2.1.5
+`.github/workflows/publish.yaml:74` SHA-256 release-integrity site, unchanged
+3.0.4 empty site set, and observed `failed_files` root-relative path/fixed-kind
+checkpoint → native/non-cgo exact-repeat tests plus malformed-path/category
+denial. Independent decision remains outside Git; corrected row awaits reviewer
+confirmation. Zero scanner findings mean one release-workflow gap under
+whole-tree scope, not a runtime false negative or GREEN. The manifest-name
+gap for 2.1.5 `requirements/*.txt` and positive applications remain open.
+
 PQC-052B2G6B / ADR 0255 → `detector/python_treesitter.go`,
 `detector/python_mask.go`, portfolio provenance assertion, parser v4/v2,
 matrix 1.28.0,

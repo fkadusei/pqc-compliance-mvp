@@ -65,14 +65,24 @@ type markupsafeAnchor struct {
 }
 
 type markupsafeDesiredVersion struct {
-	ID                        string             `json:"id"`
-	Tag                       string             `json:"tag"`
-	Commit                    string             `json:"commit"`
-	SnapshotSHA256            string             `json:"snapshot_sha256"`
-	ExpectedFileCount         int                `json:"expected_file_count"`
-	ExpectedDirectCryptoSites []Expected         `json:"expected_direct_crypto_sites"`
-	SourceAnchors             []markupsafeAnchor `json:"source_anchors"`
-	Rationale                 string             `json:"rationale"`
+	ID                        string                 `json:"id"`
+	Tag                       string                 `json:"tag"`
+	Commit                    string                 `json:"commit"`
+	SnapshotSHA256            string                 `json:"snapshot_sha256"`
+	ExpectedFileCount         int                    `json:"expected_file_count"`
+	ExpectedDirectCryptoSites []markupsafeDirectSite `json:"expected_direct_crypto_sites"`
+	SourceAnchors             []markupsafeAnchor     `json:"source_anchors"`
+	Rationale                 string                 `json:"rationale"`
+}
+
+type markupsafeDirectSite struct {
+	File       string `json:"file"`
+	Line       int    `json:"line"`
+	Algorithm  string `json:"algorithm"`
+	Operation  string `json:"operation"`
+	Surface    string `json:"surface"`
+	Purpose    string `json:"purpose"`
+	SourceText string `json:"source_text"`
 }
 
 type markupsafeDesired struct {
@@ -83,12 +93,18 @@ type markupsafeDesired struct {
 }
 
 type markupsafeObservation struct {
-	ID       string              `json:"id"`
-	Mode     string              `json:"parser_build_mode"`
-	Findings []markupsafeFinding `json:"findings"`
-	Coverage model.Coverage      `json:"coverage"`
-	Errors   int                 `json:"collection_errors"`
-	Status   model.Status        `json:"overall_status"`
+	ID          string                 `json:"id"`
+	Mode        string                 `json:"parser_build_mode"`
+	Findings    []markupsafeFinding    `json:"findings"`
+	Coverage    model.Coverage         `json:"coverage"`
+	Errors      int                    `json:"collection_errors"`
+	FailedFiles []markupsafeFailedFile `json:"failed_files"`
+	Status      model.Status           `json:"overall_status"`
+}
+
+type markupsafeFailedFile struct {
+	File string `json:"file"`
+	Kind string `json:"kind"`
 }
 
 type markupsafeFinding struct {
@@ -217,24 +233,100 @@ func inspectMarkupSafeVersion(t *testing.T, spec markupsafeVersion) map[string][
 	return files
 }
 
+const markupsafeBoundedAnalysisError = "bounded source receiver analysis could not complete within its supported format or budget; retained observations are partial"
+
+func markupsafeFailedFiles(root string, scanErrors []model.ScanError) ([]markupsafeFailedFile, error) {
+	files := make([]markupsafeFailedFile, 0, len(scanErrors))
+	for _, scanErr := range scanErrors {
+		if scanErr.Scanner != "repository" || scanErr.Message != markupsafeBoundedAnalysisError {
+			return nil, errors.New("unexpected holdout failure category")
+		}
+		rel, err := filepath.Rel(root, scanErr.Target)
+		if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || !fs.ValidPath(filepath.ToSlash(rel)) {
+			return nil, errors.New("holdout failure target escapes snapshot")
+		}
+		files = append(files, markupsafeFailedFile{File: filepath.ToSlash(rel), Kind: "bounded-source-analysis-incomplete"})
+	}
+	sort.Slice(files, func(i, j int) bool { return files[i].File < files[j].File })
+	for i := 1; i < len(files); i++ {
+		if files[i].File == files[i-1].File {
+			return nil, errors.New("duplicate holdout failure target")
+		}
+	}
+	return files, nil
+}
+
+func TestMarkupSafeFailedFileNormalization(t *testing.T) {
+	root := filepath.Join("testdata", "markupsafe-2.1.5", "repo")
+	good := model.ScanError{Scanner: "repository", Target: filepath.Join(root, "src", "markupsafe", "__init__.py"), Message: markupsafeBoundedAnalysisError}
+	files, err := markupsafeFailedFiles(root, []model.ScanError{good})
+	if err != nil || !reflect.DeepEqual(files, []markupsafeFailedFile{{File: "src/markupsafe/__init__.py", Kind: "bounded-source-analysis-incomplete"}}) {
+		t.Fatal("safe relative holdout failure identity not preserved")
+	}
+	for _, altered := range []model.ScanError{
+		{Scanner: "repository", Target: filepath.Join(root, "..", "outside.py"), Message: markupsafeBoundedAnalysisError},
+		{Scanner: "repository", Target: good.Target, Message: "raw target-controlled error"},
+		{Scanner: "other", Target: good.Target, Message: markupsafeBoundedAnalysisError},
+	} {
+		if _, err := markupsafeFailedFiles(root, []model.ScanError{altered}); err == nil {
+			t.Fatal("unreviewed holdout error was admitted")
+		}
+	}
+	if _, err := markupsafeFailedFiles(root, []model.ScanError{good, good}); err == nil {
+		t.Fatal("duplicate holdout failure target was admitted")
+	}
+}
+
 func TestPinnedMarkupSafeVersionHoldouts(t *testing.T) {
 	var catalog markupsafeCatalog
 	strictMarkupSafeJSON(t, filepath.Join(markupsafeHoldoutRoot, "catalog.json"), &catalog)
 	var desired markupsafeDesired
 	strictMarkupSafeJSON(t, "testdata/markupsafe_holdout_desired.json", &desired)
+	preScanBody, err := os.ReadFile("testdata/markupsafe_holdout_desired.json")
+	if err != nil {
+		t.Fatal("original pre-scan oracle unavailable")
+	}
+	preScanSum := sha256.Sum256(preScanBody)
+	if hex.EncodeToString(preScanSum[:]) != "0389341bd2da0421df89b8f341d8e9c9ffd63d4d6fc28516ac46af7480e3e219" {
+		t.Fatal("original pre-scan oracle changed after independent review")
+	}
+	var adjudicated markupsafeDesired
+	strictMarkupSafeJSON(t, "testdata/markupsafe_holdout_adjudicated.json", &adjudicated)
 	if catalog.SchemaVersion != "1.0.0" || catalog.Purpose != "frozen public whole-tree holdout; no answer key" ||
 		catalog.ReviewStatus != "author-prepared; non-author review pending" || len(catalog.Versions) != 2 ||
-		desired.SchemaVersion != "1.0.0" || desired.ReviewStatus != "author-drafted before measurement; independent review pending" || len(desired.Versions) != 2 {
+		desired.SchemaVersion != "1.0.0" || desired.ReviewStatus != "author-drafted before measurement; independent review pending" || len(desired.Versions) != 2 ||
+		adjudicated.SchemaVersion != "1.0.0" || adjudicated.ReviewStatus != "author correction from independent Stage 2 decision; corrected row awaits reviewer confirmation" ||
+		adjudicated.Purpose != "Whole tracked trees including build and release automation; direct in-tree operations only" || len(adjudicated.Versions) != 2 {
 		t.Fatal("public holdout review authority or schema changed")
 	}
 	ids := []string{"markupsafe-2.1.5", "markupsafe-3.0.4"}
 	for i, spec := range catalog.Versions {
 		want := desired.Versions[i]
+		corrected := adjudicated.Versions[i]
 		if spec.ID != ids[i] || want.ID != spec.ID || want.Tag != spec.Tag || want.Commit != spec.Commit || want.SnapshotSHA256 != spec.SnapshotSHA256 ||
-			want.ExpectedFileCount != len(spec.Files) || want.ExpectedDirectCryptoSites == nil || len(want.ExpectedDirectCryptoSites) != 0 || len(want.SourceAnchors) != 2 || want.Rationale == "" {
+			want.ExpectedFileCount != len(spec.Files) || want.ExpectedDirectCryptoSites == nil || len(want.ExpectedDirectCryptoSites) != 0 || len(want.SourceAnchors) != 2 || want.Rationale == "" ||
+			corrected.ID != spec.ID || corrected.Tag != spec.Tag || corrected.Commit != spec.Commit || corrected.SnapshotSHA256 != spec.SnapshotSHA256 ||
+			corrected.ExpectedFileCount != len(spec.Files) || corrected.ExpectedDirectCryptoSites == nil ||
+			!reflect.DeepEqual(corrected.SourceAnchors, want.SourceAnchors) || corrected.Rationale == "" {
 			t.Fatal("public holdout desired oracle or version identity changed")
 		}
 		snapshot := inspectMarkupSafeVersion(t, spec)
+		if i == 0 {
+			expected := []markupsafeDirectSite{{File: ".github/workflows/publish.yaml", Line: 74, Algorithm: "SHA-256",
+				Operation: "unkeyed artifact hash", Surface: "release automation", Purpose: "supply-chain provenance artifact integrity",
+				SourceText: "sha256sum * | base64 -w0"}}
+			if !reflect.DeepEqual(corrected.ExpectedDirectCryptoSites, expected) {
+				t.Fatal("reviewed release-workflow site changed")
+			}
+		} else if len(corrected.ExpectedDirectCryptoSites) != 0 {
+			t.Fatal("3.0.4 has no reviewed direct in-tree site")
+		}
+		for _, site := range corrected.ExpectedDirectCryptoSites {
+			lines := strings.Split(string(snapshot[site.File]), "\n")
+			if site.Line < 1 || site.Line > len(lines) || !strings.Contains(lines[site.Line-1], site.SourceText) {
+				t.Fatal("reviewed direct site drift")
+			}
+		}
 		for _, anchor := range want.SourceAnchors {
 			lines := strings.Split(string(snapshot[anchor.File]), "\n")
 			if anchor.Line < 1 || anchor.Line > len(lines) || !strings.Contains(lines[anchor.Line-1], anchor.Text) {
@@ -242,11 +334,11 @@ func TestPinnedMarkupSafeVersionHoldouts(t *testing.T) {
 			}
 		}
 	}
-	// Source identities and desired-empty direct API sites are validated before
-	// the scan. The observed checkpoint is separate and cannot change the oracle.
+	// Preserve the original pre-scan answer and validate the separately corrected
+	// whole-tree answer before reading the separately recorded scanner observations.
 	var observed markupsafeObserved
 	strictMarkupSafeJSON(t, "testdata/markupsafe_holdout_observed.json", &observed)
-	if observed.SchemaVersion != "1.0.0" || observed.Meaning != "scanner observations only; not independent correctness or ecosystem accuracy" || len(observed.Rows) != 4 {
+	if observed.SchemaVersion != "1.1.0" || observed.Meaning != "scanner observations only; not independent correctness or ecosystem accuracy" || len(observed.Rows) != 4 {
 		t.Fatal("public holdout observation checkpoint invalid")
 	}
 
@@ -280,8 +372,12 @@ func TestPinnedMarkupSafeVersionHoldouts(t *testing.T) {
 			if err != nil || !reflect.DeepEqual(r.Findings, r2.Findings) || !reflect.DeepEqual(r.Coverage, r2.Coverage) || r.Status != r2.Status {
 				t.Fatal("public holdout scanner observations are not repeatable")
 			}
+			failedFiles, err := markupsafeFailedFiles(root, r.Errors)
+			if err != nil || len(failedFiles) != r.Coverage.FilesFailed {
+				t.Fatal("public holdout failure identity or coverage mismatch")
+			}
 			row := markupsafeObservation{ID: spec.ID, Mode: parserBuildMode, Findings: []markupsafeFinding{},
-				Coverage: r.Coverage, Errors: len(r.Errors), Status: r.Status}
+				Coverage: r.Coverage, Errors: len(r.Errors), FailedFiles: failedFiles, Status: r.Status}
 			for _, f := range r.Findings {
 				row.Findings = append(row.Findings, markupsafeFinding{RuleID: f.RuleID, File: f.Location.File, Line: f.Location.Line, Detector: f.Detector})
 			}
@@ -335,8 +431,8 @@ func TestPinnedMarkupSafeVersionHoldouts(t *testing.T) {
 			Meaning        string                  `json:"meaning"`
 			ReviewStatus   string                  `json:"review_status"`
 			Rows           []markupsafeObservation `json:"rows"`
-		}{"1.0.0", app.Version, db.Version, matrix.MatrixVersion, runtime.GOOS, runtime.GOARCH,
-			"scanner observations only; not independent correctness or ecosystem accuracy", catalog.ReviewStatus, rows}, "", "  ")
+		}{"1.1.0", app.Version, db.Version, matrix.MatrixVersion, runtime.GOOS, runtime.GOARCH,
+			"scanner observations only; not independent correctness or ecosystem accuracy", adjudicated.ReviewStatus, rows}, "", "  ")
 		if err != nil {
 			t.Fatal("public holdout summary unavailable")
 		}

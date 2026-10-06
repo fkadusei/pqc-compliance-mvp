@@ -756,6 +756,21 @@ ignored. Neither a zero-finding result nor an ignored/unsupported/failed file
 can approve a language cell. No production rule, policy, report, database,
 dependency or tenant contract changes.
 
+Stage 2 review leaves the original pre-scan JSON unchanged and hash-pins it to
+the independent decision's read-time digest. A separate strict test-only
+corrected whole-tree oracle names the exact 2.1.5
+`.github/workflows/publish.yaml:74` SHA-256 artifact hash and its release
+provenance purpose; 3.0.4 remains empty. The test binds the site to the
+existing pinned source bytes before scanning. Observed checkpoint schema
+1.1.0 is an additive test-only extension; rows remain separate
+and add `failed_files` as sorted, unique, root-relative path plus one fixed
+`bounded-source-analysis-incomplete` kind; unknown categories, duplicate or
+escaping paths fail the checkpoint. Native lists are empty; non-cgo lists
+`src/markupsafe/__init__.py` in both trees and `tests/conftest.py` in 3.0.4.
+This is a test-only checkpoint extension, not a product report schema change.
+The whole-tree workflow site remains unrepresented by current scanner
+findings; no detector/policy inference or GREEN promotion is allowed.
+
 ADR 0240 / B2G4 reuses bounded `inspectPublicSnapshot` on all 16 unchanged Otp.NET text files and strict `dotnet_otp_desired.json`. `public_repository_dotnet_test.go` verifies exact bytes/BOM identity, MIT/per-file/CC BY-SA attribution, source-only absent signing reference, nine API anchors, two wrapper links, byte-length choices and negative contexts before scoring observed output separately. Both modes retain three HMAC constructor locations/digests, zero sample extras, six unrepresented APIs, incorrect HIGH operation, no key/tag/strength, exact 16/12/3/1 coverage, one source CBOM and repeatable JSON/HTML. It restores/builds/runs no target and changes no detector, rule, policy or schema; matrix-only metadata advances to 1.14.0. C8A semantics, C8B inventory and independent evidence remain open.
 
 ADR 0239 / C7B adds `java_configuration.go`: bounded ASCII tokens with opaque non-allowlisted strings/text blocks, matched delimiters and scope ancestry; typed immutable constants and uniquely declared pure private static zero/one-argument wrappers; four-step expression resolution; and one uniquely typed same-method unconditional init before generation. Mutation, aliases/escape, shadows, ill-typed/ambiguous/conditional/compound forms close inference. A strict CryptoDB helper projects only closed configured selector/request metadata, with duplicate/unknown-field denial. Factory labels/use and UNKNOWN/LOW operation survive pruning; classical requests yield no estimated strength and org minimum-key checks remain UNKNOWN. HTML explicitly labels configuration. Exact fixture/oracle, table-driven negative, downstream/report/browser/fuzz tests cover both modes; schema/database contracts are unchanged. ADR 0239 records bounds and C7C gaps.

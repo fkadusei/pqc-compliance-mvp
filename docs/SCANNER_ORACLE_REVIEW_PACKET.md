@@ -13,17 +13,26 @@ exact direct cryptographic operations or explicit absence, negative regions,
 purpose, build/runtime uncertainty, and whether the 2.1.5-to-3.0.4 packaging
 change creates any distinct detection obligation. Only after freezing that
 worksheet should they compare with native/non-cgo reports and adjudicate the
-one/two fallback f-string failures and 21/16 unsupported files. Record any
+one/two fallback bounded-analysis failures and 21/16 unsupported files. Record any
 disagreement, reviewer identity/independence, decision date and restricted
 evidence reference. Do not edit the desired oracle merely to match output.
 
-This handoff is not a completed review. MarkupSafe is one public library
+The original handoff was not a completed review. MarkupSafe is one public library
 family, not a representative enterprise application; two correlated negative
 versions cannot support a per-language precision/recall threshold. A fresh
 positive application holdout and separately approved customer examples remain
 open. `make scanner-markupsafe-holdout-report` writes version-labelled JSON/HTML
 only under ignored `pqcscan-output/`; never commit those local reports or a
 completed customer worksheet.
+
+The MarkupSafe Stage 1 worksheet and Stage 2 decision were completed by a
+non-author reviewer on 2026-10-06 and remain outside Git. The original
+pre-scan oracle remains preserved; the [author-corrected whole-tree oracle](../internal/scanquality/testdata/markupsafe_holdout_adjudicated.json)
+adds the 2.1.5 release-workflow SHA-256 site and awaits reviewer confirmation.
+The 3.0.4 empty whole-tree row was approved. The observed checkpoint now
+includes bounded relative failed-file identities, but the scanner still
+misses the release-workflow site under whole-tree scope and remains GRAY.
+This narrow decision does not approve a language cell or an accuracy threshold.
 
 ## B2G6A source-first handoff
 
@@ -114,7 +123,7 @@ Status: prepared for independent review, **not independently reviewed or product
 | Third pinned whole repository: Java/JCA | [Java OTP provenance](../testdata/public_repositories/jchambers-java-otp-1.0.0/PROVENANCE.md), [desired oracle](../internal/scanquality/testdata/java_otp_desired.json), [regression test](../internal/scanquality/public_repository_java_test.go) | C7B matches six sites with zero extras, four source-file records and no dependencies; explicit 512-bit request captured without strength proof; computed size/cross-class algorithms remain unknown; incomplete all-GRAY | Factory/purpose roles, requests versus generated properties, broader dataflow and Java representativeness still need non-author review |
 | Certificate/TLS integration scenarios | [`internal/scanquality/transport_test.go`](../internal/scanquality/transport_test.go) | Public certificate parameters and local in-memory TLS trust/name/group outcomes | Outside JSON precision/recall denominators; no live network or private-key serialization |
 | Fourth pinned whole specimen: C#/.NET | [Otp.NET provenance/licensing](../testdata/public_repositories/kspearrin-otp-net-v1.2.0/PROVENANCE.md), [desired oracle](../internal/scanquality/testdata/dotnet_otp_desired.json), [checkpoint](../internal/scanquality/public_repository_dotnet_test.go) | Nine desired direct APIs versus three observed HMAC constructors in both modes; six unrepresented, incorrect HIGH constructor operation, unknown key/tag/strength and incomplete .sln coverage | Historical mixed-notice source collection, not recommended dependency/current-runtime evidence; constructor versus operation, unreferenced hash purpose, RNG/overwrite and byte-length roles require independent review |
-| Versioned public negative holdout | [MarkupSafe provenance](../testdata/public_holdouts/markupsafe/PROVENANCE.md), [blind catalog](../testdata/public_holdouts/markupsafe/catalog.json), [desired](../internal/scanquality/testdata/markupsafe_holdout_desired.json), [observed](../internal/scanquality/testdata/markupsafe_holdout_observed.json) | Complete 2.1.5/3.0.4 trees, zero observed findings, packaging variance, native/fallback coverage differences | One correlated library family, unsupported and failed files, no positive recall, independent approval or enterprise application inference |
+| Versioned public holdout | [MarkupSafe provenance](../testdata/public_holdouts/markupsafe/PROVENANCE.md), [blind catalog](../testdata/public_holdouts/markupsafe/catalog.json), [original desired](../internal/scanquality/testdata/markupsafe_holdout_desired.json), [corrected desired](../internal/scanquality/testdata/markupsafe_holdout_adjudicated.json), [observed](../internal/scanquality/testdata/markupsafe_holdout_observed.json) | Complete 2.1.5/3.0.4 trees, one reviewed release SHA-256 site, zero observed findings, native/fallback coverage differences | Narrow non-author decision approves 3.0.4 only as-is; corrected 2.1.5 row awaits confirmation. One correlated family, no positive recall, language-cell approval or enterprise application inference |
 | Resource and cancellation scenarios | [`internal/scanquality/resource_test.go`](../internal/scanquality/resource_test.go), [`internal/scanner/repository/repository_test.go`](../internal/scanner/repository/repository_test.go) | 2-MiB file, 50-MiB aggregate, opaque container markers, failed coverage and cancellation | Synthetic sparse files; not enterprise-scale latency or memory acceptance |
 
 Desired answers are authored in `corpus.json`, `manifests.json`, `repositories.json`, `testdata/java_otp_desired.json` and the scenario assertions. Native and non-cgo **observed** checkpoints are separate in `testdata/baseline-cgo-native.json`, `testdata/baseline-non-cgo-fallback.json` and the whole/repository-shaped fixture assertions. A passing regression means observations match the checkpoint, not that every desired answer was found. Do not make a defect disappear by changing the desired oracle to the scanner output.
