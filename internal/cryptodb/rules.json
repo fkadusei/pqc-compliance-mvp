@@ -1,5 +1,5 @@
 {
-  "version": "1.22.0",
+  "version": "1.23.0",
   "rules": [
     {"id":"openssl-rsa-source","algorithm":"RSA source request (role unresolved)","category":"asymmetric-source","use":"source-request-observation","status":"GRAY","quantum_risk":false,"patterns":["provenance=bounded-openssl-rsa-v1"]},
     {"id":"javascript-webcrypto-source","algorithm":"Unresolved WebCrypto source call","category":"webcrypto-source","use":"source-request-observation","status":"GRAY","quantum_risk":false,"patterns":["provenance=bounded-webcrypto-v1"]},
@@ -12,6 +12,7 @@
     {"id":"diffie-hellman","algorithm":"Finite-field Diffie-Hellman","category":"asymmetric","use":"key-establishment","status":"RED","quantum_risk":true,"patterns":["dh.generateparameters","dh.generate_private_key","evp_pkey_dh","keyagreement.getinstance(\"dh\")","diffiehellman","modp1024","modp1536"]},
     {"id":"aes-block","algorithm":"AES (mode unresolved)","category":"symmetric","use":"block-cipher-construction","status":"GRAY","quantum_risk":false,"patterns":["aes.newcipher","aes.create("]},
     {"id":"gcm-block","algorithm":"GCM (block algorithm unresolved)","category":"symmetric","use":"aead-construction","status":"GRAY","quantum_risk":false,"patterns":["cipher.newgcm"]},
+    {"id":"go-ctr-stream-source","algorithm":"CTR (block algorithm unresolved)","category":"symmetric-source","use":"ctr-stream-construction-source","status":"GRAY","quantum_risk":false,"patterns":["provenance=bounded-go-ctr-v1"]},
     {"id":"aes-gcm","algorithm":"AES-GCM","category":"symmetric","use":"encryption","status":"GRAY","quantum_risk":false,"patterns":["aes/gcm/nopadding","evp_aes_256_gcm","aes-128-gcm","aes-192-gcm","aes-256-gcm","aesgcm","aesgcm.create","gcmparameterspec"]},
     {"id":"aes-cbc","algorithm":"AES-CBC","category":"symmetric","use":"encryption","status":"GRAY","quantum_risk":false,"patterns":["aes/cbc/","aes-128-cbc","aes-192-cbc","aes-256-cbc","evp_aes_128_cbc","evp_aes_192_cbc","evp_aes_256_cbc","cipher.newcbc"]},
     {"id":"aes-ecb","algorithm":"AES-ECB","category":"symmetric","use":"encryption","status":"GRAY","quantum_risk":false,"patterns":["aes/ecb/","aes-128-ecb","aes-192-ecb","aes-256-ecb","evp_aes_128_ecb","evp_aes_192_ecb","evp_aes_256_ecb"]},

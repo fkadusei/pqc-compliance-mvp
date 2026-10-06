@@ -2,6 +2,18 @@
 
 Slice: **PQC-052B2G5** · [ADR 0241](adr/0241-broad-public-scanner-campaign.md)
 
+**PQC-052C9G follow-up:** the same independently reviewed securecookie
+tree now shows two exact `crypto/cipher.NewCTR` source regions at 402/420 in
+both builds. A constructor is one finding; only an immediate same-block
+local `XORKeyStream` changes that finding to a transform-source role. Nested
+branches remain source observations, not runtime proof. Findings rise six→eight
+without changing the original eight broad campaign selections or their
+frozen desired/observed tuples. One unsupported file keeps GRAY. CTR mode is
+visible, but block algorithm, IV safety, encrypt/decrypt direction and
+authentication remain unknown. [ADR 0258](adr/0258-bounded-go-ctr-stream-source-context.md)
+retains limits; MAC interface computation remains C9H.
+
+
 **PQC-052C9F follow-up:** a separate, complete 14-file BSD-licensed
 `gorilla/securecookie` v1.1.2 positive public library is pinned after a
 source-first independent review. Both Go build modes previously found two
@@ -184,6 +196,7 @@ Overview JSON exposes each probe's observed rules; precision and recall are null
 | PQC-052C9D | Repaired with fresh HMAC/RSA-OAEP WebCrypto fixtures and explicit source-only roles; reserved jose remains unadjudicated for new candidates. |
 | PQC-052C9E | Repaired for six POCO OpenSSL RSA source roles, including `RSA_new`; three generic role replacements and five inert fallback-message adjudications. Current counts 21/29 remain unqualified. |
 | PQC-052C9F | Repaired exact Go crypto/rand-read and constant-time-compare source sites in the independently reviewed securecookie tree. Both modes rise four→six, while CTR/MAC-interface/indirect AES and Go ecosystem qualification remain open; ADR 0257. |
+| PQC-052C9G | Repaired two reviewed securecookie NewCTR/adjacent local keystream source regions, six→eight in both builds; block, IV, direction and authentication stay unknown, and MAC interface remains C9H. No Go-wide qualification; ADR 0258. |
 
 These are scanner gaps, not upstream vulnerability findings. Two selections are
 reserved from tuning, not independent/statistical holdouts. Write separate

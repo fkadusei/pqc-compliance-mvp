@@ -338,7 +338,7 @@ func deduplicateFindings(findings []model.Finding) []model.Finding {
 
 	var out []model.Finding
 	for _, finding := range findings {
-		if finding.RuleID == cryptodb.OpenSSLRSASourceRule || finding.RuleID == cryptodb.JavaScriptJWTRule || finding.RuleID == cryptodb.JavaScriptWebCryptoRule || finding.RuleID == "java-hash-factory" || finding.RuleID == "java-secret-key-factory" || finding.RuleID == "go-rsa-signature" || finding.RuleID == cryptodb.GoRandomReadRule || finding.RuleID == cryptodb.GoConstantTimeCompareRule || finding.RuleID == "csharp-static-mac" || finding.RuleID == "csharp-static-hash" {
+		if finding.RuleID == cryptodb.OpenSSLRSASourceRule || finding.RuleID == cryptodb.JavaScriptJWTRule || finding.RuleID == cryptodb.JavaScriptWebCryptoRule || finding.RuleID == "java-hash-factory" || finding.RuleID == "java-secret-key-factory" || finding.RuleID == "go-rsa-signature" || finding.RuleID == cryptodb.GoRandomReadRule || finding.RuleID == cryptodb.GoConstantTimeCompareRule || finding.RuleID == cryptodb.GoCTRSourceRule || finding.RuleID == "csharp-static-mac" || finding.RuleID == "csharp-static-hash" {
 			out = append(out, finding)
 			continue
 		}
@@ -558,10 +558,13 @@ func (s Scanner) scanLines(ctx context.Context, root, path string, lines []strin
 				continue
 			}
 			ruleDetector := analyzed.Detector
-			if versioned, ok := analyzer.(detector.RuleDetector); ok && (rule.ID == cryptodb.OpenSSLRSASourceRule || rule.ID == cryptodb.JavaScriptJWTRule || rule.ID == cryptodb.JavaScriptWebCryptoRule || rule.ID == "java-hash-factory" || rule.ID == "java-secret-key-factory" || rule.ID == cryptodb.GoRandomReadRule || rule.ID == cryptodb.GoConstantTimeCompareRule) {
+			if versioned, ok := analyzer.(detector.RuleDetector); ok && (rule.ID == cryptodb.OpenSSLRSASourceRule || rule.ID == cryptodb.JavaScriptJWTRule || rule.ID == cryptodb.JavaScriptWebCryptoRule || rule.ID == "java-hash-factory" || rule.ID == "java-secret-key-factory" || rule.ID == cryptodb.GoRandomReadRule || rule.ID == cryptodb.GoConstantTimeCompareRule || rule.ID == cryptodb.GoCTRSourceRule) {
 				ruleDetector = versioned.DetectorForRule(line, rule.ID)
 			}
 			if (rule.ID == cryptodb.GoRandomReadRule || rule.ID == cryptodb.GoConstantTimeCompareRule) && (ext != ".go" || ruleDetector != "go-ast-v5") {
+				continue
+			}
+			if rule.ID == cryptodb.GoCTRSourceRule && (ext != ".go" || ruleDetector != "go-ast-v6") {
 				continue
 			}
 			if (rule.ID == "java-mac-factory" || rule.ID == "java-key-generator-factory") &&
@@ -682,7 +685,7 @@ func (s Scanner) scanLines(ctx context.Context, root, path string, lines []strin
 				}
 				continue
 			}
-			if rule.ID == cryptodb.GoRandomReadRule || rule.ID == cryptodb.GoConstantTimeCompareRule {
+			if rule.ID == cryptodb.GoRandomReadRule || rule.ID == cryptodb.GoConstantTimeCompareRule || rule.ID == cryptodb.GoCTRSourceRule {
 				rel, _ := filepath.Rel(root, path)
 				for ordinal, fact := range ruleLine.Facts {
 					p := cryptodb.GoSourceCallParameters(rule.ID, fact)
@@ -692,6 +695,9 @@ func (s Scanner) scanLines(ctx context.Context, root, path string, lines []strin
 					remedy := "Confirm the output purpose, runtime entropy source and actual use; a source read does not prove key or nonce quality."
 					if rule.ID == cryptodb.GoConstantTimeCompareRule {
 						remedy = "Confirm equal-length handling, surrounding verification logic and runtime use; this API call alone does not prove secure authentication."
+					}
+					if rule.ID == cryptodb.GoCTRSourceRule {
+						remedy = "Confirm the actual block algorithm, key, IV uniqueness, authentication and runtime direction; a CTR source call alone does not prove safe encryption."
 					}
 					sum := sha256.Sum256([]byte(fmt.Sprintf("%s:%d:%s:%d", rel, line, rule.ID, ordinal)))
 					findings = append(findings, model.Finding{ID: fmt.Sprintf("%x", sum[:8]), RuleID: rule.ID, RuleVersion: s.DB.Version, Scanner: s.Name(), Category: rule.Category, Algorithm: p.Algorithm, Use: p.Role, QuantumRisk: false, Status: model.Gray, Confidence: "HIGH", Detector: ruleDetector, EvidenceKind: "code", SemanticFacts: []string{fact}, Location: model.Location{File: filepath.ToSlash(rel), Line: line}, Evidence: fact, Remediation: remedy})

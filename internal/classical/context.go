@@ -57,6 +57,8 @@ func inferOperation(finding model.Finding) operationContext {
 	}
 	combined := findingText(finding)
 	switch finding.RuleID {
+	case cryptodb.GoCTRSourceRule:
+		return operationContext{model.OperationUnknown, "LOW"}
 	case cryptodb.GoRandomReadRule:
 		return operationContext{model.OperationRandomGeneration, "HIGH"}
 	case cryptodb.GoConstantTimeCompareRule:

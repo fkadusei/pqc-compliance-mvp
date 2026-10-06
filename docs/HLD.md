@@ -415,6 +415,14 @@ both parser builds without source execution or private material. These calls
 do not prove runtime entropy, correct authentication or PQC readiness; CTR,
 MAC interfaces and the conditional AES factory remain separately unresolved.
 
+ADR 0258 / C9G: exact-import Go crypto/cipher NewCTR call → optional immediate
+same-local XORKeyStream linkage in the same lexical block → one opaque,
+role-specific CTR source finding → deterministic GRAY/review policy →
+report/CBOM. Securecookie's two independently reviewed CTR regions now appear
+in both builds, but the block algorithm, IV provenance, runtime direction,
+authentication and execution remain unknown. A construction-only call is
+distinct from the bounded transform region; neither proves AES-CTR safety.
+
 ADR 0249 / C8C4C: bounded same-file receiver declarations/state → opaque nullable/
 field source facts → versioned conditional/field roles → deterministic unknown/
 review and compatible report/metadata. No runtime, key or object-state assurance;

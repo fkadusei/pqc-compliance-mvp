@@ -16,7 +16,7 @@ import (
 
 const (
 	ProfileName    = "NIST"
-	ProfileVersion = "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.20.0"
+	ProfileVersion = "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.21.0"
 )
 
 type Result struct {
@@ -112,7 +112,7 @@ func extractCryptographicParameters(finding model.Finding, assessment model.Clas
 		}
 		return &parameters
 	}
-	if finding.RuleID == cryptodb.GoRandomReadRule || finding.RuleID == cryptodb.GoConstantTimeCompareRule {
+	if finding.RuleID == cryptodb.GoRandomReadRule || finding.RuleID == cryptodb.GoConstantTimeCompareRule || finding.RuleID == cryptodb.GoCTRSourceRule {
 		return &parameters // No buffer, key, entropy, implementation or strength inference.
 	}
 	if finding.RuleID == "csharp-static-mac" || finding.RuleID == "csharp-static-hash" {
@@ -421,6 +421,13 @@ func assess(finding model.Finding, context EvaluationContext) (model.ClassicalAs
 		return classical, standard
 	}
 	switch finding.RuleID {
+	case cryptodb.GoCTRSourceRule:
+		reason := "A Go CTR stream constructor is observed; block algorithm, key, IV properties, authentication and runtime use are unresolved."
+		if finding.Use == "ctr-stream-transform-source" {
+			reason = "A Go CTR stream constructor and immediate same-local keystream call are observed; block algorithm, key, IV properties, authentication, direction and runtime use are unresolved."
+		}
+		set(model.Gray, model.ComplianceReviewRequired, reason, "NIST SP 800-38A CTR mode; source inventory only", 0)
+		return classical, standard
 	case cryptodb.GoRandomReadRule:
 		set(model.Gray, model.ComplianceReviewRequired, "A Go cryptographic random-source read is inventoried; output purpose, runtime entropy quality and actual use are not established.", "Go crypto/rand source inventory; implementation qualification required", 0)
 		return classical, standard

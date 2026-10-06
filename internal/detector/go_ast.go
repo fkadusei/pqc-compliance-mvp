@@ -75,7 +75,8 @@ func newGoASTAnalyzer(source []byte) (Analyzer, bool) {
 	rsaCount := 0
 	sourceCount := 0
 	budgetExceeded := false
-	opaqueCalls := goOpaqueCalls(file, importPaths)
+	ctrLinks := goCTRLinkedUses(file, importPaths)
+	opaqueCalls := goOpaqueCalls(file, importPaths, ctrLinks)
 	mask := func(node ast.Node) {
 		start, end := fset.Position(node.Pos()).Offset, fset.Position(node.End()).Offset
 		if start < 0 || end > len(sanitized) {
@@ -105,7 +106,13 @@ func newGoASTAnalyzer(source []byte) (Analyzer, bool) {
 			facts[line] = append(facts[line], fact)
 			return false // All key/digest/signature bodies and nested argument calls remain opaque.
 		}
-		if rule, fact := goSourceCall(call, importPaths); rule != "" {
+		rule, fact := goSourceCall(call, importPaths)
+		if rule == "" {
+			if fact = goCTRSourceCall(call, importPaths, ctrLinks); fact != "" {
+				rule = goCTRSourceRule
+			}
+		}
+		if rule != "" {
 			mask(call)
 			sourceCount++
 			if sourceCount > 1024 {
@@ -119,7 +126,7 @@ func newGoASTAnalyzer(source []byte) (Analyzer, bool) {
 			facts[line] = append(facts[line], fact)
 			return false
 		}
-		if goSourceSensitiveCall(call, importPaths) {
+		if goSourceSensitiveCall(call, importPaths) || goCTRSourceSensitiveCall(call, importPaths, ctrLinks) {
 			mask(call)
 			return false
 		}
@@ -162,7 +169,7 @@ func newGoASTAnalyzer(source []byte) (Analyzer, bool) {
 		if printer.Fprint(&b, fset, call) != nil {
 			return true
 		}
-		fact := b.String()
+		fact = b.String()
 		for alias, target := range aliases {
 			fact = strings.ReplaceAll(fact, alias+".", target+".")
 		}
@@ -192,6 +199,9 @@ func newGoASTAnalyzer(source []byte) (Analyzer, bool) {
 func (a *goASTAnalyzer) BudgetExceeded() bool { return a.budgetExceeded }
 
 func (a *goASTAnalyzer) DetectorForRule(line int, ruleID string) string {
+	if ruleID == goCTRSourceRule && len(a.sourceCalls[line][ruleID]) > 0 {
+		return "go-ast-v6"
+	}
 	if (ruleID == goRandomReadRule || ruleID == goConstantTimeCompareRule) && len(a.sourceCalls[line][ruleID]) > 0 {
 		return "go-ast-v5"
 	}
@@ -204,7 +214,7 @@ func (a *goASTAnalyzer) AllowsRule(line int, ruleID string) bool {
 	switch ruleID {
 	case "go-rsa-signature":
 		return len(a.rsaSignatures[line]) > 0
-	case goRandomReadRule, goConstantTimeCompareRule:
+	case goRandomReadRule, goConstantTimeCompareRule, goCTRSourceRule:
 		return len(a.sourceCalls[line][ruleID]) > 0
 	case "rsa", "dsa", "aes-block", "gcm-block", "aes-gcm":
 		return len(a.primitiveCalls[line][ruleID]) > 0
@@ -217,7 +227,7 @@ func (a *goASTAnalyzer) RuleFacts(line int, ruleID string) ([]string, bool) {
 	switch ruleID {
 	case "go-rsa-signature":
 		return append([]string(nil), a.rsaSignatures[line]...), true
-	case goRandomReadRule, goConstantTimeCompareRule:
+	case goRandomReadRule, goConstantTimeCompareRule, goCTRSourceRule:
 		return append([]string(nil), a.sourceCalls[line][ruleID]...), true
 	case "rsa", "dsa", "aes-block", "gcm-block", "aes-gcm":
 		return append([]string(nil), a.primitiveCalls[line][ruleID]...), true

@@ -77,6 +77,17 @@ source-only GRAY; actual entropy, equal-length behavior, result use and
 runtime correctness are not asserted. Other RNG/subtle APIs, function-value
 aliases, CTR mode, MAC interface dataflow and build variants remain risks.
 
+Go CTR mode laundering (ADR 0258): a source text match for `NewCTR` or a
+same-named `XORKeyStream` on another receiver could falsely claim AES-CTR,
+nonce safety, authentication or encryption. Exact standard-library import,
+unshadowed AST callee, parser-bound immediate same-block local linkage,
+closed role/fact validation, masked arguments, per-call identity and budget
+closure prevent those selected claims. The block algorithm, IV source,
+direction and runtime remain unknown; conditional/nested blocks are source
+observations only. A source-only CTR finding is GRAY/review, never a positive
+security or PQC approval. Function-value aliases, non-adjacent dataflow,
+other cipher modes and MAC interface semantics remain unqualified.
+
 Receiver-state laundering (ADR 0249): nullable/forgiving syntax, readonly fields,
 constructor writes, escapes, shadows or partial/inherited class state could invent
 non-null/runtime/key assurance or let a local variable authorize `this.field`.

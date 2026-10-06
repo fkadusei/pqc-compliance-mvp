@@ -26,7 +26,7 @@ func TestClassicalBaselineRules(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if database.Version != "1.22.0" {
+	if database.Version != "1.23.0" {
 		t.Fatalf("CryptoDB version = %q", database.Version)
 	}
 	tests := map[string]string{

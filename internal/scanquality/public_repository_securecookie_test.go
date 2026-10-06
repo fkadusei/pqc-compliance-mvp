@@ -51,8 +51,12 @@ func TestPinnedSecurecookieGoSourceObservations(t *testing.T) {
 	}
 	got := make([]site, 0, len(r.Findings))
 	for _, f := range r.Findings {
-		if f.Status != model.Gray || f.QuantumRisk || strings.Contains(f.Evidence, "PRIVATE KEY") || f.RuleVersion != "1.22.0" {
+		if f.Status != model.Gray || f.QuantumRisk || strings.Contains(f.Evidence, "PRIVATE KEY") || f.RuleVersion != "1.23.0" {
 			t.Fatal("public source observation gained unsupported posture or unsafe evidence")
+		}
+		if f.RuleID == "go-ctr-stream-source" && (f.Use != "ctr-stream-transform-source" || f.Algorithm != "CTR (block algorithm unresolved)" ||
+			f.Parameters == nil || f.Parameters.Operation != model.OperationUnknown || f.Parameters.CipherMode != "" || f.Parameters.KeySizeBits != 0) {
+			t.Fatal("reviewed CTR source region invented block, direction or IV certainty")
 		}
 		got = append(got, site{f.RuleID, f.Location.File, f.Detector, f.Location.Line})
 	}
@@ -60,6 +64,8 @@ func TestPinnedSecurecookieGoSourceObservations(t *testing.T) {
 		{"hmac", "securecookie.go", "go-ast-v4", 282},
 		{"hmac", "securecookie.go", "go-ast-v4", 325},
 		{"go-constant-time-compare", "securecookie.go", "go-ast-v5", 384},
+		{"go-ctr-stream-source", "securecookie.go", "go-ast-v6", 402},
+		{"go-ctr-stream-source", "securecookie.go", "go-ast-v6", 420},
 		{"go-crypto-rng-read", "securecookie.go", "go-ast-v5", 517},
 		{"hmac", "securecookie_test.go", "go-ast-v4", 122},
 		{"aes-block", "securecookie_test.go", "go-ast-v4", 135},

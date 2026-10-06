@@ -1,5 +1,53 @@
 # Validation Record
 
+## PQC-052C9G bounded Go CTR stream source context — 2026-10-06
+
+Change class: one exact Go AST/rule-specific source collector and CryptoDB
+rule, classical review-only interpretation, support-matrix version, test-only
+public source checkpoint and architecture/status documentation. Affected
+consumers are repository/CLI/engine findings, CBOM, deterministic policy,
+JSON/HTML and capability presentation. Source 0.100.0/report 1.5.0,
+dependencies, database, tenant/network authority and historical reports are
+unchanged. ADR 0258 fixes the same-lexical-block and opacity boundary.
+
+The fixed reviewed securecookie v1.1.2 tree remains byte-identical to its
+14-file upstream commit and retains its BSD-style license and test-only
+snapshot hash. No target compilation, import, execution, dependency install,
+customer evidence or private-key body is admitted. The independently frozen
+Stage 1/2 worksheets and local scanner reports remain outside Git. The
+reviewer identified the two CTR regions before this rule was implemented;
+the new rule's broader behavior has not received a separate non-author
+post-implementation approval.
+
+Passed locally: exact-import/alias/shadow/arity, immediate versus
+non-adjacent/reassigned local, nested lexical block, same-line identity,
+argument/redaction, malformed fallback and 1,024-call failed-coverage tests;
+strict fact parser/classical non-approval and engine JSON/HTML canaries;
+`make test-scanner-quality` in native and non-cgo modes; focused
+`go test -race`; `FuzzGoCTRSourceFactsAreClosed` for 5 seconds (51,852
+executions, no finding); affected-package `go vet`; `make build`;
+`make test-platform-builds` (Windows cross-builds, not native execution);
+`go mod tidy -diff`; `make test-governance`; and `git diff --check`.
+The 39-case synthetic desired answers, case outcomes and per-profile counts
+were compared before changing only ruleset/matrix version labels in both
+baseline JSON files.
+
+The first CLI run exposed a narrow nested-block miss: `securecookie.go:402`
+was linked to its keystream call, while `:420` inside an `if` block was
+construction-only. Same-block traversal was corrected and regression-tested
+before final measurement. Final native and `CGO_ENABLED=0` CLI runs each
+produced eight findings, including two `ctr-stream-transform-source` rows at
+402/420, zero collection failures, 14 discovered/eight scanned/five skipped/
+one unsupported file, and GRAY overall/PQC/classical/standards posture.
+Both CTR rows retain unknown direction and zero typed cipher-mode/key-size
+parameters; JSON/HTML have no private-key marker or source-argument canary.
+
+The broad frontend/browser, PostgreSQL, Docker, cloud-provider and live KMS
+gates are omitted locally because none of their contracts changes. Remote CI
+is a separate required gate. No AES linkage, IV uniqueness, authentication,
+runtime direction, Go-wide accuracy or production qualification is claimed.
+
+
 ## PQC-052C9F bounded Go RNG/subtle source evidence — 2026-10-06
 
 Change class: scanner Go AST/rule-specific admission, two CryptoDB rules,

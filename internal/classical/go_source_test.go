@@ -16,6 +16,8 @@ func TestGoRandomAndSubtleSourceEvidenceCannotProveStrengthOrSafety(t *testing.T
 	}{
 		{cryptodb.GoRandomReadRule, "Go crypto/rand source (implementation unresolved)", "random-read-source-observation", model.OperationRandomGeneration},
 		{cryptodb.GoConstantTimeCompareRule, "Constant-time comparison", "comparison-source-observation", model.OperationUnknown},
+		{cryptodb.GoCTRSourceRule, "CTR (block algorithm unresolved)", "ctr-stream-construction-source", model.OperationUnknown},
+		{cryptodb.GoCTRSourceRule, "CTR (block algorithm unresolved)", "ctr-stream-transform-source", model.OperationUnknown},
 	} {
 		f := model.Finding{RuleID: tc.rule, Algorithm: tc.algorithm, Use: tc.use, Status: model.Gray, Detector: "go-ast-v5", Confidence: "HIGH"}
 		result := (NISTBaseline{}).Evaluate([]model.Finding{f}, model.Coverage{FilesDiscovered: 1, FilesScanned: 1}, 0)

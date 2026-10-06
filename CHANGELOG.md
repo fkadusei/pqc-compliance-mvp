@@ -1,5 +1,17 @@
 # Changelog
 
+- PQC-052C9G / ADR 0258: add bounded Go `crypto/cipher.NewCTR` source
+  observations with opaque block/IV/keystream arguments. One exact immediate
+  same-local `XORKeyStream` call in the same lexical block changes the
+  constructor's single role to transform-source; other calls remain
+  construction-only. The independently reviewed securecookie source gains
+  two CTR regions in native and non-cgo builds, six→eight findings with
+  one unsupported file and GRAY posture. CryptoDB 1.23.0, matrix 1.30.0
+  and classical 1.21.0 version the interpretation; typed CTR parameters,
+  AES linkage, IV safety, actual direction, runtime and Go-wide accuracy
+  remain open. Source/report/database/tenant contracts are unchanged.
+
+
 - PQC-052C9F / ADR 0257: pin all 14 tracked BSD-licensed public
   `gorilla/securecookie` v1.1.2 files as a source-only regression after
   independent review. Add exact Go AST source observations for selected

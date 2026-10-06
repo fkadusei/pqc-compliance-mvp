@@ -663,6 +663,24 @@ strength, entropy, authentication or runtime proof. Rules 1.22.0, matrix
 hash-pinned; reviewer worksheets remain outside Git. CTR/MAC-interface
 regions and conditional AES construction remain unrepresented.
 
+ADR 0258 / C9G adds `detector/go_ctr.go` to the existing Go AST source-fact
+seam. Exact `crypto/cipher.NewCTR` calls with two opaque arguments always
+produce a construction source candidate. An immediate next-statement
+`XORKeyStream` on the exact parser-bound local variable from a one-LHS/one-RHS
+`:=` assignment in the same `ast.BlockStmt` changes that single candidate to
+transform-source; nested blocks are considered independently without branch
+execution inference. All other aliases, reassignment, control flow, escapes,
+function values and unknown receivers remain construction-only or absent.
+The linked keystream call is masked and not separately counted. Facts contain
+only fixed role plus `block=unknown`, `iv=unknown`, `direction=unknown` and
+provenance; a closed CryptoDB reader rejects substitutions. Same-line
+constructors have independent ordinal identities. Invalid arity and lexical
+fallback cannot enter the v6 rule; the shared 1,024-call cap closes failed
+file coverage. Classical/standards stay GRAY/review with unknown operation,
+no AES algorithm or typed CTR parameter; CryptoDB 1.23.0, matrix 1.30.0 and
+classical 1.21.0 label the source-only interpretation. Report schema 1.5.0
+does not accept CTR as a typed cipher-mode value and is not changed.
+
 ADR 0249 / C8C4C adds `csharp_receiver.go`, 128-field bounded declaration/state
 admission and selected nullable call syntax. `AnalysisBudget` is an optional
 internal collector contract; unfinished bounded C# analysis fails coverage with
