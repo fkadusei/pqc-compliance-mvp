@@ -19,8 +19,11 @@ generation source roles and removes reviewed lexical exception-message extras.
 The first B2G6 preparation adds eight original no-crypto applications and a
 blind review manifest. Both modes originally revealed one Python quoted-string
 false RED; B2G6B masks that inert text and preserves real calls/closed lexical
-coverage. B2G6C still needs a non-author reviewer, varied real applications
-and fresh holdouts. Full OpenSSL and other language-cell
+coverage. B2G6C1 pins two complete MarkupSafe versions as an untuned negative
+holdout, exposing unsupported files and conservative non-cgo f-string failures.
+B2G6C still needs a non-author reviewer, fresh positive and customer-
+representative applications, and more independent language/build variants.
+Full OpenSSL and other language-cell
 qualification remains open.
 Go receiver/alias/dataflow/key/build and
 wider .NET/other-language independent qualification remain tracked rather than implied.
@@ -43,7 +46,7 @@ effective-build approval (ADR 0247). Next C8C4B addresses bounded global using/t
 context. Parent C8C4 retains fields/DI/cross-file/async/overload/source-binding and
 independent qualification; the public campaign's existing gaps remain visible.
 
-PQC-052B1 established the original 31-case synthetic foundation. The [current quality record](SCANNER_QUALITY.md) has 39 JSON cases, fifteen separately scored synthetic multi-file repositories (eight are no-crypto applications), four pinned unchanged whole public Go/JavaScript/Java/.NET repository candidates and eight additional selected public-source projects. B2E measured local type-name and fallback string false positives; C4 corrected those bounded cases without changing desired answers. B2F adds file/aggregate/cancellation enforcement and an unapproved [oracle review packet](SCANNER_ORACLE_REVIEW_PACKET.md). B2G1 adds `google/uuid` direct hash use with incomplete coverage; B2G2A exposed native five-miss versus lexical 12-candidate HMAC divergence in `browserify/createHmac`, later narrowed by C6A/B. Non-author adjudication and approved representative samples remain gates before per-ecosystem thresholds.
+PQC-052B1 established the original 31-case synthetic foundation. The [current quality record](SCANNER_QUALITY.md) has 39 JSON cases, fifteen separately scored synthetic multi-file repositories (eight are no-crypto applications), four earlier pinned whole public Go/JavaScript/Java/.NET candidates, two newly pinned whole MarkupSafe versions from one correlated family, and eight additional selected public-source projects. B2E measured local type-name and fallback string false positives; C4 corrected those bounded cases without changing desired answers. B2F adds file/aggregate/cancellation enforcement and an unapproved [oracle review packet](SCANNER_ORACLE_REVIEW_PACKET.md). B2G1 adds `google/uuid` direct hash use with incomplete coverage; B2G2A exposed native five-miss versus lexical 12-candidate HMAC divergence in `browserify/createHmac`, later narrowed by C6A/B. Non-author adjudication and approved representative samples remain gates before per-ecosystem thresholds.
 
 `PQC-052A` now provides the [versioned support matrix](SCANNER_SUPPORT_MATRIX.md) and capabilities command (ADR 0207). Next are `PQC-052B` measurements and evidence-driven `PQC-052C` improvements. `PQC-043C2B4E` is paused at the merged D4D checkpoint. Provider operations, production configuration/source loading, signed web publication and live qualification remain unfinished; resuming them requires an explicit priority review after the scanner demonstration milestone.
 

@@ -1,0 +1,98 @@
+{
+  "schema_version": "1.0.0",
+  "meaning": "scanner observations only; not independent correctness or ecosystem accuracy",
+  "rows": [
+    {
+      "id": "markupsafe-2.1.5",
+      "parser_build_mode": "cgo-native",
+      "findings": [],
+      "coverage": {
+        "files_discovered": 55,
+        "files_scanned": 29,
+        "files_skipped": 5,
+        "files_intentionally_ignored": 5,
+        "manifests_discovered": 0,
+        "manifests_analyzed": 0,
+        "manifests_failed": 0,
+        "certificates_discovered": 0,
+        "certificates_analyzed": 0,
+        "certificates_ignored": 0,
+        "certificates_failed": 0,
+        "files_unsupported": 21,
+        "files_failed": 0,
+        "unsupported_extensions": [".bat", ".cfg", ".editorconfig", ".in", ".pyi", ".rst", ".typed"]
+      },
+      "collection_errors": 0,
+      "overall_status": "GRAY"
+    },
+    {
+      "id": "markupsafe-3.0.4",
+      "parser_build_mode": "cgo-native",
+      "findings": [],
+      "coverage": {
+        "files_discovered": 47,
+        "files_scanned": 24,
+        "files_skipped": 7,
+        "files_intentionally_ignored": 6,
+        "manifests_discovered": 1,
+        "manifests_analyzed": 1,
+        "manifests_failed": 0,
+        "certificates_discovered": 0,
+        "certificates_analyzed": 0,
+        "certificates_ignored": 0,
+        "certificates_failed": 0,
+        "files_unsupported": 16,
+        "files_failed": 0,
+        "unsupported_extensions": [".bat", ".editorconfig", ".in", ".lock", ".pyi", ".rst", ".svg", ".typed"]
+      },
+      "collection_errors": 0,
+      "overall_status": "GRAY"
+    },
+    {
+      "id": "markupsafe-2.1.5",
+      "parser_build_mode": "non-cgo-fallback",
+      "findings": [],
+      "coverage": {
+        "files_discovered": 55,
+        "files_scanned": 28,
+        "files_skipped": 5,
+        "files_intentionally_ignored": 5,
+        "manifests_discovered": 0,
+        "manifests_analyzed": 0,
+        "manifests_failed": 0,
+        "certificates_discovered": 0,
+        "certificates_analyzed": 0,
+        "certificates_ignored": 0,
+        "certificates_failed": 0,
+        "files_unsupported": 21,
+        "files_failed": 1,
+        "unsupported_extensions": [".bat", ".cfg", ".editorconfig", ".in", ".pyi", ".rst", ".typed"]
+      },
+      "collection_errors": 1,
+      "overall_status": "GRAY"
+    },
+    {
+      "id": "markupsafe-3.0.4",
+      "parser_build_mode": "non-cgo-fallback",
+      "findings": [],
+      "coverage": {
+        "files_discovered": 47,
+        "files_scanned": 22,
+        "files_skipped": 7,
+        "files_intentionally_ignored": 6,
+        "manifests_discovered": 1,
+        "manifests_analyzed": 1,
+        "manifests_failed": 0,
+        "certificates_discovered": 0,
+        "certificates_analyzed": 0,
+        "certificates_ignored": 0,
+        "certificates_failed": 0,
+        "files_unsupported": 16,
+        "files_failed": 2,
+        "unsupported_extensions": [".bat", ".editorconfig", ".in", ".lock", ".pyi", ".rst", ".svg", ".typed"]
+      },
+      "collection_errors": 2,
+      "overall_status": "GRAY"
+    }
+  ]
+}

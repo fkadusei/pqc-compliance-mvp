@@ -1,5 +1,17 @@
 # Architecture and delivery traceability
 
+PQC-052B2G6C1 / ADR 0256 → fixed `acquire-scanner-markupsafe-holdout.py`,
+whole-tree source/catalog/provenance, independent desired JSON, separate
+mode-specific observed JSON, `public_holdout_markupsafe_test.go` and Make
+targets → exact licensed 2.1.5/3.0.4 snapshots (55/47 files), marker/path/
+size/mode/hash admission, source-first anchors, twice-repeatable read-only
+native/non-cgo scans, zero findings/GRAY and explicit 21/16 unsupported plus
+one/two fallback failed files. Local reports are ignored; no detector tuning,
+reviewer approval, customer source, application representativeness or
+threshold follows. Runtime scanner, CryptoDB/policy/report/schema, database,
+dependencies and tenant/network authority unchanged. B2G6C2 retains
+independent adjudication and fresh positive representative applications.
+
 PQC-052B2G6B / ADR 0255 → `detector/python_treesitter.go`,
 `detector/python_mask.go`, portfolio provenance assertion, parser v4/v2,
 matrix 1.28.0,

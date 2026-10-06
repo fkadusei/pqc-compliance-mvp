@@ -390,3 +390,15 @@ HTML/JSON overview locations. No network, target execution, database or Docker i
 required. See [results, limitations and concrete gaps](docs/SCANNER_CAMPAIGN.md).
 Finding counts/location probes are not full accuracy; partial source selections
 cannot establish whole-repository GREEN. Existing reports are preserved.
+
+For the separate version-varied public negative holdout, run
+`make test-scanner-markupsafe-holdout` or
+`make scanner-markupsafe-holdout-report`. This scans exact, offline MarkupSafe
+2.1.5 and 3.0.4 tracked trees without building or executing them; the report
+target writes unique ignored local JSON/HTML files. The source-first catalog,
+desired-empty direct-crypto oracle and observed native/non-cgo checkpoints
+remain separate. Zero findings with unsupported files or fallback failures is
+GRAY, not proof of full coverage or an approved false-positive rate. A
+non-author reviewer and representative positive applications are still needed;
+see [holdout provenance](testdata/public_holdouts/markupsafe/PROVENANCE.md) and
+the [review packet](docs/SCANNER_ORACLE_REVIEW_PACKET.md).

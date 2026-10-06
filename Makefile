@@ -4,6 +4,14 @@ FRONTEND_PATH ?= /opt/homebrew/opt/node@24/bin:$(PATH)
 .DEFAULT_GOAL := build
 .PHONY: test-scanner-quality scanner-quality-report
 .PHONY: scanner-campaign-report scanner-campaign-review-packet scanner-negative-wave-report test-scanner-campaign
+.PHONY: test-scanner-markupsafe-holdout scanner-markupsafe-holdout-report
+test-scanner-markupsafe-holdout:
+	python3 -m unittest discover -s scripts -p test_acquire_scanner_markupsafe_holdout.py
+	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 ./internal/scanquality -run '^TestPinnedMarkupSafeVersionHoldouts$$' -v
+	env GOCACHE=$(CURDIR)/.cache/go-build CGO_ENABLED=0 go test -count=1 ./internal/scanquality -run '^TestPinnedMarkupSafeVersionHoldouts$$' -v
+scanner-markupsafe-holdout-report:
+	env GOCACHE=$(CURDIR)/.cache/go-build PQCSCAN_MARKUPSAFE_OUTPUT=$(CURDIR)/pqcscan-output/markupsafe-holdout go test -count=1 ./internal/scanquality -run '^TestPinnedMarkupSafeVersionHoldouts$$' -v
+	env GOCACHE=$(CURDIR)/.cache/go-build CGO_ENABLED=0 PQCSCAN_MARKUPSAFE_OUTPUT=$(CURDIR)/pqcscan-output/markupsafe-holdout go test -count=1 ./internal/scanquality -run '^TestPinnedMarkupSafeVersionHoldouts$$' -v
 test-scanner-campaign:
 	python3 -m unittest discover -s scripts -p test_acquire_scanner_campaign.py
 	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 ./internal/scanquality -run TestScannerBroadCampaign -v
@@ -17,6 +25,7 @@ scanner-negative-wave-report:
 	env GOCACHE=$(CURDIR)/.cache/go-build PQCSCAN_NEGATIVE_WAVE_OUTPUT=$(CURDIR)/pqcscan-output/scanner-negative-wave go test -count=1 ./internal/scanquality -run '^TestRepositoryShapedGroundTruth$$' -v
 	env GOCACHE=$(CURDIR)/.cache/go-build CGO_ENABLED=0 PQCSCAN_NEGATIVE_WAVE_OUTPUT=$(CURDIR)/pqcscan-output/scanner-negative-wave go test -count=1 ./internal/scanquality -run '^TestRepositoryShapedGroundTruth$$' -v
 test-scanner-quality:
+	python3 -m unittest discover -s scripts -p test_acquire_scanner_markupsafe_holdout.py
 	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 ./internal/scanquality ./cmd/pqcscan-quality
 	env GOCACHE=$(CURDIR)/.cache/go-build CGO_ENABLED=0 go test -count=1 ./internal/scanquality ./cmd/pqcscan-quality
 scanner-quality-report:

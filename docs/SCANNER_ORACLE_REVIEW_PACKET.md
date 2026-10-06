@@ -1,5 +1,30 @@
 # Scanner oracle review packet (unapproved)
 
+## B2G6C1 MarkupSafe version holdout handoff
+
+Give a non-author reviewer the [blind catalog](../testdata/public_holdouts/markupsafe/catalog.json),
+[provenance and licenses](../testdata/public_holdouts/markupsafe/PROVENANCE.md),
+and the two pinned `repo/` trees **before** the reviewer sees the
+[author-drafted desired](../internal/scanquality/testdata/markupsafe_holdout_desired.json)
+or [observed checkpoint](../internal/scanquality/testdata/markupsafe_holdout_observed.json).
+The reviewer should inspect every supported source file and a representative
+sample of unsupported/ignored files, then freeze an independent worksheet:
+exact direct cryptographic operations or explicit absence, negative regions,
+purpose, build/runtime uncertainty, and whether the 2.1.5-to-3.0.4 packaging
+change creates any distinct detection obligation. Only after freezing that
+worksheet should they compare with native/non-cgo reports and adjudicate the
+one/two fallback f-string failures and 21/16 unsupported files. Record any
+disagreement, reviewer identity/independence, decision date and restricted
+evidence reference. Do not edit the desired oracle merely to match output.
+
+This handoff is not a completed review. MarkupSafe is one public library
+family, not a representative enterprise application; two correlated negative
+versions cannot support a per-language precision/recall threshold. A fresh
+positive application holdout and separately approved customer examples remain
+open. `make scanner-markupsafe-holdout-report` writes version-labelled JSON/HTML
+only under ignored `pqcscan-output/`; never commit those local reports or a
+completed customer worksheet.
+
 ## B2G6A source-first handoff
 
 Run `make scanner-campaign-review-packet` to create a new ignored
@@ -81,7 +106,7 @@ Status: prepared for independent review, **not independently reviewed or product
 | Evidence set | Authoritative input | What it tests | Important limit |
 | --- | --- | --- | --- |
 | 39 small JSON cases | [`internal/scanquality/corpus.json`](../internal/scanquality/corpus.json), [`manifests.json`](../internal/scanquality/manifests.json), [`public/go/PROVENANCE.md`](../internal/scanquality/public/go/PROVENANCE.md) | Rule/line/selected parameter and exact direct-declaration oracles | Small examples; public Go sources are pinned and licensed, not whole repositories |
-| Seven multi-file synthetic repositories | [`internal/scanquality/testdata/repositories.json`](../internal/scanquality/testdata/repositories.json) | Source/declaration separation, local wrapper gap, Java/.NET attribution, build-tagged/generated/vendor/output scope and compact JavaScript | Test-only files, not customer builds or runtime execution |
+| Fifteen multi-file synthetic repositories | [`internal/scanquality/testdata/repositories.json`](../internal/scanquality/testdata/repositories.json) | Source/declaration separation, local wrapper gap, Java/.NET attribution, build-tagged/generated/vendor/output scope, compact JavaScript and eight no-crypto applications | Test-only files, not customer builds or runtime execution |
 | One pinned whole public repository candidate | [`google/uuid v1.6.0`](../testdata/public_repositories/google-uuid-v1.6.0/PROVENANCE.md), [`public_repository_test.go`](../internal/scanquality/public_repository_test.go) | Two direct MD5/SHA-1 source calls, 31-file tracked snapshot, test-only wrapper/RNG review questions and explicit incomplete coverage | BSD-licensed small Go module; author-reviewed direct oracle, not independent or representative-enterprise acceptance |
 | Second pinned whole public repository candidate | [`browserify/createHmac v1.1.7`](../testdata/public_repositories/browserify-create-hmac-v1.1.7/PROVENANCE.md), [`public_repository_javascript_test.go`](../internal/scanquality/public_repository_javascript_test.go) | Five authored HMAC implementation/test-only sites; native zero detections versus lexical 12 candidates; exact incomplete coverage | MIT-licensed small JavaScript module; desired site roles and HMAC-MD5 context need non-author review |
 | JavaScript HMAC C6A post-repair checkpoint | [ADR 0235](adr/0235-bounded-javascript-hmac-call-attribution.md), unchanged pinned repository and oracle | Native and non-cgo now each produce two desired constructor findings, zero extras and three misses; incomplete coverage/PQC GRAY | Independent reviewer must still decide cross-file `Legacy`/wrapper semantics, test-only treatment and HMAC-MD5 context; not an accepted ecosystem rate |
@@ -89,6 +114,7 @@ Status: prepared for independent review, **not independently reviewed or product
 | Third pinned whole repository: Java/JCA | [Java OTP provenance](../testdata/public_repositories/jchambers-java-otp-1.0.0/PROVENANCE.md), [desired oracle](../internal/scanquality/testdata/java_otp_desired.json), [regression test](../internal/scanquality/public_repository_java_test.go) | C7B matches six sites with zero extras, four source-file records and no dependencies; explicit 512-bit request captured without strength proof; computed size/cross-class algorithms remain unknown; incomplete all-GRAY | Factory/purpose roles, requests versus generated properties, broader dataflow and Java representativeness still need non-author review |
 | Certificate/TLS integration scenarios | [`internal/scanquality/transport_test.go`](../internal/scanquality/transport_test.go) | Public certificate parameters and local in-memory TLS trust/name/group outcomes | Outside JSON precision/recall denominators; no live network or private-key serialization |
 | Fourth pinned whole specimen: C#/.NET | [Otp.NET provenance/licensing](../testdata/public_repositories/kspearrin-otp-net-v1.2.0/PROVENANCE.md), [desired oracle](../internal/scanquality/testdata/dotnet_otp_desired.json), [checkpoint](../internal/scanquality/public_repository_dotnet_test.go) | Nine desired direct APIs versus three observed HMAC constructors in both modes; six unrepresented, incorrect HIGH constructor operation, unknown key/tag/strength and incomplete .sln coverage | Historical mixed-notice source collection, not recommended dependency/current-runtime evidence; constructor versus operation, unreferenced hash purpose, RNG/overwrite and byte-length roles require independent review |
+| Versioned public negative holdout | [MarkupSafe provenance](../testdata/public_holdouts/markupsafe/PROVENANCE.md), [blind catalog](../testdata/public_holdouts/markupsafe/catalog.json), [desired](../internal/scanquality/testdata/markupsafe_holdout_desired.json), [observed](../internal/scanquality/testdata/markupsafe_holdout_observed.json) | Complete 2.1.5/3.0.4 trees, zero observed findings, packaging variance, native/fallback coverage differences | One correlated library family, unsupported and failed files, no positive recall, independent approval or enterprise application inference |
 | Resource and cancellation scenarios | [`internal/scanquality/resource_test.go`](../internal/scanquality/resource_test.go), [`internal/scanner/repository/repository_test.go`](../internal/scanner/repository/repository_test.go) | 2-MiB file, 50-MiB aggregate, opaque container markers, failed coverage and cancellation | Synthetic sparse files; not enterprise-scale latency or memory acceptance |
 
 Desired answers are authored in `corpus.json`, `manifests.json`, `repositories.json`, `testdata/java_otp_desired.json` and the scenario assertions. Native and non-cgo **observed** checkpoints are separate in `testdata/baseline-cgo-native.json`, `testdata/baseline-non-cgo-fallback.json` and the whole/repository-shaped fixture assertions. A passing regression means observations match the checkpoint, not that every desired answer was found. Do not make a defect disappear by changing the desired oracle to the scanner output.

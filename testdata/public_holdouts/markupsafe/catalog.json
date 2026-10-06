@@ -1,0 +1,645 @@
+{
+  "schema_version": "1.0.0",
+  "purpose": "frozen public whole-tree holdout; no answer key",
+  "review_status": "author-prepared; non-author review pending",
+  "versions": [
+    {
+      "id": "markupsafe-2.1.5",
+      "tag": "2.1.5",
+      "repository": "pallets/markupsafe",
+      "commit": "fbba4acd0312826cec9cfe18371c7df07962cb65",
+      "license": "LICENSE.rst",
+      "scope": "complete tracked public tree; not installed/runtime application",
+      "lane": "untuned-holdout",
+      "files": [
+        {
+          "path": ".editorconfig",
+          "mode": "100644",
+          "bytes": 243,
+          "sha256": "06e054b134b88f5cde7dc2148831134dc7766c032319efb6274523cc507d4b5d"
+        },
+        {
+          "path": ".github/ISSUE_TEMPLATE/bug-report.md",
+          "mode": "100644",
+          "bytes": 627,
+          "sha256": "4af7e24a806003449c29e0d6ba961901d21e2abea97418a1865c132cd6902459"
+        },
+        {
+          "path": ".github/ISSUE_TEMPLATE/config.yml",
+          "mode": "100644",
+          "bytes": 454,
+          "sha256": "c69e9abdb4c11bb0480aefb278f62edf605928fdd886816fa612d5cc6d2841ab"
+        },
+        {
+          "path": ".github/ISSUE_TEMPLATE/feature-request.md",
+          "mode": "100644",
+          "bytes": 377,
+          "sha256": "2737d6c796528347f07bd6b84bf4c4c8e7618b1946b3d3181b09de705fbe60bf"
+        },
+        {
+          "path": ".github/dependabot.yml",
+          "mode": "100644",
+          "bytes": 349,
+          "sha256": "2e27e4a44bc657826491d7c5aa871d64e86411716a8b4235e2ef9d1159e5208b"
+        },
+        {
+          "path": ".github/pull_request_template.md",
+          "mode": "100644",
+          "bytes": 971,
+          "sha256": "37497840677a8fe41c0e24ec7dde8b298a728fcbf94dc62eee29326bbd49ca84"
+        },
+        {
+          "path": ".github/workflows/lock.yaml",
+          "mode": "100644",
+          "bytes": 616,
+          "sha256": "de2154d7ca918ebbb767d86be64e847905c540600c50c0cf9d778e5f2352db70"
+        },
+        {
+          "path": ".github/workflows/publish.yaml",
+          "mode": "100644",
+          "bytes": 5229,
+          "sha256": "0776fe7a5f377ddb8a566783191f00ddf1f34a8b9c6ca6f2a8c8cbb0506c26f4"
+        },
+        {
+          "path": ".github/workflows/tests.yaml",
+          "mode": "100644",
+          "bytes": 1900,
+          "sha256": "e40cce0459187e6eb94abbcb90b8e8dbbd8cc78dd642cd5cc4775265937ec649"
+        },
+        {
+          "path": ".gitignore",
+          "mode": "100644",
+          "bytes": 165,
+          "sha256": "e7f275f1c90c303bd233fd8f9d72994d570bbf7e7653fa9c2d52d02f48702b8e"
+        },
+        {
+          "path": ".pre-commit-config.yaml",
+          "mode": "100644",
+          "bytes": 828,
+          "sha256": "63f7485d5dca1a1ddd6de3cb596e95b71c89b82b888d6e4875474458527865ba"
+        },
+        {
+          "path": ".readthedocs.yaml",
+          "mode": "100644",
+          "bytes": 209,
+          "sha256": "dd47a46c7c3027f89216b0a9c2f2ea91275cc7dd2717f6a271a661a29beb2b1a"
+        },
+        {
+          "path": "CHANGES.rst",
+          "mode": "100644",
+          "bytes": 3281,
+          "sha256": "0dd84d23fe91fa51c4672563b858acc50f50836f1ec7f7dadc4c9c7d2020615d"
+        },
+        {
+          "path": "CONTRIBUTING.rst",
+          "mode": "100644",
+          "bytes": 6649,
+          "sha256": "13197cbb93ff5984ecd76e8cbaf72137914820f855bdf5703beed1a15f558f72"
+        },
+        {
+          "path": "LICENSE.rst",
+          "mode": "100644",
+          "bytes": 1475,
+          "sha256": "489a8e1108509ed98a37bb983e11e0f7e1d31f0bd8f99a79c8448e7ff37d07ea"
+        },
+        {
+          "path": "MANIFEST.in",
+          "mode": "100644",
+          "bytes": 186,
+          "sha256": "2c8e1d8bd48a1858c556803f0cb76e8db8e47420c5b8bd9bbecd311d9500c01c"
+        },
+        {
+          "path": "README.rst",
+          "mode": "100644",
+          "bytes": 1884,
+          "sha256": "b0f25f05b8e4c386a71b142d122c11c9bb0464ff1342124df993e87d46f08737"
+        },
+        {
+          "path": "bench/bench_basic.py",
+          "mode": "100644",
+          "bytes": 87,
+          "sha256": "61769a5726605691997a36be15dec6b7745f47317cf8f23f8988e05b8359c4c7"
+        },
+        {
+          "path": "bench/bench_largestring.py",
+          "mode": "100644",
+          "bytes": 114,
+          "sha256": "de973d27a150470749196e3ab2b34e0ef1880ed207c3c3108b2bd975afc91165"
+        },
+        {
+          "path": "bench/bench_long_empty_string.py",
+          "mode": "100644",
+          "bytes": 97,
+          "sha256": "41870441c15d335e31b8ca77b9d613ea0ae1a72846d6020434d62727eef1feaf"
+        },
+        {
+          "path": "bench/bench_long_suffix.py",
+          "mode": "100644",
+          "bytes": 122,
+          "sha256": "4e0e9f1102b1ac6a5c7e8f5d2aa74f9a15dbae22b82b9e172e5050b1a8ebcc98"
+        },
+        {
+          "path": "bench/bench_short_empty_string.py",
+          "mode": "100644",
+          "bytes": 70,
+          "sha256": "51b3d9e19c24a49a010cf10c996695403c84ef93e7cceea59668d820f121fe5b"
+        },
+        {
+          "path": "bench/runbench.py",
+          "mode": "100644",
+          "bytes": 859,
+          "sha256": "354f8601761f1e70cbe22145ef04138384744e1b49b858783ecd1c7a239314da"
+        },
+        {
+          "path": "docs/Makefile",
+          "mode": "100644",
+          "bytes": 581,
+          "sha256": "ffa975e0794eed8baca37b894e2cf2e689c354cd8ea5980dc2c80b18f96ac37b"
+        },
+        {
+          "path": "docs/changes.rst",
+          "mode": "100644",
+          "bytes": 45,
+          "sha256": "94c7e3657f8795af8f66d20fb6208f83df46bce9cab9b82d2c16ad961a87f7e0"
+        },
+        {
+          "path": "docs/conf.py",
+          "mode": "100644",
+          "bytes": 1776,
+          "sha256": "3c50d3a3b82f5b7882aa63cbf7c540071c6b07f4533d5e9154cece579fd3f6db"
+        },
+        {
+          "path": "docs/escaping.rst",
+          "mode": "100644",
+          "bytes": 318,
+          "sha256": "7f903d931606dae2d11364f44e0b3adf4fefc0c881c19abcada5a8d12d230463"
+        },
+        {
+          "path": "docs/formatting.rst",
+          "mode": "100644",
+          "bytes": 2342,
+          "sha256": "a67c8c7cca83392fa36dfdd37033a2baaee15560a014c596d007afefabd3327e"
+        },
+        {
+          "path": "docs/html.rst",
+          "mode": "100644",
+          "bytes": 1367,
+          "sha256": "e864bc5c4511e9776f69c3baee9e256691cbaf20108c59599e35329dfb7b514d"
+        },
+        {
+          "path": "docs/index.rst",
+          "mode": "100644",
+          "bytes": 1112,
+          "sha256": "c390a9ea5e467e0ff4bcbfd18d12f6009052593909a5ddc2b1748e06ea1752dd"
+        },
+        {
+          "path": "docs/license.rst",
+          "mode": "100644",
+          "bytes": 71,
+          "sha256": "c9362a7258a11c84a8f7e825ccbbb5c425c6fc02368d3aee6494533fb99ba1f4"
+        },
+        {
+          "path": "docs/make.bat",
+          "mode": "100644",
+          "bytes": 752,
+          "sha256": "89a52884548ce62dd8ea6f58710e767ce865c08d47faeb3c79e0cec8b6174e77"
+        },
+        {
+          "path": "requirements/build.in",
+          "mode": "100644",
+          "bytes": 6,
+          "sha256": "f10ec3ffef16a8dace9b58801e0da28819c98af4c8933410d7e7cacc952f9e9b"
+        },
+        {
+          "path": "requirements/build.txt",
+          "mode": "100644",
+          "bytes": 425,
+          "sha256": "77067508710b8cfdc62a8c5d9f4fbd1711f321062622bcabf3f0c1c38b0e6b7e"
+        },
+        {
+          "path": "requirements/dev.in",
+          "mode": "100644",
+          "bytes": 51,
+          "sha256": "36f982daed383095c1a16a03c3c0cbe9b5a8c5074e69b22deee3a8a24312f287"
+        },
+        {
+          "path": "requirements/dev.txt",
+          "mode": "100644",
+          "bytes": 2584,
+          "sha256": "20fb4ab3914e5ccbfcd5a6a4b19e9c371af5c38d93be8f68a6016b14cf2df5d6"
+        },
+        {
+          "path": "requirements/docs.in",
+          "mode": "100644",
+          "bytes": 69,
+          "sha256": "15ae4906cbffda0705ac0340c1a17f77cf123b26cea29a4d2527c83f4b85c429"
+        },
+        {
+          "path": "requirements/docs.txt",
+          "mode": "100644",
+          "bytes": 1407,
+          "sha256": "cff51d2a7f9cc3d7b4ce6a9fc40c9471b5d211ee3f3766d246289f92b7fe93ab"
+        },
+        {
+          "path": "requirements/tests.in",
+          "mode": "100644",
+          "bytes": 7,
+          "sha256": "8004a972c3d5c274d8c808e8d8afe03b9aca8af8eebf3df4298f114d8008b754"
+        },
+        {
+          "path": "requirements/tests.txt",
+          "mode": "100644",
+          "bytes": 485,
+          "sha256": "64365d4fd94c646166cd0b3d544613596bf7e732ba41faa55cb8cace406c4545"
+        },
+        {
+          "path": "requirements/typing.in",
+          "mode": "100644",
+          "bytes": 5,
+          "sha256": "33eff4300845d30859eace31f902fc365134650e4521b5c9cd299db7d426133e"
+        },
+        {
+          "path": "requirements/typing.txt",
+          "mode": "100644",
+          "bytes": 294,
+          "sha256": "bbe4860183e84eba5702a5102ff3a0e8edc4afdc31659f08a9d4908df034180d"
+        },
+        {
+          "path": "setup.cfg",
+          "mode": "100644",
+          "bytes": 2321,
+          "sha256": "df1db693bc48239e0bdacc59d9372fde5806971a11d0ab5c5d23ebf9a0e92175"
+        },
+        {
+          "path": "setup.py",
+          "mode": "100644",
+          "bytes": 2351,
+          "sha256": "0ef67889a1f90f9eb57e5fd7d23ca56143b6d3490233df822e14aa805cc090e2"
+        },
+        {
+          "path": "src/markupsafe/__init__.py",
+          "mode": "100644",
+          "bytes": 10958,
+          "sha256": "afb54e4e352aec4310e2fde9e11d4ba15386260eb2b1f6119dc2ebdf895a441b"
+        },
+        {
+          "path": "src/markupsafe/_native.py",
+          "mode": "100644",
+          "bytes": 1713,
+          "sha256": "191f3a42fa3f19c80a98aade0355a660df6e775ece170930c3c13e7e25bee7bb"
+        },
+        {
+          "path": "src/markupsafe/_speedups.c",
+          "mode": "100644",
+          "bytes": 7083,
+          "sha256": "5f65ef415b4875c2b852ccfbd01be4ce839f8d30a64250e49236129feb301348"
+        },
+        {
+          "path": "src/markupsafe/_speedups.pyi",
+          "mode": "100644",
+          "bytes": 229,
+          "sha256": "bdf302b0e81b01744d2d45e4caeca89c6f2e1162985383c3a8db8c68310b018c"
+        },
+        {
+          "path": "src/markupsafe/py.typed",
+          "mode": "100644",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "tests/conftest.py",
+          "mode": "100644",
+          "bytes": 659,
+          "sha256": "ec36eb015432062efc93e0d8b9966c7dbae7624afc9ae6f71eca7dfee8952e9d"
+        },
+        {
+          "path": "tests/test_escape.py",
+          "mode": "100644",
+          "bytes": 1026,
+          "sha256": "ea9ede982e142ddda0ba82a90256a05c362d6ed7946db4c8ac8915455cefd379"
+        },
+        {
+          "path": "tests/test_exception_custom_html.py",
+          "mode": "100644",
+          "bytes": 453,
+          "sha256": "03a54dba1d4d780dca0779e2d64e399be105aa97696a4b215b4a607f9163020d"
+        },
+        {
+          "path": "tests/test_leak.py",
+          "mode": "100644",
+          "bytes": 556,
+          "sha256": "4c5b220fabd2acc1b6bcf4ecb1c8236fbb97a4f7f474c692189fd8512c76e3db"
+        },
+        {
+          "path": "tests/test_markupsafe.py",
+          "mode": "100644",
+          "bytes": 5526,
+          "sha256": "0840208518d22c6f882ade2173af0cd9769313e687f1c19c6d75dc68543ef998"
+        },
+        {
+          "path": "tox.ini",
+          "mode": "100644",
+          "bytes": 822,
+          "sha256": "96795f9863c4a1e10bb8d16b52f32aa86d97639f15cde74cef0d59c7db85eedb"
+        }
+      ],
+      "bytes": 74186,
+      "snapshot_sha256": "9d9a2d14395a957a94a199f27f99f41274b217220070489b3d4ec2a95b8eab12"
+    },
+    {
+      "id": "markupsafe-3.0.4",
+      "tag": "3.0.4",
+      "repository": "pallets/markupsafe",
+      "commit": "ece26078ec168ebac69f02877238e68d4b376c91",
+      "license": "LICENSE.txt",
+      "scope": "complete tracked public tree; not installed/runtime application",
+      "lane": "untuned-holdout",
+      "files": [
+        {
+          "path": ".devcontainer/devcontainer.json",
+          "mode": "100644",
+          "bytes": 439,
+          "sha256": "e82a7e46817f107c4e1272943fb8e19bfa86e0b9d7d0ca06fa91183e1eb40a60"
+        },
+        {
+          "path": ".devcontainer/on-create-command.sh",
+          "mode": "100755",
+          "bytes": 445,
+          "sha256": "fbed3ead63b6642602b47155713f4ff540f6daffd5d5018ad8d37c2916267ac2"
+        },
+        {
+          "path": ".editorconfig",
+          "mode": "100644",
+          "bytes": 233,
+          "sha256": "f45c88dc00e3e9f273cc30b2f139ee880ef27a6a404ca4d2fd7f0e96f9ec0f9c"
+        },
+        {
+          "path": ".github/ISSUE_TEMPLATE/bug-report.md",
+          "mode": "100644",
+          "bytes": 635,
+          "sha256": "520312c03334aa46c17d1a92ae62d0900ad993f0e998ecefe09669d310187f5e"
+        },
+        {
+          "path": ".github/ISSUE_TEMPLATE/config.yml",
+          "mode": "100644",
+          "bytes": 337,
+          "sha256": "8d7134e2c20bd144ee8aa0ce7c3babbc949b0ecc5b8c0f8a1aca0df65b33d1d4"
+        },
+        {
+          "path": ".github/ISSUE_TEMPLATE/feature-request.md",
+          "mode": "100644",
+          "bytes": 380,
+          "sha256": "8fca506993ac701c5f5abad6ad7e046dbca428ad45c759c29a9a329e1c8ae740"
+        },
+        {
+          "path": ".github/pull_request_template.md",
+          "mode": "100644",
+          "bytes": 822,
+          "sha256": "f92d7fa6366d19dfed8f7b49e753c506c39bb17e23f0908da9dea408f0f07800"
+        },
+        {
+          "path": ".github/workflows/lock.yaml",
+          "mode": "100644",
+          "bytes": 741,
+          "sha256": "e05f221702cb1f6eb8548c2c9c7e7a296228f5eabb7bb3d5e7c9e34f766936a6"
+        },
+        {
+          "path": ".github/workflows/pre-commit.yaml",
+          "mode": "100644",
+          "bytes": 1075,
+          "sha256": "5ada3b98b0597b64616d06569695952761ab2a1ebb897c64dce42c4844343e60"
+        },
+        {
+          "path": ".github/workflows/publish.yaml",
+          "mode": "100644",
+          "bytes": 4864,
+          "sha256": "152957df8f71831247cc86fe105556cfc1c42c51e68b73835dfe89dff3663936"
+        },
+        {
+          "path": ".github/workflows/tests.yaml",
+          "mode": "100644",
+          "bytes": 2406,
+          "sha256": "9434ab7a1ac29804456844a9d89aae8b2c268fb1f46111db5575b3a19b57a1a6"
+        },
+        {
+          "path": ".github/workflows/zizmor.yaml",
+          "mode": "100644",
+          "bytes": 654,
+          "sha256": "4144b4b12191992e7a7e0a2d3e358cc848fc77c8a530bac9d3ed98c44ffc62e3"
+        },
+        {
+          "path": ".gitignore",
+          "mode": "100644",
+          "bytes": 98,
+          "sha256": "e3b0fbc8b4d6c7d6e2a6fb5c941baae7c22e27741eda3d28255423fd33cb2fc5"
+        },
+        {
+          "path": ".pre-commit-config.yaml",
+          "mode": "100644",
+          "bytes": 630,
+          "sha256": "c12a2feb38c3a76aa1b3ded5876e7cb34f032e1a6b55875de5e6e519f1b2a2be"
+        },
+        {
+          "path": ".readthedocs.yaml",
+          "mode": "100644",
+          "bytes": 242,
+          "sha256": "86214302cbc2ec1e25b78876a17947b130c43e08185cae6c67f0c9eb1d9eb9c4"
+        },
+        {
+          "path": "CHANGES.rst",
+          "mode": "100644",
+          "bytes": 5326,
+          "sha256": "3486bd4a142ed26a3ae297555ed98380ec6fd970a093f2e395cfbae198ca99a8"
+        },
+        {
+          "path": "LICENSE.txt",
+          "mode": "100644",
+          "bytes": 1475,
+          "sha256": "489a8e1108509ed98a37bb983e11e0f7e1d31f0bd8f99a79c8448e7ff37d07ea"
+        },
+        {
+          "path": "MANIFEST.in",
+          "mode": "100644",
+          "bytes": 159,
+          "sha256": "46de32b47e16458d8b488613968b2558c2a6242e497947c8594e27d07f543a80"
+        },
+        {
+          "path": "README.md",
+          "mode": "100644",
+          "bytes": 1695,
+          "sha256": "869433214a9c2267cfb9422fe507a152f238b98a61830fdcf0166fae264454f1"
+        },
+        {
+          "path": "bench.py",
+          "mode": "100644",
+          "bytes": 927,
+          "sha256": "a6ee8de5384f23129a36823f2834212ca614074a52dc6941e604c5d2d26929fb"
+        },
+        {
+          "path": "docs/Makefile",
+          "mode": "100644",
+          "bytes": 581,
+          "sha256": "ffa975e0794eed8baca37b894e2cf2e689c354cd8ea5980dc2c80b18f96ac37b"
+        },
+        {
+          "path": "docs/_static/markupsafe-icon.svg",
+          "mode": "100644",
+          "bytes": 2093,
+          "sha256": "d2fdcfaab7a6062a2cebc0e6a72f5225d4172f5309a8b3460587d0afe455cd6a"
+        },
+        {
+          "path": "docs/_static/markupsafe-logo.svg",
+          "mode": "100644",
+          "bytes": 3694,
+          "sha256": "f86111c58e82dc7602210c876f6581bd35986aeeaebdc3dbc28fb6515fd26058"
+        },
+        {
+          "path": "docs/_static/markupsafe-name.svg",
+          "mode": "100644",
+          "bytes": 7840,
+          "sha256": "6e475fddc549125036c584dbf60fb071ea7988af7c23b0a6bf09fd437eb989fb"
+        },
+        {
+          "path": "docs/changes.rst",
+          "mode": "100644",
+          "bytes": 45,
+          "sha256": "94c7e3657f8795af8f66d20fb6208f83df46bce9cab9b82d2c16ad961a87f7e0"
+        },
+        {
+          "path": "docs/conf.py",
+          "mode": "100644",
+          "bytes": 1916,
+          "sha256": "c9c79f75ac0ad627a9ae35a90c8336c710411004151412ae3cf9a811e24de113"
+        },
+        {
+          "path": "docs/escaping.rst",
+          "mode": "100644",
+          "bytes": 318,
+          "sha256": "7f903d931606dae2d11364f44e0b3adf4fefc0c881c19abcada5a8d12d230463"
+        },
+        {
+          "path": "docs/formatting.rst",
+          "mode": "100644",
+          "bytes": 2342,
+          "sha256": "a67c8c7cca83392fa36dfdd37033a2baaee15560a014c596d007afefabd3327e"
+        },
+        {
+          "path": "docs/html.rst",
+          "mode": "100644",
+          "bytes": 1367,
+          "sha256": "e864bc5c4511e9776f69c3baee9e256691cbaf20108c59599e35329dfb7b514d"
+        },
+        {
+          "path": "docs/index.rst",
+          "mode": "100644",
+          "bytes": 1217,
+          "sha256": "6c475ce9af65f5687ee85ebb1d6077918698bae94e1ebdf530898465b7454b0d"
+        },
+        {
+          "path": "docs/license.rst",
+          "mode": "100644",
+          "bytes": 100,
+          "sha256": "6fc7e80b75b5999783a328d90976a2585e0956c4a348c3c888453938ceca742d"
+        },
+        {
+          "path": "docs/make.bat",
+          "mode": "100644",
+          "bytes": 752,
+          "sha256": "89a52884548ce62dd8ea6f58710e767ce865c08d47faeb3c79e0cec8b6174e77"
+        },
+        {
+          "path": "pyproject.toml",
+          "mode": "100644",
+          "bytes": 5487,
+          "sha256": "f177449f075d9ada5de58f5083e58515d7c8bbd9d2cd95e09d28ad273313dbdc"
+        },
+        {
+          "path": "setup.py",
+          "mode": "100644",
+          "bytes": 2238,
+          "sha256": "5be9fbbf9fd1fd08ea88498bc6c4918dbc4d3b2621a0f0bf1b7be45084dec77b"
+        },
+        {
+          "path": "src/markupsafe/__init__.py",
+          "mode": "100644",
+          "bytes": 13354,
+          "sha256": "1f512743b0ba6e96c1d7a9450e425889e9978eb3d2d15e72dd57c8c47f518686"
+        },
+        {
+          "path": "src/markupsafe/_native.py",
+          "mode": "100644",
+          "bytes": 210,
+          "sha256": "8522ecf099b3e5aa9acae7a780927791d4f93f0369056a4aae6412762a67742f"
+        },
+        {
+          "path": "src/markupsafe/_speedups.c",
+          "mode": "100644",
+          "bytes": 4327,
+          "sha256": "b77b42ea8555efe6e6294aaf08ee69552932f86f000885e958c689c2436d2638"
+        },
+        {
+          "path": "src/markupsafe/_speedups.pyi",
+          "mode": "100644",
+          "bytes": 41,
+          "sha256": "10d7756d87bb81b0547f6cb0c9858e194a675ce1cd27e7204cda9eb655bc8799"
+        },
+        {
+          "path": "src/markupsafe/py.typed",
+          "mode": "100644",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "tests/__init__.py",
+          "mode": "100644",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "tests/conftest.py",
+          "mode": "100644",
+          "bytes": 911,
+          "sha256": "99538b3c47ab99267d2c2872d639caf26ad55fca3b064e25a6d30047c9e859db"
+        },
+        {
+          "path": "tests/test_escape.py",
+          "mode": "100644",
+          "bytes": 2048,
+          "sha256": "68b4dac1f27ea365f3ceb9a306bed1543db5e232b7311e319fe82b6fcce722a1"
+        },
+        {
+          "path": "tests/test_exception_custom_html.py",
+          "mode": "100644",
+          "bytes": 530,
+          "sha256": "cff8e9a73e96a3fb4ff0f5ba4e05c5d3bc36236939f519de43b790af8fe8ad1e"
+        },
+        {
+          "path": "tests/test_ext_init.py",
+          "mode": "100644",
+          "bytes": 843,
+          "sha256": "d5cc39b15ccfe5449b82fb549e89a6bf82a6bf54feae35254de891c64392f135"
+        },
+        {
+          "path": "tests/test_leak.py",
+          "mode": "100644",
+          "bytes": 744,
+          "sha256": "5bd0872b0a39e5d3f533aaab2ec47f31db89cf94a1f28d9a98a8041dd8fd1744"
+        },
+        {
+          "path": "tests/test_markupsafe.py",
+          "mode": "100644",
+          "bytes": 5973,
+          "sha256": "ade5101f1d0e77ccb15718b3aeb9a2afedf45dd38efb82ec2b9fcc4c10125512"
+        },
+        {
+          "path": "uv.lock",
+          "mode": "100644",
+          "bytes": 442069,
+          "sha256": "133ea6f21ad60c60403a2b8a1450b88e2c18b8ac62846d28287d405b4098a7d0"
+        }
+      ],
+      "bytes": 524623,
+      "snapshot_sha256": "335fdc3fa1d4058cced8fa9ff5552520044bcd312071f7eec0e84dd1d6e4c69c"
+    }
+  ]
+}

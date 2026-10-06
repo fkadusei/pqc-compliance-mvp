@@ -81,6 +81,17 @@ changes runtime posture, network authority or support qualification. One Python
 quoted migration string initially yielded false RSA/RED; B2G6B closes that
 measured path without granting broader support qualification.
 
+PQC-052B2G6C1 adds a separate offline public holdout lane around the same
+unchanged engine: two complete version-pinned MarkupSafe trees, exact public
+license/source identities and an author-drafted desired-zero oracle → native
+and non-cgo scans → separate observed coverage/finding checkpoint. The catalog
+is source-first and contains no scanner answer. Unsupported files and failed
+fallback f-string files remain explicit, so zero findings cannot imply full
+coverage, GREEN or an approved no-crypto accuracy rate. Review by a non-author
+and fresh positive/enterprise applications remain outside this lane. No
+runtime collector, target execution, tenant, network or policy authority is
+added. See ADR 0256.
+
 ADR 0207 / PQC-052A publishes one embedded, versioned scanner capability catalog with generated Markdown and CLI JSON/Markdown views. Claims distinguish semantic patterns, lexical-only recognition, identifiers and declarations, with explicit unmeasured quality. Python now uses module-backed Tree-sitter across cgo platforms, retaining non-cgo fallback. This changes no policy authority or coverage aggregation; ground-truth accuracy remains PQC-052B. See [support matrix](SCANNER_SUPPORT_MATRIX.md).
 
 ADR 0206 sets the active scanner-first sequence: PQC-052A/B/C, with B4E paused at D4D. The [scanner coverage plan](SCANNER_COVERAGE_PLAN.md) captures proposed language/mainframe and asset collection scope. The [cryptographic policy design](CRYPTOGRAPHIC_POLICY_DESIGN.md) governs planned organization-policy execution: immutable observations feed an exact versioned evaluator; named-standard results, organization decisions, exceptions and coverage remain distinct. Registration/job binding alone is not enforcement. Shared private UI/API lifecycle, explicit composition and verified distribution remain planned; no new runtime authority is introduced by these records.
