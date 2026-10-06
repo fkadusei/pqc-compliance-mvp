@@ -2,7 +2,7 @@
 
 Generated from `internal/supportmatrix/matrix.json`; do not edit this view independently.
 
-Schema: 1.0.0. Matrix: 1.28.0. CryptoDB: 1.21.0. Quality: **unmeasured**.
+Schema: 1.0.0. Matrix: 1.29.0. CryptoDB: 1.22.0. Quality: **unmeasured**.
 
 Repository detection capabilities; not installed-build attestation or production ecosystem qualification.
 
@@ -76,11 +76,11 @@ Existing test references (not accuracy measurements):
 - Status: **bounded-patterns**; quality: **unmeasured**
 - Extensions: .go
 - Library/API release range: Not qualified against a library release range; syntactic patterns only.
-- Parser: go-ast-v4: cgo-independent standard parser; per-call opaque RSA signatures and exact-import unshadowed primitive admission
-- Fallback: pattern-fallback on invalid or unavailable source
-- API families: rsa.GenerateKey; rsa.SignPKCS1v15/VerifyPKCS1v15/SignPSS/VerifyPSS; ecdsa.GenerateKey; ecdh.P256; aes.NewCipher; hmac.New; crypto/rand versus math/rand
+- Parser: go-ast-v4 base; go-ast-v5 for bounded direct crypto/rand and crypto/subtle source calls; cgo-independent standard parser
+- Fallback: pattern-fallback on invalid or unavailable source; new v5 RNG/subtle rules require successful AST admission
+- API families: rsa.GenerateKey; rsa.SignPKCS1v15/VerifyPKCS1v15/SignPSS/VerifyPSS; ecdsa.GenerateKey; ecdh.P256; aes.NewCipher; hmac.New; crypto/rand versus math/rand; crypto/rand.Read and io.ReadFull(crypto/rand.Reader); crypto/subtle.ConstantTimeCompare
 - Operations: source-call candidate; runtime execution not established
-- Parameters: RSA GenerateKey literal bit count; recognized algorithm/curve and operation arguments; direct RSA signature role, declared PKCS1v1.5/PSS and closed hash selector; no actual key/digest-input proof
+- Parameters: RSA GenerateKey literal bit count; recognized algorithm/curve and operation arguments; direct RSA signature role, declared PKCS1v1.5/PSS and closed hash selector; no actual key/digest-input proof; exact crypto/rand.Read, crypto/rand.Reader.Read and io.ReadFull(crypto/rand.Reader) source calls; no output or entropy-quality proof; exact crypto/subtle.ConstantTimeCompare source call; no successful authentication proof
 
 Limitations:
 
@@ -88,10 +88,13 @@ Limitations:
 - No go build-tag selection or interprocedural resolution.
 - AES block and GCM construction are separate GRAY observations; no block-to-mode dataflow linkage or safe-use claim is inferred.
 - RSA signature arguments and enclosing wrapper bodies remain opaque. SignPSS options can override its declared hash; unknown options lower digest certainty. VerifyPSS ignores opts.Hash. Dot/function-value aliases, receiver crypto.Signer methods, key strength, actual digest input, salt/entropy and runtime/FIPS approval remain unproven.
+- Go RNG/subtle v5 requires exact imports, unshadowed package names and selected direct call shapes. Arguments and enclosing wrappers are opaque; invalid arity, dot/function-value aliases, other crypto/rand or crypto/subtle APIs, io.Reader aliases, result use, entropy quality and runtime execution remain unresolved. Over 1024 selected calls fails semantic coverage.
+- The reviewed securecookie v1.1.2 whole-tree sample has source-only RNG and constant-time comparison visibility in both builds, but MAC interface computation, conditional AES factory and CTR stream semantics remain unrepresented; one small library cannot qualify Go accuracy.
 
 Implementation:
 
 - [internal/detector/go_ast.go](../internal/detector/go_ast.go)
+- [internal/detector/go_source.go](../internal/detector/go_source.go)
 - [internal/detector/go_rsa.go](../internal/detector/go_rsa.go)
 - [internal/cryptodb/rules.json](../internal/cryptodb/rules.json)
 
@@ -99,6 +102,8 @@ Existing test references (not accuracy measurements):
 
 - [internal/detector/go_ast_test.go](../internal/detector/go_ast_test.go): `TestGoASTAnalyzerAliasAndComments`
 - [internal/detector/go_rsa_test.go](../internal/detector/go_rsa_test.go): `TestGoRSASignatureOwnershipAndPrivacy`
+- [internal/detector/go_source_test.go](../internal/detector/go_source_test.go): `TestGoDirectRandomAndComparisonSourcesAreExactAndOpaque`
+- [internal/scanquality/public_repository_securecookie_test.go](../internal/scanquality/public_repository_securecookie_test.go): `TestPinnedSecurecookieGoSourceObservations`
 
 ## Java — JCA/JCE call families
 

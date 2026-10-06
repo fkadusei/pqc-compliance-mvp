@@ -57,6 +57,10 @@ func inferOperation(finding model.Finding) operationContext {
 	}
 	combined := findingText(finding)
 	switch finding.RuleID {
+	case cryptodb.GoRandomReadRule:
+		return operationContext{model.OperationRandomGeneration, "HIGH"}
+	case cryptodb.GoConstantTimeCompareRule:
+		return operationContext{model.OperationUnknown, "LOW"}
 	case "csharp-static-mac", "csharp-static-hash":
 		if finding.Use == "unresolved-operation-observation" {
 			return operationContext{model.OperationUnknown, "LOW"}

@@ -1,5 +1,17 @@
 # Changelog
 
+- PQC-052C9F / ADR 0257: pin all 14 tracked BSD-licensed public
+  `gorilla/securecookie` v1.1.2 files as a source-only regression after
+  independent review. Add exact Go AST source observations for selected
+  `crypto/rand` reads and `crypto/subtle.ConstantTimeCompare` with opaque
+  arguments, per-call identity, bounded overflow and no lexical-fallback
+  authority. The pinned library moves from four to six findings in both
+  builds with no failed files or GREEN; one unsupported file remains. Rules
+  1.22.0, matrix 1.29.0 and classical 1.20.0 version the interpretation;
+  source/report/database/tenant contracts stay unchanged. CTR, MAC-interface
+  and broad Go accuracy remain open.
+
+
 - PQC-052B2G6C1 Stage 2 reconciliation: preserve the pre-scan empty oracle,
   add a separate author-corrected whole-tree oracle with the reviewed 2.1.5
   release-workflow SHA-256 artifact hash, and retain 3.0.4's empty set.

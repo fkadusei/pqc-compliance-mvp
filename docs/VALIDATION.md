@@ -1,5 +1,51 @@
 # Validation Record
 
+## PQC-052C9F bounded Go RNG/subtle source evidence — 2026-10-06
+
+Change class: scanner Go AST/rule-specific admission, two CryptoDB rules,
+classical source-only interpretation, support-matrix version and a fixed
+public test fixture. Affected consumers are repository/CLI/engine findings,
+CBOM, deterministic PQC/classical/standards posture, JSON/HTML and capability
+documentation. Report schema 1.5.0, source version 0.100.0, dependencies,
+database, tenant and network authority do not change. ADR 0257 records the
+exact direct-call and privacy boundary.
+
+The independently reviewed `gorilla/securecookie` v1.1.2 tag resolves to
+commit `eae3c1840ec4adda88a4af683ad0f60bb690e7c2`; `git archive` copied
+all 14 tracked public files and retained the original BSD-style license.
+Recursive comparison with the verified checkout was byte-identical, and the
+test-only sorted-path/content digest is
+`d8f7c1779647f323a306681c7e7d60d3d7c253e53cf8db8c7e889386ddef2315`.
+No target build/import/execution/dependency install or private-key-body marker
+was admitted. Stage 1/2 review files and initial full scan reports stay local,
+outside Git. The author source proposal disclosed prior knowledge of aggregate
+reviewer counts; this is not a second fully blind accuracy study.
+
+Passed locally: new exact-import/alias/shadow/arity/malformed/lookalike,
+same-line ordinal, wrapper and argument-canary, 1,024-call budget/failed-file,
+closed-fact parser, classical non-approval, pinned-source and engine JSON/HTML
+canary tests in affected packages; `make test-scanner-quality` in native and
+non-cgo modes; `make test-platform-builds` (Windows AMD64/ARM64 cross-builds,
+not native Windows execution); focused `go test -race`; affected-package
+`go vet`; `make build`; `go mod tidy -diff`; `make test-governance`; and
+`git diff --check`. `FuzzGoSourceFactsAreClosed` ran for 5 seconds with 16,941
+executions and no finding. The same pinned tree scanned through the current
+CLI in native and `CGO_ENABLED=0` builds: each produced six findings, zero
+collection errors, 14 discovered/eight scanned/five skipped/one unsupported
+file, and GRAY overall/PQC/classical/standards posture. JSON/HTML contained
+no private-key marker or source-argument canary. The 39-case synthetic
+desired/observed values and per-profile counts were compared before updating
+only matrix/ruleset version labels in baseline JSON.
+
+The broad frontend/browser, PostgreSQL, Docker, cloud-provider, live KMS and
+Kubernetes gates are omitted locally because this scanner-only slice changes
+none of those contracts. Remote CI remains a separate required gate. No
+production qualification, enterprise representativeness or Go-wide accuracy
+rate follows from this sample. MAC interface computation, CTR stream/mode,
+linked IV purpose, conditional AES construction, other RNG/subtle forms,
+function-value aliases and deployed parameters remain open.
+
+
 ## PQC-052B2G6C1 independent-review reconciliation — 2026-10-06
 
 Change class: test-only oracle/checkpoint and documentation correction. The

@@ -66,6 +66,17 @@ profiles, AST span/argument masking, independent identity and strict collector/
 pruned metadata checks close selected paths. Unknown options/key properties cannot
 gain approval. Budget overflow retains bounded safe evidence with failed coverage.
 
+Go random/comparison laundering (ADR 0257): untrusted target aliases,
+`math/rand` or third-party lookalikes, local shadows, comments, malformed
+syntax and caller-controlled arguments could forge an approved CSPRNG or
+constant-time verification claim or leak key bytes through enclosing calls.
+Exact unshadowed package and arity admission, opaque selected/enclosing spans,
+fixed fact parsing, new-rule-only AST provenance, per-call identity and
+budget/coverage closure prevent these selected paths. Findings remain
+source-only GRAY; actual entropy, equal-length behavior, result use and
+runtime correctness are not asserted. Other RNG/subtle APIs, function-value
+aliases, CTR mode, MAC interface dataflow and build variants remain risks.
+
 Receiver-state laundering (ADR 0249): nullable/forgiving syntax, readonly fields,
 constructor writes, escapes, shadows or partial/inherited class state could invent
 non-null/runtime/key assurance or let a local variable authorize `this.field`.

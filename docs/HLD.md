@@ -407,6 +407,14 @@ independent normalized source finding → deterministic weak/raw review/failure 
 safe report/pruned metadata. No key bodies, target execution, key strength or
 runtime/implementation approval; unsupported options/context remain explicit.
 
+ADR 0257 / C9F: exact-import Go crypto/rand or crypto/subtle source call →
+argument-free rule-specific AST fact → distinct per-call normalized finding →
+deterministic GRAY/review policy → safe JSON/HTML and CBOM. The independently
+reviewed complete securecookie tree moves from four to six source findings in
+both parser builds without source execution or private material. These calls
+do not prove runtime entropy, correct authentication or PQC readiness; CTR,
+MAC interfaces and the conditional AES factory remain separately unresolved.
+
 ADR 0249 / C8C4C: bounded same-file receiver declarations/state → opaque nullable/
 field source facts → versioned conditional/field roles → deterministic unknown/
 review and compatible report/metadata. No runtime, key or object-state assurance;

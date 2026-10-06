@@ -1,10 +1,21 @@
 # Roadmap
 
-**Latest: PQC-052B2G6C1 Stage 2 reconciliation.** A non-author source-first
+**Latest: PQC-052C9F.** A source-first independent review of the complete,
+BSD-licensed `gorilla/securecookie` v1.1.2 tree exposed direct Go crypto/rand-read
+and constant-time-comparison gaps. Exact `crypto/rand`/`crypto/subtle` AST
+admission now adds those two runtime sites to four prior HMAC/AES findings in
+both builds, while one unsupported file keeps GRAY. Source arguments remain
+opaque; no entropy, runtime or security-strength approval follows. Next C9G
+addresses CTR stream context, then C9H MAC interface computation. Fresh
+representative applications and per-cell thresholds remain B2G6C2 work.
+[ADR 0257](docs/adr/0257-bounded-go-rng-and-subtle-source-evidence.md).
+
+
+**Previous: PQC-052B2G6C1 Stage 2 reconciliation.** A non-author source-first
 review found a direct SHA-256 artifact hash in the 2.1.5 release workflow,
 making the original empty whole-tree oracle incomplete. That original stays
 frozen; a separate author-corrected oracle records the supply-chain integrity
-site and awaits reviewer confirmation. The 3.0.4 empty whole-tree row is
+site and was subsequently confirmed by the reviewer. The 3.0.4 empty whole-tree row is
 approved for that pinned tree only. Scanner observations remain zero
 findings/GRAY, with one known workflow-site gap under whole-tree scope; bounded
 failed-file identities are now retained in the test checkpoint. Next B2G6C2

@@ -645,6 +645,24 @@ close digest certainty and VerifyPSS ignores that field. Existing parameter sche
 carries declared padding/digest only; strict pruned metadata cannot invent key
 size/strength or runtime proof. 1,024-call overflow fails coverage with safe records.
 
+ADR 0257 / C9F adds `go_source.go` and two closed CryptoDB rules. The Go AST
+collector accepts only unshadowed exact `crypto/rand.Read`,
+`crypto/rand.Reader.Read`, `io.ReadFull(crypto/rand.Reader, ...)`, and
+`crypto/subtle.ConstantTimeCompare` calls with reviewed arities. It masks each
+selected call and its enclosing wrappers before ordinary fact printing; fixed
+argument-free API/role/provenance facts are the only rule inputs or evidence.
+Malformed selected shapes are masked without becoming findings. Dot/function-
+value aliases, unrelated packages and parser fallback cannot enter the new
+rules. A shared 1,024-call cap fails semantic file coverage on overflow.
+Ordinal-bearing identities keep repeated same-line calls separate. Only the
+new rules label `go-ast-v5`; prior Go rules retain v4. Classical policy records
+RNG source generation or unknown comparison operation, with no buffer, key,
+strength, entropy, authentication or runtime proof. Rules 1.22.0, matrix
+1.29.0 and classical 1.20.0 version the interpretation; report schema stays
+1.5.0. The complete licensed securecookie snapshot is test-only, bounded and
+hash-pinned; reviewer worksheets remain outside Git. CTR/MAC-interface
+regions and conditional AES construction remain unrepresented.
+
 ADR 0249 / C8C4C adds `csharp_receiver.go`, 128-field bounded declaration/state
 admission and selected nullable call syntax. `AnalysisBudget` is an optional
 internal collector contract; unfinished bounded C# analysis fails coverage with

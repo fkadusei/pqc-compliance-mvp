@@ -2,19 +2,36 @@
 
 Slice: **PQC-052B2G5** · [ADR 0241](adr/0241-broad-public-scanner-campaign.md)
 
+**PQC-052C9F follow-up:** a separate, complete 14-file BSD-licensed
+`gorilla/securecookie` v1.1.2 positive public library is pinned after a
+source-first independent review. Both Go build modes previously found two
+runtime HMAC constructors and two test-only HMAC/AES constructors; the
+reviewer accepted those four observations and identified missing RNG,
+constant-time comparison, CTR and MAC interface semantics. C9F adds only
+direct `crypto/rand` read and `crypto/subtle.ConstantTimeCompare` evidence at
+runtime lines 517/384, leaving six total findings, one unsupported file and
+GRAY posture in each mode. CTR, MAC interface and conditional AES remain
+unrepresented. The reviewed library is distinct from the original eight
+selected campaign scopes, so their source identities and frozen observations
+are not rewritten. See [provenance](../testdata/public_repositories/gorilla-securecookie-v1.1.2/PROVENANCE.md)
+and [quality evidence](SCANNER_QUALITY.md). No ecosystem rate follows.
+
+
 **PQC-052B2G6C1 follow-up:** two complete, licensed public MarkupSafe trees
-at exact 2.1.5 and 3.0.4 commits are frozen as a fresh negative, version/build
-form holdout outside the eight-project discovery set. All tracked text,
+at exact 2.1.5 and 3.0.4 commits are frozen as a package-runtime-negative,
+version/build-form holdout outside the eight-project discovery set. All tracked text,
 including Python/C source, setup/pyproject metadata, licenses and the later
 lockfile, is retained without target execution or dependency installation.
 An author-drafted zero-direct-crypto oracle was recorded before scan and is
 separate from mode-specific observations. Both modes report zero findings and
 GRAY, but native scope has 21/16 unsupported files and non-cgo additionally
-fails one/two ordinary Python f-string files. These are correlated versions
-of one library, not independent application samples or an accuracy rate.
-The catalog is source-first and blind to findings; non-author adjudication,
-fresh positive application holdouts and customer-representative evidence
-remain open. See [quality record](SCANNER_QUALITY.md), [provenance](../testdata/public_holdouts/markupsafe/PROVENANCE.md)
+fails one/two bounded-analysis Python files. A non-author review subsequently
+found one direct 2.1.5 release-workflow SHA-256 site; the corrected whole-tree
+oracle was independently confirmed without changing the original. These are
+correlated versions of one library, not independent application samples or an
+accuracy rate. The catalog is source-first and blind to findings; fresh
+representative applications and customer evidence remain open. See
+[quality record](SCANNER_QUALITY.md), [provenance](../testdata/public_holdouts/markupsafe/PROVENANCE.md)
 and [ADR 0256](adr/0256-versioned-public-no-crypto-holdout.md).
 
 **PQC-052B2G6B follow-up:** native Python v4 and lexical v2 mask inert
@@ -166,6 +183,7 @@ Overview JSON exposes each probe's observed rules; precision and recall are null
 | PQC-052C9C | Repaired for three measured JWS source sites in both modes, with unknown dynamic selectors; five fallback declaration false positives explicitly removed. Broader JS/TS ownership, library/build/runtime and independent qualification remain open; ADR 0252. |
 | PQC-052C9D | Repaired with fresh HMAC/RSA-OAEP WebCrypto fixtures and explicit source-only roles; reserved jose remains unadjudicated for new candidates. |
 | PQC-052C9E | Repaired for six POCO OpenSSL RSA source roles, including `RSA_new`; three generic role replacements and five inert fallback-message adjudications. Current counts 21/29 remain unqualified. |
+| PQC-052C9F | Repaired exact Go crypto/rand-read and constant-time-compare source sites in the independently reviewed securecookie tree. Both modes rise four→six, while CTR/MAC-interface/indirect AES and Go ecosystem qualification remain open; ADR 0257. |
 
 These are scanner gaps, not upstream vulnerability findings. Two selections are
 reserved from tuning, not independent/statistical holdouts. Write separate

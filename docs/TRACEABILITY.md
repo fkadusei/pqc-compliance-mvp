@@ -1,5 +1,17 @@
 # Architecture and delivery traceability
 
+PQC-052C9F / ADR 0257 → `detector/go_source.go` exact-import/arity/opaque
+AST facts, `cryptodb/go_source.go` closed fact reader and rules 1.22.0,
+repository per-call normalized findings, classical review profile 1.20.0,
+matrix 1.29.0, complete licensed securecookie source and bounded test-only
+snapshot identity → alias/shadow/lookalike/invalid/fallback/same-line/privacy/
+budget tests, engine JSON/HTML canary, native/non-cgo six-site pinned sample,
+unchanged synthetic desired/observed counts and non-GREEN coverage. Source
+0.100.0/report 1.5.0/database/dependencies/tenant authority unchanged.
+Independent worksheets remain local; CTR, MAC interface, indirect AES,
+representative Go accuracy and production qualification remain open.
+
+
 PQC-052B2G6C1 / ADR 0256 → fixed `acquire-scanner-markupsafe-holdout.py`,
 whole-tree source/catalog/provenance, independent desired JSON, separate
 mode-specific observed JSON, `public_holdout_markupsafe_test.go` and Make
