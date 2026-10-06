@@ -16,7 +16,7 @@ import (
 
 const (
 	ProfileName    = "NIST"
-	ProfileVersion = "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.19.0"
+	ProfileVersion = "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.20.0"
 )
 
 type Result struct {
@@ -111,6 +111,9 @@ func extractCryptographicParameters(finding model.Finding, assessment model.Clas
 			parameters.Padding, parameters.Digest = p.Padding, p.Digest
 		}
 		return &parameters
+	}
+	if finding.RuleID == cryptodb.GoRandomReadRule || finding.RuleID == cryptodb.GoConstantTimeCompareRule {
+		return &parameters // No buffer, key, entropy, implementation or strength inference.
 	}
 	if finding.RuleID == "csharp-static-mac" || finding.RuleID == "csharp-static-hash" {
 		parameters.Digest = csharpStaticDigest(finding)
@@ -418,6 +421,12 @@ func assess(finding model.Finding, context EvaluationContext) (model.ClassicalAs
 		return classical, standard
 	}
 	switch finding.RuleID {
+	case cryptodb.GoRandomReadRule:
+		set(model.Gray, model.ComplianceReviewRequired, "A Go cryptographic random-source read is inventoried; output purpose, runtime entropy quality and actual use are not established.", "Go crypto/rand source inventory; implementation qualification required", 0)
+		return classical, standard
+	case cryptodb.GoConstantTimeCompareRule:
+		set(model.Gray, model.ComplianceReviewRequired, "A Go constant-time comparison call is inventoried; equal-length handling, surrounding authentication logic and runtime use are not established.", "Go crypto/subtle source inventory; no authentication approval", 0)
+		return classical, standard
 	case "csharp-static-mac", "csharp-static-hash":
 		digest := csharpStaticDigest(finding)
 		reason := "A static hash/MAC API is inventoried; purpose, runtime execution and implementation qualification remain unproven."

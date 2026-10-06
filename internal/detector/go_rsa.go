@@ -121,7 +121,7 @@ func goRSASignatureFact(call *ast.CallExpr, method string, imports map[string]st
 	return "rsa." + method + "(<redacted>); role=" + role + "; digest=" + digest + "; provenance=bounded-go-rsa-signature-v1"
 }
 
-func goRSAOpaqueCalls(file *ast.File, imports map[string]string) map[*ast.CallExpr]bool {
+func goOpaqueCalls(file *ast.File, imports map[string]string) map[*ast.CallExpr]bool {
 	opaque := map[*ast.CallExpr]bool{}
 	var stack []ast.Node
 	ast.Inspect(file, func(n ast.Node) bool {
@@ -129,7 +129,7 @@ func goRSAOpaqueCalls(file *ast.File, imports map[string]string) map[*ast.CallEx
 			stack = stack[:len(stack)-1]
 			return true
 		}
-		if call, ok := n.(*ast.CallExpr); ok && goRSASignatureMethod(call, imports) != "" {
+		if call, ok := n.(*ast.CallExpr); ok && (goRSASignatureMethod(call, imports) != "" || goSourceSensitiveCall(call, imports)) {
 			for _, parent := range stack {
 				if enclosing, ok := parent.(*ast.CallExpr); ok {
 					opaque[enclosing] = true
@@ -137,6 +137,22 @@ func goRSAOpaqueCalls(file *ast.File, imports map[string]string) map[*ast.CallEx
 			}
 		}
 		stack = append(stack, n)
+		return true
+	})
+	// A wrapper containing an opaque call may contain sibling calls. Mask
+	// those too, while still visiting the admitted inner call itself.
+	var masked []bool
+	ast.Inspect(file, func(n ast.Node) bool {
+		if n == nil {
+			masked = masked[:len(masked)-1]
+			return true
+		}
+		inside := len(masked) > 0 && masked[len(masked)-1]
+		if call, ok := n.(*ast.CallExpr); ok && (inside || opaque[call]) {
+			opaque[call] = true
+			inside = true
+		}
+		masked = append(masked, inside)
 		return true
 	})
 	return opaque

@@ -1,7 +1,7 @@
 # ADR 0256: Freeze version-varied public no-crypto holdouts without tuning
 
 Date: 2026-10-05
-Status: accepted for PQC-052B2G6C1; narrow Stage 2 decision recorded below, corrected-row confirmation pending
+Status: accepted for PQC-052B2G6C1; narrow Stage 2 decision and corrected-row confirmation recorded below
 
 ## Context
 
@@ -76,8 +76,8 @@ actions and cache-key `hashFiles` expressions are not direct in-tree sites.
 
 The original pre-measurement oracle remains unchanged for audit history. A
 separate author-corrected whole-tree oracle records the reviewed release site
-and the unchanged 3.0.4 empty set. Reviewer confirmation of the corrected
-row is still pending; the scanner's zero findings in both versions remain
+and the unchanged 3.0.4 empty set. The same independent reviewer confirmed
+the corrected row in a local addendum on 2026-10-06; the scanner's zero findings in both versions remain
 observations, not proof of complete whole-tree detection. The local checkpoint
 now records only bounded root-relative failed-file names and a fixed closed
 error kind, never raw source, absolute paths or parser error text. In fallback

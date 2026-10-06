@@ -1,5 +1,31 @@
 # Scanner quality measurements
 
+## C9F independently reviewed Go source gap repair
+
+The [complete licensed securecookie v1.1.2 source snapshot](../testdata/public_repositories/gorilla-securecookie-v1.1.2/PROVENANCE.md)
+contains 14 fixed tracked files. A non-author reviewer froze source-first
+answers before opening the original native/non-cgo observations, then approved
+their four HMAC/AES constructor findings as true sites with no extras and
+identified four missing runtime operation classes. The author had already
+seen aggregate reviewer counts before drafting exact source expectations;
+that partial-blindness limitation is retained. Review worksheets and reports
+remain outside Git.
+
+This bounded C9F slice addresses only direct Go crypto/rand source reads and
+`crypto/subtle.ConstantTimeCompare`. Both parser builds now add
+`securecookie.go:517` and `:384` to the unchanged four findings, with 14
+discovered, eight scanned, five skipped, one unsupported `.editorconfig`,
+one analyzed Go manifest, zero failed files/errors and GRAY posture. The two
+new findings are source observations, not proof of entropy quality,
+authentication success, runtime use or key strength. MAC `Write`/`Sum`, CTR
+stream operations, linked IV purpose and indirect AES factory construction
+remain gaps; a test-only AES constructor cannot stand in for runtime cipher
+use. Native/non-cgo synthetic corpus cases and profile counts are unchanged;
+only rules/matrix version labels advance to 1.22.0/1.29.0. See
+[ADR 0257](adr/0257-bounded-go-rng-and-subtle-source-evidence.md). One public
+library is not a Go-language precision/recall rate or enterprise acceptance.
+
+
 ## B2G6C1 version-varied whole-tree holdout checkpoint
 
 Two fresh public MarkupSafe trees are pinned at exact 2.1.5 and 3.0.4 commits,
@@ -34,8 +60,8 @@ literal empty whole-tree oracle for 2.1.5 because release workflow
 `.github/workflows/publish.yaml:74` directly computes SHA-256 artifact hashes
 for SLSA provenance. The original desired file remains unchanged; a
 [separate corrected oracle](../internal/scanquality/testdata/markupsafe_holdout_adjudicated.json)
-records this supply-chain integrity site. Reviewer confirmation of that
-corrected row remains pending. Zero observed findings therefore leave one
+records this supply-chain integrity site. The non-author reviewer confirmed
+that correction in a local 2026-10-06 addendum. Zero observed findings therefore leave one
 known workflow-site gap under whole-tree scoring; no runtime crypto miss is
 inferred. Delegated external signing and cache-key `hashFiles` are distinct
 from direct in-tree crypto. The observed checkpoint now retains the exact
