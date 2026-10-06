@@ -1,5 +1,16 @@
 # Changelog
 
+- PQC-052B2G6C2 validation priority: run a source-only native/non-cgo
+  preliminary scan of a pinned 536-Go-file restic v0.19.0 application
+  selection before further detector tuning. Preserve the author pre-scan
+  anchors, blind reviewer packet and JSON/HTML reports as ignored local
+  artifacts. Both modes report 36 identical finding tuples, seven MD5-driven
+  classical RED rows and PQC GRAY; selected Poly1305/scrypt/SHA-256 calls
+  remain unrepresented. Independent purpose/build/test adjudication and
+  excluded-file coverage are required before any fix or accuracy claim.
+  Update the governance drift check to enforce this order and keep C9H queued.
+  No runtime, policy, schema, database, dependency or authority change.
+
 - PQC-052C9G / ADR 0258: add bounded Go `crypto/cipher.NewCTR` source
   observations with opaque block/IV/keystream arguments. One exact immediate
   same-local `XORKeyStream` call in the same lexical block changes the

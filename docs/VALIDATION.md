@@ -1,5 +1,41 @@
 # Validation Record
 
+## PQC-052B2G6C2 provisional restic application selection — 2026-10-06
+
+Change class: documentation and governance-test priority correction, with ignored local
+source-only validation artifacts; no detector, rule, policy, schema, database,
+dependency, runtime authority or deployment behavior changed. The restic
+v0.19.0 tag resolves to commit
+`12875cc48ed34111f71fe94a24a47ad11660f3a4`; the tracked tree has
+1,350 files, including 536 Go files. A blob-filtered sparse checkout included
+all Go files plus root `go.mod`, `go.sum`, `LICENSE` and `README.md` (541
+selected regular files). Archived test repositories, binary fixtures, CI and
+other non-Go content were not checked out. A pre-scan author draft and separate
+blind reviewer packet were written to ignored `pqcscan-output/`; neither is
+an independent oracle. Target code, tests and dependencies were not executed.
+
+Fresh CLI builds from `main` at
+`87c199cbb79c350d28bf08f3a5af63bebe643559` ran in native and
+`CGO_ENABLED=0` modes. Each source-only scan completed in about 1–2 seconds,
+reported 36 findings and the same file/line/rule/algorithm/posture tuples,
+with equal coverage (544 discovered, 540 scanned, four skipped, three
+intentionally ignored, one manifest analyzed, zero unsupported or failed).
+PQC is GRAY; seven MD5 rows drive classical/standards RED, three from test
+source. Selected Poly1305, scrypt and SHA-256 pre-scan anchors are absent
+from findings. Purpose, build selection and false-positive/negative scoring
+await independent source-first adjudication; RED is not an upstream-security
+verdict and complete sparse-checkout traversal is not whole-tree coverage.
+
+The selected Go files and both JSON/HTML reports had no standard private-key
+PEM header marker. Native/non-cgo report marker checks and normalized tuple/
+coverage comparison passed. The governance gate initially failed because it
+still required C9H as the immediate next slice; its assertion now requires
+the independently reviewed application wave first and C9H explicitly queued.
+`make test-governance` and `git diff --check` passed after that correction.
+Broader scanner, frontend,
+database, cloud and browser gates are omitted because executable behavior is
+unchanged. No production qualification or per-language accuracy is claimed.
+
 ## PQC-052C9G bounded Go CTR stream source context — 2026-10-06
 
 Change class: one exact Go AST/rule-specific source collector and CryptoDB
