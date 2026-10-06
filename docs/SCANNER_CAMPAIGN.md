@@ -2,6 +2,15 @@
 
 Slice: **PQC-052B2G5** · [ADR 0241](adr/0241-broad-public-scanner-campaign.md)
 
+**PQC-052B2G6B follow-up:** native Python v4 and lexical v2 mask inert
+quoted text before matching. The B2G6A Python no-crypto application now has
+zero findings/GRAY in both modes; its desired zero is unchanged. Actual RSA
+calls and selected literal sizes remain visible. The pinned eight-project
+campaign conserves its prior finding locations in both modes; detector
+provenance and matrix 1.28.0 label the new interpretation. The source-first
+review packet remains blind and unapproved. This is one false-positive repair,
+not broad Python or cross-language accuracy approval. [ADR 0255](adr/0255-python-inert-string-source-closure.md).
+
 **PQC-052B2G6A preparation:** `make scanner-campaign-review-packet` emits a
 source-first manifest for all eight pinned selections: 221 source paths with
 test-only hashes and sixteen selected call locations, but no observed rules,
@@ -9,9 +18,10 @@ answer key or reviewer approval. A reviewer independent of the oracle author
 must inspect the source and record complete expected uses, parameters,
 non-security purpose, negative regions, extras and disagreements before seeing
 `make scanner-campaign-report` output. Eight original two-file no-crypto
-applications now exercise each current language in both parser modes. Seven
-have zero findings; Python has one quoted-string RSA false positive and false
-RED. The desired zero remains unchanged. See [quality measurements](SCANNER_QUALITY.md)
+applications exercise each current language in both parser modes. The first
+run found seven zero-finding applications and one Python quoted-string false
+RSA/RED; B2G6B corrects that historical observation. The desired zero remains
+unchanged. See [quality measurements](SCANNER_QUALITY.md)
 and [review procedure](SCANNER_ORACLE_REVIEW_PACKET.md). No threshold or broad
 language-cell accuracy claim follows. Fresh independently held-out application
 versions and actual non-author adjudication remain B2G6 work.

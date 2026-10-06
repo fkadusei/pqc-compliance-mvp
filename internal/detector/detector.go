@@ -60,7 +60,14 @@ func forSourceBase(path string, source []byte) Analyzer {
 		if analyzer, ok := newNativePythonAnalyzer(source); ok {
 			return analyzer
 		}
-		return &pythonAnalyzer{aliases: pythonAliases(string(source))}
+		if len(source) > 0 {
+			lines, ok := maskPythonSource(source)
+			if !ok {
+				return pythonUnverifiedAnalyzer{}
+			}
+			return &pythonAnalyzer{lines: lines, aliases: pythonAliases(strings.Join(lines, "\n"))}
+		}
+		return &pythonAnalyzer{}
 	}
 	if ext == ".go" {
 		if analyzer, ok := newGoASTAnalyzer(source); ok {
@@ -152,7 +159,7 @@ func (a *treeSitterPythonAnalyzer) Analyze(number int, raw string) Line {
 	}
 	facts := canonicalFacts(searchable, a.aliases)
 	facts = appendUnique(facts, a.callFacts[number]...)
-	return Line{Number: number, Raw: raw, Searchable: searchable, Kind: kind, Confidence: "HIGH", Detector: "python-tree-sitter-v3", Facts: facts}
+	return Line{Number: number, Raw: raw, Searchable: searchable, Kind: kind, Confidence: "HIGH", Detector: "python-tree-sitter-v4", Facts: facts}
 }
 
 func appendUnique(existing []string, values ...string) []string {
@@ -213,74 +220,48 @@ func (fallbackAnalyzer) Analyze(number int, raw string) Line {
 }
 
 type pythonAnalyzer struct {
-	docQuote string
-	aliases  map[string]string
+	quote   pythonQuoteState
+	lines   []string
+	aliases map[string]string
 }
 
 func (a *pythonAnalyzer) Analyze(number int, raw string) Line {
-	line := Line{Number: number, Raw: raw, Kind: "code", Confidence: "HIGH", Detector: "python-lexical-v1"}
-	remaining := raw
-	if a.docQuote != "" {
-		end := strings.Index(remaining, a.docQuote)
-		if end < 0 {
-			line.Kind = "docstring"
+	line := Line{Number: number, Raw: raw, Kind: "code", Confidence: "HIGH", Detector: "python-lexical-v2"}
+	if a.lines != nil {
+		if number < 1 || number > len(a.lines) {
+			line.Kind = "syntax-filtered"
 			return line
 		}
-		remaining = remaining[end+len(a.docQuote):]
-		a.docQuote = ""
-		if strings.TrimSpace(remaining) == "" {
+		line.Searchable = a.lines[number-1]
+	} else {
+		searchable, hadString, ok := maskPythonLine(raw, &a.quote)
+		if !ok {
+			return pythonUnverifiedAnalyzer{}.Analyze(number, raw)
+		}
+		line.Searchable = searchable
+		if strings.TrimSpace(searchable) == "" && hadString {
 			line.Kind = "docstring"
-			return line
 		}
 	}
-	trimmed := strings.TrimSpace(remaining)
-	if strings.HasPrefix(trimmed, "#") || trimmed == "" {
-		line.Kind = "comment"
-		return line
-	}
-	for _, quote := range []string{"\"\"\"", "'''"} {
-		if strings.HasPrefix(trimmed, quote) {
-			rest := strings.TrimPrefix(trimmed, quote)
-			if !strings.Contains(rest, quote) {
-				a.docQuote = quote
-			}
-			line.Kind = "docstring"
-			return line
-		}
-	}
-	line.Searchable = stripPythonComment(remaining)
 	line.Facts = canonicalFacts(line.Searchable, a.aliases)
 	if strings.TrimSpace(line.Searchable) == "" {
-		line.Kind = "comment"
+		line.Searchable = ""
+		if line.Kind == "code" {
+			if strings.HasPrefix(strings.TrimSpace(raw), "#") {
+				line.Kind = "comment"
+			} else {
+				line.Kind = "syntax-filtered"
+			}
+		}
 	}
 	return line
 }
 
-func stripPythonComment(line string) string {
-	var quote rune
-	escaped := false
-	for i, r := range line {
-		if escaped {
-			escaped = false
-			continue
-		}
-		if r == '\\' && quote != 0 {
-			escaped = true
-			continue
-		}
-		if quote != 0 {
-			if r == quote {
-				quote = 0
-			}
-			continue
-		}
-		if r == '\'' || r == '"' {
-			quote = r
-			continue
-		}
-		if r == '#' {
-			return line[:i]
-		}
-	}
-	return line
+// An unbalanced or ambiguous lexical Python string cannot be promoted to
+// complete source evidence after native parsing is unavailable.
+type pythonUnverifiedAnalyzer struct{}
+
+func (pythonUnverifiedAnalyzer) BudgetExceeded() bool { return true }
+func (pythonUnverifiedAnalyzer) Analyze(number int, raw string) Line {
+	return Line{Number: number, Raw: raw, Kind: "syntax-filtered", Detector: "python-unverified-v1"}
 }

@@ -17,9 +17,10 @@ tuning against reserved jose or claiming actual key properties. ADR 0254 / C9E
 then adds bounded C/C++ OpenSSL RSA allocation/context/configuration versus
 generation source roles and removes reviewed lexical exception-message extras.
 The first B2G6 preparation adds eight original no-crypto applications and a
-blind review manifest. Both modes reveal one Python quoted-string false RED;
-B2G6B must repair it and B2G6C still needs a non-author reviewer, varied real
-applications and fresh holdouts. Full OpenSSL and other language-cell
+blind review manifest. Both modes originally revealed one Python quoted-string
+false RED; B2G6B masks that inert text and preserves real calls/closed lexical
+coverage. B2G6C still needs a non-author reviewer, varied real applications
+and fresh holdouts. Full OpenSSL and other language-cell
 qualification remains open.
 Go receiver/alias/dataflow/key/build and
 wider .NET/other-language independent qualification remain tracked rather than implied.

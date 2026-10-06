@@ -13,7 +13,7 @@ func TestPythonAnalyzer(t *testing.T) {
 		{"ends here\"\"\"", "docstring", ""},
 		{"# rsa.generate_private_key()", "comment", ""},
 		{"key = rsa.generate_private_key(key_size=2048) # RSA", "code", "key = rsa.generate_private_key(key_size=2048) "},
-		{"algorithm = \"RS256#not-comment\"", "code", "algorithm = \"RS256#not-comment\""},
+		{"algorithm = \"RS256#not-comment\"", "code", "algorithm = " + strings.Repeat(" ", len(`"RS256#not-comment"`))},
 	}
 	for i, tc := range cases {
 		got := a.Analyze(i+1, tc.raw)
@@ -35,7 +35,7 @@ func TestTreeSitterPython(t *testing.T) {
 	a := ForSource("service.py", source)
 	first := a.Analyze(1, "\"\"\"RSA docstring\"\"\"")
 	call := a.Analyze(4, "key = r.generate_private_key(")
-	if call.Detector != "python-tree-sitter-v3" {
+	if call.Detector != "python-tree-sitter-v4" {
 		t.Skip("Tree-sitter unavailable in this build; lexical fallback active")
 	}
 	if first.Searchable != "" || call.Searchable == "" || len(call.Facts) < 1 || !containsFact(call.Facts, "rsa.generate_private_key", "key_size=2048") {

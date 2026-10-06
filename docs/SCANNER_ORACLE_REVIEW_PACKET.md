@@ -22,8 +22,9 @@ Do not commit completed worksheets, customer source or local reports. Neither
 this blank packet nor a Codex self-review is independent approval.
 
 The companion `make scanner-negative-wave-report` writes separate native and
-non-cgo summaries for eight original no-crypto applications. Both modes show
-one Python quoted-string RSA false positive; the other seven are zero-finding.
+non-cgo summaries for eight original no-crypto applications. The initial B2G6A
+run showed one Python quoted-string RSA false positive; B2G6B re-scans show
+zero findings for all eight applications in both modes.
 All sixteen files were inspected and every application stayed non-GREEN. The
 negative-wave result is a defect-finding sample, not an ecosystem false-positive
 rate. Additional real applications, version/build variants and fresh holdouts

@@ -1,5 +1,16 @@
 # High-Level Design
 
+ADR 0255 / PQC-052B2G6B closes a false-evidence path in the Python repository
+scanner: quoted migration/display text → native Tree-sitter string-part masking
+or bounded non-cgo lexical masking → only executable source-call candidates
+reach the unchanged deterministic rules and reports. Native f-string
+expression calls remain visible; lexical ambiguity or malformed strings fail
+file coverage instead of making a complete-scan claim. The B2G6A no-crypto
+Python application now produces no finding and remains GRAY. This changes
+source interpretation, not target execution, policy authority, private-key
+handling or tenant/network/deployment boundaries. Representative independent
+Python ecosystem qualification remains planned.
+
 ADR 0254 / PQC-052C9E adds a read-only C/C++ OpenSSL RSA source branch:
 direct header plus bounded call ownership → masked arguments → separate
 object/context/configuration/key-generation source roles → normalized per-call
@@ -67,7 +78,8 @@ source-first lane derives a blind reviewer manifest from already-pinned public
 bytes without running the scanner or including observed rules. Review results
 must be supplied by a non-author in approved evidence storage; neither lane
 changes runtime posture, network authority or support qualification. One Python
-quoted migration string currently yields false RSA/RED and remains open.
+quoted migration string initially yielded false RSA/RED; B2G6B closes that
+measured path without granting broader support qualification.
 
 ADR 0207 / PQC-052A publishes one embedded, versioned scanner capability catalog with generated Markdown and CLI JSON/Markdown views. Claims distinguish semantic patterns, lexical-only recognition, identifiers and declarations, with explicit unmeasured quality. Python now uses module-backed Tree-sitter across cgo platforms, retaining non-cgo fallback. This changes no policy authority or coverage aggregation; ground-truth accuracy remains PQC-052B. See [support matrix](SCANNER_SUPPORT_MATRIX.md).
 

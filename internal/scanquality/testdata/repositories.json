@@ -86,8 +86,7 @@
       {"id":"negative-python-app","profile":"python-cryptography","filename":"app.py","source":"def summary():\n    return \"rsa.generate_private_key(key_size=1024) is a migration note\"\n","expected":[],"rationale":"A quoted API-shaped migration note is inert."},
       {"id":"negative-python-view","profile":"python-cryptography","filename":"view.py","source":"def render():\n    return {\"cipher\": \"AES-GCM\", \"status\": \"planned\"}\n","expected":[],"rationale":"Display data is not a cryptographic call."}
     ],
-    "observed":{"findings":1,"false_positives":1},
-    "false_positive_files":{"app.py":1}
+    "observed":{"findings":0}
   },
   {
     "id":"negative-go-inventory",

@@ -1,5 +1,17 @@
 # Low-Level Design
 
+ADR 0255 / PQC-052B2G6B: native Python Tree-sitter v4 blanks
+`string_start`/`string_content`/`string_end` nodes before generic rule
+matching, while still visiting interpolation expression children and bounded
+real call nodes. Non-cgo `python-lexical-v2` pre-masks quoted/comment text
+across lines before alias resolution; it caps input at 2 MiB and 100,000
+lines. Unterminated strings and interpolation with call-shaped fallback text
+return a budget/inspection failure and no findings, not complete coverage.
+Selected numeric call arguments and one-hop wrapper facts survive; arbitrary
+string/key bodies do not enter facts or JSON/HTML. Matrix 1.28.0 versions
+detector provenance; CryptoDB, classical/policy rules and schemas are
+unchanged. Old signed reports retain their historical findings.
+
 ADR 0254 / PQC-052C9E: `withOpenSSLRSA` wraps native C/C++ Tree-sitter or
 non-cgo lexical analysis. It requires an exact direct OpenSSL RSA/EVP include,
 rejects same-file macro/function shadows and member lookalikes, checks six
@@ -430,7 +442,7 @@ Repository suppressions are loaded from a strict version-1 `.pqcscan-suppression
 
 ## CryptoDB format
 
-`rules.json` is embedded at build time and contains a semantic version and ordered rules. The detector layer supplies searchable text, evidence kind, confidence, detector ID, and optional normalized facts. Python Tree-sitter blanks comment/docstring nodes without changing offsets, canonicalizes common `as` aliases, and emits normalized multiline call/argument facts at the call's starting line. Evidence retains the exact source spelling. ADR 0207 replaces the former macOS-only linkage with a module-backed cgo parser; parse/budget failures and non-cgo builds use `python-lexical-v1`. See the support matrix for each other format's native/lexical/text path.
+`rules.json` is embedded at build time and contains a semantic version and ordered rules. The detector layer supplies searchable text, evidence kind, confidence, detector ID, and optional normalized facts. Python Tree-sitter masks comments and inert string parts without changing offsets, canonicalizes common `as` aliases, and emits normalized multiline call/argument facts at the call's starting line. Evidence retains safe source spelling, not arbitrary quoted bodies. ADR 0207 replaces the former macOS-only linkage with a module-backed cgo parser; ADR 0255 advances native provenance to v4 and closes malformed/ambiguous non-cgo evidence under `python-lexical-v2`. See the support matrix for each other format's native/lexical/text path.
 
 CryptoDB 1.5.0 retains the 1.4.0 algorithm evidence and adds PBKDF2, HMAC, general-purpose PRNG, static nonce/IV, and GCM-parameter observations. Optional `context_any` predicates require a matched signal to appear with one reviewed context marker; unrelated simulation PRNG calls and ordinary zeroed buffer allocation therefore do not become security findings. Optional `call_tokens` require an identifier-bounded token followed by an actual call parenthesis, preventing imports, similarly named functions, and `compare_digest` from becoming HMAC operations. The rule `status` remains the PQC dimension for compatibility. `internal/classical` interprets rule IDs, bounded semantic facts, and extracted parameters under a separately versioned profile. Future signed bundle transport does not change the scanner plugin contract.
 
@@ -720,8 +732,9 @@ B2G6A extends only the test harness. `repositories.json` marks eight
 two-source-file negative applications with empty desired findings; validation
 rejects mixed-profile or positive-oracle negative cases, and both parser modes
 pin observed counts separately. Every file must be scanned, no application may
-be GREEN, and the measured Python quoted-string false RSA/RED is retained as
-an observed defect. `campaign_review_test.go` loads the unchanged eight-project
+be GREEN; the original Python quoted-string false RSA/RED remains a historical
+measurement corrected by B2G6B, while the desired zero stays unchanged.
+`campaign_review_test.go` loads the unchanged eight-project
 catalog through existing snapshot admission and emits an optional unique,
 0600, ignored source-first manifest of path/test-only digest/size and sixteen
 selected locations. It contains no source body, scanner observation, answer

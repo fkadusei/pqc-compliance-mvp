@@ -1,5 +1,54 @@
 # Validation Record
 
+## PQC-052B2G6B Python inert-string source closure — 2026-10-05
+
+Change class: bounded Python parser/evidence-safety repair in native Tree-sitter
+and non-cgo lexical paths. Affected consumers are repository findings,
+detector provenance, deterministic posture, quality/campaign measurements,
+CLI/engine and JSON/HTML reports. ADR 0255 records the compatibility choice.
+Native Python v4, lexical v2 and matrix 1.28.0 identify rescans; CryptoDB
+1.21.0, classical/policy logic, source 0.100.0, report 1.5.0, persisted
+schemas, database, dependencies and tenant/network authority are unchanged.
+
+The unchanged desired-zero B2G6A Python no-crypto application now produces
+zero findings and GRAY status in both parser modes; all eight negative
+applications are zero/GRAY with complete source coverage. A real RSA call
+with requested literal 2048 bits remains one finding; quoted 1024-bit
+migration text and a unique sensitive-text canary are absent from findings,
+JSON and HTML. Native f-string expression calls remain visible. Unterminated
+strings, over-budget input and call-shaped fallback f-string interpolation
+return failed file coverage and no false finding. Tests also cover multiline,
+escaped, same-line and harmless f-string-followed-by-call forms.
+
+Passed locally: affected detector/repository/scanquality/support-matrix/
+classical/report/engine/app/governance package tests; native and non-cgo
+`make test-scanner-quality`; native and non-cgo `make test-scanner-campaign`
+plus four acquisition checks; Windows AMD64/ARM64 compile-only
+`make test-platform-builds`; `make build`; affected-package `go vet`;
+`TestPrivateKeyContainersAreMarkerOnly` and `TestScanFileAllocationBudget`;
+affected-package race tests; bounded native/non-cgo `FuzzPythonAnalyzer`;
+`make test-governance`; and `git diff --check`. The eight-selection campaign
+conserves prior source findings; Python ItsDangerous has three findings and
+zero failed files in both modes. The pre-existing C# selection still has one
+failed file. Windows cross-build is not native Windows runtime evidence;
+GitHub's native parser jobs and required test remain separate remote gates.
+The existing five-repository `portfolio-test` also passed from a fresh
+private temporary output directory: RED/RED/RED/GRAY/RED, expected Python
+detector provenance v4, and no private-key body canary in JSON or HTML. Its
+build printed a macOS sandbox denial while attempting to write an optional
+Go module stat-cache entry, but exited successfully and all portfolio
+assertions passed; the warning is not a failed scanner test.
+No unrelated frontend, PostgreSQL, Docker, cloud or live-provider gate is
+needed for this parser-only change.
+
+An early local race assertion expected the old native detector label and was
+updated to v4. An over-broad first fallback f-string check temporarily marked
+one ordinary ItsDangerous file incomplete because `.encode(...)` followed the
+f-string; the final brace-scoped check and dedicated regression restore zero
+Python campaign failures. These preliminary failures are not reported as
+passes. Full B2G6C independent representative review remains open; this
+bounded repair is not a per-language accuracy or production qualification.
+
 ## PQC-052B2G6A negative applications and blind review preparation — 2026-10-05
 
 Change class: test-only scanner quality fixtures, source-first review packet,
@@ -14,7 +63,8 @@ scenarios, including eight new no-crypto applications. All sixteen new source
 files were inspected with complete coverage and none became GREEN. Both modes
 observed one false RSA finding in Python `app.py:2` from a quoted migration
 string; the no-crypto desired oracle remains empty. That application is
-incorrectly RED. Seven other applications have zero findings and GRAY status.
+incorrectly RED at this historical checkpoint; B2G6B corrects the measured
+path without changing the desired answer. Seven other applications have zero findings and GRAY status.
 These are authored sample counts, not per-language false-positive rates.
 `TestScannerBlindReviewPacket` and `make scanner-campaign-review-packet` passed:
 the generated local manifest contains eight pinned project identities, 221

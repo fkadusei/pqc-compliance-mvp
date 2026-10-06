@@ -11,6 +11,10 @@ func FuzzPythonAnalyzer(f *testing.F) {
 	f.Add("from cryptography.hazmat.primitives.asymmetric.rsa import generate_private_key as make\nkey=make(public_exponent=65537,key_size=3072)\n")
 	f.Add("from cryptography.hazmat.primitives.asymmetric.ec import generate_private_key as make\ndef f(make):\n return make(curve)\n")
 	f.Add("from cryptography.hazmat.primitives.asymmetric import rsa\ndef make_key(bits):\n return rsa.generate_private_key(public_exponent=65537,key_size=bits)\nkey=make_key(3072)\n")
+	f.Add("note = \"rsa.generate_private_key(key_size=1024) PQC_PY_FUZZ_CANARY\"\n")
+	f.Add("label = f\"{rsa.generate_private_key(key_size=2048)}\"\n")
+	f.Add("note = '''rsa.generate_private_key(\nkey_size=1024)'''\n")
+	f.Add("note = \"rsa.generate_private_key(key_size=1024)\n")
 	f.Fuzz(func(t *testing.T, source string) {
 		if len(source) > 64*1024 {
 			t.Skip()
