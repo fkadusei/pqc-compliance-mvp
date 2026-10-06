@@ -1,6 +1,6 @@
 {
   "corpus_version": "1.3.3",
-  "matrix_version": "1.27.0",
+  "matrix_version": "1.28.0",
   "ruleset_version": "1.21.0",
   "parser_build_mode": "cgo-native",
   "profiles": [
@@ -356,7 +356,7 @@
         {
           "rule_id": "rsa",
           "line": 2,
-          "detector": "python-tree-sitter-v3"
+          "detector": "python-tree-sitter-v4"
         }
       ],
       "parameter_mismatches": []
@@ -382,7 +382,7 @@
         {
           "rule_id": "rsa",
           "line": 2,
-          "detector": "python-tree-sitter-v3"
+          "detector": "python-tree-sitter-v4"
         }
       ],
       "parameter_mismatches": []
@@ -460,7 +460,7 @@
         {
           "rule_id": "rsa",
           "line": 2,
-          "detector": "python-tree-sitter-v3"
+          "detector": "python-tree-sitter-v4"
         }
       ],
       "parameter_mismatches": []
@@ -486,7 +486,7 @@
         {
           "rule_id": "rsa",
           "line": 2,
-          "detector": "python-tree-sitter-v3"
+          "detector": "python-tree-sitter-v4"
         }
       ],
       "parameter_mismatches": []
@@ -532,7 +532,7 @@
         {
           "rule_id": "rsa",
           "line": 3,
-          "detector": "python-tree-sitter-v3"
+          "detector": "python-tree-sitter-v4"
         }
       ],
       "parameter_mismatches": []

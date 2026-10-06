@@ -1,10 +1,23 @@
 # Architecture and delivery traceability
 
+PQC-052B2G6B / ADR 0255 → `detector/python_treesitter.go`,
+`detector/python_mask.go`, portfolio provenance assertion, parser v4/v2,
+matrix 1.28.0,
+mode-specific quality checkpoints, original no-crypto desired oracle and
+`python_inert_source_test.go` → a quoted RSA migration string no longer emits
+a finding or false RED in native/non-cgo scans; real numeric RSA calls remain,
+native f-string expression calls are visible, and malformed/call-shaped
+fallback interpolation fails coverage. JSON/HTML string canaries remain absent.
+No target execution, product crypto, CryptoDB/policy/schema/database, tenant or
+network authority changes. Independent application review and broader Python
+qualification remain B2G6C.
+
 PQC-052B2G6A → `internal/scanquality/testdata/repositories.json`,
 `repositories_test.go`, `campaign_review_test.go`, Make targets and the
 unapproved review packet → eight authored no-crypto two-file applications,
 exact desired-empty oracle and native/non-cgo observed checkpoints, complete
-16-file coverage, no GREEN and one retained Python quoted-string false RSA/RED.
+16-file coverage, no GREEN and one initial Python quoted-string false RSA/RED
+(corrected in B2G6B without changing the desired oracle).
 The generated blind manifest binds eight pinned selections, 221 source hashes
 and sixteen site locations without scanner observations or approval. Full B2G6
 still requires Python repair, non-author review, representative/version-varied

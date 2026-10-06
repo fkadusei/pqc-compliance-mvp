@@ -50,7 +50,7 @@ func newNativePythonAnalyzer(source []byte) (Analyzer, bool) {
 	for len(stack) > 0 {
 		node := stack[len(stack)-1]
 		stack = stack[:len(stack)-1]
-		if node.Kind() == "comment" || pythonStandaloneString(node) {
+		if node.Kind() == "comment" || pythonStringPart(node) {
 			blankNativeNode(filtered, node)
 			continue
 		}
@@ -245,10 +245,10 @@ func pythonDirectImports(root *tree_sitter.Node, source []byte) map[string]pytho
 	return bindings
 }
 
-func pythonStandaloneString(node *tree_sitter.Node) bool {
-	if node.Kind() != "expression_statement" || node.NamedChildCount() != 1 {
-		return false
+func pythonStringPart(node *tree_sitter.Node) bool {
+	switch node.Kind() {
+	case "string_start", "string_content", "string_end":
+		return true
 	}
-	child := node.NamedChild(0)
-	return child != nil && child.Kind() == "string"
+	return false
 }

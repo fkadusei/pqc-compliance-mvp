@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "matrix_version": "1.27.0",
+  "matrix_version": "1.28.0",
   "ruleset_version": "1.21.0",
   "scope": "Repository detection capabilities; not installed-build attestation or production ecosystem qualification.",
   "quality_status": "unmeasured",
@@ -71,10 +71,11 @@
         "ec.ECDH",
         "X25519PrivateKey"
       ],
-      "parser": "python-tree-sitter-v3: portable cgo parser; bounded direct imports and one-hop single-caller local RSA wrapper literals",
-      "fallback": "python-lexical-v1 when native parser unavailable or sanitization fails",
+      "parser": "python-tree-sitter-v4: portable cgo parser; inert string parts masked, f-string expression calls retained, bounded direct imports and one-hop local RSA wrapper literals",
+      "fallback": "python-lexical-v2: inert strings masked; malformed strings and call-shaped f-string interpolation fail coverage when native parsing is unavailable",
       "source_files": [
         "internal/detector/detector.go",
+        "internal/detector/python_mask.go",
         "internal/detector/python_treesitter.go",
         "internal/cryptodb/rules.json"
       ],
@@ -82,6 +83,10 @@
         {
           "path": "internal/detector/python_treesitter_test.go",
           "symbol": "TestNativePythonPortableMultilineAndComments"
+        },
+        {
+          "path": "internal/scanquality/python_inert_source_test.go",
+          "symbol": "TestPythonQuotedMigrationTextCannotBecomeRSAEvidence"
         },
         {
           "path": "internal/scanner/repository/repository_test.go",

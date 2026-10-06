@@ -1,16 +1,31 @@
 # Scanner quality measurements
 
-## B2G6A negative-application and review-preparation checkpoint
+## B2G6B Python inert-string repair
+
+The B2G6A no-crypto Python application now has **zero findings and GRAY
+status** in native and non-cgo modes; the other seven negative applications
+remain zero/GRAY. The expected answers were not altered. A separate real
+`rsa.generate_private_key(..., key_size=2048)` call still yields one RSA
+finding with its requested literal size; quoted 1024-bit migration text and
+unique canaries do not enter findings, JSON or HTML. Native f-string expression
+calls remain visible; the non-cgo path marks a call-shaped interpolation or
+malformed string as failed coverage rather than reporting a complete scan.
+Corpus true/false finding counts otherwise remain unchanged in both modes;
+detector labels advance to Python native v4/lexical v2 and matrix to 1.28.0.
+This is a bounded false-positive repair, not a Python ecosystem precision,
+recall or runtime qualification. [Decision](adr/0255-python-inert-string-source-closure.md).
+
+## Historical B2G6A negative-application and review-preparation checkpoint
 
 Eight new two-file, no-crypto application-shaped fixtures cover Python, Go,
 Java, JavaScript, TypeScript, C, C++ and C#. Their desired finding sets are
 empty, authored separately from mode-specific observed counts. All 16 source
 files are scanned with complete coverage; none yields GREEN. Native and non-cgo
-results agree: seven applications emit no findings, while the Python quoted
-`rsa.generate_private_key(...)` migration note emits **one false RSA finding**
-and makes that otherwise no-crypto application RED. This is a measured defect,
-not a true positive or an acceptable false-positive rate. It needs a bounded
-Python inert-string repair and regression before a Python quality claim.
+results initially agreed: seven applications emitted no findings, while the
+Python quoted `rsa.generate_private_key(...)` migration note emitted **one
+false RSA finding** and made that otherwise no-crypto application RED. That
+historical defect motivated B2G6B; current re-scans are recorded above. It
+was never a true positive or an acceptable false-positive rate.
 
 The version-pinned eight-project public-source campaign now has an
 observation-blind review manifest generated from the 221 pinned source files

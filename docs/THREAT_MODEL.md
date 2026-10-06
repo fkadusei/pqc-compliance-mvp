@@ -1,5 +1,18 @@
 # MVP Threat Model
 
+Python quoted-source evidence laundering (ADR 0255): an untrusted repository
+can place `rsa.generate_private_key(...)` or weak-size text inside a quoted
+migration note, log argument, multiline string or f-string literal and cause
+false RED when raw line matching treats it as a call. Native Python v4 masks
+Tree-sitter string parts but still visits real interpolation expressions;
+lexical v2 masks comments/quoted text before alias and rule matching.
+Unterminated or over-budget strings and fallback interpolations containing a
+call shape fail file coverage instead of claiming full inspection. Safe numeric
+call parameters and real calls remain testable; arbitrary quoted canaries must
+not enter JSON/HTML facts. Python package identity, dynamic dispatch and broad
+f-string grammar remain unqualified; one fixed false positive is not an
+ecosystem precision result.
+
 OpenSSL source role and fallback evidence laundering (ADR 0254): target C/C++
 may contain a lookalike member, macro, local function, quoted exception name,
 conditional branch, oversized call or private argument. Exact direct-header
@@ -134,10 +147,10 @@ PEM markers before following body lines, never executes target code and retains
 licenses/headers. Ordinary tests are offline. Negative/application breadth and
 independent per-cell adjudication remain necessary before acceptance claims.
 
-B2G6A measures a related false-evidence path: an application can display an
-API-shaped Python migration string without using RSA, yet both current Python
-parser modes report RSA and make that no-crypto application RED. The desired
-empty oracle is preserved separately from this observed defect; seven other
+B2G6A measured a related false-evidence path: an application can display an
+API-shaped Python migration string without using RSA, yet both former Python
+parser modes reported RSA and made that no-crypto application RED. ADR 0255
+closes the quoted-text path without changing the desired-empty oracle; seven other
 small negative applications are not a safety rate. The blind public-source
 review manifest contains only pinned identities and selected locations, never
 scanner answers, source bodies or customer evidence. A self-authored worksheet

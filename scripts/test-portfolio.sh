@@ -33,7 +33,7 @@ jq -e '[.findings[].location.file] | index("python-service/app.py") != null' "$r
 jq -e '[.findings[].location.file] | index("config/nginx.conf") != null and index("config/openssl.cnf") != null' "$result_root/repo2-mixed-crypto/report.json" >/dev/null
 jq -e '[.findings[] | select(.algorithm == "RSA" and .assessment.status == "RED" and .suppressed != true)] | length > 0' "$result_root/repo2-mixed-crypto/report.json" >/dev/null
 jq -e '[.findings[] | select(.category == "sensitive-key-material")] | length == 2' "$result_root/repo5-key-canary/report.json" >/dev/null
-jq -e '[.findings[] | select(.location.file | endswith(".py")) | .detector] | all(. == "python-tree-sitter-v3")' "$result_root/repo1-auth-service/report.json" >/dev/null
+jq -e '[.findings[] | select(.location.file | endswith(".py")) | .detector] | all(. == "python-tree-sitter-v4")' "$result_root/repo1-auth-service/report.json" >/dev/null
 jq -e '[.findings[].evidence] | all(test("Expected:|quantum-vulnerable:|Tokens are signed") | not)' "$result_root/repo1-auth-service/report.json" >/dev/null
 
 "$portfolio_root/repo5-key-canary/check_canary.sh" "$result_root/repo5-key-canary/report.json"

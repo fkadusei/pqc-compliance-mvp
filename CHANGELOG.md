@@ -1,5 +1,16 @@
 # Changelog
 
+- PQC-052B2G6B / ADR 0255: mask inert quoted Python source in native
+  Tree-sitter and non-cgo lexical analyzers before rule matching. The
+  no-crypto application that previously reported a false RSA/RED now reports
+  zero findings/GRAY in both modes; real RSA calls and literal sizes remain.
+  Native f-string expression calls are retained; malformed strings and
+  call-shaped fallback interpolation fail coverage. Add canary, multiline,
+  escaped/same-line, resource, report and fuzz checks. Native/lexical parser
+  provenance advances to v4/v2 and matrix to 1.28.0; CryptoDB/policy,
+  source/report schemas, database and authority remain unchanged. Independent
+  language-cell review and representative holdouts remain B2G6C.
+
 - PQC-052B2G6A: add eight two-file, no-crypto application-shaped quality
   fixtures across the current language profiles and preserve separate desired
   zero versus native/non-cgo observed checkpoints. Seven have no findings;

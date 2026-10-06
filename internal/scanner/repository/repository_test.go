@@ -145,7 +145,7 @@ func TestAliasedPythonCallProducesSemanticFinding(t *testing.T) {
 		t.Fatalf("expected one RSA finding, got %+v", r.Findings)
 	}
 	wantEvidence := "key = r.generate_private_key(key_size=2048)"
-	if r.Findings[0].Detector == "python-tree-sitter-v3" {
+	if r.Findings[0].Detector == "python-tree-sitter-v4" {
 		wantEvidence = "rsa.generate_private_key(key_size=2048)"
 	}
 	if r.Findings[0].Evidence != wantEvidence || r.Findings[0].Location.File != "alias.py" || r.Findings[0].Location.Line != 2 {

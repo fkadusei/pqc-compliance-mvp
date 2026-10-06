@@ -1,13 +1,22 @@
 # Roadmap
 
-**Latest: PQC-052B2G6A.** Eight two-file no-crypto applications now test all
+**Latest: PQC-052B2G6B.** Native and fallback Python source paths now mask
+inert quoted text before rule matching. The measured false RSA/RED from a
+migration note becomes zero findings/GRAY in both modes; real RSA requests
+and literal sizes remain. Native f-string expression calls are retained, while
+malformed or call-shaped lexical fallback input fails inspection coverage.
+This is a bounded source repair, not an approved Python accuracy rate. Next
+B2G6C obtains non-author, version/build-varied application adjudication and
+fresh holdouts. [ADR 0255](docs/adr/0255-python-inert-string-source-closure.md).
+
+**Previous: PQC-052B2G6A.** Eight two-file no-crypto applications now test all
 eight current language profiles in native and fallback modes. Seven emit no
-findings; one Python quoted RSA note yields a false RED, retained as an explicit
-defect rather than re-labelled ground truth. A generated blind 221-file,
+findings; one Python quoted RSA note historically yielded a false RED before
+B2G6B corrected it. A generated blind 221-file,
 sixteen-site source manifest prepares non-author review without including
-scanner output or claiming approval. Next: repair that Python inert-string
-defect (B2G6B), then obtain actual independent, version/build-varied application
-adjudication and fresh holdouts (B2G6C) before any per-cell threshold.
+scanner output or claiming approval. Actual independent, version/build-varied
+application adjudication and fresh holdouts remain B2G6C gates before any
+per-cell threshold.
 
 **Previous: PQC-052C9E.** Direct-header C/C++ OpenSSL RSA calls now separate
 empty allocation, context and key-size configuration from key-generation

@@ -2,7 +2,7 @@
 
 Generated from `internal/supportmatrix/matrix.json`; do not edit this view independently.
 
-Schema: 1.0.0. Matrix: 1.27.0. CryptoDB: 1.21.0. Quality: **unmeasured**.
+Schema: 1.0.0. Matrix: 1.28.0. CryptoDB: 1.21.0. Quality: **unmeasured**.
 
 Repository detection capabilities; not installed-build attestation or production ecosystem qualification.
 
@@ -46,8 +46,8 @@ Existing test references (not accuracy measurements):
 - Status: **bounded-patterns**; quality: **unmeasured**
 - Extensions: .py
 - Library/API release range: Not qualified against a library release range; syntactic patterns only.
-- Parser: python-tree-sitter-v3: portable cgo parser; bounded direct imports and one-hop single-caller local RSA wrapper literals
-- Fallback: python-lexical-v1 when native parser unavailable or sanitization fails
+- Parser: python-tree-sitter-v4: portable cgo parser; inert string parts masked, f-string expression calls retained, bounded direct imports and one-hop local RSA wrapper literals
+- Fallback: python-lexical-v2: inert strings masked; malformed strings and call-shaped f-string interpolation fail coverage when native parsing is unavailable
 - API families: rsa.generate_private_key; ec.generate_private_key; ec.ECDSA; ec.ECDH; X25519PrivateKey
 - Operations: source-call candidate; runtime execution not established
 - Parameters: RSA key_size literal; recognized curve/algorithm identifiers
@@ -60,12 +60,14 @@ Limitations:
 Implementation:
 
 - [internal/detector/detector.go](../internal/detector/detector.go)
+- [internal/detector/python_mask.go](../internal/detector/python_mask.go)
 - [internal/detector/python_treesitter.go](../internal/detector/python_treesitter.go)
 - [internal/cryptodb/rules.json](../internal/cryptodb/rules.json)
 
 Existing test references (not accuracy measurements):
 
 - [internal/detector/python_treesitter_test.go](../internal/detector/python_treesitter_test.go): `TestNativePythonPortableMultilineAndComments`
+- [internal/scanquality/python_inert_source_test.go](../internal/scanquality/python_inert_source_test.go): `TestPythonQuotedMigrationTextCannotBecomeRSAEvidence`
 - [internal/scanner/repository/repository_test.go](../internal/scanner/repository/repository_test.go): `TestAliasedPythonCallProducesSemanticFinding`
 
 ## Go — Go standard crypto packages
