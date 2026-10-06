@@ -121,7 +121,7 @@ func goRSASignatureFact(call *ast.CallExpr, method string, imports map[string]st
 	return "rsa." + method + "(<redacted>); role=" + role + "; digest=" + digest + "; provenance=bounded-go-rsa-signature-v1"
 }
 
-func goOpaqueCalls(file *ast.File, imports map[string]string) map[*ast.CallExpr]bool {
+func goOpaqueCalls(file *ast.File, imports map[string]string, ctrLinks goCTRLinks) map[*ast.CallExpr]bool {
 	opaque := map[*ast.CallExpr]bool{}
 	var stack []ast.Node
 	ast.Inspect(file, func(n ast.Node) bool {
@@ -129,7 +129,7 @@ func goOpaqueCalls(file *ast.File, imports map[string]string) map[*ast.CallExpr]
 			stack = stack[:len(stack)-1]
 			return true
 		}
-		if call, ok := n.(*ast.CallExpr); ok && (goRSASignatureMethod(call, imports) != "" || goSourceSensitiveCall(call, imports)) {
+		if call, ok := n.(*ast.CallExpr); ok && (goRSASignatureMethod(call, imports) != "" || goSourceSensitiveCall(call, imports) || goCTRSourceSensitiveCall(call, imports, ctrLinks)) {
 			for _, parent := range stack {
 				if enclosing, ok := parent.(*ast.CallExpr); ok {
 					opaque[enclosing] = true

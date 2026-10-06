@@ -1,5 +1,33 @@
 # Scanner quality measurements
 
+## C9G bounded Go CTR stream/mode source checkpoint
+
+The same [complete independently reviewed securecookie tree](../testdata/public_repositories/gorilla-securecookie-v1.1.2/PROVENANCE.md)
+now contributes two `crypto/cipher.NewCTR` source findings at
+`securecookie.go:402` and `:420` in both Go builds. Each constructor is
+one logical observation; an immediately following `XORKeyStream` on the exact
+same local variable in the same lexical block changes that one finding to a
+transform-source role, not a second finding. The decrypt-region `if` block
+is analyzed as its own lexical block without claiming it executed. Both
+builds move six→eight findings, retain zero failed files, one unsupported
+`.editorconfig`, and remain GRAY. The review identified these two source
+regions, but the new detector's broader behavior is locally tested, not
+independently re-approved after implementation.
+
+`CTR (block algorithm unresolved)` is a source mode label, not an AES-CTR
+or safe-encryption verdict. Block/key properties, IV origin/uniqueness,
+encrypt-versus-decrypt direction, authentication and runtime execution remain
+unknown. The typed report parameter contract does not add CTR mode; only the
+closed algorithm label/fact carries it. Alias/shadow/arity, immediate versus
+non-adjacent or reassigned local use, nested blocks, same-line identity,
+opaque canaries, bounded overflow, malformed fallback, classical review and
+JSON/HTML tests bound this slice. Synthetic desired answers and profile
+counts are unchanged; rules/matrix version labels advance to 1.23.0/1.30.0.
+MAC interface computation and indirect AES remain separate work. See
+[ADR 0258](adr/0258-bounded-go-ctr-stream-source-context.md). No Go-wide rate
+or enterprise acceptance follows.
+
+
 ## C9F independently reviewed Go source gap repair
 
 The [complete licensed securecookie v1.1.2 source snapshot](../testdata/public_repositories/gorilla-securecookie-v1.1.2/PROVENANCE.md)
@@ -19,7 +47,7 @@ one analyzed Go manifest, zero failed files/errors and GRAY posture. The two
 new findings are source observations, not proof of entropy quality,
 authentication success, runtime use or key strength. MAC `Write`/`Sum`, CTR
 stream operations, linked IV purpose and indirect AES factory construction
-remain gaps; a test-only AES constructor cannot stand in for runtime cipher
+were gaps at the C9F checkpoint; a test-only AES constructor cannot stand in for runtime cipher
 use. Native/non-cgo synthetic corpus cases and profile counts are unchanged;
 only rules/matrix version labels advance to 1.22.0/1.29.0. See
 [ADR 0257](adr/0257-bounded-go-rng-and-subtle-source-evidence.md). One public

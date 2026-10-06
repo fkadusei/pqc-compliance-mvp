@@ -3,6 +3,7 @@ package cryptodb
 const (
 	GoRandomReadRule          = "go-crypto-rng-read"
 	GoConstantTimeCompareRule = "go-constant-time-compare"
+	GoCTRSourceRule           = "go-ctr-stream-source"
 )
 
 type GoSourceParameters struct {
@@ -25,6 +26,12 @@ func GoSourceCallParameters(ruleID, fact string) GoSourceParameters {
 	case GoConstantTimeCompareRule:
 		if fact == "crypto/subtle.ConstantTimeCompare(<opaque>); role=constant-time-comparison-source; provenance=bounded-go-subtle-v1" {
 			return GoSourceParameters{Valid: true, Algorithm: "Constant-time comparison", Role: "comparison-source-observation"}
+		}
+	case GoCTRSourceRule:
+		for _, role := range []string{"ctr-stream-construction-source", "ctr-stream-transform-source"} {
+			if fact == "crypto/cipher.NewCTR(<opaque>); role="+role+"; block=unknown; iv=unknown; direction=unknown; provenance=bounded-go-ctr-v1" {
+				return GoSourceParameters{Valid: true, Algorithm: "CTR (block algorithm unresolved)", Role: role}
+			}
 		}
 	}
 	return GoSourceParameters{}

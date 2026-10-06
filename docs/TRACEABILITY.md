@@ -1,5 +1,17 @@
 # Architecture and delivery traceability
 
+PQC-052C9G / ADR 0258 → `detector/go_ctr.go` exact `crypto/cipher.NewCTR`
+admission and immediate same-block local `XORKeyStream` linkage, opaque
+role/fact with unknown block/IV/direction, closed CryptoDB 1.23.0 parser,
+repository per-call findings, classical review 1.21.0 and matrix 1.30.0 →
+alias/shadow/arity/mutation/nested-block/same-line/privacy/budget/fallback
+tests, securecookie's two independently reviewed CTR regions in both builds,
+engine JSON/HTML canary and unchanged synthetic quality case/profile counts.
+The pinned tree stays GRAY with one unsupported file; MAC interface, IV
+provenance, indirect AES, actual direction and representative Go accuracy
+remain open. Source 0.100.0/report 1.5.0/database/tenant authority unchanged.
+
+
 PQC-052C9F / ADR 0257 → `detector/go_source.go` exact-import/arity/opaque
 AST facts, `cryptodb/go_source.go` closed fact reader and rules 1.22.0,
 repository per-call normalized findings, classical review profile 1.20.0,

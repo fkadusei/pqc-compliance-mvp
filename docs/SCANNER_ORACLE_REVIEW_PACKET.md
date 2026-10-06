@@ -49,10 +49,13 @@ exact expectations; agreement is not a second fully blind review.
 
 ADR 0257 addresses only direct Go `crypto/rand` reads and
 `crypto/subtle.ConstantTimeCompare` from this evidence. The pinned specimen
-now has six findings in both builds, zero failed files, one unsupported file
-and GRAY posture. The new detector interpretation itself is locally tested,
-not independently re-approved after implementation. Reviewer decisions on
-CTR, MAC interface, conditional AES and wider applications remain separate.
+had six findings in both builds at C9F. ADR 0258 now represents the two
+reviewed CTR constructor/adjacent-keystream regions as single source
+observations, bringing the same unchanged tree to eight findings in each
+build, zero failed files, one unsupported file and GRAY posture. New detector
+interpretations are locally tested, not independently re-approved after
+implementation. MAC interface, IV provenance, indirect AES and wider
+applications remain separate.
 No Go-wide precision/recall rate or production qualification follows.
 
 ## B2G6A source-first handoff
@@ -145,7 +148,7 @@ Status: prepared for independent review, **not independently reviewed or product
 | Certificate/TLS integration scenarios | [`internal/scanquality/transport_test.go`](../internal/scanquality/transport_test.go) | Public certificate parameters and local in-memory TLS trust/name/group outcomes | Outside JSON precision/recall denominators; no live network or private-key serialization |
 | Fourth pinned whole specimen: C#/.NET | [Otp.NET provenance/licensing](../testdata/public_repositories/kspearrin-otp-net-v1.2.0/PROVENANCE.md), [desired oracle](../internal/scanquality/testdata/dotnet_otp_desired.json), [checkpoint](../internal/scanquality/public_repository_dotnet_test.go) | Nine desired direct APIs versus three observed HMAC constructors in both modes; six unrepresented, incorrect HIGH constructor operation, unknown key/tag/strength and incomplete .sln coverage | Historical mixed-notice source collection, not recommended dependency/current-runtime evidence; constructor versus operation, unreferenced hash purpose, RNG/overwrite and byte-length roles require independent review |
 | Versioned public holdout | [MarkupSafe provenance](../testdata/public_holdouts/markupsafe/PROVENANCE.md), [blind catalog](../testdata/public_holdouts/markupsafe/catalog.json), [original desired](../internal/scanquality/testdata/markupsafe_holdout_desired.json), [corrected desired](../internal/scanquality/testdata/markupsafe_holdout_adjudicated.json), [observed](../internal/scanquality/testdata/markupsafe_holdout_observed.json) | Complete 2.1.5/3.0.4 trees, one reviewed release SHA-256 site, zero observed findings, native/fallback coverage differences | Narrow non-author decision and correction confirmation cover these two trees only. One correlated family, no positive recall, language-cell approval or enterprise application inference |
-| Fresh positive Go public-library holdout | [securecookie provenance](../testdata/public_repositories/gorilla-securecookie-v1.1.2/PROVENANCE.md), [regression test](../internal/scanquality/public_repository_securecookie_test.go) | Independently reviewed complete 14-file source; four original true findings, D2/D4 direct-source additions, two builds with six current findings and GRAY | MAC interface, CTR, linked IV and conditional AES remain; author's proposal was partly unblinded by aggregate counts. Not a representative enterprise application or Go accuracy rate |
+| Fresh positive Go public-library holdout | [securecookie provenance](../testdata/public_repositories/gorilla-securecookie-v1.1.2/PROVENANCE.md), [regression test](../internal/scanquality/public_repository_securecookie_test.go) | Independently reviewed complete 14-file source; four original true findings, D2/D4 and two reviewed CTR region additions, two builds with eight current findings and GRAY | MAC interface, IV provenance and conditional AES remain; the author proposal was partly unblinded by aggregate counts. Not a representative enterprise application or Go accuracy rate |
 | Resource and cancellation scenarios | [`internal/scanquality/resource_test.go`](../internal/scanquality/resource_test.go), [`internal/scanner/repository/repository_test.go`](../internal/scanner/repository/repository_test.go) | 2-MiB file, 50-MiB aggregate, opaque container markers, failed coverage and cancellation | Synthetic sparse files; not enterprise-scale latency or memory acceptance |
 
 Desired answers are authored in `corpus.json`, `manifests.json`, `repositories.json`, `testdata/java_otp_desired.json` and the scenario assertions. Native and non-cgo **observed** checkpoints are separate in `testdata/baseline-cgo-native.json`, `testdata/baseline-non-cgo-fallback.json` and the whole/repository-shaped fixture assertions. A passing regression means observations match the checkpoint, not that every desired answer was found. Do not make a defect disappear by changing the desired oracle to the scanner output.

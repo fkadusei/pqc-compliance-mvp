@@ -1,6 +1,17 @@
 # Roadmap
 
-**Latest: PQC-052C9F.** A source-first independent review of the complete,
+**Latest: PQC-052C9G.** Exact Go `crypto/cipher.NewCTR` calls now produce
+source-only CTR findings. Only an immediately following same-local
+`XORKeyStream` in the same lexical block changes that one finding from
+construction to transform-source; nested branches do not prove execution.
+The pinned securecookie tree now has eight findings in both builds, including
+two reviewed CTR regions, but remains GRAY. Block algorithm, IV provenance,
+direction, authentication and runtime remain unknown. Next C9H addresses
+MAC interface computation without double-counting HMAC construction.
+[ADR 0258](docs/adr/0258-bounded-go-ctr-stream-source-context.md).
+
+
+**Previous: PQC-052C9F.** A source-first independent review of the complete,
 BSD-licensed `gorilla/securecookie` v1.1.2 tree exposed direct Go crypto/rand-read
 and constant-time-comparison gaps. Exact `crypto/rand`/`crypto/subtle` AST
 admission now adds those two runtime sites to four prior HMAC/AES findings in

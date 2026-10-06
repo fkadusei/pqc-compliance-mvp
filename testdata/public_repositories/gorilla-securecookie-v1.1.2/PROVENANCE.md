@@ -25,15 +25,19 @@ site counts before drafting exact source expectations; the partial-blindness
 limit is preserved. This public fixture contains no reviewer worksheet,
 customer source or private report.
 
-The current bounded Go source slice adds exact direct
+The C9F bounded Go source slice added exact direct
 `crypto/subtle.ConstantTimeCompare` and selected `crypto/rand` read evidence.
-Both native and non-cgo modes now report the original two runtime HMAC and two
+Both native and non-cgo modes at that checkpoint reported the original two runtime HMAC and two
 test-only HMAC/AES sites plus `securecookie.go:384` comparison and `:517` RNG
 read. The fixture still has 14 discovered, eight scanned, five skipped and one
 unsupported file (`.editorconfig`); zero failed files and GRAY posture.
-Runtime `hash.Hash.Write`/`Sum`, `cipher.NewCTR`/`XORKeyStream`, the linked IV
-call at `:397`, conditional AES block-factory call at `:229`, build selection,
-deployed parameters and runtime execution remain unrepresented or unknown.
+The C9G checkpoint now additionally represents the two exact NewCTR/
+immediate same-local XORKeyStream source regions at `:402-403` and `:420-421`,
+for eight findings in each build. Both regions are transform-source only;
+block algorithm, IV source/uniqueness, encrypt/decrypt direction and runtime
+remain unresolved. `hash.Hash.Write`/`Sum`, the linked IV call at `:397`,
+conditional AES factory call at `:229`, build selection and deployed
+parameters remain unrepresented or unknown.
 
 One reviewed library is not a Go ecosystem accuracy rate, a complete
 application, approved deployment, or production qualification. Target code is
