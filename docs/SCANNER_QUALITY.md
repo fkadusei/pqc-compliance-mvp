@@ -16,15 +16,34 @@ were recorded afterward, not substituted for that oracle.
 Both native and non-cgo modes emit zero findings and GRAY status for both
 versions. Native scans have zero collection errors, but scan only 29/55 and
 24/47 files, with 21/16 unsupported. Non-cgo scans inspect 28/55 and 22/47;
-one/two ordinary Python files fail closed because call-shaped f-string
-interpolation exceeds the lexical adapter's bounded scope. The later
+one/two ordinary Python files fail closed with a bounded-source-analysis
+error; the precise parser cause is not established by this checkpoint. The later
 `pyproject.toml` is analyzed as one manifest, while `uv.lock` is unsupported;
 neither establishes installed or runtime use. No version proves which Python
-or C implementation actually executes. These correlated, negative-only
+or C implementation actually executes. These correlated
 library versions are not representative enterprise applications, a positive
-recall test, independent true-negative adjudication, or an acceptance rate.
+recall test, or an acceptance rate. At this initial checkpoint independent
+true-negative adjudication was still pending.
 No detector was tuned from this holdout. [ADR 0256](adr/0256-versioned-public-no-crypto-holdout.md)
 and the [review packet](SCANNER_ORACLE_REVIEW_PACKET.md) retain the next gate.
+
+The independent source-first Stage 2 decision is now frozen in local restricted
+review custody, outside Git. It confirms zero direct *package-runtime* crypto
+in both trees and approves 3.0.4's empty whole-tree oracle. It rejects the
+literal empty whole-tree oracle for 2.1.5 because release workflow
+`.github/workflows/publish.yaml:74` directly computes SHA-256 artifact hashes
+for SLSA provenance. The original desired file remains unchanged; a
+[separate corrected oracle](../internal/scanquality/testdata/markupsafe_holdout_adjudicated.json)
+records this supply-chain integrity site. Reviewer confirmation of that
+corrected row remains pending. Zero observed findings therefore leave one
+known workflow-site gap under whole-tree scoring; no runtime crypto miss is
+inferred. Delegated external signing and cache-key `hashFiles` are distinct
+from direct in-tree crypto. The observed checkpoint now retains the exact
+root-relative fallback failures and a fixed bounded-analysis error kind:
+`src/markupsafe/__init__.py` in both versions and `tests/conftest.py` in
+3.0.4. The exact parser cause is not proven. The 2.1.5
+`requirements/*.txt` pins were not analyzed as manifests. Neither these
+two related negatives nor this review support general accuracy thresholds.
 
 ## B2G6B Python inert-string repair
 

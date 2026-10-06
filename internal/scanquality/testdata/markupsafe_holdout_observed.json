@@ -1,5 +1,5 @@
 {
-  "schema_version": "1.0.0",
+  "schema_version": "1.1.0",
   "meaning": "scanner observations only; not independent correctness or ecosystem accuracy",
   "rows": [
     {
@@ -23,6 +23,7 @@
         "unsupported_extensions": [".bat", ".cfg", ".editorconfig", ".in", ".pyi", ".rst", ".typed"]
       },
       "collection_errors": 0,
+      "failed_files": [],
       "overall_status": "GRAY"
     },
     {
@@ -46,6 +47,7 @@
         "unsupported_extensions": [".bat", ".editorconfig", ".in", ".lock", ".pyi", ".rst", ".svg", ".typed"]
       },
       "collection_errors": 0,
+      "failed_files": [],
       "overall_status": "GRAY"
     },
     {
@@ -69,6 +71,9 @@
         "unsupported_extensions": [".bat", ".cfg", ".editorconfig", ".in", ".pyi", ".rst", ".typed"]
       },
       "collection_errors": 1,
+      "failed_files": [
+        {"file": "src/markupsafe/__init__.py", "kind": "bounded-source-analysis-incomplete"}
+      ],
       "overall_status": "GRAY"
     },
     {
@@ -92,6 +97,10 @@
         "unsupported_extensions": [".bat", ".editorconfig", ".in", ".lock", ".pyi", ".rst", ".svg", ".typed"]
       },
       "collection_errors": 2,
+      "failed_files": [
+        {"file": "src/markupsafe/__init__.py", "kind": "bounded-source-analysis-incomplete"},
+        {"file": "tests/conftest.py", "kind": "bounded-source-analysis-incomplete"}
+      ],
       "overall_status": "GRAY"
     }
   ]

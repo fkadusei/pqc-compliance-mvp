@@ -1,5 +1,16 @@
 # Changelog
 
+- PQC-052B2G6C1 Stage 2 reconciliation: preserve the pre-scan empty oracle,
+  add a separate author-corrected whole-tree oracle with the reviewed 2.1.5
+  release-workflow SHA-256 artifact hash, and retain 3.0.4's empty set.
+  Record only root-relative failed-file names and a fixed bounded-analysis
+  kind in the test-only observed checkpoint. Native/non-cgo scans still emit
+  zero findings/GRAY; the whole-tree workflow miss and 2.1.5
+  requirements-manifest gap remain explicit. Corrected-row reviewer
+  confirmation, positive application evidence and per-cell thresholds remain
+  open; no production detector, policy or report schema changed.
+
+
 - PQC-052B2G6C1 / ADR 0256: pin complete, licensed MarkupSafe 2.1.5 and
   3.0.4 tracked text trees as a fresh untuned, version/build-varied public
   negative holdout. A fixed bounded one-time acquisition path preserves
@@ -7,7 +18,7 @@
   author-drafted zero-direct-crypto oracle separate from native/non-cgo
   observed checkpoints and unique ignored JSON/HTML reports. Both modes
   report zero findings/GRAY; unsupported scope and one/two non-cgo Python
-  f-string failures remain explicit. No detector tuning, independent review,
+  bounded-analysis failures remain explicit. No detector tuning, independent review,
   positive recall, enterprise-application or threshold claim. Runtime rules,
   policy, schema, database, dependencies and authority unchanged.
 
