@@ -1,12 +1,21 @@
 # Roadmap
 
-**Latest: PQC-052C9E.** Direct-header C/C++ OpenSSL RSA calls now separate
+**Latest: PQC-052B2G6A.** Eight two-file no-crypto applications now test all
+eight current language profiles in native and fallback modes. Seven emit no
+findings; one Python quoted RSA note yields a false RED, retained as an explicit
+defect rather than re-labelled ground truth. A generated blind 221-file,
+sixteen-site source manifest prepares non-author review without including
+scanner output or claiming approval. Next: repair that Python inert-string
+defect (B2G6B), then obtain actual independent, version/build-varied application
+adjudication and fresh holdouts (B2G6C) before any per-cell threshold.
+
+**Previous: PQC-052C9E.** Direct-header C/C++ OpenSSL RSA calls now separate
 empty allocation, context and key-size configuration from key-generation
 source requests. Fresh fixtures and the pinned POCO selection pass in both
 parser modes; five fallback exception-message false positives are removed
 through exact source review. Requested bits and source branches do not prove
-actual keys, active builds or runtime behavior. Next B2G6 obtains independent
-representative evidence before broader language claims.
+actual keys, active builds or runtime behavior. B2G6 remains the independent
+representative-evidence gate before broader language claims.
 [ADR 0254](docs/adr/0254-bounded-openssl-rsa-source-context.md).
 
 **Previous: PQC-052C9D.** Bounded JavaScript/TypeScript WebCrypto source requests

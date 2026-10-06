@@ -77,5 +77,86 @@
       {"id":"js-expanded","profile":"javascript-node","filename":"src/expanded.js","source":"import { generateKeyPairSync as pair } from \"node:crypto\";\nconst key = pair(\"rsa\", { modulusLength: 2048 });\n","expected":[{"rule_id":"rsa","line":2,"parameters":{"key_size_bits":2048}}],"rationale":"Readable equivalent positive control with a separate literal size."}
     ],
     "observed":{"findings":2,"true_positives":2,"false_positives":0,"false_negatives":0,"parameter_checks":2,"parameter_correct":2,"declarations":0,"declarations_correct":0}
+  },
+  {
+    "id":"negative-python-inventory",
+    "negative_application":true,
+    "rationale":"An application catalog may describe RSA and AES-GCM without invoking cryptography. Both files are ordinary in-scope source, not excluded documentation.",
+    "files":[
+      {"id":"negative-python-app","profile":"python-cryptography","filename":"app.py","source":"def summary():\n    return \"rsa.generate_private_key(key_size=1024) is a migration note\"\n","expected":[],"rationale":"A quoted API-shaped migration note is inert."},
+      {"id":"negative-python-view","profile":"python-cryptography","filename":"view.py","source":"def render():\n    return {\"cipher\": \"AES-GCM\", \"status\": \"planned\"}\n","expected":[],"rationale":"Display data is not a cryptographic call."}
+    ],
+    "observed":{"findings":1,"false_positives":1},
+    "false_positive_files":{"app.py":1}
+  },
+  {
+    "id":"negative-go-inventory",
+    "negative_application":true,
+    "rationale":"A Go inventory service uses cryptographic terms only as labels and comments; it does not call the standard-library primitives.",
+    "files":[
+      {"id":"negative-go-app","profile":"go-stdlib","filename":"app.go","source":"package inventory\ntype RSARecord struct { Label string }\nfunc Summary() string { return \"RSA-2048 migration\" }\n","expected":[],"rationale":"A type name and string label are not RSA operations."},
+      {"id":"negative-go-view","profile":"go-stdlib","filename":"view.go","source":"package inventory\n// rsa.GenerateKey(rand.Reader, 1024) appears in a migration checklist.\nfunc Show() string { return \"key rotation planned\" }\n","expected":[],"rationale":"A commented call is not source execution."}
+    ],
+    "observed":{"findings":0}
+  },
+  {
+    "id":"negative-java-inventory",
+    "negative_application":true,
+    "rationale":"A Java dashboard stores algorithm names and call-shaped migration instructions as text, without importing or using JCA.",
+    "files":[
+      {"id":"negative-java-app","profile":"java-jca","filename":"Catalog.java","source":"class Catalog { String algorithm = \"RSA\"; String status = \"planned\"; }\n","expected":[],"rationale":"Algorithm-label fields are display data."},
+      {"id":"negative-java-view","profile":"java-jca","filename":"View.java","source":"class View { String instruction = \"MessageDigest.getInstance(SHA-1)\"; }\n","expected":[],"rationale":"A call-shaped string is not a JCA factory request."}
+    ],
+    "observed":{"findings":0}
+  },
+  {
+    "id":"negative-javascript-inventory",
+    "negative_application":true,
+    "rationale":"A Node dashboard displays signing algorithms and a future API example, but has no owned crypto import or executable crypto call.",
+    "files":[
+      {"id":"negative-js-app","profile":"javascript-node","filename":"app.js","source":"export const card = { algorithm: 'RS256', status: 'planned' };\n","expected":[],"rationale":"A card label is not signing."},
+      {"id":"negative-js-view","profile":"javascript-node","filename":"view.js","source":"export const help = \"crypto.createHmac('sha1', key)\";\n// jws.sign(payload, key) is not called here.\n","expected":[],"rationale":"String and comment API examples are inert."}
+    ],
+    "observed":{"findings":0}
+  },
+  {
+    "id":"negative-typescript-inventory",
+    "negative_application":true,
+    "rationale":"A TypeScript UI holds WebCrypto method names in labels, without a subtle receiver or imported crypto implementation.",
+    "files":[
+      {"id":"negative-ts-app","profile":"typescript-node","filename":"app.ts","source":"export type AlgorithmCard = { name: string; state: string };\nexport const card: AlgorithmCard = { name: 'RSA-OAEP', state: 'planned' };\n","expected":[],"rationale":"A type and display label are not key use."},
+      {"id":"negative-ts-view","profile":"typescript-node","filename":"view.ts","source":"export const help = \"crypto.subtle.generateKey({name: 'HMAC'})\";\n","expected":[],"rationale":"A quoted WebCrypto example is not a request."}
+    ],
+    "observed":{"findings":0}
+  },
+  {
+    "id":"negative-c-inventory",
+    "negative_application":true,
+    "rationale":"An OpenSSL-aware C inventory program includes a header for constants but contains only API-shaped strings and comments, not calls.",
+    "files":[
+      {"id":"negative-c-app","profile":"c-openssl","filename":"app.c","source":"#include <openssl/rsa.h>\nconst char *description = \"RSA_new()\";\n","expected":[],"rationale":"A quoted allocation call is not RSA construction."},
+      {"id":"negative-c-view","profile":"c-openssl","filename":"view.c","source":"#include <openssl/evp.h>\n// EVP_RSA_gen(1024) is only a migration example.\nint status(void) { return 0; }\n","expected":[],"rationale":"A commented generation call is inert."}
+    ],
+    "observed":{"findings":0}
+  },
+  {
+    "id":"negative-cpp-inventory",
+    "negative_application":true,
+    "rationale":"A C++ asset UI refers to OpenSSL routines in display strings while importing headers for type labels only.",
+    "files":[
+      {"id":"negative-cpp-app","profile":"cpp-openssl","filename":"app.cpp","source":"#include <openssl/evp.h>\nconst char *help = \"EVP_PKEY_CTX_new_id(EVP_PKEY_RSA, nullptr)\";\n","expected":[],"rationale":"A quoted context constructor is not a call."},
+      {"id":"negative-cpp-view","profile":"cpp-openssl","filename":"view.cpp","source":"#include <openssl/rsa.h>\n// RSA_generate_key_ex(holder, 2048, exponent, nullptr) is documentation.\nint status() { return 0; }\n","expected":[],"rationale":"A commented generation call is not execution."}
+    ],
+    "observed":{"findings":0}
+  },
+  {
+    "id":"negative-csharp-inventory",
+    "negative_application":true,
+    "rationale":"A .NET inventory model uses crypto API spellings only in user-visible text and has no System.Security.Cryptography binding.",
+    "files":[
+      {"id":"negative-csharp-app","profile":"csharp-dotnet","filename":"App.cs","source":"class App { string note = \"RSA.Create()\"; }\n","expected":[],"rationale":"A quoted factory example is not construction."},
+      {"id":"negative-csharp-view","profile":"csharp-dotnet","filename":"View.cs","source":"class View { string state = \"AesGcm migration planned\"; }\n","expected":[],"rationale":"A status label is not AES-GCM use."}
+    ],
+    "observed":{"findings":0}
   }
 ]

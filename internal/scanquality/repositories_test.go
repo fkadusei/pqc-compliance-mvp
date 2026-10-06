@@ -9,17 +9,23 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/example/pqcscan/internal/app"
+	"github.com/example/pqcscan/internal/cryptodb"
 	"github.com/example/pqcscan/internal/engine"
 	"github.com/example/pqcscan/internal/model"
+	"github.com/example/pqcscan/internal/report"
+	"github.com/example/pqcscan/internal/supportmatrix"
 )
 
 type repositoryFixture struct {
 	ID                         string            `json:"id"`
 	Rationale                  string            `json:"rationale"`
+	NegativeApplication        bool              `json:"negative_application,omitempty"`
 	Files                      []Case            `json:"files"`
 	Observed                   repositoryCounts  `json:"observed"`
 	ObservedFallback           *repositoryCounts `json:"observed_fallback,omitempty"`
@@ -45,12 +51,23 @@ type repositoryCounts struct {
 	DeclarationsCorrect int `json:"declarations_correct"`
 }
 
+type negativeWaveRow struct {
+	ID             string `json:"id"`
+	Profile        string `json:"profile"`
+	SourceFiles    int    `json:"source_files"`
+	Findings       int    `json:"findings"`
+	FalsePositives int    `json:"false_positives"`
+	Coverage       string `json:"coverage"`
+	Status         string `json:"overall_status"`
+}
+
 func validateRepositoryFixture(f repositoryFixture) bool {
 	if f.ID == "" || f.Rationale == "" || len(f.Files) < 2 || len(f.Files) > 16 {
 		return false
 	}
 	seen := map[string]bool{}
 	total := 0
+	negativeProfile := ""
 	for _, file := range f.Files {
 		p := file.Filename
 		if !fs.ValidPath(p) || p == "." || strings.ContainsAny(p, "\\:\x00<>\"|?*") || seen[strings.ToLower(p)] {
@@ -68,6 +85,15 @@ func validateRepositoryFixture(f repositoryFixture) bool {
 		}
 		file.Filename = filepath.Base(p)
 		file.SourceKind = "original-synthetic"
+		if f.NegativeApplication {
+			if len(file.Expected) != 0 || len(file.Declarations) != 0 || file.Profile == "direct-manifests" {
+				return false
+			}
+			if negativeProfile != "" && negativeProfile != file.Profile {
+				return false
+			}
+			negativeProfile = file.Profile
+		}
 		if validateCorpus(Corpus{SchemaVersion: "1.0.0", Version: "1.3.3", Provenance: "original", ReviewStatus: "author-reviewed", Scope: "multi-file", Cases: []Case{file}}) != nil {
 			return false
 		}
@@ -105,19 +131,28 @@ func TestRepositoryShapedGroundTruth(t *testing.T) {
 	if err := d.Decode(&fixtures); err != nil {
 		t.Fatal(err)
 	}
-	if d.Decode(new(any)) != io.EOF || len(fixtures) != 7 {
+	if d.Decode(new(any)) != io.EOF || len(fixtures) != 15 {
 		t.Fatal("invalid repository fixture catalog")
 	}
 	seenIDs := map[string]bool{}
+	negativeProfiles := map[string]bool{}
+	negativeRows := []negativeWaveRow{}
 	for _, fixture := range fixtures {
 		if seenIDs[fixture.ID] {
 			t.Fatalf("duplicate repository fixture ID: %s", fixture.ID)
 		}
+		if !validateRepositoryFixture(fixture) {
+			t.Fatalf("unsafe or invalid repository fixture: %s", fixture.ID)
+		}
 		seenIDs[fixture.ID] = true
-		t.Run(fixture.ID, func(t *testing.T) {
-			if !validateRepositoryFixture(fixture) {
-				t.Fatal("unsafe or invalid repository fixture")
+		if fixture.NegativeApplication {
+			profile := fixture.Files[0].Profile
+			if negativeProfiles[profile] {
+				t.Fatalf("duplicate negative application profile: %s", profile)
 			}
+			negativeProfiles[profile] = true
+		}
+		t.Run(fixture.ID, func(t *testing.T) {
 			root := t.TempDir()
 			for _, file := range fixture.Files {
 				p := filepath.Join(root, filepath.FromSlash(file.Filename))
@@ -137,6 +172,9 @@ func TestRepositoryShapedGroundTruth(t *testing.T) {
 			r, err := e.ScanRepository(ctx, engine.RepositoryRequest{Target: root, Asset: model.Asset{ID: fixture.ID, Name: fixture.ID, Type: "repository"}})
 			if err != nil || len(r.Errors) != 0 {
 				t.Fatal("repository fixture collection failed")
+			}
+			if fixture.NegativeApplication && (r.Status == model.Green || !r.Coverage.Complete() || r.Coverage.FilesScanned != len(fixture.Files) || r.Coverage.FilesSkipped != 0 || r.Coverage.FilesIgnored != 0) {
+				t.Fatalf("no-crypto application gained GREEN or lost source coverage: status=%s coverage=%+v", r.Status, r.Coverage)
 			}
 			if fixture.ObservedScope != nil {
 				actual := repositoryScope{r.Coverage.FilesDiscovered, r.Coverage.FilesScanned, r.Coverage.FilesSkipped, r.Coverage.FilesIgnored}
@@ -209,8 +247,68 @@ func TestRepositoryShapedGroundTruth(t *testing.T) {
 			if !reflect.DeepEqual(falsePositiveFiles, wantFalsePositiveFiles) {
 				t.Fatalf("false-positive file checkpoint changed in %s: got %+v want %+v", parserBuildMode, falsePositiveFiles, wantFalsePositiveFiles)
 			}
+			if fixture.NegativeApplication {
+				negativeRows = append(negativeRows, negativeWaveRow{ID: fixture.ID, Profile: fixture.Files[0].Profile,
+					SourceFiles: len(fixture.Files), Findings: total.Findings, FalsePositives: total.FalsePositives,
+					Coverage: "complete", Status: string(r.Status)})
+			}
 			t.Logf("mode=%s findings=%d expected-matches=%d false-positives=%d parameter-checks=%d parameter-correct=%d declarations=%d declarations-correct=%d; author-reviewed synthetic repository only", parserBuildMode, total.Findings, total.TruePositives, total.FalsePositives, total.ParameterChecks, total.ParameterCorrect, total.Declarations, total.DeclarationsCorrect)
 		})
+	}
+	for _, profile := range []string{"python-cryptography", "go-stdlib", "java-jca", "javascript-node", "typescript-node", "c-openssl", "cpp-openssl", "csharp-dotnet"} {
+		if !negativeProfiles[profile] {
+			t.Errorf("no-crypto application missing language profile: %s", profile)
+		}
+	}
+	if len(negativeProfiles) != 8 {
+		t.Fatalf("no-crypto application wave incomplete: %d language profiles", len(negativeProfiles))
+	}
+	if t.Failed() {
+		return // A failed run must not emit a reviewable summary.
+	}
+	if parent := os.Getenv("PQCSCAN_NEGATIVE_WAVE_OUTPUT"); parent != "" {
+		db, err := cryptodb.Load()
+		if err != nil {
+			t.Fatal("negative-wave ruleset unavailable")
+		}
+		matrix, err := supportmatrix.Current()
+		if err != nil {
+			t.Fatal("negative-wave matrix unavailable")
+		}
+		if report.EnsureDir(parent) != nil {
+			t.Fatal("negative-wave output unavailable")
+		}
+		dir, err := os.MkdirTemp(parent, parserBuildMode+"-")
+		if err != nil {
+			t.Fatal("negative-wave output unavailable")
+		}
+		body, err := json.MarshalIndent(struct {
+			SchemaVersion  string            `json:"schema_version"`
+			SourceVersion  string            `json:"source_version"`
+			RulesetVersion string            `json:"ruleset_version"`
+			MatrixVersion  string            `json:"matrix_version"`
+			Mode           string            `json:"parser_build_mode"`
+			GOOS           string            `json:"goos"`
+			GOARCH         string            `json:"goarch"`
+			Meaning        string            `json:"meaning"`
+			Approval       string            `json:"review_status"`
+			Rows           []negativeWaveRow `json:"applications"`
+		}{"1.0.0", app.Version, db.Version, matrix.MatrixVersion, parserBuildMode, runtime.GOOS, runtime.GOARCH,
+			"Eight authored two-file no-crypto applications; counts are not ecosystem rates or positive coverage.",
+			"author-reviewed; independent review pending", negativeRows}, "", "  ")
+		if err != nil {
+			t.Fatal("negative-wave summary unavailable")
+		}
+		file, err := os.OpenFile(filepath.Join(dir, "summary.json"), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+		if err != nil {
+			t.Fatal("negative-wave summary unavailable")
+		}
+		_, err = file.Write(append(body, '\n'))
+		closeErr := file.Close()
+		if err != nil || closeErr != nil {
+			t.Fatal("negative-wave summary write failed")
+		}
+		t.Logf("Negative-wave summary: %s/summary.json", dir)
 	}
 }
 
@@ -250,6 +348,21 @@ func TestRepositoryFixtureRejectsEscapesAndDuplicates(t *testing.T) {
 	f.FalsePositiveFiles = map[string]int{"first.go": 2}
 	if validateRepositoryFixture(f) {
 		t.Fatal("false-positive checkpoint count mismatch accepted")
+	}
+	f = valid()
+	f.NegativeApplication = true
+	if !validateRepositoryFixture(f) {
+		t.Fatal("valid negative application rejected")
+	}
+	f.Files[0].Expected = []Expected{{RuleID: "rsa", Line: 1}}
+	if validateRepositoryFixture(f) {
+		t.Fatal("negative application with a positive oracle accepted")
+	}
+	f = valid()
+	f.NegativeApplication = true
+	f.Files[1].Profile = "python-cryptography"
+	if validateRepositoryFixture(f) {
+		t.Fatal("mixed-profile negative application accepted")
 	}
 }
 

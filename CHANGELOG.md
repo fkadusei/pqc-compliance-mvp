@@ -1,5 +1,15 @@
 # Changelog
 
+- PQC-052B2G6A: add eight two-file, no-crypto application-shaped quality
+  fixtures across the current language profiles and preserve separate desired
+  zero versus native/non-cgo observed checkpoints. Seven have no findings;
+  Python emits one quoted-string RSA false positive/false RED. Add an
+  observation-blind reviewer manifest for eight pinned public selections,
+  unique ignored negative-wave summaries and source-first review instructions.
+  No independent approval, ecosystem rate or threshold is claimed; B2G6B/C
+  retain the defect repair, non-author adjudication and fresh holdouts. Runtime
+  scanner, rules, matrix, report/schema, dependencies and authority unchanged.
+
 - PQC-052C9E / ADR 0254: distinguish exact OpenSSL RSA object allocation,
   context, key-size configuration and key-generation source calls in C/C++.
   Mask call arguments, retain separate same-line observations and prevent

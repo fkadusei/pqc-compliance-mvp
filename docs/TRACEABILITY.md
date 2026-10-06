@@ -1,5 +1,16 @@
 # Architecture and delivery traceability
 
+PQC-052B2G6A → `internal/scanquality/testdata/repositories.json`,
+`repositories_test.go`, `campaign_review_test.go`, Make targets and the
+unapproved review packet → eight authored no-crypto two-file applications,
+exact desired-empty oracle and native/non-cgo observed checkpoints, complete
+16-file coverage, no GREEN and one retained Python quoted-string false RSA/RED.
+The generated blind manifest binds eight pinned selections, 221 source hashes
+and sixteen site locations without scanner observations or approval. Full B2G6
+still requires Python repair, non-author review, representative/version-varied
+applications and fresh holdouts. Runtime scanner, rules, matrix, report/schema,
+tenant, network and execution authority unchanged.
+
 PQC-052C9E / ADR 0254 → `detector/openssl_rsa.go`, lexical C/C++ v2,
 `cryptodb/openssl_rsa.go`, classical/policy guards, ordinal-preserving
 repository findings, matrix 1.27.0, corpus 1.3.3 and fresh C/C++ oracle →

@@ -1,5 +1,34 @@
 # Scanner oracle review packet (unapproved)
 
+## B2G6A source-first handoff
+
+Run `make scanner-campaign-review-packet` to create a new ignored
+`pqcscan-output/scanner-review/source-first-*/blind-source-manifest.json`.
+The manifest binds eight pinned selection commits and snapshot hashes, 221
+source-file hashes and sixteen selected file/line locations. It has no observed
+findings, semantic answer key, approval or customer source. Give a non-author
+reviewer that manifest and the pinned, licensed source under
+`testdata/scanner_campaign/` **before** giving them campaign reports.
+
+For each source file, the reviewer should record every actual direct use,
+linked wrapper, non-security purpose, declaration-only value, negative region
+and parser/build uncertainty. For each proposed site, record exact file/line,
+algorithm, operation, safely known parameters, source-versus-runtime basis and
+reasoning. Also record scanner extras and misses after the blind worksheet is
+frozen. The reviewer must identify themselves, state their independence from
+the oracle author, retain the source/worksheet identity and record agreements,
+disagreements, approval decision and date in an approved evidence location.
+Do not commit completed worksheets, customer source or local reports. Neither
+this blank packet nor a Codex self-review is independent approval.
+
+The companion `make scanner-negative-wave-report` writes separate native and
+non-cgo summaries for eight original no-crypto applications. Both modes show
+one Python quoted-string RSA false positive; the other seven are zero-finding.
+All sixteen files were inspected and every application stayed non-GREEN. The
+negative-wave result is a defect-finding sample, not an ecosystem false-positive
+rate. Additional real applications, version/build variants and fresh holdouts
+remain required before threshold approval.
+
 **C8C3 review:** independently adjudicate static API ownership/arity/source versus
 candidate role, SHA-3 factory versus hashing, unknown key/tag/purpose and exact
 ASP.NET SHA-1 rule replacement. The 13 synthetic calls and unchanged public counts

@@ -1,5 +1,30 @@
 # Scanner quality measurements
 
+## B2G6A negative-application and review-preparation checkpoint
+
+Eight new two-file, no-crypto application-shaped fixtures cover Python, Go,
+Java, JavaScript, TypeScript, C, C++ and C#. Their desired finding sets are
+empty, authored separately from mode-specific observed counts. All 16 source
+files are scanned with complete coverage; none yields GREEN. Native and non-cgo
+results agree: seven applications emit no findings, while the Python quoted
+`rsa.generate_private_key(...)` migration note emits **one false RSA finding**
+and makes that otherwise no-crypto application RED. This is a measured defect,
+not a true positive or an acceptable false-positive rate. It needs a bounded
+Python inert-string repair and regression before a Python quality claim.
+
+The version-pinned eight-project public-source campaign now has an
+observation-blind review manifest generated from the 221 pinned source files
+and sixteen preselected call locations. It contains source identities and
+locations, but no scanner output, expected answer or approval. A separate
+non-author reviewer must inspect the source, adjudicate all selected findings,
+extras and negative regions, then record disagreements before looking at the
+observed campaign report. `make scanner-campaign-review-packet` and
+`make scanner-negative-wave-report` create unique ignored local files under
+`pqcscan-output/`; no report or completed reviewer worksheet is published.
+These authored synthetic negatives and selected public files are not fresh
+statistical holdouts, representative customer applications, or per-language
+precision/recall evidence. Full B2G6 and threshold approval remain open.
+
 ## OpenSSL RSA source checkpoint: PQC-052C9E
 
 An independently authored C/C++ development fixture has ten exact OpenSSL RSA
