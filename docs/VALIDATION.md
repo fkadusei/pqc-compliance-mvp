@@ -1,5 +1,41 @@
 # Validation Record
 
+## PQC-052B2G6A negative applications and blind review preparation — 2026-10-05
+
+Change class: test-only scanner quality fixtures, source-first review packet,
+local report targets and documentation. The real repository engine, parser
+modes, quality scorecard and campaign snapshot admission are affected test
+consumers. Runtime detectors/rules/policy/CLI/JSON report/schema, PostgreSQL,
+dependencies, tenant/network authority and deployment packaging are unchanged.
+No ADR or schema migration is required for these test-only additions.
+
+Native and non-cgo `TestRepositoryShapedGroundTruth` passed with fifteen
+scenarios, including eight new no-crypto applications. All sixteen new source
+files were inspected with complete coverage and none became GREEN. Both modes
+observed one false RSA finding in Python `app.py:2` from a quoted migration
+string; the no-crypto desired oracle remains empty. That application is
+incorrectly RED. Seven other applications have zero findings and GRAY status.
+These are authored sample counts, not per-language false-positive rates.
+`TestScannerBlindReviewPacket` and `make scanner-campaign-review-packet` passed:
+the generated local manifest contains eight pinned project identities, 221
+source-file hashes and sixteen selected locations, with no scanner answers or
+approval. `make scanner-negative-wave-report` emitted separate ignored native
+and non-cgo summaries. `make test-scanner-quality` passed in both modes.
+Affected-package `go test -race -count=1 ./internal/scanquality
+./internal/governance`, affected-package `go vet`, `make test-governance` and
+`git diff --check` also passed. The generated summary binds source 0.100.0,
+CryptoDB 1.21.0, matrix 1.27.0, parser mode and host platform; it contains
+counts/status only, not raw source or answer approvals.
+
+The first direct Go test attempt used the macOS default cache outside the
+sandbox and failed before tests with `operation not permitted`. Re-running
+with the repository-local `GOCACHE` passed; this was a cache-permission
+limitation, not a test assertion. Runtime parser/fuzz, broad CLI/browser,
+PostgreSQL, Docker, cloud, Windows runtime and production-provider gates are
+not selected because this slice changes only test inputs and offline review
+tooling. Required GitHub CI remains separate. No non-author review, fresh
+holdout, representative customer evidence or threshold approval is claimed.
+
 ## PQC-052C9E bounded OpenSSL RSA source context — 2026-10-05
 
 Change class: bounded C/C++ detector and lexical evidence-safety repair,
