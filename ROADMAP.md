@@ -1,13 +1,21 @@
 # Roadmap
 
-**Latest: PQC-052B2G6B.** Native and fallback Python source paths now mask
+**Latest: PQC-052B2G6C1.** Two complete, licensed MarkupSafe release trees
+are pinned as an untuned public negative/version holdout. Both modes produce
+zero findings/GRAY, but 21/16 files are unsupported and non-cgo additionally
+fails one/two ordinary Python f-string files. The earlier/later setup versus
+pyproject/lock forms show build metadata variation without proving installed
+or runtime behavior. This is one correlated library family and no independent
+approval. Next B2G6C2 needs a non-author reviewer, fresh positive applications
+and representative customer evidence before per-cell thresholds. [ADR 0256](docs/adr/0256-versioned-public-no-crypto-holdout.md).
+
+**Previous: PQC-052B2G6B.** Native and fallback Python source paths now mask
 inert quoted text before rule matching. The measured false RSA/RED from a
 migration note becomes zero findings/GRAY in both modes; real RSA requests
 and literal sizes remain. Native f-string expression calls are retained, while
 malformed or call-shaped lexical fallback input fails inspection coverage.
-This is a bounded source repair, not an approved Python accuracy rate. Next
-B2G6C obtains non-author, version/build-varied application adjudication and
-fresh holdouts. [ADR 0255](docs/adr/0255-python-inert-string-source-closure.md).
+This is a bounded source repair, not an approved Python accuracy rate.
+[ADR 0255](docs/adr/0255-python-inert-string-source-closure.md).
 
 **Previous: PQC-052B2G6A.** Eight two-file no-crypto applications now test all
 eight current language profiles in native and fallback modes. Seven emit no

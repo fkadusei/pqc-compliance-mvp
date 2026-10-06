@@ -1,0 +1,6 @@
+# Preserve exact upstream snapshot bytes and reStructuredText underline markers.
+*/repo/** -text -whitespace
+# These unchanged upstream RST heading underlines look like Git conflict
+# markers. Keep their bytes in the fixture; suppress only their diff rendering.
+markupsafe-2.1.5/repo/docs/changes.rst -diff
+markupsafe-3.0.4/repo/docs/changes.rst -diff

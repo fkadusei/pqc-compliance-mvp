@@ -1,5 +1,54 @@
 # Validation Record
 
+## PQC-052B2G6C1 versioned public negative holdout — 2026-10-05
+
+Change class: offline test-only public source acquisition, fixture identity,
+desired/observed quality checkpoint and reviewer documentation. No runtime
+detector, CryptoDB, policy, finding/report schema, database, dependency,
+tenant/network authority or deployment profile changes. ADR 0256 records the
+source-first and no-tuning boundary. The ordinary test runner has no network,
+package install, import, target compilation or execution.
+
+The fixed one-time acquisition tool admitted complete tracked MarkupSafe
+2.1.5/3.0.4 trees at exact public commits: 55 files/74,186 bytes and 47
+files/524,623 bytes, with retained BSD-3-Clause license files and original
+file modes. Every file has a test-only SHA-256 and the sorted-path/NUL/body/NUL
+snapshot identities are pinned. Admission tests deny private PEM markers
+before following body lines, binary/oversized text, unsafe paths and redirects.
+The source-first desired-empty direct-crypto oracle and its four exact source
+anchors were authored before the first scan and remain distinct from the
+mode-specific observed checkpoint.
+The first one-time acquisition attempt was denied by the sandbox network
+profile; after turn-scoped network permission, the same fixed acquisition
+completed. Ordinary tests remain network-free and do not refresh the source.
+The first staged `git diff --check` treated each upstream
+`docs/changes.rst` seven-equals heading as a conflict marker. Two exact
+fixture paths have diff rendering disabled via `.gitattributes`; their bytes,
+per-file hashes and complete-tree tests are unchanged, and the final staged
+diff check passes.
+
+Native 2.1.5: zero findings/GRAY, 29/55 scanned, five skipped/five ignored,
+21 unsupported, zero collection errors. Native 3.0.4: zero findings/GRAY,
+24/47 scanned, seven skipped/six ignored, 16 unsupported, one analyzed
+`pyproject.toml` manifest and zero collection errors. Non-cgo 2.1.5 and
+3.0.4 also have zero findings/GRAY, but scan only 28/55 and 22/47, with
+one and two failed Python f-string files respectively. The later `uv.lock`
+is unsupported. These are observed coverage gaps, not approved true negatives
+or a false-positive rate. The versions are one correlated library family,
+not representative enterprise applications or positive recall evidence.
+
+Passed locally: `make test-scanner-markupsafe-holdout` in native/non-cgo
+modes plus three acquisition-safety tests; twice-repeatable real-engine scans
+with exact file/line/rule/mode checkpoint; `make scanner-markupsafe-holdout-report`
+creating unique ignored JSON/HTML and version-labelled summaries. The broader
+`make test-scanner-quality` in native/non-cgo modes, affected-package race/vet,
+`make test-governance`, `make test-platform-builds` (Windows AMD64/ARM64
+compile-only), `make build` and `git diff --check` passed. Frontend/browser, PostgreSQL,
+Docker, live cloud/provider and native Windows runtime tests are omitted
+locally because no such production boundary changed;
+required remote CI remains separate. No non-author reviewer has approved the
+oracle, fallback failures or an acceptance threshold. Full B2G6C remains open.
+
 ## PQC-052B2G6B Python inert-string source closure — 2026-10-05
 
 Change class: bounded Python parser/evidence-safety repair in native Tree-sitter

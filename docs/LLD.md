@@ -741,6 +741,21 @@ selected locations. It contains no source body, scanner observation, answer
 key or reviewer approval. No production schema, rules, collector or policy
 contract changes; independent reviewer custody remains outside the repository.
 
+ADR 0256 / B2G6C1 adds a fixed test-only public acquisition tool and
+`testdata/public_holdouts/markupsafe/` catalog with exact 2.1.5/3.0.4 commits,
+all 55/47 tracked files, original license/mode, per-file SHA-256 and a
+sorted-path/NUL/body/NUL digest. Acquisition admits both versions in memory
+before publication, denies redirects/submodules/symlinks/private markers,
+caps each file at 512 KiB and both snapshots at 2 MiB, and never runs in
+ordinary tests. `public_holdout_markupsafe_test.go` rechecks regular paths,
+text, marker-first reads, modes, hashes, source-first anchors and the separate
+desired-empty direct-API oracle before the default engine runs twice per
+version. A separately authored observed JSON pins native/non-cgo findings,
+coverage, errors and GRAY status; optional unique JSON/HTML reports stay
+ignored. Neither a zero-finding result nor an ignored/unsupported/failed file
+can approve a language cell. No production rule, policy, report, database,
+dependency or tenant contract changes.
+
 ADR 0240 / B2G4 reuses bounded `inspectPublicSnapshot` on all 16 unchanged Otp.NET text files and strict `dotnet_otp_desired.json`. `public_repository_dotnet_test.go` verifies exact bytes/BOM identity, MIT/per-file/CC BY-SA attribution, source-only absent signing reference, nine API anchors, two wrapper links, byte-length choices and negative contexts before scoring observed output separately. Both modes retain three HMAC constructor locations/digests, zero sample extras, six unrepresented APIs, incorrect HIGH operation, no key/tag/strength, exact 16/12/3/1 coverage, one source CBOM and repeatable JSON/HTML. It restores/builds/runs no target and changes no detector, rule, policy or schema; matrix-only metadata advances to 1.14.0. C8A semantics, C8B inventory and independent evidence remain open.
 
 ADR 0239 / C7B adds `java_configuration.go`: bounded ASCII tokens with opaque non-allowlisted strings/text blocks, matched delimiters and scope ancestry; typed immutable constants and uniquely declared pure private static zero/one-argument wrappers; four-step expression resolution; and one uniquely typed same-method unconditional init before generation. Mutation, aliases/escape, shadows, ill-typed/ambiguous/conditional/compound forms close inference. A strict CryptoDB helper projects only closed configured selector/request metadata, with duplicate/unknown-field denial. Factory labels/use and UNKNOWN/LOW operation survive pruning; classical requests yield no estimated strength and org minimum-key checks remain UNKNOWN. HTML explicitly labels configuration. Exact fixture/oracle, table-driven negative, downstream/report/browser/fuzz tests cover both modes; schema/database contracts are unchanged. ADR 0239 records bounds and C7C gaps.

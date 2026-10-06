@@ -2,6 +2,21 @@
 
 Slice: **PQC-052B2G5** · [ADR 0241](adr/0241-broad-public-scanner-campaign.md)
 
+**PQC-052B2G6C1 follow-up:** two complete, licensed public MarkupSafe trees
+at exact 2.1.5 and 3.0.4 commits are frozen as a fresh negative, version/build
+form holdout outside the eight-project discovery set. All tracked text,
+including Python/C source, setup/pyproject metadata, licenses and the later
+lockfile, is retained without target execution or dependency installation.
+An author-drafted zero-direct-crypto oracle was recorded before scan and is
+separate from mode-specific observations. Both modes report zero findings and
+GRAY, but native scope has 21/16 unsupported files and non-cgo additionally
+fails one/two ordinary Python f-string files. These are correlated versions
+of one library, not independent application samples or an accuracy rate.
+The catalog is source-first and blind to findings; non-author adjudication,
+fresh positive application holdouts and customer-representative evidence
+remain open. See [quality record](SCANNER_QUALITY.md), [provenance](../testdata/public_holdouts/markupsafe/PROVENANCE.md)
+and [ADR 0256](adr/0256-versioned-public-no-crypto-holdout.md).
+
 **PQC-052B2G6B follow-up:** native Python v4 and lexical v2 mask inert
 quoted text before matching. The B2G6A Python no-crypto application now has
 zero findings/GRAY in both modes; its desired zero is unchanged. Actual RSA

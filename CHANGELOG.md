@@ -1,5 +1,16 @@
 # Changelog
 
+- PQC-052B2G6C1 / ADR 0256: pin complete, licensed MarkupSafe 2.1.5 and
+  3.0.4 tracked text trees as a fresh untuned, version/build-varied public
+  negative holdout. A fixed bounded one-time acquisition path preserves
+  exact commits, modes, licenses and test-only source digests. Keep the
+  author-drafted zero-direct-crypto oracle separate from native/non-cgo
+  observed checkpoints and unique ignored JSON/HTML reports. Both modes
+  report zero findings/GRAY; unsupported scope and one/two non-cgo Python
+  f-string failures remain explicit. No detector tuning, independent review,
+  positive recall, enterprise-application or threshold claim. Runtime rules,
+  policy, schema, database, dependencies and authority unchanged.
+
 - PQC-052B2G6B / ADR 0255: mask inert quoted Python source in native
   Tree-sitter and non-cgo lexical analyzers before rule matching. The
   no-crypto application that previously reported a false RSA/RED now reports

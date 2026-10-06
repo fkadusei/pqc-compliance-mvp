@@ -1,5 +1,31 @@
 # Scanner quality measurements
 
+## B2G6C1 version-varied whole-tree holdout checkpoint
+
+Two fresh public MarkupSafe trees are pinned at exact 2.1.5 and 3.0.4 commits,
+including all 55/47 tracked text files, license notices, Python source and C
+extension source. They differ in packaging: the earlier release uses
+setup/configuration and requirements files; the later release uses
+`pyproject.toml` and `uv.lock`. The [blind catalog](../testdata/public_holdouts/markupsafe/catalog.json)
+contains only source identities, file modes and test-only hashes. A separate
+[author-drafted desired oracle](../internal/scanquality/testdata/markupsafe_holdout_desired.json)
+expected no direct cryptographic primitive use before the first scan;
+[observations](../internal/scanquality/testdata/markupsafe_holdout_observed.json)
+were recorded afterward, not substituted for that oracle.
+
+Both native and non-cgo modes emit zero findings and GRAY status for both
+versions. Native scans have zero collection errors, but scan only 29/55 and
+24/47 files, with 21/16 unsupported. Non-cgo scans inspect 28/55 and 22/47;
+one/two ordinary Python files fail closed because call-shaped f-string
+interpolation exceeds the lexical adapter's bounded scope. The later
+`pyproject.toml` is analyzed as one manifest, while `uv.lock` is unsupported;
+neither establishes installed or runtime use. No version proves which Python
+or C implementation actually executes. These correlated, negative-only
+library versions are not representative enterprise applications, a positive
+recall test, independent true-negative adjudication, or an acceptance rate.
+No detector was tuned from this holdout. [ADR 0256](adr/0256-versioned-public-no-crypto-holdout.md)
+and the [review packet](SCANNER_ORACLE_REVIEW_PACKET.md) retain the next gate.
+
 ## B2G6B Python inert-string repair
 
 The B2G6A no-crypto Python application now has **zero findings and GRAY
