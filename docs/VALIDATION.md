@@ -23,7 +23,13 @@ accepts depth 64 and rejects depth 65. The reviewer's frozen Q7 phrase combined 
 with “withheld=488”; these cannot both hold under the approved conservation
 formula, so the test uses 1,000 eligible and the reviewer record is untouched.
 The ADR now states the canonical lower-hex ID, ordering, UTC and count rules.
-Reviewer confirmation that this follow-up satisfies C1–C3 remains pending.
+The reviewer separately confirmed C1–C3 on exact PR #234 commit
+`8f580f7ad42531ad0ae52940aa9c9d7302adaaef` in a frozen local addendum
+with SHA-256
+`f29061407d024508c47d4f538003f1f811303bfd58a7578679bc009245cad777`.
+The addendum resolves the frozen Q7 arithmetic slip, requests no PR correction
+and leaves C4–C12 open. It is a static line-level review, not independently
+executed tests or remote-CI approval; the original decision is unchanged.
 
 Passed: affected sourcecontext/report/execution/engine/policy race tests;
 non-cgo sourcecontext/report/execution tests; `make test-scanner-quality` in
@@ -37,9 +43,9 @@ audit found zero vulnerabilities. Dependency triage remains separate.
 
 PostgreSQL, live-provider, Kubernetes and cloud gates were not selected:
 this slice enables no such producer, persistence, deployment or authority.
-Browser rendering is unchanged. The parent documentation PR #233 remains
-blocked by GitHub Actions account billing before any job step; its failed
-checks are not passes. This local closure does not satisfy the reviewer's
+Browser rendering is unchanged. Both stacked PRs #233/#234 remain blocked by
+GitHub Actions account billing before any job step; their failed checks are
+not passes. This local closure does not satisfy the reviewer's
 C4–C12 signed-rollout gates, independently verify build/purpose, change
 findings or posture, or qualify production use.
 
