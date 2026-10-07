@@ -1,5 +1,16 @@
 # Changelog
 
+- PQC-052B2G6C2 / ADR 0259: admit the exact licensed restic v0.19.0
+  544-file public source selection as offline test-only data. A fixed
+  marker-first local admission tool, per-file/snapshot catalog, selected
+  reviewed source anchors, separate observed checkpoint and two-pass
+  native/non-cgo real-engine/JSON/HTML gate make the current 36 findings,
+  544/540/4/3 coverage and known misses repeatable without target execution
+  or network access. The original restricted reviewer records and reports
+  remain outside Git. Workflow physical-line citations await a separate
+  reviewer correction; no detector, rule, policy, report schema or tenant
+  authority changes, and no Go-wide or production claim follows.
+
 - PQC-052B2G6C2 scope addendum: independent review of the three additionally
   scanned restic CI workflows finds no direct in-tree crypto, one delegated
   SLSA provenance-signing flow and exact 544/540/4/3 file-counter agreement.

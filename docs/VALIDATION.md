@@ -1,5 +1,53 @@
 # Validation Record
 
+## PQC-052B2G6C2 offline restic source regression — 2026-10-06
+
+Change class: test-only public source admission, offline fixture catalog,
+selected reviewer-backed source anchors, distinct observed checkpoint,
+admission tests, Make gate and documentation. The production scanner,
+CryptoDB, deterministic policy, report schema, dependencies, tenant/network
+authority and deployment profiles do not change. ADR 0259 fixes the bounded
+selection and admission behavior; the original independent worksheets,
+decisions, author anchors and local scan reports remain ignored outside Git.
+
+A clean sparse checkout at restic commit
+`12875cc48ed34111f71fe94a24a47ad11660f3a4` supplied 544 regular text
+files: 536 Go, four root, three workflow YAML and one nested README. The
+one-time offline tool compared every selected path/mode/body with the pinned
+Git tree, rejected unsafe source types and standard private-key PEM markers,
+and retained the exact BSD-2-Clause license. The admitted bytes total
+2,425,527; the test-only sorted snapshot SHA-256 is
+`9ef7da09962abf6a0753406df3a2d4018d5bbbda6daedf4db654f47f38d7d298`.
+No target build, test, installation, backend connection, binary/archive
+fixture or private-key body was admitted. Marker screening is not a general
+secret-free proof. Normal tests have no network acquisition step.
+
+Passed locally: three offline admission negative tests; `make
+test-scanner-quality` including native and `CGO_ENABLED=0` real-engine runs;
+two repeat scans per mode with exact 36 observed tuples, 544/540/4/3 file
+counts, 18 CBOM components, PQC GRAY/classical RED and zero collection
+failures; disposable JSON/HTML generation and private-material markers;
+focused `go test -race` for the restic fixture; affected-package `go vet`;
+`make build`; `make test-governance`; and `git diff --check`. The first
+admission attempt used `git ls-tree -l`, which tried to fetch excluded
+promisor blobs; the tool was corrected to use offline tree metadata plus
+bounded on-disk size and Git blob-identity checks before the successful
+admission. The first staged `git diff --check` identified existing upstream
+whitespace and a conflict-marker-looking test string in three exact source
+files. A fixture-local `-diff` attribute now covers only those files; their
+reviewed bytes remain unchanged and are verified by the catalog/test gate.
+The final staged `git diff --check` passes. No skipped or environment-blocked
+gate is counted as passed.
+
+The source oracle is selected anchors, not the complete restricted worksheet;
+the separate observed checkpoint freezes known detections and misses rather
+than asserting acceptable accuracy. The independent workflow addendum's
+physical-line counts/citations do not match the pinned bytes, so tests pin
+its file-level verdict only; a separate reviewer correction is requested.
+Frontend/browser, database, Docker, cloud and live-provider gates are omitted
+because no such contract changed. Production qualification, complete upstream
+scope and Go-wide thresholds remain open.
+
 ## PQC-052B2G6C2 provisional restic application selection — 2026-10-06
 
 Change class: documentation and governance-test priority correction, with ignored local

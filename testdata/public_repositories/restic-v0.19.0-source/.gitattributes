@@ -1,0 +1,6 @@
+# Keep exact upstream bytes in these three test fixtures. Their existing
+# trailing spaces / conflict-marker-like text must not be rewritten to satisfy
+# git diff --check; catalog and offline tests verify their contents instead.
+repo/.github/workflows/docker.yml -diff
+repo/cmd/restic/cmd_repair_snapshots.go -diff
+repo/cmd/restic/cmd_stats.go -diff

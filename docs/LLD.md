@@ -792,6 +792,25 @@ ignored. Neither a zero-finding result nor an ignored/unsupported/failed file
 can approve a language cell. No production rule, policy, report, database,
 dependency or tenant contract changes.
 
+ADR 0259 / B2G6C2 adds a fixed offline restic admission script and
+`testdata/public_repositories/restic-v0.19.0-source/` with exactly 544 selected
+regular UTF-8 files at one commit, original license, sorted per-file
+path/mode/size/SHA-256 catalog and path/NUL/body/NUL snapshot digest. The
+script accepts only a clean pinned local checkout, checks the exact 536 Go
+plus eight named non-Go paths against Git tree object identities, rejects
+symlinks/collisions/NUL/private PEM markers and enforces 512-KiB file and
+8-MiB total budgets before atomic publication. Git SHA-1 is only a test-data
+Git object comparison, not product crypto or upstream signature verification.
+The offline `public_repository_restic_test.go` rechecks the catalog/license,
+reviewed selected-site anchors and negative controls, then repeats the real
+engine in both native/non-cgo builds against a separate 36-finding observed
+checkpoint. JSON/HTML go only to temporary test directories; reviewer files
+and the original local reports stay outside Git, while generated report
+evidence remains bounded and marker-checked. Known direct
+operation misses and source-role ambiguity stay explicit, not corrected by
+fixture admission. No production report, rule, policy, schema or authority
+contract changes.
+
 Stage 2 review leaves the original pre-scan JSON unchanged and hash-pins it to
 the independent decision's read-time digest. A separate strict test-only
 corrected whole-tree oracle names the exact 2.1.5

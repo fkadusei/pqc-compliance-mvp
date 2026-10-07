@@ -1,6 +1,19 @@
 # Roadmap
 
-**Latest validation decision: PQC-052B2G6C2.** Independent source-first
+**Latest: PQC-052B2G6C2 / ADR 0259.** The exact 544-file licensed restic
+v0.19.0 source selection is now a network-free test fixture with per-file
+identity, marker-first admission and separate selected-source versus observed
+checkpoints. Native and non-cgo real-engine tests repeat the reviewed 36
+current findings, 544/540/4/3 coverage, PQC GRAY and classical RED without
+running restic or touching its backup fixtures. The test preserves, rather
+than fixes, the scrypt/Poly1305/SHA-256/OpenPGP gaps and test-only MD5
+action-count question. The reviewer addendum's workflow physical-line
+citations still need a separate correction; no workflow line-level oracle
+is published. Next design source-role/purpose and path-level coverage truth,
+then take the missing operations in bounded slices. No Go-wide or production
+qualification follows. [ADR 0259](docs/adr/0259-restic-application-source-regression.md).
+
+**Previous validation decision: PQC-052B2G6C2.** Independent source-first
 review of restic v0.19.0 confirms all 36 reported Go call locations in each
 mode, while scrypt, Poly1305, eight SHA-256 sites and OpenPGP verification
 are unrepresented. Three of seven MD5-driven classical RED calls are in tests;

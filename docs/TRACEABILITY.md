@@ -1,5 +1,17 @@
 # Architecture and delivery traceability
 
+PQC-052B2G6C2 / ADR 0259 → one-time offline
+`scripts/admit-scanner-restic-source.py`, 544-file licensed public source and
+strict per-file/snapshot catalog, separate selected-site desired anchors and
+observed native/non-cgo checkpoint, `public_repository_restic_test.go` and
+Make scanner-quality target → exact pinned Git commit/path/mode/body/UTF-8/
+private-marker admission, 536-Go/544-file scope, two repeat scans per mode,
+36 current tuples, 544/540/4/3 coverage, JSON/HTML canaries and unchanged
+PQC GRAY/classical RED. Frozen reviewer decisions and reports stay outside
+Git. Workflow file-level verdict is included, but the addendum's physical
+line citations require separate correction and are not pinned. No runtime
+detector/policy/schema/tenant change or Go-wide quality threshold follows.
+
 PQC-052B2G6C2 Stage 2 source review → exact restic v0.19.0 commit,
 author pre-scan anchors, independent frozen Stage 1/2 decisions and native/
 non-cgo JSON/HTML retained outside Git → 36/36 reported Go locations

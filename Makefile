@@ -26,6 +26,7 @@ scanner-negative-wave-report:
 	env GOCACHE=$(CURDIR)/.cache/go-build CGO_ENABLED=0 PQCSCAN_NEGATIVE_WAVE_OUTPUT=$(CURDIR)/pqcscan-output/scanner-negative-wave go test -count=1 ./internal/scanquality -run '^TestRepositoryShapedGroundTruth$$' -v
 test-scanner-quality:
 	python3 -m unittest discover -s scripts -p test_acquire_scanner_markupsafe_holdout.py
+	python3 -m unittest discover -s scripts -p test_admit_scanner_restic_source.py
 	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 ./internal/scanquality ./cmd/pqcscan-quality
 	env GOCACHE=$(CURDIR)/.cache/go-build CGO_ENABLED=0 go test -count=1 ./internal/scanquality ./cmd/pqcscan-quality
 scanner-quality-report:
