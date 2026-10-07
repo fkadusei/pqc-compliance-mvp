@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 
 	"github.com/example/pqcscan/internal/model"
@@ -64,6 +65,19 @@ func TestSourceContextReport17IsReceiverFirstAndNonAuthoritative(t *testing.T) {
 	if bytes.Equal(duplicate, body) || ValidateJSON(duplicate) == nil {
 		t.Fatal("report 1.7 admitted a duplicate context key")
 	}
+	for _, tc := range []struct{ name, old, duplicate string }{
+		{"entry ID", `"finding_id":"0000000000000001"`, `"finding_id":"0000000000000001","finding_id":"0000000000000001"`},
+		{"entry role", `"source_role":"GO_TEST_SOURCE"`, `"source_role":"GO_TEST_SOURCE","source_role":"GO_TEST_SOURCE"`},
+		{"entry basis", `"basis":"GO_AST_TEST_FILE_SUFFIX"`, `"basis":"GO_AST_TEST_FILE_SUFFIX","basis":"GO_AST_TEST_FILE_SUFFIX"`},
+		{"nested location", `"file":"internal/hash_test.go"`, `"file":"internal/hash_test.go","file":"internal/hash_test.go"`},
+	} {
+		t.Run("duplicate "+tc.name, func(t *testing.T) {
+			changed := bytes.Replace(body, []byte(tc.old), []byte(tc.duplicate), 1)
+			if bytes.Equal(changed, body) || ValidateJSON(changed) == nil {
+				t.Fatal("report 1.7 admitted a duplicate nested key")
+			}
+		})
+	}
 	privatePath := bytes.Replace(body, []byte(`"source_role":"GO_TEST_SOURCE"`),
 		[]byte(`"file":"PRIVATE KEY CANARY","source_role":"GO_TEST_SOURCE"`), 1)
 	if bytes.Equal(privatePath, body) || ValidateJSON(privatePath) == nil {
@@ -92,6 +106,39 @@ func TestSourceContextReport17IsReceiverFirstAndNonAuthoritative(t *testing.T) {
 		mutate(&changed)
 		if err := ValidateJSON(contextJSON(t, changed)); err == nil {
 			t.Fatal("forged report 1.7 source/build/purpose evidence was accepted")
+		}
+	}
+}
+
+func TestSourceContextCountsSuppressedEvidenceButNotActiveSummary(t *testing.T) {
+	r := sourceContextReportFixture(t)
+	active := *r.SourceContext
+	if r.Summary[r.Findings[0].Status] != 1 {
+		t.Fatal("fixture needs one active finding")
+	}
+	r.Findings[0].Suppressed = true
+	r.Summary[r.Findings[0].Status] = 0
+	r.Status = policy.Evaluate(r.Findings, r.Coverage, 0)
+	overall := policy.Overall(r.Findings, r.Coverage, 0)
+	r.Assessment = &overall
+	context, err := sourcecontext.BuildCandidate(r)
+	if err != nil || !reflect.DeepEqual(active, context) || context.FindingCount != 1 ||
+		context.GoTestSourceCount != 1 || r.Summary[r.Findings[0].Status] != 0 {
+		t.Fatal("suppression changed source evidence or left an active summary count")
+	}
+	r.SourceContext = &context
+	if err := ValidateJSON(contextJSON(t, r)); err != nil {
+		t.Fatalf("valid suppressed report 1.7 was rejected: %v", err)
+	}
+}
+
+func TestReport17StrictJSONDepthBoundary(t *testing.T) {
+	for _, depth := range []int{64, 65} {
+		body := append(bytes.Repeat([]byte{'['}, depth), []byte("null")...)
+		body = append(body, bytes.Repeat([]byte{']'}, depth)...)
+		err := strictUniqueJSON(body, 16<<20, 64, 200000)
+		if depth == 64 && err != nil || depth == 65 && err == nil {
+			t.Fatalf("depth %d: unexpected strict JSON result: %v", depth, err)
 		}
 	}
 }

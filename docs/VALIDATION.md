@@ -1,5 +1,48 @@
 # Validation Record
 
+## PQC-052B2G6C3 independent-review C1–C3 implementation — 2026-10-07
+
+Change class: receive-first report-contract clarification and adversarial
+tests, not a new schema, producer, hosted ingress, policy authority, database
+migration, deployment profile or cryptographic operation. A non-author
+reviewer froze **APPROVE WITH CONDITIONS** against exact source commit
+`402a5db96473a6fb51d80a78b8dd2f8faaa6a77d`; the local restricted
+decision has SHA-256
+`a67f66e9f05d51695e3fbbf690d16ae9547a430ecb3d6f0ac864ce030b1370df`
+and remains outside Git. Its C1–C3 require deliberate suppressed-finding
+counting, nested duplicate-key tests, and canonical/boundary clarification.
+
+Built tests now assert that suppressed findings remain in source-context
+inventory and eligible entries while active summary/posture continue to use
+the existing suppression rules. Duplicate keys inside `entries` and the
+nested finding location are rejected. A 10,000-finding candidate with 1,000
+eligible test-file IDs emits the first 512, withholds 488 and leaves 9,488
+unresolved; 10,001 findings fail. Non-UTC timestamps and uppercase IDs fail,
+and zero eligible entries retain the canonical empty array. The strict parser
+accepts depth 64 and rejects depth 65. The reviewer's frozen Q7 phrase combined “512 eligible”
+with “withheld=488”; these cannot both hold under the approved conservation
+formula, so the test uses 1,000 eligible and the reviewer record is untouched.
+The ADR now states the canonical lower-hex ID, ordering, UTC and count rules.
+Reviewer confirmation that this follow-up satisfies C1–C3 remains pending.
+
+Passed: affected sourcecontext/report/execution/engine/policy race tests;
+non-cgo sourcecontext/report/execution tests; `make test-scanner-quality` in
+native and non-cgo modes; affected-package and full `go vet`; `make build`;
+`make test-local`; `make test-platform-builds` (Windows AMD64/ARM64 compilation,
+not Windows execution); `go mod tidy -diff`; `make test-governance`; and
+`git diff --check`. A focused five-second report-1.7 fuzz run completed
+1,211 executions without an invariant failure. The full local run's `npm ci`
+still reports three high development-tree advisories; its production-only
+audit found zero vulnerabilities. Dependency triage remains separate.
+
+PostgreSQL, live-provider, Kubernetes and cloud gates were not selected:
+this slice enables no such producer, persistence, deployment or authority.
+Browser rendering is unchanged. The parent documentation PR #233 remains
+blocked by GitHub Actions account billing before any job step; its failed
+checks are not passes. This local closure does not satisfy the reviewer's
+C4–C12 signed-rollout gates, independently verify build/purpose, change
+findings or posture, or qualify production use.
+
 ## Report-1.7 fifteen-target main-branch fuzz campaign — 2026-10-07
 
 Manually dispatched [CI run 37677458047](https://github.com/fkadusei/pqc-compliance-mvp/actions/runs/37677458047)

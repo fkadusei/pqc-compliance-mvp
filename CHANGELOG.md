@@ -1,5 +1,11 @@
 # Changelog
 
+- PQC-052B2G6C3 independent review follow-up: explicitly retain suppressed
+  findings in report-1.7 source-context counts, add nested duplicate-key and
+  maximum-count/depth tests, and document canonical form. The non-author
+  receive-first decision is APPROVE WITH CONDITIONS; remaining C4–C12 still
+  block any signed producer, hosted admission or production-action discount.
+
 - The first merged-main report-1.7 manual CI campaign, run `37677458047`,
   passed all fifteen fuzz targets plus the broad test, browser and three native
   Python parser jobs. Record the bounded result without enabling a producer,

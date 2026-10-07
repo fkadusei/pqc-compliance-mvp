@@ -23,6 +23,9 @@ func BuildCandidate(r model.Report) (model.FindingSourceContext, error) {
 	}
 	eligible := make([]string, 0)
 	seen := make(map[string]bool, len(r.Findings))
+	// Suppressed findings remain report evidence. Their source context is
+	// counted and classified exactly like active findings; suppression affects
+	// policy action/summary separately and cannot erase this inventory.
 	for _, finding := range r.Findings {
 		if !model.ValidLocalFindingID(finding.ID) || seen[finding.ID] {
 			return model.FindingSourceContext{}, errFindingSourceContext

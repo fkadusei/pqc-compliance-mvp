@@ -6,8 +6,11 @@ to exact Go test-file source evidence, while build selection and purpose
 remain unverified. Existing report versions reject the field; current
 workers and hosted result envelopes still cannot issue or accept 1.7.
 The pinned restic scan remains 36 findings, 18 proposed test-file IDs,
-classical RED seven and PQC GRAY. Next require independent review before
-governed job/signature acceptance or production-action logic. Reviewed
+classical RED seven and PQC GRAY. A non-author review now conditionally
+approves the receive-first boundary; C1–C3 canonical/suppression/negative
+tests are implemented locally pending reviewer confirmation, while C4–C12
+still gate governed job/signature
+acceptance and any later production-action logic. Reviewed
 scrypt, Poly1305, SHA-256 and OpenPGP gaps follow. A later manual merged-main
 [CI run 37677458047](https://github.com/fkadusei/pqc-compliance-mvp/actions/runs/37677458047)
 passed all fifteen fuzz targets, including report 1.7, and the full workflow;
