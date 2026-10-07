@@ -10,8 +10,10 @@ parser and the existing private-key exclusion target, without a failure in
 their bounded windows. This is parser robustness evidence only: it does not
 improve restic detection recall, prove source roles from a deployed build,
 reduce the seven classical-RED calls or establish an ecosystem accuracy rate.
-The weekly GitHub fuzz job needs a fresh complete run after its timeout fix;
-earlier cancelled runs are not counted as passing.
+Manual main-branch CI run `37633768760` passed all fourteen fuzz targets and
+the full workflow after the timeout fix; earlier cancelled runs are not
+counted as passing. One bounded campaign does not prove exhaustive parser
+or scanner quality.
 
 ## C2 local Go test-source role preview
 

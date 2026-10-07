@@ -1,14 +1,15 @@
 # Architecture and delivery traceability
 
-ADR 0262 → scheduled/manual-only `CI/fuzz` twenty-minute cap, local `make
-fuzz` and CI `FuzzLocalSourceRolesJSON`, bounded duplicate-aware
+ADR 0262 → scheduled/manual-only `CI/fuzz` twenty-minute cap, local
+`make fuzz` and CI `FuzzLocalSourceRolesJSON`, bounded duplicate-aware
 `ValidateLocalSourceRolesJSON`, maximum-entry/oversize/adversarial tests and
-`TestCIFuzzBudgetKeepsSetupHeadroom` →
-local source-role companion fails ambiguous or resource-heavy input closed.
-The 2026-10-05 scheduled run is a cancelled baseline, not a pass; a fresh
-merged-main manual run is the remote completion gate. Signed report,
-detector, posture, persistence, tenant authority and PR required checks are
-unchanged; bounded fuzz is not exhaustive correctness proof.
+`TestCIFuzzBudgetKeepsSetupHeadroom` → local source-role companion fails
+ambiguous or resource-heavy input closed.
+The 2026-10-05 scheduled run is a cancelled baseline, not a pass; exact
+merged-main manual run `37633768760` passed all fourteen fuzz targets and
+the full workflow. Signed report, detector, posture, persistence, tenant
+authority and PR required checks are unchanged; bounded fuzz is not
+exhaustive correctness proof.
 
 PQC-052B2G6C2 / ADR 0261 → explicit local CLI `--source-roles`,
 post-scan `sourcecontext` exact Go AST/test-suffix classification, strict
