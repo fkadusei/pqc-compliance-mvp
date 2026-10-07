@@ -34,6 +34,21 @@ findings. All other findings and eligible entries beyond the cap remain
 unresolved. Duplicate/invalid finding IDs, forged roles, changed counts,
 order, basis, build/purpose assertions and wrong asset types fail closed.
 
+Canonical form is deliberately independent of suppression: `finding_count`
+counts every report finding, including suppressed findings; a suppressed
+eligible Go test-file finding remains eligible for an entry. Suppression
+continues to affect only the existing governed policy assessment and active
+summary, never this source inventory. Finding IDs are unique lowercase
+16-digit hexadecimal strings. Eligible IDs are sorted in ascending bytewise
+lexicographic order; the first 512 are emitted as entries (an empty result is
+the JSON array `[]`). `go_test_source_count` equals emitted entries;
+`withheld` equals eligible IDs beyond 512; `unresolved_count` equals
+`finding_count - go_test_source_count` and therefore includes withheld and
+all ineligible findings. The report timestamp must be UTC, the asset must be
+a repository, and the tool version must be nonempty. The 10,000-finding,
+16-MiB and JSON token/depth limits are independent ceilings, not a promise
+that every 10,000-finding serialization fits each budget.
+
 The report-1.7 standalone validator additionally rejects duplicate JSON
 keys, invalid UTF-8, multiple JSON values, excessive nesting/tokens and
 bodies over 16 MiB. The shared local source-role parser uses the same
@@ -63,3 +78,26 @@ and receiver downgrade/refusal, exact retry, tenant/asset/commit isolation,
 storage/dashboard disclosure, rollback and migration. Only then can a
 separate deterministic production-action proposal be considered. The local
 coverage-path companion and hosted path-disclosure contract remain separate.
+
+## Independent review disposition
+
+A non-author reviewer froze an **APPROVE WITH CONDITIONS** decision on
+2026-10-07 against commit `402a5db96473a6fb51d80a78b8dd2f8faaa6a77d`.
+The reviewer confirmed that source context cannot change findings, RED
+counts, production-action decisions or GREEN creation, and that all current
+hosted ingress paths reject report 1.7. This follow-up addresses the three
+receive-first conditions: deliberate suppressed-finding counting, nested
+duplicate-key rejection tests, and maximum-count/depth tests plus the
+canonical form above. The frozen decision remains outside Git; its SHA-256 is
+`a67f66e9f05d51695e3fbbf690d16ae9547a430ecb3d6f0ac864ce030b1370df`.
+No answer key, schema shape, report version, producer or hosted capability is
+changed by this clarification.
+
+The reviewer's remaining C4–C12 conditions are gates before any signed
+producer or hosted admission: numbered job/lease capability, independently
+reviewed role/build/purpose semantics, hybrid signature and complete evidence
+digest, separate suppression authority review, operator-gated compatibility,
+downgrade/replay/tenant/asset/commit/storage/rollback tests, native/non-cgo
+label parity, resource/fuzz upkeep, and a separate deterministic
+production-action contract. A reviewer approval with conditions is not a
+production qualification or permission to activate report 1.7.

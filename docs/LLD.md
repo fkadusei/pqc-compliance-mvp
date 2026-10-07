@@ -969,6 +969,15 @@ one duplicate-free UTF-8 JSON value within 16 MiB, depth 64 and 200,000
 tokens. The old local sidecar keeps its 256-KiB/depth-eight budget. Report
 1.7's parser has a separate bounded fuzz target; the CI budget guard now
 requires all fifteen targets and at least five minutes of setup headroom.
+All report findings, including suppressed ones, enter `finding_count`; an
+eligible suppressed finding remains eligible, while existing active summary
+and posture logic exclude it separately. Canonical IDs are unique lowercase
+16-hex, first-512 bytewise lexicographic. `unresolved_count` equals
+`finding_count` minus `go_test_source_count`, including withheld entries.
+Empty entries serialize as
+`[]`, and the generated timestamp must be UTC. Exact 10,000/10,001-finding,
+512/488-entry and 64/65-depth boundary tests pin those ceilings without
+assuming every maximum-size report fits the separate JSON token/byte budgets.
 Report 1.7 has no producer, job/lease capability or hosted result acceptance;
 `execution.ValidateResult` explicitly denies it even if standalone report
 validation succeeds. A later guarded rollout must bind it into hybrid
