@@ -1,5 +1,16 @@
 # Changelog
 
+- PQC-052B2G6C2 independent application review reconciliation: retain the
+  frozen restic v0.19.0 Stage 1/2 decisions outside Git. Both parser modes'
+  36 Go findings are real source sites, but scrypt, Poly1305, selected
+  SHA-256 and OpenPGP operations are absent; three test-only MD5 calls are
+  mixed into the seven-item classical action count. Correct the prior
+  acquisition-scope error: 536 Go plus four root files is 540, while three
+  CI YAMLs and a nested README made the actual checkout 544 files. The
+  reviewer excluded CI, so a separate workflow addendum is required before
+  full scanned-input scoring. Record source-role, coverage-identity and
+  matrix decisions as follow-ups without changing detector, policy or schema.
+
 - PQC-052B2G6C2 validation priority: run a source-only native/non-cgo
   preliminary scan of a pinned 536-Go-file restic v0.19.0 application
   selection before further detector tuning. Preserve the author pre-scan

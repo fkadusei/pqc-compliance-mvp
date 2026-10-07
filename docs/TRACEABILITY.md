@@ -1,5 +1,16 @@
 # Architecture and delivery traceability
 
+PQC-052B2G6C2 Stage 2 source review → exact restic v0.19.0 commit,
+author pre-scan anchors, independent frozen Stage 1/2 decisions and native/
+non-cgo JSON/HTML retained outside Git → 36/36 reported Go locations
+source-verified in both modes, missing scrypt/Poly1305/SHA-256/OpenPGP
+evidence, test-only MD5 action-count disagreement and explicit TLS matrix
+question. Post-review checkout/code reconstruction corrects 536 Go + four
+root files to 540 intended, 544 actual with three scanned workflows and one
+ignored nested README; independent workflow addendum remains open. No
+runtime/schema/policy change, complete scanned-input oracle, Go-wide rate or
+production qualification is claimed.
+
 PQC-052C9G / ADR 0258 → `detector/go_ctr.go` exact `crypto/cipher.NewCTR`
 admission and immediate same-block local `XORKeyStream` linkage, opaque
 role/fact with unknown block/IV/direction, closed CryptoDB 1.23.0 parser,

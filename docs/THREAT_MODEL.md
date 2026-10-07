@@ -201,6 +201,20 @@ reviewability without publishing raw parser errors or target-controlled
 absolute paths. This local review remains specific to two correlated public
 versions and cannot authorize a language-wide or enterprise accuracy claim.
 
+The restic B2G6C2 review exposes another accuracy-laundering path: a sparse
+checkout pattern can admit extra files beyond the stated review scope, while
+aggregate coverage counters do not name them. The intended 536 Go plus four
+root files were miscounted as 541; the actual checkout had 544 files, including
+three scanned CI workflows and one ignored nested README. The independent
+review verified all 36 Go finding locations, but excluded CI and therefore
+cannot approve a complete site denominator for the actual scanner input.
+Preserve the frozen decisions, obtain a separate workflow addendum and require
+root-relative skipped/ignored identities before coverage acceptance. Separately,
+real test-only MD5 calls can inflate production action counts without being
+false detections; do not suppress them by target-controlled filename alone.
+Source role, purpose and posture require versioned deterministic evidence and
+adversarial tests. No application-security verdict or Go-wide rate follows.
+
 Npm dashboard evidence confusion and laundering (ADR 0230): an imported or historical record could be mislabelled as an accepted native root-pair comparison; a database row could carry a substituted schema, mismatched counts, unsafe package text or full lockfile metadata; and an UNKNOWN signed claim could be paired with false GREEN. The latest-detail read stays inside authenticated tenant RLS and checks exact source/job/result/report provenance, full report semantics and a narrow output allowlist. The browser repeats strict source/state, bounds, ordering, count and reason checks and renders target strings only as inert text. Historical native/import states are explicit. Receiver-side marker conservation closes the UNKNOWN/GREEN gap before acceptance. The trusted signer and privileged database administrator remain capable of presenting internally consistent false target metadata; signature does not attest installation or runtime use. No public write/egress authority is added.
 
 Npm producer downgrade and evidence-loss risk (ADR 0229): an old worker, stale policy, absent/symlinked/private-material root file, or incomplete comparison could otherwise produce an apparently complete 1.5 result for an administrator's stronger job. Job schema 1.2 is server-authored from an authenticated request and requires an exact registered profile; the SQL lease filter requires explicit runner capability; worker preflight occurs before acquisition; and receiver job/report/result checks reject downgrade. The scanner reads only bounded contained files, retains no raw body in the report, and fails without signing if the required pair is unavailable. UNKNOWN/CONFLICT is signed with fixed incomplete-scan evidence so it cannot manufacture GREEN. The trusted runner can still lie about a coherent target-controlled slot, and local synthetic PostgreSQL tests do not qualify a production runner or independent package installation.

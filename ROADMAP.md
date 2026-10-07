@@ -1,13 +1,28 @@
 # Roadmap
 
-**Latest: PQC-052C9G.** Exact Go `crypto/cipher.NewCTR` calls now produce
+**Latest validation decision: PQC-052B2G6C2.** Independent source-first
+review of restic v0.19.0 confirms all 36 reported Go call locations in each
+mode, while scrypt, Poly1305, eight SHA-256 sites and OpenPGP verification
+are unrepresented. Three of seven MD5-driven classical RED calls are in tests;
+four production uses are cloud-protocol hashes. Keep detection, purpose,
+source role and production action separate. Before admitting an offline
+application regression, resolve an acquisition mistake: 536 Go files plus
+four root files is 540, not 541; three CI YAMLs and a nested README raised
+the actual scanner input to 544 files, outside the reviewer's stated scope.
+The frozen decisions remain untouched and a separate reviewer addendum is
+needed for those workflows. Then bind safe source/coverage evidence, decide
+OpenPGP/TLS matrix scope and select bounded detector repairs. No scanner
+behavior, Go-wide threshold or production qualification changes here.
+
+**Previous: PQC-052C9G.** Exact Go `crypto/cipher.NewCTR` calls now produce
 source-only CTR findings. Only an immediately following same-local
 `XORKeyStream` in the same lexical block changes that one finding from
 construction to transform-source; nested branches do not prove execution.
 The pinned securecookie tree now has eight findings in both builds, including
 two reviewed CTR regions, but remains GRAY. Block algorithm, IV provenance,
-direction, authentication and runtime remain unknown. Next C9H addresses
-MAC interface computation without double-counting HMAC construction.
+direction, authentication and runtime remain unknown. C9H MAC interface
+computation remains queued behind the application review and source-role/
+coverage truth work.
 [ADR 0258](docs/adr/0258-bounded-go-ctr-stream-source-context.md).
 
 

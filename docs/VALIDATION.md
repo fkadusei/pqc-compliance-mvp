@@ -7,10 +7,13 @@ source-only validation artifacts; no detector, rule, policy, schema, database,
 dependency, runtime authority or deployment behavior changed. The restic
 v0.19.0 tag resolves to commit
 `12875cc48ed34111f71fe94a24a47ad11660f3a4`; the tracked tree has
-1,350 files, including 536 Go files. A blob-filtered sparse checkout included
-all Go files plus root `go.mod`, `go.sum`, `LICENSE` and `README.md` (541
-selected regular files). Archived test repositories, binary fixtures, CI and
-other non-Go content were not checked out. A pre-scan author draft and separate
+1,350 files, including 536 Go files. The intended blob-filtered sparse
+selection was all Go files plus root `go.mod`, `go.sum`, `LICENSE` and
+`README.md` (**540**, not the previously stated 541). The actual checkout
+contained 544 non-Git regular files: those 540 plus three
+`.github/workflows/*.yml` files and `docker/README.md`, admitted by the
+sparse patterns. Archived test repositories and binary fixtures were not
+checked out. A pre-scan author draft and separate
 blind reviewer packet were written to ignored `pqcscan-output/`; neither is
 an independent oracle. Target code, tests and dependencies were not executed.
 
@@ -22,9 +25,39 @@ with equal coverage (544 discovered, 540 scanned, four skipped, three
 intentionally ignored, one manifest analyzed, zero unsupported or failed).
 PQC is GRAY; seven MD5 rows drive classical/standards RED, three from test
 source. Selected Poly1305, scrypt and SHA-256 pre-scan anchors are absent
-from findings. Purpose, build selection and false-positive/negative scoring
-await independent source-first adjudication; RED is not an upstream-security
+from findings. At that initial checkpoint, purpose, build selection and
+false-positive/negative scoring still awaited independent source-first
+adjudication; RED is not an upstream-security
 verdict and complete sparse-checkout traversal is not whole-tree coverage.
+
+The later independent Stage 1/2 review verified all 36 Go finding locations
+in each mode as real calls, with zero extras in that reviewed Go scope. It
+identified unrepresented scrypt KDF, Poly1305, eight SHA-256 sites and
+OpenPGP verification; TLS configuration including `InsecureSkipVerify`
+requires an explicit support-matrix decision. The reviewer distinguished
+four production MD5 sites used for cloud-protocol hashes from three test-only
+MD5 sites; all are real calls, but including tests in production action counts
+is a recorded policy/presentation disagreement, not a detector false positive.
+No report, author anchor or independent worksheet/decision was rewritten.
+
+Post-review scope audit found the original 541-file arithmetic and CI-exclusion
+claims wrong. The scanner's current file rules reconstruct the 544/540/4/3
+counts: 536 Go files, `go.sum` and three workflow YAML files scanned;
+`go.mod` separately analyzed as a manifest; root `LICENSE`, root README and
+`docker/README.md` ignored. The frozen Stage 1/2 review explicitly excluded
+the three workflow files, so its claim that no CI file was reached is not
+valid for the actual scan input. A separate ignored acquisition-scope
+correction requests reviewer adjudication of those workflows and any metric
+adjustment. Until then, the reviewed site conclusions are bounded to the
+intended Go/root scope, not the entire scanned checkout. The product report
+still omits skipped/ignored file identities; reconstruction is not a report
+feature or a whole-tree completeness proof.
+
+This post-review reconciliation changes documentation only. `make
+test-governance` and `git diff --check` pass; scanner, parser, report,
+frontend, database and live-provider suites are omitted because no
+executable or contract behavior changed. Independent workflow review and
+safe offline fixture admission remain separate open gates.
 
 The selected Go files and both JSON/HTML reports had no standard private-key
 PEM header marker. Native/non-cgo report marker checks and normalized tuple/
