@@ -86,8 +86,8 @@ jobs:
   fuzz:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    # Thirteen existing targets need eight minutes of fuzz time before Go
-    # setup/compilation. The former 10-minute cap cancelled the final target.
+    # Fifteen targets need nine minutes of fuzz time before Go setup and
+    # compilation. The former 10-minute cap cancelled the final target.
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -101,6 +101,7 @@ jobs:
       - run: go test ./internal/scanner/certificate -run '^$' -fuzz FuzzPublicPEMParser -fuzztime 30s
       - run: go test ./internal/scanner/manifest -run '^$' -fuzz FuzzManifestParsers -fuzztime 30s
       - run: go test ./internal/report -run '^$' -fuzz FuzzLocalSourceRolesJSON -fuzztime 30s
+      - run: go test ./internal/report -run '^$' -fuzz FuzzReport17SourceContextJSON -fuzztime 30s
       - run: go test ./internal/discovery -run '^$' -fuzz FuzzParseRepositoryObservationEvent -fuzztime 30s
       - run: go test ./internal/webbff -run '^$' -fuzz FuzzDashboardReadResponse -fuzztime 30s
       - run: go test ./internal/webbff -run '^$' -fuzz FuzzDashboardAssetQuery -fuzztime 30s

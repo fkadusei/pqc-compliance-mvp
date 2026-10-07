@@ -1,5 +1,18 @@
 # Roadmap
 
+**Latest: PQC-052B2G6C3 / ADR 0263.** Standalone report 1.7 now has a
+strict receive-first source-context format: only bounded finding IDs tied
+to exact Go test-file source evidence, while build selection and purpose
+remain unverified. Existing report versions reject the field; current
+workers and hosted result envelopes still cannot issue or accept 1.7.
+The pinned restic scan remains 36 findings, 18 proposed test-file IDs,
+classical RED seven and PQC GRAY. Next require independent review before
+governed job/signature acceptance or production-action logic. Reviewed
+scrypt, Poly1305, SHA-256 and OpenPGP gaps follow. The added fifteenth CI
+fuzz target still needs a complete main-branch run; the prior fourteen-target
+result does not validate it.
+[ADR 0263](docs/adr/0263-receiver-first-finding-source-context.md).
+
 **Latest: fuzz reliability / ADR 0262.** The existing weekly/manual fuzz
 campaign previously hit its ten-minute limit before the final target. A
 twenty-minute cap, a source-role JSON target and bounded duplicate-aware

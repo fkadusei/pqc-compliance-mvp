@@ -1,5 +1,18 @@
 # Scanner quality measurements
 
+## C3 receive-first finding source-context checkpoint
+
+ADR 0263 defines report-1.7 validation without enabling a scanner producer
+or hosted acceptance. A test constructs the proposed context from the same
+pinned restic CLI report: 36 unchanged findings, 18 exact Go test-file IDs,
+seven classical-RED calls and PQC GRAY. Context entries contain IDs only;
+build selection and purpose stay UNVERIFIED. Forged labels/counts, wrong
+source/detector, old report versions and legacy result-envelope carriage
+fail. A bounded new report-1.7 JSON fuzz target passes locally; its first
+fifteen-target GitHub campaign remains unverified. This does not improve the
+known scrypt, Poly1305, SHA-256 or OpenPGP detection gaps, measure a Go-wide
+rate or approve production action counts.
+
 ## Local source-role parser fuzz checkpoint
 
 ADR 0262 adds a bounded fuzz target for the opt-in source-role JSON companion.

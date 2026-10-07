@@ -24,6 +24,20 @@ Next is a separately versioned signed context and independently approved
 deterministic production-action contract; missing crypto operations remain
 tracked separately.
 
+**Current receiver-first context checkpoint:** `PQC-052B2G6C3` / ADR 0263
+defines report schema 1.7 with required bounded, ID-only Go test-file source
+context and fixed unverified build/purpose. Standalone validation rederives
+the labels from the report and rejects forged, ambiguous or oversized input;
+legacy report versions forbid context. The real pinned restic regression
+keeps 36 findings, 18 test-file IDs, seven classical-RED calls and PQC GRAY.
+CLI/worker emission stays 1.5 (npm jobs 1.6), and hosted result acceptance
+explicitly rejects 1.7. This is built schema/receiver-foundation evidence,
+**not** an operationally signed result, production action exemption or
+qualification. A separately governed producer, signed acceptance and
+independently reviewed action semantics remain next. A new report-1.7 fuzz
+target is locally exercised; its first full fifteen-target GitHub campaign
+is a separate pending gate.
+
 **Current fuzz reliability checkpoint:** ADR 0262 keeps fuzzing weekly and
 manually dispatchable, but raises the GitHub job limit from ten to twenty
 minutes after the 2026-10-05 campaign was cancelled during its final target.
@@ -32,7 +46,9 @@ invalid-UTF-8 and over-deep inputs before schema decoding; a bounded fuzz
 target joins local `make fuzz` and scheduled/manual CI. A fresh manual run
 `37633768760` on merged `main` completed successfully with all fourteen fuzz
 targets and the full CI workflow passing. This hardens a local review
-artifact, not signed report or posture authority. Bounded fuzz is not
+artifact, not signed report or posture authority. ADR 0263 adds a fifteenth
+report-1.7 target; the prior fourteen-target pass is historical and does
+not qualify that new target. Bounded fuzz is not
 exhaustive or production qualification; the signed source/build-context
 contract remains next.
 
@@ -62,7 +78,7 @@ contract remains next.
 **Previous OpenSSL checkpoint:** `PQC-052C9E` / ADR 0254 adds direct-header C/C++ OpenSSL RSA source roles for empty object allocation, key context, key-size configuration and key-generation requests. The fresh four-file fixture yields ten owned calls in both modes, with no macro-shadow or missing-include false positives; key/data arguments remain opaque. POCO now exposes six role-specific RSA sites in both modes, including the formerly missed `RSA_new()` at line 311 and separate key generation at 319. Three previously generic RSA rows receive source-backed role replacements; five non-cgo exception-message rows are adjudicated inert without altering the historical oracle. Native/fallback POCO totals are 21/29, not ecosystem accuracy. Construction/configuration stay quantum GRAY with UNKNOWN/LOW operation; key-generation requests retain quantum RED but no actual key-size, provider, build-path or runtime proof. CryptoDB 1.21.0/matrix 1.27.0/classical 1.19.0/corpus 1.3.3; source 0.100.0/report 1.5.0/schema/database/dependencies/authority unchanged. Built and locally qualified for these samples, not ecosystem or production qualified.
 **Previous WebCrypto checkpoint:** `PQC-052C9D` / ADR 0253 adds bounded JavaScript/TypeScript WebCrypto source admission for exact global or Node receivers and selected immutable aliases. HMAC and RSA-OAEP generation/import, sign/verify and encrypt/decrypt calls carry closed, argument-free method/role/selector facts; a declared SHA hash is retained only for generation/import. Thirteen independently authored fixture calls appear in both modes, two same-line calls remain distinct, and lookalikes remain absent. Key/data arguments are absent from JSON/HTML. RSA-OAEP source requests retain quantum RED; declared SHA-1 gets classical YELLOW review; no request proves actual key size, strength, provider or runtime success, and no positive organization-policy requirement passes from this rule. Both parser modes conserve prior broad-campaign observations; reserved-source new counts are unadjudicated. CryptoDB 1.20.0/matrix 1.26.0/classical 1.18.0/corpus 1.3.2; source 0.100.0/report 1.5.0/schema/database/dependencies/authority unchanged. Built and locally qualified for these samples, not ecosystem or production qualified.
 **Previous JavaScript checkpoint:** `PQC-052C9C` / ADR 0252 adds bounded JavaScript jsonwebtoken/jws ownership and source roles, closed explicit selectors, opaque key/token/payload arguments and factory-policy guards. The 18-call authored fixture has two classical RED/sixteen GRAY and six quantum RED/twelve GRAY observations; none becomes GREEN or proves actual key strength/runtime use. Both modes represent three pinned JSONWebtoken source sites with unknown selectors and zero collection failures. Five fallback declaration false positives are explicitly adjudicated and removed; other campaign selections remain. New JWT collectors use v4; other native JavaScript stays v3 and JavaScript lexical filtering advances to v4. TypeScript retains its limited legacy behavior. CryptoDB 1.19.0/matrix 1.25.0/classical 1.17.0/corpus 1.3.1; source 0.100.0/report 1.5.0/schema/database/dependencies/authority unchanged. Built and locally qualified for these samples, not full JavaScript qualification.
-**Immediate next slice:** `PQC-052B2G6C2`: design versioned source-role/purpose evidence and deterministic production action counts without suppressing real findings from target-controlled filenames. Obtain an independent correction of workflow physical-line citations. Hosted/signed path disclosure remains a separately versioned authorization and compatibility problem; the new local companion is not that contract. Then address bounded scrypt, Poly1305, SHA-256 and OpenPGP source gaps and decide TLS configuration support. Keep `PQC-052C9H` queued until those reviewed application gaps are ranked. No single-application accuracy threshold follows.
+**Immediate next slice:** `PQC-052B2G6C3`: independently review the report-1.7 source/build/purpose contract, then add governed producer/job/lease/profile compatibility and hybrid-signed acceptance without weakening findings or posture. Deterministic production action counts require a separate reviewed policy decision; source filename alone cannot grant an exemption. Obtain the independent correction of workflow physical-line citations. Hosted path disclosure is separate. Then address bounded scrypt, Poly1305, SHA-256 and OpenPGP source gaps and decide TLS configuration support. Keep `PQC-052C9H` queued until those reviewed application gaps are ranked. No single-application accuracy threshold follows.
 
 **Priority decision:** `PQC-043C2B4E` remains paused. See [support matrix](SCANNER_SUPPORT_MATRIX.md) for implemented patterns and [coverage plan](SCANNER_COVERAGE_PLAN.md) for planned languages/mainframes/assets. Production configuration/source loading, live provider operations and protected-tag web publication remain open. The matrix does not change runtime coverage/posture semantics or establish accuracy measurements.
 

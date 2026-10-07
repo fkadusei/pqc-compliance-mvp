@@ -237,6 +237,19 @@ configured, but its ten-minute wall-clock cap cancelled the final target
 after earlier targets passed; the twenty-minute cap and explicit new parser
 target make completion observable without treating cancellation as a pass.
 
+ADR 0263 addresses signed-context laundering before activation. A report
+with arbitrary per-finding `source_role` or `action_applicability`, or a
+legacy 1.4-1.6 report carrying `source_context`, fails schema validation.
+Standalone 1.7 requires ID-only bounded context, duplicate-free JSON and
+receiver-side recomputation of exact Go AST test-file eligibility; it
+cannot assert a selected build, purpose or production-action discount.
+Current result envelopes reject 1.7 explicitly, so a valid standalone
+document cannot enter PostgreSQL through a legacy signature/job. A future
+authorized runner might still forge a plausible `*_test.go` path: signing
+would authenticate that assertion, not prove deployment. Independent build
+and purpose adjudication plus downgrade, replay, tenant and disclosure tests
+are mandatory before hosted issuance or action-count changes.
+
 ADR 0259 confines the same application source to test-only data. A clean
 exact-commit local checkout is compared to its Git tree before publication;
 only 544 allowlisted regular text files and the original license are

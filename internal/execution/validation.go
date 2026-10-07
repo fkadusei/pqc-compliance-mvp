@@ -113,6 +113,13 @@ func ValidateResult(envelope ScanResultEnvelope) error {
 	if err := validateAgainstSchema(resultSchemaBytes, envelope); err != nil {
 		return fmt.Errorf("validate scan result envelope: %w", err)
 	}
+	// Report 1.7 is a receive-first schema contract only. No current job,
+	// lease, policy profile or signed result version may authorize it yet.
+	// Reject before a legacy envelope can treat a valid standalone report as
+	// an accepted result by omission of a policy decision.
+	if envelope.Report.SchemaVersion == "1.7.0" {
+		return errors.New("validate scan result envelope: report 1.7 capability is not enabled")
+	}
 	if envelope.SchemaVersion == PolicyResultSchemaVersion {
 		if envelope.PolicyDecision == nil || (envelope.Report.SchemaVersion != "1.5.0" && envelope.Report.SchemaVersion != "1.6.0") {
 			return errors.New("validate scan result envelope: policy decision and corrected report are required")

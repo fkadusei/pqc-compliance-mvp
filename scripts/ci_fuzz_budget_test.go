@@ -33,7 +33,7 @@ func TestCIFuzzBudgetKeepsSetupHeadroom(t *testing.T) {
 		t.Fatal("invalid fuzz job wall-clock limit")
 	}
 	targets := regexp.MustCompile(`-fuzz (Fuzz[A-Za-z0-9]+) -fuzztime ([0-9]+)s`).FindAllStringSubmatch(job, -1)
-	if len(targets) != 14 {
+	if len(targets) != 15 {
 		t.Fatalf("fuzz target set changed: got %d; review campaign and budget", len(targets))
 	}
 	seen := make(map[string]bool, len(targets))
@@ -49,7 +49,7 @@ func TestCIFuzzBudgetKeepsSetupHeadroom(t *testing.T) {
 		}
 		seconds += duration
 	}
-	if !seen["FuzzLocalSourceRolesJSON"] || minutes*60-seconds < 5*60 {
+	if !seen["FuzzLocalSourceRolesJSON"] || !seen["FuzzReport17SourceContextJSON"] || minutes*60-seconds < 5*60 {
 		t.Fatalf("fuzz campaign lacks source-role coverage or five minutes of setup headroom: limit=%dm targets=%ds", minutes, seconds)
 	}
 }

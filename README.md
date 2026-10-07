@@ -464,3 +464,12 @@ reviewed test-only MD5 calls are labeled for human review. Use a new output
 directory or explicitly `--overwrite`; a normal scan will not silently retain
 an old sidecar. See [ADR 0261](docs/adr/0261-opt-in-local-go-source-role-preview.md)
 and the [standalone schema](docs/schema/source-roles.schema.json).
+
+The next, receiver-first [report 1.7 schema](docs/schema/report.schema.json)
+defines how only finding IDs and unverified source/build/purpose context
+could eventually enter a signed result. It is **not emitted by `pqcscan`
+or accepted by current hosted jobs/results**. The local `--source-roles`
+companion above remains separate and cannot be uploaded as report 1.7.
+No test-file label reduces the seven classical-RED calls or proves a
+deployed build. See [ADR 0263](docs/adr/0263-receiver-first-finding-source-context.md)
+for the independent-review and compatibility gates before activation.

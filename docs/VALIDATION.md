@@ -1,5 +1,40 @@
 # Validation Record
 
+## PQC-052B2G6C3 receive-first finding source context — 2026-10-07
+
+Change class: shared report schema/model/validator and execution capability
+denial, plus CI fuzz coverage and architecture documentation (ADR 0263).
+Standalone report 1.7 is defined but not emitted by the engine or CLI and
+cannot enter current hosted result envelopes, jobs, profiles or PostgreSQL.
+No finding, classical/PQC/standards status, signed result, tenant/network
+authority, dependency or product cryptographic use changes. The local
+`--source-roles` companion remains separately unsigned.
+
+Passed locally: exact synthetic candidate/cap/duplicate/wrong-source tests;
+report-1.7 schema/assessment/JSON writer and legacy-version rejection;
+explicit legacy result-envelope denial; pinned restic CLI scan with 36
+unchanged findings, 18 candidate test-file IDs, classical RED seven and PQC
+GRAY; `make test-scanner-quality` in native and non-cgo modes; affected
+sourcecontext/report/execution/app/engine/dashboard/model race tests and
+non-cgo consumer tests; corrected full `make test-local`; all eleven local
+`make fuzz` targets; `make test-platform-builds` (Windows AMD64/ARM64
+compilation only); `make test-governance`; `go vet ./...`; `go mod tidy -diff`;
+and `make build`. A focused five-second report-1.7 fuzz run completed 123
+executions and the ten-second local campaign completed 1,421, both without
+an invariant failure. These are bounded windows, not exhaustive assurance.
+
+The first full local run exposed a governance assertion still requiring the
+previous C2 immediate-next TODO. The assertion was updated to C3 and the
+full run passed; the failed first run is not counted as a pass. `npm ci`
+still reports three high development-tree advisories, while the configured
+production-only npm audit passes; dependency triage remains separate.
+The new fifteenth scheduled/manual GitHub fuzz target still requires a fresh
+complete CI run; the earlier fourteen-target manual pass does not qualify it.
+PostgreSQL, live provider, Kubernetes and cloud tests were not selected
+because no such producer, persistence, deployment or authority was enabled.
+Independent source/build/purpose review, exact hybrid signing, governed
+job/lease compatibility and production-action policy remain open gates.
+
 ## ADR 0262 bounded fuzz campaign reliability — 2026-10-07
 
 Change class: CI/test infrastructure plus strict parsing of the existing

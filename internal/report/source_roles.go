@@ -1,14 +1,12 @@
 package report
 
 import (
-	"bytes"
 	_ "embed"
 	"encoding/json"
 	"errors"
 	"io"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/example/pqcscan/internal/model"
 	"github.com/google/jsonschema-go/jsonschema"
@@ -42,7 +40,7 @@ func LocalSourceRoles(path string, detail *model.LocalSourceRoles) error {
 }
 
 func ValidateLocalSourceRolesJSON(body []byte) error {
-	if len(body) == 0 || len(body) > localSourceRolesMaxJSONBytes || !utf8.Valid(body) || uniqueLocalSourceRolesJSON(body) != nil {
+	if strictUniqueJSON(body, localSourceRolesMaxJSONBytes, 8, 12000) != nil {
 		return errLocalSourceRoles
 	}
 	var schema jsonschema.Schema
@@ -64,68 +62,8 @@ func ValidateLocalSourceRolesJSON(body []byte) error {
 	return validateLocalSourceRoles(&detail)
 }
 
-// The sidecar has a closed schema, but encoding/json otherwise accepts a
-// duplicate key by keeping its last value. Reject ambiguity before either
-// schema validation or typed decoding. This is bounded independently of the
-// fixed sidecar shape so malformed local files cannot exhaust the parser.
 func uniqueLocalSourceRolesJSON(body []byte) error {
-	decoder := json.NewDecoder(bytes.NewReader(body))
-	decoder.UseNumber()
-	budget := 12000
-	if localSourceRolesValue(decoder, 0, &budget) != nil {
-		return errLocalSourceRoles
-	}
-	if _, err := decoder.Token(); err != io.EOF {
-		return errLocalSourceRoles
-	}
-	return nil
-}
-
-func localSourceRolesValue(decoder *json.Decoder, depth int, budget *int) error {
-	*budget--
-	if depth > 8 || *budget < 0 {
-		return errLocalSourceRoles
-	}
-	token, err := decoder.Token()
-	if err != nil {
-		return errLocalSourceRoles
-	}
-	switch token {
-	case json.Delim('{'):
-		seen := map[string]bool{}
-		for decoder.More() {
-			*budget--
-			if *budget < 0 {
-				return errLocalSourceRoles
-			}
-			keyToken, err := decoder.Token()
-			key, ok := keyToken.(string)
-			if err != nil || !ok || seen[key] {
-				return errLocalSourceRoles
-			}
-			seen[key] = true
-			if localSourceRolesValue(decoder, depth+1, budget) != nil {
-				return errLocalSourceRoles
-			}
-		}
-		end, err := decoder.Token()
-		if err != nil || end != json.Delim('}') {
-			return errLocalSourceRoles
-		}
-	case json.Delim('['):
-		for decoder.More() {
-			if localSourceRolesValue(decoder, depth+1, budget) != nil {
-				return errLocalSourceRoles
-			}
-		}
-		end, err := decoder.Token()
-		if err != nil || end != json.Delim(']') {
-			return errLocalSourceRoles
-		}
-	case json.Delim('}'), json.Delim(']'):
-		return errLocalSourceRoles
-	}
-	return nil
+	return strictUniqueJSON(body, localSourceRolesMaxJSONBytes, 8, 12000)
 }
 
 func validateLocalSourceRoles(detail *model.LocalSourceRoles) error {

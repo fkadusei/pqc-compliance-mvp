@@ -1,5 +1,11 @@
 # Changelog
 
+- PQC-052B2G6C3 / ADR 0263: define strict receiver-first report 1.7
+  source context with bounded ID-only Go test-file facts and unverified
+  build/purpose; reject context in older reports and reject report 1.7 in
+  current hosted result envelopes. No producer, signed acceptance, action
+  count or posture change is enabled.
+
 - ADR 0262: raise the weekly/manual CI fuzz job limit to 20 minutes after
   repeated 10-minute cancellations, add local/CI fuzz coverage for the
   source-role JSON companion, and reject oversized, duplicate-key,
