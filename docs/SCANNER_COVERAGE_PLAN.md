@@ -31,18 +31,21 @@ input. A separate frozen non-author addendum finds zero direct crypto in those
 workflows, one delegated external provenance-signing flow and exact counter
 reconciliation for this specimen. Binary/archive fixtures remain excluded;
 OpenPGP verification is an in-cell source gap, while TLS configuration and
-per-cell thresholds require explicit decisions. Fresh
-positive applications, approved customer-representative evidence and
-independent language/build variants remain required.
+per-cell thresholds require explicit decisions. Fresh positive applications,
+approved customer-representative evidence and independent language/build
+variants remain required.
+
 ADR 0259 now makes the exact 544-file restic selection repeatable offline:
 per-file source identities, selected reviewer-backed anchors and separate
 native/non-cgo observations are regression inputs, not an accuracy threshold.
 The frozen workflow addendum has non-line-exact citations needing a separate
-reviewer correction. Product reports still need root-relative skipped/ignored
-identities and versioned source-role/purpose handling before production
-action counts can be qualified.
-Full OpenSSL and other language-cell
-qualification remains open.
+reviewer correction. ADR 0260 now offers explicit local-only, bounded
+root-relative skipped/ignored identities as a private companion, not as
+signed report or hosted UI evidence. Versioned source-role/purpose, hosted
+path-disclosure authorization and correct production action counts remain
+open.
+
+Full OpenSSL and other language-cell qualification remains open.
 Go receiver/alias/dataflow/key/build and
 wider .NET/other-language independent qualification remain tracked rather than implied.
 

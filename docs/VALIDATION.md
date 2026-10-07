@@ -1,5 +1,41 @@
 # Validation Record
 
+## PQC-052B2G6C2 opt-in local coverage path detail — 2026-10-06
+
+Change class: bounded repository collector, in-process engine/model and CLI
+capture flag, standalone local version-1.0.0 sidecar schema/writer, static HTML
+link and documentation. Affected consumers are local repository CLI/report
+generation only. The existing signed report 1.5/1.6 JSON, SQLite history,
+hosted workers, imports, policy decisions, tenant/API contracts, TLS scan and
+dependencies are unchanged. ADR 0260 records why hosted path disclosure is
+not inferred from this opt-in local artifact.
+
+Focused tests pass for exact manifest/ignored/certificate-candidate reasons,
+unchanged default scanner counts, unsafe/secret-looking filename withholding,
+256-entry/192-byte bounds, duplicate/order/enum/schema/count denial, `0600`
+atomic output, default/overwrite CLI separation, absent path detail in report
+JSON, opt-in HTML link only, unsolicited/multiple scanner source denial and
+race-enabled affected packages. `FuzzValidLocalCoveragePath` passed for five
+seconds (498,799 executions, no finding). The native and non-cgo
+`make test-scanner-quality` gates passed unchanged. A fresh local restic CLI
+scan produced four root-relative companion entries (`LICENSE`, two READMEs,
+`go.mod`), zero withheld, 544/540/4/3 report coverage and the same 36
+findings/PQC GRAY/classical RED. The companion is ignored local output, not a
+signed or retained report field.
+
+Broader gates passed: `make build`, `make test-local` (frontend plus all Go
+packages), `make test-platform-builds` (Windows cross-builds, not native
+Windows execution), `go vet ./...`, `go mod tidy -diff`, `make test-governance`
+and `git diff --check`. The first bare `go mod tidy -diff` attempt used a
+sandbox-denied default Go cache; rerunning with the repository GOCACHE passed
+without a module diff. During `make test-local`, npm reported three high
+development-dependency advisories; its production-only audit reported zero.
+Those advisories remain the separately tracked dependency task and no
+automatic upgrade was made. PostgreSQL, live provider, deployment and
+browser-specific qualification gates are omitted because those contracts do
+not change. This local companion may disclose repository structure and is
+not production-qualified hosted path visibility.
+
 ## PQC-052B2G6C2 offline restic source regression — 2026-10-06
 
 Change class: test-only public source admission, offline fixture catalog,

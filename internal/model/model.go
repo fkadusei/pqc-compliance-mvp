@@ -1,6 +1,10 @@
 package model
 
-import "time"
+import (
+	"io/fs"
+	"strings"
+	"time"
+)
 
 type Status string
 
@@ -151,6 +155,55 @@ type Coverage struct {
 	UnsupportedExtensions  []string `json:"unsupported_extensions,omitempty"`
 }
 
+// LocalCoveragePaths is an opt-in, bounded CLI-only companion to a repository
+// scan. It is deliberately excluded from Report JSON, signed results, imports,
+// database history and API projections. Counts, not omitted path text, explain
+// incomplete disclosure.
+type LocalCoveragePaths struct {
+	SchemaVersion string              `json:"schema_version"`
+	Scope         string              `json:"scope"`
+	TotalSkipped  int                 `json:"total_skipped"`
+	TotalIgnored  int                 `json:"total_intentionally_ignored"`
+	Withheld      int                 `json:"withheld"`
+	Entries       []LocalCoveragePath `json:"entries"`
+}
+
+const (
+	LocalCoveragePathsSchemaVersion = "1.0.0"
+	LocalCoveragePathsScope         = "LOCAL_OPT_IN_REPOSITORY"
+	LocalCoverageMaxEntries         = 256
+	LocalCoverageManifestCandidate  = "MANIFEST_CANDIDATE"
+	LocalCoverageIgnored            = "INTENTIONALLY_IGNORED"
+	LocalCoverageCertificate        = "CERTIFICATE_CANDIDATE"
+)
+
+type LocalCoveragePath struct {
+	Path string `json:"path"`
+	Kind string `json:"kind"`
+}
+
+// ValidLocalCoveragePath admits only a conservative root-relative ASCII
+// identity. A withheld path still contributes to coverage counts; target-
+// controlled names cannot become report text merely by matching an extension.
+func ValidLocalCoveragePath(path string) bool {
+	if len(path) == 0 || len(path) > 192 || path == "." || !fs.ValidPath(path) || strings.Contains(path, "\\") {
+		return false
+	}
+	for _, b := range []byte(path) {
+		if b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z' || b >= '0' && b <= '9' || b == '.' || b == '_' || b == '-' || b == '/' {
+			continue
+		}
+		return false
+	}
+	upper := strings.ToUpper(path)
+	for _, marker := range []string{"PRIVATE", "SECRET", "TOKEN", "PASSWORD", "CREDENTIAL", "APIKEY", "AKIA", "GHP_"} {
+		if strings.Contains(upper, marker) {
+			return false
+		}
+	}
+	return true
+}
+
 func (c Coverage) Complete() bool {
 	return c.FilesScanned > 0 && c.FilesUnsupported == 0 && c.FilesFailed == 0 && c.ManifestsFailed == 0 && c.CertificatesIgnored == 0 && c.CertificatesFailed == 0
 }
@@ -172,23 +225,24 @@ type ScanError struct {
 }
 
 type Report struct {
-	Assessment        *Assessment                `json:"assessment,omitempty"`
-	NPMReconciliation *NPMReconciliationEvidence `json:"npm_reconciliation,omitempty"`
-	SchemaVersion     string                     `json:"schema_version"`
-	ToolVersion       string                     `json:"tool_version"`
-	GeneratedAt       time.Time                  `json:"generated_at"`
-	Target            string                     `json:"target"`
-	Asset             Asset                      `json:"asset"`
-	Status            Status                     `json:"readiness_status"`
-	Classical         *ClassicalPosture          `json:"classical_posture,omitempty"`
-	Standards         *StandardsPosture          `json:"standards_compliance,omitempty"`
-	Conclusion        string                     `json:"conclusion,omitempty"`
-	Summary           map[Status]int             `json:"summary"`
-	Findings          []Finding                  `json:"findings"`
-	CBOM              []Component                `json:"cbom"`
-	Coverage          Coverage                   `json:"coverage"`
-	Suppressions      []Suppression              `json:"suppressions,omitempty"`
-	Errors            []ScanError                `json:"errors,omitempty"`
+	Assessment         *Assessment                `json:"assessment,omitempty"`
+	NPMReconciliation  *NPMReconciliationEvidence `json:"npm_reconciliation,omitempty"`
+	SchemaVersion      string                     `json:"schema_version"`
+	ToolVersion        string                     `json:"tool_version"`
+	GeneratedAt        time.Time                  `json:"generated_at"`
+	Target             string                     `json:"target"`
+	Asset              Asset                      `json:"asset"`
+	Status             Status                     `json:"readiness_status"`
+	Classical          *ClassicalPosture          `json:"classical_posture,omitempty"`
+	Standards          *StandardsPosture          `json:"standards_compliance,omitempty"`
+	Conclusion         string                     `json:"conclusion,omitempty"`
+	Summary            map[Status]int             `json:"summary"`
+	Findings           []Finding                  `json:"findings"`
+	CBOM               []Component                `json:"cbom"`
+	Coverage           Coverage                   `json:"coverage"`
+	LocalCoveragePaths *LocalCoveragePaths        `json:"-"`
+	Suppressions       []Suppression              `json:"suppressions,omitempty"`
+	Errors             []ScanError                `json:"errors,omitempty"`
 }
 
 // Assessment identifies the built-in evaluator actually executed. Historical

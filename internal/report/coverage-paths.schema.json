@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pqcscan.local/schema/local-coverage-paths-1.0.0.json",
+  "title": "pqcscan opt-in local repository coverage paths",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "scope", "total_skipped", "total_intentionally_ignored", "withheld", "entries"],
+  "properties": {
+    "schema_version": {"const": "1.0.0"},
+    "scope": {"const": "LOCAL_OPT_IN_REPOSITORY"},
+    "total_skipped": {"type": "integer", "minimum": 0},
+    "total_intentionally_ignored": {"type": "integer", "minimum": 0},
+    "withheld": {"type": "integer", "minimum": 0},
+    "entries": {
+      "type": "array",
+      "maxItems": 256,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "kind"],
+        "properties": {
+          "path": {"type": "string", "minLength": 1, "maxLength": 192, "pattern": "^[A-Za-z0-9._/-]+$"},
+          "kind": {"enum": ["MANIFEST_CANDIDATE", "INTENTIONALLY_IGNORED", "CERTIFICATE_CANDIDATE"]}
+        }
+      }
+    }
+  }
+}
