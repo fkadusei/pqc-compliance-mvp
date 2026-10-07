@@ -13,7 +13,7 @@ fuzz target still needs a complete main-branch run; the prior fourteen-target
 result does not validate it.
 [ADR 0263](docs/adr/0263-receiver-first-finding-source-context.md).
 
-**Latest: fuzz reliability / ADR 0262.** The existing weekly/manual fuzz
+**Previous checkpoint: fuzz reliability / ADR 0262.** The existing weekly/manual fuzz
 campaign previously hit its ten-minute limit before the final target. A
 twenty-minute cap, a source-role JSON target and bounded duplicate-aware
 validation make the campaign testable without changing signed evidence or
@@ -24,7 +24,7 @@ versioned signed source/build-context contract and independently reviewed
 production-action semantics; reviewed crypto-detection misses follow.
 [ADR 0262](docs/adr/0262-bounded-fuzz-campaign-reliability.md).
 
-**Latest: PQC-052B2G6C2 / ADR 0261.** Local `--source-roles` now emits a
+**Previous checkpoint: PQC-052B2G6C2 / ADR 0261.** Local `--source-roles` now emits a
 private, opt-in Go test-file evidence companion and HTML labels. The pinned
 restic sample has 18 `GO_TEST_SOURCE` and 18 unresolved findings; all 36
 detections, seven classical-RED calls and PQC GRAY remain unchanged. This
@@ -34,7 +34,7 @@ and independently reviewed deterministic action-count policy. Then address
 reviewed scrypt, Poly1305, SHA-256 and OpenPGP misses in bounded slices.
 [ADR 0261](docs/adr/0261-opt-in-local-go-source-role-preview.md).
 
-**Latest: PQC-052B2G6C2 / ADR 0260.** `pqcscan scan --coverage-paths`
+**Previous checkpoint: PQC-052B2G6C2 / ADR 0260.** `pqcscan scan --coverage-paths`
 now produces an opt-in, private local `coverage-paths.json` companion with
 bounded root-relative skipped/ignored names, closed reasons and a withheld
 count. The pinned restic scan identifies `LICENSE`, two READMEs and `go.mod`

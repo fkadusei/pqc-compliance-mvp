@@ -11,6 +11,12 @@ styling; see ASSESSMENT_AND_REPORTS.md and VALIDATION.md.
 
 **Validation policy:** [Risk-based validation](TESTING_STRATEGY.md) scopes local checks to affected behavior and consumers. Change-aware GitHub CI remains planned; current remote checks are unchanged. Scanner-first priority remains; the immediate slice is recorded below.
 
+**Project overview website:** the [Project Atlas](project-status-site/index.html)
+is a dated, local-only synthesis of this status, roadmap, risks and exact-profile
+qualification gates. It is not a live status source or production capability;
+the charter, this status, accepted ADRs and retained qualification evidence
+remain authoritative.
+
 **Current local source-role checkpoint:** `PQC-052B2G6C2` / ADR 0261 adds
 opt-in `pqcscan scan --source-roles` for a private, versioned local companion
 and HTML review labels. Only exact Go AST findings in safe `*_test.go` paths
@@ -305,8 +311,8 @@ The cryptographic context gap is also explicit: findings, policy decisions, owne
 
 ## Next three development slices
 
-1. `PQC-052B2G6C2`: independently correct the frozen addendum's workflow physical-line citations; preserve its file-level verdict and every earlier review artifact unchanged.
-2. Design separate source detection, test/debug role, backend purpose and posture counts. Keep uncertain build/runtime role visible and non-GREEN; qualify any future hosted path disclosure separately from the local opt-in companion.
+1. `PQC-052B2G6C3`: obtain non-author review of report-1.7 source/build/purpose semantics, then add explicit producer, job/lease/profile and hybrid-signed acceptance compatibility. Keep all findings and action counts unchanged until a separately approved deterministic policy exists.
+2. `PQC-052B2G6C2`: independently correct the frozen restic workflow addendum's physical-line citations; preserve its file-level verdict and earlier review artifacts. Expand version/build-varied applications and approved representative evidence before any per-cell threshold.
 3. Repair reviewed scrypt, Poly1305, SHA-256 and OpenPGP source gaps in bounded slices; decide TLS configuration scope, then resume `PQC-052C9H` or another evidence-ranked repair. No Go-wide threshold follows; wider .NET/JavaScript/OpenSSL work remains queued.
 
 Development-dependency advisory review and `PQC-052D2C4` npm history/pagination remain separate tracked work, not replacements for this scanner-first sequence.

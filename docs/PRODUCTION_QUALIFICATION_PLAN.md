@@ -62,7 +62,7 @@ Do not begin live qualification until all applicable items are recorded:
 | OIDC and SAML | [Identity qualification](qualification/OIDC_SAML_QUALIFICATION.md) | Durable lifecycle/private workflow, runtime gate/status and managed-local grant/custody sources built/local; external group/token custody, policy/approval, identity/gateway/HA implementation and live evidence pending |
 | LDAP and Active Directory | [LDAP/AD qualification](qualification/LDAP_ACTIVE_DIRECTORY.md) | Generic OpenLDAP plus Samba AD-shaped compatibility are locally qualified; private runtime status is built. AD channel binding, Windows/customer environments and production qualification remain absent |
 | Workload PKI/SPIFFE | [Workload PKI qualification](qualification/WORKLOAD_PKI_QUALIFICATION.md) and [operations](WORKLOAD_IDENTITY_OPERATIONS.md) | Local CSI/renewal/revocation evidence retained; approved issuer pending |
-| Release and admission | [Release resources](../deploy/release/README.md) and [Helm packaging](../deploy/helm/README.md) | Exact `v0.40.0` worker/broker pair independently verified, locally admitted and locally executed under ADR 0100 evaluation controls; production runtime/storage/custody/egress and independent approval pending |
+| Release and admission | [Release resources](../deploy/release/README.md) and [Helm packaging](../deploy/helm/README.md) | Exact `v0.41.0` worker/broker pair independently verified, locally admitted and locally executed under ADR 0100 evaluation controls; production runtime/storage/custody/egress and independent approval pending |
 | Air-gapped deployment | [Air-gapped qualification](qualification/AIR_GAPPED_QUALIFICATION.md) | Runbook prepared; mirror/offline trust evidence pending |
 
 ## Required execution sequence
@@ -184,7 +184,7 @@ The runbooks are ready to drive future testing, but execution remains blocked by
 - the evaluation OIDC/BFF path is built, but approved production OIDC/SAML client authentication, custody, gateway, lifecycle and HA must exist before its runbook can execute end to end;
 - webhook-secret activation/revocation operations are built and locally qualified; live Vault/GitHub evidence remains unavailable;
 - worker and collector credential uncertainty/quarantine are built and exercised through the exact evaluation profile under migrations 024 and 025; released deployment, broader provider denials and production operations remain unavailable;
-- live Vault, GitHub, AWS and Google provider evidence is not retained;
+- live Vault webhook-custody and Google result-signing qualification evidence is not retained; exact AWS imported-App KMS/GitHub positive gates have limited retained evidence, but denial, rotation/reimport, outage, audit and operational qualification remain open;
 - production Kubernetes/OpenShift, PostgreSQL failover and air-gap evidence is not retained; and
 - independent production approval has not occurred.
 

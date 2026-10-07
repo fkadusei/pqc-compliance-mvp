@@ -1,12 +1,18 @@
 # PQC Compliance MVP
 
-**Latest: PQC-052C9C.** JavaScript scans now distinguish owned jsonwebtoken/jws
+For the current, navigable project overview, open the
+[PQCScan Project Atlas](docs/project-status-site/index.html) or run
+`python3 docs/project-status-site/serve.py --open`. The atlas is a dated local
+snapshot; [STATUS.md](docs/STATUS.md) and the charter remain authoritative.
+The feature checkpoints below are historical unless explicitly marked current.
+
+**Historical: PQC-052C9C.** JavaScript scans now distinguish owned jsonwebtoken/jws
 signing and verification requests from streaming factories and algorithm lists.
 Key/token/payload arguments stay opaque; dynamic selectors, verification allowlists,
 key sizes and runtime success remain unproven. Explicit unsigned requests fail
 classical assessment. Try `testdata/repositories/javascript-jwt` or
 `make test-scanner-quality`. [Scope](docs/adr/0252-bounded-javascript-jwt-source-evidence.md).
-Next: **PQC-052C9D**, typed WebCrypto using fresh fixtures.
+PQC-052C9D typed WebCrypto is covered by its later ADR and status entry.
 
 **Previous: PQC-052C9B.** Java JCA scans now include bounded `MessageDigest` and
 `SecretKeyFactory` requests, common SHA aliases, and unresolved dynamic selectors.

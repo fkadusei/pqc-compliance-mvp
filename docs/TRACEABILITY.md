@@ -1,5 +1,15 @@
 # Architecture and delivery traceability
 
+Project Atlas status website → `docs/project-status-site/` static HTML/CSS/JS,
+loopback-only documentation server and double-click launcher, curated portable
+ZIP builder, offline/HTTP/denial/navigation/theme/responsive tests → dated
+readout of charter status vocabulary, built/local/planned boundaries, current
+PQC-052 scanner priority, known detection gaps, external dependencies and
+per-profile production qualification. It reads no customer scans, runtime
+files, credentials or private reviewer records, computes no posture and
+does not replace `docs/STATUS.md` or approved evidence. Documentation-home,
+roadmap/queue and qualification-plan wording were reconciled for this snapshot.
+
 PQC-052B2G6C3 / ADR 0263 → `model.FindingSourceContext`, report-1.7
 schema/standalone validator, `sourcecontext.BuildCandidate` and canonical
 `ValidateCandidate`, duplicate-aware bounded JSON, explicit execution

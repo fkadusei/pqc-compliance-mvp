@@ -1,5 +1,12 @@
 # Changelog
 
+- Add a dated, offline-capable PQCScan Project Atlas website with navigable
+  system map, delivered/planned roadmap, concern watchlist, external gates,
+  production qualification matrix, light/dark themes, loopback launcher and
+  portable snapshot package. Reconcile stale roadmap, documentation-home and
+  qualification-plan wording. No scanner, policy, API or deployment behavior
+  changes.
+
 - PQC-052B2G6C3 / ADR 0263: define strict receiver-first report 1.7
   source context with bounded ID-only Go test-file facts and unverified
   build/purpose; reject context in older reports and reject report 1.7 in

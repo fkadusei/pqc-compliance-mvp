@@ -1,5 +1,38 @@
 # Validation Record
 
+## Project Atlas status website — 2026-10-07
+
+Change class: documentation and standalone local reading website. It does
+not alter scanner, posture, signed evidence, API, database, hosted identity,
+cloud resource or deployment authority. The source baseline is merged
+`main` commit `3faf01b`; PR #231 required checks passed, and its post-merge
+main CI run `37665021654` completed successfully with fuzz intentionally
+skipped. The new fifteen-target weekly/manual fuzz campaign remains a
+separate pending gate.
+
+Passed: `python3 -m unittest scripts.test_project_status_site -v` checks
+unique anchors, local source links, self-hosted assets, loopback health,
+unknown/traversal/file-type denial, archive member uniqueness/executable
+launcher and an extracted-archive HTTP start. `node --check` passes the
+website JavaScript; the local server reuses its own existing port and
+refuses unrelated service collisions. In the in-app browser, dark and light
+themes, reload persistence, anchor navigation, watchlist text/category
+filters, source links, desktop/tablet/390-pixel mobile layouts and no page
+horizontal overflow at 1280/768/390 pixels were observed. An initial
+desktop decorative-orbit overflow was clipped and rechecked. The first
+loopback test was sandbox-blocked; a narrowly approved network rerun passed.
+The generated ZIP stays in ignored `pqcscan-output/` and contains only
+allowlisted public docs/site files. No external assets or fetch calls exist;
+optional GitHub source links require network access.
+
+Documentation reconciliation: `STATUS.md` next slices now match the current
+report-1.7 receiver-only gate; the qualification plan distinguishes narrow
+AWS/GitHub positive evidence from full live qualification and updates the
+worker/broker release reference to v0.41.0; older roadmap/README/docs-home
+headings are explicitly historical. This is claim hygiene, not new product
+qualification. The site is a dated snapshot and must be refreshed after
+material status changes.
+
 ## PQC-052B2G6C3 receive-first finding source context — 2026-10-07
 
 Change class: shared report schema/model/validator and execution capability

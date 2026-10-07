@@ -59,6 +59,13 @@ The discussions on enterprise policy management, cryptographic stores, standard-
 
 ## Current next queue
 
+**Current orientation (2026-10-07):** report 1.7 source context is a
+receive-first, non-issuing contract (ADR 0263). Independent review and exact
+governed signing/hosted compatibility are next; production action counts
+remain unchanged. The restic citation correction and measured scanner misses
+stay open. The dated execution-priority paragraph below records the preceding
+review checkpoint rather than superseding these gates.
+
 Execution priority (2026-10-06): use the independently reviewed restic v0.19.0 application selection to fix scanner truth before another detector micro-slice. Both modes emitted 36 real Go call locations and PQC GRAY, but scrypt, Poly1305, eight SHA-256 sites and OpenPGP verification were unrepresented. Seven real MD5 calls drive classical RED; three are test-only, and four are cloud-protocol hashes, so detection must remain distinct from production action counts and purpose. The initial 541-file arithmetic and CI-exclusion statements were corrected: 540 intended Go/root files, 544 actual files including three scanned workflows and one ignored nested README. The independent addendum found no direct workflow crypto, one delegated SLSA flow and exact counter agreement. ADR 0259 pins the licensed source as offline test data; ADR 0260 now offers CLI-only bounded skipped/ignored path detail without changing signed reports or posture. The addendum's workflow physical-line citations still need a separate reviewer correction; source-role/purpose and deterministic production action counts come next. Hosted path disclosure requires its own contract. C9H and indirect AES/IV work remain queued; no whole-repository verdict or Go-wide rate follows. The confirmed MarkupSafe correction and original pre-scan oracle stay separate. .NET C8C4, wider OpenSSL provider/build variants, dependency advisories, npm D2C4 and paused B4E stay separate. [Coverage plan](docs/SCANNER_COVERAGE_PLAN.md).
 
 - [ ] **PQC-056 — Asset coverage matrix and collector admission.** Catalogue binaries/libraries, containers/packages, databases/data platforms, storage/backups, appliances, gateways/meshes, signing pipelines, PKI/identity, messaging, endpoints, mobile/OT/IoT, mainframes, partner/SaaS and archives. Record safe objects/fields, permissions, source/coverage/qualification and consumer/verifier relationships, including standby/DR/infrequent jobs. Reuse existing store/import/export tracks; the catalogue is not implementation of every collector.

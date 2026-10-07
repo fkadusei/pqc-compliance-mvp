@@ -1,6 +1,14 @@
 # PQCScan documentation
 
-Current: [C8C3 static MAC/hash and SHA-3 inventory](adr/0246-csharp-static-mac-and-sha3-inventory.md).
+Current project orientation (2026-10-07): [Project Atlas](project-status-site/index.html)
+summarizes the [canonical status](STATUS.md), [roadmap](../ROADMAP.md),
+watchlist and [production qualification gates](PRODUCTION_QUALIFICATION_PLAN.md).
+The atlas is a dated reading aid, not the authority for deployment decisions.
+Historical checkpoints below remain useful evidence but are not the current
+development edge; report 1.7 is receive-first only (ADR 0263), and scanner
+quality under `PQC-052` remains the active P0 track.
+
+Historical: [C8C3 static MAC/hash and SHA-3 inventory](adr/0246-csharp-static-mac-and-sha3-inventory.md).
 Safe selectors/roles remain distinct from key/runtime assurance; wider C8C4 context
 and independent qualification are open. [Testing](SCANNER_QUALITY.md).
 
@@ -17,7 +25,7 @@ Previous scanner slice: [C8B hash/RNG source inventory](adr/0243-csharp-hash-rng
 Both modes match the nine-site .NET oracle; this is sample coverage, not complete
 language or runtime qualification. [Quality and remaining work](SCANNER_QUALITY.md).
 
-Latest scanner repair: [C8A HMAC construction/computation/candidate boundaries](adr/0242-csharp-hmac-inventory-and-operation-boundaries.md).
+Historical scanner repair: [C8A HMAC construction/computation/candidate boundaries](adr/0242-csharp-hmac-inventory-and-operation-boundaries.md).
 The unchanged .NET source oracle now has four represented API sites, five still
 missing. Prior broad observations remain guarded; C8B hash/RNG is next.
 
@@ -30,7 +38,7 @@ Scanner measurement guide: [Quality results](SCANNER_QUALITY.md) and [unapproved
 
 Scanner capability reference: [Support matrix](SCANNER_SUPPORT_MATRIX.md), also available from `pqcscan capabilities --format json`. It distinguishes native/lexical/declaration/identifier handling and unmeasured quality. Python native parsing no longer requires Homebrew (ADR 0207); cgo/compiler requirements and platform qualification still apply.
 
-Dependency evidence: [Lockfile and direct-manifest test guide](LOCKFILE_EVIDENCE.md). D1 records bounded npm lockfile versions; D2A rejects ambiguous or unsafe direct package.json claims. D2B reconciliation and installed-state attestation are not built.
+Dependency evidence: [Lockfile and direct-manifest test guide](LOCKFILE_EVIDENCE.md). D1 records bounded npm lockfile versions; D2A rejects ambiguous or unsafe direct package.json claims. D2C adds a governed root-pair reconciliation and authorized display, but it does not attest installed or runtime package state.
 
 Positive quantum evidence review: [Local scoped evidence guide](QUANTUM_POSITIVE_EVIDENCE.md) and [ADR 0225](adr/0225-scoped-positive-quantum-evidence-preview.md). The command distinguishes one negotiated hybrid TLS exchange from whole-asset approval; it does not grant GREEN, authenticate saved reports or complete signed hosted positive evidence.
 
@@ -51,7 +59,7 @@ Latest provider workflow: [private changes and verification](PROVIDER_BROWSER_WO
 - **Audience:** evaluators, administrators, operators, security teams, developers, and auditors
 - **Applies to:** source `0.100.0`
 - **Status:** Built documentation; capability status varies by linked guide
-- **Last reviewed:** 2026-09-28
+- **Last reviewed:** 2026-10-07 (current orientation and cited dependency status; historical guide details remain versioned)
 
 This is the canonical entry point for PQCScan documentation. Start with the path that matches your role, then follow the links to detailed design, operations, or qualification material.
 
