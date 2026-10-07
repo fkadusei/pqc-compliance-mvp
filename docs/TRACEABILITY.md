@@ -1,5 +1,19 @@
 # Architecture and delivery traceability
 
+PQC-052B2G6C3 / ADR 0263 → `model.FindingSourceContext`, report-1.7
+schema/standalone validator, `sourcecontext.BuildCandidate` and canonical
+`ValidateCandidate`, duplicate-aware bounded JSON, explicit execution
+result denial and pinned restic contract test → ID-only test-file source
+facts, fixed unverified build/purpose, deterministic first-512 selection,
+conservative withheld/unresolved counts, legacy report-context refusal and
+no legacy result-envelope bypass. A dedicated local/CI report-1.7 JSON fuzz
+target and fifteen-target budget guard exercise the new parser. Real restic
+retains 36 findings, 18
+test-file IDs, seven classical-RED calls and PQC GRAY. No worker producer,
+job/lease/profile compatibility, hybrid-signed acceptance, database/UI
+projection or production action decision is enabled; independent review
+and staged rollout remain open.
+
 ADR 0262 → scheduled/manual-only `CI/fuzz` twenty-minute cap, local
 `make fuzz` and CI `FuzzLocalSourceRolesJSON`, bounded duplicate-aware
 `ValidateLocalSourceRolesJSON`, maximum-entry/oversize/adversarial tests and

@@ -8,6 +8,7 @@ import (
 
 	"github.com/example/pqcscan/internal/model"
 	"github.com/example/pqcscan/internal/policy"
+	"github.com/example/pqcscan/internal/sourcecontext"
 	"github.com/google/jsonschema-go/jsonschema"
 )
 
@@ -27,6 +28,11 @@ func ValidateJSON(data []byte) error {
 	if err := json.Unmarshal(data, &instance); err != nil {
 		return fmt.Errorf("decode report: %w", err)
 	}
+	if object, ok := instance.(map[string]any); ok && object["schema_version"] == "1.7.0" {
+		if strictUniqueJSON(data, 16<<20, 64, 200000) != nil {
+			return errors.New("ambiguous or unbounded report 1.7 JSON")
+		}
+	}
 	if err := resolved.Validate(instance); err != nil {
 		return errors.New("invalid report schema")
 	}
@@ -44,7 +50,7 @@ func ValidateJSON(data []byte) error {
 			}
 		}
 	}
-	if r.SchemaVersion == "1.5.0" || r.SchemaVersion == "1.6.0" {
+	if r.SchemaVersion == "1.5.0" || r.SchemaVersion == "1.6.0" || r.SchemaVersion == "1.7.0" {
 		if r.Assessment == nil || *r.Assessment != policy.Overall(r.Findings, r.Coverage, len(r.Errors)) {
 			return fmt.Errorf("inconsistent report assessment")
 		}
@@ -72,6 +78,11 @@ func ValidateJSON(data []byte) error {
 	if r.SchemaVersion == "1.6.0" {
 		if err := validateNPMReconciliation(r); err != nil {
 			return err
+		}
+	}
+	if r.SchemaVersion == "1.7.0" {
+		if err := sourcecontext.ValidateCandidate(r); err != nil {
+			return errors.New("invalid finding source context")
 		}
 	}
 	return nil

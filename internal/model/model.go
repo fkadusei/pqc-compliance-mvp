@@ -223,6 +223,35 @@ type LocalSourceRoleEntry struct {
 	Basis     string `json:"basis"`
 }
 
+// FindingSourceContext is the receive-first report-1.7 contract. It carries
+// only IDs already present in the report, never another copy of target paths
+// or content. Build selection and purpose remain explicitly unverified.
+type FindingSourceContext struct {
+	SchemaVersion     string                      `json:"schema_version"`
+	EvidenceTrust     string                      `json:"evidence_trust"`
+	BuildSelection    string                      `json:"build_selection"`
+	Purpose           string                      `json:"purpose"`
+	FindingCount      int                         `json:"finding_count"`
+	GoTestSourceCount int                         `json:"go_test_source_count"`
+	UnresolvedCount   int                         `json:"unresolved_count"`
+	Withheld          int                         `json:"withheld"`
+	Entries           []FindingSourceContextEntry `json:"entries"`
+}
+
+type FindingSourceContextEntry struct {
+	FindingID  string `json:"finding_id"`
+	SourceRole string `json:"source_role"`
+	Basis      string `json:"basis"`
+}
+
+const (
+	FindingSourceContextSchemaVersion = "1.0.0"
+	FindingSourceContextTrust         = "SCANNER_DERIVED_REPOSITORY_SOURCE"
+	FindingSourceContextUnverified    = "UNVERIFIED"
+	FindingSourceContextMaxEntries    = 512
+	FindingSourceContextMaxFindings   = 10000
+)
+
 // ValidLocalCoveragePath admits only a conservative root-relative ASCII
 // identity. A withheld path still contributes to coverage counts; target-
 // controlled names cannot become report text merely by matching an extension.
@@ -293,6 +322,7 @@ type Report struct {
 	Coverage           Coverage                   `json:"coverage"`
 	LocalCoveragePaths *LocalCoveragePaths        `json:"-"`
 	LocalSourceRoles   *LocalSourceRoles          `json:"-"`
+	SourceContext      *FindingSourceContext      `json:"source_context,omitempty"`
 	Suppressions       []Suppression              `json:"suppressions,omitempty"`
 	Errors             []ScanError                `json:"errors,omitempty"`
 }

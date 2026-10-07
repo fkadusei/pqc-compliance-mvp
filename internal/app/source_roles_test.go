@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"github.com/example/pqcscan/internal/model"
+	"github.com/example/pqcscan/internal/report"
+	"github.com/example/pqcscan/internal/sourcecontext"
 )
 
 func TestResticCLILocalRolesDoNotChangePostureOrSignedReport(t *testing.T) {
@@ -48,6 +50,20 @@ func TestResticCLILocalRolesDoNotChangePostureOrSignedReport(t *testing.T) {
 		r.Classical.Summary[model.Red] != 7 || len(r.Findings) != 36 || r.LocalSourceRoles != nil ||
 		!r.GeneratedAt.Equal(detail.ReportGeneratedAt) {
 		t.Fatal("source-role preview altered deterministic posture or report identity")
+	}
+	candidate := r
+	candidate.SchemaVersion = "1.7.0"
+	sourceDetails, err := sourcecontext.BuildCandidate(candidate)
+	if err != nil || sourceDetails.FindingCount != 36 || sourceDetails.GoTestSourceCount != 18 || sourceDetails.UnresolvedCount != 18 ||
+		sourceDetails.Withheld != 0 || len(sourceDetails.Entries) != 18 {
+		t.Fatal("receiver-first context changed reviewed restic source-role accounting")
+	}
+	candidate.SourceContext = &sourceDetails
+	candidateJSON, err := json.Marshal(candidate)
+	if err != nil || report.ValidateJSON(candidateJSON) != nil || r.SourceContext != nil ||
+		!bytes.Contains(candidateJSON, []byte(`"source_context"`)) || bytes.Contains(reportJSON, []byte(`"source_context"`)) ||
+		candidate.Status != r.Status || candidate.Classical.Summary[model.Red] != 7 {
+		t.Fatal("candidate report context changed ordinary signed report or posture")
 	}
 	html, err := os.ReadFile(filepath.Join(output, "report.html"))
 	if err != nil || !bytes.Contains(html, []byte(`href="source-roles.json"`)) ||

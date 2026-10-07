@@ -954,6 +954,26 @@ the byte cap. The local and scheduled/manual fuzz campaigns now mutate this
 parser; pull-request CI intentionally skips fuzz while required checks stay
 unchanged. A cancelled timed-out fuzz job is not successful validation.
 
+ADR 0263 adds receive-first report-1.7 `source_context` as an ID-only,
+version-1.0.0 root object; it is required for 1.7, forbidden for 1.4-1.6,
+and disjoint from 1.6 `npm_reconciliation`. Model and schema permit only
+fixed `UNVERIFIED` build/purpose, scanner-derived repository scope, at most
+10,000 report findings and 512 sorted test-file IDs. `BuildCandidate` requires
+unique lower-hex IDs and selects the lexicographically first eligible exact
+Go AST `*_test.go` findings with positive line and safe root-relative path.
+Eligible overflow increments `withheld` but stays in the conservative
+`unresolved_count`. `ValidateCandidate` rederives the entire object from
+the report; changed IDs, roles, order, counts, basis, path, asset or unknown
+build/purpose authority fail. Report-1.7 decoding additionally requires
+one duplicate-free UTF-8 JSON value within 16 MiB, depth 64 and 200,000
+tokens. The old local sidecar keeps its 256-KiB/depth-eight budget. Report
+1.7's parser has a separate bounded fuzz target; the CI budget guard now
+requires all fifteen targets and at least five minutes of setup headroom.
+Report 1.7 has no producer, job/lease capability or hosted result acceptance;
+`execution.ValidateResult` explicitly denies it even if standalone report
+validation succeeds. A later guarded rollout must bind it into hybrid
+signatures/policy digests before persistence or dashboard projection.
+
 Report JSON and HTML are rendered to private temporary files, synced, and atomically renamed with mode `0600`; output directories use `0700`. Existing reports require `--overwrite`. Atomicity is per artifact, so callers should still treat a complete command exit as the publication boundary.
 
 Before opening any candidate file, the scanner resolves both the repository root and candidate through the filesystem and computes the candidate's relative location under the canonical root. A path equal to `..` or beginning with `../` is rejected as a structured failure. Directory symlinks are not followed by `WalkDir`; file symlinks are permitted only when their resolved targets remain inside the authorized root.

@@ -1,13 +1,14 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://pqcscan.local/schema/report-1.6.0.json",
+  "$id": "https://pqcscan.local/schema/report-1.7.0.json",
   "title": "pqcscan report",
   "type": "object",
   "required": ["schema_version", "tool_version", "generated_at", "target", "asset", "readiness_status", "summary", "findings", "cbom", "coverage"],
   "properties": {
     "assessment": {"$ref":"#/$defs/assessment"},
     "npm_reconciliation": {"$ref":"#/$defs/npm_reconciliation"},
-    "schema_version": {"enum": ["1.4.0", "1.5.0", "1.6.0"]},
+    "source_context": {"$ref":"#/$defs/source_context"},
+    "schema_version": {"enum": ["1.4.0", "1.5.0", "1.6.0", "1.7.0"]},
     "tool_version": {"type": "string"},
     "generated_at": {"type": "string", "format": "date-time"},
     "target": {"type": "string"},
@@ -24,10 +25,13 @@
     "errors": {"type": "array", "items": {"type": "object", "required": ["scanner", "target", "message"]}}
   },
   "allOf": [
-    {"if":{"properties":{"schema_version":{"enum":["1.5.0","1.6.0"]}}},"then":{"required":["assessment"],"properties":{"findings":{"items":{"required":["assessment"]}}}},"else":{"not":{"required":["assessment"]},"properties":{"findings":{"items":{"not":{"required":["assessment"]}}}}}},
-    {"if":{"properties":{"schema_version":{"const":"1.6.0"}}},"then":{"required":["npm_reconciliation"]},"else":{"not":{"required":["npm_reconciliation"]}}}
+    {"if":{"properties":{"schema_version":{"enum":["1.5.0","1.6.0","1.7.0"]}}},"then":{"required":["assessment"],"properties":{"findings":{"items":{"required":["assessment"]}}}},"else":{"not":{"required":["assessment"]},"properties":{"findings":{"items":{"not":{"required":["assessment"]}}}}}},
+    {"if":{"properties":{"schema_version":{"const":"1.6.0"}}},"then":{"required":["npm_reconciliation"]},"else":{"not":{"required":["npm_reconciliation"]}}},
+    {"if":{"properties":{"schema_version":{"const":"1.7.0"}}},"then":{"required":["source_context"]},"else":{"not":{"required":["source_context"]}}},
+    {"properties":{"findings":{"items":{"not":{"anyOf":[{"required":["source_role"]},{"required":["action_applicability"]}]}}}}}
   ],
   "$defs": {
+    "source_context": {"type":"object","additionalProperties":false,"required":["schema_version","evidence_trust","build_selection","purpose","finding_count","go_test_source_count","unresolved_count","withheld","entries"],"properties":{"schema_version":{"const":"1.0.0"},"evidence_trust":{"const":"SCANNER_DERIVED_REPOSITORY_SOURCE"},"build_selection":{"const":"UNVERIFIED"},"purpose":{"const":"UNVERIFIED"},"finding_count":{"type":"integer","minimum":0,"maximum":10000},"go_test_source_count":{"type":"integer","minimum":0,"maximum":512},"unresolved_count":{"type":"integer","minimum":0,"maximum":10000},"withheld":{"type":"integer","minimum":0,"maximum":10000},"entries":{"type":"array","maxItems":512,"items":{"type":"object","additionalProperties":false,"required":["finding_id","source_role","basis"],"properties":{"finding_id":{"type":"string","pattern":"^[0-9a-f]{16}$"},"source_role":{"const":"GO_TEST_SOURCE"},"basis":{"const":"GO_AST_TEST_FILE_SUFFIX"}}}}}},
     "npm_reconciliation": {"type":"object","additionalProperties":false,"required":["schema_version","mode","evidence_trust","manifest_source","lock_source","claims"],"properties":{"schema_version":{"const":"1.0.0"},"mode":{"const":"NATIVE_REPOSITORY_ROOT_PAIR"},"evidence_trust":{"const":"TARGET_CONTROLLED_RECORDS"},"manifest_source":{"const":"package.json"},"lock_source":{"const":"package-lock.json"},"claims":{"type":"array","minItems":1,"maxItems":256,"items":{"$ref":"#/$defs/npm_reconciliation_claim"}}}},
     "npm_reconciliation_claim": {"type":"object","additionalProperties":false,"required":["name","scope","requested_version","additional_recorded_versions","state","reason"],"properties":{"name":{"type":"string","minLength":1,"maxLength":214,"pattern":"^(?:[a-z0-9_~][a-z0-9._~-]*|@[a-z0-9_~][a-z0-9._~-]*/[a-z0-9_~][a-z0-9._~-]*)$"},"scope":{"enum":["runtime","development","optional"]},"requested_version":{"type":"string","maxLength":128,"pattern":"^[A-Za-z0-9*^~<>=|.+\\- ]*$"},"root_requested_version":{"type":"string","maxLength":128,"pattern":"^[A-Za-z0-9*^~<>=|.+\\- ]*$"},"top_level_recorded_version":{"type":"string","minLength":1,"maxLength":128,"pattern":"^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?(\\+[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?$"},"top_level_slot":{"type":"string","minLength":14,"maxLength":227,"pattern":"^node_modules/(?:[a-z0-9_~][a-z0-9._~-]*|@[a-z0-9_~][a-z0-9._~-]*/[a-z0-9_~][a-z0-9._~-]*)$"},"additional_recorded_versions":{"type":"integer","minimum":0,"maximum":10000},"state":{"enum":["MATCHED_ROOT_RECORD","CONFLICT","UNKNOWN"]},"reason":{"enum":["EXACT_ROOT_AND_TOP_LEVEL_RECORD_MATCH","ROOT_RECORD_MISSING","ROOT_IDENTITY_MISSING","ROOT_IDENTITY_MISMATCH","ROOT_REQUEST_MISSING","ROOT_SCOPE_MISMATCH","ROOT_REQUEST_MISMATCH","REQUEST_RANGE_NOT_EVALUATED","TOP_LEVEL_SLOT_MISSING","TOP_LEVEL_VERSION_MISMATCH","WORKSPACE_LAYOUT_UNSUPPORTED"]}}},
     "assessment": {"type":"object","additionalProperties":false,"required":["version","status","reason"],"properties":{"version":{"const":"evidence-assessment-v2"},"status":{"$ref":"#/$defs/status"},"reason":{"type":"string","minLength":1,"maxLength":2048}}},
