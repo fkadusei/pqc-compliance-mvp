@@ -944,6 +944,16 @@ safe paths and closed role/basis pairs. The writer rechecks count conservation,
 HTML labels appear only for the local opt-in; ordinary overwrite refuses a
 stale sidecar. No build selection, runtime or purpose is inferred.
 
+ADR 0262 hardens that local sidecar parser without altering its version or
+authority. Before schema resolution or typed decoding,
+`ValidateLocalSourceRolesJSON` enforces a 256-KiB body cap, valid UTF-8,
+duplicate-free JSON objects, maximum depth eight, a 12,000-token budget and
+one complete JSON value. Its existing closed schema and count/path/role
+checks remain authoritative. A maximum 512-entry legitimate companion fits
+the byte cap. The local and scheduled/manual fuzz campaigns now mutate this
+parser; pull-request CI intentionally skips fuzz while required checks stay
+unchanged. A cancelled timed-out fuzz job is not successful validation.
+
 Report JSON and HTML are rendered to private temporary files, synced, and atomically renamed with mode `0600`; output directories use `0700`. Existing reports require `--overwrite`. Atomicity is per artifact, so callers should still treat a complete command exit as the publication boundary.
 
 Before opening any candidate file, the scanner resolves both the repository root and candidate through the filesystem and computes the candidate's relative location under the canonical root. A path equal to `..` or beginning with `../` is rejected as a structured failure. Directory symlinks are not followed by `WalkDir`; file symlinks are permitted only when their resolved targets remain inside the authorized root.

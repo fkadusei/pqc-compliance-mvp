@@ -1,5 +1,18 @@
 # Scanner quality measurements
 
+## Local source-role parser fuzz checkpoint
+
+ADR 0262 adds a bounded fuzz target for the opt-in source-role JSON companion.
+The validator now rejects oversized, invalid-UTF-8, duplicate-key, deep and
+over-tokenized input before its strict schema and count/path/role checks.
+Local `make fuzz` completed every configured target, including this new
+parser and the existing private-key exclusion target, without a failure in
+their bounded windows. This is parser robustness evidence only: it does not
+improve restic detection recall, prove source roles from a deployed build,
+reduce the seven classical-RED calls or establish an ecosystem accuracy rate.
+The weekly GitHub fuzz job needs a fresh complete run after its timeout fix;
+earlier cancelled runs are not counted as passing.
+
 ## C2 local Go test-source role preview
 
 ADR 0261 adds opt-in `--source-roles` after the normal repository scan. The

@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -80,6 +81,41 @@ func TestLocalSourceRolesRejectsForgedCountsRolesAndPaths(t *testing.T) {
 	}
 	if ValidateLocalSourceRolesJSON([]byte(`{"schema_version":"1.0.0","extra":"unsafe"}`)) == nil {
 		t.Fatal("unknown local role JSON fields admitted")
+	}
+	valid, err := json.Marshal(localSourceRolesFixture())
+	if err != nil {
+		t.Fatal(err)
+	}
+	duplicate := bytes.Replace(valid, []byte(`"finding_count":2`), []byte(`"finding_count":2,"finding_count":2`), 1)
+	if bytes.Equal(duplicate, valid) || ValidateLocalSourceRolesJSON(duplicate) == nil {
+		t.Fatal("duplicate local role JSON key admitted")
+	}
+	if ValidateLocalSourceRolesJSON(append(valid, bytes.Repeat([]byte(" "), localSourceRolesMaxJSONBytes)...)) == nil {
+		t.Fatal("oversized local role JSON admitted")
+	}
+	if ValidateLocalSourceRolesJSON(append(valid, 0xff)) == nil {
+		t.Fatal("invalid UTF-8 local role JSON admitted")
+	}
+}
+
+func TestLocalSourceRolesMaximumEntriesFitByteLimit(t *testing.T) {
+	detail := localSourceRolesFixture()
+	detail.FindingCount = model.LocalSourceRolesMaxEntries
+	detail.GoTestSourceCount = 0
+	detail.UnresolvedCount = detail.FindingCount
+	detail.Entries = make([]model.LocalSourceRoleEntry, detail.FindingCount)
+	for i := range detail.Entries {
+		detail.Entries[i] = model.LocalSourceRoleEntry{FindingID: fmt.Sprintf("%016x", i),
+			File: fmt.Sprintf("f%03d%s.go", i, strings.Repeat("a", 185)), Line: 1,
+			Role: model.LocalRoleUnresolved, Basis: model.LocalRoleBasisUnresolved}
+	}
+	path := filepath.Join(t.TempDir(), "source-roles.json")
+	if err := LocalSourceRoles(path, detail); err != nil {
+		t.Fatal(err)
+	}
+	body, err := os.ReadFile(path)
+	if err != nil || len(body) > localSourceRolesMaxJSONBytes || ValidateLocalSourceRolesJSON(body) != nil {
+		t.Fatal("valid maximum-entry local role companion exceeded its byte budget")
 	}
 }
 

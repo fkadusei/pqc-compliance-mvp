@@ -168,6 +168,19 @@ make build
 open examples/output/report.html
 ```
 
+`make fuzz` runs bounded local campaigns, now including the opt-in local
+source-role JSON validator. GitHub's `CI/fuzz` runs on the weekly schedule or
+by manual dispatch, not on ordinary pull requests. To request a full CI run
+including fuzz on merged `main`:
+
+```sh
+gh workflow run CI --ref main
+gh run list --workflow CI --event workflow_dispatch --limit 1
+```
+
+Manual dispatch starts **all** CI jobs. A skipped or cancelled fuzz job is
+not a pass; see [ADR 0262](docs/adr/0262-bounded-fuzz-campaign-reliability.md).
+
 Run the external five-repository acceptance portfolio:
 
 ```sh

@@ -1,5 +1,11 @@
 # Changelog
 
+- ADR 0262: raise the weekly/manual CI fuzz job limit to 20 minutes after
+  repeated 10-minute cancellations, add local/CI fuzz coverage for the
+  source-role JSON companion, and reject oversized, duplicate-key,
+  invalid-UTF-8 and over-deep input before schema decoding. Signed reports,
+  scanner findings and posture remain unchanged.
+
 - PQC-052B2G6C2 / ADR 0261: add opt-in local `--source-roles` with a
   private versioned Go test-file evidence companion and HTML review labels.
   Preserve all findings, signed report JSON, selected policy and posture;
