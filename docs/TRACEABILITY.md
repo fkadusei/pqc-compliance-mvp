@@ -7,8 +7,12 @@ source-verified in both modes, missing scrypt/Poly1305/SHA-256/OpenPGP
 evidence, test-only MD5 action-count disagreement and explicit TLS matrix
 question. Post-review checkout/code reconstruction corrects 536 Go + four
 root files to 540 intended, 544 actual with three scanned workflows and one
-ignored nested README; independent workflow addendum remains open. No
-runtime/schema/policy change, complete scanned-input oracle, Go-wide rate or
+ignored nested README. A separately frozen independent addendum verifies
+zero direct operations in the three workflows, one delegated SLSA flow,
+corrected CI-reached language and exact counter reconciliation; OpenPGP is
+an in-cell source gap while TLS configuration remains a matrix choice. The
+other upstream files and product path-level coverage contract remain open.
+No runtime/schema/policy change, whole-repository oracle, Go-wide rate or
 production qualification is claimed.
 
 PQC-052C9G / ADR 0258 → `detector/go_ctr.go` exact `crypto/cipher.NewCTR`

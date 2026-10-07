@@ -47,11 +47,19 @@ counts: 536 Go files, `go.sum` and three workflow YAML files scanned;
 `docker/README.md` ignored. The frozen Stage 1/2 review explicitly excluded
 the three workflow files, so its claim that no CI file was reached is not
 valid for the actual scan input. A separate ignored acquisition-scope
-correction requests reviewer adjudication of those workflows and any metric
-adjustment. Until then, the reviewed site conclusions are bounded to the
-intended Go/root scope, not the entire scanned checkout. The product report
-still omits skipped/ignored file identities; reconstruction is not a report
-feature or a whole-tree completeness proof.
+correction requested reviewer adjudication of those workflows and any metric
+adjustment. The separately frozen independent addendum read all three
+workflows and confirmed zero direct in-tree cryptographic operations, so the
+original Go-site ledger is unchanged. It identifies one delegated external
+SLSA provenance-signing flow, non-cryptographic base64 credential handling
+and a go.mod/go.sum metadata diff. It also supersedes the frozen decision's
+ambiguous OpenPGP wording: signature verification is an in-cell source gap;
+TLS configuration remains outside the currently declared surface pending a
+matrix decision. The addendum verified the pinned upstream tree and report
+counts but could not open the local author correction note because of an OS
+access boundary; no claim depends on reading that note. The product report
+still omits skipped/ignored file identities; local reconstruction is not a
+report feature or a whole-repository completeness proof.
 
 This post-review reconciliation changes documentation only. `make
 test-governance` and `git diff --check` pass; scanner, parser, report,

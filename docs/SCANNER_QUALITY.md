@@ -9,7 +9,8 @@ all 36 reported Go finding locations in both modes as real calls, with no
 Go-site extras. Both modes emitted the same findings, coverage and posture:
 PQC GRAY and classical RED from seven MD5 calls. The review identified
 unrepresented scrypt key derivation, Poly1305 authentication, eight SHA-256
-sites and OpenPGP verification. TLS configuration, including
+sites and OpenPGP verification. The later independent addendum clarifies
+OpenPGP as an in-cell source gap. TLS configuration, including
 `InsecureSkipVerify`, needs an explicit support-matrix decision. This is
 source-only evidence, not a restic security verdict or a Go-wide rate.
 
@@ -22,19 +23,24 @@ application source. Do not erase true findings or infer runtime/build
 selection from file names alone; a versioned source-role and deterministic
 posture decision needs its own design and tests.
 
-The review's file-scope accounting has a separate correction pending. The
+The review's file-scope accounting has a separate frozen correction. The
 intended selection was 536 Go files plus four root files (**540**, not 541).
 The actual sparse checkout contained 544 non-Git files because three CI
 workflow YAMLs and `docker/README.md` were also admitted. Scanner code and
 checkout inventory reconstruct 540 scanned = 536 Go + `go.sum` + three
 workflows; four skipped = `go.mod` (one analyzed manifest), root LICENSE,
 root README and nested README; three of those skips are intentional ignores.
-The frozen review explicitly excluded CI, so it cannot establish that the
-three workflow inputs contain no unreported direct crypto. A separate
-reviewer addendum is required before scoring the actual full scanned input.
-Path-level skipped/ignored identities remain absent from product reports.
-Frozen worksheets, decisions, original author anchors and reports remain
-outside Git and unchanged. No detector, ruleset, policy or schema changed.
+The original Stage 2 review explicitly excluded CI. A separate independent
+addendum read all three workflows and found zero direct in-tree cryptographic
+operations, so their zero scanner findings do not add misses to this exact
+specimen. `docker.yml` delegates SLSA provenance signing to an external
+workflow; `tests.yml` contains credential/base64 plumbing and a go.mod/go.sum
+diff, not direct hashing. The addendum closes the local counter discrepancy,
+not the product need for path-level skipped/ignored identities. Remaining
+upstream files, binaries, archives and deployment/runtime behavior are not
+qualified. Frozen worksheets, decisions, addendum, original author anchors
+and reports remain outside Git and unchanged. No detector, ruleset, policy or
+schema changed.
 
 ## C9G bounded Go CTR stream/mode source checkpoint
 

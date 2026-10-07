@@ -27,9 +27,11 @@ both modes and records material scrypt/Poly1305/SHA-256 omissions plus
 test-only MD5 action-count disagreement. The original scope was misstated:
 536 Go plus four root files is 540, but sparse patterns admitted three scanned
 CI workflows and one ignored nested README, making 544 files in the actual
-input. Preserve the review and obtain a separate workflow/accounting addendum
-before scoring that full input. Binary/archive fixtures remain excluded;
-OpenPGP/TLS scope and per-cell thresholds require explicit decisions. Fresh
+input. A separate frozen non-author addendum finds zero direct crypto in those
+workflows, one delegated external provenance-signing flow and exact counter
+reconciliation for this specimen. Binary/archive fixtures remain excluded;
+OpenPGP verification is an in-cell source gap, while TLS configuration and
+per-cell thresholds require explicit decisions. Fresh
 positive applications, approved customer-representative evidence and
 independent language/build variants remain required.
 Full OpenSSL and other language-cell

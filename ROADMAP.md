@@ -8,10 +8,12 @@ four production uses are cloud-protocol hashes. Keep detection, purpose,
 source role and production action separate. Before admitting an offline
 application regression, resolve an acquisition mistake: 536 Go files plus
 four root files is 540, not 541; three CI YAMLs and a nested README raised
-the actual scanner input to 544 files, outside the reviewer's stated scope.
-The frozen decisions remain untouched and a separate reviewer addendum is
-needed for those workflows. Then bind safe source/coverage evidence, decide
-OpenPGP/TLS matrix scope and select bounded detector repairs. No scanner
+the actual scanner input to 544 files, outside the original reviewer's stated
+scope. A separately frozen addendum finds no direct crypto in those workflows,
+one delegated external provenance-signing flow and exact counter agreement;
+the earlier decisions remain untouched. Next bind safe offline source/coverage
+evidence, retain OpenPGP as an in-cell gap, decide TLS configuration scope,
+and select bounded detector repairs. No scanner
 behavior, Go-wide threshold or production qualification changes here.
 
 **Previous: PQC-052C9G.** Exact Go `crypto/cipher.NewCTR` calls now produce

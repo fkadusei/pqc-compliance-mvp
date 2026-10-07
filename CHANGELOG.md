@@ -1,5 +1,14 @@
 # Changelog
 
+- PQC-052B2G6C2 scope addendum: independent review of the three additionally
+  scanned restic CI workflows finds no direct in-tree crypto, one delegated
+  SLSA provenance-signing flow and exact 544/540/4/3 file-counter agreement.
+  The original Stage 1/2 decisions remain frozen; the addendum clarifies
+  OpenPGP verification as an in-cell source gap and leaves TLS configuration
+  to an explicit matrix decision. Product path-level skipped/ignored coverage,
+  offline fixture admission, source roles and missing primitives remain open.
+  No scanner, rule, policy or schema behavior changes.
+
 - PQC-052B2G6C2 independent application review reconciliation: retain the
   frozen restic v0.19.0 Stage 1/2 decisions outside Git. Both parser modes'
   36 Go findings are real source sites, but scrypt, Poly1305, selected

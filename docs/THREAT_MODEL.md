@@ -207,9 +207,12 @@ aggregate coverage counters do not name them. The intended 536 Go plus four
 root files were miscounted as 541; the actual checkout had 544 files, including
 three scanned CI workflows and one ignored nested README. The independent
 review verified all 36 Go finding locations, but excluded CI and therefore
-cannot approve a complete site denominator for the actual scanner input.
-Preserve the frozen decisions, obtain a separate workflow addendum and require
-root-relative skipped/ignored identities before coverage acceptance. Separately,
+could not alone approve the actual scanner input. A separately frozen reviewer
+addendum read the three workflows and found zero direct crypto, while noting
+one delegated external provenance-signing flow; exact local file/counter
+accounting is now closed for this specimen. Preserve all frozen decisions and
+still require root-relative skipped/ignored identities as a product coverage
+contract before general acceptance. Separately,
 real test-only MD5 calls can inflate production action counts without being
 false detections; do not suppress them by target-controlled filename alone.
 Source role, purpose and posture require versioned deterministic evidence and
