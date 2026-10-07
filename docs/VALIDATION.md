@@ -1,5 +1,36 @@
 # Validation Record
 
+## PQC-052B2G6C2 local Go source-role preview — 2026-10-07
+
+Change class: scanner-adjacent local CLI/report presentation, standalone
+version-1.0.0 schema/writer and documentation (ADR 0261). No detector,
+CryptoDB, signed report JSON, posture, selected-policy result, SQLite,
+hosted worker, import/API or tenant/network authority changed. The companion
+is local opt-in and not production-qualified.
+
+Passed locally: uncached sourcecontext/report/app tests; selected-policy
+integration; actual pinned restic CLI scan with both opt-in companions;
+`make test-scanner-quality` in native and non-cgo modes;
+`make test-governance`; affected sourcecontext/model/report/app/engine/policyeval
+race tests; `make build`; Windows AMD64 and ARM64 compile-only
+`make test-platform-builds`; `go vet ./...`; `go mod tidy -diff`.
+The first race invocation named a nonexistent `internal/selection` package;
+it was corrected to `internal/policyeval` and the full affected-package race
+command passed.
+Adversarial tests reject forged detector versions, non-Go and text evidence,
+unsafe names, malformed/duplicate/unordered IDs, invalid role/basis,
+inconsistent counts, oversized request and stale-companion overwrite. The
+real restic run emitted 36 findings, 18 Go test-source and 18 unresolved
+roles, zero withheld, a mode-`0600` sidecar, classical RED seven and PQC
+GRAY. The normal JSON has no local role fields; local HTML links and labels
+the companion. No target program or dependency was run.
+
+Intentionally omitted: database/browser/provider/Kubernetes/cloud live gates,
+because no such runtime/authority contract changed. Platform checks compile
+only; they are not Windows runtime qualification. Required remote CI/review
+is a separate merge gate. Source-role filename evidence does not prove build
+or purpose, and no production action count was reduced.
+
 ## PQC-052B2G6C2 opt-in local coverage path detail — 2026-10-06
 
 Change class: bounded repository collector, in-process engine/model and CLI

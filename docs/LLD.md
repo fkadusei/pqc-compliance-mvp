@@ -932,6 +932,18 @@ local file. HTML has only a static conditional link, not the path text.
 Ordinary overwrite closes if a stale companion exists; selected-policy scans
 use the same local opt-in path without changing their policy-result contract.
 
+ADR 0261 adds post-scan `sourcecontext.AnnotateLocal` only on local repository
+CLI opt-in. It accepts report 1.5/1.6 with bounded findings and classifies
+only repository/code findings from a numbered Go AST detector at a safe
+root-relative `*_test.go` path as `GO_TEST_SOURCE`; all other findings remain
+`UNRESOLVED`. Role pointers on reports/findings have `json:"-"` and cannot
+enter the signed JSON or deterministic policy. The standalone schema 1.0.0
+requires report-version/time metadata, counts, sorted unique 16-hex finding IDs,
+safe paths and closed role/basis pairs. The writer rechecks count conservation,
+512-entry capacity and withheld entries before atomic mode-`0600` output.
+HTML labels appear only for the local opt-in; ordinary overwrite refuses a
+stale sidecar. No build selection, runtime or purpose is inferred.
+
 Report JSON and HTML are rendered to private temporary files, synced, and atomically renamed with mode `0600`; output directories use `0700`. Existing reports require `--overwrite`. Atomicity is per artifact, so callers should still treat a complete command exit as the publication boundary.
 
 Before opening any candidate file, the scanner resolves both the repository root and candidate through the filesystem and computes the candidate's relative location under the canonical root. A path equal to `..` or beginning with `../` is rejected as a structured failure. Directory symlinks are not followed by `WalkDir`; file symlinks are permitted only when their resolved targets remain inside the authorized root.

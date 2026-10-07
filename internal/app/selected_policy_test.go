@@ -43,7 +43,7 @@ func selectedProfile(t *testing.T) (string, string) {
 func TestNormalScanExecutesPinnedProfile(t *testing.T) {
 	path, digest := selectedProfile(t)
 	dir := filepath.Join(t.TempDir(), "result")
-	args := []string{"scan", "--policy-profile", path, "--policy-digest", digest, "--coverage-paths", "--output", dir, "../../testdata/repositories/npm-lockfile-evidence"}
+	args := []string{"scan", "--policy-profile", path, "--policy-digest", digest, "--coverage-paths", "--source-roles", "--output", dir, "../../testdata/repositories/npm-lockfile-evidence"}
 	var out, errs bytes.Buffer
 	if err := Run(context.Background(), args, &out, &errs); err != nil {
 		t.Fatal(err)
@@ -66,6 +66,16 @@ func TestNormalScanExecutesPinnedProfile(t *testing.T) {
 		r.LocalCoveragePaths != nil || bytes.Contains(raw, []byte("coverage-paths")) {
 		t.Fatal("local coverage paths changed selected-policy report authority")
 	}
+	localRoles, err := os.ReadFile(filepath.Join(dir, "source-roles.json"))
+	if err != nil {
+		t.Fatal("selected-policy local source-role companion missing")
+	}
+	var roles model.LocalSourceRoles
+	if json.Unmarshal(localRoles, &roles) != nil || roles.FindingCount != len(r.Findings) ||
+		roles.GoTestSourceCount+roles.UnresolvedCount != len(r.Findings) || r.LocalSourceRoles != nil ||
+		bytes.Contains(raw, []byte("GO_TEST_SOURCE")) {
+		t.Fatal("local source roles changed selected-policy report authority")
+	}
 	rawPolicy, _ := os.ReadFile(filepath.Join(dir, "policy-evaluation.json"))
 	var result policyeval.Result
 	if json.Unmarshal(rawPolicy, &result) != nil {
@@ -77,7 +87,7 @@ func TestNormalScanExecutesPinnedProfile(t *testing.T) {
 		t.Fatal("policy/report association incorrect")
 	}
 	html, _ := os.ReadFile(filepath.Join(dir, "report.html"))
-	for _, want := range []string{"Selected local policy", "Key size: at least 3072 bits", "The observed value is below the policy minimum.", `href="coverage-paths.json"`} {
+	for _, want := range []string{"Selected local policy", "Key size: at least 3072 bits", "The observed value is below the policy minimum.", `href="coverage-paths.json"`, `href="source-roles.json"`} {
 		if !strings.Contains(string(html), want) {
 			t.Fatal("selected policy omitted from HTML", want)
 		}

@@ -431,3 +431,23 @@ signed result, and use a new output directory unless deliberately overwriting
 all local artifacts. The normal report JSON, history, hosted workers and
 posture decisions are unchanged. See [ADR 0260](docs/adr/0260-opt-in-local-coverage-path-detail.md)
 and the [standalone schema](docs/schema/coverage-paths.schema.json).
+
+To distinguish a narrow Go test-file fact from unproven build/runtime context
+in a local scan, opt in to the separate source-role preview:
+
+```bash
+./bin/pqcscan scan --source-roles --output pqcscan-output/restic-roles-demo \
+  testdata/public_repositories/restic-v0.19.0-source/repo
+```
+
+The private `source-roles.json` companion and local HTML label exact Go AST
+findings in `*_test.go` as `GO_TEST_SOURCE`; all other roles are `UNRESOLVED`.
+The companion holds at most 512 safe file/line entries, with counts and a
+`withheld` total. It may disclose repository structure. It is **not** signed,
+not sent to hosted services, and not a production build or purpose verdict.
+It never suppresses findings or changes RED/YELLOW/GREEN/GRAY. For pinned
+restic, all 36 findings and seven classical-RED calls remain, while the three
+reviewed test-only MD5 calls are labeled for human review. Use a new output
+directory or explicitly `--overwrite`; a normal scan will not silently retain
+an old sidecar. See [ADR 0261](docs/adr/0261-opt-in-local-go-source-role-preview.md)
+and the [standalone schema](docs/schema/source-roles.schema.json).

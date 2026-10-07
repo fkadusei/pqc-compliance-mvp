@@ -1,5 +1,11 @@
 # Changelog
 
+- PQC-052B2G6C2 / ADR 0261: add opt-in local `--source-roles` with a
+  private versioned Go test-file evidence companion and HTML review labels.
+  Preserve all findings, signed report JSON, selected policy and posture;
+  pinned restic remains 36 findings, seven classical-RED calls and PQC GRAY.
+  Build/purpose evidence and production-action semantics remain open.
+
 - PQC-052B2G6C2 / ADR 0260: add opt-in local `--coverage-paths` for repository
   scans. The same read-only walk records bounded root-relative manifest,
   intentionally ignored and certificate-candidate paths in a strict 1.0.0

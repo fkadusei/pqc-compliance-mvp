@@ -20,6 +20,7 @@ import (
 	"github.com/example/pqcscan/internal/policyprofile"
 	"github.com/example/pqcscan/internal/report"
 	"github.com/example/pqcscan/internal/scanner"
+	"github.com/example/pqcscan/internal/sourcecontext"
 	storage "github.com/example/pqcscan/internal/storage/sqlite"
 	"github.com/example/pqcscan/internal/supportmatrix"
 )
@@ -81,6 +82,7 @@ func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 	database := fs.String("database", "", "optional SQLite scan-history database")
 	overwrite := fs.Bool("overwrite", false, "atomically replace existing report files")
 	coveragePaths := fs.Bool("coverage-paths", false, "write local opt-in skipped/ignored file identities (may disclose target names)")
+	sourceRoles := fs.Bool("source-roles", false, "write local opt-in Go test-source role preview (does not change posture)")
 	profilePath := fs.String("policy-profile", "", "explicit local policy profile")
 	profileDigest := fs.String("policy-digest", "", "expected canonical policy SHA3-384 digest")
 	if err := fs.Parse(args[1:]); err != nil {
@@ -122,8 +124,8 @@ func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 	if err != nil {
 		return fmt.Errorf("target: %w", err)
 	}
-	if *coveragePaths && !targetInfo.IsDir() {
-		return errors.New("--coverage-paths requires a repository directory")
+	if (*coveragePaths || *sourceRoles) && !targetInfo.IsDir() {
+		return errors.New("local coverage/source-role options require a repository directory")
 	}
 	if err := validateOwner(*ownerName, *ownerEmail, *database != ""); err != nil {
 		return err
@@ -157,6 +159,18 @@ func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 			return err
 		}
 	}
+	sourceRolePath := filepath.Join(*output, "source-roles.json")
+	if *sourceRoles && !*overwrite {
+		if err := report.RefuseExisting(sourceRolePath); err != nil {
+			return err
+		}
+	} else if !*sourceRoles {
+		if _, err := os.Lstat(sourceRolePath); err == nil {
+			return errors.New("local source-role preview already exists; choose a new output directory or use --source-roles")
+		} else if !os.IsNotExist(err) {
+			return err
+		}
+	}
 	historyStore, err := openHistoryStore(ctx, *database, asset.ID)
 	if err != nil {
 		return err
@@ -181,6 +195,13 @@ func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	var localRoles *model.LocalSourceRoles
+	if *sourceRoles {
+		localRoles, err = sourcecontext.AnnotateLocal(&r)
+		if err != nil {
+			return err
+		}
+	}
 	if err := report.JSON(jp, r); err != nil {
 		return err
 	}
@@ -190,6 +211,11 @@ func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 			return errors.New("local coverage path detail is unavailable or inconsistent")
 		}
 		if err := report.LocalCoveragePaths(coveragePath, r.LocalCoveragePaths); err != nil {
+			return err
+		}
+	}
+	if *sourceRoles {
+		if err := report.LocalSourceRoles(sourceRolePath, localRoles); err != nil {
 			return err
 		}
 	}
@@ -214,6 +240,9 @@ func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 	}
 	if *coveragePaths {
 		fmt.Fprintf(out, "Local coverage paths (not part of signed report): %s\n", coveragePath)
+	}
+	if *sourceRoles {
+		fmt.Fprintf(out, "Local source roles (not part of signed report or posture): %s\n", sourceRolePath)
 	}
 	if err := persistReport(ctx, historyStore, r, out); err != nil {
 		return err
@@ -513,5 +542,5 @@ func usage(w io.Writer) {
 	fmt.Fprintln(w, "Local quantum-evidence review (not readiness approval): pqcscan quantum-evidence --report FILE")
 	fmt.Fprintln(w, "Local exact npm request/lock comparison (not installed-state proof): pqcscan npm-reconcile --manifest FILE --lock FILE")
 	fmt.Fprintln(w, "Capability reference: pqcscan capabilities [--format markdown|json]")
-	fmt.Fprintln(w, "pqcscan - deterministic post-quantum readiness inventory\n\nUsage:\n  pqcscan scan [--output DIR] [--coverage-paths] [--overwrite] [--database FILE] [asset options] <path>\n  pqcscan tls --endpoint host:port --allow-host host --platform PLATFORM --owner-name NAME --owner-email EMAIL [--database FILE] [--overwrite] [options]\n  pqcscan quantum-evidence --report FILE\n  pqcscan npm-reconcile --manifest FILE --lock FILE\n  pqcscan history list --database FILE [--asset-id ID] [--limit N]\n  pqcscan history show --database FILE --scan-id ID\n  pqcscan history compare --database FILE --baseline SCAN_ID --current SCAN_ID\n  pqcscan history prune --database FILE [--keep N] [--older-than DURATION]\n  pqcscan version")
+	fmt.Fprintln(w, "pqcscan - deterministic post-quantum readiness inventory\n\nUsage:\n  pqcscan scan [--output DIR] [--coverage-paths] [--source-roles] [--overwrite] [--database FILE] [asset options] <path>\n  pqcscan tls --endpoint host:port --allow-host host --platform PLATFORM --owner-name NAME --owner-email EMAIL [--database FILE] [--overwrite] [options]\n  pqcscan quantum-evidence --report FILE\n  pqcscan npm-reconcile --manifest FILE --lock FILE\n  pqcscan history list --database FILE [--asset-id ID] [--limit N]\n  pqcscan history show --database FILE --scan-id ID\n  pqcscan history compare --database FILE --baseline SCAN_ID --current SCAN_ID\n  pqcscan history prune --database FILE [--keep N] [--older-than DURATION]\n  pqcscan version")
 }

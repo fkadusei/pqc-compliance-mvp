@@ -1,5 +1,15 @@
 # Roadmap
 
+**Latest: PQC-052B2G6C2 / ADR 0261.** Local `--source-roles` now emits a
+private, opt-in Go test-file evidence companion and HTML labels. The pinned
+restic sample has 18 `GO_TEST_SOURCE` and 18 unresolved findings; all 36
+detections, seven classical-RED calls and PQC GRAY remain unchanged. This
+does not identify deployed code or alter production actions. Next is a
+separately versioned signed finding-context contract, build/purpose evidence
+and independently reviewed deterministic action-count policy. Then address
+reviewed scrypt, Poly1305, SHA-256 and OpenPGP misses in bounded slices.
+[ADR 0261](docs/adr/0261-opt-in-local-go-source-role-preview.md).
+
 **Latest: PQC-052B2G6C2 / ADR 0260.** `pqcscan scan --coverage-paths`
 now produces an opt-in, private local `coverage-paths.json` companion with
 bounded root-relative skipped/ignored names, closed reasons and a withheld

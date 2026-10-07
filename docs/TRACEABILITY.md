@@ -1,5 +1,17 @@
 # Architecture and delivery traceability
 
+PQC-052B2G6C2 / ADR 0261 → explicit local CLI `--source-roles`,
+post-scan `sourcecontext` exact Go AST/test-suffix classification, strict
+standalone schema/writer and HTML labels → bounded private `0600` companion
+with sorted safe finding IDs/paths, closed role/basis pairs and withheld counts.
+Restic local scan retains 36 findings, classical RED 7 and PQC GRAY while
+labeling three reviewed test-only MD5 calls; 18 of 36 findings have a Go
+test-source basis and the rest are unresolved. Signed report/selected policy,
+SQLite, hosted/import/API consumers, detector and tenant authority are
+unchanged. Adversarial and actual-CLI tests cover forged semantics/paths,
+count conservation, serialization isolation and overwrite. Build/purpose
+adjudication and signed production action semantics remain open.
+
 PQC-052B2G6C2 / ADR 0260 → opt-in CLI `--coverage-paths`, repository
 same-walk path capture, conservative model path admission, in-process-only
 engine transport, strict `coverage-paths.json` schema/writer and static HTML

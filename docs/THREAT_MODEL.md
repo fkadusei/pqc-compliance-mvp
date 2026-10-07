@@ -218,6 +218,17 @@ false detections; do not suppress them by target-controlled filename alone.
 Source role, purpose and posture require versioned deterministic evidence and
 adversarial tests. No application-security verdict or Go-wide rate follows.
 
+ADR 0261 addresses only the first, narrow reviewability step. Explicit local
+`--source-roles` labels safe Go AST `*_test.go` findings with a filename basis;
+all other roles remain unresolved. A test suffix is not a deployment build
+attestation, and debug-looking names do not establish debug-only use. Target
+paths can disclose structure or resemble secrets, so the companion is opt-in,
+root-relative/bounded/filtered, private and never part of signed/hosted JSON.
+Malformed identifiers, role/basis mismatches, ordering and count forgeries
+fail validation. A forged test filename cannot remove a finding or lower RED:
+posture and action counts stay unchanged. Reviewers still need build/purpose
+evidence and independent approval before production-action decisions.
+
 ADR 0259 confines the same application source to test-only data. A clean
 exact-commit local checkout is compared to its Git tree before publication;
 only 544 allowlisted regular text files and the original license are
