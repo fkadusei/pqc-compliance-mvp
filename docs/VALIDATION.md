@@ -1,5 +1,38 @@
 # Validation Record
 
+## ADR 0262 bounded fuzz campaign reliability — 2026-10-07
+
+Change class: CI/test infrastructure plus strict parsing of the existing
+local-only source-role companion. The signed report 1.5/1.6, detector,
+deterministic posture, SQLite, hosted worker/API, tenant/credential authority
+and product cryptographic-use profile are unchanged. The 2026-10-05 scheduled
+CI run `37303023173` ended **CANCELLED** at the former ten-minute fuzz job
+limit: twelve targets completed successfully and the final Active Directory
+identifier target was cancelled. That run is not a passing fuzz campaign.
+
+Passed locally: source-role unit/adversarial tests including a legitimate
+512-entry file, duplicate-key/oversize/invalid-UTF-8 rejection; a five-second
+focused source-role fuzz run (99,401 executions); all ten `make fuzz` local
+targets, including the new source-role parser (194,988 executions); full
+`make test-local` including frontend checks, Go tests and production-only npm
+audit; affected report/app/model race tests; `make test-governance`;
+native and non-cgo `make test-scanner-quality` plus non-cgo report/app tests;
+`make test-platform-builds` for Windows AMD64/ARM64 compilation;
+`go vet ./...`; `go mod tidy -diff`; `make build`; and YAML syntax parsing.
+`TestCIFuzzBudgetKeepsSetupHeadroom` passes with fourteen distinct targets,
+eight and a half minutes of requested fuzz time and at least five minutes
+reserved for setup under the twenty-minute cap.
+The bounded runs found no invariant failure; they are not exhaustive proof.
+
+`npm ci` reported three high-severity advisories in the complete dependency
+tree; the separately configured `npm audit --omit=dev --audit-level=high`
+inside `make test-local` passed. Development-dependency advisory triage remains
+a separate tracked item; this slice does not silently update dependencies.
+Post-merge manually dispatched GitHub CI/fuzz is **pending** and must not be
+called passed until every fuzz target and the job itself finish successfully.
+PR fuzz is intentionally skipped. Database/provider/Kubernetes/cloud live
+qualification is not selected because no such runtime or authority changed.
+
 ## PQC-052B2G6C2 local Go source-role preview — 2026-10-07
 
 Change class: scanner-adjacent local CLI/report presentation, standalone

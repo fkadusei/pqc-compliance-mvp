@@ -24,6 +24,16 @@ Next is a separately versioned signed context and independently approved
 deterministic production-action contract; missing crypto operations remain
 tracked separately.
 
+**Current fuzz reliability checkpoint:** ADR 0262 keeps fuzzing weekly and
+manually dispatchable, but raises the GitHub job limit from ten to twenty
+minutes after the 2026-10-05 campaign was cancelled during its final target.
+The local source-role JSON validator now rejects oversized, duplicate-key,
+invalid-UTF-8 and over-deep inputs before schema decoding; a bounded fuzz
+target joins local `make fuzz` and scheduled/manual CI. This hardens a local
+review artifact, not signed report or posture authority. A fresh complete
+manual CI/fuzz result on merged `main` is required before calling the remote
+campaign passed; the signed source/build-context contract remains next.
+
 **Python portability evidence:** PR #184 run 35743154594 passed native Python v3 parser checks on macOS, Linux and Windows, plus main/browser CI. This is parser-test evidence, not full native-runtime or enterprise qualification. D1 lockfile evidence is currently locally tested. See VALIDATION.md for exact scope.
 
 **Future naming decision:** ADR 0188 approves **CipherPosture** as the future brand, **Enterprise Cryptographic Posture Management** as the category, `cipherposture-platform` as the target repository and `cipherposture` as the target CLI. This is planned `PQC-055` migration only. Current PQCScan, `pqc-compliance-mvp` and all runtime/trust/schema identifiers remain authoritative.

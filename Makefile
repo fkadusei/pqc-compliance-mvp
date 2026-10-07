@@ -202,6 +202,7 @@ fuzz:
 	env GOCACHE=$(CURDIR)/.cache/go-build go test ./internal/scanner/repository -run '^$$' -fuzz FuzzPrivateKeyBodyNeverReported -fuzztime 20s
 	env GOCACHE=$(CURDIR)/.cache/go-build go test ./internal/scanner/certificate -run '^$$' -fuzz FuzzPublicPEMParser -fuzztime 10s
 	env GOCACHE=$(CURDIR)/.cache/go-build go test ./internal/scanner/manifest -run '^$$' -fuzz FuzzManifestParsers -fuzztime 10s
+	env GOCACHE=$(CURDIR)/.cache/go-build go test ./internal/report -run '^$$' -fuzz FuzzLocalSourceRolesJSON -fuzztime 10s
 	env GOCACHE=$(CURDIR)/.cache/go-build go test ./internal/discovery -run '^$$' -fuzz FuzzParseRepositoryObservationEvent -fuzztime 10s
 	env GOCACHE=$(CURDIR)/.cache/go-build go test ./internal/dashboard -run '^$$' -fuzz FuzzBuildAlgorithmInventory -fuzztime 10s
 	env GOCACHE=$(CURDIR)/.cache/go-build go test ./internal/classical -run '^$$' -fuzz FuzzTypedCryptographicParameterExtraction -fuzztime 10s

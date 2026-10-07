@@ -21,6 +21,13 @@ This policy replaces the release skill's blanket local full-suite requirement. G
 
 For scanner measurements, `make test-scanner-quality` runs native/non-cgo synthetic regression checkpoints. Passing those checkpoints is not evidence that known false positives or misses are acceptable. See [scanner quality](SCANNER_QUALITY.md).
 
+Scheduled/manual fuzz campaigns have a wall-clock limit that must include
+their summed target durations plus setup and compilation. Check each job's
+actual completion, not only successful preceding targets: skipped, timed-out
+or cancelled fuzz cannot be reported as passed. ADR 0262 records the first
+budget correction and local source-role parser target. Fuzzing is bounded
+adversarial evidence, not exhaustive accuracy or production qualification.
+
 Use the [release-validation skill](../.agents/skills/pqc-release-validation/SKILL.md) for the full baseline and domain-specific gates. Database, cloud, Kubernetes and live-provider tests apply only when their boundary is affected or the qualification/release scope requires them. Test selection never authorizes external scanning or resource creation.
 
 ## Planned change-aware CI acceptance

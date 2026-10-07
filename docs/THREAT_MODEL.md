@@ -229,6 +229,14 @@ fail validation. A forged test filename cannot remove a finding or lower RED:
 posture and action counts stay unchanged. Reviewers still need build/purpose
 evidence and independent approval before production-action decisions.
 
+ADR 0262 closes a resource/ambiguity edge on that local-only artifact:
+oversized JSON, invalid UTF-8, duplicate keys, deep structures and excessive
+tokens fail before schema/typed decoding. The companion is still not
+authenticated or suitable for hosted admission. Weekly fuzzing was already
+configured, but its ten-minute wall-clock cap cancelled the final target
+after earlier targets passed; the twenty-minute cap and explicit new parser
+target make completion observable without treating cancellation as a pass.
+
 ADR 0259 confines the same application source to test-only data. A clean
 exact-commit local checkout is compared to its Git tree before publication;
 only 544 allowlisted regular text files and the original license are
