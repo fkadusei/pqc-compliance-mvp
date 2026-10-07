@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>PQCScan — Project Atlas</title>
+  <meta name="description" content="Evidence-linked PQCScan project status, roadmap, risks, external dependencies and production qualification gates.">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to project overview</a>
+  <div class="site-shell">
+    <header class="topbar">
+      <a class="brand" href="#overview" aria-label="PQCScan Project Atlas home">
+        <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+        <span class="brand-copy"><strong>PQCScan</strong><small>Project atlas</small></span>
+      </a>
+      <div class="topbar-center"><span class="pulse-dot" aria-hidden="true"></span> Engineering snapshot <span class="topbar-divider">/</span> 07 Oct 2026</div>
+      <div class="topbar-actions" role="group" aria-label="Display theme">
+        <button type="button" class="theme-button" data-theme-choice="light" aria-pressed="false">☀ <span>Light</span></button>
+        <button type="button" class="theme-button" data-theme-choice="dark" aria-pressed="false">☾ <span>Dark</span></button>
+      </div>
+    </header>
+
+    <aside class="sidebar" aria-label="Project sections">
+      <div class="sidebar-intro">EXPLORE THE PROJECT</div>
+      <nav class="section-nav">
+        <a href="#overview" data-nav="overview"><span class="nav-glyph">◈</span> Overview <span class="nav-index">01</span></a>
+        <a href="#system" data-nav="system"><span class="nav-glyph">◇</span> System map <span class="nav-index">02</span></a>
+        <a href="#delivered" data-nav="delivered"><span class="nav-glyph">✓</span> Delivered <span class="nav-index">03</span></a>
+        <a href="#roadmap" data-nav="roadmap"><span class="nav-glyph">↗</span> Roadmap <span class="nav-index">04</span></a>
+        <a href="#concerns" data-nav="concerns"><span class="nav-glyph">!</span> Watchlist <span class="nav-index">05</span></a>
+        <a href="#dependencies" data-nav="dependencies"><span class="nav-glyph">⊞</span> External gates <span class="nav-index">06</span></a>
+        <a href="#qualification" data-nav="qualification"><span class="nav-glyph">▤</span> Qualification <span class="nav-index">07</span></a>
+        <a href="#evidence" data-nav="evidence"><span class="nav-glyph">⌁</span> Evidence <span class="nav-index">08</span></a>
+      </nav>
+      <div class="sidebar-foot">
+        <div class="sidebar-status"><span class="mini-dot"></span> Scanner-first priority active</div>
+        <p>This is an engineering status map, not a cryptographic compliance verdict.</p>
+        <a href="../PROJECT_CHARTER.md">Read the charter <span aria-hidden="true">↗</span></a>
+      </div>
+    </aside>
+
+    <main id="main">
+      <section id="overview" class="page-section hero-section" aria-labelledby="overview-title">
+        <div class="hero-grid">
+          <div class="hero-copy">
+            <div class="eyebrow"><span class="eyebrow-line"></span> PROJECT STATE / CURRENT SNAPSHOT</div>
+            <h1 id="overview-title">A working platform foundation.<br><em>Not yet a qualified product.</em></h1>
+            <p class="hero-lead">PQCScan can discover and assess cryptographic evidence, preserve provenance, run governed scans, and present results. The active work is making that evidence complete enough for enterprise decisions—and qualifying each exact deployment profile before calling it production-ready.</p>
+            <div class="hero-actions">
+              <a class="button button-primary" href="#roadmap">See where we are <span aria-hidden="true">↗</span></a>
+              <a class="button button-secondary" href="#concerns">Explore the concerns</a>
+            </div>
+          </div>
+          <div class="hero-visual" aria-label="Progress marker between built foundation and production qualification">
+            <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="orbit orbit-three"></div>
+            <div class="orbit-core"><span class="core-kicker">CURRENT POSITION</span><strong>Evidence<br>hardening</strong><span>Scanner truth → governed context</span></div>
+            <div class="orbit-label orbit-label-a">Foundation <b>built</b></div>
+            <div class="orbit-label orbit-label-b">Qualify <b>next</b></div>
+            <div class="orbit-label orbit-label-c">Enterprise <b>planned</b></div>
+          </div>
+        </div>
+        <div class="snapshot-strip" aria-label="Current project facts">
+          <article><span class="snapshot-value">8</span><span class="snapshot-label">bounded language targets</span><small>Not eight qualified ecosystems</small></article>
+          <article><span class="snapshot-value">30</span><span class="snapshot-label">typed asset relationships</span><small>Not yet a cryptographic knowledge graph</small></article>
+          <article><span class="snapshot-value">1.7</span><span class="snapshot-label">receive-first report context</span><small>Hosted issuance still disabled</small></article>
+          <article><span class="snapshot-value">0</span><span class="snapshot-label">complete deployment profiles</span><small>recorded as production qualified</small></article>
+        </div>
+        <div class="notice notice-amber"><span class="notice-icon">i</span><p><strong>How to read this atlas:</strong> “Built,” “locally qualified,” and “production qualified” are different gates. A passing test or a signed contract is not approval for a customer deployment. RED/YELLOW/GREEN/GRAY in scan reports are separate cryptographic posture states.</p></div>
+        <p class="source-line">Snapshot anchored to <code>main 3faf01b</code> · <a href="../STATUS.md">Canonical status</a> · <a href="../PROJECT_CHARTER.md">status vocabulary</a> · <a href="https://github.com/fkadusei/pqc-compliance-mvp/pull/231">latest merged slice ↗</a> · <a href="https://github.com/fkadusei/pqc-compliance-mvp/actions/runs/37665021654">main CI pass; fuzz skipped ↗</a></p>
+      </section>
+
+      <section id="system" class="page-section" aria-labelledby="system-title">
+        <div class="section-heading"><div><span class="section-number">02 / HOW IT FITS TOGETHER</span><h2 id="system-title">The system, end to end</h2></div><p>The executable path is real; the evidence and deployment boundaries are deliberately conservative.</p></div>
+        <div class="flow" role="list" aria-label="PQCScan data flow">
+          <article class="flow-card" role="listitem"><span class="flow-index">01</span><h3>Acquire</h3><p>Read-only repository, public certificate and explicit TLS collection. Governed discovery, scheduling, worker and imported-evidence paths exist.</p><span class="tag tag-built">Built / local paths</span><a href="../STATUS.md">Evidence ↗</a></article>
+          <div class="flow-arrow" aria-hidden="true">→</div>
+          <article class="flow-card" role="listitem"><span class="flow-index">02</span><h3>Normalize</h3><p>Language adapters, CryptoDB, CBOM, coverage and source provenance produce bounded findings. Unknown and missed semantics remain visible gaps.</p><span class="tag tag-active">Quality active</span><a href="../SCANNER_QUALITY.md">Measurements ↗</a></article>
+          <div class="flow-arrow" aria-hidden="true">→</div>
+          <article class="flow-card" role="listitem"><span class="flow-index">03</span><h3>Decide</h3><p>Deterministic, versioned PQC, classical, standards and scoped organization-policy assessment. AI cannot set posture.</p><span class="tag tag-built">Built / bounded</span><a href="../PROJECT_CHARTER.md">Rules ↗</a></article>
+          <div class="flow-arrow" aria-hidden="true">→</div>
+          <article class="flow-card" role="listitem"><span class="flow-index">04</span><h3>Preserve</h3><p>Hybrid-signed result acceptance, tenant-isolated PostgreSQL history and immutable audit are built. Report 1.7 source context is receive-first only.</p><span class="tag tag-local">Hosted foundation</span><a href="../adr/0263-receiver-first-finding-source-context.md">Boundary ↗</a></article>
+          <div class="flow-arrow" aria-hidden="true">→</div>
+          <article class="flow-card" role="listitem"><span class="flow-index">05</span><h3>Act on evidence</h3><p>Authenticated dashboard and private administration workflows are locally exercised. Notifications and remediation execution require separate authority.</p><span class="tag tag-local">Local qualification</span><a href="../STATUS.md">UI status ↗</a></article>
+        </div>
+        <div class="architecture-callout"><span class="callout-symbol">↳</span><div><strong>Trust boundary that matters most now</strong><p>A source file ending in <code>_test.go</code> is useful evidence about a test file, not proof of the deployed build or permission to reduce RED counts. Report 1.7 defines a constrained format, but current hosted jobs reject it until independent review and signed compatibility work are complete.</p></div><a href="../adr/0263-receiver-first-finding-source-context.md">Read ADR 0263 ↗</a></div>
+      </section>
+
+      <section id="delivered" class="page-section" aria-labelledby="delivered-title">
+        <div class="section-heading"><div><span class="section-number">03 / WHAT IS REAL</span><h2 id="delivered-title">Delivered capabilities</h2></div><p>Grouped by outcome rather than commit count. Each card states its qualification limit.</p></div>
+        <div class="card-grid">
+          <article class="feature-card"><div class="feature-top"><span class="feature-icon">⌕</span><span class="tag tag-built">Built</span></div><h3>Local cryptographic inventory</h3><p>Go CLI, modular repository and TLS scanning, public X.509 inspection, CryptoDB rules, normalized findings, CBOM, JSON/HTML, SQLite history and comparisons.</p><div class="feature-limit">Limit: bounded API/language patterns—not comprehensive ecosystem coverage.</div><a href="../STATUS.md">Status source ↗</a></article>
+          <article class="feature-card"><div class="feature-top"><span class="feature-icon">◇</span><span class="tag tag-built">Built</span></div><h3>Conservative assessment</h3><p>Independent PQC, classical-security, standards and coverage-aware decisions. Weak classical algorithms can be RED while quantum readiness stays GRAY.</p><div class="feature-limit">Limit: incomplete or unknown evidence never justifies blanket approval.</div><a href="../PROJECT_CHARTER.md">Charter ↗</a></article>
+          <article class="feature-card"><div class="feature-top"><span class="feature-icon">↻</span><span class="tag tag-local">Local qualification</span></div><h3>Governed scan workflow</h3><p>PostgreSQL tenant isolation, authenticated API, schedules, discovery, dispatch, leased worker, bounded acquisition, durable outbox and hybrid-signed result acceptance.</p><div class="feature-limit">Limit: evaluation and local deployment paths are not a complete production profile.</div><a href="../STATUS.md">Lifecycle status ↗</a></article>
+          <article class="feature-card"><div class="feature-top"><span class="feature-icon">⊞</span><span class="tag tag-local">Local qualification</span></div><h3>Browser and administration</h3><p>Authenticated dashboard, role-aware views, managed-local and external-provider lifecycle foundations, private workflows and a synthetic full-browser path.</p><div class="feature-limit">Limit: released listeners, approved external IdPs/custody and live browser breadth remain open.</div><a href="../PRODUCTION_QUALIFICATION_PLAN.md">Qualification plan ↗</a></article>
+          <article class="feature-card"><div class="feature-top"><span class="feature-icon">⇄</span><span class="tag tag-built">Built</span></div><h3>External evidence separation</h3><p>Imported scans keep customer-attested, partial provenance distinct from native lease-bound scans. Typed asset relationships and safe attributes exist.</p><div class="feature-limit">Limit: imports are not equivalent native evidence; relationships are not a full temporal graph.</div><a href="../STATUS.md">Provenance source ↗</a></article>
+          <article class="feature-card"><div class="feature-top"><span class="feature-icon">✧</span><span class="tag tag-local">Scoped live evidence</span></div><h3>Release and provider slices</h3><p>Signed worker/broker artifacts and local Kubernetes/Vault identity tests exist. One exact AWS imported-key GitHub App path has positive live evidence.</p><div class="feature-limit">Limit: full rotation, denial, HA, cloud and platform qualification is still missing.</div><a href="../PRODUCTION_QUALIFICATION_PLAN.md">Provider gates ↗</a></article>
+        </div>
+      </section>
+
+      <section id="roadmap" class="page-section" aria-labelledby="roadmap-title">
+        <div class="section-heading"><div><span class="section-number">04 / WHERE WE ARE</span><h2 id="roadmap-title">Roadmap position</h2></div><p>The project is past the executable MVP and inside the evidence-hardening stage. No percentage-complete claim is meaningful yet.</p></div>
+        <div class="roadmap-track" aria-label="Qualitative project roadmap">
+          <article class="roadmap-step completed"><div class="track-marker">✓</div><div class="step-body"><span>01 / FOUNDATION</span><h3>Executable scanner and deterministic posture</h3><p>CLI, reports, CBOM, certificate/TLS, history, safe evidence and modular adapters.</p><b>Delivered</b></div></article>
+          <article class="roadmap-step completed"><div class="track-marker">✓</div><div class="step-body"><span>02 / GOVERNED PLATFORM</span><h3>Tenant-safe jobs, signed results and local UI</h3><p>PostgreSQL/RLS, discovery/worker, imported provenance, policy execution and browser foundations.</p><b>Built / locally exercised</b></div></article>
+          <article class="roadmap-step current"><div class="track-marker">●</div><div class="step-body"><span>03 / CURRENT POSITION · PQC-052</span><h3>Scanner truth and decision-grade evidence</h3><p>Independent public-application review, source/build context, known misses and per-cell quality measurement. Report 1.7 is a receiver-first contract, not a hosted result.</p><b>Active P0</b></div></article>
+          <article class="roadmap-step future"><div class="track-marker">4</div><div class="step-body"><span>04 / CONTROLLED EXPANSION</span><h3>Policy lifecycle, graph and broader assets</h3><p>Signed context rollout after review, purpose/action policy, PQC-053 temporal graph, store/Windows/mainframe and regional policy tracks.</p><b>Planned / parallel</b></div></article>
+          <article class="roadmap-step future"><div class="track-marker">5</div><div class="step-body"><span>05 / EXACT PROFILE QUALIFICATION</span><h3>Approve a deployable enterprise profile</h3><p>Live provider, customer/platform, HA, recovery, rotation, audit, capacity and independent approval for one exact profile.</p><b>Not yet qualified</b></div></article>
+        </div>
+        <div class="now-grid">
+          <article class="now-card"><span class="mini-kicker">NEXT PRODUCT GATE</span><h3>Review report 1.7 before activation</h3><p>Independent reviewer adjudicates source/build/purpose semantics. Then an explicit job/lease/profile capability and hybrid-signed acceptance can be built without downgrading older evidence.</p><a href="../adr/0263-receiver-first-finding-source-context.md">Decision record ↗</a></article>
+          <article class="now-card"><span class="mini-kicker">NEXT SCANNER GATE</span><h3>Close measured detection gaps</h3><p>Restic source review found unrepresented scrypt, Poly1305, SHA-256 and OpenPGP operations. Fix in bounded, independently checked slices; keep existing oracle disagreements visible.</p><a href="../SCANNER_QUALITY.md">Quality evidence ↗</a></article>
+          <article class="now-card"><span class="mini-kicker">PARALLEL, NOT A SUBSTITUTE</span><h3>Graph, identity and brand</h3><p>PQC-053 graph context, production identity/deployment and PQC-055 CipherPosture naming migration run alongside—not ahead of—the scanner evidence gates.</p><a href="../STATUS.md">Priorities ↗</a></article>
+        </div>
+      </section>
+
+      <section id="concerns" class="page-section" aria-labelledby="concerns-title">
+        <div class="section-heading"><div><span class="section-number">05 / WHAT COULD GO WRONG</span><h2 id="concerns-title">Areas to watch closely</h2></div><p>These are decision and deployment risks, not a claim that each is an exploitable vulnerability.</p></div>
+        <div class="risk-toolbar"><label class="search-field"><span aria-hidden="true">⌕</span><span class="visually-hidden">Search concerns</span><input id="risk-search" type="search" placeholder="Search concerns, controls, work items…" autocomplete="off"></label><div class="risk-filters" role="group" aria-label="Filter concerns"><button type="button" data-risk-filter="all" aria-pressed="true">All</button><button type="button" data-risk-filter="evidence" aria-pressed="false">Evidence</button><button type="button" data-risk-filter="platform" aria-pressed="false">Platform</button><button type="button" data-risk-filter="governance" aria-pressed="false">Governance</button></div></div>
+        <p id="risk-result" class="risk-result" role="status" aria-live="polite">Showing 11 concerns</p>
+        <div class="risk-list" id="risk-list">
+          <article class="risk-card" data-risk="evidence" data-search="coverage false assurance scanner PQC-052 zero findings unsupported fallback"><div class="risk-number">01</div><div class="risk-main"><div class="risk-meta"><span class="tag tag-active">Evidence / active</span><span>PQC-052</span></div><h3>Coverage can look more complete than it is</h3><p>Zero findings or successful file traversal do not prove semantic crypto coverage. Unsupported/fallback paths and missing algorithms can distort decisions.</p><div class="risk-action"><strong>Control to finish</strong><span>Independent positive/negative corpus, per-cell thresholds, explicit unsupported/failed coverage and no false GREEN.</span></div></div><a href="../SCANNER_QUALITY.md" aria-label="Read scanner quality evidence">↗</a></article>
+          <article class="risk-card" data-risk="evidence" data-search="restic missed scrypt Poly1305 SHA-256 OpenPGP known gaps MD5"><div class="risk-number">02</div><div class="risk-main"><div class="risk-meta"><span class="tag tag-active">Evidence / active</span><span>Restic review</span></div><h3>Known operation misses remain</h3><p>The pinned restic review verified existing findings but found scrypt, Poly1305, multiple SHA-256 sites and OpenPGP verification absent from detection.</p><div class="risk-action"><strong>Control to finish</strong><span>Bounded source detectors, frozen independent answers and native/non-cgo regressions before broader claims.</span></div></div><a href="../STATUS.md" aria-label="Read restic review status">↗</a></article>
+          <article class="risk-card" data-risk="evidence governance" data-search="test-only production action source role build purpose report 1.7 RED"><div class="risk-number">03</div><div class="risk-main"><div class="risk-meta"><span class="tag tag-active">Decision / active</span><span>ADR 0263</span></div><h3>Test-file evidence is not a remediation exemption</h3><p>A <code>_test.go</code> label does not prove the deployed build. Report 1.7 has no hosted producer or approved production-action count.</p><div class="risk-action"><strong>Control to finish</strong><span>Independent build/purpose review, signed compatibility and separate deterministic action policy; never silently drop findings.</span></div></div><a href="../adr/0263-receiver-first-finding-source-context.md" aria-label="Read source-context decision">↗</a></article>
+          <article class="risk-card" data-risk="evidence governance" data-search="imports external customer attested native equivalence provenance DLP"><div class="risk-number">04</div><div class="risk-main"><div class="risk-meta"><span class="tag tag-watch">Trust / open</span><span>Imports</span></div><h3>Imported scan data is not native scan proof</h3><p>Third-party results may be partial, customer-attested and structurally different. Treating their status as equivalent could create false assurance.</p><div class="risk-action"><strong>Control to finish</strong><span>Importer identity, quarantine/DLP, vendor mappings, comparable-coverage certification and durable provenance badges.</span></div></div><a href="../THREAT_MODEL.md" aria-label="Read import threat model">↗</a></article>
+          <article class="risk-card" data-risk="platform" data-search="identity OIDC SAML LDAP Active Directory AD channel binding MFA bootstrap custody"><div class="risk-number">05</div><div class="risk-main"><div class="risk-meta"><span class="tag tag-watch">Identity / open</span><span>PQC-043</span></div><h3>Production identity is not the local test identity</h3><p>Managed-local and OIDC/SAML/LDAP paths have substantial code and local tests, but approved provider sources, custody, released listeners and broad live qualification remain.</p><div class="risk-action"><strong>Control to finish</strong><span>Exact IdP and MFA profiles; AD channel-binding proof before enabling AD; private/public plane and outage tests.</span></div></div><a href="../PRODUCTION_QUALIFICATION_PLAN.md" aria-label="Read identity qualification plan">↗</a></article>
+          <article class="risk-card" data-risk="platform" data-search="KMS Vault GitHub Kubernetes OpenShift PostgreSQL high availability recovery rotation"><div class="risk-number">06</div><div class="risk-main"><div class="risk-meta"><span class="tag tag-watch">Operations / open</span><span>Qualification</span></div><h3>Local passes do not cover real outages</h3><p>Single-node and Docker Desktop drills do not establish production HA, provider throttling, rotation, backup/restore, cluster policy or air-gap behavior.</p><div class="risk-action"><strong>Control to finish</strong><span>Run exact-profile negative, failover, rollback, quota and audit-correlation runbooks on approved infrastructure.</span></div></div><a href="../PRODUCTION_QUALIFICATION_PLAN.md" aria-label="Read production qualification plan">↗</a></article>
+          <article class="risk-card" data-risk="platform governance" data-search="secrets private keys custody tenant RLS support delegated admin agent"><div class="risk-number">07</div><div class="risk-main"><div class="risk-meta"><span class="tag tag-watch">Security / continuous</span><span>Trust boundaries</span></div><h3>Secret and tenant isolation must survive every adapter</h3><p>No private-key bodies belong in reports or storage. Providers, support staff, agents and imported evidence must not create tenant or policy authority from target content.</p><div class="risk-action"><strong>Control to finish</strong><span>Keep least privilege, forced RLS, opaque custody, canaries, replay/downgrade tests and independent reviews in every new path.</span></div></div><a href="../THREAT_MODEL.md" aria-label="Read trust boundary threat model">↗</a></article>
+          <article class="risk-card" data-risk="platform" data-search="CI fuzz advisories dev dependencies npm supply chain signed artifact release"><div class="risk-number">08</div><div class="risk-main"><div class="risk-meta"><span class="tag tag-watch">Supply chain / open</span><span>CI and release</span></div><h3>Passing CI is narrower than release assurance</h3><p>Fuzzing is bounded; the new fifteen-target campaign still needs its full scheduled/manual run. Full npm install reports three high dev-tree advisories, while the production-only audit passes.</p><div class="risk-action"><strong>Control to finish</strong><span>Review dev-tool updates deliberately, retain signed SBOM/provenance checks, then qualify exact immutable releases and rollback.</span></div></div><a href="../VALIDATION.md" aria-label="Read validation and CI evidence">↗</a></article>
+          <article class="risk-card" data-risk="governance" data-search="owner email verified directory notifications relationships graph impact"><div class="risk-number">09</div><div class="risk-main"><div class="risk-meta"><span class="tag tag-planned">Context / planned</span><span>PQC-047 / 053</span></div><h3>Relationships and owners need verification</h3><p>Thirty typed asset relationships exist, but verified owner-directory identity, notifications and a temporal cryptographic knowledge graph are not complete.</p><div class="risk-action"><strong>Control to finish</strong><span>Bind provenance/freshness, authorized one-hop and graph views, verified owner mapping and opt-in notification governance.</span></div></div><a href="../STATUS.md" aria-label="Read asset context status">↗</a></article>
+          <article class="risk-card" data-risk="governance" data-search="policy regional exception remediation simulation execution AI brand CipherPosture"><div class="risk-number">10</div><div class="risk-main"><div class="risk-meta"><span class="tag tag-planned">Scope / planned</span><span>PQC-026–055</span></div><h3>Expansion can outrun review authority</h3><p>Regional policies, signed distribution, new stores/platforms, AI agents, branding and remediation execution are separate governed tracks—not switches to turn on after a successful demo.</p><div class="risk-action"><strong>Control to finish</strong><span>Version and review each new contract; keep remediation write authority and AI posture decisions outside scanner discovery.</span></div></div><a href="../PROJECT_CHARTER.md" aria-label="Read project charter">↗</a></article>
+          <article class="risk-card" data-risk="governance" data-search="documentation roadmap drift historical status source of truth stale snapshot"><div class="risk-number">11</div><div class="risk-main"><div class="risk-meta"><span class="tag tag-watch">Governance / ongoing</span><span>Docs and release</span></div><h3>Historical notes can masquerade as current plans</h3><p>A large project accumulates old “latest” and “next” labels. This atlas is also a snapshot; neither should silently override the current charter, status and approved qualification evidence.</p><div class="risk-action"><strong>Control to finish</strong><span>Keep dated checkpoints explicit, test links and status vocabulary, and refresh the atlas from canonical records after material changes.</span></div></div><a href="../DOCUMENTATION_HOME.md" aria-label="Read documentation home">↗</a></article>
+        </div>
+        <p id="risk-empty" class="empty-message" hidden>No concerns match these filters. Clear the search or select “All.”</p>
+      </section>
+
+      <section id="dependencies" class="page-section" aria-labelledby="dependencies-title">
+        <div class="section-heading"><div><span class="section-number">06 / WHAT CODE ALONE CANNOT CLOSE</span><h2 id="dependencies-title">External gates, not dead ends</h2></div><p>No documented hard impossibility was found in this review. These gates require evidence, authority or environments outside this repository.</p></div>
+        <div class="dependency-grid">
+          <article class="dependency-card"><span class="dependency-no">A</span><h3>Independent adjudication</h3><p>A non-author must review source-role/build/purpose answers, the restic workflow citation correction and representative scanner-quality thresholds before they influence production decisions.</p><span>Needed from: security reviewer / approved evidence owner</span></article>
+          <article class="dependency-card"><span class="dependency-no">B</span><h3>Representative customer evidence</h3><p>Public samples and synthetic fixtures do not establish every language/library/build path or enterprise scale. Approved real-world examples must remain in restricted evidence storage.</p><span>Needed from: pilot organizations and legal/data owners</span></article>
+          <article class="dependency-card"><span class="dependency-no">C</span><h3>Approved live providers</h3><p>Exact KMS/GitHub positive slices exist, but complete Vault, result-signing, IdP, directory and cloud operational qualification needs temporary least-privilege access and audited test resources.</p><span>Needed from: platform, identity and cloud operators</span></article>
+          <article class="dependency-card"><span class="dependency-no">D</span><h3>Production platform and recovery</h3><p>Docker Desktop and single-node recovery cannot prove Kubernetes/OpenShift policy, PostgreSQL HA, backup/restore, air-gap, customer network or disaster recovery.</p><span>Needed from: deployment owner and recovery lead</span></article>
+          <article class="dependency-card"><span class="dependency-no">E</span><h3>Independent sign-off</h3><p>Production qualification is for an exact release, region, provider, crypto profile and deployment—not for the product in general. Security, audit, operations and an independent approver must sign the evidence.</p><span>Needed from: qualification team</span></article>
+          <article class="dependency-card"><span class="dependency-no">F</span><h3>Brand and platform choices</h3><p>CipherPosture is an approved future direction, not a safe immediate rename. Windows AD DS/channel binding, first production hosting profile and regional policy priorities need explicit choices and external verification.</p><span>Needed from: product, legal and target customers</span></article>
+        </div>
+        <div class="notice notice-blue"><span class="notice-icon">→</span><p><strong>What can continue now:</strong> cloud-free scanner fixes, source-context contract work, safe graph design, browser/API hardening and disposable regression tests. External gates block a production qualification claim, not all development.</p></div>
+      </section>
+
+      <section id="qualification" class="page-section" aria-labelledby="qualification-title">
+        <div class="section-heading"><div><span class="section-number">07 / THE RELEASE GATE</span><h2 id="qualification-title">What production qualification still takes</h2></div><p>One exact deployment profile at a time. “Runbook exists” is not the same as “runbook passed.”</p></div>
+        <div class="qualification-table-wrap"><table class="qualification-table"><thead><tr><th scope="col">Domain</th><th scope="col">Evidence available now</th><th scope="col">Still required for production</th><th scope="col">State</th></tr></thead><tbody>
+          <tr><th scope="row">Scanner quality</th><td>Bounded eight-language adapters; public/synthetic cases and some independent review.</td><td>Representative corpus, reviewed false-positive/negative and coverage thresholds per cell.</td><td><span class="tag tag-active">Active</span></td></tr>
+          <tr><th scope="row">Worker &amp; discovery</th><td>Governed jobs, signed result path and exact evaluation end-to-end runs.</td><td>Released workload identity/custody, controlled egress, HA, quotas, recovery and audits.</td><td><span class="tag tag-local">Local</span></td></tr>
+          <tr><th scope="row">KMS &amp; Vault</th><td>Provider-neutral contracts, local tests and narrow AWS App-signing/GitHub positive evidence.</td><td>Result-signing live gates, wrong-authority denial, rotation, outage, quota and audit correlation.</td><td><span class="tag tag-watch">Partial</span></td></tr>
+          <tr><th scope="row">Identity &amp; admin</th><td>Managed-local and external-provider foundations; synthetic browser/private-flow qualification.</td><td>Approved IdP/directory sources, custody, assurance, released private/public listeners and incident recovery.</td><td><span class="tag tag-local">Local</span></td></tr>
+          <tr><th scope="row">PostgreSQL</th><td>Forced RLS, immutable records and local single-node stop/start recovery.</td><td>Failover, backup/restore, load, migrations and upgrade/rollback on approved topology.</td><td><span class="tag tag-watch">Open</span></td></tr>
+          <tr><th scope="row">Kubernetes / OpenShift</th><td>Signed-image/Helm contracts and local Docker Desktop CSI, PKI and admission drills.</td><td>Exact runtime/storage/CNI/SCC, isolation, node/pod recovery, air-gap and upgrade evidence.</td><td><span class="tag tag-watch">Open</span></td></tr>
+          <tr><th scope="row">Windows / AD</th><td>Cross-builds and Samba-shaped compatibility checks.</td><td>Channel-binding-capable AD path plus real Windows Server/customer environment testing.</td><td><span class="tag tag-planned">Not qualified</span></td></tr>
+          <tr><th scope="row">Import &amp; policy</th><td>Explicit partial import provenance and versioned deterministic policy foundations.</td><td>Importer identity/DLP/vendor certification; governed policy lifecycle, exceptions and positive-evidence review.</td><td><span class="tag tag-watch">Open</span></td></tr>
+          <tr><th scope="row">Approval</th><td>Runbooks and restricted evidence template are written.</td><td>Retained exact-profile positive/negative, recovery, cost and audit evidence; independent approval.</td><td><span class="tag tag-planned">Not granted</span></td></tr>
+        </tbody></table></div>
+        <div class="qualification-path"><div><b>01</b><span>Freeze exact profile and release</span></div><i aria-hidden="true">→</i><div><b>02</b><span>Run denial, positive and outage tests</span></div><i aria-hidden="true">→</i><div><b>03</b><span>Correlate audit, cost and recovery</span></div><i aria-hidden="true">→</i><div><b>04</b><span>Independent approve / reject</span></div></div>
+        <p class="source-line">See the <a href="../PRODUCTION_QUALIFICATION_PLAN.md">master qualification plan</a>, <a href="../THREAT_MODEL.md">threat model</a> and <a href="../VALIDATION.md">validation record</a>.</p>
+      </section>
+
+      <section id="evidence" class="page-section evidence-section" aria-labelledby="evidence-title">
+        <div class="section-heading"><div><span class="section-number">08 / VERIFY THE CLAIMS</span><h2 id="evidence-title">Evidence &amp; reading path</h2></div><p>This site is a dated synthesis. Follow the source documents for precise scope; check live systems before acting on a stale snapshot.</p></div>
+        <div class="evidence-grid">
+          <a class="evidence-card" href="../PROJECT_CHARTER.md"><span>01 / AUTHORITY</span><strong>Project charter</strong><small>Status vocabulary and non-negotiable trust boundaries</small><b aria-hidden="true">↗</b></a>
+          <a class="evidence-card" href="../STATUS.md"><span>02 / CANONICAL STATE</span><strong>Current status</strong><small>Built, locally qualified, production gaps and immediate queue</small><b aria-hidden="true">↗</b></a>
+          <a class="evidence-card" href="../SCANNER_QUALITY.md"><span>03 / MEASUREMENT</span><strong>Scanner quality</strong><small>Pinned findings, known misses and qualification limits</small><b aria-hidden="true">↗</b></a>
+          <a class="evidence-card" href="../THREAT_MODEL.md"><span>04 / RISK</span><strong>Threat model</strong><small>Attack paths, existing controls and residual work</small><b aria-hidden="true">↗</b></a>
+          <a class="evidence-card" href="../PRODUCTION_QUALIFICATION_PLAN.md"><span>05 / EXIT GATE</span><strong>Qualification plan</strong><small>Exact-profile tests, evidence and independent approvals</small><b aria-hidden="true">↗</b></a>
+          <a class="evidence-card" href="../VALIDATION.md"><span>06 / TEST RECORD</span><strong>Validation record</strong><small>What passed locally and what remains unverified</small><b aria-hidden="true">↗</b></a>
+          <a class="evidence-card" href="../adr/0263-receiver-first-finding-source-context.md"><span>07 / CURRENT DECISION</span><strong>ADR 0263</strong><small>Report 1.7 source-context boundary and future rollout gates</small><b aria-hidden="true">↗</b></a>
+          <a class="evidence-card" href="../PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html"><span>08 / VISUAL DETAIL</span><strong>Production architecture</strong><small>Maintained diagram and component-level data flows</small><b aria-hidden="true">↗</b></a>
+        </div>
+        <div class="evidence-bottom"><div><strong>Root planning documents</strong><p><a href="../../ROADMAP.md">Roadmap ↗</a> · <a href="../../TODOS.md">TODOs ↗</a> · <a href="https://github.com/fkadusei/pqc-compliance-mvp/pull/231">Latest merged PR ↗</a>. The two planning documents work through the local launcher; only the GitHub link needs internet and repository access.</p></div><div><strong>Refresh discipline</strong><p>Compare the current branch, PR checks, provider evidence and approved qualification packet before a deployment decision. The site does not fetch live data.</p></div></div>
+      </section>
+
+      <footer class="site-footer"><div><span class="footer-mark">P</span><strong>PQCScan Project Atlas</strong><small>Snapshot · 07 Oct 2026 · main 3faf01b</small></div><p>Built to make uncertainty visible. Architecture colors and project labels are not cryptographic posture.</p><a href="#overview">Back to top ↑</a></footer>
+    </main>
+  </div>
+</body>
+</html>
