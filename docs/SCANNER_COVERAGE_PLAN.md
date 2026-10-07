@@ -21,8 +21,12 @@ blind review manifest. Both modes originally revealed one Python quoted-string
 false RED; B2G6B masks that inert text and preserves real calls/closed lexical
 coverage. B2G6C1 pins two complete MarkupSafe versions as an untuned negative
 holdout, exposing unsupported files and conservative non-cgo f-string failures.
-B2G6C still needs a non-author reviewer, fresh positive and customer-
-representative applications, and more independent language/build variants.
+B2G6C now prioritizes non-author source-first review of a pinned restic
+v0.19.0 Go-source selection before more detector micro-slices. Its local
+native/non-cgo observations are preliminary, exclude binary/CI/non-Go files,
+and set no accuracy threshold or whole-application posture. Fresh positive
+applications, approved customer-representative evidence and independent
+language/build variants remain required.
 Full OpenSSL and other language-cell
 qualification remains open.
 Go receiver/alias/dataflow/key/build and
