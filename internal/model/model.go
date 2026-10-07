@@ -1,6 +1,7 @@
 package model
 
 import (
+	"encoding/hex"
 	"io/fs"
 	"strings"
 	"time"
@@ -102,29 +103,30 @@ type Asset struct {
 }
 
 type Finding struct {
-	Assessment    *Assessment              `json:"assessment,omitempty"`
-	ID            string                   `json:"id"`
-	RuleID        string                   `json:"rule_id"`
-	RuleVersion   string                   `json:"rule_version"`
-	Scanner       string                   `json:"scanner"`
-	Category      string                   `json:"category"`
-	Algorithm     string                   `json:"algorithm"`
-	Use           string                   `json:"use,omitempty"`
-	QuantumRisk   bool                     `json:"quantum_risk"`
-	Status        Status                   `json:"status"`
-	Confidence    string                   `json:"confidence"`
-	Detector      string                   `json:"detector"`
-	EvidenceKind  string                   `json:"evidence_kind"`
-	SemanticFacts []string                 `json:"semantic_facts,omitempty"`
-	Location      Location                 `json:"location"`
-	Locations     []Location               `json:"locations,omitempty"`
-	Suppressed    bool                     `json:"suppressed,omitempty"`
-	SuppressionID string                   `json:"suppression_id,omitempty"`
-	Evidence      string                   `json:"evidence,omitempty"`
-	Remediation   string                   `json:"remediation,omitempty"`
-	Classical     *ClassicalAssessment     `json:"classical_security,omitempty"`
-	Standards     []StandardAssessment     `json:"standards,omitempty"`
-	Parameters    *CryptographicParameters `json:"cryptographic_parameters,omitempty"`
+	Assessment      *Assessment              `json:"assessment,omitempty"`
+	LocalSourceRole *LocalSourceRoleEvidence `json:"-"`
+	ID              string                   `json:"id"`
+	RuleID          string                   `json:"rule_id"`
+	RuleVersion     string                   `json:"rule_version"`
+	Scanner         string                   `json:"scanner"`
+	Category        string                   `json:"category"`
+	Algorithm       string                   `json:"algorithm"`
+	Use             string                   `json:"use,omitempty"`
+	QuantumRisk     bool                     `json:"quantum_risk"`
+	Status          Status                   `json:"status"`
+	Confidence      string                   `json:"confidence"`
+	Detector        string                   `json:"detector"`
+	EvidenceKind    string                   `json:"evidence_kind"`
+	SemanticFacts   []string                 `json:"semantic_facts,omitempty"`
+	Location        Location                 `json:"location"`
+	Locations       []Location               `json:"locations,omitempty"`
+	Suppressed      bool                     `json:"suppressed,omitempty"`
+	SuppressionID   string                   `json:"suppression_id,omitempty"`
+	Evidence        string                   `json:"evidence,omitempty"`
+	Remediation     string                   `json:"remediation,omitempty"`
+	Classical       *ClassicalAssessment     `json:"classical_security,omitempty"`
+	Standards       []StandardAssessment     `json:"standards,omitempty"`
+	Parameters      *CryptographicParameters `json:"cryptographic_parameters,omitempty"`
 }
 
 type Suppression struct {
@@ -182,6 +184,45 @@ type LocalCoveragePath struct {
 	Kind string `json:"kind"`
 }
 
+// LocalSourceRoles is a bounded, opt-in CLI-only source-role preview. It does
+// not enter the signed finding/report schema or influence any posture value.
+type LocalSourceRoles struct {
+	SchemaVersion       string                 `json:"schema_version"`
+	Scope               string                 `json:"scope"`
+	ReportSchemaVersion string                 `json:"report_schema_version"`
+	ToolVersion         string                 `json:"tool_version"`
+	ReportGeneratedAt   time.Time              `json:"report_generated_at"`
+	FindingCount        int                    `json:"finding_count"`
+	GoTestSourceCount   int                    `json:"go_test_source_count"`
+	UnresolvedCount     int                    `json:"unresolved_count"`
+	Withheld            int                    `json:"withheld"`
+	Entries             []LocalSourceRoleEntry `json:"entries"`
+}
+
+const (
+	LocalSourceRolesSchemaVersion = "1.0.0"
+	LocalSourceRolesScope         = "LOCAL_OPT_IN_GO_SOURCE_ROLE"
+	LocalSourceRolesMaxEntries    = 512
+	LocalSourceRolesMaxFindings   = 10000
+	LocalRoleGoTestSource         = "GO_TEST_SOURCE"
+	LocalRoleUnresolved           = "UNRESOLVED"
+	LocalRoleBasisGoTestSuffix    = "GO_AST_TEST_FILE_SUFFIX"
+	LocalRoleBasisUnresolved      = "BUILD_CONTEXT_UNPROVEN"
+)
+
+type LocalSourceRoleEvidence struct {
+	Role  string `json:"role"`
+	Basis string `json:"basis"`
+}
+
+type LocalSourceRoleEntry struct {
+	FindingID string `json:"finding_id"`
+	File      string `json:"file"`
+	Line      int    `json:"line"`
+	Role      string `json:"role"`
+	Basis     string `json:"basis"`
+}
+
 // ValidLocalCoveragePath admits only a conservative root-relative ASCII
 // identity. A withheld path still contributes to coverage counts; target-
 // controlled names cannot become report text merely by matching an extension.
@@ -202,6 +243,16 @@ func ValidLocalCoveragePath(path string) bool {
 		}
 	}
 	return true
+}
+
+// ValidLocalFindingID keeps local companion references to generated short
+// hexadecimal identities; untrusted free-form IDs are withheld.
+func ValidLocalFindingID(id string) bool {
+	if len(id) != 16 || id != strings.ToLower(id) {
+		return false
+	}
+	_, err := hex.DecodeString(id)
+	return err == nil
 }
 
 func (c Coverage) Complete() bool {
@@ -241,6 +292,7 @@ type Report struct {
 	CBOM               []Component                `json:"cbom"`
 	Coverage           Coverage                   `json:"coverage"`
 	LocalCoveragePaths *LocalCoveragePaths        `json:"-"`
+	LocalSourceRoles   *LocalSourceRoles          `json:"-"`
 	Suppressions       []Suppression              `json:"suppressions,omitempty"`
 	Errors             []ScanError                `json:"errors,omitempty"`
 }

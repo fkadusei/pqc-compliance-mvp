@@ -1,5 +1,25 @@
 # Scanner quality measurements
 
+## C2 local Go test-source role preview
+
+ADR 0261 adds opt-in `--source-roles` after the normal repository scan. The
+unchanged pinned restic v0.19.0 source produces 36 findings: 18 have an exact
+Go AST plus `_test.go` filename basis and 18 remain role-unresolved. This
+includes three independently reviewed MD5 test-file calls; the four reviewed
+cloud-protocol MD5 calls still appear in the ordinary findings. Classical
+RED remains seven and PQC remains GRAY. The companion is private, local and
+not part of the signed report, so this is **not** a production action-count
+change, purpose adjudication or deployment-build verdict. Other reviewed
+scrypt, Poly1305, SHA-256 and OpenPGP misses are unchanged.
+
+The sidecar is bounded to 512 sorted safe paths/IDs, with total-role and
+withheld counts. Unsafe names are not printed. `GO_TEST_SOURCE` is a Go
+tooling filename fact only; debug-looking files, ordinary `.go` files and
+other languages are unresolved. False detector identifiers and target-prose
+claims cannot grant a test role. Neither zero findings nor a test suffix can
+turn incomplete coverage GREEN. A signed finding-context/action policy needs
+independent review and separate compatibility work.
+
 ## C2 local skipped/ignored path-detail checkpoint
 
 ADR 0260 adds optional local `--coverage-paths` without revising the signed

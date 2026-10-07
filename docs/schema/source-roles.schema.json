@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pqcscan.local/schema/local-source-roles-1.0.0.json",
+  "title": "pqcscan opt-in local Go source-role preview",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "scope", "report_schema_version", "tool_version", "report_generated_at", "finding_count", "go_test_source_count", "unresolved_count", "withheld", "entries"],
+  "properties": {
+    "schema_version": {"const": "1.0.0"},
+    "scope": {"const": "LOCAL_OPT_IN_GO_SOURCE_ROLE"},
+    "report_schema_version": {"enum": ["1.5.0", "1.6.0"]},
+    "tool_version": {"type": "string", "minLength": 1, "maxLength": 64},
+    "report_generated_at": {"type": "string", "format": "date-time"},
+    "finding_count": {"type": "integer", "minimum": 0, "maximum": 10000},
+    "go_test_source_count": {"type": "integer", "minimum": 0},
+    "unresolved_count": {"type": "integer", "minimum": 0},
+    "withheld": {"type": "integer", "minimum": 0},
+    "entries": {
+      "type": "array",
+      "maxItems": 512,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["finding_id", "file", "line", "role", "basis"],
+        "properties": {
+          "finding_id": {"type": "string", "pattern": "^[0-9a-f]{16}$"},
+          "file": {"type": "string", "minLength": 1, "maxLength": 192, "pattern": "^[A-Za-z0-9._/-]+$"},
+          "line": {"type": "integer", "minimum": 1},
+          "role": {"enum": ["GO_TEST_SOURCE", "UNRESOLVED"]},
+          "basis": {"enum": ["GO_AST_TEST_FILE_SUFFIX", "BUILD_CONTEXT_UNPROVEN"]}
+        }
+      }
+    }
+  }
+}

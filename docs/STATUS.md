@@ -7,9 +7,22 @@ styling; see ASSESSMENT_AND_REPORTS.md and VALIDATION.md.
 
 **Provider mutation status:** B3D2/B3D3 workflow/UI are locally exercised. B4C1-C5 add production source separation, managed-local grant/custody, durable non-destructive provider-policy governance, exact production-class provider tests, bounded operator retention, distributed authenticated rate authority, deployment deadlines and three-engine browser evidence. B4D1 adds separated listeners; B4D2/D3 add scoped intent/session custody; D4A adds Vault Transit/KV material custody; D4B supervises readiness/reconciliation; D4C joins both planes through direct TLS with restricted PostgreSQL authority and locally exercises the full synthetic-provider flow. D4D adds separate plane-authenticated gateway transport plus the matched-image signing contract. Protected-tag publication and live qualification remain open. See [implementation review](PROVIDER_MUTATION_REVIEW.md).
 
-**As of:** 2026-10-06 (America/New_York)
+**As of:** 2026-10-07 (America/New_York)
 
 **Validation policy:** [Risk-based validation](TESTING_STRATEGY.md) scopes local checks to affected behavior and consumers. Change-aware GitHub CI remains planned; current remote checks are unchanged. Scanner-first priority remains; the immediate slice is recorded below.
+
+**Current local source-role checkpoint:** `PQC-052B2G6C2` / ADR 0261 adds
+opt-in `pqcscan scan --source-roles` for a private, versioned local companion
+and HTML review labels. Only exact Go AST findings in safe `*_test.go` paths
+receive a `GO_TEST_SOURCE` filename basis; all other source/build roles remain
+`UNRESOLVED`. The pinned restic scan still has 36 findings, classical RED
+count seven and PQC GRAY, with 18 test-source labels including the three
+reviewed test-only MD5 calls. No detection, signed JSON, SQLite, hosted API,
+selected policy, tenant authority or posture changes. This is built/local
+review evidence, not deployment/purpose proof or production qualification.
+Next is a separately versioned signed context and independently approved
+deterministic production-action contract; missing crypto operations remain
+tracked separately.
 
 **Python portability evidence:** PR #184 run 35743154594 passed native Python v3 parser checks on macOS, Linux and Windows, plus main/browser CI. This is parser-test evidence, not full native-runtime or enterprise qualification. D1 lockfile evidence is currently locally tested. See VALIDATION.md for exact scope.
 
