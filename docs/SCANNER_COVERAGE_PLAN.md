@@ -21,12 +21,19 @@ blind review manifest. Both modes originally revealed one Python quoted-string
 false RED; B2G6B masks that inert text and preserves real calls/closed lexical
 coverage. B2G6C1 pins two complete MarkupSafe versions as an untuned negative
 holdout, exposing unsupported files and conservative non-cgo f-string failures.
-B2G6C now prioritizes non-author source-first review of a pinned restic
-v0.19.0 Go-source selection before more detector micro-slices. Its local
-native/non-cgo observations are preliminary, exclude binary/CI/non-Go files,
-and set no accuracy threshold or whole-application posture. Fresh positive
-applications, approved customer-representative evidence and independent
-language/build variants remain required.
+B2G6C has a frozen non-author source-first and Stage 2 review of the pinned
+restic v0.19.0 Go/root selection. The review verifies 36 real Go findings in
+both modes and records material scrypt/Poly1305/SHA-256 omissions plus
+test-only MD5 action-count disagreement. The original scope was misstated:
+536 Go plus four root files is 540, but sparse patterns admitted three scanned
+CI workflows and one ignored nested README, making 544 files in the actual
+input. A separate frozen non-author addendum finds zero direct crypto in those
+workflows, one delegated external provenance-signing flow and exact counter
+reconciliation for this specimen. Binary/archive fixtures remain excluded;
+OpenPGP verification is an in-cell source gap, while TLS configuration and
+per-cell thresholds require explicit decisions. Fresh
+positive applications, approved customer-representative evidence and
+independent language/build variants remain required.
 Full OpenSSL and other language-cell
 qualification remains open.
 Go receiver/alias/dataflow/key/build and
