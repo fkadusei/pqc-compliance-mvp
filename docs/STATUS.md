@@ -29,10 +29,12 @@ manually dispatchable, but raises the GitHub job limit from ten to twenty
 minutes after the 2026-10-05 campaign was cancelled during its final target.
 The local source-role JSON validator now rejects oversized, duplicate-key,
 invalid-UTF-8 and over-deep inputs before schema decoding; a bounded fuzz
-target joins local `make fuzz` and scheduled/manual CI. This hardens a local
-review artifact, not signed report or posture authority. A fresh complete
-manual CI/fuzz result on merged `main` is required before calling the remote
-campaign passed; the signed source/build-context contract remains next.
+target joins local `make fuzz` and scheduled/manual CI. A fresh manual run
+`37633768760` on merged `main` completed successfully with all fourteen fuzz
+targets and the full CI workflow passing. This hardens a local review
+artifact, not signed report or posture authority. Bounded fuzz is not
+exhaustive or production qualification; the signed source/build-context
+contract remains next.
 
 **Python portability evidence:** PR #184 run 35743154594 passed native Python v3 parser checks on macOS, Linux and Windows, plus main/browser CI. This is parser-test evidence, not full native-runtime or enterprise qualification. D1 lockfile evidence is currently locally tested. See VALIDATION.md for exact scope.
 

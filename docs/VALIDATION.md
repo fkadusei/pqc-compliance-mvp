@@ -28,10 +28,17 @@ The bounded runs found no invariant failure; they are not exhaustive proof.
 tree; the separately configured `npm audit --omit=dev --audit-level=high`
 inside `make test-local` passed. Development-dependency advisory triage remains
 a separate tracked item; this slice does not silently update dependencies.
-Post-merge manually dispatched GitHub CI/fuzz is **pending** and must not be
-called passed until every fuzz target and the job itself finish successfully.
-PR fuzz is intentionally skipped. Database/provider/Kubernetes/cloud live
-qualification is not selected because no such runtime or authority changed.
+The post-merge manual [CI run 37633768760](https://github.com/fkadusei/pqc-compliance-mvp/actions/runs/37633768760)
+on exact `main` commit `b537e38ceb9201602c17845bfc398da15c50ca2c`
+completed **SUCCESS**. Its fuzz job ran all fourteen targets to completion,
+including the new source-role JSON target and the previously cancelled final
+Active Directory identifier target; the fuzz job itself concluded SUCCESS in
+10 minutes 42 seconds under the new 20-minute cap. The same workflow's test,
+browser and three native-Python parser jobs also passed. PR fuzz was
+intentionally skipped and is not counted as this evidence. The successful
+manual run is bounded CI validation, not production qualification.
+Database/provider/Kubernetes/cloud live qualification is not selected because
+no such runtime or authority changed.
 
 ## PQC-052B2G6C2 local Go source-role preview — 2026-10-07
 

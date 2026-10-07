@@ -4,10 +4,11 @@
 campaign previously hit its ten-minute limit before the final target. A
 twenty-minute cap, a source-role JSON target and bounded duplicate-aware
 validation make the campaign testable without changing signed evidence or
-posture. A complete manually dispatched main-branch run is the next remote
-proof. The next product slice remains a separately versioned signed
-source/build-context contract and independently reviewed production-action
-semantics; reviewed crypto-detection misses follow.
+posture. Manually dispatched main-branch CI run `37633768760` now passes all
+fourteen fuzz targets and the full workflow; this is bounded validation, not
+production qualification. The next product slice remains a separately
+versioned signed source/build-context contract and independently reviewed
+production-action semantics; reviewed crypto-detection misses follow.
 [ADR 0262](docs/adr/0262-bounded-fuzz-campaign-reliability.md).
 
 **Latest: PQC-052B2G6C2 / ADR 0261.** Local `--source-roles` now emits a

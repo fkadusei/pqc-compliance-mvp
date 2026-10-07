@@ -51,3 +51,13 @@ that evidence. Keep the weekly schedule, inspect any future timeout against
 actual target durations, and avoid silently extending costs or weakening
 the target set. The separately versioned signed source/build-context and
 production-action contract from ADR 0261 remains the next product slice.
+
+## Verification addendum, 2026-10-07
+
+After PR #229 merged, manual workflow run `37633768760` on exact main commit
+`b537e38ceb9201602c17845bfc398da15c50ca2c` completed successfully. The
+fuzz job finished all fourteen targets, including the source-role JSON target
+and previously cancelled final Active Directory identifier target, in 10
+minutes 42 seconds under the 20-minute cap. The other CI jobs also passed.
+This verifies one bounded campaign and the time-budget repair; future
+scheduled runs and production qualification remain separate evidence.
