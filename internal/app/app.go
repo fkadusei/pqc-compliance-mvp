@@ -80,6 +80,7 @@ func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 	ownerTeam := fs.String("owner-team", "", "asset owner team")
 	database := fs.String("database", "", "optional SQLite scan-history database")
 	overwrite := fs.Bool("overwrite", false, "atomically replace existing report files")
+	coveragePaths := fs.Bool("coverage-paths", false, "write local opt-in skipped/ignored file identities (may disclose target names)")
 	profilePath := fs.String("policy-profile", "", "explicit local policy profile")
 	profileDigest := fs.String("policy-digest", "", "expected canonical policy SHA3-384 digest")
 	if err := fs.Parse(args[1:]); err != nil {
@@ -117,8 +118,12 @@ func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 	if err != nil {
 		return err
 	}
-	if _, err = os.Stat(target); err != nil {
+	targetInfo, err := os.Stat(target)
+	if err != nil {
 		return fmt.Errorf("target: %w", err)
+	}
+	if *coveragePaths && !targetInfo.IsDir() {
+		return errors.New("--coverage-paths requires a repository directory")
 	}
 	if err := validateOwner(*ownerName, *ownerEmail, *database != ""); err != nil {
 		return err
@@ -140,6 +145,18 @@ func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 	if err != nil {
 		return err
 	}
+	coveragePath := filepath.Join(*output, "coverage-paths.json")
+	if *coveragePaths && !*overwrite {
+		if err := report.RefuseExisting(coveragePath); err != nil {
+			return err
+		}
+	} else if !*coveragePaths {
+		if _, err := os.Lstat(coveragePath); err == nil {
+			return errors.New("local coverage path detail already exists; choose a new output directory or use --coverage-paths")
+		} else if !os.IsNotExist(err) {
+			return err
+		}
+	}
 	historyStore, err := openHistoryStore(ctx, *database, asset.ID)
 	if err != nil {
 		return err
@@ -154,9 +171,9 @@ func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 	var r model.Report
 	var selectedResult policyeval.Result
 	if selection != nil {
-		r, selectedResult, err = selection.ScanRepository(ctx, engine.RepositoryRequest{Target: target, Asset: asset})
+		r, selectedResult, err = selection.ScanRepository(ctx, engine.RepositoryRequest{Target: target, Asset: asset, CaptureCoveragePaths: *coveragePaths})
 	} else {
-		r, err = scanEngine.ScanRepository(ctx, engine.RepositoryRequest{Target: target, Asset: asset})
+		r, err = scanEngine.ScanRepository(ctx, engine.RepositoryRequest{Target: target, Asset: asset, CaptureCoveragePaths: *coveragePaths})
 	}
 	if err != nil {
 		return err
@@ -166,6 +183,15 @@ func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 	}
 	if err := report.JSON(jp, r); err != nil {
 		return err
+	}
+	if *coveragePaths {
+		if r.LocalCoveragePaths == nil || r.LocalCoveragePaths.TotalSkipped != r.Coverage.FilesSkipped ||
+			r.LocalCoveragePaths.TotalIgnored != r.Coverage.FilesIgnored {
+			return errors.New("local coverage path detail is unavailable or inconsistent")
+		}
+		if err := report.LocalCoveragePaths(coveragePath, r.LocalCoveragePaths); err != nil {
+			return err
+		}
 	}
 	if selection != nil {
 		err = report.HTMLWithPolicy(hp, r, selectedResult)
@@ -185,6 +211,9 @@ func Run(ctx context.Context, args []string, out, errOut io.Writer) error {
 		printReportSummaryWithLabel(out, r, jp, hp, "Built-in assessment")
 	} else {
 		printReportSummary(out, r, jp, hp)
+	}
+	if *coveragePaths {
+		fmt.Fprintf(out, "Local coverage paths (not part of signed report): %s\n", coveragePath)
 	}
 	if err := persistReport(ctx, historyStore, r, out); err != nil {
 		return err
@@ -484,5 +513,5 @@ func usage(w io.Writer) {
 	fmt.Fprintln(w, "Local quantum-evidence review (not readiness approval): pqcscan quantum-evidence --report FILE")
 	fmt.Fprintln(w, "Local exact npm request/lock comparison (not installed-state proof): pqcscan npm-reconcile --manifest FILE --lock FILE")
 	fmt.Fprintln(w, "Capability reference: pqcscan capabilities [--format markdown|json]")
-	fmt.Fprintln(w, "pqcscan - deterministic post-quantum readiness inventory\n\nUsage:\n  pqcscan scan [--output DIR] [--overwrite] [--database FILE] [asset options] <path>\n  pqcscan tls --endpoint host:port --allow-host host --platform PLATFORM --owner-name NAME --owner-email EMAIL [--database FILE] [--overwrite] [options]\n  pqcscan quantum-evidence --report FILE\n  pqcscan npm-reconcile --manifest FILE --lock FILE\n  pqcscan history list --database FILE [--asset-id ID] [--limit N]\n  pqcscan history show --database FILE --scan-id ID\n  pqcscan history compare --database FILE --baseline SCAN_ID --current SCAN_ID\n  pqcscan history prune --database FILE [--keep N] [--older-than DURATION]\n  pqcscan version")
+	fmt.Fprintln(w, "pqcscan - deterministic post-quantum readiness inventory\n\nUsage:\n  pqcscan scan [--output DIR] [--coverage-paths] [--overwrite] [--database FILE] [asset options] <path>\n  pqcscan tls --endpoint host:port --allow-host host --platform PLATFORM --owner-name NAME --owner-email EMAIL [--database FILE] [--overwrite] [options]\n  pqcscan quantum-evidence --report FILE\n  pqcscan npm-reconcile --manifest FILE --lock FILE\n  pqcscan history list --database FILE [--asset-id ID] [--limit N]\n  pqcscan history show --database FILE --scan-id ID\n  pqcscan history compare --database FILE --baseline SCAN_ID --current SCAN_ID\n  pqcscan history prune --database FILE [--keep N] [--older-than DURATION]\n  pqcscan version")
 }

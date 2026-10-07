@@ -1,5 +1,18 @@
 # Architecture and delivery traceability
 
+PQC-052B2G6C2 / ADR 0260 → opt-in CLI `--coverage-paths`, repository
+same-walk path capture, conservative model path admission, in-process-only
+engine transport, strict `coverage-paths.json` schema/writer and static HTML
+link → exact root-relative manifest/ignored/certificate-candidate labels,
+count conservation with 256-entry/192-byte bounds and withheld count, 0600
+atomic local output, stale-companion overwrite denial and no path text in
+report JSON/history/hosted contracts. Restic local scan identifies its four
+skipped paths without changing 36 findings, 544/540/4/3 coverage or PQC/
+classical posture. Negative filename, cap, schema, report, CLI and fuzz
+tests guard the boundary. Hosted signed disclosure and source-role/purpose
+policy remain open; report 1.5/1.6, database, tenant authority and rules
+unchanged.
+
 PQC-052B2G6C2 / ADR 0259 → one-time offline
 `scripts/admit-scanner-restic-source.py`, 544-file licensed public source and
 strict per-file/snapshot catalog, separate selected-site desired anchors and

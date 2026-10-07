@@ -31,7 +31,7 @@ Installation configuration establishes managed-local private administration only
 
 | Area | Authority | Primary references |
 |---|---|---|
-| CLI scan invocation | Authorized scanner operator | [README](../../README.md), [report schema](../schema/report.schema.json) |
+| CLI scan invocation and optional local coverage-path disclosure | Authorized scanner operator | [README](../../README.md), [report schema](../schema/report.schema.json), [local coverage-path schema](../schema/coverage-paths.schema.json) |
 | API listener and credentials | Platform/deployment administrator | [Control-plane API](../CONTROL_PLANE_API.md) |
 | Web BFF, access plane, and identity | Platform installer plus organization identity governance | [Local web dashboard](../LOCAL_WEB_DASHBOARD.md), [Authentication configuration](../admin/AUTHENTICATION_CONFIGURATION.md) |
 | PostgreSQL DSNs and migrations | Database/platform administrator | [Database operations](../admin/DATABASE_OPERATIONS.md), [PostgreSQL development](../POSTGRES_DEVELOPMENT.md) |

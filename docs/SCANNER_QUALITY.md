@@ -1,5 +1,25 @@
 # Scanner quality measurements
 
+## C2 local skipped/ignored path-detail checkpoint
+
+ADR 0260 adds optional local `--coverage-paths` without revising the signed
+report schema or deterministic posture. A fresh scan of the pinned restic
+source writes a private version-1.0.0 companion with exactly four paths:
+`LICENSE`, root and nested `README.md` are intentionally ignored; `go.mod`
+is a manifest candidate analyzed separately. The companion reports four
+skipped, three intentionally ignored and zero withheld, matching the ordinary
+544/540/4/3 report; the 36 findings, PQC GRAY and classical RED remain
+unchanged. Main JSON has no path-detail field. A selected local HTML report
+links the companion but does not embed its path text.
+
+Path names are target-controlled and may be sensitive. Capture is CLI opt-in,
+root-relative/ASCII/192-byte bounded, capped at 256 entries, and withholds
+unsafe/secret-looking names while conserving the counts. The companion is
+not signed or persisted; aggregate counts remain the only hosted evidence.
+This explains this specimen's skipped files but does not measure Go accuracy,
+prove a runtime build or authorize GREEN. Hosted path disclosure and the
+test/debug production-action problem remain separate work.
+
 ## B2G6C2 offline public-application regression admission
 
 [ADR 0259](adr/0259-restic-application-source-regression.md) retains the

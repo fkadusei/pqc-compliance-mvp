@@ -914,6 +914,24 @@ The repository walker counts every non-skipped file as discovered. Documentation
 
 Coverage retains `files_skipped` for report compatibility but does not present that ambiguous aggregate in HTML. `files_scanned` means source files analyzed; `manifests_*` describe dependency collection; `certificates_*` describe public-certificate collection; `files_intentionally_ignored` covers documentation/build metadata. Unsupported, failed, or unparsed certificate candidates prevent complete coverage. Intentionally ignored inputs do not.
 
+ADR 0260 adds `CaptureCoveragePaths` to the in-process repository request and
+scanner target, selected only by local CLI `--coverage-paths`. The repository
+collector records exactly the files that increment `files_skipped`, using
+`MANIFEST_CANDIDATE`, `INTENTIONALLY_IGNORED` or
+`CERTIFICATE_CANDIDATE`; a manifest candidate is not an analyzed manifest.
+`model.ValidLocalCoveragePath` restricts names to contained root-relative
+ASCII paths at most 192 bytes and withholds unsafe/secret-looking names. The
+entry cap is 256; every omitted name increments `withheld` while total
+skipped/ignored counts remain intact. Engine aggregation rejects two path
+sources and discards unsolicited path details when the flag is absent.
+`model.Report.LocalCoveragePaths` has `json:"-"`, so the sidecar cannot enter
+report 1.5/1.6, signed acceptance, SQLite history or imported evidence.
+The report writer validates sidecar schema 1.0.0, closed reasons, ordering,
+uniqueness, capacity and count conservation, then atomically writes a `0600`
+local file. HTML has only a static conditional link, not the path text.
+Ordinary overwrite closes if a stale companion exists; selected-policy scans
+use the same local opt-in path without changing their policy-result contract.
+
 Report JSON and HTML are rendered to private temporary files, synced, and atomically renamed with mode `0600`; output directories use `0700`. Existing reports require `--overwrite`. Atomicity is per artifact, so callers should still treat a complete command exit as the publication boundary.
 
 Before opening any candidate file, the scanner resolves both the repository root and candidate through the filesystem and computes the candidate's relative location under the canonical root. A path equal to `..` or beginning with `../` is rejected as a structured failure. Directory symlinks are not followed by `WalkDir`; file symlinks are permitted only when their resolved targets remain inside the authorized root.

@@ -84,6 +84,7 @@ This is the canonical entry point for PQCScan documentation. Start with the path
 - [README](../README.md): build the CLI, run repository and TLS scans, and understand report output.
 - [README setup and use](../README.md#setup-and-use): supported scan commands, evidence, coverage, and safety behavior.
 - [Report schema](schema/report.schema.json): normalized report and finding contract.
+- [Local coverage-path companion schema](schema/coverage-paths.schema.json): opt-in CLI-only skipped/ignored file identities, withheld counts and disclosure limits; not a signed report field.
 - [CryptoDB rules](../internal/cryptodb/rules.json): deterministic rule data.
 - [Policy-profile schema](schema/policy-profile.schema.json) and [ADR 0035](adr/0035-immutable-organization-policy-profiles.md): current registration contract and limits.
 - [Scan comparison](SCAN_COMPARISON.md): local history and change interpretation.

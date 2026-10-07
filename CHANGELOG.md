@@ -1,5 +1,15 @@
 # Changelog
 
+- PQC-052B2G6C2 / ADR 0260: add opt-in local `--coverage-paths` for repository
+  scans. The same read-only walk records bounded root-relative manifest,
+  intentionally ignored and certificate-candidate paths in a strict 1.0.0
+  private companion; unsafe/over-cap names are withheld with count
+  conservation. HTML links the companion only on opt-in, never embeds paths.
+  Pinned restic shows four reconciled skipped names with unchanged 36
+  findings, PQC GRAY and classical RED. Signed report JSON 1.5/1.6,
+  SQLite, hosted APIs, deterministic policy and tenant authority stay
+  unchanged; hosted path disclosure and source-role/action-count work remain.
+
 - PQC-052B2G6C2 / ADR 0259: admit the exact licensed restic v0.19.0
   544-file public source selection as offline test-only data. A fixed
   marker-first local admission tool, per-file/snapshot catalog, selected

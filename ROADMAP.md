@@ -1,6 +1,17 @@
 # Roadmap
 
-**Latest: PQC-052B2G6C2 / ADR 0259.** The exact 544-file licensed restic
+**Latest: PQC-052B2G6C2 / ADR 0260.** `pqcscan scan --coverage-paths`
+now produces an opt-in, private local `coverage-paths.json` companion with
+bounded root-relative skipped/ignored names, closed reasons and a withheld
+count. The pinned restic scan identifies `LICENSE`, two READMEs and `go.mod`
+while preserving 36 findings, 544/540/4/3 coverage and unchanged posture.
+The main signed JSON/report 1.5/1.6, SQLite, hosted workers and tenant APIs
+carry no new path field; this local file can disclose repository structure
+and is not production-qualified hosted evidence. Next is versioned source-
+role/purpose versus production action handling, then the reviewed missing
+cryptographic operations. [ADR 0260](docs/adr/0260-opt-in-local-coverage-path-detail.md).
+
+**Previous: PQC-052B2G6C2 / ADR 0259.** The exact 544-file licensed restic
 v0.19.0 source selection is now a network-free test fixture with per-file
 identity, marker-first admission and separate selected-source versus observed
 checkpoints. Native and non-cgo real-engine tests repeat the reviewed 36
@@ -9,8 +20,8 @@ running restic or touching its backup fixtures. The test preserves, rather
 than fixes, the scrypt/Poly1305/SHA-256/OpenPGP gaps and test-only MD5
 action-count question. The reviewer addendum's workflow physical-line
 citations still need a separate correction; no workflow line-level oracle
-is published. Next design source-role/purpose and path-level coverage truth,
-then take the missing operations in bounded slices. No Go-wide or production
+is published. Source-role/purpose and hosted path disclosure remain separate,
+followed by missing operations in bounded slices. No Go-wide or production
 qualification follows. [ADR 0259](docs/adr/0259-restic-application-source-regression.md).
 
 **Previous validation decision: PQC-052B2G6C2.** Independent source-first

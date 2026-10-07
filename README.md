@@ -412,3 +412,22 @@ observations, coverage and JSON/HTML safety. The 36 current findings are a
 regression baseline, **not** complete crypto inventory: scrypt, Poly1305,
 SHA-256 and OpenPGP gaps, test/debug purpose and partial upstream scope remain
 visible. Original reviewer worksheets and reports stay local outside Git.
+
+To inspect skipped/ignored names during an authorized local repository scan,
+explicitly opt in:
+
+```bash
+./bin/pqcscan scan --coverage-paths --output pqcscan-output/restic-coverage-demo \
+  testdata/public_repositories/restic-v0.19.0-source/repo
+```
+
+This writes a separate mode-`0600` `coverage-paths.json` beside the normal
+reports and links it from local HTML. It distinguishes deferred manifest and
+certificate candidates from intentional ignores. At most 256 conservative
+root-relative names are shown; unsafe or extra names increase `withheld`
+without disappearing from aggregate counts. The option can disclose local
+repository structure: keep the companion private, do not upload it as a
+signed result, and use a new output directory unless deliberately overwriting
+all local artifacts. The normal report JSON, history, hosted workers and
+posture decisions are unchanged. See [ADR 0260](docs/adr/0260-opt-in-local-coverage-path-detail.md)
+and the [standalone schema](docs/schema/coverage-paths.schema.json).

@@ -39,6 +39,13 @@ const maxScanBytes int64 = 50 * 1024 * 1024
 
 func (s Scanner) Scan(ctx context.Context, target scanner.Target) scanner.Result {
 	var out scanner.Result
+	if target.CaptureCoveragePaths {
+		out.LocalCoveragePaths = &model.LocalCoveragePaths{
+			SchemaVersion: model.LocalCoveragePathsSchemaVersion,
+			Scope:         model.LocalCoveragePathsScope,
+			Entries:       []model.LocalCoveragePath{},
+		}
+	}
 	if err := ctx.Err(); err != nil {
 		out.Errors = append(out.Errors, model.ScanError{Scanner: s.Name(), Target: target.Path, Message: err.Error()})
 		out.Coverage.FilesFailed++
@@ -78,6 +85,7 @@ func (s Scanner) Scan(ctx context.Context, target scanner.Target) scanner.Result
 		out.Coverage.FilesDiscovered++
 		if isDependencyManifest(d.Name()) {
 			out.Coverage.FilesSkipped++
+			recordLocalCoveragePath(out.LocalCoveragePaths, target.Path, path, model.LocalCoverageManifestCandidate)
 			return nil
 		}
 		resolved, resolveErr := filepath.EvalSymlinks(path)
@@ -100,9 +108,13 @@ func (s Scanner) Scan(ctx context.Context, target scanner.Target) scanner.Result
 		ext := strings.ToLower(filepath.Ext(path))
 		if ignoredExtensions[ext] || ignoredFiles[d.Name()] {
 			out.Coverage.FilesSkipped++
+			kind := model.LocalCoverageIgnored
 			if !certificateExtensions[ext] {
 				out.Coverage.FilesIgnored++
+			} else {
+				kind = model.LocalCoverageCertificate
 			}
+			recordLocalCoveragePath(out.LocalCoveragePaths, target.Path, path, kind)
 			return nil
 		}
 		if !extensions[ext] && !keyExtensions[ext] && !keyContainerExtensions[ext] {
@@ -293,6 +305,13 @@ func (s Scanner) Scan(ctx context.Context, target scanner.Target) scanner.Result
 		out.Components = append(out.Components, model.Component{Name: filepath.Base(p), Type: "source-file", Path: p, Algorithms: a})
 	}
 	sort.Slice(out.Components, func(i, j int) bool { return out.Components[i].Path < out.Components[j].Path })
+	if out.LocalCoveragePaths != nil {
+		out.LocalCoveragePaths.TotalSkipped = out.Coverage.FilesSkipped
+		out.LocalCoveragePaths.TotalIgnored = out.Coverage.FilesIgnored
+		sort.Slice(out.LocalCoveragePaths.Entries, func(i, j int) bool {
+			return out.LocalCoveragePaths.Entries[i].Path < out.LocalCoveragePaths.Entries[j].Path
+		})
+	}
 	return out
 }
 
