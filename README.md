@@ -402,3 +402,13 @@ GRAY, not proof of full coverage or an approved false-positive rate. A
 non-author reviewer and representative positive applications are still needed;
 see [holdout provenance](testdata/public_holdouts/markupsafe/PROVENANCE.md) and
 the [review packet](docs/SCANNER_ORACLE_REVIEW_PACKET.md).
+
+`make test-scanner-quality` also exercises the pinned [restic v0.19.0 public
+application source selection](testdata/public_repositories/restic-v0.19.0-source/PROVENANCE.md)
+in native and non-cgo modes. Its 544 licensed text files are offline test
+data; neither the application nor its backup fixtures are built or run. The
+test checks exact source identity, selected reviewed anchors, current
+observations, coverage and JSON/HTML safety. The 36 current findings are a
+regression baseline, **not** complete crypto inventory: scrypt, Poly1305,
+SHA-256 and OpenPGP gaps, test/debug purpose and partial upstream scope remain
+visible. Original reviewer worksheets and reports stay local outside Git.

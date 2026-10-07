@@ -218,6 +218,21 @@ false detections; do not suppress them by target-controlled filename alone.
 Source role, purpose and posture require versioned deterministic evidence and
 adversarial tests. No application-security verdict or Go-wide rate follows.
 
+ADR 0259 confines the same application source to test-only data. A clean
+exact-commit local checkout is compared to its Git tree before publication;
+only 544 allowlisted regular text files and the original license are
+admitted. Marker-first private-key, UTF-8/NUL, path/case, file/aggregate
+budget and atomic-publish checks exclude archives, symlinks, standard
+private-key PEM bodies and partial fixtures; this is not general secret DLP.
+Ordinary regression tests are offline and
+never run target code; selected source anchors remain separate from
+observations so a passing checkpoint cannot relabel known misses as correct
+or manufacture GREEN. Remaining risks are incomplete upstream scope,
+public-source supply-chain authenticity beyond the pinned Git identity,
+workflow line-citation mismatch in a frozen reviewer addendum, and
+unqualified build/runtime selection. Reviewer materials and reports remain
+outside Git.
+
 Npm dashboard evidence confusion and laundering (ADR 0230): an imported or historical record could be mislabelled as an accepted native root-pair comparison; a database row could carry a substituted schema, mismatched counts, unsafe package text or full lockfile metadata; and an UNKNOWN signed claim could be paired with false GREEN. The latest-detail read stays inside authenticated tenant RLS and checks exact source/job/result/report provenance, full report semantics and a narrow output allowlist. The browser repeats strict source/state, bounds, ordering, count and reason checks and renders target strings only as inert text. Historical native/import states are explicit. Receiver-side marker conservation closes the UNKNOWN/GREEN gap before acceptance. The trusted signer and privileged database administrator remain capable of presenting internally consistent false target metadata; signature does not attest installation or runtime use. No public write/egress authority is added.
 
 Npm producer downgrade and evidence-loss risk (ADR 0229): an old worker, stale policy, absent/symlinked/private-material root file, or incomplete comparison could otherwise produce an apparently complete 1.5 result for an administrator's stronger job. Job schema 1.2 is server-authored from an authenticated request and requires an exact registered profile; the SQL lease filter requires explicit runner capability; worker preflight occurs before acquisition; and receiver job/report/result checks reject downgrade. The scanner reads only bounded contained files, retains no raw body in the report, and fails without signing if the required pair is unavailable. UNKNOWN/CONFLICT is signed with fixed incomplete-scan evidence so it cannot manufacture GREEN. The trusted runner can still lie about a coherent target-controlled slot, and local synthetic PostgreSQL tests do not qualify a production runner or independent package installation.

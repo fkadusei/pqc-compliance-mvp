@@ -1,0 +1,29 @@
+{
+  "schema_version": "1.0.0",
+  "repository": "restic/restic",
+  "commit": "12875cc48ed34111f71fe94a24a47ad11660f3a4",
+  "snapshot_sha256": "9ef7da09962abf6a0753406df3a2d4018d5bbbda6daedf4db654f47f38d7d298",
+  "scope": "selected reviewer-adjudicated source anchors; not complete worksheet or Go accuracy oracle",
+  "sites": [
+    {"file": "internal/crypto/crypto.go", "line": 54, "role": "runtime", "operation": "Poly1305 MAC computation", "token": "poly1305.Sum("},
+    {"file": "internal/crypto/crypto.go", "line": 69, "role": "runtime", "operation": "AES block construction for MAC-key preparation", "token": "aes.NewCipher("},
+    {"file": "internal/crypto/crypto.go", "line": 86, "role": "runtime", "operation": "Poly1305 MAC verification", "token": "poly1305.Verify("},
+    {"file": "internal/crypto/crypto.go", "line": 266, "role": "runtime", "operation": "CTR stream source", "token": "cipher.NewCTR("},
+    {"file": "internal/crypto/kdf.go", "line": 74, "role": "runtime", "operation": "scrypt password KDF", "token": "scrypt.Key("},
+    {"file": "internal/restic/id.go", "line": 13, "role": "runtime", "operation": "SHA-256 content identifier", "token": "sha256.Sum256("},
+    {"file": "internal/selfupdate/download.go", "line": 170, "role": "runtime", "operation": "SHA-256 download hash", "token": "sha256.Sum256("},
+    {"file": "internal/selfupdate/verify.go", "line": 180, "role": "runtime", "operation": "OpenPGP detached-signature verification", "token": "openpgp.CheckArmoredDetachedSignature("},
+    {"file": "internal/backend/azure/azure.go", "line": 231, "role": "runtime", "operation": "MD5 cloud-protocol content hash", "token": "md5.New("},
+    {"file": "internal/backend/rewind_reader_test.go", "line": 19, "role": "test", "operation": "MD5 test hash", "token": "md5.New("},
+    {"file": "cmd/restic/cmd_debug.go", "line": 332, "role": "debug", "operation": "AES block construction in debug MAC-bypass decrypt", "token": "aes.NewCipher("}
+  ],
+  "negative_controls": [
+    {"file": "internal/crypto/crypto.go", "line": 20, "token": "aes.BlockSize"},
+    {"file": "internal/crypto/crypto.go", "line": 205, "token": "cipher.AEAD"}
+  ],
+  "reviewed_workflows_with_no_direct_in_tree_crypto": [
+    ".github/workflows/codespell.yml",
+    ".github/workflows/docker.yml",
+    ".github/workflows/tests.yml"
+  ]
+}

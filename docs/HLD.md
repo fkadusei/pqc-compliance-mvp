@@ -477,6 +477,17 @@ span all current languages, not whole upstream repositories. A harness marker
 preserves partial scope/non-GREEN. Separate reviewed oracles and independent
 adjudication govern accuracy; broad counts cannot approve it.
 
+ADR 0259 / B2G6C2 adds a larger application-shaped offline regression lane
+without changing product architecture: fixed licensed restic source selection
+→ one-time marker-first and Git-tree-checked admission → test-only path/body
+identity → existing native/non-cgo repository engine → distinct selected-site
+source anchors and observed checkpoints → disposable JSON/HTML safety checks.
+The 544-file selection includes all tracked Go source plus selected root/CI
+text, but excludes the rest of the upstream tree, binary archives and runtime
+build/dependency behavior. Frozen independent reviewer records remain outside
+Git; known misses, test/debug roles and partial scope cannot become GREEN or
+an ecosystem accuracy claim.
+
 ADR 0240 / PQC-052B2G4 adds an unchanged whole C#/.NET historical specimen: reviewed 16-file text snapshot and original licensing/attribution → pre-scan nine-site direct API oracle plus wrapper/byte-request contexts → existing native/non-cgo engine → three HMAC constructor observations and six unrepresented APIs → incomplete GRAY readiness/standards and classical YELLOW review. No target restoration/build, signing-key-reference resolution or new runtime authority exists. Constructor output's HIGH message-authentication context is a measured defect, not runtime proof. Matrix 1.14.0 records this measurement only; C8A/C8B remediation and independent/current/customer qualification remain separate.
 
 ADR 0239 / C7B extends the read-only Java flow: exact factory admission → bounded immutable configuration/pure private static expression reader → safe configured selector and requested-size facts → deterministic factory-aware policy → minimized report/CBOM/metadata-only/dashboard projection. Requested bits are not generated-key strength, and cannot satisfy minimum-actual-key requirements. Unknown operation and no estimated strength remain; known obsolete configuration is denied without claiming runtime execution. Native/non-cgo retain six unchanged Java OTP sites and GRAY coverage while exposing the explicit 512-bit request. Java v4/rules 1.9.0/matrix 1.13.0/classical 1.7.0 version interpretation; schemas, authenticated authority and execution boundaries are unchanged. Broader Java and independent qualification remain open; whole C#/.NET corpus evidence is next.

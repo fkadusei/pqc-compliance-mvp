@@ -1,5 +1,36 @@
 # Scanner quality measurements
 
+## B2G6C2 offline public-application regression admission
+
+[ADR 0259](adr/0259-restic-application-source-regression.md) retains the
+reviewed 544-file restic v0.19.0 text selection under test-only `testdata/`.
+The exact original BSD-2-Clause license, upstream commit/tree, 536 Go files,
+four root files, three CI workflows and nested README are pinned by a
+per-file mode/size/SHA-256 catalog and sorted snapshot identity. A one-time
+offline admission path checks a clean pinned Git tree, source bytes, paths,
+regular modes, UTF-8/NUL and private-key markers before publishing; ordinary
+tests never access the upstream network or execute target code. The source
+snapshot is 2,425,527 bytes; binary/archived backup fixtures and 806 other
+upstream blobs remain excluded.
+
+A separate selected-anchor file records reviewer-adjudicated real operations
+and negative controls; it is not the complete restricted worksheet. A
+distinct observed checkpoint preserves the current native/non-cgo 36 findings,
+544/540/4/3 coverage, 18 CBOM components, PQC GRAY and classical/standards
+RED. Tests recheck all source identities, repeat the real scan twice in each
+build mode, validate JSON/HTML and private-material exclusion, and deny
+silent changes to the current observed tuples. The known scrypt, Poly1305,
+SHA-256 and OpenPGP misses remain; test-only MD5 is still in the RED action
+group. Passing regression means stable observations, **not** a correct or
+complete application inventory.
+
+The independent workflow addendum's file-level zero-direct-crypto verdict is
+retained, but several physical line counts/citations differ from the pinned
+bytes. A separate reviewer citation correction is requested; tests pin only
+the workflow paths, not those unverified line references. No full upstream
+tree, runtime build selection, Go-wide accuracy rate or production
+qualification is established.
+
 ## B2G6C2 independently reviewed restic application selection
 
 A non-author reviewer froze a source-first worksheet for restic v0.19.0 at

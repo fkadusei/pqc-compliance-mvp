@@ -34,6 +34,13 @@ OpenPGP verification is an in-cell source gap, while TLS configuration and
 per-cell thresholds require explicit decisions. Fresh
 positive applications, approved customer-representative evidence and
 independent language/build variants remain required.
+ADR 0259 now makes the exact 544-file restic selection repeatable offline:
+per-file source identities, selected reviewer-backed anchors and separate
+native/non-cgo observations are regression inputs, not an accuracy threshold.
+The frozen workflow addendum has non-line-exact citations needing a separate
+reviewer correction. Product reports still need root-relative skipped/ignored
+identities and versioned source-role/purpose handling before production
+action counts can be qualified.
 Full OpenSSL and other language-cell
 qualification remains open.
 Go receiver/alias/dataflow/key/build and
