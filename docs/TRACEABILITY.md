@@ -29,9 +29,10 @@ validation, not contract approval or production qualification.
 The frozen non-author review on `402a5db…` conditionally approves only this
 receiver-first boundary. Suppression-invariant candidate/report tests,
 nested duplicate-key report tests and exact count/depth boundary tests
-implement C1–C3 with unchanged report/schema authority; independent
-confirmation of the follow-up remains open. C4–C12 remain before signed
-producer or hosted acceptance; the restricted reviewer decision is not in Git.
+implement C1–C3 with unchanged report/schema authority; a separate frozen
+non-author addendum confirms the follow-up on `8f580f7…`. C4–C12 remain
+before signed producer or hosted acceptance; restricted reviewer records
+are not in Git.
 
 ADR 0262 → scheduled/manual-only `CI/fuzz` twenty-minute cap, local
 `make fuzz` and CI `FuzzLocalSourceRolesJSON`, bounded duplicate-aware

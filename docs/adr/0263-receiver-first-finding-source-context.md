@@ -93,6 +93,15 @@ canonical form above. The frozen decision remains outside Git; its SHA-256 is
 No answer key, schema shape, report version, producer or hosted capability is
 changed by this clarification.
 
+A separate non-author addendum confirms C1–C3 on exact PR #234 commit
+`8f580f7ad42531ad0ae52940aa9c9d7302adaaef`. Its local SHA-256 is
+`f29061407d024508c47d4f538003f1f811303bfd58a7578679bc009245cad777`.
+The addendum explicitly confirms that 1,000 eligible IDs produce 512 shown
+and 488 withheld; the frozen decision's contradictory “512 eligible” phrase
+was a wording slip, not an unimplemented condition. Both reviewer records
+remain outside Git. The addendum verifies code by static inspection only;
+it does not constitute a passing GitHub CI job.
+
 The reviewer's remaining C4–C12 conditions are gates before any signed
 producer or hosted admission: numbered job/lease capability, independently
 reviewed role/build/purpose semantics, hybrid signature and complete evidence
