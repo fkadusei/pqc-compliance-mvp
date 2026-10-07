@@ -41,8 +41,10 @@ explicitly rejects 1.7. This is built schema/receiver-foundation evidence,
 **not** an operationally signed result, production action exemption or
 qualification. A separately governed producer, signed acceptance and
 independently reviewed action semantics remain next. A new report-1.7 fuzz
-target is locally exercised; its first full fifteen-target GitHub campaign
-is a separate pending gate.
+target is locally exercised. Manual merged-main CI run `37677458047` on
+`402a5db96473a6fb51d80a78b8dd2f8faaa6a77d` passed all fifteen fuzz
+targets and the complete workflow. This is bounded CI validation, not
+independent contract approval or production qualification.
 
 **Current fuzz reliability checkpoint:** ADR 0262 keeps fuzzing weekly and
 manually dispatchable, but raises the GitHub job limit from ten to twenty
@@ -54,9 +56,10 @@ target joins local `make fuzz` and scheduled/manual CI. A fresh manual run
 targets and the full CI workflow passing. This hardens a local review
 artifact, not signed report or posture authority. ADR 0263 adds a fifteenth
 report-1.7 target; the prior fourteen-target pass is historical and does
-not qualify that new target. Bounded fuzz is not
-exhaustive or production qualification; the signed source/build-context
-contract remains next.
+not qualify that new target. The later manual merged-main run `37677458047`
+passed all fifteen targets, including report 1.7, plus the test, browser and
+three native-Python parser jobs. Bounded fuzz is not exhaustive or production
+qualification; the signed source/build-context contract remains next.
 
 **Python portability evidence:** PR #184 run 35743154594 passed native Python v3 parser checks on macOS, Linux and Windows, plus main/browser CI. This is parser-test evidence, not full native-runtime or enterprise qualification. D1 lockfile evidence is currently locally tested. See VALIDATION.md for exact scope.
 

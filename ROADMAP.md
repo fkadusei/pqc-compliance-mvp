@@ -8,9 +8,10 @@ workers and hosted result envelopes still cannot issue or accept 1.7.
 The pinned restic scan remains 36 findings, 18 proposed test-file IDs,
 classical RED seven and PQC GRAY. Next require independent review before
 governed job/signature acceptance or production-action logic. Reviewed
-scrypt, Poly1305, SHA-256 and OpenPGP gaps follow. The added fifteenth CI
-fuzz target still needs a complete main-branch run; the prior fourteen-target
-result does not validate it.
+scrypt, Poly1305, SHA-256 and OpenPGP gaps follow. A later manual merged-main
+[CI run 37677458047](https://github.com/fkadusei/pqc-compliance-mvp/actions/runs/37677458047)
+passed all fifteen fuzz targets, including report 1.7, and the full workflow;
+this is bounded validation, not independent review or production qualification.
 [ADR 0263](docs/adr/0263-receiver-first-finding-source-context.md).
 
 **Previous checkpoint: fuzz reliability / ADR 0262.** The existing weekly/manual fuzz

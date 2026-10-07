@@ -67,7 +67,7 @@ class ProjectStatusSiteTests(unittest.TestCase):
         self.assertIn("prefers-reduced-motion", css)
         self.assertIn("connect-src 'none'", html)
         self.assertNotIn("https://fonts", html + css + js)
-        self.assertIn("3faf01b", html)
+        self.assertIn("402a5db", html)
 
     def test_loopback_only_health_assets_and_denials(self) -> None:
         spec = importlib.util.spec_from_file_location("pqc_atlas_serve", SITE / "serve.py")

@@ -1,5 +1,11 @@
 # Changelog
 
+- The first merged-main report-1.7 manual CI campaign, run `37677458047`,
+  passed all fifteen fuzz targets plus the broad test, browser and three native
+  Python parser jobs. Record the bounded result without enabling a producer,
+  hosted acceptance, action discount or production claim. Prepared a local,
+  Git-ignored non-author contract-review brief.
+
 - Add a dated, offline-capable PQCScan Project Atlas website with navigable
   system map, delivered/planned roadmap, concern watchlist, external gates,
   production qualification matrix, light/dark themes, loopback launcher and
