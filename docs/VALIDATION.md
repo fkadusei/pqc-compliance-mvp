@@ -38,10 +38,20 @@ development-tree advisories; the production-only audit passes.
 
 No production PostgreSQL, cloud, Kubernetes, live-provider or browser
 qualification was selected because the new contract is non-issuing and no
-durable lease row, API creation or frontend behavior changed. Future C4B must migrate
-and prove durable operator/profile/runner-gated issuance; C5–C12 still gate
+durable lease row, API creation or frontend behavior changed. Future C4B must
+migrate and prove durable operator/profile/runner-gated issuance; C5–C12 still gate
 signed results and hosted acceptance. A parseable 1.3 job is not a deployable
 capability or production qualification.
+
+An independent reviewer subsequently froze an **APPROVE** verdict for C4A's
+non-issuing property at exact PR #236 head
+`d679d774fe7a8e6d5569b1c03b32cefaf1dd0cfe`. The restricted decision
+has SHA-256
+`3464fcadf7cd08ae155f5b33ec237924a4e308db30082b6dc4407b450fb4e2c7`
+and remains outside Git. The reviewer inspected code only; no test or PR
+CI was executed by that reviewer. F1–F3 require duplicate-aware bounded
+ingress, server-side lease-write validation and explicit schema allow-list
+before C4B activation. PR CI for this updated head must pass separately.
 
 ## PQC-052B2G6C3 independent-review C1–C3 implementation — 2026-10-07
 

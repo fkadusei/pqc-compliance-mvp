@@ -4,7 +4,9 @@
 describes report-1.7 source-context capability, with an exact optional typed
 lease counterpart. This is dormant: administrator creation, PostgreSQL
 queueing, runner lease requests, worker execution and hosted acceptance all
-remain closed. Next is separately reviewed durable issuance under explicit
+remain closed. Independent static review approved this non-issuing state on
+exact PR #236 commit `d679d77…`; CI and activation remain separate. Next is
+separately reviewed durable issuance under explicit
 operator, policy-profile and runner authority; C5–C12 still prevent signed
 result activation. No report, posture or action-count change follows.
 [ADR 0264](docs/adr/0264-dormant-report17-job-lease-capability.md).

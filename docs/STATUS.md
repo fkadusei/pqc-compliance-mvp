@@ -59,7 +59,10 @@ field. The administrator route still creates only 1.1/1.2; direct PostgreSQL
 creation of 1.3, explicit runner lease requests, forged worker grants and
 all report-1.7 results remain denied before execution or persistence. The
 database has no 1.3 lease migration or issuer. This is built, non-issuing
-contract groundwork, not completed C4 activation or hosted acceptance.
+contract groundwork, not completed C4 activation or hosted acceptance. A
+non-author review approved exactly this dormant C4A state on PR #236 head
+`d679d77…`; it did not execute tests or approve C4B–C12. The required PR CI
+is a separate gate. Its F1–F3 notes must be resolved before durable issuance.
 
 **Current fuzz reliability checkpoint:** ADR 0262 keeps fuzzing weekly and
 manually dispatchable, but raises the GitHub job limit from ten to twenty

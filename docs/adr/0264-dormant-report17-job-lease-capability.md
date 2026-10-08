@@ -70,3 +70,21 @@ binding, downgrade/replay/tenant/asset/commit/disclosure/rollback tests,
 native/non-cgo parity, resource/fuzz upkeep and a separate production-action
 policy. Current report-1.7 ingress rejection must remain until those gates
 pass. This ADR creates no rollout switch or fallback.
+
+## Independent review disposition
+
+A non-author reviewer froze an **APPROVE** decision for this dormant C4A
+contract on exact PR #236 head
+`d679d774fe7a8e6d5569b1c03b32cefaf1dd0cfe` (2026-10-08). The local
+restricted decision's SHA-256 is
+`3464fcadf7cd08ae155f5b33ec237924a4e308db30082b6dc4407b450fb4e2c7`;
+the file remains outside Git. The reviewer performed static line-level
+inspection, not test execution, and found no queue, lease, worker or result
+bypass. This is not a passing CI check or approval of hosted activation.
+
+The review preserves F1–F3 as C4B obligations: duplicate-key-aware and
+token/depth-bounded job/lease JSON ingress (high severity if an issuer is
+enabled, unreachable today), independent server-side validation when a lease
+capability is durably written, and an explicit schema allow-list when the
+current `CreateJob` denial is replaced. Future activation also needs the
+remaining C5–C12 gates and a new review of its exact diff.
