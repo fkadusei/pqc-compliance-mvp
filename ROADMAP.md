@@ -5,7 +5,9 @@ have duplicate-aware byte/depth/token limits; PostgreSQL uses an explicit
 queueable-schema allow-list and validates the job/lease capability before
 INSERT. Migration 087 reserves a durable lease snapshot but forces every new
 capability column NULL. No report-1.7 job can be queued, leased, executed or
-accepted. C4B2 requires a new reviewed activation migration, exact
+accepted. A non-author static review approved this non-issuing state on
+exact PR #237 commit `9cab87e…`; required CI is separate. C4B2 requires a
+new reviewed activation migration, exact
 operator/profile/runner governance and adversarial rollback tests; C5–C12
 still gate signed results and hosted acceptance.
 [ADR 0265](docs/adr/0265-dormant-report17-ingress-and-lease-snapshot.md).

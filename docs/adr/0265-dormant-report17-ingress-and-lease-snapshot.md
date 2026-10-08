@@ -60,3 +60,24 @@ An issuing job with no qualified worker/receiver would only strand work;
 therefore signed producer and hosted acceptance still require C5–C12,
 including hybrid evidence-digest binding, suppression/build/purpose review,
 downgrade/replay/tenant/asset/commit tests and production-action separation.
+
+## Independent review disposition
+
+A non-author reviewer froze an **APPROVE** decision for C4B1's staged,
+non-issuing property on exact PR #237 head
+`9cab87e4a0098b3e9bf7356e9e2c1195e6180076` (2026-10-08). The
+restricted local decision's SHA-256 is
+`8e2309b07cf02f7a570567934464ce6da304be9278449ecbb9c4deebd80ea61b`;
+the file remains outside Git. The reviewer inspected code statically and
+did not run tests, migrations or fuzz. Required CI is a separate gate.
+
+The review found no current bypass. It confirmed that strict admission
+controls ambiguity/resources, migration 087 enforces all-NULL lease fields
+even against privileged writes, and the lease-write guard and explicit
+queue allow-list close the prior C4A F1–F3 concerns in this dormant state.
+Before C4B2 positive issuance, the reviewer requires a new reviewed
+constraint-replacement migration, strict bounded administrator issuer
+ingress, server-validated durable lease round-trip, operator/profile/runner
+authority, and denial/replay/concurrency/rollback tests. C5–C12 still
+govern signing, acceptance, build/purpose and production-action semantics.
+This approval is not activation or production qualification.

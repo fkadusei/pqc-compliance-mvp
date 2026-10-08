@@ -48,6 +48,20 @@ tenant-isolation and rollback tests; C5–C12 still gate signed results and
 hosted acceptance. A future code change may not infer authorization from
 the presence of dormant columns.
 
+A non-author reviewer subsequently froze an **APPROVE** decision on exact
+PR #237 commit `9cab87e4a0098b3e9bf7356e9e2c1195e6180076` for C4B1's
+non-issuing property. The restricted local decision's SHA-256 is
+`8e2309b07cf02f7a570567934464ce6da304be9278449ecbb9c4deebd80ea61b`;
+it remains outside Git. The reviewer performed static inspection and did
+not run tests, migrations or fuzz. The original PR-head CI run
+`37733255886` passed its required test/browser/native-parser jobs; PR fuzz
+was skipped and not counted. This documentation follow-up requires fresh
+current-head CI before merge. The review found no present-day bypass and
+retains C4B2's reviewed DDL replacement, strict issuer parser,
+operator/profile/runner authority, durable round-trip and adversarial
+rollback tests as mandatory gates. It does not approve C4B2 activation,
+signed report 1.7, hosted acceptance or production qualification.
+
 ## PQC-052B2G6C3-C4A dormant report-1.7 job/lease contract — 2026-10-08
 
 Change class: shared job schema, typed internal lease/wire capability and

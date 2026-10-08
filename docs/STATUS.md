@@ -72,6 +72,10 @@ columns but enforces all NULL, including against direct privileged writes.
 Current API creation and SQL selection still exclude job 1.3; worker and
 result gates still reject it. This is locally exercised non-issuing
 groundwork, not C4B activation or a production-qualified profile.
+An independent static review approved exactly this staged, non-issuing C4B1
+scope on PR #237 commit `9cab87e…`; it did not execute tests or approve
+C4B2–C12. Its remaining activation-only concerns include a new reviewed
+constraint-replacement migration and strict administrator issuer ingress.
 
 **Current fuzz reliability checkpoint:** ADR 0262 keeps fuzzing weekly and
 manually dispatchable, but raises the GitHub job limit from ten to twenty
