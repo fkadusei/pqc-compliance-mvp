@@ -38,7 +38,18 @@ does not inherit the application's operator/profile validation. A future
 guarded 1.3 issuer, C5 independent source/build/purpose answer keys, C6
 hybrid binding, compatible worker/receiver and C7–C12 denial/rollback
 evidence remain mandatory before relaxing migration 090 or queueing 1.3.
-Non-author review and fresh PR CI are separate delivery gates.
+A frozen non-author static decision **APPROVED** exact PR #241 head
+`9afbd06c683f965aebc2230b9bc117ba4ed39e0b` with no required
+corrections. Its restricted local SHA-256 is
+`7a89cd7ee1d65fa7e3acec4a7da8b69e160029d14441555654e20381612e534c`;
+the file remains outside Git. The reviewer ran no tests or migrations and
+did not count CI as part of the verdict. Browser and native-parser CI
+passed on the reviewed code head; its required `test` job was still
+running when this disposition was recorded. This documentation-only
+follow-up needs fresh current-head CI before merge. The reviewer confirms
+that direct runtime old-schema INSERT remains an existing governance
+risk, capped for 1.3 by migration 090, and that historical-binary and
+production migration-lock rehearsal remain open.
 
 ## PQC-052B2G6C3-C4B2B2A runtime lease column grants — 2026-10-08
 

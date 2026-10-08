@@ -135,6 +135,12 @@ still possible through its granted INSERT columns; historical binary
 upgrade compatibility is unqualified. Worker, signing and hosted-result
 gates remain closed.
 
+A frozen non-author static decision approved exact PR #241 code head
+`9afbd06…` with no required corrections. The reviewer did not run tests;
+CI remains a separate current-head gate after this documentation-only
+disposition. The review does not approve a guarded 1.3 issuer, historical
+binary upgrade, signed report 1.7 or production use.
+
 **Current fuzz reliability checkpoint:** ADR 0262 keeps fuzzing weekly and
 manually dispatchable, but raises the GitHub job limit from ten to twenty
 minutes after the 2026-10-05 campaign was cancelled during its final target.

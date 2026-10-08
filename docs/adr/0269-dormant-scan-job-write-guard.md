@@ -68,3 +68,19 @@ deployment, enumerate/drain or qualify those binaries, rehearse the
 constraint validation and grant change on representative volume, and
 retain a rollback plan that does not accidentally enable 1.3. This local
 work is not production qualification.
+
+## Independent review disposition
+
+A non-author reviewer froze an **APPROVE** decision for this exact
+non-issuing C4B2B2B1 patch at PR #241 head
+`9afbd06c683f965aebc2230b9bc117ba4ed39e0b` (2026-10-08), with no
+required corrections. The restricted local decision has SHA-256
+`7a89cd7ee1d65fa7e3acec4a7da8b69e160029d14441555654e20381612e534c`
+and remains outside Git. The reviewer inspected the migration, both
+creation sites, lifecycle SQL, tests and docs statically; no tests,
+migrations or database commands were executed by the reviewer. CI is a
+separate current-head gate. The review confirms the CHECK's missing-key
+closure and current-source column coverage, but does not qualify older
+binaries or eliminate direct old-schema runtime INSERT. The guarded
+issuer, C5–C12, worker/receiver compatibility and a new activation
+migration remain mandatory; this approval is not production qualification.
