@@ -556,6 +556,27 @@ func newTestAPI(t *testing.T) testAPI {
 		controllerToken: controllerToken, collectorToken: collectorToken, platformToken: platformToken, now: now}
 }
 
+func TestControlPlaneConstructionRejectsPrematureReport17Compatibility(t *testing.T) {
+	api := newTestAPI(t)
+	for name, reports := range map[string][]string{
+		"report 1.7": {"1.7.0"},
+		"unknown":    {"9.0.0"},
+		"duplicate":  {"1.5.0", "1.5.0"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			compatibility := execution.CompatibilityPolicy{
+				ResultSchemaVersions: []string{execution.PolicyResultSchemaVersion},
+				ReportSchemaVersions: reports,
+				RunnerVersions:       []string{"0.100.0"},
+				MaxClockSkew:         30 * time.Second,
+			}
+			if _, err := NewServer(Config{Authenticator: api.server.authenticator, Store: api.store, Compatibility: compatibility}); err == nil {
+				t.Fatal("control plane constructed with unsupported receiver compatibility")
+			}
+		})
+	}
+}
+
 func TestAuthenticationAndAuthorizationBoundaries(t *testing.T) {
 	api := newTestAPI(t)
 	body := `{"name":"Payments","type":"repository","platform":"GitHub","owner":{"directory_id":"user-002","name":"Alex","email":"alex@example.com"}}`

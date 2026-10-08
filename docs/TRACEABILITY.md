@@ -1,5 +1,18 @@
 # Architecture and delivery traceability
 
+PQC-052B2G6C3 C8 / ADR 0274 → `execution.ValidateCurrentCompatibility`,
+API environment parsing and `controlplane.NewServer` construction → only
+implemented 1.0/1.1 result, 1.4/1.5/1.6 report and exact numeric runner
+versions reach a listener; present-empty, duplicate, wildcard, oversized
+and report-1.7 settings fail before service. Signed npm acceptance tests
+prove explicit 1.6 opt-in, rollback denial of new results and preservation
+of an exact prior receipt retry. No 1.3 issuer, worker producer, hosted
+1.7 receiver, posture, suppression or action authority is enabled;
+independent review and future versioned activation remain open.
+`CURRENT_ARCHITECTURE_V142.html` and the maintained production-architecture
+aside show operator configuration → bounded preflight → exact job/lease and
+signed result → immutable receipt, with 1.7 explicitly blocked.
+
 PQC-052B2G6C3 C7 / ADR 0273 → default engine, CLI, local selected-policy
 scan, scanner-quality runner and hosted worker use
 `suppression.NoTargetSuppressions` instead of reading target files → target

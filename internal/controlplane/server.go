@@ -126,7 +126,7 @@ func NewServer(config Config) (*Server, error) {
 	if config.Authenticator == nil || config.Store == nil {
 		return nil, errors.New("control plane: authenticator and store are required")
 	}
-	if len(config.Compatibility.ResultSchemaVersions) == 0 || len(config.Compatibility.ReportSchemaVersions) == 0 || len(config.Compatibility.RunnerVersions) == 0 || config.Compatibility.MaxClockSkew < 0 || config.Compatibility.MaxClockSkew > 5*time.Minute {
+	if execution.ValidateCurrentCompatibility(config.Compatibility) != nil {
 		return nil, errors.New("control plane: valid compatibility policy is required")
 	}
 	if config.Clock == nil {

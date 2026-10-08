@@ -1014,6 +1014,18 @@ neither evaluates policy nor creates a signing plan. Binding-site identity
 is the canonical report finding ID; it does not establish logical-operation
 accuracy or action applicability.
 
+ADR 0274 adds `execution.ValidateCurrentCompatibility` to both API
+configuration loading and `controlplane.NewServer`. It permits only result
+1.0/1.1, report 1.4/1.5/1.6 and at most eight distinct numeric runner
+versions, with 0–5-minute skew; report 1.6 requires result 1.1. The
+environment parser preserves empty CSV members, treats a present empty
+value as an error and caps each raw list at 512 bytes before splitting.
+Unknown, duplicate, wildcard and report-1.7 values fail before listening.
+The legacy and hybrid acceptance transactions still recheck exact job,
+lease and signatures; an already accepted exact receipt can return
+`DUPLICATE` after a list rollback, while a new submission cannot pass the
+removed version. Runner-version syntax does not attest binary identity.
+
 Report 1.7 has no producer, issuing job/lease capability or hosted result acceptance;
 `execution.ValidateResult` explicitly denies it even if standalone report
 validation succeeds. A later guarded rollout must bind it into hybrid

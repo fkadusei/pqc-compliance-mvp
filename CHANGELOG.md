@@ -1,5 +1,11 @@
 # Changelog
 
+- PQC-052B2G6C3 C8 / ADR 0274: fail API startup on unsupported,
+  duplicate, empty, wildcard or over-budget compatibility lists, including
+  premature report 1.7. Preserve the governed report-1.6 opt-in and exact
+  receipt retries after rollback while denying new incompatible results.
+  No job-1.3, worker, signer or hosted-1.7 gate is enabled.
+
 - PQC-052B2G6C3 C7 / ADR 0273: close target-owned repository suppression
   authority in new default CLI, local policy and hosted worker scans. New
   hosted results reject suppression claims; historical report parsing stays

@@ -64,6 +64,47 @@ func TestLoadCredentialsRejectsUnknownFieldsAndWeakTokens(t *testing.T) {
 	}
 }
 
+func TestLoadConfigRequiresExplicitSupportedCompatibility(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "credentials.json")
+	body := `{"credentials":[{"token":"` + strings.Repeat("a", 32) + `","organization_id":"org-001","subject":"user-001","principal_type":"user","roles":["organization-admin"]}]}`
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PQC_POSTGRES_APP_DSN", "host=127.0.0.1 port=5432 dbname=pqcscan user=pqcscan_app")
+	t.Setenv("PQC_API_CREDENTIALS_FILE", path)
+	t.Setenv("PQC_API_LISTEN", "127.0.0.1:8080")
+	t.Setenv("PQC_API_MTLS_IDENTITIES_FILE", "")
+	t.Setenv("PQC_API_TLS_CERT_FILE", "")
+	t.Setenv("PQC_API_TLS_KEY_FILE", "")
+	t.Setenv("PQC_API_TLS_CLIENT_CA_FILE", "")
+	t.Setenv("PQC_API_GITHUB_DISCOVERY", "")
+	if _, err := loadConfig(); err != nil {
+		t.Fatalf("ordinary compatibility config rejected: %v", err)
+	}
+	for _, test := range []struct{ name, variable, value string }{
+		{"report 1.7", "PQC_API_REPORT_SCHEMA_VERSIONS", "1.7.0"},
+		{"unknown report", "PQC_API_REPORT_SCHEMA_VERSIONS", "9.0.0"},
+		{"empty report", "PQC_API_REPORT_SCHEMA_VERSIONS", ""},
+		{"empty CSV member", "PQC_API_REPORT_SCHEMA_VERSIONS", "1.5.0,,1.4.0"},
+		{"duplicate report", "PQC_API_REPORT_SCHEMA_VERSIONS", "1.5.0,1.5.0"},
+		{"unknown result", "PQC_API_RESULT_SCHEMA_VERSIONS", "9.0.0"},
+		{"duplicate runner", "PQC_API_RUNNER_VERSIONS", "0.100.0,0.100.0"},
+		{"wildcard runner", "PQC_API_RUNNER_VERSIONS", "*"},
+		{"oversized list", "PQC_API_RUNNER_VERSIONS", strings.Repeat("0", 513)},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Setenv(test.variable, test.value)
+			if _, err := loadConfig(); err == nil || !strings.Contains(err.Error(), "compatibility") {
+				t.Fatalf("unsafe compatibility was not rejected at startup: %v", err)
+			}
+		})
+	}
+	t.Setenv("PQC_API_REPORT_SCHEMA_VERSIONS", "1.5.0,1.4.0,1.6.0")
+	if _, err := loadConfig(); err != nil {
+		t.Fatalf("operator's existing report-1.6 opt-in was rejected: %v", err)
+	}
+}
+
 func TestLoadWorkloadAuthenticatorRequiresStrictStableRegistry(t *testing.T) {
 	directory := t.TempDir()
 	path := filepath.Join(directory, "workloads.json")

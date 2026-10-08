@@ -543,6 +543,15 @@ proof with activation-time conditions for full-report digest equivalence and
 versioned claims evolution. No producer, hosted receiver or policy evaluator
 accepts 1.7 yet; guarded rollout remains separate.
 
+ADR 0274 adds a closed receiver-compatibility preflight before the API
+listens: only implemented result/report versions and exact numeric runner
+version labels are permitted. Report 1.7 in an operator environment list
+fails startup, rather than enabling a dormant producer or hosted receiver.
+The existing report-1.6 operator opt-in remains capability- and
+policy-bound. Removing a version denies new acceptance but preserves an
+exact immutable receipt retry; later 1.7 activation needs a separate
+reviewed versioned transition and never follows from a list edit alone.
+
 ADR 0264 adds a dormant job/lease capability shape: strict repository job
 1.3 names report 1.7/context 1.0/policy-result 1.1, and a matching optional
 lease field can carry that exact capability. This is a parseable contract,

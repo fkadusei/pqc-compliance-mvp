@@ -1,5 +1,36 @@
 # Validation Record
 
+## PQC-052B2G6C3-C8 compatibility preflight — 2026-10-08
+
+Change class: security-sensitive API configuration and signed-result
+compatibility contract (ADR 0274). The API loader and server constructor
+now reject unsupported, duplicate, empty, wildcard and oversized current
+result/report/runner version lists, including report 1.7, before a listener
+is available. A present empty environment value does not silently restore
+the default. The existing report-1.6 opt-in requires policy-bound result
+1.1, job 1.2, exact runner capability and a compatible registered profile.
+A signed result accepted before a 1.6 list rollback still returns its exact
+immutable duplicate receipt, while a new 1.6 submission is denied.
+
+Passed locally: focused positive/negative API-config, construction and
+signed rollback tests; full affected `internal/execution`,
+`internal/controlplane` and `cmd/pqcscan-api` packages, both ordinary and
+race-enabled; `make test-local` (all Go packages, frontend checks/builds
+and production dependency audit); `make test-platform-builds` (Windows
+cross-builds, **not** Windows runtime execution); `env GOCACHE=.cache/go-build
+go vet ./...`; `make test-governance`; and `git diff --check`.
+`npm ci` again reported three high-severity development-dependency
+advisories; the production-only audit found zero. No Go module files
+changed, so `go mod tidy -diff` was not selected after generated
+`node_modules` had previously made an unscoped attempt invalid.
+
+No PostgreSQL schema, worker producer, report format, signature profile,
+policy evaluator, finding, posture or suppression authority changed. No
+live provider, cluster or production rollout was executed. Report 1.7 and
+job 1.3 still fail at independent gates; listing 1.7 in the API environment
+is now also a startup error, **not** a path to activation. Independent C8
+review, C7 distinct-version worker drain, C4B2B2B2 and C9–C12 remain open.
+
 ## PQC-052B2G6C3-C7 target-owned suppression closure — 2026-10-08
 
 Change class: security-sensitive default scan and hosted-result authority
