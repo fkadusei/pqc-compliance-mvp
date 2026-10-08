@@ -50,6 +50,11 @@ Migration 002 grants the runtime role table-level `UPDATE` on leases. Before
 the dormant lock is removed, the activation review must narrow that grant
 or add a database-enforced immutable capability binding so a direct runtime
 UPDATE cannot replace an issued tuple outside the guarded lease transaction.
+Activation must test that a direct `pqcscan_app` UPDATE of the three
+capability columns fails. Column-level UPDATE grants excluding those fields
+are preferred if the existing lease updates can be safely enumerated; a
+database-enforced immutable binding is an alternative that needs its own
+adversarial review.
 
 `ADD CONSTRAINT ... NOT VALID` begins enforcing new writes immediately;
 `VALIDATE CONSTRAINT` checks existing rows. Production deployment must
@@ -57,3 +62,18 @@ rehearse table-scan and lock duration on representative lease volume and
 retain an operator rollback plan. If migration 088 is removed before any
 activation, 087's all-NULL lock continues to protect issuance. No live
 production database was used for this decision.
+
+## Independent review disposition
+
+A non-author reviewer froze an **APPROVE** decision for this exact
+non-issuing C4B2B1 patch at PR #239 head
+`46d5244938918d27d0be487f806fb112db80d916` (2026-10-08), with no
+required corrections. The restricted local decision has SHA-256
+`6084d7057a49a7ad0ced6b9d043107bd45cb7380bf409af157778b5610423475`
+and remains outside Git. The reviewer reasoned about the complete NULL
+lattice and inspected migration 088, its tests and docs statically; no
+tests or database commands were executed by the reviewer. Required CI
+passed on the reviewed code head but must pass again after this
+documentation-only disposition commit. This approval does not authorize
+removing migration 087's lock, C4B2B2 issuance, hosted report 1.7,
+production action discounts or production qualification.

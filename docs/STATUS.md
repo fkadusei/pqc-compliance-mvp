@@ -100,6 +100,11 @@ job creation, runner leasing, worker/result compatibility or production
 qualification. C4B2B2 must activate those boundaries only as a coordinated,
 independently reviewed rollout; C5–C12 remain open.
 
+A frozen non-author static decision approved exact PR #239 code head
+`46d5244…` with no required corrections. Its approval is confined to the
+staged shape; current-head CI after the documentation follow-up is a
+separate gate, and it does not approve activation or production use.
+
 **Current fuzz reliability checkpoint:** ADR 0262 keeps fuzzing weekly and
 manually dispatchable, but raises the GitHub job limit from ten to twenty
 minutes after the 2026-10-05 campaign was cancelled during its final target.

@@ -31,10 +31,17 @@ No live cloud, Kubernetes, production database, production lock-duration
 rehearsal, real Windows execution or hosted report-1.7 result was selected
 for this database-only non-issuing slice. This is built and Docker-local
 qualified for the exact shape, not production-qualified and not positive
-issuance. Independent non-author review and fresh PR CI remain separate
-delivery gates. C4B2B2 must coordinate a new reviewed migration removing
-only the dormant lock with narrowed lease-update authority or immutable
-database binding, exact operator/profile/runner issuance, compatible
+issuance. A frozen non-author static decision **APPROVED** exact PR #239
+head `46d5244938918d27d0be487f806fb112db80d916` with no required
+corrections. Its restricted local SHA-256 is
+`6084d7057a49a7ad0ced6b9d043107bd45cb7380bf409af157778b5610423475`;
+the file remains outside Git. The reviewer ran no tests or migration and
+did not count CI as part of the verdict. Required PR `test` CI passed on
+that reviewed head; this documentation-only follow-up needs fresh
+current-head CI before merge. C4B2B2 must coordinate a new reviewed
+migration removing only the dormant lock, narrower lease-update authority
+or immutable database binding (including a direct runtime-role UPDATE
+denial test), exact operator/profile/runner issuance, compatible
 worker/receiver behavior, replay/isolation/rollback tests and C5–C12.
 
 ## PQC-052B2G6C3-C4B2A bounded administrator create-job ingress — 2026-10-08
