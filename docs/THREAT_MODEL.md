@@ -267,6 +267,17 @@ These are non-issuing defenses, not proof of
 durable lease binding or hosted acceptance; missing future authority stays
 closed under C4–C12.
 
+ADR 0265 stages a stricter C4B1 boundary before any issuer exists. Duplicate
+or resource-heavy job/lease JSON fails before schema/typed parsing; raw
+target bytes never enter errors. The queue allow-list prevents an unrelated
+future schema from becoming executable by parser expansion. Lease writes
+check the stored job against a server-constructed candidate before SQL, and
+migration 087 rejects any non-NULL report-1.7 lease capability even under
+direct privileged mutation. Existing RLS, tenant keys, worker rejection and
+hosted result denial remain unchanged. A future migration that permits
+non-NULL capability is a separate high-risk activation requiring fresh
+review, concurrency/replay/tenant-denial and rollback evidence.
+
 ADR 0259 confines the same application source to test-only data. A clean
 exact-commit local checkout is compared to its Git tree before publication;
 only 544 allowlisted regular text files and the original license are

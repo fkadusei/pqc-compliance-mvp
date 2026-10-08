@@ -1,6 +1,7 @@
 package execution
 
 import (
+	"bytes"
 	"encoding/json"
 	"testing"
 	"time"
@@ -62,6 +63,29 @@ func TestSourceContextJobIsStrictAndNonIssuing(t *testing.T) {
 	if _, err := ParseJob(forged); err == nil {
 		t.Fatal("unknown authority in source-context capability was admitted")
 	}
+	duplicate := bytes.Replace(body, []byte(`"report_schema_version":"1.7.0"`),
+		[]byte(`"report_schema_version":"1.7.0","report_schema_version":"1.7.0"`), 1)
+	if bytes.Equal(duplicate, body) {
+		t.Fatal("job fixture did not contain the report capability")
+	}
+	if _, err := ParseJob(duplicate); err == nil {
+		t.Fatal("duplicate capability key was accepted")
+	}
+	legacyBody, err := json.Marshal(validJob())
+	if err != nil {
+		t.Fatal(err)
+	}
+	legacyDuplicate := bytes.Replace(legacyBody, []byte(`"job_id":"job-001"`),
+		[]byte(`"job_id":"job-001","job_id":"job-001"`), 1)
+	if bytes.Equal(legacyDuplicate, legacyBody) {
+		t.Fatal("legacy job fixture did not contain its identity")
+	}
+	if _, err := ParseJob(legacyDuplicate); err == nil {
+		t.Fatal("legacy job duplicate identity was accepted")
+	}
+	if _, err := ParseJob(append(body, bytes.Repeat([]byte(" "), 64<<10)...)); err == nil {
+		t.Fatal("unbounded job JSON was accepted")
+	}
 	if err := ValidateResultForJob(job, validResult()); err == nil {
 		t.Fatal("dormant job accepted a legacy result")
 	}
@@ -76,6 +100,9 @@ func TestSourceContextLeaseRequiresExactBoundCapability(t *testing.T) {
 		AcquiredAt:              job.RequestedAt.Add(time.Minute), ExpiresAt: job.RequestedAt.Add(5 * time.Minute), Active: true}
 	if err := ValidateSourceContextLeaseCapability(job, lease); err != nil {
 		t.Fatalf("exact dormant job/lease contract rejected: %v", err)
+	}
+	if err := ValidateLeaseCapabilityForJob(job, lease); err != nil {
+		t.Fatalf("exact server-side lease write guard rejected future contract: %v", err)
 	}
 	for name, mutate := range map[string]func(*ResultLease){
 		"missing capability": func(l *ResultLease) { l.SourceContextCapability = nil },
@@ -100,6 +127,23 @@ func TestSourceContextLeaseRequiresExactBoundCapability(t *testing.T) {
 				t.Fatal("substituted or inactive lease capability was accepted")
 			}
 		})
+	}
+}
+
+func TestLegacyLeaseWriteGuardRejectsCapabilitySubstitution(t *testing.T) {
+	job := validJob()
+	lease := ResultLease{JobID: job.JobID, OrganizationID: job.OrganizationID}
+	if err := ValidateLeaseCapabilityForJob(job, lease); err != nil {
+		t.Fatalf("ordinary lease rejected: %v", err)
+	}
+	lease.SourceContextCapability = sourceContextJob().SourceContextCapability
+	if err := ValidateLeaseCapabilityForJob(job, lease); err == nil {
+		t.Fatal("legacy lease write admitted report-1.7 capability")
+	}
+	job.SchemaVersion = "9.0.0"
+	lease.SourceContextCapability = nil
+	if err := ValidateLeaseCapabilityForJob(job, lease); err == nil {
+		t.Fatal("unknown job version admitted at lease write")
 	}
 }
 

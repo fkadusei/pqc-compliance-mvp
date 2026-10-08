@@ -1401,6 +1401,38 @@ func TestSourceContextLeaseRequestIsClosedBeforeStore(t *testing.T) {
 	}
 }
 
+func TestRunnerLeaseRequestRejectsAmbiguousJSONBeforeStore(t *testing.T) {
+	api := newTestAPI(t)
+	signers := execution.HybridSignatureKeyRefs("ml-key-001", "key-001")
+	body, err := json.Marshal(map[string]any{"runner_version": "0.24.0",
+		"execution_mode": "managed", "signature_profile": execution.HybridSignatureProfile,
+		"signers": signers, "ttl_seconds": 300})
+	if err != nil {
+		t.Fatal(err)
+	}
+	duplicate := bytes.Replace(body, []byte(`"runner_version":"0.24.0"`),
+		[]byte(`"runner_version":"0.24.0","runner_version":"0.24.0"`), 1)
+	if bytes.Equal(duplicate, body) {
+		t.Fatal("lease fixture did not contain runner version")
+	}
+	for name, raw := range map[string][]byte{
+		"duplicate key":    duplicate,
+		"over byte budget": append(append([]byte(nil), body...), bytes.Repeat([]byte(" "), 16<<10)...),
+		"invalid UTF-8":    []byte{'{', '"', 0xff, '"', ':', '1', '}'},
+	} {
+		t.Run(name, func(t *testing.T) {
+			request := httptest.NewRequest(http.MethodPost, "/v1/runner/leases", bytes.NewReader(raw))
+			request.Header.Set("Authorization", "Bearer "+api.runnerToken)
+			request.Header.Set("Content-Type", "application/json")
+			response := httptest.NewRecorder()
+			api.server.ServeHTTP(response, request)
+			if response.Code != http.StatusBadRequest || api.store.leaseOrg != "" {
+				t.Fatalf("ambiguous lease JSON reached store: status=%d body=%s", response.Code, response.Body.String())
+			}
+		})
+	}
+}
+
 func TestLeaseViewDoesNotAdvertiseDormantCapability(t *testing.T) {
 	legacy, err := json.Marshal(leaseView{ID: "lease-001"})
 	if err != nil || strings.Contains(string(legacy), "source_context_capability") {

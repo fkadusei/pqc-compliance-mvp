@@ -24,6 +24,7 @@ import (
 	"github.com/example/pqcscan/internal/dispatch"
 	"github.com/example/pqcscan/internal/evidence"
 	"github.com/example/pqcscan/internal/execution"
+	"github.com/example/pqcscan/internal/jsonbound"
 	"github.com/example/pqcscan/internal/platformhealth"
 	"github.com/example/pqcscan/internal/policyprofile"
 	"github.com/example/pqcscan/internal/providerauth"
@@ -1217,7 +1218,7 @@ func (s *Server) leaseJob(writer http.ResponseWriter, request *http.Request) {
 		NPMReconciliationSchemaVersion string                      `json:"npm_reconciliation_schema_version,omitempty"`
 		SourceContextSchemaVersion     json.RawMessage             `json:"source_context_schema_version,omitempty"`
 	}
-	if err := s.decodeJSON(writer, request, &body); err != nil {
+	if err := s.decodeUniqueJSON(writer, request, &body, 16<<10, 16, 2000); err != nil {
 		return
 	}
 	if body.TTLSeconds < 30 || body.TTLSeconds > 3600 {
@@ -1576,6 +1577,22 @@ func (s *Server) decodeJSON(writer http.ResponseWriter, request *http.Request, t
 	if err != nil {
 		return err
 	}
+	return s.decodeJSONBody(writer, request, body, target)
+}
+
+func (s *Server) decodeUniqueJSON(writer http.ResponseWriter, request *http.Request, target any, maxBytes, maxDepth, maxTokens int) error {
+	body, err := s.readBody(writer, request)
+	if err != nil {
+		return err
+	}
+	if err := jsonbound.Validate(body, maxBytes, maxDepth, maxTokens); err != nil {
+		writeAPIError(writer, request, http.StatusBadRequest, "invalid_request", "request JSON is ambiguous or unbounded")
+		return err
+	}
+	return s.decodeJSONBody(writer, request, body, target)
+}
+
+func (s *Server) decodeJSONBody(writer http.ResponseWriter, request *http.Request, body []byte, target any) error {
 	decoder := json.NewDecoder(bytes.NewReader(body))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(target); err != nil {
