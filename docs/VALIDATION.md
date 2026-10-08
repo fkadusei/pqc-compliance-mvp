@@ -1,5 +1,42 @@
 # Validation Record
 
+## PQC-052B2G6C3-C4B2B1 staged exact lease tuple — 2026-10-08
+
+Change class: additive PostgreSQL CHECK migration 088, database integrity
+test and architecture/status records (ADR 0267). Migration 088 admits only
+an all-NULL tuple or the exact all-non-NULL report/context/result versions
+1.7.0/1.0.0/1.1.0. Migration 087's separate all-NULL constraint remains
+in force; no application route, job selector, worker or result receiver
+changes. The database stores no new source path, credential or key material.
+
+Passed locally: `make postgres-migrate` against the Docker-local PostgreSQL
+17 development database; a fresh `TestPostgresControlPlaneLifecycle` run;
+the full `make postgres-test` suite; migration-catalog and storage-package
+race tests; `make test-governance`, `make test-local`,
+`make test-platform-builds` (Windows cross-compilation, not execution),
+`go vet ./...`, `go mod tidy -diff`, `make build` and `git diff --check`.
+The integration test confirms both constraints exist, ordinary lease
+columns remain NULL, and a direct privileged UPDATE with the *exact*
+future tuple still fails SQLSTATE 23514. A rolled-back temporary copy of
+the table's actual CHECKs accepts only the exact tuple after dropping the
+old lock on that copy; partial or wrong-version tuples fail. The unit test
+also rejects a migration edit that drops the dormant lock or writes rows.
+The `go build` step of migration printed a sandbox-denied Go stat-cache
+warning but exited successfully, and migration/current-schema plus
+integration checks passed. `npm ci` reported the already tracked three
+high-severity development-tree advisories; the production-only audit in
+`make test-local` reported zero.
+
+No live cloud, Kubernetes, production database, production lock-duration
+rehearsal, real Windows execution or hosted report-1.7 result was selected
+for this database-only non-issuing slice. This is built and Docker-local
+qualified for the exact shape, not production-qualified and not positive
+issuance. Independent non-author review and fresh PR CI remain separate
+delivery gates. C4B2B2 must coordinate a new reviewed migration removing
+only the dormant lock with narrowed lease-update authority or immutable
+database binding, exact operator/profile/runner issuance, compatible
+worker/receiver behavior, replay/isolation/rollback tests and C5–C12.
+
 ## PQC-052B2G6C3-C4B2A bounded administrator create-job ingress — 2026-10-08
 
 Change class: HTTP trust-boundary hardening of the existing administrator

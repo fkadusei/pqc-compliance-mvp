@@ -1,5 +1,14 @@
 # Architecture and delivery traceability
 
+PQC-052B2G6C3 C4B2B1 / ADR 0267 → migration 088 adds an exact all-or-none
+lease-version CHECK while preserving migration 087's all-NULL lock →
+privileged direct writes of even the exact tuple remain denied today;
+future-shape temporary-table tests accept only 1.7.0/1.0.0/1.1.0 and reject
+partial or wrong-version triples. Migration catalog tests prohibit silently
+dropping the old lock or writing rows. No job 1.3 creation, lease issuance,
+worker, hosted report 1.7, posture or action authority is enabled;
+C4B2B2 and C5–C12 remain open.
+
 PQC-052B2G6C3 C4B2A / ADR 0266 → administrator `POST /v1/scan-jobs`
 uses the existing duplicate-aware bounded JSON decoder (32 KiB, depth 16,
 5,000 tokens) before asset lookup → root/nested duplicate, invalid UTF-8,

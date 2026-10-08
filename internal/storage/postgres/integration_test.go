@@ -413,6 +413,7 @@ func TestPostgresControlPlaneLifecycle(t *testing.T) {
 		WHERE organization_id=$1 AND id=$2`, organizationID, leased.Lease.ID); !hasSQLState(err, "23514") {
 		t.Fatalf("dormant capability could be written directly: %v", err)
 	}
+	assertStagedReport17LeaseShape(t, ctx, adminDB, organizationID, leased.Lease.ID)
 	credentialRequest := providerauth.RepositoryCredentialRequest{SchemaVersion: providerauth.RepositoryCredentialRequestSchemaVersion,
 		Provider: providerauth.ProviderGitHub, IntegrationID: job.Target.Repository.IntegrationID,
 		RepositoryID: job.Target.Repository.RepositoryID, Permission: providerauth.PermissionReadRepositoryContents,

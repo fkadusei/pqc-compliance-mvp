@@ -20,6 +20,44 @@ func TestMigrationCatalogIsOrderedAndChecksummed(t *testing.T) {
 	}
 }
 
+func TestReport17LeaseShapeMigrationKeepsIssuanceDormant(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body string
+	for _, migration := range migrations {
+		if migration.version == "088_report17_lease_capability_shape.sql" {
+			body = migration.body
+		}
+	}
+	for _, fragment := range []string{
+		"scan_leases_source_context_capability_shape CHECK",
+		"source_context_report_schema_version IS NULL",
+		"source_context_schema_version IS NULL",
+		"source_context_result_schema_version IS NULL",
+		"source_context_report_schema_version IS NOT NULL",
+		"source_context_schema_version IS NOT NULL",
+		"source_context_result_schema_version IS NOT NULL",
+		"source_context_report_schema_version = '1.7.0'",
+		"source_context_schema_version = '1.0.0'",
+		"source_context_result_schema_version = '1.1.0'",
+		") NOT VALID", "VALIDATE CONSTRAINT scan_leases_source_context_capability_shape",
+	} {
+		if !strings.Contains(body, fragment) {
+			t.Errorf("report-1.7 staged lease migration is missing %q", fragment)
+		}
+	}
+	for _, forbidden := range []string{
+		"DROP CONSTRAINT scan_leases_source_context_capability_dormant",
+		"GRANT ", "UPDATE scan_leases SET", "INSERT INTO scan_leases",
+	} {
+		if strings.Contains(body, forbidden) {
+			t.Errorf("staged lease migration activates or writes capability through %q", forbidden)
+		}
+	}
+}
+
 func TestProviderReferenceKindMigrationFailsClosed(t *testing.T) {
 	migrations, err := loadMigrations()
 	if err != nil {
