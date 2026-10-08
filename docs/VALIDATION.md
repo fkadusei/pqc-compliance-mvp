@@ -35,6 +35,19 @@ counts remain unchanged, and C6–C12 plus guarded job/lease activation
 remain open. This is not a Go-wide rate, whole-application verdict or
 production qualification.
 
+A non-author reviewer froze a separate **APPROVE** decision for the
+documentation diff at exact PR #243 head
+`10d0740c8947fdea037ba60143fc1645f5be7f4b`; the restricted decision's
+SHA-256 is
+`5598ab72f3ca45cec580866952e2932b8e6815bcf396065b68c266eb2cac32b8`.
+The reviewer verified the six grouped anchors versus eleven selected JSON
+rows, known source misses and TLS scope, recipe-versus-binary distinction,
+and unchanged report-1.7 constants. This was a static documentation and
+hash review, not an executed scanner or database test. Its three notes were
+informational and required no correction. The restricted decision stays
+outside Git; required CI must pass again on this documentation follow-up
+before merge. Fuzz skipped on the pull request is not counted as a pass.
+
 ## PQC-052B2G6C3-C5A source-only restic context packet — 2026-10-08
 
 Change class: test-only public-source review packet generator and explicit
