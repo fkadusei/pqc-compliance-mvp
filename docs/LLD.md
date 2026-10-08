@@ -1014,6 +1014,12 @@ issuance or acceptance path changes. C4B2 must replace that constraint via
 a new reviewed migration and bind non-null values to exact job/profile/
 runner/operator authority before enabling 1.3 selection.
 
+ADR 0266 applies `decodeUniqueJSON` to administrator create-job HTTP input
+before `GetAsset`: 32 KiB, depth 16 and 5,000 tokens, with duplicate-key,
+invalid-UTF-8 and unknown-field denial. Existing authenticated tenant/actor
+and asset-snapshot derivation is unchanged. The handler still creates only
+job 1.1/1.2; this parser is not a job-1.3 issuance switch.
+
 Report JSON and HTML are rendered to private temporary files, synced, and atomically renamed with mode `0600`; output directories use `0700`. Existing reports require `--overwrite`. Atomicity is per artifact, so callers should still treat a complete command exit as the publication boundary.
 
 Before opening any candidate file, the scanner resolves both the repository root and candidate through the filesystem and computes the candidate's relative location under the canonical root. A path equal to `..` or beginning with `../` is rejected as a structured failure. Directory symlinks are not followed by `WalkDir`; file symlinks are permitted only when their resolved targets remain inside the authorized root.

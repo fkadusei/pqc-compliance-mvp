@@ -1,5 +1,13 @@
 # Architecture and delivery traceability
 
+PQC-052B2G6C3 C4B2A / ADR 0266 → administrator `POST /v1/scan-jobs`
+uses the existing duplicate-aware bounded JSON decoder (32 KiB, depth 16,
+5,000 tokens) before asset lookup → root/nested duplicate, invalid UTF-8,
+oversized and unknown capability input cannot create a job. Valid legacy
+1.1/1.2 requests retain their meaning. No 1.3 issuer, worker, hosted
+report-1.7 acceptance or production-action authority is enabled; C4B2B
+and C5–C12 remain open.
+
 PQC-052B2G6C3 C4B1 / ADR 0265 → `internal/jsonbound` strict decoder,
 bounded `execution.ParseJob`, strict runner lease HTTP ingress, explicit
 PostgreSQL CreateJob allow-list, server-side lease candidate validator and

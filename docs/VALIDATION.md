@@ -1,5 +1,41 @@
 # Validation Record
 
+## PQC-052B2G6C3-C4B2A bounded administrator create-job ingress — 2026-10-08
+
+Change class: HTTP trust-boundary hardening of the existing administrator
+`POST /v1/scan-jobs` route (ADR 0266). The route now applies the shared
+duplicate-aware JSON pre-parser at 32 KiB/depth 16/5,000 tokens before
+typed decoding or asset lookup. Tests reject duplicate root/nested keys,
+invalid UTF-8, an oversized body and an unknown source-context capability
+before the governed store is touched; the valid authenticated 1.1/1.2 job
+path remains covered. No job 1.3 creation, lease capability, worker,
+report-1.7 acceptance, database migration, finding or posture change.
+
+Passed locally: focused administrator route tests; full control-plane
+race tests; `make test-local` (including frontend build, production-only
+npm audit and all Go unit tests); `make test-platform-builds` (Windows
+cross-compilation, not Windows execution); `make test-governance`;
+`go vet ./...`; `go mod tidy -diff`; `make build`; and `git diff --check`.
+The shared `internal/jsonbound` fuzz target passed a bounded five-second
+run (58,920 executions; not exhaustive assurance). `make postgres-migrate`
+reported the local database current, and the Docker-local PostgreSQL
+integration suite (`make postgres-test`) passed
+after narrow loopback-network permission. Its first run was sandbox-blocked
+at 127.0.0.1:5432 and is not counted as a pass. An initial unqualified
+`go test -race` used the sandbox-denied system cache; rerunning with the
+repository's bounded `GOCACHE` passed. `npm ci` still reported three
+high-severity development-tree advisories; the production-only npm audit
+in `make test-local` reported zero. No cloud, hosted, Kubernetes, Windows
+execution or production qualification was selected.
+
+The C4B1 non-author review requested this parser gate, but this C4B2A
+diff has not itself received independent review. C4B2B positive issuance
+needs a separately reviewed constraint-replacement migration and matched
+operator/profile/runner authority with ready worker/result paths. C5–C12
+still block signed report-1.7 producer/hosted admission and any source-role
+production-action discount. This validation record is local test evidence,
+not permission to activate job 1.3.
+
 ## PQC-052B2G6C3-C4B1 bounded ingress and null-only lease snapshot — 2026-10-08
 
 Change class: shared job/runner-lease JSON admission, additive PostgreSQL
