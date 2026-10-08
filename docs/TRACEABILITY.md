@@ -1,5 +1,18 @@
 # Architecture and delivery traceability
 
+PQC-052B2G6C3 C4B1 / ADR 0265 → `internal/jsonbound` strict decoder,
+bounded `execution.ParseJob`, strict runner lease HTTP ingress, explicit
+PostgreSQL CreateJob allow-list, server-side lease candidate validator and
+migration 087 null-only lease columns → malformed/duplicate/oversized JSON,
+legacy capability substitution and direct SQL capability writes fail closed
+while 1.0–1.2 jobs continue. Parser/boundary, execution, control-plane and
+local PostgreSQL lifecycle tests plus a local bounded fuzz target exercise
+the denial. No 1.3 job/lease
+issuance, worker producer, hosted report 1.7 or posture change is enabled;
+C4B2 and C5–C12 remain open. A frozen non-author static decision approves
+only this C4B1 non-issuing property on `9cab87e…`; restricted review files
+remain outside Git, and CI is separately required.
+
 PQC-052B2G6C3 C4 contract / ADR 0264 → execution job schema 1.3 and typed
 job/lease capability, exact dormant lease validator, PostgreSQL create denial,
 runner lease-request denial and optional response field, worker pre-acquisition

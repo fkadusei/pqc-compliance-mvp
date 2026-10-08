@@ -1,5 +1,67 @@
 # Validation Record
 
+## PQC-052B2G6C3-C4B1 bounded ingress and null-only lease snapshot — 2026-10-08
+
+Change class: shared job/runner-lease JSON admission, additive PostgreSQL
+migration 087 and server-side pre-INSERT capability guard (ADR 0265). The
+existing job 1.0–1.2 meanings remain, but duplicate/invalid-UTF-8/trailing
+or oversized JSON now fails before typed/schema decoding. Job JSON is capped
+at 64 KiB/depth 16/20,000 tokens; runner lease JSON at 16 KiB/depth 16/
+2,000 tokens. `CreateJob` explicitly permits only schemas 1.0–1.2 and
+continues to reject 1.3. Migration 087 adds three capability columns but
+forces all NULL; existing SQL still selects only 1.0–1.2 and current
+API/worker/result gates remain closed to report 1.7. No report, private
+material, cryptographic algorithm, posture or action-authority change.
+
+Passed: strict parser tests for nested/root duplicate keys, UTF-8, bytes,
+depth, tokens, truncation and multiple values; 1.3 job duplicate/oversize
+denials; runner lease duplicate/oversize/invalid-UTF-8 denial before store;
+execution server-side lease-write validation and explicit queue allow-list;
+affected jsonbound/execution/controlplane/postgres race and non-cgo tests;
+`make test-local`, `make test-platform-builds` (Windows compilation, not
+Windows execution), `go vet ./...`, `go mod tidy -diff`, `make build`,
+`make test-governance` and `git diff --check`. `make postgres-migrate`
+applied migration 087 on the Docker-local PostgreSQL 17 development
+database. The lifecycle test confirmed ordinary lease columns are NULL,
+a direct privileged non-NULL UPDATE fails SQLSTATE 23514, and the full
+`make postgres-test` integration target passed.
+
+A local five-second `FuzzValidate` run found an overstrict **test
+assertion**, not a parser acceptance defect: valid large JSON integers
+cannot be decoded into `float64` by the test's plain `json.Unmarshal`.
+The fuzz assertion now uses the parser's `json.Number` mode, and the
+336-byte failing input is retained as a checked regression corpus item.
+Its exact replay passed, followed by a fresh five-second fuzz run with
+49,179 executions and no invariant failure. The first failed fuzz run
+is not counted as a pass; bounded fuzz is not exhaustive assurance.
+
+The first migration/integration attempt was sandbox-blocked on loopback
+before database access; a narrow local-network permission rerun passed.
+The separate Go stat-cache warning in the sandbox did not fail the build
+or migration. The blocked first attempt is not counted as a pass. `npm ci`
+still reports three tracked high development-tree
+advisories; the production-only npm audit passes. No live cloud, provider,
+Kubernetes or production database qualification was selected. C4B2 must
+replace the null-only constraint in a new reviewed migration and prove
+operator/profile/runner-governed positive issuance with race, replay,
+tenant-isolation and rollback tests; C5–C12 still gate signed results and
+hosted acceptance. A future code change may not infer authorization from
+the presence of dormant columns.
+
+A non-author reviewer subsequently froze an **APPROVE** decision on exact
+PR #237 commit `9cab87e4a0098b3e9bf7356e9e2c1195e6180076` for C4B1's
+non-issuing property. The restricted local decision's SHA-256 is
+`8e2309b07cf02f7a570567934464ce6da304be9278449ecbb9c4deebd80ea61b`;
+it remains outside Git. The reviewer performed static inspection and did
+not run tests, migrations or fuzz. The original PR-head CI run
+`37733255886` passed its required test/browser/native-parser jobs; PR fuzz
+was skipped and not counted. This documentation follow-up requires fresh
+current-head CI before merge. The review found no present-day bypass and
+retains C4B2's reviewed DDL replacement, strict issuer parser,
+operator/profile/runner authority, durable round-trip and adversarial
+rollback tests as mandatory gates. It does not approve C4B2 activation,
+signed report 1.7, hosted acceptance or production qualification.
+
 ## PQC-052B2G6C3-C4A dormant report-1.7 job/lease contract — 2026-10-08
 
 Change class: shared job schema, typed internal lease/wire capability and

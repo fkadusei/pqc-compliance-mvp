@@ -886,10 +886,14 @@ func (s *Store) CreateJob(ctx context.Context, job execution.ScanJob) error {
 	if err := execution.ValidateJob(job); err != nil {
 		return invalidInput(err)
 	}
-	// Schema 1.3 is a dormant job/lease contract. Neither a direct store caller
-	// nor an API caller may queue it before reviewed issuance and acceptance.
-	if job.SchemaVersion == execution.SourceContextJobSchemaVersion {
+	// An explicit allow-list prevents future parseable schemas from becoming
+	// queueable merely because the generic job validator learns their shape.
+	switch job.SchemaVersion {
+	case execution.JobSchemaVersion, execution.PolicyJobSchemaVersion, execution.NPMJobSchemaVersion:
+	case execution.SourceContextJobSchemaVersion:
 		return invalidInput(errors.New("create scan job: report 1.7 issuance is disabled"))
+	default:
+		return invalidInput(errors.New("create scan job: unsupported job schema version"))
 	}
 	body, err := json.Marshal(job)
 	if err != nil {
@@ -1136,6 +1140,12 @@ func (s *Store) leaseNextJob(ctx context.Context, organizationID, runnerID, runn
 		if !expiresAt.After(now) {
 			return ErrNoJobAvailable
 		}
+		leaseCandidate := execution.ResultLease{ID: leaseID, Attempt: attempt, JobID: jobID,
+			OrganizationID: organizationID, RunnerID: runnerID, SignatureProfile: signatureProfile,
+			Signers: signers, AcquiredAt: now, ExpiresAt: expiresAt, Active: true}
+		if err := execution.ValidateLeaseCapabilityForJob(job, leaseCandidate); err != nil {
+			return errors.New("lease scan job: stored job/lease capability is unavailable or inconsistent")
+		}
 		_, err = tx.ExecContext(ctx, `INSERT INTO scan_leases(
 			organization_id,id,job_id,runner_id,attempt,acquired_at,expires_at,
 			signature_profile,ml_dsa_key_id,ed25519_key_id,last_heartbeat_at,acquisition_grant_digest
@@ -1154,9 +1164,7 @@ func (s *Store) leaseNextJob(ctx context.Context, organizationID, runnerID, runn
 		}
 		leased.Job = job
 		leased.JobVersion++
-		leased.Lease = execution.ResultLease{ID: leaseID, Attempt: attempt, JobID: jobID,
-			OrganizationID: organizationID, RunnerID: runnerID, SignatureProfile: signatureProfile, Signers: signers,
-			AcquiredAt: now, ExpiresAt: expiresAt, Active: true}
+		leased.Lease = leaseCandidate
 		leased.AcquisitionGrant = acquisitionGrant
 		return insertAudit(ctx, tx, organizationID, "runner", runnerID, "scan_job.leased", "scan_job", jobID,
 			map[string]any{"lease_id": leaseID, "attempt": attempt, "expires_at": expiresAt,

@@ -7,6 +7,22 @@ import (
 
 var errSourceContextCapability = errors.New("source context job/lease capability is unavailable or inconsistent")
 
+// ValidateLeaseCapabilityForJob is the server-side lease-write guard. The
+// current database migration additionally forbids non-nil capability storage.
+func ValidateLeaseCapabilityForJob(job ScanJob, lease ResultLease) error {
+	switch job.SchemaVersion {
+	case JobSchemaVersion, PolicyJobSchemaVersion, NPMJobSchemaVersion:
+		if lease.SourceContextCapability != nil {
+			return errSourceContextCapability
+		}
+		return nil
+	case SourceContextJobSchemaVersion:
+		return ValidateSourceContextLeaseCapability(job, lease)
+	default:
+		return errSourceContextCapability
+	}
+}
+
 // ValidateSourceContextLeaseCapability checks the exact dormant job/lease
 // pairing. Current control-plane and worker paths do not issue this lease.
 // Passing this check is not permission to execute or accept a report.

@@ -1,5 +1,12 @@
 # Changelog
 
+- PQC-052B2G6C3 C4B1 / ADR 0265: add duplicate-aware bounded job/lease
+  ingress, explicit queueable-schema allow-list and server-side lease-write
+  validation. Migration 087 reserves null-only report-1.7 lease fields;
+  current job creation, leasing, worker execution and result acceptance
+  remain closed. Independent static review approved this exact staged
+  scope; C4B2 activation and C5–C12 are still separate gates.
+
 - PQC-052B2G6C3 C4 groundwork / ADR 0264: define dormant scan-job 1.3 and
   matching typed lease capability for report-1.7 source context. Strict
   compatibility and negative tests keep API, PostgreSQL, worker and result

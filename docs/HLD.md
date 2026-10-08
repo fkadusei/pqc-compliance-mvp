@@ -530,6 +530,13 @@ reject the new capability, and hosted result acceptance still rejects 1.7.
 Durable lease persistence and operator/profile activation remain a separate
 reviewed trust-boundary change; no source label changes posture or actions.
 
+ADR 0265 stages C4B1 without activating it: duplicate-aware bounded job
+and runner-lease JSON admission, explicit queueable-schema allow-list,
+server-side job/lease capability validation before each lease write, and a
+three-field PostgreSQL lease snapshot held NULL by a database constraint.
+The added columns carry no capability today. A later reviewed migration and
+operator/profile/runner gate must be completed before any 1.3 issuance.
+
 ADR 0240 / PQC-052B2G4 adds an unchanged whole C#/.NET historical specimen: reviewed 16-file text snapshot and original licensing/attribution → pre-scan nine-site direct API oracle plus wrapper/byte-request contexts → existing native/non-cgo engine → three HMAC constructor observations and six unrepresented APIs → incomplete GRAY readiness/standards and classical YELLOW review. No target restoration/build, signing-key-reference resolution or new runtime authority exists. Constructor output's HIGH message-authentication context is a measured defect, not runtime proof. Matrix 1.14.0 records this measurement only; C8A/C8B remediation and independent/current/customer qualification remain separate.
 
 ADR 0239 / C7B extends the read-only Java flow: exact factory admission → bounded immutable configuration/pure private static expression reader → safe configured selector and requested-size facts → deterministic factory-aware policy → minimized report/CBOM/metadata-only/dashboard projection. Requested bits are not generated-key strength, and cannot satisfy minimum-actual-key requirements. Unknown operation and no estimated strength remain; known obsolete configuration is denied without claiming runtime execution. Native/non-cgo retain six unchanged Java OTP sites and GRAY coverage while exposing the explicit 512-bit request. Java v4/rules 1.9.0/matrix 1.13.0/classical 1.7.0 version interpretation; schemas, authenticated authority and execution boundaries are unchanged. Broader Java and independent qualification remain open; whole C#/.NET corpus evidence is next.

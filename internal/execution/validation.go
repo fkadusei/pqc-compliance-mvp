@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/example/pqcscan/internal/contentdigest"
+	"github.com/example/pqcscan/internal/jsonbound"
 	"github.com/example/pqcscan/internal/model"
 	"github.com/example/pqcscan/internal/policyresult"
 	"github.com/example/pqcscan/internal/report"
@@ -28,6 +29,9 @@ var resultSchemaBytes []byte
 var commitPattern = regexp.MustCompile(`^(?:[0-9a-fA-F]{40}|[0-9a-fA-F]{64})$`)
 
 func ParseJob(data []byte) (ScanJob, error) {
+	if err := jsonbound.Validate(data, 64<<10, 16, 20000); err != nil {
+		return ScanJob{}, errors.New("validate scan job: ambiguous or unbounded JSON")
+	}
 	if err := validateJSONAgainstSchema(jobSchemaBytes, data); err != nil {
 		return ScanJob{}, fmt.Errorf("validate scan job: %w", err)
 	}

@@ -400,6 +400,19 @@ func TestPostgresControlPlaneLifecycle(t *testing.T) {
 	if leased.Job.JobID != job.JobID || leased.Lease.Attempt != 1 || !leased.Lease.Active || leased.Lease.SignatureProfile != execution.HybridSignatureProfile || leased.Lease.Signers != signers {
 		t.Fatalf("unexpected lease: %+v", leased)
 	}
+	var reportVersion, contextVersion, resultVersion sql.NullString
+	if err := adminDB.QueryRowContext(ctx, `SELECT source_context_report_schema_version,
+		source_context_schema_version,source_context_result_schema_version
+		FROM scan_leases WHERE organization_id=$1 AND id=$2`, organizationID, leased.Lease.ID).
+		Scan(&reportVersion, &contextVersion, &resultVersion); err != nil ||
+		reportVersion.Valid || contextVersion.Valid || resultVersion.Valid {
+		t.Fatalf("ordinary lease acquired a dormant source-context capability: %v", err)
+	}
+	if _, err := adminDB.ExecContext(ctx, `UPDATE scan_leases
+		SET source_context_report_schema_version='1.7.0'
+		WHERE organization_id=$1 AND id=$2`, organizationID, leased.Lease.ID); !hasSQLState(err, "23514") {
+		t.Fatalf("dormant capability could be written directly: %v", err)
+	}
 	credentialRequest := providerauth.RepositoryCredentialRequest{SchemaVersion: providerauth.RepositoryCredentialRequestSchemaVersion,
 		Provider: providerauth.ProviderGitHub, IntegrationID: job.Target.Repository.IntegrationID,
 		RepositoryID: job.Target.Repository.RepositoryID, Permission: providerauth.PermissionReadRepositoryContents,
