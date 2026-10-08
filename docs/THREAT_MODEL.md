@@ -256,6 +256,16 @@ suppression from erasing source evidence or becoming a new source-role
 exemption. A non-author review approves this bounded contract only with
 additional rollout conditions; it does not authorize signed issuance.
 
+ADR 0270 separates a source-only C5 packet from author or scanner answers.
+Its private output contains only pinned public file identities and generic
+questions; reviewer worksheets remain outside Git. Prior restic Stage 2
+exposure must be disclosed, so the addendum is not misrepresented as a
+fresh blind holdout. A forged source role, selected build or purpose
+cannot enter report 1.7 from this packet, and even a later signature
+would authenticate an assertion rather than prove deployment. Human
+adjudication and C6–C12 gates remain mandatory before hosted use or
+production action changes.
+
 ADR 0264 keeps a newly parseable report-1.7 job contract from becoming an
 issuance bypass. A caller-supplied job schema or runner capability cannot
 select report 1.7: direct PostgreSQL create rejects 1.3 before writing, the

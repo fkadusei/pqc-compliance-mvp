@@ -978,6 +978,17 @@ Empty entries serialize as
 `[]`, and the generated timestamp must be UTC. Exact 10,000/10,001-finding,
 512/488-entry and 64/65-depth boundary tests pin those ceilings without
 assuming every maximum-size report fits the separate JSON token/byte budgets.
+
+ADR 0270 adds `TestResticC5SourceOnlyPacket` under `internal/scanquality`.
+The test reuses the pinned restic catalog and marker-safe 544-file byte
+verification, then serializes only repository/commit/snapshot identity,
+file path/mode/size/hash and generic review questions. With no output
+environment variable it is read-only; `make scanner-c5-context-packet`
+opts into a `0600` file under ignored `pqcscan-output/`. Neither mode
+reads desired/observed answer keys to build the packet. The resulting
+worksheet is external reviewer data, not input to `sourcecontext`,
+`policy`, signed reports or hosted acceptance.
+
 Report 1.7 has no producer, issuing job/lease capability or hosted result acceptance;
 `execution.ValidateResult` explicitly denies it even if standalone report
 validation succeeds. A later guarded rollout must bind it into hybrid

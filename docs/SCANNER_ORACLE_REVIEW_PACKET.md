@@ -1,5 +1,30 @@
 # Scanner oracle review packet (unapproved)
 
+## C5 source-only restic context handoff
+
+Run `make scanner-c5-context-packet` to create a private ignored
+`pqcscan-output/c5-context-review/restic-source-only-*/source-only-context-packet.json`.
+The test verifies every admitted file against the pinned 544-file catalog
+before writing a `0600` inventory. Give the reviewer this packet and the
+unchanged `testdata/public_repositories/restic-v0.19.0-source/repo/` tree
+first. Do **not** give them the adjacent `PROVENANCE.md`,
+`restic_source_desired.json`,
+`restic_source_observed.json`, current scanner reports or proposed C5 labels
+until they freeze a source-only worksheet. The packet contains no author
+site list, finding count or answer key.
+
+Ask for file:line direct operations and lookalikes, source role, build
+tags/test/debug/release context, source-evidenced purpose and separate
+unknown selected-build/deployment/runtime state. The same independent
+reviewer previously saw restic Stage 1/2 materials, so require an explicit
+prior-exposure statement: this is a source-first **addendum**, not a new
+blind holdout. Keep the completed worksheet, reviewer decision and any
+comparison ledger outside Git. Only after its freeze compare the original
+author anchors, native/non-cgo observations and report-1.7 candidate;
+do not edit the original oracle to match output. No C5 approval, action
+discount, general Go accuracy rate or production qualification follows
+from generating this packet.
+
 ## B2G6C1 MarkupSafe version holdout handoff
 
 Give a non-author reviewer the [blind catalog](../testdata/public_holdouts/markupsafe/catalog.json),

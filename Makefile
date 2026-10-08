@@ -4,6 +4,7 @@ FRONTEND_PATH ?= /opt/homebrew/opt/node@24/bin:$(PATH)
 .DEFAULT_GOAL := build
 .PHONY: test-scanner-quality scanner-quality-report
 .PHONY: scanner-campaign-report scanner-campaign-review-packet scanner-negative-wave-report test-scanner-campaign
+.PHONY: scanner-c5-context-packet
 .PHONY: test-scanner-markupsafe-holdout scanner-markupsafe-holdout-report
 test-scanner-markupsafe-holdout:
 	python3 -m unittest discover -s scripts -p test_acquire_scanner_markupsafe_holdout.py
@@ -21,6 +22,8 @@ scanner-campaign-report:
 	env GOCACHE=$(CURDIR)/.cache/go-build CGO_ENABLED=0 PQCSCAN_CAMPAIGN_OUTPUT=$(CURDIR)/pqcscan-output/scanner-campaign go test -count=1 ./internal/scanquality -run TestScannerBroadCampaign -v
 scanner-campaign-review-packet:
 	env GOCACHE=$(CURDIR)/.cache/go-build PQCSCAN_REVIEW_PACKET_OUTPUT=$(CURDIR)/pqcscan-output/scanner-review go test -count=1 ./internal/scanquality -run '^TestScannerBlindReviewPacket$$' -v
+scanner-c5-context-packet:
+	env GOCACHE=$(CURDIR)/.cache/go-build PQCSCAN_C5_PACKET_OUTPUT=$(CURDIR)/pqcscan-output/c5-context-review go test -count=1 ./internal/scanquality -run '^TestResticC5SourceOnlyPacket$$' -v
 scanner-negative-wave-report:
 	env GOCACHE=$(CURDIR)/.cache/go-build PQCSCAN_NEGATIVE_WAVE_OUTPUT=$(CURDIR)/pqcscan-output/scanner-negative-wave go test -count=1 ./internal/scanquality -run '^TestRepositoryShapedGroundTruth$$' -v
 	env GOCACHE=$(CURDIR)/.cache/go-build CGO_ENABLED=0 PQCSCAN_NEGATIVE_WAVE_OUTPUT=$(CURDIR)/pqcscan-output/scanner-negative-wave go test -count=1 ./internal/scanquality -run '^TestRepositoryShapedGroundTruth$$' -v
