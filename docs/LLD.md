@@ -1020,6 +1020,16 @@ invalid-UTF-8 and unknown-field denial. Existing authenticated tenant/actor
 and asset-snapshot derivation is unchanged. The handler still creates only
 job 1.1/1.2; this parser is not a job-1.3 issuance switch.
 
+ADR 0267 / migration 088 adds a second `scan_leases` CHECK: exactly all
+three report/context/result schema fields NULL, or exactly all non-NULL
+and equal to 1.7.0/1.0.0/1.1.0. Explicit `IS NOT NULL` predicates prevent
+partial tuples from passing SQL's unknown-valued CHECK semantics. The
+original migration-087 all-NULL CHECK remains, so the second branch is
+unreachable in durable rows today. No `CreateJob`, lease selector, INSERT,
+worker, result or compatibility allow-list changes. A temporary-table
+integration probe validates the future shape after dropping the dormant
+lock only on the temporary copy, then rolls back.
+
 Report JSON and HTML are rendered to private temporary files, synced, and atomically renamed with mode `0600`; output directories use `0700`. Existing reports require `--overwrite`. Atomicity is per artifact, so callers should still treat a complete command exit as the publication boundary.
 
 Before opening any candidate file, the scanner resolves both the repository root and candidate through the filesystem and computes the candidate's relative location under the canonical root. A path equal to `..` or beginning with `../` is rejected as a structured failure. Directory symlinks are not followed by `WalkDir`; file symlinks are permitted only when their resolved targets remain inside the authorized root.

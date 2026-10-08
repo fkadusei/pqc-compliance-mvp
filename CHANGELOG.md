@@ -1,5 +1,11 @@
 # Changelog
 
+- PQC-052B2G6C3 C4B2B1 / ADR 0267: stage an exact all-or-none
+  report-1.7 lease-version CHECK in migration 088 while retaining the
+  all-NULL issuance lock from migration 087. Local PostgreSQL tests verify
+  direct-write denial and future structural shape on a temporary copy.
+  No job, worker, result, policy or posture authority is enabled.
+
 - PQC-052B2G6C3 C4B2A / ADR 0266: apply bounded, duplicate-aware JSON
   admission to administrator scan-job creation before any asset lookup or
   write. Existing jobs 1.1/1.2 remain available; job 1.3, report 1.7 and

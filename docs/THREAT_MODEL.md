@@ -285,6 +285,18 @@ capability fields are denied by typed decoding. It introduces no new
 operator, policy, tenant, worker or result authority. Job 1.3 issuance
 remains disabled until C4B2B and the worker/receiver gates are reviewed.
 
+ADR 0267 prepares a narrow database invariant without opening issuance.
+The second lease CHECK disallows partial and substituted report/context/
+result versions, including SQL NULL/UNKNOWN bypasses; migration 087 still
+denies even an exact non-NULL tuple. This does not authenticate an operator,
+bind a job to a policy profile or runner, or make a worker/result receiver
+compatible. Dropping the dormant lock before those independent gates and
+rollback evidence would be an authorization and stranded-job regression.
+The runtime role's existing table-level lease UPDATE grant also needs a
+reviewed restriction or database-enforced immutable binding before the
+all-NULL constraint can be removed; the new shape CHECK alone does not stop
+a direct exact-tuple replacement.
+
 ADR 0259 confines the same application source to test-only data. A clean
 exact-commit local checkout is compared to its Git tree before publication;
 only 544 allowlisted regular text files and the original license are

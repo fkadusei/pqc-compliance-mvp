@@ -1,10 +1,19 @@
 # Roadmap
 
-**Latest: PQC-052B2G6C3-C4B2A / ADR 0266.** Administrator create-job JSON
+**Latest: PQC-052B2G6C3-C4B2B1 / ADR 0267.** Migration 088 stages the
+exact all-or-none report-1.7 lease-version tuple while migration 087's
+all-NULL lock remains. A Docker-local test confirms even the exact tuple
+cannot be durably written today and checks future shape only on a
+rolled-back temporary copy. No job 1.3 issuer, worker, hosted result or
+posture change is enabled. C4B2B2 needs a coordinated, separately reviewed
+activation migration plus operator/profile/runner and worker/receiver
+readiness; C5–C12 remain. [ADR 0267](docs/adr/0267-stage-exact-report17-lease-tuple.md).
+
+**Previous: PQC-052B2G6C3-C4B2A / ADR 0266.** Administrator create-job JSON
 now uses duplicate-aware byte/depth/token limits before asset lookup or
 creation. Valid 1.1/1.2 jobs remain; malformed and unknown capability input
 fails closed. This is ingress hardening only: no 1.3 issuer, compatible
-worker, report-1.7 acceptance or production-action change. C4B2B requires
+worker, report-1.7 acceptance or production-action change. C4B2B2 requires
 separately reviewed positive issuance with worker/receiver readiness;
 C5–C12 remain gates. [ADR 0266](docs/adr/0266-bounded-administrator-job-ingress.md).
 
