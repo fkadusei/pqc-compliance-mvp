@@ -14,11 +14,22 @@ import (
 
 const Filename = ".pqcscan-suppressions.json"
 
+// NoTargetSuppressions is the production/default scan policy. A file inside
+// the repository being scanned is target content, not an authenticated
+// exception decision, and must not change posture or action counts.
+func NoTargetSuppressions(string, time.Time) ([]model.Suppression, error) {
+	return nil, nil
+}
+
 type document struct {
 	Version      int                 `json:"version"`
 	Suppressions []model.Suppression `json:"suppressions"`
 }
 
+// Load parses the historical repository document for explicit offline review
+// and migration tests. It is not an authority source for default CLI, worker,
+// or hosted scanning; any future approved exception path needs independent
+// authentication, immutable binding, audit, and a separate rollout review.
 func Load(root string, now time.Time) ([]model.Suppression, error) {
 	path := filepath.Join(root, Filename)
 	body, err := os.ReadFile(path)

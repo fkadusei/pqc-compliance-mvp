@@ -1,6 +1,18 @@
 # Roadmap
 
-**Latest: PQC-052B2G6C3-C6 / ADR 0272.** A non-issuing contract proof binds
+**Latest: PQC-052B2G6C3-C7 / ADR 0273.** A target-owned repository file
+formerly changed active RED to GRAY by supplying unauthenticated exception
+text. New default CLI, selected local-policy and worker scans ignore that
+file; hosted result admission denies ungoverned suppression claims.
+Historical reports are unchanged. A non-author static review approved the
+code with mandatory worker-first/drain and ordered rollback conditions.
+The current worker version is not distinct from the old one, so a runner
+version pin cannot yet separate them; operational rollout remains blocked
+pending a new release and exact-profile rehearsal. C8 compatibility is the
+next development slice; C4B2B2B2/C9–C12 remain separate.
+[ADR 0273](docs/adr/0273-close-target-owned-suppression-authority.md).
+
+**Previous: PQC-052B2G6C3-C6 / ADR 0272.** A non-issuing contract proof binds
 the complete validated report-1.7 context into the existing policy evidence
 digest and hybrid signing claims. Test-only signatures demonstrate tamper
 failure; operational signing and hosted acceptance still reject 1.7.

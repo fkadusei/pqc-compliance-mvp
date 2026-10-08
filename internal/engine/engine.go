@@ -23,8 +23,9 @@ import (
 
 const ReportSchemaVersion = "1.5.0"
 
-// SuppressionLoader resolves time-bounded repository suppressions. It is a
-// dependency so managed workers can supply an immutable policy snapshot.
+// SuppressionLoader is a construction-time authority dependency. The default
+// engine never loads target-owned suppression files. A future governed
+// snapshot source must be authenticated and independently reviewed.
 type SuppressionLoader func(root string, now time.Time) ([]model.Suppression, error)
 
 // Dependencies are the deterministic collection dependencies used by Engine.
@@ -70,7 +71,7 @@ func NewDefault(toolVersion string) (*Engine, error) {
 		Now:                time.Now,
 		RepositoryScanners: []scanner.Scanner{repository.Scanner{DB: db}, manifest.Scanner{}, certificate.Scanner{}},
 		TLSScanner:         tlsscanner.Scanner{},
-		LoadSuppressions:   suppression.Load,
+		LoadSuppressions:   suppression.NoTargetSuppressions,
 	})
 }
 

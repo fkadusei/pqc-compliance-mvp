@@ -225,7 +225,7 @@ func Run(ctx context.Context, toolVersion string) (Report, error) {
 	}
 	fixed := time.Date(2026, 9, 22, 0, 0, 0, 0, time.UTC)
 	e, err := engine.New(toolVersion, engine.Dependencies{Now: func() time.Time { return fixed }, RepositoryScanners: []scanner.Scanner{
-		repository.Scanner{DB: db}, manifest.Scanner{}, certificate.Scanner{}}, LoadSuppressions: suppression.Load})
+		repository.Scanner{DB: db}, manifest.Scanner{}, certificate.Scanner{}}, LoadSuppressions: suppression.NoTargetSuppressions})
 	if err != nil {
 		return Report{}, err
 	}

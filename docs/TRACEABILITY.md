@@ -1,5 +1,23 @@
 # Architecture and delivery traceability
 
+PQC-052B2G6C3 C7 / ADR 0273 → default engine, CLI, local selected-policy
+scan, scanner-quality runner and hosted worker use
+`suppression.NoTargetSuppressions` instead of reading target files → target
+file cannot hide RSA RED, affect scan availability or leak a malformed
+canary → new hosted envelope validation denies suppression lists, finding
+flags and orphan IDs; the dormant report-1.7 policy-digest probe denies
+the same claims. Historical standalone reports and parser unit tests remain
+readable. A hash-pinned non-author static decision approved the exact code
+head; distinct-version worker-first/drain, ordered rollback and future
+loader review are mandatory before rollout. The current `0.100.0` worker
+version cannot distinguish old/new binaries; the API version list gates
+lease/result compatibility, not mTLS authentication. Rolling-upgrade
+qualification and a separate authenticated exception workflow remain open;
+source-role labels have no posture/action authority.
+`CURRENT_ARCHITECTURE_V141.html` and the maintained production-architecture
+aside show the new target-content → observation → default no-suppression →
+hosted denial boundary, with historical V140 preserved.
+
 PQC-052B2G6C3 C6 / ADR 0272 →
 `internal/execution/source_context_binding.go` validates the complete
 standalone 1.7 report and computes the existing SHA3-384 policy evidence

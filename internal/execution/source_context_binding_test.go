@@ -126,6 +126,12 @@ func TestReport17CandidateBindsFullContextWithoutIssuance(t *testing.T) {
 	if _, err := candidateReport17EvidenceDigest(oldReport); err == nil {
 		t.Fatal("old report was accepted as source-context evidence")
 	}
+	claimedSuppression := envelope.Report
+	claimedSuppression.Findings = append([]model.Finding(nil), envelope.Report.Findings...)
+	claimedSuppression.Findings[0].Suppressed = true
+	if _, err := candidateReport17EvidenceDigest(claimedSuppression); err == nil {
+		t.Fatal("report 1.7 candidate accepted ungoverned suppression authority")
+	}
 	oldEnvelope := envelope
 	oldEnvelope.Report = oldReport
 	if err := ValidateResultForJob(sourceContextJob(), oldEnvelope); err == nil {

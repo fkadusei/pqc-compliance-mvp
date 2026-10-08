@@ -1,5 +1,73 @@
 # Validation Record
 
+## PQC-052B2G6C3-C7 target-owned suppression closure — 2026-10-08
+
+Change class: security-sensitive default scan and hosted-result authority
+correction (ADR 0273). Before this change, the default engine loaded
+`.pqcscan-suppressions.json` from the scanned repository; the existing CLI
+test demonstrated that a matching target-owned RSA entry changed active
+RED to GRAY. The CLI, selected local-policy scan, scanner-quality runner
+and hosted worker now use a no-target-suppressions source. A valid then a
+malformed target file leaves RSA RED, its finding active and the malformed
+canary out of JSON. New hosted result validation denies any suppression
+document, `suppressed` flag or orphan `suppression_id`; the dormant 1.7
+digest probe denies the same claim. Existing unsuppressed result validation
+and historical parser tests still pass. No historical report is rewritten,
+and no authenticated exception or report-1.7 issuance path is enabled.
+
+Passed locally: focused affected-package tests; fresh race-enabled tests of
+`internal/app`, `internal/engine`, `internal/execution`, `internal/worker`,
+`internal/policyeval`, `internal/report`, `internal/suppression` and
+`internal/scanquality`; native and non-cgo `make test-scanner-quality`;
+`make test-local` (all Go packages, frontend checks/builds and production
+dependency audit); `make test-platform-builds` (Windows cross-builds, **not**
+Windows execution); `env GOCACHE=.cache/go-build go vet ./...`;
+`make test-governance`; and `git diff --check`. The first affected-package
+run could not bind the worker's local `httptest` listener in the sandbox;
+the worker package and full race suite passed after turn-scoped network
+permission was granted. The blocked attempt is not counted as a pass.
+`npm ci` reported three high-severity development-dependency advisories;
+the production-only audit found zero. No Go module files changed, so
+`go mod tidy -diff` was not a selected gate after generated `node_modules`
+had previously caused an unscoped tidy attempt to fail.
+The first governance run after adding V141 found missing canonical legend
+phrasing and the historical V140 link; both documentation defects were
+corrected, and a fresh governance run passed. The failed first run is not
+counted as a pass.
+
+No PostgreSQL migration, cloud signer, real provider, Kubernetes rollout or
+browser behavior was changed; corresponding live gates were not run.
+At the initial code commit, independent review and CI were separate gates.
+Old-worker rolling-upgrade/rollback qualification and a future authenticated
+exception contract remain open. Historic accepted results stay historical; a
+receiver upgraded before an old worker may fail closed on suppressed
+submissions.
+C4B2B2B2/C8–C12 and production qualification remain separate gates.
+
+A non-author reviewer froze **APPROVE WITH CONDITIONS** for exact PR #245
+code head `1904f5970d8f8df22bdddc76708a69b93032790b`; the restricted
+decision's SHA-256 is
+`012070dc055a88f38a708bf28b99b2fa32df5a300c14bdeef8673aeb69900ae2`.
+The reviewer performed static code/hash/caller inspection, **not** test or
+scanner execution. Their conditions are operational, not code corrections:
+worker-first or drained rollout before receiver enforcement; ordered,
+explicitly approved binary rollback without silently restoring target-file
+authority; and independent review of any future non-test suppression loader.
+The reviewer suggested pinning `PQC_API_RUNNER_VERSIONS` so old workers fail
+at authentication. Read-only code verification narrows that statement:
+`app.Version` is still `0.100.0` for old and candidate worker sources, so
+the pin cannot distinguish them today; the list is checked at **lease
+selection and result acceptance**, not mTLS authentication. A distinct
+released worker version, old-lease/outbox drain, exact artifact proof and a
+rollout/rollback rehearsal are required before operational enforcement.
+The [rollout plan](SUPPRESSION_AUTHORITY_ROLLOUT.md) is unexecuted.
+
+On the reviewed head, three native parser jobs and the browser job passed;
+the required `test` job was still running when the decision was received.
+The PR fuzz job was skipped, not passed. This documentation-only follow-up
+requires fresh current-head required CI before merge. No live deployment
+or production qualification is claimed.
+
 ## PQC-052B2G6C3-C6 non-issuing signature-binding proof — 2026-10-08
 
 Change class: security-sensitive but non-issuing execution contract proof

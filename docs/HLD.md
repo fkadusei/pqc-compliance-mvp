@@ -197,7 +197,7 @@ flowchart LR
   NTF -. templated email .-> AO["Verified asset owner"]
 ```
 
-The reusable engine selects scanners by target capability, aggregates coverage and errors, applies governed suppressions, invokes independent deterministic PQC and classical/standards policies, and constructs the normalized report. Scanners produce observations, never final compliance claims. CLI, worker, persistence, and presentation adapters remain outside the engine.
+The reusable engine selects scanners by target capability, aggregates coverage and errors, invokes independent deterministic PQC and classical/standards policies, and constructs the normalized report. It has a construction-time suppression seam, but ADR 0273 makes the default CLI and worker use **no target-owned exceptions**; any future governed snapshot needs separate authenticated authority. Scanners produce observations, never final compliance claims. CLI, worker, persistence, and presentation adapters remain outside the engine.
 
 Product cryptography is governed independently from the cryptography being inventoried. `internal/cryptoagility` registers every current product use case with a closed authority source, algorithm/profile state, schema binding, replacement seam, migration plan, downgrade behavior, source mapping, and exact cryptographic-import allowlist. A production-source gate rejects new files or dependency paths until registered. This catalog is not a universal runtime crypto provider and never permits tenant or target algorithm selection. Product-controlled algorithms migrate through new versioned profiles and bounded compatibility; provider-required algorithms remain isolated until the external protocol supports a reviewed successor. See ADR 0087.
 
@@ -378,7 +378,7 @@ Mutual worker/broker Unix peer identity is also implemented through a provider-n
 - Default to GRAY when coverage is absent or incomplete; known vulnerable findings still resolve RED, while mixed classical/PQC inventory resolves YELLOW.
 - Keep collection separate from policy and AI. PQC, classical, standards, and coverage decisions must be reproducible, independently explainable, and auditable.
 - Never collapse “quantum-vulnerable,” “classically weak,” and “disallowed under a named profile” into one status. Unknown parameters or incomplete coverage prevent GREEN.
-- Treat suppressions as governed policy inputs with owner, justification, and expiry; preserve suppressed evidence and never suppress private-key findings.
+- Treat suppressions as governed policy inputs only after authenticated approval and immutable job binding. Target-owned owner/justification/expiry text is not authority; new default scans ignore it, and hosted results reject ungoverned claims. Preserve historical suppressed evidence without re-approving it; private-key findings remain non-suppressible.
 - Minimize stored evidence, escape report content, and make rule versions visible.
 - Keep notification delivery outside the scanner. Sending requires an authenticated actor, verified recipient, policy check, rate limit, approved template, delivery status, and immutable audit event.
 - Model an assigned owner as a named person with a validated email. Record platform context and generate last-scanned timestamps inside the scanner rather than trusting caller-provided scan dates.

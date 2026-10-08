@@ -20,6 +20,9 @@ func candidateReport17EvidenceDigest(r model.Report) (string, error) {
 	if r.SchemaVersion != "1.7.0" {
 		return "", errReport17Binding
 	}
+	if validateNoUngovernedSuppressions(r) != nil {
+		return "", errReport17Binding
+	}
 	body, err := json.Marshal(r)
 	if err != nil || len(body) > policyeval.MaxReportBytes || report.ValidateJSON(body) != nil {
 		return "", errReport17Binding
