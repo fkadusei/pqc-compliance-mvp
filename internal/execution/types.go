@@ -10,11 +10,12 @@ import (
 const (
 	// JobSchemaVersion and ResultSchemaVersion remain the historical 1.0
 	// contract. New governed jobs use the policy-bound versions below.
-	JobSchemaVersion          = "1.0.0"
-	ResultSchemaVersion       = "1.0.0"
-	PolicyJobSchemaVersion    = "1.1.0"
-	NPMJobSchemaVersion       = "1.2.0"
-	PolicyResultSchemaVersion = "1.1.0"
+	JobSchemaVersion              = "1.0.0"
+	ResultSchemaVersion           = "1.0.0"
+	PolicyJobSchemaVersion        = "1.1.0"
+	NPMJobSchemaVersion           = "1.2.0"
+	SourceContextJobSchemaVersion = "1.3.0"
+	PolicyResultSchemaVersion     = "1.1.0"
 )
 
 type JobState string
@@ -96,6 +97,15 @@ type EvidencePolicy struct {
 	MaxSnippetBytes int          `json:"max_snippet_bytes"`
 }
 
+// SourceContextCapability is a closed, non-issuing report-1.7 job/lease
+// contract. It does not grant permission to create, lease, execute, or accept
+// the job until later independently reviewed rollout gates are enabled.
+type SourceContextCapability struct {
+	ReportSchemaVersion        string `json:"report_schema_version"`
+	SourceContextSchemaVersion string `json:"source_context_schema_version"`
+	ResultSchemaVersion        string `json:"result_schema_version"`
+}
+
 type RepositoryTarget struct {
 	IntegrationID string `json:"integration_id"`
 	RepositoryID  string `json:"repository_id"`
@@ -120,18 +130,19 @@ type Target struct {
 // authorized integration asset rather than carrying a clone URL, credential, or
 // worker-local filesystem path.
 type ScanJob struct {
-	SchemaVersion  string         `json:"schema_version"`
-	JobID          string         `json:"job_id"`
-	OrganizationID string         `json:"organization_id"`
-	RequestedAt    time.Time      `json:"requested_at"`
-	RequestedBy    string         `json:"requested_by"`
-	Deadline       time.Time      `json:"deadline"`
-	ExecutionMode  ExecutionMode  `json:"execution_mode"`
-	Asset          AssetContext   `json:"asset"`
-	Target         Target         `json:"target"`
-	Ruleset        RulesetRef     `json:"ruleset"`
-	Policy         PolicyRef      `json:"policy"`
-	Evidence       EvidencePolicy `json:"evidence"`
+	SchemaVersion           string                   `json:"schema_version"`
+	JobID                   string                   `json:"job_id"`
+	OrganizationID          string                   `json:"organization_id"`
+	RequestedAt             time.Time                `json:"requested_at"`
+	RequestedBy             string                   `json:"requested_by"`
+	Deadline                time.Time                `json:"deadline"`
+	ExecutionMode           ExecutionMode            `json:"execution_mode"`
+	Asset                   AssetContext             `json:"asset"`
+	Target                  Target                   `json:"target"`
+	Ruleset                 RulesetRef               `json:"ruleset"`
+	Policy                  PolicyRef                `json:"policy"`
+	Evidence                EvidencePolicy           `json:"evidence"`
+	SourceContextCapability *SourceContextCapability `json:"source_context_capability,omitempty"`
 }
 
 type RunnerIdentity struct {

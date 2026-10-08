@@ -1,5 +1,58 @@
 # Validation Record
 
+## PQC-052B2G6C3-C4A dormant report-1.7 job/lease contract — 2026-10-08
+
+Change class: shared job schema, typed internal lease/wire capability and
+closed API/store/worker/result gates (ADR 0264). Job schema 1.3 requires the
+fixed report-1.7/context-1.0/policy-result-1.1 capability and a repository
+target; old job versions reject the new object. A matching typed lease
+value is validated but cannot be issued or used. The administrator route
+still creates only 1.1/1.2 jobs; PostgreSQL `CreateJob` rejects 1.3 before
+SQL, lease HTTP rejects any capability-field presence before store access,
+SQL selects only 1.0–1.2, worker grants reject 1.3 and substituted legacy
+capability before acquisition, and hosted result validation rejects 1.7.
+Legacy and hybrid acceptance reject the new capability on otherwise valid
+old-schema leases.
+No migration, selected-policy activation, signature, CBOM, posture or
+production-action change is enabled.
+
+Passed: strict job 1.3 round-trip and legacy/wrong-report/wrong-context/
+wrong-result/TLS/unknown-field denials; exact lease identity, tenant,
+chronology, hybrid signer and capability substitution tests; direct store
+no-SQL queue denial; runner request empty/null/nonempty denial before store;
+legacy lease-view omission and explicit future wire-shape tests; worker
+no-acquisition/no-upload tests; affected execution/worker/controlplane/
+postgres race and non-cgo tests; `make test-local`, `make test-platform-builds`
+(Windows compilation, not runtime execution), `make build`, `go vet ./...`,
+`go mod tidy -diff`, `make test-governance` and `git diff --check`.
+`make postgres-migrate` reported current migrations and `make postgres-test`
+passed against the local Docker PostgreSQL 17 development database. The Go
+build emitted a sandbox stat-cache warning, but both Make targets exited
+successfully.
+An initial full worker package test could not bind a loopback `httptest`
+listener in the sandbox; a narrowly permission-approved rerun passed all
+four affected packages. The first governance run found a stale immediate-
+slice assertion, which was updated and then passed. Neither failed first
+attempt is counted as a pass. Full `npm ci` still reports three high
+development-tree advisories; the production-only audit passes.
+
+No production PostgreSQL, cloud, Kubernetes, live-provider or browser
+qualification was selected because the new contract is non-issuing and no
+durable lease row, API creation or frontend behavior changed. Future C4B must
+migrate and prove durable operator/profile/runner-gated issuance; C5–C12 still gate
+signed results and hosted acceptance. A parseable 1.3 job is not a deployable
+capability or production qualification.
+
+An independent reviewer subsequently froze an **APPROVE** verdict for C4A's
+non-issuing property at exact PR #236 head
+`d679d774fe7a8e6d5569b1c03b32cefaf1dd0cfe`. The restricted decision
+has SHA-256
+`3464fcadf7cd08ae155f5b33ec237924a4e308db30082b6dc4407b450fb4e2c7`
+and remains outside Git. The reviewer inspected code only; no test or PR
+CI was executed by that reviewer. F1–F3 require duplicate-aware bounded
+ingress, server-side lease-write validation and explicit schema allow-list
+before C4B activation. PR CI for this updated head must pass separately.
+
 ## PQC-052B2G6C3 independent-review C1–C3 implementation — 2026-10-07
 
 Change class: receive-first report-contract clarification and adversarial

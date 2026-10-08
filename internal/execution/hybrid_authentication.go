@@ -372,6 +372,9 @@ func validateHybridAcceptanceInput(input HybridAcceptanceInput) error {
 	if input.Lease.ID == "" || input.Lease.Attempt == 0 || input.Lease.AcquiredAt.IsZero() || input.Lease.ExpiresAt.IsZero() || !isUTC(input.Lease.AcquiredAt) || !isUTC(input.Lease.ExpiresAt) || !input.Lease.ExpiresAt.After(input.Lease.AcquiredAt) {
 		return errors.New("accept hybrid result submission: authoritative lease is invalid")
 	}
+	if input.Lease.SourceContextCapability != nil {
+		return errors.New("accept hybrid result submission: report 1.7 lease capability is not enabled")
+	}
 	if err := ValidateHybridSignatureKeyRefs(input.Lease.SignatureProfile, input.Lease.Signers[:]); err != nil {
 		return errors.New("accept hybrid result submission: lease signature profile is invalid")
 	}

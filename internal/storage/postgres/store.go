@@ -886,6 +886,11 @@ func (s *Store) CreateJob(ctx context.Context, job execution.ScanJob) error {
 	if err := execution.ValidateJob(job); err != nil {
 		return invalidInput(err)
 	}
+	// Schema 1.3 is a dormant job/lease contract. Neither a direct store caller
+	// nor an API caller may queue it before reviewed issuance and acceptance.
+	if job.SchemaVersion == execution.SourceContextJobSchemaVersion {
+		return invalidInput(errors.New("create scan job: report 1.7 issuance is disabled"))
+	}
 	body, err := json.Marshal(job)
 	if err != nil {
 		return fmt.Errorf("create scan job: encode job: %w", err)

@@ -1387,6 +1387,33 @@ func TestRunnerLeaseIdentityComesFromAuthentication(t *testing.T) {
 	}
 }
 
+func TestSourceContextLeaseRequestIsClosedBeforeStore(t *testing.T) {
+	api := newTestAPI(t)
+	signers := execution.HybridSignatureKeyRefs("ml-key-001", "key-001")
+	for _, value := range []any{"1.0.0", "", nil} {
+		response := performJSON(t, api.server, http.MethodPost, "/v1/runner/leases", api.runnerToken,
+			map[string]any{"runner_version": "0.24.0", "execution_mode": "managed",
+				"signature_profile": execution.HybridSignatureProfile, "signers": signers,
+				"ttl_seconds": 300, "source_context_schema_version": value})
+		if response.Code != http.StatusBadRequest || api.store.leaseOrg != "" {
+			t.Fatalf("source-context capability reached lease store: status=%d body=%s", response.Code, response.Body.String())
+		}
+	}
+}
+
+func TestLeaseViewDoesNotAdvertiseDormantCapability(t *testing.T) {
+	legacy, err := json.Marshal(leaseView{ID: "lease-001"})
+	if err != nil || strings.Contains(string(legacy), "source_context_capability") {
+		t.Fatal("ordinary lease advertised dormant report-1.7 capability")
+	}
+	capability := &execution.SourceContextCapability{ReportSchemaVersion: "1.7.0",
+		SourceContextSchemaVersion: "1.0.0", ResultSchemaVersion: execution.PolicyResultSchemaVersion}
+	future, err := json.Marshal(leaseView{ID: "lease-001", SourceContextCapability: capability})
+	if err != nil || !strings.Contains(string(future), `"source_context_capability":{"report_schema_version":"1.7.0"`) {
+		t.Fatal("explicit future lease capability did not use the closed wire shape")
+	}
+}
+
 func TestCredentialBrokerAuthorizationIsTenantAndLeaseBound(t *testing.T) {
 	api := newTestAPI(t)
 	api.store.credentialAuthorization = providerauth.RepositoryCredentialAuthorization{

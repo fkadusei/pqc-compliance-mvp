@@ -97,8 +97,8 @@ func ValidateJob(job ScanJob) error {
 	if job.Asset.Type != job.Target.Kind {
 		return errors.New("validate scan job: asset type does not match target kind")
 	}
-	if job.SchemaVersion == NPMJobSchemaVersion && (job.Target.Kind != "repository" || job.Target.Repository == nil) {
-		return errors.New("validate scan job: npm evidence requires a repository target")
+	if (job.SchemaVersion == NPMJobSchemaVersion || job.SchemaVersion == SourceContextJobSchemaVersion) && (job.Target.Kind != "repository" || job.Target.Repository == nil) {
+		return errors.New("validate scan job: governed source evidence requires a repository target")
 	}
 	if err := validateAgainstSchema(jobSchemaBytes, job); err != nil {
 		return fmt.Errorf("validate scan job: %w", err)
@@ -173,6 +173,9 @@ func ValidateResult(envelope ScanResultEnvelope) error {
 func ValidateResultForJob(job ScanJob, envelope ScanResultEnvelope) error {
 	if err := ValidateJob(job); err != nil {
 		return err
+	}
+	if job.SchemaVersion == SourceContextJobSchemaVersion {
+		return errors.New("validate scan result for job: report 1.7 issuance is disabled")
 	}
 	if err := ValidateResult(envelope); err != nil {
 		return err

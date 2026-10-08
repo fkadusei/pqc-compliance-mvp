@@ -1,6 +1,17 @@
 # Roadmap
 
-**Latest: PQC-052B2G6C3 / ADR 0263.** Standalone report 1.7 now has a
+**Latest: PQC-052B2G6C3-C4A / ADR 0264.** Job schema 1.3 now strictly
+describes report-1.7 source-context capability, with an exact optional typed
+lease counterpart. This is dormant: administrator creation, PostgreSQL
+queueing, runner lease requests, worker execution and hosted acceptance all
+remain closed. Independent static review approved this non-issuing state on
+exact PR #236 commit `d679d77…`; CI and activation remain separate. Next is
+separately reviewed durable issuance under explicit
+operator, policy-profile and runner authority; C5–C12 still prevent signed
+result activation. No report, posture or action-count change follows.
+[ADR 0264](docs/adr/0264-dormant-report17-job-lease-capability.md).
+
+**Previous: PQC-052B2G6C3 / ADR 0263.** Standalone report 1.7 now has a
 strict receive-first source-context format: only bounded finding IDs tied
 to exact Go test-file source evidence, while build selection and purpose
 remain unverified. Existing report versions reject the field; current

@@ -978,10 +978,26 @@ Empty entries serialize as
 `[]`, and the generated timestamp must be UTC. Exact 10,000/10,001-finding,
 512/488-entry and 64/65-depth boundary tests pin those ceilings without
 assuming every maximum-size report fits the separate JSON token/byte budgets.
-Report 1.7 has no producer, job/lease capability or hosted result acceptance;
+Report 1.7 has no producer, issuing job/lease capability or hosted result acceptance;
 `execution.ValidateResult` explicitly denies it even if standalone report
 validation succeeds. A later guarded rollout must bind it into hybrid
 signatures/policy digests before persistence or dashboard projection.
+
+ADR 0264 adds job schema 1.3 with required fixed
+`source_context_capability` (report 1.7/context 1.0/policy-result 1.1) and
+forbids that field on 1.0–1.2. `ValidateSourceContextLeaseCapability`
+requires exact job/tenant identity, matching optional lease capability,
+bounded active UTC lease and ordered hybrid signer pair; it grants no
+execution authority. `Store.CreateJob` rejects 1.3 before SQL. The
+administrator route still constructs only 1.1/1.2; the runner lease route
+rejects any presence, even `null`, of its new request field before store
+access. Existing SQL selects only 1.0–1.2, existing workers do not request
+1.3 and reject forged 1.3 or legacy/mismatched-capability grants before
+acquisition. `ValidateResultForJob` and existing result ingress reject 1.3/
+report 1.7; legacy and hybrid acceptance reject a substituted capability
+on old-schema leases. The optional lease-view field is omitted on current responses.
+Durable lease-column migration, policy/runner/operator selection and signing
+are deferred, not inferred from parsing a 1.3 job document.
 
 Report JSON and HTML are rendered to private temporary files, synced, and atomically renamed with mode `0600`; output directories use `0700`. Existing reports require `--overwrite`. Atomicity is per artifact, so callers should still treat a complete command exit as the publication boundary.
 

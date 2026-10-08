@@ -1,5 +1,18 @@
 # Architecture and delivery traceability
 
+PQC-052B2G6C3 C4 contract / ADR 0264 → execution job schema 1.3 and typed
+job/lease capability, exact dormant lease validator, PostgreSQL create denial,
+runner lease-request denial and optional response field, worker pre-acquisition
+denial and explicit legacy/hybrid result-for-job rejection → future report-1.7 capability
+can be described but not queued, leased, executed or accepted. Contract,
+legacy-version, cross-job/tenant, malformed capability, empty/null request,
+wrong signer and worker-no-acquisition tests bind the closed behavior. No
+lease migration, operator activation, producer, signed result or posture
+change is claimed; C4 durable issuance and C5–C12 remain open. A frozen
+non-author static review approved only C4A's non-issuing property on exact
+`d679d77…`, with F1–F3 activation obligations; restricted reviewer files
+remain outside Git and CI is independently required.
+
 Project Atlas status website → `docs/project-status-site/` static HTML/CSS/JS,
 loopback-only documentation server and double-click launcher, curated portable
 ZIP builder, offline/HTTP/denial/navigation/theme/responsive tests → dated

@@ -256,6 +256,17 @@ suppression from erasing source evidence or becoming a new source-role
 exemption. A non-author review approves this bounded contract only with
 additional rollout conditions; it does not authorize signed issuance.
 
+ADR 0264 keeps a newly parseable report-1.7 job contract from becoming an
+issuance bypass. A caller-supplied job schema or runner capability cannot
+select report 1.7: direct PostgreSQL create rejects 1.3 before writing, the
+administrator route never constructs it, lease HTTP rejects even empty/null
+source-context requests before store access, SQL excludes 1.3, and a forged
+worker grant is denied before acquisition. A legacy job with a substituted
+lease capability is denied too, including at legacy/hybrid result acceptance.
+These are non-issuing defenses, not proof of
+durable lease binding or hosted acceptance; missing future authority stays
+closed under C4–C12.
+
 ADR 0259 confines the same application source to test-only data. A clean
 exact-commit local checkout is compared to its Git tree before publication;
 only 544 allowlisted regular text files and the original license are
