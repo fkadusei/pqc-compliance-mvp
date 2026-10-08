@@ -100,7 +100,8 @@ func (control *HTTPControlPlane) Lease(ctx context.Context, request LeaseRequest
 		TTLSeconds                     int64                       `json:"ttl_seconds"`
 		PolicyResultSchemaVersion      string                      `json:"policy_result_schema_version,omitempty"`
 		NPMReconciliationSchemaVersion string                      `json:"npm_reconciliation_schema_version,omitempty"`
-	}{request.RunnerVersion, request.ExecutionMode, request.SignatureProfile, request.Signers[:], int64(request.TTL / time.Second), request.PolicyResultSchemaVersion, request.NPMReconciliationSchemaVersion}
+		SourceContextSchemaVersion     string                      `json:"source_context_schema_version,omitempty"`
+	}{request.RunnerVersion, request.ExecutionMode, request.SignatureProfile, request.Signers[:], int64(request.TTL / time.Second), request.PolicyResultSchemaVersion, request.NPMReconciliationSchemaVersion, request.SourceContextSchemaVersion}
 	response, err := control.post(ctx, "/v1/runner/leases", body)
 	if err != nil {
 		return nil, err
@@ -116,15 +117,16 @@ func (control *HTTPControlPlane) Lease(ctx context.Context, request LeaseRequest
 		Job              execution.ScanJob `json:"job"`
 		AcquisitionGrant string            `json:"acquisition_grant"`
 		Lease            struct {
-			ID               string                      `json:"id"`
-			Attempt          uint64                      `json:"attempt"`
-			JobID            string                      `json:"job_id"`
-			OrganizationID   string                      `json:"organization_id"`
-			RunnerID         string                      `json:"runner_id"`
-			SignatureProfile string                      `json:"signature_profile"`
-			Signers          []execution.SignatureKeyRef `json:"signers"`
-			AcquiredAt       time.Time                   `json:"acquired_at"`
-			ExpiresAt        time.Time                   `json:"expires_at"`
+			ID                      string                             `json:"id"`
+			Attempt                 uint64                             `json:"attempt"`
+			JobID                   string                             `json:"job_id"`
+			OrganizationID          string                             `json:"organization_id"`
+			RunnerID                string                             `json:"runner_id"`
+			SignatureProfile        string                             `json:"signature_profile"`
+			Signers                 []execution.SignatureKeyRef        `json:"signers"`
+			SourceContextCapability *execution.SourceContextCapability `json:"source_context_capability,omitempty"`
+			AcquiredAt              time.Time                          `json:"acquired_at"`
+			ExpiresAt               time.Time                          `json:"expires_at"`
 		} `json:"lease"`
 	}
 	if err := control.decode(response, &payload); err != nil {
@@ -141,7 +143,8 @@ func (control *HTTPControlPlane) Lease(ctx context.Context, request LeaseRequest
 		ID: payload.Lease.ID, Attempt: payload.Lease.Attempt, JobID: payload.Lease.JobID,
 		OrganizationID: payload.Lease.OrganizationID, RunnerID: payload.Lease.RunnerID,
 		SignatureProfile: payload.Lease.SignatureProfile, Signers: signers,
-		AcquiredAt: payload.Lease.AcquiredAt.UTC(), ExpiresAt: payload.Lease.ExpiresAt.UTC(), Active: true,
+		SourceContextCapability: payload.Lease.SourceContextCapability,
+		AcquiredAt:              payload.Lease.AcquiredAt.UTC(), ExpiresAt: payload.Lease.ExpiresAt.UTC(), Active: true,
 	}}, nil
 }
 

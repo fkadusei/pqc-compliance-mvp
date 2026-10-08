@@ -1,12 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://pqcscan.local/schema/scan-job-1.2.0.json",
+  "$id": "https://pqcscan.local/schema/scan-job-1.3.0.json",
   "title": "pqcscan scan job",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema_version", "job_id", "organization_id", "requested_at", "requested_by", "deadline", "execution_mode", "asset", "target", "ruleset", "policy", "evidence"],
   "properties": {
-    "schema_version": {"enum": ["1.0.0", "1.1.0", "1.2.0"]},
+    "schema_version": {"enum": ["1.0.0", "1.1.0", "1.2.0", "1.3.0"]},
     "job_id": {"$ref": "#/$defs/id"},
     "organization_id": {"$ref": "#/$defs/id"},
     "requested_at": {"type": "string", "format": "date-time"},
@@ -17,9 +17,13 @@
     "target": {"$ref": "#/$defs/target"},
     "ruleset": {"$ref": "#/$defs/versioned_ref"},
     "policy": {"$ref": "#/$defs/versioned_ref"},
-    "evidence": {"$ref": "#/$defs/evidence"}
+    "evidence": {"$ref": "#/$defs/evidence"},
+    "source_context_capability": {"$ref": "#/$defs/source_context_capability"}
   },
-  "allOf": [{"if": {"properties": {"schema_version": {"const": "1.2.0"}}}, "then": {"properties": {"target": {"properties": {"kind": {"const": "repository"}}}}}}],
+  "allOf": [
+    {"if": {"properties": {"schema_version": {"const": "1.2.0"}}}, "then": {"properties": {"target": {"properties": {"kind": {"const": "repository"}}}}}},
+    {"if": {"properties": {"schema_version": {"const": "1.3.0"}}}, "then": {"required": ["source_context_capability"], "properties": {"target": {"properties": {"kind": {"const": "repository"}}}}}, "else": {"not": {"required": ["source_context_capability"]}}}
+  ],
   "$defs": {
     "id": {"type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"},
     "execution_mode": {"enum": ["managed", "connector", "ci"]},
@@ -63,6 +67,16 @@
       "properties": {
         "mode": {"enum": ["metadata-only", "bounded"]},
         "max_snippet_bytes": {"type": "integer", "minimum": 0, "maximum": 160}
+      }
+    },
+    "source_context_capability": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["report_schema_version", "source_context_schema_version", "result_schema_version"],
+      "properties": {
+        "report_schema_version": {"const": "1.7.0"},
+        "source_context_schema_version": {"const": "1.0.0"},
+        "result_schema_version": {"const": "1.1.0"}
       }
     },
     "repository_target": {

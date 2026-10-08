@@ -39,6 +39,7 @@ type LeaseRequest struct {
 	TTL                            time.Duration
 	PolicyResultSchemaVersion      string
 	NPMReconciliationSchemaVersion string
+	SourceContextSchemaVersion     string
 }
 
 type LeaseGrant struct {
@@ -528,6 +529,15 @@ func (runner *Runner) validateGrant(grant LeaseGrant) error {
 		return fmt.Errorf("worker: invalid leased job: %w", err)
 	}
 	lease := grant.Lease
+	if grant.Job.SchemaVersion == execution.SourceContextJobSchemaVersion {
+		if err := execution.ValidateSourceContextLeaseCapability(grant.Job, lease); err != nil {
+			return fmt.Errorf("worker: invalid source-context lease: %w", err)
+		}
+		return errors.New("worker: report 1.7 issuance is disabled")
+	}
+	if lease.SourceContextCapability != nil {
+		return errors.New("worker: legacy job cannot carry source-context lease authority")
+	}
 	if grant.Job.ExecutionMode != runner.config.Mode || lease.JobID != grant.Job.JobID || lease.OrganizationID != grant.Job.OrganizationID || lease.RunnerID != runner.config.RunnerID || !lease.Active || lease.Attempt == 0 || lease.SignatureProfile != execution.HybridSignatureProfile || lease.Signers != runner.signers || !lease.ExpiresAt.After(lease.AcquiredAt) {
 		return errors.New("worker: leased job authority, mode, signer pair, or lifecycle is invalid")
 	}

@@ -807,15 +807,16 @@ type leaseResponse struct {
 }
 
 type leaseView struct {
-	ID               string                      `json:"id"`
-	Attempt          uint64                      `json:"attempt"`
-	JobID            string                      `json:"job_id"`
-	OrganizationID   string                      `json:"organization_id"`
-	RunnerID         string                      `json:"runner_id"`
-	SignatureProfile string                      `json:"signature_profile"`
-	Signers          []execution.SignatureKeyRef `json:"signers"`
-	AcquiredAt       time.Time                   `json:"acquired_at"`
-	ExpiresAt        time.Time                   `json:"expires_at"`
+	ID                      string                             `json:"id"`
+	Attempt                 uint64                             `json:"attempt"`
+	JobID                   string                             `json:"job_id"`
+	OrganizationID          string                             `json:"organization_id"`
+	RunnerID                string                             `json:"runner_id"`
+	SignatureProfile        string                             `json:"signature_profile"`
+	Signers                 []execution.SignatureKeyRef        `json:"signers"`
+	SourceContextCapability *execution.SourceContextCapability `json:"source_context_capability,omitempty"`
+	AcquiredAt              time.Time                          `json:"acquired_at"`
+	ExpiresAt               time.Time                          `json:"expires_at"`
 }
 
 type acceptanceResponse struct {
@@ -1214,12 +1215,17 @@ func (s *Server) leaseJob(writer http.ResponseWriter, request *http.Request) {
 		TTLSeconds                     int                         `json:"ttl_seconds"`
 		PolicyResultSchemaVersion      string                      `json:"policy_result_schema_version,omitempty"`
 		NPMReconciliationSchemaVersion string                      `json:"npm_reconciliation_schema_version,omitempty"`
+		SourceContextSchemaVersion     json.RawMessage             `json:"source_context_schema_version,omitempty"`
 	}
 	if err := s.decodeJSON(writer, request, &body); err != nil {
 		return
 	}
 	if body.TTLSeconds < 30 || body.TTLSeconds > 3600 {
 		writeAPIError(writer, request, http.StatusBadRequest, "invalid_request", "ttl_seconds must be between 30 and 3600")
+		return
+	}
+	if body.SourceContextSchemaVersion != nil {
+		writeAPIError(writer, request, http.StatusBadRequest, "invalid_request", "report 1.7 leasing is disabled")
 		return
 	}
 	var leased postgres.LeasedJob

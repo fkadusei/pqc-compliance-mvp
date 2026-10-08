@@ -1,5 +1,10 @@
 # Changelog
 
+- PQC-052B2G6C3 C4 groundwork / ADR 0264: define dormant scan-job 1.3 and
+  matching typed lease capability for report-1.7 source context. Strict
+  compatibility and negative tests keep API, PostgreSQL, worker and result
+  issuance closed; no signed producer, policy decision or posture change.
+
 - PQC-052B2G6C3 independent review follow-up: explicitly retain suppressed
   findings in report-1.7 source-context counts, add nested duplicate-key and
   maximum-count/depth tests, and document canonical form. The non-author

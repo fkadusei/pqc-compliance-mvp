@@ -40,16 +40,17 @@ type ResultSubmission struct {
 
 // ResultLease is authoritative control-plane state, not runner input.
 type ResultLease struct {
-	ID               string
-	Attempt          uint64
-	JobID            string
-	OrganizationID   string
-	RunnerID         string
-	SignatureProfile string
-	Signers          [2]SignatureKeyRef
-	AcquiredAt       time.Time
-	ExpiresAt        time.Time
-	Active           bool
+	ID                      string
+	Attempt                 uint64
+	JobID                   string
+	OrganizationID          string
+	RunnerID                string
+	SignatureProfile        string
+	Signers                 [2]SignatureKeyRef
+	SourceContextCapability *SourceContextCapability
+	AcquiredAt              time.Time
+	ExpiresAt               time.Time
+	Active                  bool
 }
 
 // RunnerVerificationKey is an organization-scoped registered runner key.
@@ -283,6 +284,9 @@ func validateAcceptanceInput(input AcceptanceInput) error {
 	}
 	if input.Lease.ID == "" || input.Lease.Attempt == 0 || input.Lease.AcquiredAt.IsZero() || input.Lease.ExpiresAt.IsZero() || !isUTC(input.Lease.AcquiredAt) || !isUTC(input.Lease.ExpiresAt) || !input.Lease.ExpiresAt.After(input.Lease.AcquiredAt) {
 		return errors.New("accept result submission: authoritative lease is invalid")
+	}
+	if input.Lease.SourceContextCapability != nil {
+		return errors.New("accept result submission: report 1.7 lease capability is not enabled")
 	}
 	if input.Lease.SignatureProfile != LegacySignatureProfile || input.Lease.Signers != [2]SignatureKeyRef{} {
 		return errors.New("accept result submission: lease does not authorize the legacy signature profile")
