@@ -124,6 +124,9 @@ func ValidateResult(envelope ScanResultEnvelope) error {
 	if envelope.Report.SchemaVersion == "1.7.0" {
 		return errors.New("validate scan result envelope: report 1.7 capability is not enabled")
 	}
+	if err := validateNoUngovernedSuppressions(envelope.Report); err != nil {
+		return err
+	}
 	if envelope.SchemaVersion == PolicyResultSchemaVersion {
 		if envelope.PolicyDecision == nil || (envelope.Report.SchemaVersion != "1.5.0" && envelope.Report.SchemaVersion != "1.6.0") {
 			return errors.New("validate scan result envelope: policy decision and corrected report are required")

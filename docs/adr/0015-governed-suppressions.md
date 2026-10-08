@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Superseded for new default scans by ADR 0273. Retained as historical design.
 
 ## Context
 

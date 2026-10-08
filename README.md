@@ -345,25 +345,11 @@ TLS assets require a named person and valid email plus a platform. `last_scanned
 
 ADR 0100 established exact released application execution. ADR 0101 builds the runtime/trust commands, and ADR 0102 plus v0.41.0/chart 0.5.1 locally qualify the matching same-image initializer and exact Kubernetes atomic public-trust path. Managed custody/egress and production platform qualification remain separate tracks; the bounded dashboard read/query API is complete and frontend stack/session decisions are now the immediate product slice.
 
-## Governed suppressions
+## Suppression authority
 
-Place `.pqcscan-suppressions.json` at the repository root when a reviewed finding should not affect readiness. Each entry requires a unique ID, rule ID, relative path, owner, justification, and `YYYY-MM-DD` expiry. An optional line narrows the match. Expired, malformed, duplicate, absolute, or escaping entries reject the scan. Private-key findings are never suppressible.
+New scans do **not** treat `.pqcscan-suppressions.json` inside a scanned repository as an approved exception. The target can edit that file; its owner, justification and expiry fields do not authenticate an organization decision. The default CLI, selected local-policy scan and hosted worker ignore it, including malformed copies. Findings remain active, so a formerly suppressed result may now be RED. Do not rely on old files to reduce posture or action counts.
 
-```json
-{
-  "version": 1,
-  "suppressions": [{
-    "id": "package-description-rsa",
-    "rule_id": "rsa",
-    "path": "node/package.json",
-    "owner": "Security Engineering",
-    "justification": "Package description only; no active RSA operation",
-    "expires": "2030-01-01"
-  }]
-}
-```
-
-Suppressed findings remain in JSON and HTML with `suppressed` and `suppression_id`. The report records every configured suppression and whether it was used; unused entries should be reviewed and removed.
+Historical reports may still show `suppressed` and `suppression_id`; they are retained as history, not automatically re-approved. New hosted result submissions reject all suppression claims until an authenticated, immutable, job-bound exception workflow and receiver recheck are built and independently reviewed. A test-file or debug label is source context only and never an exception. See [ADR 0273](docs/adr/0273-close-target-owned-suppression-authority.md).
 
 ## Safety and limitations
 

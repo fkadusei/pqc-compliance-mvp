@@ -285,7 +285,7 @@ func TestTLSCommandRequiresPersonOwnerAndPlatform(t *testing.T) {
 	}
 }
 
-func TestRepositorySuppressionChangesPolicyButRetainsFinding(t *testing.T) {
+func TestRepositorySuppressionFileCannotChangeDefaultPosture(t *testing.T) {
 	target := t.TempDir()
 	if err := os.WriteFile(filepath.Join(target, "main.py"), []byte("rsa.generate_private_key(key_size=2048)\n"), 0644); err != nil {
 		t.Fatal(err)
@@ -307,7 +307,22 @@ func TestRepositorySuppressionChangesPolicyButRetainsFinding(t *testing.T) {
 	if err := json.Unmarshal(body, &report); err != nil {
 		t.Fatal(err)
 	}
-	if report.Status != model.Gray || len(report.Findings) != 1 || !report.Findings[0].Suppressed || len(report.Suppressions) != 1 || !report.Suppressions[0].Used {
-		t.Fatalf("unexpected suppressed report: %+v", report)
+	if report.Status != model.Red || len(report.Findings) != 1 || report.Findings[0].Suppressed || report.Findings[0].SuppressionID != "" || len(report.Suppressions) != 0 {
+		t.Fatalf("target-owned suppression changed default posture: %+v", report)
+	}
+	if err := os.WriteFile(filepath.Join(target, ".pqcscan-suppressions.json"), []byte(`{"version":1,"suppressions":[],"forged_authority":"PRIVATE KEY CANARY"}`), 0644); err != nil {
+		t.Fatal(err)
+	}
+	secondOutput := filepath.Join(t.TempDir(), "out")
+	if err := Run(context.Background(), []string{"scan", "--output", secondOutput, target}, &stdout, &stderr); err != nil {
+		t.Fatalf("untrusted malformed suppression file affected scan availability: %v", err)
+	}
+	secondBody, err := os.ReadFile(filepath.Join(secondOutput, "report.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var second model.Report
+	if err := json.Unmarshal(secondBody, &second); err != nil || second.Status != model.Red || len(second.Findings) != 1 || second.Findings[0].Suppressed || len(second.Suppressions) != 0 || bytes.Contains(secondBody, []byte("PRIVATE KEY CANARY")) {
+		t.Fatal("malformed target-owned exception affected findings, posture, or output")
 	}
 }

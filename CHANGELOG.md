@@ -1,10 +1,17 @@
 # Changelog
 
+- PQC-052B2G6C3 C7 / ADR 0273: close target-owned repository suppression
+  authority in new default CLI, local policy and hosted worker scans. New
+  hosted results reject suppression claims; historical report parsing stays
+  intact. A source-role label cannot hide RED. This is a safety change to
+  new reports, not a completed authenticated exception service.
+
 - PQC-052B2G6C3 C6 / ADR 0272: add a non-issuing report-1.7 binding probe
   and synthetic hybrid-signature contract tests. The full source context is
   included in policy evidence and hybrid envelope identities; context-only
   mutation breaks both signatures. Existing signer, receiver and job gates
-  still reject 1.7. Independent review and activation remain open.
+  still reject 1.7. The scoped independent review approved the proof with
+  two activation-time conditions; hosted activation remains open.
 
 - PQC-052B2G6C3 C5B / ADR 0271: record the independent, prior-exposed
   restic source-context comparison as scoped review evidence. Preserve

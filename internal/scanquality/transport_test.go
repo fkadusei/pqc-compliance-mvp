@@ -61,7 +61,7 @@ func TestPublicCertificateParameterGroundTruth(t *testing.T) {
 			if err := os.WriteFile(filepath.Join(root, "public.crt"), pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: public.Raw}), 0600); err != nil {
 				t.Fatal(err)
 			}
-			e, err := engine.New("quality-test", engine.Dependencies{Now: time.Now, RepositoryScanners: []scanner.Scanner{certificate.Scanner{}}, LoadSuppressions: suppression.Load})
+			e, err := engine.New("quality-test", engine.Dependencies{Now: time.Now, RepositoryScanners: []scanner.Scanner{certificate.Scanner{}}, LoadSuppressions: suppression.NoTargetSuppressions})
 			if err != nil {
 				t.Fatal(err)
 			}
