@@ -465,7 +465,7 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
 		"**Current development edge:** `PQC-052C9G`",
-		"**Immediate next slice:** `PQC-052B2G6C3-C6`",
+		"**Immediate next slice:** `PQC-052B2G6C3-C7`",
 		"Keep `PQC-052C9H` queued",
 		"`PQC-052` is now a P0 foundation",
 		"`PQC-053` is a parallel P0 context track",

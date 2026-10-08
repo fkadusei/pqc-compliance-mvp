@@ -538,8 +538,10 @@ ADR 0272 now pins C6 as a non-issuing proof: a complete validated report
 1.7, including its source context, feeds the policy evidence SHA3-384 digest;
 the complete result envelope feeds the existing hybrid claims' SHA-256
 digest, signed by both ML-DSA-65 and Ed25519. A context-only substitution
-invalidates both identities. No producer, hosted receiver or policy evaluator
-accepts 1.7 yet; independent contract review and guarded rollout remain.
+invalidates both identities. Non-author static review approved this exact
+proof with activation-time conditions for full-report digest equivalence and
+versioned claims evolution. No producer, hosted receiver or policy evaluator
+accepts 1.7 yet; guarded rollout remains separate.
 
 ADR 0264 adds a dormant job/lease capability shape: strict repository job
 1.3 names report 1.7/context 1.0/policy-result 1.1, and a matching optional

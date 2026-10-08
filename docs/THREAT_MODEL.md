@@ -284,6 +284,11 @@ locations, a dishonest runner, an unselected build, wrong purpose, a
 substituted governed profile or production-action laundering. Current
 producer/worker/receiver denial remains mandatory; a future compatibility
 allow-list by itself must never bypass the exact job/lease capability.
+The independent C6 approval makes two activation conditions explicit:
+hosted acceptance must recompute the same full validated report digest under
+the 8-MiB policy ceiling, and changing the canonical hybrid claims requires
+a new versioned profile plus migration review. Neither condition is met by
+the current non-issuing proof alone.
 
 ADR 0264 keeps a newly parseable report-1.7 job contract from becoming an
 issuance bypass. A caller-supplied job schema or runner capability cannot

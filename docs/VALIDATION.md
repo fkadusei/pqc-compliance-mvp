@@ -33,9 +33,25 @@ dependency advisories; `npm audit --omit=dev --audit-level=high` passed with
 zero production dependency findings. This C6 proof does not resolve the
 separately tracked development-dependency review.
 
-The exact C6 contract still needs non-author review and fresh required PR
-CI. C4B2B2B2/C7–C12, operational report-1.7 issuance, hosted acceptance,
-build/purpose verification and production qualification remain open.
+At the initial code commit, non-author review and required PR CI were
+separate gates. C4B2B2B2/C7–C12, operational report-1.7 issuance, hosted
+acceptance, build/purpose verification and production qualification remain
+open.
+
+A non-author reviewer froze **APPROVE WITH CONDITIONS** on exact PR #244
+code head `564e73599749a532bc95cc82144d86289e94512a`. The restricted
+decision's SHA-256 is
+`41397325a84d13642def3fb10de054677046e0ae450056016bcb6a0fd7cf29a3`;
+the file remains outside Git. This was a static code/hash review with no
+tests executed by the reviewer. It confirmed full-report and full-envelope
+binding, both test-only signature tamper failures, closed old paths and no
+build/purpose/action authority. Its two conditions apply at future hosted
+activation, not to this proof: preserve the exact SHA3-384 full-report
+semantics under the 8-MiB policy ceiling, and version/migrate any canonical
+hybrid-claims change. The reviewed-head required GitHub `test` and the
+browser/three native parser jobs passed; PR fuzz was skipped, not passed.
+This documentation-only follow-up requires fresh current-head CI before
+merge. C4B2B2B2/C7–C12 and production qualification remain open.
 
 ## PQC-052B2G6C3-C5B scoped restic context adjudication — 2026-10-08
 

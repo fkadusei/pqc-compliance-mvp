@@ -10,7 +10,10 @@ breaks both signatures and the evidence identity, and proves current
 signer/parser/verifier/job-result downgrade denial. One context site is one
 canonical finding ID, not a reviewer operation/accuracy unit. No worker,
 policy evaluator, hosted receiver, schema, database, posture or action path
-is activated; independent C6 review and C4B2B2B2/C7–C12 remain open.
+is activated. A hash-pinned non-author decision approved exact PR #244 code
+head for this scope; C6-1 requires the same complete-report digest at
+hosted acceptance, and C6-2 requires versioned signature-profile migration
+for claims evolution. C4B2B2B2/C7–C12 remain open.
 
 PQC-052B2G6C3 C5B / ADR 0271 → frozen, prior-exposed restic worksheet and
 separate hash-pinned Stage 2 decision → six grouped pre-scan anchors,

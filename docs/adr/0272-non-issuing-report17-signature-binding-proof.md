@@ -1,7 +1,7 @@
 # ADR 0272: Prove complete report-1.7 context binding without issuance
 
 Date: 2026-10-08
-Status: proposed C6 binding contract; independent review and activation remain open
+Status: accepted C6 binding contract for the non-issuing proof; activation remains open
 
 ## Context
 
@@ -54,8 +54,9 @@ receiver is enabled by this proof.
 
 ## Remaining gates
 
-Independent non-author review must adjudicate this exact binding contract
-before it can be accepted as C6. Positive issuance still requires a guarded
+The exact binding contract requires non-author review before C6 acceptance;
+the disposition below records that scoped review. Positive issuance still
+requires a guarded
 C4B2B2B2 operator/profile/runner path, compatible report-1.7 producer and
 receiver, independent policy re-evaluation and the remaining C7–C12
 suppression, compatibility, replay, isolation, rollback, native/non-cgo,
@@ -66,3 +67,33 @@ job/lease capability. Existing report 1.5/1.6 results remain unchanged.
 This is built/local contract evidence only, not an operationally signed
 report, production qualification, Go-wide scanner accuracy or permission to
 discount RED.
+
+## Independent review disposition
+
+A non-author reviewer froze an **APPROVE WITH CONDITIONS** decision for exact
+PR #244 code head `564e73599749a532bc95cc82144d86289e94512a` on
+2026-10-08. The restricted decision remains outside Git; its SHA-256 is
+`41397325a84d13642def3fb10de054677046e0ae450056016bcb6a0fd7cf29a3`.
+The reviewer confirmed complete-report digest coverage, both hybrid
+signatures' complete-envelope binding, context-only tamper failure and
+continued denial by old signing/receiver/job paths. They performed static
+code and hash checks, **not** test execution; CI is a separate gate. Their
+prior reviews in this chain were disclosed. The approval applies to this
+non-issuing contract, not hosted acceptance or scanner-wide accuracy.
+
+Two conditions are mandatory **when** hosted report-1.7 acceptance is
+activated, but require no correction to this proof:
+
+1. The acceptance path must compute the policy evidence digest with exactly
+   the proven semantics: SHA3-384 over the complete validated report under
+   the 8-MiB policy ceiling. Reuse this probe or prove byte-for-byte
+   equivalence for any replacement.
+2. Freeze the canonical hybrid claims struct for this profile. Adding,
+   removing or reordering fields requires a new versioned signature profile
+   and a reviewed compatibility/migration plan, never silent reinterpretation.
+
+The Go-struct JSON representation is deterministic within the current
+signer/verifier implementation; cross-implementation canonicalization is a
+separate interop review at activation. Standalone report 1.7 may admit up to
+16 MiB, but reports over the 8-MiB policy ceiling cannot enter a future
+policy-bound hosted result under this contract.
