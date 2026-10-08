@@ -43,9 +43,15 @@ audit found zero vulnerabilities. Dependency triage remains separate.
 
 PostgreSQL, live-provider, Kubernetes and cloud gates were not selected:
 this slice enables no such producer, persistence, deployment or authority.
-Browser rendering is unchanged. Both stacked PRs #233/#234 remain blocked by
-GitHub Actions account billing before any job step; their failed checks are
-not passes. This local closure does not satisfy the reviewer's
+Browser rendering is unchanged. Initial PR #233/#234 checks failed before
+runner startup because GitHub Actions account billing blocked them; those
+attempts are not passes. After the account change, PR #233 run `37680379934`
+attempt 2 passed its required `test`, browser and native-Python jobs, and
+#233 was squash-merged as `c352a86448e9af63f99b06d865e544e8dc64162b`.
+GitHub auto-closed stacked PR #234 when its deleted parent branch vanished.
+Both follow-up commits rebased onto that merged main with exact patch
+equality (`git range-diff`); replacement PR #235 targets `main` and requires
+fresh current-head CI. This local closure does not satisfy the reviewer's
 C4–C12 signed-rollout gates, independently verify build/purpose, change
 findings or posture, or qualify production use.
 
