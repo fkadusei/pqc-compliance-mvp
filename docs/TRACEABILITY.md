@@ -1,5 +1,14 @@
 # Architecture and delivery traceability
 
+PQC-052B2G6C3 C4B2B2A / ADR 0268 → migration 089 revokes runtime
+table-wide lease INSERT/UPDATE/DELETE and regrants only current
+lease-creation and lifecycle columns → effective-privilege and direct
+runtime SQL tests prove the three report-1.7 capability columns cannot be
+inserted or updated, while ordinary lease creation/renewal/completion
+continues. Migration 087's all-NULL lock and 088's tuple CHECK remain.
+No 1.3 issuer, worker, hosted result or action authority is enabled;
+C4B2B2B and C5–C12 remain open.
+
 PQC-052B2G6C3 C4B2B1 / ADR 0267 → migration 088 adds an exact all-or-none
 lease-version CHECK while preserving migration 087's all-NULL lock →
 privileged direct writes of even the exact tuple remain denied today;
