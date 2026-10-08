@@ -1,5 +1,10 @@
 # Changelog
 
+- PQC-052B2G6C3 C4B2A / ADR 0266: apply bounded, duplicate-aware JSON
+  admission to administrator scan-job creation before any asset lookup or
+  write. Existing jobs 1.1/1.2 remain available; job 1.3, report 1.7 and
+  production-action changes remain disabled pending C4B2B and C5–C12.
+
 - PQC-052B2G6C3 C4B1 / ADR 0265: add duplicate-aware bounded job/lease
   ingress, explicit queueable-schema allow-list and server-side lease-write
   validation. Migration 087 reserves null-only report-1.7 lease fields;

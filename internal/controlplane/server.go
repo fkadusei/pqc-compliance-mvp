@@ -844,7 +844,7 @@ type receiptView struct {
 func (s *Server) createJob(writer http.ResponseWriter, request *http.Request) {
 	principal := principalFrom(request)
 	var body createJobRequest
-	if err := s.decodeJSON(writer, request, &body); err != nil {
+	if err := s.decodeUniqueJSON(writer, request, &body, 32<<10, 16, 5000); err != nil {
 		return
 	}
 	asset, err := s.store.GetAsset(request.Context(), principal.OrganizationID, body.AssetID)

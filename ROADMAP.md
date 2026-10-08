@@ -1,6 +1,14 @@
 # Roadmap
 
-**Latest: PQC-052B2G6C3-C4B1 / ADR 0265.** Job and runner-lease JSON now
+**Latest: PQC-052B2G6C3-C4B2A / ADR 0266.** Administrator create-job JSON
+now uses duplicate-aware byte/depth/token limits before asset lookup or
+creation. Valid 1.1/1.2 jobs remain; malformed and unknown capability input
+fails closed. This is ingress hardening only: no 1.3 issuer, compatible
+worker, report-1.7 acceptance or production-action change. C4B2B requires
+separately reviewed positive issuance with worker/receiver readiness;
+C5–C12 remain gates. [ADR 0266](docs/adr/0266-bounded-administrator-job-ingress.md).
+
+**Previous: PQC-052B2G6C3-C4B1 / ADR 0265.** Job and runner-lease JSON now
 have duplicate-aware byte/depth/token limits; PostgreSQL uses an explicit
 queueable-schema allow-list and validates the job/lease capability before
 INSERT. Migration 087 reserves a durable lease snapshot but forces every new

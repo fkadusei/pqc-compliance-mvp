@@ -278,6 +278,13 @@ hosted result denial remain unchanged. A future migration that permits
 non-NULL capability is a separate high-risk activation requiring fresh
 review, concurrency/replay/tenant-denial and rollback evidence.
 
+ADR 0266 addresses the remaining administrator ingress ambiguity before
+positive issuance. The create-job route rejects duplicate keys, invalid
+UTF-8 and byte/depth/token excess before consulting asset state; unknown
+capability fields are denied by typed decoding. It introduces no new
+operator, policy, tenant, worker or result authority. Job 1.3 issuance
+remains disabled until C4B2B and the worker/receiver gates are reviewed.
+
 ADR 0259 confines the same application source to test-only data. A clean
 exact-commit local checkout is compared to its Git tree before publication;
 only 544 allowlisted regular text files and the original license are

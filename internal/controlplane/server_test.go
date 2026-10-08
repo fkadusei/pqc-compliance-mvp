@@ -1360,6 +1360,48 @@ func TestCreateJobUsesAuthenticatedTenantActorAndGovernedAsset(t *testing.T) {
 	}
 }
 
+func TestAdminCreateJobRejectsAmbiguousSourceContextIntentBeforeStore(t *testing.T) {
+	api := newTestAPI(t)
+	valid, err := json.Marshal(map[string]any{
+		"asset_id": "payments", "deadline": api.now.Add(15 * time.Minute), "execution_mode": "managed",
+		"target": map[string]any{"kind": "repository", "repository": map[string]any{
+			"integration_id": "github-001", "repository_id": "example/payments", "ref": "refs/heads/main",
+			"commit_sha": "0123456789abcdef0123456789abcdef01234567"}},
+		"ruleset":  map[string]any{"name": "default", "version": "1.0.0", "digest": testDigest},
+		"policy":   map[string]any{"name": "readiness", "version": "1.0.0", "digest": testDigest},
+		"evidence": map[string]any{"mode": "metadata-only", "max_snippet_bytes": 0},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	duplicateRoot := bytes.Replace(valid, []byte(`"asset_id":"payments"`),
+		[]byte(`"asset_id":"payments","asset_id":"payments"`), 1)
+	duplicateNested := bytes.Replace(valid, []byte(`"commit_sha":"0123456789abcdef0123456789abcdef01234567"`),
+		[]byte(`"commit_sha":"0123456789abcdef0123456789abcdef01234567","commit_sha":"0123456789abcdef0123456789abcdef01234567"`), 1)
+	if bytes.Equal(duplicateRoot, valid) || bytes.Equal(duplicateNested, valid) {
+		t.Fatal("job fixture did not contain the selected keys")
+	}
+	for name, raw := range map[string][]byte{
+		"duplicate root":   duplicateRoot,
+		"duplicate nested": duplicateNested,
+		"over byte budget": append(append([]byte(nil), valid...), bytes.Repeat([]byte(" "), 32<<10)...),
+		"invalid UTF-8":    []byte{'{', '"', 0xff, '"', ':', '1', '}'},
+		"capability field": bytes.Replace(valid, []byte(`"asset_id":"payments"`),
+			[]byte(`"asset_id":"payments","source_context_capability":null`), 1),
+	} {
+		t.Run(name, func(t *testing.T) {
+			request := httptest.NewRequest(http.MethodPost, "/v1/scan-jobs", bytes.NewReader(raw))
+			request.Header.Set("Authorization", "Bearer "+api.adminToken)
+			request.Header.Set("Content-Type", "application/json")
+			response := httptest.NewRecorder()
+			api.server.ServeHTTP(response, request)
+			if response.Code != http.StatusBadRequest || api.store.getAssetOrg != "" || api.store.createdJob.JobID != "" {
+				t.Fatalf("unsafe job body reached governed store: status=%d body=%s", response.Code, response.Body.String())
+			}
+		})
+	}
+}
+
 func TestRunnerLeaseIdentityComesFromAuthentication(t *testing.T) {
 	api := newTestAPI(t)
 	signers := execution.HybridSignatureKeyRefs("ml-key-001", "key-001")
