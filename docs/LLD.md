@@ -1041,6 +1041,17 @@ session's direct capability INSERT/UPDATE fails SQLSTATE 42501 before
 either lease CHECK. This is not a report-1.7 issuer: a later reviewed
 dedicated write path must preserve the restricted runtime role.
 
+ADR 0269 / migration 090 adds `scan_jobs_report17_dormant`: stored
+`job_schema_version` must be 1.0.0–1.2.0 and equal to the nonempty JSON
+`schema_version` marker (`COALESCE` closes missing-key UNKNOWN). Runtime
+table-wide job INSERT/UPDATE/DELETE are revoked; INSERT covers the ten
+current creation columns and UPDATE only the eight current lifecycle
+columns. A direct runtime job-1.3 INSERT fails SQLSTATE 23514, while
+rewriting `job_json` or `job_schema_version` fails 42501. No SQL selector,
+worker, result or policy change accompanies this migration. A later
+guarded issuer and new reviewed migration are required before 1.3 can be
+stored or selected.
+
 Report JSON and HTML are rendered to private temporary files, synced, and atomically renamed with mode `0600`; output directories use `0700`. Existing reports require `--overwrite`. Atomicity is per artifact, so callers should still treat a complete command exit as the publication boundary.
 
 Before opening any candidate file, the scanner resolves both the repository root and candidate through the filesystem and computes the candidate's relative location under the canonical root. A path equal to `..` or beginning with `../` is rejected as a structured failure. Directory symlinks are not followed by `WalkDir`; file symlinks are permitted only when their resolved targets remain inside the authorized root.
