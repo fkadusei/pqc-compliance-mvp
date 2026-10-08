@@ -521,6 +521,12 @@ remain unsatisfied.
 The later rollout must add exact job/lease/profile/result compatibility and
 hybrid-signature binding before any hosted result can carry this context.
 
+ADR 0270 adds a source-only C5 review input from the already-pinned restic
+selection. It stays outside the scan-to-policy data path: bounded source
+inventory → independent worksheet with disclosed prior exposure → later
+separate comparison. It neither verifies a deployed build nor changes
+report-1.7 `UNVERIFIED` build/purpose or production action counts.
+
 ADR 0264 adds a dormant job/lease capability shape: strict repository job
 1.3 names report 1.7/context 1.0/policy-result 1.1, and a matching optional
 lease field can carry that exact capability. This is a parseable contract,

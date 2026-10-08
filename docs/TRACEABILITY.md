@@ -1,5 +1,14 @@
 # Architecture and delivery traceability
 
+PQC-052B2G6C3 C5A / ADR 0270 → pinned restic catalog and marker-safe
+source verification → test-only source-only packet generator and explicit
+private Make target → ignored `0600` inventory with 544 file identities,
+generic context questions and prior-exposure disclosure, no author answer
+or scanner finding. Native/non-cgo focused packet tests verify identical
+source binding; a non-author C5B worksheet and separate comparison remain
+pending. No report schema, signed producer, hosted result, posture or
+action-count authority changes.
+
 PQC-052B2G6C3 C4B2B2B1 / ADR 0269 → migration 090 constrains stored job
 schemas to 1.0–1.2 with an exact nonempty JSON schema marker, revokes
 runtime table-wide job writes and regrants only current creation/lifecycle

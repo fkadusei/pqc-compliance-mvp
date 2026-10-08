@@ -1,6 +1,15 @@
 # Roadmap
 
-**Latest: PQC-052B2G6C3-C4B2B2B1 / ADR 0269.** Migration 090 denies
+**Latest: PQC-052B2G6C3-C5A / ADR 0270.** A source-only, private restic
+packet binds all 544 admitted public files and asks generic
+role/build/purpose questions without showing author answers or scanner
+observations. Prior reviewer exposure must be disclosed. The C5B decision
+is pending; report-1.7 build/purpose remains UNVERIFIED and no signed
+producer or hosted acceptance is enabled. Next is frozen worksheet and
+separate comparison, then C6 hybrid evidence binding.
+[ADR 0270](docs/adr/0270-source-only-c5-review-packet.md).
+
+**Previous: PQC-052B2G6C3-C4B2B2B1 / ADR 0269.** Migration 090 denies
 stored job 1.3 rows and mismatched/missing JSON schema markers, while
 runtime job writes are restricted to current creation and lifecycle
 columns. Docker-local direct-SQL and existing job/dispatch flows pass.

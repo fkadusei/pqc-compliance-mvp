@@ -1,5 +1,11 @@
 # Changelog
 
+- PQC-052B2G6C3 C5A / ADR 0270: add a private, source-only restic context
+  packet from the already-pinned 544-file catalog. It contains generic
+  review questions, not answer keys, scanner findings or production-action
+  labels. Independent C5 adjudication remains open; report 1.7 stays
+  non-issuing with unverified build and purpose.
+
 - PQC-052B2G6C3 C4B2B2B1 / ADR 0269: deny stored job schema 1.3 and
   inconsistent JSON schema markers at the database boundary. Narrow
   runtime job writes to current creation/lifecycle columns; preserve

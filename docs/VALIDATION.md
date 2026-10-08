@@ -1,5 +1,54 @@
 # Validation Record
 
+## PQC-052B2G6C3-C5A source-only restic context packet — 2026-10-08
+
+Change class: test-only public-source review packet generator and explicit
+private Make target (ADR 0270). The ordinary test re-verifies all 544
+pinned restic UTF-8 text files, per-file hashes, aggregate snapshot and
+original license with the existing marker-safe bounded reader, then
+serializes only source identity and generic C5 questions. No answer-key,
+scanner-observation, report, policy, job, lease, signature or posture
+production path changes. The opt-in command writes only under ignored
+`pqcscan-output/` with `0600` file mode.
+
+Passed locally: focused `TestResticC5SourceOnlyPacket`; two independent
+native packet writes and one non-cgo write produced byte-identical
+104,415-byte JSON with SHA-256
+`ab2342d3a9f82599dd8316aeef45a4a66a1b6c1cf29e35f208a19e4af10a938c`.
+The emitted object has 544 file records, the pinned commit and snapshot,
+five generic review questions and a prior-exposure-disclosure flag. It
+contains no selected sites, desired/observed findings, source-role or
+build/purpose answer fields, production-action field or private-key marker.
+`make test-scanner-quality` passed native/non-cgo scanner-quality and
+admission tests; `make test-governance`, `make test-local`,
+`make test-platform-builds` (Windows cross-compilation, not execution),
+`go vet ./...`, `go mod tidy -diff`, `make build` and `git diff --check`
+passed. This packet work did not touch PostgreSQL; no migration or
+database integration gate was selected.
+
+The same reviewer has seen prior restic Stage 1/2 decisions. A C5B
+worksheet must disclose that exposure, freeze source-only role/build/
+purpose reasoning before comparing author anchors and scanner output,
+and retain decisions outside Git. No C5 independent adjudication, new
+blind holdout, selected deployment build, cryptographic purpose,
+production-action adjustment, signed report 1.7 or production
+qualification is claimed. Current report 1.7 keeps build and purpose
+`UNVERIFIED`; C6–C12 remain separate gates.
+
+A non-author reviewer supplied an **APPROVE** verdict for exact PR #242
+C5A head `7da9b77e4d7bb0f802d47b3c700c63d765381048`, relayed by
+the project owner; no separate frozen PR-decision file was supplied. The
+reviewer also froze a source-only C5 worksheet outside Git on 2026-10-08.
+Its SHA-256 is
+`73be3faf7ad2789b38e64339f4e699341635c95194d7b3f0bfc6721e57bfb510`.
+The worksheet reports read-only packet/source verification and build-tag
+inspection, not a target build/run or scanner execution, and disclosed
+earlier restic Stage 2 exposure. The PR approval is confined to packet
+preparation; its site/build/purpose conclusions have **not** completed
+C5B Stage 2 adjudication. Required PR CI passed on the reviewed code
+head, but this documentation-only follow-up needs fresh current-head CI
+before merge. The worksheet and later comparison remain restricted.
+
 ## PQC-052B2G6C3-C4B2B2B1 dormant job-write guard — 2026-10-08
 
 Change class: PostgreSQL job-row CHECK and runtime role-column authority
