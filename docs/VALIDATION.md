@@ -1,5 +1,42 @@
 # Validation Record
 
+## PQC-052B2G6C3-C6 non-issuing signature-binding proof — 2026-10-08
+
+Change class: security-sensitive but non-issuing execution contract proof
+(ADR 0272). The new pure candidate helper validates standalone report 1.7
+under the hosted evaluator's 8-MiB report ceiling, then computes the
+existing SHA3-384 digest over the whole serialized report. A synthetic
+test constructs the existing complete-envelope hybrid claims, signs them
+with test-only ML-DSA-65 and Ed25519 keys, and proves that changing only
+`source_context` changes both the policy evidence identity and hybrid
+claims and fails both signatures. Current signer, result parser, hybrid
+parser/verifier and job-result validation continue to deny 1.7 and job-1.3
+downgrades. No producer, receiver allow-list, policy evaluator, worker,
+database, schema, posture or action authority was changed.
+
+Passed locally: `make test-governance`; fresh focused race-enabled tests of
+`internal/execution`, `internal/report`, `internal/sourcecontext`,
+`internal/policyresult`, `internal/policyeval` and `internal/worker`;
+`make test-signing-custody`; `make test-local` (including all Go packages,
+frontend checks/build and production-dependency audit); `make
+test-platform-builds` (Windows cross-builds, **not** Windows execution);
+`env GOCACHE=.cache/go-build go vet ./...`; and `git diff --check`.
+No PostgreSQL migration, browser flow, cloud signer, live provider or
+hosted acceptance gate was selected because none of those boundaries was
+enabled. The first standalone `go test` attempt used a sandbox-blocked
+default Go cache; the same focused test passed with the repository-local
+cache and the blocked attempt is not counted. An attempted unscoped
+`go mod tidy -diff` after `npm ci` traversed generated `node_modules` and
+used the blocked default cache; it is **not** counted as passed. Module
+files did not change. `npm ci` reported three high-severity development
+dependency advisories; `npm audit --omit=dev --audit-level=high` passed with
+zero production dependency findings. This C6 proof does not resolve the
+separately tracked development-dependency review.
+
+The exact C6 contract still needs non-author review and fresh required PR
+CI. C4B2B2B2/C7–C12, operational report-1.7 issuance, hosted acceptance,
+build/purpose verification and production qualification remain open.
+
 ## PQC-052B2G6C3-C5B scoped restic context adjudication — 2026-10-08
 
 Change class: documentation-only admission of a frozen independent

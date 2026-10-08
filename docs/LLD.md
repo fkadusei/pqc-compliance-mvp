@@ -998,6 +998,21 @@ oracle. The current `sourcecontext.BuildCandidate` still emits only
 must define site-unit accounting and bind the entire context into signed
 evidence; no purpose or action field is introduced here.
 
+ADR 0272 adds `execution.candidateReport17EvidenceDigest`, a non-exported
+contract probe over `json.Marshal(model.Report)` after standalone report-1.7
+validation and the hosted evaluator's 8-MiB report ceiling. It uses the
+existing `contentdigest.DefaultAlgorithm` (SHA3-384) and therefore includes
+the entire `source_context`, not a subset of entries. The existing
+`hybridSubmissionClaims` SHA-256-hashes the complete envelope containing
+that report and policy decision. Synthetic C6 tests sign those claims with
+both profile algorithms, demonstrate context-only substitution failure,
+and require current `SignHybridResultSubmission`, `ParseResult`,
+`ParseHybridResultSubmission`, `VerifyHybridResultSubmission` and
+`ValidateResultForJob` to remain closed to 1.7. The candidate helper
+neither evaluates policy nor creates a signing plan. Binding-site identity
+is the canonical report finding ID; it does not establish logical-operation
+accuracy or action applicability.
+
 Report 1.7 has no producer, issuing job/lease capability or hosted result acceptance;
 `execution.ValidateResult` explicitly denies it even if standalone report
 validation succeeds. A later guarded rollout must bind it into hybrid

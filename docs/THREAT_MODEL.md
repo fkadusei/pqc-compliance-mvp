@@ -275,6 +275,16 @@ a production-action exemption. Wrong unit-of-count comparisons and TLS
 configuration scope remain explicitly unresolved. Signing C6 context
 would authenticate a runner assertion, not prove these build facts.
 
+ADR 0272 addresses context substitution at the future signature boundary:
+both candidate hybrid signatures cover the digest of the complete envelope,
+while the candidate policy evidence digest covers the complete validated
+report including `source_context`. Test-only tampering changes both identities
+and fails both component signatures. This does not mitigate false source
+locations, a dishonest runner, an unselected build, wrong purpose, a
+substituted governed profile or production-action laundering. Current
+producer/worker/receiver denial remains mandatory; a future compatibility
+allow-list by itself must never bypass the exact job/lease capability.
+
 ADR 0264 keeps a newly parseable report-1.7 job contract from becoming an
 issuance bypass. A caller-supplied job schema or runner capability cannot
 select report 1.7: direct PostgreSQL create rejects 1.3 before writing, the

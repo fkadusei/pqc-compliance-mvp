@@ -1,6 +1,14 @@
 # Roadmap
 
-**Latest: PQC-052B2G6C3-C5B / ADR 0271.** A frozen prior-exposed restic
+**Latest: PQC-052B2G6C3-C6 / ADR 0272.** A non-issuing contract proof binds
+the complete validated report-1.7 context into the existing policy evidence
+digest and hybrid signing claims. Test-only signatures demonstrate tamper
+failure; operational signing and hosted acceptance still reject 1.7.
+Independent review of this exact contract is next, before any coordinated
+job/lease activation or production-action change.
+[ADR 0272](docs/adr/0272-non-issuing-report17-signature-binding-proof.md).
+
+**Previous: PQC-052B2G6C3-C5B / ADR 0271.** A frozen prior-exposed restic
 worksheet and separate non-author comparison agree on six grouped
 pre-scan anchors and the existing 36 true-positive observations, while
 preserving known source/context gaps and different counting units.

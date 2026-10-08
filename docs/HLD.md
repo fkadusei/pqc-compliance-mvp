@@ -534,6 +534,13 @@ deployment unknowns. It does not feed new authority into policy or
 reporting. Source build recipes are not proof of a published or deployed
 binary; C6 signed binding and later activation remain separate gates.
 
+ADR 0272 now pins C6 as a non-issuing proof: a complete validated report
+1.7, including its source context, feeds the policy evidence SHA3-384 digest;
+the complete result envelope feeds the existing hybrid claims' SHA-256
+digest, signed by both ML-DSA-65 and Ed25519. A context-only substitution
+invalidates both identities. No producer, hosted receiver or policy evaluator
+accepts 1.7 yet; independent contract review and guarded rollout remain.
+
 ADR 0264 adds a dormant job/lease capability shape: strict repository job
 1.3 names report 1.7/context 1.0/policy-result 1.1, and a matching optional
 lease field can carry that exact capability. This is a parseable contract,
