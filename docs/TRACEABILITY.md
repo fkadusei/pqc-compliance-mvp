@@ -1,5 +1,20 @@
 # Architecture and delivery traceability
 
+PQC-052B2G6C3 C6 / ADR 0272 →
+`internal/execution/source_context_binding.go` validates the complete
+standalone 1.7 report and computes the existing SHA3-384 policy evidence
+identity under the hosted 8-MiB ceiling →
+`source_context_binding_test.go` signs existing complete-envelope hybrid
+claims with synthetic ML-DSA-65/Ed25519 keys, proves context-only tamper
+breaks both signatures and the evidence identity, and proves current
+signer/parser/verifier/job-result downgrade denial. One context site is one
+canonical finding ID, not a reviewer operation/accuracy unit. No worker,
+policy evaluator, hosted receiver, schema, database, posture or action path
+is activated. A hash-pinned non-author decision approved exact PR #244 code
+head for this scope; C6-1 requires the same complete-report digest at
+hosted acceptance, and C6-2 requires versioned signature-profile migration
+for claims evolution. C4B2B2B2/C7–C12 remain open.
+
 PQC-052B2G6C3 C5B / ADR 0271 → frozen, prior-exposed restic worksheet and
 separate hash-pinned Stage 2 decision → six grouped pre-scan anchors,
 36 native/non-cgo true-positive observations, known source/context gaps,

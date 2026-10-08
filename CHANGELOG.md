@@ -1,5 +1,11 @@
 # Changelog
 
+- PQC-052B2G6C3 C6 / ADR 0272: add a non-issuing report-1.7 binding probe
+  and synthetic hybrid-signature contract tests. The full source context is
+  included in policy evidence and hybrid envelope identities; context-only
+  mutation breaks both signatures. Existing signer, receiver and job gates
+  still reject 1.7. Independent review and activation remain open.
+
 - PQC-052B2G6C3 C5B / ADR 0271: record the independent, prior-exposed
   restic source-context comparison as scoped review evidence. Preserve
   six grouped versus eleven selected-site counting units, build-recipe
