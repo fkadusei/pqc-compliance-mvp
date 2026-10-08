@@ -52,3 +52,20 @@ independent application/build variants are still needed for general
 accuracy and production-action semantics. C5B must receive and adjudicate
 the frozen worksheet before C6 hybrid evidence binding or any hosted
 activation is considered.
+
+## Independent review disposition
+
+A non-author reviewer supplied an **APPROVE** verdict for PR #242's C5A
+packet preparation at exact head
+`7da9b77e4d7bb0f802d47b3c700c63d765381048` (2026-10-08), relayed
+by the project owner. No separate reviewer-authored PR decision file was
+supplied. The restricted local C5 source-only worksheet, SHA-256
+`73be3faf7ad2789b38e64339f4e699341635c95194d7b3f0bfc6721e57bfb510`,
+records the packet identity, 544-file verification, explicit prior
+exposure and executed-versus-inspected source-review scope; it remains
+outside Git and is **not** itself the PR verdict record.
+The reviewer approved the generator's no-answer/no-observation boundary,
+not source-role/build/purpose semantics or production action. Required
+PR CI is a separate current-head gate. The frozen worksheet is ready for
+a separate C5B comparison; no answer file or scanner report was reopened
+for its source-only freeze. No C5 semantic or production approval follows.

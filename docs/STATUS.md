@@ -152,6 +152,14 @@ addendum rather than a fresh blind holdout. C5 adjudication is **pending**;
 build selection and purpose in report 1.7 remain `UNVERIFIED`, and no
 signed producer or hosted acceptance is enabled.
 
+The same non-author reviewer approved PR #242's source-only packet
+preparation at exact code head `7da9b77…` and froze a C5 source-only
+worksheet with disclosed earlier restic exposure. The worksheet is
+retained outside Git; its Stage 2 comparison with author/scanner evidence
+is pending. CI after this documentation-only disposition is a separate
+gate. No selected deployed build, production purpose or action-count
+authority follows from the worksheet freeze.
+
 **Current fuzz reliability checkpoint:** ADR 0262 keeps fuzzing weekly and
 manually dispatchable, but raises the GitHub job limit from ten to twenty
 minutes after the 2026-10-05 campaign was cancelled during its final target.

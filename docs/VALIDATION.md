@@ -35,6 +35,20 @@ production-action adjustment, signed report 1.7 or production
 qualification is claimed. Current report 1.7 keeps build and purpose
 `UNVERIFIED`; C6–C12 remain separate gates.
 
+A non-author reviewer supplied an **APPROVE** verdict for exact PR #242
+C5A head `7da9b77e4d7bb0f802d47b3c700c63d765381048`, relayed by
+the project owner; no separate frozen PR-decision file was supplied. The
+reviewer also froze a source-only C5 worksheet outside Git on 2026-10-08.
+Its SHA-256 is
+`73be3faf7ad2789b38e64339f4e699341635c95194d7b3f0bfc6721e57bfb510`.
+The worksheet reports read-only packet/source verification and build-tag
+inspection, not a target build/run or scanner execution, and disclosed
+earlier restic Stage 2 exposure. The PR approval is confined to packet
+preparation; its site/build/purpose conclusions have **not** completed
+C5B Stage 2 adjudication. Required PR CI passed on the reviewed code
+head, but this documentation-only follow-up needs fresh current-head CI
+before merge. The worksheet and later comparison remain restricted.
+
 ## PQC-052B2G6C3-C4B2B2B1 dormant job-write guard — 2026-10-08
 
 Change class: PostgreSQL job-row CHECK and runtime role-column authority
