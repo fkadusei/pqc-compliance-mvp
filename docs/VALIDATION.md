@@ -35,8 +35,21 @@ lease fields; deployment preflight and rollback without broadening the
 capability grants remain mandatory. The broad runtime `scan_jobs` write
 grant is also an activation-only bypass risk and remains open. A future
 issuer needs distinct, independently reviewed capability-write authority
-and coordinated C4B2B2B/
-C5–C12 worker/receiver gates. Non-author review and PR CI are separate.
+and coordinated C4B2B2B and C5–C12 worker/receiver gates. A frozen
+non-author static decision
+**APPROVED** exact PR #240 head
+`6286e7030d8afe0efcc2d38e7c4b9db85c8ec42d` with no required
+corrections. Its restricted local SHA-256 is
+`4c587687d5d190da9771c74a11650bd517cca3bc291ab13c55efc4ca17a7d53c`;
+the file remains outside Git. The reviewer ran no tests or migrations and
+did not count CI as part of the verdict. It confirms all current-source
+lease write columns are granted, but old-binary rolling upgrades remain
+unqualified; the broad runtime `scan_jobs` write path is a mandatory
+C4B2B2B activation gate. Browser and native-parser CI passed on the
+reviewed code head; its required `test` job was still running when this
+disposition was recorded. Fresh current-head CI after this documentation
+follow-up must pass before merge. The catalog test is a textual tripwire;
+the database privilege and direct-SQL probes are the local runtime evidence.
 
 ## PQC-052B2G6C3-C4B2B1 staged exact lease tuple — 2026-10-08
 

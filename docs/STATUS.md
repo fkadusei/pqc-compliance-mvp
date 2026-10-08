@@ -116,6 +116,12 @@ non-NULL durable capability storage. This is built/local least-privilege
 groundwork, not job-1.3 issuance or production qualification. Historical
 binary grant compatibility and rolling deployment remain unqualified.
 
+A frozen non-author static decision approved exact PR #240 code head
+`6286e70…` with no required corrections. The reviewer did not run tests;
+CI remains a separate current-head gate, including after this
+documentation-only disposition. The approval does not cover historical
+binaries, C4B2B2B activation or production use.
+
 **Current fuzz reliability checkpoint:** ADR 0262 keeps fuzzing weekly and
 manually dispatchable, but raises the GitHub job limit from ten to twenty
 minutes after the 2026-10-05 campaign was cancelled during its final target.
