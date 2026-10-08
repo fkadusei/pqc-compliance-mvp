@@ -1,7 +1,7 @@
 # ADR 0274: Fail closed on unsupported receiver compatibility
 
 Date: 2026-10-08
-Status: proposed C8 non-issuing compatibility preflight; independent review required
+Status: accepted C8 current-profile preflight; report-1.7 activation remains open
 
 ## Context
 
@@ -65,3 +65,24 @@ rollout or production qualification. Existing deployments using custom
 non-numeric runner labels must migrate deliberately; no silent fallback is
 provided. No schema, migration, algorithm, posture, suppression or
 production-action decision changes here. C4B2B2B2 and C9–C12 remain open.
+
+## Independent review disposition
+
+A non-author reviewer froze **APPROVE** for exact PR #246 code head
+`5759dff7183399a29a12b91cc9b5e10c59bdf638` on 2026-10-08, with
+no required corrections. The restricted decision remains outside Git;
+its SHA-256 is
+`a6840a2b4081776bb73efc2056554afcf6dcf8a23ec78c82911b6889ad85e0a7`.
+The reviewer statically traced both startup gates, closed version sets,
+the current 1.6 job/lease/profile pairing, exact-receipt rollback behavior,
+job-1.3/report-1.7 denials and unchanged C7 suppression boundary. They
+executed no tests, server or database; local test records and CI remain
+separate gates. The approval covers this current-profile preflight only,
+not a future 1.7 activation ritual or production qualification.
+
+The reviewer recorded informational notes: a future embedded server must
+continue to call the constructor gate; runner allowlists require deliberate
+operator maintenance; CSV whitespace is trimmed without changing exact
+member admission; and the future 1.7 activation transition is not built.
+None grants new authority. C7 distinct-version worker draining and
+C4B2B2B2/C9–C12 remain required.

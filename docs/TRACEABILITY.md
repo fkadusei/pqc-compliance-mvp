@@ -7,8 +7,11 @@ versions reach a listener; present-empty, duplicate, wildcard, oversized
 and report-1.7 settings fail before service. Signed npm acceptance tests
 prove explicit 1.6 opt-in, rollback denial of new results and preservation
 of an exact prior receipt retry. No 1.3 issuer, worker producer, hosted
-1.7 receiver, posture, suppression or action authority is enabled;
-independent review and future versioned activation remain open.
+1.7 receiver, posture, suppression or action authority is enabled. A
+hash-pinned non-author static decision approved the exact current-profile
+code head without required corrections; the reviewer did not run tests.
+Future versioned 1.7 activation, C7 worker-drain qualification and
+C4B2B2B2/C9–C12 remain open.
 `CURRENT_ARCHITECTURE_V142.html` and the maintained production-architecture
 aside show operator configuration → bounded preflight → exact job/lease and
 signed result → immutable receipt, with 1.7 explicitly blocked.

@@ -29,7 +29,23 @@ policy evaluator, finding, posture or suppression authority changed. No
 live provider, cluster or production rollout was executed. Report 1.7 and
 job 1.3 still fail at independent gates; listing 1.7 in the API environment
 is now also a startup error, **not** a path to activation. Independent C8
-review, C7 distinct-version worker drain, C4B2B2B2 and C9–C12 remain open.
+review of the exact code, C7 distinct-version worker drain, C4B2B2B2 and
+C9–C12 remain open at this validation checkpoint.
+
+A non-author reviewer subsequently froze **APPROVE** for exact PR #246
+code head `5759dff7183399a29a12b91cc9b5e10c59bdf638` with no required
+corrections. The restricted decision's SHA-256 is
+`a6840a2b4081776bb73efc2056554afcf6dcf8a23ec78c82911b6889ad85e0a7`;
+the file remains outside Git. The reviewer performed static git/code/claim
+inspection, **not** tests, server runs or database checks. They confirmed
+the two startup gates, closed lists and 1.6 pairing, exact-receipt retry
+versus new-result rollback denial, independent job-1.3/report-1.7 denials,
+runner-label limits and unchanged C7 suppression closure. Four notes were
+informational; none required a code correction. Reviewed-head browser and
+three native parser jobs passed; the required `test` job was still running
+when reviewed. PR fuzz was skipped, not passed. This documentation-only
+follow-up requires fresh current-head required CI before merge. The future
+1.7 activation ritual and production qualification remain open.
 
 ## PQC-052B2G6C3-C7 target-owned suppression closure — 2026-10-08
 
