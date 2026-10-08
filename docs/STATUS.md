@@ -85,9 +85,9 @@ tenant/actor authority. Only job 1.1/1.2 can still be created; job 1.3,
 workers and hosted report 1.7 remain closed. C4B2B positive issuance must
 be reviewed with a new migration and ready worker/receiver paths; a parser
 change alone cannot activate it. A frozen non-author static decision approved
-the exact PR #238 C4B2A head `e537572…` with no required corrections; CI and
-this documentation-only follow-up remain separate gates. The review did not
-approve C4B2B or C5–C12.
+the exact PR #238 C4B2A head `e537572…` with no required corrections;
+fresh required CI passed on its documentation follow-up and #238 merged.
+The review did not approve C4B2B or C5–C12.
 
 **Current C4B2B1 database-shape checkpoint:** ADR 0267 / migration 088
 adds an exact all-or-none lease-version constraint for the fixed future
@@ -101,9 +101,26 @@ qualification. C4B2B2 must activate those boundaries only as a coordinated,
 independently reviewed rollout; C5–C12 remain open.
 
 A frozen non-author static decision approved exact PR #239 code head
-`46d5244…` with no required corrections. Its approval is confined to the
-staged shape; current-head CI after the documentation follow-up is a
-separate gate, and it does not approve activation or production use.
+`46d5244…` with no required corrections. Fresh required CI passed on its
+documentation follow-up and #239 merged. The approval is confined to the
+staged shape and does not approve activation or production use.
+
+**Current C4B2B2A runtime-grant checkpoint:** ADR 0268 / migration 089
+removes `pqcscan_app` table-wide lease INSERT, UPDATE and DELETE, then
+grants only the columns used by current creation and lifecycle SQL. The
+three report-1.7 capability columns cannot be directly inserted or
+updated by that runtime role, even with NULL values; a direct lease DELETE
+is denied. Docker-local tests prove these privilege denials and ordinary
+lease create/renew/complete behavior. Migrations 087 and 088 still block
+non-NULL durable capability storage. This is built/local least-privilege
+groundwork, not job-1.3 issuance or production qualification. Historical
+binary grant compatibility and rolling deployment remain unqualified.
+
+A frozen non-author static decision approved exact PR #240 code head
+`6286e70…` with no required corrections. The reviewer did not run tests;
+CI remains a separate current-head gate, including after this
+documentation-only disposition. The approval does not cover historical
+binaries, C4B2B2B activation or production use.
 
 **Current fuzz reliability checkpoint:** ADR 0262 keeps fuzzing weekly and
 manually dispatchable, but raises the GitHub job limit from ten to twenty
@@ -146,7 +163,7 @@ qualification; the signed source/build-context contract remains next.
 **Previous OpenSSL checkpoint:** `PQC-052C9E` / ADR 0254 adds direct-header C/C++ OpenSSL RSA source roles for empty object allocation, key context, key-size configuration and key-generation requests. The fresh four-file fixture yields ten owned calls in both modes, with no macro-shadow or missing-include false positives; key/data arguments remain opaque. POCO now exposes six role-specific RSA sites in both modes, including the formerly missed `RSA_new()` at line 311 and separate key generation at 319. Three previously generic RSA rows receive source-backed role replacements; five non-cgo exception-message rows are adjudicated inert without altering the historical oracle. Native/fallback POCO totals are 21/29, not ecosystem accuracy. Construction/configuration stay quantum GRAY with UNKNOWN/LOW operation; key-generation requests retain quantum RED but no actual key-size, provider, build-path or runtime proof. CryptoDB 1.21.0/matrix 1.27.0/classical 1.19.0/corpus 1.3.3; source 0.100.0/report 1.5.0/schema/database/dependencies/authority unchanged. Built and locally qualified for these samples, not ecosystem or production qualified.
 **Previous WebCrypto checkpoint:** `PQC-052C9D` / ADR 0253 adds bounded JavaScript/TypeScript WebCrypto source admission for exact global or Node receivers and selected immutable aliases. HMAC and RSA-OAEP generation/import, sign/verify and encrypt/decrypt calls carry closed, argument-free method/role/selector facts; a declared SHA hash is retained only for generation/import. Thirteen independently authored fixture calls appear in both modes, two same-line calls remain distinct, and lookalikes remain absent. Key/data arguments are absent from JSON/HTML. RSA-OAEP source requests retain quantum RED; declared SHA-1 gets classical YELLOW review; no request proves actual key size, strength, provider or runtime success, and no positive organization-policy requirement passes from this rule. Both parser modes conserve prior broad-campaign observations; reserved-source new counts are unadjudicated. CryptoDB 1.20.0/matrix 1.26.0/classical 1.18.0/corpus 1.3.2; source 0.100.0/report 1.5.0/schema/database/dependencies/authority unchanged. Built and locally qualified for these samples, not ecosystem or production qualified.
 **Previous JavaScript checkpoint:** `PQC-052C9C` / ADR 0252 adds bounded JavaScript jsonwebtoken/jws ownership and source roles, closed explicit selectors, opaque key/token/payload arguments and factory-policy guards. The 18-call authored fixture has two classical RED/sixteen GRAY and six quantum RED/twelve GRAY observations; none becomes GREEN or proves actual key strength/runtime use. Both modes represent three pinned JSONWebtoken source sites with unknown selectors and zero collection failures. Five fallback declaration false positives are explicitly adjudicated and removed; other campaign selections remain. New JWT collectors use v4; other native JavaScript stays v3 and JavaScript lexical filtering advances to v4. TypeScript retains its limited legacy behavior. CryptoDB 1.19.0/matrix 1.25.0/classical 1.17.0/corpus 1.3.1; source 0.100.0/report 1.5.0/schema/database/dependencies/authority unchanged. Built and locally qualified for these samples, not full JavaScript qualification.
-**Immediate next slice:** `PQC-052B2G6C3-C4B2B2`: independently review C4B2B1's staged database shape, then coordinate positive operator/profile/runner-governed job and lease issuance with compatible worker production, signed receiver handling and a new reviewed migration that removes only the dormant all-NULL lock. Do not turn on queueing until the worker/receiver path and denial/rollback tests are ready, or jobs will be stranded. C5–C12 still gate any signed report-1.7 producer or hosted acceptance. Deterministic production action counts require a separate reviewed policy decision; source filename alone cannot grant an exemption. Obtain the independent correction of restic workflow physical-line citations. Hosted path disclosure is separate. Then address bounded scrypt, Poly1305, SHA-256 and OpenPGP source gaps and decide TLS configuration support. Keep `PQC-052C9H` queued until those reviewed application gaps are ranked. No single-application accuracy threshold follows.
+**Immediate next slice:** `PQC-052B2G6C3-C4B2B2B`: independently review C4B2B2A's lease-grant boundary, including old-binary upgrade compatibility, then close migration 002's broad runtime `scan_jobs` write path and coordinate positive operator/profile/runner-governed job and lease issuance through a distinct capability-writing authority, compatible worker production, signed receiver handling and a new reviewed migration that removes only the dormant all-NULL lock. Do not turn on queueing until the worker/receiver path and denial/rollback tests are ready, or jobs will be stranded. C5–C12 still gate any signed report-1.7 producer or hosted acceptance. Deterministic production action counts require a separate reviewed policy decision; source filename alone cannot grant an exemption. Obtain the independent correction of restic workflow physical-line citations. Hosted path disclosure is separate. Then address bounded scrypt, Poly1305, SHA-256 and OpenPGP source gaps and decide TLS configuration support. Keep `PQC-052C9H` queued until those reviewed application gaps are ranked. No single-application accuracy threshold follows.
 
 **Priority decision:** `PQC-043C2B4E` remains paused. See [support matrix](SCANNER_SUPPORT_MATRIX.md) for implemented patterns and [coverage plan](SCANNER_COVERAGE_PLAN.md) for planned languages/mainframes/assets. Production configuration/source loading, live provider operations and protected-tag web publication remain open. The matrix does not change runtime coverage/posture semantics or establish accuracy measurements.
 
@@ -373,7 +390,7 @@ The cryptographic context gap is also explicit: findings, policy decisions, owne
 
 ## Next three development slices
 
-1. `PQC-052B2G6C3`: the non-author receive-first review conditionally approved the contract and its addendum confirms C1–C3. C4A defines the dormant job/lease shape; C4B1 stages strict persisted-job/lease ingress and null-only lease storage; C4B2A closes administrator create-job ingress ambiguity; C4B2B1 stages the exact database tuple while the all-NULL lock remains. C4B2B2 must supply separately reviewed durable operator/profile/runner-gated issuance only with compatible worker/receiver readiness. Before signed results, resolve C5–C12: producer and hybrid evidence-digest compatibility, suppression authority, independent build/purpose answers and adversarial rollout tests. Keep all findings and action counts unchanged until a separately approved deterministic policy exists.
+1. `PQC-052B2G6C3`: the non-author receive-first review conditionally approved the contract and its addendum confirms C1–C3. C4A defines the dormant job/lease shape; C4B1 stages strict persisted-job/lease ingress and null-only lease storage; C4B2A closes administrator create-job ingress ambiguity; C4B2B1 stages the exact database tuple while the all-NULL lock remains; C4B2B2A narrows runtime lease writes before activation. C4B2B2B must supply separately reviewed durable operator/profile/runner-gated issuance through a distinct capability-writing boundary only with compatible worker/receiver readiness. Before signed results, resolve C5–C12: producer and hybrid evidence-digest compatibility, suppression authority, independent build/purpose answers and adversarial rollout tests. Keep all findings and action counts unchanged until a separately approved deterministic policy exists.
 2. `PQC-052B2G6C2`: independently correct the frozen restic workflow addendum's physical-line citations; preserve its file-level verdict and earlier review artifacts. Expand version/build-varied applications and approved representative evidence before any per-cell threshold.
 3. Repair reviewed scrypt, Poly1305, SHA-256 and OpenPGP source gaps in bounded slices; decide TLS configuration scope, then resume `PQC-052C9H` or another evidence-ranked repair. No Go-wide threshold follows; wider .NET/JavaScript/OpenSSL work remains queued.
 

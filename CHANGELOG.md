@@ -1,5 +1,10 @@
 # Changelog
 
+- PQC-052B2G6C3 C4B2B2A / ADR 0268: remove runtime table-wide lease
+  INSERT/UPDATE/DELETE and regrant only currently used columns. Direct
+  runtime capability writes and lease deletion are denied; ordinary lease
+  creation and lifecycle continue. Report 1.7 issuance remains locked.
+
 - PQC-052B2G6C3 C4B2B1 / ADR 0267: stage an exact all-or-none
   report-1.7 lease-version CHECK in migration 088 while retaining the
   all-NULL issuance lock from migration 087. Local PostgreSQL tests verify

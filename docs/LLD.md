@@ -1030,6 +1030,17 @@ worker, result or compatibility allow-list changes. A temporary-table
 integration probe validates the future shape after dropping the dormant
 lock only on the temporary copy, then rolls back.
 
+ADR 0268 / migration 089 revokes `pqcscan_app` table-level lease INSERT,
+UPDATE and DELETE; SELECT remains. The current `LeaseNextJob` INSERT is
+granted only its twelve named columns. Six lifecycle columns (`active`,
+`version`, `credential_authorization_count`, `expires_at`,
+`last_heartbeat_at`, `renewal_count`) retain UPDATE. The three
+`source_context_*` columns have no runtime INSERT/UPDATE grant. Existing
+lease creation and transitions use those grants; a tenant-scoped runtime
+session's direct capability INSERT/UPDATE fails SQLSTATE 42501 before
+either lease CHECK. This is not a report-1.7 issuer: a later reviewed
+dedicated write path must preserve the restricted runtime role.
+
 Report JSON and HTML are rendered to private temporary files, synced, and atomically renamed with mode `0600`; output directories use `0700`. Existing reports require `--overwrite`. Atomicity is per artifact, so callers should still treat a complete command exit as the publication boundary.
 
 Before opening any candidate file, the scanner resolves both the repository root and candidate through the filesystem and computes the candidate's relative location under the canonical root. A path equal to `..` or beginning with `../` is rejected as a structured failure. Directory symlinks are not followed by `WalkDir`; file symlinks are permitted only when their resolved targets remain inside the authorized root.

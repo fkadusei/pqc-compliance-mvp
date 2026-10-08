@@ -297,6 +297,21 @@ reviewed restriction or database-enforced immutable binding before the
 all-NULL constraint can be removed; the new shape CHECK alone does not stop
 a direct exact-tuple replacement.
 
+ADR 0268 closes the runtime-role table-wide lease write path before
+activation. Column-scoped INSERT/UPDATE exclude the three capability
+fields and direct DELETE is revoked; direct runtime writes fail privilege
+checks independently of 087's all-NULL constraint. Forced RLS still
+controls tenant rows but is not mistaken for column authority. A future
+issuer must use a distinct tightly scoped database boundary rather than
+regrant table-wide writes, and must prove its job/profile/runner binding,
+replay, rollback and privilege denials. Historical binary compatibility
+with the narrowed grants remains an operational qualification gate.
+Migration 002 still grants broad runtime writes to `scan_jobs`; if the
+1.3 selector is enabled without a database-side job-creation boundary,
+direct job inserts could bypass the authenticated operator and selected
+policy even though lease capability columns are protected. C4B2B2B must
+close that path before queueing 1.3.
+
 ADR 0259 confines the same application source to test-only data. A clean
 exact-commit local checkout is compared to its Git tree before publication;
 only 544 allowlisted regular text files and the original license are

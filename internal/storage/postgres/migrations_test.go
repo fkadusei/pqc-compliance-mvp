@@ -1,6 +1,7 @@
 package postgres
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -54,6 +55,36 @@ func TestReport17LeaseShapeMigrationKeepsIssuanceDormant(t *testing.T) {
 	} {
 		if strings.Contains(body, forbidden) {
 			t.Errorf("staged lease migration activates or writes capability through %q", forbidden)
+		}
+	}
+}
+
+func TestLeaseRuntimeGrantMigrationExcludesCapabilityColumns(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body string
+	for _, migration := range migrations {
+		if migration.version == "089_lease_runtime_column_grants.sql" {
+			body = migration.body
+		}
+	}
+	if !strings.Contains(body, "REVOKE INSERT, UPDATE, DELETE ON scan_leases FROM pqcscan_app") {
+		t.Fatal("lease grant migration must remove table-wide runtime writes")
+	}
+	grants := regexp.MustCompile(`(?s)GRANT (INSERT|UPDATE) \((.*?)\) ON scan_leases TO pqcscan_app;`).FindAllStringSubmatch(body, -1)
+	if len(grants) != 2 {
+		t.Fatalf("lease grant migration must have exactly two column-scoped grants; got %d", len(grants))
+	}
+	for _, grant := range grants {
+		if strings.Contains(grant[2], "source_context_") {
+			t.Errorf("runtime %s grant includes report-1.7 capability columns", grant[1])
+		}
+	}
+	for _, column := range []string{"active", "version", "credential_authorization_count", "expires_at", "last_heartbeat_at", "renewal_count"} {
+		if !strings.Contains(grants[1][2], column) {
+			t.Errorf("runtime UPDATE grant is missing lifecycle column %q", column)
 		}
 	}
 }

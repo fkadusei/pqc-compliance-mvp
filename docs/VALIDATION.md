@@ -1,5 +1,56 @@
 # Validation Record
 
+## PQC-052B2G6C3-C4B2B2A runtime lease column grants — 2026-10-08
+
+Change class: PostgreSQL role/column authority migration 089 plus direct
+runtime-role denial tests (ADR 0268). Migration 089 revokes table-wide
+lease INSERT/UPDATE/DELETE from `pqcscan_app`, retaining SELECT, and
+regrants INSERT only on the twelve current lease-creation columns and
+UPDATE only on six current lifecycle columns. None of the three
+source-context capability columns is writable by that role. Migrations
+087/088 still forbid non-NULL durable capability storage; no job, worker,
+result, policy, cryptographic format, finding or posture path changes.
+
+Passed locally: `make postgres-migrate` against the Docker-local
+PostgreSQL 17 development database, a fresh focused control-plane
+lifecycle run, full `make postgres-test`, migration-catalog tests,
+storage-package race tests, `make test-governance`, `make test-local`,
+`make test-platform-builds` (Windows cross-compilation, not execution),
+`go vet ./...`, `go mod tidy -diff`, `make build` and `git diff --check`.
+The integration test checks effective table/column privileges, then proves
+direct runtime-role capability UPDATE and INSERT fail SQLSTATE 42501 even
+when the attempted value is NULL; direct lease DELETE also fails 42501.
+A tenant-scoped allowed lifecycle UPDATE succeeds inside a rolled-back
+transaction. The existing lifecycle exercises normal runtime lease INSERT,
+renewal, credential-use and completion after migration 089. The migration
+build emitted a sandbox-denied Go stat-cache warning but exited zero;
+migration/current-schema and integration checks passed.
+
+No live production database, cloud, Kubernetes, old-binary rolling upgrade,
+production lock-duration rehearsal, real Windows execution or report-1.7
+result was selected. This is built and Docker-local tested least-privilege
+groundwork, not production qualification or positive issuance. The current
+INSERT/UPDATE column lists may break historical binaries that name other
+lease fields; deployment preflight and rollback without broadening the
+capability grants remain mandatory. The broad runtime `scan_jobs` write
+grant is also an activation-only bypass risk and remains open. A future
+issuer needs distinct, independently reviewed capability-write authority
+and coordinated C4B2B2B and C5–C12 worker/receiver gates. A frozen
+non-author static decision
+**APPROVED** exact PR #240 head
+`6286e7030d8afe0efcc2d38e7c4b9db85c8ec42d` with no required
+corrections. Its restricted local SHA-256 is
+`4c587687d5d190da9771c74a11650bd517cca3bc291ab13c55efc4ca17a7d53c`;
+the file remains outside Git. The reviewer ran no tests or migrations and
+did not count CI as part of the verdict. It confirms all current-source
+lease write columns are granted, but old-binary rolling upgrades remain
+unqualified; the broad runtime `scan_jobs` write path is a mandatory
+C4B2B2B activation gate. Browser and native-parser CI passed on the
+reviewed code head; its required `test` job was still running when this
+disposition was recorded. Fresh current-head CI after this documentation
+follow-up must pass before merge. The catalog test is a textual tripwire;
+the database privilege and direct-SQL probes are the local runtime evidence.
+
 ## PQC-052B2G6C3-C4B2B1 staged exact lease tuple — 2026-10-08
 
 Change class: additive PostgreSQL CHECK migration 088, database integrity

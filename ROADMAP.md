@@ -1,11 +1,22 @@
 # Roadmap
 
-**Latest: PQC-052B2G6C3-C4B2B1 / ADR 0267.** Migration 088 stages the
+**Latest: PQC-052B2G6C3-C4B2B2A / ADR 0268.** Migration 089 removes
+`pqcscan_app` table-wide lease writes and grants only current creation and
+lifecycle columns. The three report-1.7 capability columns remain
+unwritable by the runtime role; direct SQL denial and ordinary lease flows
+pass Docker-local tests. The all-NULL lock remains, so no 1.3 issuer or
+hosted result is enabled. C4B2B2B needs a distinct capability-writing
+authority, closure of the broad runtime job-write path, compatible
+workers/receiver, activation/rollback and historical binary upgrade
+qualification; C5–C12 remain.
+[ADR 0268](docs/adr/0268-narrow-runtime-lease-write-grants.md).
+
+**Previous: PQC-052B2G6C3-C4B2B1 / ADR 0267.** Migration 088 stages the
 exact all-or-none report-1.7 lease-version tuple while migration 087's
 all-NULL lock remains. A Docker-local test confirms even the exact tuple
 cannot be durably written today and checks future shape only on a
 rolled-back temporary copy. No job 1.3 issuer, worker, hosted result or
-posture change is enabled. C4B2B2 needs a coordinated, separately reviewed
+posture change is enabled. C4B2B2B needs a coordinated, separately reviewed
 activation migration plus operator/profile/runner and worker/receiver
 readiness; C5–C12 remain. [ADR 0267](docs/adr/0267-stage-exact-report17-lease-tuple.md).
 
