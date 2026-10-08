@@ -1,5 +1,11 @@
 # Changelog
 
+- PQC-052B2G6C3 C5B / ADR 0271: record the independent, prior-exposed
+  restic source-context comparison as scoped review evidence. Preserve
+  six grouped versus eleven selected-site counting units, build-recipe
+  uncertainty, existing detection gaps and no production-action exemption.
+  No runtime, signed report or posture change.
+
 - PQC-052B2G6C3 C5A / ADR 0270: add a private, source-only restic context
   packet from the already-pinned 544-file catalog. It contains generic
   review questions, not answer keys, scanner findings or production-action

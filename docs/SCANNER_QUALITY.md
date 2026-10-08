@@ -113,6 +113,18 @@ OpenPGP as an in-cell source gap. TLS configuration, including
 `InsecureSkipVerify`, needs an explicit support-matrix decision. This is
 source-only evidence, not a restic security verdict or a Go-wide rate.
 
+The later C5B source-context addendum independently compared a frozen
+worksheet with six **grouped** pre-scan author anchors and the unchanged
+native/non-cgo observations. It agreed on those anchors and preserved
+36/36 true-positive locations and the known misses. The selected desired
+JSON has eleven individual rows; it is not the six-group unit or a complete
+site oracle. The reviewer newly documented debug/build-tag context absent
+from findings. `selfupdate` in release scripts is recipe evidence, not
+attestation of a shipped or customer binary; actual build selection and
+runtime use remain unknown. No test/debug label discounts classical RED
+or changes report-1.7 `UNVERIFIED` build/purpose. The decision is scoped
+to this pinned selection, not a Go-wide threshold or product qualification.
+
 Detection correctness is not posture-context correctness. Four production
 MD5 sites serve cloud-provider protocol/content hashes, while three real
 MD5 calls are test-only. The reviewer accepted conservative RED for the

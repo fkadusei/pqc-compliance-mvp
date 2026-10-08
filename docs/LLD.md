@@ -989,6 +989,15 @@ reads desired/observed answer keys to build the packet. The resulting
 worksheet is external reviewer data, not input to `sourcecontext`,
 `policy`, signed reports or hosted acceptance.
 
+ADR 0271 records the C5B adjudication without changing those packages.
+The reviewer compared six grouped pre-scan author anchors with the frozen
+worksheet and mode-specific observations; the repository's eleven selected
+JSON rows are a different counting unit, not a silently interchangeable
+oracle. The current `sourcecontext.BuildCandidate` still emits only
+`GO_TEST_SOURCE` IDs with fixed `UNVERIFIED` build/purpose. Future C6
+must define site-unit accounting and bind the entire context into signed
+evidence; no purpose or action field is introduced here.
+
 Report 1.7 has no producer, issuing job/lease capability or hosted result acceptance;
 `execution.ValidateResult` explicitly denies it even if standalone report
 validation succeeds. A later guarded rollout must bind it into hybrid

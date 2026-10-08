@@ -1,5 +1,40 @@
 # Validation Record
 
+## PQC-052B2G6C3-C5B scoped restic context adjudication — 2026-10-08
+
+Change class: documentation-only admission of a frozen independent
+source-context comparison for one pinned public restic selection (ADR
+0271). The source-only worksheet SHA-256 is
+`73be3faf7ad2789b38e64339f4e699341635c95194d7b3f0bfc6721e57bfb510`;
+the separate C5B decision SHA-256 is
+`e4d52de18ae844981f02747ac61b90a483c32d526a59bb98bc560a2f9c14643e`.
+The six grouped pre-scan author anchors and native/non-cgo reports were
+re-hashed locally to the frozen decision's digests. The repository's
+selected desired JSON has eleven individual site rows, a different unit
+from the six groups; no independent row-by-row approval of that JSON or
+complete 41-site oracle is inferred. A read-only Git comparison confirms
+`internal/sourcecontext/`, `internal/report/` and `internal/model/`
+unchanged from the C1–C3 confirmation head through merged #242.
+
+The reviewer reported hash checks, source/build-tag inspection and
+counting reconciliation, but no target build, execution or re-scan. Their
+earlier restic Stage 1/2 exposure is disclosed; this is an addendum, not a
+new blind holdout. The accepted comparison preserves 36/36 true-positive
+reported locations and known scrypt, Poly1305, SHA-256 and OpenPGP source
+misses. TLS configuration is not counted as an in-cell miss pending its
+support-matrix decision. Build scripts selecting `selfupdate` or omitting
+`debug` are recipe evidence only, not an attestation of any shipped or
+deployed binary. Test/debug labels carry no production-action exemption.
+
+`make test-governance` and `git diff --check` passed for this docs-only
+change. No runtime, scanner, schema, signature, policy, database, browser
+or live-provider gate was selected because no executable behavior changed;
+the current PR's required remote CI remains a separate merge gate.
+Report-1.7 build/purpose stays `UNVERIFIED`, all findings and action
+counts remain unchanged, and C6–C12 plus guarded job/lease activation
+remain open. This is not a Go-wide rate, whole-application verdict or
+production qualification.
+
 ## PQC-052B2G6C3-C5A source-only restic context packet — 2026-10-08
 
 Change class: test-only public-source review packet generator and explicit

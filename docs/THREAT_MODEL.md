@@ -266,6 +266,15 @@ would authenticate an assertion rather than prove deployment. Human
 adjudication and C6–C12 gates remain mandatory before hosted use or
 production action changes.
 
+ADR 0271 accepts a scoped prior-exposed C5B restic comparison but does not
+convert source role into deployment or remediation authority. A release
+script's `selfupdate` tag and omitted `debug` tag describe a recipe, not
+the provenance of a customer's binary. Debug-only source findings remain
+true observations; test-file labels cannot erase classical RED or create
+a production-action exemption. Wrong unit-of-count comparisons and TLS
+configuration scope remain explicitly unresolved. Signing C6 context
+would authenticate a runner assertion, not prove these build facts.
+
 ADR 0264 keeps a newly parseable report-1.7 job contract from becoming an
 issuance bypass. A caller-supplied job schema or runner capability cannot
 select report 1.7: direct PostgreSQL create rejects 1.3 before writing, the

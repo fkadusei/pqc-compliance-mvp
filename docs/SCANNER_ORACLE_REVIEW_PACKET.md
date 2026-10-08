@@ -1,4 +1,4 @@
-# Scanner oracle review packet (unapproved)
+# Scanner oracle review packets
 
 ## C5 source-only restic context handoff
 
@@ -24,6 +24,16 @@ author anchors, native/non-cgo observations and report-1.7 candidate;
 do not edit the original oracle to match output. No C5 approval, action
 discount, general Go accuracy rate or production qualification follows
 from generating this packet.
+
+The source-only C5 worksheet and separate Stage 2 comparison were frozen
+by the same non-author reviewer on 2026-10-08 and remain outside Git.
+Their prior restic Stage 2 exposure is disclosed, so this remains an
+addendum, not a new blind holdout. The scoped C5B decision approved the
+comparison without changing the original worksheet or any runtime
+contract: six grouped pre-scan author anchors agree with the worksheet,
+while the selected JSON desired file's eleven site rows are a distinct
+unit. Build scripts describe a recipe, not a verified shipped or deployed
+binary; report-1.7 build/purpose stays `UNVERIFIED`. See [ADR 0271](adr/0271-restic-c5b-context-adjudication.md).
 
 ## B2G6C1 MarkupSafe version holdout handoff
 

@@ -1,5 +1,14 @@
 # Architecture and delivery traceability
 
+PQC-052B2G6C3 C5B / ADR 0271 → frozen, prior-exposed restic worksheet and
+separate hash-pinned Stage 2 decision → six grouped pre-scan anchors,
+36 native/non-cgo true-positive observations, known source/context gaps,
+recipe-versus-binary unknowns and distinct counting units recorded for
+the pinned 544-file selection only. No runtime consumer reads the review
+file; `sourcecontext.BuildCandidate` retains `UNVERIFIED` build/purpose
+and no action field. C6 hybrid binding, C4B2B2B2 issuance and C7–C12
+remain open; no policy or posture authority changes.
+
 PQC-052B2G6C3 C5A / ADR 0270 → pinned restic catalog and marker-safe
 source verification → test-only source-only packet generator and explicit
 private Make target → ignored `0600` inventory with 544 file identities,
