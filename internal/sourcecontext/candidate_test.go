@@ -2,6 +2,7 @@ package sourcecontext
 
 import (
 	"fmt"
+	"reflect"
 	"testing"
 	"time"
 
@@ -60,9 +61,13 @@ func TestCandidateRejectsWrongReportAndDuplicateIdentity(t *testing.T) {
 		func(r *model.Report) { r.SchemaVersion = "1.5.0" },
 		func(r *model.Report) { r.Asset.Type = "tls-endpoint" },
 		func(r *model.Report) { r.GeneratedAt = time.Time{} },
+		func(r *model.Report) {
+			r.GeneratedAt = time.Date(2026, 10, 7, 8, 0, 0, 0, time.FixedZone("EDT", -4*60*60))
+		},
 		func(r *model.Report) { r.ToolVersion = "" },
 		func(r *model.Report) { r.Findings[1].ID = r.Findings[0].ID },
 		func(r *model.Report) { r.Findings[1].ID = "unsafe-id" },
+		func(r *model.Report) { r.Findings[1].ID = "ABCDEF0000000002" },
 		func(r *model.Report) { r.Findings = make([]model.Finding, model.FindingSourceContextMaxFindings+1) },
 	} {
 		r := candidateReport()
@@ -70,6 +75,21 @@ func TestCandidateRejectsWrongReportAndDuplicateIdentity(t *testing.T) {
 		if _, err := BuildCandidate(r); err == nil {
 			t.Fatal("invalid or ambiguous report produced a source context")
 		}
+	}
+}
+
+func TestCandidateEmptyEntriesUseCanonicalArray(t *testing.T) {
+	r := candidateReport()
+	r.Findings = []model.Finding{r.Findings[1]}
+	context, err := BuildCandidate(r)
+	if err != nil || context.Entries == nil || len(context.Entries) != 0 ||
+		context.FindingCount != 1 || context.GoTestSourceCount != 0 ||
+		context.UnresolvedCount != 1 || context.Withheld != 0 {
+		t.Fatal("non-test findings did not produce the canonical empty entry array")
+	}
+	r.SourceContext = &context
+	if err := ValidateCandidate(r); err != nil {
+		t.Fatalf("canonical empty context failed validation: %v", err)
 	}
 }
 
@@ -89,5 +109,54 @@ func TestCandidateCapWithholdsRatherThanPromotes(t *testing.T) {
 	r.SourceContext = &context
 	if ValidateCandidate(r) != nil {
 		t.Fatal("bounded candidate failed validation")
+	}
+}
+
+func TestCandidateIncludesSuppressedFindingsWithoutChangingContext(t *testing.T) {
+	r := candidateReport()
+	active, err := BuildCandidate(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.Findings[0].Suppressed = true // eligible Go test-file finding
+	r.Findings[1].Suppressed = true // unresolved production-looking finding
+	suppressed, err := BuildCandidate(r)
+	if err != nil || !reflect.DeepEqual(active, suppressed) ||
+		suppressed.FindingCount != 4 || suppressed.GoTestSourceCount != 1 ||
+		suppressed.UnresolvedCount != 3 || suppressed.Entries[0].FindingID != r.Findings[0].ID {
+		t.Fatal("suppression erased or reclassified report source evidence")
+	}
+	r.SourceContext = &suppressed
+	if err := ValidateCandidate(r); err != nil {
+		t.Fatalf("suppressed source evidence failed canonical validation: %v", err)
+	}
+}
+
+func TestCandidateMaximumFindingsAndWithheldConservation(t *testing.T) {
+	r := candidateReport()
+	r.Findings = make([]model.Finding, model.FindingSourceContextMaxFindings)
+	for i := range r.Findings {
+		path := "pkg/main.go"
+		if i < 1000 {
+			path = "pkg/main_test.go"
+		}
+		r.Findings[i] = model.Finding{ID: fmt.Sprintf("%016x", len(r.Findings)-i),
+			Scanner: "repository", EvidenceKind: "code", Detector: "go-ast-v6",
+			Location: model.Location{File: path, Line: 1}}
+	}
+	context, err := BuildCandidate(r)
+	if err != nil || context.FindingCount != 10000 || context.GoTestSourceCount != 512 ||
+		context.UnresolvedCount != 9488 || context.Withheld != 488 || len(context.Entries) != 512 ||
+		context.Entries[0].FindingID != "0000000000002329" ||
+		context.Entries[511].FindingID != "0000000000002528" {
+		t.Fatal("10,000-finding boundary lost deterministic first-512 or withheld counts")
+	}
+	r.SourceContext = &context
+	if err := ValidateCandidate(r); err != nil {
+		t.Fatalf("maximum-size candidate failed validation: %v", err)
+	}
+	r.Findings = append(r.Findings, model.Finding{ID: "ffffffffffffffff"})
+	if _, err := BuildCandidate(r); err == nil {
+		t.Fatal("10,001 findings were accepted")
 	}
 }

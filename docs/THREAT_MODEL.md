@@ -249,6 +249,12 @@ authorized runner might still forge a plausible `*_test.go` path: signing
 would authenticate that assertion, not prove deployment. Independent build
 and purpose adjudication plus downgrade, replay, tenant and disclosure tests
 are mandatory before hosted issuance or action-count changes.
+The receive-first follow-up deliberately counts suppressed findings in
+source-context inventory, including eligible test-file entries; existing
+policy summary/action suppression remains separate. This prevents a
+suppression from erasing source evidence or becoming a new source-role
+exemption. A non-author review approves this bounded contract only with
+additional rollout conditions; it does not authorize signed issuance.
 
 ADR 0259 confines the same application source to test-only data. A clean
 exact-commit local checkout is compared to its Git tree before publication;

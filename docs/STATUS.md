@@ -45,6 +45,12 @@ target is locally exercised. Manual merged-main CI run `37677458047` on
 `402a5db96473a6fb51d80a78b8dd2f8faaa6a77d` passed all fifteen fuzz
 targets and the complete workflow. This is bounded CI validation, not
 independent contract approval or production qualification.
+The non-author frozen review against `402a5db…` returned **APPROVE WITH
+CONDITIONS**. C1–C3 locally clarify and test suppressed-finding source
+context, nested duplicate-key rejection, and canonical count/order/depth bounds
+hold; a frozen non-author addendum confirms C1–C3 on PR #234 commit
+`8f580f7…`. C4–C12 remain prerequisites to signed issuance or hosted
+acceptance; no build/purpose verification or action-count discount follows.
 
 **Current fuzz reliability checkpoint:** ADR 0262 keeps fuzzing weekly and
 manually dispatchable, but raises the GitHub job limit from ten to twenty
@@ -314,7 +320,7 @@ The cryptographic context gap is also explicit: findings, policy decisions, owne
 
 ## Next three development slices
 
-1. `PQC-052B2G6C3`: obtain non-author review of report-1.7 source/build/purpose semantics, then add explicit producer, job/lease/profile and hybrid-signed acceptance compatibility. Keep all findings and action counts unchanged until a separately approved deterministic policy exists.
+1. `PQC-052B2G6C3`: the non-author receive-first review conditionally approved the contract and its addendum confirms C1–C3. Before signed issuance, resolve remaining C4–C12: explicit producer, job/lease/profile and hybrid-signed acceptance compatibility, suppression authority and independently reviewed build/purpose answer keys. Keep all findings and action counts unchanged until a separately approved deterministic policy exists.
 2. `PQC-052B2G6C2`: independently correct the frozen restic workflow addendum's physical-line citations; preserve its file-level verdict and earlier review artifacts. Expand version/build-varied applications and approved representative evidence before any per-cell threshold.
 3. Repair reviewed scrypt, Poly1305, SHA-256 and OpenPGP source gaps in bounded slices; decide TLS configuration scope, then resume `PQC-052C9H` or another evidence-ranked repair. No Go-wide threshold follows; wider .NET/JavaScript/OpenSSL work remains queued.
 

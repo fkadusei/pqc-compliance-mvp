@@ -513,6 +513,11 @@ report's own findings. Existing repository/TLS CLI and workers still emit
 1.5, npm jobs emit 1.6, and every current result envelope rejects 1.7.
 Neither source-only test labels nor a future runner signature prove deployed
 build selection; action counts and RED/YELLOW/GREEN/GRAY remain unchanged.
+All findings, including governed-suppressed ones, remain in the canonical
+source inventory; suppression changes active policy counts but cannot erase
+source evidence or create a test-file exemption. Independent review
+conditionally approved the receive-first boundary; its C4–C12 rollout gates
+remain unsatisfied.
 The later rollout must add exact job/lease/profile/result compatibility and
 hybrid-signature binding before any hosted result can carry this context.
 

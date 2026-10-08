@@ -1,5 +1,60 @@
 # Validation Record
 
+## PQC-052B2G6C3 independent-review C1–C3 implementation — 2026-10-07
+
+Change class: receive-first report-contract clarification and adversarial
+tests, not a new schema, producer, hosted ingress, policy authority, database
+migration, deployment profile or cryptographic operation. A non-author
+reviewer froze **APPROVE WITH CONDITIONS** against exact source commit
+`402a5db96473a6fb51d80a78b8dd2f8faaa6a77d`; the local restricted
+decision has SHA-256
+`a67f66e9f05d51695e3fbbf690d16ae9547a430ecb3d6f0ac864ce030b1370df`
+and remains outside Git. Its C1–C3 require deliberate suppressed-finding
+counting, nested duplicate-key tests, and canonical/boundary clarification.
+
+Built tests now assert that suppressed findings remain in source-context
+inventory and eligible entries while active summary/posture continue to use
+the existing suppression rules. Duplicate keys inside `entries` and the
+nested finding location are rejected. A 10,000-finding candidate with 1,000
+eligible test-file IDs emits the first 512, withholds 488 and leaves 9,488
+unresolved; 10,001 findings fail. Non-UTC timestamps and uppercase IDs fail,
+and zero eligible entries retain the canonical empty array. The strict parser
+accepts depth 64 and rejects depth 65. The reviewer's frozen Q7 phrase combined “512 eligible”
+with “withheld=488”; these cannot both hold under the approved conservation
+formula, so the test uses 1,000 eligible and the reviewer record is untouched.
+The ADR now states the canonical lower-hex ID, ordering, UTC and count rules.
+The reviewer separately confirmed C1–C3 on exact PR #234 commit
+`8f580f7ad42531ad0ae52940aa9c9d7302adaaef` in a frozen local addendum
+with SHA-256
+`f29061407d024508c47d4f538003f1f811303bfd58a7578679bc009245cad777`.
+The addendum resolves the frozen Q7 arithmetic slip, requests no PR correction
+and leaves C4–C12 open. It is a static line-level review, not independently
+executed tests or remote-CI approval; the original decision is unchanged.
+
+Passed: affected sourcecontext/report/execution/engine/policy race tests;
+non-cgo sourcecontext/report/execution tests; `make test-scanner-quality` in
+native and non-cgo modes; affected-package and full `go vet`; `make build`;
+`make test-local`; `make test-platform-builds` (Windows AMD64/ARM64 compilation,
+not Windows execution); `go mod tidy -diff`; `make test-governance`; and
+`git diff --check`. A focused five-second report-1.7 fuzz run completed
+1,211 executions without an invariant failure. The full local run's `npm ci`
+still reports three high development-tree advisories; its production-only
+audit found zero vulnerabilities. Dependency triage remains separate.
+
+PostgreSQL, live-provider, Kubernetes and cloud gates were not selected:
+this slice enables no such producer, persistence, deployment or authority.
+Browser rendering is unchanged. Initial PR #233/#234 checks failed before
+runner startup because GitHub Actions account billing blocked them; those
+attempts are not passes. After the account change, PR #233 run `37680379934`
+attempt 2 passed its required `test`, browser and native-Python jobs, and
+#233 was squash-merged as `c352a86448e9af63f99b06d865e544e8dc64162b`.
+GitHub auto-closed stacked PR #234 when its deleted parent branch vanished.
+Both follow-up commits rebased onto that merged main with exact patch
+equality (`git range-diff`); replacement PR #235 targets `main` and requires
+fresh current-head CI. This local closure does not satisfy the reviewer's
+C4–C12 signed-rollout gates, independently verify build/purpose, change
+findings or posture, or qualify production use.
+
 ## Report-1.7 fifteen-target main-branch fuzz campaign — 2026-10-07
 
 Manually dispatched [CI run 37677458047](https://github.com/fkadusei/pqc-compliance-mvp/actions/runs/37677458047)
