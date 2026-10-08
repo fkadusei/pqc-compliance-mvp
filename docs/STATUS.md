@@ -84,7 +84,10 @@ C4B1 review without adding a capability field or changing authenticated
 tenant/actor authority. Only job 1.1/1.2 can still be created; job 1.3,
 workers and hosted report 1.7 remain closed. C4B2B positive issuance must
 be reviewed with a new migration and ready worker/receiver paths; a parser
-change alone cannot activate it.
+change alone cannot activate it. A frozen non-author static decision approved
+the exact PR #238 C4B2A head `e537572…` with no required corrections; CI and
+this documentation-only follow-up remain separate gates. The review did not
+approve C4B2B or C5–C12.
 
 **Current fuzz reliability checkpoint:** ADR 0262 keeps fuzzing weekly and
 manually dispatchable, but raises the GitHub job limit from ten to twenty

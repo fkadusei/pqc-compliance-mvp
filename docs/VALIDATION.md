@@ -28,8 +28,17 @@ high-severity development-tree advisories; the production-only npm audit
 in `make test-local` reported zero. No cloud, hosted, Kubernetes, Windows
 execution or production qualification was selected.
 
-The C4B1 non-author review requested this parser gate, but this C4B2A
-diff has not itself received independent review. C4B2B positive issuance
+The C4B1 non-author review requested this parser gate. A separate frozen
+non-author static decision **APPROVED** the exact C4B2A code/documentation
+head `e5375725d6b4f47507accfc46144cc894820e483` on PR #238, with no
+required corrections. Its restricted local record has SHA-256
+`889f9d38e4d4538a7b0072094af94b22f74c1121f13aa82a8802c49dec8c7b60`
+and remains outside Git. The reviewer did not execute tests and did not
+count CI as part of the verdict. It noted optional route-level token/depth
+boundary tests, other unrelated administrator routes using plain JSON
+decoding, and fail-closed behavior if an operator sets a smaller outer body
+limit. Required PR `test` CI passed on that reviewed head; this documentation
+follow-up requires fresh current-head CI before merge. C4B2B positive issuance
 needs a separately reviewed constraint-replacement migration and matched
 operator/profile/runner authority with ready worker/result paths. C5–C12
 still block signed report-1.7 producer/hosted admission and any source-role
