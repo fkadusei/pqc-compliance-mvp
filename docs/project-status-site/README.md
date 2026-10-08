@@ -18,7 +18,7 @@ in the terminal until you press `Ctrl+C`.
 Starting it again reuses an existing atlas server; an unrelated process on
 the port is refused. Use `--port 8769` to select another local port.
 
-The site is a **2026-10-07 snapshot** based on `main` commit `3faf01b`. It is
+The site is a **2026-10-07 snapshot** refreshed against `main` commit `402a5db`. It is
 not a live status service. Core sections and local source-document links work
 without internet. GitHub links need a connection and repository access.
 For a portable snapshot archive with selected primary documentation, run

@@ -22,7 +22,10 @@ retains 36 findings, 18
 test-file IDs, seven classical-RED calls and PQC GRAY. No worker producer,
 job/lease/profile compatibility, hybrid-signed acceptance, database/UI
 projection or production action decision is enabled; independent review
-and staged rollout remain open.
+and staged rollout remain open. Manual merged-main run `37677458047` passed
+all fifteen fuzz targets and the complete CI workflow on exact commit
+`402a5db96473a6fb51d80a78b8dd2f8faaa6a77d`; this is bounded parser
+validation, not contract approval or production qualification.
 
 ADR 0262 → scheduled/manual-only `CI/fuzz` twenty-minute cap, local
 `make fuzz` and CI `FuzzLocalSourceRolesJSON`, bounded duplicate-aware

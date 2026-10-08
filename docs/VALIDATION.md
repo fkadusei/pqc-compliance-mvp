@@ -1,5 +1,34 @@
 # Validation Record
 
+## Report-1.7 fifteen-target main-branch fuzz campaign — 2026-10-07
+
+Manually dispatched [CI run 37677458047](https://github.com/fkadusei/pqc-compliance-mvp/actions/runs/37677458047)
+on merged `main` commit `402a5db96473a6fb51d80a78b8dd2f8faaa6a77d`
+completed **SUCCESS**. The fuzz job itself completed **SUCCESS** in 12 minutes
+20 seconds under its 20-minute cap: each of the fifteen target steps succeeded,
+including `FuzzReport17SourceContextJSON` and the final Active Directory
+identifier target. The same workflow's broad `test`, browser and macOS/Linux/
+Windows native-Python parser jobs all succeeded. No PR-skipped fuzz check was
+counted as this evidence.
+
+Focused uncached sourcecontext/report/execution package tests passed locally
+with the project-scoped Go cache. A first attempt using Go's default cache was
+sandbox-denied before test execution and is not counted as a pass. The frozen
+non-author contract review and guarded producer/job/lease/profile/hybrid-signing
+rollout remain open. These bounded fuzz and CI results do not prove scanner
+accuracy, selected build/purpose, production-action eligibility or production
+qualification. No live database, provider, Kubernetes or cloud gate was run
+for this documentation/evidence checkpoint.
+
+The dated Project Atlas and public status records were refreshed to cite this
+exact run. The four site unit/loopback/archive tests, `make test-governance`,
+`node --check docs/project-status-site/app.js`, launcher `zsh -n`, live
+loopback HTML retrieval and `git diff --check` passed. A first site-test run
+was sandbox-denied on loopback bind before exercising its HTTP assertions;
+the permission-approved rerun passed all four tests. Runtime, browser,
+PostgreSQL and provider suites were not rerun locally for this docs/content
+refresh; the manual GitHub workflow above supplies the recorded CI evidence.
+
 ## Project Atlas status website — 2026-10-07
 
 Change class: documentation and standalone local reading website. It does
@@ -7,8 +36,8 @@ not alter scanner, posture, signed evidence, API, database, hosted identity,
 cloud resource or deployment authority. The source baseline is merged
 `main` commit `3faf01b`; PR #231 required checks passed, and its post-merge
 main CI run `37665021654` completed successfully with fuzz intentionally
-skipped. The new fifteen-target weekly/manual fuzz campaign remains a
-separate pending gate.
+skipped. The later manual fifteen-target campaign passed separately as
+recorded above; the original site snapshot did not claim that result.
 
 Passed: `python3 -m unittest scripts.test_project_status_site -v` checks
 unique anchors, local source links, self-hosted assets, loopback health,
@@ -61,8 +90,9 @@ previous C2 immediate-next TODO. The assertion was updated to C3 and the
 full run passed; the failed first run is not counted as a pass. `npm ci`
 still reports three high development-tree advisories, while the configured
 production-only npm audit passes; dependency triage remains separate.
-The new fifteenth scheduled/manual GitHub fuzz target still requires a fresh
-complete CI run; the earlier fourteen-target manual pass does not qualify it.
+The new fifteenth scheduled/manual GitHub fuzz target subsequently passed in
+the separate complete merged-main manual run `37677458047` documented above;
+the earlier fourteen-target pass did not qualify it.
 PostgreSQL, live provider, Kubernetes and cloud tests were not selected
 because no such producer, persistence, deployment or authority was enabled.
 Independent source/build/purpose review, exact hybrid signing, governed
