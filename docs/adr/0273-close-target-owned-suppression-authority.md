@@ -1,7 +1,7 @@
 # ADR 0273: Deny target-owned suppression authority by default
 
 Date: 2026-10-08
-Status: proposed C7 safety correction; independent review required
+Status: accepted C7 code boundary with rollout conditions; operational deployment unqualified
 
 ## Context
 
@@ -65,5 +65,50 @@ continue to validate. The report-1.7 digest probe rejects a suppression
 claim. Historical parser tests remain, but are not admission evidence.
 
 This is a safety correction for new local and hosted results, not a
-production-qualified exception service. Independent C7 review, old-binary
-upgrade qualification, C8–C12 and guarded C4B2B2B2 activation remain open.
+production-qualified exception service. Old-binary upgrade qualification,
+C8–C12 and guarded C4B2B2B2 activation remain open.
+
+## Independent review and rollout disposition
+
+A non-author reviewer froze **APPROVE WITH CONDITIONS** for exact PR #245
+code head `1904f5970d8f8df22bdddc76708a69b93032790b` on 2026-10-08.
+The restricted decision stays outside Git; its SHA-256 is
+`012070dc055a88f38a708bf28b99b2fa32df5a300c14bdeef8673aeb69900ae2`.
+The reviewer statically traced every default CLI, selected local-policy,
+scanner-quality, worker, hosted-result and report-1.7 candidate route and
+confirmed the code closes target-owned suppression authority. They ran no
+tests; local test records and GitHub CI are separate evidence. The approval
+does not qualify a deployment or authorize an exception service.
+
+The following conditions apply before an operational rollout:
+
+1. **Workers first, or coordinated drain; receivers second.** Drain all old
+   leases and pending signed outbox results before changing receiver
+   validation. Release a new worker with a **distinct** version from old
+   workers. The current source reports `app.Version = 0.100.0` for both the
+   pre-change and candidate binaries, so the existing
+   `PQC_API_RUNNER_VERSIONS` list cannot distinguish them yet. After the
+   distinct version is released and the old work is drained, pin that list
+   to the new version and prove old-version lease denial before enabling the
+   new receiver. This list is checked at lease selection and result
+   acceptance; it is **not** an mTLS authentication control. An already
+   leased old worker may still retry a result, which is why draining is
+   mandatory. Do not treat a version pin or a source commit alone as proof
+   of running binary identity.
+2. **Rollback is binary-only and ordered.** There is no schema or migration
+   to reverse. Stop new leasing and preserve accepted history. Prefer
+   recovery while retaining the C7 receiver and new-worker-only authority;
+   reverting to the old receiver weakens the suppression boundary and
+   requires explicit security approval and isolation of old workers. Never
+   silently restore an engine that reads target-owned suppressions.
+3. **The injection seam is a standing review gate.** Any future non-test
+   caller of `engine.New` that supplies `suppression.Load`, or any new
+   equivalent target-file loader, reopens the authority hole. A future
+   exception source must be authenticated, immutable, tenant/job/lease-bound
+   and independently reviewed before the default or hosted paths use it.
+
+The [suppression-authority rollout plan](../SUPPRESSION_AUTHORITY_ROLLOUT.md)
+states the preflight, stop conditions and rollback rehearsal. It is a plan,
+not executed production qualification. Rejected suppressed submissions
+should be investigated as possible version skew or forged authority, not
+automatically relabelled as ordinary worker failures.

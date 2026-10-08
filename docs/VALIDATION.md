@@ -37,11 +37,36 @@ counted as a pass.
 
 No PostgreSQL migration, cloud signer, real provider, Kubernetes rollout or
 browser behavior was changed; corresponding live gates were not run.
-Independent review of this exact C7 authority correction, old-worker
-rolling-upgrade/rollback qualification and a future authenticated exception
-contract remain open. Historic accepted results stay historical; a receiver
-upgraded before an old worker may fail closed on suppressed submissions.
+At the initial code commit, independent review and CI were separate gates.
+Old-worker rolling-upgrade/rollback qualification and a future authenticated
+exception contract remain open. Historic accepted results stay historical; a
+receiver upgraded before an old worker may fail closed on suppressed
+submissions.
 C4B2B2B2/C8–C12 and production qualification remain separate gates.
+
+A non-author reviewer froze **APPROVE WITH CONDITIONS** for exact PR #245
+code head `1904f5970d8f8df22bdddc76708a69b93032790b`; the restricted
+decision's SHA-256 is
+`012070dc055a88f38a708bf28b99b2fa32df5a300c14bdeef8673aeb69900ae2`.
+The reviewer performed static code/hash/caller inspection, **not** test or
+scanner execution. Their conditions are operational, not code corrections:
+worker-first or drained rollout before receiver enforcement; ordered,
+explicitly approved binary rollback without silently restoring target-file
+authority; and independent review of any future non-test suppression loader.
+The reviewer suggested pinning `PQC_API_RUNNER_VERSIONS` so old workers fail
+at authentication. Read-only code verification narrows that statement:
+`app.Version` is still `0.100.0` for old and candidate worker sources, so
+the pin cannot distinguish them today; the list is checked at **lease
+selection and result acceptance**, not mTLS authentication. A distinct
+released worker version, old-lease/outbox drain, exact artifact proof and a
+rollout/rollback rehearsal are required before operational enforcement.
+The [rollout plan](SUPPRESSION_AUTHORITY_ROLLOUT.md) is unexecuted.
+
+On the reviewed head, three native parser jobs and the browser job passed;
+the required `test` job was still running when the decision was received.
+The PR fuzz job was skipped, not passed. This documentation-only follow-up
+requires fresh current-head required CI before merge. No live deployment
+or production qualification is claimed.
 
 ## PQC-052B2G6C3-C6 non-issuing signature-binding proof — 2026-10-08
 

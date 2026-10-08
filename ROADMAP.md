@@ -4,9 +4,12 @@
 formerly changed active RED to GRAY by supplying unauthenticated exception
 text. New default CLI, selected local-policy and worker scans ignore that
 file; hosted result admission denies ungoverned suppression claims.
-Historical reports are unchanged. Independent C7 review and old-worker
-upgrade qualification remain before any operational rollout. C8
-compatibility and the coordinated C4B2B2B2/C9–C12 gates remain separate.
+Historical reports are unchanged. A non-author static review approved the
+code with mandatory worker-first/drain and ordered rollback conditions.
+The current worker version is not distinct from the old one, so a runner
+version pin cannot yet separate them; operational rollout remains blocked
+pending a new release and exact-profile rehearsal. C8 compatibility is the
+next development slice; C4B2B2B2/C9–C12 remain separate.
 [ADR 0273](docs/adr/0273-close-target-owned-suppression-authority.md).
 
 **Previous: PQC-052B2G6C3-C6 / ADR 0272.** A non-issuing contract proof binds

@@ -4,7 +4,9 @@
   authority in new default CLI, local policy and hosted worker scans. New
   hosted results reject suppression claims; historical report parsing stays
   intact. A source-role label cannot hide RED. This is a safety change to
-  new reports, not a completed authenticated exception service.
+  new reports, not a completed authenticated exception service. Non-author
+  static review approved the code with mandatory distinct-version worker
+  drain and ordered rollback conditions; operational rollout is unqualified.
 
 - PQC-052B2G6C3 C6 / ADR 0272: add a non-issuing report-1.7 binding probe
   and synthetic hybrid-signature contract tests. The full source context is

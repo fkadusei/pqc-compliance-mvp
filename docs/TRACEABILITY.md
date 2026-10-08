@@ -7,9 +7,13 @@ file cannot hide RSA RED, affect scan availability or leak a malformed
 canary → new hosted envelope validation denies suppression lists, finding
 flags and orphan IDs; the dormant report-1.7 policy-digest probe denies
 the same claims. Historical standalone reports and parser unit tests remain
-readable. Independent review, rolling-upgrade qualification and a separate
-authenticated exception workflow remain open; source-role labels have no
-posture/action authority.
+readable. A hash-pinned non-author static decision approved the exact code
+head; distinct-version worker-first/drain, ordered rollback and future
+loader review are mandatory before rollout. The current `0.100.0` worker
+version cannot distinguish old/new binaries; the API version list gates
+lease/result compatibility, not mTLS authentication. Rolling-upgrade
+qualification and a separate authenticated exception workflow remain open;
+source-role labels have no posture/action authority.
 `CURRENT_ARCHITECTURE_V141.html` and the maintained production-architecture
 aside show the new target-content → observation → default no-suppression →
 hosted denial boundary, with historical V140 preserved.
