@@ -1,11 +1,20 @@
 # Roadmap
 
-**Latest: PQC-052B2G6C3-C4B2B2A / ADR 0268.** Migration 089 removes
+**Latest: PQC-052B2G6C3-C4B2B2B1 / ADR 0269.** Migration 090 denies
+stored job 1.3 rows and mismatched/missing JSON schema markers, while
+runtime job writes are restricted to current creation and lifecycle
+columns. Docker-local direct-SQL and existing job/dispatch flows pass.
+No report-1.7 job can be queued, executed or accepted. Next is C5
+independent source/build/purpose evidence, then C6 hybrid binding and
+worker/receiver compatibility before any coordinated C4B2B2B2 activation.
+[ADR 0269](docs/adr/0269-dormant-scan-job-write-guard.md).
+
+**Previous: PQC-052B2G6C3-C4B2B2A / ADR 0268.** Migration 089 removes
 `pqcscan_app` table-wide lease writes and grants only current creation and
 lifecycle columns. The three report-1.7 capability columns remain
 unwritable by the runtime role; direct SQL denial and ordinary lease flows
 pass Docker-local tests. The all-NULL lock remains, so no 1.3 issuer or
-hosted result is enabled. C4B2B2B needs a distinct capability-writing
+hosted result is enabled. C4B2B2B2 needs a distinct capability-writing
 authority, closure of the broad runtime job-write path, compatible
 workers/receiver, activation/rollback and historical binary upgrade
 qualification; C5–C12 remain.

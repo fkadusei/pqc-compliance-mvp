@@ -312,6 +312,17 @@ direct job inserts could bypass the authenticated operator and selected
 policy even though lease capability columns are protected. C4B2B2B must
 close that path before queueing 1.3.
 
+ADR 0269 closes the immediate direct job-1.3 row bypass with a database
+CHECK that applies even to privileged writes, and prevents the runtime
+role from changing a stored job body, schema, asset, actor or tenant after
+creation. SQL NULL cannot make a missing JSON schema marker pass. This is
+not a complete database authorization layer: the runtime role can still
+directly create legacy-version jobs within its tenant without the
+application's selected-policy checks. The later 1.3 activation must use a
+distinct guarded creation boundary before relaxing the CHECK, and must
+prove wrong-actor/profile/asset/target, replay, concurrency and rollback
+denials. Current worker/result incompatibility keeps queueing disabled.
+
 ADR 0259 confines the same application source to test-only data. A clean
 exact-commit local checkout is compared to its Git tree before publication;
 only 544 allowlisted regular text files and the original license are

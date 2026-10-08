@@ -1,5 +1,14 @@
 # Architecture and delivery traceability
 
+PQC-052B2G6C3 C4B2B2B1 / ADR 0269 → migration 090 constrains stored job
+schemas to 1.0–1.2 with an exact nonempty JSON schema marker, revokes
+runtime table-wide job writes and regrants only current creation/lifecycle
+columns → direct runtime/admin 1.3 INSERT and privileged 1.3 UPDATE fail
+the CHECK; runtime immutable body/schema mutation and direct DELETE fail
+privilege checks. Existing authenticated and dispatched jobs complete in
+Docker-local tests. No 1.3 issuer, worker, hosted 1.7 or posture/action
+authority is enabled; C4B2B2B2 and C5–C12 remain open.
+
 PQC-052B2G6C3 C4B2B2A / ADR 0268 → migration 089 revokes runtime
 table-wide lease INSERT/UPDATE/DELETE and regrants only current
 lease-creation and lifecycle columns → effective-privilege and direct

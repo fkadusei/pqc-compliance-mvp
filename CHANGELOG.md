@@ -1,5 +1,10 @@
 # Changelog
 
+- PQC-052B2G6C3 C4B2B2B1 / ADR 0269: deny stored job schema 1.3 and
+  inconsistent JSON schema markers at the database boundary. Narrow
+  runtime job writes to current creation/lifecycle columns; preserve
+  existing job and dispatch flows. Report 1.7 issuance stays disabled.
+
 - PQC-052B2G6C3 C4B2B2A / ADR 0268: remove runtime table-wide lease
   INSERT/UPDATE/DELETE and regrant only currently used columns. Direct
   runtime capability writes and lease deletion are denied; ordinary lease

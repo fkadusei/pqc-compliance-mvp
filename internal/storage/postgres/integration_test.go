@@ -385,6 +385,7 @@ func TestPostgresControlPlaneLifecycle(t *testing.T) {
 	if err := store.CreateJob(ctx, job); err != nil {
 		t.Fatal(err)
 	}
+	assertDormantRuntimeJobWriteGuard(t, ctx, adminDB, appDB, organizationID, job.JobID)
 	compatibility := execution.CompatibilityPolicy{
 		ResultSchemaVersions: []string{execution.ResultSchemaVersion},
 		ReportSchemaVersions: []string{"1.4.0"},

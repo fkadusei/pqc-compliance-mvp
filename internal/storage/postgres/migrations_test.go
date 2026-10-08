@@ -89,6 +89,57 @@ func TestLeaseRuntimeGrantMigrationExcludesCapabilityColumns(t *testing.T) {
 	}
 }
 
+func TestDormantReport17JobGuardMigrationKeepsRuntimeWritesNarrow(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body string
+	for _, migration := range migrations {
+		if migration.version == "090_dormant_report17_job_write_guard.sql" {
+			body = migration.body
+		}
+	}
+	for _, fragment := range []string{
+		"scan_jobs_report17_dormant CHECK",
+		"job_schema_version IN ('1.0.0', '1.1.0', '1.2.0')",
+		"COALESCE(job_json->>'schema_version', '') = job_schema_version",
+		"VALIDATE CONSTRAINT scan_jobs_report17_dormant",
+		"REVOKE INSERT, UPDATE, DELETE ON scan_jobs FROM pqcscan_app",
+	} {
+		if !strings.Contains(body, fragment) {
+			t.Errorf("dormant job write migration is missing %q", fragment)
+		}
+	}
+	grants := regexp.MustCompile(`(?s)GRANT (INSERT|UPDATE) \((.*?)\) ON scan_jobs TO pqcscan_app;`).FindAllStringSubmatch(body, -1)
+	if len(grants) != 2 {
+		t.Fatalf("job write migration must have exactly two column-scoped grants; got %d", len(grants))
+	}
+	insertColumns := map[string]bool{}
+	for _, column := range strings.Split(grants[0][2], ",") {
+		insertColumns[strings.TrimSpace(column)] = true
+	}
+	updateColumns := map[string]bool{}
+	for _, column := range strings.Split(grants[1][2], ",") {
+		updateColumns[strings.TrimSpace(column)] = true
+	}
+	for _, column := range []string{"organization_id", "id", "asset_id", "state", "execution_mode", "requested_at", "deadline", "requested_by", "job_schema_version", "job_json"} {
+		if !insertColumns[column] {
+			t.Errorf("runtime job INSERT grant is missing %q", column)
+		}
+	}
+	for _, column := range []string{"state", "version", "updated_at", "cancel_requested_at", "cancel_requested_by", "terminal_reason_code", "terminal_at", "failure_count"} {
+		if !updateColumns[column] {
+			t.Errorf("runtime job UPDATE grant is missing %q", column)
+		}
+	}
+	for _, forbidden := range []string{"job_json", "job_schema_version", "asset_id", "organization_id", "requested_by"} {
+		if updateColumns[forbidden] {
+			t.Errorf("runtime job UPDATE grant rewrites immutable field %q", forbidden)
+		}
+	}
+}
+
 func TestProviderReferenceKindMigrationFailsClosed(t *testing.T) {
 	migrations, err := loadMigrations()
 	if err != nil {

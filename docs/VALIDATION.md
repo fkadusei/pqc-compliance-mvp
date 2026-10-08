@@ -1,5 +1,56 @@
 # Validation Record
 
+## PQC-052B2G6C3-C4B2B2B1 dormant job-write guard — 2026-10-08
+
+Change class: PostgreSQL job-row CHECK and runtime role-column authority
+migration 090, with direct-SQL denial tests (ADR 0269). The database now
+accepts only stored job schemas 1.0–1.2 with a matching nonempty JSON
+`schema_version` marker; direct 1.3 rows remain impossible. Runtime job
+INSERT and UPDATE are limited to the columns used by current creation and
+lifecycle SQL, and direct DELETE is revoked. Migrations 087–089 continue
+to lock report-1.7 lease issuance; no API, worker, result, policy, finding
+or posture path changes.
+
+Passed locally: `make postgres-migrate` against the Docker-local
+PostgreSQL 17 development database, a fresh focused control-plane
+lifecycle run, full `make postgres-test`, migration-catalog tests,
+storage-package race tests, `make test-governance`, `make test-local`,
+`make test-platform-builds` (Windows cross-compilation, not execution),
+`go vet ./...`, `go mod tidy -diff`, `make build` and `git diff --check`.
+Direct runtime and privileged job-1.3 INSERT, privileged job-1.3 UPDATE
+and missing-schema-marker INSERT fail SQLSTATE 23514. Runtime attempts
+to rewrite immutable job JSON/schema or directly DELETE a job fail 42501;
+ordinary job creation, automatic dispatch and lifecycle updates still
+pass. The negative probes run in rolled-back transactions. The initial
+catalog test failed because its substring check misread
+`cancel_requested_by` as immutable `requested_by`; the assertion was
+corrected to compare exact column names and its rerun passed. The failed
+test is not counted as a pass. The migration build emitted the familiar
+sandbox-denied Go stat-cache warning but exited zero; migration and
+integration tests passed.
+
+No live production database, cloud, Kubernetes, historical-binary rolling
+upgrade, production migration-lock rehearsal, Windows execution or signed
+report-1.7 result was selected. This is built and Docker-local tested
+non-issuing groundwork, not production qualification. Direct runtime
+old-schema job INSERT remains possible through its allowed columns and
+does not inherit the application's operator/profile validation. A future
+guarded 1.3 issuer, C5 independent source/build/purpose answer keys, C6
+hybrid binding, compatible worker/receiver and C7–C12 denial/rollback
+evidence remain mandatory before relaxing migration 090 or queueing 1.3.
+A frozen non-author static decision **APPROVED** exact PR #241 head
+`9afbd06c683f965aebc2230b9bc117ba4ed39e0b` with no required
+corrections. Its restricted local SHA-256 is
+`7a89cd7ee1d65fa7e3acec4a7da8b69e160029d14441555654e20381612e534c`;
+the file remains outside Git. The reviewer ran no tests or migrations and
+did not count CI as part of the verdict. Browser and native-parser CI
+passed on the reviewed code head; its required `test` job was still
+running when this disposition was recorded. This documentation-only
+follow-up needs fresh current-head CI before merge. The reviewer confirms
+that direct runtime old-schema INSERT remains an existing governance
+risk, capped for 1.3 by migration 090, and that historical-binary and
+production migration-lock rehearsal remain open.
+
 ## PQC-052B2G6C3-C4B2B2A runtime lease column grants — 2026-10-08
 
 Change class: PostgreSQL role/column authority migration 089 plus direct
