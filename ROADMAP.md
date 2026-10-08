@@ -1,12 +1,21 @@
 # Roadmap
 
-**Latest: PQC-052B2G6C3-C5A / ADR 0270.** A source-only, private restic
+**Latest: PQC-052B2G6C3-C5B / ADR 0271.** A frozen prior-exposed restic
+worksheet and separate non-author comparison agree on six grouped
+pre-scan anchors and the existing 36 true-positive observations, while
+preserving known source/context gaps and different counting units.
+Build scripts provide recipe evidence, not proof of a deployed binary;
+report-1.7 build/purpose stays UNVERIFIED with no action authority. Next
+is C6 exact hybrid signature and evidence-digest binding, then guarded
+activation only after worker/receiver compatibility and C7–C12 review.
+[ADR 0271](docs/adr/0271-restic-c5b-context-adjudication.md).
+
+**Previous: PQC-052B2G6C3-C5A / ADR 0270.** A source-only, private restic
 packet binds all 544 admitted public files and asks generic
 role/build/purpose questions without showing author answers or scanner
-observations. Prior reviewer exposure must be disclosed. The C5B decision
-is pending; report-1.7 build/purpose remains UNVERIFIED and no signed
-producer or hosted acceptance is enabled. Next is frozen worksheet and
-separate comparison, then C6 hybrid evidence binding.
+observations. Prior reviewer exposure was disclosed; report-1.7
+build/purpose remains UNVERIFIED and no signed producer or hosted
+acceptance is enabled. The separate C5B decision is above.
 [ADR 0270](docs/adr/0270-source-only-c5-review-packet.md).
 
 **Previous: PQC-052B2G6C3-C4B2B2B1 / ADR 0269.** Migration 090 denies

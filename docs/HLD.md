@@ -527,6 +527,13 @@ inventory → independent worksheet with disclosed prior exposure → later
 separate comparison. It neither verifies a deployed build nor changes
 report-1.7 `UNVERIFIED` build/purpose or production action counts.
 
+ADR 0271 admits the independent restic C5B comparison as bounded review
+evidence: source-only worksheet → grouped author anchors and scanner
+checkpoint comparison → recorded agreements, known site/context gaps and
+deployment unknowns. It does not feed new authority into policy or
+reporting. Source build recipes are not proof of a published or deployed
+binary; C6 signed binding and later activation remain separate gates.
+
 ADR 0264 adds a dormant job/lease capability shape: strict repository job
 1.3 names report 1.7/context 1.0/policy-result 1.1, and a matching optional
 lease field can carry that exact capability. This is a parseable contract,
