@@ -9,7 +9,9 @@ build/purpose authority → `make test-report17-parity` runs app, quality,
 sourcecontext, report and execution positive/negative packages in native
 and non-cgo builds, including current hosted-1.7 denial. Required PR CI
 now runs this gate. No parser/product schema, issuer, signer, policy or
-production-action path changes; independent review and fresh CI remain.
+production-action path changes; a restricted, hash-pinned non-author static
+decision approves exact PR #248 head `342e881…` without required corrections.
+The reviewer ran no tests; fresh current-head CI remains separate.
 Historical V143 remains current because no runtime architecture changed.
 
 PQC-052B2G6C3 C9 / ADR 0275 → `jsonbound.Validate` before legacy/hybrid

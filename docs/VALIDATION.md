@@ -39,8 +39,22 @@ UI, provider or hosted authority changed. A new fuzz campaign was not run:
 parsers are unchanged, and C11 separately owns resource/fuzz upkeep.
 The skipped PR fuzz job, if skipped again, is not a pass. This is bounded
 local parity, not whole-Go accuracy, native Windows runtime parity,
-report-1.7 issuance or production qualification. Independent review and
-fresh required PR CI remain open.
+report-1.7 issuance or production qualification. A non-author reviewer
+froze APPROVE for exact PR #248 code head
+`342e8810d1cc6bff43600afe8ecdb5c92433045d`, with no required corrections.
+The restricted decision's SHA-256 is
+`583eda3e94ac5d7b683567c8a81df48548b5d6fe86741d14b26f3bdb609c7b88`;
+the file remains outside Git. The reviewer performed static code/diff and
+arithmetic inspection, **not** tests, builds or scanner runs. Five notes
+are informational. The test-only sorted-ID digest convention is now stated
+explicitly in ADR 0276 for independent reproduction. The reviewer decision
+correctly inspects `c8ae926..342e881`; live PR #248 base is `c8ae926`
+despite an older ancestor being called “base” elsewhere in the frozen
+record. At review time, browser and three native Python parser jobs passed,
+the required `test` job was still running, and PR fuzz was skipped, **not**
+passed. This documentation-only follow-up requires fresh required CI on its
+new head before merge. C11/C12, guarded activation, real Windows execution
+and production qualification remain open.
 
 ## PQC-052B2G6C3-C9 signed-result adversarial admission — 2026-10-08
 

@@ -4,10 +4,12 @@
 exercises the pinned public CLI, scanner-quality, receive-first context,
 report and signed-result tests in native and non-cgo modes. The same 18
 canonical restic test-source IDs and four safe coverage identities are pinned;
-negative and disclosure tests run in both modes. This is locally observed
-parity, pending independent review and fresh PR CI, not a Go-wide accuracy
-or production claim. Report 1.7 stays non-issuing; C11 fuzz/resource upkeep
-is next after C10 review. [ADR 0276](docs/adr/0276-pin-report17-source-context-parser-parity.md).
+negative and disclosure tests run in both modes. A frozen non-author static
+decision approved exact PR #248 head `342e881…` without required
+corrections; fresh required PR CI remains separate. This is locally observed
+parity, not a Go-wide accuracy or production claim. Report 1.7 stays
+non-issuing; C11 fuzz/resource upkeep is next after #248 merges.
+[ADR 0276](docs/adr/0276-pin-report17-source-context-parser-parity.md).
 
 **Previous: PQC-052B2G6C3-C9 / ADR 0275.** Current signed-result parsers now
 reject ambiguous duplicate keys and over-budget JSON before independent

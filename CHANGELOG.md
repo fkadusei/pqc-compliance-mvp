@@ -4,7 +4,9 @@
   restic CLI source-role/coverage companion, receive-first context candidate,
   report validation and current signed-result denials. Add an explicit
   two-build local/CI gate and exact 18-ID/four-path observed checkpoint.
-  No detector, schema, hosted issuance, posture or production-action change.
+  A frozen non-author static decision approved exact PR #248 code head;
+  required CI remains a separate gate. No detector, schema, hosted issuance,
+  posture or production-action change.
 
 - PQC-052B2G6C3 C9 / ADR 0275: reject duplicate or over-budget signed
   result JSON before legacy, hybrid or envelope schema/typed decoding.
