@@ -552,6 +552,14 @@ policy-bound. Removing a version denies new acceptance but preserves an
 exact immutable receipt retry; later 1.7 activation needs a separate
 reviewed versioned transition and never follows from a list edit alone.
 
+ADR 0275 hardens the shared signed-result ingress before every independent
+schema/typed interpretation: legacy and hybrid submissions and direct
+envelopes pass one duplicate-aware, byte/depth/token-bounded JSON gate.
+Current signed acceptance still binds exact tenant, asset, immutable commit,
+runner, lease, policy, both hybrid keys and idempotent receipt. Docker-local
+tests exercise changed content and rollback without creating another
+accepted row. This is current-path hardening; report 1.7 remains denied.
+
 ADR 0264 adds a dormant job/lease capability shape: strict repository job
 1.3 names report 1.7/context 1.0/policy-result 1.1, and a matching optional
 lease field can carry that exact capability. This is a parseable contract,

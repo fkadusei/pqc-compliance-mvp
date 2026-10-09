@@ -1731,6 +1731,34 @@ func TestHybridResultRouteRejectsAuthorityMismatchAndReturnsSignerReceipt(t *tes
 	}
 }
 
+func TestHybridResultRouteRejectsAmbiguousJSONBeforeStore(t *testing.T) {
+	api := newTestAPI(t)
+	submission := testHybridSubmission(t, "org-001", "runner-001", api.now)
+	body, err := json.Marshal(submission)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, changed := range map[string][]byte{
+		"duplicate lease":         bytes.Replace(body, []byte(`"lease_id":"lease-001",`), []byte(`"lease_id":"lease-001","lease_id":"lease-001",`), 1),
+		"nested duplicate tenant": bytes.Replace(body, []byte(`"organization_id":"org-001",`), []byte(`"organization_id":"org-001","organization_id":"org-001",`), 1),
+		"unknown canary":          bytes.Replace(body, []byte(`"lease_id":`), []byte(`"unexpected":"PRIVATE KEY CANARY","lease_id":`), 1),
+	} {
+		t.Run(name, func(t *testing.T) {
+			if bytes.Equal(body, changed) {
+				t.Fatal("adversarial mutation missed the signed fixture")
+			}
+			request := httptest.NewRequest(http.MethodPost, "/v1/runner/results/hybrid", bytes.NewReader(changed))
+			request.Header.Set("Content-Type", "application/json")
+			request.Header.Set("Authorization", "Bearer "+api.runnerToken)
+			response := httptest.NewRecorder()
+			api.server.ServeHTTP(response, request)
+			if response.Code != http.StatusBadRequest || api.store.acceptedHybridOrg != "" || strings.Contains(response.Body.String(), "PRIVATE KEY CANARY") {
+				t.Fatalf("ambiguous or secret-bearing result reached store or response: status=%d org=%q body=%s", response.Code, api.store.acceptedHybridOrg, response.Body.String())
+			}
+		})
+	}
+}
+
 func TestJSONBoundary(t *testing.T) {
 	api := newTestAPI(t)
 	request := httptest.NewRequest(http.MethodPost, "/v1/runner/leases", strings.NewReader(`{}`))

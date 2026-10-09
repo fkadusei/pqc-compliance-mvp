@@ -28,6 +28,17 @@ var resultSchemaBytes []byte
 
 var commitPattern = regexp.MustCompile(`^(?:[0-9a-fA-F]{40}|[0-9a-fA-F]{64})$`)
 
+// Signed submissions and envelopes share the API/outbox 16-MiB transport
+// ceiling. Reject ambiguous JSON before independent schema and typed decoders
+// can interpret different claim sets. Report 1.7 remains disabled at hosted
+// ingress; its standalone parser has its own tighter depth/token profile.
+func validateSignedResultJSON(data []byte) error {
+	if jsonbound.Validate(data, 16<<20, 80, 1_000_000) != nil {
+		return errors.New("signed result JSON is ambiguous or unbounded")
+	}
+	return nil
+}
+
 func ParseJob(data []byte) (ScanJob, error) {
 	if err := jsonbound.Validate(data, 64<<10, 16, 20000); err != nil {
 		return ScanJob{}, errors.New("validate scan job: ambiguous or unbounded JSON")
@@ -46,6 +57,9 @@ func ParseJob(data []byte) (ScanJob, error) {
 }
 
 func ParseResult(data []byte) (ScanResultEnvelope, error) {
+	if err := validateSignedResultJSON(data); err != nil {
+		return ScanResultEnvelope{}, err
+	}
 	if err := validateJSONAgainstSchema(resultSchemaBytes, data); err != nil {
 		return ScanResultEnvelope{}, fmt.Errorf("validate scan result envelope: %w", err)
 	}

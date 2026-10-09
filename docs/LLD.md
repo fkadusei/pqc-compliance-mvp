@@ -1026,6 +1026,18 @@ lease and signatures; an already accepted exact receipt can return
 `DUPLICATE` after a list rollback, while a new submission cannot pass the
 removed version. Runner-version syntax does not attest binary identity.
 
+ADR 0275 adds `validateSignedResultJSON` before `validateJSONAgainstSchema`
+and `decodeStrict` in `ParseResultSubmission`,
+`ParseHybridResultSubmission` and `ParseResult`. It uses the shared
+`jsonbound.Validate` parser with 16-MiB transport ceiling, depth 80 and
+1,000,000 tokens; errors are fixed and never reflect input bytes.
+Duplicate keys (including escaped equivalent spellings), trailing values,
+invalid UTF-8 and over-budget inputs cannot be independently interpreted
+by schema, typed and signature layers. The existing signed claims format
+and policy digest do not change. Adversarial current-path tests and the
+Docker-local policy-bound lifecycle pin wrong tenant/asset/commit,
+receipt/idempotency and rollback behavior; report 1.7 remains closed.
+
 Report 1.7 has no producer, issuing job/lease capability or hosted result acceptance;
 `execution.ValidateResult` explicitly denies it even if standalone report
 validation succeeds. A later guarded rollout must bind it into hybrid

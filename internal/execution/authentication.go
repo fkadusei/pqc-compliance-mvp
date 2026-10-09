@@ -142,6 +142,9 @@ func SignResultSubmission(privateKey ed25519.PrivateKey, leaseID string, leaseAt
 }
 
 func ParseResultSubmission(data []byte) (ResultSubmission, error) {
+	if err := validateSignedResultJSON(data); err != nil {
+		return ResultSubmission{}, err
+	}
 	if err := validateJSONAgainstSchema(submissionSchemaBytes, data); err != nil {
 		return ResultSubmission{}, fmt.Errorf("validate result submission: %w", err)
 	}

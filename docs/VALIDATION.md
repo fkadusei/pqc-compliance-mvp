@@ -1,5 +1,55 @@
 # Validation Record
 
+## PQC-052B2G6C3-C9 signed-result adversarial admission — 2026-10-08
+
+Change class: security-sensitive legacy/hybrid signed-result JSON ingress
+and current acceptance regression (ADR 0275). The first adversarial test
+confirmed that duplicate `organization_id` keys were accepted by hybrid,
+legacy and direct envelope parsers; that failing run is **not** a pass.
+The shared pre-schema `jsonbound.Validate` guard now rejects duplicate
+top-level, nested and escaped-equivalent keys, invalid UTF-8, multiple
+values and over-budget bodies under 16 MiB/depth 80/1,000,000 tokens.
+Errors are fixed and do not reflect a private-material canary. The HTTP
+hybrid route returns minimized `400` and does not call the store for
+ambiguous/canary-bearing submissions. No signed claims format changes.
+
+Passed locally after the correction: focused signed parser/acceptance/API
+tests, including wrong tenant/asset/commit, runner/lease attempt,
+stale/revoked key, changed idempotency, post-sign mutation, unapproved
+suppression, exact receipt retry, rollback and dormant job-1.3 denial;
+fresh race-enabled `internal/execution`, `internal/controlplane`,
+`internal/worker`, `internal/report` and `internal/jsonbound` packages;
+`make test-signing-custody`; `make test-local` (all Go packages, frontend
+checks/builds and production dependency audit); `make test-platform-builds`
+(Windows cross-builds, **not** Windows execution); `env GOCACHE=.cache/go-build
+go vet ./...`; `make test-governance`; and `git diff --check`. A new
+signed-result fuzz target passed its seeds and one bounded local 5-second
+campaign of 11,480 executions with no failure. It is **not** yet a
+scheduled/manual CI target; adding it to that campaign requires C11 budget
+review.
+
+The Docker-local PostgreSQL 17 service was healthy. The first focused
+integration attempt could not connect to loopback because of sandbox
+network denial; after scoped permission, fresh
+`TestHostedPolicyDecisionSignedAndAccepted` and the complete
+`make postgres-test` target passed. The extended hosted lifecycle rejects
+asset/commit/idempotency substitution and re-signed same-key replay after
+terminal acceptance, retains exactly one accepted row, and distinguishes
+an exact npm duplicate from a newly signed result after 1.6 compatibility
+rollback. The initial blocked attempt is not counted as a pass. The
+integration profile uses disposable organization data, static evaluation
+identity and memory signing keys, not production custody or HA.
+
+`npm ci` again reported three high-severity development-dependency
+advisories; the production-only audit found zero. No Go module files
+changed, so `go mod tidy -diff` was not selected after generated
+`node_modules` had previously made an unscoped attempt invalid.
+No report schema, job/lease issuer, worker producer, result-signature
+profile, policy, posture, suppression or production-action authority changed.
+Report 1.7 remains non-issuing. Independent review of this exact C9 change,
+future activated-path/concurrency qualification, C7 rollout, C8 activation,
+C4B2B2B2 and C10–C12 remain open.
+
 ## PQC-052B2G6C3-C8 compatibility preflight — 2026-10-08
 
 Change class: security-sensitive API configuration and signed-result
