@@ -30,6 +30,11 @@ ADR 0278 adds the non-issuing action-review package to this native/non-cgo
 gate. Its strict standalone JSON parser has separate local fuzz evidence;
 adding it to the scheduled/manual campaign requires another reviewed budget
 decision, not an uncounted target or skipped-step claim.
+ADR 0279's non-issuing evidence preflight lives in the same package and
+therefore runs in both builds. Fake resolvers test only binding and failure
+semantics; they do not qualify authentication, policy authority or a
+production-action decision. C12B2 will require its own integration,
+replay, tenant-isolation, concurrency and rollback gates.
 
 Scheduled/manual fuzz campaigns have a wall-clock limit that must include
 their summed target durations plus setup and compilation. Check each job's

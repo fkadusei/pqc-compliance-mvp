@@ -1,6 +1,19 @@
 # Roadmap
 
-**Latest: PQC-052B2G6C3-C12A / ADR 0278.** A separate, non-issuing
+**Latest: PQC-052B2G6C3-C12B1 / ADR 0279.** An uncalled, non-issuing
+evidence-shape preflight checks that future selected-build, per-finding
+purpose and organization-policy snapshots consistently bind one tenant,
+asset, repository commit and complete RED proposal. It refuses stale,
+substituted, incomplete or withheld evidence, but it does not authenticate
+the sources or issue an action decision. C12B2 must bring concrete
+authenticated sources, immutable receipt, distinct operator approval and
+independent review. A continuing non-author static decision approved
+exact PR #252 code head `bda24dc…` with no required code correction;
+required CI passed there, while the review-record follow-up needs fresh
+CI. Hosted report 1.7 and job 1.3 remain disabled.
+[ADR 0279](docs/adr/0279-non-issuing-action-evidence-preflight.md).
+
+**Previous: PQC-052B2G6C3-C12A / ADR 0278.** A separate, non-issuing
 action-review contract binds the complete standalone report 1.7 and lists
 only IDs of validated RED findings as `REVIEW_REQUIRED`. The pinned restic
 sample retains seven classical-RED review candidates, including three in
@@ -9,7 +22,7 @@ an exemption. There is no product caller, signed issuance, hosted admission,
 posture change or production-action authority. Local tests/fuzz pass, and a
 continuing non-author static review approved exact PR #251 head `2995775…`
 with a separately frozen correction addendum; required CI passed on the
-reviewed head. Fresh CI on the review-record follow-up remains. C12B needs separately
+final head and #251 merged. C12B needs separately
 governed build/purpose/policy evidence before an operative decision.
 [ADR 0278](docs/adr/0278-non-issuing-action-review-proposal.md).
 

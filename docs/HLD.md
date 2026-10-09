@@ -553,6 +553,15 @@ report 1.7 remains rejected by hosted ingress. C12B must separately prove
 authenticated build/purpose and operator policy authority before any real
 production-action decision, without changing cryptographic posture.
 
+ADR 0279 stages only C12B1's non-issuing shape preflight after that branch:
+future authenticated tenant/asset/commit/report scope plus three separate
+selected-build, per-finding-purpose and organization-policy resolvers → exact
+cross-binding and all-RED coverage checks → generic success/error for review.
+No concrete resolver, action disposition or product caller exists. Resolver
+output is not itself authentication; C12B2 must supply independently
+verified sources, immutable receipts, distinct operator approval and
+replay/rollback controls before an operative action decision.
+
 ADR 0274 adds a closed receiver-compatibility preflight before the API
 listens: only implemented result/report versions and exact numeric runner
 version labels are permitted. Report 1.7 in an operator environment list

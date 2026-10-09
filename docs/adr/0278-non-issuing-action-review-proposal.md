@@ -1,7 +1,7 @@
 # ADR 0278: Separate non-issuing action review from cryptographic posture
 
 Date: 2026-10-09
-Status: C12A receive-first review contract approved by non-author static review; required PR CI remains separate
+Status: C12A receive-first review contract approved by non-author static review; final PR CI passed and #251 merged
 
 ## Context
 
@@ -82,5 +82,5 @@ The addendum still misstates two physical citations: at the pinned head,
 diff has 21 changed files (not 22). These references are **not** adopted as
 exact evidence; the fixed `NONE` constructor/schema/rederivation and 21-file
 review scope were independently rechecked against the pinned code. Fresh
-required PR CI and mergeability remain separate delivery gates. C12B and
+required PR CI passed on the final head and #251 merged without override. C12B and
 hosted report-1.7 activation remain open.

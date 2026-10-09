@@ -1076,6 +1076,22 @@ reviewed activation. The C10 two-build gate runs this package against the
 unchanged pinned restic selection; seven classical-RED findings remain seven
 review candidates without action discount or report/worker issuance.
 
+ADR 0279 adds `CheckNonIssuingEvidenceShape` in the same uncalled package.
+It first rederives the complete C12A proposal, denies empty or withheld RED
+sets, and binds a caller-supplied repository scope to report asset and digest.
+Separate build, purpose and policy interfaces receive only bounded scope
+and canonical RED IDs. Resolved snapshots must match tenant/asset/commit,
+report digest and exact governed policy profile ID/version/digest, contain
+supported algorithm-labelled digests and safe opaque
+references, be current within at most 24 hours, cover each RED ID in order,
+and separate the purpose reviewer from policy selector. A single cooperative
+five-second context bounds resolution. Missing/typed-nil, stale, substituted,
+unknown-purpose or source-failure inputs return one fixed error. The
+function emits no authorization object, serializes nothing and changes no
+report, policy, receipt or database state. The interfaces have only fake test
+implementations; their future authentication and receipt semantics remain
+C12B2, not an implication of this consistency check.
+
 Report 1.7 has no producer, issuing job/lease capability or hosted result acceptance;
 `execution.ValidateResult` explicitly denies it even if standalone report
 validation succeeds. A later guarded rollout must bind it into hybrid
