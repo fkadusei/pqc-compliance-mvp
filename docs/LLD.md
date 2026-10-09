@@ -1038,6 +1038,19 @@ and policy digest do not change. Adversarial current-path tests and the
 Docker-local policy-bound lifecycle pin wrong tenant/asset/commit,
 receipt/idempotency and rollback behavior; report 1.7 remains closed.
 
+ADR 0276 adds a two-build C10 regression gate for the existing local
+CLI/source-context boundary. `make test-report17-parity` runs `internal/app`,
+`internal/scanquality`, `internal/sourcecontext`, `internal/report` and
+`internal/execution` with native parsing and `CGO_ENABLED=0` in required
+PR CI. The byte-pinned restic selection retains 36 observed findings and
+18 exact test-source IDs with one sorted-ID digest (bytewise sort, one LF
+after each lowercase 16-hex ID including the last, SHA-256 hex); the CLI
+test pins the four safe skipped/ignored paths, verifies each candidate 1.7
+entry against the local ID set, and checks that context JSON has no paths
+or build/purpose claim. Package negative tests run in both modes. This is
+an observed parity
+checkpoint, not a direct-crypto accuracy oracle or operational 1.7 issuer.
+
 Report 1.7 has no producer, issuing job/lease capability or hosted result acceptance;
 `execution.ValidateResult` explicitly denies it even if standalone report
 validation succeeds. A later guarded rollout must bind it into hybrid

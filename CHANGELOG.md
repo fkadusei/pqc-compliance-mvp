@@ -1,5 +1,13 @@
 # Changelog
 
+- PQC-052B2G6C3 C10 / ADR 0276: pin native/non-cgo parity for the public
+  restic CLI source-role/coverage companion, receive-first context candidate,
+  report validation and current signed-result denials. Add an explicit
+  two-build local/CI gate and exact 18-ID/four-path observed checkpoint.
+  A frozen non-author static decision approved exact PR #248 code head;
+  required CI remains a separate gate. No detector, schema, hosted issuance,
+  posture or production-action change.
+
 - PQC-052B2G6C3 C9 / ADR 0275: reject duplicate or over-budget signed
   result JSON before legacy, hybrid or envelope schema/typed decoding.
   Adversarial current-path and Docker-local tests pin tenant, asset,
@@ -7,7 +15,7 @@
   non-issuing; future activated-path qualification remains open. A frozen
   non-author decision and correction addendum approve the exact code head,
   correcting receipt/check ordering and same-envelope re-sign reasoning;
-  required current-head CI remains a separate merge gate.
+  required CI passed and #247 merged; PR fuzz was skipped.
 
 - PQC-052B2G6C3 C8 / ADR 0274: fail API startup on unsupported,
   duplicate, empty, wildcard or over-budget compatibility lists, including

@@ -1,5 +1,19 @@
 # Architecture and delivery traceability
 
+PQC-052B2G6C3 C10 / ADR 0276 → pinned public restic scan through CLI and
+`internal/scanquality` → exact 18 sorted Go test-source IDs (SHA-256
+`852abf8d6c3681bbe863213f65e64f7061ff92b393bc55c32a0be3ba81deddd6`),
+four safe skipped/ignored paths, unchanged 36 findings and GRAY/RED posture
+→ receive-first 1.7 candidate entries equal those IDs with no paths or
+build/purpose authority → `make test-report17-parity` runs app, quality,
+sourcecontext, report and execution positive/negative packages in native
+and non-cgo builds, including current hosted-1.7 denial. Required PR CI
+now runs this gate. No parser/product schema, issuer, signer, policy or
+production-action path changes; a restricted, hash-pinned non-author static
+decision approves exact PR #248 head `342e881…` without required corrections.
+The reviewer ran no tests; fresh current-head CI remains separate.
+Historical V143 remains current because no runtime architecture changed.
+
 PQC-052B2G6C3 C9 / ADR 0275 → `jsonbound.Validate` before legacy/hybrid
 submission and envelope schema/typed decode, bounded to 16 MiB/depth 80/
 1,000,000 tokens → duplicate top/nested/escaped keys, invalid UTF-8,
@@ -13,7 +27,7 @@ exact PR #247 head `d452d60…` for this current path: lease/key and both
 signatures, then authoritative policy, precede the exact receipt retry;
 compatibility gates only new submissions after that branch; a same-envelope
 re-sign fails on changed serialized submission digest. The reviewer ran
-no tests; required current-head CI is separate. No report-1.7
+no tests; required CI passed and #247 merged. No report-1.7
 issuer/receiver or production-action authority is enabled, and activated
 path/concurrency tests remain.
 `CURRENT_ARCHITECTURE_V143.html` and the maintained production-architecture
