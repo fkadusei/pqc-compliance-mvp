@@ -1,7 +1,7 @@
 # ADR 0280: Recheck registered policy content before action review
 
 Date: 2026-10-09
-Status: proposed C12B2A non-issuing registry recheck; independent review and CI pending
+Status: C12B2A non-issuing registry recheck approved by non-author static review; fresh CI on review-record follow-up pending
 
 ## Context
 
@@ -78,3 +78,32 @@ purpose review, immutable receipt, replay/rollback, C4 guarded issuance,
 C6 signature conditions, C7 worker sequencing and C8 versioned report-1.7
 activation remain separate mandatory gates. No target file or local label
 can become policy or action authority.
+
+## Non-author review disposition
+
+A continuing non-author reviewer froze **APPROVE** with no required code
+corrections for PR #253 head
+`e9f2fcd8914972229f678537776b3f4210eafde4` against base
+`0422450f7bc52d603d0536e07e59808c951e67b7` (19-file diff). The
+restricted decision SHA-256 is
+`50e0ffd6b27bfdf327453691692aa653ade41ced706e7e2e42553afa2da4e799`;
+the file remains outside Git. The same continuing reviewer handled
+C1–C12B1 and did static source/diff inspection, not tests or PostgreSQL
+execution; no second human reviewer or reviewer-executed CI is claimed.
+Required PR CI passed on the reviewed head (run `37972299377`); PR fuzz
+was skipped, not passed. This documentation follow-up needs fresh final-head
+CI before merge.
+
+Seven conditions remain before any production-action adjustment:
+server-owned accepted-result/job/scope/selection/clock; authenticated
+distinct purpose reviewer and policy selector; closure of direct
+old-schema job INSERT authority; proof of the actual deployed artifact;
+immutable tenant-bound receipt with replay/revocation/expiry/concurrency/
+rollback closure; real independently authenticated purpose review; and
+governed selection of exact allowed digest profiles. The four reviewer
+notes are informational, not authority. The digest asymmetry is deliberate:
+the C12A report identity uses the fixed SHA3-384 content profile, whereas
+the immutable policy registry still verifies legacy SHA-256 or current
+SHA3-384 profile identities. This resolver does not choose an algorithm or
+fall back; future action activation must pin the selected policy profile.
+No hosted report 1.7, job 1.3, RED discount or remediation path is enabled.

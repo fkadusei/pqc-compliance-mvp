@@ -6,8 +6,11 @@ tenant/issuer/ID/version/digest, actual profile bytes and effective
 window. Cloud-free tests and a disposable PostgreSQL forced-RLS read pass.
 The selection actor is synthetic, not authenticated; no production-action
 decision, RED discount, report-1.7 acceptance or job-1.3 issuance is
-enabled. C12B2B must derive selection and scope from server-owned
-authority; deployed-build/purpose proof and immutable receipts remain.
+enabled. A continuing non-author static review approved exact PR #253
+code head `e9f2fcd…` with no required correction; required CI passed on
+that head and fresh review-record CI remains. C12B2B must derive selection
+and scope from server-owned authority; deployed-build/purpose proof and
+immutable receipts remain.
 [ADR 0280](docs/adr/0280-non-issuing-registered-action-policy-recheck.md).
 
 **Previous: PQC-052B2G6C3-C12B1 / ADR 0279.** An uncalled, non-issuing

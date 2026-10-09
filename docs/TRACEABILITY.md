@@ -8,7 +8,10 @@ governed selection source → dormant `RegistryPolicyResolver` in
 Cloud-free state/content/time/tenant mutations, a compile-time Store
 adapter check and the disposable PostgreSQL lifecycle's real registry
 read/cross-tenant/substituted-digest subtest provide bounded evidence.
-No product caller, authenticated selector, selected-build/purpose proof,
+The hash-pinned continuing non-author static decision approved exact PR
+#253 code head `e9f2fcd…`; the reviewer ran no tests. Required CI passed
+on that head; fresh review-record CI is separate. No product caller,
+authenticated selector, selected-build/purpose proof,
 receipt, posture or action authority exists; C12B2B and other activation
 gates remain.
 

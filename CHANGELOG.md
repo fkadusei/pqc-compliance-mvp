@@ -6,7 +6,9 @@
   and effective window. A disposable PostgreSQL test proves the real
   forced-RLS registry read and denies cross-tenant/digest substitution.
   Policy selection remains synthetic, and no build/purpose/receipt or
-  production-action authority is enabled.
+  production-action authority is enabled. A continuing non-author static
+  review approved exact PR #253 code head `e9f2fcd…`; required CI passed
+  on that head and fresh review-record CI remains a merge gate.
 
 - PQC-052B2G6C3 C12B1 / ADR 0279: stage an uncalled, non-issuing
   consistency preflight for future selected-build, per-finding-purpose and

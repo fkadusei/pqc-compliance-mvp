@@ -35,11 +35,20 @@ Go also emitted a sandbox module-stat-cache write warning during the
 build; the build and migrations completed. No module files changed and
 no `go mod tidy -diff` result is claimed. Browser, cloud, live artifact
 attestation and production-provider gates were omitted because the
-resolver has no product caller or deployment adapter. Required remote CI
-and non-author review remain separate. A registered profile is not an
-authenticated job selection, actual deployed build, purpose review,
-operator approval, or production qualification; C12B2B and the remaining
-activation gates stay open.
+resolver has no product caller or deployment adapter. Required PR #253
+CI run `37972299377` completed SUCCESS on reviewed code head
+`e9f2fcd8914972229f678537776b3f4210eafde4`: `test`, browser and
+three native-parser jobs passed; PR fuzz was skipped, not passed. A
+continuing non-author reviewer froze **APPROVE** for the 19-file
+base-to-head C12B2A patch with no required code correction. The static-only
+restricted decision SHA-256 is
+`50e0ffd6b27bfdf327453691692aa653ade41ced706e7e2e42553afa2da4e799`;
+it remains outside Git. The same reviewer handled C1–C12B1 and executed no
+tests; no second human review is claimed. Fresh required CI on this
+review-record follow-up remains a merge gate. A registered profile is not
+an authenticated job selection, actual deployed build, purpose review,
+operator approval, or production qualification; all seven activation
+conditions in ADR 0280 and the separate hosted gates remain open.
 
 ## PQC-052B2G6C3-C12B1 non-issuing evidence preflight — 2026-10-09
 
