@@ -1,7 +1,7 @@
 # ADR 0277: Admit signed-result parsing to the bounded fuzz campaign
 
 Date: 2026-10-08
-Status: C11 campaign expansion approved by non-author static review; live full-run qualification pending
+Status: C11 bounded campaign locally qualified on merged main; production qualification not claimed
 
 ## Context
 
@@ -65,6 +65,23 @@ confirms the reviewer authored no C11 material and had no pre-review
 author-answer access. The same reviewer assessed earlier C1–C10 work;
 there is no second human reviewer. This is a scoped non-author static
 review, not a blind second-person review or test execution. Both restricted
-files remain outside Git. The verdict has no required corrections; the
-post-merge full-campaign condition above remains open. Required PR CI and
-the manual/scheduled campaign are separate gates.
+files remain outside Git. The verdict has no required corrections. At review
+time, the post-merge full-campaign condition above was still open; required
+PR CI and the manual/scheduled campaign remained separate gates. The
+subsequent outcomes are recorded below.
+
+## Merged-main campaign evidence, 2026-10-09
+
+After PR #249 merged, manual CI workflow
+[run 37886072897](https://github.com/fkadusei/pqc-compliance-mvp/actions/runs/37886072897)
+ran on exact merged-main commit
+`3cfb107930809b5bb5be500ae573a5c298e4d6a9` and completed SUCCESS.
+The fuzz job completed SUCCESS in 12 minutes 37 seconds under its 20-minute
+cap; all 16 ordered target steps completed SUCCESS, including
+`FuzzSignedResultJSON` (34 seconds) and the final Active Directory target
+(30 seconds). The full workflow, including required test, browser and
+three native Python parser jobs, completed SUCCESS in 13 minutes 30 seconds.
+Exact per-target conclusions and elapsed times are retained in
+`docs/VALIDATION.md`. This is one bounded campaign, not exhaustive fuzzing,
+live report-1.7 issuance, a production-action decision or production
+qualification.
