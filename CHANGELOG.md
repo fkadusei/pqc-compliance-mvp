@@ -1,11 +1,18 @@
 # Changelog
 
+- PQC-052B2G6C3 C11 / ADR 0277: add current signed-result parsing to the
+  bounded weekly/manual and local fuzz campaigns, pin all sixteen CI target
+  commands under the existing 20-minute cap, and test exact byte/depth/token
+  limits plus error canary non-reflection. Local bounded fuzz passed; a full
+  successful manual merged-main campaign and independent review remain open.
+  No result schema, hosted issuance, posture or production-action change.
+
 - PQC-052B2G6C3 C10 / ADR 0276: pin native/non-cgo parity for the public
   restic CLI source-role/coverage companion, receive-first context candidate,
   report validation and current signed-result denials. Add an explicit
   two-build local/CI gate and exact 18-ID/four-path observed checkpoint.
   A frozen non-author static decision approved exact PR #248 code head;
-  required CI remains a separate gate. No detector, schema, hosted issuance,
+  required CI passed and #248 merged. No detector, schema, hosted issuance,
   posture or production-action change.
 
 - PQC-052B2G6C3 C9 / ADR 0275: reject duplicate or over-budget signed

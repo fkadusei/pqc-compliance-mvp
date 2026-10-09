@@ -1051,6 +1051,17 @@ or build/purpose claim. Package negative tests run in both modes. This is
 an observed parity
 checkpoint, not a direct-crypto accuracy oracle or operational 1.7 issuer.
 
+ADR 0277 adds the existing `execution.FuzzSignedResultJSON` target to the
+weekly/manual CI campaign and local `make fuzz`. The harness limits mutated
+bodies to 256 KiB and two workers, checks non-reflection of a fixed
+private-material canary on parser errors, and rechecks strict JSON and
+typed round trips on accepted bodies. Direct signed-result admission
+retains its separate 16-MiB/depth-80/1,000,000-token limits; a unit test
+probes the exact token ceiling. `scripts.TestCIFuzzBudgetKeepsSetupHeadroom`
+pins all sixteen CI commands and the unchanged twenty-minute job limit.
+Only a completed whole workflow can qualify the bounded campaign; report
+1.7 remains non-issuing.
+
 Report 1.7 has no producer, issuing job/lease capability or hosted result acceptance;
 `execution.ValidateResult` explicitly denies it even if standalone report
 validation succeeds. A later guarded rollout must bind it into hybrid

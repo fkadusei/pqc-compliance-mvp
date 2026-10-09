@@ -1,5 +1,43 @@
 # Validation Record
 
+## PQC-052B2G6C3-C11 signed-result fuzz/resource campaign — 2026-10-08
+
+Change class: bounded fuzz harness, campaign configuration and test-only
+resource checks (ADR 0277). The weekly/manual CI job now lists sixteen exact
+targets, including `FuzzSignedResultJSON` at 30 seconds with two workers;
+the unchanged 20-minute cap leaves 630 seconds beyond 570 requested fuzz
+seconds. `scripts.TestCIFuzzBudgetKeepsSetupHeadroom` pins every ordered
+package/target/duration command, rejects `continue-on-error` and step-level
+conditional skips, and requires the local ten-second target. A PR-skipped
+fuzz job is not a pass.
+
+Passed locally: all twelve current `make fuzz` targets completed, including
+the new signed-result target; a separate ten-second two-worker signed-result
+run completed 72,215 executions without failure. The expanded harness
+checks that errors from direct, hybrid and legacy parsing do not reflect its
+private-material canary, while accepted inputs retain strict JSON and typed
+round-trip validation. `TestSignedResultJSONResourceCeilings` passes at and
+just beyond 16 MiB, depth 80 and 1,000,000 JSON tokens, with fixed errors
+beyond each ceiling. Focused parser/campaign tests, race-enabled
+`internal/execution` and `scripts`, `make test-governance`, full
+`make test-local`, `make test-platform-builds` (Windows cross-build only),
+`make test-scanner-quality`, repository allocation-budget test and memory
+benchmark, `env GOCACHE=.cache/go-build go vet ./...`, and `git diff --check`
+passed. The benchmark measured 2,406,666 B/op and 90,341 allocs/op on the
+local Apple M1 Max; this is one observation, not a regression threshold.
+
+An unscoped `go mod tidy -diff` attempt was **not** a pass: generated
+frontend directories made Go traverse a broad local tree while its default
+build cache was sandbox-restricted. Go module files did not change; this
+test/CI-only slice makes no dependency claim. `npm ci` again reported three
+high-severity development-dependency advisories; the production-only npm
+audit found zero. No PostgreSQL, live browser, cloud or provider profile was
+exercised because their contracts did not change. No complete sixteen-target
+GitHub campaign has run on this change yet. Independent review, required PR
+CI and a successful full merged-main workflow_dispatch/scheduled run remain
+separate gates. Report 1.7/job 1.3 remain non-issuing; no production
+qualification or absence-of-bugs claim follows from bounded fuzzing.
+
 ## PQC-052B2G6C3-C10 native/non-cgo source-context parity — 2026-10-08
 
 Change class: test and required-CI gate only (ADR 0276). The affected

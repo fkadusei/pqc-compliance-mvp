@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/ed25519"
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/example/pqcscan/internal/jsonbound"
@@ -43,6 +44,8 @@ func FuzzSignedResultJSON(f *testing.F) {
 		body []byte
 	}{{0, plain}, {1, hybridBody}, {2, legacyBody},
 		{1, duplicateSignedJSONField(f, hybridBody, `"lease_id":"lease-001",`)},
+		{0, []byte(`{"unexpected":"PRIVATE KEY CANARY"}`)},
+		{1, []byte(`{"unexpected":"PRIVATE KEY CANARY"}`)},
 		{2, []byte(`{"unexpected":"PRIVATE KEY CANARY"}`)},
 		{0, []byte{0xff}},
 	} {
@@ -53,27 +56,34 @@ func FuzzSignedResultJSON(f *testing.F) {
 			return // explicit 16-MiB test covers the transport boundary
 		}
 		var normalized []byte
+		var parseErr error
 		switch kind % 3 {
 		case 0:
 			value, err := ParseResult(body)
-			if err != nil {
-				return
+			if err == nil {
+				normalized, err = json.Marshal(value)
 			}
-			normalized, err = json.Marshal(value)
+			parseErr = err
 		case 1:
 			value, err := ParseHybridResultSubmission(body)
-			if err != nil {
-				return
+			if err == nil {
+				normalized, err = json.Marshal(value)
 			}
-			normalized, err = json.Marshal(value)
+			parseErr = err
 		case 2:
 			value, err := ParseResultSubmission(body)
-			if err != nil {
-				return
+			if err == nil {
+				normalized, err = json.Marshal(value)
 			}
-			normalized, err = json.Marshal(value)
+			parseErr = err
 		}
-		if err != nil || jsonbound.Validate(body, 16<<20, 80, 1_000_000) != nil || len(normalized) == 0 {
+		if parseErr != nil {
+			if bytes.Contains(body, []byte("PRIVATE KEY CANARY")) && strings.Contains(parseErr.Error(), "PRIVATE KEY CANARY") {
+				t.Fatal("signed-result parse error reflected private-material canary")
+			}
+			return
+		}
+		if jsonbound.Validate(body, 16<<20, 80, 1_000_000) != nil || len(normalized) == 0 {
 			t.Fatal("accepted signed result lost strict JSON or typed round-trip")
 		}
 	})

@@ -1,5 +1,15 @@
 # Architecture and delivery traceability
 
+PQC-052B2G6C3 C11 / ADR 0277 → `FuzzSignedResultJSON` in local and
+scheduled/manual CI → strict sixteen-command budget test with 570 seconds
+requested under an unchanged 20-minute cap and no failure masking →
+two-worker bounded mutated bodies, accepted-input strict round trips and
+error canary non-reflection → direct signed-result admission tests prove
+16-MiB, depth-80 and 1,000,000-token boundaries. A local ten-second run
+completed 72,215 executions without failure. PR fuzz remains skipped;
+only a complete successful manual workflow on merged main can qualify
+the campaign. No signer, issuer, report schema or posture change.
+
 PQC-052B2G6C3 C10 / ADR 0276 → pinned public restic scan through CLI and
 `internal/scanquality` → exact 18 sorted Go test-source IDs (SHA-256
 `852abf8d6c3681bbe863213f65e64f7061ff92b393bc55c32a0be3ba81deddd6`),
@@ -11,7 +21,7 @@ and non-cgo builds, including current hosted-1.7 denial. Required PR CI
 now runs this gate. No parser/product schema, issuer, signer, policy or
 production-action path changes; a restricted, hash-pinned non-author static
 decision approves exact PR #248 head `342e881…` without required corrections.
-The reviewer ran no tests; fresh current-head CI remains separate.
+The reviewer ran no tests; required CI passed and #248 merged.
 Historical V143 remains current because no runtime architecture changed.
 
 PQC-052B2G6C3 C9 / ADR 0275 → `jsonbound.Validate` before legacy/hybrid

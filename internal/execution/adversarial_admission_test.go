@@ -83,6 +83,45 @@ func TestSignedResultParsersRejectAmbiguousAndLeakingJSON(t *testing.T) {
 	}
 }
 
+func TestSignedResultJSONResourceCeilings(t *testing.T) {
+	// These arrays are valid JSON under 16 MiB and depth 80. They exercise
+	// the signed-result admission token limit directly, before schema or
+	// typed decoding can interpret any candidate content.
+	array := func(values int) []byte {
+		body := make([]byte, 0, 2*values+1)
+		body = append(body, '[')
+		for i := 0; i < values; i++ {
+			if i > 0 {
+				body = append(body, ',')
+			}
+			body = append(body, '0')
+		}
+		return append(body, ']')
+	}
+	// The array itself consumes one token; each scalar consumes one more.
+	if err := validateSignedResultJSON(array(999_999)); err != nil {
+		t.Fatalf("JSON at the one-million-token ceiling was rejected: %v", err)
+	}
+	if err := validateSignedResultJSON(array(1_000_000)); err == nil || err.Error() != "signed result JSON is ambiguous or unbounded" {
+		t.Fatalf("JSON beyond the token ceiling was admitted or reflected: %v", err)
+	}
+	for _, depth := range []int{80, 81} {
+		body := append(bytes.Repeat([]byte{'['}, depth), []byte("null")...)
+		body = append(body, bytes.Repeat([]byte{']'}, depth)...)
+		err := validateSignedResultJSON(body)
+		if depth == 80 && err != nil || depth == 81 && (err == nil || err.Error() != "signed result JSON is ambiguous or unbounded") {
+			t.Fatalf("depth %d bypassed the signed-result admission limit: %v", depth, err)
+		}
+	}
+	atByteCeiling := append([]byte("[]"), bytes.Repeat([]byte{' '}, (16<<20)-2)...)
+	if err := validateSignedResultJSON(atByteCeiling); err != nil {
+		t.Fatalf("JSON at the 16-MiB byte ceiling was rejected: %v", err)
+	}
+	if err := validateSignedResultJSON(append(atByteCeiling, ' ')); err == nil || err.Error() != "signed result JSON is ambiguous or unbounded" {
+		t.Fatalf("JSON beyond the byte ceiling was admitted or reflected: %v", err)
+	}
+}
+
 func TestHybridCurrentPathAdversarialBindings(t *testing.T) {
 	base, submission, _, _ := validHybridAcceptanceFixture(t)
 	if _, err := AcceptHybridResultSubmission(base, submission); err != nil {

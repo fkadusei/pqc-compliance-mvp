@@ -33,6 +33,10 @@ actual completion, not only successful preceding targets: skipped, timed-out
 or cancelled fuzz cannot be reported as passed. ADR 0262 records the first
 budget correction and local source-role parser target. Fuzzing is bounded
 adversarial evidence, not exhaustive accuracy or production qualification.
+ADR 0277 adds signed-result parsing as target sixteen under the same
+20-minute cap. Its 570 seconds of requested fuzz time leave 630 seconds
+of setup headroom; only all sixteen successful target steps and a successful
+complete workflow on an exact commit qualify that bounded campaign.
 
 Use the [release-validation skill](../.agents/skills/pqc-release-validation/SKILL.md) for the full baseline and domain-specific gates. Database, cloud, Kubernetes and live-provider tests apply only when their boundary is affected or the qualification/release scope requires them. Test selection never authorizes external scanning or resource creation.
 

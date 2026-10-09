@@ -1,14 +1,23 @@
 # Roadmap
 
-**Latest: PQC-052B2G6C3-C10 / ADR 0276.** A required two-build gate now
+**Latest: PQC-052B2G6C3-C11 / ADR 0277.** The existing signed-result fuzz
+target joins the weekly/manual 16-target campaign and local `make fuzz`.
+The unchanged 20-minute cap retains 630 seconds of headroom over 570 seconds
+of requested fuzz time. Exact-command governance, two-worker bound, canary
+non-reflection and signed-result byte/depth/token boundary tests pass locally.
+Independent review and a complete successful merged-main manual run are
+still required; PR-skipped fuzz is not evidence. Report 1.7 stays closed.
+[ADR 0277](docs/adr/0277-admit-signed-result-fuzz-with-bounded-campaign.md).
+
+**Previous: PQC-052B2G6C3-C10 / ADR 0276.** A required two-build gate now
 exercises the pinned public CLI, scanner-quality, receive-first context,
 report and signed-result tests in native and non-cgo modes. The same 18
 canonical restic test-source IDs and four safe coverage identities are pinned;
 negative and disclosure tests run in both modes. A frozen non-author static
 decision approved exact PR #248 head `342e881…` without required
-corrections; fresh required PR CI remains separate. This is locally observed
+corrections; required CI passed and #248 merged. This is locally observed
 parity, not a Go-wide accuracy or production claim. Report 1.7 stays
-non-issuing; C11 fuzz/resource upkeep is next after #248 merges.
+non-issuing; C11 fuzz/resource upkeep follows.
 [ADR 0276](docs/adr/0276-pin-report17-source-context-parser-parity.md).
 
 **Previous: PQC-052B2G6C3-C9 / ADR 0275.** Current signed-result parsers now
