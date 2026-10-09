@@ -8,8 +8,12 @@ schema with exact recomputation → all validated RED finding IDs remain
 coverage; first 512 are shown with a withheld count. Pinned restic remains
 36 findings/seven classical-RED candidates, with no automatic discount.
 The package has no product caller (governance test); native/non-cgo C10 gate,
-forgery/resource tests and local fuzz cover the contract. No signed result,
-hosted receiver, policy, posture or remediation authority changes; C12B
+forgery/resource tests and local fuzz cover the contract. A hash-pinned
+non-author static decision and separate correction addendum approve exact
+PR #251 code head `2995775…`; the reviewer ran no tests and no second human
+reviewer participated. Required CI passed on that head; fresh review-record
+CI is separate. No signed result, hosted receiver, policy, posture or
+remediation authority changes; C12B
 governed build/purpose/policy proof and C4/C7/C8 activation stay open.
 
 PQC-052B2G6C3 C11 / ADR 0277 → `FuzzSignedResultJSON` in local and

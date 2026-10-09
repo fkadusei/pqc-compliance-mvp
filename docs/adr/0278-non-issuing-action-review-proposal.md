@@ -1,7 +1,7 @@
 # ADR 0278: Separate non-issuing action review from cryptographic posture
 
 Date: 2026-10-09
-Status: proposed C12A receive-first review contract; independent review pending
+Status: C12A receive-first review contract approved by non-author static review; required PR CI remains separate
 
 ## Context
 
@@ -63,3 +63,24 @@ operator-approved action decision. It cannot infer an exemption from a
 filename, debug tag, scanner observation or absent coverage. C4B2B2B2
 and C8 hosted report-1.7 activation remain separate gates. Local fuzz and
 tests do not establish production qualification or whole-language accuracy.
+
+## Non-author review disposition
+
+A continuing non-author reviewer froze APPROVE for exact PR #251 code head
+`299577578ef84ea7da9ad365d3d516f468291531` (original decision SHA-256
+`6c539ed786cb6342ba5c9536461f2225d028a779d3b995d608ce52cfa2c0353f`).
+A separate frozen correction addendum (SHA-256
+`4248d98c499629b36e8daac0ca083f249dce0ed3f3c90658e9f2943599a6c096`)
+clarifies the fixed `authority` field, the Azure/GCS/Swift MD5 ledger and
+the actual base `e199ae7…`. Both restricted files remain outside Git and
+the original is untouched. The reviewer inspected code and source statically,
+not by running tests; this is the same reviewer as C1–C11, not a second human
+reviewer. The substantive APPROVE stands with no required code correction.
+
+The addendum still misstates two physical citations: at the pinned head,
+`Proposal.Authority` is at `proposal.go:50` (not `:56`) and the base-to-head
+diff has 21 changed files (not 22). These references are **not** adopted as
+exact evidence; the fixed `NONE` constructor/schema/rederivation and 21-file
+review scope were independently rechecked against the pinned code. Fresh
+required PR CI and mergeability remain separate delivery gates. C12B and
+hosted report-1.7 activation remain open.

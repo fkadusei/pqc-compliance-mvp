@@ -5,8 +5,11 @@
   SHA3-384-binds the complete report, retains every RED finding as
   `REVIEW_REQUIRED`, rejects forged/ambiguous/oversized claims and caps
   disclosed IDs. The pinned restic sample retains all seven classical-RED
-  candidates. No CLI/worker/API/policy caller, exemption, result issuance,
-  posture change or production-action authority is enabled.
+  candidates. A continuing non-author static decision and correction
+  addendum approve the exact code head; required CI passed, while fresh CI
+  on the review-record follow-up remains. No CLI/worker/API/policy caller,
+  exemption, result issuance, posture change or production-action authority
+  is enabled.
 
 - PQC-052B2G6C3 C11 / ADR 0277: add current signed-result parsing to the
   bounded weekly/manual and local fuzz campaigns, pin all sixteen CI target
