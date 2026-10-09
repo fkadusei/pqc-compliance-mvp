@@ -32,8 +32,8 @@ build cache was sandbox-restricted. Go module files did not change; this
 test/CI-only slice makes no dependency claim. `npm ci` again reported three
 high-severity development-dependency advisories; the production-only npm
 audit found zero. No PostgreSQL, live browser, cloud or provider profile was
-exercised because their contracts did not change. No complete sixteen-target
-GitHub campaign has run on this change yet. A continuing non-author reviewer
+exercised because their contracts did not change. At review time, no complete
+sixteen-target GitHub campaign had run. A continuing non-author reviewer
 froze APPROVE for exact PR #249 code head
 `c3de66e64a1aab14bb3d662354e7c2d96ee69023` (original decision SHA-256
 `e154fc4709544d8e03319548ca7b57c06c45254bd6f54927cf0d1be8d77cbfa3`).
@@ -44,11 +44,41 @@ reviewer handled C1–C10; there was no second human reviewer. Both files
 remain outside Git and the original is unchanged. The reviewer executed
 read-only static code/arithmetic inspection, **not** tests, fuzz or CI.
 Required PR `test`, browser and three native Python jobs passed on reviewed
-head `c3de66e…`; PR fuzz was SKIPPED, not passed. This review-record-only
-follow-up requires fresh required CI before merge. A successful full
-merged-main workflow_dispatch/scheduled run remains a separate C11 gate.
-Report 1.7/job 1.3 remain non-issuing; no production
-qualification or absence-of-bugs claim follows from bounded fuzzing.
+head `c3de66e…`; PR fuzz was SKIPPED, not passed. Fresh required CI passed
+on review-record head `3517aa0…`, and #249 squash-merged as
+`3cfb107930809b5bb5be500ae573a5c298e4d6a9`.
+
+The full manual [CI run 37886072897](https://github.com/fkadusei/pqc-compliance-mvp/actions/runs/37886072897)
+was dispatched on that exact merged-main commit and completed **SUCCESS**
+on 2026-10-09. The fuzz job completed **SUCCESS** from 04:54:47 to 05:07:24
+UTC (12m37s under the 20-minute cap). All sixteen target steps were
+COMPLETED/SUCCESS, in the governed order; elapsed step times from GitHub
+are below. The complete workflow was SUCCESS from 04:54:44 to 05:08:14 UTC
+(13m30s); `test`, browser and all three native Python parser jobs also
+completed SUCCESS. No target was skipped or cancelled in this manual run.
+
+| Fuzz target | Elapsed | Conclusion |
+| --- | ---: | --- |
+| `FuzzPythonAnalyzer` | 121s | SUCCESS |
+| `FuzzCStyleAnalyzers` | 101s | SUCCESS |
+| `FuzzPrivateKeyBodyNeverReported` | 64s | SUCCESS |
+| `FuzzPublicPEMParser` | 42s | SUCCESS |
+| `FuzzManifestParsers` | 39s | SUCCESS |
+| `FuzzLocalSourceRolesJSON` | 34s | SUCCESS |
+| `FuzzReport17SourceContextJSON` | 32s | SUCCESS |
+| `FuzzSignedResultJSON` | 34s | SUCCESS |
+| `FuzzParseRepositoryObservationEvent` | 39s | SUCCESS |
+| `FuzzDashboardReadResponse` | 39s | SUCCESS |
+| `FuzzDashboardAssetQuery` | 32s | SUCCESS |
+| `FuzzBuildAlgorithmInventory` | 32s | SUCCESS |
+| `FuzzTypedCryptographicParameterExtraction` | 32s | SUCCESS |
+| `FuzzInspectSAMLXML` | 34s | SUCCESS |
+| `FuzzTrustBundleParsing` | 31s | SUCCESS |
+| `FuzzActiveDirectoryBinaryIdentifiers` | 30s | SUCCESS |
+
+This closes one bounded C11 campaign, not continuous fuzz assurance.
+Report 1.7/job 1.3 remain non-issuing; no production qualification or
+absence-of-bugs claim follows from bounded fuzzing.
 
 ## PQC-052B2G6C3-C10 native/non-cgo source-context parity — 2026-10-08
 

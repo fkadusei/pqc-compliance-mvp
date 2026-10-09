@@ -9,9 +9,11 @@ error canary non-reflection → direct signed-result admission tests prove
 completed 72,215 executions without failure. A frozen non-author static
 review and separate clarification addendum approve exact PR #249 head
 `c3de66e…`; the same reviewer handled C1–C10 and no second human reviewer
-participated. PR fuzz remains skipped; only a complete successful manual
-workflow on merged main can qualify
-the campaign. No signer, issuer, report schema or posture change.
+participated. PR fuzz was skipped, but manual run `37886072897` on exact
+merged-main `3cfb107…` completed all sixteen target steps and the full
+workflow SUCCESS in 12m37s/13m30s, respectively. This qualifies one
+bounded campaign, not production use. No signer, issuer, report schema or
+posture change.
 
 PQC-052B2G6C3 C10 / ADR 0276 → pinned public restic scan through CLI and
 `internal/scanquality` → exact 18 sorted Go test-source IDs (SHA-256
