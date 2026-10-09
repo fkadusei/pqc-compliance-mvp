@@ -46,9 +46,26 @@ changed, so `go mod tidy -diff` was not selected after generated
 `node_modules` had previously made an unscoped attempt invalid.
 No report schema, job/lease issuer, worker producer, result-signature
 profile, policy, posture, suppression or production-action authority changed.
-Report 1.7 remains non-issuing. Independent review of this exact C9 change,
-future activated-path/concurrency qualification, C7 rollout, C8 activation,
-C4B2B2B2 and C10–C12 remain open.
+Report 1.7 remains non-issuing. A non-author reviewer froze APPROVE for
+exact PR #247 code head `d452d60dd004009d02daf87df00f313b46c6c0c2`.
+The restricted original decision's SHA-256 is
+`6380a401856f58e07575aaa075506e718b03ea67c8a95f3751cf443c600c0592`;
+its unchanged verdict is clarified by a separate frozen addendum with SHA-256
+`0d24ac0f658c4c32eac48061689773d3be5996a80f7997206fcd512b27f94e6b`.
+Both files remain outside Git. The addendum confirms that lease/key binding,
+both signatures and authoritative policy evaluation precede an exact hybrid
+receipt retry; compatibility is checked after the receipt branch for new
+submissions. A same-envelope re-sign changes the serialized submission
+digest, not the envelope digest, and fails the receipt equality check.
+No operator recovery path for non-canonical old signed outbox objects is
+approved. The reviewer executed read-only source inspection only: no tests,
+database operations or scanner runs. Its addendum's physical line references
+are not adopted as authoritative; the semantics above were checked against
+the pinned code head at `internal/execution/hybrid_authentication.go:255-340`
+and `internal/controlplane/policy_execution_integration_test.go:254-261`.
+Fresh required PR CI is a separate merge gate; PR fuzz skipped is not a
+fuzz pass. Future activated-path/concurrency qualification, C7 rollout,
+C8 activation, C4B2B2B2 and C10–C12 remain open.
 
 ## PQC-052B2G6C3-C8 compatibility preflight — 2026-10-08
 

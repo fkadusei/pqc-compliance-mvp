@@ -4,8 +4,10 @@
 reject ambiguous duplicate keys and over-budget JSON before independent
 schema and typed decoding. Cloud-free adversarial tests and a Docker-local
 hosted lifecycle prove current-path substitution, exact-retry and rollback
-boundaries. Independent C9 review is next. Activated report 1.7 remains
-closed; its future live-path and concurrency qualification is separate.
+boundaries. A frozen non-author decision and correction addendum approve the
+exact C9 code head; current-head required PR CI remains a separate gate.
+C10 native/non-cgo parity is next. Activated report 1.7 remains closed; its
+future live-path and concurrency qualification is separate.
 [ADR 0275](docs/adr/0275-bounded-signed-result-adversarial-admission.md).
 
 **Previous: PQC-052B2G6C3-C8 / ADR 0274.** The API now fails before listening

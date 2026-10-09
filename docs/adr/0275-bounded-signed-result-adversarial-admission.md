@@ -1,7 +1,7 @@
 # ADR 0275: Reject ambiguous signed results before admission
 
 Date: 2026-10-08
-Status: proposed C9 current-path hardening; independent review required
+Status: C9 current-path hardening independently approved; required PR CI remains separate
 
 ## Context
 
@@ -55,8 +55,25 @@ not a claim that every maximal standalone report is admissible as a
 hosted submission. No new crypto profile, schema, migration, policy,
 posture, suppression or production-action authority is added.
 
-Independent review of this exact C9 change remains required. Activated
-1.7 still needs its own tenant/asset/commit, replay, downgrade, disclosure,
+An independent reviewer approved the exact C9 code head
+`d452d60dd004009d02daf87df00f313b46c6c0c2` in a frozen decision
+(SHA-256 `6380a401856f58e07575aaa075506e718b03ea67c8a95f3751cf443c600c0592`)
+and a separate frozen correction addendum
+(SHA-256 `0d24ac0f658c4c32eac48061689773d3be5996a80f7997206fcd512b27f94e6b`).
+Both files remain outside Git. The addendum corrects the decision's
+acceptance-order and re-signing explanations without changing its APPROVE
+verdict. Hybrid acceptance verifies lease/key bindings, both signatures and
+authoritative policy before the existing-receipt branch; compatibility is
+checked after that branch for new submissions. Re-signing an unchanged
+envelope changes the serialized submission digest, not its envelope digest,
+and cannot be accepted as an exact receipt retry. The reviewer performed
+read-only code inspection, not test or database execution. Fresh required
+PR CI remains a separate merge gate. No general recovery procedure for old
+non-canonical outbox files is approved; signed objects must not be rewritten
+or reinterpreted, and a runner may re-sign only within its still-active
+lease and key validity.
+
+Activated report 1.7 still needs its own tenant/asset/commit, replay, downgrade, disclosure,
 rollback and concurrency qualification after the guarded C4B2B2B2 and
 C8 activation transition; C7 old-worker drain, C6 binding conditions and
 C10–C12 remain mandatory. These current-path tests cannot be relabelled

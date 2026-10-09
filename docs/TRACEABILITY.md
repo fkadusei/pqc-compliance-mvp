@@ -8,8 +8,14 @@ reach the API store → acceptance matrix rejects tenant/asset/commit,
 runner/lease/key, post-sign, suppression and rollback substitutions while
 retaining exact receipt retries. Docker-local hosted worker/API/PostgreSQL
 tests verify terminal-submission rejection, one accepted row and npm
-rollback. No report-1.7 issuer/receiver or production-action authority is
-enabled; independent review and future activated-path tests remain.
+rollback. A hash-pinned non-author decision and correction addendum approve
+exact PR #247 head `d452d60…` for this current path: lease/key and both
+signatures, then authoritative policy, precede the exact receipt retry;
+compatibility gates only new submissions after that branch; a same-envelope
+re-sign fails on changed serialized submission digest. The reviewer ran
+no tests; required current-head CI is separate. No report-1.7
+issuer/receiver or production-action authority is enabled, and activated
+path/concurrency tests remain.
 `CURRENT_ARCHITECTURE_V143.html` and the maintained production-architecture
 aside show untrusted signed JSON → bounded pre-parser → schema/typed decode
 → authoritative signed acceptance, preserving V142 and earlier snapshots.
