@@ -144,7 +144,7 @@ Use only disposable development tokens. Do not put a token directly on a command
 
 `POST /v1/scan-jobs` intentionally omits `organization_id`, `job_id`, `requested_at`, `requested_by`, and the asset/owner snapshot. The server supplies those fields and requires a matching registered policy. For job 1.2, the explicit npm boolean is accepted only on a repository asset whose registered profile lists job 1.2 and report 1.6. `POST /v1/runner/leases` omits `organization_id` and `runner_id`; a runner advertises `policy_result_schema_version: "1.3.0"` for job 1.1 and additionally `npm_reconciliation_schema_version: "1.0.0"` for job 1.2. Policy-only and legacy runners cannot lease job 1.2. `POST /v1/runner/policy` accepts only job ID, lease ID and attempt, deriving tenant/runner from authentication. An unavailable required root pair fails before signing; it never falls back to report 1.5.
 
-The API's default `PQC_API_REPORT_SCHEMA_VERSIONS` remains `1.5.0,1.4.0`. Report 1.6 must be deliberately added to this receiver compatibility list after deploying a capable receiver/worker, alongside a registered profile listing job 1.2 and report 1.6. The request flag alone cannot bypass that rollout gate.
+The API's default `PQC_API_REPORT_SCHEMA_VERSIONS` remains `1.5.0,1.4.0`. Report 1.6 must be deliberately added to this receiver compatibility list after deploying a capable receiver/worker, alongside a registered profile listing job 1.2 and report 1.6. The request flag alone cannot bypass that rollout gate. ADR 0274 makes all three compatibility lists closed, duplicate-free and bounded at startup. Report 1.7 is not a configurable value; listing it fails before the API listens. A present empty list fails rather than restoring defaults. Removing 1.6 blocks new acceptance but preserves an exact previously accepted receipt retry.
 
 Policy profile schema 1.0.0 accepts only bounded selectors over normalized asset/scanner/rule/algorithm/operation fields and a closed set of typed requirements. It does not accept scripts, regular expressions, templates, queries, credentials, paths, or arbitrary expressions. IDs and versions are immutable. This tenant endpoint accepts only organization-issued profiles naming the authenticated organization; it cannot impersonate a platform, regional, or industry authority. Official external profiles require the later trusted signed-publisher path. Exact retries return the original audit metadata, and changed content under the same identity returns `409`. Responses use state `REGISTERED`; registration alone remains non-executable. An administrator activates exactly one profile for one asset's automatic repository scans only by appending a strict dispatch configuration. General precedence/composition and signed distribution remain absent, and schema validity does not make a profile an authoritative external standard.
 
@@ -232,9 +232,9 @@ Runner public-key registration accepts algorithm `Ed25519` with exactly 32 decod
 | `PQC_API_LISTEN` | `127.0.0.1:8080` | HTTP listen address |
 | `PQC_API_ALLOW_PLAINTEXT_NON_LOOPBACK` | `false` | Explicit trusted-proxy acknowledgement |
 | `PQC_API_MAX_BODY_BYTES` | `2097152` | Request limit, constrained to 1 KiB–16 MiB |
-| `PQC_API_RESULT_SCHEMA_VERSIONS` | `1.1.0,1.0.0` | Comma-separated receiver versions; immutable job schema still prohibits a new-job downgrade |
-| `PQC_API_REPORT_SCHEMA_VERSIONS` | `1.5.0,1.4.0` | Comma-separated accepted report versions; policy-bound jobs require 1.5.0 |
-| `PQC_API_RUNNER_VERSIONS` | service version | Comma-separated accepted runner versions |
+| `PQC_API_RESULT_SCHEMA_VERSIONS` | `1.1.0,1.0.0` | Exact, unique current result versions only; a present empty value fails closed |
+| `PQC_API_REPORT_SCHEMA_VERSIONS` | `1.5.0,1.4.0` | Exact, unique current report versions only; 1.6 needs result 1.1 and explicit operator opt-in, while 1.7 fails startup |
+| `PQC_API_RUNNER_VERSIONS` | service version | One to eight distinct numeric `major.minor.patch` labels; lease/result compatibility, not binary attestation or mTLS authentication |
 | `PQC_API_MAX_CLOCK_SKEW_SECONDS` | `30` | Runner clock allowance, constrained to 0–300 seconds |
 | `PQC_API_MAX_JOB_ATTEMPTS` | `3` | Server-owned retry ceiling before a retryable classified failure is dead-lettered; constrained to 1–100 |
 

@@ -1,6 +1,17 @@
 # Roadmap
 
-**Latest: PQC-052B2G6C3-C7 / ADR 0273.** A target-owned repository file
+**Latest: PQC-052B2G6C3-C8 / ADR 0274.** The API now fails before listening
+on ambiguous or unsupported result/report/runner compatibility lists.
+Report 1.7 cannot be enabled by configuration; report 1.6 remains the
+explicit governed opt-in. Removing a version blocks new acceptance, while
+exact historical receipt retries remain idempotent. A non-author static
+decision approved the exact current-profile preflight with no required
+corrections; a later versioned 1.7 activation transition remains open. C9
+adversarial tests are next; C7 worker-drain qualification and
+C4B2B2B2/C10–C12 are separate.
+[ADR 0274](docs/adr/0274-non-issuing-compatibility-preflight.md).
+
+**Previous: PQC-052B2G6C3-C7 / ADR 0273.** A target-owned repository file
 formerly changed active RED to GRAY by supplying unauthenticated exception
 text. New default CLI, selected local-policy and worker scans ignore that
 file; hosted result admission denies ungoverned suppression claims.

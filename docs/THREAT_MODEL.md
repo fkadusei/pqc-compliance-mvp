@@ -290,6 +290,14 @@ the 8-MiB policy ceiling, and changing the canonical hybrid claims requires
 a new versioned profile plus migration review. Neither condition is met by
 the current non-issuing proof alone.
 
+ADR 0274 closes compatibility-configuration laundering: an operator cannot
+add report 1.7, unknown versions, duplicate/wildcard runner labels or an
+empty CSV member and start an apparently compatible API. The 1.6 opt-in
+remains job/lease/profile-bound, and rollback denies new submissions while
+preserving exact immutable receipt retries. This is config admission, not
+proof of a released binary, workload identity or complete future 1.7
+rollout. The C7 worker-version/drain and C6 digest/claims conditions remain.
+
 ADR 0264 keeps a newly parseable report-1.7 job contract from becoming an
 issuance bypass. A caller-supplied job schema or runner capability cannot
 select report 1.7: direct PostgreSQL create rejects 1.3 before writing, the

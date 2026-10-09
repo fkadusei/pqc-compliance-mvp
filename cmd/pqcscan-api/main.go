@@ -289,18 +289,34 @@ func loadConfig() (serviceConfig, error) {
 	if err != nil {
 		return serviceConfig{}, err
 	}
+	resultVersions, err := configuredCompatibilityList("PQC_API_RESULT_SCHEMA_VERSIONS", execution.PolicyResultSchemaVersion+","+execution.ResultSchemaVersion)
+	if err != nil {
+		return serviceConfig{}, err
+	}
+	reportVersions, err := configuredCompatibilityList("PQC_API_REPORT_SCHEMA_VERSIONS", "1.5.0,1.4.0")
+	if err != nil {
+		return serviceConfig{}, err
+	}
+	runnerVersions, err := configuredCompatibilityList("PQC_API_RUNNER_VERSIONS", app.Version)
+	if err != nil {
+		return serviceConfig{}, err
+	}
+	compatibility := execution.CompatibilityPolicy{
+		ResultSchemaVersions: resultVersions,
+		ReportSchemaVersions: reportVersions,
+		RunnerVersions:       runnerVersions,
+		MaxClockSkew:         time.Duration(clockSkewSeconds) * time.Second,
+	}
+	if execution.ValidateCurrentCompatibility(compatibility) != nil {
+		return serviceConfig{}, errors.New("PQC_API compatibility configuration is invalid or unsupported")
+	}
 	return serviceConfig{listenAddress: listenAddress, dsn: dsn, authenticator: authenticator,
 		workloadAuthenticator: workloadAuthenticator, tlsConfig: serverTLS, maxBodyBytes: maxBodyBytes,
 		maxJobAttempts: uint64(maxJobAttempts), githubDiscoveryHooks: githubHooks,
 		githubWebhookSecrets: githubWebhookSecrets,
 		discoveryMaxInFlight: int(discoveryMaxInFlight), discoveryRateLimit: int(discoveryRateLimit),
 		discoveryRateWindow: time.Duration(discoveryRateWindowSeconds) * time.Second,
-		compatibility: execution.CompatibilityPolicy{
-			ResultSchemaVersions: splitList(envOrDefault("PQC_API_RESULT_SCHEMA_VERSIONS", execution.PolicyResultSchemaVersion+","+execution.ResultSchemaVersion)),
-			ReportSchemaVersions: splitList(envOrDefault("PQC_API_REPORT_SCHEMA_VERSIONS", "1.5.0,1.4.0")),
-			RunnerVersions:       splitList(envOrDefault("PQC_API_RUNNER_VERSIONS", app.Version)),
-			MaxClockSkew:         time.Duration(clockSkewSeconds) * time.Second,
-		}}, nil
+		compatibility:       compatibility}, nil
 }
 
 func loadWorkloadAuthenticator(path string) (controlplane.WorkloadAuthenticator, error) {
@@ -402,13 +418,28 @@ func envOrDefault(name, fallback string) string {
 	return fallback
 }
 
+// A present but empty compatibility setting is an operator error, never an
+// invitation to silently restore the default acceptance profile.
+func compatibilityEnv(name, fallback string) string {
+	if value, present := os.LookupEnv(name); present {
+		return value
+	}
+	return fallback
+}
+
+func configuredCompatibilityList(name, fallback string) ([]string, error) {
+	value := compatibilityEnv(name, fallback)
+	if len(value) > 512 {
+		return nil, errors.New("PQC_API compatibility configuration is invalid or unsupported")
+	}
+	return splitList(value), nil
+}
+
 func splitList(value string) []string {
 	parts := strings.Split(value, ",")
 	result := make([]string, 0, len(parts))
 	for _, part := range parts {
-		if trimmed := strings.TrimSpace(part); trimmed != "" {
-			result = append(result, trimmed)
-		}
+		result = append(result, strings.TrimSpace(part))
 	}
 	return result
 }

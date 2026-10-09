@@ -112,6 +112,18 @@ and see [report guidance](../SCANNER_QUALITY.md) and [ADR 0239](../adr/0239-boun
 
 **D2C2 governed npm rollout:** report 1.6 root-pair evidence is emitted only for an administrator-requested repository job 1.2 with a compatible registered policy and exact runner lease capability. The API default `PQC_API_REPORT_SCHEMA_VERSIONS` remains `1.5.0,1.4.0`; an operator must deliberately include `1.6.0` after deploying/qualifying the receiver and compatible worker. Missing/unsafe pair fails with no signed 1.5 fallback; UNKNOWN/CONFLICT yields incomplete evidence. Normal jobs still emit 1.5. A signature authenticates the runner's target-controlled record assertion, not installation or runtime use. Local PostgreSQL qualification is not production qualification. See [ADRs 0228](../adr/0228-receiver-first-npm-record-evidence.md) and [0229](../adr/0229-governed-npm-root-pair-producer.md).
 
+**C8 compatibility preflight:** the API now refuses unsupported, duplicate,
+empty or wildcard result/report/runner version lists before listening.
+`PQC_API_REPORT_SCHEMA_VERSIONS=1.7.0` is an error, not an activation
+procedure. A present empty setting cannot silently restore a default.
+Report 1.6 remains the explicit opt-in above and requires result 1.1,
+job 1.2, the exact lease capability and a compatible registered policy.
+Removing 1.6 stops **new** acceptance, while an exact already accepted
+submission can still return its immutable duplicate receipt. Neither
+`PQC_API_RUNNER_VERSIONS` nor a version string attests a binary or replaces
+workload mTLS. The C7 distinct-version worker drain and future 1.7 rollout
+are separate reviewed gates; see [ADR 0274](../adr/0274-non-issuing-compatibility-preflight.md).
+
 **PQC-052D2B local npm comparison:** `pqcscan npm-reconcile --manifest FILE --lock FILE` reads same-directory regular package.json/package-lock.json files and prints a minimized JSON preview. Do not ingest private/sensitive manifests. `MATCHED_ROOT_RECORD` means only that an exact request and recorded root/top-level slot agree; it is not an installed-package or algorithm-use attestation. UNKNOWN and CONFLICT require review. The preview is not stored, signed, or shown in the dashboard and cannot change readiness. See the [test guide](../LOCKFILE_EVIDENCE.md) and [ADR 0227](../adr/0227-local-npm-request-lock-reconciliation.md).
 
 **PQC-052D2A manifest interpretation:** a package.json that previously yielded a requested crypto-library record may now show a fixed malformed/unsupported error and incomplete manifest coverage if it has duplicate keys, a case-confusable dependency section, overlapping recognized scopes, wrong value types or opaque URL/path/alias syntax. This is conservative input handling, not a newly discovered vulnerability or a missing package. The scanner does not install packages or choose a recorded version. See [ADR 0226](../adr/0226-strict-npm-direct-manifest-projection.md) and [lockfile evidence](../LOCKFILE_EVIDENCE.md).
