@@ -35,6 +35,11 @@ therefore runs in both builds. Fake resolvers test only binding and failure
 semantics; they do not qualify authentication, policy authority or a
 production-action decision. C12B2 will require its own integration,
 replay, tenant-isolation, concurrency and rollback gates.
+ADR 0280's registered-policy resolver still has no product caller. Its
+cloud-free profile-content tests run in that parity gate; a focused
+`TestPostgresControlPlaneLifecycle` subtest must also prove the actual
+forced-RLS registry reader and cross-tenant/digest denial. The selection
+source there is synthetic, not authenticated policy authority.
 
 Scheduled/manual fuzz campaigns have a wall-clock limit that must include
 their summed target durations plus setup and compilation. Check each job's

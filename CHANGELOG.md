@@ -1,5 +1,13 @@
 # Changelog
 
+- PQC-052B2G6C3 C12B2A / ADR 0280: add an uncalled, non-issuing
+  registered-policy resolver that reloads exact tenant policy content,
+  recomputes its digest and checks organization issuer, state, chronology
+  and effective window. A disposable PostgreSQL test proves the real
+  forced-RLS registry read and denies cross-tenant/digest substitution.
+  Policy selection remains synthetic, and no build/purpose/receipt or
+  production-action authority is enabled.
+
 - PQC-052B2G6C3 C12B1 / ADR 0279: stage an uncalled, non-issuing
   consistency preflight for future selected-build, per-finding-purpose and
   organization-policy resolver results. Exact tenant/asset/commit/report
@@ -8,7 +16,7 @@
   authenticated resolver, action output, product caller or hosted 1.7
   enablement. A continuing non-author static reviewer approved exact PR
   #252 code head `bda24dc…` with no required correction; required CI
-  passed on that head. C12B2 and fresh review-record CI remain open.
+  passed on the final head and #252 merged. C12B2 remains open.
 
 - PQC-052B2G6C3 C12A / ADR 0278: add a standalone, versioned non-issuing
   action-review proposal. It recomputes from validated report 1.7,

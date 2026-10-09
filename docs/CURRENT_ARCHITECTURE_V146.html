@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>PQCScan Current Architecture V146 — Registered Policy Recheck</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#081423;color:#e5edf8;font:16px/1.6 system-ui,sans-serif}main{max-width:1180px;margin:auto;padding:36px 22px 80px}h1{font-size:clamp(2rem,4vw,3rem);line-height:1.1;margin:.2em 0}.lead{color:#b8c9dc;max-width:78ch}h2{margin:42px 0 14px;font-size:1.35rem}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.box{background:#12243b;border:3px solid #94a3b8;border-radius:14px;padding:20px;min-width:0}.box h3{margin:0 0 8px;font-size:1.08rem}.box p{margin:0;color:#d1dfed}.built{border-color:#27c97b}.local{border-color:#f5b948}.planned{border-color:#94a3b8}.flow{margin:18px 0 28px;padding:12px 16px;border-radius:10px;background:#0b2b3d;color:#b5efff;text-align:center;font-weight:700}.notice{margin:22px 0;padding:18px 20px;border-left:5px solid #f5b948;background:#1d2a3d}.legend .box{padding:14px}a{color:#7dd3fc}code{overflow-wrap:anywhere;color:#d9ecff}footer{margin-top:40px;color:#b8c9dc}@media(max-width:780px){.grid{grid-template-columns:1fr}main{padding:24px 16px 60px}}
+</style>
+</head>
+<body><main>
+<p class="lead">PQCScan · architecture snapshot · 2026-10-09</p>
+<h1>One policy fact is rechecked against its registered content.</h1>
+<p class="lead">V146 shows C12B2A beside the existing non-issuing review flow. The organization policy profile is reloaded and checked as real content, but a profile in the registry still does not prove who selected it for this application.</p>
+<h2>Architecture status legend</h2>
+<div class="grid legend"><div class="box built"><strong>Green border:</strong><br>built and repository-tested</div><div class="box local"><strong>Yellow border:</strong><br>locally qualified or evaluation-only boundary</div><div class="box planned"><strong>Gray border:</strong><br>planned or next development work</div></div>
+<p class="notice">Legend colors describe implementation status, not RED/YELLOW/GREEN cryptographic posture. Architecture colors are not cryptographic posture.</p>
+<h2>Operational path today</h2>
+<div class="grid"><div class="box built"><h3>Read-only scanner</h3><p>Findings and coverage feed deterministic PQC, classical and standards posture. No test/debug label changes the finding.</p></div><div class="box built"><h3>Current signed results</h3><p>CLI report 1.5 and governed npm report 1.6 use existing job, lease, signature, policy and receipt checks.</p></div><div class="box planned"><h3>Hosted report 1.7</h3><p>Job 1.3, its worker producer and receiver remain disabled. No action evidence can activate them by itself.</p></div></div>
+<div class="flow">Source → findings + coverage → deterministic posture → current signed-result acceptance only</div>
+<h2>Separate non-issuing review path</h2>
+<div class="grid"><div class="box built"><h3>C12A: complete RED inventory</h3><p>Standalone report 1.7 is revalidated and SHA3-384-bound. Every RED finding remains <code>REVIEW_REQUIRED</code>; authority is <code>NONE</code>.</p></div><div class="box built"><h3>C12B1: shape preflight</h3><p>Future build, purpose and policy snapshots must match tenant, asset, commit, report, exact policy identity and every RED ID. Withheld IDs fail closed.</p></div><div class="box local"><h3>C12B2A: registry recheck</h3><p>The existing forced-RLS registry supplies the complete policy profile. The resolver verifies organization issuer, state, actual content digest and effective time. A local PostgreSQL test exercises this read.</p></div></div>
+<div class="flow">Complete RED proposal → selected-policy shape → tenant registry content recheck → still REVIEW_REQUIRED</div>
+<div class="grid"><div class="box planned"><h3>Authenticated selection</h3><p>The current selection source is synthetic. A governed job, actor, accepted result and server-owned clock must prove who selected the profile.</p></div><div class="box planned"><h3>Build and purpose</h3><p>Provider-neutral deployed-artifact attestation and actual independent purpose review have no production source yet.</p></div><div class="box planned"><h3>Decision and activation</h3><p>Immutable receipt, replay/rollback controls, separate operator approval and hosted 1.7 rollout remain later gates. No automatic RED discount exists.</p></div></div>
+<p class="notice">The registered-policy resolver has no CLI, worker, API, dashboard or remediation caller. Registered does not mean selected, deployed, or approved for action. The pinned restic sample still has seven classical-RED review candidates, including three test-file MD5 calls.</p>
+<footer><a href="adr/0280-non-issuing-registered-action-policy-recheck.md">ADR 0280</a> · <a href="STATUS.md">Current status</a> · <a href="CURRENT_ARCHITECTURE_V145.html">Historical V145</a></footer>
+</main></body></html>

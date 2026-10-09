@@ -1,5 +1,46 @@
 # Validation Record
 
+## PQC-052B2G6C3-C12B2A registered-policy recheck — 2026-10-09
+
+Change class: an uncalled, non-issuing policy-content resolver in
+`internal/actionproposal` plus a test-only PostgreSQL registry adapter
+check and integration subtest (ADR 0280). The policy-selection source is
+synthetic. No schema, migration, command, API, worker, signed result,
+posture, action decision or remediation path changes. The existing
+`Store.GetPolicyProfile` is the real tenant-scoped registry reader;
+`RegistryPolicyResolver` checks exact organization issuer, ID/version,
+registered state, full profile digest recomputation, registration/selection
+chronology and effective windows before returning only the selected
+policy identity. Invalid content, wrong tenant, stale profile, source
+failure and private-material error canary return one fixed error.
+
+Passed locally on the final code: focused uncached `go test` for
+`internal/actionproposal` and `internal/storage/postgres`; native and
+`CGO_ENABLED=0` `make test-report17-parity`; `make test-governance`;
+race-enabled actionproposal/postgres/governance tests; uncached
+`go test -count=1 ./...`; `go vet ./...`; and Windows AMD64/ARM64
+`make test-platform-builds` cross-builds (not Windows runtime execution).
+`make postgres-migrate` reported current migrations and the complete
+`make postgres-test` suite passed twice after local network permission;
+the final run followed a test-fixture clock-stability adjustment. The
+`TestPostgresControlPlaneLifecycle/registered_action_policy_recheck`
+subtest uses real Docker PostgreSQL 17 and application-role forced RLS:
+exact tenant read succeeds, cross-tenant lookup and a syntactically valid
+substituted digest fail. No 1.7 result is admitted by this test.
+
+The first migration/integration attempt was blocked by sandbox denial of
+`127.0.0.1:5432` and is not counted as a product test failure or pass.
+After network permission, the focused lifecycle and full suite passed.
+Go also emitted a sandbox module-stat-cache write warning during the
+build; the build and migrations completed. No module files changed and
+no `go mod tidy -diff` result is claimed. Browser, cloud, live artifact
+attestation and production-provider gates were omitted because the
+resolver has no product caller or deployment adapter. Required remote CI
+and non-author review remain separate. A registered profile is not an
+authenticated job selection, actual deployed build, purpose review,
+operator approval, or production qualification; C12B2B and the remaining
+activation gates stay open.
+
 ## PQC-052B2G6C3-C12B1 non-issuing evidence preflight — 2026-10-09
 
 Change class: pure trust-boundary groundwork in `internal/actionproposal`
@@ -44,8 +85,10 @@ static-only decision SHA-256 is
 `87fe5dc835a6accf5de8136e2cd9c1abfc5ac539e24bcc13f2324d956ccaeccd`;
 the restricted file remains outside Git. The same reviewer handled the
 earlier C1–C12A chain and did not execute tests; no second human review
-is claimed. Fresh required CI on this review-record follow-up remains a
-merge gate. The decision's phrase that a well-formed all-zero digest is
+is claimed. Fresh required CI on the final review-record head completed
+SUCCESS (run `37966128549`), and #252 squash-merged as
+`0422450f7bc52d603d0536e07e59808c951e67b7` without an override.
+The decision's phrase that a well-formed all-zero digest is
 denied applies to the specific *mismatched returned-policy* mutation.
 The syntax parser does not verify policy content; actual content/identity
 proof belongs to authenticated C12B2 sources. C12B2 authenticated sources,
