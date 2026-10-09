@@ -33,9 +33,21 @@ test/CI-only slice makes no dependency claim. `npm ci` again reported three
 high-severity development-dependency advisories; the production-only npm
 audit found zero. No PostgreSQL, live browser, cloud or provider profile was
 exercised because their contracts did not change. No complete sixteen-target
-GitHub campaign has run on this change yet. Independent review, required PR
-CI and a successful full merged-main workflow_dispatch/scheduled run remain
-separate gates. Report 1.7/job 1.3 remain non-issuing; no production
+GitHub campaign has run on this change yet. A continuing non-author reviewer
+froze APPROVE for exact PR #249 code head
+`c3de66e64a1aab14bb3d662354e7c2d96ee69023` (original decision SHA-256
+`e154fc4709544d8e03319548ca7b57c06c45254bd6f54927cf0d1be8d77cbfa3`).
+A separate frozen clarification addendum (SHA-256
+`c33143930db452e83d707dd58e0166a5a143ec027b6a59a66ef0d7d4d422f021`)
+confirms no C11 authorship and no pre-review author-answer access. The same
+reviewer handled C1–C10; there was no second human reviewer. Both files
+remain outside Git and the original is unchanged. The reviewer executed
+read-only static code/arithmetic inspection, **not** tests, fuzz or CI.
+Required PR `test`, browser and three native Python jobs passed on reviewed
+head `c3de66e…`; PR fuzz was SKIPPED, not passed. This review-record-only
+follow-up requires fresh required CI before merge. A successful full
+merged-main workflow_dispatch/scheduled run remains a separate C11 gate.
+Report 1.7/job 1.3 remain non-issuing; no production
 qualification or absence-of-bugs claim follows from bounded fuzzing.
 
 ## PQC-052B2G6C3-C10 native/non-cgo source-context parity — 2026-10-08

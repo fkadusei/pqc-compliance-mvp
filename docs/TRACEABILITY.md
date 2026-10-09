@@ -6,8 +6,11 @@ requested under an unchanged 20-minute cap and no failure masking →
 two-worker bounded mutated bodies, accepted-input strict round trips and
 error canary non-reflection → direct signed-result admission tests prove
 16-MiB, depth-80 and 1,000,000-token boundaries. A local ten-second run
-completed 72,215 executions without failure. PR fuzz remains skipped;
-only a complete successful manual workflow on merged main can qualify
+completed 72,215 executions without failure. A frozen non-author static
+review and separate clarification addendum approve exact PR #249 head
+`c3de66e…`; the same reviewer handled C1–C10 and no second human reviewer
+participated. PR fuzz remains skipped; only a complete successful manual
+workflow on merged main can qualify
 the campaign. No signer, issuer, report schema or posture change.
 
 PQC-052B2G6C3 C10 / ADR 0276 → pinned public restic scan through CLI and

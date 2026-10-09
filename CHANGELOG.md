@@ -3,8 +3,10 @@
 - PQC-052B2G6C3 C11 / ADR 0277: add current signed-result parsing to the
   bounded weekly/manual and local fuzz campaigns, pin all sixteen CI target
   commands under the existing 20-minute cap, and test exact byte/depth/token
-  limits plus error canary non-reflection. Local bounded fuzz passed; a full
-  successful manual merged-main campaign and independent review remain open.
+  limits plus error canary non-reflection. Local bounded fuzz passed; a
+  continuing non-author static review approved the exact code head with
+  prior-review exposure disclosed. Fresh CI and a full successful manual
+  merged-main campaign remain open.
   No result schema, hosted issuance, posture or production-action change.
 
 - PQC-052B2G6C3 C10 / ADR 0276: pin native/non-cgo parity for the public

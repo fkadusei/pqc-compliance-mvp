@@ -5,8 +5,10 @@ target joins the weekly/manual 16-target campaign and local `make fuzz`.
 The unchanged 20-minute cap retains 630 seconds of headroom over 570 seconds
 of requested fuzz time. Exact-command governance, two-worker bound, canary
 non-reflection and signed-result byte/depth/token boundary tests pass locally.
-Independent review and a complete successful merged-main manual run are
-still required; PR-skipped fuzz is not evidence. Report 1.7 stays closed.
+A continuing non-author static reviewer approved exact PR #249 head
+`c3de66e…`; no second human reviewer participated. Fresh required CI and a
+complete successful merged-main manual run remain; PR-skipped fuzz is not
+evidence. Report 1.7 stays closed.
 [ADR 0277](docs/adr/0277-admit-signed-result-fuzz-with-bounded-campaign.md).
 
 **Previous: PQC-052B2G6C3-C10 / ADR 0276.** A required two-build gate now
