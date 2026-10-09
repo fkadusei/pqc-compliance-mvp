@@ -1,7 +1,7 @@
 # ADR 0279: Stage non-issuing action-evidence preflight
 
 Date: 2026-10-09
-Status: C12B1 local contract approved by non-author static review; fresh CI on review-record follow-up pending
+Status: C12B1 local contract approved by non-author static review; final CI passed and #252 merged
 
 ## Context
 
@@ -76,8 +76,10 @@ and remains outside Git. The base-to-head diff contains exactly 17 files.
 The reviewer did static source/diff inspection, not test execution, and
 is the same continuing reviewer from C1–C12A, not a second human reviewer.
 Required PR CI passed on that reviewed code head in run `37961594169`;
-the PR fuzz job was skipped, not passed. Fresh CI on this documentation
-follow-up remains a separate merge gate.
+the PR fuzz job was skipped, not passed. Fresh required CI on the final
+documentation follow-up also passed (run `37966128549`), and #252
+squash-merged as `0422450f7bc52d603d0536e07e59808c951e67b7` without
+an override.
 
 Six activation conditions remain for C12B2: authenticated tenant-isolated
 server-owned resolvers; actual deployed-artifact attestation rather than

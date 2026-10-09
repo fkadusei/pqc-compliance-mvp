@@ -1,5 +1,20 @@
 # Architecture and delivery traceability
 
+PQC-052B2G6C3 C12B2A / ADR 0280 → existing forced-RLS
+`Store.GetPolicyProfile` registry contract plus a separate unimplemented
+governed selection source → dormant `RegistryPolicyResolver` in
+`internal/actionproposal` → exact tenant/issuer/ID/version/digest, full
+`policyprofile.VerifyDigest`, current profile window and safe fixed errors.
+Cloud-free state/content/time/tenant mutations, a compile-time Store
+adapter check and the disposable PostgreSQL lifecycle's real registry
+read/cross-tenant/substituted-digest subtest provide bounded evidence.
+The hash-pinned continuing non-author static decision approved exact PR
+#253 code head `e9f2fcd…`; the reviewer ran no tests. Required CI passed
+on that head; fresh review-record CI is separate. No product caller,
+authenticated selector, selected-build/purpose proof,
+receipt, posture or action authority exists; C12B2B and other activation
+gates remain.
+
 PQC-052B2G6C3 C12B1 / ADR 0279 → complete C12A report/proposal and
 future authenticated repository scope → three distinct selected-build,
 per-finding-purpose and organization-policy resolver interfaces →
@@ -10,8 +25,8 @@ Focused mutation, canary, cancellation and no-mutation tests exercise fake
 cloud-free resolvers; the existing import tripwire keeps product callers
 absent and C10 parity runs this package in both builds. A hash-pinned
 continuing non-author static decision approved exact PR #252 code head
-`bda24dc…`; the reviewer ran no tests. Required CI passed on that head;
-fresh review-record CI is separate. This does not authenticate the fake
+`bda24dc…`; the reviewer ran no tests. Final required CI passed and #252
+merged. This does not authenticate the fake
 sources or grant action authority. C12B2 concrete
 sources, receipt, independent approval and C4/C7/C8 activation remain open.
 

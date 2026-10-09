@@ -562,6 +562,15 @@ output is not itself authentication; C12B2 must supply independently
 verified sources, immutable receipts, distinct operator approval and
 replay/rollback controls before an operative action decision.
 
+ADR 0280 adds one dormant C12B2A registry-content branch: future governed
+policy selection → tenant-scoped immutable policy registry reload → exact
+issuer, ID/version/digest, content recomputation and effective-window
+checks → the same non-issuing C12B1 policy shape. The existing PostgreSQL
+registry is exercised locally; the selection actor remains a synthetic
+source in this slice. No accepted result, job issuer, decision or action
+count consumes it. Authenticated selection and server-owned accepted-result
+scope are the next trust boundary, not a consequence of registry presence.
+
 ADR 0274 adds a closed receiver-compatibility preflight before the API
 listens: only implemented result/report versions and exact numeric runner
 version labels are permitted. Report 1.7 in an operator environment list

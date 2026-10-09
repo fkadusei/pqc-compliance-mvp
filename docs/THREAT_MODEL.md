@@ -284,6 +284,18 @@ exception. No product caller exists. C12B2 must prove the resolver trust,
 signed/receipt identity, actor independence, replay/revocation/rollback and
 tenant isolation before any action authority can cross this boundary.
 
+ADR 0280 addresses the policy-string laundering part only: a selected
+profile digest now has to match a reloaded immutable registry record whose
+complete content digest, organization issuer, registered state and effective
+window are independently checked. The real forced-RLS PostgreSQL reader
+denies cross-tenant profile reads. This does **not** authenticate the
+selector; a fake or compromised selection source can still claim an actor,
+and an old-schema job could be inserted directly by the runtime role.
+Registration does not activate a policy or prove build/purpose. The
+resolver stays uncalled by product paths and returns no action authority.
+C12B2B must close server-owned selection and clock, guarded job issuance,
+and actor-revocation checks before this record can influence decisions.
+
 ADR 0270 separates a source-only C5 packet from author or scanner answers.
 Its private output contains only pinned public file identities and generic
 questions; reviewer worksheets remain outside Git. Prior restic Stage 2

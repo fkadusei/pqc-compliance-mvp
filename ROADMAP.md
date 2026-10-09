@@ -1,6 +1,19 @@
 # Roadmap
 
-**Latest: PQC-052B2G6C3-C12B1 / ADR 0279.** An uncalled, non-issuing
+**Latest: PQC-052B2G6C3-C12B2A / ADR 0280.** A dormant registry-policy
+resolver now rechecks the complete registered organization profile: exact
+tenant/issuer/ID/version/digest, actual profile bytes and effective
+window. Cloud-free tests and a disposable PostgreSQL forced-RLS read pass.
+The selection actor is synthetic, not authenticated; no production-action
+decision, RED discount, report-1.7 acceptance or job-1.3 issuance is
+enabled. A continuing non-author static review approved exact PR #253
+code head `e9f2fcd…` with no required correction; required CI passed on
+that head and fresh review-record CI remains. C12B2B must derive selection
+and scope from server-owned authority; deployed-build/purpose proof and
+immutable receipts remain.
+[ADR 0280](docs/adr/0280-non-issuing-registered-action-policy-recheck.md).
+
+**Previous: PQC-052B2G6C3-C12B1 / ADR 0279.** An uncalled, non-issuing
 evidence-shape preflight checks that future selected-build, per-finding
 purpose and organization-policy snapshots consistently bind one tenant,
 asset, repository commit and complete RED proposal. It refuses stale,
@@ -9,8 +22,8 @@ the sources or issue an action decision. C12B2 must bring concrete
 authenticated sources, immutable receipt, distinct operator approval and
 independent review. A continuing non-author static decision approved
 exact PR #252 code head `bda24dc…` with no required code correction;
-required CI passed there, while the review-record follow-up needs fresh
-CI. Hosted report 1.7 and job 1.3 remain disabled.
+final required CI passed and #252 merged. Hosted report 1.7 and job 1.3
+remain disabled.
 [ADR 0279](docs/adr/0279-non-issuing-action-evidence-preflight.md).
 
 **Previous: PQC-052B2G6C3-C12A / ADR 0278.** A separate, non-issuing

@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/cloudflare/circl/sign/mldsa/mldsa65"
+	"github.com/example/pqcscan/internal/actionproposal"
 	"github.com/example/pqcscan/internal/assetgraph"
 	"github.com/example/pqcscan/internal/contentdigest"
 	"github.com/example/pqcscan/internal/dashboard"
@@ -185,6 +186,10 @@ func TestPostgresControlPlaneLifecycle(t *testing.T) {
 	if err != nil || loadedProfile.Digest != profileRecord.Digest || loadedProfile.Profile.ID != profile.ID {
 		t.Fatalf("load policy profile: record=%+v error=%v", loadedProfile, err)
 	}
+	t.Run("registered action policy recheck", func(t *testing.T) {
+		testActionReviewRegisteredPolicySource(t, ctx, store, organizationID, job.Asset.ID,
+			job.Target.Repository.CommitSHA, profile, profileRecord.Digest, profileRecord.CreatedAt)
+	})
 	if _, err := store.GetPolicyProfile(ctx, "other-"+organizationID, profile.ID, profile.Version); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("cross-tenant policy profile read error=%v", err)
 	}
@@ -854,6 +859,48 @@ func openIntegrationDB(t *testing.T, ctx context.Context, dsn string) *sql.DB {
 		t.Fatalf("connect to PostgreSQL integration database: %v", err)
 	}
 	return db
+}
+
+type integrationPolicySelection func(context.Context, actionproposal.ReviewScope) (actionproposal.SelectedPolicy, error)
+
+func (f integrationPolicySelection) ResolveSelectedPolicy(ctx context.Context, scope actionproposal.ReviewScope) (actionproposal.SelectedPolicy, error) {
+	return f(ctx, scope)
+}
+
+func testActionReviewRegisteredPolicySource(t *testing.T, ctx context.Context, store *Store,
+	organizationID, assetID, commit string, profile policyprofile.Profile, digest string, registeredAt time.Time) {
+	t.Helper()
+	reportDigest, err := contentdigest.Compute([]byte("synthetic-action-review-report"), contentdigest.DefaultAlgorithm)
+	if err != nil {
+		t.Fatal(err)
+	}
+	scope := actionproposal.ReviewScope{OrganizationID: organizationID, AssetID: assetID,
+		SourceCommit: commit, ReportDigest: reportDigest,
+		PolicyProfileID: profile.ID, PolicyProfileVersion: profile.Version, PolicyProfileDigest: digest}
+	selectedAt := registeredAt.UTC()
+	selection := integrationPolicySelection(func(_ context.Context, in actionproposal.ReviewScope) (actionproposal.SelectedPolicy, error) {
+		return actionproposal.SelectedPolicy{OrganizationID: in.OrganizationID, AssetID: in.AssetID,
+			ProfileID: in.PolicyProfileID, ProfileVersion: in.PolicyProfileVersion, ProfileDigest: in.PolicyProfileDigest,
+			SelectedBy: "admin-001", SelectedAt: selectedAt, ValidUntil: selectedAt.Add(time.Hour)}, nil
+	})
+	resolver, err := actionproposal.NewRegistryPolicyResolver(store, selection)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := resolver.ResolveSelectedPolicy(ctx, scope)
+	if err != nil || got.ProfileDigest != digest || got.OrganizationID != organizationID {
+		t.Fatalf("tenant registry review recheck: %+v %v", got, err)
+	}
+	otherTenant := scope
+	otherTenant.OrganizationID = "other-" + organizationID
+	if _, err := resolver.ResolveSelectedPolicy(ctx, otherTenant); !errors.Is(err, actionproposal.ErrEvidenceUnavailable) {
+		t.Fatalf("cross-tenant registry review recheck error=%v", err)
+	}
+	substitutedDigest := scope
+	substitutedDigest.PolicyProfileDigest = "sha3-384:" + strings.Repeat("0", 96)
+	if _, err := resolver.ResolveSelectedPolicy(ctx, substitutedDigest); !errors.Is(err, actionproposal.ErrEvidenceUnavailable) {
+		t.Fatalf("substituted registry digest review recheck error=%v", err)
+	}
 }
 
 func integrationFixture(organizationID string) (execution.ScanJob, execution.ScanResultEnvelope, time.Time) {

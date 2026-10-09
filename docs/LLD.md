@@ -1088,9 +1088,25 @@ and separate the purpose reviewer from policy selector. A single cooperative
 five-second context bounds resolution. Missing/typed-nil, stale, substituted,
 unknown-purpose or source-failure inputs return one fixed error. The
 function emits no authorization object, serializes nothing and changes no
-report, policy, receipt or database state. The interfaces have only fake test
-implementations; their future authentication and receipt semantics remain
+report, policy, receipt or database state. At the C12B1 checkpoint the
+interfaces had only fake test implementations; authentication and receipt
+semantics remain
 C12B2, not an implication of this consistency check.
+
+ADR 0280 adds `RegistryPolicyResolver` as a C12B2A non-issuing
+implementation of only `PolicyEvidenceResolver`. Its constructor requires
+non-nil selection and registry readers; direct calls validate bounded
+scope before either source. The policy-selection reader returns the C12B1
+shape, while `PolicyRegistryReader.GetPolicyProfile` matches the existing
+forced-RLS PostgreSQL store. The resolver checks the selected shape at a
+server-owned UTC time, reloads the exact tenant/ID/version record, requires
+`REGISTERED`, organization issuer, matching digest and recomputed
+`policyprofile.VerifyDigest`, verifies `ActiveAt` at selection and read,
+and bounds selection expiry by profile expiry. Registration after selection,
+wrong tenant, wrong content, stale profile, error reflection and missing
+sources fail with one fixed error. The existing PostgreSQL lifecycle uses
+the real registry reader but a synthetic selection source; no product
+caller, action output or report-1.7 issuer is added.
 
 Report 1.7 has no producer, issuing job/lease capability or hosted result acceptance;
 `execution.ValidateResult` explicitly denies it even if standalone report
