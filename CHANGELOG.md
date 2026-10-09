@@ -6,7 +6,9 @@
   bindings, chronology, independent reviewer/selector and complete RED
   coverage fail closed; withheld IDs cannot disappear. There is no concrete
   authenticated resolver, action output, product caller or hosted 1.7
-  enablement. C12B2 and independent review remain open.
+  enablement. A continuing non-author static reviewer approved exact PR
+  #252 code head `bda24dc…` with no required correction; required CI
+  passed on that head. C12B2 and fresh review-record CI remain open.
 
 - PQC-052B2G6C3 C12A / ADR 0278: add a standalone, versioned non-issuing
   action-review proposal. It recomputes from validated report 1.7,

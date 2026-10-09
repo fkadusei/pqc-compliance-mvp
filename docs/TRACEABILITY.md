@@ -8,8 +8,11 @@ bounded chronology, all-RED-ID and reviewer/selector separation checks →
 fixed non-reflective failure on missing/stale/substituted/withheld evidence.
 Focused mutation, canary, cancellation and no-mutation tests exercise fake
 cloud-free resolvers; the existing import tripwire keeps product callers
-absent and C10 parity runs this package in both builds. This does not
-authenticate the fake sources or grant action authority. C12B2 concrete
+absent and C10 parity runs this package in both builds. A hash-pinned
+continuing non-author static decision approved exact PR #252 code head
+`bda24dc…`; the reviewer ran no tests. Required CI passed on that head;
+fresh review-record CI is separate. This does not authenticate the fake
+sources or grant action authority. C12B2 concrete
 sources, receipt, independent approval and C4/C7/C8 activation remain open.
 
 PQC-052B2G6C3 C12A / ADR 0278 → validated standalone report 1.7 plus

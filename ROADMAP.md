@@ -7,7 +7,10 @@ asset, repository commit and complete RED proposal. It refuses stale,
 substituted, incomplete or withheld evidence, but it does not authenticate
 the sources or issue an action decision. C12B2 must bring concrete
 authenticated sources, immutable receipt, distinct operator approval and
-independent review. Hosted report 1.7 and job 1.3 remain disabled.
+independent review. A continuing non-author static decision approved
+exact PR #252 code head `bda24dc…` with no required code correction;
+required CI passed there, while the review-record follow-up needs fresh
+CI. Hosted report 1.7 and job 1.3 remain disabled.
 [ADR 0279](docs/adr/0279-non-issuing-action-evidence-preflight.md).
 
 **Previous: PQC-052B2G6C3-C12A / ADR 0278.** A separate, non-issuing

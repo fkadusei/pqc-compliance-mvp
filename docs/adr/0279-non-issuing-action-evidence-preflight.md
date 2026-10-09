@@ -1,7 +1,7 @@
 # ADR 0279: Stage non-issuing action-evidence preflight
 
 Date: 2026-10-09
-Status: proposed C12B1 local contract; independent review and CI pending
+Status: C12B1 local contract approved by non-author static review; fresh CI on review-record follow-up pending
 
 ## Context
 
@@ -63,3 +63,32 @@ authenticated sources and distinct operator decision semantics before any
 production-action adjustment; C4B2B2B2, C6 activation conditions, C7
 worker-drain and C8 versioned rollout remain separate. Local tests and
 this contract do not establish production qualification.
+
+## Non-author review disposition
+
+A continuing non-author reviewer froze **APPROVE** with no required code
+corrections for exact PR #252 head
+`bda24dc82b9b01817a31b9cec238f108fa00fb41` against merged-main base
+`2b2551f19abf7a87bd57843d5862272fe2fc8921`. The frozen restricted
+decision has SHA-256
+`87fe5dc835a6accf5de8136e2cd9c1abfc5ac539e24bcc13f2324d956ccaeccd`
+and remains outside Git. The base-to-head diff contains exactly 17 files.
+The reviewer did static source/diff inspection, not test execution, and
+is the same continuing reviewer from C1–C12A, not a second human reviewer.
+Required PR CI passed on that reviewed code head in run `37961594169`;
+the PR fuzz job was skipped, not passed. Fresh CI on this documentation
+follow-up remains a separate merge gate.
+
+Six activation conditions remain for C12B2: authenticated tenant-isolated
+server-owned resolvers; actual deployed-artifact attestation rather than
+digest equality or a build recipe; authenticated independent purpose
+review; current governed policy selection; an immutable, tenant-bound
+receipt with replay/revocation/expiry/concurrency/rollback closure; and
+server-owned scope/clock plus bounds for non-cooperative resolvers. The
+five informational notes do not grant authority. In particular, the
+reviewer's zero-digest mutation test changes only the returned policy
+digest and is denied by mismatch with the expected scope; the digest
+parser accepts a syntactically valid all-zero value. This preflight never
+claims content verification, so a concrete C12B2 resolver must prove the
+actual policy identity and content independently. No report 1.7 or job 1.3
+hosted path, RED discount or production-action decision is enabled.

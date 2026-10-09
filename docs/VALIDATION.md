@@ -35,9 +35,22 @@ passed on rerun. Neither failed attempt is counted as a pass. No module
 files changed, so no dependency migration or `go mod tidy -diff` result is
 claimed. PostgreSQL, API, browser, cloud, Kubernetes and live-provider
 gates were omitted because no product consumer or durable/runtime authority
-changed. Required remote CI and non-author review remain separate delivery
-gates. C12B2 authenticated sources, immutable receipt, independent operator
-decision, replay/rollback and hosted report-1.7 activation remain open;
+changed. Required PR #252 CI run `37961594169` completed SUCCESS on exact
+reviewed code head `bda24dc82b9b01817a31b9cec238f108fa00fb41`:
+`test`, browser and three native-parser jobs passed; PR fuzz was skipped,
+not passed. A continuing non-author reviewer froze **APPROVE** for the
+17-file base-to-head C12B1 patch with no required code correction. Their
+static-only decision SHA-256 is
+`87fe5dc835a6accf5de8136e2cd9c1abfc5ac539e24bcc13f2324d956ccaeccd`;
+the restricted file remains outside Git. The same reviewer handled the
+earlier C1–C12A chain and did not execute tests; no second human review
+is claimed. Fresh required CI on this review-record follow-up remains a
+merge gate. The decision's phrase that a well-formed all-zero digest is
+denied applies to the specific *mismatched returned-policy* mutation.
+The syntax parser does not verify policy content; actual content/identity
+proof belongs to authenticated C12B2 sources. C12B2 authenticated sources,
+immutable receipt, independent operator decision, replay/rollback and hosted
+report-1.7 activation remain open;
 this is not production qualification.
 
 ## PQC-052B2G6C3-C12A non-issuing action review — 2026-10-09
