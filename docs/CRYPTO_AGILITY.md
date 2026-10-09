@@ -2,6 +2,14 @@
 
 ADR 0219 also identifies exact embedded CryptoDB bytes through contentdigest.DefaultAlgorithm. This indirect caller remains under the existing immutable-content-digest purpose; no new primitive, algorithm selector or fallback is introduced.
 
+ADR 0278's non-issuing action-review candidate is another indirect consumer
+of `contentdigest.DefaultAlgorithm`. It binds the entire validated report
+1.7 through canonical JSON bytes and the existing SHA3-384 immutable-content
+profile. `internal/contentdigest` remains the only direct primitive owner;
+the proposal exposes no algorithm selector, compatibility fallback, signature
+or production-action authority. Any successor must version the proposal
+schema and revalidate historical bindings under a reviewed migration.
+
 ADR 0218 local preview reuses the immutable-content-digest registry through internal/contentdigest for canonical report identity and policyprofile.Digest for selected content. New issuance is fixed SHA3-384; no algorithm selector or fallback is exposed. Direct primitive imports remain in the existing registered digest owner; the evaluator is an indirect consumer.
 
 ADR 0178 reuses existing OAuth-state/nonce/login-binding correlations, PKCE and provider-mutation confirmation profiles in the evaluation test coordinator. Its completion digest uses the existing algorithm-labelled SHA3-384 immutable-content profile over the fixed verified-proof structure, bound to the exact attempt/session/command. The browser test request UUID uses the already registered private frontend secure-randomness source. No new algorithm, fallback or tenant-selectable profile is introduced.
