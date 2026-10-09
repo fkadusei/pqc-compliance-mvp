@@ -199,6 +199,9 @@ func SignHybridResultSubmission(mlPrivate *mldsa65.PrivateKey, edPrivate ed25519
 }
 
 func ParseHybridResultSubmission(data []byte) (HybridResultSubmission, error) {
+	if err := validateSignedResultJSON(data); err != nil {
+		return HybridResultSubmission{}, err
+	}
 	if err := validateJSONAgainstSchema(hybridSubmissionSchemaBytes, data); err != nil {
 		return HybridResultSubmission{}, fmt.Errorf("validate hybrid result submission: %w", err)
 	}

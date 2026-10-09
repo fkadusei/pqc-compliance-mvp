@@ -231,6 +231,39 @@ func TestHostedPolicyDecisionSignedAndAccepted(t *testing.T) {
 	if _, err := store.AcceptHybridResult(ctx, "other-org", submission, time.Now().UTC(), compat); err == nil {
 		t.Fatal("cross-tenant signed submission was accepted")
 	}
+	for name, mutate := range map[string]func(*execution.HybridResultSubmission){
+		"asset substitution":       func(s *execution.HybridResultSubmission) { s.Envelope.AssetID = "other-asset" },
+		"commit substitution":      func(s *execution.HybridResultSubmission) { s.Envelope.Target.CommitSHA = strings.Repeat("b", 40) },
+		"idempotency substitution": func(s *execution.HybridResultSubmission) { s.IdempotencyKey = strings.Repeat("z", 32) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			encoded, err := json.Marshal(submission)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var changed execution.HybridResultSubmission
+			if err := json.Unmarshal(encoded, &changed); err != nil {
+				t.Fatal(err)
+			}
+			mutate(&changed)
+			if _, err := store.AcceptHybridResult(ctx, org, changed, time.Now().UTC(), compat); err == nil {
+				t.Fatal("substituted signed result was accepted after terminal commit")
+			}
+		})
+	}
+	resigned, err := execution.SignHybridResultSubmission(mlPrivate, edPrivate, submission.LeaseID, submission.LeaseAttempt,
+		submission.IdempotencyKey, submission.Signatures[0].KeyID, submission.Signatures[1].KeyID,
+		submission.SignedAt, submission.Envelope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.AcceptHybridResult(ctx, org, resigned, time.Now().UTC(), compat); err == nil {
+		t.Fatal("same idempotency key with re-signed content replayed as a duplicate")
+	}
+	var acceptedCount int
+	if err := admin.QueryRowContext(ctx, `SELECT count(*) FROM scan_results WHERE organization_id=$1 AND job_id=$2`, org, job.JobID).Scan(&acceptedCount); err != nil || acceptedCount != 1 {
+		t.Fatalf("adversarial attempts changed accepted result count: %d %v", acceptedCount, err)
+	}
 	var auditCount int
 	if err := admin.QueryRowContext(ctx, `SELECT count(*) FROM audit_events WHERE organization_id=$1 AND action='runner.policy_resolved'`, org).Scan(&auditCount); err != nil || auditCount != 1 {
 		t.Fatal("policy disclosure audit was missing or repeated", err, auditCount)
@@ -257,6 +290,29 @@ func TestHostedPolicyDecisionSignedAndAccepted(t *testing.T) {
 	var npmEnvelope execution.ScanResultEnvelope
 	if err := json.Unmarshal(npmBody, &npmEnvelope); err != nil || npmEnvelope.Report.SchemaVersion != "1.6.0" || npmEnvelope.PolicyDecision == nil || npmEnvelope.Report.NPMReconciliation == nil || len(npmEnvelope.Report.NPMReconciliation.Claims) != 1 || npmEnvelope.Report.NPMReconciliation.Claims[0].State != "MATCHED_ROOT_RECORD" || npmEnvelope.Report.NPMReconciliation.Claims[0].AdditionalRecordedVersions != 1 || npmEnvelope.Report.Status != "RED" {
 		t.Fatal("accepted signed result lost npm comparison or changed posture", err)
+	}
+	var npmSubmissionBody []byte
+	if err := admin.QueryRowContext(ctx, `SELECT submission_json FROM scan_results WHERE organization_id=$1 AND job_id=$2`, org, npmJob.JobID).Scan(&npmSubmissionBody); err != nil {
+		t.Fatal(err)
+	}
+	npmSubmission, err := execution.ParseHybridResultSubmission(npmSubmissionBody)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rolledBack := compat
+	rolledBack.ReportSchemaVersions = []string{"1.5.0"}
+	if replay, err := store.AcceptHybridResult(ctx, org, npmSubmission, time.Now().UTC(), rolledBack); err != nil || replay.Status != execution.AcceptanceDuplicate {
+		t.Fatalf("exact accepted npm retry failed after compatibility rollback: %v", err)
+	}
+	newNPMSubmission, err := execution.SignHybridResultSubmission(mlPrivate, edPrivate,
+		npmSubmission.LeaseID, npmSubmission.LeaseAttempt, strings.Repeat("q", 32),
+		npmSubmission.Signatures[0].KeyID, npmSubmission.Signatures[1].KeyID,
+		npmSubmission.SignedAt, npmSubmission.Envelope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.AcceptHybridResult(ctx, org, newNPMSubmission, time.Now().UTC(), rolledBack); err == nil {
+		t.Fatal("compatibility rollback accepted a new npm submission")
 	}
 	projected := performGET(t, api, "/v1/dashboard/assets/"+asset.ID, strings.Repeat("a", 40))
 	if projected.Code != http.StatusOK || !bytes.Contains(projected.Body.Bytes(), []byte(`"schema_version":"1.4.0"`)) || !bytes.Contains(projected.Body.Bytes(), []byte(`"npm_reconciliation":{"state":"RECORDED_COMPARISON"`)) || !bytes.Contains(projected.Body.Bytes(), []byte(`"evidence_basis":"TARGET_CONTROLLED_RECORDS"`)) || !bytes.Contains(projected.Body.Bytes(), []byte(`"name":"jose"`)) || bytes.Contains(projected.Body.Bytes(), []byte(`"top_level_slot"`)) || bytes.Contains(projected.Body.Bytes(), []byte(`"integrity"`)) {

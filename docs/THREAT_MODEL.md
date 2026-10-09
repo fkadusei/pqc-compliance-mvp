@@ -298,6 +298,17 @@ preserving exact immutable receipt retries. This is config admission, not
 proof of a released binary, workload identity or complete future 1.7
 rollout. The C7 worker-version/drain and C6 digest/claims conditions remain.
 
+ADR 0275 closes a signed-result JSON ambiguity: duplicate same-value
+organization keys previously survived schema and typed decoding. The
+legacy/hybrid/envelope parsers now use the same duplicate-aware bounded
+pre-parser before either interpretation, and fixed errors prevent input
+reflection. Current acceptance tests and Docker-local PostgreSQL prove
+wrong tenant/asset/commit, stale/revoked key, changed idempotency,
+post-sign mutation and rollback cannot create a second accepted result;
+an exact prior receipt remains idempotent. This does not qualify a future
+report-1.7 activated path, compromised authorized runner assertions,
+distributed HA, or production workload/key custody.
+
 ADR 0264 keeps a newly parseable report-1.7 job contract from becoming an
 issuance bypass. A caller-supplied job schema or runner capability cannot
 select report 1.7: direct PostgreSQL create rejects 1.3 before writing, the

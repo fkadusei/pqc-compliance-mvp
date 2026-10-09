@@ -1,5 +1,14 @@
 # Changelog
 
+- PQC-052B2G6C3 C9 / ADR 0275: reject duplicate or over-budget signed
+  result JSON before legacy, hybrid or envelope schema/typed decoding.
+  Adversarial current-path and Docker-local tests pin tenant, asset,
+  commit, key, replay, disclosure and rollback denial. Report 1.7 remains
+  non-issuing; future activated-path qualification remains open. A frozen
+  non-author decision and correction addendum approve the exact code head,
+  correcting receipt/check ordering and same-envelope re-sign reasoning;
+  required current-head CI remains a separate merge gate.
+
 - PQC-052B2G6C3 C8 / ADR 0274: fail API startup on unsupported,
   duplicate, empty, wildcard or over-budget compatibility lists, including
   premature report 1.7. Preserve the governed report-1.6 opt-in and exact

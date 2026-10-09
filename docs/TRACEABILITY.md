@@ -1,5 +1,25 @@
 # Architecture and delivery traceability
 
+PQC-052B2G6C3 C9 / ADR 0275 → `jsonbound.Validate` before legacy/hybrid
+submission and envelope schema/typed decode, bounded to 16 MiB/depth 80/
+1,000,000 tokens → duplicate top/nested/escaped keys, invalid UTF-8,
+over-budget bodies and canary-bearing unknown fields fail closed and cannot
+reach the API store → acceptance matrix rejects tenant/asset/commit,
+runner/lease/key, post-sign, suppression and rollback substitutions while
+retaining exact receipt retries. Docker-local hosted worker/API/PostgreSQL
+tests verify terminal-submission rejection, one accepted row and npm
+rollback. A hash-pinned non-author decision and correction addendum approve
+exact PR #247 head `d452d60…` for this current path: lease/key and both
+signatures, then authoritative policy, precede the exact receipt retry;
+compatibility gates only new submissions after that branch; a same-envelope
+re-sign fails on changed serialized submission digest. The reviewer ran
+no tests; required current-head CI is separate. No report-1.7
+issuer/receiver or production-action authority is enabled, and activated
+path/concurrency tests remain.
+`CURRENT_ARCHITECTURE_V143.html` and the maintained production-architecture
+aside show untrusted signed JSON → bounded pre-parser → schema/typed decode
+→ authoritative signed acceptance, preserving V142 and earlier snapshots.
+
 PQC-052B2G6C3 C8 / ADR 0274 → `execution.ValidateCurrentCompatibility`,
 API environment parsing and `controlplane.NewServer` construction → only
 implemented 1.0/1.1 result, 1.4/1.5/1.6 report and exact numeric runner
