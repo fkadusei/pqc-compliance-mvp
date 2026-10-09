@@ -1,5 +1,55 @@
 # Validation Record
 
+## PQC-052B2G6C3-C11 signed-result fuzz/resource campaign — 2026-10-08
+
+Change class: bounded fuzz harness, campaign configuration and test-only
+resource checks (ADR 0277). The weekly/manual CI job now lists sixteen exact
+targets, including `FuzzSignedResultJSON` at 30 seconds with two workers;
+the unchanged 20-minute cap leaves 630 seconds beyond 570 requested fuzz
+seconds. `scripts.TestCIFuzzBudgetKeepsSetupHeadroom` pins every ordered
+package/target/duration command, rejects `continue-on-error` and step-level
+conditional skips, and requires the local ten-second target. A PR-skipped
+fuzz job is not a pass.
+
+Passed locally: all twelve current `make fuzz` targets completed, including
+the new signed-result target; a separate ten-second two-worker signed-result
+run completed 72,215 executions without failure. The expanded harness
+checks that errors from direct, hybrid and legacy parsing do not reflect its
+private-material canary, while accepted inputs retain strict JSON and typed
+round-trip validation. `TestSignedResultJSONResourceCeilings` passes at and
+just beyond 16 MiB, depth 80 and 1,000,000 JSON tokens, with fixed errors
+beyond each ceiling. Focused parser/campaign tests, race-enabled
+`internal/execution` and `scripts`, `make test-governance`, full
+`make test-local`, `make test-platform-builds` (Windows cross-build only),
+`make test-scanner-quality`, repository allocation-budget test and memory
+benchmark, `env GOCACHE=.cache/go-build go vet ./...`, and `git diff --check`
+passed. The benchmark measured 2,406,666 B/op and 90,341 allocs/op on the
+local Apple M1 Max; this is one observation, not a regression threshold.
+
+An unscoped `go mod tidy -diff` attempt was **not** a pass: generated
+frontend directories made Go traverse a broad local tree while its default
+build cache was sandbox-restricted. Go module files did not change; this
+test/CI-only slice makes no dependency claim. `npm ci` again reported three
+high-severity development-dependency advisories; the production-only npm
+audit found zero. No PostgreSQL, live browser, cloud or provider profile was
+exercised because their contracts did not change. No complete sixteen-target
+GitHub campaign has run on this change yet. A continuing non-author reviewer
+froze APPROVE for exact PR #249 code head
+`c3de66e64a1aab14bb3d662354e7c2d96ee69023` (original decision SHA-256
+`e154fc4709544d8e03319548ca7b57c06c45254bd6f54927cf0d1be8d77cbfa3`).
+A separate frozen clarification addendum (SHA-256
+`c33143930db452e83d707dd58e0166a5a143ec027b6a59a66ef0d7d4d422f021`)
+confirms no C11 authorship and no pre-review author-answer access. The same
+reviewer handled C1–C10; there was no second human reviewer. Both files
+remain outside Git and the original is unchanged. The reviewer executed
+read-only static code/arithmetic inspection, **not** tests, fuzz or CI.
+Required PR `test`, browser and three native Python jobs passed on reviewed
+head `c3de66e…`; PR fuzz was SKIPPED, not passed. This review-record-only
+follow-up requires fresh required CI before merge. A successful full
+merged-main workflow_dispatch/scheduled run remains a separate C11 gate.
+Report 1.7/job 1.3 remain non-issuing; no production
+qualification or absence-of-bugs claim follows from bounded fuzzing.
+
 ## PQC-052B2G6C3-C10 native/non-cgo source-context parity — 2026-10-08
 
 Change class: test and required-CI gate only (ADR 0276). The affected

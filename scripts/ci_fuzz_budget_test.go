@@ -1,6 +1,7 @@
 package scripts
 
 import (
+	"fmt"
 	"os"
 	"regexp"
 	"strconv"
@@ -29,27 +30,55 @@ func TestCIFuzzBudgetKeepsSetupHeadroom(t *testing.T) {
 		t.Fatal("fuzz job needs an explicit wall-clock limit")
 	}
 	minutes, err := strconv.Atoi(limit[1])
-	if err != nil || minutes < 1 {
-		t.Fatal("invalid fuzz job wall-clock limit")
+	if err != nil || minutes != 20 {
+		t.Fatal("fuzz job wall-clock limit changed without review")
 	}
-	targets := regexp.MustCompile(`-fuzz (Fuzz[A-Za-z0-9]+) -fuzztime ([0-9]+)s`).FindAllStringSubmatch(job, -1)
-	if len(targets) != 15 {
-		t.Fatalf("fuzz target set changed: got %d; review campaign and budget", len(targets))
+	if strings.Contains(job, "continue-on-error:") || regexp.MustCompile(`(?m)^        if:`).MatchString(job) {
+		t.Fatal("fuzz job cannot mask or conditionally skip a target")
 	}
-	seen := make(map[string]bool, len(targets))
+	// Pin every step, its package, order and duration. A skipped, masked or
+	// removed command cannot be counted as a completed campaign.
+	want := []struct {
+		pkg, target string
+		seconds     int
+	}{
+		{"./internal/detector", "FuzzPythonAnalyzer", 60},
+		{"./internal/detector", "FuzzCStyleAnalyzers", 60},
+		{"./internal/scanner/repository", "FuzzPrivateKeyBodyNeverReported", 60},
+		{"./internal/scanner/certificate", "FuzzPublicPEMParser", 30},
+		{"./internal/scanner/manifest", "FuzzManifestParsers", 30},
+		{"./internal/report", "FuzzLocalSourceRolesJSON", 30},
+		{"./internal/report", "FuzzReport17SourceContextJSON", 30},
+		{"./internal/execution", "FuzzSignedResultJSON", 30},
+		{"./internal/discovery", "FuzzParseRepositoryObservationEvent", 30},
+		{"./internal/webbff", "FuzzDashboardReadResponse", 30},
+		{"./internal/webbff", "FuzzDashboardAssetQuery", 30},
+		{"./internal/dashboard", "FuzzBuildAlgorithmInventory", 30},
+		{"./internal/classical", "FuzzTypedCryptographicParameterExtraction", 30},
+		{"./internal/identityprovider/samlbroker", "FuzzInspectSAMLXML", 30},
+		{"./internal/identityprovider/directory", "FuzzTrustBundleParsing", 30},
+		{"./internal/identityprovider/directory", "FuzzActiveDirectoryBinaryIdentifiers", 30},
+	}
+	runs := regexp.MustCompile(`(?m)^      - run: (.+)$`).FindAllStringSubmatch(job, -1)
+	if len(runs) != len(want) {
+		t.Fatalf("fuzz step set changed: got %d; review campaign and budget", len(runs))
+	}
 	seconds := 0
-	for _, target := range targets {
-		if seen[target[1]] {
-			t.Fatalf("duplicate CI fuzz target: %s", target[1])
+	for i, target := range want {
+		command := fmt.Sprintf("go test %s -run '^$' -fuzz %s -fuzztime %ds", target.pkg, target.target, target.seconds)
+		if target.target == "FuzzSignedResultJSON" {
+			command += " -parallel 2"
 		}
-		seen[target[1]] = true
-		duration, err := strconv.Atoi(target[2])
-		if err != nil || duration < 1 {
-			t.Fatal("invalid fuzz target duration")
+		if runs[i][1] != command {
+			t.Fatalf("fuzz step %d changed or masked: got %q", i+1, runs[i][1])
 		}
-		seconds += duration
+		seconds += target.seconds
 	}
-	if !seen["FuzzLocalSourceRolesJSON"] || !seen["FuzzReport17SourceContextJSON"] || minutes*60-seconds < 5*60 {
-		t.Fatalf("fuzz campaign lacks source-role coverage or five minutes of setup headroom: limit=%dm targets=%ds", minutes, seconds)
+	if seconds != 570 || minutes*60-seconds < 5*60 {
+		t.Fatalf("fuzz campaign lacks setup headroom: limit=%dm targets=%ds", minutes, seconds)
+	}
+	makefile, err := os.ReadFile("../Makefile")
+	if err != nil || !strings.Contains(string(makefile), "go test ./internal/execution -run '^$$' -fuzz FuzzSignedResultJSON -fuzztime 10s -parallel 2") {
+		t.Fatal("local make fuzz must include the signed-result target")
 	}
 }
