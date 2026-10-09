@@ -1,5 +1,47 @@
 # Validation Record
 
+## PQC-052B2G6C3-C10 native/non-cgo source-context parity — 2026-10-08
+
+Change class: test and required-CI gate only (ADR 0276). The affected
+consumers are local CLI source-role/coverage companions, the pinned public
+restic scanner checkpoint, receive-first report-1.7 candidate construction,
+standalone report validation and existing signed-result denials. No runtime
+detector, schema, policy, job/lease, worker, signer, database or posture code
+changed. `make test-report17-parity` runs the full affected packages once
+with native parsing and once with `CGO_ENABLED=0`, using `-count=1`. The
+required PR CI `test` job now invokes it. Existing `make test-scanner-quality`
+continues to run its broader native/non-cgo corpus separately.
+
+Passed locally: the new two-mode gate; `make test-scanner-quality`, including
+the restic admission and MarkupSafe acquisition script tests; race-enabled
+`internal/app`, `internal/scanquality`, `internal/sourcecontext`,
+`internal/report` and `internal/execution`; `make test-governance`;
+`make test-local` (complete Go/frontend tests, builds and production
+dependency audit); `make test-platform-builds` (Windows AMD64/ARM64
+cross-builds, **not** runtime execution); `env GOCACHE=.cache/go-build go
+vet ./...`; `go mod tidy -diff`; and `git diff --check`.
+The public, byte-pinned restic selection gives 36 findings in both builds,
+18 canonical Go test-source IDs with sorted-newline SHA-256
+`852abf8d6c3681bbe863213f65e64f7061ff92b393bc55c32a0be3ba81deddd6`,
+and four safe skipped/ignored identities (`LICENSE`, root and Docker
+READMEs, `go.mod`). Both builds preserve PQC GRAY and classical RED;
+candidate 1.7 context contains those IDs only and `UNVERIFIED` build/purpose.
+The package suites also exercise forged-context, malformed-input,
+old-version, disclosure and current hosted-1.7 denials in both modes.
+
+The first unscoped `go test` attempt could not use the sandbox-restricted
+default Go cache; it is **not** counted as a pass. Reruns with the repository
+GOCACHE passed. `npm ci` reported three high-severity development-dependency
+advisories; `npm audit --omit=dev --audit-level=high` reported zero.
+No target dependencies or target code were run. Docker/PostgreSQL,
+browser, cloud and live-provider gates were omitted because no persistence,
+UI, provider or hosted authority changed. A new fuzz campaign was not run:
+parsers are unchanged, and C11 separately owns resource/fuzz upkeep.
+The skipped PR fuzz job, if skipped again, is not a pass. This is bounded
+local parity, not whole-Go accuracy, native Windows runtime parity,
+report-1.7 issuance or production qualification. Independent review and
+fresh required PR CI remain open.
+
 ## PQC-052B2G6C3-C9 signed-result adversarial admission — 2026-10-08
 
 Change class: security-sensitive legacy/hybrid signed-result JSON ingress

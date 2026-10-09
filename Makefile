@@ -2,7 +2,7 @@
 
 FRONTEND_PATH ?= /opt/homebrew/opt/node@24/bin:$(PATH)
 .DEFAULT_GOAL := build
-.PHONY: test-scanner-quality scanner-quality-report
+.PHONY: test-scanner-quality scanner-quality-report test-report17-parity
 .PHONY: scanner-campaign-report scanner-campaign-review-packet scanner-negative-wave-report test-scanner-campaign
 .PHONY: scanner-c5-context-packet
 .PHONY: test-scanner-markupsafe-holdout scanner-markupsafe-holdout-report
@@ -32,6 +32,9 @@ test-scanner-quality:
 	python3 -m unittest discover -s scripts -p test_admit_scanner_restic_source.py
 	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 ./internal/scanquality ./cmd/pqcscan-quality
 	env GOCACHE=$(CURDIR)/.cache/go-build CGO_ENABLED=0 go test -count=1 ./internal/scanquality ./cmd/pqcscan-quality
+test-report17-parity:
+	env GOCACHE=$(CURDIR)/.cache/go-build CGO_ENABLED=1 go test -count=1 ./internal/app ./internal/scanquality ./internal/sourcecontext ./internal/report ./internal/execution
+	env GOCACHE=$(CURDIR)/.cache/go-build CGO_ENABLED=0 go test -count=1 ./internal/app ./internal/scanquality ./internal/sourcecontext ./internal/report ./internal/execution
 scanner-quality-report:
 	env GOCACHE=$(CURDIR)/.cache/go-build go run ./cmd/pqcscan-quality
 

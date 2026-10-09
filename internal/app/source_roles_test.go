@@ -3,9 +3,14 @@ package app
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
+	"sort"
+	"strings"
 	"testing"
 
 	"github.com/example/pqcscan/internal/model"
@@ -41,8 +46,37 @@ func TestResticCLILocalRolesDoNotChangePostureOrSignedReport(t *testing.T) {
 	if testMD5 != 3 || runtimeMD5 != 2 || debugUnresolved != 2 {
 		t.Fatal("test/debug/application evidence was conflated")
 	}
+	// This is an observed parity checkpoint, not an oracle for all direct
+	// crypto sites. The same pinned source selection must yield the same
+	// canonical test-source IDs under native and non-cgo parser builds.
+	ids := make([]string, 0, detail.GoTestSourceCount)
+	for _, entry := range detail.Entries {
+		if entry.Role == model.LocalRoleGoTestSource {
+			ids = append(ids, entry.FindingID)
+		}
+	}
+	sort.Strings(ids)
+	idDigest := sha256.Sum256([]byte(strings.Join(ids, "\n") + "\n"))
+	if len(ids) != 18 || fmt.Sprintf("%x", idDigest) != "852abf8d6c3681bbe863213f65e64f7061ff92b393bc55c32a0be3ba81deddd6" {
+		t.Fatal("pinned restic test-source identity checkpoint changed")
+	}
+	coverageJSON, err := os.ReadFile(filepath.Join(output, "coverage-paths.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var coverage model.LocalCoveragePaths
+	if json.Unmarshal(coverageJSON, &coverage) != nil || coverage.TotalSkipped != 4 || coverage.TotalIgnored != 3 ||
+		coverage.Withheld != 0 || !reflect.DeepEqual(coverage.Entries, []model.LocalCoveragePath{
+		{Path: "LICENSE", Kind: model.LocalCoverageIgnored},
+		{Path: "README.md", Kind: model.LocalCoverageIgnored},
+		{Path: "docker/README.md", Kind: model.LocalCoverageIgnored},
+		{Path: "go.mod", Kind: model.LocalCoverageManifestCandidate},
+	}) {
+		t.Fatal("pinned restic coverage identities changed")
+	}
 	reportJSON, err := os.ReadFile(filepath.Join(output, "report.json"))
-	if err != nil || bytes.Contains(reportJSON, []byte("GO_TEST_SOURCE")) || bytes.Contains(reportJSON, []byte("source-roles.json")) {
+	if err != nil || bytes.Contains(reportJSON, []byte("GO_TEST_SOURCE")) || bytes.Contains(reportJSON, []byte("source-roles.json")) ||
+		bytes.Contains(reportJSON, []byte("coverage-paths.json")) {
 		t.Fatal("local role data entered report JSON")
 	}
 	var r model.Report
@@ -55,8 +89,19 @@ func TestResticCLILocalRolesDoNotChangePostureOrSignedReport(t *testing.T) {
 	candidate.SchemaVersion = "1.7.0"
 	sourceDetails, err := sourcecontext.BuildCandidate(candidate)
 	if err != nil || sourceDetails.FindingCount != 36 || sourceDetails.GoTestSourceCount != 18 || sourceDetails.UnresolvedCount != 18 ||
-		sourceDetails.Withheld != 0 || len(sourceDetails.Entries) != 18 {
+		sourceDetails.Withheld != 0 || len(sourceDetails.Entries) != 18 ||
+		sourceDetails.BuildSelection != model.FindingSourceContextUnverified || sourceDetails.Purpose != model.FindingSourceContextUnverified {
 		t.Fatal("receiver-first context changed reviewed restic source-role accounting")
+	}
+	for i, entry := range sourceDetails.Entries {
+		if entry.FindingID != ids[i] || entry.SourceRole != model.LocalRoleGoTestSource || entry.Basis != model.LocalRoleBasisGoTestSuffix {
+			t.Fatal("receiver-first context disagrees with pinned local test-source identities")
+		}
+	}
+	contextJSON, err := json.Marshal(sourceDetails)
+	if err != nil || bytes.Contains(contextJSON, []byte("rewind_reader_test.go")) ||
+		bytes.Contains(contextJSON, []byte("PRIVATE KEY")) || bytes.Contains(contextJSON, []byte("cmd_debug.go")) {
+		t.Fatal("receiver-first context disclosed source paths or private material")
 	}
 	candidate.SourceContext = &sourceDetails
 	candidateJSON, err := json.Marshal(candidate)
@@ -67,6 +112,7 @@ func TestResticCLILocalRolesDoNotChangePostureOrSignedReport(t *testing.T) {
 	}
 	html, err := os.ReadFile(filepath.Join(output, "report.html"))
 	if err != nil || !bytes.Contains(html, []byte(`href="source-roles.json"`)) ||
+		!bytes.Contains(html, []byte(`href="coverage-paths.json"`)) ||
 		!bytes.Contains(html, []byte("18 Go test-source findings")) ||
 		!bytes.Contains(html, []byte("This is not a policy exemption")) {
 		t.Fatal("local HTML omitted source-role scope warning")

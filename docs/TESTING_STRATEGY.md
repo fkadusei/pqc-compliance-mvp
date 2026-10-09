@@ -21,6 +21,12 @@ This policy replaces the release skill's blanket local full-suite requirement. G
 
 For scanner measurements, `make test-scanner-quality` runs native/non-cgo synthetic regression checkpoints. Passing those checkpoints is not evidence that known false positives or misses are acceptable. See [scanner quality](SCANNER_QUALITY.md).
 
+For the receive-first report-1.7 boundary, `make test-report17-parity` runs
+the pinned public-source CLI, scanner-quality, source-context, report and
+signed-result packages in native and non-cgo builds. It is a required PR CI
+step. Equal pinned observations and closed negative tests are not deployed
+build, runtime-use, full-language accuracy or production qualification.
+
 Scheduled/manual fuzz campaigns have a wall-clock limit that must include
 their summed target durations plus setup and compilation. Check each job's
 actual completion, not only successful preceding targets: skipped, timed-out
