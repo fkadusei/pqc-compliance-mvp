@@ -33,8 +33,8 @@ test-scanner-quality:
 	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 ./internal/scanquality ./cmd/pqcscan-quality
 	env GOCACHE=$(CURDIR)/.cache/go-build CGO_ENABLED=0 go test -count=1 ./internal/scanquality ./cmd/pqcscan-quality
 test-report17-parity:
-	env GOCACHE=$(CURDIR)/.cache/go-build CGO_ENABLED=1 go test -count=1 ./internal/app ./internal/scanquality ./internal/sourcecontext ./internal/report ./internal/execution
-	env GOCACHE=$(CURDIR)/.cache/go-build CGO_ENABLED=0 go test -count=1 ./internal/app ./internal/scanquality ./internal/sourcecontext ./internal/report ./internal/execution
+	env GOCACHE=$(CURDIR)/.cache/go-build CGO_ENABLED=1 go test -count=1 ./internal/app ./internal/scanquality ./internal/sourcecontext ./internal/actionproposal ./internal/report ./internal/execution
+	env GOCACHE=$(CURDIR)/.cache/go-build CGO_ENABLED=0 go test -count=1 ./internal/app ./internal/scanquality ./internal/sourcecontext ./internal/actionproposal ./internal/report ./internal/execution
 scanner-quality-report:
 	env GOCACHE=$(CURDIR)/.cache/go-build go run ./cmd/pqcscan-quality
 

@@ -26,6 +26,10 @@ the pinned public-source CLI, scanner-quality, source-context, report and
 signed-result packages in native and non-cgo builds. It is a required PR CI
 step. Equal pinned observations and closed negative tests are not deployed
 build, runtime-use, full-language accuracy or production qualification.
+ADR 0278 adds the non-issuing action-review package to this native/non-cgo
+gate. Its strict standalone JSON parser has separate local fuzz evidence;
+adding it to the scheduled/manual campaign requires another reviewed budget
+decision, not an uncounted target or skipped-step claim.
 
 Scheduled/manual fuzz campaigns have a wall-clock limit that must include
 their summed target durations plus setup and compilation. Check each job's

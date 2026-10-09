@@ -1,5 +1,74 @@
 # Validation Record
 
+## PQC-052B2G6C3-C12A non-issuing action review — 2026-10-09
+
+Change class: new receiver-first, non-issuing schema/parser and pure review
+candidate over standalone report 1.7 (ADR 0278). No CLI, worker, API,
+policy, persistence, dashboard or remediation path imports the package;
+`TestActionReviewProposalHasNoProductCaller` checks this boundary. The
+proposal accepts only a complete validated report under 8 MiB, uses the
+existing registered SHA3-384 immutable-content digest over canonical full
+report bytes, and emits only sorted IDs of RED finding assessments as
+`REVIEW_REQUIRED` with authority `NONE`. Test/debug filenames, historical
+suppression and incomplete coverage do not discount a RED candidate.
+
+Passed locally: `internal/actionproposal` positive, mutation, overflow,
+empty and real pinned-restic tests; the restic selection remains 36
+findings with **seven** classical-RED review candidates, including three
+test-file MD5 sites. The C6 signature-binding test confirms the proposal's
+full-report digest equals the existing candidate policy-evidence digest,
+while current signing and hosted-result paths still reject 1.7.
+Duplicate/nested/escaped keys, unknown action fields, valid-format wrong
+digest, changed counts/order, forged build/purpose, old report versions,
+private-key PEM marker and oversized input fail with fixed errors before
+digest computation; this is a marker guard, not full DLP for arbitrary
+free text.
+The 512-entry cap with withheld accounting and zero-candidate state are
+tested. Native and non-cgo `make test-report17-parity` passes with the new
+package in both builds. Focused race-enabled actionproposal/execution/
+report/governance packages, `make test-governance`, full `make test-local`,
+`make test-platform-builds` (Windows cross-builds, **not** execution),
+`env GOCACHE=.cache/go-build go vet ./...`, and `git diff --check` pass.
+A five-second, two-worker local `FuzzActionReviewJSON` run completed 1,686
+executions without failure; it is not yet a scheduled/manual CI target.
+
+An initial crypto-agility catalog test rejected a stale attempt to list
+this indirect content-digest consumer as a direct primitive importer.
+The mapping was removed; the existing registered `internal/contentdigest`
+owner and final governance tests pass. The first architecture-status check
+caught a missing historical V140 link; it was restored and the final check
+passed. Go module files are unchanged, so no dependency migration or
+`go mod tidy -diff` pass is claimed. `npm ci` reported three high-severity
+development-dependency advisories; the production-only audit found zero.
+PostgreSQL, live browser, cloud and production-adapter gates were omitted
+because no runtime consumer or authority changed. Required PR #251 CI
+passed on the reviewed code head `299577578ef84ea7da9ad365d3d516f468291531`
+(test, browser and three native-parser jobs); the PR fuzz job was skipped
+and is not counted as a pass. This documentation follow-up requires fresh
+CI on its final head before merge.
+
+A continuing non-author reviewer froze **APPROVE** for C12A only, with the
+original decision SHA-256
+`6c539ed786cb6342ba5c9536461f2225d028a779d3b995d608ce52cfa2c0353f`
+and correction addendum SHA-256
+`4248d98c499629b36e8daac0ca083f249dce0ed3f3c90658e9f2943599a6c096`.
+Both restricted files remain outside Git. The reviewer performed static
+checks, not builds or test execution, disclosed continuity with earlier
+reviews, and is not a second independent human reviewer. The addendum
+corrects the substantive record: `Authority` exists but is fixed to
+`NONE` by construction, schema and full rederivation; production MD5 sites
+are two Azure, one GCS and one Swift, plus three distinct test-file sites;
+the reviewed base is merged PR #250 commit
+`e199ae7da783803f5d8bb444b520de3fb38b5d17`. Two physical citations
+in the addendum remain inaccurate: the `Authority` struct field is at
+`proposal.go:50`, not `:56`, and the exact base-to-head diff changes 21
+files, not 22. Neither changes the reviewed security property or verdict;
+these numbers are not propagated as evidence.
+
+This is a bounded non-issuing contract, not a production-action
+adjustment, whole-language accuracy or production qualification. C12B
+and guarded C4/C7/C8 activation remain separate.
+
 ## PQC-052B2G6C3-C11 signed-result fuzz/resource campaign — 2026-10-08
 
 Change class: bounded fuzz harness, campaign configuration and test-only

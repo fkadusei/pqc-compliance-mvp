@@ -1,6 +1,19 @@
 # Roadmap
 
-**Latest: PQC-052B2G6C3-C11 / ADR 0277.** The existing signed-result fuzz
+**Latest: PQC-052B2G6C3-C12A / ADR 0278.** A separate, non-issuing
+action-review contract binds the complete standalone report 1.7 and lists
+only IDs of validated RED findings as `REVIEW_REQUIRED`. The pinned restic
+sample retains seven classical-RED review candidates, including three in
+test files; no filename, suppression or missing build/purpose fact grants
+an exemption. There is no product caller, signed issuance, hosted admission,
+posture change or production-action authority. Local tests/fuzz pass, and a
+continuing non-author static review approved exact PR #251 head `2995775…`
+with a separately frozen correction addendum; required CI passed on the
+reviewed head. Fresh CI on the review-record follow-up remains. C12B needs separately
+governed build/purpose/policy evidence before an operative decision.
+[ADR 0278](docs/adr/0278-non-issuing-action-review-proposal.md).
+
+**Previous: PQC-052B2G6C3-C11 / ADR 0277.** The existing signed-result fuzz
 target joins the weekly/manual 16-target campaign and local `make fuzz`.
 The unchanged 20-minute cap retains 630 seconds of headroom over 570 seconds
 of requested fuzz time. Exact-command governance, two-worker bound, canary

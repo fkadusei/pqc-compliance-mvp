@@ -256,6 +256,23 @@ suppression from erasing source evidence or becoming a new source-role
 exemption. A non-author review approves this bounded contract only with
 additional rollout conditions; it does not authorize signed issuance.
 
+ADR 0278 keeps production-action laundering outside current results. Its
+non-issuing proposal is rederived only from the complete validated report
+1.7, digest-bound with the registered SHA3-384 immutable-content profile,
+and contains only sorted finding IDs of all RED assessments. A test/debug
+filename, target-controlled purpose text or historical suppression cannot
+produce an exemption; every entry remains `REVIEW_REQUIRED`, even when
+coverage is incomplete. Duplicate/escaped JSON keys, unknown action fields,
+changed counts/digests/order, oversized input and known PEM private-key
+header markers fail closed with fixed errors before digest computation.
+This marker guard is not full DLP for arbitrary free text. An import
+tripwire keeps all product callers
+absent. The remaining threats are false or omitted findings, a dishonest
+report producer, unverified deployed build/purpose, replay or substituted
+governed policy, and action-authority confusion if this local contract were
+activated without C12B and the guarded C4/C8/C7 gates. This contract alone
+authorizes no remediation and cannot lower RED or create GREEN.
+
 ADR 0270 separates a source-only C5 packet from author or scanner answers.
 Its private output contains only pinned public file identities and generic
 questions; reviewer worksheets remain outside Git. Prior restic Stage 2

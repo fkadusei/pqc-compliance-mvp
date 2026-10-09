@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/cloudflare/circl/sign/mldsa/mldsa65"
+	"github.com/example/pqcscan/internal/actionproposal"
 	"github.com/example/pqcscan/internal/contentdigest"
 	"github.com/example/pqcscan/internal/model"
 	"github.com/example/pqcscan/internal/policyresult"
@@ -40,6 +41,10 @@ func TestReport17CandidateBindsFullContextWithoutIssuance(t *testing.T) {
 	computed, err := contentdigest.Compute(completeReport, contentdigest.DefaultAlgorithm)
 	if err != nil || fullDigest != computed {
 		t.Fatal("policy evidence digest did not cover complete report bytes")
+	}
+	proposal, err := actionproposal.BuildCandidate(envelope.Report)
+	if err != nil || proposal.ReportDigest != fullDigest || proposal.Authority != actionproposal.Authority {
+		t.Fatal("non-issuing action review did not bind the same complete report identity")
 	}
 	decision := *envelope.PolicyDecision
 	decision.Decisions = append([]policyresult.Decision(nil), decision.Decisions...)

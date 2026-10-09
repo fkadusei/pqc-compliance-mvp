@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pqcscan.local/schema/non-issuing-action-review-1.0.0.json",
+  "title": "pqcscan non-issuing action review proposal",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "scope", "authority", "report_schema_version", "report_digest", "finding_count", "red_finding_count", "withheld", "entries"],
+  "properties": {
+    "schema_version": {"const": "1.0.0"},
+    "scope": {"const": "NON_ISSUING_REVIEW"},
+    "authority": {"const": "NONE"},
+    "report_schema_version": {"const": "1.7.0"},
+    "report_digest": {"type": "string", "pattern": "^sha3-384:[0-9a-f]{96}$"},
+    "finding_count": {"type": "integer", "minimum": 0, "maximum": 10000},
+    "red_finding_count": {"type": "integer", "minimum": 0, "maximum": 10000},
+    "withheld": {"type": "integer", "minimum": 0, "maximum": 10000},
+    "entries": {"type": "array", "maxItems": 512, "items": {"type": "object", "additionalProperties": false,
+      "required": ["finding_id", "disposition", "basis"],
+      "properties": {
+        "finding_id": {"type": "string", "pattern": "^[0-9a-f]{16}$"},
+        "disposition": {"const": "REVIEW_REQUIRED"},
+        "basis": {"const": "BUILTIN_ASSESSMENT_RED"}
+      }
+    }}
+  }
+}

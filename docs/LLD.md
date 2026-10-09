@@ -1062,6 +1062,20 @@ pins all sixteen CI commands and the unchanged twenty-minute job limit.
 Only a completed whole workflow can qualify the bounded campaign; report
 1.7 remains non-issuing.
 
+ADR 0278 adds `internal/actionproposal` as an uncalled, receiver-first
+schema-1.0.0 review contract. `BuildCandidate` marshals and validates the
+complete standalone report 1.7 under an 8-MiB ceiling, computes the existing
+SHA3-384 immutable-content identity, sorts IDs of all validated RED finding
+assessments (including test-file and suppressed findings), and emits only
+the first 512 as `REVIEW_REQUIRED` with a withheld count. `ParseCandidate`
+first enforces duplicate-free UTF-8 JSON at 64 KiB/depth eight/10,000 tokens,
+then a closed schema and exact receiver recomputation; errors are fixed and
+non-reflective. `MarshalCandidate` is pure and revalidates; no file is
+written. A governance import tripwire keeps product callers absent until a
+reviewed activation. The C10 two-build gate runs this package against the
+unchanged pinned restic selection; seven classical-RED findings remain seven
+review candidates without action discount or report/worker issuance.
+
 Report 1.7 has no producer, issuing job/lease capability or hosted result acceptance;
 `execution.ValidateResult` explicitly denies it even if standalone report
 validation succeeds. A later guarded rollout must bind it into hybrid

@@ -543,6 +543,16 @@ proof with activation-time conditions for full-report digest equivalence and
 versioned claims evolution. No producer, hosted receiver or policy evaluator
 accepts 1.7 yet; guarded rollout remains separate.
 
+ADR 0278 stages a separate, non-issuing C12A review branch after standalone
+report-1.7 validation: complete report plus ID-only source context → fixed
+SHA3-384 full-report identity → bounded IDs of all built-in RED findings →
+`REVIEW_REQUIRED` proposal with authority `NONE`. Test/debug filenames and
+historical suppression flags cannot remove a RED candidate. This branch has
+no CLI, worker, API, policy, storage, dashboard or remediation consumer;
+report 1.7 remains rejected by hosted ingress. C12B must separately prove
+authenticated build/purpose and operator policy authority before any real
+production-action decision, without changing cryptographic posture.
+
 ADR 0274 adds a closed receiver-compatibility preflight before the API
 listens: only implemented result/report versions and exact numeric runner
 version labels are permitted. Report 1.7 in an operator environment list

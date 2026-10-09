@@ -1,5 +1,16 @@
 # Changelog
 
+- PQC-052B2G6C3 C12A / ADR 0278: add a standalone, versioned non-issuing
+  action-review proposal. It recomputes from validated report 1.7,
+  SHA3-384-binds the complete report, retains every RED finding as
+  `REVIEW_REQUIRED`, rejects forged/ambiguous/oversized claims and caps
+  disclosed IDs. The pinned restic sample retains all seven classical-RED
+  candidates. A continuing non-author static decision and correction
+  addendum approve the exact code head; required CI passed, while fresh CI
+  on the review-record follow-up remains. No CLI/worker/API/policy caller,
+  exemption, result issuance, posture change or production-action authority
+  is enabled.
+
 - PQC-052B2G6C3 C11 / ADR 0277: add current signed-result parsing to the
   bounded weekly/manual and local fuzz campaigns, pin all sixteen CI target
   commands under the existing 20-minute cap, and test exact byte/depth/token
