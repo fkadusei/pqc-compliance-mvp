@@ -1,5 +1,17 @@
 # Architecture and delivery traceability
 
+PQC-052B2G6C3 C12B1 / ADR 0279 → complete C12A report/proposal and
+future authenticated repository scope → three distinct selected-build,
+per-finding-purpose and organization-policy resolver interfaces →
+`CheckNonIssuingEvidenceShape` exact tenant/asset/commit/report/digest,
+bounded chronology, all-RED-ID and reviewer/selector separation checks →
+fixed non-reflective failure on missing/stale/substituted/withheld evidence.
+Focused mutation, canary, cancellation and no-mutation tests exercise fake
+cloud-free resolvers; the existing import tripwire keeps product callers
+absent and C10 parity runs this package in both builds. This does not
+authenticate the fake sources or grant action authority. C12B2 concrete
+sources, receipt, independent approval and C4/C7/C8 activation remain open.
+
 PQC-052B2G6C3 C12A / ADR 0278 → validated standalone report 1.7 plus
 canonical `source_context` → fixed SHA3-384 immutable-content identity over
 the entire marshaled report → `internal/actionproposal` closed, bounded
@@ -11,9 +23,9 @@ The package has no product caller (governance test); native/non-cgo C10 gate,
 forgery/resource tests and local fuzz cover the contract. A hash-pinned
 non-author static decision and separate correction addendum approve exact
 PR #251 code head `2995775…`; the reviewer ran no tests and no second human
-reviewer participated. Required CI passed on that head; fresh review-record
-CI is separate. No signed result, hosted receiver, policy, posture or
-remediation authority changes; C12B
+reviewer participated. Required CI passed on the final head and #251
+merged. No signed result, hosted receiver, policy, posture or
+remediation authority changes; C12B2
 governed build/purpose/policy proof and C4/C7/C8 activation stay open.
 
 PQC-052B2G6C3 C11 / ADR 0277 → `FuzzSignedResultJSON` in local and

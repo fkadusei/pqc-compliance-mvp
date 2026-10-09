@@ -1,5 +1,45 @@
 # Validation Record
 
+## PQC-052B2G6C3-C12B1 non-issuing evidence preflight — 2026-10-09
+
+Change class: pure trust-boundary groundwork in `internal/actionproposal`
+(ADR 0279), with no product caller, transmitted schema, persistence,
+network adapter, key material, posture or action-decision change. The
+preflight rederives a complete standalone C12A proposal and checks three
+separate future resolver results against tenant, asset, repository commit,
+report digest, exact selected policy profile ID/version/digest, current
+bounded chronology, one-to-one ordered RED IDs and distinct purpose
+reviewer/policy selector. A missing or withheld RED set fails closed.
+Fake cloud-free resolvers test shape only; no deployed-build, human-purpose
+or current-policy authentication is claimed.
+
+Passed locally after the final policy-binding change: focused uncached
+`go test ./internal/actionproposal -count=1`, `make test-report17-parity`
+(native and `CGO_ENABLED=0`), `make test-governance`, race-enabled
+actionproposal/governance tests, `make test-platform-builds` (Windows
+AMD64/ARM64 cross-builds, not Windows runtime execution), uncached
+`go test -count=1 ./...`, and `go vet ./...`, all with the repository-local
+Go cache where applicable. A bounded five-second/two-worker existing
+`FuzzActionReviewJSON` run completed 33,570 executions without failure;
+it exercises the C12A JSON parser, not authentication of the new resolver
+interfaces. Adversarial C12B1 tests cover wrong tenant/asset/commit/report,
+wrong or stale build/purpose/policy, valid-format substituted policy digest,
+missing/reordered RED IDs, same reviewer/selector, typed-nil sources,
+cancelled context, withheld candidates, canonical resolver inputs and
+short-circuit order, fixed error non-reflection and report immutability.
+
+The first focused Go attempt used the host cache and was sandbox-denied;
+the same test passed with the local cache. The first governance run caught
+noncanonical legend wording in V145; the wording was fixed and the gate
+passed on rerun. Neither failed attempt is counted as a pass. No module
+files changed, so no dependency migration or `go mod tidy -diff` result is
+claimed. PostgreSQL, API, browser, cloud, Kubernetes and live-provider
+gates were omitted because no product consumer or durable/runtime authority
+changed. Required remote CI and non-author review remain separate delivery
+gates. C12B2 authenticated sources, immutable receipt, independent operator
+decision, replay/rollback and hosted report-1.7 activation remain open;
+this is not production qualification.
+
 ## PQC-052B2G6C3-C12A non-issuing action review — 2026-10-09
 
 Change class: new receiver-first, non-issuing schema/parser and pure review
@@ -44,8 +84,11 @@ PostgreSQL, live browser, cloud and production-adapter gates were omitted
 because no runtime consumer or authority changed. Required PR #251 CI
 passed on the reviewed code head `299577578ef84ea7da9ad365d3d516f468291531`
 (test, browser and three native-parser jobs); the PR fuzz job was skipped
-and is not counted as a pass. This documentation follow-up requires fresh
-CI on its final head before merge.
+and is not counted as a pass. The documentation follow-up then passed fresh
+required `test` CI on final PR head `ef29fb8844a1da96f9b9d91c099df5fdc130a446`
+(run `37955727890`, 20m19s); browser and all three native-parser jobs also
+passed. #251 squash-merged as `2b2551f19abf7a87bd57843d5862272fe2fc8921`
+without an override. The PR fuzz job remained skipped, not passed.
 
 A continuing non-author reviewer froze **APPROVE** for C12A only, with the
 original decision SHA-256

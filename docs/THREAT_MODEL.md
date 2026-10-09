@@ -273,6 +273,17 @@ governed policy, and action-authority confusion if this local contract were
 activated without C12B and the guarded C4/C8/C7 gates. This contract alone
 authorizes no remediation and cannot lower RED or create GREEN.
 
+ADR 0279's C12B1 preflight blocks a second laundering route: three apparent
+evidence snapshots cannot be treated as aligned when any tenant, asset,
+repository commit, report digest, RED ID, reviewer/selector, validity window
+or supported digest differs. It also refuses truncated C12A RED inventories.
+Its resolvers have no production implementations, and a fabricated resolver
+can still return internally consistent lies; therefore success is **not**
+authentication, selected-build attestation, policy authorization or an
+exception. No product caller exists. C12B2 must prove the resolver trust,
+signed/receipt identity, actor independence, replay/revocation/rollback and
+tenant isolation before any action authority can cross this boundary.
+
 ADR 0270 separates a source-only C5 packet from author or scanner answers.
 Its private output contains only pinned public file identities and generic
 questions; reviewer worksheets remain outside Git. Prior restic Stage 2

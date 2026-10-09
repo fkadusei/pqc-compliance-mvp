@@ -1,13 +1,21 @@
 # Changelog
 
+- PQC-052B2G6C3 C12B1 / ADR 0279: stage an uncalled, non-issuing
+  consistency preflight for future selected-build, per-finding-purpose and
+  organization-policy resolver results. Exact tenant/asset/commit/report
+  bindings, chronology, independent reviewer/selector and complete RED
+  coverage fail closed; withheld IDs cannot disappear. There is no concrete
+  authenticated resolver, action output, product caller or hosted 1.7
+  enablement. C12B2 and independent review remain open.
+
 - PQC-052B2G6C3 C12A / ADR 0278: add a standalone, versioned non-issuing
   action-review proposal. It recomputes from validated report 1.7,
   SHA3-384-binds the complete report, retains every RED finding as
   `REVIEW_REQUIRED`, rejects forged/ambiguous/oversized claims and caps
   disclosed IDs. The pinned restic sample retains all seven classical-RED
   candidates. A continuing non-author static decision and correction
-  addendum approve the exact code head; required CI passed, while fresh CI
-  on the review-record follow-up remains. No CLI/worker/API/policy caller,
+  addendum approve the exact code head; final required CI passed and #251
+  merged. No CLI/worker/API/policy caller,
   exemption, result issuance, posture change or production-action authority
   is enabled.
 
